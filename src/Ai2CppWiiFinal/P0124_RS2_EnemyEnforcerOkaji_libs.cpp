@@ -20,7 +20,8 @@ void SCR_InitMetaWait(float f);
 float TIME_GetDT_C();
 float MTH_FloatRand_C(float a, float b);
 class RS2_MsgManager_libs { public: void MsgManager_AddMsg(object o, SCR_tt_StringID_ id, long l); };
-class Geea_Spawner_libs { public: void Geea_Spawner_Activate(long a); void Geea_Spawner_PlayerHasBeenSeen(); long Geea_Spawner_GetNbSpawnedElement(); };
+class Geea_Spawner_libs { public: void Geea_Spawner_Activate(long a); void Geea_Spawner_PlayerHasBeenSeen(); long Geea_Spawner_GetNbSpawnedElement(); void Geea_Spawner_KillAllMyMover(); };
+class RS2_SfxManager_libs { public: void SfxManager_Fx_SetId_Free(object o, long l); void SfxManager_Fx_SetId_StopThenFree(object o, long l); };
 long MDF_OwnerGet_C(MDF* m);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
@@ -608,6 +609,10 @@ public:
     long Enemy_UpdateRotationToTarget();
     void Enemy_StartAnimWait();
     long Enemy_IsInDangerMode();
+    void Enemy_ResetArmour();
+    void Enemy_StopCurrentAction();
+    void Enemy_DetectTargetToWait();
+    long Enemy_IsPlayerDetected();
 };
 
 class RS2_Enemy : public RS2_Enemy_libs {
@@ -654,6 +659,7 @@ public:
     void Enemy_ENB_PlayAnimRestoreArmourEnd();
     void Enemy_ENB_ResetDrone();
     void Enemy_ENB_UpdateDrone(long v);
+    void Enemy_ENB_RemoveAllArmour();
     virtual ~RS2_EnemyEnforcerOkaji_libs();
     virtual void Actor_TakeDamage(S_DamageContext);
     virtual vector Pawn_GetLookAtPos();

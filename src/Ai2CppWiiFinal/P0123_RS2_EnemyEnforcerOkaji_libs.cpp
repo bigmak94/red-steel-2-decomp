@@ -1185,6 +1185,90 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ChooseLightAttack(long a, long b, lo
     }
 }
 
+// NONMATCHING: 99% operand order of one fmuls
+long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_ChooseRosaceAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    long r31 = -1;
+    if (FLD(long, m_initVars, 0xB1B4) == 1) {
+        long r = MTH_IntRand_C(0, 0xc);
+        switch (r) {
+        case 0: r31 = 0x1b; break;
+        case 1: r31 = 0x1a; break;
+        case 2: r31 = 0x1c; break;
+        case 3: r31 = 0x1e; break;
+        case 4: r31 = 0x1d; break;
+        case 5: r31 = 0x1f; break;
+        case 6: r31 = 0x21; break;
+        case 7: r31 = 0x20; break;
+        case 8: r31 = 0x22; break;
+        case 9: r31 = 0x24; break;
+        case 10: r31 = 0x23; break;
+        default: r31 = 0x25; break;
+        }
+    } else if (Enemy_ENB_ProcessCombo_Bersek_ShouldUseTwist()) {
+        float f = MTH_FloatMin_C(1.0f, (float)FLD(long, m_initVars, 0xB1BC) * 0.25f);
+        FLD(float, m_initVars, 0xB1B8) = f;
+        FLD(float, m_initVars, 0xB1B8) = -0.2f * FLD(float, m_initVars, 0xB1B8) + 0.9f;
+        FLD(long, m_initVars, 0xB1BC) = FLD(long, m_initVars, 0xB1BC) + 1;
+        if (FLD(long, m_initVars, 0xB1BC) > 2) {
+            long s = FLD(long, m_vars, 0x880);
+            if (s < 0x20) {
+                if (s < 0x1d) {
+                    if (s >= 0x1a) {
+                        r31 = 0x21;
+                    }
+                } else {
+                    r31 = 0x24;
+                }
+            } else if (s < 0x26) {
+                if (s < 0x23) {
+                    r31 = 0x1b;
+                } else {
+                    r31 = 0x1e;
+                }
+            }
+        } else {
+            long k = FLD(long, m_vars, 0x880) - 0x1a;
+            switch (k) {
+            case 1: r31 = Enemy_ENB_ChooseLightAttack(0x21, 0x1a, 0x1c); break;
+            case 0: r31 = Enemy_ENB_ChooseLightAttack(0x20, 0x1b, 0x1c); break;
+            case 2: r31 = Enemy_ENB_ChooseLightAttack(0x22, 0x1b, 0x1a); break;
+            case 4: r31 = Enemy_ENB_ChooseLightAttack(0x24, 0x1d, 0x1f); break;
+            case 3: r31 = Enemy_ENB_ChooseLightAttack(0x23, 0x1e, 0x1f); break;
+            case 5: r31 = Enemy_ENB_ChooseLightAttack(0x25, 0x1e, 0x1d); break;
+            case 7: r31 = Enemy_ENB_ChooseLightAttack(0x1b, 0x20, 0x22); break;
+            case 6: r31 = Enemy_ENB_ChooseLightAttack(0x1a, 0x21, 0x22); break;
+            case 8: r31 = Enemy_ENB_ChooseLightAttack(0x1c, 0x21, 0x20); break;
+            case 10: r31 = Enemy_ENB_ChooseLightAttack(0x1e, 0x23, 0x25); break;
+            case 9: r31 = Enemy_ENB_ChooseLightAttack(0x1d, 0x24, 0x25); break;
+            case 11: r31 = Enemy_ENB_ChooseLightAttack(0x1f, 0x24, 0x23); break;
+            case 12: r31 = Enemy_ENB_ChooseAttackFromList(6, 0x1e, 0x1d, 0x1f, 0x24, 0x23, 0x25); break;
+            case 13: r31 = Enemy_ENB_ChooseAttackFromList(6, 0x1b, 0x1a, 0x1c, 0x21, 0x20, 0x22); break;
+            }
+        }
+    } else {
+        FLD(long, m_initVars, 0xB1BC) = 0;
+        long k = FLD(long, m_vars, 0x880) - 0x1a;
+        switch (k) {
+        case 1: r31 = Enemy_ENB_ChooseLightAttack(0x24, 0x23, 0x25); break;
+        case 0: r31 = Enemy_ENB_ChooseLightAttack(0x24, 0x23, 0x25); break;
+        case 2: r31 = Enemy_ENB_ChooseLightAttack(0x24, 0x23, 0x25); break;
+        case 4: r31 = Enemy_ENB_ChooseLightAttack(0x21, 0x20, 0x22); break;
+        case 3: r31 = Enemy_ENB_ChooseLightAttack(0x21, 0x20, 0x22); break;
+        case 5: r31 = Enemy_ENB_ChooseLightAttack(0x21, 0x20, 0x22); break;
+        case 7: r31 = Enemy_ENB_ChooseLightAttack(0x1e, 0x1d, 0x1f); break;
+        case 6: r31 = Enemy_ENB_ChooseLightAttack(0x1e, 0x1d, 0x1f); break;
+        case 8: r31 = Enemy_ENB_ChooseLightAttack(0x1e, 0x1d, 0x1f); break;
+        case 10: r31 = Enemy_ENB_ChooseLightAttack(0x1b, 0x1a, 0x1c); break;
+        case 9: r31 = Enemy_ENB_ChooseLightAttack(0x1b, 0x1a, 0x1c); break;
+        case 11: r31 = Enemy_ENB_ChooseLightAttack(0x1b, 0x1a, 0x1c); break;
+        case 12: r31 = Enemy_ENB_ChooseAttackFromList(6, 0x1b, 0x1a, 0x1c, 0x21, 0x20, 0x22); break;
+        case 13: r31 = Enemy_ENB_ChooseAttackFromList(6, 0x1e, 0x1d, 0x1f, 0x24, 0x23, 0x25); break;
+        }
+    }
+    return r31;
+}
+
 // NONMATCHING: 95% the cmpwi on the second argument is dropped (no branch to keep it)
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ChooseAttackFromList(long a, long b, long c, long d, long e, long f, long g) {
     SCR2CPP_Context ctx(m_scr);
@@ -1520,5 +1604,223 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_UpdateMoveDuringBuildUp() {
 void RS2_EnemyEnforcerOkaji_libs::Enemy_UpdateMoveDuringAttack() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_UpdateMoveDuringSlash(10.0f);
+}
+
+// NONMATCHING: 97% branch layout around the 0x618 check and register choice in a record copy
+void RS2_EnemyEnforcerOkaji_libs::Enemy_ChooseAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_IntRand_C(0, 100);
+    if (FLD(long, m_vars, 0x974) != 0) {
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_NotifyGuardBreakerImpossible(ObjMe());
+        FLD(long, m_vars, 0x974) = 0;
+    }
+    FLD(long, m_vars, 0x870) = -1;
+    long a = FLD(long, m_vars, 0x8dc);
+    long y;
+    if (a == 0) goto L_zero;
+    if (a == 5) {
+        if (FLD(float, m_vars, 0x5c0) >= FLD(float, m_initVars, 0x38c8)) {
+            if (RS2_Enemy_libs::Enemy_IsMyTargetSeeMeFront()) {
+                if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+                    FLD(long, m_vars, 0x870) = 5;
+                    FLD(float, m_vars, 0x980) = 0.0f;
+                    FLD(long, m_vars, 0x974) = 1;
+                    FLD(long, m_vars, 0x8dc) = 0;
+                    goto L5A78;
+                }
+            }
+        }
+        FLD(long, m_vars, 0x870) = 4;
+        goto L5A78;
+    }
+    if (a == 4) {
+        FLD(long, m_vars, 0x870) = 0xd;
+        goto L5A78;
+    }
+    if (FLD(long, m_vars, 0x8e0) == 4) {
+        FLD(long, m_vars, 0x870) = 7;
+        goto L5A78;
+    }
+    if (FLD(long, m_vars, 0x578) != 0) {
+        FLD(long, m_vars, 0x870) = 0xd;
+    } else if (FLD(float, m_vars, 0x5c0) > 8.0f) {
+        FLD(long, m_vars, 0x870) = 0xd;
+    } else {
+        FLD(long, m_vars, 0x870) = 0xc;
+    }
+    goto L5A78;
+L_zero:
+    if (FLD(long, m_initVars, 0xB1DC) != 0) {
+        FLD(long, m_vars, 0x870) = 0xd;
+        goto L5A78;
+    }
+    y = FLD(long, m_vars, 0x578);
+    if (y == 0) goto L5704;
+    {
+        if (FLD(float, m_vars, 0x5c0) > FLD(float, m_initVars, 0x39a4)) {
+            if (MTH_IntRand_C(0, 100) < 0x50) {
+                if (FLD(long, m_initVars, 0x2d3c) == 0) {
+                    void* vv = m_vars;
+                    long t = 0x11;
+                    if (FLD(long, vv, 0x874) == 0x11) t = 0xd;
+                    FLD(long, vv, 0x870) = t;
+                } else {
+                    FLD(long, m_vars, 0x870) = 0x11;
+                }
+                goto L5A78;
+            }
+        }
+        if (FLD(long, m_initVars, 0x2d3c) == 0 && FLD(float, m_vars, 0x5c0) < 8.0f) {
+            if (TIME_Get_C() - FLD(float, m_initVars, 0xB1D0) > 10.0f) {
+                FLD(long, m_vars, 0x870) = 0xd;
+                goto L5A78;
+            }
+        }
+        FLD(long, m_vars, 0x870) = 0x10;
+        goto L5A78;
+    }
+L5704:
+    if (FLD(long, m_vars, 0x618) != 0) goto L5720;
+    if (y != 0) goto L5720;
+    FLD(long, m_vars, 0x870) = 0xd;
+    goto L5A78;
+L5720:
+    if (FLD(float, m_vars, 0x5c0) > 4.0f && FLD(float, m_vars, 0x5c0) < 8.0f) {
+        if (MTH_FloatRand_C(0.0f, 1.0f) > 0.2f) {
+            if (TIME_Get_C() - FLD(float, m_initVars, 0xB1D0) > 5.0f) {
+                FLD(long, m_vars, 0x870) = 0xc;
+                goto L5A78;
+            }
+        }
+    }
+    if (FLD(float, m_vars, 0x5c0) < FLD(float, m_initVars, 0x3df4) && RS2_Enemy_libs::Enemy_IsMyTargetSeeMeFront()) {
+        if (TIME_Get_C() - FLD(float, m_initVars, 0xB1CC) > 35.0f) {
+            FLD(long, m_vars, 0x870) = 0xa;
+            goto L5A78;
+        }
+    }
+    if (FLD(long, m_initVars, 0x2c) == 0xb && FLD(long, m_initVars, 0x94) == 1) {
+        if (FLD(float, m_vars, 0x5c0) > FLD(float, m_initVars, 0x39a4)) {
+            FLD(long, m_vars, 0x870) = 6;
+            goto L5A78;
+        }
+    }
+    if (FLD(float, m_vars, 0x5c0) > FLD(float, m_initVars, 0x38c8)) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+            if (FLD(long, m_initVars, 0xB190) != 0) {
+                FLD(long, m_vars, 0x870) = 5;
+                FLD(float, m_vars, 0x980) = 0.0f;
+                FLD(long, m_vars, 0x974) = 1;
+                goto L5A78;
+            }
+        }
+    }
+    if (FLD(long, m_vars, 0x874) != 0xe && FLD(long, m_vars, 0x874) != 0xf && MTH_IntRand_C(0, 100) < 0x3c) {
+        long x = MTH_IntRand_C(0, 2);
+        FLD(long, m_vars, 0x870) = ((-x & ~x) >> 31) + 0xf;
+        goto L5A78;
+    }
+    if (RS2_Enemy_libs::Enemy_IsInDangerMode()) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+            long r = MTH_IntRand_C(0, 7);
+            switch (r) {
+            case 0: case 1: FLD(long, m_vars, 0x870) = 2; break;
+            case 2: case 3: FLD(long, m_vars, 0x870) = 1; break;
+            default: FLD(long, m_vars, 0x870) = 0; break;
+            }
+            FLD(float, m_vars, 0x980) = 0.0f;
+            FLD(long, m_vars, 0x974) = 1;
+            goto L5A78;
+        }
+    }
+    {
+        long r = MTH_IntRand_C(0, 6);
+        switch (r) {
+        case 0: FLD(long, m_vars, 0x870) = 3; break;
+        case 1: FLD(long, m_vars, 0x870) = 2; break;
+        case 2: case 3: FLD(long, m_vars, 0x870) = 1; break;
+        default: FLD(long, m_vars, 0x870) = 0; break;
+        }
+    }
+    if ((unsigned long)FLD(long, m_vars, 0x870) <= 2) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+            FLD(float, m_vars, 0x980) = 0.0f;
+            FLD(long, m_vars, 0x974) = 1;
+            goto L5A78;
+        }
+    }
+    FLD(long, m_vars, 0x870) = 3;
+    goto L5A78;
+    goto L5A78;
+L5A78:
+    FLD(long, m_vars, 0x878) = 0;
+    {
+        char* p = (char*)m_initVars + FLD(long, m_vars, 0x870) * 0x210;
+        p = p + FLD(long, m_vars, 0x878) * 0x2c;
+        FLD(long, m_vars, 0x880) = FLD(long, p, 0x5834);
+    }
+    char* dst = (char*)m_initVars;
+    char* src = (char*)m_initVars + FLD(long, m_vars, 0x880) * 0xdc;
+    FLD(long, dst, 0x2ef4) = FLD(long, src, 0x2fd0);
+    FLD(float, dst, 0x2ef8) = FLD(float, src, 0x2fd4);
+    FLD(long, dst, 0x2efc) = FLD(long, src, 0x2fd8);
+    FLD(float, dst, 0x2f00) = FLD(float, src, 0x2fdc);
+    FLD(long, dst, 0x2f04) = FLD(long, src, 0x2fe0);
+    FLD(float, dst, 0x2f08) = FLD(float, src, 0x2fe4);
+    FLD(long, dst, 0x2f0c) = FLD(long, src, 0x2fe8);
+    FLD(long, dst, 0x2f10) = FLD(long, src, 0x2fec);
+    FLD(float, dst, 0x2f14) = FLD(float, src, 0x2ff0);
+    FLD(long, dst, 0x2f18) = FLD(long, src, 0x2ff4);
+    FLD(float, dst, 0x2f1c) = FLD(float, src, 0x2ff8);
+    FLD(float, dst, 0x2f20) = FLD(float, src, 0x2ffc);
+    FLD(float, dst, 0x2f24) = FLD(float, src, 0x3000);
+    FLD(long, dst, 0x2f28) = FLD(long, src, 0x3004);
+    FLD(float, dst, 0x2f2c) = FLD(float, src, 0x3008);
+    FLD(long, dst, 0x2f30) = FLD(long, src, 0x300c);
+    FLD(long, dst, 0x2f34) = FLD(long, src, 0x3010);
+    FLD(long, dst, 0x2f38) = FLD(long, src, 0x3014);
+    FLD(long, dst, 0x2f3c) = FLD(long, src, 0x3018);
+    FLD(long, dst, 0x2f40) = FLD(long, src, 0x301c);
+    FLD(long, dst, 0x2f44) = FLD(long, src, 0x3020);
+    FLD(long, dst, 0x2f48) = FLD(long, src, 0x3024);
+    FLD(long, dst, 0x2f4c) = FLD(long, src, 0x3028);
+    FLD(long, dst, 0x2f50) = FLD(long, src, 0x302c);
+    FLD(float, dst, 0x2f54) = FLD(float, src, 0x3030);
+    FLD(float, dst, 0x2f58) = FLD(float, src, 0x3034);
+    FLD(float, dst, 0x2f5c) = FLD(float, src, 0x3038);
+    FLD(long, dst, 0x2f60) = FLD(long, src, 0x303c);
+    FLD(long, dst, 0x2f64) = FLD(long, src, 0x3040);
+    FLD(float, dst, 0x2f68) = FLD(float, src, 0x3044);
+    FLD(long, dst, 0x2f6c) = FLD(long, src, 0x3048);
+    FLD(long, dst, 0x2f70) = FLD(long, src, 0x304c);
+    FLD(long, dst, 0x2f74) = FLD(long, src, 0x3050);
+    FLD(float, dst, 0x2f78) = FLD(float, src, 0x3054);
+    FLD(long, dst, 0x2f7c) = FLD(long, src, 0x3058);
+    FLD(float, dst, 0x2f80) = FLD(float, src, 0x305c);
+    FLD(long, dst, 0x2f84) = FLD(long, src, 0x3060);
+    FLD(long, dst, 0x2f88) = FLD(long, src, 0x3064);
+    FLD(long, dst, 0x2f8c) = FLD(long, src, 0x3068);
+    FLD(float, dst, 0x2f90) = FLD(float, src, 0x306c);
+    FLD(long, dst, 0x2f94) = FLD(long, src, 0x3070);
+    FLD(float, dst, 0x2f98) = FLD(float, src, 0x3074);
+    FLD(long, dst, 0x2f9c) = FLD(long, src, 0x3078);
+    FLD(float, dst, 0x2fa0) = FLD(float, src, 0x307c);
+    FLD(long, dst, 0x2fa4) = FLD(long, src, 0x3080);
+    FLD(float, dst, 0x2fa8) = FLD(float, src, 0x3084);
+    FLD(long, dst, 0x2fac) = FLD(long, src, 0x3088);
+    FLD(long, dst, 0x2fb0) = FLD(long, src, 0x308c);
+    FLD(float, dst, 0x2fb4) = FLD(float, src, 0x3090);
+    FLD(long, dst, 0x2fb8) = FLD(long, src, 0x3094);
+    FLD(long, dst, 0x2fbc) = FLD(long, src, 0x3098);
+    FLD(float, dst, 0x2fc0) = FLD(float, src, 0x309c);
+    FLD(float, dst, 0x2fc4) = FLD(float, src, 0x30a0);
+    FLD(float, dst, 0x2fc8) = FLD(float, src, 0x30a4);
+    FLD(long, dst, 0x2fcc) = FLD(long, src, 0x30a8);
+    FLD(float, m_vars, 0x8ec) = FLD(float, src, 0x3030);
+    FLD(float, m_vars, 0x8f4) = FLD(float, m_vars, 0x8ec) - 1.0f;
+    FLD(float, m_vars, 0x8fc) = FLD(float, m_vars, 0x8ec);
+    FLD(long, m_initVars, 0x2e48) = FLD(long, m_initVars, 0x2e4c);
+    FLD(long, m_initVars, 0xB19C) = FLD(long, m_initVars, 0xB198);
+    FLD(long, m_initVars, 0xB198) = FLD(long, m_vars, 0x870);
 }
 

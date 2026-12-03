@@ -224,15 +224,17 @@ long RS2_WiideoMgr_libs::WiideoMgr_GetRunningVideoState() {
     return IVARS->f04;
 }
 
+// NONMATCHING: 99.4% register choice for the 0 store vs the o1 handle load
 long RS2_WiideoMgr_libs::WiideoMgr_ProcessWiideo(long a, long b, long c, long d, long e, long f, object o1, object o2) {
     SCR2CPP_Context ctx(m_scr);
+    void* h1 = o1.m_handle;
     IVARS->f18 = d;
     IVARS->f1C = e;
     IVARS->f00 = b;
     IVARS->f08 = a;
     IVARS->f14 = f;
     IVARS->f0C = 0;
-    IVARS->f24 = (OBJ*)o1.m_handle;
+    IVARS->f24 = (OBJ*)h1;
     IVARS->f28 = o2.m_handle;
     if (c == 0) {
         WiideoMgr_StartWiideo();
@@ -332,6 +334,7 @@ void RS2_WiideoMgr_libs::Init(SCR* scr) {
     m_WiideoMgr_Public_Init_18 = WiideoMgr_Public_Init(scr);
 }
 
+// NONMATCHING: 60.1% statics base is computed late (extra saved reg; stores not via r31)
 void RS2_WiideoMgr_libs::WiideoMgr_Functions_StaticInit() {
     void** p = &s_bss508;
     p[2] = LOA_pt_KeySearchRealAddress(0x4d315092, 0);

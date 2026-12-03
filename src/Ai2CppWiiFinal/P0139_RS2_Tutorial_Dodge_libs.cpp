@@ -17,6 +17,8 @@ public:
     void Tutorial_ReinitTimer(long);
     long Tutorial_WaitForTwoTimer(long, long);
     unsigned short* RS2_Tutorial_GetText(unsigned long, long);
+    long RS2_Tutorial_Tests_GetDummyState();
+    void RS2_Tutorial_CompleteTutorial();
     virtual ~RS2_Tutorial_libs();
     virtual void RS2_Tutorial_Functions_Init();
     virtual void RS2_Tutorial_CompleteAfterPotentialSplashScreen();
@@ -99,6 +101,20 @@ public:
     void Hud_TutorialTooltips_Multi_SetLine(long, long, unsigned short*);
     void Hud_TutorialTooltips_Multi_Success(long);
     void Hud_TutorialText_SplashScreen_Open(long, unsigned short*, unsigned short*);
+    void Hud_TutorialTooltips_Success(long);
+    void Hud_TutorialTooltips_AddToStack(long, long, unsigned short*, float);
+    void Hud_TutorialText_Disable();
+    void Hud_TutorialTooltips_Disable();
+    void Hud_TutorialTooltips_Warning(long);
+};
+class RS2_Tutorial_Dummy_libs {
+public:
+    void DummyTuto_SetSkipDamage(long);
+    void DummyTuto_FadeInRequest();
+    void DummyTuto_NotifyFadeInEnd();
+    void DummyTuto_FakeKill();
+    void DummyTuto_WinSuccessReward(long, long);
+    void RS2_Tutorial_Dummy_Tutorials_Activate(long, object);
 };
 class RS2_InputManager_libs {
 public:
@@ -224,3 +240,216 @@ void RS2_Tutorial_Dodge_libs::Init(SCR* scr) {
 }
 void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Dodge_Functions_StaticInit() {}
 void* RS2_Tutorial_Dodge_libs::RS2_Tutorial_Dodge_Functions_Init(SCR* scr) { return 0; }
+
+static inline long& IVAR(void* iv, long off) { return *(long*)((char*)iv + off); }
+static inline RS2_Tutorial_Dummy_libs* DummyAt(void* vars) { return (RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)vars + 0x24)); }
+
+// NONMATCHING: 98.7% register allocation of GetText temporaries and object/this evaluation order in Activate calls
+void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Tutorial_libs::RS2_Tutorial_Play();
+    if (IVAR(m_initVars, 0x6c)) {
+        IVAR(m_initVars, 0x74) = 1;
+        if (IVAR(m_initVars, 0x50) == 8 || IVAR(m_initVars, 0x50) == 5) IVAR(m_initVars, 0x50) = 3;
+        return;
+    }
+    if (IVAR(m_initVars, 0x80)) {
+        IVAR(m_initVars, 0x80) = 0;
+        if ((unsigned long)(IVAR(m_initVars, 0x84) - 1) <= 3) {
+            HudAt()->Hud_TutorialTooltips_Success(0);
+            RS2_Tutorial_GiveReward(0x1e, 0xa);
+        }
+    }
+    if (IVAR(m_initVars, 0x58) == 1) {
+        if (IVAR(m_initVars, 0x50) == 0) {
+            DummyAt(m_vars)->DummyTuto_SetSkipDamage(1);
+            if (Tutorial_WaitForTimer(0.2f, 0)) {
+                Tutorial_ReinitTimer(0);
+                unsigned short* t2 = RS2_Tutorial_GetText(0x953023c4, 2);
+                unsigned short* t3 = RS2_Tutorial_GetText(0x953023c4, 3);
+                HudAt()->Hud_TutorialText_SplashScreen_Open(3, t3, t2);
+                IVAR(m_initVars, 0x50) = 3;
+            }
+        } else {
+            long s = IVAR(m_initVars, 0x50);
+            if (s == 3) {
+                RS2_Tutorial_Dodge_Wait();
+            } else if (s == 8) {
+                RS2_Tutorial_Dodge_Move();
+            } else if (s == 5) {
+                RS2_Tutorial_Dodge_TestResultDodge();
+            } else if (s == 6) {
+                if (RS2_Tutorial_Tests_GetDummyState() == 2) IVAR(m_initVars, 0x50) = 1;
+            } else if (s == 1) {
+                if (Tutorial_WaitForTimer(1.0f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    HudAt()->Hud_TutorialTooltips_Multi_Disable();
+                    HudAt()->Hud_TutorialTooltips_Disable();
+                    unsigned short* t2 = RS2_Tutorial_GetText(0x953023c4, 2);
+                    unsigned short* t6 = RS2_Tutorial_GetText(0x953023c4, 6);
+                    HudAt()->Hud_TutorialText_SplashScreen_Open(4, t6, t2);
+                    IVAR(m_initVars, 0x58) = 2;
+                    IVAR(m_initVars, 0x50) = 0;
+                    DummyAt(m_vars)->DummyTuto_FadeInRequest();
+                }
+            }
+        }
+    } else if (IVAR(m_initVars, 0x58) == 2) {
+        long s = IVAR(m_initVars, 0x50);
+        switch (s) {
+            case 0:
+                if (Tutorial_WaitForTimer(0.38f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    DummyAt(m_vars)->DummyTuto_SetSkipDamage(0);
+                    object o;
+                    DummyAt(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVAR(m_initVars, 0x30), o);
+                    DummyAt(m_vars)->DummyTuto_NotifyFadeInEnd();
+                    unsigned short* t7 = RS2_Tutorial_GetText(0x953023c4, 7);
+                    unsigned short* t8 = RS2_Tutorial_GetText(0x953023c4, 8);
+                    HudAt()->Hud_TutorialText_SplashScreen_Open(3, t8, t7);
+                    IVAR(m_initVars, 0x50) = 3;
+                }
+                break;
+            case 3:
+                RS2_Tutorial_Dodge_Wait();
+                break;
+            case 8:
+                RS2_Tutorial_Dodge_Move();
+                break;
+            case 5:
+                RS2_Tutorial_Dodge_TestResultDodge();
+                break;
+            case 6:
+                if (RS2_Tutorial_Tests_GetDummyState() == 2) {
+                    IVAR(m_initVars, 0x74) = 1;
+                    IVAR(m_initVars, 0x50) = 7;
+                }
+                break;
+            case 7:
+                if (IVAR(m_initVars, 0x74)) {
+                    if (Tutorial_WaitForTimer(0.15f, 0)) {
+                        Tutorial_ReinitTimer(0);
+                        unsigned short* t9 = RS2_Tutorial_GetText(0x953023c4, 9);
+                        HudAt()->Hud_TutorialTooltips_AddToStack(0, 0x118, t9, -1.0f);
+                        HudAt()->Hud_TutorialText_Disable();
+                        IVAR(m_initVars, 0x74) = 0;
+                    }
+                }
+                if (RS2_Tutorial_Tests_GetDummyState() == 3) {
+                    HudAt()->Hud_TutorialTooltips_Success(1);
+                    IVAR(m_initVars, 0x50) = 1;
+                    DummyAt(m_vars)->DummyTuto_FakeKill();
+                    DummyAt(m_vars)->DummyTuto_WinSuccessReward(1, 0x1f4);
+                } else if (RS2_Tutorial_Tests_GetDummyState() < 2 || RS2_Tutorial_Tests_GetDummyState() == 4) {
+                    HudAt()->Hud_TutorialTooltips_AddToStack(0, 0, (unsigned short*)"", -1.0f);
+                    HudAt()->Hud_TutorialTooltips_Warning(0);
+                    IVAR(m_initVars, 0x50) = 4;
+                }
+                break;
+            case 4:
+                if (Tutorial_WaitForTimer(0.3f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    IVAR(m_initVars, 0x50) = 3;
+                }
+                break;
+            case 1:
+                if (Tutorial_WaitForTimer(1.5f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    HudAt()->Hud_TutorialTooltips_Multi_Disable();
+                    HudAt()->Hud_TutorialTooltips_Disable();
+                    unsigned short* t7 = RS2_Tutorial_GetText(0x953023c4, 7);
+                    unsigned short* t10 = RS2_Tutorial_GetText(0x953023c4, 10);
+                    HudAt()->Hud_TutorialText_SplashScreen_Open(4, t10, t7);
+                    IVAR(m_initVars, 0x58) = 3;
+                    IVAR(m_initVars, 0x50) = 0;
+                    DummyAt(m_vars)->DummyTuto_FadeInRequest();
+                }
+                break;
+            case 2:
+                break;
+            }
+    } else if (IVAR(m_initVars, 0x58) == 3) {
+        long s = IVAR(m_initVars, 0x50);
+        switch (s) {
+            case 0:
+                if (Tutorial_WaitForTimer(0.38f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    object o;
+                    DummyAt(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVAR(m_initVars, 0x30), o);
+                    DummyAt(m_vars)->DummyTuto_NotifyFadeInEnd();
+                    unsigned short* t13 = RS2_Tutorial_GetText(0x953023c4, 13);
+                    unsigned short* t11 = RS2_Tutorial_GetText(0x953023c4, 11);
+                    HudAt()->Hud_TutorialText_SplashScreen_Open(3, t11, t13);
+                    IVAR(m_initVars, 0x50) = 3;
+                }
+                break;
+            case 3:
+                RS2_Tutorial_Dodge_Wait();
+                break;
+            case 8:
+                RS2_Tutorial_Dodge_Move();
+                break;
+            case 5:
+                RS2_Tutorial_Dodge_TestResultDodge();
+                break;
+            case 6:
+                if (RS2_Tutorial_Tests_GetDummyState() == 2) {
+                    IVAR(m_initVars, 0x74) = 1;
+                    IVAR(m_initVars, 0x50) = 7;
+                }
+                break;
+            case 7:
+                if (IVAR(m_initVars, 0x74)) {
+                    if (Tutorial_WaitForTimer(0.15f, 0)) {
+                        Tutorial_ReinitTimer(0);
+                        unsigned short* t9 = RS2_Tutorial_GetText(0x953023c4, 9);
+                        HudAt()->Hud_TutorialTooltips_AddToStack(0, 0x118, t9, -1.0f);
+                        HudAt()->Hud_TutorialText_Disable();
+                        IVAR(m_initVars, 0x74) = 0;
+                        *(float*)((char*)m_initVars + 0x3c) = -1.0f;
+                    }
+                }
+                if (RS2_Tutorial_Tests_IsDummyDestroy()) {
+                    HudAt()->Hud_TutorialTooltips_Success(1);
+                    IVAR(m_initVars, 0x50) = 1;
+                    DummyAt(m_vars)->DummyTuto_FakeKill();
+                    DummyAt(m_vars)->DummyTuto_WinSuccessReward(1, 0x1f4);
+                } else if (RS2_Tutorial_Tests_GetDummyState() < 2 || RS2_Tutorial_Tests_GetDummyState() == 4) {
+                    HudAt()->Hud_TutorialTooltips_AddToStack(0, 0, (unsigned short*)"", -1.0f);
+                    HudAt()->Hud_TutorialTooltips_Warning(0);
+                    IVAR(m_initVars, 0x50) = 4;
+                }
+                break;
+            case 4:
+                if (Tutorial_WaitForTimer(0.3f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    IVAR(m_initVars, 0x50) = 3;
+                }
+                break;
+            case 1:
+                if (Tutorial_WaitForTimer(1.5f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    HudAt()->Hud_TutorialTooltips_Multi_Disable();
+                    HudAt()->Hud_TutorialTooltips_Disable();
+                    unsigned short* t13 = RS2_Tutorial_GetText(0x953023c4, 13);
+                    unsigned short* t12 = RS2_Tutorial_GetText(0x953023c4, 12);
+                    HudAt()->Hud_TutorialText_SplashScreen_Open(4, t12, t13);
+                    IVAR(m_initVars, 0x58) = 4;
+                    IVAR(m_initVars, 0x50) = 0;
+                }
+                break;
+            case 2:
+                break;
+            }
+    } else if (IVAR(m_initVars, 0x58) == 4) {
+        if (Tutorial_WaitForTimer(0.3f, 0)) {
+            Tutorial_ReinitTimer(0);
+            unsigned short* t6 = RS2_Tutorial_GetText(0x95302416, 6);
+            unsigned short* t0 = RS2_Tutorial_GetText(0x953023c4, 0);
+            HudAt()->Hud_TutorialText_SplashScreen_Open(1, t0, t6);
+            HudAt()->Hud_TutorialTooltips_Disable();
+            HudAt()->Hud_TutorialTooltips_Multi_Disable();
+            RS2_Tutorial_CompleteTutorial();
+        }
+    }
+}

@@ -96,6 +96,9 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
 ## `*_StaticInit` writing a block of statics through one base register (lead-verified, 94% vs ~60%)
 Pattern: `lis rX, lbl_1_bss_NN@ha ; ... addi r30, rX, lbl_1_bss_NN@l ; stw .., 0x10(r30) ; stw .., 0xc(r30) ...`.
+RULE: if the asm uses ONE label + offsets -> one aggregate (struct/array) with that label name. If the asm
+references DISTINCT labels (`lbl_1_bss_508`, `lbl_1_bss_50C`...) -> separate `static` variables named exactly
+like the labels (P0140). Mixing them up breaks the callers.
 The statics are ONE aggregate defined in the file (not separate `extern`s, not separate statics):
 ```cpp
 struct WeaponStatics { object o0; object o1; unsigned long k8; unsigned long kC; unsigned long k10; };

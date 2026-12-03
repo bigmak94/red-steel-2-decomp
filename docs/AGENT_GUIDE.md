@@ -83,6 +83,9 @@ pass `--cc` or `--flags`. If you think the compiler is wrong, say so in your rep
 
 ## Calling convention / reading the assembly (PowerPC, CodeWarrior)
 
+* Each asm line is `/* ADDR FILEOFF  BYTES */ instr`. The FIRST column is the address (what `.L_xxxx`
+  labels and jump tables refer to); the second is only the file offset (+0xE0 in the RSO). Ignore it.
+
 * Arguments: integers/pointers in r3, r4, r5, ... ; floats in f1, f2, ... . `this` is r3.
   Return value in r3 (int/pointer) or f1 (float).
 * `bl X` = call. `b X` as the last instruction = tail call. `blr` = return.

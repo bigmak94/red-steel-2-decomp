@@ -20,7 +20,8 @@ void SCR_InitMetaWait(float f);
 float TIME_GetDT_C();
 float MTH_FloatRand_C(float a, float b);
 class RS2_MsgManager_libs { public: void MsgManager_AddMsg(object o, SCR_tt_StringID_ id, long l); };
-class Geea_Spawner_libs { public: void Geea_Spawner_Activate(long a); void Geea_Spawner_PlayerHasBeenSeen(); long Geea_Spawner_GetNbSpawnedElement(); };
+class Geea_Spawner_libs { public: void Geea_Spawner_Activate(long a); void Geea_Spawner_PlayerHasBeenSeen(); long Geea_Spawner_GetNbSpawnedElement(); void Geea_Spawner_KillAllMyMover(); };
+class RS2_SfxManager_libs { public: void SfxManager_Fx_SetId_Free(object o, long l); void SfxManager_Fx_SetId_StopThenFree(object o, long l); };
 long MDF_OwnerGet_C(MDF* m);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
@@ -608,6 +609,10 @@ public:
     long Enemy_UpdateRotationToTarget();
     void Enemy_StartAnimWait();
     long Enemy_IsInDangerMode();
+    void Enemy_ResetArmour();
+    void Enemy_StopCurrentAction();
+    void Enemy_DetectTargetToWait();
+    long Enemy_IsPlayerDetected();
 };
 
 class RS2_Enemy : public RS2_Enemy_libs {
@@ -654,6 +659,7 @@ public:
     void Enemy_ENB_PlayAnimRestoreArmourEnd();
     void Enemy_ENB_ResetDrone();
     void Enemy_ENB_UpdateDrone(long v);
+    void Enemy_ENB_RemoveAllArmour();
     virtual ~RS2_EnemyEnforcerOkaji_libs();
     virtual void Actor_TakeDamage(S_DamageContext);
     virtual vector Pawn_GetLookAtPos();
@@ -781,6 +787,7 @@ void RS2_EnemyEnforcerOkaji::StaticInit() { RS2_EnemyEnforcerOkaji_libs::StaticI
 
 void RS2_EnemyEnforcerOkaji::Init(SCR* scr) {}
 
+// NONMATCHING: 98.7% float constant base register loaded before the counter init (reg order differs)
 long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_State_Defense() {
     long r30;
     long r29;
@@ -891,6 +898,7 @@ L6718:
     return 2;
 }
 
+// NONMATCHING: 96.6% this/state register assignment swapped and StringID temp copy
 long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_RestoreArmour() {
     long r29 = 0;
     if (SCR_TrackTestTransition_C(1)) {
@@ -970,6 +978,96 @@ long RS2_EnemyEnforcerOkaji::TRACK_EnemyEnforcerOkaji_State_Defense(void* self, 
 
 long RS2_EnemyEnforcerOkaji::TRACK_EnemyEnforcerOkaji_RestoreArmour(void* self, unsigned long) {
     return ((RS2_EnemyEnforcerOkaji*)self)->_EnemyEnforcerOkaji_RestoreArmour();
+}
+
+// NONMATCHING: 99.4% original emits a duplicated beq on the same compare (source form not found)
+long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_State_Idle() {
+    long r29;
+    if (SCR_i_GetMetaLabel() == 5) goto L6DB4;
+    if (SCR_TrackTestTransition_C(1)) {
+        r29 = 0;
+        *(long*)((char*)m_initVars + 0x2e1c) = r29;
+        *(long*)((char*)m_initVars + 0x2e18) = 1;
+        *(long*)((char*)m_initVars + 0xB25C) = 1;
+        *(long*)((char*)m_initVars + 0xB1DC) = r29;
+        *(float*)((char*)m_initVars + 0xB1C0) = 0.0f;
+        Enemy_ENB_RemoveAllArmour();
+        Enemy_Sfx_SetBuffState(0, 0.0f);
+        *(long*)((char*)m_vars + 0x4c0) = r29;
+        *(long*)((char*)m_vars + 0x4c4) = r29;
+        *(long*)((char*)m_initVars + 0xB254) = r29;
+        if (*(long*)((char*)m_initVars + 0xB20C) != 0) {
+            ((Geea_Spawner_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0xB210)))->Geea_Spawner_Activate(1);
+        }
+    }
+    if (SCR_TrackTestTransition_C(2)) {
+        *(long*)((char*)m_initVars + 0x2e1c) = 1;
+        *(long*)((char*)m_initVars + 0x2e18) = 0;
+        Enemy_ENB_SetGuard(1);
+    }
+    if (SCR_TrackTestTransition_C(4)) {
+        long vs = *(long*)((char*)m_vars + 0x4c4);
+        if (vs == 0 && *(long*)((char*)m_initVars + 0xB254) == 0) {
+            *(long*)((char*)m_initVars + 0xB254) = ((Geea_Spawner_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0xB210)))->Geea_Spawner_GetNbSpawnedElement();
+            goto L6E48;
+        }
+        if (vs == 0) {
+            if (Enemy_IsPlayerDetected() != 0) {
+                Enemy_ENB_ResetDrone();
+                Enemy_ENB_PlayAnimRestoreArmourStart();
+                *(long*)((char*)m_vars + 0x4c4) = 1;
+                goto L6E48;
+            }
+        }
+        if (*(long*)((char*)m_vars + 0x4c4) != 1) goto L6CB0;
+        if (*(long*)((char*)m_initVars + 0xB25C) == 0) goto L6C38;
+        if (Enemy_DetectTargetToTurn() != 0) goto L6C38;
+        Enemy_ENB_UpdateDrone(0);
+        goto L6E48;
+L6C38:
+        *(long*)((char*)m_vars + 0x4c4) = 2;
+        Enemy_ENB_PlayAnimRestoreArmourEnd();
+        if (*(long*)((char*)m_initVars + 0xB25C) == 0) goto L6E48;
+        *(float*)((char*)m_initVars + 0xB224) = 1.0f;
+        Enemy_ENB_UpdateDrone(0);
+        *(long*)((char*)m_initVars + 0xB25C) = 0;
+        if (*(long*)((char*)m_initVars + 0xB210) != 0) {
+            ((Geea_Spawner_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0xB210)))->Geea_Spawner_KillAllMyMover();
+        }
+        Enemy_ResetArmour();
+        goto L6E48;
+L6CB0:
+        if (Enemy_DetectTargetToTurn() == 0) goto L6E0C;
+        if (Enemy_IsAnimFinished() == 0 && *(long*)((char*)m_vars + 0x4c4) != 3) goto L6E48;
+        {
+            object me1 = ObjMe();
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_SetId_Free(me1, *(long*)((char*)m_initVars + 0xB228));
+            object me2 = ObjMe();
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_SetId_StopThenFree(me2, *(long*)((char*)m_initVars + 0xB26C));
+        }
+        Enemy_StopCurrentAction();
+        *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
+        *(vector*)((char*)m_vars + 0x5c4) = vector(0.0f, 0.0f, 0.0f);
+        Enemy_InformEnemyManagerToCloseArena();
+        SCR_SetMetaLabel(5);
+    }
+L6DB4:
+    if (Enemy_UpdateRotationToTarget() != 0) {
+        return 1;
+    }
+    SCR_SetMetaLabel(0);
+    Enemy_DetectTargetToWait();
+    Enemy_InformEnemyManagerToStartFighting(1);
+    Enemy_GoalUpdate();
+    goto L6E48;
+L6E0C:
+    if (Enemy_IsAnimFinished() == 0) goto L6E48;
+    if (*(long*)((char*)m_vars + 0x4c4) == 2) {
+        *(long*)((char*)m_vars + 0x4c4) = 3;
+    }
+    Enemy_PlayAnimIdle();
+L6E48:
+    return 2;
 }
 
 long RS2_EnemyEnforcerOkaji::TRACK_EnemyEnforcerOkaji_State_Idle(void* self, unsigned long) {

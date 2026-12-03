@@ -156,6 +156,7 @@ long RS2_Tutorial_Dummy_libs::Actor_CanFeedbackTargetting() {
     return *(long*)((char*)m_initVars + 0x148);
 }
 
+// NONMATCHING: 93% the static block base register is computed after the first LOA call (original hoists lis/addi before it) and the offset-0 store reuses the hi part
 void RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_Functions_StaticInit() {
     s_dummyFuncStatics[21] = LOA_pt_KeySearchRealAddress(0x05e01074, 0);
     s_dummyFuncStatics[20] = 0x7e305fea;

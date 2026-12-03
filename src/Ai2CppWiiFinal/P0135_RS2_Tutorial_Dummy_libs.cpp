@@ -144,6 +144,7 @@ public:
     void DummyTuto_InitImpactAreas();
     void DummyTuto_AttachToolHelper();
     void DummyTuto_Init();
+    void DummyTuto_FinishKillInitialize();
     void RS2_Tutorial_Dummy_PosSet(vector, vector);
     void RS2_Tutorial_Dummy_SetSpawnObject(object);
     object RS2_Tutorial_Dummy_GetSpawnObject();
@@ -156,6 +157,7 @@ public:
     void DummyTuto_SlashDir_Reset();
     void DummyTuto_HiddenMove_Reset();
     void DummyTuto_SetHiddenMoveId(long);
+    void DummyTuto_Parry_Dir_UberStateSet(long);
 };
 
 struct TBO;
@@ -164,17 +166,49 @@ public:
     void PickUpManager_SetPickUpDelayed(float);
     void PickUpManager_Use(object, long, long, long, long, float, object, object, long);
 };
+class RS2_SfxManager_libs {
+public:
+    void SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
+};
+char* SCR_go_GetUniverseInit();
 class RS2_AutoTracking_libs {
 public:
     void RS2_AutoTracking_Notify_MoneyGain_Tutorial(long);
 };
 extern void* lbl_1_bss_4D4;
 extern unsigned long lbl_1_bss_4F8;
+extern unsigned long lbl_1_bss_4A8;
 object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
 long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
 void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* p);
 void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* p);
 void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+struct MTH_tt_Matrix44 { float m[16]; };
+void OBJ_RotationGetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+void OBJ_RotationSetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+extern object lbl_1_bss_4E4;
+extern void* lbl_1_bss_4F4;
+extern void* lbl_1_bss_4C4;
+class RS2_TutorialManager_libs {
+public:
+    void RS2_TutorialManager_TrainingDummyRegister(unsigned long);
+    void RS2_TutorialManager_NotifyPlayerAction(long);
+};
+class RS2_Targetting_Manager_libs {
+public:
+    void TgtMgr_RemoveTarget(object);
+};
+class RS2_Pawn_Player_libs {
+public:
+    void PawnPlr_StopControlled();
+    void PawnPlr_StartControlled(long);
+};
+float MTH_FloatModulo_C(float a, float b);
+long OBJ_IsDuplicated_C(OBJ* o);
+unsigned long OBJ_KeyGet_C(OBJ* o);
+void OBJ_RotateLocalX_C(OBJ* o, float f);
+long SCR_MainActorGet_C(long a);
+void VIS_DrawMaskSet_C(VIS* v, long a, long b);
 struct ObjFromPtr : object { ObjFromPtr(void* p) { m_handle = p; } };
 inline vector HorOf(OBJ* o) { vector v; OBJ_HorizonGet_C(o, &v); return v; }
 extern void* lbl_1_bss_4B4;
@@ -353,6 +387,7 @@ void RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_SetSpawnObject(object o) {
     if (*(long*)((char*)m_initVars + 0x10c) > 0) DummyTuto_ResetPos();
 }
 
+// NONMATCHING: 99.7% vector temporaries stack slots differ
 void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     SCR2CPP_Context ctx(m_scr);
     *(object*)((char*)m_initVars + 0x118) = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjMe(), ObjMe());
@@ -373,17 +408,20 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &t58);
 }
 
+// NONMATCHING: 99.5% vector temporaries stack slots differ
 void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x118) == 0) {
         *(object*)((char*)m_initVars + 0x118) = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjMe(), ObjMe());
-        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x118), lbl_1_bss_4F8)))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
+        long md = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x118), lbl_1_bss_4F8);
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)md))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
     }
     if (*(long*)((char*)m_initVars + 0x11c) == 0) {
         *(object*)((char*)m_initVars + 0x11c) = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjMe(), ObjMe());
-        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x11c), lbl_1_bss_4F8)))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
+        long md = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x11c), lbl_1_bss_4F8);
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)md))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
     }
-    vector banking; vector sight;
+    vector sight; vector banking;
     OBJ_BankingGet_C(m_obj, &banking);
     OBJ_SightGet_C(m_obj, &sight);
     OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &sight, &banking);
@@ -404,4 +442,524 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     OBJ_PosGet_C(m_obj, &pos2);
     vector v64 = pos2 + g4c;
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &v64);
+}
+
+// NONMATCHING: 99.4% register assignment of the MDF/SKL locals
+void RS2_Tutorial_Dummy_libs::DummyTuto_InitImpactAreas() {
+    SCR2CPP_Context ctx(m_scr);
+    object o34 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
+    *(object*)((char*)m_initVars + 0x17c) = o34;
+    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o34.m_handle, 3, 0), 0, 1);
+    void* r29 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
+    if (r29 != 0) {
+        void* r30 = SKL_ObjGetByChannel_C((SKL*)r29, 0xf);
+        if (r30 != 0) {
+            OBJ_HieSetFather_C((OBJ*)o34.m_handle, (OBJ*)r30);
+            MTH_tt_Matrix44 mx;
+            OBJ_RotationGetM44_C((OBJ*)r30, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o34.m_handle, &mx);
+            vector p;
+            OBJ_PosGet_C((OBJ*)r30, &p);
+            OBJ_PosSet_C((OBJ*)o34.m_handle, &p);
+        }
+    }
+    object o24 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
+    o34 = o24;
+    *(object*)((char*)m_initVars + 0x180) = o24;
+    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o34.m_handle, 3, 0), 0, 1);
+    if (r29 != 0) {
+        void* r30 = SKL_ObjGetByChannel_C((SKL*)r29, 0xf);
+        if (r30 != 0) {
+            OBJ_HieSetFather_C((OBJ*)o34.m_handle, (OBJ*)r30);
+            MTH_tt_Matrix44 mx;
+            OBJ_RotationGetM44_C((OBJ*)r30, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o34.m_handle, &mx);
+            vector p;
+            OBJ_PosGet_C((OBJ*)r30, &p);
+            OBJ_PosSet_C((OBJ*)o34.m_handle, &p);
+        }
+    }
+    object o14 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
+    o34 = o14;
+    *(object*)((char*)m_initVars + 0x184) = o14;
+    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o34.m_handle, 3, 0), 0, 1);
+    if (r29 != 0) {
+        void* r30 = SKL_ObjGetByChannel_C((SKL*)r29, 0xf);
+        if (r30 != 0) {
+            OBJ_HieSetFather_C((OBJ*)o34.m_handle, (OBJ*)r30);
+            MTH_tt_Matrix44 mx;
+            OBJ_RotationGetM44_C((OBJ*)r30, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o34.m_handle, &mx);
+            vector p;
+            OBJ_PosGet_C((OBJ*)r30, &p);
+            OBJ_PosSet_C((OBJ*)o34.m_handle, &p);
+        }
+    }
+}
+
+// NONMATCHING: 99.3% register/stack allocation of locals
+void RS2_Tutorial_Dummy_libs::DummyTuto_Init() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)m_vars = 0;
+    *(long*)((char*)m_initVars + 0x14c) = 0;
+    *(long*)((char*)m_initVars + 0x10c) = -1;
+    *(void**)((char*)m_initVars + 0x354) = OBJ_MDFGet_C(m_obj, 0xf, 0);
+    *(void**)((char*)m_initVars + 0x1b8) = OBJ_MDFGet_C(m_obj, 7, 0);
+    *(long*)((char*)m_initVars + 0x168) = 0;
+    *(float*)((char*)m_vars + 4) = 250.0f;
+    if (*(long*)((char*)m_initVars + 0x1e0) == 0) {
+        *(long*)((char*)m_initVars + 0x1e0) = SCR_MainActorGet_C(0);
+    }
+    *(long*)((char*)m_initVars + 0x1e4) = 0;
+    *(long*)((char*)m_initVars + 0x144) = 0;
+    *(long*)((char*)m_initVars + 0x16c) = 1;
+    *(long*)((char*)m_initVars + 0x35c) = -1;
+    MDF_ControlApplySet_C((MDF*)m_scr, 1);
+    *(void**)((char*)m_initVars + 0x358) = OBJ_MDFGet_C(m_obj, 0x15, 0);
+    MDF_ControlApplySet_C((MDF*)*(void**)((char*)m_initVars + 0x358), 0);
+    if (*(long*)((char*)m_initVars + 0x110) == 0) goto L18;
+    RS2_Tutorial_Dummy_PosSet(PosOf(*(OBJ**)((char*)m_initVars + 0x110)), SightOf(*(OBJ**)((char*)m_initVars + 0x110)));
+L18:
+    if (OBJ_IsDuplicated_C(m_obj) != 0) goto L60;
+    {
+        unsigned long r29;
+        void* r28 = lbl_1_bss_4F4;
+        r29 = OBJ_KeyGet_C(m_obj);
+        ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)r28, 0, 0)))->RS2_TutorialManager_TrainingDummyRegister(r29);
+    }
+L60:
+    {
+        void* r31 = OBJ_MDFGet_C(m_obj, 6, 0);
+        void* r29 = SKL_ObjGetByChannel_C((SKL*)r31, 0x13);
+        OBJ_HieSetFather_C(*(OBJ**)((char*)m_initVars + 0x1c4), (OBJ*)r29);
+        vector a8;
+        OBJ_BankingGet_C((OBJ*)r29, &a8);
+        vector b4 = -a8;
+        vector c0;
+        OBJ_SightGet_C((OBJ*)r29, &c0);
+        vector cc = -c0;
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c4), &cc, &b4);
+        OBJ_RotateLocalX_C(*(OBJ**)((char*)m_initVars + 0x1c4), -0.35f);
+        vector v78;
+        OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x1c4), &v78);
+        vector t84(v78.x * 0.23f, v78.y * 0.23f, v78.z * 0.23f);
+        vector p90;
+        OBJ_PosGet_C((OBJ*)r29, &p90);
+        vector t9c = p90 - t84;
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1c4), &t9c);
+        void* r28 = SKL_ObjGetByChannel_C((SKL*)r31, 0x22);
+        OBJ_HieSetFather_C(*(OBJ**)((char*)m_initVars + 0x1bc), (OBJ*)r28);
+        MTH_tt_Matrix44 mx;
+        OBJ_RotationGetM44_C((OBJ*)r28, &mx);
+        OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x1bc), &mx);
+        vector h48;
+        OBJ_HorizonGet_C((OBJ*)r28, &h48);
+        vector t54(h48.x * 0.13f, h48.y * 0.13f, h48.z * 0.13f);
+        vector p60;
+        OBJ_PosGet_C((OBJ*)r28, &p60);
+        vector t6c = p60 + t54;
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1bc), &t6c);
+        if (*(long*)((char*)m_initVars + 0x1c0) != 0) goto L300;
+        if (OBJ_IsDuplicated_C(m_obj) != 0) goto L300;
+        {
+            object o14 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjFromPtr(*(void**)((char*)m_initVars + 0x1bc)), ObjMe());
+            *(object*)((char*)m_initVars + 0x1c0) = o14;
+        }
+        void* r28c = SKL_ObjGetByChannel_C((SKL*)r31, 0x13);
+        OBJ_HieSetFather_C(*(OBJ**)((char*)m_initVars + 0x1c0), (OBJ*)r28c);
+        MTH_tt_Matrix44 mx2;
+        OBJ_RotationGetM44_C((OBJ*)r28c, &mx2);
+        OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x1c0), &mx2);
+        vector h18;
+        OBJ_HorizonGet_C((OBJ*)r28c, &h18);
+        vector t24(h18.x * 0.13f, h18.y * 0.13f, h18.z * 0.13f);
+        vector p30;
+        OBJ_PosGet_C((OBJ*)r28c, &p30);
+        vector t3c = p30 + t24;
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1c0), &t3c);
+        OBJ_RotateLocalX_C(*(OBJ**)((char*)m_initVars + 0x1c0), 3.1415927f);
+    }
+L300:
+    Dummy_DisplayArmor(0, -1);
+    Dummy_DisplayShield(0);
+    Dummy_DisplayWeapon(0, 0);
+    Dummy_DisplayTarget(0);
+    DummyTuto_InitImpactAreas();
+    DummyTuto_FinishKillInitialize();
+    if (OBJ_IsDuplicated_C(m_obj) != 0) goto L374;
+    DummyTuto_AttachToolHelper();
+    SCR_TrackChange_C(4, (SCR_tt_Function_*)lbl_1_bss_4C4);
+L374:
+    ;
+}
+
+// NONMATCHING: 96.6% loop reloads the object handle; zero temp uses another register
+void RS2_Tutorial_Dummy_libs::DummyTuto_FakeKill() {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60018, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    OBJ_ControlRenderSet_C(m_obj, 0);
+    Dummy_DisplayShield(0);
+    Dummy_DisplayWeapon(0, 0);
+    Dummy_DisplayArmor(0, -1);
+    Dummy_DisplayTarget(0);
+    *(long*)m_vars = 0;
+    long i = 0;
+    long off = 0;
+    if (OBJ_IsDuplicated_C(m_obj) != 0) goto END;
+    goto CHECK;
+BODY:
+    {
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x118 + off), lbl_1_bss_4F8)))->DummyTuto_FakeKill();
+        i++;
+        off += 4;
+    }
+CHECK:
+    if (i >= 5) goto END;
+    if (*(long*)((char*)m_initVars + 0x118 + off) != 0) goto BODY;
+END:
+    ;
+}
+
+// NONMATCHING: 96.8% loop reloads the object handle; zero temp uses another register
+void RS2_Tutorial_Dummy_libs::DummyTuto_Kill() {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60018, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    OBJ_ControlRenderSet_C(m_obj, 0);
+    Dummy_DisplayShield(0);
+    Dummy_DisplayWeapon(0, 0);
+    Dummy_DisplayArmor(0, -1);
+    Dummy_DisplayTarget(0);
+    ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_4F4, 0, 0)))->RS2_TutorialManager_NotifyPlayerAction(5);
+    *(long*)m_vars = 0;
+    if (*(long*)((char*)m_initVars + 0x1e4) != 0) {
+        ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ObjMe());
+        *(long*)((char*)m_initVars + 0x1e4) = 0;
+    }
+    *(long*)((char*)m_initVars + 0x360) = 0;
+    SCR_TrackStop_C(2);
+    long i = 0;
+    long off = 0;
+    if (OBJ_IsDuplicated_C(m_obj) != 0) goto AFTER;
+    goto CHECK;
+BODY:
+    {
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x118 + off), lbl_1_bss_4F8)))->DummyTuto_Kill();
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x118 + off), 0, 0)))->DummyTuto_DestroyImpcaAreas();
+        OBJ_Destroy_C(*(OBJ**)((char*)m_initVars + 0x118 + off));
+        i++;
+        *(long*)((char*)m_initVars + 0x118 + off) = 0;
+        off += 4;
+    }
+CHECK:
+    if (i >= 5) goto AFTER;
+    if (*(long*)((char*)m_initVars + 0x118 + off) != 0) goto BODY;
+AFTER:
+    if (*(long*)((char*)m_initVars + 0x10c) == 0xc) {
+        if (*(long*)((char*)m_initVars + 0x20c) == 4) {
+            ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StopControlled();
+        }
+    }
+}
+
+// NONMATCHING: 99.1% stack/register allocation of vector temporaries
+void RS2_Tutorial_Dummy_libs::DummyTuto_ResetPos() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Tutorial_Dummy_PosSet(PosOf(*(OBJ**)((char*)m_initVars + 0x110)), SightOf(*(OBJ**)((char*)m_initVars + 0x110)));
+    if (*(long*)((char*)m_initVars + 0x10c) == 0xc && *(long*)((char*)m_initVars + 0x20c) == 4) {
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartControlled(0);
+        vector s = SightOf(m_obj) * 2.0f;
+        vector p1d0 = PosOf(m_obj) + s;
+        if (*(long*)((char*)m_initVars + 0x1d8) == 2) {
+            vector v158(0.0f, 0.0f, 1.0f);
+            vector s164;
+            OBJ_SightGet_C(m_obj, &s164);
+            vector m170 = -s164;
+            OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &m170, &v158);
+            vector s128;
+            OBJ_SightGet_C(m_obj, &s128);
+            vector s134(s128.x * 5.0f, s128.y * 5.0f, s128.z * 5.0f);
+            vector pos140 = PosOf(m_obj);
+            vector a14c = pos140 + s134;
+            p1d0 = a14c;
+            if (MTH_FloatModulo_C((float)*(long*)((char*)m_initVars + 0x248), 2.0f) == 0.0f) {
+                vector h104 = HorOf(m_obj);
+                float one = 1.0f;
+                vector v110(h104.x * one, h104.y * one, h104.z * one);
+                vector a11c = p1d0 + v110;
+                OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &a11c);
+            } else {
+                vector e8 = HorOf(m_obj);
+                float one2 = 1.0f;
+                vector ec(e8.x * one2, e8.y * one2, e8.z * one2);
+                vector f8 = p1d0 - ec;
+                OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &f8);
+            }
+            *(long*)((char*)m_initVars + 0x248) = *(long*)((char*)m_initVars + 0x248) + 1;
+        } else {
+            vector hbc = HorOf(m_obj) * 2.0f;
+            vector d4 = p1d0 + hbc;
+            OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &d4);
+            vector h98 = HorOf(m_obj) * 2.0f;
+            vector b0 = p1d0 - h98;
+            OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &b0);
+        }
+    } else if (*(long*)((char*)m_initVars + 0x10c) == 0x15) {
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartControlled(0);
+        vector b80;
+        OBJ_BankingGet_C(m_obj, &b80);
+        vector s8c;
+        OBJ_SightGet_C(m_obj, &s8c);
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &s8c, &b80);
+        vector v50(-1.5f, -1.0f, 0.0f);
+        vector v5c;
+        MTH_VecLocalToGlobal_C(m_obj, &v50, &v5c);
+        vector p68 = PosOf(m_obj);
+        vector t74 = p68 + v5c;
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &t74);
+        vector b38;
+        OBJ_BankingGet_C(m_obj, &b38);
+        vector s44;
+        OBJ_SightGet_C(m_obj, &s44);
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &s44, &b38);
+        vector v8(1.5f, -1.0f, 0.0f);
+        vector v14;
+        MTH_VecLocalToGlobal_C(m_obj, &v8, &v14);
+        vector p20 = PosOf(m_obj);
+        vector t2c = p20 + v14;
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &t2c);
+    } else if (*(long*)((char*)m_initVars + 0x10c) == 0x17) {
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartControlled(0);
+    }
+}
+
+#define DLB(off) (*(unsigned long*)(tb + (off)))
+#define DIV(off) (*(long*)((char*)m_initVars + (off)))
+#define DIVF(off) (*(float*)((char*)m_initVars + (off)))
+#define DMV(off) (*(long*)((char*)m_vars + (off)))
+#define DMVF(off) (*(float*)((char*)m_vars + (off)))
+#define DLBL(off) (*(unsigned long*)((char*)&lbl_1_bss_4A8 + (off)))
+
+void RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_Tutorials_Activate(long st, object o) {
+    char* tb = (char*)&lbl_1_bss_4A8;
+    SCR2CPP_Context ctx(m_scr);
+    if (!OBJ_IsDuplicated_C(m_obj)) DummyTuto_InitDuplicates();
+    if (DMV(0) == 0) DummyTuto_Init();
+    DIV(0x10c) = st;
+    DMV(0) = 1;
+    DIV(0x14c) = 0;
+    DMVF(8) = DMVF(4);
+    DIV(0x148) = 1;
+    DIV(0x1f4) = 0;
+    DIVF(0x1f8) = 0.0f;
+    DIV(0x208) = 0;
+    DIV(0x1fc) = 0;
+    DIV(0x200) = 0;
+    DIV(0x248) = 0;
+    DIV(0x1b4) = 0;
+    DIV(0x130) = 0;
+    DIV(0x244) = 0;
+    DIVF(0x114) = 3.0f;
+    DIV(0x360) = 0;
+    DIV(0x35c) = -1;
+    DIVF(0x134) = 5.0f;
+    Dummy_DisplayArmor(0, -1);
+    Dummy_DisplayTarget(0);
+    Dummy_DisplayShield(0);
+    Dummy_DisplayWeapon(0, 0);
+    SCR_TrackStop_C(2);
+    OBJ_ControlRenderSet_C(m_obj, 1);
+    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0), 0);
+    if (DIV(0x110) != 0) {
+        RS2_Tutorial_Dummy_PosSet(PosOf(*(OBJ**)((char*)m_initVars + 0x110)), SightOf(*(OBJ**)((char*)m_initVars + 0x110)));
+    }
+    DummyTuto_PlayAnim(0, 0, 1.0f);
+    switch (DIV(0x10c)) {
+    case 5:
+        DIV(0x1d0) = 1;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DIV(0x360) = DLB(0x38);
+        break;
+    case 20:
+        DIV(0x1d0) = 1;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x18c) = 0;
+        DIV(0x190) = 0;
+        DIV(0x1a8) = 1;
+        DMVF(8) = 120.0f;
+        DIV(0x14c) = 1;
+        Dummy_DisplayWeapon(1, 0);
+        DummyTuto_PlayAnim(0x3e, 0, 1.0f);
+        DIV(0x360) = DLB(0x20);
+        break;
+    case 8:
+        DIV(0x1d0) = 1;
+        Dummy_DisplayWeapon(1, 0);
+        DIVF(0x134) = 3.0999999f;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x18c) = 0;
+        DIV(0x190) = 0;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DMVF(8) = 120.0f;
+        DIV(0x168) = 0;
+        DummyTuto_PlayAnim(0, 0, 1.0f);
+        DIV(0x360) = DLB(0x14);
+        break;
+    case 22:
+        DIV(0x1d0) = 9;
+        Dummy_DisplayWeapon(1, 0);
+        DIVF(0x134) = 3.0999999f;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x18c) = 0;
+        DIV(0x190) = 0;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DMVF(8) = 120.0f;
+        DIV(0x168) = 0;
+        DummyTuto_PlayAnim(0, 0, 1.0f);
+        DIV(0x360) = DLB(0x44);
+        break;
+    case 18:
+        DIV(0x1d0) = 1;
+        Dummy_DisplayWeapon(1, 0);
+        DIVF(0x134) = 3.0999999f;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x18c) = 0;
+        DIV(0x190) = 0;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DMVF(8) = 300.0f;
+        DummyTuto_PlayAnim(0, 0, 1.0f);
+        DummyTuto_Parry_Dir_UberStateSet(0);
+        DIV(0x360) = DLB(0x30);
+        break;
+    case 10:
+        DIV(0x1d0) = 1;
+        Dummy_DisplayShield(1);
+        Dummy_DisplayTarget(1);
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x18c) = 0;
+        DIV(0x190) = 0;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DMVF(8) = 180.0f;
+        DummyTuto_PlayAnim(1, 0, 1.0f);
+        DIV(0x360) = DLB(0x24);
+        DIV(0x14c) = 1;
+        break;
+    case 16:
+        DIV(0x1d0) = 1;
+        DIV(0x18c) = 1;
+        DIV(0x190) = 1;
+        DIV(0x198) = 0;
+        DIV(0x19c) = 0;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DIV(0x360) = DLB(0x8);
+        DIVF(0x134) = 5.9000001f;
+        break;
+    case 21:
+        DIV(0x1d0) = 1;
+        DIV(0x18c) = 1;
+        DIV(0x190) = 1;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 0;
+        DummyTuto_PlayAnim(0, 0, 1.0f);
+        DIV(0x360) = DLB(0x0);
+        DIVF(0x134) = 8.0f;
+        if (!OBJ_IsDuplicated_C(m_obj)) DummyTuto_InitEQ();
+        break;
+    case 23:
+        DIV(0x1d0) = 1;
+        DIV(0x18c) = 1;
+        DIV(0x190) = 1;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DIV(0x1ac) = 0;
+        DummyTuto_PlayAnim(0, 0, 1.0f);
+        DIV(0x360) = DLB(0x28);
+        DIVF(0x134) = 20.0f;
+        break;
+    case 17:
+        DIV(0x1d0) = 1;
+        DIV(0x18c) = 1;
+        DIV(0x190) = 1;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DIV(0x1ac) = 1;
+        DummyTuto_PlayAnim(0, 0, 1.0f);
+        DIV(0x360) = DLB(0x18);
+        break;
+    case 6:
+        DIV(0x1d0) = 1;
+        Dummy_DisplayArmor(1, -1);
+        DIV(0x1b4) = 3;
+        DIV(0x14c) = 1;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x18c) = 0;
+        DIV(0x190) = 0;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 1;
+        DIV(0x1a8) = 1;
+        DIV(0x360) = DLB(0x4);
+        DMVF(8) = 90.0f;
+        break;
+    case 12:
+        DIV(0x1d0) = 1;
+        DIV(0x1d8) = 0;
+        DIV(0x14c) = 0;
+        DIV(0x198) = 1;
+        DIV(0x19c) = 1;
+        DIV(0x18c) = 1;
+        DIV(0x190) = 1;
+        DIV(0x194) = 1;
+        DIV(0x1a0) = 0;
+        DIV(0x1a8) = 1;
+        DIVF(0x134) = 10.0f;
+        DIV(0x360) = DLB(0x48);
+        if (DIV(0x20c) == 4 && !OBJ_IsDuplicated_C(m_obj)) {
+            DIVF(0x114) = this->Actor_GetSnapDistance();
+            DummyTuto_Init360();
+        } else if (DIV(0x20c) == 3) {
+            DIVF(0x134) = 50.0f;
+            Dummy_DisplayArmor(1, -1);
+            DIV(0x1b4) = 1;
+        } else if (DIV(0x20c) == 6) {
+            DIVF(0x134) = 50.0f;
+        } else if (DIV(0x20c) == 2) {
+            DummyTuto_PlayAnim(3, 0, 1.0f);
+            Dummy_DisplayWeapon(1, 1);
+        }
+        break;
+    default:
+        break;
+    }
 }

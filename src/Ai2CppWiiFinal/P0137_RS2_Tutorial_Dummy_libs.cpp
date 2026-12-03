@@ -142,7 +142,7 @@ public:
     float PawnPlr_GetCurActionTimeRatio();
     void PawnPlr_FKDesynchro();
     long PawnPlr_CurHasSignal(long);
-    object PawnPlr_GetController();
+    SCR* PawnPlr_GetController();
 };
 class RS2_TutorialManager_libs {
 public:
@@ -169,6 +169,12 @@ long MDF_IsApply_C(MDF* m);
 OBJ* SKL_ObjGetByChannel_C(SKL* s, long ch);
 void ACT_ForceBlend_C(ACT* a, long v);
 void ACT_CurPlaySpeedSet_C(ACT* a, float f);
+void ACT_MixOff_C(ACT* a, long v);
+long ACT_MixSetAt_C(ACT* a, long x, long y, float f, long p, long q);
+long SCR_MainActorGet_C(long);
+long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
+struct SCR_tt_Function_;
+void SCR_TrackChange_C(long, SCR_tt_Function_* f);
 long ACT_CurGet_C(ACT* a);
 void ACT_MBMoveGet_C(ACT* a, MTH_tt_Vector3* v);
 void ACT_MBRotGet_C(ACT* a, MTH_tt_Vector3* v);
@@ -292,25 +298,30 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_ComputeAttackerQuadrant(object att) {
     if (att.m_handle == 0) {
         return 0;
     }
-    vector p44, p50, v5c, v68;
+    long r = 0;
+    vector v68, p50, p44;
     OBJ_PosGet_C(m_obj, &p44);
     OBJ_PosGet_C((OBJ*)att.m_handle, &p50);
-    v5c = p50 - p44;
+    vector v5c = p50 - p44;
     MTH_VecGlobalToLocal_C(m_obj, &v5c, &v68);
     if (IVL(0xa0) == 2) {
-        vector p20, v2c, v38;
+        vector p20, v38;
         OBJ_PosGet_C(m_obj, &p20);
-        v2c = IVV(0xd8) - p20;
+        vector v2c = IVV(0xd8) - p20;
         MTH_VecGlobalToLocal_C(m_obj, &v2c, &v38);
         v68 = v38;
     }
+    v68.z = 0.0f;
     vector zero(0.0f, 0.0f, 0.0f);
-    if (v68 != zero) {
+    long ne = 0;
+    if (v68.x != zero.x || v68.y != zero.y || v68.z != zero.z) {
+        ne = 1;
+    }
+    if (ne) {
         vector n;
         MTH_VecNormalize_C(&v68, &n);
         v68 = n;
     }
-    long r = 0;
     if (v68.y > 0.707f) {
         r = (v68.x > 0.0f) ? 1 : 8;
     } else if (v68.y < -0.707f) {
@@ -341,43 +352,39 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_GetCurrentStanceType() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x1d8) == 1) {
         switch (IVL(0x20c)) {
-            case 0: return 1;
-            case 1: return 3;
-            case 2: return 0;
-            case 3: return 1;
-            case 4: return 0;
-            case 5: return 0;
-            case 6: return 3;
-            case 7: return 1;
+            case 2: case 4: case 5: return 0;
+            case 1: case 6: return 3;
+            case 0: case 3: case 7: return 1;
             default: return -1;
         }
     }
     switch (IVL(0x20c)) {
-        case 0: return 3;
-        case 1: return 0;
-        case 2: return 3;
-        case 3: return 3;
+        case 1: case 7: return 0;
+        case 0: case 2: case 3: return 3;
+        case 5: case 6: return 1;
         case 4: return 4;
-        case 5: return 1;
-        case 6: return 1;
-        case 7: return 0;
         default: return -1;
     }
 }
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_IsFinishKillable() {
     SCR2CPP_Context ctx(m_scr);
-    if (IVL(0x1a4) != 0) {
-        return -1;
-    }
-    float range = 12.0f;
-    if (DummyTuto_GetCurrentStanceType() == 4) {
-        range = 5.0f;
-    }
-    if (OBJ_Dist_C(m_obj, (OBJ*)lbl_1_bss_4B8) > range) {
+    if (IVL(0x1a4) == 0) {
+        float range;
+        switch (DummyTuto_GetCurrentStanceType()) {
+            case 0: range = 12.0f; break;
+            case 1: range = 12.0f; break;
+            case 2: range = 12.0f; break;
+            case 3: range = 12.0f; break;
+            case 4: range = 5.0f; break;
+            default: range = 12.0f; break;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)lbl_1_bss_4B8) <= range) {
+            return 0;
+        }
         return 1;
     }
-    return 0;
+    return -1;
 }
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_GetCurrentFinishKillID() {
@@ -398,7 +405,8 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_PlayFinishKill(long a) {
     if (a != 0) {
         long off = ((RS2_PlayerController_libs*)UNI_NATIVE(0x13e70))->PC_GetCurrentHiddenMoveOffset();
         ACT_ForceBlend_C((ACT*)IVP(0x354), 0);
-        DummyTuto_PlayAnim(off + IVL(IVL(0x224) * 0x18 + 0x24c), 1, 1.0f);
+        char* e = (char*)m_initVars + IVL(0x224) * 0x18;
+        DummyTuto_PlayAnim(off + *(long*)(e + 0x24c), 1, 1.0f);
         ACT_CurPlaySpeedSet_C((ACT*)IVP(0x354), 0.0f);
     } else {
         ACT_CurPlaySpeedSet_C((ACT*)IVP(0x354), 1.0f);
@@ -437,22 +445,26 @@ object RS2_Tutorial_Dummy_libs::DummyTuto_GetSnapBone() {
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_GetFPSFinishKillActID() {
     SCR2CPP_Context ctx(m_scr);
-    return IVL(IVL(0x224) * 0x18 + 0x250);
+    char* e = (char*)m_initVars + IVL(0x224) * 0x18;
+    return *(long*)(e + 0x250);
 }
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_IsFinishKillBackSynchro() {
     SCR2CPP_Context ctx(m_scr);
-    return IVL(IVL(0x224) * 0x18 + 0x258);
+    char* e = (char*)m_initVars + IVL(0x224) * 0x18;
+    return *(long*)(e + 0x258);
 }
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_IsSwordFinishKill() {
     SCR2CPP_Context ctx(m_scr);
-    return IVL(IVL(0x224) * 0x18 + 0x25c);
+    char* e = (char*)m_initVars + IVL(0x224) * 0x18;
+    return *(long*)(e + 0x25c);
 }
 
 float RS2_Tutorial_Dummy_libs::DummyTuto_GetFinishKillAreaRadius() {
     SCR2CPP_Context ctx(m_scr);
-    return IVF(IVL(0x224) * 0x18 + 0x254);
+    char* e = (char*)m_initVars + IVL(0x224) * 0x18;
+    return *(float*)(e + 0x254);
 }
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_IsFinishKillInProgress() {
@@ -465,7 +477,8 @@ object RS2_Tutorial_Dummy_libs::DummyTuto_GetDuplicatedDummy(long a) {
     if (a >= 5) {
         return ObjFromHandle_(0);
     }
-    return ObjFromHandle_(IVL(a * 4 + 0x118));
+    char* p = (char*)m_initVars + a * 4;
+    return ObjFromHandle_(*(long*)(p + 0x118));
 }
 
 void RS2_Tutorial_Dummy_libs::DummyTuto_SetSkipDamage(long a) {
@@ -505,7 +518,8 @@ float RS2_Tutorial_Dummy_libs::Actor_GetColDistance() {
 vector RS2_Tutorial_Dummy_libs::Actor_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     MDF* m = OBJ_MDFGet_C(m_obj, 6, 0);
-    vector a(0.0f, 0.0f, 0.1f), b, c;
+    vector c, b;
+    vector a(0.0f, 0.0f, 0.1f);
     MTH_VecLocalToGlobal_C(m_obj, &a, &b);
     OBJ_PosGet_C(SKL_ObjGetByChannel_C((SKL*)m, 0xf), &c);
     return c + b;
@@ -525,8 +539,329 @@ vector RS2_Tutorial_Dummy_libs::Actor_GetTargettingFeedbackCenter() {
     if (ACT_CurGet_C((ACT*)IVP(0x354)) == 0x18 || ACT_CurGet_C((ACT*)IVP(0x354)) == 7) {
         a = vector(0.0f, 0.0f, 0.8f);
     }
-    vector b, c;
+    vector c, b;
     MTH_VecLocalToGlobal_C(m_obj, &a, &b);
     OBJ_PosGet_C(SKL_ObjGetByChannel_C((SKL*)m, 0xd), &c);
     return c + b;
+}
+
+long RS2_Tutorial_Dummy_libs::DummyTuto_ProcessProtectOnTakeDamage() {
+    SCR2CPP_Context ctx(m_scr);
+    long c0 = IVL(0xc0);
+    long flag = 0;
+    if (c0 != -1) {
+        if (IVL(0x1a0) != 0 || IVL(0x20c) != c0) {
+            flag = 1;
+        }
+    } else {
+        if (IVL(0x18c) != 0 && IVL(0xa0) == 1 && (unsigned long)(IVL(0xb0) - 1) <= 1) {
+            flag = 1;
+        } else if (IVL(0x190) != 0 && IVL(0xa0) == 1 && IVL(0xb0) == 4) {
+            flag = 1;
+        } else if (IVL(0x194) != 0 && IVL(0xa0) == 2) {
+            flag = 1;
+        }
+    }
+    if (IVL(0x198) != 0 && IVL(0xa0) == 5 && IVL(0xb0) == 2) {
+        flag = 1;
+    } else if (IVL(0x19c) != 0 && IVL(0xa0) == 5 && IVL(0xb0) == 4) {
+        flag = 1;
+    } else if (IVL(0x1a8) != 0 && IVL(0xa0) == 0xb) {
+        flag = 1;
+    }
+    if (flag != 0) {
+        DummyTuto_PlayWrongHit();
+        return 1;
+    }
+    long count = IVL(0x1b4);
+    if (count > 0) {
+    if (c0 == 3 && IVL(0x10c) == 0xc) {
+        IVL(0x1b4) = count - 1;
+        DummyTuto_PlayArmourDestroy(0);
+        Dummy_DisplayArmor(0, 2);
+        Dummy_DisplayArmor(0, 1);
+        Dummy_DisplayArmor(0, 0);
+        ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x30006, ObjFromHandle_(0), ObjFromHandle_(IVL(0x1c8)));
+    } else if (IVL(0xa0) == 1 && IVL(0xb0) == 4) {
+        IVL(0x1b4) = count - 1;
+        Dummy_DisplayArmor(0, IVL(0x1b4));
+        DummyTuto_PlayArmourDestroy(IVL(0x1b4));
+        ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x30006, ObjFromHandle_(0), ObjFromHandle_(IVL(0x1c8)));
+    } else if (IVL(0xa0) == 1) {
+        DummyTuto_PlayArmourHit(count - 1);
+        object me = ObjMe();
+        void* nat = UNI_NATIVE(0x13e6c);
+        typedef void (*VFn)(void*, object*);
+        VFn fn = (VFn)(*(void**)((char*)*(void**)((char*)nat + 4) + 0xc0));
+        fn(nat, &me);
+    } else {
+        DummyTuto_PlayArmourHit(count - 1);
+    }
+    return 1;
+    }
+    return 0;
+}
+
+void RS2_Tutorial_Dummy_libs::DummyTuto_ProcessImpactEffect(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    DummyTuto_PlayHit();
+    long q = DummyTuto_ComputeAttackerQuadrant(ObjFromHandle_(IVL(0x98)));
+    long r30 = -1;
+    long r5 = IVL(0xac);
+    if ((unsigned long)(q - 3) <= 3) {
+        if (r5 == 1) {
+            r5 = 2;
+        } else if (r5 == 2) {
+            r5 = 1;
+        }
+    }
+    if (IVL(0xc0) != -1 && IVL(0xc0) == IVL(0x20c)) {
+        if (IVL(0xc4) == 2) {
+            vector v30(0.0f, 0.0f, 1.0f);
+            vector v3c;
+            OBJ_SightGet_C((OBJ*)IVP(0x98), &v3c);
+            vector v48 = -v3c;
+            OBJ_SightSet_C(m_obj, &v48, &v30);
+            r30 = 0x17;
+        } else if (IVL(0xc4) == 3) {
+            r30 = 0x18;
+        } else if (r5 == 1) {
+            r30 = 0x11;
+        } else if (r5 == 2) {
+            r30 = 0x12;
+        } else {
+            r30 = 0x13;
+        }
+    } else {
+        if (IVL(0xa0) == 1) {
+            if (IVL(0xb0) == 2 || a != 0) {
+                if (r5 == 1) {
+                    r30 = 0xe;
+                } else if (r5 == 2) {
+                    r30 = 0xf;
+                } else {
+                    r30 = 0x10;
+                }
+            } else if (IVL(0xb0) == 4) {
+                if (r5 == 1) {
+                    r30 = 0x11;
+                } else if (r5 == 2) {
+                    r30 = 0x12;
+                } else {
+                    r30 = 0x13;
+                }
+            }
+        } else if (IVL(0xa0) == 2) {
+            r30 = 0x10;
+        } else if (IVL(0xa0) == 5) {
+            vector v0c(0.0f, 0.0f, 1.0f);
+            vector v18;
+            OBJ_SightGet_C((OBJ*)IVP(0x98), &v18);
+            vector v24 = -v18;
+            OBJ_SightSet_C(m_obj, &v24, &v0c);
+            if (IVL(0xb0) == 2) {
+                r30 = 0x14;
+            } else if (IVL(0xb0) == 4) {
+                r30 = 0x15;
+            }
+        } else if (IVL(0xa0) == 0xb) {
+            if (IVL(0xb0) == 4) {
+                r30 = 0x17;
+            } else {
+                r30 = 0x18;
+            }
+        } else if (IVL(0xa0) == 0xd) {
+            r30 = 0x10;
+        }
+    }
+    if (r30 != -1) {
+        DummyTuto_PlayAnim(r30, 1, 1.0f);
+    }
+}
+
+void RS2_Tutorial_Dummy_libs::DummyTuto_Shockwave_FakeDeath() {
+    SCR2CPP_Context ctx(m_scr);
+    vector vc0;
+    OBJ_SightGet_C(m_obj, &vc0);
+    vector vcc = vc0;
+    vector vd8;
+    OBJ_PosGet_C(m_obj, &vd8);
+    ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), vd8, vcc, vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    vector v60;
+    OBJ_SightGet_C(m_obj, &v60);
+    vector v6c = v60;
+    vector v78;
+    OBJ_PosGet_C(m_obj, &v78);
+    ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x60018, object(), -1, object(), v78, v6c, vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    OBJ_ControlRenderSet_C(m_obj, 0);
+}
+
+void RS2_Tutorial_Dummy_libs::DummyTuto_FinishKillInitialize() {
+    SCR2CPP_Context ctx(m_scr);
+    IVL(0x24c) = 0x2d;
+    IVL(0x250) = 0x135;
+    IVF(0x254) = 2.0f;
+    IVL(0x258) = 0;
+    IVL(0x25c) = 1;
+    IVF(0x260) = 1.0f;
+    IVL(0x264) = 0x2e;
+    IVL(0x268) = 0x136;
+    IVF(0x26c) = 2.5f;
+    IVL(0x270) = 0;
+    IVL(0x274) = 1;
+    IVF(0x278) = 0.5f;
+    IVL(0x27c) = 0x2f;
+    IVL(0x280) = 0x137;
+    IVF(0x284) = 2.5f;
+    IVL(0x288) = 0;
+    IVL(0x28c) = 1;
+    IVF(0x290) = 1.0f;
+    IVL(0x294) = 0x30;
+    IVL(0x298) = 0x138;
+    IVF(0x29c) = 4.1f;
+    IVL(0x2a0) = 0;
+    IVL(0x2a4) = 1;
+    IVF(0x2a8) = 1.0f;
+    IVL(0x2ac) = 0x31;
+    IVL(0x2b0) = 0x139;
+    IVF(0x2b4) = 2.5f;
+    IVL(0x2b8) = 0;
+    IVL(0x2bc) = 1;
+    IVF(0x2c0) = 0.55f;
+    IVL(0x2c4) = 0x33;
+    IVL(0x2c8) = 0x13b;
+    IVF(0x2cc) = 2.5f;
+    IVL(0x2d0) = 1;
+    IVL(0x2d4) = 1;
+    IVF(0x2d8) = 0.85f;
+    IVL(0x2dc) = 0x35;
+    IVL(0x2e0) = 0x13d;
+    IVF(0x2e4) = 2.5f;
+    IVL(0x2e8) = 0;
+    IVL(0x2ec) = 1;
+    IVF(0x2f0) = 1.0f;
+    IVL(0x2f4) = 0x37;
+    IVL(0x2f8) = 0x13f;
+    IVF(0x2fc) = 2.6f;
+    IVL(0x300) = 0;
+    IVL(0x304) = 0;
+    IVF(0x308) = 0.35f;
+    IVL(0x30c) = 0x29;
+    IVL(0x310) = 0x131;
+    IVF(0x314) = 2.5f;
+    IVL(0x318) = 0;
+    IVL(0x31c) = 1;
+    IVF(0x320) = 0.78f;
+    IVL(0x324) = 0x2a;
+    IVL(0x328) = 0x132;
+    IVF(0x32c) = 2.5f;
+    IVL(0x330) = 0;
+    IVL(0x334) = 1;
+    IVF(0x338) = 0.35f;
+    IVL(0x33c) = 0x2c;
+    IVL(0x340) = 0x134;
+    IVF(0x344) = 2.0f;
+    IVL(0x348) = 0;
+    IVL(0x34c) = 1;
+    IVF(0x350) = 1.0f;
+}
+
+void RS2_Tutorial_Dummy_libs::DummyTuto_FinishKillUpdate() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (IVL(0x228)) {
+    case 0:
+        IVL(0x228) = 1;
+        break;
+    case 1: {
+        float cur = ((RS2_PlayerController_libs*)UNI_NATIVE(0x13e70))->PC_GetSynchroCursor();
+        vector a4;
+        OBJ_PosGet_C((OBJ*)IVP(0x214), &a4);
+        vector v68;
+        OBJ_PosGet_C(m_obj, &v68);
+        a4.z = v68.z;
+        vector v5c;
+        OBJ_SightGet_C((OBJ*)IVP(0x214), &v5c);
+        vector v98;
+        MTH_VecBlendRotate_C((MTH_tt_Vector3*)((char*)m_initVars + 0x218), &v5c, cur, &v98);
+        OBJ_PosSetCut_C(m_obj, &a4);
+        vector v50(0.0f, 0.0f, 1.0f);
+        OBJ_SightSet_C(m_obj, &v98, &v50);
+        IVV(0x22c) = a4;
+        IVV(0x238) = a4;
+    } break;
+    case 2: {
+        MDF* m = OBJ_MDFGet_C(m_obj, 0x15, 0);
+        char* iv = (char*)m_initVars;
+        float ratio = ((RS2_Pawn_Player_libs*)UNI_NATIVE(0x13e6c))->PawnPlr_GetCurActionTimeRatio();
+        if (ratio > *(float*)(iv + *(long*)(iv + 0x224) * 0x18 + 0x260)) {
+            if (!MDF_IsApply_C(m)) {
+                ((RS2_Pawn_Player_libs*)UNI_NATIVE(0x13e6c))->PawnPlr_FKDesynchro();
+                MDF_ControlApplySet_C(m, 1);
+            }
+        }
+        vector v8c;
+        ACT_MBMoveGet_C((ACT*)IVP(0x354), &v8c);
+        vector v44;
+        MTH_VecLocalToGlobal_C(m_obj, &v8c, &v44);
+        char* ivp = (char*)m_initVars;
+        *(float*)(ivp + 0x22c) = *(float*)(ivp + 0x22c) + v44.x;
+        *(float*)(ivp + 0x230) = *(float*)(ivp + 0x230) + v44.y;
+        *(float*)(ivp + 0x234) = *(float*)(ivp + 0x234) + v44.z;
+        vector v80;
+        ACT_MBRotGet_C((ACT*)IVP(0x354), &v80);
+        vector v2c(0.0f, 0.0f, 1.0f);
+        vector v38;
+        MTH_VecLocalToGlobal_C(m_obj, &v80, &v38);
+        OBJ_SightSet_C(m_obj, &v38, &v2c);
+        vector v20;
+        OBJ_PosGet_C((OBJ*)IVP(0x214), &v20);
+        vector v74 = v20 - IVV(0x238);
+        v74.z = 0.0f;
+        if (!MDF_IsApply_C(m)) {
+            vector v14 = IVV(0x22c) + v74;
+            OBJ_PosSetCut_C(m_obj, &v14);
+        } else {
+            vector v8 = IVV(0x22c) + v74;
+            OBJ_PosSetDyn_C(m_obj, &v8);
+        }
+        if (DummyTuto_IsAnimFinished()) {
+            MDF_ControlApplySet_C(OBJ_MDFGet_C(m_obj, 0x15, 0), 0);
+            IVL(0x228) = 3;
+        }
+    } break;
+    default:
+        break;
+    }
+}
+
+void RS2_Tutorial_Dummy_libs::DummyTuto_UpdateTargetting() {
+    SCR2CPP_Context ctx(m_scr);
+    if (IVL(0x110) == 0) {
+        return;
+    }
+    float f30 = MTH_FloatMax_C(14.0f, IVF(0x134));
+    float f31 = OBJ_Dist_C((OBJ*)IVP(0x110), (OBJ*)lbl_1_bss_4B8);
+    if (IVL(0x1e4) == 0 && !(f31 <= f30) && IVL(0x244) == 0 && *(long*)m_vars != 0) {
+        if (IVL(0x10c) == 0x11) {
+            ((RS2_Targetting_Manager_libs*)UNI_NATIVE(0x13ea4))->TgtMgr_AddTarget(ObjMe(), 3);
+        } else {
+            ((RS2_Targetting_Manager_libs*)UNI_NATIVE(0x13ea4))->TgtMgr_AddTarget(ObjMe(), 2);
+        }
+        IVL(0x1e4) = 1;
+    } else if (IVL(0x1e4) != 0 && f31 > 1.0f + f30) {
+        ((RS2_Targetting_Manager_libs*)UNI_NATIVE(0x13ea4))->TgtMgr_RemoveTarget(ObjMe());
+        IVL(0x1e4) = 0;
+    }
+    if (*(long*)m_vars != 0) {
+        float mx = MTH_FloatMax_C(5.0f, IVF(0x134));
+        if (IVL(0x144) == 0 && !(f31 <= mx)) {
+            IVL(0x144) = 1;
+            unsigned long lt = (unsigned long)((RS2_PlayerController_libs*)UNI_NATIVE(0x13e70))->PC_GetLockedTarget().m_handle;
+            if (lt != (unsigned long)SCR_ObjMe_C()) {
+                ((RS2_PlayerController_libs*)UNI_NATIVE(0x13e70))->PC_TriggerLock_Forced(ObjMe());
+            }
+        } else if (IVL(0x144) != 0 && f31 > 1.0f + mx) {
+            IVL(0x144) = 0;
+        }
+    }
 }

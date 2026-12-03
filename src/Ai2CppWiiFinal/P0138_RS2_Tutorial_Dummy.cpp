@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {
 public:
@@ -205,7 +206,39 @@ public:
 // ---- RS2_Tutorial_Dummy (model class) ----
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 #define IVF(o) (*(float*)((char*)m_initVars + (o)))
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
+struct ObjFromPtr : object { ObjFromPtr(void* h) { m_handle = h; } };
+struct RS2_TutorialManager_libs {
+    void RS2_TutorialManager_NotifyGoodHit();
+};
+extern OBJ* g_dummyTutoBss504;
+extern OBJ* g_dummyTutoBss500;
+struct DYN;
+struct RS2_SfxManager_libs {
+    long SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
+    void SfxManager_Fx_SetId_Free(object, long);
+};
+long SCR_ObjMe_C();
+float OBJ_Dist_C(OBJ* a, OBJ* b);
+struct RS2_Pawn_Player_libs {
+    long PawnPlr_IsDodging();
+    long PawnPlr_GetDodgeDir();
+};
+void OBJ_BankingGet_C(OBJ* obj, MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float MTH_FloatSign_C(float f);
+float MTH_FloatAbs_C(float f);
+float TIME_Get_C();
+void OBJ_RotateLocalZ_C(OBJ* obj, float f);
+void OBJ_PosGet_C(OBJ* obj, MTH_tt_Vector3* pos);
+void OBJ_SightGet_C(OBJ* obj, MTH_tt_Vector3* pos);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+void MTH_VecSetNormalize_C(MTH_tt_Vector3* v);
+void DYN_SpeedSet_C(DYN* dyn, MTH_tt_Vector3* v);
+float SlowMotion_GetRealDT(SCR* scr, object o);
+void* OBJ_MDFGet_C(OBJ* obj, long, long);
+#define DUMMY_NOTIFY_GOOD_HIT() ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(g_dummyTutoBss504, 0, 0)))->RS2_TutorialManager_NotifyGoodHit()
 struct SCR_tt_Function_;
 struct RS2_Hud_libs {
     long Hud_TutorialText_SplashScreen_IsOpen();
@@ -231,6 +264,7 @@ struct ACT;
 long ACT_MixFinished_C(ACT* act, long);
 void ACT_MixOff_C(ACT* act, long);
 
+// NONMATCHING: 99.7% prologue stack frame is 0x70 in the original (0x20 here); extra unknown local
 long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Init() {
     SCR_tt_Signal_ sig;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, (char*)"Tutorial_Dummy_OnDestroy", &RS2_Tutorial_Dummy_libs::TRIGGER_Tutorial_Dummy_OnDestroy);
@@ -493,8 +527,740 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Slash_Directional() {
     return 2;
 }
 
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Slash() {
+    if (IVL(0x170) > 1) {
+        IVL(0x170) = 0;
+        IVL(0x1cc) = IVL(0x1d0);
+        IVL(0x1d0) = 5;
+        IVF(0x1dc) = 3.0f;
+    }
+    switch (IVL(0x1d0)) {
+    case 5:
+        IVL(0x168) = 1;
+        {
+            float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
+            IVF(0x1dc) = IVF(0x1dc) - dt;
+        }
+        if (IVF(0x1dc) < 0.0f) {
+            IVL(0x1d0) = IVL(0x1cc);
+            if (IVL(0x1d0) == 7) {
+                IVL(0x1d0) = 6;
+            }
+        }
+        break;
+    case 1:
+        IVL(0x168) = 0;
+        IVL(0x14c) = 0;
+        IVL(0x18c) = 1;
+        IVL(0x190) = 1;
+        if (IVL(0x16c) == 0) {
+            IVL(0x16c) = 1;
+        }
+        break;
+    case 2:
+        IVL(0x168) = 0;
+        IVL(0x14c) = 0;
+        IVL(0x18c) = 0;
+        IVL(0x190) = 0;
+        if (IVL(0x16c) == 0 && IVL(0xa0) == 1) {
+            if ((unsigned long)(IVL(0xac) - 1) <= 1) {
+                IVL(0x16c) = 1;
+                DUMMY_NOTIFY_GOOD_HIT();
+            }
+        }
+        break;
+    case 3:
+        IVL(0x168) = 0;
+        IVL(0x14c) = 0;
+        IVL(0x18c) = 0;
+        IVL(0x190) = 0;
+        if (IVL(0x16c) == 0 && IVL(0xa0) == 1) {
+            if (IVL(0xac) == 4 || IVL(0xac) == 8) {
+                IVL(0x16c) = 1;
+                DUMMY_NOTIFY_GOOD_HIT();
+            }
+        }
+        break;
+    case 4:
+        IVL(0x168) = 0;
+        IVL(0x14c) = 0;
+        if (IVL(0x16c) == 0 && IVL(0xa0) == 1 && IVL(0xac) == 0x100) {
+            IVL(0x16c) = 1;
+            DUMMY_NOTIFY_GOOD_HIT();
+        }
+        break;
+    case 8:
+        IVL(0x168) = 0;
+        IVL(0x14c) = 1;
+        IVL(0x18c) = 0;
+        IVL(0x190) = 0;
+        if (IVL(0x16c) == 0 && IVL(0xa0) == 1 && IVL(0xb0) == 4 && IVL(0xac) != 0x100) {
+            IVL(0x16c) = 1;
+            DUMMY_NOTIFY_GOOD_HIT();
+        }
+        break;
+    }
+    return 2;
+}
+
+// NONMATCHING: 99.5% vector locals a/b/d/sight land in swapped stack slots (original a=0x2c, b=0x38, d=0x44)
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Shockwave() {
+    switch (IVL(0x1d0)) {
+    case 1:
+        IVL(0x168) = 0;
+        IVL(0x1ac) = 0;
+        MDF_ControlApplySet_C((MDF*)IVL(0x358), 0);
+        if (IVL(0x16c) == 0 && IVL(0xa0) == 0xa) {
+            IVL(0x16c) = 1;
+            IVL(0x1d0) = 3;
+        }
+        break;
+    case 2:
+        IVL(0x168) = 0;
+        IVL(0x1ac) = 1;
+        MDF_ControlApplySet_C((MDF*)IVL(0x358), 0);
+        Dummy_DisplayWeapon(1, 1);
+        DummyTuto_PlayAnim(3, 0, 1.0f);
+        if (IVL(0x16c) == 0 && IVL(0xa0) == 0xa) {
+            IVL(0x16c) = 1;
+            if (IVL(0xb0) == 4) {
+                IVL(0x1d0) = 3;
+            }
+        }
+        break;
+    case 3:
+        if (IVL(0x1ac) != 0) {
+            DummyTuto_PlayAnim(4, 0, 1.0f);
+            IVL(0x14c) = 1;
+            IVL(0x18c) = 0;
+            IVL(0x190) = 0;
+            break;
+        }
+        if (IVL(0x168) == 0) {
+            DummyTuto_PlayAnim(0x53, 0, 1.0f);
+            IVF(0x1dc) = 1.0f;
+            MDF_ControlApplySet_C((MDF*)IVL(0x358), 1);
+            IVL(0x168) = 1;
+        }
+        if (IVL(0x168) != 0) {
+            if (DummyTuto_IsAnimFinished() != 0) {
+                DummyTuto_PlayAnim(5, 0, 1.0f);
+                MDF_ControlApplySet_C((MDF*)IVL(0x358), 0);
+            }
+        }
+        if (IVF(0x1dc) > 0.0f) {
+            {
+                float dt = TIME_GetDT_C();
+                IVF(0x1dc) = IVF(0x1dc) - dt;
+            }
+            vector a;
+            vector b;
+            OBJ_PosGet_C(m_obj, &a);
+            OBJ_PosGet_C(g_dummyTutoBss500, &b);
+            vector d = b - a;
+            if (MTH_VecNullEpsilon_C(&d)) {
+                vector sight;
+                OBJ_SightGet_C(m_obj, &sight);
+                d.x = sight.x; d.y = sight.y; d.z = sight.z;
+            }
+            MTH_VecSetNormalize_C(&d);
+            if (IVL(0xb0) == 4) {
+                vector t = d * -6.0f;
+                DYN_SpeedSet_C((DYN*)IVL(0x358), &t);
+            } else {
+                vector t = d * 6.0f;
+                DYN_SpeedSet_C((DYN*)IVL(0x358), &t);
+            }
+        } else {
+            if (IVF(0x1dc) != -1.0f) {
+                IVF(0x1dc) = -1.0f;
+                DummyTuto_Shockwave_FakeDeath();
+                IVL(0x148) = 0;
+            }
+        }
+        if (IVL(0x12c) != 0) {
+            MDF_ControlApplySet_C((MDF*)IVL(0x358), 0);
+        }
+        break;
+    case 4:
+        IVL(0x168) = 1;
+        DummyTuto_Kill();
+        break;
+    }
+    return 2;
+}
+
+// NONMATCHING: 99.2% vector local stack slots (a/b/d/n) and m_obj register allocation differ from original
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Dodge() {
+    vector bank;
+    vector sight;
+    vector a;
+    OBJ_PosGet_C(m_obj, &a);
+    vector b;
+    OBJ_PosGet_C((OBJ*)IVL(0x1e0), &b);
+    vector d = b - a;
+    vector n;
+    MTH_VecNormalize_C(&d, &n);
+    OBJ_BankingGet_C(m_obj, &bank);
+    OBJ_SightGet_C(m_obj, &sight);
+    float angle = MTH_VecAngle_C(&sight, &n, &bank);
+    float f29 = 3.1415927f;
+    switch (IVL(0x1d0)) {
+    case 1:
+        if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsDodging() == 0) {
+            break;
+        }
+        if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetDodgeDir() == 0
+            || ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetDodgeDir() == 1) {
+            if (RS2_Tutorial_Dummy_IsPlayerInRange() == 0) {
+                break;
+            }
+            IVF(0x1f8) = TIME_Get_C();
+            IVL(0x1f4) = 0;
+            IVL(0x1d0) = 2;
+            f29 = 0.0f;
+        }
+        break;
+    case 2:
+        if (TIME_Get_C() - IVF(0x1f8) < 8.0f) {
+            f29 = 0.0f;
+            if (IVL(0x1f4) != 0) {
+                IVL(0x1d0) = 3;
+            }
+        } else {
+            DummyTuto_PlayAnim(1, 0, 1.0f);
+            IVL(0x1d0) = 1;
+        }
+        break;
+    case 3:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(1, 0, 1.0f);
+        }
+        if (IVL(0x1f4) == 3 || TIME_Get_C() - IVF(0x1f8) > 10.0f) {
+            IVL(0x168) = 1;
+            f29 = 3.1415927f;
+            IVL(0x1f4) = 0;
+            IVF(0x1f8) = 0.0f;
+            IVL(0x1d0) = 4;
+            DummyTuto_PlayAnim(1, 0, 1.0f);
+        } else {
+            f29 = 0.0f;
+        }
+        break;
+    case 4:
+        {
+            float dt = TIME_GetDT_C();
+            float lim = f29 * dt;
+            if (MTH_FloatAbs_C(angle) < lim) {
+                IVL(0x168) = 0;
+                IVL(0x1d0) = 1;
+            }
+        }
+        break;
+    }
+    if (MTH_FloatAbs_C(angle) > 1.5707964f) {
+        if (IVL(0x1fc) == 1 || IVL(0x1fc) == -1) {
+            if (-1.0f == (float)IVL(0x1fc) * MTH_FloatSign_C(angle)) {
+                angle = -angle;
+            }
+        } else {
+            IVL(0x1fc) = (long)MTH_FloatSign_C(angle);
+        }
+    } else {
+        IVL(0x1fc) = (long)MTH_FloatSign_C(angle);
+    }
+    if (MTH_FloatAbs_C(angle) < f29 * TIME_GetDT_C()) {
+        OBJ_RotateLocalZ_C(m_obj, angle);
+    } else {
+        OBJ* o = m_obj;
+        float sgn = MTH_FloatSign_C(angle);
+        float dt2 = TIME_GetDT_C();
+        OBJ_RotateLocalZ_C(o, f29 * dt2 * sgn);
+    }
+    return 2;
+}
+
+#define DUMMY_HUD() ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e84)))
+
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Parry() {
+    switch (IVL(0x1d0)) {
+    case 1: {
+        float dt = TIME_GetDT_C();
+        IVF(0x1f8) = IVF(0x1f8) - dt;
+        if (DummyTuto_Parry_Dir_FacePlayer() == 0) {
+            break;
+        }
+        if (DummyTuto_Parry_PlayerReady() == 0) {
+            break;
+        }
+        if (IVF(0x1f8) <= 0.0f) {
+            DummyTuto_Parry_BuildAttack();
+        }
+        break;
+    }
+    case 2: {
+        float dt = TIME_GetDT_C();
+        IVF(0x1f8) = IVF(0x1f8) - dt;
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_Parry_Attack();
+        }
+        break;
+    }
+    case 3:
+        if (DummyTuto_AnimDealDamage() == 0) {
+            break;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)IVL(0x1e0)) < 3.1f) {
+            DummyTuto_Parry_Attack_DealDamage();
+            IVL(0x1d0) = 7;
+            IVF(0x1f8) = 2.0f;
+        } else {
+            DummyTuto_Parry_GoToStateReset(0, 1);
+        }
+        break;
+    case 8:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+            IVL(0x200) = 0;
+            IVF(0x1f8) = 10.0f;
+            IVL(0x14c) = 1;
+            IVL(0x1d0) = 4;
+        }
+        break;
+    case 4: {
+        float dt = TIME_GetDT_C();
+        IVF(0x1f8) = IVF(0x1f8) - dt;
+        if (IVF(0x1f8) <= 0.0f || IVL(0x1f4) > 2) {
+            DummyTuto_Parry_GoToStateReset(1, 0);
+            DUMMY_HUD()->Hud_TutorialTooltips_Warning(0);
+            IVF(0x1f8) = 2.0f;
+            IVL(0x1f4) = 0;
+            IVL(0x14c) = 0;
+        }
+        break;
+    }
+    case 10:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+            IVL(0x200) = 0;
+            IVF(0x1f8) = 10.0f;
+            IVL(0x14c) = 1;
+            IVL(0x1d0) = 0xb;
+        }
+        break;
+    case 11:
+        if (IVL(0x1f4) > 0) {
+            IVF(0x1f8) = 2.0f;
+            IVL(0x1f4) = 0;
+            IVL(0x14c) = 0;
+            IVL(0x1d0) = 0xc;
+        }
+        break;
+    case 12:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+        }
+        break;
+    case 5:
+    case 6:
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (TIME_Get_C() - IVF(0x1f8) > 0.5f) {
+            DummyTuto_Parry_GoToStateWait();
+        }
+        break;
+    case 7:
+        if (IVL(0x94) == 4) {
+            IVL(0x208) = 0;
+            IVL(0x200) = IVL(0x200) + 1;
+            DummyTuto_PlayAnim(0xd, 1, 1.0f);
+            DummyTuto_Parry_GoToStateReset(1, 1);
+        } else {
+            if (IVF(0x1f8) <= 0.0f) {
+                IVL(0x200) = 0;
+                DummyTuto_Parry_GoToStateReset(0, 1);
+                DUMMY_HUD()->Hud_TutorialTooltips_Failed(0);
+            } else {
+                IVF(0x1f8) = IVF(0x1f8) - 1.0f;
+            }
+        }
+        break;
+    case 13:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 8;
+        break;
+    case 14:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 0xa;
+        break;
+    }
+    return 2;
+}
+
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Parry_Directional() {
+    switch (IVL(0x1d0)) {
+    case 1:
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        if (DummyTuto_Parry_Dir_FacePlayer() == 0) {
+            break;
+        }
+        if (DummyTuto_Parry_Dir_PlayerReady() == 0) {
+            break;
+        }
+        if (IVF(0x1f8) <= 0.0f && IVL(0x150) != 0) {
+            DummyTuto_Parry_Dir_BuildAttack();
+        }
+        break;
+    case 2:
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (DummyTuto_IsAnimFinished() != 0) {
+            if (IVF(0x1f8) < 0.0f) {
+                DummyTuto_Parry_Dir_Attack();
+            }
+        }
+        break;
+    case 3:
+        if (DummyTuto_AnimDealDamage() == 0) {
+            break;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)IVL(0x1e0)) < 3.1f) {
+            DummyTuto_Parry_Dir_Attack_DealDamage();
+            DummyTuto_Parry_Dir_SetNextAttack();
+            IVL(0x1d0) = 8;
+            IVF(0x1f8) = 2.0f;
+        } else {
+            DummyTuto_Parry_Dir_GoToStateReset(0, 0);
+        }
+        break;
+    case 10:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_Parry_Dir_GoToStateStun(1);
+        }
+        break;
+    case 11:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_Parry_Dir_GoToStateStun(0);
+        }
+        break;
+    case 4:
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        if (IVF(0x1f8) <= 0.0f) {
+            IVL(0x1d0) = 9;
+        }
+        break;
+    case 9:
+        IVL(0x14c) = 0;
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_Parry_Dir_GoToStateReset(0, 1);
+        }
+        break;
+    case 6:
+    case 7:
+        DummyTuto_Parry_Dir_FacePlayer();
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        if (IVF(0x1f8) <= 0.0f) {
+            DummyTuto_Parry_Dir_GoToStateWait();
+        }
+        break;
+    case 8:
+        if (IVL(0x94) == 4) {
+            IVL(0x208) = 0;
+            IVL(0x200) = IVL(0x200) + 1;
+            IVL(0x1f0) = 1;
+            DummyTuto_Parry_Dir_GoToStateReset(1, 0);
+        } else {
+            if (IVF(0x1f8) <= 0.0f) {
+                IVL(0x200) = 0;
+                IVL(0x1f0) = 1;
+                IVL(0x188) = 1;
+                DummyTuto_Parry_Dir_GoToStateReset(0, 0);
+            } else {
+                IVF(0x1f8) = IVF(0x1f8) - 1.0f;
+            }
+        }
+        break;
+    case 12:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 0xa;
+        break;
+    case 13:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 0xb;
+        break;
+    }
+    return 2;
+}
+
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_SuperBlock() {
+    switch (IVL(0x1d0)) {
+    case 1: {
+        float dt = TIME_GetDT_C();
+        IVF(0x1f8) = IVF(0x1f8) - dt;
+        if (DummyTuto_Parry_Dir_FacePlayer() == 0) {
+            break;
+        }
+        if (DummyTuto_Parry_PlayerReady() == 0) {
+            break;
+        }
+        if (IVF(0x1f8) <= 0.0f) {
+            DummyTuto_Parry_BuildAttack();
+        }
+        break;
+    }
+    case 2: {
+        float dt = TIME_GetDT_C();
+        IVF(0x1f8) = IVF(0x1f8) - dt;
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_Parry_Attack();
+        }
+        break;
+    }
+    case 3:
+        if (DummyTuto_AnimDealDamage() == 0) {
+            break;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)IVL(0x1e0)) < 3.1f) {
+            DummyTuto_Parry_Attack_DealDamage();
+            IVL(0x1d0) = 7;
+            IVF(0x1f8) = 2.0f;
+        } else {
+            DummyTuto_Parry_GoToStateReset(0, 1);
+        }
+        break;
+    case 8:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+            IVL(0x200) = 0;
+            IVF(0x1f8) = 10.0f;
+            IVL(0x14c) = 1;
+            IVL(0x1d0) = 4;
+        }
+        break;
+    case 4: {
+        float dt = TIME_GetDT_C();
+        IVF(0x1f8) = IVF(0x1f8) - dt;
+        if (IVF(0x1f8) <= 0.0f || IVL(0x1f4) > 2) {
+            DummyTuto_Parry_GoToStateReset(1, 0);
+            DUMMY_HUD()->Hud_TutorialTooltips_Warning(0);
+            IVF(0x1f8) = 2.0f;
+            IVL(0x1f4) = 0;
+            IVL(0x14c) = 0;
+        }
+        break;
+    }
+    case 10:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+            IVL(0x200) = 0;
+            IVF(0x1f8) = 10.0f;
+            IVL(0x14c) = 1;
+            IVL(0x1d0) = 0xb;
+        }
+        break;
+    case 11:
+        if (IVL(0x1f4) > 0) {
+            IVF(0x1f8) = 2.0f;
+            IVL(0x1f4) = 0;
+            IVL(0x14c) = 0;
+            IVL(0x1d0) = 0xc;
+        }
+        break;
+    case 12:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+        }
+        break;
+    case 5:
+    case 6:
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (TIME_Get_C() - IVF(0x1f8) > 0.5f) {
+            DummyTuto_Parry_GoToStateWait();
+        }
+        break;
+    case 7:
+        if (IVL(0x94) == 4) {
+            IVL(0x208) = 0;
+            IVL(0x200) = IVL(0x200) + 1;
+            DummyTuto_PlayAnim(0xd, 1, 1.0f);
+            DummyTuto_Parry_GoToStateReset(1, 1);
+        } else {
+            if (IVF(0x1f8) <= 0.0f) {
+                IVL(0x200) = 0;
+                DummyTuto_Parry_GoToStateReset(0, 1);
+                DUMMY_HUD()->Hud_TutorialTooltips_Failed(0);
+            } else {
+                IVF(0x1f8) = IVF(0x1f8) - 1.0f;
+            }
+        }
+        break;
+    case 13:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 8;
+        break;
+    case 14:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 0xa;
+        break;
+    }
+    return 2;
+}
+
+long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Block() {
+    switch (IVL(0x1d0)) {
+    case 1:
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        if (DummyTuto_Parry_Dir_FacePlayer() == 0) {
+            break;
+        }
+        if (DummyTuto_Parry_PlayerReady() == 0) {
+            break;
+        }
+        if (IVF(0x1f8) <= 0.0f) {
+            DummyTuto_Parry_BuildAttack();
+        }
+        break;
+    case 2:
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (DummyTuto_IsAnimFinished() != 0) {
+            IVL(0x1d0) = 0x11;
+            IVF(0x1f8) = 0.6f;
+            IVL(0x178) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+                ObjFromPtr((void*)SCR_ObjMe_C()), 0x30016, object(), -1, ObjFromPtr(*(void**)((char*)m_initVars + 0x1bc)),
+                vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f),
+                1, 0.0f, 1.0f, 0);
+        }
+        break;
+    case 18:
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        if (IVF(0x1f8) <= 0.0f) {
+            DummyTuto_Parry_Attack();
+        }
+        break;
+    case 3:
+        if (DummyTuto_AnimDealDamage() == 0) {
+            break;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)IVL(0x1e0)) < 3.1f) {
+            DummyTuto_Parry_Attack_DealDamage();
+            IVL(0x1d0) = 7;
+            IVF(0x1f8) = 2.0f;
+        } else {
+            DummyTuto_Parry_GoToStateReset(0, 1);
+        }
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Free(
+            ObjFromPtr((void*)SCR_ObjMe_C()), IVL(0x178));
+        IVL(0x178) = -1;
+        break;
+    case 8:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+            IVL(0x200) = 0;
+            IVF(0x1f8) = 10.0f;
+            IVL(0x14c) = 1;
+            IVL(0x1d0) = 4;
+        }
+        break;
+    case 4:
+        {
+            float dt = TIME_GetDT_C();
+            IVF(0x1f8) = IVF(0x1f8) - dt;
+        }
+        if (IVF(0x1f8) <= 0.0f || IVL(0x1f4) > 2) {
+            DummyTuto_Parry_GoToStateReset(1, 0);
+            DUMMY_HUD()->Hud_TutorialTooltips_Warning(0);
+            IVF(0x1f8) = 2.0f;
+            IVL(0x1f4) = 0;
+            IVL(0x14c) = 0;
+        }
+        break;
+    case 10:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+            IVL(0x200) = 0;
+            IVF(0x1f8) = 10.0f;
+            if (IVL(0x1d8) > 0) {
+                IVL(0x14c) = 1;
+            }
+            IVL(0x1d0) = 0xb;
+        }
+        break;
+    case 11:
+        if (IVL(0x1f4) > 0) {
+            IVF(0x1f8) = 2.0f;
+            IVL(0x1f4) = 0;
+            IVL(0x14c) = 0;
+            IVL(0x1d0) = 0xc;
+        }
+        break;
+    case 12:
+        if (DummyTuto_IsAnimFinished() != 0) {
+            DummyTuto_PlayAnim(2, 1, 1.0f);
+        }
+        break;
+    case 15:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        DummyTuto_Parry_GoToStateReset(1, 1);
+        IVL(0x200) = IVL(0x200) + 1;
+        break;
+    case 5:
+    case 6:
+        DummyTuto_Parry_Dir_FacePlayer();
+        if (TIME_Get_C() - IVF(0x1f8) > 0.5f) {
+            DummyTuto_Parry_GoToStateWait();
+        }
+        break;
+    case 7:
+        if (IVL(0x94) == 4) {
+            IVL(0x208) = 0;
+            DummyTuto_PlayAnim(0xd, 1, 1.0f);
+            DummyTuto_Parry_GoToStateReset(0, 1);
+        } else {
+            if (IVF(0x1f8) <= 0.0f) {
+                IVL(0x200) = 0;
+                DummyTuto_Parry_GoToStateReset(0, 1);
+            } else {
+                IVF(0x1f8) = IVF(0x1f8) - 1.0f;
+            }
+        }
+        break;
+    case 13:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 8;
+        break;
+    case 14:
+        DummyTuto_PlayAnim(0xd, 1, 1.0f);
+        IVL(0x1d0) = 0xa;
+        break;
+    }
+    return 2;
+}
+
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Init(void* self, unsigned long) {
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Init();
+}
+
+long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Dodge(void* self, unsigned long) {
+    return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Dodge();
 }
 
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Targetting(void* self, unsigned long) {
@@ -503,6 +1269,14 @@ long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Targetting(void* self, unsigne
 
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Death(void* self, unsigned long) {
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Death();
+}
+
+long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Parry(void* self, unsigned long) {
+    return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Parry();
+}
+
+long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Parry_Directional(void* self, unsigned long) {
+    return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Parry_Directional();
 }
 
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Lift(void* self, unsigned long) {
@@ -521,6 +1295,10 @@ long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_ImpactAdd(void* self, unsigned
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_ImpactAdd();
 }
 
+long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Slash(void* self, unsigned long) {
+    return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Slash();
+}
+
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Slash_Directional(void* self, unsigned long) {
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Slash_Directional();
 }
@@ -529,7 +1307,15 @@ long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_WaitForSplashScreenEnd(void* s
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_WaitForSplashScreenEnd();
 }
 
+long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_SuperBlock(void* self, unsigned long) {
+    return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_SuperBlock();
+}
+
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_EarthQuake(void* self, unsigned long) {
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_EarthQuake();
+}
+
+long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Shockwave(void* self, unsigned long) {
+    return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Shockwave();
 }
 
