@@ -1,5 +1,11 @@
 #include "ai2cpp/interfaces.h"
 
+struct MDF;
+struct SNK;
+struct MTH_tt_Curve;
+struct SKL;
+struct VIS;
+
 // ---- external helpers (declared only; mangled signatures from the original symbols) ----
 long SCR_ObjMe_C();
 OBJ* OBJ_MDFGet_C(OBJ*, long, long);
@@ -217,3 +223,409 @@ public:
     void Pawn_Component_Display(long mode);
     void Pawn_Component_PlaySound(long idx, long snd, object o);
 };
+
+#define VL(off) (*(long*)((char*)m_vars + (off)))
+#define VF(off) (*(float*)((char*)m_vars + (off)))
+#define VP(off) (*(void**)((char*)m_vars + (off)))
+// component staging/table element k (0x2c bytes each, starting at m_vars+0x104), word offset off
+#define ELEM(k, off) (*(long*)((char*)m_vars + 0x104 + (k) * 0x2c + (off)))
+
+struct ObjFromHandle : object {
+    ObjFromHandle(void* h) { m_handle = h; }
+};
+
+long RS2_Pawn_libs::Pawn_CanFeedbackTargetting() {
+    SCR2CPP_Context ctx(m_scr);
+    return VL(0x200);
+}
+
+long RS2_Pawn_libs::Actor_CanFeedbackTargetting() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_CanFeedbackTargetting();
+}
+
+long RS2_Pawn_libs::Pawn_IsPlayerDetected() {
+    SCR2CPP_Context ctx(m_scr);
+    return 1;
+}
+
+long RS2_Pawn_libs::Actor_IsPlayerDetected() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_IsPlayerDetected();
+}
+
+float RS2_Pawn_libs::Pawn_GetPointingZoneRadius() {
+    SCR2CPP_Context ctx(m_scr);
+    return VF(0x1f8);
+}
+
+float RS2_Pawn_libs::Actor_GetPointingZoneRadius() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_GetPointingZoneRadius();
+}
+
+float RS2_Pawn_libs::Pawn_GetCursorAttractionPower() {
+    SCR2CPP_Context ctx(m_scr);
+    return VF(0x1fc);
+}
+
+float RS2_Pawn_libs::Actor_GetCursorAttractionPower() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_GetCursorAttractionPower();
+}
+
+float RS2_Pawn_libs::Pawn_GetDeathLatency() {
+    SCR2CPP_Context ctx(m_scr);
+    return VF(0x204);
+}
+
+float RS2_Pawn_libs::Actor_GetDeathLatency() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_GetDeathLatency();
+}
+
+long RS2_Pawn_libs::Actor_IsFightingTarget() {
+    SCR2CPP_Context ctx(m_scr);
+    return 1;
+}
+
+float RS2_Pawn_libs::Actor_GetShootAssistRange() {
+    SCR2CPP_Context ctx(m_scr);
+    return 20.0f;
+}
+
+void RS2_Pawn_libs::Pawn_SetImpactAreaColmap(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    VP(0x298) = o.m_handle;
+}
+
+void RS2_Pawn_libs::Pawn_SetSlashImpactArea(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    VP(0x2c4) = o.m_handle;
+}
+
+void RS2_Pawn_libs::Pawn_NotifyPlayerPowerSlash(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_Pawn_libs::Pawn_ResetPlayerSlashSpam() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_Pawn_libs::Pawn_AttachObjectToBone(object o, long l, vector v) {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* mdf = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
+    if (mdf) {
+        SKL* skl = SKL_ObjGetByChannel_C((SKL*)mdf, l);
+        if (skl) {
+            OBJ_HieSetFather_C((OBJ*)o.m_handle, (OBJ*)skl);
+            MTH_tt_Matrix44 mx;
+            OBJ_RotationGetM44_C((OBJ*)skl, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o.m_handle, &mx);
+            MTH_tt_Vector3 p;
+            OBJ_PosGet_C((OBJ*)skl, &p);
+            OBJ_PosSet_C((OBJ*)o.m_handle, &p);
+            OBJ_local_PosSet_C((OBJ*)o.m_handle, &v);
+        }
+    }
+}
+
+void RS2_Pawn_libs::Pawn_ActivateCollisionCylinder(long l) {
+    SCR2CPP_Context ctx(m_scr);
+    if (VP(0x294)) {
+        OBJ_ControlApplySet_C((OBJ*)VP(0x294), l);
+    }
+    OBJ* mdf = OBJ_MDFGet_C(m_obj, 0x13, 1);
+    if (mdf) {
+        MDF_ControlApplySet_C((MDF*)mdf, l);
+    }
+}
+
+object RS2_Pawn_libs::Pawn_GetCollisionCylinder() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_vars + 0x294);
+}
+
+// NONMATCHING: 97.9% scheduling of the v1 vector copy before the AttachObjectToBone call (loads not interleaved)
+void RS2_Pawn_libs::Pawn_AddImpactArea(long t, long b, long c, vector v1, vector v2, vector v3) {
+    void** p = lbl_1_bss_5B0;
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(0x2a0) < 8) {
+        void* h = 0;
+        switch (t) {
+        case 3:
+            h = Global_DuplicateInMyWorld(m_scr, ObjFromHandle(m_obj), ObjFromHandle(p[2]), ObjFromHandle((void*)SCR_ObjMe_C())).m_handle;
+            break;
+        case 8:
+            h = Global_DuplicateInMyWorld(m_scr, ObjFromHandle(m_obj), ObjFromHandle(p[0]), ObjFromHandle((void*)SCR_ObjMe_C())).m_handle;
+            break;
+        case 9:
+            h = Global_DuplicateInMyWorld(m_scr, ObjFromHandle(m_obj), ObjFromHandle(p[1]), ObjFromHandle((void*)SCR_ObjMe_C())).m_handle;
+            break;
+        }
+        if (h) {
+            OBJ* mdf = OBJ_MDFGet_C((OBJ*)h, 3, 0);
+            if (mdf) {
+                VIS_DrawMaskSet_C((VIS*)mdf, 0, 1);
+                OBJ_CustomBitsSet_C((OBJ*)h, b, 0);
+                Pawn_AttachObjectToBone(ObjFromHandle(h), c, v1);
+                *(void**)((char*)m_vars + VL(0x2a0) * 4 + 0x2a4) = h;
+                *(vector*)((char*)m_vars + 0x2c8 + VL(0x2a0) * 12) = v2;
+                *(vector*)((char*)m_vars + 0x328 + VL(0x2a0) * 12) = v3;
+                VL(0x2a0) = VL(0x2a0) + 1;
+            }
+        }
+    }
+}
+
+void RS2_Pawn_libs::Pawn_ActivateImpactAreas(long on) {
+    SCR2CPP_Context ctx(m_scr);
+    long i = 0;
+    if (on) {
+        for (i = 0; i < VL(0x2a0); i++) {
+            OBJ_ControlSet_C((OBJ*)*(void**)((char*)m_vars + i * 4 + 0x2a4), 0, 0x10000);
+        }
+    } else {
+        for (i = 0; i < VL(0x2a0); i++) {
+            OBJ_ControlSet_C((OBJ*)*(void**)((char*)m_vars + i * 4 + 0x2a4), 0x10000, 0);
+        }
+    }
+}
+
+object RS2_Pawn_libs::Pawn_GetLastSlashImpactArea() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_vars + 0x2c4);
+}
+
+long RS2_Pawn_libs::Pawn_GetNumImpactAreas() {
+    SCR2CPP_Context ctx(m_scr);
+    return VL(0x2a0);
+}
+
+long RS2_Pawn_libs::Actor_GetNumImpactAreas() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_GetNumImpactAreas();
+}
+
+object RS2_Pawn_libs::Pawn_GetImpactAreaObject(long i) {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_vars + 0x2a4 + i * 4);
+}
+
+object RS2_Pawn_libs::Actor_GetImpactAreaObject(long i) {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_GetImpactAreaObject(i);
+}
+
+object RS2_Pawn_libs::Pawn_GetHeadImpactAreaObject() {
+    SCR2CPP_Context ctx(m_scr);
+    return object();
+}
+
+object RS2_Pawn_libs::Actor_GetHeadImpactAreaObject() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_GetHeadImpactAreaObject();
+}
+
+vector RS2_Pawn_libs::Pawn_GetSlashImpactAreaPos(long i) {
+    SCR2CPP_Context ctx(m_scr);
+    return *(vector*)((char*)m_vars + 0x2c8 + i * 12);
+}
+
+vector RS2_Pawn_libs::Pawn_GetSlashImpactAreaSize(long i) {
+    SCR2CPP_Context ctx(m_scr);
+    return *(vector*)((char*)m_vars + 0x328 + i * 12);
+}
+
+// NONMATCHING: 82.8% MDF-fallback register allocation (mdf kept in r0 instead of r3) and staging loads
+void RS2_Pawn_libs::Pawn_Component_Add(S_PawnComponent s) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)s.idx > 4) {
+        return;
+    }
+    if (!s.o0) {
+        return;
+    }
+    OBJ* mdf = OBJ_MDFGet_C((OBJ*)s.o0, 0x16, 0);
+    if (s.o1 && !mdf) {
+        mdf = OBJ_MDFGet_C((OBJ*)s.o1, 0x16, 0);
+    }
+    long idx = s.idx;
+    void* o0 = s.o0;
+    void* o1 = s.o1;
+    long f8 = s.f8;
+    long f18 = s.f18;
+    char* b = (char*)m_vars + idx * 0x2c;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x00) = (long)o0;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x04) = (long)o1;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x08) = f8;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x0c) = 0;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x10) = (long)mdf;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x14) = idx;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x18) = f18;
+    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x1c) = f18;
+    char* e = (char*)m_vars + 0x104 + VL(0x1e0) * 0x2c;
+    *(long*)(b + 0x28) = *(long*)(e + 0x00);
+    *(long*)(b + 0x2c) = *(long*)(e + 0x04);
+    *(long*)(b + 0x30) = *(long*)(e + 0x08);
+    *(long*)(b + 0x34) = *(long*)(e + 0x0c);
+    *(long*)(b + 0x38) = *(long*)(e + 0x10);
+    *(long*)(b + 0x3c) = *(long*)(e + 0x14);
+    *(long*)(b + 0x40) = *(long*)(e + 0x18);
+    *(long*)(b + 0x44) = *(long*)(e + 0x1c);
+    *(vector*)(b + 0x48) = *(vector*)(e + 0x20);
+    VL(0x1e0) = VL(0x1e0) + 1;
+}
+
+// NONMATCHING: 79.2% original keeps 7 zero-valued registers and a larger element copy; not reproduced
+long RS2_Pawn_libs::Pawn_Component_Remove(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)idx > 4) {
+        return 0;
+    }
+    long boff = idx * 0x2c;
+    void* obj = *(void**)((char*)m_vars + boff + 0x28);
+    if (!obj) {
+        return 0;
+    }
+    long found = 0;
+    long off = 0;
+    for (long i = 0; i < VL(0x1e0); i++) {
+        if (found) {
+            long joff = (i - 1) * 0x2c;
+            *(long*)((char*)m_vars + joff + 0x104) = *(long*)((char*)m_vars + off + 0x104);
+            *(long*)((char*)m_vars + joff + 0x108) = *(long*)((char*)m_vars + off + 0x108);
+            *(long*)((char*)m_vars + off + 0x104 + 0x10 - 0x2c) = *(long*)((char*)m_vars + off + 0x104 + 0x10);
+            *(long*)((char*)m_vars + off + 0x104 + 0x14 - 0x2c) = *(long*)((char*)m_vars + off + 0x104 + 0x14);
+            *(long*)((char*)m_vars + off + 0x104 + 0x18 - 0x2c) = *(long*)((char*)m_vars + off + 0x104 + 0x18);
+            *(long*)((char*)m_vars + off + 0x104 + 0x1c - 0x2c) = *(long*)((char*)m_vars + off + 0x104 + 0x1c);
+        } else if (*(unsigned long*)((char*)m_vars + off + 0x104) == (unsigned long)obj) {
+            found = 1;
+            *(void**)((char*)m_vars + boff + 0x28) = 0;
+            *(long*)((char*)m_vars + boff + 0x2c) = 0;
+            *(long*)((char*)m_vars + boff + 0x30) = 0;
+            *(long*)((char*)m_vars + boff + 0x34) = 0;
+            *(long*)((char*)m_vars + boff + 0x38) = 0;
+            *(long*)((char*)m_vars + boff + 0x3c) = -1;
+            *(long*)((char*)m_vars + boff + 0x40) = 0;
+            *(long*)((char*)m_vars + boff + 0x44) = 0;
+        }
+        off += 0x2c;
+    }
+    VL(0x1e0) = VL(0x1e0) - 1;
+    return 1;
+}
+
+void RS2_Pawn_libs::Pawn_Component_UpdateMatanim() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < VL(0x1e0); i++) {
+        if (ELEM(i, 0x08) && ELEM(i, 0x0c)) {
+            MATANIM_SetInt_C(ELEM(i, 0x08), 0, 3, VL(0x1e4));
+            MATANIM_SetInt_C(ELEM(i, 0x08), 0, 1, VL(0x1e8));
+        }
+    }
+}
+
+void RS2_Pawn_libs::Pawn_Component_Type_Display(long idx, long t) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)idx > 4) {
+        return;
+    }
+    char* b = (char*)m_vars + idx * 0x2c;
+    if (*(void**)(b + 0x28)) {
+        OBJ_ControlRenderSet_C((OBJ*)*(void**)(b + 0x28), t);
+    }
+}
+
+// NONMATCHING: 89.1% float constant base register and m_vars register allocation in the mode 3/4 blocks
+void RS2_Pawn_libs::Pawn_Component_Display(long mode) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)mode <= 1) {
+        for (long i = 0; i < VL(0x1e0); i++) {
+            OBJ_ControlRenderSet_C((OBJ*)ELEM(i, 0x00), mode);
+        }
+    } else {
+        switch (mode) {
+        case 2:
+            VL(0x1e4) = 0;
+            VL(0x1e8) = COLOR_SetRGBA_C(0xff, 0xff, 0xff, 0xff);
+            Pawn_Component_UpdateMatanim();
+            break;
+        case 3: {
+            float c = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x1f0), VF(0x1ec));
+            VL(0x1e4) = (long)(255.0f - 255.0f * (VF(0x1ec) * c));
+            VL(0x1e4) = MTH_IntMax_C(0, VL(0x1e4));
+            VL(0x1e8) = COLOR_SetRGBA_C(0xff, 0xff - VL(0x1e4) / 2, 0xff - VL(0x1e4), 0xff);
+            Pawn_Component_UpdateMatanim();
+            float dt = TIME_GetDT_C();
+            VF(0x1ec) = VF(0x1ec) + dt / 1.5f;
+            break;
+        }
+        case 4: {
+            MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x1f0), VF(0x1ec));
+            VL(0x1e4) = (long)(255.0f * VF(0x1ec));
+            VL(0x1e4) = MTH_IntMin_C(0xff, VL(0x1e4));
+            VL(0x1e8) = COLOR_SetRGBA_C(0xff - VL(0x1e4) / 2, 0xff - VL(0x1e4), 0xff - VL(0x1e4), 0xff);
+            Pawn_Component_UpdateMatanim();
+            float dt = TIME_GetDT_C();
+            VF(0x1ec) = VF(0x1ec) + dt / 2.5f;
+            break;
+        }
+        }
+    }
+}
+
+void RS2_Pawn_libs::Pawn_Component_PlaySound(long idx, long snd, object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)idx > 4) {
+        return;
+    }
+    long off = idx * 0x2c;
+    if (*(void**)((char*)m_vars + off + 0x38)) {
+        if (o.m_handle == 0) {
+            o.m_handle = *(void**)((char*)m_vars + off + 0x2c);
+            if (o.m_handle == 0) {
+                o.m_handle = (void*)SCR_ObjMe_C();
+            }
+        }
+        SND_Play_C((SNK*)*(void**)((char*)m_vars + off + 0x38), snd, (OBJ*)o.m_handle, 0);
+    }
+}
+
+void RS2_Pawn_libs::Pawn_Base_StaticInit() {
+    void** p = (void**)lbl_1_bss_5B0;
+    unsigned long base = 0xb30 << 16;
+    p[2] = LOA_pt_KeySearchRealAddress(base + 0x429c, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(base + 0x42ab, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(base + 0x42a5, 0);
+}
+
+RS2_Pawn_libs::RS2_Pawn_libs(SCR* scr) : RS2_Actor_Enhanced(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    Init(scr);
+}
+
+RS2_Pawn_libs::~RS2_Pawn_libs() {}
+
+void RS2_Pawn_libs::StaticInit() {
+    Pawn_Actions_StaticInit();
+    Pawn_Behaviour_StaticInit();
+    Pawn_Public_StaticInit();
+    Pawn_Base_StaticInit();
+}
+
+void RS2_Pawn_libs::Init(SCR* scr) {
+    m_actionsInit = Pawn_Actions_Init(scr);
+    m_behaviourInit = Pawn_Behaviour_Init(scr);
+    m_publicInit = Pawn_Public_Init(scr);
+    m_baseInit = (void*)Pawn_Base_Init(scr);
+}
+
+// defined after its caller Init so that it is not inlined into Init
+long RS2_Pawn_libs::Pawn_Base_Init(SCR* scr) {
+    return 0;
+}

@@ -61,6 +61,11 @@ Read this before starting: it saves you time. Declare these locally in your file
   offsets are right; non-vtable methods are non-virtual. (P0036)
 
 ## Open problems (don't spend long on these; mark NONMATCHING)
+- By-value `S_DamageContext` argument copies (Actor_TakeDamage & co.): the original copies it member by
+  member INLINE (all lwz/lfs then all stw/stfs). Our compiler (-O4,s) emits either a block-copy loop (POD
+  struct) or an out-of-line `__ct__15S_DamageContextFRC15S_DamageContext` call (struct with an `object`
+  member). Lead-tested: no pragma / compiler version inlines it; only speed optimisation does, which breaks
+  everything else. Don't spend attempts on this: write the logic correctly and mark NONMATCHING.
 - Some functions address several debug string literals through ONE base (`lis/addi lbl_1_rodata_XXX` then
   offsets). Our compiler gives each literal its own base. `-str pool`, `pool_strings` tried: no fix.
   WORKAROUND that matches (P0095): one static char blob with the strings at the exact offsets
@@ -115,3 +120,23 @@ NONMATCHING if that is all that's left.
   original doesn't have. Same for `vector` differences: compute componentwise when the original has no
   `__mi__` call. (P0081)
 - Reload `m_vars`/`m_initVars` at each use instead of caching them in locals. (P0081, P0097)
+
+## Float compare -> source mapping (exact; `fcmpo/fcmpu crN, fA, fB` then branch to L = skip the body)
+| asm after the compare            | write                         |
+|----------------------------------|-------------------------------|
+| `cror eq, lt, eq ; bne L`        | `if (a <= b) { body }`        |
+| `cror eq, gt, eq ; bne L`        | `if (a >= b) { body }`        |
+| `ble L`                          | `if (a > b) { body }`         |
+| `bge L`                          | `if (a < b) { body }`         |
+| `bne L`                          | `if (a == b) { body }`        |
+| `beq L`                          | `if (a != b) { body }`        |
+(`a` = first fcmp operand. If the else-branch is the fall-through, swap body/else accordingly.)
+
+## vector operators are NOT inlined (lead-verified several times) - write what the asm shows
+Our compiler, like the original, emits real calls for the vector helpers. Match the asm literally:
+- `bl __ct__6vectorFfff` -> `vector(x, y, z)` temporary/initialisation
+- `bl __as__6vectorFRC6vector` -> an ASSIGNMENT `a = b;` (declare `vector a;` first). `vector a = b;` (copy-init)
+  emits NO call; neither does a field-by-field copy.
+- `bl __mi__6vectorCFRC6vector` / `__pl__` -> `a - b` / `a + b`; `bl __ml__FRC6vectorf` -> `v * f` (vector_ops.h)
+- no call, inline lfs/stfs -> write the components by hand (`a.x = b.x; ...`).
+If you see a mismatch around these calls, it is the SOURCE form, not inlining. Don't use #pragma dont_inline.

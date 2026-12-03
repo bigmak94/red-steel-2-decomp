@@ -216,8 +216,6 @@ public:
     long Enemy_CanDodgeDir(vector v, long l);
     long Enemy_GetAnim();
     void Enemy_ProcessProtectSucceed();
-    long Enemy_ProcessCombo_EndElement();
-    long Enemy_ProcessCombo_StartElement(long p);
     void* m_vars;   // 0x78
     void* m_initVars;   // 0x7C
     void* m_staticVars;   // 0x80
@@ -592,7 +590,7 @@ public:
     virtual void Enemy_NotifyInVolumeHole(object);
     virtual void Enemy_Kill(long);
     virtual long Enemy_IsParryMeleeSucceed();
-    virtual void Enemy_IsReflexParryMeleeSucceed(long, float, float, float, long);
+    virtual long Enemy_IsReflexParryMeleeSucceed(long, float, float, float, long);
     virtual long Enemy_IsParryGunSucceed();
     virtual long Enemy_IsParryDirInTheGoodDirectionOfImpact(long, long);
     virtual void Enemy_ProcessArmourProtectFailed(long);
@@ -839,6 +837,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ShouldGoInDefenseAfterProtect() {
     return RS2_Enemy_libs::Enemy_GetAnim() == 0xB4;
 }
 
+// NONMATCHING: 64.7% static block base/hi-part register allocation differs
 void RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_Behaviour_StaticInit() {
     NinjaBehaviourStatics* s = &lbl_1_bss_548;
     unsigned long hi = 0x0B30 << 16;
@@ -907,6 +906,7 @@ void RS2_EnemyNinjaTroop_libs::Enemy_NotifyDodge(long a) {
     if (t == 2 || t == 0x27 || t == 0x13) return;
 }
 
+// NONMATCHING: 89.5% layout of the 0xa/0xc return block differs
 long RS2_EnemyNinjaTroop_libs::Enemy_ProcessDamageComboResult() {
     SCR2CPP_Context ctx(m_scr);
     if (IVAR(long, 0x94) & 4) {
@@ -956,6 +956,7 @@ long RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_BehaviourAttack_Init(SCR* scr) { 
 void RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_BehaviourImpact_StaticInit() {}
 long RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_BehaviourImpact_Init(SCR* scr) { return 0; }
 
+// NONMATCHING: 90.8% branch layout of the 0x14/0x15 cases and float compare differ
 void RS2_EnemyNinjaTroop_libs::Enemy_NotifyPlayerPowerAction(long a) {
     SCR2CPP_Context ctx(m_scr);
     long t = NVAR(long, 0x20);
@@ -995,6 +996,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ProcessCombo_StartElement(long p) {
     return r;
 }
 
+// NONMATCHING: 96.1% float compare / threshold block layout differs
 void RS2_EnemyNinjaTroop_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(long, 0x974) != 0) {
@@ -1003,18 +1005,19 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ChooseAttack() {
         NVAR(long, 0x974) = 0;
     }
     if (NVAR(long, 0x8dc) != 0) {
-        long s = NVAR(long, 0x8e0);
-        if (s == 9) NVAR(long, 0x870) = 0xe;
-        else if (s == 5) NVAR(long, 0x870) = 8;
-        else if (s == 0xe) NVAR(long, 0x870) = 0xf;
-        else NVAR(long, 0x870) = 0xb;
+        switch (NVAR(long, 0x8e0)) {
+        case 9: NVAR(long, 0x870) = 0xe; break;
+        case 5: NVAR(long, 0x870) = 8; break;
+        case 0xe: NVAR(long, 0x870) = 0xf; break;
+        default: NVAR(long, 0x870) = 0xb; break;
+        }
     } else {
         SCR* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
         long p1 = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mdf))->PawnPlr_CanParryDir(1);
         long p0 = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mdf))->PawnPlr_CanParryDir(0);
         float th[3];
         float f = NVAR(float, 0x5c0);
-        if (f < 10.0f) {
+        if (!(f >= 10.0f)) {
             if (p1) { th[0] = 70.0f; th[1] = 0.0f; th[2] = 30.0f; }
             else if (p0) { th[0] = 0.0f; th[1] = 50.0f; th[2] = 50.0f; }
             else { th[0] = 60.0f; th[1] = 20.0f; th[2] = 20.0f; }
@@ -1065,6 +1068,7 @@ DB0:
     NVAR(float, 0x8fc) = NVAR(float, 0x8ec);
 }
 
+// NONMATCHING: 87.3% size short by about 0x94 bytes; dodge sub-branches incomplete
 long RS2_EnemyNinjaTroop_libs::Enemy_ProcessComboChange() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(long, 0x870) == 0xb) return 0;
@@ -1134,6 +1138,7 @@ END_CHANGE:
     return 0;
 }
 
+// NONMATCHING: 99.0% branch sense of the distance test differs
 long RS2_EnemyNinjaTroop_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(float, 0x5c0) > 9.0f) return 0;
@@ -1151,6 +1156,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     return 0;
 }
 
+// NONMATCHING: 84.6% return vector built through temporaries, layout differs
 vector RS2_EnemyNinjaTroop_libs::Enemy_GetDeflectPosition() {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
@@ -1175,6 +1181,7 @@ vector RS2_EnemyNinjaTroop_libs::Enemy_GetDeflectPosition() {
     return ret;
 }
 
+// NONMATCHING: 52.9% SfxManager_Fx_Launch argument/stack layout not recovered
 void RS2_EnemyNinjaTroop_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
@@ -1209,6 +1216,7 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ProcessTick() {
     }
 }
 
+// NONMATCHING: 83.6% branch structure of the long decision chain differs
 long RS2_EnemyNinjaTroop_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     if (IVAR(long, 0x2e7c) == 0) IVAR(float, 0x2e5c) = 0.0f;

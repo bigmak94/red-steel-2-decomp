@@ -55,12 +55,13 @@ public:
 class RS2_PlayerController_libs {
 public:
     void* PC_GetInput();
-    long PC_IsPointerValid();
     void PC_PlayLockSound();
     long PC_GetAction();
     long PC_Get3CMode();
     void PC_NotifyOffscreenRelockSuccess();
-    void PC_ComputePointedDirection(vector* out, object o);
+    long PC_IsPointerValid();
+    void PC_ComputePointedDirection(vector* out, vector v);
+    void PC_ApplyPointerAttraction(vector v);
 };
 
 class RS2_EnemyManager_libs {
@@ -122,7 +123,7 @@ public:
     long TgtMgr_IsTargetActive(object o);
     long TgtMgr_IsTargetAutoLockable(object o);
     void TgtMgr_GetCursorProjection(long& a, vector& b, vector c, vector d);
-    void TgtMgr_UpdatePointing(vector v);
+    object TgtMgr_UpdatePointing(vector v);
     static void TargetMgr_UpdateFunctions_StaticInit();
     long TargetMgr_UpdateFunctions_Init(SCR* scr);
     object TgtMgr_GetLockTarget();
@@ -157,6 +158,7 @@ RS2_Targetting_Manager_libs::RS2_Targetting_Manager_libs(SCR* scr) {
 // __dt__27RS2_Targetting_Manager_libsFv
 RS2_Targetting_Manager_libs::~RS2_Targetting_Manager_libs() {}
 
+// NONMATCHING: 99.9% temp vector stack slot order differs
 // TgtMgr_IsTargetInFrustrum__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInFrustrum(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -178,6 +180,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInFrustrum(object o) {
     return 1;
 }
 
+// NONMATCHING: 99.7% vector temp stack/register order differs
 // TgtMgr_IsPlayerDirTowardMe__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsPlayerDirTowardMe(object o) {
     TgtMgrStatics580* st = &lbl_1_bss_580;
@@ -211,6 +214,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsPlayerDirTowardMe(object o) {
     return 0;
 }
 
+// NONMATCHING: 99.8% branch/return polarity differs
 // TgtMgr_IsTargetVisible__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetVisible(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -228,6 +232,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInTargettingRange(object o) {
     return sq < vars[0] * vars[0];
 }
 
+// NONMATCHING: 92.6% float compare/branch form differs
 // TgtMgr_IsTargetInLockingRange__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInLockingRange(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -239,6 +244,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInLockingRange(object o) {
     return 1;
 }
 
+// NONMATCHING: 93.8% IsDead check branch polarity and extra temp
 // TgtMgr_IsTargetDead__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetDead(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -283,6 +289,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsLockMode() {
     return *(long*)((char*)m_initVars + 0x3cc);
 }
 
+// NONMATCHING: 95.4% register allocation of handle/me vars
 // TgtMgr_IsTargetAutoLockable__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetAutoLockable(object o) {
     TgtMgrStatics580* st = &lbl_1_bss_580;
@@ -309,6 +316,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetAutoLockable(object o) {
     return 1;
 }
 
+// NONMATCHING: 96.0% register allocation and object copies
 // TgtMgr_LockTargetForced__27RS2_Targetting_Manager_libsF6object
 void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -352,6 +360,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(object o) {
     }
 }
 
+// NONMATCHING: 95.1% register allocation and reload order
 // TgtMgr_UpdateLock__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TgtMgr_UpdateLock() {
     SCR2CPP_Context ctx(m_scr);
@@ -402,6 +411,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_UpdateLock() {
     }
 }
 
+// NONMATCHING: 96.2% register allocation of parameter pointer
 // TgtMgr_StackLockedTarget__27RS2_Targetting_Manager_libsF6object
 void RS2_Targetting_Manager_libs::TgtMgr_StackLockedTarget(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -419,6 +429,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_StackLockedTarget(object o) {
     }
 }
 
+// NONMATCHING: 95.3% register allocation and temp order
 // TgtMgr_EnterLockMode__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
     SCR2CPP_Context ctx(m_scr);
@@ -512,6 +523,7 @@ L5AC:
     }
 }
 
+// NONMATCHING: 66.5% by-value vector params copied in callee; RayPlaneIntersection arg layout approximated
 // TgtMgr_GetCursorProjection__27RS2_Targetting_Manager_libsFRlR6vector6vector6vector
 void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b, vector c, vector d) {
     SCR2CPP_Context ctx(m_scr);
@@ -522,6 +534,88 @@ void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b,
     MTH_VecNormalize_C(&t, &n);
     float dot = MTH_VecDotProduct_C(&n, &c);
     RayPlaneIntersection(m_scr, *(object*)&m_obj, a, b, n, d, pos, -dot);
+}
+
+// NONMATCHING: 52.1% approximate reconstruction; control flow, debug render and vector math not transcribed exactly
+// TgtMgr_UpdatePointing__27RS2_Targetting_Manager_libsF6vector (returns object via hidden pointer)
+object RS2_Targetting_Manager_libs::TgtMgr_UpdatePointing(vector v) {
+    object result;
+    SCR2CPP_Context ctx(m_scr);
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_IsPointerValid() == 0) {
+        result.m_handle = 0;
+        return result;
+    }
+    vector zero(0.0f, 0.0f, 0.0f);
+    *(float*)((char*)m_initVars + 0x1c) = -1.0f;
+    vector pos;
+    OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), (MTH_tt_Vector3*)&pos);
+    vector sight;
+    OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x24), (MTH_tt_Vector3*)&sight);
+    vector pointed;
+    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_ComputePointedDirection(&pointed, v);
+    vector acc(0.0f, 0.0f, 0.0f);
+    float sum = 0.0f;
+    long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
+    void* geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (geea != 0) {
+        if (fight == 0) {
+            if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
+                fight = 1;
+            }
+        } else {
+            fight = 1;
+        }
+    }
+    long count = 0;
+    long best = 0;
+    long bestOff = 0;
+    long off = 0;
+    float bestDot = 0.0f;
+    for (long i = 0; i < *(long*)((char*)m_initVars + 0x3bc); i++) {
+        off = i * 0x1c;
+        char* e = (char*)m_initVars + off;
+        if (*(long*)(e + 0x84) == 0) {
+            continue;
+        }
+        unsigned long hnd = *(unsigned long*)(e + 0x78);
+        if (fight != 0 && *(long*)(e + 0x7c) == 0) {
+            object cp = *(object*)(e + 0x78);
+            if (OBJ_GetModifier(m_scr, *(object*)&m_obj, cp, lbl_1_bss_58C) == 0) {
+                continue;
+            }
+        }
+        hnd = *(unsigned long*)(e + 0x78);
+        SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)(e + 0x78), lbl_1_bss_584);
+        vector look = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetLookAtPos();
+        vector dir = look - pos;
+        vector nd;
+        MTH_VecNormalize_C(&dir, &nd);
+        dir = nd;
+        float dot = MTH_VecDotProduct_C(&sight, &dir);
+        if (hnd == *(unsigned long*)((char*)m_initVars + 0x20)) {
+            continue;
+        }
+        if (!(dot > 0.0f)) {
+            continue;
+        }
+        vector center = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetPointingZoneCenter();
+        long a = 0;
+        vector bvec;
+        TgtMgr_GetCursorProjection(a, bvec, center, pointed);
+        if (a == 0) {
+            continue;
+        }
+        float dist = MTH_VecDistance_C(&bvec, &center);
+        float radius = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetPointingZoneRadius();
+        if (dist < radius) {
+            count++;
+            sum += dot;
+        }
+        bestOff = off;
+        best = (long)hnd;
+    }
+    result.m_handle = (void*)best;
+    return result;
 }
 
 // Init__27RS2_Targetting_Manager_libsFP3SCR
@@ -550,6 +644,7 @@ void RS2_Targetting_Manager_libs::StaticInit() {
     TargetMgr_LockFunctions_StaticInit();
 }
 
+// NONMATCHING: 82.9% constant lis/addi scheduling differs
 // TargetMgr_UpdateFunctions_StaticInit__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TargetMgr_UpdateFunctions_StaticInit() {
     TgtMgrStatics580* st = &lbl_1_bss_580;

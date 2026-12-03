@@ -136,19 +136,19 @@ long RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerUpgradeSynergy(l
     return -1;
 }
 
+// NONMATCHING: 99.3% vars pointer kept in a different register
 long RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerUpgradeLvl(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (b == 3) {
         return InventoryManager_GetSpecialPowerUpgradeSynergy(a);
     }
-    long t = *(long*)((char*)m_initVars + a * 4 + 0x64) + b * 2;
-    if (t >= 0x16) {
+    char* v = (char*)m_initVars;
+    char* e = v + a * 4;
+    long t = *(long*)(e + 0x64) + b * 2;
+    if (t >= 0x16 || (a < 4 && t >= *(long*)(e + 0x68))) {
         return -2;
     }
-    if (a < 4 && t >= *(long*)((char*)m_initVars + a * 4 + 0x68)) {
-        return -2;
-    }
-    long x = (IV(0x7c) >> (a * 6 + b * 2)) & 3;
+    long x = (*(long*)(v + 0x7c) >> (a * 6 + b * 2)) & 3;
     if (x & 1) {
         return 0;
     }
@@ -174,6 +174,7 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSynergy(l
     IV(0x80) |= 1 << (a + 0x16);
 }
 
+// NONMATCHING: 89.9% early-return branch layout and mask loop order
 void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
@@ -186,6 +187,7 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, 
         }
         return;
     }
+    unsigned long bit = 1UL << (lvl + b * 2 + a * 6 + 1);
     unsigned long mask = (unsigned long)-4;
     for (long i = 0; i < a; i++) {
         for (int j = 0; j < 3; j++) {
@@ -195,11 +197,11 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, 
     for (long j = 0; j < b; j++) {
         mask = (mask << 2) | 3;
     }
-    unsigned long bit = 1UL << (lvl + b * 2 + a * 6 + 1);
     IV(0x7c) &= mask;
     IV(0x7c) |= bit;
 }
 
+// NONMATCHING: 95.0% parameter register allocation
 void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_GetSpecialPowerUpgradeLvl(a, b / 2);
@@ -216,12 +218,15 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(
             mask = (mask << 2) | 3;
         }
         IV(0x7c) &= mask;
+    }
+    if (c != 0) {
         IV(0x7c) |= bit;
     } else {
         IV(0x7c) &= ~bit;
     }
 }
 
+// NONMATCHING: 89.4% shared fail block layout and out temp
 float RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerValue(long a, long b, long& out) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
@@ -297,10 +302,11 @@ long RS2_InventoryManager_libs::InventoryManager_GetKatanaUpgradeLvl() {
 void RS2_InventoryManager_libs::InventoryManager_AddKatanaUpgrade() {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetKatanaUpgradeLvl();
-    if (lvl < 4) {
-        IV(0x80) &= ~0x1f;
-        IV(0x80) |= 1 << (lvl + 1);
+    if (lvl >= 4) {
+        return;
     }
+    IV(0x80) &= ~0x1f;
+    IV(0x80) |= 1 << (lvl + 1);
 }
 
 float RS2_InventoryManager_libs::InventoryManager_GetKatanaUpgradeValue() {
@@ -310,17 +316,31 @@ float RS2_InventoryManager_libs::InventoryManager_GetKatanaUpgradeValue() {
     return f;
 }
 
+// NONMATCHING: 99.6% switch variable register (r31 in original)
 long RS2_InventoryManager_libs::InventoryManager_GetFinishKillUpgradeLvl(long a) {
     SCR2CPP_Context ctx(m_scr);
+    long i;
+    long k;
     if ((unsigned long)a > 2) {
         return -1;
     }
-    long x = (IV(0x80) >> (a * 2 + 5)) & 3;
+    switch (a) {
+    case 0:
+        k = 0;
+        break;
+    case 1:
+        k = 1;
+        break;
+    case 2:
+        k = 2;
+        break;
+    }
+    long x = (IV(0x80) >> (k * 2 + 5)) & 3;
     if (x == 0) {
         return -1;
     }
-    long i = 0;
-    for (int k = 0; k < 2; k++) {
+    i = 0;
+    for (int n = 0; n < 2; n++) {
         if (x & 1) {
             break;
         }
@@ -332,8 +352,7 @@ long RS2_InventoryManager_libs::InventoryManager_GetFinishKillUpgradeLvl(long a)
 
 long RS2_InventoryManager_libs::InventoryManager_CanGetFK(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
-    long lvl = InventoryManager_GetFinishKillUpgradeLvl(b);
-    return (lvl + 1) >= a;
+    return (InventoryManager_GetFinishKillUpgradeLvl(b) + 1) >= a;
 }
 
 long RS2_InventoryManager_libs::InventoryManager_OwnFK(long a, long b) {
@@ -397,8 +416,9 @@ long RS2_InventoryManager_libs::InventoryManager_HasArmorUpgrade(long a) {
 
 long RS2_InventoryManager_libs::InventoryManager_GetArmorUpgradeLvl() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     long n = -1;
-    for (long i = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         n += InventoryManager_HasArmorUpgrade(i);
     }
     return n;
@@ -415,12 +435,8 @@ void RS2_InventoryManager_libs::InventoryManager_SetArmorUpgrade(long a, long b)
 
 void RS2_InventoryManager_libs::InventoryManager_AddArmorUpgrade() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
-    while (InventoryManager_HasArmorUpgrade(i)) {
-        if (i >= 4) {
-            break;
-        }
-        i++;
+    long i;
+    for (i = 0; InventoryManager_HasArmorUpgrade(i) && i < 4; i++) {
     }
     if (i < 4) {
         InventoryManager_SetArmorUpgrade(i, 1);
@@ -434,8 +450,9 @@ long RS2_InventoryManager_libs::InventoryManager_HasLifeUpgrade(long a) {
 
 long RS2_InventoryManager_libs::InventoryManager_GetLifeUpgradeLvl() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     long n = -1;
-    for (long i = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         n += InventoryManager_HasLifeUpgrade(i);
     }
     return n;
@@ -452,12 +469,8 @@ void RS2_InventoryManager_libs::InventoryManager_SetLifeUpgrade(long a, long b) 
 
 void RS2_InventoryManager_libs::InventoryManager_AddLifeUpgrade() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
-    while (InventoryManager_HasLifeUpgrade(i)) {
-        if (i >= 4) {
-            break;
-        }
-        i++;
+    long i;
+    for (i = 0; InventoryManager_HasLifeUpgrade(i) && i < 4; i++) {
     }
     if (i < 4) {
         InventoryManager_SetLifeUpgrade(i, 1);
@@ -471,10 +484,11 @@ float RS2_InventoryManager_libs::InventoryManager_GetLifeUpgradeValue() {
     return f;
 }
 
+// NONMATCHING: 99.4% xor/and operand register order
 long RS2_InventoryManager_libs::InventoryManager_CanGetLifeUpgrade(long a) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetLifeUpgradeLvl();
-    return a < lvl;
+    return lvl > a;
 }
 
 long RS2_InventoryManager_libs::InventoryManager_GetExtraLifeUpgradeLvl() {
@@ -482,22 +496,24 @@ long RS2_InventoryManager_libs::InventoryManager_GetExtraLifeUpgradeLvl() {
     return ((unsigned long)IV(0x80) >> 19) & 7;
 }
 
+// NONMATCHING: 99.4% xor/and operand register order
 long RS2_InventoryManager_libs::InventoryManager_CanGetExtraLifeUpgrade(long a) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetExtraLifeUpgradeLvl();
-    return a < lvl;
+    return lvl > a;
 }
 
+// NONMATCHING: 93.8% branch layout of the range check and early return
 void RS2_InventoryManager_libs::InventoryManager_SetExtraLifeUpgrade(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (a == 0) {
-        IV(0x80) &= ~0xE00000;
+        IV(0x80) &= ~0x380000;
     } else {
         long lvl = InventoryManager_GetExtraLifeUpgradeLvl();
         if ((unsigned long)a > 4 || a < lvl) {
             goto END;
         }
-        IV(0x80) &= ~0xE00000;
+        IV(0x80) &= ~0x380000;
         IV(0x80) += a << 19;
     }
     if (b == 0) {
@@ -508,6 +524,7 @@ END:
     ;
 }
 
+// NONMATCHING: 97.1% virtual call slot (0x18) and ObjMe store order before the vbase null check
 long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     OBJ* o = OBJ_MDFGet_C((OBJ*)lbl_1_bss_5A8, 0, 0);
@@ -542,17 +559,20 @@ long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
     IV(0x58) = SCR_DataSetIdGet_C(m_scr, "KatanaUpgradeDataset");
     IV(0x5c) = SCR_DataSetIdGet_C(m_scr, "LifeUpgradeDataset");
     IV(0x60) = SCR_DataSetIdGet_C(m_scr, "FinishKillUpgradeDataset");
+    ObjFromHandle ob(SCR_ObjMe_C());
     CheckPoint_LIB* cp = this;
-    cp->Actor_GetValidKey(ObjFromHandle(SCR_ObjMe_C()));
+    cp->Actor_GetValidKey(ob);
     return 0;
 }
 
+// NONMATCHING: 98.7% loop counter register allocation
 void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
     SCR2CPP_Context ctx(m_scr);
+    long k;
     for (long i = 0; i < 4; i++) {
         InventoryManager_GunActivate(i, InventoryManager_IsGunActivated(i), 1);
     }
-    long k = InventoryManager_IsKatanaActivated();
+    k = InventoryManager_IsKatanaActivated();
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e6c)))->PawnPlr_KatanaActivate(k);
     for (long i = 0; i < 8; i++) {
         long v = InventoryManager_IsHiddenMoveActivated(i);
@@ -562,6 +582,7 @@ void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84)))->Hud_ExtraLife_Set(e);
 }
 
+// NONMATCHING: 88.9% virtual base casts and call sequence differ
 long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_CapabilitiesInit();

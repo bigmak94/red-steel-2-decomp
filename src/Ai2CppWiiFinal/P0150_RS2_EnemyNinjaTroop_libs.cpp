@@ -758,163 +758,6 @@ long RS2_EnemyNinjaTroop_libs::Enemy_HasOneAnimEntry() {
     return RS2_Enemy_libs::Enemy_HasOneAnimEntry();
 }
 
-long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntryDefault() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0;
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimCounterAttack() {
-    SCR2CPP_Context ctx(m_scr);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWaitTransToNoGuard() {
-    SCR2CPP_Context ctx(m_scr);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimIdle() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x0, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimDazed() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x93, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGetAttackTicket() {
-    SCR2CPP_Context ctx(m_scr);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimMoveBack_Parrying() {
-    SCR2CPP_Context ctx(m_scr);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWait() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x0, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurn180() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x10, 7.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurn90R() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0xf, 7.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurn90L() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0xe, 7.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurnStepL() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0xc, 7.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurnStepR() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0xd, 7.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimFinishKillProject() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0xcf, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWaitStunned() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x3, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimJumpBackFast() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnimForced(0x1b, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTaunt() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x4, 3.0f);
-    Enemy_PlaySound(0x13);
-}
-
-long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimLyingOnGroundDeathWaiting() {
-    SCR2CPP_Context ctx(m_scr);
-    return 1;
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimImpactShotOnGround() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnimForced(0x95, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTalk() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(MTH_IntRand_C(0, 9) + 0x103, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSitOnCase() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x10d, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSitOnChair() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x111, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSitOnGround() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x115, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGuard() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x119, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGiveInstructions() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x11b, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWaitBeforeHelp() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x11f, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimHelp() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x120, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSharpenKatana() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x126, 0.0f);
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTryToBreakDoor() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x128, 0.0f);
-}
-
-void RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_Actions_StaticInit() {}
-
-long RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_Actions_Init(SCR* scr) {
-    return 0;
-}
-
-// ---- P0150 batch 2 ----
 long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimMove() {
     SCR2CPP_Context ctx(m_scr);
     long r;
@@ -940,74 +783,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimMove() {
     return r;
 }
 
-long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimProtectBroken() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0xb4;
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimDeath() {
-    SCR2CPP_Context ctx(m_scr);
-    long anim = Enemy_GetAnim();
-    if (*(long*)((char*)m_initVars + 0xa0) == 2 && (unsigned long)(anim - 0x63) <= 8) {
-        *(long*)((char*)m_initVars + 0x2e14) = 1;
-        long r = Enemy_GetAnimDeathFromType(*(long*)((char*)m_initVars + 0x2e14));
-        if (r != -1) {
-            Enemy_PlayAnimWait();
-            Enemy_PlayAnimForced(r, 0.0f);
-        } else {
-            Enemy_ErrorString("In play anim Death, can not found animation !");
-        }
-    } else {
-        RS2_Enemy_libs::Enemy_PlayAnimDeath();
-    }
-}
-
-long RS2_EnemyNinjaTroop_libs::Enemy_GetParryComponentFromAnim() {
-    SCR2CPP_Context ctx(m_scr);
-    long a = Enemy_GetAnim();
-    if ((unsigned long)(a - 0xa8) <= 1 || (unsigned long)(a - 0xae) <= 1) return 1;
-    return 2;
-}
-
-void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGuardWall(long a) {
-    SCR2CPP_Context ctx(m_scr);
-    switch (a) {
-    case 1: Enemy_PlayAnim(0x122, 0.0f); break;
-    case 2: Enemy_PlayAnim(0x123, 0.0f); break;
-    case 3: Enemy_PlayAnim(0x124, 0.0f); break;
-    }
-    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimProtect() {
-    SCR2CPP_Context ctx(m_scr);
-    long r = -1;
-    long a = *(long*)((char*)m_vars + 0x24);
-    if (a == 0xa || a == 0x17) {
-        r = 0xb6;
-    } else {
-        long k = *(long*)((char*)m_initVars + 0x2e2c);
-        switch (k) {
-        case 0:
-        case 1:
-            switch (*(long*)((char*)m_initVars + 0xac)) {
-            case 0x1: r = k + 0xa8; break;
-            case 0x2: r = k + 0xaa; break;
-            case 0x4: r = k + 0xae; break;
-            case 0x8: r = k + 0xac; break;
-            case 0x100: r = k + 0xa8; break;
-            }
-            break;
-            case 2: r = 0xb2; break;
-            case 3: r = 0xb3; break;
-        }
-    }
-    if (*(long*)((char*)m_initVars + 0xb0) >= 4) {
-        Enemy_PlaySound(0x1a);
-    }
-    if (r == -1) r = 0xa8;
-    return r;
-}
+// NONMATCHING: 98.5% vector temp stack slots and fmuls operand order differ (last ~1.5%)
 long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
     SCR2CPP_Context ctx(m_scr);
     long r;
@@ -1126,721 +902,953 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
 }
 
 // ---- P0150 Enemy_InitiliazeSettings ----
-void RS2_EnemyNinjaTroop_libs::Enemy_InitiliazeSettings() {
+
+long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntryDefault() {
     SCR2CPP_Context ctx(m_scr);
-    struct StkTmp { void* h; float a; float b; float c; } st;
-    RS2_Enemy_libs::Enemy_InitiliazeSettings();
-    *(long*)((char*)m_vars + 0x1c) = 0x11;
-    *(long*)((char*)m_initVars + 0x2d50) = (long)"NJT";
-    *(long*)((char*)m_initVars + 0x2da4) = 0x1;
-    *(long*)((char*)m_initVars + 0x2df4) = 0x0;
-    *(long*)((char*)m_vars + 0x928) = 0x0;
-    *(long*)((char*)m_vars + 0x42c) = 0x0;
-    *(long*)((char*)m_initVars + 0x2eb8) = 0x0;
-    *(long*)((char*)m_initVars + 0x2d7c) = 0x0;
-    *(long*)((char*)m_initVars + 0x2d84) = 0x0;
-    *(long*)((char*)m_initVars + 0x2d80) = 0x0;
-    *(long*)((char*)m_vars + 0xa08) = 0x0;
-    *(long*)((char*)m_initVars + 0x2d68) = 0x1;
-    *(long*)((char*)m_initVars + 0x2d70) = 0x1;
-    *(long*)((char*)m_initVars + 0x2d74) = 0x1;
-    *(long*)((char*)m_initVars + 0x2d78) = 0x1;
-    *(long*)((char*)m_initVars + 0x2db4) = 0x1;
-    *(long*)((char*)m_initVars + 0x2d8c) = 0x0;
-    *(long*)((char*)m_initVars + 0x2ea0) = 0x0;
-    *(long*)((char*)m_initVars + 0x2d98) = 0x1;
-    *(long*)((char*)m_initVars + 0x2e9c) = 0x1;
-    *(float*)((char*)m_vars + 0x914) = 0.0f;
-    *(long*)((char*)m_vars + 0x92c) = 0x50;
-    *(long*)((char*)m_vars + 0x90c) = 0x5;
-    *(long*)((char*)m_vars + 0x420) = 0x14;
-    *(long*)((char*)m_vars + 0x424) = 0x0;
-    *(float*)((char*)m_vars + 0x918) = 0.0f;
-    *(float*)((char*)m_vars + 0x91c) = 0.5f;
-    *(float*)((char*)m_vars + 0xa28) = 10.0f;
-    *(long*)((char*)m_initVars + 0x2db8) = 0x1;
-    *(long*)((char*)m_initVars + 0x2dd0) = 0x1;
-    *(float*)((char*)m_vars + 0x8f0) = 1.0f;
-    *(float*)((char*)m_vars + 0x8f4) = 3.0f;
-    *(float*)((char*)m_vars + 0x8f8) = 0.5f;
-    st.a = 0.0f;
-    *(float*)((char*)m_vars + 0x8fc) = 10.0f;
-    st.b = 0.0f;
-    *(float*)((char*)m_vars + 0x900) = 1.0f;
-    st.c = 0.0f;
-    *(float*)((char*)m_vars + 0xa48) = 0.0f;
-    *(float*)((char*)m_vars + 0xa4c) = 0.0f;
-    *(float*)((char*)m_vars + 0xa50) = 0.0f;
-    *(float*)((char*)m_vars + 0xa54) = 50.0f;
-    *(float*)((char*)m_vars + 0xa58) = 0.0f;
-    *(float*)((char*)m_vars + 0x224) = 0.0f;
-    *(float*)((char*)m_vars + 0x228) = 0.0f;
-    *(float*)((char*)m_vars + 0x22c) = 0.0f;
-    st.h = m_obj;
-    *(float*)((char*)m_initVars + 0xb1a8) = MTH_FloatCos_C(DegToRad(m_scr, *(object*)&st.h, 120.0f));
-    *(long*)((char*)m_initVars + 0x2e34) = 0x1;
-    *(long*)((char*)m_initVars + 0x2e38) = 0x3;
-    *(long*)((char*)m_initVars + 0x2e40) = 0x3;
-    *(long*)((char*)m_initVars + 0x2e44) = 0x5;
-    *(float*)((char*)m_initVars + 0x2e58) = 1.0f;
-    *(long*)((char*)m_initVars + 0x2e28) = -0x1;
-    *(float*)((char*)m_initVars + 0x3030) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3034) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3010) = 0x1;
-    *(long*)((char*)m_initVars + 0x3028) = 0x1;
-    *(long*)((char*)m_initVars + 0x2fd0) = 0x48;
-    *(float*)((char*)m_initVars + 0x2fd4) = 0.0f;
-    *(long*)((char*)m_initVars + 0x2fd8) = 0x1;
-    *(float*)((char*)m_initVars + 0x2fdc) = 1.0f;
-    *(long*)((char*)m_initVars + 0x2fe0) = 0x49;
-    *(long*)((char*)m_initVars + 0x2fec) = 0x1;
-    *(float*)((char*)m_initVars + 0x2ff0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x2ff4) = 0x0;
-    *(long*)((char*)m_initVars + 0x3004) = 0x4a;
-    *(long*)((char*)m_initVars + 0x3050) = 0x1;
-    *(float*)((char*)m_initVars + 0x3054) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3058) = 0x0;
-    *(long*)((char*)m_initVars + 0x3060) = 0x4b;
-    *(long*)((char*)m_initVars + 0x3070) = 0x1;
-    *(float*)((char*)m_initVars + 0x3074) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3078) = 0x4c;
-    *(float*)((char*)m_initVars + 0x307c) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3080) = 0x1;
-    *(float*)((char*)m_initVars + 0x3084) = 1.0f;
-    *(float*)((char*)m_initVars + 0x33a0) = 4.0f;
-    *(float*)((char*)m_initVars + 0x33a4) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3380) = 0x1;
-    *(long*)((char*)m_initVars + 0x3398) = 0x1;
-    *(long*)((char*)m_initVars + 0x3340) = 0x4e;
-    *(float*)((char*)m_initVars + 0x3344) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3348) = 0x1;
-    *(float*)((char*)m_initVars + 0x334c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3350) = 0x4f;
-    *(long*)((char*)m_initVars + 0x335c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3360) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3364) = 0x0;
-    *(long*)((char*)m_initVars + 0x3374) = 0x50;
-    *(long*)((char*)m_initVars + 0x33c0) = 0x1;
-    *(float*)((char*)m_initVars + 0x33c4) = 1.0f;
-    *(long*)((char*)m_initVars + 0x33c8) = 0x0;
-    *(long*)((char*)m_initVars + 0x33d0) = 0x51;
-    *(long*)((char*)m_initVars + 0x33e0) = 0x1;
-    *(float*)((char*)m_initVars + 0x33e4) = 1.0f;
-    *(long*)((char*)m_initVars + 0x33e8) = 0x52;
-    *(float*)((char*)m_initVars + 0x33ec) = 0.0f;
-    *(long*)((char*)m_initVars + 0x33f0) = 0x1;
-    *(float*)((char*)m_initVars + 0x33f4) = 1.0f;
-    *(float*)((char*)m_initVars + 0x310c) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3110) = 5.0f;
-    *(long*)((char*)m_initVars + 0x30ec) = 0x2;
-    *(long*)((char*)m_initVars + 0x3104) = 0x1;
-    *(long*)((char*)m_initVars + 0x30ac) = 0x3c;
-    *(float*)((char*)m_initVars + 0x30b0) = 0.0f;
-    *(long*)((char*)m_initVars + 0x30b4) = 0x1;
-    *(float*)((char*)m_initVars + 0x30b8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x30bc) = 0x3d;
-    *(long*)((char*)m_initVars + 0x30c8) = 0x1;
-    *(float*)((char*)m_initVars + 0x30cc) = 1.0f;
-    *(long*)((char*)m_initVars + 0x30d0) = 0x0;
-    *(long*)((char*)m_initVars + 0x30e0) = 0x3e;
-    *(long*)((char*)m_initVars + 0x312c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3130) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3134) = 0x0;
-    *(long*)((char*)m_initVars + 0x313c) = 0x3f;
-    *(long*)((char*)m_initVars + 0x314c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3150) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3154) = 0x40;
-    *(float*)((char*)m_initVars + 0x3158) = 0.0f;
-    *(long*)((char*)m_initVars + 0x315c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3160) = 1.0f;
-    *(float*)((char*)m_initVars + 0x347c) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3480) = 5.0f;
-    *(long*)((char*)m_initVars + 0x345c) = 0x2;
-    *(long*)((char*)m_initVars + 0x3474) = 0x1;
-    *(long*)((char*)m_initVars + 0x341c) = 0x42;
-    *(float*)((char*)m_initVars + 0x3420) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3424) = 0x1;
-    *(float*)((char*)m_initVars + 0x3428) = 1.0f;
-    *(long*)((char*)m_initVars + 0x342c) = 0x43;
-    *(long*)((char*)m_initVars + 0x3438) = 0x1;
-    *(float*)((char*)m_initVars + 0x343c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3440) = 0x0;
-    *(long*)((char*)m_initVars + 0x3450) = 0x44;
-    *(long*)((char*)m_initVars + 0x349c) = 0x1;
-    *(float*)((char*)m_initVars + 0x34a0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x34a4) = 0x0;
-    *(long*)((char*)m_initVars + 0x34ac) = 0x45;
-    *(long*)((char*)m_initVars + 0x34bc) = 0x1;
-    *(float*)((char*)m_initVars + 0x34c0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x34c4) = 0x46;
-    *(float*)((char*)m_initVars + 0x34c8) = 0.0f;
-    *(long*)((char*)m_initVars + 0x34cc) = 0x1;
-    *(float*)((char*)m_initVars + 0x34d0) = 1.0f;
-    *(float*)((char*)m_initVars + 0x31e8) = 4.0f;
-    *(float*)((char*)m_initVars + 0x31ec) = 5.0f;
-    *(long*)((char*)m_initVars + 0x31c8) = 0x8;
-    *(long*)((char*)m_initVars + 0x31e0) = 0x1;
-    *(long*)((char*)m_initVars + 0x3188) = 0x24;
-    *(float*)((char*)m_initVars + 0x318c) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3190) = 0x1;
-    *(float*)((char*)m_initVars + 0x3194) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3198) = 0x25;
-    *(long*)((char*)m_initVars + 0x31a4) = 0x1;
-    *(float*)((char*)m_initVars + 0x31a8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x31ac) = 0x0;
-    *(long*)((char*)m_initVars + 0x31bc) = 0x26;
-    *(long*)((char*)m_initVars + 0x3208) = 0x1;
-    *(float*)((char*)m_initVars + 0x320c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3210) = 0x0;
-    *(long*)((char*)m_initVars + 0x3218) = 0x27;
-    *(long*)((char*)m_initVars + 0x3228) = 0x1;
-    *(float*)((char*)m_initVars + 0x322c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3230) = 0x28;
-    *(float*)((char*)m_initVars + 0x3234) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3238) = 0x1;
-    *(float*)((char*)m_initVars + 0x323c) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3558) = 4.0f;
-    *(float*)((char*)m_initVars + 0x355c) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3538) = 0x8;
-    *(long*)((char*)m_initVars + 0x3550) = 0x1;
-    *(long*)((char*)m_initVars + 0x34f8) = 0x2a;
-    *(float*)((char*)m_initVars + 0x34fc) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3500) = 0x1;
-    *(float*)((char*)m_initVars + 0x3504) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3508) = 0x2b;
-    *(long*)((char*)m_initVars + 0x3514) = 0x1;
-    *(float*)((char*)m_initVars + 0x3518) = 1.0f;
-    *(long*)((char*)m_initVars + 0x351c) = 0x0;
-    *(long*)((char*)m_initVars + 0x352c) = 0x2c;
-    *(long*)((char*)m_initVars + 0x3578) = 0x1;
-    *(float*)((char*)m_initVars + 0x357c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3580) = 0x0;
-    *(long*)((char*)m_initVars + 0x3588) = 0x2d;
-    *(long*)((char*)m_initVars + 0x3598) = 0x1;
-    *(float*)((char*)m_initVars + 0x359c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x35a0) = 0x2e;
-    *(float*)((char*)m_initVars + 0x35a4) = 0.0f;
-    *(long*)((char*)m_initVars + 0x35a8) = 0x1;
-    *(float*)((char*)m_initVars + 0x35ac) = 1.0f;
-    *(float*)((char*)m_initVars + 0x32c4) = 4.0f;
-    *(float*)((char*)m_initVars + 0x32c8) = 5.0f;
-    *(long*)((char*)m_initVars + 0x32a4) = 0x4;
-    *(long*)((char*)m_initVars + 0x32bc) = 0x1;
-    *(long*)((char*)m_initVars + 0x3264) = 0x30;
-    *(float*)((char*)m_initVars + 0x3268) = 0.0f;
-    *(long*)((char*)m_initVars + 0x326c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3270) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3274) = 0x31;
-    *(long*)((char*)m_initVars + 0x3280) = 0x1;
-    *(float*)((char*)m_initVars + 0x3284) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3288) = 0x0;
-    *(long*)((char*)m_initVars + 0x3298) = 0x32;
-    *(long*)((char*)m_initVars + 0x32e4) = 0x1;
-    *(float*)((char*)m_initVars + 0x32e8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x32ec) = 0x0;
-    *(long*)((char*)m_initVars + 0x32f4) = 0x33;
-    *(long*)((char*)m_initVars + 0x3304) = 0x1;
-    *(float*)((char*)m_initVars + 0x3308) = 1.0f;
-    *(long*)((char*)m_initVars + 0x330c) = 0x34;
-    *(float*)((char*)m_initVars + 0x3310) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3314) = 0x1;
-    *(float*)((char*)m_initVars + 0x3318) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3634) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3638) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3614) = 0x4;
-    *(long*)((char*)m_initVars + 0x362c) = 0x1;
-    *(long*)((char*)m_initVars + 0x35d4) = 0x36;
-    *(float*)((char*)m_initVars + 0x35d8) = 0.0f;
-    *(long*)((char*)m_initVars + 0x35dc) = 0x1;
-    *(float*)((char*)m_initVars + 0x35e0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x35e4) = 0x37;
-    *(long*)((char*)m_initVars + 0x35f0) = 0x1;
-    *(float*)((char*)m_initVars + 0x35f4) = 1.0f;
-    *(long*)((char*)m_initVars + 0x35f8) = 0x0;
-    *(long*)((char*)m_initVars + 0x3608) = 0x38;
-    *(long*)((char*)m_initVars + 0x3654) = 0x1;
-    *(float*)((char*)m_initVars + 0x3658) = 1.0f;
-    *(long*)((char*)m_initVars + 0x365c) = 0x0;
-    *(long*)((char*)m_initVars + 0x3664) = 0x39;
-    *(long*)((char*)m_initVars + 0x3674) = 0x1;
-    *(float*)((char*)m_initVars + 0x3678) = 1.0f;
-    *(long*)((char*)m_initVars + 0x367c) = 0x3a;
-    *(float*)((char*)m_initVars + 0x3680) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3684) = 0x1;
-    *(float*)((char*)m_initVars + 0x3688) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3710) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3714) = 5.0f;
-    *(long*)((char*)m_initVars + 0x36f0) = 0x1;
-    *(long*)((char*)m_initVars + 0x3708) = 0x2;
-    *(long*)((char*)m_initVars + 0x36b0) = 0x54;
-    *(float*)((char*)m_initVars + 0x36b4) = 0.0f;
-    *(long*)((char*)m_initVars + 0x36b8) = 0x1;
-    *(float*)((char*)m_initVars + 0x36bc) = 1.0f;
-    *(long*)((char*)m_initVars + 0x36c0) = 0x55;
-    *(long*)((char*)m_initVars + 0x36cc) = 0x1;
-    *(float*)((char*)m_initVars + 0x36d0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x36d4) = 0x0;
-    *(long*)((char*)m_initVars + 0x36e4) = 0x56;
-    *(long*)((char*)m_initVars + 0x3730) = 0x1;
-    *(float*)((char*)m_initVars + 0x3734) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3738) = 0x0;
-    *(long*)((char*)m_initVars + 0x3740) = 0x57;
-    *(long*)((char*)m_initVars + 0x3750) = 0x1;
-    *(float*)((char*)m_initVars + 0x3754) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3758) = 0x58;
-    *(float*)((char*)m_initVars + 0x375c) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3760) = 0x1;
-    *(float*)((char*)m_initVars + 0x3764) = 1.0f;
-    *(float*)((char*)m_initVars + 0x37ec) = 4.0f;
-    *(float*)((char*)m_initVars + 0x37f0) = 5.0f;
-    *(long*)((char*)m_initVars + 0x37cc) = 0x2;
-    *(long*)((char*)m_initVars + 0x37e4) = 0x2;
-    *(long*)((char*)m_initVars + 0x378c) = 0x5a;
-    *(float*)((char*)m_initVars + 0x3790) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3794) = 0x1;
-    *(float*)((char*)m_initVars + 0x3798) = 1.0f;
-    *(long*)((char*)m_initVars + 0x379c) = 0x5b;
-    *(long*)((char*)m_initVars + 0x37a8) = 0x1;
-    *(float*)((char*)m_initVars + 0x37ac) = 1.0f;
-    *(long*)((char*)m_initVars + 0x37b0) = 0x0;
-    *(long*)((char*)m_initVars + 0x37c0) = 0x5c;
-    *(long*)((char*)m_initVars + 0x380c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3810) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3814) = 0x0;
-    *(long*)((char*)m_initVars + 0x381c) = 0x5d;
-    *(long*)((char*)m_initVars + 0x382c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3830) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3834) = -0x1;
-    *(float*)((char*)m_initVars + 0x3838) = 0.0f;
-    *(long*)((char*)m_initVars + 0x383c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3840) = 1.0f;
-    *(float*)((char*)m_initVars + 0x38c8) = 4.0f;
-    *(float*)((char*)m_initVars + 0x38cc) = 5.0f;
-    *(long*)((char*)m_initVars + 0x38a8) = 0x1;
-    *(long*)((char*)m_initVars + 0x38c0) = 0x3;
-    *(long*)((char*)m_initVars + 0x3868) = -0x1;
-    *(float*)((char*)m_initVars + 0x386c) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3870) = 0x1;
-    *(float*)((char*)m_initVars + 0x3874) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3878) = -0x1;
-    *(long*)((char*)m_initVars + 0x3884) = 0x1;
-    *(float*)((char*)m_initVars + 0x3888) = 1.0f;
-    *(long*)((char*)m_initVars + 0x388c) = 0x0;
-    *(long*)((char*)m_initVars + 0x389c) = 0x5f;
-    *(long*)((char*)m_initVars + 0x38e8) = 0x1;
-    *(float*)((char*)m_initVars + 0x38ec) = 1.0f;
-    *(long*)((char*)m_initVars + 0x38f0) = 0x0;
-    *(long*)((char*)m_initVars + 0x38f8) = 0x60;
-    *(long*)((char*)m_initVars + 0x3908) = 0x1;
-    *(float*)((char*)m_initVars + 0x390c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3910) = 0x61;
-    *(float*)((char*)m_initVars + 0x3914) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3918) = 0x1;
-    *(float*)((char*)m_initVars + 0x391c) = 1.0f;
-    *(float*)((char*)m_initVars + 0x39a4) = 9.0f;
-    *(float*)((char*)m_initVars + 0x39a8) = 10.0f;
-    *(long*)((char*)m_initVars + 0x3984) = 0x4;
-    *(long*)((char*)m_initVars + 0x3988) = 0x3;
-    *(long*)((char*)m_initVars + 0x398c) = 0x3;
-    *(long*)((char*)m_initVars + 0x3990) = 0x1;
-    *(float*)((char*)m_initVars + 0x3974) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3a0c) = 0x1;
-    *(long*)((char*)m_initVars + 0x399c) = 0x4;
-    *(long*)((char*)m_initVars + 0x3944) = 0x63;
-    *(float*)((char*)m_initVars + 0x3948) = 0.0f;
-    *(long*)((char*)m_initVars + 0x394c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3950) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3954) = 0x64;
-    *(long*)((char*)m_initVars + 0x3960) = 0x1;
-    *(float*)((char*)m_initVars + 0x3964) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3968) = 0x1;
-    *(long*)((char*)m_initVars + 0x3978) = 0x65;
-    *(long*)((char*)m_initVars + 0x39c4) = 0x1;
-    *(float*)((char*)m_initVars + 0x39c8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x39cc) = 0x1;
-    *(long*)((char*)m_initVars + 0x39d4) = 0x66;
-    *(long*)((char*)m_initVars + 0x39d8) = 0x12a;
-    *(long*)((char*)m_initVars + 0x39e4) = 0x1;
-    *(float*)((char*)m_initVars + 0x39e8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x39ec) = -0x1;
-    *(float*)((char*)m_initVars + 0x39f0) = 0.0f;
-    *(long*)((char*)m_initVars + 0x39f4) = 0x1;
-    *(float*)((char*)m_initVars + 0x39f8) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3a80) = 9.0f;
-    *(float*)((char*)m_initVars + 0x3a84) = 10.0f;
-    *(long*)((char*)m_initVars + 0x3a60) = 0x2;
-    *(long*)((char*)m_initVars + 0x3a64) = 0x5;
-    *(long*)((char*)m_initVars + 0x3a68) = 0x4;
-    *(float*)((char*)m_initVars + 0x3a50) = 6.0f;
-    *(long*)((char*)m_initVars + 0x3ae8) = 0x2;
-    *(long*)((char*)m_initVars + 0x3a78) = 0x3;
-    *(long*)((char*)m_initVars + 0x3a20) = -0x1;
-    *(long*)((char*)m_initVars + 0x3a30) = -0x1;
-    *(long*)((char*)m_initVars + 0x3a54) = 0x69;
-    *(long*)((char*)m_initVars + 0x3aa0) = 0x1;
-    *(float*)((char*)m_initVars + 0x3aa4) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3aa8) = 0x1;
-    *(long*)((char*)m_initVars + 0x3ab0) = 0x6a;
-    *(long*)((char*)m_initVars + 0x3ac0) = 0x1;
-    *(float*)((char*)m_initVars + 0x3ac4) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3ac8) = 0x6b;
-    *(float*)((char*)m_initVars + 0x3acc) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3ad0) = 0x1;
-    *(float*)((char*)m_initVars + 0x3ad4) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3b5c) = 9.0f;
-    *(float*)((char*)m_initVars + 0x3b60) = 10.0f;
-    *(long*)((char*)m_initVars + 0x3b3c) = 0x2;
-    *(long*)((char*)m_initVars + 0x3b40) = 0x5;
-    *(long*)((char*)m_initVars + 0x3b44) = 0x4;
-    *(float*)((char*)m_initVars + 0x3b2c) = 6.0f;
-    *(long*)((char*)m_initVars + 0x3bc4) = 0x1;
-    *(long*)((char*)m_initVars + 0x3b54) = 0x2;
-    *(long*)((char*)m_initVars + 0x3afc) = -0x1;
-    *(long*)((char*)m_initVars + 0x3b0c) = -0x1;
-    *(long*)((char*)m_initVars + 0x3b30) = 0x69;
-    *(long*)((char*)m_initVars + 0x3b7c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3b80) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3b84) = 0x1;
-    *(long*)((char*)m_initVars + 0x3b8c) = 0x6a;
-    *(long*)((char*)m_initVars + 0x3b9c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3ba0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3ba4) = 0x6b;
-    *(float*)((char*)m_initVars + 0x3ba8) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3bac) = 0x1;
-    *(float*)((char*)m_initVars + 0x3bb0) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3c38) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3c3c) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3c18) = 0x2;
-    *(long*)((char*)m_initVars + 0x3c1c) = 0x3;
-    *(long*)((char*)m_initVars + 0x3c20) = 0x3;
-    *(long*)((char*)m_initVars + 0x3c24) = 0x1;
-    *(float*)((char*)m_initVars + 0x3c08) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3c48) = 0x0;
-    *(float*)((char*)m_initVars + 0x3c4c) = 0.5f;
-    *(long*)((char*)m_initVars + 0x3ca0) = 0x2;
-    *(long*)((char*)m_initVars + 0x3c30) = 0x4;
-    *(long*)((char*)m_initVars + 0x3bd8) = 0x6d;
-    *(float*)((char*)m_initVars + 0x3bdc) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3be0) = 0x1;
-    *(float*)((char*)m_initVars + 0x3be4) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3be8) = 0x6e;
-    *(long*)((char*)m_initVars + 0x3bf4) = 0x1;
-    *(float*)((char*)m_initVars + 0x3bf8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3bfc) = 0x1;
-    *(long*)((char*)m_initVars + 0x3c0c) = 0x6f;
-    *(long*)((char*)m_initVars + 0x3c58) = 0x1;
-    *(float*)((char*)m_initVars + 0x3c5c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3c60) = 0x1;
-    *(long*)((char*)m_initVars + 0x3c68) = 0x70;
-    *(long*)((char*)m_initVars + 0x3c78) = 0x1;
-    *(float*)((char*)m_initVars + 0x3c7c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3c80) = -0x1;
-    *(float*)((char*)m_initVars + 0x3c84) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3c88) = 0x1;
-    *(float*)((char*)m_initVars + 0x3c8c) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3d14) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3d18) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3cf4) = 0x1;
-    *(long*)((char*)m_initVars + 0x3cf8) = 0x5;
-    *(long*)((char*)m_initVars + 0x3cfc) = 0x4;
-    *(float*)((char*)m_initVars + 0x3ce4) = 6.0f;
-    *(long*)((char*)m_initVars + 0x3d7c) = 0x1;
-    *(long*)((char*)m_initVars + 0x3d0c) = 0x3;
-    *(long*)((char*)m_initVars + 0x3cb4) = -0x1;
-    *(long*)((char*)m_initVars + 0x3cc4) = -0x1;
-    *(long*)((char*)m_initVars + 0x3ce8) = 0x72;
-    *(long*)((char*)m_initVars + 0x3d34) = 0x1;
-    *(float*)((char*)m_initVars + 0x3d38) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3d3c) = 0x1;
-    *(long*)((char*)m_initVars + 0x3d44) = 0x73;
-    *(long*)((char*)m_initVars + 0x3d54) = 0x1;
-    *(float*)((char*)m_initVars + 0x3d58) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3d5c) = 0x74;
-    *(float*)((char*)m_initVars + 0x3d60) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3d64) = 0x1;
-    *(float*)((char*)m_initVars + 0x3d68) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3df0) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3df4) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3dd0) = 0x1;
-    *(long*)((char*)m_initVars + 0x3dd4) = 0x3;
-    *(long*)((char*)m_initVars + 0x3dd8) = 0x3;
-    *(long*)((char*)m_initVars + 0x3ddc) = 0x1;
-    *(float*)((char*)m_initVars + 0x3dc0) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3e00) = 0x0;
-    *(float*)((char*)m_initVars + 0x3e04) = 0.5f;
-    *(long*)((char*)m_initVars + 0x3e58) = 0x2;
-    *(long*)((char*)m_initVars + 0x3de8) = 0x4;
-    *(long*)((char*)m_initVars + 0x3d90) = 0x76;
-    *(float*)((char*)m_initVars + 0x3d94) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3d98) = 0x1;
-    *(float*)((char*)m_initVars + 0x3d9c) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3da0) = 0x77;
-    *(long*)((char*)m_initVars + 0x3dac) = 0x1;
-    *(float*)((char*)m_initVars + 0x3db0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3db4) = 0x1;
-    *(long*)((char*)m_initVars + 0x3dc4) = 0x78;
-    *(long*)((char*)m_initVars + 0x3e10) = 0x1;
-    *(float*)((char*)m_initVars + 0x3e14) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3e18) = 0x1;
-    *(long*)((char*)m_initVars + 0x3e20) = 0x79;
-    *(long*)((char*)m_initVars + 0x3e30) = 0x1;
-    *(float*)((char*)m_initVars + 0x3e34) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3e38) = -0x1;
-    *(float*)((char*)m_initVars + 0x3e3c) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3e40) = 0x1;
-    *(float*)((char*)m_initVars + 0x3e44) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3ecc) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3ed0) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3eac) = 0x2;
-    *(long*)((char*)m_initVars + 0x3eb0) = 0x5;
-    *(long*)((char*)m_initVars + 0x3eb4) = 0x4;
-    *(float*)((char*)m_initVars + 0x3e9c) = 6.0f;
-    *(long*)((char*)m_initVars + 0x3f34) = 0x1;
-    *(long*)((char*)m_initVars + 0x3ec4) = 0x3;
-    *(long*)((char*)m_initVars + 0x3e6c) = -0x1;
-    *(long*)((char*)m_initVars + 0x3e7c) = -0x1;
-    *(long*)((char*)m_initVars + 0x3ea0) = 0x7b;
-    *(long*)((char*)m_initVars + 0x3eec) = 0x1;
-    *(float*)((char*)m_initVars + 0x3ef0) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3ef4) = 0x1;
-    *(long*)((char*)m_initVars + 0x3efc) = 0x7c;
-    *(long*)((char*)m_initVars + 0x3f0c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3f10) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3f14) = 0x7d;
-    *(float*)((char*)m_initVars + 0x3f18) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3f1c) = 0x1;
-    *(float*)((char*)m_initVars + 0x3f20) = 1.0f;
-    *(float*)((char*)m_initVars + 0x3fa8) = 4.0f;
-    *(float*)((char*)m_initVars + 0x3fac) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3f88) = 0x1;
-    *(long*)((char*)m_initVars + 0x3f8c) = 0x2;
-    *(long*)((char*)m_initVars + 0x3f90) = 0x2;
-    *(long*)((char*)m_initVars + 0x3f94) = 0x1;
-    *(float*)((char*)m_initVars + 0x3f78) = 5.0f;
-    *(long*)((char*)m_initVars + 0x3fb8) = 0x0;
-    *(float*)((char*)m_initVars + 0x3fbc) = 0.5f;
-    *(long*)((char*)m_initVars + 0x4010) = 0x2;
-    *(long*)((char*)m_initVars + 0x3fa0) = 0x1;
-    *(long*)((char*)m_initVars + 0x3f48) = 0xd1;
-    *(float*)((char*)m_initVars + 0x3f4c) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3f50) = 0x1;
-    *(float*)((char*)m_initVars + 0x3f54) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3f58) = 0xd2;
-    *(long*)((char*)m_initVars + 0x3f64) = 0x1;
-    *(float*)((char*)m_initVars + 0x3f68) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3f6c) = 0x1;
-    *(long*)((char*)m_initVars + 0x3f7c) = 0xd3;
-    *(long*)((char*)m_initVars + 0x3fc8) = 0x1;
-    *(float*)((char*)m_initVars + 0x3fcc) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3fd0) = 0x1;
-    *(long*)((char*)m_initVars + 0x3fd8) = 0xd4;
-    *(long*)((char*)m_initVars + 0x3fdc) = 0xa4;
-    *(long*)((char*)m_initVars + 0x3fe8) = 0x1;
-    *(float*)((char*)m_initVars + 0x3fec) = 1.0f;
-    *(long*)((char*)m_initVars + 0x3ff0) = -0x1;
-    *(float*)((char*)m_initVars + 0x3ff4) = 0.0f;
-    *(long*)((char*)m_initVars + 0x3ff8) = 0x1;
-    *(float*)((char*)m_initVars + 0x3ffc) = 1.0f;
-    *(float*)((char*)m_initVars + 0x4084) = 4.0f;
-    *(float*)((char*)m_initVars + 0x4088) = 5.0f;
-    *(long*)((char*)m_initVars + 0x4064) = 0x2;
-    *(long*)((char*)m_initVars + 0x4068) = 0x2;
-    *(long*)((char*)m_initVars + 0x406c) = 0x2;
-    *(float*)((char*)m_initVars + 0x4054) = 6.0f;
-    *(long*)((char*)m_initVars + 0x40ec) = 0x1;
-    *(long*)((char*)m_initVars + 0x407c) = 0x2;
-    *(long*)((char*)m_initVars + 0x4024) = -0x1;
-    *(long*)((char*)m_initVars + 0x4034) = -0x1;
-    *(long*)((char*)m_initVars + 0x4058) = 0xd5;
-    *(long*)((char*)m_initVars + 0x40a4) = 0x1;
-    *(float*)((char*)m_initVars + 0x40a8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x40ac) = 0x1;
-    *(long*)((char*)m_initVars + 0x40b4) = 0xd6;
-    *(long*)((char*)m_initVars + 0x40c4) = 0x1;
-    *(float*)((char*)m_initVars + 0x40c8) = 1.0f;
-    *(long*)((char*)m_initVars + 0x40cc) = 0xd7;
-    *(float*)((char*)m_initVars + 0x40d0) = 0.0f;
-    *(long*)((char*)m_initVars + 0x40d4) = 0x1;
-    *(float*)((char*)m_initVars + 0x40d8) = 1.0f;
-    *(float*)((char*)m_initVars + 0x4160) = 4.0f;
-    *(float*)((char*)m_initVars + 0x4164) = 5.0f;
-    *(long*)((char*)m_initVars + 0x41c8) = 0x2;
-    *(long*)((char*)m_initVars + 0x4100) = 0x1b;
-    *(long*)((char*)m_initVars + 0x4108) = 0x0;
-    *(long*)((char*)m_initVars + 0x4110) = -0x1;
-    *(long*)((char*)m_initVars + 0x4134) = -0x1;
-    *(long*)((char*)m_initVars + 0x4190) = -0x1;
-    *(long*)((char*)m_initVars + 0x41a8) = -0x1;
-    *(long*)((char*)m_initVars + 0x7514) = 0x12;
-    *(long*)((char*)m_initVars + 0x7520) = 0x10;
-    *(float*)((char*)m_initVars + 0x752c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3f58));
-    *(float*)((char*)m_initVars + 0x7530) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3f7c));
-    *(float*)((char*)m_initVars + 0x7534) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3fd8));
-    *(long*)((char*)m_initVars + 0x7518) = 0x4;
-    *(long*)((char*)m_initVars + 0x7540) = 0x13;
-    *(long*)((char*)m_initVars + 0x754c) = 0x1;
-    *(float*)((char*)m_initVars + 0x7560) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x40b4));
-    *(long*)((char*)m_initVars + 0x5834) = 0x0;
-    *(long*)((char*)m_initVars + 0x5840) = 0x10;
-    *(float*)((char*)m_initVars + 0x584c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2fe0));
-    *(float*)((char*)m_initVars + 0x5850) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3004));
-    *(float*)((char*)m_initVars + 0x5854) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3060));
-    *(long*)((char*)m_initVars + 0x5860) = 0x1;
-    *(long*)((char*)m_initVars + 0x586c) = 0x11;
-    *(float*)((char*)m_initVars + 0x5878) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30bc));
-    *(float*)((char*)m_initVars + 0x587c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30e0));
-    *(float*)((char*)m_initVars + 0x5880) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x313c));
-    *(long*)((char*)m_initVars + 0x588c) = 0x0;
-    *(long*)((char*)m_initVars + 0x5898) = 0x1;
-    *(float*)((char*)m_initVars + 0x58a4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2fe0));
-    *(float*)((char*)m_initVars + 0x58a8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3004));
-    *(float*)((char*)m_initVars + 0x58ac) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3060));
-    *(long*)((char*)m_initVars + 0x5a44) = 0x4;
-    *(long*)((char*)m_initVars + 0x5a50) = 0x10;
-    *(float*)((char*)m_initVars + 0x5a5c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3350));
-    *(float*)((char*)m_initVars + 0x5a60) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3374));
-    *(float*)((char*)m_initVars + 0x5a64) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x33d0));
-    *(long*)((char*)m_initVars + 0x5a70) = 0x5;
-    *(long*)((char*)m_initVars + 0x5a7c) = 0x11;
-    *(float*)((char*)m_initVars + 0x5a88) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x342c));
-    *(float*)((char*)m_initVars + 0x5a8c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3450));
-    *(float*)((char*)m_initVars + 0x5a90) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x34ac));
-    *(long*)((char*)m_initVars + 0x5a9c) = 0x4;
-    *(long*)((char*)m_initVars + 0x5aa8) = 0x1;
-    *(float*)((char*)m_initVars + 0x5ab4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3350));
-    *(float*)((char*)m_initVars + 0x5ab8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3374));
-    *(float*)((char*)m_initVars + 0x5abc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x33d0));
-    *(long*)((char*)m_initVars + 0x5c54) = 0x1;
-    *(long*)((char*)m_initVars + 0x5c60) = 0x10;
-    *(float*)((char*)m_initVars + 0x5c6c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30bc));
-    *(float*)((char*)m_initVars + 0x5c70) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30e0));
-    *(float*)((char*)m_initVars + 0x5c74) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x313c));
-    *(long*)((char*)m_initVars + 0x5c80) = 0x0;
-    *(long*)((char*)m_initVars + 0x5c8c) = 0x11;
-    *(float*)((char*)m_initVars + 0x5c98) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2fe0));
-    *(float*)((char*)m_initVars + 0x5c9c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3004));
-    *(float*)((char*)m_initVars + 0x5ca0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3060));
-    *(long*)((char*)m_initVars + 0x5cac) = 0x1;
-    *(long*)((char*)m_initVars + 0x5cb8) = 0x1;
-    *(float*)((char*)m_initVars + 0x5cc4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30bc));
-    *(float*)((char*)m_initVars + 0x5cc8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30e0));
-    *(float*)((char*)m_initVars + 0x5ccc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x313c));
-    *(long*)((char*)m_initVars + 0x5e64) = 0x5;
-    *(long*)((char*)m_initVars + 0x5e70) = 0x10;
-    *(float*)((char*)m_initVars + 0x5e7c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x342c));
-    *(float*)((char*)m_initVars + 0x5e80) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3450));
-    *(float*)((char*)m_initVars + 0x5e84) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x34ac));
-    *(long*)((char*)m_initVars + 0x5e90) = 0x4;
-    *(long*)((char*)m_initVars + 0x5e9c) = 0x11;
-    *(float*)((char*)m_initVars + 0x5ea8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3350));
-    *(float*)((char*)m_initVars + 0x5eac) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3374));
-    *(float*)((char*)m_initVars + 0x5eb0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x33d0));
-    *(long*)((char*)m_initVars + 0x5ebc) = 0x5;
-    *(long*)((char*)m_initVars + 0x5ec8) = 0x1;
-    *(float*)((char*)m_initVars + 0x5ed4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x342c));
-    *(float*)((char*)m_initVars + 0x5ed8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3450));
-    *(float*)((char*)m_initVars + 0x5edc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x34ac));
-    *(long*)((char*)m_initVars + 0x6074) = 0x2;
-    *(long*)((char*)m_initVars + 0x6080) = 0x10;
-    *(float*)((char*)m_initVars + 0x608c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3198));
-    *(float*)((char*)m_initVars + 0x6090) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x31bc));
-    *(float*)((char*)m_initVars + 0x6094) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3218));
-    *(long*)((char*)m_initVars + 0x60a0) = 0x3;
-    *(long*)((char*)m_initVars + 0x60ac) = 0x11;
-    *(float*)((char*)m_initVars + 0x60b8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3274));
-    *(float*)((char*)m_initVars + 0x60bc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3298));
-    *(float*)((char*)m_initVars + 0x60c0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x32f4));
-    *(long*)((char*)m_initVars + 0x60cc) = 0x2;
-    *(long*)((char*)m_initVars + 0x60d8) = 0x1;
-    *(float*)((char*)m_initVars + 0x60e4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3198));
-    *(float*)((char*)m_initVars + 0x60e8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x31bc));
-    *(float*)((char*)m_initVars + 0x60ec) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3218));
-    *(long*)((char*)m_initVars + 0x6284) = 0x6;
-    *(long*)((char*)m_initVars + 0x6290) = 0x10;
-    *(float*)((char*)m_initVars + 0x629c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3508));
-    *(float*)((char*)m_initVars + 0x62a0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x352c));
-    *(float*)((char*)m_initVars + 0x62a4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3588));
-    *(long*)((char*)m_initVars + 0x62b0) = 0x7;
-    *(long*)((char*)m_initVars + 0x62bc) = 0x11;
-    *(float*)((char*)m_initVars + 0x62c8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x35e4));
-    *(float*)((char*)m_initVars + 0x62cc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3608));
-    *(float*)((char*)m_initVars + 0x62d0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3664));
-    *(long*)((char*)m_initVars + 0x62dc) = 0x6;
-    *(long*)((char*)m_initVars + 0x62e8) = 0x1;
-    *(float*)((char*)m_initVars + 0x62f4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3508));
-    *(float*)((char*)m_initVars + 0x62f8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x352c));
-    *(float*)((char*)m_initVars + 0x62fc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3588));
-    *(long*)((char*)m_initVars + 0x6494) = 0x3;
-    *(long*)((char*)m_initVars + 0x64a0) = 0x10;
-    *(float*)((char*)m_initVars + 0x64ac) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3274));
-    *(float*)((char*)m_initVars + 0x64b0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3298));
-    *(float*)((char*)m_initVars + 0x64b4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x32f4));
-    *(long*)((char*)m_initVars + 0x64c0) = 0x2;
-    *(long*)((char*)m_initVars + 0x64cc) = 0x11;
-    *(float*)((char*)m_initVars + 0x64d8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3198));
-    *(float*)((char*)m_initVars + 0x64dc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x31bc));
-    *(float*)((char*)m_initVars + 0x64e0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3218));
-    *(long*)((char*)m_initVars + 0x64ec) = 0x3;
-    *(long*)((char*)m_initVars + 0x64f8) = 0x1;
-    *(float*)((char*)m_initVars + 0x6504) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3274));
-    *(float*)((char*)m_initVars + 0x6508) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3298));
-    *(float*)((char*)m_initVars + 0x650c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x32f4));
-    *(long*)((char*)m_initVars + 0x66a4) = 0x7;
-    *(long*)((char*)m_initVars + 0x66b0) = 0x10;
-    *(float*)((char*)m_initVars + 0x66bc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x35e4));
-    *(float*)((char*)m_initVars + 0x66c0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3608));
-    *(float*)((char*)m_initVars + 0x66c4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3664));
-    *(long*)((char*)m_initVars + 0x66d0) = 0x6;
-    *(long*)((char*)m_initVars + 0x66dc) = 0x11;
-    *(float*)((char*)m_initVars + 0x66e8) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3508));
-    *(float*)((char*)m_initVars + 0x66ec) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x352c));
-    *(float*)((char*)m_initVars + 0x66f0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3588));
-    *(long*)((char*)m_initVars + 0x66fc) = 0x7;
-    *(long*)((char*)m_initVars + 0x6708) = 0x1;
-    *(float*)((char*)m_initVars + 0x6714) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x35e4));
-    *(float*)((char*)m_initVars + 0x6718) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3608));
-    *(float*)((char*)m_initVars + 0x671c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3664));
-    *(long*)((char*)m_initVars + 0x68b4) = 0x8;
-    *(float*)((char*)m_initVars + 0x68cc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x36c0));
-    *(float*)((char*)m_initVars + 0x68d0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x36e4));
-    *(float*)((char*)m_initVars + 0x68d4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3740));
-    *(long*)((char*)m_initVars + 0x6ac4) = 0x9;
-    *(long*)((char*)m_initVars + 0x6ad0) = 0x10;
-    *(float*)((char*)m_initVars + 0x6adc) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x379c));
-    *(float*)((char*)m_initVars + 0x6ae0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x37c0));
-    *(float*)((char*)m_initVars + 0x6ae4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x381c));
-    *(long*)((char*)m_initVars + 0x6af0) = 0xa;
-    *(long*)((char*)m_initVars + 0x6afc) = 0x1;
-    *(float*)((char*)m_initVars + 0x6b10) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x38f8));
-    *(long*)((char*)m_initVars + 0x6cd4) = 0xb;
-    *(long*)((char*)m_initVars + 0x6ce0) = 0x10;
-    *(float*)((char*)m_initVars + 0x6cec) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3954));
-    *(float*)((char*)m_initVars + 0x6cf0) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3978));
-    *(float*)((char*)m_initVars + 0x6cf4) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x39d4));
-    *(long*)((char*)m_initVars + 0x6cd8) = 0x4;
-    *(long*)((char*)m_initVars + 0x6d00) = 0xc;
-    *(long*)((char*)m_initVars + 0x6d0c) = 0x1;
-    *(float*)((char*)m_initVars + 0x6d20) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3ab0));
-    *(long*)((char*)m_initVars + 0x6ee4) = 0xd;
-    *(long*)((char*)m_initVars + 0x6ef0) = 0x1;
-    *(float*)((char*)m_initVars + 0x6f04) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3b8c));
-    *(long*)((char*)m_initVars + 0x70f4) = 0xe;
-    *(long*)((char*)m_initVars + 0x7100) = 0x10;
-    *(float*)((char*)m_initVars + 0x710c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3be8));
-    *(float*)((char*)m_initVars + 0x7110) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3c0c));
-    *(float*)((char*)m_initVars + 0x7114) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3c68));
-    *(long*)((char*)m_initVars + 0x70f8) = 0x4;
-    *(long*)((char*)m_initVars + 0x7120) = 0xf;
-    *(long*)((char*)m_initVars + 0x712c) = 0x1;
-    *(float*)((char*)m_initVars + 0x7140) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3d44));
-    *(long*)((char*)m_initVars + 0x7304) = 0x10;
-    *(long*)((char*)m_initVars + 0x7310) = 0x10;
-    *(float*)((char*)m_initVars + 0x731c) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3da0));
-    *(float*)((char*)m_initVars + 0x7320) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3dc4));
-    *(float*)((char*)m_initVars + 0x7324) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3e20));
-    *(long*)((char*)m_initVars + 0x7308) = 0x4;
-    *(long*)((char*)m_initVars + 0x7330) = 0x11;
-    *(long*)((char*)m_initVars + 0x733c) = 0x1;
-    *(float*)((char*)m_initVars + 0x7350) = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3efc));
-    *(long*)((char*)m_initVars + 0x7724) = 0x14;
+    return 0;
 }
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimCounterAttack() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWaitTransToNoGuard() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimIdle() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x0, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimDazed() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x93, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGetAttackTicket() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimMoveBack_Parrying() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWait() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x0, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurn180() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x10, 7.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurn90R() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0xf, 7.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurn90L() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0xe, 7.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurnStepL() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0xc, 7.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTurnStepR() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0xd, 7.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimDeath() {
+    SCR2CPP_Context ctx(m_scr);
+    long anim = Enemy_GetAnim();
+    if (*(long*)((char*)m_initVars + 0xa0) == 2 && (unsigned long)(anim - 0x63) <= 8) {
+        *(long*)((char*)m_initVars + 0x2e14) = 1;
+        long r = Enemy_GetAnimDeathFromType(*(long*)((char*)m_initVars + 0x2e14));
+        if (r != -1) {
+            Enemy_PlayAnimWait();
+            Enemy_PlayAnimForced(r, 0.0f);
+        } else {
+            Enemy_ErrorString("In play anim Death, can not found animation !");
+        }
+    } else {
+        RS2_Enemy_libs::Enemy_PlayAnimDeath();
+    }
+}
+
+long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimProtectBroken() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0xb4;
+}
+
+long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimProtect() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = -1;
+    long a = *(long*)((char*)m_vars + 0x24);
+    if (a == 0xa || a == 0x17) {
+        r = 0xb6;
+    } else {
+        long k = *(long*)((char*)m_initVars + 0x2e2c);
+        switch (k) {
+        case 0:
+        case 1:
+            switch (*(long*)((char*)m_initVars + 0xac)) {
+            case 0x1: r = k + 0xa8; break;
+            case 0x2: r = k + 0xaa; break;
+            case 0x4: r = k + 0xae; break;
+            case 0x8: r = k + 0xac; break;
+            case 0x100: r = k + 0xa8; break;
+            }
+            break;
+            case 2: r = 0xb2; break;
+            case 3: r = 0xb3; break;
+        }
+    }
+    if (*(long*)((char*)m_initVars + 0xb0) >= 4) {
+        Enemy_PlaySound(0x1a);
+    }
+    if (r == -1) r = 0xa8;
+    return r;
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimFinishKillProject() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0xcf, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWaitStunned() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x3, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimJumpBackFast() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnimForced(0x1b, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTaunt() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x4, 3.0f);
+    Enemy_PlaySound(0x13);
+}
+
+long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimLyingOnGroundDeathWaiting() {
+    SCR2CPP_Context ctx(m_scr);
+    return 1;
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimImpactShotOnGround() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnimForced(0x95, 0.0f);
+}
+
+long RS2_EnemyNinjaTroop_libs::Enemy_GetParryComponentFromAnim() {
+    SCR2CPP_Context ctx(m_scr);
+    long a = Enemy_GetAnim();
+    if ((unsigned long)(a - 0xa8) <= 1 || (unsigned long)(a - 0xae) <= 1) return 1;
+    return 2;
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTalk() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(MTH_IntRand_C(0, 9) + 0x103, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSitOnCase() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x10d, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSitOnChair() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x111, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSitOnGround() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x115, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGuard() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x119, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGiveInstructions() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(MTH_IntRand_C(0, 3) + 0x11b, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimWaitBeforeHelp() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x11f, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimHelp() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x120, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimGuardWall(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (a) {
+    case 1: Enemy_PlayAnim(0x122, 0.0f); break;
+    case 2: Enemy_PlayAnim(0x123, 0.0f); break;
+    case 3: Enemy_PlayAnim(0x124, 0.0f); break;
+    }
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimSharpenKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x126, 0.0f);
+    ACT_CurPlaySpeedSet_C((ACT*)((void**)m_vars)[6], MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+void RS2_EnemyNinjaTroop_libs::Enemy_PlayAnimTryToBreakDoor() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x128, 0.0f);
+}
+
+void RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_Actions_StaticInit() {}
+
+long RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_Actions_Init(SCR* scr) {
+    return 0;
+}
+
+// ---- P0150 batch 2 ----
+
+// NONMATCHING: 97.9% object temp for DegToRad copied via copy ctor, stack/float register order differs
+void RS2_EnemyNinjaTroop_libs::Enemy_InitiliazeSettings() {
+    struct StkTmp { void* h; float a; float b; float c; } st;
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    RS2_Enemy_libs::Enemy_InitiliazeSettings();
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x1c) = 0x11;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d50) = (long)"NJT";
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2da4) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2df4) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x928) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x42c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2eb8) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d7c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d84) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d80) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0xa08) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d68) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d70) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d74) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d78) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2db4) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d8c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2ea0) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2d98) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2e9c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x914) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x92c) = 0x50;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x90c) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x420) = 0x14;
+    *(long*)((char*)(*(void* volatile*)&m_vars) + 0x424) = 0x0;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x918) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x91c) = 0.5f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0xa28) = 10.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2db8) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2dd0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x8f0) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x8f4) = 3.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x8f8) = 0.5f;
+    st.a = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x8fc) = 10.0f;
+    st.b = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x900) = 1.0f;
+    st.c = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0xa48) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0xa4c) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0xa50) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0xa54) = 50.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0xa58) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x224) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x228) = 0.0f;
+    *(float*)((char*)(*(void* volatile*)&m_vars) + 0x22c) = 0.0f;
+        st.h = m_obj;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0xb1a8) = MTH_FloatCos_C(DegToRad(m_scr, *(object*)&st.h, 120.0f));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2e34) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2e38) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2e40) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2e44) = 0x5;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x2e58) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2e28) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3030) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3034) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3010) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3028) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fd0) = 0x48;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x2fd4) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fd8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x2fdc) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fe0) = 0x49;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fec) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x2ff0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2ff4) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3004) = 0x4a;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3050) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3054) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3058) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3060) = 0x4b;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3070) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3074) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3078) = 0x4c;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x307c) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3080) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3084) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x33a0) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x33a4) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3380) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3398) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3340) = 0x4e;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3344) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3348) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x334c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3350) = 0x4f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x335c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3360) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3364) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3374) = 0x50;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33c0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x33c4) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33c8) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33d0) = 0x51;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33e0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x33e4) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33e8) = 0x52;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x33ec) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33f0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x33f4) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x310c) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3110) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30ec) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3104) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30ac) = 0x3c;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x30b0) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30b4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x30b8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30bc) = 0x3d;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30c8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x30cc) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30d0) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30e0) = 0x3e;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x312c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3130) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3134) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x313c) = 0x3f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x314c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3150) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3154) = 0x40;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3158) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x315c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3160) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x347c) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3480) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x345c) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3474) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x341c) = 0x42;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3420) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3424) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3428) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x342c) = 0x43;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3438) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x343c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3440) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3450) = 0x44;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x349c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x34a0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34a4) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34ac) = 0x45;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34bc) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x34c0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34c4) = 0x46;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x34c8) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34cc) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x34d0) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x31e8) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x31ec) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31c8) = 0x8;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31e0) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3188) = 0x24;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x318c) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3190) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3194) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3198) = 0x25;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31a4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x31a8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31ac) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31bc) = 0x26;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3208) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x320c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3210) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3218) = 0x27;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3228) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x322c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3230) = 0x28;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3234) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3238) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x323c) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3558) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x355c) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3538) = 0x8;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3550) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34f8) = 0x2a;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x34fc) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3500) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3504) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3508) = 0x2b;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3514) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3518) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x351c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x352c) = 0x2c;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3578) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x357c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3580) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3588) = 0x2d;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3598) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x359c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35a0) = 0x2e;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x35a4) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35a8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x35ac) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x32c4) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x32c8) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32a4) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32bc) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3264) = 0x30;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3268) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x326c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3270) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3274) = 0x31;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3280) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3284) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3288) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3298) = 0x32;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32e4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x32e8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32ec) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32f4) = 0x33;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3304) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3308) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x330c) = 0x34;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3310) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3314) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3318) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3634) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3638) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3614) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x362c) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35d4) = 0x36;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x35d8) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35dc) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x35e0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35e4) = 0x37;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35f0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x35f4) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35f8) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3608) = 0x38;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3654) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3658) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x365c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3664) = 0x39;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3674) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3678) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x367c) = 0x3a;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3680) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3684) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3688) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3710) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3714) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36f0) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3708) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36b0) = 0x54;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x36b4) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36b8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x36bc) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36c0) = 0x55;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36cc) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x36d0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36d4) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36e4) = 0x56;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3730) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3734) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3738) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3740) = 0x57;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3750) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3754) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3758) = 0x58;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x375c) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3760) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3764) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x37ec) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x37f0) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x37cc) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x37e4) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x378c) = 0x5a;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3790) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3794) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3798) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x379c) = 0x5b;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x37a8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x37ac) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x37b0) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x37c0) = 0x5c;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x380c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3810) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3814) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x381c) = 0x5d;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x382c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3830) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3834) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3838) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x383c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3840) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x38c8) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x38cc) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x38a8) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x38c0) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3868) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x386c) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3870) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3874) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3878) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3884) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3888) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x388c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x389c) = 0x5f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x38e8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x38ec) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x38f0) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x38f8) = 0x60;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3908) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x390c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3910) = 0x61;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3914) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3918) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x391c) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x39a4) = 9.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x39a8) = 10.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3984) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3988) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x398c) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3990) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3974) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a0c) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x399c) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3944) = 0x63;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3948) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x394c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3950) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3954) = 0x64;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3960) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3964) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3968) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3978) = 0x65;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39c4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x39c8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39cc) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39d4) = 0x66;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39d8) = 0x12a;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39e4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x39e8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39ec) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x39f0) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39f4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x39f8) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3a80) = 9.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3a84) = 10.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a60) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a64) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a68) = 0x4;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3a50) = 6.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ae8) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a78) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a20) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a30) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3a54) = 0x69;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3aa0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3aa4) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3aa8) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ab0) = 0x6a;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ac0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ac4) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ac8) = 0x6b;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3acc) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ad0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ad4) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3b5c) = 9.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3b60) = 10.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b3c) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b40) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b44) = 0x4;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3b2c) = 6.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3bc4) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b54) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3afc) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b0c) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b30) = 0x69;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b7c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3b80) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b84) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b8c) = 0x6a;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b9c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ba0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ba4) = 0x6b;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ba8) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3bac) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3bb0) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c38) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c3c) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c18) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c1c) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c20) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c24) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c08) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c48) = 0x0;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c4c) = 0.5f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ca0) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c30) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3bd8) = 0x6d;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3bdc) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3be0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3be4) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3be8) = 0x6e;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3bf4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3bf8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3bfc) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c0c) = 0x6f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c58) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c5c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c60) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c68) = 0x70;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c78) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c7c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c80) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c84) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c88) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3c8c) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d14) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d18) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3cf4) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3cf8) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3cfc) = 0x4;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ce4) = 6.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d7c) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d0c) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3cb4) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3cc4) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ce8) = 0x72;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d34) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d38) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d3c) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d44) = 0x73;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d54) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d58) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d5c) = 0x74;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d60) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d64) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d68) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3df0) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3df4) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3dd0) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3dd4) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3dd8) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ddc) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3dc0) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e00) = 0x0;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3e04) = 0.5f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e58) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3de8) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d90) = 0x76;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d94) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d98) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3d9c) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3da0) = 0x77;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3dac) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3db0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3db4) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3dc4) = 0x78;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e10) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3e14) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e18) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e20) = 0x79;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e30) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3e34) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e38) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3e3c) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e40) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3e44) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ecc) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ed0) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3eac) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3eb0) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3eb4) = 0x4;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3e9c) = 6.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f34) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ec4) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e6c) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e7c) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ea0) = 0x7b;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3eec) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ef0) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ef4) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3efc) = 0x7c;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f0c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f10) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f14) = 0x7d;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f18) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f1c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f20) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3fa8) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3fac) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f88) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f8c) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f90) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f94) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f78) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fb8) = 0x0;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3fbc) = 0.5f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4010) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fa0) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f48) = 0xd1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f4c) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f50) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f54) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f58) = 0xd2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f64) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3f68) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f6c) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f7c) = 0xd3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fc8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3fcc) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fd0) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fd8) = 0xd4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fdc) = 0xa4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fe8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3fec) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ff0) = -0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ff4) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ff8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x3ffc) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x4084) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x4088) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4064) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4068) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x406c) = 0x2;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x4054) = 6.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40ec) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x407c) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4024) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4034) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4058) = 0xd5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40a4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x40a8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40ac) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40b4) = 0xd6;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40c4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x40c8) = 1.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40cc) = 0xd7;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x40d0) = 0.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40d4) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x40d8) = 1.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x4160) = 4.0f;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x4164) = 5.0f;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x41c8) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4100) = 0x1b;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4108) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4110) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4134) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x4190) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x41a8) = -0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7514) = 0x12;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7520) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x752c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f58));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7530) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3f7c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7534) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3fd8));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7518) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7540) = 0x13;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x754c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7560) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x40b4));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5834) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5840) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x584c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fe0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5850) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3004));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5854) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3060));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5860) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x586c) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5878) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30bc));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x587c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30e0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5880) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x313c));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x588c) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5898) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x58a4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fe0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x58a8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3004));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x58ac) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3060));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5a44) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5a50) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5a5c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3350));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5a60) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3374));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5a64) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33d0));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5a70) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5a7c) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5a88) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x342c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5a8c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3450));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5a90) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34ac));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5a9c) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5aa8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ab4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3350));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ab8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3374));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5abc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33d0));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5c54) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5c60) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5c6c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30bc));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5c70) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30e0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5c74) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x313c));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5c80) = 0x0;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5c8c) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5c98) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x2fe0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5c9c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3004));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ca0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3060));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5cac) = 0x1;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5cb8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5cc4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30bc));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5cc8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x30e0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ccc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x313c));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5e64) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5e70) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5e7c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x342c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5e80) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3450));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5e84) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34ac));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5e90) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5e9c) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ea8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3350));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5eac) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3374));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5eb0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x33d0));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5ebc) = 0x5;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x5ec8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ed4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x342c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5ed8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3450));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x5edc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x34ac));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6074) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6080) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x608c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3198));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6090) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31bc));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6094) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3218));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x60a0) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x60ac) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x60b8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3274));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x60bc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3298));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x60c0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32f4));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x60cc) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x60d8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x60e4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3198));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x60e8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31bc));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x60ec) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3218));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6284) = 0x6;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6290) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x629c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3508));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62a0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x352c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62a4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3588));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x62b0) = 0x7;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x62bc) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62c8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35e4));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62cc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3608));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62d0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3664));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x62dc) = 0x6;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x62e8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62f4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3508));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62f8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x352c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x62fc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3588));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6494) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x64a0) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x64ac) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3274));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x64b0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3298));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x64b4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32f4));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x64c0) = 0x2;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x64cc) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x64d8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3198));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x64dc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x31bc));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x64e0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3218));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x64ec) = 0x3;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x64f8) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6504) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3274));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6508) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3298));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x650c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x32f4));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x66a4) = 0x7;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x66b0) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x66bc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35e4));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x66c0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3608));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x66c4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3664));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x66d0) = 0x6;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x66dc) = 0x11;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x66e8) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3508));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x66ec) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x352c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x66f0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3588));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x66fc) = 0x7;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6708) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6714) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x35e4));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6718) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3608));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x671c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3664));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x68b4) = 0x8;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x68cc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36c0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x68d0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x36e4));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x68d4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3740));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6ac4) = 0x9;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6ad0) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6adc) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x379c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6ae0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x37c0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6ae4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x381c));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6af0) = 0xa;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6afc) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6b10) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x38f8));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6cd4) = 0xb;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6ce0) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6cec) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3954));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6cf0) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3978));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6cf4) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x39d4));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6cd8) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6d00) = 0xc;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6d0c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6d20) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3ab0));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6ee4) = 0xd;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x6ef0) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x6f04) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3b8c));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x70f4) = 0xe;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7100) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x710c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3be8));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7110) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c0c));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7114) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3c68));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x70f8) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7120) = 0xf;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x712c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7140) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3d44));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7304) = 0x10;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7310) = 0x10;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x731c) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3da0));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7320) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3dc4));
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7324) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3e20));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7308) = 0x4;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7330) = 0x11;
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x733c) = 0x1;
+    *(float*)((char*)(*(void* volatile*)&m_initVars) + 0x7350) = Enemy_GetAnimDuration(*(long*)((char*)(*(void* volatile*)&m_initVars) + 0x3efc));
+    *(long*)((char*)(*(void* volatile*)&m_initVars) + 0x7724) = 0x14;
+    SCR2CPP_PopContext(ctx);
+}
+

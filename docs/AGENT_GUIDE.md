@@ -19,7 +19,8 @@ python tools/fmatch.py find <text>                 # search function names
 python tools/fmatch.py vtable <ClassName>          # original vtable = the class's virtual functions, in order
 python tools/fmatch.py data <label>                # contents of a data label, e.g. the text of a string literal
 python tools/classgen.py <ClassName>               # GENERATED class declarations: full inheritance chain, interfaces,
-                                                   # all virtual functions in vtable order. START FROM THIS.
+                                                   # members at real offsets, all virtual functions in vtable order,
+                                                   # all NON-virtual methods, forward declarations. START FROM THIS.
 ```
 
 String literals: when the asm loads `lbl_1_rodata_XXX` (or `lbl_1_data_XXX`) and passes it as a

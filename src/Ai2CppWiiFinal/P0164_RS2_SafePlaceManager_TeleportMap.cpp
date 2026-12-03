@@ -13,6 +13,7 @@ public:
     char m_pad18[0x14];   // unknown members up to 0x2C
     // own part ends at 0x2C (virtual Root starts there in a standalone object)
     RS2_SafePlace_Shop_libs(SCR* scr);
+    void SafePlaceManager_Shop_CheckPlayerPresence();
     static void StaticInit();
     void Init(SCR* scr);
     virtual ~RS2_SafePlace_Shop_libs();
@@ -103,6 +104,11 @@ public:
     void* m_staticVars;   // 0x58
     // own part ends at 0x5C (virtual Root starts there in a standalone object)
     RS2_SafePlaceManager_TeleportMap(SCR* scr);
+    static RS2_SafePlaceManager_TeleportMap* Create(SCR* scr);
+    long _SafePlaceManager_TeleportMap_Loop();
+    long _SafePlaceManager_TeleportMap_Init();
+    static long TRACK_SafePlaceManager_TeleportMap_Loop(void* self, unsigned long);
+    static long TRACK_SafePlaceManager_TeleportMap_Init(void* self, unsigned long);
     static void StaticInit();
     void Init(SCR* scr);
     virtual Damage_LIB* Cast_Damage_LIB();
@@ -148,11 +154,15 @@ public:
 };
 
 static inline long& LV(void* p, long off) { return *(long*)((char*)p + off); }
+static inline void StL(void* p, long off, long v) { *(long*)((char*)p + off) = v; }
 static inline float& FV(void* p, long off) { return *(float*)((char*)p + off); }
 
 static SCR_tt_Function_* lbl_1_bss_5C8;
 
-// ---- functions ----
+#pragma warning off (10184)
+
+// ---- functions (address order) ----
+// NONMATCHING: 99% float-compare branch sense (cror/bne) and object stack slot order
 long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
     if (LV(m_vars, 0x8) != 0) {
         OBJ* actor = SCR_MainActorGet_C(0);
@@ -171,21 +181,23 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
     if (LV(m_initVars, 0x190) != 0) {
         float dt = TIME_GetDT_C();
         FV(m_initVars, 0x194) = FV(m_initVars, 0x194) - dt;
-        if (!(FV(m_initVars, 0x194) <= 0.0f)) {
+        if (FV(m_initVars, 0x194) <= 0.0f) goto LSKIP1;
+        {
             LV(m_initVars, 0x190) = 0;
             ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)LV(m_initVars, 0x10)))->PawnPlr_Reset();
             object a = LibIngredient_GetSnapObj();
             MTH_tt_Vector3 p38;
             OBJ_PosGet_C((OBJ*)a.m_handle, &p38);
             OBJ_PosSetCut_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p38);
-            object b = LibIngredient_GetSnapObj();
+            MTH_tt_Vector3 p2c;
             MTH_tt_Vector3 p20;
+            object b = LibIngredient_GetSnapObj();
             OBJ_BankingGet_C((OBJ*)b.m_handle, &p20);
             object c = LibIngredient_GetSnapObj();
-            MTH_tt_Vector3 p2c;
             OBJ_SightGet_C((OBJ*)c.m_handle, &p2c);
             OBJ_SightSet_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p2c, &p20);
         }
+LSKIP1:
         return 2;
     }
     long v;
@@ -203,21 +215,64 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
     }
     float dt = TIME_GetDT_C();
     FV(m_initVars, 0x168) = FV(m_initVars, 0x168) - dt;
-    if (!(FV(m_initVars, 0x168) <= 0.0f)) {
+    if (FV(m_initVars, 0x168) <= 0.0f) {
+    } else {
         FV(m_initVars, 0x168) = 5.0f;
     }
     return 2;
 }
 
+// NONMATCHING: 95% state register assignment (this in r31 instead of r30)
 long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Init() {
-    return 0;
+    if (SCR_i_GetMetaLabel() != 1) {
+        StL(m_initVars, 0x8, (long)OBJ_MDFGet_C(m_obj, 0x13, 0));
+        StL(m_initVars, 0xC, (long)OBJ_MDFGet_C(m_obj, 0x35, 0));
+        LV(m_initVars, 0x34) = 0;
+        SCR_SetMetaLabel(1);
+    }
+    long st;
+    st = 0;
+    goto CHECK;
+BODY:
+    {
+        long old = st;
+        st = old + 1;
+        if (old == 0) goto TAIL;
+        return 1;
+    }
+L316C:
+    if (LV(m_initVars, 0x18) == 0) goto L31A0;
+    if (LV(m_initVars, 0x10) == 0) goto L31A0;
+    if (LV(m_initVars, 0x14) == 0) goto L31A0;
+    SCR_SetMetaLabel(0);
+    goto CHECK;
+L31A0:
+    {
+        OBJ* actor = SCR_MainActorGet_C(0);
+        if (actor == 0) goto TAIL;
+        StL(m_initVars, 0x10, (long)OBJ_MDFGet_C(actor, 0, 0));
+        if (LV(m_initVars, 0x10) == 0) goto TAIL;
+        StL(m_initVars, 0x18, (long)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)LV(m_initVars, 0x10)))->PawnPlr_GetController());
+        if (LV(m_initVars, 0x18) == 0) goto TAIL;
+        StL(m_initVars, 0x14, (long)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)LV(m_initVars, 0x18)))->PC_GetInput());
+    }
+TAIL:
+    {
+        long old = st;
+        st = old - 1;
+        if (old != 0) goto L316C;
+    }
+CHECK:
+    if (SCR_i_GetMetaLabel() != 0) goto BODY;
+    SCR_TrackCurChange_C(lbl_1_bss_5C8);
+    return 2;
 }
 
-long TRACK_SafePlaceManager_TeleportMap_Loop(void* self, unsigned long) {
+long RS2_SafePlaceManager_TeleportMap::TRACK_SafePlaceManager_TeleportMap_Loop(void* self, unsigned long) {
     return ((RS2_SafePlaceManager_TeleportMap*)self)->_SafePlaceManager_TeleportMap_Loop();
 }
 
-long TRACK_SafePlaceManager_TeleportMap_Init(void* self, unsigned long) {
+long RS2_SafePlaceManager_TeleportMap::TRACK_SafePlaceManager_TeleportMap_Init(void* self, unsigned long) {
     return ((RS2_SafePlaceManager_TeleportMap*)self)->_SafePlaceManager_TeleportMap_Init();
 }
 
@@ -242,4 +297,12 @@ void RS2_SafePlaceManager_TeleportMap::StaticInit() {
 
 void RS2_SafePlaceManager_TeleportMap::Init(SCR* scr) {}
 
-virtual_placeholder_Cast_Quest_LIB
+Quest_LIB* RS2_SafePlaceManager_TeleportMap::Cast_Quest_LIB() {}
+
+Ingredient_LIB* RS2_SafePlaceManager_TeleportMap::Cast_Ingredient_LIB() { return this; }
+
+Message_LIB* RS2_SafePlaceManager_TeleportMap::Cast_Message_LIB() {}
+
+CheckPoint_LIB* RS2_SafePlaceManager_TeleportMap::Cast_CheckPoint_LIB() {}
+
+Damage_LIB* RS2_SafePlaceManager_TeleportMap::Cast_Damage_LIB() {}

@@ -27,6 +27,7 @@ class RS2_MinimapManager_libs {
 public:
     void MinimapManager_PathManagerRegister(object o);
     void MinimapManager_PathManagerUnregister(object o);
+    void MinimapManager_IconsDisplay();
 };
 
 class RS2_PathKey_libs {
@@ -42,6 +43,17 @@ public:
     long PathKey_GetLevels(long a, long b);
     void PathKey_HiddenGoal(long v);
     void PathKey_ForceZoneUpdate();
+    void PathKey_Unregister();
+    void PathKey_Register();
+    long PathKey_AreaByIndexGet(long a);
+    long PathKey_GetType();
+    long PathKey_IsValidForRegister();
+    void PathKey_SetLeadToObjective(long v);
+    long PathKey_IsActive();
+    long PathKey_IsHiddenGoal();
+    long PathKey_IsValidArrowDisplayer();
+    long PathKey_IsEntrance();
+    void PathKey_ArrowPointInverseTo(long v);
 };
 
 // Layout of the object pointed to by m_initVars (0xC) of RS2_PathManager_libs.
@@ -51,13 +63,16 @@ struct RS2_PathManager_vars {
     void* keys[100];        // 0x34
     long keyCount;          // 0x1C4
     long updIdx;            // 0x1C8
-    char pad1CC[0x38C - 0x1CC];
+    void* arrB[12];         // 0x1CC
+    long arrC[12];          // 0x1FC
+    char pad22C[0x38C - 0x22C];
     long f38C;              // 0x38C
     long dirty;             // 0x390
     void* entrance;         // 0x394
     void* lastTouched;      // 0x398
 };
 #define PMV ((RS2_PathManager_vars*)m_initVars)
+#define PKN(p) ((RS2_PathKey_libs*)SCR_go_GetNativeObject((SCR*)(p)))
 
 class RS2_PathManager_libs : public SCR2CPP_BaseModel {
 public:
@@ -77,7 +92,7 @@ public:
     void PathManager_KeyRegister(object o);
     void PathManager_EntranceSet(MDF* m);
     long MTH_MapPartCodeGet(long a, long b);
-    long PathManager_KeyLeadToObjective(long a, long* b, long c, long d, long e);
+    long PathManager_KeyLeadToObjective(long a, long* arr, long n, long b);
     void PathManager_UpdateIcons(long a);
     void PathManager_GoalAdd(object o);
     void PathManager_GoalRemove(object o);
@@ -163,6 +178,214 @@ long RS2_PathManager_libs::MTH_MapPartCodeGet(long a, long b) {
         SCR2CPP_Context ctx(m_scr);
     }
     return (b << 8) | a;
+}
+
+// PathManager_KeyLeadToObjective__20RS2_PathManager_libsFlPlll
+long RS2_PathManager_libs::PathManager_KeyLeadToObjective(long a, long* arr, long n, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long ii;
+    long nVals = 1;
+    long k = 0;
+    long mask = 0;
+    long vals[0x40];
+    long tbl[0x20][5];
+    for (long i = 0; i < n; i++) {
+        if (arr[i] == a) {
+            mask |= 1 << i;
+        }
+    }
+    if (a == -1 || b == -1) {
+        DBG_TraceString_C(m_scr, 0, "PathKey with wrong references :");
+        DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
+        DBG_TraceEOL_C(m_scr, 0);
+        return 0;
+    }
+    for (long i = 0; i < 0x20; i++) {
+        for (long j = 0; j < 5; j++) {
+            tbl[i][j] = 0;
+        }
+    }
+    vals[0] = a;
+    tbl[a & 0xff][a >> 8] = 1;
+    tbl[b & 0xff][b >> 8] = 1;
+    while (k != nVals) {
+        long lo = vals[k] & 0xff;
+        long hi = vals[k] >> 8;
+        for (ii = 0; ii < ((RS2_PathManager_vars*)m_initVars)->keyCount; ii++) {
+            if (!((RS2_PathKey_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PathManager_vars*)m_initVars)->keys[ii]))->PathKey_IsConnectedToAreaCode(vals[k])) {
+                continue;
+            }
+            if (!((RS2_PathKey_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PathManager_vars*)m_initVars)->keys[ii]))->PathKey_IsValidWay()) {
+                continue;
+            }
+            if (!((RS2_PathKey_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PathManager_vars*)m_initVars)->keys[ii]))->PathKey_IsValidGoalLink()) {
+                continue;
+            }
+            b = ((RS2_PathKey_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PathManager_vars*)m_initVars)->keys[ii]))->PathKey_AreaLinkedGetByPart(lo);
+            long levels = ((RS2_PathKey_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PathManager_vars*)m_initVars)->keys[ii]))->PathKey_GetLevels(b, hi);
+            if (b == 0x63 || b == -1) {
+                continue;
+            }
+            if (tbl[b][levels] != 0) {
+                continue;
+            }
+            tbl[b][levels] = 1;
+            long code = MTH_MapPartCodeGet(b, levels);
+            for (long j = 0; j < n; j++) {
+                if (arr[j] == code) {
+                    mask |= 1 << j;
+                }
+            }
+            vals[nVals] = code;
+            nVals++;
+        }
+        k++;
+    }
+    return mask;
+}
+
+// NONMATCHING: 96.5% register allocation differs in the zeroing loop and stage E/F, plus one extra instruction (size 1848 vs 1844)
+// PathManager_UpdateIcons__20RS2_PathManager_libsFl
+void RS2_PathManager_libs::PathManager_UpdateIcons(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    long loc78[12];
+    long loc48[12];
+    long loc18[12];
+    if (a != -1) {
+        PMV->updIdx = a;
+    }
+    for (long i = 0; i < 12; i++) {
+        if (i < PMV->f38C) {
+            PKN(PMV->arrB[i])->PathKey_Unregister();
+        }
+        loc78[i] = 0;
+        PMV->arrC[i] = 0;
+        loc48[i] = 0;
+        PMV->arrB[i] = 0;
+    }
+    long lo8 = PMV->updIdx & 0xff;
+    long hi8 = PMV->updIdx >> 8;
+    PMV->f38C = 0;
+    long m29 = 1 << lo8;
+    long m26 = 1 << hi8;
+    if (lo8 == 0x1f) {
+        for (long i = 0; i < PMV->keyCount; i++) {
+            if (PKN(PMV->keys[i])->PathKey_AreaByIndexGet(-1) & m29) {
+                PMV->arrB[PMV->f38C] = PMV->keys[i];
+                long cnt = PMV->f38C;
+                long tt = PKN(PMV->keys[i])->PathKey_GetType();
+                PMV->arrC[cnt] = !(tt - 9);
+                PMV->f38C++;
+            }
+        }
+        return;
+    }
+    for (long i = 0; i < PMV->keyCount; i++) {
+        if (!(PKN(PMV->keys[i])->PathKey_AreaByIndexGet(-1) & m29)) {
+            continue;
+        }
+        if (!PKN(PMV->keys[i])->PathKey_IsValidForRegister()) {
+            continue;
+        }
+        PKN(PMV->keys[i])->PathKey_Register();
+        PMV->arrB[PMV->f38C] = PMV->keys[i];
+        PKN(PMV->keys[i])->PathKey_SetLeadToObjective(0);
+        long t = PKN(PMV->keys[i])->PathKey_GetType();
+        if (t == 9) {
+            if (PKN(PMV->keys[i])->PathKey_IsValidWay()) {
+                PMV->arrC[PMV->f38C] = 1;
+            } else {
+                PMV->arrC[PMV->f38C] = 0;
+            }
+            loc78[PMV->f38C] = PMV->arrC[PMV->f38C];
+        } else if (t == 7) {
+            if (PKN(PMV->keys[i])->PathKey_IsActive()) {
+                PMV->arrC[PMV->f38C] = 1;
+                m26 |= PKN(PMV->keys[i])->PathKey_GetLevels(-1, -1);
+            } else {
+                PMV->arrC[PMV->f38C] = 0;
+            }
+            loc78[PMV->f38C] = 0;
+        } else {
+            PMV->arrC[PMV->f38C] = 0;
+            loc78[PMV->f38C] = 0;
+        }
+        PMV->f38C++;
+    }
+    for (long j = 0; j < PMV->f38C; j++) {
+        if (PMV->arrC[j] != 0 && loc78[j] != 0) {
+            long lv = PKN(PMV->arrB[j])->PathKey_GetLevels(lo8, -1);
+            if (m26 & (1 << lv)) {
+                loc78[j] = 1;
+            } else {
+                loc78[j] = 0;
+            }
+        } else {
+            loc78[j] = 0;
+        }
+    }
+    m26 = 0;
+    for (long g = 0; g < PMV->goalCount; g++) {
+        if (!PKN(PMV->goals[g])->PathKey_IsHiddenGoal()) {
+            long area = PKN(PMV->goals[g])->PathKey_AreaByIndexGet(0);
+            long levels = PKN(PMV->goals[g])->PathKey_GetLevels(area, -1);
+            loc18[m26] = MTH_MapPartCodeGet(area, levels);
+            m26 = m26 + 1;
+        }
+    }
+    if (m26 != 0) {
+        for (long i = 0; i < PMV->f38C; i++) {
+            if (loc78[i] == 0) {
+                continue;
+            }
+            if (!PKN(PMV->arrB[i])->PathKey_IsValidGoalLink()) {
+                continue;
+            }
+            if (!PKN(PMV->arrB[i])->PathKey_IsValidArrowDisplayer()) {
+                continue;
+            }
+            long area_a = PKN(PMV->arrB[i])->PathKey_AreaLinkedGetByPart(lo8);
+            long levels_a = PKN(PMV->arrB[i])->PathKey_GetLevels(area_a, PMV->updIdx >> 8);
+            long code_a = MTH_MapPartCodeGet(area_a, levels_a);
+            long area_b = PKN(PMV->arrB[i])->PathKey_AreaLinkedGetByPart(area_a);
+            long levels_b = PKN(PMV->arrB[i])->PathKey_GetLevels(area_b, -1);
+            long code_b = MTH_MapPartCodeGet(area_b, levels_b);
+            loc48[i] = PathManager_KeyLeadToObjective(code_a, loc18, m26, code_b);
+        }
+    }
+    for (long i = 0; i < PMV->f38C; i++) {
+        PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(0);
+        if (loc78[i] != 0) {
+            if (PKN(PMV->arrB[i])->PathKey_IsEntrance() != 0 && loc48[i] != 0) {
+                long ok = 1;
+                long lf = loc78[i];
+                for (long k = 0; k < m26; k++) {
+                    ok = 1;
+                    for (long j = 0; j < PMV->f38C; j++) {
+                        if (j == i) {
+                            continue;
+                        }
+                        if (lf == 0) {
+                            continue;
+                        }
+                        if ((1 << k) & loc48[j]) {
+                            ok = 0;
+                            break;
+                        }
+                    }
+                    if (ok) {
+                        PKN(PMV->arrB[i])->PathKey_ArrowPointInverseTo(lo8);
+                        PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(1);
+                        break;
+                    }
+                }
+            } else if (loc48[i] != 0) {
+                PKN(PMV->arrB[i])->PathKey_ArrowPointInverseTo(lo8);
+                PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(1);
+            }
+        }
+    }
+    ((RS2_MinimapManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea8)))->MinimapManager_IconsDisplay();
 }
 
 // PathManager_GoalAdd__20RS2_PathManager_libsF6object

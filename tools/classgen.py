@@ -166,7 +166,8 @@ def ret_from_lines(a):
         return hr
     if a[0].startswith("b ") and len(a) == 1:
         return None  # tail call: unknown
-    last_bl = max([i for i, l in enumerate(a) if l.startswith("bl ")] + [-1])
+    last_bl = max([i for i, l in enumerate(a) if l.startswith("bl ") and "_restgpr" not in l
+                   and "_savegpr" not in l and "PopContext" not in l] + [-1])
     tail = a[last_bl + 1:]
     if any(re.match(r"(fmr|lfs|lfd|fadds|fsubs|fmuls|fdivs|fneg|fabs|frsp) f1,", l) for l in tail):
         return "float"
@@ -279,6 +280,13 @@ def main():
         print(" -> ".join(["SCR2CPP_BaseModel"] + chain)); return 0
 
     idx = fmatch.get_index()
+    fn_by_class = {}
+    for sym3, ent in idx.items():
+        if ent.get("module") != "Ai2CppWiiFinal":
+            continue
+        oc = owner_class(sym3)
+        if oc:
+            fn_by_class.setdefault(oc, []).append(sym3)
     iface_ret = {}
     for m in re.finditer(r"virtual\s+([\w*]+)\s+(\w+)\(", (ROOT / "include/ai2cpp/interfaces.h").read_text(encoding="utf-8")):
         iface_ret[m.group(2)] = m.group(1)
@@ -381,10 +389,60 @@ def main():
                     declared = m and any((" " + m.group(1) + "(") in l for l in out[cls_start:])
                     if not declared:
                         out.append(line + "  // interface override")
+        # non-virtual members of this class (from the symbol table), not already declared
+        declared_names = set()
+        for _l in out[cls_start:]:
+            for _tok in _l.replace("(", " ( ").split():
+                pass
+            _p = _l.find("(")
+            if _p > 0:
+                declared_names.add(_l[:_p].split()[-1] if _l[:_p].split() else "")
+        nv = []
+        for sym2 in sorted(fn_by_class.get(c, [])):
+            if sym2.startswith(("__ct__", "__dt__", "@")) or sym2 in prim[c]:
+                continue
+            dm2 = demangle(sym2)
+            m2 = re.match(r"^[\w:]+::(\w+)\((.*)\)(\s*const)?$", dm2)
+            if not m2:
+                continue
+            nm2, params2, const2 = m2.group(1), m2.group(2), m2.group(3) or ""
+            if nm2 in ("StaticInit", "Init") or nm2 in declared_names:
+                continue
+            rt2 = infer_ret(sym2) or "void"
+            stat = "static " if (nm2.startswith(("TRIGGER_", "TRACK_")) or nm2.endswith("StaticInit")) else ""
+            if nm2.startswith(("TRIGGER_", "TRACK_")):
+                rt2 = "long"
+            if nm2 == "Create" and params2 == "SCR*":
+                stat, rt2 = "static ", c + "*"
+            nv.append(f"    {stat}{rt2} {nm2}({params2}){const2};")
+            declared_names.add(nm2)
+        if nv:
+            out.append("    // non-virtual members (from the original symbols; return types inferred, check them)")
+            out.extend(nv)
         out.append("};")
         out.append("")
         base_keys = keys[c]
         prev, prev_ifaces = c, prev_ifaces + new_ifaces
+    known = {"void", "long", "int", "short", "char", "float", "double", "bool", "unsigned", "signed", "const",
+             "virtual", "static", "class", "public", "object", "vector", "SCR", "OBJ", "SKL", "VIS", "ZDE",
+             "MTH_tt_Vector3", "K3D_material", "ViD_tt_Stock_", "SCR_tt_StringID_", "SCR_tt_Trigger_",
+             "S_Message", "S_DamageContext", "SCR_tt_MemoContext_", "SCR2CPP_Context", "SCR2CPP_Root",
+             "SCR2CPP_BaseModel"} | set(IFACES) | set(chain)
+    fwd = set()
+    for l in out:
+        if "(" not in l:
+            continue
+        for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", l[l.find("("):]):
+            if tok not in known and (tok[0].isupper() or "_tt_" in tok) and not tok.startswith("Cast_"):
+                fwd.add(tok)
+        head = l[:l.find("(")].split()
+        if len(head) >= 2:
+            rt = head[-2].rstrip("*&")
+            if rt not in known and (rt[:1].isupper() or "_tt_" in rt):
+                fwd.add(rt)
+    if fwd:
+        ins = 1
+        out[ins:ins] = ["struct %s;" % t for t in sorted(fwd)]
     print("\n".join(out))
     return 0
 
