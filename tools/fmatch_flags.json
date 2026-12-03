@@ -1,0 +1,54 @@
+{
+  "common": [
+    "-nodefaults",
+    "-proc",
+    "gekko",
+    "-align",
+    "powerpc",
+    "-enum",
+    "int",
+    "-fp",
+    "hardware",
+    "-Cpp_exceptions",
+    "off",
+    "-RTTI",
+    "off",
+    "-fp_contract",
+    "on",
+    "-nosyspath",
+    "-maxerrors",
+    "5"
+  ],
+  "main": {
+    "cc": "Wii/1.1",
+    "flags": [
+      "-O4,s",
+      "-opt",
+      "nopeephole",
+      "-use_lmw_stmw",
+      "on",
+      "-inline",
+      "auto",
+      "-pragma",
+      "pool_data off"
+    ]
+  },
+  "Ai2CppWiiFinal": {
+    "cc": "Wii/1.1",
+    "flags": [
+      "-O4,s",
+      "-opt",
+      "nopeephole",
+      "-use_lmw_stmw",
+      "on",
+      "-inline",
+      "auto",
+      "-sdata",
+      "0",
+      "-sdata2",
+      "0",
+      "-pragma",
+      "pool_data off"
+    ]
+  }
+}

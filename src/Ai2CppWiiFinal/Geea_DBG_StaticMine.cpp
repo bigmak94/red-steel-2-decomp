@@ -1,0 +1,70 @@
+#include "Geea_DBG_StaticMine_libs.h"
+
+unsigned long COLOR_SetRGBA_C(long r, long g, long b, long a);
+void OBJ_PosGet_C(OBJ* obj, MTH_tt_Vector3* out);
+void DBG_RenderDisc_C(SCR* scr, MTH_tt_Vector3* pos, MTH_tt_Vector3* normal, float radius, unsigned long color);
+float MTH_FloatSqrt_C(float v);
+
+class Geea_DBG_StaticMine : public Geea_DBG_StaticMine_libs {
+public:
+    void* m_vars;        // 0x14
+    void* m_initVars;    // 0x18
+    void* m_staticVars;  // 0x1C
+
+    Geea_DBG_StaticMine(SCR* scr);
+    ~Geea_DBG_StaticMine();
+    static Geea_DBG_StaticMine* Create(SCR* scr);
+    static void StaticInit();
+    void Init(SCR* scr);
+    long _Geea_DBG_StaticMine_Track();
+    static long TRACK_Geea_DBG_StaticMine_Track(void* self, unsigned long);
+    virtual void Cast_Quest_LIB() {}
+    virtual void Cast_Ingredient_LIB() {}
+    virtual void Cast_Message_LIB() {}
+    virtual void Cast_CheckPoint_LIB() {}
+    virtual void Cast_Damage_LIB() {}
+};
+
+long Geea_DBG_StaticMine::_Geea_DBG_StaticMine_Track() {
+    unsigned long col = COLOR_SetRGBA_C(0x80, 0x80, 0x80, 0x80);
+    vector pos;
+    vector up(0.0f, 0.0f, 1.0f);
+    OBJ_PosGet_C(m_obj, &pos);
+    DBG_RenderDisc_C(m_scr, &pos, &up, 6.976744f, col);
+    col = COLOR_SetRGBA_C(0xff, 0, 0, 0xb4);
+    float r = MTH_FloatSqrt_C(4.0f);
+    vector c;
+    vector p2;
+    vector off2;
+    vector off(0.0f, 0.0f, 1.0f);
+    vector up2(0.0f, 0.0f, 1.0f);
+    off2 = vector(off.x / 10.0f, off.y / 10.0f, off.z / 10.0f);
+    OBJ_PosGet_C(m_obj, &p2);
+    c = vector(p2.x + off2.x, p2.y + off2.y, p2.z + off2.z);
+    DBG_RenderDisc_C(m_scr, &c, &up2, r, col);
+    return 2;
+}
+
+long Geea_DBG_StaticMine::TRACK_Geea_DBG_StaticMine_Track(void* self, unsigned long) {
+    return ((Geea_DBG_StaticMine*)self)->_Geea_DBG_StaticMine_Track();
+}
+
+Geea_DBG_StaticMine::Geea_DBG_StaticMine(SCR* scr) : Geea_DBG_StaticMine_libs(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+}
+
+Geea_DBG_StaticMine::~Geea_DBG_StaticMine() {}
+
+Geea_DBG_StaticMine* Geea_DBG_StaticMine::Create(SCR* scr) {
+    return new Geea_DBG_StaticMine(scr);
+}
+
+void Geea_DBG_StaticMine::StaticInit() {
+    Geea_DBG_StaticMine_libs::StaticInit();
+}
+
+void Geea_DBG_StaticMine::Init(SCR* scr) {}
