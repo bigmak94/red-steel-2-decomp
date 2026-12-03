@@ -1,5 +1,15 @@
 #include "ai2cpp/interfaces.h"
 
+struct MDF;
+long SCR_ObjMe_C();
+MDF* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void OBJ_ControlApplySet_C(OBJ* o, long v);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+long OBJ_IsApply_C(OBJ* o);
+long OBJ_IsRender_C(OBJ* o);
+void MDF_ControlApplySet_C(MDF* m, long v);
+long MDF_IsApply_C(MDF* m);
+
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {
 public:
     char pad0C[0x30 - 0xC];
@@ -74,6 +84,7 @@ public:
     virtual void MSGLIB_RegisterMe();
     virtual void MSGLIB_FlagMessageNotFound(SCR_tt_StringID_);
     virtual void Actor_CheckpointExchange(long*, long);
+    void Actionnable_SetGoodVisual();
     virtual long Actor_CheckpointPersistancy();
     static void Actionnable_InitCallback_StaticInit();
     long Actionnable_InitCallback_Init(SCR* scr);
@@ -91,6 +102,55 @@ public:
     long Actionnable_MessageImplementation_Init(SCR* scr);
 };
 
+
+void RS2_Actionnable_libs::Actor_CheckpointExchange(long* data, long mode) {
+    SCR2CPP_Context ctx(m_scr);
+    if (mode != 0) {
+        OBJ_ControlApplySet_C(m_obj, (*data & 0x80000000) != 0);
+        OBJ_ControlRenderSet_C(m_obj, (*data & 0x40000000) != 0);
+        MDF* m;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 0);
+        if (m != 0) MDF_ControlApplySet_C(m, (*data & 0x20000000) != 0);
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 1);
+        if (m != 0) MDF_ControlApplySet_C(m, (*data & 0x10000000) != 0);
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 2);
+        if (m != 0) MDF_ControlApplySet_C(m, (*data & 0x08000000) != 0);
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 0);
+        if (m != 0) MDF_ControlApplySet_C(m, (*data & 0x04000000) != 0);
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 1);
+        if (m != 0) MDF_ControlApplySet_C(m, (*data & 0x02000000) != 0);
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 2);
+        if (m != 0) MDF_ControlApplySet_C(m, (*data & 0x01000000) != 0);
+        *(long*)m_vars = ((unsigned long)data[0] >> 23) & 1;
+        *(long*)((char*)m_initVars + 0x9d8) = (unsigned long)data[1] >> 31;
+        *(long*)((char*)m_initVars + 0x9dc) = ((unsigned long)data[1] >> 30) & 1;
+        *(long*)((char*)m_initVars + 0x9e0) = ((unsigned long)data[1] >> 29) & 1;
+        *(long*)((char*)m_initVars + 0xa54) = data[1] & 0x1f;
+        Actionnable_SetGoodVisual();
+    } else {
+        if (OBJ_IsApply_C(m_obj)) *data |= 0x80000000;
+        if (OBJ_IsRender_C(m_obj)) *data |= 0x40000000;
+        MDF* m;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 0);
+        if (m != 0 && MDF_IsApply_C(m)) *data |= 0x20000000;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 1);
+        if (m != 0 && MDF_IsApply_C(m)) *data |= 0x10000000;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 2);
+        if (m != 0 && MDF_IsApply_C(m)) *data |= 0x08000000;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 0);
+        if (m != 0 && MDF_IsApply_C(m)) *data |= 0x04000000;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 1);
+        if (m != 0 && MDF_IsApply_C(m)) *data |= 0x02000000;
+        m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 2);
+        if (m != 0 && MDF_IsApply_C(m)) *data |= 0x01000000;
+        if (*(long*)m_vars != 0) *data |= 0x00800000;
+        data[1] |= (*(long*)((char*)m_initVars + 0x9d8) & 1) << 31;
+        data[1] |= (*(long*)((char*)m_initVars + 0x9dc) & 1) << 30;
+        data[1] |= (*(long*)((char*)m_initVars + 0x9e0) & 1) << 29;
+        *(long*)((char*)m_initVars + 0xa54) = *(long*)((char*)m_initVars + 0xa54) | (*(long*)((char*)m_initVars + 0xa54) >> 5);
+        data[1] |= *(long*)((char*)m_initVars + 0xa54) & 0x1f;
+    }
+}
 
 long RS2_Actionnable_libs::Actor_CheckpointPersistancy() {
     SCR2CPP_Context ctx(m_scr);

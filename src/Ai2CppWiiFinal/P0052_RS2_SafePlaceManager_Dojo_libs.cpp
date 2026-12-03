@@ -38,6 +38,19 @@ long MTH_FloatNullEpsilon_C(float a);
 void vAvgInit(SCR* scr, object o, MTH_tt_Matrix44& m, vector v);
 void fAvgAngleInit(SCR* scr, object o, vector& v, float f);
 void Hud_DisplayHoldZToQuit(void* hud, long v);
+float MTH_FloatLimit_C(float v, float lo, float hi);
+void MTH_M44SetIdentity_C(MTH_tt_Matrix44* m);
+void MTH_M44SightGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44BankingGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44SightSet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44BankingSet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44Invert_C(MTH_tt_Matrix44* in, MTH_tt_Matrix44* out);
+void MTH_M44Mul_C(MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, MTH_tt_Matrix44* out);
+void OBJ_RotationGetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+void OBJ_RotateAroundLocalAxis_C(OBJ* o, MTH_tt_Vector3* axis, float angle);
+void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void InputManager_GetWiiMotionPlusOrientation(MTH_tt_Matrix44* out, void* self, long v);
+vector vAvgUpdate(SCR* scr, object o, MTH_tt_Matrix44& m, vector a, vector b, float dt);
 long COLOR_SetRGBA_C(long r, long g, long b, long a);
 void MATANIM_SUBTEX_SetInt_C(long m, long a, long b, long c, long d);
 long Global_IsInChallenge(SCR* scr, object o);
@@ -271,346 +284,6 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Ingredient_Interface_
     return 0;
 }
 
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerFromSlot(long slot) {
-    SCR2CPP_Context ctx(m_scr);
-    switch (slot) {
-    case 1:
-        return 11;
-    case 2:
-        return 12;
-    case 3:
-        return 10;
-    case 4:
-        return 14;
-    case 5:
-        return 13;
-    default:
-        return -1;
-    }
-}
-
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerIdByItem(long item) {
-    SCR2CPP_Context ctx(m_scr);
-    switch (item) {
-    case 10:
-        return 2;
-    case 11:
-        return 0;
-    case 13:
-        return 4;
-    case 12:
-        return 1;
-    case 14:
-        return 3;
-    default:
-        return -1;
-    }
-}
-
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetSpecialPowerType() {
-    SCR2CPP_Context ctx(m_scr);
-    switch (*(long*)((char*)m_initVars + 0x298)) {
-    case 2:
-    case 10:
-        return 1;
-    case 0:
-    case 11:
-        return 2;
-    case 4:
-    case 13:
-        return 3;
-    case 1:
-    case 12:
-        return 4;
-    case 3:
-    case 14:
-        return 5;
-    default:
-        return 0;
-    }
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Power_Functions_StaticInit() {}
-
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Power_Functions_Init(SCR* scr) {
-    return 0;
-}
-
-// NONMATCHING: 94.5% stack slot of the Global_IsInChallenge object temp (0x10 vs 0x8)
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbilities() {
-    SCR2CPP_Context ctx(m_scr);
-    for (long i = 0; i < 5; i++) {
-        object self = *(object*)&m_obj;
-        long power = SafePlaceManager_Dojo_GetPowerFromSlot(i + 1);
-        if (!Global_IsInChallenge(m_scr, self)) {
-            if (*(OBJ**)((char*)m_vars + i * 12 + 0x18) != 0) {
-                if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardUnlocked(power, 0)) {
-                    OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);
-                    OBJ_ControlApplySet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);
-                    object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + i * 12 + 0x1c));
-                    OBJ* p = (OBJ*)fx.m_handle;
-                    if (p != 0) {
-                        OBJ_ControlRenderSet_C(p, 1);
-                        OBJ_ControlApplySet_C(p, 1);
-                    }
-                    continue;
-                }
-            }
-        }
-        OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 0);
-        OBJ_ControlApplySet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 0);
-        object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + i * 12 + 0x1c));
-        OBJ* p = (OBJ*)fx.m_handle;
-        if (p != 0) {
-            OBJ_ControlRenderSet_C(p, 0);
-            OBJ_ControlApplySet_C(p, 0);
-        }
-    }
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Katana_Functions_StaticInit() {}
-
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Katana_Functions_Init(SCR* scr) {
-    return 0;
-}
-
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMoveIdByItem(long item) {
-    SCR2CPP_Context ctx(m_scr);
-    if (item >= 0x16) {
-        return item - 0x16;
-    }
-    return -1;
-}
-
-// NONMATCHING: 97.5% register assignment of loop counter / offset / zero
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Activate(long id) {
-    SCR2CPP_Context ctx(m_scr);
-    long zero = 0;
-    long i = 0;
-    long off = 0;
-    for (; i < 8; i++) {
-        if (*(OBJ**)((char*)m_vars + off + 0x70) != 0) {
-            MDF_ControlApplySet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 0x14, 0), id);
-            *(long*)((char*)m_vars + off + 0x74) = zero;
-        }
-        off += 16;
-    }
-    OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0xe8), 0);
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Functions_StaticInit() {}
-
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Functions_Init(SCR* scr) {
-    return 0;
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMove_CheckAbilities() {
-    SCR2CPP_Context ctx(m_scr);
-    for (long i = 0; i < 8; i++) {
-        long off = i * 16;
-        if (*(OBJ**)((char*)m_vars + off + 0x70) != 0) {
-            if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardOwned(i + 0x16, 0)) {
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 1), 1);
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 10), 1);
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, 0), 1);
-            } else if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardUnlocked(i + 0x16, 0)) {
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 1), 1);
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 10), 0);
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, 0), 1);
-            } else {
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 1), 0);
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 10), 0);
-                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, 0), 1);
-            }
-        }
-    }
-}
-
-// NONMATCHING: 88.8% float expression order and register allocation in the katana distance update
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_IsKatanaPointed() {
-    SCR2CPP_Context ctx(m_scr);
-    void* tgt = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_GetTargettingManager();
-    if (tgt == 0) {
-        return 0;
-    }
-    object pointed = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)tgt))->TgtMgr_GetPointedObject();
-    if (*(void**)((char*)m_initVars + 0x164) != pointed.m_handle) {
-        *(float*)((char*)m_initVars + 0x158) = 1.0f;
-        if (*(void**)((char*)m_initVars + 0x164) != 0) {
-            OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x164), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158));
-        }
-        *(void**)((char*)m_initVars + 0x164) = pointed.m_handle;
-    } else {
-        if (pointed.m_handle == *(void**)((char*)m_vars + 0x58)) {
-            float dt = TIME_GetDT_C();
-            float k = 3.0f * dt;
-            k = 0.2f * k;
-            float pos = *(float*)((char*)m_initVars + 0x158);
-            pos = (float)*(long*)((char*)m_initVars + 0x15c) * k + pos;
-            *(float*)((char*)m_initVars + 0x158) = pos;
-            if (*(float*)((char*)m_initVars + 0x158) > 1.2f) {
-                *(long*)((char*)m_initVars + 0x15c) = -1;
-            } else if (*(float*)((char*)m_initVars + 0x158) < 1.0f) {
-                *(long*)((char*)m_initVars + 0x15c) = 1;
-            }
-            OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x164), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158));
-        }
-    }
-    if (pointed.m_handle == *(void**)((char*)m_vars + 0x58)) {
-        *(void**)((char*)m_initVars + 0x164) = pointed.m_handle;
-        return 1;
-    }
-    return 0;
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_DuplicateKatana() {
-    SCR2CPP_Context ctx(m_scr);
-    object cur = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurrentKatana();
-    if (cur.m_handle == 0) {
-        *(long*)((char*)m_initVars + 0x2b8) = 1;
-    } else {
-        *(long*)((char*)m_initVars + 0x2b8) = 0;
-        void* me = (void*)SCR_ObjMe_C();
-        cur = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, cur, *(object*)&me);
-        MTH_tt_Vector3 pos;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x58), &pos);
-        OBJ_PosSet_C((OBJ*)cur.m_handle, &pos);
-        MTH_tt_Matrix44 mat;
-        OBJ_RotationGetM44_C(*(OBJ**)((char*)m_vars + 0x58), &mat);
-        OBJ_RotationSetM44_C((OBJ*)cur.m_handle, &mat);
-        OBJ_ControlRenderSet_C((OBJ*)cur.m_handle, 1);
-        *(void**)((char*)m_vars + 0x58) = cur.m_handle;
-    }
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_UpdateSnapPos() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0x34) != 2) {
-        if (*(long*)((char*)m_initVars + 0x294) != 0) {
-            *(long*)((char*)m_initVars + 0x294) = 0;
-            SafePlaceManager_Dojo_SetPowerFX_Offset(0);
-        }
-    }
-    switch (*(long*)((char*)m_initVars + 0x34)) {
-    case 1: {
-        *(void**)((char*)m_initVars + 0x8c) = *(void**)((char*)m_vars + 0x58);
-        object o = *(object*)&m_obj;
-        fAvgAngleInit(m_scr, o, *(vector*)((char*)m_initVars + 0x3c0), 0.0f);
-        if (*(long*)((char*)m_initVars + 0x3cc) == 0) {
-            *(long*)((char*)m_initVars + 0x3cc) = 1;
-            MTH_tt_Vector3 p;
-            OBJ_BankingGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &p);
-            OBJ_SightSet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)((char*)m_initVars + 0x3d8), &p);
-        }
-        break;
-    }
-    case 2: {
-        SafePlaceManager_Dojo_GetPointedPower();
-        *(void**)((char*)m_initVars + 0x8c) = *(void**)((char*)m_vars + 0xf0);
-        if (*(long*)((char*)m_initVars + 0x294) == 1) {
-            if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_IsSynchroFinished() != 0) {
-                break;
-            }
-        }
-        *(long*)((char*)m_initVars + 0x294) = 1;
-        SafePlaceManager_Dojo_SetPowerFX_Offset(1);
-        break;
-    }
-    case 3: {
-        SafePlaceManager_Dojo_GetHiddenMovePointed();
-        *(void**)((char*)m_initVars + 0x8c) = *(void**)((char*)m_vars + 0xf4);
-        break;
-    }
-    default:
-        break;
-    }
-}
-
-void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_ChangeRenderList(long arg) {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0x20) <= 0) {
-        if (*(long*)((char*)m_initVars + 0x34) != 0) {
-            return;
-        }
-    }
-    OBJ* obj;
-    switch (*(long*)((char*)m_initVars + 0x34)) {
-    case 0:
-        obj = *(OBJ**)((char*)m_vars + 0x58);
-        break;
-    case 1:
-        arg = 1;
-        obj = *(OBJ**)((char*)m_vars + 0x58);
-        break;
-    case 2:
-        obj = *(OBJ**)((char*)m_vars + SafePlaceManager_Dojo_GetPowerIdByItem(*(long*)((char*)m_initVars + 0x20)) * 12 + 0x18);
-        break;
-    case 3:
-        obj = *(OBJ**)((char*)m_vars + (*(long*)((char*)m_initVars + 0x20) - 0x16) * 16 + 0x70);
-        break;
-    default:
-        return;
-    }
-    long order = 0;
-    if (arg != 0) {
-        order = 2;
-    }
-    long i;
-    MDF* mdf = OBJ_MDFGet_C(obj, 3, 0);
-    i = 0;
-    while (mdf != 0) {
-        mdf = OBJ_MDFGet_C(obj, 3, i);
-        if (mdf != 0) {
-            VIS_RenderListOrderSet_C((VIS*)mdf, order);
-        }
-        i++;
-    }
-}
-
-// NONMATCHING: 96.7% register allocation (initVars kept in r29 by the original)
-long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPointedPower() {
-    SCR2CPP_Context ctx(m_scr);
-    long id = SafePlaceManager_Dojo_GetPowerIdByItem(*(long*)((char*)m_initVars + 0x24));
-    *(long*)((char*)m_initVars + 0x2b4) = id;
-    if (*(long*)((char*)m_initVars + 0x2b0) != *(long*)((char*)m_initVars + 0x2b4)) {
-        *(float*)((char*)m_initVars + 0x158) = 1.0f;
-        if (*(long*)((char*)m_initVars + 0x2b0) != -1) {
-            long c = COLOR_SetRGBA_C(*(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x39c), *(long*)((char*)m_initVars + 0x3a0), 0xff);
-            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x384 + *(long*)((char*)m_initVars + 0x2b0) * 4), 0, 1, 1, c);
-        }
-        *(long*)((char*)m_initVars + 0x2b0) = *(long*)((char*)m_initVars + 0x2b4);
-        *(long*)((char*)m_initVars + 0x3b0) = 1;
-    } else {
-        if (*(long*)((char*)m_initVars + 0x2b0) != -1 && id != -1) {
-            float dt = TIME_GetDT_C();
-            *(float*)((char*)m_initVars + 0x3b4) = *(float*)((char*)m_initVars + 0x3b4) + dt;
-            if (*(float*)((char*)m_initVars + 0x3b4) > 0.5f) {
-                *(long*)((char*)m_initVars + 0x3b0) = (*(long*)((char*)m_initVars + 0x3b0) == 0);
-                *(float*)((char*)m_initVars + 0x3b4) = 0.0f;
-            }
-            float t = *(float*)((char*)m_initVars + 0x3b4) / 0.5f;
-            long r28;
-            long r27;
-            long r5;
-            if (*(long*)((char*)m_initVars + 0x3b0) != 0) {
-                r28 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x398), (float)*(long*)((char*)m_initVars + 0x3a4), t);
-                r27 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x39c), (float)*(long*)((char*)m_initVars + 0x3a8), t);
-                r5 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a0), (float)*(long*)((char*)m_initVars + 0x3ac), t);
-            } else {
-                r28 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a4), (float)*(long*)((char*)m_initVars + 0x398), t);
-                r27 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a8), (float)*(long*)((char*)m_initVars + 0x39c), t);
-                r5 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3ac), (float)*(long*)((char*)m_initVars + 0x3a0), t);
-            }
-            long c = COLOR_SetRGBA_C(r28, r27, r5, 0xff);
-            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x384 + *(long*)((char*)m_initVars + 0x2b0) * 4), 0, 1, 1, c);
-        }
-    }
-    if (*(long*)((char*)m_initVars + 0x2b0) != -1) {
-        *(void**)((char*)m_vars + 0xf0) = *(void**)((char*)m_vars + *(long*)((char*)m_initVars + 0x2b0) * 12 + 0x18);
-    }
-    return id;
-}
-
 // NONMATCHING: 71% register allocation of hoisted float constants and saved registers
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SetPowerFX_Offset(long arg) {
     SCR2CPP_Context ctx(m_scr);
@@ -681,6 +354,256 @@ void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SetPowerFX_Offset(lon
             off += 12;
         }
     }
+}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerFromSlot(long slot) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (slot) {
+    case 1:
+        return 11;
+    case 2:
+        return 12;
+    case 3:
+        return 10;
+    case 4:
+        return 14;
+    case 5:
+        return 13;
+    default:
+        return -1;
+    }
+}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerIdByItem(long item) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (item) {
+    case 10:
+        return 2;
+    case 11:
+        return 0;
+    case 13:
+        return 4;
+    case 12:
+        return 1;
+    case 14:
+        return 3;
+    default:
+        return -1;
+    }
+}
+
+// NONMATCHING: 94.5% stack slot of the Global_IsInChallenge object temp (0x10 vs 0x8)
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbilities() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 5; i++) {
+        object self = *(object*)&m_obj;
+        long power = SafePlaceManager_Dojo_GetPowerFromSlot(i + 1);
+        if (!Global_IsInChallenge(m_scr, self)) {
+            if (*(OBJ**)((char*)m_vars + i * 12 + 0x18) != 0) {
+                if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardUnlocked(power, 0)) {
+                    OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);
+                    OBJ_ControlApplySet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);
+                    object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + i * 12 + 0x1c));
+                    OBJ* p = (OBJ*)fx.m_handle;
+                    if (p != 0) {
+                        OBJ_ControlRenderSet_C(p, 1);
+                        OBJ_ControlApplySet_C(p, 1);
+                    }
+                    continue;
+                }
+            }
+        }
+        OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 0);
+        OBJ_ControlApplySet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 0);
+        object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + i * 12 + 0x1c));
+        OBJ* p = (OBJ*)fx.m_handle;
+        if (p != 0) {
+            OBJ_ControlRenderSet_C(p, 0);
+            OBJ_ControlApplySet_C(p, 0);
+        }
+    }
+}
+
+// NONMATCHING: 96.7% register allocation (initVars kept in r29 by the original)
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPointedPower() {
+    SCR2CPP_Context ctx(m_scr);
+    long id = SafePlaceManager_Dojo_GetPowerIdByItem(*(long*)((char*)m_initVars + 0x24));
+    *(long*)((char*)m_initVars + 0x2b4) = id;
+    if (*(long*)((char*)m_initVars + 0x2b0) != *(long*)((char*)m_initVars + 0x2b4)) {
+        *(float*)((char*)m_initVars + 0x158) = 1.0f;
+        if (*(long*)((char*)m_initVars + 0x2b0) != -1) {
+            long c = COLOR_SetRGBA_C(*(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x39c), *(long*)((char*)m_initVars + 0x3a0), 0xff);
+            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x384 + *(long*)((char*)m_initVars + 0x2b0) * 4), 0, 1, 1, c);
+        }
+        *(long*)((char*)m_initVars + 0x2b0) = *(long*)((char*)m_initVars + 0x2b4);
+        *(long*)((char*)m_initVars + 0x3b0) = 1;
+    } else {
+        if (*(long*)((char*)m_initVars + 0x2b0) != -1 && id != -1) {
+            float dt = TIME_GetDT_C();
+            *(float*)((char*)m_initVars + 0x3b4) = *(float*)((char*)m_initVars + 0x3b4) + dt;
+            if (*(float*)((char*)m_initVars + 0x3b4) > 0.5f) {
+                *(long*)((char*)m_initVars + 0x3b0) = (*(long*)((char*)m_initVars + 0x3b0) == 0);
+                *(float*)((char*)m_initVars + 0x3b4) = 0.0f;
+            }
+            float t = *(float*)((char*)m_initVars + 0x3b4) / 0.5f;
+            long r28;
+            long r27;
+            long r5;
+            if (*(long*)((char*)m_initVars + 0x3b0) != 0) {
+                r28 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x398), (float)*(long*)((char*)m_initVars + 0x3a4), t);
+                r27 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x39c), (float)*(long*)((char*)m_initVars + 0x3a8), t);
+                r5 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a0), (float)*(long*)((char*)m_initVars + 0x3ac), t);
+            } else {
+                r28 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a4), (float)*(long*)((char*)m_initVars + 0x398), t);
+                r27 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a8), (float)*(long*)((char*)m_initVars + 0x39c), t);
+                r5 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3ac), (float)*(long*)((char*)m_initVars + 0x3a0), t);
+            }
+            long c = COLOR_SetRGBA_C(r28, r27, r5, 0xff);
+            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x384 + *(long*)((char*)m_initVars + 0x2b0) * 4), 0, 1, 1, c);
+        }
+    }
+    if (*(long*)((char*)m_initVars + 0x2b0) != -1) {
+        *(void**)((char*)m_vars + 0xf0) = *(void**)((char*)m_vars + *(long*)((char*)m_initVars + 0x2b0) * 12 + 0x18);
+    }
+    return id;
+}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetSpecialPowerType() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (*(long*)((char*)m_initVars + 0x298)) {
+    case 2:
+    case 10:
+        return 1;
+    case 0:
+    case 11:
+        return 2;
+    case 4:
+    case 13:
+        return 3;
+    case 1:
+    case 12:
+        return 4;
+    case 3:
+    case 14:
+        return 5;
+    default:
+        return 0;
+    }
+}
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Power_Functions_StaticInit() {}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Power_Functions_Init(SCR* scr) {
+    return 0;
+}
+
+// NONMATCHING: 88.8% float expression order and register allocation in the katana distance update
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_IsKatanaPointed() {
+    SCR2CPP_Context ctx(m_scr);
+    void* tgt = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_GetTargettingManager();
+    if (tgt == 0) {
+        return 0;
+    }
+    object pointed = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)tgt))->TgtMgr_GetPointedObject();
+    if (*(void**)((char*)m_initVars + 0x164) != pointed.m_handle) {
+        *(float*)((char*)m_initVars + 0x158) = 1.0f;
+        if (*(void**)((char*)m_initVars + 0x164) != 0) {
+            OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x164), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158));
+        }
+        *(void**)((char*)m_initVars + 0x164) = pointed.m_handle;
+    } else {
+        if (pointed.m_handle == *(void**)((char*)m_vars + 0x58)) {
+            float dt = TIME_GetDT_C();
+            float k = 3.0f * dt;
+            k = 0.2f * k;
+            float pos = *(float*)((char*)m_initVars + 0x158);
+            pos = (float)*(long*)((char*)m_initVars + 0x15c) * k + pos;
+            *(float*)((char*)m_initVars + 0x158) = pos;
+            if (*(float*)((char*)m_initVars + 0x158) > 1.2f) {
+                *(long*)((char*)m_initVars + 0x15c) = -1;
+            } else if (*(float*)((char*)m_initVars + 0x158) < 1.0f) {
+                *(long*)((char*)m_initVars + 0x15c) = 1;
+            }
+            OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x164), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158), *(float*)((char*)m_initVars + 0x158));
+        }
+    }
+    if (pointed.m_handle == *(void**)((char*)m_vars + 0x58)) {
+        *(void**)((char*)m_initVars + 0x164) = pointed.m_handle;
+        return 1;
+    }
+    return 0;
+}
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_DuplicateKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    object cur = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurrentKatana();
+    if (cur.m_handle == 0) {
+        *(long*)((char*)m_initVars + 0x2b8) = 1;
+    } else {
+        *(long*)((char*)m_initVars + 0x2b8) = 0;
+        void* me = (void*)SCR_ObjMe_C();
+        cur = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, cur, *(object*)&me);
+        MTH_tt_Vector3 pos;
+        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x58), &pos);
+        OBJ_PosSet_C((OBJ*)cur.m_handle, &pos);
+        MTH_tt_Matrix44 mat;
+        OBJ_RotationGetM44_C(*(OBJ**)((char*)m_vars + 0x58), &mat);
+        OBJ_RotationSetM44_C((OBJ*)cur.m_handle, &mat);
+        OBJ_ControlRenderSet_C((OBJ*)cur.m_handle, 1);
+        *(void**)((char*)m_vars + 0x58) = cur.m_handle;
+    }
+}
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Katana_Functions_StaticInit() {}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_Katana_Functions_Init(SCR* scr) {
+    return 0;
+}
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMove_CheckAbilities() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 8; i++) {
+        long off = i * 16;
+        if (*(OBJ**)((char*)m_vars + off + 0x70) != 0) {
+            if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardOwned(i + 0x16, 0)) {
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 1), 1);
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 10), 1);
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, 0), 1);
+            } else if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardUnlocked(i + 0x16, 0)) {
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 1), 1);
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 10), 0);
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, 0), 1);
+            } else {
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 1), 0);
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, i + 10), 0);
+                MDF_ControlRenderSet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 3, 0), 1);
+            }
+        }
+    }
+}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMoveIdByItem(long item) {
+    SCR2CPP_Context ctx(m_scr);
+    if (item >= 0x16) {
+        return item - 0x16;
+    }
+    return -1;
+}
+
+// NONMATCHING: 97.5% register assignment of loop counter / offset / zero
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Activate(long id) {
+    SCR2CPP_Context ctx(m_scr);
+    long zero = 0;
+    long i = 0;
+    long off = 0;
+    for (; i < 8; i++) {
+        if (*(OBJ**)((char*)m_vars + off + 0x70) != 0) {
+            MDF_ControlApplySet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 0x14, 0), id);
+            *(long*)((char*)m_vars + off + 0x74) = zero;
+        }
+        off += 16;
+    }
+    OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0xe8), 0);
 }
 
 // NONMATCHING: 92.6% register allocation of the cached init-vars pointer in the blend path
@@ -782,6 +705,267 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMovePointed(
     }
     return id;
 }
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Functions_StaticInit() {}
+
+long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Functions_Init(SCR* scr) {
+    return 0;
+}
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_UpdateSnapPos() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x34) != 2) {
+        if (*(long*)((char*)m_initVars + 0x294) != 0) {
+            *(long*)((char*)m_initVars + 0x294) = 0;
+            SafePlaceManager_Dojo_SetPowerFX_Offset(0);
+        }
+    }
+    switch (*(long*)((char*)m_initVars + 0x34)) {
+    case 1: {
+        *(void**)((char*)m_initVars + 0x8c) = *(void**)((char*)m_vars + 0x58);
+        object o = *(object*)&m_obj;
+        fAvgAngleInit(m_scr, o, *(vector*)((char*)m_initVars + 0x3c0), 0.0f);
+        if (*(long*)((char*)m_initVars + 0x3cc) == 0) {
+            *(long*)((char*)m_initVars + 0x3cc) = 1;
+            MTH_tt_Vector3 p;
+            OBJ_BankingGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &p);
+            OBJ_SightSet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)((char*)m_initVars + 0x3d8), &p);
+        }
+        break;
+    }
+    case 2: {
+        SafePlaceManager_Dojo_GetPointedPower();
+        *(void**)((char*)m_initVars + 0x8c) = *(void**)((char*)m_vars + 0xf0);
+        if (*(long*)((char*)m_initVars + 0x294) == 1) {
+            if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_IsSynchroFinished() != 0) {
+                break;
+            }
+        }
+        *(long*)((char*)m_initVars + 0x294) = 1;
+        SafePlaceManager_Dojo_SetPowerFX_Offset(1);
+        break;
+    }
+    case 3: {
+        SafePlaceManager_Dojo_GetHiddenMovePointed();
+        *(void**)((char*)m_initVars + 0x8c) = *(void**)((char*)m_vars + 0xf4);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_ChangeRenderList(long arg) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x20) <= 0) {
+        if (*(long*)((char*)m_initVars + 0x34) != 0) {
+            return;
+        }
+    }
+    OBJ* obj;
+    switch (*(long*)((char*)m_initVars + 0x34)) {
+    case 0:
+        obj = *(OBJ**)((char*)m_vars + 0x58);
+        break;
+    case 1:
+        arg = 1;
+        obj = *(OBJ**)((char*)m_vars + 0x58);
+        break;
+    case 2:
+        obj = *(OBJ**)((char*)m_vars + SafePlaceManager_Dojo_GetPowerIdByItem(*(long*)((char*)m_initVars + 0x20)) * 12 + 0x18);
+        break;
+    case 3:
+        obj = *(OBJ**)((char*)m_vars + (*(long*)((char*)m_initVars + 0x20) - 0x16) * 16 + 0x70);
+        break;
+    default:
+        return;
+    }
+    long order = 0;
+    if (arg != 0) {
+        order = 2;
+    }
+    long i;
+    MDF* mdf = OBJ_MDFGet_C(obj, 3, 0);
+    i = 0;
+    while (mdf != 0) {
+        mdf = OBJ_MDFGet_C(obj, 3, i);
+        if (mdf != 0) {
+            VIS_RenderListOrderSet_C((VIS*)mdf, order);
+        }
+        i++;
+    }
+}
+
+// NONMATCHING: 56.1% 12-way orientation switch approximated; matrix temporaries and the L9CDC branch not exact
+void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_Update3DRepresentation() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x34) != 2) {
+        if (*(long*)((char*)m_initVars + 0x34) == 1) {
+            *(float*)((char*)m_initVars + 0x18c) = 1.4f;
+        }
+        RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_Update3DRepresentation();
+        return;
+    }
+    float t = (TIME_Get_C() - *(float*)((char*)m_initVars + 0x16c)) / *(float*)((char*)m_initVars + 0x14c);
+    OBJ* owner = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_GetCamera());
+    t = MTH_FloatLimit_C(t, 0.0f, 1.0f);
+    vector v290(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c));
+    vector v29c = v290;
+    vector v2a8 = *(vector*)((char*)m_initVars + 0x9c);
+    float dt = TIME_GetDT_C();
+    object oA = *(object*)&m_obj;
+    vector v2b4 = vAvgUpdate(m_scr, oA, *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), v2a8, v29c, dt);
+    OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0x8c), &v2b4);
+    if (*(long*)((char*)m_initVars + 0x88) != 0) {
+        *(long*)((char*)m_initVars + 0x64) = (long)(128.0f * (1.0f - t));
+        MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x60), 0, 2, *(long*)((char*)m_initVars + 0x64));
+        vector v260(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c));
+        vector v26c = v260;
+        vector v278 = *(vector*)((char*)m_initVars + 0xe8);
+        float dt2 = TIME_GetDT_C();
+        object oB = *(object*)&m_obj;
+        vector v284 = vAvgUpdate(m_scr, oB, *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), v278, v26c, dt2);
+        OBJ_HorizonSet_C(*(OBJ**)((char*)m_initVars + 0x8c), &v284, (MTH_tt_Vector3*)((char*)m_initVars + 0xf4));
+    } else {
+        *(long*)((char*)m_initVars + 0x64) = (long)(128.0f * t);
+        MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x60), 0, 2, *(long*)((char*)m_initVars + 0x64));
+        if (*(long*)((char*)m_initVars + 0x50) != 0 && *(long*)((char*)m_initVars + 0x154) != 0) {
+            *(long*)((char*)m_initVars + 0x170) = 1;
+            vector v248(0.5f, 0.5f, *(float*)((char*)m_initVars + 0x18c));
+            vector v254;
+            CAM_View2Dto3D_C(0, &v248, &v254);
+            *(vector*)((char*)m_initVars + 0x9c) = v254;
+            *(float*)((char*)m_initVars + 0x14c) = 0.1f;
+            MTH_tt_Matrix44 m588;
+            InputManager_GetWiiMotionPlusOrientation(&m588, SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x14)), 0);
+            MTH_tt_Matrix44 m508;
+            MTH_M44SetIdentity_C(&m508);
+            vector v23c;
+            MTH_M44SightGet_C(&m508, &v23c);
+            vector v2f0 = -v23c;
+            vector v2e4;
+            MTH_M44BankingGet_C(&m508, &v2e4);
+            MTH_M44SightSet_C(&m508, &v2e4);
+            MTH_M44BankingSet_C(&m508, &v2f0);
+            OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x8c), &m508);
+            MTH_tt_Matrix44 m548;
+            MTH_M44SetIdentity_C(&m548);
+            MTH_tt_Matrix44 m408;
+            MTH_M44Invert_C(&m508, &m408);
+            MTH_tt_Matrix44 m448;
+            MTH_M44Mul_C(&m408, &m548, &m448);
+            MTH_tt_Matrix44 m4c8 = m448;
+            MTH_tt_Matrix44 m3c8;
+            MTH_M44Mul_C(&m548, &m4c8, &m3c8);
+            m548 = m3c8;
+            OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x8c), &m588);
+            MTH_tt_Matrix44 m388;
+            MTH_M44Mul_C(&m588, &m4c8, &m388);
+            m588 = m388;
+            MTH_tt_Matrix44 m488;
+            OBJ_RotationGetM44_C(owner, &m488);
+            OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x8c), &m588);
+            // 12-way orientation switch on initVars->0x174; cases approximated from the jump table
+            switch (*(long*)((char*)m_initVars + 0x174)) {
+            case 0: {
+                vector a(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                break;
+            }
+            case 1: {
+                vector a(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 2: {
+                vector a(0.0f, 1.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 3: {
+                vector a(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(0.0f, 1.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 4: {
+                vector a(0.0f, 1.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 5: {
+                vector a(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 6: {
+                vector a(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(0.0f, 1.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 7: {
+                vector a(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                break;
+            }
+            case 8: {
+                vector a(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                break;
+            }
+            case 9: {
+                vector a(0.0f, 1.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 10: {
+                vector a(0.0f, 1.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            case 11: {
+                vector a(0.0f, 0.0f, 1.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &a, 1.5707964f);
+                vector b(1.0f, 0.0f, 0.0f);
+                OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0x8c), &b, 1.5707964f);
+                break;
+            }
+            default:
+                break;
+            }
+            MTH_tt_Matrix44 m308;
+            OBJ_RotationGetM44_C(*(OBJ**)((char*)m_initVars + 0x8c), &m308);
+            MTH_tt_Matrix44 m348;
+            MTH_M44Mul_C(&m308, &m488, &m348);
+            OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x8c), &m348);
+            *(long*)((char*)m_initVars + 0x150) = 1;
+        } else {
+            vector v0f8;
+            CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0x184), &v0f8);
+            *(vector*)((char*)m_initVars + 0x9c) = v0f8;
+            if (*(long*)((char*)m_initVars + 0x150) != 0) {
+                *(long*)((char*)m_initVars + 0x150) = 0;
+            }
+        }
+    }
+    OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0x9c));
+}
+
 
 // NONMATCHING: 75.7% control flow matches; operand order and temporaries in the cam/banking blocks differ
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_UpdateMove() {

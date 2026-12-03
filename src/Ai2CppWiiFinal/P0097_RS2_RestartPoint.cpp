@@ -1,0 +1,69 @@
+#include "ai2cpp/interfaces.h"
+
+class RS2_RestartPoint_libs : public SCR2CPP_BaseModel {
+public:
+    void* m_vars;   // 0x8
+    void* m_initVars;   // 0xC
+    void* m_staticVars;   // 0x10
+    void* m_RestartPoint_Functions_Init_14;   // 0x14
+    void* m_RestartPoint_Public_Init_18;   // 0x18
+    RS2_RestartPoint_libs(SCR* scr);
+    virtual ~RS2_RestartPoint_libs();
+    static void StaticInit();
+};
+
+class RS2_RestartPoint : public RS2_RestartPoint_libs {
+public:
+    void* m_vars;   // 0x1C
+    void* m_initVars;   // 0x20
+    void* m_staticVars;   // 0x24
+    RS2_RestartPoint(SCR* scr);
+    virtual Damage_LIB* Cast_Damage_LIB();
+    virtual CheckPoint_LIB* Cast_CheckPoint_LIB();
+    virtual Message_LIB* Cast_Message_LIB();
+    virtual Ingredient_LIB* Cast_Ingredient_LIB();
+    virtual Quest_LIB* Cast_Quest_LIB();
+    virtual ~RS2_RestartPoint();
+    static RS2_RestartPoint* Create(SCR* scr);
+    static void StaticInit();
+    void Init(SCR* scr);
+};
+
+RS2_RestartPoint::RS2_RestartPoint(SCR* scr) : RS2_RestartPoint_libs(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+}
+
+RS2_RestartPoint::~RS2_RestartPoint() {}
+
+RS2_RestartPoint* RS2_RestartPoint::Create(SCR* scr) {
+    return new RS2_RestartPoint(scr);
+}
+
+void RS2_RestartPoint::StaticInit() {
+    RS2_RestartPoint_libs::StaticInit();
+}
+
+void RS2_RestartPoint::Init(SCR* scr) {
+}
+
+#pragma push
+#pragma warning off (10184)
+Quest_LIB* RS2_RestartPoint::Cast_Quest_LIB() {
+}
+
+Ingredient_LIB* RS2_RestartPoint::Cast_Ingredient_LIB() {
+}
+
+Message_LIB* RS2_RestartPoint::Cast_Message_LIB() {
+}
+
+CheckPoint_LIB* RS2_RestartPoint::Cast_CheckPoint_LIB() {
+}
+
+Damage_LIB* RS2_RestartPoint::Cast_Damage_LIB() {
+}
+#pragma pop

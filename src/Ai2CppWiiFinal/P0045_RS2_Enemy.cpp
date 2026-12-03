@@ -19,6 +19,15 @@ extern unsigned long lbl_1_bss_1C0[];
 
 void* SCR_go_GetUniverseInit();
 long SCR_MainActorGet_C(long);
+float ACT_ActionDurationGet_C(ACT* a, long b, long c);
+float ACT_ItemCurTimeRatioGet_C(ACT* a);
+float ACT_ItemCurTimeGet_C(ACT* a);
+float ACT_ItemCurDurationGet_C(ACT* a);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* out);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* out);
+float MTH_FloatCos_C(float f);
 float MTH_FloatBlend_C(float a, float b, float t);
 void MTH_VecBlendRotate_C(vector* out, vector* a, float t, vector* b);
 void MTH_VecLocalToGlobal_C(OBJ* o, vector* in, vector* out);
@@ -79,6 +88,9 @@ public:
 class RS2_EnemyManager_libs {
 public:
     void EnemyManager_RemoveFromAttackPosition(object o);
+    void EnemyManager_NotifyReflexAttackLaunched(long a);
+    void EnemyManager_NotifyGuardBreakerLaunched(long a);
+    void EnemyManager_NotifyRushLongLaunched(object o);
     long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o);
     long EnemyManager_IsTargetToParry(object o);
     void EnemyManager_OS_NotifyAction(object o, long a);
@@ -228,6 +240,7 @@ public:
     virtual void Pawn_GetLastSlashImpactArea();
     virtual void Pawn_GetHeadImpactAreaObject();
     long Pawn_IsAnimFinished();
+    void Pawn_Component_PlaySound(long a, long b, object o);
 };
 
 class RS2_Pawn : public RS2_Pawn_libs {
@@ -676,6 +689,16 @@ public:
     long Enemy_IsCurrentActionFinished();
     void Enemy_RemoveFromTargettingManager();
     void Enemy_PlayFinishKill(long a);
+    void Enemy_PlayAnimTimed(long a, float f, float g);
+    void Enemy_Sfx_MovingAttackSmoke_SetActivity(long a);
+    void Enemy_Sfx_AttackSlash_SetActivity(long a, float f);
+    long Enemy_IsAttackForbiden();
+    void Enemy_FinishStartAttack();
+    void Enemy_StartShoot();
+    void Enemy_SuggestPlayerToParry();
+    long Enemy_IsMyTargetSeeMeVeryFront();
+    float Enemy_GetAnimDuration(long a);
+    object Enemy_GetMyAttackingWeapon();
 };
 
 
@@ -705,142 +728,21 @@ public:
     long _Enemy_State_Bumped();
 };
 
-long RS2_Enemy::_Enemy_PostTick() {
-    if (!SCR_MainActorGet_C(0)) return 2;
-    Enemy_UpdateBankingWithLeanDirX();
-    Enemy_UpdateAttackSlowMotion();
-    Enemy_UpdateLookAt();
-    Enemy_UpdateTurretLock();
-    return 2;
-}
+#define CB_V ((char*)m_vars)
+#define CB_I ((char*)m_initVars)
+#define CB_VL(o) (*(long*)(CB_V + (o)))
+#define CB_VF(o) (*(float*)(CB_V + (o)))
+#define CB_IL(o) (*(long*)(CB_I + (o)))
+#define CB_IF(o) (*(float*)(CB_I + (o)))
+#define CB_IDX (CB_VL(0x870) * 0x210 + CB_VL(0x878) * 0x2c)
+#define CB_CL(o) (*(long*)(CB_I + CB_IDX + (o)))
+#define CB_CF(o) (*(float*)(CB_I + CB_IDX + (o)))
+#define CB_OBJ (*(OBJ**)(*(char**)this + 4))
+#define CB_ACT ((ACT*)*(void**)(CB_V + 0x18))
+#define CB_EMGR (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c))))
 
-long RS2_Enemy::_Enemy_State_Combo_Project() {
-    Enemy_GoalUpdate();
-    return 2;
-}
 
-long RS2_Enemy::_Enemy_State_ImpactShotOnGround() {
-    if (SCR_i_GetMetaLabel() != 0x4a) {
-        Enemy_PlayAnimImpactShotOnGround();
-        SCR_SetMetaLabel(0x4a);
-    }
-    if (Enemy_IsAnimFinished() == 0) {
-        return 1;
-    }
-    SCR_SetMetaLabel(0);
-    Enemy_GotoState_LyingOnGround();
-    return 2;
-}
-
-long RS2_Enemy::_Enemy_Action_RosaceMove() {
-    if (E_F(m_vars, 0x5e0) < E_F(m_vars, 0xa74)) {
-        E_L(m_vars, 0xa20) = 0;
-        Enemy_StopCurrentAction();
-        return 4;
-    }
-    Enemy_CheckActionMove();
-    if (Enemy_CanGoStraigth(3.0f) == 0) {
-        E_L(m_vars, 0xa20) = 0;
-        return 4;
-    }
-    *(vector*)((char*)m_vars + 0x1680) = *(vector*)((char*)m_vars + 0x5d4);
-    Enemy_MoveToPosition(*(vector*)((char*)m_vars + 0x1680));
-    return 2;
-}
-
-long RS2_Enemy::_Enemy_Action_Dodge() {
-    vector p;
-    vector n;
-    if (E_F(m_vars, 0x5e0) < E_F(m_vars, 0xa74)) {
-        E_L(m_vars, 0xa20) = 0;
-        *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
-        Enemy_StopCurrentAction();
-        return 4;
-    }
-    OBJ_PosGet_C(m_obj, &p);
-    vector d = *(vector*)((char*)m_vars + 0x5e4) - p;
-    d.z = 0.0f;
-    MTH_VecNormalize_C(&d, &n);
-    *(vector*)((char*)m_vars + 0x16b8) = n;
-    E_L(m_vars, 0xa20) = 2;
-    Enemy_SetRotationToTarget();
-    Enemy_MoveToPosition(*(vector*)((char*)m_vars + 0x5e4));
-    return 2;
-}
-
-long RS2_Enemy::_Enemy_State_CounterAttack() {
-    if (SCR_i_GetMetaLabel() != 0x4b) {
-        Enemy_PlayAnimMoveBackFastOut();
-        SCR_SetMetaLabel(0x4b);
-    }
-    long n = 0;
-    goto L_98;
-L_44:
-    if (n++ == 0) goto L_8C;
-    return 1;
-L_5C:
-    if (Enemy_IsAnimFinished() == 0) goto L_78;
-    SCR_SetMetaLabel(0);
-    goto L_98;
-L_78:
-    Enemy_SetRotationToTarget();
-L_8C:
-    if (n-- != 0) goto L_5C;
-L_98:
-    if (SCR_i_GetMetaLabel() != 0) goto L_44;
-    E_L(m_initVars, 0x2e18) = 0;
-    {
-        object me;
-        me.m_handle = (void*)SCR_ObjMe_C();
-        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(me)) {
-            E_L(m_vars, 0x8dc) = 1;
-            Enemy_StopCurrentAction();
-            return 4;
-        }
-    }
-    Enemy_GoalUpdate();
-    return 2;
-}
-
-long RS2_Enemy::_Enemy_State_DodgeSlash() {
-    if (SCR_TrackTestTransition_C(1)) {
-        E_L(m_vars, 0x4c0) = Enemy_GetAnimDodge(E_L(m_vars, 0x464));
-        if (E_L(m_vars, 0x4c0) != -1) {
-            Enemy_PlayAnim(E_L(m_vars, 0x4c0), 0.0f);
-        }
-    }
-    if (SCR_TrackTestTransition_C(2)) {
-        E_L(m_vars, 0x23c) = 1;
-        E_L(m_vars, 0x468) = E_L(m_vars, 0x464);
-        E_L(m_vars, 0x464) = 0;
-        E_L(m_vars, 0x8d8) = 0;
-    }
-    if (SCR_TrackTestTransition_C(4)) {
-        if (E_L(m_vars, 0x4c0) == -1) goto L_5C;
-        if (Enemy_IsAnimFinished() != 0) goto L_5C;
-        if (E_L(m_vars, 0x46c) == 0) goto L_END;
-        Enemy_SetRotationToTarget();
-        goto L_END;
-L_5C:
-        if (Enemy_ShouldAttackAfterDodgeSlash()) {
-            E_L(m_vars, 0x8d8) = 2;
-        } else {
-            E_L(m_vars, 0x8d8) = 0;
-        }
-        object me;
-        me.m_handle = (void*)SCR_ObjMe_C();
-        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(me)) {
-            Enemy_SetReflexAttack(2);
-            goto L_END;
-        }
-        Enemy_GoalUpdate();
-        E_L(m_initVars, 0x2e18) = 0;
-        E_L(m_initVars, 0x2e1c) = 1;
-    }
-L_END:
-    return 2;
-}
-
+// NONMATCHING: 96.8% float register/scheduling differences
 long RS2_Enemy::_Enemy_Action_MoveBackAndTaunt() {
     long n;
     float f31, f30;
@@ -949,98 +851,91 @@ L_848:
     return 2;
 }
 
-long RS2_Enemy::_Enemy_State_Bumped() {
-    long r27;
-    long r25;
-    long r30;
-    long r28;
-    void* r26;
-    float f29, f30, f31;
-    if (SCR_i_GetMetaLabel() != 0x5c) {
-        Enemy_ResetAttack();
-        long anim = Enemy_GetAnimImpactFromType(*(long*)((char*)m_initVars + 0x2e10));
-        if (anim == -1) {
-            Enemy_ErrorString("In play anim Impact Bump, Can not found animation !");
-            goto L_13E4;
-        }
-        Enemy_PlayAnimForced(anim, 0.0f);
-        SCR_SetMetaLabel(0x5c);
+long RS2_Enemy::_Enemy_Action_RosaceMove() {
+    if (E_F(m_vars, 0x5e0) < E_F(m_vars, 0xa74)) {
+        E_L(m_vars, 0xa20) = 0;
+        Enemy_StopCurrentAction();
+        return 4;
     }
-    r27 = 0;
-    f31 = 0.0625f;
-    f30 = 0.14f;
-    f29 = 6.25f;
-    goto L_13D8;
-L_11DC:
-    if (r27++ == 0) goto L_13CC;
-    return 1;
-L_11F4:
-    if (Enemy_IsAnimFinished() == 0) goto L_1210;
+    Enemy_CheckActionMove();
+    if (Enemy_CanGoStraigth(3.0f) == 0) {
+        E_L(m_vars, 0xa20) = 0;
+        return 4;
+    }
+    *(vector*)((char*)m_vars + 0x1680) = *(vector*)((char*)m_vars + 0x5d4);
+    Enemy_MoveToPosition(*(vector*)((char*)m_vars + 0x1680));
+    return 2;
+}
+
+long RS2_Enemy::_Enemy_State_ImpactShotOnGround() {
+    if (SCR_i_GetMetaLabel() != 0x4a) {
+        Enemy_PlayAnimImpactShotOnGround();
+        SCR_SetMetaLabel(0x4a);
+    }
+    if (Enemy_IsAnimFinished() == 0) {
+        return 1;
+    }
     SCR_SetMetaLabel(0);
-    goto L_13D8;
-L_1210:
-    r28 = E_L(m_vars, 0x16f0);
-    if (r28 < 0) goto L_1294;
+    Enemy_GotoState_LyingOnGround();
+    return 2;
+}
+
+// NONMATCHING: 99.5% vector local stack offsets differ
+long RS2_Enemy::_Enemy_Action_Dodge() {
+    vector p;
+    vector n;
+    if (E_F(m_vars, 0x5e0) < E_F(m_vars, 0xa74)) {
+        E_L(m_vars, 0xa20) = 0;
+        *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
+        Enemy_StopCurrentAction();
+        return 4;
+    }
+    OBJ_PosGet_C(m_obj, &p);
+    vector d = *(vector*)((char*)m_vars + 0x5e4) - p;
+    d.z = 0.0f;
+    MTH_VecNormalize_C(&d, &n);
+    *(vector*)((char*)m_vars + 0x16b8) = n;
+    E_L(m_vars, 0xa20) = 2;
+    Enemy_SetRotationToTarget();
+    Enemy_MoveToPosition(*(vector*)((char*)m_vars + 0x5e4));
+    return 2;
+}
+
+long RS2_Enemy::_Enemy_State_CounterAttack() {
+    if (SCR_i_GetMetaLabel() != 0x4b) {
+        Enemy_PlayAnimMoveBackFastOut();
+        SCR_SetMetaLabel(0x4b);
+    }
+    long n = 0;
+    goto L_98;
+L_44:
+    if (n++ == 0) goto L_8C;
+    return 1;
+L_5C:
+    if (Enemy_IsAnimFinished() == 0) goto L_78;
+    SCR_SetMetaLabel(0);
+    goto L_98;
+L_78:
+    Enemy_SetRotationToTarget();
+L_8C:
+    if (n-- != 0) goto L_5C;
+L_98:
+    if (SCR_i_GetMetaLabel() != 0) goto L_44;
+    E_L(m_initVars, 0x2e18) = 0;
     {
-        void* nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(lbl_1_bss_228 + 0x24), 0, 0));
-        vector pos;
-        pos = ((RS2_EnemyPositioningManager_libs*)nat)->EPM_GetSlotPos(r28);
-        vector self;
-        OBJ_PosGet_C(m_obj, &self);
-        if (MTH_VecSqrDistance_C(&self, &pos) > f29) {
-            nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(lbl_1_bss_228 + 0x24), 0, 0));
-            ((RS2_EnemyPositioningManager_libs*)nat)->EPM_ReleaseSlot(E_L(m_vars, 0x16f0));
-            Enemy_SetSlotDestinationIndex(-1);
+        object me;
+        me.m_handle = (void*)SCR_ObjMe_C();
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(me)) {
+            E_L(m_vars, 0x8dc) = 1;
+            Enemy_StopCurrentAction();
+            return 4;
         }
     }
-L_1294:
-    r26 = OBJ_MDFGet_C(*(OBJ**)((char*)m_obj), 0x15, 0);
-    if (r26 == 0) goto L_13CC;
-    if (DYN_HasWallReport_C(r26) == 0) goto L_13CC;
-    r30 = DYN_WallReportNumberGet_C(r26);
-    r25 = 0;
-    goto L_13C4;
-L_12D4:
-    {
-        long rep = DYN_ReportGetI_C(r26, 0, 1, 0xce);
-        if (rep == 0) goto L_13C0;
-        r28 = MDF_OwnerGet_C((MDF*)rep);
-    }
-    if ((unsigned long)r28 == (unsigned long)SCR_ObjMe_C()) goto L_13C0;
-    r28 = (long)OBJ_MDFGet_C((OBJ*)r28, 0, 0);
-    if (r28 == 0) goto L_13C0;
-    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(lbl_1_bss_228 + 0x10)) != 0) {
-        if (!(ACT_ItemCurTimeRatioGet_C(*(void**)((char*)m_vars + 0x18)) <= f30)) goto L_13C0;
-        if (!(ACT_ItemCurTimeRatioGet_C(*(void**)((char*)m_vars + 0x18)) <= f31)) goto L_1380;
-        {
-            object o;
-            o.m_handle = (void*)SCR_ObjMe_C();
-            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)r28))->Enemy_ProcessImpactWithNPCProjetedOnGround(o, 0x1b);
-        }
-        goto L_13C0;
-L_1380:
-        {
-            object o;
-            o.m_handle = (void*)SCR_ObjMe_C();
-            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)r28))->Enemy_ProcessImpactWithNPCProjetedOnGround(o, 0x1a);
-        }
-        goto L_13C0;
-    }
-    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(lbl_1_bss_228 + 0x4)) == 0) goto L_13C0;
-    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)r28))->Breakable_DestroyWithLift();
-L_13C0:
-    r25++;
-L_13C4:
-    if (r25 < r30) goto L_12D4;
-L_13CC:
-    if (r27-- != 0) goto L_11F4;
-L_13D8:
-    if (SCR_i_GetMetaLabel() != 0) goto L_11DC;
-L_13E4:
     Enemy_GoalUpdate();
     return 2;
 }
 
+// NONMATCHING: 88.7% vector stack layout differences
 long RS2_Enemy::_Enemy_State_FinishKill_Synchro() {
     long r28;
     long r27;
@@ -1173,6 +1068,12 @@ L_4F050:
     return 2;
 }
 
+long RS2_Enemy::_Enemy_State_Combo_Project() {
+    Enemy_GoalUpdate();
+    return 2;
+}
+
+// NONMATCHING: 99.9% one branch layout difference
 long RS2_Enemy::_Enemy_State_Defense() {
     long r30;
     float f31;
@@ -1317,5 +1218,709 @@ L_4F674:
 L_4F6A8:
     Enemy_GoalUpdate();
 L_END:
+    return 2;
+}
+
+// NONMATCHING: 96.5% register allocation (this in r28 vs r30)
+long RS2_Enemy::_Enemy_Action_Combo() {
+    long cnt;
+    long lbl;
+    long hh;
+    long snd0;
+    object w_obj;
+    vector p, d, t, nrm, sight;
+    float dot, f29, dur, cur, ratio, q1;
+    long q;
+
+    lbl = SCR_i_GetMetaLabel();
+    switch (lbl) {
+    case 0x53: goto CHK53;
+    case 0x54: goto CHK54;
+    case 0x55: goto CHK55;
+    case 0x56: goto CHK56;
+    case 0x57: goto CHK57;
+    case 0x58: goto CHK58;
+    case 0x59: goto CHK59;
+    case 0x5a: goto CHK5A;
+    case 0x5b: goto L5B;
+    default: break;
+    }
+
+    if (SCR_TrackTestTransition_C(1)) {
+        CB_VL(0x454) = 0;
+        CB_VL(0x96c) = 0;
+    }
+    if (SCR_TrackTestTransition_C(2)) {
+        CB_VL(0x88c) = 0;
+    }
+    if (!SCR_TrackTestTransition_C(4)) goto EBC;
+    if (CB_CL(0x5834) == -1) goto E64;
+
+    CB_IL(0xA27C) = 0;
+    CB_VL(0x888) = Enemy_ProcessCombo_StartElement(-1);
+    CB_VL(0x88c) = 0;
+    CB_VL(0x23c) = CB_IL(0x2f64);
+    w_obj = Enemy_GetMyAttackingWeapon();
+    CB_VL(0x8a4) = *(long*)&w_obj;
+    if (CB_VL(0x8a4) != 0) CB_VL(0x8a8) = (long)OBJ_MDFGet_C((OBJ*)CB_VL(0x8a4), 0, 0);
+    if (CB_VL(0x878) == 0) CB_VL(0x8a0) = 1;
+
+    CB_VF(0x1d80) = 0.0f;
+    if (CB_IL(0x2ef4) != -1) {
+        if (CB_IF(0x2ef8) > 0.0f) CB_VF(0x1d80) = CB_VF(0x1d80) + CB_IF(0x2ef8);
+        else CB_VF(0x1d80) = CB_VF(0x1d80) + Enemy_GetAnimDuration(CB_IL(0x2ef4));
+    }
+    if (CB_IL(0x2f04) != -1) {
+        if (CB_IF(0x2f08) > 0.0f) CB_VF(0x1d80) = CB_VF(0x1d80) + CB_IF(0x2f08);
+        else CB_VF(0x1d80) = CB_VF(0x1d80) + Enemy_GetAnimDuration(CB_IL(0x2f04));
+    }
+
+    CB_VL(0x868) = 0;
+    SCR_SetMetaLabel(0x53);
+{
+long cnt;
+cnt = 0;
+goto CHK53;
+ENT53:
+if (cnt++ == 0) goto DEC53;
+return 1;
+BODY53:
+    if (Enemy_CanStartAttack(CB_VF(0x1d80))) {
+        SCR_SetMetaLabel(0);
+        goto CHK53;
+    }
+    if (CB_VL(0x878) == 0 && CB_VL(0x868) == 1) Enemy_StartAnimWait();
+    CB_VL(0x868) = CB_VL(0x868) + 1;
+    DEC53:
+    if (cnt-- != 0) goto BODY53;
+CHK53:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT53;
+}
+A53:
+    Enemy_StartSlash();
+    CB_VL(0x1e90) = 0;
+    Enemy_ProcessCombo_StartSection(1);
+    CB_VL(0x88c) = 1;
+
+    if (CB_IL(0x2ef4) != -1 && (CB_CL(0x5840) & 1) == 0) {
+        if (CB_IF(0x2ef8) > 0.0f) Enemy_PlayAnimTimed(CB_IL(0x2ef4), CB_IF(0x2ef8), 0.0f);
+        else Enemy_PlayAnimForced(CB_IL(0x2ef4), 0.0f);
+        SCR_SetMetaLabel(0x54);
+    } else {
+        goto B14;
+    }
+{
+long cnt;
+cnt = 0;
+goto CHK54;
+ENT54:
+if (cnt++ == 0) goto DEC54;
+return 1;
+BODY54:
+    if (Enemy_IsAnimFinished()) {
+        SCR_SetMetaLabel(0);
+        goto CHK54;
+    }
+    if (CB_IL(0x2efc) != 0) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio <= CB_IF(0x2f00)) {
+            if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
+            else Enemy_SetRotationForAttack();
+        }
+    }
+    DEC54:
+    if (cnt-- != 0) goto BODY54;
+CHK54:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT54;
+}
+B14:
+    if (CB_VL(0x23c) == 0) {
+        if (CB_IF(0x2f68) > 0.0f) {
+            SCR_InitMetaWait(-CB_IF(0x2f68));
+            SCR_SetMetaLabel(0x55);
+        } else {
+            goto BD4;
+        }
+{
+long cnt;
+cnt = 0;
+goto CHK55;
+ENT55:
+if (cnt++ == 0) goto DEC55;
+return 1;
+BODY55:
+        if (!SCR_b_CheckMetaDuring()) {
+            SCR_SetMetaLabel(0);
+            goto CHK55;
+        }
+        if (Enemy_IsMyTargetSeeMeVeryFront()) {
+            SCR_SetMetaLabel(0);
+            goto CHK55;
+        }
+        Enemy_SuggestPlayerToParry();
+        Enemy_UpdateMoveDuringBuildUp();
+        DEC55:
+    if (cnt-- != 0) goto BODY55;
+CHK55:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT55;
+}
+BD4:
+        CB_VL(0x23c) = 1;
+    }
+
+    CB_IL(0x2e18) = 0;
+    if (CB_VL(0x8dc) != 0) {
+        CB_EMGR->EnemyManager_NotifyReflexAttackLaunched(CB_VL(0x8e0));
+    }
+    if (CB_IL(0x2f40) == 1) {
+        CB_EMGR->EnemyManager_NotifyGuardBreakerLaunched(CB_IL(0x2f34));
+    }
+    if (CB_IL(0x2fcc) != 0) {
+        hh = SCR_ObjMe_C();
+        CB_EMGR->EnemyManager_NotifyRushLongLaunched(*(object*)&hh);
+    }
+    Enemy_ProcessCombo_StartSection(2);
+    CB_VL(0x88c) = 2;
+
+    if (CB_IL(0x2f04) != -1) {
+        if (1.0f == CB_VF(0x86c)) {
+            if (CB_CF(0x584c) > 0.0f) {
+                CB_VF(0x8b8) = CB_IF(0x2f08);
+                Enemy_PlayAnimTimed(CB_IL(0x2f04), CB_CF(0x584c), 0.0f);
+            } else {
+                CB_VF(0x8b8) = ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f04), 0);
+                Enemy_PlayAnimForced(CB_IL(0x2f04), 0.0f);
+            }
+        } else {
+            if (CB_CF(0x584c) > 0.0f) {
+                CB_VF(0x8b8) = CB_IF(0x2f08) * CB_VF(0x86c);
+                Enemy_PlayAnimTimed(CB_IL(0x2f04), CB_VF(0x86c) * CB_CF(0x584c), 0.0f);
+            } else {
+                dur = ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f04), 0);
+                CB_VF(0x8b8) = CB_VF(0x86c) * dur;
+                Enemy_PlayAnimTimed(CB_IL(0x2f04), CB_VF(0x8b8), 0.0f);
+            }
+        }
+
+        if (CB_IL(0x2f40) == 1) Enemy_Sfx_StrongGuardBreakerBuildUp(1);
+        else if (CB_IL(0x2fac) == 0) Enemy_Sfx_AttackBuildUp(1);
+        if (CB_IL(0x2dc8) != 0) CB_VL(0x45c) = 1;
+        if (CB_IL(0x2f18) != 0) Enemy_Sfx_MovingAttackSmoke_SetActivity(1);
+        if (CB_IL(0x2f30) == 0xc) Enemy_SetGrenadeState(2);
+
+        SCR_SetMetaLabel(0x56);
+        goto CHK56;
+    }
+    goto L016C;
+
+{
+long cnt;
+cnt = 0;
+goto CHK56;
+ENT56:
+if (cnt++ == 0) goto DEC56;
+return 1;
+BODY56:
+    if (Enemy_IsAnimFinished() || CB_VL(0x968) != 0) {
+        SCR_SetMetaLabel(0);
+        goto CHK56;
+    }
+    Enemy_ActionCombo_UpdateBuildUp();
+    if (CB_IL(0x2f10) != 0) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio <= CB_IF(0x2f14)) {
+            if (!Enemy_ActionCombo_IsCurrentAttackDodgeable()) {
+                if (CB_IL(0x2f40) == 1 || CB_IL(0x2f60) == 0) Enemy_SetRotationForStrongGuardBreaker();
+                else Enemy_SetRotationForAttack();
+            }
+        }
+    }
+
+    dur = ACT_ItemCurDurationGet_C(CB_ACT);
+    f29 = dur - CB_IF(0x2fc8);
+    f29 = (f29 > 0.0f) ? f29 : 0.0f;
+    cur = ACT_ItemCurTimeGet_C(CB_ACT);
+    if (cur >= f29 && CB_VL(0x458) == 0) CB_VL(0x458) = 1;
+
+    if (CB_IL(0x2f18) != 0) {
+        OBJ_PosGet_C(CB_OBJ, (MTH_tt_Vector3*)&p);
+        {
+            vector tmp = *(vector*)(CB_V + 0x5b4) - p;
+            t = tmp;
+        }
+        t.z = 0.0f;
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&t, (MTH_tt_Vector3*)&nrm);
+        t = nrm;
+        OBJ_SightGet_C(CB_OBJ, (MTH_tt_Vector3*)&sight);
+        dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&t);
+        if (dot >= MTH_FloatCos_C(0.6283185f)) {
+            if (CB_IL(0x2f40) == 1) Enemy_UpdateMoveDuringStrongGuardBreaker();
+            else Enemy_UpdateMoveDuringBuildUp();
+        }
+    }
+
+    if (CB_VF(0x5c0) > CB_IF(0x2f58)) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio >= CB_IF(0x2f20)) {
+            CB_IL(0x2e20) = 0;
+            CB_IL(0x2e1c) = 1;
+            SCR_SetMetaLabel(0);
+            goto CHK56;
+        }
+    }
+    DEC56:
+    if (cnt-- != 0) goto BODY56;
+CHK56:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT56;
+}
+A56:
+    Enemy_Sfx_MovingAttackSmoke_SetActivity(2);
+    CB_VL(0x968) = 0;
+    Enemy_Sfx_AttackBuildUp(0);
+    CB_VL(0x458) = 0;
+
+L016C:
+    Enemy_Sfx_AttackJump(0);
+    if (Enemy_IsAttackForbiden() == 1) {
+        Enemy_FinishStartAttack();
+        Enemy_Sfx_StrongGuardBreakerBuildUp(0);
+        goto E64;
+    }
+    Enemy_FinishStartAttack();
+    CB_VL(0x1e90) = 1;
+    Enemy_ProcessCombo_StartSection(4);
+    CB_VL(0x88c) = 4;
+    if (CB_IL(0x2f28) == -1) goto L85C;
+    CB_IL(0x2e20) = 1;
+    if (CB_IL(0x2f70) != 0) {
+        Enemy_InitRafale();
+    } else if (CB_IL(0x2f6c) == 0 && CB_IL(0x2f30) == 2) {
+        Enemy_StartShoot();
+        Enemy_UpdateShootSequence();
+        Enemy_WeaponGunShoot();
+    }
+
+    if (CB_IL(0x2f30) == 0xc) {
+        Enemy_SetGrenadeState(3);
+    } else if (CB_VL(0x93c) == 0 && CB_IL(0x2f6c) == 0) {
+        Enemy_InflictDamageOnMyTarget();
+        CB_IL(0x2e1c) = 1;
+    }
+
+    CB_VL(0x944) = (CB_IL(0x2f7c) == 0) ? 1 : 0;
+    if (1.0f == CB_VF(0x86c)) {
+        if (CB_CF(0x5850) > 0.0f) Enemy_PlayAnimTimed(CB_IL(0x2f28), CB_CF(0x5850), 0.0f);
+        else Enemy_PlayAnimForced(CB_IL(0x2f28), 0.0f);
+    } else {
+        dur = ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f28), 0);
+        Enemy_PlayAnimTimed(CB_IL(0x2f28), CB_VF(0x86c) * dur, 0.0f);
+    }
+
+    if (CB_IL(0x2f30) == 1) {
+        snd0 = 0;
+        switch (CB_IL(0x2f38)) {
+        case 2:
+            Pawn_Component_PlaySound(CB_IL(0x2fbc), 3, *(object*)&snd0);
+            break;
+        case 3:
+            Pawn_Component_PlaySound(CB_IL(0x2fbc), 4, *(object*)&snd0);
+            break;
+        default:
+            Pawn_Component_PlaySound(CB_IL(0x2fbc), 5, *(object*)&snd0);
+            break;
+        }
+    }
+    if (CB_IL(0x2f50) != 0) {
+        Enemy_Sfx_AttackSlash_SetActivity(4, CB_IF(0x2f5c) > 0.0f ? 0.01f : 1.0f);
+    }
+    if (CB_IL(0x2f7c) != 0 && CB_VL(0x944) == 0) Enemy_Sfx_MovingAttackSmoke_SetActivity(1);
+
+    if (CB_IL(0x2f70) == 0) goto S58;
+    SCR_SetMetaLabel(0x57);
+{
+long cnt;
+cnt = 0;
+goto CHK57;
+ENT57:
+if (cnt++ == 0) goto DEC57;
+return 1;
+BODY57:
+    if (Enemy_IsRafaleDone()) {
+        SCR_SetMetaLabel(0);
+        goto CHK57;
+    }
+    Enemy_UpdateRafale();
+    if (CB_IL(0x2f74) != 0) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio <= CB_IF(0x2f78) && (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0)) {
+            Enemy_SetRotationForAttack();
+        }
+    }
+    DEC57:
+    if (cnt-- != 0) goto BODY57;
+CHK57:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT57;
+}
+A57:
+    Enemy_EndRafale();
+    goto L820;
+
+S58:
+    SCR_SetMetaLabel(0x58);
+    f29 = 0.0f;
+{
+long cnt;
+cnt = 0;
+goto CHK58;
+ENT58:
+if (cnt++ == 0) goto DEC58;
+return 1;
+BODY58:
+    if (!Enemy_ActionCombo_UpdateStrike()) {
+        SCR_SetMetaLabel(0);
+        goto CHK58;
+    }
+    if (CB_IL(0x2f74) != 0) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio <= CB_IF(0x2f78) && (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0)) {
+            if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
+            else Enemy_SetRotationForAttack();
+        }
+    }
+    if (CB_IL(0x2f7c) != 0 && CB_VL(0x944) == 0) {
+        OBJ_PosGet_C(CB_OBJ, (MTH_tt_Vector3*)&p);
+        {
+            vector tmp = *(vector*)(CB_V + 0x5b4) - p;
+            t = tmp;
+        }
+        t.z = 0.0f;
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&t, (MTH_tt_Vector3*)&nrm);
+        t = nrm;
+        OBJ_SightGet_C(CB_OBJ, (MTH_tt_Vector3*)&sight);
+        dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&t);
+        if (dot >= MTH_FloatCos_C(0.6283185f)) {
+            if (CB_IL(0x2f40) == 0) Enemy_UpdateMoveDuringAttack();
+            else Enemy_UpdateMoveDuringStrongGuardBreaker();
+        }
+    }
+    if (CB_IL(0x2f30) == 1 && CB_IL(0x2f50) != 0 && CB_IF(0x2f5c) > 0.0f) {
+        if (ACT_ItemCurTimeRatioGet_C(CB_ACT) <= CB_IF(0x2f5c)) {
+            Enemy_Sfx_AttackSlash_SetActivity(6, ACT_ItemCurTimeRatioGet_C(CB_ACT) / CB_IF(0x2f5c));
+        } else if (ACT_ItemCurTimeRatioGet_C(CB_ACT) >= 1.0f - CB_IF(0x2f5c)) {
+            Enemy_Sfx_AttackSlash_SetActivity(7, (1.0f - ACT_ItemCurTimeRatioGet_C(CB_ACT)) / CB_IF(0x2f5c));
+        }
+    }
+    DEC58:
+    if (cnt-- != 0) goto BODY58;
+CHK58:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT58;
+}
+A58:
+L820:
+    Enemy_Sfx_MovingAttackSmoke_SetActivity(2);
+    Enemy_Sfx_StrongGuardBreakerBuildUp(0);
+    Enemy_Sfx_AttackSlash_SetActivity(5, 0.0f);
+    goto L864;
+
+L85C:
+    CB_IL(0x94) = 0;
+
+L864:
+    CB_IL(0x2e1c) = 1;
+    CB_VL(0x890) = 0;
+    CB_VL(0x894) = 0;
+    if (CB_VL(0x878) < 11) {
+        q = CB_CL(0x5860);
+        if (q != -1 && CB_VL(0x2b90) == 0 && CB_VF(0x5c0) > *(float*)(CB_I + q * 0xdc + 0x3034)) {
+            CB_VL(0x890) = 1;
+        }
+    }
+    if (CB_IL(0x94) == 0 && CB_IL(0x2f28) != -1) {
+        Enemy_ErrorString((char*)"DmxCtx have no result !, this should not happen, player do not give attack result to enemy");
+    } else {
+        if (CB_CL(0x5838) & CB_IL(0x94)) CB_VL(0x890) = 1;
+        else if (CB_CL(0x583c) & CB_IL(0x94)) CB_VL(0x894) = 1;
+    }
+
+    if (CB_IL(0x94) == 1) CB_VL(0x8a0) = 0;
+    Enemy_ProcessCombo_StartSection(8);
+    CB_VL(0x88c) = 8;
+    CB_VL(0x87c) = CB_IL(0x2f84);
+    if (CB_IL(0x94) == 4 && CB_IL(0x2f88) != -1) {
+        if (CB_IL(0x2f38) < 4) {
+            CB_IL(0x2e20) = 1;
+            CB_VL(0x87c) = CB_IL(0x2f88);
+            CB_IF(0x2f90) = 1.0f;
+            CB_IL(0x2f9c) = -1;
+        } else if (CB_VL(0x8a0) != 0 && CB_CL(0x5860) == -1) {
+            CB_IL(0x2e20) = 1;
+            CB_VL(0x87c) = CB_IL(0x2f88);
+            CB_IF(0x2f90) = 1.5f;
+            CB_IL(0x2f9c) = -1;
+        }
+    } else if (CB_IL(0x94) == 2 && CB_IL(0x2f8c) != -1) {
+        CB_VL(0x87c) = CB_IL(0x2f8c);
+    }
+
+    if (CB_VL(0x87c) >= 0) {
+        if (CB_IF(0x2f90) > 0.0f) Enemy_PlayAnimTimed(CB_VL(0x87c), CB_IF(0x2f90), 0.0f);
+        else Enemy_PlayAnimForced(CB_VL(0x87c), 0.0f);
+        SCR_SetMetaLabel(0x59);
+        goto CHK59;
+    }
+    goto BB4;
+
+{
+long cnt;
+cnt = 0;
+goto CHK59;
+ENT59:
+if (cnt++ == 0) goto DEC59;
+return 1;
+BODY59:
+    if (Enemy_IsAnimFinished()) {
+        SCR_SetMetaLabel(0);
+        goto CHK59;
+    }
+    if (CB_IL(0x2f94) != 0) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio <= CB_IF(0x2f98)) {
+            if (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0) {
+                if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
+                else Enemy_SetRotationForAttack();
+            }
+        }
+    }
+    DEC59:
+    if (cnt-- != 0) goto BODY59;
+CHK59:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT59;
+}
+BB4:
+    CB_IL(0x2e20) = 0;
+    Enemy_ProcessCombo_StartSection(0x10);
+    CB_VL(0x88c) = 0x10;
+    if (CB_IL(0x2f9c) != -1) {
+        if (!((CB_CL(0x5840) & 0x10) != 0 && CB_VL(0x890) == 0)) {
+            if (CB_VL(0x87c) == CB_IL(0x2f84)) {
+                if (CB_IF(0x2fa0) > 0.0f) Enemy_PlayAnimTimed(CB_IL(0x2f9c), CB_IF(0x2fa0), 0.0f);
+                else Enemy_PlayAnimForced(CB_IL(0x2f9c), 0.0f);
+                SCR_SetMetaLabel(0x5a);
+                goto CHK5A;
+            }
+        }
+    }
+    goto D44;
+
+{
+long cnt;
+cnt = 0;
+goto CHK5A;
+ENT5A:
+if (cnt++ == 0) goto DEC5A;
+return 1;
+BODY5A:
+    if (Enemy_IsAnimFinished()) {
+        SCR_SetMetaLabel(0);
+        goto CHK5A;
+    }
+    if (CB_IL(0x2fa4) != 0) {
+        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
+        if (ratio <= CB_IF(0x2fa8)) {
+            if (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0) {
+                if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
+                else Enemy_SetRotationForAttack();
+            }
+        }
+    }
+    DEC5A:
+    if (cnt-- != 0) goto BODY5A;
+CHK5A:
+    if (SCR_i_GetMetaLabel() != 0) goto ENT5A;
+}
+D44:
+    Enemy_EndSlash();
+    CB_VL(0x458) = 0;
+    CB_VL(0x45c) = 0;
+    CB_IL(0x2e1c) = 1;
+    CB_IL(0x2e20) = 0;
+    if (CB_CL(0x5848) != 0) {
+        SCR_SetMetaLabel(0x5b);
+L5B:
+        if (Enemy_UpdateRotationToTarget()) return 1;
+        SCR_SetMetaLabel(0);
+    }
+
+    if (CB_VF(0x5c0) < CB_CF(0x5844)) CB_VL(0x894) = 1;
+    if (CB_VL(0x894) != 0) CB_VL(0x878) = CB_VL(0x878) + 1;
+    CB_VL(0x888) = Enemy_ProcessCombo_EndElement();
+    if (CB_VL(0x888) != 3) {
+        CB_VL(0x878) = CB_VL(0x878) + 1;
+        goto EBC;
+    }
+
+E64:
+    if (CB_IL(0x2f40) == 1) CB_VL(0x974) = 0;
+    CB_VL(0x878) = -1;
+    CB_IL(0x2e1c) = 1;
+    CB_VL(0x454) = 1;
+    CB_VL(0x8dc) = 0;
+    CB_VL(0x88c) = 0;
+    Enemy_StopCurrentAction();
+EBC:
+    return 2;
+}
+
+#undef CB_V
+#undef CB_I
+#undef CB_VL
+#undef CB_VF
+#undef CB_IL
+#undef CB_IF
+#undef CB_IDX
+#undef CB_CL
+#undef CB_CF
+#undef CB_OBJ
+#undef CB_ACT
+#undef CB_EMGR
+
+long RS2_Enemy::_Enemy_PostTick() {
+    if (!SCR_MainActorGet_C(0)) return 2;
+    Enemy_UpdateBankingWithLeanDirX();
+    Enemy_UpdateAttackSlowMotion();
+    Enemy_UpdateLookAt();
+    Enemy_UpdateTurretLock();
+    return 2;
+}
+
+long RS2_Enemy::_Enemy_State_DodgeSlash() {
+    if (SCR_TrackTestTransition_C(1)) {
+        E_L(m_vars, 0x4c0) = Enemy_GetAnimDodge(E_L(m_vars, 0x464));
+        if (E_L(m_vars, 0x4c0) != -1) {
+            Enemy_PlayAnim(E_L(m_vars, 0x4c0), 0.0f);
+        }
+    }
+    if (SCR_TrackTestTransition_C(2)) {
+        E_L(m_vars, 0x23c) = 1;
+        E_L(m_vars, 0x468) = E_L(m_vars, 0x464);
+        E_L(m_vars, 0x464) = 0;
+        E_L(m_vars, 0x8d8) = 0;
+    }
+    if (SCR_TrackTestTransition_C(4)) {
+        if (E_L(m_vars, 0x4c0) == -1) goto L_5C;
+        if (Enemy_IsAnimFinished() != 0) goto L_5C;
+        if (E_L(m_vars, 0x46c) == 0) goto L_END;
+        Enemy_SetRotationToTarget();
+        goto L_END;
+L_5C:
+        if (Enemy_ShouldAttackAfterDodgeSlash()) {
+            E_L(m_vars, 0x8d8) = 2;
+        } else {
+            E_L(m_vars, 0x8d8) = 0;
+        }
+        object me;
+        me.m_handle = (void*)SCR_ObjMe_C();
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(me)) {
+            Enemy_SetReflexAttack(2);
+            goto L_END;
+        }
+        Enemy_GoalUpdate();
+        E_L(m_initVars, 0x2e18) = 0;
+        E_L(m_initVars, 0x2e1c) = 1;
+    }
+L_END:
+    return 2;
+}
+
+// NONMATCHING: 93.8% stack frame and register differences
+long RS2_Enemy::_Enemy_State_Bumped() {
+    long r27;
+    long r25;
+    long r30;
+    long r28;
+    void* r26;
+    float f29, f30, f31;
+    if (SCR_i_GetMetaLabel() != 0x5c) {
+        Enemy_ResetAttack();
+        long anim = Enemy_GetAnimImpactFromType(*(long*)((char*)m_initVars + 0x2e10));
+        if (anim == -1) {
+            Enemy_ErrorString("In play anim Impact Bump, Can not found animation !");
+            goto L_13E4;
+        }
+        Enemy_PlayAnimForced(anim, 0.0f);
+        SCR_SetMetaLabel(0x5c);
+    }
+    r27 = 0;
+    f31 = 0.0625f;
+    f30 = 0.14f;
+    f29 = 6.25f;
+    goto L_13D8;
+L_11DC:
+    if (r27++ == 0) goto L_13CC;
+    return 1;
+L_11F4:
+    if (Enemy_IsAnimFinished() == 0) goto L_1210;
+    SCR_SetMetaLabel(0);
+    goto L_13D8;
+L_1210:
+    r28 = E_L(m_vars, 0x16f0);
+    if (r28 < 0) goto L_1294;
+    {
+        void* nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(lbl_1_bss_228 + 0x24), 0, 0));
+        vector pos;
+        pos = ((RS2_EnemyPositioningManager_libs*)nat)->EPM_GetSlotPos(r28);
+        vector self;
+        OBJ_PosGet_C(m_obj, &self);
+        if (MTH_VecSqrDistance_C(&self, &pos) > f29) {
+            nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(lbl_1_bss_228 + 0x24), 0, 0));
+            ((RS2_EnemyPositioningManager_libs*)nat)->EPM_ReleaseSlot(E_L(m_vars, 0x16f0));
+            Enemy_SetSlotDestinationIndex(-1);
+        }
+    }
+L_1294:
+    r26 = OBJ_MDFGet_C(*(OBJ**)((char*)m_obj), 0x15, 0);
+    if (r26 == 0) goto L_13CC;
+    if (DYN_HasWallReport_C(r26) == 0) goto L_13CC;
+    r30 = DYN_WallReportNumberGet_C(r26);
+    r25 = 0;
+    goto L_13C4;
+L_12D4:
+    {
+        long rep = DYN_ReportGetI_C(r26, 0, 1, 0xce);
+        if (rep == 0) goto L_13C0;
+        r28 = MDF_OwnerGet_C((MDF*)rep);
+    }
+    if ((unsigned long)r28 == (unsigned long)SCR_ObjMe_C()) goto L_13C0;
+    r28 = (long)OBJ_MDFGet_C((OBJ*)r28, 0, 0);
+    if (r28 == 0) goto L_13C0;
+    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(lbl_1_bss_228 + 0x10)) != 0) {
+        if (!(ACT_ItemCurTimeRatioGet_C(*(void**)((char*)m_vars + 0x18)) <= f30)) goto L_13C0;
+        if (!(ACT_ItemCurTimeRatioGet_C(*(void**)((char*)m_vars + 0x18)) <= f31)) goto L_1380;
+        {
+            object o;
+            o.m_handle = (void*)SCR_ObjMe_C();
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)r28))->Enemy_ProcessImpactWithNPCProjetedOnGround(o, 0x1b);
+        }
+        goto L_13C0;
+L_1380:
+        {
+            object o;
+            o.m_handle = (void*)SCR_ObjMe_C();
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)r28))->Enemy_ProcessImpactWithNPCProjetedOnGround(o, 0x1a);
+        }
+        goto L_13C0;
+    }
+    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(lbl_1_bss_228 + 0x4)) == 0) goto L_13C0;
+    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)r28))->Breakable_DestroyWithLift();
+L_13C0:
+    r25++;
+L_13C4:
+    if (r25 < r30) goto L_12D4;
+L_13CC:
+    if (r27-- != 0) goto L_11F4;
+L_13D8:
+    if (SCR_i_GetMetaLabel() != 0) goto L_11DC;
+L_13E4:
+    Enemy_GoalUpdate();
     return 2;
 }

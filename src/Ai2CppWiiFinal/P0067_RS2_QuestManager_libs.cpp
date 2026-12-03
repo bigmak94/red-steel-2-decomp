@@ -145,8 +145,8 @@ TXT_tt_TextEval_ RS2_QuestManager_libs::QuestManager_Txt_CurObjective() {
     long cur = QuestManager_GetCurrentObjective();
     if (cur >= 0) {
         RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(cur));
-        TXT_tt_TextEval_ t = o->RS2_Objective_GetUpdateText();
         TXT_tt_TextEval_ r;
+        TXT_tt_TextEval_ t = o->RS2_Objective_GetUpdateText();
         r.a = t.a;
         r.b = t.b;
         return r;
@@ -166,16 +166,16 @@ TXT_tt_TextEval_ RS2_QuestManager_libs::QuestManager_Txt_CurObjective() {
 
 long RS2_QuestManager_libs::QuestManager_GetCurObjectiveCount() {
     SCR2CPP_Context ctx(m_scr);
-    long sub = 0;
     long mx = 0;
+    long sub = 0;
     long cur = QuestManager_GetCurrentObjective();
     if (cur >= 0) {
         sub = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(cur))->RS2_Objective_GetSubObjectiveCount();
         mx = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(cur))->RS2_Objective_GetSubObjectiveMax();
     }
     if (mx > 0) {
-        long b1[10];
         long b2[10];
+        long b1[10];
         SCR_string2unichar_C(b1, "%d", 10);
         SCR_strformat_i_C(b2, b1, 10, sub);
         return SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(b2)));
@@ -191,8 +191,8 @@ long RS2_QuestManager_libs::QuestManager_GetCurObjectiveMaxCount() {
         mx = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(cur))->RS2_Objective_GetSubObjectiveMax();
     }
     if (mx > 0) {
-        long b1[10];
         long b2[10];
+        long b1[10];
         SCR_string2unichar_C(b1, "%d", 10);
         SCR_strformat_i_C(b2, b1, 10, mx);
         return SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(b2)));
@@ -213,16 +213,17 @@ long RS2_QuestManager_libs::QuestManager_IsCurObjectiveCount() {
     return 0;
 }
 
+// NONMATCHING: 98.7% struct temporaries and stack layout across the three loops
 TXT_tt_TextEval_ RS2_QuestManager_libs::QuestManager_Txt_Update(long id) {
     SCR2CPP_Context ctx(m_scr);
     QuestIDToObj(id);
     long i;
     long off;
     for (i = 0, off = 0; i < IV(long, 0x284); i++, off += 4) {
-        long rel = QuestManager_Objectives_GetObjQuestRelative(IV(long, 0x1b8 + off));
-        long st = QuestManager_Objectives_GetObjState(IV(long, 0x1b8 + off));
+        long rel = QuestManager_Objectives_GetObjQuestRelative((*(long*)((char*)m_vars + off + 0x1b8)));
+        long st = QuestManager_Objectives_GetObjState((*(long*)((char*)m_vars + off + 0x1b8)));
         if (id == rel && (unsigned long)(st - 2) <= 1) {
-            RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(IV(long, 0x1b8 + off)));
+            RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj((*(long*)((char*)m_vars + off + 0x1b8))));
             TXT_tt_TextEval_ t = o->RS2_Objective_GetUpdateText();
             TXT_tt_TextEval_ r;
             r.a = t.a;
@@ -231,10 +232,10 @@ TXT_tt_TextEval_ RS2_QuestManager_libs::QuestManager_Txt_Update(long id) {
         }
     }
     for (i = 0, off = 0; i < IV(long, 0x284); i++, off += 4) {
-        long rel = QuestManager_Objectives_GetObjQuestRelative(IV(long, 0x1b8 + off));
-        long st = QuestManager_Objectives_GetObjState(IV(long, 0x1b8 + off));
+        long rel = QuestManager_Objectives_GetObjQuestRelative((*(long*)((char*)m_vars + off + 0x1b8)));
+        long st = QuestManager_Objectives_GetObjState((*(long*)((char*)m_vars + off + 0x1b8)));
         if (id == rel && st == 1) {
-            RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(IV(long, 0x1b8 + off)));
+            RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj((*(long*)((char*)m_vars + off + 0x1b8))));
             TXT_tt_TextEval_ t = o->RS2_Objective_GetUpdateText();
             TXT_tt_TextEval_ r;
             r.a = t.a;
@@ -243,10 +244,10 @@ TXT_tt_TextEval_ RS2_QuestManager_libs::QuestManager_Txt_Update(long id) {
         }
     }
     for (i = 0, off = 0; i < IV(long, 0x284); i++, off += 4) {
-        long rel = QuestManager_Objectives_GetObjQuestRelative(IV(long, 0x1b8 + off));
-        long st = QuestManager_Objectives_GetObjState(IV(long, 0x1b8 + off));
-        if (id == rel && st == 4 && QuestManager_Objectives_IsCompleteRelativeQuest(IV(long, 0x1b8 + off)) != 0) {
-            RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj(IV(long, 0x1b8 + off)));
+        long rel = QuestManager_Objectives_GetObjQuestRelative((*(long*)((char*)m_vars + off + 0x1b8)));
+        long st = QuestManager_Objectives_GetObjState((*(long*)((char*)m_vars + off + 0x1b8)));
+        if (id == rel && st == 4 && QuestManager_Objectives_IsCompleteRelativeQuest((*(long*)((char*)m_vars + off + 0x1b8))) != 0) {
+            RS2_Objective_libs* o = NATIVE(RS2_Objective_libs, QuestManager_Objectives_GetObj((*(long*)((char*)m_vars + off + 0x1b8))));
             TXT_tt_TextEval_ t = o->RS2_Objective_GetUpdateText();
             TXT_tt_TextEval_ r;
             r.a = t.a;
@@ -386,19 +387,21 @@ long RS2_QuestManager_libs::QuestManager_CheckValideStateChange(MDF* mdf, long n
 
 struct RS2_QM_DispEntry_ { long f0, f1, f2, f3, f4, f5; float f6; };   // 0x1c bytes at m_vars+0x3d0
 
+// NONMATCHING: 94.9% loop register allocation differs (offset/pointer regs)
 void RS2_QuestManager_libs::QuestManager_DisplayLoop() {
     SCR2CPP_Context ctx(m_scr);
     if (IV(long, 0x3c8) > 0) {
         if (IV(float, 0x3e8) <= 0.0f) {
+            long off = 0;
             for (int i = 0; i < 4; i++) {
-                RS2_QM_DispEntry_* e = (RS2_QM_DispEntry_*)((char*)m_vars + 0x3d0);
-                e[i].f0 = e[i + 1].f0;
-                e[i].f1 = e[i + 1].f1;
-                e[i].f2 = e[i + 1].f2;
-                e[i].f3 = e[i + 1].f3;
-                e[i].f4 = e[i + 1].f4;
-                e[i].f5 = e[i + 1].f5;
-                e[i].f6 = e[i + 1].f6;
+                (*(long*)((char*)m_vars + off + 0x3d0)) = (*(long*)((char*)m_vars + off + 0x3ec));
+                (*(long*)((char*)m_vars + off + 0x3d4)) = (*(long*)((char*)m_vars + off + 0x3f0));
+                (*(long*)((char*)m_vars + off + 0x3d8)) = (*(long*)((char*)m_vars + off + 0x3f4));
+                (*(long*)((char*)m_vars + off + 0x3dc)) = (*(long*)((char*)m_vars + off + 0x3f8));
+                (*(long*)((char*)m_vars + off + 0x3e0)) = (*(long*)((char*)m_vars + off + 0x3fc));
+                (*(long*)((char*)m_vars + off + 0x3e4)) = (*(long*)((char*)m_vars + off + 0x400));
+                (*(float*)((char*)m_vars + off + 0x3e8)) = (*(float*)((char*)m_vars + off + 0x404));
+                off += 0x1c;
             }
             IV(long, 0x3c8) = IV(long, 0x3c8) - 1;
             if (IV(long, 0x3c8) == 0) {
@@ -423,7 +426,7 @@ void RS2_QuestManager_libs::QuestManager_MenuInit() {
 
 void RS2_QuestManager_libs::QuestManager_ChangeQuestState(long idx, long state) {
     SCR2CPP_Context ctx(m_scr);
-    MDF* q = (MDF*)IV(long, 0x6c + idx * 4);
+    MDF* q = (MDF*)(*(long*)((char*)m_vars + idx * 4 + 0x6c));
     if (q != 0) {
         if (QuestManager_CheckValideStateChange(q, state)) {
             NATIVE(RS2_Quest_libs, q)->Quest_ChangeStateTo(state, 1);
@@ -434,21 +437,24 @@ void RS2_QuestManager_libs::QuestManager_ChangeQuestState(long idx, long state) 
     }
 }
 
+// NONMATCHING: 99.4% tier address operand order
 void RS2_QuestManager_libs::QuestManager_RegisterQuest(object o) {
     SCR2CPP_Context ctx(m_scr);
     MDF* mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     long id = NATIVE(RS2_Quest_libs, mdf)->Quest_GetId();
     if ((unsigned long)id <= 0x1d) {
-        if (IV(long, 0x6c + id * 4) == 0) {
+        if ((*(long*)((char*)m_vars + id * 4 + 0x6c)) == 0) {
             IV(MDF*, 0x6c + id * 4) = mdf;
             long tier = NATIVE(RS2_Quest_libs, mdf)->Quest_GetTier();
-            IV(long, 0x40 + tier * 4) = IV(long, 0x40 + tier * 4) + 1;
+            (*(long*)((char*)m_vars + tier * 4 + 0x40)) = (*(long*)((char*)m_vars + tier * 4 + 0x40)) + 1;
             IV(long, 0xe8) = IV(long, 0xe8) + 1;
         } else {
             Debug_Error(m_scr, *(object*)&m_obj, "Quest Manager : Quest has registred with an Id already used\n");
+            return;
         }
     } else {
         Debug_Error(m_scr, *(object*)&m_obj, "Quest Manager : Quest has registred with an invalid Id\n");
+        return;
     }
 }
 
@@ -456,8 +462,8 @@ long RS2_QuestManager_libs::QuestManager_IsQuestValidated(long id) {
     SCR2CPP_Context ctx(m_scr);
     long st = 0;
     if ((unsigned long)id <= 0x1d) {
-        if (IV(long, 0x6c + id * 4) != 0) {
-            st = NATIVE(RS2_Quest_libs, IV(long, 0x6c + id * 4))->Quest_GetState();
+        if ((*(long*)((char*)m_vars + id * 4 + 0x6c)) != 0) {
+            st = NATIVE(RS2_Quest_libs, (*(long*)((char*)m_vars + id * 4 + 0x6c)))->Quest_GetState();
         } else {
             QuestManager_Warning("Trying to reach an unreferenced Quest Id\n");
         }
@@ -469,12 +475,13 @@ long RS2_QuestManager_libs::QuestManager_IsQuestValidated(long id) {
     return 1;
 }
 
+// NONMATCHING: 99.0% loop offset register swap
 void RS2_QuestManager_libs::QuestManager_UnregisterQuest(object o) {
     SCR2CPP_Context ctx(m_scr);
     MDF* mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     for (long i = 0, off = 0; i < 30; i++, off += 4) {
-        if ((unsigned long)mdf == IV(unsigned long, 0x6c + off)) {
-            IV(long, 0x6c + off) = 0;
+        if ((unsigned long)mdf == (*(unsigned long*)((char*)m_vars + off + 0x6c))) {
+            (*(long*)((char*)m_vars + off + 0x6c)) = 0;
             break;
         }
     }
@@ -521,11 +528,12 @@ long RS2_QuestManager_libs::QuestManager_SafePlaceManagerInit(MDF* mdf) {
     IV(unsigned long, 0x654) = MDF_MdfRefGet_C(mdf);
     long t = NATIVE(RS2_SafePlaceManager_libs, mdf)->SafePlaceManager_GetType();
     if ((unsigned long)t <= 4) {
-        return IV(long, 0x290 + t * 4);
+        return (*(long*)((char*)m_vars + t * 4 + 0x290));
     }
     return -1;
 }
 
+// NONMATCHING: 98.8% register allocation (mdf vs type value)
 void RS2_QuestManager_libs::QuestManager_SafePlaceManagerVideoSet() {
     SCR2CPP_Context ctx(m_scr);
     if (IV(long, 0x654) != 0) {
@@ -533,7 +541,7 @@ void RS2_QuestManager_libs::QuestManager_SafePlaceManagerVideoSet() {
         if (mdf != 0) {
             long t = NATIVE(RS2_SafePlaceManager_libs, mdf)->SafePlaceManager_GetType();
             if ((unsigned long)t <= 4) {
-                long v = IV(long, 0x290 + t * 4);
+                long v = (*(long*)((char*)m_vars + t * 4 + 0x290));
                 if (v > -1) {
                     NATIVE(RS2_SafePlaceManager_libs, mdf)->SafePlaceManager_SetVideoLevel(v);
                 }
@@ -560,15 +568,17 @@ void RS2_QuestManager_libs::QuestManager_StopSpecialChallenge() {
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e40) = -1;
 }
 
+// NONMATCHING: 98.8% loop index and offset register swap
 void RS2_QuestManager_libs::QuestManager_CompleteAllRelativeObjective(long rel) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0, off = 0; i < IV(long, 0x284); i++, off += 4) {
-        if (NATIVE(RS2_Objective_libs, IV(long, 0xf0 + off))->RS2_Objective_GetRelativeQuest() == rel) {
-            NATIVE(RS2_Objective_libs, IV(long, 0xf0 + off))->RS2_Objective_Complete();
+        if (NATIVE(RS2_Objective_libs, (*(long*)((char*)m_vars + off + 0xf0)))->RS2_Objective_GetRelativeQuest() == rel) {
+            NATIVE(RS2_Objective_libs, (*(long*)((char*)m_vars + off + 0xf0)))->RS2_Objective_Complete();
         }
     }
 }
 
+// NONMATCHING: 98.7% loop register allocation (base pointer and offset)
 long RS2_QuestManager_libs::QuestManager_IsQuestInFamilyTree(long q) {
     SCR2CPP_Context ctx(m_scr);
     long n = IV(long, 0x62c);
@@ -580,24 +590,27 @@ long RS2_QuestManager_libs::QuestManager_IsQuestInFamilyTree(long q) {
     return 0;
 }
 
+// NONMATCHING: 96.0% register allocation and temp ordering in the realloc branch
 long RS2_QuestManager_libs::QuestManager_BuildQuestFamilyTree(long root) {
     SCR2CPP_Context ctx(m_scr);
+    long init = 100;
     for (long i = 0; i < 5; i++) {
         long p = QuestManager_GetQuestStartParentIDAt(root, i);
         if (p != -1) {
             if (QuestManager_IsQuestInFamilyTree(p) == 0) {
-                unsigned long cap = IV(unsigned long, 0x630);
-                if (IV(unsigned long, 0x62c) == cap && cap + 1 > cap) {
-                    if (IV(long, 0x628) == 0) {
-                        IV(long, 0x628) = 100;
+                char* v = (char*)m_vars;
+                unsigned long cap = *(unsigned long*)(v + 0x630);
+                if (*(unsigned long*)(v + 0x62c) == cap && cap + 1 > cap) {
+                    if (*(long*)(v + 0x628) == 0) {
+                        *(long*)(v + 0x628) = init;
                     }
-                    long grow = (cap + 1) + IV(long, 0x628);
-                    IV(void*, 0x634) = SCR_go_Realloc(IV(void*, 0x634), grow * 4);
-                    IV(long, 0x630) = grow;
+                    long grow = (cap + 1) + *(long*)(v + 0x628);
+                    *(void**)(v + 0x634) = SCR_go_Realloc(*(void**)(v + 0x634), grow * 4);
+                    *(long*)(v + 0x630) = grow;
                 }
-                long cnt = IV(long, 0x62c);
-                ((long*)IV(void*, 0x634))[cnt] = p;
-                IV(long, 0x62c) = cnt + 1;
+                long cnt = *(long*)(v + 0x62c);
+                ((long*)*(void**)(v + 0x634))[cnt] = p;
+                *(long*)(v + 0x62c) = *(long*)(v + 0x62c) + 1;
                 QuestManager_BuildQuestFamilyTree(p);
             }
         }
@@ -605,29 +618,32 @@ long RS2_QuestManager_libs::QuestManager_BuildQuestFamilyTree(long root) {
     return IV(long, 0x62c);
 }
 
+// NONMATCHING: 95.1% register allocation of loop index and cached m_vars pointer
 void RS2_QuestManager_libs::QuestManager_AdvanceToQuest(long q) {
     SCR2CPP_Context ctx(m_scr);
     long n = QuestManager_BuildQuestFamilyTree(q);
     for (long i = 0, off = 0; i < n; i++, off += 4) {
         long id = ((long*)IV(void*, 0x634))[i];
         if (id < 200) {
-            if (IV(long, 0x6c + id * 4) != 0) {
+            long h = *(long*)((char*)m_vars + id * 4 + 0x6c);
+            if (h != 0) {
                 QuestManager_CompleteAllRelativeObjective(id);
-                NATIVE(RS2_Quest_libs, IV(long, 0x6c + id * 4))->Quest_ChangeStateTo(5, 0);
+                NATIVE(RS2_Quest_libs, *(long*)((char*)m_vars + id * 4 + 0x6c))->Quest_ChangeStateTo(5, 0);
             }
         }
     }
     if (q < 200) {
-        if (IV(long, 0x6c + q * 4) != 0) {
-            NATIVE(RS2_Quest_libs, IV(long, 0x6c + q * 4))->Quest_ChangeStateTo(4, 1);
+        if (*(long*)((char*)m_vars + q * 4 + 0x6c) != 0) {
+            NATIVE(RS2_Quest_libs, *(long*)((char*)m_vars + q * 4 + 0x6c))->Quest_ChangeStateTo(4, 1);
         }
     }
-    if (IV(void*, 0x634) != 0) {
-        SCR_go_Free(IV(void*, 0x634));
+    char* v = (char*)m_vars;
+    if (*(void**)(v + 0x634) != 0) {
+        SCR_go_Free(*(void**)(v + 0x634));
     }
-    IV(void*, 0x634) = 0;
-    IV(long, 0x62c) = 0;
-    IV(long, 0x630) = 0;
+    *(void**)(v + 0x634) = 0;
+    *(long*)(v + 0x62c) = 0;
+    *(long*)(v + 0x630) = 0;
 }
 
 long RS2_QuestManager_libs::QuestManager_GetCurrentTier() {
@@ -684,11 +700,12 @@ long RS2_QuestManager_libs::QuestManager_IsUnlockTier() {
 long RS2_QuestManager_libs::QuestManager_GetTierNbQuest(long t) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)t <= 6) {
-        return IV(long, 0x40 + t * 4);
+        return (*(long*)((char*)m_vars + t * 4 + 0x40));
     }
     return 0;
 }
 
+// NONMATCHING: 99.0% loop index and offset register swap
 void RS2_QuestManager_libs::QuestManager_TierUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (IV(long, 0x5c) != 0) {
@@ -696,9 +713,9 @@ void RS2_QuestManager_libs::QuestManager_TierUpdate() {
         IV(long, 0x5c) = 0;
     }
     for (long i = 0, off = 0; i < 0x1e; i++, off += 4) {
-        if (IV(long, 0x6c + off) != 0) {
+        if ((*(long*)((char*)m_vars + off + 0x6c)) != 0) {
             if (QuestManager_GetQuestState(i) == 3 || QuestManager_GetQuestState(i) == 2) {
-                NATIVE(RS2_Quest_libs, IV(long, 0x6c + off))->Quest_ChangeStateTo(4, 1);
+                NATIVE(RS2_Quest_libs, (*(long*)((char*)m_vars + off + 0x6c)))->Quest_ChangeStateTo(4, 1);
             }
         }
     }

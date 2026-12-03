@@ -427,12 +427,15 @@ void RS2_QuestManager_libs::QuestManager_Objectives_StartObjective(long id) {
     }
 }
 
+// NONMATCHING: 99.6% register allocation of the vars pointer / temps in the timer block
 void RS2_QuestManager_libs::QuestManager_Objectives_Update() {
     SCR2CPP_Context ctx(m_scr);
     long i = QM_VARS->cursor;
+    long id;
     for (; i < QM_VARS->count; i += 5) {
-        if (QM_VARS->objs[i] != 0) {
-            long id = QM_VARS->ids[i];
+        if (QM_VARS->objs[i] == 0) continue;
+        {
+            id = QM_VARS->ids[i];
             long st = QuestManager_Objectives_GetObjState(id);
             long rel = QuestManager_Objectives_GetObjQuestRelative(id);
             long qs = QuestManager_GetQuestState(rel);
@@ -473,14 +476,18 @@ void RS2_QuestManager_libs::QuestManager_Objectives_Update() {
         }
     }
     long c = QM_VARS->cursor;
-    if (c >= 5) {
+    if (c < 5) {
+        QM_VARS->cursor = c + 1;
+    } else {
         if (QM_VARS->flag04 == 0) {
             if (QM_VARS->flag28c == 0) {
                 if (QM_VARS->timer > 0.0f) {
-                    QM_VARS->timer = QM_VARS->timer - 5.0f * TIME_GetDT_C();
+                    float dt = TIME_GetDT_C();
+                    QM_VARS->timer = QM_VARS->timer - 5.0f * dt;
                 } else {
+                    unsigned long s;
                     QuestManager_Default_Objectives_SetVerbose(QM_VARS->verbose, 1);
-                    unsigned long s = QM_VARS->safePlace;
+                    s = QM_VARS->safePlace;
                     if (s <= 4) {
                         ((RS2_MinimapManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea8)))->MinimapManager_PathGoalSafePlaceAdd(s);
                     }
@@ -497,8 +504,6 @@ void RS2_QuestManager_libs::QuestManager_Objectives_Update() {
         }
         QM_VARS->flag28c = 0;
         QM_VARS->cursor = 0;
-    } else {
-        QM_VARS->cursor = c + 1;
     }
 }
 
@@ -522,8 +527,9 @@ void RS2_QuestManager_libs::QuestManager_Objectives_UpdateCurObjectives() {
 
 void RS2_QuestManager_libs::QuestManager_Objectives_StartEnableObjectives() {
     SCR2CPP_Context ctx(m_scr);
+    long id;
     for (long i = 0; i < QM_VARS->count; i++) {
-        long id = QM_VARS->ids[i];
+        id = QM_VARS->ids[i];
         long st = QuestManager_Objectives_GetObjState(id);
         long rel = QuestManager_Objectives_GetObjQuestRelative(id);
         long qs = QuestManager_GetQuestState(rel);

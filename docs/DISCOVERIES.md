@@ -86,3 +86,22 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 - Early `return` inside a context-guarded function: the original jumps to one shared epilogue; use
   `goto END;` ... `END: ;` (P0050)
 - Decode float constants before assuming a logic difference (`@F_cdcc4c3e` = 0.2f). (P0050)
+
+## `*_StaticInit` writing a block of statics through one base register (lead-verified, 94% vs ~60%)
+Pattern: `lis rX, lbl_1_bss_NN@ha ; ... addi r30, rX, lbl_1_bss_NN@l ; stw .., 0x10(r30) ; stw .., 0xc(r30) ...`.
+The statics are ONE aggregate defined in the file (not separate `extern`s, not separate statics):
+```cpp
+struct WeaponStatics { object o0; object o1; unsigned long k8; unsigned long kC; unsigned long k10; };
+static WeaponStatics s;     // (a `static void* s[5];` array gives the same code)
+void RS2_Weapon_libs::Weapon_Functions_StaticInit() {
+    s.k10 = 0x7e305fea; s.kC = 0x073001d0; s.k8 = 0x100004cd;
+    s.o1.m_handle = LOA_pt_KeySearchRealAddress(0x84303226, 0);
+    s.o0.m_handle = LOA_pt_KeySearchRealAddress(0x8430322a, 0);
+}
+```
+Remaining known diff: the store to offset 0 uses `s@l(rHi)` instead of `0x0(r30)` (+1 saved reg). Mark
+NONMATCHING if that is all that's left.
+- Copy `SCR_tt_StringID_` field by field (`id`, `id2`); struct assignment emits an `__as__` call the
+  original doesn't have. Same for `vector` differences: compute componentwise when the original has no
+  `__mi__` call. (P0081)
+- Reload `m_vars`/`m_initVars` at each use instead of caching them in locals. (P0081, P0097)
