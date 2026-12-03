@@ -32,6 +32,8 @@ public:
     long Spawner_Get_FirstQuestTierUnlocked();
     long Spawner_GetUseBaseKatana();
     long Spawner_IsAIStreamingEnabled();
+    void Shop_Setup();
+    void Inventory_Setup();
     long Spawner_IsLoadingUnitInGroup(unsigned long g, unsigned long u);
     long Spawner_GetWantedPawnType(long t);
     long Spawner_OnDestroy(ViD_tt_Stock_& stk);
@@ -43,10 +45,45 @@ public:
 
 struct ViD_tt_Stock_ { long w[2]; };
 long Universe_IsActive(SCR* scr, object o);
+void DBG_TraceString_C(SCR* scr, long lvl, const char* str);
+void DBG_TraceInt_C(SCR* scr, long lvl, long v);
+void DBG_TraceKey_C(SCR* scr, long lvl, long k);
 void* SCR_go_GetUniverseInit();
 long OBJ_KeyGet_C(OBJ* o);
+class RS2_Pawn_Player_libs {
+public:
+    void PawnPlr_KatanaActivate(long v);
+};
+long Global_IsLoadingCheckPoint(SCR* scr, object o);
+long Global_IsTransitingMaps(SCR* scr, object o);
+#define INV_IV(off) (*(long*)((char*)m_initVars + (off)))
+#define INV_OBTAIN(id, v) (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(sm))->RS2_ShopManager_RewardObtain((id), (v)))
 
+class RS2_ShopManager_libs {
+public:
+    void RS2_ShopManager_RewardUnLock(long a, long b);
+    void RS2_ShopManager_RewardObtain(long a, long b);
+};
+#define SHOP_UNLOCK(id, v) (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(sm))->RS2_ShopManager_RewardUnLock((id), (v)))
 
+class RS2_RestartPoint_libs {
+public:
+    void RestartPoint_UpdateUniverse();
+};
+OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+void* SCR_go_GetNativeObject(SCR* scr);
+
+// SpawnerPlayer_Public_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Public_StaticInit() {}
+
+// SpawnerPlayer_Public_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Public_Init(SCR* scr) { return 0; }
 
 // Actor_GetValidKey__23RS2_Spawner_Player_libsF6object
 long RS2_Spawner_Player_libs::Actor_GetValidKey(object o) {
@@ -57,17 +94,508 @@ long RS2_Spawner_Player_libs::Actor_GetValidKey(object o) {
     return OBJ_KeyGet_C((OBJ*)m_obj);
 }
 
+// Actor_CheckpointExchange__23RS2_Spawner_Player_libsFPll
+void RS2_Spawner_Player_libs::Actor_CheckpointExchange(long* data, long mode) {
+    SCR2CPP_Context ctx(m_scr);
+    vector v38;
+    vector v2c;
+    vector v20;
+    vector v14;
+    vector v8;
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) != 0) {
+        if (*(long*)((char*)m_initVars + (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) - 1) * 4 + 0xB0) != 0) {
+            OBJ* o = OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_initVars + (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) - 1) * 4 + 0xB0), 0, 0);
+            ((RS2_RestartPoint_libs*)SCR_go_GetNativeObject((SCR*)o))->RestartPoint_UpdateUniverse();
+        }
+        data[0] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) * 12 + 0x13DBC));
+        data[1] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) * 12 + 0x13DC0));
+        data[2] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) * 12 + 0x13DC4));
+        data[3] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) * 12 + 0x13DFC));
+        data[4] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) * 12 + 0x13E00));
+        data[5] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8) * 12 + 0x13E04));
+        v38.x = (float)data[0] / 10000.0f;
+        v38.y = (float)data[1] / 10000.0f;
+        v38.z = (float)data[2] / 10000.0f;
+        OBJ_PosSet_C(m_obj, &v38);
+        v38.x = (float)data[3] / 10000.0f;
+        v38.y = (float)data[4] / 10000.0f;
+        v38.z = (float)data[5] / 10000.0f;
+        if (MTH_VecNullEpsilon_C(&v38) == 0) {
+            OBJ_BankingGet_C(m_obj, &v2c);
+            OBJ_SightSet_C(m_obj, &v38, &v2c);
+        }
+    }
+    if (mode != 0) {
+        v38.x = (float)data[0] / 10000.0f;
+        v38.y = (float)data[1] / 10000.0f;
+        v38.z = (float)data[2] / 10000.0f;
+        OBJ_PosSet_C(m_obj, &v38);
+        v38.x = (float)data[3] / 10000.0f;
+        v38.y = (float)data[4] / 10000.0f;
+        v38.z = (float)data[5] / 10000.0f;
+        OBJ_BankingGet_C(m_obj, &v20);
+        OBJ_SightSet_C(m_obj, &v38, &v20);
+    } else {
+        if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13C98) != 0) {
+            data[0] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + 0x13C9C));
+            data[1] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + 0x13CA0));
+            data[2] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + 0x13CA4));
+            data[3] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + 0x13CA8));
+            data[4] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + 0x13CAC));
+            data[5] = (long)(10000.0f * *(float*)((char*)SCR_go_GetUniverseInit() + 0x13CB0));
+        } else {
+            OBJ_PosGet_C(m_obj, &v14);
+            v38 = v14;
+            data[0] = (long)(10000.0f * v38.x);
+            data[1] = (long)(10000.0f * v38.y);
+            data[2] = (long)(10000.0f * v38.z);
+            OBJ_SightGet_C(m_obj, &v8);
+            v38 = v8;
+            data[3] = (long)(10000.0f * v38.x);
+            data[4] = (long)(10000.0f * v38.y);
+            data[5] = (long)(10000.0f * v38.z);
+        }
+        *(long*)((char*)SCR_go_GetUniverseInit() + 0x13C98) = 0;
+    }
+}
+
 // Actor_CheckpointPersistancy__23RS2_Spawner_Player_libsFv
 long RS2_Spawner_Player_libs::Actor_CheckpointPersistancy() {
     SCR2CPP_Context ctx(m_scr);
     return 6;
 }
 
+// SpawnerPlayer_Checkpoints_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_StaticInit() {}
 
+// SpawnerPlayer_Checkpoints_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_Init(SCR* scr) { return 0; }
 
+// NONMATCHING: 99% loop counter register (r6/r7) allocation differs
+// Spawner_IsLoadingUnitInGroup__23RS2_Spawner_Player_libsFUlUl
+long RS2_Spawner_Player_libs::Spawner_IsLoadingUnitInGroup(unsigned long g, unsigned long u) {
+    SCR2CPP_Context ctx(m_scr);
+    if (g == u) {
+        return 1;
+    }
+    for (int i = 0; i < 3; i++) {
+        char* base = (char*)m_initVars + i * 0x10;
+        if (u == *(unsigned long*)(base + 0x3D4)) {
+            for (int j = 0; j < 3; j++) {
+                if (g == *(unsigned long*)(base + 0x3D8 + j * 4)) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
 
+// Spawner_GetWantedPawnType__23RS2_Spawner_Player_libsFl
+long RS2_Spawner_Player_libs::Spawner_GetWantedPawnType(long t) {
+    SCR2CPP_Context ctx(m_scr);
+    return t;
+}
 
+// NONMATCHING: 79% register allocation of the search loop and the mask/shift locals differs from the original
+// Spawner_SetupMasksForGroup__23RS2_Spawner_Player_libsFUll
+long RS2_Spawner_Player_libs::Spawner_SetupMasksForGroup(unsigned long g, long n) {
+    SCR2CPP_Context ctx(m_scr);
+    const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !\n\000\000[Streaming] No Valid AI to Stream when loading group '\000\000' FightSituations will not work!\n";
+    char* iv = (char*)m_initVars;
+    long idx = -1;
+    int found = 0;
+    long mask = 0;
+    int shift = 0;
+    if (*(long*)(iv + 0x108) == 0 || *(long*)(iv + 0x5E4) == 0) {
+        return -1;
+    }
+    for (int i = 0; i < 4; i++) {
+        if (n == *(long*)(iv + 0x5E8 + i * 0x194)) {
+            idx = i;
+            break;
+        }
+    }
+    if (idx == -1) {
+        DBG_TraceString_C(m_scr, 5, sb + 0x0);
+        DBG_TraceInt_C(m_scr, 5, n);
+        DBG_TraceString_C(m_scr, 5, sb + 0x3C);
+        return 0;
+    }
+    char* base = iv + idx * 0x194;
+    for (int j = 0; j < 20; j++) {
+        if (g == *(unsigned long*)(base + 0x5EC + j * 0x14)) {
+            for (int k = 0; k < 4; k++) {
+                long w = Spawner_GetWantedPawnType(*(long*)(base + j * 0x14 + 0x5F0 + k * 4));
+                if (w != 0) {
+                    mask |= w << shift;
+                    shift += 8;
+                    found = 1;
+                }
+            }
+            break;
+        }
+    }
+    if (found == 0) {
+        DBG_TraceString_C(m_scr, 5, sb + 0x60);
+        DBG_TraceKey_C(m_scr, 5, g);
+        DBG_TraceString_C(m_scr, 5, sb + 0x98);
+    }
+    return mask;
+}
 
+// Spawner_OnDestroy__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
+long RS2_Spawner_Player_libs::Spawner_OnDestroy(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13E68) = 0;
+    return 0;
+}
+
+// Spawner_SetupMasks__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
+long RS2_Spawner_Player_libs::Spawner_SetupMasks(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    stk.w[1] = Spawner_SetupMasksForGroup(stk.w[0], *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74));
+    return 0;
+}
+
+// TRIGGER_Spawner_OnDestroy__23RS2_Spawner_Player_libsFPvR13ViD_tt_Stock_
+long RS2_Spawner_Player_libs::TRIGGER_Spawner_OnDestroy(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_Spawner_Player_libs*)self)->Spawner_OnDestroy(stk);
+}
+
+// TRIGGER_Spawner_SetupMasks__23RS2_Spawner_Player_libsFPvR13ViD_tt_Stock_
+long RS2_Spawner_Player_libs::TRIGGER_Spawner_SetupMasks(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_Spawner_Player_libs*)self)->Spawner_SetupMasks(stk);
+}
+
+// SpawnerPlayer_Functions_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Functions_StaticInit() {}
+
+// SpawnerPlayer_Functions_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Functions_Init(SCR* scr) { return 0; }
+
+// Spawner_IsAIStreamingEnabled__23RS2_Spawner_Player_libsFv
+long RS2_Spawner_Player_libs::Spawner_IsAIStreamingEnabled() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x108);
+}
+
+// NONMATCHING: 99.5% register assignment of the last counter loop and the pawn pointer differs
+// Inventory_Setup__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::Inventory_Setup() {
+    SCR2CPP_Context ctx(m_scr);
+    SCR* sm = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E98);
+    void* pawn = *(void**)((char*)SCR_go_GetUniverseInit() + 0x13E6C);
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E68) != 0) {
+        if (!Global_IsLoadingCheckPoint(m_scr, *(object*)&m_obj)) {
+            if (!Global_IsTransitingMaps(m_scr, *(object*)&m_obj)) {
+                if (INV_IV(0xD18) != 0) {
+                    INV_OBTAIN(1, 0);
+                    if (INV_IV(0xD1C) >= 1) {
+                        INV_OBTAIN(1, 1);
+                        INV_OBTAIN(1, 3);
+                        INV_OBTAIN(1, 5);
+                    }
+                    if (INV_IV(0xD1C) >= 2) {
+                        INV_OBTAIN(1, 2);
+                        INV_OBTAIN(1, 4);
+                        INV_OBTAIN(1, 6);
+                    }
+                    if (INV_IV(0xD1C) >= 3) {
+                        INV_OBTAIN(1, 7);
+                    }
+                    INV_OBTAIN(5, 0);
+                    INV_OBTAIN(5, 0);
+                    INV_OBTAIN(5, 0);
+                }
+                if (INV_IV(0xD24) != 0) {
+                    INV_OBTAIN(2, 0);
+                    if (INV_IV(0xD28) >= 1) {
+                        INV_OBTAIN(2, 1);
+                        INV_OBTAIN(2, 3);
+                        INV_OBTAIN(2, 5);
+                    }
+                    if (INV_IV(0xD28) >= 2) {
+                        INV_OBTAIN(2, 2);
+                        INV_OBTAIN(2, 4);
+                        INV_OBTAIN(2, 6);
+                    }
+                    if (INV_IV(0xD28) >= 3) {
+                        INV_OBTAIN(2, 7);
+                    }
+                    INV_OBTAIN(6, 0);
+                    INV_OBTAIN(6, 0);
+                    INV_OBTAIN(6, 0);
+                }
+                if (INV_IV(0xD30) != 0) {
+                    INV_OBTAIN(3, 0);
+                    if (INV_IV(0xD34) >= 1) {
+                        INV_OBTAIN(3, 1);
+                        INV_OBTAIN(3, 3);
+                        INV_OBTAIN(3, 5);
+                    }
+                    if (INV_IV(0xD34) >= 2) {
+                        INV_OBTAIN(3, 2);
+                        INV_OBTAIN(3, 4);
+                        INV_OBTAIN(3, 6);
+                    }
+                    if (INV_IV(0xD34) >= 3) {
+                        INV_OBTAIN(3, 7);
+                    }
+                    INV_OBTAIN(7, 0);
+                    INV_OBTAIN(7, 0);
+                    INV_OBTAIN(7, 0);
+                }
+                if (INV_IV(0xD3C) != 0) {
+                    INV_OBTAIN(4, 0);
+                    if (INV_IV(0xD40) >= 1) {
+                        INV_OBTAIN(4, 1);
+                        INV_OBTAIN(4, 3);
+                        INV_OBTAIN(4, 5);
+                    }
+                    if (INV_IV(0xD40) >= 2) {
+                        INV_OBTAIN(4, 2);
+                        INV_OBTAIN(4, 4);
+                        INV_OBTAIN(4, 6);
+                    }
+                    if (INV_IV(0xD40) >= 3) {
+                        INV_OBTAIN(4, 7);
+                    }
+                    INV_OBTAIN(8, 0);
+                    INV_OBTAIN(8, 0);
+                    INV_OBTAIN(8, 0);
+                }
+                long b1;
+                for (long i = 0; i < (b1 = INV_IV(0xD20)); i++) {
+                    INV_OBTAIN(5, b1);
+                }
+                long i2 = 0;
+                long b2;
+                for (; i2 < (b2 = INV_IV(0xD2C)); i2++) {
+                    INV_OBTAIN(6, b2);
+                }
+                long i3 = 0;
+                long b3;
+                for (; i3 < (b3 = INV_IV(0xD38)); i3++) {
+                    INV_OBTAIN(7, b3);
+                }
+                long i4 = 0;
+                long b4;
+                for (; i4 < (b4 = INV_IV(0xD44)); i4++) {
+                    INV_OBTAIN(8, b4);
+                }
+                if ((unsigned long)(INV_IV(0xD48) - 1) <= 1) {
+                    INV_OBTAIN(0x11, 0);
+                }
+                if (INV_IV(0xD48) == 2) {
+                    INV_OBTAIN(0x11, 3);
+                }
+                if ((unsigned long)(INV_IV(0xD4C) - 1) <= 1) {
+                    INV_OBTAIN(0x11, 1);
+                }
+                if (INV_IV(0xD4C) == 2) {
+                    INV_OBTAIN(0x11, 4);
+                }
+                if ((unsigned long)(INV_IV(0xD50) - 1) <= 1) {
+                    INV_OBTAIN(0x11, 2);
+                }
+                if (INV_IV(0xD50) == 2) {
+                    INV_OBTAIN(0x11, 5);
+                }
+                if (INV_IV(0xD54) != 0) {
+                    INV_OBTAIN(0x15, 0);
+                }
+                if (INV_IV(0xD58) != 0) {
+                    INV_OBTAIN(0x14, 0);
+                }
+                if (INV_IV(0xD5C) != 0) {
+                    INV_OBTAIN(0x13, 0);
+                }
+                if (INV_IV(0xD60) != 0) {
+                    INV_OBTAIN(0x12, 0);
+                }
+                long i5 = 0;
+                long b5;
+                for (; i5 < (b5 = INV_IV(0xD64)); i5++) {
+                    INV_OBTAIN(0xF, 0);
+                }
+                long i6 = 0;
+                long b6;
+                for (; i6 < (b6 = INV_IV(0xD68)); i6++) {
+                    INV_OBTAIN(0x10, i6);
+                }
+                ((RS2_Pawn_Player_libs*)pawn)->PawnPlr_KatanaActivate(INV_IV(0xCC8));
+                long i7 = 0;
+                long b7;
+                for (; i7 < (b7 = INV_IV(0xCCC)); i7++) {
+                    INV_OBTAIN(9, b7);
+                }
+                if (INV_IV(0xCD0) != 0) {
+                    if (INV_IV(0xCD4) > 0) {
+                        INV_OBTAIN(0xA, 0);
+                    }
+                    INV_OBTAIN(0xA, INV_IV(0xCD4));
+                }
+                if (INV_IV(0xCD8) != 0) {
+                    if (INV_IV(0xCDC) > 0) {
+                        INV_OBTAIN(0xB, 0);
+                    }
+                    INV_OBTAIN(0xB, INV_IV(0xCDC));
+                }
+                if (INV_IV(0xCE0) != 0) {
+                    if (INV_IV(0xCE4) > 0) {
+                        INV_OBTAIN(0xC, 0);
+                    }
+                    INV_OBTAIN(0xC, INV_IV(0xCE4));
+                }
+                if (INV_IV(0xCE8) != 0) {
+                    if (INV_IV(0xCEC) > 0) {
+                        INV_OBTAIN(0xD, 0);
+                    }
+                    INV_OBTAIN(0xD, INV_IV(0xCEC));
+                }
+                if (INV_IV(0xCF0) != 0) {
+                    if (INV_IV(0xCF4) > 0) {
+                        INV_OBTAIN(0xE, 0);
+                    }
+                    INV_OBTAIN(0xE, INV_IV(0xCF4));
+                }
+                if (INV_IV(0xCF8) != 0) {
+                    INV_OBTAIN(0x16, 0);
+                }
+                if (INV_IV(0xCFC) != 0) {
+                    INV_OBTAIN(0x17, 0);
+                }
+                if (INV_IV(0xD00) != 0) {
+                    INV_OBTAIN(0x18, 0);
+                }
+                if (INV_IV(0xD04) != 0) {
+                    INV_OBTAIN(0x19, 0);
+                }
+                if (INV_IV(0xD08) != 0) {
+                    INV_OBTAIN(0x1A, 0);
+                }
+                if (INV_IV(0xD10) != 0) {
+                    INV_OBTAIN(0x1C, 0);
+                }
+                if (INV_IV(0xD0C) != 0) {
+                    INV_OBTAIN(0x1B, 0);
+                }
+                if (INV_IV(0xD14) != 0) {
+                    INV_OBTAIN(0x1D, 0);
+                }
+            }
+        }
+    }
+}
+
+// NONMATCHING: 98.8% register allocation of the loop counter and bound locals differs
+// Shop_Setup__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::Shop_Setup() {
+    SCR2CPP_Context ctx(m_scr);
+    long bound;
+    char* iv2;
+    long i;
+    SCR* sm = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E98);
+    if (*(long*)((char*)m_initVars + 0xC70) != 0) {
+        SHOP_UNLOCK(1, 0);
+        SHOP_UNLOCK(1, *(long*)((char*)m_initVars + 0xC74));
+    }
+    if (*(long*)((char*)m_initVars + 0xC7C) != 0) {
+        SHOP_UNLOCK(2, 0);
+        SHOP_UNLOCK(2, *(long*)((char*)m_initVars + 0xC80));
+    }
+    if (*(long*)((char*)m_initVars + 0xC88) != 0) {
+        SHOP_UNLOCK(3, 0);
+        SHOP_UNLOCK(3, *(long*)((char*)m_initVars + 0xC8C));
+    }
+    if (*(long*)((char*)m_initVars + 0xC94) != 0) {
+        SHOP_UNLOCK(4, 0);
+        SHOP_UNLOCK(4, *(long*)((char*)m_initVars + 0xC98));
+    }
+    for (i = 0; i < *(long*)((char*)m_initVars + 0xC78); i++) {
+        SHOP_UNLOCK(5, 0);
+    }
+    for (i = 0; i < *(long*)((char*)m_initVars + 0xC84); i++) {
+        SHOP_UNLOCK(6, 0);
+    }
+    for (i = 0; i < *(long*)((char*)m_initVars + 0xC90); i++) {
+        SHOP_UNLOCK(7, 0);
+    }
+    for (i = 0; i < *(long*)((char*)m_initVars + 0xC9C); i++) {
+        SHOP_UNLOCK(8, 0);
+    }
+    if ((unsigned long)(*(long*)((char*)m_initVars + 0xCA0) - 1) <= 1) {
+        SHOP_UNLOCK(0x11, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xCA0) == 2) {
+        SHOP_UNLOCK(0x11, 3);
+    }
+    if ((unsigned long)(*(long*)((char*)m_initVars + 0xCA4) - 1) <= 1) {
+        SHOP_UNLOCK(0x11, 1);
+    }
+    if (*(long*)((char*)m_initVars + 0xCA4) == 2) {
+        SHOP_UNLOCK(0x11, 4);
+    }
+    if ((unsigned long)(*(long*)((char*)m_initVars + 0xCA8) - 1) <= 1) {
+        SHOP_UNLOCK(0x11, 2);
+    }
+    if (*(long*)((char*)m_initVars + 0xCA8) == 2) {
+        SHOP_UNLOCK(0x11, 5);
+    }
+    if (*(long*)((char*)m_initVars + 0xCAC) != 0) {
+        SHOP_UNLOCK(0x15, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xCB0) != 0) {
+        SHOP_UNLOCK(0x14, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xCB4) != 0) {
+        SHOP_UNLOCK(0x13, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xCB8) != 0) {
+        SHOP_UNLOCK(0x12, 0);
+    }
+    for (i = 0; i < *(long*)((char*)m_initVars + 0xCBC); i++) {
+        SHOP_UNLOCK(0xF, 0);
+    }
+    for (i = 0; i < *(long*)((char*)m_initVars + 0xCC0); i++) {
+        SHOP_UNLOCK(0x10, i);
+    }
+    iv2 = (char*)m_initVars;
+    bound = *(long*)(iv2 + 0xC38);
+    for (i = 0; i < bound; i++) {
+        SHOP_UNLOCK(9, bound);
+    }
+    SHOP_UNLOCK(0xA, *(long*)(iv2 + 0xC3C));
+    SHOP_UNLOCK(0xB, *(long*)((char*)m_initVars + 0xC40));
+    SHOP_UNLOCK(0xC, *(long*)((char*)m_initVars + 0xC44));
+    SHOP_UNLOCK(0xD, *(long*)((char*)m_initVars + 0xC48));
+    SHOP_UNLOCK(0xE, *(long*)((char*)m_initVars + 0xC4C));
+    if (*(long*)((char*)m_initVars + 0xC50) != 0) {
+        SHOP_UNLOCK(0x16, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC54) != 0) {
+        SHOP_UNLOCK(0x17, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC58) != 0) {
+        SHOP_UNLOCK(0x18, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC5C) != 0) {
+        SHOP_UNLOCK(0x19, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC60) != 0) {
+        SHOP_UNLOCK(0x1A, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC68) != 0) {
+        SHOP_UNLOCK(0x1C, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC64) != 0) {
+        SHOP_UNLOCK(0x1B, 0);
+    }
+    if (*(long*)((char*)m_initVars + 0xC6C) != 0) {
+        SHOP_UNLOCK(0x1D, 0);
+    }
+}
 
 // Spawner_GetMoney__23RS2_Spawner_Player_libsFv
 long RS2_Spawner_Player_libs::Spawner_GetMoney() {
@@ -93,72 +621,23 @@ long RS2_Spawner_Player_libs::Spawner_GetCurrentMapKey() {
     return *(long*)((char*)m_initVars + 0x10C);
 }
 
-// Spawner_GetUseBaseKatana__23RS2_Spawner_Player_libsFv
-long RS2_Spawner_Player_libs::Spawner_GetUseBaseKatana() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x3C4);
-}
-
 // Spawner_Get_FirstQuestTierUnlocked__23RS2_Spawner_Player_libsFv
 long RS2_Spawner_Player_libs::Spawner_Get_FirstQuestTierUnlocked() {
     SCR2CPP_Context ctx(m_scr);
     return *(long*)((char*)m_initVars + 0x3C0);
 }
 
-// Spawner_IsAIStreamingEnabled__23RS2_Spawner_Player_libsFv
-long RS2_Spawner_Player_libs::Spawner_IsAIStreamingEnabled() {
+// Spawner_GetUseBaseKatana__23RS2_Spawner_Player_libsFv
+long RS2_Spawner_Player_libs::Spawner_GetUseBaseKatana() {
     SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x108);
+    return *(long*)((char*)m_initVars + 0x3C4);
 }
 
-// Spawner_GetWantedPawnType__23RS2_Spawner_Player_libsFl
-long RS2_Spawner_Player_libs::Spawner_GetWantedPawnType(long t) {
-    SCR2CPP_Context ctx(m_scr);
-    return t;
-}
+// SpawnerPlayer_Accessors_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_StaticInit() {}
 
-// Spawner_OnDestroy__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
-long RS2_Spawner_Player_libs::Spawner_OnDestroy(ViD_tt_Stock_& stk) {
-    SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13E68) = 0;
-    return 0;
-}
-
-// TRIGGER_Spawner_OnDestroy__23RS2_Spawner_Player_libsFPvR13ViD_tt_Stock_
-long RS2_Spawner_Player_libs::TRIGGER_Spawner_OnDestroy(void* self, ViD_tt_Stock_& stk) {
-    return ((RS2_Spawner_Player_libs*)self)->Spawner_OnDestroy(stk);
-}
-
-// Spawner_SetupMasks__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
-long RS2_Spawner_Player_libs::Spawner_SetupMasks(ViD_tt_Stock_& stk) {
-    SCR2CPP_Context ctx(m_scr);
-    stk.w[1] = Spawner_SetupMasksForGroup(stk.w[0], *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74));
-    return 0;
-}
-
-// TRIGGER_Spawner_SetupMasks__23RS2_Spawner_Player_libsFPvR13ViD_tt_Stock_
-long RS2_Spawner_Player_libs::TRIGGER_Spawner_SetupMasks(void* self, ViD_tt_Stock_& stk) {
-    return ((RS2_Spawner_Player_libs*)self)->Spawner_SetupMasks(stk);
-}
-
-// Spawner_IsLoadingUnitInGroup__23RS2_Spawner_Player_libsFUlUl
-long RS2_Spawner_Player_libs::Spawner_IsLoadingUnitInGroup(unsigned long g, unsigned long u) {
-    SCR2CPP_Context ctx(m_scr);
-    if (g == u) {
-        return 1;
-    }
-    for (int i = 0; i < 3; i++) {
-        char* base = (char*)m_initVars + i * 0x10;
-        if (u == *(unsigned long*)(base + 0x3D4)) {
-            for (int j = 0; j < 3; j++) {
-                if (g == *(unsigned long*)(base + 0x3D8 + j * 4)) {
-                    return 1;
-                }
-            }
-        }
-    }
-    return 0;
-}
+// SpawnerPlayer_Accessors_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_Init(SCR* scr) { return 0; }
 
 // __ct__23RS2_Spawner_Player_libsFP3SCR
 RS2_Spawner_Player_libs::RS2_Spawner_Player_libs(SCR* scr) {
@@ -189,20 +668,3 @@ void RS2_Spawner_Player_libs::Init(SCR* scr) {
     m_fnInit = (void*)SpawnerPlayer_Functions_Init(scr);
     m_accInit = (void*)SpawnerPlayer_Accessors_Init(scr);
 }
-
-// SpawnerPlayer_Public_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Public_StaticInit() {}
-// SpawnerPlayer_Public_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Public_Init(SCR* scr) { return 0; }
-// SpawnerPlayer_Checkpoints_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_StaticInit() {}
-// SpawnerPlayer_Checkpoints_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_Init(SCR* scr) { return 0; }
-// SpawnerPlayer_Functions_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Functions_StaticInit() {}
-// SpawnerPlayer_Functions_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Functions_Init(SCR* scr) { return 0; }
-// SpawnerPlayer_Accessors_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_StaticInit() {}
-// SpawnerPlayer_Accessors_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_Init(SCR* scr) { return 0; }

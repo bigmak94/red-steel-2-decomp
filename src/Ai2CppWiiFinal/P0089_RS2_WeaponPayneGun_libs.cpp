@@ -237,6 +237,7 @@ void RS2_WeaponPayneGun_libs::Weapon_Play_Sound(long snd) {
     }
 }
 
+// NONMATCHING: 94% stack-slot and register allocation differs (p1/p2 live ranges, loop temporaries)
 void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n) {
     SCR2CPP_Context ctx(m_scr);
     vector a98;
@@ -295,8 +296,7 @@ void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n
         vector t2c = d4 + t20;
         ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4 = t2c;
     }
-    RS2_GunTrailManager_libs* gt = (RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac));
-    gt->GunTrailManager_AddTrail(d4, ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4, 360.0f);
+    ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(d4, ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4, 360.0f);
 }
 
 RS2_WeaponPayneGun_libs::RS2_WeaponPayneGun_libs(SCR* scr) : RS2_Weapon(scr) {

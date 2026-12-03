@@ -25,15 +25,15 @@ python tools/classgen.py <ClassName>               # GENERATED class declaration
 String literals: when the asm loads `lbl_1_rodata_XXX` (or `lbl_1_data_XXX`) and passes it as a
 `char*`, run `python tools/fmatch.py data lbl_1_rodata_XXX` and write the exact string as a normal
 C string literal `"..."`. `check` compares the bytes, so the real text is required for 100%.
+Copy the text between the quotes of `.string "..."` VERBATIM into your C literal: the escape
+syntax is the same as in C (`\\` is one backslash, `\n` a newline). Do not add or remove backslashes.
 Never use a placeholder string or an `extern` label for a literal.
-
-```
-```
 
 `check` prints `[OK]` for a 100% byte match, otherwise a percentage plus a side-by-side diff:
 `TARGET (original) | YOURS`. Markers: `R` replaced, `+`/`-` inserted/deleted, `A` argument
-differs, `O` opcode differs. Lines like `lis r3, @F_0000803f@ha | lis r3, @37@ha` (only the
-name of a float constant differs) are NOT real differences; ignore them.
+differs, `O` opcode differs. Lines like `lis r3, @F_0000803f@ha | lis r3, @37@ha` where only the
+constant's NAME differs are fine: `check` compares the constant/string bytes and gives [OK] when they
+are equal. If such a line keeps a function below 100%, the VALUE differs (wrong float or wrong text).
 
 Compiler and flags are fixed in `tools/fmatch_flags.json`. **Never change them** and never
 pass `--cc` or `--flags`. If you think the compiler is wrong, say so in your report.

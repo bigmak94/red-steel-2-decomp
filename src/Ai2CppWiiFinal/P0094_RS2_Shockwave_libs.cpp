@@ -65,7 +65,7 @@ struct S_DamageContext {
 
 // Shockwave model state (m_initVars block)
 struct RS2_Shockwave_InitVars {
-    char pad0[0xC];
+    vector v0;         // 0x00
     long started;      // 0x0C
     float t10;         // 0x10
     float t14;         // 0x14
@@ -77,7 +77,7 @@ struct RS2_Shockwave_InitVars {
     S_DamageContext dmg; // 0x44
     object b8;         // 0xB8
     long npc[6];       // 0xBC
-    void* anim;        // 0xD4
+    long anim;         // 0xD4 (MATANIM instance / sfx id)
     long d8;           // 0xD8
     float scale;       // 0xDC
     long objMe;        // 0xE0
@@ -126,6 +126,8 @@ public:
 
 
 #define IV ((RS2_Shockwave_InitVars*)m_initVars)
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 #define UNIV(off) (*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
 
 long RS2_Shockwave_libs::Shockwave_LastInit(ViD_tt_Stock_& stk) {
@@ -138,14 +140,14 @@ long RS2_Shockwave_libs::Shockwave_LastInit(ViD_tt_Stock_& stk) {
         OBJ_HieSetFather_C(b, (OBJ*)SCR_ObjMe_C());
         vector pos;
         OBJ_PosGet_C(m_obj, &pos);
-        OBJ_PosSet_C(b, &pos);
+        OBJ_PosSet_C((OBJ*)IV->b8.m_handle, &pos);
         vector sight;
-        OBJ_BankingGet_C(m_obj, &sight);
         vector bank;
-        OBJ_SightGet_C(m_obj, &bank);
-        OBJ_SightSet_C(b, &bank, &sight);
-        OBJ_ControlRenderSet_C(b, 0);
-        IV->anim = MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C(b, 3, 0), 0);
+        OBJ_BankingGet_C(m_obj, &bank);
+        OBJ_SightGet_C(m_obj, &sight);
+        OBJ_SightSet_C((OBJ*)IV->b8.m_handle, &sight, &bank);
+        OBJ_ControlRenderSet_C((OBJ*)IV->b8.m_handle, 0);
+        IV->anim = (long)MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C((OBJ*)IV->b8.m_handle, 3, 0), 0);
     }
     IV->mdf = OBJ_MDFGet_C(m_obj, 0x15, 0);
     MDF_ControlApplySet_C((MDF*)IV->mdf, 0);
@@ -153,6 +155,7 @@ long RS2_Shockwave_libs::Shockwave_LastInit(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+// NONMATCHING: 99.7% stack slots of sight/spd swapped (declaration order)
 void RS2_Shockwave_libs::Shockwave_ResetDyn() {
     SCR2CPP_Context ctx(m_scr);
     MDF_Reinit_C((MDF*)IV->mdf);
@@ -165,10 +168,11 @@ void RS2_Shockwave_libs::Shockwave_ResetDyn() {
     DYN_CrossableSet_C((DYN*)IV->mdf, 1, 0);
 }
 
+// NONMATCHING: 99.1% loop register allocation (m_initVars reloaded in the loop)
 long RS2_Shockwave_libs::Shockwave_CheckNewNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < IV->count; i++) {
-        if (IV->npc[i] == (long)o.m_handle) {
+        if ((unsigned long)IV->npc[i] == (unsigned long)o.m_handle) {
             return 0;
         }
     }
@@ -181,12 +185,15 @@ void RS2_Shockwave_libs::Shockwave_RegisterNPC(object o) {
     IV->count = IV->count + 1;
 }
 
+// NONMATCHING: 93.5% extra vector temp and stack layout around the position diff
 long RS2_Shockwave_libs::Shockwave_CheckPosNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
+    vector d2;
+    vector d;
     vector p;
     OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-    vector d = p - IV->v20;
-    vector d2 = d;
+    d = p - IV->v20;
+    d2 = d;
     vector up(0.0f, 0.0f, 1.0f);
     MTH_FloatAbs_C(MTH_VecAngle_C(&IV->v2c, &d2, &up));
     float n = MTH_VecNorm_C(&d2);
@@ -206,4 +213,193 @@ void RS2_Shockwave_libs::Shockwave_NotifyEnemyManagerStart() {
 
 void RS2_Shockwave_libs::Shockwave_NotifyEnemyManagerEnd() {
     SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_Shockwave_libs::Shockwave_End() {
+    SCR2CPP_Context ctx(m_scr);
+    {
+        SCR2CPP_Context ctx2(m_scr);
+    }
+    if (IV->started != 0) {
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Stop(ObjMe(), IV->anim);
+        IV->anim = -1;
+    }
+    MDF_ControlApplySet_C((MDF*)IV->mdf, 0);
+}
+
+long RS2_Shockwave_libs::TRIGGER_Shockwave_LastInit(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_Shockwave_libs*)self)->Shockwave_LastInit(stk);
+}
+
+RS2_Shockwave_libs::RS2_Shockwave_libs(SCR* scr) {
+    Damage_LIB::Init(scr);
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    m_Shockwave_Functions_Init_18 = Shockwave_Functions_Init(scr);
+    m_Shockwave_Public_Init_1c = Shockwave_Public_Init(scr);
+}
+
+RS2_Shockwave_libs::~RS2_Shockwave_libs() {}
+
+void RS2_Shockwave_libs::StaticInit() {
+    Shockwave_Functions_StaticInit();
+    Shockwave_Public_StaticInit();
+}
+
+void RS2_Shockwave_libs::Init(SCR* scr) {
+    m_Shockwave_Functions_Init_18 = Shockwave_Functions_Init(scr);
+    m_Shockwave_Public_Init_1c = Shockwave_Public_Init(scr);
+}
+
+// NONMATCHING: 99.1% scheduling of stores and register order
+void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b, vector c, object d) {
+    SCR2CPP_Context sc(m_scr);
+    IV->v20 = a;
+    IV->v2c = b;
+    IV->v38 = c;
+    RS2_Shockwave_InitVars* iv = IV;
+    iv->dmg.w[0] = ctx.w[0];
+    iv->dmg.w[1] = ctx.w[1];
+    iv->dmg.w[2] = ctx.w[2];
+    iv->dmg.w[3] = ctx.w[3];
+    iv->dmg.w[4] = ctx.w[4];
+    iv->dmg.w[5] = ctx.w[5];
+    iv->dmg.w[6] = ctx.w[6];
+    iv->dmg.w[7] = ctx.w[7];
+    iv->dmg.w[8] = ctx.w[8];
+    iv->dmg.w[9] = ctx.w[9];
+    iv->dmg.w[10] = ctx.w[10];
+    iv->dmg.w[11] = ctx.w[11];
+    iv->dmg.f[0] = ctx.f[0];
+    iv->dmg.f[1] = ctx.f[1];
+    iv->dmg.f[2] = ctx.f[2];
+    iv->dmg.f[3] = ctx.f[3];
+    iv->dmg.v0 = ctx.v0;
+    iv->dmg.v1 = ctx.v1;
+    iv->dmg.v2 = ctx.v2;
+    iv->dmg.g = ctx.g;
+    iv->dmg.h0 = ctx.h0;
+    iv->dmg.h1 = ctx.h1;
+    iv->dmg.res = ctx.res;
+    IV->e8 = d;
+    IV->t10 = 10.0f;
+    IV->t14 = 30.0f;
+    IV->scale = 1.0f;
+    if (IV->started == 0) {
+        OBJ_ControlRenderSet_C((OBJ*)IV->b8.m_handle, 0);
+        vector mx(0.25f, 0.0f, 0.25f);
+        vector mn(-0.25f, -15.0f, -0.25f);
+        ZDE_SetMinMax_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), &mn, &mx);
+        OBJ_ScaleSet_C((OBJ*)IV->b8.m_handle, IV->scale, IV->scale, IV->scale);
+        MATANIM_SUBTEX_SetInt_C(IV->anim, 0, 0, 1, -1);
+        MATANIM_SUBTEX_SetInt_C(IV->anim, 0, 1, 1, -1);
+        MATANIM_SUBTEX_SetInt_C(IV->anim, 0, 2, 1, -1);
+    }
+    IV->t18 = 0.0f;
+    IV->count = 0;
+    IV->e4 = 0.0f;
+    IV->d8 = 0;
+    IV->objMe = 0;
+    OBJ_PosSetCut_C(m_obj, &a);
+    OBJ_SightSet_C(m_obj, &IV->v2c, &IV->v38);
+    for (long i = 0; i < 6; i++) {
+        IV->npc[i] = 0;
+    }
+}
+
+// NONMATCHING: 47.2% control flow and FX_Launch argument blocks not reconstructed
+void RS2_Shockwave_libs::Shockwave_CheckSightAndDust() {
+    SCR2CPP_Context ctx(m_scr);
+    vector sight;
+    OBJ_SightGet_C(m_obj, &sight);
+    if (IV->started != 0) {
+        return;
+    }
+    if (MTH_FloatAbs_C(sight.z) >= 0.2f) {
+        return;
+    }
+    vector bank;
+    if (IV->scale == 1.0f) {
+        vector zero(0.0f, 0.0f, 0.0f);
+        bank = zero;
+    }
+    OBJ_BankingGet_C(m_obj, &bank);
+    vector pos;
+    OBJ_PosGet_C(m_obj, &pos);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+        ObjMe(), 0x4000a, ObjFromHandle(0), -1, ObjMe(), pos, sight, bank, bank, 1, 1.0f, 1.0f, 0);
+}
+
+// NONMATCHING: 84.5% stack layout and vector temporaries
+void RS2_Shockwave_libs::Shockwave_PlayHit() {
+    SCR2CPP_Context ctx(m_scr);
+    if (IV->objMe == 0) {
+        IV->objMe = SCR_ObjMe_C();
+        vector p;
+        OBJ_PosGet_C(m_obj, &p);
+        IV->v0 = p;
+    } else {
+        vector sight;
+        OBJ_SightGet_C(m_obj, &sight);
+        vector half(sight.x * 0.5f, sight.y * 0.5f, sight.z * 0.5f);
+        vector up(0.0f, 0.0f, 1.6f);
+        vector pos;
+        OBJ_PosGet_C((OBJ*)IV->objMe, &pos);
+        vector q(pos.x + up.x, pos.y + up.y, pos.z + up.z);
+        IV->v0 = q - half;
+    }
+    vector zero(0.0f, 0.0f, 0.0f);
+    vector bank;
+    OBJ_BankingGet_C(m_obj, &bank);
+    vector sight2;
+    OBJ_SightGet_C(m_obj, &sight2);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+        ObjMe(), 0x30000, ObjFromHandle(0), -1, ObjMe(), zero, sight2, bank, IV->v0, 0, 0.0f, 1.0f, 0);
+}
+
+// NONMATCHING: 67.4% vector copy temporaries and frame layout
+void RS2_Shockwave_libs::Shockwave_Launch() {
+    SCR2CPP_Context ctx(m_scr);
+    Shockwave_CheckSightAndDust();
+    Shockwave_NotifyEnemyManagerStart();
+    Shockwave_ResetDyn();
+    MDF_ControlApplySet_C((MDF*)IV->mdf, 1);
+    OBJ_ControlApplySet_C(m_obj, 1);
+    if (IV->started != 0) {
+        vector a = IV->v0;
+        vector b;
+        OBJ_BankingGet_C(m_obj, &b);
+        vector c = b;
+        vector d;
+        OBJ_SightGet_C(m_obj, &d);
+        vector e = d;
+        vector f;
+        OBJ_PosGet_C(m_obj, &f);
+        vector g = f;
+        IV->anim = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+            ObjMe(), 0, ObjFromHandle(IV->started), -1, ObjMe(), g, e, c, a, 0, 0.0f, 1.0f, 0);
+    } else {
+        OBJ_ControlRenderSet_C((OBJ*)IV->b8.m_handle, 1);
+    }
+    SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_368);
+    MDF_ControlApplySet_C((MDF*)m_scr, 1);
+}
+
+void RS2_Shockwave_libs::Shockwave_Functions_StaticInit() {
+    lbl_1_bss_36C = LOA_pt_KeySearchRealAddress(0x3c301c55, 0);
+    lbl_1_bss_368 = LOA_pt_KeySearchRealAddress(0x1a301413, 0);
+}
+
+void* RS2_Shockwave_libs::Shockwave_Functions_Init(SCR* scr) {
+    return 0;
+}
+
+void RS2_Shockwave_libs::Shockwave_Public_StaticInit() {
+}
+
+void* RS2_Shockwave_libs::Shockwave_Public_Init(SCR* scr) {
+    return 0;
 }

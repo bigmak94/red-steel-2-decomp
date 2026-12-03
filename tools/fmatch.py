@@ -173,13 +173,15 @@ def elf_symbol_bytes(obj_path):
         strtab = secs[sec[6]]
         for off in range(sec[4], sec[4] + sec[5], 16):
             name, value, size, info, other, shndx = struct.unpack(">IIIBBH", d[off:off + 16])
-            if shndx == 0 or shndx >= len(secs) or not size:
+            if shndx == 0 or shndx >= 0xff00 or shndx >= len(secs):
                 continue
             end = d.index(bytes(1), strtab[4] + name)
             nm = d[strtab[4] + name:end].decode("latin-1")
             tsec = secs[shndx]
-            if tsec[1] == 8:  # NOBITS
+            if tsec[1] == 8 or not nm:  # NOBITS
                 continue
+            if not size:  # e.g. string literals: take the rest of the section
+                size = max(0, tsec[5] - value)
             out[nm] = d[tsec[4] + value: tsec[4] + value + size]
     return out
 

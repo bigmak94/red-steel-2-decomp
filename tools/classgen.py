@@ -254,9 +254,23 @@ def main():
                     best, bscore = o, score
         return best
 
+    idx0 = fmatch.get_index()
+
+    def ctor_parent(c):
+        """The direct base class whose constructor the original ctor calls (authoritative)."""
+        t = fmatch.target_asm("__ct__%d%sFP3SCR" % (len(c), c), idx0)
+        if not t:
+            return None
+        ifaces = set(IFACES)
+        for m in re.finditer(r"bl __ct__(\d+)(\w+?)FP3SCR", t):
+            n = int(m.group(1)); name = m.group(2)[:n]
+            if name != c and name not in ifaces:
+                return name
+        return None
+
     chain = [cls]
     while True:
-        p = parent_of(chain[-1])
+        p = ctor_parent(chain[-1]) or parent_of(chain[-1])
         if not p or p in chain:
             break
         chain.append(p)

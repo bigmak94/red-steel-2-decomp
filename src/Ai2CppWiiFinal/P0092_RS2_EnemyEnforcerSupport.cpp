@@ -726,6 +726,7 @@ struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } }
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
 // ---- RS2_EnemyEnforcerSupport functions (address order in packet) ----
+// NONMATCHING: 98% register allocation (this in r30 instead of r31, counters swapped) and stack slot of the horizon temp
 long RS2_EnemyEnforcerSupport::_EnemyEnforcerSupport_State_Defense() {
     long r29;
     long r28;
@@ -754,17 +755,19 @@ L_80:
     SCR_SetMetaLabel(0);
     goto L_829C;
 L_9C:
+    r28 = -1;
     {
         MTH_tt_Vector3 h;
-        MTH_tt_Vector3 h2;
         OBJ_HorizonGet_C(m_obj, &h);
-        r28 = -1;
         vector a(-h.x, -h.y, -h.z);
         vector a4(4.0f * a.x, 4.0f * a.y, 4.0f * a.z);
         if (Enemy_CanDodgeDir(a4, 1) == 0) goto L_148;
         r28 = Enemy_GetAnimDodge(1);
         goto L_1C8;
-    L_148:
+    }
+L_148:
+    {
+        MTH_tt_Vector3 h2;
         OBJ_HorizonGet_C(m_obj, &h2);
         vector b4(4.0f * h2.x, 4.0f * h2.y, 4.0f * h2.z);
         if (Enemy_CanDodgeDir(b4, 1) == 0) goto L_1C8;

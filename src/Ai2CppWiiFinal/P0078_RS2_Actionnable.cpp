@@ -290,6 +290,7 @@ L_900C:
 // _Actionnable_Reset (964 bytes)
 #define P0078_IV(off) (*(long*)((char*)m_initVars + (off)))
 #define P0078_VV(off) (*(long*)((char*)m_vars + (off)))
+// NONMATCHING: 99.9% only the lbl_1_rodata_19B8/19CC string label names differ (@646/@647 vs named literals)
 long RS2_Actionnable::_Actionnable_Reset() {
     long i;
     if (SCR_i_GetMetaLabel() == 5) goto L_9324;
@@ -387,30 +388,24 @@ L_93D4:
 // _Actionnable_CheckZDE (1000 bytes)
 #define P0078_PLAYER() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
 #define P0078_PC_OF_MAIN() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))
+// NONMATCHING: 99.7% local vector stack slots of v44/A and v20/C are swapped vs the original
 long RS2_Actionnable::_Actionnable_CheckZDE() {
     OBJ* arr[5];
-    vector A;
-    vector v44;
-    vector B;
-    vector C;
-    vector v20;
     arr[0] = 0; arr[1] = 0; arr[2] = 0; arr[3] = 0; arr[4] = 0;
     long count;
     long hit;
     long i;
     long idx;
-    OBJ* sightObj;
-    void* pc;
 
     P0078_IV(0x9d4) = (long)OBJ_MDFGet_C(m_obj, 0x13, 0);
     count = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)P0078_IV(0x9d4), arr, 5, 4);
     hit = 0;
     if (P0078_PLAYER()->PawnPlr_IsCombatModeActive() == 0) goto L_8A3C;
-    pc = P0078_PLAYER()->PawnPlr_GetController();
-    if (pc == 0) return 4;
-    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_NotifyNotNearActionnable(ObjMe());
+    count = (long)P0078_PLAYER()->PawnPlr_GetController();
+    if (count == 0) return 4;
+    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)count))->PC_NotifyNotNearActionnable(ObjMe());
     P0078_IV(0x9d8) = 0;
-    return 2;
+    goto L_8D34;
 L_8A3C:
     if (count <= 0) goto L_8B48;
     idx = 0;
@@ -441,14 +436,20 @@ L_8B40:
     if (i < count) goto L_8A58;
 L_8B48:
     if (hit != 0) goto L_8CE0;
-    sightObj = lbl_1_bss_320;
-    OBJ_SightGet_C(sightObj, &v44);
-    A.x = 0.0f; A.y = 0.0f; A.z = 0.0f;
-    B.x = 0.0f; B.y = 0.0f; B.z = 0.0f;
-    OBJ_PosGet_C(sightObj, &v20);
-    A += B;
-    C.x = 0.0f; C.y = 0.0f; C.z = 0.0f;
+    {
+        OBJ* sightObj = lbl_1_bss_320;
+        vector v44;
+        OBJ_SightGet_C(sightObj, &v44);
+        vector A(v44.x * 0.5f, v44.y * 0.5f, v44.z * 0.5f);
+        vector B(0.0f, 0.0f, 0.5f);
+        A.x = A.x + B.x;
+        A.y = A.y + B.y;
+        A.z = A.z + B.z;
+        vector v20;
+        OBJ_PosGet_C(sightObj, &v20);
+        vector C(v20.x + A.x, v20.y + A.y, v20.z + A.z);
     if (ZDE_ZdePosOverlap_C((ZDE*)P0078_IV(0x9d4), &C) == 0) goto L_8CE0;
+    }
     hit = 1;
     if (P0078_IV(0x9e0) == 0) goto L_8C44;
     if (P0078_IV(0x30) == 0) goto L_8CA4;
@@ -471,6 +472,7 @@ L_8D34:
 }
 
 // _Actionnable_Saving (188 bytes)
+// NONMATCHING: 99.6% only the lbl_1_rodata_1A28/1A44 string label names differ (@438/@439 vs named literals)
 long RS2_Actionnable::_Actionnable_Saving() {
     if (SCR_i_GetMetaLabel() != 6) {
         DBG_TraceString_C(m_scr, 0, "Actionnable : Saving... 
