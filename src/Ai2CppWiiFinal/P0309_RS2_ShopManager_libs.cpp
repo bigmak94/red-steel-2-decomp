@@ -25,6 +25,20 @@ public:
     long PawnPlr_GetWinchesterModifier();
     long PawnPlr_GetAmmoMax(long w);
     long PawnPlr_GetAmmo(long w);
+    long PawnPlr_GetGunUpgradeLevel(long, long);
+    long PawnPlr_IsGunActivated(long);
+    long PawnPlr_GetAmmoUpgradeLevel(long);
+    long PawnPlr_GetKatanaUpgradeLvl();
+    long PawnPlr_GetSpecialPowerUpgradeLevel(long, long);
+    long PawnPlr_IsSpecialPowerActivated(long);
+    long PawnPlr_OwnUpLife(long);
+    long PawnPlr_OwnArmorUpgradeType(long);
+    long PawnPlr_OwnFK(long, long);
+    long PawnPlr_IsHiddenMoveActivated(long);
+};
+class RS2_InventoryManager_libs {
+public:
+    long InventoryManager_GetExtraLifeUpgradeLvl();
 };
 class RS2_Weapon_libs {
 public:
@@ -230,6 +244,149 @@ END:
     return rv;
 }
 
+#define SHOP_PLAYER() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
+#define SHOP_INVMGR() ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))
+
+#define OWN_GUN(G, R) \
+    if (idx >= 1 && idx <= R) { \
+        long type = RS2_ShopManager_GetUpgradeType(idx); \
+        if (SHOP_PLAYER()->PawnPlr_GetGunUpgradeLevel(G, type) < RS2_ShopManager_GetUpgradeLevel(idx)) return 0; \
+        return 1; \
+    } else if (idx == 0) { \
+        return SHOP_PLAYER()->PawnPlr_IsGunActivated(G); \
+    } \
+    break;
+
+#define OWN_AMMO(G, K) \
+    if (idx >= 1 && idx <= 6) { \
+        if (SHOP_PLAYER()->PawnPlr_GetAmmoUpgradeLevel(G) >= idx) return 1; \
+        return 0; \
+    } else if (idx == 0) { \
+        return RS2_ShopManager_IsRewardOwned(K, 0); \
+    } \
+    break;
+
+#define OWN_POWER(P, R) \
+    if (idx >= 1 && idx <= R) { \
+        if (SHOP_PLAYER()->PawnPlr_GetSpecialPowerUpgradeLevel(P, RS2_ShopManager_GetUpgradeType(idx)) >= RS2_ShopManager_GetUpgradeLevel(idx)) return 1; \
+        return 0; \
+    } else if (idx == 0) { \
+        return SHOP_PLAYER()->PawnPlr_IsSpecialPowerActivated(P); \
+    } \
+    break;
+
+long RS2_ShopManager_libs::RS2_ShopManager_IsRewardOwned(long k, long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    if (idx < 0 || k < 1 || k > 30) return 0;
+    switch (k) {
+    case 1: OWN_GUN(0, 7)
+    case 2: OWN_GUN(1, 7)
+    case 3: OWN_GUN(2, 7)
+    case 4: OWN_GUN(3, 7)
+    case 5: OWN_AMMO(0, 1)
+    case 6: OWN_AMMO(1, 2)
+    case 7: OWN_AMMO(2, 3)
+    case 8: OWN_AMMO(3, 4)
+    case 9:
+        if (idx < 6 && idx <= SHOP_PLAYER()->PawnPlr_GetKatanaUpgradeLvl() + 1) return 1;
+        return 0;
+    case 10: OWN_POWER(1, 7)
+    case 11: OWN_POWER(0, 7)
+    case 12: OWN_POWER(2, 7)
+    case 13: OWN_POWER(4, 6)
+    case 14: OWN_POWER(3, 6)
+    case 15:
+        if (idx < 4) return SHOP_PLAYER()->PawnPlr_OwnUpLife(idx);
+        break;
+    case 16:
+        if (idx < 4) return SHOP_PLAYER()->PawnPlr_OwnArmorUpgradeType(idx);
+        break;
+    case 17:
+        if (idx < 6) {
+            if (RS2_ShopManager_FKLevelFromSlot(idx) == 0 && SHOP_PLAYER()->PawnPlr_OwnFK(1, RS2_ShopManager_FKFamilly(idx)) != 0) return 1;
+            if (SHOP_PLAYER()->PawnPlr_OwnFK(RS2_ShopManager_FKLevelFromSlot(idx), RS2_ShopManager_FKFamilly(idx)) == 1) return 1;
+            return 0;
+        }
+        break;
+    case 18: case 19: case 20: case 21:
+        if (k - 17 == SHOP_INVMGR()->InventoryManager_GetExtraLifeUpgradeLvl()) return 1;
+        return 0;
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+        return SHOP_PLAYER()->PawnPlr_IsHiddenMoveActivated(RS2_ShopManager_HiddenMoveMapping_ToPlayer(k - 22));
+    case 30:
+        return 0;
+    default:
+        return 0;
+    }
+    return 0;
+}
+
+#define ACC_TABLE(UNL, REQ, ROW, N) \
+    if (idx <= 0) return *(long*)((char*)m_initVars + UNL); \
+    for (i = 0; i < N; i++) { \
+        if (*(long*)((char*)m_initVars + i * 4 + idx * ROW + REQ) == 1) { \
+            if (RS2_ShopManager_IsRewardOwned(k, i + 1) == 0) return 0; \
+        } \
+    } \
+    break;
+
+#define ACC_TABLE2(UNL, REQ, ROW, N) \
+    if (idx < 1 || idx > N) return *(long*)((char*)m_initVars + UNL); \
+    for (i = 0; i < N; i++) { \
+        if (*(long*)((char*)m_initVars + i * 4 + idx * ROW + REQ) == 1) { \
+            if (RS2_ShopManager_IsRewardOwned(k, i + 1) == 0) return 0; \
+        } \
+    } \
+    break;
+
+long RS2_ShopManager_libs::RS2_ShopManager_IsRewardAccessible(long k, long idx) {
+    long i;
+    SCR2CPP_Context ctx(m_scr);
+    switch (k) {
+    case 1: ACC_TABLE(0xb40, 0xb80, 0x1c, 7)
+    case 2: ACC_TABLE(0xb40, 0xdb4, 0x1c, 7)
+    case 3: ACC_TABLE(0xb40, 0xfe8, 0x1c, 7)
+    case 4: ACC_TABLE(0xb40, 0x121c, 0x1c, 7)
+    case 5:
+        if (idx <= SHOP_PLAYER()->PawnPlr_GetAmmoUpgradeLevel(0) + 1) return 1;
+        return 0;
+    case 6:
+        if (idx <= SHOP_PLAYER()->PawnPlr_GetAmmoUpgradeLevel(1) + 1) return 1;
+        return 0;
+    case 7:
+        if (idx <= SHOP_PLAYER()->PawnPlr_GetAmmoUpgradeLevel(2) + 1) return 1;
+        return 0;
+    case 8:
+        if (idx <= SHOP_PLAYER()->PawnPlr_GetAmmoUpgradeLevel(3) + 1) return 1;
+        return 0;
+    case 9:
+        if (idx <= SHOP_PLAYER()->PawnPlr_GetKatanaUpgradeLvl() + 2) return 1;
+        return 0;
+    case 10: ACC_TABLE2(0x250, 0x290, 0x1c, 7)
+    case 11: ACC_TABLE2(0x3f4, 0x434, 0x1c, 7)
+    case 12: ACC_TABLE2(0x598, 0x5d8, 0x1c, 7)
+    case 13: ACC_TABLE2(0x73c, 0x774, 0x18, 6)
+    case 14: ACC_TABLE2(0x890, 0x8c8, 0x18, 6)
+    case 15:
+        return 1;
+    case 16:
+        break;
+    case 18: case 19: case 20: case 21:
+        if (SHOP_INVMGR()->InventoryManager_GetExtraLifeUpgradeLvl() > k - 17) return 0;
+        return 1;
+    case 17:
+        if (RS2_ShopManager_FKLevelFromSlot(idx) == 1) {
+            if (SHOP_PLAYER()->PawnPlr_OwnFK(0, RS2_ShopManager_FKFamilly(idx)) == 0) return 0;
+        }
+        break;
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30:
+        break;
+    default:
+        return 1;
+    }
+    return 1;
+}
+
 void RS2_ShopManager_libs::RS2_ShopManager_SetExitNeeded(long v) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x140c) = v;
@@ -314,7 +471,6 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumber(long k) {
     return 0;
 }
 
-// NONMATCHING: 99.7% per-case magazine sum; cases 6-8 keep the result in r30 instead of r31
 long RS2_ShopManager_libs::RS2_ShopManager_GetAmmoNumber(long k) {
     SCR2CPP_Context ctx(m_scr);
     switch (k) {
@@ -327,24 +483,15 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetAmmoNumber(long k) {
     }
     case 6: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetShotgunModifier();
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        v += nb;
-        return v;
+        return ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine() + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
     }
     case 7: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        v += nb;
-        return v;
+        return ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine() + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
     }
     case 8: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetWinchesterModifier();
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        v += nb;
-        return v;
+        return ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine() + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
     }
     }
     return 0;
@@ -420,11 +567,9 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumberNameToint(long k) {
     return r;
 }
 
-// NONMATCHING: 84% jump-table switch; target reloads m_initVars per case with a shared default block
 long RS2_ShopManager_libs::RS2_ShopManager_GetItemPrice(long k, long idx) {
     SCR2CPP_Context ctx(m_scr);
-    if ((unsigned long)(k - 1) > 0x1d) return -1;
-    if (idx < 0) return -1;
+    if (k < 1 || k > 30 || idx < 0) return -1;
     switch (k) {
     case 1: return *(long*)((char*)m_initVars + idx * 4 + 0xb7c);
     case 2: return *(long*)((char*)m_initVars + idx * 4 + 0xdb0);
@@ -435,18 +580,19 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetItemPrice(long k, long idx) {
     case 7: return *(long*)((char*)m_initVars + idx * 4 + 0x114c);
     case 8: return *(long*)((char*)m_initVars + idx * 4 + 0x1380);
     case 9: return *(long*)((char*)m_initVars + idx * 4 + 0xaac);
-    case 10: if (idx >= 8) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x28c);
-    case 11: if (idx >= 8) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x430);
-    case 12: if (idx >= 8) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x5d4);
-    case 13: if (idx >= 7) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x770);
-    case 14: if (idx >= 7) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x8c4);
-    case 15: if (idx >= 4) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x1480);
+    case 10: if (idx < 8) return *(long*)((char*)m_initVars + idx * 4 + 0x28c); break;
+    case 11: if (idx < 8) return *(long*)((char*)m_initVars + idx * 4 + 0x430); break;
+    case 12: if (idx < 8) return *(long*)((char*)m_initVars + idx * 4 + 0x5d4); break;
+    case 13: if (idx < 7) return *(long*)((char*)m_initVars + idx * 4 + 0x770); break;
+    case 14: if (idx < 7) return *(long*)((char*)m_initVars + idx * 4 + 0x8c4); break;
+    case 15: if (idx < 4) return *(long*)((char*)m_initVars + idx * 4 + 0x1480); break;
     case 16: return *(long*)((char*)m_initVars + idx * 4 + 0x14b4);
     case 17: return *(long*)((char*)m_initVars + idx * 4 + 0x14f0);
     case 18: case 19: case 20: case 21: return *(long*)((char*)m_initVars + k * 4 + 0x13e0);
     case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
         return *(long*)((char*)m_initVars + k * 4 + 0x9ac);
     case 30: return 0;
+    default: return -1;
     }
     return -1;
 }
@@ -474,17 +620,22 @@ FAIL:
     return 0;
 }
 
-struct TXT_tt_TextEval_ { long w0; long w1; };
+struct TXT_tt_TextEval_ { long w[2]; };
+static unsigned short lbl_1_rodata_9C40[2] = {0, 0};
 long TXT_cwstr_C(TXT_tt_TextEval_* ev);
 
-#define RS2_RW_LOAD(EV, OFF, IDX) {         (EV).w1 = *(long*)((char*)m_initVars + (IDX) * 8 + (OFF) + 4);         (EV).w0 = *(long*)((char*)m_initVars + (IDX) * 8 + (OFF)); }
+#define RS2_RW_COPY(EV, SRC) { (EV) = *(TXT_tt_TextEval_*)(SRC); }
+#define RS2_RW_LOAD(EV, OFF, IDX) RS2_RW_COPY(EV, (char*)m_initVars + (IDX) * 8 + (OFF))
+#define RS2_RW_LOAD0(EV, OFF) RS2_RW_COPY(EV, (char*)m_initVars + (OFF))
 
-// NONMATCHING: 75.4% table loads use different base registers; empty-string path differs
+// optimization_level 3: at -O4 the empty-string address is re-materialised after the PopContext
+// (the original keeps it in r31 across the call); level 3 reproduces the original exactly.
+#pragma push
+#pragma optimization_level 3
 long RS2_ShopManager_libs::RS2_ShopManager_GetRewardName(long k, long idx) {
     SCR2CPP_Context ctx(m_scr);
     TXT_tt_TextEval_ ev;
-    if (idx == -1) { long e = (long)""; return e; }
-    if ((unsigned long)k > 0x1e) goto TXT;
+    if (idx == -1) { long e = (long)lbl_1_rodata_9C40; return e; }
     switch (k) {
     case 1: RS2_RW_LOAD(ev, 0xc60, idx) break;
     case 2: RS2_RW_LOAD(ev, 0xe94, idx) break;
@@ -500,8 +651,8 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetRewardName(long k, long idx) {
     case 12: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x6b8, idx) break;
     case 13: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x81c, idx) break;
     case 14: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x970, idx) break;
-    case 15: ev.w0 = *(long*)((char*)m_initVars + 0x1490); ev.w1 = *(long*)((char*)m_initVars + 0x1494); break;
-    case 16: ev.w0 = *(long*)((char*)m_initVars + 0x14c4); ev.w1 = *(long*)((char*)m_initVars + 0x14c8); break;
+    case 15: RS2_RW_LOAD0(ev, 0x1490) break;
+    case 16: RS2_RW_LOAD0(ev, 0x14c4) break;
     case 17: RS2_RW_LOAD(ev, 0x1508, idx) break;
     case 18: case 19: case 20: case 21: RS2_RW_LOAD(ev, 0x1438, k - 18) break;
     case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
@@ -514,12 +665,11 @@ TXT:
         return r;
     }
 }
+#pragma pop
 
-// NONMATCHING: 76.3% same table pattern as GetRewardName with different offsets and register allocation
 long RS2_ShopManager_libs::RS2_ShopManager_GetRewardDesc(long k, long idx) {
     SCR2CPP_Context ctx(m_scr);
     TXT_tt_TextEval_ ev;
-    if ((unsigned long)k > 0x1e) goto TXT;
     switch (k) {
     case 1: RS2_RW_LOAD(ev, 0xca0, idx) break;
     case 2: RS2_RW_LOAD(ev, 0xed4, idx) break;
@@ -535,8 +685,8 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetRewardDesc(long k, long idx) {
     case 12: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x6f8, idx) break;
     case 13: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x854, idx) break;
     case 14: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x9a8, idx) break;
-    case 15: ev.w0 = *(long*)((char*)m_initVars + 0x1498); ev.w1 = *(long*)((char*)m_initVars + 0x149c); break;
-    case 16: ev.w0 = *(long*)((char*)m_initVars + 0x14cc); ev.w1 = *(long*)((char*)m_initVars + 0x14d0); break;
+    case 15: RS2_RW_LOAD0(ev, 0x1498) break;
+    case 16: RS2_RW_LOAD0(ev, 0x14cc) break;
     case 17: RS2_RW_LOAD(ev, 0x1538, idx) break;
     case 18: case 19: case 20: case 21: RS2_RW_LOAD(ev, 0x1458, k - 18) break;
     case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
@@ -550,74 +700,43 @@ TXT:
     }
 }
 
-// NONMATCHING: 60.1% logic decoded from asm; returns share one exit but the original pops per path
+#define UNL_TBL(OFF) *(long*)((char*)m_initVars + idx * 4 + OFF)
+#define UNL_AMMO(K, OFF)     if (idx < 7) {         if (idx == 0) return RS2_ShopManager_IsRewardOwned(K, 0);         else if (idx <= *(long*)((char*)m_initVars + OFF)) return 1;     }     break;
+#define UNL_POWER(N, OFF)     if (idx < N) {         if (idx == 0) return RS2_ShopManager_IsRewardOwned(k, idx);         return UNL_TBL(OFF);     }     break;
+
 long RS2_ShopManager_libs::RS2_ShopManager_IsRewardUnlocked(long k, long idx) {
-    long rv;
     SCR2CPP_Context ctx(m_scr);
-    if ((unsigned long)k > 0x1e) { rv = -1; goto END; }
-    if (idx < 0) { rv = -1; goto END; }
+    if (k < 0 || k > 30 || idx < 0) return -1;
     switch (k) {
-    case 0: { rv = -1; goto END; }
-    case 1: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0xb40); goto END; }
-    case 2: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0xd74); goto END; }
-    case 3: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0xfa8); goto END; }
-    case 4: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0x11dc); goto END; }
-    case 5:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(1, 0); goto END; }
-        if (idx > *(long*)((char*)m_initVars + 0xce0)) { rv = -1; goto END; }
-        { rv = 1; goto END; }
-    case 6:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(2, 0); goto END; }
-        if (idx > *(long*)((char*)m_initVars + 0xf14)) { rv = -1; goto END; }
-        { rv = 1; goto END; }
-    case 7:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(3, 0); goto END; }
-        if (idx > *(long*)((char*)m_initVars + 0x1148)) { rv = -1; goto END; }
-        { rv = 1; goto END; }
-    case 8:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(4, 0); goto END; }
-        if (idx > *(long*)((char*)m_initVars + 0x137c)) { rv = -1; goto END; }
-        { rv = 1; goto END; }
+    case 1: if (idx < 8) return UNL_TBL(0xb40); break;
+    case 2: if (idx < 8) return UNL_TBL(0xd74); break;
+    case 3: if (idx < 8) return UNL_TBL(0xfa8); break;
+    case 4: if (idx < 8) return UNL_TBL(0x11dc); break;
+    case 5: UNL_AMMO(1, 0xce0)
+    case 6: UNL_AMMO(2, 0xf14)
+    case 7: UNL_AMMO(3, 0x1148)
+    case 8: UNL_AMMO(4, 0x137c)
     case 9:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx > *(long*)((char*)m_initVars + 0xaa8)) { rv = -1; goto END; }
-        { rv = 1; goto END; }
-    case 10:
-        if (idx >= 8) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
-        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x250); goto END; }
-    case 11:
-        if (idx >= 8) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
-        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x3f4); goto END; }
-    case 12:
-        if (idx >= 8) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
-        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x598); goto END; }
-    case 13:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
-        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x73c); goto END; }
-    case 14:
-        if (idx >= 7) { rv = -1; goto END; }
-        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
-        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x890); goto END; }
+        if (idx < 7 && idx <= *(long*)((char*)m_initVars + 0xaa8)) return 1;
+        break;
+    case 10: UNL_POWER(8, 0x250)
+    case 11: UNL_POWER(8, 0x3f4)
+    case 12: UNL_POWER(8, 0x598)
+    case 13: UNL_POWER(7, 0x73c)
+    case 14: UNL_POWER(7, 0x890)
     case 15:
-        if (idx >= *(long*)((char*)m_initVars + 0x147c)) { rv = -1; goto END; }
-        { rv = 1; goto END; }
-    case 16: if (idx >= 4) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0x14a4); goto END; }
-    case 17: { rv = *(long*)((char*)m_initVars + idx * 4 + 0x14d8); goto END; }
+        if (idx < *(long*)((char*)m_initVars + 0x147c)) return 1;
+        break;
+    case 16: if (idx < 4) return UNL_TBL(0x14a4); break;
+    case 17: return UNL_TBL(0x14d8);
     case 18: case 19: case 20: case 21:
-        { rv = *(long*)((char*)m_initVars + k * 4 + 0x13d0); goto END; }
+        return *(long*)((char*)m_initVars + k * 4 + 0x13d0);
     case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
-        { rv = *(long*)((char*)m_initVars + k * 4 + 0x98c); goto END; }
-    case 30: { rv = 1; goto END; }
+        return *(long*)((char*)m_initVars + k * 4 + 0x98c);
+    case 30:
+        return 1;
+    default:
+        return -1;
     }
-    rv = -1;
-END:
-    return rv;
+    return -1;
 }

@@ -851,7 +851,14 @@ long RS2_Enemy_libs::Enemy_IsValidForAttack() {
     }
 }
 
-// NONMATCHING: 97.5% stack frame layout of locals differs
+inline vector DL_Pos(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector DL_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector DL_Cross(const vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, &r); return r; }
+inline vector DL_Rot(const vector& v, float ang, const vector& ax) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, ang, (MTH_tt_Vector3*)&ax, &r); return r; }
+inline vector DL_Norm(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+inline long DL_Ray(const vector& a, const vector& b, long m) { return RAY_CastWorld_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, m); }
+inline float DL_Dist(MTH_tt_Vector3* a, const vector& b) { return MTH_VecDistance_C(a, (MTH_tt_Vector3*)&b); }
+inline vector DL_Scale(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 long RS2_Enemy_libs::Enemy_ComputeDodgeLocation() {
     SCR2CPP_Context ctx(m_scr);
     void* mainAct = SCR_MainActorGet_C(0);
@@ -864,51 +871,24 @@ long RS2_Enemy_libs::Enemy_ComputeDodgeLocation() {
                 object o;
                 o.m_handle = m_obj;
                 ang = DegToRad(m_scr, o, ang);
-                vector sight;
-                OBJ_SightGet_C(m_obj, &sight);
-                vector aim = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_GetAimedDirection();
-                vector cross;
-                MTH_VecCrossProduct_C(&aim, &sight, &cross);
+                vector cross = DL_Cross(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_GetAimedDirection(), DL_Sight(m_obj));
                 if (cross.z <= 0.0f) {
                     ang = -ang;
                 }
-                vector pa;
-                OBJ_PosGet_C((OBJ*)mainAct, &pa);
-                vector pb;
-                OBJ_PosGet_C(m_obj, &pb);
-                vector dir = pb - pa;
-                vector up(0.0f, 0.0f, 1.0f);
-                vector rot;
-                MTH_VecRotate_C(&dir, ang, &up, &rot);
+                vector dir = DL_Pos(m_obj) - DL_Pos((OBJ*)mainAct);
+                vector rot = DL_Rot(dir, ang, vector(0.0f, 0.0f, 1.0f));
                 SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
-                vector diff = rot - dir;
-                vector pc3;
-                OBJ_PosGet_C(m_obj, &pc3);
-                if (RAY_CastWorld_C(&pc3, &diff, 0)) {
+                if (DL_Ray(DL_Pos(m_obj), rot - dir, 0)) {
                     ang = -ang;
-                    vector up2(0.0f, 0.0f, 1.0f);
-                    MTH_VecRotate_C(&dir, ang, &up2, &rot);
+                    rot = DL_Rot(dir, ang, vector(0.0f, 0.0f, 1.0f));
                     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
-                    vector diff2 = rot - dir;
-                    vector pc4;
-                    OBJ_PosGet_C(m_obj, &pc4);
-                    if (RAY_CastWorld_C(&pc4, &diff2, 0)) {
+                    if (DL_Ray(DL_Pos(m_obj), rot - dir, 0)) {
                         return 0;
                     }
                 }
-                vector n18 = rot - dir;
-                vector nn;
-                MTH_VecNormalize_C(&n18, &nn);
-                vector s30(nn.x * 0.6f, nn.y * 0.6f, nn.z * 0.6f);
-                vector pm;
-                OBJ_PosGet_C((OBJ*)mainAct, &pm);
-                vector q = pm + rot;
-                vector r = q - s30;
-                FLD(vector, m_vars, 0x5e4) = r;
+                FLD(vector, m_vars, 0x5e4) = (DL_Pos((OBJ*)mainAct) + rot) - DL_Scale(DL_Norm(rot - dir), 0.6f);
                 FLD(float, m_vars, 0x5f0) = FLD(float, m_vars, 0x5e0);
-                vector pm2;
-                OBJ_PosGet_C(m_obj, &pm2);
-                FLD(float, m_vars, 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_vars + 0x5e4), &pm2);
+                FLD(float, m_vars, 0x5e0) = DL_Dist((MTH_tt_Vector3*)((char*)m_vars + 0x5e4), DL_Pos(m_obj));
                 return 1;
             }
         }

@@ -146,18 +146,22 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
 inline vector SVF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector SVF_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
-struct SVF_Height : vector { SVF_Height(float h) { x = 0.0f; y = 0.0f; z = h; } };
+// A vector built inline (init-list ctor: small enough for -inline auto, unlike vector(x,y,z)).
+struct SVF_V3 { float x, y, z; SVF_V3(float h) : x(0.0f), y(0.0f), z(h) {} };
+inline const vector& SVF_AsVec(const SVF_V3& v) { return *(const vector*)&v; }
 inline vector SVF_Rotate(const vector& v, float a, const vector& axis) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, a, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r); return r; }
 inline float SVF_Distance(const vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 inline void SVF_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
 
+// NONMATCHING: 98.8% register allocation of mdf/i/second-loop variables
 long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
     long nAcc = MTH_IntRand_C(2, 4);
     OBJ* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_438, 0, 0);
     object accs[6];
-    long count = 0;
     long nFixe;
+    long j;
     long i;
+    long count = 0;
     long ok;
     float ang;
     float h;
@@ -170,8 +174,8 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
         nFixe = MTH_IntRand_C(2, 4);
     }
     for (i = 0; i < nFixe; i++) {
-        object acc = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryFixeRequest(ObjMe());
-        if (acc.m_handle == 0) break;
+        object tmp = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryFixeRequest(ObjMe());
+        object acc = tmp; if (*(void* volatile*)&tmp.m_handle == 0) break;
         ok = 0;
         while (ok == 0) {
             ok = 1;
@@ -192,12 +196,11 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
             }
             scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.45f);
             if (h > 1.6f) {
-                dist = 0.12f - 0.06f * ((h - 1.6f) * 0.5f);
+                dist = 0.12f - 0.06f * ((h - 1.6f) / 2.0f);
             } else {
                 dist = 0.06f * (h / 1.6f) + 0.06f;
             }
-            newPos = SVF_PosOf(m_obj) + SVF_Height(h) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
-            long j;
+            newPos = SVF_PosOf(m_obj) + SVF_AsVec(SVF_V3(h)) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
             for (j = 0; j < count; j++) {
                 if (SVF_Distance(newPos, SVF_PosOf((OBJ*)accs[j].m_handle)) < 0.3f) {
                     ok = 0;
@@ -217,8 +220,8 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
         count++;
     }
     for (i = 0; i < nAcc; i++) {
-        object acc = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryRequest(ObjMe());
-        if (acc.m_handle == 0) break;
+        object tmp = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryRequest(ObjMe());
+        object acc = tmp; if (*(void* volatile*)&tmp.m_handle == 0) break;
         ang = MTH_FloatRand_C(0.0f, 6.2831855f);
         h = MTH_FloatRand_C(0.3f, 3.6f);
         scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.35f);
@@ -229,12 +232,11 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
             h = MTH_FloatRand_C(0.6f, 3.6f);
             scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.35f);
             if (h > 1.6f) {
-                dist = 0.18f - 0.06f * ((h - 1.6f) * 0.5f);
+                dist = 0.18f - 0.06f * ((h - 1.6f) / 2.0f);
             } else {
                 dist = 0.06f * (h / 1.6f) + 0.12f;
             }
-            newPos = SVF_PosOf(m_obj) + SVF_Height(h) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
-            long j;
+            newPos = SVF_PosOf(m_obj) + SVF_AsVec(SVF_V3(h)) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
             for (j = 0; j < count; j++) {
                 if (SVF_Distance(newPos, SVF_PosOf((OBJ*)accs[j].m_handle)) < 0.3f) {
                     ok = 0;

@@ -264,6 +264,10 @@ END:
     ;
 }
 
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector ToGlobalOf(OBJ* o, const vector& l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&l, (MTH_tt_Vector3*)&r); return r; }
+inline void PosSetCutW(OBJ* o, const vector& v) { OBJ_PosSetCut_C(o, (MTH_tt_Vector3*)&v); }
+
 #define EQ_HUD() ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))
 #define EQ_CAM() ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e74)))
 #define EQ_PAWN() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
@@ -272,7 +276,6 @@ END:
 #define EQ_VID() ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_260, 0, 0)))
 #define EQ_TXT 0x95302F6E
 
-// NONMATCHING: 99.4% GetText base constant register and vector temp stack order differ; 0x6c block reg choice
 void RS2_Tutorial_Power_Earthquake_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_initVars, 0x58) != 0) goto L_54FFC;
@@ -289,9 +292,7 @@ L_55064:
     RS2_Tutorial_libs::RS2_Tutorial_Play();
     if (FLD(long, m_initVars, 0x6c) == 0) goto L_550A8;
     FLD(long, m_initVars, 0x74) = 1;
-    if ((unsigned long)(FLD(long, m_initVars, 0x50) - 2) > 1) goto L_5509C;
-    FLD(long, m_initVars, 0x50) = 1;
-L_5509C:
+    if (FLD(long, m_initVars, 0x50) == 2 || FLD(long, m_initVars, 0x50) == 3) FLD(long, m_initVars, 0x50) = 1;
     return;
 L_550A8:
     if (FLD(long, m_initVars, 0x58) != 0) goto L_55448;
@@ -310,12 +311,7 @@ L_550A8:
     EQ_DUM(0x350)->DummyTuto_FSMSet(1);
     EQ_MVDUM()->DummyTuto_NotifyFadeInEnd();
     EQ_MVDUM()->DummyTuto_FSMSet(1);
-    {
-        unsigned long id = EQ_TXT;
-        unsigned short* t30 = RS2_Tutorial_GetText(id, 6);
-        unsigned short* t29 = RS2_Tutorial_GetText(id, 7);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(2, t29, t30);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(EQ_TXT, 7), RS2_Tutorial_GetText(EQ_TXT, 6));
     EQ_VID()->Tutorial_Video_Manager_RequestPlay(0xd, 1, 1);
     FLD(long, m_initVars, 0x70) = 1;
     FLD(long, m_initVars, 0x50) = 1;
@@ -348,12 +344,7 @@ L_55328:
     Tutorial_ReinitTimer(0);
     EQ_HUD()->Hud_TutorialTooltips_Multi_Disable();
     EQ_HUD()->Hud_TutorialTooltips_Disable();
-    {
-        unsigned long id = EQ_TXT;
-        unsigned short* t30 = RS2_Tutorial_GetText(id, 6);
-        unsigned short* t29 = RS2_Tutorial_GetText(id, 9);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(4, t29, t30);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(EQ_TXT, 9), RS2_Tutorial_GetText(EQ_TXT, 6));
     FLD(long, m_initVars, 0x58) = 2;
     FLD(long, m_initVars, 0x50) = 0;
     EQ_MVDUM()->DummyTuto_FadeInRequest();
@@ -377,32 +368,15 @@ L_55448:
     EQ_DUM(0x350)->DummyTuto_FSMSet(2);
     {
         OBJ* owner = MDF_OwnerGet_C((MDF*)FLD(void*, m_initVars, 0x34c));
-        vector v108(-1.5f, -4.5f, 0.0f);
-        vector v114;
-        MTH_VecLocalToGlobal_C(owner, &v108, &v114);
-        vector v120;
-        OBJ_PosGet_C(owner, &v120);
-        vector v12c = v120 + v114;
-        OBJ_PosSetCut_C(owner, &v12c);
+        PosSetCutW(owner, PosOf(owner) + ToGlobalOf(owner, vector(-1.5f, -4.5f, 0.0f)));
     }
     {
         OBJ* owner = MDF_OwnerGet_C((MDF*)FLD(void*, m_initVars, 0x350));
-        vector vd8(1.5f, -6.0f, 0.0f);
-        vector ve4;
-        MTH_VecLocalToGlobal_C(owner, &vd8, &ve4);
-        vector vf0;
-        OBJ_PosGet_C(owner, &vf0);
-        vector vfc = vf0 + ve4;
-        OBJ_PosSetCut_C(owner, &vfc);
+        PosSetCutW(owner, PosOf(owner) + ToGlobalOf(owner, vector(1.5f, -6.0f, 0.0f)));
     }
     EQ_MVDUM()->DummyTuto_NotifyFadeInEnd();
     EQ_MVDUM()->DummyTuto_FSMSet(2);
-    {
-        unsigned long id = EQ_TXT;
-        unsigned short* t30 = RS2_Tutorial_GetText(id, 0xd);
-        unsigned short* t29 = RS2_Tutorial_GetText(id, 0xe);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(2, t29, t30);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(EQ_TXT, 0xe), RS2_Tutorial_GetText(EQ_TXT, 0xd));
     EQ_VID()->Tutorial_Video_Manager_RequestPlay(0xf, 1, 1);
     FLD(long, m_initVars, 0x50) = 1;
     FLD(long, m_initVars, 0x354) = 1;
@@ -440,12 +414,7 @@ L_557C4:
     Tutorial_ReinitTimer(0);
     EQ_HUD()->Hud_TutorialTooltips_Multi_Disable();
     EQ_HUD()->Hud_TutorialTooltips_Disable();
-    {
-        unsigned long id = EQ_TXT;
-        unsigned short* t30 = RS2_Tutorial_GetText(id, 0xd);
-        unsigned short* t29 = RS2_Tutorial_GetText(id, 0x10);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(4, t29, t30);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(EQ_TXT, 0x10), RS2_Tutorial_GetText(EQ_TXT, 0xd));
     FLD(long, m_initVars, 0x58) = 3;
     FLD(long, m_initVars, 0x50) = 0;
     EQ_MVDUM()->DummyTuto_FadeInRequest();
@@ -469,32 +438,15 @@ L_558E4:
     EQ_DUM(0x350)->DummyTuto_FSMSet(2);
     {
         OBJ* owner = MDF_OwnerGet_C((MDF*)FLD(void*, m_initVars, 0x34c));
-        vector va8(-1.5f, -4.5f, 0.0f);
-        vector vb4;
-        MTH_VecLocalToGlobal_C(owner, &va8, &vb4);
-        vector vc0;
-        OBJ_PosGet_C(owner, &vc0);
-        vector vcc = vc0 + vb4;
-        OBJ_PosSetCut_C(owner, &vcc);
+        PosSetCutW(owner, PosOf(owner) + ToGlobalOf(owner, vector(-1.5f, -4.5f, 0.0f)));
     }
     {
         OBJ* owner = MDF_OwnerGet_C((MDF*)FLD(void*, m_initVars, 0x350));
-        vector v78(1.5f, -6.0f, 0.0f);
-        vector v84;
-        MTH_VecLocalToGlobal_C(owner, &v78, &v84);
-        vector v90;
-        OBJ_PosGet_C(owner, &v90);
-        vector v9c = v90 + v84;
-        OBJ_PosSetCut_C(owner, &v9c);
+        PosSetCutW(owner, PosOf(owner) + ToGlobalOf(owner, vector(1.5f, -6.0f, 0.0f)));
     }
     EQ_MVDUM()->DummyTuto_NotifyFadeInEnd();
     EQ_MVDUM()->DummyTuto_FSMSet(2);
-    {
-        unsigned long id = EQ_TXT;
-        unsigned short* t30 = RS2_Tutorial_GetText(id, 0x11);
-        unsigned short* t29 = RS2_Tutorial_GetText(id, 0x12);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(2, t29, t30);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(EQ_TXT, 0x12), RS2_Tutorial_GetText(EQ_TXT, 0x11));
     EQ_VID()->Tutorial_Video_Manager_RequestPlay(0xf, 1, 1);
     FLD(long, m_initVars, 0x50) = 1;
     FLD(long, m_initVars, 0x348) = 0;
@@ -510,13 +462,7 @@ L_55B50:
     EQ_DUM(0x34c)->DummyTuto_NotifyFadeInEnd();
     {
         OBJ* owner = MDF_OwnerGet_C((MDF*)FLD(void*, m_initVars, 0x34c));
-        vector v18(-1.5f, -4.5f, 0.0f);
-        vector v24;
-        MTH_VecLocalToGlobal_C(owner, &v18, &v24);
-        vector v30;
-        OBJ_PosGet_C(owner, &v30);
-        vector v3c = v30 + v24;
-        OBJ_PosSetCut_C(owner, &v3c);
+        PosSetCutW(owner, PosOf(owner) + ToGlobalOf(owner, vector(-1.5f, -4.5f, 0.0f)));
     }
     EQ_CAM()->CamFPS_StartControlled(0);
     EQ_PAWN()->PawnPlr_StartControlled(0);
@@ -529,13 +475,7 @@ L_55C34:
     EQ_DUM(0x350)->DummyTuto_NotifyFadeInEnd();
     {
         OBJ* owner = MDF_OwnerGet_C((MDF*)FLD(void*, m_initVars, 0x350));
-        vector v48(1.5f, -6.0f, 0.0f);
-        vector v54;
-        MTH_VecLocalToGlobal_C(owner, &v48, &v54);
-        vector v60;
-        OBJ_PosGet_C(owner, &v60);
-        vector v6c = v60 + v54;
-        OBJ_PosSetCut_C(owner, &v6c);
+        PosSetCutW(owner, PosOf(owner) + ToGlobalOf(owner, vector(1.5f, -6.0f, 0.0f)));
     }
     EQ_CAM()->CamFPS_StartControlled(0);
     EQ_PAWN()->PawnPlr_StartControlled(0);
@@ -585,12 +525,7 @@ L_55EF4:
     Tutorial_ReinitTimer(0);
     EQ_HUD()->Hud_TutorialTooltips_Multi_Disable();
     EQ_HUD()->Hud_TutorialTooltips_Disable();
-    {
-        unsigned long id = EQ_TXT;
-        unsigned short* t30 = RS2_Tutorial_GetText(id, 0x11);
-        unsigned short* t29 = RS2_Tutorial_GetText(id, 0x13);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(4, t29, t30);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(EQ_TXT, 0x13), RS2_Tutorial_GetText(EQ_TXT, 0x11));
     FLD(long, m_initVars, 0x58) = 4;
     FLD(long, m_initVars, 0x50) = 0;
     EQ_MVDUM()->DummyTuto_FSMSet(4);
@@ -603,11 +538,7 @@ L_56018:
     if (FLD(long, m_initVars, 0x58) != 4) goto END;
     if (Tutorial_WaitForTimer(0.3f, 0) == 0) goto END;
     Tutorial_ReinitTimer(0);
-    {
-        unsigned short* t29 = RS2_Tutorial_GetText(EQ_TXT, 0);
-        unsigned short* t30 = RS2_Tutorial_GetText(0x95302416, 6);
-        EQ_HUD()->Hud_TutorialText_SplashScreen_Open(1, t30, t29);
-    }
+    EQ_HUD()->Hud_TutorialText_SplashScreen_Open(1, RS2_Tutorial_GetText(0x95302416, 6), RS2_Tutorial_GetText(EQ_TXT, 0));
     EQ_HUD()->Hud_TutorialTooltips_Disable();
     EQ_HUD()->Hud_TutorialTooltips_Multi_Disable();
     RS2_Tutorial_CompleteTutorial();

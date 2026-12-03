@@ -388,7 +388,7 @@ L_93D4:
 // _Actionnable_CheckZDE (1000 bytes)
 #define P0078_PLAYER() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
 #define P0078_PC_OF_MAIN() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))
-// NONMATCHING: 99.7% local vector stack slots of v44/A and v20/C are swapped vs the original
+// NONMATCHING: 99.8% only the stack slots of the (v44,A) and (v20,C) vector pairs are swapped (target allocates the result temp above its operand; vector arithmetic there is inline so helper wrappers cannot be used)
 long RS2_Actionnable::_Actionnable_CheckZDE() {
     OBJ* arr[5];
     arr[0] = 0; arr[1] = 0; arr[2] = 0; arr[3] = 0; arr[4] = 0;
@@ -440,7 +440,7 @@ L_8B48:
         OBJ* sightObj = lbl_1_bss_320;
         vector v44;
         OBJ_SightGet_C(sightObj, &v44);
-        vector A(v44.x * 0.5f, v44.y * 0.5f, v44.z * 0.5f);
+        vector A(v44.x / 2.0f, v44.y / 2.0f, v44.z / 2.0f);
         vector B(0.0f, 0.0f, 0.5f);
         A.x = A.x + B.x;
         A.y = A.y + B.y;

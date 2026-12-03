@@ -547,11 +547,13 @@ void RS2_CrossDoor_PullLat_libs::CrossDoor_PullLat_SetTechDoorButtonLight(long l
     MATANIM_SUBTEX_SetInt_C((long)PLV_P(0x6c), 0, 2, 0x1a, l);
 }
 
-// NONMATCHING: 98.6% the product temp of d*0.5 is allocated to f1 instead of f0
+// NONMATCHING: 98.8% the product temp of d*0.5 is allocated to f1 instead of f0
 void RS2_CrossDoor_PullLat_libs::CrossDoor_PullLat_TechDoorBlinkAlpha() {
     SCR2CPP_Context ctx(m_scr);
     float d = TIME_Get_C() - PLI_F(0x2f0);
-    float ph = MTH_FloatModulo_C(6.2831855f * (d * 0.5f), 6.2831855f);
+    float dh = d;
+    dh *= 0.5f;
+    float ph = MTH_FloatModulo_C(6.2831855f * dh, 6.2831855f);
     float alpha = 0.75f * ((1.0f + MTH_FloatCos_C(ph)) * 0.5f) + 0.25f;
     ((RS2_DoorDevice_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(PLI_O(0x264), 0, 0)))->DoorDevice_TechDoorSetFeedbackAlpha(alpha);
 }

@@ -673,11 +673,8 @@ public:
 };
 
 
-// NONMATCHING: 97% this pointer and loop counters get swapped callee-saved registers (r30/r31)
 long RS2_EnemyEnforcerTroop::_EnemyEnforcerTroop_State_Defense() {
-    long r29;
-    long r30;
-    float f31;
+    long c1, c2, c3, c4;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 1) goto S1;
     if (lbl == 2) goto S2;
@@ -694,15 +691,14 @@ long RS2_EnemyEnforcerTroop::_EnemyEnforcerTroop_State_Defense() {
         SCR_SetMetaLabel(1);
     }
 S1:
-    r29 = 0;
-    f31 = 0.0f;
+    c1 = 0;
     goto L_62F1C;
 L_62EB8:
-    if (r29++ == 0) goto L_62F10;
+    if (c1++ == 0) goto L_62F10;
     return 1;
 L_62ED0:
     if (Enemy_UpdateRotationToTarget() != 0) goto L_62EFC;
-    if (*(float*)((char*)m_vars + 0x430) > f31) goto L_62EFC;
+    if (*(float*)((char*)m_vars + 0x430) > 0.0f) goto L_62EFC;
     SCR_SetMetaLabel(0);
     goto L_62F1C;
 L_62EFC:
@@ -711,7 +707,7 @@ L_62EFC:
         *(float*)((char*)m_vars + 0x430) = *(float*)((char*)m_vars + 0x430) - dt;
     }
 L_62F10:
-    if (r29-- != 0) goto L_62ED0;
+    if (c1-- != 0) goto L_62ED0;
 L_62F1C:
     if (SCR_i_GetMetaLabel() != 0) goto L_62EB8;
     if (!(*(float*)((char*)m_vars + 0x5c0) > 4.0f)) goto L_63188;
@@ -724,10 +720,10 @@ L_62F1C:
     Enemy_PlayAnimTaunt();
     SCR_SetMetaLabel(2);
 S2:
-    r29 = 0;
+    c2 = 0;
     goto L_63024;
 L_62FD0:
-    if (r29++ == 0) goto L_63018;
+    if (c2++ == 0) goto L_63018;
     return 1;
 L_62FE8:
     if (Enemy_IsAnimFinished() == 0) goto L_63004;
@@ -736,17 +732,17 @@ L_62FE8:
 L_63004:
     Enemy_SetRotationForAttack();
 L_63018:
-    if (r29-- != 0) goto L_62FE8;
+    if (c2-- != 0) goto L_62FE8;
 L_63024:
     if (SCR_i_GetMetaLabel() != 0) goto L_62FD0;
     *(long*)((char*)m_initVars + 0x2E20) = 0;
 L_6303C:
     SCR_SetMetaLabel(3);
 S3:
-    r29 = 0;
+    c3 = 0;
     goto L_6317C;
 L_6304C:
-    if (r29++ == 0) goto L_63170;
+    if (c3++ == 0) goto L_63170;
     return 1;
 L_63060:
     if (!(*(float*)((char*)m_initVars + 0xB1A0) < *(float*)((char*)m_initVars + 0xB19C))) goto L_6308C;
@@ -759,10 +755,10 @@ L_63098:
     SCR_InitMetaWait(-0.2f);
     SCR_SetMetaLabel(4);
 S4:
-    r30 = 0;
+    c4 = 0;
     goto L_6310C;
 L_630BC:
-    if (r30++ == 0) goto L_63100;
+    if (c4++ == 0) goto L_63100;
     return 1;
 L_630D4:
     if (SCR_b_CheckMetaDuring() != 0) goto L_630EC;
@@ -771,7 +767,7 @@ L_630D4:
 L_630EC:
     Enemy_SetRotationForAttack();
 L_63100:
-    if (r30-- != 0) goto L_630D4;
+    if (c4-- != 0) goto L_630D4;
 L_6310C:
     if (SCR_i_GetMetaLabel() != 0) goto L_630BC;
     {
@@ -782,7 +778,7 @@ L_6310C:
         *(float*)((char*)m_initVars + 0xB1A4) = *(float*)((char*)m_initVars + 0xB1A4) - 0.2f;
     }
 L_63170:
-    if (r29-- != 0) goto L_63060;
+    if (c3-- != 0) goto L_63060;
 L_6317C:
     if (SCR_i_GetMetaLabel() != 0) goto L_6304C;
 L_63188:

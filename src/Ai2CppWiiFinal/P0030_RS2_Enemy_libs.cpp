@@ -507,7 +507,8 @@ public:
     object Enemy_GetEnemyOnMyRight(float);
     void Enemy_ProcessImpactWithNPCProjetedOnGround(object, long);
     void Enemy_AdaptPositionWithOther();
-    void Enemy_ManageNavigation();
+    long Enemy_ManageNavigation();
+    void Enemy_CheckActionMove();
     long Enemy_PlayerDistance_Test();
     long Enemy_DBG_IsDetectedGround_Test(long, vector, vector);
     long Enemy_DBG_IsDetectedGround(long, vector, vector);
@@ -524,9 +525,50 @@ public:
     void Enemy_ErrorStringAndVector(char* msg, vector v);
     void Enemy_PlayAnim(long, float);
     long Enemy_IsAnimFinished();
+    long Enemy_IsAnimType(long);
+    void Enemy_SetRotationToTargetInWait();
     void Enemy_PlayAnimForced(long, float);
     void Enemy_PlayAnimSpeedForced(long, float, float);
 };
+
+void OBJ_PosSetDyn_C(OBJ* o, MTH_tt_Vector3* p);
+struct ObjFromHandleP30 : object { ObjFromHandleP30(void* h) { m_handle = h; } };
+inline object ObjMeP30() { return ObjFromHandleP30(SCR_ObjMe_C()); }
+inline vector SightOfP30(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector HorizonOfP30(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector PosOfP30(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector NormedP30(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline void PosSetDynP30(OBJ* o, const vector& v) { OBJ_PosSetDyn_C(o, (MTH_tt_Vector3*)&v); }
+float TIME_GetDT_C();
+long MTH_VecNull_C(MTH_tt_Vector3* v);
+float TIME_Get_C();
+#define NAVV(T, off) (*(T*)((char*)FLD(void*, 0x78) + (off)))
+void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
+long MDF_IsApply_C(MDF* m);
+void DYN_SpeedGet_C(DYN* d, MTH_tt_Vector3* v);
+void DYN_SpeedSet_C(DYN* d, MTH_tt_Vector3* v);
+OBJ* MDF_OwnerGet_C(MDF* m);
+struct GRI;
+GRI* GRID_GetBestGrid_C(MTH_tt_Vector3* p);
+void GRID_PosGet_C(GRI* g, MTH_tt_Vector3* p, MTH_tt_Vector3* out);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+unsigned long COLOR_SetRGBA_C(long r, long g, long b, long a);
+void DBG_RenderSphere_C(SCR* scr, MTH_tt_Vector3* p, float r, unsigned long c);
+void DBG_RenderVector_C(SCR* scr, MTH_tt_Vector3* p, MTH_tt_Vector3* v, unsigned long c);
+inline long NullEpsP30(const vector& v) { return MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v); }
+inline vector GridPosP30(GRI* g, vector& p) { vector r; GRID_PosGet_C(g, &p, &r); return r; }
+struct ACT;
+long ACT_CurGet_C(ACT* a);
+float ACT_CurDurationGet_C(ACT* a);
+void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_RotateAroundLocalAxis_C(OBJ* o, MTH_tt_Vector3* v, float f);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float DegToRad(SCR* scr, object o, float f);
+inline vector NormedCP30(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+inline void NormalizeToP30(const vector& a, vector& r) { MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); }
+inline float AngleP30(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C(&a, &b, (MTH_tt_Vector3*)&c); }
+inline vector BankingOfP30(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline void RotAroundP30(OBJ* o, const vector& v, float f) { OBJ_RotateAroundLocalAxis_C(o, (MTH_tt_Vector3*)&v, f); }
 
 void RS2_Enemy_libs::Enemy_PlayAnimLift() {
     SCR2CPP_Context ctx(m_scr);
@@ -670,6 +712,80 @@ long RS2_Enemy_libs::Enemy_CanUpdateHeadLookAt() {
     SCR2CPP_Context ctx(m_scr);
     return 1;
 }
+#define ROTV(T, off) (*(T*)((char*)FLD(void*, 0x78) + (off)))
+long RS2_Enemy_libs::Enemy_UpdateRotation(vector target) {
+    SCR2CPP_Context ctx(m_scr);
+    ROTV(long, 0xa20) = 3;
+    if (NullEpsP30(target - PosOfP30(m_obj)) == 1) {
+        ROTV(long, 0xa20) = 0;
+        return 0;
+    }
+    if (Enemy_IsAnimType(7) == 0) {
+        vector sight;
+        OBJ_SightGet_C(m_obj, &sight);
+        vector tgt = target;
+        vector dir;
+        NormalizeToP30(tgt - PosOfP30(m_obj), dir);
+        float a = MTH_FloatAbs_C(AngleP30(sight, dir, vector(0.0f, 0.0f, 1.0f)));
+        if (a > DegToRad(m_scr, *(object*)&m_obj, 20.0f)) {
+            dir = NormedCP30(tgt - PosOfP30(m_obj));
+            float ang = AngleP30(sight, dir, vector(0.0f, 0.0f, 1.0f));
+            float aabs = MTH_FloatAbs_C(ang);
+            if (aabs > DegToRad(m_scr, *(object*)&m_obj, 140.0f)) {
+                ROTV(long, 0x1d84) = 5;
+            } else if (aabs > DegToRad(m_scr, *(object*)&m_obj, 80.0f)) {
+                if (ang > 0.0f) ROTV(long, 0x1d84) = 3;
+                else ROTV(long, 0x1d84) = 4;
+            } else if (*(long*)((char*)FLD(void*, 0x7c) + 0x2dcc) != 0 && aabs > DegToRad(m_scr, *(object*)&m_obj, 20.0f)) {
+                if (ang > 0.0f) ROTV(long, 0x1d84) = 1;
+                else ROTV(long, 0x1d84) = 2;
+            } else {
+                ROTV(long, 0x1d84) = 0;
+            }
+            switch (ROTV(long, 0x1d84)) {
+            case 1:
+                ROTV(float, 0x1d88) = ang - DegToRad(m_scr, *(object*)&m_obj, 30.0f);
+                Enemy_PlayAnimTurnStepL();
+                break;
+            case 2:
+                ROTV(float, 0x1d88) = ang + DegToRad(m_scr, *(object*)&m_obj, 30.0f);
+                Enemy_PlayAnimTurnStepR();
+                break;
+            case 3:
+                ROTV(float, 0x1d88) = ang - DegToRad(m_scr, *(object*)&m_obj, 90.0f);
+                Enemy_PlayAnimTurn90L();
+                break;
+            case 4:
+                ROTV(float, 0x1d88) = ang + DegToRad(m_scr, *(object*)&m_obj, 90.0f);
+                Enemy_PlayAnimTurn90R();
+                break;
+            case 5:
+                if (ang < 0.0f) ROTV(float, 0x1d88) = ang + DegToRad(m_scr, *(object*)&m_obj, 180.0f);
+                else ROTV(float, 0x1d88) = ang - DegToRad(m_scr, *(object*)&m_obj, 180.0f);
+                Enemy_PlayAnimTurn180();
+                break;
+            }
+            if (ROTV(ACT*, 0x18) != 0 && ACT_CurGet_C(ROTV(ACT*, 0x18)) >= 0) {
+                char* v = (char*)FLD(void*, 0x78);
+                *(float*)(v + 0x1d88) /= ACT_CurDurationGet_C(*(ACT**)(v + 0x18));
+            }
+        }
+    }
+    if (Enemy_IsAnimType(7) == 1) {
+        if (ROTV(long, 0x1d84) != 5) ROTV(long, 0x1da4) = 1;
+        if (Enemy_IsAnimFinished() == 1) {
+            Enemy_SetRotationToTargetInWait();
+            ROTV(long, 0x1d84) = 0;
+            return 0;
+        }
+        RotAroundP30(m_obj, BankingOfP30(m_obj), ROTV(float, 0x1d88) * TIME_GetDT_C());
+        Enemy_SightSet(SightOfP30(m_obj), 0.0f);
+        return 1;
+    }
+    ROTV(long, 0x1d84) = 0;
+    return 0;
+}
+
 inline vector MainActorPosP30() { vector r; OBJ_PosGet_C(SCR_MainActorGet_C(0), &r); return r; }
 long RS2_Enemy_libs::Enemy_UpdateRotationToTarget() {
     SCR2CPP_Context ctx(m_scr);
@@ -713,16 +829,8 @@ void RS2_Enemy_libs::Enemy_ProcessImpactWithNPCProjetedOnGround(object o, long l
     Enemy_GotoState_Bumped();
 }
 
-void OBJ_PosSetDyn_C(OBJ* o, MTH_tt_Vector3* p);
-struct ObjFromHandleP30 : object { ObjFromHandleP30(void* h) { m_handle = h; } };
-inline object ObjMeP30() { return ObjFromHandleP30(SCR_ObjMe_C()); }
-inline vector SightOfP30(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
-inline vector HorizonOfP30(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
-inline vector PosOfP30(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
-inline vector NormedP30(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
-inline void PosSetDynP30(OBJ* o, const vector& v) { OBJ_PosSetDyn_C(o, (MTH_tt_Vector3*)&v); }
-float TIME_GetDT_C();
 
+// NONMATCHING: 95.8% register allocation; if/else in the loop compiled to a saved-condition (mfcr) form
 void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)FLD(void*, 0x78) + 0xa0c) == 0) {
@@ -742,8 +850,8 @@ void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
     float impactDist = 1.0f;
     for (long i = 0; i < count; i++) {
         object h = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActive(i);
-        OBJ* e = (OBJ*)h.m_handle;
-        if (e != 0 && e != SCR_ObjMe_C()) {
+        if (h.m_handle != 0 && h.m_handle != SCR_ObjMe_C()) {
+            OBJ* e = (OBJ*)h.m_handle;
             dir = PosOfP30(e) - PosOfP30(m_obj);
             dir.z = 0.0f;
             float len = MTH_VecNorm_C(&dir);
@@ -772,6 +880,69 @@ void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
     if (left != 0) PosSetDynP30(m_obj, PosOfP30(m_obj) + horizon * TIME_GetDT_C() * speed);
 }
 
+
+long RS2_Enemy_libs::Enemy_ManageNavigation() {
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_VecNull_C(&NAVV(vector, 0x5d4)) == 1) {
+        NAVV(long, 0xa20) = 0;
+        return 0;
+    }
+    Enemy_CheckActionMove();
+    vector pos;
+    vector other;
+    vector toTarget;
+    vector toOther;
+    vector otherToTarget;
+    vector dir;
+    long back;
+    pos = PosOfP30(m_obj);
+    NAVV(vector, 0x1700) = NAVV(vector, 0x5d4);
+    other = NAVV(vector, 0x5b4);
+    float d = MTH_VecDistance_C(&pos, &NAVV(vector, 0x1700));
+    if (MTH_VecDistance_C(&pos, &NAVV(vector, 0x1700)) < 0.1f) {
+        NAVV(long, 0xa20) = 0;
+        return 0;
+    }
+    if (NAVV(float, 0x5e0) < 0.05f) {
+        NAVV(long, 0xa20) = 0;
+        return 0;
+    }
+    if (d < NAVV(float, 0xa74) && NAVV(float, 0x5e0) > NAVV(float, 0x5f0)) {
+        NAVV(long, 0xa20) = 0;
+        return 0;
+    }
+    NAVV(float, 0x1708) = pos.z;
+    other.z = pos.z;
+    toOther = other - pos;
+    toTarget = NAVV(vector, 0x1700) - pos;
+    otherToTarget = other - NAVV(vector, 0x1700);
+    if (MTH_VecDotProduct_C(&toOther, &toTarget) > 0.0f) {
+        back = 0;
+        dir = NAVV(vector, 0x1700) - PosOfP30(m_obj);
+    } else {
+        back = 1;
+        dir = PosOfP30(m_obj) - NAVV(vector, 0x1700);
+    }
+    dir.z = 0.0f;
+    Enemy_SightSet(dir, 5.0f);
+    long run = Enemy_ShouldRun(MTH_VecDistance_C(&pos, &NAVV(vector, 0x1700)));
+    if (back) {
+        dir = dir * -1.0f;
+        Enemy_PlayAnimWalkBack();
+        NAVV(long, 0xa20) = 4;
+    } else if (run == 1) {
+        if (NAVV(long, 0xa20) != 2) NAVV(float, 0xa2c) = TIME_Get_C();
+        NAVV(long, 0xa20) = 2;
+        Enemy_PlayAnimRun();
+        NAVV(long, 0x1de8) = 1;
+    } else {
+        NAVV(long, 0xa20) = 1;
+        Enemy_PlayAnimWalk();
+    }
+    NAVV(vector, 0x16b8) = NormedP30(dir);
+    return 1;
+}
+
 // NONMATCHING: 83.9% branch sense and return-block layout differ
 long RS2_Enemy_libs::Enemy_IsAlwaysLookingAtTarget() {
     SCR2CPP_Context ctx(m_scr);
@@ -795,10 +966,6 @@ long RS2_Enemy_libs::Enemy_CanUpdateTorsoLookAt() {
     return 0;
 }
 
-void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
-long MDF_IsApply_C(MDF* m);
-void DYN_SpeedGet_C(DYN* d, MTH_tt_Vector3* v);
-void DYN_SpeedSet_C(DYN* d, MTH_tt_Vector3* v);
 
 long RS2_Enemy_libs::Enemy_UpdateFallDynamic(long animStart, long animFall, long animLand, long noFall, long land, long keepZDM) {
     SCR2CPP_Context ctx(m_scr);
@@ -890,6 +1057,7 @@ long RS2_Enemy_libs::Enemy_PlayerDistance_Test() {
     return 0;
 }
 
+// NONMATCHING: 85.3% by-value vector arg copies interleaved (known open problem: param forwarded by value)
 long RS2_Enemy_libs::Enemy_DBG_IsDetectedGround(long l, vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     vector p;
@@ -906,7 +1074,6 @@ long RS2_Enemy_libs::Enemy_DBG_IsDetectedGround(long l, vector a, vector b) {
     return 0;
 }
 
-OBJ* MDF_OwnerGet_C(MDF* m);
 static char lbl_1_rodata_1080[] = "Enemy_PlayerDetection_Test : Ground with ID 0 no found : ";
 
 void RS2_Enemy_libs::Enemy_PlayerDetection_Test(long) {
@@ -935,6 +1102,58 @@ void RS2_Enemy_libs::Enemy_PlayerDetection_Test(long) {
         *(long*)((char*)FLD(void*, 0x78) + 0x1e78) = 1;
         return;
     }
+}
+
+
+void RS2_Enemy_libs::Enemy_ToMoveDetection_Test() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)FLD(void*, 0x78) + 0x1e7c) = 0;
+    vector pos;
+    OBJ_PosGet_C(m_obj, &pos);
+    vector tgt = *(vector*)((char*)FLD(void*, 0x78) + 0x5d4);
+    float maxDist = *(float*)((char*)FLD(void*, 0x78) + 0x1e80);
+    GRI* grid = GRID_GetBestGrid_C(&tgt);
+    if (NullEpsP30(pos - tgt) && *(long*)((char*)FLD(void*, 0x78) + 0x2b90) == 0) goto END;
+    {
+    vector gpos;
+    if (grid != 0) gpos = GridPosP30(grid, tgt);
+    SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
+    SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
+    vector from = pos;
+    vector to = tgt;
+    from.z += 0.25f;
+    to.z += 0.25f;
+    vector dir = to - from;
+    dir.z = 0.0f;
+    if (maxDist > 0.0f) {
+        float len = MTH_VecNorm_C(&dir);
+        if (len <= 1.1f) {
+            *(long*)((char*)FLD(void*, 0x78) + 0x1e7c) = 1;
+            return;
+        }
+        dir = NormedP30(dir);
+        if (len > maxDist) len = maxDist;
+        if (RAY_CastWorld_C(&from, &dir, 0) == 0) {
+            DBG_RenderSphere_C(m_scr, &from, 0.1f, COLOR_SetRGBA_C(0, 0xff, 0, 0x80));
+            DBG_RenderVector_C(m_scr, &from, &dir, COLOR_SetRGBA_C(0, 0xff, 0, 0xff));
+            *(long*)((char*)FLD(void*, 0x78) + 0x1e7c) = 1;
+            return;
+        }
+        DBG_RenderSphere_C(m_scr, &from, 0.1f, COLOR_SetRGBA_C(0xff, 0, 0, 0x80));
+        DBG_RenderVector_C(m_scr, &from, &dir, COLOR_SetRGBA_C(0xff, 0, 0, 0xff));
+    } else {
+        MDF* hit = (MDF*)RAY_CastWorld_C(&from, &dir, 0);
+        if (hit == 0 || MDF_OwnerGet_C(hit) == SCR_MainActorGet_C(0)) {
+            DBG_RenderSphere_C(m_scr, &from, 0.1f, COLOR_SetRGBA_C(0, 0xff, 0, 0x80));
+            DBG_RenderVector_C(m_scr, &from, &dir, COLOR_SetRGBA_C(0, 0xff, 0, 0xff));
+            *(long*)((char*)FLD(void*, 0x78) + 0x1e7c) = 1;
+            return;
+        }
+        DBG_RenderSphere_C(m_scr, &from, 0.1f, COLOR_SetRGBA_C(0xff, 0, 0, 0x80));
+        DBG_RenderVector_C(m_scr, &from, &dir, COLOR_SetRGBA_C(0xff, 0, 0, 0xff));
+    }
+    }
+END:;
 }
 
 static char lbl_1_rodata_10C0[] ="Enemy_GroundDetection_Test : Ground with ID 0 no found : ";

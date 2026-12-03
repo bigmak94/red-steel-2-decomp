@@ -561,6 +561,7 @@ public:
 
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline float WDist(vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 
 void RS2_Enemy_libs::Enemy_GotoState_Inactive() {
     SCR2CPP_Context ctx(m_scr);
@@ -664,7 +665,8 @@ void RS2_Enemy_libs::Enemy_GotoState_Cover() {
     Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_110);
 }
 
-// NONMATCHING: 92.7% local/loop register allocation differs from original
+inline vector WGlobalToLocalOf(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+
 long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mainObj = (OBJ*)SCR_MainActorGet_C(0);
@@ -676,29 +678,20 @@ long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
     }
     vector p5c;
     OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x2bc0), (MTH_tt_Vector3*)&p5c);
-    float bestDist = 2147483648.0f;
-    long i = 0;
+    vector v50;
+    long i;
     long found = 0;
-    long off = 0;
+    float bestDist = 2147483648.0f;
+    i = 0;
     while (i < FLD(long, FLD(void*, this, 0x78), 0x2bec)) {
-        object owner = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), 0, 0)))->FightShootPoint_GetOwner();
+        object owner = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2bc0)), 0, 0)))->FightShootPoint_GetOwner();
         unsigned long ownerH = (unsigned long)owner.m_handle;
-        if (ownerH == SCR_ObjMe_C() || ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), 0, 0)))->FightShootPoint_IsAvailable()) {
-            vector p44;
-            OBJ_PosGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), (MTH_tt_Vector3*)&p44);
-            float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&myPos, (MTH_tt_Vector3*)&p44);
+        if (ownerH == SCR_ObjMe_C() || ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2bc0)), 0, 0)))->FightShootPoint_IsAvailable()) {
+            float dist = WDist(myPos, PosOfObj(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2bc0))));
             if (dist < bestDist) {
-                if (((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), 0, 0)))->FightShootPoint_CheckOrientToChoose()) {
-                    vector p20;
-                    OBJ_PosGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), (MTH_tt_Vector3*)&p20);
-                    vector p2c;
-                    OBJ_PosGet_C(mainObj, (MTH_tt_Vector3*)&p2c);
-                    vector v38 = p2c - p20;
-                    vector v50;
-                    v50 = v38;
-                    vector v14;
-                    MTH_VecGlobalToLocal_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), (MTH_tt_Vector3*)&v50, (MTH_tt_Vector3*)&v14);
-                    v50 = v14;
+                if (((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2bc0)), 0, 0)))->FightShootPoint_CheckOrientToChoose()) {
+                    v50 = PosOfObj(mainObj) - PosOfObj(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2bc0)));
+                    v50 = WGlobalToLocalOf(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2bc0)), v50);
                     if (v50.x > 0.0f) {
                         bestDist = dist;
                         best = i;
@@ -713,66 +706,55 @@ long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
             }
         }
         i++;
-        off += 4;
     }
-    if (FLD(long, FLD(void*, this, 0x78), 0x2bf0) == best) {
-        return best;
-    }
-    if (((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2bc0), 0, 0)))->FightShootPoint_IsAvailable() == 0) {
-        return best;
-    }
-    if (FLD(long, FLD(void*, this, 0x78), 0x2bf0) != -1) {
-        object owner2 = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + FLD(long, FLD(void*, this, 0x78), 0x2bf0) * 4, 0x2bc0), 0, 0)))->FightShootPoint_GetOwner();
-        if ((long)owner2.m_handle == SCR_ObjMe_C()) {
-            ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + FLD(long, FLD(void*, this, 0x78), 0x2bf0) * 4, 0x2bc0), 0, 0)))->FightShootPoint_Release();
+    if (FLD(long, FLD(void*, this, 0x78), 0x2bf0) != best) {
+        if (((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2bc0), 0, 0)))->FightShootPoint_IsAvailable()) {
+            if (FLD(long, FLD(void*, this, 0x78), 0x2bf0) != -1) {
+                object owner2 = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + FLD(long, FLD(void*, this, 0x78), 0x2bf0) * 4, 0x2bc0), 0, 0)))->FightShootPoint_GetOwner();
+                unsigned long owner2H = (unsigned long)owner2.m_handle;
+                if (owner2H == SCR_ObjMe_C()) {
+                    ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + FLD(long, FLD(void*, this, 0x78), 0x2bf0) * 4, 0x2bc0), 0, 0)))->FightShootPoint_Release();
+                }
+            }
+            object me;
+            me.m_handle = (void*)SCR_ObjMe_C();
+            ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2bc0), 0, 0)))->FightShootPoint_Lock(me);
+            FLD(long, FLD(void*, this, 0x78), 0x2bf0) = best;
         }
     }
-    object me;
-    me.m_handle = (void*)SCR_ObjMe_C();
-    ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2bc0), 0, 0)))->FightShootPoint_Lock(me);
     return best;
 }
 
-// NONMATCHING: 96% stack slot and register order of locals differ
+inline vector WLocalToGlobalOf(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 void RS2_Enemy_libs::Enemy_GetClosestCoverPosition() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mainObj = (OBJ*)SCR_MainActorGet_C(0);
     vector mainPos;
     OBJ_PosGet_C(mainObj, (MTH_tt_Vector3*)&mainPos);
+    vector vcc;
     vector c0;
+    vector pb4;
+    vector va8;
     if (FLD(void*, FLD(void*, this, 0x78), 0x5d0) != 0) {
-        vector t9c;
-        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x5d0), (MTH_tt_Vector3*)&t9c);
-        c0 = t9c;
+        c0 = PosOfObj((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x5d0));
     } else {
-        vector t90;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&t90);
-        c0 = t90;
+        c0 = PosOfObj(m_obj);
     }
+    long i;
     float bestDist = 2147483648.0f;
     long best = -1;
     if (FLD(long, FLD(void*, this, 0x78), 0x2bfc) != 0) {
         return;
     }
     FLD(long, FLD(void*, this, 0x78), 0x2c04) = 0;
-    long off = 0;
-    long i = 0;
-    float zero = 0.0f;
+    i = 0;
     while (i < FLD(long, FLD(void*, this, 0x78), 0x2be8)) {
-        void* mdf = OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), 0, 0);
+        void* mdf = OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2b98)), 0, 0);
         if (mdf != 0) {
-            vector p84;
-            OBJ_PosGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&p84);
-            float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&c0, (MTH_tt_Vector3*)&p84);
-            vector p6c;
-            OBJ_PosGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&p6c);
-            vector p78v = mainPos - p6c;
-            vector pb4;
-            pb4 = p78v;
-            vector p60;
-            MTH_VecGlobalToLocal_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&pb4, (MTH_tt_Vector3*)&p60);
-            pb4 = p60;
-            if (pb4.x > zero) {
+            float dist = WDist(c0, PosOfObj(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2b98))));
+            pb4 = mainPos - PosOfObj(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2b98)));
+            pb4 = WGlobalToLocalOf(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + i * 4, 0x2b98)), pb4);
+            if (pb4.x > 0.0f) {
                 if (((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightCoverPoint_IsAvailable() != 0) {
                     if (dist < bestDist) {
                         best = i;
@@ -782,46 +764,31 @@ void RS2_Enemy_libs::Enemy_GetClosestCoverPosition() {
             }
         }
         i++;
-        off += 4;
     }
     if (best != -1) {
         FLD(long, FLD(void*, this, 0x78), 0x2c04) = 1;
-        off = best * 4;
-        vector v54;
-        OBJ_PosGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&v54);
-        vector vcc;
-        vcc = v54;
-        FLD(void*, FLD(void*, this, 0x78), 0x2bfc) = OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), 0, 0);
+        vcc = PosOfObj(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2b98)));
+        FLD(void*, FLD(void*, this, 0x78), 0x2bfc) = OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2b98)), 0, 0);
         if (FLD(void*, FLD(void*, this, 0x78), 0x2bfc) != 0) {
             object me;
             me.m_handle = (void*)SCR_ObjMe_C();
             ((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x2bfc)))->FightCoverPoint_Lock(me);
             FLD(long, FLD(void*, this, 0x78), 0x2c00) = ((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x2bfc)))->FightCoverPoint_GetCoverType();
             if (((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x2bfc)))->FightCoverPoint_IsCoverPonctual() == 0) {
-                vector v24;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v24);
-                vector v30;
-                OBJ_PosGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&v30);
-                vector v3c = v30 - v24;
-                vector v48;
-                MTH_VecGlobalToLocal_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&v3c, (MTH_tt_Vector3*)&v48);
-                vector va8;
-                va8 = v48;
+                va8 = WGlobalToLocalOf(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2b98)), PosOfObj(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2b98))) - PosOfObj(m_obj));
                 va8.x = 0.0f;
                 va8.z = 0.0f;
-                vector v18;
-                MTH_VecLocalToGlobal_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), (MTH_tt_Vector3*)&va8, (MTH_tt_Vector3*)&v18);
-                vcc -= v18;
+                vcc -= WLocalToGlobalOf(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + best * 4, 0x2b98)), va8);
             }
             FLD(vector, FLD(void*, this, 0x78), 0x2c08) = vcc;
         }
+        return;
     } else {
         if (FLD(void*, FLD(void*, this, 0x78), 0x2bfc) != 0) {
             ((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x2bfc)))->FightCoverPoint_Release();
             FLD(void*, FLD(void*, this, 0x78), 0x2bfc) = 0;
         }
-        vector zc(0.0f, 0.0f, 0.0f);
-        FLD(vector, FLD(void*, this, 0x78), 0x2c08) = zc;
+        FLD(vector, FLD(void*, this, 0x78), 0x2c08) = vector(0.0f, 0.0f, 0.0f);
     }
 }
 
@@ -930,12 +897,9 @@ void RS2_Enemy_libs::Enemy_GoalUpdate() {
     Enemy_GotoState_Wait();
 }
 
-// NONMATCHING: 99% stack slot order of temporaries differs
+inline long WNullEps(const vector& v) { return MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v); }
 void RS2_Enemy_libs::Enemy_SetTargetInfo() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    vector v2c;
-    vector v14;
     FLD(float, FLD(void*, this, 0x78), 0x5f0) = FLD(float, FLD(void*, this, 0x78), 0x5e0);
     FLD(vector, FLD(void*, this, 0x78), 0x5a0) = FLD(vector, FLD(void*, this, 0x78), 0x5b4);
     FLD(vector, FLD(void*, this, 0x78), 0x5b4) = vector(0.0f, 0.0f, 0.0f);
@@ -945,23 +909,17 @@ void RS2_Enemy_libs::Enemy_SetTargetInfo() {
         FLD(vector, FLD(void*, this, 0x78), 0x1d98) = FLD(vector, FLD(void*, this, 0x78), 0x5b4);
     } else if (FLD(void*, FLD(void*, this, 0x78), 0x598) != 0) {
         FLD(void*, FLD(void*, this, 0x78), 0x59c) = OBJ_MDFGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), 0, 0);
-        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), (MTH_tt_Vector3*)&pos);
-        FLD(vector, FLD(void*, this, 0x78), 0x5b4) = pos;
+        FLD(vector, FLD(void*, this, 0x78), 0x5b4) = PosOfObj((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598));
         void* mdf = OBJ_MDFGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), 6, 0);
         if (mdf != 0) {
-            OBJ_PosGet_C((OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 1), (MTH_tt_Vector3*)&v2c);
-            FLD(vector, FLD(void*, this, 0x78), 0x1d98) = v2c;
+            FLD(vector, FLD(void*, this, 0x78), 0x1d98) = PosOfObj((OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 1));
         } else {
             FLD(vector, FLD(void*, this, 0x78), 0x1d98) = FLD(vector, FLD(void*, this, 0x78), 0x5b4);
         }
     }
     if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&FLD(vector, FLD(void*, this, 0x78), 0x5b4)) == 0) {
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v14);
-        vector v20 = FLD(vector, FLD(void*, this, 0x78), 0x5b4) - v14;
-        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v20) == 0) {
-            vector v8;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v8);
-            FLD(float, FLD(void*, this, 0x78), 0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&FLD(vector, FLD(void*, this, 0x78), 0x5b4), (MTH_tt_Vector3*)&v8);
+        if (WNullEps(FLD(vector, FLD(void*, this, 0x78), 0x5b4) - PosOfObj(m_obj)) == 0) {
+            FLD(float, FLD(void*, this, 0x78), 0x5c0) = WDist(FLD(vector, FLD(void*, this, 0x78), 0x5b4), PosOfObj(m_obj));
             goto done;
         }
     }
@@ -969,12 +927,13 @@ void RS2_Enemy_libs::Enemy_SetTargetInfo() {
 done:;
 }
 
-// NONMATCHING: 95.9% extra temporaries: frame size 0x110 vs 0x100
+inline vector WNormOf(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+struct WObjFromHandle : object { WObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object WObjMe() { return WObjFromHandle(SCR_ObjMe_C()); }
 void RS2_Enemy_libs::Enemy_SetToMoveInfo() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    FLD(vector, FLD(void*, this, 0x78), 0x5d4) = pos;
+    vector e4;
+    FLD(vector, FLD(void*, this, 0x78), 0x5d4) = PosOfObj(m_obj);
     if (MTH_VecNull_C((MTH_tt_Vector3*)&FLD(vector, FLD(void*, this, 0x78), 0x5e4)) == 0) {
         FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5e4);
     } else if (FLD(long, FLD(void*, this, 0x78), 0x2b90) != 0 && Enemy_ShouldTakeCover()) {
@@ -989,11 +948,9 @@ void RS2_Enemy_libs::Enemy_SetToMoveInfo() {
             FLD(long, FLD(void*, this, 0x78), 0x2c04) = 0;
         }
         long idx = Enemy_GetClosestShootPointFromPlayer();
-        if (FLD(void*, (char*)FLD(void*, this, 0x78) + idx * 4, 0x2bc0) != 0) {
+        if (*(void* volatile*)((char*)FLD(void*, this, 0x78) + idx * 4 + 0x2bc0) != 0) {
             FLD(void*, FLD(void*, this, 0x78), 0x5d0) = FLD(void*, (char*)FLD(void*, this, 0x78) + idx * 4, 0x2bc0);
-            vector cc;
-            OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x5d0), (MTH_tt_Vector3*)&cc);
-            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = cc;
+            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = PosOfObj((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x5d0));
         }
     } else {
         if (FLD(long, FLD(void*, this, 0x78), 0x2bfc) != 0) {
@@ -1002,17 +959,12 @@ void RS2_Enemy_libs::Enemy_SetToMoveInfo() {
             FLD(long, FLD(void*, this, 0x78), 0x2c04) = 0;
         }
         if (Enemy_IsAttacking() == 1) {
-            object me;
-            me.m_handle = (void*)SCR_ObjMe_C();
-            void* univ = SCR_go_GetUniverseInit();
-            vector ap = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, univ, 0x13e7c)))->EnemyManager_GetAttackPosition(me);
-            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = ap;
+            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetAttackPosition(WObjMe());
         } else if (FLD(long, FLD(void*, this, 0x78), 0x8e4) == 1) {
             long k = FLD(long, FLD(void*, this, 0x78), 0x16f0);
             if (k >= 0) {
                 void* epm = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1A4, 0, 0));
-                vector slot = ((RS2_EnemyPositioningManager_libs*)epm)->EPM_GetSlotPos(k);
-                FLD(vector, FLD(void*, this, 0x78), 0x5d4) = slot;
+                FLD(vector, FLD(void*, this, 0x78), 0x5d4) = ((RS2_EnemyPositioningManager_libs*)epm)->EPM_GetSlotPos(k);
             }
         } else {
             if (Enemy_IsPlayerDetected() == 0) goto SM_ELSE;
@@ -1023,44 +975,27 @@ SM_ELSE:
 SM_THEN:
             {
                     if (Enemy_IsMyTargetSeeMeVeryFront() == 1) {
-                        vector p90;
-                        OBJ_PosGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p90);
-                        vector p9c;
-                        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p9c);
-                        vector e4 = p9c - p90;
+                        e4 = PosOfObj(m_obj) - PosOfObj((OBJ*)SCR_MainActorGet_C(0));
                         e4.z = 0.0f;
-                        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
-                            vector v78;
-                            MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v78);
-                            e4 = v78 * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) != 0) {
+                            e4 = WNormOf(e4) * FLD(float, FLD(void*, this, 0x78), 0xa44);
                         }
-                        vector v6c = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
-                        FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v6c;
+                        FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
                     } else {
                         if (FLD(float, FLD(void*, this, 0x78), 0x5c0) > FLD(float, FLD(void*, this, 0x78), 0xa44)) {
-                            vector p54;
-                            OBJ_SightGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p54);
-                            vector e4 = p54 * FLD(float, FLD(void*, this, 0x78), 0xa44);
-                            if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
-                                vector v3c;
-                                MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v3c);
-                                e4 = v3c * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                            e4 = SightOfObj((OBJ*)SCR_MainActorGet_C(0)) * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                            if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) != 0) {
+                                e4 = WNormOf(e4) * FLD(float, FLD(void*, this, 0x78), 0xa44);
                             }
-                            vector v30 = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
-                            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v30;
+                            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
                         }
                     }
             }
 SM_END:;
         }
     }
-    vector p18;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p18);
-    vector p24 = FLD(vector, FLD(void*, this, 0x78), 0x5d4) - p18;
-    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&p24) == 0) {
-        vector pc;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pc);
-        FLD(float, FLD(void*, this, 0x78), 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)&FLD(vector, FLD(void*, this, 0x78), 0x5d4), (MTH_tt_Vector3*)&pc);
+    if (WNullEps(FLD(vector, FLD(void*, this, 0x78), 0x5d4) - PosOfObj(m_obj)) == 0) {
+        FLD(float, FLD(void*, this, 0x78), 0x5e0) = WDist(FLD(vector, FLD(void*, this, 0x78), 0x5d4), PosOfObj(m_obj));
     } else {
         FLD(float, FLD(void*, this, 0x78), 0x5e0) = 0.0f;
     }
@@ -1121,7 +1056,6 @@ void RS2_Enemy_libs::Enemy_UpdateBankingWithLeanDirX() {
     FLD(long, FLD(void*, this, 0x78), 0x1de8) = 0;
 }
 
-// NONMATCHING: 99% stack slot order of temporaries differs
 long RS2_Enemy_libs::Enemy_IsRotationToTargetOK() {
     SCR2CPP_Context ctx(m_scr);
     vector n;

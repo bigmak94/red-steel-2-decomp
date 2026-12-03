@@ -171,26 +171,22 @@ void RS2_Timer_libs::Timer_Undisplay() {
 }
 
 // ---- Timer_Display ----
-// NONMATCHING: 99% register choice for the m_initVars/m_vars loads and float temporaries
 void RS2_Timer_libs::Timer_Display() {
     SCR2CPP_Context ctx(m_scr);
     if (IV_L(0x10)) {
         long mins, secs;
         if (IV_L(0xc)) {
             if (IV_F(0x5a4) < MV_F(4)) {
-                float rem = MV_F(4) - IV_F(0x5a4);
-                long t = (long)rem;
-                mins = (long)(rem / 60.0f);
-                secs = t % 60;
+                mins = (long)((MV_F(4) - IV_F(0x5a4)) / 60.0f);
+                secs = (long)(MV_F(4) - IV_F(0x5a4)) % 60;
             } else {
                 mins = 0;
                 secs = 0;
             }
         } else {
             float el = IV_F(0x5a4);
-            long t = (long)el;
             mins = (long)(el / 60.0f);
-            secs = t % 60;
+            secs = (long)el % 60;
         }
         long mBuf[3];
         SCR_string2unichar_C(mBuf, "", 1);

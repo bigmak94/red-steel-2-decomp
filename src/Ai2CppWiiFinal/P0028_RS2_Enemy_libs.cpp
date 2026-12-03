@@ -1009,7 +1009,126 @@ long RS2_Enemy_libs::Enemy_GetAnimEntryDefault() {
     SCR2CPP_Context ctx(m_scr);
     return -1;
 }
-// NONMATCHING: 0% Enemy_GetAnimEntry (1684 bytes, nested switches on entry type/end type with three jump tables) not decoded; declared only
+// ---- Enemy_GetAnimEntry ----
+long RS2_Enemy_libs::Enemy_GetAnimEntry(long type) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (Enemy_GetEntryType()) {
+    case 6:
+        switch (type) {
+        case 0: return 0x1ba;
+        case 1: return 0x1bb;
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 1: return 0x1bd;
+            case 2: return 0x1bc;
+            case 0: return 0x1bc;
+            default: return 0x1bd;
+            }
+        }
+    case 8:
+        switch (type) {
+        case 0: return 0x1be;
+        case 1: return 0x1bf;
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 3: return 0x1c1;
+            case 4: return 0x1c0;
+            case 0: return 0x1c0;
+            default: return 0x1c1;
+            }
+        }
+    case 1:
+        switch (type) {
+        case 0: return 0x1c2;
+        case 1: return 0x1c3;
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 5: return 0x1c5;
+            case 6: return 0x1c4;
+            case 0: return 0x1c4;
+            default: return 0x1c5;
+            }
+        }
+    case 7:
+        switch (type) {
+        case 0: return 0x1c6;
+        case 1: return 0x1c7;
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 7: return 0x1c9;
+            case 8: return 0x1c8;
+            case 0: return 0x1c8;
+            default: return 0x1c9;
+            }
+        }
+    case 2:
+        switch (type) {
+        case 0: return 0x1ca;
+        case 1: return 0x1cb;
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 9: return 0x1cd;
+            case 10: return 0x1cc;
+            case 0: return 0x1cc;
+            default: return 0x1cd;
+            }
+        }
+    case 4:
+        return 0x1ce;
+    case 5:
+        return 0x1cf;
+    case 9:
+        switch (type) {
+        case 0: return 0x1d0;
+        case 1: return -1;
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 1: return 0x1bd;
+            case 2: return 0x1bc;
+            case 3: return 0x1c1;
+            case 4: return 0x1c0;
+            case 5: return 0x1c5;
+            case 6: return 0x1c4;
+            case 7: return 0x1c9;
+            case 8: return 0x1c8;
+            case 9: return 0x1cd;
+            case 10: return 0x1cc;
+            default: return 0x1cd;
+            }
+        }
+    case 10:
+        return 0x1d1;
+    case 11:
+        switch (type) {
+        case 0: return 0x1d2;
+        case 1:
+            switch (Enemy_GetEntryEndType()) {
+            case 1: case 2: return 0x1bb;
+            case 3: case 4: return 0x1bf;
+            case 5: case 6: return 0x1c3;
+            case 7: case 8: return 0x1c7;
+            case 9: case 10: return 0x1cb;
+            default: return 0x1cb;
+            }
+        case 2:
+            switch (Enemy_GetEntryEndType()) {
+            case 1: return 0x1bd;
+            case 2: return 0x1bc;
+            case 3: return 0x1c1;
+            case 4: return 0x1c0;
+            case 5: return 0x1c5;
+            case 6: return 0x1c4;
+            case 7: return 0x1c9;
+            case 8: return 0x1c8;
+            case 9: return 0x1cd;
+            case 10: return 0x1cc;
+            default: return 0x1cd;
+            }
+        }
+    default:
+        return Enemy_GetAnimEntryDefault();
+    }
+}
 // ---- Enemy_HasOneAnimEntry ----
 // NONMATCHING: 94% switch block layout (+16 bytes)
 long RS2_Enemy_libs::Enemy_HasOneAnimEntry() {

@@ -11,7 +11,7 @@ struct MDF;
 struct S_FightEvent;
 struct ViD_tt_Stock_;
 struct SCR_tt_Trigger_;
-struct MTH_tt_Matrix44 { float m[16]; };
+struct MTH_tt_Matrix44 { float m[16]; MTH_tt_Matrix44() {} };
 
 class RS2_Pawn_libs { public: void Pawn_Component_Type_Display(long, long); void Pawn_Component_Add(S_PawnComponent); void Pawn_Component_Display(long); };
 MDF* OBJ_MDFGet_C(OBJ* o, long a, long b);
@@ -689,15 +689,15 @@ void RS2_Enemy_libs::Enemy_SetGrenadeState(long s) {
 }
 
 
-// NONMATCHING: 98.7% local struct/ctor stack placement differs
+// NONMATCHING: 98.7% stack layout now exact; only the f00/f04 store sequence differs (original re-reads a.m_handle for the MDFGet call: two loads)
+inline MTH_tt_Matrix44 IWC_RotOf(const object& o) { MTH_tt_Matrix44 r; OBJ_RotationGetM44_C((OBJ*)o.m_handle, &r); return r; }
+
 void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle) {
         OBJ_HieSetFather_C((OBJ*)a.m_handle, (OBJ*)b.m_handle);
         {
-            MTH_tt_Matrix44 m44;
-            OBJ_RotationGetM44_C((OBJ*)b.m_handle, &m44);
-            OBJ_RotationSetM44_C((OBJ*)a.m_handle, &m44);
+            OBJ_RotationSetM44_C((OBJ*)a.m_handle, &IWC_RotOf(b));
             MTH_tt_Vector3 pos;
             OBJ_PosGet_C((OBJ*)b.m_handle, &pos);
             OBJ_PosSet_C((OBJ*)a.m_handle, &pos);
@@ -784,7 +784,6 @@ void RS2_Enemy_libs::Enemy_DetachWeapons() {
 }
 
 
-// NONMATCHING: 99.7% float constant literal label and fmuls operand order differ
 void RS2_Enemy_libs::Enemy_SetCombo(long p1, long p2, long p3, long p4, float p5, float p6, long p7) {
     SCR2CPP_Context ctx(m_scr);
     long kind;
@@ -810,11 +809,11 @@ void RS2_Enemy_libs::Enemy_SetCombo(long p1, long p2, long p3, long p4, float p5
     if (p6 > 0.0f) {
         if ((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3004)) != -1) {
             SC_ENT(float, 0x5850) = Enemy_GetAnimDuration((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3004)));
-            SC_ENT(float, 0x5850) = SC_ENT(float, 0x5850) * p6;
+            SC_ENT(float, 0x5850) *= p6;
         }
         if ((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3060)) != -1) {
             SC_ENT(float, 0x5854) = Enemy_GetAnimDuration((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3060)));
-            SC_ENT(float, 0x5854) = SC_ENT(float, 0x5854) * p6;
+            SC_ENT(float, 0x5854) *= p6;
         }
     }
 #undef SC_ENT
@@ -950,20 +949,20 @@ void RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor() {
 }
 
 
-// NONMATCHING: 97.7% loop register allocation
+struct EnCmb { long a00; long a04; long a08; long a0C; float a10; long a14; float a18; float a1C; float a20; long a24; long a28; };
+struct EnIV5834 { char pad[0x5834]; EnCmb cmb[0x24][12]; };
+
 void RS2_Enemy_libs::Enemy_ResetComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 0x24; i++) {
-        long base = i * 0x210;
         for (long j = 0; j < 12; j++) {
-            long off = base + j * 0x2c;
-            ENEMY_IVAR(long, 0x5834 + off) = -1;
-            ENEMY_IVAR(long, 0x5840 + off) = 0;
-            ENEMY_IVAR(float, 0x5844 + off) = 0.0f;
-            ENEMY_IVAR(float, 0x584c + off) = 0.0f;
-            ENEMY_IVAR(float, 0x5850 + off) = 0.0f;
-            ENEMY_IVAR(float, 0x5854 + off) = 0.0f;
-            ENEMY_IVAR(long, 0x5858 + off) = 1;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a00 = -1;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a0C = 0;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a10 = 0.0f;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a18 = 0.0f;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a1C = 0.0f;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a20 = 0.0f;
+            ((EnIV5834*)m_initVars)->cmb[i][j].a24 = 1;
         }
     }
 }
@@ -1286,7 +1285,11 @@ void RS2_Enemy_libs::Enemy_ProcessDataSet_PickUp() {
 
 
 inline vector DynSpeedOf(DYN* d) { vector r; DYN_SpeedGet_C(d, &r); return r; }
-// NONMATCHING: 93.2% stack layout of vector temporaries
+inline vector AAA_MBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, &r); return r; }
+inline vector AAA_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline void AAA_SpeedSet(DYN* d, const vector& v) { DYN_SpeedSet_C(d, (MTH_tt_Vector3*)&v); }
+inline object AAA_ObjMe() { return ObjFromHandle((long)SCR_ObjMe_C()); }
+// NONMATCHING: 98.5% only the scheduling of one addi r3,r1,0x84 (v84 address) differs
 long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x18) && MDF_IsApply_C((MDF*)ENEMY_IVAR(long, 0x2d34))) {
@@ -1296,11 +1299,7 @@ long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
             v78.z = 0.0f;
         }
         if (!Enemy_IsActionGridMove()) {
-            vector v54;
-            ACT_MBMoveGet_C((ACT*)ENEMY_VAR(void*, 0x18), &v54);
-            vector v60;
-            MTH_VecLocalToGlobal_C((OBJ*)m_obj, &v54, &v60);
-            v84 = v60;
+            v84 = AAA_L2G((OBJ*)m_obj, AAA_MBMoveOf((ACT*)ENEMY_VAR(void*, 0x18)));
             float dt = TIME_GetDT_C();
             v84.x = v84.x / dt;
             v84.y = v84.y / dt;
@@ -1313,22 +1312,13 @@ long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
             v84.z = v84.z + v78.z;
         }
         if (MTH_VecNull_C((MTH_tt_Vector3*)((char*)m_initVars + 0x18))) {
-            object me;
-            me.m_handle = SCR_ObjMe_C();
-            RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
-            vector v3c = em->EnemyManager_SoftColCompute(me);
-            vector v48 = v84 + v3c;
-            DYN_SpeedSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), &v48);
+            AAA_SpeedSet((DYN*)ENEMY_IVAR(long, 0x2d34), v84 + ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SoftColCompute(AAA_ObjMe()));
         } else {
-            vector v30 = v84 + *(vector*)((char*)m_initVars + 0x18);
-            DYN_SpeedSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), &v30);
+            AAA_SpeedSet((DYN*)ENEMY_IVAR(long, 0x2d34), v84 + *(vector*)((char*)m_initVars + 0x18));
         }
-        vector z1(0.0f, 0.0f, 0.0f);
-        *(vector*)((char*)m_vars + 0x1f44) = z1;
-        vector z2(0.0f, 0.0f, 0.0f);
-        *(vector*)((char*)m_vars + 0x1f50) = z2;
-        vector z3(0.0f, 0.0f, 0.0f);
-        *(vector*)((char*)m_initVars + 0x18) = z3;
+        *(vector*)((char*)m_vars + 0x1f44) = vector(0.0f, 0.0f, 0.0f);
+        *(vector*)((char*)m_vars + 0x1f50) = vector(0.0f, 0.0f, 0.0f);
+        *(vector*)((char*)m_initVars + 0x18) = vector(0.0f, 0.0f, 0.0f);
     }
     return 1;
 }
@@ -1460,7 +1450,7 @@ void RS2_Enemy_libs::Enemy_Scale(float s) {
 }
 
 
-// NONMATCHING: 92.0% vector temporary copy sequence differs
+// NONMATCHING: 94.2% callee-saved register assignment (this/saved/zero) and one fmr f3 placement differ
 void RS2_Enemy_libs::Enemy_Reset() {
     SCR2CPP_Context ctx(m_scr);
     long saved = *(long*)m_vars;
@@ -1488,8 +1478,7 @@ void RS2_Enemy_libs::Enemy_Reset() {
     ENEMY_VAR(float, 0x1734) = 0.0f;
     ENEMY_VAR(float, 0x1738) = 0.0f;
     ENEMY_VAR(float, 0x1e58) = -10000.0f;
-    vector a20(0.0f, 0.0f, 0.0f);
-    ENEMY_VAR(vector, 0x1e5c) = a20;
+    ENEMY_VAR(vector, 0x1e5c) = vector(0.0f, 0.0f, 0.0f);
     ENEMY_VAR(long, 0x1e78) = 0;
     ENEMY_VAR(long, 0x1e7c) = 0;
     ENEMY_IVAR(long, 0x2e18) = 0;
@@ -1497,8 +1486,7 @@ void RS2_Enemy_libs::Enemy_Reset() {
     ENEMY_VAR(float, 0x1ea0) = 0.0f;
     ENEMY_VAR(float, 0x1ea4) = 0.0f;
     ENEMY_VAR(long, 0x1dcc) = 0;
-    vector a14(0.0f, 0.0f, 0.0f);
-    ENEMY_VAR(vector, 0x1dc0) = a14;
+    ENEMY_VAR(vector, 0x1dc0) = vector(0.0f, 0.0f, 0.0f);
     ENEMY_VAR(long, 0x23c) = 1;
     ENEMY_VAR(long, 0x470) = ENEMY_IVAR(long, 0x2de8);
     ENEMY_VAR(long, 0x24c) = 0;
@@ -1517,8 +1505,7 @@ void RS2_Enemy_libs::Enemy_Reset() {
         DYN_ZDMFlagsSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0, 0, 2);
         DYN_FlagsSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0, 1);
     }
-    vector a8(0.0f, 0.0f, 0.0f);
-    DYN_SpeedSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), &a8);
+    AAA_SpeedSet((DYN*)ENEMY_IVAR(long, 0x2d34), vector(0.0f, 0.0f, 0.0f));
     ENEMY_VAR(long, 0x1a38) = 1;
     for (long k = 0; k < 5; k++) {
         ENEMY_VAR(long, 0x4ac + k * 4) = 0;

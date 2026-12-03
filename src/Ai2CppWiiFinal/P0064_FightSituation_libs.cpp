@@ -217,20 +217,18 @@ long FightSituation_libs::FightSituation_GetWallType(long i) {
     return -1;
 }
 
-// NONMATCHING: 99% register allocation in the loop compare (handle vs element)
 void FightSituation_libs::FightSituation_RegisterAsCliffNotifier(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long n = FLD_L(m_initVars, 0x13e0);
-    for (long i = 0; i < n; i++) {
-        if ((unsigned long)FLD_L((char*)m_initVars + i * 4, 0x13b0) == (unsigned long)o.m_handle) return;
+    for (long i = 0; i < FLD_L(m_initVars, 0x13e0); i++) {
+        object t = *(object*)((char*)m_initVars + i * 4 + 0x13b0);
+        if (t.m_handle == o.m_handle) return;
     }
-    if (n < 12) {
-        FLD_L((char*)m_initVars + n * 4, 0x13b0) = (long)o.m_handle;
+    if (FLD_L(m_initVars, 0x13e0) < 12) {
+        FLD_L((char*)m_initVars + FLD_L(m_initVars, 0x13e0) * 4, 0x13b0) = (long)o.m_handle;
         FLD_L(m_initVars, 0x13e0) = FLD_L(m_initVars, 0x13e0) + 1;
     }
 }
 
-// NONMATCHING: 99% register allocation in the shift loop (found flag vs index)
 void FightSituation_libs::FightSituation_UnregisterAsCliffNotifier(object o) {
     SCR2CPP_Context ctx(m_scr);
     long i;
@@ -238,8 +236,11 @@ void FightSituation_libs::FightSituation_UnregisterAsCliffNotifier(object o) {
     for (i = 0; i < FLD_L(m_initVars, 0x13e0); i++) {
         if (found) {
             FLD_L((char*)m_initVars + (i - 1) * 4, 0x13b0) = FLD_L((char*)m_initVars + i * 4, 0x13b0);
-        } else if ((unsigned long)FLD_L((char*)m_initVars + i * 4, 0x13b0) == (unsigned long)o.m_handle) {
-            found = 1;
+        } else {
+            object t = *(object*)((char*)m_initVars + i * 4 + 0x13b0);
+            if (t.m_handle == o.m_handle) {
+                found = 1;
+            }
         }
     }
     if (found) {

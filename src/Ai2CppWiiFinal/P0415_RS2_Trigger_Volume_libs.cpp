@@ -160,14 +160,16 @@ void RS2_Trigger_Volume_libs::Trigger_Volume_initTimer() {
 
 void RS2_Trigger_Volume_libs::Trigger_Volume_EnterArea() {
     SCR2CPP_Context ctx(m_scr);
-    long i;
-    long off;
-    for (i = 0, off = 0; i < 5; i++, off += 0xe0) {
+    long off = 0;
+    long i = 0;
+    for (; i < 5; i++, off += 0xe0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x14))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x14));
         }
     }
-    for (i = 0, off = 0; i < 5; i++, off += 0xc) {
+    i = 0;
+    off = 0;
+    for (; i < 5; i++, off += 0xc) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0x8d4))) {
             ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + off + 0x8d4));
         }
@@ -176,14 +178,16 @@ void RS2_Trigger_Volume_libs::Trigger_Volume_EnterArea() {
 
 void RS2_Trigger_Volume_libs::Trigger_Volume_LeaveArea() {
     SCR2CPP_Context ctx(m_scr);
-    long i;
-    long off;
-    for (i = 0, off = 0; i < 5; i++, off += 0xe0) {
+    long off = 0;
+    long i = 0;
+    for (; i < 5; i++, off += 0xe0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x474))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x474));
         }
     }
-    for (i = 0, off = 0; i < 5; i++, off += 0xc) {
+    i = 0;
+    off = 0;
+    for (; i < 5; i++, off += 0xc) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0x910))) {
             ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + off + 0x910));
         }
@@ -266,9 +270,7 @@ void RS2_Trigger_Volume_libs::MSGLIB_DoAction(long action) {
 
 void RS2_Trigger_Volume_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    for (; i < 5; i++, off += 12) {
+    for (long i = 0, off = 0; i < 5; i++, off += 12) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964))) {
             if (((*(long*)((char*)m_initVars + 0x99c) >> i) & 1) == 0 || arg != 0) {
                 SCR_tt_StringID_ idA = id;
@@ -289,10 +291,10 @@ void RS2_Trigger_Volume_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[5];
     OBJ* o;
     SCR2CPP_Context ctx(m_scr);
+    long off = 0;
+    long i = 0;
     long count = 0;
-    long i;
-    long off;
-    for (i = 0, off = 0; i < 5; i++, off += 12) {
+    for (; i < 5; i++, off += 12) {
         SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964);
         if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
             ids[count].id = *(unsigned long*)((char*)m_initVars + off + 0x964);
@@ -360,8 +362,7 @@ void RS2_Trigger_Volume_libs::Actor_CheckpointExchange(long* data, long mode) {
         data[1] |= (*(long*)((char*)m_initVars + 0x954) & 3) << 30;
         {
             char* iv = (char*)m_initVars;
-            long fl = *(long*)(iv + 0x99c);
-            *(long*)(iv + 0x99c) = fl | (fl >> 5);
+            *(long*)(iv + 0x99c) |= *(long*)(iv + 0x99c) >> 5;
         }
         data[1] |= *(long*)((char*)m_initVars + 0x99c) & 0x1f;
     }

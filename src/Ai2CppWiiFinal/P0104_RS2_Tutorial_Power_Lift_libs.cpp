@@ -249,14 +249,12 @@ END:
     ;
 }
 
-// NONMATCHING: 99.9% register choice for the constant 1 in the early-return block (li r4/r5 swapped)
 void RS2_Tutorial_Power_Lift_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
     if (PL_IV(0x6c) != 0) {
         PL_IV(0x74) = 1;
-        long st = PL_IV(0x50);
-        if ((unsigned long)(st - 2) <= 1) {
+        if (PL_IV(0x50) == 2 || PL_IV(0x50) == 3) {
             PL_IV(0x50) = 1;
         }
         PL_VIDEO()->Tutorial_Video_Manager_Stop();

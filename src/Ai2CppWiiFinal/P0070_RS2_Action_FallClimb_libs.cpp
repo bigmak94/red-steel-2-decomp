@@ -110,7 +110,7 @@ float RS2_Action_FallClimb_libs::FallClimb_GetAngleVec(vector& a, vector& b) {
 }
 
 // Action_OnEnter__25RS2_Action_FallClimb_libsFv
-// NONMATCHING: 99.6% local vector stack slots are permuted (declaration order of ctor'd vector locals)
+// NONMATCHING: 99.7% only the stack-slot order WITHIN each statement's vector group differs (target: first-evaluated temp lowest; vector::operator-/+/unary- are inlined arithmetic there, helper wrappers do not inline)
 void RS2_Action_FallClimb_libs::Action_OnEnter() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_OnEnter();
@@ -120,6 +120,8 @@ void RS2_Action_FallClimb_libs::Action_OnEnter() {
     FC_PAWN()->PawnPlr_StopAdditiveTrack();
     OBJ* owner = MDF_OwnerGet_C((MDF*)*(void**)((char*)m_vars + 0xe4));
     object obst = FC_PAWN()->PawnPlr_GetObstacle();
+    vector sight2;
+    {
     MTH_tt_Vector3 p1;
     MTH_tt_Vector3 p2;
     OBJ_PosGet_C((OBJ*)obst.m_handle, &p1);
@@ -128,22 +130,28 @@ void RS2_Action_FallClimb_libs::Action_OnEnter() {
     vector loc;
     MTH_VecGlobalToLocal_C((OBJ*)obst.m_handle, &d, &loc);
     FC_VEC(0xfc) = loc;
+    }
     *(float*)((char*)m_vars + 0x100) = -0.0100f;
     *(float*)((char*)m_vars + 0x104) = 0.0f;
+    {
     vector g;
     MTH_VecLocalToGlobal_C((OBJ*)obst.m_handle, (MTH_tt_Vector3*)((char*)m_vars + 0xfc), &g);
     MTH_tt_Vector3 pos;
     OBJ_PosGet_C((OBJ*)obst.m_handle, &pos);
     vector sum(pos.x + g.x, pos.y + g.y, pos.z + g.z);
     FC_VEC(0xfc) = sum;
+    }
+    {
     vector sight;
     OBJ_SightGet_C((OBJ*)obst.m_handle, &sight);
     vector neg(-sight.x, -sight.y, -sight.z);
     FC_VEC(0xf0) = neg;
+    }
+    {
     vector bank;
     OBJ_BankingGet_C((OBJ*)obst.m_handle, &bank);
     FC_VEC(0x108) = bank;
-    vector sight2;
+    }
     OBJ_SightGet_C(m_obj, &sight2);
     float angle = FallClimb_GetAngleVec(FC_VEC(0xf0), sight2);
     float f31 = 0.15f * angle;

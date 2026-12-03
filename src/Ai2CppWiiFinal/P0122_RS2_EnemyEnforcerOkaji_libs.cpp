@@ -1066,19 +1066,14 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_IsInstigatorQuadrantFront() {
     return 1;
 }
 
-// NONMATCHING: 93% loop counter/offset register assignment differs
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_RemoveAllArmour() {
     SCR2CPP_Context ctx(m_scr);
-    long zero = 0;
-    long off = 0;
-    long i = 0;
-    VL(m_vars, 0x618) = zero;
-    VL(m_vars, 0x61c) = zero;
-    while (i < VL(m_vars, 0x614)) {
-        VL((char*)m_vars + off, 0x734) = zero;
-        OBJ_ControlRenderSet_C((OBJ*)VL((char*)m_vars + off, 0x72c), 0);
-        i++;
-        off += 0x2c;
+    long i;
+    VL(m_vars, 0x618) = 0;
+    VL(m_vars, 0x61c) = 0;
+    for (i = 0; i < VL(m_vars, 0x614); i++) {
+        VL((char*)m_vars + i * 0x2c, 0x734) = 0;
+        OBJ_ControlRenderSet_C((OBJ*)VL((char*)m_vars + i * 0x2c, 0x72c), 0);
     }
 }
 

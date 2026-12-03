@@ -7,7 +7,7 @@ struct SCR_tt_Function_;
 
 #include "ai2cpp/damage.h"
 
-extern void* lbl_1_bss_70;
+static unsigned long lbl_1_bss_70[5];
 
 void* SCR_go_GetNativeObject(SCR* scr);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
@@ -73,12 +73,12 @@ public:
 #define SW_F(p, off) (*(float*)((char*)(p) + (off)))
 #define SW_L(p, off) (*(long*)((char*)(p) + (off)))
 #define SW_P(p, off) (*(void**)((char*)(p) + (off)))
-#define SW_LBL(off) (*(unsigned long*)((char*)&lbl_1_bss_70 + (off)))
+#define SW_LBL(off) (*(unsigned long*)((char*)lbl_1_bss_70 + (off)))
 
 // _PlrPower_Shockwave_Loop__22RS2_PlrPower_ShockwaveFv
-// NONMATCHING: 96% register allocation of loop locals and OBJ_GetModifier argument evaluation order differ
+// NONMATCHING: 99.7% lb (r28) and the hoisted &arr[0] (r29) have swapped registers; code otherwise identical
 long RS2_PlrPower_Shockwave::_PlrPower_Shockwave_Loop() {
-    unsigned long* lb = (unsigned long*)&lbl_1_bss_70;
+    unsigned long* lb = lbl_1_bss_70;
     float dt = TIME_GetDT_C();
     SW_F(m_initVars, 0x14) = SW_F(m_initVars, 0x14) + dt;
     if (SW_F(m_initVars, 0x14) >= SW_F(m_initVars, 0x0C)) {
@@ -121,9 +121,8 @@ long RS2_PlrPower_Shockwave::_PlrPower_Shockwave_Loop() {
             }
         }
     }
-    void* dyn = SW_P(m_initVars, 0x100);
-    if (DYN_HasWallReport_C((DYN*)dyn) != 0) {
-        MDF* rep = DYN_ReportGetI_C((DYN*)dyn, 0, 1, 0xCE);
+    if (DYN_HasWallReport_C((DYN*)SW_P(m_initVars, 0x100)) != 0) {
+        MDF* rep = DYN_ReportGetI_C((DYN*)SW_P(m_initVars, 0x100), 0, 1, 0xCE);
         if (rep != 0) {
             void* mod = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
             if (mod == 0) {
@@ -153,7 +152,6 @@ long RS2_PlrPower_Shockwave::_PlrPower_Shockwave_Loop() {
 }
 
 // _PlrPower_Shockwave_Fade__22RS2_PlrPower_ShockwaveFv
-// NONMATCHING: 99% operand order of the byte-splat add (add r7,r7,r9) differs
 long RS2_PlrPower_Shockwave::_PlrPower_Shockwave_Fade() {
     float dt = TIME_GetDT_C();
     SW_F(m_initVars, 0xF0) = SW_F(m_initVars, 0xF0) + dt;
@@ -163,7 +161,7 @@ long RS2_PlrPower_Shockwave::_PlrPower_Shockwave_Fade() {
     } else {
         float x = SW_F(m_initVars, 0xF0) / 0.4f;
         long v = (long)(255.0f * (1.0f - x));
-        unsigned long p = ((unsigned long)v + ((unsigned long)v << 16)) + (((unsigned long)v << 24) + ((unsigned long)v << 8));
+        unsigned long p = (unsigned long)v + ((unsigned long)v << 8) + ((unsigned long)v << 16) + ((unsigned long)v << 24);
         MATANIM_SUBTEX_SetInt_C((long)SW_P(m_initVars, 0xD8), 0, 0, 1, p);
         MATANIM_SUBTEX_SetInt_C((long)SW_P(m_initVars, 0xD8), 0, 1, 1, p);
         MATANIM_SUBTEX_SetInt_C((long)SW_P(m_initVars, 0xD8), 0, 2, 1, p);
@@ -201,19 +199,18 @@ RS2_PlrPower_Shockwave* RS2_PlrPower_Shockwave::Create(SCR* scr) {
 }
 
 // StaticInit__22RS2_PlrPower_ShockwaveFv
-// NONMATCHING: 82% store/constant scheduling around LOA_pt_KeySearchRealAddress differs
+#pragma push
+#pragma opt_propagation off
 void RS2_PlrPower_Shockwave::StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_70;
+    unsigned long* p = lbl_1_bss_70;
     RS2_PlrPower_Shockwave_libs::StaticInit();
     p[4] = 0x10000000 + 0x119;
-    unsigned long v2 = 0x073001D0;
-    unsigned long v0 = 0x0830136F;
-    unsigned long r = (unsigned long)LOA_pt_KeySearchRealAddress(0x1D301C7D, 0);
-    p[3] = r;
-    p[2] = v2;
+    p[3] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1D301C7D, 0);
+    p[2] = 0x073001D0;
     p[1] = 0x100004CD;
-    p[0] = v0;
+    p[0] = 0x0830136F;
 }
+#pragma pop
 
 // Init__22RS2_PlrPower_ShockwaveFP3SCR
 void RS2_PlrPower_Shockwave::Init(SCR* scr) {}

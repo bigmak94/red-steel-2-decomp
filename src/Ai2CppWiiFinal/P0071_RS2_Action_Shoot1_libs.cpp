@@ -203,7 +203,6 @@ void RS2_Action_Shoot1_libs::Action_Init() {
 }
 
 // Action_bUpdate__22RS2_Action_Shoot1_libsFv
-// NONMATCHING: 99.9% only r0/r4 swap of the two f4 flag loads (the L588 reload is forced volatile)
 long RS2_Action_Shoot1_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_bUpdate();
@@ -213,7 +212,7 @@ long RS2_Action_Shoot1_libs::Action_bUpdate() {
     if (SH1_VAR(0xf4) == 0) {
         SH1_PLAYER()->PawnPlr_Play_WaitGun();
     }
-    if (SH1_VAR(0xf4) != 0) {
+    if (*(volatile long*)((char*)m_vars + 0xf4) != 0) {
         if (SH1_VAR(0x10) != 0x12 || rv == 0) goto L588;
     }
     if (SH1_VAR(0x10) == 3) goto L558;
@@ -226,7 +225,7 @@ L558:
     if (SH1_F(0x18) >= rof) return 0;
     return 1;
 L588:
-    if (*(volatile long*)((char*)m_vars + 0xf4) == 0) {
+    if (SH1_VAR(0xf4) == 0) {
         if (!(SH1_VAR(0x10) == -1 && SH1_VAR(0x14) != 9)) {
             if (SH1_F(0x18) > SH1_F(0x0)) return 0;
         }

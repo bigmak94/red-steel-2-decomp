@@ -950,7 +950,8 @@ void RS2_InputManager_libs::InputManager_AttractPointer(vector v) {
 }
 
 // ---- StabDetection ----
-// NONMATCHING: NONMATCHING: 99% stack slot order of the unused temp vector and string literal register
+static unsigned short lbl_1_rodata_D638[] = { 'L', 'o', 'w', 0 };
+// NONMATCHING: NONMATCHING: 99.3% stack slot order of the unused temp vector and string literal register
 void RS2_InputManager_libs::InputManager_StabDetection() {
     SCR2CPP_Context ctx(m_scr);
     float f31 = -1.6f;
@@ -1017,7 +1018,7 @@ L474:
         IVL(0x53c) = 0;
         if (IVL(0x538) == 2) {
             vector v(0.3f, 0.65f, 1.0f);
-            STR_Display_W_C((unsigned short*)L"Low", (MTH_tt_Vector3*)&v, 0.5f);
+            STR_Display_W_C(lbl_1_rodata_D638, (MTH_tt_Vector3*)&v, 0.5f);
         }
         WM_AT(0x250)->Wiimote_RequestPointerInvalidity(0.1f);
     }

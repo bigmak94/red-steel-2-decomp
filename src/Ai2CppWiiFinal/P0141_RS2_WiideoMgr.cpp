@@ -107,22 +107,24 @@ long RS2_WiideoMgr::_WiideoMgr_Idle() {
         }
     }
     WiideoMgr_EndWiideo();
-    if (((long*)m_initVars)[7] != 0) {
-        MGM_SetVisibility_C(1);
-        ((long*)m_initVars)[1] = 3;
-        ((RS2_Hud_libs*)SCR_go_GetNativeObject(
-            *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_RequestFadeOut();
-        ((RS2_Hud_libs*)SCR_go_GetNativeObject(
-            *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_RequestFadeIn();
-        WOR_UnPauseRender_C(1);
-        SCR_SetMetaLabel(1);
+    if (((long*)m_initVars)[7] == 0) {
+        goto L59B0;
     }
+    MGM_SetVisibility_C(1);
+    ((long*)m_initVars)[1] = 3;
+    ((RS2_Hud_libs*)SCR_go_GetNativeObject(
+        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_RequestFadeOut();
+    ((RS2_Hud_libs*)SCR_go_GetNativeObject(
+        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_RequestFadeIn();
+    WOR_UnPauseRender_C(1);
+    SCR_SetMetaLabel(1);
 L5984:
     if (((RS2_Hud_libs*)SCR_go_GetNativeObject(
             *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_IsFadeInFinished() == 0) {
         return 1;
     }
     SCR_SetMetaLabel(0);
+L59B0:
     ((long*)m_initVars)[1] = 0;
     SCR_TrackCurStop_C();
     OBJ_ControlApplySet_C(m_obj, 0);

@@ -220,8 +220,6 @@ struct RS2_WeaponPayneGun_libs_init_ {
     char p0[0x2d4];
     vector v2d4;
 };
-typedef void (*RS2_WPG_VCall3)(void* self, long a, vector b, vector c);
-typedef void (*RS2_WPG_VCall1)(void* self, long a);
 
 void RS2_WeaponPayneGun_libs::WeaponInit() {
     SCR2CPP_Context ctx(m_scr);
@@ -240,26 +238,102 @@ void RS2_WeaponPayneGun_libs::Weapon_Play_Sound(long snd) {
 inline vector PosOfWpg(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector LocalToGlobalWpg(OBJ* o, vector* v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)v, (MTH_tt_Vector3*)&r); return r; }
 
-// NONMATCHING: 94.0% stack-slot and register allocation differs (p1/p2 live ranges, loop temporaries)
+class RS2_WPG_EnemyVC : public SCR2CPP_BaseModel {
+public:
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void Actor_DamageContextOut_SetResult(long);
+    virtual void f17();
+    virtual void f18();
+    virtual void f19();
+    virtual void f20();
+    virtual void f21();
+    virtual void f22();
+    virtual void f23();
+    virtual void f24();
+    virtual void f25();
+    virtual void f26();
+    virtual void f27();
+    virtual void f28();
+    virtual void f29();
+    virtual void f30();
+    virtual void f31();
+    virtual void f32();
+    virtual void f33();
+    virtual void f34();
+    virtual void f35();
+    virtual void f36();
+    virtual void f37();
+    virtual void f38();
+    virtual void f39();
+    virtual void f40();
+    virtual void f41();
+    virtual void f42();
+    virtual void f43();
+    virtual void f44();
+    virtual void f45();
+    virtual void f46();
+    virtual void f47();
+    virtual void f48();
+    virtual void f49();
+    virtual void f50();
+    virtual void f51();
+    virtual void f52();
+    virtual void f53();
+    virtual void f54();
+    virtual void f55();
+    virtual void f56();
+    virtual void f57();
+    virtual void f58();
+    virtual void f59();
+    virtual void f60();
+    virtual void f61();
+    virtual void f62();
+    virtual void f63();
+    virtual void f64();
+    virtual void f65();
+    virtual void f66();
+    virtual void f67();
+    virtual void f68();
+    virtual void f69();
+    virtual void f70();
+    virtual void f71();
+    virtual void f72();
+    virtual void f73();
+    virtual void f74();
+    virtual void f75();
+    virtual void f76();
+    virtual void f77();
+    virtual void f78();
+    virtual void Enemy_InflictGunDamageOnMyTarget(MDF*, vector, vector);
+};
+
+inline void AddXYWpg(vector& a, const vector& b) { a.x += b.x; a.y += b.y; }
+inline void AddZWpg(vector& a, const vector& b) { a.z += b.z; }
+inline void AddVecWpg(vector& a, const vector& b) { AddXYWpg(a, b); AddZWpg(a, b); }
+inline vector NormedWpg(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector RayPosWpg() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
+inline MDF* CastWorldWpg(vector& p, const vector& d, long m) { return RAY_CastWorld_C((MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&d, m); }
+
+// NONMATCHING: 98.5% only the register choice of the loop variables (father/obj/flag in r26/r28/r27 vs r28/r27/r26) differs
 void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n) {
     SCR2CPP_Context ctx(m_scr);
     vector d4 = PosOfWpg(m_obj) + LocalToGlobalWpg(m_obj, &((RS2_WeaponPayneGun_libs_vars_*)m_vars)->v5c);
-    vector v8c(0.0f, 0.0f, -0.1f);
-    p1.x += v8c.x;
-    p1.y += v8c.y;
-    p1.z += v8c.z;
+    AddVecWpg(p1, vector(0.0f, 0.0f, -0.1f));
     vector c8 = p1 - d4;
     vector bc = p2 - d4;
-    vector t80;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&c8, (MTH_tt_Vector3*)&t80);
-    c8 = t80;
-    vector t74;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&bc, (MTH_tt_Vector3*)&t74);
-    bc = t74;
+    c8 = NormedWpg(c8);
+    bc = NormedWpg(bc);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-    vector t68 = c8 * 50.0f;
-    MDF* mdf = RAY_CastWorld_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&t68, 0);
+    MDF* mdf = CastWorldWpg(d4, c8 * 50.0f, 0);
     if (mdf) {
         OBJ* owner = MDF_OwnerGet_C(mdf);
         OBJ* father = OBJ_HieGetFather_C(owner);
@@ -269,31 +343,24 @@ void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n
             r26 = SCR_IsModel_C((SCR*)r27, lbl_1_bss_35C);
         }
         while (father && !(r27 && r26)) {
-            OBJ* tmp = OBJ_HieGetFather_C(father);
-            r27 = (OBJ*)OBJ_MDFGet_C(father, 0, 0);
-            father = tmp;
+            OBJ* cur = father;
+            father = OBJ_HieGetFather_C(cur);
+            r27 = (OBJ*)OBJ_MDFGet_C(cur, 0, 0);
             if (r27) {
                 r26 = SCR_IsModel_C((SCR*)r27, lbl_1_bss_358);
             }
         }
-        OBJ* r28 = (OBJ*)OBJ_MDFGet_C(*(OBJ**)o.m_handle, 0, 0);
+        OBJ* r28 = (OBJ*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
         if (r27 && r26) {
             vector b0;
             RAY_PosGet_C((MTH_tt_Vector3*)&b0);
-            vector t44 = d4 - b0;
-            void* nat = SCR_go_GetNativeObject((SCR*)r28);
-            (*(RS2_WPG_VCall3*)(*(char**)((char*)nat + 4) + 0x13c))(nat, (long)r27, b0, t44);
+            ((RS2_WPG_EnemyVC*)SCR_go_GetNativeObject((SCR*)r28))->Enemy_InflictGunDamageOnMyTarget((MDF*)r27, b0, d4 - b0);
         } else {
-            void* nat = SCR_go_GetNativeObject((SCR*)r28);
-            (*(RS2_WPG_VCall1*)(*(char**)((char*)nat + 4) + 0x40))(nat, 2);
+            ((RS2_WPG_EnemyVC*)SCR_go_GetNativeObject((SCR*)r28))->Actor_DamageContextOut_SetResult(2);
         }
-        vector t38;
-        RAY_PosGet_C((MTH_tt_Vector3*)&t38);
-        ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4 = t38;
+        ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4 = RayPosWpg();
     } else {
-        vector t20 = c8 * 1000.0f;
-        vector t2c = d4 + t20;
-        ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4 = t2c;
+        ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4 = d4 + c8 * 1000.0f;
     }
     ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(d4, ((RS2_WeaponPayneGun_libs_init_*)m_initVars)->v2d4, 360.0f);
 }

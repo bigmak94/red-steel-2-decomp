@@ -784,28 +784,30 @@ void RS2_Hud_libs::Hud_UpdateEnemyLifeDisplay(float f, long l) {
     }
 }
 
-// NONMATCHING: 96% loop-counter register order and the if/else layout of the range switch
 void RS2_Hud_libs::Hud_UpdateEnemyArmorDisplay(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long d = *(long*)((char*)m_initVars + 0x5c) - a;
     if (d != 0) {
         long i = a + d;
-        long k = b - 5;
         for (; i > a; i--) {
+            long k = b - 5;
             if ((unsigned long)k > 1) {
-                if (b == 3) {
+                switch (b) {
+                case 3:
                     switch (i) {
                     case 1: MGM_SetIntProperty_C(0x0eb27f50, 0x4d, 0, 0x33, 0); break;
                     case 2: MGM_SetIntProperty_C(0x97bb2eea, 0x4d, 0, 0x33, 0); break;
                     case 3: MGM_SetIntProperty_C(0xe0bc1e7c, 0x4d, 0, 0x33, 0); break;
                     }
-                } else if (b == 4) {
+                    break;
+                case 4:
                     switch (i) {
                     case 1: MGM_SetIntProperty_C(0x0eb27f50, 0x4d, 0, 0x33, 0); break;
                     case 2: MGM_SetIntProperty_C(0x0eb27f50, 0x4d, 0, 0x33, 0); break;
                     case 3: MGM_SetIntProperty_C(0x97bb2eea, 0x4d, 0, 0x33, 0); break;
                     case 4: MGM_SetIntProperty_C(0xe0bc1e7c, 0x4d, 0, 0x33, 0); break;
                     }
+                    break;
                 }
             } else {
                 switch (i) {

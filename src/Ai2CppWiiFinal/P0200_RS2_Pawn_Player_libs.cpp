@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 struct MDF;
 struct Root;
 struct SCR_tt_Function_;
@@ -1105,8 +1106,10 @@ public:
     MTH_tt_Curve* Weapon_GetCurveUpperarmLeft();
     long Weapon_GetUpperarmHorizontalMovingAxes();
 };
-class RS2_PlayerController_libs { public: MDF* PC_GetCamera(); MTH_tt_Matrix44 PC_GetWMPOrientation(long a); SCR* PC_GetInput(); };
-class RS2_InputManager_libs { public: vector InputManager_GetWiiMotionPlusAnglesXYZ(long a); };
+class RS2_PlayerController_libs { public: MDF* PC_GetCamera(); MTH_tt_Matrix44 PC_GetWMPOrientation(long a); SCR* PC_GetInput();
+    long PC_Debug_GetAnimArms(); vector PC_GetAimedDirection(); long PC_GetAction(); float PC_GetPlayerMaxSpeed(); vector PC_GetPawnMovement(); };
+class RS2_InputManager_libs { public: vector InputManager_GetWiiMotionPlusAnglesXYZ(long a);
+    long InputManager_GetContext(); long InputManager_IsPointerValid(); vector InputManager_GetWiiMotionPlusAnglesXZY(long a); };
 float MTH_FloatCurve_C(MTH_tt_Curve* c, float f);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 void MTH_VecRotate_C(MTH_tt_Vector3* a, float f, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
@@ -1118,8 +1121,8 @@ void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void OBJ_BankingSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void OBJ_HorizonSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 OBJ* SKL_ObjGetByChannel_C(SKL* s, long ch);
-float ACT_CurBlendDurationGet_C(ACT* act);
-float ACT_CurBlendFrameGet_C(ACT* act);
+long ACT_CurBlendDurationGet_C(ACT* act);
+long ACT_CurBlendFrameGet_C(ACT* act);
 long ACT_ItemCurFrameGet_C(ACT* act);
 long ACT_ItemCurFramesNbGet_C(ACT* act);
 
@@ -1753,4 +1756,250 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyGunLeftArmTransformations() {
         }
         }
     }
+}
+
+// ---- PawnPlr_CB_ApplyTransformations ----
+long ACT_IsAnimationTicked_C(ACT* act);
+long ACT_CurGet_C(ACT* act);
+float TIME_GetDT_C();
+float SlowMotion_GetRealDT(SCR* scr, object o);
+float fAvgAngleUpdate(SCR* scr, object o, vector& v, float a, float b, float c);
+void fAvgAngleInit(SCR* scr, object o, vector& v, float a);
+float fAvgUpdate(SCR* scr, object o, vector& v, float a, float b, float c);
+void AnglesBeNice(SCR* scr, object o, float& a, float& b);
+float DegToRad(SCR* scr, object o, float deg);
+float MTH_FloatBlend_C(float a, float b, float t);
+float MTH_FloatMin_C(float a, float b);
+float MTH_FloatMax_C(float a, float b);
+float MTH_FloatModulo_C(float a, float b);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void OBJ_RotateAroundLocalAxis_C(OBJ* o, MTH_tt_Vector3* axis, float a);
+void OBJ_RotateLocalZ_C(OBJ* o, float a);
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
+inline vector ATR_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector ATR_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector ATR_BankingOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector ATR_GlobalToLocal(OBJ* o, vector& v) { vector r; MTH_VecGlobalToLocal_C(o, &v, &r); return r; }
+inline vector ATR_LocalToGlobal(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, &v, &r); return r; }
+inline vector ATR_Sub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline void ATR_Normalize(const vector& v, vector& out) { MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &out); }
+#define ATR_IV(off) (*(long*)((char*)m_initVars + (off)))
+#define ATR_FV(off) (*(float*)((char*)m_initVars + (off)))
+#define ATR_VEC(off) (*(vector*)((char*)m_initVars + (off)))
+#define ATR_ACT() (*(ACT**)((char*)m_vars + 0x18))
+#define ATR_PC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))
+
+// NONMATCHING: 95.7% original inlines vector operator-/operator* here (our compiler keeps the calls), shifting temp slots
+long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    SCR* input2;
+    long gun;
+    SKL* skl;
+    if (!ATR_PC()->PC_Debug_GetAnimArms()) {
+        return 0;
+    }
+    if (!ACT_IsAnimationTicked_C(ATR_ACT())) {
+        return 0;
+    }
+    OBJ* cam = MDF_OwnerGet_C(ATR_PC()->PC_GetCamera());
+    vector camDelta = ATR_SightOf(cam) - ATR_PC()->PC_GetAimedDirection();
+    skl = (SKL*)OBJ_MDFGet_C(m_obj, 6, 0);
+    if (skl != 0) {
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e78)))->InputManager_GetContext() != 9) {
+            float a1 = 0.0f;
+            float blend = 1.0f;
+            float a2 = 0.0f;
+            float ang;
+            if (Pawn_IsAnimBlended()) {
+                float dur = (float)ACT_CurBlendDurationGet_C(ATR_ACT());
+                blend = (float)ACT_CurBlendFrameGet_C(ATR_ACT()) / dur;
+            }
+            if ((ATR_IV(0x7e0) != 0 && ATR_PC()->PC_GetAction() == 0) || ATR_PC()->PC_GetAction() == 2 || ATR_IV(0x91c) != 0) {
+                gun = PawnPlr_GetGun();
+                SCR* input = ATR_PC()->PC_GetInput();
+                if (!((RS2_InputManager_libs*)SCR_go_GetNativeObject(input))->InputManager_IsPointerValid()) {
+                    if (ATR_IV(0x8e4) == 2) {
+                        ang = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), 0.0f, 0.05f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else {
+                        ang = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), 0.0f, 0.05f, TIME_GetDT_C());
+                    }
+                    ATR_IV(0x950) = 1;
+                } else {
+                    if (*(unsigned long*)((char*)m_initVars + 0x7e0) == *(unsigned long*)((char*)m_initVars + 0x7e4)) {
+                        PawnPlr_ApplyGunLeftArmTransformations();
+                    }
+                    MTH_tt_Curve* cR = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveRollRight();
+                    MTH_tt_Curve* cL = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveRollLeft();
+                    vector wmp = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(input))->InputManager_GetWiiMotionPlusAnglesXYZ(0);
+                    wmp.z = wmp.z / 3.1415927f;
+                    if (wmp.z > 0.0f) {
+                        ang = MTH_FloatCurve_C(cR, wmp.z);
+                    } else {
+                        ang = -MTH_FloatCurve_C(cL, -wmp.z);
+                    }
+                    fAvgAngleInit(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ATR_FV(0x954));
+                    float r;
+                    if (ATR_IV(0x8e4) == 2) {
+                        r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ang, 0.05f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else {
+                        r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ang, 0.05f, TIME_GetDT_C());
+                    }
+                    a2 = r;
+                    a1 = 0.0f;
+                    AnglesBeNice(m_scr, *(object*)&m_obj, a1, a2);
+                    ang = MTH_FloatBlend_C(a1, a2, blend);
+                    ATR_IV(0x950) = 0;
+                }
+                OBJ* bone;
+                if (*(unsigned long*)((char*)m_initVars + 0x7e0) == *(unsigned long*)((char*)m_initVars + 0x7f8)) {
+                    bone = SKL_ObjGetByChannel_C(skl, 0xd);
+                } else {
+                    bone = SKL_ObjGetByChannel_C(skl, 0x20);
+                }
+                if (bone != 0) {
+                    vector axis;
+                    OBJ_HorizonGet_C(SKL_ObjGetByChannel_C(skl, 0x3b), &axis);
+                    axis = ATR_GlobalToLocal(bone, axis);
+                    OBJ_RotateAroundLocalAxis_C(bone, &axis, ang);
+                    ATR_FV(0x954) = ang;
+                }
+            }
+            input2 = ATR_PC()->PC_GetInput();
+            vector wmp2(0.0f, 0.0f, 0.0f);
+            vector bank(0.0f, 0.0f, 0.0f);
+            if (ACT_CurGet_C(ATR_ACT()) == 0x10c) {
+                long ok = (ATR_FV(0xa94) > 0.1f && ATR_FV(0xa94) <= 0.3f) || (ATR_FV(0xa94) >= 0.7f && ATR_FV(0xa94) < 0.9f);
+                if (ok) {
+                    if (ATR_IV(0x8e4) == 2) {
+                        ang = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), 0.0f, 0.05f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else {
+                        ang = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), 0.0f, 0.05f, TIME_GetDT_C());
+                    }
+                } else {
+                    wmp2 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(input2))->InputManager_GetWiiMotionPlusAnglesXZY(1);
+                    if (ATR_FV(0xa94) >= 0.9f) {
+                        wmp2.z += 1.5707964f;
+                    }
+                    wmp2.z = MTH_FloatMin_C(wmp2.z, 1.5707964f);
+                    wmp2.z = MTH_FloatMax_C(wmp2.z, -1.5707964f);
+                    if (ATR_FV(0xa94) <= 0.1f || ATR_FV(0xa94) >= 0.9f) {
+                        wmp2.z = MTH_FloatMin_C(wmp2.z, 0.7853982f);
+                        wmp2.z = MTH_FloatMax_C(wmp2.z, -0.7853982f);
+                        wmp2.z = wmp2.z * 0.5f;
+                    } else {
+                        wmp2.z -= DegToRad(m_scr, *(object*)&m_obj, 10.0f);
+                    }
+                    ang = wmp2.z;
+                    fAvgAngleInit(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ATR_FV(0x954));
+                    float r;
+                    if (ATR_IV(0x8e4) == 2) {
+                        r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ang, 0.05f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else {
+                        r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ang, 0.05f, TIME_GetDT_C());
+                    }
+                    a2 = r;
+                    a1 = 0.0f;
+                    AnglesBeNice(m_scr, *(object*)&m_obj, a1, a2);
+                    ang = MTH_FloatBlend_C(a1, a2, blend);
+                    if (ATR_FV(0xa94) <= 0.1f || ATR_FV(0xa94) >= 0.9f) {
+                        OBJ* b = SKL_ObjGetByChannel_C(skl, 0xd);
+                        if (b != 0) {
+                            bank = ATR_BankingOf(SKL_ObjGetByChannel_C(skl, 0x3c));
+                            bank = ATR_GlobalToLocal(b, bank);
+                            OBJ_RotateAroundLocalAxis_C(b, &bank, ang);
+                        }
+                    }
+                }
+                OBJ* b2 = SKL_ObjGetByChannel_C(skl, 0x20);
+                if (b2 != 0) {
+                    bank = ATR_BankingOf(SKL_ObjGetByChannel_C(skl, 0x3b));
+                    bank = ATR_GlobalToLocal(b2, bank);
+                    OBJ_RotateAroundLocalAxis_C(b2, &bank, ang);
+                    ATR_FV(0x954) = ang;
+                }
+            }
+            if (ACT_CurGet_C(ATR_ACT()) == 0x81) {
+                if (ATR_FV(0xa94) >= 0.2f && ATR_FV(0xa94) <= 0.8f && ATR_FV(0xaa8) <= 0.1f) {
+                    wmp2 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(input2))->InputManager_GetWiiMotionPlusAnglesXZY(1);
+                    wmp2.z = MTH_FloatMin_C(wmp2.z, 0.7853982f);
+                    wmp2.z = MTH_FloatMax_C(wmp2.z, -0.7853982f);
+                    wmp2.z = wmp2.z * 2.0f;
+                    wmp2.z = MTH_FloatMax_C(wmp2.z, -0.7853982f);
+                    if (ATR_FV(0xa98) >= 0.7f) {
+                        wmp2.z = MTH_FloatMin_C(wmp2.z, 0.7853982f);
+                    }
+                    if (ATR_FV(0xa98) <= 0.75f && ATR_FV(0xa98) >= 0.35f) {
+                        wmp2.z -= DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+                    }
+                    ang = wmp2.z;
+                    fAvgAngleInit(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ATR_FV(0x954));
+                    float r;
+                    if (ATR_IV(0x8e4) == 2) {
+                        r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ang, 0.05f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else {
+                        r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), ang, 0.05f, TIME_GetDT_C());
+                    }
+                    a2 = r;
+                    a1 = 0.0f;
+                    AnglesBeNice(m_scr, *(object*)&m_obj, a1, a2);
+                    ang = MTH_FloatBlend_C(a1, a2, blend);
+                } else {
+                    if (ATR_IV(0x8e4) == 2) {
+                        ang = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), 0.0f, 0.05f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else {
+                        ang = fAvgAngleUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x944), 0.0f, 0.05f, TIME_GetDT_C());
+                    }
+                }
+                OBJ* b3 = SKL_ObjGetByChannel_C(skl, 0x20);
+                if (b3 != 0) {
+                    bank = ATR_BankingOf(SKL_ObjGetByChannel_C(skl, 0x3b));
+                    bank = ATR_GlobalToLocal(b3, bank);
+                    OBJ_RotateAroundLocalAxis_C(b3, &bank, ang);
+                    ATR_FV(0x954) = ang;
+                }
+            }
+            if (ATR_IV(0x574) != 0) {
+                PawnPlr_TrailInitActivity();
+                ATR_IV(0x574) = 0;
+            }
+            if (ATR_IV(0x528) != 0) {
+                OBJ* b4 = SKL_ObjGetByChannel_C(skl, 0x1e);
+                if (b4 != 0) {
+                    vector sight;
+                    OBJ_SightGet_C(MDF_OwnerGet_C(ATR_PC()->PC_GetCamera()), &sight);
+                    vector axis2;
+                    ATR_Normalize(ATR_GlobalToLocal(b4, sight), axis2);
+                    OBJ_RotateAroundLocalAxis_C(b4, &axis2, ATR_FV(0x4c8));
+                }
+            }
+            if (ATR_IV(0x52c) != 0) {
+                PawnPlr_UpdateStabBlend();
+            }
+        }
+        if (ATR_IV(0x54c) != 0 && !Pawn_IsAnimBlended()) {
+            float maxSpd = ATR_PC()->PC_GetPlayerMaxSpeed();
+            vector mv = ATR_PC()->PC_GetPawnMovement();
+            OBJ* root = SKL_ObjGetByChannel_C(skl, 3);
+            vector rpos;
+            OBJ_PosGet_C(root, &rpos);
+            float sp = fAvgUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x558), MTH_VecNorm_C(&mv) / maxSpd, 0.1f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+            float c1 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x544), sp);
+            float c2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x548), sp);
+            ATR_FV(0x550) += SlowMotion_GetRealDT(m_scr, *(object*)&m_obj) / c1;
+            ATR_FV(0x550) = MTH_FloatModulo_C(ATR_FV(0x550), 1.0f);
+            const vector& t = vector(0.0f, MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x538), ATR_FV(0x550)), MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x53c), ATR_FV(0x550)));
+            vector off(t.x * c2, t.y * c2, t.z * c2);
+            const vector& g = ATR_LocalToGlobal(root, off);
+            rpos.x += g.x;
+            rpos.y += g.y;
+            rpos.z += g.z;
+            OBJ_PosSet_C(root, &rpos);
+            OBJ* rz = SKL_ObjGetByChannel_C(skl, 3);
+            OBJ_RotateLocalZ_C(rz, c2 * MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x540), ATR_FV(0x550)));
+        }
+    }
+    return 0;
 }

@@ -1094,9 +1094,9 @@ void RS2_Enemy_libs::Enemy_RemoveFromTargettingManager() {
         *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13EA4)))->TgtMgr_RemoveTarget(o);
 }
 
-// NONMATCHING: 97.8% register allocation in the loop over cover points
 void RS2_Enemy_libs::Enemy_TakeCoverPoints() {
     SCR2CPP_Context ctx(m_scr);
+    long o; long i;
     if (*(long*)((char*)m_vars7C + 0x2DC0) != 0) {
         object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
             *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_GetCurrentFightSituation();
@@ -1109,14 +1109,13 @@ void RS2_Enemy_libs::Enemy_TakeCoverPoints() {
                     if (m2 != 0) {
                         SCR* wave = (SCR*)m2;
                         if (*(long*)((char*)m_vars78 + 0x2C14) != -1) {
-                            long o; long i;
-                            o = 0;
-                            *(long*)((char*)m_vars78 + 0x2BE8) = o;
+                            *(long*)((char*)m_vars78 + 0x2BE8) = o = 0;
                             i = 0;
                             for (; i < 10; i++, o += 4) {
                                 object g = ((FightWave_libs*)SCR_go_GetNativeObject(wave))->FightWave_GetCoverPointsGroup(i, *(long*)((char*)m_vars78 + 0x2C14));
+                                long hv = *(volatile long*)&g;
                                 if (g.m_handle != 0) {
-                                    *(long*)((char*)m_vars78 + o + 0x2B98) = *(long*)&g;
+                                    *(long*)((char*)m_vars78 + o + 0x2B98) = hv;
                                     *(long*)((char*)m_vars78 + 0x2BE8) = *(long*)((char*)m_vars78 + 0x2BE8) + 1;
                                 }
                             }
@@ -1134,9 +1133,9 @@ void RS2_Enemy_libs::Enemy_TakeCoverPoints() {
     }
 }
 
-// NONMATCHING: 97.9% register allocation in the loop over shoot points
 void RS2_Enemy_libs::Enemy_TakeShootPoints() {
     SCR2CPP_Context ctx(m_scr);
+    long o; long i;
     if (*(long*)((char*)m_vars7C + 0x2DBC) != 0) {
         if (*(long*)((char*)m_vars78 + 0x5D0) == 0) {
             object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
@@ -1151,14 +1150,13 @@ void RS2_Enemy_libs::Enemy_TakeShootPoints() {
                             SCR* wave = (SCR*)m2;
                             *(long*)((char*)m_vars78 + 0x2BEC) = ((FightWave_libs*)SCR_go_GetNativeObject(wave))->FightWave_GetShootPointNumber();
                             if (*(long*)((char*)m_vars78 + 0x2C18) != -1) {
-                                long o; long i;
-                                o = 0;
-                                *(long*)((char*)m_vars78 + 0x2BEC) = o;
+                                *(long*)((char*)m_vars78 + 0x2BEC) = o = 0;
                                 i = 0;
                                 for (; i < 10; i++, o += 4) {
                                     object g = ((FightWave_libs*)SCR_go_GetNativeObject(wave))->FightWave_GetShootPointsGroup(i, *(long*)((char*)m_vars78 + 0x2C18));
+long hv = *(volatile long*)&g;
                                     if (g.m_handle != 0) {
-                                        *(long*)((char*)m_vars78 + o + 0x2BC0) = *(long*)&g;
+                                        *(long*)((char*)m_vars78 + o + 0x2BC0) = hv;
                                         *(long*)((char*)m_vars78 + 0x2BEC) = *(long*)((char*)m_vars78 + 0x2BEC) + 1;
                                     }
                                 }
@@ -1205,30 +1203,31 @@ void RS2_Enemy_libs::Enemy_SetArmourRender(long v) {
     }
 }
 
-// NONMATCHING: 96.1% register allocation of loop counter/offset/this differs
+struct EnArm { long a00; long a04; long a08; long a0C; long a10; long a14; long a18; long a1C; long a20; long a24; long a28; };
+struct EnV78 { char pad[0x70C]; EnArm arm[1]; };
+#define EARM(i) (((EnV78*)m_vars78)->arm[i])
+
 void RS2_Enemy_libs::Enemy_ResetArmour() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars78 + 0x618) = *(long*)((char*)m_vars78 + 0x614);
-    long i = 0; long off = 0; long z = off; long one = 1; long two = 2; long kb = 0x10000000;
-    for (; i < *(long*)((char*)m_vars78 + 0x614); i++, off += 0x2C) {
-        *(long*)((char*)m_vars78 + 0x61C) |= *(long*)((char*)m_vars78 + off + 0x70C);
-        *(long*)((char*)m_vars78 + off + 0x734) = one;
+    for (long i = 0; i < *(long*)((char*)m_vars78 + 0x614); i++) {
+        *(long*)((char*)m_vars78 + 0x61C) |= EARM(i).a00;
+        EARM(i).a28 = 1;
         long st = *(long*)((char*)m_vars78 + 0x620);
         switch (st) {
-        case 2: *(long*)((char*)m_vars78 + off + 0x714) = one; break;
-        case 3: *(long*)((char*)m_vars78 + off + 0x714) = two; break;
-        default: *(long*)((char*)m_vars78 + off + 0x714) = z; break;
+        case 2: EARM(i).a08 = 1; break;
+        case 3: EARM(i).a08 = 2; break;
+        default: EARM(i).a08 = 0; break;
         }
-        if (*(long*)((char*)m_vars78 + off + 0x714) > 0) {
-            if (*(long*)((char*)m_vars78 + off + 0x728) != 0) {
-                MATANIM_SetInt_C(*(long*)((char*)m_vars78 + off + 0x728), 1, kb + 1, one);
-                MATANIM_SetInt_C(*(long*)((char*)m_vars78 + off + 0x728), 0, kb + 1, z);
+        if (EARM(i).a08 > 0) {
+            if (EARM(i).a1C != 0) {
+                MATANIM_SetInt_C(EARM(i).a1C, 1, 0x10000001, 1);
+                MATANIM_SetInt_C(EARM(i).a1C, 0, 0x10000001, 0);
             }
         }
-        OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars78 + off + 0x72C), 1);
+        OBJ_ControlRenderSet_C((OBJ*)EARM(i).a20, 1);
     }
 }
-
 void RS2_Enemy_libs::Enemy_DestroyArmourId(long id) {
     SCR2CPP_Context ctx(m_scr);
     if (id >= 0 && id < *(long*)((char*)m_vars78 + 0x614)) {
@@ -1264,19 +1263,16 @@ void RS2_Enemy_libs::Enemy_DamageArmourId(long id) {
     }
 }
 
-// NONMATCHING: 97.8% register allocation in the two store loops
+struct EnV78b { char pad[0x2B98]; long cover[10]; long shoot[10]; };
+
 void RS2_Enemy_libs::Enemy_CleanCoverAndShootPoints() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ReleaseShootPoint();
-    long o; long z; o = 0; z = o;
     for (long k = 0; k < 10; k++) {
-        *(long*)((char*)m_vars78 + o + 0x2B98) = z;
-        o += 4;
+        ((EnV78b*)m_vars78)->cover[k] = 0;
     }
-    o = 0;
     for (long k = 0; k < 10; k++) {
-        *(long*)((char*)m_vars78 + o + 0x2BC0) = 0;
-        o += 4;
+        ((EnV78b*)m_vars78)->shoot[k] = 0;
     }
     *(long*)((char*)m_vars78 + 0x5D0) = 0;
     if (*(long*)((char*)m_vars78 + 0x2BFC) != 0) {

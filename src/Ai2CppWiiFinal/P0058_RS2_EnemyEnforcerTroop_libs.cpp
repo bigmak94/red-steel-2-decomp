@@ -688,7 +688,7 @@ public:
 
 
 // Enemy_InitiliazeSettings__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 90% stack vector temporary and store scheduling differ
+// NONMATCHING: 92.7% only store/constant scheduling differs (dead zero-vector stack stores at 0x8..0x10 are now reproduced)
 void RS2_EnemyEnforcerTroop_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeSettings();
@@ -731,9 +731,14 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_InitiliazeSettings() {
     *(float*)((char*)*(void**)((char*)this + 0xC0) + 0xa50) = 5.0f;
     *(float*)((char*)*(void**)((char*)this + 0xC0) + 0xa54) = 50.0f;
     *(float*)((char*)*(void**)((char*)this + 0xC0) + 0xa58) = 5.0f;
-    *(float*)((char*)*(void**)((char*)this + 0xC0) + 0x224) = 0.0f;
-    *(float*)((char*)*(void**)((char*)this + 0xC0) + 0x228) = 0.0f;
-    *(float*)((char*)*(void**)((char*)this + 0xC0) + 0x22c) = 0.0f;
+    MTH_tt_Vector3 zero;
+    zero.x = 0.0f;
+    zero.y = 0.0f;
+    zero.z = 0.0f;
+    MTH_tt_Vector3* d = (MTH_tt_Vector3*)((char*)*(void**)((char*)this + 0xC0) + 0x224);
+    d->x = zero.x;
+    d->y = zero.y;
+    d->z = zero.z;
     *(float*)((char*)*(void**)((char*)this + 0xC0) + 0x494) = 0.3f;
     *(float*)((char*)*(void**)((char*)this + 0xC0) + 0x498) = 0.6f;
     *(float*)((char*)*(void**)((char*)this + 0xC0) + 0x490) = 0.5f;
@@ -1245,7 +1250,6 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_PlayAnimStepBackLeft() {
 
 
 // Enemy_GetAnimProtectBroken__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 92% pop/result register placement of random branch
 long RS2_EnemyEnforcerTroop_libs::Enemy_GetAnimProtectBroken() {
     SCR2CPP_Context ctx(m_scr);
     char* p = ENF_C4();
@@ -1264,14 +1268,12 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_GetAnimProtectBroken() {
     case 4: return 0x9e;
     case 1: return 0x9f;
     }
-    long x = MTH_IntRand_C(0, 2);
-    long r = 0x9d + (((-x) & ~x) >> 31);
+    long r = (MTH_IntRand_C(0, 2) > 0) ? 0x9c : 0x9d;
     return r;
 }
 
 
 // Enemy_GetAnimProtect__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 98% register allocation of this/result
 long RS2_EnemyEnforcerTroop_libs::Enemy_GetAnimProtect() {
     SCR2CPP_Context ctx(m_scr);
     long r = -1;
@@ -1329,7 +1331,8 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_GetAnimProtect() {
         }
     }
     if (r == -1) {
-        *(long*)(ENF_C4() + 0xB198) = 2;
+        char* t = (char*)this;   // not ENF_C4(): sharing the this+0xC4 address with the branches adds a hoisted addi
+        *(long*)(*(char**)(t + 0xC4) + 0xB198) = 2;
         r = 0x95;
     }
     Enemy_Enforcer_SetGuard();
@@ -1469,7 +1472,6 @@ void RS2_EnemyEnforcerTroop_libs::EnemyEnforcerTroop_Action_StaticInit() {}
 long RS2_EnemyEnforcerTroop_libs::EnemyEnforcerTroop_Action_Init(SCR* scr) { return 0; }
 
 // Enemy_Enforcer_SetGuard__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 96.7% branch layout of anim-state switch differs (the count==1/ENF_ANIM==0 A0 block is duplicated, shared-label form not matched)
 void RS2_EnemyEnforcerTroop_libs::Enemy_Enforcer_SetGuard() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
@@ -1518,9 +1520,7 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_Enforcer_SetGuard() {
     case 1: *(long*)(ENF_C4() + 0x2E28) = 0x103; break;
     case 2: *(long*)(ENF_C4() + 0x2E28) = 0x10C; break;
     }
-    if (count == 1 || ENF_ANIM() == 0) {
-        *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 0;
-    } else if (*(long*)(*(char**)((char*)this + 0xC0) + 0x8DC) != 0) {
+    if (count == 1 || ENF_ANIM() == 0 || *(long*)(*(char**)((char*)this + 0xC0) + 0x8DC) != 0) {
         *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 0;
     } else {
         *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 2;

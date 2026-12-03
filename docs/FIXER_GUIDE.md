@@ -127,7 +127,7 @@ Additions (from the first fixer batches):
 - Round 2 batch 31: `a * k - c` fused into `fmsubs` where the target has `fmuls`+`fsubs` -> split into two
   statements. Empty wide string `(unsigned short*)""` addressed via a label -> `static unsigned short
   lbl_1_rodata_XXXX[2] = {0,0};` (a `char[]` gives 100% but not [OK]).
-- `tools/strlabels.py` (from round 2 batch 43): maps a function's string literals to the target's
+- `tools/strlabels.py` (CAUTION: re-check the file compiles after use; it mangled a preceding `// NONMATCHING` line once) (from round 2 batch 43): maps a function's string literals to the target's
   `lbl_1_rodata_XXXX` labels by order of first use; then declare `static char lbl_1_rodata_XXXX[] = "...";`.
 - Never cache `CheckPoint_LIB* cp = this;` - call `((CheckPoint_LIB*)this)->M(...)` directly.
 - Round 2 batch 33: check a debug blob's initializer LENGTH against `fmatch.py data <label>` (one was cut short,

@@ -1,6 +1,7 @@
 #include "ai2cpp/interfaces.h"
 
 #include "ai2cpp/damage.h"
+#include "ai2cpp/vector_ops.h"
 struct MDF;
 struct SCR_tt_Function_;
 struct TBO;
@@ -79,6 +80,13 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* p);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* p);
 void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+inline vector FPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FBankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void FSightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
+inline void FPosSet(OBJ* o, const vector& p) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&p); }
+inline vector FNormed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector FLocalToGlobal(OBJ* o, void* l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)l, (MTH_tt_Vector3*)&r); return r; }
 float MTH_FloatATan2_C(float a, float b);
 float MTH_FloatAbs_C(float a);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
@@ -235,24 +243,11 @@ vector RS2_Fence_libs::Actor_GetPointingZoneCenter() {
     return pos + local;
 }
 
-// NONMATCHING: 99% named-local stack slots (d/dir/sum declared at use so they get copy-init)
 vector RS2_Fence_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
-    vector n;
-    vector mainPos;
-    vector pos;
-    vector pos2;
-    vector off;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&mainPos);
-    vector d = mainPos - pos;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&n);
-    vector dir(0.25f * n.x, 0.25f * n.y, 0.25f * n.z);
+    vector dir = FNormed(FPosOf(SCR_MainActorGet_C(0)) - FPosOf(m_obj)) * 0.25f;
     dir.z = 0.25f;
-    MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x64), (MTH_tt_Vector3*)&off);
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos2);
-    vector sum = pos2 + off;
-    return sum + dir;
+    return (FPosOf(m_obj) + FLocalToGlobal(m_obj, (char*)m_initVars + 0x64)) + dir;
 }
 
 long RS2_Fence_libs::Actor_CanFeedbackTargetting() {
@@ -501,19 +496,18 @@ void RS2_Fence_libs::Fence_PlayAnim_NormalFall() {
     }
 }
 
-// NONMATCHING: 99.7% block vector stack slots differ (va8/v78/v84/v9c order)
 void RS2_Fence_libs::Fence_Sfx_Hit() {
     SCR2CPP_Context ctx(m_scr);
+    vector va8;
+    vector v9c;
     vector pos;
     OBJ_PosGet_C(MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera()), (MTH_tt_Vector3*)&pos);
     long type = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_GetImpactSfxType(IV(long, 0x94), 3);
     if (IV(long, 0x94) == 2) {
-        vector va8;
         va8 = *(vector*)((char*)m_initVars + 0xcc);
-        vector v78 = pos - *(vector*)((char*)m_initVars + 0xcc);
         vector v84;
+        vector v78 = pos - *(vector*)((char*)m_initVars + 0xcc);
         MTH_VecNormalize_C((MTH_tt_Vector3*)&v78, (MTH_tt_Vector3*)&v84);
-        vector v9c;
         v9c = v84;
         object o18;
         object o1c;
@@ -524,9 +518,10 @@ void RS2_Fence_libs::Fence_Sfx_Hit() {
 
 #define FENCEUP_INIT(n) do { if (IV(long, 0x11c) != 0) { ((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(long, 0x11c)))->FenceUP_Init(*(object*)((char*)m_initVars + 0x30), *(object*)((char*)m_initVars + 0x34), *(object*)((char*)m_initVars + 0x38)); } } while (0)
 
-// NONMATCHING: 99.5% float constant stack slots of block locals differ
+
 void RS2_Fence_libs::Fence_Reinit(vector pos, vector sight) {
     SCR2CPP_Context ctx(m_scr);
+    vector vec_194;
     *(float*)((char*)m_vars + 4) = 1.5707963705062866f;
     IV(float, 0x104) = 0.0f;
     IV(float, 0x108) = 0.0f;
@@ -545,92 +540,47 @@ void RS2_Fence_libs::Fence_Reinit(vector pos, vector sight) {
     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, 0), 1, 0);
     IV(long, 0x120) = 0;
     OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    vector v188(0.0f, 0.0f, 1.0f);
-    OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&v188);
+    FSightSet(m_obj, sight, vector(0.0f, 0.0f, 1.0f));
     long t = IV(long, 0x18);
     if (t == 1) {
         if (IV(long, 0x38) != 0) {
             OBJ_PosSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&pos);
-            vector v17c(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&v17c);
+            FSightSet((OBJ*)IV(long, 0x38), sight, vector(0.0f, 0.0f, 1.0f));
         }
         if (IV(long, 0x34) != 0) {
-            vector v164;
-            vector v170;
-            OBJ_BankingGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v164);
-            OBJ_SightGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v170);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v170, (MTH_tt_Vector3*)&v164);
-            vector v134;
-            vector v140;
-            OBJ_PosGet_C((OBJ*)IV(long, 0x30), (MTH_tt_Vector3*)&v134);
-            OBJ_PosGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v140);
-            vector v14c = v140 + v134;
-            vector v158(0.5f * v14c.x, 0.5f * v14c.y, 0.5f * v14c.z);
-            OBJ_PosSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v158);
+            FSightSet((OBJ*)IV(long, 0x34), FSightOf((OBJ*)IV(long, 0x38)), FBankOf((OBJ*)IV(long, 0x38)));
+            FPosSet((OBJ*)IV(long, 0x34), (FPosOf((OBJ*)IV(long, 0x38)) + FPosOf((OBJ*)IV(long, 0x30))) * 0.5f);
         }
         FENCEUP_INIT(1);
     } else if (t == 0) {
         if (IV(long, 0x34) != 0) {
-            vector v11c(0.0f, 0.0f, IV(float, 0x110) * 0.5f);
-            vector v128 = pos + v11c;
-            OBJ_PosSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v128);
-            vector v104;
-            vector v110;
-            OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&v104);
-            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&v110);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v110, (MTH_tt_Vector3*)&v104);
+            FPosSet((OBJ*)IV(long, 0x34), pos + vector(0.0f, 0.0f, IV(float, 0x110) / 2.0f));
+            FSightSet((OBJ*)IV(long, 0x34), FSightOf(m_obj), FBankOf(m_obj));
         }
         if (IV(long, 0x38) != 0) {
-            vector vec_ec;
-            vector vec_f8;
-            OBJ_BankingGet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&vec_ec);
-            OBJ_SightGet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&vec_f8);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&vec_f8, (MTH_tt_Vector3*)&vec_ec);
-            vector vec_bc;
-            vector vec_c8;
-            OBJ_PosGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&vec_bc);
-            OBJ_PosGet_C((OBJ*)IV(long, 0x30), (MTH_tt_Vector3*)&vec_c8);
-            vector vec_d4 = vec_c8 - vec_bc;
-            vector vec_e0(0.5f * vec_d4.x, 0.5f * vec_d4.y, 0.5f * vec_d4.z);
-            vector vec_194;
-            vec_194 = vec_e0;
-            vector vec_b0 = pos - vec_194;
-            OBJ_PosSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&vec_b0);
+            FSightSet((OBJ*)IV(long, 0x38), FSightOf((OBJ*)IV(long, 0x34)), FBankOf((OBJ*)IV(long, 0x34)));
+            vec_194 = (FPosOf((OBJ*)IV(long, 0x30)) - FPosOf((OBJ*)IV(long, 0x38))) * 0.5f;
+            FPosSet((OBJ*)IV(long, 0x38), pos - vec_194);
         }
         FENCEUP_INIT(2);
     } else if (t == 2) {
         if (IV(long, 0x38) != 0) {
             OBJ_PosSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&pos);
-            vector va4(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&va4);
+            FSightSet((OBJ*)IV(long, 0x38), sight, vector(0.0f, 0.0f, 1.0f));
         }
         if (IV(long, 0x34) != 0) {
-            vector v98;
-            OBJ_PosGet_C((OBJ*)IV(long, 0x30), (MTH_tt_Vector3*)&v98);
-            OBJ_PosSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v98);
-            vector v80;
-            vector v8c;
-            OBJ_BankingGet_C((OBJ*)IV(long, 0x30), (MTH_tt_Vector3*)&v80);
-            OBJ_SightGet_C((OBJ*)IV(long, 0x30), (MTH_tt_Vector3*)&v8c);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v8c, (MTH_tt_Vector3*)&v80);
+            FPosSet((OBJ*)IV(long, 0x34), FPosOf((OBJ*)IV(long, 0x30)));
+            FSightSet((OBJ*)IV(long, 0x34), FSightOf((OBJ*)IV(long, 0x30)), FBankOf((OBJ*)IV(long, 0x30)));
         }
         FENCEUP_INIT(3);
     } else {
         if (IV(long, 0x38) != 0) {
             OBJ_PosSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&pos);
-            vector v74(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&v74);
+            FSightSet((OBJ*)IV(long, 0x38), sight, vector(0.0f, 0.0f, 1.0f));
         }
         if (IV(long, 0x34) != 0) {
-            vector v5c;
-            OBJ_PosGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v5c);
-            vector v68 = v5c + vector(0.0f, 0.0f, 1.46f);
-            OBJ_PosSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v68);
-            vector v38;
-            vector v44;
-            OBJ_BankingGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v38);
-            OBJ_SightGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v44);
-            OBJ_SightSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v44, (MTH_tt_Vector3*)&v38);
+            FPosSet((OBJ*)IV(long, 0x34), FPosOf((OBJ*)IV(long, 0x38)) + vector(0.0f, 0.0f, 1.46f));
+            FSightSet((OBJ*)IV(long, 0x34), FSightOf((OBJ*)IV(long, 0x38)), FBankOf((OBJ*)IV(long, 0x38)));
         }
         FENCEUP_INIT(4);
     }

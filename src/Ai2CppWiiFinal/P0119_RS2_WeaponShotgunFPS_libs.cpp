@@ -243,7 +243,10 @@ long RS2_WeaponShotgunFPS_libs::Weapon_IsPlayerWeapon() {
     return 1;
 }
 
-// NONMATCHING: 99.9% stack slot order of the two vector temporaries
+inline vector USM_ToGlobal(OBJ* o, void* l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)l, (MTH_tt_Vector3*)&r); return r; }
+inline vector USM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void USM_PosSet(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
+
 void RS2_WeaponShotgunFPS_libs::Weapon_UpgradeMeshUpdate() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
@@ -255,23 +258,13 @@ void RS2_WeaponShotgunFPS_libs::Weapon_UpgradeMeshUpdate() {
         OBJ_RotationGetM44_C(skl, &m44);
         OBJ_RotationSetM44_C(IV(OBJ*, 0x284), &m44);
         OBJ_ScaleSet_C(IV(OBJ*, 0x284), IV(float, 0xf30), IV(float, 0x298), IV(float, 0xf30));
-        vector l1;
-        vector pos;
-        MTH_VecLocalToGlobal_C(skl, (MTH_tt_Vector3*)((char*)m_initVars + 0x28c), (MTH_tt_Vector3*)&l1);
-        OBJ_PosGet_C(skl, (MTH_tt_Vector3*)&pos);
-        vector p1 = pos + l1;
-        OBJ_PosSet_C(IV(OBJ*, 0x284), (MTH_tt_Vector3*)&p1);
+        USM_PosSet(IV(OBJ*, 0x284), USM_PosOf(skl) + USM_ToGlobal(skl, (char*)m_initVars + 0x28c));
         OBJ_HieSetFather_C(IV(OBJ*, 0x288), skl);
         MTH_tt_Matrix44 m60;
         OBJ_RotationGetM44_C(skl, &m60);
         OBJ_RotationSetM44_C(IV(OBJ*, 0x288), &m60);
         OBJ_ScaleSet_C(IV(OBJ*, 0x288), IV(float, 0xf30), IV(float, 0x298), IV(float, 0xf30));
-        vector l2;
-        vector pos2;
-        MTH_VecLocalToGlobal_C(skl, (MTH_tt_Vector3*)((char*)m_initVars + 0x28c), (MTH_tt_Vector3*)&l2);
-        OBJ_PosGet_C(skl, (MTH_tt_Vector3*)&pos2);
-        vector p2 = pos2 + l2;
-        OBJ_PosSet_C(IV(OBJ*, 0x288), (MTH_tt_Vector3*)&p2);
+        USM_PosSet(IV(OBJ*, 0x288), USM_PosOf(skl) + USM_ToGlobal(skl, (char*)m_initVars + 0x28c));
     }
 }
 

@@ -811,7 +811,6 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_PlayAnimRestoreArmourEnd() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_PlayAnim(0xd, 0.0f);
 }
-// NONMATCHING: 97% random-branch expression (1 + (r <= 50)) is scheduled differently (subfc/subfe form)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_SetGuard(long v) {
     SCR2CPP_Context ctx(m_scr);
     if (v != 0) {
@@ -823,8 +822,7 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_SetGuard(long v) {
             *(long*)((char*)m_vars + 0xa34) = 0;
         } else {
             long r = MTH_IntRand_C(0, 100);
-            char* p = (char*)m_initVars + 0x10000;
-            *(long*)(p - 0x4e70) = 1 + (r <= 50);
+            *(long*)(((char*)m_initVars + 0x10000) - 0x4e70) = (r > 50) ? 1 : 2;
             *(long*)((char*)m_vars + 0xa34) = 2;
         }
     }
@@ -1047,7 +1045,7 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_InitializeArmour() {
 #define IVW(off) (*(long*)((char*)m_initVars + (off)))
 #define IVP(off) (*(void**)((char*)m_initVars + (off)))
 #define IVF(off) (*(float*)((char*)m_initVars + (off)))
-// NONMATCHING: 99% only stack slot order of the local vectors/matrices differs
+inline void PosCopy(OBJ* a, void** pbase, long off) { MTH_tt_Vector3 p; OBJ_PosGet_C(a, &p); OBJ_PosSet_C(*(OBJ**)((char*)*pbase + off), &p); }
 void RS2_EnemyEnforcerOkaji_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
 #pragma dont_inline on
@@ -1101,26 +1099,22 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_InitiliazeSettings() {
     VF(0x474) = 1.0f;
     if (IVP(0xB20C) != 0) {
         IVP(0xB210) = OBJ_MDFGet_C((OBJ*)IVP(0xB20C), 0, 0);
+        OBJ* o29 = (OBJ*)IVP(0xB20C);
+        OBJ_HieSetFather_C(o29, (OBJ*)SCR_ObjMe_C());
+        MTH_tt_Matrix44 m90;
+        OBJ_RotationGetM44_C((OBJ*)m_obj, &m90);
+        OBJ_RotationSetM44_C((OBJ*)IVP(0xB20C), &m90);
+        PosCopy((OBJ*)m_obj, &m_initVars, 0xB20C);
     }
-    OBJ* o29 = (OBJ*)IVP(0xB20C);
-    OBJ_HieSetFather_C(o29, (OBJ*)SCR_ObjMe_C());
-    MTH_tt_Matrix44 m90;
-    OBJ_RotationGetM44_C((OBJ*)m_obj, &m90);
-    OBJ_RotationSetM44_C((OBJ*)IVP(0xB20C), &m90);
-    MTH_tt_Vector3 p14;
-    OBJ_PosGet_C((OBJ*)m_obj, &p14);
-    OBJ_PosSet_C((OBJ*)IVP(0xB20C), &p14);
     if (IVP(0xB270) != 0) {
         IVP(0xB274) = OBJ_MDFGet_C((OBJ*)IVP(0xB270), 0, 0);
+        OBJ* o29b = (OBJ*)IVP(0xB270);
+        OBJ_HieSetFather_C(o29b, (OBJ*)SCR_ObjMe_C());
+        MTH_tt_Matrix44 m50;
+        OBJ_RotationGetM44_C((OBJ*)m_obj, &m50);
+        OBJ_RotationSetM44_C((OBJ*)IVP(0xB270), &m50);
+        PosCopy((OBJ*)m_obj, &m_initVars, 0xB270);
     }
-    OBJ* o29b = (OBJ*)IVP(0xB270);
-    OBJ_HieSetFather_C(o29b, (OBJ*)SCR_ObjMe_C());
-    MTH_tt_Matrix44 m50;
-    OBJ_RotationGetM44_C((OBJ*)m_obj, &m50);
-    OBJ_RotationSetM44_C((OBJ*)IVP(0xB270), &m50);
-    MTH_tt_Vector3 p8;
-    OBJ_PosGet_C((OBJ*)m_obj, &p8);
-    OBJ_PosSet_C((OBJ*)IVP(0xB270), &p8);
     if (IVP(0xB1F4) != 0) {
         OBJ_ControlRenderSet_C((OBJ*)IVP(0xB1F4), 0);
     }
@@ -1176,23 +1170,20 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_InitiliazeComboDescriptor() {
     IVW(0xB198) = -1;
     IVW(0xB19C) = -1;
 }
-// NONMATCHING: 99% register allocation of the 47-iteration index loop differs
 void RS2_EnemyEnforcerOkaji_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();
     *(vector*)((char*)m_vars + 0x820) = vector(0.0f, 0.0f, 2.0999999046325684f);
     {
-        long idx = 0;
         for (long n = 0; n < 47; n++) {
-            IVW(idx + 0x300c) = 1;
-            IVW(idx + 0x3094) = 2;
-            IVW(idx + 0x3014) = 3;
-            IVW(idx + 0x3028) = 2;
-            IVF(idx + 0x2ffc) = 0.5f;
-            IVF(idx + 0x2fd4) = 0.0f;
-            IVW(idx + 0x2fd8) = 1;
-            IVF(idx + 0x2fdc) = 1.0f;
-            idx += 0xdc;
+            *(long*)((char*)m_initVars + n * 0xdc + 0x300c) = 1;
+            *(long*)((char*)m_initVars + n * 0xdc + 0x3094) = 2;
+            *(long*)((char*)m_initVars + n * 0xdc + 0x3014) = 3;
+            *(long*)((char*)m_initVars + n * 0xdc + 0x3028) = 2;
+            *(float*)((char*)m_initVars + n * 0xdc + 0x2ffc) = 0.5f;
+            *(float*)((char*)m_initVars + n * 0xdc + 0x2fd4) = 0.0f;
+            *(long*)((char*)m_initVars + n * 0xdc + 0x2fd8) = 1;
+            *(float*)((char*)m_initVars + n * 0xdc + 0x2fdc) = 1.0f;
         }
     }
     IVF(0x3030) = 3.5f;

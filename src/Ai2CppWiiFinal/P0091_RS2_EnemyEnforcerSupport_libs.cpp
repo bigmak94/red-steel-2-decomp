@@ -865,20 +865,15 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_GetDodgeSlashType(long a, long b) {
     return res;
 }
 
-// NONMATCHING: 99.6% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldTakeCover() {
     SCR2CPP_Context ctx(m_scr);
-    if (EV_L(0x2b90) != 0) {
-        if (EV_L(0x2be8) != 0) goto TC_BODY;
-        return 0;
-    TC_BODY:
-        float now = TIME_Get_C();
-        if (EV_F(0x2bf8) <= 0.0f) EV_F(0x2bf8) = TIME_Get_C();
-        if (EV_L(0x20) == 1) {
-            if (EV_L(0x2bf4) > 2 || now - EV_F(0x2bf8) > 10.0f) {
-                Enemy_GetClosestCoverPosition();
-                if (EV_L(0x2bfc) != 0) return 1;
-            }
+    if (EV_L(0x2b90) == 0 || EV_L(0x2be8) == 0) return 0;
+    float now = TIME_Get_C();
+    if (EV_F(0x2bf8) <= 0.0f) EV_F(0x2bf8) = TIME_Get_C();
+    if (EV_L(0x20) == 1) {
+        if (EV_L(0x2bf4) > 2 || now - EV_F(0x2bf8) > 10.0f) {
+            Enemy_GetClosestCoverPosition();
+            if (EV_L(0x2bfc) != 0) return 1;
         }
     }
     return 0;

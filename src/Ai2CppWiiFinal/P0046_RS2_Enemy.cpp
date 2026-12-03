@@ -136,6 +136,9 @@ void OBJ_HieSetFather_C(OBJ* o, OBJ* father);
 void OBJ_HieResetFather_C(OBJ* o);
 void MDF_ControlApplySet_C(MDF* m, long v);
 void vAvgInit(SCR* scr, object o, MTH_tt_Matrix44& m, vector v);
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline void PosSetW(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
+inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 long SCR_TrackTestTransition_C(long t);
 
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
@@ -910,16 +913,14 @@ L_940:
 }
 
 // _Enemy_State_ImpactShockWave__9RS2_EnemyFv
-// NONMATCHING: 97.7% register allocation and stack slot order of locals
+// NONMATCHING: 99.4% only callee-saved register numbers differ (g/r27 counters/r25 permuted)
 extern char lbl_1_bss_228[];
 long RS2_Enemy::_Enemy_State_ImpactShockWave() {
     long r27;
     char* g = lbl_1_bss_228;
     long label = SCR_i_GetMetaLabel();
     long r25;
-    long r29;
-    long r30;
-    float f23, f24, f25, f26, f27, f28, f29, f30, f31;
+    float f23;
     if (label == 0x60) {
         goto L_B64;
     }
@@ -961,16 +962,6 @@ long RS2_Enemy::_Enemy_State_ImpactShockWave() {
     SCR_SetMetaLabel(0x60);
 L_B64:
     r27 = 0;
-    f24 = -97.0f;
-    f31 = 50.0f;
-    f30 = 1.5f;
-    f26 = 1.0f;
-    f27 = 3.0f;
-    f28 = 0.5f;
-    f25 = -90.0f;
-    f29 = 0.0f;
-    r30 = 1;
-    r29 = 0;
     goto L_E80;
 L_BB4:
     if (r27++ == 0) {
@@ -978,7 +969,7 @@ L_BB4:
     }
     return 1;
 L_BCC:
-    if (E_F(m_vars, 0x4a0) > f29) {
+    if (E_F(m_vars, 0x4a0) > 0.0f) {
         goto L_BE8;
     }
     SCR_SetMetaLabel(0);
@@ -1008,12 +999,12 @@ L_BE8:
     if (SCR_IsModel_C((SCR*)r25, E_L(g, 0x14)) != 0) {
         goto L_C9C;
     }
-    E_L(m_vars, 0x1a60) = r29;
-    if (E_F(m_vars, 0x4a4) > f30) {
-        E_L(m_vars, 0x1a5c) = r30;
-        E_F(m_vars, 0x8) = E_F(m_vars, 0x8) - f31;
+    E_L(m_vars, 0x1a60) = 0;
+    if (E_F(m_vars, 0x4a4) > 1.5f) {
+        E_L(m_vars, 0x1a5c) = 1;
+        E_F(m_vars, 0x8) = E_F(m_vars, 0x8) - 50.0f;
     }
-    E_F(m_vars, 0x4a0) = f24;
+    E_F(m_vars, 0x4a0) = -97.0f;
     Enemy_Sfx_WallStruck(1.0f);
 L_C9C:
     if (SCR_IsModel_C((SCR*)r25, E_L(g, 0x4)) != 0) {
@@ -1026,60 +1017,39 @@ L_CC4:
     E_P(m_vars, 0x4a8) = (void*)r25;
     goto L_D10;
 L_CD0:
-    E_L(m_vars, 0x1a60) = r29;
-    if (E_F(m_vars, 0x4a4) > f30) {
-        E_L(m_vars, 0x1a5c) = r30;
-        E_F(m_vars, 0x8) = E_F(m_vars, 0x8) - f31;
+    E_L(m_vars, 0x1a60) = 0;
+    if (E_F(m_vars, 0x4a4) > 1.5f) {
+        E_L(m_vars, 0x1a5c) = 1;
+        E_F(m_vars, 0x8) = E_F(m_vars, 0x8) - 50.0f;
     }
-    E_F(m_vars, 0x4a0) = f24;
+    E_F(m_vars, 0x4a0) = -97.0f;
     Enemy_Sfx_WallStruck(1.0f);
 L_D10:
-    if (!(E_F(m_vars, 0x4a0) > f25)) {
+    if (!(E_F(m_vars, 0x4a0) > -90.0f)) {
         goto L_E74;
     }
-    if (!(E_F(m_vars, 0x4a0) < f26)) {
+    if (!(E_F(m_vars, 0x4a0) < 1.0f)) {
         goto L_D34;
     }
-    f23 = f27 * TIME_GetDT_C();
+    f23 = 3.0f * TIME_GetDT_C();
     goto L_D48;
 L_D34:
-    f23 = f27 * (E_F(m_vars, 0x4a0) * TIME_GetDT_C());
+    f23 = 3.0f * (E_F(m_vars, 0x4a0) * TIME_GetDT_C());
 L_D48:
-    if (f23 > f28) {
-        f23 = f28;
+    if (f23 > 0.5f) {
+        f23 = 0.5f;
     }
     E_F(m_vars, 0x4a4) = E_F(m_vars, 0x4a4) + f23;
     E_F(m_vars, 0x4a0) = E_F(m_vars, 0x4a0) - f23;
     Enemy_ActiveGridTag_CurrentPos(0);
-    {
-        vector p58;
-        OBJ_SightGet_C(m_obj, &p58);
-        vector p70;
-        OBJ_PosGet_C(m_obj, &p70);
-        vector p64 = p58 * f23;
-        vector p7c = p70 - p64;
-        OBJ_PosSet_C(m_obj, &p7c);
-    }
-    {
-        vector p4c, p40;
-        OBJ_PosGet_C(m_obj, &p4c);
-        if (GRID_GetBestGrid_C(&p4c) != 0) {
-            OBJ_PosGet_C(m_obj, &p40);
-            if (GRID_CapaGet_C(&p40) != 1) {
-                goto L_E68;
-            }
+    PosSetW(m_obj, PosOf(m_obj) - SightOf(m_obj) * f23);
+    if (GRID_GetBestGrid_C(&PosOf(m_obj)) != 0) {
+        if (GRID_CapaGet_C(&PosOf(m_obj)) != 1) {
+            goto L_E68;
         }
     }
-    E_F(m_vars, 0x4a0) = f24;
-    {
-        vector p10;
-        OBJ_SightGet_C(m_obj, &p10);
-        vector p28;
-        OBJ_PosGet_C(m_obj, &p28);
-        vector p1c = p10 * f23;
-        vector p34 = p28 + p1c;
-        OBJ_PosSet_C(m_obj, &p34);
-    }
+    E_F(m_vars, 0x4a0) = -97.0f;
+    PosSetW(m_obj, PosOf(m_obj) + SightOf(m_obj) * f23);
 L_E68:
     Enemy_ActiveGridTag_CurrentPos(1);
 L_E74:
@@ -1108,7 +1078,7 @@ L_EF4:
     E_L(m_vars, 0x4a8) = 0;
 L_F00:
     Enemy_Sfx_MovingAttackSmoke_SetActivity(2);
-    if (E_F(m_vars, 0x8) <= 0.0f) {
+    if (!(E_F(m_vars, 0x8) <= 0.0f)) {
         goto L_F88;
     }
         {
@@ -1153,7 +1123,6 @@ L_204C:
     SCR_SetMetaLabel(0x62);
 L_208C:
     r25 = 0;
-    f29 = 0.0f;
     goto L_20F0;
 L_209C:
     if (r25++ == 0) {
@@ -1161,13 +1130,13 @@ L_209C:
     }
     return 1;
 L_20B4:
-    if (E_F(m_vars, 0x1f1c) > f29) {
+    if (E_F(m_vars, 0x1f1c) > 0.0f) {
         goto L_20D0;
     }
     SCR_SetMetaLabel(0);
     goto L_20F0;
 L_20D0:
-    E_F(m_vars, 0x1f1c) = E_F(m_vars, 0x1f1c) - TIME_GetDT_C();
+    E_F(m_vars, 0x1f1c) -= TIME_GetDT_C();
 L_20E4:
     if (r25-- != 0) {
         goto L_20B4;
@@ -1201,11 +1170,9 @@ L_2194:
 }
 
 // _Enemy_State_DeathFall__9RS2_EnemyFv
-// NONMATCHING: 97.5% register choice for loop constants and mo pointer
+// NONMATCHING: 99.6% only the register of the final m_obj local differs (r29 vs r30)
 long RS2_Enemy::_Enemy_State_DeathFall() {
     long r29;
-    long r30;
-    float f29, f30, f31;
     object o1;
     object lt;
     object o3;
@@ -1273,10 +1240,6 @@ L_3EC:
     SCR_SetMetaLabel(0x64);
 L_46C:
     r29 = 0;
-    f30 = -32.0f;
-    f29 = 0.0f;
-    r30 = 0;
-    f31 = 0.7f;
     goto L_544;
 L_490:
     if (r29++ == 0) {
@@ -1293,14 +1256,15 @@ L_4C4:
     if (E_L(m_vars, 0x4c0) == 0) {
         goto L_538;
     }
-    if (ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) > f31) {
-        E_L(m_vars, 0x4c0) = r30;
+    if (ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) > 0.7f) {
+        E_L(m_vars, 0x4c0) = 0;
         DYN_ZDMFlagsSet_C((DYN*)E_P(m_initVars, 0x2d34), 0, 2, 0);
         MDF_ControlApplySet_C((MDF*)E_P(m_initVars, 0x2d34), 1);
         MTH_tt_Vector3 v;
-        v.x = f29;
-        v.y = f29;
-        v.z = f30 * TIME_GetDT_C();
+        float z1 = -32.0f * TIME_GetDT_C();
+        v.x = 0.0f;
+        v.y = 0.0f;
+        v.z = z1;
         DYN_SpeedSet_C((DYN*)E_P(m_initVars, 0x2d34), &v);
     }
 L_538:
@@ -1419,11 +1383,7 @@ L_824:
 }
 
 // _Enemy_State_Grab__9RS2_EnemyFv
-// NONMATCHING: 99.9% stack slot order of temporaries in vAvgInit call
 long RS2_Enemy::_Enemy_State_Grab() {
-    MTH_tt_Vector3 p12;
-    MTH_tt_Vector3 p18;
-    object o;
     if (SCR_TrackTestTransition_C(1) != 0) {
         Enemy_ResetAttack();
         Enemy_StopCurrentAction();
@@ -1432,10 +1392,8 @@ long RS2_Enemy::_Enemy_State_Grab() {
         Enemy_PlayAnimGrab(0);
         long k = E_L(m_initVars, 0x4c);
         if (k != 3 && k != 6) {
-            OBJ_PosGet_C(m_obj, &p18);
-            vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xA280), *(vector*)&p18);
-            OBJ_PosGet_C((OBJ*)E_P(m_vars, 0x179c), &p12);
-            OBJ_PosSet_C(m_obj, &p12);
+            vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xA280), PosOf(m_obj));
+            PosSetW(m_obj, PosOf((OBJ*)E_P(m_vars, 0x179c)));
             OBJ_HieSetFather_C(m_obj, (OBJ*)E_P(m_vars, 0x179c));
             E_P(m_vars, 0x4fc) = OBJ_MDFGet_C(m_obj, 0x15, 0);
             MDF_ControlApplySet_C((MDF*)E_P(m_vars, 0x4fc), 0);
@@ -1465,29 +1423,28 @@ long RS2_Enemy::_Enemy_State_Cover() {
 }
 
 // _Enemy_State_ProtectWeaken__9RS2_EnemyFv
-// NONMATCHING: 99.9% branch displacement differs
 long RS2_Enemy::_Enemy_State_ProtectWeaken() {
     if (SCR_TrackTestTransition_C(1) != 0) {
         E_L(m_vars, 0x4c0) = E_L(m_initVars, 0x2e28);
         if (Enemy_IsStateAllowParry() == 0) {
             E_L(m_initVars, 0x2e28) = 0;
         }
-    }
-    E_F(m_initVars, 0x2edc) = TIME_Get_C();
-    E_L(m_initVars, 0x2e54) = E_L(m_initVars, 0x2e54) + 1;
-    if (E_L(m_initVars, 0xb0) >= 4) {
-        E_L(m_initVars, 0x2e2c) = E_L(m_initVars, 0x2e2c) + 1;
-    } else {
-        if (E_L(m_initVars, 0x2e2c) > 0) {
-            E_L(m_initVars, 0x2e2c) = E_L(m_initVars, 0x2e2c) - 1;
+        E_F(m_initVars, 0x2edc) = TIME_Get_C();
+        E_L(m_initVars, 0x2e54) = E_L(m_initVars, 0x2e54) + 1;
+        if (E_L(m_initVars, 0xb0) >= 4) {
+            E_L(m_initVars, 0x2e2c) = E_L(m_initVars, 0x2e2c) + 1;
+        } else {
+            if (E_L(m_initVars, 0x2e2c) > 0) {
+                E_L(m_initVars, 0x2e2c) = E_L(m_initVars, 0x2e2c) - 1;
+            }
         }
+        E_L(m_vars, 0x4c4) = Enemy_GetAnimProtect();
+        if (E_L(m_vars, 0x4c4) != -1) {
+            Enemy_SetRotationForProtect();
+            Enemy_PlayAnim(E_L(m_vars, 0x4c4), 16.0f);
+        }
+        Enemy_Sfx_Deflect();
     }
-    E_L(m_vars, 0x4c4) = Enemy_GetAnimProtect();
-    if (E_L(m_vars, 0x4c4) != -1) {
-        Enemy_SetRotationForProtect();
-        Enemy_PlayAnim(E_L(m_vars, 0x4c4), 16.0f);
-    }
-    Enemy_Sfx_Deflect();
     if (SCR_TrackTestTransition_C(2) != 0) {
         E_L(m_initVars, 0x2e28) = E_L(m_vars, 0x4c0);
         E_L(m_vars, 0x8dc) = 0;

@@ -139,7 +139,6 @@ void RS2_Hud_libs::Hud_Public_StaticInit() {}
 long RS2_Hud_libs::Hud_Public_Init(SCR* scr) { return 0; }
 
 // Hud_UpdateLifeDisplay__12RS2_Hud_libsFv
-// NONMATCHING: 93.7% clamp/MGM call order and register allocation differ
 void RS2_Hud_libs::Hud_UpdateLifeDisplay() {
     SCR2CPP_Context ctx(m_scr);
     float f31 = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(UNIV_PTR(0x13e6c)))->PawnPlr_GetFeedbackForGaugeLife();
@@ -151,19 +150,19 @@ void RS2_Hud_libs::Hud_UpdateLifeDisplay() {
         float g = f31;
         if (r31 > 0) {
             float t = 1.0f - f30;
-            if (f31 > t) g = (f31 - t) / f30;
+            if (f31 > t) { g = f31 - t; g /= f30; }
             else g = f31 / t;
         }
         long w = (long)(100.0f * g);
         if (r31 > 0 && f31 > 1.0f - f30) {
-            long q = (w * r31) / 4;
+            w = w * r31 / 4;
             MGM_SetIntProperty_C(0xEDA98CEC, 0x4d, 0, 0, 0);
-            MGM_SetIntProperty_C(0x28202c45, 0x4d, 0, q + 100, 0);
+            MGM_SetIntProperty_C(0x28202c45, 0x4d, 0, w + 100, 0);
         } else {
             MGM_SetIntProperty_C(0xEDA98CEC, 0x4d, 0, w + 100, 0);
             MGM_SetIntProperty_C(0x28202c45, 0x4d, 0, 100, 0);
         }
-        if (f31 - *(float*)((char*)m_initVars + 0x1c) < 0.0f && !(r31 > 0 && f31 > 1.0f - f30)) {
+        if (f31 - *(float*)((char*)m_initVars + 0x1c) < 0.0f && (r31 <= 0 || f31 <= 1.0f - f30)) {
             *(long*)((char*)m_initVars + 0x64) = 1;
             *(float*)((char*)m_initVars + 0x44) = 1.0f;
             if (1.0f == *(float*)((char*)m_initVars + 0x1c))
@@ -178,7 +177,7 @@ void RS2_Hud_libs::Hud_UpdateLifeDisplay() {
                 float fb = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(UNIV_PTR(0x13e6c)))->PawnPlr_GetFeedbackForWantedLife();
                 if (r31 > 0) {
                     float t = 1.0f - f30;
-                    if (f31 > t) fb = (fb - t) / f30;
+                    if (f31 > t) { fb -= t; fb /= f30; }
                     else fb = fb / t;
                 }
                 *(float*)((char*)m_initVars + 0x58) = fb;
@@ -407,17 +406,16 @@ void RS2_Hud_libs::Hud_Tutorial_Spoiler_RefreshUpdate() {
 }
 
 // Hud_Tutorial_Spoiler_GetNPC__12RS2_Hud_libsF6object
-// NONMATCHING: 98.0% register allocation of statics pointer and object copies
 long RS2_Hud_libs::Hud_Tutorial_Spoiler_GetNPC(object o) {
-    HudNpcStatics& S = lbl_1_bss_3C8;
+    unsigned long* K = (unsigned long*)&lbl_1_bss_3C8;
     SCR2CPP_Context ctx(m_scr);
-    SCR* mdf = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), o, S.k8);
-    if (SCR_IsModel_C(mdf, S.k0)) return 0x10;
-    if (SCR_IsModel_C(mdf, S.k4)) return 0x8;
-    if (SCR_IsModel_C(mdf, S.kC)) return 0x40;
-    if (SCR_IsModel_C(mdf, S.k14)) return 0x80;
-    if (SCR_IsModel_C(mdf, S.k18)) return 0x100;
-    if (SCR_IsModel_C(mdf, S.k10)) return 0x20;
+    SCR* mdf = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), o, K[2]);
+    if (SCR_IsModel_C(mdf, K[0])) return 0x10;
+    if (SCR_IsModel_C(mdf, K[1])) return 0x8;
+    if (SCR_IsModel_C(mdf, K[3])) return 0x40;
+    if (SCR_IsModel_C(mdf, K[5])) return 0x80;
+    if (SCR_IsModel_C(mdf, K[6])) return 0x100;
+    if (SCR_IsModel_C(mdf, K[4])) return 0x20;
     return 0;
 }
 
@@ -747,8 +745,8 @@ void RS2_Hud_libs::Hud_Tutorial_Spoiler_UpdateValidating() {
 }
 
 // Hud_Tutorial_Spoiler_Update__12RS2_Hud_libsFv
-// NONMATCHING: 99.5% loop variable register allocation
 void RS2_Hud_libs::Hud_Tutorial_Spoiler_Update() {
+    long j;
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x854) != 0) {
         if (*(long*)((char*)m_initVars + 0x86c) == 0) {
@@ -775,12 +773,10 @@ void RS2_Hud_libs::Hud_Tutorial_Spoiler_Update() {
                 if (*(long*)((char*)m_initVars + 0x860) == 0) {
                     Hud_RegisterForTooltip(Hud_Tutorial_Spoiler_GetRefBone(), 0);
                     Hud_TutorialTooltips_Multi_Enable(0);
-                    long i = 0;
-                    long off = 0;
-                    for (; i < 3; i++, off += 8) {
-                        long v = *(long*)((char*)m_initVars + 0x87c + off);
+                    for (long i = 0; i < 3; i++) {
+                        long v = *(long*)((char*)m_initVars + 0x87c + i * 8);
                         if (v > 0) {
-                            Hud_TutorialTooltips_Multi_SetLine(i, v, *(unsigned short**)((char*)m_initVars + 0x880 + off));
+                            Hud_TutorialTooltips_Multi_SetLine(i, v, *(unsigned short**)((char*)m_initVars + 0x880 + i * 8));
                         } else {
                             Hud_TutorialTooltips_Multi_DisableLine(i);
                         }
@@ -789,7 +785,7 @@ void RS2_Hud_libs::Hud_Tutorial_Spoiler_Update() {
                 }
                 if (*(long*)((char*)m_initVars + 0x864) != *(long*)((char*)m_initVars + 0x868)) {
                     *(long*)((char*)m_initVars + 0x868) = *(long*)((char*)m_initVars + 0x864);
-                    for (long j = 0; j < 3; j++) {
+                    for (j = 0; j < 3; j++) {
                         if (j < *(long*)((char*)m_initVars + 0x868)) Hud_TutorialTooltips_Multi_Success(j);
                         else Hud_TutorialTooltips_Multi_Reset(j);
                     }

@@ -666,14 +666,13 @@ void RS2_Enemy_libs::Enemy_GetLookAtAngle(vector v1, vector v2, float& a1, float
 }
 
 
-inline void RotUpInto(vector& a, vector& out) { vector up(0.0f, 0.0f, 1.0f); MTH_VecRotate_C(&a, -1.57079637f, &up, &out); }
+inline void RotUpInto(vector& a, vector& out, const vector& up) { MTH_VecRotate_C(&a, -1.57079637f, (MTH_tt_Vector3*)&up, &out); }
 inline vector NullTmp(vector& a) { vector t; MTH_VecNormalize_C(&a, &t); return t; }
 // Enemy_GetBanking__14RS2_Enemy_libsF6vector
-// NONMATCHING: 99.3% local stack slot order of up/flat
 vector RS2_Enemy_libs::Enemy_GetBanking(vector axis) {
     SCR2CPP_Context ctx(m_scr);
     vector res;
-    RotUpInto(axis, res);
+    RotUpInto(axis, res, vector(0.0f, 0.0f, 1.0f));
     vector flat = res;
     flat.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&flat) == 1) {
@@ -686,8 +685,8 @@ vector RS2_Enemy_libs::Enemy_GetBanking(vector axis) {
 
 
 // Enemy_SetAngleToObject__14RS2_Enemy_libsF6object6vectorRfRfffRfl
-// NONMATCHING: 95.6% stack slot order of the vector temporaries
-void RS2_Enemy_libs::Enemy_SetAngleToObject(object o, vector v, float& a1, float& a2, float p1, float p2, float& a3, long mode) {
+inline vector RotateOf(vector& a, float ang, const vector& axis) { vector r; MTH_VecRotate_C(&a, ang, (MTH_tt_Vector3*)&axis, &r); return r; }
+void RS2_Enemy_libs::Enemy_SetAngleToObject(object o, const vector v, float& a1, float& a2, float p1, float p2, float& a3, long mode) {
     SCR2CPP_Context ctx(m_scr);
     float f31;
     float f30;
@@ -720,21 +719,13 @@ void RS2_Enemy_libs::Enemy_SetAngleToObject(object o, vector v, float& a1, float
         }
     }
     vector vc = v;
-    vector up(0.0f, 0.0f, 1.0f);
-    vector r58;
-    MTH_VecRotate_C(&vc, a1, &up, &r58);
-    vc = r58;
-    vector b34 = Enemy_GetBanking(vc);
-    vector r40;
-    MTH_VecRotate_C(&vc, a2, &b34, &r40);
-    vc = r40;
+    vc = RotateOf(vc, a1, vector(0.0f, 0.0f, 1.0f));
+    vc = RotateOf(vc, a2, Enemy_GetBanking(vc));
     vector b70 = Enemy_GetBanking(vc);
     vector ob;
     OBJ_BankingGet_C((OBJ*)o.m_handle, &ob);
     b70.z = ob.z;
-    vector n10;
-    MTH_VecNormalize_C(&b70, &n10);
-    b70 = n10;
+    b70 = NullTmp(b70);
     OBJ_SightSet_C((OBJ*)o.m_handle, &vc, &b70);
 }
 
@@ -761,42 +752,36 @@ void RS2_Enemy_libs::Enemy_SetGunLookAt(long v) {
 }
 
 // Enemy_UpdateGunLookAt__14RS2_Enemy_libsFv
-// NONMATCHING: 98.9% register allocation of the mdf/handle temporaries
+inline vector GPos(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector GNorm(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline vector GSight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline float GAngle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline vector GBlend(vector& cur, vector& tgt, float f) { vector r; MTH_VecBlend_C(&cur, &tgt, f, &r); return r; }
+inline void GBankSet(RS2_Enemy_libs* e, OBJ* o) { vector b; OBJ_BankingGet_C(o, &b); OBJ_HorizonSet_C(o, &e->m_vars->horiz1dd8, &b); }
 void RS2_Enemy_libs::Enemy_UpdateGunLookAt() {
     SCR2CPP_Context ctx(m_scr);
     if (m_vars->flag1dd4 == 1) {
+        OBJ* h20;
+        OBJ* h2c;
         MDF* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
         if (mdf != 0) {
             if (SCR_MainActorGet_C(0) != 0) {
-                OBJ* h20 = SKL_ObjGetByChannel_C((SKL*)mdf, 0x20);
-                OBJ* h2c = SKL_ObjGetByChannel_C((SKL*)mdf, 0x2c);
+                h20 = SKL_ObjGetByChannel_C((SKL*)mdf, 0x20);
+                h2c = SKL_ObjGetByChannel_C((SKL*)mdf, 0x2c);
                 vector v74;
                 OBJ_HorizonGet_C(h20, &v74);
                 vector v68;
                 OBJ_HorizonGet_C(h2c, &v68);
-                vector v50;
-                OBJ_PosGet_C(m_obj, &v50);
-                vector v5c = m_vars->v5b4 - v50;
-                vector v44;
-                MTH_VecNormalize_C(&v5c, &v44);
-                v5c = v44;
+                vector v5c = m_vars->v5b4 - GPos(m_obj);
+                v5c = GNorm(v5c);
                 OBJ* h0f = SKL_ObjGetByChannel_C((SKL*)mdf, 0xf);
-                vector v2c(0.0f, 0.0f, 1.0f);
-                vector v38;
-                OBJ_SightGet_C(h0f, &v38);
-                float ang = MTH_VecAngle_C(&v38, &v5c, &v2c);
+                float ang = GAngle(GSight(h0f), v5c, vector(0.0f, 0.0f, 1.0f));
                 if (ang <= 0.600000024f && ang >= -2.5999999f) {
                     v74 = v5c;
                 }
-                vector v20;
-                MTH_VecBlend_C(&m_vars->horiz1dd8, &v74, 0.200000003f, &v20);
-                m_vars->horiz1dd8 = v20;
-                vector v14;
-                OBJ_BankingGet_C(h20, &v14);
-                OBJ_HorizonSet_C(h20, &m_vars->horiz1dd8, &v14);
-                vector v8;
-                OBJ_BankingGet_C(h2c, &v8);
-                OBJ_HorizonSet_C(h2c, &m_vars->horiz1dd8, &v8);
+                m_vars->horiz1dd8 = GBlend(m_vars->horiz1dd8, v74, 0.200000003f);
+                GBankSet(this, h20);
+                GBankSet(this, h2c);
             }
         }
     }
@@ -822,18 +807,27 @@ void RS2_Enemy_libs::Enemy_SetEnemyLookAt(object o) {
 }
 
 // Enemy_UpdateEnemyLookAt__14RS2_Enemy_libsFv
-// NONMATCHING: 99.1% operand order of the track-id compares
 void RS2_Enemy_libs::Enemy_UpdateEnemyLookAt() {
     unsigned long* lbl = lbl_1_bss_100;
     SCR2CPP_Context ctx(m_scr);
-    if (m_vars->flag1dcc != 0 && m_vars->timer1dd0 > 0.0f && !(SCR_TrackGet_C(1) == lbl[2]) &&
-        !(SCR_TrackGet_C(1) == lbl[0]) && !(SCR_TrackGet_C(1) == lbl[1])) {
+    unsigned long v;
+    if (m_vars->flag1dcc == 0) goto ELSE;
+    if (!(m_vars->timer1dd0 > 0.0f)) goto ELSE;
+    v = SCR_TrackGet_C(1);
+    if (v == lbl[2]) goto ELSE;
+    v = SCR_TrackGet_C(1);
+    if (v == lbl[0]) goto ELSE;
+    v = SCR_TrackGet_C(1);
+    if (v == lbl[1]) goto ELSE;
+    {
         float dt = TIME_GetDT_C();
         m_vars->timer1dd0 = m_vars->timer1dd0 - dt;
-    } else {
-        m_vars->timer1dd0 = 0.0f;
-        m_vars->flag1dcc = 0;
     }
+    goto DONE;
+ELSE:
+    m_vars->timer1dd0 = 0.0f;
+    m_vars->flag1dcc = 0;
+DONE:;
 }
 
 // Enemy_UpdateLookAt__14RS2_Enemy_libsFv
@@ -844,12 +838,14 @@ void RS2_Enemy_libs::Enemy_UpdateLookAt() {
     Enemy_UpdateEnemyLookAt();
 }
 
-// NONMATCHING: 95.6% stack frame layout of the temporary vectors (frame 0xA0 vs 0x90)
+inline vector MBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, &r); return r; }
+inline vector GlobalOf(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
 void RS2_Enemy_libs::Enemy_MoveToPosition(vector target) {
     SCR2CPP_Context ctx(m_scr);
     vector objPos;
     OBJ_PosGet_C(m_obj, &objPos);
     vector d = target - objPos;
+    vector v44;
     d.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&d) != 0) {
         m_vars->fa20 = 0;
@@ -866,8 +862,7 @@ void RS2_Enemy_libs::Enemy_MoveToPosition(vector target) {
     vector n38;
     MTH_VecNormalize_C(&d, &n38);
     m_vars->pos16b8 = n38;
-    vector v2c = m_vars->pos16b8;
-    Enemy_SetMoveSight(v2c);
+    Enemy_SetMoveSight(m_vars->pos16b8);
     Enemy_SetNavigationState();
     if (m_vars->fa20 == 0) {
         Enemy_StopCurrentAction();
@@ -876,27 +871,23 @@ void RS2_Enemy_libs::Enemy_MoveToPosition(vector target) {
     MDF* mdf = OBJ_MDFGet_C(m_obj, 0x15, 0);
     if (MDF_IsApply_C(mdf)) {
         float f31 = 0.0f;
-        vector v44;
         if (m_vars->f448 != 0) {
             f31 = 10.0f;
         } else {
             if (m_vars->act18 != 0) {
                 if (ACT_CurGet_C(m_vars->act18) >= 0) {
-                    vector v14;
-                    ACT_MBMoveGet_C(m_vars->act18, &v14);
-                    vector v20;
-                    MTH_VecLocalToGlobal_C(m_obj, &v14, &v20);
-                    v44 = v20;
-                    if (MTH_VecNullEpsilon_C(&v44) == 0) {
+                    v44 = GlobalOf(m_obj, MBMoveOf(m_vars->act18));
+                    if (MTH_VecNullEpsilon_C(&v44) != 0) {
+                        f31 = 0.0f;
+                    } else {
                         float n = MTH_VecNorm_C(&v44);
                         f31 = n / TIME_GetDT_C();
                     }
                 }
             }
         }
-        f31 = f31 * m_vars->fa3c;
-        vector t8 = m_vars->pos16b8 * f31;
-        v44 = t8;
+        f31 *= m_vars->fa3c;
+        v44 = m_vars->pos16b8 * f31;
         m_vars->v1f50 = v44;
     }
     Enemy_PlayAnimMove();
@@ -959,26 +950,27 @@ void RS2_Enemy_libs::Enemy_UpdateAttackSlowMotion() {
 }
 
 // Enemy_GRID_ValidatePosition__14RS2_Enemy_libsFlR6vector
-// NONMATCHING: 98.3% register allocation and vector temp slots of the grid search loop
 long RS2_Enemy_libs::Enemy_GRID_ValidatePosition(long n, vector& pos) {
     SCR2CPP_Context ctx(m_scr);
     long res = 0;
+    long capa;
     vector base = pos;
+    vector v2c;
     GRI* grid = GRID_GetBestGrid_C(&pos);
     if (grid != 0) {
         vector p;
         GRID_PosGet_C(grid, &pos, &p);
         base = p;
     }
-    long capa = GRID_CapaGet_C(&base);
+    long t0 = GRID_CapaGet_C(&base);
     long i = -1;
     long j = 1;
+    capa = t0;
     long state = 0;
     long step = 1;
     long done = 0;
     while (capa > 0 && done == 0) {
         vector off((float)i, (float)j, 0.0f);
-        vector v2c;
         v2c = off;
         vector v8 = base + v2c;
         v2c = v8;

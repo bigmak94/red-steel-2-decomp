@@ -1126,16 +1126,14 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_SetReflexAttack(long v) {
     }
 }
 
-// NONMATCHING: 95% float operand load order differs (f1/f0 swapped)
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_ShouldCycle() {
     SCR2CPP_Context ctx(m_scr);
     long v = 6;
+    float b = FLD(float, m_initVars, 0x2f58);
     if (FLD(long, m_initVars, 0x2d3c) == 1) {
         v = 1;
     }
-    float a = FLD(float, m_vars, 0x5c0);
-    float b = FLD(float, m_initVars, 0x2f58);
-    if (a < b && FLD(long, m_initVars, 0xB1BC) < v) {
+    if (FLD(float, m_vars, 0x5c0) < b && FLD(long, m_initVars, 0xB1BC) < v) {
         if (MTH_IntRand_C(0, 100) < 70) {
             return 1;
         }

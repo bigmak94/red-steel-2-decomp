@@ -146,7 +146,6 @@ void RS2_Weapon_libs::Init(SCR* scr) {
     m_cmdInit = Weapon_Commands_Init(scr);
 }
 
-// NONMATCHING: 99.8% stack frame differs (0x30 vs 0x40)
 long RS2_Weapon_libs::Weapon_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E68)) {
@@ -159,12 +158,12 @@ long RS2_Weapon_libs::Weapon_LastInit(ViD_tt_Stock_& stk) {
                 if (!OBJ_IsDuplicated_C(m_obj)) {
                     object c;
                     c.m_handle = m_obj;
-                    long x;
-                    Global_ResetCheckstock(m_scr, c, &x);
-                    Actor_CheckpointExchange(&x, 0);
+                    long x[6];
+                    Global_ResetCheckstock(m_scr, c, x);
+                    Actor_CheckpointExchange(x, 0);
                     OBJ* o = m_obj;
                     CheckPoint_LIB* cp = this;
-                    cp->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C(o), &x);
+                    cp->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C(o), x);
                 }
             }
         }

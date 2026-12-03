@@ -161,8 +161,8 @@ public:
     virtual void Enemy_GetAnimLiftFall();
     virtual void Enemy_GetAnimLiftImpactGround();
     virtual void Enemy_GetAnimProjectOnGround();
-    virtual void Enemy_IsAnimStanceJumping();
-    virtual void Enemy_IsAnimStanceLyingDown();
+    virtual long Enemy_IsAnimStanceJumping();
+    virtual long Enemy_IsAnimStanceLyingDown();
     virtual void Enemy_GetAnim_UnderImpactEffect();
     virtual void Enemy_GetAnim_RecoverImpactEffect();
     virtual void Enemy_GetAnimLyingOnGroundDeathWaiting();
@@ -464,14 +464,14 @@ public:
     virtual void Enemy_UpdateMoveDuringAttack();
     virtual void Enemy_UpdateMoveDuringStrongGuardBreaker();
     virtual long Enemy_ProcessComboChange();
-    virtual void Enemy_ProcessCombo_StartElement(long);
+    virtual long Enemy_ProcessCombo_StartElement(long);
     virtual long Enemy_ProcessCombo_EndElement();
     virtual void Enemy_ProcessCombo_StartSection(long);
     virtual long Enemy_CanIgnoreSuperBlock();
     virtual long Enemy_IsLastImpactCloseShootGun();
     virtual long Enemy_IsLastDamageInForceImpactReactionWhileTurning();
     virtual long Enemy_IsLastDamageInForceImpactReaction();
-    virtual void Enemy_ShouldImpactMixAnimOnly();
+    virtual long Enemy_ShouldImpactMixAnimOnly();
     virtual long Enemy_ShouldBeLifted();
     virtual void Enemy_NotifyDodge(long);
     virtual void Enemy_NotifyInVolumeHole(object);
@@ -751,6 +751,94 @@ long RS2_Enemy_libs::Enemy_ProcessComboChange() {
     return 0;
 }
 
+struct S_ComboElement {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c; float f20; long f24; float f28; float f2c;
+    float f30; long f34; float f38; long f3c; long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c; long f80; float f84; long f88; float f8c;
+    long f90; long f94; long f98; float f9c; long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
+};
+
+struct EnemyFields39 { char pad[0x78]; char* vars; char* iv; };
+#define EV39 ((EnemyFields39*)this)
+// Enemy_ProcessCombo_StartElement__14RS2_Enemy_libsFl
+// NONMATCHING: 97.9% scheduling of the hoisted 1.0f constant load inside the element copy
+long RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    if (idx == -1) {
+        FLD(long, EV39->vars, 0x880) = *(long*)(EV39->iv + 0x5834 + FLD(long, EV39->vars, 0x870) * 0x210 + FLD(long, EV39->vars, 0x878) * 0x2c);
+    } else {
+        FLD(long, FLD(void*, this, 0x78), 0x880) = idx;
+    }
+    {
+        S_ComboElement* e = (S_ComboElement*)(EV39->iv + 0x2fd0 + FLD(long, EV39->vars, 0x880) * 0xdc);
+        S_ComboElement* d = (S_ComboElement*)((char*)EV39->iv + 0x2ef4);
+        d->f00 = e->f00;
+        d->f04 = e->f04;
+        d->f08 = e->f08;
+        d->f0c = e->f0c;
+        d->f10 = e->f10;
+        d->f14 = e->f14;
+        d->f18 = e->f18;
+        d->f1c = e->f1c;
+        d->f20 = e->f20;
+        d->f24 = e->f24;
+        d->f28 = e->f28;
+        d->f2c = e->f2c;
+        d->f30 = e->f30;
+        d->f34 = e->f34;
+        d->f38 = e->f38;
+        d->f3c = e->f3c;
+        d->f40 = e->f40;
+        d->f44 = e->f44;
+        d->f48 = e->f48;
+        d->f4c = e->f4c;
+        d->f50 = e->f50;
+        d->f54 = e->f54;
+        d->f58 = e->f58;
+        d->f5c = e->f5c;
+        d->f60 = e->f60;
+        d->f64 = e->f64;
+        d->f68 = e->f68;
+        d->f6c = e->f6c;
+        d->f70 = e->f70;
+        d->f74 = e->f74;
+        d->f78 = e->f78;
+        d->f7c = e->f7c;
+        d->f80 = e->f80;
+        d->f84 = e->f84;
+        d->f88 = e->f88;
+        d->f8c = e->f8c;
+        d->f90 = e->f90;
+        d->f94 = e->f94;
+        d->f98 = e->f98;
+        d->f9c = e->f9c;
+        d->fa0 = e->fa0;
+        d->fa4 = e->fa4;
+        d->fa8 = e->fa8;
+        d->fac = e->fac;
+        d->fb0 = e->fb0;
+        d->fb4 = e->fb4;
+        d->fb8 = e->fb8;
+        d->fbc = e->fbc;
+        d->fc0 = e->fc0;
+        d->fc4 = e->fc4;
+        d->fc8 = e->fc8;
+        d->fcc = e->fcc;
+        d->fd0 = e->fd0;
+        d->fd4 = e->fd4;
+        d->fd8 = e->fd8;
+    }
+    FLD(long, EV39->iv, 0x2e1c) = *(long*)(EV39->iv + 0x5858 + FLD(long, EV39->vars, 0x870) * 0x210 + FLD(long, EV39->vars, 0x878) * 0x2c);
+    FLD(float, EV39->vars, 0x8ec) = ((S_ComboElement*)((char*)EV39->iv + FLD(long, EV39->vars, 0x880) * 0xdc + 0x2fd0))->f60;
+    FLD(float, EV39->vars, 0x8f4) = FLD(float, EV39->vars, 0x8ec) - 1.0f;
+    FLD(float, EV39->vars, 0x8fc) = FLD(float, EV39->vars, 0x8ec);
+    if (MTH_FloatNullEpsilon_C(((S_ComboElement*)((char*)EV39->iv + FLD(long, EV39->vars, 0x880) * 0xdc + 0x2fd0))->f64)) {
+        S_ComboElement* e = (S_ComboElement*)((char*)EV39->iv + FLD(long, EV39->vars, 0x880) * 0xdc + 0x2fd0);
+        e->f64 = 1.0f + e->f60;
+    }
+    return 1;
+}
 // Enemy_ProcessCombo_EndElement__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_ProcessCombo_EndElement() {
     SCR2CPP_Context ctx(m_scr);
@@ -865,6 +953,38 @@ long RS2_Enemy_libs::Enemy_ShouldImpactMixOnlyDuringLift() {
     }
     return 0;
 }
+
+// Enemy_ShouldImpactMixAnimOnly__14RS2_Enemy_libsFv
+#define SV(T, off) FLD(T, FLD(void*, this, 0x78), off)
+#define SI(T, off) FLD(T, FLD(void*, this, 0x7c), off)
+long RS2_Enemy_libs::Enemy_ShouldImpactMixAnimOnly() {
+    SCR2CPP_Context ctx(m_scr);
+    if (SI(long, 0xa0) == 8) {
+        if (Enemy_CanIgnoreSuperBlock()) return 1;
+        return 0;
+    }
+    if (SI(long, 0x108) == 8) return 0;
+    if (SV(long, 0x20) == 0x11) return Enemy_ShouldImpactMixOnlyDuringLift();
+    if (SV(long, 0x20) == 0x12) return 1;
+    if (SV(long, 0x628) != -1 && SV(long, 0x578) == 0) return 0;
+    if (SV(long, 0x29c) == 2 && Enemy_IsLastDamageInSpecialPowerOrHiddenMove() == 0) {
+        if (SI(long, 0xa0) == 2 && SI(long, 0xb0) < 4 && Enemy_IsAnimStanceJumping() == 0 && Enemy_IsLastImpactCloseShootGun() == 0) return 1;
+        if (SI(long, 0xa0) == 1 && SV(long, 0x88c) > 0 && SI(long, 0x2f40) > 0 && Enemy_IsAnimStanceJumping() == 0) return 1;
+        if (SV(long, 0x578) != 0 && Enemy_IsLastImpactCloseShootGun() == 0 && SI(long, 0xa4) != 9) return 1;
+    }
+    if (SI(long, 0xa4) == 10 && SV(long, 0x20) == 0xf) return 1;
+    long t = SV(long, 0x1f20);
+    if (t == 3 || t == 4) {
+        if (SI(float, 0xb148) == -1.0f) SI(float, 0xb148) = 0.5f;
+        return 1;
+    }
+    if (t == 2 && SI(long, 0xa0) == 2 && SV(long, 0x29c) == 4) return 1;
+    if (Enemy_IsAnimStanceLyingDown()) return 1;
+    if (SI(long, 0xa0) == 0xb && (SV(long, 0x1f20) == 2 || SV(long, 0x1f20) == 3 || SV(long, 0x1f20) == 4 || SV(long, 0x1f20) == 5)) return 1;
+    return 0;
+}
+#undef SV
+#undef SI
 
 // Enemy_ShouldBeLifted__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_ShouldBeLifted() {
@@ -991,6 +1111,79 @@ void RS2_Enemy_libs::Enemy_FakeDamageReactionOnEarthquake() {
         FLD(long, FLD(void*, this, 0x7c), 0xac) = 4;
     }
 }
+
+// Enemy_ProcessArmourProtectOnTakeDamage__14RS2_Enemy_libsFv
+#define AV(T, off) FLD(T, FLD(void*, this, 0x78), off)
+#define AI(T, off) FLD(T, FLD(void*, this, 0x7c), off)
+long RS2_Enemy_libs::Enemy_ProcessArmourProtectOnTakeDamage() {
+    SCR2CPP_Context ctx(m_scr);
+    if (AV(long, 0x618) == 0) return 0;
+    long nDestroyed = 0;
+    long mask = 0;
+    switch (AI(long, 0xa0)) {
+    case 1: case 2: case 4: case 5: case 13: case 16:
+        if ((AV(long, 0x61c) & AV(long, 0x29c)) != 0) {
+            if (AI(long, 0xb0) < 4) {
+                Enemy_ProcessArmourProtectSucceeded();
+                if (Enemy_IsLastImpactCloseShootGun()) {
+                    AI(float, 0xd0) = 0.0f;
+                    return 0;
+                }
+                if (AI(long, 0xa0) == 5) {
+                    AI(float, 0xd0) = 0.0f;
+                    AI(long, 0xa0) = 1;
+                    return 0;
+                }
+                return 1;
+            }
+            for (long i = 0; i < AV(long, 0x614); i++) {
+                if (*(long*)((char*)FLD(void*, this, 0x78) + i * 0x2c + 0x734) != 0) {
+                    if (Enemy_CanArmourPartBeDestroyed(nDestroyed)) {
+                        Enemy_ProcessArmourProtectFailed(i);
+                        nDestroyed++;
+                    } else {
+                        mask |= *(long*)((char*)FLD(void*, this, 0x78) + i * 0x2c + 0x70c);
+                    }
+                }
+            }
+            AV(long, 0x61c) = mask;
+            return 0;
+        }
+        return 0;
+    case 10:
+        if (AI(long, 0xb0) >= 4) {
+            for (long i = 0; i < AV(long, 0x614); i++) {
+                if (*(long*)((char*)FLD(void*, this, 0x78) + i * 0x2c + 0x734) != 0) {
+                    if (nDestroyed == 0) {
+                        Enemy_ProcessArmourProtectFailed(i);
+                        nDestroyed++;
+                    } else {
+                        mask |= *(long*)((char*)FLD(void*, this, 0x78) + i * 0x2c + 0x70c);
+                    }
+                }
+            }
+            AV(long, 0x61c) = mask;
+            return 0;
+        }
+        AI(float, 0xd0) = 0.0f;
+        AI(long, 0xa0) = 1;
+        AI(long, 0xb0) = 4;
+        AI(long, 0xac) = 8;
+        return 0;
+    case 8:
+        AI(float, 0xd0) = 0.0f;
+        return 0;
+    case 11:
+        AI(float, 0xd0) = 0.0f;
+        Enemy_FakeDamageReactionOnEarthquake();
+        return 0;
+    default:
+        Enemy_ProcessArmourProtectSucceeded();
+        return 1;
+    }
+}
+#undef AV
+#undef AI
 
 // Enemy_ShouldCounterAfterProtect__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_ShouldCounterAfterProtect() {

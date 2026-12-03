@@ -112,29 +112,23 @@ long RS2_QuestManager_libs::TRIGGER_TExec_QuestManager_SetDefaultObjectiveVerbos
     return ((RS2_QuestManager_libs*)self)->TExec_QuestManager_SetDefaultObjectiveVerbose(stk);
 }
 
-// NONMATCHING: 98.1% loop register allocation (offset/data/shift temps swapped); loop shapes tried, none fixed it
 void RS2_QuestManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode != 0) {
-        long off = 0;
         for (long i = 0; i < 5; i++) {
-            *(long*)((char*)m_initVars + 0x290 + off) = (((long)data[0] >> (0x1c - off)) & 0xF) - 1;
-            off += 4;
+            *(long*)((char*)m_initVars + 0x290 + i * 4) = (((long)data[0] >> (0x1c - i * 4)) & 0xF) - 1;
         }
         FLD(long, m_initVars, 0x3c) = (unsigned long)data[1] >> 29;
         FLD(long, m_initVars, 0x5c) = ((unsigned long)data[1] >> 28) & 1;
         FLD(long, m_initVars, 0x0) = ((unsigned long)data[1] >> 25) & 7;
     } else {
-        long off = 0;
         for (long i = 0; i < 5; i++) {
-            data[0] |= ((FLD(long, m_initVars, 0x290 + off) + 1) & 0xF) << (0x1c - off);
-            off += 4;
+            data[0] |= ((*(long*)((char*)m_initVars + 0x290 + i * 4) + 1) & 0xF) << (0x1c - i * 4);
         }
         data[1] |= (FLD(long, m_initVars, 0x3c) & 7) << 29;
         data[1] |= (FLD(long, m_initVars, 0x5c) & 1) << 28;
         data[1] |= (FLD(long, m_initVars, 0x0) & 7) << 25;
     }
-    // PopContext emitted by the guard
 }
 
 long RS2_QuestManager_libs::Actor_CheckpointPersistancy() {

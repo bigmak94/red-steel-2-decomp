@@ -145,24 +145,23 @@ long RS2_Shockwave_libs::Shockwave_LastInit(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 99.7% stack slots of sight/spd swapped (declaration order)
+inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void GravSetV(DYN* d, const vector& g) { DYN_GravitySet_C(d, (MTH_tt_Vector3*)&g); }
+
 void RS2_Shockwave_libs::Shockwave_ResetDyn() {
     SCR2CPP_Context ctx(m_scr);
     MDF_Reinit_C((MDF*)IV->mdf);
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    vector spd = sight * (IV->t14 / IV->t10);
+    vector spd = SightOf(m_obj) * (IV->t14 / IV->t10);
     DYN_SpeedSet_C((DYN*)IV->mdf, &spd);
-    vector grav(0.0f, 0.0f, 0.0f);
-    DYN_GravitySet_C((DYN*)IV->mdf, &grav);
+    GravSetV((DYN*)IV->mdf, vector(0.0f, 0.0f, 0.0f));
     DYN_CrossableSet_C((DYN*)IV->mdf, 1, 0);
 }
 
-// NONMATCHING: 99.1% loop register allocation (m_initVars reloaded in the loop)
 long RS2_Shockwave_libs::Shockwave_CheckNewNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < IV->count; i++) {
-        if ((unsigned long)IV->npc[i] == (unsigned long)o.m_handle) {
+        unsigned long cur = IV->npc[i];
+        if (cur == (unsigned long)o.m_handle) {
             return 0;
         }
     }
@@ -175,15 +174,14 @@ void RS2_Shockwave_libs::Shockwave_RegisterNPC(object o) {
     IV->count = IV->count + 1;
 }
 
-// NONMATCHING: 99.3% stack layout of the vector temp (p/d/up slot order)
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float AngleOf(MTH_tt_Vector3* a, vector& b, const vector& c) { return MTH_VecAngle_C(a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+
 long RS2_Shockwave_libs::Shockwave_CheckPosNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
-    vector p;
     vector d;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-    d = p - IV->v20;
-    vector up(0.0f, 0.0f, 1.0f);
-    MTH_FloatAbs_C(MTH_VecAngle_C(&IV->v2c, &d, &up));
+    d = PosOf((OBJ*)o.m_handle) - IV->v20;
+    MTH_FloatAbs_C(AngleOf(&IV->v2c, d, vector(0.0f, 0.0f, 1.0f)));
     float n = MTH_VecNorm_C(&d);
     if (n > 30.0f) {
         return 0;
@@ -242,7 +240,9 @@ void RS2_Shockwave_libs::Init(SCR* scr) {
     m_Shockwave_Public_Init_1c = Shockwave_Public_Init(scr);
 }
 
-// NONMATCHING: 99.1% scheduling of stores and register order
+inline void ZdeSetMinMaxV(ZDE* z, const vector& mn, const vector& mx) { ZDE_SetMinMax_C(z, (MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&mx); }
+
+// NONMATCHING: 99.1% instruction scheduling of the constant loads vs the dmg word copies (t10 was wrongly 10.0f: fixed to 2.5f)
 void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b, vector c, object d) {
     SCR2CPP_Context sc(m_scr);
     IV->v20 = a;
@@ -273,14 +273,12 @@ void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b,
     iv->dmg.w6C = ctx.w6C;
     iv->dmg.result = ctx.result;
     IV->e8 = d;
-    IV->t10 = 10.0f;
+    IV->t10 = 2.5f;
     IV->t14 = 30.0f;
     IV->scale = 1.0f;
     if (IV->started == 0) {
         OBJ_ControlRenderSet_C((OBJ*)IV->b8.m_handle, 0);
-        vector mx(0.25f, 0.0f, 0.25f);
-        vector mn(-0.25f, -15.0f, -0.25f);
-        ZDE_SetMinMax_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), &mn, &mx);
+        ZdeSetMinMaxV((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), vector(-0.25f, -15.0f, -0.25f), vector(0.25f, 0.0f, 0.25f));
         OBJ_ScaleSet_C((OBJ*)IV->b8.m_handle, IV->scale, IV->scale, IV->scale);
         MATANIM_SUBTEX_SetInt_C(IV->anim, 0, 0, 1, -1);
         MATANIM_SUBTEX_SetInt_C(IV->anim, 0, 1, 1, -1);

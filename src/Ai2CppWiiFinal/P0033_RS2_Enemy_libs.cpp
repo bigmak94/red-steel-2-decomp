@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 
 struct ACT;
 struct MDF;
@@ -536,27 +537,23 @@ public:
 
 
 // Enemy_SetRotationForImpactLeft__14RS2_Enemy_libsFv
-// NONMATCHING: 99.3% stack slot order of pos/temporary vectors
 inline vector WImpPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector WImpNormOf(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
-inline vector WImpCrossOf(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
+inline vector WImpCrossOf(const vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
 void RS2_Enemy_libs::Enemy_SetRotationForImpactLeft() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
     vector d = Enemy_GetDamageInstigatorLocation() - WImpPosOf(m_obj);
     MTH_VecNormalize_C(&d, &n);
-    vector up(0.0f, 0.0f, 1.0f);
-    Enemy_SightSet(WImpCrossOf(n, up), 0.0f);
+    Enemy_SightSet(WImpCrossOf(n, vector(0.0f, 0.0f, 1.0f)), 0.0f);
 }
 // Enemy_SetRotationForImpactRight__14RS2_Enemy_libsFv
-// NONMATCHING: 99.2% stack slot order of pos/temporary vectors
 void RS2_Enemy_libs::Enemy_SetRotationForImpactRight() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
     vector d = Enemy_GetDamageInstigatorLocation() - WImpPosOf(m_obj);
     MTH_VecNormalize_C(&d, &n);
-    vector up(0.0f, 0.0f, 1.0f);
-    Enemy_SightSet(WImpCrossOf(up, n), 0.0f);
+    Enemy_SightSet(WImpCrossOf(vector(0.0f, 0.0f, 1.0f), n), 0.0f);
 }
 // Enemy_SetRotationForProjection__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_SetRotationForProjection() {
@@ -661,29 +658,22 @@ void RS2_Enemy_libs::Enemy_SetNavigationState() {
 
 
 // Enemy_SetMoveSight__14RS2_Enemy_libsF6vector
-// NONMATCHING: 98.8% stack slot order of pos/temporaries and fadds operand order
+inline float WImpAngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 void RS2_Enemy_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector other;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &other);
-    vector d = other - pos;
+    vector d = WImpPosOf(SCR_MainActorGet_C(0)) - WImpPosOf(m_obj);
     float dot = MTH_VecDotProduct_C(&d, &v);
     if (dot < -0.78539819f && FLD_L(m_p78, 0x20) != 5 && FLD_L(m_p78, 0x20) != 7) {
         d.z = 0.0f;
-        vector t;
-        MTH_VecNormalize_C(&d, &t);
-        d = t;
+        d = WImpNormOf(d);
     } else {
         d = v;
     }
-    vector up(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C(&d, &v, &up);
+    float ang = WImpAngleOf(d, v, vector(0.0f, 0.0f, 1.0f));
     if (ang > 3.14159274f) {
         ang = ang - 6.28318548f;
     } else if (ang < -3.14159274f) {
-        ang = ang + 6.28318548f;
+        ang += 6.28318548f;
     }
     Enemy_SetMoveQuadrant(ang);
     Enemy_SightSet(d, 10.0f);
@@ -737,13 +727,12 @@ long RS2_Enemy_libs::Enemy_ShouldMoveInWait() {
 }
 
 // Enemy_ShouldMoveInAttack__14RS2_Enemy_libsFv
-// NONMATCHING: 99.9% return value branch layout
 long RS2_Enemy_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD_F(m_p78, 0x5c0) <= FLD_F(m_p7c, 0x2f58)) {
-        return 1;
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 // Enemy_ShouldRun__14RS2_Enemy_libsFf
@@ -787,23 +776,17 @@ long RS2_Enemy_libs::Enemy_GetDodgeSlashType(long, long) {
 }
 
 // Enemy_CanDodgeDir__14RS2_Enemy_libsF6vectorl
-// NONMATCHING: 99.6% stack slot order of temporaries
+inline long WImpRayHit(const vector& s, vector& dir) { return RAY_CastWorld_C((MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&dir, 0); }
 long RS2_Enemy_libs::Enemy_CanDodgeDir(vector dir, long) {
     SCR2CPP_Context ctx(m_scr);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector start = pos + vector(0.0f, 0.0f, 0.5f);
-    if (RAY_CastWorld_C(&start, &dir, 0)) {
+    if (WImpRayHit(WImpPosOf(m_obj) + vector(0.0f, 0.0f, 0.5f), dir)) {
         return 0;
     }
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0xc, 0, 0, 0);
-    vector pos2;
-    OBJ_PosGet_C(m_obj, &pos2);
-    vector start2 = pos2 + vector(0.0f, 0.0f, 0.5f);
-    if (RAY_CastWorld_C(&start2, &dir, 0)) {
+    if (WImpRayHit(WImpPosOf(m_obj) + vector(0.0f, 0.0f, 0.5f), dir)) {
         return 0;
     }
     return 1;
@@ -972,7 +955,6 @@ long RS2_Enemy_libs::Enemy_CanDodgeBullet() {
 }
 
 // Enemy_ShouldDodgeBulletOnTakeDamage__14RS2_Enemy_libsFv
-// NONMATCHING: 96.4% float accumulator register allocation and dead-store layout
 long RS2_Enemy_libs::Enemy_ShouldDodgeBulletOnTakeDamage() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD_L(m_p7c, 0xa0) != 2) {
@@ -988,12 +970,12 @@ long RS2_Enemy_libs::Enemy_ShouldDodgeBulletOnTakeDamage() {
         float t = TIME_Get_C() - FLD_F(m_p78, 0x484);
         f = 1.0f - MTH_FloatMin_C(t, f) / f;
     } else if (a4 == 6) {
-        if (!(FLD_F(m_p78, 0x8) / FLD_F(m_p78, 0x4) < FLD_F(m_p78, 0x490))) {
-            f = f * f;
+        if (FLD_F(m_p78, 0x8) / FLD_F(m_p78, 0x4) < FLD_F(m_p78, 0x490)) {
+            f *= FLD_F(m_p78, 0x498);
         } else {
-            f = f * FLD_F(m_p78, 0x498);
+            f *= f;
         }
-        f = FLD_F(m_p78, 0x1724) * FLD_F(m_p78, 0x49c) + f;
+        f += FLD_F(m_p78, 0x1724) * FLD_F(m_p78, 0x49c);
     } else {
         return 0;
     }
@@ -1113,11 +1095,10 @@ void RS2_Enemy_libs::Enemy_DetectTargetToWait() {
 }
 
 // Enemy_DetectTargetToTurnAndWaitAnim__14RS2_Enemy_libsFv
-// NONMATCHING: 99.7% float compare branch sense
 long RS2_Enemy_libs::Enemy_DetectTargetToTurnAndWaitAnim() {
     SCR2CPP_Context ctx(m_scr);
     long cur = ACT_CurGet_C((ACT*)FLD_P(m_p78, 0x18));
-    if (FLD_F(m_p78, 0x1d4c) <= 0.0f) {
+    if (!(FLD_F(m_p78, 0x1d4c) <= 0.0f)) {
         goto virt;
     }
     if (cur == ACT_LoopItemGet_C((ACT*)FLD_P(m_p78, 0x18), cur)) {
@@ -1174,7 +1155,6 @@ long RS2_Enemy_libs::Enemy_ProcessProtectOnSlashNotified() {
 }
 
 // Enemy_UpdateNavigationSpeed__14RS2_Enemy_libsFv
-// NONMATCHING: 99.5% float compare branch sense
 void RS2_Enemy_libs::Enemy_UpdateNavigationSpeed() {
     SCR2CPP_Context ctx(m_scr);
     object o;
@@ -1183,7 +1163,6 @@ void RS2_Enemy_libs::Enemy_UpdateNavigationSpeed() {
     if (FLD_F(m_p78, 0xa38) > 0.0f) {
         FLD_F(m_p78, 0xa38) = FLD_F(m_p78, 0xa38) - dt;
         if (FLD_F(m_p78, 0xa38) <= 0.0f) {
-        } else {
             FLD_L(m_p78, 0xa34) = 0;
         }
     } else {
@@ -1202,41 +1181,29 @@ void RS2_Enemy_libs::Enemy_OS_UpdateOpeningSystem() {
 }
 
 // Enemy_ChooseDodgeDir__14RS2_Enemy_libsFlll
+inline vector WImpHorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector WImpSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 long RS2_Enemy_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     long dirs[3];
-    dirs[0] = a;
-    dirs[1] = b;
-    dirs[2] = c;
+    dirs[0] = a; dirs[1] = b; dirs[2] = c;
+    long dir = 0;
     for (long i = 0; i < 3; i++) {
-        long dir = dirs[i];
+        dir = dirs[i];
         long r;
         switch (dir) {
-        case 1: {
-            vector h;
-            OBJ_HorizonGet_C(m_obj, &h);
-            vector n = -h;
-            vector s(2.0f * n.x, 2.0f * n.y, 2.0f * n.z);
-            r = Enemy_CanDodgeDir(s, 0);
-        } break;
-        case 2: {
-            vector h;
-            OBJ_HorizonGet_C(m_obj, &h);
-            vector s(2.0f * h.x, 2.0f * h.y, 2.0f * h.z);
-            r = Enemy_CanDodgeDir(s, 0);
-        } break;
-        case 3: {
-            vector sight;
-            OBJ_SightGet_C(m_obj, &sight);
-            vector n = -sight;
-            vector s(2.0f * n.x, 2.0f * n.y, 2.0f * n.z);
-            r = Enemy_CanDodgeDir(s, 0);
-        } break;
+        case 1:
+            r = Enemy_CanDodgeDir(-WImpHorizonOf(m_obj) * 2.0f, 0);
+            break;
+        case 2:
+            r = Enemy_CanDodgeDir(WImpHorizonOf(m_obj) * 2.0f, 0);
+            break;
+        case 3:
+            r = Enemy_CanDodgeDir(-WImpSightOf(m_obj) * 2.0f, 0);
+            break;
         default: r = 0; break;
         }
-        if (r) {
-            return dir;
-        }
+        if (r) { return dir; }
     }
     return 0;
 }

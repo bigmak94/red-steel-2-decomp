@@ -92,8 +92,8 @@ public:
     virtual void Actor_CheckpointExchange(long*, long);
     virtual long Actor_CheckpointPersistancy();
     void LoadingDoor_SaveCheckPoint();
-    vector LoadingDoor_GetFrontLookAtpoint();
-    vector LoadingDoor_GetBackLookAtpoint();
+    object LoadingDoor_GetFrontLookAtpoint();
+    object LoadingDoor_GetBackLookAtpoint();
 };
 
 class RS2_LoadingDoor : public RS2_LoadingDoor_libs {
@@ -234,7 +234,6 @@ void RS2_BashDoor_libs::LibIngredient_MinigameStop() {
     ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->Hud_DisplayHoldZToQuit(0);
 }
 
-// NONMATCHING: 99.7% stack frame layout of the two LoadingDoor vector temporaries (0x40 vs 0x30 frame)
 void RS2_BashDoor_libs::LibIngredient_MinigameEnter() {
     SCR2CPP_Context ctx(m_scr);
     BashDoor_UpdatePlayerLocation();
@@ -249,9 +248,9 @@ void RS2_BashDoor_libs::LibIngredient_MinigameEnter() {
             }
             ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->Hud_SetSlashHint(mode, 0);
             if (mode == 1) {
-                ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_IngredientTooltips_On(ObjMe(), 0.7f, (unsigned short*)lbl_1_rodata_1AA8, 0x118);
+                ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_IngredientTooltips_On(ObjMe(), 1.4f, (unsigned short*)lbl_1_rodata_1AA8, 0x118);
             } else {
-                ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_IngredientTooltips_On(ObjMe(), 0.7f, (unsigned short*)lbl_1_rodata_1AA8, 0x334);
+                ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_IngredientTooltips_On(ObjMe(), 1.4f, (unsigned short*)lbl_1_rodata_1AA8, 0x334);
             }
         }
         ((Ingredient_LIB*)this)->LibIngredient_SetMinigameExited(0);
@@ -259,14 +258,8 @@ void RS2_BashDoor_libs::LibIngredient_MinigameEnter() {
         ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->Hud_DisplayHoldZToQuit(1);
     }
     ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->Hud_GunStandBy();
-    {
-        vector front = LoadingDoor_GetFrontLookAtpoint();
-        *(long*)((char*)m_initVars + 0x978) = *(long*)&front.x;
-    }
-    {
-        vector back = LoadingDoor_GetBackLookAtpoint();
-        *(long*)((char*)m_initVars + 0x97c) = *(long*)&back.x;
-    }
+    *(object*)((char*)m_initVars + 0x978) = LoadingDoor_GetFrontLookAtpoint();
+    *(object*)((char*)m_initVars + 0x97c) = LoadingDoor_GetBackLookAtpoint();
 }
 
 void RS2_BashDoor_libs::LibIngredient_MinigameExit() {

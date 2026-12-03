@@ -117,7 +117,7 @@ struct MDF;
 struct VIS;
 struct GRI;
 struct ViD_tt_Stock_;
-struct SCR_tt_Trigger_;
+struct SCR_tt_Trigger_ { char b[0xe0]; };
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct S_Message { SCR_tt_StringID_ id; long arg; };
 
@@ -324,21 +324,17 @@ void RS2_SliceVolumeFake_libs::SVF_Activate() {
     *(long*)m_vars = 1;
 }
 
-// NONMATCHING: 98.9% loop counter/offset register assignment differs (r29/r30 swapped)
 void RS2_SliceVolumeFake_libs::SVF_ActiveTrigger() {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    for (; i < 5; i++, off += 0xE0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0xC + off))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0xC + off));
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (SCR_IsValidTrigger_C(&((SCR_tt_Trigger_*)((char*)m_initVars + 0xC))[i])) {
+            SCR_CallTrigger_C(&((SCR_tt_Trigger_*)((char*)m_initVars + 0xC))[i]);
         }
     }
-    i = 0;
-    off = 0;
-    for (; i < 5; i++, off += 0xC) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x46C + off))) {
-            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x46C + off));
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(((S_Message*)((char*)m_initVars + 0x46C))[i].id)) {
+            ((Message_LIB*)this)->MSGLIB_SendMessage(((S_Message*)((char*)m_initVars + 0x46C))[i]);
         }
     }
     *(long*)((char*)m_initVars + 0x4E4) = 1;
@@ -503,7 +499,7 @@ long RS2_SliceVolumeFake_libs::Actor_CanFeedbackTargetting() {
     return 1;
 }
 
-// NONMATCHING: 99.1% stack slots of p1/p2/dir/n/t/off swapped relative to the original
+// NONMATCHING: 99.4% stack slot order of p1/p2/dir/n/t/off (original allocates them in expression pre-order, i.e. reverse of ours)
 vector RS2_SliceVolumeFake_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
     vector p1;
@@ -513,7 +509,7 @@ vector RS2_SliceVolumeFake_libs::Actor_GetTargettingFeedbackCenter() {
     vector dir(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
     vector n;
     MTH_VecNormalize_C(&dir, &n);
-    vector t(0.25f * n.x, 0.25f * n.y, 0.25f * n.z);
+    vector t(n.x / 4.0f, n.y / 4.0f, n.z / 4.0f);
     vector off;
     off = t;
     off.z = 0.25f;

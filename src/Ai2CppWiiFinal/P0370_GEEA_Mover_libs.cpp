@@ -408,7 +408,7 @@ public:
     long GEEA_Mover_Functions_PlayerInMyZDE();
     long GEEA_Mover_Functions_PlayerIsTooClose();
     long GEEA_Mover_Functions_PlayerShoot();
-    float GEEA_Mover_Functions_PlayerToMe();
+    vector GEEA_Mover_Functions_PlayerToMe();
     float GEEA_Mover_Functions_PlayerToSquadronLeader();
     long GEEA_Mover_Functions_Player_Info_Extended_Init(SCR*);
     static void GEEA_Mover_Functions_Player_Info_Extended_StaticInit();
@@ -959,6 +959,271 @@ void GEEA_Mover_libs::GEEA_Mover_UpdateRotationToPlayerOnPreAttaque() {
     }
 }
 
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+void MTH_M44SightGet_C(MTH_tt_Matrix44* a, MTH_tt_Vector3* b);
+void MTH_VecSetNorm_C(MTH_tt_Vector3* v, float n);
+float MTH_VecSqrNorm_C(MTH_tt_Vector3* v);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_FloatMin_C(float a, float b);
+void* SCR_go_GetUniverseInit();
+void* SCR_go_GetNativeObject(SCR* scr);
+class RS2_SfxManager_libs {
+public:
+    void SfxManager_Fx_SetId_StopThenFree(object o, long id);
+    void SfxManager_SlowMotion_StopControlledTimeSet();
+    void SfxManager_SlowMotion_ControlledTimeSet(float t);
+    long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
+};
+struct SL_ObjFromHandle : object { SL_ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline vector SL_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector SL_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector SL_L2G(OBJ* o, vector& a) { vector r; MTH_VecLocalToGlobal_C(o, &a, &r); return r; }
+inline vector SL_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline vector SL_Scale(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+#define SL_SFX() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+
+// GEEA_Mover_ShootLoop__15GEEA_Mover_libsFv
+// NONMATCHING: 99.2% target builds up=(0,0,h/dist) and dirN in inlined-helper temporaries (+__as__); our inline helpers are not inlined here
+void GEEA_Mover_libs::GEEA_Mover_ShootLoop() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (GEEA_IV_L(0xa08)) {
+    case 1:
+        GEEA_IV_F(0xa0c) += TIME_GetDT_C();
+        if (GEEA_IV_L(0x224) && !GEEA_IV_L(0xc48) && !GEEA_IV_L(0xc44)) {
+            GEEA_Mover_Ticket_WantToShoot();
+            GEEA_IV_L(0xb70) = 0;
+        } else if (!GEEA_IV_L(0x224) || GEEA_IV_L(0xc44)) {
+            if (GEEA_IV_F(0xa0c) > GEEA_IV_F(0x7e0) && GEEA_IV_L(0xb70)) {
+                if (!GEEA_IV_L(0xc48) && !GEEA_IV_L(0xc44)) {
+                    GEEA_Mover_Ticket_WantToShoot();
+                } else if (GEEA_IV_L(0xc44)) {
+                    GEEA_IV_L(0xa14) = 0;
+                    GEEA_Mover_Functions_Sound_OnWarningShoot();
+                    if (GEEA_IV_L(0x984)) GEEA_IV_F(0x994) = 0.0f;
+                    GEEA_IV_L(0xa08) = 5;
+                    GEEA_IV_F(0xa0c) = 0.0f;
+                    GEEA_IV_L(0xa10) = 0;
+                    GEEA_IV_F(0xa0c) = 0.0f;
+                    GEEA_IV_L(0xb5c) = 1;
+                    GEEA_IV_F(0x800) = 0.0f;
+                    GEEA_IV_L(0x804) = 0;
+                }
+            } else {
+                GEEA_IV_L(0xc48) = 0;
+                GEEA_IV_L(0xb70) = GEEA_Mover_IsPlayerInFrontOfMeForHit();
+                GEEA_Mover_UpdateRotationToPlayerOnPreAttaque();
+                if (GEEA_IV_L(0xb5c)) {
+                    if (!GEEA_IV_L(0xa14)) {
+                        GEEA_Mover_Functions_Graphic_Reload();
+                        GEEA_Mover_Functions_Sound_OnTurnToPlayer();
+                    }
+                    GEEA_IV_L(0xa14) = 1;
+                } else {
+                    if (!GEEA_IV_L(0xa14)) {
+                        GEEA_Mover_Functions_Graphic_WaitBeforeShoot();
+                        GEEA_Mover_Functions_Sound_OnTurnToPlayer();
+                    }
+                    GEEA_IV_L(0xa14) = 1;
+                }
+            }
+        } else {
+            GEEA_Mover_ProtectFromPlayer();
+        }
+        break;
+    case 5:
+        GEEA_IV_F(0x800) += TIME_GetDT_C();
+        if (GEEA_IV_F(0x800) >= GEEA_IV_F(0x7fc)) GEEA_IV_L(0xa08) = 3;
+        break;
+    case 3:
+        if (GEEA_Mover_Functions_CanPlayAttackAnim()) {
+            vector d = SL_PosOf((OBJ*)lbl_1_bss_DD0) - GEEA_Mover_GetPositionAtFloor();
+            d.z = 0.0f;
+            float n = MTH_VecNorm_C(&d);
+            MTH_VecSetNorm_C(&d, n - Geea_GetSnapDistance());
+            GEEA_Mover_MoveFire(d);
+            GEEA_Mover_Functions_Sound_OnBeginAnimAtack();
+        } else if (GEEA_Mover_Functions_CanAttack()) {
+            if (GEEA_IV_L(0xd20)) {
+                GEEA_IV_V(0x900) = vector(0.0f, 0.0f, 0.0f);
+                GEEA_IV_F(0x9b4) = 0.0f;
+                GEEA_IV_F(0x944) = 0.0f;
+            }
+            GEEA_IV_F(0x824) = MTH_FloatRand_C(0.0f, GEEA_IV_F(0x820));
+            GEEA_IV_L(0xa08) = 2;
+            if (GEEA_IV_L(0x284)) {
+                GEEA_IV_L(0x280) = SL_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, SL_ObjFromHandle(GEEA_IV_L(0x284)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), -SL_SightOf(m_obj), vector(0.0f, 0.0f, 0.0f), SL_L2G(m_obj, GEEA_IV_V(0x9cc)), 0, 0.0f, 1.0f, 0);
+            }
+            if (GEEA_IV_L(0x28c)) {
+                GEEA_IV_L(0x288) = SL_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, SL_ObjFromHandle(GEEA_IV_L(0x28c)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+            }
+            GEEA_Mover_Functions_Sound_OnBeginShoot();
+        }
+        break;
+    case 4:
+        GEEA_Mover_ProtectFromPlayer();
+        if (GEEA_IV_L(0x1ac)) SL_SFX()->SfxManager_SlowMotion_StopControlledTimeSet();
+        if (GEEA_Mover_Functions_CanPlayAttackEndAnim()) {
+            GEEA_Mover_MoveEndFire();
+            GEEA_Mover_Functions_StopSound_OnEndAnimEndAtack();
+        } else if (GEEA_Mover_Functions_CanPlayAttackAnim()) {
+            GEEA_IV_L(0xa08) = 1;
+            if (!GEEA_IV_L(0x7a0)) GEEA_Mover_Functions_Graphic_DesactivateHeadEye();
+        }
+        break;
+    case 2:
+        GEEA_IV_F(0xa0c) += TIME_GetDT_C();
+        if (GEEA_IV_F(0x9c8) > 0.0f) GEEA_IV_F(0x9c8) -= TIME_GetDT_C();
+        GEEA_IV_F(0x80c) = GEEA_IV_F(0xa0c);
+        if (GEEA_IV_L(0x984) || GEEA_IV_L(0x988)) {
+            if (GEEA_IV_F(0x994) >= GEEA_IV_F(0x990)) Actor_SetHealth(0);
+            if (!GEEA_IV_L(0x988)) GEEA_IV_F(0x994) += TIME_GetDT_C();
+        }
+        if (GEEA_IV_L(0x23c)) GEEA_Mover_UpdateRotationToPlayerOnAttaque();
+        if (GEEA_IV_L(0xd20)) {
+            vector sight;
+            MTH_M44SightGet_C((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), &sight);
+            sight.z = 0.0f;
+            if (!MTH_VecNullEpsilon_C(&sight)) MTH_VecSetNormalize_C(&sight);
+            vector toMe = -GEEA_Mover_Functions_PlayerToMe();
+            toMe.z = 0.0f;
+            float dist = MTH_VecNorm_C(&toMe);
+            vector dirN;
+            if (!MTH_VecNullEpsilon_C(&toMe)) {
+                dirN = vector(toMe.x / dist, toMe.y / dist, toMe.z / dist);
+            } else {
+                dirN = vector(0.0f, 0.0f, 0.0f);
+            }
+            vector velN;
+            if (!MTH_VecNullEpsilon_C(&GEEA_IV_V(0x900))) velN = SL_Normed(GEEA_IV_V(0x900));
+            else velN = dirN;
+            float dot = MTH_VecDotProduct_C(&velN, &dirN);
+            vector up(0.0f, 0.0f, 0.0f);
+            if (GEEA_IV_L(0x8f4)) {
+                float h;
+                if (GEEA_IV_F(0x8fc) < 0.0f) h = GEEA_Mover_Functions_GetTargetHeight() - GEEA_Mover_Functions_GetCurrentPosition().z;
+                else h = (GEEA_IV_F(0x8fc) + GEEA_Mover_Functions_GetFloorHeight()) - GEEA_Mover_Functions_GetCurrentPosition().z;
+                if (!MTH_FloatNullEpsilon_C(h)) {
+                    up.z = h / dist;
+                    up.x = 0.0f;
+                    up.y = 0.0f;
+                }
+            }
+            if (GEEA_IV_L(0x9a4)) {
+                if (dot < GEEA_IV_F(0x9ac)) GEEA_IV_F(0x9b4) += TIME_GetDT_C();
+                else if (GEEA_IV_L(0x9b0)) GEEA_IV_F(0x9b4) = 0.0f;
+            }
+            vector acc = GEEA_IV_V(0x900) * -GEEA_IV_F(0x918) * TIME_GetDT_C();
+            if (GEEA_IV_L(0x91c)) {
+                if (dot < 0.0f) acc += GEEA_IV_V(0x900) * -GEEA_IV_F(0x92c) * TIME_GetDT_C();
+                else acc += GEEA_IV_V(0x900) * ((dot - 1.0f) * GEEA_IV_F(0x92c)) * TIME_GetDT_C();
+            }
+            vector rep;
+            if (GEEA_IV_L(0x9bc) && dist < GEEA_IV_F(0x9c0)) {
+                rep = vector(0.0f, 0.0f, 0.0f);
+                acc = SL_Scale(GEEA_IV_V(0x900), -0.95f);
+            } else if (GEEA_IV_L(0x9c4)) {
+                acc = GEEA_IV_V(0x900) * -GEEA_IV_F(0x918);
+                if (GEEA_IV_L(0x8f0)) {
+                    if (dot < 0.0f) rep = vector(0.0f, 0.0f, 0.0f);
+                    else rep = sight * GEEA_IV_F(0x90c) * TIME_GetDT_C() * dot;
+                } else {
+                    rep = sight * GEEA_IV_F(0x90c) * TIME_GetDT_C();
+                }
+            } else {
+                if (GEEA_IV_L(0x8f0)) {
+                    if (dot < 0.0f) rep = vector(0.0f, 0.0f, 0.0f);
+                    else rep = sight * GEEA_IV_F(0x90c) * TIME_GetDT_C() * dot;
+                } else {
+                    rep = sight * GEEA_IV_F(0x90c) * TIME_GetDT_C();
+                }
+            }
+            if (GEEA_IV_L(0x8f8) && dot < 0.0f && !GEEA_IV_L(0x9a4)) {
+                float vs = MTH_VecSqrNorm_C(&GEEA_IV_V(0x900));
+                if (vs < MTH_VecSqrNorm_C(&rep)) GEEA_IV_L(0xa08) = 4;
+            }
+            float dsq = MTH_VecSqrNorm_C(&toMe);
+            if (GEEA_IV_F(0x944) > 0.0f || (dsq < GEEA_IV_F(0x910) && (!GEEA_IV_L(0x914) || GEEA_IV_F(0x9b4) <= 0.0f)) || (GEEA_IV_L(0x9a4) && GEEA_IV_F(0x9b4) >= GEEA_IV_F(0x9a8))) {
+                if (GEEA_IV_F(0x944) > GEEA_IV_F(0x940)) {
+                    Actor_SetHealth(0);
+                    GEEA_IV_L(0xa08) = 4;
+                }
+                GEEA_IV_F(0x944) += TIME_GetDT_C();
+            } else {
+                if (!GEEA_IV_L(0x920) || GEEA_IV_F(0x9b4) <= 0.0f) {
+                    if (GEEA_IV_F(0x9c8) > 0.0f) rep = vector(0.0f, 0.0f, 0.0f);
+                    GEEA_IV_V(0x900) += rep + acc;
+                    if (GEEA_IV_L(0x924)) {
+                        float n = MTH_VecNorm_C(&GEEA_IV_V(0x900));
+                        GEEA_IV_V(0x900) = GEEA_IV_F(0x928) * n * sight + (1.0f - GEEA_IV_F(0x928)) * GEEA_IV_V(0x900);
+                    }
+                }
+                GEEA_Mover_Functions_SetCurrentPosition(GEEA_Mover_Functions_GetCurrentPosition() + GEEA_IV_V(0x900) * TIME_GetDT_C() + up);
+            }
+            if (GEEA_IV_L(0x930) && dsq < GEEA_IV_F(0x934) && !GEEA_Mover_Functions_SlashDetected()) {
+                float k = (dsq - GEEA_IV_F(0x938)) / (GEEA_IV_F(0x934) - GEEA_IV_F(0x938));
+                if (k < 0.0f) k = 0.0f;
+                if (k > 1.0f) k = 1.0f;
+                float ts = (1.0f - GEEA_IV_F(0x93c)) * k + GEEA_IV_F(0x93c);
+                SL_SFX()->SfxManager_SlowMotion_ControlledTimeSet(ts);
+                GEEA_IV_L(0x1ac) = 1;
+            } else if (GEEA_IV_L(0x1ac)) {
+                SL_SFX()->SfxManager_SlowMotion_StopControlledTimeSet();
+            }
+            if (GEEA_IV_L(0x988)) {
+                if (GEEA_IV_L(0x8ec)) {
+                    float nn = GEEA_Mover_GetNearestNPCSq();
+                    if (nn >= 0.0f) dsq = MTH_FloatMin_C(nn, dsq);
+                }
+                if (GEEA_IV_L(0x998)) {
+                    float r2 = GEEA_IV_F(0x9a0) * GEEA_IV_F(0x9a0);
+                    if (dsq > r2) {
+                        GEEA_IV_F(0x994) += TIME_GetDT_C();
+                    } else {
+                        float f = (r2 - dsq) / r2;
+                        if (GEEA_IV_L(0x98c)) f *= f;
+                        f *= GEEA_IV_F(0x99c);
+                        f += 1.0f;
+                        GEEA_IV_F(0x994) += f * TIME_GetDT_C();
+                    }
+                } else {
+                    float r = GEEA_IV_F(0x39c) / GEEA_IV_F(0x3a0);
+                    float r2 = r * r;
+                    if (dsq > r2) {
+                        GEEA_IV_F(0x994) = 0.0f;
+                    } else {
+                        float f = (r2 - dsq) / (r2 - GEEA_IV_F(0x910));
+                        if (GEEA_IV_L(0x98c)) f *= f;
+                        GEEA_IV_F(0x994) += GEEA_IV_F(0x990) * (f * TIME_GetDT_C());
+                    }
+                }
+            }
+        } else {
+            if (GEEA_IV_F(0xa0c) >= GEEA_IV_F(0x7dc) + GEEA_IV_F(0x824)) {
+                GEEA_Mover_Shoot();
+                GEEA_IV_F(0xa0c) = 0.0f;
+                GEEA_IV_L(0xa08) = 4;
+                GEEA_Mover_Ticket_ShootIsDone();
+                long id = GEEA_IV_L(0x280);
+                if (id != -1) {
+                    SL_SFX()->SfxManager_Fx_SetId_StopThenFree(GEEA_Mover_Functions_GetRefObject(), id);
+                    GEEA_IV_L(0x280) = -1;
+                }
+                id = GEEA_IV_L(0x288);
+                if (id != -1) {
+                    SL_SFX()->SfxManager_Fx_SetId_StopThenFree(GEEA_Mover_Functions_GetRefObject(), id);
+                    GEEA_IV_L(0x288) = -1;
+                }
+                GEEA_Mover_Functions_StopSound_OnEndShoot();
+            } else if (GEEA_IV_F(0xa0c) / (GEEA_IV_F(0x7dc) + GEEA_IV_F(0x824)) > (float)(GEEA_IV_L(0xa10) + 1) / (float)GEEA_IV_L(0x7d8)) {
+                GEEA_Mover_Shoot();
+                GEEA_IV_L(0xa10) = GEEA_IV_L(0xa10) + 1;
+            }
+        }
+        break;
+    }
+}
+
 void GEEA_Mover_libs::GEEA_Mover_Functions_IA_Global_StaticInit() {
     lbl_1_bss_DD4 = 0x10000136;
     lbl_1_bss_DD0 = (unsigned long)LOA_pt_KeySearchRealAddress(0x1000014e, 0);
@@ -1134,13 +1399,6 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_EndUpdate() {
 
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
-void* SCR_go_GetUniverseInit();
-void* SCR_go_GetNativeObject(SCR* scr);
-class RS2_SfxManager_libs {
-public:
-    void SfxManager_Fx_SetId_StopThenFree(object o, long id);
-    void SfxManager_SlowMotion_StopControlledTimeSet();
-};
 
 // NONMATCHING: 91.8% sub-expression/branch layout of the shoot-hit block
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateShoot() {

@@ -426,19 +426,15 @@ void RS2_Hud_libs::Hud_SetQTEFinishKillEnd(long, long, long) {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 99% reload of m_initVars after the store to +0xa8 is not reproduced (register choice)
 // Hud_SwitchToDialog__12RS2_Hud_libsFl
 long RS2_Hud_libs::Hud_SwitchToDialog(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x14)) {
         *(long*)((char*)m_initVars + 0xa8) = a;
-        char* iv = (char*)m_initVars;
-        long idx = *(long*)(iv + 0xa8);
-        if (idx < 5) {
-            char* p = iv + idx * 4;
-            long snd = *(long*)(p + 0x80);
+        if (*(long*)((char*)m_initVars + 0xa8) < 5) {
+            long snd = *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0xa8) * 4 + 0x80);
             if (snd != -1) {
-                long v = *(long*)(p + 0x94);
+                long v = *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0xa8) * 4 + 0x94);
                 if (v != 0) {
                     *(long*)((char*)m_initVars + 0x7c) = SND_Play_C(*(SNK**)((char*)m_initVars + 0x78), snd, (OBJ*)v, 0);
                 } else {
@@ -575,7 +571,7 @@ long RS2_Hud_libs::Hud_FirstInit(ViD_tt_Stock_&) {
     return 0;
 }
 
-// NONMATCHING: 91.9% register allocation of the shared 0x430e constant and the q1/q2/q3 locals
+// NONMATCHING: 98.0% only the callee-saved register numbers of the q1/q2/q3 and r1/r2/r3 locals differ (coloring order)
 // Hud_DisplayMoney__12RS2_Hud_libsFlllllll
 void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5, long p6, long p7) {
     SCR2CPP_Context ctx(m_scr);
@@ -585,10 +581,11 @@ void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5,
             if (p2 != 0) {
                 if (p7 > 0) {
                     MGM_SetIntProperty_C(K, 0x4d, 0, 0xa, 0);
+                    MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
                 } else {
                     MGM_SetIntProperty_C(K, 0x4d, 0, 1, 0);
+                    MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
                 }
-                MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
             } else if (p3 != 0) {
                 MGM_SetIntProperty_C(K, 0x4d, 0, 0x32, 0);
                 MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
@@ -598,10 +595,11 @@ void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5,
             } else if (p7 > 0) {
                 if (p4 != 0) {
                     MGM_SetIntProperty_C(K, 0x4d, 0, 0x14, 0);
+                    MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
                 } else {
                     MGM_SetIntProperty_C(K, 0x4d, 0, 0xa, 0);
+                    MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
                 }
-                MGM_SetIntProperty_C(K, 0x4e, 0, 1, 0);
             }
         } else if (p5 != 0) {
             *(long*)((char*)m_initVars + 0xa90) = 0;

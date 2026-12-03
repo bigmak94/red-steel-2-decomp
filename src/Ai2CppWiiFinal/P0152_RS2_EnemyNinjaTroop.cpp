@@ -30,6 +30,7 @@ public:
 };
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 #include "ai2cpp/interfaces.h"
 
@@ -834,9 +835,7 @@ L5334:
     return 2;
 }
 
-// NONMATCHING: 99.7% stack slots of the vector temporaries passed to SfxManager_Fx_Fire_AtPosition differ by 0xC
 long RS2_EnemyNinjaTroop::_EnemyNinjaTroop_State_Vanish() {
-    vector pos;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 4) goto L5808;
     if (SCR_TrackTestTransition_C(1) == 0) goto L5614;
@@ -853,7 +852,7 @@ long RS2_EnemyNinjaTroop::_EnemyNinjaTroop_State_Vanish() {
     }
     if (*(long*)((char*)m_initVars + 0xB190) == 0) goto L5600;
     {
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB190), (OBJ_PosGet_C(m_obj, &pos), pos), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f));
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB190), PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f));
     }
 L5600:
     Enemy_ChooseAttack();
@@ -874,8 +873,7 @@ L5614:
     }
     if (*(long*)((char*)m_initVars + 0xB190) == 0) goto L57A4;
     {
-    vector pos;
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB190), (OBJ_PosGet_C(m_obj, &pos), pos), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f));
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB190), PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f));
     }
 L57A4:
     if (SCR_TrackTestTransition_C(4) == 0) goto L5844;

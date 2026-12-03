@@ -51,6 +51,15 @@ float MTH_FloatModulo_C(float a, float b);
 float MTH_FloatCos_C(float a);
 void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
 vector operator*(const vector& v, float f);
+inline vector FPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void FPosSet(OBJ* o, const vector& p) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&p); }
+inline vector FBankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void FSightSet(OBJ* o, const vector& a, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline vector FZMin(ZDE* z) { vector r; ZDE_GetMin_C(z, (MTH_tt_Vector3*)&r); return r; }
+inline vector FZMax(ZDE* z) { vector r; ZDE_GetMax_C(z, (MTH_tt_Vector3*)&r); return r; }
+inline vector FHorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FScaled(const vector& v, float f) { return vector(v.x * f, v.y * f, v.z * f); }
 
 class RS2_FenceUP_libs {
 public:
@@ -224,47 +233,46 @@ long RS2_Fence::TRACK_Fence_FadeF(void* self, unsigned long) {
     return ((RS2_Fence*)self)->_Fence_FadeF();
 }
 
-// NONMATCHING: 95.8% register allocation of loop vars/this and local vector stack slots differ
 long RS2_Fence::_Fence_Init() {
+    vector v180;
+    vector v174;
+    MDF* m;
     long i;
     long ok = 1;
-    long off;
     if (IV(long, 0x18) == 2 || IV(long, 0x18) == 3 || (unsigned long)(IV(long, 0x20) - 9) <= 1) {
         IV(long, 0x124) = 1;
     } else {
         IV(long, 0x124) = 2;
     }
     i = 0;
-    off = 0;
     long neg = -1;
     while (ok) {
         MDF* mdf = (MDF*)OBJ_MDFGet_C(m_obj, 3, i);
         if (mdf != 0) {
             if (i > 0) {
                 VIS_DrawMaskSet_C((VIS*)mdf, 0, 1);
-                FLD(long, (char*)m_initVars + off, 0x12c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
+                FLD(long, (char*)m_initVars + i * 4, 0x12c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
                 if (IV(long, 0x124) > 1) {
-                    FLD(long, (char*)m_initVars + off, 0x16c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 1);
+                    FLD(long, (char*)m_initVars + i * 4, 0x16c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 1);
                 } else {
-                    FLD(long, (char*)m_initVars + off, 0x16c) = neg;
+                    FLD(long, (char*)m_initVars + i * 4, 0x16c) = neg;
                 }
             } else {
                 VIS_DrawMaskSet_C((VIS*)mdf, 1, 0);
-                FLD(long, (char*)m_initVars + off, 0x12c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
+                FLD(long, (char*)m_initVars + i * 4, 0x12c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
                 if (IV(long, 0x124) > 1) {
-                    FLD(long, (char*)m_initVars + off, 0x16c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 1);
+                    FLD(long, (char*)m_initVars + i * 4, 0x16c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 1);
                 } else {
-                    FLD(long, (char*)m_initVars + off, 0x16c) = neg;
+                    FLD(long, (char*)m_initVars + i * 4, 0x16c) = neg;
                 }
                 IV(long, 0x128) = MATANIM_GetInt_C(IV(long, 0x12c), 0, 1);
             }
             i++;
-            off += 4;
         } else {
             ok = 0;
         }
     }
-    MDF* m = (MDF*)OBJ_MDFGet_C(m_obj, 0x14, 0);
+    m = (MDF*)OBJ_MDFGet_C(m_obj, 0x14, 0);
     if (m != 0) {
         MDF_ControlApplySet_C(m, 1);
         MDF_IDSet_C(m, 0);
@@ -280,18 +288,11 @@ long RS2_Fence::_Fence_Init() {
     SCR_CBAdd_C(m_scr, 0xdffff, &sig);
     if (IV(long, 0x18) == 1) {
         if (IV(void*, 0x38) != 0) {
-            vector a, b, c;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &a);
-            OBJ_PosSet_C(m_obj, &a);
-            OBJ_BankingGet_C((OBJ*)IV(void*, 0x38), &b);
-            OBJ_SightGet_C((OBJ*)IV(void*, 0x38), &c);
-            OBJ_SightSet_C(m_obj, &c, &b);
+            FPosSet(m_obj, FPosOf((OBJ*)IV(void*, 0x38)));
+            FSightSet(m_obj, FSightOf((OBJ*)IV(void*, 0x38)), FBankOf((OBJ*)IV(void*, 0x38)));
         }
         if (IV(void*, 0x34) != 0) {
-            vector b, c;
-            OBJ_BankingGet_C((OBJ*)IV(void*, 0x38), &b);
-            OBJ_SightGet_C((OBJ*)IV(void*, 0x38), &c);
-            OBJ_SightSet_C((OBJ*)IV(void*, 0x34), &c, &b);
+            FSightSet((OBJ*)IV(void*, 0x34), FSightOf((OBJ*)IV(void*, 0x38)), FBankOf((OBJ*)IV(void*, 0x38)));
         }
         if (IV(void*, 0x14) != 0) {
             IV(void*, 0x11c) = OBJ_MDFGet_C((OBJ*)IV(void*, 0x14), 0, 0);
@@ -301,23 +302,12 @@ long RS2_Fence::_Fence_Init() {
         }
     } else if (IV(long, 0x18) == 0) {
         if (IV(void*, 0x34) != 0) {
-            vector b, c;
-            OBJ_BankingGet_C(m_obj, &b);
-            OBJ_SightGet_C(m_obj, &c);
-            OBJ_SightSet_C((OBJ*)IV(void*, 0x34), &c, &b);
+            FSightSet((OBJ*)IV(void*, 0x34), FSightOf(m_obj), FBankOf(m_obj));
         }
         if (IV(void*, 0x38) != 0) {
-            vector a, b, c, d, e, f, g, h;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x34), &a);
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x30), &b);
-            c = b - a;
-            d = c;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x34), &e);
-            f = e - d;
-            OBJ_PosSet_C((OBJ*)IV(void*, 0x38), &f);
-            OBJ_BankingGet_C((OBJ*)IV(void*, 0x34), &g);
-            OBJ_SightGet_C((OBJ*)IV(void*, 0x34), &h);
-            OBJ_SightSet_C((OBJ*)IV(void*, 0x38), &h, &g);
+            v174 = FPosOf((OBJ*)IV(void*, 0x30)) - FPosOf((OBJ*)IV(void*, 0x34));
+            FPosSet((OBJ*)IV(void*, 0x38), FPosOf((OBJ*)IV(void*, 0x34)) - v174);
+            FSightSet((OBJ*)IV(void*, 0x38), FSightOf((OBJ*)IV(void*, 0x34)), FBankOf((OBJ*)IV(void*, 0x34)));
         }
         if (IV(void*, 0x14) != 0) {
             IV(void*, 0x11c) = OBJ_MDFGet_C((OBJ*)IV(void*, 0x14), 0, 0);
@@ -327,20 +317,12 @@ long RS2_Fence::_Fence_Init() {
         }
     } else if (IV(long, 0x18) == 2) {
         if (IV(void*, 0x38) != 0) {
-            vector a, b, c;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &a);
-            OBJ_PosSet_C(m_obj, &a);
-            OBJ_BankingGet_C((OBJ*)IV(void*, 0x38), &b);
-            OBJ_SightGet_C((OBJ*)IV(void*, 0x38), &c);
-            OBJ_SightSet_C(m_obj, &c, &b);
+            FPosSet(m_obj, FPosOf((OBJ*)IV(void*, 0x38)));
+            FSightSet(m_obj, FSightOf((OBJ*)IV(void*, 0x38)), FBankOf((OBJ*)IV(void*, 0x38)));
         }
         if (IV(void*, 0x34) != 0) {
-            vector a, b, c;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x30), &a);
-            OBJ_PosSet_C((OBJ*)IV(void*, 0x34), &a);
-            OBJ_BankingGet_C((OBJ*)IV(void*, 0x30), &b);
-            OBJ_SightGet_C((OBJ*)IV(void*, 0x30), &c);
-            OBJ_SightSet_C((OBJ*)IV(void*, 0x34), &c, &b);
+            FPosSet((OBJ*)IV(void*, 0x34), FPosOf((OBJ*)IV(void*, 0x30)));
+            FSightSet((OBJ*)IV(void*, 0x34), FSightOf((OBJ*)IV(void*, 0x30)), FBankOf((OBJ*)IV(void*, 0x30)));
         }
         if (IV(void*, 0x14) != 0) {
             IV(void*, 0x11c) = OBJ_MDFGet_C((OBJ*)IV(void*, 0x14), 0, 0);
@@ -350,12 +332,8 @@ long RS2_Fence::_Fence_Init() {
         }
     } else {
         if (IV(void*, 0x38) != 0) {
-            vector a, b, c;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &a);
-            OBJ_PosSet_C(m_obj, &a);
-            OBJ_BankingGet_C((OBJ*)IV(void*, 0x38), &b);
-            OBJ_SightGet_C((OBJ*)IV(void*, 0x38), &c);
-            OBJ_SightSet_C(m_obj, &c, &b);
+            FPosSet(m_obj, FPosOf((OBJ*)IV(void*, 0x38)));
+            FSightSet(m_obj, FSightOf((OBJ*)IV(void*, 0x38)), FBankOf((OBJ*)IV(void*, 0x38)));
         }
         if (IV(void*, 0x14) != 0) {
             IV(void*, 0x11c) = OBJ_MDFGet_C((OBJ*)IV(void*, 0x14), 0, 0);
@@ -373,18 +351,14 @@ long RS2_Fence::_Fence_Init() {
         }
     }
     IV(void*, 0x118) = OBJ_MDFGet_C(m_obj, 0x13, 0);
-    vector m1, m2, m3;
-    ZDE_GetMin_C((ZDE*)IV(void*, 0x118), &m1);
-    ZDE_GetMax_C((ZDE*)IV(void*, 0x118), &m2);
-    m3 = m2 - m1;
-    vector sz = m3;
-    IV(float, 0x10c) = sz.y * 0.5f;
-    IV(float, 0x110) = sz.z;
-    MDF* mb = (MDF*)OBJ_MDFGet_C(lbl_1_bss_B8, 0, 0);
-    if (mb != 0) {
+    v180 = FZMax((ZDE*)IV(void*, 0x118)) - FZMin((ZDE*)IV(void*, 0x118));
+    IV(float, 0x10c) = v180.y / 2.0f;
+    IV(float, 0x110) = v180.z;
+    m = (MDF*)OBJ_MDFGet_C(lbl_1_bss_B8, 0, 0);
+    if (m != 0) {
         long me = SCR_ObjMe_C();
         object ov = *(object*)&me;
-        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mb))->SliceVolumeManager_Register(ov, IV(long, 0x20));
+        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)m))->SliceVolumeManager_Register(ov, IV(long, 0x20));
     }
     SCR_TrackCurChange_C(lbl_1_bss_B4);
     return 2;
@@ -472,7 +446,6 @@ long RS2_Fence::_Fence_FallW() {
     return 2;
 }
 
-// NONMATCHING: 99.6% vector temporary stack slots differ
 long RS2_Fence::_Fence_FallV() {
     if (IV(long, 0x114) == 0) {
         float dt = TIME_GetDT_C();
@@ -498,12 +471,10 @@ long RS2_Fence::_Fence_FallV() {
         IV(float, 0x104) = f31;
         vector v2c;
         vector v20;
-        vector v8;
         OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &v20);
         v2c = v20;
         v2c.z = IV(float, 0x10c) * f30 + v2c.z;
-        OBJ_HorizonGet_C(m_obj, &v8);
-        vector v14(v8.x * 0.03f, v8.y * 0.03f, v8.z * 0.03f);
+        vector v14 = FScaled(FHorizonOf(m_obj), 0.03f);
         v2c.x = v2c.x + v14.x;
         v2c.y = v2c.y + v14.y;
         v2c.z = v2c.z + v14.z;
@@ -557,24 +528,14 @@ long RS2_Fence::_Fence_FallF() {
     return 2;
 }
 
-// NONMATCHING: 69.6% float constant hoisting and vector temporaries differ
 long RS2_Fence::_Fence_Shake() {
     float dt = TIME_GetDT_C();
     IV(float, 0x1ac) = IV(float, 0x1ac) - dt;
-    if (!(IV(float, 0x1ac) <= 0.0f)) {
-        if (IV(long, 0x18) == 0) {
-            vector v80;
-            v80.x = 0.0f;
-            v80.y = 0.0f;
-            v80.z = IV(float, 0x110) * 0.5f;
-            vector v8c;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x34), &v8c);
-            vector v98 = v8c - v80;
-            OBJ_PosSet_C(m_obj, &v98);
+    if (IV(float, 0x1ac) <= 0.0f) {
+        if (IV(long, 0x18) != 0) {
+            FPosSet(m_obj, FPosOf((OBJ*)IV(void*, 0x38)));
         } else {
-            vector va4;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &va4);
-            OBJ_PosSet_C(m_obj, &va4);
+            FPosSet(m_obj, FPosOf((OBJ*)IV(void*, 0x34)) - vector(0.0f, 0.0f, IV(float, 0x110) / 2.0f));
         }
         SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_B4);
     } else {
@@ -582,50 +543,23 @@ long RS2_Fence::_Fence_Shake() {
         float f3 = 1.8f - IV(float, 0x1ac);
         float a = (f3 + rnd) / 0.14f;
         float ang = MTH_FloatModulo_C(6.2831855f * a, 6.2831855f);
-        float c = MTH_FloatCos_C(ang);
-        float q = IV(float, 0x1ac) / 1.8f;
-        float t = q * c;
-        t = q * t;
-        float f31 = 0.05f * t;
-        if (IV(long, 0x18) == 0) {
-            vector v8;
-            OBJ_SightGet_C(m_obj, &v8);
-            vector v2c;
-            vector v20;
-            v20.x = 0.0f;
-            v20.y = 0.0f;
-            v20.z = IV(float, 0x110) * 0.5f;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x34), &v2c);
-            vector v14 = v8 * f31;
-            vector v38 = v2c - v20;
-            vector v44 = v38 + v14;
-            OBJ_PosSet_C(m_obj, &v44);
+        float f31 = 0.05f * ((IV(float, 0x1ac) / 1.8f) * ((IV(float, 0x1ac) / 1.8f) * MTH_FloatCos_C(ang)));
+        if (IV(long, 0x18) != 0) {
+            FPosSet(m_obj, FPosOf((OBJ*)IV(void*, 0x38)) + FSightOf(m_obj) * f31);
         } else {
-            vector v74;
-            vector v68;
-            vector v50;
-            OBJ_SightGet_C(m_obj, &v50);
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &v68);
-            vector v5c = v50 * f31;
-            v74 = v68 + v5c;
-            OBJ_PosSet_C(m_obj, &v74);
+            FPosSet(m_obj, (FPosOf((OBJ*)IV(void*, 0x34)) - vector(0.0f, 0.0f, IV(float, 0x110) / 2.0f)) + FSightOf(m_obj) * f31);
         }
     }
     Fence_UpdateTargetting();
     return 2;
 }
 
-// NONMATCHING: 99.5% stack slots of vector temporaries differ
 long RS2_Fence::_Fence_FadeF() {
     if (ACT_CurFinished_C((ACT*)IV(void*, 0x28)) != 0) {
         float dt = TIME_GetDT_C();
         IV(float, 0x1b0) = IV(float, 0x1b0) - dt;
         if (IV(float, 0x1b0) > 0.0f) {
-            vector v20;
-            OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &v20);
-            vector v14 = vector(0.0f, 0.0f, 1.6f) * (1.0f - IV(float, 0x1b0) / VV(float, 0x10));
-            vector v2c = v20 - v14;
-            OBJ_PosSet_C((OBJ*)IV(void*, 0x24), &v2c);
+            FPosSet((OBJ*)IV(void*, 0x24), FPosOf((OBJ*)IV(void*, 0x38)) - vector(0.0f, 0.0f, 1.6f) * (1.0f - IV(float, 0x1b0) / VV(float, 0x10)));
         } else {
             OBJ_ControlRenderSet_C((OBJ*)IV(void*, 0x24), 0);
             SCR_TrackCurStop_C();
@@ -635,7 +569,6 @@ long RS2_Fence::_Fence_FadeF() {
             float dt2 = TIME_GetDT_C();
             IV(float, 0x1b0) = IV(float, 0x1b0) - dt2;
             if (IV(float, 0x1b0) <= VV(float, 0x10)) {
-            } else {
                 MDF* mdf = (MDF*)OBJ_MDFGet_C(m_obj, 0x16, 0);
                 if (mdf != 0) {
                     SND_Play_C((SNK*)mdf, IV(long, 0x50), (OBJ*)SCR_ObjMe_C(), 0);
@@ -651,7 +584,6 @@ long RS2_Fence::_Fence_Loop() {
     return 2;
 }
 
-// NONMATCHING: 99.8% only the float literal pool labels differ (@F_ names)
 long RS2_Fence::_Fence_Fade() {
     long rgb;
     float dt = TIME_GetDT_C();

@@ -53,6 +53,11 @@ public:
     vector PC_GetCrosshairPos();
     float PC_GetCursorXAngle(vector);
     float PC_GetCursorYAngle(vector);
+    long PC_GetNunchukDirection();
+    float PC_GetSlashPowerIntensity();
+    SCR* PC_GetInput();
+    object PC_GetLockedTarget();
+    long PC_GetCurrentInputDevice();
 };
 class RS2_Cam_FPS_libs : public virtual SCR2CPP_Root {
 public:
@@ -1130,6 +1135,151 @@ void RS2_Pawn_Player_libs::PawnPlr_ParadeSlashUpdate() {
     PawnPlr_TrailUpdate();
 }
 
+class RS2_InputManager_libs {
+public:
+    vector InputManager_GetWMPSlashStartPos();
+    vector InputManager_GetWMPSlashEndPos();
+};
+class RS2_EnemyManager_libs {
+public:
+    void EnemyManager_ProcessPlayerStartMeleeAttack();
+};
+float TIME_Get_C();
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+void CAM_View2Dto3D_C(long cam, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float MTH_FloatLimit_C(float v, float lo, float hi);
+long OBJ_ControlTest_C(OBJ* o, long f);
+float OBJ_Dist_C(OBJ* a, OBJ* b);
+inline vector PSS_View2Dto3D(vector& v) { vector r; CAM_View2Dto3D_C(0, &v, &r); return r; }
+inline vector PSS_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &r); return r; }
+inline void PSS_Normalize(const vector& v, vector& out) { MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &out); }
+inline float PSS_AngleOf(vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C(&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+#define PSS_PC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))
+
+// NONMATCHING: 99.1% register choice (r3/r4) for the m_initVars+0x724 store
+void RS2_Pawn_Player_libs::PawnPlr_ParadeSlashStart() {
+    SCR2CPP_Context ctx(m_scr);
+    Actor_DamageContextOut_Reset();
+    *(long*)((char*)m_initVars + 0x2c) = 1;
+    *(long*)((char*)m_initVars + 0x30) = 1;
+    *(long*)((char*)m_initVars + 0x38) = PSS_PC()->PC_GetNunchukDirection();
+    *(long*)((char*)m_initVars + 0x3c) = 2;
+    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+    *(float*)((char*)m_initVars + 0x58) = PSS_PC()->PC_GetSlashPowerIntensity();
+    long snd = 0xb;
+    *(long*)((char*)m_initVars + 0x28) = 2;
+    *(float*)((char*)m_initVars + 0x5c) = 29.0f * *(float*)((char*)m_initVars + 0x1e24);
+    SCR* inp = PSS_PC()->PC_GetInput();
+    vector sPos;
+    vector ePos;
+    sPos = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(inp))->InputManager_GetWMPSlashStartPos();
+    ePos = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(inp))->InputManager_GetWMPSlashEndPos();
+    sPos.z = 1.0f;
+    ePos.z = 1.0f;
+    if (!PSS_PC()->PC_IsWMPActive()) {
+        switch (*(long*)((char*)m_initVars + 0x38)) {
+        case 2:
+            sPos = vector(0.0f, 0.5f, 1.0f);
+            ePos = vector(1.0f, 0.5f, 1.0f);
+            break;
+        case 1:
+            sPos = vector(1.0f, 0.5f, 1.0f);
+            ePos = vector(0.0f, 0.5f, 1.0f);
+            break;
+        case 8:
+            sPos = vector(0.5f, 0.0f, 1.0f);
+            ePos = vector(0.5f, 1.0f, 1.0f);
+            snd = 0x7;
+            break;
+        default:
+            sPos = vector(0.0f, 0.5f, 1.0f);
+            ePos = vector(1.0f, 0.5f, 1.0f);
+            break;
+        }
+    }
+    *(vector*)((char*)m_initVars + 0x7c) = ePos - sPos;
+    PawnPlr_PlaySoundFromBank((MDF*)*(void**)((char*)m_initVars + 0x8c4), snd);
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+        return;
+    }
+    *(vector*)((char*)m_initVars + 0x70) = PSS_Normed(PSS_View2Dto3D(ePos) - PSS_View2Dto3D(sPos));
+    if (*(long*)((char*)m_initVars + 0x4c0) != 0) {
+        vector delta = ePos - sPos;
+        delta.z = 1.0f;
+        sPos = vector(0.5f, 0.5f, 1.0f);
+        ePos = sPos + delta;
+        ePos.z = 1.0f;
+        PawnPlr_GetSlashScreenInAndOut(sPos, ePos);
+        *(vector*)((char*)m_initVars + 0x5b8) = sPos;
+        *(vector*)((char*)m_initVars + 0x5c4) = ePos;
+    }
+    if (ePos != sPos) {
+        vector dir;
+        PSS_Normalize(ePos - sPos, dir);
+        float ang = PSS_AngleOf(dir, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f));
+        float tol = 0.5f;
+        if (*(float*)((char*)m_initVars + 0x58) > 0.75f) {
+            tol = 0.2f;
+        }
+        switch (*(long*)((char*)m_initVars + 0x38)) {
+        case 1:
+            if (ang >= 0.0f) {
+                ang = MTH_FloatLimit_C(ang, 3.1415927f - tol, 3.1415927f + tol) - 3.1415927f;
+            } else if (ang < 0.0f) {
+                ang = MTH_FloatLimit_C(ang, -3.1415927f - tol, -3.1415927f + tol);
+                ang += 3.1415927f;
+            }
+            break;
+        case 2:
+            ang = MTH_FloatLimit_C(ang, -tol, tol);
+            break;
+        case 8:
+            ang = MTH_FloatLimit_C(ang, -1.5707964f - tol, -1.5707964f + tol);
+            ang += 1.5707964f;
+            break;
+        case 4:
+            if (*(float*)((char*)m_initVars + 0x5c4) < 0.5f) {
+                ang = ang - 2.3561945f;
+            } else {
+                ang = MTH_FloatLimit_C(ang, 1.5707964f - tol, 1.5707964f + tol);
+            }
+            break;
+        default:
+            ang = 0.0f;
+            break;
+        }
+        *(float*)((char*)m_initVars + 0x4c8) = -ang;
+    }
+    if (!PSS_PC()->PC_IsWMPActive() && PSS_PC()->PC_GetCurrentInputDevice() != 3) {
+        *(long*)((char*)m_initVars + 0x4b8) = 1;
+    }
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ProcessPlayerStartMeleeAttack();
+    if (OBJ_ControlTest_C(m_obj, 0x20) != 0) {
+        PawnPlr_TrailSetActivity(1, 0.27f, 0);
+    }
+    PawnPlr_DisplayGun(0);
+    PawnPlr_DisplaySword(1);
+    *(long*)((char*)m_initVars + 0x8d8) = 0;
+    if (*(long*)((char*)m_initVars + 0x4b8) != 0) {
+        PawnPlr_Play_PowerSlashAttack(*(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
+    }
+    float minDist = 1.5f;
+    object lk = PSS_PC()->PC_GetLockedTarget();
+    if (lk.m_handle != 0) {
+        OBJ* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, lk, lbl_1_bss_720);
+        if (mdf != 0 && ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Actor_IsDead() != 0) {
+            return;
+        }
+        *(float*)((char*)m_initVars + 0x724) = 15.0f;
+        float maxDist = 3.6f;
+        if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > minDist && OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) < maxDist) {
+            PawnPlr_ApplySnap(lk);
+        }
+    }
+}
+
 void RS2_Pawn_Player_libs::PawnPlr_ParadeSlashEnd() {
     SCR2CPP_Context ctx(m_scr);
     PawnPlr_TrailSetActivity(0, 0.0f, 0);
@@ -1535,6 +1685,132 @@ L41C:
     }
 END:
     return res;
+}
+
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float MTH_FloatAbs_C(float f);
+inline vector FFS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector FFS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline float FFS_AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+#define FFS_TGT(idx) (*(OBJ**)((char*)m_initVars + (idx) * 4 + 0x1e38))
+
+void RS2_Pawn_Player_libs::PawnPlr_FFShoot_SortTarget() {
+    SCR2CPP_Context ctx(m_scr);
+    long groups[9][4];
+    float sorted[9][2];
+    object fathers[9];
+    OBJ* o;
+    OBJ* extra;
+    long nGroups = 0;
+    long gotMod = 0;
+    long i;
+    long found;
+    long j;
+    long m;
+    long t;
+    long k;
+    for (i = 0; i < 9; i++) {
+        o = FFS_TGT(i);
+        if (o != 0) {
+            while (OBJ_HieGetFather_C(o) != 0) {
+                o = OBJ_HieGetFather_C(o);
+            }
+            if (gotMod == 0) {
+                if (OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(o), lbl_1_bss_71C) == 0) {
+                    return;
+                }
+                gotMod = 1;
+            }
+            found = 0;
+            for (j = 0; j < nGroups && found == 0; j++) {
+                if ((OBJ*)fathers[j].m_handle == o) {
+                    found = 1;
+                    groups[j][0]++;
+                    groups[j][groups[j][0]] = i;
+                }
+            }
+            if (found == 0) {
+                fathers[nGroups].m_handle = o;
+                nGroups++;
+                groups[j][0] = 1;
+                groups[j][1] = i;
+            }
+        }
+    }
+    for (i = 0; i < nGroups; i++) {
+        vector d = FFS_PosOf((OBJ*)fathers[i].m_handle) - FFS_PosOf(m_obj);
+        sorted[i][0] = (float)i;
+        sorted[i][1] = FFS_AngleOf(d, FFS_SightOf(m_obj), vector(0.0f, 0.0f, 1.0f));
+    }
+    for (i = 0; i < nGroups; i++) {
+        for (j = i; j < nGroups - 1; j++) {
+            if (sorted[j][1] > sorted[j + 1][1]) {
+                float tmp = sorted[j][1];
+                sorted[j][1] = sorted[j + 1][1];
+                sorted[j + 1][1] = tmp;
+                tmp = sorted[j][0];
+                sorted[j][0] = sorted[j + 1][0];
+                sorted[j + 1][0] = tmp;
+            }
+        }
+    }
+    object result[9];
+    long nRes = 0;
+    extra = 0;
+    if (sorted[nGroups][1] - sorted[0][1] > 2.0943952f) {
+        if (MTH_FloatAbs_C(sorted[nGroups][1]) > MTH_FloatAbs_C(sorted[nGroups][0])) {
+            k = (long)sorted[0][0];
+            if (groups[k][0] > 1) {
+                extra = FFS_TGT(groups[k][groups[k][0]]);
+                groups[k][0]--;
+            }
+            for (m = 0; m < nGroups; m++) {
+                k = (long)sorted[m][0];
+                for (t = 0; t < groups[k][0]; t++) {
+                    result[nRes].m_handle = FFS_TGT(groups[k][t + 1]);
+                    nRes++;
+                }
+            }
+            if (extra != 0) {
+                result[nRes].m_handle = extra;
+                nRes++;
+            }
+        } else {
+            k = (long)sorted[nGroups - 1][0];
+            if (groups[k][0] > 1) {
+                extra = FFS_TGT(groups[k][groups[k][0]]);
+                groups[k][0]--;
+            }
+            for (m = nGroups - 1; m > -1; m--) {
+                k = (long)sorted[m][0];
+                for (t = 0; t < groups[k][0]; t++) {
+                    result[nRes].m_handle = FFS_TGT(groups[k][t + 1]);
+                    nRes++;
+                }
+            }
+            if (extra != 0) {
+                result[nRes].m_handle = extra;
+                nRes++;
+            }
+        }
+    } else {
+        for (t = 0; t < 3; t++) {
+            for (m = 0; m < nGroups; m++) {
+                if (groups[m][0] > 0) {
+                    result[nRes].m_handle = FFS_TGT(groups[m][groups[m][0]]);
+                    groups[m][0]--;
+                    nRes++;
+                }
+            }
+        }
+    }
+    for (m = 0; m < nRes; m++) {
+        FFS_TGT(m) = (OBJ*)result[m].m_handle;
+    }
+    for (m = nRes; m < 9; m++) {
+        FFS_TGT(m) = 0;
+    }
 }
 
 void RS2_Pawn_Player_libs::PawnPlr_FFShoot_Start() {

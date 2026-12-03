@@ -244,12 +244,12 @@ void RS2_MinimapManager_libs::MinimapManager_ModeHide() {
     }
 }
 
-// NONMATCHING: 93.5% vector temp/stack-slot layout of a/b/c differs (original a=0x8, b=0x14, c=0x20)
+// NONMATCHING: 99.4% only the b/c stack slots are swapped (original a=0x8, b=0x14, c=0x20; a is a ctor temp read via the returned pointer)
 void RS2_MinimapManager_libs::MinimapManager_Init() {
     SCR2CPP_Context ctx(m_scr);
     OBJ_HieResetFather_C(m_obj);
-    vector a(0.0f, 1.0f, 0.0f);
-    vector b(-a.x, -a.y, -a.z);
+    vector* a = &vector(0.0f, 1.0f, 0.0f);
+    vector b(-a->x, -a->y, -a->z);
     vector c(0.0f, 0.0f, 1.0f);
     OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&c, (MTH_tt_Vector3*)&b);
     MinimapManager_ModeHide();
@@ -317,11 +317,10 @@ void RS2_MinimapManager_libs::MinimapManager_FightMode(long on) {
     }
 }
 
-// NONMATCHING: 94% original reloads o.m_handle for the vars store (scheduling differs)
 void RS2_MinimapManager_libs::MinimapManager_Register(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
-        MM_VARS->f34 = o.m_handle;
+        MM_VARS->f34 = (void*)*(volatile long*)&o.m_handle;
         object a;
         a.m_handle = MM_VARS->f34;
         MM_VARS->f38 = OBJ_GetModifier(m_scr, *(object*)&m_obj, a, lbl_1_bss_298);

@@ -4,7 +4,9 @@
 
 struct ViD_tt_Stock_;
 
-OBJ* SCR_ObjMe_C();
+long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 long OBJ_IsApply_C(OBJ* obj);
 long OBJ_IsRender_C(OBJ* obj);
 void OBJ_ControlApplySet_C(OBJ* obj, long v);
@@ -39,19 +41,17 @@ long RS2_CheckpointableTriggers_libs::Actor_CheckpointPersistancy() {
     return v;
 }
 
-// NONMATCHING: 92.7% vcall loads the vptr before the this-register move (register allocation)
+struct SCR_tt_Trigger_ { char b[0xe0]; };
+
 void RS2_CheckpointableTriggers_libs::CheckpointableTrigger_Reinit() {
     SCR2CPP_Context ctx(m_scr);
     if (OBJ_IsApply_C(m_obj)) {
-        long bit = 1;
-        long off = 0;
         for (long i = 0; i < 10; i++) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off))) {
-                if (FLD(long, m_initVars, 0x8c0) & (bit << i)) {
-                    SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off));
+            if (SCR_IsValidTrigger_C(&((SCR_tt_Trigger_*)m_initVars)[i])) {
+                if (FLD(long, m_initVars, 0x8c0) & (1 << i)) {
+                    SCR_CallTrigger_C(&((SCR_tt_Trigger_*)m_initVars)[i]);
                 }
             }
-            off += 0xe0;
         }
     }
 }
@@ -83,17 +83,9 @@ void RS2_CheckpointableTriggers_libs::Actor_CheckpointExchange(long* data, long 
     }
 }
 
-// NONMATCHING: 90.5% virtual call target/handle address scheduling differs (vtable load order)
 long RS2_CheckpointableTriggers_libs::CheckpointableTrigger_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    void* h = SCR_ObjMe_C();
-    object* ph = (object*)&h;
-    void* cp = (void*)this;
-    if (this) {
-        cp = FLD(void*, this, 0x8);
-    }
-    typedef void (*Fn)(void*, object*);
-    ((Fn)((void**)*(void**)((char*)cp + 4))[6])(cp, ph);
+    ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(ObjMe());
     return 0;
 }
 

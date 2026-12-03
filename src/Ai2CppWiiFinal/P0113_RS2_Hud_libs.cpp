@@ -278,8 +278,7 @@ long RS2_Hud_libs::Hud_Functions_Init(SCR* scr) {
     return 0;
 }
 
-static char lbl_1_rodata_1E60[] = "
-";
+static char lbl_1_rodata_1E60[] = "\n";
 
 // CutDebugText__12RS2_Hud_libsFPc
 // NONMATCHING: 99.0% register order of this/t29/t30
@@ -525,18 +524,19 @@ long RS2_Hud_libs::TExec_ShowInteractButton(ViD_tt_Stock_& stk) {
 }
 
 // TExec_LaunchMessageScreen__12RS2_Hud_libsFR13ViD_tt_Stock_
-// NONMATCHING: 99.9% temporary TXT_tt_TextEval_ stack slots swapped
 long RS2_Hud_libs::TExec_LaunchMessageScreen(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long* w = (long*)&stk;
     if (w[0] == 0) {
+        TXT_tt_TextEval_ c2;
+        TXT_tt_TextEval_ c1;
+        TXT_tt_TextEval_ t2;
         TXT_tt_TextEval_ t1;
         TXT_GetByRank_C(0x95302ec7, 0, &t1);
-        TXT_tt_TextEval_ c1 = t1;
+        c1 = t1;
         unsigned short* first = TXT_cwstr_C(&c1);
-        TXT_tt_TextEval_ t2;
         TXT_GetByRank_C(0x95302ec7, 1, &t2);
-        TXT_tt_TextEval_ c2 = t2;
+        c2 = t2;
         unsigned short* second = TXT_cwstr_C(&c2);
         RS2_Hud_libs* nat = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
         nat->Hud_TutorialText_SplashScreen_Open(8, second, first);

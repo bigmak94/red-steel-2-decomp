@@ -118,28 +118,24 @@ long FightWave_libs::FightWave_IsBackSpawnAllowed() {
     return 0;
 }
 
-// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 long FightWave_libs::FightWave_Group_PickUp_GetEnemyNumber(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x808);
+    return *(long*)((char*)m_vars + 0x808 + g * 0x2f4 + p * 0x18);
 }
 
-// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 long FightWave_libs::FightWave_Group_PickUp_GetType(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x80c);
+    return *(long*)((char*)m_vars + 0x80c + g * 0x2f4 + p * 0x18);
 }
 
-// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 long FightWave_libs::FightWave_Group_PickUp_GetNumber(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x810);
+    return *(long*)((char*)m_vars + 0x810 + g * 0x2f4 + p * 0x18);
 }
 
-// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 object FightWave_libs::FightWave_Group_PickUp_GetSpec(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
-    return *(object*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x814);
+    return *(object*)((char*)m_vars + 0x814 + g * 0x2f4 + p * 0x18);
 }
 
 long FightWave_libs::FightWave_Group_GetAuthoriseStrongSlash(long g) {
@@ -182,11 +178,9 @@ float FightWave_libs::FightWave_Group_GetDelayBeforeSpawn(long g) {
     return *(float*)((char*)m_vars + g * 0x2f4 + 0x88c);
 }
 
-// NONMATCHING: 99.6% g*0x2f4 and idx*4 temporaries swapped between r0 and r4
 long FightWave_libs::FightWave_Group_GetEGConditionForSpawn(long g, long idx) {
     SCR2CPP_Context ctx(m_scr);
-    long off = idx * 4;
-    return *(long*)((char*)m_vars + off + g * 0x2f4 + 0x970);
+    return *(long*)((char*)m_vars + 0x970 + g * 0x2f4 + idx * 4);
 }
 
 long FightWave_libs::FightWave_Group_IsNotPresentAtStart(long g) {
@@ -197,23 +191,21 @@ long FightWave_libs::FightWave_Group_IsNotPresentAtStart(long g) {
     return *(long*)((char*)m_vars + g * 0x2f4 + 0x884);
 }
 
-// NONMATCHING: 99.7% mulli/slwi temporaries still swapped between r0 and r4 (operand order tried)
 object FightWave_libs::FightWave_GetCoverPointsGroup(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     object r;
     if ((unsigned long)a <= 9 && b >= 0 && b < FightWave_Group_GetCount()) {
-        r.m_handle = *(void**)((char*)m_vars + a * 4 + b * 0x2f4 + 0xa8c);
+        r.m_handle = *(void**)((char*)m_vars + 0xa8c + b * 0x2f4 + a * 4);
         return r;
     }
     return object();
 }
 
-// NONMATCHING: 99.7% mulli/slwi temporaries still swapped between r0 and r4 (operand order tried)
 object FightWave_libs::FightWave_GetShootPointsGroup(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     object r;
     if ((unsigned long)a <= 9 && b >= 0 && b < FightWave_Group_GetCount()) {
-        r.m_handle = *(void**)((char*)m_vars + a * 4 + b * 0x2f4 + 0xab4);
+        r.m_handle = *(void**)((char*)m_vars + 0xab4 + b * 0x2f4 + a * 4);
         return r;
     }
     return object();

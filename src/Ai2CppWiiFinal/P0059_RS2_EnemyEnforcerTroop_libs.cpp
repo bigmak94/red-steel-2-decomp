@@ -674,7 +674,7 @@ public:
 
 
 // Enemy_UpdateMoveDuringSlash__27RS2_EnemyEnforcerTroop_libsFf
-// NONMATCHING: 99.6% stack slots of the local/dir and sight/out vectors are swapped (inline sight wrapper, decl reorders tried)
+// NONMATCHING: 99.6% stack slots only: target order (high->low) dir,world,local,out,sight; ours local,world,dir,sight,out. Result vectors dir/out are allocated BEFORE their inputs in the target but can't be declared before them; big inline wrappers (3 fdivs/fmuls + ct) are not auto-inlined, placement-new adds a null check, `vector d; d = ...` adds __as__
 inline MTH_tt_Vector3 SightOf(OBJ* o) { MTH_tt_Vector3 r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_EnemyEnforcerTroop_libs::Enemy_UpdateMoveDuringSlash(float speed) {
     SCR2CPP_Context ctx(m_scr);
@@ -795,7 +795,7 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_SetReflexAttack(long v) {
     }
 }
 // Enemy_ProcessCombo_StartSection__27RS2_EnemyEnforcerTroop_libsFl
-// NONMATCHING: 98.8% m_vars/m_initVars pointer registers swapped (cached locals and decl orders tried)
+// NONMATCHING: 98.8% only the m_vars/m_initVars registers are swapped (target vars=r3/init=r4, ours vars=r4/init=r3); cached locals, decl order, switch, pure-expression, long* indexing, nested-if forms all give the same allocation
 void RS2_EnemyEnforcerTroop_libs::Enemy_ProcessCombo_StartSection(long v) {
     SCR2CPP_Context ctx(m_scr);
     if (v == 8) {
@@ -816,7 +816,6 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_ProcessCombo_StartSection(long v) {
 }
 
 // Enemy_ProcessCombo_StartElement__27RS2_EnemyEnforcerTroop_libsFl
-// NONMATCHING: 81.8% the sum-based condition is compiled with different branches; register use differs
 long RS2_EnemyEnforcerTroop_libs::Enemy_ProcessCombo_StartElement(long v) {
     SCR2CPP_Context ctx(m_scr);
     long r31 = -1;
@@ -824,44 +823,36 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_ProcessCombo_StartElement(long v) {
     if (t == 0) {
         if ((unsigned long)*(long*)((char*)m_vars + 0x870) <= 3) {
             long rr = MTH_IntRand_C(0, 8);
-            if ((unsigned long)rr <= 7) {
-                switch (rr) {
-                case 0: r31 = 0; break;
-                case 1: r31 = 1; break;
-                case 2: r31 = 2; break;
-                case 3: r31 = 3; break;
-                case 4: r31 = 4; break;
-                case 5: r31 = 5; break;
-                case 6: r31 = 6; break;
-                case 7: r31 = 7; break;
-                }
+            switch (rr) {
+            case 0: r31 = 0; break;
+            case 1: r31 = 1; break;
+            case 2: r31 = 2; break;
+            case 3: r31 = 3; break;
+            case 4: r31 = 4; break;
+            case 5: r31 = 5; break;
+            case 6: r31 = 6; break;
+            case 7: r31 = 7; break;
             }
         }
     } else {
-        long c = *(long*)((char*)m_vars + 0x870);
-        long ok = 0;
-        if (c == 0) {
-            ok = (t < 0) || ((unsigned long)t <= 3);
-        } else if (c == 1) {
-            ok = (t < 0) || ((unsigned long)t <= 2);
-        } else if (c == 2) {
-            ok = (t < 0) || ((unsigned long)t <= 1);
-        } else if (c == 3) {
-            ok = (t < 0) || ((unsigned long)t <= 1);
+        long ok;
+        switch (*(long*)((char*)m_vars + 0x870)) {
+        case 0: ok = t <= 3; break;
+        case 1: ok = t <= 2; break;
+        case 2: ok = t <= 1; break;
+        case 3: ok = t <= 1; break;
+        default: ok = 0; break;
         }
         if (ok != 0) {
-            long idx = *(long*)((char*)m_vars + 0x880);
-            if ((unsigned long)idx <= 7) {
-                switch (idx) {
-                case 0: r31 = Enemy_ENT_ChooseLightAttack(4, 3, 5); break;
-                case 1: r31 = Enemy_ENT_ChooseLightAttack(5, 4, 6); break;
-                case 2: r31 = Enemy_ENT_ChooseLightAttack(6, 5, 7); break;
-                case 3: r31 = Enemy_ENT_ChooseLightAttack(7, 6, 0); break;
-                case 4: r31 = Enemy_ENT_ChooseLightAttack(0, 1, 7); break;
-                case 5: r31 = Enemy_ENT_ChooseLightAttack(1, 0, 2); break;
-                case 6: r31 = Enemy_ENT_ChooseLightAttack(2, 1, 3); break;
-                case 7: r31 = Enemy_ENT_ChooseLightAttack(3, 2, 4); break;
-                }
+            switch (*(long*)((char*)m_vars + 0x880)) {
+            case 0: r31 = Enemy_ENT_ChooseLightAttack(4, 3, 5); break;
+            case 1: r31 = Enemy_ENT_ChooseLightAttack(5, 4, 6); break;
+            case 2: r31 = Enemy_ENT_ChooseLightAttack(6, 5, 7); break;
+            case 3: r31 = Enemy_ENT_ChooseLightAttack(7, 6, 0); break;
+            case 4: r31 = Enemy_ENT_ChooseLightAttack(0, 1, 7); break;
+            case 5: r31 = Enemy_ENT_ChooseLightAttack(1, 0, 2); break;
+            case 6: r31 = Enemy_ENT_ChooseLightAttack(2, 1, 3); break;
+            case 7: r31 = Enemy_ENT_ChooseLightAttack(3, 2, 4); break;
             }
         }
     }
@@ -1026,7 +1017,6 @@ L_choose_end:
 }
 
 // Enemy_GetDodgeSlashType__27RS2_EnemyEnforcerTroop_libsFll
-// NONMATCHING: 98.1% xori/andi temporaries in the case bodies are in swapped registers (r0/r3)
 long RS2_EnemyEnforcerTroop_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
     long dir = 0;
@@ -1036,16 +1026,16 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     flag = 0;
     if (Enemy_IsInDangerMode()) {
         switch (p2) {
-        case 1: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
-        case 2: case 3: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
-        case 4: { long t = rnd ^ 0x50; flag = (unsigned long)((t >> 1) - (t & 0x50)) >> 31; break; }
+        case 1: flag = rnd < 0x64; break;
+        case 2: case 3: flag = rnd < 0x64; break;
+        case 4: flag = rnd < 0x50; break;
         default: break;
         }
     } else {
         switch (p2) {
-        case 1: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
-        case 2: case 3: { long t = rnd ^ 0x32; flag = (unsigned long)((t >> 1) - (t & 0x32)) >> 31; break; }
-        case 4: { long t = rnd ^ 0x28; flag = (unsigned long)((t >> 1) - (t & 0x28)) >> 31; break; }
+        case 1: flag = rnd < 0x64; break;
+        case 2: case 3: flag = rnd < 0x32; break;
+        case 4: flag = rnd < 0x28; break;
         default: break;
         }
     }

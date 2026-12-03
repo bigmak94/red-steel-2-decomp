@@ -162,15 +162,13 @@ static unsigned short s_wideSpace[2] = {0x20, 0};
 
 #define UNIV_SCR(off) (*(SCR**)((char*)SCR_go_GetUniverseInit() + (off)))
 
-// NONMATCHING: 97% loop register allocation (base/offset regs swapped)
 void RS2_Hud_libs::Hud_TutorialText_ShiftStack() {
     SCR2CPP_Context ctx(m_scr);
-    char* v = (char*)m_initVars;
-    *(long*)(v + 0x81c) = *(long*)(v + 0x81c) - 1;
-    unsigned long off = 0;
-    for (long i = 0; i < *(long*)((char*)m_initVars + 0x81c); i++, off += 4) {
-        *(float*)((char*)m_initVars + 0x838 + off) = *(float*)((char*)m_initVars + 0x83c + off);
-        *(long*)((char*)m_initVars + 0x824 + off) = *(long*)((char*)m_initVars + 0x828 + off);
+    IVL(0x81c) -= 1;
+    long i;
+    for (i = 0; i < IVL(0x81c); i++) {
+        ((float*)((char*)m_initVars + 0x838))[i] = ((float*)((char*)m_initVars + 0x838))[i + 1];
+        ((long*)((char*)m_initVars + 0x824))[i] = ((long*)((char*)m_initVars + 0x824))[i + 1];
     }
 }
 
@@ -402,20 +400,17 @@ void RS2_Hud_libs::Hud_SetDisplayFightScore(long a) {
     MGM_SetIntProperty_C(0x9a0426c9, 0x4e, 0, 1, 0);
 }
 
-// NONMATCHING: 95% register allocation of the queue-entry fields (r27/r28/r29 and m_initVars base)
 void RS2_Hud_libs::Hud_FightScoreCurInputScoreMoveUp() {
     SCR2CPP_Context ctx(m_scr);
+    long r29;
+    long r28;
     long r27 = 0;
     long r31 = 0;
     char* e = (char*)m_initVars + (IVL(0xa74) << 4);
     struct EntCopy { long a; long b; long c; long d; };
     EntCopy ec = *(EntCopy*)(e + 0xa24);
-    long t = ec.a;
-    long sc = ec.b;
-    long u = ec.c;
-    unsigned short* w = (unsigned short*)ec.d;
     IVF(0xa84) = 0.6f;
-    switch (t) {
+    switch (ec.a) {
     case 0:
         r31 = 1;
         r27 = 0x4e0dbfa9;
@@ -429,14 +424,14 @@ void RS2_Hud_libs::Hud_FightScoreCurInputScoreMoveUp() {
         r27 = 0xa003de85;
         break;
     }
-    long r28 = sc;
+    r28 = ec.b;
     MGM_SetWStringProperty_C(0x6ee2a00e, 0x15, 0, Hud_IntToWString(r28, "+$"), 0);
-    long r29 = u;
+    r29 = ec.c;
     if (r29 > 0) {
         r28 = r28 * r29;
     }
     IVL(0xa80) = r28;
-    MGM_SetWStringProperty_C(r27, 0x15, 0, w, 0);
+    MGM_SetWStringProperty_C(r27, 0x15, 0, (unsigned short*)ec.d, 0);
     unsigned short* p = s_wideSpace;
     if (r29 > 0) {
         p = Hud_IntToWString(r29, "X");
@@ -671,18 +666,17 @@ void RS2_Hud_libs::RS2_Hud_Stuff_Push(long a, unsigned short* b, long c) {
     }
 }
 
-// NONMATCHING: 97% copy-loop register allocation
 void RS2_Hud_libs::RS2_Hud_Stuff_Pop() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Hud_Stuff_Hide();
-    unsigned long off = 0x18;
-    for (long i = 0; i < 4; i++) {
-        *(long*)((char*)m_initVars + off + 0x6fc) = *(long*)((char*)m_initVars + off + 0x714);
-        *(float*)((char*)m_initVars + off + 0x700) = *(float*)((char*)m_initVars + off + 0x718);
-        *(long*)((char*)m_initVars + off + 0x704) = *(long*)((char*)m_initVars + off + 0x71c);
-        *(long*)((char*)m_initVars + off + 0x70c) = *(long*)((char*)m_initVars + off + 0x724);
-        *(long*)((char*)m_initVars + off + 0x710) = *(long*)((char*)m_initVars + off + 0x728);
-        off += 0x18;
+    struct StuffRec { long a; float b; long c; long d; long e; long f; };
+    long i;
+    for (i = 1; i < 5; i++) {
+        ((StuffRec*)((char*)m_initVars + 0x6fc))[i].a = ((StuffRec*)((char*)m_initVars + 0x6fc))[i + 1].a;
+        ((StuffRec*)((char*)m_initVars + 0x6fc))[i].b = ((StuffRec*)((char*)m_initVars + 0x6fc))[i + 1].b;
+        ((StuffRec*)((char*)m_initVars + 0x6fc))[i].c = ((StuffRec*)((char*)m_initVars + 0x6fc))[i + 1].c;
+        ((StuffRec*)((char*)m_initVars + 0x6fc))[i].e = ((StuffRec*)((char*)m_initVars + 0x6fc))[i + 1].e;
+        ((StuffRec*)((char*)m_initVars + 0x6fc))[i].f = ((StuffRec*)((char*)m_initVars + 0x6fc))[i + 1].f;
     }
     IVL(0x78c) = IVL(0x78c) - 1;
 }

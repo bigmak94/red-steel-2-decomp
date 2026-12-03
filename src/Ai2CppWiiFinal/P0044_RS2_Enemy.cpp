@@ -695,15 +695,16 @@ public:
     long _Enemy_Action_GridMove();
 };
 
+inline vector ENPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ENSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float ENDist(const vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline vector ENMul(const vector& v, float f) { return vector(v.x * f, v.y * f, v.z * f); }
 // _Enemy_State_Enter__9RS2_EnemyFv
 #define FSP_OF() ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_L(m_vars, 0x1d50), 0, 0)))
-// NONMATCHING: 98.7% register allocation of loop counters/vector temps
 long RS2_Enemy::_Enemy_State_Enter() {
+    void* v;
     long n1;
     long n2;
-    long one;
-    float zf;
-    void* v;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 0x27) goto S27;
     if (lbl == 0x28) goto S28;
@@ -768,14 +769,7 @@ L_B180:
     if (SCR_i_GetMetaLabel() != 0) goto L_B12C;
     goto L_B3B8;
 L_B190:
-    {
-        MTH_tt_Vector3 pos;
-        MTH_tt_Vector3 sight;
-        OBJ_SightGet_C((OBJ*)E_L(m_vars, 0x1d50), &sight);
-        vector a(sight.x * 10.0f, sight.y * 10.0f, sight.z * 10.0f);
-        OBJ_PosGet_C((OBJ*)E_L(m_vars, 0x1d50), &pos);
-        *(vector*)((char*)m_vars + 0x5e4) = *(vector*)&pos + a;
-    }
+    *(vector*)((char*)m_vars + 0x5e4) = ENPosOf((OBJ*)E_L(m_vars, 0x1d50)) + ENMul(ENSightOf((OBJ*)E_L(m_vars, 0x1d50)), 10.0f);
     SCR_SetMetaLabel(0x29);
 S29:
     if (Enemy_UpdateRotation(*(vector*)((char*)m_vars + 0x5e4)) != 0) return 1;
@@ -815,11 +809,7 @@ L_B454:
     E_L(m_vars, 0x1d60) = FSP_OF()->FightSpawnPoint_GetGotoMode();
     if (E_L(m_vars, 0x1d60) == 0) goto L_B654;
     E_L(m_initVars, 0x2e18) = (E_L(m_vars, 0x1d68) == 0);
-    {
-        vector v3c;
-        OBJ_PosGet_C((OBJ*)E_L(m_vars, 0x1d54), (MTH_tt_Vector3*)&v3c);
-        *(vector*)((char*)m_vars + 0x5e4) = v3c;
-    }
+    *(vector*)((char*)m_vars + 0x5e4) = ENPosOf((OBJ*)E_L(m_vars, 0x1d54));
     *(vector*)((char*)m_vars + 0x5c4) = *(vector*)((char*)m_vars + 0x5e4);
     Enemy_SetMainInfo();
     Enemy_SetEnabledGravity(1);
@@ -827,8 +817,6 @@ L_B454:
     SCR_SetMetaLabel(0x2b);
 S2B:
     n2 = 0;
-    one = 1;
-    zf = 0.0f;
     goto L_B5D4;
 L_B528:
     if (n2++ == 0) goto L_B5C8;
@@ -841,15 +829,9 @@ L_B56C:
     SCR_SetMetaLabel(0);
     goto L_B5D4;
 L_B578:
-    if (zf == E_F(m_vars, 0x1d6c)) goto L_B5C8;
-    {
-        vector v24;
-        vector v30;
-        OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&v24);
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v30);
-        if (MTH_VecDistance_C((MTH_tt_Vector3*)&v30, (MTH_tt_Vector3*)&v24) <= E_F(m_vars, 0x1d6c)) goto L_B5C8;
-    }
-    E_L(m_vars, 0x1d70) = one;
+    if (0.0f == E_F(m_vars, 0x1d6c)) goto L_B5C8;
+    if (!(ENDist(ENPosOf(m_obj), ENPosOf((OBJ*)SCR_MainActorGet_C(0))) <= E_F(m_vars, 0x1d6c))) goto L_B5C8;
+    E_L(m_vars, 0x1d70) = 1;
 L_B5C8:
     if (n2-- != 0) goto L_B540;
 L_B5D4:
@@ -916,17 +898,9 @@ L_B858:
 
 // _Enemy_State_Lift__9RS2_EnemyFv
 #define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
-// NONMATCHING: 96.5% register pressure (extra live GPRs), zero/one constant hoisting
 long RS2_Enemy::_Enemy_State_Lift() {
     long n;
     long r23;
-    long zero;
-    long one;
-    float fl;
-    float f28;
-    float f29;
-    float f30;
-    float f31;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 0x2e) goto S2E;
     if (lbl == 0x2f) goto S2F;
@@ -969,12 +943,6 @@ long RS2_Enemy::_Enemy_State_Lift() {
     SCR_SetMetaLabel(0x2e);
 S2E:
     n = 0;
-    zero = 0;
-    one = 1;
-    f28 = 36.0f;
-    f31 = 0.55f;
-    f30 = 0.1f;
-    f29 = 0.0f;
     goto L_BCB4;
 L_BA80:
     if (n++ == 0) goto L_BCA8;
@@ -987,12 +955,12 @@ L_BAB4:
     r23 = E_L(m_vars, 0x16f0);
     if (r23 < 0) goto L_BB40;
     {
-        MTH_tt_Vector3 pos;
         void* epm = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_24C, 0, 0));
         vector slot = ((RS2_EnemyPositioningManager_libs*)epm)->EPM_GetSlotPos(r23);
+        MTH_tt_Vector3 pos;
         OBJ_PosGet_C(m_obj, &pos);
         pos.z = slot.z;
-        if (!(MTH_VecSqrDistance_C((MTH_tt_Vector3*)&slot, &pos) > f28)) goto L_BB40;
+        if (!(MTH_VecSqrDistance_C((MTH_tt_Vector3*)&slot, &pos) > 36.0f)) goto L_BB40;
         ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_24C, 0, 0)))->EPM_ReleaseSlot(E_L(m_vars, 0x16f0));
         Enemy_SetSlotDestinationIndex(-1);
     }
@@ -1004,27 +972,27 @@ L_BB40:
         r23 = (long)t.m_handle;
     }
     if ((unsigned long)r23 == (unsigned long)SCR_ObjMe_C()) goto L_BB84;
-    E_L(m_vars, 0x4c0) = zero;
+    E_L(m_vars, 0x4c0) = 0;
 L_BB84:
     if (ACT_ItemCurGet_C((ACT*)E_P(m_vars, 0x18)) != 1) goto L_BCA8;
     if (DYN_HasGroundReport_C((DYN*)E_P(m_initVars, 0x2d34)) != 0) goto L_BBC0;
     if (DYN_HasWallReport_C((DYN*)E_P(m_initVars, 0x2d34)) == 0) goto L_BBC8;
 L_BBC0:
-    E_L(m_vars, 0x1a3c) = one;
+    E_L(m_vars, 0x1a3c) = 1;
 L_BBC8:
-    if (!(E_F(m_vars, 0x8) > f29)) goto L_BC4C;
-    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) > f30)) goto L_BC4C;
-    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) < f31)) goto L_BC4C;
+    if (!(E_F(m_vars, 0x8) > 0.0f)) goto L_BC4C;
+    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) > 0.1f)) goto L_BC4C;
+    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) < 0.55f)) goto L_BC4C;
     if (E_L(m_vars, 0x1a3c) != 0) goto L_BC4C;
     if (E_L(m_vars, 0x1a58) >= 4) goto L_BC4C;
     if (E_L(m_vars, 0x4c0) == 0) goto L_BC4C;
     if (E_L(m_initVars, 0x2ecc) != 0) goto L_BC70;
-    E_L(m_initVars, 0x2ecc) = one;
+    E_L(m_initVars, 0x2ecc) = 1;
     ACT_CurPlaySpeedSet_C((ACT*)E_P(m_vars, 0x18), 0.1f);
     goto L_BC70;
 L_BC4C:
     if (E_L(m_initVars, 0x2ecc) == 0) goto L_BC70;
-    E_L(m_initVars, 0x2ecc) = zero;
+    E_L(m_initVars, 0x2ecc) = 0;
     ACT_CurPlaySpeedSet_C((ACT*)E_P(m_vars, 0x18), 1.0f);
 L_BC70:
     Enemy_UpdateLiftFallDyn(vector(0.0f, 0.0f, 0.0f));
@@ -1032,16 +1000,16 @@ L_BCA8:
     if (n-- != 0) goto L_BA98;
 L_BCB4:
     if (SCR_i_GetMetaLabel() != 0) goto L_BA80;
-    E_L(m_vars, 0x1a3c) = zero;
-    E_L(m_initVars, 0x2ecc) = zero;
+    E_L(m_vars, 0x1a3c) = 0;
+    E_L(m_initVars, 0x2ecc) = 0;
     ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_NotifyLiftFinished();
     Enemy_PlayAnimLiftFall();
     SCR_SetMetaLabel(0x2f);
 S2F:
-    r23 = 0;
+    n = 0;
     goto L_BD8C;
 L_BD04:
-    if (r23++ == 0) goto L_BD80;
+    if (n++ == 0) goto L_BD80;
     return 1;
 L_BD1C:
     if (Enemy_IsAnimFinished() != 0) goto L_BD3C;
@@ -1052,7 +1020,7 @@ L_BD3C:
 L_BD48:
     Enemy_UpdateLiftFallDyn(vector(0.0f, 0.0f, 0.0f));
 L_BD80:
-    if (r23-- != 0) goto L_BD1C;
+    if (n-- != 0) goto L_BD1C;
 L_BD8C:
     if (SCR_i_GetMetaLabel() != 0) goto L_BD04;
     if (E_L(m_vars, 0x1a3c) == 0) goto L_BDB8;
@@ -1062,15 +1030,14 @@ L_BDB8:
     E_F(m_vars, 0x4d4) = 2.0f;
     SCR_SetMetaLabel(0x30);
 S30:
-    r23 = 0;
-    f31 = 0.0f;
+    n = 0;
     goto L_BE94;
 L_BE0C:
-    if (r23++ == 0) goto L_BE88;
+    if (n++ == 0) goto L_BE88;
     return 1;
 L_BE24:
     if (E_L(m_vars, 0x1a3c) != 0) goto L_BE40;
-    if (E_F(m_vars, 0x4d4) > f31) goto L_BE4C;
+    if (E_F(m_vars, 0x4d4) > 0.0f) goto L_BE4C;
 L_BE40:
     SCR_SetMetaLabel(0);
     goto L_BE94;
@@ -1081,20 +1048,17 @@ L_BE4C:
     }
     Enemy_UpdateLiftFallDyn(*(vector*)((char*)m_vars + 0x510));
 L_BE88:
-    if (r23-- != 0) goto L_BE24;
+    if (n-- != 0) goto L_BE24;
 L_BE94:
     if (SCR_i_GetMetaLabel() != 0) goto L_BE0C;
 L_BEA0:
-    E_L(m_vars, 0x1a38) = one;
-    E_L(m_initVars, 0x2ec8) = zero;
+    E_L(m_vars, 0x1a38) = 1;
+    E_L(m_initVars, 0x2ec8) = 0;
     if (E_L(m_initVars, 0x2ec4) != 0) goto L_BF00;
-    if (E_L(m_vars, 0x1a64) == 0) goto L_BEE4;
-    fl = 1.3f;
-    goto L_BEEC;
-L_BEE4:
-    fl = 1.0f;
-L_BEEC:
-    Enemy_Sfx_Landing(fl);
+    {
+        float fl = E_L(m_vars, 0x1a64) != 0 ? 1.3f : 1.0f;
+        Enemy_Sfx_Landing(fl);
+    }
 L_BF00:
     if (!(E_F(m_vars, 0x8) > 0.0f)) goto L_BFB4;
     E_L(m_vars, 0x1f20) = 3;

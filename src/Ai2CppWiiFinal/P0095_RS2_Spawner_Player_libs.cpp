@@ -196,7 +196,6 @@ long RS2_Spawner_Player_libs::Actor_CheckpointPersistancy() {
     return 6;
 }
 
-// NONMATCHING: 99% loop counter register (r6/r7) allocation differs
 // Spawner_IsLoadingUnitInGroup__23RS2_Spawner_Player_libsFUlUl
 long RS2_Spawner_Player_libs::Spawner_IsLoadingUnitInGroup(unsigned long g, unsigned long u) {
     SCR2CPP_Context ctx(m_scr);
@@ -204,10 +203,9 @@ long RS2_Spawner_Player_libs::Spawner_IsLoadingUnitInGroup(unsigned long g, unsi
         return 1;
     }
     for (int i = 0; i < 3; i++) {
-        char* base = (char*)m_initVars + i * 0x10;
-        if (u == *(unsigned long*)(base + 0x3D4)) {
+        if (u == *(unsigned long*)((char*)m_initVars + i * 0x10 + 0x3D4)) {
             for (int j = 0; j < 3; j++) {
-                if (g == *(unsigned long*)(base + 0x3D8 + j * 4)) {
+                if (g == *(unsigned long*)((char*)m_initVars + i * 0x10 + j * 4 + 0x3D8)) {
                     return 1;
                 }
             }

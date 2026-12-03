@@ -42,6 +42,7 @@ public:
     void SliceVolumeManager_AccessoryGiveBack(object);
     void SliceVolumeManager_AccessoryFixeGiveBack(object);
     void SliceVolumeManager_Unregister(long);
+    void SliceVolumeManager_FakeIsDestroyed(object);
 };
 class RS2_SliceVolumeUpperPart_libs {
 public:
@@ -51,6 +52,7 @@ public:
     void SliceVolumeUpperPart_SlowSet(long);
     long SliceVolumeUpperPart_ShowIsOver();
     object SliceVolumeUpperPart_PartGet(long);
+    void SliceVolumeUpperPart_Activate(long, long);
 };
 class RS2_SfxManager_libs {
 public:
@@ -540,6 +542,139 @@ void RS2_SliceVolume_libs::SliceVolume_Reinit(vector p, vector q) {
     ((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_Init(ObjMe());
     MDF_ControlApplySet_C((MDF*)m_scr, 0);
     SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_8E8.k0);
+}
+
+// SV_ComputeFirstCut__20RS2_SliceVolume_libsF15S_DamageContext
+void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
+float MTH_VecAngle_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MTH_VecRotate_C(MTH_tt_Vector3*, float, MTH_tt_Vector3*, MTH_tt_Vector3*);
+inline vector SV_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector SV_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector SV_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+inline float SV_AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline vector SV_Rotated(const vector& a, float f, const vector& b) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&a, f, (MTH_tt_Vector3*)&b, &r); return r; }
+#define SV_SFX() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+void RS2_SliceVolume_libs::SV_ComputeFirstCut(S_DamageContext ctx) {
+    SCR2CPP_Context c(m_scr);
+    vector a;
+    vector b;
+    vector d;
+    float rot = 0.0f;
+    long ok = 0;
+    long perfect = 0;
+    long r;
+    d = SV_PosOf((OBJ*)lbl_1_bss_8F0) - SV_PosOf(m_obj);
+    d.z = 0.0f;
+    if (ctx.w28 == 4) {
+        if (ctx.w14 == 1) r = 1;
+        else r = 2;
+    } else if (ctx.v58.x > 0.3f) {
+        if (ctx.v58.y > 0.3f) {
+            r = 0x20;
+        } else if (ctx.v58.y < -0.3f) {
+            r = 0x80;
+        } else {
+            r = 2;
+        }
+    } else if (ctx.v58.x < -0.3f) {
+        if (ctx.v58.y > 0.3f) {
+            r = 0x10;
+        } else if (ctx.v58.y < -0.3f) {
+            r = 0x40;
+        } else {
+            r = 1;
+        }
+    } else {
+        if (ctx.v58.y > 0.3f) {
+            r = 8;
+        } else if (ctx.v58.y < -0.3f) {
+            r = 4;
+        }
+    }
+    switch (r) {
+    case 1:
+        d = -d;
+    case 2:
+        *(long*)((char*)m_initVars + 0x98) = 1;
+        ok = 1;
+        break;
+    case 4:
+    case 8:
+        ok = 0;
+        break;
+    case 0x10:
+    case 0x80:
+        *(long*)((char*)m_initVars + 0x98) = 2;
+        ok = 1;
+        break;
+    case 0x20:
+    case 0x40:
+        *(long*)((char*)m_initVars + 0x98) = 2;
+        ok = 1;
+        d = -d;
+        break;
+    }
+    if (r == 0x80 || r == 0x40) perfect = 1;
+    if (ok) {
+        *(long*)((char*)m_initVars + 0xa0) = 1;
+        MDF_ControlApplySet_C((MDF*)m_scr, 1);
+        VIS* vis = (VIS*)OBJ_MDFGet_C(m_obj, 3, 0);
+        VIS_DrawMaskSet_C(vis, 0, 1);
+        COB_SetRaycastSensitive_C((MDF*)vis, 0, 0);
+        if (*(long*)((char*)m_initVars + 0x98) == 1) {
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, 2), 1, 0);
+            *(long*)((char*)m_vars + 0x14) = 2;
+            COB_SetRaycastSensitive_C((MDF*)OBJ_MDFGet_C(m_obj, 0x14, 2), 1, 1);
+        } else {
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, 1), 1, 0);
+            *(long*)((char*)m_vars + 0x14) = 1;
+            COB_SetRaycastSensitive_C((MDF*)OBJ_MDFGet_C(m_obj, 0x14, 1), 1, 1);
+        }
+        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_initVars + 0x24)))->SliceVolumeManager_FakeIsDestroyed(ObjMe());
+        float ang = SV_AngleOf(SV_Normed(d), SV_SightOf(m_obj), vector(0.0f, 0.0f, 1.0f));
+        long deg = (long)(360.0f * (ang / 6.2831855f));
+        long n;
+        long neg = 0;
+        if (deg < 0) {
+            deg = -deg;
+            neg = 1;
+        }
+        long step = 360 / *(long*)((char*)m_initVars + 0x28);
+        n = 0;
+        while (deg > step) {
+            deg -= step;
+            n++;
+        }
+        if (deg > step / 2) n++;
+        long res = n * 360 / *(long*)((char*)m_initVars + 0x28);
+        if (neg) res = -res;
+        float rad = 6.2831855f * ((float)res / 360.0f);
+        d = SV_Rotated(SV_SightOf(m_obj), rad, vector(0.0f, 0.0f, 1.0f));
+        d.z = 0.0f;
+        OBJ_SightSet_C(m_obj, &d, &SV_BankOf(m_obj));
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c), &d, &SV_BankOf(m_obj));
+        ((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_Activate(*(long*)((char*)m_initVars + 0x98), perfect);
+        if (perfect) SliceVolume_InitPerfectCut();
+        else SliceVolume_Fade();
+        switch (r) {
+        case 1: rot = 1.5707964f; break;
+        case 2: rot = -1.5707964f; break;
+        case 0x10: rot = 0.7853982f; break;
+        case 0x40: rot = 2.3561945f; break;
+        case 0x80: rot = -2.3561945f; break;
+        case 0x20: rot = -0.7853982f; break;
+        }
+        a = SV_PosOf((OBJ*)lbl_1_bss_8F0) - SV_PosOf(m_obj);
+        b = SV_Rotated(vector(0.0f, 0.0f, 1.0f), rot, a);
+        SV_SFX()->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0x5000e, object(), SV_PosOf(m_obj) + *(vector*)((char*)m_initVars + 0xb4), a, b);
+        SV_SFX()->SfxManager_Fx_Launch(ObjMe(), 0, ObjFromHandle(*(long*)((char*)m_initVars + 0xdc)), -1, object(), SV_PosOf(m_obj) + *(vector*)((char*)m_initVars + 0xb4), a, b, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.8f, 0);
+        SliceVolume_FirstCut_AttachAccessories();
+        for (long i = 0; i < *(long*)((char*)m_initVars + 0x8c); i++) {
+            SliceVolume_AccessoryMoveSet(i, vector(0.0f, 0.0f, 0.0f));
+        }
+    } else {
+        SliceVolume_PlayWrongHit(ctx);
+    }
 }
 
 // SV_ComputeLastCut__20RS2_SliceVolume_libsF15S_DamageContext

@@ -666,7 +666,6 @@ void RS2_Enemy_libs::Enemy_AnimMixType_Off(long idx) {
     VW(0x9ec)--;
 }
 
-// NONMATCHING: 99.8% operand order of the (vars + offset) address adds differs in one spot
 long RS2_Enemy_libs::Enemy_AnimMixType_Add(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (!Enemy_AnimMixType_IsAvailable(idx)) {
@@ -685,7 +684,7 @@ long RS2_Enemy_libs::Enemy_AnimMixType_Add(long idx) {
         return 0;
     }
     long off = idx * 4;
-    if (MTH_FloatNullEpsilon_C(VF(0x9f0 + off))) {
+    if (MTH_FloatNullEpsilon_C(*(float*)((char*)m_vars + off + 0x9f0))) {
         return 0;
     }
     if (*(long*)((char*)m_vars + 0x9d4 + off) != -1) {
@@ -694,11 +693,11 @@ long RS2_Enemy_libs::Enemy_AnimMixType_Add(long idx) {
     }
     switch (idx) {
     case 0:
-        *(long*)((char*)m_vars + 0x9d4 + off) = ACT_MixAdd_C((ACT*)VW(0x18), anim, 0xc, VF(0x9f0 + off), 4, 4);
+        *(long*)((char*)m_vars + 0x9d4 + off) = ACT_MixAdd_C((ACT*)VW(0x18), anim, 0xc, *(float*)((char*)m_vars + off + 0x9f0), 4, 4);
         VW(0x9ec) += 1;
         return 1;
     case 2:
-        *(long*)((char*)m_vars + 0x9d4 + off) = ACT_MixAdd_C((ACT*)VW(0x18), anim, 8, VF(0x9f0 + off), 0, 0);
+        *(long*)((char*)m_vars + 0x9d4 + off) = ACT_MixAdd_C((ACT*)VW(0x18), anim, 8, *(float*)((char*)m_vars + off + 0x9f0), 0, 0);
         ACT_MixChannelAdd_C((ACT*)VW(0x18), *(long*)((char*)m_vars + 0x9d4 + off), 0x21);
         ACT_MixChannelAdd_C((ACT*)VW(0x18), *(long*)((char*)m_vars + 0x9d4 + off), 0x2a);
         ACT_MixChannelAdd_C((ACT*)VW(0x18), *(long*)((char*)m_vars + 0x9d4 + off), 0x22);
@@ -710,23 +709,20 @@ long RS2_Enemy_libs::Enemy_AnimMixType_Add(long idx) {
     return 0;
 }
 
-// NONMATCHING: 94.9% the two zero stores take registers in a different order; loop stays the same
 void RS2_Enemy_libs::Enemy_UpdateAnimMixType() {
     SCR2CPP_Context ctx(m_scr);
     if (VW(0x9ec) == 0) {
         return;
     }
-    long zeroA = 0;
-    long zeroB = 0;
-    for (long i = 0, off = 0; i < 3; i++, off += 4) {
-        long mix = *(long*)((char*)m_vars + 0x9d4 + off);
+    for (long i = 0; i < 3; i++) {
+        long mix = *(long*)((char*)m_vars + 0x9d4 + i * 4);
         if (mix > 0) {
             if (ACT_MixFinished_C((ACT*)VW(0x18), mix)) {
                 if (i == 0) {
-                    VW(0x9fc) = zeroA;
+                    VW(0x9fc) = 0;
                 }
                 Enemy_AnimMixType_Off(i);
-                *(long*)((char*)m_vars + 0x9e0 + off) = zeroB;
+                *(long*)((char*)m_vars + 0x9e0 + i * 4) = 0;
             } else {
                 ACT_MixPlaySpeedSet_C((ACT*)VW(0x18), mix, ACT_CurPlaySpeedGet_C((ACT*)VW(0x18)));
             }
@@ -801,11 +797,15 @@ long RS2_Enemy_libs::Enemy_IsTutoSpoilerAllowed() {
     return 1;
 }
 
-// NONMATCHING: 97.7% stack slots of block-local vectors and cached initVars differ from original
+// NONMATCHING: 99.8% stack slot order of the velocity temporaries (original: q > d > p4c > p40, an inline wrapper that MWCC will not inline for us) and r29/r30
+struct TK_ObjFromHandle : object { TK_ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object TK_ObjMe() { return TK_ObjFromHandle(SCR_ObjMe_C()); }
 #define IVEC(idx) ((vector*)((char*)m_initVars + 0xA2D0 + (idx) * 0x1c))
+#define IVEC2(idx) ((vector*)((char*)m_initVars + 0xA2DC + (idx) * 0x1c))
 #define IFL(idx) ((float*)((char*)m_initVars + 0xA2E8 + (idx) * 0x1c))
 void RS2_Enemy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
+    vector p0b8;
     float now = TIME_Get_C();
     TIME_GetDT_C();
     if (VW(0x20) != 2) {
@@ -883,8 +883,7 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
                     }
                     float dtA = TIME_GetDT_C();
                     VF(0x1724) = VF(0x1724) + dtA;
-                    object hobj = Pawn_GetHeadImpactAreaObject();
-                    long t2 = (long)hobj.m_handle;
+                    long t2 = (long)Pawn_GetHeadImpactAreaObject().m_handle;
                     object tgt2 = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_GetPointedObject();
                     if ((unsigned long)tgt2.m_handle == (unsigned long)t2) {
                         float dtB = TIME_GetDT_C();
@@ -898,8 +897,7 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
                 OBJ_PosGet_C(ma, &p7c);
                 *IVEC(IV(0xAFF0)) = p7c;
                 if (MTH_FloatNullEpsilon_C(TIME_GetDT_C())) {
-                    vector z(0.0f, 0.0f, 0.0f);
-                    *IVEC(IV(0xAFF0)) = z;
+                    *IVEC2(IV(0xAFF0)) = vector(0.0f, 0.0f, 0.0f);
                 } else {
                     float dt2 = TIME_GetDT_C();
                     vector p40;
@@ -908,10 +906,9 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
                     OBJ_PosGet_C(ma, &p4c);
                     vector d = p4c - p40;
                     vector q(d.x / dt2, d.y / dt2, d.z / dt2);
-                    *IVEC(IV(0xAFF0)) = q;
+                    *IVEC2(IV(0xAFF0)) = q;
                 }
-                float dtD = TIME_GetDT_C();
-                *IFL(IV(0xAFF0)) = dtD;
+                *IFL(IV(0xAFF0)) = TIME_GetDT_C();
                 IV(0xAFF0) += 1;
                 IV(0xAFF4) += 1;
                 if (IV(0xAFF0) > 0x77) {
@@ -953,7 +950,6 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
         ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SetLastEnemyImpacted(*(object*)&me2);
     }
     Enemy_SuggestPlayerToParryUpdate();
-    vector p0b8;
     OBJ_PosGet_C(m_obj, &p0b8);
     if (VF(0x1e84) - p0b8.z > 100.0f) {
         Enemy_Kill(1);
@@ -977,9 +973,7 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
     IV(0x2e24) = Enemy_ComputeAttackerQuadrant(*(object*)&ma2);
     long me3 = SCR_ObjMe_C();
     if (((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_Tutorial_Spoiler_IsTutoSpoilerActivated(*(object*)&me3)) {
-        long me4 = SCR_ObjMe_C();
-        long r = Enemy_IsTutoSpoilerAllowed();
-        ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_Tutorial_Spoiler_AllowShowTutoNPC(*(object*)&me4, r);
+        ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_Tutorial_Spoiler_AllowShowTutoNPC(TK_ObjMe(), Enemy_IsTutoSpoilerAllowed());
     }
 }
 
@@ -1015,16 +1009,15 @@ void RS2_Enemy_libs::Pawn_ProcessEnemyMeleeAttackImpact(object) {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 94.2% argument register order of the copy-ctor call and the handle load register differ
+// NONMATCHING: 94.6% only the order of the handle load vs the float-constant lis differs
 void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_CanBeDamagedByTargetBullet()) {
         unsigned long raw[0x74 / 4];
-        S_DamageContext& dmg = *(S_DamageContext*)raw;
-        (*(long*)&dmg.o0) = (long)o.m_handle;
-        dmg.w08 = 2;
-        dmg.f38 = 30.0f;
-        Actor_TakeDamage(dmg);
+        raw[0] = (unsigned long)o.m_handle;
+        raw[2] = 2;
+        ((float*)raw)[0x38 / 4] = 30.0f;
+        Actor_TakeDamage(*(S_DamageContext*)raw);
     }
 }
 
@@ -1184,20 +1177,18 @@ long RS2_Enemy_libs::Enemy_IsVideoStartFadeFinished() {
 
 inline vector DVB_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 struct DVB_ObjFromHandle : object { DVB_ObjFromHandle(long h) { m_handle = (void*)h; } };
-// NONMATCHING: 99.5% stack slots of the handle words are one word off from the original
 void RS2_Enemy_libs::Enemy_DeathVanishBegin() {
     SCR2CPP_Context ctx(m_scr);
     long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(DVB_ObjFromHandle(SCR_ObjMe_C()), 0x30009, object(), -1, object(), DVB_PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
     VW(0x4c4) = fx;
-    object inst = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(VW(0x4c4));
-    VW(0x4e8) = (long)inst.m_handle;
+    VW(0x4e8) = (long)((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(VW(0x4c4)).m_handle;
     VF(0x4d4) = 1.5f;
     Enemy_PlaySound(1);
 }
 
-// NONMATCHING: 99.5% local vector stack slot order differs
 inline vector DVU_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
-// NONMATCHING: 99.5% vector local stack slots are permuted (a and s temporaries)
+inline vector DVU_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline void DVU_SightSet(OBJ* o, vector& d, const vector& e) { OBJ_SightSet_C(o, &d, (MTH_tt_Vector3*)&e); }
 long RS2_Enemy_libs::Enemy_DeathVanishUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (VF(0x4d4) >= 0.0f) {
@@ -1205,12 +1196,9 @@ long RS2_Enemy_libs::Enemy_DeathVanishUpdate() {
             vector d = DVU_PosOf((OBJ*)VW(0x598)) - DVU_PosOf(m_obj);
             d.z = 0.0f;
             if (MTH_VecNullEpsilon_C(&d)) {
-                vector s;
-                OBJ_SightGet_C(lbl_1_bss_188, &s);
-                d = -s;
+                d = -DVU_SightOf(lbl_1_bss_188);
             }
-            vector e(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)VW(0x4e8), &d, &e);
+            DVU_SightSet((OBJ*)VW(0x4e8), d, vector(0.0f, 0.0f, 1.0f));
         }
         float dt = TIME_GetDT_C();
         VF(0x4d4) = VF(0x4d4) - dt;

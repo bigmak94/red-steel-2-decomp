@@ -46,7 +46,8 @@ struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 SCR_tt_Signal_ SCR_CreateSignal(SCR*, char*, long (*)(void*, ViD_tt_Stock_&));
 long SCR_CBAdd_C(SCR*, long, SCR_tt_Signal_*);
 void* OBJ_MDFGet_C(OBJ*, long, long);
-long SKL_ObjGetByChannel_C(void*, long);
+struct SKL;
+long SKL_ObjGetByChannel_C(SKL*, long);
 void MDF_ControlApplySet_C(MDF*, long);
 class RS2_SfxManager_libs {
 public:
@@ -632,32 +633,32 @@ void RS2_Enemy_libs::Enemy_Sfx_ParryBroken() {
 }
 
 // Enemy_Sfx_DamageArmourId__14RS2_Enemy_libsFl
+// NONMATCHING: 96.0% the two zero launch args are separate regs (mr copies of the loop offset reg) in the original
 void RS2_Enemy_libs::Enemy_Sfx_DamageArmourId(long id) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
         void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
         long off = id * 0x2c;
         long r29 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x730);
-        float sc = FLD(float, (char*)FLD(void*, this, 0x78) + off, 0x71c) * 0.5f;
+        float sc = FLD(float, (char*)FLD(void*, this, 0x78) + off, 0x71c) / 2.0f;
         long r26 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x718);
         if (r29 != 0) {
             r26 = 0;
         }
-        long r20 = 0;
-        long r21 = 0;
-        for (long j = 0, s = 0; j < 2; j++, s += 4) {
-            long k = FLD(long, (char*)FLD(void*, this, 0x78) + off + s, 0x720);
+        for (long j = 0; j < 2; j++) {
+            long k = FLD(long, (char*)FLD(void*, this, 0x78) + j * 4 + off, 0x720);
             if (k == -1) {
                 continue;
             }
-            long skl = SKL_ObjGetByChannel_C(mdf, k);
+            long skl = SKL_ObjGetByChannel_C((SKL*)mdf, k);
             long me;
-            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r26, object(*(object*)&r29), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r20, 1.0f, sc, r21);
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r26, object(*(object*)&r29), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), *(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, sc, 0);
         }
     }
 }
 
 // Enemy_Sfx_ComponentTypeHit__14RS2_Enemy_libsFl
+// NONMATCHING: 98.7% only register numbering of the vector-copy base (r4/r5 vs r5/r0) and idx*0x2c temp differs
 void RS2_Enemy_libs::Enemy_Sfx_ComponentTypeHit(long idx) {
     SCR2CPP_Context ctx(m_scr);
     vector va = vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xd8));
@@ -682,6 +683,7 @@ void RS2_Enemy_libs::Enemy_Sfx_ComponentTypeHit(long idx) {
 }
 
 // Enemy_Sfx_DestroyArmourId__14RS2_Enemy_libsFl
+// NONMATCHING: 95.6% the four zero launch args are separate regs (mr copies of the loop offset reg) in the original
 void RS2_Enemy_libs::Enemy_Sfx_DestroyArmourId(long id) {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
@@ -692,22 +694,18 @@ void RS2_Enemy_libs::Enemy_Sfx_DestroyArmourId(long id) {
     if (r20 != 0) {
         r17 = 0;
     }
-    long r26 = 0;
-    long r27 = 0;
-    long r29 = 0;
-    long r30 = 0;
-    for (long j = 0, s = 0; j < 2; j++, s += 4) {
-        long k = FLD(long, (char*)FLD(void*, this, 0x78) + off + s, 0x720);
+    for (long j = 0; j < 2; j++) {
+        long k = FLD(long, (char*)FLD(void*, this, 0x78) + j * 4 + off, 0x720);
         if (k == -1) {
             continue;
         }
-        long skl = SKL_ObjGetByChannel_C(mdf, k);
+        long skl = SKL_ObjGetByChannel_C((SKL*)mdf, k);
         if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2) {
             long me;
-            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r26, 1.0f, f31, r27);
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, f31, 0);
         } else {
             long me2;
-            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me2 = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r29, 1.0f, f31, r30);
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me2 = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), *(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, f31, 0);
         }
     }
 }
@@ -740,7 +738,7 @@ void RS2_Enemy_libs::Enemy_Sfx_HitArmour() {
         vector v138;
         v138 = v_108;
         void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
-        long skl = SKL_ObjGetByChannel_C(mdf, 0xf);
+        long skl = SKL_ObjGetByChannel_C((SKL*)mdf, 0xf);
         if (skl != 0) {
             vector v9c = v138;
             vector v_a8 = -sight;
@@ -967,7 +965,7 @@ void RS2_Enemy_libs::Enemy_ProcessWait_Enter() {
 }
 
 // Enemy_IsAnEnemyInThatDirection__14RS2_Enemy_libsF6vectorff
-long RS2_Enemy_libs::Enemy_IsAnEnemyInThatDirection(vector v, float a, float b) {
+long RS2_Enemy_libs::Enemy_IsAnEnemyInThatDirection(const vector v, float a, float b) {
     SCR2CPP_Context ctx(m_scr);
     long me;
     return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAnEnemyInThatDirection(*(object*)&(me = SCR_ObjMe_C()), v, a, b);

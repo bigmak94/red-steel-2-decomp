@@ -335,3 +335,60 @@ When the target CALLS `bl __ct__6vectorFfff` for `vector(a,b,c)` temporaries ins
 wrap the whole function in `#pragma dont_inline on` / `#pragma dont_inline off`. That also makes the
 `SCR2CPP_Context` guard's ctor/dtor out-of-line calls, so replace the guard with explicit
 `SCR_tt_MemoContext_ mc; SCR2CPP_PushContext(mc, m_scr); ... SCR2CPP_PopContext(mc);` (on every return path).
+
+## Round-3 (Opus) findings, P0309 ShopManager (file 33 -> 40/40 OK)
+- Comparison operands are evaluated RIGHT side first: `if (A(G, B(i)) >= C(i))` calls C before B. Use this to
+  get call order instead of named locals. Call results passed straight into arguments (`F(G(i), H(i))`, args
+  evaluated right to left) fixed register allocation for a whole switch.
+- Switch where out-of-range and some cases share a different return than cases that `break`: add
+  `default: return X;` as the last case AND keep the trailing `return X;`. A `cmplwi cr1,k,N` before the jump
+  table that is reused later comes from writing `k < 0 || k > N` in an earlier test.
+- Two-word struct copied as 2 loads then 2 stores (reverse order): declare it `struct T { long w[2]; };` and
+  assign `t = *(T*)src;` (scalar fields give an out-of-line `__as__` call).
+- Constant pointer kept in a saved reg across PopContext (ours reloads after): per-function
+  `#pragma push / #pragma optimization_level 3 / ... / #pragma pop` matched (workaround, not the original form).
+- (Opus, P0030) Unwanted cached `addi rX,this,0x78` + extra saved reg when both if/else branches store through
+  `FLD(void*,this,0x78)`: write one branch via a struct-member view `((View*)this)->vars`, the other via FLD.
+- Float compare materialised (`mfcr`/`extrwi`) before `&&`: `if ((x <= 0.0f) != 0 && p)`.
+- Handle read once then reused for compare + object copies: `object src; if ((src = dc.o0).m_handle == ...)`.
+- Unrolled struct copy (no `__as__` call): per-field assignment through two typed pointers, source pointer
+  declared first.
+- (Sonnet r3 b4) Temp slot order for `Fn(Wrap(a) - Wrap(b))`: MWCC allocates temps in expression pre-order
+  (result, left, right) while evaluating right-to-left. Pass the `a-b` result straight to a `const vector&`
+  wrapper parameter so it stays a temp; a named local is allocated first and breaks the order. A local only
+  assigned via `__as__` must be declared first among named locals.
+- (Sonnet r3 b1) `x / 2.0f` is strength-reduced to fmuls with operands (x, 0.5); `x * 0.5f` is canonicalized
+  to (0.5, x). Use `/ 2.0f` when the target shows the (x, k) order. Statics read by several functions: a
+  file-static typed array (not `extern void*`) lets the compiler schedule loads above stack stores.
+  Byte splat: `v + (v<<8) + (v<<16) + (v<<24)`.
+- (Opus r3, P0000/P0013) Switch whose case-0 compare is first but body last: `case 0: goto S0;` + other cases,
+  then `} goto END; S0: <body>; END: ...`. `vector(0,0,0)` by value: write the ctor in the argument list (copy
+  from r3), not an inline `Zero()` wrapper. Records inside m_initVars: declare the init-vars struct with an array
+  member (`Rec dust[7]`) to get displacement folding (`I + n*0x2c + 0x2e4`).
+
+## By-value vector parameter forwarded by value (likely fix for the "load all words first" open family)
+(Sonnet r3 b6) A by-value `vector` PARAMETER forwarded to another by-value call: declaring the parameter
+`const vector v` gives the target's three-loads-then-three-stores copy (Enemy_InitSpawn). Try it on every
+function whose diff is "original loads all vector words before storing" (Weapon_PlayImpactSFX family,
+PC_ApplyPointerAttraction, Geea_GetZde, InputManager_AttractPointer, Weapon_ComputeShootDispersion,
+PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mangled name does not change.
+- (Sonnet r3 b12, P0063 -> 35/35 OK) Loops: do NOT write explicit `off += stride` induction variables; index with
+  `i * stride + disp` and let MWCC strength-reduce. This fixed every loop counter/offset register-numbering case
+  in the file (supersedes the earlier "declare off first" tweaks). A plain `*(long*)(m_vars+X) = 0;` before the
+  loop then shares its register with the induction init. `while (A && B && C == 0)` gives the
+  jump-to-condition/body-above layout.
+- (Opus r3, P0118/P0195) Inline vector built from 3 float stores (no `__ct__6vectorFfff` call): the vector ctor
+  and 3-field setters are never inlined under `-inline auto`, but a struct with an init-list ctor is:
+  `struct V3 { float x,y,z; V3(float a,float b,float c):x(a),y(b),z(c){} };` passed as
+  `*(const vector*)&V3(a,b,c)`. Member vector operators are never inlined; free `operator*`/`/` only with a
+  constant float. Stray `frsp f1,f1` before a call = reusing the just-stored float (`z = f(z,k); z = z*0.5f;`).
+  Stack slots: named locals per size class first (declaration order, going down), then temps statement by
+  statement; within a statement temps go UP in right-to-left evaluation order.
+- (Sonnet r3 b8) Constants the first pass named as locals (`float f24=...` etc.) are usually compiler-hoisted:
+  write the literals inline in the loop body. Reusing one temp across a ctor:
+  `vector(-bp->x, -bp->y, -(bp = &BankingOf(o))->z)` (right-to-left argument evaluation). Range check written
+  `x == 2 || x == 3` vs `(unsigned long)(x-2) > 1` changes vreg order even with the same instructions.
+- (Sonnet r3 b10) Value-context compare idioms: `xori/andi./srawi/subf/srwi 31` = `flag = x < K`;
+  `li/srwi/srawi/subfc/adde` = `ok = x <= K`. Replace bit hacks with the plain compare. Drop explicit
+  `if ((unsigned)x <= N)` guards before a dense switch (the switch emits its own range check). Two-level table
+  index: `m_vars + DISP + g*S1 + p*S2` (displacement first, then outer, then inner index).

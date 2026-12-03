@@ -665,8 +665,7 @@ void RS2_Enemy_libs::Enemy_InitializeAllDataSet(long idx) {
     FLD(long, m_d78, 0x1e2c) = SCR_DataSetIdGet_C(m_scr, SCR_unichar2string_C(buf40));
 }
 
-// NONMATCHING: 97.4% vector copy register allocation differs
-void RS2_Enemy_libs::Enemy_InitSpawn(object o, vector p, vector d) {
+void RS2_Enemy_libs::Enemy_InitSpawn(object o, vector p, const vector d) {
     SCR2CPP_Context ctx(m_scr);
     FLD(void*, m_d78, 0x1d50) = o.m_handle;
     Enemy_InitDir(d);
@@ -822,54 +821,62 @@ void RS2_Enemy_libs::Enemy_HudInformChangeEnemy() {
     }
 }
 
-// NONMATCHING: 99.4% stack slot order of locals
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector HalfOf(const vector& c) { vector r(c.x / 2.0f, c.y / 2.0f, c.z / 2.0f); return r; }
+inline vector GlobalOf(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector BankingOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float AngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParry() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70)))->PC_GetLockedTarget();
-    vector t48;
-    vector t18;
-    OBJ_SightGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&t48);
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&t18);
-    vector t24;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&t24);
-    vector t30 = t24 - t18;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&t30, (MTH_tt_Vector3*)&t48);
+    vector sight;
+    vector nrm;
+    OBJ_SightGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&sight);
+    vector t30 = PosOf(m_obj) - PosOf(SCR_MainActorGet_C(0));
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&t30, (MTH_tt_Vector3*)&nrm);
     long r = 0;
+    long w;
     if (Enemy_GetCurrentStanceType() == 4) {
         if (Enemy_IsFinishKillable() == 1) {
             r = 1;
         }
     }
-    vector up(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&t48, (MTH_tt_Vector3*)&t30, (MTH_tt_Vector3*)&up);
+    float ang = AngleOf(sight, nrm, vector(0.0f, 0.0f, 1.0f));
     if (ang < 0.0f) {
         if (r == 1) {
-            r = 3;
+            w = 3;
         } else {
-            r = 1;
+            w = 1;
         }
     } else {
         if (r == 1) {
-            r = 4;
+            w = 4;
         } else {
-            r = 2;
+            w = 2;
         }
     }
     FLD(long, m_d78, 0x1e88) = 1;
-    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_SetWarningBack(r, FLD(long, m_d78, 0x1c));
+    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_SetWarningBack(w, FLD(long, m_d78, 0x1c));
 }
 
-// NONMATCHING: 99.6% compare operand order (cmplw r3,r0 vs r0,r3)
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParryUpdate() {
     unsigned long* bss = (unsigned long*)lbl_1_bss_D8;
     SCR2CPP_Context ctx(m_scr);
-    if (bss[5] == SCR_TrackGet_C(1) || bss[2] == SCR_TrackGet_C(1) || bss[6] == SCR_TrackGet_C(1)) {
-        if (Enemy_IsAttackingBack() == 1) {
-            if (Enemy_ShouldMakePauseBeforeSlash() == 1) {
-                Enemy_SuggestPlayerToParry();
-            }
+    unsigned long v = SCR_TrackGet_C(1);
+    if (v == bss[5]) goto BODY;
+    v = SCR_TrackGet_C(1);
+    if (v == bss[2]) goto BODY;
+    v = SCR_TrackGet_C(1);
+    if (v != bss[6]) goto AFTER;
+BODY:
+    if (Enemy_IsAttackingBack() == 1) {
+        if (Enemy_ShouldMakePauseBeforeSlash() == 1) {
+            Enemy_SuggestPlayerToParry();
         }
     }
+AFTER:
     if (FLD(long, m_d78, 0x1e88) != FLD(long, m_d78, 0x1e8c)) {
         if (FLD(long, m_d78, 0x1e88) != 0) {
             object t;
@@ -898,34 +905,18 @@ float RS2_Enemy_libs::Pawn_GetSnapDistance() {
     return FLD(float, m_d7c, 0x2d28);
 }
 
-// NONMATCHING: 79.9% matrix/vector temporaries and stack layout
 vector RS2_Enemy_libs::Pawn_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     void* m = OBJ_MDFGet_C(m_obj, 6, 0);
     if (m) {
         if (FLD(long, m_d78, 0x23c) != 0) {
-            vector a;
-            OBJ_PosGet_C(SKL_ObjGetByChannel_C((SKL*)m, 0x2a), (MTH_tt_Vector3*)&a);
-            vector b;
-            OBJ_PosGet_C(SKL_ObjGetByChannel_C((SKL*)m, 0x1b), (MTH_tt_Vector3*)&b);
-            vector c = b + a;
-            vector t80(c.x * 0.5f, c.y * 0.5f, c.z * 0.5f);
-            vector t44 = FLD(vector, m_d78, 0x224) * FLD(float, m_d7c, 0x2d40);
-            vector t50;
-            MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&t44, (MTH_tt_Vector3*)&t50);
-            t80 += t50;
+            vector t80 = HalfOf(PosOf(SKL_ObjGetByChannel_C((SKL*)m, 0x1b)) + PosOf(SKL_ObjGetByChannel_C((SKL*)m, 0x2a)));
+            t80 += GlobalOf(m_obj, FLD(vector, m_d78, 0x224) * FLD(float, m_d7c, 0x2d40));
             if (FLD(long, m_d78, 0x24c) == 0) {
-                object o1;
-                o1.m_handle = m_obj;
-                vAvgInit(m_scr, o1, FLD(MTH_tt_Matrix44, m_d78, 0x250), t80);
+                vAvgInit(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, m_d78, 0x250), t80);
                 FLD(long, m_d78, 0x24c) = 1;
             }
-            object o2;
-            o2.m_handle = m_obj;
-            float dt = SlowMotion_GetRealDT(m_scr, o2);
-            object o3;
-            o3.m_handle = m_obj;
-            FLD(vector, m_d78, 0x240) = vAvgUpdate(m_scr, o3, FLD(MTH_tt_Matrix44, m_d78, 0x250), t80, FLD(vector, m_d78, 0x230), dt);
+            FLD(vector, m_d78, 0x240) = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, m_d78, 0x250), t80, FLD(vector, m_d78, 0x230), SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj)));
         }
         return FLD(vector, m_d78, 0x240);
     }
@@ -982,16 +973,12 @@ void RS2_Enemy_libs::Enemy_DamageContextOut_Update() {
     }
 }
 
-// NONMATCHING: 91.2% arg/this register order (ctor result kept in a temp pointer)
 void RS2_Enemy_libs::Enemy_InflictGunDamageOnMyTarget(MDF* m, vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     Enemy_DamageContextOut_Update();
     FLD(vector, m_d7c, 0x64) = a;
     FLD(vector, m_d7c, 0x70) = b;
-    S_DamageContext* cp = &S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24));
-    NativeDamage_* n = (NativeDamage_*)SCR_go_GetNativeObject((SCR*)m);
-    n->s0();
-    n->s1(*cp);
+    ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24)));
     FLD(long, m_d78, 0x93c) = 1;
 }
 
@@ -1007,7 +994,6 @@ long RS2_Enemy_libs::Enemy_ShouldAddSlowMotionOnAttackMiss(float f) {
     return 0;
 }
 
-// NONMATCHING: 93.5% register order of this/float base; object compare reload
 void RS2_Enemy_libs::Enemy_InflictSlashDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_d78, 0x93c) != 0) {
@@ -1016,86 +1002,68 @@ void RS2_Enemy_libs::Enemy_InflictSlashDamageOnMyTarget() {
     vector t60(0.0f, 0.0f, 0.0f);
     vector t54(0.0f, 0.0f, 0.0f);
     if (FLD(long, m_d78, 0x598) != 0) {
-        vector t30;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&t30);
-        vector t3c;
-        OBJ_PosGet_C((OBJ*)FLD(void*, m_d78, 0x598), (MTH_tt_Vector3*)&t3c);
-        vector t48 = t3c - t30;
+        vector t48 = PosOf((OBJ*)FLD(void*, m_d78, 0x598)) - PosOf(m_obj);
         t54 = t48;
         t54.z = 0.0f;
-        vector t24;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&t54, (MTH_tt_Vector3*)&t24);
-        t54 = t24;
+        t54 = Normed(t54);
         object w = Enemy_GetMyAttackingWeapon();
-        if (w.m_handle != 0) {
-            vector t18;
-            OBJ_BankingGet_C((OBJ*)w.m_handle, (MTH_tt_Vector3*)&t18);
-            t60 = t18;
+        OBJ* wo = (OBJ*)w.m_handle;
+        if (*(volatile long*)&w != 0) {
+            t60 = BankingOf(wo);
             t60.z = 0.0f;
         }
-    }
-    float dot;
-    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&t60) == 0) {
-        vector t12;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&t60, (MTH_tt_Vector3*)&t12);
-        t60 = t12;
-        dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&t54, (MTH_tt_Vector3*)&t60);
-    } else {
-        dot = 1.0f;
-    }
-    if (FLD(float, m_d78, 0x5c0) > FLD(float, m_d7c, 0x2f24)) {
-        if (Enemy_ShouldAddSlowMotionOnAttackMiss(dot) != 0) {
-            FLD(long, m_d78, 0x89c) = 1;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_SlowMotion_SetType(4);
+        float dot;
+        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&t60) == 0) {
+            t60 = Normed(t60);
+            dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&t54, (MTH_tt_Vector3*)&t60);
+        } else {
+            dot = 1.0f;
         }
-    } else {
-        if (!(dot < 0.9f)) {
-            void* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
-            Enemy_DamageContextOut_Update();
-            S_DamageContext* cp = &S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24));
-            NativeDamage_* n = (NativeDamage_*)SCR_go_GetNativeObject((SCR*)mdf);
-            n->s0();
-            n->s1(*cp);
-            FLD(long, m_d78, 0x93c) = 1;
-            return;
+        if (FLD(float, m_d78, 0x5c0) > FLD(float, m_d7c, 0x2f24)) {
+            if (Enemy_ShouldAddSlowMotionOnAttackMiss(dot) != 0) {
+                FLD(long, m_d78, 0x89c) = 1;
+                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_SlowMotion_SetType(4);
+            }
+        } else {
+            if (!(dot < 0.9f)) {
+                void* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
+                Enemy_DamageContextOut_Update();
+                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24)));
+                FLD(long, m_d78, 0x93c) = 1;
+                return;
+            }
         }
-        FLD(long, m_d7c, 0x94) = 2;
     }
+    FLD(long, m_d7c, 0x94) = 2;
 }
 
-// NONMATCHING: 81.8% branch layout of the early-out paths
 void RS2_Enemy_libs::Enemy_InflictDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
-    long ok = 0;
-    if (FLD(long, m_d78, 0x598) != 0 && !(FLD(float, m_d78, 0x5c0) > FLD(float, m_d7c, 0x2f24))) {
+    if (FLD(long, m_d78, 0x598) == 0) goto ELSE;
+    if (FLD(float, m_d78, 0x5c0) > FLD(float, m_d7c, 0x2f24)) goto ELSE;
+    {
         float dot = Enemy_GetDotXMeAndTarget();
         if (Enemy_IsMyTargetOnMyRight()) {
             object t;
             t.m_handle = m_obj;
-            if (dot >= MTH_FloatCos_C(DegToRad(m_scr, t, FLD(float, m_d7c, 0x2fc4)))) {
-                ok = 1;
-            }
+            if (dot < MTH_FloatCos_C(DegToRad(m_scr, t, FLD(float, m_d7c, 0x2fc4)))) goto ELSE;
+            goto BODY;
         } else {
             object t;
             t.m_handle = m_obj;
-            if (dot >= MTH_FloatCos_C(DegToRad(m_scr, t, FLD(float, m_d7c, 0x2fc0)))) {
-                ok = 1;
-            }
+            if (dot < MTH_FloatCos_C(DegToRad(m_scr, t, FLD(float, m_d7c, 0x2fc0)))) goto ELSE;
         }
     }
-    if (ok) {
-        if (FLD(long, m_d78, 0x93c) == 0) {
-            void* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
-            Enemy_DamageContextOut_Update();
-            FLD(long, m_d78, 0x93c) = 1;
-            S_DamageContext c = FLD(S_DamageContext, m_d7c, 0x24);
-            NativeDamage_* n = (NativeDamage_*)SCR_go_GetNativeObject((SCR*)mdf);
-            n->s0();
-            n->s1(c);
-        }
-    } else {
-        FLD(long, m_d7c, 0x94) = 2;
+BODY:
+    if (FLD(long, m_d78, 0x93c) == 0) {
+        void* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
+        Enemy_DamageContextOut_Update();
+        FLD(long, m_d78, 0x93c) = 1;
+        ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24)));
     }
+    return;
+ELSE:
+    FLD(long, m_d7c, 0x94) = 2;
 }
 
 long RS2_Enemy_libs::Enemy_GetGridTag() {
@@ -1148,7 +1116,6 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_OldPos(long idx) {
     Enemy_ActiveGridTag_Pos(FLD(vector, m_d78, 0xa14), 2, idx);
 }
 
-// NONMATCHING: 99.6% stack slot order of loop temporaries
 void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < n; i++) {
@@ -1158,12 +1125,9 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long 
             if (d > 1.1f) {
                 vector dir = pts[i + 1] - pts[i];
                 dir.z = 0.0f;
-                vector nrm;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&nrm);
-                dir = nrm;
+                dir = Normed(dir);
                 for (float f = 1.0f; f < d; f += 1.0f) {
-                    vector t = dir * f;
-                    vector q = pts[i] + t;
+                    vector q = pts[i] + dir * f;
                     Enemy_ActiveGridTag_Pos(q, a, b);
                 }
             }
@@ -1171,38 +1135,36 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long 
     }
 }
 
-// NONMATCHING: 95.3% string literal symbols (checker cannot equate pooled literals) and object temp scheduling
+inline object ObjMe() { return ObjFromHandle((long)SCR_ObjMe_C()); }
 void RS2_Enemy_libs::Enemy_ErrorString(char* str) {
     SCR2CPP_Context ctx(m_scr);
     { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 2); }
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, "Error Enemy : "); }
-    { object t; object v; v.m_handle = SCR_ObjMe_C(); t.m_handle = m_obj; Debug_TraceObj(m_scr, t, v); }
+    Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, " : "); }
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, str); }
     { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
 }
 
-// NONMATCHING: 96.0% string literal symbols and object temp scheduling
 void RS2_Enemy_libs::Enemy_ErrorStringAndFloat(char* str, float f) {
     SCR2CPP_Context ctx(m_scr);
     { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 2); }
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, "Error Enemy : "); }
-    { object t; object v; v.m_handle = SCR_ObjMe_C(); t.m_handle = m_obj; Debug_TraceObj(m_scr, t, v); }
+    Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, " : "); }
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, str); }
     { object t; t.m_handle = m_obj; Debug_TraceFloat(m_scr, t, f); }
     { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
 }
 
-// NONMATCHING: 89.9% string literal symbols and register allocation
-void RS2_Enemy_libs::Enemy_ErrorStringAndVector(char* str, vector v) {
+void RS2_Enemy_libs::Enemy_ErrorStringAndVector(char* str, const vector v) {
     SCR2CPP_Context ctx(m_scr);
     { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 2); }
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, "Error Enemy : "); }
-    { object t; object me; me.m_handle = SCR_ObjMe_C(); t.m_handle = m_obj; Debug_TraceObj(m_scr, t, me); }
+    Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, " : "); }
     { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, str); }
-    { object t; t.m_handle = m_obj; Debug_TraceVector(m_scr, t, v); }
+    Debug_TraceVector(m_scr, ObjFromHandle((long)m_obj), v);
     { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
 }
 
@@ -1259,7 +1221,6 @@ long RS2_Enemy_libs::TRIGGER_Enemy_AfterApplyAnimation(void* self, ViD_tt_Stock_
     return ((RS2_Enemy_libs*)self)->Enemy_AfterApplyAnimation(s);
 }
 
-// NONMATCHING: 86.2% constant address folding and register allocation
 #pragma push
 #pragma opt_propagation off
 void RS2_Enemy_libs::Enemy_Base_StaticInit() {

@@ -97,7 +97,6 @@ void RS2_Camera3rd_libs::Cam3rd_SetPawn(object p) {
 }
 
 // Cam3rd_UpdateTilt__18RS2_Camera3rd_libsFv
-// NONMATCHING: 87% object copy temp register (this moves to r30) and extra float constant ordering
 void RS2_Camera3rd_libs::Cam3rd_UpdateTilt() {
     SCR2CPP_Context ctx(m_scr);
     float f31, f30;
@@ -111,9 +110,7 @@ void RS2_Camera3rd_libs::Cam3rd_UpdateTilt() {
         f31 = 0.0f;
         f30 = CF(0x38);
     }
-    float dt = TIME_GetDT_C();
-    object o = *(object*)&m_obj;
-    CF(0xcc) = fAvgUpdate(m_scr, o, CV(0x120), f31, f30, dt);
+    CF(0xcc) = fAvgUpdate(m_scr, *(object*)&m_obj, CV(0x120), f31, f30, TIME_GetDT_C());
     CF(0xcc) = MTH_FloatLimit_C(CF(0xcc), -1.0f, 1.0f);
 }
 
@@ -163,7 +160,6 @@ void RS2_Camera3rd_libs::Cam3rd_UpdateRail() {
 }
 
 // Cam3rd_UpdateSecureCamera__18RS2_Camera3rd_libsFv
-// NONMATCHING: 96% object copy scheduling before MTH_FloatCurve_C
 void RS2_Camera3rd_libs::Cam3rd_UpdateSecureCamera() {
     SCR2CPP_Context ctx(m_scr);
     CV(0x80) = CV(0x50);
@@ -173,9 +169,7 @@ void RS2_Camera3rd_libs::Cam3rd_UpdateSecureCamera() {
     CV(0x80) += t40;
     vector t34 = CV(0x68) * CF(0xc);
     CV(0x80) += t34;
-    object o = ObjFromHandle((long)m_obj);
-    float c = MTH_FloatCurve_C((MTH_tt_Curve*)CP(0x34), CF(0xcc));
-    float ang = DegToRad(m_scr, o, c);
+    float ang = DegToRad(m_scr, *(object*)&m_obj, MTH_FloatCurve_C((MTH_tt_Curve*)CP(0x34), CF(0xcc)));
     vector t28;
     MTH_VecRotate_C(&CV(0x5c), ang, &CV(0x74), &t28);
     CV(0x8c) = t28;
@@ -191,7 +185,6 @@ void RS2_Camera3rd_libs::Cam3rd_UpdateSecureCamera() {
 }
 
 // Cam3rd_UpdateIdealCamera__18RS2_Camera3rd_libsFv
-// NONMATCHING: 96% object copy scheduling before MTH_FloatCurve_C
 void RS2_Camera3rd_libs::Cam3rd_UpdateIdealCamera() {
     SCR2CPP_Context ctx(m_scr);
     CV(0xa4) = CV(0x50);
@@ -201,9 +194,7 @@ void RS2_Camera3rd_libs::Cam3rd_UpdateIdealCamera() {
     CV(0xa4) += t40;
     vector t34 = CV(0x74) * CF(0x14);
     CV(0xa4) += t34;
-    object o = *(object*)&m_obj;
-    float c = MTH_FloatCurve_C((MTH_tt_Curve*)CP(0x34), CF(0xcc));
-    float ang = DegToRad(m_scr, o, c);
+    float ang = DegToRad(m_scr, *(object*)&m_obj, MTH_FloatCurve_C((MTH_tt_Curve*)CP(0x34), CF(0xcc)));
     vector t28;
     MTH_VecRotate_C(&CV(0x5c), ang, &CV(0x74), &t28);
     CV(0xb0) = t28;

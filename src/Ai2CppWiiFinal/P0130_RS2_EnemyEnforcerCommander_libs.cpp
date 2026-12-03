@@ -770,6 +770,7 @@ public:
 };
 
 struct EcObj : object { EcObj(long h) { m_handle = (void*)h; } };
+static inline object EcMe() { return EcObj(SCR_ObjMe_C()); }
 static inline long VCallL(void* p, unsigned long off) {
     return ((long (*)(void*))((*(void***)((char*)p + 4))[off / 4]))(p);
 }
@@ -780,6 +781,7 @@ static inline void VCallVL(void* p, unsigned long off, long a) {
     ((void (*)(void*, long))((*(void***)((char*)p + 4))[off / 4]))(p, a);
 }
 
+static inline void ZdeMinMax(ZDE* z, const vector& mn, const vector& mx) { ZDE_SetMinMax_C(z, (MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&mx); }
 static inline long& WI(void* b, unsigned long off) { return *(long*)((char*)b + off); }
 static inline float& WF(void* b, unsigned long off) { return *(float*)((char*)b + off); }
 
@@ -988,150 +990,109 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_GoalUpdate() {
 }
 
 // Enemy_InitDroneSpawners__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 97% register allocation of this/loop counters
 void RS2_EnemyEnforcerCommander_libs::Enemy_InitDroneSpawners() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
-    long o4 = 0;
-    long o20 = 0;
-    while (i < 2) {
-        long obj = (*(long*)((char*)m_vars + o4 + 0x2c24));
+    for (long i = 0; i < 2; i++) {
+        long obj = (*(long*)((char*)m_vars + i * 4 + 0x2c24));
         if (obj != 0) {
             OBJ_HieSetFather_C((OBJ*)obj, (OBJ*)SCR_ObjMe_C());
             MTH_tt_Matrix44 mat;
             OBJ_RotationGetM44_C(m_obj, &mat);
-            OBJ_RotationSetM44_C((OBJ*)(*(long*)((char*)m_vars + o4 + 0x2c24)), &mat);
+            OBJ_RotationSetM44_C((OBJ*)(*(long*)((char*)m_vars + i * 4 + 0x2c24)), &mat);
             MTH_tt_Vector3 pos;
             OBJ_PosGet_C(m_obj, &pos);
-            OBJ_PosSet_C((OBJ*)(*(long*)((char*)m_vars + o4 + 0x2c24)), &pos);
-            OBJ_ControlApplySet_C((OBJ*)(*(long*)((char*)m_vars + o4 + 0x2c24)), 1);
-            MDF_Reinit_C((MDF*)(*(long*)((char*)m_vars + o4 + 0x2c2c)));
-            (*(long*)((char*)m_vars + o20 + 0x2c3c)) = 0;
+            OBJ_PosSet_C((OBJ*)(*(long*)((char*)m_vars + i * 4 + 0x2c24)), &pos);
+            OBJ_ControlApplySet_C((OBJ*)(*(long*)((char*)m_vars + i * 4 + 0x2c24)), 1);
+            MDF_Reinit_C((MDF*)(*(long*)((char*)m_vars + i * 4 + 0x2c2c)));
+            (*(long*)((char*)m_vars + i * 0x14 + 0x2c3c)) = 0;
         }
-        i++;
-        o20 += 0x14;
-        o4 += 4;
     }
 }
 
 // Enemy_ResetDrones__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 97% vector temp stack order and register allocation
 long RS2_EnemyEnforcerCommander_libs::Enemy_ResetDrones() {
     SCR2CPP_Context ctx(m_scr);
     WI(m_vars, 0x2c84) = 0;
-    long i = 0;
-    long o4 = 0;
-    long o20 = 0;
-    while (i < 2) {
-        Geea_Spawner_libs* sp = (Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o4 + 0x2c2c)));
+    for (long i = 0; i < 2; i++) {
+        Geea_Spawner_libs* sp = (Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + i * 4 + 0x2c2c)));
         if (sp->Geea_Spawner_GetNbSpawnedElement() > 0) {
-            ZDE* zde = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o4 + 0x2c2c))))->GEEA_Spawner_GetZDE();
+            ZDE* zde = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + i * 4 + 0x2c2c))))->GEEA_Spawner_GetZDE();
             if (zde != 0) {
-                vector mx(1.5f, 1.5f, 3.0f);
-                vector mn(-1.5f, -1.5f, 0.0f);
-                ZDE_SetMinMax_C(zde, &mn, &mx);
+                ZdeMinMax(zde, vector(-1.5f, -1.5f, 0.0f), vector(1.5f, 1.5f, 3.0f));
             }
-            (*(long*)((char*)m_vars + o20 + 0x2c3c)) = (long)((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o4 + 0x2c2c))))->Geea_Spawner_GetSpawnedElement(0).m_handle;
-            OBJ* o = OBJ_MDFGet_C((OBJ*)(*(long*)((char*)m_vars + o20 + 0x2c3c)), 0, 0);
-            (*(long*)((char*)m_vars + o20 + 0x2c38)) = (long)o;
-            ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o20 + 0x2c38))))->GEEA_Mover_Function_SetSpeed(6.0f);
-            (*(long*)((char*)m_vars + o20 + 0x2c34)) = 0;
-            (*(long*)((char*)m_vars + o20 + 0x2c40)) = 0;
-            (*(long*)((char*)m_vars + o20 + 0x2c44)) = 0;
-            (*(long*)((char*)m_vars + o4 + 0x2c6c)) = -1;
-            (*(long*)((char*)m_vars + o4 + 0x2c74)) = -1;
+            (*(long*)((char*)m_vars + i * 0x14 + 0x2c3c)) = (long)((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + i * 4 + 0x2c2c))))->Geea_Spawner_GetSpawnedElement(0).m_handle;
+            OBJ* o = OBJ_MDFGet_C((OBJ*)(*(long*)((char*)m_vars + i * 0x14 + 0x2c3c)), 0, 0);
+            (*(long*)((char*)m_vars + i * 0x14 + 0x2c38)) = (long)o;
+            ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + i * 0x14 + 0x2c38))))->GEEA_Mover_Function_SetSpeed(6.0f);
+            (*(long*)((char*)m_vars + i * 0x14 + 0x2c34)) = 0;
+            (*(long*)((char*)m_vars + i * 0x14 + 0x2c40)) = 0;
+            (*(long*)((char*)m_vars + i * 0x14 + 0x2c44)) = 0;
+            (*(long*)((char*)m_vars + i * 4 + 0x2c6c)) = -1;
+            (*(long*)((char*)m_vars + i * 4 + 0x2c74)) = -1;
             WI(m_vars, 0x2c84) = WI(m_vars, 0x2c84) + 1;
         }
-        i++;
-        o20 += 0x14;
-        o4 += 4;
     }
     return WI(m_vars, 0x2c84) >= 2;
 }
 
 // Enemy_ManageDrones__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 94% vector stack order (mx/mn), register allocation of zero constants
+#define V20(o) (*(long*)((char*)m_vars + i * 0x14 + (o)))
+#define V4(o) (*(long*)((char*)m_vars + i * 4 + (o)))
 void RS2_EnemyEnforcerCommander_libs::Enemy_ManageDrones() {
     SCR2CPP_Context ctx(m_scr);
     if (WI(m_vars, 0x2c84) > 0) {
-        long i = 0;
-        long o20 = 0;
-        long o4 = 0;
-        long z22 = 0;
-        long z23 = 0;
-        long z24 = 0;
-        long z18 = 0;
-        long z19 = 0;
-        long z20 = 0;
-        long m1 = -1;
-        long c4 = 4;
-        while (i < 2) {
-            if (WI(m_vars, o20 + 0x2c3c) != 0) {
-                if (WI(m_vars, o20 + 0x2c34) != 4) {
-                    float f = VCallF(SCR_go_GetNativeObject((SCR*)WI(m_vars, o20 + 0x2c38)), 0x28);
-                    if (!(f <= 0.0f)) goto STATE_B;
-                    if (WI(m_vars, o20 + 0x2c34) == 2) {
-                        OBJ* ob = OBJ_MDFGet_C((OBJ*)WI(m_vars, o20 + 0x2c40), 0, 0);
+        long r16;
+        long i;
+        for (i = 0; i < 2; i++) {
+            if (V20(0x2c3c) != 0) {
+                if (V20(0x2c34) != 4 && ((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)V20(0x2c38)))->Actor_GetHealth() <= 0.0f) {
+                    if (V20(0x2c34) == 2) {
+                        OBJ* ob = OBJ_MDFGet_C((OBJ*)V20(0x2c40), 0, 0);
                         if (ob != 0) {
                             ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)ob))->Enemy_AuthorizeHeal(0);
                         }
                     }
-                    if (WI(m_vars, o4 + 0x2c6c) != -1) {
-                        EcObj me(SCR_ObjMe_C());
-                        RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                        mgr->SfxManager_Fx_SetId_StopThenFree(me, WI(m_vars, o4 + 0x2c6c));
-                        WI(m_vars, o4 + 0x2c6c) = m1;
+                    if (V4(0x2c6c) != -1) {
+                        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(EcMe(), V4(0x2c6c));
+                        V4(0x2c6c) = -1;
                     }
-                    if (WI(m_vars, o4 + 0x2c74) != -1) {
-                        EcObj me(SCR_ObjMe_C());
-                        RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                        mgr->SfxManager_Fx_SetId_StopThenFree(me, WI(m_vars, o4 + 0x2c74));
-                        WI(m_vars, o4 + 0x2c74) = m1;
+                    if (V4(0x2c74) != -1) {
+                        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(EcMe(), V4(0x2c74));
+                        V4(0x2c74) = -1;
                     }
-                    WI(m_vars, o20 + 0x2c3c) = z18;
-                    WI(m_vars, o20 + 0x2c40) = z19;
-                    WI(m_vars, o20 + 0x2c44) = z20;
-                    WI(m_vars, o20 + 0x2c34) = c4;
+                    V20(0x2c3c) = 0;
+                    V20(0x2c40) = 0;
+                    V20(0x2c44) = 0;
+                    V20(0x2c34) = 4;
                     WI(m_vars, 0x2c84) = WI(m_vars, 0x2c84) - 1;
-                    goto STATE_END;
-                }
-            }
-            goto STATE_END;
-STATE_B:
-            {
-                long st = WI(m_vars, o20 + 0x2c34);
-                switch (st) {
-                case 1: {
-                    OBJ_MDFGet_C((OBJ*)WI(m_vars, o20 + 0x2c40), 0, 0);
-                    WI(m_vars, o20 + 0x2c40) = z22;
-                    WI(m_vars, o20 + 0x2c44) = z23;
-                    WI(m_vars, o20 + 0x2c34) = z24;
-                    ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)WI(m_vars, o20 + 0x2c38)))->GEEA_Mover_Function_SetSpeed(6.0f);
-                    long r16 = WI(m_vars, o4 + 0x2c24);
-                    OBJ_HieSetFather_C((OBJ*)r16, (OBJ*)SCR_ObjMe_C());
-                    MTH_tt_Matrix44 mat;
-                    OBJ_RotationGetM44_C(m_obj, &mat);
-                    OBJ_RotationSetM44_C((OBJ*)WI(m_vars, o4 + 0x2c24), &mat);
-                    MTH_tt_Vector3 pos;
-                    OBJ_PosGet_C(m_obj, &pos);
-                    OBJ_PosSet_C((OBJ*)WI(m_vars, o4 + 0x2c24), &pos);
-                    ZDE* zde = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)WI(m_vars, o4 + 0x2c2c)))->GEEA_Spawner_GetZDE();
-                    if (zde != 0) {
-                        vector mx(1.5f, 1.5f, 3.0f);
-                        vector mn(-1.5f, -1.5f, 0.0f);
-                        ZDE_SetMinMax_C(zde, &mn, &mx);
+                } else {
+                    switch (V20(0x2c34)) {
+                    case 1: {
+                        OBJ_MDFGet_C((OBJ*)V20(0x2c40), 0, 0);
+                        V20(0x2c40) = 0;
+                        V20(0x2c44) = 0;
+                        V20(0x2c34) = 0;
+                        ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)V20(0x2c38)))->GEEA_Mover_Function_SetSpeed(6.0f);
+                        r16 = V4(0x2c24);
+                        OBJ_HieSetFather_C((OBJ*)r16, (OBJ*)SCR_ObjMe_C());
+                        MTH_tt_Matrix44 mat;
+                        OBJ_RotationGetM44_C(m_obj, &mat);
+                        OBJ_RotationSetM44_C((OBJ*)V4(0x2c24), &mat);
+                        MTH_tt_Vector3 pos;
+                        OBJ_PosGet_C(m_obj, &pos);
+                        OBJ_PosSet_C((OBJ*)V4(0x2c24), &pos);
+                        ZDE* zde = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)V4(0x2c2c)))->GEEA_Spawner_GetZDE();
+                        if (zde != 0) {
+                            ZdeMinMax(zde, vector(-1.5f, -1.5f, 0.0f), vector(1.5f, 1.5f, 3.0f));
+                        }
+                        break;
                     }
-                    goto STATE_END;
-                }
-                case 2:
-                    OBJ_MDFGet_C((OBJ*)WI(m_vars, o20 + 0x2c40), 0, 0);
-                    break;
+                    case 2:
+                        OBJ_MDFGet_C((OBJ*)V20(0x2c40), 0, 0);
+                        break;
+                    }
                 }
             }
-STATE_END:
-            i++;
-            o20 += 0x14;
-            o4 += 4;
         }
     }
     WI(m_vars, 0x2c80) = WI(m_vars, 0x2c84) > 0;
@@ -1147,6 +1108,8 @@ STATE_END:
         }
     }
 }
+#undef V20
+#undef V4
 
 // Enemy_IsInHealingMode__31RS2_EnemyEnforcerCommander_libsFv
 long RS2_EnemyEnforcerCommander_libs::Enemy_IsInHealingMode() {

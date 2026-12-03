@@ -65,6 +65,16 @@ void OBJ_ControlRenderSet_C(OBJ* obj, long v);
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
 void OBJ_ScaleSet_C(OBJ* obj, float x, float y, float z);
 
+#define SWF(p, off) (*(float*)((char*)(p) + (off)))
+#define SWL(p, off) (*(long*)((char*)(p) + (off)))
+#define SWP(p, off) (*(void**)((char*)(p) + (off)))
+class RS2_Shockwave_NatIface : public SCR2CPP_BaseModel {
+public:
+    virtual void NatIface_Slot7();
+    virtual void NatIface_Slot8();
+    virtual long NatIface_Slot9();
+};
+
 // _tck_Fade__13RS2_ShockwaveFv
 long RS2_Shockwave::_tck_Fade() {
     float dt = TIME_GetDT_C();
@@ -86,147 +96,102 @@ long RS2_Shockwave::_tck_Fade() {
     return 2;
 }
 
-// NONMATCHING: 92.0% register allocation of lb/arr and the r24/r25 modifier results differ (copy-ctor temp kept by pointer)
 // _tck_Loop__13RS2_ShockwaveFv
 long RS2_Shockwave::_tck_Loop() {
     unsigned long* lb = lbl_1_bss_370;
-    unsigned long arr[20];
     float dt = TIME_GetDT_C();
-    *(float*)((char*)m_initVars + 0x18) = *(float*)((char*)m_initVars + 0x18) + dt;
+    SWF(m_initVars, 0x18) = SWF(m_initVars, 0x18) + dt;
     char* iv = (char*)m_initVars;
     if (*(float*)(iv + 0x18) >= *(float*)(iv + 0x10)) {
-        float dt2 = TIME_GetDT_C();
-        if (*(float*)(iv + 0x18) == *(float*)(iv + 0x10) + dt2) {
+        if (*(float*)(iv + 0x18) == *(float*)(iv + 0x10) + TIME_GetDT_C()) {
             Shockwave_End();
-            if (*(long*)((char*)m_initVars + 0xC) == 0) {
+            if (SWL(m_initVars, 0xC) == 0) {
                 SCR_TrackCurChange_C((SCR_tt_Function_*)lb[1]);
             } else {
                 MDF_ControlApplySet_C((MDF*)m_scr, 0);
             }
         }
-        *(float*)((char*)m_initVars + 0x18) = *(float*)((char*)m_initVars + 0x10);
+        SWF(m_initVars, 0x18) = SWF(m_initVars, 0x10);
     }
-    {
-        unsigned long* zp = arr;
-        unsigned long* ze = arr + 20;
-        do {
-            *zp = 0;
-            zp++;
-        } while (zp < ze);
-    }
-    void* mdf = (void*)OBJ_MDFGet_C(m_obj, 0x13, 0);
-    long cnt = 0;
-    if (mdf != 0) {
-        cnt = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)arr, 0x14, 1);
-    }
-    long count = MTH_IntMin_C(cnt, 0x14);
-    long i = 0;
-    for (i = 0; i < count; i++) {
-        object a = *(object*)&arr[i];
-        if (!Shockwave_CheckPosNPC(a)) {
+    object arr[20];
+    void* zde = OBJ_MDFGet_C(m_obj, 0x13, 0);
+    long cnt = (zde != 0) ? ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)zde, (OBJ**)arr, 0x14, 1) : 0;
+    long n = MTH_IntMin_C(cnt, 0x14);
+    for (long i = 0; i < n; i++) {
+        if (Shockwave_CheckPosNPC(arr[i]) == 0) {
             continue;
         }
-        object mo = *(object*)&m_obj;
-        object v = *(object*)&arr[i];
-        SCR* r24 = OBJ_GetModifier(m_scr, mo, v, lb[2]);
-        if (r24 != 0) {
-            if (*(unsigned long*)((char*)m_initVars + 0xE8) == arr[i]) {
+        SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, arr[i], lb[2]);
+        if (mod != 0) {
+            if (SWP(m_initVars, 0xE8) == arr[i].m_handle) {
                 continue;
             }
-            object b = *(object*)&arr[i];
-            if (!Shockwave_CheckNewNPC(b)) {
+            if (Shockwave_CheckNewNPC(arr[i]) == 0) {
                 continue;
             }
-            void* nat = SCR_go_GetNativeObject(r24);
-            if (((long (*)(void*))((void**)(*(char**)((char*)nat + 4)))[9])(nat) != 0) {
+            if (((RS2_Shockwave_NatIface*)SCR_go_GetNativeObject(mod))->NatIface_Slot9() != 0) {
                 continue;
             }
-            object c = *(object*)&arr[i];
-            Shockwave_RegisterNPC(c);
-            S_DamageContext* dmgp = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
-            void* nat2 = SCR_go_GetNativeObject(r24);
-            void* x = ((void* (*)(void*))((void**)(*(char**)((char*)nat2 + 4)))[2])(nat2);
-            ((void (*)(void*, void*))((void**)(*(char**)((char*)x + 4)))[3])(x, dmgp);
-            *(unsigned long*)((char*)m_initVars + 0xE0) = arr[i];
+            Shockwave_RegisterNPC(arr[i]);
+            ((RS2_Shockwave_NatIface*)SCR_go_GetNativeObject(mod))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44)));
+            SWP(m_initVars, 0xE0) = arr[i].m_handle;
             Shockwave_PlayHit();
-            continue;
+        } else {
+            SCR* mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, arr[i], lb[0]);
+            if (mod2 != 0) {
+                ((RS2_Shockwave_NatIface*)SCR_go_GetNativeObject(mod2))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44)));
+                continue;
+            }
+            SCR* mod3 = OBJ_GetModifier(m_scr, *(object*)&m_obj, arr[i], lb[3]);
+            if (mod3 != 0) {
+                ((RS2_Shockwave_NatIface*)SCR_go_GetNativeObject(mod3))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44)));
+            }
         }
-        object mo2 = *(object*)&m_obj;
-        object v2 = *(object*)&arr[i];
-        r24 = OBJ_GetModifier(m_scr, mo2, v2, lb[0]);
-        if (r24 != 0) {
-            S_DamageContext* dmgp2 = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
-            void* nat3 = SCR_go_GetNativeObject(r24);
-            void* x3 = ((void* (*)(void*))((void**)(*(char**)((char*)nat3 + 4)))[2])(nat3);
-            ((void (*)(void*, void*))((void**)(*(char**)((char*)x3 + 4)))[3])(x3, dmgp2);
-            continue;
-        }
-        object mo3 = *(object*)&m_obj;
-        object v3 = *(object*)&arr[i];
-        r24 = OBJ_GetModifier(m_scr, mo3, v3, lb[3]);
-        if (r24 == 0) {
-            continue;
-        }
-        S_DamageContext* dmgp3 = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
-        void* nat4 = SCR_go_GetNativeObject(r24);
-        void* x4 = ((void* (*)(void*))((void**)(*(char**)((char*)nat4 + 4)))[2])(nat4);
-        ((void (*)(void*, void*))((void**)(*(char**)((char*)x4 + 4)))[3])(x4, dmgp3);
     }
-    void* mdf2 = OBJ_MDFGet_C(m_obj, 0x13, 1);
-    long cnt2 = 0;
-    if (mdf2 != 0) {
-        cnt2 = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf2, (OBJ**)arr, 0x14, 1);
+    void* zde2 = OBJ_MDFGet_C(m_obj, 0x13, 1);
+    long cnt2 = (zde2 != 0) ? ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)zde2, (OBJ**)arr, 0x14, 1) : 0;
+    long n2 = MTH_IntMin_C(cnt2, 0x14);
+    for (long j = 0; j < n2; j++) {
+        if (Shockwave_CheckPosNPC(arr[j]) == 0) {
+            continue;
+        }
+        SCR* mod4 = OBJ_GetModifier(m_scr, *(object*)&m_obj, arr[j], lb[4]);
+        if (mod4 != 0) {
+            if (Shockwave_CheckNewNPC(arr[j]) == 0) {
+                continue;
+            }
+            Shockwave_RegisterNPC(arr[j]);
+            ((RS2_Shockwave_NatIface*)SCR_go_GetNativeObject(mod4))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44)));
+            SWP(m_initVars, 0xE0) = arr[j].m_handle;
+            Shockwave_PlayHit();
+        }
     }
-    long count2 = MTH_IntMin_C(cnt2, 0x14);
-    for (i = 0; i < count2; i++) {
-        object a2 = *(object*)&arr[i];
-        if (!Shockwave_CheckPosNPC(a2)) {
-            continue;
-        }
-        object mo4 = *(object*)&m_obj;
-        object v4 = *(object*)&arr[i];
-        SCR* r24b = OBJ_GetModifier(m_scr, mo4, v4, lb[4]);
-        if (r24b == 0) {
-            continue;
-        }
-        object b2 = *(object*)&arr[i];
-        if (!Shockwave_CheckNewNPC(b2)) {
-            continue;
-        }
-        object c2 = *(object*)&arr[i];
-        Shockwave_RegisterNPC(c2);
-        S_DamageContext* dmgp4 = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
-        void* nat5 = SCR_go_GetNativeObject(r24b);
-        void* x5 = ((void* (*)(void*))((void**)(*(char**)((char*)nat5 + 4)))[2])(nat5);
-        ((void (*)(void*, void*))((void**)(*(char**)((char*)x5 + 4)))[3])(x5, dmgp4);
-        *(unsigned long*)((char*)m_initVars + 0xE0) = arr[i];
-        Shockwave_PlayHit();
-    }
-    if (DYN_HasWallReport_C(*(DYN**)((char*)m_initVars + 0xEC))) {
-        {
-            void* rep = DYN_ReportGetI_C(*(DYN**)((char*)m_initVars + 0xEC), 0, 1, 0xCE);
-            OBJ* own = MDF_OwnerGet_C((MDF*)rep);
-            SCR* r24c = (SCR*)OBJ_MDFGet_C(own, 0, 0);
-            if (r24c == 0) {
-                *(long*)((char*)m_initVars + 0xD8) = 1;
+    if (DYN_HasWallReport_C((DYN*)SWP(m_initVars, 0xEC)) != 0) {
+        MDF* rep = (MDF*)DYN_ReportGetI_C((DYN*)SWP(m_initVars, 0xEC), 0, 1, 0xCE);
+        if (rep != 0) {
+            SCR* own = (SCR*)OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
+            if (own == 0) {
+                SWL(m_initVars, 0xD8) = 1;
                 Shockwave_PlayHit();
-            } else if (!SCR_IsModel_C(r24c, lb[0])) {
-                if (!SCR_IsModel_C(r24c, lb[5])) {
-                    *(long*)((char*)m_initVars + 0xD8) = 1;
-                    Shockwave_PlayHit();
+            } else {
+                if (SCR_IsModel_C(own, lb[0]) == 0) {
+                    if (SCR_IsModel_C(own, lb[5]) == 0) {
+                        SWL(m_initVars, 0xD8) = 1;
+                        Shockwave_PlayHit();
+                    }
                 }
             }
         }
     }
-    if (DYN_HasGroundReport_C(*(DYN**)((char*)m_initVars + 0xEC))) {
-        if (DYN_ReportGetI_C(*(DYN**)((char*)m_initVars + 0xEC), 0, 2, 0xCE)) {
-            *(long*)((char*)m_initVars + 0xD8) = 1;
+    if (DYN_HasGroundReport_C((DYN*)SWP(m_initVars, 0xEC)) != 0) {
+        if (DYN_ReportGetI_C((DYN*)SWP(m_initVars, 0xEC), 0, 2, 0xCE) != 0) {
+            SWL(m_initVars, 0xD8) = 1;
             Shockwave_PlayHit();
         }
     }
-    if (*(long*)((char*)m_initVars + 0xD8) != 0) {
+    if (SWL(m_initVars, 0xD8) != 0) {
         Shockwave_End();
-        if (*(long*)((char*)m_initVars + 0xC) == 0) {
+        if (SWL(m_initVars, 0xC) == 0) {
             SCR_TrackCurChange_C((SCR_tt_Function_*)lb[1]);
         } else {
             MDF_ControlApplySet_C((MDF*)m_scr, 0);
@@ -260,7 +225,6 @@ RS2_Shockwave::~RS2_Shockwave() {}
 // Create__13RS2_ShockwaveFP3SCR
 RS2_Shockwave* RS2_Shockwave::Create(SCR* scr) { return new RS2_Shockwave(scr); }
 
-// NONMATCHING: 72% the lbl_1_bss_370 base is recomputed instead of kept in r30 across the base StaticInit call
 // StaticInit__13RS2_ShockwaveFv
 #pragma push
 #pragma opt_propagation off

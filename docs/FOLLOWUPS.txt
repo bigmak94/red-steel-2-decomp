@@ -35,3 +35,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Missing large functions (no source yet), haiku could not finish: build/tmp/lead/missing_C2.txt (12) + group A/B results pending.
 - Logic changes following the binary (review): P0329 Universe_ReloadNeeded (== || == ids), TTest_ActorPlayedPivotInBV
   (!= MainActor), P0265 PowerSlash Action_GetNextState (!=3 nested in !=6), P0274 SpawnPickUp (d vs a handle).
+- Logic review: P0316 DoorDevice_CheckPlayerPresence notify condition flipped to (DDVL(0x4c) != 0) following the binary.
+- Possible inliner-threshold difference vs the original build: original inlines small 3-float vector helpers
+  (neg/sub/fill) that our flags keep out-of-line; `#pragma inlineforsize off` inlines them but also inlines
+  `vector::vector(fff)` (target calls it). Check -inline / -opt size settings per TU (P0013 Weapon loop 99.3%).

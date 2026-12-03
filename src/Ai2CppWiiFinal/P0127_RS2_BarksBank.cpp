@@ -56,7 +56,6 @@ public:
     static long TRACK_BarksBank_Track_Init(void* self, unsigned long);
 };
 
-// NONMATCHING: 98% original frame is 0x80 (ours 0x30), mdf/loop regs differ
 // Track_Init: stores the 3.0f defaults, creates the OnDestroy signal, registers the bank
 long RS2_BarksBank::_BarksBank_Track_Init() {
     *(float*)((char*)m_vars + 0x1bc) = 3.0f;
@@ -120,14 +119,12 @@ long RS2_BarksBank::_BarksBank_Track_Init() {
         DBG_TraceString_C(m_scr, 0, "Barks bank too large. Barks bank cannot contain more than 118 barks");
     }
     *(long*)((char*)m_vars + 0x2b4) = MTH_IntMin_C(*(long*)((char*)m_vars + 0x2b4), 0x32);
-    long zero = 0;
-    long one = 1;
-    for (long off = 0, i = 0; i < *(long*)((char*)m_vars + 0x2b4); i++, off += 4) {
+    for (long i = 0; i < *(long*)((char*)m_vars + 0x2b4); i++) {
         if (SND_IsValidIndex_C(*(SNK**)m_vars, i)) {
-            *(long*)((char*)m_vars + off + 4) = one;
+            *(long*)((char*)m_vars + i * 4 + 4) = 1;
             *(long*)((char*)m_vars + 0x2b0) = *(long*)((char*)m_vars + 0x2b0) + 1;
         } else {
-            *(long*)((char*)m_vars + off + 4) = zero;
+            *(long*)((char*)m_vars + i * 4 + 4) = 0;
         }
     }
     SCR_TrackCurStop_C();

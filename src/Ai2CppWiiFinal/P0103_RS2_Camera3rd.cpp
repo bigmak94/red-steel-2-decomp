@@ -80,27 +80,28 @@ public:
     void Init(SCR* scr);
 };
 
-// NONMATCHING: 99.6% stack slot order of the by-value vector temp in the vAvgInit call
+inline vector C3_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector C3_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector C3_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline float C3_AngUp(MTH_tt_Vector3* b, OBJ* o) {
+    vector p = C3_BankOf(o);
+    MTH_tt_Vector3 a;
+    a.x = 0.0f;
+    a.y = 1.0f;
+    a.z = 0.0f;
+    return MTH_VecAngle_C(&a, b, &p);
+}
+inline void C3_Rot(const vector& a, float f, const vector& b, MTH_tt_Vector3* out) { MTH_VecRotate_C((MTH_tt_Vector3*)&a, f, (MTH_tt_Vector3*)&b, out); }
+
+#pragma push
+#pragma always_inline on
 long RS2_Camera3rd::_tck_Init() {
     long r;
     MTH_tt_Vector3 p60;
-    MTH_tt_Vector3 p48;
-    MTH_tt_Vector3 p3c;
-    MTH_tt_Vector3 p30;
-    MTH_tt_Vector3 p24;
-    MTH_tt_Vector3 p18;
     if (*(void**)((char*)m_vars + 0x4c) != 0) {
-        OBJ_PosGet_C((OBJ*)*(void**)((char*)m_vars + 0x4c), &p48);
-        vAvgInit(m_scr, ObjFromPtr(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0xd4), *(vector*)&p48);
-        OBJ_BankingGet_C((OBJ*)*(void**)((char*)m_vars + 0x4c), &p30);
-        float rad = DegToRad(m_scr, ObjFromPtr(m_obj), *(float*)m_vars);
-        OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0x4c), &p3c);
-        MTH_VecRotate_C(&p3c, rad, &p30, &p60);
-        OBJ_BankingGet_C((OBJ*)*(void**)((char*)m_vars + 0x4c), &p18);
-        p24.x = 0.0f;
-        p24.y = 1.0f;
-        p24.z = 0.0f;
-        float ang = MTH_VecAngle_C(&p24, &p60, &p18);
+        vAvgInit(m_scr, ObjFromPtr(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0xd4), C3_PosOf((OBJ*)*(void**)((char*)m_vars + 0x4c)));
+        C3_Rot(C3_SightOf((OBJ*)*(void**)((char*)m_vars + 0x4c)), DegToRad(m_scr, ObjFromPtr(m_obj), *(float*)m_vars), C3_BankOf((OBJ*)*(void**)((char*)m_vars + 0x4c)), &p60);
+        float ang = C3_AngUp(&p60, (OBJ*)*(void**)((char*)m_vars + 0x4c));
         fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x114), ang);
         fAvgInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x120), 0.0f);
         CAM_ViewMatrixSet_C(*(long*)((char*)m_vars + 0x44), (OBJ*)SCR_ObjMe_C());
@@ -111,6 +112,8 @@ long RS2_Camera3rd::_tck_Init() {
     }
     return r;
 }
+
+#pragma pop
 
 long RS2_Camera3rd::_tck_Update() {
     Cam3rd_UpdateTilt();

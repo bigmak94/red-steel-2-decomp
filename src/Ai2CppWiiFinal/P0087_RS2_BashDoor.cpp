@@ -229,11 +229,14 @@ struct MDF;
 OBJ* MDF_OwnerGet_C(MDF* mdf);
 void SCR_SetMetaLabel(long);
 
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
 // ---- RS2_BashDoor ----
 
-// NONMATCHING: 98.9% vector temporaries of the SfxManager_Fx_Launch call are laid out at different stack slots
 // _BashDoor_Loop__12RS2_BashDoorFv
 long RS2_BashDoor::_BashDoor_Loop() {
+    OBJ* r29;
     if (BV(long, 0x00) == 0) goto L834;
     if (BV(long, 0xA4) != 0) {
         float dt = TIME_GetDT_C();
@@ -285,11 +288,7 @@ L1C8:
     if (((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IV(OBJ*, 0x960), 0, 0)))->Mover_IsOnLastKey() == 0) goto L458;
     if (BV(long, 0x88) != 0) goto L458;
     if (BV(long, 0x160) != 0) goto L458;
-    {
-        MTH_tt_Vector3 vf0;
-        OBJ_PosGet_C(IV(OBJ*, 0x960), &vf0);
-        BV(vector, 0x16C) = *(vector*)&vf0;
-    }
+    BV(vector, 0x16C) = PosOf(IV(OBJ*, 0x960));
     if (BashDoor_ShakeFrontDoor() != 0) goto L848;
     LoadingDoor_StopSound(1, BV(long, 0xBC));
     OBJ_PosSet_C(IV(OBJ*, 0x968), (MTH_tt_Vector3*)((char*)m_vars + 0x124));
@@ -307,10 +306,9 @@ L1C8:
     }
 L30C:
     {
-        vector vs1;
         long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
             ObjFromHandle(SCR_ObjMe_C()), 0x50003, object(), -1, *(object*)((char*)m_initVars + 0x964),
-            vector(0.0f, 0.0f, 0.0f), (OBJ_SightGet_C(IV(OBJ*, 0x964), (MTH_tt_Vector3*)&vs1), vs1), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.05f, 1.4f),
+            vector(0.0f, 0.0f, 0.0f), SightOf(IV(OBJ*, 0x964)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.05f, 1.4f),
             0, 0.0f, 1.0f, 0);
         BV(long, 0x180) = fx;
         LoadingDoor_PlaySound(0, BV(long, 0xC8));
@@ -335,13 +333,11 @@ L498:
     LoadingDoor_StopSound(0, BV(long, 0xC8));
 L4EC:
     LoadingDoor_DoComplete();
-    {
-        OBJ* r29 = OBJ_MDFGet_C(IV(OBJ*, 0x964), 0, 0);
-        if (BV(long, 0x158) != 0) goto L73C;
-        ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_SetCurve(1, 4);
-        ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_SetDuration(1, 5.0f);
-        ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_PlayNormal();
-    }
+    r29 = OBJ_MDFGet_C(IV(OBJ*, 0x964), 0, 0);
+    if (BV(long, 0x158) != 0) goto L73C;
+    ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_SetCurve(1, 4);
+    ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_SetDuration(1, 5.0f);
+    ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_PlayNormal();
     LoadingDoor_PlaySound(0, BV(long, 0xC4));
     BV(long, 0x158) = 1;
     {
@@ -352,27 +348,27 @@ L4EC:
             }
             if (BV(long, 0xE8) != 1) goto L5EC;
             if (BV(long, 0xEC) == 0) goto L5EC;
+        L5D8:
+            vx.x *= -1.0f;
         }
-    L5D8:
-        vx.x = vx.x * -1.0f;
     L5EC:
         if (BV(long, 0xB0) != -1) goto L61C;
         if (BV(long, 0xE8) != 2) goto L61C;
-        vx.x = vx.x * -1.0f;
+        vx.x *= -1.0f;
     L61C:
         ;
     {
-        vector vs2;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
+        long fx2 = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
             ObjFromHandle(SCR_ObjMe_C()), 0x50004, object(), -1, *(object*)((char*)m_initVars + 0x964),
-            vector(0.0f, 0.0f, 0.0f), (OBJ_SightGet_C(IV(OBJ*, 0x964), (MTH_tt_Vector3*)&vs2), vs2), vector(0.0f, 0.0f, 0.0f), vx,
+            vector(0.0f, 0.0f, 0.0f), SightOf(IV(OBJ*, 0x964)), vector(0.0f, 0.0f, 0.0f), vx,
             1, 0.0f, 1.0f, 0);
+        BV(long, 0x184) = fx2;
     }
     }
     goto L848;
 
 L73C:
-    if (((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IV(OBJ*, 0x964), 0, 0)))->Mover_IsOnLastKey() == 0) goto L848;
+    if (((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)r29))->Mover_IsOnLastKey() == 0) goto L848;
     BV(long, 0x160) = 1;
     BV(long, 0x88) = 0;
     BV(long, 0x158) = 0;
@@ -388,7 +384,7 @@ L7AC:
     {
         float dt = TIME_GetDT_C();
         BV(float, 0xF8) = BV(float, 0xF8) - dt;
-        if (BV(float, 0xF8) <= 0.0f) goto L848;
+        if (!(BV(float, 0xF8) <= 0.0f)) goto L848;
     }
     LoadingDoor_DoReset();
     BV(long, 0xA4) = 1;
@@ -451,7 +447,7 @@ L98C:
     return 2;
 }
 
-// NONMATCHING: 91.6% stack slots of the vector temporaries and the SCR2CPP_Context local differ
+// NONMATCHING: 99.6% only the stack slot of the inline Ingredient ctx guard (original at 0x4c, below the wrapper temps) differs
 // _LoadingDoor_Loop__12RS2_BashDoorFv
 long RS2_BashDoor::_LoadingDoor_Loop() {
     OBJ* gr29 = 0;
@@ -538,11 +534,7 @@ E44:
     if (((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IV(OBJ*, 0x960), 0, 0)))->Mover_IsOnLastKey() == 0) goto L10D4;
     if (BV(long, 0x88) != 0) goto L10D4;
     if (BV(long, 0x160) != 0) goto L10D4;
-    {
-        MTH_tt_Vector3 vf0;
-        OBJ_PosGet_C(IV(OBJ*, 0x960), &vf0);
-        BV(vector, 0x16C) = *(vector*)&vf0;
-    }
+    BV(vector, 0x16C) = PosOf(IV(OBJ*, 0x960));
     if (BashDoor_ShakeFrontDoor() != 0) goto L1878R;
     LoadingDoor_StopSound(1, BV(long, 0xBC));
     OBJ_PosSet_C(IV(OBJ*, 0x968), (MTH_tt_Vector3*)((char*)m_vars + 0x124));
@@ -559,13 +551,10 @@ E44:
     if (BV(long, 0x5C) == 0) goto L1878R;
 F88:
     {
-        vector v10c(0.0f, 0.05f, 1.4f);
-        vector v124(0.0f, 0.0f, 0.0f);
-        vector vs(0.0f, 0.0f, 0.0f);
-        OBJ_SightGet_C(IV(OBJ*, 0x964), (MTH_tt_Vector3*)&vs);
         long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
             ObjFromHandle(SCR_ObjMe_C()), 0x50003, object(), -1, *(object*)((char*)m_initVars + 0x964),
-            vector(0.0f, 0.0f, 0.0f), vs, v124, v10c, 0, 0.0f, 1.0f, 0);
+            vector(0.0f, 0.0f, 0.0f), SightOf(IV(OBJ*, 0x964)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.05f, 1.4f),
+            0, 0.0f, 1.0f, 0);
         BV(long, 0x180) = fx;
         LoadingDoor_PlaySound(0, BV(long, 0xC8));
     }
@@ -604,20 +593,18 @@ L1168:
             }
             if (BV(long, 0xE8) != 1) goto L1268;
             if (BV(long, 0xEC) == 0) goto L1268;
+        L1254:
+            v178.x *= -1.0f;
         }
-    L1254:
-        v178.x = v178.x * -1.0f;
     L1268:
         if (BV(long, 0xB0) != -1) goto L1298;
         if (BV(long, 0xE8) != 2) goto L1298;
-        v178.x = v178.x * -1.0f;
+        v178.x *= -1.0f;
     L1298:
         {
-            vector vs2(0.0f, 0.0f, 0.0f);
-            OBJ_SightGet_C(IV(OBJ*, 0x964), (MTH_tt_Vector3*)&vs2);
             long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
                 ObjFromHandle(SCR_ObjMe_C()), 0x50004, object(), -1, *(object*)((char*)m_initVars + 0x964),
-                vector(0.0f, 0.0f, 0.0f), vs2, vector(0.0f, 0.0f, 0.0f), v178,
+                vector(0.0f, 0.0f, 0.0f), SightOf(IV(OBJ*, 0x964)), vector(0.0f, 0.0f, 0.0f), v178,
                 1, 0.0f, 1.0f, 0);
             BV(long, 0x184) = fx;
         }
@@ -660,13 +647,10 @@ L1500:
     LoadingDoor_UpdateWaitDLU();
     if (BV(long, 0x180) != -1) goto L1878R;
     {
-        vector v58(0.0f, 0.05f, 1.4f);
-        vector v70(0.0f, 0.0f, 0.0f);
-        vector vs(0.0f, 0.0f, 0.0f);
-        OBJ_SightGet_C(IV(OBJ*, 0x964), (MTH_tt_Vector3*)&vs);
         long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
             ObjFromHandle(SCR_ObjMe_C()), 0x50003, object(), -1, *(object*)((char*)m_initVars + 0x964),
-            vector(0.0f, 0.0f, 0.0f), vs, v70, v58, 0, 0.0f, 1.0f, 0);
+            vector(0.0f, 0.0f, 0.0f), SightOf(IV(OBJ*, 0x964)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.05f, 1.4f),
+            0, 0.0f, 1.0f, 0);
         BV(long, 0x180) = fx;
         LoadingDoor_PlaySound(0, BV(long, 0xC8));
     }

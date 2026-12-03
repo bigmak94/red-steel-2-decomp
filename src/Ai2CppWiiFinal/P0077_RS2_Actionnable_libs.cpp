@@ -10,7 +10,6 @@ struct MDF;
 struct VIS;
 struct SKL;
 struct SCR_tt_Trigger_;
-class Unk34Like : public virtual SCR2CPP_Root { public: virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void Unk34_f4(object o); };
 void Debug_TraceString(SCR* scr, object o, char* s);
 void Debug_TraceObj(SCR* scr, object a, object b);
 void Debug_TraceEOL(SCR* scr, object o);
@@ -79,6 +78,10 @@ long ACT_CurFinished_C(ACT* a);
 
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {
 public:
+    void* m_vars;   // 0xC
+    void* m_initVars;   // 0x10
+    void* m_staticVars;   // 0x14
+    char m_pad18[0xC];
     // members: (unknown) - own fields go here
     RS2_Actor_libs(SCR* scr);
     virtual ~RS2_Actor_libs();
@@ -119,6 +122,9 @@ public:
 
 class RS2_Actor : public RS2_Actor_libs {
 public:
+    void* m_vars;   // 0x24
+    void* m_initVars;   // 0x28
+    void* m_staticVars;   // 0x2C
     // members: (unknown) - own fields go here
     RS2_Actor(SCR* scr);
     virtual Damage_LIB* Cast_Damage_LIB();
@@ -133,6 +139,10 @@ public:
 
 class RS2_Actionnable_libs : public RS2_Actor, public virtual Message_LIB, public virtual CheckPoint_LIB {
 public:
+    void* m_vars;   // 0x38
+    void* m_initVars;   // 0x3C
+    void* m_staticVars;   // 0x40
+    char m_pad44[0x18];
     RS2_Actionnable_libs(SCR* scr);
     virtual ~RS2_Actionnable_libs();
     virtual void Actor_TakeDamage(S_DamageContext);
@@ -404,7 +414,6 @@ long RS2_Actionnable_libs::Actionnable_SaveFinished() {
     return r;
 }
 
-// NONMATCHING: 99.0% float constant and string literal register assignment differs
 void RS2_Actionnable_libs::Actionnable_DoTheSwitch() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x3C), 0x9DC) != 0) {
@@ -419,7 +428,8 @@ void RS2_Actionnable_libs::Actionnable_DoTheSwitch() {
     Actionnable_SetGoodVisual();
     if ((unsigned long)(FLD(long, FLD(void*, this, 0x3C), 0x28) - 3) <= 9) {
         vector v(0.3f, 0.5f, 0.0f);
-        long d = STR_Display_W_C((unsigned short*)L"YOU_SUCCESSFULLY_USED_KEY_", &v, 1.0f);
+        float one = 1.0f;
+        long d = STR_Display_W_C((unsigned short*)L"YOU_SUCCESSFULLY_USED_KEY_", &v, one);
         STR_InsInt_C(d, 0x1B, FLD(long, FLD(void*, this, 0x3C), 0x28) - 2);
     }
     if (FLD(void*, FLD(void*, this, 0x3C), 0xA14) != 0) {
@@ -436,7 +446,6 @@ void RS2_Actionnable_libs::Actionnable_DoCheckpoint() {
     }
 }
 
-// NONMATCHING: 99.8% MDF argument base reloaded into r4 instead of r3
 void RS2_Actionnable_libs::Actionnable_Activate(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x3C), 0x18) != 0 && a != 0 && FLD(long, FLD(void*, this, 0x3C), 0x24) == 0) {
@@ -451,30 +460,28 @@ void RS2_Actionnable_libs::Actionnable_Activate(long a) {
             Actionnable_DoTheSwitch();
         }
     }
-    if (FLD(long, FLD(void*, this, 0x3C), 0x9E0) == 0 || FLD(long, FLD(void*, this, 0x3C), 0x30) != 0) {
-        if (FLD(long, FLD(void*, this, 0x38), 0) == 0) {
-            return;
+    if ((FLD(long, FLD(void*, this, 0x3C), 0x9E0) != 0 && FLD(long, FLD(void*, this, 0x3C), 0x30) == 0) || FLD(long, FLD(void*, this, 0x38), 0) == 0) {
+        return;
+    }
+    FLD(long, FLD(void*, this, 0x3C), 0x9E0) = 1;
+    if (FLD(void*, FLD(void*, this, 0x3C), 0xA10) != 0) {
+        MDF_ControlApplySet_C((MDF*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), 1);
+        if (FLD(void*, FLD(void*, this, 0x3C), 0xA14) != 0) {
+            SND_Play_C((SNK*)FLD(void*, FLD(void*, this, 0x3C), 0xA14), 0, (OBJ*)SCR_ObjMe_C(), 0);
         }
-        {
-            FLD(long, FLD(void*, this, 0x3C), 0x9E0) = 1;
-            MDF_ControlApplySet_C((MDF*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), FLD(void*, FLD(void*, this, 0x3C), 0xA10) != 0 ? 1 : (long)FLD(void*, this, 0x3C));
-            if (FLD(void*, FLD(void*, this, 0x3C), 0xA14) != 0) {
-                SND_Play_C((SNK*)FLD(void*, FLD(void*, this, 0x3C), 0xA14), 0, (OBJ*)SCR_ObjMe_C(), 0);
-            }
-            if (FLD(long, FLD(void*, this, 0x3C), 0x9DC) != 0) {
-                if (FLD(long, FLD(void*, this, 0x3C), 0x28) == 0xF) {
-                    MATANIM_SUBTEX_SetInt_C(FLD(long, FLD(void*, this, 0x38), 0xC), 0, 1, 0x1A, 1);
-                } else {
-                    ACT_CurSet_C((ACT*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), 3, 1);
-                }
+        if (FLD(long, FLD(void*, this, 0x3C), 0x9DC) != 0) {
+            if (FLD(long, FLD(void*, this, 0x3C), 0x28) == 0xF) {
+                MATANIM_SUBTEX_SetInt_C(FLD(long, FLD(void*, this, 0x38), 0xC), 0, 1, 0x1A, 1);
             } else {
-                if (FLD(long, FLD(void*, this, 0x3C), 0x28) != 0xF) {
-                    ACT_CurSet_C((ACT*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), 1, 1);
-                }
-                if (FLD(long, FLD(void*, this, 0x3C), 0x28) == 0xF || FLD(long, FLD(void*, this, 0x3C), 0x28) == 2 || FLD(long, FLD(void*, this, 0x3C), 0x28) == 0) {
-                    if (FLD(long, FLD(void*, this, 0x38), 0xC) != -1) {
-                        MATANIM_SUBTEX_SetInt_C(FLD(long, FLD(void*, this, 0x38), 0xC), 0, 1, 0x1A, 0);
-                    }
+                ACT_CurSet_C((ACT*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), 3, 1);
+            }
+        } else {
+            if (FLD(long, FLD(void*, this, 0x3C), 0x28) != 0xF) {
+                ACT_CurSet_C((ACT*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), 1, 1);
+            }
+            if (FLD(long, FLD(void*, this, 0x3C), 0x28) == 0xF || FLD(long, FLD(void*, this, 0x3C), 0x28) == 2 || FLD(long, FLD(void*, this, 0x3C), 0x28) == 0) {
+                if (FLD(long, FLD(void*, this, 0x38), 0xC) != -1) {
+                    MATANIM_SUBTEX_SetInt_C(FLD(long, FLD(void*, this, 0x38), 0xC), 0, 1, 0x1A, 0);
                 }
             }
         }
@@ -883,7 +890,6 @@ long RS2_Actionnable_libs::Actionnable_Sfx_Deactive_CB(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 99.3% signal local stack layout differs
 long RS2_Actionnable_libs::Actionnable_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context g(m_scr);
     if (FLD(long, FLD(void*, this, 0x38), 0x4) != 0) {
@@ -897,7 +903,6 @@ long RS2_Actionnable_libs::Actionnable_LastInit(ViD_tt_Stock_& stk) {
     return 1;
 }
 
-// NONMATCHING: 98.7% branch layout around SetGoodVisual and who-pointer register differ
 long RS2_Actionnable_libs::Actionnable_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context g(m_scr);
     FLD(void*, FLD(void*, this, 0x3C), 0x9D4) = OBJ_MDFGet_C(m_obj, 0x13, 0);
@@ -910,7 +915,7 @@ long RS2_Actionnable_libs::Actionnable_FirstInit(ViD_tt_Stock_& stk) {
             MDF_IDSet_C((MDF*)mdf, 0x17);
         } else {
             for (long i = 0; i < 0x32; i++) {
-                Debug_TraceString(m_scr, ObjFromPtr(m_obj), (char*)"/*\\ ALERTE LD /*\\  Switch/Actionnable : Is damage activable, but no Colmap detected on ");
+                Debug_TraceString(m_scr, ObjFromPtr(m_obj), (char*)"/*\\\\ ALERTE LD /*\\\\  Switch/Actionnable : Is damage activable, but no Colmap detected on ");
                 Debug_TraceObj(m_scr, ObjFromPtr(m_obj), ObjFromPtr((void*)SCR_ObjMe_C()));
                 Debug_TraceEOL(m_scr, ObjFromPtr(m_obj));
             }
@@ -979,7 +984,7 @@ BLK806C:
 END:
     FLD(long, FLD(void*, this, 0x38), 0x8) = 1;
     ObjFromPtr me((void*)SCR_ObjMe_C());
-    ((Unk34Like*)(this ? FLD(void*, this, 0x34) : (void*)this))->Unk34_f4(me);
+    ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(me);
     MSGLIB_RegisterMe();
     return 0;
 }

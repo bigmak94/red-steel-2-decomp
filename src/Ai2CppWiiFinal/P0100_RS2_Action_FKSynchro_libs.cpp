@@ -183,7 +183,10 @@ void RS2_Action_FKSynchro_libs::Action_OnEnter() {
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE4)))->PawnPlr_FinishKillSynchroStart();
 }
 
-// NONMATCHING: 99.5% vector/float local stack-slot order differs (same instructions)
+inline vector FKS_SightOf(void* h) { vector r; OBJ_SightGet_C((OBJ*)h, &r); return r; }
+inline void FKS_SightSet(void* o, const vector& a, const vector& b) { OBJ_SightSet_C((OBJ*)o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline float FKS_AngleOf(vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C(&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+
 long RS2_Action_FKSynchro_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_bUpdate();
@@ -194,38 +197,24 @@ long RS2_Action_FKSynchro_libs::Action_bUpdate() {
     case 0: {
         float c35 = 35.0f;
         float c360 = 360.0f;
-        vector v8c(0.0f, 0.0f, 1.0f);
-        object fk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE4)))->PawnPlr_GetFinishKillArea();
-        vector v98;
-        OBJ_SightGet_C((OBJ*)fk.m_handle, &v98);
-        OBJ_SightSet_C((OBJ*)npc.m_handle, &v98, &v8c);
+        FKS_SightSet(npc.m_handle, FKS_SightOf(((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE4)))->PawnPlr_GetFinishKillArea().m_handle), vector(0.0f, 0.0f, 1.0f));
         OBJ* tgt;
         if (*(long*)((char*)m_initVars + 0x100) == 0) {
-            object snap = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xF0)))->Enemy_GetSnapBone();
-            tgt = (OBJ*)snap.m_handle;
+            tgt = (OBJ*)((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xF0)))->Enemy_GetSnapBone().m_handle;
         } else {
-            object snap2 = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xF0)))->DummyTuto_GetSnapBone();
-            tgt = (OBJ*)snap2.m_handle;
+            tgt = (OBJ*)((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xF0)))->DummyTuto_GetSnapBone().m_handle;
         }
         float dist = OBJ_Dist_C(tgt, MDF_OwnerGet_C((MDF*)*(void**)((char*)m_vars + 0xE4))) / c35;
-        vector va4;
-        OBJ_SightGet_C(tgt, &va4);
+        vector va4 = FKS_SightOf(tgt);
         va4.z = 0.0f;
-        vector up(0.0f, 0.0f, 1.0f);
-        vector va80;
-        OBJ_SightGet_C(MDF_OwnerGet_C((MDF*)*(void**)((char*)m_vars + 0xE4)), &va80);
-        float ang = MTH_VecAngle_C(&va4, &va80, &up);
+        float ang = FKS_AngleOf(va4, FKS_SightOf(MDF_OwnerGet_C((MDF*)*(void**)((char*)m_vars + 0xE4))), vector(0.0f, 0.0f, 1.0f));
         float r = MTH_FloatMax_C(dist, MTH_FloatAbs_C(RadToDeg(m_scr, ObjFromHandle_FKS(m_obj), ang)) / c360);
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE4)))->PawnPlr_FinishKillActionStart(r);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE8)))->PC_StartSynchro(r, ObjFromHandle_FKS(tgt), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 1, 1, 1, 0);
         *(long*)((char*)m_vars + 0xF4) = 1;
     } break;
     case 1: {
-        vector v2c(0.0f, 0.0f, 1.0f);
-        object fk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE4)))->PawnPlr_GetFinishKillArea();
-        vector v38;
-        OBJ_SightGet_C((OBJ*)fk.m_handle, &v38);
-        OBJ_SightSet_C((OBJ*)npc.m_handle, &v38, &v2c);
+        FKS_SightSet(npc.m_handle, FKS_SightOf(((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE4)))->PawnPlr_GetFinishKillArea().m_handle), vector(0.0f, 0.0f, 1.0f));
         if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xE8)))->PC_IsSynchroFinished()) {
             if (*(long*)((char*)m_initVars + 0x100) == 0) {
                 ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xF0)))->Enemy_PlayFinishKill(0);

@@ -58,6 +58,12 @@ OBJ* MDF_OwnerGet_C(MDF* m);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+class RS2_Pawn_Player_libs { public: SCR* PawnPlr_GetController(); };
+class RS2_PlayerController_libs { public: MDF* PC_GetCamera(); };
+OBJ* SCR_MainActorGet_C(long);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* r);
 void DBG_RasterStart_C(SCR* scr, char* name);
 void DBG_RasterStop_C(SCR* scr, char* name);
 void DBG_TraceString_C(SCR* scr, long a, char* s);
@@ -1418,4 +1424,58 @@ void GEEA_Mover_libs::GEEA_Mover_MoveHit(vector dir, float speed) {
         return;
     }
     GEEA_Mover_Functions_PlayAnim(IVL(0xecc));
+}
+
+inline vector PH_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+inline vector PH_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+
+void GEEA_Mover_libs::GEEA_Mover_PlayHit(long flag) {
+    SCR2CPP_Context ctx(m_scr);
+    vector p;
+    vector d;
+    vector sight;
+    vector cpos;
+    OBJ* cam = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+    OBJ_SightGet_C(cam, &sight);
+    OBJ_PosGet_C(cam, &cpos);
+    char* iv = (char*)m_initVars;
+    long type = SFXMGR()->SfxManager_Fx_GetImpactSfxType(*(long*)(iv + 0xa0), *(long*)(iv + 0x5f0));
+    switch (IVL(0xa0)) {
+    case 1:
+        d = IVV(0xe4);
+        if (MTH_VecNullEpsilon_C(&d)) return;
+        p = GEEA_Mover_Functions_GetCurrentRealPosition();
+        p.z = cpos.z;
+        p = p - sight * 0.5f - d * 0.2f;
+        d = PH_Normed(d);
+        SFXMGR()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), type, object(), -1, object(), p, d, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        if (IVL(0x684)) {
+            SFXMGR()->SfxManager_Fx_Fire_AtPosition(GEEA_Mover_Functions_GetRefObject(), IVL(0x684), object(), p, d, PH_BankOf(m_obj));
+        }
+        if (flag) {
+            if (IVL(0x2c0)) {
+                IVL(0x2c4) = SFXMGR()->SfxManager_Fx_Launch(object(), 0, ObjFromHandle(IVL(0x2c0)), -1, object(), p, d, PH_BankOf(m_obj), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+            } else {
+                IVL(0x2c4) = -1;
+            }
+        }
+        break;
+    case 4:
+    case 2:
+        p = IVV(0xd8);
+        d = PH_Normed(cpos - IVV(0xd8));
+        p += d * IVF(0x670);
+        SFXMGR()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), type, object(), -1, object(), p, d, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        if (IVL(0x684)) {
+            SFXMGR()->SfxManager_Fx_Fire_AtPosition(GEEA_Mover_Functions_GetRefObject(), IVL(0x684), object(), p, d, PH_BankOf(m_obj));
+        }
+        if (flag) {
+            if (IVL(0x2c8)) {
+                IVL(0x2cc) = SFXMGR()->SfxManager_Fx_Launch(object(), 0, ObjFromHandle(IVL(0x2c8)), -1, object(), p, d, PH_BankOf(m_obj), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+            } else {
+                IVL(0x2cc) = -1;
+            }
+        }
+        break;
+    }
 }

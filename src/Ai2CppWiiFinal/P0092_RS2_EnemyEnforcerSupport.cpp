@@ -725,11 +725,15 @@ public:
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
+inline vector HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector MulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+
 // ---- RS2_EnemyEnforcerSupport functions (address order in packet) ----
-// NONMATCHING: 98% register allocation (this in r30 instead of r31, counters swapped) and stack slot of the horizon temp
+// NONMATCHING: 99.7% first dodge block: target keeps horizon/neg/scaled vectors as expression temps (slots 0x2c..0x50), the inline neg wrapper is refused by the inliner
 long RS2_EnemyEnforcerSupport::_EnemyEnforcerSupport_State_Defense() {
     long r29;
     long r28;
+    long r27;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 1) goto L_20;
     if (lbl == 2) goto L_64;
@@ -760,19 +764,14 @@ L_9C:
         MTH_tt_Vector3 h;
         OBJ_HorizonGet_C(m_obj, &h);
         vector a(-h.x, -h.y, -h.z);
-        vector a4(4.0f * a.x, 4.0f * a.y, 4.0f * a.z);
+        vector a4(a.x * 4.0f, a.y * 4.0f, a.z * 4.0f);
         if (Enemy_CanDodgeDir(a4, 1) == 0) goto L_148;
         r28 = Enemy_GetAnimDodge(1);
         goto L_1C8;
     }
 L_148:
-    {
-        MTH_tt_Vector3 h2;
-        OBJ_HorizonGet_C(m_obj, &h2);
-        vector b4(4.0f * h2.x, 4.0f * h2.y, 4.0f * h2.z);
-        if (Enemy_CanDodgeDir(b4, 1) == 0) goto L_1C8;
-        r28 = Enemy_GetAnimDodge(2);
-    }
+    if (Enemy_CanDodgeDir(MulV(HorizonOf(m_obj), 4.0f), 1) == 0) goto L_1C8;
+    r28 = Enemy_GetAnimDodge(2);
 L_1C8:
     if (r28 != -1) goto L_1F4;
     Enemy_ResetAttack();
@@ -782,10 +781,10 @@ L_1F4:
     Enemy_PlayAnimForced(r28, 0.0f);
     SCR_SetMetaLabel(3);
 L_210:
-    r28 = 0;
+    r27 = 0;
     goto L_284;
 L_218:
-    if (r28++ == 0) goto L_278;
+    if (r27++ == 0) goto L_278;
     return 1;
 L_230:
     if (Enemy_IsAnimFinished() != 0) goto L_250;
@@ -796,7 +795,7 @@ L_250:
 L_25C:
     M_L(m_vars, 0x4C0) = Enemy_IsEnemyInFrontOfMePreventMeToShoot();
 L_278:
-    if (r28-- != 0) goto L_230;
+    if (r27-- != 0) goto L_230;
 L_284:
     if (SCR_i_GetMetaLabel() != 0) goto L_218;
 L_290:

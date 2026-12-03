@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/damage.h"
 struct MDF;
 struct MTH_tt_Matrix44 {
     float m[12];
@@ -31,10 +32,17 @@ class RS2_Pawn_Player_libs {
 public:
     void* PawnPlr_GetController();
 };
+class RS2_Actor_Enhanced_libs {
+public:
+    void Actor_TakeDamage(S_DamageContext);
+};
 class RS2_StatManager_libs {
 public:
     void StatManager_NotifyHiddenMove(object o, long a, long b);
     void StatManager_NotifyBasicInput(object o, long a, long b);
+    void StatManager_NotifySpecialPower(object o, long a, long b);
+    void StatManager_NotifyBanalDead(object o);
+    void StatManager_ResetFinishKillChain();
 };
 class RS2_Targetting_Manager_libs {
 public:
@@ -96,6 +104,7 @@ class RS2_PlayerController_libs {
 public:
     MDF* PC_GetCamera();
     long PC_GetCurrentHiddenMoveID();
+    void PC_NotifyHit(long a, object o);
 };
 
 class RS2_EnemyManager_libs {
@@ -103,6 +112,8 @@ public:
     long EnemyManager_IsNewAttackLaunchingMustBeAvoided();
     long EnemyManager_AllowEnemyToSlash(object o);
     void EnemyManager_SetMostDangerousEnemy(object o);
+    void EnemyManager_SetLastEnemyImpacted(object o);
+    void EnemyManager_OS_NotifyAction(object o, long a);
 };
 
 struct SCR_tt_Trigger_;
@@ -377,7 +388,7 @@ public:
     virtual void Enemy_ShouldMoveInWait();
     virtual void Enemy_ShouldMoveInAttack();
     virtual void Enemy_ShouldRun(float);
-    virtual void Enemy_ShouldTakeCover();
+    virtual long Enemy_ShouldTakeCover();
     virtual void Enemy_GetDodgeSlashType(long, long);
     virtual void Enemy_ChooseDodgeDir(long, long, long);
     virtual void Enemy_IsStateAllowProject();
@@ -437,7 +448,7 @@ public:
     virtual void Enemy_IsInCyclingCollision();
     virtual void Enemy_IsMyTargetCantTouchMe();
     virtual void Enemy_IsFlyableDash();
-    virtual void Enemy_IsInCriticalState();
+    virtual long Enemy_IsInCriticalState();
     virtual void Enemy_IsInFKFromLift();
     virtual void Enemy_IsInFKRangeForCurrentStance();
     virtual void Enemy_IsFinishKillable();
@@ -508,10 +519,10 @@ public:
     virtual void Enemy_ProcessCombo_StartSection(long);
     virtual void Enemy_CanIgnoreSuperBlock();
     virtual long Enemy_IsLastImpactCloseShootGun();
-    virtual void Enemy_IsLastDamageInForceImpactReactionWhileTurning();
-    virtual void Enemy_IsLastDamageInForceImpactReaction();
-    virtual void Enemy_ShouldImpactMixAnimOnly();
-    virtual void Enemy_ShouldBeLifted();
+    virtual long Enemy_IsLastDamageInForceImpactReactionWhileTurning();
+    virtual long Enemy_IsLastDamageInForceImpactReaction();
+    virtual long Enemy_ShouldImpactMixAnimOnly();
+    virtual long Enemy_ShouldBeLifted();
     virtual void Enemy_NotifyDodge(long);
     virtual void Enemy_NotifyInVolumeHole(object);
     virtual void Enemy_Kill(long);
@@ -523,7 +534,7 @@ public:
     virtual void Enemy_ProcessArmourProtectSucceeded();
     virtual void Enemy_CanArmourPartBeDestroyed(long);
     virtual void Enemy_ShouldCounterAfterProtect();
-    virtual void Enemy_ProcessProtectOnTakeDamage(long);
+    virtual long Enemy_ProcessProtectOnTakeDamage(long);
     virtual float Enemy_GetImpactEffectDuration();
     virtual long Enemy_CanBeProjectedToStanceLying();
     virtual long Enemy_CanBeProjectedToStanceKneeling();
@@ -566,6 +577,11 @@ public:
     static long Enemy_BehaviourImpact_Init(SCR*);
     void Enemy_Sfx_MovingAttackSmoke_SetActivity(long);
     void Enemy_PlaySound(long);
+    void Enemy_ErrorString(char*);
+    long Enemy_IsHeavy();
+    void Enemy_AnimMixType_Add(long);
+    void Enemy_ResetAttack();
+    void Enemy_HandleFKTuto();
     long Enemy_IsLifted();
 
     void Enemy_Sfx_Initialize();
@@ -1159,6 +1175,254 @@ void RS2_Enemy_libs::Enemy_ProcessChainCount() {
         FLD(float, FLD(void*, this, 0x7c), 0x2e84) = 1.5f;
     }
 }
+
+OBJ* SCR_MainActorGet_C(long);
+struct ObjFromHandle40 : object { ObjFromHandle40(void* h) { m_handle = h; } };
+inline object ObjMe40() { return ObjFromHandle40(SCR_ObjMe_C()); }
+#define EMGR40 ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
+#define STATS40 ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[9], 0, 0)))
+#define TV(T, off) FLD(T, FLD(void*, this, 0x78), off)
+#define TI(T, off) FLD(T, FLD(void*, this, 0x7c), off)
+static char lbl_1_rodata_11DC[] = "ERROR in ENEMY TAKE DAMAGE, m_stLastDamageIn.iDir is Undefined, Check it !!!!!!!!";
+
+// Actor_TakeDamage__14RS2_Enemy_libsF15S_DamageContext
+// NONMATCHING: 90.8% by-value S_DamageContext copy for the base call is inline in the original (known open problem); rest is register allocation
+void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
+    unsigned long* K = (unsigned long*)lbl_1_bss_1F0;
+    SCR2CPP_Context ctx(m_scr);
+    long stop = 0;
+    long crit = Enemy_IsInCriticalState();
+    TV(long, 0x458) = 0;
+    long basicInput = -1;
+    long specialPower = -1;
+    long friendlyFire = 0;
+    TV(long, 0x488) = 0;
+    object src;
+    if (Enemy_IgnoreTakeDamage() != 0 || (OBJ*)(src = dc.o0).m_handle == SCR_ObjMe_C()) {
+        if (TI(long, 0xa0) == 2) TV(float, 0x484) = TIME_Get_C();
+        return;
+    }
+    void* plr = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x2c / 4]);
+    void* mod1 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x10 / 4]);
+    void* mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x4 / 4]);
+    if (plr != 0) {
+        if (TV(float, 0x964) != dc.f3C) {
+            TV(float, 0x964) = dc.f3C;
+            TV(float, 0x1f1c) = 0.0f;
+        } else if (TI(long, 0xa0) == 1 || TI(long, 0xa0) == 5) {
+            return;
+        }
+    } else if (mod1 != 0 && mod2 == 0 && dc.w08 == 2) {
+        if (Enemy_ProcessFriendlyFireReaction()) return;
+        friendlyFire = 1;
+    } else if (mod1 != 0 && mod2 == 0) {
+        return;
+    } else if (mod2 != 0) {
+        if (-1.0f == dc.f3C || dc.f3C != TV(float, 0x964)) {
+            TV(float, 0x964) = dc.f3C;
+        } else if (dc.w08 != 2 || dc.w28 != -1) {
+            return;
+        }
+    } else if (mod1 == 0 && mod2 == 0) {
+        if (-1.0f == dc.f3C || dc.f3C != TV(float, 0x964)) {
+            TV(float, 0x964) = dc.f3C;
+            TV(float, 0x1f1c) = 0.0f;
+        } else {
+            return;
+        }
+    }
+    long savedDir = TI(long, 0x108);
+    long savedQuadrant = TI(long, 0x100);
+    float savedD4 = TI(float, 0xd4);
+    ((RS2_Actor_Enhanced_libs*)this)->Actor_TakeDamage(dc);
+    if (TI(long, 0xac) == 0) {
+        Enemy_ErrorString(lbl_1_rodata_11DC);
+        TI(long, 0xac) = 4;
+    }
+    if (savedD4 == TV(float, 0x964)) {
+        TI(long, 0x108) = savedDir;
+        TI(long, 0x100) = savedQuadrant;
+    } else if (TI(long, 0x98) != 0) {
+        TI(long, 0x100) = Enemy_ComputeAttackerQuadrant(*(object*)&TI(long, 0x98));
+    }
+    if (mod2 != 0) TI(float, 0xd0) *= 0.5f;
+    if (TI(long, 0x98) == 0) TI(long, 0x100) = Enemy_ComputeAttackerQuadrant(ObjFromHandle40(SCR_MainActorGet_C(0)));
+    TI(long, 0x104) = TI(long, 0x100);
+    TI(long, 0x2d20) = 0;
+    if (plr != 0) {
+        EMGR40->EnemyManager_SetLastEnemyImpacted(ObjMe40());
+        if (TV(long, 0x59c) != 0) Enemy_ProcessImpactLocation();
+    } else {
+        TV(long, 0x29c) = 2;
+    }
+    if (TV(long, 0x29c) == 1 && TI(long, 0xa0) == 2) TI(float, 0xd0) *= 3.0f;
+    for (long i = 4; i > 0; i--) {
+        *(long*)((char*)FLD(void*, this, 0x78) + i * 4 + 0x4ac) = *(long*)((char*)FLD(void*, this, 0x78) + i * 4 + 0x4a8);
+    }
+    TV(long, 0x4ac) = TI(long, 0xac);
+    Enemy_InformEnemyManagerToStartFighting(1);
+    TV(long, 0x628) = -1;
+    if (plr != 0) {
+        if (Enemy_ProcessProtectOnTakeDamage(0)) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)plr))->PawnPlr_GetController()))->PC_NotifyHit(0, ObjMe40());
+            if (TI(long, 0xa0) == 1) {
+                if (TI(long, 0xb0) == 3) EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 1);
+                else if (TI(long, 0xb0) == 4) EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 3);
+            } else if (TI(long, 0xa0) == 2 || TI(long, 0xa0) == 0xd) {
+                EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 6);
+                TV(float, 0x484) = TIME_Get_C();
+            }
+            Enemy_UpdateLifeHud();
+            return;
+        }
+        if (TI(long, 0xa0) == 2) TV(float, 0x484) = TIME_Get_C();
+        ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)plr))->PawnPlr_GetController()))->PC_NotifyHit(1, ObjMe40());
+        if (TI(long, 0xa0) == 1) {
+            switch (TI(long, 0xb0)) {
+            case 2: case 3:
+                EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 0);
+                break;
+            case 4: case 5:
+                EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 2);
+                break;
+            }
+        } else if (TI(long, 0xa0) == 2 || TI(long, 0xa0) == 0xd) {
+            EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 5);
+            if (plr != 0) {
+                if (TI(long, 0xa0) == 0xd) specialPower = 4;
+                else if (TV(long, 0x29c) == 1) basicInput = 2;
+                else if (TV(long, 0x29c) == 4) basicInput = 3;
+            }
+        } else if (TI(long, 0xa0) == 8) {
+            EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 0xa);
+        } else if (TI(long, 0xa0) == 0xa) {
+            EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 0x13);
+        } else if (TI(long, 0xa0) == 0xb) {
+            if (TV(long, 0x20) != 0x28) {
+                specialPower = 3;
+                EMGR40->EnemyManager_OS_NotifyAction(ObjMe40(), 0x16);
+            } else {
+                return;
+            }
+        }
+    } else {
+        if (Enemy_ProcessProtectOnTakeDamage(friendlyFire)) return;
+    }
+    if (TI(long, 0x108) == 0) TI(long, 0x108) = 1;
+    if (TI(long, 0x108) == 8) TI(float, 0xd0) = 0.0f;
+    TV(float, 0xc) = TV(float, 0x8);
+    switch (TI(long, 0xa0)) {
+    case 2: case 13:
+        switch (TI(long, 0xa4)) {
+        case 5: TV(float, 0x8) -= TI(float, 0xd0) * TV(float, 0x1a88); break;
+        case 6: TV(float, 0x8) -= TI(float, 0xd0) * TV(float, 0x1a8c); break;
+        case 9: TV(float, 0x8) -= TI(float, 0xd0) * TV(float, 0x1a90); break;
+        case 10: TV(float, 0x8) -= TI(float, 0xd0) * TV(float, 0x1a94); break;
+        default: TV(float, 0x8) -= TI(float, 0xd0) * TV(float, 0x1a84); break;
+        }
+        break;
+    case 6:
+        TV(float, 0x8) -= 50.0f;
+        break;
+    case 8: case 10: case 11:
+        TV(float, 0x8) -= TI(float, 0xd0);
+        break;
+    case 1: case 5: case 16:
+        TV(float, 0x8) -= TI(float, 0xd0) * TV(float, 0x1a80);
+        break;
+    case 4:
+        TV(float, 0x8) -= TI(float, 0xd0);
+        break;
+    case 7:
+        TV(float, 0x8) = 0.0f;
+        break;
+    }
+    if (TV(float, 0x8) < TV(float, 0xc)) STATS40->StatManager_ResetFinishKillChain();
+    if ((TV(float, 0x8) <= 0.0f) != 0 && plr != 0) {
+        if (TI(long, 0xc0) != -1 && TV(long, 0x618) == 0) STATS40->StatManager_NotifyHiddenMove(ObjMe40(), TI(long, 0xc0), 2);
+        else if (specialPower != -1) STATS40->StatManager_NotifySpecialPower(ObjMe40(), specialPower, 2);
+        else if (basicInput != -1) STATS40->StatManager_NotifyBasicInput(ObjMe40(), basicInput, 2);
+        else STATS40->StatManager_NotifyBanalDead(ObjMe40());
+    }
+    TV(long, 0x1dcc) = 0;
+    TV(vector, 0x1dc0) = vector(0.0f, 0.0f, 0.0f);
+    long sfx;
+    Enemy_Sfx_Hit(sfx);
+    Enemy_UpdateLifeHud();
+    if (TV(float, 0x8) <= 0.0f) {
+        TV(long, 0x17cc) = 1;
+        Enemy_PlaySound(0x1c);
+        Enemy_Kill(1);
+        return;
+    }
+    long lost = TV(float, 0x8) < TV(float, 0xc);
+    long crit2 = Enemy_IsInCriticalState();
+    if (TI(long, 0xb0) == 0 && (friendlyFire == 0 || Enemy_IsHeavy())) {
+        if (lost) {
+            if (basicInput == -1) {
+                if (crit == 0 && crit2 != 0) STATS40->StatManager_NotifyBasicInput(ObjMe40(), 1, 1);
+            } else if (basicInput == 2) {
+                STATS40->StatManager_NotifyBasicInput(ObjMe40(), basicInput, 1);
+            }
+        }
+        return;
+    }
+    Enemy_PlaySound(sfx);
+    if (Enemy_ShouldTakeCover()) {
+        Enemy_ProcessImpactMix();
+        Enemy_AnimMixType_Add(0);
+        return;
+    }
+    if (Enemy_ShouldImpactMixAnimOnly()) {
+        Enemy_ProcessImpactMix();
+        Enemy_AnimMixType_Add(0);
+        if (lost && basicInput != -1) STATS40->StatManager_NotifyBasicInput(ObjMe40(), basicInput, 1);
+        return;
+    }
+    if (TI(long, 0x2dd4) == 0 && TV(long, 0xa20) == 3 && Enemy_IsLastDamageInForceImpactReactionWhileTurning() == 0) return;
+    if (TI(long, 0x2e1c) == 0) {
+        if (Enemy_IsLastDamageInForceImpactReaction()) TI(long, 0x2e1c) = 1;
+        else return;
+    }
+    Enemy_ProcessChainCount();
+    Enemy_ResetAttack();
+    if (Enemy_ShouldBeLifted()) {
+        specialPower = 0;
+        if (TI(long, 0xb0) == 4) TV(long, 0x1a64) = 1;
+        TV(long, 0x1f20) = 3;
+        TV(float, 0x1f1c) = 0.0f;
+        Enemy_GotoState_Lift();
+    } else if (TV(long, 0x20) == 0x11) {
+        Enemy_GotoState_ImpactLift();
+    } else if (TI(long, 0x108) == 8) {
+        Enemy_GotoState_ProtectBroken();
+    } else if (TI(long, 0xc0) != -1 && TV(long, 0x618) == 0) {
+        Enemy_ProcessHiddenMoveReaction();
+        stop = 1;
+    } else {
+        Enemy_ProcessImpactReaction();
+    }
+    if (0.0f == TV(float, 0x1f1c)) Enemy_HandleFKTuto();
+    if (stop) return;
+    long dead = TV(float, 0x8) <= 0.0f;
+    long lifted = TV(long, 0x1f20) != 0;
+    if (dead || lifted || crit2 != 0) {
+        if (plr != 0) {
+            long n = dead ? 2 : 1;
+            if (specialPower != -1) {
+                STATS40->StatManager_NotifySpecialPower(ObjMe40(), specialPower, n);
+            } else if (lost) {
+                if (basicInput == -1) {
+                    if (crit == 0 && crit2 != 0) STATS40->StatManager_NotifyBasicInput(ObjMe40(), 1, n);
+                } else {
+                    STATS40->StatManager_NotifyBasicInput(ObjMe40(), basicInput, n);
+                }
+            }
+        }
+    }
+}
+#undef TV
+#undef TI
 
 // Enemy_GetNbImpactDirInHistory__14RS2_Enemy_libsFll
 long RS2_Enemy_libs::Enemy_GetNbImpactDirInHistory(long dir, long n) {

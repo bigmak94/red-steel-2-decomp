@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 
 struct MDF;
 struct S_FightEvent;
@@ -627,18 +628,19 @@ long RS2_EnemyPuppet_libs::EnemyPuppet_Behaviour_Init(SCR* scr) {
 }
 
 
-// NONMATCHING: 97.4% stack slot layout of block-scoped vector/object locals and callee-saved register allocation differ (early returns shape)
+struct PT_ObjFromHandle : object { PT_ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object PT_ObjMe() { return PT_ObjFromHandle(SCR_ObjMe_C()); }
+
+// NONMATCHING: 99.7% only stack-slot order of the vector locals (t34..t58 expression temps) and r29/r30 allocation of mainActor differ
 void RS2_EnemyPuppet_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     do {
-    if (*(void**)((char*)m_vars + 0x18) == 0) goto L_C0BC;
-    if (ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) < 0) goto L_C0BC;
-    *(long*)((char*)m_initVars + 0x2e08) = ACT_CurFinished_C((ACT*)*(void**)((char*)m_vars + 0x18));
-    goto L_C0D4;
-L_C0BC:
-    *(long*)((char*)m_initVars + 0x2e08) = 1;
-    break;
-L_C0D4:
+    if (*(void**)((char*)m_vars + 0x18) != 0 && ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) >= 0) {
+        *(long*)((char*)m_initVars + 0x2e08) = ACT_CurFinished_C((ACT*)*(void**)((char*)m_vars + 0x18));
+    } else {
+        *(long*)((char*)m_initVars + 0x2e08) = 1;
+        return;
+    }
     if (*(long*)m_vars == 0) goto L_C128;
     ((RS2_Enemy_libs*)this)->Enemy_ActiveGridTag_OldPos(0);
     ((RS2_Enemy_libs*)this)->Enemy_ActiveGridTag_CurrentPos(1);
@@ -678,9 +680,7 @@ L_C128:
     ((RS2_Enemy_libs*)this)->Enemy_Sfx_Update();
     {
         long s = *(long*)((char*)m_vars + 0x20);
-        if (s == 2) break;
-        if (s == 0x27) break;
-        if (s == 0x13) break;
+        if (s == 2 || s == 0x27 || s == 0x13) return;
     }
     ((RS2_Enemy_libs*)this)->Enemy_ProcessBump();
     ((RS2_Enemy_libs*)this)->Enemy_TakeShootPoints();
@@ -737,10 +737,7 @@ L_C35C:
         *(vector*)((char*)m_initVars + 0xA2DC + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = t58;
     }
 L_C460:
-    {
-        float dt3 = TIME_GetDT_C();
-        *(float*)((char*)m_initVars + 0xA2E8 + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = dt3;
-    }
+    *(float*)((char*)m_initVars + 0xA2E8 + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = TIME_GetDT_C();
     *(long*)((char*)m_initVars + 0xAFF0) = *(long*)((char*)m_initVars + 0xAFF0) + 1;
     *(long*)((char*)m_initVars + 0xAFF4) = *(long*)((char*)m_initVars + 0xAFF4) + 1;
     if (*(long*)((char*)m_initVars + 0xAFF0) > 0x77) {
@@ -763,11 +760,7 @@ L_C4DC:
     Enemy_UpdateBurstState();
     if (((RS2_Enemy_libs*)this)->Enemy_ShouldKick() != 0) {
         if (((RS2_Enemy_libs*)this)->Enemy_IsActionSlash() == 0) {
-            object ob;
-            ob.m_handle = (void*)SCR_ObjMe_C();
-            void* u3 = SCR_go_GetUniverseInit();
-            void* mgr = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u3 + 0x13e7c));
-            if (((RS2_EnemyManager_libs*)mgr)->EnemyManager_AllowEnemyAndLaunchReflexAttack(ob) != 0) {
+            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(PT_ObjMe()) != 0) {
                 ((RS2_Enemy_libs*)this)->Enemy_StopCurrentAction();
             }
             goto L_C604;
@@ -784,11 +777,7 @@ L_C4DC:
     }
 L_C604:
     if (((RS2_Enemy_libs*)this)->Enemy_IsLifted() == 1) {
-        object o8;
-        o8.m_handle = (void*)SCR_ObjMe_C();
-        void* u4 = SCR_go_GetUniverseInit();
-        void* mgr2 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u4 + 0x13e7c));
-        ((RS2_EnemyManager_libs*)mgr2)->EnemyManager_SetLastEnemyImpacted(o8);
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SetLastEnemyImpacted(PT_ObjMe());
     }
     ((RS2_Enemy_libs*)this)->Enemy_SuggestPlayerToParryUpdate();
     {

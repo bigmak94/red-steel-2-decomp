@@ -203,15 +203,14 @@ struct ObjFromHandle_P53 : object { ObjFromHandle_P53(long h) { m_handle = (void
 inline object ObjMe_P53() { return ObjFromHandle_P53(SCR_ObjMe_C()); }
 
 // SafePlaceManager_Shop_RewardBuy__30RS2_SafePlaceManager_Dojo_libsFll
-// NONMATCHING: 99.5% parameter registers r30/r31 swapped vs original
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_RewardBuy(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long r = RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_RewardBuy(a, b);
-    if ((unsigned long)(b - 0x16) <= 7 && r == 1) {
+    if ((unsigned long)(a - 0x16) <= 7 && r == 1) {
         RS2_InputManager_libs* im = (RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e78));
         im->InputManager_PushContext(5);
         RS2_ShopManager_libs* sm = (RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e98));
-        *(long*)((char*)m_initVars + 0x2bc) = sm->RS2_ShopManager_HiddenMoveMapping_ToPlayer(b - 0x16);
+        *(long*)((char*)m_initVars + 0x2bc) = sm->RS2_ShopManager_HiddenMoveMapping_ToPlayer(a - 0x16);
     }
     return r;
 }

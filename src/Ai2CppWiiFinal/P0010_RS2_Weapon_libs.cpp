@@ -210,16 +210,15 @@ void RS2_Weapon_libs::Weapon_Play_AnimForced(long id) {
     if (FLD(void*, m_p54, 0xd4)) ACT_CurSet_C((ACT*)FLD(void*, m_p54, 0xd4), id, 1);
 }
 
-// NONMATCHING: 93.5% local vector/object stack slots and register assignment differ
+struct SDI_ObjFromHandle : object { SDI_ObjFromHandle(void* h) { m_handle = h; } };
+
+// NONMATCHING: 93.5% stack slots now match; register assignment differs (original keeps o in r23, this in r30)
 void RS2_Weapon_libs::Weapon_ShootDeepImpact(object o, vector a, vector b, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (f > FLD(float, m_p58, 0x2bc)) return;
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-    vector t1 = b * (FLD(float, m_p58, 0x2bc) - f);
-    vector t2 = b * 0.1f;
-    vector t3 = a + t2;
-    MDF* mdf = RAY_CastWorld_C(&t3, &t1, 0);
+    MDF* mdf = RAY_CastWorld_C((MTH_tt_Vector3*)&(a + b * 0.1f), (MTH_tt_Vector3*)&(b * (FLD(float, m_p58, 0x2bc) - f)), 0);
     if (mdf) {
         OBJ* owner = MDF_OwnerGet_C(mdf);
         OBJ* cur = owner;
@@ -233,14 +232,10 @@ void RS2_Weapon_libs::Weapon_ShootDeepImpact(object o, vector a, vector b, float
             m25 = OBJ_MDFGet_C(cur, 0, 0);
             if (m25) ok24 = SCR_IsModel_C((SCR*)m25, lbl_1_bss_44);
         }
-        object ownerObj;
-        ownerObj.m_handle = owner;
         if (m25 && ok24) {
-            object curObj;
-            curObj.m_handle = cur;
-            Weapon_AddImpact(a, 1, o, ownerObj, curObj, 1.0f);
+            Weapon_AddImpact(a, 1, o, SDI_ObjFromHandle(owner), SDI_ObjFromHandle(cur), 1.0f);
         } else {
-            Weapon_AddImpact(a, 0, o, ownerObj, object(), 1.0f);
+            Weapon_AddImpact(a, 0, o, SDI_ObjFromHandle(owner), object(), 1.0f);
         }
     }
 }
@@ -252,7 +247,7 @@ vector operator*(const vector& v, float f) {
 inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector NormVec(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 
-// NONMATCHING: 97.6% loop temporaries and float register assignment differ
+// NONMATCHING: 98.2% stack slots match; best/eo register swap (r28/r30) and lis placement
 vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     float f31;
@@ -260,25 +255,16 @@ vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
     float f30 = FLD(float, m_p58, 0x2bc);
     vector ret = b;
     long best = -1;
-    vector t5c;
-    MTH_VecNormalize_C(&b, &t5c);
-    b = t5c;
+    vector t68;
+    b = NormVec(b);
     f31 = 0.65f;
     for (long i = 0; i < count; i++) {
-        RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-        object e = mgr->EnemyManager_GetEnemyActive(i);
-        OBJ* eo = (OBJ*)e.m_handle;
-        vector p44 = PosOfObj(eo);
-        vector t50 = p44 - a;
-        vector t68;
-        t68 = t50;
-        vector t38;
-        MTH_VecNormalize_C(&t68, &t38);
-        t68 = t38;
+        object* ep = &((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActive(i);
+        OBJ* eo = (OBJ*)*(volatile long*)ep;
+        t68 = PosOfObj((OBJ*)ep->m_handle) - a;
+        t68 = NormVec(t68);
         if (MTH_VecDotProduct_C(&b, &t68) > f31) {
-            vector t2c;
-            OBJ_PosGet_C(eo, &t2c);
-            float d = MTH_VecDistance_C(&t2c, &a);
+            float d = MTH_VecDistance_C(&PosOfObj(eo), &a);
             if (f30 > d) {
                 f30 = d;
                 best = i;
@@ -286,19 +272,16 @@ vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
         }
     }
     if (best != -1) {
-        RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-        object o8 = mgr->EnemyManager_GetEnemyActive(best);
-        RS2_Pawn_libs* pm = (RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o8.m_handle, 0, 0));
-        object p = pm->Pawn_GetImpactAreaObject(1);
-        vector t14;
-        OBJ_PosGet_C((OBJ*)p.m_handle, &t14);
-        vector t20 = t14 - a;
-        ret = t20;
+        object p = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActive(best).m_handle, 0, 0)))->Pawn_GetImpactAreaObject(1);
+        ret = PosOfObj((OBJ*)p.m_handle) - a;
     }
     return ret;
 }
 
-// NONMATCHING: 96.4% stack-slot order of temporaries differs
+inline vector SRI_RayPos() { vector r; RAY_PosGet_C(&r); return r; }
+inline vector SRI_Rotate(vector& v, float ang, vector& axis) { vector r; MTH_VecRotate_C(&v, ang, &axis, &r); return r; }
+
+// NONMATCHING: 96.6% stack slots match; AddImpact arg scheduling differs (original loads o.m_handle first)
 void RS2_Weapon_libs::Weapon_ShootRecoilImpact(object o, vector a, vector b, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (f > FLD(float, m_p58, 0x2bc)) return;
@@ -310,17 +293,11 @@ void RS2_Weapon_libs::Weapon_ShootRecoilImpact(object o, vector a, vector b, flo
     if (cnt) FLD(long, (char*)m_p58 + cnt * 0x58, 0x464) = 1;
     vector r104;
     RAY_NormalGet_C(&r104);
-    vector ec;
-    MTH_VecRotate_C(&b, 3.14159265f, &r104, &ec);
-    vector f8 = -ec;
-    vector e0 = Weapon_ShootRecoilAssistance(a, f8);
-    f8 = e0;
+    vector f8 = -SRI_Rotate(b, 3.14159265f, r104);
+    f8 = Weapon_ShootRecoilAssistance(a, f8);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-    vector a4 = f8 * (FLD(float, m_p58, 0x2bc) - f);
-    vector b0 = f8 * 0.1f;
-    vector bc = a + b0;
-    MDF* mdf = RAY_CastWorld_C(&bc, &a4, 0);
+    MDF* mdf = RAY_CastWorld_C((MTH_tt_Vector3*)&(a + f8 * 0.1f), (MTH_tt_Vector3*)&(f8 * (FLD(float, m_p58, 0x2bc) - f)), 0);
     if (mdf) {
         OBJ* owner = MDF_OwnerGet_C(mdf);
         OBJ* cur = owner;
@@ -334,23 +311,15 @@ void RS2_Weapon_libs::Weapon_ShootRecoilImpact(object o, vector a, vector b, flo
             m24 = OBJ_MDFGet_C(cur, 0, 0);
             if (m24) ok23 = SCR_IsModel_C((SCR*)m24, lbl_1_bss_44);
         }
-        object ownerObj;
-        ownerObj.m_handle = owner;
         if (m24 && ok23) {
-            object curObj;
-            curObj.m_handle = cur;
-            Weapon_AddImpact(a, 1, o, ownerObj, curObj, 1.0f);
+            Weapon_AddImpact(a, 1, o, SDI_ObjFromHandle(owner), SDI_ObjFromHandle(cur), 1.0f);
         } else {
             FLD(long, m_p58, 0xf08) = FLD(long, m_p58, 0xf08) + 1;
-            Weapon_AddImpact(a, 0, o, ownerObj, object(), 1.0f);
+            Weapon_AddImpact(a, 0, o, SDI_ObjFromHandle(owner), object(), 1.0f);
         }
-        vector t5c;
-        RAY_PosGet_C(&t5c);
-        Weapon_SfxTrailShoot(a, f8, t5c);
+        Weapon_SfxTrailShoot(a, f8, SRI_RayPos());
     } else {
-        vector t20 = f8 * 0.00001f;
-        vector t2c = a + t20;
-        Weapon_SfxTrailShoot(a, f8, t2c);
+        Weapon_SfxTrailShoot(a, f8, a + f8 * 0.00001f);
     }
 }
 
@@ -364,7 +333,9 @@ void RS2_Weapon_libs::Weapon_End_Shoot() {
 
 #define PAWN() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e6c)))
 #define MODNB(m) (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)(m)))->Weapon_GetNbBullet())
-// NONMATCHING: 93.8% original keeps the i20 zero flag in a register (cmpwi kept); stack/register layout differs
+// NONMATCHING: 95.4% original keeps the i20 zero flag as a register constant 0 with the cmpwi kept (ours loads it); stack slots match
+#pragma push
+#pragma warning off (10184)
 long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
     SCR2CPP_Context ctx(m_scr);
     Weapon_Play_Sound(3);
@@ -391,9 +362,8 @@ long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
             vector d2 = d;
             vector t98;
             CAM_View2Dto3D_C(idx, &d2, &t98);
-            vector t68 = t98 - bc;
             vector t8c;
-            MTH_VecNormalize_C(&t68, &t8c);
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&(t98 - bc), &t8c);
             if (i20 == 0) {
                 if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_Debug_DisplayArms()) {
                     if (!((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_IsWiiPlay()) {
@@ -404,8 +374,7 @@ long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
             }
             SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
             SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-            vector t5c = t8c * FLD(float, m_p58, 0x2bc);
-            MDF* mdf = RAY_CastWorld_C(&bc, &t5c, 0);
+            MDF* mdf = RAY_CastWorld_C(&bc, (MTH_tt_Vector3*)&(t8c * FLD(float, m_p58, 0x2bc)), 0);
             if (mdf) {
                 OBJ* owner = MDF_OwnerGet_C(mdf);
                 OBJ* cur = owner;
@@ -420,24 +389,16 @@ long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
                     if (m19) m18 = SCR_IsModel_C((SCR*)m19, lbl_1_bss_44);
                 }
                 if (i20 == 0) {
-                    vector t50;
-                    RAY_PosGet_C(&t50);
-                    FLD(vector, m_p58, 0x2d4) = t50;
+                    FLD(vector, m_p58, 0x2d4) = SRI_RayPos();
                 }
-                object ownerObj;
-                ownerObj.m_handle = owner;
                 if (m19 && m18) {
-                    object curObj;
-                    curObj.m_handle = cur;
-                    Weapon_AddImpact(bc, 1, o, ownerObj, curObj, 1.0f);
+                    Weapon_AddImpact(bc, 1, o, SDI_ObjFromHandle(owner), SDI_ObjFromHandle(cur), 1.0f);
                 } else {
-                    Weapon_AddImpact(bc, 0, o, ownerObj, object(), 1.0f);
+                    Weapon_AddImpact(bc, 0, o, SDI_ObjFromHandle(owner), object(), 1.0f);
                 }
             } else {
                 if (i20 == 0) {
-                    vector t20 = t8c * 0.0001f;
-                    vector t2c = bc + t20;
-                    FLD(vector, m_p58, 0x2d4) = t2c;
+                    FLD(vector, m_p58, 0x2d4) = bc + t8c * 0.0001f;
                 }
             }
         }
@@ -448,7 +409,7 @@ long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
     if (FLD(long, m_p54, 0x74) == 0) {
         long g = 1;
         if (PAWN()->PawnPlr_IsGunActivated(0)) {
-            g = MODNB(PAWN()->PawnPlr_GetMagnumModifier()) < 2;
+            g = MODNB(PAWN()->PawnPlr_GetMagnumModifier()) <= 1;
         }
         if (g) {
             if (PAWN()->PawnPlr_IsGunActivated(1)) g = MODNB(PAWN()->PawnPlr_GetShotgunModifier()) == 0;
@@ -468,8 +429,8 @@ long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
             }
         }
     }
-    return 0;
 }
+#pragma pop
 
 void RS2_Weapon_libs::Weapon_SetForceDamageContext(long a, long b, float c, float d) {
     SCR2CPP_Context ctx(m_scr);

@@ -12,7 +12,6 @@ public:
     RS2_TM_ObjRef() { m_handle = 0; }
     RS2_TM_ObjRef(void* h) { m_handle = h; }
     RS2_TM_ObjRef(const RS2_TM_ObjRef& o) { m_handle = o.m_handle; }
-    ~RS2_TM_ObjRef() {}
 };
 
 class RS2_Tutorial_libs {
@@ -134,17 +133,18 @@ void RS2_TutorialManager_libs::Init(SCR* scr) {
 #define TA_TUT(m) ((RS2_Tutorial_libs*)TA_NAT(m))
 #define TA_DUMP(h) ((RS2_Tutorial_Dummy_libs*)TA_NAT(OBJ_MDFGet_C((OBJ*)(h), 0, 0)))
 #define TA_IV ((RS2_TutorialManager_InitVars*)m_initVars)
+#define TA_GTD() RS2_TutorialManager_GetTrainingDummy()
 
-// NONMATCHING: 95.9% stack frame 0x90 vs 0x80 and register assignment of locals in the loop
+struct TA_ObjFromHandle : object { TA_ObjFromHandle(void* h) { m_handle = h; } };
+
 void RS2_TutorialManager_libs::RS2_TutorialManager_TutorialApply() {
     SCR2CPP_Context ctx(m_scr);
     TA_IV->fieldA8 = 0;
     for (int i = 0; i < 30; i++) {
         OBJ* o;
         OBJ* m;
-        long id;
         void* h;
-        long hm;
+        long id;
         o = SCR_ObjByKeyGet_C(TA_IV->keys[i]);
         if (!o || !TA_IV->keys[i]) goto NEXT;
         m = OBJ_MDFGet_C(o, 0, 0);
@@ -153,37 +153,18 @@ void RS2_TutorialManager_libs::RS2_TutorialManager_TutorialApply() {
             goto NEXT;
         }
         if (TA_TUT(m)->RS2_Tutorial_GetState() == 1) {
-            object ob;
-            ob.m_handle = o;
-            if (RS2_TutorialManager_IsAllFatherCompleted(ob)) TA_TUT(m)->RS2_Tutorial_SetState(2);
+            if (RS2_TutorialManager_IsAllFatherCompleted(TA_ObjFromHandle(o))) TA_TUT(m)->RS2_Tutorial_SetState(2);
             goto NEXT;
         }
         if (TA_TUT(m)->RS2_Tutorial_GetState() == 2) {
             id = TA_TUT(m)->RS2_Tutorial_GetID();
             if (!TA_TUT(m)->RS2_Tutorial_NeedsDummy()) goto NEXT;
-            {
-                RS2_TM_ObjRef t44 = RS2_TutorialManager_GetTrainingDummy();
-                if (!t44.m_handle) goto NEXT;
-            }
-            {
-                RS2_TM_ObjRef t3c = RS2_TutorialManager_GetTrainingDummy();
-                h = t3c.m_handle;
-                RS2_TM_ObjRef t40 = TA_DUMP(h)->RS2_Tutorial_Dummy_GetSpawnObject();
-                if (!t40.m_handle) goto NEXT;
-            }
+            if (!TA_GTD().m_handle) goto NEXT;
+            if (!TA_DUMP(TA_GTD().m_handle)->RS2_Tutorial_Dummy_GetSpawnObject().m_handle) goto NEXT;
             if (TA_IV->field90 == id) goto NEXT;
-            {
-                RS2_TM_ObjRef t38 = RS2_TutorialManager_GetTrainingDummy();
-                h = t38.m_handle;
-                hm = TA_TUT(m)->RS2_Tutorial_GetHiddenMoveID();
-                TA_DUMP(h)->DummyTuto_SetHiddenMoveId(hm);
-            }
-            {
-                object none;
-                RS2_TM_ObjRef t34 = RS2_TutorialManager_GetTrainingDummy();
-                h = t34.m_handle;
-                TA_DUMP(h)->RS2_Tutorial_Dummy_Tutorials_Activate(id, none);
-            }
+            h = TA_GTD().m_handle;
+            TA_DUMP(h)->DummyTuto_SetHiddenMoveId(TA_TUT(m)->RS2_Tutorial_GetHiddenMoveID());
+            TA_DUMP(TA_GTD().m_handle)->RS2_Tutorial_Dummy_Tutorials_Activate(id, object());
             TA_IV->field90 = id;
             TA_IV->field94 = 0;
             goto NEXT;
@@ -192,50 +173,21 @@ void RS2_TutorialManager_libs::RS2_TutorialManager_TutorialApply() {
         if (TA_IV->notANoob != 0) goto CT;
         TA_IV->field98 = TA_TUT(m)->RS2_Tutorial_GetID();
         if (!TA_TUT(m)->RS2_Tutorial_NeedsDummy()) goto B2;
-        {
-            RS2_TM_ObjRef t2c = RS2_TutorialManager_GetTrainingDummy();
-            if (!t2c.m_handle) goto B2;
-        }
-        {
-            RS2_TM_ObjRef t24 = RS2_TutorialManager_GetTrainingDummy();
-            h = t24.m_handle;
-            RS2_TM_ObjRef t28 = TA_DUMP(h)->RS2_Tutorial_Dummy_GetSpawnObject();
-            if (!t28.m_handle) goto B2;
-        }
-        if (TA_IV->field90 == TA_IV->field98) goto NEXT;
-        {
-            RS2_TM_ObjRef t20 = RS2_TutorialManager_GetTrainingDummy();
-            h = t20.m_handle;
-            hm = TA_TUT(m)->RS2_Tutorial_GetHiddenMoveID();
-            TA_DUMP(h)->DummyTuto_SetHiddenMoveId(hm);
-        }
-        {
-            object none;
-            RS2_TM_ObjRef t1c = RS2_TutorialManager_GetTrainingDummy();
-            h = t1c.m_handle;
-            TA_DUMP(h)->RS2_Tutorial_Dummy_Tutorials_Activate(TA_IV->field98, none);
-        }
+        if (!TA_GTD().m_handle) goto B2;
+        if (!TA_DUMP(TA_GTD().m_handle)->RS2_Tutorial_Dummy_GetSpawnObject().m_handle) goto B2;
+        if (TA_IV->field90 == TA_IV->field98) goto B2;
+        h = TA_GTD().m_handle;
+        TA_DUMP(h)->DummyTuto_SetHiddenMoveId(TA_TUT(m)->RS2_Tutorial_GetHiddenMoveID());
+        TA_DUMP(TA_GTD().m_handle)->RS2_Tutorial_Dummy_Tutorials_Activate(TA_IV->field98, object());
         TA_IV->field90 = TA_IV->field98;
         TA_IV->field94 = 0;
     B2:
         if (!TA_TUT(m)->RS2_Tutorial_NeedsDummy()) goto NEXT;
-        {
-            RS2_TM_ObjRef t14 = RS2_TutorialManager_GetTrainingDummy();
-            if (!t14.m_handle) goto NEXT;
-        }
-        {
-            RS2_TM_ObjRef t0c = RS2_TutorialManager_GetTrainingDummy();
-            h = t0c.m_handle;
-            RS2_TM_ObjRef t10 = TA_DUMP(h)->RS2_Tutorial_Dummy_GetSpawnObject();
-            if (!t10.m_handle) goto NEXT;
-        }
+        if (!TA_GTD().m_handle) goto NEXT;
+        if (!TA_DUMP(TA_GTD().m_handle)->RS2_Tutorial_Dummy_GetSpawnObject().m_handle) goto NEXT;
         TA_IV->fieldA8 = 1;
         if (TA_IV->field94 == TA_IV->field98) goto NEXT;
-        {
-            RS2_TM_ObjRef t08 = RS2_TutorialManager_GetTrainingDummy();
-            h = t08.m_handle;
-            TA_DUMP(h)->RS2_Tutorial_Dummy_Tutorials_Start();
-        }
+        TA_DUMP(TA_GTD().m_handle)->RS2_Tutorial_Dummy_Tutorials_Start();
         TA_IV->field94 = TA_IV->field98;
         goto NEXT;
     CT:
@@ -244,7 +196,6 @@ void RS2_TutorialManager_libs::RS2_TutorialManager_TutorialApply() {
     NEXT:
         ;
     }
-    SCR2CPP_PopContext(ctx);
 }
 
 void RS2_TutorialManager_libs::RS2_TutorialManager_SetNotANoobMode(long on) {
@@ -303,7 +254,6 @@ void RS2_TutorialManager_libs::RS2_TutorialManager_SetDummyPos(unsigned long key
     }
 }
 
-// NONMATCHING: 99.7% stack slot of the context guard differs (0x10 vs 0xc, frame 0x30 vs 0x20)
 void RS2_TutorialManager_libs::RS2_TutorialManager_DestroyTrainingDummy() {
     SCR2CPP_Context ctx(m_scr);
     RS2_TM_ObjRef d = RS2_TutorialManager_GetTrainingDummy();

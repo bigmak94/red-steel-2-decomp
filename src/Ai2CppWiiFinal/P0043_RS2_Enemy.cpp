@@ -602,6 +602,10 @@ long RS2_Enemy::_Enemy_PreTick() {
     return 2;
 }
 
+inline vector MBPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector MBHorizOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector MBNormed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+
 // NONMATCHING: 99.8% stack slot order of vector temporaries
 long RS2_Enemy::_Enemy_State_MoveBackFast() {
     long lbl = SCR_i_GetMetaLabel();
@@ -634,12 +638,7 @@ DEFAULT:
             OBJ_PosGet_C(m_obj, &v40);
             FLD(float, FLD(void*, this, 0xb4), 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)(FLD(char*, this, 0xb4) + 0x5d4), (MTH_tt_Vector3*)&v40);
         }
-        vector v10;
-        OBJ_PosGet_C(m_obj, &v10);
-        vector v1c = v10 - FLD(vector, FLD(void*, this, 0xb4), 0x5d4);
-        vector v28;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v1c, (MTH_tt_Vector3*)&v28);
-        Enemy_SightSet(v28, 2.0f);
+        Enemy_SightSet(MBNormed(MBPosOf(m_obj) - FLD(vector, FLD(void*, this, 0xb4), 0x5d4)), 2.0f);
         goto AE40;
     }
 AE2C:
@@ -845,7 +844,6 @@ RET2:
     return 2;
 }
 
-// NONMATCHING: 93.6% float compare form and stack layout
 long RS2_Enemy::_Enemy_State_Wait() {
     long r31, r29;
     object me;
@@ -902,7 +900,7 @@ F84:
     Enemy_StartAnimWait();
     if (FLD(long, FLD(void*, this, 0xb4), 0x2b90) != 0) goto L1C0;
     if (FLD(long, FLD(void*, this, 0xb8), 0x2dd0) != 1) goto L1C0;
-    if (MTH_FloatRand_C(0.0f, 1.0f) >= 0.5f) goto L1C0;
+    if (!(MTH_FloatRand_C(0.0f, 1.0f) < 0.5f)) goto L1C0;
     FLD(float, FLD(void*, this, 0xb8), 0xa2cc) = 1.5f;
     FLD(long, FLD(void*, this, 0xb8), 0xa2c8) = 0;
     SCR_SetMetaLabel(10);
@@ -910,33 +908,23 @@ S10:
     r31 = 0;
     goto L1AC;
 L04:
-    {
-        long nz = (r31 != 0);
-        r31 = r31 + 1;
-        if (!nz) goto L1A0;
-        return 1;
-    }
+    if (r31++ == 0) goto L1A0;
+    return 1;
 L18:
     if (FLD(long, FLD(void*, this, 0xb8), 0xa2c8) >= 4) goto L44;
-    if (!(FLD(float, FLD(void*, this, 0xb4), 0x5c0) > 8.0f)) goto L44;
+    if (FLD(float, FLD(void*, this, 0xb4), 0x5c0) > 8.0f) goto L50;
+L44:
+    SCR_SetMetaLabel(0);
+    goto L1AC;
+L50:
     FLD(long, FLD(void*, this, 0xb8), 0xa2c8) = FLD(long, FLD(void*, this, 0xb8), 0xa2c8) + 1;
     {
-    vector v18;
-    OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&v18);
-    vector v30;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v30);
-    vector v24 = v18 * FLD(float, FLD(void*, this, 0xb8), 0xa2cc);
-    vector v3c = v30 + v24;
-    FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = v3c;
+    FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = MBPosOf(m_obj) + MBHorizOf(m_obj) * FLD(float, FLD(void*, this, 0xb8), 0xa2cc);
     FLD(vector, FLD(void*, this, 0xb4), 0x5d4) = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
     FLD(float, FLD(void*, this, 0xb4), 0x5e0) = FLD(float, FLD(void*, this, 0xb8), 0xa2cc);
     }
     Enemy_StartAction_Move();
     SCR_SetMetaLabel(11);
-    goto S11;
-L44:
-    SCR_SetMetaLabel(0);
-    goto L1AC;
 S11:
     if (FLD(long, FLD(void*, this, 0xb4), 0x16b4) == 0) {
         if (!Enemy_IsCurrentActionFinished()) return 1;
@@ -948,17 +936,13 @@ S11:
         SCR_SetMetaLabel(0);
         goto L1AC;
     }
-    if (FLD(float, FLD(void*, this, 0xb8), 0xa2cc) >= 0.0f) goto L194;
+    if (!(FLD(float, FLD(void*, this, 0xb8), 0xa2cc) < 0.0f)) goto L194;
     FLD(float, FLD(void*, this, 0xb8), 0xa2cc) = 3.0f;
     goto L1A0;
 L194:
-    FLD(float, FLD(void*, this, 0xb8), 0xa2cc) = 6.0f;
+    FLD(float, FLD(void*, this, 0xb8), 0xa2cc) = -3.0f;
 L1A0:
-    {
-        long nz = (r31 != 0);
-        r31 = r31 - 1;
-        if (nz) goto L18;
-    }
+    if (r31-- != 0) goto L18;
 L1AC:
     if (SCR_i_GetMetaLabel() != 0) goto L04;
     Enemy_StartAnimWait();
@@ -969,8 +953,6 @@ RET2:
     return 2;
 }
 
-// NONMATCHING: 95% stack layout of the zero-vector temporary
-// NONMATCHING: 95.0% stack layout of zero-vector temporary
 long RS2_Enemy::_Enemy_State_Dodge() {
     if (FLD(float, FLD(void*, this, 0xb4), 0x5e0) < FLD(float, FLD(void*, this, 0xb4), 0xa74)) goto A048;
     if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5e4)) == 1) goto A048;
@@ -993,9 +975,7 @@ A0E0:
         OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v38);
         vector v2c = FLD(vector, FLD(void*, this, 0xb4), 0x5e4) - v38;
         v2c.z = 0.0f;
-        vector v14;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v2c, (MTH_tt_Vector3*)&v14);
-        FLD(vector, FLD(void*, this, 0xb4), 0x16b8) = v14;
+        FLD(vector, FLD(void*, this, 0xb4), 0x16b8) = MBNormed(v2c);
         FLD(long, FLD(void*, this, 0xb4), 0xa20) = 2;
         if (FLD(long, FLD(void*, this, 0xb8), 0x2d94) != 0) {
             if (FLD(float, FLD(void*, this, 0xb4), 0x5e0) < FLD(float, FLD(void*, this, 0xb4), 0x9b0)) {
@@ -1092,8 +1072,8 @@ RET2:
 // NONMATCHING: 98% loop counter register (r29/r30) around the EPM block
 // NONMATCHING: 98.2% loop counter register around EPM block
 long RS2_Enemy::_Enemy_State_Impact() {
+    long cnt;
     long r29;
-    float f31;
     vector v28;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 5) goto S5;
@@ -1103,7 +1083,7 @@ long RS2_Enemy::_Enemy_State_Impact() {
         FLD(long, FLD(void*, this, 0xb8), 0x2e28) = FLD(long, FLD(void*, this, 0xb4), 0x4c0);
         Enemy_OnExitState_Impact();
     }
-    if (!SCR_TrackTestTransition_C(4)) goto RET2;
+    if (!SCR_TrackTestTransition_C(4)) goto D7C;
     FLD(long, FLD(void*, this, 0xb4), 0x1a38) = 1;
     FLD(float, FLD(void*, this, 0xb8), 0x2ed8) = TIME_Get_C();
     FLD(float, FLD(void*, this, 0xb4), 0x1d48) = Enemy_GetWaitDurationAfterImpact();
@@ -1126,11 +1106,10 @@ long RS2_Enemy::_Enemy_State_Impact() {
     Enemy_PlayAnimImpact();
     SCR_SetMetaLabel(5);
 S5:
-    r29 = 0;
-    f31 = 0.0f;
+    cnt = 0;
     goto AFC;
 A6C:
-    if (r29++ != 0) return 1;
+    if (cnt++ != 0) return 1;
     goto AF0;
 A84:
     if (Enemy_IsAnimFinished() != 0) {
@@ -1143,20 +1122,20 @@ A84:
         float dt = SlowMotion_GetRealDT(m_scr, o);
         FLD(float, FLD(void*, this, 0xb4), 0x1f1c) = FLD(float, FLD(void*, this, 0xb4), 0x1f1c) - dt;
     }
-    if (FLD(float, FLD(void*, this, 0xb4), 0x1f1c) < f31) {
-        FLD(float, FLD(void*, this, 0xb4), 0x1f1c) = f31;
+    if (FLD(float, FLD(void*, this, 0xb4), 0x1f1c) < 0.0f) {
+        FLD(float, FLD(void*, this, 0xb4), 0x1f1c) = 0.0f;
     }
 AF0:
-    if (r29-- != 0) goto A84;
+    if (cnt-- != 0) goto A84;
 AFC:
     if (SCR_i_GetMetaLabel() != 0) goto A6C;
     if (Enemy_PlayAnimImpactExit() == 0) goto B80;
     SCR_SetMetaLabel(6);
 S6:
-    r29 = 0;
+    cnt = 0;
     goto B74;
 B34:
-    if (r29++ != 0) return 1;
+    if (cnt++ != 0) return 1;
     goto B68;
 B4C:
     if (Enemy_IsAnimFinished() != 0) {
@@ -1164,7 +1143,7 @@ B4C:
         goto B74;
     }
 B68:
-    if (r29-- != 0) goto B4C;
+    if (cnt-- != 0) goto B4C;
 B74:
     if (SCR_i_GetMetaLabel() != 0) goto B34;
 B80:
@@ -1215,8 +1194,6 @@ S7:
 D68:
     Enemy_GoalUpdate();
 D7C:
-    return 2;
-RET2:
     return 2;
 }
 

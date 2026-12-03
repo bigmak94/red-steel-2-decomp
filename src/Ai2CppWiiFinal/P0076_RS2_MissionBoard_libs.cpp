@@ -107,7 +107,6 @@ long RS2_MissionBoard_libs::RS2_MissionBoard_OnDestroy(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 99.5% original stack frame is 0x70 (ours 0x30); extra unexplained locals
 long RS2_MissionBoard_libs::RS2_MissionBoard_FirstInit(ViD_tt_Stock_& stk) {
     SCR_tt_Signal_ sig;
     SCR2CPP_Context ctx(m_scr);
@@ -126,14 +125,13 @@ void RS2_MissionBoard_libs::RS2_MissionBoard_CheckTier() {
     }
 }
 
-// NONMATCHING: 99.9% last two adds of the slot index are in a different register order
 void RS2_MissionBoard_libs::RS2_MissionBoard_InitPosterMat() {
     SCR2CPP_Context ctx(m_scr);
     long K = 0x10000000;
     long arr[5];
     for (long row = 0; row < 6; row++) {
         for (long col = 0; col < 3; col++) {
-            OBJ* entry = *(OBJ**)(row * 12 + (char*)m_initVars + col * 4);
+            OBJ* entry = *(OBJ**)(col * 4 + (char*)m_initVars + row * 12);
             if (entry) {
                 VIS* o = (VIS*)OBJ_MDFGet_C(entry, 3, 0);
                 if (o) {
@@ -154,8 +152,7 @@ void RS2_MissionBoard_libs::RS2_MissionBoard_InitPosterMat() {
                         MATANIM_SetInt_C((long)anim, 1, K + 1, 0);
                         MATANIM_SetInt_C((long)anim, 0, K + 1, 1);
                     }
-                    long mx = MTH_IntMax_C(4 - ((RS2_MissionBoard_IV*)m_initVars)->m_maxTier, 0);
-                    long slot = (row + col * 6) + mx + 1;
+                    long slot = (row + col * 6 + 1) + MTH_IntMax_C(4 - ((RS2_MissionBoard_IV*)m_initVars)->m_maxTier, 0);
                     slot = ((RS2_QuestManager_libs*)UNI_NATIVE(0x13e94))->QuestManager_GetQuestMenuPlayerFromSlot(slot);
                     slot = ((RS2_QuestManager_libs*)UNI_NATIVE(0x13e94))->QuestManager_GetQuestRelatedSafeplace(slot);
                     o = MATANIM_CreateInstanceAnim_C(o, 1);
@@ -212,7 +209,6 @@ void RS2_MissionBoard_libs::RS2_MissionBoard_NewTierBlink() {
     }
 }
 
-// NONMATCHING: 98.8% loop induction and constant zero registers differ (_savegpr_23 vs _savegpr_22)
 void RS2_MissionBoard_libs::RS2_MissionBoard_TakeMission() {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_Dialog_libs*)UNI_NATIVE(0x13eb0))->Dialog_IsPlaying()) {
@@ -223,9 +219,8 @@ void RS2_MissionBoard_libs::RS2_MissionBoard_TakeMission() {
     long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)((RS2_MissionBoard_IV*)m_initVars)->m_zde, arr, 5, 4);
     long found = 0;
     if (n > 0) {
-        long off = 0;
-        for (long i = 0; i < n; i++, off += 4) {
-            OBJ* o = (OBJ*)OBJ_MDFGet_C(*(OBJ**)((char*)arr + off), 0, 0);
+        for (long i = 0; i < n; i++) {
+            OBJ* o = (OBJ*)OBJ_MDFGet_C(arr[i], 0, 0);
             if (o) {
                 if (SCR_IsModel_C((SCR*)o, lbl_1_bss_2EC)) {
                     found = 1;

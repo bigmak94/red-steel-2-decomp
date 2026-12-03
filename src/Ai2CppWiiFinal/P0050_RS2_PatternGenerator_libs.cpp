@@ -53,8 +53,11 @@ public:
 };
 
 static inline RS2_PatternGenerator_vars* PGV(void* p) { return (RS2_PatternGenerator_vars*)p; }
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector PosInitOf(OBJ* o) { vector r; OBJ_PosInitGet_C(o, &r); return r; }
+inline vector ToLocalOf(OBJ* o, const vector& g) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&g, (MTH_tt_Vector3*)&r); return r; }
+inline void AddMatrixScaleW(VIF* v, long i, const vector& a, const vector& b, const vector& c, const vector& d) { VIF_AddMatrixScale_C(v, i, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c, (MTH_tt_Vector3*)&d); }
 
-// NONMATCHING: 99.6% stack slot order of the vector locals (pos/posInit/v38/v44) differs from original
 void RS2_PatternGenerator_libs::VIF_List_Init() {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 0x2a, 0);
@@ -77,17 +80,12 @@ void RS2_PatternGenerator_libs::VIF_List_Init() {
             sight2.y = sight.y;
             sight2.z = sight.z;
             float r = MTH_FloatRand_C(PGV(m_vars)->rndA, PGV(m_vars)->rndB);
-            vector scale(r, r, r);
-            vector v14(0.0f, 0.0f, 1.0f);
-            vector posInit;
-            OBJ_PosInitGet_C(m_obj, &posInit);
-            vector pos;
-            OBJ_PosGet_C((OBJ*)PGV(m_vars)->handles[i], &pos);
-            vector v38(pos.x - posInit.x, pos.y - posInit.y, pos.z - posInit.z);
-            vector v44;
-            MTH_VecGlobalToLocal_C(m_obj, &v38, &v44);
-            long idx = MTH_IntRand_C(0, PGV(m_vars)->numVisuals);
-            VIF_AddMatrixScale_C((VIF*)PGV(m_vars)->vif, idx, &v44, &sight2, &v14, &scale);
+            // call args are temporaries allocated in parse order, evaluated right to left (ap/bp: see P0051)
+            vector* ap;
+            vector* bp;
+            AddMatrixScaleW((VIF*)PGV(m_vars)->vif, MTH_IntRand_C(0, PGV(m_vars)->numVisuals),
+                ToLocalOf(m_obj, vector(bp->x - ap->x, bp->y - ap->y, (bp = &PosOf((OBJ*)PGV(m_vars)->handles[i]))->z - (ap = &PosInitOf(m_obj))->z)),
+                sight2, vector(0.0f, 0.0f, 1.0f), vector(r, r, r));
         }
     }
 }

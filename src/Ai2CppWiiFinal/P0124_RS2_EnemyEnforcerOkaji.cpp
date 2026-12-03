@@ -787,11 +787,9 @@ void RS2_EnemyEnforcerOkaji::StaticInit() { RS2_EnemyEnforcerOkaji_libs::StaticI
 
 void RS2_EnemyEnforcerOkaji::Init(SCR* scr) {}
 
-// NONMATCHING: 98.7% float constant base register loaded before the counter init (reg order differs)
 long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_State_Defense() {
     long r30;
     long r29;
-    float f31;
     long m = SCR_i_GetMetaLabel();
     if (m == 1) goto L6470;
     if (m == 2) goto L64C4;
@@ -820,14 +818,13 @@ L6470:
         goto L6534;
     }
 L64C4:
-    f31 = 0.0f;
     r30 = 0;
     goto L6528;
 L64D4:
     if (r30++ == 0) goto L651C;
     return 1;
 L64EC:
-    if (*(float*)((char*)m_vars + 0x430) > f31) goto L6508;
+    if (*(float*)((char*)m_vars + 0x430) > 0.0f) goto L6508;
     SCR_SetMetaLabel(0);
     goto L6528;
 L6508:
@@ -898,7 +895,6 @@ L6718:
     return 2;
 }
 
-// NONMATCHING: 98.7% this/state register assignment swapped (this in r30, original r31); rest matches
 long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_RestoreArmour() {
     long r29 = 0;
     if (SCR_TrackTestTransition_C(1)) {
@@ -932,8 +928,7 @@ long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_RestoreArmour() {
                 }
             } else {
                 if (*(long*)((char*)m_initVars + 0xB1E0) == 0) {
-                    SCR_tt_StringID_ sid; sid.id = *(unsigned long*)((char*)m_initVars + 0xB438); sid.id2 = *(unsigned long*)((char*)m_initVars + 0xB43C);
-                    ((RS2_MsgManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E9C)))->MsgManager_AddMsg(ObjMe(), sid, 0);
+                    ((RS2_MsgManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E9C)))->MsgManager_AddMsg(ObjMe(), *(SCR_tt_StringID_*)((char*)m_initVars + 0xB438), 0);
                 }
             }
             if (*(long*)((char*)m_initVars + 0xB20C) != 0) {
@@ -977,7 +972,6 @@ long RS2_EnemyEnforcerOkaji::TRACK_EnemyEnforcerOkaji_RestoreArmour(void* self, 
     return ((RS2_EnemyEnforcerOkaji*)self)->_EnemyEnforcerOkaji_RestoreArmour();
 }
 
-// NONMATCHING: 99.4% original emits a duplicated beq on the same compare (source form not found)
 long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_State_Idle() {
     long r29;
     if (SCR_i_GetMetaLabel() == 5) goto L6DB4;
@@ -993,9 +987,7 @@ long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_State_Idle() {
         *(long*)((char*)m_vars + 0x4c0) = r29;
         *(long*)((char*)m_vars + 0x4c4) = r29;
         *(long*)((char*)m_initVars + 0xB254) = r29;
-        if (*(long*)((char*)m_initVars + 0xB20C) != 0) {
-            ((Geea_Spawner_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0xB210)))->Geea_Spawner_Activate(1);
-        }
+        if (*(long*)((char*)m_initVars + 0xB20C) != 0 && (unsigned long)*(long*)((char*)m_initVars + 0xB20C) != 0) { ((Geea_Spawner_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0xB210)))->Geea_Spawner_Activate(1); }
     }
     if (SCR_TrackTestTransition_C(2)) {
         *(long*)((char*)m_initVars + 0x2e1c) = 1;
@@ -1047,15 +1039,16 @@ L6CB0:
         *(vector*)((char*)m_vars + 0x5c4) = vector(0.0f, 0.0f, 0.0f);
         Enemy_InformEnemyManagerToCloseArena();
         SCR_SetMetaLabel(5);
-    }
 L6DB4:
-    if (Enemy_UpdateRotationToTarget() != 0) {
-        return 1;
+        if (Enemy_UpdateRotationToTarget() != 0) {
+            return 1;
+        }
+        SCR_SetMetaLabel(0);
+        Enemy_DetectTargetToWait();
+        Enemy_InformEnemyManagerToStartFighting(1);
+        Enemy_GoalUpdate();
+        goto L6E48;
     }
-    SCR_SetMetaLabel(0);
-    Enemy_DetectTargetToWait();
-    Enemy_InformEnemyManagerToStartFighting(1);
-    Enemy_GoalUpdate();
     goto L6E48;
 L6E0C:
     if (Enemy_IsAnimFinished() == 0) goto L6E48;

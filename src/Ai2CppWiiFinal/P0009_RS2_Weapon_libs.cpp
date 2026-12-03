@@ -232,7 +232,9 @@ long RS2_Weapon_libs::Weapon_Checkpoints_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 99.9% stack slot order of the vector locals (v2c/v44 swapped; inline-wrapper variants tried, no gain)
+inline vector UMU_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector UMU_ToGlobal(OBJ* o, MTH_tt_Vector3* l) { vector r; MTH_VecLocalToGlobal_C(o, l, &r); return r; }
+
 void RS2_Weapon_libs::Weapon_UpgradeMeshUpdate() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -247,23 +249,13 @@ void RS2_Weapon_libs::Weapon_UpgradeMeshUpdate() {
     OBJ_RotationGetM44_C(obj, &m1);
     OBJ_RotationSetM44_C(P0009_FLD(OBJ*, m_x58, 0x284), &m1);
     OBJ_ScaleSet_C(P0009_FLD(OBJ*, m_x58, 0x284), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298));
-    vector v2c;
-    MTH_VecLocalToGlobal_C(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c), &v2c);
-    vector v38;
-    OBJ_PosGet_C(obj, &v38);
-    vector v44 = v38 + v2c;
-    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x284), &v44);
+    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x284), (MTH_tt_Vector3*)&(UMU_PosOf(obj) + UMU_ToGlobal(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c))));
     OBJ_HieSetFather_C(P0009_FLD(OBJ*, m_x58, 0x288), obj);
     MTH_tt_Matrix44 m2;
     OBJ_RotationGetM44_C(obj, &m2);
     OBJ_RotationSetM44_C(P0009_FLD(OBJ*, m_x58, 0x288), &m2);
     OBJ_ScaleSet_C(P0009_FLD(OBJ*, m_x58, 0x288), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298));
-    vector v8;
-    MTH_VecLocalToGlobal_C(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c), &v8);
-    vector v14;
-    OBJ_PosGet_C(obj, &v14);
-    vector v20 = v14 + v8;
-    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x288), &v20);
+    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x288), (MTH_tt_Vector3*)&(UMU_PosOf(obj) + UMU_ToGlobal(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c))));
     SCR2CPP_PopContext(ctx);
 }
 
@@ -530,7 +522,7 @@ void RS2_Weapon_libs::Weapon_AddUpgrade(long l) {
     Weapon_UpgradeEffect(l, cur + 1);
 }
 
-// NONMATCHING: 98.3% register order of the mask computation (adj/q in r31/r30, original r30/r31)
+// NONMATCHING: 98.3% register allocation: original coalesces adj with n (r30) and q with l (r31), uses 3 saved regs instead of 4
 void RS2_Weapon_libs::Weapon_AddUpgradeSpecific(long l, long n) {
     SCR2CPP_Context ctx(m_scr);
     long adj = -1;
@@ -693,7 +685,6 @@ void RS2_Weapon_libs::WeaponGetDataSets() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 99.9% vector slot order of v2c/v38/v44 (same as UpgradeMeshUpdate)
 void RS2_Weapon_libs::Weapon_MaterialInit() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -723,47 +714,46 @@ void RS2_Weapon_libs::Weapon_MaterialInit() {
     OBJ_RotationGetM44_C(obj, &m1);
     OBJ_RotationSetM44_C(P0009_FLD(OBJ*, m_x58, 0x284), &m1);
     OBJ_ScaleSet_C(P0009_FLD(OBJ*, m_x58, 0x284), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298));
-    vector v2c;
-    MTH_VecLocalToGlobal_C(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c), &v2c);
-    vector v38;
-    OBJ_PosGet_C(obj, &v38);
-    vector v44 = v38 + v2c;
-    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x284), &v44);
+    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x284), (MTH_tt_Vector3*)&(UMU_PosOf(obj) + UMU_ToGlobal(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c))));
     OBJ_HieSetFather_C(P0009_FLD(OBJ*, m_x58, 0x288), obj);
     MTH_tt_Matrix44 m2;
     OBJ_RotationGetM44_C(obj, &m2);
     OBJ_RotationSetM44_C(P0009_FLD(OBJ*, m_x58, 0x288), &m2);
     OBJ_ScaleSet_C(P0009_FLD(OBJ*, m_x58, 0x288), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298), P0009_FLD(float, m_x58, 0x298));
-    vector v8;
-    MTH_VecLocalToGlobal_C(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c), &v8);
-    vector v14;
-    OBJ_PosGet_C(obj, &v14);
-    vector v20 = v14 + v8;
-    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x288), &v20);
+    OBJ_PosSet_C(P0009_FLD(OBJ*, m_x58, 0x288), (MTH_tt_Vector3*)&(UMU_PosOf(obj) + UMU_ToGlobal(obj, (MTH_tt_Vector3*)((char*)m_x58 + 0x28c))));
     SCR2CPP_PopContext(ctx);
 }
 
-// NONMATCHING: 98.8% operand order of the struct-array offset adds (base-first form reshuffles the loop registers)
 void RS2_Weapon_libs::WeaponInit() {
     SCR2CPP_Context ctx(m_scr);
     Weapon_MaterialInit();
     Weapon_UpgradeInit();
+#define WI_F(type, o) (*(type*)((char*)m_x58 + (o) + off))
     for (long i = 0; i < 5; i++) {
         long off = i * 0x2c;
-        P0009_FLD(long, m_x58, 0x310 + off) = 0;
-        P0009_FLD(vector, m_x58, 0x314 + off) = vector(0.0f, 0.0f, 0.0f);
-        P0009_FLD(float, m_x58, 0x320 + off) = 0.0f;
-        P0009_FLD(float, m_x58, 0x324 + off) = 0.0f;
-        P0009_FLD(long, m_x58, 0x328 + off) = 0;
-        P0009_FLD(float, m_x58, 0x32c + off) = 0.0f;
-        P0009_FLD(vector, m_x58, 0x330 + off) = vector(0.0f, 0.0f, 0.0f);
+        WI_F(long, 0x310) = 0;
+        WI_F(vector, 0x314) = vector(0.0f, 0.0f, 0.0f);
+        WI_F(float, 0x320) = 0.0f;
+        WI_F(float, 0x324) = 0.0f;
+        WI_F(long, 0x328) = 0;
+        WI_F(float, 0x32c) = 0.0f;
+        WI_F(vector, 0x330) = vector(0.0f, 0.0f, 0.0f);
     }
 }
+#undef WI_F
 
-// NONMATCHING: 97.8% parameter copy register order
+inline vector CSD_Rotate(const vector& v, float a, const vector& axis) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, a, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r); return r; }
+
+// NONMATCHING: 98.9% float register assignment (ratio/angle/scale in f31/f29/f28 in the original) and first param-copy load register order
 vector RS2_Weapon_libs::Weapon_ComputeShootDispersion(vector v) {
     SCR2CPP_Context ctx(m_scr);
-    vector pv = v;
+    vector pv;
+    long pc2 = ((long*)&v)[2];
+    long pc1 = ((long*)&v)[1];
+    long pc0 = ((long*)&v)[0];
+    ((long*)&pv)[2] = pc2;
+    ((long*)&pv)[1] = pc1;
+    ((long*)&pv)[0] = pc0;
     float f30 = MTH_FloatBlend_C(P0009_FLD(float, m_x54, 0x94), P0009_FLD(float, m_x54, 0x9c) * P0009_FLD(float, m_x58, 0x2f0), P0009_FLD(float, m_x58, 0x2f8));
     SCR* scr2 = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70);
     if (!((RS2_PlayerController_libs*)SCR_go_GetNativeObject(scr2))->PC_IsPointerValid()) {
@@ -777,10 +767,7 @@ vector RS2_Weapon_libs::Weapon_ComputeShootDispersion(vector v) {
     if (!((RS2_PlayerController_libs*)SCR_go_GetNativeObject(scr2))->PC_IsPointerValid()) {
         f28 = 1.0f;
     }
-    vector v14(0.0f, 0.0f, 1.0f);
-    vector v20(1.0f, 0.0f, 0.0f);
-    vector v2c;
-    MTH_VecRotate_C((MTH_tt_Vector3*)&v20, f29, (MTH_tt_Vector3*)&v14, (MTH_tt_Vector3*)&v2c);
+    vector v2c = CSD_Rotate(vector(1.0f, 0.0f, 0.0f), f29, vector(0.0f, 0.0f, 1.0f));
     v2c.x = v2c.x * f31 * f28;
     v2c.y = v2c.y * f30 * f28;
     v2c.z = v2c.z * f28;
@@ -791,7 +778,7 @@ vector RS2_Weapon_libs::Weapon_ComputeShootDispersion(vector v) {
     P0009_FLD(float, m_x54, 0xb0) = MTH_FloatBlend_C(P0009_FLD(float, m_x54, 0x94), P0009_FLD(float, m_x54, 0x9c), P0009_FLD(float, m_x58, 0x2f8));
     P0009_FLD(float, m_x54, 0xbc) = P0009_FLD(float, m_x54, 0xa8) * P0009_FLD(float, m_x58, 0x2f8);
     P0009_FLD(float, m_x54, 0xb8) = P0009_FLD(float, m_x54, 0xb0);
-    P0009_FLD(float, m_x58, 0x300) = 1.0f;
+    P0009_FLD(float, m_x58, 0x300) = 0.15f;
     if (P0009_FLD(long, m_x54, 0xc4) == 0) {
         v2c = vector(0.0f, 0.0f, 0.0f);
     }

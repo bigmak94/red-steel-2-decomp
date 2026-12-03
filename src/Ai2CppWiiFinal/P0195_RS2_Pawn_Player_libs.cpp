@@ -371,13 +371,13 @@ public:
     long PawnPlr_CheckPointPlr();
     long PawnPlr_CloseEnoughToTarget(object);
     void PawnPlr_CollideBreakable();
-    long PawnPlr_CollideNPC();
+    void PawnPlr_CollideNPC();
     long PawnPlr_ConsumePickUpSpec(long);
     long PawnPlr_ConsumePickUp(long, long);
     long PawnPlr_CounterStart();
     long PawnPlr_CounteredShotCompute(vector);
     long PawnPlr_CounteredStart();
-    long PawnPlr_CrossMove();
+    void PawnPlr_CrossMove();
     void PawnPlr_CrossReinitState();
     long PawnPlr_CrossingDoorMove();
     long PawnPlr_CurHasSignal(long);
@@ -999,6 +999,8 @@ public:
     vector PC_GetSynchroPos();
     void* PC_GetCamera();
     void PC_SetInvincibility(long);
+    long PC_GetAction();
+    object PC_GetLockedTarget();
 };
 long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p);
 void* OBJ_MDFGet_C(OBJ* obj, long a, long b);
@@ -1185,6 +1187,245 @@ long RS2_Pawn_Player_libs::TExec_SectorsToKeepActive(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+// ---- PawnPlr_CollideNPC helpers ----
+class RS2_TutorialManager_libs {
+public:
+    object RS2_TutorialManager_GetTrainingDummy();
+};
+class RS2_Tutorial_Dummy_libs {
+public:
+    long RS2_Tutorial_Dummy_IsPlayerInRange();
+    long DummyTuto_IsFinishKillInProgress();
+};
+class RS2_EnemyManager_libs {
+public:
+    long EnemyManager_GetEnemyActiveCount();
+    object EnemyManager_GetEnemyActive(long);
+};
+class Geea_Manager_libs {
+public:
+    long GeeaManager_GetEnemyActiveCount();
+    object GeeaManager_GetEnemyActive(long);
+};
+class GEEA_Mover_libs {
+public:
+    long GEEA_Mover_GonnaToExplode();
+    float Geea_GetSnapDistance();
+};
+class RS2_Enemy_libs {
+public:
+    long Enemy_IsLifted();
+};
+static OBJ* lbl_1_bss_6C8;
+static unsigned long lbl_1_bss_6CC;
+SCR* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
+long MDF_IsApply_C(MDF* m);
+float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecSqrNorm_C(MTH_tt_Vector3* a);
+long MTH_VecNull_C(MTH_tt_Vector3* a);
+void MTH_VecSetNormalize_C(MTH_tt_Vector3* a);
+void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void DYN_ZDMLocalPosGet_C(DYN* d, long k, MTH_tt_Vector3* v);
+void DYN_ZDMLocalPosSet_C(DYN* d, long k, MTH_tt_Vector3* v);
+float DYN_ZDMSizeGet_C(DYN* d, long k);
+long DYN_ZDMCheckAndSet_C(DYN* d, long k, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** out, long n, long mode);
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
+// a vector built inline (init-list ctor: small enough for -inline auto, unlike vector(x,y,z))
+struct CNP_V3 { float x, y, z; CNP_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline vector CNP_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector CNP_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &r); return r; }
+inline void CNP_Normalize(const vector& v, vector& out) { MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &out); }
+inline vector CNP_ZDMPos(DYN* d) { vector r; DYN_ZDMLocalPosGet_C(d, 0, &r); return r; }
+inline vector CNP_SpeedOf(DYN* d) { vector r; DYN_SpeedGet_C(d, &r); return r; }
+inline void CNP_ZDMPosSet(DYN* d, const vector& v) { DYN_ZDMLocalPosSet_C(d, 0, (MTH_tt_Vector3*)&v); }
+inline void CNP_SpeedSet(DYN* d, const vector& v) { DYN_SpeedSet_C(d, (MTH_tt_Vector3*)&v); }
+inline void CNP_GlobalToLocal(OBJ* o, const vector& v, vector& out) { MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, &out); }
+inline long CNP_CheckAndSet(DYN* d, const CNP_V3& sz, const vector& p) { return DYN_ZDMCheckAndSet_C(d, 0, (MTH_tt_Vector3*)&sz, (MTH_tt_Vector3*)&p); }
+#define CNP_IV(off) (*(long*)((char*)m_initVars + (off)))
+#define CNP_PC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))
+#define CNP_EMGR() ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
+
+// PawnPlr_CollideNPC__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_CollideNPC() {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* e;
+    OBJ* ov;
+    long lifting = 0;
+    if ((CNP_PC()->PC_GetAction() == 0x2d && CNP_IV(0x740) != 0) || CNP_IV(0x784) != 0) {
+        lifting = 1;
+    }
+    object dummy = ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_6C8, 0, 0)))->RS2_TutorialManager_GetTrainingDummy();
+    if (dummy.m_handle != 0) {
+        SCR* dmdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, dummy, lbl_1_bss_6CC);
+        if (dmdf != 0
+            && ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(dmdf))->RS2_Tutorial_Dummy_IsPlayerInRange() != 0
+            && ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(dmdf))->DummyTuto_IsFinishKillInProgress() == 0
+            && ((RS2_Actor_libs*)SCR_go_GetNativeObject(dmdf))->Actor_IsActive() != 0) {
+            SCR* dmdf2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, dummy, lbl_1_bss_6CC);
+            vector dPos;
+            OBJ_PosGet_C((OBJ*)dummy.m_handle, &dPos);
+            dPos.z = 0.0f;
+            vector myPos;
+            OBJ_PosGet_C(m_obj, &myPos);
+            myPos.z = 0.0f;
+            float snap = ((RS2_Actor_libs*)SCR_go_GetNativeObject(dmdf2))->Actor_GetSnapDistance();
+            if (MTH_VecSqrDistance_C(&myPos, &dPos) <= snap * snap) {
+                vector dir;
+                CNP_Normalize(myPos - dPos, dir);
+                dir.z = 0.0f;
+                vector tgt = dPos + dir * snap;
+                tgt.z = CNP_PosOf(m_obj).z;
+                DYN* dyn = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+                if (dyn != 0) {
+                    vector zl;
+                    DYN_ZDMLocalPosGet_C(dyn, 0, &zl);
+                    float size = DYN_ZDMSizeGet_C(dyn, 0);
+                    vector loc;
+                    CNP_GlobalToLocal(m_obj, tgt - CNP_PosOf(m_obj), loc);
+                    CNP_ZDMPosSet(dyn, zl + vector(0.0f, 0.0f, 0.1f));
+                    if (CNP_CheckAndSet(dyn, CNP_V3(size, size, size), CNP_ZDMPos(dyn) + loc)) {
+                        DYN_ZDMLocalPosSet_C(dyn, 0, &zl);
+                        CNP_SpeedSet(dyn, CNP_SpeedOf(dyn) + (tgt - CNP_PosOf(m_obj)) / SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    }
+                    DYN_ZDMLocalPosSet_C(dyn, 0, &zl);
+                }
+            }
+        }
+    }
+    long nEnemies = CNP_EMGR()->EnemyManager_GetEnemyActiveCount();
+    long nGeea = 0;
+    if (CNP_IV(0x1edc) != 0) {
+        nGeea = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x1edc), 0, 0)))->GeeaManager_GetEnemyActiveCount();
+    }
+    long total = nEnemies + nGeea;
+    long i;
+    for (i = 0; i < total; i++) {
+        if (i < nEnemies) {
+            e = (OBJ*)CNP_EMGR()->EnemyManager_GetEnemyActive(i).m_handle;
+        } else {
+            e = (OBJ*)((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x1edc), 0, 0)))->GeeaManager_GetEnemyActive(i - nEnemies).m_handle;
+        }
+        if (e == 0) continue;
+        if (CNP_IV(0xa10) != 0 && CNP_IV(0xc0) != 3 && CNP_IV(0xc0) != 6) {
+            if (e == *(OBJ**)((char*)m_initVars + 0x98)) continue;
+        } else if (CNP_IV(0x784) != 0) {
+            if (e == *(OBJ**)((char*)m_initVars + 0x78c)) continue;
+        }
+        SCR* emdf = (SCR*)OBJ_MDFGet_C(e, 0, 0);
+        if (i < nEnemies) {
+            if (MDF_IsApply_C((MDF*)OBJ_MDFGet_C(e, 0x15, 0)) == 0) {
+                ((RS2_Actor_Enhanced_libs*)SCR_go_GetNativeObject(emdf))->Actor_SetRepulsionSpeed(vector(0.0f, 0.0f, 0.0f));
+                continue;
+            }
+        } else {
+            if (((GEEA_Mover_libs*)SCR_go_GetNativeObject(emdf))->GEEA_Mover_GonnaToExplode() != 0) continue;
+        }
+        ZDE* zde = (ZDE*)OBJ_MDFGet_C(e, 0x13, 1);
+        object overlaps[20];
+        float snap;
+        if (i < nEnemies) {
+            snap = ((RS2_Pawn_libs*)SCR_go_GetNativeObject(emdf))->Pawn_GetSnapDistance();
+        } else {
+            snap = ((GEEA_Mover_libs*)SCR_go_GetNativeObject(emdf))->Geea_GetSnapDistance();
+        }
+        long lifted;
+        if (i < nEnemies) {
+            lifted = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(emdf))->Enemy_IsLifted();
+        } else {
+            lifted = 0;
+        }
+        if ((e != (OBJ*)CNP_PC()->PC_GetLockedTarget().m_handle || lifted == 0) && e != *(OBJ**)((char*)m_initVars + 0xac4)) {
+            if (zde == 0) continue;
+            long n = ZDE_ZdeMdfGetAllOverlaps_C(zde, (OBJ**)overlaps, 0x14, 4);
+            long j;
+            for (j = 0; j < n; j++) {
+                ov = (OBJ*)overlaps[j].m_handle;
+                if (ov == (OBJ*)SCR_ObjMe_C()) {
+                    vector ePos;
+                    OBJ_PosGet_C(e, &ePos);
+                    vector dir;
+                    vector tgt;
+                    if (i < nEnemies) {
+                        dir = CNP_Normed(CNP_PosOf(m_obj) - ePos);
+                        tgt = ePos + dir * snap;
+                        tgt.z = CNP_PosOf(m_obj).z;
+                    } else {
+                        dir = CNP_PosOf(m_obj) - ePos;
+                        dir.z = 0.0f;
+                        if (MTH_VecSqrNorm_C(&dir) > snap * snap) goto NEXT;
+                        if (MTH_VecNull_C(&dir)) {
+                            dir = vector(0.0f, 1.0f, 0.0f);
+                        }
+                        MTH_VecSetNormalize_C(&dir);
+                        tgt = ePos + dir * snap;
+                        tgt.z = CNP_PosOf(m_obj).z;
+                    }
+                    DYN* dyn = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+                    if (dyn == 0) goto NEXT;
+                    vector zl;
+                    DYN_ZDMLocalPosGet_C(dyn, 0, &zl);
+                    float size = DYN_ZDMSizeGet_C(dyn, 0);
+                    vector loc;
+                    CNP_GlobalToLocal(m_obj, tgt - CNP_PosOf(m_obj), loc);
+                    CNP_ZDMPosSet(dyn, zl + vector(0.0f, 0.0f, 0.1f));
+                    if (lifting == 0 && CNP_CheckAndSet(dyn, CNP_V3(size, size, size), CNP_ZDMPos(dyn) + loc)) {
+                        DYN_ZDMLocalPosSet_C(dyn, 0, &zl);
+                        CNP_SpeedSet(dyn, CNP_SpeedOf(dyn) + (tgt - CNP_PosOf(m_obj)) / SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                    } else if (i < nEnemies) {
+                        vector want = CNP_PosOf(m_obj) - dir * snap;
+                        vector spd = (want - CNP_PosOf(e)) / SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+                        spd.z = 0.0f;
+                        ((RS2_Actor_Enhanced_libs*)SCR_go_GetNativeObject(emdf))->Actor_SetRepulsionSpeed(spd);
+                    } else {
+                        vector want = CNP_PosOf(m_obj) - dir * snap;
+                        want.z = CNP_PosOf(e).z;
+                        OBJ_PosSet_C(e, &want);
+                    }
+                    DYN_ZDMLocalPosSet_C(dyn, 0, &zl);
+                    goto NEXT;
+                }
+            }
+        } else {
+            vector ePos;
+            OBJ_PosGet_C(e, &ePos);
+            ePos.z = 0.0f;
+            vector myPos;
+            OBJ_PosGet_C(m_obj, &myPos);
+            myPos.z = 0.0f;
+            if (MTH_VecSqrDistance_C(&myPos, &ePos) > snap * snap) goto NEXT;
+            vector dir;
+            CNP_Normalize(myPos - ePos, dir);
+            dir.z = 0.0f;
+            vector tgt = ePos + dir * snap;
+            tgt.z = CNP_PosOf(m_obj).z;
+            DYN* dyn = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+            if (dyn == 0) goto NEXT;
+            vector zl;
+            DYN_ZDMLocalPosGet_C(dyn, 0, &zl);
+            float size = DYN_ZDMSizeGet_C(dyn, 0);
+            vector loc;
+            CNP_GlobalToLocal(m_obj, tgt - CNP_PosOf(m_obj), loc);
+            CNP_ZDMPosSet(dyn, zl + vector(0.0f, 0.0f, 0.1f));
+            if (CNP_CheckAndSet(dyn, CNP_V3(size, size, size), CNP_ZDMPos(dyn) + loc)) {
+                DYN_ZDMLocalPosSet_C(dyn, 0, &zl);
+                CNP_SpeedSet(dyn, CNP_SpeedOf(dyn) + (tgt - CNP_PosOf(m_obj)) / SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+            } else if (i < nEnemies) {
+                vector want = CNP_PosOf(m_obj) - dir * snap;
+                vector spd = (want - CNP_PosOf(e)) / SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+                spd.z = 0.0f;
+                ((RS2_Actor_Enhanced_libs*)SCR_go_GetNativeObject(emdf))->Actor_SetRepulsionSpeed(spd);
+            } else {
+                vector want = CNP_PosOf(m_obj) - dir * snap;
+                want.z = CNP_PosOf(e).z;
+                OBJ_PosSet_C(e, &want);
+            }
+            DYN_ZDMLocalPosSet_C(dyn, 0, &zl);
+        }
+    NEXT:;
+    }
+}
+
 // PawnPlr_FinishKillMove__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_FinishKillMove() {
     SCR2CPP_Context ctx(m_scr);
@@ -1356,6 +1597,282 @@ void RS2_Pawn_Player_libs::PawnPlr_Fade(long a, float f) {
 long RS2_Pawn_Player_libs::PawnPlr_IsQTEFading() {
     SCR2CPP_Context ctx(m_scr);
     return *(long*)((char*)m_initVars + 0x9ac);
+}
+
+// ---- PawnPlr_CrossMove helpers ----
+float TIME_GetDT_C();
+long ACT_IsAnimationTicked_C(ACT* act);
+float ACT_CurDurationGet_C(ACT* act);
+float ACT_ItemCurTimeRatioGet_C(ACT* act);
+void ACT_ItemCurTimeRatioSet_C(ACT* act, float r, long k);
+long ViD_PlatformCurrentGet_C();
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+class RS2_Hud_libs {
+public:
+    void Hud_SetQTEHint(long, long);
+};
+class RS2_Menu_libs {
+public:
+    void Menu_GameOver();
+};
+inline vector CRM_MBMove(ACT* act) { vector r; ACT_MBMoveGet_C(act, &r); return r; }
+inline vector CRM_LocalToGlobal(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline vector CRM_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+#define CRM_IV(off) (*(long*)((char*)m_initVars + (off)))
+#define CRM_FV(off) (*(float*)((char*)m_initVars + (off)))
+#define CRM_ACT() (*(ACT**)((char*)m_vars + 0x18))
+#define CRM_UNI(off) ((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
+
+// PawnPlr_CrossMove__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_CrossMove() {
+    SCR2CPP_Context ctx(m_scr);
+    vector pos(0.0f, 0.0f, 0.0f);
+    if (CRM_FV(0x978) < 0.0f) {
+        CRM_FV(0x978) = 0.0f;
+    }
+    CRM_FV(0x978) += TIME_GetDT_C();
+    if (CRM_IV(0x1ebc) != 0) {
+        MDF_ControlApplySet_C((MDF*)CRM_IV(0x490), 0);
+        if (ACT_IsAnimationTicked_C(CRM_ACT())) {
+            pos = CNP_PosOf(m_obj) + CRM_LocalToGlobal(m_obj, CRM_MBMove(CRM_ACT()));
+            OBJ_PosSetCut_C(m_obj, &pos);
+        }
+        switch (CRM_IV(0x1ebc)) {
+        case 1:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                if (CRM_IV(0x1ec0) > 0) {
+                    CRM_IV(0x1ebc) = 2;
+                    Pawn_PlayAnim(0x162, 1, 1.0f);
+                } else {
+                    CRM_IV(0x1ebc) = 4;
+                    Pawn_PlayAnim(0x164, 1, 1.0f);
+                }
+                CRM_FV(0x978) = 0.0f;
+                CRM_FV(0x970) = ACT_CurDurationGet_C(CRM_ACT());
+            }
+            break;
+        case 2:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                CRM_IV(0x1ec0)--;
+                if (CRM_IV(0x1ec0) > 0) {
+                    CRM_IV(0x1ebc) = 3;
+                    Pawn_PlayAnim(0x163, 1, 1.0f);
+                } else {
+                    CRM_IV(0x1ebc) = 4;
+                    Pawn_PlayAnim(0x164, 1, 1.0f);
+                }
+                CRM_FV(0x978) = 0.0f;
+                CRM_FV(0x970) = ACT_CurDurationGet_C(CRM_ACT());
+            }
+            break;
+        case 3:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                CRM_IV(0x1ec0)--;
+                if (CRM_IV(0x1ec0) > 0) {
+                    CRM_IV(0x1ebc) = 2;
+                    Pawn_PlayAnim(0x162, 1, 1.0f);
+                } else {
+                    CRM_IV(0x1ebc) = 4;
+                    Pawn_PlayAnim(0x164, 1, 1.0f);
+                }
+                CRM_FV(0x978) = 0.0f;
+                CRM_FV(0x970) = ACT_CurDurationGet_C(CRM_ACT());
+            }
+            break;
+        case 5:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                CRM_IV(0x1ec0)--;
+                if (CRM_IV(0x1ec0) > 0) {
+                    CRM_IV(0x1ebc) = 6;
+                    Pawn_PlayAnim(PawnPlr_GetAnimFall_Cycle(), 1, 1.0f);
+                } else {
+                    CRM_IV(0x1ebc) = 4;
+                    Pawn_PlayAnim(PawnPlr_GetAnimFall_End(), 1, 1.0f);
+                }
+                CRM_FV(0x978) = 0.0f;
+                CRM_FV(0x970) = ACT_CurDurationGet_C(CRM_ACT());
+            }
+            break;
+        case 6:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                CRM_IV(0x1ec0)--;
+                if (CRM_IV(0x1ec0) > 0) {
+                    CRM_IV(0x1ebc) = 6;
+                    Pawn_PlayAnim(PawnPlr_GetAnimFall_Cycle(), 1, 1.0f);
+                } else {
+                    CRM_IV(0x1ebc) = 4;
+                    Pawn_PlayAnim(PawnPlr_GetAnimFall_End(), 1, 1.0f);
+                }
+                CRM_FV(0x978) = 0.0f;
+                CRM_FV(0x970) = ACT_CurDurationGet_C(CRM_ACT());
+            }
+            break;
+        case 4:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                PawnPlr_CrossReinitState();
+                return;
+            }
+            break;
+        case 7:
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x7fc), 1);
+            if (CRM_FV(0x978) >= CRM_FV(0x970) && CRM_IV(0x98c) == 0) {
+                CRM_IV(0x1ebc) = 9;
+                CRM_IV(0x98c) = 1;
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject(CRM_UNI(0x13e84)))->Hud_SetQTEHint(1, 1);
+                if (CRM_IV(0x99c) == 0) {
+                    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(CRM_UNI(0x13e90)))->SfxManager_SlowMotion_SetType(6);
+                }
+                CRM_IV(0x998) = 1;
+            }
+            break;
+        case 9:
+            if (CRM_FV(0x1ec4) > 0.0f && CRM_IV(0x1ed8) == 0) {
+                Pawn_PlayAnim(0x16b, 1, 0.0f);
+                CRM_IV(0x1ed8) = 1;
+                break;
+            }
+            if (CRM_FV(0x1ed4) >= CRM_FV(0x1ed0)) {
+                PawnPlr_Play_Fall_Climb_Fail();
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject(CRM_UNI(0x13e84)))->Hud_SetQTEHint(0, 1);
+                CRM_FV(0x1ed4) = 0.0f;
+                CRM_IV(0x9a4) = 0;
+            } else if (CRM_FV(0x1ec4) > 0.0f) {
+                CRM_FV(0x1ec8) = ACT_ItemCurTimeRatioGet_C(CRM_ACT());
+                if ((ViD_PlatformCurrentGet_C() == 0 && CRM_FV(0x1ec8) >= 0.1f) || CRM_FV(0x1ec8) >= 0.95f) {
+                    PawnPlr_Play_Fall_Climb_Success();
+                    ((RS2_Hud_libs*)SCR_go_GetNativeObject(CRM_UNI(0x13e84)))->Hud_SetQTEHint(0, 0);
+                    CRM_FV(0x1ed4) = 0.0f;
+                    CRM_IV(0x9a4) = 1;
+                } else if (CRM_FV(0x1ec8) >= CRM_FV(0x1ec4) || CRM_IV(0x1ecc) != 0) {
+                    CRM_IV(0x1ecc) = 1;
+                    if (CRM_FV(0x1ec8) >= 0.01f) {
+                        CRM_FV(0x1ec4) -= 0.01f;
+                        CRM_FV(0x1ec8) -= 0.01f;
+                        ACT_ItemCurTimeRatioSet_C(CRM_ACT(), CRM_FV(0x1ec8), 0);
+                    } else if (CRM_FV(0x1ec8) < 0.01f) {
+                        CRM_FV(0x1ec8) = 0.0f;
+                        ACT_ItemCurTimeRatioSet_C(CRM_ACT(), CRM_FV(0x1ec8), 0);
+                    }
+                } else {
+                    CRM_FV(0x1ec8) += 0.01f;
+                    ACT_ItemCurTimeRatioSet_C(CRM_ACT(), CRM_FV(0x1ec8), 0);
+                }
+            }
+            CRM_FV(0x1ed4) += TIME_GetDT_C();
+            break;
+        case 10: {
+            float z = CNP_PosOf(m_obj).z;
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                if (PawnPlr_IsAnimFinished(1.0f)) {
+                    PawnPlr_Play_DeathFall();
+                }
+                if (z <= CRM_FV(0x9b0) - CRM_FV(0x9b8) && CRM_IV(0x9ac) == 0) {
+                    ((RS2_Menu_libs*)SCR_go_GetNativeObject(CRM_UNI(0x13e80)))->Menu_GameOver();
+                    CRM_IV(0x9ac) = 1;
+                } else if (CRM_IV(0x9ac) != 0) {
+                    CRM_FV(0x9b4) += TIME_GetDT_C();
+                    if (CRM_FV(0x9b4) > 0.3f) {
+                        CRM_FV(0x9b4) = 0.0f;
+                        CRM_FV(0x1ec8) = 0.0f;
+                        CRM_IV(0x1ed8) = 0;
+                        CRM_FV(0x1ec4) = 0.0f;
+                        CRM_IV(0x9a0) = 0;
+                        PawnPlr_CrossReinitState();
+                        PawnPlr_Kill();
+                    }
+                }
+            }
+            break;
+        }
+        case 8:
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x7fc), 0);
+                CRM_FV(0x1ec8) = 0.0f;
+                CRM_IV(0x1ed8) = 0;
+                CRM_FV(0x1ec4) = 0.0f;
+                CRM_IV(0x9a0) = 0;
+                PawnPlr_CrossReinitState();
+                return;
+            }
+            break;
+        }
+    } else if (CRM_IV(0x980) == 3) {
+        pos = CNP_PosOf(m_obj);
+        pos += CNP_Normed(CRM_SightOf(m_obj));
+        pos.z += 2.9f;
+        OBJ_PosSetCut_C(m_obj, &pos);
+        PawnPlr_CrossReinitState();
+        return;
+    } else if (CRM_IV(0x980) == 4) {
+        MDF_ControlApplySet_C((MDF*)CRM_IV(0x490), 0);
+        if (CRM_FV(0x978) > CRM_FV(0x970)) {
+            PawnPlr_CrossReinitState();
+            return;
+        }
+    } else if (CRM_IV(0x980) == 5) {
+        pos = CNP_PosOf(m_obj);
+        pos += CNP_Normed(CRM_SightOf(m_obj));
+        pos.z += 7.0f;
+        PawnPlr_CrossReinitState();
+        return;
+    } else {
+        switch (CRM_IV(0x97c)) {
+        case 0:
+            if (CRM_FV(0x978) > CRM_FV(0x970) + 0.1f) {
+                PawnPlr_CrossReinitState();
+                return;
+            }
+            if (CRM_FV(0x978) <= CRM_FV(0x970)) {
+                MDF_ControlApplySet_C((MDF*)CRM_IV(0x490), 0);
+                pos = CNP_PosOf(m_obj) + CRM_LocalToGlobal(m_obj, CRM_MBMove(CRM_ACT()));
+                OBJ_PosSetCut_C(m_obj, &pos);
+            } else {
+                MDF_ControlApplySet_C((MDF*)CRM_IV(0x490), 1);
+                pos = CRM_SightOf(m_obj) * 1.0f / 0.1f;
+                pos.z = 0.01f;
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(CRM_UNI(0x13e70)))->PC_SetInvincibility(0);
+                PawnPlr_StopControlled();
+            }
+            DYN_SpeedSet_C((DYN*)CRM_IV(0x490), &pos);
+            break;
+        case 2:
+            MDF_ControlApplySet_C((MDF*)CRM_IV(0x490), 0);
+            if (CRM_IV(0x980) == 0x13) {
+                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x7fc), 1);
+            }
+            if (CRM_FV(0x978) >= CRM_FV(0x970)) {
+                CRM_FV(0x978) = -1.0f;
+                PawnPlr_CrossReinitState();
+                if (CRM_IV(0x980) == 0x13) {
+                    OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x7fc), 0);
+                }
+                return;
+            }
+            pos += CNP_PosOf(m_obj) + CRM_LocalToGlobal(m_obj, CRM_MBMove(CRM_ACT()));
+            OBJ_PosSetCut_C(m_obj, &pos);
+            break;
+        default:
+            if (CRM_IV(0x980) != 0xd) break;
+        case 1:
+        case 3:
+        case 4:
+        case 5:
+            MDF_ControlApplySet_C((MDF*)CRM_IV(0x490), 0);
+            if (CRM_IV(0x980) == 0xd) {
+                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x7fc), 1);
+            }
+            if (CRM_FV(0x978) > CRM_FV(0x970)) {
+                PawnPlr_CrossReinitState();
+                if (CRM_IV(0x97c) == 0xd) {
+                    OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x7fc), 0);
+                }
+                return;
+            }
+            pos = CNP_PosOf(m_obj) + CRM_LocalToGlobal(m_obj, CRM_MBMove(CRM_ACT()));
+            OBJ_PosSetCut_C(m_obj, &pos);
+            break;
+        }
+    }
 }
 
 // PawnPlr_SetFallClimbing__20RS2_Pawn_Player_libsFl

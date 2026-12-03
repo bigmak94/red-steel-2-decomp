@@ -1298,7 +1298,7 @@ float TIME_GetDT_C();
 
 long RS2_EnemyJackalSupport_2Guns_libs::EnemyJackalSupport_2Guns_Action_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 98.9% register allocation of the constant stores in the tail (straight-line, translated from asm)
+// NONMATCHING: 99.7% stack frame 0x80 vs 0x60 (zv temporaries) and an extra reload of m_vars in the tail
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_InitiliazeSettings() {
     vector zv;
     SCR2CPP_Context ctx(m_scr);
@@ -1347,9 +1347,7 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_InitiliazeSettings() {
     *(float*)((char*)m_vars + 0xa50) = 5.0f;
     *(float*)((char*)m_vars + 0xa54) = 40.0f;
     *(float*)((char*)m_vars + 0xa58) = 5.0f;
-    *(float*)((char*)m_vars + 0x224) = 0.0f;
-    *(float*)((char*)m_vars + 0x228) = 0.0f;
-    *(float*)((char*)m_vars + 0x22c) = 0.0f;
+    *(float*)((char*)m_vars + 0x22c) = *(float*)((char*)m_vars + 0x228) = *(float*)((char*)m_vars + 0x224) = 0.0f;
     *(float*)((char*)m_vars + 0x494) = 0.8999999761581421f;
     *(float*)((char*)m_vars + 0x498) = 0.6000000238418579f;
     *(float*)((char*)m_vars + 0x490) = 0.5f;
@@ -1972,16 +1970,11 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ProcessCombo_EndElement() {
     return r;
 }
 
-// NONMATCHING: 64% best-effort translation, branch structure not yet verified against the original
+// NONMATCHING: 90% m_vars+0x2b90 test moved to a goto NOCOVER block at the end; bool-result tail (mfcr) not matched
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     float maxd;
-    if (*(long*)((char*)m_vars + 0x2b90) == 0) {
-        float x = *(float*)((char*)m_vars + 0x5c0);
-        if (x < *(float*)((char*)m_vars + 0x8f4)) return 1;
-        if (x > *(float*)((char*)m_vars + 0x8fc)) return 1;
-        return 0;
-    }
+    if (*(long*)((char*)m_vars + 0x2b90) == 0) goto NOCOVER;
     if (Enemy_ShouldTakeCover() != 0) {
         vector p1;
         vector p2;
@@ -2006,6 +1999,15 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldMoveInAttack() {
     }
     if (*(float*)((char*)m_vars + 0x5c0) - 1.0f <= maxd) return 0;
     return 1;
+NOCOVER: {
+        float x = *(float*)((char*)m_vars + 0x5c0);
+        long r = 1;
+        if (x < *(float*)((char*)m_vars + 0x8f4)) goto NC_RET;
+        if (x > *(float*)((char*)m_vars + 0x8fc)) goto NC_RET;
+        r = 0;
+NC_RET:
+        return r;
+    }
 }
 
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_InitRafale() {
@@ -2171,7 +2173,7 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ProcessCombo_StartElement(long id)
     return res;
 }
 
-// NONMATCHING: 99.4% (remaining diff in the attack-descriptor index arithmetic order)
+// NONMATCHING: 99.6% m_vars/m_initVars base registers swapped in the attack-descriptor index load
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0xB1A8) = 0;
@@ -2217,7 +2219,7 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_ChooseAttack() {
         }
     }
     *(long*)((char*)m_vars + 0x878) = 0;
-    *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x5834);
+    *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + 0x5834 + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c);
     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x2fd0);
     *(float*)((char*)m_vars + 0x8ec) = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3030);
     Enemy_SetToMoveInfo();

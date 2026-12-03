@@ -42,8 +42,87 @@ public:
     vector EnemyManager_FS_Backup_Direction(long, long);
 };
 
-class RS2_Enemy_libs {
+class RS2_Enemy_libs : public SCR2CPP_BaseModel {
 public:
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void f16();
+    virtual void f17();
+    virtual void f18();
+    virtual void f19();
+    virtual void f20();
+    virtual void f21();
+    virtual void f22();
+    virtual void f23();
+    virtual void f24();
+    virtual void f25();
+    virtual void f26();
+    virtual void f27();
+    virtual void f28();
+    virtual void f29();
+    virtual void f30();
+    virtual void f31();
+    virtual void f32();
+    virtual void f33();
+    virtual void f34();
+    virtual void f35();
+    virtual void f36();
+    virtual void f37();
+    virtual void f38();
+    virtual void f39();
+    virtual void f40();
+    virtual void f41();
+    virtual void f42();
+    virtual void f43();
+    virtual void f44();
+    virtual void f45();
+    virtual void f46();
+    virtual void f47();
+    virtual void f48();
+    virtual void f49();
+    virtual void f50();
+    virtual void f51();
+    virtual void f52();
+    virtual void f53();
+    virtual void f54();
+    virtual void f55();
+    virtual void f56();
+    virtual void f57();
+    virtual void f58();
+    virtual void f59();
+    virtual void Enemy_AddInTargettingManager();
+    virtual void f61();
+    virtual void f62();
+    virtual void f63();
+    virtual void f64();
+    virtual void f65();
+    virtual void f66();
+    virtual void f67();
+    virtual void f68();
+    virtual void f69();
+    virtual void f70();
+    virtual void f71();
+    virtual void f72();
+    virtual void f73();
+    virtual void f74();
+    virtual void f75();
+    virtual void f76();
+    virtual void f77();
+    virtual void f78();
+    virtual void f79();
+    virtual void f80();
+    virtual void f81();
+    virtual void f82();
+    virtual void f83();
+    virtual void Enemy_SetTurret(long);
+    virtual void Enemy_SetTurretBehaviourDist(float);
     void Enemy_SetStrongGBAuthorise(long);
     long Enemy_iGetPawnType();
     void Enemy_SetWaveAndGroup(object, long);
@@ -540,7 +619,7 @@ void FightWave_libs::FightWave_CheckEnemyNumbers(long g, long& a, long& b, long&
     }
 }
 
-// NONMATCHING: 95.2% stack temp layout around the vector copies
+// NONMATCHING: 98.5% by-value pos/sight/sp argument copies: original loads all 7 words before storing (known open problem)
 long FightWave_libs::FightWave_SpawnOneEnemyOnSP(long g, object sp, long& p6, long& p7) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -553,27 +632,21 @@ long FightWave_libs::FightWave_SpawnOneEnemyOnSP(long g, object sp, long& p6, lo
         if (m != 0) {
             long pt = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_iGetPawnType();
             if (((unsigned long)(pt - 0x27) <= 2) || ((unsigned long)(pt - 0x18) <= 2) || pt == 10 || pt == 4) {
-                long tur = FightWave_Group_GetTurret(g);
-                void* e = SCR_go_GetNativeObject((SCR*)m);
-                ((void (*)(void*, long))(*(void**)((char*)*(void**)((char*)e + 4) + 0x150)))(e, tur);
+                ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetTurret(FightWave_Group_GetTurret(g));
                 if (FightWave_Group_GetTurret(g) != 0) {
-                    void* e2 = SCR_go_GetNativeObject((SCR*)m);
-                    ((void (*)(void*))(*(void**)((char*)*(void**)((char*)e2 + 4) + 0xf0)))(e2);
+                    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AddInTargettingManager();
                     if (FightWave_Group_GetTurretBehaviourDistMin(g) > 0.0f) {
                         float d = FightWave_Group_GetTurretBehaviourDistMin(g);
-                        void* e3 = SCR_go_GetNativeObject((SCR*)m);
-                        ((void (*)(void*, float))(*(void**)((char*)*(void**)((char*)e3 + 4) + 0x154)))(e3, d);
+                        ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetTurretBehaviourDist(d);
                     } else {
                         FightWave_Group_SetTurretBehaviourDistMin(g, 12.0f);
                     }
-                    object cov = FightWave_GetCoverPointsGroup(0, g);
-                    if (cov.m_handle != 0) {
+                    if (FightWave_GetCoverPointsGroup(0, g).m_handle != 0) {
                         ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetCoverGroupId(g);
                     } else {
                         ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetCoverGroupId(-1);
                     }
-                    object sht = FightWave_GetShootPointsGroup(0, g);
-                    if (sht.m_handle != 0) {
+                    if (FightWave_GetShootPointsGroup(0, g).m_handle != 0) {
                         ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetShootGroupId(g);
                     } else {
                         ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetShootGroupId(-1);
@@ -581,12 +654,10 @@ long FightWave_libs::FightWave_SpawnOneEnemyOnSP(long g, object sp, long& p6, lo
                 }
             }
         }
-        object spo = ret;
-        FightSpawnPoint_libs* spn = (FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)sp.m_handle, 0, 0));
-        spn->FightSpawnPoint_Spawn(spo);
+        ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)sp.m_handle, 0, 0)))->FightSpawnPoint_Spawn(ret);
         p6 += 1;
         p7 += 1;
-        FightWave_CheckSpawnEnemyTriggers(g);
+        FightWave_CheckSpawnEnemyTriggers(p7);
         object me;
         me.m_handle = (void*)SCR_ObjMe_C();
         ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ret.m_handle, 0, 0)))->Enemy_SetWaveAndGroup(me, g);
@@ -595,21 +666,26 @@ long FightWave_libs::FightWave_SpawnOneEnemyOnSP(long g, object sp, long& p6, lo
     return 0;
 }
 
-// NONMATCHING: 97.0% register allocation in the spawn-point loops
+// NONMATCHING: 99.7% register order of the loop temps i/sp/back (r17/r18/r20 in the original)
 long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* arr, long& p1, long& p2, long& p3) {
     SCR2CPP_Context ctx(m_scr);
-    long type = FightWave_Group_GetEnemyType(g);
     long flag = 0;
+    long type = FightWave_Group_GetEnemyType(g);
+    long A[10];
+    long i;
+    long k;
+    long sp;
+    long back;
+    long cnt;
     if (FightWave_Group_GetSpawnPoint(g, 0) != 0) {
-        long A[10];
-        for (long k = 0; k < 10; k++) {
-            A[k] = -1;
+        for (i = 0; i < 10; i++) {
+            A[i] = -1;
         }
-        long cnt = 0;
-        for (long i = 0; i < 4; i++) {
-            long sp = FightWave_Group_GetSpawnPoint(g, i);
+        cnt = 0;
+        for (i = 0; i < 4; i++) {
+            sp = FightWave_Group_GetSpawnPoint(g, i);
             if (sp != 0) {
-                long back = FightWave_IsBackSpawnAllowed();
+                back = FightWave_IsBackSpawnAllowed();
                 long ok = ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)sp))->FightSpawnPoint_IsSpawnReadyForEnemyType(type, back, *(long*)((char*)m_vars + 0x72c));
                 if (ok == 1) {
                     A[cnt] = i;
@@ -617,9 +693,9 @@ long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* a
                 }
             }
         }
-        for (long k = 0; k < cnt; k++) {
+        for (k = 0; k < cnt; k++) {
             if (A[k] != -1) {
-                long sp = FightWave_Group_GetSpawnPoint(g, A[k]);
+                sp = FightWave_Group_GetSpawnPoint(g, A[k]);
                 if (((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)sp))->FightSpawnPoint_IsVisibleSpawnReady()) {
                     object own;
                     own.m_handle = (void*)MDF_OwnerGet_C((MDF*)sp);
@@ -636,11 +712,10 @@ long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* a
                 }
             }
         }
-        for (long k = 0; k < cnt; k++) {
+        for (k = 0; k < cnt; k++) {
             if (A[k] != -1) {
-                long sp = FightWave_Group_GetSpawnPoint(g, A[k]);
                 object own;
-                own.m_handle = (void*)MDF_OwnerGet_C((MDF*)sp);
+                own.m_handle = (void*)MDF_OwnerGet_C((MDF*)FightWave_Group_GetSpawnPoint(g, A[k]));
                 long r = FightWave_SpawnOneEnemyOnSP(g, own, p1, p3);
                 if (r == 1) {
                     *(long*)((char*)m_vars + 0x728) = *(long*)((char*)m_vars + 0x728) + 1;
@@ -657,17 +732,16 @@ long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* a
     if (arr[0].m_handle == 0) {
         return 0;
     }
-    long A[10];
-    for (long k = 0; k < 10; k++) {
-        A[k] = -1;
+    for (i = 0; i < 10; i++) {
+        A[i] = -1;
     }
-    long cnt = 0;
-    for (long i = 0; i < 10; i++) {
-        void* h = arr[i].m_handle;
-        if (h != 0) {
-            long back = FightWave_IsBackSpawnAllowed();
-            void* sp = OBJ_MDFGet_C((OBJ*)h, 0, 0);
-            long ok = ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)sp))->FightSpawnPoint_IsSpawnReadyForEnemyType(type, back, *(long*)((char*)m_vars + 0x72c));
+    cnt = 0;
+    for (i = 0; i < 10; i++) {
+        sp = (long)arr[i].m_handle;
+        if (sp != 0) {
+            back = FightWave_IsBackSpawnAllowed();
+            void* mdf = OBJ_MDFGet_C((OBJ*)sp, 0, 0);
+            long ok = ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightSpawnPoint_IsSpawnReadyForEnemyType(type, back, *(long*)((char*)m_vars + 0x72c));
             if (ok == 1) {
                 A[cnt] = i;
                 cnt++;
@@ -685,12 +759,10 @@ long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* a
         Debug_TraceEnemyTypeName(m_scr, dbg, 4, type);
         DBG_TraceEOL_C(m_scr, 4);
     }
-    for (long k = 0; k < cnt; k++) {
+    for (k = 0; k < cnt; k++) {
         if (A[k] != -1) {
-            void* h = arr[A[k]].m_handle;
-            if (((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSpawnPoint_IsVisibleSpawnReady()) {
-                object own;
-                own.m_handle = h;
+            if (((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)arr[A[k]].m_handle, 0, 0)))->FightSpawnPoint_IsVisibleSpawnReady()) {
+                object own = arr[A[k]];
                 long r = FightWave_SpawnOneEnemyOnSP(g, own, p1, p3);
                 if (r == 1) {
                     *(long*)((char*)m_vars + 0x728) = *(long*)((char*)m_vars + 0x728) + 1;
@@ -704,9 +776,9 @@ long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* a
             }
         }
     }
-    for (long k = 0; k < cnt; k++) {
-        if (A[k] != -1) {
-            object own = arr[A[k]];
+    for (i = 0; i < cnt; i++) {
+        if (A[i] != -1) {
+            object own = arr[A[i]];
             long r = FightWave_SpawnOneEnemyOnSP(g, own, p1, p3);
             if (r == 1) {
                 *(long*)((char*)m_vars + 0x728) = *(long*)((char*)m_vars + 0x728) + 1;
@@ -721,23 +793,23 @@ long FightWave_libs::FightWave_SpawnOneEnemy_SpawnPoints(long g, const object* a
     return flag;
 }
 
-// NONMATCHING: 98.8% stack/temp order of the spawn loop (4 bytes long)
 void FightWave_libs::FightWave_Spawn_SpawnPoints(long g, long& out, long p6, long p7) {
     SCR2CPP_Context ctx(m_scr);
     if (FightWave_Group_GetEnemyNumber_Max(g) <= 0) {
         return;
     }
-    long c10 = 0;
     long a18 = 0;
     long c14 = 0;
+    long c10;
     FightWave_CheckEnemyNumbers(g, a18, c14, out, p7);
     c10 = 0;
     long type = FightWave_Group_GetEnemyType(g);
     if (a18 > 0) {
+        long s;
         RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
         long idx = mgr->EnemyManager_FS_Backup_Index();
         if (p6 == 1 && idx >= 0) {
-            for (long s = 0; s < 6; s++) {
+            for (s = 0; s < 6; s++) {
                 if (c10 < a18) {
                     RS2_EnemyManager_libs* m2 = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
                     if (m2->EnemyManager_FS_Backup_Type(idx, s) == type) {
@@ -768,7 +840,7 @@ void FightWave_libs::FightWave_Spawn_SpawnPoints(long g, long& out, long p6, lon
                 r3 = FightWave_SpawnOneEnemy_SpawnPoints(g, (const object*)((char*)m_vars + 0x770), c10, a18, c14);
             }
             if (r3 == 1) {
-                *(float*)((char*)m_vars + 0x798) = 1.0f;
+                *(float*)((char*)m_vars + 0x798) = 0.5f;
             } else {
                 if (*(float*)((char*)m_vars + 0x798) > 0.0f) {
                     float dt = TIME_GetDT_C();
@@ -798,12 +870,11 @@ void FightWave_libs::FightWave_Spawn_Groups(long p) {
     }
 }
 
-// NONMATCHING: 99.9% float constant 1.0f has a different pool label (@2148 vs @F_0000003f)
 void FightWave_libs::FightWave_Activate(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars + 0x720) = 0;
     *(float*)((char*)m_vars + 0x738) = *(float*)((char*)m_vars + 0x734);
-    *(float*)((char*)m_vars + 0x798) = 1.0f;
+    *(float*)((char*)m_vars + 0x798) = 0.5f;
     FightWave_Enable();
     *(long*)((char*)m_vars + 0x72c) = b;
     if (*(long*)((char*)m_vars + 0x7f4) != 0) {
@@ -831,15 +902,15 @@ void FightWave_libs::FightWave_Activate(long a, long b) {
     SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_2B8);
 }
 
-// NONMATCHING: 99.5% loop-counter register order
 void FightWave_libs::FightWave_Deactivate(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x7f4) != 0) {
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_SetFightingTurrets(0);
     }
     if (a == 1) {
-        long off = 0;
+        long off;
         long k = 0;
+        off = 0;
         while (k < 2) {
             FightWave_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + off + 8));
             k++;
@@ -881,10 +952,11 @@ void FightWave_libs::FightWave_Deactivate(long a, long b) {
         k2++;
         off2 += 4;
     }
+    long k3;
     long g = 0;
     while (g < FightWave_Group_GetCount()) {
         if (FightWave_Group_GetEnemyNumber_Max(g) > 0) {
-            for (long k3 = 0; k3 < 4; k3++) {
+            for (k3 = 0; k3 < 4; k3++) {
                 void* sp = (void*)FightWave_Group_GetSpawnPoint(g, k3);
                 if (sp != 0) {
                     ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)sp))->FightSpawnPoint_Deactivate();
@@ -900,7 +972,6 @@ void FightWave_libs::FightWave_Deactivate(long a, long b) {
     SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_2BC);
 }
 
-// NONMATCHING: 95.2% return-block layout (16 bytes short)
 long FightWave_libs::FightWave_UpdateOnSP(long g, long& out) {
     SCR2CPP_Context ctx(m_scr);
     if (FightWave_Group_GetEnemyNumber_Max(g) <= 0) {
@@ -908,8 +979,7 @@ long FightWave_libs::FightWave_UpdateOnSP(long g, long& out) {
     }
     long type = FightWave_Group_GetEnemyType(g);
     long active = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCountByType(type);
-    long total = FightWave_Group_GetEnemyNumber_Total(g);
-    if (FightWave_Group_GetEnemyCount(g) == total && FightWave_Group_GetEnemyNumber_Total(g) > 0) {
+    if (FightWave_Group_GetEnemyCount(g) == FightWave_Group_GetEnemyNumber_Total(g) && FightWave_Group_GetEnemyNumber_Total(g) > 0) {
         long act = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
         if (act <= 0) {
             goto RET1;
@@ -928,15 +998,12 @@ long FightWave_libs::FightWave_UpdateOnSP(long g, long& out) {
     if (*(long*)((char*)m_vars + 0x724) == 0) {
         goto RET0;
     }
-    if (FightWave_Group_GetEnemyCount(g) >= total) {
+    if (FightWave_Group_GetEnemyCount(g) >= FightWave_Group_GetEnemyNumber_Total(g)) {
         goto RET0;
     }
 L_C:
-    {
-        long t2 = FightWave_Group_GetEnemyNumber_Total(g);
-        if (FightWave_Group_GetEnemyCount(g) == t2) {
-            goto RET0;
-        }
+    if (FightWave_Group_GetEnemyCount(g) == FightWave_Group_GetEnemyNumber_Total(g)) {
+        goto RET0;
     }
     if (*(long*)((char*)m_vars + 0x724) == 0) {
         goto SPAWN;

@@ -14,7 +14,7 @@ void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
-void MTH_VecCrossProduct_C(MTH_tt_Vector3* r, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* out);
 float MTH_FloatCos_C(float f);
 float MTH_FloatACos_C(float f);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
@@ -551,22 +551,18 @@ float RS2_Enemy_libs::Enemy_GetMyTargetMoveSpeed() {
 }
 
 inline vector SightOfEnemy(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
-inline vector CrossOfEnemy(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&r, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); return r; }
+inline vector CrossOfEnemy(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
 
 // Enemy_IsMyTargetOnMyRight__14RS2_Enemy_libsFv
-// NONMATCHING: 99.5% stack slot order of the vector locals differs
 long RS2_Enemy_libs::Enemy_IsMyTargetOnMyRight() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x78), 0x598) == 0) {
         return 0;
     }
+    vector e;
     vector mySight;
     mySight = SightOfEnemy(m_obj);
-    vector me = PosOfEnemy(m_obj);
-    vector tg = PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598));
-    vector d = tg - me;
-    vector e;
-    e = d;
+    e = PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598)) - PosOfEnemy(m_obj);
     e.z = 0.0f;
     vector c = CrossOfEnemy(mySight, e);
     return (c.z < 0.0f);

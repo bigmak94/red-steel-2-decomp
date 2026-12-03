@@ -286,7 +286,7 @@ public:
     float GEEA_Mover_Functions_GetPlayerMaxLife();
     vector GEEA_Mover_Functions_GetPlayerPositionWithoutZ();
     vector GEEA_Mover_Functions_GetPlayerPosition();
-    vector GEEA_Mover_Functions_GetPlayerRotation();
+    MTH_tt_Matrix44 GEEA_Mover_Functions_GetPlayerRotation();
     vector GEEA_Mover_Functions_GetPointerDirection();
     float GEEA_Mover_Functions_GetPointerPositionFrontOfPlayer();
     vector GEEA_Mover_Functions_GetPointerPosition();
@@ -521,8 +521,8 @@ public:
     float GEEA_Mover_GetAngleFromUpOfDirection(long);
     float GEEA_Mover_GetCoeffDeplacementFromHit(long);
     float GEEA_Mover_GetCoeffTimeFromHit(long);
-    float GEEA_Mover_GetDeplacementFromHit(long, vector);
-    vector GEEA_Mover_GetDirBestCandidateRadius(vector, vector, float, float, float, float);
+    vector GEEA_Mover_GetDeplacementFromHit(long, vector);
+    object GEEA_Mover_GetDirBestCandidateRadius(vector, vector, float, float, float, float);
     object GEEA_Mover_GetDirBestCandidate(vector, vector, float, float, float);
     long GEEA_Mover_GetDirFromUpOfDirection(long);
     vector GEEA_Mover_GetDirToCandidateRadius(vector, vector, float, object);
@@ -684,6 +684,7 @@ struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } }
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 struct RS2_SfxManager_libs {
     void SfxManager_Fx_Wpn_LaunchImpact(long, long, vector, vector, long, object);
+    long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
 };
 
 // Geea_SfxManager_Fx_Wpn_GetDecType__15GEEA_Mover_libsFl
@@ -749,10 +750,12 @@ struct RS2_Hud_libs {
 };
 struct RS2_PlayerController_libs {
     object PC_GetLockedTarget();
+    void PC_NotifyHit(long a, object o);
 };
 struct Geea_Manager_libs {
     long GeeaManager_SetTargetToParry(object);
     void GeeaManager_ResetTargetToParry(object);
+    void GeeaManager_UnactiveEnemy(object o);
 };
 
 // GEEA_Mover_Functions_Boids_IsInFov__15GEEA_Mover_libsF6objectP3MDF
@@ -876,6 +879,273 @@ void GEEA_Mover_libs::GEEA_Mover_SetDamageExplosionPower(MDF* mdf, float power, 
     }
 }
 
+// ---- declarations for Explode / Actor_TakeDamage / MoveFire ----
+struct ObjFromPtr : object { ObjFromPtr(void* h) { m_handle = h; } };
+float TIME_Get_C();
+void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
+void DBG_Assert_C(long cond, char* msg);
+long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long n, long m);
+void ZDE_SortRef_C(ZDE* z, long n);
+long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p);
+float OBJ_SqrDist_C(OBJ* a, OBJ* b);
+float OBJ_Dist_C(OBJ* a, OBJ* b);
+void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
+#define EX_SFX() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+#define EX_NAT(m) ((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)(m)))
+inline vector EX_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector EX_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector EX_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline long EX_PosOverlap(ZDE* z, const vector& p) { return ZDE_ZdePosOverlap_C(z, (MTH_tt_Vector3*)&p); }
+
+/// GEEA_Mover_Explode__15GEEA_Mover_libsFv
+// NONMATCHING: 99.6% r28/r29 swapped between the statics base and the refs[] base
+void GEEA_Mover_libs::GEEA_Mover_Explode() {
+    unsigned long* K = lbl_1_bss_D98;
+    SCR2CPP_Context ctx(m_scr);
+    GEEA_Mover_Functions_Sound_OnExplode();
+    GEEA_Mover_Functions_StopSound_OnExplode();
+    if (IVL(0x610)) {
+        EX_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), IVL(0x610), object(), -1, object(), GEEA_Mover_Functions_GetCurrentRealPosition(), EX_SightOf(m_obj), EX_BankOf(m_obj), *(vector*)((char*)m_initVars + 0x618), 1, 1.0f, IVF(0x614), 0);
+    }
+    if (IVL(0x294)) {
+        IVL(0x290) = EX_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, ObjFromHandle(IVL(0x294)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, IVF(0x298), 0);
+    } else {
+        IVL(0x290) = -1;
+    }
+    if (IVF(0x608) == -1.0f && IVF(0x604) == -1.0f) {
+        ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->GeeaManager_UnactiveEnemy(ObjMe());
+        GEEA_Mover_DropReward();
+        return;
+    }
+    Actor_DamageContextOut_Reset();
+    IVF(0x60) = TIME_Get_C();
+    IVL(0x24) = SCR_ObjMe_C();
+    IVL(0x2c) = 4;
+    IVL(0x3c) = 4;
+    *(vector*)((char*)m_initVars + 0x64) = GEEA_Mover_Functions_GetCurrentRealPosition();
+    IVL(0x48) = 2;
+    long n;
+    long i;
+    void* pmdf;
+    long hitPlayer;
+    ZDE* z;
+    object refs[29];
+    hitPlayer = 0;
+    z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, IVL(0x60c));
+    DBG_Assert_C((long)z, "la valeur entr\xe9 pour la zde d'explosion du drone est invalide.");
+    if (z) {
+        if (IVF(0x604) == -1.0f) {
+            n = 0;
+        } else {
+            ZDE_SortRef_C(z, 2);
+            n = ZDE_ZdeMdfGetAllOverlaps_C(z, (OBJ**)refs, 0x1c, 1);
+        }
+        if (IVF(0x608) != -1.0f) {
+            if (EX_PosOverlap(z, EX_PosOf((OBJ*)K[4]))) {
+                refs[n++].m_handle = (void*)K[4];
+            }
+        }
+    }
+    ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->GeeaManager_UnactiveEnemy(ObjMe());
+    if (z) {
+        for (i = 0; i < n; i++) {
+            *(vector*)((char*)m_initVars + 0x70) = EX_PosOf((OBJ*)refs[i].m_handle) - GEEA_Mover_Functions_GetCurrentRealPosition();
+            if ((OBJ*)refs[i].m_handle == (OBJ*)K[4]) {
+                if (IVF(0x600) > 0.0f) {
+                    float sd = OBJ_SqrDist_C(m_obj, (OBJ*)refs[i].m_handle);
+                    if (IVF(0x600) * IVF(0x600) < sd) continue;
+                }
+                if (IVF(0x608) == -1.0f) continue;
+                if (hitPlayer) continue;
+                pmdf = *(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c);
+                if (IVF(0x608) == -2.0f) IVF(0x5c) = 1.3f * GEEA_Mover_Functions_GetPlayerMaxLife();
+                else IVF(0x5c) = IVF(0x608);
+                hitPlayer = 1;
+                DBG_TraceString_C(m_scr, 0, "explosion / joueur : ");
+                DBG_TraceFloat_C(m_scr, 0, IVF(0x5c));
+                DBG_TraceString_C(m_scr, 0, " -> ");
+                GEEA_Mover_SetDamageExplosionPower((MDF*)z, OBJ_Dist_C(m_obj, (OBJ*)refs[i].m_handle), 1);
+                DBG_TraceString_C(m_scr, 0, " -> ");
+                DBG_TraceFloat_C(m_scr, 0, IVF(0x5c));
+                DBG_TraceEOL_C(m_scr, 0);
+                EX_NAT(pmdf)->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+            } else {
+                if (IVF(0x604) == -1.0f) continue;
+                void* mdf = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), refs[i], K[2]);
+                if (!mdf) continue;
+                IVF(0x5c) = IVF(0x604);
+                if (!EX_NAT(mdf)->Actor_IsActive()) continue;
+                GEEA_Mover_SetDamageExplosionPower((MDF*)z, OBJ_Dist_C(m_obj, (OBJ*)refs[i].m_handle), 0);
+                EX_NAT(mdf)->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+            }
+        }
+    }
+    GEEA_Mover_DropReward();
+}
+
+// Actor_TakeDamage__15GEEA_Mover_libsF15S_DamageContext (below)
+struct RS2_Pawn_Player_libs {
+    float PawnPlr_GetAttackID();
+    long PawnPlr_CurHasSignal(long sig);
+};
+struct RS2_AutoTracking_libs {
+    void RS2_AutoTracking_Notify_DroneKilled();
+};
+long MTH_VecNull_C(MTH_tt_Vector3* v);
+float MTH_FloatRand_C(float a, float b);
+inline vector EX_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+#define TD_MV(off) (*(float*)((char*)m_vars + (off)))
+#define TD_IVV(off) (*(vector*)((char*)m_initVars + (off)))
+// NONMATCHING: 99.8% m_initVars CSE temp of the MoveHit arguments lands in r30 instead of r28
+void GEEA_Mover_libs::Actor_TakeDamage(S_DamageContext c) {
+    unsigned long* K = lbl_1_bss_D98;
+    SCR2CPP_Context ctx(m_scr);
+    float dmg = c.f38;
+    if (c.w08 == 0xb) return;
+    if (c.o0.m_handle != 0 && OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), c.o0, K[3])) return;
+    if (Actor_IsActive()) {
+        if (GEEA_Mover_GonnaToExplode()) return;
+        void* src = c.o0.m_handle;
+        if (src == (void*)SCR_ObjMe_C()) return;
+        if (IVL(0x970)) c.f38 = 0.0f;
+        if (IVL(0x768)) GEEA_Mover_Function_SetSpawnerDetectionState();
+        if (IVL(0x7a0) == 0) {
+            GEEA_Mover_Functions_Graphic_ActivateHeadEye();
+            GEEA_Mover_Functions_Sound_OnHitWakeUp();
+            IVL(0x7a0) = 1;
+            IVF(0x7b4) = 0.0f;
+        }
+        IVL(0x7a4) = 1;
+        void* pl = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), c.o0, K[5]);
+        if (pl) {
+            float atk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)pl))->PawnPlr_GetAttackID();
+            if (IVL(0x654) == 0) {
+                if (-1.0f == atk || atk != IVF(0x658)) {
+                    IVF(0x658) = atk;
+                } else {
+                    return;
+                }
+            } else {
+                if (-1.0f == atk || atk != IVF(0x658)) {
+                    IVF(0x658) = atk;
+                    if (c.w08 == 1) IVL(0x65c) = 1;
+                    else IVL(0x65c) = 0;
+                } else if (IVL(0x65c) == 0) {
+                    return;
+                }
+                if (IVL(0x65c) == 1) {
+                    if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)pl))->PawnPlr_CurHasSignal(0x118)) IVL(0x65c) = 0;
+                    else return;
+                }
+            }
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_NotifyHit(1, ObjMe());
+        }
+        if (IVL(0xc44)) c.f38 *= IVF(0x66c);
+        *(S_DamageContext*)((char*)m_initVars + 0x568) = c;
+        *(S_DamageContext*)((char*)m_initVars + 0x98) = c;
+        if (IVL(0x650)) {
+            switch (IVL(0xa4)) {
+            case 4: case 5: case 6: case 7: case 9: case 10:
+                GEEA_Mover_PlayHit(0);
+                return;
+            }
+        }
+        if (IVL(0x648) && !IVL(0xc44)) {
+            GEEA_Mover_PlayHit(0);
+            return;
+        }
+        if (IVL(0x64c) && IVL(0xa08) != 2) {
+            GEEA_Mover_PlayHit(0);
+            return;
+        }
+        if (IVL(0x254) && c.o0.m_handle && c.w08 != 4) {
+            if (IVL(0x260)) {
+                if (GEEA_Mover_IsInSin(EX_PosOf((OBJ*)c.o0.m_handle), IVF(0x25c), 0)) {
+                    GEEA_Mover_PlayHit(0);
+                    return;
+                }
+            } else {
+                if (!GEEA_Mover_IsInSin(EX_PosOf((OBJ*)c.o0.m_handle), IVF(0x25c), 0)) {
+                    GEEA_Mover_PlayHit(0);
+                    return;
+                }
+            }
+        }
+        GEEA_Mover_PlayHit(1);
+        if (IVL(0x98)) {
+            IVL(0x1a4) = 1;
+            GEEA_Mover_Functions_SetCurrentDirection(EX_PosOf((OBJ*)IVL(0x98)) - GEEA_Mover_Functions_GetCurrentPosition());
+        }
+        if (IVL(0xc0) == 0) TD_IVV(0xe4) = vector(0.0f, 0.0f, -1.0f);
+        if (IVL(0x974)) {
+            if (IVL(0xc0) == 1) {
+                IVL(0x664) = 0;
+                GEEA_Mover_MoveHit(EX_Normed(GEEA_Mover_Functions_PlayerToMe()) * GEEA_Mover_GetCoeffDeplacementFromHit(IVL(0xb0)) * IVF(0x740), IVF(0x760) * GEEA_Mover_GetCoeffTimeFromHit(IVL(0xb0)));
+            } else if (IVL(0xa4) == 1 || IVL(0xa0) == 1) {
+                if (IVL(0xd20) && IVL(0xa08) == 2) {
+                    vector hd = TD_IVV(0xe4);
+                    vector dir = hd - TD_IVV(0x900);
+                    if (MTH_VecNull_C(&dir)) dir = GEEA_Mover_Functions_PlayerToMe();
+                    if (MTH_VecNull_C(&dir)) dir = vector(0.0f, 1.0f, 0.0f);
+                    MTH_VecSetNormalize_C(&dir);
+                    float n = MTH_VecNorm_C(&TD_IVV(0x900));
+                    float sp = IVF(0x960) * n;
+                    sp += IVF(0x95c);
+                    *(object*)((char*)m_initVars + 0x948) = GEEA_Mover_GetDirBestCandidateRadius(GEEA_Mover_Functions_GetCurrentRealPosition(), dir, IVF(0x958) * sp, IVF(0x964), IVF(0x968), IVF(0x96c));
+                    IVL(0x950) = 1;
+                    IVL(0x954) = 0;
+                    if (IVL(0x948)) {
+                        dir = GEEA_Mover_GetDirToCandidateRadius(GEEA_Mover_Functions_GetCurrentPosition(), dir, IVF(0x968), *(object*)((char*)m_initVars + 0x948));
+                        MTH_VecSetNormalize_C(&dir);
+                    }
+                    TD_IVV(0x900) = dir * sp;
+                    float t = IVF(0x96c) / sp;
+                    if (t >= IVF(0x958)) IVF(0x94c) = t;
+                    else IVF(0x94c) = MTH_FloatRand_C(t, IVF(0x958));
+                    GEEA_Mover_Functions_PlayAnim(IVL(0xf08));
+                    GEEA_Mover_Functions_Sound_OnRevert();
+                    return;
+                } else {
+                    IVL(0x664) = 0;
+                    GEEA_Mover_MoveHit(GEEA_Mover_GetDeplacementFromHit(IVL(0xb0), TD_IVV(0xe4)), GEEA_Mover_GetCoeffTimeFromHit(IVL(0xb0)));
+                }
+            } else {
+                IVL(0x664) = 1;
+                GEEA_Mover_MoveHit(-TD_IVV(0xe4) * GEEA_Mover_GetCoeffDeplacementFromHit(IVL(0xb0)) * IVF(0x740), IVF(0x760) * GEEA_Mover_GetCoeffTimeFromHit(IVL(0xb0)));
+            }
+        }
+        if (IVL(0x978) && IVL(0xd20) && IVL(0xa08) == 2) {
+            if (MTH_VecDotProduct_C(&TD_IVV(0x900), &TD_IVV(0xe4)) >= 0.0f) {
+                TD_IVV(0x900) *= 1.2f;
+                IVF(0x9c8) = IVF(0x980) * dmg + IVF(0x97c);
+                IVF(0x9c8) *= 0.5f;
+            } else {
+                TD_IVV(0x900) = vector(0.0f, 0.0f, 0.0f);
+                IVF(0x9c8) = IVF(0x980) * dmg + IVF(0x97c);
+            }
+        }
+        if (TD_MV(8) > 0.0f && TD_MV(8) - IVF(0xd0) <= 0.0f) {
+            ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)K[1], 0, 0)))->RS2_AutoTracking_Notify_DroneKilled();
+            IVL(0x628) = 1;
+            Geea_EmptyLifeBar();
+            GEEA_Mover_Functions_Sound_OnGonnaExplode();
+            GEEA_Mover_Functions_StopSound_OnGonnaExplode();
+            GEEA_Mover_Functions_Sound_OnStopEngine();
+            GEEA_Mover_Functions_Graphic_GonnaExplode();
+            if (IVL(0x37c)) GEEA_Mover_Functions_Graphic_DesactivateHeadEye();
+            if (IVL(0x2a0)) {
+                IVL(0x29c) = EX_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, ObjFromHandle(IVL(0x2a0)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+            }
+            TD_MV(8) = TD_MV(8) - IVF(0xd0);
+        } else {
+            TD_MV(8) = TD_MV(8) - IVF(0xd0);
+            Geea_UpdateLifeHud();
+        }
+    }
+}
+#undef TD_MV
+#undef TD_IVV
+
 // GEEA_Mover_MoveEndFire__15GEEA_Mover_libsFv
 void GEEA_Mover_libs::GEEA_Mover_MoveEndFire() {
     SCR2CPP_Context ctx(m_scr);
@@ -902,6 +1172,91 @@ void GEEA_Mover_libs::GEEA_Mover_MoveEndFire() {
     }
 }
 
+
+struct MTH_tt_Matrix44 { float m[16]; };
+void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float MTH_FloatAbs_C(float f);
+void Debug_Assert(SCR* scr, object o, long cond, char* msg);
+inline vector MF_Cross(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C(&a, &b, &r); return r; }
+#define MF_IVV(off) (*(vector*)((char*)m_initVars + (off)))
+
+// GEEA_Mover_MoveFire__15GEEA_Mover_libsF6vector
+// NONMATCHING: 98.4% the Debug_Assert object argument (m_obj) is copied before the VecNullEpsilon call; target copies it after
+void GEEA_Mover_libs::GEEA_Mover_MoveFire(vector v) {
+    SCR2CPP_Context ctx(m_scr);
+    if (IVF(0x8d4) >= 0.0f || IVF(0x8d0) >= 0.0f) {
+        if (MTH_VecNullEpsilon_C(&v)) {
+            DBG_TraceString_C(m_scr, 0, "Warning, direction of Fire is null");
+            DBG_TraceEOL_C(m_scr, 0);
+            v = vector(0.0f, 0.0f, 1.0f);
+        }
+        MF_IVV(0x858) = v;
+        MF_IVV(0x864) = GEEA_Mover_Functions_PlayerToMe();
+        IVF(0x86c) = 0.0f;
+        MF_IVV(0x870) = vector(0.0f, 0.0f, 1.0f);
+        Debug_Assert(m_scr, *(object*)&m_obj, MTH_VecNullEpsilon_C(&MF_IVV(0x864)) == 0, "Player is over drone, please use SnapDistance");
+        if (MTH_VecNullEpsilon_C(&MF_IVV(0x864))) {
+            MF_IVV(0x864) = GEEA_Mover_Functions_GetVectorRotation(GEEA_Mover_Functions_GetPlayerRotation());
+            IVF(0x86c) = 0.0f;
+            if (MTH_VecNullEpsilon_C(&MF_IVV(0x864))) IVF(0x864) = 1.0f;
+        }
+        IVF(0x8cc) = MTH_VecNorm_C(&MF_IVV(0x858));
+        MF_IVV(0x858) /= IVF(0x8cc);
+        MTH_VecSetNormalize_C(&MF_IVV(0x864));
+        IVL(0x7f8) = 0;
+        if (MTH_FloatAbs_C(MTH_VecDotProduct_C(&MF_IVV(0x858), &MF_IVV(0x864))) > 0.5f) {
+            IVL(0x7f8) = 1;
+            MF_IVV(0x864) = MF_IVV(0x870);
+            if (IVL(0x68c) == 0) {
+                MF_IVV(0x870) = MF_Cross(MF_IVV(0x858), MF_IVV(0x864));
+                if (IVL(0x690)) MF_IVV(0x864) = -MF_Cross(MF_IVV(0x858), MF_IVV(0x870));
+            }
+        } else {
+            if (IVL(0x68c) == 0) MF_IVV(0x870) = MF_Cross(MF_IVV(0x858), MF_IVV(0x864));
+        }
+        if (IVL(0x68c)) {
+            MF_IVV(0x870) = MF_Cross(MF_IVV(0x858), MF_IVV(0x864));
+            MF_IVV(0x864) = -MF_Cross(MF_IVV(0x858), MF_IVV(0x870));
+        }
+        if (IVL(0x694) || IVL(0x698)) {
+            vector up(0.0f, 0.0f, 1.0f);
+            vector ptm = GEEA_Mover_Functions_PlayerToMe();
+            vector side;
+            MTH_VecCrossProduct_C(&ptm, &up, &side);
+            if (IVL(0x694)) {
+                if (MTH_VecDotProduct_C(&MF_IVV(0x864), &up) < -0.5f) MF_IVV(0x864) = -MF_IVV(0x864);
+                else if (MTH_VecDotProduct_C(&MF_IVV(0x864), &side) < -0.5f) MF_IVV(0x864) = -MF_IVV(0x864);
+            }
+            if (IVL(0x698)) {
+                if (MTH_VecDotProduct_C(&MF_IVV(0x870), &up) < -0.5f) MF_IVV(0x870) = -MF_IVV(0x870);
+                else if (MTH_VecDotProduct_C(&MF_IVV(0x870), &side) < -0.5f) MF_IVV(0x870) = -MF_IVV(0x870);
+            }
+        }
+    }
+    if (IVF(0x8d0) >= 0.0f) {
+        if (IVF(0x8bc) < 0.0f && IVF(0x8c0) < 0.0f) {
+            IVF(0x8bc) = 0.0f;
+            if (IVL(0x2b0)) {
+                IVL(0x2ac) = EX_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, ObjFromHandle(IVL(0x2b0)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), MF_IVV(0x9cc), 0, 0.0f, 1.0f, 0);
+            }
+        } else {
+            DBG_TraceString_C(m_scr, 0, "Warning, interupting an attack animation");
+            DBG_TraceEOL_C(m_scr, 0);
+            IVF(0x8bc) = 0.0f;
+            IVF(0x8c0) = -1.0f;
+            if (IVL(0x2b0)) {
+                IVL(0x2ac) = EX_SFX()->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, ObjFromHandle(IVL(0x2b0)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), MF_IVV(0x9cc), 0, 0.0f, 1.0f, 0);
+            }
+        }
+    } else {
+        if (IVL(0xebc) >= 0) {
+            if (IVL(0xa08) == 3 && (IVL(0xf0c) != IVL(0xebc) || IVL(0xf10) != 0)) IVL(0x7f4) = 1;
+        } else {
+            IVL(0x7f4) = 1;
+        }
+    }
+}
+#undef MF_IVV
 void MTH_M44SightGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
 
 inline vector CurPosOf(GEEA_Mover_libs* self) { return self->GEEA_Mover_Functions_GetCurrentPosition(); }

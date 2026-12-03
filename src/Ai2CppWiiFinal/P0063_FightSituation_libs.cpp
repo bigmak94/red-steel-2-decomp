@@ -255,7 +255,6 @@ void FightSituation_libs::FightSituation_DisableInit() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 91.0% callee-saved register set and loop register order differ
 void FightSituation_libs::FightSituation_SetEnemyRepopInfos(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     long arr[3];
@@ -264,18 +263,18 @@ void FightSituation_libs::FightSituation_SetEnemyRepopInfos(long a, long b, long
     arr[1] = b;
     arr[2] = c;
     *(long*)m_initVars = 1;
-    for (long k = 0, off = 0; k < 4; k++, off += 4) {
-        if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
-            long* pa = arr;
-            for (long j = 0, joff = 0, aoff = 0; j < 10; j++, joff += 0xc, aoff += 4) {
-                if (*(long*)((char*)m_vars + 0x34) == 0) {
-                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))
-                        ->FightWave_GetEnemySpawnInfos(j, *(long*)((char*)m_vars + joff + 0x38), *(long*)((char*)m_vars + joff + 0x40), *(long*)((char*)m_vars + joff + 0x3c));
+    for (long k = 0; k < 4; k++) {
+        if (*(long*)((char*)m_vars + k * 4 + 0xd4) != 0) {
+            for (long j = 0; j < 10; j++) {
+                char* v = (char*)m_vars;
+                if (*(long*)(v + 0x34) == 0) {
+                    FightWave_libs* w = (FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((long*)v)[0x35 + k], 0, 0));
+                    w->FightWave_GetEnemySpawnInfos(j, *(long*)(v + j * 0xc + 0x38), *(long*)(v + j * 0xc + 0x40), *(long*)(v + j * 0xc + 0x3c));
                 }
-                if (j < 3 && *(long*)((char*)pa + aoff) != 0) {
-                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_SetEnemySpawnInfos(j, *(long*)((char*)pa + aoff), 1, 1);
+                if (j < 3 && arr[j] != 0) {
+                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((long*)m_vars)[0x35 + k], 0, 0)))->FightWave_SetEnemySpawnInfos(j, arr[j], 1, 1);
                 } else {
-                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_SetEnemySpawnInfos(j, 0, 0, 0);
+                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((long*)m_vars)[0x35 + k], 0, 0)))->FightWave_SetEnemySpawnInfos(j, 0, 0, 0);
                 }
             }
             break;
@@ -283,30 +282,25 @@ void FightSituation_libs::FightSituation_SetEnemyRepopInfos(long a, long b, long
     }
 }
 
-// NONMATCHING: 97.1% zero store uses a register, not a constant
 void FightSituation_libs::FightSituation_Disable() {
     SCR2CPP_Context ctx(m_scr);
     {
         SCR2CPP_Context tmp(m_scr);
     }
-    long off = 0;
-    long i = 0;
-    *(long*)((char*)m_vars + 0x13e4) = off;
-    for (; i < 4; i++, off += 4) {
-        if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
-            ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_Disable();
+    *(long*)((char*)m_vars + 0x13e4) = 0;
+    for (long i = 0; i < 4; i++) {
+        if (*(long*)((char*)m_vars + i * 4 + 0xd4) != 0) {
+            ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + i * 4 + 0xd4), 0, 0)))->FightWave_Disable();
         }
     }
 }
 
-// NONMATCHING: 99.7% loop counter/offset li order differs
 void FightSituation_libs::FightSituation_InitializeEnemyCount() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0xe8) == 0) {
-        long off = 0;
-        for (long i = 0; i < 4; i++, off += 4) {
-            if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
-                ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_InitializeEnemyCount();
+        for (long i = 0; i < 4; i++) {
+            if (*(long*)((char*)m_vars + i * 4 + 0xd4) != 0) {
+                ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + i * 4 + 0xd4), 0, 0)))->FightWave_InitializeEnemyCount();
             }
         }
     }
@@ -339,16 +333,13 @@ object FightSituation_libs::FightSituation_GetCurrentWave() {
     return object();
 }
 
-// NONMATCHING: 99.1% register choice for the m_vars pointer
 long FightSituation_libs::FightSituation_IsLastWaveRunning() {
     SCR2CPP_Context ctx(m_scr);
-    char* p = (char*)m_vars;
-    long n = *(long*)(p + 0xe4);
-    if (n >= 3) {
+    if (*(long*)((char*)m_vars + 0xe4) >= 3) {
         return 1;
     }
-    if (*(long*)(p + 0xe8) == 0) {
-        if (*(long*)(p + 0xd4 + (n + 1) * 4) == 0) {
+    if (*(long*)((char*)m_vars + 0xe8) == 0) {
+        if (*(long*)((char*)m_vars + 0xd4 + (*(long*)((char*)m_vars + 0xe4) + 1) * 4) == 0) {
             return 1;
         }
     }
@@ -373,65 +364,57 @@ void FightSituation_libs::FightSituation_CallTrigger(const SCR_tt_Trigger_& t, l
     }
 }
 
-// NONMATCHING: 99.0% loop counter/offset register numbering
 void FightSituation_libs::FightSituation_CallSituationDoneTriggers() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0; long off = 0;
-    for (; i < 5; i++, off += 0xe0) {
-        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + off + 0xf0), 1);
+    long i;
+    for (i = 0; i < 5; i++) {
+        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + i * 0xe0 + 0xf0), 1);
     }
-    long j = 0; off = 0;
-    for (; j < 5; j++, off += 0xc) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + off + 0x1270))) {
-            S_Message msg = *(S_Message*)((char*)m_vars + off + 0x1270);
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + i * 0xc + 0x1270))) {
+            S_Message msg = *(S_Message*)((char*)m_vars + i * 0xc + 0x1270);
             ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
         }
     }
 }
 
-// NONMATCHING: 99.0% loop counter/offset register numbering
 void FightSituation_libs::FightSituation_CallChallengeFailedTriggers() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0; long off = 0;
-    for (; i < 5; i++, off += 0xe0) {
-        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + off + 0xe10), 4);
+    long i;
+    for (i = 0; i < 5; i++) {
+        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + i * 0xe0 + 0xe10), 4);
     }
-    long j = 0; off = 0;
-    for (; j < 5; j++, off += 0xc) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + off + 0x1324))) {
-            S_Message msg = *(S_Message*)((char*)m_vars + off + 0x1324);
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + i * 0xc + 0x1324))) {
+            S_Message msg = *(S_Message*)((char*)m_vars + i * 0xc + 0x1324);
             ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
         }
     }
 }
 
-// NONMATCHING: 99.0% loop counter/offset register numbering
 void FightSituation_libs::FightSituation_CallFightingStartTriggers() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0; long off = 0;
-    for (; i < 5; i++, off += 0xe0) {
-        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + off + 0x9b0), 3);
+    long i;
+    for (i = 0; i < 5; i++) {
+        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + i * 0xe0 + 0x9b0), 3);
     }
-    long j = 0; off = 0;
-    for (; j < 5; j++, off += 0xc) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + off + 0x12e8))) {
-            S_Message msg = *(S_Message*)((char*)m_vars + off + 0x12e8);
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + i * 0xc + 0x12e8))) {
+            S_Message msg = *(S_Message*)((char*)m_vars + i * 0xc + 0x12e8);
             ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
         }
     }
 }
 
-// NONMATCHING: 99.0% loop counter/offset register numbering
 void FightSituation_libs::FightSituation_CallArenaClosedTriggers() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0; long off = 0;
-    for (; i < 5; i++, off += 0xe0) {
-        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + off + 0x550), 2);
+    long i;
+    for (i = 0; i < 5; i++) {
+        FightSituation_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_vars + i * 0xe0 + 0x550), 2);
     }
-    long j = 0; off = 0;
-    for (; j < 5; j++, off += 0xc) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + off + 0x12ac))) {
-            S_Message msg = *(S_Message*)((char*)m_vars + off + 0x12ac);
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_vars + i * 0xc + 0x12ac))) {
+            S_Message msg = *(S_Message*)((char*)m_vars + i * 0xc + 0x12ac);
             ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
         }
     }
@@ -457,95 +440,38 @@ long FightSituation_libs::FightSituation_IsActivated() {
     return 0;
 }
 
-// NONMATCHING: 88.9% debug string blob base (lbl_1_rodata_14F0/1514) and temporary/register layout
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle((long)SCR_ObjMe_C()); }
 void FightSituation_libs::FightSituation_Activate() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0xe8) != 0) {
-        {
-            object t;
-            t.m_handle = m_obj;
-            Debug_SetOutputNum(m_scr, t, 3);
-        }
-        {
-            object t;
-            t.m_handle = m_obj;
-            Debug_TraceString(m_scr, t, "Fight Situation : Already done : ");
-        }
-        {
-            object me;
-            me.m_handle = (void*)SCR_ObjMe_C();
-            object t;
-            t.m_handle = m_obj;
-            Debug_TraceObj(m_scr, t, me);
-        }
-        {
-            object t;
-            t.m_handle = m_obj;
-            Debug_TraceEOL(m_scr, t);
-        }
-        {
-            object t;
-            t.m_handle = m_obj;
-            Debug_SetOutputNum(m_scr, t, 0);
-        }
+        { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 3); }
+        { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, "Fight Situation : Already done : "); }
+        Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
+        { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
+        { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 0); }
         return;
     }
-    if (lbl_1_bss_2CC != SCR_TrackGet_C(0)) {
-        object me;
-        me.m_handle = (void*)SCR_ObjMe_C();
-        RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-            *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
-        if (em->EnemyManager_FightSituationActivate(me) == 1) {
-            {
-                object t;
-                t.m_handle = m_obj;
-                Debug_SetOutputNum(m_scr, t, 3);
-            }
+    unsigned long tk = SCR_TrackGet_C(0);
+    if (tk != lbl_1_bss_2CC) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_FightSituationActivate(ObjMe()) == 1) {
+            { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 3); }
             if (*(long*)((char*)m_vars + 0xe8) != 0) {
-                object t;
-                t.m_handle = m_obj;
-                Debug_TraceString(m_scr, t, "Fight Situation : Already done : ");
+                object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, "Fight Situation : Already done : ");
             } else {
-                object t;
-                t.m_handle = m_obj;
-                Debug_TraceString(m_scr, t, "Fight Situation : Activation  : ");
+                object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, "Fight Situation : Activation  : ");
             }
-            {
-                object me2;
-                me2.m_handle = (void*)SCR_ObjMe_C();
-                object t;
-                t.m_handle = m_obj;
-                Debug_TraceObj(m_scr, t, me2);
-            }
-            {
-                object t;
-                t.m_handle = m_obj;
-                Debug_TraceEOL(m_scr, t);
-            }
-            {
-                object t;
-                t.m_handle = m_obj;
-                Debug_SetOutputNum(m_scr, t, 0);
-            }
+            Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
+            { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
+            { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 0); }
             FightSituation_Enable();
             if (*(long*)((char*)m_vars + 0xe8) != 0) {
                 *(long*)((char*)m_vars + 0xe4) = 0;
                 *(long*)((char*)m_vars + 0xb8) = 0;
                 FightSituation_InitializeEnemyCount();
             }
-            for (;;) {
-                if (*(long*)((char*)m_vars + 0xe4) == 4) {
-                    break;
-                }
-                object cur1 = FightSituation_GetCurrentWave();
-                if (cur1.m_handle == 0) {
-                    break;
-                }
-                object cur2 = FightSituation_GetCurrentWave();
-                void* mdf = OBJ_MDFGet_C((OBJ*)cur2.m_handle, 0, 0);
-                if (((FightWave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightWave_IsActivated() != 0) {
-                    break;
-                }
+            while (*(long*)((char*)m_vars + 0xe4) != 4 && FightSituation_GetCurrentWave().m_handle != 0 &&
+                   ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_IsActivated() == 0) {
                 *(long*)((char*)m_vars + 0xe4) = *(long*)((char*)m_vars + 0xe4) + 1;
             }
             if (*(long*)((char*)m_vars + 0xe4) == 4) {
@@ -562,11 +488,11 @@ void FightSituation_libs::FightSituation_Backup_Update() {
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_FS_Backup_Update();
 }
 
-// NONMATCHING: 96.6% debug blob base hoisted in r31; remaining: object copy ordering and register layout
-static char fs_blob[] = "Fight Situation : Already done : \000\000\000Fight Situation : Activation  : \000\000\000\000Fight Situation : Deactivation (First Waves) with Validation  : \000\000\000\000Fight Situation : Deactivation (First Waves) without Validation : \000\000Fight Situation : Deactivation (Second Waves) : ";
+static char lbl_1_rodata_14F0[] = "Fight Situation : Already done : \000\000\000Fight Situation : Activation  : \000\000\000\000Fight Situation : Deactivation (First Waves) with Validation  : \000\000\000\000Fight Situation : Deactivation (First Waves) without Validation : \000\000Fight Situation : Deactivation (Second Waves) : ";
 void FightSituation_libs::FightSituation_Deactivate(long a) {
-    char* sb = fs_blob;
+    char* sb;
     FS_Bss_* bs = &lbl_1_bss_2C8;
+    sb = lbl_1_rodata_14F0;
     SCR2CPP_Context ctx(m_scr);
     long r29;
     unsigned long tk = SCR_TrackGet_C(0);
@@ -576,33 +502,11 @@ void FightSituation_libs::FightSituation_Deactivate(long a) {
             *(long*)((char*)m_initVars + 0x8) = (a == 0);
             if (*(long*)((char*)m_vars + 0xe8) == 0) {
                 if (a == 1) {
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_SetOutputNum(m_scr, t, 3);
-                    }
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_TraceString(m_scr, t, sb + 0x48);
-                    }
-                    {
-                        object me;
-                        me.m_handle = (void*)SCR_ObjMe_C();
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_TraceObj(m_scr, t, me);
-                    }
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_TraceEOL(m_scr, t);
-                    }
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_SetOutputNum(m_scr, t, 0);
-                    }
+                    { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 3); }
+                    { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, sb + 0x48); }
+                    Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
+                    { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
+                    { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 0); }
                     *(long*)((char*)m_vars + 0xe8) = 1;
                     if (*(long*)((char*)m_vars + 0x34) == 0) {
                         *(long*)((char*)m_vars + 0xec) = 1;
@@ -610,75 +514,25 @@ void FightSituation_libs::FightSituation_Deactivate(long a) {
                     r29 = 1;
                     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_FS_Backup_Reset();
                 } else {
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_SetOutputNum(m_scr, t, 3);
-                    }
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_TraceString(m_scr, t, sb + 0x8c);
-                    }
-                    {
-                        object me;
-                        me.m_handle = (void*)SCR_ObjMe_C();
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_TraceObj(m_scr, t, me);
-                    }
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_TraceEOL(m_scr, t);
-                    }
-                    {
-                        object t;
-                        t.m_handle = m_obj;
-                        Debug_SetOutputNum(m_scr, t, 0);
-                    }
+                    { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 3); }
+                    { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, sb + 0x8c); }
+                    Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
+                    { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
+                    { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 0); }
                     FightSituation_Backup_Update();
-                    object w = FightSituation_GetCurrentWave();
-                    if (w.m_handle != 0) {
-                        object w2 = FightSituation_GetCurrentWave();
-                        void* mdf = OBJ_MDFGet_C((OBJ*)w2.m_handle, 0, 0);
-                        ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightWave_Deactivate(0, 1);
+                    if (FightSituation_GetCurrentWave().m_handle != 0) {
+                        ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_Deactivate(0, 1);
                     }
                 }
             } else {
-                {
-                    object t;
-                    t.m_handle = m_obj;
-                    Debug_SetOutputNum(m_scr, t, 3);
-                }
-                {
-                    object t;
-                    t.m_handle = m_obj;
-                    Debug_TraceString(m_scr, t, sb + 0xd0);
-                }
-                {
-                    object me;
-                    me.m_handle = (void*)SCR_ObjMe_C();
-                    object t;
-                    t.m_handle = m_obj;
-                    Debug_TraceObj(m_scr, t, me);
-                }
-                {
-                    object t;
-                    t.m_handle = m_obj;
-                    Debug_TraceEOL(m_scr, t);
-                }
-                {
-                    object t;
-                    t.m_handle = m_obj;
-                    Debug_SetOutputNum(m_scr, t, 0);
-                }
+                { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 3); }
+                { object t; t.m_handle = m_obj; Debug_TraceString(m_scr, t, sb + 0xd0); }
+                Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjMe());
+                { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
+                { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 0); }
                 FightSituation_Backup_Update();
-                object w = FightSituation_GetCurrentWave();
-                if (w.m_handle != 0) {
-                    object w2 = FightSituation_GetCurrentWave();
-                    void* mdf = OBJ_MDFGet_C((OBJ*)w2.m_handle, 0, 0);
-                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightWave_Deactivate(1, 1);
+                if (FightSituation_GetCurrentWave().m_handle != 0) {
+                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_Deactivate(1, 1);
                 }
             }
             if (a == 0) {
@@ -687,9 +541,7 @@ void FightSituation_libs::FightSituation_Deactivate(long a) {
             ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(bs->obj, 0, 0)))->EPM_Activate(0);
             FightSituation_Disable();
             if (a == 0) {
-                object me;
-                me.m_handle = (void*)SCR_ObjMe_C();
-                ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_StopFighting(me);
+                ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_StopFighting(ObjMe());
                 if (r29 == 1) {
                     FightSituation_CallSituationDoneTriggers();
                 }
@@ -699,9 +551,7 @@ void FightSituation_libs::FightSituation_Deactivate(long a) {
                 }
                 SCR_TrackChange_C(0, (SCR_tt_Function_*)bs->fn);
             } else {
-                object me;
-                me.m_handle = (void*)SCR_ObjMe_C();
-                ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_StopFighting(me);
+                ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_StopFighting(ObjMe());
                 if (r29 == 1) {
                     FightSituation_CallSituationDoneTriggers();
                 }
@@ -711,17 +561,15 @@ void FightSituation_libs::FightSituation_Deactivate(long a) {
     }
 }
 
-// NONMATCHING: 98.7% register choice for loop state (outer offset / inner joff register order)
 void FightSituation_libs::FightSituation_SetupForRepop(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x34) != 0 && a == 0) {
         *(long*)m_initVars = *(long*)((char*)m_vars + 0xb0);
-        for (long k = 0, off = 0; k < 4; k++, off += 4) {
-            if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
-                long joff = 0;
-                for (long j = 0; j < 10; j++, joff += 0xc) {
-                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))
-                        ->FightWave_SetEnemySpawnInfos(j, *(long*)((char*)m_vars + joff + 0x38), *(long*)((char*)m_vars + joff + 0x40), *(long*)((char*)m_vars + joff + 0x3c));
+        for (long k = 0; k < 4; k++) {
+            if (*(long*)((char*)m_vars + k * 4 + 0xd4) != 0) {
+                for (long j = 0; j < 10; j++) {
+                    ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((long*)m_vars)[0x35 + k], 0, 0)))
+                        ->FightWave_SetEnemySpawnInfos(j, *(long*)((char*)m_vars + j * 0xc + 0x38), *(long*)((char*)m_vars + j * 0xc + 0x40), *(long*)((char*)m_vars + j * 0xc + 0x3c));
                 }
                 break;
             }
@@ -730,7 +578,6 @@ void FightSituation_libs::FightSituation_SetupForRepop(long a) {
     *(long*)((char*)m_vars + 0x34) = a;
 }
 
-// NONMATCHING: 98.3% store of the zero counter uses r0 and the loop counter init is sunk after the call
 void FightSituation_libs::FightSituation_StartTick(long a) {
     SCR2CPP_Context ctx(m_scr);
     SCR_TrackChange_C(0, lbl_1_bss_2D0);
@@ -742,12 +589,11 @@ void FightSituation_libs::FightSituation_StartTick(long a) {
     if (*(long*)((char*)m_vars + 0x13e8) != 1) {
         *(long*)((char*)m_vars + 0x13e8) = 0;
     }
-    long off = 0;
-    *(long*)((char*)m_vars + 0xb4) = off;
+    *(long*)((char*)m_vars + 0xb4) = 0;
     FightSituation_SetupForRepop(a);
-    for (long i = 0; i < 4; i++, off += 4) {
-        if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
-            if (((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_HasPayneIn() != 0) {
+    for (long i = 0; i < 4; i++) {
+        if (*(long*)((char*)m_vars + i * 4 + 0xd4) != 0) {
+            if (((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + i * 4 + 0xd4), 0, 0)))->FightWave_HasPayneIn() != 0) {
                 *(long*)((char*)m_vars + 0xb4) = 1;
             }
         }
@@ -766,46 +612,30 @@ void FightSituation_libs::FightSituation_StopTick() {
     *(long*)((char*)m_vars + 0xb4) = 0;
 }
 
-// NONMATCHING: 71.8% loop/FIN block placement (the wave-activated path is laid out inline; original places it after FIN)
 void FightSituation_libs::FightSituation_StartNextWave() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long t = SCR_TrackGet_C(0);
     if (t == lbl_1_bss_2CC) {
-        {
-            object w1 = FightSituation_GetCurrentWave();
-            if (w1.m_handle != 0) {
-                object w2 = FightSituation_GetCurrentWave();
-                void* mdf = OBJ_MDFGet_C((OBJ*)w2.m_handle, 0, 0);
-                ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightWave_Disable();
-            }
+        if (FightSituation_GetCurrentWave().m_handle != 0) {
+            ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_Disable();
         }
         while (*(long*)((char*)m_vars + 0xe4) != 4) {
             *(long*)((char*)m_vars + 0xe4) = *(long*)((char*)m_vars + 0xe4) + 1;
-            if (*(long*)((char*)m_vars + 0xe4) == 4) {
-                goto FIN;
-            }
-            object w = FightSituation_GetCurrentWave();
-            if (w.m_handle == 0) {
-                goto FIN;
-            }
-            object w2 = FightSituation_GetCurrentWave();
-            void* mdf = OBJ_MDFGet_C((OBJ*)w2.m_handle, 0, 0);
-            if (((FightWave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightWave_IsActivated() == 1) {
-                FightSituation_StartWave(0);
+            if (*(long*)((char*)m_vars + 0xe4) == 4 || FightSituation_GetCurrentWave().m_handle == 0) {
+                *(long*)((char*)m_vars + 0xe4) = 0;
+                if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount() <= 0) {
+                    FightSituation_Deactivate(1);
+                } else {
+                    *(long*)((char*)m_vars + 0xbc) = 1;
+                }
                 return;
+            } else {
+                if (((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_IsActivated() == 1) {
+                    FightSituation_StartWave(0);
+                    return;
+                }
             }
         }
-        goto DONE;
-    FIN:
-        *(long*)((char*)m_vars + 0xe4) = 0;
-        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount() > 0) {
-            *(long*)((char*)m_vars + 0xbc) = 1;
-        } else {
-            FightSituation_Deactivate(1);
-        }
-        return;
-    DONE:
-        ;
     }
 }
 

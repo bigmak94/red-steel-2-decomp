@@ -485,20 +485,20 @@ void RS2_Enemy_libs::Enemy_SetForceBlendFromDistToGround() {
 
 static char lbl_1_rodata_FB8[] = "In play anim Death, can not found animation !";
 
-// NONMATCHING: 96.0%: stack frame 0x40 vs 0x30 (temp float[3] local layout) and m_vars register choice differ
+// NONMATCHING: 99.7% only the m_p7c base register in the non-lying-down branch differs (r5 vs r4, same code otherwise)
 void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_p7c + 0x2e14) = 5;
     if (Enemy_IsAnimStanceJumping()) {
         *(long*)((char*)m_p7c + 0xb0) = 4;
+        vector v;
+        v.x = 0.0f;
+        v.y = 0.0f;
+        v.z = 1.0f;
         vector* dst = (vector*)((char*)m_p7c + 0xe4);
-        dst->x = 0.0f;
-        dst->y = 0.0f;
-        float tmp_f[3];
-        tmp_f[0] = 0.0f;
-        tmp_f[1] = 0.0f;
-        tmp_f[2] = 1.0f;
-        dst->z = 1.0f;
+        dst->x = v.x;
+        dst->y = v.y;
+        dst->z = v.z;
     }
     if (*(long*)((char*)m_p7c + 0xa0) == 5) {
         *(long*)((char*)m_p7c + 0xb0) = 4;
@@ -583,70 +583,68 @@ void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
                     if (*(long*)((char*)m_p78 + 0x17cc) != 0) {
                         Enemy_SetRotationForDeathFront();
                     }
-                    long b0 = *(long*)((char*)m_p7c + 0xb0);
-                    if ((unsigned long)(b0 - 1) > 1) {
-                        switch (b0) {
-                        case 3:
-                            switch (*(long*)((char*)m_p7c + 0xac)) {
-                            case 1:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0xa;
-                                break;
-                            case 2:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0xb;
-                                break;
-                            case 4:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0xd;
-                                break;
-                            case 8:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0xc;
-                                break;
-                            }
+                    switch (*(long*)((char*)m_p7c + 0xb0)) {
+                    case 1:
+                    case 2:
+                        *(long*)((char*)m_p7c + 0x2e14) = 9;
+                        break;
+                    case 3:
+                        switch (*(long*)((char*)m_p7c + 0xac)) {
+                        case 1:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0xa;
+                            break;
+                        case 2:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0xb;
                             break;
                         case 4:
-                            switch (*(long*)((char*)m_p7c + 0xac)) {
-                            case 1:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0xe;
-                                break;
-                            case 2:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0xf;
-                                break;
-                            case 4:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0x11;
-                                break;
-                            case 8:
-                                *(long*)((char*)m_p7c + 0x2e14) = 0x10;
-                                break;
-                            }
+                            *(long*)((char*)m_p7c + 0x2e14) = 0xd;
+                            break;
+                        case 8:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0xc;
                             break;
                         }
-                    } else {
-                        *(long*)((char*)m_p7c + 0x2e14) = 9;
+                        break;
+                    case 4:
+                        switch (*(long*)((char*)m_p7c + 0xac)) {
+                        case 1:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0xe;
+                            break;
+                        case 2:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0xf;
+                            break;
+                        case 4:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0x11;
+                            break;
+                        case 8:
+                            *(long*)((char*)m_p7c + 0x2e14) = 0x10;
+                            break;
+                        }
+                        break;
                     }
                 }
             } else {
                 if (*(long*)((char*)m_p78 + 0x17cc) != 0) {
                     Enemy_SetRotationForDeathBack();
                 }
-                long b0 = *(long*)((char*)m_p7c + 0xb0);
-                if ((unsigned long)(b0 - 1) > 1) {
-                    switch (b0) {
-                    case 3: {
-                        long a = *(long*)((char*)m_p7c + 0xac);
-                        if ((unsigned long)(a - 1) <= 1 || a == 4 || a == 8) {
-                            *(long*)((char*)m_p7c + 0x2e14) = 0x12;
-                        }
-                        break;
-                    }
-                    case 4: {
-                        long a = *(long*)((char*)m_p7c + 0xac);
-                        if ((unsigned long)(a - 1) <= 1 || a == 4 || a == 8) {
-                            *(long*)((char*)m_p7c + 0x2e14) = 0x13;
-                        }
-                        break;
-                    }
-                    }
-                } else {
+                switch (*(long*)((char*)m_p7c + 0xb0)) {
+                case 1:
+                case 2:
                     *(long*)((char*)m_p7c + 0x2e14) = 0x12;
+                    break;
+                case 3: {
+                    long a = *(long*)((char*)m_p7c + 0xac);
+                    if ((unsigned long)(a - 1) <= 1 || a == 4 || a == 8) {
+                        *(long*)((char*)m_p7c + 0x2e14) = 0x12;
+                    }
+                    break;
+                }
+                case 4: {
+                    long a = *(long*)((char*)m_p7c + 0xac);
+                    if ((unsigned long)(a - 1) <= 1 || a == 4 || a == 8) {
+                        *(long*)((char*)m_p7c + 0x2e14) = 0x13;
+                    }
+                    break;
+                }
                 }
             }
         }

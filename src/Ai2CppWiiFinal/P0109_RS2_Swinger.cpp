@@ -126,7 +126,15 @@ void MDF_ControlApplySet_C(MDF* m, long v);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 
-// NONMATCHING: 98% same instructions, local stack-slot offsets differ
+inline vector ScaleBy(const vector& v, float f) { return vector(v.x * f, v.y * f, v.z * f); }
+inline vector NormedOf(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline void SubVecX(vector& a, const vector& b) { a.x = a.x - b.x; }
+inline void SubVecY(vector& a, const vector& b) { a.y = a.y - b.y; }
+inline void SubVecZ(vector& a, const vector& b) { a.z = a.z - b.z; }
+inline void SubVec(vector& a, const vector& b) { SubVecX(a, b); SubVecY(a, b); SubVecZ(a, b); }
+inline float AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline vector RotatedOf(vector& v, float ang, const vector& axis) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, ang, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r); return r; }
+
 long RS2_Swinger::_Swinger_Loop() {
     vector v140(-IVF(0x28), -IVF(0x2c), -IVF(0x30));
     float norm = MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x28)) / 10.0f;
@@ -138,50 +146,21 @@ long RS2_Swinger::_Swinger_Loop() {
         s = 1.0f;
     }
     float g = 9.8f * s;
-    vector t110 = IVV(0x4c) * dt;
-    vector t11c = IVV(0x4c) - t110;
-    IVV(0x4c) = t11c;
-    vector tc8 = IVV(0x58) - IVV(0x28);
-    vector td4 = v140 * g;
-    vector te0 = IVV(0x4c) + td4;
-    vector tec = te0 + tc8;
-    vector tf8 = tec * dt;
-    vector t104 = IVV(0x40) + tf8;
-    IVV(0x40) = t104;
-    vector ta4 = IVV(0x40) * IVF(0x10);
-    vector tb0 = ta4 * dt;
-    vector tbc = IVV(0x40) - tb0;
-    IVV(0x40) = tbc;
-    vector t8c = IVV(0x40) * dt;
-    vector t98 = IVV(0x28) + t8c;
-    IVV(0x28) = t98;
+    IVV(0x4c) = IVV(0x4c) - IVV(0x4c) * dt;
+    IVV(0x40) = IVV(0x40) + (IVV(0x4c) + v140 * g + (IVV(0x58) - IVV(0x28))) * dt;
+    IVV(0x40) = IVV(0x40) - IVV(0x40) * IVF(0x10) * dt;
+    IVV(0x28) = IVV(0x28) + IVV(0x40) * dt;
     if (!MTH_FloatNullEpsilon_C(VFL(0x4))) {
         if (MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x28)) / 10.0f > VFL(0x4)) {
             vector t134;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&IVV(0x28), (MTH_tt_Vector3*)&t134);
-            vector t74 = t134 * VFL(0x4);
-            vector t80(10.0f * t74.x, 10.0f * t74.y, 10.0f * t74.z);
-            IVV(0x28) = t80;
-            vector t5c(0.0f, 0.0f, 1.0f);
-            vector t68;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&IVV(0x40), (MTH_tt_Vector3*)&t68);
-            float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&t134, (MTH_tt_Vector3*)&t68, (MTH_tt_Vector3*)&t5c);
-            vector t38(0.0f, 0.0f, 1.0f);
-            vector t44;
-            MTH_VecRotate_C((MTH_tt_Vector3*)&IVV(0x40), 2.0f * ang + 3.14159f, (MTH_tt_Vector3*)&t38, (MTH_tt_Vector3*)&t44);
-            vector t50(0.6f * t44.x, 0.6f * t44.y, 0.6f * t44.z);
-            IVV(0x40) = t50;
+            IVV(0x28) = ScaleBy(t134 * VFL(0x4), 10.0f);
+            float ang = AngleOf(t134, NormedOf(IVV(0x40)), vector(0.0f, 0.0f, 1.0f));
+            IVV(0x40) = ScaleBy(RotatedOf(IVV(0x40), 2.0f * ang + 3.1415927f, vector(0.0f, 0.0f, 1.0f)), 0.6f);
         }
     }
     if (MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x28)) > 10.0f) {
-        vector t14;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&IVV(0x28), (MTH_tt_Vector3*)&t14);
-        vector t20(2.0f * t14.x, 2.0f * t14.y, 2.0f * t14.z);
-        vector t2c(10.0f * t20.x, 10.0f * t20.y, 10.0f * t20.z);
-        vector& vv = IVV(0x28);
-        vv.x = vv.x - t2c.x;
-        vv.y = vv.y - t2c.y;
-        vv.z = vv.z - t2c.z;
+        SubVec(IVV(0x28), ScaleBy(ScaleBy(NormedOf(IVV(0x28)), 2.0f), 10.0f));
     }
     IVV(0x34) = IVV(0x28);
     OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&IVV(0x64), (MTH_tt_Vector3*)&IVV(0x70));
@@ -194,22 +173,21 @@ long RS2_Swinger::_Swinger_Loop() {
     }
     long mode = IVL(0x08);
     if (mode == 2) {
-        OBJ_RotateLocalX_C(m_obj, 3.14159f * (IVF(0x2c) / 10.0f));
+        OBJ_RotateLocalX_C(m_obj, 3.1415927f * (IVF(0x2c) / 10.0f));
     } else if (mode == 1) {
-        OBJ_RotateLocalY_C(m_obj, 3.14159f * (-IVF(0x2c) / 10.0f));
+        OBJ_RotateLocalY_C(m_obj, 3.1415927f * (-IVF(0x2c) / 10.0f));
     } else {
         float ang;
         if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&IVV(0x28))) {
             ang = 0.0f;
         } else {
-            vector t8;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&IVV(0x28), (MTH_tt_Vector3*)&t8);
             vector t128;
-            t128 = t8;
+            t128 = NormedOf(IVV(0x28));
             ang = MTH_FloatATan2_C(t128.y, t128.x);
         }
         OBJ_RotateLocalZ_C(m_obj, ang);
-        OBJ_RotateLocalY_C(m_obj, 3.14159f * -(MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x28)) / 10.0f));
+        float nr = MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x28)) / 10.0f;
+        OBJ_RotateLocalY_C(m_obj, 3.1415927f * -nr);
         OBJ_RotateLocalZ_C(m_obj, -ang);
     }
     float s2 = MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x40)) / 20.0f;

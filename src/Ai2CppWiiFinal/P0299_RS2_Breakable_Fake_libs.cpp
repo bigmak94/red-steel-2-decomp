@@ -203,15 +203,16 @@ void RS2_Breakable_Fake_libs::BreakableFake_PlaySfx() {
 }
 
 // Actor_TakeDamage__23RS2_Breakable_Fake_libsF15S_DamageContext
+// NONMATCHING: 97.0% target loads the PickUpManager static (K[2]) after ObjMe() and before MTH_IntRand_C (ours after rand)
 #define BF_IV(o) (*(unsigned long*)((char*)m_initVars + (o)))
-#define BF_PICKUP() ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[2], 0, 0)))
+#define BF_PICKUP() ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(K[2], 0, 0)))
 void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
-    unsigned long* K = lbl_1_bss_A68;
+    OBJ** K = (OBJ**)lbl_1_bss_A68;
     SCR2CPP_Context ctx(m_scr);
     BreakableFake_PlayImpact(c);
-    unsigned long v = *(unsigned long*)m_vars;
+    long v = *(long*)m_vars;
     if ((v & 1) || (v & 4)) {
-        *(unsigned long*)m_vars = v & ~1;
+        *(long*)m_vars = v & ~1;
         if (BF_IV(4) & 1) {
             MDF_ControlRenderSet_C(OBJ_MDFGet_C(m_obj, 3, 0), 0);
             MDF_ControlRenderSet_C(OBJ_MDFGet_C(m_obj, 3, 1), 1);
@@ -258,12 +259,12 @@ void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
         }
         if (BF_IV(4) & 0x10) {
             if (OBJ_MDFGet_C(m_obj, 0x16, 0)) {
-                SND_Play_C((SNK*)OBJ_MDFGet_C(m_obj, 0x16, 0), 0, (OBJ*)SCR_ObjMe_C(), 0);
+                OBJ* o = m_obj;
+                SND_Play_C((SNK*)OBJ_MDFGet_C(o, 0x16, 0), 0, (OBJ*)SCR_ObjMe_C(), 0);
             }
         }
-        v = *(unsigned long*)m_vars;
-        if (!(v & 4)) {
-            *(unsigned long*)m_vars = v & ~4;
+        if (!(*(long*)m_vars & 4)) {
+            *(long*)m_vars &= ~4;
             if (BF_IV(8)) BreakableFake_PlaySfx();
             float scale = 2.0f;
             long cnt = 8;
@@ -283,8 +284,8 @@ void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
                 BF_PICKUP()->PickUpManager_Use(ObjMe(), 1, MTH_IntRand_C(0x96, 0xc8), 1, cnt, scale, ObjFromHandle(src), object(), 1);
             }
             if (BF_IV(4) & 0x80000) {
-                ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[1], 0, 0)))->StatManager_NotifySheriffStarShot();
-                ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->RS2_AutoTracking_Notify_SheriffStarShot();
+                ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(K[1], 0, 0)))->StatManager_NotifySheriffStarShot();
+                ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(K[0], 0, 0)))->RS2_AutoTracking_Notify_SheriffStarShot();
             }
         }
     }
@@ -356,7 +357,10 @@ void RS2_Breakable_Fake_libs::Breakable_Fake_Functions_StaticInit() {
 }
 #pragma pop
 
+#pragma push
+#pragma always_inline on
 // Actor_CheckpointExchange__23RS2_Breakable_Fake_libsFPll
+// always_inline (push/pop) reproduces the inline S_DamageContext copy: the copy ctor is already instantiated by Breakable_Fake_Destroy above
 void RS2_Breakable_Fake_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode != 0) {
@@ -373,9 +377,8 @@ void RS2_Breakable_Fake_libs::Actor_CheckpointExchange(long* data, long mode) {
         if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 1)) != 0) MDF_ControlRenderSet_C(m, (data[1] & 0x00400000) != 0);
         if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 2)) != 0) MDF_ControlRenderSet_C(m, (data[1] & 0x00200000) != 0);
         *(long*)m_vars = data[0];
-        long v = *(long*)m_vars;
-        if (!(v & 1)) {
-            *(long*)m_vars = v + 4;
+        if (!(*(long*)m_vars & 1)) {
+            *(long*)m_vars += 4;
             S_DamageContext c;
             ((Damage_LIB*)this)->Actor_DamageContext_Reset(c);
             Actor_TakeDamage(c);
@@ -397,6 +400,7 @@ void RS2_Breakable_Fake_libs::Actor_CheckpointExchange(long* data, long mode) {
     }
 }
 
+#pragma pop
 // Actor_CheckpointPersistancy__23RS2_Breakable_Fake_libsFv
 long RS2_Breakable_Fake_libs::Actor_CheckpointPersistancy() {
     SCR2CPP_Context ctx(m_scr);

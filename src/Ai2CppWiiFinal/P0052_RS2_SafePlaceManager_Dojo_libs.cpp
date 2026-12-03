@@ -392,12 +392,12 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerIdByItem(long
     }
 }
 
-// NONMATCHING: 99.9% stack slots of the Global_IsInChallenge object temp and the fx temps (0x10/0xc/0x8 vs 0x8/0x10/0xc)
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbilities() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 5; i++) {
         long power = SafePlaceManager_Dojo_GetPowerFromSlot(i + 1);
-        if (!Global_IsInChallenge(m_scr, *(object*)&m_obj)) {
+        object me = *(object*)&m_obj;
+        if (!((long(*)(SCR*, object*))Global_IsInChallenge)(m_scr, &me)) {
             if (*(OBJ**)((char*)m_vars + i * 12 + 0x18) != 0) {
                 if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardUnlocked(power, 0)) {
                     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);
@@ -423,16 +423,17 @@ void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbi
     }
 }
 
-// NONMATCHING: 96.7% register allocation (initVars kept in r29 by the original)
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPointedPower() {
     SCR2CPP_Context ctx(m_scr);
     long id = SafePlaceManager_Dojo_GetPowerIdByItem(*(long*)((char*)m_initVars + 0x24));
     *(long*)((char*)m_initVars + 0x2b4) = id;
     if (*(long*)((char*)m_initVars + 0x2b0) != *(long*)((char*)m_initVars + 0x2b4)) {
         *(float*)((char*)m_initVars + 0x158) = 1.0f;
-        if (*(long*)((char*)m_initVars + 0x2b0) != -1) {
-            long c = COLOR_SetRGBA_C(*(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x39c), *(long*)((char*)m_initVars + 0x3a0), 0xff);
-            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x384 + *(long*)((char*)m_initVars + 0x2b0) * 4), 0, 1, 1, c);
+        {
+            char* iv = (char*)m_initVars;
+            if (*(long*)(iv + 0x2b0) != -1) {
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x384 + *(long*)(iv + 0x2b0) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
+            }
         }
         *(long*)((char*)m_initVars + 0x2b0) = *(long*)((char*)m_initVars + 0x2b4);
         *(long*)((char*)m_initVars + 0x3b0) = 1;
@@ -445,6 +446,7 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPointedPower() {
                 *(float*)((char*)m_initVars + 0x3b4) = 0.0f;
             }
             float t = *(float*)((char*)m_initVars + 0x3b4) / 0.5f;
+            char* iv;
             long r28;
             long r27;
             long r5;
@@ -457,8 +459,8 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPointedPower() {
                 r27 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3a8), (float)*(long*)((char*)m_initVars + 0x39c), t);
                 r5 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3ac), (float)*(long*)((char*)m_initVars + 0x3a0), t);
             }
-            long c = COLOR_SetRGBA_C(r28, r27, r5, 0xff);
-            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x384 + *(long*)((char*)m_initVars + 0x2b0) * 4), 0, 1, 1, c);
+            iv = (char*)m_initVars;
+            MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x384 + *(long*)(iv + 0x2b0) * 4), 0, 1, 1, COLOR_SetRGBA_C(r28, r27, r5, 0xff));
         }
     }
     if (*(long*)((char*)m_initVars + 0x2b0) != -1) {
@@ -589,57 +591,48 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMoveIdByItem
     return -1;
 }
 
-// NONMATCHING: 97.7% register assignment of loop counter / offset / zero (zero is a copy of off in the original)
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Activate(long id) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    for (; i < 8; i++, off += 16) {
-        if (*(OBJ**)((char*)m_vars + off + 0x70) != 0) {
-            MDF_ControlApplySet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 0x14, 0), id);
-            *(long*)((char*)m_vars + off + 0x74) = 0;
+    for (long i = 0; i < 8; i++) {
+        if (*(OBJ**)((char*)m_vars + i * 16 + 0x70) != 0) {
+            MDF_ControlApplySet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + i * 16 + 0x70), 0x14, 0), id);
+            *(long*)((char*)m_vars + i * 16 + 0x74) = 0;
         }
     }
     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0xe8), 0);
 }
 
-// NONMATCHING: 92.6% register allocation of the cached init-vars pointer in the blend path
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMovePointed() {
     SCR2CPP_Context ctx(m_scr);
+    char* iv;
     long id = SafePlaceManager_Dojo_GetHiddenMoveIdByItem(*(long*)((char*)m_initVars + 0x24));
     *(long*)((char*)m_initVars + 0x2a8) = id;
     if (*(long*)((char*)m_initVars + 0x2ac) != *(long*)((char*)m_initVars + 0x2a8)) {
         *(float*)((char*)m_initVars + 0x158) = 1.0f;
-        if (*(long*)((char*)m_initVars + 0x2ac) != -1) {
+        iv = (char*)m_initVars;
+        if (*(long*)(iv + 0x2ac) != -1) {
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2c4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2c4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2e4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2e4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x304 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x304 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x324 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x324 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x344 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x344 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x364 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x364 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(*(long*)(iv + 0x398), *(long*)(iv + 0x39c), *(long*)(iv + 0x3a0), 0xff));
             }
         }
         *(long*)((char*)m_initVars + 0x2ac) = *(long*)((char*)m_initVars + 0x2a8);
@@ -666,34 +659,28 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMovePointed(
                 r28 = (long)MTH_FloatBlend_C((float)*(long*)((char*)m_initVars + 0x3ac), (float)*(long*)((char*)m_initVars + 0x3a0), t);
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(r30, r29, r28, 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2c4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2c4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(r30, r29, r28, 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(r30, r29, r28, 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2e4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x2e4 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(r30, r29, r28, 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(r30, r29, r28, 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x304 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x304 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(r30, r29, r28, 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(r30, r29, r28, 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x324 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x324 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(r30, r29, r28, 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(r30, r29, r28, 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x344 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x344 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(r30, r29, r28, 0xff));
             }
             {
-                char* iv = (char*)m_initVars;
-                long c = COLOR_SetRGBA_C(r30, r29, r28, 0xff);
-                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x364 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, c);
+                iv = (char*)m_initVars;
+                MATANIM_SUBTEX_SetInt_C(*(long*)(iv + 0x364 + *(long*)(iv + 0x2ac) * 4), 0, 1, 1, COLOR_SetRGBA_C(r30, r29, r28, 0xff));
             }
         }
     }

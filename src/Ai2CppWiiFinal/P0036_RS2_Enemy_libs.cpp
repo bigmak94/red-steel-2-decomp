@@ -628,20 +628,18 @@ long RS2_Enemy_libs::Enemy_GetCurrentStanceType() {
     }
 }
 
-// NONMATCHING: 99.2% loop register allocation (i/pawn/off) differs from the original
 long RS2_Enemy_libs::Enemy_CheckFKAvailableForStance(long st) {
     SCR2CPP_Context ctx(m_scr);
+    long hid;
     void* pawn = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), 0x13e70)))->PC_GetPawnMdf();
-    long hid = 0;
-    long off = 0;
-    long i = 0;
-    for (; i < E_L(m_d78, 0x18f8); i++, off += 0xc) {
-        if (st != E_L((char*)m_d78 + off, 0x18fc)) continue;
-        hid = E_L((char*)m_d78 + off, 0x1900);
+    for (long i = 0; i < E_L(m_d78, 0x18f8); i++) {
+        char* e = (char*)m_d78 + i * 0xc;
+        if (st != E_L(e, 0x18fc)) continue;
+        hid = E_L(e, 0x1900);
         if (hid != -1) {
             if (!((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)pawn))->PawnPlr_IsHiddenMoveActivated(hid)) continue;
         }
-        return E_L((char*)m_d78 + off, 0x1904);
+        return E_L((char*)m_d78 + i * 0xc, 0x1904);
     }
     return -1;
 }
