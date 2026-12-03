@@ -185,18 +185,16 @@ void RS2_Shockwave_libs::Shockwave_RegisterNPC(object o) {
     IV->count = IV->count + 1;
 }
 
-// NONMATCHING: 93.5% extra vector temp and stack layout around the position diff
+// NONMATCHING: 99.3% stack layout of the vector temp (p/d/up slot order)
 long RS2_Shockwave_libs::Shockwave_CheckPosNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
-    vector d2;
-    vector d;
     vector p;
+    vector d;
     OBJ_PosGet_C((OBJ*)o.m_handle, &p);
     d = p - IV->v20;
-    d2 = d;
     vector up(0.0f, 0.0f, 1.0f);
-    MTH_FloatAbs_C(MTH_VecAngle_C(&IV->v2c, &d2, &up));
-    float n = MTH_VecNorm_C(&d2);
+    MTH_FloatAbs_C(MTH_VecAngle_C(&IV->v2c, &d, &up));
+    float n = MTH_VecNorm_C(&d);
     if (n > 30.0f) {
         return 0;
     }

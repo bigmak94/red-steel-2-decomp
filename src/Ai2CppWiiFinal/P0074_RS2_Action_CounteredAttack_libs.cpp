@@ -114,12 +114,15 @@ void RS2_Action_CounteredAttack_libs::Action_Reinit() {
 // NONMATCHING: 99.1% idx/vars register assignment swapped (r3/r4) in the m_vars[0x10] read
 long RS2_Action_CounteredAttack_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
+    long old;
+    long nxt;
     Action_Reinit();
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe4)))->PawnPlr_Attackable(1, 0.0f);
-    long idx = FLD(long, m_vars, 0x10);
-    if (idx != -1) {
+    if (FLD(long, m_vars, 0x10) != -1) {
+        old = FLD(long, m_vars, 0x10);
         FLD(long, m_vars, 0x10) = -1;
-        return *(long*)((char*)m_vars + idx * 4 + 0x1c);
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
     return 0;
 }

@@ -55,7 +55,7 @@ public:
 class RS2_LoadingManager_libs {
 public:
     void RS2_LoadingManager_Flush(object o);
-    void RegisterMasksSetup(SCR_tt_Signal_ s, long n);
+    void RS2_LoadingManager_RegisterMasksSetup(SCR_tt_Signal_ s, long n);
 };
 
 class RS2_BarksManager_libs : public SCR2CPP_BaseModel {
@@ -104,7 +104,7 @@ RS2_BarksManager_libs::RS2_BarksManager_libs(SCR* scr) {
 RS2_BarksManager_libs::~RS2_BarksManager_libs() {}
 
 // BarksManager_KeyToIndexes__21RS2_BarksManager_libsFllRlRl
-// NONMATCHING: 93.4% loop/register allocation differs from the original (bank/slot pointer form)
+// NONMATCHING: 93.7% loop/register allocation differs from the original (bank/slot pointer form)
 long RS2_BarksManager_libs::BarksManager_KeyToIndexes(long key, long enemy, long& outBank, long& outSlot) {
     SCR2CPP_Context ctx(m_scr);
     char* e = (char*)m_vars + enemy * 0x128;
@@ -112,9 +112,7 @@ long RS2_BarksManager_libs::BarksManager_KeyToIndexes(long key, long enemy, long
     long bo = 0;
     for (long b = 0; b < n; b++, bo += 0x30) {
         char* bank = e + bo;
-        long so = 0;
-        long s = 0;
-        for (; s < 3; s++, so += 0x10) {
+        for (long s = 0, so = 0; s < 3; s++, so += 0x10) {
             if (W(bank + so, 0x14) == key) {
                 outBank = b;
                 outSlot = s;
@@ -126,14 +124,14 @@ long RS2_BarksManager_libs::BarksManager_KeyToIndexes(long key, long enemy, long
 }
 
 // BarksManager_AddTrace__21RS2_BarksManager_libsF6object
-// NONMATCHING: 89.4% loop shape matches; reload and register pattern of the trace-record update differs
+// NONMATCHING: 89.8% loop shape matches; reload and register pattern of the trace-record update differs
 void RS2_BarksManager_libs::BarksManager_AddTrace(object o) {
     SCR2CPP_Context ctx(m_scr);
     void* obj = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     long type = BarksManager_EnemyTypeToBarksEnemyType(((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)obj))->Enemy_iGetPawnType());
     char* mv = (char*)m_vars;
     long n = W(mv, 0xa70);
-    long i = 0, off = 0;
+    long off = 0, i = 0;
     while (i < n && W(mv, off + 0xa7c) != type) {
         i++;
         off += 0x34;
@@ -497,13 +495,13 @@ long RS2_BarksManager_libs::TRIGGER_BarksManager_DoSetup(void* self, ViD_tt_Stoc
     return ((RS2_BarksManager_libs*)self)->BarksManager_DoSetup(stk);
 }
 
+inline SCR_tt_Signal_ MakeBarksSig(SCR* scr) { SCR_tt_Signal_ s; ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&s, scr, "BarksManager_DoSetup", &RS2_BarksManager_libs::TRIGGER_BarksManager_DoSetup); return s; }
+
 // BarksManager_FirstInit__21RS2_BarksManager_libsFR13ViD_tt_Stock_
-// NONMATCHING: 73.2% signal temp copy: original copies 0x50 bytes of the CreateSignal result before RegisterMasksSetup, struct size unresolved
 long RS2_BarksManager_libs::BarksManager_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    SCR_tt_Signal_ sig;
-    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "BarksManager_DoSetup", &TRIGGER_BarksManager_DoSetup);
-    ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)W(SCR_go_GetUniverseInit(), 0x13e88)))->RegisterMasksSetup(sig, 2);
+    SCR_tt_Signal_ sig = MakeBarksSig(m_scr);
+    ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)W(SCR_go_GetUniverseInit(), 0x13e88)))->RS2_LoadingManager_RegisterMasksSetup(sig, 2);
     return 0;
 }
 

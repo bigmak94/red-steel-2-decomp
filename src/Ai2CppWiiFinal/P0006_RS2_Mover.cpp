@@ -24,10 +24,10 @@ long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
 void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
 long SCR_CBAdd_C(SCR* scr, long n, SCR_tt_Signal_* sig);
 void SCR_TrackCurChange_C(SCR_tt_Function_* f);
-long SCR_CreateSignal(SCR* scr, char* name, void (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
 float TIME_GetDT_C();
 long ACT_CurFinished_C(ACT* a);
-long SCR_StringIDIsValid_C(SCR_tt_StringID_* id);
+long SCR_StringIDIsValid_C(SCR_tt_StringID_& id);
 
 class Message_LIB : public virtual SCR2CPP_Root {
 public:
@@ -61,7 +61,7 @@ public:
     void* m_initCallback;// 0x30
     RS2_Mover_libs(SCR* scr);
     static void StaticInit();
-    static void TRIGGER_CB_Mover_Sfx(void*, ViD_tt_Stock_&);
+    static long TRIGGER_CB_Mover_Sfx(void*, ViD_tt_Stock_&);
     void Mover_LeaveCurrentKey();
     void Mover_ComputePositionAndRotation(long a);
     void Mover_OnLeaveStopSound();
@@ -115,7 +115,6 @@ Quest_LIB* RS2_Mover::Cast_Quest_LIB() {}
 Ingredient_LIB* RS2_Mover::Cast_Ingredient_LIB() {}
 Damage_LIB* RS2_Mover::Cast_Damage_LIB() {}
 
-// NONMATCHING: 99.8% target frame is 0x70 (ours 0x20); SCR_CreateSignal is called through a 4-argument function-pointer cast to match the hidden-return call
 long RS2_Mover::_Mover_Init() {
     if (SCR_i_GetMetaLabel() != 1) {
         SCR_SetMetaLabel(1);
@@ -128,7 +127,7 @@ long RS2_Mover::_Mover_Init() {
     SCR_SetMetaLabel(0);
     if (FLD(long, FLD(void*, this, 0x34), 0x3cc) == 0) {
         SCR_tt_Signal_ sig;
-        ((long (*)(SCR_tt_Signal_*, SCR*, char*, void (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, lbl_1_rodata_120, RS2_Mover_libs::TRIGGER_CB_Mover_Sfx);
+        ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, lbl_1_rodata_120, RS2_Mover_libs::TRIGGER_CB_Mover_Sfx);
         FLD(long, FLD(void*, this, 0x34), 0x3cc) = SCR_CBAdd_C(m_scr, 100, &sig);
     }
     void* b = FLD(void*, this, 0x38);
@@ -201,7 +200,7 @@ long RS2_Mover::_Mover_Loop() {
             }
             idx = FLD(long, A, 0x3a0);
             B = (char*)FLD(void*, this, 0x38);
-            if (SCR_StringIDIsValid_C((SCR_tt_StringID_*)(B + idx * 0xc + 0x2114))) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)(B + idx * 0xc + 0x2114))) {
                 S_Message msg = *(S_Message*)(B + idx * 0xc + 0x2114);
                 Message_LIB* ml = (Message_LIB*)(this ? FLD(void*, this, 0x8) : 0);
                 ml->MSGLIB_SendMessage(msg);

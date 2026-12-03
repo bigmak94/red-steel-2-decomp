@@ -84,19 +84,18 @@ public:
     long QuestManager_TxgBriefing(long id);
 };
 
-// NONMATCHING: 99% loop register allocation (counter/offset) differs
+// NONMATCHING: 99.8% loop register allocation (counter/offset) differs
 long RS2_QuestManager_libs::QuestIDToObj(long id) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
     long i = 0;
-    for (; i < 0x1E; i++) {
+    for (; i < 0x1E; i++, off += 4) {
         long q = *(long*)((char*)m_vars + off + 0x6C);
         if (q != 0) {
             if (((RS2_Quest_libs*)SCR_go_GetNativeObject((SCR*)q))->Quest_GetId() == id) {
                 return *(long*)((char*)m_vars + off + 0x6C);
             }
         }
-        off += 4;
     }
     return 0;
 }

@@ -241,24 +241,27 @@ long RS2_WeaponTommyGunFps_libs::Weapon_IsPlayerWeapon() {
     return 1;
 }
 
-// NONMATCHING: 72% the original addresses all dataset-name literals through one rodata base (lbl_1_rodata_2070+off); literals here get separate lis/addi pairs
+static char rodata_2070[0x190] = "\124\157\155\155\171\102\141\163\151\143\163\104\141\164\141\123\145\164\000\000\124\157\155\155\171\122\145\154\157\141\144\104\141\164\141\123\145\164\000\000\124\157\155\155\171\104\151\163\160\145\162\163\151\157\156\104\141\164\141\123\145\164\000\000\124\157\155\155\171\101\162\155\106\157\154\154\157\167\104\141\164\141\123\145\164\000\000\000\124\157\155\155\171\125\160\147\162\141\144\145\101\104\141\164\141\123\145\164\000\000\000\000\124\157\155\155\171\125\160\147\162\141\144\145\102\104\141\164\141\123\145\164\000\000\000\000\000\000\000\000\076\313\306\250\075\205\036\270\077\127\232\153\124\157\155\155\171\107\165\156\125\160\147\162\141\144\145\122\145\154\157\141\144\061\104\141\164\141\123\145\164\000\000\000\124\157\155\155\171\107\165\156\125\160\147\162\141\144\145\122\145\154\157\141\144\062\104\141\164\141\123\145\164\000\000\000\124\157\155\155\171\107\165\156\122\141\164\145\157\146\106\151\162\145\061\104\141\164\141\123\145\164\000\000\124\157\155\155\171\107\165\156\122\141\164\145\157\146\106\151\162\145\062\104\141\164\141\123\145\164\000\000\124\157\155\155\171\107\165\156\104\151\163\160\145\162\163\151\157\156\061\104\141\164\141\123\145\164\000\000\124\157\155\155\171\107\165\156\104\151\163\160\145\162\163\151\157\156\062\104\141\164\141\123\145\164\000\000\124\157\155\155\171\107\165\156\123\160\145\143\151\141\154\104\141\164\141\123\145\164\000\000\124\157\155\155\171\107\165\156\101\155\155\157\125\160\147\162\141\144\145\104\141\164\141\123\145\164\000\000\146\125\160\147";
+
+// NONMATCHING: 98% dataset-name literals come from one blob (rodata_2070) as in the original; first offset 0 folds to mr instead of addi
 void RS2_WeaponTommyGunFps_libs::WeaponGetDataSets() {
+    char* sb = rodata_2070;
     SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, "TommyBasicsDataSet");
-    *(long*)((char*)m_initVars + 0x238) = SCR_DataSetIdGet_C(m_scr, "TommyReloadDataSet");
-    *(long*)((char*)m_initVars + 0x23c) = SCR_DataSetIdGet_C(m_scr, "TommyDispersionDataSet");
-    *(long*)((char*)m_initVars + 0x240) = SCR_DataSetIdGet_C(m_scr, "TommyArmFollowDataSet");
+    *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, sb + 0x0);
+    *(long*)((char*)m_initVars + 0x238) = SCR_DataSetIdGet_C(m_scr, sb + 0x14);
+    *(long*)((char*)m_initVars + 0x23c) = SCR_DataSetIdGet_C(m_scr, sb + 0x28);
+    *(long*)((char*)m_initVars + 0x240) = SCR_DataSetIdGet_C(m_scr, sb + 0x40);
     switch (*(long*)((char*)m_initVars + 0x24c)) {
     case 0:
-        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, "TommyUpgradeADataSet");
+        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, sb + 0x58);
         break;
     case 1:
-        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, "TommyUpgradeBDataSet");
+        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, sb + 0x70);
         break;
     }
 }
 
-// NONMATCHING: 80% same shared rodata-base issue as WeaponGetDataSets, plus register/order differences
+// NONMATCHING: 89% dataset-name blob matches; float constant labels and r28/r29/r30 register order differ
 void RS2_WeaponTommyGunFps_libs::WeaponInit() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -267,14 +270,14 @@ void RS2_WeaponTommyGunFps_libs::WeaponInit() {
     *(vector*)((char*)m_initVars + 0x28c) = vector(0.398f, 0.0f, 0.065f);
     *(float*)((char*)m_initVars + 0x298) = 0.8422f;
     *(long*)((char*)m_initVars + 0x29c) = 0;
-    *(long*)((char*)m_initVars + 0x254) = SCR_DataSetIdGet_C(m_scr, "TommyGunUpgradeReload1DataSet");
-    *(long*)((char*)m_initVars + 0x258) = SCR_DataSetIdGet_C(m_scr, "TommyGunUpgradeReload2DataSet");
-    *(long*)((char*)m_initVars + 0x25c) = SCR_DataSetIdGet_C(m_scr, "TommyGunRateofFire1DataSet");
-    *(long*)((char*)m_initVars + 0x260) = SCR_DataSetIdGet_C(m_scr, "TommyGunRateofFire2DataSet");
-    *(long*)((char*)m_initVars + 0x264) = SCR_DataSetIdGet_C(m_scr, "TommyGunDispersion1DataSet");
-    *(long*)((char*)m_initVars + 0x268) = SCR_DataSetIdGet_C(m_scr, "TommyGunDispersion2DataSet");
-    *(long*)((char*)m_initVars + 0x26c) = SCR_DataSetIdGet_C(m_scr, "TommyGunSpecialDataSet");
-    *(long*)((char*)m_initVars + 0x270) = SCR_DataSetIdGet_C(m_scr, "TommyGunAmmoUpgradeDataSet");
+    *(long*)((char*)m_initVars + 0x254) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0x98);
+    *(long*)((char*)m_initVars + 0x258) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0xb8);
+    *(long*)((char*)m_initVars + 0x25c) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0xd8);
+    *(long*)((char*)m_initVars + 0x260) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0xf4);
+    *(long*)((char*)m_initVars + 0x264) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0x110);
+    *(long*)((char*)m_initVars + 0x268) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0x12c);
+    *(long*)((char*)m_initVars + 0x26c) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0x148);
+    *(long*)((char*)m_initVars + 0x270) = SCR_DataSetIdGet_C(m_scr, rodata_2070 + 0x160);
     long out;
     *(float*)((char*)m_initVars + 0x2a8) = SCR_DataSetFloatGet_C(m_scr, *(long*)((char*)m_initVars + 0x270), "fUpgradeValue", 0, out);
     *(long*)((char*)m_vars + 0x18) = 0x2330933b;

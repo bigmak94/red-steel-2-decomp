@@ -667,14 +667,16 @@ static inline object Enemy_Sfx_ObjOf(void* h) {
     return o;
 }
 
-static inline object Enemy_Sfx_MeObj() {
+static inline object Enemy_Sfx_MeObjOld() {
     object o;
     o.m_handle = SCR_ObjMe_C();
     return o;
 }
+struct Sfx_ObjFromHandle : object { Sfx_ObjFromHandle(long h) { m_handle = (void*)h; } };
+static inline object Enemy_Sfx_MeObj() {
+    return Sfx_ObjFromHandle((long)SCR_ObjMe_C());
+}
 
-// Enemy_Sfx_Spawn__14RS2_Enemy_libsFv
-// NONMATCHING: 95.6% mgr/object evaluation order in call args
 void RS2_Enemy_libs::Enemy_Sfx_Spawn() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), 0x3000b, object(), -1, Enemy_Sfx_MeObj(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
@@ -683,8 +685,6 @@ void RS2_Enemy_libs::Enemy_Sfx_Spawn() {
     ((RS2_Pawn_libs*)this)->Pawn_Component_Display(3);
 }
 
-// Enemy_Sfx_Landing__14RS2_Enemy_libsFf
-// NONMATCHING: 98.9% minor stack/arg ordering
 void RS2_Enemy_libs::Enemy_Sfx_Landing(float speed) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -699,8 +699,6 @@ void RS2_Enemy_libs::Enemy_Sfx_Landing(float speed) {
     Enemy_PlaySound(m + 0x46);
 }
 
-// Enemy_Sfx_LandingSpe__14RS2_Enemy_libsFv
-// NONMATCHING: 98.6% minor stack/arg ordering
 void RS2_Enemy_libs::Enemy_Sfx_LandingSpe() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), 0x30019, object(), -1, Enemy_Sfx_ObjOf(FLD(void*, FLD(void*, this, 0x78), 0xdc)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.1f), 0, 1.0f, 1.0f, 0);
@@ -742,7 +740,7 @@ void RS2_Enemy_libs::Enemy_Sfx_CeilingStruck(float speed) {
     OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&bank);
     vector pos;
     OBJ_PosGet_C(o, (MTH_tt_Vector3*)&pos);
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), 0x30012, object(), -1, Enemy_Sfx_MeObj(), pos, -bank, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, speed, 0);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObjOld(), 0x30012, object(), -1, Enemy_Sfx_MeObjOld(), pos, -bank, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, speed, 0);
     MTH_IntMax_C(0, FLD(long, FLD(void*, this, 0x78), 0x1e68));
     long m = MTH_IntMin_C(FLD(long, FLD(void*, this, 0x78), 0x1e68), 10);
     Enemy_PlaySound(m + 0x46);
@@ -848,8 +846,6 @@ void RS2_Enemy_libs::Enemy_Sfx_AttackHitGround(float f) {
     ((RS2_Pawn_libs*)this)->Pawn_Component_PlaySound(FLD(long, FLD(void*, this, 0x7c), 0x2fbc), 0x25, o);
 }
 
-// Enemy_Sfx_AttackSlideGround__14RS2_Enemy_libsFlf
-// NONMATCHING: 97.3% temporary vector copies and branch layout
 void RS2_Enemy_libs::Enemy_Sfx_AttackSlideGround(long flag, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (flag != 0) {
@@ -867,8 +863,6 @@ void RS2_Enemy_libs::Enemy_Sfx_AttackSlideGround(long flag, float f) {
     }
 }
 
-// Enemy_Sfx_FootStep__14RS2_Enemy_libsFl
-// NONMATCHING: 98.4% minor stack/arg ordering
 void RS2_Enemy_libs::Enemy_Sfx_FootStep(long idx) {
     SCR2CPP_Context ctx(m_scr);
     vector p;

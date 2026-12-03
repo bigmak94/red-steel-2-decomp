@@ -181,7 +181,7 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
     if (LV(m_initVars, 0x190) != 0) {
         float dt = TIME_GetDT_C();
         FV(m_initVars, 0x194) = FV(m_initVars, 0x194) - dt;
-        if (FV(m_initVars, 0x194) <= 0.0f) goto LSKIP1;
+        if (!(FV(m_initVars, 0x194) <= 0.0f)) goto LEND;
         {
             LV(m_initVars, 0x190) = 0;
             ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)LV(m_initVars, 0x10)))->PawnPlr_Reset();
@@ -191,14 +191,11 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
             OBJ_PosSetCut_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p38);
             MTH_tt_Vector3 p2c;
             MTH_tt_Vector3 p20;
-            object b = LibIngredient_GetSnapObj();
-            OBJ_BankingGet_C((OBJ*)b.m_handle, &p20);
-            object c = LibIngredient_GetSnapObj();
-            OBJ_SightGet_C((OBJ*)c.m_handle, &p2c);
+            OBJ_BankingGet_C((OBJ*)LibIngredient_GetSnapObj().m_handle, &p20);
+            OBJ_SightGet_C((OBJ*)LibIngredient_GetSnapObj().m_handle, &p2c);
             OBJ_SightSet_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p2c, &p20);
         }
-LSKIP1:
-        return 2;
+        goto LEND;
     }
     long v;
     {
@@ -216,9 +213,9 @@ LSKIP1:
     float dt = TIME_GetDT_C();
     FV(m_initVars, 0x168) = FV(m_initVars, 0x168) - dt;
     if (FV(m_initVars, 0x168) <= 0.0f) {
-    } else {
         FV(m_initVars, 0x168) = 5.0f;
     }
+LEND:
     return 2;
 }
 

@@ -102,12 +102,8 @@ long RS2_StatManager::_StatManager_Init() {
     long k = 0;
     goto L60;
 L_EEEC:
-    {
-        long old = k;
-        k = k + 1;
-        if (old == 0) goto L_EF54;
-        return 1;
-    }
+    if (k++ == 0) goto L_EF54;
+    return 1;
 L_EF04:
     if (*(long*)((char*)m_vars + 0x1c) == 0) goto L_EF2C;
     if (*(long*)((char*)m_vars + 0x20) == 0) goto L_EF2C;
@@ -117,16 +113,12 @@ L_EF2C:
     *(long*)((char*)m_vars + 0x1c) = *(long*)(SCR_go_GetUniverseInit() + 0x13e70);
     *(long*)((char*)m_vars + 0x20) = *(long*)(SCR_go_GetUniverseInit() + 0x13e6c);
 L_EF54:
-    {
-        long t = k;
-        k = k - 1;
-        if (t != 0) goto L_EF04;
-    }
+    if (k-- != 0) goto L_EF04;
 L60:
     if (SCR_i_GetMetaLabel() != 0) goto L_EEEC;
     *(unsigned short**)((char*)m_vars + 0x24) = TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x40));
-    if (*(long*)((char*)m_vars + 0x14) == 0) *(long*)((char*)m_vars + 0x14) = 1;
     MDF_ControlApplySet_C((MDF*)m_scr, *(long*)((char*)m_vars + 0x18));
+    if (*(long*)((char*)m_vars + 0x14) == 0) *(long*)((char*)m_vars + 0x14) = 1;
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_1088);
     return 2;
 }
@@ -135,19 +127,18 @@ L60:
 long RS2_StatManager::_StatManager_State_Loop() {
     if (SCR_i_GetMetaLabel() != 2) {
         if (*(long*)m_vars != 0 && -1.0f != *(float*)((char*)m_vars + 0x10)) {
-            *(float*)((char*)m_vars + 0x10) = *(float*)((char*)m_vars + 0x10) + TIME_GetDT_C();
+            *(float*)((char*)m_vars + 0x10) += TIME_GetDT_C();
             if (*(float*)((char*)m_vars + 0x10) > 5.0f) StatManager_ResetFinishKillChain();
         }
         long combat = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x20)))->PawnPlr_IsCombatModeActive();
-        if (*(long*)m_vars == 0) {
-            if (combat != 0) {
-                *(long*)m_vars = 1;
-                ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_LastMoneyTreated();
-                ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_LastMoneyAdded();
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e84)))->Hud_SetDisplayFightScore(1);
-            }
+        if (*(long*)m_vars == 0 && combat != 0) {
+            *(long*)m_vars = 1;
+            ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_LastMoneyTreated();
+            ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_LastMoneyAdded();
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e84)))->Hud_SetDisplayFightScore(1);
             goto L164;
         }
+        if (*(long*)m_vars == 0) goto L164;
         if (combat != 0) goto L164;
         *(long*)m_vars = 0;
         SCR_SetMetaLabel(2);

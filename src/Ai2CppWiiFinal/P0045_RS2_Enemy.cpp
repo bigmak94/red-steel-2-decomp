@@ -43,6 +43,14 @@ long SCR_IsModel_C(SCR* scr, unsigned long m);
 void OBJ_PosGet_C(OBJ* o, vector* out);
 void MTH_VecNormalize_C(vector* in, vector* out);
 float MTH_VecSqrDistance_C(vector* a, vector* b);
+float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_PosSetCut_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_PosSetDyn_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void MTH_VecBlendRotate_C(MTH_tt_Vector3* out, MTH_tt_Vector3* a, float t, MTH_tt_Vector3* b);
+void ACT_MBMoveGet_C(ACT* a, MTH_tt_Vector3* out);
+void ACT_MBRotGet_C(ACT* a, MTH_tt_Vector3* out);
 long DYN_HasWallReport_C(void* d);
 long DYN_WallReportNumberGet_C(void* d);
 long DYN_ReportGetI_C(void* d, long a, long b, long c);
@@ -880,21 +888,24 @@ long RS2_Enemy::_Enemy_State_ImpactShotOnGround() {
     return 2;
 }
 
-// NONMATCHING: 99.5% vector local stack offsets differ
+inline vector NormedVecDodge(vector& a) {
+    vector r;
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r);
+    return r;
+}
+
 long RS2_Enemy::_Enemy_Action_Dodge() {
     vector p;
-    vector n;
     if (E_F(m_vars, 0x5e0) < E_F(m_vars, 0xa74)) {
         E_L(m_vars, 0xa20) = 0;
         *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
         Enemy_StopCurrentAction();
         return 4;
     }
-    OBJ_PosGet_C(m_obj, &p);
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p);
     vector d = *(vector*)((char*)m_vars + 0x5e4) - p;
     d.z = 0.0f;
-    MTH_VecNormalize_C(&d, &n);
-    *(vector*)((char*)m_vars + 0x16b8) = n;
+    *(vector*)((char*)m_vars + 0x16b8) = NormedVecDodge(d);
     E_L(m_vars, 0xa20) = 2;
     Enemy_SetRotationToTarget();
     Enemy_MoveToPosition(*(vector*)((char*)m_vars + 0x5e4));
@@ -935,7 +946,10 @@ L_98:
     return 2;
 }
 
-// NONMATCHING: 88.7% vector stack layout differences
+// Emits the vector operator+= (__apl__) body that the original file contains.
+void FK_VecAddEmit(vector* a, vector* b) { *a += *b; }
+
+// NONMATCHING: 93.5% vector stack layout differences
 long RS2_Enemy::_Enemy_State_FinishKill_Synchro() {
     long r28;
     long r27;
@@ -986,15 +1000,15 @@ L_4ED3C:
         vector b;
         vector c;
         vector d;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x179c), &a);
-        OBJ_PosGet_C(m_obj, &b);
+        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x179c), (MTH_tt_Vector3*)&a);
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&b);
         a.z = b.z;
-        OBJ_SightGet_C(*(OBJ**)((char*)m_vars + 0x179c), &c);
-        MTH_VecBlendRotate_C((vector*)((char*)m_vars + 0x17a0), &c, f30, &d);
+        OBJ_SightGet_C(*(OBJ**)((char*)m_vars + 0x179c), (MTH_tt_Vector3*)&c);
+        MTH_VecBlendRotate_C((MTH_tt_Vector3*)((char*)m_vars + 0x17a0), (MTH_tt_Vector3*)&c, f30, (MTH_tt_Vector3*)&d);
         Enemy_Scale(MTH_FloatBlend_C(E_F(m_initVars, 0x2d40), E_F(m_initVars, 0x2d44), f30));
-        OBJ_PosSetCut_C(m_obj, &a);
+        OBJ_PosSetCut_C(m_obj, (MTH_tt_Vector3*)&a);
         vector e(0.0f, 0.0f, 1.0f);
-        OBJ_SightSet_C(m_obj, &d, &e);
+        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&e);
         *(vector*)((char*)m_vars + 0x17ac) = a;
         *(vector*)((char*)m_vars + 0x17b8) = a;
     }
@@ -1023,22 +1037,26 @@ L_4EE1C:
         vector v3c;
         vector v30(0.0f, 0.0f, 1.0f);
         vector v24;
-        vector v78;
-        ACT_MBMoveGet_C(*(void**)((char*)m_vars + 0x18), &v90);
-        MTH_VecLocalToGlobal_C(m_obj, &v90, &v48);
-        *(vector*)((char*)m_vars + 0x17ac) += v48;
-        ACT_MBRotGet_C(*(void**)((char*)m_vars + 0x18), &v84);
-        MTH_VecLocalToGlobal_C(m_obj, &v84, &v3c);
-        OBJ_SightSet_C(m_obj, &v3c, &v30);
-        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x179c), &v24);
-        v78 = v24 - *(vector*)((char*)m_vars + 0x17b8);
+        ACT_MBMoveGet_C(*(ACT**)((char*)m_vars + 0x18), (MTH_tt_Vector3*)&v90);
+        MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&v90, (MTH_tt_Vector3*)&v48);
+        {
+            vector* acc = (vector*)((char*)m_vars + 0x17ac);
+            acc->x += v48.x;
+            acc->y += v48.y;
+            acc->z += v48.z;
+        }
+        ACT_MBRotGet_C(*(ACT**)((char*)m_vars + 0x18), (MTH_tt_Vector3*)&v84);
+        MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&v84, (MTH_tt_Vector3*)&v3c);
+        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&v3c, (MTH_tt_Vector3*)&v30);
+        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x179c), (MTH_tt_Vector3*)&v24);
+        vector v78 = v24 - *(vector*)((char*)m_vars + 0x17b8);
         v78.z = 0.0f;
         if (MDF_IsApply_C((MDF*)r27) == 0) {
             vector v18 = *(vector*)((char*)m_vars + 0x17ac) + v78;
-            OBJ_PosSetCut_C(m_obj, &v18);
+            OBJ_PosSetCut_C(m_obj, (MTH_tt_Vector3*)&v18);
         } else {
             vector v0c = *(vector*)((char*)m_vars + 0x17ac) + v78;
-            OBJ_PosSetDyn_C(m_obj, &v0c);
+            OBJ_PosSetDyn_C(m_obj, (MTH_tt_Vector3*)&v0c);
         }
         if (Pawn_IsAnimFinished() != 0) {
             E_L(m_vars, 0x17c4) = r31;
@@ -1073,7 +1091,6 @@ long RS2_Enemy::_Enemy_State_Combo_Project() {
     return 2;
 }
 
-// NONMATCHING: 99.9% one branch layout difference
 long RS2_Enemy::_Enemy_State_Defense() {
     long r30;
     float f31;
@@ -1131,7 +1148,7 @@ L_4F390:
     if (r30++ == 0) goto L_4F3D8;
     return 1;
 L_4F3A8:
-    if (Enemy_IsAnimFinished() != 0) goto L_4F3C4;
+    if (Enemy_IsAnimFinished() == 0) goto L_4F3C4;
     SCR_SetMetaLabel(0);
     goto L_4F3E4;
 L_4F3C4:
@@ -1173,7 +1190,7 @@ L_4F510:
     if (r30++ == 0) goto L_4F558;
     return 1;
 L_4F528:
-    if (Enemy_IsAnimFinished() != 0) goto L_4F544;
+    if (Enemy_IsAnimFinished() == 0) goto L_4F544;
     SCR_SetMetaLabel(0);
     goto L_4F564;
 L_4F544:
@@ -1832,8 +1849,9 @@ L_END:
     return 2;
 }
 
-// NONMATCHING: 93.8% stack frame and register differences
+// NONMATCHING: 97.3% register allocation (base register r28 vs r29)
 long RS2_Enemy::_Enemy_State_Bumped() {
+    char* sb = lbl_1_bss_228;
     long r27;
     long r25;
     long r30;
@@ -1866,13 +1884,12 @@ L_1210:
     r28 = E_L(m_vars, 0x16f0);
     if (r28 < 0) goto L_1294;
     {
-        void* nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(lbl_1_bss_228 + 0x24), 0, 0));
-        vector pos;
-        pos = ((RS2_EnemyPositioningManager_libs*)nat)->EPM_GetSlotPos(r28);
+        void* nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(sb + 0x24), 0, 0));
+        vector pos = ((RS2_EnemyPositioningManager_libs*)nat)->EPM_GetSlotPos(r28);
         vector self;
-        OBJ_PosGet_C(m_obj, &self);
-        if (MTH_VecSqrDistance_C(&self, &pos) > f29) {
-            nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(lbl_1_bss_228 + 0x24), 0, 0));
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&self);
+        if (MTH_VecSqrDistance_C((MTH_tt_Vector3*)&self, (MTH_tt_Vector3*)&pos) > f29) {
+            nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)(sb + 0x24), 0, 0));
             ((RS2_EnemyPositioningManager_libs*)nat)->EPM_ReleaseSlot(E_L(m_vars, 0x16f0));
             Enemy_SetSlotDestinationIndex(-1);
         }
@@ -1893,7 +1910,7 @@ L_12D4:
     if ((unsigned long)r28 == (unsigned long)SCR_ObjMe_C()) goto L_13C0;
     r28 = (long)OBJ_MDFGet_C((OBJ*)r28, 0, 0);
     if (r28 == 0) goto L_13C0;
-    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(lbl_1_bss_228 + 0x10)) != 0) {
+    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(sb + 0x10)) != 0) {
         if (!(ACT_ItemCurTimeRatioGet_C(*(void**)((char*)m_vars + 0x18)) <= f30)) goto L_13C0;
         if (!(ACT_ItemCurTimeRatioGet_C(*(void**)((char*)m_vars + 0x18)) <= f31)) goto L_1380;
         {
@@ -1910,7 +1927,7 @@ L_1380:
         }
         goto L_13C0;
     }
-    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(lbl_1_bss_228 + 0x4)) == 0) goto L_13C0;
+    if (SCR_IsModel_C((SCR*)r28, *(unsigned long*)(sb + 0x4)) == 0) goto L_13C0;
     ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)r28))->Breakable_DestroyWithLift();
 L_13C0:
     r25++;

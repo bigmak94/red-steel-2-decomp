@@ -47,7 +47,7 @@ public:
 
 struct ViD_tt_Stock_ { long w[2]; };
 long Universe_IsActive(SCR* scr, object o);
-void DBG_TraceString_C(SCR* scr, long lvl, const char* str);
+void DBG_TraceString_C(SCR* scr, long lvl, char* str);
 void DBG_TraceInt_C(SCR* scr, long lvl, long v);
 void DBG_TraceKey_C(SCR* scr, long lvl, long k);
 void* SCR_go_GetUniverseInit();
@@ -242,9 +242,9 @@ long RS2_Spawner_Player_libs::Spawner_SetupMasksForGroup(unsigned long g, long n
         }
     }
     if (idx == -1) {
-        DBG_TraceString_C(m_scr, 5, sb + 0x0);
+        DBG_TraceString_C(m_scr, 5, (char*)sb + 0x0);
         DBG_TraceInt_C(m_scr, 5, n);
-        DBG_TraceString_C(m_scr, 5, sb + 0x3C);
+        DBG_TraceString_C(m_scr, 5, (char*)sb + 0x3C);
         return 0;
     }
     char* base = iv + idx * 0x194;
@@ -262,9 +262,9 @@ long RS2_Spawner_Player_libs::Spawner_SetupMasksForGroup(unsigned long g, long n
         }
     }
     if (found == 0) {
-        DBG_TraceString_C(m_scr, 5, sb + 0x60);
+        DBG_TraceString_C(m_scr, 5, (char*)sb + 0x60);
         DBG_TraceKey_C(m_scr, 5, g);
-        DBG_TraceString_C(m_scr, 5, sb + 0x98);
+        DBG_TraceString_C(m_scr, 5, (char*)sb + 0x98);
     }
     return mask;
 }
@@ -369,9 +369,9 @@ long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
             }
         }
         if (idx == -1) {
-            DBG_TraceString_C(m_scr, 5, sb);
+            DBG_TraceString_C(m_scr, 5, (char*)sb);
             DBG_TraceInt_C(m_scr, 5, *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74));
-            DBG_TraceString_C(m_scr, 5, sb + 0x3C);
+            DBG_TraceString_C(m_scr, 5, (char*)sb + 0x3C);
             return 0;
         }
         char* base0 = (char*)m_initVars + idx * 0x194;
@@ -391,9 +391,9 @@ long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
                 }
                 if (found == 0) {
                     DBG_TraceColorSet_C(0xff);
-                    DBG_TraceString_C(m_scr, 5, sb + 0xF0);
+                    DBG_TraceString_C(m_scr, 5, (char*)sb + 0xF0);
                     Debug_TraceEnemyTypeName(m_scr, *(object*)&m_obj, 5, gm);
-                    DBG_TraceString_C(m_scr, 5, sb + 0x11C);
+                    DBG_TraceString_C(m_scr, 5, (char*)sb + 0x11C);
                     DBG_TraceColorSet_C(0);
                     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13C80) = 0;
                 }

@@ -10,6 +10,8 @@ struct sAttackDescriptor {
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
 long SCR_ObjMe_C();
+struct ObjFromHandle_P58 : object { ObjFromHandle_P58(long h) { m_handle = (void*)h; } };
+inline object ObjMe_P58() { return ObjFromHandle_P58(SCR_ObjMe_C()); }
 long MTH_IntRand_C(long, long);
 
 class RS2_SfxManager_libs {
@@ -1045,14 +1047,11 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_InitiliazeComboDescriptor() {
 }
 
 
-// NONMATCHING: 90% SCR_ObjMe_C result stored to stack before reload; register choice differs
 void RS2_EnemyEnforcerTroop_libs::Enemy_Sfx_Reset() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_Sfx_Reset();
     if (*(long*)((char*)*(void**)((char*)this + 0xC4) + 0xB194) != -1) {
-        long me = SCR_ObjMe_C();
-        RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-        mgr->SfxManager_Fx_SetId_Free(*(object*)&me, *(long*)((char*)*(void**)((char*)this + 0xC4) + 0xB194));
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Free(ObjMe_P58(), *(long*)((char*)*(void**)((char*)this + 0xC4) + 0xB194));
         *(long*)((char*)*(void**)((char*)this + 0xC4) + 0xB194) = -1;
     }
 }
@@ -1470,7 +1469,7 @@ void RS2_EnemyEnforcerTroop_libs::EnemyEnforcerTroop_Action_StaticInit() {}
 long RS2_EnemyEnforcerTroop_libs::EnemyEnforcerTroop_Action_Init(SCR* scr) { return 0; }
 
 // Enemy_Enforcer_SetGuard__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 90% branch layout of anim-state switch differs
+// NONMATCHING: 96.6% branch layout of anim-state switch differs (last else-block placement)
 void RS2_EnemyEnforcerTroop_libs::Enemy_Enforcer_SetGuard() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
@@ -1478,11 +1477,11 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_Enforcer_SetGuard() {
     *(float*)(ENF_C4() + 0xB1A8) = 10.0f;
     switch (*(long*)(*(char**)((char*)this + 0xC0) + 0x20)) {
     case 0:
-        if (count != 0) {
+        if (count == 0) {
+            ENF_ANIM() = 0;
+        } else {
             long x = MTH_IntRand_C(0, 2);
             ENF_ANIM() = 2 + (((-x) & ~x) >> 31);
-        } else {
-            ENF_ANIM() = 0;
         }
         break;
     case 0xe:

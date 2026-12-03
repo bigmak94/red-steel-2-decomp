@@ -277,23 +277,31 @@ void FightSituation_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     }
 }
 
-// NONMATCHING: 85% SCR_tt_StringID_ is 4 bytes in interfaces.h; original copies 8-byte records and uses an 8-byte stride array
+struct FSMsgRec { SCR_tt_StringID_ id; long arg; };
+// forces emission of the __as__ copy that the original file also contains (dont_inline keeps it out of line)
+#pragma dont_inline on
+void FSMsgRec_CopyId(SCR_tt_StringID_& a, const SCR_tt_StringID_& b) { a = b; }
+#pragma dont_inline off
 void FightSituation_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
+    OBJ* o;
+    SCR2CPP_Context ctx(m_scr);
+    long i;
     long count = 0;
-    for (long k = 0; k < 5; k++) {
-        SCR_tt_StringID_ rec = *(SCR_tt_StringID_*)((char*)m_initVars + 0x13f4 + k * 0xc);
-        if (((Message_LIB*)this)->MSGLIB_IsValidID(rec)) {
-            ids[count] = *(SCR_tt_StringID_*)((char*)m_initVars + 0x13f4 + k * 0xc);
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = ((FSMsgRec*)((char*)m_initVars + 0x13f4))[i].id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = ((FSMsgRec*)((char*)m_initVars + 0x13f4))[i].id.id;
+            ids[count].id2 = ((FSMsgRec*)((char*)m_initVars + 0x13f4))[i].id.id2;
             count++;
         }
     }
     if (count != 0) {
-        OBJ* o = (OBJ*)m_obj;
-        OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        long me = SCR_ObjMe_C();
-        ((Message_LIB*)this)->MSGLIB_CheckMessages(*(object*)&me, ids, count);
+        o = m_obj;
+        OBJ_ListSet_C(o, (long)OBJ_ListGet_C(o) | 0x4000);
+        object from;
+        *(long*)&from = SCR_ObjMe_C();
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(from, ids, count);
     }
 }
 

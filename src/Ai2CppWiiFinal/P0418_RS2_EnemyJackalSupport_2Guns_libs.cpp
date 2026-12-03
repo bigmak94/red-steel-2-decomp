@@ -1366,6 +1366,79 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_GetAnimWait() {
     return r;
 }
 
+void OBJ_PosGet_C(OBJ* obj, MTH_tt_Vector3* out);
+void OBJ_HorizonGet_C(OBJ* obj, MTH_tt_Vector3* out);
+void OBJ_SightGet_C(OBJ* obj, MTH_tt_Vector3* out);
+inline vector JKS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector JKS_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector JKS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+
+// NONMATCHING: 99.1% stack slots of the per-case temporaries differ (wrapper temps vs named locals)
+long RS2_EnemyJackalSupport_2Guns_libs::Enemy_JKS_GetDodgeFromDirPriority(long p1, long p2, long p3, long p4) {
+    SCR2CPP_Context ctx(m_scr);
+    long dirs[4];
+    dirs[0] = p1;
+    dirs[1] = p2;
+    dirs[2] = p3;
+    dirs[3] = p4;
+    long found;
+    for (long i = 0; i < 3; i++) {
+        switch (dirs[i]) {
+        case 1: {
+            found = 0;
+            if (!Enemy_IsAnEnemyInThatDirection(-JKS_HorizonOf(m_obj), 5.0f, 0.5f)) {
+                vector pos = JKS_PosOf(m_obj);
+                vector nh2 = -JKS_HorizonOf(m_obj);
+                vector s(nh2.x * 5.0f, nh2.y * 5.0f, nh2.z * 5.0f);
+                vector q = s + pos;
+                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+            }
+            if (found) return 0x61;
+            break;
+        }
+        case 2: {
+            found = 0;
+            if (!Enemy_IsAnEnemyInThatDirection(JKS_HorizonOf(m_obj), 5.0f, 0.5f)) {
+                vector pos = JKS_PosOf(m_obj);
+                vector hz = JKS_HorizonOf(m_obj);
+                vector s(hz.x * 5.0f, hz.y * 5.0f, hz.z * 5.0f);
+                vector q = s + pos;
+                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+            }
+            if (found) return 0x65;
+            break;
+        }
+        case 3: {
+            found = 0;
+            if (!Enemy_IsAnEnemyInThatDirection(-JKS_SightOf(m_obj), 5.0f, 0.5f)) {
+                vector pos = JKS_PosOf(m_obj);
+                vector nsg2 = -JKS_SightOf(m_obj);
+                vector s(nsg2.x * 5.0f, nsg2.y * 5.0f, nsg2.z * 5.0f);
+                vector q = s + pos;
+                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+            }
+            if (found) return 0x6d;
+            break;
+        }
+        case 6: {
+            found = 0;
+            if (!Enemy_IsAnEnemyInThatDirection(JKS_SightOf(m_obj), 5.0f, 0.5f)) {
+                vector pos = JKS_PosOf(m_obj);
+                vector sg2 = JKS_SightOf(m_obj);
+                vector s(sg2.x * 5.0f, sg2.y * 5.0f, sg2.z * 5.0f);
+                vector q = s + pos;
+                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+            }
+            if (found) return 0x69;
+            break;
+        }
+        case -1:
+            return -1;
+        }
+    }
+    return -1;
+}
+
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_PlayAnimGunReload() {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_IsInDangerMode()) Enemy_PlayAnimForced(0x22, 0.0f);

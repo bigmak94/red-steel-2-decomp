@@ -436,7 +436,7 @@ void RS2_Actionnable_libs::Actionnable_DoCheckpoint() {
     }
 }
 
-// NONMATCHING: 97.0% flag store order and MDF argument register reuse differ
+// NONMATCHING: 99.8% MDF argument base reloaded into r4 instead of r3
 void RS2_Actionnable_libs::Actionnable_Activate(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x3C), 0x18) != 0 && a != 0 && FLD(long, FLD(void*, this, 0x3C), 0x24) == 0) {
@@ -452,7 +452,10 @@ void RS2_Actionnable_libs::Actionnable_Activate(long a) {
         }
     }
     if (FLD(long, FLD(void*, this, 0x3C), 0x9E0) == 0 || FLD(long, FLD(void*, this, 0x3C), 0x30) != 0) {
-        if (FLD(long, FLD(void*, this, 0x38), 0) != 0) {
+        if (FLD(long, FLD(void*, this, 0x38), 0) == 0) {
+            return;
+        }
+        {
             FLD(long, FLD(void*, this, 0x3C), 0x9E0) = 1;
             MDF_ControlApplySet_C((MDF*)FLD(void*, FLD(void*, this, 0x3C), 0xA10), FLD(void*, FLD(void*, this, 0x3C), 0xA10) != 0 ? 1 : (long)FLD(void*, this, 0x3C));
             if (FLD(void*, FLD(void*, this, 0x3C), 0xA14) != 0) {

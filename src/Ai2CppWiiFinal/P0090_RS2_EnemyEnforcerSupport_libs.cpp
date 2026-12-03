@@ -707,7 +707,7 @@ public:
 };
 
 
-// NONMATCHING: 98% two stack temp vector slots: frame layout (0x30 target) and register reuse differ
+// NONMATCHING: 99.1% two stack temp vector slots: frame layout (0x30 target) and register reuse differ
 void RS2_EnemyEnforcerSupport_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     vector tmp;
@@ -754,9 +754,7 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_InitiliazeSettings() {
     *(float*)((char*)(m_vars) + 0xa54) = 40.0f;   // stfs f4, 0xa54(r4)
     tmp.z = 0.0f;
     *(float*)((char*)(m_vars) + 0xa58) = 5.0f;   // stfs f5, 0xa58(r4)
-    *(float*)((char*)(m_vars) + 0x224) = 0.0f;   // stfs f8, 0x224(r4)
-    *(float*)((char*)(m_vars) + 0x228) = 0.0f;   // stfs f8, 0x228(r4)
-    *(float*)((char*)(m_vars) + 0x22c) = 0.0f;   // stfs f8, 0x22c(r4)
+    { char* mv = (char*)m_vars; *(float*)(mv + 0x224) = 0.0f; *(float*)(mv + 0x228) = 0.0f; *(float*)(mv + 0x22c) = 0.0f; }
     *(float*)((char*)(m_vars) + 0x494) = 0.9f;   // stfs f3, 0x494(r4)
     *(float*)((char*)(m_vars) + 0x498) = 0.6f;   // stfs f0, 0x498(r4)
     *(float*)((char*)(m_vars) + 0x490) = 0.5f;   // stfs f7, 0x490(r4)

@@ -475,11 +475,10 @@ long RS2_Enemy_libs::Enemy_IsFlyableDash() {
 // Enemy_GetMyAttackingWeapon__14RS2_Enemy_libsFv
 object RS2_Enemy_libs::Enemy_GetMyAttackingWeapon() {
     SCR2CPP_Context ctx(m_scr);
-    object r;
     long n = FLD(long, FLD(void*, this, 0x7c), 0x2fbc);
     if (n == 0) {
-        r.m_handle = 0;
-        return r;
+        void* z = 0;
+        return *(object*)&z;
     }
     void* el = (char*)FLD(void*, this, 0x78) + n * 0x2c;
     void* a = FLD(void*, el, 0x28);
@@ -490,8 +489,7 @@ object RS2_Enemy_libs::Enemy_GetMyAttackingWeapon() {
     } else {
         res = a;
     }
-    r.m_handle = res;
-    return r;
+    return *(object*)&res;
 }
 
 // Enemy_IsMyTargetIsSlashing__14RS2_Enemy_libsFv

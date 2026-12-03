@@ -112,13 +112,13 @@ long RS2_QuestManager_libs::TRIGGER_TExec_QuestManager_SetDefaultObjectiveVerbos
     return ((RS2_QuestManager_libs*)self)->TExec_QuestManager_SetDefaultObjectiveVerbose(stk);
 }
 
-// NONMATCHING: 98% loop register allocation (offset/data/shift temps swapped); loop shapes tried, none fixed it
+// NONMATCHING: 98.1% loop register allocation (offset/data/shift temps swapped); loop shapes tried, none fixed it
 void RS2_QuestManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode != 0) {
         long off = 0;
         for (long i = 0; i < 5; i++) {
-            FLD(long, m_initVars, 0x290 + off) = (((long)data[0] >> (0x1c - off)) & 0xF) - 1;
+            *(long*)((char*)m_initVars + 0x290 + off) = (((long)data[0] >> (0x1c - off)) & 0xF) - 1;
             off += 4;
         }
         FLD(long, m_initVars, 0x3c) = (unsigned long)data[1] >> 29;

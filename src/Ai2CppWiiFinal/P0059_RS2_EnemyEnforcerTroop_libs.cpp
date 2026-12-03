@@ -674,7 +674,8 @@ public:
 
 
 // Enemy_UpdateMoveDuringSlash__27RS2_EnemyEnforcerTroop_libsFf
-// NONMATCHING: 97.6% float stack-slot order and a register mismatch in the sight/out vector block
+// NONMATCHING: 99.6% stack slots of the local/dir and sight/out vectors are swapped (inline sight wrapper, decl reorders tried)
+inline MTH_tt_Vector3 SightOf(OBJ* o) { MTH_tt_Vector3 r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_EnemyEnforcerTroop_libs::Enemy_UpdateMoveDuringSlash(float speed) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18));
@@ -692,16 +693,17 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_UpdateMoveDuringSlash(float speed) {
         float f31 = 0.0f;
         long mode = *(long*)((char*)m_vars + 0x88C);
         if (mode == 2 || mode == 4) {
-            float a = *(float*)((char*)m_vars + 0x5C0);
             float b = *(float*)((char*)m_initVars + 0x2F54);
+            float a = *(float*)((char*)m_vars + 0x5C0);
             f31 = MTH_FloatLimit_C((a - b) / f30 - len, 0.0f, speed);
         }
         MTH_tt_Vector3 sight;
         OBJ_SightGet_C(m_obj, &sight);
         vector out(sight.x * f31, sight.y * f31, sight.z * f31);
-        *(float*)((char*)m_vars + 0x1F44) = out.x;
-        *(float*)((char*)m_vars + 0x1F48) = out.y;
-        *(float*)((char*)m_vars + 0x1F4C) = out.z;
+        char* vars = (char*)m_vars;
+        *(float*)(vars + 0x1F44) = out.x;
+        *(float*)(vars + 0x1F48) = out.y;
+        *(float*)(vars + 0x1F4C) = out.z;
     }
 }
 
@@ -793,7 +795,7 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_SetReflexAttack(long v) {
     }
 }
 // Enemy_ProcessCombo_StartSection__27RS2_EnemyEnforcerTroop_libsFl
-// NONMATCHING: 98.8% register assignment of m_vars/m_initVars differs
+// NONMATCHING: 98.8% m_vars/m_initVars pointer registers swapped (cached locals and decl orders tried)
 void RS2_EnemyEnforcerTroop_libs::Enemy_ProcessCombo_StartSection(long v) {
     SCR2CPP_Context ctx(m_scr);
     if (v == 8) {
@@ -1024,7 +1026,7 @@ L_choose_end:
 }
 
 // Enemy_GetDodgeSlashType__27RS2_EnemyEnforcerTroop_libsFll
-// NONMATCHING: 86.3% the danger/normal case blocks are laid out differently; extra branch structure not reproduced
+// NONMATCHING: 93.5% case bodies laid out differently (case 1 first, 2/3 duplicated per section); p1 dir branches not reproduced
 long RS2_EnemyEnforcerTroop_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
     long dir = 0;
@@ -1034,14 +1036,15 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     flag = 0;
     if (Enemy_IsInDangerMode()) {
         switch (p2) {
-        case 1: case 2: case 3: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
+        case 1: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
+        case 2: case 3: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
         case 4: { long t = rnd ^ 0x50; flag = (unsigned long)((t >> 1) - (t & 0x50)) >> 31; break; }
         default: break;
         }
     } else {
         switch (p2) {
-        case 2: case 3: { long t = rnd ^ 0x32; flag = (unsigned long)((t >> 1) - (t & 0x32)) >> 31; break; }
         case 1: { long t = rnd ^ 0x64; flag = (unsigned long)((t >> 1) - (t & 0x64)) >> 31; break; }
+        case 2: case 3: { long t = rnd ^ 0x32; flag = (unsigned long)((t >> 1) - (t & 0x32)) >> 31; break; }
         case 4: { long t = rnd ^ 0x28; flag = (unsigned long)((t >> 1) - (t & 0x28)) >> 31; break; }
         default: break;
         }

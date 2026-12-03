@@ -141,7 +141,7 @@ void RS2_Action_Actionnable_libs::Action_Init() {
     FLD(long, m_vars, 0xec) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe8)))->PC_GetCamera();
 }
 
-// NONMATCHING: 85.9% stack frame/temporary layout differs (vector temporaries and reloads of m_vars+0xF8 in the D2C branch)
+// NONMATCHING: 86.3% stack frame/temporary layout differs (vector temporaries and reloads of m_vars+0xF8 in the D2C branch)
 void RS2_Action_Actionnable_libs::Action_OnEnter() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_OnEnter();
@@ -175,12 +175,12 @@ void RS2_Action_Actionnable_libs::Action_OnEnter() {
                 }
             }
             FLD(void*, m_vars, 0xf8) = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C((OBJ*)FLD(void*, m_vars, 0xf0), 6, 0), 3);
+            float dur = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe4)))->Pawn_GetAnimDuration();
             MTH_tt_Vector3 sight;
             OBJ_SightGet_C((OBJ*)FLD(void*, m_vars, 0xf8), &sight);
             vector sv = *(vector*)&sight;
             object o14;
             o14.m_handle = FLD(void*, m_vars, 0xf8);
-            float dur = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe4)))->Pawn_GetAnimDuration();
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe8)))->PC_StartSynchro(dur, o14, vector(0.0f, 0.0f, 0.0f), sv, 1, 1, 1, 1, 0);
             ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe4)))->PawnPlr_DisplaySword(0);
             ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0xe4)))->PawnPlr_DisplayGun(0);

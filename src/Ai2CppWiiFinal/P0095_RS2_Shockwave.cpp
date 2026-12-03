@@ -89,16 +89,17 @@ long RS2_Shockwave::_tck_Fade() {
     return 2;
 }
 
-// NONMATCHING: 87% register allocation of the loop vars and the arr zero loop differ
+// NONMATCHING: 87.7% register allocation of the loop vars and the arr zero loop differ (float test polarity fixed: body runs on t18 >= t10)
 // _tck_Loop__13RS2_ShockwaveFv
 long RS2_Shockwave::_tck_Loop() {
     unsigned long* lb = lbl_1_bss_370;
     unsigned long arr[20];
     float dt = TIME_GetDT_C();
     *(float*)((char*)m_initVars + 0x18) = *(float*)((char*)m_initVars + 0x18) + dt;
-    if (!(*(float*)((char*)m_initVars + 0x18) >= *(float*)((char*)m_initVars + 0x10))) {
+    char* iv = (char*)m_initVars;
+    if (*(float*)(iv + 0x18) >= *(float*)(iv + 0x10)) {
         float dt2 = TIME_GetDT_C();
-        if (*(float*)((char*)m_initVars + 0x18) == *(float*)((char*)m_initVars + 0x10) + dt2) {
+        if (*(float*)(iv + 0x18) == *(float*)(iv + 0x10) + dt2) {
             Shockwave_End();
             if (*(long*)((char*)m_initVars + 0xC) == 0) {
                 SCR_TrackCurChange_C((SCR_tt_Function_*)lb[1]);

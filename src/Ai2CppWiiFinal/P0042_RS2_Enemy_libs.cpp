@@ -637,8 +637,8 @@ void RS2_Enemy_libs::Enemy_Sfx_DamageArmourId(long id) {
     if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
         void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
         long off = id * 0x2c;
-        float sc = FLD(float, (char*)FLD(void*, this, 0x78) + off, 0x71c) * 0.5f;
         long r29 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x730);
+        float sc = FLD(float, (char*)FLD(void*, this, 0x78) + off, 0x71c) * 0.5f;
         long r26 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x718);
         if (r29 != 0) {
             r26 = 0;

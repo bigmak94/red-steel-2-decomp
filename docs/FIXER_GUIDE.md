@@ -23,3 +23,31 @@ Rules:
 4. Only edit the files in your batch. Scratch files go to `build/tmp/fix_<batch>/`. Never create
    stub bodies, never delete a function. Do not spawn subagents.
 5. Report: per function, before% -> after%, and any new generic trick (one line each).
+
+Additions (from the first fixer batches):
+- FIRST check every diff for a different CALL TARGET name (e.g. original `COB_CrossableSet_C__FP3COBll`, ours
+  `...FP3OBJll`): declare the engine function with the pointer types shown in the original's mangled name
+  (forward-declare `struct COB;` etc.). This is the cheapest fix and is often the whole difference.
+- Work through EVERY function in your batch (spend ~5 attempts each, cheapest recipes first), then report.
+- Files from the first ~60 packets were written BEFORE classgen existed (flattened/hand-made classes). For
+  those, replacing the hand class with `python tools/classgen.py <Class>` output (plus `#include
+  "ai2cpp/interfaces.h"`, ctor `: Base(scr)`, renaming members to classgen's offset names) fixed several
+  ctor/dtor/Create functions at once (fixer batch 0: P0001 +5, P0003 +4).
+- Prefer the declaration form `vector c(x,y,z);` over declare-then-assign (removes `__as__` calls).
+- Fixer batch 9: an object-returning helper `object o; o.m_handle = h; return o;` adds a default-ctor zero store;
+  replacing it with the `ObjFromHandle : object` handle-ctor struct fixed FIVE functions in one file. Check
+  each file's local object helpers first.
+- Fixer batch 14: swapped `cmplw` operands when comparing a call result against a global -> assign the call
+  result to a local first (`unsigned long t = f(); if (t == g)`). Zero store before a loop reusing the loop
+  register -> declare `long off = 0;` before the store and store `off`.
+- Packet P0413: `SCR_CreateSignal` returns its struct through a hidden pointer; calling it through a cast to
+  `void(*)(SCR_tt_Signal_*, SCR*, char*, fn)` removes an extra copy.
+- Fixer batch 12: object-producing engine calls used as arguments should stay INLINE in the call expression
+  (`f(ObjMe(), ...)` with an `ObjFromHandle` helper); a named object local gave 76-90%, inline gave [OK] for
+  three functions. `if (n == 0) {A} else {B}` vs `if (n != 0) {B} else {A}` changes block placement: match it.
+- Fixer batch 16: two induction variables (`i`, `off`): declare `long off = 0; long i = 0;` before the loop and
+  write `for (; i < n; i++, off += 4)`. Reuse a named local after a call instead of re-reading the member.
+- Fixer batch 19: a debug string with its own `lbl_1_rodata_XXXX` label: `static char lbl_1_rodata_XXXX[] = "...";`.
+- Fixer batch 11: when the original call mangles `P14MTH_tt_Vector3`, cast at the call site
+  (`(MTH_tt_Vector3*)&v`) and declare the matching overload. Removing a `vector +=` can drop an [OK]
+  `__apl__6vectorFRC6vector` entry; keep it emitted with a tiny helper that uses `+=`.

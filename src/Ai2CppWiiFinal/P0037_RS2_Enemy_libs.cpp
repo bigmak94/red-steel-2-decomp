@@ -12,6 +12,8 @@ float MTH_FloatRand_C(float a, float b);
 float TIME_Get_C();
 void* SCR_go_GetUniverseInit();
 void* SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 void* SCR_MainActorGet_C(long idx);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
@@ -32,6 +34,7 @@ float MTH_FloatLimit_C(float v, float lo, float hi);
 void MTH_VecNorm_C(MTH_tt_Vector3* v);
 void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* out);
 OBJ* MDF_OwnerGet_C(void* m);
+OBJ* MDF_OwnerGet_C(MDF* m);
 class RS2_PlayerController_libs;
 class RS2_Pawn_Player_libs {
 public:
@@ -774,7 +777,6 @@ long RS2_Enemy_libs::Enemy_IsValidForReflexAttack() {
     }
 }
 
-// NONMATCHING: 95.1% temp object placement and branch layout differ
 long RS2_Enemy_libs::Enemy_IsValidForAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_vars, 0x0) == 0) {
@@ -790,10 +792,7 @@ long RS2_Enemy_libs::Enemy_IsValidForAttack() {
         return 0;
     }
     if (!Enemy_IsMyTargetSeeMeFront()) {
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-        if (!mgr->EnemyManager_CanStartAttackBack(me)) {
+        if (!((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_CanStartAttackBack(ObjMe())) {
             return 0;
         }
     }
@@ -928,7 +927,7 @@ void RS2_Enemy_libs::Enemy_ComputeMissedShootLocation() {
             RS2_PlayerController_libs* pc2 = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc);
             void* cam = pc2->PC_GetCamera();
             if (cam != 0) {
-                OBJ* owner = MDF_OwnerGet_C(cam);
+                OBJ* owner = MDF_OwnerGet_C((MDF*)cam);
                 if (owner != 0) {
                     vector p;
                     OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&p);
@@ -1225,20 +1224,15 @@ void RS2_Enemy_libs::Enemy_ChooseAttack() {
     Enemy_ChooseSlash();
 }
 
-// NONMATCHING: 95.3% temp object placement differs
 void RS2_Enemy_libs::Enemy_InitAttack() {
     SCR2CPP_Context ctx(m_scr);
     FLD(long, m_vars, 0x8d0) = 1;
     FLD(long, m_vars, 0x8d4) = 0;
     FLD(long, m_vars, 0x908) = 0;
     FLD(long, m_vars, 0x920) = 0;
-    object me;
-    me.m_handle = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_SetLastEnemyAttacking(me);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_SetLastEnemyAttacking(ObjMe());
 }
 
-// NONMATCHING: 95.1% manager reload per call differs from original
 void RS2_Enemy_libs::Enemy_ResetAttack() {
     SCR2CPP_Context ctx(m_scr);
     FLD(long, m_vars, 0x8d0) = 0;
@@ -1250,16 +1244,9 @@ void RS2_Enemy_libs::Enemy_ResetAttack() {
     Enemy_Sfx_AttackBuildUp(0);
     Enemy_Sfx_StrongGuardBreakerBuildUp(0);
     Enemy_Sfx_AttackSlash_SetActivity(5, 0.0f);
-    object a;
-    a.m_handle = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_NotifyGuardBreakerImpossible(a);
-    object b;
-    b.m_handle = SCR_ObjMe_C();
-    mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_NotifyRushLongImpossible(b);
-    mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_UpdateEnemyInfo();
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyGuardBreakerImpossible(ObjMe());
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyRushLongImpossible(ObjMe());
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_UpdateEnemyInfo();
 }
 
 void RS2_Enemy_libs::Enemy_ActionCombo_UpdateBuildUp() {
@@ -1288,16 +1275,15 @@ long RS2_Enemy_libs::Enemy_ShouldTemporizeAttack() {
     return FLD(float, m_vars, 0x924) > 0.0f;
 }
 
-// NONMATCHING: 99.8% single branch layout difference
 long RS2_Enemy_libs::Enemy_ShouldResetAttackAfterSlash() {
     SCR2CPP_Context ctx(m_scr);
     if (!Enemy_IsMyTargetSeeMeFront() || !Enemy_ShouldSlash()) {
         return 1;
     }
-    if (FLD(long, m_vars, 0x908) < FLD(long, m_vars, 0x90c)) {
-        return 0;
+    if (FLD(long, m_vars, 0x908) >= FLD(long, m_vars, 0x90c)) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 long RS2_Enemy_libs::Enemy_ShouldPlayPreAttackAnim() {

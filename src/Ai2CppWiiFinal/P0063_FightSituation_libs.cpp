@@ -299,11 +299,12 @@ void FightSituation_libs::FightSituation_Disable() {
     }
 }
 
-// NONMATCHING: 98.9% loop register order differs
+// NONMATCHING: 99.7% loop counter/offset li order differs
 void FightSituation_libs::FightSituation_InitializeEnemyCount() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0xe8) == 0) {
-        for (long i = 0, off = 0; i < 4; i++, off += 4) {
+        long off = 0;
+        for (long i = 0; i < 4; i++, off += 4) {
             if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
                 ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_InitializeEnemyCount();
             }
@@ -439,10 +440,10 @@ void FightSituation_libs::FightSituation_StartWave(long w) {
     }
 }
 
-// NONMATCHING: 99.6% compare operand order
 long FightSituation_libs::FightSituation_IsActivated() {
     SCR2CPP_Context ctx(m_scr);
-    if (SCR_TrackGet_C(0) == lbl_1_bss_2CC) {
+    unsigned long t = SCR_TrackGet_C(0);
+    if (t == lbl_1_bss_2CC) {
         return 1;
     }
     return 0;
@@ -697,14 +698,15 @@ void FightSituation_libs::FightSituation_Deactivate(long a) {
     }
 }
 
-// NONMATCHING: 98.4% register choice for loop state
+// NONMATCHING: 98.7% register choice for loop state (outer offset / inner joff register order)
 void FightSituation_libs::FightSituation_SetupForRepop(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x34) != 0 && a == 0) {
         *(long*)m_initVars = *(long*)((char*)m_vars + 0xb0);
         for (long k = 0, off = 0; k < 4; k++, off += 4) {
             if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
-                for (long j = 0, joff = 0; j < 10; j++, joff += 0xc) {
+                long joff = 0;
+                for (long j = 0; j < 10; j++, joff += 0xc) {
                     ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))
                         ->FightWave_SetEnemySpawnInfos(j, *(long*)((char*)m_vars + joff + 0x38), *(long*)((char*)m_vars + joff + 0x40), *(long*)((char*)m_vars + joff + 0x3c));
                 }
@@ -715,7 +717,7 @@ void FightSituation_libs::FightSituation_SetupForRepop(long a) {
     *(long*)((char*)m_vars + 0x34) = a;
 }
 
-// NONMATCHING: 97.7% register/temporary layout
+// NONMATCHING: 98.3% store of the zero counter uses r0 and the loop counter init is sunk after the call
 void FightSituation_libs::FightSituation_StartTick(long a) {
     SCR2CPP_Context ctx(m_scr);
     SCR_TrackChange_C(0, lbl_1_bss_2D0);
@@ -727,9 +729,10 @@ void FightSituation_libs::FightSituation_StartTick(long a) {
     if (*(long*)((char*)m_vars + 0x13e8) != 1) {
         *(long*)((char*)m_vars + 0x13e8) = 0;
     }
-    *(long*)((char*)m_vars + 0xb4) = 0;
+    long off = 0;
+    *(long*)((char*)m_vars + 0xb4) = off;
     FightSituation_SetupForRepop(a);
-    for (long i = 0, off = 0; i < 4; i++, off += 4) {
+    for (long i = 0; i < 4; i++, off += 4) {
         if (*(long*)((char*)m_vars + off + 0xd4) != 0) {
             if (((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0xd4), 0, 0)))->FightWave_HasPayneIn() != 0) {
                 *(long*)((char*)m_vars + 0xb4) = 1;

@@ -60,7 +60,7 @@ public:
     long PC_Get3CMode();
     void PC_NotifyOffscreenRelockSuccess();
     long PC_IsPointerValid();
-    void PC_ComputePointedDirection(vector* out, vector v);
+    vector PC_ComputePointedDirection(vector v);
     void PC_ApplyPointerAttraction(vector v);
 };
 
@@ -551,8 +551,7 @@ object RS2_Targetting_Manager_libs::TgtMgr_UpdatePointing(vector v) {
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), (MTH_tt_Vector3*)&pos);
     vector sight;
     OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x24), (MTH_tt_Vector3*)&sight);
-    vector pointed;
-    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_ComputePointedDirection(&pointed, v);
+    vector pointed = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_ComputePointedDirection(v);
     vector acc(0.0f, 0.0f, 0.0f);
     float sum = 0.0f;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();

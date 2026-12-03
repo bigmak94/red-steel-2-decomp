@@ -1142,7 +1142,6 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_PlayerHit() {
     return 0;
 }
 
-// NONMATCHING: 99.7% two branch senses inverted in the lock/target conditions
 void RS2_Tutorial_Dummy_libs::DummyTuto_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x110) == 0) {
@@ -1150,7 +1149,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_UpdateTargetting() {
     }
     float f30 = MTH_FloatMax_C(14.0f, IVF(0x134));
     float f31 = OBJ_Dist_C((OBJ*)IVP(0x110), (OBJ*)lbl_1_bss_4B8);
-    if (IVL(0x1e4) == 0 && !(f31 <= f30) && IVL(0x244) == 0 && *(long*)m_vars != 0) {
+    if (IVL(0x1e4) == 0 && f31 <= f30 && IVL(0x244) == 0 && *(long*)m_vars != 0) {
         if (IVL(0x10c) == 0x11) {
             ((RS2_Targetting_Manager_libs*)UNI_NATIVE(0x13ea4))->TgtMgr_AddTarget(ObjMe(), 3);
         } else {
@@ -1163,7 +1162,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_UpdateTargetting() {
     }
     if (*(long*)m_vars != 0) {
         float mx = MTH_FloatMax_C(5.0f, IVF(0x134));
-        if (IVL(0x144) == 0 && !(f31 <= mx)) {
+        if (IVL(0x144) == 0 && f31 <= mx) {
             IVL(0x144) = 1;
             unsigned long lt = (unsigned long)((RS2_PlayerController_libs*)UNI_NATIVE(0x13e70))->PC_GetLockedTarget().m_handle;
             if (lt != (unsigned long)SCR_ObjMe_C()) {

@@ -898,7 +898,7 @@ L6718:
     return 2;
 }
 
-// NONMATCHING: 96.6% this/state register assignment swapped and StringID temp copy
+// NONMATCHING: 96.8% this/state register assignment swapped and StringID temp copy
 long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_RestoreArmour() {
     long r29 = 0;
     if (SCR_TrackTestTransition_C(1)) {
@@ -932,11 +932,7 @@ long RS2_EnemyEnforcerOkaji::_EnemyEnforcerOkaji_RestoreArmour() {
                 }
             } else {
                 if (*(long*)((char*)m_initVars + 0xB1E0) == 0) {
-                    SCR_tt_StringID_ sid;
-                    sid.id = *(unsigned long*)((char*)m_initVars + 0xB438);
-                    sid.id2 = *(unsigned long*)((char*)m_initVars + 0xB43C);
-                    object me = ObjMe();
-                    ((RS2_MsgManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E9C)))->MsgManager_AddMsg(me, sid, 0);
+                    ((RS2_MsgManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E9C)))->MsgManager_AddMsg(ObjMe(), SIDFromWords(*(unsigned long*)((char*)m_initVars + 0xB438), *(unsigned long*)((char*)m_initVars + 0xB43C)), 0);
                 }
             }
             if (*(long*)((char*)m_initVars + 0xB20C) != 0) {

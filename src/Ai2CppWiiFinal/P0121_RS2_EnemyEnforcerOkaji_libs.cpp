@@ -749,14 +749,17 @@ public:
 struct EEOBaseStatics { void* s0; void* s4; void* s8; };
 EEOBaseStatics lbl_1_bss_458;
 
-// NONMATCHING: 66% base pointer of the static block is materialised late (compiler schedule)
+// NONMATCHING: 95% (opt_propagation pragma); remaining: li/addi order of the 0x730 constant
+#pragma push
+#pragma opt_propagation off
 void RS2_EnemyEnforcerOkaji_libs::EnemyEnforcerOkaji_Base_StaticInit() {
-    EEOBaseStatics* s = &lbl_1_bss_458;
     unsigned long hi = 0x0b300000;
+    EEOBaseStatics* s = &lbl_1_bss_458;
     s->s8 = LOA_pt_KeySearchRealAddress(hi + 0x3a07, 0);
     s->s4 = LOA_pt_KeySearchRealAddress(0x073001e1, 0);
     s->s0 = LOA_pt_KeySearchRealAddress(hi + 0x5139, 0);
 }
+#pragma pop
 long RS2_EnemyEnforcerOkaji_libs::EnemyEnforcerOkaji_Base_Init(SCR* scr) {
     return 0;
 }

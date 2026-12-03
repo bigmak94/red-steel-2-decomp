@@ -963,11 +963,13 @@ void RS2_Hud_libs::RS2_Hud_Quests_DisplayNewMission(long a, unsigned short* s, l
     RS2_Hud_Quests_AddToDisplayObjectiveStack(a, s, b, c, 2);
 }
 
-// NONMATCHING: 95.3% last branch sense (cror/bne) of the f710 test
 long RS2_Hud_libs::Hud_UpdateObjectivesTraker() {
     SCR2CPP_Context ctx(m_scr);
     if (IV->n6fc != 0) {
-        if (IV->f710 <= 0.0f) {
+        if (!(IV->f710 <= 0.0f)) {
+            goto DTL;
+        }
+        if (IV->n6fc == 0) {
             goto DTL;
         }
         IV->n6fc = 0;
@@ -990,11 +992,10 @@ ENDL:
     return IV->n6fc;
 }
 
-// NONMATCHING: 99.8% branch sense (cror/bne) of the f70c and f708 tests
 long RS2_Hud_libs::Hud_UpdateObjectives() {
     SCR2CPP_Context ctx(m_scr);
     if (IV->n6f8 != 0 || IV->n700 != 0 || IV->n6fc != 0) {
-        if (IV->f70c <= 0.0f) {
+        if (!(IV->f70c <= 0.0f)) {
             goto DT1;
         }
         if (IV->n6f8 == 0) {
@@ -1010,7 +1011,7 @@ DT1:
             p->f70c = p->f70c - dt;
         }
 P2:
-        if (IV->f708 <= 0.0f) {
+        if (!(IV->f708 <= 0.0f)) {
             goto DT2;
         }
         if (IV->n700 == 0) {
@@ -1069,10 +1070,9 @@ long RS2_Hud_libs::RS2_Hud_Quests_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 99.7% branch sense of the f838 test
 void RS2_Hud_libs::Hud_TutorialText_Update() {
     SCR2CPP_Context ctx(m_scr);
-    if (IV->n81c > 0 && IV->f838[0] <= 0.0f) {
+    if (IV->n81c > 0 && !(IV->f838[0] <= 0.0f)) {
         if (IV->f820 < IV->f838[0]) {
             float dt = TIME_GetDT_C();
             HudTT_IV* p = IVV;
@@ -1111,17 +1111,18 @@ void RS2_Hud_libs::Hud_TutorialText_EnableFromStack() {
     }
 }
 
-// NONMATCHING: 96.8% reload pattern of the stack-entry stores
 void RS2_Hud_libs::Hud_TutorialText_AddToStack(unsigned short* s, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (IV->n81c > 0) {
-        if (!(IV->f838[IV->n81c - 1] <= 0.0f)) {
+        if (IV->f838[IV->n81c - 1] <= 0.0f) {
             Hud_TutorialText_EmptyStack();
         }
     }
-    if (IV->n81c + 1 < 5) {
-        IVV->p824[IV->n81c] = s;
-        IVV->f838[IV->n81c] = f;
+    HudTT_IV* iv = IVV;
+    if (iv->n81c + 1 < 5) {
+        iv->p824[iv->n81c] = s;
+        HudTT_IV* j = IVV;
+        j->f838[j->n81c] = f;
         HudTT_IV* q = IVV;
         q->n81c = q->n81c + 1;
         if (IVV->n81c == 1) {

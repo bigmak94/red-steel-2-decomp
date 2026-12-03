@@ -693,7 +693,7 @@ long RS2_Enemy_libs::Enemy_ComputeAngleLimit(float& r, float lim) {
     return 0;
 }
 
-// NONMATCHING: 91.1% param/local register assignment differs
+// NONMATCHING: 99% local stack-slot order (vector pa/pb/bl/nrm) differs
 void RS2_Enemy_libs::Enemy_ProcessImpactWithNPCProjetedOnGround(object o, long l) {
     SCR2CPP_Context ctx(m_scr);
     long ty = *(long*)((char*)FLD(void*, 0x78) + 0x20);
@@ -706,6 +706,7 @@ void RS2_Enemy_libs::Enemy_ProcessImpactWithNPCProjetedOnGround(object o, long l
     OBJ_PosGet_C((OBJ*)o.m_handle, &pb);
     vector d = pb - pa;
     MTH_VecBlend_C(&sight, &d, 0.5f, &bl);
+    bl.z = 0.0f;
     MTH_VecNormalize_C(&bl, &nrm);
     Enemy_SightSet(nrm, 0.0f);
     *(long*)((char*)FLD(void*, 0x7c) + 0x2e10) = l;

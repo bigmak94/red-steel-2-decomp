@@ -559,6 +559,9 @@ public:
     virtual void Enemy_UpdateAnimWait();
 };
 
+inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+
 void RS2_Enemy_libs::Enemy_GotoState_Inactive() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_ChangeStateSettings(0, 0);
@@ -866,7 +869,6 @@ long RS2_Enemy_libs::Enemy_CanGoStraigthToPlayer() {
     return Enemy_CanGoStraigth(-1.0f);
 }
 
-// NONMATCHING: 99% branch layout of early-return differs
 long RS2_Enemy_libs::Enemy_CanGoStraigthToLocation(vector dest) {
     SCR2CPP_Context ctx(m_scr);
     Enemy_ResetGridCapacityFilters();
@@ -877,10 +879,10 @@ long RS2_Enemy_libs::Enemy_CanGoStraigthToLocation(vector dest) {
         return 0;
     }
     FLD(long, FLD(void*, this, 0x78), 0xa7c) = GRID_SmoothWay_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0x78) + 0xa80), FLD(long, FLD(void*, this, 0x78), 0xa7c), 0);
-    if (FLD(long, FLD(void*, this, 0x78), 0xa7c) != 0) {
-        return 0;
+    if (FLD(long, FLD(void*, this, 0x78), 0xa7c) == 0) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 long RS2_Enemy_libs::Enemy_IsActionGridMove() {
@@ -1119,13 +1121,9 @@ void RS2_Enemy_libs::Enemy_UpdateBankingWithLeanDirX() {
 long RS2_Enemy_libs::Enemy_IsRotationToTargetOK() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
-    vector pos;
-    vector sight;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    n = FLD(vector, FLD(void*, this, 0x78), 0x5b4) - pos;
+    n = FLD(vector, FLD(void*, this, 0x78), 0x5b4) - PosOfObj(m_obj);
     MTH_VecSetNormalize_C((MTH_tt_Vector3*)&n);
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-    n -= sight;
+    n -= SightOfObj(m_obj);
     n.z = 0.0f;
     return MTH_VecNullToler_C((MTH_tt_Vector3*)&n, 0.1f);
 }
@@ -1171,12 +1169,9 @@ void RS2_Enemy_libs::Enemy_InitDir(vector dir) {
     FLD(vector, FLD(void*, this, 0x78), 0x16b8) = dir;
 }
 
-// NONMATCHING: 99% stack slot order of temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationToTargetWithSpeed(float f) {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    Enemy_SetRotationWithSpeed(FLD(vector, FLD(void*, this, 0x78), 0x5b4) - pos, f);
+    Enemy_SetRotationWithSpeed(FLD(vector, FLD(void*, this, 0x78), 0x5b4) - PosOfObj(m_obj), f);
 }
 
 void RS2_Enemy_libs::Enemy_SetRotationToTarget() {
@@ -1216,42 +1211,28 @@ vector RS2_Enemy_libs::Enemy_GetDamageInstigatorLocation() {
     return FLD(vector, FLD(void*, this, 0x78), 0x5b4);
 }
 
-// NONMATCHING: 99% stack slot order of vector temporaries differs
+
 void RS2_Enemy_libs::Enemy_SetRotationForDeathFront() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - pos, 0.0f);
+    Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - PosOfObj(m_obj), 0.0f);
 }
 
-// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForDeathBack() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    Enemy_SightSet(pos - Enemy_GetDamageInstigatorLocation(), 0.0f);
+    Enemy_SightSet(PosOfObj(m_obj) - Enemy_GetDamageInstigatorLocation(), 0.0f);
 }
 
-// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForImpact() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - pos, 0.0f);
+    Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - PosOfObj(m_obj), 0.0f);
 }
 
-// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForImpactFront() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - pos, 0.0f);
+    Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - PosOfObj(m_obj), 0.0f);
 }
 
-// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForImpactBack() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    Enemy_SightSet(pos - Enemy_GetDamageInstigatorLocation(), 0.0f);
+    Enemy_SightSet(PosOfObj(m_obj) - Enemy_GetDamageInstigatorLocation(), 0.0f);
 }

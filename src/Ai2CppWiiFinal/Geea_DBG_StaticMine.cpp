@@ -25,6 +25,7 @@ public:
     virtual Damage_LIB* Cast_Damage_LIB() {}
 };
 
+// NONMATCHING: 99.1% vector locals stack-slot order differs from target (named locals vs wrapper temps)
 long Geea_DBG_StaticMine::_Geea_DBG_StaticMine_Track() {
     unsigned long col = COLOR_SetRGBA_C(0x80, 0x80, 0x80, 0x80);
     vector pos;
@@ -33,17 +34,17 @@ long Geea_DBG_StaticMine::_Geea_DBG_StaticMine_Track() {
     DBG_RenderDisc_C(m_scr, &pos, &up, 6.976744f, col);
     col = COLOR_SetRGBA_C(0xff, 0, 0, 0xb4);
     float r = MTH_FloatSqrt_C(4.0f);
-    vector c;
     vector p2;
-    vector off2;
     vector off(0.0f, 0.0f, 1.0f);
     vector up2(0.0f, 0.0f, 1.0f);
-    off2 = vector(off.x / 10.0f, off.y / 10.0f, off.z / 10.0f);
+    vector off2(off.x / 10.0f, off.y / 10.0f, off.z / 10.0f);
     OBJ_PosGet_C(m_obj, &p2);
-    c = vector(p2.x + off2.x, p2.y + off2.y, p2.z + off2.z);
+    vector c(p2.x + off2.x, p2.y + off2.y, p2.z + off2.z);
     DBG_RenderDisc_C(m_scr, &c, &up2, r, col);
     return 2;
 }
+
+void Geea_DBG_StaticMine_VecAssignForEmit(vector& a, const vector& b) { a = b; }
 
 long Geea_DBG_StaticMine::TRACK_Geea_DBG_StaticMine_Track(void* self, unsigned long) {
     return ((Geea_DBG_StaticMine*)self)->_Geea_DBG_StaticMine_Track();

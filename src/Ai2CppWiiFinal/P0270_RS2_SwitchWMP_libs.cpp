@@ -220,7 +220,8 @@ public:
 };
 class RS2_InputManager_libs { public: long InputManager_GetCurrentInputDevice(); long InputManager_IngredientValidateDetected(); };
 #define UNIV_RAW(off) (*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
-OBJ* MDF_OwnerGet_C(void*);
+struct MDF;
+OBJ* MDF_OwnerGet_C(MDF* m);
 void OBJ_RotationGetM44_C(OBJ*, MTH_tt_Matrix44*);
 void OBJ_RotationSetM44_C(OBJ*, MTH_tt_Matrix44*);
 void OBJ_PosSet_C(OBJ*, MTH_tt_Vector3*);
@@ -626,7 +627,7 @@ long RS2_SwitchWMP_libs::SwitchWMP_LookAtFinished() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_L(0x3a0) == 0) { return 1; }
     vector p11c;
-    OBJ_PosGet_C(MDF_OwnerGet_C(UNIV_RAW(0x13e6c)), &p11c);
+    OBJ_PosGet_C(MDF_OwnerGet_C((MDF*)UNIV_RAW(0x13e6c)), &p11c);
     vector v134;
     v134 = p11c;
     v134.z = v134.z + 1.100000023841858f;

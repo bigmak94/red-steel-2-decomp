@@ -48,6 +48,8 @@ long MDF_IsApply_C(MDF*);
 OBJ* SKL_ObjGetByChannel_C(SKL*, long);
 OBJ* SCR_go_GetNativeObject(SCR*);
 long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 void* SCR_go_GetUniverseInit();
 OBJ* SCR_go_GetNativeObject(SCR*);
 OBJ* SCR_MainActorGet_C(long);
@@ -836,38 +838,30 @@ long RS2_Enemy_libs::Enemy_NeedToAttackNow() {
     return 0;
 }
 
-// NONMATCHING: 90.6% SCR_ObjMe_C result stored to the object local via a register copy (store scheduling differs)
 // Enemy_IsAttackForbiden__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_IsAttackForbiden() {
     SCR2CPP_Context ctx(m_scr);
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    if (mgr->EnemyManager_IsAttackForbiden(*(object*)&me) == 1) {
+    if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAttackForbiden(ObjMe()) == 1) {
         return 1;
     }
     if (!Enemy_IsMyTargetSeeMeFront()) {
-        long me2 = SCR_ObjMe_C();
-        mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-            (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-        if (mgr->EnemyManager_IsAttackBackForbiden(*(object*)&me2) == 1) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+            (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAttackBackForbiden(ObjMe()) == 1) {
             return 1;
         }
     }
     return 0;
 }
 
-// NONMATCHING: 95.8% SCR_ObjMe_C object local store scheduling (register copy)
 // Enemy_CanStartAttack__14RS2_Enemy_libsFf
 long RS2_Enemy_libs::Enemy_CanStartAttack(float f) {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_IsAttackForbiden() == 1) {
         return 0;
     }
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    return mgr->EnemyManager_CanStartAttack(*(object*)&me, f);
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_CanStartAttack(ObjMe(), f);
 }
 
 // Enemy_CanStartAttackSection__14RS2_Enemy_libsFl
@@ -897,67 +891,50 @@ long RS2_Enemy_libs::Enemy_CanStartAttackSection(long section) {
     return 0;
 }
 
-// NONMATCHING: 85.4% SCR_ObjMe_C object local store scheduling; extra saved register
 // Enemy_AttackBack__14RS2_Enemy_libsFf
 void RS2_Enemy_libs::Enemy_AttackBack(float f) {
     SCR2CPP_Context ctx(m_scr);
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_AttackBack(*(object*)&me, f);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_AttackBack(ObjMe(), f);
 }
 
-// NONMATCHING: 83.6% SCR_ObjMe_C object local store scheduling; extra saved register
 // Enemy_FinishStartAttack__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_FinishStartAttack() {
     SCR2CPP_Context ctx(m_scr);
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_FinishStartAttack(*(object*)&me);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_FinishStartAttack(ObjMe());
 }
 
-// NONMATCHING: 95.3% SCR_ObjMe_C object local store scheduling (register copy)
 // Enemy_CanStartAttackBack__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_CanStartAttackBack() {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_IsAttackForbiden() == 1) {
         return 0;
     }
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    return mgr->EnemyManager_CanStartAttackBack(*(object*)&me);
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_CanStartAttackBack(ObjMe());
 }
 
-// NONMATCHING: 82.3% stack layout of the default-constructed object temp differs
 // Enemy_IsAnEnemyAlreadyAttackingBack__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_IsAnEnemyAlreadyAttackingBack() {
     SCR2CPP_Context ctx(m_scr);
     object o;
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    return mgr->EnemyManager_IsAttackingBack(o);
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAttackingBack(o);
 }
 
-// NONMATCHING: 93.8% SCR_ObjMe_C object local store scheduling (register copy)
 // Enemy_IsAttackingBack__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_IsAttackingBack() {
     SCR2CPP_Context ctx(m_scr);
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    return mgr->EnemyManager_IsAttackingBack(*(object*)&me);
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAttackingBack(ObjMe());
 }
 
-// NONMATCHING: 93.8% SCR_ObjMe_C object local store scheduling (register copy)
 // Enemy_IsAttackAngleDirect__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_IsAttackAngleDirect() {
     SCR2CPP_Context ctx(m_scr);
-    long me = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    return mgr->EnemyManager_IsAttackAngleDirect(*(object*)&me);
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAttackAngleDirect(ObjMe());
 }
 
 // Enemy_CanKick__14RS2_Enemy_libsFv
@@ -1040,7 +1017,6 @@ long RS2_Enemy_libs::Enemy_ShouldShoot() {
     return 1;
 }
 
-// NONMATCHING: 99.7% branch layout of the two return-0 / return-1 exits
 // Enemy_ShouldShootWhileMoving__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_ShouldShootWhileMoving() {
     SCR2CPP_Context ctx(m_scr);
@@ -1050,10 +1026,12 @@ long RS2_Enemy_libs::Enemy_ShouldShootWhileMoving() {
     void* v = FLD(void*, this, 0x78);
     if (FLD(long, v, 0x20) != 0x2c) {
         if ((unsigned long)(FLD(long, v, 0xa20) - 1) > 1) {
-            return 0;
+            goto R0;
         }
     }
     return 1;
+R0:
+    return 0;
 }
 
 // Enemy_ShouldStartBurst__14RS2_Enemy_libsFv
@@ -1155,20 +1133,20 @@ void RS2_Enemy_libs::Enemy_WeaponGrenadeShoot() {
     }
 }
 
-// NONMATCHING: 65.8% original calls out-of-line vector ctor __ct__6vectorFfff, inlined here
+// NONMATCHING: 75.5% original calls out-of-line vector ctor __ct__6vectorFfff, inlined here
 // Enemy_WeaponGunShoot__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_WeaponGunShoot() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x78), 0x8a8) != 0) {
         vector a(0.0f, 0.0f, 0.0f);
-        vector b = a;
+        vector b;
+        b = a;
         vector c;
         c.x = FLD(float, FLD(void*, this, 0x78), 0x948);
         c.y = FLD(float, FLD(void*, this, 0x78), 0x94c);
         c.z = FLD(float, FLD(void*, this, 0x78), 0x950);
-        long me = SCR_ObjMe_C();
         ((RS2_Weapon_libs_VT_P0038*)SCR_go_GetNativeObject((SCR*)FLD(long, FLD(void*, this, 0x78), 0x8a8)))
-            ->WeaponShoot(*(object*)&me, c, b, 0);
+            ->WeaponShoot(ObjMe(), c, b, 0);
         FLD(long, FLD(void*, this, 0x78), 0x990) = FLD(long, FLD(void*, this, 0x78), 0x990) - 1;
     }
 }
@@ -1278,7 +1256,6 @@ long RS2_Enemy_libs::Enemy_GetCurrentAttackBark() {
     return r;
 }
 
-// NONMATCHING: 96.0% SCR_ObjMe_C object local store scheduling (register copy)
 // Enemy_StartSlash__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_StartSlash() {
     SCR2CPP_Context ctx(m_scr);
@@ -1298,14 +1275,10 @@ void RS2_Enemy_libs::Enemy_StartSlash() {
         ((RS2_Pawn_libs_VT_P0038*)SCR_go_GetNativeObject((SCR*)FLD(long, FLD(void*, this, 0x78), 0x59c)))
             ->Pawn_ProcessEnemyMeleeAttackStart(*(object*)&me);
     }
-    long me2 = SCR_ObjMe_C();
-    RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_SetMostDangerousEnemy(*(object*)&me2);
-    long me3 = SCR_ObjMe_C();
-    mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-    mgr->EnemyManager_SetLastEnemySlashing(*(object*)&me3);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_SetMostDangerousEnemy(ObjMe());
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_SetLastEnemySlashing(ObjMe());
 }
 
 // Enemy_UpdateSlash__14RS2_Enemy_libsFv

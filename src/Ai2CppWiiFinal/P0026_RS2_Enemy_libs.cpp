@@ -83,7 +83,8 @@ long ACT_KitMerge_C(ACT* a, ACT* b, long c);
 void DYN_CrossableSet_C(DYN* d, long a, long b);
 void DYN_MassSet_C(DYN* d, float f);
 void DYN_FrictionSet_C(DYN* d, MTH_tt_Vector3* v);
-void COB_CrossableSet_C(OBJ* c, long a, long b);
+struct COB;
+void COB_CrossableSet_C(COB* c, long a, long b);
 void DBG_TraceString_C(SCR* s, long a, char* c);
 void DBG_TraceEOL_C(SCR* s, long a);
 struct ACT;
@@ -1285,14 +1286,13 @@ void RS2_Enemy_libs::Enemy_ProcessDataSet_PickUp() {
 }
 
 
-// NONMATCHING: 93.1% stack layout of vector temporaries
+inline vector DynSpeedOf(DYN* d) { vector r; DYN_SpeedGet_C(d, &r); return r; }
+// NONMATCHING: 93.2% stack layout of vector temporaries
 long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x18) && MDF_IsApply_C((MDF*)ENEMY_IVAR(long, 0x2d34))) {
         vector v84(0.0f, 0.0f, 0.0f);
-        vector v6c;
-        DYN_SpeedGet_C((DYN*)ENEMY_IVAR(long, 0x2d34), &v6c);
-        vector v78 = v6c - *(vector*)((char*)m_vars + 0x1f5c);
+        vector v78 = DynSpeedOf((DYN*)ENEMY_IVAR(long, 0x2d34)) - *(vector*)((char*)m_vars + 0x1f5c);
         if (v78.z > 0.0f) {
             v78.z = 0.0f;
         }
@@ -1391,7 +1391,7 @@ void RS2_Enemy_libs::Enemy_Initialize() {
     }
     MDF* m14 = OBJ_MDFGet_C(m_obj, 0x14, 0);
     if (m14) {
-        COB_CrossableSet_C((OBJ*)m14, 1, 0);
+        COB_CrossableSet_C((COB*)m14, 1, 0);
     }
     SCR* em = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
     if (em) {

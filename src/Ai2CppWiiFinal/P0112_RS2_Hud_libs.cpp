@@ -426,7 +426,7 @@ void RS2_Hud_libs::Hud_SetQTEFinishKillEnd(long, long, long) {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 91% reload of m_initVars after the store to +0xa8 is not reproduced (register choice)
+// NONMATCHING: 99% reload of m_initVars after the store to +0xa8 is not reproduced (register choice)
 // Hud_SwitchToDialog__12RS2_Hud_libsFl
 long RS2_Hud_libs::Hud_SwitchToDialog(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -444,8 +444,7 @@ long RS2_Hud_libs::Hud_SwitchToDialog(long a) {
                 } else {
                     *(long*)((char*)m_initVars + 0x7c) = SND_Play_C(*(SNK**)((char*)m_initVars + 0x78), snd, (OBJ*)lbl_1_bss_3F0, 0);
                 }
-                SCR2CPP_PopContext(ctx);
-                return 1;
+                { long rv = 1; return rv; }
             }
         }
     }
@@ -576,7 +575,7 @@ long RS2_Hud_libs::Hud_FirstInit(ViD_tt_Stock_&) {
     return 0;
 }
 
-// NONMATCHING: 91% register allocation of the shared 0x430e constant and the q1/q2/q3 locals
+// NONMATCHING: 92% register allocation of the shared 0x430e constant and the q1/q2/q3 locals
 // Hud_DisplayMoney__12RS2_Hud_libsFlllllll
 void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5, long p6, long p7) {
     SCR2CPP_Context ctx(m_scr);
@@ -608,8 +607,8 @@ void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5,
             *(long*)((char*)m_initVars + 0xa90) = 0;
         }
         long buf[3];
-        long q2 = (p6 / 1000) % 1000;
         long q1 = p6 / 1000000;
+        long q2 = (p6 / 1000) % 1000;
         long q3 = p6 % 1000;
         SCR_string2unichar_C(buf, "$", 1);
         if (q1 != 0) {
@@ -626,8 +625,8 @@ void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5,
             SCR_strappend_i_C(buf, 3, q3);
         }
         MGM_SetStringProperty_C(0xfd3411eb, 0x15, 0, SCR_unichar2string_C(buf), 0);
-        long r2 = (p7 / 1000) % 1000;
         long r1 = p7 / 1000000;
+        long r2 = (p7 / 1000) % 1000;
         long r3 = p7 % 1000;
         SCR_string2unichar_C(buf, "$", 1);
         if (r1 != 0) {

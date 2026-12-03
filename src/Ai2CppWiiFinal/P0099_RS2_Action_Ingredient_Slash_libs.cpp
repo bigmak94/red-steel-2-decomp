@@ -102,7 +102,8 @@ public:
 #define PAWN(h) ((RS2_Pawn_Player_libs*)NATIVE(h))
 #define CAM(h) ((RS2_Cam_FPS_libs*)NATIVE(h))
 #define INGR(h) (((SCR2CPP_BaseModel*)NATIVE(h))->Cast_Ingredient_LIB())
-#define ERR_INGR "ERROR: RS2_Action_Ingredient::m_mCurIngredient has no Ingredient Lib"
+static char lbl_1_rodata_1C50[] = "ERROR: RS2_Action_Ingredient::m_mCurIngredient has no Ingredient Lib";
+#define ERR_INGR lbl_1_rodata_1C50
 
 class RS2_Action_Ingredient_Slash_libs : public RS2_Action_Ingredient {
 public:
@@ -170,7 +171,7 @@ void RS2_Action_Ingredient_Slash_libs::Action_OnEnter() {
     }
 }
 
-// NONMATCHING: 99.8% branch sense on the (ge) float compare of the early-out; other code matches
+// NONMATCHING: 99.9% branch sense on the (ge) float compare of the early-out; other code matches
 // Action_NotifyNewAction__32RS2_Action_Ingredient_Slash_libsFl
 void RS2_Action_Ingredient_Slash_libs::Action_NotifyNewAction(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -198,7 +199,7 @@ NOTIFY_END:
     ;
 }
 
-// NONMATCHING: 99.7% branch sense of the (ge) float test in the early-out guard
+// NONMATCHING: 99.8% float constant pool labels (@F_cdcc4c3e named by value in the original)
 // Action_bUpdate__32RS2_Action_Ingredient_Slash_libsFv
 long RS2_Action_Ingredient_Slash_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);

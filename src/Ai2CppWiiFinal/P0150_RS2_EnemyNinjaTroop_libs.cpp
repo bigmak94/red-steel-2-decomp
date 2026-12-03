@@ -795,7 +795,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
         vector rot;
         OBJ_SightGet_C(m_obj, &sight);
         MTH_VecRotate_C(&sight, -0.7853981852531433f, &axis, &rot);
-        vector scaled(2.0f * rot.x, 2.0f * rot.y, 2.0f * rot.z);
+        vector scaled(rot.x * 2.0f, rot.y * 2.0f, rot.z * 2.0f);
         if (Enemy_CanDodgeDir(scaled, 1)) r = 0xd9; else r = 0xda;
         break;
     }
@@ -805,7 +805,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
         vector rot;
         OBJ_SightGet_C(m_obj, &sight);
         MTH_VecRotate_C(&sight, 0.7853981852531433f, &axis, &rot);
-        vector scaled(2.0f * rot.x, 2.0f * rot.y, 2.0f * rot.z);
+        vector scaled(rot.x * 2.0f, rot.y * 2.0f, rot.z * 2.0f);
         if (Enemy_CanDodgeDir(scaled, 1)) r = 0xda; else r = 0xd9;
         break;
     }
@@ -821,7 +821,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
             vector rot;
             OBJ_SightGet_C(m_obj, &sight);
             MTH_VecRotate_C(&sight, -0.7853981852531433f, &axis, &rot);
-            vector scaled(4.0f * rot.x, 4.0f * rot.y, 4.0f * rot.z);
+            vector scaled(rot.x * 4.0f, rot.y * 4.0f, rot.z * 4.0f);
             if (Enemy_CanDodgeDir(scaled, 1)) r = 0x15; else r = 0x16;
             break;
         }
@@ -831,7 +831,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
             vector rot;
             OBJ_SightGet_C(m_obj, &sight);
             MTH_VecRotate_C(&sight, 0.7853981852531433f, &axis, &rot);
-            vector scaled(4.0f * rot.x, 4.0f * rot.y, 4.0f * rot.z);
+            vector scaled(rot.x * 4.0f, rot.y * 4.0f, rot.z * 4.0f);
             if (Enemy_CanDodgeDir(scaled, 1)) r = 0x18; else r = 0x17;
             break;
         }
@@ -844,7 +844,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
               vector rot;
               OBJ_SightGet_C(m_obj, &sight);
               MTH_VecRotate_C(&sight, -0.7853981852531433f, &axis, &rot);
-              vector scaled(4.0f * rot.x, 4.0f * rot.y, 4.0f * rot.z);
+              vector scaled(rot.x * 4.0f, rot.y * 4.0f, rot.z * 4.0f);
               if (Enemy_CanDodgeDir(scaled, 0)) r = 0x17; else r = 0x18;
             }
             break;
@@ -862,7 +862,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
             vector rot;
             OBJ_SightGet_C(m_obj, &sight);
             MTH_VecRotate_C(&sight, 0.7853981852531433f, &axis, &rot);
-            vector scaled(4.0f * rot.x, 4.0f * rot.y, 4.0f * rot.z);
+            vector scaled(rot.x * 4.0f, rot.y * 4.0f, rot.z * 4.0f);
             if (Enemy_CanDodgeDir(scaled, 0)) r = 0x18; else r = 0x17;
             break;
         }
@@ -872,7 +872,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
             vector rot;
             OBJ_SightGet_C(m_obj, &sight);
             MTH_VecRotate_C(&sight, -0.7853981852531433f, &axis, &rot);
-            vector scaled(4.0f * rot.x, 4.0f * rot.y, 4.0f * rot.z);
+            vector scaled(rot.x * 4.0f, rot.y * 4.0f, rot.z * 4.0f);
             if (Enemy_CanDodgeDir(scaled, 0)) r = 0x17; else r = 0x18;
             break;
         }
@@ -885,7 +885,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_GetAnimDodge(long dir) {
               vector rot;
               OBJ_SightGet_C(m_obj, &sight);
               MTH_VecRotate_C(&sight, 0.7853981852531433f, &axis, &rot);
-              vector scaled(4.0f * rot.x, 4.0f * rot.y, 4.0f * rot.z);
+              vector scaled(rot.x * 4.0f, rot.y * 4.0f, rot.z * 4.0f);
               if (Enemy_CanDodgeDir(scaled, 0)) r = 0x18; else r = 0x17;
             }
             break;

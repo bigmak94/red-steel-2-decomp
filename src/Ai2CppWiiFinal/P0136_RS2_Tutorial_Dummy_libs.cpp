@@ -229,23 +229,20 @@ public:
 };
 
 
-// NONMATCHING: 91.9% stack frame offsets of the local vectors/stock differ
+// NONMATCHING: 99.1% stack frame is 0x20 smaller than the original (vector slots otherwise match)
 void RS2_Tutorial_Dummy_libs::DummyTuto_Reset() {
     vector vc0;
     vector vb4;
     ViD_tt_Stock_ stk;
     SCR2CPP_Context ctx(m_scr);
     SCR_ResetStock_C(&stk);
-    vector v4c;
     vector pos;
-    vector t;
     vector sight;
-    vector s2;
     OBJ_SightGet_C((OBJ*)IV(void*, 0x110), &sight);
     OBJ_PosGet_C((OBJ*)IV(void*, 0x110), &pos);
-    t = sight * IV(float, 0x114);
-    v4c = pos + t;
-    vb4 = v4c;
+    vector t = sight * IV(float, 0x114);
+    vb4 = pos + t;
+    vector s2;
     OBJ_SightGet_C((OBJ*)IV(void*, 0x110), &s2);
     vc0 = -s2;
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_Teleport(stk);

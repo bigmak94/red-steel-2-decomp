@@ -234,10 +234,10 @@ long RS2_Fence::TRACK_Fence_FadeF(void* self, unsigned long) {
     return ((RS2_Fence*)self)->_Fence_FadeF();
 }
 
-// NONMATCHING: 95.7% register allocation of loop vars/this and local vector stack slots differ
+// NONMATCHING: 95.8% register allocation of loop vars/this and local vector stack slots differ
 long RS2_Fence::_Fence_Init() {
-    long ok = 1;
     long i;
+    long ok = 1;
     long off;
     if (IV(long, 0x18) == 2 || IV(long, 0x18) == 3 || (unsigned long)(IV(long, 0x20) - 9) <= 1) {
         IV(long, 0x124) = 1;

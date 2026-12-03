@@ -85,8 +85,10 @@ long RS2_Camera3rd_libs::Cam3rd_GetViewportIndex() {
 void RS2_Camera3rd_libs::Cam3rd_SetPawn(object p) {
     SCR2CPP_Context ctx(m_scr);
     CP(0x4c) = p.m_handle;
-    CP(0x48) = *(void**)((char*)SCR_go_GetUniverseInit() + 0x13e70);
-    if (p.m_handle == 0) {
+    char* u = (char*)SCR_go_GetUniverseInit();
+    void* hz = p.m_handle;
+    CP(0x48) = *(void**)(u + 0x13e70);
+    if (hz == 0) {
         MDF_ControlApplySet_C((MDF*)m_scr, 0);
     } else {
         MDF_ControlApplySet_C((MDF*)m_scr, 1);

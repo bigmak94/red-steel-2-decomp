@@ -568,10 +568,12 @@ void RS2_QuestManager_libs::QuestManager_StopSpecialChallenge() {
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e40) = -1;
 }
 
-// NONMATCHING: 98.8% loop index and offset register swap
+// NONMATCHING: 99.7% loop index and offset register swap
 void RS2_QuestManager_libs::QuestManager_CompleteAllRelativeObjective(long rel) {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0, off = 0; i < IV(long, 0x284); i++, off += 4) {
+    long off = 0;
+    long i = 0;
+    for (; i < IV(long, 0x284); i++, off += 4) {
         if (NATIVE(RS2_Objective_libs, (*(long*)((char*)m_vars + off + 0xf0)))->RS2_Objective_GetRelativeQuest() == rel) {
             NATIVE(RS2_Objective_libs, (*(long*)((char*)m_vars + off + 0xf0)))->RS2_Objective_Complete();
         }
@@ -618,7 +620,7 @@ long RS2_QuestManager_libs::QuestManager_BuildQuestFamilyTree(long root) {
     return IV(long, 0x62c);
 }
 
-// NONMATCHING: 95.1% register allocation of loop index and cached m_vars pointer
+// NONMATCHING: 99.6% register allocation of loop index and cached m_vars pointer
 void RS2_QuestManager_libs::QuestManager_AdvanceToQuest(long q) {
     SCR2CPP_Context ctx(m_scr);
     long n = QuestManager_BuildQuestFamilyTree(q);
@@ -628,7 +630,7 @@ void RS2_QuestManager_libs::QuestManager_AdvanceToQuest(long q) {
             long h = *(long*)((char*)m_vars + id * 4 + 0x6c);
             if (h != 0) {
                 QuestManager_CompleteAllRelativeObjective(id);
-                NATIVE(RS2_Quest_libs, *(long*)((char*)m_vars + id * 4 + 0x6c))->Quest_ChangeStateTo(5, 0);
+                NATIVE(RS2_Quest_libs, h)->Quest_ChangeStateTo(5, 0);
             }
         }
     }
@@ -705,14 +707,15 @@ long RS2_QuestManager_libs::QuestManager_GetTierNbQuest(long t) {
     return 0;
 }
 
-// NONMATCHING: 99.0% loop index and offset register swap
+// NONMATCHING: 99.8% loop index and offset register swap
 void RS2_QuestManager_libs::QuestManager_TierUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (IV(long, 0x5c) != 0) {
         IV(long, 0x60) = 1;
         IV(long, 0x5c) = 0;
     }
-    for (long i = 0, off = 0; i < 0x1e; i++, off += 4) {
+    long off = 0; long i = 0;
+    for (; i < 0x1e; i++, off += 4) {
         if ((*(long*)((char*)m_vars + off + 0x6c)) != 0) {
             if (QuestManager_GetQuestState(i) == 3 || QuestManager_GetQuestState(i) == 2) {
                 NATIVE(RS2_Quest_libs, (*(long*)((char*)m_vars + off + 0x6c)))->Quest_ChangeStateTo(4, 1);

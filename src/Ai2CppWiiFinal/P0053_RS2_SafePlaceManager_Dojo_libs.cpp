@@ -198,6 +198,10 @@ float RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_GetOffsetForIngredie
     return 0.4f;
 }
 
+long SCR_ObjMe_C();
+struct ObjFromHandle_P53 : object { ObjFromHandle_P53(long h) { m_handle = (void*)h; } };
+inline object ObjMe_P53() { return ObjFromHandle_P53(SCR_ObjMe_C()); }
+
 // SafePlaceManager_Shop_RewardBuy__30RS2_SafePlaceManager_Dojo_libsFll
 // NONMATCHING: 99.5% parameter registers r30/r31 swapped vs original
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_RewardBuy(long a, long b) {
@@ -213,15 +217,11 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_RewardBuy(long a, lon
 }
 
 // SafePlaceManager_Shop_ManageHiddenMove__30RS2_SafePlaceManager_Dojo_libsFv
-// NONMATCHING: 89.9% SCR_ObjMe_C result is kept in a register instead of stored to the object local right away
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_ManageHiddenMove() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x2bc) >= 0) {
         *(long*)((char*)m_initVars + 0x2c0) = 1;
-        object me;
-        *(long*)&me = SCR_ObjMe_C();
-        RS2_TutorialManager_libs* tm = (RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_284, 0, 0));
-        tm->RS2_TutorialManager_StartTeleportToTrainingYard(me, *(long*)((char*)m_initVars + 0x2bc));
+        ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_284, 0, 0)))->RS2_TutorialManager_StartTeleportToTrainingYard(ObjMe_P53(), *(long*)((char*)m_initVars + 0x2bc));
         *(long*)((char*)m_initVars + 0x2bc) = -1;
     }
 }
@@ -291,15 +291,11 @@ long RS2_SafePlaceManager_Dojo_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Sto
 }
 
 // SafePlaceManager_Dojo_OnDestroy__30RS2_SafePlaceManager_Dojo_libsFR13ViD_tt_Stock_
-// NONMATCHING: 94.8% SCR_ObjMe_C result is kept in a register instead of stored to the object local right away
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_OnDestroy(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x2b8) = 1;
     *(long*)((char*)m_vars + 0x58) = 0;
-    object me;
-    *(long*)&me = SCR_ObjMe_C();
-    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV_FIELD(void*, 0x13e70));
-    pc->PC_UnregisterNearIngredient(me);
+    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV_FIELD(void*, 0x13e70)))->PC_UnregisterNearIngredient(ObjMe_P53());
     return 0;
 }
 
@@ -309,36 +305,36 @@ long RS2_SafePlaceManager_Dojo_libs::TRIGGER_SafePlaceManager_Dojo_OnDestroy(voi
 }
 
 // SafePlaceManager_Shop_GetItemFromSlot__30RS2_SafePlaceManager_Dojo_libsFl
-// NONMATCHING: 96.0% switch/jump-table layout for mode 3 differs (16 bytes short)
+// NONMATCHING: 96.1% switch/jump-table layout for mode 3 differs (16 bytes long: case-0 pop block placement)
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_GetItemFromSlot(long slot) {
     SCR2CPP_Context ctx(m_scr);
     switch (*(long*)((char*)m_initVars + 0x34)) {
     case 2:
         switch (slot) {
-        case 1: return 0xa;
-        case 2: return 0xb;
-        case 3: return 0xc;
-        case 4: return 0xd;
-        case 5: return 0xe;
+        case 1: { long rv = 0xa; return rv; }
+        case 2: { long rv = 0xb; return rv; }
+        case 3: { long rv = 0xc; return rv; }
+        case 4: { long rv = 0xd; return rv; }
+        case 5: { long rv = 0xe; return rv; }
         }
-        break;
+        { long rv = -1; return rv; }
     case 1:
-        return 9;
+        { long rv = 9; return rv; }
     case 3:
         switch (slot) {
-        case 0: return -1;
-        case 1: return 0x16;
-        case 2: return 0x17;
-        case 3: return 0x18;
-        case 4: return 0x19;
-        case 5: return 0x1a;
-        case 6: return 0x1b;
-        case 7: return 0x1c;
-        case 8: return 0x1d;
+        case 0: { long rv = -1; return rv; }
+        case 1: { long rv = 0x16; return rv; }
+        case 2: { long rv = 0x17; return rv; }
+        case 3: { long rv = 0x18; return rv; }
+        case 4: { long rv = 0x19; return rv; }
+        case 5: { long rv = 0x1a; return rv; }
+        case 6: { long rv = 0x1b; return rv; }
+        case 7: { long rv = 0x1c; return rv; }
+        case 8: { long rv = 0x1d; return rv; }
         }
-        break;
+        { long rv = -1; return rv; }
     }
-    return -1;
+    { long rv = -1; return rv; }
 }
 
 // SafePlaceManager_Shop_GetUpgradeIcones__30RS2_SafePlaceManager_Dojo_libsFl

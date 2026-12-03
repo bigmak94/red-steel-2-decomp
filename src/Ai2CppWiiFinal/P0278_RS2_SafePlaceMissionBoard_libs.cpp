@@ -62,7 +62,7 @@ public:
 struct SNK;
 long SND_Play_C(SNK* s, long a, OBJ* o, long c);
 void* SCR_string2wstring_C(char* s);
-long SCR_wstring2int_C(void* ws);
+long SCR_wstring2int_C(unsigned short* ws);
 class RS2_Menu_libs {
 public:
     void Menu_MissionBoard_Move(object o, long a, long b, long c);
@@ -746,19 +746,19 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_
         } else if (w[2] == 0xd5f802cb) {
             if ((long)tab >= 0) {
                 if (w[3] == 0) {
-                    w[0] = SCR_wstring2int_C(SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
+                    w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
                 } else if (w[3] == 1) {
-                    w[0] = SCR_wstring2int_C(SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
+                    w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
                 } else if (w[3] == 2) {
-                    w[0] = SCR_wstring2int_C(SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
+                    w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
                 }
             } else {
                 if (w[3] == 0) {
-                    w[0] = SCR_wstring2int_C(SCR_string2wstring_C(" "));
+                    w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C(" "));
                 } else if (w[3] == 1) {
-                    w[0] = SCR_wstring2int_C(SCR_string2wstring_C(" "));
+                    w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C(" "));
                 } else if (w[3] == 2) {
-                    w[0] = SCR_wstring2int_C(SCR_string2wstring_C(" "));
+                    w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C(" "));
                 }
             }
         }

@@ -724,8 +724,7 @@ void Geea_Manager_libs::Geea_Manager_Function_TNFS_ShootIsDone(object o) {
 // NONMATCHING: 98.2% stack slot order of the object temporaries differs
 long Geea_Manager_libs::Geea_Manager_Function_TNFS_CancelShoot(object o) {
     SCR2CPP_Context ctx(m_scr);
-    object t = o;
-    long f = Geea_Manager_Function_TNFS_GetFight(t);
+    long f = Geea_Manager_Function_TNFS_GetFight(o);
     if (Geea_Manager_TNFS_Get_ShootDoneOrCancelRestartTimer(f) != 0) {
         float rnd = MTH_FloatRand_C(0.0f, Geea_Manager_TNFS_Get_RandomWait(f));
         Geea_Manager_TNFS_Set_TimerToWaitShoot(f, -rnd);
@@ -738,8 +737,7 @@ long Geea_Manager_libs::Geea_Manager_Function_TNFS_CancelShoot(object o) {
         if ((unsigned long)o1.m_handle == (unsigned long)o.m_handle) {
             n++;
         } else if (n > 0) {
-            object o2 = Geea_Manager_TNFS_Get_ObjectWantedToShoot(f, head);
-            Geea_Manager_TNFS_Set_ObjectWantedToShoot(f, Geea_Manager_Function_TNFS_CheckLoopDown(head - n), o2);
+            Geea_Manager_TNFS_Set_ObjectWantedToShoot(f, Geea_Manager_Function_TNFS_CheckLoopDown(head - n), Geea_Manager_TNFS_Get_ObjectWantedToShoot(f, head));
         }
         head = Geea_Manager_Function_TNFS_CheckLoop(head + 1);
     }

@@ -767,10 +767,9 @@ void RS2_Hud_libs::Hud_EnemyAlertLife(long a) {
     }
 }
 
-// NONMATCHING: 99% constant load register allocation
 void RS2_Hud_libs::Hud_UpdateEnemyLifeDisplay(float f, long l) {
     SCR2CPP_Context ctx(m_scr);
-    MGM_SetIntProperty_C(0x48b8a85d, 0x4d, 0, 100 - (long)(100.0f * f), 0);
+    { float q = 100.0f * f; MGM_SetIntProperty_C(0x48b8a85d, 0x4d, 0, 100 - (long)q, 0); }
     long head = Hud_GetHead(l);
     MGM_SetIntProperty_C(0xc974b8cd, 0x4d, 0, head, 0);
     *(float*)((char*)m_initVars + 0x4c) = f;

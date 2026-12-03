@@ -77,17 +77,17 @@ long RS2_Action_SlashSpam_libs::Action_bUpdate() {
     return 1;
 }
 
-// NONMATCHING: 99% the first load (m_vars->0x10) takes r3 instead of r4 as its base register
 // Action_GetNextState__25RS2_Action_SlashSpam_libsFv
 long RS2_Action_SlashSpam_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
-    long idx = *(long*)((char*)m_vars + 0x10);
-    if (idx == -1) {
-        goto END;
+    long old;
+    long nxt;
+    if (*(long*)((char*)m_vars + 0x10) != -1) {
+        old = *(long*)((char*)m_vars + 0x10);
+        *(long*)((char*)m_vars + 0x10) = -1;
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
-    *(long*)((char*)m_vars + 0x10) = -1;
-    return *(long*)((char*)m_vars + 0x1c + idx * 4);
-END:
     return 0;
 }
 

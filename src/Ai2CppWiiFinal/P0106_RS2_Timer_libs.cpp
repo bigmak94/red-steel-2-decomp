@@ -66,7 +66,7 @@ void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
 void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
-long SCR_StringIDIsValid_C(SCR_tt_StringID_* id);
+long SCR_StringIDIsValid_C(SCR_tt_StringID_& id);
 long SCR_StringIDIsEqual_C(SCR_tt_StringID_& a, SCR_tt_StringID_& b);
 void OBJ_ControlApplySet_C(OBJ* o, long v);
 void OBJ_ControlRenderSet_C(OBJ* o, long v);
@@ -130,7 +130,7 @@ void RS2_Timer_libs::Timer_Loop() {
             i = 0;
             o = 0;
             for (; i < 5; i++, o += 0xc) {
-                if (SCR_StringIDIsValid_C((SCR_tt_StringID_*)IV_P(0x560 + o))) {
+                if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)IV_P(0x560 + o))) {
                     msg.id.id = *(unsigned long*)IV_P(0x560 + o);
                     msg.id.id2 = *(unsigned long*)IV_P(0x564 + o);
                     msg.arg = *(long*)IV_P(0x568 + o);

@@ -10,7 +10,7 @@ long SCR_ObjMe_C();
 void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void OBJ_HieResetFather_C(OBJ* o);
-void OBJ_SightSet_C(OBJ* o, vector* a, vector* b);
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void OBJ_ControlSet_C(OBJ* o, long a, long b);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
@@ -244,14 +244,14 @@ void RS2_MinimapManager_libs::MinimapManager_ModeHide() {
     }
 }
 
-// NONMATCHING: 93% vector temp/stack-slot layout of the SightSet arguments differs
+// NONMATCHING: 93.5% vector temp/stack-slot layout of a/b/c differs (original a=0x8, b=0x14, c=0x20)
 void RS2_MinimapManager_libs::MinimapManager_Init() {
     SCR2CPP_Context ctx(m_scr);
     OBJ_HieResetFather_C(m_obj);
     vector a(0.0f, 1.0f, 0.0f);
     vector b(-a.x, -a.y, -a.z);
     vector c(0.0f, 0.0f, 1.0f);
-    OBJ_SightSet_C(m_obj, &c, &b);
+    OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&c, (MTH_tt_Vector3*)&b);
     MinimapManager_ModeHide();
     OBJ_ControlSet_C(m_obj, 0x40000, 0);
 }

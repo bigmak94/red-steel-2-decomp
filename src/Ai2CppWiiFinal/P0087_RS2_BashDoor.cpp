@@ -231,7 +231,7 @@ void SCR_SetMetaLabel(long);
 
 // ---- RS2_BashDoor ----
 
-// NONMATCHING: 97.4% vector temporaries of the SfxManager_Fx_Launch call are laid out at different stack slots
+// NONMATCHING: 98.9% vector temporaries of the SfxManager_Fx_Launch call are laid out at different stack slots
 // _BashDoor_Loop__12RS2_BashDoorFv
 long RS2_BashDoor::_BashDoor_Loop() {
     if (BV(long, 0x00) == 0) goto L834;
@@ -308,10 +308,12 @@ L1C8:
 L30C:
     {
         vector vs1;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
+        long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(
             ObjFromHandle(SCR_ObjMe_C()), 0x50003, object(), -1, *(object*)((char*)m_initVars + 0x964),
             vector(0.0f, 0.0f, 0.0f), (OBJ_SightGet_C(IV(OBJ*, 0x964), (MTH_tt_Vector3*)&vs1), vs1), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.05f, 1.4f),
             0, 0.0f, 1.0f, 0);
+        BV(long, 0x180) = fx;
+        LoadingDoor_PlaySound(0, BV(long, 0xC8));
     }
     goto L848;
 

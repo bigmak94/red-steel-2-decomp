@@ -290,7 +290,7 @@ L_900C:
 // _Actionnable_Reset (964 bytes)
 #define P0078_IV(off) (*(long*)((char*)m_initVars + (off)))
 #define P0078_VV(off) (*(long*)((char*)m_vars + (off)))
-// NONMATCHING: 99.9% only the lbl_1_rodata_19B8/19CC string label names differ (@646/@647 vs named literals)
+
 long RS2_Actionnable::_Actionnable_Reset() {
     long i;
     if (SCR_i_GetMetaLabel() == 5) goto L_9324;
@@ -315,7 +315,7 @@ L_90D0:
 L_9104:
     i = 0;
     do {
-        Debug_TraceString(m_scr, ObjFromHandle((long)m_obj), "/*\\ ALERTE LD /*\\  Switch/Actionnable : Is damage activable, but no Colmap detected on ");
+        Debug_TraceString(m_scr, ObjFromHandle((long)m_obj), "/*\\\\ ALERTE LD /*\\\\  Switch/Actionnable : Is damage activable, but no Colmap detected on ");
         Debug_TraceObj(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(SCR_ObjMe_C()));
         Debug_TraceEOL(m_scr, ObjFromHandle((long)m_obj));
         i++;
@@ -475,16 +475,14 @@ L_8D34:
 // NONMATCHING: 99.6% only the lbl_1_rodata_1A28/1A44 string label names differ (@438/@439 vs named literals)
 long RS2_Actionnable::_Actionnable_Saving() {
     if (SCR_i_GetMetaLabel() != 6) {
-        DBG_TraceString_C(m_scr, 0, "Actionnable : Saving... 
-");
+        DBG_TraceString_C(m_scr, 0, "Actionnable : Saving... \n");
         SCR_SetMetaLabel(6);
     }
     if (!Actionnable_SaveFinished()) {
         return 1;
     }
     SCR_SetMetaLabel(0);
-    DBG_TraceString_C(m_scr, 0, "Actionnable : Saving Finished ! 
-");
+    DBG_TraceString_C(m_scr, 0, "Actionnable : Saving Finished ! \n");
     if (*(long*)((char*)m_initVars + 0xa10) != 0) {
         SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_31C);
     } else {

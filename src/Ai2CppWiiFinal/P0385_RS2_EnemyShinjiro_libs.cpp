@@ -1303,7 +1303,7 @@ public:
 };
 struct SKL;
 struct ACT;
-long ACT_ActionItemsNbGet_C(ACT* a);
+long ACT_ActionItemsNbGet_C(ACT* a, long l);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* out);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* out);
 void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
@@ -1734,7 +1734,7 @@ long RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartElement(long unused) {
         *(float*)((char*)m_initVars + c870b * 0x210 + c878 * 0x2c + 0xB1 * 0 + 0x584c) = 1.5f * dur;
     }
     if (*(long*)((char*)m_initVars + 0x2f28) != -1) {
-        *(long*)((char*)m_initVars + 0xB294) = ACT_ActionItemsNbGet_C(*(ACT**)((char*)m_vars + 0x18));
+        *(long*)((char*)m_initVars + 0xB294) = ACT_ActionItemsNbGet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0x2f28));
         *(long*)((char*)m_initVars + 0xB298) = 0;
     }
     if (*(long*)((char*)m_initVars + 0xB190) != 0) {

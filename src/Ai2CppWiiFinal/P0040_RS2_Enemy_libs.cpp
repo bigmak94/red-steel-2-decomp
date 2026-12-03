@@ -579,7 +579,6 @@ public:
 
 
 // Enemy_ProcessImpactEffect__14RS2_Enemy_libsFl
-// NONMATCHING: 96.9% tail branch layout of the state switch differs
 void RS2_Enemy_libs::Enemy_ProcessImpactEffect(long eff) {
     SCR2CPP_Context ctx(m_scr);
     if (eff == 0 || FLD(long, FLD(void*, this, 0x78), 0x628) != -1) {
@@ -634,16 +633,20 @@ void RS2_Enemy_libs::Enemy_ProcessImpactEffect(long eff) {
         FLD(long, FLD(void*, this, 0x7c), 0xB150) = 0;
     }
     long st = FLD(long, FLD(void*, this, 0x78), 0x1f20);
-    if ((unsigned long)(st - 2) <= 3) {
-        Enemy_GotoState_ProjectOnGround();
-    } else {
-        if (st == 1) {
-            Enemy_GotoState_Impact();
-        } else {
-            FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
-            Enemy_GotoState_Impact();
-        }
-    }
+    if ((unsigned long)(st - 2) <= 3) goto TAIL_A;
+    if (st == 1) goto TAIL_B;
+    goto TAIL_C;
+TAIL_A:
+    Enemy_GotoState_ProjectOnGround();
+    goto TAIL_END;
+TAIL_B:
+    Enemy_GotoState_Impact();
+    goto TAIL_END;
+TAIL_C:
+    FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
+    Enemy_GotoState_Impact();
+TAIL_END:
+    ;
 }
 
 // Enemy_ProcessImpactReaction__14RS2_Enemy_libsFv

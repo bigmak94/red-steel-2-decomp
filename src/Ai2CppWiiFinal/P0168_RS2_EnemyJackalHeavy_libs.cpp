@@ -737,10 +737,12 @@ void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_LocalPosSet_C(OBJ* o, OBJ* p, MTH_tt_Vector3* v);
 void MDF_ControlApplySet_C(MDF* m, long v);
-void* SKL_ObjGetByChannel_C(void* s, long c);
+struct SKL;
+SKL* SKL_ObjGetByChannel_C(SKL* s, long c);
 void* VIS_MaterialGet_C(void* v);
-void* MAT_KeyGet_C(void* m);
-long MATANIM_CreateGlobalAnim_C(void* k, long a);
+struct K3D_material;
+void* MAT_KeyGet_C(K3D_material* m);
+long MATANIM_CreateGlobalAnim_C(long k, long a);
 void Enemy_Sfx_Dummy();
 
 // ---- bodies ----
@@ -1158,11 +1160,11 @@ void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeSettings() {
     FI(long, 0x2de0) = 1;
     *(vector*)((char*)m_vars + 0x224) = vector(0.0f, 0.0f, 0.0f);
     *(vector*)((char*)m_vars + 0x218) = vector(0.0f, 0.0f, 1.0f);
-    void* s = SKL_ObjGetByChannel_C(OBJ_MDFGet_C(m_obj, 6, 0), 2);
+    void* s = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(m_obj, 6, 0), 2);
     MDF* mm = OBJ_MDFGet_C((OBJ*)s, 3, 0);
     if (mm != 0) {
-        void* mat = MAT_KeyGet_C(VIS_MaterialGet_C((VIS*)mm));
-        FV(long, 0x2c58) = MATANIM_CreateGlobalAnim_C(mat, 1);
+        void* mat = MAT_KeyGet_C((K3D_material*)VIS_MaterialGet_C((VIS*)mm));
+        FV(long, 0x2c58) = MATANIM_CreateGlobalAnim_C((long)mat, 1);
     }
 }
 

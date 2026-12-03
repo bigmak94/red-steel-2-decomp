@@ -456,12 +456,12 @@ float RS2_Weapon_libs::Weapon_GetShootSpeedFactor() {
 }
 
 // Weapon_AddTrailToManage__15RS2_Weapon_libsFlf
-// NONMATCHING: 98.3% loop index kept in r4 (original r3, bdnz counter); condition polarity/register order differ
+// NONMATCHING: 98.4% loop index kept in r4 (original r3, bdnz counter); register order differs
 void RS2_Weapon_libs::Weapon_AddTrailToManage(long a, float f) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
     for (int n = 0; n < 10; ++n) {
-        if (!(FLD(float, FLD(void*, this, 0x58), 0xee0 + off) <= 0.0f)) {
+        if (FLD(float, FLD(void*, this, 0x58), 0xee0 + off) <= 0.0f) {
             FLD(float, FLD(void*, this, 0x58), 0xee0 + off) = f;
             FLD(long, FLD(void*, this, 0x58), 0xeb8 + off) = a;
             break;

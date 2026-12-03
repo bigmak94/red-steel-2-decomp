@@ -82,7 +82,7 @@ void MTH_VecRotate_C(MTH_tt_Vector3* a, float f, MTH_tt_Vector3* b, MTH_tt_Vecto
 long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
 unsigned long MDF_MdfRefGet_C(MDF* m);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* out);
-void VIS_BVMinGet_C(void* vis, MTH_tt_Vector3* out);
+void VIS_BVMinGet_C(VIS* vis, MTH_tt_Vector3* out);
 void OBJ_BankingSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_FloatMin_C(float a, float b);
 long MTH_IntRand_C(long a, long b);
@@ -99,7 +99,7 @@ struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } }
 class RS2_SfxManager_libs {
 public:
     void SfxManager_Sfx_SheriffStarHaloGiveBack(object o);
-    void SfxManager_GetFxPosition(MTH_tt_Vector3* out, long id);
+    vector SfxManager_GetFxPosition(long id);
     object SfxManager_Sfx_SheriffStarHaloGet(object o);
     void SfxManager_Fx_SetId_SetAttractorOffset(object o, long id, vector v);
     void SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
@@ -753,8 +753,7 @@ void RS2_PickUp_libs::PickUp_Update() {
         if (RS2_FLD(long, m_initVars, 0x178) != -1) {
             MTH_tt_Vector3 cam;
             CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0xd8), &cam);
-            MTH_tt_Vector3 fx;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxPosition(&fx, RS2_FLD(long, m_initVars, 0x178));
+            vector fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxPosition(RS2_FLD(long, m_initVars, 0x178));
             vector off = *(vector*)&cam - *(vector*)&fx;
             ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetAttractorOffset(ObjFromHandle(SCR_ObjMe_C()), RS2_FLD(long, m_initVars, 0x178), off);
         }

@@ -433,7 +433,7 @@ void RS2_CrossDoor_PullLat_libs::CrossDoor_CloseDoor() {
     CrossDoor_PullLat_PlayAnim(3, 1, 1.0f);
 }
 
-// NONMATCHING: ~88% (same vector argument temp copies as the PullBack sibling)
+// NONMATCHING: 88% stack frame 0x190 vs 0x180 and vector argument temp copies (same as the PullBack sibling)
 void RS2_CrossDoor_PullLat_libs::Actor_TakeDamage(S_DamageContext dc) {
     SCR_tt_MemoContext_ mc;
     SCR2CPP_PushContext(mc, m_scr);
@@ -511,7 +511,12 @@ object RS2_CrossDoor_PullLat_libs::CrossDoor_GetDoorDevicePositionGao(long a) {
 
 object RS2_CrossDoor_PullLat_libs::CrossDoor_GetDoorDeviceMovingGao(long a) {
     SCR2CPP_Context ctx(m_scr);
-    OBJ* o = (a != 0) ? PLI_O(0x2e4) : PLI_O(0x2e0);
+    OBJ* o;
+    if (a == 0) {
+        o = PLI_O(0x2e0);
+    } else {
+        o = PLI_O(0x2e4);
+    }
     MDF* m = OBJ_MDFGet_C(o, 6, 0);
     return ObjFromHandle((long)SKL_ObjGetByChannel_C((SKL*)m, 3));
 }
@@ -542,9 +547,11 @@ void RS2_CrossDoor_PullLat_libs::CrossDoor_PullLat_SetTechDoorButtonLight(long l
     MATANIM_SUBTEX_SetInt_C((long)PLV_P(0x6c), 0, 2, 0x1a, l);
 }
 
+// NONMATCHING: 98.6% the product temp of d*0.5 is allocated to f1 instead of f0
 void RS2_CrossDoor_PullLat_libs::CrossDoor_PullLat_TechDoorBlinkAlpha() {
     SCR2CPP_Context ctx(m_scr);
-    float ph = MTH_FloatModulo_C(6.2831855f * ((TIME_Get_C() - PLI_F(0x2f0)) * 0.5f), 6.2831855f);
+    float d = TIME_Get_C() - PLI_F(0x2f0);
+    float ph = MTH_FloatModulo_C(6.2831855f * (d * 0.5f), 6.2831855f);
     float alpha = 0.75f * ((1.0f + MTH_FloatCos_C(ph)) * 0.5f) + 0.25f;
     ((RS2_DoorDevice_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(PLI_O(0x264), 0, 0)))->DoorDevice_TechDoorSetFeedbackAlpha(alpha);
 }

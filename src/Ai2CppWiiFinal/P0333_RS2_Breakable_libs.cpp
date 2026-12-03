@@ -78,7 +78,7 @@ long OBJ_IsApply_C(OBJ*);
 long OBJ_IsRender_C(OBJ*);
 long MDF_IsApply_C(MDF*);
 class RS2_Targetting_Manager_libs { public: void TgtMgr_RemoveTarget(object); };
-class RS2_PickUpManager_libs { public: void PickUpManager_SetPickUpDelayed(float); void PickUpManager_Use(object, long, long, long, long, float, object, long); };
+class RS2_PickUpManager_libs { public: void PickUpManager_SetPickUpDelayed(float); void PickUpManager_Use(object, long, long, long, long, float, object, object, long); };
 class RS2_BigDestroyablePrefab_libs { public: void BigDestroyable_Destroy(); };
 class RS2_StatManager_libs { public: void StatManager_NotifySheriffStarShot(); };
 class RS2_EnemyManager_libs { public: void EnemyManager_NotifyBreakableExplosion(); };
@@ -875,7 +875,7 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
         pm->PickUpManager_SetPickUpDelayed(0.0f);
         ObjFromHandle me2(SCR_ObjMe_C());
         RS2_PickUpManager_libs* pm2 = (RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)LBC00(0x30), 0, 0));
-        pm2->PickUpManager_Use(me2, BKV(long, 0x158), BKV(long, 0x15c), BKV(long, 0x160), BKV(long, 0x16c), (float)BKV(long, 0x164), me2, BKV(long, 0x168));
+        pm2->PickUpManager_Use(me2, BKV(long, 0x158), BKV(long, 0x15c), BKV(long, 0x160), BKV(long, 0x16c), (float)BKV(long, 0x164), me2, object(), BKV(long, 0x168));
     }
     if (BMV(long, 0x2c) != 0) {
         OBJ* grp = OBJ_GRPOwnerGet_C(m_obj);

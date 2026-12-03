@@ -9,16 +9,17 @@ void MGM_SetWStringProperty_C(long, long, long, unsigned short*, long);
 void SCR_string2unichar_C(long*, char*, long);
 void DBG_TraceError_C(SCR*, long, char*);
 float SlowMotion_GetRealDT(SCR*, object);
-void OBJ_PosGet_C(OBJ*, vector*);
-void OBJ_SightGet_C(OBJ*, vector*);
-float MTH_VecAngle_C(vector*, vector*, vector*);
+void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
+void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
+float MTH_VecAngle_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 float MTH_FloatAbs_C(float);
 float MTH_FloatBlend_C(float, float, float);
 float MTH_FloatATan2_C(float, float);
 float MTH_FloatSin_C(float);
 float MTH_FloatCos_C(float);
 void MGM_SetFloatProperty_C(long, long, long, float, long);
-float MTH_FloatCurve_C(void*, float);
+struct MTH_tt_Curve;
+float MTH_FloatCurve_C(MTH_tt_Curve*, float);
 float MTH_FloatLimit_C(float, float, float);
 void CAM_View3Dto2D_C(long, MTH_tt_Vector3*, MTH_tt_Vector3*);
 long MGM_GetViewportWidth_C();
@@ -783,7 +784,7 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
             break;
         }
     }
-    float curve = MTH_FloatCurve_C(IVP(0x89c), f);
+    float curve = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x89c), f);
     float f31 = curve;
     MGM_SetIntProperty_C(0x5c51dadb, 0x21, 0xb, (long)(94.0f * curve), 1);
     MGM_SetIntProperty_C(0x5c51dadb, 0x21, 0xc, (long)(94.0f * f31), 1);
@@ -881,7 +882,7 @@ void RS2_Hud_libs::RS2_Hud_IngredientTooltips_Update() {
     if (IVL(0x8a0) != 0 && IVL(0x8a4) != 0) {
         vector off(0.0f, 0.0f, IVF(0x8ac));
         vector pos;
-        OBJ_PosGet_C((OBJ*)IVL(0x8a4), &pos);
+        OBJ_PosGet_C((OBJ*)IVL(0x8a4), (MTH_tt_Vector3*)&pos);
         vector p1 = pos + off;
         vector scr;
         CAM_View3Dto2D_C(0, &p1, (MTH_tt_Vector3*)&scr);
@@ -908,12 +909,12 @@ void RS2_Hud_libs::RS2_Hud_IngredientTooltips_Update() {
             if (MTH_FloatAbs_C(p1.x) >= 1.3f) {
                 vector z(0.0f, 0.0f, 1.0f);
                 vector a14;
-                OBJ_PosGet_C((OBJ*)lbl_1_bss_418, &a14);
+                OBJ_PosGet_C((OBJ*)lbl_1_bss_418, (MTH_tt_Vector3*)&a14);
                 vector a20;
-                OBJ_PosGet_C((OBJ*)IVL(0x8a4), &a20);
+                OBJ_PosGet_C((OBJ*)IVL(0x8a4), (MTH_tt_Vector3*)&a20);
                 vector d(a20.x - a14.x, a20.y - a14.y, a20.z - a14.z);
                 vector sight;
-                OBJ_SightGet_C((OBJ*)lbl_1_bss_418, &sight);
+                OBJ_SightGet_C((OBJ*)lbl_1_bss_418, (MTH_tt_Vector3*)&sight);
                 float ang = MTH_VecAngle_C(&sight, &d, &z);
                 if (ang > 0.0f) {
                     p1.x = 0.0f;

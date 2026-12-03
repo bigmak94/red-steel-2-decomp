@@ -498,25 +498,27 @@ float RS2_Enemy_libs::Enemy_GetAnimDuration(long id) {
     return ACT_ActionDurationGet_C(ENM_ACT(this), id, 0);
 }
 // ---- Enemy_PlayAnim ----
-// NONMATCHING: 88% string-literal pool base is hoisted by the original (lis/addi of one pool label); not reproduced
+// NONMATCHING: 98% string-pool blob (P0095 trick); small loop-offset register order differs
 void RS2_Enemy_libs::Enemy_PlayAnim(long anim, float speed) {
+    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state ";
     SCR2CPP_Context ctx(m_scr);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnim(");
+        DBG_TraceString_C(m_scr, 0, sb);
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, ") on enemy ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x34);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, " in state ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x40);
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
     }
     ACT_CurSet_C(ENM_ACT(this), anim, 0);
-    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = 0;
+    long zero = 0;
+    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = zero;
     FLD(long, FLD(char*, this, 0x7c), 0x2e0c) = (long)speed;
     if (FLD(long, FLD(char*, this, 0x7c), 0x2d54) != 0) {
-        long off = 0;
-        for (int i = 0; i < 4; i++) {
+        long off = zero;
+        for (int i = 0; i < 4; i++, off += 0x1c) {
             ACT* a = FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off);
             if (a != 0) {
                 if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off), anim) != 0) {
@@ -525,41 +527,42 @@ void RS2_Enemy_libs::Enemy_PlayAnim(long anim, float speed) {
                     ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off), 0, 1);
                 }
             }
-            off += 0x1c;
         }
     }
 }
 // ---- Enemy_PlayAnimForced ----
-// NONMATCHING: 88% same string-pool base hoisting as PlayAnim; block layout also differs
+// NONMATCHING: 98% string-pool blob; loop-offset register order differs
 void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
+    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000";
     SCR2CPP_Context ctx(m_scr);
-    DBG_TraceString_C(m_scr, 0, "GPP Message : Enemy_PlayAnimForced(");
+    DBG_TraceString_C(m_scr, 0, sb + 0x4c);
     DBG_TraceInt_C(m_scr, 0, anim);
-    DBG_TraceString_C(m_scr, 0, ", ");
+    DBG_TraceString_C(m_scr, 0, sb + 0x70);
     DBG_TraceFloat_C(m_scr, 0, speed);
-    DBG_TraceString_C(m_scr, 0, ")");
+    DBG_TraceString_C(m_scr, 0, sb + 0x74);
     DBG_TraceEOL_C(m_scr, 0);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(");
+        DBG_TraceString_C(m_scr, 0, sb + 0x78);
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, ") on enemy ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x34);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, " in state ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x40);
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
     }
     ACT_CurSet_C(ENM_ACT(this), anim, 1);
-    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = 0;
+    long zero = 0;
+    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = zero;
     FLD(long, FLD(char*, this, 0x7c), 0x2e0c) = (long)speed;
     if (FLD(long, FLD(char*, this, 0x7c), 0x2d54) != 0) {
-        long off = 0;
-        for (int i = 0; i < 4; i++) {
+        long off = zero;
+        for (int i = 0; i < 4; i++, off += 0x1c) {
             ACT* a = FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off);
             if (a != 0) {
-                DBG_TraceString_C(m_scr, 0, "GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[");
+                DBG_TraceString_C(m_scr, 0, sb + 0xb4);
                 DBG_TraceInt_C(m_scr, 0, anim);
-                DBG_TraceString_C(m_scr, 0, "]");
+                DBG_TraceString_C(m_scr, 0, sb + 0xf8);
                 DBG_TraceEOL_C(m_scr, 0);
                 if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off), anim) != 0) {
                     ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off), anim, 1);
@@ -567,20 +570,20 @@ void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
                     ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78), 0x3a0 + off), 0, 1);
                 }
             }
-            off += 0x1c;
         }
     }
 }
 // ---- Enemy_PlayAnimTimed ----
-// NONMATCHING: 92% string-pool base hoisting; loop/branch layout differs
+// NONMATCHING: 97% string-pool blob; base register and loop-offset order differ
 void RS2_Enemy_libs::Enemy_PlayAnimTimed(long anim, float t, float speed) {
+    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(\000";
     SCR2CPP_Context ctx(m_scr);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(");
+        DBG_TraceString_C(m_scr, 0, sb + 0xfc);
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, ") on enemy ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x34);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, " in state ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x40);
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
@@ -610,15 +613,16 @@ void RS2_Enemy_libs::Enemy_PlayAnimTimed(long anim, float t, float speed) {
     }
 }
 // ---- Enemy_PlayAnimSpeedForced ----
-// NONMATCHING: 93% string-pool base hoisting; loop/branch layout differs
+// NONMATCHING: 98% string-pool blob; loop-offset register order differs
 void RS2_Enemy_libs::Enemy_PlayAnimSpeedForced(long anim, float t, float speed) {
+    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(\000\000\000\000\000\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimSpeedForced(\000";
     SCR2CPP_Context ctx(m_scr);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnimSpeedForced(");
+        DBG_TraceString_C(m_scr, 0, sb + 0x13c);
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, ") on enemy ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x34);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, " in state ");
+        DBG_TraceString_C(m_scr, 0, sb + 0x40);
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;

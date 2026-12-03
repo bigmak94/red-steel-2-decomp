@@ -1095,7 +1095,7 @@ float RS2_Pawn_Player_libs::PawnPlr_ShieldCounterPowerGet() {
 }
 
 class RS2_StatManager_libs { public: void StatManager_NotifySpecialPower(object, long, long); };
-class RS2_PlayerController_libs { public: void PC_GetWMPAngles(vector* out, long a); long PC_GetInput(); long PC_GetLastAction(); float PC_GetPowerAngle(); long PC_GetPlayerIndex(); long PC_IsWMPActive(); long PC_GetCurrentInputDevice(); MDF* PC_GetCamera(); vector PC_GetAimedDirection(); long PC_GetNunchukDirection(); float PC_GetSlashPowerIntensity(); object PC_GetLockedTarget(); };
+class RS2_PlayerController_libs { public: vector PC_GetWMPAngles(long a); long PC_GetInput(); long PC_GetLastAction(); float PC_GetPowerAngle(); long PC_GetPlayerIndex(); long PC_IsWMPActive(); long PC_GetCurrentInputDevice(); MDF* PC_GetCamera(); vector PC_GetAimedDirection(); long PC_GetNunchukDirection(); float PC_GetSlashPowerIntensity(); object PC_GetLockedTarget(); };
 class RS2_Enemy_libs { public: long Enemy_IsEnemySnapable(long); };
 long OBJ_ControlTest_C(OBJ* o, long f);
 float OBJ_Dist_C(OBJ* a, OBJ* b);
@@ -1109,7 +1109,7 @@ void RAY_NormalGet_C(MTH_tt_Vector3* v);
 long RAY_MatIdGet_C();
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 long RAY_GMat_Geti_C(long a);
-void GunTrailManager_AddTrail(vector a, vector b, float c);
+class RS2_GunTrailManager_libs { public: void GunTrailManager_AddTrail(vector a, vector b, float c); };
 class RS2_EnemyManager_libs { public: void EnemyManager_ProcessPlayerStartMeleeAttack(); };
 class RS2_PlrPower_Earthquake_libs { public: void PlrPower_Earthquake_Launch(S_DamageContext, vector, vector, float); };
 float TIME_Get_C();
@@ -1576,13 +1576,13 @@ void RS2_Pawn_Player_libs::PawnPlr_CounteredShotCompute(vector p) {
         RAY_PosGet_C((MTH_tt_Vector3*)&v58);
         vector v64 = v58;
         vector v70 = vd0;
-        GunTrailManager_AddTrail(v70, v64, 360.0f);
+        ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(v70, v64, 360.0f);
     } else {
         vector v28 = p * 60.0f;
         vector v34 = vd0 + v28;
         vector v40 = v34;
         vector v4c = vd0;
-        GunTrailManager_AddTrail(v4c, v40, 360.0f);
+        ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(v4c, v40, 360.0f);
     }
     if (h.hit != 0) {
         OBJ* m1 = (OBJ*)OBJ_MDFGet_C(h.ho1, 0, 0);
@@ -1835,7 +1835,7 @@ void RS2_Pawn_Player_libs::PawnPlr_WMPUpdateBlend(long arg) {
     float f28 = *(float*)((char*)m_initVars + 0xa98);
     if (*(long*)((char*)m_vars + 0x38c) == 0) {
         vector v8c;
-        ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetWMPAngles(&v8c, 1);
+        v8c = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetWMPAngles(1);
         float ax = v8c.x;
         float ay = v8c.y;
         vector v80;

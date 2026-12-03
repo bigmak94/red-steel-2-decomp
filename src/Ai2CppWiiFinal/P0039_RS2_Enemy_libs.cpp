@@ -8,6 +8,8 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 vector operator*(const vector& v, float f);
 void* SCR_go_GetNativeObject(SCR* scr);
 OBJ* SCR_ObjMe_C();
+struct ObjFromPtr : object { ObjFromPtr(void* h) { m_handle = h; } };
+inline object ObjMe() { return ObjFromPtr(SCR_ObjMe_C()); }
 float TIME_Get_C();
 struct ACT;
 extern unsigned long lbl_1_bss_1E0;
@@ -865,20 +867,20 @@ long RS2_Enemy_libs::Enemy_ShouldImpactMixOnlyDuringLift() {
 // Enemy_ShouldBeLifted__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_ShouldBeLifted() {
     SCR2CPP_Context ctx(m_scr);
-    long r = 0;
     if (FLD(long, FLD(void*, this, 0x7c), 0x2d98) != 0) {
         long s = FLD(long, FLD(void*, this, 0x78), 0x1f20);
         if (s != 3 && s != 4) {
             if (Enemy_IsLifted() == 0) {
-                if (FLD(long, FLD(void*, this, 0x78), 0x618) <= 0 || FLD(long, FLD(void*, this, 0x7c), 0x2dec) != 0) {
-                    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 5 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0) {
-                        r = 1;
-                    }
+                if (FLD(long, FLD(void*, this, 0x78), 0x618) <= 0) goto B;
+                if (FLD(long, FLD(void*, this, 0x7c), 0x2dec) == 0) return 0;
+B:
+                if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 5 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0) {
+                    return 1;
                 }
             }
         }
     }
-    return r;
+    return 0;
 }
 
 // Enemy_NotifyDodge__14RS2_Enemy_libsFl
@@ -905,6 +907,57 @@ void RS2_Enemy_libs::Enemy_ProcessArmourProtectFailed(long l) {
     FLD(long, FLD(void*, this, 0x78), 0x978) = 1;
 }
 
+class RS2_ArmourHit_VT_P0039 : public virtual SCR2CPP_Root {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual void v21();
+    virtual void v22();
+    virtual void v23();
+    virtual void v24();
+    virtual void v25();
+    virtual void v26();
+    virtual void v27();
+    virtual void v28();
+    virtual void v29();
+    virtual void v30();
+    virtual void v31();
+    virtual void v32();
+    virtual void v33();
+    virtual void v34();
+    virtual void v35();
+    virtual void v36();
+    virtual void v37();
+    virtual void v38();
+    virtual void v39();
+    virtual void v40();
+    virtual void v41();
+    virtual void v42();
+    virtual void v43();
+    virtual void v44();
+    virtual void v45();
+    virtual void ArmourHit_Notify(object o);
+};
+
 // Enemy_ProcessArmourProtectSucceeded__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_ProcessArmourProtectSucceeded() {
     SCR2CPP_Context ctx(m_scr);
@@ -912,10 +965,7 @@ void RS2_Enemy_libs::Enemy_ProcessArmourProtectSucceeded() {
     FLD(long, FLD(void*, this, 0x7c), 0x108) = 4;
     long s = FLD(long, FLD(void*, this, 0x7c), 0xa0);
     if (s == 1 || s == 5) {
-        void* h = SCR_ObjMe_C();
-        void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
-        void (*fp)(void*, object*) = *(void (**)(void*, object*))(*(char**)((char*)nat + 4) + 0xc0);
-        fp(nat, (object*)&h);
+        ((RS2_ArmourHit_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->ArmourHit_Notify(ObjMe());
     }
 }
 
@@ -1264,14 +1314,31 @@ long RS2_Enemy_libs::Enemy_IsParryDirInTheGoodDirectionOfImpact(long a, long b) 
     return r;
 }
 
+class RS2_ProtectNotify_VT_P0039 : public virtual SCR2CPP_Root {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void Protect_NotifyState(long l);
+};
+
 // Enemy_ProcessProtectSucceed__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_ProcessProtectSucceed() {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_ShouldCounterAfterProtect() != 0) {
         FLD(long, FLD(void*, this, 0x7c), 0x108) = 0x10;
-        void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
-        void (*fp)(void*, long) = *(void (**)(void*, long))(*(char**)((char*)nat + 4) + 0x40);
-        fp(nat, 0x10);
+        ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->Protect_NotifyState(0x10);
         FLD(long, FLD(void*, this, 0x7c), 0x2e1c) = 0;
         FLD(long, FLD(void*, this, 0x7c), 0x2e68) = 0;
         FLD(long, FLD(void*, this, 0x7c), 0x2e54) = 0;
@@ -1279,9 +1346,7 @@ void RS2_Enemy_libs::Enemy_ProcessProtectSucceed() {
         FLD(long, FLD(void*, this, 0x7c), 0x2e30) = 0;
     } else {
         FLD(long, FLD(void*, this, 0x7c), 0x108) = 4;
-        void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
-        void (*fp)(void*, long) = *(void (**)(void*, long))(*(char**)((char*)nat + 4) + 0x40);
-        fp(nat, 4);
+        ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->Protect_NotifyState(4);
         FLD(long, FLD(void*, this, 0x7c), 0x2e1c) = 1;
         long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
         if (a0 == 2 || a0 == 13) {

@@ -57,7 +57,7 @@ float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_FloatMin_C(float a, float b);
 float K3D_HeightGet_C();
 float K3D_WidthGet_C();
-long VIS_BVView3Dto2DRect_C(void* vis, long a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+long VIS_BVView3Dto2DRect_C(VIS* vis, long a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 
 
 // object built straight from a handle (no extra copies)
@@ -526,7 +526,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(vector v) {
             MDF* vis = OBJ_MDFGet_C((OBJ*)k.m_handle, 3, 0);
             vector e4;
             vector d8;
-            if (VIS_BVView3Dto2DRect_C((void*)vis, 0, &e4, &d8) != 0) {
+            if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e4, &d8) != 0) {
                 e4.z = 0.0f;
                 d8.z = 0.0f;
                 vector s60 = e4 + d8;
@@ -635,7 +635,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoTargets(long a, long b, object
             MDF* vis = OBJ_MDFGet_C((OBJ*)kh, 3, 0);
             vector e74;
             vector e68;
-            if (VIS_BVView3Dto2DRect_C((void*)vis, 0, &e74, &e68) == 0) continue;
+            if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e74, &e68) == 0) continue;
             e74.z = 0.0f;
             e68.z = 0.0f;
             vector s20 = e74 + e68;
@@ -732,7 +732,7 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetFFPaintingTarget(vector v, object 
             MDF* vis = OBJ_MDFGet_C((OBJ*)kh, 3, 0);
             vector e74;
             vector e68;
-            if (VIS_BVView3Dto2DRect_C((void*)vis, 0, &e74, &e68) == 0) continue;
+            if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e74, &e68) == 0) continue;
             e74.z = 0.0f;
             e68.z = 0.0f;
             vector s14 = e74 + e68;
@@ -817,7 +817,7 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoAndPaintTarget(vector v, obj
             MDF* vis = OBJ_MDFGet_C((OBJ*)kh, 3, 0);
             vector e74;
             vector e68;
-            if (VIS_BVView3Dto2DRect_C((void*)vis, 0, &e74, &e68) == 0) continue;
+            if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e74, &e68) == 0) continue;
             e74.z = 0.0f;
             e68.z = 0.0f;
             vector s14 = e74 + e68;

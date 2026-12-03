@@ -210,8 +210,9 @@ void OBJ_ControlApplySet_C(OBJ* o, long v);
 void OBJ_ControlRenderSet_C(OBJ* o, long v);
 void MDF_ApplyDistSet_C(MDF* m, long a, long b);
 long SCR_IsModel_C(SCR* scr, unsigned long id);
-long SCR_IsValidTrigger_C(void* t);
-void SCR_CallTrigger_C(void* t);
+struct SCR_tt_Trigger_;
+long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
+void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
 static OBJ* lbl_1_bss_C8C;
 float MTH_FloatRand_C(float a, float b);
 long MTH_IntRand_C(long a, long b);
@@ -228,15 +229,16 @@ class RS2_PickUpManager_libs { public: void SetPickUpDelayed(float f); };
 class RS2_Breakable_Manager_libs { public: void BreakableManager_UnregisterBreakableByObj(object o); void BreakableManager_RegisterBreakable(object o); };
 void* SCR_go_GetNativeObject_(void);
 long SCR_IsModel_C(SCR* scr, unsigned long id);
-long SCR_IsValidTrigger_C(void* t);
-void SCR_CallTrigger_C(void* t);
+struct SCR_tt_Trigger_;
+long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
+void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
 void MDF_ControlApplySet_C_(void);
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
-void VIS_BVMinGet_C(void* v, MTH_tt_Vector3* r);
-void VIS_BVMaxGet_C(void* v, MTH_tt_Vector3* r);
+void VIS_BVMinGet_C(VIS* v, MTH_tt_Vector3* r);
+void VIS_BVMaxGet_C(VIS* v, MTH_tt_Vector3* r);
 void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* r);
-GRI* GRID_GetBestGrid_C(vector* v);
-void GRID_Tag_C(GRI* g, vector* v, long a, long b);
+GRI* GRID_GetBestGrid_C(MTH_tt_Vector3* v);
+void GRID_Tag_C(GRI* g, MTH_tt_Vector3* v, long a, long b);
 long MDF_IsApply_C(MDF* mdf);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 void MDF_ControlApplySet_C(MDF* mdf, long v);
@@ -432,8 +434,8 @@ void RS2_Breakable_StateLess_libs::BreakableStateLess_NotifyTagGrid() {
     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
     vector mn;
     vector mx;
-    VIS_BVMinGet_C(mdf, (MTH_tt_Vector3*)&mn);
-    VIS_BVMaxGet_C(mdf, (MTH_tt_Vector3*)&mx);
+    VIS_BVMinGet_C((VIS*)mdf, (MTH_tt_Vector3*)&mn);
+    VIS_BVMaxGet_C((VIS*)mdf, (MTH_tt_Vector3*)&mx);
     vector hor;
     OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hor);
     vector sight;
@@ -450,26 +452,26 @@ void RS2_Breakable_StateLess_libs::BreakableStateLess_NotifyTagGrid() {
             vector p = pos + mn;
             vector q = p + sight * (float)i;
             vector r = q + hor * (float)j;
-            GRID_Tag_C(GRID_GetBestGrid_C(&r), &r, 1, mode);
+            GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
         }
         {
             vector p = pos + mn;
             vector q = p + sight * (float)i;
             vector r = q + hor * fx;
-            GRID_Tag_C(GRID_GetBestGrid_C(&r), &r, 1, mode);
+            GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
         }
     }
     for (long j = 0; (float)j < fx; j++) {
         vector p = pos + mn;
         vector q = p + sight * fy;
         vector r = q + hor * (float)j;
-        GRID_Tag_C(GRID_GetBestGrid_C(&r), &r, 1, mode);
+        GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
     }
     {
         vector p = pos + mn;
         vector q = p + sight * fy;
         vector r = q + hor * fx;
-        GRID_Tag_C(GRID_GetBestGrid_C(&r), &r, 1, mode);
+        GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
     }
 }
 
@@ -544,8 +546,8 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
         if (*(long*)((char*)m_initVars + 0x34) > 0) {
             ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_C88[3], 0, 0)))->SetPickUpDelayed(0.0f);
         }
-        if (SCR_IsValidTrigger_C((char*)m_initVars + 0x4c)) {
-            SCR_CallTrigger_C((char*)m_initVars + 0x4c);
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x4c))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x4c));
         }
         if (*(long*)((char*)m_initVars + 0x164) != 0) {
             ObjFromHandle ob(SCR_ObjMe_C());

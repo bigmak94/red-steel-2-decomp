@@ -275,7 +275,7 @@ public:
 
 
 // ---- local views of the engine / other-library declarations used by these functions ----
-struct MTH_tt_Matrix44 { float m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11; MTH_tt_Vector3 pos; float w; };
+struct MTH_tt_Matrix44 { float m[16]; };
 void* SCR_go_GetNativeObject(SCR* scr);
 void IO_JoystickRumbleSet_C(long, long, float, float);
 void MTH_M44SetIdentity_C(MTH_tt_Matrix44* m);
@@ -300,6 +300,17 @@ public:
     float Wiimote_GetSignalInvalidTime();
     float Wiimote_GetSignalInvalidTimeMax();
     long Wiimote_IsWiiMotionPlusActive();
+    long Wiimote_IsStable();
+    long Wiimote_IsWMPCalibrationDone();
+    long Wiimote_IsWMPCalibrationRunning();
+    void Wiimote_StartWMPCalibration();
+    void Wiimote_NotifyWMPRecalibration();
+    void Wiimote_ActivateWMPWaitAlgo();
+    void Wiimote_DontCheckPointerValidity();
+    void Wiimote_CheckPointerValidity();
+    vector Wiimote_Compute2DProjection();
+    vector Wiimote_GetWiimoteAcceleration();
+    vector Wiimote_GetNunchukAcceleration();
     MTH_tt_Matrix44 Wiimote_GetWiiMotionPlusOrientation(long);
     vector Wiimote_GetWiiMotionPlusSpeeds();
 };
@@ -426,6 +437,7 @@ long RS2_InputManager_libs::InputManager_IsWiiMotionPlusActive() {
 }
 
 
+// NONMATCHING: 55% the 16-float struct return copy is emitted as a bdnz loop; original unrolls it (lfs/stfs + lwz/stw mix)
 MTH_tt_Matrix44 RS2_InputManager_libs::InputManager_GetWiiMotionPlusOrientation(long a) {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 m;
@@ -507,3 +519,249 @@ vector RS2_InputManager_libs::InputManager_GetWiiMotionPlusSpeeds() {
     }
     return vector(0.0f, 0.0f, 0.0f);
 }
+
+void RS2_InputManager_libs::InputManager_NotifyWMPRecalibration() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_NotifyWMPRecalibration();
+        }
+    }
+}
+
+void RS2_InputManager_libs::InputManager_ActivateWMPWaitAlgo() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_ActivateWMPWaitAlgo();
+        }
+    }
+}
+
+void RS2_InputManager_libs::InputManager_ActivateWMPSlashAlgo() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputManager_ActivateWMPSlashAlgo();
+        }
+    }
+}
+
+void RS2_InputManager_libs::InputManager_AllowWMPMove() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_DontCheckPointerValidity();
+        }
+    }
+}
+
+void RS2_InputManager_libs::InputManager_DisallowWMPMove() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_CheckPointerValidity();
+        }
+    }
+}
+
+vector RS2_InputManager_libs::InputManager_Compute2DProjectionPanAndRoll() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            return ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_Compute2DProjection();
+        }
+    }
+    return vector(0.0f, 0.0f, 0.0f);
+}
+
+void RS2_InputManager_libs::InputManager_OnlyParadeSlashes(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    INIT_L(0x508) = a;
+}
+
+vector RS2_InputManager_libs::InputManager_GetAcceleration(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            if (a == 0) {
+                return ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_GetWiimoteAcceleration();
+            }
+            return ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_GetNunchukAcceleration();
+        }
+    }
+    return vector(0.0f, 0.0f, 1.0f);
+}
+
+long RS2_InputManager_libs::InputManager_IsWMPDesynched() {
+    SCR2CPP_Context ctx(m_scr);
+    return INIT_F(0x4ec) >= 100.0f;
+}
+
+long RS2_InputManager_libs::InputManager_IsStable() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsWiiMotionPlusActive()) {
+                long v = ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsStable();
+                return v;
+            }
+        }
+    }
+    if (INIT_PTR(0x258) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x258)))->InputBase_IsConnectedAndWorking()) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void RS2_InputManager_libs::InputManager_StartWMPCalibration() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsWiiMotionPlusActive()) {
+                ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_StartWMPCalibration();
+            }
+        }
+    }
+}
+
+long RS2_InputManager_libs::InputManager_IsWMPCalibrationDone() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsWiiMotionPlusActive()) {
+                long v = ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsWMPCalibrationDone();
+                return v;
+            }
+        }
+    }
+    if (INIT_PTR(0x258) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x258)))->InputBase_IsConnectedAndWorking()) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+long RS2_InputManager_libs::InputManager_IsWMPCalibrationInProgress() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking()) {
+            if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsWiiMotionPlusActive()) {
+                long v = ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->Wiimote_IsWMPCalibrationRunning();
+                return v;
+            }
+        }
+    }
+    if (INIT_PTR(0x258) != 0) {
+        if (((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x258)))->InputBase_IsConnectedAndWorking()) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+long RS2_InputManager_libs::InputManager_IsPadX360InUse() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x258) != 0) {
+        long v = ((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x258)))->InputBase_IsConnectedAndWorking();
+        return v;
+    }
+    return 0;
+}
+
+long RS2_InputManager_libs::InputManager_IsPadWiiInUse() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x250) != 0) {
+        long v = ((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x250)))->InputBase_IsConnectedAndWorking();
+        return v;
+    }
+    return 0;
+}
+
+long RS2_InputManager_libs::InputManager_IsPadPS2InUse() {
+    SCR2CPP_Context ctx(m_scr);
+    if (INIT_PTR(0x254) != 0) {
+        long v = ((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)INIT_PTR(0x254)))->InputBase_IsConnectedAndWorking();
+        return v;
+    }
+    return 0;
+}
+long RS2_InputManager_libs::TRIGGER_TExec_InputManager_PushContext(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TExec_InputManager_PushContext(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_TExec_InputManager_PopContext(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TExec_InputManager_PopContext(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_None(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_None(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_InGameWiideo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_InGameWiideo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_InGameWiideo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_ExitInput_InGameWiideo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_RollingWiideo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_RollingWiideo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_RollingWiideo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_ExitInput_RollingWiideo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_Rodeo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_Rodeo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_Rodeo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_ExitInput_Rodeo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_InGameWiideo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_UpdateInput_InGameWiideo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_RollingWiideo(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_UpdateInput_RollingWiideo(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_SafePlace(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_SafePlace(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_Ingredient(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_Ingredient(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_SafePlace(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_ExitInput_SafePlace(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_Ingredient(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_ExitInput_Ingredient(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_None(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_UpdateInput_None(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_None(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_ExitInput_None(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_MenuOut(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_EnterInput_MenuOut(stk);
+}
+
+long RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_MenuOut(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_UpdateInput_MenuOut(stk);
+}
+

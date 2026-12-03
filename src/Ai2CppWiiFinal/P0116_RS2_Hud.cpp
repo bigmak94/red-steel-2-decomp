@@ -91,8 +91,6 @@ extern SCR_tt_Function_* lbl_1_bss_420;
 
 
 
-// NONMATCHING: 95% stack frame is 0x20 (original 0x70); string literal label naming
-// _Hud_Init__7RS2_HudFv
 long RS2_Hud::_Hud_Init() {
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 1) goto L608;
@@ -116,7 +114,10 @@ L650:
         void* native = SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E88));
         if (!((RS2_LoadingManager_libs*)native)->RS2_LoadingManager_IsLoadingfinished()) goto RET1;
     }
-    if (!Global_GameIsStarted(m_scr, *(object*)&m_obj)) goto RET1;
+    if (Global_GameIsStarted(m_scr, *(object*)&m_obj)) goto BODY;
+RET1:
+    return 1;
+BODY:
     SCR_SetMetaLabel(0);
     Hud_LifeInit();
     Hud_InitArmor();
@@ -127,12 +128,8 @@ L650:
     Hud_IngredientTooltipInit();
     SCR_TrackChange_C(0, lbl_1_bss_420);
     return 2;
-RET1:
-    return 1;
 }
 
-// NONMATCHING: 99% five float guards (`f1 <= 0`) have inverted branch sense (bne vs beq)
-// _Hud_Idle__7RS2_HudFv
 long RS2_Hud::_Hud_Idle() {
     if (IV_L(0x14) == 0) goto L904;
     if (IV_L(0x18) != 0) {
@@ -144,8 +141,8 @@ long RS2_Hud::_Hud_Idle() {
     Hud_UpdateWeaponHUD();
     Hud_UpdateWarningBack();
     Hud_TutorialText_Update();
-    if (!(IV_F(0xB4) <= 0.0f)) goto Q1a;
-    goto Q1b;
+    if (!(IV_F(0xB4) <= 0.0f)) goto Q1b;
+    goto Q1a;
 Q1a:
     if (IV_L(0xB0) == 0) goto Q1c;
 Q1b:
@@ -153,8 +150,8 @@ Q1b:
 Q1c:
     Hud_UpdateObjectivesTraker();
 N2:
-    if (!(IV_F(0xB4) <= 0.0f)) goto Q2a;
-    goto Q2b;
+    if (!(IV_F(0xB4) <= 0.0f)) goto Q2b;
+    goto Q2a;
 Q2a:
     if (IV_L(0xB0) == 0) goto Q2c;
 Q2b:
@@ -162,8 +159,8 @@ Q2b:
 Q2c:
     Hud_UpdateCompleteQuests();
 N3:
-    if (!(IV_F(0xB4) <= 0.0f)) goto Q3a;
-    goto Q3b;
+    if (!(IV_F(0xB4) <= 0.0f)) goto Q3b;
+    goto Q3a;
 Q3a:
     if (IV_L(0xB0) == 0) goto Q3c;
 Q3b:
@@ -171,8 +168,8 @@ Q3b:
 Q3c:
     Hud_UpdateObjectives();
 N4:
-    if (!(IV_F(0xB4) <= 0.0f)) goto Q4a;
-    goto Q4b;
+    if (!(IV_F(0xB4) <= 0.0f)) goto Q4b;
+    goto Q4a;
 Q4a:
     if (IV_L(0xB0) == 0) goto Q4c;
 Q4b:
@@ -183,8 +180,8 @@ N5:
     Hud_DisplayTextOnHUD();
     Hud_TutorialTooltips_Update();
     RS2_Hud_IngredientTooltips_Update();
-    if (!(IV_F(0xB4) <= 0.0f)) goto Q5a;
-    goto Q5b;
+    if (!(IV_F(0xB4) <= 0.0f)) goto Q5b;
+    goto Q5a;
 Q5a:
     if (IV_L(0xB0) == 0) goto Q5c;
 Q5b:
@@ -193,7 +190,7 @@ Q5c:
     Hud_Tutorial_Spoiler_Update();
 N6:
     if (IV_L(0xB0) == 0) goto B7;
-    IV_F(0xB4) = 1.0f;
+    IV_F(0xB4) = 0.5f;
     goto B8;
 B7:
     if (IV_F(0xB4) > 0.0f) {

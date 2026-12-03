@@ -48,7 +48,8 @@ void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
 struct GRIP;
 GRIP* GRID_GetBestGrid_C(MTH_tt_Vector3* p);
 long GRID_CapaGet_C(MTH_tt_Vector3* p);
-void GRID_PosGet_C(GRIP* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+struct GRI;
+void GRID_PosGet_C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 long GRID_ShortWay_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, long d, long e, float f, long g, long h, float i, long j);
 long GRID_SmoothWay_C(MTH_tt_Vector3* p, long n, long b);
 void MTH_VecRotate_C(MTH_tt_Vector3* p1, float f, MTH_tt_Vector3* p2, MTH_tt_Vector3* p3);
@@ -1769,7 +1770,7 @@ L_check:
 
 // _Enemy_Action_GridMove__9RS2_EnemyFv
 #define GM_V(off) (*(vector*)((char*)m_vars + (off)))
-// NONMATCHING: 88.2% vector locals hoisted to function top (larger frame, no copy-init)
+// NONMATCHING: 88.3% vector locals hoisted to function top (larger frame, no copy-init)
 long RS2_Enemy::_Enemy_Action_GridMove() {
     GRIP* g;
     long n;
@@ -1843,7 +1844,7 @@ L_DA34:
     Enemy_ResetGridCapacityFilters();
     GM_V(0x1680) = GM_V(0x5d4);
 
-    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&c4);
+    GRID_PosGet_C((GRI*)g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&c4);
     GM_V(0x168c) = c4;
     if (Enemy_GRID_ValidatePosition(2, GM_V(0x1680)) == 0) goto L_DAF0;
     E_L(m_vars, 0xa7c) = GRID_ShortWay_C((OBJ*)m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0xa80), (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)((char*)m_vars + 0x1680), 0, 4, 128.0f, 0x80, 0x80, 0.5f, 0);
@@ -1899,7 +1900,7 @@ L_DC64:
 L_DCC8:
     if (r20 >= 0) goto L_DC64;
 
-    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&va0);
+    GRID_PosGet_C((GRI*)g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&va0);
 
     v10c = va0;
     if (!(MTH_VecDistance_C((MTH_tt_Vector3*)&v10c, (MTH_tt_Vector3*)((char*)m_vars + 0x1698)) >= 1.0f)) goto L_DD04;
@@ -1933,7 +1934,7 @@ L_DE08:
     Enemy_ResetGridCapacityFilters();
     GM_V(0x1680) = GM_V(0x5d4);
 
-    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&c94);
+    GRID_PosGet_C((GRI*)g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&c94);
     GM_V(0x168c) = c94;
     if (Enemy_GRID_ValidatePosition(2, GM_V(0x1680)) == 0) goto L_DEB4;
     E_L(m_vars, 0xa7c) = GRID_ShortWay_C((OBJ*)m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0xa80), (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)((char*)m_vars + 0x1680), 0, 4, 128.0f, 0x80, 0x80, 0.5f, 0);
@@ -2057,7 +2058,7 @@ L_E284:
 L_E2E8:
     if (r22 >= 0) goto L_E284;
 
-    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&v28);
+    GRID_PosGet_C((GRI*)g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&v28);
     v10c = v28;
     if (!(MTH_VecDistance_C((MTH_tt_Vector3*)&v10c, (MTH_tt_Vector3*)((char*)m_vars + 0x1698)) < 1.0f)) goto L_E4A0;
     if (E_L(m_vars, 0xa7c) <= 4) goto L_E38C;
@@ -2071,7 +2072,7 @@ L_E37C:
     goto L_E4A0;
 L_E38C:
 
-    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&v1c);
+    GRID_PosGet_C((GRI*)g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&v1c);
     v10c = v1c;
     GM_V(0x168c) = GM_V(0x1698);
     E_L(m_vars, 0xa7c) = E_L(m_vars, 0xa7c) - 1;

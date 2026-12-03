@@ -100,7 +100,7 @@ long RS2_PickUpSpawner_libs::PickUpSpawner_Token_DestroyToken(ViD_tt_Stock_& stk
     return 1;
 }
 
-// NONMATCHING: 99% vector temporaries/locals stack slots differ (instructions and size match)
+inline vector PosOfSpawnObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 void RS2_PickUpSpawner_libs::PickUpSpawner_Spawn() {
     SCR2CPP_Context ctx(m_scr);
     long arr[3];
@@ -176,27 +176,13 @@ void RS2_PickUpSpawner_libs::PickUpSpawner_Spawn() {
         }
         OBJ_PosGet_C(m_obj, &v100);
         if (r31 == 1) {
-            vector c4;
-            OBJ_PosGet_C(m_obj, &c4);
-            vector d0 = c4 + vector(0.1f, 0.0f, 0.0f);
-            f4 = d0;
-            vector a0;
-            OBJ_PosGet_C(m_obj, &a0);
-            vector ac = a0 - vector(0.1f, 0.0f, 0.0f);
-            e8 = ac;
+            f4 = PosOfSpawnObj(m_obj) + vector(0.1f, 0.0f, 0.0f);
+            e8 = PosOfSpawnObj(m_obj) - vector(0.1f, 0.0f, 0.0f);
             dc = v100;
         } else {
-            vector p88;
-            OBJ_PosGet_C(m_obj, &p88);
-            f4 = p88;
-            vector p70;
-            OBJ_PosGet_C(m_obj, &p70);
-            vector p7c = p70 + vector(0.2f, 0.0f, 0.0f);
-            e8 = p7c;
-            vector p4c;
-            OBJ_PosGet_C(m_obj, &p4c);
-            vector p58 = p4c - vector(0.2f, 0.0f, 0.0f);
-            dc = p58;
+            f4 = PosOfSpawnObj(m_obj);
+            e8 = PosOfSpawnObj(m_obj) + vector(0.2f, 0.0f, 0.0f);
+            dc = PosOfSpawnObj(m_obj) - vector(0.2f, 0.0f, 0.0f);
         }
         OBJ_PosSet_C(m_obj, &f4);
         if (((PUS_Vars*)m_vars)->l0 == 1) {

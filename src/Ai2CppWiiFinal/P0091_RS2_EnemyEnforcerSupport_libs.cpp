@@ -530,7 +530,7 @@ public:
     virtual long Enemy_CanLaunchGrenade();
     virtual long Enemy_ShouldLaunchGrenade();
     virtual void Enemy_WeaponGrenadeShoot();
-    virtual vector Enemy_WeaponGunShoot();
+    virtual void Enemy_WeaponGunShoot();
     virtual void Enemy_UpdateShootSequence();
     virtual void Enemy_UpdateShootWhileMoving();
     virtual void Enemy_InitRafale();
@@ -761,11 +761,12 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInWait() {
     return 1;
 }
 
-// NONMATCHING: 91.0% best attempt
+// NONMATCHING: 99.6% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldReload() {
     SCR2CPP_Context ctx(m_scr);
     long v = EV_L(0x990) ^ 3;
-    long res = (v >> 1) - (v & 3);
+    long res = v >> 1;
+    res = res - (v & 3);
     res = (long)((unsigned long)res >> 31);
     return res;
 }
@@ -1004,7 +1005,7 @@ void RS2_EnemyEnforcerSupport_libs::EnemyEnforcerSupport_BehaviourImpact_StaticI
 
 long RS2_EnemyEnforcerSupport_libs::EnemyEnforcerSupport_BehaviourImpact_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 98.6% best attempt
+// NONMATCHING: 99.3% best attempt
 void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
     float f30 = 0.5f - ((float)EV_L(0x998) / (float)EV_L(0x994));
@@ -1015,7 +1016,7 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateShootSequence() {
     } else if (Enemy_IsInDangerMode()) {
         if (EV_L(0x880) != 9) f31 = 0.1f;
     }
-    f31 = f31 + 0.005f * EV_F(0x5c0);
+    f31 += 0.005f * EV_F(0x5c0);
     f31 = MTH_FloatMin_C(0.3f, f31);
     if (!Enemy_IsMyTargetSeeMeFront()) f31 = f31 + 0.3f;
     Enemy_ComputeRafaleLocation(f30, f31);
@@ -1441,11 +1442,13 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldAttackAgain() {
     return 0;
 }
 
-// NONMATCHING: 90.8% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldAttackAfterDodgeBullet() {
     SCR2CPP_Context ctx(m_scr);
-    if (!(EV_F(0x5c0) < EI_F(0x3034))) return 0;
-    return 1;
+    if (EV_F(0x5c0) < EI_F(0x3034)) {
+        EV_L(0x8dc) = 2;
+        return 1;
+    }
+    return 0;
 }
 
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldAttackAfterProtect() {
@@ -1499,7 +1502,6 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_StartSlash() {
     EI_F(0x2ee8) = MTH_FloatRand_C(0.0f, 3.0f);
 }
 
-// NONMATCHING: 98.3% best attempt
 void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateShootWhileMoving() {
     SCR2CPP_Context ctx(m_scr);
     if (!Enemy_ShouldShootWhileMoving()) return;

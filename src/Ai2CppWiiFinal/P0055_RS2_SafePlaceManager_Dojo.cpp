@@ -33,7 +33,7 @@ public:
 };
 
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
-void SCR_CreateSignal();
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
 long SCR_ObjMe_C();
 long SCR_i_GetMetaLabel();
 void SCR_SetMetaLabel(long);
@@ -44,20 +44,25 @@ void* SCR_MainActorGet_C(long);
 object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
 void OBJ_ControlRenderSet_C(OBJ* o, long a);
 void OBJ_ControlApplySet_C(OBJ* o, long a);
-void MDF_ControlRenderSet_C(void* m, long a);
-void OBJ_PosGet_C(void* o, void* p);
-void OBJ_PosSet_C(void* o, void* p);
-void OBJ_RotationGetM44_C(void* o, void* m);
-void OBJ_RotationSetM44_C(void* o, void* m);
-void OBJ_SightGet_C(OBJ* o, void* p);
-void OBJ_HorizonGet_C(OBJ* o, void* p);
-void MTH_VecRotate_C(void* v, float f, void* in, void* out);
-void SCR_TrackCurChange_C(void* f);
-void* VIS_MaterialGet_C(void* v);
-void* MAT_KeyGet_C(void* k);
-long MATANIM_CreateGlobalAnim_C(void* a, long b);
+struct MDF;
+void MDF_ControlRenderSet_C(MDF* m, long a);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* p);
+struct MTH_tt_Matrix44;
+void OBJ_RotationGetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+void OBJ_RotationSetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* p);
+void MTH_VecRotate_C(MTH_tt_Vector3* v, float f, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+struct SCR_tt_Function_;
+void SCR_TrackCurChange_C(SCR_tt_Function_* f);
+struct VIS;
+void* VIS_MaterialGet_C(VIS* v);
+struct K3D_material;
+void* MAT_KeyGet_C(K3D_material* k);
+long MATANIM_CreateGlobalAnim_C(long a, long b);
 void MATANIM_SetInt_C(long a, long b, long c, long d);
-long MATANIM_CreateInstanceAnim_C(void* a, long b);
+long MATANIM_CreateInstanceAnim_C(VIS* a, long b);
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
 long SCR_CBAdd_C(SCR* scr, long a, SCR_tt_Signal_* sig);
 extern void* lbl_1_bss_28C;
@@ -282,10 +287,10 @@ L_BEF0:
         *(void**)((char*)m_vars + r20 + 0x70) = o30.m_handle;
     }
 L_BF5C:
-    OBJ_PosGet_C((void*)r21, &pos);
-    OBJ_PosSet_C(*(void**)((char*)m_vars + r20 + 0x70), &pos);
-    OBJ_RotationGetM44_C((void*)r21, mat);
-    OBJ_RotationSetM44_C(*(void**)((char*)m_vars + r20 + 0x70), mat);
+    OBJ_PosGet_C((OBJ*)r21, (MTH_tt_Vector3*)&pos);
+    OBJ_PosSet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), (MTH_tt_Vector3*)&pos);
+    OBJ_RotationGetM44_C((OBJ*)r21, (MTH_tt_Matrix44*)mat);
+    OBJ_RotationSetM44_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), (MTH_tt_Matrix44*)mat);
     r20 += 0x10;
 L_BFA0:
     r24++;
@@ -298,7 +303,7 @@ L_BFB4:
     goto L_BFE8;
 L_BFC0:
     r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r21 + 1);
-    MDF_ControlRenderSet_C(r23, 1);
+    MDF_ControlRenderSet_C((MDF*)r23, 1);
     r21++;
     r20 += 0x10;
 L_BFE8:
@@ -334,9 +339,9 @@ L_C050:
 L_C0AC:
     r23 = (void*)IV(long, 0x58);
     r23 = OBJ_MDFGet_C((OBJ*)r23, 3, 0);
-    r23 = VIS_MaterialGet_C((void*)r23);
-    r23 = MAT_KeyGet_C((void*)r23);
-    IV(long, 0x60) = MATANIM_CreateGlobalAnim_C(r23, 3);
+    r23 = VIS_MaterialGet_C((VIS*)r23);
+    r23 = MAT_KeyGet_C((K3D_material*)r23);
+    IV(long, 0x60) = MATANIM_CreateGlobalAnim_C((long)r23, 3);
     MATANIM_SetInt_C(IV(long, 0x60), 0, 2, 0);
     SafePlaceManager_Dojo_HiddenMove_CheckAbilities();
     SafePlaceManager_Dojo_SpecialPower_CheckAbilities();
@@ -348,19 +353,19 @@ L_C0AC:
     r21 = 0;
 L_C140:
     r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, 0);
-    IV(long, 0x2c4 + r21) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    IV(long, 0x2c4 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x2c4 + r21), 0, 1, 0x1a, 1);
-    IV(long, 0x2e4 + r21) = MATANIM_CreateInstanceAnim_C(r23, 1);
+    IV(long, 0x2e4 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x2e4 + r21), 0, 1, 0x1a, 1);
     r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r24 + 1);
-    IV(long, 0x304 + r21) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    IV(long, 0x304 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x304 + r21), 0, 1, 0x1a, 1);
-    IV(long, 0x324 + r21) = MATANIM_CreateInstanceAnim_C(r23, 1);
+    IV(long, 0x324 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x324 + r21), 0, 1, 0x1a, 1);
     r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r24 + 9);
-    IV(long, 0x344 + r21) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    IV(long, 0x344 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x344 + r21), 0, 1, 0x1a, 1);
-    IV(long, 0x364 + r21) = MATANIM_CreateInstanceAnim_C(r23, 1);
+    IV(long, 0x364 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x364 + r21), 0, 1, 0x1a, 1);
     r24++;
     r20 += 0x10;
@@ -385,19 +390,19 @@ L_C318:
         long fx = mgr->SfxManager_Fx_Launch(o20, 0, o1c, -1, o18, vbc, va4, v8c, v74, 1, 0.0f, 1.0f, 0);
         *(long*)((char*)m_vars + r21 + 0x1c) = fx;
     }
-    IV(long, 0x384 + r20) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    IV(long, 0x384 + r20) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
     MATANIM_SUBTEX_SetInt_C(IV(long, 0x384 + r20), 0, 1, 0x1a, 1);
     r24++;
     r21 += 0xc;
     r20 += 4;
     if (r24 < 5) goto L_C318;
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &t5c);
+    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)&t5c);
     IV(vector, 0x3d8) = t5c;
-    OBJ_HorizonGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &t38);
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &t44);
-    MTH_VecRotate_C(&t44, -0.55f, &t38, &t50);
+    OBJ_HorizonGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)&t38);
+    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)&t44);
+    MTH_VecRotate_C((MTH_tt_Vector3*)&t44, -0.55f, (MTH_tt_Vector3*)&t38, (MTH_tt_Vector3*)&t50);
     IV(vector, 0x3e4) = t50;
-    SCR_TrackCurChange_C(lbl_1_bss_28C);
+    SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_28C);
     return 2;
 }
 

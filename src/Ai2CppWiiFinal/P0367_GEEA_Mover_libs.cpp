@@ -50,7 +50,7 @@ void ZDE_GetMax_C(ZDE* z, MTH_tt_Vector3* v);
 long MTH_FloatNullEpsilon_C(float f);
 float MTH_VecSqrNorm_C(MTH_tt_Vector3* v);
 void ZDE_SortRef_C(ZDE* z, long n);
-long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, void** refs, long n, long m);
+long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** refs, long n, long m);
 long SCR_IsModel_C(SCR* s, unsigned long id);
 extern unsigned long lbl_1_bss_D88;
 MDF* RAY_CastWorld_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long c);
@@ -1151,7 +1151,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateExplodeZDE() {
         if (mdf != 0) {
             void* refs[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             ZDE_SortRef_C((ZDE*)mdf, 2);
-            long cnt = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, refs, 8, 1);
+            long cnt = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)refs, 8, 1);
             for (long i = 0; i < cnt; i++) {
                 OBJ* x = (OBJ*)refs[i];
                 if (x != (OBJ*)SCR_ObjMe_C()) {

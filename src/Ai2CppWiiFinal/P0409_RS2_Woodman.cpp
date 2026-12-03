@@ -216,6 +216,7 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 #define W_L(off) (*(long*)((char*)m_vars + (off)))
 #define W_O(off) (*(OBJ**)((char*)m_vars + (off)))
 
+// NONMATCHING: 99% stack slot of the ObjMe temporary (frame 0x20 larger than original)
 long RS2_Woodman::_Woodman_Init() {
     SCR_tt_Signal_ sig;
     MTH_tt_Vector3 sz2;
@@ -349,6 +350,7 @@ long RS2_Woodman::_Woodman_Init() {
     return 2;
 }
 
+// NONMATCHING: 98% compiler hoists the m_vars load to the top of the if block
 long RS2_Woodman::_Woodman_Loop() {
     if (W_L(0x164) != 0) {
         float dt = TIME_GetDT_C();

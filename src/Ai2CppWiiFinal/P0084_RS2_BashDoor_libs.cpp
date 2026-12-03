@@ -287,7 +287,6 @@ public:
 #define BDV_P(o) (*(void**)((char*)m_vars + (o)))
 #define BDI_P(o) (*(void**)((char*)m_initVars + (o)))
 
-// NONMATCHING: 98% duplicate cur.z load is CSE-d by the compiler
 long RS2_BashDoor_libs::BashDoor_UpdatePlayerLocation() {
     SCR2CPP_Context ctx(m_scr);
     vector cur;
@@ -296,7 +295,7 @@ long RS2_BashDoor_libs::BashDoor_UpdatePlayerLocation() {
     OBJ_PosGet_C(m_obj, &prev);
     float cz = cur.z;
     prev.z = cz;
-    vector d(cur.x - prev.x, cur.y - prev.y, cur.z - cz);
+    vector d(cur.x - prev.x, cur.y - prev.y, *(volatile float*)&cur.z - cz);
     if (BDV_L(0x100) != 0) goto RET0;
     {
         vector sight;
@@ -337,7 +336,7 @@ void RS2_BashDoor_libs::BashDoor_GetBackKeyDoor(object& a, object& b) {
     }
 }
 
-// NONMATCHING: 98% branch layout of the final return
+// NONMATCHING: 99.1% register choice for the vars/constant loads around dt / 0.5f
 long RS2_BashDoor_libs::BashDoor_ShakeFrontDoor() {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0x168) == 0) {
@@ -355,7 +354,7 @@ long RS2_BashDoor_libs::BashDoor_ShakeFrontDoor() {
     OBJ_RotateAroundLocalAxis_C((OBJ*)BDI_P(0x960), &axis, t);
     float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj));
     BDV_F(0x178) = BDV_F(0x178) + dt / 0.5f;
-    if (BDV_F(0x178) < 1.0f) {
+    if (BDV_F(0x178) >= 1.0f) {
         BDV_F(0x178) = 0.0f;
         return 0;
     }
@@ -597,7 +596,7 @@ void RS2_BashDoor_libs::LoadingDoor_NotifyGoodHit() {
     }
     vector a = hz * f31;
     vector b = pos + a;
-    if (MTH_FloatNullToler_C(BDV_F(0x80) + f31 - BDV_F(0x84), 0.01f) != 0 || BDV_F(0x80) + f31 < BDV_F(0x84)) {
+    if (MTH_FloatNullToler_C(BDV_F(0x80) + f31 - BDV_F(0x84), 0.01f) != 0 || !(BDV_F(0x80) + f31 >= BDV_F(0x84))) {
         f31 = BDV_F(0x84) - BDV_F(0x80);
         vector t12 = hz * f31;
         vector t18 = pos + t12;
@@ -663,10 +662,10 @@ void RS2_BashDoor_libs::LoadingDoor_NotifyWrongHit(long p) {
     } else {
         f31 = BDV_F(0x114);
     }
-    f31 = f31 / 3.0f;
+    f31 /= 3.0f;
     vector t20 = t50 * f31;
     vector t44 = pos + t20;
-    if (BDV_F(0x80) - f31 > 0.0f) {
+    if (BDV_F(0x80) - f31 <= 0.0f) {
         f31 = BDV_F(0x80);
         vector t8 = t50 * f31;
         vector t14 = pos + t8;

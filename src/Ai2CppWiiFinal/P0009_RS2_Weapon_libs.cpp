@@ -232,7 +232,7 @@ long RS2_Weapon_libs::Weapon_Checkpoints_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 99.9% stack slot order of the vector locals
+// NONMATCHING: 99.9% stack slot order of the vector locals (v2c/v44 swapped; inline-wrapper variants tried, no gain)
 void RS2_Weapon_libs::Weapon_UpgradeMeshUpdate() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -530,10 +530,11 @@ void RS2_Weapon_libs::Weapon_AddUpgrade(long l) {
     Weapon_UpgradeEffect(l, cur + 1);
 }
 
-// NONMATCHING: 90.4% register/operand order of the mask computation
+// NONMATCHING: 98.3% register order of the mask computation (adj/q in r31/r30, original r30/r31)
 void RS2_Weapon_libs::Weapon_AddUpgradeSpecific(long l, long n) {
     SCR2CPP_Context ctx(m_scr);
-    long adj = (n == 0) ? -1 : 0;
+    long adj = -1;
+    if (n != 0) adj = 0;
     long q = l / 2;
     long bit = 1 << (q * 4 + (adj + MTH_IntModulo_C(l, 2)));
     long mask = -16;

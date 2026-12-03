@@ -185,7 +185,6 @@ void FightWave_libs::FightWave_ReleaseAllSentinelPosition() {
     }
 }
 
-// NONMATCHING: 97.8% cached b handle lands in r28 (original r27); the release copy reloads b instead of reusing the cached register
 object FightWave_libs::FightWave_TakeSentinelPosition(object a, object b) {
     SCR2CPP_Context ctx(m_scr);
     long bh = (long)b.m_handle;
@@ -204,7 +203,8 @@ object FightWave_libs::FightWave_TakeSentinelPosition(object a, object b) {
         }
     }
     if (ret.m_handle != 0) {
-        object bc = b;
+        object bc;
+        bc.m_handle = (void*)bh;
         FightWave_ReleaseSentinelPosition(bc);
         ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ret.m_handle, 0, 0)))->FightSpawnPoint_SetSentinel(a);
     }

@@ -186,9 +186,11 @@ float MTH_FloatAbs_C(float a);
 float MTH_FloatSin_C(float a);
 float MTH_FloatCos_C(float a);
 float TIME_GetDT_C();
-void SND_Play_C(void* snk, long id, OBJ* o, long x);
-long SCR_IsValidTrigger_C(void* t);
-void SCR_CallTrigger_C(void* t);
+struct SNK;
+struct SCR_tt_Trigger_;
+void SND_Play_C(SNK* snk, long id, OBJ* o, long x);
+long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
+void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
 long InputManager_GetCurrentInputDevice_dummy();
 OBJ* SCR_MainActorGet_C(long idx);
 OBJ* OBJ_MDFGet_C(OBJ* obj, long a, long b);
@@ -247,6 +249,7 @@ long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p);
 static char dbg_blob_D240[] = "x = \0\0\0\0; y = \0\0; z = ";
 static void* lbl_1_bss_1008;
 
+// NONMATCHING: 90% string base is loaded before the context push in the original; ours is scheduled later
 // SafeLock_PrintVector__17RS2_SafeLock_libsFR6vector
 #pragma opt_propagation off
 void RS2_SafeLock_libs::SafeLock_PrintVector(vector& v) {
@@ -263,13 +266,11 @@ void RS2_SafeLock_libs::SafeLock_PrintVector(vector& v) {
 #pragma opt_propagation reset
 
 // SafeLock_GetAngleVec__17RS2_SafeLock_libsFR6vectorR6vector
-#pragma dont_inline on
 float RS2_SafeLock_libs::SafeLock_GetAngleVec(vector& a, vector& b) {
     SCR2CPP_Context ctx(m_scr);
     float r = MTH_FloatACos_C(MTH_VecDotProduct_C(&a, &b));
     return r;
 }
-#pragma dont_inline off
 
 // SafeLock_GetDeltaBankingZ__17RS2_SafeLock_libsFRP3MDF
 float RS2_SafeLock_libs::SafeLock_GetDeltaBankingZ(MDF*& mdf) {
@@ -362,6 +363,198 @@ void RS2_SafeLock_libs::SafeLock_DisableAllToolTip() {
     SafeLock_EnableToolTipTiltWiimote(0);
 }
 
+#define TRIG(o) ((SCR_tt_Trigger_*)((char*)m_vars + (o)))
+#define ARR34 (*(OBJ**)((char*)m_vars + 0x34 + UL(0x454) * 4))
+#define ARR50 (*(long*)((char*)m_vars + 0x50 + UL(0x454) * 4))
+#define FULLTUTO() (((RS2_Tutorial_SafeLock_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1008, 0, 0)))->RS2_Tutorial_SafeLock_IsFullTuto())
+// NONMATCHING: 94% temporaries/stack slots of the vector locals and the pi constant register allocation differ
+// SafeLock_UpdateRotation__17RS2_SafeLock_libsFv
+void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
+    SCR2CPP_Context ctx(m_scr);
+    if (UL(0x454) >= UL(0x60)) {
+        UL(0x458) = 3;
+        UL(0x468) = 1;
+        UVEC(0x80) = vector(3.0f, 6.0f, 0.0f);
+        vector d = vector(-UF(0x80), -UF(0x84), -UF(0x88)) + vector(0.0f, 0.0f, -3.0f);
+        vector n;
+        MTH_VecNormalize_C(&d, &n);
+        UVEC(0x8c) = n;
+        return;
+    }
+    OBJ* mainA = SCR_MainActorGet_C(0);
+    if (mainA != 0) {
+        OBJ* mdf = OBJ_MDFGet_C(mainA, 0, 0);
+        MDF* cm = (MDF*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetController();
+        void* inp = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)cm))->PC_GetInput();
+        OBJ* snd27 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x16, 0);
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_GetCurrentInputDevice() != 1 &&
+            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IngredientValidateDetected()) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)cm))->PC_LaunchRumble(1.0f, 0.1f);
+            if (snd27 != 0) SND_Play_C((SNK*)snd27, 0x21, (OBJ*)SCR_ObjMe_C(), 0);
+            if (UL(0x454) == 0 && SCR_IsValidTrigger_C(TRIG(0x288))) SCR_CallTrigger_C(TRIG(0x288));
+            vector tA;
+            MTH_VecLocalToGlobal_C(m_obj, &UVEC(0x9c), &tA);
+            vector p28;
+            OBJ_PosGet_C(ARR34, &p28);
+            vector tb = p28 + tA;
+            OBJ_PosSet_C(ARR34, &tb);
+            UL(0x454) = UL(0x454) + 1;
+        }
+        MTH_tt_Matrix44 m = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)cm))->PC_GetWMPOrientation(0);
+        vector banking;
+        MTH_M44BankingGet_C(&m, &banking);
+        vector sight;
+        OBJ_SightGet_C((OBJ*)UP(0x30), &sight);
+        vector bank2;
+        OBJ_BankingGet_C((OBJ*)UP(0x30), &bank2);
+        vector loc;
+        MTH_VecGlobalToLocal_C((OBJ*)UP(0x30), &bank2, &loc);
+        float a8 = SafeLock_GetDeltaBankingZ(cm);
+        if (a8 < UF(0x44)) {
+            a8 = UF(0x44);
+        } else if (a8 > UF(0x48)) {
+            a8 = UF(0x48);
+        }
+        float f31 = a8;
+        a8 = MTH_FloatTrunc_C(f31, UF(0x4c));
+        if (UF(0x450) == a8) {
+            if (MTH_FloatAbs_C(f31 - UF(0x450)) < UF(0xb4)) a8 = UF(0x44c);
+        }
+        a8 = MTH_FloatTrunc_C(a8, UF(0x4c));
+        float pi2 = 1.5707964f;
+        float pi = 3.1415927f;
+        long A = SafeLock_AngleIsIn(UF(0x44c), -pi2, 0.0f);
+        long B = SafeLock_AngleIsIn(UF(0x44c), pi2, pi);
+        long C = SafeLock_AngleIsIn(a8, -pi2, 0.0f);
+        long D = SafeLock_AngleIsIn(a8, pi2, pi);
+        if (UL(0x460) == 0 && UL(0x45c) == 0 && A != 0 && D != 0) {
+            UL(0x45c) = 1;
+        } else if (UL(0x460) == 0 && UL(0x45c) == 0 && B != 0 && C != 0) {
+            UL(0x460) = 1;
+        }
+        if (UL(0x45c) == 1) {
+            float t = UF(0x44c) + UF(0x4c);
+            a8 = t;
+            if (t < UF(0x48)) {
+                a8 = UF(0x48);
+                UL(0x45c) = 0;
+            }
+        } else if (UL(0x460) == 1) {
+            float t = UF(0x44c) - UF(0x4c);
+            a8 = t;
+            if (t > UF(0x44)) {
+                a8 = UF(0x44);
+                UL(0x460) = 0;
+            }
+        }
+        float f5 = UF(0x48) - UF(0x44);
+        float f3 = a8 + UF(0x44);
+        float t2 = (3.1415927f / f5) * f3 - 1.5707964f;
+        float tr = MTH_FloatTrunc_C(t2, UF(0x4c));
+        float sv = MTH_FloatSin_C(tr);
+        vector w;
+        w.z = -sv;
+        float cv = MTH_FloatCos_C(tr);
+        w.x = -cv;
+        vector v1;
+        MTH_VecLocalToGlobal_C(m_obj, &w, &v1);
+        vector v94;
+        v94 = v1;
+        if (UP(0x4) != 0) OBJ_SightSet_C((OBJ*)UP(0x4), &sight, &v94);
+        OBJ* snd30 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x16, 0);
+        float t3 = 0.0f;
+        if (UL(0x45c) != 0 || UL(0x460) != 0 || UL(0x454) >= UL(0x60)) goto A280;
+        t3 = MTH_FloatTrunc_C(UF(0x44) + UF(0x4c) * (float)ARR50, UF(0x4c));
+        if (a8 != UF(0x44c) && a8 != t3) {
+            if (!SafeLock_PosIsIn(a8, ARR50, UL(0x64))) {
+                if (snd30 != 0) SND_Play_C((SNK*)snd30, 0x1e, (OBJ*)SCR_ObjMe_C(), 0);
+                SafeLock_EnableToolTipA(0);
+                goto A120;
+            }
+        }
+        if (a8 == UF(0x44c) || a8 != t3) goto A0BC;
+        if (IL(0x4a4) != 0) {
+            SafeLock_EnableToolTipTiltWiimote(0);
+            SafeLock_EnableToolTipA(1);
+            IF(0x4b4) = 0.0f;
+            IF(0x4b0) = 5.0f;
+        }
+        if (UL(0x448) != 0 && SCR_IsValidTrigger_C(TRIG(0x1a8))) {
+            SCR_CallTrigger_C(TRIG(0x1a8));
+            UL(0x448) = 0;
+        }
+        goto A120;
+A0BC:
+        if (a8 == UF(0x44c)) goto A120;
+        if (!SafeLock_PosIsIn(a8, ARR50, UL(0x64))) goto A120;
+        if (snd30 != 0) SND_Play_C((SNK*)snd30, 0x1e, (OBJ*)SCR_ObjMe_C(), 0);
+        SafeLock_EnableToolTipA(0);
+A120:
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IngredientValidateDetected() && a8 == t3) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)cm))->PC_LaunchRumble(1.0f, 0.1f);
+            if (snd30 != 0) SND_Play_C((SNK*)snd30, 0x21, (OBJ*)SCR_ObjMe_C(), 0);
+            IL(0x4c0) = 1;
+            SafeLock_EnableToolTipA(0);
+            IL(0x4a8) = 0;
+            if (UL(0x454) == 0 && SCR_IsValidTrigger_C(TRIG(0x288))) SCR_CallTrigger_C(TRIG(0x288));
+            vector tp;
+            MTH_VecLocalToGlobal_C(m_obj, &UVEC(0x9c), &tp);
+            vector p10;
+            OBJ_PosGet_C(ARR34, &p10);
+            vector t70 = p10 + tp;
+            OBJ_PosSet_C(ARR34, &t70);
+            UL(0x454) = UL(0x454) + 1;
+            goto A280;
+        }
+A240:
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IngredientValidateDetected() && a8 != t3 && snd30 != 0) {
+            SND_Play_C((SNK*)snd30, 0x20, (OBJ*)SCR_ObjMe_C(), 0);
+        }
+A280:
+        if (a8 == UF(0x44c)) goto A368;
+        if (UF(0x44c) == UF(0x450)) goto A368;
+        UF(0x450) = UF(0x44c);
+        if (IL(0x4ac) != 0) {
+            IF(0x4b0) = IF(0x4b0) + MTH_FloatAbs_C(UF(0x44c) - a8);
+            if (IF(0x4b0) > 5.0f) {
+                IL(0x4c4) = 1;
+                SafeLock_EnableToolTipTiltWiimote(0);
+            }
+            goto A368;
+        }
+        if (IF(0x4b0) < 5.0f && IL(0x4a8) == 0) {
+            if (FULLTUTO()) {
+                SafeLock_EnableToolTipTiltWiimote(1);
+                IF(0x4b4) = 0.0f;
+            }
+        }
+A368:
+        if (IL(0x4ac) == 0) {
+            IF(0x4b4) = IF(0x4b4) + TIME_GetDT_C();
+            if (IF(0x4b4) < 6.0f) {
+                if (IL(0x4d4) == 0) {
+                    IL(0x4d0) = 1;
+                } else {
+                    IL(0x4d4) = 0;
+                }
+                if (!FULLTUTO()) {
+                    if (IL(0x4d0) == 0) goto A408;
+                }
+                SafeLock_EnableToolTipTiltWiimote(1);
+A408:
+                IF(0x4b4) = 0.0f;
+                IF(0x4b0) = 0.0f;
+            }
+        }
+        UF(0x44c) = a8;
+    }
+    if (UL(0x454) >= UL(0x60)) {
+        UL(0x458) = 3;
+        OBJ* m2 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x16, 0);
+        if (m2 != 0) SND_Play_C((SNK*)m2, 0x2b, (OBJ*)SCR_ObjMe_C(), 0);
+    }
+}
+
 // SafeLock_IsPlayerLookingAtMe__17RS2_SafeLock_libsFv
 long RS2_SafeLock_libs::SafeLock_IsPlayerLookingAtMe() {
     SCR2CPP_Context ctx(m_scr);
@@ -434,44 +627,6 @@ void RS2_SafeLock_libs::SafeLock_PlayerIn() {
     }
 }
 
-// SafeLock_UpdateRotation__17RS2_SafeLock_libsFv
-void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
-    SCR2CPP_Context ctx(m_scr);
-    if (UL(0x454) >= UL(0x60)) {
-        UL(0x458) = 3;
-        UL(0x468) = 1;
-        vector t(3.0f, 6.0f, 0.0f);
-        UVEC(0x80) = t;
-        vector b(-UF(0x80), -UF(0x84), -UF(0x88));
-        vector c(0.0f, 0.0f, -3.0f);
-        vector d = b + c;
-        vector n;
-        MTH_VecNormalize_C(&d, &n);
-        UVEC(0x8c) = n;
-        return;
-    }
-    OBJ* mainA = SCR_MainActorGet_C(0);
-    if (mainA == 0) goto A42C;
-    {
-        OBJ* mdf = OBJ_MDFGet_C(mainA, 0, 0);
-        MDF* cm = (MDF*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetController();
-        void* inp = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)cm))->PC_GetInput();
-        OBJ* snd27 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x16, 0);
-        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_GetCurrentInputDevice() != 1) {
-            if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IngredientValidateDetected()) {
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)cm))->PC_LaunchRumble(1.0f, 0.1f);
-                if (snd27 != 0) SND_Play_C(snd27, 0x21, (OBJ*)SCR_ObjMe_C(), 0);
-                if (UL(0x454) == 0) {
-                    if (SCR_IsValidTrigger_C(m_vars ? (char*)m_vars + 0x288 : 0)) SCR_CallTrigger_C((char*)m_vars + 0x288);
-                }
-                vector tA;
-                MTH_VecLocalToGlobal_C((OBJ*)((char*)0 + 0), (MTH_tt_Vector3*)0, (MTH_tt_Vector3*)0);
-            }
-        }
-    }
-A42C:
-    ;
-}
 // SafeLock_NeedToShowToolTipA__17RS2_SafeLock_libsFv
 long RS2_SafeLock_libs::SafeLock_NeedToShowToolTipA() {
     SCR2CPP_Context ctx(m_scr);

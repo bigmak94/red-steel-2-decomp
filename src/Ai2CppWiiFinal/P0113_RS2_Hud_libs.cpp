@@ -142,8 +142,8 @@ static unsigned long hudStatics[4];
 static unsigned long hudStaticK10;
 static unsigned long hudStaticK1C;
 
-#define HUD_L(off) (*(long*)((off) + (char*)m_initVars))
-#define HUD_F(off) (*(float*)((off) + (char*)m_initVars))
+#define HUD_L(off) (*(long*)((char*)m_initVars + (off)))
+#define HUD_F(off) (*(float*)((char*)m_initVars + (off)))
 
 // Hud_ExtraLife_Set__12RS2_Hud_libsFl
 void RS2_Hud_libs::Hud_ExtraLife_Set(long v) {
@@ -344,11 +344,11 @@ void RS2_Hud_libs::Hud_SetTextOnHUD_ON(unsigned short* text, float a, float b, l
     SCR2CPP_Context ctx(m_scr);
     if (HUD_L(0xa1c) < 0x13) {
         HUD_L(0xa20) = d;
-        HUD_F(0x928 + HUD_L(0xa1c) * 4) = b;
-        HUD_F(0x9cc + HUD_L(0xa1c) * 4) = a;
-        HUD_F(0x928 + HUD_L(0xa1c) * 4) = HUD_F(0x928 + HUD_L(0xa1c) * 4) + HUD_F(0x9cc + HUD_L(0xa1c) * 4);
-        HUD_L(0x8d4 + HUD_L(0xa1c) * 4) = c;
-        HUD_L(0x978 + HUD_L(0xa1c) * 4) = (long)text;
+        (*(float*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x928)) = b;
+        (*(float*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x9cc)) = a;
+        (*(float*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x928)) = (*(float*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x928)) + (*(float*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x9cc));
+        (*(long*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x8d4)) = c;
+        (*(long*)((char*)m_initVars + HUD_L(0xa1c) * 4 + 0x978)) = (long)text;
         HUD_L(0xa1c) = HUD_L(0xa1c) + 1;
     }
 }

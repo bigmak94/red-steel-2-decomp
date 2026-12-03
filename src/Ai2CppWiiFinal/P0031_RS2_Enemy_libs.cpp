@@ -655,42 +655,35 @@ void RS2_Enemy_libs::Enemy_ComputeAngle(float& a) {
     }
 }
 
-// NONMATCHING: 99.1% local stack slot order of the x/z axis vectors
+inline float AngleOfV(vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C(&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 void RS2_Enemy_libs::Enemy_GetLookAtAngle(vector v1, vector v2, float& a1, float& a2) {
     SCR2CPP_Context ctx(m_scr);
-    vector z1(0.0f, 0.0f, 1.0f);
-    vector x1(1.0f, 0.0f, 0.0f);
-    float ang1 = MTH_VecAngle_C(&v1, &x1, &z1);
-    vector z2(0.0f, 0.0f, 1.0f);
-    vector x2(1.0f, 0.0f, 0.0f);
-    float ang2 = MTH_VecAngle_C(&v2, &x2, &z2);
+    float ang1 = AngleOfV(v1, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f));
+    float ang2 = AngleOfV(v2, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f));
     a1 = ang1 - ang2;
     a2 = MTH_FloatSin_C(v1.z);
     Enemy_ComputeAngle(a1);
 }
 
+
+inline void RotUpInto(vector& a, vector& out) { vector up(0.0f, 0.0f, 1.0f); MTH_VecRotate_C(&a, -1.57079637f, &up, &out); }
+inline vector NullTmp(vector& a) { vector t; MTH_VecNormalize_C(&a, &t); return t; }
 // Enemy_GetBanking__14RS2_Enemy_libsF6vector
-// NONMATCHING: 99.2% local stack slot order of up/flat
+// NONMATCHING: 99.3% local stack slot order of up/flat
 vector RS2_Enemy_libs::Enemy_GetBanking(vector axis) {
     SCR2CPP_Context ctx(m_scr);
     vector res;
-    {
-        vector up(0.0f, 0.0f, 1.0f);
-        MTH_VecRotate_C(&axis, -1.57079637f, &up, &res);
-    }
+    RotUpInto(axis, res);
     vector flat = res;
     flat.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&flat) == 1) {
-        vector t;
-        MTH_VecNormalize_C(&res, &t);
-        res = t;
+        res = NullTmp(res);
     } else {
-        vector t;
-        MTH_VecNormalize_C(&flat, &t);
-        res = t;
+        res = NullTmp(flat);
     }
     return res;
 }
+
 
 // Enemy_SetAngleToObject__14RS2_Enemy_libsF6object6vectorRfRfffRfl
 // NONMATCHING: 95.6% stack slot order of the vector temporaries
@@ -1036,13 +1029,11 @@ void RS2_Enemy_libs::Enemy_SetMoverTranslation(vector v) {
     m_vars->pos1d8c = v;
 }
 
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 // Enemy_ApplyMoverTranslation__14RS2_Enemy_libsFv
-// NONMATCHING: 99.6% stack slot order of the position temporaries
 void RS2_Enemy_libs::Enemy_ApplyMoverTranslation() {
     SCR2CPP_Context ctx(m_scr);
-    vector cur;
-    OBJ_PosGet_C(m_obj, &cur);
-    vector np = cur + m_vars->pos1d8c;
+    vector np = PosOf(m_obj) + m_vars->pos1d8c;
     OBJ_PosSetCut_C(m_obj, &np);
     m_vars->pos1d8c = vector(0.0f, 0.0f, 0.0f);
 }
@@ -1054,17 +1045,16 @@ void RS2_Enemy_libs::Enemy_SetEnemyGround(float g) {
 }
 
 // Enemy_Move_StaticInit__14RS2_Enemy_libsFv
-// NONMATCHING: 63% register allocation of the lbl_1_bss_100 pointer setup
+#pragma push
+#pragma opt_propagation off
 void RS2_Enemy_libs::Enemy_Move_StaticInit() {
     unsigned long* p = lbl_1_bss_100;
-    unsigned long base = 0x0b300000;
-    unsigned long k = LOA_pt_KeySearchRealAddress(base + 0x3714, 0);
-    p[2] = k;
-    k = LOA_pt_KeySearchRealAddress(base + 0x3712, 0);
-    p[1] = k;
-    k = LOA_pt_KeySearchRealAddress(base + 0x4ece, 0);
-    p[0] = k;
+    p[2] = LOA_pt_KeySearchRealAddress(0x0b303714, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0x0b303712, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0x0b304ece, 0);
 }
+#pragma pop
+
 
 // Enemy_Move_Init__14RS2_Enemy_libsFP3SCR
 long RS2_Enemy_libs::Enemy_Move_Init(SCR* scr) {

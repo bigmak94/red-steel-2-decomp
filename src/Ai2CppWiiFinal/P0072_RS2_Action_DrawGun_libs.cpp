@@ -114,14 +114,12 @@ long RS2_Action_DrawGun_libs::Action_bUpdate() {
     return 1;
 }
 
-// NONMATCHING: 99% first float compare branch sense (bne/beq) differs
 void RS2_Action_DrawGun_libs::Action_NotifyNewAction(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (a != -1) {
         if (*(long*)((char*)m_vars + 0x1c + a * 4) != -1) {
             float v = VF(0x18);
             if (v >= VF(0x4)) {
-            } else {
                 if (a == 0x26) {
                     if (v > 0.8f) {
                         VW(0x10) = a;

@@ -949,8 +949,8 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_GotoState_Death() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_GotoState_Death();
     long i = 0;
-    long o20 = 0;
     long o4 = 0;
+    long o20 = 0;
     while (i < 2) {
         if (WI(m_vars, o20 + 0x2c38) != 0) {
             void* nat = SCR_go_GetNativeObject((SCR*)WI(m_vars, o20 + 0x2c38));
@@ -988,8 +988,8 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_GoalUpdate() {
 void RS2_EnemyEnforcerCommander_libs::Enemy_InitDroneSpawners() {
     SCR2CPP_Context ctx(m_scr);
     long i = 0;
-    long o20 = 0;
     long o4 = 0;
+    long o20 = 0;
     while (i < 2) {
         long obj = WI(m_vars, o4 + 0x2c24);
         if (obj != 0) {

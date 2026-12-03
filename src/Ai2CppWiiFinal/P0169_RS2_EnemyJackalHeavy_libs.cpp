@@ -23,7 +23,7 @@ float TIME_GetDT_C();
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 struct SKL;
-SKL* SKL_ObjGetByChannel_C(void* mdf, long ch);
+SKL* SKL_ObjGetByChannel_C(SKL* mdf, long ch);
 OBJ* MDF_OwnerGet_C(MDF* m);
 long SCR_IsModel_C(SCR* s, unsigned long k);
 long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long a, long b);
@@ -1733,7 +1733,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Protect() {
         vector neg = -v104;
         vector c8(neg.x * 0.4f, neg.y * 0.4f, neg.z * 0.4f);
         e0 = c8;
-        SKL* skel = SKL_ObjGetByChannel_C(mdf, 0xf);
+        SKL* skel = SKL_ObjGetByChannel_C((SKL*)mdf, 0xf);
         float f30;
         switch (*(long*)((char*)m_initVars + 0xB0)) {
         case 1:

@@ -83,12 +83,12 @@ public:
 // NONMATCHING: 98.6% stack slot order of the temp copies in the vAvgInit call and an extra f1 reload
 long RS2_Camera3rd::_tck_Init() {
     long r;
-    MTH_tt_Vector3 p60;
-    MTH_tt_Vector3 p48;
     MTH_tt_Vector3 p3c;
-    MTH_tt_Vector3 p30;
     MTH_tt_Vector3 p24;
+    MTH_tt_Vector3 p48;
     MTH_tt_Vector3 p18;
+    MTH_tt_Vector3 p60;
+    MTH_tt_Vector3 p30;
     if (*(void**)((char*)m_vars + 0x4c) != 0) {
         OBJ_PosGet_C((OBJ*)*(void**)((char*)m_vars + 0x4c), &p48);
         vAvgInit(m_scr, ObjFromPtr(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0xd4), *(vector*)&p48);

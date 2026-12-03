@@ -215,14 +215,14 @@ RS2_WeaponAssaultRifle* RS2_WeaponAssaultRifle::Create(SCR* scr) { return new RS
 void RS2_WeaponAssaultRifle::StaticInit() { RS2_WeaponAssaultRifle_libs::StaticInit(); }
 void RS2_WeaponAssaultRifle::Init(SCR* scr) {}
 float TIME_GetDT_C();
-// NONMATCHING: 95% extra "li r3,2" before the final restgpr and register-allocation differences
+// NONMATCHING: 97% extra "li r3,2" before the final restgpr and register-allocation differences
 void RS2_WeaponAssaultRifle::_WeaponAssaultRifle_Loop() {
     for (long i = 0; i < 10; i++) {
         long off = i * 4;
         float f = *(float*)((char*)m_initVars + off + 0xee0);
         if (f > 0.0f) {
             f -= TIME_GetDT_C();
-            if (f > 0.0f) {
+            if (f <= 0.0f) {
                 *(float*)((char*)m_initVars + off + 0xee0) = -1.0f;
                 *(long*)((char*)m_initVars + off + 0xeb8) = -1;
             } else {

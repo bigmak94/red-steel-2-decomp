@@ -78,7 +78,7 @@ void STR_MaterialSet_C(K3D_material*);
 long DBG_TraceString_C(SCR*, long, char*);
 void CAM_ViewMatrixSet_C(long, OBJ*);
 long WOR_IsLoading_C();
-long WOR_GetLoadingStats_C(ViD_tt_Stock_&);
+long WOR_GetLoadingStats_C(ViD_tt_Stock_* s);
 long STR_Display_W_C(unsigned short* s, MTH_tt_Vector3* v, float f);
 void STR_InsText_W_C(long, long, unsigned short*);
 void STR_InsFloat_C(long, long, float, long);
@@ -175,7 +175,7 @@ long LoadingMonitor::_Loop() {
         long r31 = 1;
         while (r31 != 0) {
             LM_stat stat;
-            r31 = WOR_GetLoadingStats_C(*(ViD_tt_Stock_*)&stat);
+            r31 = WOR_GetLoadingStats_C((ViD_tt_Stock_*)&stat);
             if (r31 == 0) {
                 break;
             }

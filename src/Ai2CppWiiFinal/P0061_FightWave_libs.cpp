@@ -314,7 +314,7 @@ void FightWave_libs::FightWave_CheckPickupCarrier(object o) {
     }
 }
 
-// NONMATCHING: 94.3% register allocation in the group loop (4 bytes short)
+// NONMATCHING: 94.5% register allocation in the group loop (4 bytes short; off-loop store order tried)
 void FightWave_libs::FightWave_InitializeEnemyCount() {
     SCR2CPP_Context ctx(m_scr);
     for (long g = 0; g < FightWave_Group_GetCount(); g++) {
@@ -324,8 +324,8 @@ void FightWave_libs::FightWave_InitializeEnemyCount() {
         *(long*)((char*)m_vars + off + 0x2588) = FightWave_Group_GetKilledEnemyForSpawn(g);
         *(float*)((char*)m_vars + off + 0x258c) = FightWave_Group_GetDelayBeforeSpawn(g);
         for (long j = 0; j < 5; j++) {
-            *(long*)((char*)m_vars + (off + j * 8) + 0x2594) = 0;
             *(long*)((char*)m_vars + off + j * 8 + 0x2590) = 0;
+            *(long*)((char*)m_vars + (off + j * 8) + 0x2594) = 0;
         }
     }
     *(long*)((char*)m_vars + 0x728) = 0;

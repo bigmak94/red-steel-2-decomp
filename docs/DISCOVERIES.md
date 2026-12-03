@@ -311,3 +311,10 @@ Use `grep -n -A30 "::MSGLIB_RegisterMe()" src/Ai2CppWiiFinal/P0225_*.cpp` to see
   Wrap ONLY the tiny helper definitions themselves, never a function that uses inline helpers. (P0340)
 - `MSGLIB_FlagMessageNotFound`: some classes clear the flags with `flags &= (-2 << (i+5))` (clears the low bits
   too), not `~(1 << (i+5))`; check the asm (`slw` of -2 then `and`). (P0382)
+- **`MTH_tt_Matrix44` real layout** (lead-verified via its copy ctor): 12 `float`s, then a `MTH_tt_Vector3`
+  (copied as 3 words), then one `float` (0x3C). Declare
+  `struct MTH_tt_Matrix44 { float m00,m01,m02,m03,m10,m11,m12,m13,m20,m21,m22,m23; MTH_tt_Vector3 t; float m33; MTH_tt_Matrix44() {} };`
+  — with the empty default ctor the implicit copy ctor becomes the out-of-line `__ct__15MTH_tt_Matrix44FRC...`
+  call the original uses, and its body matches P0239. Open: a few functions copy it INLINE (interleaved
+  lfs/stfs + lwz/stw, e.g. InputManager_GetWiiMotionPlusOrientation) - same family as the S_DamageContext
+  inline-copy problem.

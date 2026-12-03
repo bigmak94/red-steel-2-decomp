@@ -62,14 +62,14 @@ long FightCoverPoint_libs::FightCoverPoint_IsCoverPonctual() {
     return ((long*)m_vars)[1];
 }
 
-// NONMATCHING: 91% (r0 vs r3 reload of the handle in the store)
+// volatile read of the handle in the store forces the reload (matches original)
 long FightCoverPoint_libs::FightCoverPoint_Lock(object o) {
     SCR2CPP_Context ctx(m_scr);
     long* v;
     if (*(long*)&o == 0) goto END;
     v = (long*)m_vars;
     if (v[2] != 0) return 0;
-    v[2] = *(long*)&o;
+    v[2] = *(volatile long*)&o;
     return 1;
 END:
     return 0;

@@ -427,9 +427,10 @@ void RS2_QuestManager_libs::QuestManager_Objectives_StartObjective(long id) {
     }
 }
 
-// NONMATCHING: 99.6% register allocation of the vars pointer / temps in the timer block
+// NONMATCHING: 99.7% register allocation of the vars pointer / temps in the timer block
 void RS2_QuestManager_libs::QuestManager_Objectives_Update() {
     SCR2CPP_Context ctx(m_scr);
+    unsigned long s;
     long i = QM_VARS->cursor;
     long id;
     for (; i < QM_VARS->count; i += 5) {
@@ -485,7 +486,6 @@ void RS2_QuestManager_libs::QuestManager_Objectives_Update() {
                     float dt = TIME_GetDT_C();
                     QM_VARS->timer = QM_VARS->timer - 5.0f * dt;
                 } else {
-                    unsigned long s;
                     QuestManager_Default_Objectives_SetVerbose(QM_VARS->verbose, 1);
                     s = QM_VARS->safePlace;
                     if (s <= 4) {

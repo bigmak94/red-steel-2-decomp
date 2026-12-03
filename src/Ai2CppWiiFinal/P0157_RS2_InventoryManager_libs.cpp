@@ -174,17 +174,15 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSynergy(l
     IV(0x80) |= 1 << (a + 0x16);
 }
 
-// NONMATCHING: 89.9% early-return branch layout and mask loop order
+// NONMATCHING: 98.2% this/a/b parameter register allocation (r31/r29/r30 vs r29/r30/r31)
 void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
-    if (lvl > 0 || lvl == -2) {
+    if (lvl > 0 || lvl == -2 || (b == 3 && lvl > -1)) {
         return;
     }
     if (b == 3) {
-        if (lvl <= -1) {
-            InventoryManager_AddSpecialPowerUpgradeSynergy(a);
-        }
+        InventoryManager_AddSpecialPowerUpgradeSynergy(a);
         return;
     }
     unsigned long bit = 1UL << (lvl + b * 2 + a * 6 + 1);
@@ -201,7 +199,7 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, 
     IV(0x7c) |= bit;
 }
 
-// NONMATCHING: 95.0% parameter register allocation
+// NONMATCHING: 98.2% this/b/c parameter register allocation
 void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_GetSpecialPowerUpgradeLvl(a, b / 2);
@@ -222,26 +220,24 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(
     if (c != 0) {
         IV(0x7c) |= bit;
     } else {
-        IV(0x7c) &= ~bit;
+        IV(0x7c) = IV(0x7c) & ~bit;
     }
 }
 
-// NONMATCHING: 89.4% shared fail block layout and out temp
+// NONMATCHING: 89.5% shared fail block layout (lfs f31 / addi r3 order) and out temp
 float RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerValue(long a, long b, long& out) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
     if (lvl == -1) {
         out = -1;
-        return -1.0f;
+        float r = -1.0f;
+        return r;
     }
     long t = *(long*)((char*)m_initVars + a * 4 + 0x64) + lvl + b * 2;
-    if (t > 0x16) {
+    if (t > 0x16 || (a < 4 && t > *(long*)((char*)m_initVars + a * 4 + 0x68))) {
         out = -1;
-        return -1.0f;
-    }
-    if (a < 4 && t > *(long*)((char*)m_initVars + a * 4 + 0x68)) {
-        out = -1;
-        return -1.0f;
+        float r = -1.0f;
+        return r;
     }
     long tmp;
     long v = SCR_DataSetIntGet_C(m_scr, IV(t * 4), "iUpgradeEffect", 0, tmp);
@@ -503,7 +499,6 @@ long RS2_InventoryManager_libs::InventoryManager_CanGetExtraLifeUpgrade(long a) 
     return lvl > a;
 }
 
-// NONMATCHING: 93.8% branch layout of the range check and early return
 void RS2_InventoryManager_libs::InventoryManager_SetExtraLifeUpgrade(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (a == 0) {
@@ -511,7 +506,7 @@ void RS2_InventoryManager_libs::InventoryManager_SetExtraLifeUpgrade(long a, lon
     } else {
         long lvl = InventoryManager_GetExtraLifeUpgradeLvl();
         if ((unsigned long)a > 4 || a < lvl) {
-            goto END;
+            return;
         }
         IV(0x80) &= ~0x380000;
         IV(0x80) += a << 19;
@@ -520,8 +515,6 @@ void RS2_InventoryManager_libs::InventoryManager_SetExtraLifeUpgrade(long a, lon
         RS2_Hud_libs* h = (RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84));
         h->Hud_ExtraLife_Set(a);
     }
-END:
-    ;
 }
 
 // NONMATCHING: 97.1% virtual call slot (0x18) and ObjMe store order before the vbase null check

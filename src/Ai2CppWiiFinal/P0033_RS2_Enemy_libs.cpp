@@ -614,7 +614,6 @@ void RS2_Enemy_libs::Enemy_SetQuadrant(float a, float eps) {
 }
 
 // Enemy_SetNavigationState__14RS2_Enemy_libsFv
-// NONMATCHING: 97.6% branch layout of the 3.5f virtual-call predicate
 void RS2_Enemy_libs::Enemy_SetNavigationState() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long track = SCR_TrackGet_C(2);
@@ -637,11 +636,7 @@ void RS2_Enemy_libs::Enemy_SetNavigationState() {
                FLD_F(m_p78, 0x5e0) < 3.5f) {
         FLD_L(m_p78, 0xa20) = 1;
     } else if (FLD_L(m_p78, 0xa20) == 0) {
-        if (FLD_F(m_p78, 0x5c0) > FLD_F(m_p78, 0xa28)) {
-            FLD_L(m_p78, 0xa20) = 2;
-        } else {
-            FLD_L(m_p78, 0xa20) = 1;
-        }
+        FLD_L(m_p78, 0xa20) = (FLD_F(m_p78, 0x5c0) > FLD_F(m_p78, 0xa28)) ? 2 : 1;
         if (FLD_L(m_p78, 0xa30) == 0) {
             FLD_F(m_p78, 0xa3c) = 1.0f;
         } else if (FLD_L(m_p78, 0xa20) == 1 && FLD_L(m_p78, 0xa34) == 0) {
@@ -650,17 +645,9 @@ void RS2_Enemy_libs::Enemy_SetNavigationState() {
             FLD_F(m_p78, 0xa3c) = 0.6f;
         }
     } else if (FLD_L(m_p78, 0xa20) == 1) {
-        if (FLD_F(m_p78, 0x5c0) > 1.0f + FLD_F(m_p78, 0xa28)) {
-            FLD_L(m_p78, 0xa20) = 2;
-        } else {
-            FLD_L(m_p78, 0xa20) = 1;
-        }
+        FLD_L(m_p78, 0xa20) = (FLD_F(m_p78, 0x5c0) > 1.0f + FLD_F(m_p78, 0xa28)) ? 2 : 1;
     } else {
-        if (FLD_F(m_p78, 0x5c0) < FLD_F(m_p78, 0xa28) - 1.0f) {
-            FLD_L(m_p78, 0xa20) = 1;
-        } else {
-            FLD_L(m_p78, 0xa20) = 2;
-        }
+        FLD_L(m_p78, 0xa20) = (FLD_F(m_p78, 0x5c0) < FLD_F(m_p78, 0xa28) - 1.0f) ? 1 : 2;
     }
     switch (FLD_L(m_p78, 0xa34)) {
     case 1:
@@ -732,7 +719,6 @@ void RS2_Enemy_libs::Enemy_InformFightingInProgress() {
 }
 
 // Enemy_ShouldMoveInWait__14RS2_Enemy_libsFv
-// NONMATCHING: 98.4% shared return block layout for float range check
 long RS2_Enemy_libs::Enemy_ShouldMoveInWait() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD_L(m_p78, 0x1dcc) != 0) {
@@ -751,7 +737,7 @@ long RS2_Enemy_libs::Enemy_ShouldMoveInWait() {
         return 0;
     }
     if (FLD_F(m_p78, 0x5c0) < FLD_F(m_p78, 0xa4c) - FLD_F(m_p78, 0xa50) ||
-        !(FLD_F(m_p78, 0x5c0) <= FLD_F(m_p78, 0xa54) + FLD_F(m_p78, 0xa58))) {
+        FLD_F(m_p78, 0x5c0) > FLD_F(m_p78, 0xa54) + FLD_F(m_p78, 0xa58)) {
         return 1;
     }
     return 0;
@@ -1221,8 +1207,6 @@ void RS2_Enemy_libs::Enemy_OS_UpdateOpeningSystem() {
 }
 
 // Enemy_ChooseDodgeDir__14RS2_Enemy_libsFlll
-// Enemy_ChooseDodgeDir__14RS2_Enemy_libsFlll
-// NONMATCHING: 95.7% loop/this register allocation differs (this in r30 in original)
 long RS2_Enemy_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     long dirs[3];
@@ -1231,7 +1215,7 @@ long RS2_Enemy_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
     dirs[2] = c;
     for (long i = 0; i < 3; i++) {
         long dir = dirs[i];
-        long r = 0;
+        long r;
         switch (dir) {
         case 1: {
             vector h;
@@ -1253,6 +1237,7 @@ long RS2_Enemy_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
             vector s(2.0f * n.x, 2.0f * n.y, 2.0f * n.z);
             r = Enemy_CanDodgeDir(s, 0);
         } break;
+        default: r = 0; break;
         }
         if (r) {
             return dir;

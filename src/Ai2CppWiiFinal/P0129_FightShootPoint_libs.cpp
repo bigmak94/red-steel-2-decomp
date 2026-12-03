@@ -50,16 +50,16 @@ object FightShootPoint_libs::FightShootPoint_GetOwner() {
     return *(object*)&((FightShootPoint_Vars_*)m_vars)->m_owner;
 }
 
-// NONMATCHING: 90% register allocation of the object handle (target reloads it into r0)
+// NONMATCHING: 91% target reloads the object handle from the arg (lwz r0,0(r31)) for the store; ours keeps it in r3
 long FightShootPoint_libs::FightShootPoint_Lock(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
         FightShootPoint_Vars_* v = (FightShootPoint_Vars_*)m_vars;
-        if (v->m_owner == 0) {
-            v->m_owner = o.m_handle;
-            return 1;
+        if (v->m_owner != 0) {
+            return 0;
         }
-        return 0;
+        v->m_owner = o.m_handle;
+        return 1;
     }
     return 0;
 }

@@ -259,8 +259,8 @@ void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosSetDyn_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_FloatCos_C(float a);
-class RS2_FightSituation_libs { public: void FightSituation_InformSpawnedEnemyDeath(object o); void FightSituation_InformLastEnemyIsAlone(); void FightSituation_UpdateHUDCounter(); };
-class RS2_FightWave_libs { public: void FightWave_EnemyGotKilled(long); };
+class FightSituation_libs { public: void FightSituation_InformSpawnedEnemyDeath(object o); void FightSituation_InformLastEnemyIsAlone(); void FightSituation_UpdateHUDCounter(); };
+class FightWave_libs { public: void FightWave_EnemyGotKilled(long); };
 struct ObjFromHandleR : object { ObjFromHandleR(void* h) { m_handle = h; } };
 
 
@@ -1062,15 +1062,15 @@ void RS2_EnemyManager_libs::EnemyManager_EnemyInfo(object o, long mode) {
             *(long*)((char*)m_initVars + 0x978) = 0;
         }
         if (*(void**)((char*)m_initVars + 0x7c0) != 0) {
-            ((RS2_FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformSpawnedEnemyDeath(ObjFromHandleR(o.m_handle));
-            ((RS2_FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformLastEnemyIsAlone();
+            ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformSpawnedEnemyDeath(ObjFromHandleR(o.m_handle));
+            ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformLastEnemyIsAlone();
             object w;
             long g;
             ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetWaveAndGroup(w, g);
             if (w.m_handle != 0) {
-                ((RS2_FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)w.m_handle, 0, 0)))->FightWave_EnemyGotKilled(g);
+                ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)w.m_handle, 0, 0)))->FightWave_EnemyGotKilled(g);
             }
-            ((RS2_FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_UpdateHUDCounter();
+            ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_UpdateHUDCounter();
         }
         EnemyManager_ResetTargetToParry(ObjFromHandleR(o.m_handle));
     }

@@ -392,13 +392,12 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerIdByItem(long
     }
 }
 
-// NONMATCHING: 94.5% stack slot of the Global_IsInChallenge object temp (0x10 vs 0x8)
+// NONMATCHING: 98.0% stack slot of the Global_IsInChallenge object temp and the fx temps (0x10/0xc/0x8 vs 0x8/0xc/0x10)
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbilities() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 5; i++) {
-        object self = *(object*)&m_obj;
         long power = SafePlaceManager_Dojo_GetPowerFromSlot(i + 1);
-        if (!Global_IsInChallenge(m_scr, self)) {
+        if (!Global_IsInChallenge(m_scr, *(object*)&m_obj)) {
             if (*(OBJ**)((char*)m_vars + i * 12 + 0x18) != 0) {
                 if (((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_IsRewardUnlocked(power, 0)) {
                     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);

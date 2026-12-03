@@ -12,7 +12,11 @@ public:
     void* m_vars;   // 0x8
     void* m_initVars;   // 0xC
     void* m_staticVars;   // 0x10
-    char m_pad14[0x14];   // unknown members up to 0x28
+    long m_fnInit14;     // 0x14 result of InputManager_Functions_Init
+    long m_pubInit18;    // 0x18 result of InputManager_Public_Init
+    long m_slashInit1C;  // 0x1C result of InputManager_SlashFunctions_Init
+    long m_ptrInit20;    // 0x20 result of InputManager_PointerFunctions_Init
+    long m_rtcInit24;    // 0x24 result of InputManager_RTCFunctions_Init
     // own part ends at 0x28 (virtual Root starts there in a standalone object)
     RS2_InputManager_libs(SCR* scr);
     static void StaticInit();
@@ -282,6 +286,7 @@ public:
     long InputBase_IsConnectedAndWorking();
     long InputBase_ButtonPressed(long);
     long InputBase_ButtonJustPressed(long);
+    vector InputBase_GetPadPosition(long);
 };
 class RS2_Input_Wiimote_libs : public SCR2CPP_BaseModel {
 public:
@@ -298,6 +303,12 @@ public:
 };
 // m_initVars+0x250 holds the SCR* of the wiimote/base native object
 inline SCR* InitScr(void* iv) { return *(SCR**)((char*)iv + 0x250); }
+
+struct SCR_tt_Signal_ { long w[21]; };   // 0x54 bytes
+SCR_tt_Signal_ SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&));
+#define SIGCALL(sig, name, fn) ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, (char*)name, fn)
+void* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void* SCR_go_GetUniverseInit();
 
 struct PtrStatics { unsigned long k0, k4, k8, kC; };
 static PtrStatics lbl_1_bss_1098;
@@ -392,9 +403,124 @@ long RS2_InputManager_libs::InputManager_CustomSettings_GetWMPMove() {
     return 0;
 }
 
-// InputManager_PointerFunctions_StaticInit__21RS2_InputManager_libsFv
 #pragma push
 #pragma opt_propagation off
+// InputManager_FirstInit__21RS2_InputManager_libsFR13ViD_tt_Stock_
+// NONMATCHING: 98% this-pointer and loop-counter registers are swapped vs original (r29/r30); scoped opt_propagation off pragma
+long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
+    PtrStatics* st = &lbl_1_bss_1098;
+    SCR2CPP_Context ctx(m_scr);
+    void* mdf;
+    mdf = OBJ_MDFGet_C((OBJ*)st->k8, 0, 0);
+    *(void**)((char*)SCR_go_GetUniverseInit() + 0x13e78) = mdf;
+    *(long*)((char*)m_initVars + 0x24c) = *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e70);
+    *(void**)((char*)m_initVars + 0x250) = OBJ_MDFGet_C((OBJ*)st->k4, 0, 0);
+    *(void**)((char*)m_initVars + 0x258) = OBJ_MDFGet_C((OBJ*)st->kC, 0, 0);
+    *(void**)((char*)m_initVars + 0x254) = OBJ_MDFGet_C((OBJ*)st->k0, 0, 0);
+    SCR_tt_Signal_ s00;
+    SCR_tt_Signal_ s01;
+    SCR_tt_Signal_ s02;
+    SCR_tt_Signal_ s03;
+    SCR_tt_Signal_ s04;
+    SCR_tt_Signal_ s05;
+    SCR_tt_Signal_ s06;
+    SCR_tt_Signal_ s07;
+    SCR_tt_Signal_ s08;
+    SCR_tt_Signal_ s09;
+    SCR_tt_Signal_ s10;
+    SCR_tt_Signal_ s11;
+    SCR_tt_Signal_ s12;
+    SCR_tt_Signal_ s13;
+    SCR_tt_Signal_ s14;
+    SCR_tt_Signal_ s15;
+    SCR_tt_Signal_ s16;
+    SCR_tt_Signal_ s17;
+    SCR_tt_Signal_ s18;
+    SCR_tt_Signal_ s19;
+    SCR_tt_Signal_ s20;
+    SCR_tt_Signal_ s21;
+    SCR_tt_Signal_ s22;
+    SCR_tt_Signal_ s23;
+    SCR_tt_Signal_ s24;
+    SCR_tt_Signal_ s25;
+    SCR_tt_Signal_ s26;
+    SCR_tt_Signal_ s27;
+    long off0 = 0;
+    for (long i = 0; i < 12; i++, off0 += 0x54) {
+        SIGCALL(s00, "InputManager_EnterInput_None", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_None);
+        *(SCR_tt_Signal_*)((char*)m_initVars + off0 + 0x1154) = s00;
+    }
+    SIGCALL(s01, "InputManager_EnterInput_SafePlace", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_SafePlace);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x12a4) = s01;
+    SIGCALL(s02, "InputManager_EnterInput_Ingredient", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_Ingredient);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x149c) = s02;
+    SIGCALL(s03, "InputManager_EnterInput_InGameWiideo", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_InGameWiideo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x12f8) = s03;
+    SIGCALL(s04, "InputManager_EnterInput_RollingWiideo", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_RollingWiideo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x134c) = s04;
+    SIGCALL(s05, "InputManager_EnterInput_MenuOut", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_MenuOut);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x13f4) = s05;
+    SIGCALL(s06, "InputManager_EnterInput_SplashScreen", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_SplashScreen);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1448) = s06;
+    SIGCALL(s07, "InputManager_EnterInput_Rodeo", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_Rodeo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x14f0) = s07;
+    SIGCALL(s08, "InputManager_UpdateInput_None", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_None);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1544) = s08;
+    SIGCALL(s09, "InputManager_UpdateInput_Game", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_Game);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1598) = s09;
+    SIGCALL(s10, "InputManager_UpdateInput_Pause", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_Pause);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x15ec) = s10;
+    SIGCALL(s11, "InputManager_UpdateInput_DebugMenu", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_DebugMenu);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1640) = s11;
+    SIGCALL(s12, "InputManager_UpdateInput_SafePlace", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_SafePlace);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1694) = s12;
+    SIGCALL(s13, "InputManager_UpdateInput_Ingredient", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_Ingredient);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x188c) = s13;
+    SIGCALL(s14, "InputManager_UpdateInput_InGameWiideo", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_InGameWiideo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x16e8) = s14;
+    SIGCALL(s15, "InputManager_UpdateInput_RollingWiideo", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_RollingWiideo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x173c) = s15;
+    SIGCALL(s16, "InputManager_UpdateInput_CustomSensibilityMenu", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_CustomSensibilityMenu);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1790) = s16;
+    SIGCALL(s17, "InputManager_UpdateInput_MenuOut", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_MenuOut);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x17e4) = s17;
+    SIGCALL(s18, "InputManager_UpdateInput_SplashScreen", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_SplashScreen);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1838) = s18;
+    SIGCALL(s19, "InputManager_UpdateInput_Rodeo", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_Rodeo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x18e0) = s19;
+    *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1d24) * 4 + 0x1d28) = 1;
+    long off20 = 0;
+    for (long i = 0; i < 12; i++, off20 += 0x54) {
+        SIGCALL(s20, "InputManager_ExitInput_None", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_None);
+        *(SCR_tt_Signal_*)((char*)m_initVars + off20 + 0x1934) = s20;
+    }
+    SIGCALL(s21, "InputManager_ExitInput_SafePlace", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_SafePlace);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1a84) = s21;
+    SIGCALL(s22, "InputManager_ExitInput_Ingredient", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_Ingredient);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1c7c) = s22;
+    SIGCALL(s23, "InputManager_ExitInput_InGameWiideo", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_InGameWiideo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1ad8) = s23;
+    SIGCALL(s24, "InputManager_ExitInput_RollingWiideo", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_RollingWiideo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1b2c) = s24;
+    SIGCALL(s25, "InputManager_ExitInput_MenuOut", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_MenuOut);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1bd4) = s25;
+    SIGCALL(s26, "InputManager_ExitInput_SplashScreen", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_SplashScreen);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1c28) = s26;
+    SIGCALL(s27, "InputManager_ExitInput_Rodeo", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_Rodeo);
+    *(SCR_tt_Signal_*)((char*)m_initVars + 0x1cd0) = s27;
+    *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)SCR_go_GetUniverseInit() + 0x3c);
+    return 0;
+}
+#pragma pop
+
+// TRIGGER_InputManager_FirstInit__21RS2_InputManager_libsFPvR13ViD_tt_Stock_
+long RS2_InputManager_libs::TRIGGER_InputManager_FirstInit(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->InputManager_FirstInit(stk);
+}
+
+#pragma push
+#pragma opt_propagation off
+// InputManager_PointerFunctions_StaticInit__21RS2_InputManager_libsFv
 void RS2_InputManager_libs::InputManager_PointerFunctions_StaticInit() {
     unsigned long* p = (unsigned long*)&lbl_1_bss_1098;
     p[3] = LOA_pt_KeySearchRealAddress(0x08301c44, 0);
@@ -404,9 +530,40 @@ void RS2_InputManager_libs::InputManager_PointerFunctions_StaticInit() {
 }
 #pragma pop
 
+#pragma dont_inline on
 // InputManager_PointerFunctions_Init__21RS2_InputManager_libsFP3SCR
 long RS2_InputManager_libs::InputManager_PointerFunctions_Init(SCR*) {
     return 0;
+}
+#pragma dont_inline off
+
+// TTest_DetectSlash__21RS2_InputManager_libsFR13ViD_tt_Stock_
+long RS2_InputManager_libs::TTest_DetectSlash(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    long a = *(long*)&stk;
+    long b = *((long*)&stk + 1);
+    if (*(long*)((char*)m_initVars + 0x264) == 0) {
+        return 0;
+    }
+    if (b == 1) {
+        if (*(long*)((char*)m_initVars + 0x3a4) != -1) return 0;
+    }
+    if (b == 2) {
+        if (*(long*)((char*)m_initVars + 0x3a4) != 1) return 0;
+    }
+    if (b == 3) {
+        if (*(long*)((char*)m_initVars + 0x3a4) != 2) return 0;
+    }
+    if (b == 4) {
+        if (*(long*)((char*)m_initVars + 0x3a4) != -2) return 0;
+    }
+    if (a == 1) {
+        if (*(long*)((char*)m_initVars + 0x3a4) < 1) return 0;
+    }
+    if (a == 2) {
+        if (*(long*)((char*)m_initVars + 0x3a4) < 2) return 0;
+    }
+    return 1;
 }
 
 // TTest_DetectNunchukMove__21RS2_InputManager_libsFR13ViD_tt_Stock_
@@ -421,31 +578,41 @@ long RS2_InputManager_libs::TTest_DetectNunchukMove(ViD_tt_Stock_&) {
     return 1;
 }
 
-// TRIGGER_InputManager_FirstInit__21RS2_InputManager_libsFPvR13ViD_tt_Stock_
-long RS2_InputManager_libs::TRIGGER_InputManager_FirstInit(void* self, ViD_tt_Stock_& stk) {
-    return ((RS2_InputManager_libs*)self)->InputManager_FirstInit(stk);
+// helper: inline wrapper so the temporary return value gets its own stack slot (see DISCOVERIES)
+inline vector PadPosOf(SCR* s) {
+    return ((RS2_Input_Base_libs*)SCR_go_GetNativeObject(s))->InputBase_GetPadPosition(0);
 }
 
-// TTest_SlashDetected__21RS2_InputManager_libsFR13ViD_tt_Stock_
-long RS2_InputManager_libs::TTest_SlashDetected(ViD_tt_Stock_&) {
+// TTest_DetectStick__21RS2_InputManager_libsFR13ViD_tt_Stock_
+long RS2_InputManager_libs::TTest_DetectStick(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    long v = *(long*)((char*)m_initVars + 0x264);
-    return v;
-}
-
-// TTest_SlashPowerTypeLight__21RS2_InputManager_libsFR13ViD_tt_Stock_
-long RS2_InputManager_libs::TTest_SlashPowerTypeLight(ViD_tt_Stock_&) {
-    SCR2CPP_Context ctx(m_scr);
-    long v = (*(long*)((char*)m_initVars + 0x4d8) == 0);
-    return v;
-}
-
-// InputManager_RTCFunctions_StaticInit__21RS2_InputManager_libsFv
-void RS2_InputManager_libs::InputManager_RTCFunctions_StaticInit() {
-}
-
-// InputManager_RTCFunctions_Init__21RS2_InputManager_libsFP3SCR
-long RS2_InputManager_libs::InputManager_RTCFunctions_Init(SCR*) {
+    long btn = *(long*)&stk;
+    SCR* s = 0;
+    if (InitScr(m_initVars) != 0 && ((RS2_Input_Base_libs*)SCR_go_GetNativeObject(InitScr(m_initVars)))->InputBase_IsConnectedAndWorking()) {
+        s = InitScr(m_initVars);
+    } else if (*(SCR**)((char*)m_initVars + 0x254) != 0 && ((RS2_Input_Base_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x254)))->InputBase_IsConnectedAndWorking()) {
+        return 1;
+    } else if (*(SCR**)((char*)m_initVars + 0x258) != 0 && ((RS2_Input_Base_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x258)))->InputBase_IsConnectedAndWorking()) {
+        return 1;
+    }
+    if (s == 0) {
+        return 0;
+    }
+    vector pad;
+    vector t = PadPosOf(s);
+    pad.x = t.x; pad.y = t.y; pad.z = t.z;
+    if (btn == 0) {
+        if (pad.y > 0.75f) return 1;
+    }
+    if (btn == 1) {
+        if (pad.y < -0.75f) return 1;
+    }
+    if (btn == 2) {
+        if (pad.x < -0.75f) return 1;
+    }
+    if (btn == 3) {
+        if (pad.x > 0.75f) return 1;
+    }
     return 0;
 }
 
@@ -509,6 +676,20 @@ long RS2_InputManager_libs::TTest_DetectButtonJustPressed(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+// TTest_SlashDetected__21RS2_InputManager_libsFR13ViD_tt_Stock_
+long RS2_InputManager_libs::TTest_SlashDetected(ViD_tt_Stock_&) {
+    SCR2CPP_Context ctx(m_scr);
+    long v = *(long*)((char*)m_initVars + 0x264);
+    return v;
+}
+
+// TTest_SlashPowerTypeLight__21RS2_InputManager_libsFR13ViD_tt_Stock_
+long RS2_InputManager_libs::TTest_SlashPowerTypeLight(ViD_tt_Stock_&) {
+    SCR2CPP_Context ctx(m_scr);
+    long v = (*(long*)((char*)m_initVars + 0x4d8) == 0);
+    return v;
+}
+
 // TTest_SlashLightPowerDown__21RS2_InputManager_libsFR13ViD_tt_Stock_
 long RS2_InputManager_libs::TTest_SlashLightPowerDown(ViD_tt_Stock_&) {
     SCR2CPP_Context ctx(m_scr);
@@ -533,3 +714,72 @@ long RS2_InputManager_libs::TTest_SlashLightPowerDown(ViD_tt_Stock_&) {
     }
     return r;
 }
+
+// TRIGGER_TTest_DetectSlash__21RS2_InputManager_libsFPvR13ViD_tt_Stock_
+long RS2_InputManager_libs::TRIGGER_TTest_DetectSlash(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_DetectSlash(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_DetectNunchukMove(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_DetectNunchukMove(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_DetectStick(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_DetectStick(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_DetectButton(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_DetectButton(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_DetectButtonJustPressed(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_DetectButtonJustPressed(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_SlashDetected(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_SlashDetected(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_SlashPowerTypeLight(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_SlashPowerTypeLight(stk);
+}
+long RS2_InputManager_libs::TRIGGER_TTest_SlashLightPowerDown(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_InputManager_libs*)self)->TTest_SlashLightPowerDown(stk);
+}
+
+#pragma dont_inline on
+// InputManager_RTCFunctions_StaticInit__21RS2_InputManager_libsFv
+void RS2_InputManager_libs::InputManager_RTCFunctions_StaticInit() {
+}
+// InputManager_RTCFunctions_Init__21RS2_InputManager_libsFP3SCR
+long RS2_InputManager_libs::InputManager_RTCFunctions_Init(SCR*) {
+    return 0;
+}
+#pragma dont_inline off
+
+// __ct__21RS2_InputManager_libsFP3SCR
+RS2_InputManager_libs::RS2_InputManager_libs(SCR* scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    Init(scr);
+}
+
+// __dt__21RS2_InputManager_libsFv
+RS2_InputManager_libs::~RS2_InputManager_libs() {
+}
+
+// StaticInit__21RS2_InputManager_libsFv
+void RS2_InputManager_libs::StaticInit() {
+    InputManager_Functions_StaticInit();
+    InputManager_Public_StaticInit();
+    InputManager_SlashFunctions_StaticInit();
+    InputManager_PointerFunctions_StaticInit();
+    InputManager_RTCFunctions_StaticInit();
+}
+
+// Init__21RS2_InputManager_libsFP3SCR
+void RS2_InputManager_libs::Init(SCR* scr) {
+    m_fnInit14 = InputManager_Functions_Init(scr);
+    m_pubInit18 = InputManager_Public_Init(scr);
+    m_slashInit1C = InputManager_SlashFunctions_Init(scr);
+    m_ptrInit20 = InputManager_PointerFunctions_Init(scr);
+    m_rtcInit24 = InputManager_RTCFunctions_Init(scr);
+}
+
