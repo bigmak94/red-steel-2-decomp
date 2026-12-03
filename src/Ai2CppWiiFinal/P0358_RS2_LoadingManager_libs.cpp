@@ -31,7 +31,7 @@ public:
     long RS2_LoadingManager_GetLastLoaded();
     long RS2_LoadingManager_GetLoadedAIType(long);
     long RS2_LoadingManager_IsBarksMode();
-    void RS2_LoadingManager_IsLoadingAboutToFinish();
+    long RS2_LoadingManager_IsLoadingAboutToFinish();
     long RS2_LoadingManager_IsLoadingfinished();
     long RS2_LoadingManager_IsRunning();
     void RS2_LoadingManager_LoadGroupNoCB(unsigned long, unsigned long, long);
@@ -56,10 +56,95 @@ public:
     long TTest_IsLoadingFinished(ViD_tt_Stock_&);
 };
 
-// ---- P0358 functions (address order) ----
+// ---- P0358 helpers ----
 
 #define IVL(off) (*(long*)((char*)m_initVars + (off)))
 
+
+
+
+
+
+
+
+
+
+
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+struct MDF;
+long MDF_OwnerGet_C(MDF*);
+void* SCR_go_GetNativeObject(SCR*);
+void WOR_SetLoadingAmbienceFade_C(long);
+void WOR_LoadGroupMask_C(long, long, long, long*, long);
+unsigned long OBJ_KeyGet_C(OBJ*);
+void SCR_CallSignal_C(SCR_tt_Signal_*, ViD_tt_Stock_*);
+class RS2_CheckPointMgr_libs {
+public:
+    void CheckPointMgr_SaveCheckPoint(object, long, long);
+};
+
+
+
+
+
+
+
+
+
+
+
+
+long SCR_ObjMe_C();
+unsigned long SCR_TrackCurGet_C();
+unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
+void WOR_SetLoadingThrottle_C(float);
+void DBG_TraceString_C(SCR*, long, char*);
+static unsigned long lbl_1_bss_D10[3];
+
+
+
+
+
+
+
+
+
+
+
+
+
+struct SCR_tt_Function_;
+static SCR_tt_Function_* lbl_1_bss_D14;
+void SCR_TrackChange_C(long, SCR_tt_Function_*);
+void SCR_CreateSignal(SCR*, char*, long (*)(void*, ViD_tt_Stock_&));
+
+
+
+void WOR_RenderParamWorldChange_C(long);
+
+
+
+static OBJ* lbl_1_bss_D18;
+long OBJ_MDFGet_C(OBJ*, long, long);
+
+
+long Universe_ReloadNeeded(SCR*, object, unsigned long);
+long Global_IsInChallenge(SCR*, object);
+void Global_ResetCheckstock(SCR*, object, long*);
+
+
+static const char sbP0358[] = "[Streaming] All AI are loaded !!\n\0\0\0[Streaming] AI are not loaded !!\n\0\0\0[Streaming] Loading :\0\0\0 ";
+long SCR_IsValidSignal_C(SCR_tt_Signal_*);
+void SCR_ResetStock_C(ViD_tt_Stock_*);
+void DBG_TraceColorSet_C(long);
+void DBG_TraceEOL_C(SCR*, long);
+void Debug_TraceEnemyTypeName(SCR*, object, long, long);
+long Global_GetEnemyMainType(SCR*, object, long);
+
+
+
+// ---- P0358 functions (address order) ----
+// NONMATCHING: 98.9% last register/stack order of the packed-field else branch
 void RS2_LoadingManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (((long*)SCR_go_GetUniverseInit())[0x4f63]) {
@@ -79,7 +164,10 @@ void RS2_LoadingManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     } else {
         data[0] = IVL(0x290);
         data[1] = IVL(0x294);
-        data[2] = ((IVL(0x2a4) << 24) + (IVL(0x29c) << 8)) + ((IVL(0x2a0) << 16) + IVL(0x298));
+        long t3 = IVL(0x2a4) << 24;
+        long t2 = IVL(0x2a0) << 16;
+        long t1 = IVL(0x29c) << 8;
+        data[2] = (t2 + IVL(0x298)) + (t3 + t1);
         data[3] = IVL(0x2c8);
         data[4] = IVL(0x2cc);
     }
@@ -101,6 +189,7 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_RequestSaveAfterfirstLoading(lo
     *(long*)((char*)m_initVars + 0x2b0) = v;
 }
 
+// NONMATCHING: 81.6% signal copy loop lwzu/stwu pattern not reproduced
 void RS2_LoadingManager_libs::RS2_LoadingManager_RegisterMasksSetup(SCR_tt_Signal_ sig, long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (idx < 4) {
@@ -140,4 +229,409 @@ long RS2_LoadingManager_libs::RS2_LoadingManager_GetLoadedAIType(long idx) {
     }
     long r = *(long*)((char*)m_initVars + 0x298 + idx * 4);
     return r;
+}
+
+// NONMATCHING: 91.0% stack frame layout (0xf0 original) and branch order of debug-flag chain
+void RS2_LoadingManager_libs::RS2_LoadingManager_SetupMasks(unsigned long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 200; i++) {
+        ((long*)SCR_go_GetUniverseInit())[0x4e4d + i] = 0;
+    }
+    long st[3];
+    SCR_ResetStock_C((ViD_tt_Stock_*)st);
+    st[0] = a;
+    st[1] = (IVL(0x2a4) << 24) + (IVL(0x29c) << 8) + ((IVL(0x2a0) << 16) + IVL(0x298));
+    st[2] = IVL(0x2c8);
+    if (b == 0) {
+        for (long k = 0; k < 5; k++) {
+            SCR_tt_Signal_* sp = (SCR_tt_Signal_*)((char*)m_initVars + 0xec + k * 0x54);
+            if (SCR_IsValidSignal_C(sp)) {
+                SCR_CallSignal_C(sp, (ViD_tt_Stock_*)st);
+            }
+        }
+    }
+    if (st[2] & 1) {
+        ((long*)SCR_go_GetUniverseInit())[0x4e9d] = 1;
+    }
+    if (st[2] & 2) {
+        ((long*)SCR_go_GetUniverseInit())[0x4e9e] = 1;
+    } else if (st[2] & 4) {
+        ((long*)SCR_go_GetUniverseInit())[0x4e9f] = 1;
+    } else if (st[2] & 8) {
+        ((long*)SCR_go_GetUniverseInit())[0x4ea0] = 1;
+    }
+    if (st[2] & 0x10) {
+        ((long*)SCR_go_GetUniverseInit())[0x4ea1] = 1;
+    } else if (st[2] & 0x20) {
+        ((long*)SCR_go_GetUniverseInit())[0x4ea2] = 1;
+    } else if (st[2] & 0x40) {
+        ((long*)SCR_go_GetUniverseInit())[0x4ea3] = 1;
+    }
+    if (((long*)SCR_go_GetUniverseInit())[0x4f3a] != 0) {
+        ((long*)SCR_go_GetUniverseInit())[0x4f3a] = 0;
+    }
+    IVL(0x2c8) = st[2];
+    ((long*)SCR_go_GetUniverseInit())[0x4e4d + IVL(0x2cc)] = 1;
+    if (st[1] == -1) {
+        DBG_TraceColorSet_C(0xff);
+        DBG_TraceString_C(m_scr, 5, (char*)(sbP0358 + 0x00));
+        DBG_TraceColorSet_C(0);
+        for (long k = 0; k < 0x46; k++) {
+            ((long*)SCR_go_GetUniverseInit())[0x4e4d + k] = 1;
+        }
+    } else if (st[1] == 0) {
+        DBG_TraceString_C(m_scr, 5, (char*)(sbP0358 + 0x24));
+    } else {
+        IVL(0x298) = st[1] & 0xff;
+        IVL(0x29c) = (st[1] & 0xff00) >> 8;
+        IVL(0x2a0) = (st[1] & 0xff0000) >> 16;
+        IVL(0x2a4) = ((unsigned long)st[1] & 0xff000000) >> 24;
+        DBG_TraceString_C(m_scr, 5, (char*)(sbP0358 + 0x48));
+        for (long i = 0; i < 4; i++) {
+            if (*(long*)((char*)m_initVars + 0x298 + i * 4) != 0) {
+                ObjFromHandle o1((long)m_obj);
+                Debug_TraceEnemyTypeName(m_scr, o1, 5, *(long*)((char*)m_initVars + 0x298 + i * 4));
+                DBG_TraceString_C(m_scr, 5, (char*)(sbP0358 + 0x60));
+                ObjFromHandle o2((long)m_obj);
+                long t = Global_GetEnemyMainType(m_scr, o2, *(long*)((char*)m_initVars + 0x298 + i * 4));
+                ((long*)SCR_go_GetUniverseInit())[0x4e4d + t] = 1;
+            }
+        }
+        DBG_TraceEOL_C(m_scr, 5);
+    }
+    ObjFromHandle o3((long)m_obj);
+    long arr[3];
+    Global_ResetCheckstock(m_scr, o3, arr);
+    arr[0] = st[0];
+    arr[1] = st[1];
+    arr[2] = st[2];
+    Actor_CheckpointExchange(arr, 0);
+    OBJ* mo = m_obj;
+    CheckPoint_LIB* cp = (CheckPoint_LIB*)this;
+    cp->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C(mo), arr);
+}
+
+void RS2_LoadingManager_libs::RS2_LoadingManager_StartAsyncLoading(long* p) {
+    SCR2CPP_Context ctx(m_scr);
+    ((long*)SCR_go_GetUniverseInit())[0x4f20] = 0;
+    ((long*)SCR_go_GetUniverseInit())[0x4f1d] = 0;
+    WOR_SetLoadingAmbienceFade_C(IVL(0x64));
+    WOR_LoadGroupMask_C(IVL(0x5c), 1, 0, p, 200);
+}
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_SetInitialGroup(unsigned long a, unsigned long b, long c) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 0;
+    if (IVL(0x290) == 0 || (((long*)SCR_go_GetUniverseInit())[0x4f1d] != 0 && ((long*)SCR_go_GetUniverseInit())[0x4f63] == 0)) {
+        IVL(0x290) = a;
+        r = 1;
+    }
+    ((long*)SCR_go_GetUniverseInit())[0x4f63] = 0;
+    if (IVL(0x294) == 0 || ((long*)SCR_go_GetUniverseInit())[0x4f1d] != 0) {
+        IVL(0x294) = b;
+        if (b != 0) {
+            WOR_RenderParamWorldChange_C(b);
+        }
+    }
+    if (IVL(0x2cc) == 0 || ((long*)SCR_go_GetUniverseInit())[0x4f1d] != 0) {
+        IVL(0x2cc) = c;
+    }
+    return r;
+}
+
+// NONMATCHING: 99.5% stack local/register order of the signal temp
+void RS2_LoadingManager_libs::RS2_LoadingManager_WarnInstigator(SCR_tt_Signal_ sig, long v) {
+    SCR2CPP_Context ctx(m_scr);
+    long loc = v;
+    SCR_CallSignal_C((SCR_tt_Signal_*)&sig, (ViD_tt_Stock_*)&loc);
+}
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_GetLastLoaded() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = IVL(0x5c);
+    return r;
+}
+
+void RS2_LoadingManager_libs::RS2_LoadingManager_EnableAIStreaming(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    IVL(0xe0) = v;
+}
+
+// NONMATCHING: 99.6% register allocation of the trace condition
+void RS2_LoadingManager_libs::RS2_LoadingManager_Flush(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (IVL(0xd4) != 0) {
+        if (SCR_TrackCurGet_C() == lbl_1_bss_D10[0]) {
+            if ((unsigned long)o.m_handle == (unsigned long)IVL(0x4)) {
+                IVL(0xdc) = 1;
+            }
+        }
+    }
+    if (IVL(0xdc) == 0) {
+        if (IVL(0x2a8) != 0) {
+            DBG_TraceString_C(m_scr, 5, "[Loading] LdgMg: flush request rejected !\n");
+        }
+    }
+}
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_ManagerCallback(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)&s == 1) {
+        WOR_SetLoadingThrottle_C(0.003f);
+        ObjFromHandle o(SCR_ObjMe_C());
+        RS2_LoadingManager_Flush(o);
+    }
+    return 0;
+}
+
+// NONMATCHING: 89.5% signal copy loop and stack frame (0x80 vs ours) differ
+void RS2_LoadingManager_libs::RS2_LoadingManager_CancelCurrentLoad(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    if (IVL(0x2a8) != 0) {
+        DBG_TraceString_C(m_scr, 5, "[Loading] LdgMg: switching to cancellation track\n");
+    }
+    *(long*)((char*)m_initVars + 0x2bc) = a;
+    *(long*)((char*)m_initVars + 0x2c0) = b;
+    SCR_tt_Signal_ sig;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "RS2_LoadingManager_ManagerCallback", &RS2_LoadingManager_libs::TRIGGER_RS2_LoadingManager_ManagerCallback);
+    {
+        unsigned long* sp = (unsigned long*)&sig;
+        unsigned long* p = sp - 1;
+        unsigned long* q = (unsigned long*)((char*)m_initVars + 4);
+        for (long i = 0; i < 10; i++) {
+            unsigned long x = p[1];
+            unsigned long y = *(p += 2);
+            q[1] = x;
+            *(q += 2) = y;
+        }
+        q[1] = p[1];
+    }
+    ((long*)SCR_go_GetUniverseInit())[0x4f2f] = 1;
+    SCR_TrackChange_C(0, lbl_1_bss_D14);
+}
+
+// NONMATCHING: 89.3% early-exit block layout and signal copy loop differ
+void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroup(object o, SCR_tt_Signal_ s, unsigned long a, long unused, unsigned long b, long d) {
+    SCR2CPP_Context ctx(m_scr);
+    if (IVL(0xd4) != 0 && IVL(0xe4) == 0) {
+        if (IVL(0x2a8) != 0) {
+            DBG_TraceString_C(m_scr, 5, "[Loading] LdgMg: new request before end of previous request\n");
+        }
+        if ((unsigned long)IVL(0x5c) == a) {
+            RS2_LoadingManager_WarnInstigator(s, 4);
+        }
+    } else {
+        if (IVL(0xd8) != 0) {
+            if (IVL(0x2a8) != 0) {
+                DBG_TraceString_C(m_scr, 5, "[Loading] LdgMg: overwriting pending load request\n");
+            }
+            RS2_LoadingManager_WarnInstigator(*(SCR_tt_Signal_*)((char*)m_initVars + 0x70), 2);
+        }
+        IVL(0x2ac) = IVL(0x2ac) + 1;
+        IVL(0x6c) = (long)o.m_handle;
+        {
+            unsigned long* sp = (unsigned long*)&s;
+            unsigned long* p = sp - 1;
+            unsigned long* q = (unsigned long*)((char*)m_initVars + 0x6c);
+            for (long i = 0; i < 10; i++) {
+                unsigned long x = p[1];
+                unsigned long y = *(p += 2);
+                q[1] = x;
+                *(q += 2) = y;
+            }
+            q[1] = p[1];
+        }
+        IVL(0xc4) = a;
+        if (b != 0) {
+            IVL(0xc8) = b;
+        } else {
+            IVL(0xc8) = IVL(0x294);
+        }
+        IVL(0xcc) = d;
+        IVL(0xd0) = IVL(0x2ac);
+        IVL(0xd8) = 1;
+    }
+}
+
+// NONMATCHING: 82.1% stack slot order of the signal temp vs CreateSignal result
+void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroupNoCB(unsigned long a, unsigned long b, long c) {
+    SCR2CPP_Context ctx(m_scr);
+    SCR_tt_Signal_ sig;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "RS2_LoadingManager_ManagerCallback", &RS2_LoadingManager_libs::TRIGGER_RS2_LoadingManager_ManagerCallback);
+    ObjFromHandle o(SCR_ObjMe_C());
+    RS2_LoadingManager_LoadGroup(o, sig, a, 1, b, c);
+}
+
+void RS2_LoadingManager_libs::RS2_LoadingManager_AnticipateLastLoaded(unsigned long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    IVL(0x290) = a;
+    RS2_LoadingManager_SetupMasks(IVL(0x290), 0);
+}
+
+long RS2_LoadingManager_libs::TExec_LoadGroup(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    long* p = (long*)&s;
+    RS2_LoadingManager_LoadGroupNoCB((unsigned long)p[0], (unsigned long)p[1], p[3]);
+    return 0;
+}
+
+// NONMATCHING: 99.1% branch/merge layout of the busy check
+long RS2_LoadingManager_libs::RS2_LoadingManager_IsLoadingfinished() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 0;
+    long busy = 1;
+    if (IVL(0xd8) == 0) {
+        if (IVL(0xd4) == 0) {
+            busy = 0;
+        }
+    }
+    if (!busy) {
+        if (((long*)SCR_go_GetUniverseInit())[0x4f3c] == -1) {
+            r = 1;
+        }
+    }
+    return r;
+}
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_IsLoadingAboutToFinish() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 1;
+    if (IVL(0xd8) == 0) {
+        if (IVL(0xd4) == 0) {
+            r = 0;
+        }
+    }
+    return r == 0;
+}
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_IsRunning() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = IVL(0xd4);
+    return r;
+}
+
+void RS2_LoadingManager_libs::RS2_LoadingManager_SecureCheckPoint() {
+    SCR2CPP_Context ctx(m_scr);
+    if (((long*)SCR_go_GetUniverseInit())[0x4fa8]) {
+        ObjFromHandle o(MDF_OwnerGet_C((MDF*)((long*)SCR_go_GetUniverseInit())[0x4f9b]));
+        ((RS2_CheckPointMgr_libs*)SCR_go_GetNativeObject((SCR*)((long*)SCR_go_GetUniverseInit())[0x4fa8]))->CheckPointMgr_SaveCheckPoint(o, 0, 3);
+    }
+}
+
+long RS2_LoadingManager_libs::TTest_IsLoadingFinished(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    return RS2_LoadingManager_IsLoadingfinished();
+}
+
+long RS2_LoadingManager_libs::LoadingManager_FirstInit(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    long m = OBJ_MDFGet_C(lbl_1_bss_D18, 0, 0);
+    ((long*)SCR_go_GetUniverseInit())[0x4fa2] = m;
+    ObjFromHandle o(SCR_ObjMe_C());
+    ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(o);
+    return 0;
+}
+
+long RS2_LoadingManager_libs::LoadingManager_LastInit(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    long chk[5];
+    {
+        ObjFromHandle so((long)m_obj);
+        if (Universe_ReloadNeeded(m_scr, so, IVL(0x290))) {
+            WOR_SetLoadingThrottle_C(0.015f);
+            RS2_LoadingManager_LoadGroupNoCB(IVL(0x290), IVL(0x294), 1);
+            if (((long*)SCR_go_GetUniverseInit())[0x4f19] == 0) {
+                ((long*)SCR_go_GetUniverseInit())[0x4f19] = IVL(0x290);
+            }
+            IVL(0x2b8) = 1;
+            if (IVL(0x2b0) != 0) {
+                IVL(0xe8) = 1;
+                IVL(0x2b0) = 0;
+            }
+            ((long*)SCR_go_GetUniverseInit())[0x4f2f] = 0;
+        } else {
+            IVL(0x290) = ((long*)SCR_go_GetUniverseInit())[0x4f17];
+            IVL(0x2c4) = 0;
+            for (long i = 0; i < 4; i++) {
+                if (((long*)SCR_go_GetUniverseInit())[0x4f5f + i] != 0) {
+                    *(long*)((char*)m_initVars + 0x298 + i * 4) = ((long*)SCR_go_GetUniverseInit())[0x4f5f + i];
+                    IVL(0x2c4) = 1;
+                }
+            }
+            IVL(0x2c8) = ((long*)SCR_go_GetUniverseInit())[0x5049];
+            if (IVL(0x2c4) != 0 && IVL(0x2b0) != 0) {
+                IVL(0xe8) = 1;
+                IVL(0x2b0) = 0;
+            }
+            ObjFromHandle c((long)m_obj);
+            if (Global_IsInChallenge(m_scr, c)) {
+                if (((long*)SCR_go_GetUniverseInit())[0x4f1d] != 0) {
+                    IVL(0xe8) = 1;
+                    IVL(0x2b0) = 0;
+                }
+            }
+        }
+    }
+    if (((long*)SCR_go_GetUniverseInit())[0x4f1d] != 0) {
+        ObjFromHandle c2((long)m_obj);
+        Global_ResetCheckstock(m_scr, c2, chk);
+        Actor_CheckpointExchange(chk, 0);
+        OBJ* mo = m_obj;
+        CheckPoint_LIB* cp = (CheckPoint_LIB*)this;
+        cp->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C(mo), chk);
+    }
+    return 0;
+}
+
+// NONMATCHING: 96.7% loop exit and return sequence differ
+long RS2_LoadingManager_libs::LoadingManager_CurrentLevelGet() {
+    SCR2CPP_Context ctx(m_scr);
+    unsigned long key = OBJ_KeyGet_C(m_obj);
+    for (long i = 0; i < ((long*)SCR_go_GetUniverseInit())[0x26e2]; i++) {
+        if (key == (unsigned long)((long*)SCR_go_GetUniverseInit())[0x26e3 + i]) {
+            long r = *(long*)(SCR_go_GetUniverseInit() + 0x9bac + i * 0x18);
+            return r;
+        }
+    }
+    return -1;
+}
+
+long RS2_LoadingManager_libs::TRIGGER_RS2_LoadingManager_ManagerCallback(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_LoadingManager_libs*)self)->RS2_LoadingManager_ManagerCallback(s);
+}
+
+long RS2_LoadingManager_libs::TRIGGER_TExec_LoadGroup(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_LoadingManager_libs*)self)->TExec_LoadGroup(s);
+}
+
+long RS2_LoadingManager_libs::TRIGGER_TTest_IsLoadingFinished(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_LoadingManager_libs*)self)->TTest_IsLoadingFinished(s);
+}
+
+long RS2_LoadingManager_libs::TRIGGER_LoadingManager_FirstInit(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_LoadingManager_libs*)self)->LoadingManager_FirstInit(s);
+}
+
+long RS2_LoadingManager_libs::TRIGGER_LoadingManager_LastInit(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_LoadingManager_libs*)self)->LoadingManager_LastInit(s);
+}
+
+#pragma push
+#pragma opt_propagation off
+void RS2_LoadingManager_libs::RS2_LoadingManager_Functions_StaticInit() {
+    unsigned long* p = lbl_1_bss_D10;
+    p[2] = LOA_pt_KeySearchRealAddress(0x13303ab7, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0x13303a3a, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0x13303a3c, 0);
+}
+#pragma pop
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_Functions_Init(SCR* scr) {
+    return 0;
+}
+
+void RS2_LoadingManager_libs::RS2_LoadingManager_Public_StaticInit() {}
+
+long RS2_LoadingManager_libs::RS2_LoadingManager_Public_Init(SCR* scr) {
+    return 0;
 }

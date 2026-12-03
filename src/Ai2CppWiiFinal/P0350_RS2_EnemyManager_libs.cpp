@@ -255,7 +255,16 @@ public:
     vector PawnPlr_GetAttackSight();
     vector PawnPlr_GetAttackPosition();
     vector PawnPlr_GetAttackAngles();
+    object PawnPlr_GetGeeaManager();
 };
+class Geea_Manager_libs {
+public:
+    long GeeaManager_IsDroneFightingInProgress();
+    long GeeaManager_IsDroneFightingPrioritary();
+    long GeeaManager_IsDroneFightingNotPrioritary();
+    long GeeaManager_IsDroneCurrentFighter();
+};
+void* SCR_go_GetUniverseInit();
 OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void OBJ_ControlRenderSet_C(OBJ* o, long v);
 void MDF_ControlApplySet_C(MDF* m, long v);
@@ -270,7 +279,7 @@ public:
     virtual void v4();
     virtual void v5();
     virtual void v6();
-    virtual void v7();
+    virtual long v7();
     virtual void v8();
     virtual void v9();
     virtual void v10();
@@ -308,8 +317,6 @@ public:
     virtual void v42();
     virtual void v43(object);
     virtual void v44(object);
-
-
     virtual void v45();
     virtual void v46();
     virtual void v47();
@@ -318,6 +325,314 @@ public:
     virtual void v50();
     virtual void v51(long, long);
     virtual void v52();
+    virtual void v53();
+    virtual void v54();
+    virtual void v55();
+    virtual void v56();
+    virtual void v57();
+    virtual void v58();
+    virtual void v59();
+    virtual void v60();
+    virtual void v61();
+    virtual void v62();
+    virtual void v63();
+    virtual void v64();
+    virtual void v65();
+    virtual void v66();
+    virtual void v67();
+    virtual void v68();
+    virtual void v69();
+    virtual void v70();
+    virtual void v71();
+    virtual void v72();
+    virtual void v73();
+    virtual void v74();
+    virtual void v75();
+    virtual void v76();
+    virtual void v77();
+    virtual void v78();
+    virtual void v79();
+    virtual void v80();
+    virtual void v81();
+    virtual void v82();
+    virtual void v83();
+    virtual void v84();
+    virtual void v85();
+    virtual void v86();
+    virtual void v87();
+    virtual void v88();
+    virtual void v89();
+    virtual void v90();
+    virtual void v91();
+    virtual void v92();
+    virtual void v93();
+    virtual void v94();
+    virtual void v95();
+    virtual void v96();
+    virtual void v97();
+    virtual void v98();
+    virtual void v99();
+    virtual void v100();
+    virtual void v101();
+    virtual void v102();
+    virtual void v103();
+    virtual void v104();
+    virtual void v105();
+    virtual void v106();
+    virtual void v107();
+    virtual void v108();
+    virtual void v109();
+    virtual void v110();
+    virtual void v111();
+    virtual void v112();
+    virtual void v113();
+    virtual void v114();
+    virtual void v115();
+    virtual void v116();
+    virtual void v117();
+    virtual void v118();
+    virtual void v119();
+    virtual void v120();
+    virtual void v121();
+    virtual void v122();
+    virtual void v123();
+    virtual void v124();
+    virtual void v125();
+    virtual void v126();
+    virtual void v127();
+    virtual void v128();
+    virtual void v129();
+    virtual void v130();
+    virtual void v131();
+    virtual void v132();
+    virtual void v133();
+    virtual void v134();
+    virtual void v135();
+    virtual void v136();
+    virtual void v137();
+    virtual void v138();
+    virtual void v139();
+    virtual void v140();
+    virtual void v141();
+    virtual void v142();
+    virtual void v143();
+    virtual void v144();
+    virtual void v145();
+    virtual void v146();
+    virtual void v147();
+    virtual void v148();
+    virtual void v149();
+    virtual void v150();
+    virtual void v151();
+    virtual void v152();
+    virtual void v153();
+    virtual void v154();
+    virtual void v155();
+    virtual void v156();
+    virtual void v157();
+    virtual void v158();
+    virtual void v159();
+    virtual void v160();
+    virtual void v161();
+    virtual void v162();
+    virtual void v163();
+    virtual void v164();
+    virtual void v165();
+    virtual void v166();
+    virtual void v167();
+    virtual void v168();
+    virtual void v169();
+    virtual void v170();
+    virtual void v171();
+    virtual void v172();
+    virtual void v173();
+    virtual void v174();
+    virtual void v175();
+    virtual void v176();
+    virtual void v177();
+    virtual void v178();
+    virtual void v179();
+    virtual void v180();
+    virtual void v181();
+    virtual void v182();
+    virtual void v183();
+    virtual void v184();
+    virtual void v185();
+    virtual void v186();
+    virtual void v187();
+    virtual void v188();
+    virtual void v189();
+    virtual void v190();
+    virtual void v191();
+    virtual void v192();
+    virtual void v193();
+    virtual void v194();
+    virtual void v195();
+    virtual void v196();
+    virtual void v197();
+    virtual void v198();
+    virtual void v199();
+    virtual void v200();
+    virtual void v201();
+    virtual void v202();
+    virtual void v203();
+    virtual void v204();
+    virtual void v205();
+    virtual void v206();
+    virtual void v207();
+    virtual void v208();
+    virtual void v209();
+    virtual void v210();
+    virtual void v211();
+    virtual void v212();
+    virtual void v213();
+    virtual void v214();
+    virtual void v215();
+    virtual void v216();
+    virtual void v217();
+    virtual void v218();
+    virtual void v219();
+    virtual void v220();
+    virtual void v221();
+    virtual void v222();
+    virtual void v223();
+    virtual void v224();
+    virtual void v225();
+    virtual void v226();
+    virtual void v227();
+    virtual void v228();
+    virtual void v229();
+    virtual void v230();
+    virtual void v231();
+    virtual void v232();
+    virtual void v233();
+    virtual void v234();
+    virtual void v235();
+    virtual void v236();
+    virtual void v237();
+    virtual void v238();
+    virtual void v239();
+    virtual void v240();
+    virtual void v241();
+    virtual void v242();
+    virtual void v243();
+    virtual void v244();
+    virtual void v245();
+    virtual void v246();
+    virtual void v247();
+    virtual void v248();
+    virtual void v249();
+    virtual void v250();
+    virtual void v251();
+    virtual void v252();
+    virtual void v253();
+    virtual void v254();
+    virtual void v255();
+    virtual void v256();
+    virtual void v257();
+    virtual void v258();
+    virtual void v259();
+    virtual void v260();
+    virtual void v261();
+    virtual void v262();
+    virtual void v263();
+    virtual void v264();
+    virtual void v265();
+    virtual void v266();
+    virtual void v267();
+    virtual void v268();
+    virtual void v269();
+    virtual void v270();
+    virtual void v271();
+    virtual void v272();
+    virtual void v273();
+    virtual void v274();
+    virtual void v275();
+    virtual void v276();
+    virtual void v277();
+    virtual void v278();
+    virtual void v279();
+    virtual void v280();
+    virtual void v281();
+    virtual void v282();
+    virtual void v283();
+    virtual void v284();
+    virtual void v285();
+    virtual void v286();
+    virtual void v287();
+    virtual void v288();
+    virtual void v289();
+    virtual void v290();
+    virtual void v291();
+    virtual void v292();
+    virtual void v293();
+    virtual void v294();
+    virtual void v295();
+    virtual void v296();
+    virtual void v297();
+    virtual void v298();
+    virtual void v299();
+    virtual void v300();
+    virtual void v301();
+    virtual void v302();
+    virtual void v303();
+    virtual void v304();
+    virtual void v305();
+    virtual void v306();
+    virtual void v307(object, long);
+    virtual void v308();
+    virtual void v309(long);
+    virtual void v310();
+    virtual void v311();
+    virtual void v312();
+    virtual void v313();
+    virtual void v314();
+    virtual void v315();
+    virtual void v316();
+    virtual void v317();
+    virtual void v318();
+    virtual void v319();
+    virtual void v320();
+    virtual void v321();
+    virtual void v322();
+    virtual void v323();
+    virtual void v324();
+    virtual void v325();
+    virtual void v326();
+    virtual void v327();
+    virtual void v328();
+    virtual void v329();
+    virtual void v330();
+    virtual void v331();
+    virtual void v332();
+    virtual void v333();
+    virtual float v334();
+    virtual void v335();
+    virtual void v336();
+    virtual void v337();
+    virtual void v338();
+    virtual void v339();
+    virtual void v340();
+    virtual void v341();
+    virtual void v342();
+    virtual void v343();
+    virtual void v344();
+    virtual void v345();
+    virtual void v346();
+    virtual void v347();
+    virtual void v348();
+    virtual void v349();
+    virtual void v350();
+    virtual void v351();
+    virtual void v352();
+    virtual void v353();
+    virtual void v354();
+    virtual void v355();
+    virtual void v356();
+    virtual void v357();
+    virtual void v358();
+    virtual void v359();
+    virtual void v360();
 };
 float TIME_Get_C();
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
@@ -330,16 +645,38 @@ long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 float MTH_VecSqrNorm_C(MTH_tt_Vector3* v);
 float MTH_FloatCos_C(float f);
 float MTH_FloatSin_C(float f);
+class RS2_Enemy_libs {
+public:
+    float Enemy_GetAttackDistance();
+    long Enemy_IsKilled();
+    long Enemy_IsUsedFirstTicket();
+    long Enemy_GetGridTag();
+    void Enemy_OS_NotifyAction(long, float);
+};
+float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+class RS2_PlayerController_libs {
+public:
+    object PC_GetLockedTarget();
+};
+extern unsigned long lbl_1_bss_CC4;
+extern unsigned long lbl_1_bss_CC0;
+long SCR_IsModel_C(SCR* s, unsigned long k);
+long GRID_GetBestGrid_C(MTH_tt_Vector3* v);
+long GRID_CapaGet_C(MTH_tt_Vector3* v);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 
 class FightSituation_libs {
 public:
     SCR* FightSituation_GetSpecialPickUpToActivate();
+    float FightSituation_GetTimeBetweenGuardBreaker();
+    float FightSituation_GetTimeBetweenRush();
 };
 class RS2_PickUp_Weapon_libs {
 public:
     void PickUp_Weapon_WallBlockerAdd(object o);
     void PickUp_Weapon_BossPickUpStart();
 };
+// NONMATCHING: 99.5% register order of the array address arithmetic in the loop
 // EnemyManager_SpecPickUpSetup__21RS2_EnemyManager_libsF6object (256)
 long RS2_EnemyManager_libs::EnemyManager_SpecPickUpSetup(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -365,6 +702,7 @@ long RS2_EnemyManager_libs::EnemyManager_SpecPickUpSetup(object o) {
     return 0;
 }
 
+// NONMATCHING: 99.6% operand order of the address arithmetic and loop register use
 // EnemyManager_StopFighting__21RS2_EnemyManager_libsF6object (292)
 void RS2_EnemyManager_libs::EnemyManager_StopFighting(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -411,6 +749,7 @@ void RS2_EnemyManager_libs::EnemyManager_ResetPlayerSlashSpam() {
         }
     }
 }
+// NONMATCHING: 99.6% register allocation of the loop counter and stack slots
 // EnemyManager_ProcessPlayerStartMeleeAttack__21RS2_EnemyManager_libsFv (376)
 inline vector MeleePosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 void RS2_EnemyManager_libs::EnemyManager_ProcessPlayerStartMeleeAttack() {
@@ -436,6 +775,7 @@ void RS2_EnemyManager_libs::EnemyManager_ProcessPlayerStartMeleeAttack() {
         }
     }
 }
+// NONMATCHING: 99.5% register and stack slot allocation
 // EnemyManager_ProcessPlayerUpdateMeleeAttack__21RS2_EnemyManager_libsFv (444)
 long RS2_EnemyManager_libs::EnemyManager_ProcessPlayerUpdateMeleeAttack() {
     SCR2CPP_Context ctx(m_scr);
@@ -495,18 +835,7 @@ void RS2_EnemyManager_libs::EnemyManager_NotifyPlayerTempo(float f) {
     *(float*)((char*)m_initVars + 0x9a8) = TIME_Get_C();
     *(float*)((char*)m_initVars + 0x9ac) = f;
 }
-// EnemyManager_GetLimitedAngle__21RS2_EnemyManager_libsFf (140)
-float RS2_EnemyManager_libs::EnemyManager_GetLimitedAngle(float a) {
-    SCR2CPP_Context ctx(m_scr);
-    if (a < -3.14159265f) {
-        a += 6.2831853f;
-    } else {
-        if (a > 3.14159265f) {
-            a = a - 6.2831853f;
-        }
-    }
-    return a;
-}
+// NONMATCHING: 99.6% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyInThatDirection__21RS2_EnemyManager_libsF6object6vectorff (372)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInThatDirection(object o, vector dir, float fa, float fb) {
     SCR2CPP_Context ctx(m_scr);
@@ -539,6 +868,7 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInThatDirection(object o, vect
     }
     return 0;
 }
+// NONMATCHING: 99.8% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyInFrontOfMe__21RS2_EnemyManager_libsF6objectff (352)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInFrontOfMe(object o, float fa, float fb) {
     SCR2CPP_Context ctx(m_scr);
@@ -572,6 +902,7 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInFrontOfMe(object o, float fa
     }
     return 0;
 }
+// NONMATCHING: 99.8% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyInMyBack__21RS2_EnemyManager_libsF6objectff (356)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInMyBack(object o, float fa, float fb) {
     SCR2CPP_Context ctx(m_scr);
@@ -605,6 +936,7 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInMyBack(object o, float fa, f
     }
     return 0;
 }
+// NONMATCHING: 99.8% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyBetweenMeAndPlayer__21RS2_EnemyManager_libsF6object (436)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyBetweenMeAndPlayer(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -653,18 +985,626 @@ void RS2_EnemyManager_libs::EnemyManager_InitAttackAngle() {
         *(long*)((char*)m_initVars + i * 4 + 0x870) = 0;
     }
 }
-// EnemyManager_ComputeAttackPosition__21RS2_EnemyManager_libsFff (240)
+// NONMATCHING: 89% the original stores cos to the return slot before the sin call and reloads it
 vector RS2_EnemyManager_libs::EnemyManager_ComputeAttackPosition(float angle, float dist) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
     r.x = MTH_FloatCos_C(angle);
-    r.y = -MTH_FloatSin_C(angle);
-    r.z = 0.0f;
-    r *= dist;
+    float ns = -MTH_FloatSin_C(angle);
+    r.x = r.x * dist;
+    r.y = ns * dist;
+    r.z = 0.0f * dist;
     vector mp;
     OBJ_PosGet_C(SCR_MainActorGet_C(0), &mp);
     r.x = r.x + mp.x;
     r.y = r.y + mp.y;
     r.z = r.z + mp.z;
     return r;
+}
+// NONMATCHING: 97.7% stack slot order of the named vectors
+// EnemyManager_GetAttackPosition__21RS2_EnemyManager_libsF6object (424)
+vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
+    vector out;
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        if (*(void**)((char*)m_initVars + i * 4 + 0x870) == o.m_handle) {
+            if (*(long*)((char*)m_initVars + i * 4 + 0x8a0) == 1) {
+                float dist = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetAttackDistance();
+                vector sight;
+                OBJ_SightGet_C(SCR_MainActorGet_C(0), &sight);
+                vector a(sight.x * dist, sight.y * dist, sight.z * dist);
+                vector mpos;
+                OBJ_PosGet_C(SCR_MainActorGet_C(0), &mpos);
+                vector res(mpos.x + a.x, mpos.y + a.y, mpos.z + a.z);
+                out = res;
+                goto END;
+            }
+            out = EnemyManager_ComputeAttackPosition(*(float*)((char*)m_initVars + i * 4 + 0x888), 3.0f);
+            goto END;
+        }
+    }
+    if (SCR_MainActorGet_C(0) != 0) {
+        vector p;
+        OBJ_PosGet_C(SCR_MainActorGet_C(0), &p);
+        out = p;
+    } else {
+        vector q;
+        OBJ_PosGet_C((OBJ*)o.m_handle, &q);
+        out = q;
+    }
+END:
+    return out;
+}
+// EnemyManager_IsAttackAngleDirect__21RS2_EnemyManager_libsF6object (160)
+long RS2_EnemyManager_libs::EnemyManager_IsAttackAngleDirect(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        if (*(void**)((char*)m_initVars + i * 4 + 0x870) == o.m_handle) {
+            if (*(long*)((char*)m_initVars + i * 4 + 0x8a0) == 1) {
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 1;
+}
+// EnemyManager_GetLimitedAngle__21RS2_EnemyManager_libsFf (140)
+float RS2_EnemyManager_libs::EnemyManager_GetLimitedAngle(float a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (a < -3.14159265f) {
+        a += 6.2831853f;
+    } else {
+        if (a > 3.14159265f) {
+            a = a - 6.2831853f;
+        }
+    }
+    return a;
+}
+static long GAP_TryCand(MTH_tt_Vector3* v, long gridTag) {
+    if (GRID_GetBestGrid_C(v) == 0) {
+        return 0;
+    }
+    if (GRID_CapaGet_C(v) <= 0) {
+        return 1;
+    }
+    if (gridTag == GRID_CapaGet_C(v)) {
+        return 1;
+    }
+    return 0;
+}
+
+// NONMATCHING: 66.4% best-effort translation of a 3.5 KB function; control flow and register use are not exact
+// EnemyManager_GiveAttackPositionToOneEnemy__21RS2_EnemyManager_libsF6object (3528)
+long RS2_EnemyManager_libs::EnemyManager_GiveAttackPositionToOneEnemy(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    unsigned long* st = (unsigned long*)&lbl_1_bss_CC0;
+    if (SCR_MainActorGet_C(0) == 0 || o.m_handle == 0) {
+        return 0;
+    }
+    SCR* mod = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)o.m_handle), st[1]);
+    if (mod == 0) {
+        return 0;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_IsUsedFirstTicket() == 0) {
+        return 1;
+    }
+    long r18 = 0;
+    long r19 = -1;
+    long r20 = 0;
+    long r26 = 0;
+    long r31 = 0;
+    long r30 = 0;
+    long r29 = 0;
+    float f18 = 0.0f;
+    vector mpos;
+    OBJ_PosGet_C(SCR_MainActorGet_C(0), &mpos);
+    vector msight;
+    OBJ_SightGet_C(SCR_MainActorGet_C(0), &msight);
+    vector vz(0.0f, 0.0f, 1.0f);
+    vector vx(1.0f, 0.0f, 0.0f);
+    float ang0 = MTH_VecAngle_C(&msight, &vx, &vz);
+    float f31 = EnemyManager_GetLimitedAngle(ang0);
+    float f30 = EnemyManager_GetLimitedAngle(f31 - 0.45f);
+    float f29 = EnemyManager_GetLimitedAngle(0.45f + f31);
+    long gridTag = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_GetGridTag();
+    float f28 = 0.0f;
+    for (long i = 0; i < 6; i++) {
+        long off = i * 4;
+        void* slot = *(void**)((char*)m_initVars + off + 0x870);
+        if (slot == 0) {
+            if (r19 < 0) {
+                r19 = i;
+            }
+            continue;
+        }
+        SCR* m = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)slot), st[1]);
+        long clear = 0;
+        if (m != 0) {
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(m))->Enemy_IsKilled()) {
+                clear = 1;
+            } else if (((EMVirtDummy*)SCR_go_GetNativeObject(m))->v7()) {
+                clear = 1;
+            }
+        }
+        if (clear) {
+            r19 = i;
+            *(void**)((char*)m_initVars + off + 0x870) = 0;
+            *(float*)((char*)m_initVars + off + 0x888) = f28;
+            *(long*)((char*)m_initVars + off + 0x8a0) = 0;
+            continue;
+        }
+        if (slot == o.m_handle) {
+            r19 = i;
+            r18 = 1;
+            break;
+        }
+        if (*(void**)((char*)m_initVars + 0x968) == slot) {
+            continue;
+        }
+        float d = *(float*)((char*)m_initVars + off + 0x888);
+        float a1 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f31 - d));
+        float a2 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f30 - d));
+        float a3 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f29 - d));
+        if (a1 <= a2 && a1 <= a3) {
+            r31 = 1;
+        } else if (a2 <= a3 && a2 <= 0.45f) {
+            r30 = 1;
+        } else if (a3 <= a2 && a3 <= 0.45f) {
+            r29 = 1;
+        }
+    }
+    vector opos;
+    OBJ_PosGet_C((OBJ*)o.m_handle, &opos);
+    vector dd = opos - mpos;
+    vector nd = dd;
+    vector tmpn;
+    MTH_VecNormalize_C(&nd, &tmpn);
+    nd = tmpn;
+    float ang2 = EnemyManager_GetLimitedAngle(MTH_VecAngle_C(&nd, &vx, &vz));
+    f18 = ang2;
+    f28 = ang2;
+    RS2_Enemy_libs* en = (RS2_Enemy_libs*)SCR_go_GetNativeObject(mod);
+    float f25 = en->Enemy_GetAttackDistance();
+    vector v118 = EnemyManager_ComputeAttackPosition(f30, f25);
+    vector v10c = EnemyManager_ComputeAttackPosition(f29, f25);
+    vector v100 = EnemyManager_ComputeAttackPosition(f31, f25);
+    long idx4 = r19 * 4;
+    *(long*)((char*)m_initVars + idx4 + 0x8a0) = 1;
+    if (SCR_IsModel_C(mod, st[0]) || SCR_IsModel_C(mod, st[4]) || SCR_IsModel_C(mod, st[2])) {
+        if (r18 == 0) {
+            *(void**)((char*)m_initVars + idx4 + 0x870) = o.m_handle;
+            *(float*)((char*)m_initVars + idx4 + 0x888) = f18;
+        }
+        return 1;
+    }
+    r26 = MTH_FloatAbs_C(f31 - f18) < 0.863f;
+    r20 = 0;
+    if (*(void**)((char*)m_initVars + 0x968) != o.m_handle) {
+        r19 = 1;
+    } else {
+        r20 = 1;
+        r19 = (*(long*)((char*)m_initVars + 0x974) != 0);
+    }
+    if (r26 == 0) {
+        float f25b = EnemyManager_GetLimitedAngle(f31 - f18);
+        if (!(MTH_FloatAbs_C(f25b) >= 2.356194f)) {
+            if (f25b >= 0.0f) {
+                f18 = f31 + 2.356194f;
+                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
+                    f18 = f31 - 2.356194f;
+                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
+                        r20 = 1;
+                        r19 = 0;
+                    }
+                } else if (GRID_GetBestGrid_C(&vA) != 0) {
+                    r20 = 1;
+                    r19 = 0;
+                }
+            } else {
+                f18 = f31 - 2.356194f;
+                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
+                    f18 = f31 + 2.356194f;
+                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
+                        r20 = 1;
+                        r19 = 0;
+                    }
+                } else if (GRID_GetBestGrid_C(&vA) != 0) {
+                    r20 = 1;
+                    r19 = 0;
+                }
+            }
+        }
+    }
+    if (r26 != 1 || r20 != 0) {
+        float A = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f31 - f18));
+        float B = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f30 - f18));
+        float C = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f29 - f18));
+        long ord[3];
+        if (A <= B && A <= C) {
+            ord[0] = 31;
+            ord[1] = (B <= C) ? 30 : 29;
+            ord[2] = (B <= C) ? 29 : 30;
+        } else if (B <= A && B <= C) {
+            ord[0] = 30;
+            ord[1] = 31;
+            ord[2] = 29;
+        } else {
+            ord[0] = 29;
+            ord[1] = 31;
+            ord[2] = 30;
+        }
+        for (long k = 0; k < 3; k++) {
+            if (k > 0 && r20 != 0) {
+                break;
+            }
+            long c = ord[k];
+            if (c == 31) {
+                f18 = f31;
+                if (r31 == 0 && GAP_TryCand(&v100, gridTag)) {
+                    r20 = 1;
+                }
+            } else if (c == 30) {
+                f18 = f30;
+                if (r30 == 0 && GAP_TryCand(&v118, gridTag)) {
+                    r20 = 1;
+                }
+            } else {
+                f18 = f29;
+                if (r29 == 0 && GAP_TryCand(&v10c, gridTag)) {
+                    r20 = 1;
+                }
+            }
+        }
+    }
+    if (r26 == 1 && r20 == 0) {
+        float lim = EnemyManager_GetLimitedAngle(f31 - f18);
+        f29 = lim;
+        if (MTH_FloatAbs_C(lim) < 2.356194f) {
+            if (lim >= 0.0f) {
+                f18 = f31 + 2.356194f;
+                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
+                    f18 = f31 - 2.356194f;
+                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
+                        r20 = 1;
+                        r19 = 0;
+                    }
+                } else if (GRID_GetBestGrid_C(&vA) != 0) {
+                    r20 = 1;
+                    r19 = 0;
+                }
+            } else {
+                f18 = f31 - 2.356194f;
+                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
+                    f18 = f31 + 2.356194f;
+                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
+                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
+                        r20 = 1;
+                        r19 = 0;
+                    }
+                } else if (GRID_GetBestGrid_C(&vA) != 0) {
+                    r20 = 1;
+                    r19 = 0;
+                }
+            }
+        }
+    }
+    if (r20 == 0) {
+        ((EMVirtDummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->v360();
+        return 0;
+    }
+    if (r26 == 1) {
+        if (r19 == 0) {
+            *(long*)((char*)m_initVars + idx4 + 0x8a0) = 0;
+        }
+    } else if (r19 == 1) {
+        if (EnemyManager_ComputeAngleBackLimit(f31, f18, f28) == 1) {
+            *(long*)((char*)m_initVars + idx4 + 0x8a0) = 0;
+        }
+    }
+    *(void**)((char*)m_initVars + idx4 + 0x870) = o.m_handle;
+    *(float*)((char*)m_initVars + idx4 + 0x888) = f18;
+    return r20;
+}
+// EnemyManager_RemoveFromAttackPosition__21RS2_EnemyManager_libsF6object (152)
+void RS2_EnemyManager_libs::EnemyManager_RemoveFromAttackPosition(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        if (*(void**)((char*)m_initVars + i * 4 + 0x870) == o.m_handle) {
+            *(float*)((char*)m_initVars + i * 4 + 0x888) = 0.0f;
+            *(void**)((char*)m_initVars + i * 4 + 0x870) = 0;
+            break;
+        }
+    }
+}
+// NONMATCHING: 99.2% load order of the float add
+// EnemyManager_ComputeAngleBackLimit__21RS2_EnemyManager_libsFfRff (304)
+long RS2_EnemyManager_libs::EnemyManager_ComputeAngleBackLimit(float a, float& out, float b) {
+    SCR2CPP_Context ctx(m_scr);
+    float lim = EnemyManager_GetLimitedAngle(a - b);
+    if (MTH_FloatAbs_C(lim) > 1.5707963f) {
+        if (lim > 0.0f) {
+            out = a - 1.5707963f;
+            if (MTH_FloatAbs_C(lim) < 2.0943951f) {
+                out += 0.5235988f;
+            }
+        } else {
+            out = 1.5707963f + a;
+            if (MTH_FloatAbs_C(lim) < 2.0943951f) {
+                out -= 0.5235988f;
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+// EnemyManager_DebugDisplayAttackPosition__21RS2_EnemyManager_libsF6objectfl (56)
+void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAttackPosition(object o, float f, long l) {
+    SCR2CPP_Context ctx(m_scr);
+}
+// NONMATCHING: 67.1% register assignment of this, index and offset in the loop
+// EnemyManager_DebugDisplayAllAttackPosition__21RS2_EnemyManager_libsFv (132)
+void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAllAttackPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    long off = 0;
+    for (long i = 0; i < 6; i++) {
+        object h;
+        h.m_handle = *(void**)((char*)m_initVars + off + 0x870);
+        EnemyManager_DebugDisplayAttackPosition(h, *(float*)((char*)m_initVars + off + 0x888), i);
+        off += 4;
+    }
+}
+// NONMATCHING: 63.0% temp array zeroing, loop register allocation and branch layout
+// EnemyManager_OS_NotifyAction__21RS2_EnemyManager_libsF6objectl (840)
+struct OSTopRec {
+    object o;
+    float d;
+};
+void RS2_EnemyManager_libs::EnemyManager_OS_NotifyAction(object o, long action) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle != 0) {
+        OSTopRec top[3];
+        for (long z = 0; z < 3; z++) {
+            top[z].o.m_handle = 0;
+        }
+        for (long i = 0; i < 6; i++) {
+            void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
+            if (e != 0) {
+                if (e != o.m_handle) {
+                    SCR* mod = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)e), lbl_1_bss_CC4);
+                    ((EMVirtDummy*)SCR_go_GetNativeObject(mod))->v307(ObjFromHandle((long)o.m_handle), action);
+                }
+            }
+        }
+        SCR* mod2 = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)o.m_handle), lbl_1_bss_CC4);
+        if (mod2 != 0) {
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod2))->Enemy_OS_NotifyAction(action, 1.0f);
+            float r = ((EMVirtDummy*)SCR_go_GetNativeObject(mod2))->v334();
+            if (!(r >= 1.0f)) {
+                vector pos;
+                OBJ_PosGet_C((OBJ*)o.m_handle, &pos);
+                for (long i = 0; i < 6; i++) {
+                    void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
+                    if (e != 0) {
+                        if (e != o.m_handle) {
+                            for (long j = 0; j < 3; j++) {
+                                vector ep;
+                                OBJ_PosGet_C((OBJ*)e, &ep);
+                                float d2 = MTH_VecSqrDistance_C(&pos, &ep);
+                                if (top[j].o.m_handle == 0) {
+                                    top[j].o = ObjFromHandle((long)e);
+                                    top[j].d = d2;
+                                    break;
+                                }
+                                if (d2 < top[j].d) {
+                                    for (long k = 2; k > j; k--) {
+                                        top[k].o.m_handle = top[k - 1].o.m_handle;
+                                        top[k].d = top[k - 1].d;
+                                    }
+                                    top[j].o = ObjFromHandle((long)e);
+                                    top[j].d = d2;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                long k0 = 0;
+                float f = 0.3f - 0.1f * (float)k0;
+                if (top[0].o.m_handle != 0) {
+                    SCR* m3 = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), top[0].o, lbl_1_bss_CC4);
+                    if (m3 != 0) {
+                        ((RS2_Enemy_libs*)SCR_go_GetNativeObject(m3))->Enemy_OS_NotifyAction(action, f);
+                    }
+                }
+            }
+        }
+    }
+}
+// EnemyManager_NotifyReflexAttackLaunched__21RS2_EnemyManager_libsFl (96)
+void RS2_EnemyManager_libs::EnemyManager_NotifyReflexAttackLaunched(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)(a - 6) <= 6) {
+        *(long*)((char*)m_initVars + 0x864) = *(long*)((char*)m_initVars + 0x864) + 1;
+    }
+}
+// EnemyManager_NotifyGuardBreakerLaunched__21RS2_EnemyManager_libsFl (220)
+void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerLaunched(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)(a - 1) > 1) {
+        if (a == 4 || a == 8) {
+            *(long*)((char*)m_initVars + 0x86c) = *(long*)((char*)m_initVars + 0x86c) + 1;
+        }
+    } else {
+        *(long*)((char*)m_initVars + 0x868) = *(long*)((char*)m_initVars + 0x868) + 1;
+    }
+    void* h = *(void**)((char*)m_initVars + 0x7c0);
+    if (h != 0) {
+        OBJ* o = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (o != 0) {
+            *(float*)((char*)m_initVars + 0x980) = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)o))->FightSituation_GetTimeBetweenGuardBreaker();
+            return;
+        }
+    }
+    *(float*)((char*)m_initVars + 0x980) = 2.0f;
+}
+// NONMATCHING: 76.4% branch layout of the nested condition
+// EnemyManager_NotifyGuardBreakerWanted__21RS2_EnemyManager_libsF6object (172)
+long RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerWanted(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 0;
+    if (*(long*)((char*)m_initVars + 0x978) == 0) {
+        object t = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_GetLockedTarget();
+        if (t.m_handle == o.m_handle) {
+            *(long*)((char*)m_initVars + 0x978) = 1;
+            *(void**)((char*)m_initVars + 0x97c) = o.m_handle;
+            r = 1;
+        }
+    }
+    return r;
+}
+// NONMATCHING: 99.4% store order
+// EnemyManager_NotifyGuardBreakerImpossible__21RS2_EnemyManager_libsF6object (148)
+void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerImpossible(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x978) != 0) {
+        if (*(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
+            if (*(float*)((char*)m_initVars + 0x980) <= 0.0f) {
+                *(void**)((char*)m_initVars + 0x97c) = 0;
+                *(long*)((char*)m_initVars + 0x978) = 0;
+            }
+        }
+    }
+}
+// EnemyManager_NotifyRushLongWanted__21RS2_EnemyManager_libsF6object (112)
+long RS2_EnemyManager_libs::EnemyManager_NotifyRushLongWanted(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x988) == 0) {
+        *(void**)((char*)m_initVars + 0x988) = o.m_handle;
+        return 1;
+    }
+    return 0;
+}
+// EnemyManager_NotifyRushLongLaunched__21RS2_EnemyManager_libsF6object (172)
+void RS2_EnemyManager_libs::EnemyManager_NotifyRushLongLaunched(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x988) == o.m_handle) {
+        void* h = *(void**)((char*)m_initVars + 0x7c0);
+        if (h != 0) {
+            OBJ* ob = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+            if (ob != 0) {
+                *(float*)((char*)m_initVars + 0x984) = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)ob))->FightSituation_GetTimeBetweenRush();
+                return;
+            }
+        }
+        *(float*)((char*)m_initVars + 0x984) = 2.0f;
+    }
+}
+// EnemyManager_NotifyRushLongImpossible__21RS2_EnemyManager_libsF6object (128)
+void RS2_EnemyManager_libs::EnemyManager_NotifyRushLongImpossible(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x988) == o.m_handle) {
+        if (*(float*)((char*)m_initVars + 0x984) <= 0.0f) {
+            *(void**)((char*)m_initVars + 0x988) = 0;
+        }
+    }
+}
+// EnemyManager_NotifyPlayerPowerAction__21RS2_EnemyManager_libsF6objectl (148)
+void RS2_EnemyManager_libs::EnemyManager_NotifyPlayerPowerAction(object o, long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle != 0) {
+        SCR* mod = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)o.m_handle), lbl_1_bss_CC4);
+        ((EMVirtDummy*)SCR_go_GetNativeObject(mod))->v309(a);
+    }
+}
+// EnemyManager_SetDroneCanAttack__21RS2_EnemyManager_libsFl (76)
+void RS2_EnemyManager_libs::EnemyManager_SetDroneCanAttack(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0xd58) = v;
+}
+// EnemyManager_DroneCanAttack__21RS2_EnemyManager_libsFv (76)
+long RS2_EnemyManager_libs::EnemyManager_DroneCanAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0xd58);
+}
+// EnemyManager_DroneWantAttack__21RS2_EnemyManager_libsFv (148)
+long RS2_EnemyManager_libs::EnemyManager_DroneWantAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    object g = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (g.m_handle != 0) {
+        long rv = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)g.m_handle, 0, 0)))->GeeaManager_IsDroneFightingInProgress();
+        return rv;
+    }
+    return 0;
+}
+// EnemyManager_DroneIsPrioritaryFight__21RS2_EnemyManager_libsFv (148)
+long RS2_EnemyManager_libs::EnemyManager_DroneIsPrioritaryFight() {
+    SCR2CPP_Context ctx(m_scr);
+    object g = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (g.m_handle != 0) {
+        long rv = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)g.m_handle, 0, 0)))->GeeaManager_IsDroneFightingPrioritary();
+        return rv;
+    }
+    return 0;
+}
+// EnemyManager_DroneIsNotPrioritaryFight__21RS2_EnemyManager_libsFv (148)
+long RS2_EnemyManager_libs::EnemyManager_DroneIsNotPrioritaryFight() {
+    SCR2CPP_Context ctx(m_scr);
+    object g = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (g.m_handle != 0) {
+        long rv = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)g.m_handle, 0, 0)))->GeeaManager_IsDroneFightingNotPrioritary();
+        return rv;
+    }
+    return 0;
+}
+// EnemyManager_IsDroneCurrentFighter__21RS2_EnemyManager_libsFv (148)
+long RS2_EnemyManager_libs::EnemyManager_IsDroneCurrentFighter() {
+    SCR2CPP_Context ctx(m_scr);
+    object g = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (g.m_handle != 0) {
+        long rv = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)g.m_handle, 0, 0)))->GeeaManager_IsDroneCurrentFighter();
+        return rv;
+    }
+    return 0;
+}
+// EnemyManager_ShouldLetAttackDrone__21RS2_EnemyManager_libsFv (108)
+long RS2_EnemyManager_libs::EnemyManager_ShouldLetAttackDrone() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 0;
+    if (EnemyManager_DroneWantAttack()) {
+        if (EnemyManager_DroneIsPrioritaryFight()) {
+            r = 1;
+        }
+    }
+    return r;
+}
+// NONMATCHING: 99.7% branch layout
+// EnemyManager_NPCCanAttack__21RS2_EnemyManager_libsFv (148)
+long RS2_EnemyManager_libs::EnemyManager_NPCCanAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    if (!EnemyManager_DroneWantAttack()) {
+        return 1;
+    }
+    if (!EnemyManager_IsDroneCurrentFighter()) {
+        if (EnemyManager_DroneIsPrioritaryFight() == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+// EnemyManager_NotifyPlayerLoseKatana__21RS2_EnemyManager_libsFv (76)
+void RS2_EnemyManager_libs::EnemyManager_NotifyPlayerLoseKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0xc04) = 1;
+}
+// EnemyManager_NotifyPlayerGotBackKatana__21RS2_EnemyManager_libsFv (76)
+void RS2_EnemyManager_libs::EnemyManager_NotifyPlayerGotBackKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0xc04) = 0;
 }

@@ -1,7 +1,54 @@
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
-struct MTH_tt_Matrix44 { float m[16]; MTH_tt_Matrix44() {} MTH_tt_Matrix44(const MTH_tt_Matrix44&); };
+struct MTH_tt_Matrix44 { float m[16]; MTH_tt_Matrix44() {} MTH_tt_Matrix44(const MTH_tt_Matrix44&); MTH_tt_Matrix44& operator=(const MTH_tt_Matrix44&); };
 struct sHitInfo;
+void* SCR_go_GetNativeObject(SCR* scr);
+OBJ* OBJ_MDFGet_C(OBJ* obj, long a, long b);
+void OBJ_PosGet_C(OBJ* obj, MTH_tt_Vector3* v);
+void MTH_M44SetIdentity_C(MTH_tt_Matrix44* m);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* r);
+void MTH_M44FromRotation_C(MTH_tt_Vector3* axis, float angle, MTH_tt_Matrix44* m);
+void MTH_M44PositionGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44BankingSet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44SightSet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
+float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* src, MTH_tt_Vector3* dst);
+long MTH_FloatNullEpsilon_C(float f);
+void MTH_VecSetNorm_C(MTH_tt_Vector3* v, float n);
+void MTH_M44PositionSet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void MTH_M44Mul_C(MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, MTH_tt_Matrix44* r);
+void MTH_M44FromEulerAngles_C(MTH_tt_Vector3* v, MTH_tt_Matrix44* m);
+void MTH_M44TargetGeneral_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Matrix44* m);
+void Debug_Assert(SCR* scr, object o, long cond, char* msg);
+void MTH_M44SightGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
+void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
+extern void* lbl_1_bss_D38;
+void* SCR_go_GetUniverseInit();
+long SCR_ObjMe_C();
+void* SKL_ObjGetByChannel_C(SKL* s, long ch);
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+float MTH_VecSqrNorm_C(MTH_tt_Vector3* v);
+long MTH_VecNull_C(MTH_tt_Vector3* v);
+float MTH_VecAbsAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+class Geea_Manager_libs {
+public:
+    long GeeaManager_GetEnemyActiveCount();
+    object GeeaManager_GetEnemyActive(long i);
+};
+class RS2_EnemyManager_libs {
+public:
+    long EnemyManager_GetEnemyActiveCount();
+    object EnemyManager_GetEnemyActive(long i);
+};
+class Geea_Spawner_libs {
+public:
+    object GEEA_Spawner_GetFloorReference();
+    long GEEA_Spawner_UseMultiZDE();
+    float GEEA_Spawner_HeightBall();
+};
 struct MDF;
 struct MTH_tt_Curve;
 struct Root;
@@ -275,7 +322,7 @@ public:
     object GEEA_Mover_Functions_GetHeadBone();
     object GEEA_Mover_Functions_GetLockedOrPrelocked();
     object GEEA_Mover_Functions_GetMagicObject();
-    float GEEA_Mover_Functions_GetModifierPosition();
+    vector GEEA_Mover_Functions_GetModifierPosition();
     void GEEA_Mover_Functions_GetModifierRotation();
     float GEEA_Mover_Functions_GetPercentOfBlendRotation(float, MTH_tt_Matrix44);
     float GEEA_Mover_Functions_GetPlayerFrontPosWithRotWithoutZ(MTH_tt_Matrix44, float);
@@ -397,7 +444,7 @@ public:
     long GEEA_Mover_Functions_LastAttackIsStrong();
     long GEEA_Mover_Functions_LastAttackIsVertical();
     long GEEA_Mover_Functions_LastAttackMatchWithMe();
-    void GEEA_Mover_Functions_MatrixToDir(vector);
+    MTH_tt_Matrix44 GEEA_Mover_Functions_MatrixToDir(vector);
     float GEEA_Mover_Functions_MaxRayCastTest();
     float GEEA_Mover_Functions_MaxTestableTime();
     float GEEA_Mover_Functions_MinTestableTime();
@@ -520,7 +567,7 @@ public:
     float GEEA_Mover_GetCoeffDeplacementFromHit(long);
     float GEEA_Mover_GetCoeffTimeFromHit(long);
     float GEEA_Mover_GetDeplacementFromHit(long, vector);
-    vector GEEA_Mover_GetDirBestCandidateRadius(vector, vector, float, float, float, float);
+    object GEEA_Mover_GetDirBestCandidateRadius(vector, vector, float, float, float, float);
     object GEEA_Mover_GetDirBestCandidate(vector, vector, float, float, float);
     long GEEA_Mover_GetDirFromUpOfDirection(long);
     vector GEEA_Mover_GetDirToCandidateRadius(vector, vector, float, object);
@@ -533,7 +580,7 @@ public:
     vector GEEA_Mover_GetNewRoundPosition();
     vector GEEA_Mover_GetParamPositionAtFloor(vector);
     vector GEEA_Mover_GetPositionAtFloor();
-    MTH_tt_Matrix44 GEEA_Mover_GetPositionByRotationFromUp(float, vector);
+    vector GEEA_Mover_GetPositionByRotationFromUp(float, vector);
     vector GEEA_Mover_GetRealPositionAtFloor();
     long GEEA_Mover_GetSpawnerMdf();
     object GEEA_Mover_GetSpawner();
@@ -611,4 +658,434 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_StaticInit() {}
 long GEEA_Mover_libs::GEEA_Mover_Functions_Init(SCR* scr) { return 0; }
 void GEEA_Mover_libs::GEEA_Mover_Public_StaticInit() {}
 long GEEA_Mover_libs::GEEA_Mover_Public_Init(SCR* scr) { return 0; }
-// @@END@@
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetSpawnerPosition() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector r;
+    if (*(OBJ**)((char*)m_initVars + 0x5e0)) {
+        OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x5e0), &r);
+        SCR2CPP_PopContext(ctx);
+    } else {
+        r.x = 0.0f;
+        r.y = 0.0f;
+        r.z = 0.0f;
+        SCR2CPP_PopContext(ctx);
+    }
+    return r;
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetSpawnerFloorReference() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(OBJ**)((char*)m_initVars + 0x5e0)) {
+        object t = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x5e0), 0, 0)))->GEEA_Spawner_GetFloorReference();
+        if (t.m_handle == 0) {
+            return *(object*)((char*)m_initVars + 0x5e0);
+        }
+        return t;
+    }
+    object z;
+    z.m_handle = 0;
+    return z;
+}
+float GEEA_Mover_libs::GEEA_Mover_Functions_GetFloorHeight() {
+    SCR2CPP_Context ctx(m_scr);
+    object o = GEEA_Mover_Functions_GetSpawnerFloorReference();
+    if (o.m_handle == 0) {
+        vector w;
+        OBJ_PosGet_C(m_obj, &w);
+        return w.z;
+    }
+    vector v;
+    OBJ_PosGet_C((OBJ*)o.m_handle, &v);
+    return v.z;
+}
+float GEEA_Mover_libs::GEEA_Mover_Functions_GetFocusHeight() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(OBJ**)((char*)m_initVars + 0x5e0)) {
+        return ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x5e0), 0, 0)))->GEEA_Spawner_HeightBall();
+    }
+    return 0.0f;
+}
+float GEEA_Mover_libs::GEEA_Mover_Functions_GetTargetHeight() {
+    SCR2CPP_Context ctx(m_scr);
+    float f = GEEA_Mover_Functions_GetFocusHeight();
+    vector p = GEEA_Mover_Functions_GetSpawnerPosition();
+    return p.z + f;
+}
+long GEEA_Mover_libs::GEEA_Mover_Functions_UseMultiZDE() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(SCR**)((char*)m_initVars + 0x5e4)) {
+        return ((Geea_Spawner_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x5e4)))->GEEA_Spawner_UseMultiZDE();
+    }
+    return 0;
+}
+void GEEA_Mover_libs::GEEA_Mover_Functions_Spawner_Info_StaticInit() {}
+long GEEA_Mover_libs::GEEA_Mover_Functions_Spawner_Info_Init(SCR* scr) { return 0; }
+float GEEA_Mover_libs::GEEA_Mover_Functions_ReplaceInRadianDefinition(float a) {
+    SCR2CPP_Context ctx(m_scr);
+    float x = a;
+    while (x >= 3.14159265f) {
+        x -= 6.28318548f;
+    }
+    while (x < -3.14159265f) {
+        x += 6.28318548f;
+    }
+    return x;
+}
+// NONMATCHING: 94% copy-out register order of the by-value vector
+vector GEEA_Mover_libs::GEEA_Mover_Functions_ReplaceVectorInRadianDefinition(vector v) {
+    SCR2CPP_Context ctx(m_scr);
+    v.x = GEEA_Mover_Functions_ReplaceInRadianDefinition(v.x);
+    v.y = GEEA_Mover_Functions_ReplaceInRadianDefinition(v.y);
+    v.z = GEEA_Mover_Functions_ReplaceInRadianDefinition(v.z);
+    return v;
+}
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetVectorRotation(MTH_tt_Matrix44 m) {
+    SCR2CPP_Context ctx(m_scr);
+    vector r;
+    MTH_M44SightGet_C(&m, &r);
+    return r;
+}
+MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_GetUnitVectorRotation(MTH_tt_Matrix44 m) {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_tt_Matrix44 r;
+    Debug_Assert(m_scr, *(object*)&m_obj, 0, "DEPRECATED!");
+    MTH_M44SetIdentity_C(&r);
+    vector p(1.0f, 1.0f, 1.0f);
+    MTH_M44PositionSet_C(&r, &p);
+    MTH_tt_Matrix44 t;
+    MTH_M44Mul_C(&r, &m, &t);
+    r = t;
+    return r;
+}
+MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_GetUnitVectorRotationWithEuler(MTH_tt_Matrix44 m, vector e) {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_tt_Matrix44 r;
+    Debug_Assert(m_scr, *(object*)&m_obj, 0, "DEPRECATED!");
+    MTH_M44SetIdentity_C(&r);
+    vector p(1.0f, 1.0f, 1.0f);
+    MTH_M44PositionSet_C(&r, &p);
+    MTH_tt_Matrix44 b;
+    MTH_tt_Matrix44 a;
+    MTH_M44FromEulerAngles_C(&e, &a);
+    MTH_M44Mul_C(&r, &a, &b);
+    r = b;
+    MTH_tt_Matrix44 c;
+    MTH_M44Mul_C(&r, &m, &c);
+    r = c;
+    return r;
+}
+MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_SetMatrixToDir(MTH_tt_Matrix44 m, vector dir) {
+    SCR2CPP_Context ctx(m_scr);
+    vector up(0.0f, 0.0f, 1.0f);
+    MTH_tt_Matrix44 t;
+    MTH_M44TargetGeneral_C(&dir, &up, &t);
+    m = t;
+    return m;
+}
+MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_SetMatrixToUp(MTH_tt_Matrix44 m, vector up) {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_M44BankingSet_C(&m, &up);
+    return m;
+}
+MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_MatrixToDir(vector dir) {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_tt_Matrix44 r;
+    MTH_M44SetIdentity_C(&r);
+    MTH_M44SightSet_C(&r, &dir);
+    return r;
+}
+vector GEEA_Mover_libs::GEEA_Mover_Functions_ClampVectorSize(vector v, float maxLen) {
+    SCR2CPP_Context ctx(m_scr);
+    float n = MTH_VecNorm_C(&v);
+    if (!MTH_FloatNullEpsilon_C(n)) {
+        if (n > maxLen) {
+            MTH_VecSetNorm_C(&v, maxLen);
+        }
+    }
+    return v;
+}
+// NONMATCHING: 99% stack slot order of the normalized-offset temporaries
+vector GEEA_Mover_libs::GEEA_Mover_Functions_ClampVector(vector a, vector b, float limit) {
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_VecDistance_C(&b, &a) > limit) {
+        vector d = b - a;
+        vector n;
+        MTH_VecNormalize_C(&d, &n);
+        vector s = n * limit;
+        return a + s;
+    }
+    return b;
+}
+long GEEA_Mover_libs::GEEA_Mover_Functions_ComputeQuadrant(vector v) {
+    SCR2CPP_Context ctx(m_scr);
+    long q = 0;
+    v.z = 0.0f;
+    if (!MTH_VecNullEpsilon_C(&v)) {
+        vector t;
+        MTH_VecNormalize_C(&v, &t);
+        v = t;
+    }
+    if (v.y > 0.707000017f) {
+        if (v.x > 0.0f) {
+            q = 1;
+        } else {
+            q = 8;
+        }
+    } else if (v.y < -0.707000017f) {
+        if (v.x > 0.0f) {
+            q = 4;
+        } else {
+            q = 5;
+        }
+    } else if (v.x > 0.707000017f) {
+        if (v.y > 0.0f) {
+            q = 2;
+        } else {
+            q = 3;
+        }
+    } else if (v.x < -0.707000017f) {
+        if (v.y > 0.0f) {
+            q = 7;
+        } else {
+            q = 6;
+        }
+    }
+    return q;
+}
+vector GEEA_Mover_libs::GEEA_Mover_GetPositionByRotationFromUp(float angle, vector up) {
+    SCR2CPP_Context ctx(m_scr);
+    vector p(0.0f, 0.0f, 1.0f);
+    MTH_tt_Matrix44 rot;
+    MTH_M44FromRotation_C(&up, angle, &rot);
+    MTH_tt_Matrix44 m;
+    MTH_M44SetIdentity_C(&m);
+    MTH_M44PositionSet_C(&m, &p);
+    MTH_tt_Matrix44 t;
+    MTH_M44Mul_C(&m, &rot, &t);
+    m = t;
+    vector r;
+    MTH_M44PositionGet_C(&m, &r);
+    return r;
+}
+long GEEA_Mover_libs::GEEA_Mover_GetDirFromUpOfDirection(long dir) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (dir) {
+    case 0x4: return 0;
+    case 0x80: return 1;
+    case 0x2: return 2;
+    case 0x20: return 3;
+    case 0x8: return 4;
+    case 0x10: return 5;
+    case 0x1: return 6;
+    case 0x40: return 7;
+    }
+    return -1;
+}
+float GEEA_Mover_libs::GEEA_Mover_GetAngleFromUpOfDirection(long dir) {
+    SCR2CPP_Context ctx(m_scr);
+    return 0.785398185f * (float)GEEA_Mover_GetDirFromUpOfDirection(dir);
+}
+long GEEA_Mover_libs::GEEA_Mover_IsSameSens(vector a, vector b) {
+    SCR2CPP_Context ctx(m_scr);
+    return MTH_VecDotProduct_C(&a, &b) > 0.0f;
+}
+long GEEA_Mover_libs::GEEA_Mover_IsColinear(vector a, vector b) {
+    SCR2CPP_Context ctx(m_scr);
+    vector c;
+    MTH_VecCrossProduct_C(&a, &b, &c);
+    return MTH_VecNullEpsilon_C(&c);
+}
+// NONMATCHING: 92% handle load order in the two enemy loops, frame size
+object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidate(vector origin, vector dir, float maxSqDist, float bestAngle, float minSqDist) {
+    SCR2CPP_Context ctx(m_scr);
+    object best;
+    long n = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_D38, 0, 0)))->GeeaManager_GetEnemyActiveCount();
+    for (long i = 0; i < n; i++) {
+        void* h1 = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_D38, 0, 0)))->GeeaManager_GetEnemyActive(i).m_handle;
+        if (h1 != (void*)SCR_ObjMe_C()) {
+            vector t;
+            OBJ_PosGet_C((OBJ*)h1, &t);
+            vector pos;
+            pos = t;
+            vector d;
+            d = pos - origin;
+            if (!(MTH_VecSqrNorm_C(&d) > maxSqDist)) {
+                float ang = MTH_VecAbsAngle_C(&dir, &d);
+                if (!(ang > bestAngle)) {
+                    bestAngle = ang;
+                    best.m_handle = h1;
+                }
+            }
+        }
+    }
+    n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
+    for (long i = 0; i < n; i++) {
+        void* h2 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i).m_handle;
+        if (h2 != (void*)SCR_ObjMe_C()) {
+            vector t;
+            OBJ_PosGet_C((OBJ*)h2, &t);
+            vector pos;
+            pos = t;
+            vector d;
+            d = pos - origin;
+            if (!(MTH_VecSqrNorm_C(&d) > maxSqDist)) {
+                if (!(MTH_VecSqrNorm_C(&d) < minSqDist)) {
+                    float ang = MTH_VecAbsAngle_C(&dir, &d);
+                    if (!(ang > bestAngle)) {
+                        bestAngle = ang;
+                        best.m_handle = h2;
+                    }
+                }
+            }
+        }
+    }
+    return best;
+}
+// NONMATCHING: 70% f3/f4 parameter register order and temp stack layout
+object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidateRadius(vector origin, vector dir, float radius, float bestAngle, float f3, float f4) {
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_VecNull_C(&dir)) {
+        object r;
+        return r;
+    }
+    vector n;
+    MTH_VecNormalize_C(&dir, &n);
+    vector s(n.x * f3, n.y * f3, n.z * f3);
+    float a = 2.0f * f3 + radius;
+    float b = f3 + f4;
+    return GEEA_Mover_GetDirBestCandidate(origin - s, dir, a * a, bestAngle, b * b);
+}
+// NONMATCHING: 99% stack slot order of the vector temporaries
+vector GEEA_Mover_libs::GEEA_Mover_GetDirToCandidateRadius(vector origin, vector dir, float radius, object obj) {
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_VecNull_C(&dir)) {
+        return vector(0.0f, 0.0f, 0.0f);
+    }
+    vector pos;
+    OBJ_PosGet_C((OBJ*)obj.m_handle, &pos);
+    vector off = pos - origin;
+    vector n;
+    MTH_VecNormalize_C(&dir, &n);
+    float dp = MTH_VecDotProduct_C(&n, &off);
+    vector w = (origin + n * dp) - pos;
+    float len = MTH_VecNorm_C(&w);
+    if (len < radius) {
+        return dir;
+    }
+    return (pos + w * (radius / len)) - origin;
+}
+void GEEA_Mover_libs::GEEA_Mover_Functions_Helper_StaticInit() {
+    lbl_1_bss_D38 = LOA_pt_KeySearchRealAddress(0xa9300199, 0);
+}
+long GEEA_Mover_libs::GEEA_Mover_Functions_Helper_Init(SCR* scr) { return 0; }
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetBoneWithID(long id) {
+    SCR2CPP_Context ctx(m_scr);
+    void* mdf = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
+    if (mdf != 0) {
+        return ObjFromHandle((long)SKL_ObjGetByChannel_C((SKL*)mdf, id));
+    }
+    return ObjFromHandle(0);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetWingBone() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x40c) == 0) {
+        object a = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x3f0));
+        *(void**)((char*)m_initVars + 0x404) = a.m_handle;
+        object b = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x3f4));
+        *(void**)((char*)m_initVars + 0x408) = b.m_handle;
+        *(long*)((char*)m_initVars + 0x40c) = 1;
+    }
+    return *(object*)((char*)m_initVars + 0x404);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetWingBone2() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x40c) == 0) {
+        GEEA_Mover_Functions_GetWingBone();
+    }
+    return *(object*)((char*)m_initVars + 0x408);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetGatlingBone() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x460) == 0) {
+        object a = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x444));
+        *(void**)((char*)m_initVars + 0x458) = a.m_handle;
+        object b = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x448));
+        *(void**)((char*)m_initVars + 0x45c) = b.m_handle;
+        *(long*)((char*)m_initVars + 0x460) = 1;
+    }
+    return *(object*)((char*)m_initVars + 0x458);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetGatlingBone2() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x460) == 0) {
+        GEEA_Mover_Functions_GetGatlingBone();
+    }
+    return *(object*)((char*)m_initVars + 0x45c);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetHeadBone() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x330) == 0) {
+        object a = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x324));
+        *(void**)((char*)m_initVars + 0x32c) = a.m_handle;
+        *(long*)((char*)m_initVars + 0x330) = 1;
+    }
+    return *(object*)((char*)m_initVars + 0x32c);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetWeaponBone() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x3ec) == 0) {
+        object a = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x3d0));
+        *(void**)((char*)m_initVars + 0x3e8) = a.m_handle;
+        *(long*)((char*)m_initVars + 0x3ec) = 1;
+    }
+    return *(object*)((char*)m_initVars + 0x3e8);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetBone() {
+    SCR2CPP_Context ctx(m_scr);
+    return GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x214));
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetRefObject() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x218) == 0) {
+        object a = GEEA_Mover_Functions_GetBone();
+        *(void**)((char*)m_initVars + 0x218) = a.m_handle;
+        if (*(void**)((char*)m_initVars + 0x218) == 0) {
+            *(long*)((char*)m_initVars + 0x218) = SCR_ObjMe_C();
+        }
+    }
+    return *(object*)((char*)m_initVars + 0x218);
+}
+object GEEA_Mover_libs::GEEA_Mover_Functions_GetMagicObject() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x21c) == 0) {
+        object a = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x220));
+        *(void**)((char*)m_initVars + 0x21c) = a.m_handle;
+        if (*(void**)((char*)m_initVars + 0x21c) == 0) {
+            object b = GEEA_Mover_Functions_GetRefObject();
+            *(void**)((char*)m_initVars + 0x21c) = b.m_handle;
+        }
+    }
+    return *(object*)((char*)m_initVars + 0x21c);
+}
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetRefPos() {
+    SCR2CPP_Context ctx(m_scr);
+    object a = GEEA_Mover_Functions_GetRefObject();
+    vector r;
+    OBJ_PosGet_C((OBJ*)a.m_handle, &r);
+    return r;
+}
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetCurrentRealPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    return GEEA_Mover_Functions_GetRefPos();
+}
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetCurrentBasePosition() {
+    SCR2CPP_Context ctx(m_scr);
+    vector r;
+    OBJ_PosGet_C(m_obj, &r);
+    return r;
+}
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetModifierPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    return (*(vector*)((char*)m_initVars + 0xc20) + *(vector*)((char*)m_initVars + 0xc88)) + *(vector*)((char*)m_initVars + 0x9ec);
+}
+

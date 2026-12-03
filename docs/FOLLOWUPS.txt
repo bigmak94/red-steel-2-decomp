@@ -13,3 +13,11 @@ FIXER: apply Action_GetNextState template (DISCOVERIES) to NONMATCHING copies in
 P0315 RS2_Menu: _Menu_CustomSensibility (6944B) 65% incomplete
 P0333 RS2_Breakable_libs: PlayHit 36.7% draft, DealDamage 70%, Breakable_Destroyed (2568B) 79%
 P0328 Universe_Copy_Raw2* (75-86%): stride-8/24 loops still use add+stw; try struct-array index ((Rec8*)univ)[i + K/8].w
+P0370 GEEA_Mover_libs: GetNewRoundPosition (1968B), ShootLoop (4748B) not attempted; Shoot 75% approximate
+P0350 RS2_EnemyManager_libs: GiveAttackPositionToOneEnemy (3.5KB) 66%, OS_NotifyAction 63%
+P0368 GEEA_Mover_libs: GEEA_Mover_Explode (1960B), Actor_TakeDamage (3176B), GEEA_Mover_MoveFire (2064B) not attempted
+P0369 GEEA_Mover_libs: DoSlash, DoShootDirect, DoShoot (1.3-1.7KB each) not attempted
+FIXER: P0118 weapon file (75%/80%) may call Weapon_Play_Sound where the slot is Weapon_Play_AnimForced (0xd4) - see P0383 report
+P0367 GEEA_Mover_libs: GEEA_Mover_PlayHit not attempted; Actor_SetHealth 56%, GetBorderDistAbs 59%
+FIXER: one-branch (bne/beq) misses after fcmpo+cror: apply the goto-polarity table (P0376 _Mover_Light_Loop, P0395 Action_NotifyNewAction, P0357 etc.)
+P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-70% (StartSection, InitRafale, AttachWeapons, StartElement, NotifyDodge)

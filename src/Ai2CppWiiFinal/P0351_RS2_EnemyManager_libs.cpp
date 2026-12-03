@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 struct MTH_tt_Curve;
 struct Root;
 
@@ -154,7 +155,7 @@ public:
     long EnemyManager_LastInit(ViD_tt_Stock_&);
     void EnemyManager_LaunchEnemyAttack(object, long);
     void EnemyManager_LaunchEnemyReflexAttack(object);
-    vector EnemyManager_MoveNPC(object, long);
+    void EnemyManager_MoveNPC(object, long);
     long EnemyManager_NPCCanAttack();
     void EnemyManager_NotifyBreakableExplosion();
     void EnemyManager_NotifyGuardBreakerImpossible(object);
@@ -243,10 +244,24 @@ void* SCR_go_GetNativeObject(SCR* scr);
 float TIME_Get_C();
 class RS2_Pawn_Player_libs { public: SCR* PawnPlr_GetController(); long PawnPlr_IsAttackable(); };
 class RS2_PlayerController_libs { public: long PC_IsInCombo(); long PC_IsDashingInAir(); };
-class RS2_Enemy_libs { public: void Enemy_PlayerDetection_Test(long); void Enemy_ToMoveDetection_Test(); void Enemy_GroundDetection_Test(); };
+class RS2_Enemy_libs { public: void Enemy_PlayerDetection_Test(long); void Enemy_ToMoveDetection_Test(); void Enemy_GroundDetection_Test(); float Enemy_GetDistTargetLocation(); long Enemy_AcceptOrderFromEnemyManager(); long Enemy_ShouldKick(); long Enemy_IsLifted(); long Enemy_IsMyTargetSeeMeFront(); long Enemy_ShouldInitAttack(); long Enemy_GetNbOfTicketMax(); long Enemy_GetCurrentState(); long Enemy_GetMovedBack(); long Enemy_IsMyTargetSeeMeVeryFront(); float Enemy_GetDotXTargetAndMe(); long Enemy_GetEpmSlotType(); void Enemy_SetLastEnemyAlive(); long Enemy_IsUsedFirstTicket(); float Enemy_GetWaitDistTargetWhenWaiting(); void Enemy_SetVitalSpaceRadius(float); void Enemy_GetWaveAndGroup(object& o, long& g); void Enemy_SetWaitDistTarget(float); long Enemy_AcceptToBeMovedByEnemyManager(); };
+class RS2_Pawn_libs { public: long Pawn_GetPawnType(); };
 // vtable dummy: Enemy_OrderAttack is virtual slot 358 (word 360 = 0x5a0 in the original)
-class RS2_Enemy_VT : public virtual SCR2CPP_Root { public: virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(); virtual void f57(); virtual void f58(); virtual void f59(); virtual void f60(); virtual void f61(); virtual void f62(); virtual void f63(); virtual void f64(); virtual void f65(); virtual void f66(); virtual void f67(); virtual void f68(); virtual void f69(); virtual void f70(); virtual void f71(); virtual void f72(); virtual void f73(); virtual void f74(); virtual void f75(); virtual void f76(); virtual void f77(); virtual void f78(); virtual void f79(); virtual void f80(); virtual void f81(); virtual void f82(); virtual void f83(); virtual void f84(); virtual void f85(); virtual void f86(); virtual void f87(); virtual void f88(); virtual void f89(); virtual void f90(); virtual void f91(); virtual void f92(); virtual void f93(); virtual void f94(); virtual void f95(); virtual void f96(); virtual void f97(); virtual void f98(); virtual void f99(); virtual void f100(); virtual void f101(); virtual void f102(); virtual void f103(); virtual void f104(); virtual void f105(); virtual void f106(); virtual void f107(); virtual void f108(); virtual void f109(); virtual void f110(); virtual void f111(); virtual void f112(); virtual void f113(); virtual void f114(); virtual void f115(); virtual void f116(); virtual void f117(); virtual void f118(); virtual void f119(); virtual void f120(); virtual void f121(); virtual void f122(); virtual void f123(); virtual void f124(); virtual void f125(); virtual void f126(); virtual void f127(); virtual void f128(); virtual void f129(); virtual void f130(); virtual void f131(); virtual void f132(); virtual void f133(); virtual void f134(); virtual void f135(); virtual void f136(); virtual void f137(); virtual void f138(); virtual void f139(); virtual void f140(); virtual void f141(); virtual void f142(); virtual void f143(); virtual void f144(); virtual void f145(); virtual void f146(); virtual void f147(); virtual void f148(); virtual void f149(); virtual void f150(); virtual void f151(); virtual void f152(); virtual void f153(); virtual void f154(); virtual void f155(); virtual void f156(); virtual void f157(); virtual void f158(); virtual void f159(); virtual void f160(); virtual void f161(); virtual void f162(); virtual void f163(); virtual void f164(); virtual void f165(); virtual void f166(); virtual void f167(); virtual void f168(); virtual void f169(); virtual void f170(); virtual void f171(); virtual void f172(); virtual void f173(); virtual void f174(); virtual void f175(); virtual void f176(); virtual void f177(); virtual void f178(); virtual void f179(); virtual void f180(); virtual void f181(); virtual void f182(); virtual void f183(); virtual void f184(); virtual void f185(); virtual void f186(); virtual void f187(); virtual void f188(); virtual void f189(); virtual void f190(); virtual void f191(); virtual void f192(); virtual void f193(); virtual void f194(); virtual void f195(); virtual void f196(); virtual void f197(); virtual void f198(); virtual void f199(); virtual void f200(); virtual void f201(); virtual void f202(); virtual void f203(); virtual void f204(); virtual void f205(); virtual void f206(); virtual void f207(); virtual void f208(); virtual void f209(); virtual void f210(); virtual void f211(); virtual void f212(); virtual void f213(); virtual void f214(); virtual void f215(); virtual void f216(); virtual void f217(); virtual void f218(); virtual void f219(); virtual void f220(); virtual void f221(); virtual void f222(); virtual void f223(); virtual void f224(); virtual void f225(); virtual void f226(); virtual void f227(); virtual void f228(); virtual void f229(); virtual void f230(); virtual void f231(); virtual void f232(); virtual void f233(); virtual void f234(); virtual void f235(); virtual void f236(); virtual void f237(); virtual void f238(); virtual void f239(); virtual void f240(); virtual void f241(); virtual void f242(); virtual void f243(); virtual void f244(); virtual void f245(); virtual void f246(); virtual void f247(); virtual void f248(); virtual void f249(); virtual void f250(); virtual void f251(); virtual void f252(); virtual void f253(); virtual void f254(); virtual void f255(); virtual void f256(); virtual void f257(); virtual void f258(); virtual void f259(); virtual void f260(); virtual void f261(); virtual void f262(); virtual void f263(); virtual void f264(); virtual void f265(); virtual void f266(); virtual void f267(); virtual void f268(); virtual void f269(); virtual void f270(); virtual void f271(); virtual void f272(); virtual void f273(); virtual void f274(); virtual void f275(); virtual void f276(); virtual void f277(); virtual void f278(); virtual void f279(); virtual void f280(); virtual void f281(); virtual void f282(); virtual void f283(); virtual void f284(); virtual void f285(); virtual void f286(); virtual void f287(); virtual void f288(); virtual void f289(); virtual void f290(); virtual void f291(); virtual void f292(); virtual void f293(); virtual void f294(); virtual void f295(); virtual void f296(); virtual void f297(); virtual void f298(); virtual void f299(); virtual void f300(); virtual void f301(); virtual void f302(); virtual void f303(); virtual void f304(); virtual void f305(); virtual void f306(); virtual void f307(); virtual void f308(); virtual void f309(); virtual void f310(); virtual void f311(); virtual void f312(); virtual void f313(); virtual void f314(); virtual void f315(); virtual void f316(); virtual void f317(); virtual void f318(); virtual void f319(); virtual void f320(); virtual void f321(); virtual void f322(); virtual void f323(); virtual void f324(); virtual void f325(); virtual void f326(); virtual void f327(); virtual void f328(); virtual void f329(); virtual void f330(); virtual void f331(); virtual void f332(); virtual void f333(); virtual void f334(); virtual void f335(); virtual void f336(); virtual void f337(); virtual void f338(); virtual void f339(); virtual void f340(); virtual void f341(); virtual void f342(); virtual void f343(); virtual void f344(); virtual void f345(); virtual void f346(); virtual void f347(); virtual void f348(); virtual void f349(); virtual void f350(); virtual void f351(); virtual void f352(); virtual void f353(); virtual void f354(); virtual void f355(); virtual void f356(); virtual void f357(); virtual void Enemy_OrderAttack(); };
+class RS2_Enemy_VT : public virtual SCR2CPP_Root { public: virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual long f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(); virtual void f57(); virtual void f58(); virtual void f59(); virtual void f60(); virtual void f61(); virtual void f62(); virtual void f63(); virtual void f64(); virtual void f65(); virtual void f66(); virtual void f67(); virtual void f68(); virtual void f69(); virtual void f70(); virtual void f71(); virtual void f72(); virtual void f73(); virtual void f74(); virtual void f75(); virtual void f76(); virtual void f77(); virtual void f78(); virtual void f79(); virtual void f80(); virtual void f81(); virtual void f82(); virtual void f83(); virtual void f84(); virtual void f85(); virtual void f86(); virtual void f87(); virtual void f88(); virtual void f89(); virtual void f90(); virtual void f91(); virtual void f92(); virtual void f93(); virtual void f94(); virtual void f95(); virtual void f96(); virtual void f97(); virtual void f98(); virtual void f99(); virtual void f100(); virtual void f101(); virtual void f102(); virtual void f103(); virtual void f104(); virtual void f105(); virtual void f106(); virtual void f107(); virtual void f108(); virtual void f109(); virtual void f110(); virtual void f111(); virtual void f112(); virtual void f113(); virtual void f114(); virtual void f115(); virtual void f116(); virtual void f117(); virtual void f118(); virtual void f119(); virtual void f120(); virtual void f121(); virtual void f122(); virtual void f123(); virtual void f124(); virtual void f125(); virtual void f126(); virtual void f127(); virtual void f128(); virtual void f129(); virtual void f130(); virtual void f131(); virtual void f132(); virtual void f133(); virtual void f134(); virtual void f135(); virtual void f136(); virtual void f137(); virtual void f138(); virtual void f139(); virtual void f140(); virtual void f141(); virtual void f142(); virtual void f143(); virtual void f144(); virtual void f145(); virtual void f146(); virtual void f147(); virtual void f148(); virtual void f149(); virtual void f150(); virtual void f151(); virtual void f152(); virtual void f153(); virtual void f154(); virtual void f155(); virtual void f156(); virtual void f157(); virtual void f158(); virtual void f159(); virtual void f160(); virtual void f161(); virtual void f162(); virtual void f163(); virtual void f164(); virtual void f165(); virtual void f166(); virtual void f167(); virtual void f168(); virtual void f169(); virtual void f170(); virtual void f171(); virtual void f172(); virtual void f173(); virtual void f174(); virtual void f175(); virtual void f176(); virtual void f177(); virtual void f178(); virtual void f179(); virtual void f180(); virtual void f181(); virtual void f182(); virtual void f183(); virtual void f184(); virtual void f185(); virtual void f186(); virtual void f187(); virtual void f188(); virtual void Enemy_OrderMove(long); virtual void f190(); virtual void f191(); virtual void f192(); virtual void f193(); virtual void f194(); virtual void f195(); virtual void f196(); virtual void f197(); virtual void f198(); virtual void f199(); virtual void f200(); virtual void f201(); virtual void f202(); virtual void f203(); virtual void f204(); virtual void f205(); virtual void f206(); virtual void f207(); virtual void f208(); virtual void f209(); virtual void f210(); virtual void f211(); virtual void f212(); virtual void f213(); virtual void f214(); virtual void f215(); virtual void f216(); virtual void f217(); virtual void f218(); virtual void f219(); virtual void f220(); virtual void f221(); virtual void f222(); virtual void f223(); virtual void f224(); virtual void f225(); virtual void f226(); virtual void f227(); virtual void f228(); virtual void f229(); virtual void f230(); virtual void f231(); virtual void f232(); virtual void f233(); virtual void f234(); virtual void f235(); virtual void f236(); virtual void f237(); virtual void f238(); virtual void f239(); virtual void f240(); virtual void f241(); virtual void f242(); virtual void f243(); virtual void f244(); virtual void f245(); virtual void f246(); virtual void f247(); virtual void f248(); virtual void f249(); virtual void f250(); virtual void f251(); virtual void f252(); virtual void f253(); virtual void f254(); virtual void f255(); virtual void f256(); virtual void f257(); virtual void f258(); virtual void f259(); virtual void f260(); virtual void f261(); virtual void f262(); virtual void f263(); virtual void f264(); virtual void f265(); virtual void f266(); virtual void f267(); virtual void f268(); virtual void f269(); virtual void f270(); virtual void f271(); virtual void f272(); virtual void f273(); virtual void f274(); virtual void f275(); virtual void f276(); virtual void f277(); virtual void f278(); virtual void f279(); virtual void f280(); virtual void f281(); virtual void f282(); virtual void f283(); virtual void f284(); virtual void f285(); virtual void f286(); virtual void f287(); virtual void f288(); virtual void f289(); virtual void f290(); virtual void f291(); virtual void f292(); virtual void f293(); virtual void f294(); virtual void f295(); virtual void f296(); virtual void f297(); virtual void f298(); virtual void f299(); virtual void f300(); virtual void f301(); virtual void f302(); virtual void f303(); virtual void f304(); virtual void f305(); virtual void f306(); virtual void f307(); virtual void f308(); virtual void f309(); virtual void f310(); virtual void f311(); virtual void f312(); virtual void f313(); virtual void f314(); virtual void f315(); virtual void f316(); virtual void f317(); virtual void f318(); virtual void f319(); virtual long Enemy_IsAttacking(); virtual long Enemy_IsSlashing(); virtual void f322(); virtual void f323(); virtual void f324(); virtual void f325(); virtual void f326(); virtual void f327(); virtual void f328(); virtual void f329(); virtual void f330(); virtual void f331(); virtual void f332(); virtual void f333(); virtual void f334(); virtual void f335(); virtual void f336(); virtual void f337(); virtual void f338(); virtual void f339(); virtual long Enemy_IsValidForReflexAttack(); virtual long Enemy_IsValidForAttack(); virtual void f342(); virtual void f343(); virtual void f344(); virtual void f345(); virtual void f346(); virtual void f347(); virtual void f348(); virtual void f349(); virtual void f350(); virtual void f351(); virtual void f352(); virtual void f353(); virtual void f354(); virtual void f355(); virtual void f356(); virtual void f357(); virtual void Enemy_OrderAttack(); virtual void Enemy_OrderReflexAttack(); virtual void Enemy_CancelAttack(); virtual void Enemy_OrderDelayAttack(); virtual long Enemy_NeedToAttackNow(); };
 static unsigned long lbl_1_bss_CC0[5];
+static unsigned long lbl_1_bss_CD8;
+void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
+float MTH_FloatCos_C(float a);
+void Debug_Error(SCR* scr, object o, char* msg);
+float TIME_GetDT_C();
+char* SCR_go_GetUniverseInit();
+void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_PosSetDyn_C(OBJ* o, MTH_tt_Vector3* v);
+float MTH_FloatCos_C(float a);
+class RS2_FightSituation_libs { public: void FightSituation_InformSpawnedEnemyDeath(object o); void FightSituation_InformLastEnemyIsAlone(); void FightSituation_UpdateHUDCounter(); };
+class RS2_FightWave_libs { public: void FightWave_EnemyGotKilled(long); };
+struct ObjFromHandleR : object { ObjFromHandleR(void* h) { m_handle = h; } };
 
 
 // ================= batch 1 =================
@@ -304,6 +319,26 @@ long RS2_EnemyManager_libs::EnemyManager_IsAttackLaunchedMustBeCancelled() {
     return 0;
 }
 
+long RS2_EnemyManager_libs::EnemyManager_AllowEnemyToRun(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    char* iv = (char*)m_initVars;
+    if (*(void**)(iv + 0x358) == o.m_handle) {
+        return 1;
+    }
+    if (*(void**)(iv + 0x35c) == o.m_handle) {
+        return 1;
+    }
+    if (*(void**)(iv + 0x360) == o.m_handle) {
+        return 1;
+    }
+    void* mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Enemy_GetDistTargetLocation();
+    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)mdf))->Enemy_IsAttacking() != 0) {
+        return 1;
+    }
+    return 0;
+}
+
 long RS2_EnemyManager_libs::EnemyManager_AllowEnemyToSlash(object) {
     long rv;
     {
@@ -313,6 +348,7 @@ long RS2_EnemyManager_libs::EnemyManager_AllowEnemyToSlash(object) {
     return rv;
 }
 
+// NONMATCHING: 92.5% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_LaunchEnemyAttack(object e, long) {
     SCR2CPP_Context ctx(m_scr);
     void* h = e.m_handle;
@@ -325,6 +361,570 @@ void RS2_EnemyManager_libs::EnemyManager_LaunchEnemyAttack(object e, long) {
     *(float*)((char*)m_initVars + 0x8b8) = 0.0f;
 }
 
+void RS2_EnemyManager_libs::EnemyManager_LaunchEnemyReflexAttack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    void* h = o.m_handle;
+    if (h == 0) {
+        return;
+    }
+    ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_OrderReflexAttack();
+    EnemyManager_UpdateEnemyInfo();
+    *(float*)((char*)m_initVars + 0x8b8) = 0.0f;
+}
+
+// NONMATCHING: 99.9% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_AllowEnemyAndLaunchReflexAttack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    void* h;
+    if (o.m_handle != 0) {
+        void* m = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+        if (m != 0) {
+            if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 0) {
+                if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsValidForReflexAttack() != 0) {
+                    EnemyManager_LaunchEnemyReflexAttack(o);
+                    return 1;
+                }
+            }
+        }
+        if (m != 0) {
+            if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsValidForReflexAttack() != 0) {
+                if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptOrderFromEnemyManager() != 0) {
+                    if (EnemyManager_IsTicketFree_bis(o) != 0) {
+                        EnemyManager_LaunchEnemyReflexAttack(o);
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    for (long i = 0; i < 6; i++) {
+        h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        if (h == o.m_handle) {
+            continue;
+        }
+        void* m2 = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (m2 == 0) {
+            continue;
+        }
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m2))->Enemy_IsSlashing() != 0) {
+            continue;
+        }
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m2))->Enemy_IsAttacking() == 0) {
+            continue;
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m2))->Enemy_ShouldKick() != 0) {
+            continue;
+        }
+        EnemyManager_CancelEnemyAttack(ObjFromHandleR(h));
+        EnemyManager_LaunchEnemyReflexAttack(o);
+        return 1;
+    }
+    return 0;
+}
+
+
+long RS2_EnemyManager_libs::EnemyManager_IsHealingAuthorized(vector&) {
+    {
+        SCR2CPP_Context ctx(m_scr);
+    }
+    return 0;
+}
+
+void RS2_EnemyManager_libs::EnemyManager_OrderFighterAttackingToDelayAttack(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() == 0) {
+            continue;
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsLifted() == 1) {
+            continue;
+        }
+        if (k != 0) {
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsMyTargetSeeMeFront() == 1) {
+                continue;
+            }
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptOrderFromEnemyManager() == 0) {
+            continue;
+        }
+        ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_OrderDelayAttack();
+    }
+    EnemyManager_UpdateEnemyInfo();
+}
+
+// NONMATCHING: 99.1% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_WantOnlyOneFighterAttakingBack() {
+    SCR2CPP_Context ctx(m_scr);
+    long first = 0;
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptOrderFromEnemyManager() == 0) {
+            continue;
+        }
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 1) {
+            continue;
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsMyTargetSeeMeFront() != 0) {
+            continue;
+        }
+        if (first == 0) {
+            first = 1;
+            continue;
+        }
+        ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_OrderDelayAttack();
+    }
+    EnemyManager_UpdateEnemyInfo();
+}
+
+void RS2_EnemyManager_libs::EnemyManager_CheckNoFighterAttakingBack() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptOrderFromEnemyManager() == 0) {
+            continue;
+        }
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 1) {
+            continue;
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsMyTargetSeeMeFront() != 0) {
+            continue;
+        }
+        ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_OrderDelayAttack();
+    }
+    EnemyManager_UpdateEnemyInfo();
+}
+
+// NONMATCHING: 83.4% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_CheckNbOfTicketMaxByPawnType(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    long i;
+    long count = 0;
+    for (i = 0; i < EnemyManager_GetEnemyActiveCount(); i++) {
+        void* ho = o.m_handle;
+        object a = EnemyManager_GetEnemyActive(i);
+        long t1 = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ho, 0, 0)))->Pawn_GetPawnType();
+        long t2 = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)a.m_handle, 0, 0)))->Pawn_GetPawnType();
+        if (t2 == t1) {
+            object b = EnemyManager_GetEnemyActive(i);
+            if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)b.m_handle, 0, 0)))->Enemy_IsAttacking() == 1) {
+                count++;
+            }
+        }
+    }
+    long max = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetNbOfTicketMax();
+    return max < count;
+}
+
+void RS2_EnemyManager_libs::EnemyManager_CancelEnemyAttack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_CancelAttack();
+    if (*(void**)((char*)m_initVars + 0x968) == o.m_handle) {
+        EnemyManager_FinishStartAttack(ObjFromHandleR(o.m_handle));
+    }
+}
+
+// NONMATCHING: 92.4% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_EnemyIsAttacking(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle == 0) {
+        return 0;
+    }
+    object t2 = o;
+    object t1 = ObjFromHandleR(m_obj);
+    void* m = OBJ_GetModifier(m_scr, t1, t2, lbl_1_bss_CD8);
+    if (m != 0) {
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() == 1) {
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 1) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 4) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x23) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x1f) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2d) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0xe) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x8) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x25) {
+                goto ONE;
+            }
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2b) {
+                goto ONE;
+            }
+        }
+    }
+    return 0;
+ONE:
+    return 1;
+}
+
+// NONMATCHING: 91.7% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_EnemyIsDefensing(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle == 0) {
+        return 0;
+    }
+    object t2 = o;
+    object t1 = ObjFromHandleR(m_obj);
+    void* m = OBJ_GetModifier(m_scr, t1, t2, lbl_1_bss_CD8);
+    if (m == 0) {
+        return 0;
+    }
+    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 1) {
+        return 0;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x1e) {
+        goto ONE;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x4) {
+        goto ONE;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x23) {
+        goto ONE;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0xe) {
+        goto ONE;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x8) {
+        goto ONE;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x25) {
+        goto ONE;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2b) {
+        goto ONE;
+    }
+    return 0;
+ONE:
+    return 1;
+}
+
+long RS2_EnemyManager_libs::EnemyManager_EnemyIsValidToAttack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (EnemyManager_EnemyIsAttacking(o) == 0) {
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_IsValidForAttack() == 1) {
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_ShouldInitAttack() == 1) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// NONMATCHING: 90.7% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_EnemyStillOnAttackPosition(object& o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (EnemyManager_EnemyIsAttacking(o) == 1) {
+        return 1;
+    }
+    if (EnemyManager_EnemyIsDefensing(o) == 1) {
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetMovedBack() == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// NONMATCHING: 95.3% register allocation / branch layout differs from original
+object RS2_EnemyManager_libs::EnemyManager_OrderFighterToAttack(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    object res;
+    float bestDist = 10000000.0f;
+    float bestDot = 0.0f;
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptOrderFromEnemyManager() == 0) {
+            continue;
+        }
+        if (EnemyManager_IsTicketFree_bis(ObjFromHandleR(h)) == 0) {
+            continue;
+        }
+        if (EnemyManager_CheckNbOfTicketMaxByPawnType(ObjFromHandleR(h)) == 0) {
+            continue;
+        }
+        if (k == 1) {
+            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsMyTargetSeeMeVeryFront() == 0) {
+                continue;
+            }
+        }
+        if (EnemyManager_EnemyIsValidToAttack(ObjFromHandleR(h)) != 1) {
+            continue;
+        }
+        float dot = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDotXTargetAndMe();
+        float dist = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDistTargetLocation();
+        long ok = 0;
+        if (k == 0 || dot > bestDot) {
+            if (dist <= bestDist) {
+                ok = 1;
+            } else if (dist < 1.5f + bestDist) {
+                if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetEpmSlotType() == 1) {
+                    ok = 1;
+                }
+            }
+        }
+        if (ok != 0) {
+            bestDot = dot;
+            res.m_handle = h;
+            bestDist = dist;
+        }
+    }
+    if (res.m_handle != 0) {
+        EnemyManager_LaunchEnemyAttack(res, 0);
+    }
+    return res;
+}
+
+// NONMATCHING: 91.0% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_MoveNPC(object o, long mode) {
+    SCR2CPP_Context ctx(m_scr);
+    float k12 = 12.0f;
+    float k3 = 3.0f;
+    float k2 = 2.0f;
+    float k5 = 5.0f;
+    float c = MTH_FloatCos_C(0.863f) - 0.2f;
+    void* m = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+    float dist = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDistTargetLocation();
+    float dot = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDotXTargetAndMe();
+    float f25;
+    if (*(void**)((char*)m_initVars + 0x358) == o.m_handle) {
+        f25 = k5;
+        if (dot < c) {
+            f25 = 20.0f;
+        }
+    } else {
+        f25 = k3;
+        if (dot < c) {
+            f25 = 10.0f;
+        }
+    }
+    float w1 = k2 + ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetWaitDistTargetWhenWaiting();
+    float w2 = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetWaitDistTargetWhenWaiting();
+    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() == 1) {
+        return;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptToBeMovedByEnemyManager() == 0) {
+        return;
+    }
+    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsValidForAttack() == 0) {
+        return;
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() != 0x10) {
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() != 0xb) {
+            return;
+        }
+    }
+    if (dist > k12) {
+        return;
+    }
+    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetWaitDistTarget(w2);
+    if (dist > k3) {
+        if (dist < w1) {
+            vector h38;
+            OBJ_HorizonGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&h38);
+            float dt = TIME_GetDT_C();
+            vector v44 = h38 * dt;
+            vector v50 = v44 * f25;
+            vector v5c;
+            v5c = v50;
+            if (mode == 0) {
+                if (dot > c) {
+                    ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_OrderMove(2);
+                }
+                vector v20;
+                OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&v20);
+                vector v2c(v20.x + v5c.x, v20.y + v5c.y, v20.z + v5c.z);
+                OBJ_PosSetDyn_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&v2c);
+            } else {
+                if (dot > c) {
+                    ((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_OrderMove(1);
+                }
+                vector v8;
+                OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&v8);
+                vector v14 = v8 - v5c;
+                OBJ_PosSetDyn_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&v14);
+            }
+        }
+    }
+}
+
+// NONMATCHING: 99.1% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_ProcessNPCDemand() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_NeedToAttackNow() == 0) {
+            continue;
+        }
+        if (EnemyManager_IsTicketFree_bis(ObjFromHandleR(h)) == 0) {
+            EnemyManager_OrderFighterAttackingToDelayAttack(0);
+        }
+        EnemyManager_LaunchEnemyAttack(ObjFromHandleR(h), 0);
+    }
+}
+
+// NONMATCHING: 94.5% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_UpdateDistanceAndVitalSpace() {
+    SCR2CPP_Context ctx(m_scr);
+    float c20 = 2.0f;
+    float c08 = 0.8f;
+    float c40 = 4.0f;
+    float c15 = 1.5f;
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetWaitDistTargetWhenWaiting();
+        float r = c08;
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x10) {
+            r = c15;
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsMyTargetSeeMeFront() == 0) {
+            r = c20;
+        }
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDistTargetLocation() < c40) {
+            r = c08;
+        }
+        ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_SetVitalSpaceRadius(r);
+    }
+}
+
+// NONMATCHING: 81.9% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_UpdateTicketAvailability() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0x8d4) = 0;
+    *(long*)((char*)m_initVars + 0x8f0) = 0;
+    *(long*)((char*)m_initVars + 0x90c) = 0;
+    long flags[6];
+    for (long i = 0; i < 6; i++) {
+        flags[i] = 0;
+        *(void**)((char*)m_initVars + i * 4 + 0x8bc) = 0;
+        *(void**)((char*)m_initVars + i * 4 + 0x8d8) = 0;
+        *(void**)((char*)m_initVars + i * 4 + 0x8f4) = 0;
+    }
+    float m1 = -1.0f;
+    for (long pass = 0; pass < 6; pass++) {
+        float best = m1;
+        long bestIdx = -1;
+        for (long j = 0; j < 6; j++) {
+            void* h = *(void**)((char*)m_initVars + j * 4 + 0x338);
+            if (h == 0) {
+                continue;
+            }
+            if (flags[j] != 0) {
+                continue;
+            }
+            if (best != m1) {
+                if (!(best > ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_GetDistTargetLocation())) {
+                    continue;
+                }
+            }
+            bestIdx = j;
+            best = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_GetDistTargetLocation();
+        }
+        if (bestIdx == -1) {
+            continue;
+        }
+        flags[bestIdx] = 1;
+        void* h = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_IsAttacking() == 1) {
+            long n = *(long*)((char*)m_initVars + 0x8d4);
+            *(void**)((char*)m_initVars + n * 4 + 0x8bc) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+            *(long*)((char*)m_initVars + 0x8d4) = n + 1;
+        } else {
+            if (EnemyManager_EnemyIsValidToAttack(ObjFromHandleR(h)) == 1) {
+                long n = *(long*)((char*)m_initVars + 0x8f0);
+                *(void**)((char*)m_initVars + n * 4 + 0x8d8) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+                *(long*)((char*)m_initVars + 0x8f0) = n + 1;
+            } else {
+                long n = *(long*)((char*)m_initVars + 0x90c);
+                *(void**)((char*)m_initVars + n * 4 + 0x8f4) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+                *(long*)((char*)m_initVars + 0x90c) = n + 1;
+            }
+        }
+    }
+}
+
+// NONMATCHING: 95.4% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_CheckTicketAvailability() {
+    SCR2CPP_Context ctx(m_scr);
+    long flags[6];
+    for (long i = 0; i < 6; i++) {
+        flags[i] = 0;
+    }
+    if (*(long*)((char*)m_initVars + 0x8d4) != 0) {
+        for (long j = 0; j < *(long*)((char*)m_initVars + 0x8f0); j++) {
+            void* h = *(void**)((char*)m_initVars + 0x8d8 + j * 4);
+            float f31 = 1.0f + ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_GetDistTargetLocation();
+            for (long k = 0; k < *(long*)((char*)m_initVars + 0x8d4); k++) {
+                if (flags[j] == 0) {
+                    void* g = *(void**)((char*)m_initVars + 0x8bc + k * 4);
+                    if (g != 0) {
+                        if (f31 < ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)g, 0, 0)))->Enemy_GetDistTargetLocation()) {
+                            EnemyManager_CancelEnemyAttack(ObjFromHandleR(*(void**)((char*)m_initVars + 0x8bc + k * 4)));
+                            flags[j] = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// NONMATCHING: 99.1% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_CheckEnemyInFrontOfPlayer() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h == 0) {
+            continue;
+        }
+        float c = MTH_FloatCos_C(0.62831854f);
+        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDotXTargetAndMe() > c) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// NONMATCHING: 98.4% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_UpdateStrategy_Default() {
     SCR2CPP_Context ctx(m_scr);
     if (EnemyManager_IsAttackLaunchedMustBeCancelled()) {
@@ -359,6 +959,7 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateStrategy_Default() {
     }
 }
 
+// NONMATCHING: 91.8% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_UpdateStrategy() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x21c) == 0) {
@@ -395,5 +996,276 @@ void RS2_EnemyManager_libs::EnemyManager_GroundDetection_Test(long i) {
     if (h != 0) {
         ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_GroundDetection_Test();
     }
+}
+
+void RS2_EnemyManager_libs::EnemyManager_Detection_Add(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        void** p = (void**)((char*)m_initVars + i * 4 + 0x98c);
+        if (*p == 0) {
+            *p = o.m_handle;
+            return;
+        }
+    }
+    object t = ObjFromHandleR(m_obj);
+    Debug_Error(m_scr, t, "L'ennemi n'a pas pu \352tre ajout\351 \340 la liste de test");
+}
+
+void RS2_EnemyManager_libs::EnemyManager_Detection_Remove(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        void** p = (void**)((char*)m_initVars + i * 4 + 0x98c);
+        if (*p == o.m_handle) {
+            *p = 0;
+        }
+    }
+}
+
+void RS2_EnemyManager_libs::EnemyManager_Detection_Update() {
+    SCR2CPP_Context ctx(m_scr);
+    if (EnemyManager_GetEnemyActiveCount() <= 0) {
+        return;
+    }
+    {
+        for (long i = 0; i < 6; i++) {
+            void* h = *(void**)((char*)m_initVars + i * 4 + 0x98c);
+            if (h == 0) {
+                continue;
+            }
+            void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+            if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->f6() == 0) {
+                *(void**)((char*)m_initVars + i * 4 + 0x98c) = 0;
+            }
+        }
+        EnemyManager_PlayerDetection_Test(*(long*)((char*)m_initVars + 0x9a4));
+        EnemyManager_ToMoveDetection_Test(*(long*)((char*)m_initVars + 0x9a4));
+        EnemyManager_GroundDetection_Test(*(long*)((char*)m_initVars + 0x9a4));
+        *(long*)((char*)m_initVars + 0x9a4) = *(long*)((char*)m_initVars + 0x9a4) + 1;
+        if (*(long*)((char*)m_initVars + 0x9a4) == 6) {
+            *(long*)((char*)m_initVars + 0x9a4) = 0;
+        }
+    }
+}
+
+// NONMATCHING: 95.8% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_EnemyInfo(object o, long mode) {
+    SCR2CPP_Context ctx(m_scr);
+    if (mode == 0) {
+        EnemyManager_Detection_Remove(o);
+        EnemyManager_RemoveEnemyActive(o);
+        char* univ = SCR_go_GetUniverseInit() + 0x13e7c;
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)univ))->EnemyManager_GetEnemyActiveCount() == 2) {
+            ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)univ))->EnemyManager_GetEnemyActive(0);
+        }
+        if (*(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
+            *(void**)((char*)m_initVars + 0x97c) = 0;
+            *(long*)((char*)m_initVars + 0x978) = 0;
+        }
+        if (*(void**)((char*)m_initVars + 0x7c0) != 0) {
+            ((RS2_FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformSpawnedEnemyDeath(ObjFromHandleR(o.m_handle));
+            ((RS2_FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformLastEnemyIsAlone();
+            object w;
+            long g;
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetWaveAndGroup(w, g);
+            if (w.m_handle != 0) {
+                ((RS2_FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)w.m_handle, 0, 0)))->FightWave_EnemyGotKilled(g);
+            }
+            ((RS2_FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_UpdateHUDCounter();
+        }
+        EnemyManager_ResetTargetToParry(ObjFromHandleR(o.m_handle));
+    }
+}
+
+void RS2_EnemyManager_libs::EnemyManager_InformLasEnemy() {
+    SCR2CPP_Context ctx(m_scr);
+    object e = EnemyManager_GetLastEnemyAlive();
+    if (e.m_handle != 0) {
+        ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0)))->Enemy_SetLastEnemyAlive();
+    }
+}
+
+void RS2_EnemyManager_libs::EnemyManager_InitStartAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        *(long*)((char*)m_initVars + i * 4 + 0x934) = 0;
+        *(float*)((char*)m_initVars + i * 4 + 0x94c) = 0.0f;
+    }
+    *(float*)((char*)m_initVars + 0x964) = 0.0f;
+}
+
+void RS2_EnemyManager_libs::EnemyManager_CheckStartAttackTime() {
+    SCR2CPP_Context ctx(m_scr);
+    float acc = *(float*)((char*)m_initVars + 0x964);
+    for (long i = 0; i < 6; i++) {
+        if (*(long*)((char*)m_initVars + i * 4 + 0x934) == 0) {
+            return;
+        }
+        if (*(float*)((char*)m_initVars + i * 4 + 0x94c) < acc) {
+            *(float*)((char*)m_initVars + i * 4 + 0x94c) = acc;
+        }
+        acc = 0.5f + *(float*)((char*)m_initVars + i * 4 + 0x94c);
+    }
+}
+
+// NONMATCHING: 97.6% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_ResetAttackTime() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        if (*(long*)((char*)m_initVars + i * 4 + 0x934) != *(long*)((char*)m_initVars + 0x968)) {
+            *(long*)((char*)m_initVars + i * 4 + 0x934) = 0;
+        }
+    }
+}
+
+long RS2_EnemyManager_libs::EnemyManager_CanStartAttack(object o, float dt) {
+    SCR2CPP_Context ctx(m_scr);
+    float now = TIME_Get_C();
+    for (long i = 0; i < 6; i++) {
+        if (*(void**)((char*)m_initVars + i * 4 + 0x934) == o.m_handle) {
+            if (now >= *(float*)((char*)m_initVars + i * 4 + 0x94c) - dt) {
+                return 1;
+            }
+            return 0;
+        }
+    }
+    for (long i = 0; i < 6; i++) {
+        if (*(long*)((char*)m_initVars + i * 4 + 0x934) == 0) {
+            *(void**)((char*)m_initVars + i * 4 + 0x934) = o.m_handle;
+            *(float*)((char*)m_initVars + i * 4 + 0x94c) = now + dt;
+            break;
+        }
+    }
+    EnemyManager_CheckStartAttackTime();
+    return 0;
+}
+
+// NONMATCHING: 99.8% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_AttackBack(object o, float dt) {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        if (*(void**)((char*)m_initVars + i * 4 + 0x934) == o.m_handle) {
+            *(float*)((char*)m_initVars + i * 4 + 0x94c) = *(float*)((char*)m_initVars + i * 4 + 0x94c) + dt;
+        }
+    }
+    EnemyManager_CheckStartAttackTime();
+}
+
+// NONMATCHING: 84.6% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_FinishStartAttack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x968) == o.m_handle) {
+        *(float*)((char*)m_initVars + 0x96c) = 3.0f;
+        *(void**)((char*)m_initVars + 0x968) = 0;
+        *(long*)((char*)m_initVars + 0x974) = 0;
+    }
+    if (*(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
+        *(void**)((char*)m_initVars + 0x97c) = 0;
+        *(long*)((char*)m_initVars + 0x978) = 0;
+    }
+    long cnt = 0;
+    for (long k = 0; k < 6; k++) {
+        void* h = *(void**)((char*)m_initVars + k * 4 + 0x934);
+        if (h == 0 || h == o.m_handle) {
+            *(void**)((char*)m_initVars + k * 4 + 0x934) = 0;
+        } else {
+            if (cnt != k) {
+                *(void**)((char*)m_initVars + cnt * 4 + 0x934) = h;
+                *(void**)((char*)m_initVars + k * 4 + 0x934) = 0;
+            }
+            cnt++;
+        }
+    }
+    *(float*)((char*)m_initVars + 0x964) = TIME_Get_C();
+    EnemyManager_CheckStartAttackTime();
+}
+
+// NONMATCHING: 94.9% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_UpdateStartAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    long cnt = 0;
+    for (long k = 0; k < 6; k++) {
+        void* h = *(void**)((char*)m_initVars + k * 4 + 0x934);
+        void* m;
+        if (h == 0) {
+            goto ZERO;
+        }
+        m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 1) {
+            goto ZERO;
+        }
+        if (cnt != k) {
+            *(void**)((char*)m_initVars + cnt * 4 + 0x934) = h;
+            *(void**)((char*)m_initVars + k * 4 + 0x934) = 0;
+        }
+        cnt++;
+        continue;
+    ZERO:
+        *(void**)((char*)m_initVars + k * 4 + 0x934) = 0;
+    }
+    if (*(float*)((char*)m_initVars + 0x96c) > 0.0f) {
+        float dt = TIME_GetDT_C();
+        *(float*)((char*)m_initVars + 0x96c) = *(float*)((char*)m_initVars + 0x96c) - dt;
+    } else {
+        *(long*)((char*)m_initVars + 0x970) = 0;
+        *(long*)((char*)m_initVars + 0x974) = 0;
+        *(void**)((char*)m_initVars + 0x968) = 0;
+    }
+}
+
+// NONMATCHING: 93.9% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_CanStartAttackBack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (!(*(float*)((char*)m_initVars + 0x96c) <= 0.0f)) {
+        if (*(void**)((char*)m_initVars + 0x968) != o.m_handle) {
+            goto ZERO;
+        }
+    }
+    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_IsUsedFirstTicket() == 0) {
+        if (EnemyManager_GetEnemyActiveCount() > 1) {
+            goto ZERO;
+        }
+    }
+    if (*(void**)((char*)m_initVars + 0x968) != o.m_handle) {
+        *(void**)((char*)m_initVars + 0x968) = o.m_handle;
+        *(float*)((char*)m_initVars + 0x96c) = 10.0f;
+    }
+    return 1;
+ZERO:
+    return 0;
+}
+
+long RS2_EnemyManager_libs::EnemyManager_IsAttackingBack(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle != 0) {
+        if (*(void**)((char*)m_initVars + 0x968) == o.m_handle) {
+            return 1;
+        }
+        return 0;
+    }
+    return *(long*)((char*)m_initVars + 0x968) != 0;
+}
+
+long RS2_EnemyManager_libs::EnemyManager_IsAttackBackForbiden(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x968) == o.m_handle) {
+        return 0;
+    }
+    return *(long*)((char*)m_initVars + 0x970);
+}
+
+// NONMATCHING: 98.9% register allocation / branch layout differs from original
+long RS2_EnemyManager_libs::EnemyManager_IsAttackForbiden(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(void**)((char*)m_initVars + 0x968) == o.m_handle || *(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
+        return 0;
+    }
+    return *(long*)((char*)m_initVars + 0x974);
+}
+
+void RS2_EnemyManager_libs::EnemyManager_InformPlayerParringAttackBack(object) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0x970) = 1;
+    *(long*)((char*)m_initVars + 0x974) = 1;
+    EnemyManager_ResetAttackTime();
 }
 

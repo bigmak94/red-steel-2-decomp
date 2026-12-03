@@ -1,7 +1,9 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 struct MDF;
 struct MTH_tt_Curve;
-struct MTH_tt_Matrix44;
+struct MTH_tt_Matrix44 { float m[16]; };
+struct ZDE;
 struct sHitInfo;
 struct Root;
 
@@ -256,7 +258,7 @@ public:
     object GEEA_Mover_Functions_GetBoneWithID(long);
     object GEEA_Mover_Functions_GetBone();
     vector GEEA_Mover_Functions_GetCurrentBasePosition();
-    float GEEA_Mover_Functions_GetCurrentPosition();
+    vector GEEA_Mover_Functions_GetCurrentPosition();
     vector GEEA_Mover_Functions_GetCurrentRealPosition();
     vector GEEA_Mover_Functions_GetCurrentRealRotation();
     MTH_tt_Matrix44 GEEA_Mover_Functions_GetCurrentRotation();
@@ -265,9 +267,9 @@ public:
     object GEEA_Mover_Functions_GetFocused();
     vector GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection();
     vector GEEA_Mover_Functions_GetFrontExactMiddleOfMyPosition();
-    float GEEA_Mover_Functions_GetFrontExactMiddleOfPlayerPosition();
+    vector GEEA_Mover_Functions_GetFrontExactMiddleOfPlayerPosition();
     vector GEEA_Mover_Functions_GetFrontLeftOfPlayerPosition();
-    float GEEA_Mover_Functions_GetFrontMiddleOfPlayerPosition();
+    vector GEEA_Mover_Functions_GetFrontMiddleOfPlayerPosition();
     vector GEEA_Mover_Functions_GetFrontRightOfPlayerPosition();
     object GEEA_Mover_Functions_GetGatlingBone2();
     object GEEA_Mover_Functions_GetGatlingBone();
@@ -277,15 +279,15 @@ public:
     float GEEA_Mover_Functions_GetModifierPosition();
     void GEEA_Mover_Functions_GetModifierRotation();
     float GEEA_Mover_Functions_GetPercentOfBlendRotation(float, MTH_tt_Matrix44);
-    float GEEA_Mover_Functions_GetPlayerFrontPosWithRotWithoutZ(MTH_tt_Matrix44, float);
-    float GEEA_Mover_Functions_GetPlayerFrontPosWithRot(MTH_tt_Matrix44, float);
+    vector GEEA_Mover_Functions_GetPlayerFrontPosWithRotWithoutZ(MTH_tt_Matrix44, float);
+    vector GEEA_Mover_Functions_GetPlayerFrontPosWithRot(MTH_tt_Matrix44, float);
     float GEEA_Mover_Functions_GetPlayerLife();
     float GEEA_Mover_Functions_GetPlayerMaxLife();
     vector GEEA_Mover_Functions_GetPlayerPositionWithoutZ();
     vector GEEA_Mover_Functions_GetPlayerPosition();
-    vector GEEA_Mover_Functions_GetPlayerRotation();
+    MTH_tt_Matrix44 GEEA_Mover_Functions_GetPlayerRotation();
     vector GEEA_Mover_Functions_GetPointerDirection();
-    float GEEA_Mover_Functions_GetPointerPositionFrontOfPlayer();
+    vector GEEA_Mover_Functions_GetPointerPositionFrontOfPlayer();
     vector GEEA_Mover_Functions_GetPointerPosition();
     object GEEA_Mover_Functions_GetRefObject();
     vector GEEA_Mover_Functions_GetRefPos();
@@ -524,8 +526,8 @@ public:
     long GEEA_Mover_GetDirFromUpOfDirection(long);
     vector GEEA_Mover_GetDirToCandidateRadius(vector, vector, float, object);
     vector GEEA_Mover_GetExternalForce();
-    float GEEA_Mover_GetFrontPositionFromPlayerWithoutZ(float);
-    float GEEA_Mover_GetFrontPositionFromPlayer(float);
+    vector GEEA_Mover_GetFrontPositionFromPlayerWithoutZ(float);
+    vector GEEA_Mover_GetFrontPositionFromPlayer(float);
     vector GEEA_Mover_GetFrontVectorFromPlayerWithoutZ();
     vector GEEA_Mover_GetFrontVectorFromPlayer();
     float GEEA_Mover_GetNearestNPCSq();
@@ -605,4 +607,519 @@ public:
     static long TRIGGER_GEEA_Mover_FirstInit(void*, ViD_tt_Stock_&);
     static long TRIGGER_GEEA_Mover_OnDestroy(void*, ViD_tt_Stock_&);
 };
+
+#include "ai2cpp/vector_ops.h"
+// ---- externs / helpers used by this file ----
+#define UNIV(off) (*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
+#define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
+void* SCR_go_GetUniverseInit();
+void* SCR_go_GetNativeObject(SCR* scr);
+void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+void* OBJ_MDFGet_C(OBJ* o, long a, long b);
+OBJ* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecSetNormalize_C(MTH_tt_Vector3* v);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+long MTH_VecNull_C(MTH_tt_Vector3* v);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecSqrNorm_C(MTH_tt_Vector3* v);
+float MTH_FloatMin_C(float a, float b);
+void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_M44TransformVector_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_M44TransformVertex_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_M44FromRotation_C(MTH_tt_Vector3* axis, float angle, MTH_tt_Matrix44* m);
+void ZDE_SortRef_C(ZDE* z, long a);
+long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long max, long flag);
+void DBG_Assert_C(long cond, char* msg);
+class RS2_PlayerController_libs { public: long PC_GetAction(); };
+class RS2_Pawn_Player_libs { public: long PawnPlr_CanParryDir(long); long PawnPlr_GetAttackPower(); };
+class RS2_InputManager_libs { public: long InputManager_GetSlashDir(); long InputManager_SpecialMoveDetected(); };
+struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
+static void* lbl_1_bss_D5C;
+static unsigned long lbl_1_bss_D58;
+
+// ---- function bodies (address order) ----
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Global_Init(SCR* scr) { return 0; }
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_PlayerShoot() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 2;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPlayerBlockingVertical() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e6c)))->PawnPlr_CanParryDir(0);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPlayerBlockingHorizontal() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e6c)))->PawnPlr_CanParryDir(1);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPlayerBlockingSimple() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = 0;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPlayerBlocking() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = 0;
+    if (GEEA_Mover_Functions_IsPlayerBlockingVertical() != 0 || GEEA_Mover_Functions_IsPlayerBlockingHorizontal() != 0) r = 1;
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPlayerDefending() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = GEEA_Mover_Functions_IsPlayerBlocking();
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPlayerNedingLock() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r;
+    long a = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction();
+    r = 0;
+    if (a == 0x1f) goto END;
+    if (a <= 4) goto END;
+    if (a == 0x29) goto END;
+    r = 1;
+END:
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_LastAttackIsStrong() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e6c)))->PawnPlr_GetAttackPower() > 2;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_LastAttackIsVertical() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e78)))->InputManager_GetSlashDir() == 2;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_LastAttackMatchWithMe() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long v = GEEA_Mover_Functions_LastAttackIsVertical();
+    long a = FLD(long, m_initVars, 0x548);
+    long r = 1;
+    long t = 0;
+    if (a != 0 && v != 0) t = 1;
+    if (t == 0) {
+        t = 0;
+        if (a != 0 || v != 0) t = 1;
+        if (t != 0) r = 0;
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_SlashDetected() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e78)))->InputManager_SpecialMoveDetected();
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+// NONMATCHING: 99.5% stack slot order of pointer/position temporaries differs
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsPointerOnMe() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector pd = GEEA_Mover_Functions_GetPointerDirection();
+    vector pp = GEEA_Mover_Functions_GetPlayerPosition();
+    vector rp = GEEA_Mover_Functions_GetCurrentRealPosition();
+    vector d;
+    d.x = rp.x - pp.x;
+    d.y = rp.y - pp.y;
+    d.z = rp.z - pp.z;
+    vector n;
+    MTH_VecNormalize_C(&d, &n);
+    vector p;
+    MTH_VecNormalize_C(&pd, &p);
+    float dot = MTH_VecDotProduct_C(&p, &n);
+    long __r = dot > 0.98f;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+void GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Fight_StaticInit() {}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Fight_Init(SCR* scr) { return 0; }
+
+vector GEEA_Mover_libs::GEEA_Mover_GetFrontVectorFromPlayer() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetVectorRotation(GEEA_Mover_Functions_GetPlayerRotation());
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_GetFrontVectorFromPlayerWithoutZ() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector r = GEEA_Mover_GetFrontVectorFromPlayer();
+    r.z = 0.0f;
+    if (MTH_VecNullEpsilon_C(&r) == 0) {
+        MTH_VecSetNormalize_C(&r);
+    } else {
+        vector z(0.0f, 0.0f, 0.0f);
+        r.x = z.x;
+        r.y = z.y;
+        r.z = z.z;
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_GetFrontPositionFromPlayer(float f) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerPosition() + (GEEA_Mover_GetFrontVectorFromPlayer() * f);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_GetFrontPositionFromPlayerWithoutZ(float f) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerPosition() + (GEEA_Mover_GetFrontVectorFromPlayerWithoutZ() * f);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+inline vector TransVecM(MTH_tt_Matrix44* m, const vector& a) { vector r; MTH_M44TransformVector_C(m, (MTH_tt_Vector3*)&a, &r); return r; }
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetPlayerFrontPosWithRot(MTH_tt_Matrix44 m, float f) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerPosition() + (TransVecM(&m, GEEA_Mover_GetFrontVectorFromPlayer()) * f);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+inline vector TransVecV(MTH_tt_Matrix44* m, const vector& a) { vector r; MTH_M44TransformVertex_C(m, (MTH_tt_Vector3*)&a, &r); return r; }
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetPlayerFrontPosWithRotWithoutZ(MTH_tt_Matrix44 m, float f) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerPosition() + (TransVecV(&m, GEEA_Mover_GetFrontVectorFromPlayerWithoutZ()) * f);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontExactMiddleOfPlayerPosition() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_GetFrontPositionFromPlayerWithoutZ(1.0f);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontMiddleOfPlayerPosition() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_GetFrontPositionFromPlayerWithoutZ(FLD(float, m_initVars, 0x1fc));
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+inline MTH_tt_Matrix44 RotMatZ(float a) { vector ax(0.0f, 0.0f, 1.0f); MTH_tt_Matrix44 m; MTH_M44FromRotation_C(&ax, a, &m); return m; }
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontRightOfPlayerPosition() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerFrontPosWithRotWithoutZ(RotMatZ(0.01f), FLD(float, m_initVars, 0x1fc));
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+inline MTH_tt_Matrix44 RotMatZL(float a) { vector ax(0.0f, 0.0f, 1.0f); MTH_tt_Matrix44 m; MTH_M44FromRotation_C(&ax, a, &m); return m; }
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontLeftOfPlayerPosition() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerFrontPosWithRotWithoutZ(RotMatZL(0.01f), FLD(float, m_initVars, 0x1fc));
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetPointerPositionFrontOfPlayer() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector __r = GEEA_Mover_Functions_GetPlayerPosition() + GEEA_Mover_Functions_GetPointerDirection();
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+void GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Extended_StaticInit() {}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Extended_Init(SCR* scr) { return 0; }
+
+// NONMATCHING: 93.9% register allocation of loop locals and object args differs
+float GEEA_Mover_libs::GEEA_Mover_GetNearestNPCSq() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    object arr[28];
+    float zero;
+    float best = -1.0f;
+    ZDE* z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, FLD(long, m_initVars, 0x60c));
+    DBG_Assert_C((long)z, (char*)"la valeur entr\xe9 pour la zde d'explosion du drone est invalide.");
+    if (z != 0) {
+        ZDE_SortRef_C(z, 2);
+        long n = ZDE_ZdeMdfGetAllOverlaps_C(z, (OBJ**)arr, 0x1c, 1);
+        zero = 0.0f;
+        for (long i = 0; i < n; i++) {
+            if (arr[i].m_handle == lbl_1_bss_D5C) continue;
+            OBJ* m = OBJ_GetModifier(m_scr, ObjFromHandle(arr[i].m_handle), ObjFromHandle(m_obj), lbl_1_bss_D58);
+            if (m == 0) continue;
+            if (best > zero) {
+                vector p;
+                OBJ_PosGet_C((OBJ*)arr[i].m_handle, &p);
+                vector c = GEEA_Mover_Functions_GetCurrentPosition();
+                vector df = p - c;
+                float d2 = MTH_VecSqrNorm_C(&df);
+                best = MTH_FloatMin_C(best, d2);
+            } else {
+                vector p;
+                OBJ_PosGet_C((OBJ*)arr[i].m_handle, &p);
+                vector c = GEEA_Mover_Functions_GetCurrentPosition();
+                vector df = p - c;
+                best = MTH_VecSqrNorm_C(&df);
+            }
+        }
+    }
+    SCR2CPP_PopContext(ctx);
+    return best;
+}
+
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector v(0.0f, 1.0f, 0.0f);
+    vector r;
+    MTH_VecLocalToGlobal_C(m_obj, &v, &r);
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+// NONMATCHING: 99.8% stack slot order of the two helper results differs
+vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontExactMiddleOfMyPosition() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector cur = GEEA_Mover_Functions_GetCurrentPosition();
+    vector dir = GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection();
+    vector __r = vector(dir.x + cur.x, dir.y + cur.y, dir.z + cur.z);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsInAttackAnim() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = 1;
+    if (!(FLD(float, m_initVars, 0x8bc) >= 0.0f)) {
+        long t = 0;
+        if (FLD(long, m_initVars, 0xf0c) == FLD(long, m_initVars, 0xebc)) {
+            if (FLD(long, m_initVars, 0xf10) == 0) t = 1;
+        }
+        if (t == 0) r = 0;
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsInAttackEndAnim() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = FLD(float, m_initVars, 0x8c0) >= 0.0f;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_CanPlayAttackAnim() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = 0;
+    if (GEEA_Mover_Functions_IsInAttackAnim() == 0) {
+        if (GEEA_Mover_Functions_IsInAttackEndAnim() == 0) {
+            if (FLD(long, m_initVars, 0x7f4) == 0) r = 1;
+        }
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_CanPlayAttackEndAnim() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = 0;
+    if (GEEA_Mover_Functions_IsInAttackAnim() == 0) {
+        if (GEEA_Mover_Functions_IsInAttackEndAnim() == 0) {
+            if (FLD(long, m_initVars, 0x7f4) != 0) r = 1;
+        }
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_CanAttack() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = FLD(long, m_initVars, 0x7f4);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+// NONMATCHING: 99.7% stack slots of temporaries and constant load order differ
+long GEEA_Mover_libs::GEEA_Mover_IsInSin(vector v, float f, long b) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    vector d = v - GEEA_Mover_Functions_GetCurrentRealPosition();
+    vector dir = GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection();
+    d.z = 0.0f;
+    dir.z = 0.0f;
+    if (b != 0) {
+        vector t = -dir;
+        dir.x = t.x;
+        dir.y = t.y;
+        dir.z = t.z;
+    }
+    if (MTH_VecNull_C(&d) == 0) MTH_VecSetNormalize_C(&d);
+    float dot = MTH_VecDotProduct_C(&d, &dir);
+    if (dot >= f) {
+        SCR2CPP_PopContext(ctx);
+        return 0;
+    }
+    SCR2CPP_PopContext(ctx);
+    return 1;
+}
+
+// NONMATCHING: 91.8% by-value vector argument copy register order differs
+long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMe(vector v) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = GEEA_Mover_IsInSin(v, FLD(float, m_initVars, 0x774), 0);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+// NONMATCHING: 91.8% by-value vector argument copy register order differs
+long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMeForHit(vector v) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = GEEA_Mover_IsInSin(v, FLD(float, m_initVars, 0x778), 0);
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+// NONMATCHING: 87.0% stack slot order of sight/negation temporaries differs
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsInMyFieldOfView(vector v) {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = GEEA_Mover_IsInSin(v, FLD(float, m_initVars, 0x770), GEEA_Mover_SightIsRevert(-SightOfObj(m_obj)));
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_IsExtraPriority() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = 0;
+    if (FLD(long, m_initVars, 0xd20) != 0) {
+        if (FLD(long, m_initVars, 0xc44) != 0) r = 1;
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
+
+void GEEA_Mover_libs::GEEA_Mover_Functions_Self_Info_Extended_StaticInit() {
+    lbl_1_bss_D5C = LOA_pt_KeySearchRealAddress(0x1000014e, 0);
+    lbl_1_bss_D58 = 0x100004cd;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_Self_Info_Extended_Init(SCR* scr) { return 0; }
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsShockwaveOn() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 0x1b;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsLiftOn() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 0x14;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsEarthquakeOn() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 0x27;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsShieldOn() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 0x2a;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsFireAndForgetOn() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 3;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsFireAndForgetShootOn() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long __r = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV(0x13e70)))->PC_GetAction() == 4;
+    SCR2CPP_PopContext(ctx);
+    return __r;
+}
+
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsShockwaveActivated() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    long r = 0;
+    if (GEEA_Mover_Functions_IsShockwaveOn() != 0) {
+        if (FLD(long, m_initVars, 0x550) == 0) r = 1;
+    }
+    SCR2CPP_PopContext(ctx);
+    return r;
+}
 

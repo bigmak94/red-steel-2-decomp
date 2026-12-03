@@ -166,6 +166,16 @@ Read it as: `fcmpo cr0, fA, fB` then a branch that JUMPS OVER the body when the 
 | `cror eq, gt, eq` + `beq L`       | `if (!(a >= b)) { body }`                      |
 | `bgt L`                           | `if (!(a > b)) { body }`                       |
 | `blt L`                           | `if (!(a < b)) { body }`                       |
+**When the branch jumps TO a label you write as `goto L` (not over a body)** the condition is the branch
+condition itself, NOT the table's body condition:
+| asm                               | write                              |
+|-----------------------------------|------------------------------------|
+| `cror eq, gt, eq` + `bne L`       | `if (!(a >= b)) goto L;`           |
+| `cror eq, gt, eq` + `beq L`       | `if (a >= b) goto L;`              |
+| `cror eq, lt, eq` + `bne L`       | `if (!(a <= b)) goto L;`           |
+| `cror eq, lt, eq` + `beq L`       | `if (a <= b) goto L;`              |
+| `bgt L` / `blt L` / `bge L` / `ble L` | `if (a > b)` / `<` / `!(a < b)` / `!(a > b)` `goto L;` |
+Several "one bne/beq off at 99.9%" functions were exactly this (P0394 Action_bUpdate fixed by the lead).
 `a` = fA (first fcmp operand), `b` = fB. If the code right after the branch is the ELSE part (the body is
 at L), write the negated condition. Several agents "found the table inverted": in every case the
 fall-through was the else-part. Trust the table, then check which block falls through.
@@ -297,3 +307,7 @@ Use `grep -n -A30 "::MSGLIB_RegisterMe()" src/Ai2CppWiiFinal/P0225_*.cpp` to see
   Declare the real layout (`long handle, mdf, type, count; long members[10];`) and let the compiler generate
   `operator=` (force emission with a helper `void X_CopyForEmit(X& a, const X& b) { a = b; }`). Hand-written
   copies never match. The same struct assigned inside other functions gives the same inline loop. (lead, P0336)
+- `#pragma dont_inline on` affects EVERY call compiled inside its region (context guard ctor, vector ops...).
+  Wrap ONLY the tiny helper definitions themselves, never a function that uses inline helpers. (P0340)
+- `MSGLIB_FlagMessageNotFound`: some classes clear the flags with `flags &= (-2 << (i+5))` (clears the low bits
+  too), not `~(1 << (i+5))`; check the asm (`slw` of -2 then `and`). (P0382)

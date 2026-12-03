@@ -233,17 +233,19 @@ void RS2_Objective_libs::RS2_Objective_SetSubObjectiveCount(long v) {
 }
 
 // RS2_Objective_SetVerbose__18RS2_Objective_libsFll
+// NONMATCHING: 99.4% register assignment of iv/text differs
 void RS2_Objective_libs::RS2_Objective_SetVerbose(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     VARS_L(0x0) = a;
     if (b != 0) {
-        if (IV_L(0x34) > -1) {
+        char* iv = (char*)m_initVars;
+        if (*(long*)(iv + 0x34) != -1) {
             unsigned short* text = GetUpdateText();
-            long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(IV_L(0x34));
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(sp + 1, text, IV_L(0x4c), VARS_L(0x4));
+            long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(*(long*)((char*)m_initVars + 0x34));
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(sp + 1, text, *(long*)(iv + 0x4c), VARS_L(0x4));
         } else {
             unsigned short* text = GetUpdateText();
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(IV_L(0x3c) + 1, text, IV_L(0x4c), VARS_L(0x4));
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(*(long*)((char*)m_initVars + 0x3c) + 1, text, *(long*)(iv + 0x4c), VARS_L(0x4));
         }
     }
 }
@@ -318,43 +320,52 @@ void RS2_Objective_libs::RS2_Objective_OnCompletion() {
 }
 
 // RS2_Objective_OnUpdate__18RS2_Objective_libsFv
+// NONMATCHING: 98% callee-saved register assignment differs (this/vars/iv order)
 void RS2_Objective_libs::RS2_Objective_OnUpdate() {
     SCR2CPP_Context ctx(m_scr);
-    if (VARS_L(0x0) != 0) {
-        if (IV_L(0x34) > -1) {
+    char* vars = (char*)m_vars;
+    if (*(long*)vars != 0) {
+        char* iv = (char*)m_initVars;
+        if (*(long*)(iv + 0x34) > -1) {
             unsigned short* text = GetUpdateText();
-            long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(IV_L(0x34));
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayTracker(sp + 1, text, IV_L(0x4c), VARS_L(0x4));
+            long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(*(long*)((char*)m_initVars + 0x34));
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayTracker(sp + 1, text, *(long*)(iv + 0x4c), *(long*)(vars + 0x4));
         } else {
             unsigned short* text = GetUpdateText();
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayTracker(IV_L(0x3c) + 1, text, IV_L(0x4c), VARS_L(0x4));
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayTracker(*(long*)((char*)m_initVars + 0x3c) + 1, text, *(long*)(iv + 0x4c), *(long*)(vars + 0x4));
         }
     }
 }
 
 // RS2_Objective_OnStarted__18RS2_Objective_libsFv
+// NONMATCHING: 99.6% register assignment of vars/text/sp differs
 void RS2_Objective_libs::RS2_Objective_OnStarted() {
     SCR2CPP_Context ctx(m_scr);
-    if (IV_L(0x40) == 0) {
-        if (VARS_L(0x0) != 0) {
-            if (IV_L(0x34) > -1) {
-                unsigned short* text = GetUpdateText();
-                long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(IV_L(0x34));
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(sp + 1, text, IV_L(0x4c), VARS_L(0x4));
+    char* iv = (char*)m_initVars;
+    if (*(long*)(iv + 0x40) == 0) {
+        char* vars = (char*)m_vars;
+        if (*(long*)vars != 0) {
+            if (*(long*)(iv + 0x34) > -1) {
+                long sp;
+                unsigned short* text;
+                text = GetUpdateText();
+                sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(*(long*)((char*)m_initVars + 0x34));
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(sp + 1, text, *(long*)(iv + 0x4c), *(long*)(vars + 0x4));
             } else {
                 unsigned short* text = GetUpdateText();
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(IV_L(0x3c) + 1, text, IV_L(0x4c), VARS_L(0x4));
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewObjective(*(long*)((char*)m_initVars + 0x3c) + 1, text, *(long*)(iv + 0x4c), *(long*)(vars + 0x4));
             }
         }
     } else {
-        if (VARS_L(0x0) != 0) {
-            if (IV_L(0x34) > -1) {
+        char* vars = (char*)m_vars;
+        if (*(long*)vars != 0) {
+            if (*(long*)(iv + 0x34) > -1) {
                 unsigned short* text = GetUpdateText();
-                long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(IV_L(0x34));
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewMission(sp + 1, text, IV_L(0x4c), VARS_L(0x4));
+                long sp = ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e94)))->QuestManager_GetQuestRelatedSafeplace(*(long*)((char*)m_initVars + 0x34));
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewMission(sp + 1, text, *(long*)(iv + 0x4c), *(long*)(vars + 0x4));
             } else {
                 unsigned short* text = GetUpdateText();
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewMission(IV_L(0x3c) + 1, text, IV_L(0x4c), VARS_L(0x4));
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UnivSlot(0x13e84)))->RS2_Hud_Quests_DisplayNewMission(*(long*)((char*)m_initVars + 0x3c) + 1, text, *(long*)(iv + 0x4c), *(long*)(vars + 0x4));
             }
         }
     }

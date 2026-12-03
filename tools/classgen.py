@@ -143,6 +143,27 @@ def infer_ret(sym, idx=None):
     return all_rets().get(sym)
 
 
+def _mangled_params(sym):
+    """Very small CodeWarrior mangled-parameter splitter: ['P3OBJ', 'P15MTH_tt_Matrix44', 'l', ...]."""
+    m = re.search(r"__F(.*)$", sym)
+    if not m:
+        return []
+    p, out, i = m.group(1), [], 0
+    while i < len(p):
+        j = i
+        while j < len(p) and p[j] in "PRCU":
+            j += 1
+        mm = re.match(r"(\d+)", p[j:])
+        if mm:
+            n = int(mm.group(1))
+            j += len(mm.group(1)) + n
+        else:
+            j += 1
+        out.append(p[i:j])
+        i = j
+    return out
+
+
 def hidden_ret(a):
     """Detect a class-type return through a hidden pointer (r3 = return slot, r4 = this)."""
     head = [l for l in a[:40] if not l.startswith(("stfd", "psq_st", "stw r0", "stwu", "mflr", "addi r11", "bl _savegpr", "stmw"))][:12]
@@ -175,7 +196,7 @@ def hidden_ret(a):
         return None
     # r3 dereferenced before the first call (this->vbptr->m_scr for the context): r3 is `this`, no hidden return
     for l in a:
-        if l.startswith("bl "):
+        if l.startswith("bl ") and "_savegpr" not in l and "_savefpr" not in l:
             break
         m = re.match(r"lwz r\d+, 0x0\((r\d+)\)$", l)
         if m and m.group(1) in ("r3", r_ret):
@@ -183,7 +204,19 @@ def hidden_ret(a):
     txt = chr(10).join(a)
     if "__ct__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44" in txt or "__as__15MTH_tt_Matrix44" in txt or re.search(r"(stfs f|stw r)\d+, 0x3c\(%s\)" % r_ret, txt):
         return "MTH_tt_Matrix44"
-    if re.search(r"(stfs f|stw r)\d+, 0x8\(%s\)" % r_ret, txt) or re.search(r"stfs f\d+, 0x4\(%s\)" % r_ret, txt) or "__ct__6vectorFfff" in txt or "mr r4, %s" % r_ret in txt:
+    # return slot passed as the N-th pointer argument of an engine call (OBJ_RotationGetM44_C(o, &ret), MTH_M44Mul_C(a, b, &ret))
+    for i, l in enumerate(a):
+        m8 = re.match(r"mr r([4-9]|10), %s$" % r_ret, l)
+        if not m8:
+            continue
+        for l2 in a[i + 1:i + 12]:
+            if l2.startswith("bl "):
+                ptypes = _mangled_params(l2[3:].strip())
+                k = int(m8.group(1)) - 3
+                if k < len(ptypes) and ptypes[k] in ("P15MTH_tt_Matrix44", "P14MTH_tt_Vector3"):
+                    return "MTH_tt_Matrix44" if "Matrix44" in ptypes[k] else "vector"
+                break
+    if re.search(r"(stfs f|stw r)\d+, 0x8\(%s\)" % r_ret, txt) or re.search(r"stfs f\d+, 0x4\(%s\)" % r_ret, txt) or re.search(r"mr r3, %s\n(?:[^\n]*\n){0,8}?bl __ct__6vectorFfff" % r_ret, txt) or "mr r4, %s" % r_ret in txt:
         return "vector"
     if re.search(r"stw r\d+, 0x0\(%s\)" % r_ret, txt):
         return "object"
@@ -196,6 +229,11 @@ def hidden_ret(a):
                     m6 = re.match(r"__a\w+__(\d+)(\w+?)F", callee)
                     if m6:  # operator=, +=, ... on the return slot: it is that class
                         return m6.group(2)[: int(m6.group(1))]
+                    if re.match(r"__(mi|pl|ml|dv|ng)__", callee) and "6vector" in callee:
+                        return "vector"  # vector operator result built in the return slot
+                    m7 = re.search(r"__FP(15MTH_tt_Matrix44|14MTH_tt_Vector3)", callee)
+                    if m7:  # engine call filling the return slot through its first pointer argument
+                        return "MTH_tt_Matrix44" if "Matrix44" in m7.group(1) else "vector"
                     return "->" + callee
     return None
 
@@ -217,7 +255,7 @@ def ret_from_lines(a):
     tail = a[last_bl + 1:]
     if any(re.match(r"(fmr|lfs|lfd|fadds|fsubs|fmuls|fdivs|fneg|fabs|frsp) f1,", l) for l in tail):
         return "float"
-    rw = [i for i, l in enumerate(tail) if re.match(r"(li|mr|lwz|lha|lhz|lbz|addi|lis|ori|rlwinm|clrlwi|neg|subf|or|and|srawi|cntlzw|extsh|extsb|xor|add) r3,", l)]
+    rw = [i for i, l in enumerate(tail) if re.match(r"(?!st|cmp|b|lf|fc)\w+\.? r3,", l)]
     if rw:
         later = tail[rw[-1] + 1:]
         # in a leaf, r3 used as scratch (consumed by a later store/op) is not a return value
@@ -488,7 +526,7 @@ def main():
         if "(" not in l:
             continue
         for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", l[l.find("("):]):
-            if tok not in known and (tok[0].isupper() or "_tt_" in tok) and not tok.startswith("Cast_"):
+            if tok not in known and (tok[0].isupper() or "_tt_" in tok or re.match(r"^(s[A-Z]|st_)", tok)) and not tok.startswith("Cast_"):
                 fwd.add(tok)
         head = l[:l.find("(")].split()
         if len(head) >= 2:

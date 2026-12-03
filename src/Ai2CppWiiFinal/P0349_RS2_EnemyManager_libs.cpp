@@ -236,6 +236,8 @@ public:
     long TTest_ShouldEnemyCounterSpam(ViD_tt_Stock_&);
 };
 
+
+#include "ai2cpp/vector_ops.h"
 // ---- free engine functions used by this packet (declared only) ----
 void Debug_SetOutputNum(SCR* scr, object o, long v);
 void Debug_TraceString(SCR* scr, object o, char* s);
@@ -243,6 +245,7 @@ void Debug_TraceObj(SCR* scr, object a, object b);
 void Debug_TraceEOL(SCR* scr, object o);
 void Debug_TraceFloat(SCR* scr, object o, float f);
 void Debug_TraceVector(SCR* scr, object o, vector v);
+void Debug_TraceInt(SCR* scr, object o, long v);
 long SCR_ObjMe_C();
 struct ObjP : object { ObjP(void* h) { m_handle = h; } };
 inline object ObjMe() { struct H : object { H(long h) { m_handle = (void*)h; } }; return H(SCR_ObjMe_C()); }
@@ -252,304 +255,376 @@ float TIME_Get_C();
 long Global_GetEnemyMainType(SCR* scr, object o, long t);
 OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetNativeObject(SCR* scr);
+void OBJ_ControlApplySet_C(OBJ* o, long v);
+void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
+void SCR_IsModel_C(SCR* scr, unsigned long k);
+OBJ* SCR_MainActorGet_C(long i);
+object Global_DuplicateInGlobal(SCR* scr, object a, object b);
+void OBJ_RejoinAndOrient_C(OBJ* a, OBJ* b);
+struct MDF;
+void MDF_ControlApplySet_C(MDF* m, long v);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+// ---- other script libraries (declared only; members are non-virtual unless noted) ----
 class RS2_Enemy_libs {
 public:
     void Enemy_SetEnemyIndex(long);
     long Enemy_IsUsedFirstTicket();
     long Enemy_GetLastDamageTypeRecorded();
+    long Enemy_GetNavigationState();
+    float Enemy_GetDotXTargetAndMe();
+    float Enemy_GetDistTargetLocation();
     void Enemy_SetRushToHelp(long);
     void Enemy_InformEnemyJustImpacted(object);
 };
 class FightSituation_libs {
 public:
     long FightSituation_IsActivated();
-    void FightSituation_InformArenaClosed();
-    object FightSituation_GetWallAnchor(long);
-    long FightSituation_GetWallType(long);
     void FightSituation_InformFightStart();
+    void FightSituation_InformArenaClosed();
     long FightSituation_GetCliffNotifierNumber();
     object FightSituation_GetCliffNotifier(long);
+    object FightSituation_GetWallAnchor(long);
+    long FightSituation_GetWallType(long);
     float FightSituation_GetTicketTime();
     long FightSituation_GetFirstTicketNumber();
     long FightSituation_GetSecondTicketNumber();
 };
 class RS2_Pawn_libs { public: long Pawn_GetPawnType(); };
-void OBJ_ControlApplySet_C(OBJ* o, long v);
+class RS2_Pawn_Player_libs { public: void PawnPlr_InstantRefillLife(); void PawnPlr_SetCombatMode(); };
+// dummy class: virtual index N of RS2_Enemy_libs lands at byte offset (N+2)*4 (N=266 Enemy_InformFightingInProgress,
+// N=320/321 the two virtuals called from UpdateEnemyInfo). Only used for calls, never defined.
 class EnemyVT : public virtual SCR2CPP_Root {
 public:
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-    virtual void f4();
-    virtual void f5();
-    virtual void f6();
-    virtual void f7();
-    virtual void f8();
-    virtual void f9();
-    virtual void f10();
-    virtual void f11();
-    virtual void f12();
-    virtual void f13();
-    virtual void f14();
-    virtual void f15();
-    virtual void f16();
-    virtual void f17();
-    virtual void f18();
-    virtual void f19();
-    virtual void f20();
-    virtual void f21();
-    virtual void f22();
-    virtual void f23();
-    virtual void f24();
-    virtual void f25();
-    virtual void f26();
-    virtual void f27();
-    virtual void f28();
-    virtual void f29();
-    virtual void f30();
-    virtual void f31();
-    virtual void f32();
-    virtual void f33();
-    virtual void f34();
-    virtual void f35();
-    virtual void f36();
-    virtual void f37();
-    virtual void f38();
-    virtual void f39();
-    virtual void f40();
-    virtual void f41();
-    virtual void f42();
-    virtual void f43();
-    virtual void f44();
-    virtual void f45();
-    virtual void f46();
-    virtual void f47();
-    virtual void f48();
-    virtual void f49();
-    virtual void f50();
-    virtual void f51();
-    virtual void f52();
-    virtual void f53();
-    virtual void f54();
-    virtual void f55();
-    virtual void f56();
-    virtual void f57();
-    virtual void f58();
-    virtual void f59();
-    virtual void f60();
-    virtual void f61();
-    virtual void f62();
-    virtual void f63();
-    virtual void f64();
-    virtual void f65();
-    virtual void f66();
-    virtual void f67();
-    virtual void f68();
-    virtual void f69();
-    virtual void f70();
-    virtual void f71();
-    virtual void f72();
-    virtual void f73();
-    virtual void f74();
-    virtual void f75();
-    virtual void f76();
-    virtual void f77();
-    virtual void f78();
-    virtual void f79();
-    virtual void f80();
-    virtual void f81();
-    virtual void f82();
-    virtual void f83();
-    virtual void f84();
-    virtual void f85();
-    virtual void f86();
-    virtual void f87();
-    virtual void f88();
-    virtual void f89();
-    virtual void f90();
-    virtual void f91();
-    virtual void f92();
-    virtual void f93();
-    virtual void f94();
-    virtual void f95();
-    virtual void f96();
-    virtual void f97();
-    virtual void f98();
-    virtual void f99();
-    virtual void f100();
-    virtual void f101();
-    virtual void f102();
-    virtual void f103();
-    virtual void f104();
-    virtual void f105();
-    virtual void f106();
-    virtual void f107();
-    virtual void f108();
-    virtual void f109();
-    virtual void f110();
-    virtual void f111();
-    virtual void f112();
-    virtual void f113();
-    virtual void f114();
-    virtual void f115();
-    virtual void f116();
-    virtual void f117();
-    virtual void f118();
-    virtual void f119();
-    virtual void f120();
-    virtual void f121();
-    virtual void f122();
-    virtual void f123();
-    virtual void f124();
-    virtual void f125();
-    virtual void f126();
-    virtual void f127();
-    virtual void f128();
-    virtual void f129();
-    virtual void f130();
-    virtual void f131();
-    virtual void f132();
-    virtual void f133();
-    virtual void f134();
-    virtual void f135();
-    virtual void f136();
-    virtual void f137();
-    virtual void f138();
-    virtual void f139();
-    virtual void f140();
-    virtual void f141();
-    virtual void f142();
-    virtual void f143();
-    virtual void f144();
-    virtual void f145();
-    virtual void f146();
-    virtual void f147();
-    virtual void f148();
-    virtual void f149();
-    virtual void f150();
-    virtual void f151();
-    virtual void f152();
-    virtual void f153();
-    virtual void f154();
-    virtual void f155();
-    virtual void f156();
-    virtual void f157();
-    virtual void f158();
-    virtual void f159();
-    virtual void f160();
-    virtual void f161();
-    virtual void f162();
-    virtual void f163();
-    virtual void f164();
-    virtual void f165();
-    virtual void f166();
-    virtual void f167();
-    virtual void f168();
-    virtual void f169();
-    virtual void f170();
-    virtual void f171();
-    virtual void f172();
-    virtual void f173();
-    virtual void f174();
-    virtual void f175();
-    virtual void f176();
-    virtual void f177();
-    virtual void f178();
-    virtual void f179();
-    virtual void f180();
-    virtual void f181();
-    virtual void f182();
-    virtual void f183();
-    virtual void f184();
-    virtual void f185();
-    virtual void f186();
-    virtual void f187();
-    virtual void f188();
-    virtual void f189();
-    virtual void f190();
-    virtual void f191();
-    virtual void f192();
-    virtual void f193();
-    virtual void f194();
-    virtual void f195();
-    virtual void f196();
-    virtual void f197();
-    virtual void f198();
-    virtual void f199();
-    virtual void f200();
-    virtual void f201();
-    virtual void f202();
-    virtual void f203();
-    virtual void f204();
-    virtual void f205();
-    virtual void f206();
-    virtual void f207();
-    virtual void f208();
-    virtual void f209();
-    virtual void f210();
-    virtual void f211();
-    virtual void f212();
-    virtual void f213();
-    virtual void f214();
-    virtual void f215();
-    virtual void f216();
-    virtual void f217();
-    virtual void f218();
-    virtual void f219();
-    virtual void f220();
-    virtual void f221();
-    virtual void f222();
-    virtual void f223();
-    virtual void f224();
-    virtual void f225();
-    virtual void f226();
-    virtual void f227();
-    virtual void f228();
-    virtual void f229();
-    virtual void f230();
-    virtual void f231();
-    virtual void f232();
-    virtual void f233();
-    virtual void f234();
-    virtual void f235();
-    virtual void f236();
-    virtual void f237();
-    virtual void f238();
-    virtual void f239();
-    virtual void f240();
-    virtual void f241();
-    virtual void f242();
-    virtual void f243();
-    virtual void f244();
-    virtual void f245();
-    virtual void f246();
-    virtual void f247();
-    virtual void f248();
-    virtual void f249();
-    virtual void f250();
-    virtual void f251();
-    virtual void f252();
-    virtual void f253();
-    virtual void f254();
-    virtual void f255();
-    virtual void f256();
-    virtual void f257();
-    virtual void f258();
-    virtual void f259();
-    virtual void f260();
-    virtual void f261();
-    virtual void f262();
-    virtual void f263();
-    virtual void f264();
-    virtual void f265();
-    virtual void f266();   // RS2_Enemy_libs::Enemy_InformFightingInProgress (vtable 0x430)
+    virtual long f0();
+    virtual long f1();
+    virtual long f2();
+    virtual long f3();
+    virtual long f4();
+    virtual long f5();
+    virtual long f6();
+    virtual long f7();
+    virtual long f8();
+    virtual long f9();
+    virtual long f10();
+    virtual long f11();
+    virtual long f12();
+    virtual long f13();
+    virtual long f14();
+    virtual long f15();
+    virtual long f16();
+    virtual long f17();
+    virtual long f18();
+    virtual long f19();
+    virtual long f20();
+    virtual long f21();
+    virtual long f22();
+    virtual long f23();
+    virtual long f24();
+    virtual long f25();
+    virtual long f26();
+    virtual long f27();
+    virtual long f28();
+    virtual long f29();
+    virtual long f30();
+    virtual long f31();
+    virtual long f32();
+    virtual long f33();
+    virtual long f34();
+    virtual long f35();
+    virtual long f36();
+    virtual long f37();
+    virtual long f38();
+    virtual long f39();
+    virtual long f40();
+    virtual long f41();
+    virtual long f42();
+    virtual long f43();
+    virtual long f44();
+    virtual long f45();
+    virtual long f46();
+    virtual long f47();
+    virtual long f48();
+    virtual long f49();
+    virtual long f50();
+    virtual long f51();
+    virtual long f52();
+    virtual long f53();
+    virtual long f54();
+    virtual long f55();
+    virtual long f56();
+    virtual long f57();
+    virtual long f58();
+    virtual long f59();
+    virtual long f60();
+    virtual long f61();
+    virtual long f62();
+    virtual long f63();
+    virtual long f64();
+    virtual long f65();
+    virtual long f66();
+    virtual long f67();
+    virtual long f68();
+    virtual long f69();
+    virtual long f70();
+    virtual long f71();
+    virtual long f72();
+    virtual long f73();
+    virtual long f74();
+    virtual long f75();
+    virtual long f76();
+    virtual long f77();
+    virtual long f78();
+    virtual long f79();
+    virtual long f80();
+    virtual long f81();
+    virtual long f82();
+    virtual long f83();
+    virtual long f84();
+    virtual long f85();
+    virtual long f86();
+    virtual long f87();
+    virtual long f88();
+    virtual long f89();
+    virtual long f90();
+    virtual long f91();
+    virtual long f92();
+    virtual long f93();
+    virtual long f94();
+    virtual long f95();
+    virtual long f96();
+    virtual long f97();
+    virtual long f98();
+    virtual long f99();
+    virtual long f100();
+    virtual long f101();
+    virtual long f102();
+    virtual long f103();
+    virtual long f104();
+    virtual long f105();
+    virtual long f106();
+    virtual long f107();
+    virtual long f108();
+    virtual long f109();
+    virtual long f110();
+    virtual long f111();
+    virtual long f112();
+    virtual long f113();
+    virtual long f114();
+    virtual long f115();
+    virtual long f116();
+    virtual long f117();
+    virtual long f118();
+    virtual long f119();
+    virtual long f120();
+    virtual long f121();
+    virtual long f122();
+    virtual long f123();
+    virtual long f124();
+    virtual long f125();
+    virtual long f126();
+    virtual long f127();
+    virtual long f128();
+    virtual long f129();
+    virtual long f130();
+    virtual long f131();
+    virtual long f132();
+    virtual long f133();
+    virtual long f134();
+    virtual long f135();
+    virtual long f136();
+    virtual long f137();
+    virtual long f138();
+    virtual long f139();
+    virtual long f140();
+    virtual long f141();
+    virtual long f142();
+    virtual long f143();
+    virtual long f144();
+    virtual long f145();
+    virtual long f146();
+    virtual long f147();
+    virtual long f148();
+    virtual long f149();
+    virtual long f150();
+    virtual long f151();
+    virtual long f152();
+    virtual long f153();
+    virtual long f154();
+    virtual long f155();
+    virtual long f156();
+    virtual long f157();
+    virtual long f158();
+    virtual long f159();
+    virtual long f160();
+    virtual long f161();
+    virtual long f162();
+    virtual long f163();
+    virtual long f164();
+    virtual long f165();
+    virtual long f166();
+    virtual long f167();
+    virtual long f168();
+    virtual long f169();
+    virtual long f170();
+    virtual long f171();
+    virtual long f172();
+    virtual long f173();
+    virtual long f174();
+    virtual long f175();
+    virtual long f176();
+    virtual long f177();
+    virtual long f178();
+    virtual long f179();
+    virtual long f180();
+    virtual long f181();
+    virtual long f182();
+    virtual long f183();
+    virtual long f184();
+    virtual long f185();
+    virtual long f186();
+    virtual long f187();
+    virtual long f188();
+    virtual long f189();
+    virtual long f190();
+    virtual long f191();
+    virtual long f192();
+    virtual long f193();
+    virtual long f194();
+    virtual long f195();
+    virtual long f196();
+    virtual long f197();
+    virtual long f198();
+    virtual long f199();
+    virtual long f200();
+    virtual long f201();
+    virtual long f202();
+    virtual long f203();
+    virtual long f204();
+    virtual long f205();
+    virtual long f206();
+    virtual long f207();
+    virtual long f208();
+    virtual long f209();
+    virtual long f210();
+    virtual long f211();
+    virtual long f212();
+    virtual long f213();
+    virtual long f214();
+    virtual long f215();
+    virtual long f216();
+    virtual long f217();
+    virtual long f218();
+    virtual long f219();
+    virtual long f220();
+    virtual long f221();
+    virtual long f222();
+    virtual long f223();
+    virtual long f224();
+    virtual long f225();
+    virtual long f226();
+    virtual long f227();
+    virtual long f228();
+    virtual long f229();
+    virtual long f230();
+    virtual long f231();
+    virtual long f232();
+    virtual long f233();
+    virtual long f234();
+    virtual long f235();
+    virtual long f236();
+    virtual long f237();
+    virtual long f238();
+    virtual long f239();
+    virtual long f240();
+    virtual long f241();
+    virtual long f242();
+    virtual long f243();
+    virtual long f244();
+    virtual long f245();
+    virtual long f246();
+    virtual long f247();
+    virtual long f248();
+    virtual long f249();
+    virtual long f250();
+    virtual long f251();
+    virtual long f252();
+    virtual long f253();
+    virtual long f254();
+    virtual long f255();
+    virtual long f256();
+    virtual long f257();
+    virtual long f258();
+    virtual long f259();
+    virtual long f260();
+    virtual long f261();
+    virtual long f262();
+    virtual long f263();
+    virtual long f264();
+    virtual long f265();
+    virtual long f266();
+    virtual long f267();
+    virtual long f268();
+    virtual long f269();
+    virtual long f270();
+    virtual long f271();
+    virtual long f272();
+    virtual long f273();
+    virtual long f274();
+    virtual long f275();
+    virtual long f276();
+    virtual long f277();
+    virtual long f278();
+    virtual long f279();
+    virtual long f280();
+    virtual long f281();
+    virtual long f282();
+    virtual long f283();
+    virtual long f284();
+    virtual long f285();
+    virtual long f286();
+    virtual long f287();
+    virtual long f288();
+    virtual long f289();
+    virtual long f290();
+    virtual long f291();
+    virtual long f292();
+    virtual long f293();
+    virtual long f294();
+    virtual long f295();
+    virtual long f296();
+    virtual long f297();
+    virtual long f298();
+    virtual long f299();
+    virtual long f300();
+    virtual long f301();
+    virtual long f302();
+    virtual long f303();
+    virtual long f304();
+    virtual long f305();
+    virtual long f306();
+    virtual long f307();
+    virtual long f308();
+    virtual long f309();
+    virtual long f310();
+    virtual long f311();
+    virtual long f312();
+    virtual long f313();
+    virtual long f314();
+    virtual long f315();
+    virtual long f316();
+    virtual long f317();
+    virtual long f318();
+    virtual long f319();
+    virtual long f320();
+    virtual long f321();
 };
-class RS2_Pawn_Player_libs { public: void PawnPlr_InstantRefillLife(); };
-void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
-void SCR_IsModel_C(SCR* scr, unsigned long k);
-OBJ* SCR_MainActorGet_C(long i);
-object Global_DuplicateInGlobal(SCR* scr, object a, object b);
+#define EN(x) ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)(x)))
+#define EV(x) ((EnemyVT*)SCR_go_GetNativeObject((SCR*)(x)))
+float MTH_FloatCos_C(float a);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* p);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
+float SlowMotion_GetRealDT(SCR* scr, object o);
+
 // EnemyManager_FS_Backup_Position__21RS2_EnemyManager_libsFll (88)
 vector RS2_EnemyManager_libs::EnemyManager_FS_Backup_Position(long, long) {
     SCR2CPP_Context ctx(m_scr);
@@ -620,6 +695,69 @@ void RS2_EnemyManager_libs::EnemyManager_ErrorStringAndVector(char* s, vector v)
     Debug_TraceVector(m_scr, ObjP(m_obj), v);
     Debug_TraceEOL(m_scr, ObjP(m_obj));
 }
+// EnemyManager_GetRepulsiveVector__21RS2_EnemyManager_libsF6object (204)
+vector RS2_EnemyManager_libs::EnemyManager_GetRepulsiveVector(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    vector r(0.0f, 0.0f, 0.0f);
+    for (long i = 0; i < 6; i++) {
+        void* a = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (a != 0) {
+            SCR* sc = (SCR*)OBJ_GetModifier(m_scr, ObjP(m_obj), ObjP(a), lbl_1_bss_CBC);
+            if (sc != 0) {
+                SCR_IsModel_C(sc, lbl_1_bss_CB8);
+            }
+        }
+    }
+    return r;
+}
+// NONMATCHING: 99.3% register and stack-slot layout of the vector temporaries differs (declaration orders tried)
+// EnemyManager_SoftColCompute__21RS2_EnemyManager_libsF6object (656)
+vector RS2_EnemyManager_libs::EnemyManager_SoftColCompute(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    vector v1;
+    if (*(long*)((char*)m_initVars + 8) > 1) {
+        v1 = vector(0.0f, 0.0f, 0.0f);
+        vector v2;
+        {
+            vector t;
+            OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&t);
+            v2 = t;
+        }
+        long cnt = 0;
+        long k = 0;
+        for (long i = 0; i < 128; i++) {
+            void* h = *(void**)((char*)m_initVars + i * 4 + 0xc);
+            if (h != 0) {
+                if (h != o.m_handle) {
+                    vector p;
+                    OBJ_PosGet_C((OBJ*)h, (MTH_tt_Vector3*)&p);
+                    vector d;
+                    d = v2 - p;
+                    d.z = 0.0f;
+                    float len = MTH_VecNorm_C((MTH_tt_Vector3*)&d);
+                    if (len > 0.0f && len < 1.0f) {
+                        vector n = d / len;
+                        float w = 0.1f * (1.0f - len);
+                        vector tt(n.x * w, n.y * w, n.z * w);
+                        v1.x = v1.x + tt.x;
+                        v1.y = v1.y + tt.y;
+                        v1.z = v1.z + tt.z;
+                        cnt++;
+                    }
+                }
+                k++;
+                if (k == *(long*)((char*)m_initVars + 8)) break;
+            }
+        }
+        if (cnt > 0) {
+            v1.x = v1.x / (float)cnt;
+            v1.y = v1.y / (float)cnt;
+            v1.z = v1.z / (float)cnt;
+        }
+    }
+    float dt = SlowMotion_GetRealDT(m_scr, ObjP(m_obj));
+    return v1 / dt;
+}
 // EnemyManager_DisplayGaugeSet__21RS2_EnemyManager_libsFl (76)
 void RS2_EnemyManager_libs::EnemyManager_DisplayGaugeSet(long v) {
     SCR2CPP_Context ctx(m_scr);
@@ -660,6 +798,67 @@ object RS2_EnemyManager_libs::EnemyManager_GetMostDangerousEnemy() {
     SCR2CPP_Context ctx(m_scr);
     return *(object*)((char*)m_initVars + 0x820);
 }
+// NONMATCHING: 94.1% float register assignment: original keeps dist in f28 and bestDot in f25 (ours swapped); declaration orders tried
+// EnemyManager_SuggestEnemyToSlash__21RS2_EnemyManager_libsF6objectl (448)
+object RS2_EnemyManager_libs::EnemyManager_SuggestEnemyToSlash(object o, long l) {
+    SCR2CPP_Context ctx(m_scr);
+    object r;
+    float bestDot = 0.0f;
+    float bestDist = 10000000.0f;
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h != 0) {
+            OBJ* ob = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+            float dot = EN(ob)->Enemy_GetDotXTargetAndMe();
+            float dist = EN(ob)->Enemy_GetDistTargetLocation();
+            if (!(dot < MTH_FloatCos_C(0.862999976f) - 0.2f)) {
+                if (!(dist > 5.0f)) {
+                    long flag = 0;
+                    if (dot > bestDot) {
+                        if (dist <= bestDist) flag = 1;
+                        else if (dist < bestDist + 1.5f) flag = 1;
+                    }
+                    if (flag) {
+                        bestDot = dot;
+                        r.m_handle = h;
+                        bestDist = dist;
+                    }
+                }
+            }
+        }
+    }
+    return r;
+}
+// NONMATCHING: 85.7% mtctr/bdnz counted loop over the 0x8bc array not generated; register numbering differs
+// EnemyManager_SetLastEnemyImpacted__21RS2_EnemyManager_libsF6object (332)
+void RS2_EnemyManager_libs::EnemyManager_SetLastEnemyImpacted(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    *(void**)((char*)m_initVars + 0x828) = o.m_handle;
+    *(float*)((char*)m_initVars + 0x82c) = TIME_Get_C();
+    RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x828), 0, 0));
+    if (e->Enemy_GetLastDamageTypeRecorded() == 2) {
+        long n = *(long*)((char*)m_initVars + 0x8d4);
+        long off = 0;
+        for (long i = n; i > 0; i--) {
+            void* a = *(void**)((char*)m_initVars + off + 0x8bc);
+            if (*(void**)((char*)m_initVars + 0x828) != a) {
+                if (EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjP(a)) == 1) {
+                    RS2_Enemy_libs* e2 = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)a, 0, 0));
+                    e2->Enemy_SetRushToHelp(1);
+                    break;
+                }
+            }
+            off += 4;
+        }
+    }
+    for (long i = 0; i < 6; i++) {
+        void* a = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (a != 0 && a != o.m_handle) {
+            RS2_Enemy_libs* e3 = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)a, 0, 0));
+            e3->Enemy_InformEnemyJustImpacted(o);
+        }
+    }
+}
 // EnemyManager_SetLastEnemyAttacking__21RS2_EnemyManager_libsF6object (92)
 void RS2_EnemyManager_libs::EnemyManager_SetLastEnemyAttacking(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -697,6 +896,149 @@ long RS2_EnemyManager_libs::EnemyManager_GetNbOfTicketsCurrent_bis(object o) {
     long used = en->Enemy_IsUsedFirstTicket();
     long r = EnemyManager_GetNbOfTicketsCurrent(used);
     return r;
+}
+// EnemyManager_GetNbOfTicketsLimit__21RS2_EnemyManager_libsFl (168)
+long RS2_EnemyManager_libs::EnemyManager_GetNbOfTicketsLimit(long n) {
+    SCR2CPP_Context ctx(m_scr);
+    long r;
+    void* h = *(void**)((char*)m_initVars + 0x7c0);
+    if (h != 0) {
+        if (n == 1) {
+            r = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSituation_GetFirstTicketNumber();
+        } else {
+            r = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSituation_GetSecondTicketNumber();
+        }
+    } else {
+        r = 1;
+    }
+    if (r > 3) r = 3;
+    return r;
+}
+// EnemyManager_GetNbOfTicketsLimit_bis__21RS2_EnemyManager_libsF6object (112)
+long RS2_EnemyManager_libs::EnemyManager_GetNbOfTicketsLimit_bis(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+    RS2_Enemy_libs* en = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)ob);
+    long used = en->Enemy_IsUsedFirstTicket();
+    long r = EnemyManager_GetNbOfTicketsLimit(used);
+    return r;
+}
+// EnemyManager_IsTicketFree__21RS2_EnemyManager_libsFl (124)
+long RS2_EnemyManager_libs::EnemyManager_IsTicketFree(long n) {
+    SCR2CPP_Context ctx(m_scr);
+    long lim = EnemyManager_GetNbOfTicketsLimit(n);
+    long cur = EnemyManager_GetNbOfTicketsCurrent(n);
+    if (cur < lim) return 1;
+    return 0;
+}
+// EnemyManager_IsTicketFree_bis__21RS2_EnemyManager_libsF6object (112)
+long RS2_EnemyManager_libs::EnemyManager_IsTicketFree_bis(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+    RS2_Enemy_libs* en = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)ob);
+    long used = en->Enemy_IsUsedFirstTicket();
+    long r = EnemyManager_IsTicketFree(used);
+    return r;
+}
+// EnemyManager_GetTicketTime__21RS2_EnemyManager_libsFv (152)
+float RS2_EnemyManager_libs::EnemyManager_GetTicketTime() {
+    SCR2CPP_Context ctx(m_scr);
+    void* h = *(void**)((char*)m_initVars + 0x7c0);
+    if (h != 0) {
+        float t = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSituation_GetTicketTime();
+        return t;
+    }
+    { float t = 4.0f; return t; }
+}
+// NONMATCHING: 92.1% same o.m_handle reload/register allocation issue as RemoveEnemyActive
+// EnemyManager_AddEnemyActive__21RS2_EnemyManager_libsF6object (308)
+void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle != 0) {
+        if (*(long*)((char*)m_initVars + 0x21c) < 6) {
+            long off = 0;
+            for (long i = 0; i < 6; i++, off += 4) {
+                if (*(void**)((char*)m_initVars + off + 0x338) == 0) {
+                    *(void**)((char*)m_initVars + off + 0x338) = o.m_handle;
+                    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x338), 0, 0)))->Enemy_SetEnemyIndex(i);
+                    *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) + 1;
+                    if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Pawn_GetPawnType() == 2) {
+                        *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) - 1;
+                    }
+                    OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+                    if (ob != 0) {
+                        long t = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)ob))->Pawn_GetPawnType();
+                        *(long*)((char*)m_initVars + t * 4 + 0x220) = *(long*)((char*)m_initVars + t * 4 + 0x220) + 1;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
+// NONMATCHING: 90.3% original reloads o.m_handle after the 0x21c store; ours CSEs it
+// EnemyManager_RemoveEnemyActive__21RS2_EnemyManager_libsF6object (204)
+void RS2_EnemyManager_libs::EnemyManager_RemoveEnemyActive(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle != 0) {
+        long off = 0;
+        for (long i = 0; i < 6; i++, off += 4) {
+            if (*(void**)((char*)m_initVars + off + 0x338) == o.m_handle) {
+                *(void**)((char*)m_initVars + off + 0x338) = 0;
+                *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) - 1;
+                OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+                if (ob != 0) {
+                    long t = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)ob))->Pawn_GetPawnType();
+                    *(long*)((char*)m_initVars + t * 4 + 0x220) = *(long*)((char*)m_initVars + t * 4 + 0x220) - 1;
+                }
+                break;
+            }
+        }
+    }
+}
+// NONMATCHING: 99.5% register numbering: original keeps the loop counter in r30 and the saved count in r28 (ours swapped)
+// EnemyManager_UpdateEnemyInfo__21RS2_EnemyManager_libsFv (472)
+void RS2_EnemyManager_libs::EnemyManager_UpdateEnemyInfo() {
+    SCR2CPP_Context ctx(m_scr);
+    long n0 = *(long*)((char*)m_initVars + 0x21c);
+    *(long*)((char*)m_initVars + 0x83c) = 0;
+    *(long*)((char*)m_initVars + 0x840) = 0;
+    *(long*)((char*)m_initVars + 0x844) = 0;
+    *(long*)((char*)m_initVars + 0x860) = 0;
+    *(long*)((char*)m_initVars + 0x848) = 0;
+    *(long*)((char*)m_initVars + 0x84c) = 0;
+    *(long*)((char*)m_initVars + 0x850) = 0;
+    *(long*)((char*)m_initVars + 0x854) = 0;
+    *(long*)((char*)m_initVars + 0x858) = 0;
+    *(long*)((char*)m_initVars + 0x85c) = 0;
+    for (long i = 0; i < 6; i++) {
+        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+        if (h != 0) {
+            OBJ* ob = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+            if (ob != 0) {
+                if (EN(ob)->Enemy_GetNavigationState() == 2) {
+                    *(long*)((char*)m_initVars + 0x85c) = *(long*)((char*)m_initVars + 0x85c) + 1;
+                }
+                if (EV(ob)->f320() != 0) {
+                    *(long*)((char*)m_initVars + 0x83c) = *(long*)((char*)m_initVars + 0x83c) + 1;
+                    if (EN(ob)->Enemy_IsUsedFirstTicket() == 1) {
+                        *(long*)((char*)m_initVars + 0x840) = *(long*)((char*)m_initVars + 0x840) + 1;
+                    } else {
+                        *(long*)((char*)m_initVars + 0x844) = *(long*)((char*)m_initVars + 0x844) + 1;
+                    }
+                }
+                if (EN(ob)->Enemy_IsUsedFirstTicket() == 1) {
+                    *(long*)((char*)m_initVars + 0x860) = *(long*)((char*)m_initVars + 0x860) + 1;
+                }
+                if (EV(ob)->f321() != 0) {
+                    *(long*)((char*)m_initVars + 0x848) = *(long*)((char*)m_initVars + 0x848) + 1;
+                }
+            }
+        }
+    }
+    if (*(long*)((char*)m_initVars + 0x21c) > 0 && n0 == 0) {
+        *(float*)((char*)m_initVars + 0x838) = TIME_Get_C();
+    }
 }
 // EnemyManager_IsFightingInProgress__21RS2_EnemyManager_libsFv
 long RS2_EnemyManager_libs::EnemyManager_IsFightingInProgress() {
@@ -738,100 +1080,70 @@ void RS2_EnemyManager_libs::EnemyManager_SetFightingBark(long v) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x7d0) = v;
 }
-// EnemyManager_GetNbOfTicketsLimit_bis__21RS2_EnemyManager_libsF6object (112)
-long RS2_EnemyManager_libs::EnemyManager_GetNbOfTicketsLimit_bis(object o) {
+// NONMATCHING: 99.6% one add operand order in the slot/dest address expressions; expression variants tried
+// EnemyManager_InitFightSituationWallPool__21RS2_EnemyManager_libsFv (196)
+void RS2_EnemyManager_libs::EnemyManager_InitFightSituationWallPool() {
     SCR2CPP_Context ctx(m_scr);
-    OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
-    RS2_Enemy_libs* en = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)ob);
-    long used = en->Enemy_IsUsedFirstTicket();
-    long r = EnemyManager_GetNbOfTicketsLimit(used);
-    return r;
-}
-// EnemyManager_IsTicketFree_bis__21RS2_EnemyManager_libsF6object (112)
-long RS2_EnemyManager_libs::EnemyManager_IsTicketFree_bis(object o) {
-    SCR2CPP_Context ctx(m_scr);
-    OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
-    RS2_Enemy_libs* en = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)ob);
-    long used = en->Enemy_IsUsedFirstTicket();
-    long r = EnemyManager_IsTicketFree(used);
-    return r;
-}
-// EnemyManager_GetTicketTime__21RS2_EnemyManager_libsFv (152)
-float RS2_EnemyManager_libs::EnemyManager_GetTicketTime() {
-    SCR2CPP_Context ctx(m_scr);
-    void* h = *(void**)((char*)m_initVars + 0x7c0);
-    if (h != 0) {
-        float t = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSituation_GetTicketTime();
-        return t;
-    }
-    { float t = 4.0f; return t; }
-}
-// EnemyManager_GetNbOfTicketsLimit__21RS2_EnemyManager_libsFl (168)
-long RS2_EnemyManager_libs::EnemyManager_GetNbOfTicketsLimit(long n) {
-    SCR2CPP_Context ctx(m_scr);
-    long r;
-    void* h = *(void**)((char*)m_initVars + 0x7c0);
-    if (h != 0) {
-        if (n == 1) {
-            r = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSituation_GetFirstTicketNumber();
-        } else {
-            r = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->FightSituation_GetSecondTicketNumber();
-        }
-    } else {
-        r = 1;
-    }
-    if (r > 3) r = 3;
-    return r;
-}
-// EnemyManager_IsTicketFree__21RS2_EnemyManager_libsFl (124)
-long RS2_EnemyManager_libs::EnemyManager_IsTicketFree(long n) {
-    SCR2CPP_Context ctx(m_scr);
-    long lim = EnemyManager_GetNbOfTicketsLimit(n);
-    long cur = EnemyManager_GetNbOfTicketsCurrent(n);
-    if (cur < lim) return 1;
-    return 0;
-}
-// NONMATCHING: 85.7% mtctr/bdnz counted loop over the 0x8bc array not generated; register numbering differs
-// EnemyManager_SetLastEnemyImpacted__21RS2_EnemyManager_libsF6object (332)
-void RS2_EnemyManager_libs::EnemyManager_SetLastEnemyImpacted(object o) {
-    SCR2CPP_Context ctx(m_scr);
-    *(void**)((char*)m_initVars + 0x828) = o.m_handle;
-    *(float*)((char*)m_initVars + 0x82c) = TIME_Get_C();
-    RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x828), 0, 0));
-    if (e->Enemy_GetLastDamageTypeRecorded() == 2) {
-        long n = *(long*)((char*)m_initVars + 0x8d4);
-        long off = 0;
-        for (long i = n; i > 0; i--) {
-            void* a = *(void**)((char*)m_initVars + off + 0x8bc);
-            if (*(void**)((char*)m_initVars + 0x828) != a) {
-                if (EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjP(a)) == 1) {
-                    RS2_Enemy_libs* e2 = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)a, 0, 0));
-                    e2->Enemy_SetRushToHelp(1);
-                    break;
-                }
+    for (long k = 0; k < 12; k++) {
+        for (long j = 0; j < 5; j++) {
+            void* s = *(void**)((char*)m_initVars + k * 4 + 0xc08);
+            if (s != 0) {
+                object d = Global_DuplicateInGlobal(m_scr, ObjP(m_obj), ObjP(s));
+                *(void**)((char*)m_initVars + k * 0x14 + j * 4 + 0xc68) = d.m_handle;
             }
-            off += 4;
-        }
-    }
-    for (long i = 0; i < 6; i++) {
-        void* a = *(void**)((char*)m_initVars + i * 4 + 0x338);
-        if (a != 0 && a != o.m_handle) {
-            RS2_Enemy_libs* e3 = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)a, 0, 0));
-            e3->Enemy_InformEnemyJustImpacted(o);
         }
     }
 }
-// EnemyManager_StartFighting_CB__21RS2_EnemyManager_libsFR13ViD_tt_Stock_ (80)
-long RS2_EnemyManager_libs::EnemyManager_StartFighting_CB(ViD_tt_Stock_& stk) {
+// NONMATCHING: 99.2% register allocation: original keeps idx*4 in r28 and the wall handle in r29 (ours swapped)
+// EnemyManager_AddFightSituationWall__21RS2_EnemyManager_libsFl6object (640)
+void RS2_EnemyManager_libs::EnemyManager_AddFightSituationWall(long idx, object o) {
     SCR2CPP_Context ctx(m_scr);
-    EnemyManager_StartFighting(1);
-    return 0;
+    ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_SetCombatMode();
+    if (idx >= 12) {
+        Debug_SetOutputNum(m_scr, ObjP(m_obj), 0);
+        Debug_TraceString(m_scr, ObjP(m_obj), "Unknown walls type : ");
+        Debug_TraceInt(m_scr, ObjP(m_obj), idx);
+        Debug_TraceEOL(m_scr, ObjP(m_obj));
+    } else {
+        long cnt = *(long*)((char*)m_initVars + idx * 4 + 0xc38);
+        if (cnt >= 5) {
+            Debug_SetOutputNum(m_scr, ObjP(m_obj), 0);
+            Debug_TraceString(m_scr, ObjP(m_obj), "Too many walls of type ");
+            Debug_TraceInt(m_scr, ObjP(m_obj), idx);
+            Debug_TraceString(m_scr, ObjP(m_obj), " are already used. Reduce the number needed or increase max value in scripts.");
+            Debug_TraceEOL(m_scr, ObjP(m_obj));
+        } else {
+            void* h = *(void**)((char*)m_initVars + idx * 0x14 + cnt * 4 + 0xc68);
+            if (h != 0) {
+                OBJ_RejoinAndOrient_C((OBJ*)h, (OBJ*)o.m_handle);
+                MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)h, 0x14, 0), 1);
+                OBJ_ControlRenderSet_C((OBJ*)h, 1);
+                *(long*)((char*)m_initVars + idx * 4 + 0xc38) = *(long*)((char*)m_initVars + idx * 4 + 0xc38) + 1;
+            } else {
+                Debug_SetOutputNum(m_scr, ObjP(m_obj), 0);
+                Debug_TraceString(m_scr, ObjP(m_obj), "Missing a copy of wall type ");
+                Debug_TraceInt(m_scr, ObjP(m_obj), idx);
+                Debug_TraceString(m_scr, ObjP(m_obj), ". This should not occur, have this fixed.");
+                Debug_TraceEOL(m_scr, ObjP(m_obj));
+            }
+        }
+    }
 }
-// EnemyManager_StartFightingBySituation__21RS2_EnemyManager_libsF6object (100)
-void RS2_EnemyManager_libs::EnemyManager_StartFightingBySituation(object o) {
+// NONMATCHING: 98.5% original reloads the returned object handle for the by-value copy; ours reuses the register
+// EnemyManager_StartToCloseArena__21RS2_EnemyManager_libsFv (280)
+void RS2_EnemyManager_libs::EnemyManager_StartToCloseArena() {
     SCR2CPP_Context ctx(m_scr);
-    if (*(void**)((char*)m_initVars + 0x7c0) == o.m_handle) {
-        EnemyManager_StartFighting(1);
+    if (*(void**)((char*)m_initVars + 0x7c0) != 0) {
+        if (*(long*)((char*)m_initVars + 0x7c8) == 0) {
+            ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_InstantRefillLife();
+            ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformArenaClosed();
+            *(long*)((char*)m_initVars + 0x7c8) = 1;
+            for (long i = 0; ; i++) {
+                object a = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_GetWallAnchor(i);
+                if (a.m_handle == 0) break;
+                EnemyManager_AddFightSituationWall(((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_GetWallType(i), a);
+            }
+        }
     }
 }
 // EnemyManager_ActivateCliff__21RS2_EnemyManager_libsFl (172)
@@ -866,95 +1178,16 @@ void RS2_EnemyManager_libs::EnemyManager_StartFighting(long s) {
         }
     }
 }
-// NONMATCHING: 90.3% original reloads o.m_handle after the 0x21c store; ours CSEs it
-// EnemyManager_RemoveEnemyActive__21RS2_EnemyManager_libsF6object (204)
-void RS2_EnemyManager_libs::EnemyManager_RemoveEnemyActive(object o) {
+// EnemyManager_StartFightingBySituation__21RS2_EnemyManager_libsF6object (100)
+void RS2_EnemyManager_libs::EnemyManager_StartFightingBySituation(object o) {
     SCR2CPP_Context ctx(m_scr);
-    if (o.m_handle != 0) {
-        long off = 0;
-        for (long i = 0; i < 6; i++, off += 4) {
-            if (*(void**)((char*)m_initVars + off + 0x338) == o.m_handle) {
-                *(void**)((char*)m_initVars + off + 0x338) = 0;
-                *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) - 1;
-                OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
-                if (ob != 0) {
-                    long t = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)ob))->Pawn_GetPawnType();
-                    *(long*)((char*)m_initVars + t * 4 + 0x220) = *(long*)((char*)m_initVars + t * 4 + 0x220) - 1;
-                }
-                break;
-            }
-        }
+    if (*(void**)((char*)m_initVars + 0x7c0) == o.m_handle) {
+        EnemyManager_StartFighting(1);
     }
 }
-// NONMATCHING: 92.1% same o.m_handle reload/register allocation issue as RemoveEnemyActive
-// EnemyManager_AddEnemyActive__21RS2_EnemyManager_libsF6object (308)
-void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(object o) {
+// EnemyManager_StartFighting_CB__21RS2_EnemyManager_libsFR13ViD_tt_Stock_ (80)
+long RS2_EnemyManager_libs::EnemyManager_StartFighting_CB(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    if (o.m_handle != 0) {
-        if (*(long*)((char*)m_initVars + 0x21c) < 6) {
-            long off = 0;
-            for (long i = 0; i < 6; i++, off += 4) {
-                if (*(void**)((char*)m_initVars + off + 0x338) == 0) {
-                    *(void**)((char*)m_initVars + off + 0x338) = o.m_handle;
-                    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x338), 0, 0)))->Enemy_SetEnemyIndex(i);
-                    *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) + 1;
-                    if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Pawn_GetPawnType() == 2) {
-                        *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) - 1;
-                    }
-                    OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
-                    if (ob != 0) {
-                        long t = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)ob))->Pawn_GetPawnType();
-                        *(long*)((char*)m_initVars + t * 4 + 0x220) = *(long*)((char*)m_initVars + t * 4 + 0x220) + 1;
-                    }
-                    break;
-                }
-            }
-        }
-    }
-}
-// EnemyManager_GetRepulsiveVector__21RS2_EnemyManager_libsF6object (204)
-vector RS2_EnemyManager_libs::EnemyManager_GetRepulsiveVector(object o) {
-    SCR2CPP_Context ctx(m_scr);
-    vector r(0.0f, 0.0f, 0.0f);
-    for (long i = 0; i < 6; i++) {
-        void* a = *(void**)((char*)m_initVars + i * 4 + 0x338);
-        if (a != 0) {
-            SCR* sc = (SCR*)OBJ_GetModifier(m_scr, ObjP(m_obj), ObjP(a), lbl_1_bss_CBC);
-            if (sc != 0) {
-                SCR_IsModel_C(sc, lbl_1_bss_CB8);
-            }
-        }
-    }
-    return r;
-}
-// NONMATCHING: 98.5% original reloads the returned object handle for the by-value copy; ours reuses the register
-// EnemyManager_StartToCloseArena__21RS2_EnemyManager_libsFv (280)
-void RS2_EnemyManager_libs::EnemyManager_StartToCloseArena() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(void**)((char*)m_initVars + 0x7c0) != 0) {
-        if (*(long*)((char*)m_initVars + 0x7c8) == 0) {
-            ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_InstantRefillLife();
-            ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_InformArenaClosed();
-            *(long*)((char*)m_initVars + 0x7c8) = 1;
-            for (long i = 0; ; i++) {
-                object a = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_GetWallAnchor(i);
-                if (a.m_handle == 0) break;
-                EnemyManager_AddFightSituationWall(((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7c0), 0, 0)))->FightSituation_GetWallType(i), a);
-            }
-        }
-    }
-}
-// NONMATCHING: 99.6% one add operand order in the slot/dest address expressions; expression variants tried
-// EnemyManager_InitFightSituationWallPool__21RS2_EnemyManager_libsFv (196)
-void RS2_EnemyManager_libs::EnemyManager_InitFightSituationWallPool() {
-    SCR2CPP_Context ctx(m_scr);
-    for (long k = 0; k < 12; k++) {
-        for (long j = 0; j < 5; j++) {
-            void* s = *(void**)((char*)m_initVars + k * 4 + 0xc08);
-            if (s != 0) {
-                object d = Global_DuplicateInGlobal(m_scr, ObjP(m_obj), ObjP(s));
-                *(void**)((char*)m_initVars + k * 0x14 + j * 4 + 0xc68) = d.m_handle;
-            }
-        }
-    }
+    EnemyManager_StartFighting(1);
+    return 0;
 }

@@ -218,6 +218,9 @@ public:
 struct ACT;
 struct MDF;
 struct SNK;
+struct SKL;
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+void* SKL_ObjGetByChannel_C(SKL* s, long ch);
 long SCR_ObjMe_C();
 OBJ* SCR_MainActorGet_C(long i);
 MDF* OBJ_MDFGet_C(OBJ* o, long a, long b);
@@ -242,6 +245,22 @@ float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 #define PBI_P(o) (*(void**)((char*)m_initVars + (o)))
 #define PBV_W(o) (*(long*)((char*)m_vars + (o)))
 #define PBV_M(o) (*(MDF**)((char*)m_vars + (o)))
+
+#include "ai2cpp/damage.h"
+class RS2_PlayerController_libs {
+public:
+    MDF* PC_GetCamera();
+};
+class RS2_SfxManager_libs {
+public:
+    long SfxManager_Fx_GetImpactSfxType(long a, long b);
+    long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
+};
+char* SCR_go_GetUniverseInit();
+void* SCR_go_GetNativeObject(SCR* scr);
+OBJ* MDF_OwnerGet_C(MDF* m);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+long SCR_ObjMe_C();
 
 // ---- RS2_CrossDoor_PullBack_libs ----
 #pragma dont_inline on
@@ -278,24 +297,31 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_CloseDoor() {
 }
 
 long RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_IsAnimFinished() {
-    long r = 0;
-    SCR2CPP_Context ctx(m_scr);
+    SCR_tt_MemoContext_ mc;
+    SCR2CPP_PushContext(mc, m_scr);
     if (PBI_O(0x2dc) != 0) {
         if (MDF_IsApply_C((MDF*)PBI_O(0x2dc))) {
-            r = ACT_CurFinished_C((ACT*)PBI_O(0x2dc));
+            long r = ACT_CurFinished_C((ACT*)PBI_O(0x2dc));
+            SCR2CPP_PopContext(mc);
+            return r;
         }
     }
-    return r;
+    SCR2CPP_PopContext(mc);
+    return 0;
 }
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_MakeFaceFront(long f) {
-    SCR2CPP_Context ctx(m_scr);
-    if (PBI_W(0x2d0) != 0) {
-        if (PBI_W(0x2e8) != f) {
-            OBJ_RotateLocalZ_C(PBI_O(0x2d4), 3.1415927f);
-            PBI_W(0x2e8) = (PBI_W(0x2e8) == 0);
-        }
+    SCR_tt_MemoContext_ mc;
+    SCR2CPP_PushContext(mc, m_scr);
+    if (PBI_W(0x2d0) == 0) {
+        SCR2CPP_PopContext(mc);
+        return;
     }
+    if (PBI_W(0x2e8) != f) {
+        OBJ_RotateLocalZ_C(PBI_O(0x2d4), 3.1415927f);
+        PBI_W(0x2e8) = (PBI_W(0x2e8) == 0);
+    }
+    SCR2CPP_PopContext(mc);
 }
 
 long RS2_CrossDoor_PullBack_libs::TE_CrossDoor_MakeFaceFront(ViD_tt_Stock_& s) {
@@ -306,6 +332,7 @@ long RS2_CrossDoor_PullBack_libs::TE_CrossDoor_MakeFaceFront(ViD_tt_Stock_& s) {
     return 1;
 }
 
+// NONMATCHING: 99.7% small register/ordering diff in the distance test
 void RS2_CrossDoor_PullBack_libs::CrossDoor_RotateIfNeeded() {
     SCR2CPP_Context ctx(m_scr);
     if (SCR_MainActorGet_C(0) != 0) {
@@ -345,26 +372,31 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_PlayAnim(long a, long b, fl
 void RS2_CrossDoor_PullBack_libs::CrossDoor_GotoState(long s) {
     SCR2CPP_Context ctx(m_scr);
     RS2_CrossDoor_libs::CrossDoor_GotoState(s);
-    if (s == 2) {
+    switch (s) {
+    case 2:
         OBJ_ControlApplySet_C(PBI_O(0x2d4), 1);
         if (PBI_O(0x2d8) != 0) {
             OBJ_ControlApplySet_C(PBI_O(0x2d8), 1);
         }
         CrossDoor_RotateIfNeeded();
         CrossDoor_PullBack_PlayAnim(0, 1, 1.0f);
-    } else if (s == 3) {
+        break;
+    case 3:
         if (CrossDoor_PullBack_IsAnimFinished()) {
             CrossDoor_PullBack_PlayAnim(1, 1, 1.0f);
         }
-    } else if (s == 4) {
+        break;
+    case 4:
         CrossDoor_PullBack_PlayAnim(2, 1, 1.0f);
+        break;
     }
 }
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_PlayOnOpenSound() {
     SCR2CPP_Context ctx(m_scr);
-    if (PBI_W(0x2c0) != -1) {
-        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, 0);
+    long id = PBI_W(0x2c0);
+    if (id != -1) {
+        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, id);
         if (m != 0) {
             SND_Play_C((SNK*)m, PBI_W(0x2c4), (OBJ*)SCR_ObjMe_C(), 0);
         }
@@ -373,8 +405,9 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_PlayOnOpenSound() {
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_StopOnOpenSound() {
     SCR2CPP_Context ctx(m_scr);
-    if (PBI_W(0x2c0) != -1) {
-        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, 0);
+    long id = PBI_W(0x2c0);
+    if (id != -1) {
+        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, id);
         if (m != 0) {
             SND_Stop_C((SNK*)m, PBI_W(0x2c4), (OBJ*)SCR_ObjMe_C(), 0);
         }
@@ -383,8 +416,9 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_StopOnOpenSound() {
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_PlayOnCloseSound() {
     SCR2CPP_Context ctx(m_scr);
-    if (PBI_W(0x2c8) != -1) {
-        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, 0);
+    long id = PBI_W(0x2c8);
+    if (id != -1) {
+        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, id);
         if (m != 0) {
             SND_Play_C((SNK*)m, PBI_W(0x2cc), (OBJ*)SCR_ObjMe_C(), 0);
         }
@@ -393,8 +427,9 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_PlayOnCloseSound() {
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_PullBack_StopOnCloseSound() {
     SCR2CPP_Context ctx(m_scr);
-    if (PBI_W(0x2c8) != -1) {
-        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, 0);
+    long id = PBI_W(0x2c8);
+    if (id != -1) {
+        MDF* m = OBJ_MDFGet_C(m_obj, 0x16, id);
         if (m != 0) {
             SND_Stop_C((SNK*)m, PBI_W(0x2cc), (OBJ*)SCR_ObjMe_C(), 0);
         }
@@ -419,19 +454,23 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_CloseInstantaneously(long a) {
 }
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_OpenDoor(long a) {
-    SCR2CPP_Context ctx(m_scr);
+    SCR_tt_MemoContext_ mc;
+    SCR2CPP_PushContext(mc, m_scr);
     RS2_CrossDoor_libs::CrossDoor_OpenDoor(1);
-    if (PBV_W(0x58) == 0) {
-        OBJ_ControlApplySet_C(PBI_O(0x2d4), 1);
-        if (PBI_O(0x2d8) != 0) {
-            OBJ_ControlApplySet_C(PBI_O(0x2d8), 1);
-        }
-        CrossDoor_GotoState(4);
-        PBV_M(0x5c) = OBJ_MDFGet_C(m_obj, 0x14, 0);
-        if (PBV_M(0x5c) != 0) {
-            MDF_ControlApplySet_C(PBV_M(0x5c), 0);
-        }
+    if (PBV_W(0x58) != 0) {
+        SCR2CPP_PopContext(mc);
+        return;
     }
+    OBJ_ControlApplySet_C(PBI_O(0x2d4), 1);
+    if (PBI_O(0x2d8) != 0) {
+        OBJ_ControlApplySet_C(PBI_O(0x2d8), 1);
+    }
+    CrossDoor_GotoState(4);
+    PBV_M(0x5c) = OBJ_MDFGet_C(m_obj, 0x14, 0);
+    if (PBV_M(0x5c) != 0) {
+        MDF_ControlApplySet_C(PBV_M(0x5c), 0);
+    }
+    SCR2CPP_PopContext(mc);
 }
 
 void RS2_CrossDoor_PullBack_libs::CrossDoor_SetLocked(long l) {
@@ -448,4 +487,89 @@ void RS2_CrossDoor_PullBack_libs::CrossDoor_SetLocked(long l) {
     } else {
         MDF_ControlApplySet_C((MDF*)m_scr, 1);
     }
+}
+
+object RS2_CrossDoor_PullBack_libs::CrossDoor_GetDoorDevicePositionGao(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (a == 0) {
+        return *(object*)((char*)m_initVars + 0x2ec);
+    }
+    return *(object*)((char*)m_initVars + 0x2f0);
+}
+
+// NONMATCHING: 99.8% register order of the object temp
+object RS2_CrossDoor_PullBack_libs::CrossDoor_GetDoorDeviceMovingGao(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* o = (a != 0) ? PBI_O(0x2d8) : PBI_O(0x2d4);
+    MDF* m = OBJ_MDFGet_C(o, 6, 0);
+    return ObjFromHandle((long)SKL_ObjGetByChannel_C((SKL*)m, 3));
+}
+
+RS2_CrossDoor_PullBack_libs::RS2_CrossDoor_PullBack_libs(SCR* scr) : RS2_CrossDoor(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    m_CrossDoor_PullBack_Base_Init_6c = CrossDoor_PullBack_Base_Init(scr);
+    m_CrossDoor_PullBack_Public_Init_70 = CrossDoor_PullBack_Public_Init(scr);
+}
+RS2_CrossDoor_PullBack_libs::~RS2_CrossDoor_PullBack_libs() {}
+
+// ---- Actor_TakeDamage (928 bytes) ----
+#define UNIV_SCR(off) (*(SCR**)(SCR_go_GetUniverseInit() + (off)))
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+
+// NONMATCHING: 88% extra vector temp copies from the unary minus and zero-vector arguments
+void RS2_CrossDoor_PullBack_libs::Actor_TakeDamage(S_DamageContext dc) {
+    SCR_tt_MemoContext_ mc;
+    SCR2CPP_PushContext(mc, m_scr);
+    SCR_MainActorGet_C(0);
+    MDF* cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e70)))->PC_GetCamera();
+    OBJ* own = MDF_OwnerGet_C(cam);
+    vector v138;
+    OBJ_SightGet_C(own, &v138);
+    vector v12c;
+    OBJ_PosGet_C(own, &v12c);
+    long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_GetImpactSfxType(dc.w08, 2);
+    switch (dc.w08) {
+    case 1: {
+        vector v144;
+        v144 = dc.v4C;
+        if (MTH_VecNullEpsilon_C(&v144) != 0) {
+            SCR2CPP_PopContext(mc);
+            return;
+        }
+        vector v120;
+        OBJ_PosGet_C(m_obj, &v120);
+        vector v150;
+        v150 = v120;
+        v150.z = v12c.z;
+        vector vf0 = v144 * 0.2f;
+        vector vfc = v138 * 0.5f;
+        vector v108 = v150 - vfc;
+        vector v114 = v108 - vf0;
+        v150 = v114;
+        vector ve4;
+        MTH_VecNormalize_C(&v144, &ve4);
+        v144 = ve4;
+        vector a8(vector(0.0f, 0.0f, 0.0f));
+        vector c0(-v138);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), v150, v144, c0, a8, 0, 1.0f, 1.0f, 0);
+    } break;
+    case 4:
+    case 2: {
+        vector v150;
+        v150 = dc.v40;
+        vector v84 = v12c - dc.v40;
+        vector v90;
+        MTH_VecNormalize_C(&v84, &v90);
+        vector v144;
+        v144 = v90;
+        vector v3c(vector(0.0f, 0.0f, 0.0f));
+        vector v60(-vector(0.0f, 0.0f, 0.0f));
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), v150, v144, v60, v3c, 0, 1.0f, 1.0f, 0);
+    } break;
+    }
+    SCR2CPP_PopContext(mc);
 }
