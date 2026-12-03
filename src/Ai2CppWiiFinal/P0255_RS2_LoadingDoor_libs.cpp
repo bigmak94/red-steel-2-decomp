@@ -227,7 +227,6 @@ public:
     static long TRIGGER_TExec_NotifyDluLoading(void*, ViD_tt_Stock_&);
 };
 
-
 // ---- functions ----
 void RS2_LoadingDoor_libs::LibIngredient_DisplayHint(long, long) {
     SCR2CPP_Context ctx(m_scr);
@@ -262,6 +261,7 @@ void RS2_LoadingDoor_libs::MSGLIB_DoAction(long action) {
     }
 }
 
+// NONMATCHING: 99% loop counter / offset register allocation differs
 void RS2_LoadingDoor_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     long i;
@@ -276,27 +276,26 @@ void RS2_LoadingDoor_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     }
 }
 
+// NONMATCHING: 98.8% register allocation (count/offset/temp) differs
 void RS2_LoadingDoor_libs::MSGLIB_RegisterMe() {
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
     long n = 0;
+    long off = 0;
     for (long i = 0; i < 5; i++) {
-        LDElem* e = (LDElem*)((char*)m_initVars + 12 * i + 0xDC);
-        SCR_tt_StringID_ t;
-        t.id = e->id.id;
-        t.id2 = e->id.id2;
-        if (((Message_LIB*)this)->MSGLIB_IsValidID(t)) {
-            ids[n].id = e->id.id;
-            ids[n].id2 = e->id.id2;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))) {
+            ids[n].id = ((SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))->id;
+            ids[n].id2 = ((SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))->id2;
             n++;
         }
+        off += 12;
     }
     if (n != 0) {
-        OBJ_ListSet_C(m_obj, OBJ_ListGet_C(m_obj) | 0x4000);
+        OBJ* o = m_obj;
+        OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
         ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, n);
     }
 }
-
 
 long RS2_LoadingDoor_libs::LoadDoor_InitCB(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
@@ -309,10 +308,10 @@ long RS2_LoadingDoor_libs::LoadDoor_InitCB(ViD_tt_Stock_& stk) {
     ((LoadingDoorVars*)m_vars)->f70 = OBJ_MDFGet_C(MDF_OwnerGet_C((MDF*)((LoadingDoorVars*)m_vars)->f6C), 0x15, 0);
     ((LoadingDoorVars*)m_vars)->f7C = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((LoadingDoorVars*)m_vars)->f74))->PC_GetInput();
     ((LoadingDoorVars*)m_vars)->f58 = 0;
-    if (((RS2_Actor*)this)->m_staticVars != 0) {
+    if (((LoadingDoorVars*)m_vars)->f2C && ((LoadingDoorVars*)m_vars)->f2C) {
         vector p2;
         vector p1;
-        OBJ_PosGet_C((OBJ*)((RS2_Actor*)this)->m_staticVars, &p1);
+        OBJ_PosGet_C((OBJ*)((LoadingDoorVars*)m_vars)->f2C, &p1);
         OBJ_PosGet_C((OBJ*)((LoadingDoorVars*)m_vars)->f2C, &p2);
         ((LoadingDoorVars*)m_vars)->f84 = MTH_VecDistance_C(&p2, &p1);
     }

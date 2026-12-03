@@ -22,6 +22,25 @@ void DBG_RenderVector_C(SCR* scr, MTH_tt_Vector3* a, MTH_tt_Vector3* b, unsigned
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 long SCR_MainActorGet_C(long a);
+void STR_Display_W_C(unsigned short* s, MTH_tt_Vector3* v, float f);
+long IO_JoystickMotionPlusDirReviseIsEnable_C(long h);
+void IO_JoystickMotionPlusDirReviseEnable_C(long h, long v);
+long IO_JoystickMotionPlusStateGet_C(long h);
+long IO_JoystickMotionPlusAccReviseIsEnable_C(long h);
+void IO_JoystickMotionPlusAccReviseEnable_C(long h, long v);
+long IO_JoystickMotionPlusDpdReviseIsEnable_C(long h);
+void IO_JoystickMotionPlusDpdReviseEnable_C(long h, long v);
+void IO_JoystickMotionPlusDpdReviseParamSet_C(long h, float f);
+long IO_JoystickMotionPlusZeroPlayIsEnable_C(long h);
+void IO_JoystickMotionPlusZeroPlayEnable_C(long h, long v);
+void SegmentBVIntersection(SCR* scr, object o, vector a, vector b, vector c, vector d, vector& e, vector& f);
+char* SCR_go_GetUniverseInit();
+float SlowMotion_GetRealDT(SCR* scr, object o);
+long IO_JoystickHere_C(long a);
+long IO_JoystickExtensionGet_C(long a);
+void IO_JoystickMotionPlusStart_C(long h, long v);
+void IO_JoystickMotionPlusStop_C(long h);
+void Debug_TraceString(SCR* scr, object o, char* s);
 void DBG_Render2DBox(SCR* scr, object o, long l, vector a, vector b, unsigned long c);
 float MTH_FloatLimit_C(float v, float lo, float hi);
 void OBJ_RotateLocal_C(OBJ* o, float a, float b, float c);
@@ -883,9 +902,11 @@ long RS2_Input_Wiimote_libs::Wiimote_IsSlashAllowed() {
     return r;
 }
 
+// NONMATCHING: 99.4% stack placement of the temporary vectors
 // Wiimote_ComputeSlashMedian__22RS2_Input_Wiimote_libsFv
 vector RS2_Input_Wiimote_libs::Wiimote_ComputeSlashMedian() {
     SCR2CPP_Context ctx(m_scr);
+    vector c;
     SCR_MainActorGet_C(0);
     MTH_tt_Vector3 pos;
     OBJ_PosGet_C(m_obj, &pos);
@@ -902,7 +923,6 @@ vector RS2_Input_Wiimote_libs::Wiimote_ComputeSlashMedian() {
     DBG_RenderVector_C(m_scr, &pos, &bank0, 0xff008000);
     const vector& s = bank0 + bank1;
     vector mid(0.5f * s.x, 0.5f * s.y, 0.5f * s.z);
-    vector c;
     c = mid;
     if (MTH_VecNullEpsilon_C(&c) != 0) {
         return vector(0.0f, 1.0f, 0.0f);
@@ -911,6 +931,84 @@ vector RS2_Input_Wiimote_libs::Wiimote_ComputeSlashMedian() {
     MTH_VecNormalize_C(&c, &n);
     c = n;
     return c;
+}
+
+// NONMATCHING: 83% temporary vector copies and stack layout around the SegmentBVIntersection call differ
+// Wiimote_ComputeSlashSegment__22RS2_Input_Wiimote_libsFv
+long RS2_Input_Wiimote_libs::Wiimote_ComputeSlashSegment() {
+    SCR2CPP_Context ctx(m_scr);
+    vector med = Wiimote_ComputeSlashMedian();
+    vector A[6];
+    for (long j = 0; j < 6; j++) {
+        A[j] = Wiimote_Compute2DOrientableProjection(j, med);
+    }
+    vector S(0.0f, 0.0f, 0.0f);
+    float tot = 0.0f;
+    for (long j = 0; j < 6; j++) {
+        const vector& d = A[j] - vector(0.5f, 0.5f, 0.0f);
+        float cv = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x120), MTH_VecNorm_C((MTH_tt_Vector3*)&d));
+        S += cv * A[j];
+        tot += cv;
+    }
+    S.x = S.x / tot;
+    S.y = S.y / tot;
+    S.z = S.z / tot;
+    vector V;
+    V = vector(0.0f, 0.0f, 0.0f);
+    float acc = 0.0f;
+    for (long j = 0; j < 5; j++) {
+        const vector& sum = A[j] + A[j + 1];
+        vector mid(sum.x * 0.5f, sum.y * 0.5f, sum.z * 0.5f);
+        const vector& d1 = mid - vector(0.5f, 0.5f, 0.0f);
+        float c2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x120), MTH_VecNorm_C((MTH_tt_Vector3*)&d1));
+        V += c2 * (A[j] - A[j + 1]);
+        const vector& d3 = A[j] - A[j + 1];
+        acc = c2 * MTH_VecNorm_C((MTH_tt_Vector3*)&d3) + acc;
+    }
+    if (MTH_VecNullEpsilon_C(&V) != 0) {
+        return 0;
+    }
+    vector N;
+    MTH_VecNormalize_C(&V, &N);
+    V = vector(N.x * 2.0f, N.y * 2.0f, N.z * 2.0f);
+    vector P = Wiimote_ScaleWMPSlashPointer(S);
+    vector Q(1.0f, 1.0f, 0.0f);
+    vector Z(0.0f, 0.0f, 0.0f);
+    vector C1 = P + V;
+    vector C2 = P - V;
+    object o = *(object*)&m_obj;
+    SegmentBVIntersection(m_scr, o, C2, C1, Z, Q, *(vector*)((char*)m_initVars + 0x144), *(vector*)((char*)m_initVars + 0x150));
+    return 1;
+}
+
+// NONMATCHING: 98.8% register assignment of the label pointer and the array pointer
+// Wiimote_DisplayDebugSlash__22RS2_Input_Wiimote_libsFv
+void RS2_Input_Wiimote_libs::Wiimote_DisplayDebugSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    vector med = Wiimote_ComputeSlashMedian();
+    unsigned short* s = (unsigned short*)L"x";
+    vector arr[6];
+    for (long i = 0; i < 6; i++) {
+        arr[i] = Wiimote_Compute2DOrientableProjection(i, med);
+        STR_Display_W_C(s, &arr[i], 8.0f);
+    }
+}
+
+// Wiimote_NotifySlash__22RS2_Input_Wiimote_libsFv
+long RS2_Input_Wiimote_libs::Wiimote_NotifySlash() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long j = 0; j < 6; j++) {
+        *(vector*)((char*)m_initVars + 0xc20 + j * 12) = *(vector*)((char*)m_initVars + 0xa70 + j * 12);
+    }
+    if (Wiimote_ComputeSlashSegment()) {
+        *(float*)((char*)m_initVars + 0xf40) = 0.0f;
+        if (IO_JoystickMotionPlusDirReviseIsEnable_C(*(long*)((char*)m_vars + 0x20))) {
+            IO_JoystickMotionPlusDirReviseEnable_C(*(long*)((char*)m_vars + 0x20), 0);
+        }
+        *(long*)((char*)m_initVars + 0xf2c) = *(long*)((char*)m_initVars + 0xf2c) + 1;
+        return 1;
+    }
+    return 0;
 }
 
 // Wiimote_GetSlashPos__22RS2_Input_Wiimote_libsFl
@@ -935,4 +1033,179 @@ vector RS2_Input_Wiimote_libs::Wiimote_GetSlashStartPos() {
 vector RS2_Input_Wiimote_libs::Wiimote_GetSlashEndPos() {
     SCR2CPP_Context ctx(m_scr);
     return *(vector*)((char*)m_initVars + 0x150);
+}
+
+// Wiimote_ResetWMPParams__22RS2_Input_Wiimote_libsFv
+void RS2_Input_Wiimote_libs::Wiimote_ResetWMPParams() {
+    SCR2CPP_Context ctx(m_scr);
+    if (IO_JoystickMotionPlusStateGet_C(*(long*)((char*)m_vars + 0x20))) {
+        if (!IO_JoystickMotionPlusAccReviseIsEnable_C(*(long*)((char*)m_vars + 0x20))) {
+            IO_JoystickMotionPlusAccReviseEnable_C(*(long*)((char*)m_vars + 0x20), 1);
+        }
+        if (!IO_JoystickMotionPlusDpdReviseIsEnable_C(*(long*)((char*)m_vars + 0x20))) {
+            IO_JoystickMotionPlusDpdReviseEnable_C(*(long*)((char*)m_vars + 0x20), 1);
+        }
+        IO_JoystickMotionPlusDpdReviseParamSet_C(*(long*)((char*)m_vars + 0x20), 1.0f);
+        if (IO_JoystickMotionPlusZeroPlayIsEnable_C(*(long*)((char*)m_vars + 0x20))) {
+            IO_JoystickMotionPlusZeroPlayEnable_C(*(long*)((char*)m_vars + 0x20), 0);
+        }
+    }
+}
+
+// Wiimote_CheckAndRetry__22RS2_Input_Wiimote_libsFv
+#define UNI(off) (*(long*)((char*)SCR_go_GetUniverseInit() + 0x10000 + (off)))
+#define WMH() (*(long*)((char*)m_vars + 0x20))
+void RS2_Input_Wiimote_libs::Wiimote_CheckAndRetry() {
+    SCR2CPP_Context ctx(m_scr);
+    long ext;
+    long isOne;
+    long st;
+    if (IO_JoystickHere_C(0) == 0) {
+        goto LAAC;
+    }
+    {
+        object o = *(object*)&m_obj;
+        float dt = SlowMotion_GetRealDT(m_scr, o);
+        *(float*)((char*)m_initVars + 0x88) = *(float*)((char*)m_initVars + 0x88) + dt;
+    }
+    ext = IO_JoystickExtensionGet_C(0);
+    isOne = (ext - 1 == 0);
+    if (UNI(0x3d38) < 0) {
+        goto L1747E0;
+    }
+    if (!(*(float*)((char*)m_initVars + 0x88) >= 2.0f)) {
+        goto L1747E0;
+    }
+    *(float*)((char*)m_initVars + 0x88) = 0.0f;
+    if (ext == 0 || ext == 4) {
+        st = IO_JoystickMotionPlusStateGet_C(WMH());
+        if (st == 1) {
+            UNI(0x3d28) = 0;
+            UNI(0x3d38) = 1;
+            UNI(0x3d34) = 1;
+        } else {
+            UNI(0x3d28) = 1;
+            UNI(0x3d38) = -1;
+            IO_JoystickMotionPlusStop_C(WMH());
+        }
+    }
+    if (isOne == UNI(0x3d2c)) {
+        UNI(0x3d30) = isOne;
+    }
+    UNI(0x3d2c) = isOne;
+    if (ext == 2 || ext == 5) {
+        UNI(0x3d28) = 1;
+        st = IO_JoystickMotionPlusStateGet_C(WMH());
+        if (st == 2) {
+            UNI(0x3d38) = 2;
+            UNI(0x3d34) = 1;
+        } else {
+            UNI(0x3d38) = -1;
+            IO_JoystickMotionPlusStop_C(WMH());
+        }
+    }
+    goto L174A30;
+L1747E0:
+    if (UNI(0x3d38) != -1) {
+        goto L174874;
+    }
+    if (!(*(float*)((char*)m_initVars + 0x88) >= 1.0f)) {
+        goto L174874;
+    }
+    if (ext == 2 || ext == 5) {
+        IO_JoystickMotionPlusStart_C(WMH(), 2);
+        UNI(0x3d38) = -2;
+    } else {
+        IO_JoystickMotionPlusStart_C(WMH(), 1);
+        UNI(0x3d38) = -3;
+    }
+    *(long*)((char*)m_initVars + 0xe18) = 1;
+    goto L174A30;
+L174874:
+    if (UNI(0x3d38) >= -1) {
+        goto L174A30;
+    }
+    if (!(*(float*)((char*)m_initVars + 0x88) >= 1.5f)) {
+        goto L174A30;
+    }
+    st = IO_JoystickMotionPlusStateGet_C(WMH());
+    if (st == 2) {
+        UNI(0x3d38) = 2;
+        *(float*)((char*)m_initVars + 0x88) = 0.0f;
+        UNI(0x3d34) = 1;
+        UNI(0x3d28) = 1;
+        goto L174A30;
+    }
+    st = IO_JoystickMotionPlusStateGet_C(WMH());
+    if (st == 1) {
+        UNI(0x3d38) = 1;
+        *(float*)((char*)m_initVars + 0x88) = 0.0f;
+        UNI(0x3d34) = 1;
+        UNI(0x3d28) = 1;
+        goto L174A30;
+    }
+    if (UNI(0x3d38) == -2) {
+        goto L174990;
+    }
+    if (ext == 2) {
+        goto L17496C;
+    }
+    if (ext != 5) {
+        goto L174990;
+    }
+L17496C:
+    *(float*)((char*)m_initVars + 0x88) = 1.0f;
+    UNI(0x3d38) = -1;
+    goto L174A30;
+L174990:
+    if (UNI(0x3d38) != -2) {
+        goto L1749D8;
+    }
+    if (ext == 2 || ext == 5) {
+        goto L1749D8;
+    }
+    *(float*)((char*)m_initVars + 0x88) = 1.0f;
+    UNI(0x3d38) = -1;
+    goto L174A30;
+L1749D8:
+    if (ext != 1) {
+        goto L174A04;
+    }
+    *(float*)((char*)m_initVars + 0x88) = 0.0f;
+    UNI(0x3d38) = 0;
+    goto L174A30;
+L174A04:
+    *(float*)((char*)m_initVars + 0x88) = 0.0f;
+    UNI(0x3d34) = 0;
+    UNI(0x3d38) = 0;
+L174A30:
+    if (*(long*)((char*)m_initVars + 0xe18) == 0) {
+        goto LPOP;
+    }
+    if (!Wiimote_IsWiiMotionPlusActive()) {
+        goto LPOP;
+    }
+    if (*(long*)((char*)m_initVars + 0xbc) == 0) {
+        goto LPOP;
+    }
+    Wiimote_ResetWMPParams();
+    st = IO_JoystickMotionPlusStateGet_C(WMH());
+    if (st != 2) {
+        goto LPOP;
+    }
+    *(long*)((char*)m_initVars + 0xe18) = 0;
+    {
+        object o2 = *(object*)&m_obj;
+        Debug_TraceString(m_scr, o2, (char*)"WM+ Corrections Initialized \n");
+    }
+    goto LPOP;
+LAAC:
+    UNI(0x3d28) = 1;
+    UNI(0x3d2c) = 0;
+    UNI(0x3d30) = 0;
+    UNI(0x3d38) = 3;
+    UNI(0x3d34) = 1;
+    *(float*)((char*)m_initVars + 0x88) = 0.0f;
+LPOP:
+    ;
 }

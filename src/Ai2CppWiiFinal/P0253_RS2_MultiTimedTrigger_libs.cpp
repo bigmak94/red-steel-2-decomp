@@ -193,9 +193,7 @@ static SCR_tt_Function_* lbl_1_bss_910;
 void RS2_MultiTimedTrigger_libs::Trigger_ReinitAfterProcess() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Trigger_Base_libs::Trigger_ReinitAfterProcess();
-    for (unsigned long off = 0; off < 0x28; off += 4) {
-        MTT_W(0xBA0 + off) = 0;
-    }
+    for (long i = 0; i < 10; i++) { *(long*)((char*)m_vars + 0xBA0 + i * 4) = 0; }
     MTT_W(0xBD8) = 0;
     MTT_W(0xBC8) = 0;
     MTT_F(0xBD0) = 0.0f;

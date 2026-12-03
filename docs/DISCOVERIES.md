@@ -152,23 +152,23 @@ NONMATCHING if that is all that's left.
   `__mi__` call. (P0081)
 - Reload `m_vars`/`m_initVars` at each use instead of caching them in locals. (P0081, P0097)
 
-## Float compare -> source mapping (exact; `fcmpo/fcmpu crN, fA, fB` then branch to L = skip the body)
-| asm after the compare            | write                         |
-|----------------------------------|-------------------------------|
-| `cror eq, lt, eq ; bne L`        | `if (a <= b) { body }`        |
-| `cror eq, gt, eq ; bne L`        | `if (a >= b) { body }`        |
-| `ble L`                          | `if (a > b) { body }`         |
-| `bge L`                          | `if (a < b) { body }`         |
-| `bne L`                          | `if (a == b) { body }`        |
-| `beq L`                          | `if (a != b) { body }`        |
-| `cror eq, lt, eq ; beq L`        | `if (!(a <= b)) { body }`     |
-| `cror eq, gt, eq ; beq L`        | `if (!(a >= b)) { body }`     |
-| `bgt L`                          | `if (!(a > b)) { body }`      |
-| `blt L`                          | `if (!(a < b)) { body }`      |
-(`a` = first fcmp operand. If the else-branch is the fall-through, swap body/else accordingly.)
-Lead re-verified this table by compiling all forms (2026-12-03). The branch skips the body, so read it as "branch
-taken = condition FALSE". If the code after the branch is the else part and the body lies at L, invert.
-Watch the fcmp operand order: `fcmpo f2, f1` means the second C operand comes first.
+## Float compare -> source mapping (lead-verified by compiling every form)
+Read it as: `fcmpo cr0, fA, fB` then a branch that JUMPS OVER the body when the condition is FALSE.
+| asm after `fcmpo fA, fB`          | write (body = the code right after the branch) |
+|-----------------------------------|------------------------------------------------|
+| `cror eq, lt, eq` + `bne L`       | `if (a <= b) { body }`                         |
+| `cror eq, gt, eq` + `bne L`       | `if (a >= b) { body }`                         |
+| `ble L`                           | `if (a > b)  { body }`                         |
+| `bge L`                           | `if (a < b)  { body }`                         |
+| `bne L`                           | `if (a == b) { body }`                         |
+| `beq L`                           | `if (a != b) { body }`                         |
+| `cror eq, lt, eq` + `beq L`       | `if (!(a <= b)) { body }`                      |
+| `cror eq, gt, eq` + `beq L`       | `if (!(a >= b)) { body }`                      |
+| `bgt L`                           | `if (!(a > b)) { body }`                       |
+| `blt L`                           | `if (!(a < b)) { body }`                       |
+`a` = fA (first fcmp operand), `b` = fB. If the code right after the branch is the ELSE part (the body is
+at L), write the negated condition. Several agents "found the table inverted": in every case the
+fall-through was the else-part. Trust the table, then check which block falls through.
 
 ## vector operators are NOT inlined (lead-verified several times) - write what the asm shows
 Our compiler, like the original, emits real calls for the vector helpers. Match the asm literally:
@@ -246,3 +246,33 @@ the whole file (it breaks thousands of other functions).
 CodeWarrior applies NRVO when ONE named local is returned on every path: `vector r; ... IO_X(..., &r); return r;`
 passes the hidden return pointer (`mr r5, r30`) straight to the call. A `return r;` on one path and
 `return vector(...)` on another disables it (you get a copy). Keep a single `return r;` at the end.
+
+## MSGLIB_* (Message_LIB per-class methods) share ONE template (lead-verified)
+These methods are generated identically in every class; only the m_initVars offset of the message table
+differs. Copy the structure of an already-matching one instead of inventing your own:
+- `MSGLIB_RegisterMe`: P0225_RS2_MinimapBeacon_libs.cpp (also P0223 Elevator, now 100%). Key points: declare
+  `SCR_tt_StringID_ ids[5]; OBJ* o;` BEFORE `SCR2CPP_Context ctx(m_scr);`, then `long i; long count = 0;`,
+  a struct view `{ long arg; SCR_tt_StringID_ id; }` of the table, `SCR_tt_StringID_ tmp = table[i].id;`
+  passed to `((Message_LIB*)this)->MSGLIB_IsValidID(tmp)`, copy `.id`/`.id2` field by field.
+- `MSGLIB_ParseMessage`: P0081_RS2_PathKey_libs.cpp, P0117_RS2_SliceVolumeFake_libs.cpp.
+- `MSGLIB_FlagMessageNotFound`: P0106_RS2_Timer_libs.cpp, P0141_RS2_AppearanceManager_libs.cpp.
+- `MSGLIB_DoAction`: P0065_FightSituation_libs.cpp, P0077_RS2_Actionnable_libs.cpp.
+Use `grep -n -A30 "::MSGLIB_RegisterMe()" src/Ai2CppWiiFinal/P0225_*.cpp` to see the body.
+- **Indexed slot off a big base** (`addis rB,rU,1; addi rB,rB,0x3874; lwzx r3,rB,rI` in the original):
+  take the base pointer first, then index: `char* b = SCR_go_GetUniverseInit() + 0x13874;
+  long v = *(long*)(b + i * 0x2c);`. Writing `univ + 0x13874 + i*0x2c` in one expression gives
+  `add` + `lwz 0x3874(r)` instead. (lead-verified)
+- Inline-wrapper rule also applies to `SCR_tt_Signal_` (and other structs): a signal built by an inline
+  `MakeSig()` that returns it by value fixed the temp/named-local stack swap in StartLoading (P0268).
+- Compound assignment matters: `x *= k;` / `x += 1.0f;` on a field matched where `x = x * k;` /
+  `x = x + 1.0f;` gave an extra reload or wrong float register order (P0253, P0262).
+- **Keep tiny helpers in address order without inlining**: wrap their definitions in
+  `#pragma dont_inline on` ... `#pragma dont_inline off` instead of moving them after their callers
+  (P0283). Either works for matching; the pragma keeps the file in original address order.
+- **Interface classes** (Message_LIB, CheckPoint_LIB, Damage_LIB, Quest_LIB, Ingredient_LIB): do NOT use
+  classgen for them; use the declarations in `include/ai2cpp/interfaces.h` (`: public virtual SCR2CPP_Root`).
+  `Quest_Lib_Ingredients_CallTrigger` takes `(SCR_tt_Trigger_, unsigned long, long)` (fixed in the header).
+- **Virtual call on an undeclared native class uses r4/r5 instead of r12**: a raw function-pointer cast
+  gives the wrong temp register. Declare a dummy class (`: public virtual SCR2CPP_Root` or
+  `SCR2CPP_BaseModel`) with `virtual void fN()` fillers so the called slot lands at byte offset
+  `(N+2)*4`, and call through it: the original's `lwz r12, 4(r3); lwz r12, off(r12); mtctr r12` comes out.

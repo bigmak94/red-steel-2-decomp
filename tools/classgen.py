@@ -86,7 +86,21 @@ def owner_class(sym):
 @lru_cache(maxsize=None)
 def demangle(sym):
     p = subprocess.run([str(DTK), "demangle", sym], capture_output=True, text=True)
-    return p.stdout.strip() or sym
+    out = p.stdout.strip()
+    if out and not out.startswith("Failed"):
+        return out
+    # names containing "__" (e.g. SwitchWMP__LastInit) defeat the demangler: demangle a placeholder
+    m = re.match(r"^(.+?)(__\d+\w+)$", sym)
+    while m:
+        name, rest = m.group(1), m.group(2)
+        if re.match(r"^__(\d+)", rest) and not re.match(r"^__\d+$", rest):
+            p = subprocess.run([str(DTK), "demangle", "QQQ" + rest], capture_output=True, text=True)
+            o2 = p.stdout.strip()
+            if o2 and not o2.startswith("Failed") and "QQQ" in o2:
+                return o2.replace("QQQ", name)
+        m = re.match(r"^(.+?__.+?)(__\d+\w+)$", sym) if m.group(1) == name and "__" not in name else None
+        break
+    return sym
 
 
 _RET = None
@@ -112,6 +126,15 @@ def all_rets():
                 _RET[name] = ret_from_lines(body); name = None
             elif name and "*/" in line:
                 body.append(line.split("*/")[-1].strip())
+    for _ in range(4):
+        for k, v in list(_RET.items()):
+            if v and v.startswith("->"):
+                t = _RET.get(v[2:])
+                if t and not t.startswith("->"):
+                    _RET[k] = t
+    for k, v in list(_RET.items()):
+        if v and v.startswith("->"):
+            _RET[k] = None
     json.dump(_RET, open(CACHE, "w"))
     return _RET
 
@@ -157,6 +180,12 @@ def hidden_ret(a):
         return "vector"
     if re.search(r"stw r\d+, 0x0\(%s\)" % r_ret, txt):
         return "object"
+    # return slot forwarded to another hidden-return call: same type as that callee
+    for i, l in enumerate(a):
+        if l == "mr r3, %s" % r_ret:
+            for l2 in a[i + 1:i + 20]:
+                if l2.startswith("bl "):
+                    return "->" + l2[3:].strip()
     return None
 
 

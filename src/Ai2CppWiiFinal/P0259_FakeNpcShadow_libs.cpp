@@ -23,20 +23,20 @@ public:
 
 extern void* lbl_1_bss_940;
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
-void* MATANIM_CreateInstanceAnim_C(void*, long);
-void MATANIM_SUBTEX_SetFloat_C(void*, long, long, long, float);
-void MATANIM_SUBTEX_SetFloat2_C(void*, long, long, long, float, float);
-void MATANIM_SUBTEX_Reinit_C(void*, long, long, long);
-void* SKL_ObjGetByChannel_C(void*, long);
-void* OBJ_MDFGet_C(void*, long, long);
-void OBJ_ControlRenderSet_C(void*, long);
-void OBJ_HieSetFather_C(void*, void*);
-void OBJ_RotationSetM44_C(void*, MTH_tt_Matrix44*);
-void OBJ_RotationGetM44_C(void*, MTH_tt_Matrix44*);
-void OBJ_PosSet_C(void*, MTH_tt_Vector3*);
-void OBJ_PosGet_C(void*, MTH_tt_Vector3*);
-void OBJ_BankingSet_C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
-void OBJ_SightGet_C(void*, MTH_tt_Vector3*);
+VIS* MATANIM_CreateInstanceAnim_C(VIS*, long);
+void MATANIM_SUBTEX_SetFloat_C(long, long, long, long, float);
+void MATANIM_SUBTEX_SetFloat2_C(long, long, long, long, float, float);
+void MATANIM_SUBTEX_Reinit_C(long, long, long, long);
+OBJ* SKL_ObjGetByChannel_C(SKL*, long);
+OBJ* OBJ_MDFGet_C(OBJ*, long, long);
+void OBJ_ControlRenderSet_C(OBJ*, long);
+void OBJ_HieSetFather_C(OBJ*, OBJ*);
+void OBJ_RotationSetM44_C(OBJ*, MTH_tt_Matrix44*);
+void OBJ_RotationGetM44_C(OBJ*, MTH_tt_Matrix44*);
+void OBJ_PosSet_C(OBJ*, MTH_tt_Vector3*);
+void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
+void OBJ_BankingSet_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
 long SCR_ObjMe_C();
 object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
 float MTH_VecSqrNorm_C(MTH_tt_Vector3*);
@@ -51,6 +51,8 @@ struct P0259_ObjPtr : object { P0259_ObjPtr(void* h) { m_handle = h; } };
 struct MTH_tt_Matrix44 { float m[16]; };
 
 #define FNS_VAR(off) (*(long*)((char*)m_vars + (off)))
+#define FNS_V4(i, off) (*(long*)((char*)m_vars + (i) * 4 + (off)))
+#define FNS_V16(i, off) (*(long*)((char*)m_vars + (i) * 16 + (off)))
 #define FNS_INIT(off) (*(long*)((char*)m_initVars + (off)))
 
 // Constructor: __ct__18FakeNpcShadow_libsFP3SCR
@@ -90,58 +92,62 @@ void FakeNpcShadow_libs::FakeNpcShadow_Update() {
 }
 
 // FakeNpcShadow_UpdatePos__18FakeNpcShadow_libsFl
+// NONMATCHING: 99.1% local vector stack order (a/b construction order)
 void FakeNpcShadow_libs::FakeNpcShadow_UpdatePos(long i) {
     SCR2CPP_Context ctx(m_scr);
-    if (FNS_VAR(i * 4)) {
+    if (FNS_V4(i, 0)) {
         MTH_tt_Vector3 p1;
         MTH_tt_Vector3 p0;
-        OBJ_PosGet_C((void*)FNS_VAR(0x258 + i * 16), &p1);
-        OBJ_PosGet_C((void*)FNS_VAR(i * 4), &p0);
+        OBJ_PosGet_C((OBJ*)FNS_V16(i, 0x258), &p1);
+        OBJ_PosGet_C((OBJ*)FNS_V4(i, 0), &p0);
         p1.z = p0.z;
-        vector a(0.0f, 1.0f, 0.0f);
         vector b(0.0f, 0.0f, 1.0f);
-        OBJ_BankingSet_C((void*)FNS_VAR(0x168 + i * 4), &b, &a);
-        OBJ_PosSet_C((void*)FNS_VAR(0x168 + i * 4), &p1);
+        vector a(0.0f, 1.0f, 0.0f);
+        OBJ_BankingSet_C((OBJ*)FNS_V4(i, 0x168), &b, &a);
+        OBJ_PosSet_C((OBJ*)FNS_V4(i, 0x168), &p1);
     }
 }
 
 // FakeNpcShadow_UpdateMatFromBone__18FakeNpcShadow_libsFll
+// NONMATCHING: 83% out-of-line vector ctors inlined and k-branch layout differs
 void FakeNpcShadow_libs::FakeNpcShadow_UpdateMatFromBone(long i, long k) {
     SCR2CPP_Context ctx(m_scr);
     float f29 = 0.0f;
     float f28 = 1.0f;
     float f26 = f29;
-    float f27 = f28;
     float f31 = 0.5f;
+    float f27 = f28;
     float f30 = f31;
-    if (FNS_VAR(0x258 + i * 16) == 0) {
+    long* bones = (long*)((char*)m_vars + i * 16 + 0x258);
+    long b0 = bones[0];
+    long bk = bones[k];
+    if (b0 == 0) {
         return;
     }
-    long bk = FNS_VAR(0x258 + i * 16 + k * 4);
     if (bk == 0) {
         return;
     }
     vector p0;
-    OBJ_PosGet_C((void*)FNS_VAR(0x258 + i * 16), &p0);
+    OBJ_PosGet_C((OBJ*)b0, &p0);
     vector vbc;
     vbc = p0;
     if ((unsigned long)(k - 1) <= 1) {
         vector v8c;
-        OBJ_PosGet_C((void*)bk, &v8c);
+        OBJ_PosGet_C((OBJ*)bk, &v8c);
         vector v98 = vbc - v8c;
         vector vc8;
         vc8 = v98;
         vector v80;
-        OBJ_SightGet_C((void*)bk, &v80);
+        OBJ_SightGet_C((OBJ*)bk, &v80);
         vector vb0;
         vb0 = v80;
         vb0.z = f29;
         if (MTH_VecNullEpsilon_C(&vb0) == 0) {
             f26 = MTH_VecNorm_C(&vb0);
-            vector v68(f29, f29, f28);
-            vector v74(f29, f28, f29);
+            vector v68 = vector(f29, f29, f28);
+            vector v74 = vector(f29, f28, f29);
             f29 = MTH_VecAngle_C(&v74, &vb0, &v68);
-            vector v50(0.0f, 0.0f, f28);
+            vector v50 = vector(0.0f, 0.0f, f28);
             vector v5c;
             MTH_VecRotate_C(&vc8, f29, &v50, &v5c);
             vc8 = v5c;
@@ -153,7 +159,7 @@ void FakeNpcShadow_libs::FakeNpcShadow_UpdateMatFromBone(long i, long k) {
         f30 = f30 + (vc8.y * f27 - 0.05f * f26);
     } else if (k == 0) {
         vector v2c;
-        OBJ_PosGet_C((void*)FNS_VAR(0x258 + i * 16 + 12), &v2c);
+        OBJ_PosGet_C((OBJ*)FNS_VAR(0x258 + i * 16 + 12), &v2c);
         vector v38 = v2c - vbc;
         vector v44;
         MTH_VecNormalize_C(&v38, &v44);
@@ -164,7 +170,7 @@ void FakeNpcShadow_libs::FakeNpcShadow_UpdateMatFromBone(long i, long k) {
         f27 = 0.8f - 0.55f * nrm;
         if (f27 > f28) {
             vector v20;
-            OBJ_SightGet_C((void*)bk, &v20);
+            OBJ_SightGet_C((OBJ*)bk, &v20);
             vb0 = v20;
             vb0.z = f29;
         }
@@ -174,7 +180,7 @@ void FakeNpcShadow_libs::FakeNpcShadow_UpdateMatFromBone(long i, long k) {
             f29 = 180.0f * MTH_VecAngle_C(&v14b, &vb0, &v8b) / 3.14159265f;
         }
     }
-    void* anim = (void*)FNS_VAR(0x1e0 + i * 4);
+    long anim = FNS_V4(i, 0x1e0);
     MATANIM_SUBTEX_SetFloat_C(anim, 0, k, 0x19, -f29);
     MATANIM_SUBTEX_SetFloat2_C(anim, 0, k, 6, f28, f27);
     MATANIM_SUBTEX_SetFloat2_C(anim, 0, k, 9, f31, f30);
@@ -182,44 +188,46 @@ void FakeNpcShadow_libs::FakeNpcShadow_UpdateMatFromBone(long i, long k) {
 }
 
 // Initialize__18FakeNpcShadow_libsFv
+// NONMATCHING: 99.9% one register swap in the 0xf0 flag test (r3 vs r4)
 void FakeNpcShadow_libs::FakeNpcShadow_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     FNS_INIT(0x43c) = 0;
     void* h940 = lbl_1_bss_940;
     for (long i = 0; i < 0x1e; i++) {
-        if (FNS_VAR(i * 4)) {
+        if (((long*)m_vars)[i]) {
             if (h940) {
                 FNS_INIT(0x43c) = FNS_INIT(0x43c) + 1;
                 object dup = Global_DuplicateInMyWorld(m_scr, P0259_ObjPtr(m_obj), P0259_ObjPtr(h940), P0259_ObjFromHandle(SCR_ObjMe_C()));
-                FNS_VAR(0x168 + i * 4) = (long)dup.m_handle;
-                OBJ_ControlRenderSet_C((void*)FNS_VAR(0x168 + i * 4), 1);
-                void* mdf = OBJ_MDFGet_C((void*)FNS_VAR(0x168 + i * 4), 3, 0);
+                FNS_V4(i, 0x168) = (long)dup.m_handle;
+                OBJ_ControlRenderSet_C((OBJ*)FNS_V4(i, 0x168), 1);
+                OBJ* mdf = OBJ_MDFGet_C((OBJ*)FNS_V4(i, 0x168), 3, 0);
                 if (mdf != 0) {
-                    FNS_VAR(0x1e0 + i * 4) = (long)MATANIM_CreateInstanceAnim_C(mdf, 0);
+                    FNS_V4(i, 0x1e0) = (long)MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
                 }
-                void* skl = OBJ_MDFGet_C((void*)FNS_VAR(i * 4), 6, 0);
+                OBJ* skl = OBJ_MDFGet_C((OBJ*)FNS_V4(i, 0), 6, 0);
                 if (skl != 0) {
-                    FNS_VAR(0x258 + i * 16) = (long)SKL_ObjGetByChannel_C(skl, 2);
-                    FNS_VAR(0x25c + i * 16) = (long)SKL_ObjGetByChannel_C(skl, 5);
-                    FNS_VAR(0x260 + i * 16) = (long)SKL_ObjGetByChannel_C(skl, 0xa);
-                    FNS_VAR(0x264 + i * 16) = (long)SKL_ObjGetByChannel_C(skl, 0xf);
+                    FNS_V16(i, 0x258) = (long)SKL_ObjGetByChannel_C((SKL*)skl, 2);
+                    FNS_V16(i, 0x25c) = (long)SKL_ObjGetByChannel_C((SKL*)skl, 5);
+                    FNS_V16(i, 0x260) = (long)SKL_ObjGetByChannel_C((SKL*)skl, 0xa);
+                    FNS_V16(i, 0x264) = (long)SKL_ObjGetByChannel_C((SKL*)skl, 0xf);
                 }
             } else {
-                FNS_VAR(0x168 + i * 4) = 0;
+                FNS_V4(i, 0x168) = 0;
             }
-            if (FNS_VAR(0x78 + i * 4)) {
-                void* o24 = OBJ_MDFGet_C((void*)FNS_VAR(i * 4), 6, 0);
-                void* skl = SKL_ObjGetByChannel_C(o24, 0x2c);
-                if (FNS_VAR(0xf0 + i * 4)) {
-                    skl = SKL_ObjGetByChannel_C(o24, 0x2b);
+            if (FNS_V4(i, 0x78)) {
+                OBJ* skl;
+                OBJ* o24 = OBJ_MDFGet_C((OBJ*)FNS_V4(i, 0), 6, 0);
+                skl = SKL_ObjGetByChannel_C((SKL*)o24, 0x2c);
+                if (FNS_V4(i, 0xf0)) {
+                    skl = SKL_ObjGetByChannel_C((SKL*)o24, 0x2b);
                 }
-                OBJ_HieSetFather_C((void*)FNS_VAR(0x78 + i * 4), skl);
+                OBJ_HieSetFather_C((OBJ*)FNS_V4(i, 0x78), skl);
                 MTH_tt_Matrix44 m44;
                 OBJ_RotationGetM44_C(skl, &m44);
-                OBJ_RotationSetM44_C((void*)FNS_VAR(0x78 + i * 4), &m44);
+                OBJ_RotationSetM44_C((OBJ*)FNS_V4(i, 0x78), &m44);
                 MTH_tt_Vector3 pos;
                 OBJ_PosGet_C(skl, &pos);
-                OBJ_PosSet_C((void*)FNS_VAR(0x78 + i * 4), &pos);
+                OBJ_PosSet_C((OBJ*)FNS_V4(i, 0x78), &pos);
             }
         }
     }

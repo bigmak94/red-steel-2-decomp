@@ -27,6 +27,9 @@ float TIME_GetDT_C();
 long SCR_ObjMe_C();
 long SCR_MainActorGet_C(long);
 void MTH_VecGlobalToLocal_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+float OBJ_Dist_C(OBJ*, OBJ*);
+void OBJ_HieSetFather_C(OBJ*, OBJ*);
+void MTH_VecBlend_C(MTH_tt_Vector3*, MTH_tt_Vector3*, float, MTH_tt_Vector3*);
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
@@ -43,6 +46,8 @@ public:
     vector SliceVolumeUpperPart_CenterFromPosGet();
     void SliceVolumeUpperPart_Fade(long);
     void SliceVolumeUpperPart_SlowSet(long);
+    long SliceVolumeUpperPart_ShowIsOver();
+    object SliceVolumeUpperPart_PartGet(long);
 };
 class RS2_SfxManager_libs {
 public:
@@ -218,7 +223,32 @@ public:
 };
 
 
+// SliceVolume_FirstCut_AttachAccessories__20RS2_SliceVolume_libsFv
+// NONMATCHING: 98% register/stack allocation or instruction order differs
+void RS2_SliceVolume_libs::SliceVolume_FirstCut_AttachAccessories() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0, off = 0; i < *(long*)((char*)m_initVars + 0x8c); i++, off += 4) {
+        if (OBJ_Dist_C(m_obj, (OBJ*)*(void**)((char*)m_initVars + off + 0x38)) > 1.4f) {
+            OBJ_HieSetFather_C((OBJ*)*(void**)((char*)m_initVars + off + 0x38), (OBJ*)*(void**)((char*)m_initVars + 0x1c));
+            *(long*)((char*)m_initVars + 0x94) |= 2 << off;
+        }
+    }
+    for (long i = 0, off = 0; i < *(long*)((char*)m_initVars + 0x90); i++, off += 4) {
+        if (OBJ_Dist_C(m_obj, (OBJ*)*(void**)((char*)m_initVars + off + 0x74)) > 1.4f) {
+            OBJ* part;
+            if (OBJ_Dist_C(m_obj, (OBJ*)*(void**)((char*)m_initVars + off + 0x74)) > 2.6f) {
+                part = (OBJ*)((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_PartGet(1).m_handle;
+            } else {
+                part = (OBJ*)((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_PartGet(0).m_handle;
+            }
+            OBJ_HieSetFather_C((OBJ*)*(void**)((char*)m_initVars + off + 0x74), part);
+            *(long*)((char*)m_initVars + 0x94) |= 0x2000 << off;
+        }
+    }
+}
+
 // SliceVolume_SetAccessoryUPColor__20RS2_SliceVolume_libsFl
+// NONMATCHING: 99% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_SetAccessoryUPColor(long c) {
     SCR2CPP_Context ctx(m_scr);
     long t2 = (c << 16) + c;
@@ -230,6 +260,7 @@ void RS2_SliceVolume_libs::SliceVolume_SetAccessoryUPColor(long c) {
 }
 
 // SliceVolume_AccessoryMoveSet__20RS2_SliceVolume_libsFl6vector
+// NONMATCHING: 99% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_AccessoryMoveSet(long idx, vector v) {
     SCR2CPP_Context ctx(m_scr);
     long off4 = idx * 4;
@@ -258,6 +289,7 @@ void RS2_SliceVolume_libs::SliceVolume_AccessoryMoveSet(long idx, vector v) {
 }
 
 // SliceVolume_AccessoryUpdate__20RS2_SliceVolume_libsFv
+// NONMATCHING: 98% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_AccessoryUpdate() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0, o12 = 0, o4 = 0; i < *(long*)((char*)m_initVars + 0x8c); i++, o12 += 0xc, o4 += 4) {
@@ -290,6 +322,7 @@ void RS2_SliceVolume_libs::SliceVolume_AccessoryUpdate() {
 }
 
 // SliceVolume_AccessoriesUPHide__20RS2_SliceVolume_libsFv
+// NONMATCHING: 98% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_AccessoriesUPHide() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0, off = 0; i < *(long*)((char*)m_initVars + 0x8c); i++, off += 4) {
@@ -307,6 +340,7 @@ void RS2_SliceVolume_libs::SliceVolume_AccessoriesUPHide() {
 }
 
 // SliceVolume_AccessoryFree__20RS2_SliceVolume_libsFv
+// NONMATCHING: 99% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_AccessoryFree() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0, off = 0; i < *(long*)((char*)m_initVars + 0x8c); i++, off += 4) {
@@ -371,6 +405,7 @@ void RS2_SliceVolume_libs::SliceVolume_Fade() {
 }
 
 // SliceVolume_ReturnToPillarView__20RS2_SliceVolume_libsFv
+// NONMATCHING: 99% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_ReturnToPillarView() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0xec) = 1;
@@ -411,17 +446,19 @@ void RS2_SliceVolume_libs::SliceVolume_InitPerfectCut() {
 }
 
 // Actor_TakeDamage__20RS2_SliceVolume_libsF15S_DamageContext
+// NONMATCHING: 88% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::Actor_TakeDamage(S_DamageContext d) {
     SCR2CPP_Context ctx(m_scr);
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
     if (d.w08 == 1) {
         SCR_MainActorGet_C(0);
         float id = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAttackID();
-        if (id != *(float*)((char*)m_initVars + 0x9c)) {
-            *(float*)((char*)m_initVars + 0x9c) = id;
-            if (*(long*)((char*)m_initVars + 0xa0) == 0) {
-                SV_ComputeFirstCut(d);
-            }
+        if (id == *(float*)((char*)m_initVars + 0x9c)) {
+            return;
+        }
+        *(float*)((char*)m_initVars + 0x9c) = id;
+        if (*(long*)((char*)m_initVars + 0xa0) == 0) {
+            SV_ComputeFirstCut(d);
         }
     } else {
         SliceVolume_PlayWrongHit(d);
@@ -435,6 +472,37 @@ float RS2_SliceVolume_libs::Actor_GetColDistance() {
     return r;
 }
 
+// Actor_GetLookAtPos__20RS2_SliceVolume_libsFv
+// NONMATCHING: 81% register/stack allocation or instruction order differs
+vector RS2_SliceVolume_libs::Actor_GetLookAtPos() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0xf0) != 0) {
+        vector a;
+        OBJ_PosGet_C(m_obj, &a);
+        vector b;
+        OBJ_PosGet_C(m_obj, &b);
+        vector c = ((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_CenterFromPosGet();
+        vector d = b + c;
+        return d - a;
+    }
+    if (*(long*)((char*)m_initVars + 0xec) != 0) {
+        float t = *(float*)((char*)m_vars + 0x18) / 0.3f;
+        vector v20;
+        MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0xb4), &v20);
+        vector v2c;
+        OBJ_PosGet_C(m_obj, &v2c);
+        vector v38 = v2c + v20;
+        vector r;
+        MTH_VecBlend_C(&v38, (MTH_tt_Vector3*)((char*)m_initVars + 0xe0), t, &r);
+        return r;
+    }
+    vector v8;
+    MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0xb4), &v8);
+    vector v14;
+    OBJ_PosGet_C(m_obj, &v14);
+    return v14 + v8;
+}
+
 // Actor_GetSnapDistance__20RS2_SliceVolume_libsFv
 float RS2_SliceVolume_libs::Actor_GetSnapDistance() {
     SCR2CPP_Context ctx(m_scr);
@@ -443,6 +511,7 @@ float RS2_SliceVolume_libs::Actor_GetSnapDistance() {
 }
 
 // Actor_GetPointingZoneCenter__20RS2_SliceVolume_libsFv
+// NONMATCHING: 99% register/stack allocation or instruction order differs
 vector RS2_SliceVolume_libs::Actor_GetPointingZoneCenter() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0xf0) != 0) {
@@ -458,6 +527,44 @@ vector RS2_SliceVolume_libs::Actor_GetPointingZoneCenter() {
     vector b;
     OBJ_PosGet_C(m_obj, &b);
     return b + a;
+}
+
+// Actor_GetTargettingFeedbackCenter__20RS2_SliceVolume_libsFv
+// NONMATCHING: 98% register/stack allocation or instruction order differs
+vector RS2_SliceVolume_libs::Actor_GetTargettingFeedbackCenter() {
+    SCR2CPP_Context ctx(m_scr);
+    vector mine;
+    OBJ_PosGet_C(m_obj, &mine);
+    vector mainp;
+    OBJ_PosGet_C((OBJ*)SCR_MainActorGet_C(0), &mainp);
+    vector dir = mainp - mine;
+    vector nrm;
+    MTH_VecNormalize_C(&dir, &nrm);
+    vector up(nrm.x * 0.25f, nrm.y * 0.25f, nrm.z * 0.25f);
+    if (*(long*)((char*)m_initVars + 0xf0) != 0) {
+        if (((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_ShowIsOver() != 0 && *(long*)((char*)m_initVars + 0xec) == 0) {
+            vector p2c;
+            OBJ_PosGet_C(m_obj, &p2c);
+            vector p44;
+            OBJ_PosGet_C(m_obj, &p44);
+            vector c38 = ((RS2_SliceVolumeUpperPart_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x20)))->SliceVolumeUpperPart_CenterFromPosGet();
+            vector v50 = p44 + c38;
+            vector v5c = v50 - p2c;
+            vector v68 = v5c + *(vector*)((char*)m_initVars + 0xc0);
+            return v68 + up;
+        }
+        return vector(0.0f, 0.0f, -300.0f);
+    }
+    if (*(long*)((char*)m_initVars + 0xec) != 0) {
+        return vector(0.0f, 0.0f, -300.0f);
+    }
+    up.z = 0.25f;
+    vector p8;
+    MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0xb4), &p8);
+    vector p14;
+    OBJ_PosGet_C(m_obj, &p14);
+    vector p20 = p14 + p8;
+    return p20 + up;
 }
 
 // Actor_GetPointingZoneRadius__20RS2_SliceVolume_libsFv

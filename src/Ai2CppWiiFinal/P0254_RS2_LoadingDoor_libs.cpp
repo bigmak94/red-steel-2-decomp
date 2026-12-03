@@ -235,10 +235,7 @@ long RS2_LoadingDoor_libs::TExec_NotifyDluLoading(ViD_tt_Stock_& stk) {
 long RS2_LoadingDoor_libs::CB_LoadingDoor_Gateway(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (LD_FLD(long, &stk, 0) == 1) {
-        object o;
-        o.m_handle = (void*)SCR_ObjMe_C();
-        RS2_LoadingManager_libs* lm = (RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88));
-        lm->RS2_LoadingManager_Flush(o);
+        ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88)))->RS2_LoadingManager_Flush(ObjFromHandle(SCR_ObjMe_C()));
         LD_FLD(long, m_vars, 0x5C) = 0;
     }
     return 0;
@@ -314,16 +311,18 @@ void RS2_LoadingDoor_libs::LoadingDoor_StopSound(long a, long b) {
     }
 }
 
+// NONMATCHING: 98.8% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
 void RS2_LoadingDoor_libs::LoadingDoor_DoComplete() {
     SCR2CPP_Context ctx(m_scr);
-    long off, i;
-    long pad;
+    long i; long off;
+    S_Message* pm;
     for (i = 0, off = 0; i < 3; i++, off += 0xE0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + off))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + off));
         }
     }
-    for (i = 0, off = 0; i < 3; i++, off += 0xC) {
+    off = 0;
+    for (i = 0; i < 3; i++, off += 0xC) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x8F8 + off))) {
             S_Message m = *(S_Message*)((char*)m_initVars + 0x8F8 + off);
             ((Message_LIB*)this)->MSGLIB_SendMessage(m);
@@ -332,15 +331,17 @@ void RS2_LoadingDoor_libs::LoadingDoor_DoComplete() {
     ViD_SectoSetPortalOpen_C(LD_FLD(unsigned long, m_initVars, 0x940), 1);
 }
 
+// NONMATCHING: 98.8% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
 void RS2_LoadingDoor_libs::LoadingDoor_DoReset() {
     SCR2CPP_Context ctx(m_scr);
-    long off, i;
+    long i; long off;
     for (i = 0, off = 0; i < 3; i++, off += 0xE0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + off))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + off));
         }
     }
-    for (i = 0, off = 0; i < 3; i++, off += 0xC) {
+    off = 0;
+    for (i = 0; i < 3; i++, off += 0xC) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x91C + off))) {
             S_Message m = *(S_Message*)((char*)m_initVars + 0x91C + off);
             ((Message_LIB*)this)->MSGLIB_SendMessage(m);
@@ -374,27 +375,20 @@ long RS2_LoadingDoor_libs::LoadingDoor_IsPlayerLookingAtMe() {
 
 void RS2_LoadingDoor_libs::LoadingDoor_LoadDLU() {
     SCR2CPP_Context ctx(m_scr);
-    if (LD_FLD(long, m_vars, 0x24) != 0) {
-        if (LD_FLD(long, m_vars, 0xB0) == 1) {
-            if (LD_FLD(long, m_initVars, 0x948) != 0) {
-                SCR_tt_Signal_ sig = SCR_CreateSignal(m_scr, "CB_LoadingDoor_Gateway", &RS2_LoadingDoor_libs::TRIGGER_CB_LoadingDoor_Gateway);
-                object o;
-                o.m_handle = (void*)SCR_ObjMe_C();
-                RS2_LoadingManager_libs* lm = (RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88));
-                lm->RS2_LoadingManager_LoadGroup(o, sig, LD_FLD(unsigned long, m_initVars, 0x948), 1, 0, LD_FLD(long, m_initVars, 0x950));
-                LD_FLD(long, m_vars, 0x5C) = LD_FLD(long, m_initVars, 0x94C);
-                LD_FLD(long, m_initVars, 0x944) = 1;
-            }
-        } else {
-            if (LD_FLD(long, m_initVars, 0x954) != 0) {
-                SCR_tt_Signal_ sig = SCR_CreateSignal(m_scr, "CB_LoadingDoor_Gateway", &RS2_LoadingDoor_libs::TRIGGER_CB_LoadingDoor_Gateway);
-                object o;
-                o.m_handle = (void*)SCR_ObjMe_C();
-                RS2_LoadingManager_libs* lm = (RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88));
-                lm->RS2_LoadingManager_LoadGroup(o, sig, LD_FLD(unsigned long, m_initVars, 0x954), 1, 0, LD_FLD(long, m_initVars, 0x95C));
-                LD_FLD(long, m_vars, 0x5C) = LD_FLD(long, m_initVars, 0x958);
-                LD_FLD(long, m_initVars, 0x944) = 1;
-            }
+    if (LD_FLD(long, m_vars, 0x24) == 0) {
+        return;
+    }
+    if (LD_FLD(long, m_vars, 0xB0) == 1) {
+        if (LD_FLD(long, m_initVars, 0x948) != 0) {
+            ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88)))->RS2_LoadingManager_LoadGroup(ObjFromHandle(SCR_ObjMe_C()), SCR_CreateSignal(m_scr, "CB_LoadingDoor_Gateway", &RS2_LoadingDoor_libs::TRIGGER_CB_LoadingDoor_Gateway), LD_FLD(unsigned long, m_initVars, 0x948), 1, 0, LD_FLD(long, m_initVars, 0x950));
+            LD_FLD(long, m_vars, 0x5C) = LD_FLD(long, m_initVars, 0x94C);
+            LD_FLD(long, m_initVars, 0x944) = 1;
+        }
+    } else {
+        if (LD_FLD(long, m_initVars, 0x954) != 0) {
+            ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88)))->RS2_LoadingManager_LoadGroup(ObjFromHandle(SCR_ObjMe_C()), SCR_CreateSignal(m_scr, "CB_LoadingDoor_Gateway", &RS2_LoadingDoor_libs::TRIGGER_CB_LoadingDoor_Gateway), LD_FLD(unsigned long, m_initVars, 0x954), 1, 0, LD_FLD(long, m_initVars, 0x95C));
+            LD_FLD(long, m_vars, 0x5C) = LD_FLD(long, m_initVars, 0x958);
+            LD_FLD(long, m_initVars, 0x944) = 1;
         }
     }
 }
@@ -446,19 +440,13 @@ void RS2_LoadingDoor_libs::LoadingDoor_SaveCheckPoint() {
     SCR2CPP_Context ctx(m_scr);
     if (LD_FLD(long, m_initVars, 0xBC) != 0 && LD_FLD(long, m_vars, 0xB0) == 1) {
         if (LD_FLD(long, m_initVars, 0xC4) == 0 || LD_FLD(long, SCR_go_GetUniverseInit(), 0x13908) != 0) {
-            RS2_LoadingManager_libs* lm = (RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88));
-            lm->RS2_LoadingManager_AnticipateLastLoaded(LD_FLD(unsigned long, m_initVars, 0x948), 1);
-            object o = *(object*)((char*)m_initVars + 0xC8);
-            RS2_CheckPointMgr_libs* cp = (RS2_CheckPointMgr_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13EA0));
-            cp->CheckPointMgr_SaveCheckPoint(o, 1, LD_FLD(long, m_initVars, 0xC0));
+            ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88)))->RS2_LoadingManager_AnticipateLastLoaded(LD_FLD(unsigned long, m_initVars, 0x948), 1);
+            ((RS2_CheckPointMgr_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13EA0)))->CheckPointMgr_SaveCheckPoint(*(object*)((char*)m_initVars + 0xC8), LD_FLD(long, m_initVars, 0xC0), 1);
         }
     } else if (LD_FLD(long, m_initVars, 0xCC) != 0 && LD_FLD(long, m_vars, 0xB0) == -1) {
         if (LD_FLD(long, m_initVars, 0xD4) == 0 || LD_FLD(long, SCR_go_GetUniverseInit(), 0x13908) != 0) {
-            RS2_LoadingManager_libs* lm = (RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88));
-            lm->RS2_LoadingManager_AnticipateLastLoaded(LD_FLD(unsigned long, m_initVars, 0x954), 1);
-            object o = *(object*)((char*)m_initVars + 0xD8);
-            RS2_CheckPointMgr_libs* cp = (RS2_CheckPointMgr_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13EA0));
-            cp->CheckPointMgr_SaveCheckPoint(o, 1, LD_FLD(long, m_initVars, 0xD0));
+            ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13E88)))->RS2_LoadingManager_AnticipateLastLoaded(LD_FLD(unsigned long, m_initVars, 0x954), 1);
+            ((RS2_CheckPointMgr_libs*)SCR_go_GetNativeObject((SCR*)LD_FLD(void*, SCR_go_GetUniverseInit(), 0x13EA0)))->CheckPointMgr_SaveCheckPoint(*(object*)((char*)m_initVars + 0xD8), LD_FLD(long, m_initVars, 0xD0), 1);
         }
     }
 }

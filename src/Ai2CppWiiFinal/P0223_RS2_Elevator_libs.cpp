@@ -353,21 +353,27 @@ void RS2_Elevator_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
 
 // ---- MSGLIB_RegisterMe__17RS2_Elevator_libsFv ----
 // NONMATCHING: 98.9% loop counter register allocation differs
+struct ElMsg_ { long arg; SCR_tt_StringID_ id; };
 void RS2_Elevator_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
-    long cnt = 0;
-    for (long k = 0, off = 0; k < 5; k++, off += 0xc) {
-        if (((Message_LIB*)this)->MSGLIB_IsValidID(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0x48)) != 0) {
-            ids[cnt].id = *(unsigned long*)((char*)m_initVars + off + 0x48);
-            ids[cnt].id2 = *(unsigned long*)((char*)m_initVars + off + 0x4c);
-            cnt++;
+    OBJ* o;
+    SCR2CPP_Context ctx(m_scr);
+    long i;
+    long count = 0;
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = ((ElMsg_*)((char*)m_initVars + 0x44))[i].id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = ((ElMsg_*)((char*)m_initVars + 0x44))[i].id.id;
+            ids[count].id2 = ((ElMsg_*)((char*)m_initVars + 0x44))[i].id.id2;
+            count++;
         }
     }
-    if (cnt != 0) {
-        OBJ* o = m_obj;
-        OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, cnt);
+    if (count != 0) {
+        o = m_obj;
+        OBJ_ListSet_C(o, (long)OBJ_ListGet_C(o) | 0x4000);
+        object from;
+        *(long*)&from = SCR_ObjMe_C();
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(from, ids, count);
     }
 }
 

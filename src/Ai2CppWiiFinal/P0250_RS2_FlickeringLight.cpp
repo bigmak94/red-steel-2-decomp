@@ -62,8 +62,8 @@ struct RS2_FlickeringLight_vars {
     long flag;               // 0x34
 };
 
-// NONMATCHING: 96% state-1 colour blend register allocation
 // _RS2_FlickeringLight_Loop__19RS2_FlickeringLightFv
+// NONMATCHING: 96% register/stack allocation or instruction order differs
 #define FLV ((RS2_FlickeringLight_vars*)m_vars)
 long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
     if (FLV->flag != 0 && FLV->state == 0) {

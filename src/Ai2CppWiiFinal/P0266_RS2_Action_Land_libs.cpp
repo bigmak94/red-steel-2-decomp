@@ -82,13 +82,11 @@ void RS2_Action_Land_libs::Action_Init() {
 long RS2_Action_Land_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_bUpdate();
-    if (*(long*)((char*)m_vars + 0x10) != -1) {
+    if (*(long*)((char*)m_vars + 0x10) != -1 ||
+        ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xe4)))->Pawn_IsAnimFinished()) {
         return 0;
     }
-    if (!((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xe4)))->Pawn_IsAnimFinished()) {
-        return 1;
-    }
-    return 0;
+    return 1;
 }
 
 // Action_OnEnter__20RS2_Action_Land_libsFv

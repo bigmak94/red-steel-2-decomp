@@ -183,13 +183,12 @@ void RS2_SafePlaceManager_libs::RS2_SafePlaceManager_VideoLoop() {
                 SafePlaceManager_SetPause();
                 ((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C(lbl_1_bss_8D4, 0, 0)))->WiideoMgr_SetCantBeInterrupted(0);
             }
-            long idx = IV(0x4c);
-            if (idx > -1 && IV(0xb0) != 0) {
-                if (IV(0xa4) == 0 && *(long*)((char*)m_initVars + idx * 4 + 0x7c) == 0) {
+            if (IV(0x4c) > -1 && IV(0xb0) != 0) {
+                if (IV(0xa4) == 0 && *(long*)((char*)m_initVars + IV(0x4c) * 4 + 0x7c) == 0) {
                     RS2_SafePlaceManager_CheckVideo();
                 }
             } else {
-                if (idx > -1 && IV(0xa8) == 0 && IV(0xa4) == 0 && *(long*)((char*)m_initVars + idx * 4 + 0x7c) == 0) {
+                if (IV(0x4c) > -1 && IV(0xa8) == 0 && IV(0xa4) == 0 && *(long*)((char*)m_initVars + IV(0x4c) * 4 + 0x7c) == 0) {
                     RS2_SafePlaceManager_Video_Play();
                 }
             }

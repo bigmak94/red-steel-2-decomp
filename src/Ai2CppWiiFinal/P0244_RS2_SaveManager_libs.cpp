@@ -44,12 +44,19 @@ public:
 
 // External API used by this file.
 void* SCR_go_GetUniverseInit();
+void* SCR_go_GetNativeObject(SCR* scr);
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 void Global_Pause(SCR* scr, object o, long a, long b);
 void Global_UnPause(SCR* scr, object o, long a, long b);
 void DBG_TraceString_C(SCR* scr, long lvl, char* msg);
 void DBG_TraceEOL_C(SCR* scr, long lvl);
+void Univers_FullReinitCheckPointInfos(SCR* scr, object o);
+long SCR_wstring2int_C(unsigned short* w);
 struct TXT_tt_TextEval_ { long a, b; };
+class RS2_Pawn_Player_libs {
+public:
+    void PawnPlr_SetDifficultyLevel(long);
+};
 void TXT_GetByRank_C(long id, long rank, TXT_tt_TextEval_* out);
 unsigned short* TXT_cwstr_C(TXT_tt_TextEval_* e);
 unsigned short* SCR_string2wstring_C(char* s);
@@ -96,6 +103,7 @@ static const char sb77E0[0x346] =
     "\000D\000S\000U\000C\000C\000E\000S\000S\000\000\000\000[SAVE] Ret.Code :\000\000\000N";
 
 static void* lbl_1_bss_880;
+static void* lbl_1_bss_890;
 static void* lbl_1_bss_884;
 static void* lbl_1_bss_888[3];
 static void* lbl_1_bss_88C;
@@ -152,6 +160,7 @@ long RS2_SaveManager_libs::SaveManager_Functions_Init(SCR*) {
     return 0;
 }
 
+// NONMATCHING: 88% indexed-load form (target keeps the slot index in a register, lwzx)
 long RS2_SaveManager_libs::SaveManager_GetSlotAvatar(long i) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)i <= 2) {
@@ -176,6 +185,7 @@ long RS2_SaveManager_libs::SaveManager_GetSlotSelected() {
     return r;
 }
 
+// NONMATCHING: 91% indexed-load form (target keeps the slot index in a register, lwzx)
 long RS2_SaveManager_libs::SaveManager_SlotIsEmpty(long i) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)i <= 2) {
@@ -230,6 +240,7 @@ RS2_SaveManager_libs::RS2_SaveManager_libs(SCR* scr) {
 }
 
 
+// NONMATCHING: 83% indexed store form (target uses stwx on a computed index)
 void RS2_SaveManager_libs::SaveManager_SetSlotSelectedAvatar(long i) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
@@ -243,6 +254,7 @@ void RS2_SaveManager_libs::SaveManager_SetSlotSelectedAvatar(long i) {
     }
 }
 
+// NONMATCHING: 83% indexed store form (target uses stwx on a computed index)
 void RS2_SaveManager_libs::SaveManager_SetSlotSelectedDifficulty(long i) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
@@ -285,6 +297,7 @@ long RS2_SaveManager_libs::SAV_FirstInit(ViD_tt_Stock_&) {
     return 0;
 }
 
+// NONMATCHING: 97% register choice for the stored value (r29 vs r31)
 void RS2_SaveManager_libs::SaveManager_Save(long slot) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
@@ -379,6 +392,7 @@ void RS2_SaveManager_libs::ShowSaveErrors() {
     DBG_TraceEOL_C(m_scr, 0);
 }
 
+// NONMATCHING: 99% this/base register swap (r30/r31)
 void RS2_SaveManager_libs::SaveManager_ReadUserInputfterError(long choice) {
     const char* base = sb77E0;
     SCR2CPP_Context ctx(m_scr);
@@ -425,6 +439,7 @@ END:
     ;
 }
 
+// NONMATCHING: 94% frame layout of text temporaries and this/slot register swap
 unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* res;
@@ -497,6 +512,203 @@ unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
         res = TXT_cwstr_C(&e6);
     }
     return res;
+}
+
+// NONMATCHING: 100.0% (TXT temporaries get different stack slots)
+long RS2_SaveManager_libs::SAV_MagmaCallback(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    long* w = (long*)&stk;
+    unsigned long id;
+    if (w[1] == 2) goto CASE2;
+    if (w[1] == 6) goto CASE6;
+    if (w[1] == 4) goto CASE4;
+    if (w[1] == 5) goto CASE5;
+    if (w[1] == 7) goto CASE7;
+    goto RET0;
+
+CASE2:
+    id = (unsigned long)w[2];
+    if (id == 0xc278c3b4) {
+        if (UNIVL(0x13904) == 0) {
+            UNIVL(0x13904) = 1;
+            Global_EnableSave(m_scr, ObjFromHandle((long)m_obj), 1);
+        }
+        {
+            long u = UNIVL(0x13904);
+            if ((unsigned long)u <= 1) goto K1_M1;
+            if (u == 2) goto K1_M2;
+            goto K1_M3;
+K1_M1:
+            w[0] = -1;
+            goto K1_M3;
+K1_M2:
+            w[0] = 1;
+K1_M3:
+            ;
+        }
+        return 1;
+    }
+    if (id == 0x7d59afce) {
+        Univers_FullReinitCheckPointInfos(m_scr, ObjFromHandle((long)m_obj));
+        if (SaveManager_SlotIsEmpty(w[3])) {
+            w[0] = -1;
+        } else {
+            SaveManager_Load();
+            w[0] = 1;
+        }
+        return 1;
+    }
+    if (id == 0x50df5b9f) {
+        if (SaveManager_SaveFinished()) {
+            w[0] = 1;
+        } else {
+            w[0] = -1;
+        }
+        return 1;
+    }
+    if (id == 0xfea11dae) {
+        if (SaveManager_LoadFinished()) {
+            UNIVL(0x13cc4) = 1;
+            w[0] = 1;
+        } else {
+            w[0] = -1;
+        }
+        return 1;
+    }
+    if (id == 0x9a169587) {
+        if (IV(0x1c) == 0) {
+            w[0] = 1;
+        } else {
+            w[0] = -1;
+        }
+        goto RET0;
+    }
+    if (id == 0xb499567e) {
+        Univers_FullReinitCheckPointInfos(m_scr, ObjFromHandle((long)m_obj));
+        if (SaveManager_GetSlotSelected() == -1) {
+            goto K6_NEG;
+        }
+        if (UNIVL(0x13904) == 2) {
+            if (UNIVL(0x13914) != 0) {
+                UNIVL(0x13904) = 0;
+            }
+        }
+        if (SaveManager_SlotIsEmpty(SaveManager_GetSlotSelected())) {
+            w[0] = -1;
+            goto RET0;
+        }
+        SaveManager_Load();
+        Global_UnPause(m_scr, ObjFromHandle((long)m_obj), 0, 1);
+        w[0] = 1;
+        goto RET0;
+K6_NEG:
+        w[0] = -1;
+        if (UNIVL(0x13904) == 2) {
+            if (UNIVL(0x13914) != 0) {
+                UNIVL(0x13904) = 0;
+            }
+        }
+        goto RET0;
+    }
+    goto RET0;
+
+CASE6:
+    id = (unsigned long)w[2];
+    if (id == 0x98350bba) {
+        if (Global_IsSaveEnabled(m_scr, ObjFromHandle((long)m_obj))) {
+            if (SaveManager_GetSlotsCount() > 0) {
+                w[0] = 1;
+            } else {
+                w[0] = 2;
+            }
+        } else {
+            w[0] = 3;
+        }
+        return 1;
+    }
+    if (id == 0x5ac856e9) {
+        w[0] = SaveManager_GetSlotAvatar(w[3]);
+        return 1;
+    }
+    goto RET0;
+
+CASE4:
+    id = (unsigned long)w[2];
+    if (id == 0xb2e30c1d) {
+        UNIVL(0x138fc) = -1;
+        goto RET0;
+    }
+    if (id == 0x84ed377d) {
+        SaveManager_SetSlotSelected(w[3]);
+        goto RET0;
+    }
+    if (id == 0xe2c3cedf) {
+        if (!SaveManager_SlotIsEmpty(UNIVL(0x138fc))) {
+            SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_890);
+        }
+        goto RET0;
+    }
+    if (id == 0x27615126) {
+        SaveManager_SetSlotSelectedAvatar(w[3]);
+        goto RET0;
+    }
+    if (id == 0x88ed69dd) {
+        UNIVL(0x30) = w[3];
+        SaveManager_SetSlotSelectedDifficulty(w[3]);
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIVL(0x13e6c)))->PawnPlr_SetDifficultyLevel(w[3]);
+        SaveManager_Save(0);
+        goto RET0;
+    }
+    if (id == 0x95a50c40) {
+        SaveManager_ReadUserInputfterError(w[3]);
+        goto RET0;
+    }
+    goto RET0;
+
+CASE5:
+    id = (unsigned long)w[2];
+    if (id == 0xb7e0c8c0) {
+        w[0] = SCR_wstring2int_C(SaveManager_GetSlotString(w[3]));
+        return 1;
+    }
+    if (id == 0x790b1976) {
+        if (UNIVL(0x138f8) != 0) {
+            TXT_tt_TextEval_ e1;
+            TXT_GetByRank_C(0x7e306294, 1, &e1);
+            TXT_tt_TextEval_ c1 = e1;
+            w[0] = SCR_wstring2int_C(TXT_cwstr_C(&c1));
+        } else {
+            TXT_tt_TextEval_ e2;
+            TXT_GetByRank_C(0x7e306294, 0, &e2);
+            TXT_tt_TextEval_ c2 = e2;
+            w[0] = SCR_wstring2int_C(TXT_cwstr_C(&c2));
+        }
+        goto RET0;
+    }
+    if (id == 0xe5dccacf) {
+        w[0] = IV(0x20);
+        return 1;
+    }
+    if (id == 0xc5778f19) {
+        if (w[3] == 0) {
+            w[0] = IV(0x24);
+        } else if (w[3] == 1) {
+            w[0] = IV(0x28);
+        }
+        return 1;
+    }
+    goto RET0;
+
+CASE7:
+    id = (unsigned long)w[2];
+    if (id == 0xf78fdc08) {
+        w[0] = (SaveManager_SlotIsEmpty(w[3]) != 0) ? -1 : 1;
+        return 1;
+    }
+    goto RET0;
+
+RET0:
+    return 0;
 }
 
 // @@MORE@@

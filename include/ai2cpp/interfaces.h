@@ -78,7 +78,7 @@ public:
     virtual void QuestIngredient_Used(long);
     virtual void QuestIngredient_QuestCompleted();
     virtual void Quest_Lib_Init();
-    virtual void Quest_Lib_Ingredients_CallTrigger(SCR_tt_Trigger_ trig, unsigned long);
+    virtual void Quest_Lib_Ingredients_CallTrigger(SCR_tt_Trigger_ trig, unsigned long, long);
     virtual void QuestIngredient_Do(long, long);
     virtual void QuestIngredient_DoAction(long, long);
     static void StaticInit();
