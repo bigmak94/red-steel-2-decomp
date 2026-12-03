@@ -82,6 +82,33 @@ def target_asm(sym, idx):
     return "\n".join(out)
 
 
+def dump_raw(label, length=0x200):
+    """Raw bytes from the label onwards (dtk sometimes splits strings into float objects)."""
+    for mod, d in MODULE_DIRS.items():
+        for o in sorted((d / "obj").glob("*.o")):
+            if o.stem.endswith("_text"):
+                continue
+            syms = elf_symbol_bytes(o)
+            if label in syms:
+                import struct
+                data = Path(o).read_bytes()
+                b = syms[label]
+                # extend with the following bytes of the same section
+                shoff, = struct.unpack(">I", data[0x20:0x24])
+                tail = b
+                # find section containing the symbol data
+                pos = data.find(b) if b else -1
+                if pos >= 0:
+                    tail = data[pos:pos + length]
+                print("-- raw bytes from %s (may continue past the label; strings end at 00):" % label)
+                for k in range(0, len(tail), 16):
+                    chunk = tail[k:k + 16]
+                    hexs = " ".join("%02x" % c for c in chunk)
+                    asc = "".join(chr(c) if 32 <= c < 127 else "." for c in chunk)
+                    print("  +0x%03x  %-47s  %s" % (k, hexs, asc))
+                return
+
+
 def cmd_data(label):
     """Print the original contents of a data/rodata label (e.g. a string literal)."""
     for d in MODULE_DIRS.values():
@@ -93,6 +120,7 @@ def cmd_data(label):
                 i = txt.find(key)
                 if i >= 0:
                     print(txt[i:txt.find(".endobj", i)].strip())
+                    dump_raw(label)
                     return 0
     print(f"no data label {label} found")
     return 1
@@ -216,6 +244,10 @@ def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
     except (KeyError, IndexError, ValueError):
         return False
     lb, rb = ldata.get(ln), rdata.get(rn)
+    if lb is None and rb is None and ln.startswith("lbl_1_bss_"):
+        # Both sides point at uninitialized data (no bytes to compare). Accept: the symbol
+        # identity is verified when the full module is relinked and byte-compared.
+        return int(lr.get("addend", 0) or 0) == int(rr.get("addend", 0) or 0)
     if lb is None or rb is None:
         return False
     la, ra = int(lr.get("addend", 0) or 0), int(rr.get("addend", 0) or 0)

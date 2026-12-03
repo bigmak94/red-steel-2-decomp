@@ -6,7 +6,7 @@ class Quest_LIB;
 class Ingredient_LIB;
 class Damage_LIB;
 struct ACT;
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct SCR_tt_Function_;
 struct SCR_tt_Trigger_;
 struct SCR_tt_StringID_;

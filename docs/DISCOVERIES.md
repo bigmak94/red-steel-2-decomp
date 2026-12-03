@@ -38,8 +38,10 @@ Read this before starting: it saves you time. Declare these locally in your file
 - Virtual call `lwz r12, 0x4(r3) ; lwz r12, N(r12) ; mtctr r12 ; bctrl`: the slot is line N/4 of the
   `fmatch.py vtable <Class>` listing counting from 0 (the two header words are lines 0 and 1).
   Declare the virtual functions in that exact order so calls get the right offset.
-- `SCR_CreateSignal(SCR*, char*, long(*)(void*, ViD_tt_Stock_&))` returns a 12-byte struct
-  `SCR_tt_Signal_ { long a, b, c; }` through a hidden pointer. Matching call form (P0011):
+- `SCR_CreateSignal(SCR*, char*, long(*)(void*, ViD_tt_Stock_&))` returns `SCR_tt_Signal_` through a hidden
+  pointer. **SCR_tt_Signal_ is 0x54 bytes** (lead-verified, +7 matches): declare
+  `struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };`. A 12-byte struct gives a 0x30 frame
+  where the original has 0x70. Matching call form (P0011):
   `SCR_tt_Signal_ sig; ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, name, &Class::TRIGGER_Func);`
 - Global managers are reached via `SCR_go_GetUniverseInit()` + offset (e.g. +0x13e90 Sfx manager,
   +0x13eac gun trail manager, +0x13e74 SCR*). (P0009/P0011)
@@ -60,7 +62,12 @@ Read this before starting: it saves you time. Declare these locally in your file
 
 ## Open problems (don't spend long on these; mark NONMATCHING)
 - Some functions address several debug string literals through ONE base (`lis/addi lbl_1_rodata_XXX` then
-  offsets). Our compiler gives each literal its own base. `-str pool`, `pool_strings` tried: no fix yet.
+  offsets). Our compiler gives each literal its own base. `-str pool`, `pool_strings` tried: no fix.
+  WORKAROUND that matches (P0095): one static char blob with the strings at the exact offsets
+  (`static const char sb[] = "first\0second...";` padded with `\0` so each string sits at its asm
+  offset from the label) and pass `sb + 0xNN`. `fmatch.py data <label>` now ends with a RAW hex/ascii
+  dump that continues past the label: dtk sometimes splits the string pool into fake `@F_` float
+  objects, so read the strings from the raw dump. Gains of 75% -> 99% reported (P0095, P0119).
 - Call arguments are evaluated RIGHT TO LEFT. Passing by-value `vector`/`object` temporaries inline in
   the call (e.g. `f(..., vector(0,0,0), object(), ...)`) reproduces the original temp/stack layout;
   hoisting them into named locals usually does not. (P0042, P0041, P0034)

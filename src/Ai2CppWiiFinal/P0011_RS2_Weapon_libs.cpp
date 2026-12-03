@@ -4,7 +4,7 @@
 
 struct ViD_tt_Stock_;
 struct S_DamageContext;
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct MDF;
 struct OBJ;
 class RS2_Pawn_Player_libs;

@@ -343,6 +343,8 @@ def main():
             out.append(f"    // own part ends at 0x{root:X} (virtual Root starts there in a standalone object)")
         prev_end = root if root is not None else start
         out.append(f"    {c}(SCR* scr);")
+        out.append(f"    static void StaticInit();")
+        out.append(f"    void Init(SCR* scr);")
         for k, sym in zip(keys[c], prim[c]):
             if k in base_keys and owner_class(sym) != c:
                 continue

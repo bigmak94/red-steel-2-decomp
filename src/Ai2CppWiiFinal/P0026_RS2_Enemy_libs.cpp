@@ -76,7 +76,7 @@ struct EnemyAD {
 };
 struct DYN;
 struct ACT;
-struct SCR_tt_Signal_ { long a; long b; long c; };
+struct SCR_tt_Signal_ { long a; long b; long c; char pad[0x54 - 12]; };
 void SCR_CBAdd_C(SCR* s, long id, SCR_tt_Signal_* sig);
 VIS* MATANIM_CreateInstanceAnim_C(VIS* v, long a);
 long ACT_KitMerge_C(ACT* a, ACT* b, long c);

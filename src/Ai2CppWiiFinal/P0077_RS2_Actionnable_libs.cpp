@@ -20,7 +20,7 @@ long ACT_ItemCurFramesNbGet_C(ACT* a);
 void ACT_ItemCurFrameSet_C(ACT* a, long x, long y);
 void* MAT_KeyGet_C(K3D_material* m);
 void* VIS_MaterialGet_C(VIS* v);
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 long SCR_CBAdd_C(SCR* scr, long n, SCR_tt_Signal_* sig);
 long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
 struct SCR_tt_Function_;

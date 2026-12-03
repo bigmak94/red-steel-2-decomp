@@ -1,7 +1,7 @@
 #include "ai2cpp/interfaces.h"
 
 struct TXT_tt_TextEval_ { long a; long b; };
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct SCR_tt_Function_;
 struct ZDE;
 struct VIS;

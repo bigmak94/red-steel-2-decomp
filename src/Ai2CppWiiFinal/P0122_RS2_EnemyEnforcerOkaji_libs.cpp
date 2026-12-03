@@ -7,6 +7,69 @@
 struct SCR_tt_Function_;
 struct MDF;
 struct S_FightEvent;
+void OBJ_ControlRenderSet_C(OBJ*, long);
+long MTH_IntRand_C(long, long);
+extern SCR_tt_Function_* lbl_1_bss_46C;
+extern SCR_tt_Function_* lbl_1_bss_468;
+extern SCR_tt_Function_* lbl_1_bss_470;
+void* SCR_go_GetNativeObject(SCR* scr);
+void* SCR_go_GetUniverseInit();
+float TIME_GetDT_C();
+float TIME_Get_C();
+long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+class RS2_EnemyManager_libs {
+public:
+    long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o);
+};
+class RS2_SfxManager_libs {
+public:
+    long SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
+    void SfxManager_Fx_SetId_Stop(object, long);
+    void SfxManager_Fx_SetId_Play(object, long);
+    void SfxManager_Fx_SetId_Free(object, long);
+    void SfxManager_Fx_SetId_StopThenFree(object, long);
+    void SfxManager_Fx_SetId_SetAttractorOffset(object, long, vector);
+};
+void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
+struct MTH_tt_Matrix44;
+struct SKL;
+struct MDF;
+OBJ* SKL_ObjGetByChannel_C(SKL*, long);
+void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
+void OBJ_BankingGet_C(OBJ*, MTH_tt_Vector3*);
+MDF* OBJ_MDFGet_C(OBJ*, long, long);
+void vAvgInit(SCR*, object, MTH_tt_Matrix44&, vector);
+void vAvgUpdate(SCR*, object, MTH_tt_Matrix44&, vector, vector, float);
+
+long MTH_FloatNullEpsilon_C(float);
+void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
+void OBJ_PosSet_C(OBJ*, MTH_tt_Vector3*);
+void OBJ_ScaleSet_C(OBJ*, float, float, float);
+class EqNativeIface : public virtual SCR2CPP_Root {
+public:
+    virtual void Eq_Slot0();
+    virtual void Eq_Slot1();
+    virtual void Eq_Slot2();
+    virtual void Eq_Slot3(long*);
+};
+void MDF_ControlApplySet_C(MDF*, long);
+class Geea_Spawner_libs {
+public:
+    object Geea_Spawner_GetSpawnedElement(long);
+    long Geea_Spawner_GetNbSpawnedElement();
+    void Geea_Spawner_KillAllMyMover();
+};
+class GEEA_Mover_libs {
+public:
+    long GEEA_Mover_Function_IsFunctionnal();
+};
+void MATANIM_SetInt_C(long, long, long, long);
+void MTH_VecNormalize_C(MTH_tt_Vector3*, MTH_tt_Vector3*);
+float MTH_FloatMax_C(float, float);
+float SlowMotion_GetRealDT(SCR*, object);
+
 
 #include "ai2cpp/interfaces.h"
 
@@ -121,6 +184,7 @@ public:
     char m_pad5C[0x10];   // unknown members up to 0x6C
     // own part ends at 0x6C (virtual Root starts there in a standalone object)
     RS2_Pawn_libs(SCR* scr);
+    void Pawn_Component_PlaySound(long, long, object);
     virtual ~RS2_Pawn_libs();
     virtual vector Actor_GetLookAtPos();
     virtual vector Actor_GetPointingZoneCenter();
@@ -418,7 +482,7 @@ public:
     virtual long Enemy_ShouldRun(float);
     virtual long Enemy_ShouldTakeCover();
     virtual long Enemy_GetDodgeSlashType(long, long);
-    virtual void Enemy_ChooseDodgeDir(long, long, long);
+    virtual long Enemy_ChooseDodgeDir(long, long, long);
     virtual long Enemy_IsStateAllowProject();
     virtual long Enemy_IsStateAllowParry();
     virtual long Enemy_IsStateAllowReflexParry();
@@ -707,7 +771,6 @@ public:
     void Enemy_ENB_UpdateDrone(long);
     void Enemy_ENB_UpdateEarthquake();
     void Enemy_ENB_SetGuard(long);
-    void Enemy_InformEnemyManagerToCloseArena();
 };
 
 long RS2_EnemyEnforcerOkaji_libs::Enemy_GetAnimMove() {
@@ -819,6 +882,158 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_GetAnimProtectBroken() {
     return 0x140;
 }
 
+long RS2_EnemyEnforcerOkaji_libs::Enemy_GetAnimProtect() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = -1;
+    if (VL(m_initVars, 0xa0) == 0xa) {
+        r = 0x142;
+        goto END;
+    }
+    if (!Enemy_ENB_IsInstigatorQuadrantFront()) {
+        goto C;
+    }
+    if (VL(m_initVars, 0xa0) != 2) {
+        goto D;
+    }
+    if (VL(m_initVars, 0xb190) == 1) {
+        r = MTH_IntRand_C(0, 3) + 0x154;
+        goto END;
+    }
+    VL(m_initVars, 0xb190) = 2;
+    switch (VL(m_vars, 0x29c)) {
+    case 1:
+        r = MTH_IntRand_C(0, 3) + 0x14c;
+        goto END;
+    case 4:
+        r = MTH_IntRand_C(0, 2) + 0x152;
+        goto END;
+    default:
+        r = MTH_IntRand_C(0, 3) + 0x14f;
+        goto END;
+    }
+D:
+    if (VL(m_initVars, 0x108) == 0x10) {
+        switch (VL(m_initVars, 0xac)) {
+        case 1: VL(m_initVars, 0xb190) = 1; r = 0x144; goto END;
+        case 2: VL(m_initVars, 0xb190) = 1; r = 0x145; goto END;
+        case 4: VL(m_initVars, 0xb190) = 2; r = 0x146; goto END;
+        case 8: VL(m_initVars, 0xb190) = 2; r = 0x147; goto END;
+        case 0x100: VL(m_initVars, 0xb190) = 2; r = 0x146; goto END;
+        default: goto END;
+        }
+    }
+    if (VL(m_initVars, 0xb0) >= 4) {
+        Enemy_PlaySound(0x1a);
+    }
+    switch (VL(m_initVars, 0xac)) {
+    case 1:
+        VL(m_initVars, 0xb190) = 1;
+        switch (VL(m_initVars, 0x2e2c)) {
+        case 1: r = 0x135; goto END;
+        case 2: r = 0x139; goto END;
+        default: r = 0x131; goto END;
+        }
+    case 2:
+        VL(m_initVars, 0xb190) = 1;
+        switch (VL(m_initVars, 0x2e2c)) {
+        case 1: r = 0x136; goto END;
+        case 2: r = 0x13a; goto END;
+        default: r = 0x132; goto END;
+        }
+    case 4:
+        VL(m_initVars, 0xb190) = 2;
+        switch (VL(m_initVars, 0x2e2c)) {
+        case 1: r = 0x137; goto END;
+        case 2: r = 0x13b; goto END;
+        default: r = 0x133; goto END;
+        }
+    case 8:
+        VL(m_initVars, 0xb190) = 2;
+        switch (VL(m_initVars, 0x2e2c)) {
+        case 1: r = 0x138; goto END;
+        case 2: r = 0x13c; goto END;
+        default: r = 0x134; goto END;
+        }
+    case 0x100:
+        VL(m_initVars, 0xb190) = 2;
+        switch (VL(m_initVars, 0x2e2c)) {
+        case 1: r = 0x137; goto END;
+        case 2: r = 0x13b; goto END;
+        default: r = 0x133; goto END;
+        }
+    }
+    goto END;
+C:
+    switch (VL(m_initVars, 0xac)) {
+    case 4:
+    case 8:
+        VL(m_initVars, 0xb190) = 2;
+        r = 0x14a;
+        goto END;
+    }
+    VL(m_initVars, 0xb190) = 1;
+    r = 0x149;
+END:
+    Enemy_ENB_SetGuard(1);
+    return r;
+}
+
+long RS2_EnemyEnforcerOkaji_libs::Enemy_GetAnimImpactFromType(long arg) {
+    SCR2CPP_Context ctx(m_scr);
+    long v = RS2_Enemy_libs::Enemy_GetAnimImpactFromType(arg);
+    unsigned long t = arg - 0x21;
+    if (t <= 1) {
+        switch (VL(m_initVars, 0xb190)) {
+        case 0: return 0x169;
+        case 1: return 0x16b;
+        case 2: return 0x168;
+        }
+        return 0x169;
+    }
+    if (VL(m_vars, 0x628) != -1) {
+        Enemy_Sfx_SlowMotionOnArmourDestroyed();
+    }
+    switch (VL(m_vars, 0x628)) {
+    case 0: return 0x16d;
+    case 1: return 0x16e;
+    case 2: return 0x16f;
+    case 3: return 0x170;
+    case 4: return 0x171;
+    case 5: return 0x172;
+    }
+    if (VL(m_initVars, 0x2e2c) == 0) {
+        switch (v) {
+        case 0x14f: return 0x165;
+        case 0x150: return 0x166;
+        case 0x14d: return 0x163;
+        case 0x14e: return 0x164;
+        case 0x16a: return 0xf;
+        case 0x16b: return 0x10;
+        }
+        return v;
+    }
+    unsigned long k = v - 0x14d;
+    switch (k) {
+    case 29: return 0xf;
+    case 30: return 0x10;
+    case 4: return 0x161;
+    case 2: return 0x160;
+    case 3: return 0x15f;
+    case 0: return 0x15d;
+    case 1: return 0x15e;
+    case 11: return 0x15c;
+    case 5: return 0x158;
+    case 7: return 0x159;
+    case 9:
+        if (VL(m_initVars, 0xac) == 8) return 0x15b;
+        return 0x15a;
+    default:
+        goto DEF;
+    }
+DEF:
+    return v;
+}
+
 long RS2_EnemyEnforcerOkaji_libs::Enemy_GetAnimGrabSuccess() {
     SCR2CPP_Context ctx(m_scr);
     if (VL(m_initVars, 0x4c) == 0) {
@@ -845,18 +1060,530 @@ long RS2_EnemyEnforcerOkaji_libs::EnemyEnforcerOkaji_Action_Init(SCR* scr) {
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_IsInstigatorQuadrantFront() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long t = VL(m_initVars, 0x100) - 3;
-    if (t > 3) {
+    if (t <= 3) {
+        return 0;
+    }
+    return 1;
+}
+
+// NONMATCHING: 93% loop counter/offset register assignment differs
+void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_RemoveAllArmour() {
+    SCR2CPP_Context ctx(m_scr);
+    long zero = 0;
+    long off = 0;
+    long i = 0;
+    VL(m_vars, 0x618) = zero;
+    VL(m_vars, 0x61c) = zero;
+    while (i < VL(m_vars, 0x614)) {
+        VL((char*)m_vars + off, 0x734) = zero;
+        OBJ_ControlRenderSet_C((OBJ*)VL((char*)m_vars + off, 0x72c), 0);
+        i++;
+        off += 0x2c;
+    }
+}
+
+// NONMATCHING: 25% best attempt (vector temporaries and argument blocks not reproduced)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ResetDrone() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_initVars, 0xb254) > 0) {
+        object el = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_GetSpawnedElement(0);
+        VL(m_initVars, 0xb214) = (long)el.m_handle;
+        VL(m_initVars, 0xb218) = (long)OBJ_MDFGet_C((OBJ*)VL(m_initVars, 0xb214), 0x14, 0);
+        VL(m_initVars, 0xb21c) = (long)OBJ_MDFGet_C((OBJ*)VL(m_initVars, 0xb214), 0, 0);
+        VL(m_initVars, 0xb220) = -1;
+        *(float*)((char*)m_initVars + 0xb224) = 0.0f;
+        vector a0(0.0f, 0.0f, 0.0f);
+        vector a1 = a0;
+        vector a2(0.0f, 0.0f, 0.0f);
+        vector a3 = a2;
+        vector a4(0.0f, 0.0f, 0.0f);
+        vector a5 = a4;
+        vector a6(0.0f, 0.0f, 0.0f);
+        vector a7 = a6;
+        object o1 = ObjMe();
+        VL(m_initVars, 0xb228) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Launch(o1, 0, object(), -1, object(), a7, a5, a3, a1, 0, 0.0f, 0.8f, 0);
+        VL(m_initVars, 0xb22c) = 1;
+        VL(m_initVars, 0xb230) = 0;
+        object o2 = ObjMe();
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_SetId_Stop(o2, VL(m_initVars, 0xb228));
+        MDF_ControlApplySet_C((MDF*)VL(m_initVars, 0xb21c), 0);
+        vector b0(0.0f, 0.0f, 0.0f);
+        vector b1 = b0;
+        vector b2(0.0f, 0.0f, 0.0f);
+        vector b3 = b2;
+        vector b4(0.0f, 0.0f, 0.0f);
+        vector b5 = b4;
+        object o3 = ObjMe();
+        object o4;
+        o4.m_handle = (void*)VL(m_initVars, 0xb268);
+        object o5 = ObjMe();
+        VL(m_initVars, 0xb26c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Launch(o5, 0, o4, -1, o3, b5, b4, b2, b0, 0, 0.0f, 0.8f, 0);
+    }
+}
+
+// NONMATCHING: 58% best attempt (vector temporaries, argument blocks and drone-array flow not fully reproduced)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_UpdateDrone(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    long off = idx * 32;
+    VL(m_initVars, 0xb254) = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_GetNbSpawnedElement();
+    if (VL(m_initVars, 0xb254) > 0) {
+        if (VL(m_initVars, 0xb230 + off) == 0) {
+            if (!((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb218 + off)))->GEEA_Mover_Function_IsFunctionnal()) {
+                return;
+            }
+            VL(m_initVars, 0xb230 + off) = 1;
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                ->SfxManager_Fx_SetId_Play(ObjMe(), VL(m_initVars, 0xb228 + off));
+            MDF_ControlApplySet_C((MDF*)VL(m_initVars, 0xb21c + off), 1);
+        }
+        OBJ* mo = m_obj;
+        MDF* mdf = OBJ_MDFGet_C(mo, 6, 0);
+        long r25 = VL(m_vars, 0x614) - VL(m_vars, 0x618) - 1;
+        if (r25 >= 0) {
+            long r30 = r25 * 0x2c;
+            if (VL((char*)m_vars + r30, 0x734) == 0) {
+                if (VL(m_initVars, 0xb1e0 + off) != r25) {
+                    OBJ_ControlRenderSet_C((OBJ*)VL((char*)m_vars + r30, 0x72c), 1);
+                    VL(m_initVars, 0xb1e0 + off) = r25;
+                    *(float*)((char*)m_initVars + 0xb1dc + off) = 0.0f;
+                }
+                float* tm = (float*)((char*)m_initVars + 0xb1dc + off);
+                OBJ* sk = (VL((char*)m_vars + r30, 0x724) != -1 && *tm > 0.5f)
+                    ? SKL_ObjGetByChannel_C((SKL*)mdf, VL((char*)m_vars + r30, 0x724))
+                    : SKL_ObjGetByChannel_C((SKL*)mdf, VL((char*)m_vars + r30, 0x720));
+                vector pos_a;
+                OBJ_PosGet_C((OBJ*)VL(m_initVars, 0xb214 + off), &pos_a);
+                MTH_tt_Vector3 pos_b;
+                OBJ_PosGet_C(sk, &pos_b);
+                vector dif(pos_b.x - pos_a.x, pos_b.y - pos_a.y, pos_b.z - pos_a.z);
+                MTH_tt_Vector3 nrm;
+                MTH_VecNormalize_C(&dif, &nrm);
+                vector t(nrm.x * 0.5f, nrm.y * 0.5f, nrm.z * 0.5f);
+                vector w(0.0f, 0.0f, 0.0f);
+                w += t;
+                float dt = SlowMotion_GetRealDT(m_scr, object());
+                *tm = *tm + dt;
+                long r26 = (long)MTH_FloatMax_C(0.0f, 255.0f * (1.0f - *tm));
+                if (*tm > 0.0f) {
+                    VL((char*)m_vars + r30, 0x734) = 1;
+                    VL(m_vars, 0x61c) |= VL((char*)m_vars + r30, 0x70c);
+                    VL(m_vars, 0x618) = VL(m_vars, 0x618) + 1;
+                    Enemy_HudInformChangeEnemy();
+                }
+                if (VL((char*)m_vars + r30, 0x728) != 0) {
+                    MATANIM_SetInt_C(0, 0, r26, 3);
+                }
+            }
+        }
+        if (VL(m_vars, 0x618) < VL(m_vars, 0x614)) {
+            if (VL(m_initVars, 0xb228 + off) != -1) {
+                Enemy_DestroyArmourId(VL(m_initVars, 0xb220 + off));
+            }
+        } else {
+            if (VL(m_initVars, 0xb254) != 0) {
+                ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_KillAllMyMover();
+            }
+        }
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_SetId_Free(ObjMe(), VL(m_initVars, 0xb228 + off));
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_SetId_StopThenFree(ObjMe(), VL(m_initVars, 0xb26c));
+        VL(m_initVars, 0xb2a4) = 0;
+    }
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_InformEnemyManagerToCloseArena() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_InformEnemyManagerToCloseArena();
+    Enemy_OnStartFightPresentation();
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_NotifyNearCliff() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_GotoState_RestoreArmour() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0x2b, 0);
+    Enemy_ChangeCurrentTrack(lbl_1_bss_46C);
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_OnExitState_Impact() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_OnExitState_Impact();
+    Enemy_ENB_SetGuard(1);
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_OnExitState_Attack() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_OnExitState_Attack();
+    Enemy_ENB_SetGuard(1);
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_GotoState_Defense() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0x1e, 1);
+    Enemy_ChangeCurrentTrack(lbl_1_bss_470);
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_GotoState_Idle() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_initVars, 0x2d3c) == 0) {
+        Enemy_ChangeStateSettings(7, 1);
+        Enemy_ChangeCurrentTrack(lbl_1_bss_468);
+    } else {
+        RS2_Enemy_libs::Enemy_GotoState_Idle();
+    }
+}
+
+long RS2_EnemyEnforcerOkaji_libs::Enemy_IsStateAllowReflexParry() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_vars, 0x20) == 8) {
+        return 1;
+    }
+    return Enemy_IsStateAllowParry();
+}
+
+long RS2_EnemyEnforcerOkaji_libs::Enemy_CanCounterAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_initVars, 0xa0) == 1 && VL(m_initVars, 0x2e7c) > 1) {
         return 1;
     }
     return 0;
 }
 
-void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_RemoveAllArmour() {
+long RS2_EnemyEnforcerOkaji_libs::Enemy_ShouldMoveInWait() {
     SCR2CPP_Context ctx(m_scr);
-    VL(m_vars, 0x618) = 0;
-    VL(m_vars, 0x61c) = 0;
-    for (long i = 0, off = 0; i < VL(m_vars, 0x614); i++, off += 0x2c) {
-        VL(m_vars, 0x734 + off) = 0;
-        OBJ_ControlRenderSet_C((OBJ*)VL(m_vars, 0x72c + off), 0);
+    return 1;
+}
+
+// NONMATCHING: 42% best attempt (struct copy and virtual interface details not reproduced)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_UpdateEarthquake() {
+    SCR2CPP_Context ctx(m_scr);
+    float now = TIME_Get_C();
+    *(float*)((char*)m_initVars + 0xb1f0) = 8.0f * (now - *(float*)((char*)m_initVars + 0xb1e8));
+    float t = *(float*)((char*)m_initVars + 0xb1f0);
+    if (VL(m_initVars, 0xb204) != 0) {
+        float s = 2.6666667f * (t * 0.125f) + 1.0f;
+        OBJ_ScaleSet_C((OBJ*)VL(m_initVars, 0xb204), s, s, 1.0f);
     }
+    if (!(t > 8.0f) && VL(m_vars, 0x598) != 0) {
+        goto ALT;
+    }
+    if (VL(m_initVars, 0xb204) != 0) {
+        OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 0);
+    }
+    VL(m_initVars, 0xb1e4) = 0;
+    return;
+ALT:
+    if (*(float*)((char*)m_vars + 0x5c0) >= t) {
+        return;
+    }
+    {
+        float f1 = (VL(m_vars, 0x578) == 0) ? (*(float*)((char*)m_vars + 0x5bc) - *(float*)((char*)m_initVars + 0x6c)) : 0.0f;
+        if (f1 >= 0.2f) {
+            return;
+        }
+        if (*(float*)((char*)m_vars + 0x5c0) <= t - 3.0f) {
+            return;
+        }
+    }
+    if (VL(m_initVars, 0xb204) != 0) {
+        OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 0);
+    }
+    VL(m_initVars, 0xb1e4) = 0;
+    VL(m_initVars, 0x2c) = 0xb;
+    VL(m_initVars, 0x4c) = 4;
+    VL(m_initVars, 0x3c) = 5;
+    *(float*)((char*)m_initVars + 0x5c) = 10.0f;
+    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+    long param[0x70 / 4];
+    OBJ_MDFGet_C((OBJ*)VL(m_vars, 0x598), 0, 0);
+    for (long i = 0; i < 0x70 / 4; i++) {
+        param[i] = VL(m_initVars, 0x24 + i * 4);
+    }
+    EqNativeIface* ni = (EqNativeIface*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)VL(m_vars, 0x598), 0, 0));
+    ni->Eq_Slot2();
+    ni->Eq_Slot3(param);
+    return;
+ALT_END:
+    ;
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessTick() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_ProcessTick();
+    float dt = TIME_GetDT_C();
+    if (Enemy_IsAnimType(0xc) != 0 || Enemy_IsAnimType(1) != 0) {
+        *(float*)((char*)m_initVars + 0xb194) = *(float*)((char*)m_initVars + 0xb194) - dt;
+        if (*(float*)((char*)m_initVars + 0xb194) < 0.0f) {
+            Enemy_ENB_SetGuard(1);
+        }
+    }
+    if (VL(m_initVars, 0xb1e4) != 0) {
+        Enemy_ENB_UpdateEarthquake();
+    }
+    if (VL(m_vars, 0x578) == 0 && VL(m_vars, 0x618) == 0 && VL(m_vars, 0x20) != 0x2b) {
+        VL(m_initVars, 0x2e1c) = 0;
+        if (VL(m_vars, 0x8dc) == 0) {
+            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+                    *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                Enemy_SetReflexAttack(1);
+            }
+        }
+    } else if (VL(m_vars, 0x578) != 0) {
+        *(float*)((char*)m_initVars + 0xb1c0) = *(float*)((char*)m_initVars + 0xb1c0) + dt;
+    }
+}
+
+long RS2_EnemyEnforcerOkaji_libs::Enemy_IsLastDamageInForceImpactReaction() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// NONMATCHING: 79% best attempt (vector temporaries and argument blocks not reproduced)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_AttackHitGround(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_tt_Vector3 sight;
+    MTH_tt_Vector3 pos;
+    OBJ_SightGet_C(m_obj, &sight);
+    OBJ_PosGet_C(m_obj, &pos);
+    vector v90(pos.x + sight.x, pos.y + sight.y, pos.z + sight.z);
+    v90.z = *(float*)((char*)m_vars + 0x1e58);
+    long r31 = VL(m_initVars, 0xb1f8);
+    VL(m_initVars, 0xb204) = VL(m_initVars, 0xb1f4);
+    if (VL(m_vars, 0x618) == 0) {
+        if (VL(m_vars, 0x578) == 0) {
+            Enemy_Sfx_SetBuffState(1, 0.0f);
+            VL(m_initVars, 0xb1d4) = 1;
+        }
+        r31 = VL(m_initVars, 0xb200);
+        VL(m_initVars, 0xb204) = 0;
+    } else {
+        if (VL(m_initVars, 0xb1dc) != 0 && VL(m_vars, 0x870) == 0xd) {
+            r31 = VL(m_initVars, 0xb200);
+            VL(m_initVars, 0xb204) = 0;
+        }
+    }
+    if (r31 != 0) {
+        vector a0(0.0f, 0.0f, 0.0f);
+        vector a1 = a0;
+        vector a2(0.0f, 0.0f, 0.0f);
+        vector a3 = a2;
+        vector a4(0.0f, 0.0f, 0.0f);
+        vector a5 = a4;
+        vector a6 = v90;
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Launch(ObjMe(), 0, object(), r31, object(), a6, a5, a3, a1, 0, 1.0f, f, 0);
+    }
+    if (VL(m_initVars, 0xb204) != 0) {
+        OBJ_PosSet_C((OBJ*)VL(m_initVars, 0xb204), (MTH_tt_Vector3*)&v90);
+        OBJ_ScaleSet_C((OBJ*)VL(m_initVars, 0xb204), 1.0f, 1.0f, 1.0f);
+        OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 1);
+    }
+    Enemy_DamageContextOut_Update();
+    VL(m_initVars, 0x2c) = 0xb;
+    VL(m_initVars, 0x4c) = 4;
+    VL(m_initVars, 0x3c) = 5;
+    *(vector*)((char*)m_initVars + 0x64) = v90;
+    *(float*)((char*)m_initVars + 0x5c) = 10.0f;
+    VL(m_initVars, 0xb1e4) = 1;
+    *(float*)((char*)m_initVars + 0xb1f0) = 1.0f;
+    *(float*)((char*)m_initVars + 0xb1e8) = TIME_Get_C();
+}
+
+// NONMATCHING: 54% best attempt (vector temporaries and argument blocks not reproduced)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_Deflect() {
+    SCR2CPP_Context ctx(m_scr);
+    float f = 0.8f;
+    if (VL(m_vars, 0x20) == 0x2b) {
+        f = 0.4f;
+    }
+    long sw;
+    switch (VL(m_initVars, 0xa0)) {
+    case 2:
+    case 0xd: sw = 7; break;
+    case 1: sw = 6; break;
+    default: sw = -1; break;
+    }
+    if (sw == -1) {
+        return;
+    }
+    Pawn_Component_PlaySound(VL(m_initVars, 0x2e60), sw, object());
+    vector v28(0.0f, 0.0f, 0.0f);
+    vector v34 = v28;
+    vector v40(0.0f, 0.0f, 0.0f);
+    vector v4c = v40;
+    vector v58(0.0f, 0.0f, 0.0f);
+    vector v64 = v58;
+    vector d = Enemy_GetDeflectPosition();
+    vector v7c = d;
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+        ->SfxManager_Fx_Launch(ObjMe(), 0x20003, object(), -1, object(), v7c, v64, v4c, v34, 0, 1.0f, f, 0);
+}
+
+// NONMATCHING: 61% best attempt (object temporaries and argument blocks not reproduced)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_SetBuffState(long flag, float f) {
+    SCR2CPP_Context ctx(m_scr);
+    if (flag != 0 && VL(m_vars, 0x578) == 0) {
+        if (MTH_FloatNullEpsilon_C(f) != 0) {
+            f = *(float*)((char*)m_initVars + 0x2d40);
+        }
+        long r29 = 0x30018;
+        long r30 = VL(m_initVars, 0xb208);
+        if (r30 != 0) {
+            r29 = 0;
+        }
+        vector v28(0.0f, 0.0f, 0.0f);
+        vector v34 = v28;
+        vector v40(0.0f, 0.0f, 0.0f);
+        vector v4c = v40;
+        vector v58(0.0f, 0.0f, 0.0f);
+        vector v64 = v58;
+        vector v70(0.0f, 0.0f, 0.0f);
+        vector v7c = v70;
+        object o1 = ObjMe();
+        object o2;
+        o2.m_handle = (void*)r30;
+        object o3;
+        o3.m_handle = (void*)VL(m_vars, 0x850);
+        long r = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Launch(o1, r29, o2, -1, o3, v7c, v64, v4c, v34, 0, 0.0f, f, 0);
+        VL(m_vars, 0x57c) = r;
+        VL(m_vars, 0x578) = 1;
+    } else if (flag == 0 && VL(m_vars, 0x57c) != -1) {
+        object o1 = ObjMe();
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_SetId_Stop(o1, VL(m_vars, 0x57c));
+        VL(m_vars, 0x57c) = -1;
+        VL(m_vars, 0x578) = 0;
+    }
+}
+
+// NONMATCHING: 57% out-of-line vector ctor calls and temp layout differ
+void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_FootStep(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    vector pos;
+    OBJ_PosGet_C((OBJ*)VL((char*)m_vars + idx * 4, 0x848), &pos);
+    pos.z = *(float*)((char*)m_vars + 0x1e58);
+    vector a0(0.0f, 0.0f, 0.0f);
+    vector a1 = a0;
+    vector a2(0.0f, 0.0f, 0.0f);
+    vector a3 = a2;
+    vector a4(0.0f, 0.0f, 0.0f);
+    vector a5 = a4;
+    vector a6 = pos;
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+        ->SfxManager_Fx_Launch(ObjMe(), 0x3000a, object(), -1, object(), a6, a5, a3, a1, 0, 1.0f, 0.5f, 0);
+}
+
+// NONMATCHING: 77% block layout of the danger/non-danger branches differs
+static inline long SlashRoll_(long rnd, long c) {
+    long t = rnd ^ c;
+    long v = (t >> 1) - (t & c);
+    return (long)((unsigned long)v >> 31);
+}
+long RS2_EnemyEnforcerOkaji_libs::Enemy_GetDodgeSlashType(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long r31 = 0;
+    long r30 = 0;
+    long rnd = MTH_IntRand_C(0, 100);
+    long r26 = 0;
+    if (Enemy_IsInDangerMode()) {
+        if (b - 2 <= 1) {
+            r26 = SlashRoll_(rnd, 0x64);
+        } else if (b == 1) {
+            r26 = SlashRoll_(rnd, 0x64);
+        } else if (b == 4) {
+            r26 = SlashRoll_(rnd, 0x50);
+        }
+    } else {
+        if (b - 2 <= 1) {
+            r26 = SlashRoll_(rnd, 0x32);
+        } else if (b == 1) {
+            r26 = SlashRoll_(rnd, 0x64);
+        } else if (b == 4) {
+            r26 = SlashRoll_(rnd, 0x28);
+        }
+    }
+    if (r26 != 0) {
+        if (a == 1) {
+            r31 = 1;
+        } else if (a == 2) {
+            r31 = 2;
+        } else {
+            r31 = (VL(m_vars, 0x468) != 2) ? 2 : 1;
+            r30 = (r31 == 1) ? 2 : 1;
+        }
+    }
+    return Enemy_ChooseDodgeDir(r31, r30, 0);
+}
+
+// NONMATCHING: 75% best attempt (vector math and avg-filter argument blocks not reproduced)
+vector RS2_EnemyEnforcerOkaji_libs::Pawn_GetLookAtPos() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_initVars, 0x2f30) != 0xe) {
+        return RS2_Enemy_libs::Pawn_GetLookAtPos();
+    }
+    object mo;
+    mo.m_handle = m_obj;
+    MDF* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+    if (mdf != 0) {
+        if (VL(m_vars, 0x23c) != 0) {
+            OBJ* sk = SKL_ObjGetByChannel_C((SKL*)mdf, 0x1d);
+            vector p;
+            OBJ_PosGet_C(sk, &p);
+            MTH_tt_Vector3 bank;
+            OBJ_BankingGet_C(m_obj, &bank);
+            vector t(bank.x * 0.25f, bank.y * 0.25f, bank.z * 0.25f);
+            p += t;
+            if (VL(m_vars, 0x24c) == 0) {
+                vAvgInit(m_scr, mo, *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p);
+                VL(m_vars, 0x24c) = 1;
+            }
+            vAvgUpdate(m_scr, mo, *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p, p, 0.0f);
+            *(vector*)((char*)m_initVars + 0x240) = p;
+        }
+        vector out = *(vector*)((char*)m_initVars + 0x240);
+        return out;
+    }
+    return RS2_Enemy_libs::Pawn_GetLookAtPos();
+}
+
+// NONMATCHING: 84% early-exit branch layout (target has shared `b` exit blocks)
+void RS2_EnemyEnforcerOkaji_libs::Enemy_OrderDelayAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_vars, 0x20) == 0x2e) {
+        goto END;
+    }
+    if (VL(m_initVars, 0xb1d8) != 0) {
+        goto END;
+    }
+    if (VL(m_initVars, 0xb1d4) != 0) {
+        goto END;
+    }
+    if (VL(m_vars, 0x8dc) != 0) {
+        goto END;
+    }
+    RS2_Enemy_libs::Enemy_OrderDelayAttack();
+END:
+    ;
+}
+
+void RS2_EnemyEnforcerOkaji_libs::Enemy_DeathVanishBegin() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_initVars, 0x2d3c) == 0) {
+        RS2_Enemy_libs::Enemy_DeathVanishBegin();
+    }
+}
+
+long RS2_EnemyEnforcerOkaji_libs::Enemy_DeathVanishUpdate() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VL(m_initVars, 0x2d3c) == 0) {
+        return RS2_Enemy_libs::Enemy_DeathVanishUpdate();
+    }
+    return 0;
 }

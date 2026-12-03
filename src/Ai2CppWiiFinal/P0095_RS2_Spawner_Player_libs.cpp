@@ -34,6 +34,7 @@ public:
     long Spawner_IsAIStreamingEnabled();
     void Shop_Setup();
     void Inventory_Setup();
+    long Spawner_FirstInit(ViD_tt_Stock_& stk);
     long Spawner_IsLoadingUnitInGroup(unsigned long g, unsigned long u);
     long Spawner_GetWantedPawnType(long t);
     long Spawner_OnDestroy(ViD_tt_Stock_& stk);
@@ -41,6 +42,7 @@ public:
     long Spawner_SetupMasksForGroup(unsigned long g, long n);
     static long TRIGGER_Spawner_OnDestroy(void* self, ViD_tt_Stock_& stk);
     static long TRIGGER_Spawner_SetupMasks(void* self, ViD_tt_Stock_& stk);
+    static long TRIGGER_Spawner_FirstInit(void* self, ViD_tt_Stock_& stk);
 };
 
 struct ViD_tt_Stock_ { long w[2]; };
@@ -50,6 +52,41 @@ void DBG_TraceInt_C(SCR* scr, long lvl, long v);
 void DBG_TraceKey_C(SCR* scr, long lvl, long k);
 void* SCR_go_GetUniverseInit();
 long OBJ_KeyGet_C(OBJ* o);
+// class RS2_Spawner_Player_libs: add declaration  long Spawner_FirstInit(ViD_tt_Stock_& stk);
+struct MDF;
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+long SCR_CreateSignal(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&));
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
+class RS2_LoadingManager_libs {
+public:
+    void RS2_LoadingManager_RequestSaveAfterfirstLoading(long v);
+    long RS2_LoadingManager_SetInitialGroup(unsigned long g, unsigned long u, long v);
+    void RS2_LoadingManager_RegisterMasksSetup(SCR_tt_Signal_ s, long v);
+};
+long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+MDF* SCR_MdfMe_C();
+OBJ* MDF_OwnerGet_C(MDF* m);
+void OBJ_PosSetCut_C(OBJ* o, MTH_tt_Vector3* v);
+long OBJ_ControlTest_C(OBJ* o, long k);
+void OBJ_ControlApplySet_C(OBJ* o, long k);
+void SCR_CBAdd_C(SCR* scr, long k, SCR_tt_Signal_* s);
+long Global_GetEnemyMainType(SCR* scr, object o, long t);
+void Debug_TraceEnemyTypeName(SCR* scr, object o, long a, long b);
+void DBG_TraceColorSet_C(long c);
+// END DECLS
+
+inline long UIdx() { return *(long*)((char*)SCR_go_GetUniverseInit() + 0x13DB8); }
 class RS2_Pawn_Player_libs {
 public:
     void PawnPlr_KatanaActivate(long v);
@@ -78,12 +115,6 @@ void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 void* SCR_go_GetNativeObject(SCR* scr);
-
-// SpawnerPlayer_Public_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Public_StaticInit() {}
-
-// SpawnerPlayer_Public_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Public_Init(SCR* scr) { return 0; }
 
 // Actor_GetValidKey__23RS2_Spawner_Player_libsF6object
 long RS2_Spawner_Player_libs::Actor_GetValidKey(object o) {
@@ -165,12 +196,6 @@ long RS2_Spawner_Player_libs::Actor_CheckpointPersistancy() {
     return 6;
 }
 
-// SpawnerPlayer_Checkpoints_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_StaticInit() {}
-
-// SpawnerPlayer_Checkpoints_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_Init(SCR* scr) { return 0; }
-
 // NONMATCHING: 99% loop counter register (r6/r7) allocation differs
 // Spawner_IsLoadingUnitInGroup__23RS2_Spawner_Player_libsFUlUl
 long RS2_Spawner_Player_libs::Spawner_IsLoadingUnitInGroup(unsigned long g, unsigned long u) {
@@ -197,11 +222,11 @@ long RS2_Spawner_Player_libs::Spawner_GetWantedPawnType(long t) {
     return t;
 }
 
-// NONMATCHING: 79% register allocation of the search loop and the mask/shift locals differs from the original
+// NONMATCHING: 89.9% register allocation of the parameters and locals differs from the original
 // Spawner_SetupMasksForGroup__23RS2_Spawner_Player_libsFUll
 long RS2_Spawner_Player_libs::Spawner_SetupMasksForGroup(unsigned long g, long n) {
-    SCR2CPP_Context ctx(m_scr);
     const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !\n\000\000[Streaming] No Valid AI to Stream when loading group '\000\000' FightSituations will not work!\n";
+    SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
     long idx = -1;
     int found = 0;
@@ -258,6 +283,127 @@ long RS2_Spawner_Player_libs::Spawner_SetupMasks(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+// NONMATCHING: 91.8% string base is a local literal (target uses lbl_1_rodata_1B00), register/stack-slot order of loop vars and the object temp before the CheckPoint cast differ, SCR_tt_Signal_ size 0x54 inferred from the struct copy
+// Spawner_FirstInit__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
+long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
+    const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !
+\000\000[Streaming] No Valid AI to Stream when loading group '\000\000' FightSituations will not work!
+\000\000\000Spawner_OnDestroy\000\000\000Spawner_SetupMasks\000\000\000\000\000\000=L\314\315?\200\000\000[Streaming] A new Loading is needed for '\000\000\000' prediction function need to be updated !
+\000";
+    SCR2CPP_Context ctx(m_scr);
+    if (OBJ_ControlTest_C(m_obj, 0x80) == 0) {
+        vector p64;
+        OBJ_PosGet_C(0, &p64);
+    }
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13C84) == 0) {
+        ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E88)))
+            ->RS2_LoadingManager_RequestSaveAfterfirstLoading(*(long*)((char*)m_initVars + 0x114));
+    }
+    *(MDF**)((char*)SCR_go_GetUniverseInit() + 0x13E68) = SCR_MdfMe_C();
+    OBJ_ControlApplySet_C(m_obj, 1);
+    long r23 = *(long*)((char*)m_initVars + 0x3BC);
+    if (r23 > *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74)) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74) = r23;
+    }
+    SCR_tt_Signal_ sig1;
+    SCR_tt_Signal_ sig2;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig1, m_scr, (char*)(sb + 0xbc), &RS2_Spawner_Player_libs::TRIGGER_Spawner_OnDestroy);
+    SCR_CBAdd_C(m_scr, 0xDFFFF, &sig1);
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig2, m_scr, (char*)(sb + 0xd0), &RS2_Spawner_Player_libs::TRIGGER_Spawner_SetupMasks);
+    ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E88)))
+        ->RS2_LoadingManager_RegisterMasksSetup(sig2, 0);
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13C74) != 0) {
+        long data[6];
+        this->Actor_CheckpointExchange(data, 0);
+        object ob = ObjMe();
+        CheckPoint_LIB* cp = this;
+        long key = this->Actor_GetValidKey(ob);
+        cp->ChkPt_SaveCheckPointInfosForObject(key, data);
+    }
+    *(long*)((char*)m_initVars + 0x104) = *(long*)((char*)m_initVars + 0x100);
+    ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(ObjMe());
+    OBJ* o = MDF_OwnerGet_C((MDF*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E6C));
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E40) == -1) {
+        if (*(long*)((char*)m_initVars + 0x3B8) != 0) {
+            vector v40(0.0f, 0.0f, 0.1f);
+            vector v4c;
+            OBJ_PosGet_C(m_obj, &v4c);
+            vector v58(v4c.x + v40.x, v4c.y + v40.y, v4c.z + v40.z);
+            OBJ_PosSetCut_C(o, &v58);
+        } else {
+            vector v34;
+            OBJ_PosGet_C(m_obj, &v34);
+            OBJ_PosSetCut_C(o, &v34);
+        }
+        vector v1c(0.0f, 0.0f, 1.0f);
+        vector v28;
+        OBJ_SightGet_C(m_obj, &v28);
+        OBJ_SightSet_C(o, &v28, &v1c);
+    }
+    long g = *(long*)((char*)m_initVars + 0x10C);
+    if (g != 0) {
+        long grp = *(long*)((char*)m_initVars + 0x110);
+        if (UIdx() != 0) {
+            long off = UIdx() * 4;
+            g = *(long*)((char*)SCR_go_GetUniverseInit() + (off + 0x13D90));
+            off = UIdx() * 4;
+            if (*(long*)((char*)SCR_go_GetUniverseInit() + (off + 0x13DA4)) != 0) {
+                off = UIdx() * 4;
+                grp = *(long*)((char*)SCR_go_GetUniverseInit() + (off + 0x13DA4));
+            }
+            off = UIdx() * 4;
+            *(long*)((char*)m_initVars + 0x104) = *(long*)((char*)m_initVars + off + 0xD4);
+        }
+        if (!((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E88)))
+                ->RS2_LoadingManager_SetInitialGroup(g, grp, *(long*)((char*)m_initVars + 0x104))) {
+            goto END;
+        }
+        long idx = -1;
+        if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13C80) == 0) {
+            goto END;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (*(long*)((char*)m_initVars + 0x5E8 + i * 0x194) == *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74)) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1) {
+            DBG_TraceString_C(m_scr, 5, sb);
+            DBG_TraceInt_C(m_scr, 5, *(long*)((char*)SCR_go_GetUniverseInit() + 0x9C74));
+            DBG_TraceString_C(m_scr, 5, sb + 0x3C);
+            return 0;
+        }
+        char* base0 = (char*)m_initVars + idx * 0x194;
+        long gm = 0;
+        for (int j = 0; j < 20; j++) {
+            char* base = base0 + j * 0x14;
+            if (g == *(long*)(base + 0x5EC)) {
+                gm = Global_GetEnemyMainType(m_scr, *(object*)&m_obj, *(long*)(base + 0x5F0));
+                long found = 0;
+                for (int k = 0; k < 4; k++) {
+                    object tk = *(object*)&m_obj;
+                    char* u = (char*)SCR_go_GetUniverseInit();
+                    if (gm == Global_GetEnemyMainType(m_scr, tk, *(long*)(u + (k * 4 + 0x13D7C)))) {
+                        found = 1;
+                        break;
+                    }
+                }
+                if (found == 0) {
+                    DBG_TraceColorSet_C(0xff);
+                    DBG_TraceString_C(m_scr, 5, sb + 0xF0);
+                    Debug_TraceEnemyTypeName(m_scr, *(object*)&m_obj, 5, gm);
+                    DBG_TraceString_C(m_scr, 5, sb + 0x11C);
+                    DBG_TraceColorSet_C(0);
+                    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13C80) = 0;
+                }
+            }
+        }
+    }
+END:
+    return 0;
+}
+
 // TRIGGER_Spawner_OnDestroy__23RS2_Spawner_Player_libsFPvR13ViD_tt_Stock_
 long RS2_Spawner_Player_libs::TRIGGER_Spawner_OnDestroy(void* self, ViD_tt_Stock_& stk) {
     return ((RS2_Spawner_Player_libs*)self)->Spawner_OnDestroy(stk);
@@ -268,11 +414,10 @@ long RS2_Spawner_Player_libs::TRIGGER_Spawner_SetupMasks(void* self, ViD_tt_Stoc
     return ((RS2_Spawner_Player_libs*)self)->Spawner_SetupMasks(stk);
 }
 
-// SpawnerPlayer_Functions_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Functions_StaticInit() {}
-
-// SpawnerPlayer_Functions_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Functions_Init(SCR* scr) { return 0; }
+// TRIGGER_Spawner_FirstInit__23RS2_Spawner_Player_libsFPvR13ViD_tt_Stock_
+long RS2_Spawner_Player_libs::TRIGGER_Spawner_FirstInit(void* self, ViD_tt_Stock_& stk) {
+    return ((RS2_Spawner_Player_libs*)self)->Spawner_FirstInit(stk);
+}
 
 // Spawner_IsAIStreamingEnabled__23RS2_Spawner_Player_libsFv
 long RS2_Spawner_Player_libs::Spawner_IsAIStreamingEnabled() {
@@ -633,12 +778,6 @@ long RS2_Spawner_Player_libs::Spawner_GetUseBaseKatana() {
     return *(long*)((char*)m_initVars + 0x3C4);
 }
 
-// SpawnerPlayer_Accessors_StaticInit__23RS2_Spawner_Player_libsFv
-void RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_StaticInit() {}
-
-// SpawnerPlayer_Accessors_Init__23RS2_Spawner_Player_libsFP3SCR
-long RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_Init(SCR* scr) { return 0; }
-
 // __ct__23RS2_Spawner_Player_libsFP3SCR
 RS2_Spawner_Player_libs::RS2_Spawner_Player_libs(SCR* scr) {
     CheckPoint_LIB::Init(scr);
@@ -668,3 +807,27 @@ void RS2_Spawner_Player_libs::Init(SCR* scr) {
     m_fnInit = (void*)SpawnerPlayer_Functions_Init(scr);
     m_accInit = (void*)SpawnerPlayer_Accessors_Init(scr);
 }
+
+// SpawnerPlayer_Public_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Public_StaticInit() {}
+
+// SpawnerPlayer_Public_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Public_Init(SCR* scr) { return 0; }
+
+// SpawnerPlayer_Checkpoints_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_StaticInit() {}
+
+// SpawnerPlayer_Checkpoints_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Checkpoints_Init(SCR* scr) { return 0; }
+
+// SpawnerPlayer_Functions_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Functions_StaticInit() {}
+
+// SpawnerPlayer_Functions_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Functions_Init(SCR* scr) { return 0; }
+
+// SpawnerPlayer_Accessors_StaticInit__23RS2_Spawner_Player_libsFv
+void RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_StaticInit() {}
+
+// SpawnerPlayer_Accessors_Init__23RS2_Spawner_Player_libsFP3SCR
+long RS2_Spawner_Player_libs::SpawnerPlayer_Accessors_Init(SCR* scr) { return 0; }

@@ -79,7 +79,7 @@ void SCR_SetMetaLabel(long);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* p);
 long Global_GameIsStarted(SCR* scr, object o);
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 long SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&));
 long SCR_CBGlobalAdd_C(SCR* scr, long a, long b, SCR_tt_Signal_* sig);
 long SND_InstanceIsPlaying_C(long h);

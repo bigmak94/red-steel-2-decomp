@@ -5,6 +5,10 @@ long SCR_DataSetIdGet_C(SCR* scr, char* name);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 long SCR_ObjMe_C();
+struct SKL;
+SKL* SKL_ObjGetByChannel_C(SKL* skl, long ch);
+OBJ* OBJ_MDFGet_C(OBJ* obj, long a, long b);
+float SCR_DataSetFloatGet_C(SCR* scr, long id, char* name, long dflt, long& out);
 struct ACT;
 void ACT_CurSet_C(ACT* act, long a, long b);
 void ACT_CurPlaySpeedSet_C(ACT* act, float f);
@@ -13,6 +17,7 @@ class RS2_SfxManager_libs {
 public:
     void SfxManager_Fx_SetId_Stop(object o, long id);
     void SfxManager_Fx_Wpn_LaunchImpact(long a, long b, vector v1, vector v2, long c, object o);
+    long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
 };
 class RS2_Pawn_Player_libs {
 public:
@@ -236,6 +241,7 @@ long RS2_WeaponTommyGunFps_libs::Weapon_IsPlayerWeapon() {
     return 1;
 }
 
+// NONMATCHING: 72% the original addresses all dataset-name literals through one rodata base (lbl_1_rodata_2070+off); literals here get separate lis/addi pairs
 void RS2_WeaponTommyGunFps_libs::WeaponGetDataSets() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, "TommyBasicsDataSet");
@@ -252,9 +258,56 @@ void RS2_WeaponTommyGunFps_libs::WeaponGetDataSets() {
     }
 }
 
+// NONMATCHING: 80% same shared rodata-base issue as WeaponGetDataSets, plus register/order differences
+void RS2_WeaponTommyGunFps_libs::WeaponInit() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    *(vector*)((char*)m_vars + 0x140) = vector(0.0f, 0.0f, 0.0f);
+    *(long*)((char*)m_initVars + 0x280) = 2;
+    *(vector*)((char*)m_initVars + 0x28c) = vector(0.398f, 0.0f, 0.065f);
+    *(float*)((char*)m_initVars + 0x298) = 0.8422f;
+    *(long*)((char*)m_initVars + 0x29c) = 0;
+    *(long*)((char*)m_initVars + 0x254) = SCR_DataSetIdGet_C(m_scr, "TommyGunUpgradeReload1DataSet");
+    *(long*)((char*)m_initVars + 0x258) = SCR_DataSetIdGet_C(m_scr, "TommyGunUpgradeReload2DataSet");
+    *(long*)((char*)m_initVars + 0x25c) = SCR_DataSetIdGet_C(m_scr, "TommyGunRateofFire1DataSet");
+    *(long*)((char*)m_initVars + 0x260) = SCR_DataSetIdGet_C(m_scr, "TommyGunRateofFire2DataSet");
+    *(long*)((char*)m_initVars + 0x264) = SCR_DataSetIdGet_C(m_scr, "TommyGunDispersion1DataSet");
+    *(long*)((char*)m_initVars + 0x268) = SCR_DataSetIdGet_C(m_scr, "TommyGunDispersion2DataSet");
+    *(long*)((char*)m_initVars + 0x26c) = SCR_DataSetIdGet_C(m_scr, "TommyGunSpecialDataSet");
+    *(long*)((char*)m_initVars + 0x270) = SCR_DataSetIdGet_C(m_scr, "TommyGunAmmoUpgradeDataSet");
+    long out;
+    *(float*)((char*)m_initVars + 0x2a8) = SCR_DataSetFloatGet_C(m_scr, *(long*)((char*)m_initVars + 0x270), "fUpgradeValue", 0, out);
+    *(long*)((char*)m_vars + 0x18) = 0x2330933b;
+    *(long*)((char*)m_initVars + 0x2e8) = 2;
+    RS2_Weapon_libs::WeaponInit();
+    SCR2CPP_PopContext(ctx);
+}
+
+// NONMATCHING: 75% vector temporaries/conditional block layout (stack copies) not reproduced
+void RS2_WeaponTommyGunFps_libs::Weapon_Play_Shoot() {
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
+    Weapon_Play_Sound(2);
+    ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0xd4), 1.0f / (*(float*)((char*)m_initVars + 0x2b8) / *(float*)((char*)m_initVars + 0x2b4)));
+    if (*(long*)((char*)m_initVars + 0xf30) == 0) {
+        OBJ* o = OBJ_MDFGet_C(m_obj, 6, 0);
+        if (o != 0) {
+            SKL* s = SKL_ObjGetByChannel_C((SKL*)o, 0);
+            if (s != 0) {
+                vector a(0.2f, 0.0f, 0.1f);
+                vector b(0.0f, 0.0f, 1.0f);
+                vector c(0.0f, 0.0f, 0.0f);
+                ((RS2_SfxManager_libs*)GetNativeAt(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x40014, object(), -1, ObjFromPtr((long)s), vector(0.0f, 0.0f, 0.0f), c, b, a, 1, 0.0f, 1.0f, 0);
+                *(long*)((char*)m_initVars + 0xf34) = 1;
+            }
+        }
+    }
+    SCR2CPP_PopContext(ctx);
+}
+
 void RS2_WeaponTommyGunFps_libs::Weapon_Play_FirstDraw() {
     SCR2CPP_Context ctx(m_scr);
-    Weapon_Play_Anim(3);
+    Weapon_Play_Sound(3);
 }
 
 void RS2_WeaponTommyGunFps_libs::Weapon_End_Shoot() {
@@ -265,6 +318,7 @@ void RS2_WeaponTommyGunFps_libs::Weapon_End_Shoot() {
     }
 }
 
+// NONMATCHING: 84% vector/object argument copy order to the stack differs
 void RS2_WeaponTommyGunFps_libs::Weapon_PlayImpactSFX(long a, vector v1, vector v2, long b, object o) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)GetNativeAt(0x13e90))->SfxManager_Fx_Wpn_LaunchImpact(*(long*)((char*)m_vars + 0x34), a, v1, v2, b, o);
@@ -317,6 +371,7 @@ long RS2_WeaponTommyGunFps_libs::Weapon_CanAutoReload() {
 
 RS2_WeaponTommyGunFps_libs::~RS2_WeaponTommyGunFps_libs() {}
 #pragma dont_inline on
+// NONMATCHING: 94% ObjPtr() helper is not inlined (object temp built by call + copy ctor); target stores m_obj straight into the stack arg
 void RS2_WeaponTommyGunFps_libs::Weapon_UpdateAnimSpeed() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -337,3 +392,12 @@ long RS2_WeaponTommyGunFps_libs::WeaponTommyGunFps_Functions_Init(SCR* scr) { re
 
 void RS2_WeaponTommyGunFps_libs::StaticInit() { WeaponTommyGunFps_Functions_StaticInit(); }
 void RS2_WeaponTommyGunFps_libs::Init(SCR* scr) { m_WeaponTommyGunFps_Functions_Init_88 = (void*)WeaponTommyGunFps_Functions_Init(scr); }
+
+RS2_WeaponTommyGunFps_libs::RS2_WeaponTommyGunFps_libs(SCR* scr) : RS2_Weapon(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    m_WeaponTommyGunFps_Functions_Init_88 = (void*)WeaponTommyGunFps_Functions_Init(scr);
+}

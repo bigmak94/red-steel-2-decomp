@@ -126,7 +126,7 @@ void MDF_ControlApplySet_C(MDF* m, long v);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 
-// NONMATCHING: 98% same instructions, local stack-slot offsets differ (frame 0x180 vs ours)
+// NONMATCHING: 98% same instructions, local stack-slot offsets differ
 long RS2_Swinger::_Swinger_Loop() {
     vector v140(-IVF(0x28), -IVF(0x2c), -IVF(0x30));
     float norm = MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x28)) / 10.0f;

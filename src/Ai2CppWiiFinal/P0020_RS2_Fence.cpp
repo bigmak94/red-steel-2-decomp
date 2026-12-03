@@ -5,7 +5,7 @@
 #define VV(T, off) FLD(T, m_vars, off)
 #define ELEM(off) FLD(long, (char*)m_initVars + IV(long, 0x120) * 4, off)
 
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct SCR_tt_Function_;
 struct MDF;
 struct ACT;

@@ -42,7 +42,7 @@ struct SCR_tt_Trigger_;
 struct S_DamageContext;
 struct S_FightEvent;
 
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 SCR_tt_Signal_ SCR_CreateSignal(SCR*, char*, long (*)(void*, ViD_tt_Stock_&));
 long SCR_CBAdd_C(SCR*, long, SCR_tt_Signal_*);
 void* OBJ_MDFGet_C(OBJ*, long, long);

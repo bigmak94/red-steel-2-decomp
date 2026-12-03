@@ -3,7 +3,7 @@
 struct ViD_tt_Stock_;
 struct VIF;
 struct SCR_tt_Function_;
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 
 struct RS2_PatternGenerator_vars {
     void* vif;          // 0x00

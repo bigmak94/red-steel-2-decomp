@@ -2,7 +2,7 @@
 
 struct ViD_tt_Stock_;
 struct SCR_tt_Function_;
-struct SCR_tt_Signal_ { long a, b, c; };
+struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct FightSituation_libs {
     void FightSituation_RegisterAsCliffNotifier(object o);
     void FightSituation_UnregisterAsCliffNotifier(object o);
