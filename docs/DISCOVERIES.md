@@ -494,3 +494,18 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `fadds` operand order: `f = call(); f += 1.0f;` keeps (x, k); `call() + 1.0f` is canonicalised to (k, x).
 - Virtual slot beyond a known class: macro-generated dummy class with N filler virtuals (`CS2_VF16`, P0205).
 - An `inline` helper with an `object` parameter and an `if` body is never inlined; `always_inline` is unusable.
+
+## Round 4 wave 2, batch 3 (P0153 Targetting Manager 21 -> 31 of 33)
+- Write the aspect ratio as ONE expression `(float)K3D_WidthGet_C() / (float)K3D_HeightGet_C()` (two named
+  locals rotate the float registers; four functions went OK at once).
+- Declare a loop-body local at function level before the other locals to change its saved register.
+- `ret.m_handle = (void*)(t = 0);` / `A = B = (t = 0);` shares one zero between a stored 0 and a flag's init.
+- Flag variables reused in a second stage with other roles: give stage 2 fresh variables in role order.
+- `cmplw` operand order: load both sides into `unsigned long` locals in the wanted order, or put the word on
+  the right of `(unsigned long)o.m_handle == word`.
+- `*(unsigned long*)((char*)m_initVars + i * 0x1c + 0x78)` (index then displacement) instead of an
+  array-of-struct view fixed base/entry registers.
+- A named vector inside an inline wrapper gets its slot below all caller temps; define wrappers above the
+  first function that should inline them.
+- Re-read after a branch: `*(volatile unsigned long*)&o.m_handle`.
+- TgtMgr_AddTarget (99.0%) is another offset-0 pooled string case (see the data pooling section).

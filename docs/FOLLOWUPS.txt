@@ -49,3 +49,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   FloatMin argument order), FFTarget_Update (FloatNullEpsilon on field 0x1e34, not dt), Power_LiftStart (guard and
   slot 0x64 = Actor_GetSnapDistance), CounteredStart (if/else, constants 0.666666f / 0.1999998f),
   CounteredShotCompute (missing h.f170 = 0.0f, real vtable calls), FFShoot (slot 0xf0 = Enemy_AddInTargettingManager).
+- Logic changes following the binary (round 4 batch 3, review): P0153 TgtMgr_GetFFAutoTargets / GetFFPaintingTarget /
+  GetFFAutoAndPaintTarget (second entry guard reads w10, final distance compare is <=, AutoAndPaint compares
+  dist(c0, cc), separate 40.0f and m_vars+0x10 limits); TgtMgr_FilterTargets last test is f29 >= f30.

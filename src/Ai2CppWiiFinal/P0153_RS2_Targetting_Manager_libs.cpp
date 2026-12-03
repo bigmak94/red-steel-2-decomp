@@ -77,7 +77,7 @@ struct TgtNat : public virtual SCR2CPP_Root {
     virtual void ar8();
     virtual vector m54();
     virtual vector m58();
-    virtual void b0_0(); virtual void b0_1(); virtual void b0_2(); virtual void b0_3(); virtual void b0_4(); virtual void b0_5(); virtual void b0_6(); virtual void b0_7(); virtual void b0_8(); virtual void b0_9();
+    virtual void b0_0(); virtual void b0_1(); virtual void b0_2(); virtual void b0_3(); virtual float m6c(); virtual void b0_5(); virtual void b0_6(); virtual void b0_7(); virtual void b0_8(); virtual void b0_9();
     virtual long m84();
     virtual object m88(long j);
     virtual object m8c();
@@ -200,19 +200,26 @@ void RS2_Targetting_Manager_libs::TargetMgr_Public_StaticInit() {}
 // TargetMgr_Public_Init__27RS2_Targetting_Manager_libsFP3SCR
 long RS2_Targetting_Manager_libs::TargetMgr_Public_Init(SCR* scr) { return 0; }
 
+// inline wrappers for the engine out-pointer calls (defined first so they inline everywhere)
+inline vector PosOfO(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline float NormOf(const vector& v) { return MTH_VecNorm_C((MTH_tt_Vector3*)&v); }
+inline vector Scaled(const vector& d, float k) { return vector(d.x * k, d.y * k, d.z * k); }
+inline vector Halved(const vector& d) { return vector(d.x / 2.0f, d.y / 2.0f, d.z / 2.0f); }
+inline vector To2D(const vector& p) { vector r; CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
+inline float DistCenter(vector& c) { vector ref(0.5f, 0.5f, 0.0f); return MTH_VecDistance_C((MTH_tt_Vector3*)&ref, (MTH_tt_Vector3*)&c); }
+inline vector SightOfTgt(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
 // TgtMgr_LastInit__27RS2_Targetting_Manager_libsFR13ViD_tt_Stock_
-// NONMATCHING: 89.7% static block base and register order differ
 long RS2_Targetting_Manager_libs::TgtMgr_LastInit(ViD_tt_Stock_& stk) {
-    unsigned long* b = lbl_1_bss_558;
-    vector sight;
+    unsigned long* b = (unsigned long*)&lbl_1_bss_558;
     SCR2CPP_Context ctx(m_scr);
     MDF* mdf = OBJ_MDFGet_C((OBJ*)b[1], 0, 0);
     *(MDF**)((char*)SCR_go_GetUniverseInit() + 0x13ea4) = mdf;
     *(void**)((char*)m_initVars + 0x18) = *(void**)((char*)SCR_go_GetUniverseInit() + 0x13e70);
     *(unsigned long*)((char*)m_initVars + 0x20) = b[2];
     *(unsigned long*)((char*)m_initVars + 0x24) = b[6];
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight);
-    vAvgInit(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x28), sight);
+    vAvgInit(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x28), SightOfTgt((OBJ*)*(void**)((char*)m_initVars + 0x24)));
     return 0;
 }
 
@@ -223,13 +230,6 @@ MDF* RS2_Targetting_Manager_libs::TgtMgr_GetOwner() {
 }
 
 // TgtMgr_SetOwner__27RS2_Targetting_Manager_libsFP3MDF
-inline vector PosOfO(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
-inline vector Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
-inline float NormOf(const vector& v) { return MTH_VecNorm_C((MTH_tt_Vector3*)&v); }
-inline vector Scaled(const vector& d, float k) { return vector(d.x * k, d.y * k, d.z * k); }
-inline vector Halved(const vector& d) { return vector(d.x / 2.0f, d.y / 2.0f, d.z / 2.0f); }
-inline vector To2D(const vector& p) { vector r; CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
-inline vector SightOfTgt(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 void RS2_Targetting_Manager_libs::TgtMgr_SetOwner(MDF* owner) {
     SCR2CPP_Context ctx(m_scr);
@@ -250,7 +250,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsServiceValid(long svc) {
 }
 
 // TgtMgr_AddTarget__27RS2_Targetting_Manager_libsF6objectl
-// NONMATCHING: 97.9% register allocation of the entry pointers
+// NONMATCHING: 99.0% only the first debug string differs (`addi r6, r31, 0` in the original, ours `mr`); o.m_handle reload via volatile
 void RS2_Targetting_Manager_libs::TgtMgr_AddTarget(const object o, long flags) {
     char* base = (char*)sb6110;
     SCR2CPP_Context ctx(m_scr);
@@ -266,20 +266,19 @@ void RS2_Targetting_Manager_libs::TgtMgr_AddTarget(const object o, long flags) {
         Debug_Assert(m_scr, ObjFromHandle(m_obj), 0, base + 0x58);
         return;
     }
-    long n = TGT_COUNT(this);
-    for (long i = 0; i < n; i++) {
+    for (long i = 0; i < TGT_COUNT(this); i++) {
         sRegisteredTarget* e = &TGT_ENTRIES(this)[i];
         if (e->handle == (unsigned long)o.m_handle) {
             e->flags = flags;
             return;
         }
     }
-    if (n == 0x1e) {
+    if (TGT_COUNT(this) == 0x1e) {
         Debug_Assert(m_scr, ObjFromHandle(m_obj), 0, base + 0xa0);
         return;
     }
-    TGT_ENTRIES(this)[n].handle = (unsigned long)o.m_handle;
-    TGT_ENTRIES(this)[TGT_COUNT(this)].w0 = OBJ_ObjRefGet_C((OBJ*)o.m_handle);
+    TGT_ENTRIES(this)[TGT_COUNT(this)].handle = (unsigned long)o.m_handle;
+    TGT_ENTRIES(this)[TGT_COUNT(this)].w0 = OBJ_ObjRefGet_C(*(OBJ* volatile*)&o.m_handle);
     TGT_ENTRIES(this)[TGT_COUNT(this)].w8 = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), o, lbl_1_bss_564);
     TGT_ENTRIES(this)[TGT_COUNT(this)].flags = flags;
     TGT_ENTRIES(this)[TGT_COUNT(this)].w18 = 0;
@@ -287,14 +286,15 @@ void RS2_Targetting_Manager_libs::TgtMgr_AddTarget(const object o, long flags) {
 }
 
 // TgtMgr_RemoveTarget__27RS2_Targetting_Manager_libsF6object
-// NONMATCHING: 98.4% argument evaluation order of the assert
 void RS2_Targetting_Manager_libs::TgtMgr_RemoveTarget(const object o) {
     SCR2CPP_Context ctx(m_scr);
     Debug_Assert(m_scr, ObjFromHandle(m_obj), o.m_handle != 0, (char*)lbl_1_rodata_61C8);
     long idx = -1;
     long n = TGT_COUNT(this);
     for (long i = 0; i < n; i++) {
-        if (TGT_ENTRIES(this)[i].handle == (unsigned long)o.m_handle) {
+        unsigned long oh = (unsigned long)o.m_handle;
+        unsigned long eh = TGT_ENTRIES(this)[i].handle;
+        if (eh == oh) {
             idx = i;
             break;
         }
@@ -303,9 +303,9 @@ void RS2_Targetting_Manager_libs::TgtMgr_RemoveTarget(const object o) {
         TGT_ENTRIES(this)[idx] = TGT_ENTRIES(this)[TGT_COUNT(this) - 1];
         TGT_COUNT(this) = TGT_COUNT(this) - 1;
     }
-    if (TGT_WORD(this, 0x3d4) == (unsigned long)o.m_handle) TGT_WORD(this, 0x3d4) = 0;
-    if (TGT_WORD(this, 0x3d8) == (unsigned long)o.m_handle) TGT_WORD(this, 0x3d8) = 0;
-    if (TGT_WORD(this, 0x3dc) == (unsigned long)o.m_handle) TGT_WORD(this, 0x3dc) = 0;
+    if ((unsigned long)o.m_handle == TGT_WORD(this, 0x3d4)) TGT_WORD(this, 0x3d4) = 0;
+    if ((unsigned long)o.m_handle == TGT_WORD(this, 0x3d8)) TGT_WORD(this, 0x3d8) = 0;
+    if ((unsigned long)o.m_handle == TGT_WORD(this, 0x3dc)) TGT_WORD(this, 0x3dc) = 0;
 }
 
 // TgtMgr_RemoveTargetByIndex__27RS2_Targetting_Manager_libsFl
@@ -319,12 +319,13 @@ void RS2_Targetting_Manager_libs::TgtMgr_RemoveTargetByIndex(long idx) {
 }
 
 // TgtMgr_IsTargetRegistered__27RS2_Targetting_Manager_libsF6objectl
-// NONMATCHING: 99.0% loop codegen
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetRegistered(object o, long flags) {
     SCR2CPP_Context ctx(m_scr);
     long n = TGT_COUNT(this);
     for (long i = 0; i < n; i++) {
-        if (TGT_ENTRIES(this)[i].handle == (unsigned long)o.m_handle && (TGT_ENTRIES(this)[i].flags & flags)) {
+        unsigned long oh = (unsigned long)o.m_handle;
+        unsigned long eh = *(unsigned long*)((char*)m_initVars + i * 0x1c + 0x78);
+        if (eh == oh && (*(unsigned long*)((char*)m_initVars + i * 0x1c + 0x80) & flags)) {
             return 1;
         }
     }
@@ -344,15 +345,16 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetPrelockTarget() {
 }
 
 // TgtMgr_GetMostFocusedTarget__27RS2_Targetting_Manager_libsFv
-// NONMATCHING: 86.4% branch layout and temporaries differ
 object RS2_Targetting_Manager_libs::TgtMgr_GetMostFocusedTarget() {
     unsigned long* L = lbl_1_bss_558;
     SCR2CPP_Context ctx(m_scr);
-    long t = 0;
+    long t;
     object ret;
+    ret.m_handle = (void*)(t = 0);
     vector nrmA = Normed(SightOfTgt((OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_GetCamera())));
     vector posB = PosOfO((OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_GetCamera()));
     vector posA = PosOfO((OBJ*)MDF_OwnerGet_C((MDF*)*(void**)((char*)m_initVars + 0x18)));
+    unsigned long h;
     float bestF = -1.0f;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
     object gm = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
@@ -362,7 +364,7 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetMostFocusedTarget() {
     }
     for (long i = 0; i < TGT_COUNT(this); i++) {
         if ((TGT_ENTRIES(this)[i].flags & 2) == 0) continue;
-        unsigned long h = TGT_ENTRIES(this)[i].handle;
+        h = TGT_ENTRIES(this)[i].handle;
         if (h == TGT_WORD(this, 0x3d4)) continue;
         if (TGT_ENTRIES(this)[i].w14 == 0) continue;
         MDF* m26 = OBJ_MDFGet_C((OBJ*)h, 0, 0);
@@ -462,15 +464,14 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetPointedObject() {
 }
 
 // TgtMgr_ComputeShootAssistedPointer__27RS2_Targetting_Manager_libsF6vector
-// NONMATCHING: 79.8% K3D rectangle scaling order differs
 void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vector v) {
     SCR2CPP_Context ctx(m_scr);
-    long t = 0;
+    long t;
     float bestD = 1000.0f;
     unsigned long bestH = 0;
+    unsigned long root;
     unsigned long bestMod = 0;
-    TGT_WORD(this, 0x3f8) = 0;
-    TGT_WORD(this, 0x3e8) = 0;
+    TGT_WORD(this, 0x3e8) = TGT_WORD(this, 0x3f8) = (t = 0);
     *(vector*)((char*)m_initVars + 0x3ec) = v;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
     object gm = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
@@ -487,7 +488,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vecto
     vector dir = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_ComputePointedDirection(v);
     MTH_VecSetNorm_C(&dir, *(float*)((char*)m_vars + 0x10));
     void* ray = RAY_CastWorld_C(&pos114, &dir, 0);
-    unsigned long root = 0;
+    root = 0;
     if (ray != 0) {
         unsigned long ow = (unsigned long)MDF_OwnerGet_C((MDF*)ray);
         root = ow;
@@ -500,8 +501,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vecto
         long m2 = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)root), lbl_1_bss_568);
         if (m2 != 0) {
             TGT_WORD(this, 0x3e8) = 1;
-            object t14 = ((TgtNat*)SCR_go_GetNativeObject((SCR*)m2))->m8c();
-            if (ow == (unsigned long)t14.m_handle) {
+            if (ow == (unsigned long)((TgtNat*)SCR_go_GetNativeObject((SCR*)m2))->m8c().m_handle) {
                 *(vector*)((char*)m_initVars + 0x3ec) = To2D(PosOfO((OBJ*)ow));
                 return;
             }
@@ -530,13 +530,11 @@ void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vecto
             e4.z = 0.0f;
             d8.z = 0.0f;
             vector cc = Scaled(e4 + d8, 0.5f);
-            float H = K3D_HeightGet_C();
-            float W = K3D_WidthGet_C();
-            float ratio = W / H;
+            float ratio = (float)K3D_WidthGet_C() / (float)K3D_HeightGet_C();
             vector c0 = v;
-            c0.x = c0.x * ratio;
-            cc.x = cc.x * ratio;
             e4.x = e4.x * ratio;
+            cc.x = cc.x * ratio;
+            c0.x = c0.x * ratio;
             vector b4 = e4;
             b4.x = cc.x;
             float f28b = MTH_VecDistance_C(&cc, &b4);
@@ -556,190 +554,145 @@ void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vecto
     }
     if (bestH != 0) {
         if (SCR_IsModel_C((SCR*)bestMod, lbl_1_bss_564) != 0) {
-            object o8 = ((TgtNat*)SCR_go_GetNativeObject((SCR*)bestMod))->m8c();
-            if (bestH != (unsigned long)o8.m_handle) {
+            if (bestH != (unsigned long)((TgtNat*)SCR_go_GetNativeObject((SCR*)bestMod))->m8c().m_handle) {
                 *(vector*)((char*)m_initVars + 0x3ec) = To2D(PosOfO((OBJ*)bestH));
             }
         } else {
-            if (root == bestH) {
-                *(vector*)((char*)m_initVars + 0x3ec) = v;
-            } else {
+            if (root != bestH) {
                 *(vector*)((char*)m_initVars + 0x3ec) = To2D(((TgtNat*)SCR_go_GetNativeObject((SCR*)bestMod))->m58());
+            } else {
+                *(vector*)((char*)m_initVars + 0x3ec) = v;
             }
         }
     }
 }
 
 // TgtMgr_GetFFAutoTargets__27RS2_Targetting_Manager_libsFllR6objectR6objectR6objectR6objectR6objectR6objectR6objectR6objectR6objectf
-// NONMATCHING: 66.4% K3D rectangle scaling and loop order differ
+// NONMATCHING: 99.7% L (r29) and the hoisted arr+b pointer (r28) swapped registers
 long RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoTargets(long a, long b, object& o1, object& o2, object& o3, object& o4, object& o5, object& o6, object& o7, object& o8, object& o9, float radius) {
-    SCR2CPP_Context ctx(m_scr);
     unsigned long* L = lbl_1_bss_558;
-    unsigned long arr[9];
-    for (long k = 0; k < 9; k++) arr[k] = 0;
+    SCR2CPP_Context ctx(m_scr);
+    object arr[9];
+    long i;
     long count = 0;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
     vector pos98;
     OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &pos98);
     vector sight8c;
     OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight8c);
-    long i = 0;
-    long off = 0;
-    for (; i < TGT_COUNT(this) && count < a; i++, off += 0x1c) {
-        sRegisteredTarget* e = (sRegisteredTarget*)((char*)m_initVars + 0x74 + off);
-        if ((e->flags & 1) == 0) continue;
-        if (e->w8 == 0) continue;
-        unsigned long h = e->handle;
-        vector p44;
-        OBJ_PosGet_C((OBJ*)h, &p44);
-        if (MTH_VecDistance_C(&p44, &pos98) > *(float*)((char*)m_vars + 0x10)) continue;
+    for (long k = 0; k < 9; k++) arr[k].m_handle = 0;
+    for (i = 0; i < TGT_COUNT(this) && count < a; i++) {
+        if ((TGT_ENTRIES(this)[i].flags & 1) == 0) continue;
+        if (TGT_ENTRIES(this)[i].w10 == 0) continue;
+        unsigned long h = TGT_ENTRIES(this)[i].handle;
+        if (MTH_VecDistance_C((MTH_tt_Vector3*)&PosOfO((OBJ*)h), &pos98) > *(float*)((char*)m_vars + 0x10)) continue;
         long mod = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)h), L[4]);
         if (fight != 0) {
-            if (e->w8 == 0) {
+            if (TGT_ENTRIES(this)[i].w8 == 0) {
                 if (!SCR_IsModel_C((SCR*)mod, L[7])) continue;
             }
-        } else {
+        }
+        if (fight == 0) {
             if (!SCR_IsModel_C((SCR*)mod, L[7]) && !SCR_IsModel_C((SCR*)mod, L[5]) && !SCR_IsModel_C((SCR*)mod, L[8])) continue;
         }
-        void* nm = SCR_go_GetNativeObject((SCR*)mod);
-        vector p2c = ((vector (*)(void*))VFN(nm, 0x54))(nm);
-        vector d38 = p2c - pos98;
         vector n80;
-        MTH_VecNormalize_C(&d38, &n80);
-        float dot = MTH_VecDotProduct_C(&sight8c, &n80);
-        if (!(dot > 0.0f)) continue;
-        void* nm2 = SCR_go_GetNativeObject((SCR*)mod);
-        long cnt = ((long (*)(void*))VFN(nm2, 0x84))(nm2);
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&(((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m54() - pos98), &n80);
+        if (!(MTH_VecDotProduct_C(&sight8c, &n80) > 0.0f)) continue;
+        long cnt = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m84();
         for (long j = 0; j < cnt && count < a; j++) {
-            void* nm3 = SCR_go_GetNativeObject((SCR*)mod);
-            object k = ((object (*)(void*, long))VFN(nm3, 0x88))(nm3, j);
-            unsigned long kh = (unsigned long)k.m_handle;
-            if (kh == (unsigned long)o1.m_handle || kh == (unsigned long)o2.m_handle || kh == (unsigned long)o3.m_handle ||
-                kh == (unsigned long)o4.m_handle || kh == (unsigned long)o5.m_handle || kh == (unsigned long)o6.m_handle ||
-                kh == (unsigned long)o7.m_handle || kh == (unsigned long)o8.m_handle || kh == (unsigned long)o9.m_handle) continue;
-            MDF* vis = OBJ_MDFGet_C((OBJ*)kh, 3, 0);
+            object k = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m88(j);
+            if (k.m_handle == o1.m_handle || k.m_handle == o2.m_handle || k.m_handle == o3.m_handle ||
+                k.m_handle == o4.m_handle || k.m_handle == o5.m_handle || k.m_handle == o6.m_handle ||
+                k.m_handle == o7.m_handle || k.m_handle == o8.m_handle || k.m_handle == o9.m_handle) continue;
+            MDF* vis = OBJ_MDFGet_C((OBJ*)k.m_handle, 3, 0);
             vector e74;
             vector e68;
             if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e74, &e68) == 0) continue;
             e74.z = 0.0f;
             e68.z = 0.0f;
-            vector s20 = e74 + e68;
-            vector cc(s20.x * 0.5f, s20.y * 0.5f, s20.z * 0.5f);
-            float H = K3D_HeightGet_C();
-            float W = K3D_WidthGet_C();
-            float ratio = W / H;
+            vector cc = Scaled(e74 + e68, 0.5f);
+            float ratio = (float)K3D_WidthGet_C() / (float)K3D_HeightGet_C();
             e74.x = e74.x * ratio;
             cc.x = cc.x * ratio;
-            vector b50;
+            vector b50 = e74;
             b50.x = cc.x;
-            b50.y = e74.y;
-            b50.z = e74.z;
             float f30 = MTH_VecDistance_C(&cc, &b50);
             b50 = e74;
             b50.y = cc.y;
             float f2 = MTH_VecDistance_C(&cc, &b50);
             f30 = MTH_FloatMin_C(f30, f2);
-            vector ref14(0.5f, 0.5f, 0.0f);
-            if (MTH_VecDistance_C(&ref14, &cc) > f30 + radius) {
-                arr[b + count] = kh;
+            if (DistCenter(cc) <= f30 + radius) {
+                arr[b + count].m_handle = k.m_handle;
                 count++;
             }
         }
     }
-    for (long k = 0; k < 9; k++) {
-        if (b > k) continue;
-        if (count < (k + 1) - b) continue;
-        switch (k) {
-            case 0: o1.m_handle = (void*)arr[0]; break;
-            case 1: o2.m_handle = (void*)arr[1]; break;
-            case 2: o3.m_handle = (void*)arr[2]; break;
-            case 3: o4.m_handle = (void*)arr[3]; break;
-            case 4: o5.m_handle = (void*)arr[4]; break;
-            case 5: o6.m_handle = (void*)arr[5]; break;
-            case 6: o7.m_handle = (void*)arr[6]; break;
-            case 7: o8.m_handle = (void*)arr[7]; break;
-            default: o9.m_handle = (void*)arr[8]; break;
-        }
-    }
+    if (b <= 0 && count >= 1 - b) o1.m_handle = arr[0].m_handle;
+    if (b <= 1 && count >= 2 - b) o2.m_handle = arr[1].m_handle;
+    if (b <= 2 && count >= 3 - b) o3.m_handle = arr[2].m_handle;
+    if (b <= 3 && count >= 4 - b) o4.m_handle = arr[3].m_handle;
+    if (b <= 4 && count >= 5 - b) o5.m_handle = arr[4].m_handle;
+    if (b <= 5 && count >= 6 - b) o6.m_handle = arr[5].m_handle;
+    if (b <= 6 && count >= 7 - b) o7.m_handle = arr[6].m_handle;
+    if (b <= 7 && count >= 8 - b) o8.m_handle = arr[7].m_handle;
+    if (b <= 8 && count >= 9 - b) o9.m_handle = arr[8].m_handle;
     return count;
 }
 
 // TgtMgr_GetFFPaintingTarget__27RS2_Targetting_Manager_libsF6vector6object6object6object6object6object6object6object6object6object
-// NONMATCHING: 77.4% K3D rectangle scaling order differs
 object RS2_Targetting_Manager_libs::TgtMgr_GetFFPaintingTarget(const vector v, const object a1, const object a2, const object a3, const object a4, const object a5, const object a6, const object a7, const object a8, const object a9) {
-    object ret;
-    SCR2CPP_Context ctx(m_scr);
     unsigned long* L = lbl_1_bss_558;
+    SCR2CPP_Context ctx(m_scr);
+    object ret;
     float bestD = 1000.0f;
-    ret.m_handle = 0;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
     vector pos98;
     OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &pos98);
     vector sight8c;
     OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight8c);
-    long i = 0;
-    long off = 0;
-    for (; i < TGT_COUNT(this); i++, off += 0x1c) {
-        sRegisteredTarget* e = (sRegisteredTarget*)((char*)m_initVars + 0x74 + off);
-        if ((e->flags & 1) == 0) continue;
-        if (e->w8 == 0) continue;
-        unsigned long h = e->handle;
-        vector p38;
-        OBJ_PosGet_C((OBJ*)h, &p38);
-        if (MTH_VecDistance_C(&p38, &pos98) > *(float*)((char*)m_vars + 0x10)) continue;
+    for (long i = 0; i < TGT_COUNT(this); i++) {
+        if ((TGT_ENTRIES(this)[i].flags & 1) == 0) continue;
+        if (TGT_ENTRIES(this)[i].w10 == 0) continue;
+        unsigned long h = TGT_ENTRIES(this)[i].handle;
+        if (MTH_VecDistance_C((MTH_tt_Vector3*)&PosOfO((OBJ*)h), &pos98) > *(float*)((char*)m_vars + 0x10)) continue;
         long mod = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)h), L[4]);
-        bool check = true;
         if (fight != 0) {
-            if (e->w8 == 0) {
+            if (TGT_ENTRIES(this)[i].w8 == 0) {
                 if (!SCR_IsModel_C((SCR*)mod, L[7])) continue;
             }
-            // falls through to the target check below
-        } else {
+        }
+        if (fight == 0) {
             if (!SCR_IsModel_C((SCR*)mod, L[7]) && !SCR_IsModel_C((SCR*)mod, L[5]) && !SCR_IsModel_C((SCR*)mod, L[8])) continue;
         }
-        (void)check;
-        void* nm = SCR_go_GetNativeObject((SCR*)mod);
-        vector p20 = ((vector (*)(void*))VFN(nm, 0x54))(nm);
-        vector d2c = p20 - pos98;
         vector n80;
-        MTH_VecNormalize_C(&d2c, &n80);
-        float dot = MTH_VecDotProduct_C(&sight8c, &n80);
-        if (!(dot > 0.0f)) continue;
-        void* nm2 = SCR_go_GetNativeObject((SCR*)mod);
-        long cnt = ((long (*)(void*))VFN(nm2, 0x84))(nm2);
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&(((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m54() - pos98), &n80);
+        if (!(MTH_VecDotProduct_C(&sight8c, &n80) > 0.0f)) continue;
+        long cnt = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m84();
         for (long j = 0; j < cnt; j++) {
-            void* nm3 = SCR_go_GetNativeObject((SCR*)mod);
-            object k = ((object (*)(void*, long))VFN(nm3, 0x88))(nm3, j);
-            unsigned long kh = (unsigned long)k.m_handle;
-            if (kh == (unsigned long)a1.m_handle || kh == (unsigned long)a2.m_handle || kh == (unsigned long)a3.m_handle ||
-                kh == (unsigned long)a4.m_handle || kh == (unsigned long)a5.m_handle || kh == (unsigned long)a6.m_handle ||
-                kh == (unsigned long)a7.m_handle || kh == (unsigned long)a8.m_handle || kh == (unsigned long)a9.m_handle) continue;
-            MDF* vis = OBJ_MDFGet_C((OBJ*)kh, 3, 0);
+            object k = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m88(j);
+            if (k.m_handle == a1.m_handle || k.m_handle == a2.m_handle || k.m_handle == a3.m_handle ||
+                k.m_handle == a4.m_handle || k.m_handle == a5.m_handle || k.m_handle == a6.m_handle ||
+                k.m_handle == a7.m_handle || k.m_handle == a8.m_handle || k.m_handle == a9.m_handle) continue;
+            MDF* vis = OBJ_MDFGet_C((OBJ*)k.m_handle, 3, 0);
             vector e74;
             vector e68;
             if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e74, &e68) == 0) continue;
             e74.z = 0.0f;
             e68.z = 0.0f;
-            vector s14 = e74 + e68;
-            vector cc(s14.x * 0.5f, s14.y * 0.5f, s14.z * 0.5f);
-            float H = K3D_HeightGet_C();
-            float W = K3D_WidthGet_C();
-            float ratio = W / H;
+            vector cc = Scaled(e74 + e68, 0.5f);
+            float ratio = (float)K3D_WidthGet_C() / (float)K3D_HeightGet_C();
             vector c0 = v;
-            c0.x = v.x * ratio;
-            cc.x = cc.x * ratio;
             e74.x = e74.x * ratio;
-            vector b44;
+            cc.x = cc.x * ratio;
+            c0.x = c0.x * ratio;
+            vector b44 = e74;
             b44.x = cc.x;
-            b44.y = e74.y;
-            b44.z = e74.z;
             float f29 = MTH_VecDistance_C(&cc, &b44);
             b44 = e74;
             b44.y = cc.y;
             float f2 = MTH_VecDistance_C(&cc, &b44);
             f29 = MTH_FloatMin_C(f29, f2);
-            float dA = MTH_VecDistance_C(&c0, &cc);
-            if (dA > f29) {
+            if (MTH_VecDistance_C(&c0, &cc) <= f29) {
                 float dB = MTH_VecDistance_C(&c0, &cc);
                 if (dB < bestD) {
                     bestD = dB;
@@ -752,79 +705,65 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetFFPaintingTarget(const vector v, c
 }
 
 // TgtMgr_GetFFAutoAndPaintTarget__27RS2_Targetting_Manager_libsF6vector6object6object6object6object6object6object6object6object6objectf
-// NONMATCHING: 71.3% K3D rectangle scaling and loop order differ
 object RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoAndPaintTarget(const vector v, const object a1, const object a2, const object a3, const object a4, const object a5, const object a6, const object a7, const object a8, const object a9, float radius) {
-    object ret;
-    SCR2CPP_Context ctx(m_scr);
     unsigned long* L = lbl_1_bss_558;
-    ret.m_handle = 0;
+    SCR2CPP_Context ctx(m_scr);
+    object ret;
     float bestD = 1000.0f;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
     vector pos98;
     OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &pos98);
     vector sight8c;
     OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight8c);
-    long i = 0;
-    long off = 0;
-    for (; i < TGT_COUNT(this); i++, off += 0x1c) {
-        sRegisteredTarget* e = (sRegisteredTarget*)((char*)m_initVars + 0x74 + off);
-        if ((e->flags & 1) == 0) continue;
-        if (e->w8 == 0) continue;
-        unsigned long h = e->handle;
+    for (long i = 0; i < TGT_COUNT(this); i++) {
+        if ((TGT_ENTRIES(this)[i].flags & 1) == 0) continue;
+        if (TGT_ENTRIES(this)[i].w10 == 0) continue;
+        unsigned long h = TGT_ENTRIES(this)[i].handle;
         long mod = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)h), L[4]);
-        vector p38;
-        OBJ_PosGet_C((OBJ*)h, &p38);
-        float dpos = MTH_VecDistance_C(&p38, &pos98);
-        if (e->w8 != 0) {
+        if (fight != 0) {
+            if (TGT_ENTRIES(this)[i].w8 == 0) {
+                if (!SCR_IsModel_C((SCR*)mod, L[7])) continue;
+            }
+        }
+        float dpos = MTH_VecDistance_C((MTH_tt_Vector3*)&PosOfO((OBJ*)h), &pos98);
+        if (TGT_ENTRIES(this)[i].w8 != 0) {
             if (dpos > 40.0f) continue;
-        } else {
+        }
+        if (TGT_ENTRIES(this)[i].w8 == 0) {
             if (dpos > *(float*)((char*)m_vars + 0x10)) continue;
         }
         if (fight == 0) {
             if (!SCR_IsModel_C((SCR*)mod, L[7]) && !SCR_IsModel_C((SCR*)mod, L[5]) && !SCR_IsModel_C((SCR*)mod, L[8])) continue;
         }
-        void* nm = SCR_go_GetNativeObject((SCR*)mod);
-        vector p2c = ((vector (*)(void*))VFN(nm, 0x54))(nm);
-        vector d38 = p2c - pos98;
         vector n80;
-        MTH_VecNormalize_C(&d38, &n80);
-        float dot = MTH_VecDotProduct_C(&sight8c, &n80);
-        if (!(dot > 0.0f)) continue;
-        void* nm2 = SCR_go_GetNativeObject((SCR*)mod);
-        long cnt = ((long (*)(void*))VFN(nm2, 0x84))(nm2);
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&(((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m54() - pos98), &n80);
+        if (!(MTH_VecDotProduct_C(&sight8c, &n80) > 0.0f)) continue;
+        long cnt = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m84();
         for (long j = 0; j < cnt; j++) {
-            void* nm3 = SCR_go_GetNativeObject((SCR*)mod);
-            object k = ((object (*)(void*, long))VFN(nm3, 0x88))(nm3, j);
-            unsigned long kh = (unsigned long)k.m_handle;
-            if (kh == (unsigned long)a1.m_handle || kh == (unsigned long)a2.m_handle || kh == (unsigned long)a3.m_handle ||
-                kh == (unsigned long)a4.m_handle || kh == (unsigned long)a5.m_handle || kh == (unsigned long)a6.m_handle ||
-                kh == (unsigned long)a7.m_handle || kh == (unsigned long)a8.m_handle || kh == (unsigned long)a9.m_handle) continue;
-            MDF* vis = OBJ_MDFGet_C((OBJ*)kh, 3, 0);
+            object k = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m88(j);
+            if (k.m_handle == a1.m_handle || k.m_handle == a2.m_handle || k.m_handle == a3.m_handle ||
+                k.m_handle == a4.m_handle || k.m_handle == a5.m_handle || k.m_handle == a6.m_handle ||
+                k.m_handle == a7.m_handle || k.m_handle == a8.m_handle || k.m_handle == a9.m_handle) continue;
+            MDF* vis = OBJ_MDFGet_C((OBJ*)k.m_handle, 3, 0);
             vector e74;
             vector e68;
             if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e74, &e68) == 0) continue;
             e74.z = 0.0f;
             e68.z = 0.0f;
-            vector s14 = e74 + e68;
-            vector cc(s14.x * 0.5f, s14.y * 0.5f, s14.z * 0.5f);
-            float H = K3D_HeightGet_C();
-            float W = K3D_WidthGet_C();
-            float ratio = W / H;
+            vector cc = Scaled(e74 + e68, 0.5f);
+            float ratio = (float)K3D_WidthGet_C() / (float)K3D_HeightGet_C();
             vector c0 = v;
-            c0.x = v.x * ratio;
-            cc.x = cc.x * ratio;
             e74.x = e74.x * ratio;
-            vector b44;
+            cc.x = cc.x * ratio;
+            c0.x = c0.x * ratio;
+            vector b44 = e74;
             b44.x = cc.x;
-            b44.y = e74.y;
-            b44.z = e74.z;
-            float f29 = MTH_VecDistance_C(&cc, &b44);
+            float f25 = MTH_VecDistance_C(&cc, &b44);
             b44 = e74;
             b44.y = cc.y;
             float f2 = MTH_VecDistance_C(&cc, &b44);
-            f29 = MTH_FloatMin_C(f29, f2);
-            vector ref14(0.5f, 0.5f, 0.0f);
-            if (MTH_VecDistance_C(&ref14, &cc) > f29 + radius) {
+            f25 = MTH_FloatMin_C(f25, f2);
+            if (MTH_VecDistance_C(&c0, &cc) <= f25 + radius) {
                 float dB = MTH_VecDistance_C(&c0, &cc);
                 if (dB < bestD) {
                     bestD = dB;
@@ -860,7 +799,6 @@ long RS2_Targetting_Manager_libs::TRIGGER_TgtMgr_LastInit(void* self, ViD_tt_Sto
 }
 
 // TargetMgr_Functions_StaticInit__27RS2_Targetting_Manager_libsFv
-// NONMATCHING: 98.0% stack frame and base register differ
 #pragma push
 #pragma opt_propagation off
 void RS2_Targetting_Manager_libs::TargetMgr_Functions_StaticInit() {
@@ -881,11 +819,9 @@ void RS2_Targetting_Manager_libs::TargetMgr_Functions_StaticInit() {
 long RS2_Targetting_Manager_libs::TargetMgr_Functions_Init(SCR* scr) { return 0; }
 
 // TgtMgr_Update__27RS2_Targetting_Manager_libsF6vector
-// NONMATCHING: 96.2% stack slot order of the locals
 void RS2_Targetting_Manager_libs::TgtMgr_Update(const vector v) {
-    vector sight;
-    vector pos;
     SCR2CPP_Context ctx(m_scr);
+    vector sight;
     TgtMgr_FilterTargets();
     if (TGT_F(this, 0x3fc) > 0.0f) {
         float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
@@ -897,21 +833,20 @@ void RS2_Targetting_Manager_libs::TgtMgr_Update(const vector v) {
     }
     object pt = TgtMgr_UpdatePointing(v);
     if (pt.m_handle != 0) {
-        TGT_OBJ(this, 0x3d0) = pt;
+        TGT_WORD(this, 0x3d0) = *(volatile unsigned long*)&pt.m_handle;
         TGT_F(this, 0x3e4) = 0.2f;
     } else {
         if (TGT_F(this, 0x3e4) > 0.0f) {
             float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
             TGT_F(this, 0x3e4) = TGT_F(this, 0x3e4) - dt;
         } else {
-            TGT_OBJ(this, 0x3d0) = pt;
+            TGT_WORD(this, 0x3d0) = *(volatile unsigned long*)&pt.m_handle;
         }
     }
     if (TGT_WORD(this, 0x3dc) != 0) {
-        TGT_WORD(this, 0x3d8) = TGT_WORD(this, 0x3dc);
+        TGT_WORD(this, 0x3d8) = *(volatile unsigned long*)((char*)m_initVars + 0x3dc);
     } else {
-        object mf = TgtMgr_GetMostFocusedTarget();
-        TGT_WORD(this, 0x3d8) = (unsigned long)mf.m_handle;
+        TGT_WORD(this, 0x3d8) = (unsigned long)TgtMgr_GetMostFocusedTarget().m_handle;
     }
     TgtMgr_UpdateLock();
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
@@ -920,8 +855,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_Update(const vector v) {
     OBJ_SightGet_C(p30, &sight);
     MTH_VecSetNorm_C(&sight, 10.0f);
     TGT_WORD(this, 0x3e0) = 0;
-    OBJ_PosGet_C(p30, &pos);
-    void* hit = RAY_CastWorld_C(&pos, &sight, 0);
+    void* hit = RAY_CastWorld_C((MTH_tt_Vector3*)&PosOfO(p30), &sight, 0);
     if (hit != 0) {
         OBJ* r30 = (OBJ*)MDF_OwnerGet_C((MDF*)hit);
         OBJ* f = OBJ_HieGetFather_C((OBJ*)r30);
@@ -934,21 +868,23 @@ void RS2_Targetting_Manager_libs::TgtMgr_Update(const vector v) {
 }
 
 // TgtMgr_ResetBrowsingMode__27RS2_Targetting_Manager_libsFv
-// NONMATCHING: 94.6% register allocation of the loop registers
 void RS2_Targetting_Manager_libs::TgtMgr_ResetBrowsingMode() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < TGT_COUNT(this); i++) {
-        if (SCR_ObjRefResolve_C(TGT_ENTRIES(this)[i].w0) != TGT_WORD(this, 0x3d4)) {
+        unsigned long r = SCR_ObjRefResolve_C(TGT_ENTRIES(this)[i].w0);
+        if (r != TGT_WORD(this, 0x3d4)) {
             TGT_ENTRIES(this)[i].w18 = 0;
         }
     }
 }
 
 // TgtMgr_FilterTargets__27RS2_Targetting_Manager_libsFv
-// NONMATCHING: 82.3% branch layout and temporaries differ
+#define FT(d) (*(unsigned long*)((char*)m_initVars + off + (d)))
 void RS2_Targetting_Manager_libs::TgtMgr_FilterTargets() {
     unsigned long* L = lbl_1_bss_580;
     SCR2CPP_Context ctx(m_scr);
+    unsigned long h;
+    long off;
     long r28 = 0;
     long r27 = 1;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
@@ -964,14 +900,10 @@ void RS2_Targetting_Manager_libs::TgtMgr_FilterTargets() {
         r26 = 1;
     keep:;
     }
-    vector one(1.0f, 1.0f, 1.0f);
-    vector sight;
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight);
-    float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
-    *(vector*)((char*)m_initVars + 0x68) = vAvgUpdate(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x28), sight, one, dt);
+    *(vector*)((char*)m_initVars + 0x68) = vAvgUpdate(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x28), SightOfTgt((OBJ*)*(void**)((char*)m_initVars + 0x24)), vector(1.0f, 1.0f, 1.0f), SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)));
     for (long i = 0; i < TGT_COUNT(this); i++) {
-        sRegisteredTarget* e = &TGT_ENTRIES(this)[i];
-        unsigned long h = SCR_ObjRefResolve_C(e->w0);
+        off = i * 0x1c;
+        h = SCR_ObjRefResolve_C(FT(0x74));
         if (h == 0) {
             TgtMgr_RemoveTargetByIndex(i);
             i--;
@@ -996,59 +928,42 @@ void RS2_Targetting_Manager_libs::TgtMgr_FilterTargets() {
         if (r20) {
             if (TgtMgr_IsTargetVisible(ObjFromHandle((void*)h))) r24 = 1;
         }
-        e->w10 = r24;
-        r19 = 0;
-        r20 = 0;
-        r24 = 0;
+        FT(0x84) = r24;
+        long t19 = 0;
+        long t20 = 0;
+        long t24 = 0;
         if (TgtMgr_IsTargetActive(ObjFromHandle((void*)h))) {
-            if (TgtMgr_IsTargetInLockingRange(ObjFromHandle((void*)h))) r24 = 1;
+            if (TgtMgr_IsTargetInLockingRange(ObjFromHandle((void*)h))) t24 = 1;
         }
-        if (r24) {
-            if (!TgtMgr_IsTargetDead(ObjFromHandle((void*)h))) r20 = 1;
+        if (t24) {
+            if (!TgtMgr_IsTargetDead(ObjFromHandle((void*)h))) t20 = 1;
         }
-        if (r20) {
-            if (TgtMgr_IsTargetVisible(ObjFromHandle((void*)h))) r19 = 1;
+        if (t20) {
+            if (TgtMgr_IsTargetVisible(ObjFromHandle((void*)h))) t19 = 1;
         }
-        e->w14 = r19;
+        FT(0x88) = t19;
         MDF* mdf = OBJ_MDFGet_C((OBJ*)h, 0, 0);
-        if ((e->flags & 2) != 0 && e->w14 != 0) {
-            bool skip = false;
+        if ((FT(0x80) & 2) != 0 && FT(0x88) != 0) {
             if (r26 != 0) {
-                if (e->w8 == 0 && !SCR_IsModel_C((SCR*)mdf, L[3])) {
-                    if (!SCR_IsModel_C((SCR*)mdf, L[0])) skip = true;
+                if (FT(0x7c) != 0 || SCR_IsModel_C((SCR*)mdf, L[3]) || SCR_IsModel_C((SCR*)mdf, L[0])) {
+                    if (FT(0x8c) == 0) r27 = 0;
                 }
-            }
-            if (!skip && e->w18 == 0) r27 = 0;
-        }
-        if (e->handle == TGT_WORD(this, 0x3d4)) {
-            if (SCR_IsModel_C((SCR*)mdf, L[4]) || SCR_IsModel_C((SCR*)mdf, L[3]) ||
-                SCR_IsModel_C((SCR*)mdf, L[0]) || SCR_IsModel_C((SCR*)mdf, L[5])) {
-                r28 = 1;
             } else {
-                vector pos1;
-                vector oldpos;
-                vector d1;
-                vector pos2;
-                vector cur;
-                vector d2;
-                OBJ_PosGet_C((OBJ*)h, &pos1);
-                oldpos = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetOldPos();
-                d1 = pos1 - oldpos;
-                float f29 = MTH_VecNorm_C(&d1);
-                OBJ_PosGet_C((OBJ*)h, &pos2);
-                cur = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurPos();
-                d2 = pos2 - cur;
-                float f30 = MTH_VecNorm_C(&d2);
+                if (FT(0x8c) == 0) r27 = 0;
+            }
+        }
+        unsigned long eh = FT(0x78);
+        if (eh == TGT_WORD(this, 0x3d4)) {
+            if (!SCR_IsModel_C((SCR*)mdf, L[4]) && !SCR_IsModel_C((SCR*)mdf, L[3]) &&
+                !SCR_IsModel_C((SCR*)mdf, L[0]) && !SCR_IsModel_C((SCR*)mdf, L[5])) {
+                float f29 = NormOf(PosOfO((OBJ*)h) - ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetOldPos());
+                float f30 = NormOf(PosOfO((OBJ*)h) - ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurPos());
                 float f31 = OBJ_Dist_C((OBJ*)*(void**)((char*)m_initVars + 0x20), (OBJ*)h);
-                void* nat = SCR_go_GetNativeObject((SCR*)mdf);
-                float vc = ((float (*)(void*))(*(void**)((char*)*(void**)((char*)nat + 4) + 0x6c)))(nat);
-                if (MTH_FloatMax_C(vc, 2.7f) > f31) {
-                    r28 = 1;
-                } else if (MTH_FloatNullToler_C(f29 - f30, 0.05f) != 0) {
-                    r28 = 1;
-                } else if (f29 < f30) {
+                if (MTH_FloatMax_C(((TgtNat*)SCR_go_GetNativeObject((SCR*)mdf))->m6c(), 2.7f) > f31 || MTH_FloatNullToler_C(f29 - f30, 0.05f) != 0 || f29 >= f30) {
                     r28 = 1;
                 }
+            } else {
+                r28 = 1;
             }
         }
     }
@@ -1059,3 +974,5 @@ void RS2_Targetting_Manager_libs::TgtMgr_FilterTargets() {
         TgtMgr_ResetBrowsingMode();
     }
 }
+
+#undef FT
