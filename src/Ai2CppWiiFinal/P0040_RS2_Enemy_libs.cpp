@@ -1,0 +1,1020 @@
+#include "ai2cpp/interfaces.h"
+struct MDF;
+
+#define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
+
+void* SCR_go_GetUniverseInit();
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+vector operator*(const vector& v, float f);
+void* SCR_go_GetNativeObject(SCR* scr);
+OBJ* SCR_ObjMe_C();
+float TIME_Get_C();
+void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
+OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* g, MTH_tt_Vector3* l);
+extern unsigned long lbl_1_bss_21C;
+extern unsigned long lbl_1_bss_200;
+extern unsigned long lbl_1_bss_218;
+extern OBJ* lbl_1_bss_214;
+class RS2_Pawn_Player_libs {
+public:
+    void* PawnPlr_GetController();
+};
+class RS2_StatManager_libs {
+public:
+    void StatManager_NotifyHiddenMove(object o, long a, long b);
+};
+class RS2_Targetting_Manager_libs {
+public:
+    object TgtMgr_GetLockTarget();
+};
+struct DYN;
+long DYN_HasGroundReport_C(DYN* d);
+long DYN_HasWallReport_C(DYN* d);
+MDF* DYN_ReportGetI_C(DYN* d, long a, long b, long c);
+long SCR_IsModel_C(SCR* s, unsigned long k);
+class RS2_Breakable_libs {
+public:
+    long Breakable_DestroyWithLift();
+};
+class RS2_Breakable_Fake_libs {
+public:
+    void Breakable_Fake_Destroy();
+};
+class RS2_Hud_libs {
+
+public:
+    void Hud_EnemyHitGiven();
+    void Hud_EnemyAlertLife(long a);
+    void Hud_UpdateEnemyLifeDisplay(float f, long l);
+    void Hud_UpdateEnemyArmorDisplay(long a, long b);
+};
+float MTH_FloatRand_C(float a, float b);
+void OBJ_BankingSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* p);
+void MATANIM_SetFloat2_C(long h, long a, long b, float x, float y);
+struct VIS;
+struct SKL;
+struct S_PawnComponent {
+    long w[11];
+};
+object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
+long SKL_ObjGetByChannel_C(SKL* skl, long ch);
+VIS* MATANIM_CreateInstanceAnim_C(VIS* v, long a);
+extern OBJ* lbl_1_bss_220;
+class RS2_Pawn_libs {
+public:
+    void Pawn_Component_Add(S_PawnComponent c);
+};
+long MTH_IntRand_C(long a, long b);
+void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
+void OBJ_PosGet_C(OBJ* obj, MTH_tt_Vector3* out);
+void OBJ_HorizonGet_C(OBJ* obj, MTH_tt_Vector3* out);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+OBJ* MDF_OwnerGet_C(MDF* m);
+extern char lbl_1_bss_1F0[];
+class RS2_PlayerController_libs {
+public:
+    MDF* PC_GetCamera();
+    long PC_GetCurrentHiddenMoveID();
+};
+
+class RS2_EnemyManager_libs {
+public:
+    long EnemyManager_IsNewAttackLaunchingMustBeAvoided();
+    long EnemyManager_AllowEnemyToSlash(object o);
+    void EnemyManager_SetMostDangerousEnemy(object o);
+};
+
+struct SCR_tt_Trigger_;
+struct S_DamageContext;
+struct S_FightEvent;
+
+class RS2_Enemy_libs : public SCR2CPP_BaseModel {
+public:
+    virtual ~RS2_Enemy_libs();
+    virtual void Actor_IsActive();
+    virtual void Actor_IsDead();
+    virtual void Actor_GetHealth();
+    virtual void Actor_SetHealth(long);
+    virtual void Actor_GetAutoDamageFromSlash();
+    virtual void Actor_Activate(long);
+    virtual void Actor_TakeDamage(S_DamageContext);
+    virtual void Actor_DamageContextOut_Reset();
+    virtual void Actor_DamageContextOut_SetResult(long);
+    virtual void Actor_DamageContextIn_GetResult();
+    virtual void Actor_SetGameMatId(long);
+    virtual void Actor_GetPosition();
+    virtual void Actor_GetSpecialMoveStartPos();
+    virtual void Actor_GetLookAtPos();
+    virtual void Actor_GetPointingZoneCenter();
+    virtual void Actor_GetTargettingFeedbackCenter();
+    virtual void Actor_CanFeedbackTargetting();
+    virtual void Actor_GetSnapDistance();
+    virtual void Actor_GetColDistance();
+    virtual void Actor_GetAutoLockingRange();
+    virtual void Actor_GetPointingZoneRadius();
+    virtual void Actor_GetCursorAttractionPower();
+    virtual void Actor_IsPlayerDetected();
+    virtual void Actor_GetTimeOfDeath();
+    virtual void Actor_GetDeathLatency();
+    virtual void Actor_GetNumImpactAreas();
+    virtual void Actor_GetImpactAreaObject(long);
+    virtual void Actor_GetHeadImpactAreaObject();
+    virtual void Actor_IsFightingTarget();
+    virtual void Actor_GetShootAssistRange();
+    virtual void Actor_HasToCheckWall();
+    virtual void Actor_GetLastCheckWall();
+    virtual void Actor_SetLastCheckWall(float);
+    virtual void Actor_DamageContext_Reset(S_DamageContext&);
+    virtual void Pawn_PlayAnim(long, long, float);
+    virtual void Pawn_SetCurAnimRatio(float);
+    virtual void Pawn_SetCurAnimFrame(long);
+    virtual void Pawn_ProcessEnemyMeleeAttackStart(object);
+    virtual void Pawn_ProcessEnemyMeleeAttackImpact(object);
+    virtual void Pawn_ProcessEnemyShootStart(object);
+    virtual void Pawn_ProcessMyMeleeAttackParried(object);
+    virtual void Pawn_GetSnapDistance();
+    virtual void Pawn_GetLookAtPos();
+    virtual void Pawn_GetTargettingFeedbackCenter();
+    virtual void Pawn_IsPlayerDetected();
+    virtual void Pawn_NotifyPlayerPowerSlash(long, long);
+    virtual void Pawn_ResetPlayerSlashSpam();
+    virtual void Pawn_ActivateCollisionCylinder(long);
+    virtual void Pawn_AddImpactArea(long, long, long, vector, vector, vector);
+    virtual void Pawn_ActivateImpactAreas(long);
+    virtual void Pawn_GetLastSlashImpactArea();
+    virtual void Pawn_GetHeadImpactAreaObject();
+    virtual void Enemy_AddInTargettingManager();
+    virtual void Enemy_Activate(long);
+    virtual void Enemy_IsDead();
+    virtual void Enemy_InitializeGrenade();
+    virtual void Enemy_SetGrenadeState(long);
+    virtual void Enemy_AttachWeapons();
+    virtual void Enemy_DetachWeapons();
+    virtual void Enemy_InitiliazeAttackDescriptor();
+    virtual void Enemy_InitiliazeComboDescriptor();
+    virtual void Enemy_InitiliazeSettings();
+    virtual void Enemy_InitializeArmour();
+    virtual void Enemy_InitializeDrone();
+    virtual void Enemy_FinishKill_Initialize();
+    virtual void Enemy_ProcessDataSet_DifficultyLevel();
+    virtual void Enemy_Initialize();
+    virtual void Enemy_Reset();
+    virtual void Enemy_InitializeAllDataSet(long);
+    virtual void Enemy_Display(long);
+    virtual void Enemy_DisplayHp();
+    virtual void Enemy_InflictGunDamageOnMyTarget(MDF, vector, vector);
+    virtual void Enemy_ShouldAddSlowMotionOnAttackMiss(float);
+    virtual void Enemy_InflictSlashDamageOnMyTarget();
+    virtual void Enemy_InflictDamageOnMyTarget();
+    virtual void Enemy_ActiveGridTag_Pos(vector, long, long);
+    virtual void Enemy_SetTurret(long);
+    virtual void Enemy_SetTurretBehaviourDist(float);
+    virtual void Enemy_GetAnimDeathFromType(long);
+    virtual void Enemy_GetAnimImpactFromType(long);
+    virtual void Enemy_GetAnimImpactExitFromType(long);
+    virtual void Enemy_GetAnimGrabSuccess();
+    virtual void Enemy_GetAnimMixImpact();
+    virtual void Enemy_GetAnimLift();
+    virtual void Enemy_GetAnimLiftFall();
+    virtual void Enemy_GetAnimLiftImpactGround();
+    virtual void Enemy_GetAnimProjectOnGround();
+    virtual long Enemy_IsAnimStanceJumping();
+
+    virtual void Enemy_IsAnimStanceLyingDown();
+    virtual void Enemy_GetAnim_UnderImpactEffect();
+    virtual void Enemy_GetAnim_RecoverImpactEffect();
+    virtual void Enemy_GetAnimLyingOnGroundDeathWaiting();
+    virtual void Enemy_GetAnimEntryDefault();
+    virtual void Enemy_GetAnimEntry(long);
+    virtual void Enemy_HasOneAnimEntry();
+    virtual void Enemy_GetAnimFall();
+    virtual void Enemy_PlayAnimImpactShotOnGround();
+    virtual void Enemy_GetAnimMixShoot();
+    virtual void Enemy_GetAnimProtect();
+    virtual void Enemy_GetAnimProtectBroken();
+    virtual void Enemy_GetAnimBuffed();
+    virtual void Enemy_PlayAnimExitCombat();
+    virtual void Enemy_PlayAnimTransition();
+    virtual void Enemy_PlayAnimExitCombatWalkBack();
+    virtual void Enemy_PlayAnimAttack();
+    virtual void Enemy_PlayAnimAttackShoot();
+    virtual void Enemy_PlayAnimGunReload();
+    virtual void Enemy_PlayAnimGunAim();
+    virtual void Enemy_PlayAnimAttackSlash();
+    virtual void Enemy_PlayAnimCounterAttack();
+    virtual void Enemy_PlayAnimKick();
+    virtual void Enemy_PlayAnimDazed();
+    virtual void Enemy_PlayAnimFinishKillProject();
+    virtual void Enemy_PlayAnimWaitStunned();
+    virtual void Enemy_PlayAnimWaitFinishKill();
+    virtual void Enemy_GetAnimWait();
+    virtual void Enemy_PlayAnimWait();
+    virtual void Enemy_PlayAnimWaitTransToNoGuard();
+    virtual void Enemy_PlayAnimWaitFidget();
+    virtual void Enemy_PlayAnimAggroWait();
+    virtual void Enemy_PlayAnimDeath();
+    virtual void Enemy_GetAnimDodge(long);
+    virtual void Enemy_PlayAnimDodge();
+    virtual void Enemy_PlayAnimFall();
+    virtual void Enemy_GetAnimContextualFall(long);
+    virtual void Enemy_PlayAnimRoarOnLowHp();
+    virtual void Enemy_PlayAnimImpactChest_Katana();
+    virtual void Enemy_PlayAnimImpactStabed();
+    virtual void Enemy_PlayAnimImpactChest_Procedural();
+    virtual void Enemy_PlayAnimImpactChest();
+    virtual void Enemy_PlayAnimImpactHead();
+    virtual void Enemy_PlayAnimImpactLegs();
+    virtual void Enemy_PlayAnimImpact();
+    virtual void Enemy_PlayAnimImpactExit();
+    virtual void Enemy_PlayAnimGetAttackTicket();
+    virtual void Enemy_PlayAnimJumpBackFast();
+    virtual void Enemy_PlayAnimPreAttack();
+    virtual void Enemy_PlayAnimPostAttack();
+    virtual void Enemy_PlayAnimProtect();
+    virtual void Enemy_PlayAnimProtectBroken();
+    virtual void Enemy_PlayAnimShiftSide();
+    virtual void Enemy_PlayAnimTaunt();
+    virtual void Enemy_PlayAnimIdle();
+    virtual void Enemy_PlayAnimIdleMock();
+    virtual void Enemy_PlayAnimTalk();
+    virtual void Enemy_PlayAnimDestroyTruck();
+    virtual void Enemy_PlayAnimSitOnCase();
+    virtual void Enemy_PlayAnimSitOnChair();
+    virtual void Enemy_PlayAnimSitOnGround();
+    virtual void Enemy_PlayAnimGuard();
+    virtual void Enemy_PlayAnimGiveInstructions();
+    virtual void Enemy_PlayAnimGuardWall(long);
+    virtual void Enemy_PlayAnimRepair(long);
+    virtual void Enemy_PlayAnimSharpenKatana();
+    virtual void Enemy_PlayAnimHeavyDestroy();
+    virtual void Enemy_PlayAnimHeavyThrone();
+    virtual void Enemy_PlayAnimTraining(long);
+    virtual void Enemy_PlayAnimWaitBeforeHelp();
+    virtual void Enemy_PlayAnimHelp();
+    virtual void Enemy_PlayAnimNIHvsENH();
+    virtual void Enemy_PlayAnimENHvsNIH();
+    virtual void Enemy_PlayAnimTryToBreakDoor();
+    virtual void Enemy_PlayAnimEntry();
+    virtual void Enemy_PlayAnimTurnStepL();
+    virtual void Enemy_PlayAnimTurnStepR();
+    virtual void Enemy_PlayAnimTurn180();
+    virtual void Enemy_PlayAnimTurn90R();
+    virtual void Enemy_PlayAnimTurn90L();
+    virtual void Enemy_PlayAnimFightingBark();
+    virtual void Enemy_PlayAnimLiftDeathFall();
+    virtual void Enemy_GetAnimMove();
+    virtual void Enemy_GetAnimMoveSpeed();
+    virtual void Enemy_PlayAnimMove();
+    virtual void Enemy_PlayAnimWait_MoveRight();
+    virtual void Enemy_PlayAnimWait_MoveLeft();
+    virtual void Enemy_PlayAnimMoveBackFast();
+    virtual void Enemy_PlayAnimMoveBackFastOut();
+    virtual void Enemy_PlayAnimMoveBack_Parrying();
+    virtual void Enemy_PlayAnimStrongRun();
+    virtual void Enemy_PlayAnimShooTAndRun();
+    virtual void Enemy_PlayAnimCoverKneel();
+    virtual void Enemy_PlayAnimCoverKneelShoot();
+    virtual void Enemy_GetParryComponentFromAnim();
+    virtual void Enemy_OrderMove(long);
+    virtual void Enemy_UpdateFallDynamic(long, long, long, long, long, long);
+    virtual void Enemy_IsAlwaysLookingAtTarget();
+    virtual void Enemy_IsSmoothing_LookAt();
+    virtual void Enemy_IsSmoothing_HeadLookAt();
+    virtual void Enemy_IsSmoothing_TorsoLookAt();
+    virtual void Enemy_CanUpdateHeadLookAt();
+    virtual void Enemy_ComputeTorsoLookAtLimit(float);
+    virtual void Enemy_UpdateHeadLookAt();
+    virtual void Enemy_SetGunLookAt(long);
+    virtual void Enemy_UpdateGunLookAt();
+    virtual void Enemy_MoveToPosition(vector);
+    virtual void Enemy_ChangeStateSettings(long, long);
+    virtual void Enemy_OnExitState_Impact();
+    virtual void Enemy_OnExitState_Attack();
+    virtual void Enemy_GotoState_Attack();
+    virtual void Enemy_GotoState_Buff();
+    virtual void Enemy_GotoState_RestoreArmour();
+    virtual void Enemy_GotoState_Buffed();
+    virtual void Enemy_GotoState_ComboProject();
+    virtual void Enemy_GotoState_FinishKillSynchro();
+    virtual void Enemy_GotoState_Grab();
+    virtual void Enemy_GotoState_Death();
+    virtual void Enemy_GotoState_DeathLift();
+    virtual void Enemy_GotoState_DeathFall();
+    virtual void Enemy_GotoState_Dodge();
+    virtual void Enemy_GotoState_DodgeDash();
+    virtual void Enemy_GotoState_DodgeEnemy();
+    virtual void Enemy_GotoState_DodgeSlash();
+    virtual void Enemy_GotoState_DodgeBullet();
+    virtual void Enemy_GotoState_Enter();
+    virtual void Enemy_GotoState_GetUp();
+    virtual void Enemy_GotoState_Falling();
+    virtual void Enemy_GotoState_Idle();
+    virtual void Enemy_GotoState_Impact();
+    virtual void Enemy_GotoState_ImpactLift();
+    virtual void Enemy_GotoState_ImpactShockWave();
+    virtual void Enemy_GotoState_ImpactEarthquake();
+    virtual void Enemy_GotoState_Inactive();
+    virtual void Enemy_GotoState_InitDrones();
+    virtual void Enemy_GotoState_LastStanding();
+    virtual void Enemy_GotoState_Lift();
+    virtual void Enemy_GotoState_LyingOnGround();
+    virtual void Enemy_GotoState_Move();
+    virtual void Enemy_GotoState_MoveBackFast();
+    virtual void Enemy_GotoState_ProjectOnGround();
+    virtual void Enemy_GotoState_Bumped();
+    virtual void Enemy_GotoState_ImpactShotOnGround();
+    virtual void Enemy_GotoState_Protect();
+    virtual void Enemy_GotoState_ProtectBroken();
+    virtual void Enemy_GotoState_Wait();
+    virtual void Enemy_GotoState_Defense();
+    virtual void Enemy_GotoState_Vanish();
+    virtual void Enemy_GotoState_ShootAndRun();
+    virtual void Enemy_GotoState_Cover();
+    virtual void Enemy_GetClosestShootPointFromPlayer();
+    virtual void Enemy_GetClosestCoverPosition();
+    virtual void Enemy_CanGoStraigth(float);
+    virtual void Enemy_CanGoStraigthToPlayer();
+    virtual void Enemy_StartAction_Move();
+    virtual void Enemy_GoalUpdate();
+    virtual void Enemy_SetTargetInfo();
+    virtual void Enemy_SetToMoveInfo();
+    virtual void Enemy_SetMainInfo();
+    virtual void Enemy_SetRotationToTarget();
+    virtual void Enemy_SetRotationForProtect();
+    virtual void Enemy_SetRotationForAttack();
+    virtual void Enemy_SetRotationForStrongGuardBreaker();
+    virtual void Enemy_SetRotationForImpact();
+    virtual void Enemy_SetRotationForImpactFront();
+    virtual void Enemy_SetRotationForImpactBack();
+    virtual void Enemy_SetRotationForImpactLeft();
+    virtual void Enemy_SetRotationForImpactRight();
+    virtual void Enemy_SetNavigationState();
+    virtual void Enemy_SetMoveSight(vector);
+    virtual void Enemy_InformEnemyManagerToStartFighting(long);
+    virtual void Enemy_InformEnemyManagerToCloseArena();
+    virtual void Enemy_InformFightingInProgress();
+    virtual void Enemy_ShouldMoveInWait();
+    virtual void Enemy_ShouldMoveInAttack();
+    virtual void Enemy_ShouldRun(float);
+    virtual void Enemy_ShouldTakeCover();
+    virtual void Enemy_GetDodgeSlashType(long, long);
+    virtual void Enemy_ChooseDodgeDir(long, long, long);
+    virtual void Enemy_IsStateAllowProject();
+    virtual void Enemy_IsStateAllowParry();
+    virtual void Enemy_IsStateAllowReflexParry();
+    virtual void Enemy_IsStateAllowDodge();
+    virtual void Enemy_IsDodgeAvailable();
+    virtual void Enemy_IsParryAvailable();
+    virtual void Enemy_CanParryHiddenMove();
+    virtual void Enemy_CanDodge();
+    virtual void Enemy_CanParryBullet();
+    virtual void Enemy_CanParrySlash();
+    virtual void Enemy_CanDodgeBullet();
+    virtual void Enemy_ShouldDodgeBulletOnTakeDamage();
+    virtual void Enemy_ShouldDodgeCrosshair();
+    virtual void Enemy_ShouldDodgeBullet();
+    virtual void Enemy_ProcessDodgeOnSlashNotified();
+    virtual void Enemy_ProcessProtectOnSlashNotified();
+    virtual void Enemy_ShouldPlayGetAttackTicketAnim();
+    virtual void Enemy_ShouldPlayRoarAnim();
+    virtual void Enemy_ShouldShift();
+    virtual void Enemy_ShouldTaunt();
+    virtual void Enemy_ShouldReload();
+    virtual void Enemy_Reload();
+    virtual void Enemy_ShouldGoInDefenseAfterProtect();
+    virtual void Enemy_Dodge();
+    virtual void Enemy_DetectTargetToTurn();
+    virtual void Enemy_WeaponDrawOut();
+    virtual void Enemy_WeaponDrawIn();
+    virtual void Enemy_ProcessAnimSignal();
+    virtual void Enemy_AnimMixType_IsAvailable(long);
+    virtual void Enemy_UpdateBurstState();
+    virtual void Enemy_ProcessPlayerBehaviour();
+    virtual void Enemy_IsTutoSpoilerAllowed();
+    virtual void Enemy_ProcessTick();
+    virtual void Actor_NotifyFightEvent(S_FightEvent);
+    virtual void Enemy_NotifyFightEventUsingOSAction(object, long);
+    virtual void Enemy_NotifyOffscreenRelockSuccess();
+    virtual void Enemy_NotifyPlayerPowerAction(long);
+    virtual void Enemy_NotifyNearCliff();
+    virtual void Enemy_IsOutOfShootPointRange(vector);
+    virtual void Enemy_PlayVideo(SCR_tt_Trigger_);
+    virtual void Enemy_IsVideoStartFadeFinished();
+    virtual void Enemy_DeathVanishBegin();
+    virtual void Enemy_DeathVanishUpdate();
+    virtual void Enemy_DeathVanishEnd();
+    virtual void Enemy_HasShield();
+    virtual void Enemy_UseShield();
+    virtual void Enemy_CanProtect();
+    virtual long Enemy_IsAttacking();
+    virtual void Enemy_IsSlashing();
+    virtual void Enemy_IsInShiftMove();
+    virtual void Enemy_IsTaunting();
+    virtual void Enemy_IsBuffed();
+    virtual void Enemy_CanPlayBuff();
+    virtual void Enemy_IsIdle();
+    virtual void Enemy_IsInCyclingCollision();
+    virtual void Enemy_IsMyTargetCantTouchMe();
+    virtual void Enemy_IsFlyableDash();
+    virtual void Enemy_IsInCriticalState();
+    virtual void Enemy_IsInFKFromLift();
+    virtual void Enemy_IsInFKRangeForCurrentStance();
+    virtual void Enemy_IsFinishKillable();
+    virtual void Enemy_GetOpeningGaugeValue();
+    virtual void Enemy_GetWaitDurationAfterImpact();
+    virtual void Enemy_InitDefenseWaitDurationStart();
+    virtual void Enemy_SetBuffed(long, float);
+    virtual void Enemy_GetAttackGauge();
+    virtual void Enemy_SetAttackGauge(float);
+    virtual void Enemy_IsValidForReflexAttack();
+    virtual void Enemy_IsValidForAttack();
+    virtual void Enemy_IsEnemyInFrontOfMePreventMeToShoot();
+    virtual void Enemy_ChooseAttackPosition();
+    virtual void Enemy_ChooseStrongGuardBreaker();
+    virtual void Enemy_ChooseAttack();
+    virtual void Enemy_ActionCombo_UpdateBuildUp();
+    virtual void Enemy_ActionCombo_UpdateStrike();
+    virtual void Enemy_ActionCombo_IsCurrentAttackDodgeable();
+    virtual void Enemy_ShouldPlayPreAttackAnim();
+    virtual void Enemy_ShouldMoveBackFastAfterAttack();
+    virtual void Enemy_SetReflexAttack(long);
+    virtual void Enemy_ShouldAttackAgain();
+    virtual void Enemy_ShouldRotateWhenAttackAgain();
+    virtual void Enemy_ShouldAttackAfterProtect();
+    virtual void Enemy_ShouldAttackAfterDodgeBullet();
+    virtual void Enemy_ShouldAttackAfterDodgeSlash();
+    virtual void Enemy_CanCounterAttack();
+    virtual void Enemy_OrderAttack();
+    virtual void Enemy_OrderReflexAttack();
+    virtual void Enemy_CancelAttack();
+    virtual void Enemy_OrderDelayAttack();
+    virtual void Enemy_NeedToAttackNow();
+    virtual void Enemy_CanStartAttack(float);
+    virtual void Enemy_CanStartAttackSection(long);
+    virtual void Enemy_ShouldShootWhileMoving();
+    virtual void Enemy_ShouldStartBurst();
+    virtual void Enemy_StartBurst();
+    virtual void Enemy_UpdateBurst();
+    virtual void Enemy_CanLaunchGrenade();
+    virtual void Enemy_ShouldLaunchGrenade();
+    virtual void Enemy_WeaponGrenadeShoot();
+    virtual void Enemy_WeaponGunShoot();
+    virtual void Enemy_UpdateShootSequence();
+    virtual void Enemy_UpdateShootWhileMoving();
+    virtual void Enemy_InitRafale();
+    virtual void Enemy_IsRafaleDone();
+    virtual void Enemy_EndRafale();
+    virtual void Enemy_UpdateRafale();
+    virtual void Enemy_GetCurrentAttackBark();
+    virtual void Enemy_StartSlash();
+    virtual void Enemy_EndSlash();
+    virtual void Enemy_ChooseSlash();
+    virtual long Enemy_ShouldMakePauseBeforeSlash();
+    virtual void Enemy_InitPauseBeforeSlash();
+    virtual long Enemy_ShouldContinuePauseBeforeSlash();
+    virtual long Enemy_ShouldWaitForSpammingReason();
+    virtual long Enemy_ShouldMoveBackBeforeNextSlash();
+    virtual long Enemy_ShouldWaitBeforeNextSlash();
+    virtual void Enemy_ShouldTauntBeforeNextSlash();
+    virtual void Enemy_ShouldContinueToMove();
+    virtual void Enemy_UpdateMoveDuringSlash(float);
+    virtual void Enemy_UpdateMoveDuringBuildUp();
+    virtual void Enemy_UpdateMoveDuringAttack();
+    virtual void Enemy_UpdateMoveDuringStrongGuardBreaker();
+    virtual void Enemy_ProcessComboChange();
+    virtual void Enemy_ProcessCombo_StartElement(long);
+    virtual void Enemy_ProcessCombo_EndElement();
+    virtual void Enemy_ProcessCombo_StartSection(long);
+    virtual void Enemy_CanIgnoreSuperBlock();
+    virtual long Enemy_IsLastImpactCloseShootGun();
+    virtual void Enemy_IsLastDamageInForceImpactReactionWhileTurning();
+    virtual void Enemy_IsLastDamageInForceImpactReaction();
+    virtual void Enemy_ShouldImpactMixAnimOnly();
+    virtual void Enemy_ShouldBeLifted();
+    virtual void Enemy_NotifyDodge(long);
+    virtual void Enemy_NotifyInVolumeHole(object);
+    virtual void Enemy_Kill(long);
+    virtual void Enemy_IsParryMeleeSucceed();
+    virtual void Enemy_IsReflexParryMeleeSucceed(long, float, float, float, long);
+    virtual void Enemy_IsParryGunSucceed();
+    virtual void Enemy_IsParryDirInTheGoodDirectionOfImpact(long, long);
+    virtual void Enemy_ProcessArmourProtectFailed(long);
+    virtual void Enemy_ProcessArmourProtectSucceeded();
+    virtual void Enemy_CanArmourPartBeDestroyed(long);
+    virtual void Enemy_ShouldCounterAfterProtect();
+    virtual void Enemy_ProcessProtectOnTakeDamage(long);
+    virtual float Enemy_GetImpactEffectDuration();
+    virtual long Enemy_CanBeProjectedToStanceLying();
+    virtual long Enemy_CanBeProjectedToStanceKneeling();
+    virtual long Enemy_CanBeProjectedToStanceStanding();
+    virtual void Enemy_ProcessImpactEffect(long);
+    virtual void Enemy_ProcessImpactReaction();
+    virtual void Enemy_ProcessHiddenMoveReaction();
+    virtual float Enemy_GetImpactMixFactor();
+    virtual void Enemy_ProcessImpactMix();
+    virtual long Enemy_IgnoreTakeDamage();
+    virtual void Enemy_ProcessImpactLocation();
+    virtual long Enemy_ProcessFriendlyFireReaction();
+    virtual void Enemy_ProcessChainCount();
+    virtual long Enemy_ProcessDamageComboResult();
+    virtual void Enemy_Sfx_Reset();
+    virtual void Enemy_Sfx_GetImpactGameMat();
+    virtual void Enemy_Sfx_GetImpactSfxScale();
+    virtual void Enemy_Sfx_Hit(long&);
+    virtual void Enemy_Sfx_AttackBuildUp(long);
+    virtual void Enemy_Sfx_AttackJump(long);
+    virtual void Enemy_Sfx_StrongGuardBreakerBuildUp(long);
+    virtual void Enemy_Sfx_Landing(float);
+    virtual void Enemy_Sfx_FootStep(long);
+    virtual void Enemy_Sfx_InitializeWeaponTrail(object, object, vector, vector);
+    virtual void Enemy_Sfx_AttackHitGround(float);
+    virtual void Enemy_Sfx_AttackSlideGround(long, float);
+    virtual void Enemy_GetDeflectPosition();
+    virtual void Enemy_Sfx_Deflect();
+    virtual void Enemy_Sfx_SetBuffState(long, float);
+    virtual void Enemy_Sfx_Buffed();
+    virtual void Enemy_Sfx_BuffedStop();
+    virtual void Enemy_UpdateAnimWait();
+    long Enemy_IsMyTargetSeeMeFront();
+    long Enemy_IsMyTargetSeeMeVeryFront();
+    long Enemy_GetNbImpactDirInHistory(long, long);
+    void Enemy_UpdateLiftFallDyn(vector);
+    void Enemy_UpdateLifeHud();
+    long Enemy_ComputeAttackerQuadrant(object);
+    static void Enemy_BehaviourImpact_StaticInit();
+    static long Enemy_BehaviourImpact_Init(SCR*);
+    void Enemy_Sfx_MovingAttackSmoke_SetActivity(long);
+    void Enemy_PlaySound(long);
+
+    void Enemy_Sfx_Initialize();
+    void Enemy_Sfx_Shadow_UpdatePosAndDir();
+    void Enemy_Sfx_Shadow_UpdateMatOptimized();
+    void Enemy_Sfx_Shadow_UpdateMatFromHelper(long);
+    long Enemy_IsAttackDistanceOK();
+    long Enemy_IsMyTargetIsSlashing();
+    long Enemy_ShouldSlash();
+};
+
+// Enemy_ProcessFriendlyFireReaction__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_ProcessFriendlyFireReaction() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_ProcessDamageComboResult__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_ProcessDamageComboResult() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_ProcessChainCount__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ProcessChainCount() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
+        FLD(long, FLD(void*, this, 0x7c), 0x2e7c) += 1;
+        FLD(float, FLD(void*, this, 0x7c), 0x2e84) = 1.5f;
+    }
+}
+
+// Enemy_BehaviourImpact_Init__14RS2_Enemy_libsFP3SCR
+long RS2_Enemy_libs::Enemy_BehaviourImpact_Init(SCR* scr) {
+    return 0;
+}
+
+// Enemy_IgnoreTakeDamage__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_IgnoreTakeDamage() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x78), 0x0) == 0) {
+        return 1;
+    }
+    void* s = FLD(void*, this, 0x78);
+    if (FLD(long, s, 0x20) == 2 || FLD(long, s, 0x20) == 0x13 || FLD(long, s, 0x20) == 0x27 || FLD(long, s, 0x20) == 0x1a) {
+        return 1;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2e18) == 1) {
+        return 1;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2dac) != 0) {
+        if (FLD(long, s, 0x20) == 4 || FLD(long, s, 0x20) == 0x23) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Enemy_GetImpactMixFactor__14RS2_Enemy_libsFv
+float RS2_Enemy_libs::Enemy_GetImpactMixFactor() {
+    SCR2CPP_Context ctx(m_scr);
+    float f;
+    if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 3) {
+        f = MTH_FloatRand_C(0.5f, 0.7f);
+    } else {
+        f = MTH_FloatRand_C(0.3f, 0.5f);
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
+        f += 0.3f;
+    }
+
+    return f;
+}
+
+// Enemy_ProcessImpactMix__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ProcessImpactMix() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 3 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
+        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 3;
+    } else if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 4 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
+        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 4;
+
+    } else if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
+        RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70));
+        MTH_tt_Vector3 tmp;
+        OBJ_HorizonGet_C(MDF_OwnerGet_C(pc->PC_GetCamera()), &tmp);
+        float d = MTH_VecDotProduct_C(&tmp, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x7c) + 0xe4));
+        if (d > 0.0f) {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+        } else {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+        }
+    } else {
+        if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 0) {
+            long k = FLD(long, FLD(void*, this, 0x7c), 0x104);
+            if (k >= 5) {
+                if (k < 9) {
+                    if (k >= 7) {
+                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+                    } else {
+                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+                    }
+                }
+            } else {
+                if (k >= 3) {
+                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+                } else if (k >= 1) {
+                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+                }
+            }
+        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 1) {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 2) {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+        } else {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = MTH_IntRand_C(0, 2) + 1;
+        }
+    }
+    FLD(float, FLD(void*, this, 0x78), 0x9f0) = Enemy_GetImpactMixFactor();
+}
+
+// Enemy_Sfx_Reset__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_Reset() {
+    SCR2CPP_Context ctx(m_scr);
+    {
+        SCR2CPP_Context ctx2(m_scr);
+    }
+    Enemy_Sfx_MovingAttackSmoke_SetActivity(3);
+}
+
+// Enemy_GetNbImpactDirInHistory__14RS2_Enemy_libsFll
+long RS2_Enemy_libs::Enemy_GetNbImpactDirInHistory(long dir, long n) {
+    SCR2CPP_Context ctx(m_scr);
+    long count = 0;
+    if (n >= 5) {
+        n = 5;
+    }
+    for (long i = 0; i < n; i++) {
+        if (((long*)((char*)FLD(void*, this, 0x78) + 0x4ac))[i] == dir) {
+            count++;
+        }
+    }
+    return count;
+}
+
+// Enemy_BehaviourImpact_StaticInit__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_BehaviourImpact_StaticInit() {
+    FLD(unsigned long, lbl_1_bss_1F0, 0x2c) = 0x10000136;
+    FLD(unsigned long, lbl_1_bss_1F0, 0x28) = 0xa930001a;
+    FLD(void*, lbl_1_bss_1F0, 0x24) = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    FLD(void*, lbl_1_bss_1F0, 0x20) = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
+    FLD(unsigned long, lbl_1_bss_1F0, 0x1c) = 0x1d302300;
+    FLD(void*, lbl_1_bss_1F0, 0x18) = LOA_pt_KeySearchRealAddress(0x07300823, 0);
+    FLD(unsigned long, lbl_1_bss_1F0, 0x14) = 0x073001d0;
+    FLD(unsigned long, lbl_1_bss_1F0, 0x10) = 0x100004cd;
+    FLD(void*, lbl_1_bss_1F0, 0xc) = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    FLD(void*, lbl_1_bss_1F0, 0x8) = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    FLD(unsigned long, lbl_1_bss_1F0, 0x4) = 0x07300e08;
+    FLD(unsigned long, lbl_1_bss_1F0, 0x0) = 0x0830136f;
+}
+
+// Enemy_ProcessHiddenMoveReaction__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ProcessHiddenMoveReaction() {
+    SCR2CPP_Context ctx(m_scr);
+    void* mod;
+    long act = 0;
+    void* vars = FLD(void*, this, 0x7c);
+    switch (FLD(long, vars, 0xc4)) {
+    case 2:
+        act = 3;
+        break;
+    case 3:
+        act = 2;
+        break;
+    case 1:
+        act = 1;
+        break;
+    case 4:
+        act = 5;
+        break;
+    }
+    object o1;
+    o1.m_handle = m_obj;
+    object o2;
+    o2.m_handle = FLD(void*, vars, 0x98);
+    mod = OBJ_GetModifier(m_scr, o1, o2, lbl_1_bss_21C);
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0x10 && mod != 0) {
+        Enemy_PlaySound(0x23);
+    }
+    if (act != 0) {
+        if (Enemy_IsLastImpactCloseShootGun() != 0 || Enemy_IsAnimStanceJumping() != 0) {
+            act = 3;
+        }
+    }
+    Enemy_ProcessImpactEffect(act);
+    if (mod != 0) {
+        long hasHidden = FLD(long, FLD(void*, this, 0x78), 0x1f20) != 0;
+        long hid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController()))->PC_GetCurrentHiddenMoveID();
+        object me;
+        me.m_handle = SCR_ObjMe_C();
+        void* md = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_214, 0, 0));
+        ((RS2_StatManager_libs*)md)->StatManager_NotifyHiddenMove(me, hid, hasHidden);
+    }
+}
+
+// Enemy_ComputeAttackerQuadrant__14RS2_Enemy_libsF6object
+long RS2_Enemy_libs::Enemy_ComputeAttackerQuadrant(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle == 0) {
+        return 0;
+    }
+    long q = 0;
+    vector selfPos;
+    vector otherPos;
+    OBJ_PosGet_C(m_obj, &selfPos);
+    OBJ_PosGet_C((OBJ*)o.m_handle, &otherPos);
+    vector rel = otherPos - selfPos;
+    vector loc;
+    MTH_VecGlobalToLocal_C(m_obj, &rel, &loc);
+    vector n;
+    n = loc;
+    n.z = 0.0f;
+    if (MTH_VecNullEpsilon_C(&n) == 0) {
+        vector nn;
+        MTH_VecNormalize_C(&n, &nn);
+        n = nn;
+    }
+    if (n.y > 0.707000017f) {
+        if (n.x > 0.0f) {
+            q = 1;
+        } else {
+            q = 8;
+        }
+    } else if (n.y < -0.707000017f) {
+        if (n.x > 0.0f) {
+            q = 4;
+        } else {
+            q = 5;
+        }
+    } else {
+        if (n.x > 0.707000017f) {
+            if (n.y > 0.0f) {
+                q = 2;
+            } else {
+                q = 3;
+            }
+        } else if (n.x < -0.707000017f) {
+            if (n.y > 0.0f) {
+                q = 7;
+            } else {
+                q = 6;
+            }
+        }
+    }
+    return q;
+}
+
+// Enemy_UpdateLiftFallDyn__14RS2_Enemy_libsF6vector
+void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
+    unsigned long* lbl = (unsigned long*)lbl_1_bss_1F0;
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_VecNullEpsilon_C(&v) == 0) {
+        *(vector*)((char*)FLD(void*, this, 0x78) + 0x1f44) = v;
+    }
+    if (DYN_HasGroundReport_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34)) != 0) {
+        MDF* rep = DYN_ReportGetI_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34), 0, 2, 0xce);
+        if (rep != 0) {
+            OBJ* mdf = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
+            if (mdf != 0) {
+                if (SCR_IsModel_C((SCR*)mdf, lbl[5]) == 0) {
+                    FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
+                }
+                if (SCR_IsModel_C((SCR*)mdf, lbl[0]) != 0) {
+                    if (((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_DestroyWithLift() == 0) {
+                        FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
+                    }
+                } else if (SCR_IsModel_C((SCR*)mdf, lbl[7]) != 0) {
+                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_Fake_Destroy();
+                }
+            } else {
+                FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
+            }
+        }
+    } else if (DYN_HasWallReport_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34)) != 0) {
+        MDF* rep = DYN_ReportGetI_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34), 0, 1, 0xce);
+        if (rep != 0) {
+            OBJ* mdf = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
+            if (mdf != 0) {
+                if (SCR_IsModel_C((SCR*)mdf, lbl[0]) != 0) {
+                    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_DestroyWithLift();
+                } else if (SCR_IsModel_C((SCR*)mdf, lbl[7]) != 0) {
+                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_Fake_Destroy();
+                }
+            }
+        }
+    }
+}
+
+// Enemy_UpdateLifeHud__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
+    SCR2CPP_Context ctx(m_scr);
+    object lt = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13ea4)))->TgtMgr_GetLockTarget();
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2de0) != 0) {
+        if (lt.m_handle == (void*)SCR_ObjMe_C() || lt.m_handle == 0) {
+            goto update;
+        }
+        {
+            object a;
+            a.m_handle = m_obj;
+            if (OBJ_GetModifier(m_scr, a, lt, lbl_1_bss_200) != 0) {
+                goto skipupd;
+            }
+            object b;
+            b.m_handle = m_obj;
+            if (OBJ_GetModifier(m_scr, b, lt, lbl_1_bss_218) != 0) {
+                goto skipupd;
+            }
+        }
+update:
+        {
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_EnemyHitGiven();
+            if (FLD(long, FLD(void*, this, 0x78), 0x564) == 0) {
+                if (FLD(float, FLD(void*, this, 0x78), 0x8) < 0.25f * FLD(float, FLD(void*, this, 0x78), 0x4)) {
+                    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_EnemyAlertLife(1);
+                    FLD(long, FLD(void*, this, 0x78), 0x564) = 1;
+                }
+            }
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_UpdateEnemyLifeDisplay(FLD(float, FLD(void*, this, 0x78), 0x8) / FLD(float, FLD(void*, this, 0x78), 0x4), FLD(long, FLD(void*, this, 0x78), 0x1c));
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_UpdateEnemyArmorDisplay(FLD(long, FLD(void*, this, 0x78), 0x618), FLD(long, FLD(void*, this, 0x78), 0x614));
+        }
+skipupd:
+        ;
+    }
+}
+
+// Enemy_Sfx_Shadow_UpdatePosAndDir__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdatePosAndDir() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(void*, FLD(void*, this, 0x78), 0x854) != 0) {
+        OBJ* sh = (OBJ*)FLD(void*, FLD(void*, this, 0x78), 0xd8);
+        vector pos;
+        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x854), &pos);
+        FLD(float, FLD(void*, this, 0x78), 0x1e6c) = pos.y - FLD(float, FLD(void*, this, 0x78), 0x1e58);
+        pos.y = FLD(float, FLD(void*, this, 0x78), 0x1e58);
+        vector up(0.0f, 1.0f, 0.0f);
+        OBJ_BankingSet_C(sh, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x78) + 0x1e5c), (MTH_tt_Vector3*)&up);
+        OBJ_PosSet_C(sh, &pos);
+    }
+}
+
+// Enemy_Sfx_Shadow_UpdateMatOptimized__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdateMatOptimized() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, FLD(void*, this, 0x78), 0xe0);
+    MATANIM_SetFloat2_C(h, 0, 6, 0.5f, 0.5f);
+    MATANIM_SetFloat2_C(h, 0, 9, 0.5f, 0.5f);
+}
+
+// Enemy_ProcessImpactEffect__14RS2_Enemy_libsFl
+void RS2_Enemy_libs::Enemy_ProcessImpactEffect(long eff) {
+    SCR2CPP_Context ctx(m_scr);
+    if (eff == 0 || FLD(long, FLD(void*, this, 0x78), 0x628) != -1) {
+        FLD(long, FLD(void*, this, 0x78), 0x1f20) = 0;
+        Enemy_GotoState_Impact();
+        return;
+    }
+    if ((unsigned long)(eff - 3) <= 1) {
+        if (Enemy_CanBeProjectedToStanceLying() == 0) {
+            eff = 2;
+        }
+    }
+    if (eff == 2) {
+        if (Enemy_CanBeProjectedToStanceKneeling() == 0) {
+            eff = 0;
+        }
+    } else if (eff == 1) {
+        if (Enemy_CanBeProjectedToStanceStanding() == 0) {
+            eff = 0;
+        }
+    }
+    FLD(long, FLD(void*, this, 0x78), 0x1f20) = eff;
+    FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
+    if (FLD(long, FLD(void*, this, 0x78), 0x1f20) != 0) {
+        void* s = FLD(void*, this, 0x78);
+        void* vars = FLD(void*, this, 0x7c);
+        FLD(long, s, 0x1ea8) = FLD(long, vars, 0x98);
+        FLD(long, s, 0x1eac) = FLD(long, vars, 0x9c);
+        FLD(long, s, 0x1eb0) = FLD(long, vars, 0xa0);
+        FLD(long, s, 0x1eb4) = FLD(long, vars, 0xa4);
+        FLD(long, s, 0x1eb8) = FLD(long, vars, 0xa8);
+        FLD(long, s, 0x1ebc) = FLD(long, vars, 0xac);
+        FLD(long, s, 0x1ec0) = FLD(long, vars, 0xb0);
+        FLD(long, s, 0x1ec4) = FLD(long, vars, 0xb4);
+        FLD(long, s, 0x1ec8) = FLD(long, vars, 0xb8);
+        FLD(long, s, 0x1ecc) = FLD(long, vars, 0xbc);
+        FLD(long, s, 0x1ed0) = FLD(long, vars, 0xc0);
+        FLD(long, s, 0x1ed4) = FLD(long, vars, 0xc4);
+        FLD(float, s, 0x1ed8) = FLD(float, vars, 0xc8);
+        FLD(float, s, 0x1edc) = FLD(float, vars, 0xcc);
+        FLD(float, s, 0x1ee0) = FLD(float, vars, 0xd0);
+        FLD(float, s, 0x1ee4) = FLD(float, vars, 0xd4);
+        *(vector*)((char*)s + 0x1ee8) = *(vector*)((char*)vars + 0xd8);
+        *(vector*)((char*)s + 0x1ef4) = *(vector*)((char*)vars + 0xe4);
+        *(vector*)((char*)s + 0x1f00) = *(vector*)((char*)vars + 0xf0);
+        FLD(float, s, 0x1f0c) = FLD(float, vars, 0xfc);
+        FLD(long, s, 0x1f10) = FLD(long, vars, 0x100);
+        FLD(long, s, 0x1f14) = FLD(long, vars, 0x104);
+        FLD(long, s, 0x1f18) = FLD(long, vars, 0x108);
+        FLD(float, FLD(void*, this, 0x78), 0x1f1c) = Enemy_GetImpactEffectDuration();
+        FLD(long, FLD(void*, this, 0x7c), 0xB14C) = 0;
+        FLD(long, FLD(void*, this, 0x7c), 0xB150) = 0;
+    }
+    long st = FLD(long, FLD(void*, this, 0x78), 0x1f20);
+    if ((unsigned long)(st - 2) <= 3) {
+        Enemy_GotoState_ProjectOnGround();
+    } else {
+        if (st == 1) {
+            Enemy_GotoState_Impact();
+        } else {
+            FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
+            Enemy_GotoState_Impact();
+        }
+    }
+}
+
+// Enemy_Sfx_Initialize__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* o = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
+    if (o != 0) {
+        FLD(long, FLD(void*, this, 0x78), 0x848) = SKL_ObjGetByChannel_C((SKL*)o, 0x2c);
+        FLD(long, FLD(void*, this, 0x78), 0x84c) = SKL_ObjGetByChannel_C((SKL*)o, 0x2b);
+        FLD(long, FLD(void*, this, 0x78), 0x850) = SKL_ObjGetByChannel_C((SKL*)o, 0xf);
+        FLD(long, FLD(void*, this, 0x78), 0x858) = SKL_ObjGetByChannel_C((SKL*)o, 0x1d);
+        FLD(long, FLD(void*, this, 0x78), 0x854) = SKL_ObjGetByChannel_C((SKL*)o, 0x2);
+        FLD(long, FLD(void*, this, 0x78), 0x85c) = SKL_ObjGetByChannel_C((SKL*)o, 0x5);
+        FLD(long, FLD(void*, this, 0x78), 0x860) = SKL_ObjGetByChannel_C((SKL*)o, 0xa);
+        FLD(long, FLD(void*, this, 0x78), 0x864) = SKL_ObjGetByChannel_C((SKL*)o, 0x2d);
+    }
+    if (lbl_1_bss_220 != 0) {
+        object a;
+        a.m_handle = m_obj;
+        object c;
+        c.m_handle = lbl_1_bss_220;
+        object me;
+        me.m_handle = SCR_ObjMe_C();
+        object dup = Global_DuplicateInMyWorld(m_scr, a, c, me);
+        OBJ* mdf = OBJ_MDFGet_C((OBJ*)dup.m_handle, 3, 0);
+        if (mdf != 0) {
+            o = (OBJ*)MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
+        }
+        long x;
+        long y;
+        long z;
+        S_PawnComponent comp;
+        comp.w[0] = (long)dup.m_handle;
+        comp.w[1] = (long)dup.m_handle;
+        comp.w[2] = (long)o;
+        comp.w[3] = (long)this;
+        comp.w[4] = (long)this;
+        comp.w[5] = 4;
+        comp.w[6] = (long)this;
+        comp.w[7] = (long)this;
+        comp.w[8] = x;
+        comp.w[9] = y;
+        comp.w[10] = z;
+        ((RS2_Pawn_libs*)this)->Pawn_Component_Add(comp);
+    }
+}

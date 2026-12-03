@@ -17,6 +17,15 @@ python tools/fmatch.py check <file.cpp> [symbol...] # compile your file, diff ev
 python tools/fmatch.py check <file.cpp> <symbol> -q # only the score line
 python tools/fmatch.py find <text>                 # search function names
 python tools/fmatch.py vtable <ClassName>          # original vtable = the class's virtual functions, in order
+python tools/fmatch.py data <label>                # contents of a data label, e.g. the text of a string literal
+```
+
+String literals: when the asm loads `lbl_1_rodata_XXX` (or `lbl_1_data_XXX`) and passes it as a
+`char*`, run `python tools/fmatch.py data lbl_1_rodata_XXX` and write the exact string as a normal
+C string literal `"..."`. `check` compares the bytes, so the real text is required for 100%.
+Never use a placeholder string or an `extern` label for a literal.
+
+```
 ```
 
 `check` prints `[OK]` for a 100% byte match, otherwise a percentage plus a side-by-side diff:
@@ -35,6 +44,10 @@ pass `--cc` or `--flags`. If you think the compiler is wrong, say so in your rep
   Each class is a separate translation unit in the original: a function of class A must not
   be visible (defined) in class B's file, otherwise the compiler inlines it where the original
   made a real call.
+* **Temporary files**: other agents run at the same time. Put ALL scratch/backup/experiment files in
+  `build/tmp/<packet>/` (e.g. `build/tmp/P0042/`, create it with `mkdir -p`), never in a shared temp
+  or scratchpad directory and never with generic names elsewhere. Before overwriting your real
+  file from a backup, check the backup is yours.
 * Only create/edit files starting with your packet prefix. Never edit other files in `src/`,
   `include/`, `tools/`, `docs/` or `config/`.
 * Each file must be **self-contained**: `#include "ai2cpp/scr2cpp.h"` and then declare

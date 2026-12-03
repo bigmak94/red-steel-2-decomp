@@ -39,3 +39,4 @@ compile_commands.json
 /Red Steel 2*/
 *.rvz
 /compile_flags.txt
+/src/compile_flags.txt

@@ -82,6 +82,22 @@ def target_asm(sym, idx):
     return "\n".join(out)
 
 
+def cmd_data(label):
+    """Print the original contents of a data/rodata label (e.g. a string literal)."""
+    for d in MODULE_DIRS.values():
+        for asm in sorted((d / "asm").glob("*.s")):
+            if "_text" in asm.stem:
+                continue
+            txt = asm.read_text(encoding="utf-8", errors="replace")
+            for key in (f'.obj {label},', f'.obj "{label}",'):
+                i = txt.find(key)
+                if i >= 0:
+                    print(txt[i:txt.find(".endobj", i)].strip())
+                    return 0
+    print(f"no data label {label} found")
+    return 1
+
+
 def cmd_vtable(cls):
     """Print the original vtable of a class (virtual function order) and the demangled entries."""
     sym = f"__vt__{len(cls)}{cls}"
@@ -192,8 +208,6 @@ def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
         return False
     if [p for p in li["parts"] if "arg" not in p or not p["arg"].get("reloc")] !=        [p for p in ri["parts"] if "arg" not in p or not p["arg"].get("reloc")]:
         return False
-    if lr.get("addend", 0) != rr.get("addend", 0):
-        return False
     try:
         ln = lsyms[int(lr["target_symbol"])]["name"]
         rn = rsyms[int(rr["target_symbol"])]["name"]
@@ -202,8 +216,14 @@ def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
     lb, rb = ldata.get(ln), rdata.get(rn)
     if lb is None or rb is None:
         return False
+    la, ra = int(lr.get("addend", 0) or 0), int(rr.get("addend", 0) or 0)
+    lb, rb = lb[la:], rb[ra:]
+    if not lb:
+        return False
+    # The target symbol is one object (float, double, string...): our side must hold the same
+    # bytes at the referenced offset (our compiler may pool several literals in one symbol).
     n = min(len(lb), len(rb))
-    return n > 0 and lb[:n] == rb[:n] and (len(lb) == len(rb) or n in (4, 8))
+    return n >= 1 and lb[:n] == rb[:n]
 
 
 def defined_functions(obj_path):
@@ -241,6 +261,9 @@ def cmd_check(args):
         flags = flagsdb["common"] + flagsdb[mod]["flags"] + ["-i", os.environ.get("FMATCH_INCLUDE", str(ROOT / "include")), "-i", str(src.parent)]
         if args.flags:
             flags += args.flags.split()
+        if os.environ.get("FMATCH_EXTRA_FLAGS"):
+            ef = os.environ["FMATCH_EXTRA_FLAGS"]
+            flags += json.loads(ef) if ef.startswith("[") else ef.split()
         ok, msg = compile_src(src, cc, flags, obj)
         if not ok:
             print("COMPILE ERROR:\n" + msg)
@@ -295,7 +318,10 @@ def main():
     c.add_argument("-q", "--quiet", action="store_true")
     sub.add_parser("reindex")
     v = sub.add_parser("vtable"); v.add_argument("cls")
+    dd = sub.add_parser("data"); dd.add_argument("label")
     args = ap.parse_args()
+    if args.cmd == "data":
+        return cmd_data(args.label)
     if args.cmd == "vtable":
         return cmd_vtable(args.cls)
     if args.cmd == "reindex":
