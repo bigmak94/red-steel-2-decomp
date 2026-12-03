@@ -1143,7 +1143,7 @@ long RS2_Pawn_Player::TRACK_PawnPlayer_State_WaitForSetup(void* self, unsigned l
     return ((RS2_Pawn_Player*)self)->_PawnPlayer_State_WaitForSetup();
 }
 
-// NONMATCHING: 99% vtable pointer loaded into r4 instead of r12
+// NONMATCHING: 99.8% vtable pointer loaded into r4 instead of r12 (vptr at +4 of the native object, no dummy class fits)
 long RS2_Pawn_Player::_PawnPlayer_Main_DashedLift() {
     *(long*)((char*)m_initVars + 0x6f8) = 1;
     object locked = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetLockedTarget();
@@ -1247,7 +1247,7 @@ static const unsigned short lbl_1_rodata_73F4[] = { 0x2f, 0x53, 0x30, 0x2e, 0x37
 static const unsigned short lbl_1_rodata_7440[] = { 0x2f, 0x53, 0x30, 0x2e, 0x37, 0x2f, 0x0 };   // "/S0.7/"
 
 
-// NONMATCHING: 95% register allocation (pm pointer, m_initVars reloads) and cror float compare
+// NONMATCHING: 95.5% register allocation (pm pointer, m_initVars reloads) and cror float compare
 long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
     vector z(0.0f, 0.0f, 0.0f);
     DYN_SpeedSet_C((DYN*)IVL(0x490), (MTH_tt_Vector3*)&z);
@@ -1259,7 +1259,8 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         IVf(0x5b0) = 0.0f;
     }
     if (IVf(0x8e0) > 0.0f) {
-        IVf(0x8e0) = IVf(0x8e0) - TIME_GetDT_C();
+        float dt8 = TIME_GetDT_C();
+        IVf(0x8e0) = IVf(0x8e0) - dt8;
     }
     PawnPlr_UpdateSecto();
     PawnPlr_ProcessAnimSignal();

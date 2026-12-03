@@ -410,6 +410,7 @@ vector RS2_Pawn_libs::Actor_GetLookAtPos() {
     return Pawn_GetLookAtPos();
 }
 // NONMATCHING: 90% return slot copy form and local offsets differ (first branch matches, else branch stack order)
+inline vector PawnPosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 vector RS2_Pawn_libs::Pawn_GetPointingZoneCenter() {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
@@ -418,9 +419,7 @@ vector RS2_Pawn_libs::Pawn_GetPointingZoneCenter() {
         OBJ_PosGet_C(SKL_ObjGetByChannel_C(mdf, 2), &ret);
         return ret;
     }
-    vector p;
-    OBJ_PosGet_C(m_obj, &p);
-    vector q = p + *(vector*)((char*)m_vars + 0x20C);
+    vector q = PawnPosOfObj(m_obj) + *(vector*)((char*)m_vars + 0x20C);
     q.z += *(float*)((char*)m_vars + 0x208) + *(float*)((char*)m_vars + 0x290);
     ret.x = q.x; ret.y = q.y; ret.z = q.z;
     return ret;
@@ -430,18 +429,13 @@ vector RS2_Pawn_libs::Actor_GetPointingZoneCenter() {
     SCR2CPP_Context ctx(m_scr);
     return Pawn_GetPointingZoneCenter();
 }
-// NONMATCHING: 99% only stack slot offsets differ
 vector RS2_Pawn_libs::Pawn_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
     SKL* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
     if (mdf) {
-        vector p;
-        OBJ_PosGet_C(SKL_ObjGetByChannel_C(mdf, 0xF), &p);
-        return p + vector(0.0f, 0.0f, 0.8f);
+        return PawnPosOfObj(SKL_ObjGetByChannel_C(mdf, 0xF)) + vector(0.0f, 0.0f, 0.8f);
     }
-    vector p2;
-    OBJ_PosGet_C(m_obj, &p2);
-    vector q = p2 + *(vector*)((char*)m_vars + 0x20C);
+    vector q = PawnPosOfObj(m_obj) + *(vector*)((char*)m_vars + 0x20C);
     q.z += *(float*)((char*)m_vars + 0x208) + *(float*)((char*)m_vars + 0x290);
     return q + vector(0.0f, 0.0f, 0.8f);
 }

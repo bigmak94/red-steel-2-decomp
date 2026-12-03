@@ -63,7 +63,7 @@ struct RS2_FlickeringLight_vars {
 };
 
 // _RS2_FlickeringLight_Loop__19RS2_FlickeringLightFv
-// NONMATCHING: 96% register/stack allocation or instruction order differs
+// NONMATCHING: 98.7% colour-pack operand order differs (state 1 and 3 blends)
 #define FLV ((RS2_FlickeringLight_vars*)m_vars)
 long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
     if (FLV->flag != 0 && FLV->state == 0) {
@@ -72,6 +72,8 @@ long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
     if (FLV->state != 0 && FLV->lig != 0) {
         if (FLV->state == 1) {
             if (FLV->time >= FLV->dur) {
+                FLV->state = 2;
+            } else {
                 float t = FLV->time / FLV->dur;
                 long b1 = COLOR_GetBlue_C(FLV->colA);
                 long g1 = COLOR_GetGreen_C(FLV->colA);
@@ -85,7 +87,7 @@ long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
                 long nb = b1 + (long)(t * (float)db);
                 long ng = g1 + (long)(t * (float)dg);
                 long nr = r1 + (long)(t * (float)dr);
-                unsigned long col = (((unsigned long)nr) | ((unsigned long)ng << 8)) | ((unsigned long)nb << 16 | 0xff000000);
+                unsigned long col = ((unsigned long)nb << 16 | 0xff000000) | (((unsigned long)nr) | ((unsigned long)ng << 8));
                 if (FLV->amp > 0.0f) {
                     LIG_ColorSet_C((LIG*)FLV->lig, RS2_Flickering_NoisedColor(col));
                 } else {
@@ -94,8 +96,6 @@ long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
                 MDF_ControlRenderSet_C((MDF*)FLV->lig, 1);
                 float dt = TIME_GetDT_C();
                 FLV->time = FLV->time + dt;
-            } else {
-                FLV->state = 2;
             }
         } else if (FLV->state == 2) {
             float dt = TIME_GetDT_C();
@@ -130,7 +130,7 @@ long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
                 long nb = b1 + (long)(t * (float)db);
                 long ng = g1 + (long)(t * (float)dg);
                 long nr = r1 + (long)(t * (float)dr);
-                unsigned long col = (((unsigned long)nr) | ((unsigned long)ng << 8)) | ((unsigned long)nb << 16 | 0xff000000);
+                unsigned long col = ((unsigned long)nb << 16 | 0xff000000) | (((unsigned long)nr) | ((unsigned long)ng << 8));
                 if (FLV->amp > 0.0f) {
                     LIG_ColorSet_C((LIG*)FLV->lig, RS2_Flickering_NoisedColor(col));
                 } else {

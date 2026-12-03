@@ -1629,11 +1629,12 @@ public:
 };
 typedef void (*VFn_Native)(void*, long);
 // NONMATCHING: 99% vtable register (r12) for the native-object call
+struct NatVt62 { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(); virtual void f57(); virtual void f58(); virtual void f59(); virtual void f60(long); };
 void RS2_EnemyEnforcerHeavy_libs::Enemy_EndRafale() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x8a8) != 0) {
         void* o = SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + 0x8a8));
-        ((VFn_Native)(*(void***)((char*)o + 4))[0xf8 / 4])(o, 0x14);
+        ((NatVt62*)o)->f60(0x14);
         ((RS2_WeaponGatling_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + 0x8a8)))->Weapon_UpdateSfx(0, *(float*)((char*)m_initVars + 0xB1A8));
     }
     if (*(long*)((char*)m_initVars + 0xB1A4) == 0) {
@@ -1882,14 +1883,14 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_ShouldLaunchGrenade() {
     SCR2CPP_Context ctx(m_scr);
     return 0;
 }
-// NONMATCHING: 99% stack slot order of the diff vector
+// NONMATCHING: 99.8% stack slot order of the local vectors
 void RS2_EnemyEnforcerHeavy_libs::Enemy_ChooseCombo_Push() {
     SCR2CPP_Context ctx(m_scr);
     vector w;
     vector loc;
+    vector n;
     vector v2;
     vector v1;
-    vector n;
     OBJ_PosGet_C(m_obj, &v1);
     OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &v2);
     vector diff = v2 - v1;

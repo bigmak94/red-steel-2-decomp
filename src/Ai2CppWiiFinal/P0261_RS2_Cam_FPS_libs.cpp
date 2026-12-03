@@ -445,22 +445,21 @@ float RS2_Cam_FPS_libs::CamFPS_GetCurrentRotationReduction() {
 }
 
 
-// NONMATCHING: 99% final branch layout of the return-1 path differs
 long RS2_Cam_FPS_libs::CamFPS_IsPCLocked() {
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_vars + 0x620) != 0) {
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x620)))->PC_IsLocked() != 0) {
-            if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x620)))->PC_Debug_IsFlying() != 0) {
-                return 0;
-            }
-            if (*(void**)((char*)m_vars + 0x620) != 0) {
-                if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x620)))->PC_IsLocked() != 0) {
-                    return 1;
-                }
-            }
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)m_vars + 0x620))))->PC_IsLocked() != 0) {
+            if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)m_vars + 0x620))))->PC_Debug_IsFlying() == 0) goto SECOND;
         }
     }
     return 0;
+SECOND:
+    if (*(void**)((char*)m_vars + 0x620) != 0) {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)m_vars + 0x620))))->PC_IsLocked() != 0) goto ONE;
+    }
+    return 0;
+ONE:
+    return 1;
 }
 
 
@@ -590,7 +589,7 @@ void RS2_Cam_FPS_libs::CamFPS_PostApply() {
 }
 
 
-// NONMATCHING: 99% stack slot order of the temporary vectors differs
+// NONMATCHING: 99.3% stack slot order of the temporary vectors differs
 void RS2_Cam_FPS_libs::CamFPS_Reset() {
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x7f0) = vector(0.0f, 0.0f, 0.0f);

@@ -340,7 +340,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     }
     if (l == 0) {
         CFV_F(0x654) = f31;
-    } else if (f31 != 0.0f && f29 < f28) {
+    } else if (f31 != 0.0f && f29 >= f28) {
         if (CFV_F(0x654) != 0.0f) {
             object o38 = *(object*)&m_obj;
             object o3c = *(object*)&m_obj;
@@ -742,9 +742,10 @@ void RS2_Cam_FPS_libs::CamFPS_UpdateSynchro() {
     vector v64;
     MTH_VecNormalize_C(&v7c, &v64);
     v7c = v64;
+    vector vb;
     vector v4c(0.0f, 0.0f, 1.0f);
-    MTH_VecBlendRotate_C(&CFV_P(vector, 0xa88), &v7c, cursor, &v64);
-    OBJ_SightSet_C((OBJ*)pawn.m_handle, &v64, &v4c);
+    MTH_VecBlendRotate_C(&CFV_P(vector, 0xa88), &v7c, cursor, &vb);
+    OBJ_SightSet_C((OBJ*)pawn.m_handle, &vb, &v4c);
     OBJ* a; OBJ* b;
     SKL* mdf = (SKL*)OBJ_MDFGet_C((OBJ*)pawn.m_handle, 6, 0);
     a = SKL_ObjGetByChannel_C(mdf, 1);

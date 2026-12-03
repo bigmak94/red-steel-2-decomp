@@ -31,7 +31,7 @@ long VIS_GeoElementAdd_C(VIS* v, long a, long b);
 long VIS_GeoTriangleAdd_C(VIS* v, long a, long b, long c, long d);
 void VIS_GeoTriangleSetUV_C(VIS* v, long a, long b, long c, long d, long e);
 
-static const char sb[] = "JackalSupport\000\000\000JackalTroop\000Jack"
+static const char lbl_1_rodata_AE10[] = "JackalSupport\000\000\000JackalTroop\000Jack"
 "alHeavy\000JackalCommander\000JackalTa"
 "nk\000\000\000\000\000\000JackalBossPayne\000Enforcer"
 "Support\000EnforcerTroop\000\000\000Enforcer"
@@ -87,10 +87,10 @@ void Debug_Stop(SCR* scr, object o) {
     }
 }
 
-// NONMATCHING: 97% jump table and rodata relocation names, one case-4 mr vs addi
+// NONMATCHING: 99.6% jump table label name, one case-4 mr vs addi
 char* Debug_GetEnemyTypeName(SCR* scr, object o, long l) {
     long buf[12];
-    const char* b = sb;
+    const char* b = lbl_1_rodata_AE10;
     switch (l) {
     case 4: return (char*)(b + 0x0);
     case 5: return (char*)(b + 16);
@@ -195,17 +195,17 @@ void Debug_PrintDisplaySet(SCR* scr, object o, long v) {
     *(long*)_Debug_Lib_vars = v;
 }
 
-// NONMATCHING: 98% register allocation of the loop offset vs the global base
+// NONMATCHING: 98.4% register allocation of the loop offset vs the global base
 void Debug_Print_Update(SCR* scr, object o) {
     if (*(long*)_Debug_Lib_vars != 0) {
         long off = 0;
-        for (long i = 0; i < *(long*)((char*)_Debug_Lib_vars + 0x4c); i++) {
+        long i = 0;
+        for (; i < *(long*)((char*)_Debug_Lib_vars + 0x4c); i++, off += 4) {
             MTH_tt_Vector3 v;
             v.x = 0.1f;
             v.y = 0.1f * (float)i + 0.1f;
             v.z = 0.0f;
             STR_Display_W_C(SCR_string2wstring_C(*(char**)((char*)_Debug_Lib_vars + off + 4)), &v, 0.0f);
-            off += 4;
         }
     }
 }

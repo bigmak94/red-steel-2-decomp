@@ -387,7 +387,7 @@ void RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_SetSpawnObject(object o) {
     if (*(long*)((char*)m_initVars + 0x10c) > 0) DummyTuto_ResetPos();
 }
 
-// NONMATCHING: 99.7% vector temporaries stack slots differ
+// NONMATCHING: 99.8% vector temporaries stack slots differ
 void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     SCR2CPP_Context ctx(m_scr);
     *(object*)((char*)m_initVars + 0x118) = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjMe(), ObjMe());
@@ -398,13 +398,10 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)mod2))->DummyTuto_SetHiddenMoveId(*(long*)((char*)m_initVars + 0x20c));
     ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)mod1))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
     ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)mod2))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
-    vector v94 = SightOf(m_obj) * 2.0f;
-    vector pa = PosOf(m_obj) + v94;
-    vector v70 = HorOf(m_obj) * 2.0f;
-    vector t7c = pa + v70;
+    vector pa = PosOf(m_obj) + SightOf(m_obj) * 2.0f;
+    vector t7c = pa + HorOf(m_obj) * 2.0f;
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &t7c);
-    vector v4c = HorOf(m_obj) * 2.0f;
-    vector t58 = pa - v4c;
+    vector t58 = pa - HorOf(m_obj) * 2.0f;
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &t58);
 }
 
@@ -639,8 +636,8 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Kill() {
     }
     *(long*)((char*)m_initVars + 0x360) = 0;
     SCR_TrackStop_C(2);
-    long i = 0;
     long off = 0;
+    long i = off;
     if (OBJ_IsDuplicated_C(m_obj) != 0) goto AFTER;
     goto CHECK;
 BODY:

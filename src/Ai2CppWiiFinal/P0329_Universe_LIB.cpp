@@ -322,9 +322,9 @@ void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Raw Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
-    for (long k = 0, off = 0; k < UNIV_L(0xE8C0); k++, off += 4) UNIV_L(0x88C4 + off) = 0;
+    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { long hi = off + 0x10000; long ix = hi - 0x173C; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
     UNIV_L(0xE8C0) = 0;
-    for (long k = 0, off = 0; k < UNIV_L(0xE984); k++, off += 4) UNIV_L(0x9988 + off) = 0;
+    for (long off = 0, k = 0; k < UNIV_L(0xE984); k++, off += 4) { long ix = off + 0x9988; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
     UNIV_L(0xE984) = 0;
     UNIV_L(0x10) = 0;
     for (long k = 0, off = 0; k < 7; k++, off += 4) UNIV_L(0x14 + off) = 0;

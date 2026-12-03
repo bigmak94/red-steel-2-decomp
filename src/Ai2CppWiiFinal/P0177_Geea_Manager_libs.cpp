@@ -506,14 +506,15 @@ void Geea_Manager_libs::Geea_Manager_Functions_Ticket_FrameAttack(object o, long
     *(long*)((char*)m_initVars + 12 * idx + 0x2D8) = v;
 }
 
-// NONMATCHING: 98.4% register allocation of best/index/count differs
+// NONMATCHING: 98.6% register allocation of best/index/count differs
 void Geea_Manager_libs::Geea_Manager_Functions_Ticket_CallBackObject() {
     SCR2CPP_Context ctx(m_scr);
     if (*(float*)((char*)m_initVars + 0x2CC) > *(float*)((char*)m_initVars + 0x8D0)) {
         float best = -1.0f;
         long bi = -1;
+        long i = 0;
         long n = 0;
-        for (long i = 0; i < 0x80 && n < GIV(0x2C8); i++) {
+        for (i = 0; i < 0x80 && n < GIV(0x2C8); i++) {
             if (*(long*)((char*)m_initVars + 0x2D0 + 12 * i) != 0) {
                 long fl = *(long*)((char*)m_initVars + 0x2D8 + 12 * i);
                 n++;

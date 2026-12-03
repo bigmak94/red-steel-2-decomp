@@ -1685,7 +1685,6 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_GetAnimBuffed() {
     return 6;
 }
 
-// NONMATCHING: 96.6% jump-table block layout / merged case returns differ
 long RS2_EnemyEnforcerHeavy_libs::Enemy_GetAnimImpactFromType(long type) {
     SCR2CPP_Context ctx(m_scr);
     switch (type) {
@@ -1709,7 +1708,6 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_GetAnimImpactFromType(long type) {
         case 4:
             return 0x33;
         case 0x100:
-            return 0x34;
         case 8:
             return 0x34;
         case 1:
@@ -1739,10 +1737,10 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_GetAnimImpactFromType(long type) {
     case 28:
         return 0x16E;
     case 33:
-        if (*(long*)((char*)m_initVars + 0xB0) >= 4) {
-            return 0x2C;
+        if (*(long*)((char*)m_initVars + 0xB0) < 4) {
+            return 0x2B;
         }
-        return 0x2B;
+        return 0x2C;
     }
     return -1;
 }
@@ -1863,15 +1861,11 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_ShouldMoveInWait() {
     return 1;
 }
 
-// NONMATCHING: 99.5% stack slot order of the local vectors differs
+inline vector FKPosOf2(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 void RS2_EnemyEnforcerHeavy_libs::Enemy_ENH_RequestShakeForFootStep() {
     SCR2CPP_Context ctx(m_scr);
     SCR* ctrl = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + 0x598), 0, 0)))->PawnPlr_GetController();
-    vector p1;
-    OBJ_PosGet_C((OBJ*)*(void**)((char*)m_vars + 0x598), &p1);
-    vector p2;
-    OBJ_PosGet_C(m_obj, &p2);
-    vector d = p2 - p1;
+    vector d = FKPosOf2(m_obj) - FKPosOf2((OBJ*)*(void**)((char*)m_vars + 0x598));
     float len = MTH_VecNorm_C(&d);
     if (len < 20.0f) {
         float f = (1.0f - len / 20.0f) / 20.0f;
@@ -1908,7 +1902,7 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_Sfx_InitializeWeaponTrail(object a, obje
     }
 }
 
-// NONMATCHING: 93.7% m_initVars reloaded per use in original, compiler CSEs it; switch block layout
+// NONMATCHING: 96.1% m_initVars reloaded per use in original, compiler CSEs it (r29 vs r3 base)
 void RS2_EnemyEnforcerHeavy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
@@ -1933,10 +1927,15 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_ProcessTick() {
                     *(long*)((char*)m_vars + 0x8DC) = 8;
                     *(long*)((char*)m_initVars + 0xA0) = 0;
                     long q = RS2_Enemy_libs::Enemy_ComputeAttackerQuadrant(ObjFromHandle(*(long*)((char*)m_vars + 0x598)));
+                    *(long*)((char*)m_vars + 0x8E0) = 9;
                     switch (q) {
                     case 1:
                     case 8:
                         *(long*)((char*)m_vars + 0x8E0) = 9;
+                        break;
+                    case 4:
+                    case 5:
+                        *(long*)((char*)m_vars + 0x8E0) = 10;
                         break;
                     case 6:
                     case 7:
@@ -1945,10 +1944,6 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_ProcessTick() {
                     case 2:
                     case 3:
                         *(long*)((char*)m_vars + 0x8E0) = 12;
-                        break;
-                    case 4:
-                    case 5:
-                        *(long*)((char*)m_vars + 0x8E0) = 10;
                         break;
                     }
                 }

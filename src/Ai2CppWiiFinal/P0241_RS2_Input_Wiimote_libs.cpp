@@ -405,23 +405,18 @@ long RS2_Input_Wiimote_libs::Wiimote_SlashFunctions_Init(SCR*) { return 0; }
 void RS2_Input_Wiimote_libs::Wiimote_PointerFunctions_StaticInit() {}
 long RS2_Input_Wiimote_libs::Wiimote_PointerFunctions_Init(SCR*) { return 0; }
 
-// NONMATCHING: 78% original writes the IO accel result straight into the return slot; our named return copies it
+inline vector WM_AccelGet(long j, long k) { vector r; IO_JoystickAccelGet_C(j, k, (MTH_tt_Vector3*)&r); return r; }
 vector RS2_Input_Wiimote_libs::Wiimote_GetWiimoteAcceleration() {
     SCR2CPP_Context ctx(m_scr);
     if (InputBase_IsConnectedAndWorking() != 0 && *(long*)((char*)m_vars + 0x1C) == 2) {
-        vector v;
-        IO_JoystickAccelGet_C(*(long*)((char*)m_vars + 0x20), 0, (MTH_tt_Vector3*)&v);
-        return v;
+        return WM_AccelGet(*(long*)((char*)m_vars + 0x20), 0);
     }
     return vector(0.0f, 0.0f, 0.0f);
 }
-// NONMATCHING: 78% original writes the IO accel result straight into the return slot; our named return copies it
 vector RS2_Input_Wiimote_libs::Wiimote_GetNunchukAcceleration() {
     SCR2CPP_Context ctx(m_scr);
     if (InputBase_IsConnectedAndWorking() != 0 && *(long*)((char*)m_vars + 0x1C) == 2) {
-        vector v;
-        IO_JoystickAccelGet_C(*(long*)((char*)m_vars + 0x20), 1, (MTH_tt_Vector3*)&v);
-        return v;
+        return WM_AccelGet(*(long*)((char*)m_vars + 0x20), 1);
     }
     return vector(0.0f, 0.0f, 0.0f);
 }

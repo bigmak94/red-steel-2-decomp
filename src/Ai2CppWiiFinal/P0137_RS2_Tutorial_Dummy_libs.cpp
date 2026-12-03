@@ -522,7 +522,6 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_GetCurrentStanceType() {
     }
 }
 
-// NONMATCHING: 99.1% final bool result branch layout (cror/bne sense)
 long RS2_Tutorial_Dummy_libs::DummyTuto_IsFinishKillable() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x1a4) == 0) {
@@ -536,9 +535,9 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_IsFinishKillable() {
             default: range = 12.0f; break;
         }
         if (OBJ_Dist_C(m_obj, (OBJ*)lbl_1_bss_4B8) <= range) {
-            return 0;
+            return 1;
         }
-        return 1;
+        return 0;
     }
     return -1;
 }

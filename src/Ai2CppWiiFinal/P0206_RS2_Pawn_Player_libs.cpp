@@ -1544,7 +1544,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ReserveFinishKillArea() {
 }
 
 // PawnPlr_ActionFK__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 99.5% register choice for the FK offset sum
+// NONMATCHING: 99.7% register choice for the FK offset sum
 void RS2_Pawn_Player_libs::PawnPlr_ActionFK() {
     SCR2CPP_Context ctx(m_scr);
     void* o = OBJ_MDFGet_C((OBJ*)VP(m_initVars, 0x78c), 0, 0);
@@ -1563,17 +1563,19 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionFK() {
     long act;
     if (isModel) {
         long off = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCurrentHiddenMoveOffset();
-        act = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_GetFPSFinishKillActID() + off;
+        act = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_GetFPSFinishKillActID();
+        act += off;
     } else {
         long off = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCurrentHiddenMoveOffset();
-        act = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)o))->DummyTuto_GetFPSFinishKillActID() + off;
+        act = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)o))->DummyTuto_GetFPSFinishKillActID();
+        act += off;
     }
     ACT_ForceBlend_C((ACT*)VP(m_vars, 0x18), 0);
     Pawn_PlayAnim(act, 1, 1.0f);
 }
 
 // PawnPlr_StopFK__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 96.9% register choice and temp ordering in the enemy loop
+// NONMATCHING: 97.9% register choice and temp ordering in the enemy loop
 void RS2_Pawn_Player_libs::PawnPlr_StopFK() {
     SCR2CPP_Context ctx(m_scr);
     if (OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle(VP(m_initVars, 0x78c)), lbl_1_bss_71C) != 0) {
@@ -1592,9 +1594,10 @@ void RS2_Pawn_Player_libs::PawnPlr_StopFK() {
     for (long i = 0; i < cnt; i++) {
         object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
         if (e.m_handle != 0) {
-            DYN_UnColRemove_C((DYN*)VP(m_initVars, 0x760), (OBJ*)e.m_handle);
-            for (long j = 0; j < ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0)))->Pawn_GetNumImpactAreas(); j++) {
-                object ia = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0)))->Pawn_GetImpactAreaObject(j);
+            OBJ* eh = (OBJ*)e.m_handle;
+            DYN_UnColRemove_C((DYN*)VP(m_initVars, 0x760), eh);
+            for (long j = 0; j < ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(eh, 0, 0)))->Pawn_GetNumImpactAreas(); j++) {
+                object ia = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(eh, 0, 0)))->Pawn_GetImpactAreaObject(j);
                 if (ia.m_handle != 0) {
                     DYN_UnColRemove_C((DYN*)VP(m_initVars, 0x760), (OBJ*)ia.m_handle);
                 }

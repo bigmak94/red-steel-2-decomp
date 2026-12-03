@@ -253,7 +253,7 @@ SWEND:
         }
     }
     if (action != -1) {
-        if (PCV(0x1c + action * 4) != -1) {
+        if (*(long*)((char*)m_vars + action * 4 + 0x1c) != -1) {
             if (PCF(0x18) >= PCF(0x4)) {
                 if (PCC(0xe8)->PC_IsLockIngredient() != 0) {
                     return;
@@ -261,7 +261,7 @@ SWEND:
                 if (action == 0x11) {
                     PCC(0xe8)->PC_PowerChargeToFnFReset();
                 }
-                PCV(0x10) = PCV(0x1c + action * 4);
+                PCV(0x10) = *(long*)((char*)m_vars + action * 4 + 0x1c);
             }
         }
     }

@@ -314,36 +314,32 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumber(long k) {
     return 0;
 }
 
-// NONMATCHING: 94.7% per-case magazine sum; last add is scheduled before the context pop differently
+// NONMATCHING: 99.3% per-case magazine sum; residual scheduling differs
 long RS2_ShopManager_libs::RS2_ShopManager_GetAmmoNumber(long k) {
     SCR2CPP_Context ctx(m_scr);
     switch (k) {
     case 5: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetMagnumModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        long v = cur + nb;
+        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
         return v;
     }
     case 6: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetShotgunModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        long v = cur + nb;
+        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
         return v;
     }
     case 7: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        long v = cur + nb;
+        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
         return v;
     }
     case 8: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetWinchesterModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
-        long v = cur + nb;
+        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
         return v;
     }
     }
@@ -382,16 +378,15 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetRewardDescToInt(long a, long b) {
     return r;
 }
 
-// NONMATCHING: 91.9% string path should share the epilogue with the money path
+static char lbl_1_rodata_9C44[] = "";
 long RS2_ShopManager_libs::RS2_ShopManager_GetItemPriceNameToInt(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long p = RS2_ShopManager_GetItemPrice(a, b);
-    long r;
     if (p < 0) {
-        r = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C(""));
-    } else {
-        r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetMoneyName(p));
+        long rv = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C(lbl_1_rodata_9C44));
+        return rv;
     }
+    long r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetMoneyName(p));
     return r;
 }
 

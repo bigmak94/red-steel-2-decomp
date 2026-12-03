@@ -536,10 +536,10 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_ProcessDamageOnNpc() {
     long cnt = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
     for (long i = 0; i < cnt; i++) {
         object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
+        OBJ* eo = (OBJ*)e.m_handle;
         if (Weapon_Grenade_ShouldActorTakeDamage(e)) {
-            OBJ* ob = (OBJ*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0);
-            S_DamageContext c = *(S_DamageContext*)((char*)m_initVars + 0x24);
-            ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(c);
+            OBJ* ob = (OBJ*)OBJ_MDFGet_C(eo, 0, 0);
+            ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
         }
     }
 }
@@ -551,8 +551,7 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_ProcessDamageOnPlayer() {
     OBJ* p = (OBJ*)SCR_MainActorGet_C(0);
     if (Weapon_Grenade_ShouldPlayerTakeDamage(ObjFromHandle((long)p))) {
         OBJ* ob = (OBJ*)OBJ_MDFGet_C(p, 0, 0);
-        S_DamageContext c = *(S_DamageContext*)((char*)m_initVars + 0x24);
-        ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(c);
+        ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
     }
 }
 

@@ -134,7 +134,6 @@ void RS2_Elevator_libs::Elevator_FreeSwitch() {
 }
 
 // ---- Elevator_OpenDoor__17RS2_Elevator_libsFv ----
-// NONMATCHING: 99.9% branch layout of the state test (mover block vs per-floor block) differs
 void RS2_Elevator_libs::Elevator_OpenDoor() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x17a0) == 0) {
@@ -145,19 +144,18 @@ void RS2_Elevator_libs::Elevator_OpenDoor() {
                 ((RS2_DoorSimple_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x17ac)))->DoorSimple_Open();
             }
         }
-    }
-    char* p = (char*)m_initVars + (IVL(0x1790) << 2);
-    if (*(long*)(p + 0x17b4) != 0) {
-        if (*(long*)(p + 0x17c8) == 0) {
-            ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->Mover_PlayNormal();
-        } else {
-            ((RS2_DoorSimple_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->DoorSimple_Open();
+        char* p = (char*)m_initVars + (IVL(0x1790) << 2);
+        if (*(long*)(p + 0x17b4) != 0) {
+            if (*(long*)(p + 0x17c8) == 0) {
+                ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->Mover_PlayNormal();
+            } else {
+                ((RS2_DoorSimple_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->DoorSimple_Open();
+            }
         }
     }
 }
 
 // ---- Elevator_CloseDoor__17RS2_Elevator_libsFv ----
-// NONMATCHING: 99.9% branch layout of the state test (mover block vs per-floor block) differs
 void RS2_Elevator_libs::Elevator_CloseDoor() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x17a0) == 0) {
@@ -168,13 +166,13 @@ void RS2_Elevator_libs::Elevator_CloseDoor() {
                 ((RS2_DoorSimple_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x17ac)))->DoorSimple_Close();
             }
         }
-    }
-    char* p = (char*)m_initVars + (IVL(0x1790) << 2);
-    if (*(long*)(p + 0x17b4) != 0) {
-        if (*(long*)(p + 0x17c8) == 0) {
-            ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->Mover_PlayReverse();
-        } else {
-            ((RS2_DoorSimple_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->DoorSimple_Close();
+        char* p = (char*)m_initVars + (IVL(0x1790) << 2);
+        if (*(long*)(p + 0x17b4) != 0) {
+            if (*(long*)(p + 0x17c8) == 0) {
+                ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->Mover_PlayReverse();
+            } else {
+                ((RS2_DoorSimple_libs*)SCR_go_GetNativeObject((SCR*)*(long*)(p + 0x17b4)))->DoorSimple_Close();
+            }
         }
     }
 }
@@ -479,19 +477,19 @@ long RS2_Elevator_libs::Elevator_FirstInit(ViD_tt_Stock_& stk) {
             }
         }
     }
-    for (long k = 0; k < 5; k++) {
-        if (*(long*)((char*)m_initVars + (k << 2) + 0x8) == -1) {
+    for (long k = 0, off = 0; k < 5; k++, off += 4) {
+        if (*(long*)((char*)m_initVars + off + 0x8) == -1) {
             break;
         }
         IVL(0x1798) = IVL(0x1798) + 1;
-        if (*(long*)((char*)m_initVars + (k << 2) + 0x20) != 0) {
-            *(long*)((char*)m_initVars + (k << 2) + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + (k << 2) + 0x20), keys[2]);
-            if (*(long*)((char*)m_initVars + (k << 2) + 0x17b4) != 0) {
-                *(long*)((char*)m_initVars + (k << 2) + 0x17c8) = 0;
+        if (*(long*)((char*)m_initVars + off + 0x20) != 0) {
+            *(long*)((char*)m_initVars + off + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + off + 0x20), keys[2]);
+            if (*(long*)((char*)m_initVars + off + 0x17b4) != 0) {
+                *(long*)((char*)m_initVars + off + 0x17c8) = 0;
             } else {
-                *(long*)((char*)m_initVars + (k << 2) + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + (k << 2) + 0x20), keys[1]);
-                if (*(long*)((char*)m_initVars + (k << 2) + 0x17b4) != 0) {
-                    *(long*)((char*)m_initVars + (k << 2) + 0x17c8) = 1;
+                *(long*)((char*)m_initVars + off + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + off + 0x20), keys[1]);
+                if (*(long*)((char*)m_initVars + off + 0x17b4) != 0) {
+                    *(long*)((char*)m_initVars + off + 0x17c8) = 1;
                 } else {
                     Debug_Assert(m_scr, *(object*)&m_obj, IVL(0x17a8), str + 0x78);
                 }

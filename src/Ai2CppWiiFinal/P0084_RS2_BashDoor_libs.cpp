@@ -563,7 +563,7 @@ OF_END:
     ;
 }
 
-// NONMATCHING: 94% register caching of vars pointer and frame layout
+// NONMATCHING: 94.2% register caching of vars pointer; NaN-correct !(a >= b) form used for the second disjunct
 void RS2_BashDoor_libs::LoadingDoor_NotifyGoodHit() {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0x54) != 0) {
@@ -639,7 +639,7 @@ void RS2_BashDoor_libs::LoadingDoor_UpdateWaitDLU() {
     BDV_L(0xb4) = 0;
 }
 
-// NONMATCHING: 97% stack slot and register allocation of temporaries
+// NONMATCHING: 98.2% f31 lives in f1 not f31; vector stack slots of pos/hz/t50 differ
 void RS2_BashDoor_libs::LoadingDoor_NotifyWrongHit(long p) {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0x54) != 0 || p == 0) {
@@ -839,7 +839,6 @@ long RS2_BashDoor_libs::LibIngredient_IsManualSnapAllowed() {
     return 0;
 }
 
-// NONMATCHING: 92% placement of the fallback return block
 long RS2_BashDoor_libs::LibIngredient_GetSide() {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0xb0) == -1 && BDV_L(0xec) != 0) {
@@ -849,10 +848,12 @@ long RS2_BashDoor_libs::LibIngredient_GetSide() {
         case 2:
             return 1;
         default:
-            return -1;
+            goto GS_DEFAULT;
         }
     }
     return BDV_L(0xe8);
+GS_DEFAULT:
+    return -1;
 }
 
 // NONMATCHING: 91% return-slot construction differs (sret written directly in original)

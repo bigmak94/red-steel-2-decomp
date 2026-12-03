@@ -183,17 +183,19 @@ long RS2_Action_Synchro_libs::Action_bUpdate() {
 }
 
 // Action_GetNextState__23RS2_Action_Synchro_libsFv
-// NONMATCHING: 99.3% register choice for the m_vars reload (r31 reuse)
 long RS2_Action_Synchro_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
+    long old;
+    long nxt;
     Action_Reinit();
     if (SY_PC()->PC_GetSynchronizationType() == 2) {
         return 0x28;
     }
-    long idx = SY_V_L(0x10);
-    if (idx != -1) {
+    if (SY_V_L(0x10) != -1) {
+        old = SY_V_L(0x10);
         SY_V_L(0x10) = -1;
-        return *(long*)((char*)m_vars + 0x1c + idx * 4);
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
     return 0;
 }

@@ -753,11 +753,11 @@ void RS2_SwitchWMP_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 98.2% register allocation (stack temporaries hoisted differently by the original)
+// NONMATCHING: 98.3% register allocation (stack temporaries hoisted differently by the original)
 void RS2_SwitchWMP_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
     long i;
+    long off = 0;
     for (i = 0; i < 5; i++) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0xD98 + off))) {
             if (((IL(0xdd0) >> i) & 1) == 0 || arg != 0) {

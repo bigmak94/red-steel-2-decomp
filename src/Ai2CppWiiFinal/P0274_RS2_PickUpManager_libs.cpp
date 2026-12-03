@@ -252,13 +252,15 @@ long RS2_PickUpManager_libs::PickUpManager_SpawnPickUp(object a, object b, long 
             OBJ_RotationSetM44_C((OBJ*)b.m_handle, &mt);
             if (d.m_handle == 0) {
                 if (ob != 0) {
-                    OBJ_PosGet_C((OBJ*)a.m_handle, &p);
-                    ((RS2_PickUp_libs*)SCR_go_GetNativeObject((SCR*)ob))->PickUp_SetDropEffet(a, c, f, p.z, PU_IV_F(0xeb8));
+                    vector q;
+                    OBJ_PosGet_C((OBJ*)a.m_handle, &q);
+                    ((RS2_PickUp_libs*)SCR_go_GetNativeObject((SCR*)ob))->PickUp_SetDropEffet(a, c, f, q.z, PU_IV_F(0xeb8));
                 }
             } else {
                 if (ob != 0) {
-                    OBJ_PosGet_C((OBJ*)a.m_handle, &p);
-                    ((RS2_PickUp_libs*)SCR_go_GetNativeObject((SCR*)ob))->PickUp_SetDropEffet(a, c, f, p.z, PU_IV_F(0xeb8));
+                    vector q;
+                    OBJ_PosGet_C((OBJ*)a.m_handle, &q);
+                    ((RS2_PickUp_libs*)SCR_go_GetNativeObject((SCR*)ob))->PickUp_SetDropEffet(a, c, f, q.z, PU_IV_F(0xeb8));
                 }
             }
             return 1;

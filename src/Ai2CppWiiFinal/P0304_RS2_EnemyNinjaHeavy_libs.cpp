@@ -1423,10 +1423,12 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_CanUpdateHeadLookAt() {
 long RS2_EnemyNinjaHeavy_libs::Enemy_IsTutoSpoilerAllowed() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
+    long a;
+    long b;
     char* v = (char*)m_vars;
     if (*(long*)(v + 0x888) == 1) {
-        long a = 1;
-        long b = 1;
+        a = 1;
+        b = 1;
         long c;
         long s = *(long*)(v + 0x870);
         if (s != 0) {
@@ -1616,13 +1618,12 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_NjH_ProcessBreakableToDestroy() {
 }
 
 // Enemy_ShouldMoveInAttack__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 99.9% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (VRF(0x5c0) <= IVF(0x2f58)) {
-        return 1;
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 // Enemy_SetRotationForStrongGuardBreaker__24RS2_EnemyNinjaHeavy_libsFv
@@ -1974,11 +1975,14 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsRafaleDone() {
     }
     float d = TIME_Get_C() - VRF(0x2c30);
     if (d > 8.0f) {
-        return 1;
+        goto RET1;
     }
-    if (IVF(0xB1C8) > 3.0f) {
-        return 1;
+    if (!(IVF(0xB1C8) > 3.0f)) {
+        goto RET0;
     }
+RET1:
+    return 1;
+RET0:
     return 0;
 }
 
@@ -2043,9 +2047,10 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldImpactMixAnimOnly() {
 // NONMATCHING: 97.5% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_IsParryGunSucceed() {
     SCR2CPP_Context ctx(m_scr);
+    char* iv = (char*)m_initVars;
     long rnd = MTH_IntRand_C(0, 3);
-    long lim = IVL(0x2e70) + rnd;
-    if ((unsigned long)(IVL(0x104) - 3) <= 3) {
+    long lim = *(long*)(iv + 0x2e70) + rnd;
+    if ((unsigned long)(*(long*)(iv + 0x104) - 3) <= 3) {
         return 0;
     }
     if (VRL(0x870) == 0) {
@@ -2243,25 +2248,24 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
 // NONMATCHING: 95.0% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_NotifyDodge(long arg) {
     SCR2CPP_Context ctx(m_scr);
-    if (!(VRF(0x8) <= 0.0f)) {
-        if (Enemy_GetAnim() == 0x44 || Enemy_GetAnim() == 0x43 || Enemy_GetAnim() == 0x17) {
+    if (VRF(0x8) <= 0.0f) return;
+    if (Enemy_GetAnim() == 0x44 || Enemy_GetAnim() == 0x43 || Enemy_GetAnim() == 0x17) {
+        goto END;
+    }
+    if (VRL(0x8d4) != 0) {
+        goto END;
+    }
+    {
+        long s = VRL(0x20);
+        if (s == 0xd || s == 0xa || s == 0x8 || s == 0xe) {
             goto END;
         }
-        if (VRL(0x8d4) != 0) {
-            goto END;
-        }
-        {
-            long s = VRL(0x20);
-            if (s == 0xd || s == 0xa || s == 0x8 || s == 0xe) {
-                goto END;
-            }
-        }
-        if (arg != 2) {
-            goto END;
-        }
-        if (VRF(0x5c0) < 7.5f) {
-            Enemy_GotoState_DodgeDash();
-        }
+    }
+    if (arg != 2) {
+        goto END;
+    }
+    if (VRF(0x5c0) < 7.5f) {
+        Enemy_GotoState_DodgeDash();
     }
 END:
     ;
@@ -2423,11 +2427,11 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_InitiliazeSettings() {
     IVL(0x2e28) = -0x1;
     for (long i = 0; i < 0x2f; i++) {
         long o = i * 0xdc;
-        IVL(0x300c + o) = 1;
-        IVL(0x3094 + o) = 2;
-        IVL(0x3014 + o) = 2;
-        IVL(0x3028 + o) = 1;
-        IVL(0x3098 + o) = 1;
+        *(long*)((char*)m_initVars + o + 0x300c) = 1;
+        *(long*)((char*)m_initVars + o + 0x3094) = 2;
+        *(long*)((char*)m_initVars + o + 0x3014) = 2;
+        *(long*)((char*)m_initVars + o + 0x3028) = 1;
+        *(long*)((char*)m_initVars + o + 0x3098) = 1;
     }
     IVF(0x3030) = 8.0f;
     IVF(0x3034) = 9.0f;

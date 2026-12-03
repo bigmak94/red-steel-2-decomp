@@ -117,7 +117,7 @@ long RS2_SaveManager_libs::SaveManager_Public_Init(SCR*) {
     return 0;
 }
 
-// NONMATCHING: 96% indexed-load form (target uses lwzx with a computed index)
+// NONMATCHING: 99.2% register/add order of the indexed load (add+lwz vs addis+lwzx)
 long RS2_SaveManager_libs::SaveManager_GetSlotsCount() {
     SCR2CPP_Context ctx(m_scr);
     long off;
@@ -125,7 +125,8 @@ long RS2_SaveManager_libs::SaveManager_GetSlotsCount() {
     long i;
     n = 0;
     for (i = 0, off = 0; i < 3; i++, off += 0x2c) {
-        if (UNIVL(0x13874 + off) != 0) {
+        char* b = (char*)SCR_go_GetUniverseInit() + 0x13874;
+        if (*(long*)(b + off) != 0) {
             n++;
         }
     }
@@ -185,11 +186,12 @@ long RS2_SaveManager_libs::SaveManager_GetSlotSelected() {
     return r;
 }
 
-// NONMATCHING: 91% indexed-load form (target keeps the slot index in a register, lwzx)
+// NONMATCHING: 92.5% mulli/addis order of the indexed load (slot index kept in a register)
 long RS2_SaveManager_libs::SaveManager_SlotIsEmpty(long i) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)i <= 2) {
-        long r = UNIVL(0x13874 + i * 0x2c) == 0;
+        char* b = (char*)SCR_go_GetUniverseInit() + 0x13874;
+        long r = *(long*)(b + i * 0x2c) == 0;
         return r;
     }
     return 0;
@@ -392,7 +394,7 @@ void RS2_SaveManager_libs::ShowSaveErrors() {
     DBG_TraceEOL_C(m_scr, 0);
 }
 
-// NONMATCHING: 99% this/base register swap (r30/r31)
+// NONMATCHING: 98.8% this/base register swap (r30/r31)
 void RS2_SaveManager_libs::SaveManager_ReadUserInputfterError(long choice) {
     const char* base = sb77E0;
     SCR2CPP_Context ctx(m_scr);

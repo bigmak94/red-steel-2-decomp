@@ -320,10 +320,6 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestVisuals() {
                 }
             }
             switch (state) {
-            case 0:
-                SafePlaceMissionBoard_ChangeQuestStatusMat(i, 0);
-                SafePlaceMissionBoard_ChangeQuestPosterMat(i, 0);
-                break;
             case 1:
                 if (ghost != 0) {
                     SafePlaceMissionBoard_ChangeQuestPosterMat(i, 0);
@@ -332,6 +328,10 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestVisuals() {
                     SafePlaceMissionBoard_ChangeQuestPosterMat(i, 1);
                     SafePlaceMissionBoard_ChangeQuestStatusMat(i, 0);
                 }
+                break;
+            case 0:
+                SafePlaceMissionBoard_ChangeQuestStatusMat(i, 0);
+                SafePlaceMissionBoard_ChangeQuestPosterMat(i, 0);
                 break;
             case 2:
                 SafePlaceMissionBoard_ChangeQuestStatusMat(i, 1);
@@ -567,7 +567,7 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetMissionID_AT_Slot(
     if (b - 1 < 0) {
         return -1;
     }
-    long r = *(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + (b - 1) * 4 + 0xa8);
+    long r = *(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + 0xa8 + (b - 1) * 4);
     return r;
 }
 
@@ -632,8 +632,9 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetSoundBank() {
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetDefaultSnapColumn() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars + 0x370) = 7;
+    long i;
     long best = 7;
-    for (long i = 0; i < 40; i++) {
+    for (i = 0; i < 40; i++) {
         long st = SP_NATIVE_QM()->QuestManager_GetQuestState(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + i * 4 + 0xa8));
         long ty = SP_NATIVE_QM()->QuestManager_GetQuestType(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + i * 4 + 0xa8));
         if ((unsigned long)(st - 2) <= 2 && ty == 1) {

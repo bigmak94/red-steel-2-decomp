@@ -1341,7 +1341,7 @@ public:
     void EnemyManager_RemoveFromAttackPosition(object o);
 };
 
-// NONMATCHING: 95.2% stack layout: the by-value vector argument copy is placed differently
+// NONMATCHING: 99.1% stack layout: the by-value vector argument copy is placed differently
 long RS2_EnemyNinjaSupport::_EnemyNinjaSupport_State_Defense() {
     long r31 = 0;
     if (Enemy_IsPlayerDetected()) {
@@ -1355,7 +1355,7 @@ long RS2_EnemyNinjaSupport::_EnemyNinjaSupport_State_Defense() {
         vector neg(-sight.x, -sight.y, -sight.z);
         vector d(3.0f * neg.x, 3.0f * neg.y, 3.0f * neg.z);
         vector e(d.x + pos.x, d.y + pos.y, d.z + pos.z);
-        Enemy_CanGoStraigthToLocation(vector(e));
+        Enemy_CanGoStraigthToLocation(e);
     }
     Enemy_ResetAttack();
     Enemy_GoalUpdate();
@@ -1433,7 +1433,7 @@ E8C:
     return 2;
 }
 
-// NONMATCHING: 99.6% branch sense of the two float guards in the rafale loop
+// NONMATCHING: 99.7% branch sense of the first float guard in the rafale loop
 long RS2_EnemyNinjaSupport::_EnemyNinjaSupport_State_ShootAndRun() {
     long n;
     if (SCR_i_GetMetaLabel() != 3) {
@@ -1455,7 +1455,7 @@ F6C:
     SCR_SetMetaLabel(0);
     goto FDC;
 F78:
-    if (FLT(m_initVars, 0xB1D4) >= 0.5f) goto FA4;
+    if (!(FLT(m_initVars, 0xB1D4) >= 0.5f)) goto FA4;
     Enemy_UpdateShootWhileMoving();
 FA4:
     Enemy_SetRotationForAttack();

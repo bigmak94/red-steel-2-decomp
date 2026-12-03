@@ -123,7 +123,7 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySoundPriority(long 
         Geea_Manager_Functions_Sound_SafePlaySound(id, o, n);
     }
 }
-// NONMATCHING: 89.5% register allocation of loop variables and branch layout differ
+// NONMATCHING: 93.5% register allocation of loop variables (j/o swapped) and the lbl blob-first-string addi/mr
 long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(long id, object o, float prio, long n, sSound* arr, long count) {
     SCR2CPP_Context ctx(m_scr);
     for (long j = 0; j < count; j++) {
@@ -158,9 +158,7 @@ long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(lon
             return 1;
         }
     }
-    if (arr[0].id != -1 && !(arr[0].prio < prio)) {
-        return 0;
-    }
+    if (arr[0].id != -1 && !(arr[0].prio < prio)) goto RET0;
     sSound t;
     t.id = id;
     t.obj = (long)o.m_handle;
@@ -181,8 +179,9 @@ long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(lon
     }
     arr[found] = t;
     return 2;
+RET0:
+    return 0;
 }
-// NONMATCHING: 96.8% loop/pointer register assignment differs (idx and flag swapped) and lwzx form of arr[idx].id
 void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSoundPriority(object o, sSound* arr, long count) {
     SCR2CPP_Context ctx(m_scr);
     long flag = 0;
@@ -208,7 +207,7 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSoundPriority(objec
         arr[0].id = -1;
     } else {
         sSound* p = arr + idx;
-        Geea_Manager_Functions_Sound_SafeStopSound(p->id, ObjFromHandle(p->obj), p->n);
+        Geea_Manager_Functions_Sound_SafeStopSound(arr[idx].id, ObjFromHandle(arr[idx].obj), arr[idx].n);
     }
 }
 // NONMATCHING: 98.9% first debug string uses addi r5,r31,0 in the original, we emit mr

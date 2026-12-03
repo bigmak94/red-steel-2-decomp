@@ -276,19 +276,19 @@ void RS2_LoadingDoor_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     }
 }
 
-// NONMATCHING: 98.8% register allocation (count/offset/temp) differs
+// NONMATCHING: 98.9% register allocation (count/offset/temp) differs
 void RS2_LoadingDoor_libs::MSGLIB_RegisterMe() {
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
     long n = 0;
+    long i = 0;
     long off = 0;
-    for (long i = 0; i < 5; i++) {
+    for (; i < 5; i++, off += 12) {
         if (((Message_LIB*)this)->MSGLIB_IsValidID(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))) {
             ids[n].id = ((SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))->id;
             ids[n].id2 = ((SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))->id2;
             n++;
         }
-        off += 12;
     }
     if (n != 0) {
         OBJ* o = m_obj;

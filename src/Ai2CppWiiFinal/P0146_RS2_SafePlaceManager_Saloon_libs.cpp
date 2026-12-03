@@ -318,7 +318,7 @@ float RS2_SafePlaceManager_Saloon_libs::SafePlaceManager_Shop_GetOffsetForIngred
     return 1.4f;
 }
 
-// NONMATCHING: 98% one redundant reload of m_initVars->0x160 (original reads it twice after the store)
+// (the original re-reads m_initVars->0x160 for the store; a volatile read reproduces the reload)
 void RS2_SafePlaceManager_Saloon_libs::SafePlaceManager_Init3DParameters() {
     SCR2CPP_Context ctx(m_scr);
     if (SafePlaceManager_Shop_GetShopPhase() == 1) {
@@ -343,7 +343,7 @@ void RS2_SafePlaceManager_Saloon_libs::SafePlaceManager_Init3DParameters() {
         SafePlaceManager_Saloon_UpdateSnapPos();
         FLD(long, m_initVars, 0x84) = 1;
         if (FLD(long, m_initVars, 0x160) != 0) {
-            FLD(long, m_initVars, 0x8c) = FLD(long, m_initVars, 0x160);
+            FLD(long, m_initVars, 0x8c) = *(volatile long*)((char*)m_initVars + 0x160);
         }
     }
 }

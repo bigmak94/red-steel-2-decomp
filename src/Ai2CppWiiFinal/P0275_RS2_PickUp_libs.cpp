@@ -378,12 +378,10 @@ void RS2_PickUp_libs::PickUp_Slide() {
     }
 }
 
-// NONMATCHING: 99.7% register allocation of the k==6 loop counter and m_initVars base
 void RS2_PickUp_libs::PickUp_GiveToPlayer() {
     SCR2CPP_Context ctx(m_scr);
-    long spec = RS2_FLD(long, m_initVars, 0x10);
-    if (spec != 0) {
-        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GotPickUpSpec(spec);
+    if (RS2_FLD(long, m_initVars, 0x10) != 0) {
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GotPickUpSpec(RS2_FLD(long, m_initVars, 0x10));
     } else {
         ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9B4, 0, 0)))->RS2_AutoTracking_Notify_Pickup(RS2_FLD(long, m_initVars, 0x188), *(long*)m_vars, RS2_FLD(long, m_initVars, 0x14));
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_AddPickUp(RS2_FLD(long, m_initVars, 0x14), *(long*)m_vars);

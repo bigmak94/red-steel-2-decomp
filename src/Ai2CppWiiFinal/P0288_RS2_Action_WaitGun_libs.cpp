@@ -497,9 +497,10 @@ D34:
     return 1;
 }
 
-// NONMATCHING: 99.5% register choice for m_vars reload and idx (original reloads m_vars after the -1 store)
 long RS2_Action_WaitGun_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
+    long old;
+    long nxt;
     Action_Reinit();
     IV(0xec) = 0;
     PAWN()->PawnPlr_DeactivatePosingBreath();
@@ -509,11 +510,11 @@ long RS2_Action_WaitGun_libs::Action_GetNextState() {
         }
     }
     PAWN()->PawnPlr_GetGun();
-    long idx = VW(0x10);
-    if (idx != -1) {
+    if (VW(0x10) != -1) {
+        old = VW(0x10);
         VW(0x10) = -1;
-        long rv = *(long*)((char*)m_vars + idx * 4 + 0x1c);
-        return rv;
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
     return 6;
 }

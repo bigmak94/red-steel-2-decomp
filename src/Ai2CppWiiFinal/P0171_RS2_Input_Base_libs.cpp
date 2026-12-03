@@ -70,10 +70,8 @@ long RS2_Input_Base_libs::InputBase_GetControllerIndex() {
     SCR2CPP_Context ctx(m_scr);
     return IBV(long, 0x0);
 }
-// NONMATCHING: 80% original keeps the stock pointer in r4 (extra mr), expression form not found
 long RS2_Input_Base_libs::InputBase_FirstInit(ViD_tt_Stock_& stk) {
-    long a = *(long*)&stk;
-    SCR2CPP_Context ctx(*(SCR**)a);
+    SCR2CPP_Context ctx(m_scr);
     return 0;
 }
 void RS2_Input_Base_libs::InputBase_SetEngineIndex(long idx) {
@@ -228,7 +226,7 @@ void RS2_Input_Base_libs::InputBase_UpdatePointerValues(float) {
     IBV(float, 0x4) = IBV(float, 0xc);
     IBV(float, 0x8) = IBV(float, 0x10);
 }
-// NONMATCHING: 99% load order of p.x / vars[4] / p.y differs
+// NONMATCHING: 98.9% load order of p.x / vars[4] / p.y differs
 void RS2_Input_Base_libs::InputBase_AttractPointer(vector p) {
     SCR2CPP_Context ctx(m_scr);
     float px = p.x;

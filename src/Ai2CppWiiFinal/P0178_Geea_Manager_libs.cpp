@@ -218,11 +218,11 @@ long Geea_Manager_libs::Geea_Manager_Function_TNFS_SimultaneousFight() {
     return 0;
 }
 
-// NONMATCHING: 98.8% register order of the two loop counters differs
 void Geea_Manager_libs::Geea_Manager_Function_TNFS_CleanUpFight() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     long removed = 0;
-    for (long i = 0; i < IV->nbFights; i++) {
+    for (i = 0; i < IV->nbFights; i++) {
         if (IV->fights[i].f14 == IV->fights[i].f18) {
             if (IV->fights[i].f08 == IV->fights[i].f0C) {
                 removed++;
@@ -235,7 +235,7 @@ void Geea_Manager_libs::Geea_Manager_Function_TNFS_CleanUpFight() {
     IV->nbFights = IV->nbFights - removed;
 }
 
-// NONMATCHING: 99.4% local/temporary register allocation differs slightly
+// NONMATCHING: 99.5% local/temporary register allocation differs slightly
 long Geea_Manager_libs::Geea_Manager_Function_TNFS_SetTemplateInfos(long type, long priority, long nbTicket, float timeToWait, long firstIsLong, long bDetect, long shootDone, float randomWait, float drRandWait, float drWait) {
     SCR2CPP_Context ctx(m_scr);
     if (IV->flag == 0) return 0;
@@ -245,8 +245,8 @@ long Geea_Manager_libs::Geea_Manager_Function_TNFS_SetTemplateInfos(long type, l
     Geea_Manager_Function_TNFS_CleanUpFight();
     DBG_Assert_C(IV->nbFights < 4, "il n'y a pas assez de slot de combat dans le drone manager");
     sTickets nt;
-    long* z = nt.objs;
     long* zend = nt.objs + 32;
+    long* z = nt.objs;
     do {
         *z = 0;
         z++;
@@ -290,8 +290,7 @@ long Geea_Manager_libs::Geea_Manager_Function_TNFS_GetFight(object o) {
     if (IV->flag == 0) return 0;
     OBJ* x = (OBJ*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     long ty = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_GetType();
-    long i;
-    for (i = 0; i < IV->nbFights; i++) {
+    for (long i = 0; i < IV->nbFights; i++) {
         if (ty == IV->fights[i].f00) return i;
     }
     float drw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_DetectionRestartWait();
@@ -405,11 +404,10 @@ object Geea_Manager_libs::Geea_Manager_TNFS_Get_ObjectWantedToShoot(long idx, lo
     return *(object*)&IV->objNS[j];
 }
 
-// NONMATCHING: 99.5% one scheduling difference in the flagged branch
 void Geea_Manager_libs::Geea_Manager_TNFS_Set_ObjectWantedToShoot(long idx, long j, object o) {
     SCR2CPP_Context ctx(m_scr);
     if (IV->flag != 0) {
-        if (IV->nbFights > 0) IV->fights[idx].objs[j] = (long)o.m_handle;
+        if (IV->nbFights > 0) { long* p = &IV->fights[idx].objs[j]; *p = (long)o.m_handle; }
     } else {
         IV->objNS[j] = (long)o.m_handle;
     }
@@ -478,13 +476,12 @@ void Geea_Manager_libs::Geea_Manager_TNFS_REM_TimerToWaitShoot(long idx, float v
     }
 }
 
-// NONMATCHING: 99.8% one float operand order difference
 void Geea_Manager_libs::Geea_Manager_TNFS_ADD_TimerToWaitShoot(long idx, float v) {
     SCR2CPP_Context ctx(m_scr);
     if (IV->flag != 0) {
-        if (IV->nbFights > 0) IV->fights[idx].f10 = IV->fights[idx].f10 + v;
+        if (IV->nbFights > 0) IV->fights[idx].f10 += v;
     } else {
-        MV->timerNS = MV->timerNS + v;
+        MV->timerNS += v;
     }
 }
 
@@ -537,13 +534,13 @@ long Geea_Manager_libs::Geea_Manager_TNFS_Get_NbInitialTicket(long idx) {
     return 0;
 }
 
-// NONMATCHING: 98.8% state update branch layout differs
 void Geea_Manager_libs::Geea_Manager_TNFS_CheckTicketRefill() {
     SCR2CPP_Context ctx(m_scr);
     long c = IV->curFight;
-    if (IV->fights[c].f08 == IV->fights[c].f0C) {
+    sTickets* fc = &IV->fights[c];
+    if (fc->f08 == fc->f0C) {
         IV->state = 4;
-    } else if (IV->state == 1 && IV->fights[c].f08 == 1) {
+    } else if (IV->state == 1 && fc->f08 == 1) {
         IV->state = 3;
     } else if (IV->state == 1) {
         IV->state = 2;
@@ -551,13 +548,12 @@ void Geea_Manager_libs::Geea_Manager_TNFS_CheckTicketRefill() {
     Geea_Manager_TNFS_CheckChangeCurrentFight();
 }
 
-// NONMATCHING: 99.0% assert argument expression form differs (carry chain)
 void Geea_Manager_libs::Geea_Manager_TNFS_INC_NbTicket(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (IV->flag != 0) {
         IV->fights[idx].f08 = IV->fights[idx].f08 + 1;
-        DBG_Assert_C(IV->fights[idx].f0C >= IV->fights[idx].f08, "drone ticket : erreur - cr\351ation de ticket");
-        if (IV->curFight == idx) Geea_Manager_TNFS_CheckTicketRefill();
+        DBG_Assert_C(IV->fights[idx].f08 <= IV->fights[idx].f0C, "drone ticket : erreur - cr\351ation de ticket");
+        if (idx == IV->curFight) Geea_Manager_TNFS_CheckTicketRefill();
     } else {
         MV->nbNS = MV->nbNS + 1;
     }
@@ -616,14 +612,13 @@ void Geea_Manager_libs::Geea_Manager_Function_TNFS_CallBackObject(object o) {
     ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_AttackAllowed();
 }
 
-// NONMATCHING: 99.7% one instruction difference
 long Geea_Manager_libs::Geea_Manager_Function_TNFS_NbWantedToShoot(long idx) {
     SCR2CPP_Context ctx(m_scr);
     long m = 0x40;
     if (IV->flag != 0) m = 0x20;
     long d = Geea_Manager_TNFS_Get_TailWantedToShoot(idx) - Geea_Manager_TNFS_Get_HeadWantedToShoot(idx);
     if (d < 0) {
-        long rv = d + m;
+        long rv = m + d;
         return rv;
     }
     long rv2 = d;
@@ -683,7 +678,6 @@ void Geea_Manager_libs::Geea_Manager_Function_TNFS_Delayed_AllowToShoot() {
     }
 }
 
-// NONMATCHING: 95.3% temporary object copy layout / register allocation differs
 long Geea_Manager_libs::Geea_Manager_Function_TNFS_WantToShoot(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle == 0) {
@@ -693,9 +687,7 @@ long Geea_Manager_libs::Geea_Manager_Function_TNFS_WantToShoot(object o) {
     }
     object t1 = o;
     long f = Geea_Manager_Function_TNFS_GetFight(t1);
-    object t2 = o;
-    long tail = Geea_Manager_TNFS_Get_TailWantedToShoot(f);
-    Geea_Manager_TNFS_Set_ObjectWantedToShoot(f, tail, t2);
+    Geea_Manager_TNFS_Set_ObjectWantedToShoot(f, Geea_Manager_TNFS_Get_TailWantedToShoot(f), o);
     Geea_Manager_TNFS_Set_TailWantedToShoot(f, Geea_Manager_Function_TNFS_CheckLoop(Geea_Manager_TNFS_Get_TailWantedToShoot(f) + 1));
     if (Geea_Manager_TNFS_Get_NbTicket(f) > 0) {
         Geea_Manager_Function_TNFS_AllowToShoot(f);
@@ -721,7 +713,7 @@ void Geea_Manager_libs::Geea_Manager_Function_TNFS_ShootIsDone(object o) {
     }
 }
 
-// NONMATCHING: 98.2% stack slot order of the object temporaries differs
+// NONMATCHING: 99.8% stack slot order of the object temporaries differs
 long Geea_Manager_libs::Geea_Manager_Function_TNFS_CancelShoot(object o) {
     SCR2CPP_Context ctx(m_scr);
     long f = Geea_Manager_Function_TNFS_GetFight(o);

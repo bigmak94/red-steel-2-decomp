@@ -265,11 +265,11 @@ public:
 };
 
 
-// NONMATCHING: 93% last float-constant load and sum/max register assignment differ by one instruction
+// NONMATCHING: 93.6% last float-constant load (0.0f for sum) and sum/max register assignment differ
 // Wiimote_GetWMPAverageSpeed__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
     SCR2CPP_Context ctx(m_scr);
-    float sum = 0.0f;
+    float sum;
     float maxLen = 0.0f;
     long best = 0;
     for (long i = 0; i < 12; i++) {
@@ -291,6 +291,7 @@ float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
         float yy = y * y;
         maxLen = MTH_FloatSqrt_C(yy + x * x);
     }
+    sum = 0.0f;
     sum = sum + maxLen;
     while (j < 12) {
         float x = *(float*)((char*)m_initVars + j * 12 + 0xb90);

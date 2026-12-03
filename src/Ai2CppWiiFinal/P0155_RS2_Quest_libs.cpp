@@ -201,11 +201,12 @@ void RS2_Quest_libs::Quest_UnlockSpecialChallenge() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 92.7% register allocation of loop vars and msg slot differs; pre-upcast null check handled via Message_LIB cast
+// NONMATCHING: 92.8% register allocation of loop vars and msg slot differs; pre-upcast null check handled via Message_LIB cast
 void RS2_Quest_libs::Quest_RemoveChallengeMsgID() {
     SCR2CPP_Context ctx(m_scr);
+    int i = 0;
     long off = 0;
-    for (int i = 0; i < 5; i++) {
+    for (; i < 5; i++) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0xad0 + off))) {
             *(long*)((char*)m_initVars + 0xad8 + off) = 3;
             S_Message msg = *(S_Message*)((char*)m_initVars + 0xad0 + off);

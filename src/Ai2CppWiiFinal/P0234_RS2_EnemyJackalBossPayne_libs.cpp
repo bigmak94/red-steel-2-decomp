@@ -2088,7 +2088,7 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ChooseDodgeDir(long a, long b, long c)
     return 0;
 }
 
-// NONMATCHING: 90.5% boolean/ternary codegen for the dodge parameters
+// NONMATCHING: 99.6% switch block layout for the dodge parameters
 long RS2_EnemyJackalBossPayne_libs::Enemy_GetDodgeSlashType(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long r31 = 0;
@@ -2096,14 +2096,21 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_GetDodgeSlashType(long a, long b) {
     long p5;
     MTH_IntRand_C(0, 100);
     if (*(long*)((char*)m_initVars + 0x100) == 8 || *(long*)((char*)m_initVars + 0x100) == 1) {
-        if (a == 1 || a == 2) {
+        switch (a) {
+        case 1:
             p4 = 3;
             p5 = 6;
-        } else {
+            break;
+        case 2:
+            p4 = 3;
+            p5 = 6;
+            break;
+        default: {
             r31 = 3;
             long v = *(long*)((char*)m_vars + 0x468);
             p4 = 1 + (v != 2);
             p5 = 1 + (p4 == 1);
+        }
         }
     } else {
         r31 = 6;

@@ -175,14 +175,12 @@ long RS2_DamagingVolume_libs::DV_IsInsideArea(object o) {
     return r;
 }
 
-// NONMATCHING: 89.3% MainActor temp stored before the old-state load is scheduled differently
 // DV_CheckPlayerInZone__23RS2_DamagingVolume_libsFv
 void RS2_DamagingVolume_libs::DV_CheckPlayerInZone() {
     SCR2CPP_Context ctx(m_scr);
     long actor = (long)SCR_MainActorGet_C(0);
-    long old = DVV(long, 0x48);
-    if (old != DV_IsInsideArea(ObjFromHandle(actor))) {
-        DVV(long, 0x48) = (old == 0);
+    if (DVV(long, 0x48) != DV_IsInsideArea(ObjFromHandle(actor))) {
+        DVV(long, 0x48) = (DVV(long, 0x48) == 0);
         if (DVV(long, 0x48) != 0) {
             DV_OnPlayerEnterZone(ObjFromHandle(actor));
         } else {
@@ -251,7 +249,7 @@ void RS2_DamagingVolume_libs::DV_DealDamage(long a, MDF* m) {
     ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB()->Actor_TakeDamage(s);
 }
 
-// NONMATCHING: 95.7% stack frame size / array placement differs (target frame 0x130)
+// NONMATCHING: 99.8% loop counter register (r21/r22) differs
 // DV_CheckCollisions__23RS2_DamagingVolume_libsFv
 void RS2_DamagingVolume_libs::DV_CheckCollisions() {
     unsigned long* K = (unsigned long*)&lbl_1_bss_640;
@@ -285,12 +283,12 @@ void RS2_DamagingVolume_libs::DV_CheckCollisions() {
             DV_DealDamage(i, (MDF*)OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj),
                                                    ObjFromHandle((long)SCR_MainActorGet_C(0)), K[2]));
         }
-        if ((*(long*)(e + 8) & 2) != 0) {
+        if ((*(long*)((char*)m_vars + i * 4 + 8) & 2) != 0) {
             for (long k = 0; k < nD; k++) {
                 DV_DealDamage(i, (MDF*)D[k]);
             }
         }
-        if ((*(long*)(e + 8) & 4) != 0) {
+        if ((*(long*)((char*)m_vars + i * 4 + 8) & 4) != 0) {
             for (long k = 0; k < nE; k++) {
                 DV_DealDamage(i, (MDF*)E[k]);
             }

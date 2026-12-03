@@ -332,7 +332,10 @@ long RS2_Action_Ingredient_Gun_libs::Action_bUpdate() {
     long isAuto;
     long r30;
     if (!(VL(0x10) == 0x1b || VL(0x10) == 3 || VL(0x10) == -1 || !(VF(0x18) >= VF(0)))) goto BU_FAIL;
-    if (VP(0xf8) == 0) goto BU_FAIL;
+    if (VP(0xf8) != 0) goto BU_F8OK;
+BU_FAIL:
+    return 0;
+BU_F8OK:
     rate = GUNOF(0xe4)->Weapon_GetRateOfFire();
     isAuto = GUNOF(0xe4)->Weapon_IsAuto();
     r30 = ((RS2_Weapon_vt*)GUNOF(0xe4))->f57();
@@ -344,10 +347,14 @@ long RS2_Action_Ingredient_Gun_libs::Action_bUpdate() {
     if (VL(0x144) != 0) {
         if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)VP(0xe4)))->Pawn_IsAnimFinished() != 0) VL(0x144) = 0;
     }
-    if (PAWN(0xe4)->PawnPlr_IsShootFinished() != 0) return 0;
+    if (PAWN(0xe4)->PawnPlr_IsShootFinished() != 0) goto BU_FAIL2;
     if (VL(0x140) != 0) {
-        if (VF(0x18) > 0.3f) return 0;
+        if (VF(0x18) > 0.3f) goto BU_FAIL2;
     }
+    goto BU_CONT2;
+BU_FAIL2:
+    return 0;
+BU_CONT2:
     if (PCOF(0xe8)->PC_IsSynchroFinished() != 0) {
         if (VL(0x128) != 0) VL(0x128) = 0;
     }
@@ -358,8 +365,6 @@ long RS2_Action_Ingredient_Gun_libs::Action_bUpdate() {
         }
     }
     return 1;
-BU_FAIL:
-    return 0;
 }
 
 // Action_Reinit__30RS2_Action_Ingredient_Gun_libsFv

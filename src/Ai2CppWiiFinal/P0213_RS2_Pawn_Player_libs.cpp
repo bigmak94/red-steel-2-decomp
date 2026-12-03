@@ -1104,8 +1104,12 @@ static const char lbl_1_rodata_7148[] =
     "\077\000\000\000PawnPlr_CB_AddMixes\000"
     "PawnPlr_SetupWeaponMsk\000";
 
+inline SCR_tt_Signal_ MakeSetupSig(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&)) {
+    SCR_tt_Signal_ r;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&r, scr, name, fn);
+    return r;
+}
 // ---- PawnPlr_FirstInit ----
-// NONMATCHING: 99% sig-arg copy stack slots swapped (0x48/0x9c)
 long RS2_Pawn_Player_libs::PawnPlr_FirstInit(ViD_tt_Stock_& stk) {
     const char* sb = lbl_1_rodata_7148;
     SCR2CPP_Context ctx(m_scr);
@@ -1207,9 +1211,7 @@ long RS2_Pawn_Player_libs::PawnPlr_FirstInit(ViD_tt_Stock_& stk) {
     }
     RS2_LoadingManager_libs* lm = (RS2_LoadingManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e88));
     lm->RS2_LoadingManager_RegisterWeaponMasks(IVL(0x808) | MVL(0x388));
-    SCR_tt_Signal_ sigSetup;
-    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sigSetup, m_scr, (char*)sb + 0x1e0, &RS2_Pawn_Player_libs::TRIGGER_PawnPlr_SetupWeaponMsk);
-    SCR_tt_Signal_ sigArg = sigSetup;
+    SCR_tt_Signal_ sigArg = MakeSetupSig(m_scr, (char*)sb + 0x1e0, &RS2_Pawn_Player_libs::TRIGGER_PawnPlr_SetupWeaponMsk);
     ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e88)))->RS2_LoadingManager_RegisterMasksSetup(sigArg, 3);
     return 0;
 }

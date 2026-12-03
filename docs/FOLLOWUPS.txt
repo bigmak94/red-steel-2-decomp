@@ -21,3 +21,8 @@ FIXER: P0118 weapon file (75%/80%) may call Weapon_Play_Sound where the slot is 
 P0367 GEEA_Mover_libs: GEEA_Mover_PlayHit not attempted; Actor_SetHealth 56%, GetBorderDistAbs 59%
 FIXER: one-branch (bne/beq) misses after fcmpo+cror: apply the goto-polarity table (P0376 _Mover_Light_Loop, P0395 Action_NotifyNewAction, P0357 etc.)
 P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-70% (StartSection, InitRafale, AttachWeapons, StartElement, NotifyDodge)
+- Linking: P0425 declares lbl_1_bss_1090 static (written by SlashFunctions_StaticInit, read by StabDetection);
+  check whether another TU references it before making it a global.
+- P0425 InputManager_SlashDetection reads an uninitialised stack float at 0x98(r1) (kept as uninit local).
+- P0157 InventoryManager FirstInit calls Actor_GetValidKey (slot 0xc) but the original calls
+  Actor_UpdateDataFromLastCheckpoint (slot 0x18): fix the call (score flat, but correctness).

@@ -311,12 +311,13 @@ void RS2_LoadingDoor_libs::LoadingDoor_StopSound(long a, long b) {
     }
 }
 
-// NONMATCHING: 98.8% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
+// NONMATCHING: 98.9% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
 void RS2_LoadingDoor_libs::LoadingDoor_DoComplete() {
     SCR2CPP_Context ctx(m_scr);
     long i; long off;
     S_Message* pm;
-    for (i = 0, off = 0; i < 3; i++, off += 0xE0) {
+    off = 0;
+    for (i = 0; i < 3; i++, off += 0xE0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + off))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + off));
         }
@@ -331,11 +332,12 @@ void RS2_LoadingDoor_libs::LoadingDoor_DoComplete() {
     ViD_SectoSetPortalOpen_C(LD_FLD(unsigned long, m_initVars, 0x940), 1);
 }
 
-// NONMATCHING: 98.8% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
+// NONMATCHING: 98.9% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
 void RS2_LoadingDoor_libs::LoadingDoor_DoReset() {
     SCR2CPP_Context ctx(m_scr);
     long i; long off;
-    for (i = 0, off = 0; i < 3; i++, off += 0xE0) {
+    off = 0;
+    for (i = 0; i < 3; i++, off += 0xE0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + off))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + off));
         }

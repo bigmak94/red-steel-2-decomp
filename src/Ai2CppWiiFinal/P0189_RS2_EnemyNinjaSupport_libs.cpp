@@ -2446,7 +2446,6 @@ long RS2_EnemyNinjaSupport_libs::Enemy_UpdateShootWhileMoving() {
     }
 }
 
-// NONMATCHING: 99% register choice for the subtraction in the case 1 expression
 // Enemy_UpdateShootSequence__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
@@ -2466,7 +2465,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_UpdateShootSequence() {
         r0 = 1 + (r30 == 1);
         break;
     case 1:
-        r0 = (r30 != 2) ? 2 : 1;
+        r0 = (r30 == 2) ? 1 : 2;
         break;
     case 2:
         r0 = (r30 == 8) ? 4 : 8;

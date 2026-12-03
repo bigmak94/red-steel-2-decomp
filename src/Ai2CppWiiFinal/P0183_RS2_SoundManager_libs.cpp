@@ -129,12 +129,11 @@ void RS2_SoundManager_libs::SoundManager_Music_RemoveRequestFromArray(long i) {
     SoundManager_Music_SetNullStruct(SMV->arr[i]);
 }
 
-// NONMATCHING: 96.6% the (e == 0) argument is cntlzw in ours, subic/subfe in the original
 long RS2_SoundManager_libs::SoundManager_Music_CheckStopConditions() {
     SCR2CPP_Context ctx(m_scr);
     if (SMV->cur.d != 0) {
         long e = SMV->cur.e;
-        Debug_Assert(m_scr, ObjFromPtr(m_obj), e == 0, "# SoundManager_Music_CheckStopConditions # - This request is not well formed, can't be permanent without a Gao ref");
+        Debug_Assert(m_scr, ObjFromPtr(m_obj), e != 0, "# SoundManager_Music_CheckStopConditions # - This request is not well formed, can't be permanent without a Gao ref");
         if (e != 0) {
             OBJ_MDFGet_C((OBJ*)e, 0, 0);
         }
@@ -357,12 +356,12 @@ long RS2_SoundManager_libs::TExec_Music_RemoveCurrentRequest(ViD_tt_Stock_& stk)
     return 1;
 }
 
-// NONMATCHING: 99.7% register allocation of the TXT locals
 long RS2_SoundManager_libs::TExec_Sound_PlayTxg(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
+    TXT_tt_TextEval_ ev2;
     TXT_tt_TextEval_ ev;
     TXT_Construct_C(stk.w[1], stk.w[0], &ev);
-    TXT_tt_TextEval_ ev2 = ev;
+    ev2 = ev;
     long snd = TXT_SoundGet_C(&ev2);
     if (snd != 0) {
         long id = SND_FileRqPlay_C(snd);

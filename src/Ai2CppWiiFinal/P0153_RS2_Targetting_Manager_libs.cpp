@@ -167,7 +167,8 @@ MDF* RS2_Targetting_Manager_libs::TgtMgr_GetOwner() {
 }
 
 // TgtMgr_SetOwner__27RS2_Targetting_Manager_libsFP3MDF
-// NONMATCHING: 99.9% stack slot order of the sight temporaries
+inline vector SightOfTgt(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
 void RS2_Targetting_Manager_libs::TgtMgr_SetOwner(MDF* owner) {
     SCR2CPP_Context ctx(m_scr);
     *(MDF**)((char*)m_initVars + 0x18) = owner;
@@ -175,9 +176,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_SetOwner(MDF* owner) {
     *(object*)((char*)m_initVars + 0x20) = pawn;
     void* cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_GetCamera();
     *(MDF**)((char*)m_initVars + 0x24) = MDF_OwnerGet_C((MDF*)cam);
-    vector sight;
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight);
-    vAvgInit(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x28), sight);
+    vAvgInit(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x28), SightOfTgt((OBJ*)*(void**)((char*)m_initVars + 0x24)));
 }
 
 // TgtMgr_IsServiceValid__27RS2_Targetting_Manager_libsFl

@@ -111,15 +111,16 @@ long RS2_SwingerShaker_libs::SwingerShaker_Explode(ViD_tt_Stock_& stk) {
             MTH_VecNormalize_C(&c, &t98);
             c = t98;
             float f18 = *(float*)((char*)&stk + 0x18);
-            float f14 = *(float*)((char*)&stk + 0x14);
-            float f1C = *(float*)((char*)&stk + 0x1c);
             float f27;
             if (dist <= f18) {
-                if (dist <= f1C) {
+                float f1C = *(float*)((char*)&stk + 0x1c);
+                if (!(dist <= f1C)) {
                     continue;
                 }
+                float f14 = *(float*)((char*)&stk + 0x14);
                 f27 = f14 * (1.0f - (dist - f18) / (f1C - f18));
             } else {
+                float f14 = *(float*)((char*)&stk + 0x14);
                 f27 = f14;
             }
             vector up(0.0f, 0.0f, 1.0f);

@@ -391,14 +391,15 @@ void RS2_Trigger_Volume_Oriented_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, 
     }
 }
 
-// NONMATCHING: 98% register allocation of loop locals
+// NONMATCHING: 99.2% register allocation of loop locals
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
-    long count = 0;
+    OBJ* o;
+    SCR2CPP_Context ctx(m_scr);
+    long off = 0;
     long k = 0;
     long j = 0;
-    long off = 0;
+    long count = 0;
     for (; j < 5; j++, off += 0xc) {
         SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)m_initVars + 0x129c + off);
         if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
@@ -417,11 +418,11 @@ void RS2_Trigger_Volume_Oriented_libs::MSGLIB_RegisterMe() {
     }
 }
 
-// NONMATCHING: 98% the original uses nor+and for the mask, the compiler emits andc
+// NONMATCHING: 99.1% loop counter/mask-constant registers (original keeps the 1 in r30, offset in r31)
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
-    long j = 0;
     long off = 0;
+    long j = 0;
     for (; j < 5; j++, off += 0xc) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x129c + off))) {
             *(long*)((char*)m_initVars + 0x12d4) &= ~(1 << j);

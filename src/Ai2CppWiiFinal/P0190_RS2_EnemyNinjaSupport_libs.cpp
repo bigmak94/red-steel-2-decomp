@@ -1391,7 +1391,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_IsMyTargetCantTouchMe() {
     return 0;
 }
 
-// NONMATCHING: 97.0% shared return blocks and register order around m_initVars; branch sense of the 0.1f guard
+// NONMATCHING: 97.2% register order: original keeps m_initVars in r3 and m_vars in r4 (ours swapped); shared return blocks
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_initVars, 0x2E7C) == 0) FLT(m_initVars, 0x2E5C) = 0.0f;
@@ -1496,7 +1496,7 @@ L338:
     if (a8 == 4) goto L36C;
     if (a8 != 0x23) goto L398;
 L36C:
-    if (FLT(m_initVars, 0xB1D8) < 0.1f) return 0;
+    if (FLT(m_initVars, 0xB1D8) >= 0.1f) return 0;
     goto L398;
 L398:
     if (a8 == 4) goto L3B4;
@@ -1561,7 +1561,6 @@ L540:
     return 1;
 }
 
-// NONMATCHING: 99.7% branch sense of the two `<=` float guards (cror form)
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessImpactReaction() {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_vars, 0x20) != 8) {
@@ -1584,14 +1583,14 @@ C1: {
     goto DEF;
 }
 L630:
-    if (FLT(m_vars, 0x1EA4) <= 10.0f) goto DEF;
+    if (!(FLT(m_vars, 0x1EA4) <= 10.0f)) goto DEF;
     FLT(m_vars, 0x1EA4) = 10.0f;
     if (FLT(m_vars, 0x1EA0) < FLT(m_vars, 0x1E98)) {
         FLT(m_vars, 0x1EA0) = FLT(m_vars, 0x1EA0) + FLT(m_vars, 0x1EA4);
     }
     goto DEF;
 L674:
-    if (FLT(m_vars, 0x1EA4) <= 30.0f) goto DEF;
+    if (!(FLT(m_vars, 0x1EA4) <= 30.0f)) goto DEF;
     FLT(m_vars, 0x1EA4) = 30.0f;
     FLT(m_vars, 0x1EA0) = FLT(m_vars, 0x1EA0) + FLT(m_vars, 0x1EA4);
     goto DEF;

@@ -214,12 +214,13 @@ A64C:
     return;
 }
 
-// NONMATCHING: 87% register allocation of the locals (this lives in r25, original r27)
+// NONMATCHING: 87.4% register allocation of the locals (this lives in r25, original r27)
 void _RS2_Univers_SCR_libs::U_UpdateMasks() {
     SCR2CPP_Context ctx(m_scr);
     {
         long off = 0;
-        for (long i = 0; i < 0xc8; i++, off += 4) *(long*)((char*)m_initVars + 0x13934 + off) = 0;
+        long* lp = (long*)m_initVars;
+        for (long i = 0; i < 0xc8; i++, off += 4) lp[i + 0x4e4d] = 0;
     }
     if (IVU(0x13c58) == 0x11309CA8) return;
     if (IVU(0x13c58) == 0x4D311833) goto CF0;

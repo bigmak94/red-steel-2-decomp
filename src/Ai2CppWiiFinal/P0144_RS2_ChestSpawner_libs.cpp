@@ -269,7 +269,7 @@ void RS2_ChestSpawner_libs::ChestSpawner_RandomSwitchPos(long mode, vector* out)
     }
 }
 
-// NONMATCHING: 96% return value is materialised before the context pop in a different order
+// NONMATCHING: 96.8% return value is materialised before the context pop in a different order
 // ChestSpawn_ComputeReward__21RS2_ChestSpawner_libsFPlPlPlPlPlPl
 long RS2_ChestSpawner_libs::ChestSpawn_ComputeReward(long* p1, long* p2, long* p3, long* p4, long* p5, long* p6) {
     SCR2CPP_Context ctx(m_scr);
@@ -297,7 +297,8 @@ long RS2_ChestSpawner_libs::ChestSpawn_ComputeReward(long* p1, long* p2, long* p
         *p2 = MTH_IntRand_C(500, 600);
         break;
     default:
-        return 0;
+        ret = 0;
+        goto DONE;
     }
     if (sel != 0) {
         long arr[3];
@@ -367,6 +368,7 @@ long RS2_ChestSpawner_libs::ChestSpawn_ComputeReward(long* p1, long* p2, long* p
         }
     }
     ret = (sel > 0) + 1;
+DONE:
     return ret;
 }
 

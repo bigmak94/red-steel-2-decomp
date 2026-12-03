@@ -35,13 +35,15 @@ void Global_ResetCheckstock(SCR* scr, object o, long* p) {
     p[5] = 0;
 }
 
+static char lbl_1_rodata_B2C8[] = "[Loading] Can't Find Spawner, Duplicated objects attached to RS2_Base !!\n";
+
 // NONMATCHING: 99% one extra register move in the world-lookup branch
 long Global_GetCurrentGlobalWorld(SCR* scr, object o) {
     long r;
     if (*(long*)(UNIV() + 0x13e68) != 0) {
         r = OBJ_WorldKeyGet_C(MDF_OwnerGet_C((MDF*)*(long*)(UNIV() + 0x13e68)));
     } else {
-        r = 0x1005d;
+        r = 0x1000005d;
         DBG_TraceString_C(scr, 5, "[Loading] Can't Find Spawner, Duplicated objects attached to RS2_Base !!\n");
     }
     return r;
@@ -50,13 +52,13 @@ long Global_GetCurrentGlobalWorld(SCR* scr, object o) {
 // NONMATCHING: 94% compare-tree shape differs (original is a different binary-search layout)
 long Global_IsWorldInFix(SCR* scr, object o, long w) {
     switch (w) {
-    case 0x10120:
+    case 0x10000120:
     case 0x0b3016bf:
     case 0xbb30014d:
     case 0xa9300193:
-    case 0x1005d:
+    case 0x1000005d:
     case 0x36310f44:
-    case 0x1014b:
+    case 0x1000014b:
     case 0x4d31182e:
         return 1;
     }
@@ -88,13 +90,13 @@ object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
     object r = ObjH(d);
     long k = OBJ_WorldKeyGet_C((OBJ*)b.m_handle);
     switch (k) {
-    case 0x10120:
+    case 0x10000120:
     case 0x0b3016bf:
     case 0xbb30014d:
     case 0xa9300193:
-    case 0x1005d:
+    case 0x1000005d:
     case 0x36310f44:
-    case 0x1014b:
+    case 0x1000014b:
     case 0x4d31182e:
         OBJ_WorldAssign_C(d, Global_GetCurrentGlobalWorld(scr, a));
         break;

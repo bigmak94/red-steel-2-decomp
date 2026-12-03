@@ -1,21 +1,10 @@
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
+#include "ai2cpp/damage.h"
 struct MDF;
 struct Root;
 struct SCR_tt_Function_;
 struct S_PawnComponent;
-struct S_DamageContext {
-    object o0;
-    long w[11];
-    float f[4];
-    vector v40;
-    vector v4C;
-    vector v58;
-    float f64;
-    long w68;
-    long w6C;
-    long result;
-};
 
 
 void* SCR_go_GetNativeObject(SCR* scr);
@@ -1964,7 +1953,6 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateAnimSpeed() {
     }
 }
 
-// NONMATCHING: 93.2% switch branch layout differs
 void RS2_Pawn_Player_libs::PawnPlr_UpdateAbilityToParryAttack() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0xa70) = 1;
@@ -1973,9 +1961,11 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateAbilityToParryAttack() {
     }
     switch (*(long*)((char*)m_initVars + 0xa0)) {
     case 1:
-        if (*(long*)((char*)m_initVars + 0xbc) == 2) {
+        switch (*(long*)((char*)m_initVars + 0xbc)) {
+        case 2:
             *(long*)((char*)m_initVars + 0xa70) = 0;
-        } else if (*(long*)((char*)m_initVars + 0xbc) == 1) {
+            break;
+        case 1: {
             long a6c = *(long*)((char*)m_initVars + 0xa6c);
             if (a6c != 0 && (unsigned long)*(long*)((char*)m_initVars + 0xac) <= 2) {
                 *(long*)((char*)m_initVars + 0xa70) = 0;
@@ -1985,6 +1975,8 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateAbilityToParryAttack() {
                     *(long*)((char*)m_initVars + 0xa70) = 0;
                 }
             }
+            break;
+        }
         }
         break;
     case 2:
@@ -2001,15 +1993,15 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateAbilityToParryAttack() {
     }
 }
 
-// NONMATCHING: 93.2% spiral loop codegen and temp layout differ
+// NONMATCHING: 94.7% spiral loop codegen and temp layout differ
+inline vector GridPosOf(GRI* g, vector& p) { vector r; GRID_PosGet_C(g, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
 long RS2_Pawn_Player_libs::PawnPlr_GRID_ValidatePosition(long maxRing, vector& pos) {
     SCR2CPP_Context ctx(m_scr);
     long res = 0;
     vector gp = pos;
-    if (GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos) != 0) {
-        vector t20;
-        GRID_PosGet_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos), (MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&t20);
-        gp = t20;
+    GRI* bg = GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos);
+    if (bg != 0) {
+        gp = GridPosOf(bg, pos);
     }
     long capa = GRID_CapaGet_C((MTH_tt_Vector3*)&gp);
     long dx = -1;
@@ -2121,27 +2113,27 @@ void RS2_Pawn_Player_libs::Actor_TakeDamage(S_DamageContext ctx) {
         ((P201_ActorVT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ctx.o0.m_handle, 0, 0)))->Actor_DamageContextOut_SetResult(2);
         return;
     }
-    if (*(float*)((char*)m_initVars + 0xd4) == ctx.f[3]) {
-        ctx.f[2] = ctx.f[2] + *(float*)((char*)m_initVars + 0xd0);
+    if (*(float*)((char*)m_initVars + 0xd4) == ctx.f3C) {
+        ctx.f38 = ctx.f38 + *(float*)((char*)m_initVars + 0xd0);
     }
     {
         S_DamageContext* dst = (S_DamageContext*)((char*)m_initVars + 0x98);
         dst->o0 = ctx.o0;
-        dst->w[0] = ctx.w[0];
-        dst->w[1] = ctx.w[1];
-        dst->w[2] = ctx.w[2];
-        dst->w[3] = ctx.w[3];
-        dst->w[4] = ctx.w[4];
-        dst->w[5] = ctx.w[5];
-        dst->w[6] = ctx.w[6];
-        dst->w[7] = ctx.w[7];
-        dst->w[8] = ctx.w[8];
-        dst->w[9] = ctx.w[9];
-        dst->w[10] = ctx.w[10];
-        dst->f[0] = ctx.f[0];
-        dst->f[1] = ctx.f[1];
-        dst->f[2] = ctx.f[2];
-        dst->f[3] = ctx.f[3];
+        dst->w04 = ctx.w04;
+        dst->w08 = ctx.w08;
+        dst->w0C = ctx.w0C;
+        dst->w10 = ctx.w10;
+        dst->w14 = ctx.w14;
+        dst->w18 = ctx.w18;
+        dst->w1C = ctx.w1C;
+        dst->w20 = ctx.w20;
+        dst->w24 = ctx.w24;
+        dst->w28 = ctx.w28;
+        dst->w2C = ctx.w2C;
+        dst->f30 = ctx.f30;
+        dst->f34 = ctx.f34;
+        dst->f38 = ctx.f38;
+        dst->f3C = ctx.f3C;
         dst->v40 = ctx.v40;
         dst->v4C = ctx.v4C;
         dst->v58 = ctx.v58;
@@ -2153,7 +2145,7 @@ void RS2_Pawn_Player_libs::Actor_TakeDamage(S_DamageContext ctx) {
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_IsGodMode() != 0) {
         float hp = *(float*)((char*)m_vars + 0x8);
         if (hp - *(float*)((char*)m_initVars + 0xd0) <= 1.0f) {
-            ctx.f[2] = hp - 1.0f;
+            ctx.f38 = hp - 1.0f;
             *(float*)((char*)m_initVars + 0xd0) = *(float*)((char*)m_vars + 0x8) - 1.0f;
             PawnPlr_SetInDangerMode();
         }
@@ -2175,12 +2167,12 @@ void RS2_Pawn_Player_libs::Actor_TakeDamage(S_DamageContext ctx) {
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_PawnGotHit();
 }
 
-// NONMATCHING: 89.0% S_DamageContext default ctor zeroing register differs
 void RS2_Pawn_Player_libs::PawnPlr_Kill() {
     SCR2CPP_Context ctx(m_scr);
     S_DamageContext dc;
     Actor_DamageContext_Reset(dc);
-    dc.f[2] = 100000.0f;
+    dc.o0.m_handle = 0;
+    dc.f38 = 100000.0f;
     Actor_TakeDamage(dc);
 }
 

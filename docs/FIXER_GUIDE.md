@@ -51,3 +51,35 @@ Additions (from the first fixer batches):
 - Fixer batch 11: when the original call mangles `P14MTH_tt_Vector3`, cast at the call site
   (`(MTH_tt_Vector3*)&v`) and declare the matching overload. Removing a `vector +=` can drop an [OK]
   `__apl__6vectorFRC6vector` entry; keep it emitted with a tiny helper that uses `+=`.
+- Fixer batch 22 (+6 OK): MANY near-misses are inverted float guards (real logic bugs). With `cror eq,lt,eq` +
+  `bne L`, the fall-through is the `a <= b` side: `if (!(a <= b)) goto L;`. Check every float guard against the
+  goto-polarity table before anything else. A return block placed before the body:
+  `if (c) goto BODY; RET: return 1; BODY: ...`.
+- Fixer batch 23: several string literals addressed from one `lbl_*_rodata` base -> one `static char blob[N]`
+  built from `fmatch.py data <label>` bytes (see build/tmp/fix_b023/blob.py), pass `blob + 0xNN`.
+- Fixer batch 18: look for MISSING statements first (a store in a true branch that ours never emits; the
+  original is larger than ours). An extra `addi r3,rN,8` before a vcall means our declaration returns `vector`
+  but the callee is `void`: check the callee's asm. `x += k * y` (compound) can differ from `x = x + k*y`.
+- Fixer batch 17 (+6 OK): `*(volatile float*)&x.z` / `*(volatile long*)&o` forces a reload the original
+  does (stops CSE). Debug strings: raw newlines in a literal -> `\n`; backslashes need `\`. An early `return`
+  inside the context guard duplicates the PopContext like the original. `goto` to a late default block makes a
+  fallback return emitted first.
+- Fixer batch 30: `x = x & ~bit;` -> `andc`; `x &= ~bit;` -> `nor`+`and` (pick the one the target shows).
+  Fail paths as plain `return;` (not `goto END`) reproduce duplicated PopContexts. A wrong call target or
+  wrong vtable slot is a correctness bug: KEEP the correct call even if the score stays flat.
+- Fixer batch 21 (+4 OK): index-first address `base + (off + idx*4)` emits `add r3,r0,r3`; the original's
+  `add r3,r3,r0` comes from `*(long*)((char*)m_initVars + idx*4 + 0x7a8)` (base, index, then displacement).
+  Return a value from inside the guard as `{ long rv = 1; return rv; }`. A `-1` test compiled as
+  `addis/cmplwi` is `(unsigned long)x != 0xffffffffUL`. Rename statics to the original's `lbl_1_bss_XXX`.
+- Fixer batch 27: drop named vector intermediates when the original has no stack slot for them; assign the
+  inline-wrapper result straight into the target expression.
+- Fixer batch 43: `if (a == 1 || a == 2)` compiles to an unsigned range check; if the original compares each
+  value separately with duplicated bodies, write `switch (a) { case 1: ...; break; case 2: ...; break; }`.
+- Fixer batches 34/35/36/37: an empty `case N:` is folded away; give it a no-op body (`f = 0.0f;`) to keep its
+  compare. `T x = 0; if (c) x = call();` instead of a ternary. Re-read a field after a call instead of caching
+  it when the original reloads. Stack array element access as a struct array (`s->stack[i].id`) gives `lwzx`.
+  Pass a named vector directly (not `vector(e)`, which adds a copy). Local `S_DamageContext` copies with
+  arrays -> use `ai2cpp/damage.h` (a lead agent is migrating these).
+- Fixer batch 40 (+2 OK): drop a cached `char* vv = (char*)m_vars;` and write `(char*)m_vars + off` inline when
+  the base register differs. A dummy-vtable class only reproduces `lwz r12,0(rX)`; for a vptr at +4
+  (`lwz r12,4(r3)`) try a wrapper `struct W { long pad; VDummy d; };` and call `((W*)p)->d.fN()` (untested).

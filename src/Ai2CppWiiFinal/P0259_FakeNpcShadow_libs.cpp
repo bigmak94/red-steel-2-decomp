@@ -92,7 +92,7 @@ void FakeNpcShadow_libs::FakeNpcShadow_Update() {
 }
 
 // FakeNpcShadow_UpdatePos__18FakeNpcShadow_libsFl
-// NONMATCHING: 99.1% local vector stack order (a/b construction order)
+// NONMATCHING: 99.4% local vector stack order (a/b construction order)
 void FakeNpcShadow_libs::FakeNpcShadow_UpdatePos(long i) {
     SCR2CPP_Context ctx(m_scr);
     if (FNS_V4(i, 0)) {
@@ -101,8 +101,8 @@ void FakeNpcShadow_libs::FakeNpcShadow_UpdatePos(long i) {
         OBJ_PosGet_C((OBJ*)FNS_V16(i, 0x258), &p1);
         OBJ_PosGet_C((OBJ*)FNS_V4(i, 0), &p0);
         p1.z = p0.z;
-        vector b(0.0f, 0.0f, 1.0f);
         vector a(0.0f, 1.0f, 0.0f);
+        vector b(0.0f, 0.0f, 1.0f);
         OBJ_BankingSet_C((OBJ*)FNS_V4(i, 0x168), &b, &a);
         OBJ_PosSet_C((OBJ*)FNS_V4(i, 0x168), &p1);
     }

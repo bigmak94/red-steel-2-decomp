@@ -162,7 +162,7 @@ static SCR_tt_Function_* lbl_1_bss_5C8;
 #pragma warning off (10184)
 
 // ---- functions (address order) ----
-// NONMATCHING: 99% float-compare branch sense (cror/bne) and object stack slot order
+// NONMATCHING: 99.8% object temporaries (b/c) stack slots swapped vs original
 long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
     if (LV(m_vars, 0x8) != 0) {
         OBJ* actor = SCR_MainActorGet_C(0);
@@ -191,8 +191,10 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
             OBJ_PosSetCut_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p38);
             MTH_tt_Vector3 p2c;
             MTH_tt_Vector3 p20;
-            OBJ_BankingGet_C((OBJ*)LibIngredient_GetSnapObj().m_handle, &p20);
-            OBJ_SightGet_C((OBJ*)LibIngredient_GetSnapObj().m_handle, &p2c);
+            object b = LibIngredient_GetSnapObj();
+            OBJ_BankingGet_C((OBJ*)b.m_handle, &p20);
+            object c = LibIngredient_GetSnapObj();
+            OBJ_SightGet_C((OBJ*)c.m_handle, &p2c);
             OBJ_SightSet_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p2c, &p20);
         }
         goto LEND;
@@ -219,7 +221,7 @@ LEND:
     return 2;
 }
 
-// NONMATCHING: 95% state register assignment (this in r31 instead of r30)
+// NONMATCHING: 98.8% state register assignment (this in r31 instead of r30)
 long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Init() {
     if (SCR_i_GetMetaLabel() != 1) {
         StL(m_initVars, 0x8, (long)OBJ_MDFGet_C(m_obj, 0x13, 0));
@@ -231,12 +233,8 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Init() {
     st = 0;
     goto CHECK;
 BODY:
-    {
-        long old = st;
-        st = old + 1;
-        if (old == 0) goto TAIL;
-        return 1;
-    }
+    if (st++ == 0) goto L316C;
+    return 1;
 L316C:
     if (LV(m_initVars, 0x18) == 0) goto L31A0;
     if (LV(m_initVars, 0x10) == 0) goto L31A0;
@@ -254,11 +252,7 @@ L31A0:
         StL(m_initVars, 0x14, (long)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)LV(m_initVars, 0x18)))->PC_GetInput());
     }
 TAIL:
-    {
-        long old = st;
-        st = old - 1;
-        if (old != 0) goto L316C;
-    }
+    if (st-- != 0) goto L316C;
 CHECK:
     if (SCR_i_GetMetaLabel() != 0) goto BODY;
     SCR_TrackCurChange_C(lbl_1_bss_5C8);

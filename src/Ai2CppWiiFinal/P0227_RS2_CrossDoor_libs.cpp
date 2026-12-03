@@ -361,20 +361,17 @@ void RS2_CrossDoor_libs::CrossDoor_CloseDoor() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 99.5% local vector stack-slot order (d needs its initializer; declaring it earlier emits __as__)
+// NONMATCHING: 99.7% vector temporaries stack-slot order (s/d/p8 swapped)
+inline vector CDPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector CDSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_CrossDoor_libs::CrossDoor_UpdatePlayerLocation() {
     SCR2CPP_Context ctx(m_scr);
-    vector unused;
-    OBJ_PosGet_C((OBJ*)PW(m_vars, 0x40), &unused);
-    vector p8;
-    OBJ_PosGet_C(m_obj, &p8);
-    vector p14;
-    OBJ_PosGet_C((OBJ*)PW(m_vars, 0x38), &p14);
-    vector d = p14 - p8;
-    vector s;
-    OBJ_SightGet_C(m_obj, &s);
+    CDPosOf((OBJ*)PW(m_vars, 0x40));
+    vector p8 = CDPosOf(m_obj);
+    vector d = CDPosOf((OBJ*)PW(m_vars, 0x38)) - p8;
+    vector s = CDSightOf(m_obj);
     float dot = MTH_VecDotProduct_C(&d, &s);
-    if (!(dot >= 0.0f)) {
+    if (dot >= 0.0f) {
         LW(m_vars, 0x50) = 0;
     } else {
         LW(m_vars, 0x50) = 1;
@@ -390,19 +387,16 @@ object RS2_CrossDoor_libs::CrossDoor_GetSynchroObject() {
     return *(object*)((char*)m_vars + 0x10);
 }
 
-// NONMATCHING: 99.6% local vector stack-slot order
+// NONMATCHING: 99.7% vector temporaries stack-slot order
 long RS2_CrossDoor_libs::CrossDoor_IsPlayerLookingAtMe() {
     SCR2CPP_Context ctx(m_scr);
     object t = CrossDoor_GetSynchroObject();
-    vector pa;
-    OBJ_PosGet_C((OBJ*)t.m_handle, &pa);
-    vector pb;
-    OBJ_PosGet_C(m_obj, &pb);
+    vector pa = CDPosOf((OBJ*)t.m_handle);
+    vector pb = CDPosOf(m_obj);
     vector d = pb - pa;
-    vector s;
-    OBJ_SightGet_C((OBJ*)PW(m_vars, 0x38), &s);
+    vector s = CDSightOf((OBJ*)PW(m_vars, 0x38));
     float dot = MTH_VecDotProduct_C(&d, &s);
-    if (dot <= 0.0f) {
+    if (!(dot <= 0.0f)) {
         goto VIS;
     }
     return 0;
@@ -727,27 +721,27 @@ void RS2_CrossDoor_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long) {
     }
 }
 
-// NONMATCHING: 95.4% loop counter/offset register assignment and frame layout
+struct CDMsg_ { long arg; SCR_tt_StringID_ id; };
 void RS2_CrossDoor_libs::MSGLIB_RegisterMe() {
+    SCR_tt_StringID_ ids[5];
+    OBJ* o;
     SCR2CPP_Context ctx(m_scr);
-    SCR_tt_StringID_ arr[5];
-    SCR_tt_StringID_ e;
+    long i;
     long count = 0;
-    long off = 0;
-    for (long i = 0; i < 5; i++) {
-        e.id2 = LW(m_initVars, 0x28c + off);
-        e.id = LW(m_initVars, 0x288 + off);
-        if (((Message_LIB*)this)->MSGLIB_IsValidID(e)) {
-            arr[count].id = LW(m_initVars, 0x288 + off);
-            arr[count].id2 = LW(m_initVars, 0x28c + off);
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = ((CDMsg_*)((char*)m_initVars + 0x284))[i].id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = ((CDMsg_*)((char*)m_initVars + 0x284))[i].id.id;
+            ids[count].id2 = ((CDMsg_*)((char*)m_initVars + 0x284))[i].id.id2;
             count++;
         }
-        off += 0xc;
     }
     if (count != 0) {
-        OBJ* o = m_obj;
-        OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjFromHandle(SCR_ObjMe_C()), arr, count);
+        o = m_obj;
+        OBJ_ListSet_C(o, (long)OBJ_ListGet_C(o) | 0x4000);
+        object from;
+        *(long*)&from = SCR_ObjMe_C();
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(from, ids, count);
     }
 }
 

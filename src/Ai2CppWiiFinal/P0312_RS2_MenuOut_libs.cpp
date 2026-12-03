@@ -435,9 +435,9 @@ long RS2_MenuOut_libs::MenuOut_CalculateChapterState(long c) {
     return 3;
 }
 
-#define CH_CASE(k) case k: { TXT_tt_TextEval_ cp; TXT_tt_TextEval_ tmp; TXT_GetByRank_C(0x7e3069f9, (k) - 1, &tmp); cp.a = tmp.a; cp.b = tmp.b; w = TXT_cwstr_C(&cp); break; }
+inline TXT_tt_TextEval_ ChTextByRank(long i) { TXT_tt_TextEval_ r; TXT_GetByRank_C(0x7e3069f9, i, &r); return r; }
+#define CH_CASE(k) case k: { TXT_tt_TextEval_ cp = ChTextByRank((k) - 1); w = TXT_cwstr_C(&cp); break; }
 
-// NONMATCHING: 99.7% stack slot order of the temporary text structs
 long RS2_MenuOut_libs::MenuOut_ChapterSetTextForChapters(long c) {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* w;

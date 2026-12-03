@@ -171,24 +171,23 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_RegisterNPC(object o) {
     EQ_IV->count = EQ_IV->count + 1;
 }
 // NONMATCHING: 99.9% stack slot order of locals (0x8/0x14) swapped
+inline vector PosOfObjP(object o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, &r); return r; }
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckRightPos(object o) {
     SCR2CPP_Context ctx(m_scr);
-    vector p;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-    vector d = p - EQ_IV->v10;
+    vector d = PosOfObjP(o) - EQ_IV->v10;
     float n = MTH_VecNorm_C(&d);
     if (n > EQ_IV->fC * (EQ_IV->f8 / EQ_IV->f4)) {
         return 0;
     }
     return 1;
 }
-// NONMATCHING: 98.2% saved-register choice for the statics pointer; GetModifier result kept in a register
+// NONMATCHING: 98.3% saved-register choice for the statics pointer; GetModifier result kept in a register
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_DealDamage() {
     EQStatics* st = &lbl_1_bss_690;
     SCR2CPP_Context ctx(m_scr);
     long hits[20];
-    long* hp = hits;
     long* he = hits + 20;
+    long* hp = hits;
     do {
         *hp = 0;
         hp++;

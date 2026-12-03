@@ -211,17 +211,16 @@ float RS2_Cam_FPS_libs::CamFPS_GetRotationXRatio() {
     return rv;
 }
 
-// NONMATCHING: 98% register allocation of the -1.0f constant in the first block (variants tried, none better)
 // CamFPS_UpdatePointer__16RS2_Cam_FPS_libsF6vector
 void RS2_Cam_FPS_libs::CamFPS_UpdatePointer(vector p) {
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x610) = p;
     vector t(0.5f, 0.5f, 0.0f);
     vector* v = (vector*)((char*)m_vars + 0x610);
-    v->x = v->x - t.x;
-    v->y = v->y - t.y;
-    v->z = v->z - t.z;
-    *(float*)((char*)m_vars + 0x614) = *(float*)((char*)m_vars + 0x614) * -1.0f;
+    v->x -= t.x;
+    v->y -= t.y;
+    v->z -= t.z;
+    *(float*)((char*)m_vars + 0x614) *= -1.0f;
     *(float*)((char*)m_vars + 0x618) = 0.0f;
 }
 

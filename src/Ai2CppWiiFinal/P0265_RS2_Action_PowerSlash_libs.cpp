@@ -194,7 +194,7 @@ void RS2_Action_PowerSlash_libs::Action_Reinit() {
     PSP(0xe4)->PawnPlr_Sfx_ComboCharge_SetDisplay(0, 0);
 }
 
-// NONMATCHING: 99.2% register allocation of the m_vars pointer around the -1 check
+// NONMATCHING: 99.8% register allocation of the m_vars pointer around the -1 check
 // Action_GetNextState__26RS2_Action_PowerSlash_libsFv
 long RS2_Action_PowerSlash_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
@@ -209,15 +209,13 @@ long RS2_Action_PowerSlash_libs::Action_GetNextState() {
     if (PSV(0x10) != 3) {
         PSC(0xe8)->PC_ResetComboCounter();
     }
-    char* vp = (char*)m_vars;
-    long idx = *(long*)(vp + 0x10);
-    if (idx == -1) {
-        goto M0;
+    long old; long nxt;
+    if (PSV(0x10) != -1) {
+        old = PSV(0x10);
+        PSV(0x10) = -1;
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
-    *(long*)(vp + 0x10) = -1;
-    long nxt = PSV(0x1c + idx * 4);
-    return nxt;
-M0:
     return 0;
 }
 

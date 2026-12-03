@@ -348,7 +348,6 @@ long RS2_Input_Wiimote::TRACK_tck_AcquirePad(void* self, unsigned long) {
 }
 
 // _tck_ValidSignal__17RS2_Input_WiimoteFv
-// NONMATCHING: 99.6% last float-compare branch sense (cror/bne) differs
 long RS2_Input_Wiimote::_tck_ValidSignal() {
     long r30;
     float dt;
@@ -371,7 +370,7 @@ long RS2_Input_Wiimote::_tck_ValidSignal() {
         if (r30 == 2) {
             IV_F(0x84) = 0.0f;
             r30 = 1;
-        } else if (!(Wiimote_IsWiiMotionPlusActive() && Wiimote_IsWMPMoveAllowed()) && r30 == 1 && IV_F(0x84) < IV_F(0x54) && !(IV_F(0x80) <= 0.0f)) {
+        } else if (!(Wiimote_IsWiiMotionPlusActive() && Wiimote_IsWMPMoveAllowed()) && r30 == 1 && IV_F(0x84) < IV_F(0x54) && IV_F(0x80) <= 0.0f) {
             IV_F(0x84) = IV_F(0x84) + dt;
             r30 = 1;
         } else {

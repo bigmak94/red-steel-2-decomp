@@ -361,11 +361,11 @@ void RS2_Tutorial_Block_libs::Tutorial_Block_EarlyShakeCheck() {
     }
 }
 
-// NONMATCHING: 99.7% the 0xb-text temp lives in r29 instead of r31 (register choice only)
 void RS2_Tutorial_Block_libs::RS2_Tutorial_Block_Wait() {
     SCR2CPP_Context ctx(m_scr);
     if (HudUni()->Hud_TutorialText_SplashScreen_IsOpen() == 0) {
         long st = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x24)))->DummyTuto_GetState();
+        long t2;
         if (Tutorial_WaitForTimer(0.8f, 2)) {
             HudUni()->Hud_TutorialTooltips_Multi_Enable(0);
             HudUni()->Hud_TutorialTooltips_Multi_DisableLine(0);
@@ -391,8 +391,8 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Block_Wait() {
         }
         if (st == 0x11) {
             if (Tutorial_WaitForTimer(0.1f, 3)) {
-                long t = RS2_Tutorial_GetText(0x95302f9a, 0xb);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)t);
+                t2 = RS2_Tutorial_GetText(0x95302f9a, 0xb);
+                HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)t2);
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x24)))->DummyTuto_FSMSet(0x12);
                 IVL(0x350) = 1;
             }

@@ -378,13 +378,13 @@ void RS2_DoorDevice_libs::DoorDevice_SetButtonState(long on) {
         on = (on != 0) ? 4 : 0;
         object a = ((RS2_CrossDoor_PullLat_libs*)NATIVE_MDF(DDVP(0x4), 0, 0))->CrossDoor_PullLat_GetPull(1);
         OBJ* ha = (OBJ*)a.m_handle;
-        OBJ* act = (OBJ*)OBJ_MDFGet_C((OBJ*)a.m_handle, 0xf, 0);
+        OBJ* act = (OBJ*)OBJ_MDFGet_C((OBJ*)(*(volatile long*)&a), 0xf, 0);
         ACT_CurSet_C((ACT*)act, on, 1);
         ACT_ItemCurFrameSet_C((ACT*)act, 0, 0);
         OBJ_ControlApplySet_C(ha, 0);
         object bb = ((RS2_CrossDoor_PullLat_libs*)NATIVE_MDF(DDVP(0x4), 0, 0))->CrossDoor_PullLat_GetPull(0);
         OBJ* hb = (OBJ*)bb.m_handle;
-        OBJ* act2 = (OBJ*)OBJ_MDFGet_C((OBJ*)bb.m_handle, 0xf, 0);
+        OBJ* act2 = (OBJ*)OBJ_MDFGet_C((OBJ*)(*(volatile long*)&bb), 0xf, 0);
         ACT_CurSet_C((ACT*)act2, on, 1);
         ACT_ItemCurFrameSet_C((ACT*)act2, 0, 0);
         OBJ_ControlApplySet_C(hb, 0);
@@ -853,10 +853,11 @@ void RS2_DoorDevice_libs::DoorDevice_CheckPlayerPresence() {
     OBJ* mdfA = (OBJ*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B6C, 0, 0);
     if (DDVL(0x3c) != 0) {
         if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdfA))->PawnPlr_IsCombatModeActive()) {
-            return;
+            goto CPP_RET;
         }
     }
     if (((RS2_TutorialManager_libs*)NATIVE_MDF(lbl_1_bss_B70, 0, 0))->RS2_TutorialManager_IsDummyTutorialStarted()) {
+CPP_RET:
         return;
     }
     if (DDIL(0x34c) == 0) {
@@ -1047,13 +1048,14 @@ void RS2_DoorDevice_libs::MSGLIB_RegisterMe() {
 // NONMATCHING: 95% one instruction short: bit-mask register allocation differs
 void RS2_DoorDevice_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
+    long one = 1;
+    long i = 0;
     long off = 0;
-    for (long i = 0; i < 8; i++) {
+    for (; i < 8; i++, off += 0xc) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x380 + off))) {
-            long bit = 1L << (i + 8);
-            DDIL(0x3dc) = DDIL(0x3dc) & ~bit;
+            long bit = one << (i + 8);
+            DDIL(0x3dc) &= ~bit;
         }
-        off += 0xc;
     }
 }
 

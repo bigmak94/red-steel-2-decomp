@@ -128,7 +128,7 @@ public:
 };
 
 // Static block written by RS2_Tutorial_Dummy_Functions_StaticInit (offsets 0x0..0x54 of one aggregate)
-static unsigned long s_dummyFuncStatics[22];
+static unsigned long lbl_1_bss_4A8[22];
 
 long LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
@@ -156,31 +156,34 @@ long RS2_Tutorial_Dummy_libs::Actor_CanFeedbackTargetting() {
     return *(long*)((char*)m_initVars + 0x148);
 }
 
-// NONMATCHING: 93% the static block base register is computed after the first LOA call (original hoists lis/addi before it) and the offset-0 store reuses the hi part
+#pragma push
+#pragma opt_propagation off
 void RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_Functions_StaticInit() {
-    s_dummyFuncStatics[21] = LOA_pt_KeySearchRealAddress(0x05e01074, 0);
-    s_dummyFuncStatics[20] = 0x7e305fea;
-    s_dummyFuncStatics[19] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
-    s_dummyFuncStatics[18] = LOA_pt_KeySearchRealAddress(0xa00037c0, 0);
-    s_dummyFuncStatics[17] = LOA_pt_KeySearchRealAddress(0x1d3037ff, 0);
-    s_dummyFuncStatics[16] = 0x10000136;
-    s_dummyFuncStatics[15] = LOA_pt_KeySearchRealAddress(0x0b304297, 0);
-    s_dummyFuncStatics[14] = LOA_pt_KeySearchRealAddress(0xa00037eb, 0);
-    s_dummyFuncStatics[13] = LOA_pt_KeySearchRealAddress(0x1d3031bc, 0);
-    s_dummyFuncStatics[12] = LOA_pt_KeySearchRealAddress(0x1d3030a5, 0);
-    s_dummyFuncStatics[11] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    s_dummyFuncStatics[10] = LOA_pt_KeySearchRealAddress(0x083104f1, 0);
-    s_dummyFuncStatics[9] = LOA_pt_KeySearchRealAddress(0x1d302c7b, 0);
-    s_dummyFuncStatics[8] = LOA_pt_KeySearchRealAddress(0x1d3032dc, 0);
-    s_dummyFuncStatics[7] = LOA_pt_KeySearchRealAddress(0x1d302c81, 0);
-    s_dummyFuncStatics[6] = LOA_pt_KeySearchRealAddress(0x08310528, 0);
-    s_dummyFuncStatics[5] = LOA_pt_KeySearchRealAddress(0x1d302ca3, 0);
-    s_dummyFuncStatics[4] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
-    s_dummyFuncStatics[3] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    s_dummyFuncStatics[2] = LOA_pt_KeySearchRealAddress(0xa000378d, 0);
-    s_dummyFuncStatics[1] = LOA_pt_KeySearchRealAddress(0xa000379a, 0);
-    s_dummyFuncStatics[0] = LOA_pt_KeySearchRealAddress(0x0831049d, 0);
+    unsigned long* p = lbl_1_bss_4A8;
+    p[21] = LOA_pt_KeySearchRealAddress(0x05e01074, 0);
+    p[20] = 0x7e305fea;
+    p[19] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
+    p[18] = LOA_pt_KeySearchRealAddress(0xa00037c0, 0);
+    p[17] = LOA_pt_KeySearchRealAddress(0x1d3037ff, 0);
+    p[16] = 0x10000136;
+    p[15] = LOA_pt_KeySearchRealAddress(0x0b304297, 0);
+    p[14] = LOA_pt_KeySearchRealAddress(0xa00037eb, 0);
+    p[13] = LOA_pt_KeySearchRealAddress(0x1d3031bc, 0);
+    p[12] = LOA_pt_KeySearchRealAddress(0x1d3030a5, 0);
+    p[11] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    p[10] = LOA_pt_KeySearchRealAddress(0x083104f1, 0);
+    p[9] = LOA_pt_KeySearchRealAddress(0x1d302c7b, 0);
+    p[8] = LOA_pt_KeySearchRealAddress(0x1d3032dc, 0);
+    p[7] = LOA_pt_KeySearchRealAddress(0x1d302c81, 0);
+    p[6] = LOA_pt_KeySearchRealAddress(0x08310528, 0);
+    p[5] = LOA_pt_KeySearchRealAddress(0x1d302ca3, 0);
+    p[4] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    p[3] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    p[2] = LOA_pt_KeySearchRealAddress(0xa000378d, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0xa000379a, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0x0831049d, 0);
 }
+#pragma pop
 
 
 

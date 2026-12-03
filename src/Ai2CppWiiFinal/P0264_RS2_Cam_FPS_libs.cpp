@@ -64,7 +64,7 @@ public:
     static long TRIGGER_TExec_CamFPS_ResetShake(void*, ViD_tt_Stock_&);
 };
 
-// NONMATCHING: 99.3% vector temporaries in the else branch are constructed in the other order (slots match)
+// NONMATCHING: 99.5% vector temporaries in the else branch are constructed in the other order (slots match)
 // CamFPS_LastInit__16RS2_Cam_FPS_libsFR13ViD_tt_Stock_
 long RS2_Cam_FPS_libs::CamFPS_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
@@ -82,8 +82,8 @@ long RS2_Cam_FPS_libs::CamFPS_LastInit(ViD_tt_Stock_& stk) {
             }
         }
     } else {
-        vector up(0.0f, 1.0f, 0.0f);
         vector fwd(0.0f, 0.0f, 1.0f);
+        vector up(0.0f, 1.0f, 0.0f);
         OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&up, (MTH_tt_Vector3*)&fwd);
     }
     CAM_ViewMatrixSet_C(*(long*)((char*)m_vars + 0x5b0), (OBJ*)SCR_ObjMe_C());

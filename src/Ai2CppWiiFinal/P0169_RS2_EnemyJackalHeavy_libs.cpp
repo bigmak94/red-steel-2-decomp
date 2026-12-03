@@ -1502,7 +1502,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
 }
 
 // Enemy_DestroyBreakable__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 97.6% register allocation of keys/arr base differs
+// NONMATCHING: 99.0% register allocation of keys/arr base and loop counter differs
 void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
     unsigned long* keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
@@ -1515,7 +1515,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
     void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
     if (mdf != 0) {
         long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
-        for (long i = 0; i < n; i++) {
+        if (n > 0) for (long i = 0; i < n; i++) {
             void* m = OBJ_MDFGet_C(arr[i], 0, 0);
             if (m != 0) {
                 if (SCR_IsModel_C((SCR*)m, keys[0])) {
@@ -1651,25 +1651,22 @@ void RS2_EnemyJackalHeavy_libs::Enemy_SetFuraxMode() {
     }
 }
 
+inline vector PosOfB(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector NormedB(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline float AngleOfB(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C(&a, &b, (MTH_tt_Vector3*)&c); }
+
 // Enemy_SetMoveSight__25RS2_EnemyJackalHeavy_libsF6vector
-// NONMATCHING: 98.8% local vector stack slot order differs
+// NONMATCHING: 99.0% fadds operand order (ang + 2pi) differs
 void RS2_EnemyJackalHeavy_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
-    vector p1;
-    OBJ_PosGet_C(m_obj, &p1);
-    vector p2;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &p2);
-    vector d = p2 - p1;
+    vector d = PosOfB(SCR_MainActorGet_C(0)) - PosOfB(m_obj);
     if (*(long*)((char*)m_vars + 0x20) != 5) {
         d.z = 0.0f;
-        vector tmp;
-        MTH_VecNormalize_C(&d, &tmp);
-        d = tmp;
+        d = NormedB(d);
     } else {
         d = v;
     }
-    vector e(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C(&d, &v, &e);
+    float ang = AngleOfB(d, v, vector(0.0f, 0.0f, 1.0f));
     if (ang > 3.1415927f) {
         ang = ang - 6.2831855f;
     } else if (ang < -3.1415927f) {

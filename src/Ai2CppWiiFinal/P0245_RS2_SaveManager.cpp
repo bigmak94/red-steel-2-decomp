@@ -773,7 +773,8 @@ RS2_SaveManager::~RS2_SaveManager() {}
 // Create__15RS2_SaveManagerFP3SCR
 RS2_SaveManager* RS2_SaveManager::Create(SCR* scr) { return new RS2_SaveManager(scr); }
 // StaticInit__15RS2_SaveManagerFv
-// NONMATCHING: 85% base pointer of the static block is materialised after the libs call in ours
+#pragma push
+#pragma opt_propagation off
 void RS2_SaveManager::StaticInit() {
     long* K = lbl_1_bss_898;
     RS2_SaveManager_libs::StaticInit();
@@ -786,6 +787,7 @@ void RS2_SaveManager::StaticInit() {
     K[1] = LOA_pt_KeySearchRealAddress(0x4d31787e, 0);
     K[0] = LOA_pt_KeySearchRealAddress(0x4d317879, 0);
 }
+#pragma pop
 
 // Init__15RS2_SaveManagerFP3SCR
 void RS2_SaveManager::Init(SCR* scr) {}

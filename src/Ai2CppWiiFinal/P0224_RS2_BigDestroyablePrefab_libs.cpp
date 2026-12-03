@@ -105,9 +105,8 @@ void RS2_BigDestroyablePrefab_libs::BigDestroyable_Destroy() {
         for (; i < 4; i++) {
             SCR_tt_StringID_* sid = (SCR_tt_StringID_*)((char*)m_initVars + 0x384 + off);
             if (SCR_StringIDIsValid_C(*sid)) {
-                unsigned long a = sid->id;
+                m.id.id = sid->id;
                 m.id.id2 = sid->id2;
-                m.id.id = a;
                 m.arg = *(long*)((char*)m_initVars + 0x38c + off);
                 MSGLIB_SendMessage(m);
             }

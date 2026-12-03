@@ -1592,7 +1592,7 @@ void RS2_EnemyJackalTrooper_libs::Enemy_PlayAnimTurn90L() {
     Enemy_PlayAnim(0x24, 7.0f);
 }
 
-// NONMATCHING: 97.8% branch/register layout of the store-then-return path differs
+// NONMATCHING: 97.9% branch/register layout of the store-then-return path differs
 long RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMove() {
     SCR2CPP_Context ctx(m_scr);
     if (P0191_VL(0x448) != 0) return 0x2f;
@@ -1607,7 +1607,7 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMove() {
     } else if (Enemy_IsInDangerMode()) {
         switch (P0191_VL(0x16dc)) {
         case 1:
-            if (!(P0191_VF(0x55c) <= 0.0f)) {
+            if (P0191_VF(0x55c) <= 0.0f) {
                 float r = MTH_FloatRand_C(0.0f, 100.0f);
                 res = (r > 50.0f) ? 0x27 : 0x2b;
                 P0191_VF(0x55c) = 3.0f;
@@ -1620,7 +1620,7 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMove() {
     } else {
         switch (P0191_VL(0x16dc)) {
         case 1:
-            if (!(P0191_VF(0x55c) <= 0.0f)) {
+            if (P0191_VF(0x55c) <= 0.0f) {
                 float r = MTH_FloatRand_C(0.0f, 100.0f);
                 if (r > 50.0f) {
                     res = 0x2b;

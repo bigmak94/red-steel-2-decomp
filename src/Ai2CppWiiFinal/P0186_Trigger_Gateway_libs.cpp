@@ -77,13 +77,16 @@ void Trigger_Gateway_libs::Trigger_Event_initTimer() {
     ((TG_vars*)m_vars)->f1d8 = 0.0f;
 }
 
-// NONMATCHING: 99.7% signal temp and local swapped stack slots (sig at 0x18 in target, here 0x6c)
+inline SCR_tt_Signal_ TG_MakeSig(SCR* scr) {
+    SCR_tt_Signal_ s;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&s, scr, "Trigger_Gateway_ManagerCallback", &Trigger_Gateway_libs::TRIGGER_Trigger_Gateway_ManagerCallback);
+    return s;
+}
 void Trigger_Gateway_libs::Trigger_Load_WOR_List() {
     SCR2CPP_Context ctx(m_scr);
     if (((TG_vars*)m_vars)->u1e0 == 0) {
         ((TG_vars*)m_vars)->u1e0 = 1;
-        SCR_tt_Signal_ sig;
-        ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "Trigger_Gateway_ManagerCallback", &Trigger_Gateway_libs::TRIGGER_Trigger_Gateway_ManagerCallback);
+        SCR_tt_Signal_ sig = TG_MakeSig(m_scr);
         ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e88)))->RS2_LoadingManager_LoadGroup(ObjMe(), sig, ((TG_vars*)m_vars)->u0, ((TG_vars*)m_vars)->u4, ((TG_vars*)m_vars)->u8, ((TG_vars*)m_vars)->uc);
     }
 }

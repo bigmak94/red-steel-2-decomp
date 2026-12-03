@@ -95,9 +95,15 @@ public:
 void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
     SCR2CPP_Context ctx(m_scr);
     long n = 0;
-    for (long a = 0; a < UV(0xB908); a++) {
-        for (long j = a + 1; j < UV(0xB908); j++) {
-            if (UVU(0xB910 + a * 4) == UVU(0xB910 + j * 4)) {
+    long a = 0;
+    long aoff = 0;
+    for (; a < UV(0xB908); a++, aoff += 4) {
+        long j = a + 1;
+        long joff = j << 2;
+        for (; j < UV(0xB908); j++, joff += 4) {
+            unsigned long kj = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + joff + 0x10000 - 0x46F0);
+            unsigned long ka = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + 0x10000 - 0x46F0 + aoff);
+            if (ka == kj) {
                 n++;
             }
         }
@@ -115,11 +121,14 @@ void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
 void CheckPoint_LIB::Chkp_TestDoublon() {
     SCR2CPP_Context ctx(m_scr);
     long n = 0;
-    for (long a = 0; a < UV(0xA100); a++) {
-        long jo = (a + 1) << 2;
-        for (long j = a + 1; j < UV(0xA100); j++) {
-            unsigned long kj = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (j << 2) + 0x10000 - 0x5EF8);
-            unsigned long ka = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (a << 2) + 0x10000 - 0x5EF8);
+    long a = 0;
+    long aoff = 0;
+    for (; a < UV(0xA100); a++, aoff += 4) {
+        long j = a + 1;
+        long joff = j << 2;
+        for (; j < UV(0xA100); j++, joff += 4) {
+            unsigned long kj = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + joff + 0x10000 - 0x5EF8);
+            unsigned long ka = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + 0x10000 - 0x5EF8 + aoff);
             if (ka == kj) {
                 n++;
             }
@@ -255,7 +264,8 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_semitrinkle(long a, long b, long c,
 // NONMATCHING: 96.2% local/branch layout in the second loop
 void CheckPoint_LIB::ChkpPosArray_SmoothSort_smoothSort(unsigned long* keys, long* x, long* y, long n) {
     SCR2CPP_Context ctx(m_scr);
-    if (n > 1) {
+    if (n <= 1) return;
+    {
         long i = 1;
         long head = 0;
         long pshift = 1;
@@ -264,7 +274,7 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_smoothSort(unsigned long* keys, lon
         while (i != n) {
             if (MTH_IntModulo_C(pshift, 8) == 3) {
                 ChkpPosArray_SmoothSort_sift(head, p1, p0, keys, x, y);
-                pshift = (pshift + 1) >> 2;
+                pshift = (pshift + 1) / 4;
                 ChkpPosArray_SmoothSort_up(p1, p0);
                 ChkpPosArray_SmoothSort_up(p1, p0);
             } else if (MTH_IntModulo_C(pshift, 4) == 1) {
@@ -291,7 +301,7 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_smoothSort(unsigned long* keys, lon
                 head--;
                 pshift--;
                 while (MTH_IntModulo_C(pshift, 2) == 0) {
-                    pshift = pshift >> 1;
+                    pshift = pshift / 2;
                     ChkpPosArray_SmoothSort_up(p1, p0);
                 }
             } else if (p1 >= 3) {
@@ -633,6 +643,7 @@ void CheckPoint_LIB::Actor_UpdateDataFromLastCheckpoint(object o) {
         }
         if (ChkPt_LoadCheckPointInfosForObject(key, data)) {
             Actor_CheckpointExchange(data, 1);
+            return;
         }
     }
 }
@@ -649,5 +660,4 @@ void CheckPoint_LIB::StaticInit() {}
 // Init__14CheckPoint_LIBFP3SCR
 void CheckPoint_LIB::Init(SCR* scr) {
     m_scr = scr;
-    m_obj = SCR_go_GetObject(scr);
-}
+    m_obj = SCR_go

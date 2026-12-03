@@ -543,24 +543,22 @@ END:
 }
 
 // RS2_Tutorial_HiddenMove_GetCurrentTxg__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 99.7% switch-table block layout differs slightly
 long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_GetCurrentTxg() {
     SCR2CPP_Context ctx(m_scr);
     switch (*(long*)((char*)m_vars + 0x18)) {
-    case 0: return 0x95302d38;
     case 1: return 0x95302bbb;
+    case 0: return 0x95302d38;
     case 2: return 0x95302ce4;
-    case 3: return 0x95302ccf;
-    case 4: return 0x95302d23;
-    case 5: return 0x95302cf9;
     case 6: return 0x95302cba;
+    case 3: return 0x95302ccf;
+    case 5: return 0x95302cf9;
     case 7: return 0x95302d0e;
+    case 4: return 0x95302d23;
     default: return 0x95302bbb;
     }
 }
 
 // RS2_Tutorial_HiddenMove_GetCurrentVideoID__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 99.3% merged return-block layout differs by a few instructions
 long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_GetCurrentVideoID() {
     SCR2CPP_Context ctx(m_scr);
     long v = *(long*)((char*)m_vars + 0x18);
@@ -574,14 +572,14 @@ G004:
     if (v == 7) goto L17a;
     if (v > 7) goto L17b;
     goto L18;
-L1a:
-    return 0x1a;
 L17a:
     return 0x17;
 L18:
     return 0x18;
 L19:
     return 0x19;
+L1a:
+    return 0x1a;
 L17b:
     return 0x17;
 }

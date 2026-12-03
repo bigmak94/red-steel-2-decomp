@@ -1218,27 +1218,23 @@ long RS2_Pawn_Player_libs::PawnPlr_OwnUpLife(long a) {
     return r;
 }
 
-// NONMATCHING: 99.5% register assignment of vars/initVars pointers differs
 void RS2_Pawn_Player_libs::PawnPlr_SetUpLife(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     INVMGR()->InventoryManager_SetLifeUpgrade(a, b);
     float v = INVMGR()->InventoryManager_GetLifeUpgradeValue();
     char* iv = (char*)m_initVars;
-    char* vv = (char*)m_vars;
     float k = *(float*)(iv + 0x1e28);
-    *(float*)(vv + 0x4) = k * v + *(float*)(vv + 0x4);
+    *(float*)((char*)m_vars + 0x4) = k * v + *(float*)((char*)m_vars + 0x4);
     PawnPlr_SetRefillLifeMode(1);
 }
 
-// NONMATCHING: 99.5% register assignment of vars/initVars pointers differs
 void RS2_Pawn_Player_libs::PawnPlr_AddLifeUpgrade() {
     SCR2CPP_Context ctx(m_scr);
     INVMGR()->InventoryManager_AddLifeUpgrade();
     float v = INVMGR()->InventoryManager_GetLifeUpgradeValue();
     char* iv = (char*)m_initVars;
-    char* vv = (char*)m_vars;
     float k = *(float*)(iv + 0x1e28);
-    *(float*)(vv + 0x4) = k * v + *(float*)(vv + 0x4);
+    *(float*)((char*)m_vars + 0x4) = k * v + *(float*)((char*)m_vars + 0x4);
     PawnPlr_SetRefillLifeMode(1);
 }
 
@@ -1408,15 +1404,15 @@ long RS2_Pawn_Player_libs::Pawnplr_GetNewWeapon() {
     return -1;
 }
 
-// NONMATCHING: 98.9% loop counter/register allocation differs
+// NONMATCHING: 99.1% loop counter/register allocation differs
 long RS2_Pawn_Player_libs::PawnPlr_GetFFTargettedNumber(MDF* mdf) {
     SCR2CPP_Context ctx(m_scr);
     if (!SCR_IsModel_C((SCR*)mdf, lbl_1_bss_74C)) {
         return -1;
     }
-    long n = 0;
-    long i = 0;
     long off = 0;
+    long i = 0;
+    long n = 0;
     for (; i < 9; ++i, off += 4) {
         if (*(long*)((char*)m_initVars + off + 0x1e38) != 0) {
             for (long j = 0; j < ((FFTargetNative*)SCR_go_GetNativeObject((SCR*)mdf))->vt31(); ++j) {

@@ -1278,7 +1278,6 @@ void RS2_Pawn_Player_libs::PawnPlr_StabUpdate() {
     PawnPlr_TrailUpdate();
 }
 
-// NONMATCHING: 99.4% stack/register layout
 // PawnPlr_StabStart__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_StabStart() {
     SCR2CPP_Context ctx(m_scr);
@@ -1307,10 +1306,10 @@ void RS2_Pawn_Player_libs::PawnPlr_StabStart() {
         ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyPlayerPowerSlash(*(object*)&locked, *(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
         *(float*)((char*)m_initVars + 0x728) = ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_GetSnapDistance();
         if (*(long*)((char*)m_initVars + 0x3c) == 2) {
-            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x728) += 3.6f;
             *(float*)((char*)m_initVars + 0x724) = 15.0f;
         } else {
-            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x728) += 3.6f;
             *(float*)((char*)m_initVars + 0x724) = 20.0f;
         }
         if (OBJ_Dist_C(m_obj, (OBJ*)locked.m_handle) < *(float*)((char*)m_initVars + 0x728)) {
@@ -1682,10 +1681,10 @@ void RS2_Pawn_Player_libs::PawnPlr_SlashStart() {
         ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyPlayerPowerSlash(*(object*)&lk38, *(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
         *(float*)((char*)m_initVars + 0x728) = ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_GetSnapDistance();
         if (*(long*)((char*)m_initVars + 0x3c) == 2) {
-            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x728) += 3.6f;
             *(float*)((char*)m_initVars + 0x724) = 15.0f;
         } else {
-            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x728) += 3.6f;
             *(float*)((char*)m_initVars + 0x724) = 20.0f;
         }
         if (OBJ_Dist_C(m_obj, (OBJ*)lk38.m_handle) < *(float*)((char*)m_initVars + 0x728)) {
@@ -1701,7 +1700,7 @@ void RS2_Pawn_Player_libs::PawnPlr_SlashStart() {
     }
     *(long*)((char*)m_initVars + 0x1f28) = 0;
 }
-// NONMATCHING: 97.4% stack layout (object temporary before SCR_ObjMe_C)
+// NONMATCHING: 97.5% stack layout (object temporary before SCR_ObjMe_C)
 // PawnPlr_HiddenMoveStart__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     SCR2CPP_Context ctx(m_scr);
@@ -1718,8 +1717,7 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
         *(long*)((char*)m_initVars + 0x5a8) = SFX_NATIVE()->SfxManager_Fx_GetId(me, 0x4000d, zero);
         object o54;
         o54.m_handle = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(m_obj, 6, 0), 0x3b);
-        object o58 = ObjMe();
-        SFX_NATIVE()->SfxManager_Fx_SetId_SetFather(o58, *(long*)((char*)m_initVars + 0x5a8), o54);
+        SFX_NATIVE()->SfxManager_Fx_SetId_SetFather(ObjMe(), *(long*)((char*)m_initVars + 0x5a8), o54);
     }
     *(long*)((char*)m_initVars + 0x608) = 1;
     *(float*)((char*)m_initVars + 0x5f0) = 0.2f;

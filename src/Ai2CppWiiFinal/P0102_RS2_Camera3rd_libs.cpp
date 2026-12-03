@@ -81,7 +81,7 @@ long RS2_Camera3rd_libs::Cam3rd_GetViewportIndex() {
 }
 
 // Cam3rd_SetPawn__18RS2_Camera3rd_libsF6object
-// NONMATCHING: 89% object copy/reload order around SCR_go_GetUniverseInit (store to +0x48 must follow the handle compare)
+// NONMATCHING: 99.5% last instruction-order diff (reload of m_obj handle after the universe call)
 void RS2_Camera3rd_libs::Cam3rd_SetPawn(object p) {
     SCR2CPP_Context ctx(m_scr);
     CP(0x4c) = p.m_handle;

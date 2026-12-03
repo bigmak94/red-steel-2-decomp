@@ -214,14 +214,13 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsPlayerDirTowardMe(object o) {
     return 0;
 }
 
-// NONMATCHING: 99.8% branch/return polarity differs
 // TgtMgr_IsTargetVisible__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetVisible(object o) {
     SCR2CPP_Context ctx(m_scr);
-    if (((RS2_Actor_libs*)SCR_go_GetNativeObject(OBJ_GetModifier(m_scr, *(object*)&m_obj, o, lbl_1_bss_584)))->Actor_IsPlayerDetected() != 0) {
-        return 1;
+    if (((RS2_Actor_libs*)SCR_go_GetNativeObject(OBJ_GetModifier(m_scr, *(object*)&m_obj, o, lbl_1_bss_584)))->Actor_IsPlayerDetected() == 0) {
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 // TgtMgr_IsTargetInTargettingRange__27RS2_Targetting_Manager_libsF6object
@@ -232,31 +231,29 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInTargettingRange(object o) {
     return sq < vars[0] * vars[0];
 }
 
-// NONMATCHING: 92.6% float compare/branch form differs
 // TgtMgr_IsTargetInLockingRange__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInLockingRange(object o) {
     SCR2CPP_Context ctx(m_scr);
+    float* vars = (float*)m_vars;
     float sq = OBJ_SqrDist_C(*(OBJ**)((char*)m_initVars + 0x20), *(OBJ**)&o);
-    float r = *(float*)((char*)m_vars + 0x4);
-    if (!(sq < r * r)) {
-        return 0;
+    float r = vars[1];
+    if (sq < r * r) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
-// NONMATCHING: 93.8% IsDead check branch polarity and extra temp
 // TgtMgr_IsTargetDead__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetDead(object o) {
     SCR2CPP_Context ctx(m_scr);
     SCR* n = OBJ_GetModifier(m_scr, *(object*)&m_obj, o, lbl_1_bss_584);
-    if (((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_IsDead() == 0) {
-        return 0;
-    }
-    float tod = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetTimeOfDeath();
-    float elapsed = TIME_Get_C() - tod;
-    float lat = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetDeathLatency();
-    if (elapsed >= lat) {
-        return 1;
+    if (((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_IsDead() != 0) {
+        float tod = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetTimeOfDeath();
+        float elapsed = TIME_Get_C() - tod;
+        float lat = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetDeathLatency();
+        if (elapsed >= lat) {
+            return 1;
+        }
     }
     return 0;
 }
@@ -289,7 +286,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsLockMode() {
     return *(long*)((char*)m_initVars + 0x3cc);
 }
 
-// NONMATCHING: 95.4% register allocation of handle/me vars
+// NONMATCHING: 95.5% handle/me register allocation (h in r29 vs r30) and early-return epilogue
 // TgtMgr_IsTargetAutoLockable__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetAutoLockable(object o) {
     TgtMgrStatics580* st = &lbl_1_bss_580;
@@ -310,10 +307,10 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetAutoLockable(object o) {
     OBJ* me = *(OBJ**)((char*)m_initVars + 0x20);
     float range = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetAutoLockingRange();
     float d = OBJ_Dist_C(me, (OBJ*)h);
-    if (!(d < range)) {
-        return 0;
+    if (d < range) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // NONMATCHING: 96.0% register allocation and object copies

@@ -136,15 +136,15 @@ long RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerUpgradeSynergy(l
     return -1;
 }
 
-// NONMATCHING: 99.3% vars pointer kept in a different register
+// NONMATCHING: 99.5% vars pointer kept in a different register
 long RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerUpgradeLvl(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (b == 3) {
         return InventoryManager_GetSpecialPowerUpgradeSynergy(a);
     }
     char* v = (char*)m_initVars;
+    long t = *(long*)(v + a * 4 + 0x64) + b * 2;
     char* e = v + a * 4;
-    long t = *(long*)(e + 0x64) + b * 2;
     if (t >= 0x16 || (a < 4 && t >= *(long*)(e + 0x68))) {
         return -2;
     }
@@ -575,7 +575,7 @@ void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84)))->Hud_ExtraLife_Set(e);
 }
 
-// NONMATCHING: 88.9% virtual base casts and call sequence differ
+// NONMATCHING: 89.5% stack frame layout of the object temps (0x40 frame in original)
 long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_CapabilitiesInit();
@@ -598,7 +598,7 @@ long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
         long data;
         Global_ResetCheckstock(m_scr, *(object*)&m_obj, &data);
         CheckPoint_LIB* cp = this;
-        cp->Actor_UpdateDataFromLastCheckpoint(*(object*)&data);
+        cp->Actor_CheckpointExchange(&data, 0);
         long key = OBJ_KeyGet_C((OBJ*)m_obj);
         cp->ChkPt_SaveCheckPointInfosForObject(key, &data);
     }

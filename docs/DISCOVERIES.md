@@ -318,3 +318,9 @@ Use `grep -n -A30 "::MSGLIB_RegisterMe()" src/Ai2CppWiiFinal/P0225_*.cpp` to see
   call the original uses, and its body matches P0239. Open: a few functions copy it INLINE (interleaved
   lfs/stfs + lwz/stw, e.g. InputManager_GetWiiMotionPlusOrientation) - same family as the S_DamageContext
   inline-copy problem.
+
+## Return slot passed straight to an engine out-pointer call (NRVO through an inline wrapper)
+Target: `mr r5, r30` (r30 = hidden return slot) before `bl IO_JoystickAccelGet_C`, no copy afterwards.
+A named local + `return v;` copies it (78%). Fix (P0241, 78% -> 100%):
+`inline vector WM_AccelGet(long j, long k) { vector r; IO_JoystickAccelGet_C(j, k, (MTH_tt_Vector3*)&r); return r; }`
+then `return WM_AccelGet(...);` in the function (other paths may still `return vector(0,0,0);`).

@@ -1060,7 +1060,7 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_AfterApply(ViD_tt_Stock_& stk) {
 }
 
 // PawnPlr_UpdateMoveDuringImpact__20RS2_Pawn_Player_libsFl
-// NONMATCHING: 93% one case-3 compare/branch pair missing (empty case folded by the compiler); local stack order differs
+// NONMATCHING: 98% extra trailing branch in the switch and local stack order (p1/temp slots)
 void RS2_Pawn_Player_libs::PawnPlr_UpdateMoveDuringImpact(long arg) {
     SCR2CPP_Context ctx(m_scr);
     float f = 0.0f;
@@ -1073,6 +1073,7 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateMoveDuringImpact(long arg) {
             f = 8.0f;
             break;
         case 3:
+            f = 0.0f;
             break;
         }
     } else {
@@ -1084,6 +1085,7 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateMoveDuringImpact(long arg) {
             f = 8.0f;
             break;
         case 3:
+            f = 0.0f;
             break;
         }
     }

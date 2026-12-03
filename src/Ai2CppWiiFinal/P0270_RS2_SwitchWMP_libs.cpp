@@ -323,7 +323,7 @@ void RS2_SwitchWMP_libs::SwitchWMP_PlayerIn() {
                     SWV_L(0x3e8) = 1;
                 }
                 ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_NotifyNearIngredient(ObjMe());
-                return;
+                goto END;
             }
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_UnregisterNearIngredient(ObjMe());
             if (SWV_L(0x3e8) != 0) {
@@ -338,6 +338,8 @@ void RS2_SwitchWMP_libs::SwitchWMP_PlayerIn() {
             SWV_L(0x3e8) = 0;
         }
     }
+END:
+    ;
 }
 
 void RS2_SwitchWMP_libs::SwitchWMP_PlaySound(long snd) {
@@ -413,34 +415,40 @@ void RS2_SwitchWMP_libs::SwitchWMP_SetRotationToSwitch(float f) {
     OBJ_SightSet_C((OBJ*)SWV_P(0x3b0), &rot, &banking);
 }
 
-// NONMATCHING: 99.7% float-to-int conversion operand order
 float RS2_SwitchWMP_libs::SwitchWMP_GetSnap(float x) {
     SCR2CPP_Context ctx(m_scr);
     long idx = SWV_L(0x3d4);
     long idx2 = *(long*)((char*)m_vars + idx * 4 + 0x400);
     long w = *(long*)((char*)m_vars + idx2 * 4 + 0x414);
     long k = SWV_L(0xc);
-    if (!(x >= (float)(w - k)) && !(x <= (float)(w + k))) { return (float)w; }
+    if (!(x >= (float)(w - k))) goto RETX;
+    if (!(x <= (float)(w + k))) goto RETX;
+    return (float)w;
+RETX:
     return x;
 }
 
-// NONMATCHING: 99.6% merged early-return branch layout
 long RS2_SwitchWMP_libs::SwitchWMP_IsValid(float x) {
     SCR2CPP_Context ctx(m_scr);
     long idx = SWV_L(0x3d4);
     long idx2 = *(long*)((char*)m_vars + idx * 4 + 0x400);
     long w = *(long*)((char*)m_vars + idx2 * 4 + 0x414);
     long k = SWV_L(0x10);
-    if (x >= (float)(w - k) || x <= (float)(w + k)) { return 0; }
-    return 1;
+    if (!(x >= (float)(w - k))) goto RET0;
+    if (!(x <= (float)(w + k))) goto RET0;
+    { long rv = 1; return rv; }
+RET0:
+    return 0;
 }
 
-// NONMATCHING: 99.6% merged early-return branch layout
 long RS2_SwitchWMP_libs::SwitchWMP_IsValidLight(float x, long l) {
     SCR2CPP_Context ctx(m_scr);
     long k = SWV_L(0x10);
-    if (x >= (float)(l - k) || x <= (float)(l + k)) { return 0; }
-    return 1;
+    if (!(x >= (float)(l - k))) goto RET0;
+    if (!(x <= (float)(l + k))) goto RET0;
+    { long rv = 1; return rv; }
+RET0:
+    return 0;
 }
 
 // NONMATCHING: 91.4% temp object and RadToDeg argument layout
@@ -448,7 +456,6 @@ float RS2_SwitchWMP_libs::SwitchWMP_GetWMPFrame() {
     SCR2CPP_Context ctx(m_scr);
     float dbz = SwitchWMP_GetDeltaBankingZ();
     float a = MTH_FloatAbs_C(dbz);
-    SWI_L(0xe24) = 0;
     *(float*)((char*)m_initVars + 0xe24) = *(float*)((char*)m_initVars + 0xe24) + a;
     void* h = (void*)m_obj;
     float deg = RadToDeg(m_scr, *(object*)&h, dbz);
@@ -798,9 +805,9 @@ void RS2_SwitchWMP_libs::SwitchWMP_Update() {
 long RS2_SwitchWMP_libs::SwitchWMP_ReinitHandPos() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_F(0x3d8) > 0.0f) {
-        SWV_F(0x3dc) = SWV_F(0x3dc) + 0.5f;
+        SWV_F(0x3dc) += 0.5f;
         SWV_F(0x3d8) = SWV_F(0x3d8) - SWV_F(0x3dc);
-        if (SWV_F(0x3dc) < 1.0f) { SWV_F(0x3dc) = 0.0f; }
+        if (SWV_F(0x3dc) >= 1.0f) { SWV_F(0x3dc) = 0.0f; }
         void* mg = SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
         typedef void (*VF)(void*, float);
         VF fn = *(VF*)((char*)*(void**)((char*)mg + 4) + 0xac);

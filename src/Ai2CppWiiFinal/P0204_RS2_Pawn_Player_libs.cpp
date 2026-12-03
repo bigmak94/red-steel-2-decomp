@@ -1110,11 +1110,11 @@ void RS2_Pawn_Player_libs::PawnPlr_ScriptedActionEnd() {
     }
 }
 
-// NONMATCHING: 98.2% ordering of the object temp for the second DegToRad call
 void RS2_Pawn_Player_libs::PawnPlr_ParadeSlashUpdate() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, ObjFromPtr(m_obj), 35.0f);
-    *(float*)((char*)m_initVars + 0x5d4) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x5d0), DegToRad(m_scr, ObjFromPtr(m_obj), 35.0f), MTH_FloatCurve_C((MTH_tt_Curve*)*(void**)((char*)m_initVars + 0x530), ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18))));
+    float ratio = ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18));
+    *(float*)((char*)m_initVars + 0x5d4) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x5d0), DegToRad(m_scr, ObjFromPtr(m_obj), 35.0f), MTH_FloatCurve_C((MTH_tt_Curve*)*(void**)((char*)m_initVars + 0x530), ratio));
     if (PawnPlr_ApplyPowerSlashDamages(0.2f, 1)) {
         *(long*)((char*)m_initVars + 0x58c) = COLOR_SetRGBA_C(0xff, 0x8f, 0x3f, 0xff);
     }
@@ -1316,9 +1316,10 @@ void RS2_Pawn_Player_libs::PawnPlr_ReloadBlendStop() {
     *(long*)((char*)m_initVars + 0xaac) = -1;
 }
 
-// NONMATCHING: 96.6% register allocation of loop variables and this pointer
+// NONMATCHING: 98.1% register allocation of loop variables and this pointer
 void RS2_Pawn_Player_libs::PawnPlr_FF_UpdateDisplay(long n) {
     SCR2CPP_Context ctx(m_scr);
+    unsigned short* ws = lbl_1_rodata_70F4;
     for (long k = n; k < 9; k++) {
         OBJ* r29 = *(OBJ**)((char*)m_initVars + 0x1e38 + k * 4);
         if (r29 != 0) {
@@ -1365,7 +1366,7 @@ void RS2_Pawn_Player_libs::PawnPlr_FF_UpdateDisplay(long n) {
                 }
             }
             p.x = p.x + (0.03f * (float)r27 + -0.045f);
-            STR_Display_W_C(lbl_1_rodata_70F4, &p, 0.0f);
+            STR_Display_W_C(ws, &p, 0.0f);
         }
     }
 }

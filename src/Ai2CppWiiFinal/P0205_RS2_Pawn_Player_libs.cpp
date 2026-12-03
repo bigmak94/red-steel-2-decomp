@@ -1218,7 +1218,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveEnd() {
     PawnPlr_TrailSetActivity(0, 0.0f, 0);
 }
 
-// NONMATCHING: 86.2% object temp for DegToRad stored to stack before MTH call (register/stack order)
+// NONMATCHING: 88.5% object temp for DegToRad stored to stack before MTH call (register/stack order)
 void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveUpdate() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, ObjFromHandle((long)m_obj), 35.0f);
@@ -1227,8 +1227,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveUpdate() {
     if (*(long*)((char*)m_initVars + 0x3c) == 4) {
         curve = *(void**)((char*)m_initVars + 0x534);
     }
-    ObjFromHandle o2((long)m_obj);
     float t = MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio);
+    ObjFromHandle o2((long)m_obj);
     float b = DegToRad(m_scr, o2, 35.0f);
     *(float*)((char*)m_initVars + 0x5d4) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x5d0), b, t);
     if (*(long*)((char*)m_initVars + 0x578) == 0) {
@@ -1238,7 +1238,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveUpdate() {
     }
 }
 
-// NONMATCHING: 89.0% object temp for DegToRad stored to stack before MTH call (register/stack order)
+// NONMATCHING: 90.2% object temp for DegToRad stored to stack before MTH call (register/stack order)
 void RS2_Pawn_Player_libs::PawnPlr_Power_LiftUpdate() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, ObjFromHandle((long)m_obj), 35.0f);
@@ -1247,8 +1247,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_LiftUpdate() {
     if (*(long*)((char*)m_initVars + 0x3c) == 4) {
         curve = *(void**)((char*)m_initVars + 0x534);
     }
-    ObjFromHandle o2((long)m_obj);
     float t = MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio);
+    ObjFromHandle o2((long)m_obj);
     float b = DegToRad(m_scr, o2, 35.0f);
     *(float*)((char*)m_initVars + 0x5d4) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x5d0), b, t);
     if (*(long*)((char*)m_initVars + 0x578) != 0) {
@@ -1264,6 +1264,9 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_LiftUpdate() {
     }
 }
 
+inline vector FF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FF_View2D(vector& a) { vector r; CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector FF_OwnerPos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 // NONMATCHING: 99.5% stack frame 16 bytes larger (vector temporary layout)
 void RS2_Pawn_Player_libs::PawnPlr_FFShoot() {
     SCR2CPP_Context ctx(m_scr);

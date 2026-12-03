@@ -286,7 +286,9 @@ float SlowMotion_GetRealDT(SCR*, object);
 #define NATIVE_IB(o) ((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)IVL(o)))
 class RS2_Input_Wiimote_libs { public: float Wiimote_GetSlashMaxAccel(); };
 #define FVL(o) (*(float*)((char*)m_initVars + (o)))
-class RS2_Input_Base_libs { public: long InputBase_IsConnectedAndWorking(); long InputBase_ButtonTrigger(long); long InputBase_ButtonJustReleased(long); long InputBase_ButtonPressed(long); vector InputBase_GetPadPosition(long); };
+class RS2_Input_Base_libs { public: long InputBase_IsConnectedAndWorking(); long InputBase_ButtonTrigger(long); long InputBase_ButtonJustReleased(long); long InputBase_ButtonPressed(long); vector InputBase_GetPadPosition(long); void InputBase_SetActivation(long); };
+class RS2_VDummy : public virtual SCR2CPP_Root { public: virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); };
+float TIME_Get_C();
 class RS2_PlayerController_libs { public: long PC_Get3CMode(); };
 long MTH_FloatNullEpsilon_C(float);
 long MTH_FloatNullToler_C(float, float);
@@ -305,6 +307,11 @@ long RS2_InputManager_libs::InputManager_MoveLeftInIngredientDetected() {
     return r;
 }
 
+void RS2_InputManager_libs::InputManager_StickMovementEnable(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0x1d64) = v;
+}
+
 long RS2_InputManager_libs::InputManager_StatsMenuButtonDetected() {
     SCR2CPP_Context ctx(m_scr);
     long r = *(long*)((char*)m_initVars + 0x384);
@@ -320,26 +327,6 @@ void RS2_InputManager_libs::InputManager_DisplayContextStack() {
     DBG_TraceEOL_C(m_scr, 0);
 }
 
-long RS2_InputManager_libs::InputManager_GetContext() {
-    SCR2CPP_Context ctx(m_scr);
-    char* b = (char*)m_initVars;
-    long n = *(long*)(b + 0x1d24);
-    long r = *(long*)(b + n * 4 + 0x1d28);
-    return r;
-}
-
-long RS2_InputManager_libs::TExec_InputManager_PushContext(ViD_tt_Stock_& stk) {
-    SCR2CPP_Context ctx(m_scr);
-    InputManager_PushContext(*(long*)&stk);
-    return 1;
-}
-
-long RS2_InputManager_libs::TExec_InputManager_PopContext(ViD_tt_Stock_& stk) {
-    SCR2CPP_Context ctx(m_scr);
-    InputManager_PopContext(*(long*)&stk);
-    return 1;
-}
-
 void RS2_InputManager_libs::InputManager_PushContext(long v) {
     SCR2CPP_Context ctx(m_scr);
     ViD_tt_Stock_ stk;
@@ -353,6 +340,7 @@ void RS2_InputManager_libs::InputManager_PushContext(long v) {
     }
 }
 
+// NONMATCHING: 98.5% base pointer kept in the wrong register and the found-branch exit layout differs
 void RS2_InputManager_libs::InputManager_PopContext(long v) {
     SCR2CPP_Context ctx(m_scr);
     ViD_tt_Stock_ stk2;
@@ -385,6 +373,26 @@ void RS2_InputManager_libs::InputManager_PopContext(long v) {
         *(long*)((char*)m_initVars + 0x1d24) = *(long*)((char*)m_initVars + 0x1d24) - 1;
         SCR_CallSignal_C((SCR_tt_Signal_*)((char*)m_initVars + *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1d24) * 4 + 0x1d28) * 0x54 + 0x1154), &stk);
     }
+}
+
+long RS2_InputManager_libs::InputManager_GetContext() {
+    SCR2CPP_Context ctx(m_scr);
+    char* b = (char*)m_initVars;
+    long n = *(long*)(b + 0x1d24);
+    long r = *(long*)(b + n * 4 + 0x1d28);
+    return r;
+}
+
+long RS2_InputManager_libs::TExec_InputManager_PushContext(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    InputManager_PushContext(*(long*)&stk);
+    return 1;
+}
+
+long RS2_InputManager_libs::TExec_InputManager_PopContext(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    InputManager_PopContext(*(long*)&stk);
+    return 1;
 }
 
 long RS2_InputManager_libs::InputManager_EnterInput_None(ViD_tt_Stock_& stk) {
@@ -434,11 +442,6 @@ long RS2_InputManager_libs::InputManager_ExitInput_Rodeo(ViD_tt_Stock_& stk) {
     ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e74)))->CamFPS_StopControlled();
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StopControlled();
     return 0;
-}
-
-void RS2_InputManager_libs::InputManager_StickMovementEnable(long v) {
-    SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x1d64) = v;
 }
 
 long RS2_InputManager_libs::InputManager_UpdateInput_InGameWiideo(ViD_tt_Stock_& stk) {
@@ -579,300 +582,199 @@ long RS2_InputManager_libs::InputManager_UpdateInput_Pause(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-void RS2_InputManager_libs::InputManager_ResetInputs() {
+// NONMATCHING: 97.5% the twelve timer compares reuse the m_initVars register that the original reloads
+long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    IVL(0x260) = 0;
-    IVL(0x264) = 0;
-    IVL(0x268) = 0;
-    IVL(0x26c) = 0;
-    IVL(0x274) = 0;
-    IVL(0x270) = 0;
-    IVL(0x278) = 0;
-    IVL(0x280) = 0;
-    IVL(0x27c) = 0;
-    IVL(0x284) = 0;
-    IVL(0x294) = 0;
-    IVL(0x38c) = 0;
-    IVL(0x2ac) = 0;
-    IVL(0x2b0) = 0;
-    IVL(0x298) = 0;
-    IVL(0x29c) = 0;
-    IVL(0x2a0) = 0;
-    IVL(0x2a4) = 0;
-    IVL(0x2a8) = 0;
-    IVL(0x2b4) = 0;
-    IVL(0x2b8) = 0;
-    IVL(0x2bc) = 0;
-    IVL(0x2c0) = 0;
-    IVL(0x2c8) = 0;
-    IVL(0x2c4) = 0;
-    IVL(0x370) = 0;
-    IVL(0x384) = 0;
-    IVL(0x2cc) = 0;
-    IVL(0x2d4) = 0;
-    IVL(0x2d8) = 0;
-    IVL(0x2e4) = 0;
-    IVL(0x2e8) = 0;
-    IVL(0x2ec) = 0;
-    IVL(0x2f0) = 0;
-    IVL(0x2f4) = 0;
-    IVL(0x2f8) = 0;
-    IVL(0x2fc) = 0;
-    IVL(0x300) = 0;
-    IVL(0x304) = 0;
-    IVL(0x308) = 0;
-    IVL(0x30c) = 0;
-    IVL(0x310) = 0;
-    IVL(0x314) = 0;
-    IVL(0x318) = 0;
-    IVL(0x31c) = 0;
-    IVL(0x320) = 0;
-    IVL(0x324) = 0;
-    IVL(0x328) = 0;
-    IVL(0x338) = 0;
-    IVL(0x334) = 0;
-    IVL(0x33c) = 0;
-    IVL(0x340) = 0;
-    IVL(0x344) = 0;
-    IVL(0x350) = 0;
-    IVL(0x34c) = 0;
-    IVL(0x348) = 0;
-    IVL(0x354) = 0;
-    IVL(0x358) = 0;
-    IVL(0x35c) = 0;
-    IVL(0x360) = 0;
-    IVL(0x364) = 0;
-    IVL(0x368) = 0;
-    IVL(0x36c) = 0;
-    IVL(0x25c) = 0;
-}
-
-long RS2_InputManager_libs::InputManager_UpdateInput_Ingredient(ViD_tt_Stock_& stk) {
-    SCR2CPP_Context ctx(m_scr);
-    object o = *(object*)&m_obj;
-    float dt = SlowMotion_GetRealDT(m_scr, o);
     if (IVL(0x250) != 0 && NATIVE_IB(0x250)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0xb4)) != 0) {
-            IVL(0x370) = 1;
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x58)) != 0) {
+            IVL(0x2f8) = 1;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x44)) != 0) {
-            IVL(0x294) = 1;
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x5c)) != 0) {
+            IVL(0x2fc) = 1;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x2c)) != 0) {
-            IVL(0x2e4) = 1;
-            IVL(0x25c) = 1;
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x60)) != 0) {
+            IVL(0x300) = 1;
         }
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 1
-            || ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 0) {
-            if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x10)) != 0) {
-                IVL(0x298) = 1;
-                IVL(0x25c) = 1;
-                FVL(0x374) = 2.0f;
-            }
-            if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x10)) != 0) {
-                IVL(0x29c) = 1;
-                FVL(0x374) = 2.0f;
-                IVL(0x25c) = 1;
-            }
-            if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x10)) != 0) {
-                if (FVL(0x374) > 0.0f) {
-                    FVL(0x374) = FVL(0x374) - dt;
-                }
-                if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
-                    FVL(0x374) = 2.0f;
-                    IVL(0x2a0) = 1;
-                    IVL(0x25c) = 1;
-                }
-            }
-            vector v = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
-            if (v.y < -0.8f) {
-                if (FVL(0x378) > 0.0f) {
-                    FVL(0x378) = FVL(0x378) - dt;
-                }
-                if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
-                    IVL(0x2a4) = 1;
-                }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x64)) != 0) {
+            IVL(0x304) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x68)) != 0) {
+            IVL(0x308) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x6c)) != 0) {
+            IVL(0x30c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x60)) != 0) {
+            float tv1 = FVL(0x32c);
+            if (tv1 <= 0.0f) {
+                IVL(0x310) = 1;
             } else {
-                FVL(0x378) = 0.3f;
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
             }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x64)) != 0) {
+            float tv2 = FVL(0x32c);
+            if (tv2 <= 0.0f) {
+                IVL(0x314) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x68)) != 0) {
+            float tv3 = FVL(0x32c);
+            if (tv3 <= 0.0f) {
+                IVL(0x318) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x6c)) != 0) {
+            float tv4 = FVL(0x32c);
+            if (tv4 <= 0.0f) {
+                IVL(0x31c) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x60)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x64)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x68)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x6c)) != 0) {
+            FVL(0x32c) = 0.8f;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x70)) != 0) {
+            IVL(0x320) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x74)) != 0) {
+            IVL(0x324) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x78)) != 0) {
+            IVL(0x328) = 1;
         }
     }
     if (IVL(0x254) != 0 && NATIVE_IB(0x254)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x148)) != 0) {
-            IVL(0x370) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xec)) != 0) {
+            IVL(0x2f8) = 1;
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe8)) != 0) {
-            IVL(0x2d8) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xf0)) != 0) {
+            IVL(0x2fc) = 1;
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe0)) != 0) {
-            IVL(0x294) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xf4)) != 0) {
+            IVL(0x300) = 1;
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xd4)) != 0) {
-            IVL(0x2e4) = 1;
-            IVL(0x25c) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xf8)) != 0) {
+            IVL(0x304) = 1;
         }
-    }
-    if (IVL(0x258) != 0 && NATIVE_IB(0x258)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1f0)) != 0) {
-            IVL(0x370) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xfc)) != 0) {
+            IVL(0x308) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x184)) != 0) {
-            IVL(0x294) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x100)) != 0) {
+            IVL(0x30c) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b4)) != 0) {
-            IVL(0x2e4) = 1;
-            IVL(0x25c) = 1;
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x150)) != 0) {
-            IVL(0x298) = 1;
-            IVL(0x25c) = 1;
-            FVL(0x374) = FVL(0x1f8);
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x150)) != 0) {
-            IVL(0x29c) = 1;
-            FVL(0x374) = 0.0f;
-            IVL(0x25c) = 1;
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x150)) != 0) {
-            if (FVL(0x374) > 0.0f) {
-                FVL(0x374) = FVL(0x374) - dt;
-            }
-            if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
-                FVL(0x374) = 0.0f;
-                IVL(0x2a0) = 1;
-                IVL(0x25c) = 1;
-            }
-        }
-        vector w = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
-        float yy = w.y;
-        if (MTH_FloatNullToler_C(1.0f + yy, 0.4f) != 0) {
-            if (FVL(0x378) > 0.0f) {
-                FVL(0x378) = FVL(0x378) - dt;
-            }
-            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
-                IVL(0x2a4) = 1;
-            }
-        } else {
-            FVL(0x378) = 0.3f;
-        }
-    }
-    return 0;
-}
-
-long RS2_InputManager_libs::InputManager_UpdateInput_SafePlace(ViD_tt_Stock_& stk) {
-    SCR2CPP_Context ctx(m_scr);
-    object o = *(object*)&m_obj;
-    float dt = SlowMotion_GetRealDT(m_scr, o);
-    if (IVL(0x250) != 0 && NATIVE_IB(0x250)->InputBase_IsConnectedAndWorking() != 0) {
-        vector a = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
-        if (a.x < -0.8f) {
-            IVL(0x2dc) = 1;
-        } else {
-            IVL(0x2dc) = 0;
-        }
-        vector b = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
-        if (b.x > 0.8f) {
-            IVL(0x2e0) = 1;
-        } else {
-            IVL(0x2e0) = 0;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x48)) != 0) {
-            IVL(0x2d4) = 1;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x44)) != 0) {
-            IVL(0x294) = 1;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x2c)) != 0) {
-            IVL(0x2e4) = 1;
-            IVL(0x25c) = 1;
-        }
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 1
-            || ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 0) {
-            vector c = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
-            if (c.y < -0.8f) {
-                if (FVL(0x378) > 0.0f) {
-                    FVL(0x378) = FVL(0x378) - dt;
-                }
-                if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
-                    IVL(0x2a4) = 1;
-                }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xf4)) != 0) {
+            float tv5 = FVL(0x32c);
+            if (tv5 <= 0.0f) {
+                IVL(0x310) = 1;
             } else {
-                FVL(0x378) = 0.3f;
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
             }
         }
-    }
-    if (IVL(0x254) != 0 && NATIVE_IB(0x254)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe4)) != 0) {
-            IVL(0x2d4) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xf8)) != 0) {
+            float tv6 = FVL(0x32c);
+            if (tv6 <= 0.0f) {
+                IVL(0x314) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe8)) != 0) {
-            IVL(0x2d8) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xfc)) != 0) {
+            float tv7 = FVL(0x32c);
+            if (tv7 <= 0.0f) {
+                IVL(0x318) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe0)) != 0) {
-            IVL(0x294) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0x100)) != 0) {
+            float tv8 = FVL(0x32c);
+            if (tv8 <= 0.0f) {
+                IVL(0x31c) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xd4)) != 0) {
-            IVL(0x2e4) = 1;
-            IVL(0x25c) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xf4)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xf8)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xfc)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0x100)) != 0) {
+            FVL(0x32c) = 0.8f;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x104)) != 0) {
+            IVL(0x320) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x108)) != 0) {
+            IVL(0x324) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x10c)) != 0) {
+            IVL(0x328) = 1;
         }
     }
     if (IVL(0x258) != 0 && NATIVE_IB(0x258)->InputBase_IsConnectedAndWorking() != 0) {
-        vector d = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
-        if (d.x < -0.8f) {
-            IVL(0x2dc) = 1;
-        } else {
-            IVL(0x2dc) = 0;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x190)) != 0) {
+            IVL(0x2f8) = 1;
         }
-        vector e = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
-        if (e.x > 0.8f) {
-            IVL(0x2e0) = 1;
-        } else {
-            IVL(0x2e0) = 0;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x194)) != 0) {
+            IVL(0x2fc) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x188)) != 0) {
-            IVL(0x2d4) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x198)) != 0) {
+            IVL(0x300) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x18c)) != 0) {
-            IVL(0x2d8) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x19c)) != 0) {
+            IVL(0x304) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x184)) != 0) {
-            IVL(0x294) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1a0)) != 0) {
+            IVL(0x308) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b4)) != 0) {
-            IVL(0x2e4) = 1;
-            IVL(0x25c) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1a4)) != 0) {
+            IVL(0x30c) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x150)) != 0) {
-            IVL(0x298) = 1;
-            IVL(0x25c) = 1;
-            FVL(0x374) = FVL(0x1f8);
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x150)) != 0) {
-            IVL(0x29c) = 1;
-            FVL(0x374) = 0.0f;
-            IVL(0x25c) = 1;
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x150)) != 0) {
-            if (FVL(0x374) > 0.0f) {
-                FVL(0x374) = FVL(0x374) - dt;
-            }
-            if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
-                FVL(0x374) = 0.0f;
-                IVL(0x2a0) = 1;
-                IVL(0x25c) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x198)) != 0) {
+            float tv9 = FVL(0x32c);
+            if (tv9 <= 0.0f) {
+                IVL(0x310) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
             }
         }
-        vector w = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
-        float yy = w.y;
-        if (MTH_FloatNullToler_C(1.0f + yy, 0.4f) != 0) {
-            if (FVL(0x378) > 0.0f) {
-                FVL(0x378) = FVL(0x378) - dt;
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x19c)) != 0) {
+            float tv10 = FVL(0x32c);
+            if (tv10 <= 0.0f) {
+                IVL(0x314) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
             }
-            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
-                IVL(0x2a4) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1a0)) != 0) {
+            float tv11 = FVL(0x32c);
+            if (tv11 <= 0.0f) {
+                IVL(0x318) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
             }
-        } else {
-            FVL(0x378) = 0.3f;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1a4)) != 0) {
+            float tv12 = FVL(0x32c);
+            if (tv12 <= 0.0f) {
+                IVL(0x31c) = 1;
+            } else {
+                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            }
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x198)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x19c)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x1a0)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x1a4)) != 0) {
+            FVL(0x32c) = 0.8f;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1a8)) != 0) {
+            IVL(0x320) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1ac)) != 0) {
+            IVL(0x324) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b0)) != 0) {
+            IVL(0x328) = 1;
         }
     }
     return 0;
@@ -1002,187 +904,755 @@ long RS2_InputManager_libs::InputManager_UpdateInput_DebugMenu(ViD_tt_Stock_& st
     return 0;
 }
 
-long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_tt_Stock_& stk) {
+long RS2_InputManager_libs::InputManager_UpdateInput_SafePlace(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
+    object o = *(object*)&m_obj;
+    float dt = SlowMotion_GetRealDT(m_scr, o);
     if (IVL(0x250) != 0 && NATIVE_IB(0x250)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x58)) != 0) {
-            IVL(0x2f8) = 1;
+        vector a = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
+        if (a.x < -0.8f) {
+            IVL(0x2dc) = 1;
+        } else {
+            IVL(0x2dc) = 0;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x5c)) != 0) {
-            IVL(0x2fc) = 1;
+        vector b = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
+        if (b.x > 0.8f) {
+            IVL(0x2e0) = 1;
+        } else {
+            IVL(0x2e0) = 0;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x60)) != 0) {
-            IVL(0x300) = 1;
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x48)) != 0) {
+            IVL(0x2d4) = 1;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x64)) != 0) {
-            IVL(0x304) = 1;
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x44)) != 0) {
+            IVL(0x294) = 1;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x68)) != 0) {
-            IVL(0x308) = 1;
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x2c)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
         }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x6c)) != 0) {
-            IVL(0x30c) = 1;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x60)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x310) = 1;
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 1
+            || ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 0) {
+            vector c = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
+            if (c.y < -0.8f) {
+                if (FVL(0x378) > 0.0f) {
+                    FVL(0x378) = FVL(0x378) - dt;
+                }
+                if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                    IVL(0x2a4) = 1;
+                }
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x378) = 0.3f;
             }
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x64)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x314) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x68)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x318) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x6c)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x31c) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x60)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x64)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x68)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x6c)) != 0) {
-            FVL(0x32c) = 0.8f;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x70)) != 0) {
-            IVL(0x320) = 1;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x74)) != 0) {
-            IVL(0x324) = 1;
-        }
-        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x78)) != 0) {
-            IVL(0x328) = 1;
         }
     }
     if (IVL(0x254) != 0 && NATIVE_IB(0x254)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xec)) != 0) {
-            IVL(0x2f8) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe4)) != 0) {
+            IVL(0x2d4) = 1;
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xf0)) != 0) {
-            IVL(0x2fc) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe8)) != 0) {
+            IVL(0x2d8) = 1;
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xf4)) != 0) {
-            IVL(0x300) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe0)) != 0) {
+            IVL(0x294) = 1;
         }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xf8)) != 0) {
-            IVL(0x304) = 1;
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xfc)) != 0) {
-            IVL(0x308) = 1;
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x100)) != 0) {
-            IVL(0x30c) = 1;
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xf4)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x310) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xf8)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x314) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xfc)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x318) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0x100)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x31c) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xf4)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xf8)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xfc)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0x100)) != 0) {
-            FVL(0x32c) = 0.8f;
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x104)) != 0) {
-            IVL(0x320) = 1;
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x108)) != 0) {
-            IVL(0x324) = 1;
-        }
-        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x10c)) != 0) {
-            IVL(0x328) = 1;
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xd4)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
         }
     }
     if (IVL(0x258) != 0 && NATIVE_IB(0x258)->InputBase_IsConnectedAndWorking() != 0) {
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x190)) != 0) {
-            IVL(0x2f8) = 1;
+        vector d = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
+        if (d.x < -0.8f) {
+            IVL(0x2dc) = 1;
+        } else {
+            IVL(0x2dc) = 0;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x194)) != 0) {
-            IVL(0x2fc) = 1;
+        vector e = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
+        if (e.x > 0.8f) {
+            IVL(0x2e0) = 1;
+        } else {
+            IVL(0x2e0) = 0;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x198)) != 0) {
-            IVL(0x300) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x188)) != 0) {
+            IVL(0x2d4) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x19c)) != 0) {
-            IVL(0x304) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x18c)) != 0) {
+            IVL(0x2d8) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1a0)) != 0) {
-            IVL(0x308) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x184)) != 0) {
+            IVL(0x294) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1a4)) != 0) {
-            IVL(0x30c) = 1;
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b4)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x198)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x310) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x150)) != 0) {
+            IVL(0x298) = 1;
+            IVL(0x25c) = 1;
+            FVL(0x374) = FVL(0x1f8);
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x150)) != 0) {
+            IVL(0x29c) = 1;
+            FVL(0x374) = 0.0f;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x150)) != 0) {
+            if (FVL(0x374) > 0.0f) {
+                FVL(0x374) = FVL(0x374) - dt;
+            }
+            if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
+                FVL(0x374) = 0.0f;
+                IVL(0x2a0) = 1;
+                IVL(0x25c) = 1;
             }
         }
-        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x19c)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x314) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+        vector w = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
+        float yy = w.y;
+        if (MTH_FloatNullToler_C(1.0f + yy, 0.4f) != 0) {
+            if (FVL(0x378) > 0.0f) {
+                FVL(0x378) = FVL(0x378) - dt;
             }
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1a0)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x318) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                IVL(0x2a4) = 1;
             }
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1a4)) != 0) {
-            if (FVL(0x32c) <= 0.0f) {
-                IVL(0x31c) = 1;
-            } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
-            }
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x198)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x19c)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x1a0)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x1a4)) != 0) {
-            FVL(0x32c) = 0.8f;
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1a8)) != 0) {
-            IVL(0x320) = 1;
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1ac)) != 0) {
-            IVL(0x324) = 1;
-        }
-        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b0)) != 0) {
-            IVL(0x328) = 1;
+        } else {
+            FVL(0x378) = 0.3f;
         }
     }
     return 0;
+}
+
+long RS2_InputManager_libs::InputManager_UpdateInput_Ingredient(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    object o = *(object*)&m_obj;
+    float dt = SlowMotion_GetRealDT(m_scr, o);
+    if (IVL(0x250) != 0 && NATIVE_IB(0x250)->InputBase_IsConnectedAndWorking() != 0) {
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0xb4)) != 0) {
+            IVL(0x370) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x44)) != 0) {
+            IVL(0x294) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x2c)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 1
+            || ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 0) {
+            if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x10)) != 0) {
+                IVL(0x298) = 1;
+                IVL(0x25c) = 1;
+                FVL(0x374) = 2.0f;
+            }
+            if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x10)) != 0) {
+                IVL(0x29c) = 1;
+                FVL(0x374) = 2.0f;
+                IVL(0x25c) = 1;
+            }
+            if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x10)) != 0) {
+                if (FVL(0x374) > 0.0f) {
+                    FVL(0x374) = FVL(0x374) - dt;
+                }
+                if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
+                    FVL(0x374) = 2.0f;
+                    IVL(0x2a0) = 1;
+                    IVL(0x25c) = 1;
+                }
+            }
+            vector v = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
+            if (v.y < -0.8f) {
+                if (FVL(0x378) > 0.0f) {
+                    FVL(0x378) = FVL(0x378) - dt;
+                }
+                if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                    IVL(0x2a4) = 1;
+                }
+            } else {
+                FVL(0x378) = 0.3f;
+            }
+        }
+    }
+    if (IVL(0x254) != 0 && NATIVE_IB(0x254)->InputBase_IsConnectedAndWorking() != 0) {
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x148)) != 0) {
+            IVL(0x370) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe8)) != 0) {
+            IVL(0x2d8) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xe0)) != 0) {
+            IVL(0x294) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xd4)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
+        }
+    }
+    if (IVL(0x258) != 0 && NATIVE_IB(0x258)->InputBase_IsConnectedAndWorking() != 0) {
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1f0)) != 0) {
+            IVL(0x370) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x184)) != 0) {
+            IVL(0x294) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b4)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x150)) != 0) {
+            IVL(0x298) = 1;
+            IVL(0x25c) = 1;
+            FVL(0x374) = FVL(0x1f8);
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x150)) != 0) {
+            IVL(0x29c) = 1;
+            FVL(0x374) = 0.0f;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x150)) != 0) {
+            if (FVL(0x374) > 0.0f) {
+                FVL(0x374) = FVL(0x374) - dt;
+            }
+            if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
+                FVL(0x374) = 0.0f;
+                IVL(0x2a0) = 1;
+                IVL(0x25c) = 1;
+            }
+        }
+        vector w = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
+        float yy = w.y;
+        if (MTH_FloatNullToler_C(1.0f + yy, 0.4f) != 0) {
+            if (FVL(0x378) > 0.0f) {
+                FVL(0x378) = FVL(0x378) - dt;
+            }
+            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                IVL(0x2a4) = 1;
+            }
+        } else {
+            FVL(0x378) = 0.3f;
+        }
+    }
+    return 0;
+}
+
+void RS2_InputManager_libs::InputManager_ResetInputs() {
+    SCR2CPP_Context ctx(m_scr);
+    IVL(0x260) = 0;
+    IVL(0x264) = 0;
+    IVL(0x268) = 0;
+    IVL(0x26c) = 0;
+    IVL(0x274) = 0;
+    IVL(0x270) = 0;
+    IVL(0x278) = 0;
+    IVL(0x280) = 0;
+    IVL(0x27c) = 0;
+    IVL(0x284) = 0;
+    IVL(0x294) = 0;
+    IVL(0x38c) = 0;
+    IVL(0x2ac) = 0;
+    IVL(0x2b0) = 0;
+    IVL(0x298) = 0;
+    IVL(0x29c) = 0;
+    IVL(0x2a0) = 0;
+    IVL(0x2a4) = 0;
+    IVL(0x2a8) = 0;
+    IVL(0x2b4) = 0;
+    IVL(0x2b8) = 0;
+    IVL(0x2bc) = 0;
+    IVL(0x2c0) = 0;
+    IVL(0x2c8) = 0;
+    IVL(0x2c4) = 0;
+    IVL(0x370) = 0;
+    IVL(0x384) = 0;
+    IVL(0x2cc) = 0;
+    IVL(0x2d4) = 0;
+    IVL(0x2d8) = 0;
+    IVL(0x2e4) = 0;
+    IVL(0x2e8) = 0;
+    IVL(0x2ec) = 0;
+    IVL(0x2f0) = 0;
+    IVL(0x2f4) = 0;
+    IVL(0x2f8) = 0;
+    IVL(0x2fc) = 0;
+    IVL(0x300) = 0;
+    IVL(0x304) = 0;
+    IVL(0x308) = 0;
+    IVL(0x30c) = 0;
+    IVL(0x310) = 0;
+    IVL(0x314) = 0;
+    IVL(0x318) = 0;
+    IVL(0x31c) = 0;
+    IVL(0x320) = 0;
+    IVL(0x324) = 0;
+    IVL(0x328) = 0;
+    IVL(0x338) = 0;
+    IVL(0x334) = 0;
+    IVL(0x33c) = 0;
+    IVL(0x340) = 0;
+    IVL(0x344) = 0;
+    IVL(0x350) = 0;
+    IVL(0x34c) = 0;
+    IVL(0x348) = 0;
+    IVL(0x354) = 0;
+    IVL(0x358) = 0;
+    IVL(0x35c) = 0;
+    IVL(0x360) = 0;
+    IVL(0x364) = 0;
+    IVL(0x368) = 0;
+    IVL(0x36c) = 0;
+    IVL(0x25c) = 0;
+}
+
+long RS2_InputManager_libs::InputManager_UpdateInput_Game(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+    if (IVL(0x250) != 0 && NATIVE_IB(0x250)->InputBase_IsConnectedAndWorking() != 0) {
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x7c)) != 0) {
+            IVL(0x334) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x7c)) != 0) {
+            IVL(0x338) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x0c)) != 0) {
+            IVL(0x278) = 1;
+            IVL(0x294) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x04)) != 0) {
+            if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x08)) != 0) {
+                IVL(0x2b8) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x04)) != 0) {
+            if (IVL(0x2b8) == 0) {
+                FVL(0x398) = 0.0f;
+                IVL(0x270) = 1;
+                IVL(0x25c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x14)) != 0) {
+            IVL(0x2ac) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x04)) != 0) {
+            if (IVL(0x2b8) == 0) {
+                IVL(0x274) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x04)) != 0) {
+            IVL(0x2cc) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x18)) != 0) {
+            IVL(0x2b4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x08)) != 0) {
+            if (IVL(0x2b8) == 0) {
+                long one = 1;
+                IVL(0x280) = one;
+                FVL(0x39c) = TIME_Get_C();
+                IVL(0x25c) = one;
+                IVL(0x3a0) = one;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x08)) != 0) {
+            if (IVL(0x2b8) == 0) {
+                IVL(0x27c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x08)) != 0) {
+            char* ivp = (char*)m_initVars;
+            float now = TIME_Get_C();
+            if (now - *(float*)(ivp + 0x39c) < *(float*)(ivp + 0x1fc)) {
+                if (*(long*)(ivp + 0x3a0) != 0) {
+                    *(long*)(ivp + 0x284) = 1;
+                }
+            }
+            IVL(0x3a0) = 0;
+        }
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 1) {
+            if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x10)) != 0) {
+                IVL(0x298) = 1;
+                IVL(0x25c) = 1;
+                FVL(0x374) = FVL(0x1f8);
+            }
+            if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x10)) != 0) {
+                IVL(0x29c) = 1;
+                FVL(0x374) = 0.0f;
+            }
+            if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x10)) != 0) {
+                if (FVL(0x374) > 0.0f) {
+                    FVL(0x374) = FVL(0x374) - dt;
+                }
+                if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
+                    FVL(0x374) = 0.0f;
+                    IVL(0x2a0) = 1;
+                }
+            }
+        } else if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 0) {
+            if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x10)) != 0) {
+                FVL(0x380) = FVL(0x1f8);
+                IVL(0x2a8) = 1;
+            } else {
+                if (FVL(0x380) > 0.0f) {
+                    FVL(0x380) = FVL(0x380) - dt;
+                    IVL(0x2a8) = 1;
+                    if (FVL(0x380) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x380))) {
+                        IVL(0x2a0) = 1;
+                    }
+                }
+            }
+            if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x10)) != 0) {
+                if (IVL(0x2a8) != 0) {
+                    IVL(0x29c) = 1;
+                    FVL(0x374) = 0.0f;
+                    IVL(0x25c) = 1;
+                }
+            }
+            if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x10)) != 0) {
+                IVL(0x298) = 1;
+                IVL(0x25c) = 1;
+            }
+        } else if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))->PC_Get3CMode() == 2) {
+            if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x10)) != 0) {
+                IVL(0x298) = 1;
+                IVL(0x25c) = 1;
+                FVL(0x374) = 0.0f;
+            }
+        }
+        vector pa = NATIVE_IB(0x250)->InputBase_GetPadPosition(0);
+        float ya = pa.y;
+        if (MTH_FloatNullToler_C(1.0f + ya, 0.4f) != 0) {
+            if (FVL(0x378) > 0.0f) {
+                FVL(0x378) = FVL(0x378) - dt;
+            }
+            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                IVL(0x2a4) = 1;
+            }
+        } else {
+            FVL(0x378) = 0.3f;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x1c)) != 0) {
+            float dd = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            FVL(0x514) = FVL(0x514) + dd;
+        } else {
+            FVL(0x514) = 0.0f;
+        }
+        if (FVL(0x514) > 0.05f) {
+            IVL(0x2bc) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x20)) != 0) {
+            float dd = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            FVL(0x510) = FVL(0x510) + dd;
+        } else {
+            FVL(0x510) = 0.0f;
+        }
+        if (FVL(0x510) > 0.05f) {
+            IVL(0x2c0) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x24)) != 0) {
+            float dd = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            FVL(0x518) = FVL(0x518) + dd;
+        } else {
+            FVL(0x518) = 0.0f;
+        }
+        if (FVL(0x518) > 0.05f) {
+            IVL(0x2c4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x28)) != 0) {
+            float dd = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            FVL(0x51c) = FVL(0x51c) + dd;
+        } else {
+            FVL(0x51c) = 0.0f;
+        }
+        if (FVL(0x51c) > 0.05f) {
+            IVL(0x2c8) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x2c)) != 0) {
+            if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x250)))->Wiimote_GetSlashMaxAccel() < 1.5f) {
+                IVL(0x2e4) = 1;
+                IVL(0x25c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0x38)) != 0) {
+            if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x250)))->Wiimote_GetSlashMaxAccel() < 1.5f) {
+                IVL(0x2f0) = 1;
+                IVL(0x25c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0xac)) != 0) {
+            if (IVL(0x338) == 0) {
+                IVL(0x358) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0xb0)) != 0) {
+            if (IVL(0x338) == 0) {
+                IVL(0x35c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonTrigger(IVL(0xb4)) != 0) {
+            IVL(0x370) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0xb8)) != 0) {
+            IVL(0x384) = 1;
+        }
+        if (IVL(0x254) != 0) {
+            NATIVE_IB(0x254)->InputBase_SetActivation(0);
+        }
+        if (IVL(0x258) != 0) {
+            NATIVE_IB(0x258)->InputBase_SetActivation(0);
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(0x8000) != 0) {
+            IVL(0x360) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(0x2000) != 0) {
+            IVL(0x364) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(0x1000) != 0) {
+            IVL(0x368) = 1;
+        }
+        if (NATIVE_IB(0x250)->InputBase_ButtonPressed(0x4000) != 0) {
+            IVL(0x36c) = 1;
+        }
+    }
+    if (IVL(0x254) != 0 && NATIVE_IB(0x254)->InputBase_IsConnectedAndWorking() != 0) {
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x110)) != 0) {
+            IVL(0x334) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0x110)) != 0) {
+            IVL(0x338) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xcc)) != 0) {
+            IVL(0x278) = 1;
+            IVL(0x294) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xcc)) != 0) {
+            IVL(0x294) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xbc)) != 0) {
+            IVL(0x260) = 1;
+            IVL(0x394) = -1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xc0)) != 0) {
+            FVL(0x398) = 0.0f;
+            IVL(0x270) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xc4)) != 0) {
+            if (IVL(0x278) == 0) {
+                IVL(0x280) = 1;
+                IVL(0x25c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xc4)) != 0) {
+            IVL(0x27c) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xc4)) != 0) {
+            char* ivp2 = (char*)m_initVars;
+            float now2 = TIME_Get_C();
+            if (now2 - *(float*)(ivp2 + 0x39c) < *(float*)(ivp2 + 0x1fc)) {
+                *(long*)(ivp2 + 0x284) = 1;
+            }
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xd0)) != 0) {
+            IVL(0x2b4) = 1;
+        }
+        vector pb = NATIVE_IB(0x254)->InputBase_GetPadPosition(0);
+        float yb = pb.y;
+        if (MTH_FloatNullToler_C(1.0f + yb, 0.4f) != 0) {
+            if (FVL(0x378) > 0.0f) {
+                FVL(0x378) = FVL(0x378) - dt;
+            }
+            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                IVL(0x2a4) = 1;
+            }
+        } else {
+            FVL(0x378) = 0.3f;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0xd4)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonTrigger(IVL(0x148)) != 0) {
+            IVL(0x370) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0x140)) != 0) {
+            if (IVL(0x338) == 0) {
+                IVL(0x358) = 1;
+            }
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0x144)) != 0) {
+            if (IVL(0x338) == 0) {
+                IVL(0x35c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(0x8000) != 0) {
+            IVL(0x360) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(0x2000) != 0) {
+            IVL(0x364) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(0x1000) != 0) {
+            IVL(0x368) = 1;
+        }
+        if (NATIVE_IB(0x254)->InputBase_ButtonPressed(0x4000) != 0) {
+            IVL(0x36c) = 1;
+        }
+    }
+    if (IVL(0x258) != 0 && NATIVE_IB(0x258)->InputBase_IsConnectedAndWorking() != 0) {
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1c0)) != 0) {
+            IVL(0x334) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1c0)) != 0) {
+            IVL(0x338) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x14c)) != 0) {
+            IVL(0x278) = 1;
+            IVL(0x294) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x15c)) != 0) {
+            IVL(0x278) = 1;
+            IVL(0x294) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x15c)) != 0) {
+            IVL(0x294) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x154)) != 0) {
+            FVL(0x398) = 0.0f;
+            IVL(0x270) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x154)) != 0) {
+            IVL(0x274) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x154)) != 0) {
+            IVL(0x2cc) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x158)) != 0) {
+            if (IVL(0x2b8) == 0) {
+                IVL(0x27c) = 1;
+            }
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x158)) != 0) {
+            if (IVL(0x278) == 0) {
+                IVL(0x280) = 1;
+                IVL(0x25c) = 1;
+                FVL(0x39c) = TIME_Get_C();
+            }
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x158)) != 0) {
+            char* ivp3 = (char*)m_initVars;
+            float now3 = TIME_Get_C();
+            if (now3 - *(float*)(ivp3 + 0x39c) < *(float*)(ivp3 + 0x1fc)) {
+                *(long*)(ivp3 + 0x284) = 1;
+            }
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x16c)) != 0) {
+            IVL(0x2b8) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x174)) != 0) {
+            IVL(0x2bc) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x178)) != 0) {
+            IVL(0x2c0) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x17c)) != 0) {
+            IVL(0x2c4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x180)) != 0) {
+            IVL(0x2c8) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x150)) != 0) {
+            IVL(0x298) = 1;
+            IVL(0x25c) = 1;
+            FVL(0x374) = FVL(0x1f8);
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x150)) != 0) {
+            IVL(0x29c) = 1;
+            FVL(0x374) = 0.0f;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x150)) != 0) {
+            if (FVL(0x374) > 0.0f) {
+                FVL(0x374) = FVL(0x374) - dt;
+            }
+            if (FVL(0x374) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x374))) {
+                FVL(0x374) = 0.0f;
+                IVL(0x2a0) = 1;
+                IVL(0x25c) = 1;
+            }
+        }
+        vector pc = NATIVE_IB(0x258)->InputBase_GetPadPosition(0);
+        float yc = pc.y;
+        if (MTH_FloatNullToler_C(1.0f + yc, 0.4f) != 0) {
+            if (FVL(0x378) > 0.0f) {
+                FVL(0x378) = FVL(0x378) - dt;
+            }
+            if (FVL(0x378) < 0.0f || MTH_FloatNullEpsilon_C(FVL(0x378))) {
+                IVL(0x2a4) = 1;
+            }
+        } else {
+            FVL(0x378) = 0.3f;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x160)) != 0) {
+            IVL(0x2b0) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x170)) != 0) {
+            IVL(0x26c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x164)) != 0) {
+            ((RS2_VDummy*)SCR_go_GetNativeObject((SCR*)IVL(0x258)))->f10();
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x168)) != 0) {
+            IVL(0x2b4) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1f0)) != 0) {
+            IVL(0x370) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonTrigger(IVL(0x1b4)) != 0) {
+            IVL(0x2e4) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1e0)) != 0) {
+            IVL(0x2f0) = 1;
+            IVL(0x25c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1e8)) != 0) {
+            IVL(0x358) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1ec)) != 0) {
+            IVL(0x35c) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(0x8000) != 0) {
+            IVL(0x360) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(0x2000) != 0) {
+            IVL(0x364) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(0x1000) != 0) {
+            IVL(0x368) = 1;
+        }
+        if (NATIVE_IB(0x258)->InputBase_ButtonPressed(0x4000) != 0) {
+            IVL(0x36c) = 1;
+        }
+        if (IVL(0x254) != 0) {
+            NATIVE_IB(0x254)->InputBase_SetActivation(0);
+        }
+    }
+    InputManager_UpdateSlashValues(dt);
+    long rv = IVL(0x25c);
+    return rv;
 }

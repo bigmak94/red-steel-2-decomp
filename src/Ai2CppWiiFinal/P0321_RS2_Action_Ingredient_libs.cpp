@@ -517,9 +517,10 @@ void RS2_Action_Ingredient_libs::Action_Reinit() {
     VW(0x138) = 0;
 }
 
-// NONMATCHING: 99.8% vars/idx register pair in the m_vars+0x10 index block (r3/r4 swapped)
 long RS2_Action_Ingredient_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
+    long old;
+    long nxt;
     Action_Reinit();
     if (VP(0xf8) == 0 || !SCR_HasLib_C((SCR*)VP(0xf8), lbl_1_bss_B90)) {
         object t; t.m_handle = m_obj;
@@ -551,12 +552,11 @@ long RS2_Action_Ingredient_libs::Action_GetNextState() {
     PC()->PC_DisableSwordCursor();
     PAWN()->PawnPlr_DeactivatePosingBreath();
     PAWN()->PawnPlr_WaitKatanaEnd();
-    long* pv = ((long*)m_vars) + 4;
-    if (*pv != -1) {
-        long idx = *pv;
-        *pv = -1;
-        long rv = *(long*)(((char*)m_vars + idx * 4) + 0x1c);
-        return rv;
+    if (VW(0x10) != -1) {
+        old = VW(0x10);
+        VW(0x10) = -1;
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
     return 0;
 }

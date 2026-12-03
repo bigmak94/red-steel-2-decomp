@@ -594,13 +594,13 @@ RET1:
     return 1;
 }
 
-// NONMATCHING: 97.3% register allocation of the mod/flag locals and branch form of the cror float compare
+// NONMATCHING: 99.6% register allocation of the mod/flag locals (r27/r28/r29 permuted)
 // Action_NotifyNewAction__21RS2_Action_Dodge_libsFl
 void RS2_Action_Dodge_libs::Action_NotifyNewAction(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (a != -1) {
         if (((long*)((char*)m_vars + 0x1c))[a] != -1) {
-            if (!(VARF(0x18) >= VARF(0x4))) {
+            if (VARF(0x18) >= VARF(0x4)) {
                 if (a == 0x1a) {
                     if (!PAWN(VARL(0xe4))->PawnPlr_IsHiddenMoveActivated(0)) {
                         return;
@@ -630,10 +630,7 @@ void RS2_Action_Dodge_libs::Action_NotifyNewAction(long a) {
                         return;
                     }
                     if (mod != 0) {
-                        if (((RS2_Enemy_libs*)NATIVE(mod))->Enemy_IsLifted()) {
-                            return;
-                        }
-                        if (PAWN(VARL(0xe4))->PawnPlr_IsFallingFromAirDash()) {
+                        if (((RS2_Enemy_libs*)NATIVE(mod))->Enemy_IsLifted() || PAWN(VARL(0xe4))->PawnPlr_IsFallingFromAirDash()) {
                             return;
                         }
                     }

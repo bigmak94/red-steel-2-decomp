@@ -152,7 +152,6 @@ L980:
 }
 
 // _SoundManager_Loop__16RS2_SoundManagerFv
-// NONMATCHING: 97% first stack[i].id load is lwzx in target, we emit add+lwz
 long RS2_SoundManager::_SoundManager_Loop() {
     long i = SoundManager_Music_GetMostPrioRequestFromStack();
     SoundManager_Music_CheckStopConditions();
@@ -162,12 +161,12 @@ long RS2_SoundManager::_SoundManager_Loop() {
     }
     long off = i * 0x14;
     if (*(long*)((char*)m_vars + off) > SMV->cur.id) {
-        if (SMV->cur.b != ((S_SoundRequest*)((char*)m_vars + off))->b) SMV->f_e8 = 1;
-        SMV->cur.id = ((S_SoundRequest*)((char*)m_vars + off))->id;
-        SMV->cur.b = ((S_SoundRequest*)((char*)m_vars + off))->b;
-        SMV->cur.c = ((S_SoundRequest*)((char*)m_vars + off))->c;
-        SMV->cur.d = ((S_SoundRequest*)((char*)m_vars + off))->d;
-        SMV->cur.gao = ((S_SoundRequest*)((char*)m_vars + off))->gao;
+        if (SMV->cur.b != SMV->stack[i].b) SMV->f_e8 = 1;
+        SMV->cur.id = SMV->stack[i].id;
+        SMV->cur.b = SMV->stack[i].b;
+        SMV->cur.c = SMV->stack[i].c;
+        SMV->cur.d = SMV->stack[i].d;
+        SMV->cur.gao = SMV->stack[i].gao;
         SMV->prio = i;
     }
     if (SNL_StatusGet_C(SMV->snl) == -1) goto END;

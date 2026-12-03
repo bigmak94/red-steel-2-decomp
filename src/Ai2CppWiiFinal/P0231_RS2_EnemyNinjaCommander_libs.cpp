@@ -2023,13 +2023,12 @@ long RS2_EnemyNinjaCommander_libs::Enemy_IsGrabKatanaAllowed() {
     return NC_F(float, m_vars, 0x2C2C) <= 0.0f;
 }
 
-// NONMATCHING: 99.0% constant/register allocation of the gauge multiply
 void RS2_EnemyNinjaCommander_libs::Enemy_SetAttackGauge(float f) {
     SCR2CPP_Context ctx(m_scr);
     NC_F(float, m_vars, 0x2B70) = f;
     if (NC_F(float, m_vars, 0x5C0) > 6.0f) {
         if (!Enemy_IsMyTargetHasSlashAbility()) {
-            NC_F(float, m_vars, 0x2B70) = 3.0f * NC_F(float, m_vars, 0x2B70);
+            NC_F(float, m_vars, 0x2B70) *= 3.0f;
         } else {
             NC_F(float, m_vars, 0x2B70) = 0.0f;
         }
@@ -2342,11 +2341,12 @@ long RS2_EnemyNinjaCommander_libs::Enemy_ProcessCombo_EndElement() {
     return 1;
 }
 
-// NONMATCHING: 99.6% branch layout of the two-condition return
 long RS2_EnemyNinjaCommander_libs::Enemy_ActionCombo_IsCurrentAttackDodgeable() {
     SCR2CPP_Context ctx(m_scr);
-    if (NC_F(long, m_initVars, 0x2F60) != 0) {
-        if (NC_F(long, m_vars, 0x460) != 0) return 1;
-    }
+    if (NC_F(long, m_initVars, 0x2F60) == 0) goto R0_D;
+    if (NC_F(long, m_vars, 0x460) != 0) goto R1_D;
+R0_D:
     return 0;
+R1_D:
+    return 1;
 }

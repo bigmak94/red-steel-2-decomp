@@ -1222,10 +1222,9 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateFallingBelowWorld() {
     }
 }
 
-// NONMATCHING: 92% stack layout of the sight/object temporaries and float constant reg
+// NONMATCHING: 99% float constant register order
 void RS2_Pawn_Player_libs::PawnPlr_EnterDodge() {
     SCR2CPP_Context ctx(m_scr);
-    vector sight;
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_6B8, 0, 0)))->RS2_AutoTracking_Notify_Dash(IVL(0x65c));
     if (IVP(0x7e0) == IVP(0x7f8)) {
         if (OBJ_IsRender_C((OBJ*)IVP(0x7e0))) {
@@ -1238,10 +1237,9 @@ void RS2_Pawn_Player_libs::PawnPlr_EnterDodge() {
     *(vector*)((char*)m_initVars + 0x68c) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetAimedDirection();
     IVF(0x694) = 0.0f;
     IVF(0x6f4) = TIME_Get_C();
-    OBJ_SightGet_C(m_obj, &sight);
-    vector w18 = sight;
-    object o = *(object*)&m_obj;
-    vAvgInit(m_scr, o, *(MTH_tt_Matrix44*)((char*)m_initVars + 0x698), w18);
+    vector w18;
+    OBJ_SightGet_C(m_obj, &w18);
+    vAvgInit(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0x698), w18);
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84))))->Hud_DodgeStart(IVL(0x65c));
     PawnPlr_Play_Dodge(IVL(0x65c));
 }
@@ -1398,15 +1396,15 @@ vector RS2_Pawn_Player_libs::PawnPlr_DodgeMove() {
     return ret;
 }
 
-// NONMATCHING: 94% return-slot (NRVO) and cached initVars register differ
+// NONMATCHING: 95% return-slot (NRVO) and cached initVars register differ
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
-    long fl = 0;
-    long r27 = 0;
     PawnPlr_ApplyDashDamages((MDF*)IVP(0x490));
     float dt = TIME_GetDT_C();
     IVF(0xae0) = IVF(0xae0) + IVF(0x66c) * dt;
+    long fl = 0;
+    long r27 = 0;
     if (IVL(0xac4) != 0) {
         r27 = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0xac4), lbl_1_bss_6C0);
         if (OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0xac4), lbl_1_bss_6BC)) {
@@ -1929,11 +1927,11 @@ void RS2_Pawn_Player_libs::PawnPlr_SetKatanaHelpherPos(float f) {
     OBJ_PosSet_C((OBJ*)IVP(0x838), &v);
 }
 
-// NONMATCHING: 96% temp SKL pointer kept in a saved register instead of r0
 void RS2_Pawn_Player_libs::PawnPlr_TrailInitialize() {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
-    SKL* skl = (mdf != 0) ? SKL_ObjGetByChannel_C((SKL*)mdf, 2) : 0;
+    SKL* skl = 0;
+    if (mdf != 0) skl = SKL_ObjGetByChannel_C((SKL*)mdf, 2);
     if (skl != 0) {
         IVP(0x5ac) = skl;
     } else {

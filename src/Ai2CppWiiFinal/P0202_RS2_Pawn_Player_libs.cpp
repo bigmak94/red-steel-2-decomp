@@ -1324,7 +1324,6 @@ void RS2_Pawn_Player_libs::PawnPlr_ConsumePickUp(long a, long b) {
         *(long*)((char*)m_initVars + 0xAF4 + a * 4) = MTH_IntMax_C(*(long*)((char*)m_initVars + 0xAF4 + a * 4), 0);
     }
 }
-// NONMATCHING: 99.8% operand order of the offset add
 // PawnPlr_CheckPickUpSpecTrigger__20RS2_Pawn_Player_libsFl
 void RS2_Pawn_Player_libs::PawnPlr_CheckPickUpSpecTrigger(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -1333,7 +1332,7 @@ void RS2_Pawn_Player_libs::PawnPlr_CheckPickUpSpecTrigger(long a) {
         for (long i = 0; i < 0x14; i++) {
             char* e = (char*)m_initVars + i * 0xEC;
             if (a != *(long*)(e + 0xC40)) continue;
-            if (*(long*)(off + (char*)m_initVars + 0xB2C) != 0) continue;
+            if (*(long*)((char*)(off + (long)m_initVars) + 0xB2C) != 0) continue;
             if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)(e + 0xB58)) == 1) {
                 SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xEC + 0xB58));
             }
@@ -1469,12 +1468,11 @@ void RS2_Pawn_Player_libs::PawnPlr_GetSlashScreenInAndOut(vector& p, vector& q) 
         q = tmp;
     }
 }
-// NONMATCHING: 70.8% best-effort transcription of the control flow; register allocation and size differ
+// NONMATCHING: 71.0% best-effort transcription of the control flow; register allocation and size differ
 // PawnPlr_ApplyPowerSlashDamages__20RS2_Pawn_Player_libsFfl  (best effort: control flow mirrors the asm with gotos)
 long RS2_Pawn_Player_libs::PawnPlr_ApplyPowerSlashDamages(float radius, long n) {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
-    object arr[20];
     long count = 0;
     long j = 0;
     long k = 0;
@@ -1519,6 +1517,7 @@ long RS2_Pawn_Player_libs::PawnPlr_ApplyPowerSlashDamages(float radius, long n) 
     object tmp8;
     VIface_* nat = 0;
     SCR* pc = 0;
+    object arr[20];
 
     owner = (SCR*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_GetCamera());
     OBJ_SightGet_C((OBJ*)owner, &sight);
@@ -2055,7 +2054,7 @@ void RS2_Pawn_Player_libs::PawnPlr_WaitWithKatanaUpdateDuringPowerSlash() {
         }
     }
 }
-// NONMATCHING: 93.8% float clamp/threshold codegen differs
+// NONMATCHING: 94.0% float clamp/threshold codegen differs
 // PawnPlr_ParryWithKatanaUpdate__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
     SCR2CPP_Context ctx(m_scr);
@@ -2064,10 +2063,10 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA94) = ang.y;
         IVF(0xA94) = (IVF(0xA94) > 1.5707964f) ? 1.5707964f : IVF(0xA94);
         IVF(0xA94) = (IVF(0xA94) < -1.5707964f) ? -1.5707964f : IVF(0xA94);
-        IVF(0xA94) = IVF(0xA94) * -2.0f;
-        IVF(0xA94) = IVF(0xA94) / 3.1415927f;
-        IVF(0xA94) = IVF(0xA94) + 1.0f;
-        IVF(0xA94) = IVF(0xA94) * 0.5f;
+        IVF(0xA94) *= -2.0f;
+        IVF(0xA94) /= 3.1415927f;
+        IVF(0xA94) += 1.0f;
+        IVF(0xA94) *= 0.5f;
         IVF(0xA94) = (IVF(0xA94) > 1.0f) ? 1.0f : IVF(0xA94);
         IVF(0xA94) = (IVF(0xA94) < 0.0f) ? 0.0f : IVF(0xA94);
         float a1 = MTH_FloatAbs_C(3.0f * (IVF(0xA94) - 0.5f));
@@ -2083,8 +2082,8 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA98) = ang.x;
         IVF(0xA98) = (IVF(0xA98) > 1.5707964f) ? 1.5707964f : IVF(0xA98);
         IVF(0xA98) = (IVF(0xA98) < 0.0f) ? 0.0f : IVF(0xA98);
-        IVF(0xA98) = IVF(0xA98) * 3.0f;
-        IVF(0xA98) = IVF(0xA98) / 3.1415927f;
+        IVF(0xA98) *= 3.0f;
+        IVF(0xA98) /= 3.1415927f;
         IVF(0xA98) = (IVF(0xA98) > 1.0f) ? 1.0f : IVF(0xA98);
         IVF(0xA98) = (IVF(0xA98) < 0.0f) ? 0.0f : IVF(0xA98);
         if (ang.x > 0.0f) {

@@ -905,7 +905,6 @@ long RS2_EnemyJackalHeavy_libs::Enemy_ShouldRotateWhenAttackAgain() {
     return 0;
 }
 
-// NONMATCHING: 99.3% float compare branch sense (cror/bne) not reproduced
 long RS2_EnemyJackalHeavy_libs::Enemy_ShouldPlayRoarAnim() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x470) != 0) {
@@ -913,12 +912,10 @@ long RS2_EnemyJackalHeavy_libs::Enemy_ShouldPlayRoarAnim() {
         if (a > 0.0f) {
             float ratio = a / *(float*)((char*)m_vars + 0x4);
             if (ratio <= 0.5f) {
-                goto NO_ROAR;
+                return 1;
             }
-            return 1;
         }
     }
-NO_ROAR:
     return 0;
 }
 
