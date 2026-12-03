@@ -460,7 +460,7 @@ void RS2_EnemyManager_libs::EnemyManager_OrderFighterAttackingToDelayAttack(long
     EnemyManager_UpdateEnemyInfo();
 }
 
-// NONMATCHING: 99.1% register allocation / branch layout differs from original
+// NONMATCHING: 99.8% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_WantOnlyOneFighterAttakingBack() {
     SCR2CPP_Context ctx(m_scr);
     long i = 0;
@@ -639,18 +639,20 @@ long RS2_EnemyManager_libs::EnemyManager_EnemyIsValidToAttack(object o) {
     return 0;
 }
 
-// NONMATCHING: 90.7% register allocation / branch layout differs from original
+// NONMATCHING: 99.6% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_EnemyStillOnAttackPosition(object& o) {
     SCR2CPP_Context ctx(m_scr);
     if (EnemyManager_EnemyIsAttacking(o) == 1) {
-        return 1;
+        goto ONE;
     }
     if (EnemyManager_EnemyIsDefensing(o) == 1) {
         if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetMovedBack() == 0) {
-            return 1;
+            goto ONE;
         }
     }
     return 0;
+ONE:
+    return 1;
 }
 
 // NONMATCHING: 95.3% register allocation / branch layout differs from original
@@ -779,7 +781,6 @@ void RS2_EnemyManager_libs::EnemyManager_MoveNPC(object o, long mode) {
     }
 }
 
-// NONMATCHING: 99.1% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_ProcessNPCDemand() {
     SCR2CPP_Context ctx(m_scr);
     void* h;
@@ -911,7 +912,6 @@ void RS2_EnemyManager_libs::EnemyManager_CheckTicketAvailability() {
     }
 }
 
-// NONMATCHING: 99.1% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_CheckEnemyInFrontOfPlayer() {
     SCR2CPP_Context ctx(m_scr);
     void* h;
@@ -930,7 +930,6 @@ long RS2_EnemyManager_libs::EnemyManager_CheckEnemyInFrontOfPlayer() {
     return 0;
 }
 
-// NONMATCHING: 98.4% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_UpdateStrategy_Default() {
     SCR2CPP_Context ctx(m_scr);
     if (EnemyManager_IsAttackLaunchedMustBeCancelled()) {
@@ -1054,7 +1053,7 @@ void RS2_EnemyManager_libs::EnemyManager_Detection_Update() {
     }
 }
 
-// NONMATCHING: 95.8% register allocation / branch layout differs from original
+// NONMATCHING: 96.0% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_EnemyInfo(object o, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode == 0) {
@@ -1114,11 +1113,11 @@ void RS2_EnemyManager_libs::EnemyManager_CheckStartAttackTime() {
     }
 }
 
-// NONMATCHING: 97.6% register allocation / branch layout differs from original
+// NONMATCHING: 99.7% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_ResetAttackTime() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 6; i++) {
-        if (*(long*)((char*)m_initVars + i * 4 + 0x934) != *(long*)((char*)m_initVars + 0x968)) {
+        if (*(unsigned long*)((char*)m_initVars + i * 4 + 0x934) != *(unsigned long*)((char*)m_initVars + 0x968)) {
             *(long*)((char*)m_initVars + i * 4 + 0x934) = 0;
         }
     }
@@ -1146,12 +1145,11 @@ long RS2_EnemyManager_libs::EnemyManager_CanStartAttack(object o, float dt) {
     return 0;
 }
 
-// NONMATCHING: 99.8% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_AttackBack(object o, float dt) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 6; i++) {
         if (*(void**)((char*)m_initVars + i * 4 + 0x934) == o.m_handle) {
-            *(float*)((char*)m_initVars + i * 4 + 0x94c) = *(float*)((char*)m_initVars + i * 4 + 0x94c) + dt;
+            *(float*)((char*)m_initVars + i * 4 + 0x94c) += dt;
         }
     }
     EnemyManager_CheckStartAttackTime();
@@ -1186,22 +1184,22 @@ void RS2_EnemyManager_libs::EnemyManager_FinishStartAttack(object o) {
     EnemyManager_CheckStartAttackTime();
 }
 
-// NONMATCHING: 94.9% register allocation / branch layout differs from original
+// NONMATCHING: 99.6% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_UpdateStartAttack() {
     SCR2CPP_Context ctx(m_scr);
+    long k = 0;
     long cnt = 0;
-    for (long k = 0; k < 6; k++) {
-        void* h = *(void**)((char*)m_initVars + k * 4 + 0x934);
+    for (; k < 6; k++) {
         void* m;
-        if (h == 0) {
+        if (*(void**)((char*)m_initVars + k * 4 + 0x934) == 0) {
             goto ZERO;
         }
-        m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        m = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + k * 4 + 0x934), 0, 0);
         if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 1) {
             goto ZERO;
         }
         if (cnt != k) {
-            *(void**)((char*)m_initVars + cnt * 4 + 0x934) = h;
+            *(void**)((char*)m_initVars + cnt * 4 + 0x934) = *(void**)((char*)m_initVars + k * 4 + 0x934);
             *(void**)((char*)m_initVars + k * 4 + 0x934) = 0;
         }
         cnt++;
@@ -1219,7 +1217,7 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateStartAttack() {
     }
 }
 
-// NONMATCHING: 93.9% register allocation / branch layout differs from original
+// NONMATCHING: 95.7% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_CanStartAttackBack(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (!(*(float*)((char*)m_initVars + 0x96c) <= 0.0f)) {
@@ -1232,9 +1230,13 @@ long RS2_EnemyManager_libs::EnemyManager_CanStartAttackBack(object o) {
             goto ZERO;
         }
     }
-    if (*(void**)((char*)m_initVars + 0x968) != o.m_handle) {
-        *(void**)((char*)m_initVars + 0x968) = o.m_handle;
-        *(float*)((char*)m_initVars + 0x96c) = 10.0f;
+    {
+        char* iv = (char*)m_initVars;
+        void* h = o.m_handle;
+        if (*(void**)(iv + 0x968) != h) {
+            *(void**)(iv + 0x968) = h;
+            *(float*)(iv + 0x96c) = 10.0f;
+        }
     }
     return 1;
 ZERO:
@@ -1260,13 +1262,14 @@ long RS2_EnemyManager_libs::EnemyManager_IsAttackBackForbiden(object o) {
     return *(long*)((char*)m_initVars + 0x970);
 }
 
-// NONMATCHING: 98.9% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_IsAttackForbiden(object o) {
     SCR2CPP_Context ctx(m_scr);
-    if (*(void**)((char*)m_initVars + 0x968) == o.m_handle || *(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
+    char* iv = (char*)m_initVars;
+    void* h = o.m_handle;
+    if (*(void**)(iv + 0x968) == h || *(void**)(iv + 0x97c) == h) {
         return 0;
     }
-    return *(long*)((char*)m_initVars + 0x974);
+    return *(long*)(iv + 0x974);
 }
 
 void RS2_EnemyManager_libs::EnemyManager_InformPlayerParringAttackBack(object) {

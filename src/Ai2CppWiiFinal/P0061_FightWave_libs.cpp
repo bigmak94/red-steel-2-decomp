@@ -154,10 +154,9 @@ public:
 
 // ---- Group accessors (stride 0x48 per group, base 0x2580 in m_vars) ----
 
-// NONMATCHING: 99.7% register order of the group/index address temps
 long FightWave_libs::FightWave_Group_GetSpawnPoint(long g, long i) {
     SCR2CPP_Context ctx(m_scr);
-    long h = *(long*)((char*)m_vars + i * 4 + g * 0x2f4 + 0xa7c);
+    long h = *(long*)((char*)m_vars + g * 0x2f4 + i * 4 + 0xa7c);
     if (h != 0) {
         return (long)OBJ_MDFGet_C((OBJ*)h, 0, 0);
     }

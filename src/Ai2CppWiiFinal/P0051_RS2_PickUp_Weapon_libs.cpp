@@ -5,6 +5,7 @@ struct MDF;
 struct TXT_tt_TextEval_ { long a; long b; };
 #define PU_IN() ((PU_Init_*)m_initVars)
 inline object PU_ObjFromHandle(long h) { object o; o.m_handle = (void*)h; return o; }
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 struct PU_Init_ {
     char pad0[0x8];
     long state;        // 0x08
@@ -202,7 +203,7 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_Enable(vector pos) {
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_268[0]);
     if (*(long*)((char*)m_vars + 4) != -1) {
         *(long*)m_vars = 1;
-        object me = PU_ObjFromHandle(SCR_ObjMe_C());
+        ObjFromHandle me(SCR_ObjMe_C());
         RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
         hud->Hud_RegisterForTooltip(me, *(long*)((char*)m_vars + 4));
         TXT_tt_TextEval_ t2;
@@ -212,10 +213,10 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_Enable(vector pos) {
         unsigned short* s = TXT_cwstr_C(&t2);
         ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_TutorialTooltips_AddToStack(*(long*)((char*)m_vars + 4), 0x168, s, -1.0f);
         PU_IN()->f24 = 1;
-        object me2 = PU_ObjFromHandle(SCR_ObjMe_C());
+        ObjFromHandle me2(SCR_ObjMe_C());
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4));
         tm->TgtMgr_AddTarget(me2, 3);
-        object me3 = PU_ObjFromHandle(SCR_ObjMe_C());
+        ObjFromHandle me3(SCR_ObjMe_C());
         object self;
         self.m_handle = m_obj;
         void* mod = OBJ_GetModifier(m_scr, self, me3, (unsigned long)lbl_1_bss_26C);
@@ -259,7 +260,7 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_Disable() {
         RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
         hud->Hud_TutorialTooltips_Disable();
         PU_IN()->f24 = 0;
-        object me = PU_ObjFromHandle(SCR_ObjMe_C());
+        ObjFromHandle me(SCR_ObjMe_C());
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4));
         tm->TgtMgr_RemoveTarget(me);
     }
@@ -296,9 +297,7 @@ long RS2_PickUp_Weapon_libs::PickUp_Weapon_Drop() {
         if (katana.m_handle == 0) {
             return 0;
         }
-        object self;
-        self.m_handle = m_obj;
-        object d = Global_DuplicateInGlobal(m_scr, self, katana);
+        object d = Global_DuplicateInGlobal(m_scr, ObjFromHandle((long)m_obj), katana);
         PU_IN()->f18 = (long)d.m_handle;
         OBJ_ScaleSet_C((OBJ*)PU_IN()->f18, 2.5f, 2.5f, 2.5f);
         vector sight;
@@ -338,7 +337,7 @@ void RS2_PickUp_Weapon_libs::PickUpCallSound() {
         if (d < 10.0f) {
             if (!SND_InstanceIsAlive_C(PU_IN()->f20) || PU_IN()->f20 == 0) {
                 if (!SND_InstanceIsPlaying_C(PU_IN()->f20)) {
-                    object me = PU_ObjFromHandle(SCR_ObjMe_C());
+                    ObjFromHandle me(SCR_ObjMe_C());
                     void* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_270, 0, 0);
                     PU_IN()->f20 = ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PickUpManager_PickUpSound(0x34, me);
                 }
@@ -411,9 +410,7 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_BossPickUpStart() {
     if (o != 0) {
         object h;
         h.m_handle = (void*)o;
-        object self;
-        self.m_handle = m_obj;
-        object d = Global_DuplicateInGlobal(m_scr, self, h);
+        object d = Global_DuplicateInGlobal(m_scr, ObjFromHandle((long)m_obj), h);
         PU_IN()->f1C = (long)d.m_handle;
         if (PU_IN()->f1C != 0) {
             OBJ_ScaleSet_C((OBJ*)PU_IN()->f1C, 1.5f, 1.5f, 1.5f);

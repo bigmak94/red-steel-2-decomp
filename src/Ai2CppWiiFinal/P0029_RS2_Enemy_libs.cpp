@@ -483,7 +483,9 @@ void RS2_Enemy_libs::Enemy_SetForceBlendFromDistToGround() {
     ACT_ForceBlend_C(*(ACT**)((char*)m_p78 + 0x18), v);
 }
 
-// NONMATCHING: 95.9%: stack frame 0x40 vs 0x30 (temp float[3] local layout) and m_vars register choice differ
+static char lbl_1_rodata_FB8[] = "In play anim Death, can not found animation !";
+
+// NONMATCHING: 96.0%: stack frame 0x40 vs 0x30 (temp float[3] local layout) and m_vars register choice differ
 void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_p7c + 0x2e14) = 5;
@@ -656,7 +658,7 @@ void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
             Enemy_SetForceBlendFromDistToGround();
             Enemy_PlayAnimForced(anim, 0.0f);
         } else {
-            Enemy_ErrorString("In play anim Death, can not found animation !");
+            Enemy_ErrorString(lbl_1_rodata_FB8);
         }
     }
 }
@@ -725,7 +727,8 @@ void RS2_Enemy_libs::Enemy_PlayAnimImpactStabed() {
     }
 }
 
-// NONMATCHING: 99.8%: only relocation names differ (jump table and string literal pool), instructions identical
+static char lbl_1_rodata_1020[] = "In play anim Impact Chest Procedural, can not found animation";
+
 void RS2_Enemy_libs::Enemy_PlayAnimImpactChest_Procedural() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_p7c + 0x2e10) = 0;
@@ -867,7 +870,7 @@ void RS2_Enemy_libs::Enemy_PlayAnimImpactChest_Procedural() {
         Enemy_PlayAnimForced(anim, 8.0f);
         *(float*)((char*)m_p78 + 0x1c88) = Enemy_GetCurAnimDuration();
     } else {
-        Enemy_ErrorString("In play anim Impact Chest Procedural, can not found animation");
+        Enemy_ErrorString(lbl_1_rodata_1020);
         *(float*)((char*)m_p78 + 0x1c88) = 0.0f;
     }
 }

@@ -86,6 +86,8 @@ void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* p);
 void OBJ_RotateLocalY_C(OBJ* o, float f);
 OBJ* SCR_MainActorGet_C(long a);
 long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 OBJ* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 void SND_Play_C(SNK* snk, long a, OBJ* o, long b);
@@ -233,26 +235,23 @@ vector RS2_Fence_libs::Actor_GetPointingZoneCenter() {
     return pos + local;
 }
 
-// NONMATCHING: 85% intermediate mainPos - pos is stored via operator= instead of a temporary
+// NONMATCHING: 99% named-local stack slots (d/dir/sum declared at use so they get copy-init)
 vector RS2_Fence_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
-    vector dir;
     vector n;
-    vector d;
     vector mainPos;
     vector pos;
-    vector sum;
     vector pos2;
     vector off;
     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
     OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&mainPos);
-    d = mainPos - pos;
+    vector d = mainPos - pos;
     MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&n);
-    dir = vector(0.25f * n.x, 0.25f * n.y, 0.25f * n.z);
+    vector dir(0.25f * n.x, 0.25f * n.y, 0.25f * n.z);
     dir.z = 0.25f;
     MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x64), (MTH_tt_Vector3*)&off);
     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos2);
-    sum = pos2 + off;
+    vector sum = pos2 + off;
     return sum + dir;
 }
 
@@ -322,17 +321,13 @@ void RS2_Fence_libs::Fence_Base_StaticInit() {
 }
 #pragma pop
 
-// NONMATCHING: 94% object temporary is stored after SCR_ObjMe_C call (register scheduling)
 void RS2_Fence_libs::Fence_Explode() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(long, 0x11c)))->FenceUP_Explode();
     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, IV(long, 0x120)), 0, 1);
-    object o8 = *(object*)((char*)m_initVars + 0x34);
     object oC;
-    object o10;
-    o10.m_handle = (void*)SCR_ObjMe_C();
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-        ->SfxManager_Fx_Fire_AtFather(o10, 0x50010, oC, o8);
+        ->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x50010, oC, *(object*)((char*)m_initVars + 0x34));
     OBJ* snd = OBJ_MDFGet_C(m_obj, 0x16, 0);
     if (snd != 0) {
         SND_Play_C((SNK*)snd, IV(long, 0x4c), (OBJ*)SCR_ObjMe_C(), 0);
@@ -344,18 +339,14 @@ void RS2_Fence_libs::Fence_Explode() {
     IV(long, 0x114) = 1;
 }
 
-// NONMATCHING: 96% same object temporary scheduling as Fence_Explode
 void RS2_Fence_libs::Fence_Shake() {
     SCR2CPP_Context ctx(m_scr);
     if (IV(long, 0x40) != 0) {
       long h = IV(long, 0x34);
       if (h != 0) {
-        object o8 = *(object*)((char*)m_initVars + 0x34);
         object oC;
-        object o10;
-        o10.m_handle = (void*)SCR_ObjMe_C();
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Fire_AtFather(o10, IV(long, 0x40), oC, o8);
+            ->SfxManager_Fx_Fire_AtFather(ObjMe(), IV(long, 0x40), oC, *(object*)((char*)m_initVars + 0x34));
       }
     }
     OBJ* snd = OBJ_MDFGet_C(m_obj, 0x16, 0);
@@ -510,7 +501,7 @@ void RS2_Fence_libs::Fence_PlayAnim_NormalFall() {
     }
 }
 
-// NONMATCHING: 66% vector temporaries/copies differ (frame and extra copies)
+// NONMATCHING: 99.7% block vector stack slots differ (va8/v78/v84/v9c order)
 void RS2_Fence_libs::Fence_Sfx_Hit() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -524,28 +515,18 @@ void RS2_Fence_libs::Fence_Sfx_Hit() {
         MTH_VecNormalize_C((MTH_tt_Vector3*)&v78, (MTH_tt_Vector3*)&v84);
         vector v9c;
         v9c = v84;
-        vector v24(0.0f, 0.0f, 0.0f);
-        vector v30 = v24;
-        vector v3c(0.0f, 0.0f, 0.0f);
-        vector v48 = -v3c;
-        vector v54 = v48;
-        vector v60 = v9c;
-        vector v6c = va8;
         object o18;
         object o1c;
-        object o20;
-        o20.m_handle = (void*)SCR_ObjMe_C();
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Launch(o20, type, o1c, -1, o18, v6c, v60, v54, v30, 0, 1.0f, 1.0f, 0);
+            ->SfxManager_Fx_Launch(ObjMe(), type, o1c, -1, o18, va8, v9c, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
     }
 }
 
-#define FENCEUP_INIT(n) do { if (IV(long, 0x11c) != 0) {     fa##n = *(object*)((char*)m_initVars + 0x30);     fb##n = *(object*)((char*)m_initVars + 0x34);     fc##n = *(object*)((char*)m_initVars + 0x38);     ((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(long, 0x11c)))->FenceUP_Init(fa##n, fb##n, fc##n); } } while (0)
+#define FENCEUP_INIT(n) do { if (IV(long, 0x11c) != 0) { ((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(long, 0x11c)))->FenceUP_Init(*(object*)((char*)m_initVars + 0x30), *(object*)((char*)m_initVars + 0x34), *(object*)((char*)m_initVars + 0x38)); } } while (0)
 
-// NONMATCHING: 93% block-local temporaries give a smaller stack frame (0x1a0 vs 0x1d0)
+// NONMATCHING: 99.5% float constant stack slots of block locals differ
 void RS2_Fence_libs::Fence_Reinit(vector pos, vector sight) {
     SCR2CPP_Context ctx(m_scr);
-    object fa1, fb1, fc1, fa2, fb2, fc2, fa3, fb3, fc3, fa4, fb4, fc4;
     *(float*)((char*)m_vars + 4) = 1.5707963705062866f;
     IV(float, 0x104) = 0.0f;
     IV(float, 0x108) = 0.0f;
@@ -611,7 +592,8 @@ void RS2_Fence_libs::Fence_Reinit(vector pos, vector sight) {
             OBJ_PosGet_C((OBJ*)IV(long, 0x30), (MTH_tt_Vector3*)&vec_c8);
             vector vec_d4 = vec_c8 - vec_bc;
             vector vec_e0(0.5f * vec_d4.x, 0.5f * vec_d4.y, 0.5f * vec_d4.z);
-            vector vec_194 = vec_e0;
+            vector vec_194;
+            vec_194 = vec_e0;
             vector vec_b0 = pos - vec_194;
             OBJ_PosSet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&vec_b0);
         }
@@ -642,8 +624,7 @@ void RS2_Fence_libs::Fence_Reinit(vector pos, vector sight) {
         if (IV(long, 0x34) != 0) {
             vector v5c;
             OBJ_PosGet_C((OBJ*)IV(long, 0x38), (MTH_tt_Vector3*)&v5c);
-            vector v50(0.0f, 0.0f, 1.46f);
-            vector v68 = v5c + v50;
+            vector v68 = v5c + vector(0.0f, 0.0f, 1.46f);
             OBJ_PosSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v68);
             vector v38;
             vector v44;

@@ -1512,7 +1512,9 @@ void RS2_EnemyShinjiro_libs::Enemy_InitiliazeSettings() {
     *(vector*)((char*)m_vars + 0x224) = vector(0.0f, 0.0f, 0.0f);
     *(vector*)((char*)m_vars + 0x1e20) = vector(0.0f, 0.0f, 0.1f);
 }
-// NONMATCHING: 89.8% stores past 0x7fff use addi-chained base pointers in the original (addis form here)
+// NONMATCHING: 93.0% big-offset stores use addi base (block form + opt_propagation off); constant/temp register order differs
+#pragma push
+#pragma opt_propagation off
 void RS2_EnemyShinjiro_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeComboDescriptor();
@@ -1628,30 +1630,30 @@ void RS2_EnemyShinjiro_libs::Enemy_InitiliazeComboDescriptor() {
     *(long*)((char*)m_initVars + 0x7538) = 1;
     *(long*)((char*)m_initVars + 0x7724) = 0x16;
     *(long*)((char*)m_initVars + 0x7748) = 1;
-    ((long*)m_initVars)[0x205d] = 0x17;
-    ((long*)m_initVars)[0x2066] = 1;
-    ((long*)m_initVars)[0x20e1] = 0x1c;
-    ((long*)m_initVars)[0x20ea] = 1;
-    ((long*)m_initVars)[0x2165] = 0x1d;
-    ((long*)m_initVars)[0x216e] = 1;
-    ((long*)m_initVars)[0x226d] = 0x21;
-    ((long*)m_initVars)[0x2270] = 0x10;
-    ((long*)m_initVars)[0x2276] = 1;
-    ((long*)m_initVars)[0x2278] = 0x22;
-    ((long*)m_initVars)[0x227b] = 0x11;
-    ((long*)m_initVars)[0x2281] = 1;
-    ((long*)m_initVars)[0x2283] = 0x23;
-    ((long*)m_initVars)[0x2286] = 1;
-    ((long*)m_initVars)[0x228c] = 1;
-    ((long*)m_initVars)[0x21e9] = 0x1e;
-    ((long*)m_initVars)[0x21ec] = 0x10;
-    ((long*)m_initVars)[0x21f2] = 1;
-    ((long*)m_initVars)[0x21f4] = 0x1f;
-    ((long*)m_initVars)[0x21f7] = 0x11;
-    ((long*)m_initVars)[0x21fd] = 1;
-    ((long*)m_initVars)[0x21ff] = 0x20;
-    ((long*)m_initVars)[0x2202] = 1;
-    ((long*)m_initVars)[0x2208] = 1;
+    { char* p = (char*)m_initVars + 0x2940; *(long*)(p + 0x5834) = 0x17; }
+    { char* p = (char*)m_initVars + 0x2940; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x2b50; *(long*)(p + 0x5834) = 0x1c; }
+    { char* p = (char*)m_initVars + 0x2b50; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x2d60; *(long*)(p + 0x5834) = 0x1d; }
+    { char* p = (char*)m_initVars + 0x2d60; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x5834) = 0x21; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x5860) = 0x22; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x586c) = 0x11; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x5884) = 1; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x588c) = 0x23; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x5898) = 1; }
+    { char* p = (char*)m_initVars + 0x3180; *(long*)(p + 0x58b0) = 1; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x5834) = 0x1e; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x5860) = 0x1f; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x586c) = 0x11; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x5884) = 1; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x588c) = 0x20; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x5898) = 1; }
+    { char* p = (char*)m_initVars + 0x2f70; *(long*)(p + 0x58b0) = 1; }
     *(long*)((char*)m_initVars + 0x70f4) = 0xf;
     *(long*)((char*)m_initVars + 0x7100) = 0x10;
     *(long*)((char*)m_initVars + 0x7118) = 1;
@@ -1692,47 +1694,47 @@ void RS2_EnemyShinjiro_libs::Enemy_InitiliazeComboDescriptor() {
     *(long*)((char*)m_initVars + 0x7b9c) = 8;
     *(long*)((char*)m_initVars + 0x7ba8) = 1;
     *(long*)((char*)m_initVars + 0x7bc0) = 1;
-    ((long*)m_initVars)[0x22f1] = 0x24;
-    ((long*)m_initVars)[0x22f4] = 0x10;
-    ((long*)m_initVars)[0x22fa] = 1;
-    ((long*)m_initVars)[0x22fc] = 8;
-    ((long*)m_initVars)[0x22ff] = 0x11;
-    ((long*)m_initVars)[0x2305] = 1;
-    ((long*)m_initVars)[0x2307] = 1;
-    ((long*)m_initVars)[0x230a] = 1;
-    ((long*)m_initVars)[0x2310] = 1;
-    ((long*)m_initVars)[0x2375] = 0x25;
-    ((long*)m_initVars)[0x2378] = 0x10;
-    ((long*)m_initVars)[0x237e] = 1;
-    ((long*)m_initVars)[0x2380] = 8;
-    ((long*)m_initVars)[0x2383] = 0x11;
-    ((long*)m_initVars)[0x2389] = 1;
-    ((long*)m_initVars)[0x238b] = 1;
-    ((long*)m_initVars)[0x238e] = 1;
-    ((long*)m_initVars)[0x2394] = 1;
-    ((long*)m_initVars)[0x23f9] = 0x26;
-    ((long*)m_initVars)[0x23fc] = 0x10;
-    ((long*)m_initVars)[0x2402] = 1;
-    ((long*)m_initVars)[0x2404] = 8;
-    ((long*)m_initVars)[0x2407] = 0x11;
-    ((long*)m_initVars)[0x240d] = 1;
-    ((long*)m_initVars)[0x240f] = 1;
-    ((long*)m_initVars)[0x2412] = 1;
-    ((long*)m_initVars)[0x2418] = 1;
-    ((long*)m_initVars)[0x247d] = 0x27;
-    ((long*)m_initVars)[0x2480] = 0x10;
-    ((long*)m_initVars)[0x2486] = 1;
-    ((long*)m_initVars)[0x2488] = 8;
-    ((long*)m_initVars)[0x248b] = 0x11;
-    ((long*)m_initVars)[0x2491] = 1;
-    ((long*)m_initVars)[0x2493] = 1;
-    ((long*)m_initVars)[0x2496] = 1;
-    ((long*)m_initVars)[0x249c] = 1;
-    ((long*)m_initVars)[0x2501] = 0x28;
-    ((long*)m_initVars)[0x2504] = 0x10;
-    ((long*)m_initVars)[0x250a] = 1;
-    ((long*)m_initVars)[0x250c] = 8;
-    ((long*)m_initVars)[0x250f] = 0x11;
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x5834) = 0x24; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x5860) = 8; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x586c) = 0x11; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x5884) = 1; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x588c) = 1; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x5898) = 1; }
+    { char* p = (char*)m_initVars + 0x3390; *(long*)(p + 0x58b0) = 1; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x5834) = 0x25; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x5860) = 8; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x586c) = 0x11; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x5884) = 1; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x588c) = 1; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x5898) = 1; }
+    { char* p = (char*)m_initVars + 0x35a0; *(long*)(p + 0x58b0) = 1; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x5834) = 0x26; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x5860) = 8; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x586c) = 0x11; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x5884) = 1; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x588c) = 1; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x5898) = 1; }
+    { char* p = (char*)m_initVars + 0x37b0; *(long*)(p + 0x58b0) = 1; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x5834) = 0x27; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x5860) = 8; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x586c) = 0x11; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x5884) = 1; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x588c) = 1; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x5898) = 1; }
+    { char* p = (char*)m_initVars + 0x39c0; *(long*)(p + 0x58b0) = 1; }
+    { char* p = (char*)m_initVars + 0x3bd0; *(long*)(p + 0x5834) = 0x28; }
+    { char* p = (char*)m_initVars + 0x3bd0; *(long*)(p + 0x5840) = 0x10; }
+    { char* p = (char*)m_initVars + 0x3bd0; *(long*)(p + 0x5858) = 1; }
+    { char* p = (char*)m_initVars + 0x3bd0; *(long*)(p + 0x5860) = 8; }
+    { char* p = (char*)m_initVars + 0x3bd0; *(long*)(p + 0x586c) = 0x11; }
     ((long*)m_initVars)[0x2515] = 1;
     ((long*)m_initVars)[0x2517] = 1;
     ((long*)m_initVars)[0x251a] = 1;
@@ -1764,6 +1766,7 @@ void RS2_EnemyShinjiro_libs::Enemy_InitiliazeComboDescriptor() {
     ((long*)m_initVars)[0x2819] = 0x2e;
     ((long*)m_initVars)[0x281c] = 0x10;
 }
+#pragma pop
 struct sAttackDescriptor {
     char pad[0xdc];
     sAttackDescriptor& operator=(const sAttackDescriptor& o);

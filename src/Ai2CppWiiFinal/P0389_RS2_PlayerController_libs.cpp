@@ -1172,7 +1172,7 @@ void RS2_PlayerController_libs::PC_DisplayPrelockTarget(object a, object b) {
 }
 
 // ---- PC_DisplayFinishKillableTarget
-// NONMATCHING: 94% exit block layout around the stance check
+// NONMATCHING: 98% vector slot order (v1/v3) and subf operand order in the marker loop
 void RS2_PlayerController_libs::PC_DisplayFinishKillableTarget(object a, object b) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -1182,9 +1182,14 @@ void RS2_PlayerController_libs::PC_DisplayFinishKillableTarget(object a, object 
     {
         SCR* sm2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, lbl_1_bss_E58);
         long r27 = -1;
-        if (sm2 == 0) goto L40;
-        if (((EngObj_VT*)SCR_go_GetNativeObject(sm2))->f333() != 1) goto L40;
-        long st = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(sm2))->Enemy_GetCurrentStanceType();
+        long st;
+        if (sm2 == 0 || ((EngObj_VT*)SCR_go_GetNativeObject(sm2))->f333() != 1) goto FAILX;
+        st = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(sm2))->Enemy_GetCurrentStanceType();
+        goto STX;
+    FAILX:
+        SCR2CPP_PopContext(ctx);
+        return;
+    STX:
         switch (st) {
         case 0: r27 = 2; break;
         case 3: r27 = 4; break;
@@ -1211,9 +1216,6 @@ void RS2_PlayerController_libs::PC_DisplayFinishKillableTarget(object a, object 
         OBJ_ControlRenderSet_C(PC_IDX_OBJ(0x578), 1);
     }
 L28:
-    SCR2CPP_PopContext(ctx);
-    return;
-L40:
     SCR2CPP_PopContext(ctx);
     return;
 }

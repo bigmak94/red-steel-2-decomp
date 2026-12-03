@@ -208,7 +208,7 @@ public:
 inline PtrPos PointerPosOf(void* native) { return ((RS2_InputManager_libs*)native)->InputManager_GetPointerPosition(); }
 // Loop has no context guard (no PushContext in the original).
 #define SFX_REMOVE_AT(ii) { IV_L(0x14) = IV_L(0x14) - 1; IV_L(0x18 + (ii) * 4) = IV_L(0x18 + IV_L(0x14) * 4); IV_L(0x18 + IV_L(0x14) * 4) = -1; }
-// NONMATCHING: 90% stack/register allocation of the loop locals and float-conversion scheduling differ
+// NONMATCHING: 90.1% stack/register allocation of the loop locals and float-conversion scheduling differ
 long RS2_SfxManager::_SfxManager_Loop() {
     float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
     for (long i = 0; i < IV_L(0x14); i++) {

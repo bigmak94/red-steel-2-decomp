@@ -229,47 +229,49 @@ void RS2_SafePlace_Shop_libs::SafePlaceManager_SetSnapToPage() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e84)))->Hud_DisplayHoldZToQuit(0);
 }
 
-// NONMATCHING: 90% early-exit / shared epilogue layout (object loop block order)
+// NONMATCHING: 91% early-exit / shared epilogue layout (object loop block order)
 void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_CheckPlayerPresence() {
     SCR2CPP_Context ctx(m_scr);
-    if (((RS2_Dialog_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13eb0)))->Dialog_IsPlaying() == 0) {
-        void* h = *(void**)((char*)m_initVars + 0x10);
-        if (h == 0 || ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)h))->PawnPlr_IsCombatModeActive() == 0) {
-        OBJ* ov[5];
-        ov[0] = 0; ov[1] = 0; ov[2] = 0; ov[3] = 0; ov[4] = 0;
-        long n = ZDE_ZdeMdfGetAllOverlaps_C(*(ZDE**)((char*)m_initVars + 0x8), ov, 5, 4);
-        for (long i = 0; i < n; i++) {
-            OBJ* o = ov[i];
-            if (o == 0) {
-                continue;
-            }
-            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_E04) == 0) {
-                continue;
-            }
-            if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
-                return;
-            }
-            if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
-            }
-            return;
-        }
-        vector pos;
-        OBJ_PosGet_C((OBJ*)lbl_1_bss_E00, (MTH_tt_Vector3*)&pos);
-        if (ZDE_ZdePosOverlap_C(*(ZDE**)((char*)m_initVars + 0x8), (MTH_tt_Vector3*)&pos)) {
-            if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
-                return;
-            }
-            if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
-            }
-            return;
-        }
-        ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
-        }
+    if (((RS2_Dialog_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13eb0)))->Dialog_IsPlaying() != 0) {
+        return;
     }
+    void* h = *(void**)((char*)m_initVars + 0x10);
+    if (h != 0 && ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)h))->PawnPlr_IsCombatModeActive() != 0) {
+        return;
+    }
+    OBJ* ov[5];
+    ov[0] = 0; ov[1] = 0; ov[2] = 0; ov[3] = 0; ov[4] = 0;
+    long n = ZDE_ZdeMdfGetAllOverlaps_C(*(ZDE**)((char*)m_initVars + 0x8), ov, 5, 4);
+    for (long i = 0; i < n; i++) {
+        OBJ* o = ov[i];
+        if (o == 0) {
+            continue;
+        }
+        if (SCR_IsModel_C((SCR*)o, lbl_1_bss_E04) == 0) {
+            continue;
+        }
+        if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
+            return;
+        }
+        if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
+        }
+        return;
+    }
+    vector pos;
+    OBJ_PosGet_C((OBJ*)lbl_1_bss_E00, (MTH_tt_Vector3*)&pos);
+    if (ZDE_ZdePosOverlap_C(*(ZDE**)((char*)m_initVars + 0x8), (MTH_tt_Vector3*)&pos)) {
+        if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
+            return;
+        }
+        if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
+        }
+        return;
+    }
+    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
 }
 
 // NONMATCHING: 88% Matrix44 temporaries stack layout (frame 0x650 vs 0x5f0), vector copies, 12-case switch order

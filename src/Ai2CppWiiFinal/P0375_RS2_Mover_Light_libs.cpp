@@ -151,7 +151,6 @@ long RS2_Mover_Light_libs::MoverLight_IsOnFirstKey() {
     return 0;
 }
 
-// NONMATCHING: 96.8% mode-0 compare dropped by the compiler (original keeps cmpwi 0 before the 1..4 chain)
 // MoverLight_ComputePositionAndRotation__20RS2_Mover_Light_libsFv
 void RS2_Mover_Light_libs::MoverLight_ComputePositionAndRotation() {
     SCR2CPP_Context ctx(m_scr);
@@ -164,6 +163,7 @@ void RS2_Mover_Light_libs::MoverLight_ComputePositionAndRotation() {
     long mode = *(long*)((char*)m_initVars + 0x3a8 + IVAR(long, 0x3cc) * 4);
     switch (mode) {
     case 0:
+        t = t;
         break;
     case 1:
         t = t * t;
@@ -402,7 +402,6 @@ void RS2_Mover_Light_libs::MoverLight_CountKey() {
     }
 }
 
-// NONMATCHING: 87.5% register allocation differs (original: this=r31, k=r28, f=r29); no ordering tried changed it
 // MoverLight_TeleportTo__20RS2_Mover_Light_libsFll
 void RS2_Mover_Light_libs::MoverLight_TeleportTo(long k, long f) {
     SCR2CPP_Context ctx(m_scr);
@@ -419,11 +418,11 @@ void RS2_Mover_Light_libs::MoverLight_TeleportTo(long k, long f) {
         IVAR(long, 0x3e0) = 1;
         if (f != 0) {
             MoverLight_OnArriveKeyPlaySound();
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + k * 0xe0 + 0x28))) {
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + k * 0xe0 + 0x28));
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVAR(long, 0x3cc) * 0xe0 + 0x28))) {
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVAR(long, 0x3cc) * 0xe0 + 0x28));
             }
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + k * 0xc + 0x428))) {
-                ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + k * 0xc + 0x428));
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + IVAR(long, 0x3cc) * 0xc + 0x428))) {
+                ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + IVAR(long, 0x3cc) * 0xc + 0x428));
             }
         }
     }

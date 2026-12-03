@@ -392,7 +392,7 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetPowerIdByItem(long
     }
 }
 
-// NONMATCHING: 98.0% stack slot of the Global_IsInChallenge object temp and the fx temps (0x10/0xc/0x8 vs 0x8/0xc/0x10)
+// NONMATCHING: 99.9% stack slots of the Global_IsInChallenge object temp and the fx temps (0x10/0xc/0x8 vs 0x8/0x10/0xc)
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbilities() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 5; i++) {
@@ -404,7 +404,7 @@ void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbi
                     OBJ_ControlApplySet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 1);
                     object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + i * 12 + 0x1c));
                     OBJ* p = (OBJ*)fx.m_handle;
-                    if (p != 0) {
+                    if (*(volatile long*)&fx.m_handle != 0) {
                         OBJ_ControlRenderSet_C(p, 1);
                         OBJ_ControlApplySet_C(p, 1);
                     }
@@ -416,7 +416,7 @@ void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_SpecialPower_CheckAbi
         OBJ_ControlApplySet_C(*(OBJ**)((char*)m_vars + i * 12 + 0x18), 0);
         object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + i * 12 + 0x1c));
         OBJ* p = (OBJ*)fx.m_handle;
-        if (p != 0) {
+        if (*(volatile long*)&fx.m_handle != 0) {
             OBJ_ControlRenderSet_C(p, 0);
             OBJ_ControlApplySet_C(p, 0);
         }

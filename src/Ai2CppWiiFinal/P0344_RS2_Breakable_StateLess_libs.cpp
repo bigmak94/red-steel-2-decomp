@@ -310,7 +310,7 @@ long RS2_Breakable_StateLess_libs::Breakable_StateLess_OnApply(ViD_tt_Stock_& st
 }
 
 
-// NONMATCHING: 89.7% long per-type table and signal setup; frame/register layout differs, last MDF_ApplyDistSet args not reproduced
+// NONMATCHING: 96.9% long per-type table and signal setup; frame/register layout differs, last MDF_ApplyDistSet args not reproduced
 void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Breakable_Fake_libs::BreakableFake_Init();
@@ -570,7 +570,7 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
 }
 
 
-// NONMATCHING: 97.7% the flag-check/branch layout after the first if differs
+// NONMATCHING: 98.8% the flag-check/branch layout after the first if differs
 void RS2_Breakable_StateLess_libs::Breakable_StateLess_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x130) == 0 && MTH_FloatNullEpsilon_C(*(float*)((char*)m_initVars + 0x160))) {

@@ -140,7 +140,7 @@ long RS2_EnemyPositioningManager_libs::EPM_CircleInit(EPM_Circle& c, long n) {
     return 1;
 }
 
-// NONMATCHING: 98.7% loop register allocation differs
+// NONMATCHING: 98.8% loop register allocation differs (pointer base reloaded in the loop condition)
 long RS2_EnemyPositioningManager_libs::EPM_Init() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x2c40) = *(float*)((char*)m_initVars + 0x0);
@@ -188,7 +188,7 @@ void RS2_EnemyPositioningManager_libs::EPM_Activate(long l) {
     MDF_ControlApplySet_C((MDF*)m_scr, l);
 }
 
-// NONMATCHING: 98.1% register allocation of loop locals differs
+// NONMATCHING: 98.6% register allocation of loop locals differs
 long RS2_EnemyPositioningManager_libs::EPM_GetAvailableSlot(object o, long mask, long flag, float d) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -235,7 +235,7 @@ long RS2_EnemyPositioningManager_libs::EPM_GetAvailableSlot(object o, long mask,
     return -1;
 }
 
-// NONMATCHING: 91.8% float compare form and register allocation differ
+// NONMATCHING: 92.4% register allocation differs (float compare form matches)
 long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long a, float d, long b) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -399,7 +399,7 @@ void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate(EPM_Circle& c, long flag
 }
 
 #pragma dont_inline off
-// NONMATCHING: 96.5% vector temporary stack slots differ
+// NONMATCHING: 97.5% vector temporary stack slots differ
 void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate_Position(EPM_Circle& c, long flag) {
     SCR2CPP_Context ctx(m_scr);
     vector v2c;
@@ -410,7 +410,7 @@ void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate_Position(EPM_Circle& c, 
     long bad = 0;
     if (flag != 0) {
         *(float*)((char*)m_initVars + off + 0x8c) = MTH_VecDotProduct_C((MTH_tt_Vector3*)((char*)m_initVars + 0x2c), &v2c);
-        if (*(float*)((char*)m_initVars + off + 0x8c) > 0.8f) {
+        if (!(*(float*)((char*)m_initVars + off + 0x8c) <= 0.8f)) {
             *(long*)((char*)m_initVars + off + 0x7c) = 0;
         }
     }
@@ -502,7 +502,7 @@ void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate_Col(EPM_Circle& c, long 
 }
 
 #pragma dont_inline off
-// NONMATCHING: 95.1% index wrap branch layout and register allocation differ
+// NONMATCHING: 99.7% register allocation differs
 void RS2_EnemyPositioningManager_libs::EPM_Update() {
     SCR2CPP_Context ctx(m_scr);
     DBG_RasterStart_C(m_scr, "EPM_RayCasting");
@@ -520,11 +520,10 @@ void RS2_EnemyPositioningManager_libs::EPM_Update() {
             vector sight;
             OBJ_SightGet_C((OBJ*)pawn.m_handle, &sight);
             *(vector*)((char*)m_initVars + 0x2c) = sight;
-            long idx = *(long*)((char*)m_initVars + 0x2c38);
-            if (idx >= *(long*)((char*)m_initVars + 0x2c54) && idx < *(long*)((char*)m_initVars + 0x2c54) + *(long*)((char*)m_initVars + 0x2c50)) {
+            if (*(long*)((char*)m_initVars + 0x2c38) >= *(long*)((char*)m_initVars + 0x2c54) && *(long*)((char*)m_initVars + 0x2c38) < *(long*)((char*)m_initVars + 0x2c54) + *(long*)((char*)m_initVars + 0x2c50)) {
                 EPM_CircleUpdate_Position(*(EPM_Circle*)((char*)m_initVars + 0x2c40), 1);
                 EPM_CircleUpdate_Col(*(EPM_Circle*)((char*)m_initVars + 0x2c40), 1);
-            } else if (idx >= *(long*)((char*)m_initVars + 0x2c6c) && idx < *(long*)((char*)m_initVars + 0x2c6c) + *(long*)((char*)m_initVars + 0x2c68)) {
+            } else if (*(long*)((char*)m_initVars + 0x2c38) >= *(long*)((char*)m_initVars + 0x2c6c) && *(long*)((char*)m_initVars + 0x2c38) < *(long*)((char*)m_initVars + 0x2c6c) + *(long*)((char*)m_initVars + 0x2c68)) {
                 EPM_CircleUpdate_Position(*(EPM_Circle*)((char*)m_initVars + 0x2c58), 1);
                 EPM_CircleUpdate_Col(*(EPM_Circle*)((char*)m_initVars + 0x2c58), 1);
             }

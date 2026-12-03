@@ -324,3 +324,8 @@ Target: `mr r5, r30` (r30 = hidden return slot) before `bl IO_JoystickAccelGet_C
 A named local + `return v;` copies it (78%). Fix (P0241, 78% -> 100%):
 `inline vector WM_AccelGet(long j, long k) { vector r; IO_JoystickAccelGet_C(j, k, (MTH_tt_Vector3*)&r); return r; }`
 then `return WM_AccelGet(...);` in the function (other paths may still `return vector(0,0,0);`).
+
+## Open: first string of a debug blob as `addi rX, rBase, 0` (ours: `mr`)
+Tried (P0335 _Breakable_Init): `base + 0`, `&lbl[0]`, a struct blob with `base->s0` member access, and real
+string literals under `#pragma pool_strings on` (gives `@stringBase0` but per-use `lis/addi`, 91.5%). None
+reproduce the hoisted base + `addi r5,r31,0`. Still unsolved; don't spend attempts on it.

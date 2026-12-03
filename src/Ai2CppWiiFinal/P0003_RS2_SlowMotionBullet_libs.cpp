@@ -5,9 +5,10 @@ struct SCR_tt_Function_;
 struct MDF;
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 extern void* lbl_1_bss_20;
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 void OBJ_PosSet_C(OBJ* obj, MTH_tt_Vector3* pos);
 void OBJ_SightSet_C(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
-object SCR_ObjMe_C();
+long SCR_ObjMe_C();
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 void MDF_ControlApplySet_C(MDF* mdf, long v);
@@ -198,7 +199,7 @@ long RS2_SlowMotionBullet_libs::UpdateMove(float speed, float rate) {
 }
 #pragma dont_inline off
 
-// NONMATCHING: 96.8% vector param copy adds 0x10 to frame and temp stack slots differ
+// NONMATCHING: 97.0% remaining diff: a/b vector slots swapped (declaration order tried, no change)
 void RS2_SlowMotionBullet_libs::Shoot(vector pos, object obj) {
     SCR2CPP_Context ctx(m_scr);
     ((void**)m_vars)[1] = obj.m_handle;
@@ -206,7 +207,7 @@ void RS2_SlowMotionBullet_libs::Shoot(vector pos, object obj) {
     vector b(0.0f, 0.0f, 1.0f);
     vector a(0.0f, 0.0f, 1.0f);
     OBJ_SightSet_C(m_obj, &a, &b);
-    object me = SCR_ObjMe_C();
+    object me = ObjFromHandle(SCR_ObjMe_C());
     void* u = SCR_go_GetUniverseInit();
     void* s = *(void**)((char*)u + 0x13ea4);
     RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)s);

@@ -506,21 +506,19 @@ long RS2_Weapon_libs::Weapon_IsPlayerWeapon() {
 }
 
 // Weapon_OnDestroy__15RS2_Weapon_libsFR13ViD_tt_Stock_
-// NONMATCHING: 95.8% ObjMe result is kept in a register and stored late instead of right after the call (4 bytes too large)
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMeOf() { return ObjFromHandle(SCR_ObjMe_C()); }
+
 long RS2_Weapon_libs::Weapon_OnDestroy(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (Weapon_IsPlayerWeapon()) {
         SCR_CBDel_C(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e74), FLD(long, FLD(void*, this, 0x58), 0x2ec));
-        object me;
-        me.m_handle = (void*)SCR_ObjMe_C();
-        RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
-        pl->PawnPlr_ReleaseWeapon(me);
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_ReleaseWeapon(ObjMeOf());
     }
     return 0;
 }
 
 // Weapon_SetAfterApplyCallback__15RS2_Weapon_libsFv
-// NONMATCHING: 99.7% only the stack frame size differs (0x30 here, 0x70 in the original)
 void RS2_Weapon_libs::Weapon_SetAfterApplyCallback() {
     SCR2CPP_Context ctx(m_scr);
     if (!OBJ_IsDuplicated_C(m_obj)) {

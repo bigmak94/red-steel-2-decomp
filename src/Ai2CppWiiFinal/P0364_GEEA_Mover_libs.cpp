@@ -873,7 +873,7 @@ unsigned long COLOR_GetRed_C(unsigned long c);
 unsigned long COLOR_GetBlue_C(unsigned long c);
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
 long MATANIM_CreateInstanceAnim_C(VIS* v, long a);
-// NONMATCHING: 99.3% colour temp register order differs
+// NONMATCHING: 99.4% colour temp register order differs
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_SetColorsOnMatanim(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x308) < 0) {
@@ -881,10 +881,10 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_SetColorsOnMatanim(long idx) 
     }
     unsigned long g1 = COLOR_GetGreen_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 8;
     unsigned long r1 = COLOR_GetRed_C(*(unsigned long*)((char*)m_initVars + 0x300));
-    unsigned long rgb1 = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 16) + (r1 + g1);
+    unsigned long rgb1 = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 16) + (g1 + r1);
     unsigned long g2 = COLOR_GetGreen_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 8;
     unsigned long r2 = COLOR_GetRed_C(*(unsigned long*)((char*)m_initVars + 0x304));
-    unsigned long rgb2 = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 16) + (r2 + g2);
+    unsigned long rgb2 = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 16) + (g2 + r2);
     MATANIM_SUBTEX_SetInt_C(idx, *(long*)((char*)m_initVars + 0x314), *(long*)((char*)m_initVars + 0x31c), 1, rgb1);
     MATANIM_SUBTEX_SetInt_C(idx, *(long*)((char*)m_initVars + 0x314), *(long*)((char*)m_initVars + 0x31c), 2, 0xff);
     MATANIM_SUBTEX_SetInt_C(idx, *(long*)((char*)m_initVars + 0x318), *(long*)((char*)m_initVars + 0x320), 1, rgb2);
@@ -907,13 +907,11 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_SetColors() {
         i++;
     }
 }
-// NONMATCHING: 94.7% register allocation of head bone / colour temps
+// NONMATCHING: 99.8% register allocation of head bone / colour temps
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckEyeMatAnim() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x378) == -1) {
-        if (*(long*)((char*)m_initVars + 0x384) == 0 && *(long*)((char*)m_initVars + 0x380) == 0) {
-            *(long*)((char*)m_initVars + 0x378) = -3;
-        } else {
+        if (!(*(long*)((char*)m_initVars + 0x384) == 0 && *(long*)((char*)m_initVars + 0x380) == 0)) {
             object head = GEEA_Mover_Functions_GetHeadBone();
             if (head.m_handle != 0) {
                 OBJ* h = OBJ_MDFGet_C((OBJ*)head.m_handle, 3, 0);
@@ -946,6 +944,8 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckEyeMatAnim() {
             if (*(long*)((char*)m_initVars + 0x378) == -1) {
                 *(long*)((char*)m_initVars + 0x378) = -2;
             }
+        } else {
+            *(long*)((char*)m_initVars + 0x378) = -3;
         }
     }
 }

@@ -526,12 +526,12 @@ long RS2_SfxManager_libs::SfxManager_LastInit(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 95.9% loop-variable register assignment differs
+// NONMATCHING: 96.0% loop-variable register assignment differs
 void RS2_SfxManager_libs::SfxManager_Reset() {
     SCR2CPP_Context ctx(m_scr);
-    long cnt = 0;
-    long off = 0;
     long j4 = 0;
+    long off = 0;
+    long cnt = 0;
     for (; cnt < *(long*)((char*)m_initVars + 0x14); cnt++) {
         if (*(long*)((char*)m_initVars + off + 0x3E00) != 0) {
             SfxManager_IdFree(*(long*)((char*)m_initVars + j4 + 0x18));
@@ -872,7 +872,10 @@ void RS2_SfxManager_libs::SfxManager_IdSetFather(long id, object o) {
     }
 }
 
-// NONMATCHING: 94.7% temporary vector slots differ
+// NONMATCHING: 94.9% temporary vector slots differ (engine out-pointers via inline wrappers)
+inline vector HorizonOfObj(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector BankingOfObj(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 void RS2_SfxManager_libs::SfxManager_IdUpdateOffset(long id) {
     SCR2CPP_Context ctx(m_scr);
     vector off = *(vector*)((char*)m_initVars + id * 0x44 + 0x3E18);
@@ -887,18 +890,12 @@ void RS2_SfxManager_libs::SfxManager_IdUpdateOffset(long id) {
         if (mode == 0) {
             pos = pos + off;
         } else if (mode == 1) {
-            vector h;
-            OBJ_HorizonGet_C(p, &h);
             vector t;
-            t = h * off.x;
+            t = HorizonOfObj(p) * off.x;
             pos = pos + t;
-            vector s;
-            OBJ_SightGet_C(p, &s);
-            t = s * off.y;
+            t = SightOfObj(p) * off.y;
             pos = pos + t;
-            vector b;
-            OBJ_BankingGet_C(p, &b);
-            t = b * off.z;
+            t = BankingOfObj(p) * off.z;
             pos = pos + t;
         }
     }

@@ -1391,8 +1391,8 @@ void RS2_EnemyShinjiro_libs::Enemy_Display(long arg) {
     }
 }
 
-// NONMATCHING: 93.6% a few reload/temp ordering differences in the branch bodies
 void RS2_EnemyShinjiro_libs::Enemy_Activate(long a) {
+    void** E28p = lbl_1_bss_E28;
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = a;
     *(long*)((char*)m_vars + 0x458) = 0;
@@ -1423,7 +1423,7 @@ void RS2_EnemyShinjiro_libs::Enemy_Activate(long a) {
             ->EnemyManager_EnemyInfo(ObjMe(), 1);
         long idx = *(long*)((char*)m_vars + 0x16f0);
         if (idx > 0) {
-            ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_E28[2], 0, 0)))
+            ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E28p[2], 0, 0)))
                 ->EPM_ReleaseSlot(idx);
             Enemy_SetSlotDestinationIndex(-1);
         }
@@ -1434,7 +1434,7 @@ void RS2_EnemyShinjiro_libs::Enemy_Activate(long a) {
                 DYN_UnColRemove_C((DYN*)mdf, main);
             }
         }
-        return;
+        goto END;
     }
     if (*(void**)((char*)m_vars + 0x18) != 0) {
         MDF_ControlApplySet_C((MDF*)*(void**)((char*)m_vars + 0x18), 1);
@@ -1469,8 +1469,10 @@ void RS2_EnemyShinjiro_libs::Enemy_Activate(long a) {
     }
     *(long*)((char*)m_initVars + 0xAFF0) = 0;
     *(long*)((char*)m_initVars + 0xAFF4) = 0;
-    SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_E28[1]);
-    SCR_TrackChange_C(3, (SCR_tt_Function_*)lbl_1_bss_E28[0]);
+    SCR_TrackChange_C(0, (SCR_tt_Function_*)E28p[1]);
+    SCR_TrackChange_C(3, (SCR_tt_Function_*)E28p[0]);
+END:
+    ;
 }
 
 #pragma push
@@ -1856,7 +1858,6 @@ void RS2_EnemyShinjiro_libs::Enemy_OrderReflexAttack() {
 }
 
 
-// NONMATCHING: 95.3% early-exit pop layout differs
 void RS2_EnemyShinjiro_libs::Enemy_ProcessPlayerBehaviour() {
     SCR2CPP_Context ctx(m_scr);
     if (*(float*)((char*)m_initVars + 0xB2A8) > 0.0f) {
@@ -1879,23 +1880,25 @@ void RS2_EnemyShinjiro_libs::Enemy_ProcessPlayerBehaviour() {
         goto E448;
     }
 E3EC:
-    if (lbl_1_bss_E48 != SCR_TrackGet_C(1)) {
+    unsigned long trk = SCR_TrackGet_C(1);
+    if (trk != lbl_1_bss_E48) {
         if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
                 ->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe())) {
             *(long*)((char*)m_vars + 0x8dc) = 8;
             *(long*)((char*)m_vars + 0x8e0) = 0x10;
         }
-        return;
+        goto END;
     }
 E448:
-    if (Shinj_PCAction() != 0xf) {
-        return;
+    if (Shinj_PCAction() == 0xf) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
+                ->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe())) {
+            *(long*)((char*)m_vars + 0x8dc) = 8;
+            *(long*)((char*)m_vars + 0x8e0) = 0x15;
+        }
     }
-    if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
-            ->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe())) {
-        *(long*)((char*)m_vars + 0x8dc) = 8;
-        *(long*)((char*)m_vars + 0x8e0) = 0x15;
-    }
+END:
+    ;
 }
 
 // NONMATCHING: 65.4% dead attack-id switch dropped by compiler
@@ -1943,13 +1946,12 @@ void RS2_EnemyShinjiro_libs::Enemy_NotifyPlayerPowerAction(long a) {
     }
 }
 
-// NONMATCHING: 99.6% float compare branch sense in one check
 long RS2_EnemyShinjiro_libs::Enemy_IsValidForReflexAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)m_vars == 0) {
         return 0;
     }
-    if (*(float*)((char*)m_vars + 0x8) <= 0.0f) {
+    if (!(*(float*)((char*)m_vars + 0x8) <= 0.0f)) {
         goto SKIP;
     }
     if (*(long*)((char*)m_vars + 0x17c4) != 0) {

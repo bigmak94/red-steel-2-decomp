@@ -749,7 +749,7 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_SlashDetected() {
     return __r;
 }
 
-// NONMATCHING: 99.5% stack slot order of pointer/position temporaries differs
+// NONMATCHING: 99.6% stack slot order of pointer/position temporaries differs
 long GEEA_Mover_libs::GEEA_Mover_Functions_IsPointerOnMe() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -879,7 +879,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Extended_StaticInit() {}
 
 long GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Extended_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 93.9% register allocation of loop locals and object args differs
+// NONMATCHING: 96.2% register allocation of loop locals differs
 float GEEA_Mover_libs::GEEA_Mover_GetNearestNPCSq() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -994,7 +994,7 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_CanAttack() {
     return __r;
 }
 
-// NONMATCHING: 99.7% stack slots of temporaries and constant load order differ
+// NONMATCHING: 99.8% stack slots of temporaries and constant load order differ
 long GEEA_Mover_libs::GEEA_Mover_IsInSin(vector v, float f, long b) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);

@@ -1026,7 +1026,6 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
 }
 
 // PC_GetAndDisplayCursor0__25RS2_PlayerController_libsFv
-// NONMATCHING: 99% string literal / register allocation difference
 void RS2_PlayerController_libs::PC_GetAndDisplayCursor0() {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* str = (unsigned short*)L"/jxcyc//F0//A0//s0.5/C";
@@ -1403,7 +1402,6 @@ long RS2_PlayerController_libs::PC_GetHiddenMoveAvailable(long p, long q) {
 }
 
 // PC_GetHiddenMoveOffset__25RS2_PlayerController_libsFll
-// NONMATCHING: 99% branch layout of the nunchuk/gun checks
 long RS2_PlayerController_libs::PC_GetHiddenMoveOffset(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long rv = 0;

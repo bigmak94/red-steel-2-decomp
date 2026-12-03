@@ -783,11 +783,11 @@ vector GEEA_Mover_libs::GEEA_Mover_PatternPosition(vector a1, vector a2, vector 
     return ret;
 }
 
-// NONMATCHING: 93% missing a few instructions in the boids branch
+// NONMATCHING: 94% missing a few instructions in the boids branch
 void GEEA_Mover_libs::GEEA_Mover_AddBoids() {
     SCR2CPP_Context ctx(m_scr);
     if (GIV(long, 0x238) != 0 && GIV(long, 0xc44) != 0) {
-        goto END;
+        return;
     }
     vector cur = GEEA_Mover_Functions_GetCurrentPosition();
     vector v134;
@@ -856,8 +856,6 @@ AFTER:
         vector v20 = GEEA_Mover_Functions_ClampVector(cur, v140, f30 * TIME_GetDT_C());
         GEEA_Mover_Functions_SetCurrentPosition(v20);
     }
-END:
-    ;
 }
 
 // NONMATCHING: 95% lfs/object-handle scheduling differs (p3/p4 loaded and 0.0f constant placed differently)

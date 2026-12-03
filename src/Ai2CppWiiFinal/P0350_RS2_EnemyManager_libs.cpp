@@ -1469,7 +1469,6 @@ long RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerWanted(object o) {
     }
     return r;
 }
-// NONMATCHING: 99.4% store order
 // EnemyManager_NotifyGuardBreakerImpossible__21RS2_EnemyManager_libsF6object (148)
 void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerImpossible(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -1584,7 +1583,6 @@ long RS2_EnemyManager_libs::EnemyManager_ShouldLetAttackDrone() {
     }
     return r;
 }
-// NONMATCHING: 99.7% branch layout
 // EnemyManager_NPCCanAttack__21RS2_EnemyManager_libsFv (148)
 long RS2_EnemyManager_libs::EnemyManager_NPCCanAttack() {
     SCR2CPP_Context ctx(m_scr);
@@ -1592,12 +1590,11 @@ long RS2_EnemyManager_libs::EnemyManager_NPCCanAttack() {
         return 1;
     }
     if (!EnemyManager_IsDroneCurrentFighter()) {
-        if (EnemyManager_DroneIsPrioritaryFight() != 0) {
-            return 0;
-        }
-        return 1;
+        if (EnemyManager_DroneIsPrioritaryFight() == 0) goto R1;
     }
     return 0;
+R1:
+    return 1;
 }
 // EnemyManager_NotifyPlayerLoseKatana__21RS2_EnemyManager_libsFv (76)
 void RS2_EnemyManager_libs::EnemyManager_NotifyPlayerLoseKatana() {

@@ -393,7 +393,7 @@ long RS2_SfxManager_libs::SfxManager_Fx_Launch(object a, long b, object c, long 
     return -1;
 }
 
-// NONMATCHING: 94.5% register allocation
+// NONMATCHING: 99.3% register allocation
 void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtFather(object a, long b, object c, object e) {
     SCR2CPP_Context ctx(m_scr);
     object a0 = a;
@@ -418,23 +418,22 @@ void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtPosition(object a, long b, object
     }
 }
 
-// NONMATCHING: 91.2% register allocation in loop
 object RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGet(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 10; i++) {
-        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4)) == 0) {
+        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x9b10)) == 0) {
             *(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4) = OBJ_ObjRefGet_C((OBJ*)o.m_handle);
-            return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9ae8 + i * 4)));
+            return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4)));
         }
     }
     return object();
 }
 
-// NONMATCHING: 80.9% register allocation in loop
+// NONMATCHING: 87.0% register allocation in loop
 void RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 10; i++) {
-        if (o.m_handle == (void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9ae8 + i * 4))) {
+        if (o.m_handle == (void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x9ae8))) {
             *(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4) = 0;
             OBJ_ControlApplySet_C((OBJ*)o.m_handle, 0);
             OBJ_ControlRenderSet_C((OBJ*)o.m_handle, 0);
@@ -509,17 +508,21 @@ long RS2_SfxManager_libs::SfxManager_UpdateInstance_State(long id) {
     return *(long*)((char*)m_initVars + id * 0x44 + 0x3e00);
 }
 
-// NONMATCHING: 86.0% vector temporaries/branch layout
+// NONMATCHING: 92.7% vector temporaries/branch layout
 void RS2_SfxManager_libs::SfxManager_UpdateInstance_Pos(long id) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + id * 0x44 + 0x3e10) != 0) {
         long ty = *(long*)((char*)m_initVars + id * 0x44 + 0x3e04);
-        if (ty == 2) {
+        if (ty == 3) goto B3;
+        if (ty != 2) goto END;
+        {
             vector p;
             OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + id * 0x44 + 0x3df0), &p);
             OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + id * 0x44 + 0x3df0), &p);
             SfxManager_IdUpdateOffset(id);
-        } else if (ty == 3) {
+            goto END;
+        }
+    B3: {
             vector up;
             up.x = 0.0f;
             up.y = 0.0f;
@@ -530,6 +533,7 @@ void RS2_SfxManager_libs::SfxManager_UpdateInstance_Pos(long id) {
             SfxManager_IdUpdateOffset(id);
         }
     }
+END: ;
 }
 
 void RS2_SfxManager_libs::SfxManager_Update_StaticInit() {
@@ -539,7 +543,7 @@ long RS2_SfxManager_libs::SfxManager_Update_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 95.3% reload of m_initVars per store
+// NONMATCHING: 97.4% reload of m_initVars per store
 void RS2_SfxManager_libs::SfxManager_SlowMotion_SetParams(long mode, float a, float b, float c, float d, MTH_tt_Curve* cur) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x9b6c) = mode;

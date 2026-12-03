@@ -31,6 +31,7 @@ long SCR_TrackTestTransition_C(long t);
 float TIME_Get_C();
 float TIME_GetDT_C();
 long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 MDF* OBJ_MDFGet_C(OBJ* o, long a, long b);
 float OBJ_Dist_C(OBJ* a, OBJ* b);
 SKL* SKL_ObjGetByChannel_C(SKL* s, long ch);
@@ -950,11 +951,9 @@ long RS2_Enemy::_Enemy_State_Lift() {
     {
         object oa;
         object ob;
-        object oc;
         oa.m_handle = (void*)r23;
         ob.m_handle = 0;
-        oc.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(oc, 0x30015, ob, oa);
+        ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(ObjFromHandle(SCR_ObjMe_C()), 0x30015, ob, oa);
     }
     ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_NotifyLiftSucceed();
     {
@@ -1237,8 +1236,8 @@ L_C4C8:
     goto L_C5A4;
 L_C560:
     E_L(m_vars, 0x4c0) = 1;
-    *(vector*)((char*)m_vars + 0x510) = vector(0.0f, 0.0f, -25.0f);
     E_L(m_vars, 0x1a64) = zero;
+    *(vector*)((char*)m_vars + 0x510) = vector(0.0f, 0.0f, -25.0f);
     Enemy_PlayAnimLiftFall();
 L_C5A4:
     if (E_L(m_initVars, 0x2e0c) != 8) goto L_C64C;
@@ -1311,7 +1310,7 @@ L_C7B4:
 L_C7C0:
     E_L(m_vars, 0x1a38) = 1;
     if (E_L(m_initVars, 0x2ec4) != 0) goto L_C890;
-    E_L(m_initVars, 0x2ec8) = zero;
+    E_L(m_initVars, 0x2ec8) = 0;
     if (E_L(m_vars, 0x4c0) == 0) goto L_C800;
     Enemy_Sfx_LandingSpe();
     goto L_C834;
@@ -1340,8 +1339,8 @@ L_C888:
 L_C890:
     Enemy_RemoveFromTargettingManager();
     Pawn_ActivateCollisionCylinder(0);
-    E_L(m_vars, 0x200) = zero;
-    E_L(m_vars, 0x1a64) = zero;
+    E_L(m_vars, 0x200) = 0;
+    E_L(m_vars, 0x1a64) = 0;
     {
         object a30;
         object t2c;

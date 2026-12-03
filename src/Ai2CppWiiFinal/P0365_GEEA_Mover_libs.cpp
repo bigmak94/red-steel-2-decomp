@@ -752,10 +752,8 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckGatlingsMatAnim() {
     }
 }
 
-// NONMATCHING: 96.5% saved-register set differs (iv cached in r30 in original)
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateGatlings() {
     SCR2CPP_Context ctx(m_scr);
-    long col;
     if ((IV(long, 0x474) != 0 && IV(float, 0x470) < 1.0f) || (IV(long, 0x474) == 0 && IV(float, 0x470) > 0.0f)) {
         GEEA_Mover_Functions_Graphic_CheckGatlingsMatAnim();
         {
@@ -784,11 +782,11 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateGatlings() {
         }
         if (IV(long, 0x46c) > 0) {
             float v = IV(float, 0x470) * (IV(float, 0x47c) - IV(float, 0x478)) + IV(float, 0x478);
-            col = (long)(255.0f * v);
-            MATANIM_SUBTEX_SetInt_C(IV(long, 0x464), IV(long, 0x450), IV(long, 0x454), 2, col);
-        }
-        if (IV(long, 0x46c) > 1) {
-            MATANIM_SUBTEX_SetInt_C(IV(long, 0x468), IV(long, 0x450), IV(long, 0x454), 2, col);
+            long col2 = (long)(255.0f * v);
+            MATANIM_SUBTEX_SetInt_C(IV(long, 0x464), IV(long, 0x450), IV(long, 0x454), 2, col2);
+            if (IV(long, 0x46c) > 1) {
+                MATANIM_SUBTEX_SetInt_C(IV(long, 0x468), IV(long, 0x450), IV(long, 0x454), 2, col2);
+            }
         }
     }
 }
@@ -1097,7 +1095,7 @@ object GEEA_Mover_libs::GEEA_Mover_Functions_GetLockedOrPrelocked() {
     return r;
 }
 
-// NONMATCHING: 99.4% vector local stack slot order
+// NONMATCHING: 99.5% vector local stack slot order
 object GEEA_Mover_libs::GEEA_Mover_Functions_GetFocused() {
     SCR2CPP_Context ctx(m_scr);
     object r = GEEA_Mover_Functions_GetLockedOrPrelocked();
@@ -1135,7 +1133,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_RemoveTargetting() {
     }
 }
 
-// NONMATCHING: 99.2% original reloads 0xbfc in the else path
+// NONMATCHING: 99.9% original reloads 0xbfc in the else path
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     float dist = OBJ_Dist_C((OBJ*)m_obj, (OBJ*)lbl_1_bss_D68);
@@ -1167,7 +1165,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateTargetting() {
         chg = 1;
     UT_DONE1:;
     } else {
-        if (IV(long, 0xbfc) != 0) {
+        if (*(volatile long*)((char*)m_initVars + 0xbfc) != 0) {
             if (dist > IV(float, 0xbdc)) {
                 goto UT_CLEAR;
             }
@@ -1211,13 +1209,11 @@ inline vector CurRealPos_P0365(GEEA_Mover_libs* self) { vector r = self->GEEA_Mo
 inline vector CurPos_P0365(GEEA_Mover_libs* self) { vector r = self->GEEA_Mover_Functions_GetCurrentPosition(); return r; }
 inline vector LocalToGlobalBe4_P0365(OBJ* o, char* base) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)(base + 0xbe4), &r); return r; }
 
-// NONMATCHING: 99.9% vector local stack slot order (v/cur)
 vector GEEA_Mover_libs::GEEA_Mover_Functions_GetVisualTargetPoint() {
     SCR2CPP_Context ctx(m_scr);
     return CurRealPos_P0365(this) + LocalToGlobalBe4_P0365((OBJ*)m_obj, (char*)m_initVars);
 }
 
-// NONMATCHING: 99.9% vector local stack slot order
 vector GEEA_Mover_libs::GEEA_Mover_Functions_GetRealTargetPoint() {
     SCR2CPP_Context ctx(m_scr);
     return (CurPos_P0365(this) + LocalToGlobalBe4_P0365((OBJ*)m_obj, (char*)m_initVars)) - *(vector*)((char*)m_initVars + 0xbc8);

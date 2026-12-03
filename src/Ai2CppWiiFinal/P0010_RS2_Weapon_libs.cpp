@@ -249,7 +249,10 @@ vector operator*(const vector& v, float f) {
     return vector(v.x * f, v.y * f, v.z * f);
 }
 
-// NONMATCHING: 96.0% loop temporaries and float register assignment differ
+inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector NormVec(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
+// NONMATCHING: 97.6% loop temporaries and float register assignment differ
 vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     float f31;
@@ -264,8 +267,8 @@ vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
     for (long i = 0; i < count; i++) {
         RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
         object e = mgr->EnemyManager_GetEnemyActive(i);
-        vector p44;
-        OBJ_PosGet_C((OBJ*)e.m_handle, &p44);
+        OBJ* eo = (OBJ*)e.m_handle;
+        vector p44 = PosOfObj(eo);
         vector t50 = p44 - a;
         vector t68;
         t68 = t50;
@@ -274,7 +277,7 @@ vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
         t68 = t38;
         if (MTH_VecDotProduct_C(&b, &t68) > f31) {
             vector t2c;
-            OBJ_PosGet_C((OBJ*)e.m_handle, &t2c);
+            OBJ_PosGet_C(eo, &t2c);
             float d = MTH_VecDistance_C(&t2c, &a);
             if (f30 > d) {
                 f30 = d;
@@ -361,7 +364,7 @@ void RS2_Weapon_libs::Weapon_End_Shoot() {
 
 #define PAWN() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e6c)))
 #define MODNB(m) (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)(m)))->Weapon_GetNbBullet())
-// NONMATCHING: 90.9% original keeps a constant-zero flag in a register (folded here); stack/register layout differs
+// NONMATCHING: 93.8% original keeps the i20 zero flag in a register (cmpwi kept); stack/register layout differs
 long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
     SCR2CPP_Context ctx(m_scr);
     Weapon_Play_Sound(3);
@@ -378,6 +381,7 @@ long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
         long idx = pcl->PC_GetPlayerIndex();
         vector bc;
         CAM_ViewPosGet_C(idx, &bc);
+        i20 = FLD(long, m_p54, 0xd0) != 0;
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_GetTargettingManager());
         b = tm->TgtMgr_GetShootAssistedPointer();
         long i21 = 0;

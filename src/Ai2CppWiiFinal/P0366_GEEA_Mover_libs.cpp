@@ -794,7 +794,7 @@ long GEEA_Mover_libs::Actor_IsFightingTarget() {
     SCR2CPP_Context ctx(m_scr);
     return *(long*)((char*)m_initVars + 0x1cc);
 }
-// NONMATCHING: 80% the original emits a separate pop/return per failure path (bottom blocks)
+// NONMATCHING: 99.1% original reloads the focus handle from its stack slot before the MDF call
 long GEEA_Mover_libs::GEEA_Mover_Functions_IsNotAnotherLocked() {
     SCR2CPP_Context ctx(m_scr);
     object focus = GEEA_Mover_Functions_GetFocused();
@@ -806,8 +806,11 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_IsNotAnotherLocked() {
                 long mine = GEEA_Mover_GetType();
                 long other = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)mdf))->GEEA_Mover_GetType();
                 if (other == mine) return 1;
+                return 0;
             }
+            return 0;
         }
+        return 0;
     }
     return 0;
 }
@@ -818,12 +821,12 @@ void GEEA_Mover_libs::Geea_ShowLifeBar(long v) {
         ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_ShowLifeBars(v, 0x7f);
     }
 }
-// NONMATCHING: 98.8% reload of lock-target handle and register choice differ
+// NONMATCHING: 99.8% reload of lock-target handle and register choice differ
 void GEEA_Mover_libs::Geea_UpdateLifeHud() {
     SCR2CPP_Context ctx(m_scr);
     object t = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_GetLockTarget();
     if (*(long*)((char*)m_initVars + 0xc3c) != 0) {
-        if (t.m_handle != (void*)SCR_ObjMe_C() && t.m_handle != 0) {
+        if (t.m_handle != (void*)SCR_ObjMe_C() && *(volatile long*)&t.m_handle != 0) {
             if (OBJ_GetModifier(m_scr, *(object*)&m_obj, t, lbl_1_bss_D6C) != 0) goto END;
             if (OBJ_GetModifier(m_scr, *(object*)&m_obj, t, lbl_1_bss_D70) != 0) goto END;
         }
@@ -1015,7 +1018,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateHitAnim() {
     }
 }
 
-// NONMATCHING: 90.2% stack slot layout and register save set differ
+// NONMATCHING: 95.7% stack slot layout and register save set differ
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFireAnim() {
     SCR2CPP_Context ctx(m_scr);
     if (IVF(0x8bc) >= 0.0f) {
@@ -1030,8 +1033,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFireAnim() {
         IVV(0x9ec) += GEEA_Mover_Functions_AnimPosFromCurve((MTH_tt_Curve*)IVP(0x830), IVV(0x870), IVF(0x8bc));
         IVM(0x87c) = GEEA_Mover_Functions_RotationFromCurves((MTH_tt_Curve*)IVP(0x834), (MTH_tt_Curve*)IVP(0x838), (MTH_tt_Curve*)IVP(0x83c), IVV(0x858), IVV(0x864), IVV(0x870), IVF(0x8bc));
         if (IVL(0x2ac) != -1) {
-            object ref = GEEA_Mover_Functions_GetRefObject();
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetScale(ref, IVL(0x2ac), IVF(0x8bc) * IVF(0x2b4));
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetScale(GEEA_Mover_Functions_GetRefObject(), IVL(0x2ac), IVF(0x8bc) * IVF(0x2b4));
         }
         if (IVF(0x8bc) >= 1.0f) {
             IVF(0x8bc) = -1.0f;
@@ -1052,16 +1054,14 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFireAnim() {
         IVV(0x9ec) += GEEA_Mover_Functions_AnimPosFromCurve((MTH_tt_Curve*)IVP(0x848), IVV(0x870), IVF(0x8c0));
         IVM(0x87c) = GEEA_Mover_Functions_RotationFromCurves((MTH_tt_Curve*)IVP(0x84c), (MTH_tt_Curve*)IVP(0x850), (MTH_tt_Curve*)IVP(0x854), IVV(0x858), IVV(0x864), IVV(0x870), IVF(0x8c0));
         if (IVL(0x2ac) != -1) {
-            object ref = GEEA_Mover_Functions_GetRefObject();
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetScale(ref, IVL(0x2ac), (1.0f - IVF(0x8c0)) * IVF(0x2b4));
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetScale(GEEA_Mover_Functions_GetRefObject(), IVL(0x2ac), (1.0f - IVF(0x8c0)) * IVF(0x2b4));
         }
         if (IVF(0x8c0) >= 1.0f) {
             IVF(0x8c0) = -1.0f;
             IVL(0x7f4) = 0;
             long r30 = IVL(0x2ac);
             if (r30 != -1) {
-                object ref = GEEA_Mover_Functions_GetRefObject();
-                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Stop(ref, r30);
+                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Stop(GEEA_Mover_Functions_GetRefObject(), r30);
             }
         }
         IVV(0x9ec) *= f31;
@@ -1069,10 +1069,9 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFireAnim() {
     }
 }
 
-// NONMATCHING: 96.3% temporary object stack layout differs
 void GEEA_Mover_libs::GEEA_Mover_Function_CleanAttackAnim() {
     SCR2CPP_Context ctx(m_scr);
-    if (!(IVF(0x8bc) >= 0.0f && IVF(0x8c0) >= 0.0f)) {
+    if (IVF(0x8bc) >= 0.0f || IVF(0x8c0) >= 0.0f) {
         IVF(0x8bc) = -1.0f;
         IVF(0x8c0) = -1.0f;
         IVV(0x9ec) = vector(0.0f, 0.0f, 0.0f);
@@ -1086,14 +1085,12 @@ void GEEA_Mover_libs::GEEA_Mover_Function_CleanAttackAnim() {
     if (IVL(0xa08) == 2) {
         long r30 = IVL(0x280);
         if (r30 != -1) {
-            object ref = GEEA_Mover_Functions_GetRefObject();
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(ref, r30);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(GEEA_Mover_Functions_GetRefObject(), r30);
             IVL(0x280) = -1;
         }
         r30 = IVL(0x288);
         if (r30 != -1) {
-            object ref = GEEA_Mover_Functions_GetRefObject();
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(ref, r30);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(GEEA_Mover_Functions_GetRefObject(), r30);
             IVL(0x288) = -1;
         }
         GEEA_Mover_Functions_StopSound_OnEndShoot();
@@ -1134,7 +1131,9 @@ void GEEA_Mover_libs::Geea_Mover_FirstInitialize() {
     SCR2CPP_Context ctx(m_scr);
     IVL(0x1b4) = 0;
 }
-// NONMATCHING: 85.8% string base register computed before the context push
+// NONMATCHING: 93.4% string base register still computed after the context push
+#pragma push
+#pragma opt_propagation off
 void GEEA_Mover_libs::GEEA_Mover_DBG() {
     char* b = geea_strings_C748;
     SCR2CPP_Context ctx(m_scr);
@@ -1151,6 +1150,7 @@ void GEEA_Mover_libs::GEEA_Mover_DBG() {
     DBG_TraceVector_C(m_scr, 0, (MTH_tt_Vector3*)&IVV(0xafc));
     DBG_TraceEOL_C(m_scr, 0);
 }
+#pragma pop
 void GEEA_Mover_libs::GEEA_Mover_Create() {
     SCR2CPP_Context ctx(m_scr);
     if (VRL(0x28) != 0 && OBJ_IsDuplicated_C((OBJ*)m_obj) != 0) {
@@ -1175,8 +1175,7 @@ long GEEA_Mover_libs::Actor_IsActive() {
     return r;
 }
 
-#define GEEA_STOP_ID(off) do { long id_ = IVL(off); if (id_ != -1) { object ref_ = GEEA_Mover_Functions_GetRefObject(); ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(ref_, id_); IVL(off) = -1; } } while (0)
-// NONMATCHING: 92.5% temporary object stack layout differs
+#define GEEA_STOP_ID(off) do { long id_ = IVL(off); if (id_ != -1) { ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_StopThenFree(GEEA_Mover_Functions_GetRefObject(), id_); IVL(off) = -1; } } while (0)
 void GEEA_Mover_libs::GEEA_Mover_CleanUp() {
     SCR2CPP_Context ctx(m_scr);
     MDF* m = (MDF*)OBJ_MDFGet_C((OBJ*)m_obj, 0x27, 0);
@@ -1204,7 +1203,7 @@ void GEEA_Mover_libs::GEEA_Mover_CleanUp() {
     GEEA_Mover_Functions_StopSound_OnExplode();
 }
 
-// NONMATCHING: 87.1% body reconstructed from asm, semantics partly approximated, stack layout differs
+// NONMATCHING: 89.0% body reconstructed from asm, semantics partly approximated, stack layout differs
 void GEEA_Mover_libs::GEEA_Mover_Reinit() {
     SCR2CPP_Context ctx(m_scr);
     IVV(0x194) = GEEA_Mover_Functions_GetCurrentPosition();
@@ -1225,9 +1224,7 @@ void GEEA_Mover_libs::GEEA_Mover_Reinit() {
         MDF_ControlRenderSet_C(m10, 1);
     }
     if (IVL(0x268) != 0) {
-        object e = GEEA_Mover_Functions_GetRefObject();
-        object a = GEEA_Mover_Functions_GetRefObject();
-        IVL(0x264) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(a, 0, ObjFromHandle(IVL(0x268)), -1, e, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+        IVL(0x264) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(GEEA_Mover_Functions_GetRefObject(), 0, ObjFromHandle(IVL(0x268)), -1, GEEA_Mover_Functions_GetRefObject(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
     } else {
         IVL(0x264) = -1;
     }

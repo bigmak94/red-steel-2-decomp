@@ -537,34 +537,27 @@ public:
 
 // Enemy_SetRotationForImpactLeft__14RS2_Enemy_libsFv
 // NONMATCHING: 99.2% stack slot order of pos/temporary vectors
+inline vector WImpPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector WImpNormOf(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector WImpCrossOf(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
 void RS2_Enemy_libs::Enemy_SetRotationForImpactLeft() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector d = Enemy_GetDamageInstigatorLocation() - pos;
+    vector d = Enemy_GetDamageInstigatorLocation() - WImpPosOf(m_obj);
     MTH_VecNormalize_C(&d, &n);
-    vector c;
     vector up(0.0f, 0.0f, 1.0f);
-    MTH_VecCrossProduct_C(&n, &up, &c);
-    Enemy_SightSet(c, 0.0f);
+    Enemy_SightSet(WImpCrossOf(n, up), 0.0f);
 }
-
 // Enemy_SetRotationForImpactRight__14RS2_Enemy_libsFv
 // NONMATCHING: 99.2% stack slot order of pos/temporary vectors
 void RS2_Enemy_libs::Enemy_SetRotationForImpactRight() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector d = Enemy_GetDamageInstigatorLocation() - pos;
+    vector d = Enemy_GetDamageInstigatorLocation() - WImpPosOf(m_obj);
     MTH_VecNormalize_C(&d, &n);
-    vector c;
     vector up(0.0f, 0.0f, 1.0f);
-    MTH_VecCrossProduct_C(&up, &n, &c);
-    Enemy_SightSet(c, 0.0f);
+    Enemy_SightSet(WImpCrossOf(up, n), 0.0f);
 }
-
 // Enemy_SetRotationForProjection__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_SetRotationForProjection() {
     SCR2CPP_Context ctx(m_scr);
@@ -995,7 +988,7 @@ long RS2_Enemy_libs::Enemy_ShouldDodgeBulletOnTakeDamage() {
         float t = TIME_Get_C() - FLD_F(m_p78, 0x484);
         f = 1.0f - MTH_FloatMin_C(t, f) / f;
     } else if (a4 == 6) {
-        if (FLD_F(m_p78, 0x8) / FLD_F(m_p78, 0x4) >= FLD_F(m_p78, 0x490)) {
+        if (!(FLD_F(m_p78, 0x8) / FLD_F(m_p78, 0x4) < FLD_F(m_p78, 0x490))) {
             f = f * f;
         } else {
             f = f * FLD_F(m_p78, 0x498);

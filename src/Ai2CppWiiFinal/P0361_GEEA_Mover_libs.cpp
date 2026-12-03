@@ -785,7 +785,7 @@ float GEEA_Mover_libs::GEEA_Mover_ShadowSize() {
     return r;
 }
 
-// NONMATCHING: 87.5% clamp and colour computation register allocation differs
+// NONMATCHING: 91.4% clamp register allocation differs (colour uses shifts, matches)
 void GEEA_Mover_libs::GEEA_Mover_UpdateShadow(vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (*(OBJ**)((char*)m_vars + 0x28) != 0 && *(long*)((char*)m_initVars + 0x2d0) != 0) {
@@ -805,7 +805,7 @@ void GEEA_Mover_libs::GEEA_Mover_UpdateShadow(vector v) {
         }
         long col = (long)(255.0f * c);
         if (*(long*)(iv + 0x2e8) > 0) {
-            MATANIM_SetInt_C(*(long*)(iv + 0x2f0), *(long*)(iv + 0x2f4), 1, col * 0x10101);
+            MATANIM_SetInt_C(*(long*)(iv + 0x2f0), *(long*)(iv + 0x2f4), 1, (col << 16) + (col << 8) + col);
         }
     }
 }
@@ -948,22 +948,21 @@ float GEEA_Mover_libs::GEEA_Mover_Functions_GetPercentOfBlendRotation(float f, M
     return res;
 }
 
-// NONMATCHING: 88.6% blend branch layout and temporaries differ
+// NONMATCHING: 99.7% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentRotationWithBlend(MTH_tt_Matrix44 m) {
     SCR2CPP_Context ctx(m_scr);
-    char* iv = (char*)m_initVars;
     float pct;
-    if (*(long*)(iv + 0x250) != 0 && *(long*)(iv + 0x254) != 0) {
-        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)(iv + 0x258), m);
-    } else if (*(long*)(iv + 0x780) != 0 && *(float*)(iv + 0x784) < 0.0f) {
-        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)(iv + 0x784), m);
-    } else if (*(long*)(iv + 0x78c) != 0 && *(float*)(iv + 0x788) < 0.0f) {
-        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)(iv + 0x788), m);
+    if (*(long*)((char*)m_initVars + 0x250) != 0 && *(long*)((char*)m_initVars + 0x254) != 0) {
+        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x258), m);
+    } else if (*(long*)((char*)m_initVars + 0x780) != 0 && !(*(float*)((char*)m_initVars + 0x784) >= 0.0f)) {
+        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x784), m);
+    } else if (*(long*)((char*)m_initVars + 0x78c) != 0 && !(*(float*)((char*)m_initVars + 0x788) >= 0.0f)) {
+        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x788), m);
     } else {
-        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)(iv + 0x77c), m);
+        pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x77c), m);
     }
     MTH_tt_Matrix44 t;
-    MTH_M44Blend_C((MTH_tt_Matrix44*)(iv + 0xa30), &m, pct, &t);
+    MTH_M44Blend_C((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), &m, pct, &t);
     GEEA_Mover_Functions_SetCurrentRotation(t);
 }
 

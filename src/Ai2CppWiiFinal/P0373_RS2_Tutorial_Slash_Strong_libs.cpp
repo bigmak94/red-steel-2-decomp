@@ -221,7 +221,7 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Start() {
     }
 }
 
-// NONMATCHING: 97.3% register allocation (float-zero base and m_initVars reloads differ)
+// NONMATCHING: 97.4% register allocation (float-zero base and m_initVars reloads differ)
 void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     ViD_tt_Stock_ stk;

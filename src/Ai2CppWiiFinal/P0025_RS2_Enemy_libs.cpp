@@ -1205,11 +1205,11 @@ void RS2_Enemy_libs::Enemy_SetArmourRender(long v) {
     }
 }
 
-// NONMATCHING: 95.9% stack/register allocation of hoisted loop constants differs
+// NONMATCHING: 96.1% register allocation of loop counter/offset/this differs
 void RS2_Enemy_libs::Enemy_ResetArmour() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars78 + 0x618) = *(long*)((char*)m_vars78 + 0x614);
-    long off; long i; long z; long one; long two; long kb; i = 0; off = 0; z = off; one = 1; two = 2; kb = 0x10000000;
+    long i = 0; long off = 0; long z = off; long one = 1; long two = 2; long kb = 0x10000000;
     for (; i < *(long*)((char*)m_vars78 + 0x614); i++, off += 0x2C) {
         *(long*)((char*)m_vars78 + 0x61C) |= *(long*)((char*)m_vars78 + off + 0x70C);
         *(long*)((char*)m_vars78 + off + 0x734) = one;

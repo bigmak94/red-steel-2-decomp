@@ -181,7 +181,7 @@ long RS2_SliceVolumeManager_libs::SliceVolumeManager_LastInit(ViD_tt_Stock_& stk
     return 0;
 }
 
-// NONMATCHING: 92.4% loop-local register and call-argument ordering differ
+// NONMATCHING: 92.7% loop-local register and call-argument ordering differ
 void RS2_SliceVolumeManager_libs::SVM_AssignAccessories(object o, MDF* mdf) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 11; i++) {
@@ -197,7 +197,7 @@ void RS2_SliceVolumeManager_libs::SVM_AssignAccessories(object o, MDF* mdf) {
     }
 }
 
-// NONMATCHING: 98.7% register allocation of the array base/handle loads differs
+// NONMATCHING: 98.9% register allocation of the array base/handle loads differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_FakeIsDestroyed(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 12; i++) {
@@ -286,7 +286,6 @@ long RS2_SliceVolumeManager_libs::SliceVolumeManager_IsThisAttackValid(float f) 
     return r;
 }
 
-// NONMATCHING: 99.8% loop counter and base register allocation differ
 object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRequest(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off;
@@ -301,7 +300,7 @@ object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRequest(object o
     return object();
 }
 
-// NONMATCHING: 97.5% loop counter/zero register allocation differs
+// NONMATCHING: 97.6% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off;
@@ -317,7 +316,7 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryGiveBack(object o)
     }
 }
 
-// NONMATCHING: 98.0% loop counter/zero register allocation differs
+// NONMATCHING: 98.1% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRegister(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
@@ -333,7 +332,6 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRegister(object o)
     }
 }
 
-// NONMATCHING: 99.8% loop counter/zero register allocation differs
 object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeRequest(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off;
@@ -351,7 +349,7 @@ object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeRequest(obje
     return object();
 }
 
-// NONMATCHING: 97.7% loop counter/zero register allocation differs
+// NONMATCHING: 97.8% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
     long k = 0;

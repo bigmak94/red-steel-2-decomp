@@ -1246,7 +1246,7 @@ long RS2_Enemy::_Enemy_Action_Combo() {
     long snd0;
     object w_obj;
     vector p, d, t, nrm, sight;
-    float dot, f29, dur, cur, ratio, q1;
+    float dot, f29, dur, cur, ratio;
     long q;
 
     lbl = SCR_i_GetMetaLabel();
@@ -1857,7 +1857,7 @@ long RS2_Enemy::_Enemy_State_Bumped() {
     long r30;
     long r28;
     void* r26;
-    float f29, f30, f31;
+    float f31, f30, f29;
     if (SCR_i_GetMetaLabel() != 0x5c) {
         Enemy_ResetAttack();
         long anim = Enemy_GetAnimImpactFromType(*(long*)((char*)m_initVars + 0x2e10));

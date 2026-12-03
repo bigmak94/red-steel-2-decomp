@@ -568,11 +568,11 @@ void RS2_QuestManager_libs::QuestManager_StopSpecialChallenge() {
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e40) = -1;
 }
 
-// NONMATCHING: 99.7% loop index and offset register swap
 void RS2_QuestManager_libs::QuestManager_CompleteAllRelativeObjective(long rel) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
+    long off;
     long i = 0;
+    off = 0;
     for (; i < IV(long, 0x284); i++, off += 4) {
         if (NATIVE(RS2_Objective_libs, (*(long*)((char*)m_vars + off + 0xf0)))->RS2_Objective_GetRelativeQuest() == rel) {
             NATIVE(RS2_Objective_libs, (*(long*)((char*)m_vars + off + 0xf0)))->RS2_Objective_Complete();

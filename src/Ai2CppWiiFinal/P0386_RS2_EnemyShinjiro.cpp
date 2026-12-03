@@ -1312,7 +1312,6 @@ long RS2_EnemyShinjiro::TRACK_EnemyShinjiro_State_Protect(void* self, unsigned l
     return ((RS2_EnemyShinjiro*)self)->_EnemyShinjiro_State_Protect();
 }
 
-// NONMATCHING: 97% loop counter r30: original compares r30 directly before addi/subi, ours copies it to a temp
 long RS2_EnemyShinjiro::_EnemyShinjiro_State_Protect() {
     long r30;
     long lab = SCR_i_GetMetaLabel();
@@ -1346,12 +1345,8 @@ L54:
     r30 = 0;
     goto LB0;
 L5C:
-    {
-        long old = r30;
-        r30 = old + 1;
-        if (old == 0) goto LA4;
-        return 1;
-    }
+    if (r30++ == 0) goto LA4;
+    return 1;
 L74:
     if (RS2_Enemy_libs::Enemy_IsAnimFinished() == 0) goto L90;
     SCR_SetMetaLabel(0);
@@ -1359,11 +1354,7 @@ L74:
 L90:
     Enemy_SetRotationToTarget();
 LA4:
-    {
-        long old = r30;
-        r30 = old - 1;
-        if (old != 0) goto L74;
-    }
+    if (r30-- != 0) goto L74;
 LB0:
     if (SCR_i_GetMetaLabel() != 0) goto L5C;
     if (Enemy_IsValidForAttack() == 0) goto LF0;

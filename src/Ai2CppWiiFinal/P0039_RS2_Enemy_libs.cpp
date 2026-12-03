@@ -1067,11 +1067,9 @@ void RS2_Enemy_libs::Enemy_ForceLockTarget() {
     SCR2CPP_Context ctx(m_scr);
     void* ma = (void*)SCR_MainActorGet_C(0);
     if (ma != 0) {
-        void* a0 = FLD(void*, FLD(void*, this, 0), 4);
-        SCR* sc = FLD(SCR*, FLD(void*, this, 0), 0);
-        long r = OBJ_GetModifier(sc, *(object*)&a0, *(object*)&ma, lbl_1_bss_1E8);
+        long r = OBJ_GetModifier(FLD(SCR*, FLD(void*, this, 0), 0), ObjFromPtr(FLD(void*, FLD(void*, this, 0), 4)), ObjFromPtr(ma), lbl_1_bss_1E8);
         if (r != 0) {
-            RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(m_scr);
+            RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)r);
             void* ctl = pl->PawnPlr_GetController();
             if (ctl != 0) {
                 object me;
@@ -1088,23 +1086,20 @@ void RS2_Enemy_libs::Enemy_ForceLockTarget() {
     }
 }
 
+inline vector PosOfShock(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 // Enemy_ProcessDodgeShockwave__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_ProcessDodgeShockwave() {
     SCR2CPP_Context ctx(m_scr);
     vector sight = ((RS2_PlrPower_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_210, 0, 0)))->PlrPower_Shockwave_GetSight();
-    vector p8;
-    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), &p8);
-    vector p14;
-    OBJ_PosGet_C(m_obj, &p14);
-    vector d = p14 - p8;
-    vector cross;
     vector n;
+    vector cross;
+    vector d = PosOfShock(m_obj) - PosOfShock((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598));
     MTH_VecNormalize_C(&d, &n);
     if (MTH_VecDotProduct_C(&sight, &n) > 0.92f) {
         MTH_VecCrossProduct_C(&sight, &n, &cross);
-        if (MTH_FloatNullEpsilon_C(cross.y) != 0) {
+        if (MTH_FloatNullEpsilon_C(cross.z) != 0) {
             FLD(long, FLD(void*, this, 0x78), 0x48c) = 4 + (FLD(long, FLD(void*, this, 0x78), 0x48c) == 4);
-        } else if (cross.y > 0.0f) {
+        } else if (cross.z > 0.0f) {
             FLD(long, FLD(void*, this, 0x78), 0x48c) = 5;
         } else {
             FLD(long, FLD(void*, this, 0x78), 0x48c) = 4;
@@ -1123,39 +1118,41 @@ void RS2_Enemy_libs::Enemy_NotifyInVolumeHole(object o) {
     Enemy_GotoState_Falling();
 }
 
-// Enemy_Kill__14RS2_Enemy_libsFl
 void RS2_Enemy_libs::Enemy_Kill(long l) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1FC, 0, 0)))->RS2_AutoTracking_Notify_EnemyKilled(FLD(long, FLD(void*, this, 0x7c), 0xa0));
-    if (FLD(long, FLD(void*, this, 0x78), 0) != 0) {
-        FLD(float, FLD(void*, this, 0x78), 0x8) = 0.0f;
-        FLD(long, FLD(void*, this, 0x78), 0x17cc) = l;
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_RemoveFromAttackPosition(me);
-        long s = FLD(long, FLD(void*, this, 0x78), 0x20);
-        if (s != 2 && s != 0x13 && s != 0x27) {
-            if (FLD(long, FLD(void*, this, 0x78), 0x578) != 0) {
-                Enemy_Sfx_SetBuffState(0, 0.0f);
-            }
-            if (FLD(long, FLD(void*, this, 0x78), 0x570) != 0) {
-                Enemy_Sfx_BuffedStop();
-            }
-            FLD(long, FLD(void*, this, 0x78), 0x1f20) = 0;
-            FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
-            FLD(float, FLD(void*, this, 0x78), 0x1f4) = TIME_Get_C();
-            FLD(float, FLD(void*, this, 0x78), 0x558) = FLD(float, FLD(void*, this, 0x78), 0x1f4);
-            if (FLD(long, FLD(void*, this, 0x7c), 0x2ec4) != 0) {
-                FLD(long, FLD(void*, this, 0x7c), 0x2ec4) = 0;
-                FLD(long, FLD(void*, this, 0x78), 0x200) = 1;
-                Enemy_GotoState_DeathFall();
+    if (FLD(long, FLD(void*, this, 0x78), 0) == 0) {
+        return;
+    }
+    FLD(float, FLD(void*, this, 0x78), 0x8) = 0.0f;
+    FLD(long, FLD(void*, this, 0x78), 0x17cc) = l;
+    object me;
+    me.m_handle = SCR_ObjMe_C();
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_RemoveFromAttackPosition(me);
+    long s = FLD(long, FLD(void*, this, 0x78), 0x20);
+    if (s != 2 && s != 0x13 && s != 0x27) {
+        if (FLD(long, FLD(void*, this, 0x78), 0x578) != 0) {
+            Enemy_Sfx_SetBuffState(0, 0.0f);
+        }
+        if (FLD(long, FLD(void*, this, 0x78), 0x570) != 0) {
+            Enemy_Sfx_BuffedStop();
+        }
+        FLD(long, FLD(void*, this, 0x78), 0x1f20) = 0;
+        FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
+        FLD(float, FLD(void*, this, 0x78), 0x1f4) = TIME_Get_C();
+        FLD(float, FLD(void*, this, 0x78), 0x558) = FLD(float, FLD(void*, this, 0x78), 0x1f4);
+        if (FLD(long, FLD(void*, this, 0x7c), 0x2ec4) != 0) {
+            FLD(long, FLD(void*, this, 0x7c), 0x2ec4) = 0;
+            FLD(long, FLD(void*, this, 0x78), 0x200) = 1;
+            Enemy_GotoState_DeathFall();
+            return;
+        } else {
+            s = FLD(long, FLD(void*, this, 0x78), 0x20);
+            if ((unsigned long)(s - 0x11) <= 1) {
+                Enemy_GotoState_DeathLift();
+                return;
             } else {
-                s = FLD(long, FLD(void*, this, 0x78), 0x20);
-                if ((unsigned long)(s - 0x11) <= 1) {
-                    Enemy_GotoState_DeathLift();
-                } else {
-                    Enemy_GotoState_Death();
-                }
+                Enemy_GotoState_Death();
             }
         }
     }
@@ -1211,25 +1208,24 @@ long RS2_Enemy_libs::Enemy_IsReflexParryMeleeSucceed(long a, float f1, float f2,
     if (Enemy_IsStateAllowReflexParry() == 0) {
         return 0;
     }
-    void* c = FLD(void*, this, 0x7c);
-    if (FLD(long, c, 0x2ef0) > 0) {
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2ef0) > 0) {
         return 1;
     }
-    if (FLD(long, c, 0x2e7c) >= a) {
-        FLD(float, c, 0x2e5c) = FLD(float, c, 0x2e5c) + f1;
-        if (FLD(long, c, 0xb0) > 2) {
-            FLD(float, c, 0x2e5c) = FLD(float, c, 0x2e5c) + f2;
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2e7c) >= a) {
+        FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = FLD(float, FLD(void*, this, 0x7c), 0x2e5c) + f1;
+        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) > 2) {
+            FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = FLD(float, FLD(void*, this, 0x7c), 0x2e5c) + f2;
         }
         if (Enemy_IsInDangerMode() != 0) {
-            FLD(float, c, 0x2e5c) = FLD(float, c, 0x2e5c) + f3;
+            FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = FLD(float, FLD(void*, this, 0x7c), 0x2e5c) + f3;
         }
         float r = MTH_FloatRand_C(0.0f, 1.0f);
-        if (FLD(float, c, 0x2e5c) > r) {
-            if (FLD(long, c, 0xbc) != 2) {
+        if (FLD(float, FLD(void*, this, 0x7c), 0x2e5c) > r) {
+            if (FLD(long, FLD(void*, this, 0x7c), 0xbc) != 2) {
                 if (e != 0) {
-                    FLD(long, c, 0x2e54) = FLD(long, c, 0x2e3c);
+                    FLD(long, FLD(void*, this, 0x7c), 0x2e54) = FLD(long, FLD(void*, this, 0x7c), 0x2e3c);
                 }
-                FLD(long, c, 0x2e2c) = 0;
+                FLD(long, FLD(void*, this, 0x7c), 0x2e2c) = 0;
                 return 1;
             }
         }
@@ -1331,6 +1327,14 @@ public:
     virtual void v12();
     virtual void v13();
     virtual void Protect_NotifyState(long l);
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
+    virtual void v30(); virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34();
+    virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38(); virtual void v39();
+    virtual void v40(); virtual void v41(); virtual void v42(); virtual void v43(); virtual void v44();
+    virtual void v45();
+    virtual void Protect_ObjCall(object o);
 };
 
 // Enemy_ProcessProtectSucceed__14RS2_Enemy_libsFv
@@ -1370,10 +1374,7 @@ void RS2_Enemy_libs::Enemy_ProcessProtectSucceed() {
     if (FLD(long, FLD(void*, this, 0x7c), 0xb0) < 4) {
         long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
         if (a0 == 1 || a0 == 5) {
-            void* h = SCR_ObjMe_C();
-            void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
-            void (*fp)(void*, object*) = *(void (**)(void*, object*))(*(char**)((char*)nat + 4) + 0xc0);
-            fp(nat, (object*)&h);
+            ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->Protect_ObjCall(ObjMe());
         }
     }
     FLD(float, FLD(void*, this, 0x7c), 0x2edc) = TIME_Get_C();
@@ -1411,13 +1412,18 @@ long RS2_Enemy_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
     if ((unsigned long)(s - 0x11) <= 1) {
         goto set0;
     }
-    if (s == 8) {
+    if (s == 8) goto B8;
+    if (s == 0xa) goto set0;
+    if (s == 0xd) goto set0;
+    if (s == 6) goto set0;
+    goto CHAIN_END;
+B8:
         if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
             long t = FLD(long, FLD(void*, this, 0x78), 0x424);
-            if (FLD(long, FLD(void*, this, 0x7c), 0x2e7c) < t || t <= 0) {
-                flag = 0;
-            } else {
+            if (FLD(long, FLD(void*, this, 0x7c), 0x2e7c) >= t && t > 0) {
                 flag = 1;
+            } else {
+                flag = 0;
             }
         }
         if (FLD(long, FLD(void*, this, 0x78), 0x428) != 0) {
@@ -1428,10 +1434,10 @@ long RS2_Enemy_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
                 flag = 1;
             }
         }
-    } else if (s == 0xa || s == 0xd || s == 6) {
+    goto CHAIN_END;
 set0:
-        flag = 0;
-    }
+    flag = 0;
+CHAIN_END:;
     if (Enemy_IsSlashing() != 0) {
         if (old618 > FLD(long, FLD(void*, this, 0x78), 0x618)) {
             flag = 0;

@@ -357,11 +357,11 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_EnableAIStreaming(long v) {
     IVL(0xe0) = v;
 }
 
-// NONMATCHING: 99.6% register allocation of the trace condition
 void RS2_LoadingManager_libs::RS2_LoadingManager_Flush(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0xd4) != 0) {
-        if (SCR_TrackCurGet_C() == lbl_1_bss_D10[0]) {
+        unsigned long tc = SCR_TrackCurGet_C();
+        if (tc == lbl_1_bss_D10[0]) {
             if ((unsigned long)o.m_handle == (unsigned long)IVL(0x4)) {
                 IVL(0xdc) = 1;
             }
@@ -583,13 +583,13 @@ long RS2_LoadingManager_libs::LoadingManager_LastInit(ViD_tt_Stock_& s) {
     return 0;
 }
 
-// NONMATCHING: 96.7% loop exit and return sequence differ
 long RS2_LoadingManager_libs::LoadingManager_CurrentLevelGet() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long key = OBJ_KeyGet_C(m_obj);
     for (long i = 0; i < ((long*)SCR_go_GetUniverseInit())[0x26e2]; i++) {
         if (key == (unsigned long)((long*)SCR_go_GetUniverseInit())[0x26e3 + i]) {
-            long r = *(long*)(SCR_go_GetUniverseInit() + 0x9bac + i * 0x18);
+            long off = i * 0x18;
+            long r = *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x9bac);
             return r;
         }
     }

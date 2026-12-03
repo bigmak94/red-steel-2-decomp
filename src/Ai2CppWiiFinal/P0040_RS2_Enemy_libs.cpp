@@ -966,6 +966,7 @@ void RS2_Enemy_libs::Enemy_ProcessImpactLocation() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 dst;
     vector a;
+    vector t;
     if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1 || FLD(long, FLD(void*, this, 0x7c), 0xa0) == 5) {
         switch (FLD(long, FLD(void*, this, 0x78), 0x1d20)) {
         case 0:
@@ -1010,10 +1011,9 @@ void RS2_Enemy_libs::Enemy_ProcessImpactLocation() {
         OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x298), &pos44);
         a = pos44;
         if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2 || FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0xd) {
-            vector d = *(vector*)((char*)FLD(void*, this, 0x7c) + 0xd8) - a;
             vector loc;
+            vector d = *(vector*)((char*)FLD(void*, this, 0x7c) + 0xd8) - a;
             MTH_VecGlobalToLocal_C(m_obj, &d, &loc);
-            vector t;
             t = loc;
             t.z = 0.0f;
             vector nn;
@@ -1115,12 +1115,12 @@ void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
 }
 
 // Enemy_UpdateLifeHud__14RS2_Enemy_libsFv
-// NONMATCHING: 94.8% control flow around the lock-target checks
+// NONMATCHING: 95.8% register allocation of the object copies for OBJ_GetModifier (vptr reload order)
 void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
     SCR2CPP_Context ctx(m_scr);
     object lt = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13ea4)))->TgtMgr_GetLockTarget();
     if (FLD(long, FLD(void*, this, 0x7c), 0x2de0) != 0) {
-        if (lt.m_handle == (void*)SCR_ObjMe_C() || lt.m_handle == 0) {
+        if (lt.m_handle == (void*)SCR_ObjMe_C() || *(void* volatile*)&lt.m_handle == 0) {
             goto update;
         }
         {
@@ -1183,20 +1183,20 @@ long RS2_Enemy_libs::Enemy_ProcessDamageComboResult() {
 }
 
 // Enemy_BehaviourImpact_StaticInit__14RS2_Enemy_libsFv
-// NONMATCHING: 97.8% register allocation of the table base pointer
 void RS2_Enemy_libs::Enemy_BehaviourImpact_StaticInit() {
-    FLD(unsigned long, lbl_1_bss_1F0, 0x2c) = 0x10000136;
-    FLD(unsigned long, lbl_1_bss_1F0, 0x28) = 0xa930001a;
-    FLD(void*, lbl_1_bss_1F0, 0x24) = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
-    FLD(void*, lbl_1_bss_1F0, 0x20) = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
-    FLD(unsigned long, lbl_1_bss_1F0, 0x1c) = 0x1d302300;
-    FLD(void*, lbl_1_bss_1F0, 0x18) = LOA_pt_KeySearchRealAddress(0x07300823, 0);
-    FLD(unsigned long, lbl_1_bss_1F0, 0x14) = 0x073001d0;
-    FLD(unsigned long, lbl_1_bss_1F0, 0x10) = 0x100004cd;
-    FLD(void*, lbl_1_bss_1F0, 0xc) = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    FLD(void*, lbl_1_bss_1F0, 0x8) = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
-    FLD(unsigned long, lbl_1_bss_1F0, 0x4) = 0x07300e08;
-    FLD(unsigned long, lbl_1_bss_1F0, 0x0) = 0x0830136f;
+    unsigned long* p = (unsigned long*)lbl_1_bss_1F0;
+    p[11] = (unsigned long)(0x10000136);
+    p[10] = (unsigned long)(0xa930001a);
+    p[9] = (unsigned long)(LOA_pt_KeySearchRealAddress(0xaa302788, 0));
+    p[8] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x1d301a7c, 0));
+    p[7] = (unsigned long)(0x1d302300);
+    p[6] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x07300823, 0));
+    p[5] = (unsigned long)(0x073001d0);
+    p[4] = (unsigned long)(0x100004cd);
+    p[3] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x06001962, 0));
+    p[2] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x0830030c, 0));
+    p[1] = (unsigned long)(0x07300e08);
+    p[0] = (unsigned long)(0x0830136f);
 }
 
 // Enemy_BehaviourImpact_Init__14RS2_Enemy_libsFP3SCR
@@ -1267,8 +1267,8 @@ void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdatePosAndDir() {
         OBJ* sh = (OBJ*)FLD(void*, FLD(void*, this, 0x78), 0xd8);
         vector pos;
         OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x854), &pos);
-        FLD(float, FLD(void*, this, 0x78), 0x1e6c) = pos.y - FLD(float, FLD(void*, this, 0x78), 0x1e58);
-        pos.y = FLD(float, FLD(void*, this, 0x78), 0x1e58);
+        FLD(float, FLD(void*, this, 0x78), 0x1e6c) = pos.z - FLD(float, FLD(void*, this, 0x78), 0x1e58);
+        pos.z = FLD(float, FLD(void*, this, 0x78), 0x1e58);
         vector up(0.0f, 1.0f, 0.0f);
         OBJ_BankingSet_C(sh, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x78) + 0x1e5c), (MTH_tt_Vector3*)&up);
         OBJ_PosSet_C(sh, &pos);

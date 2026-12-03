@@ -670,35 +670,34 @@ long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
     OBJ* mainObj = (OBJ*)SCR_MainActorGet_C(0);
     vector myPos;
     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&myPos);
+    long best = 0;
     if (FLD(void*, FLD(void*, this, 0x78), 0x2bc0) == 0) {
         return 0;
     }
     vector p5c;
     OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x2bc0), (MTH_tt_Vector3*)&p5c);
     float bestDist = 2147483648.0f;
-    long found = 0;
-    long best = 0;
     long i = 0;
+    long found = 0;
     long off = 0;
     while (i < FLD(long, FLD(void*, this, 0x78), 0x2bec)) {
-        OBJ* elem = (OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0);
-        object owner = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(elem, 0, 0)))->FightShootPoint_GetOwner();
-        long ownerH = (long)owner.m_handle;
-        if (ownerH == SCR_ObjMe_C() || ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(elem, 0, 0)))->FightShootPoint_IsAvailable()) {
+        object owner = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), 0, 0)))->FightShootPoint_GetOwner();
+        unsigned long ownerH = (unsigned long)owner.m_handle;
+        if (ownerH == SCR_ObjMe_C() || ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), 0, 0)))->FightShootPoint_IsAvailable()) {
             vector p44;
-            OBJ_PosGet_C(elem, (MTH_tt_Vector3*)&p44);
+            OBJ_PosGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), (MTH_tt_Vector3*)&p44);
             float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&myPos, (MTH_tt_Vector3*)&p44);
             if (dist < bestDist) {
-                if (((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(elem, 0, 0)))->FightShootPoint_CheckOrientToChoose()) {
+                if (((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), 0, 0)))->FightShootPoint_CheckOrientToChoose()) {
                     vector p20;
-                    OBJ_PosGet_C(elem, (MTH_tt_Vector3*)&p20);
+                    OBJ_PosGet_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), (MTH_tt_Vector3*)&p20);
                     vector p2c;
                     OBJ_PosGet_C(mainObj, (MTH_tt_Vector3*)&p2c);
                     vector v38 = p2c - p20;
                     vector v50;
                     v50 = v38;
                     vector v14;
-                    MTH_VecGlobalToLocal_C(elem, (MTH_tt_Vector3*)&v50, (MTH_tt_Vector3*)&v14);
+                    MTH_VecGlobalToLocal_C(((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2bc0)), (MTH_tt_Vector3*)&v50, (MTH_tt_Vector3*)&v14);
                     v50 = v14;
                     if (v50.x > 0.0f) {
                         bestDist = dist;
@@ -1016,38 +1015,43 @@ void RS2_Enemy_libs::Enemy_SetToMoveInfo() {
                 FLD(vector, FLD(void*, this, 0x78), 0x5d4) = slot;
             }
         } else {
-            if (Enemy_IsPlayerDetected() != 0 && 0.0f != FLD(float, FLD(void*, this, 0x78), 0xa44)) {
-                if (Enemy_IsMyTargetSeeMeVeryFront() == 1) {
-                    vector p90;
-                    OBJ_PosGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p90);
-                    vector p9c;
-                    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p9c);
-                    vector e4 = p9c - p90;
-                    e4.z = 0.0f;
-                    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
-                        vector v78;
-                        MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v78);
-                        e4 = v78 * FLD(float, FLD(void*, this, 0x78), 0xa44);
-                    }
-                    vector v6c = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
-                    FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v6c;
-                } else {
-                    if (FLD(float, FLD(void*, this, 0x78), 0x5c0) > FLD(float, FLD(void*, this, 0x78), 0xa44)) {
-                        vector p54;
-                        OBJ_SightGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p54);
-                        vector e4 = p54 * FLD(float, FLD(void*, this, 0x78), 0xa44);
+            if (Enemy_IsPlayerDetected() == 0) goto SM_ELSE;
+            if (0.0f != FLD(float, FLD(void*, this, 0x78), 0xa44)) goto SM_THEN;
+SM_ELSE:
+            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5b4);
+            goto SM_END;
+SM_THEN:
+            {
+                    if (Enemy_IsMyTargetSeeMeVeryFront() == 1) {
+                        vector p90;
+                        OBJ_PosGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p90);
+                        vector p9c;
+                        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p9c);
+                        vector e4 = p9c - p90;
+                        e4.z = 0.0f;
                         if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
-                            vector v3c;
-                            MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v3c);
-                            e4 = v3c * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                            vector v78;
+                            MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v78);
+                            e4 = v78 * FLD(float, FLD(void*, this, 0x78), 0xa44);
                         }
-                        vector v30 = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
-                        FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v30;
+                        vector v6c = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
+                        FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v6c;
+                    } else {
+                        if (FLD(float, FLD(void*, this, 0x78), 0x5c0) > FLD(float, FLD(void*, this, 0x78), 0xa44)) {
+                            vector p54;
+                            OBJ_SightGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p54);
+                            vector e4 = p54 * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                            if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
+                                vector v3c;
+                                MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v3c);
+                                e4 = v3c * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                            }
+                            vector v30 = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
+                            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v30;
+                        }
                     }
-                }
-            } else {
-                FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5b4);
             }
+SM_END:;
         }
     }
     vector p18;
@@ -1203,9 +1207,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForStrongGuardBreaker() {
 vector RS2_Enemy_libs::Enemy_GetDamageInstigatorLocation() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(void*, FLD(void*, this, 0x7c), 0x98) != 0) {
-        vector res;
-        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x7c), 0x98), (MTH_tt_Vector3*)&res);
-        return res;
+        return PosOfObj((OBJ*)FLD(void*, FLD(void*, this, 0x7c), 0x98));
     }
     Enemy_ErrorString("--- ERROR in Enemy DmgCtx --- m_stLastDamageIn.oInstigator is Unknowed, Check it !!! ---------------------------");
     return FLD(vector, FLD(void*, this, 0x78), 0x5b4);

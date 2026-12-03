@@ -1097,7 +1097,6 @@ vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDistCoeff(vector a, float f
     return GEEA_Mover_Function_GetBorderDist(a, f, vector(0.0f, 0.0f, 0.0f), flag);
 }
 
-// NONMATCHING: 99.6% the two vector temporaries are stored in swapped stack slots
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFearOfPlayerWhenExplode() {
     SCR2CPP_Context ctx(m_scr);
     vector pm = GEEA_Mover_Functions_PlayerToMe();

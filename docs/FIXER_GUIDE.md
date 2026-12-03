@@ -94,3 +94,12 @@ Additions (from the first fixer batches):
   `f(S_X(*(S_X*)(...)))` inline (a named local adds a copy). Ternary returns compile to branches in the
   target: write if/else. Check a missing `SCR2CPP_Context ctx(m_scr);` (whole function off by its push/pop).
   Re-read a handle from m_vars at each use when the original reloads it.
+- Batches 66/73: loop with counter+offset: `long off; long k = 0; off = 0; for (; k < n; k++, off += s)` emits
+  the counter's `li` first. Named vector locals get stack slots in REVERSE declaration order. `x * 0x10101`
+  vs `(x<<16)+(x<<8)+x`: match the target's shift form. Hoist a debug-blob pointer before the context ctor.
+- Batch 77: a named native-object pointer local (`mgr = (T*)SCR_go_GetNativeObject(...)`) is evaluated before
+  argument copies; inline the lookup as the call's `this` expression to match the original order. Don't copy a
+  Matrix44 before passing it (adds a 0x40 frame slot).
+- Batch 68 (+6 OK in one file): offset MACROS like `EMI(T, 0xNN + i*4)` put the index before the base
+  (`add rX,r0,rY` mismatch). Write `*(T*)((char*)m_initVars + i*4 + 0xNN)` (or base + off + 0xNN for
+  stores) - check which order the target's `add` uses. `vector d = a - b;` (init form) avoids `__as__`.

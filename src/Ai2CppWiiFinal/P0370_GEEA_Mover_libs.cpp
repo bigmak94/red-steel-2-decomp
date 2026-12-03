@@ -721,7 +721,7 @@ void GEEA_Mover_libs::GEEA_Mover_Shoot() {
     }
     found = 0;
 }
-// NONMATCHING: 95.6% register assignment of this/init pointer swapped
+// NONMATCHING: 98% compound condition layout differs (r0 reload of 0x7a8)
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateRound() {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_FloatNullEpsilon_C(GEEA_MV_F(0x18)) && MTH_FloatNullEpsilon_C(GEEA_MV_F(0x1c))) {
@@ -731,18 +731,17 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateRound() {
     vector tgt = GEEA_Mover_GetNewRoundPosition();
     vector diff = tgt - cur;
     float f31;
-    char* iv = (char*)m_initVars;
-    if (*(long*)(iv + 0x7a0) != 0 && (*(long*)(iv + 0x7a4) != 0 || *(long*)(iv + 0x7a8) == 0)) {
+    if (*(long*)((char*)m_initVars + 0x7a0) != 0 && (*(long*)((char*)m_initVars + 0x7a4) != 0 || *(long*)((char*)m_initVars + 0x7a8) == 0)) {
         f31 = GEEA_MV_F(0x20);
         if (f31 < 0.0f) {
             f31 = GEEA_MV_F(0x18);
         }
-        if (*(long*)(iv + 0xe2c) != 0) {
-            tgt += GEEA_Mover_Function_GetFearFromBorder(*(float*)(iv + 0x4c4), 0.9f) * *(float*)(iv + 0xe30);
+        if (*(long*)((char*)m_initVars + 0xe2c) != 0) {
+            tgt += GEEA_Mover_Function_GetFearFromBorder(*(float*)((char*)m_initVars + 0x4c4), 0.9f) * *(float*)((char*)m_initVars + 0xe30);
         }
     } else {
-        if (*(long*)(iv + 0x5e0) != 0) {
-            OBJ_MDFGet_C((OBJ*)*(long*)(iv + 0x5e0), 0, 0);
+        if (*(long*)((char*)m_initVars + 0x5e0) != 0) {
+            OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_initVars + 0x5e0), 0, 0);
             if (ZDE_ZdePosOverlap_C((ZDE*)Geea_GetCurrentZde(), (MTH_tt_Vector3*)&tgt)) {
                 f31 = GEEA_MV_F(0x18);
             } else {
@@ -755,8 +754,8 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateRound() {
     if (!MTH_FloatNullEpsilon_C(f31)) {
         GEEA_Mover_Functions_SetCurrentPosition(GEEA_Mover_Functions_ClampVector(cur, tgt, TIME_GetDT_C() * f31));
     }
-    if (*(long*)(iv + 0x7a0) == 0 && !MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&diff)) {
-        *(vector*)(iv + 0x4b0) = tgt;
+    if (*(long*)((char*)m_initVars + 0x7a0) == 0 && !MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&diff)) {
+        *(vector*)((char*)m_initVars + 0x4b0) = tgt;
         GEEA_Mover_Functions_SetCurrentDirectionWithBlendAndCheckDir(diff);
     }
 }

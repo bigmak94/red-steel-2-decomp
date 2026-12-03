@@ -798,7 +798,7 @@ object RS2_EnemyManager_libs::EnemyManager_GetMostDangerousEnemy() {
     SCR2CPP_Context ctx(m_scr);
     return *(object*)((char*)m_initVars + 0x820);
 }
-// NONMATCHING: 94.1% float register assignment: original keeps dist in f28 and bestDot in f25 (ours swapped); declaration orders tried
+// NONMATCHING: 98.7% float register assignment: original keeps dist in f28 and bestDot in f25 (ours swapped); declaration orders tried
 // EnemyManager_SuggestEnemyToSlash__21RS2_EnemyManager_libsF6objectl (448)
 object RS2_EnemyManager_libs::EnemyManager_SuggestEnemyToSlash(object o, long l) {
     SCR2CPP_Context ctx(m_scr);
@@ -953,7 +953,7 @@ float RS2_EnemyManager_libs::EnemyManager_GetTicketTime() {
     }
     { float t = 4.0f; return t; }
 }
-// NONMATCHING: 92.1% same o.m_handle reload/register allocation issue as RemoveEnemyActive
+// NONMATCHING: 96.2% o.m_handle reload via volatile; loop register order (off in r3, i in r29) still differs
 // EnemyManager_AddEnemyActive__21RS2_EnemyManager_libsF6object (308)
 void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(object o) {
     SCR2CPP_Context ctx(m_scr);

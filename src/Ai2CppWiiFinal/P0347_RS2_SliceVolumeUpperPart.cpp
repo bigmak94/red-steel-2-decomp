@@ -315,7 +315,7 @@ inline vector SightOfIV(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 #define LVR_F(o) (*(float*)((char*)m_vars + (o)))
 #define LVR_W(o) (*(long*)((char*)m_vars + (o)))
 
-// NONMATCHING: 97.5% stack slot order of vector locals and float register order in lerp
+// NONMATCHING: 97.6% stack slot order of vector locals and float register order in lerp
 long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
     if (LVR_W(0x0) == 0) {
         goto END;
@@ -338,8 +338,9 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
             vc8 = PosOfIV(LIV_O(0x18));
             float t = LVR_F(0x4) / 1.9f;
             float u = 1.0f - t;
+            float k;
             float w = u * u;
-            float k = 1.0f - w;
+            k = 1.0f - w;
             vector vbc;
             vbc = vector(vd4.x * k + vc8.x * w, vd4.y * k + vc8.y * w, vd4.z * k + vc8.z * w);
             OBJ_PosSet_C((OBJ*)SCR_ObjMe_C(), &vbc);

@@ -688,7 +688,7 @@ void RS2_Enemy_libs::Enemy_SetGrenadeState(long s) {
 }
 
 
-// NONMATCHING: 97.7% local struct/ctor stack placement differs
+// NONMATCHING: 98.7% local struct/ctor stack placement differs
 void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle) {
@@ -704,6 +704,7 @@ void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b)
         S_PawnComponent comp;
         comp.f00 = (long)a.m_handle;
         comp.f04 = (long)a.m_handle;
+        comp.f14 = n;
         MDF* m = OBJ_MDFGet_C((OBJ*)a.m_handle, 0, 0);
         if (m && SCR_IsModel_C((SCR*)m, lbl_1_bss_DC)) {
             ((RS2_NativeVCall*)SCR_go_GetNativeObject((SCR*)m))->v45();
@@ -798,15 +799,15 @@ void RS2_Enemy_libs::Enemy_DetachWeapons() {
 }
 
 
-// NONMATCHING: 88.0% table pointer reloaded per store, operand order
+// NONMATCHING: 99.7% float constant literal label and fmuls operand order differ
 void RS2_Enemy_libs::Enemy_SetCombo(long p1, long p2, long p3, long p4, float p5, float p6, long p7) {
     SCR2CPP_Context ctx(m_scr);
     long kind;
     if (p3 == 0) {
-        if (p2 != 0) {
-            kind = 0x10;
-        } else {
+        if (p2 == 0) {
             kind = 0;
+        } else {
+            kind = 0x10;
         }
     } else {
         kind = 0x11;
@@ -814,7 +815,7 @@ void RS2_Enemy_libs::Enemy_SetCombo(long p1, long p2, long p3, long p4, float p5
             kind = 1;
         }
     }
-#define SC_ENT(T, f) (*(T*)((char*)((char*)m_initVars + p1 * 0x210) + p3 * 0x2c + (f)))
+#define SC_ENT(T, f) (*(T*)((char*)((char*)m_initVars + p1 * 0x210) + (f) + p3 * 0x2c))
     SC_ENT(long, 0x5858) = p7;
     SC_ENT(long, 0x5834) = p4;
     SC_ENT(long, 0x5840) = kind;
@@ -822,12 +823,12 @@ void RS2_Enemy_libs::Enemy_SetCombo(long p1, long p2, long p3, long p4, float p5
     SC_ENT(float, 0x5850) = 0.0f;
     SC_ENT(float, 0x5854) = 0.0f;
     if (p6 > 0.0f) {
-        if (ENEMY_IVAR(long, 0x3004 + p4 * 0xdc) != -1) {
-            SC_ENT(float, 0x5850) = Enemy_GetAnimDuration(ENEMY_IVAR(long, 0x3004 + p4 * 0xdc));
+        if ((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3004)) != -1) {
+            SC_ENT(float, 0x5850) = Enemy_GetAnimDuration((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3004)));
             SC_ENT(float, 0x5850) = SC_ENT(float, 0x5850) * p6;
         }
-        if (ENEMY_IVAR(long, 0x3060 + p4 * 0xdc) != -1) {
-            SC_ENT(float, 0x5854) = Enemy_GetAnimDuration(ENEMY_IVAR(long, 0x3060 + p4 * 0xdc));
+        if ((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3060)) != -1) {
+            SC_ENT(float, 0x5854) = Enemy_GetAnimDuration((*(long*)((char*)m_initVars + p4 * 0xdc + 0x3060)));
             SC_ENT(float, 0x5854) = SC_ENT(float, 0x5854) * p6;
         }
     }

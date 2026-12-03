@@ -759,7 +759,7 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateDeliveryEPMSlot() {
     }
 }
 
-// NONMATCHING: 98.6% loop register allocation (base/offset kept in different regs)
+// NONMATCHING: 98.9% loop register allocation (base/offset kept in different regs)
 void RS2_EnemyManager_libs::EnemyManager_Attacking_Remove(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;

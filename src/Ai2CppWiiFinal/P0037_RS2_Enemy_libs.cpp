@@ -707,7 +707,6 @@ long RS2_Enemy_libs::Enemy_Accessor_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 98.4% switch/jump table layout differs slightly
 long RS2_Enemy_libs::Enemy_IsValidForReflexAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_vars, 0x0) == 0) {
@@ -775,6 +774,7 @@ long RS2_Enemy_libs::Enemy_IsValidForReflexAttack() {
     default:
         break;
     }
+    return 1;
 }
 
 long RS2_Enemy_libs::Enemy_IsValidForAttack() {
@@ -916,7 +916,7 @@ long RS2_Enemy_libs::Enemy_ComputeDodgeLocation() {
     return 0;
 }
 
-// NONMATCHING: 95.5% branch and register allocation differ
+inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 void RS2_Enemy_libs::Enemy_ComputeMissedShootLocation() {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0);
@@ -929,10 +929,7 @@ void RS2_Enemy_libs::Enemy_ComputeMissedShootLocation() {
             if (cam != 0) {
                 OBJ* owner = MDF_OwnerGet_C((MDF*)cam);
                 if (owner != 0) {
-                    vector p;
-                    OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&p);
-                    vector t(0.0f, 0.0f, 0.15f);
-                    vector s = p + t;
+                    vector s = PosOfObj(owner) + vector(0.0f, 0.0f, 0.15f);
                     FLD(vector, m_vars, 0x948) = s;
                 }
             }
@@ -1141,26 +1138,20 @@ void RS2_Enemy_libs::Enemy_ComputeRafaleLocation(float p1, float p2) {
     FLD(vector, m_vars, 0x948) += v44;
 }
 
-// NONMATCHING: 99.5% stack slot ordering of locals differs
+inline vector NormOf(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
 float RS2_Enemy_libs::Enemy_ComputePlayerSpeedTowardMe() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(void*, m_vars, 0x598) != 0) {
-        vector me;
-        OBJ_PosGet_C(m_obj, &me);
-        vector tgt;
-        OBJ_PosGet_C((OBJ*)FLD(void*, m_vars, 0x598), &tgt);
-        vector d = tgt - me;
+        vector d = PosOfObj((OBJ*)FLD(void*, m_vars, 0x598)) - PosOfObj(m_obj);
         d.z = 0.0f;
-        vector n;
-        MTH_VecNormalize_C(&d, &n);
-        d = n;
+        d = NormOf(d);
         vector mv = Enemy_GetMyTargetMove();
         return MTH_VecDotProduct_C(&d, &mv);
     }
     return 0.0f;
 }
 
-// NONMATCHING: 99.9% single register allocation difference
 void RS2_Enemy_libs::Enemy_TeleportToTarget(long obj, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(void*, m_vars, 0x598) != 0) {
@@ -1168,8 +1159,7 @@ void RS2_Enemy_libs::Enemy_TeleportToTarget(long obj, float f) {
         OBJ_PosGet_C((OBJ*)FLD(void*, m_vars, 0x598), &p);
         vector s;
         OBJ_SightGet_C((OBJ*)FLD(void*, m_vars, 0x598), &s);
-        vector t = s * f;
-        vector r = p + t;
+        vector r = p + s * f;
         OBJ_PosSet_C(m_obj, &r);
     }
 }
@@ -1193,7 +1183,7 @@ void RS2_Enemy_libs::Enemy_CheckMyAttackParriedCount() {
     }
 }
 
-// NONMATCHING: 99.9% single register allocation difference
+
 vector RS2_Enemy_libs::Enemy_ChooseAttackPosition() {
     SCR2CPP_Context ctx(m_scr);
     vector me;
@@ -1202,14 +1192,11 @@ vector RS2_Enemy_libs::Enemy_ChooseAttackPosition() {
     if (FLD(float, m_vars, 0x5c0) < FLD(float, m_initVars, 0x2f58)) {
         ret = me;
     } else {
-        vector tgt;
-        OBJ_PosGet_C((OBJ*)FLD(void*, m_vars, 0x598), &tgt);
-        vector dir = tgt - me;
         vector nrm;
+        vector dir = PosOfObj((OBJ*)FLD(void*, m_vars, 0x598)) - me;
         MTH_VecNormalize_C(&dir, &nrm);
         ret = nrm;
-        vector sum = ret + me;
-        ret = sum;
+        ret = ret + me;
     }
     return ret;
 }
@@ -1261,10 +1248,9 @@ long RS2_Enemy_libs::Enemy_ActionCombo_UpdateStrike() {
     return 1;
 }
 
-// NONMATCHING: 99.8% single branch layout difference
 long RS2_Enemy_libs::Enemy_ActionCombo_IsCurrentAttackDodgeable() {
     SCR2CPP_Context ctx(m_scr);
-    if (FLD(long, m_initVars, 0x2f60) == 0 || FLD(long, m_vars, 0x460) == 0 || FLD(long, m_initVars, 0x2f40) != 1) {
+    if (FLD(long, m_initVars, 0x2f60) == 0 || FLD(long, m_vars, 0x460) == 0 || FLD(long, m_initVars, 0x2f40) == 1) {
         return 0;
     }
     return 1;

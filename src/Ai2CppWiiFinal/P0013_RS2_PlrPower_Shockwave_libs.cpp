@@ -230,7 +230,7 @@ vector RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_GetSight() {
     SCR2CPP_Context ctx(m_scr);
     return *(vector*)((char*)m_initVars + 0x28);
 }
-// NONMATCHING: 93% aim-scale constant hoisting and object temp reuse
+// NONMATCHING: 94% float register assignment (aimScale/minDist) and loop-local stack slot order
 void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_FindBestNPCToAim() {
     SCR2CPP_Context ctx(m_scr);
     long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
@@ -245,13 +245,13 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_FindBestNPCToAim() {
         object tmp = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActive(i);
         unsigned long h = (unsigned long)tmp.m_handle;
         vector pos;
-        OBJ_PosGet_C((OBJ*)h, &pos);
+        OBJ_PosGet_C((OBJ*)tmp.m_handle, &pos);
         vector t58 = pos - *(vector*)((char*)m_initVars + 0x1c);
         vector n64;
         MTH_VecNormalize_C(&t58, &n64);
         dir = n64;
-        MTH_tt_Vector3 bank;
         MTH_tt_Vector3 sight;
+        MTH_tt_Vector3 bank;
         OBJ_BankingGet_C(m_obj, &bank);
         OBJ_SightGet_C(m_obj, &sight);
         float a = MTH_VecAngle_C(&dir, &sight, &bank);
@@ -267,7 +267,7 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_FindBestNPCToAim() {
             }
         }
     }
-    if (minDist > minLimit && best != 0) {
+    if (minDist <= minLimit && best != 0) {
         vector pos2;
         OBJ_PosGet_C((OBJ*)best, &pos2);
         vector t1c = pos2 - *(vector*)((char*)m_initVars + 0x1c);

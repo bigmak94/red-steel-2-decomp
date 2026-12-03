@@ -666,24 +666,20 @@ long RS2_Enemy_libs::Enemy_CanUpdateHeadLookAt() {
     SCR2CPP_Context ctx(m_scr);
     return 1;
 }
-// NONMATCHING: 99.7% by-value vector argument copy slot differs
+inline vector MainActorPosP30() { vector r; OBJ_PosGet_C(SCR_MainActorGet_C(0), &r); return r; }
 long RS2_Enemy_libs::Enemy_UpdateRotationToTarget() {
     SCR2CPP_Context ctx(m_scr);
-    vector p;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &p);
-    return Enemy_UpdateRotation(p);
+    return Enemy_UpdateRotation(MainActorPosP30());
 }
 
 float RS2_Enemy_libs::Enemy_ComputeTorsoLookAtLimit(float f) {
     SCR2CPP_Context ctx(m_scr);
     return MTH_FloatLimit_C(MTH_FloatAbs_C(0.5f - f) / 0.5f, -1.0f, 1.0f);
 }
-// NONMATCHING: 99.3% compare operand register assignment differs
 long RS2_Enemy_libs::Enemy_ComputeAngleLimit(float& r, float lim) {
     SCR2CPP_Context ctx(m_scr);
-    float nl = -lim;
     if (r <= -lim) {
-        r = nl;
+        r = -lim;
         return 1;
     }
     if (r >= lim) {
@@ -768,7 +764,9 @@ long RS2_Enemy_libs::Enemy_PlayerDistance_Test() {
     return 0;
 }
 
-// NONMATCHING: 98.3% stack slot of ctor temporary and nn local differ
+static char lbl_1_rodata_10C0[] = "Enemy_GroundDetection_Test : Ground with ID 0 no found : ";
+
+// NONMATCHING: 99.7%: stack slot of ctor temporary and nn local differ
 void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* tgt = *(OBJ**)((char*)FLD(void*, 0x78) + 0x854);
@@ -781,7 +779,7 @@ void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
         SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
         SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
         void* o = FLD(void*, 0x78);
-        SCR_AddFilter_C(0xb0001, *(long*)((char*)o + 0x2a4), *(long*)((char*)o + 0x2a8), *(long*)((char*)o + 0x2ac), 0);
+        SCR_AddFilter_C(0xb0000, *(long*)((char*)o + 0x2a4), *(long*)((char*)o + 0x2a8), *(long*)((char*)o + 0x2ac), 0);
         if (RAY_CastWorld_C(&q, &u, 0)) {
             RAY_PosGet_C(&hit);
             *(float*)((char*)FLD(void*, 0x78) + 0x1e58) = hit.z;
@@ -791,7 +789,7 @@ void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
         } else if (*(long*)((char*)FLD(void*, 0x78) + 0x1e74) == 0) {
             if (Enemy_DBG_IsDetectedGround(0, q, u) == 0) {
                 *(long*)((char*)FLD(void*, 0x78) + 0x1e74) = 1;
-                Enemy_ErrorStringAndVector("Enemy_GroundDetection_Test : Ground with ID 0 no found : ", q);
+                Enemy_ErrorStringAndVector(lbl_1_rodata_10C0, q);
             }
         }
     }

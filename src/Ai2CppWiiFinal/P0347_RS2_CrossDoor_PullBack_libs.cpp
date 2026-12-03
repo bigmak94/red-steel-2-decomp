@@ -497,10 +497,14 @@ object RS2_CrossDoor_PullBack_libs::CrossDoor_GetDoorDevicePositionGao(long a) {
     return *(object*)((char*)m_initVars + 0x2f0);
 }
 
-// NONMATCHING: 99.8% register order of the object temp
 object RS2_CrossDoor_PullBack_libs::CrossDoor_GetDoorDeviceMovingGao(long a) {
     SCR2CPP_Context ctx(m_scr);
-    OBJ* o = (a != 0) ? PBI_O(0x2d8) : PBI_O(0x2d4);
+    OBJ* o;
+    if (a == 0) {
+        o = PBI_O(0x2d4);
+    } else {
+        o = PBI_O(0x2d8);
+    }
     MDF* m = OBJ_MDFGet_C(o, 6, 0);
     return ObjFromHandle((long)SKL_ObjGetByChannel_C((SKL*)m, 3));
 }
@@ -520,7 +524,7 @@ RS2_CrossDoor_PullBack_libs::~RS2_CrossDoor_PullBack_libs() {}
 #define UNIV_SCR(off) (*(SCR**)(SCR_go_GetUniverseInit() + (off)))
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
-// NONMATCHING: 88% extra vector temp copies from the unary minus and zero-vector arguments
+// NONMATCHING: 88.0% extra vector temp copies from the unary minus and zero-vector arguments
 void RS2_CrossDoor_PullBack_libs::Actor_TakeDamage(S_DamageContext dc) {
     SCR_tt_MemoContext_ mc;
     SCR2CPP_PushContext(mc, m_scr);

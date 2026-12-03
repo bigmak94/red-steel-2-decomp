@@ -330,7 +330,7 @@ void RS2_SliceVolumeUpperPart_libs::Init(SCR* scr) {
 }
 
 // Actor_TakeDamage__29RS2_SliceVolumeUpperPart_libsF15S_DamageContext
-// NONMATCHING: 54% by-value S_DamageContext copy (DISCOVERIES open problem), branch shape differs
+// NONMATCHING: 54.3% by-value S_DamageContext copy (DISCOVERIES open problem), branch shape differs
 void RS2_SliceVolumeUpperPart_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     OBJ_MDFGet_C((OBJ*)lbl_1_bss_CAC, 0, 0);

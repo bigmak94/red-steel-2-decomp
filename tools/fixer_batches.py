@@ -14,13 +14,18 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--min", type=float, default=80.0, help="only functions at or above this score")
 ap.add_argument("--fns-per-batch", type=int, default=12)
 ap.add_argument("--exclude-from", default=None, help="skip files whose packet number is >= this (still being written)")
+ap.add_argument("--exclude-list", default=None, help="file with basenames to skip (one per line), e.g. files other agents are editing")
+ap.add_argument("--out", default="build/fixer_batches.json")
 a = ap.parse_args()
 
 m = json.load(open(ROOT / "build/matched_rso.json"))
 matched = m["matched"]
+skip = set()
+if a.exclude_list:
+    skip = {l.strip() for l in open(a.exclude_list) if l.strip()}
 by_file = defaultdict(list)
 for sym, (pct, fname) in m["partial"].items():
-    if sym in matched or pct < a.min:
+    if sym in matched or pct < a.min or fname in skip:
         continue
     if a.exclude_from:
         mm = re.match(r"P(\d{4})_", fname)
@@ -38,6 +43,6 @@ for fname in sorted(by_file):
         cur, n = [], 0
 if cur:
     batches.append(cur)
-json.dump(batches, open(ROOT / "build/fixer_batches.json", "w"), indent=1)
+json.dump(batches, open(ROOT / a.out, "w"), indent=1)
 total = sum(len(f["functions"]) for b in batches for f in b)
 print(f"{len(batches)} batches, {total} functions (>= {a.min}%)")

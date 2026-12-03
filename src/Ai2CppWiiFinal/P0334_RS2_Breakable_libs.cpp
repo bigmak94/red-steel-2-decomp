@@ -976,12 +976,12 @@ void RS2_Breakable_libs::MSGLIB_DoAction(long action) {
 }
 
 
-// NONMATCHING: 98.3% register numbering (this/id/arg one register off)
+// NONMATCHING: 98.5% register numbering (this/id/arg one register off)
 void RS2_Breakable_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long i;
+    long i = 0;
     long off = 0;
-    for (i = 0; i < 5; i++) {
+    for (; i < 5; i++, off += 12) {
         if (SCR_StringIDIsEqual_C(id, BRKVAL(off)->id)) {
             if (((*(long*)((char*)m_initVars + 0x968)) >> i & 1) == 0 || arg != 0) {
                 SCR_tt_StringID_ copy = id;
@@ -995,7 +995,6 @@ void RS2_Breakable_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
                 this->MSGLIB_DoAction(BRKVAL(off)->value);
             }
         }
-        off += 12;
     }
 }
 

@@ -177,12 +177,13 @@ long FightSituation_libs::FightSituation_GetSecondTicketNumber() {
     return 1;
 }
 
-// NONMATCHING: 93% argument-copy register choice (b loaded into r0 instead of r5; local copy of b does not fully fix it)
+// NONMATCHING: 99.6% register choice of the arg copies (target loads b into r5 first; copies made inside the if)
 object FightSituation_libs::FightSituation_TakeSentinelPosition(object a, object b) {
     SCR2CPP_Context ctx(m_scr);
-    object lb = b;
     if (FightSituation_GetCurrentWave().m_handle) {
-        return ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_TakeSentinelPosition(a, lb);
+        object lb = b;
+        object la = a;
+        return ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)FightSituation_GetCurrentWave().m_handle, 0, 0)))->FightWave_TakeSentinelPosition(la, lb);
     }
     return object();
 }

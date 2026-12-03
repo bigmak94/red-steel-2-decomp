@@ -178,23 +178,23 @@ float RS2_Enemy_libs::Enemy_GetfLastTimeTargetSeeMeFront() {
 }
 
 // Enemy_GetDotXMeAndTarget__14RS2_Enemy_libsFv
+inline vector PosOfEnemy(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NormOfEnemy(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
 float RS2_Enemy_libs::Enemy_GetDotXMeAndTarget() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x78), 0x598) == 0) {
         return 0.0f;
     }
-    vector v50, v44, sight, pos20, pos14, v8;
+    vector v50, v44, sight;
     OBJ_SightGet_C(m_obj, &sight);
     v44 = sight;
-    OBJ_PosGet_C(m_obj, &pos14);
-    OBJ_PosGet_C(FLD(OBJ*, FLD(void*, this, 0x78), 0x598), &pos20);
-    v50 = pos20 - pos14;
+    v50 = PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598)) - PosOfEnemy(m_obj);
     v50.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&v50)) {
         return 1.0f;
     }
-    MTH_VecNormalize_C(&v50, &v8);
-    v50 = v8;
+    v50 = NormOfEnemy(v50);
     return MTH_VecDotProduct_C(&v50, &v44);
 }
 
@@ -204,18 +204,15 @@ float RS2_Enemy_libs::Enemy_GetDotXTargetAndMe() {
     if (FLD(long, FLD(void*, this, 0x78), 0x598) == 0) {
         return 0.0f;
     }
-    vector v50, v44, sight, pos20, pos14, v8;
+    vector v50, v44, sight;
     OBJ_SightGet_C(FLD(OBJ*, FLD(void*, this, 0x78), 0x598), &sight);
     v44 = sight;
-    OBJ_PosGet_C(FLD(OBJ*, FLD(void*, this, 0x78), 0x598), &pos14);
-    OBJ_PosGet_C(m_obj, &pos20);
-    v50 = pos20 - pos14;
+    v50 = PosOfEnemy(m_obj) - PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598));
     v50.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&v50)) {
         return 1.0f;
     }
-    MTH_VecNormalize_C(&v50, &v8);
-    v50 = v8;
+    v50 = NormOfEnemy(v50);
     return MTH_VecDotProduct_C(&v50, &v44);
 }
 
@@ -225,18 +222,15 @@ float RS2_Enemy_libs::Enemy_GetDotYMeAndTarget() {
     if (FLD(long, FLD(void*, this, 0x78), 0x598) == 0) {
         return 0.0f;
     }
-    vector v50, v44, sight, pos20, pos14, v8;
+    vector v50, v44, sight;
     OBJ_HorizonGet_C(m_obj, &sight);
     v44 = sight;
-    OBJ_PosGet_C(m_obj, &pos14);
-    OBJ_PosGet_C(FLD(OBJ*, FLD(void*, this, 0x78), 0x598), &pos20);
-    v50 = pos20 - pos14;
+    v50 = PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598)) - PosOfEnemy(m_obj);
     v50.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&v50)) {
         return 1.0f;
     }
-    MTH_VecNormalize_C(&v50, &v8);
-    v50 = v8;
+    v50 = NormOfEnemy(v50);
     return MTH_VecDotProduct_C(&v50, &v44);
 }
 
@@ -246,23 +240,21 @@ float RS2_Enemy_libs::Enemy_GetDotYTargetAndMe() {
     if (FLD(long, FLD(void*, this, 0x78), 0x598) == 0) {
         return 0.0f;
     }
-    vector v50, v44, sight, pos20, pos14, v8;
+    vector v50, v44, sight;
     OBJ_HorizonGet_C(FLD(OBJ*, FLD(void*, this, 0x78), 0x598), &sight);
     v44 = sight;
-    OBJ_PosGet_C(FLD(OBJ*, FLD(void*, this, 0x78), 0x598), &pos14);
-    OBJ_PosGet_C(m_obj, &pos20);
-    v50 = pos20 - pos14;
+    v50 = PosOfEnemy(m_obj) - PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598));
     v50.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&v50)) {
         return 1.0f;
     }
-    MTH_VecNormalize_C(&v50, &v8);
-    v50 = v8;
+    v50 = NormOfEnemy(v50);
     return MTH_VecDotProduct_C(&v50, &v44);
 }
 
 // Enemy_GetAngleWithTarget__14RS2_Enemy_libsFv
 float RS2_Enemy_libs::Enemy_GetAngleWithTarget() {
+    SCR2CPP_Context ctx(m_scr);
     float x = RS2_Enemy_libs::Enemy_GetDotXTargetAndMe();
     float y = RS2_Enemy_libs::Enemy_GetDotYTargetAndMe();
     float a = MTH_FloatACos_C(x);
@@ -274,6 +266,7 @@ float RS2_Enemy_libs::Enemy_GetAngleWithTarget() {
 
 // Enemy_GetAngleBetweenMeAndTarget__14RS2_Enemy_libsFv
 float RS2_Enemy_libs::Enemy_GetAngleBetweenMeAndTarget() {
+    SCR2CPP_Context ctx(m_scr);
     float x = RS2_Enemy_libs::Enemy_GetDotXMeAndTarget();
     float y = RS2_Enemy_libs::Enemy_GetDotYMeAndTarget();
     float a = MTH_FloatACos_C(x);
@@ -299,14 +292,12 @@ long RS2_Enemy_libs::Enemy_IsMyTargetInFrontOfMe() {
 // Enemy_IsPointInFrontOfMe__14RS2_Enemy_libsF6vector
 long RS2_Enemy_libs::Enemy_IsPointInFrontOfMe(vector p) {
     SCR2CPP_Context ctx(m_scr);
-    vector v44, v38, sight, pos14, v8;
+    vector v44, v38, sight;
     OBJ_SightGet_C(m_obj, &sight);
     v38 = sight;
-    OBJ_PosGet_C(m_obj, &pos14);
-    v44 = p - pos14;
+    v44 = p - PosOfEnemy(m_obj);
     v44.z = 0.0f;
-    MTH_VecNormalize_C(&v44, &v8);
-    v44 = v8;
+    v44 = NormOfEnemy(v44);
     if (MTH_VecDotProduct_C(&v44, &v38) > 0.1f) {
         return 1;
     }
@@ -316,15 +307,12 @@ long RS2_Enemy_libs::Enemy_IsPointInFrontOfMe(vector p) {
 // Enemy_IsEnemyInFrontOfMe__14RS2_Enemy_libsF6object
 long RS2_Enemy_libs::Enemy_IsEnemyInFrontOfMe(object o) {
     SCR2CPP_Context ctx(m_scr);
-    vector sight, v44, pos14, pos20, v50, v8;
+    vector v50, v44, sight;
     OBJ_SightGet_C(m_obj, &sight);
     v44 = sight;
-    OBJ_PosGet_C(m_obj, &pos14);
-    OBJ_PosGet_C((OBJ*)o.m_handle, &pos20);
-    v50 = pos20 - pos14;
+    v50 = PosOfEnemy((OBJ*)o.m_handle) - PosOfEnemy(m_obj);
     v50.z = 0.0f;
-    MTH_VecNormalize_C(&v50, &v8);
-    v50 = v8;
+    v50 = NormOfEnemy(v50);
     if (MTH_VecDotProduct_C(&v50, &v44) > 0.1f) {
         return 1;
     }
@@ -483,10 +471,8 @@ object RS2_Enemy_libs::Enemy_GetMyAttackingWeapon() {
     void* el = (char*)FLD(void*, this, 0x78) + n * 0x2c;
     void* a = FLD(void*, el, 0x28);
     void* b = FLD(void*, el, 0x2c);
-    void* res;
-    if (a == 0 || b != 0) {
-        res = b;
-    } else {
+    void* res = b;
+    if (a != 0 && b == 0) {
         res = a;
     }
     return *(object*)&res;

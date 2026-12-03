@@ -509,7 +509,9 @@ long RS2_Fence::_Fence_FallV() {
         v2c.z = IV(float, 0x10c) * f30 + v2c.z;
         OBJ_HorizonGet_C(m_obj, &v8);
         vector v14(v8.x * 0.03f, v8.y * 0.03f, v8.z * 0.03f);
-        v2c = v2c + v14;
+        v2c.x = v2c.x + v14.x;
+        v2c.y = v2c.y + v14.y;
+        v2c.z = v2c.z + v14.z;
         OBJ_PosSet_C(m_obj, &v2c);
     }
     if (((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(void*, 0x11c)))->FenceUP_ComputeVFall() != 0) {
@@ -566,7 +568,7 @@ long RS2_Fence::_Fence_FallF() {
 long RS2_Fence::_Fence_Shake() {
     float dt = TIME_GetDT_C();
     IV(float, 0x1ac) = IV(float, 0x1ac) - dt;
-    if (IV(float, 0x1ac) > 0.0f) {
+    if (!(IV(float, 0x1ac) <= 0.0f)) {
         if (IV(long, 0x18) == 0) {
             vector v80;
             v80.x = 0.0f;
@@ -620,7 +622,7 @@ long RS2_Fence::_Fence_Shake() {
     return 2;
 }
 
-// NONMATCHING: 96.8% stack slots of vector temporaries and one compare branch sense differ
+// NONMATCHING: 99.5% stack slots of vector temporaries differ
 long RS2_Fence::_Fence_FadeF() {
     if (ACT_CurFinished_C((ACT*)IV(void*, 0x28)) != 0) {
         float dt = TIME_GetDT_C();
@@ -628,8 +630,7 @@ long RS2_Fence::_Fence_FadeF() {
         if (IV(float, 0x1b0) > 0.0f) {
             vector v20;
             OBJ_PosGet_C((OBJ*)IV(void*, 0x38), &v20);
-            vector v8(0.0f, 0.0f, 1.6f);
-            vector v14 = v8 * (1.0f - IV(float, 0x1b0) / VV(float, 0x10));
+            vector v14 = vector(0.0f, 0.0f, 1.6f) * (1.0f - IV(float, 0x1b0) / VV(float, 0x10));
             vector v2c = v20 - v14;
             OBJ_PosSet_C((OBJ*)IV(void*, 0x24), &v2c);
         } else {

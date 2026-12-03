@@ -1171,7 +1171,7 @@ B74:
     if (SCR_i_GetMetaLabel() != 0) goto B34;
 B80:
     if (FLD(long, FLD(void*, this, 0xb4), 0x1d20) == 2) {
-        if (!(FLD(float, FLD(void*, this, 0xb8), 0xcc) >= 0.67f)) {
+        if (FLD(float, FLD(void*, this, 0xb8), 0xcc) >= 0.67f) {
             FLD(long, FLD(void*, this, 0xb4), 0x1d20) = 1;
             goto BC4;
         }
@@ -1226,7 +1226,7 @@ long RS2_Enemy::_Enemy_State_Idle() {
     long r29;
     long r30;
     object o8, me, o10;
-    vector v80, v5c, v38, v44, v50, v20, v14, v74;
+    vector v80, v5c, v38, v44, v50, v20, v14;
     switch (SCR_i_GetMetaLabel()) {
         case 0x1c: goto C1C;
         case 0x1d: goto LOOP1;
@@ -1239,7 +1239,7 @@ long RS2_Enemy::_Enemy_State_Idle() {
     }
     if (Enemy_DetectTargetToTurn() != 0) goto AA44;
     if (FLD(long, FLD(void*, this, 0xb4), 0x1d58) != 0) goto A7F0;
-    *(long*)&o8 = FLD(long, FLD(void*, this, 0xb4), 0x1d50);
+    *(volatile long*)&o8 = FLD(long, FLD(void*, this, 0xb4), 0x1d50);
     *(long*)&me = SCR_ObjMe_C();
     o10 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_FS_Sentinel_TakePosition(me, o8);
     if (*(long*)&o10 == 0) goto A7AC;
@@ -1254,8 +1254,10 @@ long RS2_Enemy::_Enemy_State_Idle() {
     }
     goto A720;
 C1C:
-    v74 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
-    if (Enemy_UpdateRotation(v74) != 0) return 1;
+    {
+        vector v74 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
+        if (Enemy_UpdateRotation(v74) != 0) return 1;
+    }
     SCR_SetMetaLabel(0);
     Enemy_StartAction_Move();
     SCR_SetMetaLabel(0x1d);
@@ -1310,8 +1312,10 @@ A7F0:
     }
     goto A8AC;
 C1E:
-    v74 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
-    if (Enemy_UpdateRotation(v74) != 0) return 1;
+    {
+        vector v74 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
+        if (Enemy_UpdateRotation(v74) != 0) return 1;
+    }
     SCR_SetMetaLabel(0);
 A8AC:
     if (0.0f != FLD(float, FLD(void*, this, 0xb4), 0x1d4c)) goto A958;

@@ -778,7 +778,8 @@ void RS2_Enemy_libs::Enemy_DisplayHp() {
                 p += vector(0.0f, 0.0f, 0.5f);
                 vector s2;
                 CAM_View3Dto2D_C(pidx, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&s2);
-                STR_InsInt_C(STR_Display_W_C((unsigned short*)L"/S0.8//jxcyc//C000000/", (MTH_tt_Vector3*)&s2, 0.0f), 0x15, (long)(100.0f * (FLD(float, m_d78, 0x8) / FLD(float, m_d78, 0x4))));
+                long sh = STR_Display_W_C((unsigned short*)L"/S0.8//jxcyc//C000000/", (MTH_tt_Vector3*)&s2, 0.0f);
+                STR_InsInt_C(sh, 0x15, (long)(100.0f * (FLD(float, m_d78, 0x8) / FLD(float, m_d78, 0x4))));
             }
         }
     }
@@ -861,8 +862,8 @@ void RS2_Enemy_libs::Enemy_SuggestPlayerToParry() {
 
 // NONMATCHING: 90.9% compare operand order and scheduling
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParryUpdate() {
-    SCR2CPP_Context ctx(m_scr);
     unsigned long* bss = (unsigned long*)lbl_1_bss_D8;
+    SCR2CPP_Context ctx(m_scr);
     if (bss[5] == SCR_TrackGet_C(1) || bss[2] == SCR_TrackGet_C(1) || bss[6] == SCR_TrackGet_C(1)) {
         if (Enemy_IsAttackingBack() == 1) {
             if (Enemy_ShouldMakePauseBeforeSlash() == 1) {
@@ -988,10 +989,10 @@ void RS2_Enemy_libs::Enemy_InflictGunDamageOnMyTarget(MDF* m, vector a, vector b
     Enemy_DamageContextOut_Update();
     FLD(vector, m_d7c, 0x64) = a;
     FLD(vector, m_d7c, 0x70) = b;
-    S_DamageContext c = FLD(S_DamageContext, m_d7c, 0x24);
+    S_DamageContext* cp = &S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24));
     NativeDamage_* n = (NativeDamage_*)SCR_go_GetNativeObject((SCR*)m);
     n->s0();
-    n->s1(c);
+    n->s1(*cp);
     FLD(long, m_d78, 0x93c) = 1;
 }
 
@@ -1049,17 +1050,17 @@ void RS2_Enemy_libs::Enemy_InflictSlashDamageOnMyTarget() {
             ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_SlowMotion_SetType(4);
         }
     } else {
-        if (dot >= 0.9f) {
+        if (!(dot < 0.9f)) {
             void* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
             Enemy_DamageContextOut_Update();
-            S_DamageContext c = FLD(S_DamageContext, m_d7c, 0x24);
+            S_DamageContext* cp = &S_DamageContext(FLD(S_DamageContext, m_d7c, 0x24));
             NativeDamage_* n = (NativeDamage_*)SCR_go_GetNativeObject((SCR*)mdf);
             n->s0();
-            n->s1(c);
+            n->s1(*cp);
             FLD(long, m_d78, 0x93c) = 1;
-        } else {
-            FLD(long, m_d7c, 0x94) = 0;
+            return;
         }
+        FLD(long, m_d7c, 0x94) = 2;
     }
 }
 
@@ -1156,9 +1157,9 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long 
         if (i < n - 1) {
             float d = MTH_VecDistance_C((MTH_tt_Vector3*)&pts[i], (MTH_tt_Vector3*)&pts[i + 1]);
             if (d > 1.1f) {
+                vector nrm;
                 vector dir = pts[i + 1] - pts[i];
                 dir.z = 0.0f;
-                vector nrm;
                 MTH_VecNormalize_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&nrm);
                 dir = nrm;
                 for (float f = 1.0f; f < d; f += 1.0f) {

@@ -138,13 +138,11 @@ long RS2_Action_ShieldCounter_libs::Action_GetNextState() {
     return 0x1e;
 }
 
-// NONMATCHING: 99.9% cror/bne vs beq opcode only at the float compare
 void RS2_Action_ShieldCounter_libs::Action_NotifyNewAction(long id) {
     SCR2CPP_Context ctx(m_scr);
     if (id != -1) {
         if (((long*)m_vars)[7 + id] != -1) {
             if (*(float*)((char*)m_vars + 0x18) >= *(float*)((char*)m_vars + 0x4)) {
-            } else {
                 if (id == 1) {
                     if (((long*)m_vars)[4] == -1) {
                         goto SETIT;

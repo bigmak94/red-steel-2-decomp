@@ -704,7 +704,7 @@ void RS2_Enemy_libs::Enemy_Sfx_DestroyArmourId(long id) {
         long skl = SKL_ObjGetByChannel_C(mdf, k);
         if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2) {
             long me;
-            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r26, 1.0f, f31, r27);
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r26, 1.0f, f31, r27);
         } else {
             long me2;
             SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me2 = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r29, 1.0f, f31, r30);

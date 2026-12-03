@@ -769,7 +769,6 @@ void RS2_Enemy_libs::Enemy_ProcessBump() {
     }
 }
 
-// NONMATCHING: 97% initVars cached in r31 instead of reloaded into r4
 void RS2_Enemy_libs::Enemy_CheckCyclingCollision() {
     SCR2CPP_Context ctx(m_scr);
     DYN* dyn = (DYN*)OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x15, 0);
@@ -779,7 +778,7 @@ void RS2_Enemy_libs::Enemy_CheckCyclingCollision() {
             IV(0x2d30) = (long)rep;
             IF(0x2d2c) = 0.0f;
         } else if (rep) {
-            IF(0x2d2c) = IF(0x2d2c) + TIME_GetDT_C();
+            IF(0x2d2c) += TIME_GetDT_C();
         }
     }
 }
@@ -1020,7 +1019,8 @@ void RS2_Enemy_libs::Pawn_ProcessEnemyMeleeAttackImpact(object) {
 void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_CanBeDamagedByTargetBullet()) {
-        S_DamageContext dmg;
+        unsigned long raw[0x74 / 4];
+        S_DamageContext& dmg = *(S_DamageContext*)raw;
         (*(long*)&dmg.o0) = (long)o.m_handle;
         dmg.w08 = 2;
         dmg.f38 = 30.0f;
@@ -1182,12 +1182,11 @@ long RS2_Enemy_libs::Enemy_IsVideoStartFadeFinished() {
     return 1;
 }
 
-// NONMATCHING: 99.4% stack slot of the position temporary is swapped with the local
+inline vector DVB_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+struct DVB_ObjFromHandle : object { DVB_ObjFromHandle(long h) { m_handle = (void*)h; } };
 void RS2_Enemy_libs::Enemy_DeathVanishBegin() {
     SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    long me;
-    long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), 0x30009, object(), -1, object(), (OBJ_PosGet_C(m_obj, &pos), pos), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+    long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(DVB_ObjFromHandle(SCR_ObjMe_C()), 0x30009, object(), -1, object(), DVB_PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
     VW(0x4c4) = fx;
     object inst = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(VW(0x4c4));
     VW(0x4e8) = (long)inst.m_handle;
@@ -1196,15 +1195,12 @@ void RS2_Enemy_libs::Enemy_DeathVanishBegin() {
 }
 
 // NONMATCHING: 99.5% local vector stack slot order differs
+inline vector DVU_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 long RS2_Enemy_libs::Enemy_DeathVanishUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (VF(0x4d4) >= 0.0f) {
         if (VW(0x4e8) != 0 && VW(0x598) != 0) {
-            vector a;
-            OBJ_PosGet_C(m_obj, &a);
-            vector b;
-            OBJ_PosGet_C((OBJ*)VW(0x598), &b);
-            vector d = b - a;
+            vector d = DVU_PosOf((OBJ*)VW(0x598)) - DVU_PosOf(m_obj);
             d.z = 0.0f;
             if (MTH_VecNullEpsilon_C(&d)) {
                 vector s;
@@ -1332,10 +1328,9 @@ long RS2_Enemy_libs::Enemy_HasShield() {
     return VW(0x818) != 0;
 }
 
-// NONMATCHING: 90% target uses neg/andc/srwi for the != 0 test; compiler emits subic/subfe
 long RS2_Enemy_libs::Enemy_HasArmure() {
     SCR2CPP_Context ctx(m_scr);
-    return VW(0x618) != 0;
+    return VW(0x618) > 0;
 }
 
 long RS2_Enemy_libs::Enemy_UseShield() {

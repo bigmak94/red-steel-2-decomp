@@ -256,15 +256,15 @@ void RS2_Minimap_libs::Minimap_ObjectModifyState(object o, long v) {
 }
 
 // Minimap_ObjectRemove__16RS2_Minimap_libsF6object
-// NONMATCHING: 93.4% register allocation or instruction ordering differs
+// NONMATCHING: 97.6% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_ObjectRemove(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long found = 0;
-    long i = 0;
     long off = 0;
+    long i = 0;
+    long found = 0;
     for (; i < *(long*)((char*)m_initVars + 0x2e0); i++, off += 4) {
         if (found != 0) {
-            *(void**)((char*)m_initVars + 0x280 + (i - 1) * 4) = *(void**)((char*)m_initVars + 0x280 + off);
+            *(void**)((char*)m_initVars + (i - 1) * 4 + 0x280) = *(void**)((char*)m_initVars + off + 0x280);
             *(long*)((char*)m_initVars + 0x2ac + off) = *(long*)((char*)m_initVars + 0x2b0 + off);
         } else {
             if ((unsigned long)*(void**)((char*)m_initVars + 0x280 + off) == (unsigned long)o.m_handle) {
@@ -353,12 +353,12 @@ void RS2_Minimap_libs::Minimap_RotateUV() {
 }
 
 // Minimap_SetNoMaskUV__16RS2_Minimap_libsFv
-// NONMATCHING: 97.9% register allocation or instruction ordering differs
+// NONMATCHING: 98.2% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_SetNoMaskUV() {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
     long i = 0;
     long off4 = 0;
+    long off = 0;
     for (; i < 30; i++, off += 0xc, off4 += 4) {
         if (*(long*)((char*)m_initVars + 0x114 + off) != 0) {
             MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 6, 0.0001f, 0.0001f);
@@ -714,10 +714,11 @@ void RS2_Minimap_libs::Minimap_UpdateIcons() {
 }
 
 // Minimap_UpdateIconsLight__16RS2_Minimap_libsFv
-// NONMATCHING: 95.1% register allocation or instruction ordering differs
+// NONMATCHING: 96.7% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_UpdateIconsLight() {
     SCR2CPP_Context ctx(m_scr);
-    *(float*)((char*)m_vars + 0x108) = *(float*)((char*)m_vars + 0x108) - TIME_GetDT_C();
+    float dtL = TIME_GetDT_C();
+    *(float*)((char*)m_vars + 0x108) = *(float*)((char*)m_vars + 0x108) - dtL;
     long i = 0;
     long off = 0;
     for (; i < *(long*)((char*)m_initVars + 0x2e0); i++, off += 4) {

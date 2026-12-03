@@ -11,8 +11,6 @@ void Global_ResetCheckstock(SCR* scr, object o, long* p);
 unsigned long OBJ_KeyGet_C(OBJ* o);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 static void* lbl_1_bss_38[5];
-// CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject is not declared in interfaces.h.
-void ChkPt_SaveCheckPointInfosForObject_C(CheckPoint_LIB* cp, unsigned long key, long* p);
 
 // Actor base (declared here, defined in another translation unit).
 // Y holds the model base and the Damage vbptr (0x8); the CheckPoint vbptr lands after Y at 0x50.
@@ -148,7 +146,7 @@ void RS2_Weapon_libs::Init(SCR* scr) {
     m_cmdInit = Weapon_Commands_Init(scr);
 }
 
-// NONMATCHING: 99.8% CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject is not declared in interfaces.h (bl target name differs); stack frame differs (0x30 vs 0x40)
+// NONMATCHING: 99.8% stack frame differs (0x30 vs 0x40)
 long RS2_Weapon_libs::Weapon_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E68)) {
@@ -166,7 +164,7 @@ long RS2_Weapon_libs::Weapon_LastInit(ViD_tt_Stock_& stk) {
                     Actor_CheckpointExchange(&x, 0);
                     OBJ* o = m_obj;
                     CheckPoint_LIB* cp = this;
-                    ChkPt_SaveCheckPointInfosForObject_C(cp, OBJ_KeyGet_C(o), &x);
+                    cp->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C(o), &x);
                 }
             }
         }

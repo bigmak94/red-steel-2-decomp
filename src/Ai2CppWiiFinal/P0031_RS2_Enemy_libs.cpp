@@ -959,7 +959,7 @@ void RS2_Enemy_libs::Enemy_UpdateAttackSlowMotion() {
 }
 
 // Enemy_GRID_ValidatePosition__14RS2_Enemy_libsFlR6vector
-// NONMATCHING: 91.7% register allocation of the grid search loop
+// NONMATCHING: 98.3% register allocation and vector temp slots of the grid search loop
 long RS2_Enemy_libs::Enemy_GRID_ValidatePosition(long n, vector& pos) {
     SCR2CPP_Context ctx(m_scr);
     long res = 0;
@@ -989,22 +989,26 @@ long RS2_Enemy_libs::Enemy_GRID_ValidatePosition(long n, vector& pos) {
                 break;
             }
         }
-        if (state == 0) {
+        switch (state) {
+        case 0:
             i = i + 1;
             if (i == step) {
                 state = 1;
             }
-        } else if (state == 1) {
+            break;
+        case 1:
             j = j - 1;
             if (j == -step) {
                 state = 2;
             }
-        } else if (state == 2) {
+            break;
+        case 2:
             i = i - 1;
             if (i == -step) {
                 state = 3;
             }
-        } else {
+            break;
+        default:
             j = j + 1;
             if (j == step) {
                 state = 0;
@@ -1015,6 +1019,7 @@ long RS2_Enemy_libs::Enemy_GRID_ValidatePosition(long n, vector& pos) {
                 j = step;
                 i = -step;
             }
+            break;
         }
     }
     if (capa <= 0) {

@@ -489,11 +489,11 @@ class RS2_Actionnable_libs { public: void Actionnable_GetTooltipTarget(object&, 
 class RS2_InputManager_libs { public: long InputManager_DefenseDetected(); };
 
 
-// NONMATCHING: 94.6% original reloads o.handle from memory for the IV(0x458) store; ours reuses the compare register
+// NONMATCHING: 97.3% original reloads o.handle from memory for the IV(0x458) store; ours reuses the compare register
 void RS2_PlayerController_libs::PC_NotifyNearIngredient(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (PC_IVU(0x458) == (unsigned long)o.m_handle) return;
-    PC_IV(0x458) = (long)o.m_handle;
+    PC_IV(0x458) = (long)*(void* volatile*)&o.m_handle;
     PC_IV(0x454) = (long)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     if (PC_IV(0x618) != 0) PC_IV(0x610) = 1;
     else PC_IV(0x610) = 0;
@@ -561,13 +561,11 @@ long RS2_PlayerController_libs::PC_bStillInParry() {
     return r;
 }
 
-// NONMATCHING: 97.7% base register / operand order of the first compare
 void RS2_PlayerController_libs::PC_NotifyNearActionnable(object o, long flag) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned long h = (unsigned long)o.m_handle;
-    if (PC_IVU(0x444) == h) return;
+    if (PC_IVU(0x444) == (unsigned long)o.m_handle) return;
     {
-        PC_IV(0x444) = (long)h;
+        PC_IV(0x444) = (long)*(void* volatile*)&o.m_handle;
         if (flag != 0) {
             if (PC_IsActionnableTargetValid()) {
                 object t;
@@ -617,17 +615,15 @@ void RS2_PlayerController_libs::PC_NotifyNotNearDoorDevice(object o) {
     }
 }
 
-// NONMATCHING: 87.4% branch layout of the eps-check (then/else placement and the shared epilogue)
 float RS2_PlayerController_libs::PC_GetSynchroCursor() {
-    float r;
-    {
-        SCR2CPP_Context ctx(m_scr);
-        if (MTH_FloatNullEpsilon_C(*(float*)((char*)m_initVars + 0x2b0)) == 0) {
-            r = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x2bc),
-                                 (*(float*)((char*)m_initVars + 0x2b0) - *(float*)((char*)m_initVars + 0x2b4)) / *(float*)((char*)m_initVars + 0x2b0));
-        } else {
-            r = 1.0f;
-        }
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_FloatNullEpsilon_C(*(float*)((char*)m_initVars + 0x2b0)) == 0) {
+        float rv = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x2bc),
+                                    (*(float*)((char*)m_initVars + 0x2b0) - *(float*)((char*)m_initVars + 0x2b4)) / *(float*)((char*)m_initVars + 0x2b0));
+        return rv;
     }
-    return r;
+    {
+        float rv = 1.0f;
+        return rv;
+    }
 }

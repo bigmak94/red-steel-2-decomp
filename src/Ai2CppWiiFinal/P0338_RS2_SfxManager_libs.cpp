@@ -204,7 +204,7 @@ long RS2_SfxManager_libs::SfxManager_Filter_CheckType(long t) {
 // One blob: the original addresses the three debug strings through one base (offsets 0, 0x2c, 0x48).
 static const char sfx_render_dbg[] = "SfxManager failed to proceed Filter Type : \0 --> Filter Type is invalid\0 --> Filter Type without object";
 
-// NONMATCHING: 92% vector locals in the wrong stack slots and ~6 extra instructions in the string/alpha setup
+// NONMATCHING: 96.5% vector locals in the wrong stack slots and ~6 extra instructions in the string/alpha setup
 long RS2_SfxManager_libs::SfxManager_Filter_RenderSet(long idx, long render) {
     const char* sb = sfx_render_dbg;
     SCR2CPP_Context ctx(m_scr);
