@@ -1076,7 +1076,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeUpdate() {
     float deg = DegToRad(m_scr, ObjFromHandle(m_obj), 35.0f);
     VF(m_initVars, 0x5d0) = -deg;
     float ratio = ACT_ItemCurTimeRatioGet_C((ACT*)VP(m_vars, 0x18));
-    void* curve = VL(m_initVars, 0x3c) == 4 ? VP(m_initVars, 0x534) : VP(m_initVars, 0x530);
+    void* curve = VP(m_initVars, 0x530);
+    if (VL(m_initVars, 0x3c) == 4) curve = VP(m_initVars, 0x534);
     float cv = MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio);
     float deg2 = DegToRad(m_scr, ObjFromHandle(m_obj), 35.0f);
     VF(m_initVars, 0x5d4) = MTH_FloatBlend_C(VF(m_initVars, 0x5d0), deg2, cv);
@@ -1161,8 +1162,9 @@ void RS2_Pawn_Player_libs::PawnPlr_TickZoneDamage() {
     }
 }
 
+static char lbl_1_rodata_7104[] = " PLAYER LAST HIT HAVE NO POWER TYPE DEFINE, CHECK DAMAGE CONTEXT !";
+
 // PawnPlr_ActionImpact__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 82% switch layout and call order of the impact cases
 void RS2_Pawn_Player_libs::PawnPlr_ActionImpact() {
     SCR2CPP_Context ctx(m_scr);
     long st = VL(m_initVars, 0xa0);
@@ -1178,35 +1180,58 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionImpact() {
     if (VL(m_initVars, 0xa0) == 0xe) {
         return;
     }
-    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c));
     switch (VL(m_initVars, 0xb0)) {
     case 0: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 0 : (k == 4) ? 3 : (k == 8) ? 2 : 1;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 0; break;
+        case 4: s = 3; break;
+        case 8: s = 2; break;
+        default: s = 1; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(0.25f, 0.1f);
         break;
     }
     case 2: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 0 : (k == 4) ? 3 : (k == 8) ? 2 : 1;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 0; break;
+        case 4: s = 3; break;
+        case 8: s = 2; break;
+        default: s = 1; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
         PawnPlr_PlayAnimImpact(0.25f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(0.25f, 0.1f);
         break;
     }
     case 3: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 4 : (k == 4) ? 7 : (k == 8) ? 6 : 5;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 4; break;
+        case 4: s = 7; break;
+        case 8: s = 6; break;
+        default: s = 5; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
         PawnPlr_PlayAnimImpact(0.5f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(0.6f, 0.2f);
         break;
     }
     case 4: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 8 : (k == 4) ? 11 : (k == 8) ? 10 : 9;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 8; break;
+        case 4: s = 11; break;
+        case 8: s = 10; break;
+        default: s = 9; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
         PawnPlr_PlayAnimImpact(0.5f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(1.0f, 0.4f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_SetPlayerKnockback(1);
@@ -1214,15 +1239,21 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionImpact() {
     }
     case 5: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 8 : (k == 4) ? 11 : (k == 8) ? 10 : 9;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 8; break;
+        case 4: s = 11; break;
+        case 8: s = 10; break;
+        default: s = 9; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 1.0f, 0.0f);
         PawnPlr_PlayAnimImpact(0.8f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(1.0f, 0.5f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_SetPlayerKnockback(1);
         break;
     }
     default:
-        DBG_TraceString_C(m_scr, 0, " PLAYER LAST HIT HAVE NO POWER TYPE DEFINE, CHECK DAMAGE CONTEXT !");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_7104);
         DBG_TraceEOL_C(m_scr, 0);
         break;
     }
@@ -1238,7 +1269,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionImpact() {
         PawnPlr_PlayImpactSound();
         PawnPlr_Sfx_Hit();
         PawnPlr_UpdateHealth();
-        if (VL(m_initVars, 0x7e0) == VL(m_initVars, 0x7f8)) {
+        if ((unsigned long)VL(m_initVars, 0x7e0) == (unsigned long)VL(m_initVars, 0x7f8)) {
             if (OBJ_IsRender_C((OBJ*)VP(m_initVars, 0x7e0))) {
                 PawnPlr_WeaponSwitchHand(0);
             }
@@ -1261,8 +1292,22 @@ long RS2_Pawn_Player_libs::PawnPlr_ParadeSlashAuthorised() {
     return r;
 }
 
+class PawnPlr_VcallDummy : public SCR2CPP_BaseModel {
+public:
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9(long a);
+};
+
 // PawnPlr_ActionParried__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 79.2% switch/branch structure of the camera and rumble cases
+// NONMATCHING: 99.0% saved register for the shake value (r30 in the original)
 void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
     SCR2CPP_Context ctx(m_scr);
     if (VL(m_initVars, 0xbc) == 1) {
@@ -1271,33 +1316,56 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
         ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_Parry(6);
     }
     PawnPlr_PlayAnimParadeHit();
-    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c));
     switch (VL(m_initVars, 0xb4)) {
     case 2: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 0 : (k == 4) ? 3 : (k == 8) ? 2 : 1;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 0; break;
+        case 4: s = 3; break;
+        case 8: s = 2; break;
+        default: s = 1; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(0.25f, 0.1f);
         break;
     }
     case 3: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 4 : (k == 4) ? 7 : (k == 8) ? 6 : 5;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 4; break;
+        case 4: s = 7; break;
+        case 8: s = 6; break;
+        default: s = 5; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(0.6f, 0.2f);
         break;
     }
     case 4: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 8 : (k == 4) ? 11 : (k == 8) ? 10 : 9;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 8; break;
+        case 4: s = 11; break;
+        case 8: s = 10; break;
+        default: s = 9; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 0.1f, 0.0f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(1.0f, 0.4f);
         break;
     }
     case 5: {
         long k = VL(m_initVars, 0xac);
-        long s = (k == 1) ? 8 : (k == 4) ? 11 : (k == 8) ? 10 : 9;
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera()))->CamFPS_RequestShake(s, 0.8f, 0.0f);
+        long s;
+        switch (k) {
+        case 1: s = 8; break;
+        case 4: s = 11; break;
+        case 8: s = 10; break;
+        default: s = 9; break;
+        }
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera()))->CamFPS_RequestShake(s, 0.8f, 0.0f);
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_LaunchRumble(1.0f, 0.5f);
         break;
     }
@@ -1320,8 +1388,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
         long md = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle(VP(m_initVars, 0x98)), lbl_1_bss_740);
         if (md != 0) {
             void* o = SCR_go_GetNativeObject((SCR*)md);
-            typedef void (*VFn)(void*, long);
-            ((VFn)(*(void**)(*(char**)((char*)o + 4) + 0x40)))(o, 4);
+            ((PawnPlr_VcallDummy*)o)->f9(4);
         }
     }
 }

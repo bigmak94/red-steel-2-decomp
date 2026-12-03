@@ -26,7 +26,7 @@ struct ObjFromPtr : object {
 };
 
 // String blob of the script's data-set names (lbl_1_rodata_86B0), addressed by offset.
-static const char sb[] =
+static const char lbl_1_rodata_86B0[] =
     "\127\151\156\143\150\145\163\164\145\162\102\141\163\151\143\163\104\141\164\141\123\145\164\000\127\151\156\143\150\145\163\164"
     "\145\162\122\145\154\157\141\144\104\141\164\141\123\145\164\000\127\151\156\143\150\145\163\164\145\162\104\151\163\160\145\162"
     "\163\151\157\156\104\141\164\141\123\145\164\000\127\151\156\143\150\145\163\164\145\162\101\162\155\106\157\154\154\157\167\104"
@@ -417,9 +417,9 @@ long RS2_WeaponWinchesterFps_libs::Weapon_IsPlayerWeapon() {
 }
 
 // WeaponGetDataSets__28RS2_WeaponWinchesterFps_libsFv
-// NONMATCHING: 98.5% base+0 offset folds to mr instead of addi r4,r31,0
+// NONMATCHING: 99.0% base+0 offset folds to mr instead of addi r4,r31,0
 void RS2_WeaponWinchesterFps_libs::WeaponGetDataSets() {
-    const char* base = sb;
+    const char* base = lbl_1_rodata_86B0;
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x00));
     *(long*)((char*)m_initVars + 0x238) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x18));
@@ -438,9 +438,9 @@ void RS2_WeaponWinchesterFps_libs::WeaponGetDataSets() {
 // WeaponInit__28RS2_WeaponWinchesterFps_libsFv
 #pragma push
 #pragma opt_propagation off
-// NONMATCHING: 95.2% string base is computed after the context push, not before
+// NONMATCHING: 95.6% string base is computed after the context push, not before
 void RS2_WeaponWinchesterFps_libs::WeaponInit() {
-    const char* base = sb;
+    const char* base = lbl_1_rodata_86B0;
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x140) = vector(0.0f, 0.0f, 0.0f);
     *(long*)((char*)m_initVars + 0x280) = 2;

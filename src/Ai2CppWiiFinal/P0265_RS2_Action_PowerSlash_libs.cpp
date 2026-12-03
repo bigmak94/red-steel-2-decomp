@@ -194,7 +194,6 @@ void RS2_Action_PowerSlash_libs::Action_Reinit() {
     PSP(0xe4)->PawnPlr_Sfx_ComboCharge_SetDisplay(0, 0);
 }
 
-// NONMATCHING: 99.8% register allocation of the m_vars pointer around the -1 check
 // Action_GetNextState__26RS2_Action_PowerSlash_libsFv
 long RS2_Action_PowerSlash_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
@@ -205,9 +204,9 @@ long RS2_Action_PowerSlash_libs::Action_GetNextState() {
     if (PSV(0x10) != 6) {
         PSC(0xe8)->PC_ResetSpamSlash();
         ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject(PSC(0xe8)->PC_GetCamera()))->CamFPS_StopProceduralSlash(0.5f);
-    }
-    if (PSV(0x10) != 3) {
-        PSC(0xe8)->PC_ResetComboCounter();
+        if (PSV(0x10) != 3) {
+            PSC(0xe8)->PC_ResetComboCounter();
+        }
     }
     long old; long nxt;
     if (PSV(0x10) != -1) {

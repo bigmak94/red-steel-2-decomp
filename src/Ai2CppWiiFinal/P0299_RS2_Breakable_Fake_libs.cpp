@@ -24,6 +24,17 @@ void COB_CrossableSet_C(COB* c, long a, long b);
 MDF* OBJ_MDFGet_C(OBJ* o, long a, long b);
 
 extern unsigned long lbl_1_bss_A68[3];
+void OBJ_ControlApplySet_C(OBJ* o, long v);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+long OBJ_IsApply_C(OBJ* o);
+long OBJ_IsRender_C(OBJ* o);
+long MDF_IsApply_C(MDF* m);
+long MDF_IsRender_C(MDF* m);
+void SND_Play_C(SNK* s, long a, OBJ* o, long b);
+long MTH_IntRand_C(long a, long b);
+class RS2_PickUpManager_libs { public: void PickUpManager_SetPickUpDelayed(float f); void PickUpManager_Use(object a, long b, long c, long d, long e, float f, object g, object h, long i); };
+class RS2_StatManager_libs { public: void StatManager_NotifySheriffStarShot(); };
+class RS2_AutoTracking_libs { public: void RS2_AutoTracking_Notify_SheriffStarShot(); };
 
 class RS2_SfxManager_libs {
 public:
@@ -173,7 +184,6 @@ long RS2_Breakable_Fake_libs::BreakableFake_OnUnload(ViD_tt_Stock_&) {
     return 1;
 }
 
-// NONMATCHING: 94.8% signal-length constant folding (lis/subi on 0xE) differs
 // BreakableFake_LastInit__23RS2_Breakable_Fake_libsFR13ViD_tt_Stock_
 static char lbl_1_rodata_9B28[] = "BreakableFake_OnUnload";
 long RS2_Breakable_Fake_libs::BreakableFake_LastInit(ViD_tt_Stock_&) {
@@ -181,7 +191,7 @@ long RS2_Breakable_Fake_libs::BreakableFake_LastInit(ViD_tt_Stock_&) {
     BreakableFake_Init();
     SCR_tt_Signal_ sig;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, lbl_1_rodata_9B28, &RS2_Breakable_Fake_libs::TRIGGER_BreakableFake_OnUnload);
-    long n = 0xE;
+    long n = 0xE0000;
     SCR_CBAdd_C(m_scr, n - 1, &sig);
     return 1;
 }
@@ -191,6 +201,96 @@ void RS2_Breakable_Fake_libs::BreakableFake_PlaySfx() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), *(long*)((char*)m_initVars + 8), object(), ObjMe());
 }
+
+// Actor_TakeDamage__23RS2_Breakable_Fake_libsF15S_DamageContext
+#define BF_IV(o) (*(unsigned long*)((char*)m_initVars + (o)))
+#define BF_PICKUP() ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[2], 0, 0)))
+void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
+    unsigned long* K = lbl_1_bss_A68;
+    SCR2CPP_Context ctx(m_scr);
+    BreakableFake_PlayImpact(c);
+    unsigned long v = *(unsigned long*)m_vars;
+    if ((v & 1) || (v & 4)) {
+        *(unsigned long*)m_vars = v & ~1;
+        if (BF_IV(4) & 1) {
+            MDF_ControlRenderSet_C(OBJ_MDFGet_C(m_obj, 3, 0), 0);
+            MDF_ControlRenderSet_C(OBJ_MDFGet_C(m_obj, 3, 1), 1);
+        }
+        if (BF_IV(4) & 2) {
+            MDF_ControlRenderSet_C(OBJ_MDFGet_C(m_obj, 3, 0), 0);
+        }
+        if (BF_IV(4) & 4) {
+            MDF* m = OBJ_MDFGet_C(m_obj, 0x14, 0);
+            MDF_ControlApplySet_C(m, 0);
+            MDF_IDSet_C(m, 0);
+            COB_SetRaycastSensitive_C(m, 0, 0);
+        }
+        if (BF_IV(4) & 8) {
+            MDF* m = OBJ_MDFGet_C(m_obj, 0x14, 1);
+            MDF_ControlApplySet_C(m, 0);
+            MDF_IDSet_C(m, 0);
+            COB_SetRaycastSensitive_C(m, 0, 0);
+        }
+        if ((BF_IV(4) & 0x20) && (BF_IV(4) & 0x800)) {
+            MDF* m = OBJ_MDFGet_C(m_obj, 0x14, 1);
+            MDF_ControlApplySet_C(m, 1);
+            MDF_IDSet_C(m, 0x17);
+            COB_SetRaycastSensitive_C(m, 1, 1);
+        } else if (BF_IV(4) & 0x800) {
+            MDF* m = OBJ_MDFGet_C(m_obj, 0x14, 1);
+            MDF_ControlApplySet_C(m, 0);
+            MDF_IDSet_C(m, 0x17);
+            COB_SetRaycastSensitive_C(m, 1, 1);
+        } else if (BF_IV(4) & 0x20) {
+            MDF* m = OBJ_MDFGet_C(m_obj, 0x14, 1);
+            MDF_ControlApplySet_C(m, 1);
+            MDF_IDSet_C(m, 0);
+            COB_SetRaycastSensitive_C(m, 0, 0);
+        }
+        if (BF_IV(4) & 0x10000000) {
+            MDF* m = OBJ_MDFGet_C(m_obj, 0x14, 2);
+            MDF_ControlApplySet_C(m, 0);
+            MDF_IDSet_C(m, 0x17);
+            COB_SetRaycastSensitive_C(m, 1, 1);
+        }
+        if (BF_IV(4) & 0x200) {
+            MDF_ControlApplySet_C(OBJ_MDFGet_C(m_obj, 0x13, 0), 0);
+        }
+        if (BF_IV(4) & 0x10) {
+            if (OBJ_MDFGet_C(m_obj, 0x16, 0)) {
+                SND_Play_C((SNK*)OBJ_MDFGet_C(m_obj, 0x16, 0), 0, (OBJ*)SCR_ObjMe_C(), 0);
+            }
+        }
+        v = *(unsigned long*)m_vars;
+        if (!(v & 4)) {
+            *(unsigned long*)m_vars = v & ~4;
+            if (BF_IV(8)) BreakableFake_PlaySfx();
+            float scale = 2.0f;
+            long cnt = 8;
+            long src;
+            if (BF_IV(4) & 0x8000) src = BF_IV(0xC);
+            else src = SCR_ObjMe_C();
+            if (BF_IV(4) & 0x1000) {
+                if (BF_IV(4) & 2) { cnt = 9; scale = 0.04f; }
+                BF_PICKUP()->PickUpManager_SetPickUpDelayed(0.0f);
+                BF_PICKUP()->PickUpManager_Use(ObjMe(), 1, MTH_IntRand_C(6, 8), 1, cnt, scale, ObjFromHandle(src), object(), 1);
+            } else if (BF_IV(4) & 0x2000) {
+                if (BF_IV(4) & 2) { cnt = 9; scale = 0.04f; }
+                BF_PICKUP()->PickUpManager_SetPickUpDelayed(0.0f);
+                BF_PICKUP()->PickUpManager_Use(ObjMe(), 1, MTH_IntRand_C(0x28, 0x32), 1, cnt, scale, ObjFromHandle(src), object(), 1);
+            } else if (BF_IV(4) & 0x4000) {
+                BF_PICKUP()->PickUpManager_SetPickUpDelayed(0.0f);
+                BF_PICKUP()->PickUpManager_Use(ObjMe(), 1, MTH_IntRand_C(0x96, 0xc8), 1, cnt, scale, ObjFromHandle(src), object(), 1);
+            }
+            if (BF_IV(4) & 0x80000) {
+                ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[1], 0, 0)))->StatManager_NotifySheriffStarShot();
+                ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->RS2_AutoTracking_Notify_SheriffStarShot();
+            }
+        }
+    }
+}
+#undef BF_PICKUP
+#undef BF_IV
 
 // Actor_SetGameMatId__23RS2_Breakable_Fake_libsFl
 void RS2_Breakable_Fake_libs::Actor_SetGameMatId(long id) {
@@ -255,6 +355,47 @@ void RS2_Breakable_Fake_libs::Breakable_Fake_Functions_StaticInit() {
     p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x06001962, 0);
 }
 #pragma pop
+
+// Actor_CheckpointExchange__23RS2_Breakable_Fake_libsFPll
+void RS2_Breakable_Fake_libs::Actor_CheckpointExchange(long* data, long mode) {
+    SCR2CPP_Context ctx(m_scr);
+    if (mode != 0) {
+        MDF* m;
+        OBJ_ControlApplySet_C(m_obj, (data[1] & 0x80000000) != 0);
+        OBJ_ControlRenderSet_C(m_obj, (data[1] & 0x40000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 0)) != 0) MDF_ControlApplySet_C(m, (data[1] & 0x20000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 1)) != 0) MDF_ControlApplySet_C(m, (data[1] & 0x10000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 2)) != 0) MDF_ControlApplySet_C(m, (data[1] & 0x08000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 0)) != 0) MDF_ControlApplySet_C(m, (data[1] & 0x04000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 1)) != 0) MDF_ControlApplySet_C(m, (data[1] & 0x02000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 2)) != 0) MDF_ControlApplySet_C(m, (data[1] & 0x01000000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 0)) != 0) MDF_ControlRenderSet_C(m, (data[1] & 0x00800000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 1)) != 0) MDF_ControlRenderSet_C(m, (data[1] & 0x00400000) != 0);
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 2)) != 0) MDF_ControlRenderSet_C(m, (data[1] & 0x00200000) != 0);
+        *(long*)m_vars = data[0];
+        long v = *(long*)m_vars;
+        if (!(v & 1)) {
+            *(long*)m_vars = v + 4;
+            S_DamageContext c;
+            ((Damage_LIB*)this)->Actor_DamageContext_Reset(c);
+            Actor_TakeDamage(c);
+        }
+    } else {
+        MDF* m;
+        if (OBJ_IsApply_C(m_obj)) data[1] |= 0x80000000;
+        if (OBJ_IsRender_C(m_obj)) data[1] |= 0x40000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 0)) != 0 && MDF_IsApply_C(m)) data[1] |= 0x20000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 1)) != 0 && MDF_IsApply_C(m)) data[1] |= 0x10000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x14, 2)) != 0 && MDF_IsApply_C(m)) data[1] |= 0x08000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 0)) != 0 && MDF_IsApply_C(m)) data[1] |= 0x04000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 1)) != 0 && MDF_IsApply_C(m)) data[1] |= 0x02000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 2)) != 0 && MDF_IsApply_C(m)) data[1] |= 0x01000000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 0)) != 0 && MDF_IsRender_C(m)) data[1] |= 0x00800000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 1)) != 0 && MDF_IsRender_C(m)) data[1] |= 0x00400000;
+        if ((m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 3, 2)) != 0 && MDF_IsRender_C(m)) data[1] |= 0x00200000;
+        data[0] = *(long*)m_vars & ~4;
+    }
+}
 
 // Actor_CheckpointPersistancy__23RS2_Breakable_Fake_libsFv
 long RS2_Breakable_Fake_libs::Actor_CheckpointPersistancy() {

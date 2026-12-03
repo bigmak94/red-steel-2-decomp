@@ -1139,7 +1139,6 @@ void RS2_Pawn_Player_libs::PawnPlr_StopPowerSlashChargedFX() {
 }
 
 // PawnPlr_Sfx_KatanaParry__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 94.5% object copy from m_initVars+0x7fc is scheduled earlier than the original; stack slots differ
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_KatanaParry() {
     SCR2CPP_Context ctx(m_scr);
     vector v78 = vector(0.0f, 0.0f, 1.0f);
@@ -1155,9 +1154,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_KatanaParry() {
         color = COLOR_SetRGBA_C(0xff, 0x80, 0x80, 0xff);
         alpha += 0.2f;
     }
-    object o1 = *(object*)&PIV_L(0x7fc);
     object o0;
-    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x20003, o0, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), v78, 1, 1.0f, alpha, color);
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x20003, o0, -1, *(object*)&PIV_L(0x7fc), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), v78, 1, 1.0f, alpha, color);
 }
 
 // PawnPlr_Sfx_CounteredBigHit__20RS2_Pawn_Player_libsFv
@@ -1370,7 +1368,7 @@ void RS2_Pawn_Player_libs::PawnPlr_TrailInitActivity() {
 }
 
 // PawnPlr_DisplayPowerChargeFX__20RS2_Pawn_Player_libsFll
-// NONMATCHING: 98.0% original reuses one load of m_initVars+0x7fc for the check and the object copy
+// NONMATCHING: 98.8% register/stack layout of the launch arguments
 void RS2_Pawn_Player_libs::PawnPlr_DisplayPowerChargeFX(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (lbl_1_bss_6D8 != 0) {
@@ -1385,9 +1383,8 @@ void RS2_Pawn_Player_libs::PawnPlr_DisplayPowerChargeFX(long a, long b) {
     if (a == 0) goto L_D80;
     if (PIV_L(0x7fc) == 0) goto L_D80;
     {
-        object o1 = *(object*)&PIV_L(0x7fc);
         object o2;
-        PIV_L(0x5a0) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40008, o2, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+        PIV_L(0x5a0) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40008, o2, -1, *(object*)&PIV_L(0x7fc), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
     }
     goto END;
 L_D80:
@@ -1573,7 +1570,6 @@ void RS2_Pawn_Player_libs::PawnPlr_TrailGeneratorSetActivity(long a) {
 
 
 // PawnPlr_AddDashFX__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 98.9% register allocation
 void RS2_Pawn_Player_libs::PawnPlr_AddDashFX() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* owner;
@@ -1846,7 +1842,6 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_HitGround() {
 }
 
 // PawnPlr_Sfx_ComboCharge_SetDisplay__20RS2_Pawn_Player_libsFll
-// NONMATCHING: 96.3% vector temporaries copy schedule (ctor then copy in original) and register allocation
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_ComboCharge_SetDisplay(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (a != 0) {
@@ -1856,9 +1851,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_ComboCharge_SetDisplay(long a, long b) {
         } else {
             color = COLOR_SetRGBA_C(0x80, 0xc0, 0xff, 0xff);
         }
-        object o1 = *(object*)&PIV_L(0x7fc);
         object o0;
-        PIV_L(0x8a4) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40004, o0, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, color);
+        PIV_L(0x8a4) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40004, o0, -1, *(object*)&PIV_L(0x7fc), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, color);
         PawnPlr_PlaySoundFromBank((MDF*)PIV_P(0x8c4), 0x36);
     } else {
         if (PIV_L(0x8a4) != -1) {

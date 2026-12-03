@@ -17,6 +17,7 @@ void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void MTH_VecCrossProduct_C(MTH_tt_Vector3* r, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_FloatCos_C(float f);
 float MTH_FloatACos_C(float f);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
 
 class RS2_Pawn_Player_libs {
 public:
@@ -29,7 +30,7 @@ class RS2_PlayerController_libs {
 public:
     long PC_bStillInParry();
     long PC_GetSlashAbility();
-    void* PC_GetPawnMovement(void* a);
+    vector PC_GetPawnMovement();
 };
 
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
@@ -69,7 +70,7 @@ public:
     virtual long Enemy_IsMyTargetUseSword();
     virtual long Enemy_IsMyTargetHasSlashAbility();
     virtual long Enemy_IsMyTargetCantTouchMe();
-    virtual long Enemy_GetMyTargetMove();
+    virtual vector Enemy_GetMyTargetMove();
     virtual float Enemy_GetMyTargetMoveSpeed();
     virtual float Enemy_GetWaitDistTargetWhenWaiting();
     virtual float Enemy_GetWaitDistTargetWhenAttacking();
@@ -531,4 +532,71 @@ long RS2_Enemy_libs::Enemy_IsMyTargetHasSlashAbility() {
         return 1;
     }
     return 0;
+}
+
+// Enemy_GetMyTargetMove__14RS2_Enemy_libsFv
+vector RS2_Enemy_libs::Enemy_GetMyTargetMove() {
+    SCR2CPP_Context ctx(m_scr);
+    SCR* s = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
+    SCR* c = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(s))->PawnPlr_GetController();
+    return ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(c))->PC_GetPawnMovement();
+}
+
+// Enemy_GetMyTargetMoveSpeed__14RS2_Enemy_libsFv
+float RS2_Enemy_libs::Enemy_GetMyTargetMoveSpeed() {
+    SCR2CPP_Context ctx(m_scr);
+    vector v = RS2_Enemy_libs::Enemy_GetMyTargetMove();
+    float f = MTH_VecNorm_C((MTH_tt_Vector3*)&v);
+    return f;
+}
+
+inline vector SightOfEnemy(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CrossOfEnemy(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&r, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); return r; }
+
+// Enemy_IsMyTargetOnMyRight__14RS2_Enemy_libsFv
+// NONMATCHING: 99.5% stack slot order of the vector locals differs
+long RS2_Enemy_libs::Enemy_IsMyTargetOnMyRight() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x78), 0x598) == 0) {
+        return 0;
+    }
+    vector mySight;
+    mySight = SightOfEnemy(m_obj);
+    vector me = PosOfEnemy(m_obj);
+    vector tg = PosOfEnemy(FLD(OBJ*, FLD(void*, this, 0x78), 0x598));
+    vector d = tg - me;
+    vector e;
+    e = d;
+    e.z = 0.0f;
+    vector c = CrossOfEnemy(mySight, e);
+    return (c.z < 0.0f);
+}
+
+// Enemy_CanPlayBuff__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_CanPlayBuff() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (FLD(long, FLD(void*, this, 0x78), 0x20)) {
+    case 2: case 3: case 5: case 6: case 8: case 10: case 13: case 17: case 18: case 19:
+    case 23: case 26: case 27: case 33: case 38: case 39: case 40:
+        return 0;
+    case 0: case 1: case 4: case 7: case 9: case 11: case 12: case 14: case 15: case 16:
+    case 20: case 21: case 22: case 24: case 25: case 28: case 29: case 30: case 31: case 32:
+    case 34: case 35: case 36: case 37:
+    default:
+        return 1;
+    }
+}
+
+// Enemy_CanBeLifted__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_CanBeLifted() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (FLD(long, FLD(void*, this, 0x78), 0x20)) {
+    case 2: case 4: case 6: case 10: case 13: case 17: case 18: case 19: case 32: case 35: case 45:
+        return 0;
+    case 0: case 1: case 3: case 5: case 7: case 8: case 9: case 11: case 12: case 14: case 15: case 16:
+    case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30:
+    case 31: case 33: case 34: case 36: case 37: case 38: case 39: case 40: case 41: case 42: case 43: case 44:
+    default:
+        return FLD(long, FLD(void*, this, 0x7c), 0x2d98);
+    }
 }

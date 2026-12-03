@@ -33,10 +33,7 @@ public:
     void Breakable_GotoFinalChange();
 };
 
-struct S_Message {
-    SCR_tt_StringID_ id;
-    long arg;
-};
+struct S_Message { long a, b, c; };   // 12 bytes, passed by pointer (same layout as id + arg)
 
 struct BD_ActionEntry {
     long action;
@@ -86,7 +83,7 @@ public:
     static long TRIGGER_BigDestroyable_FirstInit(void*, ViD_tt_Stock_&);
 };
 
-// NONMATCHING: 86% stack frame and register allocation of the two loops differ (extra 0x10 frame in original)
+// NONMATCHING: 88.7% stack frame and register allocation of the two loops differ (extra 0x10 frame in original)
 void RS2_BigDestroyablePrefab_libs::BigDestroyable_Destroy() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x3f4) == 0) {
@@ -106,10 +103,10 @@ void RS2_BigDestroyablePrefab_libs::BigDestroyable_Destroy() {
             SCR_tt_StringID_* sid = (SCR_tt_StringID_*)((char*)m_initVars + 0x384 + off);
             if (SCR_StringIDIsValid_C(*sid)) {
                 unsigned long a = sid->id;
-                m.id.id2 = sid->id2;
-                m.id.id = a;
-                m.arg = *(long*)((char*)m_initVars + 0x38c + off);
-                MSGLIB_SendMessage(m);
+                m.b = sid->id2;
+                m.a = a;
+                m.c = *(long*)((char*)m_initVars + 0x38c + off);
+                ((Message_LIB*)this)->MSGLIB_SendMessage(m);
             }
             off += 0xc;
         }

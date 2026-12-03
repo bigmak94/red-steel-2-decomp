@@ -282,7 +282,7 @@ void STR_InsText_W_C(long a, long b, unsigned short* t);
 
 static const unsigned short cam_sw[32] = { 0x0056, 0x0069, 0x0074, 0x0065, 0x0073, 0x0073, 0x0065, 0x005f, 0x0041, 0x006e, 0x0067, 0x005f, 0x003a, 0x005f, 0x0000, 0x0000, 0x005f, 0x005f, 0x005f, 0x0000, 0x0041, 0x006e, 0x0067, 0x006c, 0x0065, 0x0073, 0x005f, 0x003a, 0x005f, 0x0000, 0x0000, 0x0000 };
 
-// NONMATCHING: 87% register allocation and frame layout differ (debug STR block and tilt/brake branches not fully matched)
+// NONMATCHING: 87.7% register allocation and frame layout differ (debug STR block and tilt/brake branches not fully matched)
 void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(CFV_P(SCR*, 0x620)))->PC_GetFixedCamera() != 0) {
@@ -309,12 +309,10 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     float f22 = vmin.x;
     float f23 = -1.0f;
     float f24;
-    if (f21 > f22) {
-        if (f21 < vmax.x) {
-            f23 = CamFPS_Config_GetPanPower((f21 - f22) / (vmax.x - f22));
-        } else {
-            f23 = 1.0f;
-        }
+    if (f21 > f22 && f21 < vmax.x) {
+        f23 = CamFPS_Config_GetPanPower((f21 - f22) / (vmax.x - f22));
+    } else if (f21 > f22) {
+        f23 = 1.0f;
     }
     float f31 = 0.0f;
     f21 = CamFPS_Config_GetPanMinSpeed();

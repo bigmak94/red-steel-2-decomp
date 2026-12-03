@@ -1419,7 +1419,6 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_CanUpdateHeadLookAt() {
 }
 
 // Enemy_IsTutoSpoilerAllowed__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 98.8% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_IsTutoSpoilerAllowed() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
@@ -1441,10 +1440,10 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsTutoSpoilerAllowed() {
             if (c == 0) {
                 b = 0;
             }
-            if (b == 0) {
-                if (s != 3) {
-                    a = 0;
-                }
+        }
+        if (b == 0) {
+            if (s != 3) {
+                a = 0;
             }
         }
         if (a != 0) {

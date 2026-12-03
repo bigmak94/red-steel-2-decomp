@@ -1171,7 +1171,7 @@ END:
 }
 
 // ---- SpecialPowerDetection ----
-// NONMATCHING: NONMATCHING: 91% float register order and stack frame size (0x210 vs 0x200)
+// NONMATCHING: NONMATCHING: 94% float register order and stack frame size (0x210 vs 0x200)
 void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 m1 = InputManager_GetWiiMotionPlusOrientation(0);
@@ -1215,13 +1215,20 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
         vector powerPos = IWM()->Wiimote_GetPowerPos(6);
         vector sum = slashPos + powerPos;
         slashPos = vector(sum.x * 0.5f, sum.y * 0.5f, sum.z * 0.5f);
-        if (r30 == -1) return;
-        if (r30 == 1) {
+        switch (r30) {
+        case -1:
+            return;
+        case 1:
             if (slashPos.x > IVF(0x248)) return;
-        } else if (r30 == -2) {
+            break;
+        case -2:
             if (slashPos.x < IVF(0x23c) || f30 > 0.8f) return;
-        } else if (r30 == 2) {
+            break;
+        case 2:
             if (slashPos.x > IVF(0x240) || f30 > 0.8f) return;
+            break;
+        default:
+            break;
         }
         IVV(0x4c0) = startP;
         IVV(0x4cc) = endP;
@@ -1260,10 +1267,10 @@ L680:
 }
 
 // ---- SlashDetection ----
-// NONMATCHING: NONMATCHING: 94% this-register choice and switch layout; reads an uninitialised stack float
+// NONMATCHING: NONMATCHING: 95% this-register choice (r28 vs r29) and slot layout; reads an uninitialised stack float
 void RS2_InputManager_libs::InputManager_SlashDetection() {
     SCR2CPP_Context ctx(m_scr);
-    float uninit98 = 0.0f;
+    float uninit98;
     MTH_tt_Matrix44 m1 = InputManager_GetWiiMotionPlusOrientation(0);
     OBJ_RotationSetM44_C(m_obj, &m1);
     vector b9c;
@@ -1278,7 +1285,7 @@ void RS2_InputManager_libs::InputManager_SlashDetection() {
     if (!(fMax > 1.5f)) goto L804;
     if (fDot < IVF(0x208)) goto L814;
 L804:
-    if (IVL(0x214) == 0) return;
+    if (IVL(0x214) == 0) goto END;
 L814:
     if (IVL(0x214) != 0) goto L980;
     {
@@ -1307,6 +1314,7 @@ L814:
         IVV(0x4cc) = endA;
     }
 L980:
+    {
     IVL(0x214) = 1;
     if (fDot < IVF(0x210) && fDot > 0.3f) {
         IVF(0x210) = fDot;
@@ -1424,4 +1432,6 @@ L980:
     }
     if (IVL(0x4e0) > 8) IWM()->Wiimote_SynchroAlgoEnable(1);
     IWM()->Wiimote_RequestPointerInvalidity(IVF(0x498));
+    }
+END: ;
 }

@@ -510,9 +510,12 @@ long RS2_DoorDevice_libs::DoorDevice_GetStateAfterIngredientReset() {
 }
 
 // GotoState__19RS2_DoorDevice_libsFll
+inline vector DDBankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector DDSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector DDPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 #define DD_TRIGGER_LOOP(S)     for (long cnt = 0, toff = 0, soff = 0; cnt < 3; cnt++, toff += 0xe0, soff += 4) {         if (*(long*)((char*)m_initVars + 0x31c + soff) == (S)) {             if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x7c + toff))) {                 SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x7c + toff));             }         }     }
 #define DD_MSG_LOOP(S)     for (long cnt = 0, moff = 0, soff = 0; cnt < 2; cnt++, moff += 0xc, soff += 4) {         if (*(long*)((char*)m_initVars + 0x31c + soff) == (S)) {             if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x328 + moff))) {                 ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x328 + moff));             }         }     }
-// NONMATCHING: 87% vector temporaries of the Sfx calls and the trigger/message loop register allocation differ
+// NONMATCHING: 94.9% stack frame (0x1a0 vs 0x160) and trigger/message loop register allocation differ
 void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
     SCR2CPP_Context ctx(m_scr);
     if (DDVL(0x54) == 0) {
@@ -537,11 +540,11 @@ void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
             goto L44;
         }
     L28:
-        if (DDIL(0x374) != 0 || DDIL(0x34c) != 0 || force != 0) {
-            MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)DDVP(0x4), 0, 0), 0);
-        } else {
+        if (!(DDIL(0x374) != 0 || DDIL(0x34c) != 0 || force != 0)) {
         L44:
             ((DD_NativeCrossDoor*)NATIVE_MDF(DDVP(0x4), 0, 0))->CrossDoor_SetLocked(1);
+        } else {
+            MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)DDVP(0x4), 0, 0), 0);
         }
     }
     switch (DDVL(0x24)) {
@@ -581,16 +584,7 @@ void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNotNearDoorDevice(ObjMe());
         {
             vector v0 = vector(0.0f, 0.0f, 0.0f);
-            vector vb;
-            OBJ_BankingGet_C((OBJ*)DDVP(0x28), &vb);
-            vector c4 = vb;
-            vector vs;
-            OBJ_SightGet_C((OBJ*)DDVP(0x28), &vs);
-            vector cdc = vs;
-            vector vp;
-            OBJ_PosGet_C((OBJ*)DDVP(0x28), &vp);
-            vector cf4 = vp;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), cf4, cdc, c4, v0, 0, 1.0f, 1.0f, 0);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), DDPosOf((OBJ*)DDVP(0x28)), DDSightOf((OBJ*)DDVP(0x28)), DDBankOf((OBJ*)DDVP(0x28)), v0, 0, 1.0f, 1.0f, 0);
         }
         *(float*)((char*)m_vars + 0x2c) = 4.0f;
         break;
@@ -633,7 +627,7 @@ void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
 }
 
 // GotoStateWithoutTriggers__19RS2_DoorDevice_libsFll
-// NONMATCHING: 82% vector temporaries of the Sfx calls and the message-table copies get different stack slots
+// NONMATCHING: 93.3% stack frame (0x170 vs 0x130) and trigger/message loop register allocation differ
 void RS2_DoorDevice_libs::DoorDevice_GotoStateWithoutTriggers(long st, long force) {
     SCR2CPP_Context ctx(m_scr);
     if (DDVL(0x54) == 0) {
@@ -658,11 +652,11 @@ void RS2_DoorDevice_libs::DoorDevice_GotoStateWithoutTriggers(long st, long forc
             goto L44;
         }
     L28:
-        if (DDIL(0x374) != 0 || DDIL(0x34c) != 0 || force != 0) {
-            MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)DDVP(0x4), 0, 0), 0);
-        } else {
+        if (!(DDIL(0x374) != 0 || DDIL(0x34c) != 0 || force != 0)) {
         L44:
             ((DD_NativeCrossDoor*)NATIVE_MDF(DDVP(0x4), 0, 0))->CrossDoor_SetLocked(1);
+        } else {
+            MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)DDVP(0x4), 0, 0), 0);
         }
     }
     switch (DDVL(0x24)) {
@@ -694,16 +688,7 @@ void RS2_DoorDevice_libs::DoorDevice_GotoStateWithoutTriggers(long st, long forc
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNotNearDoorDevice(ObjMe());
         {
             vector v0 = vector(0.0f, 0.0f, 0.0f);
-            vector vb;
-            OBJ_BankingGet_C((OBJ*)DDVP(0x28), &vb);
-            vector c4 = vb;
-            vector vs;
-            OBJ_SightGet_C((OBJ*)DDVP(0x28), &vs);
-            vector cdc = vs;
-            vector vp;
-            OBJ_PosGet_C((OBJ*)DDVP(0x28), &vp);
-            vector cf4 = vp;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), cf4, cdc, c4, v0, 0, 1.0f, 1.0f, 0);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), DDPosOf((OBJ*)DDVP(0x28)), DDSightOf((OBJ*)DDVP(0x28)), DDBankOf((OBJ*)DDVP(0x28)), v0, 0, 1.0f, 1.0f, 0);
         }
         *(float*)((char*)m_vars + 0x2c) = 4.0f;
         break;
@@ -845,7 +830,7 @@ long RS2_DoorDevice_libs::DoorDevice_IsPlayerLookingAtMe() {
 }
 
 // CheckPlayerPresence__19RS2_DoorDevice_libsFv
-// NONMATCHING: 98.1% register choice (lwz r0 vs r3) and one branch
+// NONMATCHING: 99.9% register choice (lwz r0 vs r3) for the first DDVL(0x3c) load
 void RS2_DoorDevice_libs::DoorDevice_CheckPlayerPresence() {
     SCR2CPP_Context ctx(m_scr);
     DDVL(0x4c) = DDVL(0x50);
@@ -873,10 +858,11 @@ CPP_RET:
         DDVL(0x50) = 1;
         if (DDVL(0x4c) == 0) {
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNearDoorDevice(ObjMe());
+            return;
         }
     } else {
         DDVL(0x50) = 0;
-        if (DDVL(0x4c) == 0) {
+        if (DDVL(0x4c) != 0) {
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNotNearDoorDevice(ObjMe());
         }
     }
@@ -1021,30 +1007,32 @@ void RS2_DoorDevice_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
 }
 
 // MSGLIB_RegisterMe__19RS2_DoorDevice_libsFv
-// NONMATCHING: 92% loop variable register allocation differs (same size)
 void RS2_DoorDevice_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[8];
-    long count = 0;
+    OBJ* o;
     SCR2CPP_Context ctx(m_scr);
     if (DDIL(0x34c) == 0 && DDVL(0x30) == 0 && DDIL(0x374) == 0) {
         return;
     }
-    for (long i = 0; i < 8; i++) {
-        if (((Message_LIB*)this)->MSGLIB_IsValidID(((DD_MsgEnt*)((char*)m_initVars + 0x37c))[i].id)) {
+    long i;
+    long count = 0;
+    for (i = 0; i < 8; i++) {
+        SCR_tt_StringID_ tmp = ((DD_MsgEnt*)((char*)m_initVars + 0x37c))[i].id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
             ids[count].id = ((DD_MsgEnt*)((char*)m_initVars + 0x37c))[i].id.id;
             ids[count].id2 = ((DD_MsgEnt*)((char*)m_initVars + 0x37c))[i].id.id2;
             count++;
         }
     }
     if (count != 0) {
-        OBJ* o = m_obj;
-        OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
+        o = m_obj;
+        OBJ_ListSet_C(o, (long)OBJ_ListGet_C(o) | 0x4000);
         ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, count);
     }
 }
 
 // MSGLIB_FlagMessageNotFound__19RS2_DoorDevice_libsF16SCR_tt_StringID_
-// NONMATCHING: 95% loop register allocation (i/off/one) and and-not form differ
+// NONMATCHING: 99.1% loop register allocation (off/i/one) differs
 void RS2_DoorDevice_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
@@ -1052,8 +1040,7 @@ void RS2_DoorDevice_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     long one = 1;
     for (; i < 8; i++, off += 0xc) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x380 + off))) {
-            long bit = one << (i + 8);
-            DDIL(0x3dc) = DDIL(0x3dc) & ~bit;
+            DDIL(0x3dc) &= (unsigned long)~(one << (i + 8));
         }
     }
 }

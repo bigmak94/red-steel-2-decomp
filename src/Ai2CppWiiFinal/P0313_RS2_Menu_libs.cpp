@@ -509,7 +509,6 @@ void RS2_Menu_libs::Menu_CustomSensitivity_InitSlidersAndTexts() {
 }
 
 // Menu_CustomSensitivity_InitLastMarkers
-// NONMATCHING: 95.2% MGM_SetIntProperty arg: cntlzw bool value scheduled into r3/r5 differently (register scheduling of the id constant)
 void RS2_Menu_libs::Menu_CustomSensitivity_InitLastMarkers() {
     SCR2CPP_Context ctx(m_scr);
     MGM_SetIntProperty_C(0x210E5ED9, 0x4d, 0, ((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_CustomSettings_GetSensibilityFactor(), 0);
@@ -517,12 +516,12 @@ void RS2_Menu_libs::Menu_CustomSensitivity_InitLastMarkers() {
     MGM_SetIntProperty_C(0x6CC6FFD2, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetWMPPanPowerX(), 0);
     MGM_SetIntProperty_C(0x71C3CF6A, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetPanSpeedFactor(), 0);
     MGM_SetIntProperty_C(0xBA9F1CCF, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetMaxSpeedFactor(), 0);
-    MGM_SetIntProperty_C(0x3C0B6E61, 0x4d, 0, (((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_CustomSettings_GetWMPMove() == 0) ? 1 : 0, 0);
+    long wmp = ((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_CustomSettings_GetWMPMove();
+    MGM_SetIntProperty_C(0x3C0B6E61, 0x4d, 0, (wmp == 0) ? 1 : 0, 0);
     MGM_SetIntProperty_C(0xF757BDC4, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetWMPPanPowerX(), 0);
 }
 
 // Menu_CustomSensitivity_InitDefaultMarkers
-// NONMATCHING: 95.2% MGM_SetIntProperty arg: cntlzw bool value scheduled into r3/r5 differently (register scheduling of the id constant)
 void RS2_Menu_libs::Menu_CustomSensitivity_InitDefaultMarkers() {
     SCR2CPP_Context ctx(m_scr);
     MGM_SetIntProperty_C(0x210E5ED9, 0x4d, 0, ((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_CustomSettings_GetDefaultSensibilityFactor(), 0);
@@ -530,7 +529,8 @@ void RS2_Menu_libs::Menu_CustomSensitivity_InitDefaultMarkers() {
     MGM_SetIntProperty_C(0x6CC6FFD2, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetDefaultWMPPanPowerX(), 0);
     MGM_SetIntProperty_C(0x71C3CF6A, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetDefaultPanSpeedFactor(), 0);
     MGM_SetIntProperty_C(0xBA9F1CCF, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetDefaultMaxSpeedFactor(), 0);
-    MGM_SetIntProperty_C(0x3C0B6E61, 0x4d, 0, !((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_CustomSettings_GetDefaultWMPMove(), 0);
+    long wmp = ((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_CustomSettings_GetDefaultWMPMove();
+    MGM_SetIntProperty_C(0x3C0B6E61, 0x4d, 0, !wmp, 0);
     MGM_SetIntProperty_C(0xF757BDC4, 0x4d, 0, ((RS2_Cam_FPS_libs*)NOBJ(0x13e74))->CamFPS_CustomSensibility_GetDefaultWMPPanPowerX(), 0);
 }
 

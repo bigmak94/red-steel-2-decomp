@@ -1302,7 +1302,7 @@ void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3*
 float MTH_FloatRand_C(float a, float b);
 
 // ---- definitions (address order) ----
-void // NONMATCHING: 89.5% early-exit block layout differs
+void
 RS2_EnemyNinjaHeavy_libs::Enemy_UpdateStaffUpState() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0xB1D0) = 0;
@@ -1311,12 +1311,14 @@ RS2_EnemyNinjaHeavy_libs::Enemy_UpdateStaffUpState() {
     if ((unsigned long)(a - 0x51) <= 2) goto A;
     if ((unsigned long)(a - 5) <= 1) goto A;
     if (a == 7) goto B;
-    return;
+    goto DEF;
 A:
     *(long*)((char*)m_initVars + 0xB1D0) = 1;
     return;
 B:
     *(long*)((char*)m_initVars + 0xB1D4) = 1;
+    return;
+DEF:
     return;
 }
 long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimEntry(long idx) {
@@ -1416,19 +1418,17 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtectBroken() {
     }
     return 0x157;
 }
-long // NONMATCHING: 91.5% random branch layout
+long
 RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimImpactFromType(long t) {
     SCR2CPP_Context ctx(m_scr);
     long rv;
     ((RS2_Pawn_Player_libs*)::SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController();
     if (*(long*)((char*)m_initVars + 0xB1D0)) {
-        if (*(long*)((char*)m_initVars + 0x2e7c) >= MTH_IntRand_C(3, 5)) goto IMRND;
-        rv = 0x55;
-        goto IMEND;
-IMRND:
-        rv = MTH_IntRand_C(0, 3) + 0x51;
-IMEND:
-        return rv;
+        if (*(long*)((char*)m_initVars + 0x2e7c) < MTH_IntRand_C(3, 5)) {
+            rv = MTH_IntRand_C(0, 3) + 0x51;
+            return rv;
+        }
+        return 0x55;
     }
     switch (t) {
     case 0x1d: return 0x42;

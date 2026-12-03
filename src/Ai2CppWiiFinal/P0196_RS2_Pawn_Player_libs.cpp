@@ -1396,7 +1396,7 @@ vector RS2_Pawn_Player_libs::PawnPlr_DodgeMove() {
     return ret;
 }
 
-// NONMATCHING: 95% return-slot (NRVO) and cached initVars register differ
+// NONMATCHING: 99.0% stack slot order of the vector temporaries differs
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
     SCR2CPP_Context ctx(m_scr);
     PawnPlr_ApplyDashDamages((MDF*)IVP(0x490));
@@ -1627,7 +1627,7 @@ void RS2_Pawn_Player_libs::PawnPlr_TrainMoveCompute(vector v) {
     }
 }
 
-// NONMATCHING: 95% local layout and some branch ordering differ
+// NONMATCHING: 95.9% local layout (vector temps) and a few extra branch/copy blocks differ
 void RS2_Pawn_Player_libs::PawnPlr_Move() {
     SCR2CPP_Context ctx(m_scr);
     vector mv;

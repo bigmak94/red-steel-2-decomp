@@ -2046,7 +2046,7 @@ void RS2_Pawn_Player_libs::PawnPlr_WaitWithKatanaUpdateDuringPowerSlash() {
         }
     }
 }
-// NONMATCHING: 94.0% float clamp/threshold codegen differs
+// NONMATCHING: 96.0% float clamp/threshold codegen differs (lis r29 0.0 hoist, fmadd of the -0.5 term)
 // PawnPlr_ParryWithKatanaUpdate__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
     SCR2CPP_Context ctx(m_scr);

@@ -79,7 +79,7 @@ void SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&));
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
 // Statics written by the StaticInit functions (labels named as in the original).
-static const char sb77E0[0x346] =
+static const char lbl_1_rodata_77E0[0x346] =
     "[SAVE] End Error \012\000\000\000\000\000\000[SAVE] Continue Without Saving\012\000[SAVE] Return"
     " to Wii Menu\012\000\000[SAVE] Continue Without Save/Load\012\000\000[SAVE] Delete !\012\000\000"
     "\000\000\000 \000U\000n\000d\000e\000f\000i\000n\000e\000d\000 \000E\000r\000r\000o\000r\000\000"
@@ -117,7 +117,6 @@ long RS2_SaveManager_libs::SaveManager_Public_Init(SCR*) {
     return 0;
 }
 
-// NONMATCHING: 99.2% register/add order of the indexed load (add+lwz vs addis+lwzx)
 long RS2_SaveManager_libs::SaveManager_GetSlotsCount() {
     SCR2CPP_Context ctx(m_scr);
     long off;
@@ -125,8 +124,7 @@ long RS2_SaveManager_libs::SaveManager_GetSlotsCount() {
     long i;
     n = 0;
     for (i = 0, off = 0; i < 3; i++, off += 0x2c) {
-        char* b = (char*)SCR_go_GetUniverseInit() + 0x13874;
-        if (*(long*)(b + off) != 0) {
+        char* b = (char*)SCR_go_GetUniverseInit(); if (*(long*)(b + off + 0x13874) != 0) {
             n++;
         }
     }
@@ -161,12 +159,11 @@ long RS2_SaveManager_libs::SaveManager_Functions_Init(SCR*) {
     return 0;
 }
 
-// NONMATCHING: 88% indexed-load form (target keeps the slot index in a register, lwzx)
 long RS2_SaveManager_libs::SaveManager_GetSlotAvatar(long i) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)i <= 2) {
-        if (UNIVL(0x13874 + i * 0x2c) != 0) {
-            long av = UNIVL(0x1387c + i * 0x2c);
+        if (((long*)SCR_go_GetUniverseInit())[i * 11 + 0x4e1d] != 0) {
+            long av = ((long*)SCR_go_GetUniverseInit())[i * 11 + 0x4e1f];
             return av;
         }
     }
@@ -186,12 +183,10 @@ long RS2_SaveManager_libs::SaveManager_GetSlotSelected() {
     return r;
 }
 
-// NONMATCHING: 92.5% mulli/addis order of the indexed load (slot index kept in a register)
 long RS2_SaveManager_libs::SaveManager_SlotIsEmpty(long i) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)i <= 2) {
-        char* b = (char*)SCR_go_GetUniverseInit() + 0x13874;
-        long r = *(long*)(b + i * 0x2c) == 0;
+        long r = ((long*)SCR_go_GetUniverseInit())[i * 11 + 0x4e1d] == 0;
         return r;
     }
     return 0;
@@ -299,7 +294,7 @@ long RS2_SaveManager_libs::SAV_FirstInit(ViD_tt_Stock_&) {
     return 0;
 }
 
-// NONMATCHING: 97% register choice for the stored value (r29 vs r31)
+// NONMATCHING: 97.4% register choice for the stored value (li 1 hoisted before the load)
 void RS2_SaveManager_libs::SaveManager_Save(long slot) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
@@ -346,7 +341,7 @@ void RS2_SaveManager_libs::SaveManager_Load() {
 }
 
 void RS2_SaveManager_libs::ShowSaveErrors() {
-    const char* base = sb77E0;
+    const char* base = lbl_1_rodata_77E0;
     SCR2CPP_Context ctx(m_scr);
     *(unsigned short**)m_vars = (unsigned short*)(base + 0x8c);
     switch (IV(0x1c)) {
@@ -394,9 +389,9 @@ void RS2_SaveManager_libs::ShowSaveErrors() {
     DBG_TraceEOL_C(m_scr, 0);
 }
 
-// NONMATCHING: 98.8% this/base register swap (r30/r31)
+// NONMATCHING: 99.0% this/base register swap (r30/r31)
 void RS2_SaveManager_libs::SaveManager_ReadUserInputfterError(long choice) {
-    const char* base = sb77E0;
+    const char* base = lbl_1_rodata_77E0;
     SCR2CPP_Context ctx(m_scr);
     long st = IV(0x1c);
     if ((unsigned long)(st - 6) <= 1) goto L960;
@@ -441,16 +436,16 @@ END:
     ;
 }
 
-// NONMATCHING: 94% frame layout of text temporaries and this/slot register swap
+// NONMATCHING: 96% frame layout of text temporaries and this/slot register swap
 unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* res;
     unsigned short* wstr;
     long lv = slot;
     SCR_wstring2widechar_C((long*)((char*)m_initVars + 0x34), SCR_string2wstring_C((char*)""), 1);
-    long off = slot * 0x2c;
-    if (UNIVL(0x13874 + off) != 0) {
-        switch (UNIVL(0x13884 + off)) {
+    long k11 = slot * 11;
+    if (((long*)SCR_go_GetUniverseInit())[k11 + 19997] != 0) {
+        switch (((long*)SCR_go_GetUniverseInit())[k11 + 20001]) {
         case 0:
             lv = 0x63;
             break;
@@ -490,7 +485,7 @@ unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
         }
         SCR_wcsappend_ws_C((long*)((char*)m_initVars + 0x34), 0x3c, wstr);
         SCR_wcsappend_ws_C((long*)((char*)m_initVars + 0x34), 0x3c, SCR_string2wstring_C((char*)", "));
-        switch (UNIVL(0x13880 + off)) {
+        switch (((long*)SCR_go_GetUniverseInit())[k11 + 20000]) {
         case 1:
             lv = 3;
             break;

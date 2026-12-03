@@ -87,7 +87,7 @@ public:
     virtual void Vcall41(vector a, vector b);
 };
 
-// NONMATCHING: 96.4% float guard layout (else-part fall-through) and register allocation of loop/vector locals
+// NONMATCHING: 98.2% vector temporary stack slot order and register allocation of loop/vector locals
 long RS2_SwingerShaker_libs::SwingerShaker_Explode(ViD_tt_Stock_& stk) {
     {
     SCR2CPP_Context ctx(m_scr);
@@ -113,15 +113,15 @@ long RS2_SwingerShaker_libs::SwingerShaker_Explode(ViD_tt_Stock_& stk) {
             float f18 = *(float*)((char*)&stk + 0x18);
             float f27;
             if (dist <= f18) {
+                float f14 = *(float*)((char*)&stk + 0x14);
+                f27 = f14;
+            } else {
                 float f1C = *(float*)((char*)&stk + 0x1c);
                 if (!(dist <= f1C)) {
                     continue;
                 }
                 float f14 = *(float*)((char*)&stk + 0x14);
                 f27 = f14 * (1.0f - (dist - f18) / (f1C - f18));
-            } else {
-                float f14 = *(float*)((char*)&stk + 0x14);
-                f27 = f14;
             }
             vector up(0.0f, 0.0f, 1.0f);
             float r1 = MTH_FloatRand_C(0.2f, 0.1f);

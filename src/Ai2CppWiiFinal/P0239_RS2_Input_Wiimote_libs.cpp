@@ -245,6 +245,8 @@ float MTH_FloatAbs_C(float);
 float MTH_FloatSign_C(float);
 long IO_JoystickMotionPlusStateGet_C(long);
 float MTH_VecAngle_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+inline MTH_tt_Matrix44 M44MulRet(MTH_tt_Matrix44* a, MTH_tt_Matrix44* b) { MTH_tt_Matrix44 r; MTH_M44Mul_C(a, b, &r); return r; }
+inline vector WM_SpeedsOf(long pad) { vector r; IO_JoystickMotionPlusSpeedsGet_C(pad, &r); return r; }
 void MTH_M44Mul_C(MTH_tt_Matrix44*, MTH_tt_Matrix44*, MTH_tt_Matrix44*);
 void IO_JoystickMotionPlusAccReviseEnable_C(long, long);
 void IO_JoystickMotionPlusDirReviseEnable_C(long, long);
@@ -310,31 +312,21 @@ MTH_tt_Matrix44 RS2_Input_Wiimote_libs::Wiimote_GetWiiMotionPlusOrientation(long
     return ret;
 }
 
-// NONMATCHING: 84.2% (remaining diff: register/stack layout or NRVO return-slot pattern)
-// Wiimote_GetWiiMotionPlusSpeeds__22RS2_Input_Wiimote_libsFv
 vector RS2_Input_Wiimote_libs::Wiimote_GetWiiMotionPlusSpeeds() {
     SCR2CPP_Context ctx(m_scr);
-    vector ret;
     if (IO_JoystickMotionPlusStateGet_C(((long*)m_vars)[8])) {
-        IO_JoystickMotionPlusSpeedsGet_C(((long*)m_vars)[8], &ret);
-    } else {
-        ret = vector(0.0f, 0.0f, 0.0f);
+        return WM_SpeedsOf(((long*)m_vars)[8]);
     }
-    return ret;
+    return vector(0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 98.6% (remaining diff: register/stack layout or NRVO return-slot pattern)
-// Wiimote_GetWMPCurrentSpeed__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPCurrentSpeed() {
     SCR2CPP_Context ctx(m_scr);
     float x = *(float*)((char*)m_initVars + 0xb94);
-    float y = *(float*)((char*)m_initVars + 0xb90);
-    float r = MTH_FloatSqrt_C(y * y + x * x);
+    float r = MTH_FloatSqrt_C(*(float*)((char*)m_initVars + 0xb90) * *(float*)((char*)m_initVars + 0xb90) + x * x);
     return r;
 }
 
-// NONMATCHING: 88.3% (remaining diff: register/stack layout or NRVO return-slot pattern)
-// Wiimote_UpdateWiiMotionPlusOrientation__22RS2_Input_Wiimote_libsFv
 MTH_tt_Matrix44 RS2_Input_Wiimote_libs::Wiimote_UpdateWiiMotionPlusOrientation() {
     SCR2CPP_Context ctx(m_scr);
     vector v(0.0f, 0.0f, 0.0f);
@@ -343,9 +335,7 @@ MTH_tt_Matrix44 RS2_Input_Wiimote_libs::Wiimote_UpdateWiiMotionPlusOrientation()
     if (*(long*)((char*)m_initVars + 0xf30) != 0) {
         return m;
     }
-    MTH_tt_Matrix44 ret;
-    MTH_M44Mul_C(&m, (MTH_tt_Matrix44*)((char*)m_initVars + 0xee4), &ret);
-    return ret;
+    return M44MulRet(&m, (MTH_tt_Matrix44*)((char*)m_initVars + 0xee4));
 }
 
 // Wiimote_GetWiiMotionPlusBufferOrientationRaw__22RS2_Input_Wiimote_libsFl
@@ -694,7 +684,7 @@ vector RS2_Input_Wiimote_libs::InputBase_GetWiiMotionPlusAnglesXYZResync(long id
     return *(vector*)((char*)m_initVars + 0xac);
 }
 
-// NONMATCHING: 98.4% (remaining diff: register/stack layout or NRVO return-slot pattern)
+// NONMATCHING: 99.4% (remaining diff: register/stack layout or NRVO return-slot pattern)
 // InputBase_GetWiiMotionPlusAngles__22RS2_Input_Wiimote_libsFl
 vector RS2_Input_Wiimote_libs::InputBase_GetWiiMotionPlusAngles(long idx) {
     SCR2CPP_Context ctx(m_scr);
@@ -735,12 +725,9 @@ vector RS2_Input_Wiimote_libs::InputBase_GetWiiMotionPlusAngles(long idx) {
             OBJ_RotateAroundLocalAxis_C(m_obj, &v14, a2);
             if (MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xb0)) > 1.5707964f) {
                 if (MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xb4)) > 1.5707964f) {
-                    float* pa = (float*)((char*)m_initVars + 0xac);
-                    float* pb = (float*)((char*)m_initVars + 0xb0);
-                    float* pc = (float*)((char*)m_initVars + 0xb4);
-                    *pa = 3.1415927f * MTH_FloatSign_C(*pa) - *pa;
-                    *pb = -3.1415927f * MTH_FloatSign_C(*pb) + *pb;
-                    *pc = -3.1415927f * MTH_FloatSign_C(*pc) + *pc;
+                    *(float*)((char*)m_initVars + 0xac) = 3.1415927f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xac)) - *(float*)((char*)m_initVars + 0xac);
+                    *(float*)((char*)m_initVars + 0xb0) = -3.1415927f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xb0)) + *(float*)((char*)m_initVars + 0xb0);
+                    *(float*)((char*)m_initVars + 0xb4) = -3.1415927f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xb4)) + *(float*)((char*)m_initVars + 0xb4);
                 }
             }
         } else {
@@ -810,7 +797,7 @@ vector RS2_Input_Wiimote_libs::InputBase_GetWiiMotionPlusAnglesYXZRecenter(long 
 }
 
 
-// NONMATCHING: 98.4% (remaining diff: register/stack layout or NRVO return-slot pattern)
+// NONMATCHING: 99.4% (remaining diff: register/stack layout or NRVO return-slot pattern)
 // InputBase_GetWiiMotionPlusAnglesResync__22RS2_Input_Wiimote_libsFl
 vector RS2_Input_Wiimote_libs::InputBase_GetWiiMotionPlusAnglesResync(long idx) {
     SCR2CPP_Context ctx(m_scr);
@@ -851,12 +838,9 @@ vector RS2_Input_Wiimote_libs::InputBase_GetWiiMotionPlusAnglesResync(long idx) 
             OBJ_RotateAroundLocalAxis_C(m_obj, &v14, a2);
             if (MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xb0)) > 1.5707964f) {
                 if (MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xb4)) > 1.5707964f) {
-                    float* pa = (float*)((char*)m_initVars + 0xac);
-                    float* pb = (float*)((char*)m_initVars + 0xb0);
-                    float* pc = (float*)((char*)m_initVars + 0xb4);
-                    *pa = 3.1415927f * MTH_FloatSign_C(*pa) - *pa;
-                    *pb = -3.1415927f * MTH_FloatSign_C(*pb) + *pb;
-                    *pc = -3.1415927f * MTH_FloatSign_C(*pc) + *pc;
+                    *(float*)((char*)m_initVars + 0xac) = 3.1415927f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xac)) - *(float*)((char*)m_initVars + 0xac);
+                    *(float*)((char*)m_initVars + 0xb0) = -3.1415927f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xb0)) + *(float*)((char*)m_initVars + 0xb0);
+                    *(float*)((char*)m_initVars + 0xb4) = -3.1415927f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xb4)) + *(float*)((char*)m_initVars + 0xb4);
                 }
             }
         } else {

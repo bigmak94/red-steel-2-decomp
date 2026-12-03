@@ -54,7 +54,7 @@ public:
 
 
 // Debug string block of the original (lbl_1_rodata_7C00); strings at offsets 0x284, 0x29c, 0x2c0, 0x2e0.
-static const char sb7C00[0x300] = {
+static const char lbl_1_rodata_7C00[0x300] = {
     0x4e, 0x61, 0x6e, 0x64, 0x49, 0x73, 0x52, 0x65, 0x61, 0x64, 0x79, 0x00, 0x3f, 0x00, 0x00, 0x00,
     0x3e, 0x4c, 0xcc, 0xcd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x53, 0x00, 0x31, 0x00, 0x2e,
     0x00, 0x36, 0x00, 0x2f, 0x00, 0x2f, 0x00, 0x43, 0x00, 0x46, 0x00, 0x46, 0x00, 0x46, 0x00, 0x46,
@@ -105,7 +105,7 @@ static const char sb7C00[0x300] = {
     0x72, 0x72, 0x75, 0x70, 0x74, 0x65, 0x64, 0x20, 0x44, 0x61, 0x74, 0x61, 0x0a, 0x00, 0x00, 0x00,
 };
 
-#define WS(off) ((unsigned short*)((char*)sb7C00 + (off)))
+#define WS(off) ((unsigned short*)((char*)lbl_1_rodata_7C00 + (off)))
 long STR_Display_W_C(unsigned short*, struct MTH_tt_Vector3*, float);
 void STR_InsText_W_C(long, long, unsigned short*);
 void STR_InsInt_C(long, long, long);
@@ -291,7 +291,7 @@ long RS2_SaveManager::_SaveManager_Idle() {
 // NONMATCHING: 99% register numbering of the string and static base pointers
 long RS2_SaveManager::_SaveManager_DBG_Profile() {
     long* K = lbl_1_bss_898;
-    char* S = (char*)sb7C00;
+    char* S = (char*)lbl_1_rodata_7C00;
     long r27;
     {
         vector t9c(0.5f, 0.2f, 0.0f);
@@ -471,14 +471,16 @@ long RS2_SaveManager::_SaveManager_Delete() {
     return 2;
 }
 
+static char lbl_1_rodata_7E60[] = "[Nand] Load Finished. Profile ";
+static char lbl_1_rodata_7E80[] = ".";
 // _SaveManager_EndLoad__15RS2_SaveManagerFv
-// NONMATCHING: 99% register numbering of this and the constant 1
+// NONMATCHING: 99.2% register numbering of this and the constant 1
 long RS2_SaveManager::_SaveManager_EndLoad() {
     SAV_Unvalidate_C();
     DBG_TraceColorSet_C(0x8888aa);
-    DBG_TraceString_C(m_scr, 5, "[Nand] Load Finished. Profile ");
+    DBG_TraceString_C(m_scr, 5, lbl_1_rodata_7E60);
     DBG_TraceInt_C(m_scr, 5, *(long*)UNI(0x138fc));
-    DBG_TraceString_C(m_scr, 5, ".");
+    DBG_TraceString_C(m_scr, 5, lbl_1_rodata_7E80);
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(m_scr, 5);
     ((SaveInitVars*)m_initVars)->f14 -= 1;
@@ -498,9 +500,9 @@ long RS2_SaveManager::_SaveManager_EndLoad() {
 }
 
 // _SaveManager_Error__15RS2_SaveManagerFv
-// NONMATCHING: 98% register numbering of the string base and TXT temporaries
+// NONMATCHING: 98.6% register numbering of the string base and TXT temporaries
 long RS2_SaveManager::_SaveManager_Error() {
-    char* S = (char*)sb7C00;
+    char* S = (char*)lbl_1_rodata_7C00;
     TXT_tt_TextEval_ t0c0, t0b8, t0b0, t0a8, t0a0, t098, t090, t088, t080, t078, t070, t068;
     TXT_tt_TextEval_ e60, e58, e50, e48, e40, e38, e30, e28, e20, e18, e10, e08;
     DBG_TraceString_C(m_scr, 0, S + 0x284);
@@ -603,7 +605,7 @@ long RS2_SaveManager::_SaveManager_Load() {
 }
 
 // _SaveManager_Save__15RS2_SaveManagerFv
-// NONMATCHING: 92% register numbering of idx and slot values
+// NONMATCHING: 99.4% register numbering of the time/slot temporaries (r29/r30 swapped)
 long RS2_SaveManager::_SaveManager_Save() {
     if (((long*)m_initVars)[3] != 0) {
         long idx4 = *(long*)UNI(0x138fc) << 2;
@@ -644,38 +646,31 @@ long RS2_SaveManager::_SaveManager_Save() {
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13888);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 4, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 4, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13888));
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1388c);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 5, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 5, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1388c));
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13890);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 6, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 6, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13890));
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13894);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 3, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 3, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13894));
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13898);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 2, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 2, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13898));
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1389c);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 1, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 1, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1389c));
     }
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
-        long val = *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13884);
-        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 0x66, val);
+        SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 0x66, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13884));
     }
     SAV_SaveSlot_C(*(long*)UNI(0x138fc));
     ((SaveInitVars*)m_initVars)->f18 = 0;

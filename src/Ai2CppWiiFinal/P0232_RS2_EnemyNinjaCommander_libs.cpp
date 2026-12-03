@@ -1706,20 +1706,26 @@ long RS2_EnemyNinjaCommander_libs::Enemy_GetAnimEntry(long idx) {
         return 0xf8;
     }
     if ((unsigned long)idx <= 1) {
-        return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
+        goto B1;
     }
     if (idx == 2) {
-        switch (Enemy_GetEntryEndType()) {
-        case 0xd: return 0xf2;
-        case 0xe: return 0xf3;
-        case 0xf: return 0xf4;
-        case 0x10: return 0xf5;
-        case 0x11: return 0xf6;
-        case 0x12: return 0xf7;
-        case 0: return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
-        default: return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
-        }
+        goto B2;
     }
+    goto DEF;
+B1:
+    return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
+B2:
+    switch (Enemy_GetEntryEndType()) {
+    case 0xd: return 0xf2;
+    case 0xe: return 0xf3;
+    case 0xf: return 0xf4;
+    case 0x10: return 0xf5;
+    case 0x11: return 0xf6;
+    case 0x12: return 0xf7;
+    case 0: return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
+    default: return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
+    }
+DEF:
     return RS2_EnemyNinjaTroop_libs::Enemy_GetAnimEntry(idx);
 }
 
@@ -2062,7 +2068,6 @@ L1538:
     return 1;
 }
 
-// NONMATCHING: 96.3% case 1 block layout (float compares)
 void RS2_EnemyNinjaCommander_libs::Enemy_ProcessImpactReaction() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
@@ -2083,17 +2088,24 @@ void RS2_EnemyNinjaCommander_libs::Enemy_ProcessImpactReaction() {
         break;
     case 1:
         if ((unsigned long)(INIT_L(0xb0) - 1) <= 1) {
-            if (VAR_F(0x1ea4) <= 10.0f) {
-                VAR_F(0x1ea4) = 10.0f;
-                if (VAR_F(0x1ea0) < VAR_F(0x1e98)) {
-                    VAR_F(0x1ea0) = VAR_F(0x1ea0) + VAR_F(0x1ea4);
-                }
-            }
-        } else if (INIT_L(0xb0) == 4) {
-            if (VAR_F(0x1ea4) <= 30.0f) {
-                VAR_F(0x1ea4) = 30.0f;
+            goto C1;
+        }
+        if (INIT_L(0xb0) == 4) {
+            goto C4;
+        }
+        break;
+    C1:
+        if (VAR_F(0x1ea4) <= 10.0f) {
+            VAR_F(0x1ea4) = 10.0f;
+            if (VAR_F(0x1ea0) < VAR_F(0x1e98)) {
                 VAR_F(0x1ea0) = VAR_F(0x1ea0) + VAR_F(0x1ea4);
             }
+        }
+        break;
+    C4:
+        if (VAR_F(0x1ea4) <= 30.0f) {
+            VAR_F(0x1ea4) = 30.0f;
+            VAR_F(0x1ea0) = VAR_F(0x1ea0) + VAR_F(0x1ea4);
         }
         break;
     case 2:

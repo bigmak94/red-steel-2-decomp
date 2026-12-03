@@ -163,7 +163,7 @@ long RS2_Cam_FPS::_tck_Init() {
     return 5;
 }
 
-// NONMATCHING: 96.6% stack slot order of local vectors; object temp for SlowMotion is built before the PC call in the original
+// NONMATCHING: 97.8% stack slot order of local vectors; object copy register differs (r3 vs r4 base) in the original
 // _tck_NormalCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_NormalCam() {
     void** S = lbl_1_bss_968;
@@ -198,8 +198,9 @@ long RS2_Cam_FPS::_tck_NormalCam() {
         return 5;
     }
     CamFPS_ApplyTransformations(0);
+    object ob = *(object*)&m_obj;
     long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
+    float dt = SlowMotion_GetRealDT(m_scr, ob);
     CamFPS_BlockingUpdate(dt, valid);
     CamFPS_HandleNormalRotation();
     CamFPS_UpdateProceduralSlash();
@@ -228,7 +229,7 @@ long RS2_Cam_FPS::_tck_WaitForSetup() {
     return 2;
 }
 
-// NONMATCHING: 96.1% object temp for SlowMotion built before the PC call in the original
+// NONMATCHING: 97.6% object copy register differs (r3 vs r4 base) from the original
 // _tck_LockedCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_LockedCam() {
     void** S = lbl_1_bss_968;
@@ -253,8 +254,9 @@ long RS2_Cam_FPS::_tck_LockedCam() {
         return 5;
     }
     CamFPS_ApplyTransformations(0);
+    object ob = *(object*)&m_obj;
     long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
+    float dt = SlowMotion_GetRealDT(m_scr, ob);
     CamFPS_BlockingUpdate(dt, valid);
     CamFPS_HandleLockedRotation();
     CamFPS_UpdateProceduralSlash();
@@ -268,7 +270,7 @@ long RS2_Cam_FPS::_tck_LockedCam() {
     return 2;
 }
 
-// NONMATCHING: 93.2% object temp for SlowMotion built before the PC call; 4 bytes short
+// NONMATCHING: 96.2% object copy register/order differs (store to 0x8(r1) is early in the original)
 // _tck_CinematicCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_CinematicCam() {
     if (*(long*)((char*)m_vars + 0xad8) == 0) {
@@ -277,8 +279,9 @@ long RS2_Cam_FPS::_tck_CinematicCam() {
     }
     *(long*)m_vars = 4;
     CamFPS_ApplyTransformations(0);
+    object ob = *(object*)&m_obj;
     long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
+    float dt = SlowMotion_GetRealDT(m_scr, ob);
     CamFPS_BlockingUpdate(dt, valid);
     SCR* in = (SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_GetInput();
     if (in != 0) {

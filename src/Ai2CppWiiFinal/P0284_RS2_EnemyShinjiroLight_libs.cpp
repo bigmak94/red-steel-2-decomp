@@ -1860,6 +1860,7 @@ long RS2_EnemyShinjiroLight_libs::Enemy_GetAnimDeathFromType(long) {
 #define PP_IV(T, o) (*(T*)((char*)m_initVars + (o)))
 
 // NONMATCHING: 91.0% branch layout of the early-return chain and bool idiom for (t == 0x23)
+// NONMATCHING: 99.8% native vcall loads vptr into r5 instead of r12
 long RS2_EnemyShinjiroLight_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     long t;
@@ -1913,33 +1914,39 @@ long RS2_EnemyShinjiroLight_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     if ((unsigned long)(PP_IV(long, 0x100) - 3) <= 3) {
         return 0;
     }
-    switch (PP_IV(long, 0xa0)) {
-    case 2:
-    case 0xd:
+    if (PP_IV(long, 0xa0) == 2 || PP_IV(long, 0xa0) == 0xd) {
         goto L870;
-    case 4:
+    }
+    if (PP_IV(long, 0xa0) == 4) {
         goto L8C4;
-    case 1:
+    }
+    if (PP_IV(long, 0xa0) == 1) {
         goto L8EC;
-    case 0xb:
-        return 1;
-    default:
-        return 0;
     }
+    if (PP_IV(long, 0xa0) == 0xb) {
+        goto R1;
+    }
+    goto R0;
 L870:
-    if (t == 0x11 || t == 0x12) {
-        return 0;
+    if (t == 0x11) {
+        goto R0A;
     }
-    if (PP_IV(float, 0xb2a0) > 0.0f) {
-        return 0;
+    if (t == 0x12) {
+        goto R0A;
     }
+    if (!(PP_IV(float, 0xb2a0) > 0.0f)) {
+        goto L8A8;
+    }
+R0A:
+    return 0;
+L8A8:
     if (PP_MV(long, 0xa20) == 2) {
         goto L95C;
     }
-    if (PP_IV(long, 0xa4) == 0xa) {
-        goto L95C;
+    if (PP_IV(long, 0xa4) != 0xa) {
+        goto L9E0;
     }
-    goto L9E0;
+    goto L95C;
 L8C4:
     if (PP_IV(float, 0xb2a0) > 0.0f) {
         return 0;
@@ -1956,6 +1963,10 @@ L8EC:
         goto L9E0;
     }
     return 0;
+R1:
+    return 1;
+R0:
+    return 0;
 L95C:
     if (PP_MV(long, 0x48c) == 5) {
         PP_MV(long, 0x48c) = 4;
@@ -1963,7 +1974,7 @@ L95C:
         PP_MV(long, 0x48c) = 5;
     }
     t = PP_MV(long, 0x20);
-    fl = (t == 0x23);
+    fl = (t != 0x23);
     if (t == 0x23) {
         if (ACT_ItemCurTimeRatioGet_C((ACT*)PP_MV(void*, 0x18)) > 0.5f) {
             fl = 1;

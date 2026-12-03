@@ -109,7 +109,7 @@ public:
 #define PCP(off) ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + (off))))
 #define PCC(off) ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + (off))))
 
-static char power_charging_strings[] = "POWER CHARGING => SPEC MOVE\000 UP\000 RIGHT\000\000 LEFT\000\000\000 DOWN\000\000\000 UNDEFINED ? : \000";
+static char lbl_1_rodata_81E0[] = "POWER CHARGING => SPEC MOVE\000 UP\000 RIGHT\000\000 LEFT\000\000\000 DOWN\000\000\000 UNDEFINED ? : \000";
 
 // Action_Init__30RS2_Action_Power_Charging_libsFv
 void RS2_Action_Power_Charging_libs::Action_Init() {
@@ -205,10 +205,10 @@ M0:
     return 0;
 }
 
-// NONMATCHING: 95.9% string-base argument order (addi r5,r31,0 form for offset 0) and one missing insn
+// NONMATCHING: 99.3% string-base argument order (addi r5,r31,0 form for offset 0; ours emits mr and evaluates the string arg first)
 // Action_NotifyNewAction__30RS2_Action_Power_Charging_libsFl
 void RS2_Action_Power_Charging_libs::Action_NotifyNewAction(long action) {
-    char* sb = power_charging_strings;
+    char* sb = lbl_1_rodata_81E0;
     SCR2CPP_Context ctx(m_scr);
     if (action == 6) {
         if (PCF(0x18) >= PCF(0x4)) {

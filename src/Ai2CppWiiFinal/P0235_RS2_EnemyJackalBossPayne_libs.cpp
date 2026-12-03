@@ -1640,12 +1640,12 @@ float MTH_FloatCurve_C(MTH_tt_Curve* c, float t);
 float ACT_ItemCurTimeRatioGet_C(ACT* a);
 class RS2_Pawn_Player_libs { public: SCR* PawnPlr_GetController(); };
 class RS2_PlayerController_libs { public: MDF* PC_GetCamera(); };
-// NONMATCHING: 93.6% stack slot order of the vector locals differs
+// NONMATCHING: 97.7% float register order and o8 store scheduling differ
 void RS2_EnemyJackalBossPayne_libs::Enemy_SnapToPlayer_Lift() {
     SCR2CPP_Context ctx(m_scr);
+    long act = SCR_MainActorGet_C(0);
     float f30 = 4.0f;
     float f29 = 0.8f;
-    long act = SCR_MainActorGet_C(0);
     if (act == 0) {
         return;
     }
@@ -1691,12 +1691,12 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_SnapToPlayer_Lift() {
 }
 
 // ---- Enemy_JKB_SnapToPlayer_Grab (604 bytes) ----
-// NONMATCHING: 93.7% stack slot order of the vector locals differs
+// NONMATCHING: 97.7% vector copy order / float register and o8 store scheduling differ
 void RS2_EnemyJackalBossPayne_libs::Enemy_JKB_SnapToPlayer_Grab() {
     SCR2CPP_Context ctx(m_scr);
+    long act = SCR_MainActorGet_C(0);
     float f30 = 2.5f;
     float f29 = 0.0f;
-    long act = SCR_MainActorGet_C(0);
     if (act == 0) {
         return;
     }

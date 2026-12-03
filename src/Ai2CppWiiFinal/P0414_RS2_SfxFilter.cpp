@@ -64,13 +64,13 @@ struct SfxFilterVars {
 
 #define VARS ((SfxFilterVars*)m_vars)
 
-// NONMATCHING: 95.5% register allocation (two cached m_vars pointers swapped r29/r30, first call block uses r10 not r30)
+// NONMATCHING: 97.2% m_vars reload after ObjMe() in the first call block (target keeps the top-level pointer in r4, reloads into r30)
 // _SfxFilter_Init__13RS2_SfxFilterFv
 long RS2_SfxFilter::_SfxFilter_Init() {
     if (VARS->f30 != 0) {
         if (VARS->f34 == 0) {
-            SfxMgr()->SfxManager_RegisterFilter(VARS->f04, ObjMe(), VARS->f18, VARS->f08, VARS->f10, *(vector*)&VARS->x20, VARS->f1C, VARS->f2C);
             SfxFilterVars* w = VARS;
+            SfxMgr()->SfxManager_RegisterFilter(w->f04, ObjMe(), w->f18, w->f08, w->f10, *(vector*)&w->x20, w->f1C, w->f2C);
             if (w->f00 != 0) {
                 SfxMgr()->SfxManager_Filter_BlendAlpha(w->f04, w->fAlpha, 0, w->f08);
                 w = VARS;

@@ -453,7 +453,6 @@ RS2_Input_Wiimote_libs::RS2_Input_Wiimote_libs(SCR* scr) : RS2_Input_Base(scr) {
 }
 RS2_Input_Wiimote_libs::~RS2_Input_Wiimote_libs() {}
 
-// NONMATCHING: 99% fmadd operand order / register choice on the y-component branches
 vector RS2_Input_Wiimote_libs::Wiimote_ScaleAndCenterPointer(vector v) {
     SCR2CPP_Context ctx(m_scr);
     void* iv = m_initVars;
@@ -465,12 +464,12 @@ vector RS2_Input_Wiimote_libs::Wiimote_ScaleAndCenterPointer(vector v) {
         float t = Wiimote_GetSensitivityFactor();
         float f31 = *(float*)((char*)m_initVars + 0x3C) * t + 0.5f;
         float t2 = Wiimote_GetSensitivityFactor();
-        r.y = t2 * (v.y * *(float*)((char*)m_initVars + 0x44)) + f31;
+        float pr = v.y * *(float*)((char*)m_initVars + 0x44); r.y = pr * t2 + f31;
     } else {
         float t = Wiimote_GetSensitivityFactor();
         float f31 = 0.5f - *(float*)((char*)m_initVars + 0x3C) * t;
         float t2 = Wiimote_GetSensitivityFactor();
-        r.y = t2 * (v.y * *(float*)((char*)m_initVars + 0x44)) + f31;
+        float pr = v.y * *(float*)((char*)m_initVars + 0x44); r.y = pr * t2 + f31;
     }
     r.z = v.z;
     return r;
@@ -518,15 +517,13 @@ vector RS2_Input_Wiimote_libs::Wiimote_GetLastValidPointerValues() {
     }
     return ret;
 }
-// NONMATCHING: 86% MTH_VecBlend_C writes into the return slot in the original; our temp is copied out
+inline vector BlendVecOut(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float c) { vector r; MTH_VecBlend_C(a, b, c, (MTH_tt_Vector3*)&r); return r; }
 vector RS2_Input_Wiimote_libs::Wiimote_BlendPointer(vector v, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (FV(0x90) > 0.0f) {
         FV(0x90) = FV(0x90) - f;
         float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xA8), 1.0f - FV(0x90) / FV(0x94));
-        vector r;
-        MTH_VecBlend_C((MTH_tt_Vector3*)((char*)m_initVars + 0x98), (MTH_tt_Vector3*)&v, c, (MTH_tt_Vector3*)&r);
-        return r;
+        return BlendVecOut((MTH_tt_Vector3*)((char*)m_initVars + 0x98), (MTH_tt_Vector3*)&v, c);
     }
     FV(0x90) = 0.0f;
     return v;
@@ -589,7 +586,7 @@ vector RS2_Input_Wiimote_libs::Wiimote_SmoothPointer(vector v) {
     return ret;
 }
 
-// NONMATCHING: 94% loop over the sample array and temporaries layout differ slightly
+// NONMATCHING: 99.7% stack slots of the loop temporaries are 0x30 off (inline arr cast matched the loop)
 void RS2_Input_Wiimote_libs::InputBase_UpdatePointerValues(float dt) {
     SCR2CPP_Context ctx(m_scr);
     long n = IO_JoystickSampleNumberGet_C(*(long*)((char*)m_vars + 0x20));
@@ -598,9 +595,8 @@ void RS2_Input_Wiimote_libs::InputBase_UpdatePointerValues(float dt) {
         IV(0xE28) += n;
         IV(0xE28) = MTH_IntMin_C(IV(0xE28), 4);
         MTH_VecSetNull_C((MTH_tt_Vector3*)&sum);
-        vector* arr = (vector*)((char*)m_initVars + 0xE2C);
         for (long i = 3; i >= n; i--) {
-            arr[i] = arr[i - n];
+            ((vector*)((char*)m_initVars + 0xE2C))[i] = ((vector*)((char*)m_initVars + 0xE2C))[i - n];
         }
         long cnt = IV(0xE28);
         float tot = (float)((cnt * (cnt + 1)) / 2);
@@ -608,13 +604,13 @@ void RS2_Input_Wiimote_libs::InputBase_UpdatePointerValues(float dt) {
             if (i < n) {
                 vector t;
                 IO_JoystickPointerSampleGet_C(*(long*)((char*)m_vars + 0x20), i, (MTH_tt_Vector3*)&t);
-                arr[i] = t;
+                ((vector*)((char*)m_initVars + 0xE2C))[i] = t;
             }
             if (IV(0xE1C) != 0) {
-                vector w = arr[i] * ((float)(IV(0xE28) - i) / tot);
+                vector w = ((vector*)((char*)m_initVars + 0xE2C))[i] * ((float)(IV(0xE28) - i) / tot);
                 sum += w;
             } else {
-                sum += arr[i];
+                sum += ((vector*)((char*)m_initVars + 0xE2C))[i];
             }
         }
         if (IV(0xE28) == 0) {

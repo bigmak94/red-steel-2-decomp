@@ -1388,7 +1388,7 @@ L738:
     return 2;
 }
 
-// NONMATCHING: 97.4% loop/branch layout in the Protect state
+// NONMATCHING: 99.0% the f31 zero-constant load is scheduled before `i = 0` in the original
 long RS2_EnemyNinjaHeavy::_EnemyNinjaHeavy_State_Protect() {
     long i;
     float z;
@@ -1445,6 +1445,7 @@ L998C:
     return 1;
 L99A4:
     if (SCR_b_CheckMetaDuring() != 0) goto L99BC;
+    SCR_SetMetaLabel(0);
     goto L9A04;
 L99BC:
     Enemy_SetRotationToTarget();
@@ -1482,13 +1483,14 @@ L9AA0:
     *(long*)((char*)m_vars + 0x8d8) = 3;
     if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
         Enemy_SetReflexAttack(3);
-        return 2;
+        goto PROT_RET;
     }
     if (Enemy_IsAttacking() != 0) {
         Enemy_GotoState_Attack();
     } else {
         Enemy_GoalUpdate();
     }
+PROT_RET:
     return 2;
 }
 

@@ -594,7 +594,6 @@ RET1:
     return 1;
 }
 
-// NONMATCHING: 99.6% register allocation of the mod/flag locals (r27/r28/r29 permuted)
 // Action_NotifyNewAction__21RS2_Action_Dodge_libsFl
 void RS2_Action_Dodge_libs::Action_NotifyNewAction(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -605,14 +604,16 @@ void RS2_Action_Dodge_libs::Action_NotifyNewAction(long a) {
                     if (!PAWN(VARL(0xe4))->PawnPlr_IsHiddenMoveActivated(0)) {
                         return;
                     }
+                    long r29;
+                    long r28;
                     object tgt = PCO(VARL(0xe8))->PC_GetLockedTarget();
                     void* mod = 0;
                     if (tgt.m_handle != 0) {
                         mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, tgt, lbl_1_bss_B98);
                     }
                     vector pad = ((RS2_InputManager_libs*)NATIVE(UNIV(0x13e78)))->InputManager_GetPadNormAndAngle();
-                    long r28 = 1;
-                    long r29 = 1;
+                    r29 = 1;
+                    r28 = 1;
                     if (PAWN(VARL(0xe4))->PawnPlr_CheckDodgeDir(pad) == 2) {
                         if (PAWN(VARL(0xe4))->PawnPlr_GetDodgeDir() != 0) {
                             r28 = 0;

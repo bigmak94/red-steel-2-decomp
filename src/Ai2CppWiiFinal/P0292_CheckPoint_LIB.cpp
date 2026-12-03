@@ -91,12 +91,12 @@ public:
 };
 
 // Chkp_TestDoublonPersistant__14CheckPoint_LIBFv
-// NONMATCHING: 95.8% register numbering (this/n swapped); induction offsets match
+// NONMATCHING: 96.0% register numbering (this/n swapped); induction offsets match
 void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
     SCR2CPP_Context ctx(m_scr);
-    long n = 0;
     long a = 0;
     long aoff = 0;
+    long n = 0;
     for (; a < UV(0xB908); a++, aoff += 4) {
         long j = a + 1;
         long joff = j << 2;
@@ -117,12 +117,12 @@ void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
 }
 
 // Chkp_TestDoublon__14CheckPoint_LIBFv
-// NONMATCHING: 95.8% register numbering (this/n swapped); induction offsets match
+// NONMATCHING: 96.0% register numbering (this/n swapped); induction offsets match
 void CheckPoint_LIB::Chkp_TestDoublon() {
     SCR2CPP_Context ctx(m_scr);
-    long n = 0;
     long a = 0;
     long aoff = 0;
+    long n = 0;
     for (; a < UV(0xA100); a++, aoff += 4) {
         long j = a + 1;
         long joff = j << 2;

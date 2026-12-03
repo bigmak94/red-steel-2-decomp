@@ -314,32 +314,36 @@ long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumber(long k) {
     return 0;
 }
 
-// NONMATCHING: 99.3% per-case magazine sum; residual scheduling differs
+// NONMATCHING: 99.7% per-case magazine sum; cases 6-8 keep the result in r30 instead of r31
 long RS2_ShopManager_libs::RS2_ShopManager_GetAmmoNumber(long k) {
     SCR2CPP_Context ctx(m_scr);
     switch (k) {
     case 5: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetMagnumModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        v += nb;
         return v;
     }
     case 6: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetShotgunModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        v += nb;
         return v;
     }
     case 7: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        v += nb;
         return v;
     }
     case 8: {
         long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetWinchesterModifier();
         long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
-        long v = nb + ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        v += nb;
         return v;
     }
     }

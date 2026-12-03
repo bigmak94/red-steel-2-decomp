@@ -487,12 +487,12 @@ void RS2_Woodman_libs::Woodman_VisualSetMidFromMain(long a) {
     case 5: a = 0; break;
     case 6: a = 1; break;
     case 7: a = 2; break;
-    case 8: a = 3; break;
-    case 9: a = 4; break;
-    case 10: a = 5; break;
-    case 11: a = 6; break;
-    case 12: a = 7; break;
-    case 13: a = 8; break;
+    case 9: a = 3; break;
+    case 10: a = 4; break;
+    case 11: a = 5; break;
+    case 13: a = 6; break;
+    case 14: a = 7; break;
+    case 15: a = 8; break;
     default:
         return;
     }
@@ -543,8 +543,7 @@ void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
     VL(0x1b0) = 0;
     VL(0x1cc) = 0;
     VL(0x1d0) = 0;
-    vector v15(0.0f, 0.0f, 1.5f);
-    VV(0x4c) = v15;
+    VV(0x4c) = vector(0.0f, 0.0f, 1.5f);
     Woodman_ChangeVisualMain(0);
     Woodman_VisualSetUpFromMain(0);
     Woodman_VisualSetMidFromMain(0);
@@ -563,9 +562,9 @@ void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
         vector pA;
         OBJ_PosGet_C(VO(0x14), &pA);
         OBJ_PosSet_C(VO(0x4), &pA);
+        vector sA;
         vector bA;
         OBJ_BankingGet_C(VO(0x14), &bA);
-        vector sA;
         OBJ_SightGet_C(VO(0x14), &sA);
         OBJ_SightSet_C(VO(0x4), &sA, &bA);
     }
@@ -573,9 +572,9 @@ void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
         vector pB;
         OBJ_PosGet_C(VO(0x18), &pB);
         OBJ_PosSet_C(VO(0x8), &pB);
+        vector sB;
         vector bB;
         OBJ_BankingGet_C(VO(0x18), &bB);
-        vector sB;
         OBJ_SightGet_C(VO(0x18), &sB);
         OBJ_SightSet_C(VO(0x8), &sB, &bB);
     }
@@ -583,9 +582,9 @@ void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
         vector pC;
         OBJ_PosGet_C(VO(0x1c), &pC);
         OBJ_PosSet_C(VO(0xc), &pC);
+        vector sC;
         vector bC;
         OBJ_BankingGet_C(VO(0x1c), &bC);
-        vector sC;
         OBJ_SightGet_C(VO(0x1c), &sC);
         OBJ_SightSet_C(VO(0xc), &sC, &bC);
     }
@@ -659,9 +658,9 @@ void RS2_Woodman_libs::Woodman_Sfx_WrongHit() {
         vector p2c;
         OBJ_PosGet_C(VO(0x18), &p2c);
         OBJ_PosSet_C(VO(0x20), &p2c);
+        vector sg;
         vector bk;
         OBJ_BankingGet_C(VO(0x18), &bk);
-        vector sg;
         OBJ_SightGet_C(VO(0x18), &sg);
         OBJ_SightSet_C(VO(0x20), &sg, &bk);
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), VL(0x28), object(), ObjFromPtr(VO(0x20)));
@@ -985,7 +984,7 @@ void RS2_Woodman_libs::Woodman_UpdateTargetting() {
                 ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(ObjMe(), VL(0x40));
                 VL(0x3c) = 1;
             }
-        } else if (VL(0x3c) != 0 && d > VF(0x44)) {
+        } else if (*(volatile long*)&VL(0x3c) != 0 && d > VF(0x44)) {
             ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ObjMe());
             VL(0x3c) = 0;
         }
@@ -1003,9 +1002,9 @@ float RS2_Woodman_libs::Actor_GetSnapDistance() {
 // NONMATCHING: 99.9% local vector stack-slot order differs
 vector RS2_Woodman_libs::Actor_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
+    vector p;
     vector g;
     MTH_VecLocalToGlobal_C(m_obj, &VV(0x4c), &g);
-    vector p;
     OBJ_PosGet_C(m_obj, &p);
     return p + g;
 }
@@ -1014,9 +1013,9 @@ vector RS2_Woodman_libs::Actor_GetLookAtPos() {
 // NONMATCHING: 99.9% local vector stack-slot order differs
 vector RS2_Woodman_libs::Actor_GetPointingZoneCenter() {
     SCR2CPP_Context ctx(m_scr);
+    vector p;
     vector g;
     MTH_VecLocalToGlobal_C(m_obj, &VV(0x4c), &g);
-    vector p;
     OBJ_PosGet_C(m_obj, &p);
     return p + g;
 }
@@ -1025,10 +1024,10 @@ vector RS2_Woodman_libs::Actor_GetPointingZoneCenter() {
 // NONMATCHING: 99.9% local vector stack-slot order differs
 vector RS2_Woodman_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
-    vector a = VV(0x4c) + VV(0x58);
-    vector g;
-    MTH_VecLocalToGlobal_C(m_obj, &a, &g);
     vector p;
+    vector g;
+    vector a = VV(0x4c) + VV(0x58);
+    MTH_VecLocalToGlobal_C(m_obj, &a, &g);
     OBJ_PosGet_C(m_obj, &p);
     return p + g;
 }

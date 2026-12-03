@@ -155,18 +155,17 @@ END:
     return 0;
 }
 
-// NONMATCHING: 99.8% signal temp and CreateSignal local swap their stack slots (0x18/0x6c)
+static char lbl_1_rodata_D2D0[] = "Strangely this group is not defined";
+static char lbl_1_rodata_D2F4[] = "SafePlace_Teleporter_WaitForLoading";
 // SafePlace_Teleporter_LoadGroup__28RS2_SafePlaceTeleporter_libsFv
 void RS2_SafePlaceTeleporter_libs::SafePlace_Teleporter_LoadGroup() {
     SCR2CPP_Context ctx(m_scr);
     SafePlace_Teleporter_TeleportDoor(0);
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)(UNIV + 0x13e70)))->PC_Reset();
     long cur = *(long*)((char*)m_vars + VL(m_initVars, 0x258) * 4);
-    DBG_Assert_C(cur != 0, "Strangely this group is not defined");
+    DBG_Assert_C(cur != 0, lbl_1_rodata_D2D0);
     long r29 = *(long*)((char*)m_vars + VL(m_initVars, 0x258) * 4 + 0xc0);
-    SCR_tt_Signal_ sig;
-    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(
-        &sig, m_scr, "SafePlace_Teleporter_WaitForLoading", &TRIGGER_SafePlace_Teleporter_WaitForLoading);
+    SCR_tt_Signal_ sig = MakeSignal(m_scr, lbl_1_rodata_D2F4, &TRIGGER_SafePlace_Teleporter_WaitForLoading);
     ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject(*(SCR**)(UNIV + 0x13e88)))->RS2_LoadingManager_LoadGroup(ObjMe(), sig, cur, 1, r29, 1);
     ((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)(UNIV + 0x13e78)))->InputManager_PushContext(5);
     void* w = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1058, 0, 0);

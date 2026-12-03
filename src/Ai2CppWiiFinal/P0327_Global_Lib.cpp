@@ -84,11 +84,11 @@ object Global_DuplicateInGlobal(SCR* scr, object a, object b) {
     return r;
 }
 
+// NONMATCHING: 95.6% handle reload order before the GetCurrentGlobalWorld call
 object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
-    OBJ* d = OBJ_Duplicate_C((OBJ*)b.m_handle);
-    object r = ObjH(d);
+    object r = ObjH(OBJ_Duplicate_C((OBJ*)b.m_handle));
     long k = OBJ_WorldKeyGet_C((OBJ*)b.m_handle);
-    long hit = 0;
+    long hit;
     switch (k) {
     case 0x10000120:
     case 0x0b3016bf:
@@ -100,9 +100,12 @@ object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
     case 0x4d31182e:
         hit = 1;
         break;
+    default:
+        hit = 0;
+        break;
     }
     if (hit) {
-        OBJ_WorldAssign_C(d, Global_GetCurrentGlobalWorld(scr, a));
+        OBJ_WorldAssign_C((OBJ*)r.m_handle, Global_GetCurrentGlobalWorld(scr, a));
     }
     return r;
 }
@@ -112,7 +115,6 @@ void Global_LaunchLoadingWiideo(SCR* scr, object o) {
     *(long*)(UNIV() + 0x13cd0) = 0;
 }
 
-// NONMATCHING: 95% switch tree shape for the loading-video ids
 long Global_HasLoadingVideo(SCR* scr, object o, long v) {
     switch (v) {
     case 0x3330d5a7:
@@ -127,16 +129,20 @@ long Global_HasLoadingVideo(SCR* scr, object o, long v) {
             *(long*)(UNIV() + 0x13d24) = 0;
             return 1;
         }
-        return 0;
+        break;
     }
     return 0;
 }
 
-// NONMATCHING: 92% tip id switch layout (values verified, code shape differs)
+// NONMATCHING: 99.6% tip id switch (zero-valued cases placed first; last compare-tree pivot differs)
 void Global_TipDisplayNow(SCR* scr, object o, long v) {
     if (*(long*)(UNIV() + 0x13cf0) == -1) {
         long t = 0;
         switch (v) {
+        case 0x3031b2d4:
+        case 0x3f3068eb:
+            t = 0;
+            break;
         case 0x2d30299f:
             t = 1;
             break;

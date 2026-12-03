@@ -399,12 +399,13 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_InitQuestSlots() {
     ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E94)))->QuestManager_MissionBoardInit(m);
 }
 
-// NONMATCHING: 85.1% loop with ctr (bdnz) and page/slot register allocation differ
+// NONMATCHING: 93.8% n computed before the slot>40 test in the original; loop pre-check differs
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestOnSlot(long q, long slot) {
     SCR2CPP_Context ctx(m_scr);
     long page = 0;
-    unsigned long n = (unsigned long)(slot - 1) / 40;
     if (slot > 40) {
+        unsigned long n = (unsigned long)(slot - 1);
+        n /= 40;
         for (unsigned long i = n; i != 0; i--) {
             page++;
             slot -= 40;

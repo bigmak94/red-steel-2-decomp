@@ -1687,7 +1687,7 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_BuffToSpawnEnemy() {
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_FS_NextWave();
 }
 
-// NONMATCHING: 86.1% frame layout, object temporary order and vector arithmetic placement
+// NONMATCHING: 99.7% vector operand order (0.25f * x) in the banking offset
 vector RS2_EnemyJackalBossPayne_libs::Pawn_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x2f30) != 0xe) {
@@ -1714,8 +1714,7 @@ vector RS2_EnemyJackalBossPayne_libs::Pawn_GetLookAtPos() {
             vAvgInit(m_scr, ObjFromPtr(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p5c);
             *(long*)((char*)m_vars + 0x24c) = 1;
         }
-        float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-        *(vector*)((char*)m_vars + 0x240) = vAvgUpdate(m_scr, ObjFromPtr(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p5c, *(vector*)((char*)m_vars + 0x230), dt);
+        *(vector*)((char*)m_vars + 0x240) = vAvgUpdate(m_scr, ObjFromPtr(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p5c, *(vector*)((char*)m_vars + 0x230), SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj)));
     }
 RET_COPY:
     return *(vector*)((char*)m_vars + 0x240);
@@ -1864,7 +1863,7 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_CanIgnoreSuperBlock() {
     return 0;
 }
 
-// NONMATCHING: 97.6% branch layout in the parry tree
+// NONMATCHING: 97.6% float operand order of the 0.15f adds (guard polarity fixed)
 long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
     SCR2CPP_Context ctx(m_scr);
     long r31;
@@ -2031,7 +2030,9 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessDodgeOnSlashNotified() {
     return 0;
 }
 
-// NONMATCHING: 98.9% vector temporary register allocation
+inline vector HorizonOfObj(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
+// NONMATCHING: 99.0% vector temporary register allocation
 long RS2_EnemyJackalBossPayne_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     long arr[3];
@@ -2043,16 +2044,13 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ChooseDodgeDir(long a, long b, long c)
         long ok = 0;
         switch (t) {
         case 1: {
-            vector h;
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&h);
-            vector n = -h;
+            vector n = -HorizonOfObj(m_obj);
             vector v74(n.x * 3.0f, n.y * 3.0f, n.z * 3.0f);
             ok = RS2_Enemy_libs::Enemy_CanDodgeDir(v74, 0);
             break;
         }
         case 2: {
-            vector h;
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&h);
+            vector h = HorizonOfObj(m_obj);
             vector v44(h.x * 3.0f, h.y * 3.0f, h.z * 3.0f);
             ok = RS2_Enemy_libs::Enemy_CanDodgeDir(v44, 0);
             break;
@@ -2219,7 +2217,7 @@ RD:
     return e;
 }
 
-// NONMATCHING: 94.9% jump table block order and index register allocation
+// NONMATCHING: 95.6% jump table block order and index register allocation
 long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessCombo_StartElement(long e) {
     SCR2CPP_Context ctx(m_scr);
     long r31;
@@ -2300,7 +2298,7 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessCombo_StartElement(long e) {
     case 0x11: case 0x12: case 0x16: case 0x18: case 0x1b:
         if (TIME_Get_C() - *(float*)((char*)m_vars + 0x2c44) > 9.0f) {
             r = MTH_IntRand_C(0, 2);
-            r31 = (r != 0) ? 0xb : 0xc;
+            r31 = (r > 0) ? 0xb : 0xc;
             *(float*)((char*)m_vars + 0x2c44) = TIME_Get_C();
             RS2_Enemy_libs::Enemy_ForceLockTarget();
         } else {

@@ -133,3 +133,9 @@ Additions (from the first fixer batches):
 - Round 2 batch 33: check a debug blob's initializer LENGTH against `fmatch.py data <label>` (one was cut short,
   dropping a string). By-value `object` copied from a pointer member without the out-of-line copy ctor: call
   through a cast `((R(*)(SCR*, POD))Fn)(scr, *(POD*)&member)` with a same-size POD struct.
+- Native object with vptr at +4 (`lwz r12,4(r3)`): call through the raw cast
+  `((R(*)(void*, ...))((*(void***)((char*)o + 4))[slot/4]))(o, ...)` and VERIFY the slot against the asm; a
+  dummy class gives slot (k+2)*4 only when the vptr is at +0. Never `sed -i` a CRLF file (converts to LF).
+- Round 2 batch 78: `Cast_Damage_LIB` etc. are virtuals on `SCR2CPP_BaseModel` (vtable +8): an extra
+  `lwz r12,8(r12)` before an interface member call = `((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(p))->
+  Cast_Damage_LIB()->Method(...)`.

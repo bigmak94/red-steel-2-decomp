@@ -583,13 +583,12 @@ long RS2_Cam_FPS_libs::CamFPS_CustomSensibility_GetDefaultPanSpeedFactor() {
     return 50;
 }
 
-// NONMATCHING: 94% int-to-float conversion constant/register order differs
+// NONMATCHING: 98% float register allocation (f0/f1/f2) differs
 void RS2_Cam_FPS_libs::CamFPS_CustomSensibility_SetPanSpeedFactor(long v) {
     SCR2CPP_Context ctx(m_scr);
     long c = MTH_IntMax_C(0, MTH_IntMin_C(v, 100));
-    float cf = (float)c;
     VF(0x564) = 0.0f;
-    VF(0x568) = (cf / 50.0f) * VF(0xafc);
+    VF(0x568) = (((float)c) / 50.0f) * VF(0xafc);
     UNIVL(0x58) = c;
 }
 

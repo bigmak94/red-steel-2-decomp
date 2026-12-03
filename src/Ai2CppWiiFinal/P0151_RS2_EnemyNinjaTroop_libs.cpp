@@ -1004,7 +1004,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ProcessCombo_StartElement(long p) {
     return r;
 }
 
-// NONMATCHING: 96.1% float compare / threshold block layout differs
+// NONMATCHING: 96.1% th[] float array stores and stack slots differ
 void RS2_EnemyNinjaTroop_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(long, 0x974) != 0) {
@@ -1170,7 +1170,7 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     return 1;
 }
 
-// NONMATCHING: 84.6% return vector built through temporaries, layout differs
+// NONMATCHING: 99.0% vector temp stack slots differ
 vector RS2_EnemyNinjaTroop_libs::Enemy_GetDeflectPosition() {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
@@ -1187,10 +1187,10 @@ vector RS2_EnemyNinjaTroop_libs::Enemy_GetDeflectPosition() {
     OBJ_PosGet_C((OBJ*)NVAR(void*, 0x854), (MTH_tt_Vector3*)&ret);
     vector z(0.0f, 0.0f, MTH_FloatRand_C(-0.5f, 0.5f));
     ret += z;
-    vector h(n.x * 0.5f, n.y * 0.5f, n.z * 0.5f);
+    vector h = n * 0.5f;
     ret += h;
     float a = MTH_FloatRand_C(-0.2f, 0.2f);
-    vector w(cr.x * a, cr.y * a, cr.z * a);
+    vector w = cr * a;
     ret += w;
     return ret;
 }
@@ -1233,7 +1233,7 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ProcessTick() {
     }
 }
 
-// NONMATCHING: 83.6% branch structure of the long decision chain differs
+// NONMATCHING: 88.9% duplicated 0x48c dodge-state blocks (size +52) and reg allocation differ
 long RS2_EnemyNinjaTroop_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     if (IVAR(long, 0x2e7c) == 0) IVAR(float, 0x2e5c) = 0.0f;
@@ -1243,6 +1243,13 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     long t = NVAR(long, 0x20);
     if ((unsigned long)(t - 0x11) <= 1) return 0;
     if (anim == 0x9b || anim == 0x9a || anim == 0x12a) return 0;
+    if (anim == 0x95 || anim == 0x94 || anim == 0x1) {
+        long cnt = IVAR(long, 0xB1AC);
+        if (cnt < 3) {
+            IVAR(long, 0xB1AC) = cnt + 1;
+            return 0;
+        }
+    }
     if (anim == 0x95 || anim == 0x94 || anim == 0x1) {
         if (IVAR(long, 0xB1AC) < 3) {
             goto L49C8;
@@ -1268,7 +1275,7 @@ L4A08:
     }
     IVAR(long, 0xB1AC) = 0;
     if (IVAR(long, 0xa0) == 0xa) {
-        if (NVAR(long, 0x2c1c) != 0 && t == 0x26 && IVAR(long, 0xb0) == 2) {
+        if (NVAR(long, 0x2c1c) != 0 && NVAR(long, 0x20) == 0x26 && IVAR(long, 0xb0) == 2) {
             if (NVAR(long, 0x48c) == 5) NVAR(long, 0x48c) = 4;
             else NVAR(long, 0x48c) = 5;
             Enemy_GotoState_DodgeBullet();
@@ -1281,7 +1288,7 @@ L4A08:
     }
     NVAR(long, 0x2c1c) = 0;
     t = NVAR(long, 0x20);
-    if (t == 0x1e && anim == 0x1b) return 0;
+    if (t == 0x1e && anim != 0x1b) return 0;
     if (IVAR(long, 0xc0) != -1 && t == 0x1f) return 0;
     long r7 = IVAR(long, 0xa0);
     if (r7 == 0xb) {

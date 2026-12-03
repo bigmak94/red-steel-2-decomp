@@ -40,6 +40,7 @@ void OBJ_ControlRenderSet_C(OBJ*, long);
 #define BMV(T, o) (*(T*)((char*)m_vars + (o)))
 struct GRI;
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 static OBJ* lbl_1_bss_C0C;
 class RS2_Breakable_Manager_libs {
 public:
@@ -310,7 +311,6 @@ public:
     void _LD_Breakable_Reinit(object);
 };
 
-// NONMATCHING: 99.8% register order of the m_vars loads
 // Actor_CheckpointExchange__18RS2_Breakable_libsFPll
 void RS2_Breakable_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
@@ -350,11 +350,9 @@ void RS2_Breakable_libs::Actor_CheckpointExchange(long* data, long mode) {
         if (o != 0 && MDF_IsApply_C((MDF*)o)) data[0] |= 0x02000000;
         o = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 2);
         if (o != 0 && MDF_IsApply_C((MDF*)o)) data[0] |= 0x01000000;
-        long v8 = (long)BMV(float, 0x8);
-        data[0] = data[0] | ((v8 & 0x3fff) << 9);
+        data[0] = data[0] | (((long)BMV(float, 0x8) & 0x3fff) << 9);
         data[1] = data[1] | ((BKV(long, 0x87c) & 1) << 31);
-        long x = BKV(long, 0x968);
-        BKV(long, 0x968) = x | (x >> 5);
+        BKV(long, 0x968) = BKV(long, 0x968) | (BKV(long, 0x968) >> 5);
         data[1] = data[1] | (BKV(long, 0x968) & 0x1f);
     }
 }
@@ -498,7 +496,7 @@ void RS2_Breakable_libs::Breakable_BlinkStop() {
     BKV(long, 0x894) = 0;
 }
 
-// NONMATCHING: 97.9% register allocation of the 255-b term
+// NONMATCHING: 98.4% register allocation of the m/b locals
 // Breakable_BlinkIn__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_BlinkIn() {
     SCR2CPP_Context ctx(m_scr);
@@ -513,13 +511,13 @@ void RS2_Breakable_libs::Breakable_BlinkIn() {
     }
     long iv = (long)((float)(255 - b) * g);
     long t = (long)b + iv;
-    long v = ((t << 8) + (m & 0xFF000000)) + ((t << 16) + t);
+    long v = ((t << 16) + t) + ((m & 0xFF000000) + (t << 8));
     if (BKV(long, 0x88c) != 0) {
         MATANIM_SetInt_C(BKV(long, 0x88c), 0, 1, v);
     }
 }
 
-// NONMATCHING: 88.9% register allocation of the m_vars loads and shift order
+// NONMATCHING: 99.0% add operand order and m_vars base register
 // Breakable_BlinkOut__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_BlinkOut() {
     SCR2CPP_Context ctx(m_scr);
@@ -532,8 +530,8 @@ void RS2_Breakable_libs::Breakable_BlinkOut() {
     } else {
         g = 2.0f * (0.5f - a);
     }
-    long iv = (long)((float)b * g);
-    long v = (iv << 16) + iv + (iv << 8) + (m & 0xFF000000);
+    long iv = (long)((float)(long)b * g);
+    long v = (iv << 16) + iv + ((m & 0xFF000000) + (iv << 8));
     if (BKV(long, 0x88c) != 0) {
         MATANIM_SetInt_C(BKV(long, 0x88c), 0, 1, v);
     }
@@ -772,21 +770,22 @@ long RS2_Breakable_libs::Breakable_Reset() {
     return 0;
 }
 
-// NONMATCHING: 98.5% register/branch layout of the flag tests
 // Breakable_IsDashable__18RS2_Breakable_libsFv
 long RS2_Breakable_libs::Breakable_IsDashable() {
     SCR2CPP_Context ctx(m_scr);
     long r31;
-    if (BKV(long, 0x130) == 10) {
-        long b = BKV(long, 0x134);
+    char* bv = (char*)m_initVars;
+    if (*(long*)(bv + 0x130) == 10) {
+        long r3;
+        long b = *(long*)(bv + 0x134);
         r31 = 0;
-        long r3 = 0;
+        r3 = 0;
         if (!(b & 0x80) && b != 8) r3 = 1;
-        if (r3 != 0 && BKV(long, 0x818) == 0) r31 = 1;
+        if (r3 != 0 && *(long*)(bv + 0x818) == 0) r31 = 1;
         { long rv = r31; return rv; }
     }
     r31 = 0;
-    if (BKV(long, 0x170) == 0 && BKV(long, 0x130) != 8 && BKV(long, 0x818) == 0) r31 = 1;
+    if (*(long*)(bv + 0x170) == 0 && *(long*)(bv + 0x130) != 8 && *(long*)(bv + 0x818) == 0) r31 = 1;
     return r31;
 }
 
@@ -1002,7 +1001,7 @@ long RS2_Breakable_libs::Breakable_DestroyWithLift() {
 }
 
 
-// NONMATCHING: 92.1% register allocation (extra saved register) and loop/vector slots
+// NONMATCHING: 98.7% this/mdf saved-register swap (r29/r30)
 // Breakable_Remove__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_Remove() {
     SCR2CPP_Context ctx(m_scr);
@@ -1028,9 +1027,7 @@ void RS2_Breakable_libs::Breakable_Remove() {
     }
     BKV(long, 0x87c) = 1;
     if (BKV(long, 0x14c) != 0) {
-        ObjFromHandle h(SCR_ObjMe_C());
-        RS2_Breakable_Manager_libs* mgr = (RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_C0C, 0, 0));
-        mgr->BreakableManager_UnregisterBreakableByObj(h);
+        ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_C0C, 0, 0)))->BreakableManager_UnregisterBreakableByObj(ObjMe());
         if ((unsigned long)BKV(long, 0x144) <= 1) {
             OBJ* vis = OBJ_MDFGet_C(m_obj, 3, 0);
             vector pos;
@@ -1065,17 +1062,19 @@ void RS2_Breakable_libs::Breakable_Remove() {
             vector t24;
             MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4), (MTH_tt_Vector3*)&t24);
             mx = pos + t24;
-            for (long i = 0; i < 8; i++) {
+            long i = 0;
+            long off = 0;
+            for (; i < 8; i++, off += 12) {
                 vector tc;
-                MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0 + i * 12), (MTH_tt_Vector3*)&tc);
+                MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + off + 0x8a0), (MTH_tt_Vector3*)&tc);
                 vector w = pos + tc;
-                BKV(vector, 0x8a0 + i * 12) = w;
-                if (mn.x > BKV(float, 0x8a0 + i * 12)) mn.x = BKV(float, 0x8a0 + i * 12);
-                if (mn.y > BKV(float, 0x8a4 + i * 12)) mn.y = BKV(float, 0x8a4 + i * 12);
-                if (mn.z > BKV(float, 0x8a8 + i * 12)) mn.z = BKV(float, 0x8a8 + i * 12);
-                if (mx.x < BKV(float, 0x8a0 + i * 12)) mx.x = BKV(float, 0x8a0 + i * 12);
-                if (mx.y < BKV(float, 0x8a4 + i * 12)) mx.y = BKV(float, 0x8a4 + i * 12);
-                if (mx.z < BKV(float, 0x8a8 + i * 12)) mx.z = BKV(float, 0x8a8 + i * 12);
+                *(vector*)((char*)m_initVars + off + 0x8a0) = w;
+                if (mn.x > *(float*)((char*)m_initVars + off + 0x8a0)) mn.x = *(float*)((char*)m_initVars + off + 0x8a0);
+                if (mn.y > *(float*)((char*)m_initVars + off + 0x8a4)) mn.y = *(float*)((char*)m_initVars + off + 0x8a4);
+                if (mn.z > *(float*)((char*)m_initVars + off + 0x8a8)) mn.z = *(float*)((char*)m_initVars + off + 0x8a8);
+                if (mx.x < *(float*)((char*)m_initVars + off + 0x8a0)) mx.x = *(float*)((char*)m_initVars + off + 0x8a0);
+                if (mx.y < *(float*)((char*)m_initVars + off + 0x8a4)) mx.y = *(float*)((char*)m_initVars + off + 0x8a4);
+                if (mx.z < *(float*)((char*)m_initVars + off + 0x8a8)) mx.z = *(float*)((char*)m_initVars + off + 0x8a8);
             }
             GRI* grid = GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos);
             if (grid != 0 && GRID_IsIn_C(grid, (MTH_tt_Vector3*)&pos)) {

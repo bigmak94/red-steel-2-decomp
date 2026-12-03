@@ -596,10 +596,12 @@ void RS2_SliceVolume_libs::Actor_TakeDamage(S_DamageContext d) {
     if (d.w08 == 1) {
         SCR_MainActorGet_C(0);
         float id = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAttackID();
-        if (id == *(float*)((char*)m_initVars + 0x9c)) {
-            return;
-        }
+        if (id == *(float*)((char*)m_initVars + 0x9c)) goto RET;
         *(float*)((char*)m_initVars + 0x9c) = id;
+        goto CHECK;
+    RET:
+        return;
+    CHECK:
         if (*(long*)((char*)m_initVars + 0xa0) == 0) {
             SV_ComputeFirstCut(d);
         }

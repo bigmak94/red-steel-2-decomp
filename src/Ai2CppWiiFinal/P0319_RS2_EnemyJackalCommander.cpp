@@ -1364,7 +1364,7 @@ void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 
 #pragma push
 #pragma warning off (10184)
-// NONMATCHING: 97.7% register allocation of this (r31 vs r29) and loop index regs
+// NONMATCHING: 97.9% register allocation of this (r30 vs r29), loop index/n regs, zero const reuse
 long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
     long i;
     long n;
@@ -1375,15 +1375,15 @@ long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
     if (SCR_TrackTestTransition_C(1)) {
         RS2_EnemyJackalCommander_libs::Enemy_JKC_PlayAnimWarScream();
         *(float*)JKC_VARS(0x2c34) = TIME_Get_C() + 0.6f;
-        *(long*)JKC_VARS(0x2c38) = 0;
+        long off = 0;
+        *(long*)JKC_VARS(0x2c38) = off;
         *(float*)JKC_VARS(0x2c64) = 0.0f;
         n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
         float t = TIME_Get_C();
-        long off = 0;
         for (i = 0; i < n; i++, off += 4) {
             object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
             void* enemy = e.m_handle;
-            void* who = e.m_handle;
+            void* who = *(void* volatile*)&e.m_handle;
             if ((unsigned long)who != (unsigned long)SCR_ObjMe_C()) {
                 OBJ* md = OBJ_MDFGet_C((OBJ*)enemy, 0, 0);
                 if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)md))->Enemy_IsBuffed()

@@ -148,7 +148,8 @@ long RS2_PickUpManager_libs::IncreaseInstance(long t, long n) {
 // NONMATCHING: 98.7% register numbering of loop counter
 void RS2_PickUpManager_libs::PickUpManager_RemoveInstance(object o) {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0; i < 0xf; i++) {
+    long i = 0;
+    for (; i < 0xf; i++) {
         long cnt = PU_IV_L(i * 4 + 0xe50);
         for (long j = 0; j < cnt; j++) {
             unsigned long key = (unsigned long)o.m_handle;
@@ -238,7 +239,6 @@ long RS2_PickUpManager_libs::PickUpManager_PickUpSound(long a, object o) {
     return res;
 }
 
-// NONMATCHING: 98.8% vector temp copy ordering
 long RS2_PickUpManager_libs::PickUpManager_SpawnPickUp(object a, object b, long c, float f, object d) {
     SCR2CPP_Context ctx(m_scr);
     OBJ* ob = OBJ_MDFGet_C((OBJ*)b.m_handle, 0, 0);
@@ -259,7 +259,7 @@ long RS2_PickUpManager_libs::PickUpManager_SpawnPickUp(object a, object b, long 
             } else {
                 if (ob != 0) {
                     vector q;
-                    OBJ_PosGet_C((OBJ*)a.m_handle, &q);
+                    OBJ_PosGet_C((OBJ*)d.m_handle, &q);
                     ((RS2_PickUp_libs*)SCR_go_GetNativeObject((SCR*)ob))->PickUp_SetDropEffet(a, c, f, q.z, PU_IV_F(0xeb8));
                 }
             }

@@ -261,39 +261,36 @@ void RS2_LoadingDoor_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 99% loop counter / offset register allocation differs
 void RS2_LoadingDoor_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     long i;
-    long off = 0;
     for (i = 0; i < 5; i++) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))) {
+        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0xE0))) {
             SCR_tt_StringID_ t = id;
-            ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), t, *(long*)((char*)m_initVars + off + 0xDC), 1);
-            MSGLIB_DoAction(*(long*)((char*)m_initVars + off + 0xDC));
+            ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), t, *(long*)((char*)m_initVars + i * 12 + 0xDC), 1);
+            MSGLIB_DoAction(*(long*)((char*)m_initVars + i * 12 + 0xDC));
         }
-        off += 12;
     }
 }
 
-// NONMATCHING: 98.9% register allocation (count/offset/temp) differs
 void RS2_LoadingDoor_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
-    long n = 0;
-    long i = 0;
-    long off = 0;
-    for (; i < 5; i++, off += 12) {
-        if (((Message_LIB*)this)->MSGLIB_IsValidID(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))) {
-            ids[n].id = ((SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))->id;
-            ids[n].id2 = ((SCR_tt_StringID_*)((char*)m_initVars + off + 0xE0))->id2;
-            n++;
+    OBJ* o;
+    SCR2CPP_Context ctx(m_scr);
+    long i;
+    long count = 0;
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0xE0);
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = ((SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0xE0))->id;
+            ids[count].id2 = ((SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0xE0))->id2;
+            count++;
         }
     }
-    if (n != 0) {
-        OBJ* o = m_obj;
+    if (count != 0) {
+        o = m_obj;
         OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, n);
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, count);
     }
 }
 

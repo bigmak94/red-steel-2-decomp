@@ -82,15 +82,16 @@ public:
 
 void MATANIM_SetInt_C(long, long, long, long);
 
-long MAT_SubCountGet_C(void*);
-void* VIS_MaterialGet_C(VIS*);
+struct K3D_material;
+long MAT_SubCountGet_C(K3D_material*);
+K3D_material* VIS_MaterialGet_C(VIS*);
 long MATANIM_GetInt_C(long, long, long);
 
 void OBJ_RotateLocalY_C(OBJ*, float);
 void OBJ_RotateLocalX_C(OBJ*, float);
 void OBJ_HorizonGet_C(OBJ*, MTH_tt_Vector3*);
 
-// NONMATCHING: 96% register allocation of this/loop variables (original keeps this in r26, j in r25)
+// NONMATCHING: 96.6% register allocation of this/loop variables (original keeps this in r26, j in r25)
 void RS2_FenceUP_libs::FenceUP_Init(object a, object b, object c) {
     SCR2CPP_Context ctx(m_scr);
     if ((OBJ*)a.m_handle != 0) {
@@ -101,8 +102,8 @@ void RS2_FenceUP_libs::FenceUP_Init(object a, object b, object c) {
         OBJ_SightGet_C((OBJ*)a.m_handle, &sight);
         OBJ_SightSet_C(m_obj, &sight, &bank);
     }
-    long flag = 1;
     long i = 0;
+    long flag = 1;
     long j = 0;
     while (flag) {
         void* p = OBJ_MDFGet_C(m_obj, 3, i);
@@ -212,18 +213,17 @@ void RS2_FenceUP_libs::FenceUP_Hide() {
     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, FU_INIT(long, 0x48)), 0, 1);
 }
 
-// NONMATCHING: 98% stack slot order of the local vectors
+// NONMATCHING: 98.9% stack slot order of the local vectors
 long RS2_FenceUP_libs::FenceUP_ComputeFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
     if (FU_INIT(long, 0x44) == 1) {
         float dt = TIME_GetDT_C();
         FU_INIT(float, 0x24) = FU_INIT(float, 0x24) + dt;
-        vector bk1, sg1;
+        vector pos, sg1, bk1, p0;
         OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), &bk1);
         OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), &sg1);
         OBJ_SightSet_C(m_obj, &sg1, &bk1);
-        vector p0, pos;
         OBJ_PosGet_C(FU_INIT(OBJ*, 0x0), &p0);
         pos = p0;
         if (FU_INIT(float, 0x24) >= FU_INIT(float, 0x20)) {
@@ -278,24 +278,21 @@ long RS2_FenceUP_libs::FenceUP_ComputeFall() {
     return ret;
 }
 
-// NONMATCHING: 91% stack slot order of the local vectors and a hoisted 0.0f constant
+// NONMATCHING: 91.4% stack slot order of the local vectors and a hoisted 0.0f constant
 long RS2_FenceUP_libs::FenceUP_ComputeVFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
     float dt = TIME_GetDT_C();
     FU_INIT(float, 0x24) = FU_INIT(float, 0x24) + dt;
-    vector bk1;
+    vector pos, sg1, bk1, p0;
     OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), &bk1);
-    vector sg1;
     OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), &sg1);
     OBJ_SightSet_C(m_obj, &sg1, &bk1);
     vector hz;
     OBJ_HorizonGet_C(m_obj, &hz);
     vector t1(hz.x * 0.04f, hz.y * 0.04f, hz.z * 0.04f);
-    vector p0;
     OBJ_PosGet_C(FU_INIT(OBJ*, 0x0), &p0);
     vector t2 = p0 + t1;
-    vector pos;
     pos = t2;
     if (FU_INIT(float, 0x24) >= FU_INIT(float, 0x20)) {
         float f2 = (FU_INIT(float, 0x24) - FU_INIT(float, 0x20)) / 0.4f;
@@ -410,7 +407,7 @@ long RS2_FenceUP_libs::FenceUP_ComputeWFall() {
     return ret;
 }
 
-// NONMATCHING: 98% float register assignment of the ratio and angle locals
+// NONMATCHING: 99.1% float register assignment of the angle/progress locals (f30/f31 swapped)
 long RS2_FenceUP_libs::FenceUP_ComputeFFall() {
     SCR2CPP_Context ctx(m_scr);
     float f31;
@@ -454,11 +451,11 @@ long RS2_FenceUP_libs::FenceUP_ComputeFFall() {
                 f31 = -0.5235988f;
             }
         } else {
-            if (FU_INIT(long, 0x40) == 1) {
+            if (FU_INIT(long, 0x40) != 1) {
+                f31 = -0.5235988f;
+            } else {
                 f29 = -f29;
                 f31 = 0.5235988f;
-            } else {
-                f31 = -0.5235988f;
             }
         }
         pos.z = pos.z - 5.0f * f30;

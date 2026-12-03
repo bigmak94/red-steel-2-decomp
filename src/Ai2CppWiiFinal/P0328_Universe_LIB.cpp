@@ -66,11 +66,10 @@ float Universe_ChapterBonusLifeCompute(SCR* scr, object o) {
     return 1.0f + 0.5f / c;
 }
 
-// NONMATCHING: 99.0% branch layout of the rank chain
 long Universe_ChapterLifeRankCompute(SCR* scr, object o) {
     float f = Universe_ChapterBonusLifeCompute(scr, o);
-    if (!(f >= 1.4f)) return 1;
-    if (!(f >= 1.2f)) return 2;
+    if (f >= 1.4f) return 1;
+    if (f >= 1.2f) return 2;
     return 3;
 }
 
@@ -152,10 +151,10 @@ long Universe_ChapterRewardCompute(SCR* scr, object o, long v) {
     return reward + UNIV_L(0xea74);
 }
 
-// NONMATCHING: 96.8% zero-value register allocation in clear loops
+// NONMATCHING: 97.1% zero-value register allocation in clear loops
 void Universe_ReinitCheckPointInfos(SCR* scr, object o) {
-    long k = 0;
     long off = 0;
+    long k = 0;
     while (k < UNIV_L(0x9c78)) {
         *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x9c7c) = 0;
         k++;
@@ -249,7 +248,7 @@ void Univers_CleanAllMapsCheckpointsAndMessages(SCR* scr, object o) {
     UNIV_L(0xe8bc) = z;
 }
 
-// NONMATCHING: 85.0% indexed table access: compiler folds the constant into the displacement (original uses lwzx)
+// NONMATCHING: 88.7% loop counter register allocation (universe indexes use array form on the i*24 stride)
 void Universe_BackupCheckPointInfos(SCR* scr, object o, long flag) {
     unsigned long k1 = (unsigned long)OBJ_KeyGet_C(MDF_OwnerGet_C((MDF*)UNIV_P(0x13e8c)));
     unsigned long k2 = (unsigned long)OBJ_KeyGet_C(MDF_OwnerGet_C((MDF*)UNIV_P(0x13e88)));
@@ -267,12 +266,12 @@ void Universe_BackupCheckPointInfos(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0xE984)) {
             if (k1 == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3a62]) {
                 long m = i * 24;
-                k1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9a8));
-                b1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9ac));
-                b2 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9b0));
-                b3 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9b4));
-                b4 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9b8));
-                b5 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9bc));
+                k1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6a];
+                b1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6b];
+                b2 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6c];
+                b3 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6d];
+                b4 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6e];
+                b5 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6f];
                 break;
             }
             i++;
@@ -311,12 +310,12 @@ void Universe_BackupCheckPointInfos(SCR* scr, object o, long flag) {
     while (i < UNIV_L(0xE984)) {
         if (k1 == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3a62]) {
             long m = i * 24;
-            k1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9a8));
-            b1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9ac));
-            b2 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9b0));
-            b3 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9b4));
-            b4 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9b8));
-            b5 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + (m + 0xe9bc));
+            k1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6a];
+            b1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6b];
+            b2 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6c];
+            b3 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6d];
+            b4 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6e];
+            b5 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6f];
             break;
         }
         i++;
@@ -353,7 +352,7 @@ void Universe_BackupCheckPointInfos(SCR* scr, object o, long flag) {
     Univers_CleanAllMapsCheckpointsAndMessages(scr, o);
 }
 
-// NONMATCHING: 86.1% indexed table access folding (original uses lwzx/stwx)
+// NONMATCHING: 96.1% loop counter register allocation (stride-4 vs stride-8 induction variables)
 void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
     long i, v, a, b, c, d, e;
     if (flag != 0) {
@@ -368,9 +367,9 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
             v = *(long*)(UP(0x4E80) + i * 4);
             ((long*)SCR_go_GetUniverseInit())[i + 0x271f] = v;
             v = *(long*)(UP(0x4F80) + b);
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9D7C)) = v;
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9D7C) = v;
             v = *(long*)(UP(0x4F84) + b);
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9D80)) = v;
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9D80) = v;
             i++;
             b += 8;
         }
@@ -382,9 +381,9 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
             v = *(long*)(UP(0x5184) + i * 4);
             ((long*)SCR_go_GetUniverseInit())[i + 0x27e0] = v;
             v = *(long*)(UP(0x5204) + b);
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xA000)) = v;
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xA000) = v;
             v = *(long*)(UP(0x5208) + b);
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xA004)) = v;
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xA004) = v;
             i++;
             b += 8;
         }
@@ -395,10 +394,10 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0x9AC4)) {
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0x9AC8));
             ((long*)SCR_go_GetUniverseInit())[i + 0x3a31] = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9B08));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE904)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9B0C));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE908)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9B08);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE904) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9B0C);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE908) = v;
             i++;
             b += 8;
         }
@@ -409,18 +408,18 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0x9B88)) {
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0x9B8C));
             ((long*)SCR_go_GetUniverseInit())[i + 0x3a62] = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BAC));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9A8)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BB0));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9AC)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BB4));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9B0)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BB8));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9B4)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BBC));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9B8)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BC0));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9BC)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BAC);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9A8) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BB0);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9AC) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BB4);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9B0) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BB8);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9B4) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BBC);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9B8) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BC0);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9BC) = v;
             i++;
             c += 24;
         }
@@ -455,10 +454,10 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         b = 0;
         a = 0;
         while (i < UNIV_L(0x94B4)) {
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x8EB4));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xDCB0)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x8EB8));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xDCB4)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x8EB4);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xDCB0) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x8EB8);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xDCB4) = v;
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0x92B4));
             ((long*)SCR_go_GetUniverseInit())[i + 0x382c] = v;
             i++;
@@ -469,10 +468,10 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         b = 0;
         a = 0;
         while (i < UNIV_L(0x9AB8)) {
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x94B8));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE2B4)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x94BC));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE2B8)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x94B8);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE2B4) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x94BC);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE2B8) = v;
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0x98B8));
             ((long*)SCR_go_GetUniverseInit())[i + 0x39ad] = v;
             i++;
@@ -495,9 +494,9 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0x9C78)) {
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0x9C7C));
             *(long*)(UP(0x4E80) + i * 4) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9D7C));
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9D7C);
             *(long*)(UP(0x4F80) + b) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9D80));
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9D80);
             *(long*)(UP(0x4F84) + b) = v;
             i++;
             b += 8;
@@ -509,9 +508,9 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0x9F7C)) {
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0x9F80));
             *(long*)(UP(0x5184) + i * 4) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xA000));
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xA000);
             *(long*)(UP(0x5204) + b) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xA004));
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xA004);
             *(long*)(UP(0x5208) + b) = v;
             i++;
             b += 8;
@@ -523,10 +522,10 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0xE8C0)) {
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0xE8C4));
             ((long*)SCR_go_GetUniverseInit())[i + 0x26b2] = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE904));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9B08)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE908));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x9B0C)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE904);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9B08) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE908);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x9B0C) = v;
             i++;
             b += 8;
         }
@@ -537,18 +536,18 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         while (i < UNIV_L(0xE984)) {
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0xE988));
             ((long*)SCR_go_GetUniverseInit())[i + 0x26e3] = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9A8));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BAC)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9AC));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BB0)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9B0));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BB4)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9B4));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BB8)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9B8));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BBC)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0xE9BC));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (c + 0x9BC0)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9A8);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BAC) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9AC);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BB0) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9B0);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BB4) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9B4);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BB8) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9B8);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BBC) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + c + 0xE9BC);
+            *(long*)((char*)SCR_go_GetUniverseInit() + c + 0x9BC0) = v;
             i++;
             c += 24;
         }
@@ -583,10 +582,10 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         b = 0;
         a = 0;
         while (i < UNIV_L(0xE2B0)) {
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xDCB0));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x8EB4)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xDCB4));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x8EB8)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xDCB0);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x8EB4) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xDCB4);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x8EB8) = v;
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0xE0B0));
             ((long*)SCR_go_GetUniverseInit())[i + 0x24ad] = v;
             i++;
@@ -597,10 +596,10 @@ void Universe_Copy_Raw2Map(SCR* scr, object o, long flag) {
         b = 0;
         a = 0;
         while (i < UNIV_L(0xE8B4)) {
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE2B4));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x94B8)) = v;
-            v = *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0xE2B8));
-            *(long*)((char*)SCR_go_GetUniverseInit() + (b + 0x94BC)) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE2B4);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x94B8) = v;
+            v = *(long*)((char*)SCR_go_GetUniverseInit() + b + 0xE2B8);
+            *(long*)((char*)SCR_go_GetUniverseInit() + b + 0x94BC) = v;
             v = *(long*)((char*)SCR_go_GetUniverseInit() + (i * 4 + 0xE6B4));
             ((long*)SCR_go_GetUniverseInit())[i + 0x262e] = v;
             i++;

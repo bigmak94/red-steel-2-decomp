@@ -2091,7 +2091,7 @@ END:
     ;
 }
 
-// NONMATCHING: 95% best-effort translation (remaining diff in branch layout of the mode switch)
+// NONMATCHING: 99.3% register order of the final float constant loads (fadds f0,f1,f0 with the constant in f0)
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
     long lvl = 0x5f;
@@ -2104,8 +2104,8 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateShootSequence() {
     if (Enemy_IsMyTargetIsParrying() != 0) lvl = 0x1e;
     switch (*(long*)((char*)m_vars + 0x960)) {
     case 0:
-        if (MTH_IntRand_C(1, 100) < lvl) Enemy_ComputeMissedShootLocation();
-        else Enemy_ComputePassedShootLocation(0.0f, 0.0f);
+        if (MTH_IntRand_C(1, 100) >= lvl) Enemy_ComputePassedShootLocation(0.0f, 0.0f);
+        else Enemy_ComputeMissedShootLocation();
         break;
     case 1:
         Enemy_ComputePassedShootLocation(0.25f, 0.0f);
@@ -2124,7 +2124,7 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateShootSequence() {
     if (Enemy_IsInDangerMode() != 0)
         *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) - 0.4f;
     if (Enemy_IsMyTargetIsParrying() != 0)
-        *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) * 1.5f;
+        *(float*)((char*)m_vars + 0x914) *= 1.5f;
     if (st == 4)
         *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) + 0.3f;
 }
@@ -2243,18 +2243,16 @@ long RS2_EnemyJackalSupport_2Guns_libs::EnemySupport_ShouldContinueToMove() {
     return 1;
 }
 
-// NONMATCHING: 98.7% final branch layout (bne/beq) on the Enemy_IsValidForAttack test
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldStartBurst() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x584) != 0) goto FAIL;
     if (TIME_Get_C() - *(float*)((char*)m_vars + 0x58c) < 5.0f) goto FAIL;
     if (MTH_FloatRand_C(0.0f, 100.0f) < 50.0f) goto FAIL;
     if (Enemy_IsValidForAttack() != 0) goto ONE;
-    goto FAIL;
-ONE:
-    return 1;
 FAIL:
-    return 0;
+    { long rv = 0; return rv; }
+ONE:
+    { long rv = 1; return rv; }
 }
 
 

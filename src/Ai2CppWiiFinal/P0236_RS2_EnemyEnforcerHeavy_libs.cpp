@@ -1874,13 +1874,12 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_ENH_RequestShakeForFootStep() {
     }
 }
 
-// NONMATCHING: 96.2% stack layout of the temporaries and pA copy differs
 void RS2_EnemyEnforcerHeavy_libs::Enemy_Sfx_FootStep(long idx) {
     SCR2CPP_Context ctx(m_scr);
     vector pA;
     OBJ_PosGet_C((OBJ*)*(void**)((char*)m_vars + idx * 4 + 0x848), &pA);
     pA.z = *(float*)((char*)m_vars + 0x1E58);
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90))))->SfxManager_Fx_Launch(ObjFromHandle(SCR_ObjMe_C()), 0x3000A, object(), -1, object(), vector(pA), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.4f, 0);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90))))->SfxManager_Fx_Launch(ObjFromHandle(SCR_ObjMe_C()), 0x3000A, object(), -1, object(), pA, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.4f, 0);
     Enemy_ENH_RequestShakeForFootStep();
 }
 

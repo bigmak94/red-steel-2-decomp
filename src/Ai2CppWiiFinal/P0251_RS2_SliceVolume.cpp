@@ -316,9 +316,7 @@ long RS2_SliceVolume::_SliceVolume_Fade() {
         if (MV(float, 0x18) < 3.0f) {
             if (IV(long, 0xF8) == 0) {
                 IV(long, 0xF8) = 1;
-                long i; long off;
-                i = 0; off = 0;
-                for (; i < IV(long, 0x90); i++, off += 4) {
+                for (long off = 0, i = 0; i < IV(long, 0x90); i++, off += 4) {
                     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x74), 3, 0), 0, 1);
                     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x74), 3, 1), 1, 0);
                 }

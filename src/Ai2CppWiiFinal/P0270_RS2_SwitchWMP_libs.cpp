@@ -469,13 +469,10 @@ void RS2_SwitchWMP_libs::SwitchWMP_SetActive(long a) {
     if (a == 0) { SwitchWMP_ReinitLights(); }
 }
 
-// NONMATCHING: 92.0% object temp for CheckPointMgr call stored too late
 void RS2_SwitchWMP_libs::SwitchWMP_Activate(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (SWI_L(0x450) != 0 && a != 0) {
-        long v = SWI_L(0x458);
-        void* mgr = SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea0));
-        ((RS2_CheckPointMgr_libs*)mgr)->CheckPointMgr_SaveCheckPoint(*(object*)&v, SWI_L(0x454), 2);
+        ((RS2_CheckPointMgr_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea0)))->CheckPointMgr_SaveCheckPoint(ObjFromHandle(SWI_L(0x458)), SWI_L(0x454), 2);
         SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_998);
     }
     SWV_L(0x3ec) = a;
@@ -730,7 +727,7 @@ long RS2_SwitchWMP_libs::SwitchWMP_LookAtFinished() {
     return 0;
 }
 
-// NONMATCHING: 89.5% loop register allocation and message temp layout
+// NONMATCHING: 98.2% loop register allocation (this in r31 vs r28)
 void RS2_SwitchWMP_libs::SwitchWMP_TriggerOnEnding() {
     SCR2CPP_Context ctx(m_scr);
     SWI_L(0xe04) = 1;
@@ -743,12 +740,7 @@ void RS2_SwitchWMP_libs::SwitchWMP_TriggerOnEnding() {
     off = 0;
     for (long j = 0; j < 5; j++, off += 0xc) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0xd1c)) != 0) {
-            S_Message msg;
-            unsigned long* src = (unsigned long*)((char*)m_initVars + off + 0xd1c);
-            msg.a = src[0];
-            msg.b = src[1];
-            msg.c = SWI_L(off + 0xd24);
-            ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
+            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + off + 0xd1c));
         }
     }
 }

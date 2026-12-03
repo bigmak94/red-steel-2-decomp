@@ -1346,7 +1346,7 @@ class RS2_EnemyManager_libs {
 public:
     long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o);
 };
-// NONMATCHING: 96% r31 flag always 0 in target (folded here), block layout
+// NONMATCHING: 97% r31 flag always 0 in target (folded here), block layout
 long RS2_EnemyEnforcerHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     long r31;
@@ -1465,11 +1465,15 @@ BA14:
     }
     {
         long c = *(long*)((char*)m_vars + 0x20);
-        if ((unsigned long)(c - 0x11) <= 1 || c == 0xa || c == 0xd || c == 6) {
-            r31 = 0;
-        } else if (c == 0x13) {
-            return 1;
-        }
+        if ((unsigned long)(c - 0x11) <= 1 || c == 0xa || c == 0xd || c == 6) goto Z31;
+        if (c == 0x13) goto RET1;
+        goto AFT31;
+    Z31:
+        r31 = 0;
+        goto AFT31;
+    RET1:
+        return 1;
+    AFT31:;
     }
     if (r31 == 0) return 0;
     *(long*)((char*)m_initVars + 0x2e54) = *(long*)((char*)m_initVars + 0x2e3c) + 1;
@@ -1571,7 +1575,6 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_IsValidForAttack() {
     if (*(long*)((char*)m_initVars + 0xB1A4) != 0) return 0;
     return RS2_Enemy_libs::Enemy_IsValidForAttack();
 }
-// NONMATCHING: 98% float register allocation around the fmadds term
 void RS2_EnemyEnforcerHeavy_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x10000 - 0x4e4c) != 0) {
@@ -1591,16 +1594,16 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_UpdateShootSequence() {
     } else if (RS2_Enemy_libs::Enemy_IsInDangerMode()) {
         f = 0.05f;
     }
-    float v = 0.002f * *(float*)((char*)m_vars + 0x5c0) + f;
-    f = MTH_FloatMin_C(0.2f, v);
+    f += 0.002f * *(float*)((char*)m_vars + 0x5c0);
+    f = MTH_FloatMin_C(0.2f, f);
     if (!RS2_Enemy_libs::Enemy_IsMyTargetSeeMeFront()) {
-        f = f + 0.3f;
+        f += 0.3f;
     }
     RS2_Enemy_libs::Enemy_ComputeRafaleLocation(*(float*)((char*)m_initVars + 0x10000 - 0x4e50), f);
 }
 typedef void (*VFn_Native2)(void*, long);
 struct NatVt50 { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(long); };
-// NONMATCHING: 99.4% vtable register (r12) for the native-object call
+// NONMATCHING: 99.3% vtable register (r5 vs r12) for the native-object call
 void RS2_EnemyEnforcerHeavy_libs::Enemy_InitRafale() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_vars + 0x9a4) = 1.0f;
@@ -1621,7 +1624,7 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_InitRafale() {
         *(float*)((char*)m_initVars + 0xB1A0) = 0.5f;
     }
     void* o = SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + 0x8a8));
-    ((NatVt50*)o)->f50(0x14);
+    ((VFn_P1)((*(void***)((char*)o + 4))[0xd0 / 4]))(o, 0x14);
 }
 void* SCR_go_GetNativeObject(SCR* p);
 class RS2_WeaponGatling_libs {
@@ -1630,12 +1633,12 @@ public:
 };
 typedef void (*VFn_Native)(void*, long);
 struct NatVt62 { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(); virtual void f57(); virtual void f58(); virtual void f59(); virtual void f60(long); };
-// NONMATCHING: 99.8% vtable register (r12) for the native-object call
+// NONMATCHING: 99.6% vtable register (r5 vs r12) for the native-object call
 void RS2_EnemyEnforcerHeavy_libs::Enemy_EndRafale() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x8a8) != 0) {
         void* o = SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + 0x8a8));
-        ((NatVt62*)o)->f60(0x14);
+        ((VFn_P1)((*(void***)((char*)o + 4))[0xf8 / 4]))(o, 0x14);
         ((RS2_WeaponGatling_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + 0x8a8)))->Weapon_UpdateSfx(0, *(float*)((char*)m_initVars + 0xB1A8));
     }
     if (*(long*)((char*)m_initVars + 0xB1A4) == 0) {
@@ -1913,7 +1916,7 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_ChooseCombo_Push() {
     *(long*)((char*)m_vars + 0x8dc) = 1;
 }
 
-// NONMATCHING: 97% stack slot order of the temp vectors, block layout
+// NONMATCHING: 98% stack slot order of the temp vectors, switch dispatch
 void RS2_EnemyEnforcerHeavy_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars + 0x870) = -1;
@@ -1941,31 +1944,37 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_ChooseAttack() {
     }
     {
         long v = *(long*)((char*)m_vars + 0x8e0);
-        if ((unsigned long)(v - 6) <= 2) {
-            Enemy_ChooseCombo_Push();
-            goto END;
-        }
+        if ((unsigned long)(v - 6) <= 2) goto CA_PUSH;
         switch (v) {
-        case 9:
-            *(long*)((char*)m_vars + 0x870) = 8;
-            break;
-        case 0xa:
-            *(long*)((char*)m_vars + 0x870) = 9;
-            break;
-        case 0xb:
-            *(long*)((char*)m_vars + 0x870) = 6;
-            break;
-        case 0xc:
-            *(long*)((char*)m_vars + 0x870) = 7;
-            break;
-        case 4:
-            *(long*)((char*)m_vars + 0x870) = 8;
-            break;
-        default:
-            *(long*)((char*)m_vars + 0x8dc) = 0;
-            *(long*)((char*)m_vars + 0x870) = 0;
-            break;
+        case 9: goto CA_9;
+        case 0xa: goto CA_A;
+        case 0xb: goto CA_B;
+        case 0xc: goto CA_C;
+        case 4: goto CA_4;
+        default: goto CA_DEF;
         }
+    CA_PUSH:
+        Enemy_ChooseCombo_Push();
+        goto END;
+    CA_9:
+        *(long*)((char*)m_vars + 0x870) = 8;
+        goto END;
+    CA_A:
+        *(long*)((char*)m_vars + 0x870) = 9;
+        goto END;
+    CA_B:
+        *(long*)((char*)m_vars + 0x870) = 6;
+        goto END;
+    CA_C:
+        *(long*)((char*)m_vars + 0x870) = 7;
+        goto END;
+    CA_4:
+        *(long*)((char*)m_vars + 0x870) = 8;
+        goto END;
+    CA_DEF:
+        *(long*)((char*)m_vars + 0x8dc) = 0;
+        *(long*)((char*)m_vars + 0x870) = 0;
+        goto END;
     }
     goto END;
 L3A8:
@@ -2119,7 +2128,7 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_ShouldAttackAfterProtect() {
     SCR2CPP_Context ctx(m_scr);
     return 1;
 }
-// NONMATCHING: 98% register allocation of the float loads, branch layout
+// NONMATCHING: 98% register allocation of the float loads
 long RS2_EnemyEnforcerHeavy_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     float t = *(float*)((char*)m_initVars + 0x2f58);
@@ -2133,11 +2142,11 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_ShouldMoveInAttack() {
         float w = *(float*)((char*)m_vars + 0x5c0) - *(float*)((char*)m_vars + 0xa74);
         if (w > u) goto one;
     }
-    if (RS2_Enemy_libs::Enemy_IsAnEnemyInFrontOfMe(7.0f, 2.0f) == 1) goto one;
-zero:
-    return 0;
+    if (RS2_Enemy_libs::Enemy_IsAnEnemyInFrontOfMe(7.0f, 2.0f) != 1) goto zero;
 one:
     return 1;
+zero:
+    return 0;
 }
 void RS2_EnemyEnforcerHeavy_libs::Enemy_StartSlash() {
     SCR2CPP_Context ctx(m_scr);

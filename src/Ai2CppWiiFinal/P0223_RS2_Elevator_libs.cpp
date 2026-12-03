@@ -236,7 +236,7 @@ long RS2_Elevator_libs::TExec_Elevator_GotoFloor(ViD_tt_Stock_& stk) {
 }
 
 // ---- TExec_Elevator_NotifyFloor__17RS2_Elevator_libsFR13ViD_tt_Stock_ ----
-// NONMATCHING: 91.6% loop address arithmetic order and stock pointer register allocation differ
+// NONMATCHING: 91.7% loop address arithmetic order and stock pointer register allocation differ
 long RS2_Elevator_libs::TExec_Elevator_NotifyFloor(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)&stk > -1) {
@@ -251,7 +251,9 @@ long RS2_Elevator_libs::TExec_Elevator_NotifyFloor(ViD_tt_Stock_& stk) {
                     SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVL(0x1790) * 0x460 + off + 0x1b0));
                 }
             }
-            for (long k = 0, off = 0; k < 5; k++, off += 0xc) {
+            long off = 0;
+            long k = 0;
+            for (; k < 5; k++, off += 0xc) {
                 if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + IVL(0x1790) * 0x3c + off + 0x84)) != 0) {
                     S_Message msg = *(S_Message*)((char*)m_initVars + IVL(0x1790) * 0x3c + off + 0x84);
                     ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
@@ -331,7 +333,7 @@ long RS2_Elevator_libs::TRIGGER_TExec_Elevator_GoDown(void* self, ViD_tt_Stock_&
 }
 
 // ---- MSGLIB_ParseMessage__17RS2_Elevator_libsF16SCR_tt_StringID_l ----
-// NONMATCHING: 98.3% register allocation of loop counters and this/arg differ
+// NONMATCHING: 98.4% register allocation of loop counters and this/arg differ
 void RS2_Elevator_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     for (long k = 0, off = 0; k < 5; k++, off += 0xc) {
@@ -456,7 +458,7 @@ static char lbl_1_rodata_7488[] =
     "Elevator : floor's door object is not a mover neither a simple door !\0\0\0"
     "Elevator : switch object is not an actionnable !";
 
-// NONMATCHING: 97.1% string-literal arg order and one 8-byte-short loop (break/rotated loop layout)
+// NONMATCHING: 97.2% string-literal arg order (debug-blob first string as mr not addi) and loop layout (break/rotated loop)
 long RS2_Elevator_libs::Elevator_FirstInit(ViD_tt_Stock_& stk) {
     char* str;
     unsigned long* keys = lbl_1_bss_7D0;

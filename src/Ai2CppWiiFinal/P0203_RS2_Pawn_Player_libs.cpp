@@ -1697,7 +1697,7 @@ void RS2_Pawn_Player_libs::PawnPlr_SlashStart() {
     }
     *(long*)((char*)m_initVars + 0x1f28) = 0;
 }
-// NONMATCHING: 97.5% stack layout (object temporary before SCR_ObjMe_C)
+// NONMATCHING: 98.5% stack layout (object temporary before SCR_ObjMe_C)
 // PawnPlr_HiddenMoveStart__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     SCR2CPP_Context ctx(m_scr);
@@ -1710,7 +1710,6 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_HiddenMove(pid);
     if (*(long*)((char*)m_initVars + 0x5a8) == -1) {
         object zero;
-        zero.m_handle = 0;
         object me = ObjMe();
         *(long*)((char*)m_initVars + 0x5a8) = SFX_NATIVE()->SfxManager_Fx_GetId(me, 0x4000d, zero);
         object o54;

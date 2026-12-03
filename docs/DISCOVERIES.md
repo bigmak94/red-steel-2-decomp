@@ -329,3 +329,9 @@ then `return WM_AccelGet(...);` in the function (other paths may still `return v
 Tried (P0335 _Breakable_Init): `base + 0`, `&lbl[0]`, a struct blob with `base->s0` member access, and real
 string literals under `#pragma pool_strings on` (gives `@stringBase0` but per-use `lis/addi`, 91.5%). None
 reproduce the hoisted base + `addi r5,r31,0`. Still unsolved; don't spend attempts on it.
+
+## Out-of-line `__ct__6vectorFfff` calls (SOLVED, round 2 batch 74, P0275 RandomRotation 90.6% -> OK)
+When the target CALLS `bl __ct__6vectorFfff` for `vector(a,b,c)` temporaries instead of inlining the stores,
+wrap the whole function in `#pragma dont_inline on` / `#pragma dont_inline off`. That also makes the
+`SCR2CPP_Context` guard's ctor/dtor out-of-line calls, so replace the guard with explicit
+`SCR_tt_MemoContext_ mc; SCR2CPP_PushContext(mc, m_scr); ... SCR2CPP_PopContext(mc);` (on every return path).

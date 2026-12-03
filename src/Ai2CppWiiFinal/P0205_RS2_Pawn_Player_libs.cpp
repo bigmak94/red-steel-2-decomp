@@ -1318,7 +1318,7 @@ void RS2_Pawn_Player_libs::PawnPlr_FFShoot() {
     }
 }
 
-// NONMATCHING: 90.4% S_DamageContext copy-ctor temp, early-return PopContext path, stack layout
+// NONMATCHING: 91.4% S_DamageContext copy-ctor temp, early-return PopContext path, stack layout
 void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeStart() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_Power(1);
@@ -1410,7 +1410,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeStart() {
     }
 }
 
-// NONMATCHING: 96.6% early-return PopContext paths and vtable-call register choice
+// NONMATCHING: 97.4% early-return PopContext paths and vtable-call register choice
 void RS2_Pawn_Player_libs::PawnPlr_Power_LiftStart() {
     char* base = lbl_1_bss_6F0;
     SCR2CPP_Context ctx(m_scr);
@@ -1618,7 +1618,7 @@ void RS2_Pawn_Player_libs::PawnPlr_CounteredShotCompute(vector p) {
     }
 }
 
-// NONMATCHING: 88.3% early-return PopContext path and stack layout
+// NONMATCHING: 90.0% early-return PopContext path and stack layout
 void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveStart() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_Power(2);
@@ -1727,7 +1727,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveStart() {
     }
 }
 
-// NONMATCHING: 91.9% impact-area loop and stat/sfx branch layout approximated
+// NONMATCHING: 92.5% impact-area loop and stat/sfx branch layout approximated
 void RS2_Pawn_Player_libs::PawnPlr_CounteredStart() {
     char* base = lbl_1_bss_6F0;
     SCR2CPP_Context ctx(m_scr);

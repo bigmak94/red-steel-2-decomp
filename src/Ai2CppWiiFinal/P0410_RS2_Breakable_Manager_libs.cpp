@@ -58,12 +58,12 @@ void RS2_Breakable_Manager_libs::BreakableManager_RegisterBreakable(object o) {
 }
 
 // BreakableManager_UnregisterBreakableByObj__26RS2_Breakable_Manager_libsF6object
-// NONMATCHING: 98.9% register assignment of the loop (v/n swapped)
 void RS2_Breakable_Manager_libs::BreakableManager_UnregisterBreakableByObj(object o) {
     SCR2CPP_Context ctx(m_scr);
     unsigned long h = OBJ_ObjRefGet_C((OBJ*)o.m_handle);
+    long n;
     BM_Vars* v = (BM_Vars*)m_vars;
-    long n = v->count;
+    n = v->count;
     long i = 0;
     long off = 0;
     unsigned long* e = v->entries;

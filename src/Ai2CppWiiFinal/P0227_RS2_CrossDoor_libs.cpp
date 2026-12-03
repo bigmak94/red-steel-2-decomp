@@ -502,7 +502,7 @@ END:
     return 0;
 }
 
-// NONMATCHING: 99.8% stack slot of the signal struct copy
+// NONMATCHING: 99.9% stack slot of the signal struct copy
 static char lbl_1_rodata_7660[] = "CB_CrossDoor_Gateway";
 void RS2_CrossDoor_libs::CrossDoor_LoadDLU() {
     SCR2CPP_Context ctx(m_scr);
@@ -648,6 +648,7 @@ long RS2_CrossDoor_libs::TRIGGER_TExec_CrossDoor_Open(void* self, ViD_tt_Stock_&
     return ((RS2_CrossDoor_libs*)self)->TExec_CrossDoor_Open(stk);
 }
 
+// NONMATCHING: 99.6% last store uses the same base register (r31 form not reproduced)
 #pragma push
 #pragma opt_propagation off
 void RS2_CrossDoor_libs::CrossDoor_Base_StaticInit() {

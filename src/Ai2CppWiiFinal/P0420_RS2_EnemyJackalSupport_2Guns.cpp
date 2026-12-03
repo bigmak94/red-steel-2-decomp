@@ -1375,10 +1375,11 @@ long MTH_FloatNullEpsilon_C(float);
 long SCR_b_CheckMetaDuring();
 void SCR_InitMetaWait(float);
 
-// NONMATCHING: 88% register allocation of the dodge/loop counter (r30 instead of r29) and extra stack copies
+// NONMATCHING: 94.1% register allocation of the dodge/loop counter (r30 instead of r29) and extra stack copies
 long RS2_EnemyJackalSupport_2Guns::_RS2_EnemyJackalSupport_2Guns_State_Defense() {
-    float f31;
     long r29;
+    char* ui;
+    float f31;
     long st = SCR_i_GetMetaLabel();
     if (st == 5) goto L_608;
     if (st == 6) goto L_6CC;
@@ -1392,7 +1393,7 @@ long RS2_EnemyJackalSupport_2Guns::_RS2_EnemyJackalSupport_2Guns_State_Defense()
         } else if (f1 <= 7.0f) {
             r29 = Enemy_JKS_GetDodgeFromDirPriority(3, 1, 2, -1);
         } else {
-            char* ui = (char*)m_initVars + 0x10000;
+            ui = (char*)m_initVars + 0x10000;
             long rnd = MTH_IntRand_C(4, 5);
             if (*(long*)(ui - 0x4e68) >= rnd) {
                 *(long*)(ui - 0x4e68) = 0;
@@ -1411,11 +1412,7 @@ L_608:
     f31 = 0.3f;
     goto L_6B4;
 L_618:
-    if (r29 == 0) {
-        r29 = r29 + 1;
-        goto L_6A8;
-    }
-    r29 = r29 + 1;
+    if (r29++ == 0) goto L_6A8;
     return 1;
 L_630:
     if (RS2_Enemy_libs::Enemy_IsAnimFinished() != 0) {
@@ -1424,7 +1421,7 @@ L_630:
     }
     *(long*)((char*)m_vars + 0x8a4) = *(long*)((char*)m_vars + 0x58);
     {
-        char* ui = (char*)m_initVars + 0x10000;
+        ui = (char*)m_initVars + 0x10000;
         float t = TIME_Get_C();
         if (t > f31 + *(float*)(ui - 0x4e70)) {
             if (*(long*)(ui - 0x4e60) < 3) Enemy_UpdateShootWhileMoving();
@@ -1432,11 +1429,7 @@ L_630:
     }
     Enemy_SetRotationToTarget();
 L_6A8:
-    if (r29 != 0) {
-        r29 = r29 - 1;
-        goto L_630;
-    }
-    r29 = r29 - 1;
+    if (r29-- != 0) goto L_630;
 L_6B4:
     if (SCR_i_GetMetaLabel() != 0) goto L_618;
     goto L_6EC;
@@ -1463,11 +1456,7 @@ L_754:
     f31 = 5.0f;
     goto L_7F8;
 L_764:
-    if (r29 == 0) {
-        r29 = r29 + 1;
-        goto L_7EC;
-    }
-    r29 = r29 + 1;
+    if (r29++ == 0) goto L_7EC;
     return 1;
 L_77C:
     if (SCR_b_CheckMetaDuring() == 0) {
@@ -1481,11 +1470,7 @@ L_77C:
     Enemy_SetRotationForAttack();
     Enemy_UpdateAnimWait();
 L_7EC:
-    if (r29 != 0) {
-        r29 = r29 - 1;
-        goto L_77C;
-    }
-    r29 = r29 - 1;
+    if (r29-- != 0) goto L_77C;
 L_7F8:
     if (SCR_i_GetMetaLabel() != 0) goto L_764;
     Enemy_GoalUpdate();

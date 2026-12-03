@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 
 // Parent chain (declarations only, from tools/classgen.py RS2_SliceVolumeFake)
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {
@@ -112,6 +113,144 @@ void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
 long RS2_SliceVolumeFake::_SliceVolumeFake_Loop() {
     SVF_UpdateTargetting();
+    return 2;
+}
+
+long MTH_IntRand_C(long a, long b);
+float MTH_FloatRand_C(float a, float b);
+float MTH_FloatMin_C(float a, float b);
+OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void* SCR_go_GetNativeObject(SCR* scr);
+long SCR_ObjMe_C();
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* v, MTH_tt_Vector3* w);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
+void MTH_VecRotate_C(MTH_tt_Vector3* v, float angle, MTH_tt_Vector3* axis, MTH_tt_Vector3* out);
+float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+void OBJ_RotateLocalX_C(OBJ* o, float a);
+void OBJ_RotateLocalY_C(OBJ* o, float a);
+void OBJ_ScaleSet_C(OBJ* o, float x, float y, float z);
+struct SCR_tt_Function_;
+void SCR_TrackChange_C(long a, SCR_tt_Function_* f);
+
+class RS2_SliceVolumeManager_libs {
+public:
+    object SliceVolumeManager_AccessoryRequest(object me);
+    object SliceVolumeManager_AccessoryFixeRequest(object me);
+};
+
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+
+inline vector SVF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector SVF_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+struct SVF_Height : vector { SVF_Height(float h) { x = 0.0f; y = 0.0f; z = h; } };
+inline vector SVF_Rotate(const vector& v, float a, const vector& axis) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, a, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r); return r; }
+inline float SVF_Distance(const vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline void SVF_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
+
+long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
+    long nAcc = MTH_IntRand_C(2, 4);
+    OBJ* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_438, 0, 0);
+    object accs[6];
+    long count = 0;
+    long nFixe;
+    long i;
+    long ok;
+    float ang;
+    float h;
+    float scale;
+    float dist;
+    vector newPos;
+    if (nAcc == 2) {
+        nFixe = 3;
+    } else {
+        nFixe = MTH_IntRand_C(2, 4);
+    }
+    for (i = 0; i < nFixe; i++) {
+        object acc = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryFixeRequest(ObjMe());
+        if (acc.m_handle == 0) break;
+        ok = 0;
+        while (ok == 0) {
+            ok = 1;
+            ang = MTH_FloatRand_C(0.0f, 6.2831855f);
+            h = MTH_FloatRand_C(0.3f, 2.7f);
+            if (nFixe == 1) {
+                while (h > 1.2f && h < 1.7f) {
+                    h = MTH_FloatRand_C(0.3f, 2.7f);
+                }
+            } else if (i < 2) {
+                while (h > 1.2f) {
+                    h = MTH_FloatRand_C(0.3f, 1.2f);
+                }
+            } else {
+                while (h < 1.7f) {
+                    h = MTH_FloatRand_C(1.7f, 2.7f);
+                }
+            }
+            scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.45f);
+            if (h > 1.6f) {
+                dist = 0.12f - 0.06f * ((h - 1.6f) * 0.5f);
+            } else {
+                dist = 0.06f * (h / 1.6f) + 0.06f;
+            }
+            newPos = SVF_PosOf(m_obj) + SVF_Height(h) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
+            long j;
+            for (j = 0; j < count; j++) {
+                if (SVF_Distance(newPos, SVF_PosOf((OBJ*)accs[j].m_handle)) < 0.3f) {
+                    ok = 0;
+                }
+            }
+        }
+        if (scale < 0.45f) {
+            scale = 0.45f;
+        }
+        OBJ_PosSet_C((OBJ*)acc.m_handle, &newPos);
+        SVF_SightSet((OBJ*)acc.m_handle, -SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)), vector(0.0f, 0.0f, 1.0f));
+        OBJ_ControlRenderSet_C((OBJ*)acc.m_handle, 1);
+        OBJ_RotateLocalX_C((OBJ*)acc.m_handle, MTH_FloatRand_C(-0.1f, -0.5235988f));
+        OBJ_RotateLocalY_C((OBJ*)acc.m_handle, MTH_FloatRand_C(-3.1415927f, 3.1415927f));
+        OBJ_ScaleSet_C((OBJ*)acc.m_handle, scale, scale, MTH_FloatMin_C(scale, 1.0f));
+        accs[count] = acc;
+        count++;
+    }
+    for (i = 0; i < nAcc; i++) {
+        object acc = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryRequest(ObjMe());
+        if (acc.m_handle == 0) break;
+        ang = MTH_FloatRand_C(0.0f, 6.2831855f);
+        h = MTH_FloatRand_C(0.3f, 3.6f);
+        scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.35f);
+        ok = 0;
+        while (ok == 0) {
+            ok = 1;
+            ang = MTH_FloatRand_C(0.0f, 6.2831855f);
+            h = MTH_FloatRand_C(0.6f, 3.6f);
+            scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.35f);
+            if (h > 1.6f) {
+                dist = 0.18f - 0.06f * ((h - 1.6f) * 0.5f);
+            } else {
+                dist = 0.06f * (h / 1.6f) + 0.12f;
+            }
+            newPos = SVF_PosOf(m_obj) + SVF_Height(h) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
+            long j;
+            for (j = 0; j < count; j++) {
+                if (SVF_Distance(newPos, SVF_PosOf((OBJ*)accs[j].m_handle)) < 0.3f) {
+                    ok = 0;
+                }
+            }
+        }
+        OBJ_PosSet_C((OBJ*)acc.m_handle, &newPos);
+        SVF_SightSet((OBJ*)acc.m_handle, -SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)), vector(0.0f, 0.0f, 1.0f));
+        OBJ_ControlRenderSet_C((OBJ*)acc.m_handle, 1);
+        OBJ_RotateLocalX_C((OBJ*)acc.m_handle, MTH_FloatRand_C(-0.25f, 0.25f));
+        OBJ_RotateLocalY_C((OBJ*)acc.m_handle, MTH_FloatRand_C(-3.1415927f, 3.1415927f));
+        OBJ_ScaleSet_C((OBJ*)acc.m_handle, scale, scale, scale);
+        accs[count] = acc;
+        count++;
+    }
+    SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_43C);
     return 2;
 }
 

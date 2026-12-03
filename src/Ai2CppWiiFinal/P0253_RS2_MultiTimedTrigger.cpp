@@ -284,7 +284,7 @@ END:
     return 2;
 }
 
-// NONMATCHING: 99.1% register allocation of the loop counters / this differs
+// NONMATCHING: 99.2% register allocation of the loop counters / this differs
 long RS2_MultiTimedTrigger::_RS2_Trigger_Exec_Else() {
     long off4;
     long r30;
@@ -294,8 +294,8 @@ long RS2_MultiTimedTrigger::_RS2_Trigger_Exec_Else() {
         MTI_W(0x9A0) = 1;
         MTI_F(0x998) = 0.0f;
         for (long k = 0; k < 10; k++) {
-            if (MTI_F(0x998) < MTT_F(0xB78 + k * 4)) {
-                MTI_F(0x998) = MTT_F(0xB78 + k * 4);
+            if (MTI_F(0x998) < *(float*)((char*)m_vars + k * 4 + 0xB78)) {
+                MTI_F(0x998) = *(float*)((char*)m_vars + k * 4 + 0xB78);
             }
         }
         MTI_F(0x99C) = MTI_F(0x998);

@@ -589,7 +589,8 @@ void RS2_Cam_FPS_libs::CamFPS_PostApply() {
 }
 
 
-// NONMATCHING: 99.3% stack slot order of the temporary vectors differs
+// NONMATCHING: 99.4% sk1/sk2 register assignment (mdf vs sk1) and temp slot offsets differ
+inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 void RS2_Cam_FPS_libs::CamFPS_Reset() {
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x7f0) = vector(0.0f, 0.0f, 0.0f);
@@ -620,9 +621,7 @@ void RS2_Cam_FPS_libs::CamFPS_Reset() {
         }
     }
     CamFPS_ApplyTransformations(1);
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    *(vector*)((char*)m_vars + 0x624) = sight;
+    *(vector*)((char*)m_vars + 0x624) = SightOfObj(m_obj);
     if (OBJ_IsApply_C(m_obj) != 0) {
         CAM_ViewMatrixSet_C(*(long*)((char*)m_vars + 0x5b0), (OBJ*)SCR_ObjMe_C());
         CAM_ViewFocalSet_C(*(long*)((char*)m_vars + 0x5b0), *(float*)((char*)m_vars + 0x630));
@@ -727,7 +726,6 @@ void RS2_Cam_FPS_libs::CamFPS_InitShake(st_CameraShake& s) {
 }
 
 
-// NONMATCHING: 99% the li r0,1 / a7 store is scheduled earlier in each case
 void RS2_Cam_FPS_libs::CamFPS_RequestShake(long type, float a, float b) {
     SCR2CPP_Context ctx(m_scr);
     st_CameraShake s;
@@ -996,8 +994,8 @@ void RS2_Cam_FPS_libs::CamFPS_RequestShake(long type, float a, float b) {
         s.a5 = *(long*)((char*)m_vars + 0x920);
         s.f9 = *(float*)((char*)m_vars + 0x928);
         s.fA = b;
-        s.a7 = 1;
         s.f8 = *(float*)((char*)m_vars + 0x924) * a;
+        s.a7 = 1;
     }
         break;
     case 21:

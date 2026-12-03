@@ -286,7 +286,7 @@ void RS2_Dialog_libs::Dialog_Functions_Stop() {
     SCR2CPP_PopContext(ctx);
 }
 
-// NONMATCHING: 90% float compare uses cr0 (target cr1) and TXT copy/frame layout differs
+// NONMATCHING: 97.7% TXT temp/copy stack slots swapped vs target (tried wrapper and decl order: worse)
 long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     IVF(0x4c) = 0.0f;
@@ -321,14 +321,14 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
     }
     IVF(0x38) = SUB_GetLineDuration_C(IVL(0x40)) / 1000.0f;
     if (IVF(0x38) < 0.0f) {
-        if (0.0f == IVF(0x30) || IVL(0x24) > 1) {
-            IVF(0x38) = *(float*)m_vars;
-        } else {
+        if (0.0f != IVF(0x30) && IVL(0x24) <= 1) {
             IVF(0x38) = IVF(0x30);
+        } else {
+            IVF(0x38) = *(float*)m_vars;
         }
     } else {
         if (IVL(0x40) + 1 == IVL(0x24)) {
-            if (IVF(0x30) > IVF(0x48) + IVF(0x38)) {
+            if ((IVF(0x30) > 0.0f && IVF(0x38) < 0.0f) || IVF(0x30) > IVF(0x48) + IVF(0x38)) {
                 IVF(0x38) = IVF(0x30) - IVF(0x48);
             }
         }
@@ -343,7 +343,7 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
     return 1;
 }
 
-// NONMATCHING: 93% this/o2 land in r29/r30 swapped vs target
+// NONMATCHING: 99.0% this/o2 land in r29/r30 swapped vs target; constant registers differ
 void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, object o1, object o2, long l) {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     Dialog_Functions_Stop();
@@ -354,16 +354,17 @@ void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, object o1
         return;
     }
     IVL(0x10) = a;
-    IVL(0x18) = *(long*)o1.m_handle;
+    IVL(0x18) = (long)o1.m_handle;
     IVF(0x44) = 0.0f;
     SUB_SetBlockDefaultDuration_C(*(float*)m_vars);
     IVL(0x2c) = TXG_LinesGetCount_C(IVL(0x10));
+    long h2 = (long)o2.m_handle;
     IVL(0x28) = -1;
     IVF(0xc) = f;
     IVL(0x14) = 1;
     IVL(0x40) = 0;
     IVL(0x24) = 0;
-    MVL(0x4) = *(long*)o2.m_handle;
+    MVL(0x4) = h2;
     IVL(0x54) = l;
     IVL(0x50) = Dialog_Functions_SetupNextBlock();
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_A7C);

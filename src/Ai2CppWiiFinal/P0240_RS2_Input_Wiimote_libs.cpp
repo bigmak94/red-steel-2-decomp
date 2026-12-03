@@ -266,6 +266,7 @@ public:
 
 
 // NONMATCHING: 93.6% last float-constant load (0.0f for sum) and sum/max register assignment differ
+// NONMATCHING: 97% register/stack order of the first-loop maxLen and the sum constant
 // Wiimote_GetWMPAverageSpeed__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
     SCR2CPP_Context ctx(m_scr);
@@ -355,8 +356,7 @@ vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPSlashPointer(vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
     r.x = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xc8), v.x);
-    float vy = v.y;
-    r.y = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xcc), vy);
+    r.y = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xcc), v.y);
     r.z = 0.0f;
     return r;
 }
@@ -704,16 +704,16 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnSlashAmplitude()
     switch (*(long*)((char*)m_initVars + 0xed0)) {
     case -1:
         if (*(float*)((char*)m_initVars + 0xec4) < -1.8f) {
-            *(float*)((char*)m_initVars + 0xe84) = *(float*)((char*)m_initVars + 0xe84) + 0.785398185f;
+            *(float*)((char*)m_initVars + 0xe84) += 0.785398185f;
         } else if (*(float*)((char*)m_initVars + 0xec4) > -0.9f) {
-            *(float*)((char*)m_initVars + 0xe84) = *(float*)((char*)m_initVars + 0xe84) - 0.785398185f;
+            *(float*)((char*)m_initVars + 0xe84) -= 0.785398185f;
         }
         break;
     case 1:
         if (*(float*)((char*)m_initVars + 0xec4) > 1.8f) {
-            *(float*)((char*)m_initVars + 0xe84) = *(float*)((char*)m_initVars + 0xe84) - 0.785398185f;
+            *(float*)((char*)m_initVars + 0xe84) -= 0.785398185f;
         } else if (*(float*)((char*)m_initVars + 0xec4) < 0.9f) {
-            *(float*)((char*)m_initVars + 0xe84) = *(float*)((char*)m_initVars + 0xe84) + 0.785398185f;
+            *(float*)((char*)m_initVars + 0xe84) += 0.785398185f;
         }
         break;
     case -2:
@@ -721,12 +721,12 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnSlashAmplitude()
         float a = MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4));
         if (a > 1.8f) {
             float sg = MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
-            *(float*)((char*)m_initVars + 0xe84) = 0.785398185f * sg + *(float*)((char*)m_initVars + 0xe84);
+            *(float*)((char*)m_initVars + 0xe84) += 0.785398185f * sg;
         } else {
             float a2 = MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4));
             if (a2 > 0.9f) {
                 float sg = MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
-                *(float*)((char*)m_initVars + 0xe84) = 0.785398185f * sg + *(float*)((char*)m_initVars + 0xe84);
+                *(float*)((char*)m_initVars + 0xe84) += 0.785398185f * sg;
             }
         }
         break;
@@ -736,7 +736,7 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnSlashAmplitude()
     }
 }
 
-// NONMATCHING: 98.6% register scheduling of the e84 loads relative to the float constants
+// NONMATCHING: 98.8% register scheduling of the e84 loads relative to the float constants
 // Wiimote_UpdateResyncPoseDependingOnMoveAmplitude__22RS2_Input_Wiimote_libsFv
 void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnMoveAmplitude() {
     SCR2CPP_Context ctx(m_scr);
@@ -745,12 +745,12 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnMoveAmplitude() 
     switch (*(long*)((char*)m_initVars + 0xed0)) {
     case -1:
         if (*(float*)((char*)m_initVars + 0xec4) > 0.785398185f) {
-            *(float*)((char*)m_initVars + 0xe84) = *(float*)((char*)m_initVars + 0xe84) - 1.57079637f;
+            *(float*)((char*)m_initVars + 0xe84) -= 1.57079637f;
         }
         break;
     case 1:
         if (*(float*)((char*)m_initVars + 0xec4) < -0.785398185f) {
-            *(float*)((char*)m_initVars + 0xe84) = *(float*)((char*)m_initVars + 0xe84) + 1.57079637f;
+            *(float*)((char*)m_initVars + 0xe84) += 1.57079637f;
         }
         break;
     case -2:
@@ -758,7 +758,7 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnMoveAmplitude() 
         float a = MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4));
         if (a > 0.785398185f) {
             float sg = MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
-            *(float*)((char*)m_initVars + 0xe84) = -0.785398185f * sg + *(float*)((char*)m_initVars + 0xe84);
+            *(float*)((char*)m_initVars + 0xe84) += -0.785398185f * sg;
         }
         break;
     }

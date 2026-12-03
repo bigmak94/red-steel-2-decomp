@@ -1401,7 +1401,7 @@ long DYN_HasGroundReport_C(DYN*);
 void DYN_GravitySet_C(DYN*, MTH_tt_Vector3*);
 
 #define LIFT_MOVE_BODY() { vector vb4; OBJ_PosGet_C((OBJ*)m_obj, &vb4); vector v120; v120 = vb4; vector v9c; ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v9c); vector va8; MTH_VecLocalToGlobal_C((OBJ*)m_obj, &v9c, &va8); v120 += va8; OBJ_PosSetDyn_C((OBJ*)m_obj, &v120); }
-// NONMATCHING: 91% block layout and register allocation (cmp/subi order in loop, float regs)
+// NONMATCHING: 93.9% stack frame 0x190 vs 0x180 (extra 0x10 local) shifts all vector slots; float regs
 long RS2_Pawn_Player::_PawnPlayer_Main_Lifted() {
     long lab = SCR_i_GetMetaLabel();
     long r30 = 0;
@@ -1622,4 +1622,3 @@ long RS2_Pawn_Player::TRACK_PawnPlayer_State_Death(void* self, unsigned long) {
 long RS2_Pawn_Player::TRACK_PawnPlayer_Main_Lifted(void* self, unsigned long) {
     return ((RS2_Pawn_Player*)self)->_PawnPlayer_Main_Lifted();
 }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 

@@ -85,7 +85,7 @@ bool RS2_PickUp_Quest_libs::PickUp_IsPlayerNear() {
             MTH_tt_Vector3 p;
             OBJ_PosGet_C(actor, &p);
             long ov = ZDE_ZdePosOverlap_C((ZDE*)mdf, &p);
-            return ov;
+            return ov > 0;
         }
         MTH_tt_Vector3 a;
         MTH_tt_Vector3 b;
@@ -99,12 +99,12 @@ bool RS2_PickUp_Quest_libs::PickUp_IsPlayerNear() {
 }
 
 // PickUpQuest_TriggerAndMessageSending__21RS2_PickUp_Quest_libsFv
-// NONMATCHING: 98.0% register assignment of this/loop counters differs
+// NONMATCHING: 98.1% register assignment of this/loop counters differs
 void RS2_PickUp_Quest_libs::PickUpQuest_TriggerAndMessageSending() {
     SCR2CPP_Context ctx(m_scr);
-    long n = 0;
     long off = 0;
-    for (n = 0, off = 0; n < 5; n++, off += 0xe0) {
+    long n = 0;
+    for (; n < 5; n++, off += 0xe0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x14))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x14));
         }

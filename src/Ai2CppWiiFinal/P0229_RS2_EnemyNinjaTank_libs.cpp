@@ -1432,7 +1432,6 @@ void RS2_EnemyNinjaTank_libs::Enemy_CloneMyselfTwice() {
 }
 
 // Enemy_Activate__23RS2_EnemyNinjaTank_libsFl
-// NONMATCHING: 98.0% handle compare reloads the object once in the original, we load once
 void RS2_EnemyNinjaTank_libs::Enemy_Activate(long arg) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_Activate(arg);
@@ -1441,8 +1440,9 @@ void RS2_EnemyNinjaTank_libs::Enemy_Activate(long arg) {
         long cnt = 0;
         for (i = 0; i < 0x80; i++) {
             object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemy(i);
-            if (e.m_handle != 0) {
-                if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0)))->Pawn_GetPawnType() == 0x13)
+            void* hv = e.m_handle;
+            if (*(volatile long*)&e.m_handle != 0) {
+                if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)hv, 0, 0)))->Pawn_GetPawnType() == 0x13)
                     cnt++;
             }
         }

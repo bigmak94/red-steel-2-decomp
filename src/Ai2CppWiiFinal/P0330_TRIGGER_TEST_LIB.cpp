@@ -379,7 +379,7 @@ long TExec_GameFinished(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return 1;
 }
 
-// NONMATCHING: 96.1% the object copy load is scheduled before the 0x13df8 store in the original
+// NONMATCHING: 96.9% the object copy load is scheduled before the 0x13df8 store in the original
 long TExec_PreLoadGroupWithStartPoint(SCR* scr, object o, ViD_tt_Stock_& stk) {
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13d10) != 0) {
         return 1;
@@ -389,7 +389,8 @@ long TExec_PreLoadGroupWithStartPoint(SCR* scr, object o, ViD_tt_Stock_& stk) {
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13ce0) = 0;
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13db8) = stk.w[2];
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13d8c) = stk.w[2];
-    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13df8) = stk.w[2];
+    unsigned long* u = (unsigned long*)SCR_go_GetUniverseInit();
+    u[0x13df8 / 4] = stk.w[2];
     Global_SetIsTransitingMaps(scr, o, 1);
     Universe_AskForSave(scr, o, 1);
     if (Global_HasLoadingVideo(scr, o, *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c58))) {
@@ -405,7 +406,9 @@ long TExec_PreLoadGroupWiideo(SCR* scr, object o, ViD_tt_Stock_& stk) {
         return 1;
     }
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c58) = stk.w[1];
-    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13ce0) = stk.w[3];
+    unsigned long* u = (unsigned long*)SCR_go_GetUniverseInit();
+    u[0x13df8 / 4] = stk.w[2];
+    Global_SetIsTransitingMaps(scr, o, 1);
     if (Global_HasLoadingVideo(scr, o, *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c58))) {
         *(long*)((char*)SCR_go_GetUniverseInit() + 0x13cd0) = stk.w[2];
         *(long*)((char*)SCR_go_GetUniverseInit() + 0x13cd8) = 0;

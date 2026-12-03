@@ -33,3 +33,5 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   GEEA_Mover_MoveEndFire, Enemy_ShouldMoveInAttack / SetRotationForStrongGuardBreaker / IsRafaleDone (P0304).
 - Logic review: P0366 GEEA_Mover CleanAttackAnim guard changed from !(a>=0 && b>=0) to (a>=0 || b>=0) to follow the binary.
 - Missing large functions (no source yet), haiku could not finish: build/tmp/lead/missing_C2.txt (12) + group A/B results pending.
+- Logic changes following the binary (review): P0329 Universe_ReloadNeeded (== || == ids), TTest_ActorPlayedPivotInBV
+  (!= MainActor), P0265 PowerSlash Action_GetNextState (!=3 nested in !=6), P0274 SpawnPickUp (d vs a handle).

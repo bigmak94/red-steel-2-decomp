@@ -1531,7 +1531,7 @@ void RS2_Pawn_Player_libs::PawnPlr_StartSynchro() {
     MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0), 0);
 }
 
-// NONMATCHING: 87.1% temp vector layout and sight/banking scheduling differ
+// NONMATCHING: 98.2% named temp slots (sight/nrm/d order) and fmul operand order differ
 vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
     SCR2CPP_Context ctx(m_scr);
     vector ret = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetSynchroPos();
@@ -1683,7 +1683,7 @@ void RS2_Pawn_Player_libs::PawnPlr_CancelSynchro() {
     MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0), 1);
 }
 
-// NONMATCHING: 86.8% temp vector layout and scheduling differ
+// NONMATCHING: 98.5% temp slot order (sight/nrm/d) and fmul operand order differ
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_FloatNullEpsilon_C(TIME_GetDT_C()) != 0) {

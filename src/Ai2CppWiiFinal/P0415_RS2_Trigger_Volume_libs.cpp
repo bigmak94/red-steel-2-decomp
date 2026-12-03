@@ -266,7 +266,9 @@ void RS2_Trigger_Volume_libs::MSGLIB_DoAction(long action) {
 
 void RS2_Trigger_Volume_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0, off = 0; i < 5; i++, off += 12) {
+    long off = 0;
+    long i = 0;
+    for (; i < 5; i++, off += 12) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964))) {
             if (((*(long*)((char*)m_initVars + 0x99c) >> i) & 1) == 0 || arg != 0) {
                 SCR_tt_StringID_ idA = id;
@@ -307,13 +309,15 @@ void RS2_Trigger_Volume_libs::MSGLIB_RegisterMe() {
     }
 }
 
+// NONMATCHING: 94.9% loop counter/offset register order and nor+and mask form
 void RS2_Trigger_Volume_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
-    long i;
-    long off;
-    for (i = 0, off = 0; i < 5; i++, off += 12) {
+    long off = 0;
+    long i = 0;
+    for (; i < 5; i++, off += 12) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964))) {
-            *(unsigned long*)((char*)m_initVars + 0x99c) &= ~(1UL << (i + 5));
+            unsigned long m = ~(1UL << (i + 5));
+            *(unsigned long*)((char*)m_initVars + 0x99c) &= m;
         }
     }
 }

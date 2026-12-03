@@ -53,7 +53,7 @@ void Univers_CleanMapBackup(SCR* scr, object o);
 void Univers_CleanSaveBackup(SCR* scr, object o);
 // NONMATCHING: 98.2% loop-counter/store register order differs
 void Univers_CleanChkpBackup(SCR* scr, object o);
-// NONMATCHING: 92.1% loop-counter register order differs
+// NONMATCHING: 99.7% last store displacement folded differently
 void Univers_CleanAllProfileDatas(SCR* scr, object o);
 // NONMATCHING: 99.4% float constants loaded before the call in the original
 void Univers_CleanAllOptionsDatas(SCR* scr, object o);
@@ -322,9 +322,9 @@ void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Raw Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
-    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { long ix = off + 0x88C4; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
+    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { ((long*)SCR_go_GetUniverseInit())[k + 0x2231] = 0; }
     UNIV_L(0xE8C0) = 0;
-    for (long k = 0, off = 0; k < UNIV_L(0xE984); k++, off += 4) { long ix = off + 0x9988; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
+    for (long k = 0, off = 0; k < UNIV_L(0xE984); k++, off += 4) { ((long*)SCR_go_GetUniverseInit())[k + 0x2662] = 0; }
     UNIV_L(0xE984) = 0;
     UNIV_L(0x10) = 0;
     for (long k = 0, off = 0; k < 7; k++, off += 4) UNIV_L(0x14 + off) = 0;
@@ -377,24 +377,30 @@ long Universe_IsActive(SCR* scr, object o) {
     return r;
 }
 
-// NONMATCHING: 91.8% debug-trace block / branch layout differs
+// NONMATCHING: 99.5% final flag-chain tail branch layout differs
 long Universe_ReloadNeeded(SCR* scr, object o, unsigned long id) {
     long r31 = 1;
     long r30 = 0;
-    long r27 = 0;
-    if (id == 0) return 0;
-    if (SCR_IsUnivActive_C()) {
-        if (UNIV_L(0x13C7C)) r27 = 1;
-    }
-    if (r27 == 0) {
-        r31 = 1;
-    } else if (UNIV_L(0x13CBC)) {
-        r31 = 1;
-    } else if (id != 0x4D311833 && id == 0x3330D5A7) {
+    if (id == 0) {
         r31 = 0;
     } else {
-        if (id == (unsigned long)UNIV_L(0x13C5C)) r30 = 1;
-        if (UNIV_L(0x13C80) || UNIV_L(0x138F8) || UNIV_L(0x13C84) || UNIV_L(0x13D20)) r31 = 0;
+        long r27 = 0;
+        if (SCR_IsUnivActive_C()) {
+            if (UNIV_L(0x13C7C)) r27 = 1;
+        }
+        if (r27 == 0) {
+            r31 = 1;
+        } else if (UNIV_L(0x13CBC)) {
+            r31 = 1;
+        } else if (id == 0x4D311833 || id == 0x3330D5A7) {
+            r31 = 0;
+        } else {
+            if (id == (unsigned long)UNIV_L(0x13C5C)) r30 = 1;
+            if (UNIV_L(0x13C80)) { r31 = 0; }
+            else if (UNIV_L(0x138F8)) { r31 = 0; }
+            else if (UNIV_L(0x13C84)) { r31 = 0; }
+            else if (UNIV_L(0x13D20)) { r31 = 0; }
+        }
     }
     if (r31) {
         DBG_TraceColorSet_C(0xFF);
@@ -420,11 +426,13 @@ void Universe_AlloWiiIcons(SCR* scr, object o, long b) {
     ViD_SetWiiIconsProhibited_C(UNIV_L(0x13CE4));
 }
 
-// NONMATCHING: 87.3% branch layout of the stop sequence differs
+// NONMATCHING: 98.5% slot range check compiled as bl/ble+b in target
 void Universe_StopVideo(SCR* scr, object o) {
     long slot = UNIV_L(0x13CD8);
-    if (slot >= 0 && slot <= 1) {
-        if (UNIV_L(0x13CC8 + slot * 4)) {
+    if (slot >= 0) {
+    if (UNIV_L(0x13CD8) <= 1) {
+        long off = UNIV_L(0x13CD8) * 4;
+        if (*(long*)((char*)SCR_go_GetUniverseInit() + off + 0x13CC8)) {
             if (BVO_IsRunning_C((BVO*)UNIV_L(0x13CC8))) {
                 BVO_Stop_C((BVO*)UNIV_L(0x13CC8), 0);
                 UNIV_L(0x13EB4) = 0;
@@ -442,6 +450,7 @@ void Universe_StopVideo(SCR* scr, object o) {
                 UNIV_L(0x13EB4) = 0;
             }
         }
+    }
     }
     ViD_SetWiiIconsProhibited_C(UNIV_L(0x13CE4));
 }
@@ -581,12 +590,12 @@ long TTest_PivotInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return TrigTest_PivotInBV(scr, o, oa, oc, STK(0));
 }
 
-// NONMATCHING: 92.7% early-return structure and handle loads differ
+// NONMATCHING: 92.8% object argument copy scheduling differs
 long TTest_ActorPlayedPivotInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {
     if (STK(0x2c) == 0) {
         STK(0x2c) = SCR_ObjMe_C();
     }
-    if ((unsigned long)STK(0x28) == (unsigned long)SCR_MainActorGet_C(0)) {
+    if ((unsigned long)STK(0x28) != (unsigned long)SCR_MainActorGet_C(0)) {
         return STK(0) == 0 ? 0 : 1;
     }
     return TrigTest_PivotInBV(scr, o, ObjFromHandle(STK(0x28)), ObjFromHandle(STK(0x2c)), STK(0));
@@ -646,7 +655,7 @@ long TrigTest_PivotInCamembert(SCR* scr, object a, object b, object c, float f1,
     return r;
 }
 
-// NONMATCHING: 90.0% 0/1 result materialised via cntlzw/branch layout differs
+// NONMATCHING: 90.1% 0/1 result materialised via cntlzw/branch layout differs
 long TTest_OBJ_CustomBits(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long obj = STK(0x28);
     if (obj == 0) {
@@ -655,8 +664,8 @@ long TTest_OBJ_CustomBits(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long mask = STK(0);
     long bits = OBJ_CustomBitsGet_C((OBJ*)obj);
     if ((bits & mask) != 0) {
-        long z = 0;
-        if (STK(0x10) == 0) z = 1;
+        long z = 1;
+        if (STK(0x10) != 0) z = 0;
         return z;
     }
     return STK(0x10) != 0;

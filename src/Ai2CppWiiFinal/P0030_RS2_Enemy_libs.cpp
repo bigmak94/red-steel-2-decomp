@@ -1,4 +1,5 @@
 #include "ai2cpp/scr2cpp.h"
+#include "ai2cpp/vector_ops.h"
 
 
 // External helpers used by this file (signatures from the mangled names).
@@ -33,6 +34,8 @@ void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 
 struct MDF;
+struct DYN;
+void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 struct S_DamageContext;
 struct S_FightEvent;
 struct SCR_tt_Trigger_;
@@ -228,7 +231,7 @@ public:
     virtual void Enemy_PlayAnimCoverKneelShoot();
     virtual long Enemy_GetParryComponentFromAnim();
     virtual void Enemy_OrderMove(long);
-    virtual void Enemy_UpdateFallDynamic(long, long, long, long, long, long);
+    virtual long Enemy_UpdateFallDynamic(long, long, long, long, long, long);
     virtual long Enemy_IsAlwaysLookingAtTarget();
     virtual long Enemy_IsSmoothing_LookAt();
     virtual long Enemy_IsSmoothing_HeadLookAt();
@@ -508,7 +511,7 @@ public:
     long Enemy_PlayerDistance_Test();
     long Enemy_DBG_IsDetectedGround_Test(long, vector, vector);
     long Enemy_DBG_IsDetectedGround(long, vector, vector);
-    long Enemy_PlayerDetection_Test(long);
+    void Enemy_PlayerDetection_Test(long);
     void Enemy_ToMoveDetection_Test();
     void Enemy_GroundDetection_Test();
     long Enemy_UpdateRotation(vector);
@@ -520,6 +523,7 @@ public:
     long Enemy_IsMyTargetInFrontOfMe();
     void Enemy_ErrorStringAndVector(char* msg, vector v);
     void Enemy_PlayAnim(long, float);
+    long Enemy_IsAnimFinished();
     void Enemy_PlayAnimForced(long, float);
     void Enemy_PlayAnimSpeedForced(long, float, float);
 };
@@ -709,6 +713,65 @@ void RS2_Enemy_libs::Enemy_ProcessImpactWithNPCProjetedOnGround(object o, long l
     Enemy_GotoState_Bumped();
 }
 
+void OBJ_PosSetDyn_C(OBJ* o, MTH_tt_Vector3* p);
+struct ObjFromHandleP30 : object { ObjFromHandleP30(void* h) { m_handle = h; } };
+inline object ObjMeP30() { return ObjFromHandleP30(SCR_ObjMe_C()); }
+inline vector SightOfP30(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector HorizonOfP30(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector PosOfP30(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector NormedP30(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline void PosSetDynP30(OBJ* o, const vector& v) { OBJ_PosSetDyn_C(o, (MTH_tt_Vector3*)&v); }
+float TIME_GetDT_C();
+
+void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)FLD(void*, 0x78) + 0xa0c) == 0) {
+        *(long*)((char*)FLD(void*, 0x78) + 0xa04) = 0;
+        return;
+    }
+    vector dir;
+    vector sight;
+    vector horizon;
+    sight = SightOfP30(m_obj);
+    horizon = HorizonOfP30(m_obj);
+    SCR* mgrScr = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
+    float speed = 1.0f;
+    OBJ* right = 0;
+    OBJ* left = 0;
+    long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActiveCount();
+    float impactDist = 1.0f;
+    for (long i = 0; i < count; i++) {
+        object h = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActive(i);
+        OBJ* e = (OBJ*)h.m_handle;
+        if (e != 0 && e != SCR_ObjMe_C()) {
+            dir = PosOfP30(e) - PosOfP30(m_obj);
+            dir.z = 0.0f;
+            float len = MTH_VecNorm_C(&dir);
+            if (len != 0.0f) {
+                dir = NormedP30(dir);
+                MTH_VecDotProduct_C(&dir, &sight);
+                float side = MTH_VecDotProduct_C(&dir, &horizon);
+                float lim = *(float*)((char*)FLD(void*, 0x78) + 0x1710);
+                if (len < impactDist && *(long*)((char*)FLD(void*, 0x78) + 0x20) == 0xd) {
+                    SCR* s = (SCR*)OBJ_MDFGet_C(e, 0, 0);
+                    ((RS2_Enemy_libs*)SCR_go_GetNativeObject(s))->Enemy_ProcessImpactWithNPCProjetedOnGround(ObjMeP30(), 0);
+                }
+                if (len < lim) {
+                    if (side >= 0.0f) right = e;
+                    else left = e;
+                }
+            }
+        }
+    }
+    *(long*)((char*)FLD(void*, 0x78) + 0xa04) = 0;
+    if (right != 0 && left != 0) {
+        right = 0;
+        left = 0;
+    }
+    if (right != 0) PosSetDynP30(m_obj, PosOfP30(m_obj) - horizon * TIME_GetDT_C() * speed);
+    if (left != 0) PosSetDynP30(m_obj, PosOfP30(m_obj) + horizon * TIME_GetDT_C() * speed);
+}
+
 // NONMATCHING: 83.9% branch sense and return-block layout differ
 long RS2_Enemy_libs::Enemy_IsAlwaysLookingAtTarget() {
     SCR2CPP_Context ctx(m_scr);
@@ -729,6 +792,69 @@ long RS2_Enemy_libs::Enemy_CanUpdateTorsoLookAt() {
     SCR2CPP_Context ctx(m_scr);
     if (lbl_1_bss_100 == SCR_TrackGet_C(1)) return 0;
     if (lbl_1_bss_104 != SCR_TrackGet_C(1)) return 1;
+    return 0;
+}
+
+void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
+long MDF_IsApply_C(MDF* m);
+void DYN_SpeedGet_C(DYN* d, MTH_tt_Vector3* v);
+void DYN_SpeedSet_C(DYN* d, MTH_tt_Vector3* v);
+
+long RS2_Enemy_libs::Enemy_UpdateFallDynamic(long animStart, long animFall, long animLand, long noFall, long land, long keepZDM) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (*(long*)((char*)FLD(void*, 0x78) + 0x4cc)) {
+    case 0:
+        if (Enemy_IsAnimFinished()) {
+            if (noFall == 1) {
+                DYN* d = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+                if (d) DYN_ZDMFlagsSet_C(d, 0, 0, 2);
+                return 1;
+            }
+            if (animFall != -1) {
+                Enemy_PlayAnim(animFall, 0.0f);
+                *(long*)((char*)FLD(void*, 0x78) + 0x4cc) = 1;
+                DYN* d = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+                if (d) DYN_ZDMFlagsSet_C(d, 0, 0, 2);
+            } else if (land != 0) {
+                Enemy_PlayAnim(animLand, 0.0f);
+                *(long*)((char*)FLD(void*, 0x78) + 0x4cc) = 2;
+                DYN* d = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+                if (d) DYN_ZDMFlagsSet_C(d, 0, 0, 2);
+            }
+        }
+        break;
+    case 1:
+        *(float*)((char*)FLD(void*, 0x78) + 0x1a54) += TIME_GetDT_C();
+        if (*(float*)((char*)FLD(void*, 0x78) + 0x1a54) >= 5.0f || Enemy_GetMyGroundDistance() < 0.2f) {
+            MDF* m = (MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+            if (MDF_IsApply_C(m)) {
+                vector sp;
+                DYN_SpeedGet_C((DYN*)m, &sp);
+                sp.z = 0.0f;
+                *(float*)((char*)FLD(void*, 0x78) + 0x1f64) = 0.0f;
+                DYN_SpeedSet_C((DYN*)m, &sp);
+            }
+            if (land == 1) {
+                Enemy_PlayAnim(animLand, 0.0f);
+                *(long*)((char*)FLD(void*, 0x78) + 0x4cc) = 2;
+            } else {
+                return 1;
+            }
+        }
+        break;
+    case 2:
+        if (Enemy_IsAnimFinished()) return 1;
+        break;
+    default:
+        *(float*)((char*)FLD(void*, 0x78) + 0x1a54) = 0.0f;
+        Enemy_PlayAnim(animStart, 0.0f);
+        *(long*)((char*)FLD(void*, 0x78) + 0x4cc) = 0;
+        if (keepZDM == 0) {
+            DYN* d = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+            if (d) DYN_ZDMFlagsSet_C(d, 0, 2, 0);
+        }
+        break;
+    }
     return 0;
 }
 
@@ -764,7 +890,54 @@ long RS2_Enemy_libs::Enemy_PlayerDistance_Test() {
     return 0;
 }
 
-static char lbl_1_rodata_10C0[] = "Enemy_GroundDetection_Test : Ground with ID 0 no found : ";
+long RS2_Enemy_libs::Enemy_DBG_IsDetectedGround(long l, vector a, vector b) {
+    SCR2CPP_Context ctx(m_scr);
+    vector p;
+    p = a;
+    if (Enemy_DBG_IsDetectedGround_Test(l, p, b) == 1) return 1;
+    p = a + vector(0.1f, 0.0f, 0.0f);
+    if (Enemy_DBG_IsDetectedGround_Test(l, p, b) == 1) return 1;
+    p = a + vector(-0.1f, 0.0f, 0.0f);
+    if (Enemy_DBG_IsDetectedGround_Test(l, p, b) == 1) return 1;
+    p = a + vector(0.0f, 0.1f, 0.0f);
+    if (Enemy_DBG_IsDetectedGround_Test(l, p, b) == 1) return 1;
+    p = a + vector(0.0f, -0.1f, 0.0f);
+    if (Enemy_DBG_IsDetectedGround_Test(l, p, b) == 1) return 1;
+    return 0;
+}
+
+OBJ* MDF_OwnerGet_C(MDF* m);
+static char lbl_1_rodata_1080[] = "Enemy_PlayerDetection_Test : Ground with ID 0 no found : ";
+
+void RS2_Enemy_libs::Enemy_PlayerDetection_Test(long) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)FLD(void*, 0x78) + 0x1e78) = 0;
+    OBJ* pl = SCR_MainActorGet_C(0);
+    if (pl == 0) return;
+    vector a, b, d;
+    a = PosOfP30(m_obj);
+    b = PosOfP30(pl);
+    a.z += 1.7f;
+    b.z += 1.7f;
+    d = b - a;
+    SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
+    SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
+    SCR_AddFilter_C(0x60000, 0, 0, 0, 0);
+    MDF* hit = (MDF*)RAY_CastWorld_C(&a, &d, 1);
+    if (*(long*)((char*)FLD(void*, 0x78) + 0x1e70) == 0) {
+        vector down(0.0f, 0.0f, -20.0f);
+        if (Enemy_DBG_IsDetectedGround(0, a, down) == 0) {
+            *(long*)((char*)FLD(void*, 0x78) + 0x1e70) = 1;
+            Enemy_ErrorStringAndVector(lbl_1_rodata_1080, a);
+        }
+    }
+    if (hit == 0 || MDF_OwnerGet_C(hit) == pl) {
+        *(long*)((char*)FLD(void*, 0x78) + 0x1e78) = 1;
+        return;
+    }
+}
+
+static char lbl_1_rodata_10C0[] ="Enemy_GroundDetection_Test : Ground with ID 0 no found : ";
 
 // NONMATCHING: 99.7%: stack slot of ctor temporary and nn local differ
 void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
@@ -793,4 +966,63 @@ void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
             }
         }
     }
+}
+
+// Enemy_IsSmoothing_LookAt__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_IsSmoothing_LookAt() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (*(long*)((char*)FLD(void*, 0x78) + 0x20)) {
+    case 2: case 5: case 6: case 8: case 13: case 17: case 18: case 19: case 22: case 23: case 26:
+        return 0;
+    case 0: case 1: case 3: case 4: case 7: case 9: case 10: case 11: case 12: case 14: case 15: case 16:
+    case 20: case 21: case 24: case 25:
+    default:
+        return 1;
+    }
+}
+
+inline vector SightOfEnemy30(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector HorizonOfEnemy30(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector PosOfEnemy30(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
+// Enemy_GetEnemyOnMySide__14RS2_Enemy_libsFlf
+// NONMATCHING: 93.2% stack slot order of the vector locals and float constant load placement differ
+object RS2_Enemy_libs::Enemy_GetEnemyOnMySide(long side, float maxDist) {
+    SCR2CPP_Context ctx(m_scr);
+    object res;
+    res.m_handle = 0;
+    vector dir;
+    vector sight;
+    sight = SightOfEnemy30(m_obj);
+    vector horizon;
+    horizon = HorizonOfEnemy30(m_obj);
+    SCR* mgrScr = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
+    float best = 10000000.0f;
+    long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActiveCount();
+    for (long i = 0; i < count; i++) {
+        object h = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActive(i);
+        void* e = h.m_handle;
+        if (e != 0 && e != SCR_ObjMe_C()) {
+            vector me = PosOfEnemy30(m_obj);
+            vector other = PosOfEnemy30((OBJ*)e);
+            vector diff = other - me;
+            dir = diff;
+            dir.z = 0.0f;
+            float len = MTH_VecNorm_C((MTH_tt_Vector3*)&dir);
+            vector nrm;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&nrm);
+            dir = nrm;
+            MTH_VecDotProduct_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&sight);
+            float d2 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&horizon);
+            if (len < maxDist) {
+                if (d2 > 0.0f && (side == 0 || side == 1)) {
+                    if (len < best) {
+                        res.m_handle = e;
+                        best = len;
+                    }
+                }
+            }
+        }
+    }
+    return res;
 }

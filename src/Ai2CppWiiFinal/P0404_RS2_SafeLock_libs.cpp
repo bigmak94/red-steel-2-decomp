@@ -246,14 +246,14 @@ long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p);
 #define IF(o) (*(float*)((char*)m_initVars + (o)))
 #define MVP(o) (*(void**)((char*)m_vars + (o)))
 
-static char dbg_blob_D240[] = "x = \0\0\0\0; y = \0\0; z = ";
+static char lbl_1_rodata_D240[] = "x = \0\0\0\0; y = \0\0; z = ";
 static void* lbl_1_bss_1008;
 
 // NONMATCHING: 90% string base is loaded before the context push in the original; ours is scheduled later
 // SafeLock_PrintVector__17RS2_SafeLock_libsFR6vector
 #pragma opt_propagation off
 void RS2_SafeLock_libs::SafeLock_PrintVector(vector& v) {
-    char* sb = dbg_blob_D240;
+    char* sb = lbl_1_rodata_D240;
     SCR2CPP_Context ctx(m_scr);
     DBG_TraceString_C(m_scr, 0, sb + 0x0);
     DBG_TraceFloat_C(m_scr, 0, v.x);
@@ -435,21 +435,22 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
         if (UL(0x45c) == 1) {
             float t = UF(0x44c) + UF(0x4c);
             a8 = t;
-            if (t < UF(0x48)) {
+            if (t >= UF(0x48)) {
                 a8 = UF(0x48);
                 UL(0x45c) = 0;
             }
         } else if (UL(0x460) == 1) {
             float t = UF(0x44c) - UF(0x4c);
             a8 = t;
-            if (t > UF(0x44)) {
+            if (t <= UF(0x44)) {
                 a8 = UF(0x44);
                 UL(0x460) = 0;
             }
         }
         float f5 = UF(0x48) - UF(0x44);
         float f3 = a8 + UF(0x44);
-        float t2 = (3.1415927f / f5) * f3 - 1.5707964f;
+        float pm = (3.1415927f / f5) * f3;
+        float t2 = pm - 1.5707964f;
         float tr = MTH_FloatTrunc_C(t2, UF(0x4c));
         float sv = MTH_FloatSin_C(tr);
         vector w;
@@ -473,6 +474,7 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
             }
         }
         if (a8 == UF(0x44c) || a8 != t3) goto A0BC;
+        if (snd30 != 0) SND_Play_C((SNK*)snd30, 0x1f, (OBJ*)SCR_ObjMe_C(), 0);
         if (IL(0x4a4) != 0) {
             SafeLock_EnableToolTipTiltWiimote(0);
             SafeLock_EnableToolTipA(1);

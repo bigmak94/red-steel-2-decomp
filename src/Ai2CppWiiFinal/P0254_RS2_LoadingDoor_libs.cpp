@@ -311,41 +311,35 @@ void RS2_LoadingDoor_libs::LoadingDoor_StopSound(long a, long b) {
     }
 }
 
-// NONMATCHING: 98.9% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
 void RS2_LoadingDoor_libs::LoadingDoor_DoComplete() {
     SCR2CPP_Context ctx(m_scr);
-    long i; long off;
+    long i;
     S_Message* pm;
-    off = 0;
-    for (i = 0; i < 3; i++, off += 0xE0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + off))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + off));
+    for (i = 0; i < 3; i++) {
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + i * 0xE0))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x118 + i * 0xE0));
         }
     }
-    off = 0;
-    for (i = 0; i < 3; i++, off += 0xC) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x8F8 + off))) {
-            S_Message m = *(S_Message*)((char*)m_initVars + 0x8F8 + off);
+    for (i = 0; i < 3; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x8F8 + i * 0xC))) {
+            S_Message m = *(S_Message*)((char*)m_initVars + 0x8F8 + i * 0xC);
             ((Message_LIB*)this)->MSGLIB_SendMessage(m);
         }
     }
     ViD_SectoSetPortalOpen_C(LD_FLD(unsigned long, m_initVars, 0x940), 1);
 }
 
-// NONMATCHING: 98.9% loop register allocation (trigger/message loops, offset kept in r29 instead of r30)
 void RS2_LoadingDoor_libs::LoadingDoor_DoReset() {
     SCR2CPP_Context ctx(m_scr);
-    long i; long off;
-    off = 0;
-    for (i = 0; i < 3; i++, off += 0xE0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + off))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + off));
+    long i;
+    for (i = 0; i < 3; i++) {
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + i * 0xE0))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x658 + i * 0xE0));
         }
     }
-    off = 0;
-    for (i = 0; i < 3; i++, off += 0xC) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x91C + off))) {
-            S_Message m = *(S_Message*)((char*)m_initVars + 0x91C + off);
+    for (i = 0; i < 3; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x91C + i * 0xC))) {
+            S_Message m = *(S_Message*)((char*)m_initVars + 0x91C + i * 0xC);
             ((Message_LIB*)this)->MSGLIB_SendMessage(m);
         }
     }

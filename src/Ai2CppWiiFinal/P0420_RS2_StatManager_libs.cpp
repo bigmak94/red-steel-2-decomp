@@ -139,35 +139,34 @@ long RS2_StatManager_libs::StatManager_GetEnemyValue(object o) {
     }
 }
 
-// NONMATCHING: 92.6% else-branch layout (per-path epilogue) differs
 long RS2_StatManager_libs::StatManager_GetEnemyName(object o) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0));
     long pt = e->Enemy_iGetPawnType();
-    if (pt == 15) {
-        long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xe0));
-        return r;
-    }
-    if (pt > 15) {
-        if (pt >= 24) { long r = *(long*)((char*)m_vars + 0x24); return r; }
-        if (pt >= 22) { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xe8)); return r; }
-        long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xd0));
-        return r;
-    }
-    if (pt == 9) {
-        long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xd8));
-        return r;
-    }
-    if (pt > 9) {
-        long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xc8));
-        return r;
-    }
-    if (pt >= 4) {
-        long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xc0));
-        return r;
-    }
-    long r = *(long*)((char*)m_vars + 0x24);
-    return r;
+    if (pt == 15) goto P15;
+    if (pt > 15) goto G16;
+    if (pt == 9) goto P9;
+    if (pt > 9) goto G10;
+    if (pt >= 4) goto G4;
+    goto DEF;
+G16:
+    if (pt >= 24) goto DEF;
+    if (pt >= 22) goto P22;
+    goto P16;
+G4:
+    { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xc0)); return r; }
+P9:
+    { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xd8)); return r; }
+G10:
+    { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xc8)); return r; }
+P15:
+    { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xe0)); return r; }
+P16:
+    { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xd0)); return r; }
+P22:
+    { long r = (long)TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xe8)); return r; }
+DEF:
+    { long r = *(long*)((char*)m_vars + 0x24); return r; }
 }
 
 void RS2_StatManager_libs::StatManager_GetBasicInputInfos(long type, long& dv, unsigned short*& str) {
@@ -258,11 +257,10 @@ void RS2_StatManager_libs::StatManager_GetHiddenMoveInfos(long type, long& dv, u
 
 static void* lbl_1_bss_1080;
 
-// NONMATCHING: 99.9% register/ordering difference in the score/stun block
 void RS2_StatManager_libs::StatManager_NotifyBasicInput(object o, long input, long kind) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned short* str;
     long score;
+    unsigned short* str;
     StatManager_GetBasicInputInfos(input, score, str);
     if (kind == 1) {
         RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0));
@@ -278,11 +276,10 @@ void RS2_StatManager_libs::StatManager_NotifyBasicInput(object o, long input, lo
     at->RS2_AutoTracking_Notify_FightReward(score);
 }
 
-// NONMATCHING: 99.9% register/ordering difference in the score/stun block
 void RS2_StatManager_libs::StatManager_NotifySpecialPower(object o, long input, long kind) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned short* str;
     long score;
+    unsigned short* str;
     StatManager_GetSpecialPowerInfos(input, score, str);
     if (kind == 1) {
         RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0));
@@ -298,13 +295,12 @@ void RS2_StatManager_libs::StatManager_NotifySpecialPower(object o, long input, 
     at->RS2_AutoTracking_Notify_FightReward(score);
 }
 
-// NONMATCHING: 99.9% register/ordering difference in the score/stun block
 void RS2_StatManager_libs::StatManager_NotifyHiddenMove(object o, long action, long kind) {
     SCR2CPP_Context ctx(m_scr);
     long type = StatManager_PCActionToFightScoreHiddenMove(action);
     if (type == -1) return;
-    unsigned short* str;
     long score;
+    unsigned short* str;
     StatManager_GetHiddenMoveInfos(type, score, str);
     if (kind == 1) {
         RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0));
@@ -320,28 +316,6 @@ void RS2_StatManager_libs::StatManager_NotifyHiddenMove(object o, long action, l
     at->RS2_AutoTracking_Notify_FightReward(score);
 }
 
-// NONMATCHING: 87.9% shared bodies between the -1 compare chain and case 0..2 are not reproduced
-void RS2_StatManager_libs::StatManager_SetCurrentFinishKill(long a, long b) {
-    SCR2CPP_Context ctx(m_scr);
-    switch (b) {
-    case -1:
-        if (a == 0) *(long*)((char*)m_vars + 0x8) = 0;
-        else if (a == 1) *(long*)((char*)m_vars + 0x8) = 1;
-        else if (a == 3) *(long*)((char*)m_vars + 0x8) = 2;
-        break;
-    case 0: *(long*)((char*)m_vars + 0x8) = 0; break;
-    case 1: *(long*)((char*)m_vars + 0x8) = 1; break;
-    case 2: *(long*)((char*)m_vars + 0x8) = 2; break;
-    case 3: *(long*)((char*)m_vars + 0x8) = 4; break;
-    case 4: *(long*)((char*)m_vars + 0x8) = 3; break;
-    case 5: *(long*)((char*)m_vars + 0x8) = 8; break;
-    case 6: *(long*)((char*)m_vars + 0x8) = 9; break;
-    case 7: *(long*)((char*)m_vars + 0x8) = 5; break;
-    default: break;
-    }
-}
-
-// NONMATCHING: 94.4% register allocation and value/count ordering in the flag branch
 void RS2_StatManager_libs::StatManager_NotifyFinishKill(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x8) == -1) return;
@@ -350,7 +324,9 @@ void RS2_StatManager_libs::StatManager_NotifyFinishKill(object o) {
     StatManager_GetFinishKillInfos(*(long*)((char*)m_vars + 0x8), a, b, c, str);
     RS2_Enemy_libs* e = (RS2_Enemy_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0));
     long stunned = e->Enemy_HasBeenStunnedByHiddenMove();
-    long flag = (stunned != 0) || (*(long*)((char*)m_vars + 0xc) > 0);
+    long total;
+    long flag = 0;
+    if (stunned != 0 || *(long*)((char*)m_vars + 0xc) > 0) flag = 1;
     long value;
     long count;
     if (flag) {
@@ -363,7 +339,8 @@ void RS2_StatManager_libs::StatManager_NotifyFinishKill(object o) {
     long hk = (c != 0) + 1;
     RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
     hud->Hud_FightScoreAddInputScore(hk, str, value, count);
-    long total = (count != 0) ? count * value : value;
+    total = count * value;
+    if (count == 0) total = value;
     RS2_AutoTracking_libs* at = (RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_1080, 0, 0));
     at->RS2_AutoTracking_Notify_FightingScore(total);
     at = (RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_1080, 0, 0));
@@ -404,7 +381,6 @@ long RS2_StatManager_libs::StatManager_Public_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 98.9% 4-byte difference in the switch layout
 void RS2_StatManager_libs::StatManager_GetFinishKillInfos(long kind, long& a, long& b, long& c, unsigned short*& str) {
     SCR2CPP_Context ctx(m_scr);
     switch (kind) {
@@ -421,8 +397,10 @@ void RS2_StatManager_libs::StatManager_GetFinishKillInfos(long kind, long& a, lo
     case 10: a = 0x258; b = 3; c = 1; break;
     default: break;
     }
-    if (c == 0) str = TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xb0));
-    else str = TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xb8));
+    unsigned short* s;
+    if (c != 0) s = TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xb8));
+    else s = TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0xb0));
+    str = s;
 }
 
 long RS2_StatManager_libs::StatManager_FirstInit(ViD_tt_Stock_& stk) {

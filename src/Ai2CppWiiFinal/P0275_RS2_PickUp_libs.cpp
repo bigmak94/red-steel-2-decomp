@@ -407,9 +407,10 @@ void RS2_PickUp_libs::PickUp_GiveToPlayer() {
     RS2_FLD(long, m_initVars, 0xc0) = 1;
 }
 
-// NONMATCHING: 90.6% CodeWarrior inlines the vector(x,y,z) temporaries here; original calls __ct__6vectorFfff
+#pragma dont_inline on
 void RS2_PickUp_libs::RandomRotation() {
-    SCR2CPP_Context ctx(m_scr);
+    SCR_tt_MemoContext_ ctx;
+    SCR2CPP_PushContext(ctx, m_scr);
     float a = MTH_FloatRand_C(-20.0f, 20.0f);
     float b = MTH_FloatRand_C(-20.0f, 20.0f);
     float c = MTH_FloatRand_C(-15.0f, 15.0f);
@@ -418,27 +419,29 @@ void RS2_PickUp_libs::RandomRotation() {
     float e = MTH_FloatRand_C(-90.0f, 90.0f);
     float g = MTH_FloatRand_C(-90.0f, 90.0f);
     RS2_FLD(vector, m_initVars, 0x158) = vector(g, e, d);
+    SCR2CPP_PopContext(ctx);
 }
+#pragma dont_inline off
 
-// NONMATCHING: 93.9% branch layout of the nested float compares
+// NONMATCHING: 99.4% register allocation of the m_initVars reloads
 void RS2_PickUp_libs::PickUp_Blink() {
     SCR2CPP_Context ctx(m_scr);
     if (-1.0f != RS2_FLD(float, m_vars, 0x8)) {
         if (RS2_FLD(long, m_initVars, 0xb8) != 1) {
-            if (RS2_FLD(float, m_initVars, 0xd4) < RS2_FLD(float, m_vars, 0x8)) {
+            if (RS2_FLD(float, m_initVars, 0xd4) >= RS2_FLD(float, m_vars, 0x8)) {
                 PickUp_DeActivate();
             } else {
-                RS2_FLD(float, m_initVars, 0xd4) = RS2_FLD(float, m_initVars, 0xd4) + TIME_GetDT_C();
-                if (!(RS2_FLD(float, m_initVars, 0xd4) >= RS2_FLD(float, m_vars, 0x8) - 6.0f)) {
+                RS2_FLD(float, m_initVars, 0xd4) += TIME_GetDT_C();
+                if (RS2_FLD(float, m_initVars, 0xd4) >= RS2_FLD(float, m_vars, 0x8) - 6.0f) {
                     OBJ_ControlRenderSet_C(m_obj, RS2_FLD(long, m_initVars, 0xf8) == 0);
-                    RS2_FLD(float, m_initVars, 0x100) = RS2_FLD(float, m_initVars, 0x100) + TIME_GetDT_C();
+                    RS2_FLD(float, m_initVars, 0x100) += TIME_GetDT_C();
                 }
                 if (RS2_FLD(float, m_initVars, 0xd4) >= RS2_FLD(float, m_vars, 0x8) - 3.0f) {
                     RS2_FLD(float, m_initVars, 0xfc) = 50.0f;
                 } else {
                     RS2_FLD(float, m_initVars, 0xfc) = 10.0f;
                 }
-                if (!(RS2_FLD(float, m_initVars, 0x100) >= RS2_FLD(float, m_initVars, 0xfc) * TIME_GetDT_C())) {
+                if (RS2_FLD(float, m_initVars, 0x100) >= RS2_FLD(float, m_initVars, 0xfc) * TIME_GetDT_C()) {
                     RS2_FLD(long, m_initVars, 0xf8) = RS2_FLD(long, m_initVars, 0xf8) == 0;
                     RS2_FLD(float, m_initVars, 0x100) = 0.0f;
                 }
@@ -447,7 +450,8 @@ void RS2_PickUp_libs::PickUp_Blink() {
     }
 }
 
-// NONMATCHING: 96.7% stack slot and branch layout of the early returns
+// NONMATCHING: 96.8% register swap of m_initVars/1 and duplicated PopContext exit
+static char lbl_1_rodata_8514[] = "PickUp : shouldn't be there";
 void RS2_PickUp_libs::PickUp_CheckDist() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* actor = SCR_MainActorGet_C(0);
@@ -474,7 +478,7 @@ void RS2_PickUp_libs::PickUp_CheckDist() {
             }
             RS2_FLD(long, m_initVars, 0xc4) = r;
         } else {
-            DBG_TraceString_C(m_scr, 0, "PickUp : shouldn't be there");
+            DBG_TraceString_C(m_scr, 0, lbl_1_rodata_8514);
             MTH_tt_Vector3 p14;
             MTH_tt_Vector3 p8;
             OBJ_PosGet_C(m_obj, &p8);
@@ -522,7 +526,7 @@ void RS2_PickUp_libs::PickUp_UpdateBling() {
     }
 }
 
-// NONMATCHING: 87.6% vector temporary (ctor call) and branch layout
+// NONMATCHING: 97.3% register reload of m_initVars/m_obj in the tail
 void RS2_PickUp_libs::PickUp_Turn() {
     SCR2CPP_Context ctx(m_scr);
     vector sight;
@@ -531,7 +535,7 @@ void RS2_PickUp_libs::PickUp_Turn() {
     if (sight.z < 0.0f) {
         up = vector(0.0f, 0.0f, -1.0f);
     }
-    if (!(MTH_FloatAbs_C(sight.z) >= 0.8f)) {
+    if (MTH_FloatAbs_C(sight.z) >= 0.8f) {
         RS2_FLD(float, m_initVars, 0x168) = 30.0f * TIME_GetDT_C() + RS2_FLD(float, m_initVars, 0x168);
     } else {
         RS2_FLD(float, m_initVars, 0x168) = RS2_FLD(float, m_initVars, 0x168) - RS2_FLD(float, m_initVars, 0x164) * TIME_GetDT_C();
@@ -543,8 +547,9 @@ void RS2_PickUp_libs::PickUp_Turn() {
     vector banking;
     OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&banking);
     OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&banking);
-    OBJ_RotateGlobalZ_C(m_obj, (float)RS2_FLD(long, m_initVars, 0x16c) * RS2_FLD(float, m_initVars, 0x168) * TIME_GetDT_C());
-    if (!(MTH_FloatAbs_C(sight.z) >= 0.99f)) {
+    OBJ* me = m_obj;
+    OBJ_RotateGlobalZ_C(me, (float)RS2_FLD(long, m_initVars, 0x16c) * RS2_FLD(float, m_initVars, 0x168) * TIME_GetDT_C());
+    if (MTH_FloatAbs_C(sight.z) >= 0.99f) {
         sight.z = 1.0f;
         vector banking2;
         OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&banking2);
@@ -603,26 +608,27 @@ void RS2_PickUp_libs::PickUp_MoveToPlayer() {
     }
 }
 
-// NONMATCHING: 96.9% float operand order and branch layout
+// NONMATCHING: 97.7% extra m_initVars reloads between the scale stores
 void RS2_PickUp_libs::PickUp_DropManager() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Vector3 p;
     OBJ_PosGet_C(m_obj, &p);
     float z = PickUp_GetZFloor();
-    if (!(p.z >= z + 0.1f)) {
+    float lim = z + 0.1f;
+    if (p.z >= lim) {
         PickUp_Drop(0);
     } else if (RS2_FLD(float, m_initVars, 0x120) < -0.1f) {
         if (RS2_FLD(long, m_initVars, 0x174) == 0) {
             RS2_FLD(float, m_initVars, 0x120) = MTH_FloatMin_C(-0.95f * RS2_FLD(float, m_initVars, 0x120), 4.0f);
             RS2_FLD(long, m_initVars, 0x174) = 1;
         } else {
-            RS2_FLD(float, m_initVars, 0x120) = -0.5f * RS2_FLD(float, m_initVars, 0x120);
+            RS2_FLD(float, m_initVars, 0x120) *= -0.5f;
         }
-        RS2_FLD(float, m_initVars, 0x118) = RS2_FLD(float, m_initVars, 0x118) * 0.95f;
-        RS2_FLD(float, m_initVars, 0x11c) = RS2_FLD(float, m_initVars, 0x11c) * 0.95f;
-        RS2_FLD(float, m_initVars, 0x124) = RS2_FLD(float, m_initVars, 0x124) * 0.5f;
-        RS2_FLD(float, m_initVars, 0x128) = RS2_FLD(float, m_initVars, 0x128) * 0.5f;
-        RS2_FLD(float, m_initVars, 0x12c) = RS2_FLD(float, m_initVars, 0x12c) * 0.5f;
+        RS2_FLD(float, m_initVars, 0x118) *= 0.95f;
+        RS2_FLD(float, m_initVars, 0x11c) *= 0.95f;
+        RS2_FLD(float, m_initVars, 0x124) *= 0.5f;
+        RS2_FLD(float, m_initVars, 0x128) *= 0.5f;
+        RS2_FLD(float, m_initVars, 0x12c) *= 0.5f;
         if (PickUp_isCoin() == 1) {
             ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9C4, 0, 0)))->PickUpManager_PlayMoneyRecoilSound(ObjFromHandle(SCR_ObjMe_C()));
         }
