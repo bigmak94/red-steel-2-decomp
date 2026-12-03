@@ -191,6 +191,8 @@ long RS2_Weapon_libs::TRIGGER_Weapon_FirstInit(void* self, ViD_tt_Stock_& stk) {
 }
 
 // NONMATCHING: 95% lbl_1_bss_38 addressing: compiler keeps a separate lis/addi base register and an extra saved register (frame 0x20 vs 0x10)
+#pragma push
+#pragma opt_propagation off
 void RS2_Weapon_libs::Weapon_Functions_StaticInit() {
     void** p = lbl_1_bss_38;
     p[4] = (void*)0x7e305fea;
@@ -199,6 +201,7 @@ void RS2_Weapon_libs::Weapon_Functions_StaticInit() {
     p[1] = LOA_pt_KeySearchRealAddress(0x84303226, 0);
     p[0] = LOA_pt_KeySearchRealAddress(0x8430322a, 0);
 }
+#pragma pop
 
 long RS2_Weapon_libs::Weapon_Functions_Init(SCR* scr) {
     return 0;

@@ -21,6 +21,9 @@ python tools/fmatch.py data <label>                # contents of a data label, e
 python tools/classgen.py <ClassName>               # GENERATED class declarations: full inheritance chain, interfaces,
                                                    # members at real offsets, all virtual functions in vtable order,
                                                    # all NON-virtual methods, forward declarations. START FROM THIS.
+python tools/asm2c.py <mangled_symbol>             # draft C for STRAIGHT-LINE functions (big Init/Settings/Descriptor
+                                                   # functions full of m_initVars stores and calls). No branches/loops:
+                                                   # hand-fix those parts, then verify with check.
 ```
 
 String literals: when the asm loads `lbl_1_rodata_XXX` (or `lbl_1_data_XXX`) and passes it as a
@@ -330,3 +333,5 @@ Class-type return values use a hidden pointer: the caller passes the return slot
 * a list of the NONMATCHING ones with their percentage,
 * any discovery that would help other agents (a new verified pattern, a type layout, a likely
   real class/struct definition). Keep the report short.
+
+- Do NOT spawn subagents. If you run short of room, finish the functions you have, then work through the big ones last, one at a time.

@@ -13,6 +13,9 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
 class RS2_SfxManager_libs {
 public:
+    long SfxManager_Fx_GetId(object, long, object);
+    void SfxManager_Fx_SetId_SetFather(object, long, object);
+    void SfxManager_Fx_SetId_Play(object, long);
     void SfxManager_Fx_SetId_Stop(object, long);
     long SfxManager_SlowMotion_GetType();
     void SfxManager_SlowMotion_SetType(long);
@@ -25,6 +28,15 @@ public:
     void PC_LaunchRumble(float, float);
     long PC_IsWMPActive();
     object PC_GetLockedTarget();
+    long PC_GetSlashPower();
+    long PC_GetCurrentHiddenMoveOffset();
+    long PC_GetLastAction();
+    object PC_GetPrelockTarget();
+    long PC_Get3CMode();
+    long PC_GetCurrentHiddenMoveID();
+    long PC_GetNunchukDirection();
+    float PC_GetSlashPowerIntensity();
+    SCR* PC_GetInput();
     void PC_TriggerLock_Forced(object);
     vector PC_GetWMPAngles(long);
 };
@@ -53,12 +65,55 @@ class RS2_Weapon_libs {
 public:
     void Weapon_SetForceDamageContext(long, long, float, float);
     void WeaponForceShoot(object, vector, long, float, long, long);
+    float Weapon_GetRateOfFire();
 };
 void MDF_OwnerGet_C(MDF*);
 void CAM_View3Dto2D_C(long, MTH_tt_Vector3*, MTH_tt_Vector3*);
+float TIME_Get_C();
+float OBJ_Dist_C(OBJ* a, OBJ* b);
+extern unsigned long lbl_1_bss_71C;
+class RS2_EnemyManager_libs {
+public:
+    void EnemyManager_ProcessPlayerStartMeleeAttack();
+    void EnemyManager_NotifyPlayerPowerSlash(object, long, long);
+};
+class RS2_InventoryManager_libs {
+public:
+    float InventoryManager_GetKatanaUpgradeValue();
+    long InventoryManager_GetKatanaUpgradeLvl();
+};
+class RS2_Enemy_libs {
+public:
+    long Enemy_IsEnemySnapable(long);
+};
+void CAM_View2Dto3D_C(long, MTH_tt_Vector3*, MTH_tt_Vector3*);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3*);
+float MTH_VecAngle_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+float RadToDeg(SCR* scr, object o, float);
+class RS2_InputManager_libs {
+public:
+    vector InputManager_GetWMPSlashStartPos();
+    vector InputManager_GetWMPSlashEndPos();
+};
+void ACT_CurPlaySpeedSet_C(ACT*, float);
+float SlowMotion_GetRealDT(SCR* scr, object o);
+extern char lbl_1_bss_6F0[];
+extern unsigned long lbl_1_bss_718;
+struct SKL;
+void* SKL_ObjGetByChannel_C(SKL*, long);
+void DBG_TraceString_C(SCR*, long, char*);
+void DBG_TraceEOL_C(SCR*, long);
+SCR* OBJ_MDFGet_C(OBJ* o, long a, long b);
+long OBJ_ControlTest_C(OBJ* o, long a);
+class RS2_AutoTracking_libs {
+public:
+    void RS2_AutoTracking_Notify_HiddenMove(long);
+    void RS2_AutoTracking_Notify_Slash(long);
+};
 class RS2_Cam_FPS_libs {
 public:
     void CamFPS_StartControlled(long);
+    void CamFPS_StartProceduralSlash(vector, long);
     ZDE* CamFPS_GetSlashZDE();
 };
 struct MDF;
@@ -284,8 +339,8 @@ public:
     long Pawn_GetPawnType();
     vector Pawn_GetPointingZoneCenter();
     float Pawn_GetPointingZoneRadius();
-    object Pawn_GetSlashImpactAreaPos(long);
-    object Pawn_GetSlashImpactAreaSize(long);
+    vector Pawn_GetSlashImpactAreaPos(long);
+    vector Pawn_GetSlashImpactAreaSize(long);
     float Pawn_GetTimeOfDeath();
     long Pawn_IsAnimBlended();
     long Pawn_IsAnimFinished();
@@ -493,11 +548,11 @@ public:
     long PawnPlr_GetAnimFall_Start();
     long PawnPlr_GetArmorUpgradeLvl();
     long PawnPlr_GetAssaultRifleModifier();
-    object PawnPlr_GetAttackAngles();
+    vector PawnPlr_GetAttackAngles();
     float PawnPlr_GetAttackID();
-    object PawnPlr_GetAttackPosition();
+    vector PawnPlr_GetAttackPosition();
     long PawnPlr_GetAttackPower();
-    object PawnPlr_GetAttackSight();
+    vector PawnPlr_GetAttackSight();
     long PawnPlr_GetCenteredSlashFlag();
     long PawnPlr_GetCharSNK();
     long PawnPlr_GetComboType();
@@ -505,7 +560,7 @@ public:
     vector PawnPlr_GetCrossingSynchroPos();
     long PawnPlr_GetCrossing();
     float PawnPlr_GetCurActionTimeRatio();
-    object PawnPlr_GetCurPos();
+    vector PawnPlr_GetCurPos();
     object PawnPlr_GetCurrentKatana();
     object PawnPlr_GetCurrentMagnum();
     long PawnPlr_GetCurrentSelectedGunID();
@@ -531,8 +586,8 @@ public:
     float PawnPlr_GetHealth();
     long PawnPlr_GetIndex();
     long PawnPlr_GetInfiniteAmmo(long);
-    object PawnPlr_GetInteractionAreaPos();
-    object PawnPlr_GetInteractionAreaSight();
+    vector PawnPlr_GetInteractionAreaPos();
+    vector PawnPlr_GetInteractionAreaSight();
     object PawnPlr_GetKatanaObj();
     long PawnPlr_GetKatanaUpgradeLvl();
     long PawnPlr_GetLastDamageComboId();
@@ -560,13 +615,13 @@ public:
     long PawnPlr_GetObstacleHeight();
     long PawnPlr_GetObstacleType();
     object PawnPlr_GetObstacle();
-    object PawnPlr_GetOldPos();
+    vector PawnPlr_GetOldPos();
     long PawnPlr_GetPickUpNumber(long);
     object PawnPlr_GetPickUpWeaponKatana();
     long PawnPlr_GetQTEFailed();
     object PawnPlr_GetRightMagnet();
     long PawnPlr_GetShotgunModifier();
-    object PawnPlr_GetSlashAccurateDirection();
+    vector PawnPlr_GetSlashAccurateDirection();
     long PawnPlr_GetSlashDirection(vector);
     void PawnPlr_GetSlashScreenInAndOut(vector&, vector&);
     void PawnPlr_GetSlashSnappedObject(vector, vector, long, object&, MDF*&);
@@ -1157,6 +1212,7 @@ void RS2_Pawn_Player_libs::PawnPlr_SlashUpdate() {
     PawnPlr_TrailUpdate();
 }
 
+// NONMATCHING: 94.4% register allocation and stack layout (S_DamageContext temps)
 // PawnPlr_StabUpdate__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_StabUpdate() {
     SCR2CPP_Context ctx(m_scr);
@@ -1166,13 +1222,18 @@ void RS2_Pawn_Player_libs::PawnPlr_StabUpdate() {
     MDF_OwnerGet_C((MDF*)PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCamera());
     ZDE* zde = ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject(PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCamera()))->CamFPS_GetSlashZDE();
     OBJ* ovl[20];
-    for (OBJ** p = ovl; p < ovl + 20; p++) {
-        *p = 0;
+    {
+        OBJ** pz = ovl;
+        OBJ** pe = ovl + 20;
+        do {
+            *pz = 0;
+            pz++;
+        } while (pz < pe);
     }
     long count = ZDE_ZdeMdfGetAllOverlaps_C(zde, ovl, 20, 2);
     PawnPlr_PatchKatanaDamage((object*)ovl, count, 20);
     float f31 = 0.95f;
-    float f30;
+    float f30 = 0.0f;
     for (long i = 0; i < count; i++) {
         OBJ* o = ovl[i];
         SCR* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&o, lbl_1_bss_720);
@@ -1204,15 +1265,694 @@ void RS2_Pawn_Player_libs::PawnPlr_StabUpdate() {
         if (MTH_VecDotProduct_C(&nd, &sight) < f31) {
             continue;
         }
-        if ((long)o == *(long*)((char*)m_initVars + 0x740)) {
+        if (o == (OBJ*)*(void**)((char*)m_initVars + 0x740)) {
             PawnPlr_EndSnap();
         }
         object locked = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
-        if ((long)o != (long)locked.m_handle) {
+        if (o != (OBJ*)locked.m_handle) {
             PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_TriggerLock_Forced(*(object*)&o);
             PawnPlr_EndSnap();
         }
         ((Damage_LIB*)((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Cast_Damage_LIB())->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
     }
     PawnPlr_TrailUpdate();
+}
+
+// NONMATCHING: 99.4% stack/register layout
+// PawnPlr_StabStart__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_StabStart() {
+    SCR2CPP_Context ctx(m_scr);
+    Actor_DamageContextOut_Reset();
+    *(long*)((char*)m_initVars + 0x2c) = 1;
+    *(long*)((char*)m_initVars + 0x30) = 1;
+    *(long*)((char*)m_initVars + 0x38) = 0x100;
+    *(long*)((char*)m_initVars + 0x3c) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetSlashPower();
+    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+    *(float*)((char*)m_initVars + 0x58) = 0.5f;
+    *(long*)((char*)m_initVars + 0x28) = 2;
+    *(float*)((char*)m_initVars + 0x5c) = 29.0f * *(float*)((char*)m_initVars + 0x1e24);
+    vector v28;
+    OBJ_SightGet_C(m_obj, &v28);
+    *(vector*)((char*)m_initVars + 0x70) = v28;
+    PawnPlr_Play_StabAttack();
+    PawnPlr_TrailStabSetActivity(1, 0.3f);
+    object locked = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+    if (locked.m_handle != 0) {
+        SCR* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, locked, lbl_1_bss_720);
+        if (((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_IsDead() != 0
+            || ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_IsPlayerDetected() == 0) {
+            return;
+        }
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ProcessPlayerStartMeleeAttack();
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyPlayerPowerSlash(*(object*)&locked, *(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
+        *(float*)((char*)m_initVars + 0x728) = ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_GetSnapDistance();
+        if (*(long*)((char*)m_initVars + 0x3c) == 2) {
+            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x724) = 15.0f;
+        } else {
+            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x724) = 20.0f;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)locked.m_handle) < *(float*)((char*)m_initVars + 0x728)) {
+            SCR* mdf2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&locked, lbl_1_bss_71C);
+            if (mdf2 != 0) {
+                if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(mdf2))->Enemy_IsEnemySnapable(*(long*)((char*)m_initVars + 0x3c))) {
+                    PawnPlr_ApplySnap(*(object*)&locked);
+                }
+            } else {
+                PawnPlr_ApplySnap(*(object*)&locked);
+            }
+        }
+    }
+    float f31 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetKatanaUpgradeValue();
+    long lvl = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetKatanaUpgradeLvl();
+    float v;
+    if (lvl == -1) {
+        v = 1.0f;
+    } else {
+        v = f31 * (float)(lvl + 1) + 1.0f;
+    }
+    long snd = 0xb;
+    switch (*(long*)((char*)m_initVars + 0x3c)) {
+    case 2:
+        *(float*)((char*)m_initVars + 0x5c) = 29.0f * v;
+        break;
+    case 4:
+        snd = 0xd;
+        *(float*)((char*)m_initVars + 0x5c) = 49.0f * v;
+        break;
+    }
+    PawnPlr_PlaySoundFromBank((MDF*)*(void**)((char*)m_initVars + 0x8c4), snd);
+}
+
+// NONMATCHING: 97.9% stack slot layout of vector temps
+// PawnPlr_SlashIngredientStart__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_SlashIngredientStart() {
+    SCR2CPP_Context ctx(m_scr);
+    Actor_DamageContextOut_Reset();
+    *(long*)((char*)m_initVars + 0x38) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetNunchukDirection();
+    *(long*)((char*)m_initVars + 0x3c) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetSlashPower();
+    *(float*)((char*)m_initVars + 0x58) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetSlashPowerIntensity();
+    long snd = 0xb;
+    SCR* inp = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetInput();
+    vector a124;
+    vector a118;
+    a124 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(inp))->InputManager_GetWMPSlashStartPos();
+    a118 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(inp))->InputManager_GetWMPSlashEndPos();
+    a124.z = 1.0f;
+    a118.z = 1.0f;
+    if (!PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_IsWMPActive()) {
+        switch (*(long*)((char*)m_initVars + 0x38)) {
+        case 2:
+            a124 = vector(0.0f, 0.5f, 1.0f);
+            a118 = vector(1.0f, 0.5f, 1.0f);
+            break;
+        case 1:
+            a124 = vector(1.0f, 0.5f, 1.0f);
+            a118 = vector(0.0f, 0.5f, 1.0f);
+            break;
+        case 8:
+            a124 = vector(0.5f, 0.0f, 1.0f);
+            a118 = vector(0.5f, 1.0f, 1.0f);
+            snd = 0x7;
+            break;
+        default:
+            a124 = vector(0.0f, 0.5f, 1.0f);
+            a118 = vector(1.0f, 0.5f, 1.0f);
+            break;
+        }
+    }
+    vector v7c = a118 - a124;
+    *(vector*)((char*)m_initVars + 0x7c) = v7c;
+    long sp = *(long*)((char*)m_initVars + 0x3c);
+    switch (sp) {
+    case 1:
+    case 2:
+        *(float*)((char*)m_initVars + 0x5c) = 29.0f * *(float*)((char*)m_initVars + 0x1e24);
+        break;
+    case 4:
+        snd += 2;
+        *(float*)((char*)m_initVars + 0x5c) = 49.0f * *(float*)((char*)m_initVars + 0x1e24);
+        break;
+    default:
+        snd += 1;
+        *(float*)((char*)m_initVars + 0x5c) = 20.0f * *(float*)((char*)m_initVars + 0x1e24);
+        break;
+    }
+    PawnPlr_PlaySoundFromBank((MDF*)*(void**)((char*)m_initVars + 0x8c4), snd);
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+        return;
+    }
+    vector v4c;
+    vector v58;
+    CAM_View2Dto3D_C(0, &a124, &v4c);
+    CAM_View2Dto3D_C(0, &a118, &v58);
+    vector v64 = v58 - v4c;
+    vector v70;
+    MTH_VecNormalize_C(&v64, &v70);
+    *(vector*)((char*)m_initVars + 0x70) = v70;
+    vector v10c = a118 - a124;
+    v10c.z = 1.0f;
+    a124 = vector(0.5f, 0.5f, 1.0f);
+    vector v34 = a124 + v10c;
+    a118 = v34;
+    a118.z = 1.0f;
+    PawnPlr_GetSlashScreenInAndOut(a124, a118);
+    *(vector*)((char*)m_initVars + 0x5b8) = a124;
+    *(vector*)((char*)m_initVars + 0x5c4) = a118;
+    if (a118 != a124) {
+        vector v28 = a118 - a124;
+        vector v100;
+        MTH_VecNormalize_C(&v28, &v100);
+        vector v10(0.0f, 0.0f, 1.0f);
+        vector v1c(1.0f, 0.0f, 0.0f);
+        float ang = MTH_VecAngle_C(&v100, &v1c, &v10);
+        float deg = RadToDeg(m_scr, *(object*)&m_obj, ang);
+        float cur = MTH_FloatCurve_C((MTH_tt_Curve*)*(void**)((char*)m_initVars + 0x4c4), deg);
+        *(float*)((char*)m_initVars + 0x4c8) = DegToRad(m_scr, *(object*)&m_obj, cur);
+    }
+    PawnPlr_DisplayGun(0);
+    PawnPlr_DisplaySword(1);
+    *(long*)((char*)m_initVars + 0x8d8) = 0;
+    PawnPlr_Play_BashDoorSlash(*(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
+}
+
+// NONMATCHING: 99.7% stack slot order of local vectors
+// PawnPlr_HiddenMoveUpdate__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveUpdate() {
+    SCR2CPP_Context ctx(m_scr);
+    object locked = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+    SCR* mdf = 0;
+    SCR* gun = (SCR*)PawnPlr_GetGun();
+    if (locked.m_handle != 0) {
+        mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, locked, lbl_1_bss_720);
+    }
+    if (PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCurrentHiddenMoveID() == 6) {
+        if (ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) > 0.47f) {
+            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (lk.m_handle != 0 && OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 5.0f && *(void**)((char*)m_initVars + 0x740) != 0) {
+                *(long*)((char*)m_initVars + 0x2c) = 0x10;
+                PawnPlr_ApplyChargeDamages(4.0f);
+                ACT_CurPlaySpeedSet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0.05f);
+            } else {
+                *(float*)((char*)m_initVars + 0x5f8) = ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18));
+                *(long*)((char*)m_initVars + 0x2c) = 1;
+                *(long*)((char*)m_initVars + 0x4c) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCurrentHiddenMoveID();
+                ACT_CurPlaySpeedSet_C((ACT*)*(void**)((char*)m_vars + 0x18), 1.0f);
+            }
+        }
+    }
+    if (*(long*)((char*)m_initVars + 0x61c) != 0) {
+        goto HMU_ELSE1;
+    }
+    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) >= *(float*)((char*)m_initVars + 0x5f8))) {
+        goto HMU_ELSE1;
+    }
+    {
+        if (*(long*)((char*)m_initVars + 0x604) != 0) {
+            *(long*)((char*)m_initVars + 0x61c) = 1;
+            vector v20;
+            vector v2c;
+            CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0x5d8), &v20);
+            CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0x5e4), &v2c);
+            vector v38 = v2c - v20;
+            vector v44;
+            MTH_VecNormalize_C(&v38, &v44);
+            *(vector*)((char*)m_initVars + 0x70) = v44;
+            PawnPlr_TrailSetActivity(1, *(float*)((char*)m_initVars + 0x5f4), *(long*)((char*)m_initVars + 0x60c));
+        } else {
+            if (!(*(float*)((char*)m_initVars + 0x618) <= 0.0f)) {
+                goto HMU_DT;
+            }
+            {
+                *(long*)((char*)m_initVars + 0x614) = *(long*)((char*)m_initVars + 0x614) + 1;
+                if (*(long*)((char*)m_initVars + 0x614) == *(long*)((char*)m_initVars + 0x610)) {
+                    *(long*)((char*)m_initVars + 0x61c) = 1;
+                }
+                *(float*)((char*)m_initVars + 0x618) = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(gun))->Weapon_GetRateOfFire();
+                PawnPlr_HiddenMoveShoot((MDF*)mdf);
+            }
+            goto HMU_AFTER1;
+HMU_DT:
+            {
+                float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+                *(float*)((char*)m_initVars + 0x618) -= dt;
+            }
+        }
+        goto HMU_AFTER1;
+    }
+HMU_ELSE1:
+    if (*(long*)((char*)m_initVars + 0x604) != 0) {
+        PawnPlr_TrailUpdate();
+    }
+HMU_AFTER1:
+    if (*(long*)((char*)m_initVars + 0x620) != 0) {
+        goto HMU_AFTER2;
+    }
+    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) >= *(float*)((char*)m_initVars + 0x5fc))) {
+        goto HMU_AFTER2;
+    }
+    {
+        *(long*)((char*)m_initVars + 0x620) = 1;
+        if (*(long*)((char*)m_initVars + 0x600) != 0) {
+            *(long*)((char*)m_initVars + 0x668) = 0;
+            if (mdf != 0) {
+                if (((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_IsDead() == 0) {
+                    if (PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCurrentHiddenMoveID() == 6
+                        && *(long*)((char*)m_initVars + 0x750) == 0 && *(long*)((char*)m_initVars + 0x754) == 0) {
+                        PawnPlr_Sfx_Filter(5, 1);
+                    }
+                    PawnPlr_ApplySnap(*(object*)&locked);
+                }
+            }
+        }
+    }
+HMU_AFTER2:
+    if (PawnPlr_IsTrailActive()) {
+        PawnPlr_ApplyPowerSlashDamages(*(float*)((char*)m_initVars + 0x5f0), *(long*)((char*)m_initVars + 0x608));
+    }
+    if (*(long*)((char*)m_initVars + 0x790) != -1) {
+        if (((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_SlowMotion_GetType() != 0xa) {
+            PawnPlr_StopSlowMoMix();
+        }
+    }
+}
+
+// NONMATCHING: 98.7% object temp copy order
+// PawnPlr_SlashStart__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_SlashStart() {
+    char* b6 = lbl_1_bss_6F0;
+    SCR2CPP_Context ctx(m_scr);
+    Actor_DamageContextOut_Reset();
+    *(long*)((char*)m_initVars + 0x2c) = 1;
+    *(long*)((char*)m_initVars + 0x30) = 1;
+    *(long*)((char*)m_initVars + 0x38) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetNunchukDirection();
+    *(long*)((char*)m_initVars + 0x3c) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetSlashPower();
+    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+    *(float*)((char*)m_initVars + 0x58) = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetSlashPowerIntensity();
+    *(long*)((char*)m_initVars + 0x28) = 2;
+    long snd = 0xb;
+    SCR* inp = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetInput();
+    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C(*(OBJ**)(b6 + 0x28), 0, 0)))->RS2_AutoTracking_Notify_Slash(*(long*)((char*)m_initVars + 0x3c));
+    vector a178;
+    vector a16c;
+    a178 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(inp))->InputManager_GetWMPSlashStartPos();
+    a16c = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(inp))->InputManager_GetWMPSlashEndPos();
+    a178.z = 1.0f;
+    a16c.z = 1.0f;
+    if (!PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_IsWMPActive()) {
+        switch (*(long*)((char*)m_initVars + 0x38)) {
+        case 2:
+            a178 = vector(0.0f, 0.5f, 1.0f);
+            a16c = vector(1.0f, 0.5f, 1.0f);
+            break;
+        case 1:
+            a178 = vector(1.0f, 0.5f, 1.0f);
+            a16c = vector(0.0f, 0.5f, 1.0f);
+            break;
+        case 8:
+            a178 = vector(0.5f, 0.0f, 1.0f);
+            a16c = vector(0.5f, 1.0f, 1.0f);
+            snd = 0x7;
+            break;
+        default:
+            a178 = vector(0.0f, 0.5f, 1.0f);
+            a16c = vector(1.0f, 0.5f, 1.0f);
+            break;
+        }
+    }
+    vector d7c = a16c - a178;
+    *(vector*)((char*)m_initVars + 0x7c) = d7c;
+    float f31 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetKatanaUpgradeValue();
+    long lvl = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetKatanaUpgradeLvl();
+    float v;
+    if (lvl == -1) {
+        v = 1.0f;
+    } else {
+        v = f31 * (float)(lvl + 1) + 1.0f;
+    }
+    switch (*(long*)((char*)m_initVars + 0x3c)) {
+    case 1:
+        *(float*)((char*)m_initVars + 0x5c) = v;
+        break;
+    case 2:
+        *(float*)((char*)m_initVars + 0x5c) = 29.0f * v;
+        break;
+    case 4:
+        snd += 2;
+        *(float*)((char*)m_initVars + 0x5c) = 49.0f * v;
+        break;
+    default:
+        snd += 1;
+        *(float*)((char*)m_initVars + 0x5c) = 20.0f * v;
+        break;
+    }
+    PawnPlr_PlaySoundFromBank((MDF*)*(void**)((char*)m_initVars + 0x8c4), snd);
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+        return;
+    }
+    vector ya0;
+    vector yac;
+    CAM_View2Dto3D_C(0, &a178, &ya0);
+    CAM_View2Dto3D_C(0, &a16c, &yac);
+    vector yb8 = yac - ya0;
+    vector yc4;
+    MTH_VecNormalize_C(&yb8, &yc4);
+    *(vector*)((char*)m_initVars + 0x70) = yc4;
+    if (*(long*)((char*)m_initVars + 0x2c) == 1 && *(long*)((char*)m_initVars + 0x704) == 0) {
+        long r27 = *(long*)((char*)m_initVars + 0x3c);
+        object locked = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+        if (locked.m_handle != 0) {
+            SCR* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, locked, *(unsigned long*)(b6 + 0x2c));
+            if (mdf != 0 && ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Pawn_GetPawnType() == 2) {
+                if (r27 == 4) {
+                    r27 = 2;
+                } else if (r27 == 2) {
+                    r27 = 1;
+                }
+            }
+        }
+        vector v7c2 = a16c - a178;
+        vector v88;
+        MTH_VecNormalize_C(&v7c2, &v88);
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject(PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCamera()))->CamFPS_StartProceduralSlash(v88, r27);
+    }
+    if (*(long*)((char*)m_initVars + 0x4c0) != 0) {
+        vector v160 = a16c - a178;
+        v160.z = 1.0f;
+        a178 = vector(0.5f, 0.5f, 1.0f);
+        vector v64 = a178 + v160;
+        a16c = v64;
+        a16c.z = 1.0f;
+        PawnPlr_GetSlashScreenInAndOut(a178, a16c);
+        *(vector*)((char*)m_initVars + 0x5b8) = a178;
+        *(vector*)((char*)m_initVars + 0x5c4) = a16c;
+    }
+    if (a16c != a178) {
+        vector v58 = a16c - a178;
+        vector v154;
+        MTH_VecNormalize_C(&v58, &v154);
+        vector v40(0.0f, 0.0f, 1.0f);
+        vector v4c(1.0f, 0.0f, 0.0f);
+        float ang = MTH_VecAngle_C(&v154, &v4c, &v40);
+        object oa = *(object*)&m_obj;
+        object ob = *(object*)&m_obj;
+        float deg = RadToDeg(m_scr, oa, ang);
+        float cur = MTH_FloatCurve_C((MTH_tt_Curve*)*(void**)((char*)m_initVars + 0x4c4), deg);
+        *(float*)((char*)m_initVars + 0x4c8) = DegToRad(m_scr, ob, cur);
+    }
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ProcessPlayerStartMeleeAttack();
+    if (*(long*)((char*)m_initVars + 0x3c) != 1 && OBJ_ControlTest_C(m_obj, 0x20) != 0) {
+        PawnPlr_TrailSetActivity(1, 0.27f, 0);
+    }
+    PawnPlr_DisplayGun(0);
+    PawnPlr_DisplaySword(1);
+    *(long*)((char*)m_initVars + 0x8d8) = 0;
+    PawnPlr_Play_PowerSlashAttack(*(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
+    object lk38 = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+    if (PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_Get3CMode() == 2 && lk38.m_handle == 0) {
+        lk38 = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetPrelockTarget();
+    }
+    if (lk38.m_handle != 0) {
+        SCR* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, lk38, *(unsigned long*)(b6 + 0x30));
+        if (((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_IsDead() != 0
+            || ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_IsPlayerDetected() == 0) {
+            return;
+        }
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyPlayerPowerSlash(*(object*)&lk38, *(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
+        *(float*)((char*)m_initVars + 0x728) = ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Actor_GetSnapDistance();
+        if (*(long*)((char*)m_initVars + 0x3c) == 2) {
+            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x724) = 15.0f;
+        } else {
+            *(float*)((char*)m_initVars + 0x728) = 3.6f + *(float*)((char*)m_initVars + 0x728);
+            *(float*)((char*)m_initVars + 0x724) = 20.0f;
+        }
+        if (OBJ_Dist_C(m_obj, (OBJ*)lk38.m_handle) < *(float*)((char*)m_initVars + 0x728)) {
+            SCR* mdf2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&lk38, *(unsigned long*)(b6 + 0x2c));
+            if (mdf2 != 0) {
+                if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(mdf2))->Enemy_IsEnemySnapable(*(long*)((char*)m_initVars + 0x3c))) {
+                    PawnPlr_ApplySnap(*(object*)&lk38);
+                }
+            } else {
+                PawnPlr_ApplySnap(*(object*)&lk38);
+            }
+        }
+    }
+    *(long*)((char*)m_initVars + 0x1f28) = 0;
+}
+// NONMATCHING: 97.4% stack layout (object temporary before SCR_ObjMe_C)
+// PawnPlr_HiddenMoveStart__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
+    SCR2CPP_Context ctx(m_scr);
+    vector pos;
+    PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCamera();
+    OBJ_PosGet_C(m_obj, &pos);
+    pos.z = 0.0f;
+    long pid = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCurrentHiddenMoveID();
+    long moff = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCurrentHiddenMoveOffset();
+    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_HiddenMove(pid);
+    if (*(long*)((char*)m_initVars + 0x5a8) == -1) {
+        object zero;
+        object me = ObjMe();
+        *(long*)((char*)m_initVars + 0x5a8) = SFX_NATIVE()->SfxManager_Fx_GetId(me, 0x4000d, zero);
+        object o54;
+        o54.m_handle = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(m_obj, 6, 0), 0x3b);
+        object o58 = ObjMe();
+        SFX_NATIVE()->SfxManager_Fx_SetId_SetFather(o58, *(long*)((char*)m_initVars + 0x5a8), o54);
+    }
+    *(long*)((char*)m_initVars + 0x608) = 1;
+    *(float*)((char*)m_initVars + 0x5f0) = 0.2f;
+    *(float*)((char*)m_initVars + 0x5f4) = 0.27f;
+    *(float*)((char*)m_initVars + 0x5f8) = 0.0f;
+    *(float*)((char*)m_initVars + 0x5fc) = 0.0f;
+    *(long*)((char*)m_initVars + 0x600) = 1;
+    *(long*)((char*)m_initVars + 0x60c) = 0;
+    *(long*)((char*)m_initVars + 0x61c) = 0;
+    *(long*)((char*)m_initVars + 0x620) = 0;
+    *(long*)((char*)m_initVars + 0x604) = 1;
+    *(long*)((char*)m_initVars + 0x614) = 0;
+    *(float*)((char*)m_initVars + 0x618) = 0.0f;
+    Actor_DamageContextOut_Reset();
+    *(long*)((char*)m_initVars + 0x2c) = 1;
+    *(long*)((char*)m_initVars + 0x30) = 1;
+    *(long*)((char*)m_initVars + 0x3c) = 4;
+    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+    *(float*)((char*)m_initVars + 0x58) = 1.0f;
+    *(long*)((char*)m_initVars + 0x28) = 2;
+    *(long*)((char*)m_initVars + 0x4c) = pid;
+    switch (pid) {
+    case 0:
+        *(long*)((char*)m_initVars + 0x38) = 8;
+        *(float*)((char*)m_initVars + 0x5c) = 100.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 3;
+        *(vector*)((char*)m_initVars + 0x5d8) = vector(0.4f, 0.0f, 1.0f);
+        *(vector*)((char*)m_initVars + 0x5e4) = vector(0.6f, 1.0f, 1.0f);
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+        *(float*)((char*)m_initVars + 0x724) = 30.0f;
+        *(float*)((char*)m_initVars + 0x728) = 10.0f - MTH_VecDistance_C(&pos, (MTH_tt_Vector3*)((char*)m_initVars + 0xacc));
+        break;
+    case 1:
+        *(long*)((char*)m_initVars + 0x38) = 256;
+        *(float*)((char*)m_initVars + 0x5c) = 70.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 2;
+        *(vector*)((char*)m_initVars + 0x5d8) = vector(0.0f, 0.5f, 1.0f);
+        *(vector*)((char*)m_initVars + 0x5e4) = vector(1.0f, 0.5f, 1.0f);
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 5.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 5.0f);
+        *(float*)((char*)m_initVars + 0x5f8) = 0.5f;
+        *(float*)((char*)m_initVars + 0x5fc) = 0.4f;
+        *(long*)((char*)m_initVars + 0x60c) = 1;
+        *(float*)((char*)m_initVars + 0x724) = 32.0f;
+        *(float*)((char*)m_initVars + 0x728) = 3.0f;
+        if (*(long*)((char*)m_initVars + 0x660) == 3) {
+            *(float*)((char*)m_initVars + 0x728) = 6.0f;
+        }
+        {
+            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (lk.m_handle != 0) {
+                if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 4.0f) {
+                    SFX_NATIVE()->SfxManager_SlowMotion_SetType(14);
+                }
+            }
+        }
+        *(long*)((char*)m_initVars + 0x668) = 1;
+        *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
+        *(float*)((char*)m_initVars + 0x66c) = 0.75f;
+        break;
+    case 2:
+        *(long*)((char*)m_initVars + 0x38) = 8;
+        *(float*)((char*)m_initVars + 0x5c) = 40.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 1;
+        *(long*)((char*)m_initVars + 0x48) = 2;
+        *(vector*)((char*)m_initVars + 0x5d8) = vector(0.4f, 0.0f, 1.0f);
+        *(vector*)((char*)m_initVars + 0x5e4) = vector(0.6f, 1.0f, 1.0f);
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 5.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 5.0f);
+        *(float*)((char*)m_initVars + 0x5f8) = 0.35f;
+        *(float*)((char*)m_initVars + 0x5fc) = 0.3f;
+        *(long*)((char*)m_initVars + 0x60c) = 1;
+        *(float*)((char*)m_initVars + 0x724) = 30.0f;
+        *(float*)((char*)m_initVars + 0x728) = 3.0f;
+        {
+            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (lk.m_handle != 0) {
+                if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 4.0f) {
+                    SFX_NATIVE()->SfxManager_SlowMotion_SetType(14);
+                }
+            }
+        }
+        *(long*)((char*)m_initVars + 0x668) = 1;
+        *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
+        *(float*)((char*)m_initVars + 0x66c) = 0.75f;
+        break;
+    case 3:
+        *(long*)((char*)m_initVars + 0x38) = 8;
+        *(float*)((char*)m_initVars + 0x5c) = 120.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 3;
+        *(vector*)((char*)m_initVars + 0x5d8) = vector(0.4f, 0.0f, 1.0f);
+        *(vector*)((char*)m_initVars + 0x5e4) = vector(0.6f, 1.0f, 1.0f);
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+        *(float*)((char*)m_initVars + 0x5f8) = 0.5f;
+        *(float*)((char*)m_initVars + 0x5fc) = 0.35f;
+        *(float*)((char*)m_initVars + 0x724) = 28.0f;
+        *(float*)((char*)m_initVars + 0x728) = 12.0f;
+        {
+            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (lk.m_handle != 0) {
+                if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 4.0f) {
+                    SFX_NATIVE()->SfxManager_SlowMotion_SetType(14);
+                }
+            }
+        }
+        *(long*)((char*)m_initVars + 0x668) = 1;
+        *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
+        *(float*)((char*)m_initVars + 0x66c) = 0.75f;
+        break;
+    case 4:
+        if (moff == 0) {
+            *(long*)((char*)m_initVars + 0x38) = 1;
+            *(vector*)((char*)m_initVars + 0x5d8) = vector(1.0f, 0.5f, 1.0f);
+            *(vector*)((char*)m_initVars + 0x5e4) = vector(0.0f, 0.5f, 1.0f);
+        } else {
+            *(long*)((char*)m_initVars + 0x38) = 2;
+            *(vector*)((char*)m_initVars + 0x5d8) = vector(0.0f, 0.5f, 1.0f);
+            *(vector*)((char*)m_initVars + 0x5e4) = vector(1.0f, 0.5f, 1.0f);
+        }
+        *(float*)((char*)m_initVars + 0x5c) = 90.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 1;
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 10.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 10.0f);
+        *(float*)((char*)m_initVars + 0x5f0) = 1.25f;
+        *(long*)((char*)m_initVars + 0x608) = 0;
+        *(float*)((char*)m_initVars + 0x5f4) = 0.7f;
+        *(float*)((char*)m_initVars + 0x5f8) = 0.1f;
+        *(float*)((char*)m_initVars + 0x5fc) = 0.1f;
+        *(long*)((char*)m_initVars + 0x600) = 0;
+        break;
+    case 5:
+        if (moff == 0) {
+            *(long*)((char*)m_initVars + 0x38) = 1;
+            *(vector*)((char*)m_initVars + 0x5d8) = vector(1.0f, 0.5f, 1.0f);
+            *(vector*)((char*)m_initVars + 0x5e4) = vector(0.0f, 0.5f, 1.0f);
+        } else {
+            *(long*)((char*)m_initVars + 0x38) = 2;
+            *(vector*)((char*)m_initVars + 0x5d8) = vector(0.0f, 0.5f, 1.0f);
+            *(vector*)((char*)m_initVars + 0x5e4) = vector(1.0f, 0.5f, 1.0f);
+        }
+        *(float*)((char*)m_initVars + 0x5c) = 90.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 1;
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 20.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 20.0f);
+        *(float*)((char*)m_initVars + 0x5f8) = 0.25f;
+        *(float*)((char*)m_initVars + 0x5fc) = 0.25f;
+        *(float*)((char*)m_initVars + 0x724) = 30.0f;
+        *(float*)((char*)m_initVars + 0x728) = 6.0f;
+        *(long*)((char*)m_initVars + 0x668) = 1;
+        *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
+        *(float*)((char*)m_initVars + 0x66c) = 0.5f;
+        break;
+    case 6:
+        if (moff == 0) {
+            *(long*)((char*)m_initVars + 0x38) = 1;
+            *(vector*)((char*)m_initVars + 0x5d8) = vector(1.0f, 0.5f, 1.0f);
+            *(vector*)((char*)m_initVars + 0x5e4) = vector(0.0f, 0.5f, 1.0f);
+        } else {
+            *(long*)((char*)m_initVars + 0x38) = 2;
+            *(vector*)((char*)m_initVars + 0x5d8) = vector(0.0f, 0.5f, 1.0f);
+            *(vector*)((char*)m_initVars + 0x5e4) = vector(1.0f, 0.5f, 1.0f);
+        }
+        *(float*)((char*)m_initVars + 0x5c) = 120.0f * *(float*)((char*)m_initVars + 0x1e24);
+        *(long*)((char*)m_initVars + 0x50) = 2;
+        *(long*)((char*)m_initVars + 0x48) = 2;
+        *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+        *(float*)((char*)m_initVars + 0x5d4) = DegToRad(m_scr, *(object*)&m_obj, 35.0f);
+        *(float*)((char*)m_initVars + 0x5f8) = 1.0f;
+        *(float*)((char*)m_initVars + 0x5fc) = 0.45f;
+        *(long*)((char*)m_initVars + 0x608) = 0;
+        *(float*)((char*)m_initVars + 0x5f4) = 0.5f;
+        *(float*)((char*)m_initVars + 0x724) = 40.0f;
+        *(float*)((char*)m_initVars + 0x728) = 20.0f;
+        *(long*)((char*)m_initVars + 0x668) = 1;
+        *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
+        *(float*)((char*)m_initVars + 0x66c) = 0.5f;
+        break;
+    case 7:
+        Actor_DamageContextOut_Reset();
+        if (moff == 0) {
+            *(float*)((char*)m_initVars + 0x5c) = 0.2f;
+        } else if (moff == 1) {
+            *(float*)((char*)m_initVars + 0x5c) = 0.0f;
+        } else if (moff == 2) {
+            *(float*)((char*)m_initVars + 0x5c) = 0.3f;
+        } else {
+            *(float*)((char*)m_initVars + 0x5c) = 0.0f;
+        }
+        *(long*)((char*)m_initVars + 0x4c) = pid;
+        *(long*)((char*)m_initVars + 0x50) = 3;
+        *(float*)((char*)m_initVars + 0x5f8) = 0.3f;
+        *(long*)((char*)m_initVars + 0x604) = 0;
+        *(long*)((char*)m_initVars + 0x600) = 0;
+        *(long*)((char*)m_initVars + 0x610) = 1;
+        *(float*)((char*)m_initVars + 0x66c) = 0.75f;
+        if (PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLastAction() == 0x13) {
+            *(long*)((char*)m_initVars + 0x668) = 1;
+            *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
+        } else if (PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLastAction() == 0xf) {
+            *(long*)((char*)m_initVars + 0xac8) = 1;
+            object lk7 = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            *(long*)((char*)m_initVars + 0xac4) = (long)lk7.m_handle;
+        }
+        if (moff == 2) {
+            *(long*)((char*)m_initVars + 0x610) = 3;
+            SFX_NATIVE()->SfxManager_SlowMotion_SetType(11);
+        } else if (moff == 3) {
+            *(float*)((char*)m_initVars + 0x5f8) = 0.4f;
+        }
+        break;
+    default:
+        DBG_TraceString_C(m_scr, 2, "Hidden move asked isn't managed (yet) ");
+        DBG_TraceEOL_C(m_scr, 2);
+        break;
+    }
+    PawnPlr_DisplaySword(*(long*)((char*)m_initVars + 0x604));
+    PawnPlr_DisplayGun(*(long*)((char*)m_initVars + 0x604) == 0);
+    if (*(long*)((char*)m_initVars + 0x604) != 0) {
+        object me8 = ObjMe();
+        SFX_NATIVE()->SfxManager_Fx_SetId_Play(me8, *(long*)((char*)m_initVars + 0x5a8));
+    }
+    if (*(long*)((char*)m_initVars + 0x604) == 0 && moff == 3) {
+        PawnPlr_WeaponSwitchHand(0);
+    }
+    long animIdx;
+    if (pid < 4) {
+        animIdx = pid + 0x45;
+    } else if (pid < 7) {
+        animIdx = (pid - 4) * 2 + 0x49;
+    } else {
+        animIdx = (pid - 7) * 4 + 0x4f;
+    }
+    Pawn_PlayAnim(animIdx + moff, 1, 1.0f);
 }

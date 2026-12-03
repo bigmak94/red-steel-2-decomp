@@ -1,5 +1,93 @@
 #include "ai2cpp/interfaces.h"
 struct MDF;
+#define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
+#define UNIV_SCR() (*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84))
+#define HUD() ((RS2_Hud_libs*)SCR_go_GetNativeObject(UNIV_SCR()))
+struct ACT;
+void* SCR_go_GetUniverseInit();
+void* SCR_go_GetNativeObject(SCR* scr);
+long OBJ_MDFGet_C(OBJ*, long, long);
+long OBJ_ChildrenGet_C(OBJ*, OBJ**, long);
+float OBJ_Dist_C(OBJ*, OBJ*);
+float MTH_FloatAbs_C(float);
+void MDF_ControlApplySet_C(MDF*, long);
+long ACT_CurHasSignal_C(ACT*, long, long);
+unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
+class RS2_Weapon_libs {
+public:
+    void Weapon_Display(long);
+    long Weapon_GetCurrentBulletInMagazine();
+    long Weapon_GetNbBullet();
+    long Weapon_GetBulletPerMagazine();
+};
+class RS2_Hud_libs {
+public:
+    void Hud_SetWeapon(long, long);
+    void Hud_SetAmmo(long, long, long, long);
+    void Hud_GunIsEmpty();
+    void Hud_GunNearEmpty();
+    void Hud_GunEndReload();
+    void Hud_RemoveArmorAt(long);
+    void Hud_ShowLifeBars(long, long);
+};
+class RS2_PlayerController_libs {
+public:
+    long PC_bStillInParry();
+};
+// Probe for the native-object virtual call (slot 0xC4 = virtual index 47, float result).
+class PawnPlr_NatProbe : public virtual SCR2CPP_Root {
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void vf11();
+    virtual void vf12();
+    virtual void vf13();
+    virtual void vf14();
+    virtual void vf15();
+    virtual void vf16();
+    virtual void vf17();
+    virtual void vf18();
+    virtual void vf19();
+    virtual void vf20();
+    virtual void vf21();
+    virtual void vf22();
+    virtual void vf23();
+    virtual void vf24();
+    virtual void vf25();
+    virtual void vf26();
+    virtual void vf27();
+    virtual void vf28();
+    virtual void vf29();
+    virtual void vf30();
+    virtual void vf31();
+    virtual void vf32();
+    virtual void vf33();
+    virtual void vf34();
+    virtual void vf35();
+    virtual void vf36();
+    virtual void vf37();
+    virtual void vf38();
+    virtual void vf39();
+    virtual void vf40();
+    virtual void vf41();
+    virtual void vf42();
+    virtual void vf43();
+    virtual void vf44();
+    virtual void vf45();
+    virtual void vf46();
+    virtual float vf47();
+};
+
+struct MDF;
 struct Root;
 struct SCR_tt_Function_;
 struct S_PawnComponent;
@@ -431,11 +519,11 @@ public:
     long PawnPlr_GetAnimFall_Start();
     long PawnPlr_GetArmorUpgradeLvl();
     long PawnPlr_GetAssaultRifleModifier();
-    object PawnPlr_GetAttackAngles();
+    vector PawnPlr_GetAttackAngles();
     float PawnPlr_GetAttackID();
-    object PawnPlr_GetAttackPosition();
+    vector PawnPlr_GetAttackPosition();
     long PawnPlr_GetAttackPower();
-    object PawnPlr_GetAttackSight();
+    vector PawnPlr_GetAttackSight();
     long PawnPlr_GetCenteredSlashFlag();
     long PawnPlr_GetCharSNK();
     long PawnPlr_GetComboType();
@@ -504,7 +592,7 @@ public:
     long PawnPlr_GetQTEFailed();
     object PawnPlr_GetRightMagnet();
     long PawnPlr_GetShotgunModifier();
-    object PawnPlr_GetSlashAccurateDirection();
+    vector PawnPlr_GetSlashAccurateDirection();
     long PawnPlr_GetSlashDirection(vector);
     void PawnPlr_GetSlashScreenInAndOut(vector&, vector&);
     void PawnPlr_GetSlashSnappedObject(vector, vector, long, object&, MDF*&);
@@ -983,3 +1071,455 @@ public:
     long Texec_PlayerUnlockHiddenMove(ViD_tt_Stock_&);
 };
 
+
+
+// ---- functions (address order) ----
+
+// NONMATCHING: 99.6% float temp / magic constant register assignment in the ratio computation
+void RS2_Pawn_Player_libs::PawnPlr_SwitchToWeapon(long id) {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)PawnPlr_GetGun()))->Weapon_Display(0);
+    switch (id) {
+    case 1:
+        FLD(long, m_initVars, 0x7e0) = FLD(long, m_initVars, 0x7f0);
+        break;
+    case 0:
+        FLD(long, m_initVars, 0x7e0) = FLD(long, m_initVars, 0x7e4);
+        break;
+    case 3:
+        PawnPlr_WeaponSwitchHand(0);
+        FLD(long, m_initVars, 0x7e0) = FLD(long, m_initVars, 0x7f8);
+        break;
+    case 2:
+        FLD(long, m_initVars, 0x7e0) = FLD(long, m_initVars, 0x7f4);
+        break;
+    }
+    long total;
+    long gun = PawnPlr_GetGun();
+    long a = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurrentBulletInMagazine();
+    long b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetNbBullet();
+    total = a + b;
+    HUD()->Hud_SetWeapon(id, total != 0);
+    HUD()->Hud_SetAmmo(a, b, -1, 0);
+    if (total == 0) {
+        HUD()->Hud_GunIsEmpty();
+    } else {
+        long bpm = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetBulletPerMagazine();
+        float fb = (float)bpm;
+        float fa = (float)a;
+        float ratio = fa / fb;
+        if (ratio <= 0.2f) {
+            HUD()->Hud_GunNearEmpty();
+        } else {
+            HUD()->Hud_GunEndReload();
+        }
+    }
+    ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_Display(1);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_TreatGrabHit(long type, long parry) {
+    SCR2CPP_Context ctx(m_scr);
+    if (ACT_CurHasSignal_C((ACT*)FLD(void*, m_vars, 0x18), 0x118, 0)) {
+        if (FLD(long, m_initVars, 0x1e1c) < 0) {
+            switch (type) {
+            case 0:
+            case 1:
+                FLD(float, m_vars, 0x8) = FLD(float, m_vars, 0x8) - FLD(float, m_initVars, 0xd0);
+                if (FLD(float, m_vars, 0x8) <= 0.0f) {
+                    FLD(float, m_vars, 0x8) = 1.0f;
+                }
+                PawnPlr_Sfx_Filter(4, 1);
+                PawnPlr_UpdateHealth();
+                break;
+            case 2:
+            case 3:
+            case 5:
+            case 6:
+                if (type == 6 || type == 3) {
+                    FLD(long, m_initVars, 0xa0) = 2;
+                } else {
+                    FLD(long, m_initVars, 0xa0) = 1;
+                }
+                if (parry != 0) {
+                    PawnPlr_Sfx_KatanaParry();
+                    PawnPlr_Sound_KatanaParry();
+                } else {
+                    long c = 0;
+                    if (type == 2 || type == 5) {
+                        c = 1;
+                    }
+                    float d;
+                    if (c != 0) {
+                        d = 20.0f;
+                    } else {
+                        d = 10.0f;
+                    }
+                    FLD(float, m_vars, 0x8) = FLD(float, m_vars, 0x8) - d;
+                    if (FLD(float, m_vars, 0x8) <= 0.0f) {
+                        FLD(float, m_vars, 0x8) = 1.0f;
+                    }
+                    PawnPlr_Sfx_Filter(3, 1);
+                    PawnPlr_UpdateHealth();
+                }
+                break;
+            }
+        } else {
+            PawnPlr_PlaySoundFromBank(FLD(MDF*, m_initVars, 0x8c8), 0x2f);
+            FLD(long, m_initVars, 0x1e1c) = FLD(long, m_initVars, 0x1e1c) - 1;
+            HUD()->Hud_RemoveArmorAt(FLD(long, m_initVars, 0x1e1c) + 1);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_NotifyEnemyKilled(float) {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_FallClimb_Start() {
+    SCR2CPP_Context ctx(m_scr);
+    MDF_ControlApplySet_C(FLD(MDF*, m_initVars, 0x490), 0);
+    PawnPlr_StopAdditiveTrack();
+}
+
+static unsigned long lbl_1_bss_6F0[21];
+
+// NONMATCHING: 99.1% last store uses lbl@l(rHi) instead of 0x0(rBase) (extra saved register)
+#pragma push
+#pragma opt_propagation off
+void RS2_Pawn_Player_libs::PawnPlayer_ActionsFunctions_StaticInit() {
+    unsigned long* p = lbl_1_bss_6F0;
+    p[20] = 0x7e305fea;
+    p[19] = 0x10000119;
+    p[18] = LOA_pt_KeySearchRealAddress(0x1d301b47, 0);
+    p[17] = 0xa930001a;
+    p[16] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    p[15] = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
+    p[14] = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    p[13] = 0x1d302300;
+    p[12] = 0x073001d0;
+    p[11] = 0x100004cd;
+    p[10] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    p[9] = LOA_pt_KeySearchRealAddress(0x08303b9a, 0);
+    p[8] = LOA_pt_KeySearchRealAddress(0x08303b98, 0);
+    p[7] = LOA_pt_KeySearchRealAddress(0x08303b9e, 0);
+    p[6] = LOA_pt_KeySearchRealAddress(0x08303b9c, 0);
+    p[5] = LOA_pt_KeySearchRealAddress(0xaa300f86, 0);
+    p[4] = LOA_pt_KeySearchRealAddress(0x08303b94, 0);
+    p[3] = LOA_pt_KeySearchRealAddress(0x08303b92, 0);
+    p[2] = LOA_pt_KeySearchRealAddress(0x08303bbe, 0);
+    p[1] = 0x0830136f;
+    p[0] = LOA_pt_KeySearchRealAddress(0xaa305d46, 0);
+}
+#pragma pop
+
+long RS2_Pawn_Player_libs::PawnPlayer_ActionsFunctions_Init(SCR*) {
+    return 0;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetDifficultyLevel() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x49c);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_SetDifficultyLevel(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    FLD(long, m_initVars, 0x49c) = v;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetMagnumModifier() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, m_initVars, 0x7e4);
+    if (h) {
+        return OBJ_MDFGet_C((OBJ*)h, 0, 0);
+    }
+    return 0;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetShotgunModifier() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, m_initVars, 0x7f0);
+    if (h) {
+        return OBJ_MDFGet_C((OBJ*)h, 0, 0);
+    }
+    return 0;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetWinchesterModifier() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, m_initVars, 0x7f8);
+    if (h) {
+        return OBJ_MDFGet_C((OBJ*)h, 0, 0);
+    }
+    return 0;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetAssaultRifleModifier() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, m_initVars, 0x7f4);
+    if (h) {
+        return OBJ_MDFGet_C((OBJ*)h, 0, 0);
+    }
+    return 0;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetCurrentSelectedGunID() {
+    SCR2CPP_Context ctx(m_scr);
+    unsigned long v;
+    void* iv = m_initVars;
+    v = FLD(unsigned long, iv, 0x7e0);
+    if (v == FLD(unsigned long, iv, 0x7e4)) {
+        return 0;
+    }
+    if (v == FLD(unsigned long, iv, 0x7f0)) {
+        return 1;
+    }
+    if (v == FLD(unsigned long, iv, 0x7f4)) {
+        return 2;
+    }
+    return 3;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetSlowMoMode() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x8e4);
+}
+
+float RS2_Pawn_Player_libs::PawnPlr_GetActionFreqMultiply() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(float, m_initVars, 0x8e8);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_InstantRefillLife() {
+    SCR2CPP_Context ctx(m_scr);
+    FLD(float, m_vars, 0x8) = FLD(float, m_vars, 0x4);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_SetRefillLifeMode(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    FLD(long, m_initVars, 0x630) = v;
+    if (v) {
+        HUD()->Hud_ShowLifeBars(1, -1);
+    }
+}
+
+vector RS2_Pawn_Player_libs::PawnPlr_GetAttackSight() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(vector*)((char*)m_initVars + 0x880);
+}
+
+vector RS2_Pawn_Player_libs::PawnPlr_GetAttackPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(vector*)((char*)m_initVars + 0x88c);
+}
+
+vector RS2_Pawn_Player_libs::PawnPlr_GetAttackAngles() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(vector*)((char*)m_initVars + 0x898);
+}
+
+float RS2_Pawn_Player_libs::PawnPlr_GetAttackID() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(float, m_initVars, 0x60);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetAttackPower() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x3c);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetUseAnimForSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x4b8);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetSlashDirection(vector v) {
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_FloatAbs_C(v.x) > MTH_FloatAbs_C(v.y)) {
+        if (v.x > 0.0f) {
+            return 2;
+        }
+        return 1;
+    }
+    if (v.y > 0.0f) {
+        return 8;
+    }
+    return 4;
+}
+
+vector RS2_Pawn_Player_libs::PawnPlr_GetSlashAccurateDirection() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(vector*)((char*)m_initVars + 0x70);
+}
+
+object RS2_Pawn_Player_libs::PawnPlr_GetLeftMagnet() {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* arr[4] = {0, 0, 0, 0};
+    OBJ_ChildrenGet_C(m_obj, arr, 4);
+    return *(object*)&arr[2];
+}
+
+object RS2_Pawn_Player_libs::PawnPlr_GetRightMagnet() {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* arr[4] = {0, 0, 0, 0};
+    OBJ_ChildrenGet_C(m_obj, arr, 4);
+    return *(object*)&arr[3];
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_IsAbleToParryAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0xa70);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_CanParryDir(long dir) {
+    SCR2CPP_Context ctx(m_scr);
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(long, m_initVars, 0x48c)))->PC_bStillInParry()) {
+        return (((FLD(long, m_initVars, 0xa6c) == 0) - dir) == 0);
+    }
+    return 0;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_ResetHorizontalParry() {
+    SCR2CPP_Context ctx(m_scr);
+    FLD(long, m_initVars, 0xa6c) = 0;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_IsHorizontalParry() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0xa6c);
+}
+
+float RS2_Pawn_Player_libs::PawnPlr_GetHealth() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(float, m_vars, 0x8);
+}
+
+float RS2_Pawn_Player_libs::PawnPlr_GetMaxHealth() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(float, m_vars, 0x4);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetIndex() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x488);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetController() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x48c);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_EnableSnap(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    FLD(long, m_initVars, 0x73c) = v;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_IsDashingInAir() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 1;
+    if (FLD(long, m_initVars, 0x700) == 0) {
+        if (!(FLD(float, m_initVars, 0x6fc) > 0.0f)) {
+            r = 0;
+        }
+    }
+    return r;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_CurHasSignal(long s) {
+    SCR2CPP_Context ctx(m_scr);
+    return ACT_CurHasSignal_C((ACT*)FLD(void*, m_vars, 0x18), s, 0);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_SimpleSlashIsFinished() {
+    SCR2CPP_Context ctx(m_scr);
+    if (Pawn_IsAnimFinished() == 0) {
+        return 0;
+    }
+    return 1;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetGun() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, m_initVars, 0x7e0);
+    if (h) {
+        return OBJ_MDFGet_C((OBJ*)h, 0, 0);
+    }
+    return 0;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_ReleaseWeapon(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle == FLD(void*, m_initVars, 0x7e4)) {
+        FLD(void*, m_initVars, 0x7e4) = 0;
+    }
+    if (FLD(void*, m_initVars, 0x7e0) == o.m_handle) {
+        FLD(void*, m_initVars, 0x7e0) = 0;
+    }
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetGunType() {
+    SCR2CPP_Context ctx(m_scr);
+    unsigned long a;
+    void* iv = m_initVars;
+    a = FLD(unsigned long, iv, 0x7e0);
+    if (a == FLD(unsigned long, iv, 0x7e4)) {
+        return 0;
+    }
+    if (a == FLD(unsigned long, iv, 0x7f0)) {
+        return 1;
+    }
+    if (a == FLD(unsigned long, iv, 0x7f8)) {
+        return 3;
+    }
+    if (a == FLD(unsigned long, iv, 0x7f4)) {
+        return 2;
+    }
+    return -1;
+}
+
+object RS2_Pawn_Player_libs::PawnPlr_GetKatanaObj() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_initVars + 0x7fc);
+}
+
+object RS2_Pawn_Player_libs::PawnPlr_GetWMPKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_vars + 0x38c);
+}
+
+object RS2_Pawn_Player_libs::PawnPlr_GetPickUpWeaponKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_initVars + 0xaf0);
+}
+
+object RS2_Pawn_Player_libs::PawnPlr_GetDoorKeyObj() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_initVars + 0x8b8);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_IsDashOver() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x6dc) == 0;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_SetDodgeDamage(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    FLD(long, m_initVars, 0x688) = v;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_CloseEnoughToTarget(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle == 0) {
+        return 0;
+    }
+    long mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+    float dist = OBJ_Dist_C((OBJ*)m_obj, (OBJ*)o.m_handle);
+    float r = ((PawnPlr_NatProbe*)SCR_go_GetNativeObject((SCR*)mdf))->vf47();
+    return dist < 4.0f + r;
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetLastDamageOutResult() {
+    SCR2CPP_Context ctx(m_scr);
+    return FLD(long, m_initVars, 0x94);
+}

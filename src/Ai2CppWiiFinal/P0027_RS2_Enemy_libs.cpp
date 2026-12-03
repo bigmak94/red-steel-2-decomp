@@ -1263,6 +1263,8 @@ long RS2_Enemy_libs::TRIGGER_Enemy_AfterApplyAnimation(void* self, ViD_tt_Stock_
 }
 
 // NONMATCHING: 86.2% constant address folding and register allocation
+#pragma push
+#pragma opt_propagation off
 void RS2_Enemy_libs::Enemy_Base_StaticInit() {
     long* b = lbl_1_bss_D8;
     unsigned long hi = 0x0b30;
@@ -1277,6 +1279,7 @@ void RS2_Enemy_libs::Enemy_Base_StaticInit() {
     b[1] = (hi << 16) + 0x169c;
     b[0] = LOA_pt_KeySearchRealAddress((hi << 16) + 0x5139, 0);
 }
+#pragma pop
 
 long RS2_Enemy_libs::Enemy_Base_Init(SCR* scr) {
     return 0;

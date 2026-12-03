@@ -122,7 +122,7 @@ def infer_ret(sym, idx=None):
 
 def hidden_ret(a):
     """Detect a class-type return through a hidden pointer (r3 = return slot, r4 = this)."""
-    head = a[:12]
+    head = [l for l in a[:40] if not l.startswith(("stfd", "psq_st", "stw r0", "stwu", "mflr", "addi r11", "bl _savegpr", "stmw"))][:12]
     r_ret = None
     for l in head:
         m = re.match(r"mr (r\d+), r3$", l)
@@ -151,7 +151,9 @@ def hidden_ret(a):
     if not found:
         return None
     txt = chr(10).join(a)
-    if re.search(r"stfs f\d+, 0x[48]\(%s\)" % r_ret, txt) or "__ct__6vectorFfff" in txt or "mr r4, %s" % r_ret in txt:
+    if "__ct__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44" in txt or "__as__15MTH_tt_Matrix44" in txt or re.search(r"(stfs f|stw r)\d+, 0x3c\(%s\)" % r_ret, txt):
+        return "MTH_tt_Matrix44"
+    if re.search(r"(stfs f|stw r)\d+, 0x8\(%s\)" % r_ret, txt) or re.search(r"stfs f\d+, 0x4\(%s\)" % r_ret, txt) or "__ct__6vectorFfff" in txt or "mr r4, %s" % r_ret in txt:
         return "vector"
     if re.search(r"stw r\d+, 0x0\(%s\)" % r_ret, txt):
         return "object"
@@ -175,12 +177,21 @@ def ret_from_lines(a):
     tail = a[last_bl + 1:]
     if any(re.match(r"(fmr|lfs|lfd|fadds|fsubs|fmuls|fdivs|fneg|fabs|frsp) f1,", l) for l in tail):
         return "float"
-    if any(re.match(r"(li|mr|lwz|lha|lhz|lbz|addi|lis|ori|rlwinm|clrlwi|neg|subf|or|and|srawi|cntlzw|extsh|extsb|xor|add) r3,", l) for l in tail):
-        return "long"
+    rw = [i for i, l in enumerate(tail) if re.match(r"(li|mr|lwz|lha|lhz|lbz|addi|lis|ori|rlwinm|clrlwi|neg|subf|or|and|srawi|cntlzw|extsh|extsb|xor|add) r3,", l)]
+    if rw:
+        later = tail[rw[-1] + 1:]
+        # in a leaf, r3 used as scratch (consumed by a later store/op) is not a return value
+        if last_bl != -1 or not any(re.search(r"[ ,(]r3[,)]|, r3$", l) for l in later):
+            return "long"
     if last_bl == -1:
         # leaf: any write to r3 at all?
-        if any(re.match(r"\w+\.? r3,", l) and not l.startswith(("stw", "stfs", "cmp")) for l in a):
-            return "long"
+        writes = [i for i, l in enumerate(a) if re.match(r"\w+\.? r3,", l)
+                  and not l.startswith(("stw", "stfs", "stb", "sth", "cmp"))]
+        if writes:
+            # a scratch use of r3 (value stored/consumed later) is not a return value
+            later = a[writes[-1] + 1:]
+            if not any(re.search(r"[ ,(]r3[,)]|, r3$", l) for l in later):
+                return "long"
     return "void"
 
 

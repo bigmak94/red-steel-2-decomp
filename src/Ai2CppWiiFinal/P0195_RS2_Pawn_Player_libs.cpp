@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 struct MDF;
 struct Root;
 struct SCR_tt_Function_;
@@ -369,7 +370,7 @@ public:
     long PawnPlr_CheckPickUpTrigger(long, long);
     long PawnPlr_CheckPointPlr();
     long PawnPlr_CloseEnoughToTarget(object);
-    long PawnPlr_CollideBreakable();
+    void PawnPlr_CollideBreakable();
     long PawnPlr_CollideNPC();
     long PawnPlr_ConsumePickUpSpec(long);
     long PawnPlr_ConsumePickUp(long, long);
@@ -1023,85 +1024,19 @@ struct MDF;
 struct ZDE;
 void MDF_ControlApplySet_C(MDF* mdf, long v);
 OBJ* SCR_MainActorGet_C(long idx);
-
+long OBJ_Dist_C(OBJ* a, OBJ* b);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void OBJ_SightGet_C(OBJ* obj, MTH_tt_Vector3* out);
+float MTH_FloatMin_C(float a, float b);
+float SlowMotion_GetRealDT(SCR* scr, object o);
 // ---- small functions (address order) ----
+
 // PawnPlayer_Public_StaticInit__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlayer_Public_StaticInit() {}
 
 // PawnPlayer_Public_Init__20RS2_Pawn_Player_libsFP3SCR
 long RS2_Pawn_Player_libs::PawnPlayer_Public_Init(SCR* scr) { return 0; }
-
-// PawnPlr_SetFallClimbing__20RS2_Pawn_Player_libsFl
-void RS2_Pawn_Player_libs::PawnPlr_SetFallClimbing(long v) {
-    SCR2CPP_Context ctx(m_scr);
-}
-
-// PawnPlr_GetFallClimbing__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_GetFallClimbing() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x9a0);
-}
-
-// PawnPlr_GetAnimFall_Cycle__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_GetAnimFall_Cycle() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0x9a8) != 0) {
-        return 0x187;
-    }
-    return 0x166;
-}
-
-// PawnPlr_GetAnimFall_End__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_GetAnimFall_End() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0x9a8) != 0) {
-        return 0x188;
-    }
-    return 0x167;
-}
-
-// PawnPlr_IsQTEFading__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_IsQTEFading() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x9ac);
-}
-
-// PawnPlr_NotifyFallClimbInputQTE__20RS2_Pawn_Player_libsFv
-void RS2_Pawn_Player_libs::PawnPlr_NotifyFallClimbInputQTE() {
-    SCR2CPP_Context ctx(m_scr);
-    *(float*)((char*)m_initVars + 0x1ec4) += 0.2f;
-    *(long*)((char*)m_initVars + 0x1ecc) = 0;
-}
-
-// PawnPlr_GetObstacle__20RS2_Pawn_Player_libsFv
-object RS2_Pawn_Player_libs::PawnPlr_GetObstacle() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(object*)((char*)m_initVars + 0x984);
-}
-
-// PawnPlr_GetObstacleType__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_GetObstacleType() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x97c);
-}
-
-// PawnPlr_GetObstacleHeight__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_GetObstacleHeight() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x980);
-}
-
-// PawnPlr_ResetObstacleType__20RS2_Pawn_Player_libsFv
-void RS2_Pawn_Player_libs::PawnPlr_ResetObstacleType() {
-    SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x97c) = -1;
-}
-
-// PawnPlr_GetCrossing__20RS2_Pawn_Player_libsFv
-long RS2_Pawn_Player_libs::PawnPlr_GetCrossing() {
-    SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_initVars + 0x974);
-}
 
 // PawnPlr_CB_BeforeApply__20RS2_Pawn_Player_libsFR13ViD_tt_Stock_
 long RS2_Pawn_Player_libs::PawnPlr_CB_BeforeApply(ViD_tt_Stock_& stk) {
@@ -1124,38 +1059,8 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_AfterApply(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// PawnPlr_RegisterCollideBreakable__20RS2_Pawn_Player_libsF6object
-void RS2_Pawn_Player_libs::PawnPlr_RegisterCollideBreakable(object o) {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0xa0c) < 6) {
-        *(void**)((char*)m_initVars + 0x9f4 + *(long*)((char*)m_initVars + 0xa0c) * 4) = o.m_handle;
-        *(long*)((char*)m_initVars + 0xa0c) = *(long*)((char*)m_initVars + 0xa0c) + 1;
-    }
-}
-
-// PawnPlr_ElevatorTranslate__20RS2_Pawn_Player_libsF6vector
-void RS2_Pawn_Player_libs::PawnPlr_ElevatorTranslate(vector v) {
-    SCR2CPP_Context ctx(m_scr);
-    *(vector*)((char*)m_initVars + 0x9c4) = v;
-}
-
-// PawnPlr_Fade__20RS2_Pawn_Player_libsFlf
-void RS2_Pawn_Player_libs::PawnPlr_Fade(long a, float f) {
-    SCR2CPP_Context ctx(m_scr);
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_AFX_FadeRequest(a, f);
-}
-
-// PawnPlr_SetCrossing__20RS2_Pawn_Player_libsFl
-void RS2_Pawn_Player_libs::PawnPlr_SetCrossing(long v) {
-    SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x974) = v;
-    if (*(long*)((char*)m_initVars + 0x974) != 0) {
-        PawnPlr_DisplayGun(0);
-        PawnPlr_DisplaySword(0);
-    }
-}
-
 // PawnPlr_UpdateMoveDuringImpact__20RS2_Pawn_Player_libsFl
+// NONMATCHING: 93% one case-3 compare/branch pair missing (empty case folded by the compiler); local stack order differs
 void RS2_Pawn_Player_libs::PawnPlr_UpdateMoveDuringImpact(long arg) {
     SCR2CPP_Context ctx(m_scr);
     float f = 0.0f;
@@ -1243,25 +1148,6 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateSecto() {
     }
 }
 
-// PawnPlr_FinishKillMove__20RS2_Pawn_Player_libsFv
-void RS2_Pawn_Player_libs::PawnPlr_FinishKillMove() {
-    SCR2CPP_Context ctx(m_scr);
-    vector pos;
-    vector rot;
-    vector v2c;
-    vector v20;
-    vector v14;
-    OBJ_PosGet_C(m_obj, &pos);
-    ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v20);
-    MTH_VecLocalToGlobal_C(m_obj, &v20, &v2c);
-    pos += v2c;
-    OBJ_PosSetCut_C(m_obj, &pos);
-    ACT_MBRotGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &rot);
-    vector v8(0.0f, 0.0f, 1.0f);
-    MTH_VecLocalToGlobal_C(m_obj, &rot, &v14);
-    OBJ_SightSet_C(m_obj, &v14, &v8);
-}
-
 // TExec_SectorsToKeepActive__20RS2_Pawn_Player_libsFR13ViD_tt_Stock_
 long RS2_Pawn_Player_libs::TExec_SectorsToKeepActive(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
@@ -1297,6 +1183,137 @@ long RS2_Pawn_Player_libs::TExec_SectorsToKeepActive(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+// PawnPlr_FinishKillMove__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_FinishKillMove() {
+    SCR2CPP_Context ctx(m_scr);
+    vector pos;
+    vector rot;
+    vector v2c;
+    vector v20;
+    vector v14;
+    OBJ_PosGet_C(m_obj, &pos);
+    ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v20);
+    MTH_VecLocalToGlobal_C(m_obj, &v20, &v2c);
+    pos += v2c;
+    OBJ_PosSetCut_C(m_obj, &pos);
+    ACT_MBRotGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &rot);
+    vector v8(0.0f, 0.0f, 1.0f);
+    MTH_VecLocalToGlobal_C(m_obj, &rot, &v14);
+    OBJ_SightSet_C(m_obj, &v14, &v8);
+}
+
+// PawnPlr_CollideBreakable__20RS2_Pawn_Player_libsFv
+struct ObjFromPtr : object { ObjFromPtr(void* p) { m_handle = p; } };
+// NONMATCHING: 75% stack frame larger (924 vs 768 bytes): temporaries not reused like the original
+void RS2_Pawn_Player_libs::PawnPlr_CollideBreakable() {
+    SCR2CPP_Context ctx(m_scr);
+    vector v_fc;
+    vector v_f0;
+    vector v_e4;
+    vector v_d8;
+    vector v_cc;
+    vector v_c0;
+    vector v_b4;
+    vector v_a8;
+    vector v_9c;
+    vector v_90;
+    vector v_84;
+    vector v_78;
+    vector v_6c;
+    vector v_60;
+    vector v_54;
+    vector v_48;
+    vector v_3c;
+    vector v_30;
+    vector v_24;
+    vector v_18;
+    vector v_0c;
+    float f29;
+    float f31;
+    DYN* dyn = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
+    long k = 0;
+    while (k < *(long*)((char*)m_initVars + 0xa0c)) {
+        void* ptr = *(void**)((char*)m_initVars + 0x9f4 + k * 4);
+        if (ptr == 0) {
+            break;
+        }
+        SCR* m2 = (SCR*)OBJ_MDFGet_C((OBJ*)ptr, 0, 0);
+        if (m2 != 0) {
+            f31 = OBJ_Dist_C(m_obj, (OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4));
+            OBJ_PosGet_C(m_obj, &v_c0);
+            OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_cc);
+            v_d8 = v_cc - v_c0;
+            MTH_VecNormalize_C(&v_d8, &v_e4);
+            OBJ_SightGet_C(m_obj, &v_f0);
+            float dot = MTH_VecDotProduct_C(&v_f0, &v_e4);
+            if (dot > 0.5f) {
+                f29 = (dot - 0.5f) / 0.5f;
+            } else {
+                f29 = 0.0f;
+            }
+            f29 = f29 * ((RS2_Actor_libs*)SCR_go_GetNativeObject(m2))->Actor_GetColDistance();
+            if (f31 < f29) {
+                OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_78);
+                OBJ_PosGet_C(m_obj, &v_84);
+                v_90 = v_84 - v_78;
+                MTH_VecNormalize_C(&v_90, &v_9c);
+                OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_b4);
+                v_a8 = v_9c * f29;
+                v_fc = v_b4 + v_a8;
+                OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_48);
+                v_54 = v_fc - v_48;
+                MTH_VecNormalize_C(&v_54, &v_60);
+                float t = MTH_FloatMin_C(0.11f, f29 - f31);
+                v_6c = v_60 * t;
+                v_fc += v_6c;
+                OBJ_PosGet_C(m_obj, &v_0c);
+                DYN_SpeedGet_C(dyn, &v_30);
+                f31 = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
+                v_18 = v_fc - v_0c;
+                v_24 = v_18 / f31;
+                v_3c = v_30 + v_24;
+                DYN_SpeedSet_C(dyn, &v_3c);
+            }
+        }
+        *(void**)((char*)m_initVars + 0x9f4 + k * 4) = 0;
+        k++;
+    }
+    *(long*)((char*)m_initVars + 0xa0c) = 0;
+}
+
+// PawnPlr_RegisterCollideBreakable__20RS2_Pawn_Player_libsF6object
+void RS2_Pawn_Player_libs::PawnPlr_RegisterCollideBreakable(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0xa0c) < 6) {
+        *(void**)((char*)m_initVars + 0x9f4 + *(long*)((char*)m_initVars + 0xa0c) * 4) = o.m_handle;
+        *(long*)((char*)m_initVars + 0xa0c) = *(long*)((char*)m_initVars + 0xa0c) + 1;
+    }
+}
+
+// PawnPlr_ElevatorTranslate__20RS2_Pawn_Player_libsF6vector
+void RS2_Pawn_Player_libs::PawnPlr_ElevatorTranslate(vector v) {
+    SCR2CPP_Context ctx(m_scr);
+    *(vector*)((char*)m_initVars + 0x9c4) = v;
+}
+
+// PawnPlr_GetAnimFall_Cycle__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_GetAnimFall_Cycle() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x9a8) != 0) {
+        return 0x187;
+    }
+    return 0x166;
+}
+
+// PawnPlr_GetAnimFall_End__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_GetAnimFall_End() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x9a8) != 0) {
+        return 0x188;
+    }
+    return 0x167;
+}
+
 // PawnPlr_CrossReinitState__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_CrossReinitState() {
     SCR2CPP_Context ctx(m_scr);
@@ -1326,3 +1343,74 @@ void RS2_Pawn_Player_libs::PawnPlr_CrossReinitState() {
         }
     }
 }
+
+// PawnPlr_Fade__20RS2_Pawn_Player_libsFlf
+void RS2_Pawn_Player_libs::PawnPlr_Fade(long a, float f) {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_AFX_FadeRequest(a, f);
+}
+
+// PawnPlr_IsQTEFading__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_IsQTEFading() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x9ac);
+}
+
+// PawnPlr_SetFallClimbing__20RS2_Pawn_Player_libsFl
+void RS2_Pawn_Player_libs::PawnPlr_SetFallClimbing(long v) {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+// PawnPlr_GetFallClimbing__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_GetFallClimbing() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x9a0);
+}
+
+// PawnPlr_NotifyFallClimbInputQTE__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_NotifyFallClimbInputQTE() {
+    SCR2CPP_Context ctx(m_scr);
+    *(float*)((char*)m_initVars + 0x1ec4) += 0.2f;
+    *(long*)((char*)m_initVars + 0x1ecc) = 0;
+}
+
+// PawnPlr_SetCrossing__20RS2_Pawn_Player_libsFl
+void RS2_Pawn_Player_libs::PawnPlr_SetCrossing(long v) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0x974) = v;
+    if (*(long*)((char*)m_initVars + 0x974) != 0) {
+        PawnPlr_DisplayGun(0);
+        PawnPlr_DisplaySword(0);
+    }
+}
+
+// PawnPlr_GetCrossing__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_GetCrossing() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x974);
+}
+
+// PawnPlr_GetObstacle__20RS2_Pawn_Player_libsFv
+object RS2_Pawn_Player_libs::PawnPlr_GetObstacle() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(object*)((char*)m_initVars + 0x984);
+}
+
+// PawnPlr_GetObstacleType__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_GetObstacleType() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x97c);
+}
+
+// PawnPlr_GetObstacleHeight__20RS2_Pawn_Player_libsFv
+long RS2_Pawn_Player_libs::PawnPlr_GetObstacleHeight() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x980);
+}
+
+// PawnPlr_ResetObstacleType__20RS2_Pawn_Player_libsFv
+void RS2_Pawn_Player_libs::PawnPlr_ResetObstacleType() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0x97c) = -1;
+}
+

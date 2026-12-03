@@ -685,7 +685,7 @@ public:
     float PawnPlr_Play_Obstacle_Jump_Failure();
     long PawnPlr_Play_Obstacle_Jump_Start();
     float PawnPlr_Play_Obstacle_Jump_Success();
-    long PawnPlr_Play_ParryKatanaStances();
+    void PawnPlr_Play_ParryKatanaStances();
     long PawnPlr_Play_PowerCharge_Sound();
     float PawnPlr_Play_PowerCharge();
     long PawnPlr_Play_PowerGun_Sound();
@@ -897,8 +897,8 @@ public:
     float PawnPlr_UpdateState();
     vector PawnPlr_UpdateSynchro();
     long PawnPlr_UpdateTargetAccesibility();
-    long PawnPlr_UpdateWMPArms(long);
-    long PawnPlr_UpdateWMPPowerChargeArms();
+    void PawnPlr_UpdateWMPArms(long);
+    void PawnPlr_UpdateWMPPowerChargeArms();
     long PawnPlr_UpdateWaitGun();
     long PawnPlr_WMPKatanaStart(long);
     long PawnPlr_WMPKatanaUpdate();
@@ -1006,6 +1006,10 @@ public:
     void PC_LaunchRumble(float, float);
     long PC_GetWaitGunHammered();
 };
+class RS2_InputManager_libs {
+public:
+    long InputManager_GetContext();
+};
 class RS2_Enemy_libs {
 public:
     long Enemy_GetAttackDir();
@@ -1015,6 +1019,8 @@ public:
     long Weapon_GetReloadAnimID();
     float Weapon_GetReloadFactor();
     float Weapon_GetShootSpeedFactor();
+    long Weapon_GetReloadOneBulletAnimID();
+    long Weapon_GetStopReloadOneBulletAnimID();
 };
 #define PAWN_ACT (*(ACT**)((char*)m_vars + 0x18))
 #define PAWN_IV(off) (*(long*)((char*)m_initVars + (off)))
@@ -1033,6 +1039,7 @@ void ACT_CurPlaySpeedSet_C(ACT*, float);
 void ACT_ItemCurTimeRatioSet_C(ACT*, float, long);
 void ACT_ForceBlend_C(ACT*, long);
 void ACT_MixChannelAdd_C(ACT*, long, long);
+void* SCR_go_GetUniverseInit();
 
 // ---- 100-byte Play functions: SCR2CPP_Context guard + virtual Pawn_PlayAnim(anim, flag, 1.0f) ----
 void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroDeskLever() {
@@ -1081,6 +1088,60 @@ long RS2_Pawn_Player_libs::Pawn_SetCurAnimFrame(long frame) {
     RS2_Pawn_libs::Pawn_SetCurAnimFrame(frame);
 }
 
+// ---- PawnPlr_PlayAnimImpact ----
+// NONMATCHING: 99.6% constant load order in the 0xf anim branch
+void RS2_Pawn_Player_libs::PawnPlr_PlayAnimImpact(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    float ratio = 1.0f / (f / ACT_ActionDurationGet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0x28, 0));
+    long anim;
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Context_HasCtx(3)) {
+        if (*(long*)((char*)m_initVars + 0xa0) != 5 || *(long*)((char*)m_initVars + 0xac) == 8) {
+            if (*(long*)((char*)m_initVars + 0xa90) > 0) {
+                if (ACT_MixFinished_C((ACT*)*(void**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa90)) == 0) {
+                    ACT_MixOff_C((ACT*)*(void**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa90));
+                }
+                *(long*)((char*)m_initVars + 0xa90) = -1;
+                *(float*)((char*)m_initVars + 0x8ec) = -1.0f;
+            }
+        }
+    }
+    if (*(long*)((char*)m_initVars + 0xa0) == 0xf) {
+        long ac = *(long*)((char*)m_initVars + 0xac);
+        ratio = 1.0f;
+        anim = (ac == 1) ? 0x42 : 0x41;
+    } else if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsGuardBreaked() && ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0) {
+        ratio = 1.0f / (f / ACT_ActionDurationGet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0xfe, 0));
+        if (*(long*)((char*)m_initVars + 0xa6c) != 0) {
+            if (*(float*)((char*)m_initVars + 0xa94) < 0.5f) {
+                anim = 0xfe;
+            } else {
+                anim = 0xff;
+            }
+        } else {
+            anim = 0x100;
+        }
+    } else {
+        if (*(long*)((char*)m_initVars + 0x4dc) != 0) {
+            if (*(long*)((char*)m_initVars + 0xac) == 1) {
+                anim = 0x2a;
+            } else {
+                anim = 0x29;
+            }
+        } else {
+            anim = (*(long*)((char*)m_initVars + 0xac) == 1) ? 0x28 : 0x27;
+        }
+    }
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsGuardBreaked()) {
+        if (!PawnPlr_IsGunDisplayed()) {
+            if (!PawnPlr_IsSwordDisplayed()) {
+                PawnPlr_DisplaySword(1);
+            }
+        }
+    }
+    Pawn_PlayAnim(anim, 1, ratio);
+}
+
+
 // ---- PawnPlr_PlayAnimSlashParried ----
 void RS2_Pawn_Player_libs::PawnPlr_PlayAnimSlashParried() {
     SCR2CPP_Context ctx(m_scr);
@@ -1093,6 +1154,7 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayAnimSlashParried() {
         Pawn_PlayAnim(0xf9, 1, 0.5f);
     }
 }
+
 
 // ---- PawnPlr_PlayAnimSlashCountered ----
 void RS2_Pawn_Player_libs::PawnPlr_PlayAnimSlashCountered(float f) {
@@ -1111,6 +1173,7 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayAnimSlashCountered(float f) {
 }
 
 // ---- PawnPlr_PlayAnimParadeHitOffensive ----
+// NONMATCHING: 98.3% object temp copy (PC_GetLockedTarget result) reload pattern
 void RS2_Pawn_Player_libs::PawnPlr_PlayAnimParadeHitOffensive() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0xa6c) != 0) {
@@ -1171,57 +1234,6 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayAnimParadeHit() {
     }
 }
 
-// ---- PawnPlr_PlayAnimImpact ----
-void RS2_Pawn_Player_libs::PawnPlr_PlayAnimImpact(float f) {
-    SCR2CPP_Context ctx(m_scr);
-    float ratio = 1.0f / (f / ACT_ActionDurationGet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0x28, 0));
-    long anim;
-    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Context_HasCtx(3)) {
-        if (*(long*)((char*)m_initVars + 0xa0) != 5 || *(long*)((char*)m_initVars + 0xac) == 8) {
-            if (*(long*)((char*)m_initVars + 0xa90) > 0) {
-                if (ACT_MixFinished_C((ACT*)*(void**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa90)) == 0) {
-                    ACT_MixOff_C((ACT*)*(void**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa90));
-                }
-                *(long*)((char*)m_initVars + 0xa90) = -1;
-                *(float*)((char*)m_initVars + 0x8ec) = -1.0f;
-            }
-        }
-    }
-    if (*(long*)((char*)m_initVars + 0xa0) == 0xf) {
-        long ac = *(long*)((char*)m_initVars + 0xac);
-        ratio = 1.0f;
-        anim = (ac == 1) ? 0x42 : 0x41;
-    } else if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsGuardBreaked() && ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0) {
-        ratio = 1.0f / (f / ACT_ActionDurationGet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0xfe, 0));
-        if (*(long*)((char*)m_initVars + 0xa6c) != 0) {
-            if (*(float*)((char*)m_initVars + 0xa94) < 0.5f) {
-                anim = 0xfe;
-            } else {
-                anim = 0xff;
-            }
-        } else {
-            anim = 0x100;
-        }
-    } else {
-        if (*(long*)((char*)m_initVars + 0x4dc) != 0) {
-            if (*(long*)((char*)m_initVars + 0xac) == 1) {
-                anim = 0x2a;
-            } else {
-                anim = 0x29;
-            }
-        } else {
-            anim = (*(long*)((char*)m_initVars + 0xac) == 1) ? 0x28 : 0x27;
-        }
-    }
-    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsGuardBreaked()) {
-        if (!PawnPlr_IsGunDisplayed()) {
-            if (!PawnPlr_IsSwordDisplayed()) {
-                PawnPlr_DisplaySword(1);
-            }
-        }
-    }
-    Pawn_PlayAnim(anim, 1, ratio);
-}
 
 // ---- PawnPlr_PlayMixPan (big: mix bookkeeping on the ACT handle) ----
 void RS2_Pawn_Player_libs::PawnPlr_PlayMixPan(long a, long b, long c) {
@@ -1307,6 +1319,7 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayMixPan(long a, long b, long c) {
 END: ;
 }
 
+
 // ---- PawnPlr_Play_WaitGun ----
 void RS2_Pawn_Player_libs::PawnPlr_Play_WaitGun() {
     SCR2CPP_Context ctx(m_scr);
@@ -1339,6 +1352,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_WaitGun() {
     PawnPlr_PlayMixPan(0x95, 0x96, 0x94);
 }
 
+
 // ---- 100-byte Play functions with flag 0 ----
 void RS2_Pawn_Player_libs::PawnPlr_Play_Stunned() {
     SCR2CPP_Context ctx(m_scr);
@@ -1361,19 +1375,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_DeathFall() {
     Pawn_PlayAnim(0x16c, 0, 1.0f);
 }
 
-// ---- PawnPlr_Play_FFShoot ----
-void RS2_Pawn_Player_libs::PawnPlr_Play_FFShoot(float f) {
-    SCR2CPP_Context ctx(m_scr);
-    if (f < 0.33f) {
-        Pawn_PlayAnim(0x71, 1, 1.0f);
-    } else if (f < 0.67f) {
-        Pawn_PlayAnim(0x72, 1, 1.0f);
-    } else {
-        Pawn_PlayAnim(0x73, 1, 1.0f);
-    }
-}
-
 // ---- PawnPlr_Play_Shoot ----
+// NONMATCHING: 99.6% weapon vtable call register reuse and literal load order
 void RS2_Pawn_Player_libs::PawnPlr_Play_Shoot() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCrosshairPos();
@@ -1403,4 +1406,338 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_Shoot() {
         *(long*)((char*)m_initVars + 0xaac) = -1;
     }
     *(long*)((char*)m_initVars + 0x38) = 0;
+}
+
+// ---- PawnPlr_Play_FFShoot ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_FFShoot(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    if (f < 0.33f) {
+        Pawn_PlayAnim(0x71, 1, 1.0f);
+    } else if (f < 0.67f) {
+        Pawn_PlayAnim(0x72, 1, 1.0f);
+    } else {
+        Pawn_PlayAnim(0x73, 1, 1.0f);
+    }
+}
+
+
+// ---- PawnPlr_UpdateWMPArms (two mix channels: aa0 = 0x7f/0x80 anim mix, aa4 = 0x82 mix) ----
+// The aa4 (0x82) channel block is emitted once per branch in the original; a macro keeps the source short.
+#define WMP_AA4_BLOCK() \
+    if (PAWN_IV(0xaa4) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa4)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa4)) != 0x82) { \
+        ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa4)); \
+        *(long*)((char*)m_initVars + 0xaa4) = -1; \
+        *(long*)((char*)m_initVars + 0xaa4) = ACT_MixSetAt_C(PAWN_ACT, 0x82, 4, PAWN_IVF(0xaa8), 2, 1); \
+        if (PAWN_IV(0xaa4) > 0) { \
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa4), 1); \
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa4), 0x3d); \
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa4), 2); \
+            ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa4), 0.0f); \
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa4), f29); \
+        } \
+    } else if (PAWN_IV(0xaa4) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa4)) == 0) { \
+        ACT_MixValueSet_C(PAWN_ACT, PAWN_IV(0xaa4), PAWN_IVF(0xaa8)); \
+        ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa4), f29); \
+    } else { \
+        *(long*)((char*)m_initVars + 0xaa4) = ACT_MixSetAt_C(PAWN_ACT, 0x82, 4, PAWN_IVF(0xaa8), 2, 1); \
+        if (PAWN_IV(0xaa4) > 0) { \
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa4), 1); \
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa4), 0x3d); \
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa4), 2); \
+            ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa4), 0.0f); \
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa4), f29); \
+        } \
+    }
+
+// NONMATCHING: 99.7% one branch sense differs in the aa8 test
+void RS2_Pawn_Player_libs::PawnPlr_UpdateWMPArms(long arg) {
+    SCR2CPP_Context ctx(m_scr);
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Debug_GetAnimArms() == 0) {
+        return;
+    }
+    if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e78)))->InputManager_GetContext() == 9) {
+        return;
+    }
+    PawnPlr_WMPUpdateBlend(1);
+    if (arg != 0) {
+        switch (PAWN_IV(0x38)) {
+        case 1: *(float*)((char*)m_initVars + 0xa94) = 0.0f; break;
+        case 2: *(float*)((char*)m_initVars + 0xa94) = 1.0f; break;
+        case 4: *(float*)((char*)m_initVars + 0xa98) = 0.0f; break;
+        case 8: *(float*)((char*)m_initVars + 0xa98) = 1.0f; break;
+        }
+    }
+    float f31 = 1.0f - PAWN_IVF(0xa98) / 0.5f;
+    if (f31 < 0.0f) f31 = 0.0f;
+    float f30 = (PAWN_IVF(0xa98) - 0.5f) / 0.5f;
+    if (f30 < 0.0f) f30 = 0.0f;
+    float f29 = 1.0f - PAWN_IVF(0xa94);
+    if (PawnPlr_IsDrawingKatana()) {
+        return;
+    }
+    Pawn_PlayAnim(0x81, 0, 1.0f);
+    ACT_CurPlaySpeedSet_C(PAWN_ACT, 0.0f);
+    ACT_ItemCurTimeRatioSet_C(PAWN_ACT, f29, 0);
+    if (PAWN_IVF(0xa98) < 0.5f && !(PAWN_IVF(0xaa8) <= 0.0f)) {
+        if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa0)) != 0x7f) {
+            ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
+            *(long*)((char*)m_initVars + 0xaa0) = -1;
+            *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x7f, 4, f31, 1, 1);
+            if (PAWN_IV(0xaa0) > 0) {
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            }
+        } else if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0) {
+            ACT_MixValueSet_C(PAWN_ACT, PAWN_IV(0xaa0), f31);
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+        } else {
+            *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x7f, 4, f31, 1, 1);
+            if (PAWN_IV(0xaa0) > 0) {
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            }
+        }
+        if (PAWN_IV(0xaa4) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa4)) == 0) {
+            ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa4));
+            *(long*)((char*)m_initVars + 0xaa4) = -1;
+        }
+        goto END;
+    } else if (PAWN_IVF(0xa98) >= 0.5f) {
+        if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa0)) != 0x80) {
+            ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
+            *(long*)((char*)m_initVars + 0xaa0) = -1;
+            *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x80, 4, f30, 1, 1);
+            if (PAWN_IV(0xaa0) > 0) {
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            }
+        } else if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0) {
+            ACT_MixValueSet_C(PAWN_ACT, PAWN_IV(0xaa0), f30);
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+        } else {
+            *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x80, 4, f30, 1, 1);
+            if (PAWN_IV(0xaa0) > 0) {
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            }
+        }
+        WMP_AA4_BLOCK();
+    } else {
+        if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0) {
+            ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
+            *(long*)((char*)m_initVars + 0xaa0) = -1;
+        }
+        WMP_AA4_BLOCK();
+    }
+END: ;
+}
+
+
+// ---- PawnPlr_UpdateWMPPowerChargeArms ----
+// NONMATCHING: 99.7% one instruction differs (not identified)
+void RS2_Pawn_Player_libs::PawnPlr_UpdateWMPPowerChargeArms() {
+    SCR2CPP_Context ctx(m_scr);
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Debug_GetAnimArms() == 0) {
+        return;
+    }
+    PawnPlr_WMPUpdateBlend(1);
+    float f31 = 1.0f - (PAWN_IVF(0xa98) - 0.4f) / 0.5f;
+    if (f31 < 0.0f) f31 = 0.0f;
+    float f30 = (PAWN_IVF(0xa98) - 0.4f - 0.5f) / 0.5f;
+    if (f30 < 0.0f) f30 = 0.0f;
+    float f29 = 1.0f - PAWN_IVF(0xa94);
+    Pawn_PlayAnim(0x151, 0, 1.0f);
+    ACT_CurPlaySpeedSet_C(PAWN_ACT, 0.0f);
+    ACT_ItemCurTimeRatioSet_C(PAWN_ACT, f29, 0);
+    if (f31 > 0.0f) {
+        if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa0)) != 0x153) {
+            ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
+            *(long*)((char*)m_initVars + 0xaa0) = -1;
+            *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x153, 4, f31, 1, 1);
+            if (PAWN_IV(0xaa0) > 0) {
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            }
+        } else if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0) {
+            ACT_MixValueSet_C(PAWN_ACT, PAWN_IV(0xaa0), f31);
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+        } else {
+            *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x153, 4, f31, 1, 1);
+            if (PAWN_IV(0xaa0) > 0) {
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            }
+        }
+    } else {
+        if (f30 > 0.0f) {
+            if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa0)) != 0x152) {
+                ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
+                *(long*)((char*)m_initVars + 0xaa0) = -1;
+                *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x152, 4, f30, 1, 1);
+                if (PAWN_IV(0xaa0) > 0) {
+                    ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                    ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                    ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                    ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                    ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+                }
+            } else if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0) {
+                ACT_MixValueSet_C(PAWN_ACT, PAWN_IV(0xaa0), f30);
+                ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+            } else {
+                *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x152, 4, f30, 1, 1);
+                if (PAWN_IV(0xaa0) > 0) {
+                    ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+                    ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+                    ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+                    ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+                    ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), f29);
+                }
+            }
+        }
+    }
+END: ;
+}
+
+
+// ---- 100-byte Play functions: WaitNeutral (anim 0, flag 0) ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_WaitNeutral() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0, 0, 1.0f);
+}
+
+// ---- PawnPlr_Play_WaitBashDoor ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_WaitBashDoor(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (a != 0) {
+        Pawn_PlayAnim(0xb3, 0, 1.0f);
+    } else {
+        Pawn_PlayAnim(0xb4, 0, 1.0f);
+    }
+}
+
+// ---- PawnPlr_ReloadTimeGet ----
+float RS2_Pawn_Player_libs::PawnPlr_ReloadTimeGet() {
+    SCR2CPP_Context ctx(m_scr);
+    long id = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)PawnPlr_GetGun()))->Weapon_GetReloadAnimID();
+    if ((unsigned long)PAWN_IV(0x7e0) == (unsigned long)PAWN_IV(0x7f0)) {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsShotgun2Handed() != 0) {
+            id += 6;
+        }
+    }
+    if (id != -1) {
+        float d = ACT_ActionDurationGet_C(PAWN_ACT, id, 0);
+        return d;
+    }
+    return -1.0f;
+}
+
+// ---- PawnPlr_IsReloadAnimFinished ----
+long RS2_Pawn_Player_libs::PawnPlr_IsReloadAnimFinished() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_IsAnimFinished();
+}
+
+// ---- PawnPlr_Play_Reload ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_Reload() {
+    SCR2CPP_Context ctx(m_scr);
+    long gun = PawnPlr_GetGun();
+    long id = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetReloadAnimID();
+    if ((unsigned long)PAWN_IV(0x7e0) == (unsigned long)PAWN_IV(0x7f0)) {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsShotgun2Handed() != 0) {
+            id += 6;
+        }
+    }
+    if (id != -1) {
+        float r = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetReloadFactor();
+        Pawn_PlayAnim(id, 1, 1.0f / r);
+    }
+}
+
+
+// ---- PawnPlr_Play_ReloadOneBullet ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_ReloadOneBullet() {
+    SCR2CPP_Context ctx(m_scr);
+    long gun = PawnPlr_GetGun();
+    long id = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetReloadOneBulletAnimID();
+    if ((unsigned long)PAWN_IV(0x7e0) == (unsigned long)PAWN_IV(0x7f0)) {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsShotgun2Handed() != 0) {
+            id += 6;
+        }
+    }
+    if (id != -1) {
+        float r = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetReloadFactor();
+        Pawn_PlayAnim(id, 1, 1.0f / r);
+    }
+}
+
+// ---- PawnPlr_Play_StopReloadOneBullet ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_StopReloadOneBullet() {
+    SCR2CPP_Context ctx(m_scr);
+    long id = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)PawnPlr_GetGun()))->Weapon_GetStopReloadOneBulletAnimID();
+    if ((unsigned long)PAWN_IV(0x7e0) == (unsigned long)PAWN_IV(0x7f0)) {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsShotgun2Handed() != 0) {
+            id += 6;
+        }
+    }
+    if (id != -1) {
+        Pawn_PlayAnim(id, 1, 1.0f);
+    }
+}
+
+
+// ---- PawnPlr_Play_ParryKatanaStances ----
+void RS2_Pawn_Player_libs::PawnPlr_Play_ParryKatanaStances() {
+    SCR2CPP_Context ctx(m_scr);
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Debug_GetAnimArms() == 0) {
+        return;
+    }
+    if (PawnPlr_IsDrawingKatana()) {
+        return;
+    }
+    Pawn_PlayAnim(0x10c, 0, 0.0f);
+    ACT_CurPlaySpeedSet_C(PAWN_ACT, 0.0f);
+    ACT_ItemCurTimeRatioSet_C(PAWN_ACT, PAWN_IVF(0xa94), 0);
+    if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa0)) != 0x10d) {
+        ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
+        *(long*)((char*)m_initVars + 0xaa0) = -1;
+        *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x10d, 4, PAWN_IVF(0xa98), 1, 1);
+        if (PAWN_IV(0xaa0) > 0) {
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+            ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), PAWN_IVF(0xa94));
+        }
+    } else if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0) {
+        ACT_MixValueSet_C(PAWN_ACT, PAWN_IV(0xaa0), PAWN_IVF(0xa98));
+        ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), PAWN_IVF(0xa94));
+    } else {
+        *(long*)((char*)m_initVars + 0xaa0) = ACT_MixSetAt_C(PAWN_ACT, 0x10d, 4, PAWN_IVF(0xa98), 1, 1);
+        if (PAWN_IV(0xaa0) > 0) {
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 1);
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 0x3d);
+            ACT_MixChannelRemove_C(PAWN_ACT, PAWN_IV(0xaa0), 2);
+            ACT_MixPlaySpeedSet_C(PAWN_ACT, PAWN_IV(0xaa0), 0.0f);
+            ACT_ItemMixTimeRatioSet_C(PAWN_ACT, PAWN_IV(0xaa0), PAWN_IVF(0xa94));
+        }
+    }
 }

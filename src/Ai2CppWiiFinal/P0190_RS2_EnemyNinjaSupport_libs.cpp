@@ -1331,6 +1331,7 @@ RET0:
     return 0;
 }
 
+// NONMATCHING: 99.8% branch sense of the float guard before the 0x990 checks (layout only)
 long RS2_EnemyNinjaSupport_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_SetRotationForAttack();
@@ -1390,6 +1391,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_IsMyTargetCantTouchMe() {
     return 0;
 }
 
+// NONMATCHING: 97.0% shared return blocks and register order around m_initVars; branch sense of the 0.1f guard
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_initVars, 0x2E7C) == 0) FLT(m_initVars, 0x2E5C) = 0.0f;
@@ -1419,7 +1421,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
 NOTB:
     if (Enemy_IsAnimStanceJumping()) return 0;
     if (LNG(m_initVars, 0xA0) != 0xA) goto L114114;
-    if (LNG(m_vars, 0x2C1C) != 0) goto L1140E4;
+    if (LNG(m_vars, 0x2C1C) == 0) goto L1140E4;
     if (LNG(m_vars, 0x20) != 0x26) goto L1140E4;
     if (LNG(m_initVars, 0xB0) != 2) goto L1140E4;
     if (LNG(m_vars, 0x48C) == 5) {
@@ -1494,8 +1496,8 @@ L338:
     if (a8 == 4) goto L36C;
     if (a8 != 0x23) goto L398;
 L36C:
-    if (FLT(m_initVars, 0xB1D8) >= 0.1f) goto L398;
-    return 0;
+    if (FLT(m_initVars, 0xB1D8) < 0.1f) return 0;
+    goto L398;
 L398:
     if (a8 == 4) goto L3B4;
     if (a8 == 0x23) goto L3B4;
@@ -1559,6 +1561,7 @@ L540:
     return 1;
 }
 
+// NONMATCHING: 99.7% branch sense of the two `<=` float guards (cror form)
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessImpactReaction() {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_vars, 0x20) != 8) {
@@ -1583,8 +1586,9 @@ C1: {
 L630:
     if (FLT(m_vars, 0x1EA4) <= 10.0f) goto DEF;
     FLT(m_vars, 0x1EA4) = 10.0f;
-    if (FLT(m_vars, 0x1EA0) >= FLT(m_vars, 0x1E98)) goto DEF;
-    FLT(m_vars, 0x1EA0) = FLT(m_vars, 0x1EA0) + FLT(m_vars, 0x1EA4);
+    if (FLT(m_vars, 0x1EA0) < FLT(m_vars, 0x1E98)) {
+        FLT(m_vars, 0x1EA0) = FLT(m_vars, 0x1EA0) + FLT(m_vars, 0x1EA4);
+    }
     goto DEF;
 L674:
     if (FLT(m_vars, 0x1EA4) <= 30.0f) goto DEF;

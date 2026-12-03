@@ -296,7 +296,7 @@ public:
     long PawnPlayer_SettersGettersFunctions_Init(SCR*);
     static void PawnPlayer_SettersGettersFunctions_StaticInit();
     long PawnPlayer_SoundFunctions_Init(SCR*);
-    static long PawnPlayer_SoundFunctions_StaticInit();
+    static void PawnPlayer_SoundFunctions_StaticInit();
     long PawnPlayer_SwitchSnapTarget(object);
     long PawnPlr_ActionCounterFailed();
     long PawnPlr_ActionDashDazed();
@@ -637,23 +637,23 @@ public:
     float PawnPlr_PlayCrossDoorLoop(long);
     float PawnPlr_PlayCrossDoorOuto(long);
     float PawnPlr_PlayDoorDeviceHack();
-    long PawnPlr_PlayFFLockSound();
+    void PawnPlr_PlayFFLockSound();
     void PawnPlr_PlayFootSteps(float);
     long PawnPlr_PlayHitIngredient();
     void PawnPlr_PlayImpactSound();
     long PawnPlr_PlayKatanaDrawSound();
-    long PawnPlr_PlayLockSound();
+    void PawnPlr_PlayLockSound();
     long PawnPlr_PlayMixPan(long, long, long);
     long PawnPlr_PlaySoundFromBank(MDF*, long);
     long PawnPlr_PlaySoundFromKatanaBank(long);
-    float PawnPlr_Play_BashDoorSlash(long, long);
-    float PawnPlr_Play_ButtonOn();
-    float PawnPlr_Play_ChargedPower(long, long, long);
+    void PawnPlr_Play_BashDoorSlash(long, long);
+    void PawnPlr_Play_ButtonOn();
+    void PawnPlr_Play_ChargedPower(long, long, long);
     float PawnPlr_Play_CrossDoorSimple(long);
     float PawnPlr_Play_DeathFall();
     float PawnPlr_Play_Death();
-    float PawnPlr_Play_DeskButtonOn();
-    float PawnPlr_Play_DesynchroSwitchWMP();
+    void PawnPlr_Play_DeskButtonOn();
+    void PawnPlr_Play_DesynchroSwitchWMP();
     float PawnPlr_Play_Dodge(long);
     long PawnPlr_Play_Draw();
     float PawnPlr_Play_FFShoot(float);
@@ -663,18 +663,18 @@ public:
     long PawnPlr_Play_Fall_Climb();
     float PawnPlr_Play_FirstDraw();
     long PawnPlr_Play_FirstSheathKatana();
-    long PawnPlr_Play_FirstSheath_Sound();
+    void PawnPlr_Play_FirstSheath_Sound();
     long PawnPlr_Play_GrabbedParry();
     long PawnPlr_Play_GrabbedWait();
     long PawnPlr_Play_Grabbed(long, long);
-    long PawnPlr_Play_HUDComboHit(long);
+    void PawnPlr_Play_HUDComboHit(long);
     float PawnPlr_Play_Hitted();
     float PawnPlr_Play_IngredientHit(long);
     long PawnPlr_Play_KatanaEndPosesMixOff();
     long PawnPlr_Play_Lifted();
     float PawnPlr_Play_MoveDeskLever();
-    float PawnPlr_Play_MoveLeverDownUp();
-    float PawnPlr_Play_MoveLeverUpDown();
+    void PawnPlr_Play_MoveLeverDownUp();
+    void PawnPlr_Play_MoveLeverUpDown();
     float PawnPlr_Play_MoveRailSwitchDownUp();
     float PawnPlr_Play_MoveRailSwitchUpDown();
     long PawnPlr_Play_Obstacle_Climb();
@@ -686,31 +686,31 @@ public:
     long PawnPlr_Play_Obstacle_Jump_Start();
     float PawnPlr_Play_Obstacle_Jump_Success();
     long PawnPlr_Play_ParryKatanaStances();
-    long PawnPlr_Play_PowerCharge_Sound();
-    float PawnPlr_Play_PowerCharge();
-    long PawnPlr_Play_PowerGun_Sound();
-    float PawnPlr_Play_PowerSlashAttack(long, long);
+    void PawnPlr_Play_PowerCharge_Sound();
+    void PawnPlr_Play_PowerCharge();
+    void PawnPlr_Play_PowerGun_Sound();
+    void PawnPlr_Play_PowerSlashAttack(long, long);
     long PawnPlr_Play_Rearm();
     float PawnPlr_Play_ReloadOneBullet();
     float PawnPlr_Play_Reload();
     long PawnPlr_Play_SheathGun();
     long PawnPlr_Play_SheathOrDrawKatana(long);
-    long PawnPlr_Play_ShieldCounter_Sound();
-    long PawnPlr_Play_ShockwaveLight_Sound();
-    long PawnPlr_Play_ShockwaveStrong_Sound();
+    void PawnPlr_Play_ShieldCounter_Sound();
+    void PawnPlr_Play_ShockwaveLight_Sound();
+    void PawnPlr_Play_ShockwaveStrong_Sound();
     long PawnPlr_Play_Shoot();
     long PawnPlr_Play_StabAttack();
     float PawnPlr_Play_StopReloadOneBullet();
     float PawnPlr_Play_Stunned();
-    float PawnPlr_Play_SynchroButtonOn();
-    float PawnPlr_Play_SynchroDeskButtonOn();
+    void PawnPlr_Play_SynchroButtonOn();
+    void PawnPlr_Play_SynchroDeskButtonOn();
     float PawnPlr_Play_SynchroDeskLever();
-    float PawnPlr_Play_SynchroLeverDown();
-    float PawnPlr_Play_SynchroLeverUp();
+    void PawnPlr_Play_SynchroLeverDown();
+    void PawnPlr_Play_SynchroLeverUp();
     float PawnPlr_Play_SynchroRailSwitchDown();
     float PawnPlr_Play_SynchroRailSwitchUp();
-    float PawnPlr_Play_SynchroSwitchWMPRotate();
-    float PawnPlr_Play_SynchroSwitchWMP();
+    void PawnPlr_Play_SynchroSwitchWMPRotate();
+    void PawnPlr_Play_SynchroSwitchWMP();
     float PawnPlr_Play_TechDeskButtonBg();
     float PawnPlr_Play_TechDeskButton();
     float PawnPlr_Play_TechDeskPDA();
@@ -834,9 +834,9 @@ public:
     void PawnPlr_Sound_ComboNotify();
     void PawnPlr_Sound_GuardBreaker();
     void PawnPlr_Sound_KatanaParry();
-    long PawnPlr_Sound_PlayDashLift();
-    long PawnPlr_Sound_PlayHiddenMoveImpact();
-    long PawnPlr_Sound_PlayStabImpact();
+    void PawnPlr_Sound_PlayDashLift();
+    void PawnPlr_Sound_PlayHiddenMoveImpact();
+    void PawnPlr_Sound_PlayStabImpact();
     long PawnPlr_SpecialPowerActivate(long, long);
     long PawnPlr_StabEnd();
     long PawnPlr_StabStart();
@@ -844,7 +844,7 @@ public:
     long PawnPlr_StartControlled(long);
     long PawnPlr_StartGrabbed();
     long PawnPlr_StartReloading();
-    long PawnPlr_StartSlowMoMix();
+    void PawnPlr_StartSlowMoMix();
     long PawnPlr_StartSynchro();
     long PawnPlr_StopAdditiveTrack();
     long PawnPlr_StopControlled();
@@ -857,12 +857,12 @@ public:
     long PawnPlr_StopPowerSlashChargedFX();
     long PawnPlr_StopReloadMix();
     long PawnPlr_StopReloadOneBullet();
-    long PawnPlr_StopSlowMoMix();
+    void PawnPlr_StopSlowMoMix();
     long PawnPlr_StopSoundFromBank(MDF*, long);
     long PawnPlr_StopSoundInstance(long);
     long PawnPlr_StopSynchro();
-    long PawnPlr_Stop_PowerCharge_Sound();
-    long PawnPlr_Stop_PowerGun_Sound();
+    void PawnPlr_Stop_PowerCharge_Sound();
+    void PawnPlr_Stop_PowerGun_Sound();
     long PawnPlr_SwitchGunSwordDisplay();
     long PawnPlr_SwitchToWeapon(long);
     long PawnPlr_TagGrid();
@@ -995,7 +995,13 @@ struct PawnPlrInitVars_ {
     long fB0;
     char padB4[0x3D8];
     long f48C;
-    char pad490[0x3A8];
+    char pad490[0x134];
+    float f5C4;
+    char pad5C8[0x144];
+    long f70C;
+    char pad710[0x80];
+    long f790;
+    char pad794[0xA4];
     long f838;
     char pad83C[0x84];
     long f8C0;
@@ -1009,11 +1015,16 @@ struct PawnPlrInitVars_ {
     char pad8E4[0xF0];
     long f9D4;
     long f9D8;
+    char pad9DC[0xC4];
+    long faA0;
+    long faA4;
 };
 #define PPIV(p) ((PawnPlrInitVars_*)(p))
 struct PawnPlrVars_ {
     char pad0[0x8];
     float f8;
+    char padC[0xC];
+    long f18;
 };
 #define PPV(p) ((PawnPlrVars_*)(p))
 
@@ -1161,6 +1172,7 @@ public:
     long PC_IsGuardBreaked();
     long PC_GetCamera();
     long PC_GetCurrentGroundGmatId();
+    float PC_GetPowerAngle();
 };
 
 void RS2_Pawn_Player_libs::PawnPlr_Sound_GuardBreaker() {
@@ -1252,3 +1264,345 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayFootSteps(float unusedArg) {
 END:
     ;
 }
+
+void RS2_Pawn_Player_libs::PawnPlr_PlayLockSound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C8, 0x19);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_PlayFFLockSound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C8, 0x18);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_HUDComboHit(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (a != 0) {
+        PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x37);
+    } else {
+        PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x38);
+    }
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_PowerCharge_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    if (PPIV(m_initVars)->f70C < 0) {
+        PPIV(m_initVars)->f70C = PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x46);
+    }
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Stop_PowerCharge_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_StopSoundInstance(PPIV(m_initVars)->f70C);
+    PPIV(m_initVars)->f70C = -1;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_ShieldCounter_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x33);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_ShockwaveLight_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x47);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_ShockwaveStrong_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x48);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Sound_PlayHiddenMoveImpact() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C0, 0x96);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Sound_PlayStabImpact() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x3a);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Sound_PlayDashLift() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C0, 0xa);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_StartSlowMoMix() {
+    SCR2CPP_Context ctx(m_scr);
+    if (PPIV(m_initVars)->f790 == -1) {
+        PPIV(m_initVars)->f790 = PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C8, 0x32);
+    }
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_StopSlowMoMix() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_StopSoundInstance(PPIV(m_initVars)->f790);
+    PPIV(m_initVars)->f790 = -1;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_FirstSheath_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_PlaySoundFromBank((MDF*)PPIV(m_initVars)->f8C4, 0x50);
+}
+
+void RS2_Pawn_Player_libs::PawnPlayer_SoundFunctions_StaticInit() {
+    lbl_1_bss_6E0 = 0x100004cd;
+}
+
+long RS2_Pawn_Player_libs::PawnPlayer_SoundFunctions_Init(SCR* scr) {
+    return 0;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroSwitchWMP() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0x18a, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_DesynchroSwitchWMP() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0x18c, 0, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroSwitchWMPRotate() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0x18b, 1, 0.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroLeverUp() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xa7, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_MoveLeverUpDown() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xaa, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroLeverDown() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xa9, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_MoveLeverDownUp() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xa8, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroButtonOn() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xab, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_ButtonOn() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xac, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SynchroDeskButtonOn() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xb5, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_DeskButtonOn() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xb6, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_PowerCharge() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0x154, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_ChargedPower(long a, long b, long c) {
+    SCR2CPP_Context ctx(m_scr);
+    long anim;
+    switch (a) {
+    case 0xa: {
+        float ang = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)PPIV(m_initVars)->f48C))->PC_GetPowerAngle();
+        if (ang < -0.2f) {
+            anim = 0x15c;
+        } else if (ang < 0.2f) {
+            anim = 0x15d;
+        } else {
+            anim = 0x15e;
+        }
+        break;
+    }
+    case 0xb:
+        if (c == 4) {
+            anim = 0x157;
+        } else {
+            anim = 0x156;
+        }
+        break;
+    default:
+        anim = 0x155;
+        break;
+    }
+    Pawn_PlayAnim(anim, 1, 1.0f);
+}
+
+struct ACT;
+long ACT_CurFinished_C(ACT* act);
+long ACT_MixFinished_C(ACT* act, long mix);
+
+long RS2_Pawn_Player_libs::PawnPlr_IsSlashFinished() {
+    SCR2CPP_Context ctx(m_scr);
+    return Pawn_IsAnimFinished();
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_IsStabFinished() {
+    SCR2CPP_Context ctx(m_scr);
+    if (PPV(m_vars)->f18 != 0) {
+        if (PPIV(m_initVars)->faA0 > 0) {
+            if (PPIV(m_initVars)->faA4 > 0) {
+                long r = 0;
+                if (ACT_CurFinished_C((ACT*)PPV(m_vars)->f18) != 0) {
+                    goto S1;
+                }
+                if (ACT_MixFinished_C((ACT*)PPV(m_vars)->f18, PPIV(m_initVars)->faA0) != 0) {
+                    goto S1;
+                }
+                if (ACT_MixFinished_C((ACT*)PPV(m_vars)->f18, PPIV(m_initVars)->faA4) == 0) {
+                    goto END;
+                }
+S1:
+                r = 1;
+END:
+                return r;
+            }
+        }
+    }
+    return 0;
+}
+
+long ACT_ForceBlend_C(ACT* act, long a);
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_PowerSlashAttack(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long anim = b;
+    if (b == 4) {
+        if (a == 2) {
+            anim = 0x10;
+        } else if (a == 1) {
+            anim = 0x11;
+        } else if (a == 8) {
+            anim = 0x12;
+        } else if (a == 4) {
+            if (PPIV(m_initVars)->f5C4 < 0.5f) {
+                anim = 0x11;
+            } else {
+                anim = 0x10;
+            }
+        }
+    } else {
+        if (a == 2) {
+            anim = 8;
+        } else if (a == 1) {
+            anim = 9;
+        } else if (a == 8) {
+            anim = 0xa;
+        } else if (a == 4) {
+            if (PPIV(m_initVars)->f5C4 < 0.5f) {
+                anim = 9;
+            } else {
+                anim = 8;
+            }
+        }
+    }
+    ACT_ForceBlend_C((ACT*)PPV(m_vars)->f18, 0);
+    Pawn_PlayAnim(anim, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_BashDoorSlash(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long anim;
+    if (a == 2) {
+        anim = 0xaf;
+    } else if (a == 1) {
+        anim = 0xb0;
+    } else {
+        return;
+    }
+    ACT_ForceBlend_C((ACT*)PPV(m_vars)->f18, 0);
+    Pawn_PlayAnim(anim, 1, 1.0f);
+}
+
+// Stand-in for the gun class (RS2_Weapon_libs family): only the virtual slot layout matters.
+// Snd() is virtual slot 0xF8 (index 60 after the two vtable header words and the vbase).
+class W_dummy_libs : public virtual SCR2CPP_Root {
+public:
+    virtual void v00();
+    virtual void v01();
+    virtual void v02();
+    virtual void v03();
+    virtual void v04();
+    virtual void v05();
+    virtual void v06();
+    virtual void v07();
+    virtual void v08();
+    virtual void v09();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual void v21();
+    virtual void v22();
+    virtual void v23();
+    virtual void v24();
+    virtual void v25();
+    virtual void v26();
+    virtual void v27();
+    virtual void v28();
+    virtual void v29();
+    virtual void v30();
+    virtual void v31();
+    virtual void v32();
+    virtual void v33();
+    virtual void v34();
+    virtual void v35();
+    virtual void v36();
+    virtual void v37();
+    virtual void v38();
+    virtual void v39();
+    virtual void v40();
+    virtual void v41();
+    virtual void v42();
+    virtual void v43();
+    virtual void v44();
+    virtual void v45();
+    virtual void v46();
+    virtual void v47();
+    virtual void v48();
+    virtual void v49();
+    virtual void v50();
+    virtual void v51();
+    virtual void v52();
+    virtual void v53();
+    virtual void v54();
+    virtual void v55();
+    virtual void v56();
+    virtual void v57();
+    virtual void v58();
+    virtual void v59();
+    virtual void Snd(long);
+};
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_PowerGun_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    ((W_dummy_libs*)SCR_go_GetNativeObject((SCR*)PawnPlr_GetGun()))->Snd(0x1e);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Stop_PowerGun_Sound() {
+    SCR2CPP_Context ctx(m_scr);
+    ((W_dummy_libs*)SCR_go_GetNativeObject((SCR*)PawnPlr_GetGun()))->Snd(0x1e);
+}
+
+// NOT ATTEMPTED (declared only, no body): PawnPlr_Play_StabAttack, PawnPlr_UpdateStabBlend (1560 and 1104 bytes).

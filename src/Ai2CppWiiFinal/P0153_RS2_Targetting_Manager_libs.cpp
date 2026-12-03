@@ -876,6 +876,8 @@ long RS2_Targetting_Manager_libs::TRIGGER_TgtMgr_LastInit(void* self, ViD_tt_Sto
 
 // TargetMgr_Functions_StaticInit__27RS2_Targetting_Manager_libsFv
 // NONMATCHING: 98.0% stack frame and base register differ
+#pragma push
+#pragma opt_propagation off
 void RS2_Targetting_Manager_libs::TargetMgr_Functions_StaticInit() {
     unsigned long* p = lbl_1_bss_558;
     p[8] = 0x7e305fea;
@@ -888,6 +890,7 @@ void RS2_Targetting_Manager_libs::TargetMgr_Functions_StaticInit() {
     p[1] = LOA_pt_KeySearchRealAddress(0x100004e7, 0);
     p[0] = 0x0e304b09;
 }
+#pragma pop
 
 // TargetMgr_Functions_Init__27RS2_Targetting_Manager_libsFP3SCR
 long RS2_Targetting_Manager_libs::TargetMgr_Functions_Init(SCR* scr) { return 0; }

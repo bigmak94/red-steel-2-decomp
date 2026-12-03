@@ -307,6 +307,8 @@ long RS2_Fence_libs::Fence_Public_Init(SCR* scr) {
 void RS2_Fence_libs::Fence_Public_StaticInit() {}
 
 // NONMATCHING: 81% register allocation of the table base and key constant
+#pragma push
+#pragma opt_propagation off
 void RS2_Fence_libs::Fence_Base_StaticInit() {
     unsigned long hi = 0x1d300000;
     long* p = lbl_1_bss_88;
@@ -320,6 +322,7 @@ void RS2_Fence_libs::Fence_Base_StaticInit() {
     p[1] = LOA_pt_KeySearchRealAddress(hi + 0x147e, 0);
     p[0] = LOA_pt_KeySearchRealAddress(hi + 0x0e55, 0);
 }
+#pragma pop
 
 // NONMATCHING: 94% object temporary is stored after SCR_ObjMe_C call (register scheduling)
 void RS2_Fence_libs::Fence_Explode() {

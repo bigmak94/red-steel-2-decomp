@@ -113,6 +113,7 @@ float RS2_PlrPower_Earthquake_libs::PlrPower_EarthQuake_GetDistMax() {
     SCR2CPP_Context ctx(m_scr);
     return EQ_IV->fC;
 }
+// NONMATCHING: 99.5% stack slot order of local vectors (p/d2c/temp) differs by one slot
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWaveCheckPos(object o) {
     SCR2CPP_Context ctx(m_scr);
     vector d2c;
@@ -130,6 +131,7 @@ long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWaveCheckPos(object
     }
     return 1;
 }
+// NONMATCHING: 93.6% original keeps the object handle in a saved register and uses an extra saved reg (r28)
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWave() {
     SCR2CPP_Context ctx(m_scr);
     long n = EQ_ENM()->EnemyManager_GetEnemyActiveCount();
@@ -151,11 +153,13 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWave() {
         EQ_IV->f8 = 0.8999999761581421f * (EQ_IV->f4 * (best / EQ_IV->fC));
     }
 }
+// NONMATCHING: 99.1% original reloads the object handle inside the loop, register choice differs
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckNewNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long n = EQ_IV->count;
+    EQ_InitVars* iv = EQ_IV;
+    long n = iv->count;
     for (long i = 0; i < n; i++) {
-        if (EQ_IV->arr[i] == (unsigned long)o.m_handle) {
+        if (iv->arr[i] == (unsigned long)o.m_handle) {
             return 0;
         }
     }
@@ -166,6 +170,7 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_RegisterNPC(object o) {
     EQ_IV->arr[EQ_IV->count] = (unsigned long)o.m_handle;
     EQ_IV->count = EQ_IV->count + 1;
 }
+// NONMATCHING: 99.9% stack slot order of locals (0x8/0x14) swapped
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckRightPos(object o) {
     SCR2CPP_Context ctx(m_scr);
     vector p;
@@ -177,13 +182,17 @@ long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckRightPos(object o) {
     }
     return 1;
 }
+// NONMATCHING: 98.2% saved-register choice for the statics pointer; GetModifier result kept in a register
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_DealDamage() {
-    SCR2CPP_Context ctx(m_scr);
     EQStatics* st = &lbl_1_bss_690;
+    SCR2CPP_Context ctx(m_scr);
     long hits[20];
-    for (long k = 0; k < 20; k++) {
-        hits[k] = 0;
-    }
+    long* hp = hits;
+    long* he = hits + 20;
+    do {
+        *hp = 0;
+        hp++;
+    } while (hp < he);
     long n = 0;
     MDF* mdf = OBJ_MDFGet_C((OBJ*)m_obj, 0x13, 0);
     if (mdf != 0) {
@@ -235,8 +244,9 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_NotifyEnemyManagerStart()
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_NotifyEnemyManagerEnd() {
     SCR2CPP_Context ctx(m_scr);
     long n = EQ_ENM()->EnemyManager_GetEnemyActiveCount();
+    long i = 0;
     long act = 0x13 + (EQ_IV->count == 0);
-    for (long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         object o = EQ_ENM()->EnemyManager_GetEnemyActive(i);
         object h = o;
         EQ_ENM()->EnemyManager_NotifyPlayerPowerAction(h, act);
@@ -253,19 +263,30 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_PlaySound() {
 }
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_Launch(S_DamageContext ctx, vector a, vector b, float f) {
     SCR2CPP_Context c(m_scr);
-    for (long k = 0; k < 12; k++) {
-        EQ_IV->ctx28.w[k] = ctx.w[k];
-    }
-    for (long k = 0; k < 4; k++) {
-        EQ_IV->ctx28.f[k] = ctx.f[k];
-    }
-    EQ_IV->ctx28.v40 = ctx.v40;
-    EQ_IV->ctx28.v4C = ctx.v4C;
-    EQ_IV->ctx28.v58 = ctx.v58;
-    EQ_IV->ctx28.f64 = ctx.f64;
-    EQ_IV->ctx28.w68 = ctx.w68;
-    EQ_IV->ctx28.w6C = ctx.w6C;
-    EQ_IV->ctx28.w70 = ctx.w70;
+    EQ_InitVars* iv = EQ_IV;
+    iv->ctx28.w[0] = ctx.w[0];
+    iv->ctx28.w[1] = ctx.w[1];
+    iv->ctx28.w[2] = ctx.w[2];
+    iv->ctx28.w[3] = ctx.w[3];
+    iv->ctx28.w[4] = ctx.w[4];
+    iv->ctx28.w[5] = ctx.w[5];
+    iv->ctx28.w[6] = ctx.w[6];
+    iv->ctx28.w[7] = ctx.w[7];
+    iv->ctx28.w[8] = ctx.w[8];
+    iv->ctx28.w[9] = ctx.w[9];
+    iv->ctx28.w[10] = ctx.w[10];
+    iv->ctx28.w[11] = ctx.w[11];
+    iv->ctx28.f[0] = ctx.f[0];
+    iv->ctx28.f[1] = ctx.f[1];
+    iv->ctx28.f[2] = ctx.f[2];
+    iv->ctx28.f[3] = ctx.f[3];
+    iv->ctx28.v40 = ctx.v40;
+    iv->ctx28.v4C = ctx.v4C;
+    iv->ctx28.v58 = ctx.v58;
+    iv->ctx28.f64 = ctx.f64;
+    iv->ctx28.w68 = ctx.w68;
+    iv->ctx28.w6C = ctx.w6C;
+    iv->ctx28.w70 = ctx.w70;
     EQ_IV->v10 = a;
     EQ_IV->v1C = b;
     float t = TIME_Get_C() - EQ_IV->fBC;
@@ -306,13 +327,18 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_Stop() {
 long RS2_PlrPower_Earthquake_libs::TRIGGER_PlrPower_Earthquake_LastInit(void* self, ViD_tt_Stock_& stk) {
     return ((RS2_PlrPower_Earthquake_libs*)self)->PlrPower_Earthquake_LastInit(stk);
 }
+// NONMATCHING: 93.0% statics pointer is computed later by the original (lis into r7); store order differs
+#pragma push
+#pragma opt_propagation off
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_Functions_StaticInit() {
-    lbl_1_bss_690.k10 = 0x7e305fea;
-    lbl_1_bss_690.kC = 0x073001d0;
-    lbl_1_bss_690.k8 = 0x100004cd;
-    lbl_1_bss_690.p4 = LOA_pt_KeySearchRealAddress(0x1d301d25, 0);
-    lbl_1_bss_690.k0 = 0x0830136f;
+    EQStatics* st = &lbl_1_bss_690;
+    st->k10 = 0x7e305fea;
+    st->kC = 0x073001d0;
+    st->k8 = 0x100004cd;
+    st->p4 = LOA_pt_KeySearchRealAddress(0x1d301d25, 0);
+    st->k0 = 0x0830136f;
 }
+#pragma pop
 RS2_PlrPower_Earthquake_libs::RS2_PlrPower_Earthquake_libs(SCR* scr) {
     Damage_LIB::Init(scr);
     m_scr = scr;

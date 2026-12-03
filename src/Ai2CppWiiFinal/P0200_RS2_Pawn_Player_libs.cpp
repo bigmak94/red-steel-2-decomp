@@ -222,8 +222,8 @@ public:
     long Pawn_GetPawnType();
     vector Pawn_GetPointingZoneCenter();
     float Pawn_GetPointingZoneRadius();
-    object Pawn_GetSlashImpactAreaPos(long);
-    object Pawn_GetSlashImpactAreaSize(long);
+    vector Pawn_GetSlashImpactAreaPos(long);
+    vector Pawn_GetSlashImpactAreaSize(long);
     float Pawn_GetTimeOfDeath();
     long Pawn_IsAnimBlended();
     long Pawn_IsAnimFinished();
@@ -431,11 +431,11 @@ public:
     long PawnPlr_GetAnimFall_Start();
     long PawnPlr_GetArmorUpgradeLvl();
     long PawnPlr_GetAssaultRifleModifier();
-    object PawnPlr_GetAttackAngles();
+    vector PawnPlr_GetAttackAngles();
     float PawnPlr_GetAttackID();
-    object PawnPlr_GetAttackPosition();
+    vector PawnPlr_GetAttackPosition();
     long PawnPlr_GetAttackPower();
-    object PawnPlr_GetAttackSight();
+    vector PawnPlr_GetAttackSight();
     long PawnPlr_GetCenteredSlashFlag();
     long PawnPlr_GetCharSNK();
     long PawnPlr_GetComboType();
@@ -443,7 +443,7 @@ public:
     vector PawnPlr_GetCrossingSynchroPos();
     long PawnPlr_GetCrossing();
     float PawnPlr_GetCurActionTimeRatio();
-    object PawnPlr_GetCurPos();
+    vector PawnPlr_GetCurPos();
     object PawnPlr_GetCurrentKatana();
     object PawnPlr_GetCurrentMagnum();
     long PawnPlr_GetCurrentSelectedGunID();
@@ -469,8 +469,8 @@ public:
     float PawnPlr_GetHealth();
     long PawnPlr_GetIndex();
     long PawnPlr_GetInfiniteAmmo(long);
-    object PawnPlr_GetInteractionAreaPos();
-    object PawnPlr_GetInteractionAreaSight();
+    vector PawnPlr_GetInteractionAreaPos();
+    vector PawnPlr_GetInteractionAreaSight();
     object PawnPlr_GetKatanaObj();
     long PawnPlr_GetKatanaUpgradeLvl();
     long PawnPlr_GetLastDamageComboId();
@@ -498,13 +498,13 @@ public:
     long PawnPlr_GetObstacleHeight();
     long PawnPlr_GetObstacleType();
     object PawnPlr_GetObstacle();
-    object PawnPlr_GetOldPos();
+    vector PawnPlr_GetOldPos();
     long PawnPlr_GetPickUpNumber(long);
     object PawnPlr_GetPickUpWeaponKatana();
     long PawnPlr_GetQTEFailed();
     object PawnPlr_GetRightMagnet();
     long PawnPlr_GetShotgunModifier();
-    object PawnPlr_GetSlashAccurateDirection();
+    vector PawnPlr_GetSlashAccurateDirection();
     long PawnPlr_GetSlashDirection(vector);
     void PawnPlr_GetSlashScreenInAndOut(vector&, vector&);
     void PawnPlr_GetSlashSnappedObject(vector, vector, long, object&, MDF*&);
@@ -983,6 +983,7 @@ public:
     long Texec_PlayerUnlockHiddenMove(ViD_tt_Stock_&);
 };
 
+struct MTH_tt_Curve;
 
 struct ACT;
 struct MDF;
@@ -999,6 +1000,128 @@ class RS2_Mover_libs { public: void Mover_PlayNormal(); };
 class RS2_MsgManager_libs { public: void MsgManager_AddMsg(object o, SCR_tt_StringID_ id, long n); };
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+void ACT_ForceBlend_C(ACT* act, long n);
+void ACT_MixChannelRemove_C(ACT* act, long a, long b);
+float ACT_ItemCurTimeRatioGet_C(ACT* act);
+void ACT_ItemCurTimeRatioSet_C(ACT* act, float f, long n);
+class P0200_Obj : public virtual SCR2CPP_Root {
+public:
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void f16();
+    virtual void f17();
+    virtual void f18();
+    virtual void f19();
+    virtual void f20();
+    virtual void f21();
+    virtual void f22();
+    virtual void f23();
+    virtual void f24();
+    virtual void f25();
+    virtual void f26();
+    virtual void f27();
+    virtual void f28();
+    virtual void f29();
+    virtual void f30();
+    virtual void f31();
+    virtual void f32();
+    virtual void f33();
+    virtual void f34();
+    virtual void f35();
+    virtual void f36();
+    virtual void f37();
+    virtual void f38();
+    virtual void f39();
+    virtual void f40();
+    virtual void f41();
+    virtual void f42();
+    virtual void f43();
+    virtual void f44();
+    virtual void f45();
+    virtual void f46();
+    virtual void f47();
+    virtual void f48();
+    virtual void f49();
+    virtual void f50();
+    virtual void f51();
+    virtual void f52();
+    virtual void f53();
+    virtual void f54();
+    virtual void f55();
+    virtual void f56();
+    virtual void f57();
+    virtual void f58();
+    virtual void f59();
+    virtual void f60();
+    virtual void f61();
+    virtual void f62();
+    virtual void f63();
+    virtual void f64();
+    virtual void f65();
+    virtual void f66();
+    virtual void f67();
+    virtual void f68();
+    virtual void f69();
+    virtual void f70();
+    virtual long f71();
+};
+void ACT_CurPlaySpeedSet_C(ACT* act, float f);
+long ACT_MixGet_C(ACT* act, long a);
+long ACT_MixFinished_C(ACT* act, long a);
+long ACT_MixSetAt_C(ACT* act, long a, long b, float c, long d, long e);
+void ACT_MixPlaySpeedSet_C(ACT* act, long a, float f);
+struct MTH_tt_Matrix44 { float m[16]; MTH_tt_Matrix44() {} MTH_tt_Matrix44& operator=(const MTH_tt_Matrix44& o); };
+void MTH_M44Mul_C(MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, MTH_tt_Matrix44* c);
+void OBJ_RotationGetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+void OBJ_RotationSetM44_C(OBJ* o, MTH_tt_Matrix44* m);
+OBJ* MDF_OwnerGet_C(MDF* m);
+class RS2_Weapon_libs {
+public:
+    long Weapon_GetPreOrderType();
+    float Weapon_GetShootSpeedFactor();
+    MTH_tt_Curve* Weapon_GetCurveRollRight();
+    MTH_tt_Curve* Weapon_GetCurveRollLeft();
+    MTH_tt_Curve* Weapon_GetCurveWirstRight();
+    MTH_tt_Curve* Weapon_GetCurveWirstLeft();
+    long Weapon_GetWirstHorizontalMovingAxes();
+    MTH_tt_Curve* Weapon_GetCurveForearmRight();
+    MTH_tt_Curve* Weapon_GetCurveForearmLeft();
+    long Weapon_GetForearmHorizontalMovingAxes();
+    MTH_tt_Curve* Weapon_GetCurveUpperarmRight();
+    MTH_tt_Curve* Weapon_GetCurveUpperarmLeft();
+    long Weapon_GetUpperarmHorizontalMovingAxes();
+};
+class RS2_PlayerController_libs { public: MDF* PC_GetCamera(); MTH_tt_Matrix44 PC_GetWMPOrientation(long a); SCR* PC_GetInput(); };
+class RS2_InputManager_libs { public: vector InputManager_GetWiiMotionPlusAnglesXYZ(long a); };
+float MTH_FloatCurve_C(MTH_tt_Curve* c, float f);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+void MTH_VecRotate_C(MTH_tt_Vector3* a, float f, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+void MTH_VecSetNormalize_C(MTH_tt_Vector3* v);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_BankingSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_HorizonSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+OBJ* SKL_ObjGetByChannel_C(SKL* s, long ch);
+float ACT_CurBlendDurationGet_C(ACT* act);
+float ACT_CurBlendFrameGet_C(ACT* act);
+long ACT_ItemCurFrameGet_C(ACT* act);
+long ACT_ItemCurFramesNbGet_C(ACT* act);
 
 void RS2_Pawn_Player_libs::PawnPlr_Play_KatanaEndPosesMixOff() {
     SCR2CPP_Context ctx(m_scr);
@@ -1121,12 +1244,6 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_Obstacle_Climb() {
     P0200_F(m_initVars, 0x970, float) = ACT_CurDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
 }
 
-void RS2_Pawn_Player_libs::PawnPlr_Play_Obstacle_Cross_LowOver() {
-    SCR2CPP_Context ctx(m_scr);
-    Pawn_PlayAnim(0xda, 1, 1.0f);
-    P0200_F(m_initVars, 0x970, float) = ACT_CurDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
-}
-
 long RS2_Pawn_Player_libs::PawnPlr_GetAnimFall_Start() {
     SCR2CPP_Context ctx(m_scr);
     long s = P0200_F(m_initVars, 0x980, long);
@@ -1160,6 +1277,12 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_Obstacle_Fall() {
     Pawn_PlayAnim(PawnPlr_GetAnimFall_Start(), 1, 1.0f);
     P0200_F(m_initVars, 0x1ebc, long) = 5;
 DUR:
+    P0200_F(m_initVars, 0x970, float) = ACT_CurDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_Obstacle_Cross_LowOver() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xda, 1, 1.0f);
     P0200_F(m_initVars, 0x970, float) = ACT_CurDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
 }
 
@@ -1210,7 +1333,6 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayCrossDoorInto(long a) {
     }
 }
 
-
 void RS2_Pawn_Player_libs::PawnPlr_PlayCrossDoorLoop(long a) {
     SCR2CPP_Context ctx(m_scr);
     switch (a) {
@@ -1221,7 +1343,6 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayCrossDoorLoop(long a) {
     case 5: Pawn_PlayAnim(0x181, 1, 1.0f); break;
     }
 }
-
 
 void RS2_Pawn_Player_libs::PawnPlr_PlayCrossDoorOuto(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -1234,8 +1355,402 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayCrossDoorOuto(long a) {
     }
 }
 
-
 void RS2_Pawn_Player_libs::PawnPlr_PlayDoorDeviceHack() {
     SCR2CPP_Context ctx(m_scr);
     Pawn_PlayAnim(0x183, 1, 1.0f);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SheathGun() {
+    SCR2CPP_Context ctx(m_scr);
+    if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f0, unsigned long)) {
+        Pawn_PlayAnim(0x92, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7e4, unsigned long)) {
+        Pawn_PlayAnim(0x9e, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f8, unsigned long)) {
+        PawnPlr_WeaponSwitchHand(0);
+        Pawn_PlayAnim(0x62, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f4, unsigned long)) {
+        Pawn_PlayAnim(0x6d, 1, 1.0f);
+    }
+    if (P0200_F(m_initVars, 0x7e0, long) != 0) {
+        SCR* h = OBJ_MDFGet_C((OBJ*)P0200_F(m_initVars, 0x7e0, long), 0, 0);
+        if (h != 0) {
+            void* o = SCR_go_GetNativeObject(h);
+            ((P0200_Obj*)o)->f68();
+        }
+    }
+    PawnPlr_DisplayGun(1);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_FirstDraw() {
+    SCR2CPP_Context ctx(m_scr);
+    SCR* h = 0;
+    if (P0200_F(m_initVars, 0x7e0, long) != 0) {
+        h = OBJ_MDFGet_C((OBJ*)P0200_F(m_initVars, 0x7e0, long), 0, 0);
+        if (h != 0) {
+            void* o = SCR_go_GetNativeObject(h);
+            ((P0200_Obj*)o)->f66();
+        }
+    }
+    if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7e4, unsigned long)) {
+        if (((RS2_Weapon_libs*)SCR_go_GetNativeObject(h))->Weapon_GetPreOrderType() == 0) {
+            Pawn_PlayAnim(0x9f, 1, 1.0f);
+        } else if (((RS2_Weapon_libs*)SCR_go_GetNativeObject(h))->Weapon_GetPreOrderType() == 1) {
+            Pawn_PlayAnim(0xa0, 1, 1.0f);
+        } else if (((RS2_Weapon_libs*)SCR_go_GetNativeObject(h))->Weapon_GetPreOrderType() == 2) {
+            Pawn_PlayAnim(0xa1, 1, 1.0f);
+        }
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f0, unsigned long)) {
+        Pawn_PlayAnim(0x8a, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f4, unsigned long)) {
+        Pawn_PlayAnim(0x6e, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f8, unsigned long)) {
+        PawnPlr_WeaponSwitchHand(1);
+        Pawn_PlayAnim(0x65, 1, 1.0f);
+    }
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_Draw() {
+    SCR2CPP_Context ctx(m_scr);
+    ACT_ForceBlend_C((ACT*)P0200_F(m_vars, 0x18, void*), 0);
+    if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7e4, unsigned long)) {
+        Pawn_PlayAnim(0xa2, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f0, unsigned long)) {
+        Pawn_PlayAnim(0x78, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f4, unsigned long)) {
+        Pawn_PlayAnim(0x6a, 1, 1.0f);
+    } else if (P0200_F(m_initVars, 0x7e0, unsigned long) == P0200_F(m_initVars, 0x7f8, unsigned long)) {
+        PawnPlr_WeaponSwitchHand(1);
+        Pawn_PlayAnim(0x61, 1, 1.0f);
+    }
+    PawnPlr_DisplayGun(1);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_SheathOrDrawKatana(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    float f = 0.0f;
+    if (a != 0) {
+        PawnPlr_DisableSheathingNeeded();
+        if (PawnPlr_IsDrawingKatana()) {
+            f = 1.0f - ACT_ItemCurTimeRatioGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+        }
+        Pawn_PlayAnim(0xa3, 1, 1.0f);
+        ACT_ItemCurTimeRatioSet_C((ACT*)P0200_F(m_vars, 0x18, void*), f, 0);
+    } else {
+        if (PawnPlr_IsSheathingKatana()) {
+            f = 1.0f - ACT_ItemCurTimeRatioGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+        }
+        Pawn_PlayAnim(0xa4, 1, 1.0f);
+        ACT_ItemCurTimeRatioSet_C((ACT*)P0200_F(m_vars, 0x18, void*), f, 0);
+    }
+    PawnPlr_DisplaySword(1);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_FirstSheathKatana() {
+    SCR2CPP_Context ctx(m_scr);
+    Pawn_PlayAnim(0xa5, 1, 1.0f);
+    PawnPlr_DisplaySword(1);
+    PawnPlr_Play_FirstSheath_Sound();
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_Rearm() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_WMPMixOFF();
+    SCR* h = OBJ_MDFGet_C((OBJ*)P0200_F(m_initVars, 0x7e0, long), 0, 0);
+    float sp = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(h))->Weapon_GetShootSpeedFactor();
+    Pawn_PlayAnim(((P0200_Obj*)SCR_go_GetNativeObject(h))->f71(), 0, sp);
+    ((P0200_Obj*)SCR_go_GetNativeObject(h))->f70();
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_Lifted() {
+    SCR2CPP_Context ctx(m_scr);
+    PawnPlr_WMPMixOFF();
+    P0200_F(m_initVars, 0x8ec, float) = 1.0f;
+    long a = P0200_F(m_initVars, 0xa90, long);
+    if (a > 0 && P0200_F(m_initVars, 0x1e18, long) != 0) {
+        ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), a, 1);
+        ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa90, long), 0x3d);
+        ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa90, long), 2);
+    }
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_GetGrabbedActionId() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (P0200_F(m_initVars, 0xc0, long)) {
+    case 0: return 0x3e;
+    case 1: return 0x2c;
+    case 2: return 0x2d;
+    case 3: return 0x30;
+    case 5: return 0x37;
+    case 6: return 0x3a;
+    case 4: return 0x3f;
+    default: return -1;
+    }
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_Grabbed(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long id = PawnPlr_GetGrabbedActionId();
+    Pawn_PlayAnim(id + b, 1, 1.0f);
+    if (a != 0) {
+        ACT_CurPlaySpeedSet_C((ACT*)P0200_F(m_vars, 0x18, void*), 0.0f);
+    }
+    ACT_ForceBlend_C((ACT*)P0200_F(m_vars, 0x18, void*), 0);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_GrabbedParry() {
+    SCR2CPP_Context ctx(m_scr);
+    long id = 0x34;
+    if (P0200_F(m_initVars, 0xa9c, long) != -1) {
+        if (ACT_MixGet_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long)) == 0x34) {
+            if (ACT_MixFinished_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long)) != 0) {
+                goto SET33;
+            }
+        }
+        if (ACT_MixGet_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long)) == 0x33) {
+        SET33:
+            id = 0x33;
+        }
+    }
+    P0200_F(m_initVars, 0xa9c, long) = ACT_MixSetAt_C((ACT*)P0200_F(m_vars, 0x18, void*), id, 4, 1.0f, 1, 0);
+    ACT_MixPlaySpeedSet_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 1.0f);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 1);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 0x3d);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 2);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 0x37);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 0);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_Play_GrabbedWait() {
+    SCR2CPP_Context ctx(m_scr);
+    long id = 0x35;
+    if (P0200_F(m_initVars, 0xa9c, long) == -1) {
+        goto ZERO;
+    }
+    if (ACT_MixGet_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long)) == 0x35) {
+        if (ACT_MixFinished_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long)) != 0) {
+            goto ZERO;
+        }
+    }
+    if (ACT_MixGet_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long)) == 0) {
+    ZERO:
+        id = 0;
+    }
+    P0200_F(m_initVars, 0xa9c, long) = ACT_MixSetAt_C((ACT*)P0200_F(m_vars, 0x18, void*), id, 4, 1.0f, 1, 0);
+    ACT_MixPlaySpeedSet_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 1.0f);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 1);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 0x3d);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 2);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 0x37);
+    ACT_MixChannelRemove_C((ACT*)P0200_F(m_vars, 0x18, void*), P0200_F(m_initVars, 0xa9c, long), 0);
+}
+
+long RS2_Pawn_Player_libs::PawnPlr_IsAnimFinished(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    if (ACT_ItemCurTimeRatioGet_C((ACT*)P0200_F(m_vars, 0x18, void*)) >= f) {
+        return 1;
+    }
+    return 0;
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_ProcessAnimSignal() {
+    SCR2CPP_Context ctx(m_scr);
+}
+
+void RS2_Pawn_Player_libs::PawnPlr_OrientKatana(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    if (P0200_F(m_vars, 0x38c, long) != 0) {
+        MTH_tt_Matrix44 m118;
+        OBJ_RotationGetM44_C(MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(P0200_F(m_initVars, 0x48c, SCR*)))->PC_GetCamera()), &m118);
+        MTH_tt_Matrix44 md8;
+        MTH_tt_Matrix44 m98(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(P0200_F(m_initVars, 0x48c, SCR*)))->PC_GetWMPOrientation(a));
+        md8 = m98;
+        MTH_tt_Matrix44 m58;
+        MTH_M44Mul_C((MTH_tt_Matrix44*)((char*)m_initVars + 0x840), &m118, &m58);
+        m118 = m58;
+        MTH_tt_Matrix44 m18;
+        MTH_M44Mul_C(&md8, &m118, &m18);
+        md8 = m18;
+        OBJ_RotationSetM44_C((OBJ*)P0200_F(m_vars, 0x38c, void*), &md8);
+    }
+}
+
+// NONMATCHING: 84.5% stack frame and register allocation differ (int-to-float temps, vector locals)
+void RS2_Pawn_Player_libs::PawnPlr_ApplyGunLeftArmTransformations() {
+    SCR2CPP_Context ctx(m_scr);
+    if (Pawn_IsAnimBlended()) {
+        ACT_CurBlendDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+        ACT_CurBlendFrameGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+    }
+    SCR* h = OBJ_MDFGet_C(m_obj, 6, 0);
+    if (h != 0) {
+        long gun = PawnPlr_GetGun();
+        SCR* input = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(P0200_F(m_initVars, 0x48c, SCR*)))->PC_GetInput();
+        ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveRollRight();
+        ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveRollLeft();
+        vector v224 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(input))->InputManager_GetWiiMotionPlusAnglesXYZ(0);
+        v224.z = v224.z / 3.1415927f;
+        MTH_tt_Curve* r28 = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveWirstRight();
+        MTH_tt_Curve* r26 = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveWirstLeft();
+        long r27 = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetWirstHorizontalMovingAxes();
+        float f31;
+        if (v224.z > 0.0f) {
+            f31 = MTH_FloatCurve_C(r28, v224.z);
+        } else {
+            f31 = -MTH_FloatCurve_C(r26, -v224.z);
+        }
+        if (P0200_F(m_initVars, 0x91c, long) != 0) {
+            long cur = ACT_ItemCurFrameGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+            long nb = ACT_ItemCurFramesNbGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+            f31 = f31 * MTH_FloatCurve_C((MTH_tt_Curve*)P0200_F(m_initVars, 0x918, void*), (float)cur / (float)nb);
+        }
+        OBJ* o1 = SKL_ObjGetByChannel_C((SKL*)h, 0xd);
+        if (o1 != 0) {
+        switch (r27) {
+        case 0: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x920)))) {
+            vector t1_1; OBJ_SightGet_C(o1, &t1_1); (*(vector*)((char*)m_initVars + 0x920)) = t1_1;
+            vector t2_1; OBJ_SightGet_C(o1, &t2_1);
+            vector v230_1 = t2_1;
+            vector t3_1; OBJ_BankingGet_C(o1, &t3_1);
+            vector t4_1; MTH_VecRotate_C(&v230_1, f31, &t3_1, &t4_1);
+            v230_1 = t4_1; (*(vector*)((char*)m_initVars + 0x920)) = v230_1; MTH_VecSetNormalize_C(&v230_1);
+            vector t5_1; OBJ_BankingGet_C(o1, &t5_1);
+            OBJ_SightSet_C(o1, &v230_1, &t5_1);
+        }
+            break;
+        }
+        case 1: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x920)))) {
+            vector t1_2; OBJ_HorizonGet_C(o1, &t1_2); (*(vector*)((char*)m_initVars + 0x920)) = t1_2;
+            vector t2_2; OBJ_HorizonGet_C(o1, &t2_2);
+            vector v230_2 = t2_2;
+            vector t3_2; OBJ_SightGet_C(o1, &t3_2);
+            vector t4_2; MTH_VecRotate_C(&v230_2, f31, &t3_2, &t4_2);
+            v230_2 = t4_2; (*(vector*)((char*)m_initVars + 0x920)) = v230_2; MTH_VecSetNormalize_C(&v230_2);
+            vector t5_2; OBJ_BankingGet_C(o1, &t5_2);
+            OBJ_HorizonSet_C(o1, &v230_2, &t5_2);
+        }
+            break;
+        }
+        case 2: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x920)))) {
+            vector t1_3; OBJ_BankingGet_C(o1, &t1_3); (*(vector*)((char*)m_initVars + 0x920)) = t1_3;
+            vector t2_3; OBJ_BankingGet_C(o1, &t2_3);
+            vector v230_3 = t2_3;
+            vector t3_3; OBJ_HorizonGet_C(o1, &t3_3);
+            vector t4_3; MTH_VecRotate_C(&v230_3, f31, &t3_3, &t4_3);
+            v230_3 = t4_3; (*(vector*)((char*)m_initVars + 0x920)) = v230_3; MTH_VecSetNormalize_C(&v230_3);
+            vector t5_3; OBJ_SightGet_C(o1, &t5_3);
+            OBJ_BankingSet_C(o1, &v230_3, &t5_3);
+        }
+            break;
+        }
+        }
+        }
+        MTH_tt_Curve* r26b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveForearmRight();
+        MTH_tt_Curve* r27b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveForearmLeft();
+        long r28b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetForearmHorizontalMovingAxes();
+        if (v224.z > 0.0f) {
+            f31 = MTH_FloatCurve_C(r26b, v224.z);
+        } else {
+            f31 = -MTH_FloatCurve_C(r27b, -v224.z);
+        }
+        OBJ* o2 = SKL_ObjGetByChannel_C((SKL*)h, 0xc);
+        if (o2 != 0) {
+        switch (r28b) {
+        case 0: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x92c)))) {
+            vector t1_4; OBJ_SightGet_C(o2, &t1_4); (*(vector*)((char*)m_initVars + 0x92c)) = t1_4;
+            vector t2_4; OBJ_SightGet_C(o2, &t2_4);
+            vector v230_4 = t2_4;
+            vector t3_4; OBJ_BankingGet_C(o2, &t3_4);
+            vector t4_4; MTH_VecRotate_C(&v230_4, f31, &t3_4, &t4_4);
+            v230_4 = t4_4; (*(vector*)((char*)m_initVars + 0x92c)) = v230_4; MTH_VecSetNormalize_C(&v230_4);
+            vector t5_4; OBJ_BankingGet_C(o2, &t5_4);
+            OBJ_SightSet_C(o2, &v230_4, &t5_4);
+        }
+            break;
+        }
+        case 1: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x92c)))) {
+            vector t1_5; OBJ_HorizonGet_C(o2, &t1_5); (*(vector*)((char*)m_initVars + 0x92c)) = t1_5;
+            vector t2_5; OBJ_HorizonGet_C(o2, &t2_5);
+            vector v230_5 = t2_5;
+            vector t3_5; OBJ_SightGet_C(o2, &t3_5);
+            vector t4_5; MTH_VecRotate_C(&v230_5, f31, &t3_5, &t4_5);
+            v230_5 = t4_5; (*(vector*)((char*)m_initVars + 0x92c)) = v230_5; MTH_VecSetNormalize_C(&v230_5);
+            vector t5_5; OBJ_BankingGet_C(o2, &t5_5);
+            OBJ_HorizonSet_C(o2, &v230_5, &t5_5);
+        }
+            break;
+        }
+        case 2: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x92c)))) {
+            vector t1_6; OBJ_BankingGet_C(o2, &t1_6); (*(vector*)((char*)m_initVars + 0x92c)) = t1_6;
+            vector t2_6; OBJ_BankingGet_C(o2, &t2_6);
+            vector v230_6 = t2_6;
+            vector t3_6; OBJ_HorizonGet_C(o2, &t3_6);
+            vector t4_6; MTH_VecRotate_C(&v230_6, f31, &t3_6, &t4_6);
+            v230_6 = t4_6; (*(vector*)((char*)m_initVars + 0x92c)) = v230_6; MTH_VecSetNormalize_C(&v230_6);
+            vector t5_6; OBJ_SightGet_C(o2, &t5_6);
+            OBJ_BankingSet_C(o2, &v230_6, &t5_6);
+        }
+            break;
+        }
+        }
+        }
+        MTH_tt_Curve* r26c = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveUpperarmRight();
+        MTH_tt_Curve* r27c = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveUpperarmLeft();
+        long r30c = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetUpperarmHorizontalMovingAxes();
+        if (v224.z > 0.0f) {
+            f31 = MTH_FloatCurve_C(r26c, v224.z);
+        } else {
+            f31 = -MTH_FloatCurve_C(r27c, -v224.z);
+        }
+        OBJ* o3 = SKL_ObjGetByChannel_C((SKL*)h, 0xb);
+        if (o3 != 0) {
+        switch (r30c) {
+        case 0: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x938)))) {
+            vector t1_7; OBJ_SightGet_C(o3, &t1_7); (*(vector*)((char*)m_initVars + 0x938)) = t1_7;
+            vector t2_7; OBJ_SightGet_C(o3, &t2_7);
+            vector v230_7 = t2_7;
+            vector t3_7; OBJ_BankingGet_C(o3, &t3_7);
+            vector t4_7; MTH_VecRotate_C(&v230_7, f31, &t3_7, &t4_7);
+            v230_7 = t4_7; (*(vector*)((char*)m_initVars + 0x938)) = v230_7; MTH_VecSetNormalize_C(&v230_7);
+            vector t5_7; OBJ_BankingGet_C(o3, &t5_7);
+            OBJ_SightSet_C(o3, &v230_7, &t5_7);
+        }
+            break;
+        }
+        case 1: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x938)))) {
+            vector t1_8; OBJ_HorizonGet_C(o3, &t1_8); (*(vector*)((char*)m_initVars + 0x938)) = t1_8;
+            vector t2_8; OBJ_HorizonGet_C(o3, &t2_8);
+            vector v230_8 = t2_8;
+            vector t3_8; OBJ_SightGet_C(o3, &t3_8);
+            vector t4_8; MTH_VecRotate_C(&v230_8, f31, &t3_8, &t4_8);
+            v230_8 = t4_8; (*(vector*)((char*)m_initVars + 0x938)) = v230_8; MTH_VecSetNormalize_C(&v230_8);
+            vector t5_8; OBJ_BankingGet_C(o3, &t5_8);
+            OBJ_HorizonSet_C(o3, &v230_8, &t5_8);
+        }
+            break;
+        }
+        case 2: {
+        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x938)))) {
+            vector t1_9; OBJ_BankingGet_C(o3, &t1_9); (*(vector*)((char*)m_initVars + 0x938)) = t1_9;
+            vector t2_9; OBJ_BankingGet_C(o3, &t2_9);
+            vector v230_9 = t2_9;
+            vector t3_9; OBJ_HorizonGet_C(o3, &t3_9);
+            vector t4_9; MTH_VecRotate_C(&v230_9, f31, &t3_9, &t4_9);
+            v230_9 = t4_9; (*(vector*)((char*)m_initVars + 0x938)) = v230_9; MTH_VecSetNormalize_C(&v230_9);
+            vector t5_9; OBJ_SightGet_C(o3, &t5_9);
+            OBJ_BankingSet_C(o3, &v230_9, &t5_9);
+        }
+            break;
+        }
+        }
+        }
+    }
 }

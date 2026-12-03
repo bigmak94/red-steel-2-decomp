@@ -2,10 +2,33 @@
 
 Read this before starting: it saves you time. Declare these locally in your file as needed.
 
+## !!! Vector/object local STACK-SLOT ORDER: use inline wrapper functions (lead-verified, fixes the 99.x% cases)
+The original script code calls engine APIs that fill an out-pointer (`OBJ_PosGet_C(o, &v)`,
+`MTH_VecNormalize_C(&a, &r)`, `MTH_VecAngle_C(&a, &b, &c)` ...) through small INLINE helper functions
+that return by value. CodeWarrior gives the locals of inlined helpers stack slots AFTER (below) all the
+caller's own named locals, in source order of the call sites. So if the original's slots look
+"out of declaration order", write the out-pointer calls through inline wrappers:
+```cpp
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline float AngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C(&a, &b, (MTH_tt_Vector3*)&c); }
+...
+    vector d = PosOf(SCR_MainActorGet_C(0)) - PosOf(m_obj);   // was: vector mine; OBJ_PosGet_C(m_obj,&mine); ...
+    if (...) { d.z = 0.0f; d = Normed(d); } else { d = v; }
+    float ang = AngleOf(d, v, vector(0.0f, 0.0f, 1.0f));
+```
+This took Enemy_SetMoveSight (P0236) from 99.0% to 100% with no other change. Rule of thumb: a named
+local of the original = a variable the script declared; every vector that is only filled by an engine call
+and then used once is a wrapper's return value. Define the wrappers (any names) BEFORE the functions
+that use them so they inline. Try this first for every "stack slot order of local vectors" mismatch.
+
 ## Struct layouts
 - `S_DamageContext` (0x74 bytes, passed by value to Actor_TakeDamage): 12 words (0x00-0x2F),
   4 floats (0x30-0x3F), `vector` at 0x40 / 0x4C / 0x58, float 0x64, words 0x68 / 0x6C, `result` 0x70.
   In RS2_Actor_libs `m_initVars`: Out context at +0x24, In context at +0x98. (P0017)
+  **Use `#include "ai2cpp/damage.h"`** (lead-verified): its struct (scalar members, `object` first) makes the
+  generated copy ctor `__ct__15S_DamageContextFRC15S_DamageContext` match 100%, and passing by value then
+  calls it out of line exactly like the ~30 original call sites. `char raw[0x74]` or arrays do NOT match.
 - `RS2_Mover_vars` (RS2_Mover_libs::m_vars): keys[16] at 0x21C, act handle 0x368, counters 0x3A0/0x3A4/0x3A8,
   0x3B0, 0x3BC, 0x3C0, float speed 0x3C8, flag 0xE4. (P0005)
 
@@ -66,6 +89,14 @@ Read this before starting: it saves you time. Declare these locally in your file
   struct) or an out-of-line `__ct__15S_DamageContextFRC15S_DamageContext` call (struct with an `object`
   member). Lead-tested: no pragma / compiler version inlines it; only speed optimisation does, which breaks
   everything else. Don't spend attempts on this: write the logic correctly and mark NONMATCHING.
+  Lead note: the inline form is exactly what `#pragma always_inline on` produces, but that pragma must stay
+  on until the end of the file and then inlines every other helper too, so it is not usable. Only ~5
+  functions have the inline copy (DV_DealDamage, TExec_GiveDamage, ...); the out-of-line call is the common case.
+  PARTIAL FIX (P0194): for an assignment of a whole S_DamageContext into a member (e.g. `m_initVars+0x28`),
+  writing every field out explicitly (`d.w0 = s.w0; ... d.f0 = s.f0; ...`) matches the unrolled copy
+  (PlrPower_Earthquake_Launch 100%). A copy ctor DECLARED without a body gives the out-of-line `bl __ct__...`
+  form exactly when the asm shows that call. For the by-value argument case, one quick try with an explicit
+  field-by-field local copy is worth it, then move on.
 - Some functions address several debug string literals through ONE base (`lis/addi lbl_1_rodata_XXX` then
   offsets). Our compiler gives each literal its own base. `-str pool`, `pool_strings` tried: no fix.
   WORKAROUND that matches (P0095): one static char blob with the strings at the exact offsets
@@ -130,7 +161,14 @@ NONMATCHING if that is all that's left.
 | `bge L`                          | `if (a < b) { body }`         |
 | `bne L`                          | `if (a == b) { body }`        |
 | `beq L`                          | `if (a != b) { body }`        |
+| `cror eq, lt, eq ; beq L`        | `if (!(a <= b)) { body }`     |
+| `cror eq, gt, eq ; beq L`        | `if (!(a >= b)) { body }`     |
+| `bgt L`                          | `if (!(a > b)) { body }`      |
+| `blt L`                          | `if (!(a < b)) { body }`      |
 (`a` = first fcmp operand. If the else-branch is the fall-through, swap body/else accordingly.)
+Lead re-verified this table by compiling all forms (2026-12-03). The branch skips the body, so read it as "branch
+taken = condition FALSE". If the code after the branch is the else part and the body lies at L, invert.
+Watch the fcmp operand order: `fcmpo f2, f1` means the second C operand comes first.
 
 ## vector operators are NOT inlined (lead-verified several times) - write what the asm shows
 Our compiler, like the original, emits real calls for the vector helpers. Match the asm literally:
@@ -163,3 +201,48 @@ If you see a mismatch around these calls, it is the SOURCE form, not inlining. D
   `c = vector(...)` on an existing local emits `__as__`. Pick the form the asm shows. (P0180)
 - Static aggregate writes: `unsigned long* p = (unsigned long*)&lbl; p[3] = k;` matched where the
   struct-member form gave 81%. (P0180)
+- **`long` virtual override that never sets r3** (base declares `long`): write no `return` statement and
+  wrap with `#pragma warning off (10184)`; don't change the return type. (P0193)
+- **Repeated identical code blocks in each branch** (the original duplicates a block instead of sharing
+  it): a `#define` macro used in both branches reproduced it. (P0199)
+- classgen return types were fixed again (void after PopContext, vector via hidden pointer with word stores
+  at +8). If a generated type still disagrees with the asm (r3/f1 unused by callers), trust the asm.
+- **`goto` over an initialised local is a compile error**: declare the local without an initialiser at
+  the top (`vector v; ... v = ...` only if the asm shows `__as__`, otherwise put the initialised local
+  inside its own `{ }` block that the goto does not cross). Prefer that over restructuring into if-nests,
+  which changes the block layout. (P0205)
+- If a classgen member has the same name as a global API (`ACT_CurPlaySpeedSet_C`), call the global as
+  `::ACT_CurPlaySpeedSet_C(...)`. (P0205)
+- **`MTH_tt_Matrix44` returns**: returned through a hidden pointer like `vector` (classgen now detects
+  it). Declare `struct MTH_tt_Matrix44 { float m[16]; MTH_tt_Matrix44() {} MTH_tt_Matrix44(const
+  MTH_tt_Matrix44&); };` (out-of-line copy ctor) to get the `__ct__15MTH_tt_Matrix44FRC...` calls. (P0238)
+- An object/vector returned by a call and passed straight into another call: write it inline in the
+  argument list; a named local adds an extra copy. (P0243)
+- **Return slot passed straight to an engine call** (`mr r3, r31` = the hidden return pointer passed as
+  the FIRST argument of e.g. `IO_JoystickAccelGet_C` / `MTH_VecBlend_C`): the engine function returns the
+  struct BY VALUE. Declare it so (`MTH_tt_Vector3 IO_JoystickAccelGet_C(...)`, `vector MTH_VecBlend_C(...)`)
+  and write `return IO_JoystickAccelGet_C(...);` — a named local + copy will not match. (lead, from P0241)
+- `tools/asm2c.py <symbol>` drafts straight-line functions (field stores + calls) automatically.
+
+## StaticInit base-register fix: `#pragma opt_propagation off` (lead-verified, fixes the "base computed late" pattern)
+When the original computes the statics' base address ONCE before the first call and keeps it in r31
+(`lis r4, lbl@ha; ...; addi r31, r4, lbl@l; ... bl ...; stw r3, 0x8(r31)`), but ours computes it after
+the call or uses two registers (r30 + r31), wrap ONLY that function:
+```cpp
+#pragma push
+#pragma opt_propagation off
+void Cls::Xxx_StaticInit() {
+    unsigned long* p = lbl_1_bss_7E8;           // or (unsigned long*)&lbl
+    p[2] = LOA_pt_KeySearchRealAddress(0x4d317880, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0x113085cd, 0);
+}
+#pragma pop
+```
+A probe over all files fixed 17 previously non-matching StaticInit functions this way. Do NOT set it for
+the whole file (it breaks thousands of other functions).
+
+## Returning a vector filled by an engine call (NRVO, lead-verified)
+CodeWarrior applies NRVO when ONE named local is returned on every path: `vector r; ... IO_X(..., &r); return r;`
+passes the hidden return pointer (`mr r5, r30`) straight to the call. A `return r;` on one path and
+`return vector(...)` on another disables it (you get a copy). Keep a single `return r;` at the end.

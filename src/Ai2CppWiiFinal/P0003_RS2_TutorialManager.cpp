@@ -67,6 +67,8 @@ RS2_TutorialManager* RS2_TutorialManager::Create(SCR* scr) {
 }
 
 // NONMATCHING: 75% libs call / address computation scheduling differs; global access order not reproduced
+#pragma push
+#pragma opt_propagation off
 void RS2_TutorialManager::StaticInit() {
     RS2_TutorialTbl_* t = &lbl_1_bss_10;
     RS2_TutorialManager_libs::StaticInit();
@@ -75,5 +77,6 @@ void RS2_TutorialManager::StaticInit() {
     t->b = LOA_pt_KeySearchRealAddress((hi << 16) + 0x5cc2, 0);
     t->a = LOA_pt_KeySearchRealAddress(0x4d315097, 0);
 }
+#pragma pop
 
 void RS2_TutorialManager::Init(SCR* scr) {}

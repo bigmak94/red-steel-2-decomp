@@ -646,6 +646,8 @@ void RS2_Targetting_Manager_libs::StaticInit() {
 
 // NONMATCHING: 82.9% constant lis/addi scheduling differs
 // TargetMgr_UpdateFunctions_StaticInit__27RS2_Targetting_Manager_libsFv
+#pragma push
+#pragma opt_propagation off
 void RS2_Targetting_Manager_libs::TargetMgr_UpdateFunctions_StaticInit() {
     TgtMgrStatics580* st = &lbl_1_bss_580;
     st->k18 = 0x1d300e67;
@@ -656,6 +658,7 @@ void RS2_Targetting_Manager_libs::TargetMgr_UpdateFunctions_StaticInit() {
     st->k4 = 0x073001d0;
     st->k0 = 0x0e304b09;
 }
+#pragma pop
 
 // TargetMgr_LockFunctions_StaticInit__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TargetMgr_LockFunctions_StaticInit() {

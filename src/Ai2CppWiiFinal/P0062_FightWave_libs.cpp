@@ -226,6 +226,8 @@ void FightWave_libs::FightWave_GetEnemySpawnInfos(long g, long& type, long& tota
 }
 
 // NONMATCHING: 72.9% the table base pointer is materialised after the first call instead of before it, and the frame differs
+#pragma push
+#pragma opt_propagation off
 void FightWave_libs::FightWave_Base_StaticInit() {
     void** p = lbl_1_bss_2B8;
     p[3] = LOA_pt_KeySearchRealAddress(0x0b303a07, 0);
@@ -233,6 +235,7 @@ void FightWave_libs::FightWave_Base_StaticInit() {
     p[1] = LOA_pt_KeySearchRealAddress(0x1c30013c, 0);
     p[0] = LOA_pt_KeySearchRealAddress(0x1c30013e, 0);
 }
+#pragma pop
 
 long FightWave_libs::FightWave_Activate_CB(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);

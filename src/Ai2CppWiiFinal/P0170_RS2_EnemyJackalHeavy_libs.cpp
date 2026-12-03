@@ -1195,6 +1195,8 @@ void RS2_EnemyJackalHeavy_libs::Init(SCR* scr) {
 
 // NONMATCHING: 75% block of statics: base register set up after the first call (one label + offsets)
 // Statics block written through one base register (label lbl_1_bss_5F0, offsets 0x0..0x14).
+#pragma push
+#pragma opt_propagation off
 void RS2_EnemyJackalHeavy_libs::EnemyJackalHeavy_Behaviour_StaticInit() {
     JHStatics* p = &lbl_1_bss_5F0;
     p->k14 = LOA_pt_KeySearchRealAddress(0x0b303a07, 0);
@@ -1204,6 +1206,7 @@ void RS2_EnemyJackalHeavy_libs::EnemyJackalHeavy_Behaviour_StaticInit() {
     p->k4 = LOA_pt_KeySearchRealAddress(0x0b304ece, 0);
     p->k0 = 0x0830136f;
 }
+#pragma pop
 
 void* RS2_EnemyJackalHeavy_libs::EnemyJackalHeavy_Behaviour_Init(SCR* scr) {
     return 0;

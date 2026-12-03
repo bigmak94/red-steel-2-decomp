@@ -1,0 +1,4 @@
+P0195 RS2_Pawn_Player_libs: PawnPlr_CollideNPC, PawnPlr_CrossMove not attempted (3.5KB each)
+P0198 RS2_Pawn_Player_libs: PawnPlr_Play_StabAttack (1560B), PawnPlr_UpdateStabBlend (1104B) not attempted
+P0204 RS2_Pawn_Player_libs: PawnPlr_ParadeSlashStart, PawnPlr_FFShoot_SortTarget not attempted
+P0200 RS2_Pawn_Player_libs: PawnPlr_CB_ApplyTransformations (4044B) not attempted

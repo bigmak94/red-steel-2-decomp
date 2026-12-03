@@ -483,12 +483,15 @@ void RS2_PickUp_Weapon_libs::Init(SCR* scr) {
 }
 
 // NONMATCHING: 73% base address of lbl_1_bss_268 is hoisted before the first call in original
+#pragma push
+#pragma opt_propagation off
 void RS2_PickUp_Weapon_libs::PickUp_Weapon_Functions_StaticInit() {
     long* k = lbl_1_bss_268;
     k[2] = (long)LOA_pt_KeySearchRealAddress(0x083016f3, 0);
     k[1] = 0x0f3037b2;
     k[0] = (long)LOA_pt_KeySearchRealAddress(0x0e304b0e, 0);
 }
+#pragma pop
 
 long RS2_PickUp_Weapon_libs::PickUp_Weapon_Functions_Init(SCR* scr) {
     return 0;

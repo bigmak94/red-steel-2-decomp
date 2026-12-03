@@ -1318,68 +1318,6 @@ public:
 #pragma push
 #pragma warning off (10184)
 
-// Enemy_HasOneAnimEntry__24RS2_EnemyJackalTank_libsFv
-long RS2_EnemyJackalTank_libs::Enemy_HasOneAnimEntry() {
-    SCR2CPP_Context ctx(m_scr);
-    long e = Enemy_GetEntryType();
-    long r;
-    if (e == 0xc) goto G1;
-    if (e == 0xd) goto G0;
-    if (e == 0xe) goto G0b;
-    if (e == 0xf) goto G0c;
-    goto DEF;
-G1:
-    return 1;
-G0:
-    return 0;
-G0b:
-    return 0;
-G0c:
-    return 0;
-DEF:
-    r = RS2_EnemyJackalTrooper_libs::Enemy_HasOneAnimEntry();
-    return r;
-}
-
-#pragma pop
-
-struct ACT;
-long MTH_IntRand_C(long, long);
-float MTH_FloatRand_C(float, float);
-float TIME_Get_C();
-void ACT_CurPlaySpeedSet_C(ACT*, float);
-
-#pragma push
-#pragma warning off (10184)
-
-
-// Enemy_PlayAnimTalk__24RS2_EnemyJackalTank_libsFv
-long RS2_EnemyJackalTank_libs::Enemy_PlayAnimTalk() {
-    SCR2CPP_Context ctx(m_scr);
-    long r = MTH_IntRand_C(0, 9);
-    Enemy_PlayAnim(r + 0xa2, 0.0f);
-    ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-// Enemy_PlayAnimDestroyTruck__24RS2_EnemyJackalTank_libsFv
-long RS2_EnemyJackalTank_libs::Enemy_PlayAnimDestroyTruck() {
-    SCR2CPP_Context ctx(m_scr);
-    long r = MTH_IntRand_C(0, 3);
-    Enemy_PlayAnim(r + 0xab, 0.0f);
-    ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), MTH_FloatRand_C(0.75f, 1.25f));
-}
-
-// Enemy_PlayAnimIdle__24RS2_EnemyJackalTank_libsFv
-long RS2_EnemyJackalTank_libs::Enemy_PlayAnimIdle() {
-    SCR2CPP_Context ctx(m_scr);
-    Enemy_PlayAnim(0x36, 1.0f);
-}
-
-#pragma pop
-
-#pragma push
-#pragma warning off (10184)
-
 // Enemy_GetAnimEntry__24RS2_EnemyJackalTank_libsFl
 long RS2_EnemyJackalTank_libs::Enemy_GetAnimEntry(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -1450,6 +1388,68 @@ DEF:
         long r = RS2_EnemyJackalTrooper_libs::Enemy_GetAnimEntry(a);
         return r;
     }
+}
+
+#pragma pop
+
+#pragma push
+#pragma warning off (10184)
+
+// Enemy_HasOneAnimEntry__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_HasOneAnimEntry() {
+    SCR2CPP_Context ctx(m_scr);
+    long e = Enemy_GetEntryType();
+    long r;
+    if (e == 0xc) goto G1;
+    if (e == 0xd) goto G0;
+    if (e == 0xe) goto G0b;
+    if (e == 0xf) goto G0c;
+    goto DEF;
+G1:
+    return 1;
+G0:
+    return 0;
+G0b:
+    return 0;
+G0c:
+    return 0;
+DEF:
+    r = RS2_EnemyJackalTrooper_libs::Enemy_HasOneAnimEntry();
+    return r;
+}
+
+#pragma pop
+
+struct ACT;
+long MTH_IntRand_C(long, long);
+float MTH_FloatRand_C(float, float);
+float TIME_Get_C();
+void ACT_CurPlaySpeedSet_C(ACT*, float);
+
+#pragma push
+#pragma warning off (10184)
+
+
+// Enemy_PlayAnimTalk__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_PlayAnimTalk() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = MTH_IntRand_C(0, 9);
+    Enemy_PlayAnim(r + 0xa2, 0.0f);
+    ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+// Enemy_PlayAnimDestroyTruck__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_PlayAnimDestroyTruck() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = MTH_IntRand_C(0, 3);
+    Enemy_PlayAnim(r + 0xab, 0.0f);
+    ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), MTH_FloatRand_C(0.75f, 1.25f));
+}
+
+// Enemy_PlayAnimIdle__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_PlayAnimIdle() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_PlayAnim(0x36, 1.0f);
 }
 
 #pragma pop
@@ -1629,39 +1629,205 @@ END:
 #pragma push
 #pragma warning off (10184)
 
-// Enemy_IsAlwaysLookingAtTarget__24RS2_EnemyJackalTank_libsFv
-long RS2_EnemyJackalTank_libs::Enemy_IsAlwaysLookingAtTarget() {
+// Enemy_InitiliazeSettings__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
-    if (RS2_Enemy_libs::Enemy_IsAlwaysLookingAtTarget() == 1) return 1;
-    if (*(long*)((char*)m_vars + 0x20) == 8) return 1;
-    return 0;
-}
-
-
-// Enemy_ShouldBeLifted__24RS2_EnemyJackalTank_libsFv
-long RS2_EnemyJackalTank_libs::Enemy_ShouldBeLifted() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0x2d98) == 0) goto Z1;
-    if (*(long*)((char*)m_vars + 0x1f20) == 3) goto Z1;
-    if (*(long*)((char*)m_vars + 0x1f20) == 4) goto Z1;
-    if (!Enemy_IsLifted()) goto N;
-Z1:
-    return 0;
-N:
-    if (*(long*)((char*)m_initVars + 0xa0) == 5 && *(long*)((char*)m_vars + 0x59c) != 0) return 1;
-    return 0;
-}
-
-
-// Enemy_InformEnemyManagerToStartFighting__24RS2_EnemyJackalTank_libsFl
-long RS2_EnemyJackalTank_libs::Enemy_InformEnemyManagerToStartFighting(long a) {
-    SCR2CPP_Context ctx(m_scr);
-    RS2_Enemy_libs::Enemy_InformEnemyManagerToStartFighting(a);
+    RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeSettings();
+    *(long*)((char*)m_vars + 0x1c) = 8;
+    *(char**)((char*)m_initVars + 0x2d50) = "JKA";
+    *(long*)((char*)m_initVars + 0x2eb4) = 0;
+    *(long*)((char*)m_initVars + 0x2d58) = 0;
+    *(long*)((char*)m_initVars + 0x2d78) = 1;
+    *(long*)((char*)m_initVars + 0x2d68) = 0;
+    *(long*)((char*)m_initVars + 0x2d70) = 0;
+    *(long*)((char*)m_initVars + 0x2d98) = 1;
+    *(long*)((char*)m_initVars + 0x2dec) = 1;
+    *(long*)((char*)m_initVars + 0x2da0) = 1;
+    *(long*)((char*)m_initVars + 0x2d9c) = 1;
+    *(long*)((char*)m_vars + 0x928) = 0;
+    *(long*)((char*)m_initVars + 0x2db4) = 1;
+    *(long*)((char*)m_initVars + 0x2d8c) = 0;
+    *(long*)((char*)m_initVars + 0x2da4) = 0;
+    *(long*)((char*)m_initVars + 0x2dc4) = 1;
+    *(long*)((char*)m_initVars + 0x2d5c) = 0;
+    *(long*)((char*)m_initVars + 0x2d84) = 0;
+    *(long*)((char*)m_initVars + 0x2d7c) = 0;
+    *(long*)((char*)m_initVars + 0x2d80) = 1;
+    *(long*)((char*)m_initVars + 0x2eb8) = 1;
+    *(long*)((char*)m_initVars + 0x2db8) = 1;
+    *(long*)((char*)m_vars + 0x8e8) = 6;
+    *(float*)((char*)m_vars + 0x8f0) = 1.0f;
+    *(float*)((char*)m_vars + 0x8f4) = 3.0f;
+    *(float*)((char*)m_vars + 0x8f8) = 0.5f;
+    *(float*)((char*)m_vars + 0x8fc) = 10.0f;
+    *(float*)((char*)m_vars + 0x900) = 1.0f;
+    *(float*)((char*)m_vars + 0xa48) = 1.0f;
+    *(float*)((char*)m_vars + 0xa4c) = 5.0f;
+    *(float*)((char*)m_vars + 0xa50) = 1.0f;
+    *(float*)((char*)m_vars + 0xa54) = 7.0f;
+    *(float*)((char*)m_vars + 0xa58) = 3.0f;
+    *(float*)((char*)m_vars + 0xa60) = 10.0f;
+    *(float*)((char*)m_vars + 0xa64) = 3.0f;
+    *(float*)((char*)m_vars + 0xa28) = 1.0f;
+    *(float*)((char*)m_vars + 0x914) = 2.0f;
+    *(long*)((char*)m_vars + 0x90c) = 100;
+    *(float*)((char*)m_vars + 0x1710) = 3.0f;
+    *(float*)((char*)m_vars + 0xa68) = 7.0f;
+    *(float*)((char*)m_vars + 0xa6c) = 4.0f;
+    *(long*)((char*)m_initVars + 0x2e9c) = 1;
+    *(long*)((char*)m_initVars + 0x2ea0) = 1;
+    *(long*)((char*)m_vars + 0x92c) = 80;
+    *(float*)((char*)m_vars + 0x1a80) = 1.0f;
+    *(vector*)((char*)m_vars + 0x224) = vector(0.0f, 0.0f, 0.0f);
+    *(vector*)((char*)m_vars + 0x1e20) = vector(0.0f, 0.0f, 0.1f);
+    *(long*)((char*)m_vars + 0xa30) = 1;
 }
 
 #pragma pop
 
+struct sAttackDescriptor {
+    char pad[1];
+    sAttackDescriptor& operator=(const sAttackDescriptor& o);
+};
 
+#pragma push
+#pragma warning off (10184)
+
+// Enemy_InitiliazeAttackDescriptor__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_InitiliazeAttackDescriptor() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeAttackDescriptor();
+    char* src = (char*)m_initVars + 0x2fd0;
+    *(sAttackDescriptor*)(src + 0xa50) = *(sAttackDescriptor*)src;
+    *(long*)((char*)m_initVars + 0x3ac8) = 0x8b;
+    *(sAttackDescriptor*)((char*)m_initVars + 0x3afc) = *(sAttackDescriptor*)((char*)m_initVars + 0x30ac);
+    *(long*)((char*)m_initVars + 0x3ba4) = 0x8c;
+    *(sAttackDescriptor*)((char*)m_initVars + 0x3bd8) = *(sAttackDescriptor*)((char*)m_initVars + 0x3188);
+    *(long*)((char*)m_initVars + 0x3c80) = 0x8d;
+    *(sAttackDescriptor*)((char*)m_initVars + 0x3cb4) = *(sAttackDescriptor*)((char*)m_initVars + 0x3264);
+    *(long*)((char*)m_initVars + 0x3d5c) = 0x8e;
+    *(float*)((char*)m_initVars + 0x3df0) = 4.0f;
+    *(float*)((char*)m_initVars + 0x3df4) = 4.5f;
+    *(long*)((char*)m_initVars + 0x3dd0) = 2;
+    *(float*)((char*)m_initVars + 0x3e5c) = 45.0f;
+    *(float*)((char*)m_initVars + 0x3e60) = 45.0f;
+    *(long*)((char*)m_initVars + 0x3d90) = 0x5d;
+    *(float*)((char*)m_initVars + 0x3d9c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3d98) = 1;
+    *(long*)((char*)m_initVars + 0x3da0) = 0x5e;
+    *(float*)((char*)m_initVars + 0x3db0) = 0.25f;
+    *(float*)((char*)m_initVars + 0x3dbc) = 0.25f;
+    *(long*)((char*)m_initVars + 0x3dac) = 1;
+    *(long*)((char*)m_initVars + 0x3db4) = 0;
+    *(float*)((char*)m_initVars + 0x3db8) = 10.0f;
+    *(long*)((char*)m_initVars + 0x3dc4) = 0x5f;
+    *(float*)((char*)m_initVars + 0x3e14) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3e10) = 0;
+    *(long*)((char*)m_initVars + 0x3e18) = 1;
+    *(long*)((char*)m_initVars + 0x3e20) = 0x60;
+    *(long*)((char*)m_initVars + 0x3e24) = 0x8a;
+    *(float*)((char*)m_initVars + 0x3e34) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3e30) = 1;
+    *(long*)((char*)m_initVars + 0x3e38) = 0x8f;
+    *(float*)((char*)m_initVars + 0x3e44) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3e40) = 1;
+    *(sAttackDescriptor*)((char*)m_initVars + 0x36b0) = *(sAttackDescriptor*)((char*)m_initVars + 0x3340);
+    *(long*)((char*)m_initVars + 0x3758) = 0x90;
+}
+
+#pragma pop
+
+struct sComboElem {
+    long w[0x84];
+};
+struct sComboBlk {
+    char pad[0x5834];
+    sComboElem e;
+};
+
+#pragma push
+#pragma warning off (10184)
+
+// Enemy_InitiliazeComboDescriptor__24RS2_EnemyJackalTank_libsFv
+// NONMATCHING: 99.8% constant offset split (addi base vs displacement) in the element copies
+long RS2_EnemyJackalTank_libs::Enemy_InitiliazeComboDescriptor() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeComboDescriptor();
+    *(sComboElem*)((char*)m_initVars + 0x7b44) = *(sComboElem*)((char*)m_initVars + 0x5834);
+    *(long*)((char*)m_initVars + 0x7b44) = 0xc;
+    *(sComboElem*)((char*)m_initVars + 0x7d54) = *(sComboElem*)((char*)m_initVars + 0x5a44);
+    *(long*)((char*)m_initVars + 0x7d54) = 0xd;
+    *(sComboElem*)((char*)m_initVars + 0x7f64) = *(sComboElem*)((char*)m_initVars + 0x5c54);
+    *(long*)((char*)m_initVars + 0x7f64) = 0x10;
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2940); b->e = *(sComboElem*)((char*)m_initVars + 0x5e64); }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2940); b->e.w[0] = 0xc; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2940); b->e.w[11] = 0xf; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2b50); b->e = *(sComboElem*)((char*)m_initVars + 0x6074); }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2b50); b->e.w[0] = 0xd; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2b50); b->e.w[11] = 0xe; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2d60); b->e = *(sComboElem*)((char*)m_initVars + 0x6284); }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2d60); b->e.w[0] = 0xe; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2d60); b->e.w[11] = 0xf; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2f70); b->e = *(sComboElem*)((char*)m_initVars + 0x6494); }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2f70); b->e.w[0] = 0xf; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2f70); b->e.w[11] = 0xe; }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x3180); b->e = *(sComboElem*)((char*)m_initVars + 0x6ee4); }
+    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x3180); b->e.w[0] = 0x11; }
+}
+
+#pragma pop
+
+struct SKL;
+SKL* OBJ_MDFGet_C(OBJ* o, long a, long b);
+long SKL_ObjGetByChannel_C(SKL* s, long ch);
+
+#pragma push
+#pragma warning off (10184)
+
+// Enemy_InitializeArmour__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_InitializeArmour() {
+    SCR2CPP_Context ctx(m_scr);
+    SKL* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+    *(long*)((char*)m_vars + 0x61c) = 7;
+    *(long*)((char*)m_vars + 0x620) = 1;
+    *(long*)((char*)m_vars + 0x624) = 2;
+    *(long*)((char*)m_vars + 0x614) = 4;
+    *(long*)((char*)m_vars + 0x618) = 4;
+    *(long*)((char*)m_vars + 0x70c) = 2;
+    *(long*)((char*)m_vars + 0x718) = 0x30006;
+    *(float*)((char*)m_vars + 0x71c) = 1.0f;
+    *(long*)((char*)m_vars + 0x720) = 0x1b;
+    *(long*)((char*)m_vars + 0x724) = 0x2a;
+    *(long*)((char*)m_vars + 0x72c) = SKL_ObjGetByChannel_C(mdf, 0xf);
+    *(long*)((char*)m_vars + 0x734) = 1;
+    *(long*)((char*)m_vars + 0x728) = 0;
+    *(long*)((char*)m_vars + 0x738) = 1;
+    *(long*)((char*)m_vars + 0x744) = 0x30006;
+    *(float*)((char*)m_vars + 0x748) = 1.0f;
+    *(long*)((char*)m_vars + 0x74c) = 0x1d;
+    *(long*)((char*)m_vars + 0x750) = -1;
+    *(long*)((char*)m_vars + 0x758) = SKL_ObjGetByChannel_C(mdf, 0x1d);
+    *(long*)((char*)m_vars + 0x760) = 1;
+    *(long*)((char*)m_vars + 0x754) = 0;
+    *(long*)((char*)m_vars + 0x764) = 4;
+    *(long*)((char*)m_vars + 0x770) = 0x30006;
+    *(float*)((char*)m_vars + 0x774) = 1.0f;
+    *(long*)((char*)m_vars + 0x778) = 2;
+    *(long*)((char*)m_vars + 0x77c) = -1;
+    *(long*)((char*)m_vars + 0x784) = SKL_ObjGetByChannel_C(mdf, 0xe);
+    *(long*)((char*)m_vars + 0x78c) = 1;
+    *(long*)((char*)m_vars + 0x780) = 0;
+    *(long*)((char*)m_vars + 0x790) = 2;
+    *(long*)((char*)m_vars + 0x79c) = 0x30006;
+    *(float*)((char*)m_vars + 0x7a0) = 1.0f;
+    *(long*)((char*)m_vars + 0x7a4) = 0xf;
+    *(long*)((char*)m_vars + 0x7a8) = -1;
+    *(long*)((char*)m_vars + 0x7b0) = SKL_ObjGetByChannel_C(mdf, 0xd);
+    *(long*)((char*)m_vars + 0x7b8) = 1;
+    *(long*)((char*)m_vars + 0x7ac) = 0;
+}
+
+#pragma pop
 
 long SCR_ObjMe_C();
 void* SCR_go_GetUniverseInit();
@@ -1719,5 +1885,86 @@ long RS2_EnemyJackalTank_libs::Enemy_ChooseAttack() {
         *(float*)((char*)m_vars + 0x980) = 0.0f;
     }
 }
+
+#pragma pop
+
+#pragma push
+#pragma warning off (10184)
+
+// Enemy_IsAlwaysLookingAtTarget__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_IsAlwaysLookingAtTarget() {
+    SCR2CPP_Context ctx(m_scr);
+    if (RS2_Enemy_libs::Enemy_IsAlwaysLookingAtTarget() == 1) return 1;
+    if (*(long*)((char*)m_vars + 0x20) == 8) return 1;
+    return 0;
+}
+
+
+// Enemy_ShouldBeLifted__24RS2_EnemyJackalTank_libsFv
+long RS2_EnemyJackalTank_libs::Enemy_ShouldBeLifted() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0x2d98) == 0) goto Z1;
+    if (*(long*)((char*)m_vars + 0x1f20) == 3) goto Z1;
+    if (*(long*)((char*)m_vars + 0x1f20) == 4) goto Z1;
+    if (!Enemy_IsLifted()) goto N;
+Z1:
+    return 0;
+N:
+    if (*(long*)((char*)m_initVars + 0xa0) == 5 && *(long*)((char*)m_vars + 0x59c) != 0) return 1;
+    return 0;
+}
+
+
+// Enemy_InformEnemyManagerToStartFighting__24RS2_EnemyJackalTank_libsFl
+long RS2_EnemyJackalTank_libs::Enemy_InformEnemyManagerToStartFighting(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_InformEnemyManagerToStartFighting(a);
+}
+
+#pragma pop
+
+
+
+#pragma push
+#pragma warning off (10184)
+
+// __ct__24RS2_EnemyJackalTank_libsFP3SCR
+RS2_EnemyJackalTank_libs::RS2_EnemyJackalTank_libs(SCR* scr) : RS2_EnemyJackalTrooper(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    Init(scr);
+}
+// __dt__24RS2_EnemyJackalTank_libsFv
+RS2_EnemyJackalTank_libs::~RS2_EnemyJackalTank_libs() {}
+// StaticInit__24RS2_EnemyJackalTank_libsFv
+void RS2_EnemyJackalTank_libs::StaticInit() {
+    EnemyJackalTank_Actions_StaticInit();
+    EnemyJackalTank_Base_StaticInit();
+    EnemyJackalTank_Behavior_StaticInit();
+}
+// Init__24RS2_EnemyJackalTank_libsFP3SCR
+void RS2_EnemyJackalTank_libs::Init(SCR* scr) {
+    m_actionsInit = EnemyJackalTank_Actions_Init(scr);
+    m_baseInit = EnemyJackalTank_Base_Init(scr);
+    m_behaviorInit = EnemyJackalTank_Behavior_Init(scr);
+}
+
+
+// EnemyJackalTank_Actions_StaticInit__24RS2_EnemyJackalTank_libsFv
+void RS2_EnemyJackalTank_libs::EnemyJackalTank_Actions_StaticInit() {}
+// EnemyJackalTank_Actions_Init__24RS2_EnemyJackalTank_libsFP3SCR
+long RS2_EnemyJackalTank_libs::EnemyJackalTank_Actions_Init(SCR* scr) { return 0; }
+// EnemyJackalTank_Base_StaticInit__24RS2_EnemyJackalTank_libsFv
+void RS2_EnemyJackalTank_libs::EnemyJackalTank_Base_StaticInit() {}
+// EnemyJackalTank_Base_Init__24RS2_EnemyJackalTank_libsFP3SCR
+long RS2_EnemyJackalTank_libs::EnemyJackalTank_Base_Init(SCR* scr) { return 0; }
+// EnemyJackalTank_Behavior_StaticInit__24RS2_EnemyJackalTank_libsFv
+void RS2_EnemyJackalTank_libs::EnemyJackalTank_Behavior_StaticInit() {}
+// EnemyJackalTank_Behavior_Init__24RS2_EnemyJackalTank_libsFP3SCR
+long RS2_EnemyJackalTank_libs::EnemyJackalTank_Behavior_Init(SCR* scr) { return 0; }
+
 
 #pragma pop

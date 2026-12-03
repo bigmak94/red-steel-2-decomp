@@ -264,6 +264,8 @@ RS2_Shockwave* RS2_Shockwave::Create(SCR* scr) { return new RS2_Shockwave(scr); 
 
 // NONMATCHING: 72% the lbl_1_bss_370 base is recomputed instead of kept in r30 across the base StaticInit call
 // StaticInit__13RS2_ShockwaveFv
+#pragma push
+#pragma opt_propagation off
 void RS2_Shockwave::StaticInit() {
     unsigned long* p = lbl_1_bss_370;
     RS2_Shockwave_libs::StaticInit();
@@ -274,6 +276,7 @@ void RS2_Shockwave::StaticInit() {
     p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1a301411, 0);
     p[0] = 0x0830136f;
 }
+#pragma pop
 
 // Init__13RS2_ShockwaveFP3SCR
 void RS2_Shockwave::Init(SCR* scr) {}

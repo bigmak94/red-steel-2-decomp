@@ -768,6 +768,8 @@ long RS2_BashDoor_libs::BashDoor_GetDirection(long useCtx) {
 }
 
 // NONMATCHING: 75% global base address and constant scheduling differ
+#pragma push
+#pragma opt_propagation off
 void RS2_BashDoor_libs::BashDoor_Base_StaticInit() {
     long* g = lbl_1_bss_340;
     long a2 = (long)LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
@@ -776,6 +778,7 @@ void RS2_BashDoor_libs::BashDoor_Base_StaticInit() {
     g[1] = base + 0x136;
     g[0] = (long)LOA_pt_KeySearchRealAddress(base + 0x14e, 0);
 }
+#pragma pop
 
 long RS2_BashDoor_libs::BashDoor_Base_Init(SCR*) {
     return 0;

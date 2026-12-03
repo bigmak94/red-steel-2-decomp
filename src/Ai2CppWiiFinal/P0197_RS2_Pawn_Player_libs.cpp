@@ -388,7 +388,7 @@ public:
     long PawnPlr_DisableSheathingNeeded();
     long PawnPlr_DisplayDoorKey(long);
     long PawnPlr_DisplayGun(long);
-    long PawnPlr_DisplayPowerChargeFX(long, long);
+    void PawnPlr_DisplayPowerChargeFX(long, long);
     long PawnPlr_DisplaySword(long);
     long PawnPlr_DodgeMove();
     long PawnPlr_DoorDeviceMove();
@@ -799,19 +799,19 @@ public:
     long PawnPlr_SetZoneDamage(float);
     long PawnPlr_SetupUniversWeaponMask();
     long PawnPlr_SetupWeaponMsk(ViD_tt_Stock_&);
-    long PawnPlr_Sfx_ComboCharge_SetDisplay(long, long);
+    void PawnPlr_Sfx_ComboCharge_SetDisplay(long, long);
     void PawnPlr_Sfx_ComboCharge_SetScale(float);
     void PawnPlr_Sfx_ComboFilter_SetDisplay(long);
-    long PawnPlr_Sfx_CounteredBigHit();
-    long PawnPlr_Sfx_CounteredBigPlusHit();
+    void PawnPlr_Sfx_CounteredBigHit();
+    void PawnPlr_Sfx_CounteredBigPlusHit();
     void PawnPlr_Sfx_CounteredHit();
     void PawnPlr_Sfx_Filter(long, long);
     void PawnPlr_Sfx_FinishKill(long, long);
     void PawnPlr_Sfx_GrabHit();
-    long PawnPlr_Sfx_HitGround();
+    void PawnPlr_Sfx_HitGround();
     void PawnPlr_Sfx_Hit();
     void PawnPlr_Sfx_KatanaParryBroken();
-    long PawnPlr_Sfx_KatanaParry();
+    void PawnPlr_Sfx_KatanaParry();
     void PawnPlr_Sfx_Lifted(long);
     void PawnPlr_Sfx_Parry();
     void PawnPlr_Sfx_SlashScreen();
@@ -870,12 +870,12 @@ public:
     long PawnPlr_Teleport(ViD_tt_Stock_&);
     long PawnPlr_TickZoneDamage();
     void PawnPlr_TrailGeneratorSetActivity(long);
-    long PawnPlr_TrailGeneratorUpdate();
-    long PawnPlr_TrailInitActivity();
+    void PawnPlr_TrailGeneratorUpdate();
+    void PawnPlr_TrailInitActivity();
     long PawnPlr_TrailInitialize();
-    long PawnPlr_TrailSetActivity(long, float, long);
-    long PawnPlr_TrailStabSetActivity(long, float);
-    long PawnPlr_TrailUpdate();
+    void PawnPlr_TrailSetActivity(long, float, long);
+    void PawnPlr_TrailStabSetActivity(long, float);
+    void PawnPlr_TrailUpdate();
     long PawnPlr_TrainMoveCompute(vector);
     long PawnPlr_TrainRumble(float);
     long PawnPlr_TreatGrabHit(long, long);
@@ -887,7 +887,7 @@ public:
     long PawnPlr_UpdateHUDAfterShoot(MDF*);
     long PawnPlr_UpdateHealth();
     vector PawnPlr_UpdateJump();
-    long PawnPlr_UpdateKatanaVisualUpgrade();
+    void PawnPlr_UpdateKatanaVisualUpgrade();
     long PawnPlr_UpdateMoveDuringImpact(long);
     long PawnPlr_UpdateReloading();
     long PawnPlr_UpdateRollingMoney();
@@ -1002,6 +1002,7 @@ void OBJ_ControlRenderSet_C(OBJ* obj, long v);
 void OBJ_ScaleSet_C(OBJ* obj, float x, float y, float z);
 void MTH_VecLocalToGlobal_C(OBJ* obj, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
 float MTH_FloatMax_C(float a, float b);
+float MTH_FloatRand_C(float a, float b);
 struct TRG;
 void TRG_Skid_ClearAllPos_C(TRG* trg);
 void TRG_Skid_StartStop_C(TRG* trg, long v);
@@ -1016,6 +1017,10 @@ public:
     long SfxManager_Fx_Fire_AtPosition(object, long, object, vector, vector, vector);
     long SfxManager_Filter_SetAlpha(long, long);
     long SfxManager_Filter_SetThreshold(long, long);
+    long SfxManager_Fx_SetId_SetActivity(object, long, long);
+    long SfxManager_Fx_SetId_StopThenFree(object, long);
+    long SfxManager_Fx_SetId_Play(object, long);
+    long SfxManager_Fx_SetId_Free(object, long);
 };
 
 #define PIV_L(off) (*(long*)((char*)m_initVars + (off)))
@@ -1039,6 +1044,35 @@ struct MDF;
 OBJ* MDF_OwnerGet_C(MDF* mdf);
 void OBJ_RotationGetM44_C(OBJ* obj, MTH_tt_Matrix44* m);
 void OBJ_RotationSetM44_C(OBJ* obj, MTH_tt_Matrix44* m);
+struct MDF;
+void CAM_View3Dto2D_C(long, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void CAM_View2Dto3D_C(long, MTH_tt_Vector3*, MTH_tt_Vector3*);
+long MTH_VecNullToler_C(MTH_tt_Vector3*, float);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3*);
+void MTH_VecRotate_C(MTH_tt_Vector3*, float, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MTH_VecNormalize_C(MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MDF_Setf_C(MDF*, long, long, float);
+void MDF_Setv_C(MDF*, long, long, MTH_tt_Vector3*);
+void MDF_Seti_C(MDF*, long, long, long);
+void TRG_Skid_Update_C(TRG*);
+long TIME_Elapsed_C(float, float);
+float TIME_GetDT_C();
+long MTH_FloatNullEpsilon_C(float);
+long MTH_IntMax_C(long, long);
+float MTH_FloatAbs_C(float);
+void OBJ_HieResetFather_C(OBJ* obj);
+void OBJ_RotateAroundLocalAxis_C(OBJ* obj, MTH_tt_Vector3* axis, float angle);
+float MTH_FloatBlend_C(float, float, float);
+float MTH_FloatLimit_C(float, float, float);
+float MTH_VecDotProduct_C(MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MTH_VecCrossProduct_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+float MTH_FloatSin_C(float);
+class RS2_InventoryManager_libs {
+public:
+    long InventoryManager_GetKatanaUpgradeLvl();
+};
+void MATANIM_SUBTEX_SetInt_C(long, long, long, long, long);
+void MATANIM_SUBTEX_SetFloat2_C(long, long, long, long, float, float);
 
 
 // PawnPlr_SlowMotion_SetAffectedMode__20RS2_Pawn_Player_libsFl
@@ -1104,6 +1138,383 @@ void RS2_Pawn_Player_libs::PawnPlr_StopPowerSlashChargedFX() {
     SCR2CPP_Context ctx(m_scr);
 }
 
+// PawnPlr_Sfx_KatanaParry__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 94.5% object copy from m_initVars+0x7fc is scheduled earlier than the original; stack slots differ
+void RS2_Pawn_Player_libs::PawnPlr_Sfx_KatanaParry() {
+    SCR2CPP_Context ctx(m_scr);
+    vector v78 = vector(0.0f, 0.0f, 1.0f);
+    long color = COLOR_SetRGBA_C(0x80, 0x80, 0xff, 0xff);
+    float alpha = 0.9f;
+    if (PIV_L(0xa0) == 2) {
+        alpha = 0.6f;
+        v78 *= MTH_FloatRand_C(0.15f, 0.6f);
+    } else {
+        v78 *= MTH_FloatRand_C(0.2f, 0.3f);
+    }
+    if (PIV_L(0xbc) != 0) {
+        color = COLOR_SetRGBA_C(0xff, 0x80, 0x80, 0xff);
+        alpha += 0.2f;
+    }
+    object o1 = *(object*)&PIV_L(0x7fc);
+    object o0;
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x20003, o0, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), v78, 1, 1.0f, alpha, color);
+}
+
+// PawnPlr_Sfx_CounteredBigHit__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 99.5% stack slot order of vector locals a/b/c/d; register allocation
+void RS2_Pawn_Player_libs::PawnPlr_Sfx_CounteredBigHit() {
+    SCR2CPP_Context ctx(m_scr);
+    vector a = vector(0.0f, 1.5f, 1.5f);
+    vector b;
+    MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b);
+    vector c;
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&c);
+    vector d = c + b;
+    object z1;
+    object z2;
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40005, z1, -1, z2, d, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    object z3;
+    object z4;
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40011, z3, -1, z4, d, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+}
+
+// PawnPlr_Sfx_CounteredBigPlusHit__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 99.6% stack slot order of vector locals; register allocation
+void RS2_Pawn_Player_libs::PawnPlr_Sfx_CounteredBigPlusHit() {
+    SCR2CPP_Context ctx(m_scr);
+    vector a = vector(0.0f, 1.5f, 1.5f);
+    vector b;
+    MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b);
+    vector c;
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&c);
+    vector d = c + b;
+    object z1;
+    object z2;
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40005, z1, -1, z2, d, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    object z3;
+    object z4;
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40011, z3, -1, z4, d, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    object z5;
+    object z6;
+    PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40012, z5, -1, z6, d, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+}
+
+// PawnPlr_TrailGeneratorUpdate__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 99.0% stack slot order of vector locals; register allocation
+void RS2_Pawn_Player_libs::PawnPlr_TrailGeneratorUpdate() {
+    SCR2CPP_Context ctx(m_scr);
+    vector v1 = vector(0.0f, 0.0f, 1.0f);
+    vector v5;
+    vector v7;
+    vector v2;
+    MTH_VecLocalToGlobal_C((OBJ*)PIV_P(0x7fc), (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&v2);
+    v1 = v2;
+    vector v3;
+    OBJ_PosGet_C((OBJ*)PIV_P(0x7fc), (MTH_tt_Vector3*)&v3);
+    v1 += v3;
+    OBJ_PosSet_C((OBJ*)PIV_P(0x838), (MTH_tt_Vector3*)&v1);
+    vector v4;
+    CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&v4);
+    v5 = v4;
+    v5.z = 1.0f;
+    vector v6;
+    CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0x594), (MTH_tt_Vector3*)&v6);
+    v7 = v6;
+    v7.z = 1.0f;
+    vector v8;
+    CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v7, (MTH_tt_Vector3*)&v8);
+    vector v9;
+    CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v5, (MTH_tt_Vector3*)&v9);
+    vector v10 = vector(v9.x - v8.x, v9.y - v8.y, v9.z - v8.z);
+    if (!MTH_VecNullToler_C((MTH_tt_Vector3*)&v10, 0.05f)) {
+        vector v11;
+        OBJ_SightGet_C((OBJ*)PIV_P(0x5ac), (MTH_tt_Vector3*)&v11);
+        vector v12;
+        MTH_VecRotate_C((MTH_tt_Vector3*)&v10, 3.1415927f, (MTH_tt_Vector3*)&v11, (MTH_tt_Vector3*)&v12);
+        v10 = v12;
+        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v10) != 0) {
+            v10 = vector(0.0f, 0.0f, 1.0f);
+        } else {
+            vector v14;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&v10, (MTH_tt_Vector3*)&v14);
+            v10 = v14;
+        }
+    }
+    MDF_Setf_C((MDF*)PIV_P(0x570), 0x14, 0, PIV_F(0x584));
+    MDF_Setv_C((MDF*)PIV_P(0x570), 0x14, 0, (MTH_tt_Vector3*)&v1);
+    MDF_Seti_C((MDF*)PIV_P(0x570), 0x17, 0, 0);
+    MDF_Setv_C((MDF*)PIV_P(0x570), 0x16, 0, (MTH_tt_Vector3*)&v10);
+    TRG_Skid_Update_C((TRG*)PIV_P(0x570));
+    PIV_V(0x594) = v1;
+    if (PIV_L(0x590) != PIV_L(0x58c)) {
+        PIV_L(0x590) = PIV_L(0x58c);
+    }
+}
+
+// PawnPlr_TrailUpdate__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 89.8% int-to-float magic conversion of the constant 0xff is folded by the compiler; stack offsets differ
+void RS2_Pawn_Player_libs::PawnPlr_TrailUpdate() {
+    SCR2CPP_Context ctx(m_scr);
+    if (TIME_Elapsed_C(PIV_F(0x580), PIV_F(0x57c))) {
+        if (PIV_L(0x740) == 0) goto L_D;
+    }
+    if (MTH_FloatNullEpsilon_C(PIV_F(0x57c)) == 0) goto L_F;
+L_D:
+    if (PIV_L(0x578) != 0) {
+        PawnPlr_TrailSetActivity(0, 0.0f, 0);
+    } else if (PIV_L(0x56c) != 0) {
+        PawnPlr_TrailStabSetActivity(0, 0.0f);
+    }
+    goto END;
+L_F:
+    if (PIV_L(0x578) == 0) goto L_G;
+    {
+        float t = (TIME_Get_C() - PIV_F(0x580)) / PIV_F(0x57c);
+        long k = 0xff;
+        float fk = (float)k;
+        long n = MTH_IntMax_C(0, (long)(fk - t * fk));
+        t = PIV_F(0x584) * (1.0f - t);
+        MATANIM_SetInt_C(PIV_L(0x588), 0, 2, n);
+        OBJ* o = (OBJ*)PIV_P(0x564);
+        OBJ_ScaleSet_C(o, 0.8f - 0.1f * MTH_FloatAbs_C(PIV_F(0x78)), t, 1.0f);
+        if (PIV_L(0x3c) == 2) {
+            float dt = TIME_GetDT_C();
+            float r = (4.7959f * dt) / 0.27f;
+            vector v8 = vector(0.0f, 1.0f, 0.0f);
+            OBJ_RotateAroundLocalAxis_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v8, r);
+        }
+    }
+    goto END;
+L_G:
+    if (PIV_L(0x56c) == 0) goto END;
+    {
+        float t = (TIME_Get_C() - PIV_F(0x580)) / PIV_F(0x57c);
+        long k = 0xff;
+        float fk = (float)k;
+        long n = MTH_IntMax_C(0, (long)(fk - t * fk));
+        float s = PIV_F(0x584) * (1.0f - t);
+        MATANIM_SetInt_C(PIV_L(0x588), 0, 2, n);
+        OBJ* o = (OBJ*)PIV_P(0x568);
+        OBJ_ScaleSet_C(o, 0.8f - 0.1f * MTH_FloatAbs_C(PIV_F(0x78)), s, 1.0f);
+        if (t > 0.5f) {
+            OBJ_HieResetFather_C((OBJ*)PIV_P(0x568));
+        }
+    }
+END:
+    ;
+}
+
+// PawnPlr_TrailInitActivity__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 99.0% switch/stack-slot and register allocation differences in vector temporaries
+void RS2_Pawn_Player_libs::PawnPlr_TrailInitActivity() {
+    SCR2CPP_Context ctx(m_scr);
+    vector v98;
+    OBJ_HorizonGet_C((OBJ*)PIV_P(0x5ac), (MTH_tt_Vector3*)&v98);
+    float f29 = MTH_VecDotProduct_C(PIV_VP(0x70), (MTH_tt_Vector3*)&v98) / 7.0f;
+    float f30 = MTH_FloatSin_C(f29);
+    PIV_F(0x580) = TIME_Get_C();
+    vector v80 = vector(0.5f, 0.55f, 0.65f);
+    vector v8c;
+    CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v80, (MTH_tt_Vector3*)&v8c);
+    OBJ_PosSet_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v8c);
+    vector v50;
+    OBJ_SightGet_C((OBJ*)PIV_P(0x5ac), (MTH_tt_Vector3*)&v50);
+    vector v5c = -v50;
+    vector v68;
+    MTH_VecCrossProduct_C(PIV_VP(0x70), (MTH_tt_Vector3*)&v5c, (MTH_tt_Vector3*)&v68);
+    vector v74;
+    OBJ_SightGet_C((OBJ*)PIV_P(0x5ac), (MTH_tt_Vector3*)&v74);
+    OBJ_BankingSet_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v74, (MTH_tt_Vector3*)&v68);
+    vector v44 = vector(1.0f, 0.0f, 0.0f);
+    OBJ_RotateAroundLocalAxis_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v44, f29);
+    vector v14;
+    OBJ_SightGet_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v14);
+    vector v20 = vector(v14.x * f30, v14.y * f30, v14.z * f30);
+    vector v2c;
+    OBJ_PosGet_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v2c);
+    vector v38 = v2c + v20;
+    OBJ_PosSet_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v38);
+    f29 = PIV_F(0x58);
+    f29 += MTH_FloatRand_C(-0.2f, 0.2f);
+    f29 = MTH_FloatLimit_C(f29, 0.0f, 1.0f);
+    switch (PIV_L(0x3c)) {
+    case 2: {
+        vector v8 = vector(0.0f, 1.0f, 0.0f);
+        OBJ_RotateAroundLocalAxis_C((OBJ*)PIV_P(0x564), (MTH_tt_Vector3*)&v8, -3.1415927f);
+        float r = MTH_FloatBlend_C(196.0f, 64.0f, f29);
+        float g = MTH_FloatBlend_C(255.0f, 255.0f, f29);
+        float b = MTH_FloatBlend_C(255.0f, 255.0f, f29);
+        PIV_L(0x58c) = COLOR_SetRGBA_C((long)r, (long)g, (long)b, 0xff);
+        PIV_F(0x584) = 1.3f;
+    } break;
+    case 4: {
+        float g = MTH_FloatBlend_C(255.0f, 255.0f, f29);
+        float r = MTH_FloatBlend_C(96.0f, 32.0f, f29);
+        float b = MTH_FloatBlend_C(32.0f, 16.0f, f29);
+        PIV_L(0x58c) = COLOR_SetRGBA_C((long)g, (long)r, (long)b, 0xff);
+        PIV_F(0x584) = 0.6f * f29 + 1.6f;
+    } break;
+    case 1: {
+        PIV_L(0x58c) = COLOR_SetRGBA_C(0x40, 0x40, 0x40, 0x8);
+        PIV_F(0x584) = 1.2f;
+    } break;
+    default: {
+        PIV_L(0x58c) = COLOR_SetRGBA_C(0x40, 0x40, 0x8, 0xff);
+        PIV_F(0x584) = 1.6f;
+    } }
+    if (PIV_L(0x4c) > -1) {
+        PIV_L(0x58c) = COLOR_SetRGBA_C(0xff, 0xf, 0x7, 0xff);
+        PIV_F(0x584) = 1.0f;
+    }
+    MATANIM_SetInt_C(PIV_L(0x588), 0, 1, PIV_L(0x58c));
+}
+
+// PawnPlr_DisplayPowerChargeFX__20RS2_Pawn_Player_libsFll
+// NONMATCHING: 98.0% original reuses one load of m_initVars+0x7fc for the check and the object copy
+void RS2_Pawn_Player_libs::PawnPlr_DisplayPowerChargeFX(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    if (lbl_1_bss_6D8 != 0) {
+        OBJ_ControlRenderSet_C((OBJ*)lbl_1_bss_6D8, a);
+    }
+    if (b != 0) goto L_B1;
+    if (PIV_L(0x5a4) != -1) {
+        PSFXMGR()->SfxManager_Fx_SetId_StopThenFree(ObjMe(), PIV_L(0x5a4));
+        PIV_L(0x5a4) = -1;
+    }
+    if (PIV_L(0x5a0) != -1) goto L_D80;
+    if (a == 0) goto L_D80;
+    if (PIV_L(0x7fc) == 0) goto L_D80;
+    {
+        object o1 = *(object*)&PIV_L(0x7fc);
+        object o2;
+        PIV_L(0x5a0) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40008, o2, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+    }
+    goto END;
+L_D80:
+    if (PIV_L(0x5a0) == -1) goto END;
+    if (a == 0) goto L_DBC;
+    PSFXMGR()->SfxManager_Fx_SetId_Play(ObjMe(), PIV_L(0x5a0));
+    goto END;
+L_DBC:
+    PSFXMGR()->SfxManager_Fx_SetId_Free(ObjMe(), PIV_L(0x5a0));
+    PIV_L(0x5a0) = -1;
+    goto END;
+L_B1:
+    if (a != 0) goto L_E40;
+    if (PIV_L(0x5a0) == -1) goto L_E40;
+    PSFXMGR()->SfxManager_Fx_SetId_Free(ObjMe(), PIV_L(0x5a0));
+    PIV_L(0x5a0) = -1;
+L_E40:
+    if (PIV_L(0x5a4) != -1) goto L_F98;
+    if (a == 0) goto L_F98;
+    if (PIV_L(0x7fc) == 0) goto L_F98;
+    {
+        object o1 = *(object*)&PIV_L(0x7fc);
+        object o2;
+        PIV_L(0x5a4) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40007, o2, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+    }
+    goto END;
+L_F98:
+    if (PIV_L(0x5a4) == -1) goto END;
+    if (a == 0) goto L_FD4;
+    PSFXMGR()->SfxManager_Fx_SetId_Play(ObjMe(), PIV_L(0x5a4));
+    goto END;
+L_FD4:
+    PSFXMGR()->SfxManager_Fx_SetId_Free(ObjMe(), PIV_L(0x5a4));
+    PIV_L(0x5a4) = -1;
+END:
+    ;
+}
+
+// PawnPlr_UpdateKatanaVisualUpgrade__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 99.7% branch layout of the early-out check
+void RS2_Pawn_Player_libs::PawnPlr_UpdateKatanaVisualUpgrade() {
+    SCR2CPP_Context ctx(m_scr);
+    if (PIV_L(0x828) != -1) return;
+    {
+        long lvl = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetKatanaUpgradeLvl();
+        switch (lvl) {
+    case 0:
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 0, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 1, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 2, 0);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 1, -0x116);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 9, -0.5f, 0.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 16, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 17, 0);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 6, 1.0f, 1.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 7, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 8, 1);
+        break;
+    case 1:
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 0, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 1, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 2, 0);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 1, (long)0xff00ffd8);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 9, -0.2f, 0.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 16, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 17, 0);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 6, 4.0f, 4.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 7, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 8, 1);
+        break;
+    case 2:
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 0, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 1, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 2, 0);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 1, (long)0xff0022ff);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 9, -0.2f, 0.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 16, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 17, 0);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 6, 4.0f, 4.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 7, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 8, 1);
+        break;
+    case 3:
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 0, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 1, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 2, (long)0xff);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 1, -0x4eb4);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 1, -0x1e5b);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 9, -0.2f, 0.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 16, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 17, 0);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 6, 4.0f, 4.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 7, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 8, 1);
+        break;
+    case 4:
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 0, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 1, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 2, (long)0xff);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 1, (long)0xff0000bf);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 1, (long)0xff00e1ff);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 9, -0.3f, -0.2f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 16, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 17, 0);
+        MATANIM_SUBTEX_SetFloat2_C(PIV_L(0x828), 0, 3, 6, 2.0f, 2.0f);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 7, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 8, 1);
+        break;
+        default:
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 0, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 1, 26, 1);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 2, 26, 0);
+        MATANIM_SUBTEX_SetInt_C(PIV_L(0x828), 0, 3, 26, 0);
+        }
+    }
+}
+
 
 // PawnPlr_Sfx_Parry__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_Parry() {
@@ -1139,6 +1550,7 @@ void RS2_Pawn_Player_libs::PawnPlr_StopDashFX() {
 }
 
 // PawnPlr_TrailGeneratorSetActivity__20RS2_Pawn_Player_libsFl
+// NONMATCHING: 99.9% stack slots of vector locals
 void RS2_Pawn_Player_libs::PawnPlr_TrailGeneratorSetActivity(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (PIV_L(0x570) != 0) {
@@ -1162,6 +1574,7 @@ void RS2_Pawn_Player_libs::PawnPlr_TrailGeneratorSetActivity(long a) {
 
 
 // PawnPlr_AddDashFX__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 98.9% register allocation
 void RS2_Pawn_Player_libs::PawnPlr_AddDashFX() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* dash = (OBJ*)lbl_1_bss_6D4;
@@ -1196,6 +1609,7 @@ void RS2_Pawn_Player_libs::PawnPlr_AddPowerChargeFX() {
 }
 
 // PawnPlr_Sfx_KatanaParryBroken__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 73.2% vector temp stack layout
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_KatanaParryBroken() {
     SCR2CPP_Context ctx(m_scr);
     vector v4c(0.0f, 1.5f, 1.5f);
@@ -1213,6 +1627,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_KatanaParryBroken() {
 }
 
 // PawnPlr_Sfx_CounteredHit__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 65.6% vector temp stack layout
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_CounteredHit() {
     SCR2CPP_Context ctx(m_scr);
     vector v78(0.0f, 1.5f, 1.5f);
@@ -1231,6 +1646,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_CounteredHit() {
 
 
 // PawnPlr_Sfx_Filter__20RS2_Pawn_Player_libsFll
+// NONMATCHING: 99.6% float constant ordering
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_Filter(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (b != 0) {
@@ -1276,6 +1692,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_Filter(long a, long b) {
 
 
 // PawnPlr_Sfx_SlashScreen__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 77.6% stack slot order and register allocation
 void RS2_Pawn_Player_libs::PawnPlr_Sfx_SlashScreen() {
     SCR2CPP_Context ctx(m_scr);
     void* g = lbl_1_bss_6D0;
@@ -1315,4 +1732,139 @@ void RS2_Pawn_Player_libs::PawnPlr_Sfx_SlashScreen() {
     vector v54 = v48;
     vector v6c = vector(0.0f, 0.0f, 0.0f);
     PSFXMGR()->SfxManager_Fx_Launch(ObjFromHandle((long)owner), 0, ObjFromHandle((long)g), -1, ObjFromHandle((long)owner), v6c, v54, v3c, v30, 1, 1.0f, 1.0f, 0);
+}
+
+
+// PawnPlr_TrailSetActivity__20RS2_Pawn_Player_libsFlfl
+// NONMATCHING: 99.7% stack slots of vector locals
+void RS2_Pawn_Player_libs::PawnPlr_TrailSetActivity(long a, float f, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    if (b == 0) {
+        if (PIV_L(0x564) != 0) {
+            PIV_L(0x574) = a;
+            PIV_L(0x578) = a;
+            PIV_F(0x57c) = f;
+            OBJ_ControlRenderSet_C((OBJ*)PIV_P(0x564), a);
+        }
+    } else {
+        if (PIV_L(0x568) != 0) {
+            PIV_L(0x56c) = a;
+            PIV_L(0x574) = 0;
+            PIV_F(0x57c) = f;
+            OBJ_ControlRenderSet_C((OBJ*)PIV_P(0x568), a);
+            PIV_F(0x580) = TIME_Get_C();
+            if (PIV_L(0x56c) != 0) {
+                MTH_tt_Vector3 v2c;
+                OBJ_PosGet_C((OBJ*)PIV_P(0x838), &v2c);
+                OBJ_PosSet_C((OBJ*)PIV_P(0x568), &v2c);
+                OBJ_HieSetFather_C((OBJ*)PIV_P(0x568), (OBJ*)PIV_P(0x838));
+                vector v20;
+                vector v8;
+                OBJ_HorizonGet_C((OBJ*)PIV_P(0x838), (MTH_tt_Vector3*)&v8);
+                vector v14 = -v8;
+                OBJ_BankingGet_C((OBJ*)PIV_P(0x838), (MTH_tt_Vector3*)&v20);
+                OBJ_HorizonSet_C((OBJ*)PIV_P(0x568), (MTH_tt_Vector3*)&v20, (MTH_tt_Vector3*)&v14);
+                switch (PIV_L(0x3c)) {
+                case 2:
+                    PIV_L(0x58c) = COLOR_SetRGBA_C(0x91, 0xff, 0xf2, 0xff);
+                    PIV_F(0x584) = 0.6f;
+                    break;
+                case 4:
+                    PIV_L(0x58c) = COLOR_SetRGBA_C(0xff, 0x40, 0x20, 0xff);
+                    PIV_F(0x584) = 2.0f;
+                    break;
+                }
+                if (PIV_L(0x4c) > -1) {
+                    PIV_L(0x58c) = COLOR_SetRGBA_C(0xff, 0xf, 0x7, 0xff);
+                    PIV_F(0x584) = 2.0f;
+                }
+                MATANIM_SetInt_C(PIV_L(0x588), 0, 1, PIV_L(0x58c));
+                OBJ_ScaleSet_C((OBJ*)PIV_P(0x564), 1.0f, PIV_F(0x584), 1.0f);
+            }
+        }
+    }
+}
+
+
+// PawnPlr_TrailStabSetActivity__20RS2_Pawn_Player_libsFlf
+// NONMATCHING: 99.7% stack slots of vector locals
+void RS2_Pawn_Player_libs::PawnPlr_TrailStabSetActivity(long a, float f) {
+    SCR2CPP_Context ctx(m_scr);
+    if (PIV_L(0x568) != 0) {
+        PIV_L(0x56c) = a;
+        PIV_L(0x574) = 0;
+        PIV_F(0x57c) = f;
+        OBJ_ControlRenderSet_C((OBJ*)PIV_P(0x568), a);
+        PIV_F(0x580) = TIME_Get_C();
+        if (PIV_L(0x56c) != 0) {
+            vector v2c, v38;
+            MTH_VecLocalToGlobal_C((OBJ*)PIV_P(0x7fc), PIV_VP(0x82c), (MTH_tt_Vector3*)&v2c);
+            OBJ_PosGet_C((OBJ*)PIV_P(0x7fc), (MTH_tt_Vector3*)&v38);
+            vector v44 = v38 + v2c;
+            OBJ_PosSet_C((OBJ*)PIV_P(0x568), (MTH_tt_Vector3*)&v44);
+            OBJ_HieSetFather_C((OBJ*)PIV_P(0x568), (OBJ*)PIV_P(0x7fc));
+            vector v8;
+            OBJ_HorizonGet_C((OBJ*)PIV_P(0x7fc), (MTH_tt_Vector3*)&v8);
+            vector v14 = -v8;
+            vector v20;
+            OBJ_BankingGet_C((OBJ*)PIV_P(0x7fc), (MTH_tt_Vector3*)&v20);
+            OBJ_HorizonSet_C((OBJ*)PIV_P(0x568), (MTH_tt_Vector3*)&v20, (MTH_tt_Vector3*)&v14);
+            switch (PIV_L(0x3c)) {
+            case 2:
+                PIV_L(0x58c) = COLOR_SetRGBA_C(0x91, 0xff, 0xf2, 0xff);
+                PIV_F(0x584) = 0.6f;
+                break;
+            case 4:
+                PIV_L(0x58c) = COLOR_SetRGBA_C(0xff, 0x40, 0x20, 0xff);
+                PIV_F(0x584) = 2.0f;
+                break;
+            }
+            MATANIM_SetInt_C(PIV_L(0x588), 0, 1, PIV_L(0x58c));
+            OBJ_ScaleSet_C((OBJ*)PIV_P(0x564), 1.0f, PIV_F(0x584), 1.0f);
+        }
+    }
+}
+
+
+// PawnPlr_Sfx_HitGround__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 42.4% vector temp layout and call order
+void RS2_Pawn_Player_libs::PawnPlr_Sfx_HitGround() {
+    SCR2CPP_Context ctx(m_scr);
+    vector v78;
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v78);
+    vector v30 = vector(0.0f, 0.0f, 0.0f);
+    vector v48 = vector(0.0f, 0.0f, 0.0f);
+    vector v54;
+    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&v54);
+    vector v60 = v54;
+    vector v6c = v78;
+    object z1;
+    object z2;
+    object oMe = ObjFromHandle(SCR_ObjMe_C());
+    PSFXMGR()->SfxManager_Fx_Launch(oMe, 0x4000e, z1, -1, z2, v6c, v60, v48, v30, 0, 1.0f, 1.0f, 0);
+    PawnPlr_Sfx_Lifted(0);
+}
+
+// PawnPlr_Sfx_ComboCharge_SetDisplay__20RS2_Pawn_Player_libsFll
+// NONMATCHING: 96.3% vector temporaries copy schedule (ctor then copy in original) and register allocation
+void RS2_Pawn_Player_libs::PawnPlr_Sfx_ComboCharge_SetDisplay(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    if (a != 0) {
+        long color;
+        if (b != 0) {
+            color = COLOR_SetRGBA_C(0xff, 0x5c, 0x20, 0xff);
+        } else {
+            color = COLOR_SetRGBA_C(0x80, 0xc0, 0xff, 0xff);
+        }
+        object o1 = *(object*)&PIV_L(0x7fc);
+        object o0;
+        PIV_L(0x8a4) = PSFXMGR()->SfxManager_Fx_Launch(ObjMe(), 0x40004, o0, -1, o1, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, color);
+        PawnPlr_PlaySoundFromBank((MDF*)PIV_P(0x8c4), 0x36);
+    } else {
+        if (PIV_L(0x8a4) != -1) {
+            PSFXMGR()->SfxManager_Fx_SetId_SetActivity(ObjMe(), PIV_L(0x8a4), 4);
+            PawnPlr_StopSoundFromBank((MDF*)PIV_P(0x8c4), 0x36);
+            PIV_L(0x8a4) = -1;
+        }
+    }
 }

@@ -861,7 +861,7 @@ public:
     float Enemy_IsInAir();
     long Enemy_IsInCloseCombatPercent();
     float Enemy_IsInCloseCombatRange();
-    float Enemy_IsInDangerMode();
+    long Enemy_IsInDangerMode();
     long Enemy_IsInFinishKillState();
     long Enemy_IsKilled();
     long Enemy_IsLastDamageInSpecialPowerOrHiddenMove();
@@ -1325,6 +1325,18 @@ public:
 SKL* SKL_ObjGetByChannel_C(SKL*, long);
 OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
 float TIME_GetDT_C();
+float TIME_Get_C();
+float DegToRad(SCR* scr, object o, float f);
+void MTH_VecRotate_C(MTH_tt_Vector3* axis, float ang, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+float MTH_FloatCos_C(float a);
+float TIME_GetDT_C();
+float MTH_FloatMin_C(float a, float b);
+long ACT_CurIsTransition_C(ACT* a);
+struct sAttackDescriptor {
+    char pad[1];
+    sAttackDescriptor& operator=(const sAttackDescriptor& o);
+};
+float MTH_FloatRand_C(float a, float b);
 struct ObjFromLong : object { ObjFromLong(long h) { m_handle = (void*)h; } };
 
 // native gun object: virtual slot 56 (0xE0) is WeaponShoot
@@ -1443,7 +1455,6 @@ END:
 }
 
 // Enemy_PlayAnimSharpenKatana__26RS2_EnemyNinjaSupport_libsFv
-// Enemy_PlayAnimSharpenKatana__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_PlayAnimSharpenKatana() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_PlayAnim(0xb2, 0.0f);
@@ -1462,6 +1473,383 @@ void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Actions_StaticInit() {}
 
 // EnemyNinjaSupport_Actions_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
 long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Actions_Init(SCR* scr) { return 0; }
+
+// NONMATCHING: 97% constant/register order of the li stores (compiler hoisting differs)
+// Enemy_InitiliazeSettings__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_InitiliazeSettings() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_InitiliazeSettings();
+    *(long*)((char*)m_vars + 0x1c) = 16;
+    *(const char**)((char*)m_initVars + 0x2d50) = "NJS";
+    *(long*)((char*)m_initVars + 0x2da4) = 0;
+    *(long*)((char*)m_initVars + 0x2df4) = 0;
+    *(long*)((char*)m_vars + 0x928) = 0;
+    *(long*)((char*)m_vars + 0x42c) = 0;
+    *(long*)((char*)m_initVars + 0x2eb8) = 0;
+    *(long*)((char*)m_initVars + 0x2d7c) = 0;
+    *(long*)((char*)m_initVars + 0x2d84) = 0;
+    *(long*)((char*)m_initVars + 0x2d80) = 0;
+    *(long*)((char*)m_vars + 0xa08) = 0;
+    *(long*)((char*)m_initVars + 0x2d68) = 1;
+    *(long*)((char*)m_initVars + 0x2d70) = 1;
+    *(long*)((char*)m_initVars + 0x2d74) = 1;
+    *(long*)((char*)m_initVars + 0x2d78) = 1;
+    *(long*)((char*)m_initVars + 0x2db4) = 1;
+    *(long*)((char*)m_initVars + 0x2d8c) = 0;
+    *(long*)((char*)m_initVars + 0x2ea0) = 0;
+    *(long*)((char*)m_initVars + 0x2e9c) = 1;
+    *(float*)((char*)m_vars + 0x914) = 0.0f;
+    *(long*)((char*)m_vars + 0x92c) = 80;
+    *(long*)((char*)m_vars + 0x90c) = 5;
+    *(long*)((char*)m_vars + 0x420) = 20;
+    *(long*)((char*)m_vars + 0x424) = 0;
+    *(float*)((char*)m_vars + 0x918) = 0.0f;
+    *(float*)((char*)m_vars + 0x91c) = 0.5f;
+    *(float*)((char*)m_vars + 0xa28) = 10.0f;
+    *(long*)((char*)m_initVars + 0x2db8) = 1;
+    *(float*)((char*)m_vars + 0x8f0) = 1.0f;
+    *(float*)((char*)m_vars + 0x8f4) = 3.0f;
+    *(float*)((char*)m_vars + 0x8f8) = 0.5f;
+    *(float*)((char*)m_vars + 0x8fc) = 10.0f;
+    *(float*)((char*)m_vars + 0x900) = 1.0f;
+    *(float*)((char*)m_vars + 0xa48) = 0.0f;
+    *(float*)((char*)m_vars + 0xa4c) = 0.0f;
+    *(float*)((char*)m_vars + 0xa50) = 0.0f;
+    *(float*)((char*)m_vars + 0xa54) = 50.0f;
+    *(float*)((char*)m_vars + 0xa58) = 0.0f;
+    *(long*)((char*)m_vars + 0x98c) = 15;
+    vector t18(0.0f, 0.0f, 0.0f);
+    *(vector*)((char*)m_vars + 0x224) = t18;
+    *(float*)((char*)m_initVars + 0xB1C4) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromLong((long)m_obj), 120.0f));
+    *(float*)((char*)m_vars + 0x914) = 0.1f;
+    *(long*)((char*)m_initVars + 0x2e28) = 0;
+    *(long*)((char*)m_initVars + 0x2d98) = 1;
+    vector t0c(0.55f, 0.0f, 0.0f);
+    *(vector*)((char*)m_vars + 0x820) = t0c;
+    *(long*)((char*)m_initVars + 0x2e34) = 0;
+    *(long*)((char*)m_initVars + 0x2e38) = 2;
+    *(long*)((char*)m_initVars + 0x2e40) = 2;
+    *(long*)((char*)m_initVars + 0x2e44) = 4;
+    *(float*)((char*)m_initVars + 0x3030) = 3.0f;
+    *(float*)((char*)m_initVars + 0x3034) = 4.0f;
+    *(long*)((char*)m_initVars + 0x3010) = 1;
+    *(long*)((char*)m_initVars + 0x3028) = 2;
+    *(long*)((char*)m_initVars + 0x2fd0) = 49;
+    *(float*)((char*)m_initVars + 0x2fd4) = 0.0f;
+    *(long*)((char*)m_initVars + 0x2fd8) = 1;
+    *(float*)((char*)m_initVars + 0x2fdc) = 1.0f;
+    *(long*)((char*)m_initVars + 0x2fe0) = 50;
+    *(long*)((char*)m_initVars + 0x2fec) = 1;
+    *(float*)((char*)m_initVars + 0x2ff0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x2ff4) = 0;
+    *(long*)((char*)m_initVars + 0x3004) = 51;
+    *(long*)((char*)m_initVars + 0x3050) = 1;
+    *(float*)((char*)m_initVars + 0x3054) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3058) = 0;
+    *(long*)((char*)m_initVars + 0x3060) = 52;
+    *(long*)((char*)m_initVars + 0x3070) = 1;
+    *(float*)((char*)m_initVars + 0x3074) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3078) = 53;
+    *(float*)((char*)m_initVars + 0x307c) = 0.0f;
+    *(long*)((char*)m_initVars + 0x3080) = 1;
+    *(float*)((char*)m_initVars + 0x3084) = 1.0f;
+    *(float*)((char*)m_initVars + 0x310c) = 3.0f;
+    *(float*)((char*)m_initVars + 0x3110) = 4.0f;
+    *(long*)((char*)m_initVars + 0x30ec) = 2;
+    *(long*)((char*)m_initVars + 0x3104) = 2;
+    *(long*)((char*)m_initVars + 0x30ac) = 43;
+    *(float*)((char*)m_initVars + 0x30b0) = 0.0f;
+    *(long*)((char*)m_initVars + 0x30b4) = 1;
+    *(float*)((char*)m_initVars + 0x30b8) = 1.0f;
+    *(long*)((char*)m_initVars + 0x30bc) = 44;
+    *(long*)((char*)m_initVars + 0x30c8) = 1;
+    *(float*)((char*)m_initVars + 0x30cc) = 1.0f;
+    *(long*)((char*)m_initVars + 0x30d0) = 0;
+    *(long*)((char*)m_initVars + 0x30e0) = 45;
+    *(long*)((char*)m_initVars + 0x312c) = 1;
+    *(float*)((char*)m_initVars + 0x3130) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3134) = 0;
+    *(long*)((char*)m_initVars + 0x313c) = 46;
+    *(long*)((char*)m_initVars + 0x314c) = 1;
+    *(float*)((char*)m_initVars + 0x3150) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3154) = 47;
+    *(float*)((char*)m_initVars + 0x3158) = 0.0f;
+    *(long*)((char*)m_initVars + 0x315c) = 1;
+    *(float*)((char*)m_initVars + 0x3160) = 1.0f;
+    *(long*)((char*)m_initVars + 0x32a0) = 2;
+    *(float*)((char*)m_initVars + 0x32c4) = 15.0f;
+    *(float*)((char*)m_initVars + 0x32c8) = 20.0f;
+    *(long*)((char*)m_initVars + 0x3328) = 5;
+    *(long*)((char*)m_initVars + 0x32a8) = 0;
+    *(long*)((char*)m_initVars + 0x32ac) = 0;
+    *(long*)((char*)m_initVars + 0x32bc) = 1;
+    *(long*)((char*)m_initVars + 0x332c) = 1;
+    *(long*)((char*)m_initVars + 0x32e0) = 1;
+    *(long*)((char*)m_initVars + 0x3264) = -1;
+    *(long*)((char*)m_initVars + 0x3274) = 107;
+    *(float*)((char*)m_initVars + 0x3284) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3280) = 1;
+    *(long*)((char*)m_initVars + 0x3288) = 0;
+    *(long*)((char*)m_initVars + 0x3298) = 108;
+    *(float*)((char*)m_initVars + 0x32e8) = 1.0f;
+    *(long*)((char*)m_initVars + 0x32e4) = 1;
+    *(long*)((char*)m_initVars + 0x32ec) = 1;
+    *(long*)((char*)m_initVars + 0x32f4) = 109;
+    *(float*)((char*)m_initVars + 0x3308) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3304) = 0;
+    *(long*)((char*)m_initVars + 0x330c) = -1;
+    *(float*)((char*)m_initVars + 0x31e8) = 3.0f;
+    *(float*)((char*)m_initVars + 0x31ec) = 4.0f;
+    *(long*)((char*)m_initVars + 0x31c8) = 2;
+    *(long*)((char*)m_initVars + 0x31e0) = 2;
+    *(long*)((char*)m_initVars + 0x3188) = 61;
+    *(float*)((char*)m_initVars + 0x318c) = 0.0f;
+    *(long*)((char*)m_initVars + 0x3190) = 1;
+    *(float*)((char*)m_initVars + 0x3194) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3198) = 62;
+    *(long*)((char*)m_initVars + 0x31a4) = 1;
+    *(float*)((char*)m_initVars + 0x31a8) = 1.0f;
+    *(long*)((char*)m_initVars + 0x31ac) = 0;
+    *(long*)((char*)m_initVars + 0x31bc) = 63;
+    *(long*)((char*)m_initVars + 0x3208) = 1;
+    *(float*)((char*)m_initVars + 0x320c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3210) = 0;
+    *(long*)((char*)m_initVars + 0x3218) = 64;
+    *(long*)((char*)m_initVars + 0x3228) = 1;
+    *(float*)((char*)m_initVars + 0x322c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3230) = 65;
+    *(float*)((char*)m_initVars + 0x3234) = 0.0f;
+    *(long*)((char*)m_initVars + 0x3238) = 1;
+    *(float*)((char*)m_initVars + 0x323c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x337c) = 2;
+    *(float*)((char*)m_initVars + 0x33a0) = 15.0f;
+    *(float*)((char*)m_initVars + 0x33a4) = 20.0f;
+    *(long*)((char*)m_initVars + 0x3404) = 5;
+    *(long*)((char*)m_initVars + 0x3384) = 0;
+    *(long*)((char*)m_initVars + 0x3388) = 0;
+    *(long*)((char*)m_initVars + 0x3398) = 1;
+    *(long*)((char*)m_initVars + 0x3408) = 1;
+    *(long*)((char*)m_initVars + 0x33bc) = 1;
+    *(float*)((char*)m_initVars + 0x340c) = 50.0f;
+    *(float*)((char*)m_initVars + 0x3410) = 50.0f;
+    *(long*)((char*)m_initVars + 0x3340) = -1;
+    *(long*)((char*)m_initVars + 0x3350) = 111;
+    *(float*)((char*)m_initVars + 0x3360) = 1.0f;
+    *(long*)((char*)m_initVars + 0x335c) = 1;
+    *(long*)((char*)m_initVars + 0x3364) = 0;
+    *(long*)((char*)m_initVars + 0x3374) = 112;
+    *(float*)((char*)m_initVars + 0x33c4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x33c0) = 0;
+    *(long*)((char*)m_initVars + 0x33c8) = 1;
+    *(long*)((char*)m_initVars + 0x33d0) = 113;
+    *(float*)((char*)m_initVars + 0x33e4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x33e0) = 0;
+    *(long*)((char*)m_initVars + 0x33e8) = -1;
+    *(long*)((char*)m_initVars + 0x3534) = 2;
+    *(float*)((char*)m_initVars + 0x3558) = 15.0f;
+    *(float*)((char*)m_initVars + 0x355c) = 20.0f;
+    *(long*)((char*)m_initVars + 0x35bc) = 5;
+    *(long*)((char*)m_initVars + 0x353c) = 0;
+    *(long*)((char*)m_initVars + 0x3540) = 0;
+    *(long*)((char*)m_initVars + 0x3550) = 1;
+    *(long*)((char*)m_initVars + 0x35c0) = 1;
+    *(long*)((char*)m_initVars + 0x3574) = 1;
+    *(float*)((char*)m_initVars + 0x35c4) = 50.0f;
+    *(float*)((char*)m_initVars + 0x35c8) = 50.0f;
+    *(long*)((char*)m_initVars + 0x34f8) = -1;
+    *(long*)((char*)m_initVars + 0x3508) = 119;
+    *(float*)((char*)m_initVars + 0x3518) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3514) = 1;
+    *(long*)((char*)m_initVars + 0x351c) = 0;
+    *(long*)((char*)m_initVars + 0x352c) = 120;
+    *(float*)((char*)m_initVars + 0x357c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3578) = 0;
+    *(long*)((char*)m_initVars + 0x3580) = 1;
+    *(long*)((char*)m_initVars + 0x3588) = 121;
+    *(float*)((char*)m_initVars + 0x359c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3598) = 0;
+    *(long*)((char*)m_initVars + 0x35a0) = -1;
+    *(long*)((char*)m_initVars + 0x3458) = 2;
+    *(float*)((char*)m_initVars + 0x347c) = 15.0f;
+    *(float*)((char*)m_initVars + 0x3480) = 20.0f;
+    *(long*)((char*)m_initVars + 0x34e0) = 5;
+    *(long*)((char*)m_initVars + 0x3460) = 0;
+    *(long*)((char*)m_initVars + 0x3464) = 0;
+    *(long*)((char*)m_initVars + 0x3474) = 1;
+    *(long*)((char*)m_initVars + 0x34e4) = 1;
+    *(long*)((char*)m_initVars + 0x3498) = 1;
+    *(float*)((char*)m_initVars + 0x34e8) = 50.0f;
+    *(float*)((char*)m_initVars + 0x34ec) = 50.0f;
+    *(long*)((char*)m_initVars + 0x341c) = -1;
+    *(long*)((char*)m_initVars + 0x342c) = 123;
+    *(float*)((char*)m_initVars + 0x343c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3438) = 1;
+    *(long*)((char*)m_initVars + 0x3440) = 0;
+    *(long*)((char*)m_initVars + 0x3450) = 124;
+    *(float*)((char*)m_initVars + 0x34a0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x349c) = 0;
+    *(long*)((char*)m_initVars + 0x34a4) = 1;
+    *(long*)((char*)m_initVars + 0x34ac) = 125;
+    *(float*)((char*)m_initVars + 0x34c0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x34bc) = 0;
+    *(long*)((char*)m_initVars + 0x34c4) = -1;
+    *(long*)((char*)m_initVars + 0x3610) = 2;
+    *(float*)((char*)m_initVars + 0x3634) = 15.0f;
+    *(float*)((char*)m_initVars + 0x3638) = 20.0f;
+    *(long*)((char*)m_initVars + 0x3698) = 5;
+    *(long*)((char*)m_initVars + 0x3618) = 0;
+    *(long*)((char*)m_initVars + 0x361c) = 0;
+    *(long*)((char*)m_initVars + 0x362c) = 1;
+    *(long*)((char*)m_initVars + 0x369c) = 1;
+    *(long*)((char*)m_initVars + 0x3650) = 1;
+    *(float*)((char*)m_initVars + 0x36a0) = 50.0f;
+    *(float*)((char*)m_initVars + 0x36a4) = 50.0f;
+    *(long*)((char*)m_initVars + 0x35d4) = -1;
+    *(long*)((char*)m_initVars + 0x35e4) = 115;
+    *(float*)((char*)m_initVars + 0x35f4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x35f0) = 1;
+    *(long*)((char*)m_initVars + 0x35f8) = 0;
+    *(long*)((char*)m_initVars + 0x3608) = 116;
+    *(float*)((char*)m_initVars + 0x3658) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3654) = 0;
+    *(long*)((char*)m_initVars + 0x365c) = 1;
+    *(long*)((char*)m_initVars + 0x3664) = 117;
+    *(float*)((char*)m_initVars + 0x3678) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3674) = 0;
+    *(long*)((char*)m_initVars + 0x367c) = -1;
+    *(long*)((char*)m_initVars + 0x36ec) = 2;
+    *(float*)((char*)m_initVars + 0x3710) = 15.0f;
+    *(float*)((char*)m_initVars + 0x3714) = 20.0f;
+    *(long*)((char*)m_initVars + 0x3774) = 5;
+    *(long*)((char*)m_initVars + 0x36f4) = 0;
+    *(long*)((char*)m_initVars + 0x36f8) = 0;
+    *(long*)((char*)m_initVars + 0x3708) = 1;
+    *(long*)((char*)m_initVars + 0x3778) = 1;
+    *(long*)((char*)m_initVars + 0x372c) = 1;
+    *(float*)((char*)m_initVars + 0x377c) = 50.0f;
+    *(float*)((char*)m_initVars + 0x3780) = 50.0f;
+    *(long*)((char*)m_initVars + 0x36b0) = -1;
+    *(long*)((char*)m_initVars + 0x36c0) = 39;
+    *(float*)((char*)m_initVars + 0x36d0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x36cc) = 1;
+    *(long*)((char*)m_initVars + 0x36d4) = 0;
+    *(long*)((char*)m_initVars + 0x36e4) = 40;
+    *(float*)((char*)m_initVars + 0x3734) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3730) = 1;
+    *(long*)((char*)m_initVars + 0x3738) = 0;
+    *(long*)((char*)m_initVars + 0x37c8) = 2;
+    *(float*)((char*)m_initVars + 0x37ec) = 15.0f;
+    *(float*)((char*)m_initVars + 0x37f0) = 20.0f;
+    *(long*)((char*)m_initVars + 0x3850) = 5;
+    *(long*)((char*)m_initVars + 0x37d0) = 0;
+    *(long*)((char*)m_initVars + 0x37d4) = 0;
+    *(long*)((char*)m_initVars + 0x37e4) = 1;
+    *(long*)((char*)m_initVars + 0x3854) = 1;
+    *(long*)((char*)m_initVars + 0x3808) = 1;
+    *(float*)((char*)m_initVars + 0x3858) = 50.0f;
+    *(float*)((char*)m_initVars + 0x385c) = 50.0f;
+    *(long*)((char*)m_initVars + 0x378c) = -1;
+    *(long*)((char*)m_initVars + 0x379c) = 42;
+    *(float*)((char*)m_initVars + 0x37ac) = 1.0f;
+    *(long*)((char*)m_initVars + 0x37a8) = 1;
+    *(long*)((char*)m_initVars + 0x37b0) = 0;
+    *(long*)((char*)m_initVars + 0x37c0) = 40;
+    *(float*)((char*)m_initVars + 0x3810) = 1.0f;
+    *(long*)((char*)m_initVars + 0x380c) = 1;
+    *(long*)((char*)m_initVars + 0x3814) = 1;
+    *(long*)((char*)m_initVars + 0x38a4) = 2;
+    *(float*)((char*)m_initVars + 0x38c8) = 15.0f;
+    *(float*)((char*)m_initVars + 0x38cc) = 20.0f;
+    *(long*)((char*)m_initVars + 0x392c) = 5;
+    *(long*)((char*)m_initVars + 0x38ac) = 0;
+    *(long*)((char*)m_initVars + 0x38b0) = 0;
+    *(long*)((char*)m_initVars + 0x38c0) = 1;
+    *(long*)((char*)m_initVars + 0x3930) = 1;
+    *(long*)((char*)m_initVars + 0x38e4) = 1;
+    *(float*)((char*)m_initVars + 0x3934) = 50.0f;
+    *(float*)((char*)m_initVars + 0x3938) = 50.0f;
+    *(long*)((char*)m_initVars + 0x3868) = 22;
+    *(long*)((char*)m_initVars + 0x3878) = 111;
+    *(float*)((char*)m_initVars + 0x3888) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3884) = 1;
+    *(long*)((char*)m_initVars + 0x388c) = 0;
+    *(long*)((char*)m_initVars + 0x389c) = 112;
+    *(float*)((char*)m_initVars + 0x38ec) = 1.0f;
+    *(long*)((char*)m_initVars + 0x38e8) = 0;
+    *(long*)((char*)m_initVars + 0x38f0) = 1;
+    *(long*)((char*)m_initVars + 0x38f8) = 113;
+    *(float*)((char*)m_initVars + 0x390c) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3908) = 0;
+    *(long*)((char*)m_initVars + 0x3910) = -1;
+    *(long*)((char*)m_initVars + 0x5834) = 0;
+    *(long*)((char*)m_initVars + 0x5840) = 16;
+    float dur1 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2fe0));
+    *(float*)((char*)m_initVars + 0x584c) = dur1;
+    float dur2 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3004));
+    *(float*)((char*)m_initVars + 0x5850) = dur2;
+    float dur3 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3060));
+    *(float*)((char*)m_initVars + 0x5854) = dur3;
+    *(long*)((char*)m_initVars + 0x5860) = 1;
+    *(long*)((char*)m_initVars + 0x586c) = 17;
+    float dur4 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30bc));
+    *(float*)((char*)m_initVars + 0x5878) = dur4;
+    float dur5 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30e0));
+    *(float*)((char*)m_initVars + 0x587c) = dur5;
+    float dur6 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x313c));
+    *(float*)((char*)m_initVars + 0x5880) = dur6;
+    *(long*)((char*)m_initVars + 0x588c) = 0;
+    *(long*)((char*)m_initVars + 0x5898) = 1;
+    float dur7 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2fe0));
+    *(float*)((char*)m_initVars + 0x58a4) = dur7;
+    float dur8 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3004));
+    *(float*)((char*)m_initVars + 0x58a8) = dur8;
+    float dur9 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3060));
+    *(float*)((char*)m_initVars + 0x58ac) = dur9;
+    *(long*)((char*)m_initVars + 0x5a44) = 1;
+    *(long*)((char*)m_initVars + 0x5a50) = 16;
+    float dur10 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30bc));
+    *(float*)((char*)m_initVars + 0x5a5c) = dur10;
+    float dur11 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30e0));
+    *(float*)((char*)m_initVars + 0x5a60) = dur11;
+    float dur12 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x313c));
+    *(float*)((char*)m_initVars + 0x5a64) = dur12;
+    *(long*)((char*)m_initVars + 0x5a70) = 0;
+    *(long*)((char*)m_initVars + 0x5a7c) = 17;
+    float dur13 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2fe0));
+    *(float*)((char*)m_initVars + 0x5a88) = dur13;
+    float dur14 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3004));
+    *(float*)((char*)m_initVars + 0x5a8c) = dur14;
+    float dur15 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3060));
+    *(float*)((char*)m_initVars + 0x5a90) = dur15;
+    *(long*)((char*)m_initVars + 0x5a9c) = 1;
+    *(long*)((char*)m_initVars + 0x5aa8) = 1;
+    float dur16 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30bc));
+    *(float*)((char*)m_initVars + 0x5ab4) = dur16;
+    float dur17 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x30e0));
+    *(float*)((char*)m_initVars + 0x5ab8) = dur17;
+    float dur18 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x313c));
+    *(float*)((char*)m_initVars + 0x5abc) = dur18;
+    *(long*)((char*)m_initVars + 0x5c54) = 2;
+    *(long*)((char*)m_initVars + 0x5c60) = 1;
+    float dur19 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3198));
+    *(float*)((char*)m_initVars + 0x5c6c) = dur19;
+    float dur20 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x31bc));
+    *(float*)((char*)m_initVars + 0x5c70) = dur20;
+    float dur21 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3218));
+    *(float*)((char*)m_initVars + 0x5c74) = dur21;
+    *(long*)((char*)m_initVars + 0x5e64) = 3;
+    *(long*)((char*)m_initVars + 0x5e70) = 1;
+    float dur22 = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x3298));
+    *(float*)((char*)m_initVars + 0x5e80) = dur22;
+    Enemy_SetCombo(4, 0, 0, 4, 0.0f, 0.0f, 1);
+    Enemy_SetCombo(5, 0, 0, 5, 0.0f, 0.0f, 1);
+    Enemy_SetCombo(6, 0, 0, 6, 0.0f, 0.0f, 1);
+    Enemy_SetCombo(7, 0, 0, 7, 0.0f, 0.0f, 1);
+    *(long*)((char*)m_initVars + 0x68b4) = 8;
+    *(long*)((char*)m_initVars + 0x6ac4) = 9;
+    *(long*)((char*)m_initVars + 0x6cd4) = 10;
+}
+
 // EnemyNinjaSupport_Base_StaticInit__26RS2_EnemyNinjaSupport_libsFv
 void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Base_StaticInit() {}
 
@@ -1630,6 +2018,23 @@ long RS2_EnemyNinjaSupport_libs::Enemy_UpdateBurstState() {
     }
 }
 
+// NONMATCHING: 74% base register scheduling (lis of the label placed after the first call)
+// EnemyNinjaSupport_Behaviour_StaticInit__26RS2_EnemyNinjaSupport_libsFv
+#pragma push
+#pragma opt_propagation off
+void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Behaviour_StaticInit() {
+    BehStatics* p = &lbl_1_bss_670;
+    p->k10 = LOA_pt_KeySearchRealAddress(0x0b305d0a, 0);
+    p->kC = LOA_pt_KeySearchRealAddress(0x0b305c08, 0);
+    p->k8 = LOA_pt_KeySearchRealAddress(0x7b30235d, 0);
+    p->k4 = LOA_pt_KeySearchRealAddress(0x7b30235a, 0);
+    p->k0 = LOA_pt_KeySearchRealAddress(0x100004e1, 0);
+}
+#pragma pop
+
+// EnemyNinjaSupport_Behaviour_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
+long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Behaviour_Init(SCR* scr) { return 0; }
+
 // Enemy_NotifyPlayerPowerAction__26RS2_EnemyNinjaSupport_libsFl
 void RS2_EnemyNinjaSupport_libs::Enemy_NotifyPlayerPowerAction(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -1647,19 +2052,6 @@ void RS2_EnemyNinjaSupport_libs::Enemy_NotifyPlayerPowerAction(long a) {
     }
 }
 
-// NONMATCHING: 74% base register scheduling (lis of the label placed after the first call)
-// EnemyNinjaSupport_Behaviour_StaticInit__26RS2_EnemyNinjaSupport_libsFv
-void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Behaviour_StaticInit() {
-    BehStatics* p = &lbl_1_bss_670;
-    p->k10 = LOA_pt_KeySearchRealAddress(0x0b305d0a, 0);
-    p->kC = LOA_pt_KeySearchRealAddress(0x0b305c08, 0);
-    p->k8 = LOA_pt_KeySearchRealAddress(0x7b30235d, 0);
-    p->k4 = LOA_pt_KeySearchRealAddress(0x7b30235a, 0);
-    p->k0 = LOA_pt_KeySearchRealAddress(0x100004e1, 0);
-}
-
-// EnemyNinjaSupport_Behaviour_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
-long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Behaviour_Init(SCR* scr) { return 0; }
 
 // NONMATCHING: 99% stack slot order of the local vectors
 // Enemy_NJS_ChooseDodgeComboFromDirPriority__26RS2_EnemyNinjaSupport_libsFlll
@@ -1686,6 +2078,140 @@ long RS2_EnemyNinjaSupport_libs::Enemy_NJS_ChooseDodgeComboFromDirPriority(long 
 long RS2_EnemyNinjaSupport_libs::Enemy_OrderReflexAttack() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_GotoState_Attack();
+}
+
+// NONMATCHING: 99% stack slot order and branch layout of the flag block
+// Enemy_ChooseAttack__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ChooseAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_vars + 0x870) = 8;
+    if (*(long*)((char*)m_vars + 0x8dc) == 0) goto L2A28;
+    *(long*)((char*)m_initVars + 0xB1D0) = 0;
+    switch (*(long*)((char*)m_vars + 0x8e0)) {
+    case 9: goto L2868;
+    case 2: goto L2924;
+    case 0xe: goto L2A10;
+    default: goto L2A1C;
+    }
+L2868: {
+        vector a74(0.0f, 0.0f, 1.0f);
+        vector v80;
+        OBJ_SightGet_C(m_obj, &v80);
+        vector v8c;
+        MTH_VecRotate_C(&v80, 3.14159265f, &a74, &v8c);
+        vector v98(2.0f * v8c.x, 2.0f * v8c.y, 2.0f * v8c.z);
+        if (Enemy_CanDodgeDir(v98, 1)) {
+            *(long*)((char*)m_vars + 0x870) = 3;
+        } else {
+            *(long*)((char*)m_vars + 0x870) = 2;
+        }
+        goto L2C84;
+    }
+L2924: {
+        vector a38(0.0f, 0.0f, 1.0f);
+        vector v44;
+        OBJ_SightGet_C(m_obj, &v44);
+        vector v50;
+        MTH_VecRotate_C(&v44, 3.14159265f, &a38, &v50);
+        vector v5c(4.0f * v50.x, 4.0f * v50.y, 4.0f * v50.z);
+        if (Enemy_CanDodgeDir(v5c, 1)) {
+            if (*(long*)((char*)m_vars + 0x990) <= 0) {
+                *(long*)((char*)m_vars + 0x990) = 6;
+            }
+            *(long*)((char*)m_vars + 0x870) = 3;
+            goto L2C84;
+        }
+        if (Enemy_IsPlayerDetected()) {
+            *(long*)((char*)m_vars + 0x870) = 8;
+        } else {
+            *(long*)((char*)m_vars + 0x870) = 0;
+        }
+        goto L2C84;
+    }
+L2A10:
+    *(long*)((char*)m_vars + 0x870) = 0xa;
+    goto L2C84;
+L2A1C:
+    *(long*)((char*)m_vars + 0x870) = 2;
+    goto L2C84;
+L2A28:
+    if (!(*(float*)((char*)m_vars + 0x5c0) < *(float*)((char*)m_initVars + 0x3034))) goto L2B0C;
+    {
+        long r29 = 0;
+        long r0 = 1;
+        if (*(long*)((char*)m_vars + 0x874) == 0) goto FLAG_OK;
+        if (*(long*)((char*)m_vars + 0x874) == 1) goto FLAG_OK;
+        r0 = 0;
+FLAG_OK:
+        if (r0 != 0) {
+            vector v20;
+            OBJ_SightGet_C(m_obj, &v20);
+            vector v14 = -v20;
+            vector v8(4.0f * v14.x, 4.0f * v14.y, 4.0f * v14.z);
+            if (Enemy_CanDodgeDir(v8, 1)) {
+                r29 = 1;
+            }
+        }
+        if (r29 != 0) {
+            *(long*)((char*)m_vars + 0x870) = 3;
+            goto L2C84;
+        }
+        *(long*)((char*)m_vars + 0x870) = MTH_IntRand_C(0, 2);
+        goto L2C84;
+    }
+L2B0C:
+    if (*(float*)((char*)m_vars + 0x5c0) < 10.0f) {
+        if (Enemy_IsInDangerMode()) {
+            if (MTH_IntRand_C(0, 2) > 0) {
+                *(long*)((char*)m_vars + 0x870) = Enemy_NJS_ChooseDodgeComboFromDirPriority(3, 2, 1);
+                goto L2C84;
+            }
+            if (MTH_IntRand_C(0, 2) > 0) {
+                *(long*)((char*)m_vars + 0x870) = 8;
+                goto L2C84;
+            }
+            *(long*)((char*)m_vars + 0x870) = MTH_IntRand_C(0, 2);
+            goto L2C84;
+        }
+    }
+L2B98:
+    if (!Enemy_IsPlayerDetected()) goto L2C70;
+    if (*(float*)((char*)m_vars + 0x5c0) > 8.0f) {
+        if (Enemy_GetAnim() == 0x28) {
+            *(long*)((char*)m_vars + 0x870) = 9;
+            goto L2C84;
+        }
+        if (*(long*)((char*)m_vars + 0x874) != 8) {
+            if (MTH_IntRand_C(0, 2) > 0) {
+                *(long*)((char*)m_vars + 0x870) = 8;
+                goto L2C84;
+            }
+        }
+        switch (*(long*)((char*)m_vars + 0x874)) {
+        case 6:
+            *(long*)((char*)m_vars + 0x870) = 5;
+            goto L2C84;
+        case 5:
+            *(long*)((char*)m_vars + 0x870) = 6;
+            goto L2C84;
+        }
+        *(long*)((char*)m_vars + 0x870) = 5 + (MTH_IntRand_C(0, 2) > 0);
+        goto L2C84;
+    }
+L2C70:
+    *(long*)((char*)m_vars + 0x870) = MTH_IntRand_C(0, 2);
+L2C84:
+    *(long*)((char*)m_vars + 0x878) = 0;
+    if (*(long*)((char*)m_vars + 0x870) == -1) {
+        *(long*)((char*)m_vars + 0x870) = 8;
+    }
+    *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x5834);
+    *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x2fd0);
+    *(float*)((char*)m_vars + 0x8ec) = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3030);
+    *(float*)((char*)m_vars + 0x8f4) = *(float*)((char*)m_vars + 0x8ec) - 1.0f;
+    *(float*)((char*)m_vars + 0x8fc) = *(float*)((char*)m_vars + 0x8ec);
+    Enemy_SetToMoveInfo();
+    *(float*)((char*)m_vars + 0x5f0) = *(float*)((char*)m_vars + 0x5e0);
 }
 
 // Enemy_SetReflexAttack__26RS2_EnemyNinjaSupport_libsFl
@@ -1797,10 +2323,160 @@ long RS2_EnemyNinjaSupport_libs::Enemy_Reload() {
 long RS2_EnemyNinjaSupport_libs::Enemy_WeaponGunShoot() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x8a8) != 0) {
-        vector a(0.0f, 0.0f, 0.0f);
-        vector b = a;
-        vector c = *(vector*)((char*)m_vars + 0x948);
-        ((NativeGun_P0189*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8)))->WeaponShoot(ObjMe(), c, b, 0);
+        ((NativeGun_P0189*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8)))->WeaponShoot(ObjMe(), *(vector*)((char*)m_vars + 0x948), vector(0.0f, 0.0f, 0.0f), 0);
         *(long*)((char*)m_vars + 0x990) = *(long*)((char*)m_vars + 0x990) - 1;
     }
 }
+
+// Enemy_ShouldStartBurst__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ShouldStartBurst() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x584) != 0) goto FALSE_L;
+    if (TIME_Get_C() - *(float*)((char*)m_vars + 0x58c) < 5.0f) goto FALSE_L;
+    if (MTH_FloatRand_C(0.0f, 100.0f) < 50.0f) goto FALSE_L;
+    if (Enemy_IsValidForAttack()) goto TRUE_L;
+FALSE_L:
+    return 0;
+TRUE_L:
+    return 1;
+}
+
+// Enemy_StartBurst__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_StartBurst() {
+    SCR2CPP_Context ctx(m_scr);
+    *(float*)((char*)m_vars + 0x588) = 1.0f;
+    *(float*)((char*)m_vars + 0x58c) = TIME_Get_C();
+    *(long*)((char*)m_vars + 0x584) = 3;
+}
+
+// Enemy_UpdateBurst__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_UpdateBurst() {
+    SCR2CPP_Context ctx(m_scr);
+    float f31 = 0.0f;
+    f31 += 0.02f * *(float*)((char*)m_vars + 0x5c0);
+    if (!Enemy_IsMyTargetSeeMeFront()) {
+        f31 += 0.4f;
+    }
+    if (Enemy_IsInDangerMode()) {
+        f31 += 0.1f;
+    }
+    f31 = MTH_FloatMin_C(0.7f, f31);
+    if (!Enemy_IsPlayerDetected()) {
+        if (*(long*)((char*)m_vars + 0x584) != 1) {
+            return 0;
+        }
+    }
+    switch (*(long*)((char*)m_vars + 0x584)) {
+    case 0:
+        return 0;
+    case 1:
+        Enemy_SetRotationForAttack();
+        if (*(long*)((char*)m_vars + 0x594) == -1) {
+            Enemy_PlayAnimGunReload();
+            *(long*)((char*)m_vars + 0x594) = Enemy_GetAnim();
+        } else if (Enemy_IsAnimFinished()) {
+            Enemy_Reload();
+            *(long*)((char*)m_vars + 0x594) = -1;
+            *(long*)((char*)m_vars + 0x584) = 3;
+        }
+        return 1;
+    case 2:
+        Enemy_SetRotationForAttack();
+        if (*(long*)((char*)m_vars + 0x594) == -1) {
+            Enemy_PlayAnimGunAim();
+            *(long*)((char*)m_vars + 0x594) = Enemy_GetAnim();
+        } else if (Enemy_IsAnimFinished()) {
+            *(long*)((char*)m_vars + 0x594) = -1;
+            *(long*)((char*)m_vars + 0x584) = 3;
+            Enemy_PlayAnimAttackShoot();
+        }
+        return 1;
+    case 3:
+        Enemy_SetRotationForAttack();
+        if (Enemy_ShouldReload()) {
+            *(long*)((char*)m_vars + 0x584) = 1;
+            return 1;
+        }
+        if (!Enemy_IsAnimType(13)) {
+            goto FAIL_L;
+        }
+        if (ACT_CurIsTransition_C(*(ACT**)((char*)m_vars + 0x18))) {
+            goto FAIL_L;
+        }
+        if (*(float*)((char*)m_vars + 0x588) > 0.0f) {
+            if (*(float*)((char*)m_vars + 0x590) <= 0.0f) {
+                Enemy_ComputePassedShootLocation(0.0f, f31);
+                *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + 0x341c);
+                Enemy_WeaponGunShoot();
+                *(float*)((char*)m_vars + 0x590) = MTH_FloatRand_C(0.05f, 0.07f);
+            } else {
+                float dt = TIME_GetDT_C();
+                *(float*)((char*)m_vars + 0x590) = *(float*)((char*)m_vars + 0x590) - dt;
+            }
+            float dt2 = TIME_GetDT_C();
+            *(float*)((char*)m_vars + 0x588) = *(float*)((char*)m_vars + 0x588) - dt2;
+            return 0;
+        }
+        *(float*)((char*)m_vars + 0x590) = 0.0f;
+        *(long*)((char*)m_vars + 0x584) = 0;
+        goto FAIL_L;
+    }
+    return 0;
+FAIL_L:
+    return 0;
+}
+
+// Enemy_UpdateShootWhileMoving__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_UpdateShootWhileMoving() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x8d4) != 2) {
+        *(float*)((char*)m_initVars + 0x2ed4) = 0.1f + (TIME_Get_C() - *(float*)((char*)m_vars + 0x914));
+    }
+    *(long*)((char*)m_vars + 0x8d4) = 2;
+    if (0.05f + *(float*)((char*)m_initVars + 0x2ed4) < TIME_Get_C()) {
+        if (Enemy_IsEnemyInFrontOfMePreventMeToShoot()) {
+            *(float*)((char*)m_initVars + 0x2ed4) = TIME_Get_C();
+        } else {
+            Enemy_UpdateShootSequence();
+            Enemy_StartShoot();
+            Enemy_WeaponGunShoot();
+            Enemy_EndShoot();
+            *(long*)((char*)m_vars + 0x8d4) = 2;
+        }
+    }
+}
+
+// NONMATCHING: 99% register choice for the subtraction in the case 1 expression
+// Enemy_UpdateShootSequence__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_UpdateShootSequence() {
+    SCR2CPP_Context ctx(m_scr);
+    float f31 = 0.0f;
+    f31 += 0.02f * *(float*)((char*)m_vars + 0x5c0);
+    if (!Enemy_IsMyTargetSeeMeFront()) {
+        f31 += 0.4f;
+    }
+    if (Enemy_IsInDangerMode()) {
+        f31 += 0.1f;
+    }
+    f31 = MTH_FloatMin_C(0.7f, f31);
+    long r30 = *(long*)((char*)m_initVars + 0x2f34);
+    long r0;
+    switch (MTH_IntRand_C(0, 4)) {
+    case 0:
+        r0 = 1 + (r30 == 1);
+        break;
+    case 1:
+        r0 = (r30 != 2) ? 2 : 1;
+        break;
+    case 2:
+        r0 = (r30 == 8) ? 4 : 8;
+        break;
+    default:
+        r0 = (r30 == 4) ? 8 : 4;
+        break;
+    }
+    *(long*)((char*)m_initVars + 0x2f34) = r0;
+    Enemy_ComputePassedShootLocation(0.0f, f31);
+}
+
+#pragma pop
