@@ -141,6 +141,8 @@ inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 inline vector BankingOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
 inline void SightSetV(OBJ* o, const vector& a, vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, &b); }
+inline void PosSetV(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
+inline void SightSetC(OBJ* o, const vector& a, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 
 // Minimap_IsActivated__16RS2_Minimap_libsFv
 long RS2_Minimap_libs::Minimap_IsActivated() {
@@ -156,19 +158,12 @@ void RS2_Minimap_libs::Minimap_SetActivate(long v) {
 }
 
 // Minimap_Init__16RS2_Minimap_libsF6object
-// NONMATCHING: 99.2% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_Init(object o) {
     SCR2CPP_Context ctx(m_scr);
     *(void**)((char*)m_initVars + 0x354) = o.m_handle;
     OBJ_ScaleSet_C(m_obj, 1.0f, 1.0f, 1.0f);
-    vector p20;
-    OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x354), &p20);
-    OBJ_PosSet_C(m_obj, &p20);
-    vector p14;
-    vector p8;
-    OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x354), &p8);
-    OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x354), &p14);
-    OBJ_SightSet_C(m_obj, &p14, &p8);
+    PosSetV(m_obj, PosOf(*(OBJ**)((char*)m_initVars + 0x354)));
+    SightSetC(m_obj, SightOf(*(OBJ**)((char*)m_initVars + 0x354)), BankingOf(*(OBJ**)((char*)m_initVars + 0x354)));
     OBJ_HieSetFather_C(m_obj, *(OBJ**)((char*)m_initVars + 0x354));
     OBJ_ControlSet_C(m_obj, 0x40000, 0);
     OBJ* act = SCR_MainActorGet_C(0);
@@ -183,46 +178,41 @@ void RS2_Minimap_libs::Minimap_Init(object o) {
 }
 
 // Minimap_ObjectIconInit__16RS2_Minimap_libsFv
-// NONMATCHING: 98.6% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_ObjectIconInit() {
     SCR2CPP_Context ctx(m_scr);
     long i = 0;
-    long off = 0;
-    for (; i < 12; i++, off += 4) {
+    for (; i < 12; i++) {
         vector pos;
         vector sight;
         vector banking;
         object dup = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)lbl_1_bss_E08), ObjFromHandle(SCR_ObjMe_C()));
-        *(void**)((char*)m_initVars + 0x2e4 + off) = dup.m_handle;
+        *(void**)((char*)m_initVars + i * 4 + 0x2e4) = dup.m_handle;
         OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x10c), &pos);
-        OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0x2e4 + off), &pos);
+        OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + i * 4 + 0x2e4), &pos);
         OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x10c), &banking);
         OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x10c), &sight);
-        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x2e4 + off), &sight, &banking);
-        float s = 1.0f / (*(float*)m_vars * 0.25f);
-        OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x2e4 + off), s, s, 1.0f);
-        OBJ_ControlSet_C(*(OBJ**)((char*)m_initVars + 0x2e4 + off), 0x1000, 0);
-        OBJ* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x2e4 + off), 3, 0);
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + i * 4 + 0x2e4), &sight, &banking);
+        float s = 1.0f / (*(float*)m_vars / 4.0f);
+        OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + i * 4 + 0x2e4), s, s, 1.0f);
+        OBJ_ControlSet_C(*(OBJ**)((char*)m_initVars + i * 4 + 0x2e4), 0x1000, 0);
+        OBJ* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + i * 4 + 0x2e4), 3, 0);
         VIS_ZListOrderSet_C((VIS*)mdf, 3);
-        *(long*)((char*)m_initVars + 0x318 + off) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
-        MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x318 + off), -1, 0x10000001, 0);
+        *(long*)((char*)m_initVars + i * 4 + 0x318) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
+        MATANIM_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x318), -1, 0x10000001, 0);
     }
 }
 
 // Minimap_PartInit__16RS2_Minimap_libsFv
-// NONMATCHING: 99.8% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_PartInit() {
     SCR2CPP_Context ctx(m_scr);
-    long a = 0;
-    long b = 0;
     long i = 0;
-    for (; i < 30; i++, a += 0xc, b += 4) {
-        if (*(long*)((char*)m_initVars + 0x114 + a) != 0) {
-            OBJ* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x114 + a), 3, 0);
-            *(long*)((char*)m_vars + 0x14 + b) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
-            *(long*)((char*)m_vars + 0x8c + b) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 1);
+    for (; i < 30; i++) {
+        if (*(long*)((char*)m_initVars + i * 12 + 0x114) != 0) {
+            OBJ* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + i * 12 + 0x114), 3, 0);
+            *(long*)((char*)m_vars + i * 4 + 0x14) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
+            *(long*)((char*)m_vars + i * 4 + 0x8c) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, 1);
             VIS_ZListOrderSet_C((VIS*)mdf, 3);
-            OBJ_ControlSet_C(*(OBJ**)((char*)m_initVars + 0x114 + a), 0x1000, 0);
+            OBJ_ControlSet_C(*(OBJ**)((char*)m_initVars + i * 12 + 0x114), 0x1000, 0);
         }
     }
     *(long*)((char*)m_initVars + 0x360) = MATANIM_GetInt_C(*(long*)((char*)m_vars + 0x14), 0, 2);
@@ -263,18 +253,18 @@ void RS2_Minimap_libs::Minimap_ObjectModifyState(object o, long v) {
 }
 
 // Minimap_ObjectRemove__16RS2_Minimap_libsF6object
-// NONMATCHING: 97.6% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_ObjectRemove(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    long found = 0;
-    for (; i < *(long*)((char*)m_initVars + 0x2e0); i++, off += 4) {
+    long i;
+    long found;
+    found = 0;
+    i = 0;
+    for (; i < *(long*)((char*)m_initVars + 0x2e0); i++) {
         if (found != 0) {
-            *(void**)((char*)m_initVars + (i - 1) * 4 + 0x280) = *(void**)((char*)m_initVars + off + 0x280);
-            *(long*)((char*)m_initVars + 0x2ac + off) = *(long*)((char*)m_initVars + 0x2b0 + off);
+            *(void**)((char*)m_initVars + (i - 1) * 4 + 0x280) = *(void**)((char*)m_initVars + i * 4 + 0x280);
+            *(long*)((char*)m_initVars + i * 4 + 0x2ac) = *(long*)((char*)m_initVars + i * 4 + 0x2b0);
         } else {
-            if ((unsigned long)*(void**)((char*)m_initVars + 0x280 + off) == (unsigned long)o.m_handle) {
+            if (*(void**)((char*)m_initVars + i * 4 + 0x280) == o.m_handle) {
                 found = 1;
             }
         }
@@ -298,7 +288,6 @@ void RS2_Minimap_libs::Minimap_ObjectIconHide() {
 }
 
 // Minimap_TranslateUV__16RS2_Minimap_libsFv
-// NONMATCHING: 98.9% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_TranslateUV() {
     SCR2CPP_Context ctx(m_scr);
     vector p2c;
@@ -307,13 +296,11 @@ void RS2_Minimap_libs::Minimap_TranslateUV() {
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x114 + *(long*)((char*)m_initVars + 0x110) * 12), &p20);
     vector p14;
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x368), &p14);
-    long key = *(long*)((char*)m_initVars + 0x118 + *(long*)((char*)m_initVars + 0x110) * 12);
     long i = 0;
-    long off12 = 0;
-    long off4 = 0;
-    for (; i < 30; i++, off12 += 12, off4 += 4) {
-        if (*(long*)((char*)m_initVars + 0x118 + off12) == key) {
-            OBJ* obj = *(OBJ**)((char*)m_initVars + 0x114 + off12);
+    long key = *(long*)((char*)m_initVars + 0x118 + *(long*)((char*)m_initVars + 0x110) * 12);
+    for (; i < 30; i++) {
+        if (*(long*)((char*)m_initVars + i * 12 + 0x118) == key) {
+            OBJ* obj = *(OBJ**)((char*)m_initVars + i * 12 + 0x114);
             if (obj != 0) {
                 vector p8;
                 OBJ_PosGet_C(obj, &p8);
@@ -330,48 +317,42 @@ void RS2_Minimap_libs::Minimap_TranslateUV() {
                     f30 = 1.5f * (p8.x - p20.x) + f30;
                     f29 = 1.5f * (p8.z - p20.z) + f29;
                 }
-                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 6, f28, f27);
-                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 9, f30, f29);
-                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x8c + off4), -1, 6, f28, f27);
-                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x8c + off4), -1, 9, f30, f29);
+                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x14), -1, 6, f28, f27);
+                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x14), -1, 9, f30, f29);
+                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x8c), -1, 6, f28, f27);
+                MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x8c), -1, 9, f30, f29);
             }
         }
     }
 }
 
 // Minimap_RotateUV__16RS2_Minimap_libsFv
-// NONMATCHING: 98.4% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_RotateUV() {
     SCR2CPP_Context ctx(m_scr);
     long key = *(long*)((char*)m_initVars + 0x118 + *(long*)((char*)m_initVars + 0x110) * 12);
     long i = 0;
-    long off4 = 0;
-    long off12 = 0;
-    for (; i < 30; i++, off12 += 12, off4 += 4) {
-        if (*(long*)((char*)m_initVars + 0x118 + off12) == key) {
-            if (*(long*)((char*)m_initVars + 0x114 + off12) != 0) {
-                MATANIM_SetFloat_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 0x19, (-*(float*)((char*)m_initVars + 0x35c)) / 0.01745329238474369f);
-                MATANIM_SetFloat_C(*(long*)((char*)m_vars + 0x8c + off4), -1, 0x19, (-*(float*)((char*)m_initVars + 0x35c)) / 0.01745329238474369f);
+    for (; i < 30; i++) {
+        if (*(long*)((char*)m_initVars + i * 12 + 0x118) == key) {
+            if (*(long*)((char*)m_initVars + i * 12 + 0x114) != 0) {
+                MATANIM_SetFloat_C(*(long*)((char*)m_vars + i * 4 + 0x14), -1, 0x19, (-*(float*)((char*)m_initVars + 0x35c)) / 0.01745329238474369f);
+                MATANIM_SetFloat_C(*(long*)((char*)m_vars + i * 4 + 0x8c), -1, 0x19, (-*(float*)((char*)m_initVars + 0x35c)) / 0.01745329238474369f);
             }
         }
     }
 }
 
 // Minimap_SetNoMaskUV__16RS2_Minimap_libsFv
-// NONMATCHING: 98.2% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_SetNoMaskUV() {
     SCR2CPP_Context ctx(m_scr);
     long i = 0;
-    long off4 = 0;
-    long off = 0;
-    for (; i < 30; i++, off += 0xc, off4 += 4) {
-        if (*(long*)((char*)m_initVars + 0x114 + off) != 0) {
-            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 6, 0.0001f, 0.0001f);
-            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 9, 0.5f, 0.5f);
-            MATANIM_SetFloat_C(*(long*)((char*)m_vars + 0x14 + off4), -1, 0x19, 0.0f);
-            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x8c + off4), -1, 6, 0.0001f, 0.0001f);
-            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + 0x8c + off4), -1, 9, 0.5f, 0.5f);
-            MATANIM_SetFloat_C(*(long*)((char*)m_vars + 0x8c + off4), -1, 0x19, 0.0f);
+    for (; i < 30; i++) {
+        if (*(long*)((char*)m_initVars + i * 12 + 0x114) != 0) {
+            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x14), -1, 6, 0.0001f, 0.0001f);
+            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x14), -1, 9, 0.5f, 0.5f);
+            MATANIM_SetFloat_C(*(long*)((char*)m_vars + i * 4 + 0x14), -1, 0x19, 0.0f);
+            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x8c), -1, 6, 0.0001f, 0.0001f);
+            MATANIM_SetFloat2_C(*(long*)((char*)m_vars + i * 4 + 0x8c), -1, 9, 0.5f, 0.5f);
+            MATANIM_SetFloat_C(*(long*)((char*)m_vars + i * 4 + 0x8c), -1, 0x19, 0.0f);
         }
     }
 }
@@ -486,7 +467,10 @@ void RS2_Minimap_libs::Minimap_Scale() {
     }
     MTH_tt_Matrix44 m130;
     OBJ_ScaleGetM44_C((OBJ*)((RS2_MinimapManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea8)))->MinimapManager_GetMinimapScaleGao().m_handle, &m130);
-    float sc = m130.m[0] * (1.0f / *(float*)((char*)m_vars + 0x104)) * f30;
+    float b = m130.m[0];
+    float c = 1.0f / *(float*)((char*)m_vars + 0x104);
+    float sc = c * b;
+    sc = sc * f30;
     OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x10c), sc, sc, 0.02f);
     MTH_tt_Matrix44 mi;
     OBJ_ScaleGetM44_C((OBJ*)((RS2_MinimapManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea8)))->MinimapManager_GetMinimapIconScaleGao().m_handle, &mi);
@@ -513,8 +497,7 @@ void RS2_Minimap_libs::Minimap_Scale() {
     MTH_tt_Matrix44 m70;
     OBJ_ScaleGetM44_C(*(OBJ**)((char*)m_initVars + 0x368), &m70);
     if (m70.m[0] < f29 / 2.0f) {
-        float s = f29 / 1.55f;
-        OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x368), s, s, s);
+        OBJ_ScaleSet_C(*(OBJ**)((char*)m_initVars + 0x368), f29 / 1.55f, f29 / 1.55f, f29 / 1.55f);
     }
 }
 
@@ -541,7 +524,6 @@ void RS2_Minimap_libs::Minimap_Rotate() {
 }
 
 // Minimap_Translate__16RS2_Minimap_libsFv
-// NONMATCHING: 99.9% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_Translate() {
     SCR2CPP_Context ctx(m_scr);
     vector p50;
@@ -552,10 +534,10 @@ void RS2_Minimap_libs::Minimap_Translate() {
         OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x368), &pa);
         mv = p50 - pa;
     } else {
-        mv = p50 - Minimap_GetMapPartsAveragePosition();
+        vector avg = Minimap_GetMapPartsAveragePosition();
+        mv = p50 - avg;
     }
-    vector r(p50.x + mv.x, p50.y + mv.y, p50.z + mv.z);
-    OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0x10c), &r);
+    PosSetV(*(OBJ**)((char*)m_initVars + 0x10c), vector(p50.x + mv.x, p50.y + mv.y, p50.z + mv.z));
     if (*(long*)((char*)m_vars + 0xc) != 0) {
         Minimap_TranslateUV();
     }
@@ -792,18 +774,16 @@ long RS2_Minimap_libs::Minimap_GetMapPart(long a, long b) {
 }
 
 // Minimap_GetMapPartsAveragePosition__16RS2_Minimap_libsFv
-// NONMATCHING: 98.9% register allocation or instruction ordering differs
 vector RS2_Minimap_libs::Minimap_GetMapPartsAveragePosition() {
     SCR2CPP_Context ctx(m_scr);
     long key = *(long*)((char*)m_initVars + 0x118 + *(long*)((char*)m_initVars + 0x110) * 12);
     vector sum(0.0f, 0.0f, 0.0f);
     long n = 0;
     long i = 0;
-    long off = 0;
-    for (; i < 30; i++, off += 12) {
-        if (*(long*)((char*)m_initVars + 0x118 + off) == key && *(long*)((char*)m_initVars + 0x114 + off) != 0) {
+    for (; i < 30; i++) {
+        if (*(long*)((char*)m_initVars + i * 12 + 0x118) == key && *(long*)((char*)m_initVars + i * 12 + 0x114) != 0) {
             vector p8;
-            OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x114 + off), &p8);
+            OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + i * 12 + 0x114), &p8);
             sum.x = sum.x + p8.x;
             sum.y = sum.y + p8.y;
             sum.z = sum.z + p8.z;
@@ -850,7 +830,6 @@ long RS2_Minimap_libs::Minimap_GetCurrentMapLevel() {
 }
 
 // Minimap_SetCurrentMapArea__16RS2_Minimap_libsFll6objectl
-// NONMATCHING: 96.9% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_SetCurrentMapArea(long a, long b, object o, long v) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x4) == 0) {
@@ -858,24 +837,26 @@ void RS2_Minimap_libs::Minimap_SetCurrentMapArea(long a, long b, object o, long 
     }
     if (v == 0 && *(long*)((char*)m_initVars + 0x110) != -1) {
         long cur = *(long*)((char*)m_initVars + 0x110);
-        if (*(long*)((char*)m_initVars + 0x118 + cur * 12) == a && *(long*)((char*)m_initVars + 0x11c + cur * 12) == b) {
+        long ca = *(long*)((char*)m_initVars + 0x118 + cur * 12);
+        long cb = *(long*)((char*)m_initVars + 0x11c + cur * 12);
+        if (ca == a && cb == b) {
             return;
         }
     }
     *(void**)((char*)m_initVars + 0x27c) = o.m_handle;
     *(long*)((char*)m_initVars + 0x110) = Minimap_GetMapPart(a, b);
     long i = 0;
-    long off12 = 0;
-    long off4 = 0;
-    for (; i < 30; i++, off12 += 12, off4 += 4) {
-        if (*(long*)((char*)m_initVars + 0x114 + off12) != 0) {
-            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x114 + off12), a == *(long*)((char*)m_initVars + 0x118 + off12));
-            if (*(long*)((char*)m_initVars + 0x11c + off12) == b) {
-                MATANIM_SetInt_C(*(long*)((char*)m_vars + 0x14 + off4), 0, 2, *(long*)((char*)m_initVars + 0x360));
-                MATANIM_SetInt_C(*(long*)((char*)m_vars + 0x8c + off4), 0, 2, *(long*)((char*)m_initVars + 0x364));
+    for (; i < 30; i++) {
+        if (*(long*)((char*)m_initVars + i * 12 + 0x114) != 0) {
+            long ar = *(long*)((char*)m_initVars + i * 12 + 0x118);
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + i * 12 + 0x114), ar == a);
+            long lv = *(long*)((char*)m_initVars + i * 12 + 0x11c);
+            if (lv == b) {
+                MATANIM_SetInt_C(*(long*)((char*)m_vars + i * 4 + 0x14), 0, 2, *(long*)((char*)m_initVars + 0x360));
+                MATANIM_SetInt_C(*(long*)((char*)m_vars + i * 4 + 0x8c), 0, 2, *(long*)((char*)m_initVars + 0x364));
             } else {
-                MATANIM_SetInt_C(*(long*)((char*)m_vars + 0x14 + off4), 0, 2, *(long*)((char*)m_initVars + 0x360) / 2);
-                MATANIM_SetInt_C(*(long*)((char*)m_vars + 0x8c + off4), 0, 2, (long)((float)*(long*)((char*)m_initVars + 0x364) / 2.5f));
+                MATANIM_SetInt_C(*(long*)((char*)m_vars + i * 4 + 0x14), 0, 2, *(long*)((char*)m_initVars + 0x360) / 2);
+                MATANIM_SetInt_C(*(long*)((char*)m_vars + i * 4 + 0x8c), 0, 2, (long)((float)*(long*)((char*)m_initVars + 0x364) / 2.5f));
             }
         }
     }
@@ -903,15 +884,14 @@ void RS2_Minimap_libs::Minimap_SetCurrentMapPart(long part, object o, long v) {
 }
 
 // Minimap_ChangeCurrentLevel__16RS2_Minimap_libsFl
-// NONMATCHING: 92.1% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_ChangeCurrentLevel(long lvl) {
     SCR2CPP_Context ctx(m_scr);
-    char* iv = (char*)m_initVars;
-    long cur = *(long*)(iv + 0x110);
-    if (cur == -1 || lvl == *(long*)(iv + 0x11c + cur * 12)) {
+    long cur = *(long*)((char*)m_initVars + 0x110);
+    if (cur == -1 || lvl == *(long*)((char*)m_initVars + 0x11c + cur * 12)) {
         return;
     }
-    Minimap_SetCurrentMapArea(*(long*)(iv + 0x118 + cur * 12), lvl, *(object*)(iv + 0x27c), 0);
+    long area = *(long*)((char*)m_initVars + 0x118 + cur * 12);
+    Minimap_SetCurrentMapArea(area, lvl, *(object*)((char*)m_initVars + 0x27c), 0);
 }
 
 // Minimap_HideMode__16RS2_Minimap_libsFv
@@ -923,7 +903,6 @@ void RS2_Minimap_libs::Minimap_HideMode() {
 }
 
 // Minimap_CornerMode__16RS2_Minimap_libsFv
-// NONMATCHING: 99.7% register allocation or instruction ordering differs
 void RS2_Minimap_libs::Minimap_CornerMode() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x350) = 2;
@@ -935,7 +914,7 @@ void RS2_Minimap_libs::Minimap_CornerMode() {
     OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x354), &pc);
     OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x354), &p18);
     OBJ_SightSet_C(m_obj, &p18, &pc);
-    *(float*)((char*)m_vars + 0x104) = 0.5f * *(float*)m_vars;
+    *(float*)((char*)m_vars + 0x104) = *(float*)m_vars / 2.0f;
     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0x368), 1);
     Minimap_SetCurrentMapPart(*(long*)((char*)m_initVars + 0x110), *(object*)((char*)m_initVars + 0x27c), 1);
 }
@@ -983,10 +962,9 @@ long RS2_Minimap_libs::Minimap_OnDestroy(ViD_tt_Stock_&) {
 }
 
 // Minimap_FirstInit__16RS2_Minimap_libsFR13ViD_tt_Stock_
-// NONMATCHING: 99.7% register allocation or instruction ordering differs
 long RS2_Minimap_libs::Minimap_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    *(float*)m_vars = *(float*)m_vars * 0.125f;
+    *(float*)m_vars *= 0.125f;
     *(void**)((char*)m_initVars + 0x368) = lbl_1_bss_E10;
     if (*(long*)((char*)m_vars + 0x4) == 0) {
         return 0;

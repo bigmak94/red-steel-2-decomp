@@ -523,3 +523,15 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - WARNING: `vector(v.x*lk, v.y*lk, v.z*(lk = f()))` reads `lk` before the assignment: use a separate statement.
 - P0262 has a `static void CamFPS_EmitAmi(vector&, const vector&)` at the end only to keep the
   `__ami__6vectorFRC6vector` instance emitted in that unit (shows as `[??]` in fmatch, harmless).
+
+## Round 4 wave 3, batch 8 (P0380 Minimap 41 -> 55 of 55)
+- Loops: index with `i * 12 + disp` instead of explicit `off += 12` induction variables (7 loops fixed).
+- `long i; long found; found = 0; i = 0;` (declare, then assign) swaps the `li` order/registers;
+  `long found = 0; long i = 0;` does not.
+- Float operand order: `x * 0.5f` gives `fmuls (k, x)`; the target's `(x, k)` comes from `x / 2.0f` or `x *= k`.
+- `(1.0f/x) * m00 * f30` always emits `fmuls f30, t`; `float b = m00; float c = 1.0f/x; float sc = c * b;
+  sc = sc * f30;` gives `t, f30`.
+- `==` with an unnamed load is order-insensitive; load into a named local first to keep the written order
+  (also hoists both loads above the compares).
+- `OBJ_PosSet_C(o, &vector(a,b,c))` gives `mr r4,r3`; a by-value wrapper `PosSetV(o, PosOf(x))` with a
+  `const vector&` consumer gives the target's `addi r4,r1,N`.
