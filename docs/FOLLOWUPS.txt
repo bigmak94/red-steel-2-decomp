@@ -39,3 +39,9 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Possible inliner-threshold difference vs the original build: original inlines small 3-float vector helpers
   (neg/sub/fill) that our flags keep out-of-line; `#pragma inlineforsize off` inlines them but also inlines
   `vector::vector(fff)` (target calls it). Check -inline / -opt size settings per TU (P0013 Weapon loop 99.3%).
+- Logic changes following the binary (round 4 batch 1, review): P0366 FirstInit SCR_CBAdd_C key 0xdffff (was 0xd);
+  Reinit (0xb94 guard polarity, 0.0001f at 0x41c/0x470, colour order, missing 0xea0 = 0, Fx_Launch last vector
+  IVV(0x9cc)); UpdateFireAnim second RotationFromCurves time IVF(0x8bc); P0370 UpdateShoot 0x94c else-branch and
+  GetNewRoundPosition Z clamp polarity.
+- Logic changes following the binary (round 4 batch 0, review): P0328 Universe_Copy_Raw2Chkp/Raw2Save/
+  BackupCheckPointInfos offsets +0x10000, loop bounds and copy directions of the else branches.

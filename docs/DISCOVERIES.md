@@ -467,3 +467,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   (AskForSave); `x * 0.5f` vs `x / 2.0f` decides the (x, k) operand order (ChapterScoreCompute).
 - MSYS `sed -i` strips CRLF silently: edit with Python bytes only.
 - `autoperm.py` picks functions from build/matched_rso.json, which is stale during a wave: use a lower `--min`.
+
+## Round 4 wave 2, batch 1 (P0370 18 -> 23 of 25, P0366 47 -> 52 of 54)
+- 99.x% with only label-name `A` lines can be a wrong constant VALUE (e.g. a hand-built int-to-float hack
+  gives another `@D_` magic double: write plain `(float)longvar`). Finder: `build/tmp/fix4_b01/badconst.py`.
+- `MTH_tt_Matrix44& operator=(const MTH_tt_Matrix44&);` declared with no body gives the
+  `bl __as__15MTH_tt_Matrix44FRC...` call instead of an inline copy loop (UpdateFireAnim 95.7 -> 99.7).
+- `unsigned long h = (unsigned long)obj.m_handle;` used for the first null test/compare makes later raw
+  `obj.m_handle` uses reload from the stack like the original (`cmplw` needs unsigned).
+- One function-scope `vector prev;` shares a slot across blocks; block-scope copies each get their own.
+- `a += f()` loads `a` after the call; `a = a + f()` caches the m_initVars pointer across it.
+- `float lim = 0.9f;` used in several compares is hoisted into one register; inline literals reload.
+- `char* iv = (char*)m_initVars;` declared before the context guard changes the saved-register choice.
+- Inlining limits seen: a helper taking `const vector&` + float is inlined only for a literal float and a
+  member lvalue/temporary vector; never for a variable float, a local/parameter vector, or two vectors.
