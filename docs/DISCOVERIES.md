@@ -456,3 +456,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   first-use order.
 - `fmatch` now treats two address-named labels as equal when section and address+addend agree (ours
   `lbl_1_bss_48` vs target `lbl_1_bss_38`+0x10).
+
+## Round 4 wave 2, batch 0 (P0328 Universe copy loops, 6 -> 14 of 15 OK)
+- Table copy loops: no explicit induction variables (`b += 8`, `off += 4`); index with `i*stride` and let the
+  compiler strength-reduce. 4-byte stride: `((long*)U)[i + K/4]`; strides 8/24: unparenthesised
+  `(char*)U + i*8 + K` (`(char*)U + (i*8 + K)` gives `add` + `lwz disp` instead of `addis; subi; lwzx`).
+- `addis r3,r3,1` + `lwz 0x36c4(r3)` is field 0x136C4: check small `UNIV_L()` offsets for a missing +0x10000.
+- Drop scratch copies (`v = A; X = v;` -> `X = A;`) and store literal `0` (no `z` local) in loops.
+- `const object o` in the definition also fixes "by-value object forwarded after a store" scheduling
+  (AskForSave); `x * 0.5f` vs `x / 2.0f` decides the (x, k) operand order (ChapterScoreCompute).
+- MSYS `sed -i` strips CRLF silently: edit with Python bytes only.
+- `autoperm.py` picks functions from build/matched_rso.json, which is stale during a wave: use a lower `--min`.
