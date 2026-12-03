@@ -1,0 +1,23 @@
+name: main
+object: sys/main.dol
+hash: 3eb1ad2a7c887e5ca8083deec81756aca2463849
+object_base: orig/RD2E41
+symbols: config/RD2E41/symbols.txt
+splits: config/RD2E41/splits.txt
+mw_comment_version: 14
+selfile: files/LynWiiRetail.sel
+selfile_hash: 7f08447758565e5045d2d5b7a5ae83fc653acc5e
+detect_objects: true
+detect_strings: true
+write_asm: true
+fill_gaps: true
+export_all: true
+modules:
+- object: files/Ai2CppWiiFinal.rso
+  hash: 6797d5debd13ebd289a9ae335b144d429abac1ad
+  name: Ai2CppWiiFinal
+  symbols: config/RD2E41/Ai2CppWiiFinal/symbols.txt
+  splits: config/RD2E41/Ai2CppWiiFinal/splits.txt
+  block_relocations:
+  # STD_strcmp loops back to its own entry; original has no relocation here
+  - source: .text:0x000C836C
