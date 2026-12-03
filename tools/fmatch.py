@@ -49,7 +49,7 @@ def build_index():
             with open(asm, encoding="utf-8", errors="replace") as f:
                 for line in f:
                     if line.startswith(".fn "):
-                        name = line[4:].split(",")[0].strip()
+                        name = line[4:].split(",")[0].strip().strip('"')
                         idx[name] = {"module": mod, "obj": str(obj.relative_to(ROOT)),
                                      "asm": str(asm.relative_to(ROOT))}
     with open(INDEX, "w", encoding="utf-8") as f:
@@ -73,7 +73,7 @@ def target_asm(sym, idx):
     out, on = [], False
     with open(ROOT / e["asm"], encoding="utf-8", errors="replace") as f:
         for line in f:
-            if line.startswith(".fn ") and line[4:].split(",")[0].strip() == sym:
+            if line.startswith(".fn ") and line[4:].split(",")[0].strip().strip('"') == sym:
                 on = True
             if on:
                 out.append(line.rstrip("\n"))

@@ -18,11 +18,11 @@ public:
     void Init(SCR* scr);
     long _Geea_DBG_StaticMine_Track();
     static long TRACK_Geea_DBG_StaticMine_Track(void* self, unsigned long);
-    virtual void Cast_Quest_LIB() {}
-    virtual void Cast_Ingredient_LIB() {}
-    virtual void Cast_Message_LIB() {}
-    virtual void Cast_CheckPoint_LIB() {}
-    virtual void Cast_Damage_LIB() {}
+    virtual Quest_LIB* Cast_Quest_LIB() {}
+    virtual Ingredient_LIB* Cast_Ingredient_LIB() {}
+    virtual Message_LIB* Cast_Message_LIB() {}
+    virtual CheckPoint_LIB* Cast_CheckPoint_LIB() {}
+    virtual Damage_LIB* Cast_Damage_LIB() {}
 };
 
 long Geea_DBG_StaticMine::_Geea_DBG_StaticMine_Track() {

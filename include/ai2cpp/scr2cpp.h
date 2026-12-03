@@ -38,6 +38,9 @@ class object {
 public:
     void* m_handle;
     object() { m_handle = 0; }
+    // User-declared copy ctor: makes `object` non-POD so by-value returns use a hidden
+    // pointer (r3 = return slot, r4 = this) like the original.
+    object(const object& o) { m_handle = o.m_handle; }
 };
 
 // ---- Script context ----
@@ -71,13 +74,23 @@ public:
     SCR2CPP_Root() { m_obj = 0; }
 };
 
+// Script "interfaces" that a model may implement (virtual bases of the model class).
+class Quest_LIB;
+class Ingredient_LIB;
+class Message_LIB;
+class CheckPoint_LIB;
+class Damage_LIB;
+
 class SCR2CPP_BaseModel : public virtual SCR2CPP_Root {
 public:
-    virtual void Cast_Quest_LIB() {}
-    virtual void Cast_Ingredient_LIB() {}
-    virtual void Cast_Message_LIB() {}
-    virtual void Cast_CheckPoint_LIB() {}
-    virtual void Cast_Damage_LIB() {}
+    // Base versions are a bare blr: pointer return type but no return statement.
+    // Overrides in a model class are `return this;` (implicit cast to the virtual base).
+    // vtable order (from __vt__14RS2_Mover_libs): Damage, CheckPoint, Message, Ingredient, Quest
+    virtual Damage_LIB* Cast_Damage_LIB() {}
+    virtual CheckPoint_LIB* Cast_CheckPoint_LIB() {}
+    virtual Message_LIB* Cast_Message_LIB() {}
+    virtual Ingredient_LIB* Cast_Ingredient_LIB() {}
+    virtual Quest_LIB* Cast_Quest_LIB() {}
 };
 
 #endif
