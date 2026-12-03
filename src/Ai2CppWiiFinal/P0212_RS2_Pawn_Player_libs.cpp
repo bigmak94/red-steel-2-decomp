@@ -1192,7 +1192,6 @@ long RS2_Pawn_Player_libs::Texec_PlayerTrainEffectSet(ViD_tt_Stock_& stk) {
     *(long*)((char*)m_initVars + 0x1ef8) = *(long*)((char*)&stk + 0x28);
     return 0;
 }
-// NONMATCHING: 99.7% register choice for k (target r28, ours r29)
 long RS2_Pawn_Player_libs::Texec_PlayerChapterAchieve(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long k;
@@ -1206,8 +1205,7 @@ long RS2_Pawn_Player_libs::Texec_PlayerChapterAchieve(ViD_tt_Stock_& stk) {
         if (k > *(long*)UNIVA(0x10)) {
             *(long*)UNIVA(0x10) = k;
         }
-        long k1 = *(long*)&stk + 1;
-        *(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNIVA(0x138fc)) * 0x2c + 0x13884) = k1;
+        *(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNIVA(0x138fc)) * 0x2c + 0x13884) = (*(long*)&stk + 1);
         if (*(long*)&stk != 7) {
             ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)UNIVA(0x13e88)))->RS2_LoadingManager_AnticipateLastLoaded(*(unsigned long*)UNIVA(0x13c58), 1);
             Global_SetIsTransitingChapters(m_scr, ObjFromPtr(m_obj), 1);

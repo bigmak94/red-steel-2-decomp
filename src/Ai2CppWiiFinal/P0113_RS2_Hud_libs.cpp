@@ -281,8 +281,8 @@ long RS2_Hud_libs::Hud_Functions_Init(SCR* scr) {
 static char lbl_1_rodata_1E60[] = "\n";
 
 // CutDebugText__12RS2_Hud_libsFPc
-// NONMATCHING: 99.0% register order of this/t29/t30
 char* RS2_Hud_libs::CutDebugText(char* s) {
+    char*t30;
     long b8[2];
     SCR2CPP_Context ctx(m_scr);
     char* dbg = "[DEBUG]";
@@ -294,7 +294,7 @@ char* RS2_Hud_libs::CutDebugText(char* s) {
     char* t29 = SCR_unichar2string_C(b8);
     DBG_TraceString_C(m_scr, 3, t29);
     DBG_TraceString_C(m_scr, 3, lbl_1_rodata_1E60);
-    char* t30 = SCR_unichar2string_C(b48);
+    t30 = SCR_unichar2string_C(b48);
     long id1 = MGM_GetObjectIDFromString_C(dbg);
     long id2 = MGM_GetObjectIDFromString_C(t29);
     if (id2 == id1) {
@@ -451,18 +451,13 @@ long RS2_Hud_libs::RS2_Hud_Text_Functions_Init(SCR* scr) {
 }
 
 // TExec_StartDialogs__12RS2_Hud_libsFR13ViD_tt_Stock_
-// NONMATCHING: 98.7% stock word copy register order
 long RS2_Hud_libs::TExec_StartDialogs(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long* w = (long*)&stk;
-    long a = w[1];
-    long b = w[2];
-    long c = w[3];
-    long d = w[4];
-    w[0] = a;
-    w[1] = b;
-    w[2] = c;
-    w[3] = d;
+    w[0] = (w[1]);
+    w[1] = (w[2]);
+    w[2] = (w[3]);
+    w[3] = (w[4]);
     w[4] = 0;
     Hud_SetupDialogs(stk);
     return 0;

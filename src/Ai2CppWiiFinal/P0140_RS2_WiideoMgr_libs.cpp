@@ -225,16 +225,15 @@ long RS2_WiideoMgr_libs::WiideoMgr_GetRunningVideoState() {
     return IVARS->f04;
 }
 
-// NONMATCHING: 99.4% register choice for the 0 store vs the o1 handle load
 long RS2_WiideoMgr_libs::WiideoMgr_ProcessWiideo(long a, long b, long c, long d, long e, long f, const object o1, const object o2) {
     SCR2CPP_Context ctx(m_scr);
-    void* h1 = o1.m_handle;
     IVARS->f18 = d;
     IVARS->f1C = e;
     IVARS->f00 = b;
     IVARS->f08 = a;
     IVARS->f14 = f;
     IVARS->f0C = 0;
+    void* h1 = o1.m_handle;
     IVARS->f24 = (OBJ*)h1;
     IVARS->f28 = o2.m_handle;
     if (c == 0) {

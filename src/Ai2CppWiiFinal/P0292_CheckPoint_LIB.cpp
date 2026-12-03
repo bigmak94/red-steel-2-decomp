@@ -629,8 +629,8 @@ void CheckPoint_LIB::ChkPt_LoadingVerbose(object o, long v) {
 }
 
 // Actor_UpdateDataFromLastCheckpoint__14CheckPoint_LIBF6object
-// NONMATCHING: 99.6% key/ob register swap (r30/r31)
 void CheckPoint_LIB::Actor_UpdateDataFromLastCheckpoint(object o) {
+    OBJ*ob;
     SCR2CPP_Context ctx(m_scr);
     long data[6];
     Global_ResetCheckstock(m_scr, ObjFromPtr(m_obj), data);
@@ -638,7 +638,7 @@ void CheckPoint_LIB::Actor_UpdateDataFromLastCheckpoint(object o) {
     long p = Actor_CheckpointPersistancy();
     if ((unsigned long)(p - 1) <= 5) {
         if (!OBJ_IsDuplicated_C(m_obj)) {
-            OBJ* ob = m_obj;
+            ob = m_obj;
             OBJ_ListSet_C(ob, OBJ_ListGet_C(ob) | 0x2000);
         }
         if (ChkPt_LoadCheckPointInfosForObject(key, data)) {

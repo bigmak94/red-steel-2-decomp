@@ -499,7 +499,6 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateBackupPointerValues(float f) {
     *(float*)((char*)m_vars + 0x4) = p.x;
     *(float*)((char*)m_vars + 0x8) = p.y;
 }
-// NONMATCHING: 99% stack slot order of the Scale/Limit temporaries
 vector RS2_Input_Wiimote_libs::Wiimote_GetLastValidPointerValues() {
     SCR2CPP_Context ctx(m_scr);
     vector ret(0.5f, 0.5f, 0.0f);
@@ -511,8 +510,7 @@ vector RS2_Input_Wiimote_libs::Wiimote_GetLastValidPointerValues() {
             ret = tmp;
             vector s = Wiimote_ScaleAndCenterPointer(ret);
             ret = s;
-            vector l = Wiimote_LimitPointerVector(ret);
-            ret = l;
+            ret = Wiimote_LimitPointerVector(ret);
         }
     }
     return ret;

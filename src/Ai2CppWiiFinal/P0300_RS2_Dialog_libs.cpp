@@ -344,7 +344,6 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
     return 1;
 }
 
-// NONMATCHING: 99.0% this/o2 land in r29/r30 swapped vs target; constant registers differ
 void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, const object o1, const object o2, long l) {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     Dialog_Functions_Stop();
@@ -359,12 +358,12 @@ void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, const obj
     IVF(0x44) = 0.0f;
     SUB_SetBlockDefaultDuration_C(*(float*)m_vars);
     IVL(0x2c) = TXG_LinesGetCount_C(IVL(0x10));
-    long h2 = (long)o2.m_handle;
     IVL(0x28) = -1;
     IVF(0xc) = f;
     IVL(0x14) = 1;
     IVL(0x40) = 0;
     IVL(0x24) = 0;
+    long h2 = (long)o2.m_handle;
     MVL(0x4) = h2;
     IVL(0x54) = l;
     IVL(0x50) = Dialog_Functions_SetupNextBlock();

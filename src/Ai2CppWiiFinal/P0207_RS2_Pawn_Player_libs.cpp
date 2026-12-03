@@ -1075,7 +1075,6 @@ public:
 
 // ---- functions (address order) ----
 
-// NONMATCHING: 99.6% float temp / magic constant register assignment in the ratio computation
 void RS2_Pawn_Player_libs::PawnPlr_SwitchToWeapon(long id) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)PawnPlr_GetGun()))->Weapon_Display(0);
@@ -1104,10 +1103,7 @@ void RS2_Pawn_Player_libs::PawnPlr_SwitchToWeapon(long id) {
     if (total == 0) {
         HUD()->Hud_GunIsEmpty();
     } else {
-        long bpm = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetBulletPerMagazine();
-        float fb = (float)bpm;
-        float fa = (float)a;
-        float ratio = fa / fb;
+        float ratio = ((float)a) / ((float)(((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetBulletPerMagazine()));
         if (ratio <= 0.2f) {
             HUD()->Hud_GunNearEmpty();
         } else {

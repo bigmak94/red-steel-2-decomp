@@ -254,10 +254,7 @@ long RS2_Cam_FPS::_tck_LockedCam() {
         return 5;
     }
     CamFPS_ApplyTransformations(0);
-    object ob = *(object*)&m_obj;
-    long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ob);
-    CamFPS_BlockingUpdate(dt, valid);
+    CamFPS_BlockingUpdate(SlowMotion_GetRealDT(m_scr, (*(object*)&m_obj)), (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid()));
     CamFPS_HandleLockedRotation();
     CamFPS_UpdateProceduralSlash();
     CamFPS_UpdateBOB();

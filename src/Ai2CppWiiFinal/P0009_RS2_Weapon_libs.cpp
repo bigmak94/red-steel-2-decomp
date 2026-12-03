@@ -522,12 +522,12 @@ void RS2_Weapon_libs::Weapon_AddUpgrade(long l) {
     Weapon_UpgradeEffect(l, cur + 1);
 }
 
-// NONMATCHING: 98.3% register allocation: original coalesces adj with n (r30) and q with l (r31), uses 3 saved regs instead of 4
 void RS2_Weapon_libs::Weapon_AddUpgradeSpecific(long l, long n) {
+    long q;
     SCR2CPP_Context ctx(m_scr);
     long adj = -1;
     if (n != 0) adj = 0;
-    long q = l / 2;
+    q = l / 2;
     long bit = 1 << (q * 4 + (adj + MTH_IntModulo_C(l, 2)));
     long mask = -16;
     for (long i = 0; i < q; i++) {

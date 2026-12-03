@@ -198,12 +198,12 @@ long RS2_SoundManager_libs::SoundManager_Music_AddRequest(S_SoundRequest& r) {
     return 0;
 }
 
-// NONMATCHING: 98.8% loop counter / best-value registers swapped (r28/r30)
 long RS2_SoundManager_libs::SoundManager_Music_GetMostPrioRequestFromStack() {
+    long i;
     SCR2CPP_Context ctx(m_scr);
-    long best = 0;
     long idx = 0;
-    long i = 0;
+    long best = 0;
+    i = 0;
     for (; i < 10; i++) {
         if (!SoundManager_Music_IsNullStruct(SMV->arr[i])) {
             if (best < SMV->arr[i].a) {
@@ -215,11 +215,11 @@ long RS2_SoundManager_libs::SoundManager_Music_GetMostPrioRequestFromStack() {
     return idx;
 }
 
-// NONMATCHING: 99.5% loop counter / count registers swapped (register order)
 long RS2_SoundManager_libs::SoundManager_Music_GetNbRequestInStack() {
+    long i;
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
     long n = 0;
+    i = 0;
     for (; i < 10; i++) {
         if (!SoundManager_Music_IsNullStruct(SMV->arr[i])) n++;
     }

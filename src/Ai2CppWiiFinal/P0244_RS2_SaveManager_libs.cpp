@@ -294,7 +294,6 @@ long RS2_SaveManager_libs::SAV_FirstInit(ViD_tt_Stock_&) {
     return 0;
 }
 
-// NONMATCHING: 97.4% register choice for the stored value (li 1 hoisted before the load)
 void RS2_SaveManager_libs::SaveManager_Save(long slot) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
@@ -309,8 +308,7 @@ void RS2_SaveManager_libs::SaveManager_Save(long slot) {
             IV(0xc) = slot;
             IV(0x18) = 0;
             if (SaveManager_SlotIsEmpty(UNIVL(0x138fc))) {
-                long off = UNIVL(0x138fc) * 0x2c;
-                *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x13874) = 1;
+                *(long*)((char*)SCR_go_GetUniverseInit() + (UNIVL(0x138fc) * 0x2c) + 0x13874) = 1;
                 IV(0x10) = IV(0x10) + 1;
             } else {
                 IV(0x10) = IV(0x10) + 1;

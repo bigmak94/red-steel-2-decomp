@@ -587,13 +587,12 @@ void RS2_PlayerController_libs::PC_NotifyNotNearActionnable(object o) {
     }
 }
 
-// NONMATCHING: 99.7% float constant and m_vars register allocation differ
 void RS2_PlayerController_libs::PC_NotifyNearDoorDevice(const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (((PCDoorVars*)m_vars)->flag != 0) return;
     ((PCDoorVars*)m_vars)->flag = 1;
-    float f = 0.0f;
     { PCDoorVars* p = (PCDoorVars*)m_vars; p->door.m_handle = o.m_handle; }
+    float f = 0.0f;
     object t;
     if (((RS2_DoorDevice_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((PCDoorVars*)m_vars)->door.m_handle, 0, 0)))->DoorDevice_IsNewTechDoor()) {
         t = ((RS2_DoorDevice_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)((PCDoorVars*)m_vars)->door.m_handle, 0, 0)))->DoorDevice_TechDoor_GetPlayerSidePDAHoleGao();
