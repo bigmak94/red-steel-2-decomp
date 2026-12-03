@@ -760,6 +760,166 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateRound() {
     }
 }
 
+struct ZDE;
+OBJ* MDF_OwnerGet_C(MDF* m);
+void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void ZDE_GetMin_C(ZDE* z, MTH_tt_Vector3* v);
+void ZDE_GetMax_C(ZDE* z, MTH_tt_Vector3* v);
+
+// NONMATCHING: 93% logic decoded from asm; frame is 0x10 bytes short (ZDE/FindZde vector copies not reproduced)
+vector GEEA_Mover_libs::GEEA_Mover_GetNewRoundPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    if (GEEA_IV_L(0x5e0) == 0) {
+        return GEEA_Mover_Functions_GetCurrentPosition();
+    }
+    vector cur = GEEA_Mover_Functions_GetCurrentPosition();
+    OBJ_MDFGet_C((OBJ*)GEEA_IV_L(0x5e0), 0, 0);
+    float h = GEEA_Mover_Functions_GetTargetHeight();
+    vector spawn = GEEA_Mover_Functions_GetSpawnerPosition();
+    if (GEEA_IV_L(0x204) == 0) {
+        cur = vector(cur.x, cur.y, h);
+    }
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&GEEA_IV_V(0x5f4))) {
+        GEEA_IV_F(0x5f4) = MTH_FloatRand_C(-1.0f, 1.0f);
+        GEEA_IV_F(0x5f8) = MTH_FloatRand_C(-1.0f, 1.0f);
+        GEEA_IV_F(0x5fc) = 0.0f;
+        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&GEEA_IV_V(0x5f4))) {
+            GEEA_IV_F(0x5f4) = 0.5f;
+        }
+        vector nd;
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&GEEA_IV_V(0x5f4), (MTH_tt_Vector3*)&nd);
+        GEEA_IV_V(0x5f4) = nd;
+    }
+    float dt = TIME_GetDT_C();
+    vector v1 = GEEA_IV_V(0x5f4) * GEEA_MV_F(0x18);
+    vector v2 = v1 * dt;
+    vector p = cur + v2;
+    if (GEEA_IV_L(0x204) != 0) {
+        if ((p.z - h) * (cur.z - h) < 0.0f) {
+            p.z = h;
+            GEEA_IV_F(0x5fc) = 0.0f;
+        }
+    }
+    long zde = Geea_GetCurrentZde();
+    long r27 = ZDE_ZdePosOverlap_C((ZDE*)zde, (MTH_tt_Vector3*)&p);
+    if (r27 == 0) {
+        if (Geea_FindZde(p)) {
+            r27 = 1;
+            zde = Geea_GetCurrentZde();
+        }
+    }
+    p -= spawn;
+    cur -= spawn;
+    OBJ* owner = MDF_OwnerGet_C((MDF*)zde);
+    vector lp;
+    MTH_VecGlobalToLocal_C(owner, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&lp);
+    p = lp;
+    vector lc;
+    MTH_VecGlobalToLocal_C(owner, (MTH_tt_Vector3*)&cur, (MTH_tt_Vector3*)&lc);
+    cur = lc;
+    vector ld;
+    MTH_VecGlobalToLocal_C(owner, (MTH_tt_Vector3*)&GEEA_IV_V(0x5f4), (MTH_tt_Vector3*)&ld);
+    GEEA_IV_V(0x5f4) = ld;
+    vector mn;
+    vector mx;
+    ZDE_GetMin_C((ZDE*)zde, (MTH_tt_Vector3*)&mn);
+    ZDE_GetMax_C((ZDE*)zde, (MTH_tt_Vector3*)&mx);
+    vector half = (mn + mx) * 0.5f;
+
+    if (r27 != 0) {
+        if (GEEA_IV_F(0x4c4) > 0.0f) {
+            float dt2 = TIME_GetDT_C();
+            float step = GEEA_IV_F(0x4c4) * dt2;
+            float t;
+            t = (mx.y - p.y) / (mx.y - half.y);
+            if (t < 0.9f) {
+                float u = 1.0f - t;
+                GEEA_IV_F(0x5f8) = GEEA_IV_F(0x5f8) - step * (u * u);
+            }
+            t = (p.y - mn.y) / (half.y - mn.y);
+            if (t < 0.9f) {
+                float u = 1.0f - t;
+                GEEA_IV_F(0x5f8) = GEEA_IV_F(0x5f8) + step * (u * u);
+            }
+            t = (mx.x - p.x) / (mx.x - half.x);
+            if (t < 0.9f) {
+                float u = 1.0f - t;
+                GEEA_IV_F(0x5f4) = GEEA_IV_F(0x5f4) - step * (u * u);
+            }
+            t = (p.x - mn.x) / (half.x - mn.x);
+            if (t < 0.9f) {
+                float u = 1.0f - t;
+                GEEA_IV_F(0x5f4) = GEEA_IV_F(0x5f4) + step * (u * u);
+            }
+            MTH_VecSetNormalize_C((MTH_tt_Vector3*)&GEEA_IV_V(0x5f4));
+        }
+        vector a1;
+        MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&a1);
+        p = a1;
+        vector a2;
+        MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&cur, (MTH_tt_Vector3*)&a2);
+        cur = a2;
+        vector a3;
+        MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&GEEA_IV_V(0x5f4), (MTH_tt_Vector3*)&a3);
+        GEEA_IV_V(0x5f4) = a3;
+        p += spawn;
+        cur += spawn;
+        return p;
+    }
+    mn -= cur;
+    mx -= cur;
+    float f2 = 0.0f;
+    if (GEEA_IV_L(0x204) != 0) {
+        if (cur.z > mx.z) {
+            f2 = h - cur.z;
+        } else if (!(cur.z >= mn.z)) {
+            f2 = h - cur.z;
+        }
+    }
+    mn.z = f2;
+    mx.z = f2;
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&mn)) {
+        return mx;
+    }
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&mx)) {
+        return mn;
+    }
+    vector nmn;
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&nmn);
+    mn = nmn;
+    vector nmx;
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&mx, (MTH_tt_Vector3*)&nmx);
+    mx = nmx;
+    float rnd = MTH_FloatRand_C(0.0f, 1.0f);
+    vector bl;
+    MTH_VecBlend_C((MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&mx, rnd, (MTH_tt_Vector3*)&bl);
+    GEEA_IV_V(0x5f4) = bl;
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&GEEA_IV_V(0x5f4))) {
+        vector sum = mn + mx;
+        return vector(sum.x * 0.5f, sum.y * 0.5f, sum.z * 0.5f);
+    }
+    vector nd2;
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&GEEA_IV_V(0x5f4), (MTH_tt_Vector3*)&nd2);
+    GEEA_IV_V(0x5f4) = nd2;
+    vector b1;
+    MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&b1);
+    p = b1;
+    vector b2;
+    MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&cur, (MTH_tt_Vector3*)&b2);
+    cur = b2;
+    vector b3;
+    MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&GEEA_IV_V(0x5f4), (MTH_tt_Vector3*)&b3);
+    GEEA_IV_V(0x5f4) = b3;
+    p += spawn;
+    cur += spawn;
+    float dt3 = TIME_GetDT_C();
+    vector w = GEEA_IV_V(0x5f4) * GEEA_MV_F(0x18);
+    vector w2 = w * dt3;
+    p = cur + w2;
+    ZDE_ZdePosOverlap_C((ZDE*)zde, (MTH_tt_Vector3*)&p);
+    return p;
+}
 void GEEA_Mover_libs::GEEA_Mover_UpdateRotationToPlayer() {
     SCR2CPP_Context ctx(m_scr);
     GEEA_IV_V(0x4b0) = GEEA_Mover_libs::GEEA_Mover_Functions_GetPlayerPosition();

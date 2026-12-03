@@ -33,7 +33,7 @@ public:
 
 void SCR_TrackCurStop_C();
 
-// NONMATCHING: 96.7% register allocation of the loop counters and hoisted 0/-1 constants differs
+// NONMATCHING: 97.0% constant hoisting (0, -1, 0.0f) and loop-register assignment differ
 long RS2_BarksManager::_BarksManager_Track_Init() {
     long i;
     long s;
@@ -42,7 +42,8 @@ long RS2_BarksManager::_BarksManager_Track_Init() {
     for (i = 0; i < 3; i++) {
         for (s = 0, off = 0; s < 9; s++, off += 0x128) {
             *(long*)((char*)m_vars + off + 0x8) = 0;
-            for (long r = 0, r6 = 0; r < 5; r++, r6 += 0x30) {
+            r6 = 0;
+            for (long r = 0; r < 5; r++, r6 += 0x30) {
                 for (long c = 0, r7 = 0; c < 3; c++, r7 += 0x10) {
                     long b = off + r6 + r7;
                     *(long*)((char*)m_vars + b + 0x10) = 0;

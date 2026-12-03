@@ -287,11 +287,9 @@ long FightSpawnPoint_libs::FightSpawnPoint_IsVisibleSpawnReady() {
     return 0;
 }
 
-// NONMATCHING: 99.2% register allocation of m_initVars loads
 long FightSpawnPoint_libs::FightSpawnPoint_IsSpawnTimeReady(long a) {
     SCR2CPP_Context ctx(m_scr);
-    long v408 = *(long*)((char*)m_initVars + 0x408);
-    if (v408 != 0 && *(long*)((char*)m_initVars + 0x40c) >= v408) {
+    if (*(long*)((char*)m_initVars + 0x408) != 0 && *(long*)((char*)m_initVars + 0x40c) >= *(long*)((char*)m_initVars + 0x408)) {
         return 0;
     }
     if (*(long*)((char*)m_initVars + 0x414) == 1 || *(long*)((char*)m_initVars + 0x418) == 1) {
@@ -372,12 +370,12 @@ void FightSpawnPoint_libs::FightSpawnPoint_Spawn(object o) {
     SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_488);
 }
 
-// NONMATCHING: 96.8% register order of cur/i/freeCnt differs; no-candidate path matches
 object FightSpawnPoint_libs::FightSpawnPoint_GetNextSpawnPoint() {
     SCR2CPP_Context ctx(m_scr);
     long cur = 0;
     long freeCnt = 0;
-    for (long i = 0; i < 3; i++) {
+    long i;
+    for (i = 0; i < 3; i++) {
         void* v = *(void**)((char*)m_initVars + 0x24 + i * 4);
         if (v != 0) {
             if (((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)v, 0, 0)))->FightSpawnPoint_HasSentinel() == 0) {
@@ -389,8 +387,7 @@ object FightSpawnPoint_libs::FightSpawnPoint_GetNextSpawnPoint() {
         return ObjFromHandle(0);
     }
     long pick = MTH_IntRand_C(0, freeCnt);
-    cur = 0;
-    for (long i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         void* v = *(void**)((char*)m_initVars + 0x24 + i * 4);
         if (v != 0) {
             if (((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)v, 0, 0)))->FightSpawnPoint_HasSentinel() == 0) {

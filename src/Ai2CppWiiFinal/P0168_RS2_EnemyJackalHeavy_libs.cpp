@@ -739,7 +739,8 @@ void OBJ_LocalPosSet_C(OBJ* o, OBJ* p, MTH_tt_Vector3* v);
 void MDF_ControlApplySet_C(MDF* m, long v);
 struct SKL;
 SKL* SKL_ObjGetByChannel_C(SKL* s, long c);
-void* VIS_MaterialGet_C(void* v);
+struct VIS;
+void* VIS_MaterialGet_C(VIS* v);
 struct K3D_material;
 void* MAT_KeyGet_C(K3D_material* m);
 long MATANIM_CreateGlobalAnim_C(long k, long a);
@@ -1096,7 +1097,6 @@ void RS2_EnemyJackalHeavy_libs::Enemy_AttachWeapons() {
 }
 
 // Enemy_InitiliazeSettings__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 91% register allocation (this in r28 instead of r29; zero/1.0 constants)
 void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeSettings();
@@ -1153,9 +1153,9 @@ void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeSettings() {
     FI(long, 0x2ea0) = 1;
     FV(long, 0x92c) = 80;
     FV(float, 0x1a80) = 1.0f;
-    FV(float, 0x2c38) = MTH_FloatCos_C(DegToRad(m_scr, object(), 45.0f));
-    FV(float, 0x2c3c) = MTH_FloatCos_C(DegToRad(m_scr, object(), 90.0f));
-    FV(float, 0x2c40) = MTH_FloatCos_C(DegToRad(m_scr, object(), 100.0f));
+    FV(float, 0x2c38) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromPtr(m_obj), 45.0f));
+    FV(float, 0x2c3c) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromPtr(m_obj), 90.0f));
+    FV(float, 0x2c40) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromPtr(m_obj), 100.0f));
     FV(long, 0x2c34) = 1;
     FI(long, 0x2de0) = 1;
     *(vector*)((char*)m_vars + 0x224) = vector(0.0f, 0.0f, 0.0f);

@@ -103,16 +103,18 @@ vector RS2_Input_Base_libs::InputBase_GetPadPosition(long idx) {
     }
     return r;
 }
-// NONMATCHING: 99% vector construction order/slot of the two temporaries differs
+inline float AngleVsAxisX(vector& v) {
+    vector c(0.0f, 0.0f, 1.0f);
+    vector a(1.0f, 0.0f, 0.0f);
+    return MTH_VecAngle_C(&a, &v, &c);
+}
 vector RS2_Input_Base_libs::InputBase_GetPadNormAndAngle(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (InputBase_IsConnectedAndWorking()) {
         vector v;
         IO_JoystickStickGet_C(IBV(long, 0x20), idx, &v);
         float norm = MTH_VecNorm_C(&v);
-        vector c(0.0f, 0.0f, 1.0f);
-        vector a(1.0f, 0.0f, 0.0f);
-        float ang = MTH_VecAngle_C(&a, &v, &c);
+        float ang = AngleVsAxisX(v);
         return vector(norm, ang, 0.0f);
     }
     return vector(0.0f, 0.0f, 0.0f);

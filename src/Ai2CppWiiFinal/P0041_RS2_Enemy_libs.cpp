@@ -747,7 +747,7 @@ void RS2_Enemy_libs::Enemy_Sfx_CeilingStruck(float speed) {
 }
 
 // Enemy_Sfx_HitMetal__14RS2_Enemy_libsFv
-// NONMATCHING: 98.2% minor stack/arg ordering
+// NONMATCHING: 99.3% minor stack/arg ordering
 void RS2_Enemy_libs::Enemy_Sfx_HitMetal() {
     SCR2CPP_Context ctx(m_scr);
     object w = Enemy_GetMyAttackingWeapon();
@@ -825,7 +825,7 @@ vector RS2_Enemy_libs::Enemy_GetDeflectPosition() {
 }
 
 // Enemy_Sfx_AttackHitGround__14RS2_Enemy_libsFf
-// NONMATCHING: 99.0% minor stack/arg ordering
+// NONMATCHING: 99.7% stack slots of the bank/pos/temp vectors (ordering differs)
 void RS2_Enemy_libs::Enemy_Sfx_AttackHitGround(float f) {
     SCR2CPP_Context ctx(m_scr);
     vector w;
@@ -1036,7 +1036,7 @@ void RS2_Enemy_libs::Enemy_Sfx_AttackSlash_SetActivity(long mode, float f) {
 }
 
 // Enemy_Sfx_AttackBuildUp__14RS2_Enemy_libsFl
-// NONMATCHING: 89.6% branch structure and vector temporaries
+// NONMATCHING: 92.5% register allocation (saved regs) and launch argument order
 void RS2_Enemy_libs::Enemy_Sfx_AttackBuildUp(long flag) {
     SCR2CPP_Context ctx(m_scr);
     if (flag != 0) {
@@ -1045,23 +1045,21 @@ void RS2_Enemy_libs::Enemy_Sfx_AttackBuildUp(long flag) {
         }
         if (FLD(long, FLD(void*, this, 0x78), 0x8ac) == -1) {
             long p = FLD(long, FLD(void*, this, 0x7c), 0x2f30);
-            if (p == 0xf) {
+            long id = -1;
+            if (p == 1) {
+                id = 0x3000c;
+            } else if (p == 5) {
+                id = 0x2000d;
+            } else if (p == 0xf) {
                 long h1 = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), 0x2000d, object(), -1, Enemy_Sfx_ObjOf(FLD(void*, FLD(void*, this, 0x78), 0x58)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), *(vector*)((char*)FLD(void*, this, 0x78) + 0x820), 1, 0.0f, FLD(float, FLD(void*, this, 0x78), 0x82c), 0);
                 FLD(long, FLD(void*, this, 0x78), 0x8ac) = h1;
                 long h2 = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), 0x2000d, object(), -1, Enemy_Sfx_ObjOf(FLD(void*, FLD(void*, this, 0x78), 0x84)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), *(vector*)((char*)FLD(void*, this, 0x78) + 0x820), 1, 0.0f, FLD(float, FLD(void*, this, 0x78), 0x82c), 0);
                 FLD(long, FLD(void*, this, 0x78), 0x8b0) = h2;
-            } else {
-                long id = -1;
-                if (p == 1) {
-                    id = 0x3000c;
-                } else if (p == 5) {
-                    id = 0x2000d;
-                }
-                if (id != -1) {
-                    long h3 = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), id, object(), -1, Enemy_Sfx_ObjOf(FLD(void*, FLD(void*, this, 0x78), 0x8a4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), *(vector*)((char*)FLD(void*, this, 0x78) + 0x820), 1, 0.0f, FLD(float, FLD(void*, this, 0x78), 0x82c), 0);
-                    FLD(long, FLD(void*, this, 0x78), 0x8ac) = h3;
-                    FLD(long, FLD(void*, this, 0x78), 0x8b0) = -1;
-                }
+            }
+            if (id != -1) {
+                long h3 = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))->SfxManager_Fx_Launch(Enemy_Sfx_MeObj(), id, object(), -1, Enemy_Sfx_ObjOf(FLD(void*, FLD(void*, this, 0x78), 0x8a4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), *(vector*)((char*)FLD(void*, this, 0x78) + 0x820), 1, 0.0f, FLD(float, FLD(void*, this, 0x78), 0x82c), 0);
+                FLD(long, FLD(void*, this, 0x78), 0x8ac) = h3;
+                FLD(long, FLD(void*, this, 0x78), 0x8b0) = -1;
             }
         }
     } else {

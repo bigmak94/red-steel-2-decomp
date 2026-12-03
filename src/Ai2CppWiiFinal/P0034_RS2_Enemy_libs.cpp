@@ -1015,7 +1015,7 @@ void RS2_Enemy_libs::Pawn_ProcessEnemyMeleeAttackImpact(object) {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 94.6% float constant load and handle store are scheduled differently
+// NONMATCHING: 94.2% argument register order of the copy-ctor call and the handle load register differ
 void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_CanBeDamagedByTargetBullet()) {
@@ -1184,6 +1184,7 @@ long RS2_Enemy_libs::Enemy_IsVideoStartFadeFinished() {
 
 inline vector DVB_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 struct DVB_ObjFromHandle : object { DVB_ObjFromHandle(long h) { m_handle = (void*)h; } };
+// NONMATCHING: 99.5% stack slots of the handle words are one word off from the original
 void RS2_Enemy_libs::Enemy_DeathVanishBegin() {
     SCR2CPP_Context ctx(m_scr);
     long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(DVB_ObjFromHandle(SCR_ObjMe_C()), 0x30009, object(), -1, object(), DVB_PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
@@ -1196,6 +1197,7 @@ void RS2_Enemy_libs::Enemy_DeathVanishBegin() {
 
 // NONMATCHING: 99.5% local vector stack slot order differs
 inline vector DVU_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+// NONMATCHING: 99.5% vector local stack slots are permuted (a and s temporaries)
 long RS2_Enemy_libs::Enemy_DeathVanishUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (VF(0x4d4) >= 0.0f) {

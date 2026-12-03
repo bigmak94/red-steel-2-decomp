@@ -537,35 +537,42 @@ void RS2_Pawn_libs::Pawn_Component_Type_Display(long idx, long t) {
     }
 }
 
-// NONMATCHING: 89.8% float constant base register and m_vars register allocation in the mode 3/4 blocks
 void RS2_Pawn_libs::Pawn_Component_Display(long mode) {
     SCR2CPP_Context ctx(m_scr);
-    if ((unsigned long)mode <= 1) {
+    switch (mode) {
+    case 0:
+    case 1:
         for (long i = 0; i < VL(0x1e0); i++) {
             OBJ_ControlRenderSet_C((OBJ*)ELEM(i, 0x00), mode);
         }
-    } else {
-        if (mode == 2) {
-            VL(0x1e4) = 0;
-            VL(0x1e8) = COLOR_SetRGBA_C(0xff, 0xff, 0xff, 0xff);
-            Pawn_Component_UpdateMatanim();
-        } else if (mode == 3) {
-            float c = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x1f0), VF(0x1ec));
-            VL(0x1e4) = (long)(255.0f - 255.0f * (VF(0x1ec) * c));
-            VL(0x1e4) = MTH_IntMax_C(0, VL(0x1e4));
-            VL(0x1e8) = COLOR_SetRGBA_C(0xff, 0xff - VL(0x1e4) / 2, 0xff - VL(0x1e4), 0xff);
-            Pawn_Component_UpdateMatanim();
-            float dt = TIME_GetDT_C();
-            VF(0x1ec) = VF(0x1ec) + dt / 1.5f;
-        } else if (mode == 4) {
-            MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x1f0), VF(0x1ec));
-            VL(0x1e4) = (long)(255.0f * VF(0x1ec));
-            VL(0x1e4) = MTH_IntMin_C(0xff, VL(0x1e4));
-            VL(0x1e8) = COLOR_SetRGBA_C(0xff - VL(0x1e4) / 2, 0xff - VL(0x1e4), 0xff - VL(0x1e4), 0xff);
-            Pawn_Component_UpdateMatanim();
-            float dt = TIME_GetDT_C();
-            VF(0x1ec) = VF(0x1ec) + dt / 2.5f;
-        }
+        break;
+    case 2:
+        VL(0x1e4) = 0;
+        VL(0x1e8) = COLOR_SetRGBA_C(0xff, 0xff, 0xff, 0xff);
+        Pawn_Component_UpdateMatanim();
+        break;
+    case 3: {
+        float c = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x1f0), VF(0x1ec));
+        VL(0x1e4) = (long)(255.0f - 255.0f * (VF(0x1ec) * c));
+        VL(0x1e4) = MTH_IntMax_C(0, VL(0x1e4));
+        VL(0x1e8) = COLOR_SetRGBA_C(0xff, 0xff - VL(0x1e4) / 2, 0xff - VL(0x1e4), 0xff);
+        Pawn_Component_UpdateMatanim();
+        float dt = TIME_GetDT_C();
+        float s = dt / 1.5f;
+        VF(0x1ec) = VF(0x1ec) + s;
+        break;
+    }
+    case 4: {
+        MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x1f0), VF(0x1ec));
+        VL(0x1e4) = (long)(255.0f * VF(0x1ec));
+        VL(0x1e4) = MTH_IntMin_C(0xff, VL(0x1e4));
+        VL(0x1e8) = COLOR_SetRGBA_C(0xff - VL(0x1e4) / 2, 0xff - VL(0x1e4), 0xff - VL(0x1e4), 0xff);
+        Pawn_Component_UpdateMatanim();
+        float dt = TIME_GetDT_C();
+        float s = dt / 2.5f;
+        VF(0x1ec) = VF(0x1ec) + s;
+        break;
+    }
     }
 }
 

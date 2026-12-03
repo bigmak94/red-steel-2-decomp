@@ -416,7 +416,6 @@ void RS2_Hud_libs::Hud_SetWeaponPanelText(long a, long b, long c) {
     MGM_SetStringProperty_C(val, 0x15, 0, SCR_unichar2string_C(buf18), 0);
 }
 
-// NONMATCHING: 96% extra epilogue branch layout around the early exit
 void RS2_Hud_libs::Hud_InitWeapon(long a) {
     SCR2CPP_Context ctx(m_scr);
     long isCur = (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
@@ -440,23 +439,25 @@ void RS2_Hud_libs::Hud_InitWeapon(long a) {
             *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
         break;
     }
+    long cur; long total;
     if (mod != 0) {
-        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mod))->Weapon_GetCurrentBulletInMagazine();
-        long total = cur + ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mod))->Weapon_GetNbBullet();
-        long hasAny = (total != 0);
-        if (isCur) {
-            Hud_SetWeaponIcon(a);
-            Hud_SetWeaponGauge(a, cur);
-            *(long*)((char*)m_initVars + 0x8c0) = a;
-        }
-        long act = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
-            *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsGunActivated(a);
-        Hud_SetWeaponPanelIcon(a, act, isCur, hasAny);
-        act = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
-            *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsGunActivated(a);
-        Hud_SetWeaponPanelText(a, act, total);
-
+        cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mod))->Weapon_GetCurrentBulletInMagazine();
+        total = cur + ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mod))->Weapon_GetNbBullet();
+    } else {
+        return;
     }
+    long hasAny = (total != 0);
+    if (isCur) {
+        Hud_SetWeaponIcon(a);
+        Hud_SetWeaponGauge(a, cur);
+        *(long*)((char*)m_initVars + 0x8c0) = a;
+    }
+    long act = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
+        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsGunActivated(a);
+    Hud_SetWeaponPanelIcon(a, act, isCur, hasAny);
+    act = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
+        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsGunActivated(a);
+    Hud_SetWeaponPanelText(a, act, total);
 }
 
 void RS2_Hud_libs::Hud_InitWeapons() {
@@ -538,7 +539,6 @@ void RS2_Hud_libs::Hud_OpenWeaponPanel() {
     *(float*)((char*)m_initVars + 0x8c4) = 3.0f;
 }
 
-// NONMATCHING: 98% cur-weapon compare scheduling
 void RS2_Hud_libs::Hud_SetAmmo(long a, long b, long c, long d) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x14) != 0 && *(long*)((char*)m_initVars + 0x6c) != 0) {
@@ -548,7 +548,7 @@ void RS2_Hud_libs::Hud_SetAmmo(long a, long b, long c, long d) {
             Hud_AmmoFadeIn();
         }
         long r26 = ((gt - *(long*)((char*)m_initVars + 0x8c0)) == 0);
-        if ((gt - *(long*)((char*)m_initVars + 0x8c0)) != 0) {
+        if (c != -1) {
             r26 = ((c - *(long*)((char*)m_initVars + 0x8c0)) == 0);
         }
         long total = a + b;
@@ -784,13 +784,14 @@ void RS2_Hud_libs::Hud_UpdateEnemyLifeDisplay(float f, long l) {
     }
 }
 
-// NONMATCHING: 95% switch layout of the (b-5) range test and loop
+// NONMATCHING: 96% loop-counter register order and the if/else layout of the range switch
 void RS2_Hud_libs::Hud_UpdateEnemyArmorDisplay(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long d = *(long*)((char*)m_initVars + 0x5c) - a;
     if (d != 0) {
+        long i = a + d;
         long k = b - 5;
-        for (long i = a + d; i > a; i--) {
+        for (; i > a; i--) {
             if ((unsigned long)k > 1) {
                 if (b == 3) {
                     switch (i) {

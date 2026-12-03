@@ -1002,8 +1002,7 @@ A0E0:
                 Enemy_UpdateShootWhileMoving();
             }
         }
-        vector c8 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
-        Enemy_MoveToPosition(c8);
+        Enemy_MoveToPosition(FLD(vector, FLD(void*, this, 0xb4), 0x5e4));
     }
     return 2;
 }
@@ -1096,7 +1095,6 @@ long RS2_Enemy::_Enemy_State_Impact() {
     long r29;
     float f31;
     vector v28;
-    object me;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 5) goto S5;
     if (lbl == 6) goto S6;
@@ -1188,7 +1186,9 @@ BC4:
         return 4;
     }
     if (Enemy_CanCounterAttack() != 0) {
-        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(me) != 0) {
+        object me2;
+        *(long*)&me2 = SCR_ObjMe_C();
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(me2) != 0) {
             Enemy_SetReflexAttack(4);
             return 4;
         }

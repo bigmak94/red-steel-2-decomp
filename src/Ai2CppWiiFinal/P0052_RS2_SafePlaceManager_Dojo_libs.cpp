@@ -589,18 +589,16 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_GetHiddenMoveIdByItem
     return -1;
 }
 
-// NONMATCHING: 97.5% register assignment of loop counter / offset / zero
+// NONMATCHING: 97.7% register assignment of loop counter / offset / zero (zero is a copy of off in the original)
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_HiddenMoves_Activate(long id) {
     SCR2CPP_Context ctx(m_scr);
-    long zero = 0;
-    long i = 0;
     long off = 0;
-    for (; i < 8; i++) {
+    long i = 0;
+    for (; i < 8; i++, off += 16) {
         if (*(OBJ**)((char*)m_vars + off + 0x70) != 0) {
             MDF_ControlApplySet_C(OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + off + 0x70), 0x14, 0), id);
-            *(long*)((char*)m_vars + off + 0x74) = zero;
+            *(long*)((char*)m_vars + off + 0x74) = 0;
         }
-        off += 16;
     }
     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0xe8), 0);
 }

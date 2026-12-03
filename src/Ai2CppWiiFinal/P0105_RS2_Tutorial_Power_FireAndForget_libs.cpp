@@ -284,7 +284,7 @@ struct ObjH : object {
     ObjH(void* h) { m_handle = h; }
 };
 
-// NONMATCHING: 97.0% `this` lives in r29 instead of r30; a few temporaries are register-swapped; the 0x6c early-exit must share the END epilogue (goto) to keep size close
+// NONMATCHING: 97.3% `this` lives in r29 instead of r30 (whole-function register swap); case 5 tail order differs; the 0x6c 2/4 exit is a plain return (own PopContext)
 // RS2_Tutorial_Play__37RS2_Tutorial_Power_FireAndForget_libsFv
 void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
@@ -295,7 +295,7 @@ void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Play() {
     if (IVX(0x50) != 4) goto END_PL;
 L_941C0:
     IVX(0x50) = 1;
-    goto END_PL;
+    return;
 
 L_941D4:
     if (IVX(0x58) != 1) goto L_94480;

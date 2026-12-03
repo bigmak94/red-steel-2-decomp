@@ -93,7 +93,7 @@ class RS2_Pawn_Player_libs {
 public:
     vector PawnPlr_GetOldPos();
     vector PawnPlr_GetCurPos();
-    void* PawnPlr_GetGeeaManager();
+    object PawnPlr_GetGeeaManager();
 };
 
 class RS2_Targetting_Manager_libs : public SCR2CPP_BaseModel {
@@ -158,21 +158,20 @@ RS2_Targetting_Manager_libs::RS2_Targetting_Manager_libs(SCR* scr) {
 // __dt__27RS2_Targetting_Manager_libsFv
 RS2_Targetting_Manager_libs::~RS2_Targetting_Manager_libs() {}
 
-// NONMATCHING: 99.9% temp vector stack slot order differs
+inline vector NormalizedOf(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
 // TgtMgr_IsTargetInFrustrum__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInFrustrum(object o) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
     vector sight;
-    vector n;
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), &pos);
     OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x24), &sight);
     vector d = ((RS2_Actor_libs*)SCR_go_GetNativeObject(OBJ_GetModifier(m_scr, *(object*)&m_obj, o, lbl_1_bss_584)))->Actor_GetLookAtPos() - pos;
     if (MTH_VecNull_C(&d)) {
         return 0;
     }
-    MTH_VecNormalize_C(&d, &n);
-    d = n;
+    d = NormalizedOf(d);
     float dot = MTH_VecDotProduct_C(&d, &sight);
     if (dot < *(float*)((char*)m_vars + 0x8)) {
         return 0;
@@ -180,7 +179,6 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetInFrustrum(object o) {
     return 1;
 }
 
-// NONMATCHING: 99.7% vector temp stack/register order differs
 // TgtMgr_IsPlayerDirTowardMe__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsPlayerDirTowardMe(object o) {
     TgtMgrStatics580* st = &lbl_1_bss_580;
@@ -201,17 +199,13 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsPlayerDirTowardMe(object o) {
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), &pos);
     vector v = ((RS2_Actor_libs*)SCR_go_GetNativeObject(OBJ_GetModifier(m_scr, *(object*)&m_obj, o, st->k4)))->Actor_GetLookAtPos() - pos;
     v.z = 0.0f;
-    vector nv;
-    MTH_VecNormalize_C(&v, &nv);
-    v = nv;
-    vector nd;
-    MTH_VecNormalize_C(&d, &nd);
-    d = nd;
+    v = NormalizedOf(v);
+    d = NormalizedOf(d);
     float dot = MTH_VecDotProduct_C(&v, &d);
-    if (!(dot < 0.98f)) {
-        return 1;
+    if (dot < 0.98f) {
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 // TgtMgr_IsTargetVisible__27RS2_Targetting_Manager_libsF6object
@@ -286,7 +280,6 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsLockMode() {
     return *(long*)((char*)m_initVars + 0x3cc);
 }
 
-// NONMATCHING: 95.5% handle/me register allocation (h in r29 vs r30) and early-return epilogue
 // TgtMgr_IsTargetAutoLockable__27RS2_Targetting_Manager_libsF6object
 long RS2_Targetting_Manager_libs::TgtMgr_IsTargetAutoLockable(object o) {
     TgtMgrStatics580* st = &lbl_1_bss_580;
@@ -298,18 +291,20 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsTargetAutoLockable(object o) {
     } else {
         flag = 0;
     }
+    OBJ* me;
     unsigned long h = *(unsigned long*)&o;
-    if (!(*(unsigned long*)((char*)m_initVars + 0x3e0) == h)) {
-        if (flag == 0) {
-            return 0;
-        }
-    }
-    OBJ* me = *(OBJ**)((char*)m_initVars + 0x20);
-    float range = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetAutoLockingRange();
-    float d = OBJ_Dist_C(me, (OBJ*)h);
+    float range;
+    float d;
+    if (*(unsigned long*)((char*)m_initVars + 0x3e0) == h) goto ME;
+    if (flag == 0) goto RET0;
+ME:
+    me = *(OBJ**)((char*)m_initVars + 0x20);
+    range = ((RS2_Actor_libs*)SCR_go_GetNativeObject(n))->Actor_GetAutoLockingRange();
+    d = OBJ_Dist_C(me, (OBJ*)h);
     if (d < range) {
         return 1;
     }
+RET0:
     return 0;
 }
 
@@ -357,26 +352,28 @@ void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(object o) {
     }
 }
 
-// NONMATCHING: 95.1% register allocation and reload order
+// NONMATCHING: 98.8% register allocation of the geea return slot and frame size
 // TgtMgr_UpdateLock__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TgtMgr_UpdateLock() {
     SCR2CPP_Context ctx(m_scr);
+    long fight;
+    object geea;
     if (*(long*)((char*)m_initVars + 0x3cc) != 0) {
         if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0) {
             if (TgtMgr_IsTargetActive(*(object*)((char*)m_initVars + 0x3d4)) && !TgtMgr_IsTargetDead(*(object*)((char*)m_initVars + 0x3d4)) && TgtMgr_IsTargetInLockingRange(*(object*)((char*)m_initVars + 0x3d4))) {
-                return;
+                goto END;
             }
         }
     }
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_GetAction() == 0x2c) {
         return;
     }
-    long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
-    void* geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
-    if (geea != 0) {
+    fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
+    geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (*(void**)&geea != 0) {
         if (fight != 0) {
             fight = 1;
-        } else if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
+        } else if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
             fight = 1;
         }
     }
@@ -406,19 +403,19 @@ void RS2_Targetting_Manager_libs::TgtMgr_UpdateLock() {
             }
         }
     }
+END:
+    ;
 }
 
-// NONMATCHING: 96.2% register allocation of parameter pointer
 // TgtMgr_StackLockedTarget__27RS2_Targetting_Manager_libsF6object
 void RS2_Targetting_Manager_libs::TgtMgr_StackLockedTarget(object o) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned long h = *(unsigned long*)&o;
-    if (h != 0 && *(unsigned long*)((char*)m_initVars + 0x3d4) != h) {
+    if (*(unsigned long*)&o != 0 && *(unsigned long*)((char*)m_initVars + 0x3d4) != *(unsigned long*)&o) {
         if (TgtMgr_IsTargetActive(o)) {
             if (TgtMgr_IsTargetInTargettingRange(o)) {
                 if (!TgtMgr_IsTargetDead(o)) {
                     if (TgtMgr_IsTargetVisible(o)) {
-                        *(unsigned long*)((char*)m_initVars + 0x3dc) = h;
+                        *(unsigned long*)((char*)m_initVars + 0x3dc) = *(unsigned long*)&o;
                     }
                 }
             }
@@ -426,15 +423,16 @@ void RS2_Targetting_Manager_libs::TgtMgr_StackLockedTarget(object o) {
     }
 }
 
-// NONMATCHING: 95.3% register allocation and temp order
+// NONMATCHING: 97.5% register allocation and temp order
 // TgtMgr_EnterLockMode__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
     SCR2CPP_Context ctx(m_scr);
-    long parry = 0;
-    void* geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
-    if (geea != 0) {
+    long parry;
+    object geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    parry = 0;
+    if (*(void**)&geea != 0) {
         object cp = *(object*)((char*)m_initVars + 0x3d4);
-        parry = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)geea, 0, 0)))->GeeaManager_IsTargetToParry(cp);
+        parry = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsTargetToParry(cp);
     }
     long r28 = 1;
     long r29 = 1;
@@ -552,10 +550,10 @@ object RS2_Targetting_Manager_libs::TgtMgr_UpdatePointing(vector v) {
     vector acc(0.0f, 0.0f, 0.0f);
     float sum = 0.0f;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
-    void* geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
-    if (geea != 0) {
+    object geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+    if (*(void**)&geea != 0) {
         if (fight == 0) {
-            if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
+            if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
                 fight = 1;
             }
         } else {

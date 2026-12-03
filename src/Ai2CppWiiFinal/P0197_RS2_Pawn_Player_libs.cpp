@@ -1427,10 +1427,9 @@ END:
 }
 
 // PawnPlr_UpdateKatanaVisualUpgrade__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 99.7% branch layout of the early-out check
 void RS2_Pawn_Player_libs::PawnPlr_UpdateKatanaVisualUpgrade() {
     SCR2CPP_Context ctx(m_scr);
-    if (PIV_L(0x828) != -1) return;
+    if (PIV_L(0x828) == -1) return;
     {
         long lvl = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetKatanaUpgradeLvl();
         switch (lvl) {
@@ -1577,9 +1576,10 @@ void RS2_Pawn_Player_libs::PawnPlr_TrailGeneratorSetActivity(long a) {
 // NONMATCHING: 98.9% register allocation
 void RS2_Pawn_Player_libs::PawnPlr_AddDashFX() {
     SCR2CPP_Context ctx(m_scr);
+    OBJ* owner;
     OBJ* dash = (OBJ*)lbl_1_bss_6D4;
     MDF* cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)PIV_P(0x48c)))->PC_GetCamera();
-    OBJ* owner = MDF_OwnerGet_C(cam);
+    owner = MDF_OwnerGet_C(cam);
     OBJ_HieSetFather_C(dash, owner);
     MTH_tt_Matrix44 m44;
     OBJ_RotationGetM44_C(owner, &m44);

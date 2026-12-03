@@ -305,14 +305,11 @@ void FightSituation_libs::MSGLIB_RegisterMe() {
     }
 }
 
-// NONMATCHING: 99% register allocation of the flags pointer differs (nor/and order)
 void FightSituation_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
     for (long k = 0; k < 5; k++) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x13f4 + k * 0xc))) {
-            long m = 1L << k;
-            m = ~m;
-            *(long*)((char*)m_initVars + 0x142c) = *(long*)((char*)m_initVars + 0x142c) & m;
+            *(long*)((char*)m_initVars + 0x142c) &= ~(1 << k);
         }
     }
 }

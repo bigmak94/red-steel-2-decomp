@@ -284,12 +284,12 @@ L_D068:
     return 2;
 }
 
-// NONMATCHING: 99.7% branch sense of the float <= 0 tests (cror/bne vs beq) and float constant ordering
+// NONMATCHING: 99.8% stack slot order of the object/vector temporaries in the snap block
 long RS2_SafePlaceManager_Saloon::_SafePlaceManager_Saloon_Loop() {
     if (IVL(0x190) != 0) {
         float dt = TIME_GetDT_C();
         IVF(0x194) = IVF(0x194) - dt;
-        if (IVF(0x194) <= 0.0f) goto L_END;
+        if (!(IVF(0x194) <= 0.0f)) goto L_END;
         IVL(0x190) = 0;
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x10)))->PawnPlr_Reset();
         object o10 = LibIngredient_GetSnapObj();
@@ -338,7 +338,7 @@ L_6EC:
     {
         float dt = TIME_GetDT_C();
         IVF(0x168) = IVF(0x168) - dt;
-        if (IVF(0x168) <= 0.0f) goto L_END;
+        if (!(IVF(0x168) <= 0.0f)) goto L_END;
         IVF(0x168) = 5.0f;
         SafePlaceManager_Saloon_Card_CheckAbilities();
         SafePlaceManager_Saloon_Armor_CheckAbilities();

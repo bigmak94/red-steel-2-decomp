@@ -763,7 +763,6 @@ void RS2_Enemy_libs::Enemy_Display(long b) {
     }
 }
 
-// NONMATCHING: 94.8% wide-string literal and register allocation
 void RS2_Enemy_libs::Enemy_DisplayHp() {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
@@ -860,7 +859,7 @@ void RS2_Enemy_libs::Enemy_SuggestPlayerToParry() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_SetWarningBack(r, FLD(long, m_d78, 0x1c));
 }
 
-// NONMATCHING: 90.9% compare operand order and scheduling
+// NONMATCHING: 99.6% compare operand order (cmplw r3,r0 vs r0,r3)
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParryUpdate() {
     unsigned long* bss = (unsigned long*)lbl_1_bss_D8;
     SCR2CPP_Context ctx(m_scr);
@@ -983,7 +982,7 @@ void RS2_Enemy_libs::Enemy_DamageContextOut_Update() {
     }
 }
 
-// NONMATCHING: 89.3% copy-constructor temporary ordering
+// NONMATCHING: 91.2% arg/this register order (ctor result kept in a temp pointer)
 void RS2_Enemy_libs::Enemy_InflictGunDamageOnMyTarget(MDF* m, vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     Enemy_DamageContextOut_Update();
@@ -1008,7 +1007,7 @@ long RS2_Enemy_libs::Enemy_ShouldAddSlowMotionOnAttackMiss(float f) {
     return 0;
 }
 
-// NONMATCHING: 87.8% branch structure and temporaries
+// NONMATCHING: 93.5% register order of this/float base; object compare reload
 void RS2_Enemy_libs::Enemy_InflictSlashDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_d78, 0x93c) != 0) {
@@ -1157,9 +1156,9 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long 
         if (i < n - 1) {
             float d = MTH_VecDistance_C((MTH_tt_Vector3*)&pts[i], (MTH_tt_Vector3*)&pts[i + 1]);
             if (d > 1.1f) {
-                vector nrm;
                 vector dir = pts[i + 1] - pts[i];
                 dir.z = 0.0f;
+                vector nrm;
                 MTH_VecNormalize_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&nrm);
                 dir = nrm;
                 for (float f = 1.0f; f < d; f += 1.0f) {

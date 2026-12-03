@@ -187,6 +187,8 @@ float MTH_FloatMax_C(float a, float b);
 // Universe global managers: universe + offset holds an SCR* (see DISCOVERIES.md)
 #define UNI_NATIVE(off) SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
 inline object ObjMe() { return ObjFromHandle_(SCR_ObjMe_C()); }
+inline vector ObjSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector ObjPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 class RS2_Tutorial_Dummy_libs : public RS2_Actor_Enhanced {
 public:
     void* m_vars;   // 0x50
@@ -293,23 +295,13 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Shockwave_Set(long a) {
     IVL(0xa0) = 2;
 }
 
-// NONMATCHING: 65.6% SfxManager_Fx_Launch vector temporaries are built at the call; original builds them before the sight/position reads
 void RS2_Tutorial_Dummy_libs::DummyTuto_Shockwave_FakeDeath() {
     SCR2CPP_Context ctx(m_scr);
-    vector vc0;
-    OBJ_SightGet_C(m_obj, &vc0);
-    vector vcc = vc0;
-    vector vd8;
-    OBJ_PosGet_C(m_obj, &vd8);
-    ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), vd8, vcc, vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
-    vector v60;
-    OBJ_SightGet_C(m_obj, &v60);
-    vector v6c = v60;
-    vector v78;
-    OBJ_PosGet_C(m_obj, &v78);
-    ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x60018, object(), -1, object(), v78, v6c, vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), ObjPosOf(m_obj), ObjSightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+    ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x60018, object(), -1, object(), ObjPosOf(m_obj), ObjSightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
     OBJ_ControlRenderSet_C(m_obj, 0);
 }
+
 
 // NONMATCHING: 99.4% stack slot order of the p20/v2c/v38 locals differs
 long RS2_Tutorial_Dummy_libs::DummyTuto_ComputeAttackerQuadrant(object att) {
@@ -431,7 +423,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_ProcessImpactEffect(long a) {
     }
 }
 
-// NONMATCHING: 96.6% register allocation of initVars/flag and the object temporary in the virtual-call branch
+// NONMATCHING: 99.9% register allocation of initVars/flag and the object temporary in the virtual-call branch
 long RS2_Tutorial_Dummy_libs::DummyTuto_ProcessProtectOnTakeDamage() {
     SCR2CPP_Context ctx(m_scr);
     long c0 = IVL(0xc0);
@@ -470,7 +462,7 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_ProcessProtectOnTakeDamage() {
         Dummy_DisplayArmor(0, 0);
         ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x30006, ObjFromHandle_(0), ObjFromHandle_(IVL(0x1c8)));
     } else if (IVL(0xa0) == 1 && IVL(0xb0) == 4) {
-        IVL(0x1b4) = count - 1;
+        IVL(0x1b4) = IVL(0x1b4) - 1;
         Dummy_DisplayArmor(0, IVL(0x1b4));
         DummyTuto_PlayArmourDestroy(IVL(0x1b4));
         ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x30006, ObjFromHandle_(0), ObjFromHandle_(IVL(0x1c8)));
@@ -782,11 +774,10 @@ static void TD_VirtCall0xC0(void* nat, object* o) {
     fn(nat, o);
 }
 
-// NONMATCHING: 46.3% large switch with many shared exits; static-base and ctx register allocation and the mod/PC blocks do not line up
+// NONMATCHING: 46.6% large switch with many shared exits; static-base and ctx register allocation and the mod/PC blocks do not line up
 void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
     char* st = lbl_1_bss_4A8;
     SCR2CPP_Context guard(m_scr);
-    float f3 = ctx.f3C;
     long mod;
     IVL(0x158) = 0;
     if (*(long*)m_vars == 0) {
@@ -805,17 +796,17 @@ void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
         return;
     }
     if (IVL(0x15c) == 0) {
-        if (!(-1.0f == f3) && f3 == IVF(0x160)) {
+        if (!(-1.0f == ctx.f3C) && ctx.f3C == IVF(0x160)) {
             return;
         }
-        IVF(0x160) = f3;
+        IVF(0x160) = ctx.f3C;
     } else {
-        if (!(-1.0f == f3) && f3 == IVF(0x160)) {
+        if (!(-1.0f == ctx.f3C) && ctx.f3C == IVF(0x160)) {
             if (IVL(0x164) == 0) {
                 return;
             }
         } else {
-            IVF(0x160) = f3;
+            IVF(0x160) = ctx.f3C;
             if (ctx.w08 == 1) {
                 IVL(0x164) = 1;
             } else {

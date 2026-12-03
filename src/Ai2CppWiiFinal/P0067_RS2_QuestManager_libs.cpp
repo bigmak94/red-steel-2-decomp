@@ -437,7 +437,9 @@ void RS2_QuestManager_libs::QuestManager_ChangeQuestState(long idx, long state) 
     }
 }
 
-// NONMATCHING: 99.4% tier address operand order
+static char lbl_1_rodata_1730[] = "Quest Manager : Quest has registred with an Id already used\n";
+static char lbl_1_rodata_1770[] = "Quest Manager : Quest has registred with an invalid Id\n";
+// NONMATCHING: 99.7% tier address operand order
 void RS2_QuestManager_libs::QuestManager_RegisterQuest(object o) {
     SCR2CPP_Context ctx(m_scr);
     MDF* mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
@@ -449,11 +451,11 @@ void RS2_QuestManager_libs::QuestManager_RegisterQuest(object o) {
             (*(long*)((char*)m_vars + tier * 4 + 0x40)) = (*(long*)((char*)m_vars + tier * 4 + 0x40)) + 1;
             IV(long, 0xe8) = IV(long, 0xe8) + 1;
         } else {
-            Debug_Error(m_scr, *(object*)&m_obj, "Quest Manager : Quest has registred with an Id already used\n");
+            Debug_Error(m_scr, *(object*)&m_obj, lbl_1_rodata_1730);
             return;
         }
     } else {
-        Debug_Error(m_scr, *(object*)&m_obj, "Quest Manager : Quest has registred with an invalid Id\n");
+        Debug_Error(m_scr, *(object*)&m_obj, lbl_1_rodata_1770);
         return;
     }
 }
@@ -592,7 +594,7 @@ long RS2_QuestManager_libs::QuestManager_IsQuestInFamilyTree(long q) {
     return 0;
 }
 
-// NONMATCHING: 96.0% register allocation and temp ordering in the realloc branch
+// NONMATCHING: 98.0% register allocation and temp ordering in the realloc branch
 long RS2_QuestManager_libs::QuestManager_BuildQuestFamilyTree(long root) {
     SCR2CPP_Context ctx(m_scr);
     long init = 100;
@@ -602,13 +604,16 @@ long RS2_QuestManager_libs::QuestManager_BuildQuestFamilyTree(long root) {
             if (QuestManager_IsQuestInFamilyTree(p) == 0) {
                 char* v = (char*)m_vars;
                 unsigned long cap = *(unsigned long*)(v + 0x630);
-                if (*(unsigned long*)(v + 0x62c) == cap && cap + 1 > cap) {
-                    if (*(long*)(v + 0x628) == 0) {
-                        *(long*)(v + 0x628) = init;
+                if (*(unsigned long*)(v + 0x62c) == cap) {
+                    unsigned long c1 = cap + 1;
+                    if (c1 > cap) {
+                        if (*(long*)(v + 0x628) == 0) {
+                            *(long*)(v + 0x628) = init;
+                        }
+                        long grow = c1 + *(long*)(v + 0x628);
+                        *(void**)(v + 0x634) = SCR_go_Realloc(*(void**)(v + 0x634), grow * 4);
+                        *(long*)(v + 0x630) = grow;
                     }
-                    long grow = (cap + 1) + *(long*)(v + 0x628);
-                    *(void**)(v + 0x634) = SCR_go_Realloc(*(void**)(v + 0x634), grow * 4);
-                    *(long*)(v + 0x630) = grow;
                 }
                 long cnt = *(long*)(v + 0x62c);
                 ((long*)*(void**)(v + 0x634))[cnt] = p;

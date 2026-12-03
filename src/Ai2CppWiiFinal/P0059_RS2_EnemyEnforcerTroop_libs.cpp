@@ -1026,7 +1026,7 @@ L_choose_end:
 }
 
 // Enemy_GetDodgeSlashType__27RS2_EnemyEnforcerTroop_libsFll
-// NONMATCHING: 93.5% case bodies laid out differently (case 1 first, 2/3 duplicated per section); p1 dir branches not reproduced
+// NONMATCHING: 98.1% xori/andi temporaries in the case bodies are in swapped registers (r0/r3)
 long RS2_EnemyEnforcerTroop_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
     long dir = 0;
@@ -1050,14 +1050,15 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
         }
     }
     if (flag != 0) {
-        if (p1 == 1) {
-            dir = 1;
-        } else if (p1 == 2) {
-            dir = 2;
-        } else {
+        switch (p1) {
+        case 1: dir = 1; break;
+        case 2: dir = 2; break;
+        default: {
             long x = *(long*)((char*)m_vars + 0x468);
             dir = (x == 2) ? 1 : 2;
             p30 = (dir == 1) ? 2 : 1;
+            break;
+        }
         }
     }
     return Enemy_ChooseDodgeDir(dir, p30, 0);

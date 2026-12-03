@@ -1289,12 +1289,11 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         }
     }
     if (IVL(0x630) != 0) {
-        float* pm = (float*)m_vars;
-        if (pm[2] < pm[1]) {
+        if (((float*)m_vars)[2] < ((float*)m_vars)[1]) {
             float rdt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-            pm[2] = (pm[1] / 100.0f) * (20.0f * rdt) + pm[2];
-            pm[2] = MTH_FloatMin_C(pm[2], pm[1]);
-            if (!(pm[2] >= pm[1])) {
+            ((float*)m_vars)[2] = (((float*)m_vars)[1] / 100.0f) * (20.0f * rdt) + ((float*)m_vars)[2];
+            ((float*)m_vars)[2] = MTH_FloatMin_C(((float*)m_vars)[2], ((float*)m_vars)[1]);
+            if (((float*)m_vars)[2] >= ((float*)m_vars)[1]) {
                 IVL(0x630) = 0;
                 RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
                 hud->Hud_ShowLifeBars(0, -1);
@@ -1314,11 +1313,10 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
     }
     if (IVL(0x63c) != 0) {
         float rdt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-        float* pm = (float*)m_vars;
-        pm[2] = (IVf(0x638) / 100.0f) * (20.0f * rdt) + pm[2];
-        pm[2] = MTH_FloatMin_C(pm[2], IVf(0x638));
-        if (MTH_FloatNullEpsilon_C(pm[2] - IVf(0x638)) != 0) {
-            pm[2] = IVf(0x638);
+        ((float*)m_vars)[2] = (IVf(0x638) / 100.0f) * (20.0f * rdt) + ((float*)m_vars)[2];
+        ((float*)m_vars)[2] = MTH_FloatMin_C(((float*)m_vars)[2], IVf(0x638));
+        if (MTH_FloatNullEpsilon_C(((float*)m_vars)[2] - IVf(0x638)) != 0) {
+            ((float*)m_vars)[2] = IVf(0x638);
             IVL(0x63c) = 0;
         }
     }
@@ -1374,12 +1372,14 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         vector v1c(0.6f, 0.3f, 0.0f);
         long r3r = STR_Display_W_C((unsigned short*)lbl_1_rodata_73F4, &v1c, 0.0f);
         STR_InsInt_C(r3r, 0xc8, cnt);
-        for (long i = 0; i < cnt; i++) {
+        unsigned short* w40 = (unsigned short*)lbl_1_rodata_7440;
+        long i = 0;
+        for (; i < cnt; i++) {
             vector vv;
             vv.x = 0.6f;
             vv.y = 0.04f * (float)i + 0.34f;
             vv.z = 0.0f;
-            long r = STR_Display_W_C((unsigned short*)lbl_1_rodata_7440, (MTH_tt_Vector3*)&vv, 0.0f);
+            long r = STR_Display_W_C(w40, (MTH_tt_Vector3*)&vv, 0.0f);
             STR_InsGaoKey_C(r, 0, (OBJ*)arr[i].m_handle);
         }
     }
@@ -1448,11 +1448,8 @@ P3:
     f28 = 2.2f;
     goto CHK3;
 ITER3:
-    if (r30 == 0) {
-        r30 = r30 + 1;
-        goto BL3;
-    }
     r30 = r30 + 1;
+    if (r30 == 1) goto BL3;
     return 1;
 BODY3:
     if (IVf(0x1dfc) < f29) goto BODY3_GO;
@@ -1465,11 +1462,8 @@ BODY3_GO:
         LIFT_MOVE_BODY();
     }
 BL3:
-    if (r30 != 0) {
-        r30 = r30 - 1;
-        goto BODY3;
-    }
     r30 = r30 - 1;
+    if (r30 != -1) goto BODY3;
 CHK3:
     if (SCR_i_GetMetaLabel() != 0) goto ITER3;
     SCR_InitMetaWait(-2.2f);
@@ -1478,11 +1472,8 @@ P4:
     r30 = 0;
     goto CHK4;
 ITER4:
-    if (r30 == 0) {
-        r30 = r30 + 1;
-        goto BL4;
-    }
     r30 = r30 + 1;
+    if (r30 == 1) goto BL4;
     return 1;
 BODY4:
     if (SCR_b_CheckMetaDuring() == 0) {
@@ -1506,11 +1497,8 @@ BODY4:
         OBJ_PosSetDyn_C((OBJ*)m_obj, &v120);
     }
 BL4:
-    if (r30 != 0) {
-        r30 = r30 - 1;
-        goto BODY4;
-    }
     r30 = r30 - 1;
+    if (r30 != -1) goto BODY4;
 CHK4:
     if (SCR_i_GetMetaLabel() != 0) goto ITER4;
     goto FIN;
@@ -1526,11 +1514,8 @@ P5:
     f28 = 2.2f;
     goto CHK5;
 ITER5:
-    if (r30 == 0) {
-        r30 = r30 + 1;
-        goto BL5;
-    }
     r30 = r30 + 1;
+    if (r30 == 1) goto BL5;
     return 1;
 BODY5:
     if (IVf(0x1dfc) < f29) goto BODY5_GO;
@@ -1543,11 +1528,8 @@ BODY5_GO:
         LIFT_MOVE_BODY();
     }
 BL5:
-    if (r30 != 0) {
-        r30 = r30 - 1;
-        goto BODY5;
-    }
     r30 = r30 - 1;
+    if (r30 != -1) goto BODY5;
 CHK5:
     if (SCR_i_GetMetaLabel() != 0) goto ITER5;
     goto FIN;
@@ -1564,11 +1546,8 @@ P6:
     f31 = 10.0f;
     goto CHK6;
 ITER6:
-    if (r30 == 0) {
-        r30 = r30 + 1;
-        goto BL6;
-    }
     r30 = r30 + 1;
+    if (r30 == 1) goto BL6;
     return 1;
 BODY6:
     if (IVf(0x1dfc) < f28) goto BODY6_GO;
@@ -1589,11 +1568,8 @@ BODY6_GO:
         OBJ_PosSetDyn_C((OBJ*)m_obj, &v114);
     }
 BL6:
-    if (r30 != 0) {
-        r30 = r30 - 1;
-        goto BODY6;
-    }
     r30 = r30 - 1;
+    if (r30 != -1) goto BODY6;
 CHK6:
     if (SCR_i_GetMetaLabel() != 0) goto ITER6;
     {
@@ -1606,11 +1582,8 @@ P7:
     r30 = 0;
     goto CHK7;
 ITER7:
-    if (r30 == 0) {
-        r30 = r30 + 1;
-        goto BL7;
-    }
     r30 = r30 + 1;
+    if (r30 == 1) goto BL7;
     return 1;
 BODY7:
     if (SCR_b_CheckMetaDuring() == 0) {
@@ -1622,11 +1595,8 @@ BODY7:
         goto CHK7;
     }
 BL7:
-    if (r30 != 0) {
-        r30 = r30 - 1;
-        goto BODY7;
-    }
     r30 = r30 - 1;
+    if (r30 != -1) goto BODY7;
 CHK7:
     if (SCR_i_GetMetaLabel() != 0) goto ITER7;
 FIN:
@@ -1652,3 +1622,4 @@ long RS2_Pawn_Player::TRACK_PawnPlayer_State_Death(void* self, unsigned long) {
 long RS2_Pawn_Player::TRACK_PawnPlayer_Main_Lifted(void* self, unsigned long) {
     return ((RS2_Pawn_Player*)self)->_PawnPlayer_Main_Lifted();
 }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 

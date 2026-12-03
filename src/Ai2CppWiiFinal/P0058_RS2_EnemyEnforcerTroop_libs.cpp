@@ -1469,7 +1469,7 @@ void RS2_EnemyEnforcerTroop_libs::EnemyEnforcerTroop_Action_StaticInit() {}
 long RS2_EnemyEnforcerTroop_libs::EnemyEnforcerTroop_Action_Init(SCR* scr) { return 0; }
 
 // Enemy_Enforcer_SetGuard__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 96.6% branch layout of anim-state switch differs (last else-block placement)
+// NONMATCHING: 96.7% branch layout of anim-state switch differs (the count==1/ENF_ANIM==0 A0 block is duplicated, shared-label form not matched)
 void RS2_EnemyEnforcerTroop_libs::Enemy_Enforcer_SetGuard() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
@@ -1520,10 +1520,10 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_Enforcer_SetGuard() {
     }
     if (count == 1 || ENF_ANIM() == 0) {
         *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 0;
-    } else if (*(long*)(*(char**)((char*)this + 0xC0) + 0x8DC) == 0) {
-        *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 2;
-    } else {
+    } else if (*(long*)(*(char**)((char*)this + 0xC0) + 0x8DC) != 0) {
         *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 0;
+    } else {
+        *(long*)(*(char**)((char*)this + 0xC0) + 0xA34) = 2;
     }
 }
 

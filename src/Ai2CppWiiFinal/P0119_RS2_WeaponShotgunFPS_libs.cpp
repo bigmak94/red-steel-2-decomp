@@ -229,7 +229,7 @@ public:
 #define IV(T, o) (*(T*)((char*)m_initVars + (o)))
 #define VV(T, o) (*(T*)((char*)m_vars + (o)))
 
-static const char pool2210[] = "ShotgunBasicsDataSet\000\000\000\000ShotgunReloadDataSet\000\000\000\000ShotgunDispersionDataSet\000\000\000\000\000\000\000\000ShotgunArmFollowDataSet\000ShotgunUpgradeADataSet\000\000ShotgunUpgradeBDataSet\000\000\000\000\000\000<u\302\217?\224z\341shotgunUpgradeReload1DataSet\000\000\000\000shotgunUpgradeReload2DataSet\000\000\000\000shotgunRateofFire1DataSet\000\000\000shotgunRateofFire2DataSet\000\000\000shotgunDispersion1DataSet\000\000\000shotgunDispersion2DataSet\000\000\000shotgunSpecialDataSet\000\000\000shotgunAmmoUpgradeDataSet\000\000\000fUpgradeValue\000\000\000";
+static const char lbl_1_rodata_2210[] = "ShotgunBasicsDataSet\000\000\000\000ShotgunReloadDataSet\000\000\000\000ShotgunDispersionDataSet\000\000\000\000\000\000\000\000ShotgunArmFollowDataSet\000ShotgunUpgradeADataSet\000\000ShotgunUpgradeBDataSet\000\000\000\000\000\000<u\302\217?\224z\341shotgunUpgradeReload1DataSet\000\000\000\000shotgunUpgradeReload2DataSet\000\000\000\000shotgunRateofFire1DataSet\000\000\000shotgunRateofFire2DataSet\000\000\000shotgunDispersion1DataSet\000\000\000shotgunDispersion2DataSet\000\000\000shotgunSpecialDataSet\000\000\000shotgunAmmoUpgradeDataSet\000\000\000fUpgradeValue\000\000\000";
 
 struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
 
@@ -275,9 +275,9 @@ void RS2_WeaponShotgunFPS_libs::Weapon_UpgradeMeshUpdate() {
     }
 }
 
-// NONMATCHING: 98.5% first pool reference compiles to mr instead of addi +0
+// NONMATCHING: 99.0% first pool reference compiles to mr instead of addi +0
 void RS2_WeaponShotgunFPS_libs::WeaponGetDataSets() {
-    char* s = (char*)pool2210;
+    char* s = (char*)lbl_1_rodata_2210;
     SCR2CPP_Context ctx(m_scr);
     IV(long, 0x234) = SCR_DataSetIdGet_C(m_scr, s + 0x0);
     IV(long, 0x238) = SCR_DataSetIdGet_C(m_scr, s + 0x18);
@@ -293,9 +293,8 @@ void RS2_WeaponShotgunFPS_libs::WeaponGetDataSets() {
     }
 }
 
-// NONMATCHING: 99.2% register allocation of the float zero constant
 void RS2_WeaponShotgunFPS_libs::WeaponInit() {
-    char* s = (char*)pool2210;
+    char* s = (char*)lbl_1_rodata_2210;
     SCR2CPP_Context ctx(m_scr);
     VV(vector, 0x140) = vector(0.0f, 0.0f, 0.0f);
     IV(long, 0x280) = 2;
@@ -343,16 +342,17 @@ void RS2_WeaponShotgunFPS_libs::Weapon_Play_FirstDraw() {
     Weapon_Play_AnimForced(7);
 }
 
-// NONMATCHING: 99.8% branch sense of the final compare
 long RS2_WeaponShotgunFPS_libs::Weapon_ReloadOneBullet() {
     SCR2CPP_Context ctx(m_scr);
     if (VV(long, 0x78) == 0) return 0;
     VV(long, 0x74) = VV(long, 0x74) + 1;
     if (IV(long, 0xf0c) == 0) VV(long, 0x78) = VV(long, 0x78) - 1;
     if (VV(long, 0x78) > 0) {
-        if (VV(long, 0x74) < VV(long, 0x70)) return 1;
+        if (VV(long, 0x74) < VV(long, 0x70)) goto ONE;
     }
     return 0;
+ONE:
+    return 1;
 }
 
 long RS2_WeaponShotgunFPS_libs::Weapon_Reload(float) {

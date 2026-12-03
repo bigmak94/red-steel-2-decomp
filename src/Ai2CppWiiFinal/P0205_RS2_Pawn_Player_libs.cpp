@@ -1351,7 +1351,10 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeStart() {
         *(long*)((char*)m_initVars + 0x3c) = 2;
         *(float*)((char*)m_initVars + 0x5c) = 0.0f;
     }
-    if (!MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+        return;
+    }
+    {
     vector v80;
     vector v8c;
     CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&vf8, (MTH_tt_Vector3*)&v80);
@@ -1438,7 +1441,10 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_LiftStart() {
         *(long*)((char*)m_initVars + 0x3c) = 2;
         *(float*)((char*)m_initVars + 0x5c) = 30.0f * (1.0f + f31);
     }
-    if (!MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+        return;
+    }
+    {
     vector v6c;
     vector v78;
     CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&ve4, (MTH_tt_Vector3*)&v6c);
@@ -1626,15 +1632,19 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveStart() {
     vector v140;
     vector v134;
     long dir = *(long*)((char*)m_initVars + 0x38);
-    if (dir == 2) {
+    switch (dir) {
+    case 2:
         v140 = vector(0.0f, 0.5f, 1.0f);
         v134 = vector(1.0f, 0.5f, 1.0f);
-    } else if (dir == 1) {
+        break;
+    case 1:
         v140 = vector(1.0f, 0.5f, 1.0f);
         v134 = vector(0.0f, 0.5f, 1.0f);
-    } else {
+        break;
+    default:
         v140 = vector(1.0f, 0.5f, 1.0f);
         v134 = vector(0.0f, 0.5f, 1.0f);
+        break;
     }
     vector vc8 = v134 - v140;
     *(vector*)((char*)m_initVars + 0x7c) = vc8;
@@ -1652,7 +1662,10 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveStart() {
         *(float*)((char*)m_initVars + 0x5c) = 0.0f;
         PawnPlr_Play_ShockwaveLight_Sound();
     }
-    if (!MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
+        return;
+    }
+    {
         vector v98;
         vector va4;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v140, (MTH_tt_Vector3*)&v98);
@@ -1803,10 +1816,7 @@ void RS2_Pawn_Player_libs::PawnPlr_CounteredStart() {
         }
     }
     if (r30 != 0) {
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetLastAction() != 0x2a) {
-            PawnPlr_Sound_KatanaParry();
-            PawnPlr_Sfx_CounteredHit();
-        } else {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetLastAction() == 0x2a) {
             Pawn_PlayAnim(0x12d, 1, 1.0f);
             if (PawnPlr_ShieldCounterPowerGet() >= 0.6666f * *(float*)((char*)m_initVars + 0x720)) {
                 object me = ObjFromHandle(SCR_ObjMe_C());
@@ -1826,6 +1836,9 @@ void RS2_Pawn_Player_libs::PawnPlr_CounteredStart() {
                     PawnPlr_Sfx_CounteredHit();
                 }
             }
+        } else {
+            PawnPlr_Sound_KatanaParry();
+            PawnPlr_Sfx_CounteredHit();
         }
     }
 }

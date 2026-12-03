@@ -1499,7 +1499,6 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_WeaponGunShoot() {
 #define P0235_IV(off) (*(long*)((char*)m_initVars + (off)))
 float MTH_FloatMin_C(float a, float b);
 long MTH_IntRand_C(long a, long b);
-// NONMATCHING: 99.3% register choice in the case-1 rafale expression
 void RS2_EnemyJackalBossPayne_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
     float f30 = 0.0f;
@@ -1524,7 +1523,7 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_UpdateShootSequence() {
         v = ((r30 == 1) ? 1 : 0) + 1;
         break;
     case 1:
-        v = ((r30 - 2) != 0) ? 2 : 1;
+        v = (r30 == 2) ? 1 : 2;
         break;
     case 2:
         v = (r30 == 8) ? 4 : 8;

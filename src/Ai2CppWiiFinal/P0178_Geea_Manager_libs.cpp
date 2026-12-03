@@ -284,23 +284,25 @@ long Geea_Manager_libs::Geea_Manager_Function_TNFS_SetTemplateInfos(long type, l
     return idx;
 }
 
-// NONMATCHING: 98.4% register allocation of the native-object calls differs
+// NONMATCHING: 99.9% one register difference in the native-object return slot
 long Geea_Manager_libs::Geea_Manager_Function_TNFS_GetFight(object o) {
     SCR2CPP_Context ctx(m_scr);
+    float ttw; float rw; float drr; float drw;
+    long nbt; long fl; long bd; long sd;
     if (IV->flag == 0) return 0;
     OBJ* x = (OBJ*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     long ty = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_GetType();
     for (long i = 0; i < IV->nbFights; i++) {
         if (ty == IV->fights[i].f00) return i;
     }
-    float drw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_DetectionRestartWait();
-    float drr = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_DetectionRestartRandomWait();
-    float rw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_RandomWait();
-    long sd = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_ShootDoneOrCancelRestartTimer();
-    long bd = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_bDetectionRestartWait();
-    long fl = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_FirstIsLong();
-    float ttw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_TimeToWaitBeetwenShoot();
-    long nbt = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_NbTicket();
+    drw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_DetectionRestartWait();
+    drr = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_DetectionRestartRandomWait();
+    rw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_RandomWait();
+    sd = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_ShootDoneOrCancelRestartTimer();
+    bd = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_bDetectionRestartWait();
+    fl = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_FirstIsLong();
+    ttw = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_TimeToWaitBeetwenShoot();
+    nbt = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_NbTicket();
     long pr = ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)x))->GEEA_Mover_Function_Get_Priority();
     return Geea_Manager_Function_TNFS_SetTemplateInfos(ty, pr, nbt, ttw, fl, bd, sd, rw, drr, drw);
 }
@@ -559,14 +561,13 @@ void Geea_Manager_libs::Geea_Manager_TNFS_INC_NbTicket(long idx) {
     }
 }
 
-// NONMATCHING: 99.6% one register/branch difference
 void Geea_Manager_libs::Geea_Manager_TNFS_Set_NbTicket(long idx, long v) {
     SCR2CPP_Context ctx(m_scr);
     if (IV->flag != 0) {
         DBG_Assert_C(v >= 0, "[gestion de ticket des drones] set du nombre de ticket \340 un nombre n\351gatif");
         if (v > IV->fights[idx].f08) {
             IV->fights[idx].f08 = v;
-            if (IV->curFight == idx) Geea_Manager_TNFS_CheckTicketRefill();
+            if (idx == IV->curFight) Geea_Manager_TNFS_CheckTicketRefill();
         } else if (v < IV->fights[idx].f08) {
             IV->fights[idx].f08 = v;
             if (IV->state == 0) IV->state = 1;
@@ -649,7 +650,6 @@ END:
     ;
 }
 
-// NONMATCHING: 99.8% one float operand order difference
 void Geea_Manager_libs::Geea_Manager_Function_TNFS_Delayed_AllowToShoot() {
     SCR2CPP_Context ctx(m_scr);
     if (Geea_Manager_TNFS_Get_DelayedShoot(IV->curFight) > 0) {
@@ -661,7 +661,8 @@ void Geea_Manager_libs::Geea_Manager_Function_TNFS_Delayed_AllowToShoot() {
                 Geea_Manager_TNFS_Set_HeadWantedToShoot(IV->curFight, Geea_Manager_Function_TNFS_CheckLoop(Geea_Manager_TNFS_Get_HeadWantedToShoot(IV->curFight) + 1));
                 Geea_Manager_TNFS_DEC_DelayedShoot(IV->curFight);
                 float rnd = MTH_FloatRand_C(0.0f, Geea_Manager_TNFS_Get_RandomWait(IV->curFight));
-                Geea_Manager_TNFS_REM_TimerToWaitShoot(IV->curFight, rnd + Geea_Manager_TNFS_Get_TimeToWaitBeetwenShoot(IV->curFight));
+                float tw2 = Geea_Manager_TNFS_Get_TimeToWaitBeetwenShoot(IV->curFight);
+                Geea_Manager_TNFS_REM_TimerToWaitShoot(IV->curFight, tw2 + rnd);
             }
         }
     } else {

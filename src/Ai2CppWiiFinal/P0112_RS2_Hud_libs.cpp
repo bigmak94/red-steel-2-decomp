@@ -575,7 +575,7 @@ long RS2_Hud_libs::Hud_FirstInit(ViD_tt_Stock_&) {
     return 0;
 }
 
-// NONMATCHING: 92% register allocation of the shared 0x430e constant and the q1/q2/q3 locals
+// NONMATCHING: 91.9% register allocation of the shared 0x430e constant and the q1/q2/q3 locals
 // Hud_DisplayMoney__12RS2_Hud_libsFlllllll
 void RS2_Hud_libs::Hud_DisplayMoney(long p1, long p2, long p3, long p4, long p5, long p6, long p7) {
     SCR2CPP_Context ctx(m_scr);

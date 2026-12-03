@@ -65,7 +65,7 @@ public:
 };
 
 // debug strings of lbl_1_rodata_6848 at their original offsets
-static const char sb[] = "\133\144\162\157\156\145\040\055\040\000\000\000\000\000\000\000\135\040\160\154\141\171\040\163\157\165\156\144\040\072\040\000\040\050\100\000\051\000\000\000\135\040\163\164\157\160\040\163\157\165\156\144\040\072\040\000";
+static const char lbl_1_rodata_6848[] = "\133\144\162\157\156\145\040\055\040\000\000\000\000\000\000\000\135\040\160\154\141\171\040\163\157\165\156\144\040\072\040\000\040\050\100\000\051\000\000\000\135\040\163\164\157\160\040\163\157\165\156\144\040\072\040\000";
 
 Geea_Manager_libs::Geea_Manager_libs(SCR* scr) {
     m_scr = scr;
@@ -123,18 +123,18 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySoundPriority(long 
         Geea_Manager_Functions_Sound_SafePlaySound(id, o, n);
     }
 }
-// NONMATCHING: 93.5% register allocation of loop variables (j/o swapped) and the lbl blob-first-string addi/mr
+// NONMATCHING: 97.6% register allocation of loop variables (j/o swapped) and the lbl blob-first-string addi/mr
 long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(long id, object o, float prio, long n, sSound* arr, long count) {
     SCR2CPP_Context ctx(m_scr);
     for (long j = 0; j < count; j++) {
         sSound* p = arr + j;
-        if (p->id != -1 && p->obj == (long)o.m_handle) {
+        if (p->id != -1 && (unsigned long)p->obj == (unsigned long)o.m_handle) {
             sSound saved;
-            saved.id = p->id;
+            saved.id = *(volatile long*)&p->id;
             saved.obj = p->obj;
             saved.prio = p->prio;
             saved.n = p->n;
-            if (p->prio < prio) {
+            if (*(volatile float*)&p->prio < prio) {
                 long k = j + 1;
                 while (k < count) {
                     sSound* q = arr + k;
@@ -169,8 +169,7 @@ long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(lon
     long found = -1;
     for (long idx = count - 1; idx >= 0; idx--) {
         sSound* q = arr + idx;
-        if (q->id == -1) { found = idx; break; }
-        if (!(q->prio < prio)) continue;
+        if (q->id != -1 && !(q->prio < prio)) continue;
         found = idx;
         break;
     }
@@ -210,9 +209,9 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSoundPriority(objec
         Geea_Manager_Functions_Sound_SafeStopSound(arr[idx].id, ObjFromHandle(arr[idx].obj), arr[idx].n);
     }
 }
-// NONMATCHING: 98.9% first debug string uses addi r5,r31,0 in the original, we emit mr
+// NONMATCHING: 99.2% first debug string uses addi r5,r31,0 in the original, we emit mr
 void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySound(long id, object o, long n) {
-    char* s = (char*)sb;
+    char* s = (char*)lbl_1_rodata_6848;
     SCR2CPP_Context ctx(m_scr);
     if (id >= 0) {
         DBG_TraceString_C(m_scr, 7, s + 0x00);
@@ -231,9 +230,9 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySound(long id, obje
         }
     }
 }
-// NONMATCHING: 98.9% first debug string uses addi r5,r31,0 in the original, we emit mr
+// NONMATCHING: 99.2% first debug string uses addi r5,r31,0 in the original, we emit mr
 void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSound(long id, object o, long n) {
-    char* s = (char*)sb;
+    char* s = (char*)lbl_1_rodata_6848;
     SCR2CPP_Context ctx(m_scr);
     if (id >= 0) {
         DBG_TraceString_C(m_scr, 7, s + 0x00);

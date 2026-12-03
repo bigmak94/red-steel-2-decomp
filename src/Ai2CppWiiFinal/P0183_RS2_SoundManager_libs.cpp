@@ -161,7 +161,6 @@ void RS2_SoundManager_libs::SoundManager_Music_InitRequestArray() {
     }
 }
 
-// NONMATCHING: 99.8% compare operands of the e field are swapped in the register allocation
 long RS2_SoundManager_libs::SoundManager_Music_IsInTheStack(S_SoundRequest& r) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 10; i++) {
@@ -169,7 +168,8 @@ long RS2_SoundManager_libs::SoundManager_Music_IsInTheStack(S_SoundRequest& r) {
         if (r.a != SMV->arr[i].a) continue;
         if (r.b != SMV->arr[i].b) continue;
         if (r.d != SMV->arr[i].d) continue;
-        if (r.e != SMV->arr[i].e) continue;
+        unsigned long ae = SMV->arr[i].e;
+        if (ae != r.e) continue;
         return 1;
     }
     return 0;
@@ -215,7 +215,7 @@ long RS2_SoundManager_libs::SoundManager_Music_GetMostPrioRequestFromStack() {
     return idx;
 }
 
-// NONMATCHING: 99.5% loop counter / count registers swapped
+// NONMATCHING: 99.5% loop counter / count registers swapped (register order)
 long RS2_SoundManager_libs::SoundManager_Music_GetNbRequestInStack() {
     SCR2CPP_Context ctx(m_scr);
     long i = 0;

@@ -1360,6 +1360,10 @@ long RS2_EnemyNinjaHeavy_libs::EnemyNinjaHeavy_Actions_Init(SCR* scr) { return 0
 extern void* lbl_1_bss_A98;
 extern void* lbl_1_bss_A9C;
 extern void* lbl_1_bss_AA0;
+long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimEntryDefault() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
 void RS2_EnemyNinjaHeavy_libs::Enemy_GotoState_Protect() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_ChangeStateSettings(0xe, 1);

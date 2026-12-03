@@ -2082,10 +2082,12 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
             IVF(0xA98) = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0xA34), IVF(0xA98));
             IVF(0xA98) = 1.0f - IVF(0xA98);
         } else {
-            if (IVF(0xA94) > 0.9f) {
-                IVF(0xA98) = 0.0f;
-            } else if (IVF(0xA94) >= 0.1f) {
-                IVF(0xA98) = 1.0f;
+            if (!(IVF(0xA94) > 0.9f)) {
+                if (IVF(0xA94) < 0.1f) {
+                    IVF(0xA98) = 0.0f;
+                } else {
+                    IVF(0xA98) = 1.0f;
+                }
             } else {
                 IVF(0xA98) = 0.0f;
             }
@@ -2109,7 +2111,8 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         vector v38(1.0f, 0.0f, 0.0f);
         float d1 = MTH_VecDotProduct_C(&bl, &v38);
         float d2 = MTH_VecDotProduct_C(&sl, &v44);
-        IVF(0xA94) = -1.0f * d1 * 0.5f + 0.5f;
+        float t1 = -1.0f * d1 * 0.5f;
+        IVF(0xA94) = t1 + 0.5f;
         IVF(0xA94) = (IVF(0xA94) > 1.0f) ? 1.0f : IVF(0xA94);
         IVF(0xA94) = (IVF(0xA94) < 0.0f) ? 0.0f : IVF(0xA94);
         float a2 = MTH_FloatAbs_C(3.0f * (IVF(0xA94) - 0.5f));
@@ -2119,13 +2122,15 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA98) = 1.0f - IVF(0xA98);
         IVF(0xA98) = IVF(0xA98) * (1.0f - a2);
     }
-    if (IVL(0xA6C) != 0) {
+    long flag = IVL(0xA6C);
+    if (flag != 0) {
         if (IVF(0xA94) < 0.8f && IVF(0xA94) > 0.2f) {
             IVL(0xA6C) = 0;
         }
-    }
-    if (IVL(0xA6C) == 0 && IVF(0xA94) > 0.2f) {
-        IVL(0xA6C) = 1;
+    } else {
+        if (flag == 0 && (IVF(0xA94) >= 0.8f || !(IVF(0xA94) <= 0.2f))) {
+            IVL(0xA6C) = 1;
+        }
     }
     for (long i = 0; i < 5; i++) {
         IVF(0xA78 + i * 4) = IVF(0xA7C + i * 4);

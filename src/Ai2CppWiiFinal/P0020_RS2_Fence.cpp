@@ -390,13 +390,11 @@ long RS2_Fence::_Fence_Init() {
     return 2;
 }
 
-// NONMATCHING: 100% by score; one conditional branch has the opposite sense (bne vs beq)
 long RS2_Fence::_Fence_FallH() {
     if (IV(long, 0x114) == 0) {
         float dt = TIME_GetDT_C();
         IV(float, 0x108) = IV(float, 0x108) + dt;
         if (IV(float, 0x108) >= VV(float, 0x8)) {
-        } else {
             IV(float, 0x108) = VV(float, 0x8);
             IV(long, 0x114) = 1;
             OBJ* o = m_obj;
@@ -433,13 +431,11 @@ long RS2_Fence::_Fence_FallH() {
     return 2;
 }
 
-// NONMATCHING: 100% by score; one conditional branch has the opposite sense (bne vs beq)
 long RS2_Fence::_Fence_FallW() {
     if (IV(long, 0x114) == 0) {
         float dt = TIME_GetDT_C();
         IV(float, 0x108) = IV(float, 0x108) + dt;
         if (IV(float, 0x108) >= VV(float, 0x8)) {
-        } else {
             IV(float, 0x108) = VV(float, 0x8);
             IV(long, 0x114) = 1;
             OBJ* o = m_obj;
@@ -476,13 +472,12 @@ long RS2_Fence::_Fence_FallW() {
     return 2;
 }
 
-// NONMATCHING: 91.6% vector temporary stack slots and sum codegen differ
+// NONMATCHING: 99.6% vector temporary stack slots differ
 long RS2_Fence::_Fence_FallV() {
     if (IV(long, 0x114) == 0) {
         float dt = TIME_GetDT_C();
         IV(float, 0x108) = IV(float, 0x108) + dt;
         if (IV(float, 0x108) >= VV(float, 0x8)) {
-        } else {
             IV(float, 0x108) = VV(float, 0x8);
             IV(long, 0x114) = 1;
             OBJ* o = m_obj;
@@ -524,13 +519,11 @@ long RS2_Fence::_Fence_FallV() {
     return 2;
 }
 
-// NONMATCHING: 100% by score; one conditional branch has the opposite sense (bne vs beq)
 long RS2_Fence::_Fence_FallF() {
     if (IV(long, 0x114) == 0) {
         float dt = TIME_GetDT_C();
         IV(float, 0x108) = IV(float, 0x108) + dt;
         if (IV(float, 0x108) >= VV(float, 0x8)) {
-        } else {
             IV(float, 0x108) = VV(float, 0x8);
             IV(long, 0x114) = 1;
             OBJ* o = m_obj;
@@ -564,7 +557,7 @@ long RS2_Fence::_Fence_FallF() {
     return 2;
 }
 
-// NONMATCHING: 68.9% float compare/constant hoisting and vector temporaries differ
+// NONMATCHING: 69.6% float constant hoisting and vector temporaries differ
 long RS2_Fence::_Fence_Shake() {
     float dt = TIME_GetDT_C();
     IV(float, 0x1ac) = IV(float, 0x1ac) - dt;

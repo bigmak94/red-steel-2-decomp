@@ -1449,7 +1449,6 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_FFShoot(float f) {
         } \
     }
 
-// NONMATCHING: 99.7% one branch sense differs in the aa8 test
 void RS2_Pawn_Player_libs::PawnPlr_UpdateWMPArms(long arg) {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Debug_GetAnimArms() == 0) {
@@ -1478,7 +1477,7 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateWMPArms(long arg) {
     Pawn_PlayAnim(0x81, 0, 1.0f);
     ACT_CurPlaySpeedSet_C(PAWN_ACT, 0.0f);
     ACT_ItemCurTimeRatioSet_C(PAWN_ACT, f29, 0);
-    if (PAWN_IVF(0xa98) < 0.5f && !(PAWN_IVF(0xaa8) <= 0.0f)) {
+    if (PAWN_IVF(0xa98) < 0.5f && PAWN_IVF(0xaa8) <= 0.0f) {
         if (PAWN_IV(0xaa0) > 0 && ACT_MixFinished_C(PAWN_ACT, PAWN_IV(0xaa0)) == 0 && ACT_MixGet_C(PAWN_ACT, PAWN_IV(0xaa0)) != 0x7f) {
             ACT_MixOff_C(PAWN_ACT, PAWN_IV(0xaa0));
             *(long*)((char*)m_initVars + 0xaa0) = -1;

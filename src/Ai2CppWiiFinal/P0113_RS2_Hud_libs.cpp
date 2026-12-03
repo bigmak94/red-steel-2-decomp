@@ -138,7 +138,7 @@ public:
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
 // Statics of this script: lbl_1_bss_3E8 (4 words), lbl_1_bss_3F8 and lbl_1_bss_404 (single words)
-static unsigned long hudStatics[4];
+static unsigned long lbl_1_bss_3E8[4];
 static unsigned long hudStaticK10;
 static unsigned long lbl_1_bss_404;
 
@@ -223,8 +223,10 @@ void RS2_Hud_libs::Hud_SetDisplaySafeFrame(long) {
     SCR2CPP_Context ctx(m_scr);
 }
 
+static char lbl_1_rodata_1DD4[] = ",";
+
 // Hud_IntToWString__12RS2_Hud_libsFlPc
-// NONMATCHING: 98.2% register order of count/last/result
+// NONMATCHING: 98.3% register order of result (early return) vs last
 unsigned short* RS2_Hud_libs::Hud_IntToWString(long v, char* s) {
     SCR2CPP_Context ctx(m_scr);
     long buf[16];
@@ -247,7 +249,7 @@ unsigned short* RS2_Hud_libs::Hud_IntToWString(long v, char* s) {
     for (long i = 0; i < cnt; i++) {
         long k = last - i;
         if (i > 0 && ((k + 1) % 3) == 0) {
-            SCR_strappend_s_C(buf, 0xf, ",");
+            SCR_strappend_s_C(buf, 0xf, lbl_1_rodata_1DD4);
         }
         SCR_strappend_i_C(buf, 0xf, digits[k]);
     }
@@ -260,21 +262,27 @@ long RS2_Hud_libs::TRIGGER_Hud_FirstInit(void* self, ViD_tt_Stock_& stk) {
 }
 
 // Hud_Functions_StaticInit__12RS2_Hud_libsFv
-// NONMATCHING: 72.6% static base computed before first call; frame size differs
+#pragma push
+#pragma opt_propagation off
 void RS2_Hud_libs::Hud_Functions_StaticInit() {
-    hudStatics[3] = LOA_pt_KeySearchRealAddress(0x36310f4e, 0);
-    hudStatics[2] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
-    hudStatics[1] = LOA_pt_KeySearchRealAddress(0x4d312530, 0);
-    hudStatics[0] = LOA_pt_KeySearchRealAddress(0x4d311160, 0);
+    unsigned long* p = lbl_1_bss_3E8;
+    p[3] = LOA_pt_KeySearchRealAddress(0x36310f4e, 0);
+    p[2] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0x4d312530, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0x4d311160, 0);
 }
+#pragma pop
 
 // Hud_Functions_Init__12RS2_Hud_libsFP3SCR
 long RS2_Hud_libs::Hud_Functions_Init(SCR* scr) {
     return 0;
 }
 
+static char lbl_1_rodata_1E60[] = "
+";
+
 // CutDebugText__12RS2_Hud_libsFPc
-// NONMATCHING: 98.7% register order of this/temporaries
+// NONMATCHING: 99.0% register order of this/t29/t30
 char* RS2_Hud_libs::CutDebugText(char* s) {
     long b8[2];
     SCR2CPP_Context ctx(m_scr);
@@ -286,11 +294,11 @@ char* RS2_Hud_libs::CutDebugText(char* s) {
     SCR_strcat_C(b8, b20, 2);
     char* t29 = SCR_unichar2string_C(b8);
     DBG_TraceString_C(m_scr, 3, t29);
-    DBG_TraceString_C(m_scr, 3, "
-");
+    DBG_TraceString_C(m_scr, 3, lbl_1_rodata_1E60);
     char* t30 = SCR_unichar2string_C(b48);
     long id1 = MGM_GetObjectIDFromString_C(dbg);
-    if (id1 == MGM_GetObjectIDFromString_C(t29)) {
+    long id2 = MGM_GetObjectIDFromString_C(t29);
+    if (id2 == id1) {
         return t30;
     }
     return s;
@@ -611,18 +619,24 @@ void RS2_Hud_libs::Hud_RegisterForTooltip(object o, long idx) {
     }
 }
 
+static char lbl_1_rodata_1E90[] = "";
+
 // Hud_TutorialTooltips_Enable__12RS2_Hud_libsFl
 void RS2_Hud_libs::Hud_TutorialTooltips_Enable(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (idx < 5 && *(long*)((char*)m_initVars + idx * 4 + 0x7a8) != 0) {
         Hud_TutorialTooltips_EmptyStack();
         long flag = 0;
-        if (HUD_L(0x814) == 0) {
+        if (HUD_L(0x814) != 0) goto TT_FLAG1;
+        {
             long cur = *(long*)m_vars;
-            if (cur == -1 || cur != idx) flag = 1;
-        } else {
-            flag = 1;
+            if (cur == -1) goto TT_FLAG1;
+            if (cur == idx) goto TT_NOFLAG;
         }
+    TT_FLAG1:
+        flag = 1;
+    TT_NOFLAG:
+        ;
         *(long*)m_vars = idx;
         if (HUD_L(0x7a0) == 0) {
             long opened = 0;
@@ -642,17 +656,18 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Enable(long idx) {
                 m3->Menu_PopMagmaContext(0);
             }
         }
-        long found = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(HUD_L(0x7a8 + *(long*)m_vars * 4)), (unsigned long)lbl_1_bss_404);
-        unsigned short* txt = (unsigned short*)"";
+        long found = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(*(long*)((char*)m_initVars + *(long*)m_vars * 4 + 0x7a8)), (unsigned long)lbl_1_bss_404);
+        unsigned short* txt = (unsigned short*)lbl_1_rodata_1E90;
         if (found != 0) {
             RS2_Tuto_ObjectWithTooltip_libs* tt = (RS2_Tuto_ObjectWithTooltip_libs*)SCR_go_GetNativeObject((SCR*)found);
             long textId = tt->Tuto_ObjectWithTooltip_GetTextID();
             tt = (RS2_Tuto_ObjectWithTooltip_libs*)SCR_go_GetNativeObject((SCR*)found);
             long txg = tt->Tuto_ObjectWithTooltip_GetTXGKey();
             if (textId != -1 && (unsigned long)txg != 0xffffffffUL) {
+                TXT_tt_TextEval_ c;
                 TXT_tt_TextEval_ t;
                 TXT_GetByRank_C(txg, textId, &t);
-                TXT_tt_TextEval_ c = t;
+                c = t;
                 txt = TXT_cwstr_C(&c);
             }
         }

@@ -39,7 +39,7 @@ long RS2_CheckpointableTriggers_libs::Actor_CheckpointPersistancy() {
     return v;
 }
 
-// NONMATCHING: 98.7% loop offset/bit constant swapped between r30/r31 (register allocation)
+// NONMATCHING: 92.7% vcall loads the vptr before the this-register move (register allocation)
 void RS2_CheckpointableTriggers_libs::CheckpointableTrigger_Reinit() {
     SCR2CPP_Context ctx(m_scr);
     if (OBJ_IsApply_C(m_obj)) {
@@ -87,12 +87,13 @@ void RS2_CheckpointableTriggers_libs::Actor_CheckpointExchange(long* data, long 
 long RS2_CheckpointableTriggers_libs::CheckpointableTrigger_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     void* h = SCR_ObjMe_C();
+    object* ph = (object*)&h;
     void* cp = (void*)this;
     if (this) {
         cp = FLD(void*, this, 0x8);
     }
     typedef void (*Fn)(void*, object*);
-    ((Fn)((void**)*(void**)((char*)cp + 4))[6])(cp, (object*)&h);
+    ((Fn)((void**)*(void**)((char*)cp + 4))[6])(cp, ph);
     return 0;
 }
 

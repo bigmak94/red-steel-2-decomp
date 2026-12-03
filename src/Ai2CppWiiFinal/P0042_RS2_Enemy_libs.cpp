@@ -733,7 +733,7 @@ void RS2_Enemy_libs::Enemy_Sfx_HitArmour() {
         vector n;
         MTH_VecNormalize_C((MTH_tt_Vector3*)&v144, (MTH_tt_Vector3*)&n);
         v144 = n;
-        vector v_e4 = v144 * 0.1f;
+        vector v_e4 = v144 * 0.2f;
         vector v_f0 = sight * 0.5f;
         vector v_fc = v_f0 + v_e4;
         vector v_108 = -v_fc;

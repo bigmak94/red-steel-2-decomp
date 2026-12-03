@@ -237,14 +237,13 @@ void RS2_WeaponPayneGun_libs::Weapon_Play_Sound(long snd) {
     }
 }
 
-// NONMATCHING: 94% stack-slot and register allocation differs (p1/p2 live ranges, loop temporaries)
+inline vector PosOfWpg(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector LocalToGlobalWpg(OBJ* o, vector* v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)v, (MTH_tt_Vector3*)&r); return r; }
+
+// NONMATCHING: 94.0% stack-slot and register allocation differs (p1/p2 live ranges, loop temporaries)
 void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n) {
     SCR2CPP_Context ctx(m_scr);
-    vector a98;
-    MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&((RS2_WeaponPayneGun_libs_vars_*)m_vars)->v5c, (MTH_tt_Vector3*)&a98);
-    vector a4;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&a4);
-    vector d4 = a4 + a98;
+    vector d4 = PosOfWpg(m_obj) + LocalToGlobalWpg(m_obj, &((RS2_WeaponPayneGun_libs_vars_*)m_vars)->v5c);
     vector v8c(0.0f, 0.0f, -0.1f);
     p1.x += v8c.x;
     p1.y += v8c.y;

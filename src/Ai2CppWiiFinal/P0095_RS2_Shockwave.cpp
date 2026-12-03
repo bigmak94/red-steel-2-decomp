@@ -86,7 +86,7 @@ long RS2_Shockwave::_tck_Fade() {
     return 2;
 }
 
-// NONMATCHING: 87.7% register allocation of the loop vars and the arr zero loop differ (float test polarity fixed: body runs on t18 >= t10)
+// NONMATCHING: 92.0% register allocation of lb/arr and the r24/r25 modifier results differ (copy-ctor temp kept by pointer)
 // _tck_Loop__13RS2_ShockwaveFv
 long RS2_Shockwave::_tck_Loop() {
     unsigned long* lb = lbl_1_bss_370;
@@ -143,10 +143,10 @@ long RS2_Shockwave::_tck_Loop() {
             }
             object c = *(object*)&arr[i];
             Shockwave_RegisterNPC(c);
-            S_DamageContext dmg(*(S_DamageContext*)((char*)m_initVars + 0x44));
+            S_DamageContext* dmgp = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
             void* nat2 = SCR_go_GetNativeObject(r24);
             void* x = ((void* (*)(void*))((void**)(*(char**)((char*)nat2 + 4)))[2])(nat2);
-            ((void (*)(void*, void*))((void**)(*(char**)((char*)x + 4)))[3])(x, &dmg);
+            ((void (*)(void*, void*))((void**)(*(char**)((char*)x + 4)))[3])(x, dmgp);
             *(unsigned long*)((char*)m_initVars + 0xE0) = arr[i];
             Shockwave_PlayHit();
             continue;
@@ -155,10 +155,10 @@ long RS2_Shockwave::_tck_Loop() {
         object v2 = *(object*)&arr[i];
         r24 = OBJ_GetModifier(m_scr, mo2, v2, lb[0]);
         if (r24 != 0) {
-            S_DamageContext dmg2(*(S_DamageContext*)((char*)m_initVars + 0x44));
+            S_DamageContext* dmgp2 = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
             void* nat3 = SCR_go_GetNativeObject(r24);
             void* x3 = ((void* (*)(void*))((void**)(*(char**)((char*)nat3 + 4)))[2])(nat3);
-            ((void (*)(void*, void*))((void**)(*(char**)((char*)x3 + 4)))[3])(x3, &dmg2);
+            ((void (*)(void*, void*))((void**)(*(char**)((char*)x3 + 4)))[3])(x3, dmgp2);
             continue;
         }
         object mo3 = *(object*)&m_obj;
@@ -167,10 +167,10 @@ long RS2_Shockwave::_tck_Loop() {
         if (r24 == 0) {
             continue;
         }
-        S_DamageContext dmg3(*(S_DamageContext*)((char*)m_initVars + 0x44));
+        S_DamageContext* dmgp3 = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
         void* nat4 = SCR_go_GetNativeObject(r24);
         void* x4 = ((void* (*)(void*))((void**)(*(char**)((char*)nat4 + 4)))[2])(nat4);
-        ((void (*)(void*, void*))((void**)(*(char**)((char*)x4 + 4)))[3])(x4, &dmg3);
+        ((void (*)(void*, void*))((void**)(*(char**)((char*)x4 + 4)))[3])(x4, dmgp3);
     }
     void* mdf2 = OBJ_MDFGet_C(m_obj, 0x13, 1);
     long cnt2 = 0;
@@ -195,10 +195,10 @@ long RS2_Shockwave::_tck_Loop() {
         }
         object c2 = *(object*)&arr[i];
         Shockwave_RegisterNPC(c2);
-        S_DamageContext dmg4(*(S_DamageContext*)((char*)m_initVars + 0x44));
+        S_DamageContext* dmgp4 = &S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44));
         void* nat5 = SCR_go_GetNativeObject(r24b);
         void* x5 = ((void* (*)(void*))((void**)(*(char**)((char*)nat5 + 4)))[2])(nat5);
-        ((void (*)(void*, void*))((void**)(*(char**)((char*)x5 + 4)))[3])(x5, &dmg4);
+        ((void (*)(void*, void*))((void**)(*(char**)((char*)x5 + 4)))[3])(x5, dmgp4);
         *(unsigned long*)((char*)m_initVars + 0xE0) = arr[i];
         Shockwave_PlayHit();
     }

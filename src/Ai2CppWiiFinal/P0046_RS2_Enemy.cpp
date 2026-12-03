@@ -1,4 +1,5 @@
 #include "ai2cpp/scr2cpp.h"
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
 #define E_L(p, o) (*(long*)((char*)(p) + (o)))
 #define E_F(p, o) (*(float*)((char*)(p) + (o)))
@@ -1418,7 +1419,7 @@ L_824:
 }
 
 // _Enemy_State_Grab__9RS2_EnemyFv
-// NONMATCHING: 96.1% stack slot order of temporaries in vAvgInit call
+// NONMATCHING: 99.9% stack slot order of temporaries in vAvgInit call
 long RS2_Enemy::_Enemy_State_Grab() {
     MTH_tt_Vector3 p12;
     MTH_tt_Vector3 p18;
@@ -1432,8 +1433,7 @@ long RS2_Enemy::_Enemy_State_Grab() {
         long k = E_L(m_initVars, 0x4c);
         if (k != 3 && k != 6) {
             OBJ_PosGet_C(m_obj, &p18);
-            o.m_handle = (void*)m_obj;
-            vAvgInit(m_scr, o, *(MTH_tt_Matrix44*)((char*)m_initVars + 0xA280), *(vector*)&p18);
+            vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xA280), *(vector*)&p18);
             OBJ_PosGet_C((OBJ*)E_P(m_vars, 0x179c), &p12);
             OBJ_PosSet_C(m_obj, &p12);
             OBJ_HieSetFather_C(m_obj, (OBJ*)E_P(m_vars, 0x179c));

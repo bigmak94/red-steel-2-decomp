@@ -1538,118 +1538,128 @@ vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetSynchroCursor();
     object so = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetSynchroObject();
     long st = *(long*)((char*)m_initVars + 0x97c);
-    if (st == 4) {
+    switch (st) {
+    case 4:
         if (*(long*)((char*)m_initVars + 0x980) == 2) {
-        {
             vector sight1;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight1);
             vector nrm1;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight1, (MTH_tt_Vector3*)&nrm1);
-            ret -= vector(nrm1.x * 0.65f, nrm1.y * 0.65f, nrm1.z * 0.65f);
+            vector d1(nrm1.x * 0.65f, nrm1.y * 0.65f, nrm1.z * 0.65f);
+            ret -= d1;
         }
-        }
-    } else if (st == 1) {
-        long s = *(long*)((char*)m_initVars + 0x980);
-        if (s == 9) {
-        {
+        break;
+    case 1:
+        switch (*(long*)((char*)m_initVars + 0x980)) {
+        case 9: {
             vector sight2;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight2);
             vector nrm2;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight2, (MTH_tt_Vector3*)&nrm2);
-            ret -= vector(nrm2.x * 1.1f, nrm2.y * 1.1f, nrm2.z * 1.1f);
-        }
-        {
+            vector d2(nrm2.x * 1.1f, nrm2.y * 1.1f, nrm2.z * 1.1f);
+            ret -= d2;
             vector bank3;
             OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank3);
             vector nrmb3;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&bank3, (MTH_tt_Vector3*)&nrmb3);
-            ret -= vector(nrmb3.x * 0.06f, nrmb3.y * 0.06f, nrmb3.z * 0.06f);
+            vector d3(nrmb3.x * 0.06f, nrmb3.y * 0.06f, nrmb3.z * 0.06f);
+            ret -= d3;
+            break;
         }
-        } else if (s == 10) {
-        {
+        case 10: {
             vector sight4;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight4);
             vector nrm4;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight4, (MTH_tt_Vector3*)&nrm4);
-            ret -= vector(nrm4.x * 1.2f, nrm4.y * 1.2f, nrm4.z * 1.2f);
-        }
-        {
+            vector d4(nrm4.x * 1.2f, nrm4.y * 1.2f, nrm4.z * 1.2f);
+            ret -= d4;
             vector bank5;
             OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank5);
             vector nrmb5;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&bank5, (MTH_tt_Vector3*)&nrmb5);
-            ret += vector(nrmb5.x * 0.1f, nrmb5.y * 0.1f, nrmb5.z * 0.1f);
+            vector d5(nrmb5.x * 0.1f, nrmb5.y * 0.1f, nrmb5.z * 0.1f);
+            ret += d5;
+            break;
         }
-        } else {
-        {
+        default: {
             vector sight6;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight6);
             vector nrm6;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight6, (MTH_tt_Vector3*)&nrm6);
-            ret -= vector(nrm6.x * 1.2f, nrm6.y * 1.2f, nrm6.z * 1.2f);
+            vector d6(nrm6.x * 1.2f, nrm6.y * 1.2f, nrm6.z * 1.2f);
+            ret -= d6;
+            break;
         }
         }
-    } else if (st == 2) {
-        long s = *(long*)((char*)m_initVars + 0x980);
-        if (s == 7) {
-        {
+        break;
+    case 2:
+        switch (*(long*)((char*)m_initVars + 0x980)) {
+        case 7: {
             vector sight7;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight7);
             vector nrm7;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight7, (MTH_tt_Vector3*)&nrm7);
-            ret -= vector(nrm7.x * 2.4f, nrm7.y * 2.4f, nrm7.z * 2.4f);
+            vector d7(nrm7.x * 2.4f, nrm7.y * 2.4f, nrm7.z * 2.4f);
+            ret -= d7;
+            break;
         }
-        } else if (s == 8) {
-        {
+        case 8: {
             vector sight8;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight8);
             vector nrm8;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight8, (MTH_tt_Vector3*)&nrm8);
-            ret -= vector(nrm8.x * 2.4f, nrm8.y * 2.4f, nrm8.z * 2.4f);
+            vector d8(nrm8.x * 2.4f, nrm8.y * 2.4f, nrm8.z * 2.4f);
+            ret -= d8;
+            break;
         }
         }
-    } else if (st == 3) {
-        long s = *(long*)((char*)m_initVars + 0x980);
-        if (s == 9) {
-        {
+        break;
+    case 3:
+        switch (*(long*)((char*)m_initVars + 0x980)) {
+        case 9: {
             vector sight9;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight9);
             vector nrm9;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight9, (MTH_tt_Vector3*)&nrm9);
-            ret -= vector(nrm9.x * 1.17f, nrm9.y * 1.17f, nrm9.z * 1.17f);
+            vector d9(nrm9.x * 1.17f, nrm9.y * 1.17f, nrm9.z * 1.17f);
+            ret -= d9;
+            break;
         }
-        } else if (s == 10) {
-        {
+        case 10: {
             vector sight10;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight10);
             vector nrm10;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight10, (MTH_tt_Vector3*)&nrm10);
-            ret -= vector(nrm10.x * 1.17f, nrm10.y * 1.17f, nrm10.z * 1.17f);
-        }
-        {
+            vector d10(nrm10.x * 1.17f, nrm10.y * 1.17f, nrm10.z * 1.17f);
+            ret -= d10;
             vector bank11;
             OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank11);
             vector nrmb11;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&bank11, (MTH_tt_Vector3*)&nrmb11);
-            ret += vector(nrmb11.x * 0.1f, nrmb11.y * 0.1f, nrmb11.z * 0.1f);
+            vector d11(nrmb11.x * 0.1f, nrmb11.y * 0.1f, nrmb11.z * 0.1f);
+            ret += d11;
+            break;
         }
-        } else {
-        {
+        default: {
             vector sight12;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight12);
             vector nrm12;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight12, (MTH_tt_Vector3*)&nrm12);
-            ret -= vector(nrm12.x * 1.17f, nrm12.y * 1.17f, nrm12.z * 1.17f);
+            vector d12(nrm12.x * 1.17f, nrm12.y * 1.17f, nrm12.z * 1.17f);
+            ret -= d12;
+            break;
         }
         }
-    } else if (st == 5) {
-        {
+        break;
+    case 5: {
             vector sight13;
             OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight13);
             vector nrm13;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&sight13, (MTH_tt_Vector3*)&nrm13);
-            ret -= vector(nrm13.x * 2.2f, nrm13.y * 2.2f, nrm13.z * 2.2f);
+            vector d13(nrm13.x * 2.2f, nrm13.y * 2.2f, nrm13.z * 2.2f);
+            ret -= d13;
         }
+        break;
     }
     return ret;
 }
@@ -1689,120 +1699,130 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
             MDF_ControlApplySet_C((MDF*)*(void**)((char*)m_initVars + 0x490), 0);
         }
         long st = *(long*)((char*)m_initVars + 0x97c);
-        if (st == 4) {
+        switch (st) {
+        case 4:
             if (*(long*)((char*)m_initVars + 0x980) == 2) {
-            {
-                vector sight1;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight1);
-                vector nrm1;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight1, (MTH_tt_Vector3*)&nrm1);
-                ret -= vector(nrm1.x * 0.65f, nrm1.y * 0.65f, nrm1.z * 0.65f);
+            vector sight1;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight1);
+            vector nrm1;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight1, (MTH_tt_Vector3*)&nrm1);
+            vector d1(nrm1.x * 0.65f, nrm1.y * 0.65f, nrm1.z * 0.65f);
+            ret -= d1;
+            }
+            break;
+        case 1:
+            switch (*(long*)((char*)m_initVars + 0x980)) {
+            case 9: {
+            vector sight2;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight2);
+            vector nrm2;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight2, (MTH_tt_Vector3*)&nrm2);
+            vector d2(nrm2.x * 1.1f, nrm2.y * 1.1f, nrm2.z * 1.1f);
+            ret -= d2;
+            vector bank3;
+            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank3);
+            vector nrmb3;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank3, (MTH_tt_Vector3*)&nrmb3);
+            vector d3(nrmb3.x * 0.06f, nrmb3.y * 0.06f, nrmb3.z * 0.06f);
+            ret -= d3;
+            break;
+            }
+            case 10: {
+            vector sight4;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight4);
+            vector nrm4;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight4, (MTH_tt_Vector3*)&nrm4);
+            vector d4(nrm4.x * 1.2f, nrm4.y * 1.2f, nrm4.z * 1.2f);
+            ret -= d4;
+            vector bank5;
+            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank5);
+            vector nrmb5;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank5, (MTH_tt_Vector3*)&nrmb5);
+            vector d5(nrmb5.x * 0.05f, nrmb5.y * 0.05f, nrmb5.z * 0.05f);
+            ret += d5;
+            break;
+            }
+            default: {
+            vector sight6;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight6);
+            vector nrm6;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight6, (MTH_tt_Vector3*)&nrm6);
+            vector d6(nrm6.x * 1.2f, nrm6.y * 1.2f, nrm6.z * 1.2f);
+            ret -= d6;
+            break;
             }
             }
-        } else if (st == 1) {
-            long s = *(long*)((char*)m_initVars + 0x980);
-            if (s == 9) {
-            {
-                vector sight2;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight2);
-                vector nrm2;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight2, (MTH_tt_Vector3*)&nrm2);
-                ret -= vector(nrm2.x * 1.1f, nrm2.y * 1.1f, nrm2.z * 1.1f);
+            break;
+        case 2:
+            switch (*(long*)((char*)m_initVars + 0x980)) {
+            case 7: {
+            vector sight7;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight7);
+            vector nrm7;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight7, (MTH_tt_Vector3*)&nrm7);
+            vector d7(nrm7.x * 2.4f, nrm7.y * 2.4f, nrm7.z * 2.4f);
+            ret -= d7;
+            break;
             }
-            {
-                vector bank3;
-                OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank3);
-                vector nrmb3;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&bank3, (MTH_tt_Vector3*)&nrmb3);
-                ret -= vector(nrmb3.x * 0.06f, nrmb3.y * 0.06f, nrmb3.z * 0.06f);
-            }
-            } else if (s == 10) {
-            {
-                vector sight4;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight4);
-                vector nrm4;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight4, (MTH_tt_Vector3*)&nrm4);
-                ret -= vector(nrm4.x * 1.2f, nrm4.y * 1.2f, nrm4.z * 1.2f);
-            }
-            {
-                vector bank5;
-                OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank5);
-                vector nrmb5;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&bank5, (MTH_tt_Vector3*)&nrmb5);
-                ret += vector(nrmb5.x * 0.05f, nrmb5.y * 0.05f, nrmb5.z * 0.05f);
-            }
-            } else {
-            {
-                vector sight6;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight6);
-                vector nrm6;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight6, (MTH_tt_Vector3*)&nrm6);
-                ret -= vector(nrm6.x * 1.2f, nrm6.y * 1.2f, nrm6.z * 1.2f);
+            case 8: {
+            vector sight8;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight8);
+            vector nrm8;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight8, (MTH_tt_Vector3*)&nrm8);
+            vector d8(nrm8.x * 2.4f, nrm8.y * 2.4f, nrm8.z * 2.4f);
+            ret -= d8;
+            break;
             }
             }
-        } else if (st == 2) {
-            long s = *(long*)((char*)m_initVars + 0x980);
-            if (s == 7) {
-            {
-                vector sight7;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight7);
-                vector nrm7;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight7, (MTH_tt_Vector3*)&nrm7);
-                ret -= vector(nrm7.x * 2.4f, nrm7.y * 2.4f, nrm7.z * 2.4f);
+            break;
+        case 3:
+            switch (*(long*)((char*)m_initVars + 0x980)) {
+            case 9: {
+            vector sight9;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight9);
+            vector nrm9;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight9, (MTH_tt_Vector3*)&nrm9);
+            vector d9(nrm9.x * 1.17f, nrm9.y * 1.17f, nrm9.z * 1.17f);
+            ret -= d9;
+            break;
             }
-            } else if (s == 8) {
-            {
-                vector sight8;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight8);
-                vector nrm8;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight8, (MTH_tt_Vector3*)&nrm8);
-                ret -= vector(nrm8.x * 2.4f, nrm8.y * 2.4f, nrm8.z * 2.4f);
+            case 10: {
+            vector sight10;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight10);
+            vector nrm10;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight10, (MTH_tt_Vector3*)&nrm10);
+            vector d10(nrm10.x * 1.17f, nrm10.y * 1.17f, nrm10.z * 1.17f);
+            ret -= d10;
+            vector bank11;
+            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank11);
+            vector nrmb11;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank11, (MTH_tt_Vector3*)&nrmb11);
+            vector d11(nrmb11.x * 0.1f, nrmb11.y * 0.1f, nrmb11.z * 0.1f);
+            ret += d11;
+            break;
             }
-            }
-        } else if (st == 3) {
-            long s = *(long*)((char*)m_initVars + 0x980);
-            if (s == 9) {
-            {
-                vector sight9;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight9);
-                vector nrm9;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight9, (MTH_tt_Vector3*)&nrm9);
-                ret -= vector(nrm9.x * 1.17f, nrm9.y * 1.17f, nrm9.z * 1.17f);
-            }
-            } else if (s == 10) {
-            {
-                vector sight10;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight10);
-                vector nrm10;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight10, (MTH_tt_Vector3*)&nrm10);
-                ret -= vector(nrm10.x * 1.17f, nrm10.y * 1.17f, nrm10.z * 1.17f);
-            }
-            {
-                vector bank11;
-                OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank11);
-                vector nrmb11;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&bank11, (MTH_tt_Vector3*)&nrmb11);
-                ret += vector(nrmb11.x * 0.1f, nrmb11.y * 0.1f, nrmb11.z * 0.1f);
-            }
-            } else {
-            {
-                vector sight12;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight12);
-                vector nrm12;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight12, (MTH_tt_Vector3*)&nrm12);
-                ret -= vector(nrm12.x * 1.17f, nrm12.y * 1.17f, nrm12.z * 1.17f);
+            default: {
+            vector sight12;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight12);
+            vector nrm12;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight12, (MTH_tt_Vector3*)&nrm12);
+            vector d12(nrm12.x * 1.17f, nrm12.y * 1.17f, nrm12.z * 1.17f);
+            ret -= d12;
+            break;
             }
             }
-        } else if (st == 5) {
-            {
-                vector sight13;
-                OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight13);
-                vector nrm13;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&sight13, (MTH_tt_Vector3*)&nrm13);
-                ret -= vector(nrm13.x * 2.2f, nrm13.y * 2.2f, nrm13.z * 2.2f);
-            }
+            break;
+        case 5: {
+            vector sight13;
+            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight13);
+            vector nrm13;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight13, (MTH_tt_Vector3*)&nrm13);
+            vector d13(nrm13.x * 2.2f, nrm13.y * 2.2f, nrm13.z * 2.2f);
+            ret -= d13;
+            break;
         }
-    } else if (ty == 3) {
+        }
+    } else if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetSynchronizationType() == 3) {
         *(long*)((char*)m_initVars + 0x704) = 1;
         if (ret.z > *(float*)((char*)m_initVars + 0x498)) {
             *(float*)((char*)m_initVars + 0x498) = ret.z;

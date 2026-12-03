@@ -405,7 +405,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &t58);
 }
 
-// NONMATCHING: 99.5% vector temporaries stack slots differ
+// NONMATCHING: 99.6% vector temporary stack slot order differs
 void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x118) == 0) {
@@ -429,9 +429,10 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     OBJ_PosGet_C(m_obj, &pos);
     vector ac = pos + g94;
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &ac);
-    OBJ_BankingGet_C(m_obj, &banking);
-    OBJ_SightGet_C(m_obj, &sight);
-    OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &sight, &banking);
+    vector sight2; vector banking2;
+    OBJ_BankingGet_C(m_obj, &banking2);
+    OBJ_SightGet_C(m_obj, &sight2);
+    OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &sight2, &banking2);
     vector a40(1.5f, -1.0f, 0.0f);
     vector g4c;
     MTH_VecLocalToGlobal_C(m_obj, &a40, &g4c);
@@ -590,7 +591,7 @@ L374:
     ;
 }
 
-// NONMATCHING: 96.6% loop reloads the object handle; zero temp uses another register
+// NONMATCHING: 99.3% register order of the counters; stack slots of the zero temp differ
 void RS2_Tutorial_Dummy_libs::DummyTuto_FakeKill() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
@@ -601,24 +602,22 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_FakeKill() {
     Dummy_DisplayArmor(0, -1);
     Dummy_DisplayTarget(0);
     *(long*)m_vars = 0;
-    long i = 0;
-    long off = 0;
+    long i;
+    long off;
+    long h;
     if (OBJ_IsDuplicated_C(m_obj) != 0) goto END;
-    goto CHECK;
-BODY:
-    {
-        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x118 + off), lbl_1_bss_4F8)))->DummyTuto_FakeKill();
+    i = 0;
+    off = 0;
+    while (i < 5 && (h = *(long*)((char*)m_initVars + 0x118 + off)) != 0) {
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromHandle(h), lbl_1_bss_4F8)))->DummyTuto_FakeKill();
         i++;
         off += 4;
     }
-CHECK:
-    if (i >= 5) goto END;
-    if (*(long*)((char*)m_initVars + 0x118 + off) != 0) goto BODY;
 END:
     ;
 }
 
-// NONMATCHING: 96.8% loop reloads the object handle; zero temp uses another register
+// NONMATCHING: 98.7% counter registers / zero temp reg differ from the original
 void RS2_Tutorial_Dummy_libs::DummyTuto_Kill() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
@@ -636,22 +635,20 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Kill() {
     }
     *(long*)((char*)m_initVars + 0x360) = 0;
     SCR_TrackStop_C(2);
-    long off = 0;
-    long i = off;
+    long i;
+    long off;
+    long h;
     if (OBJ_IsDuplicated_C(m_obj) != 0) goto AFTER;
-    goto CHECK;
-BODY:
-    {
-        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *(object*)((char*)m_initVars + 0x118 + off), lbl_1_bss_4F8)))->DummyTuto_Kill();
+    i = 0;
+    off = 0;
+    while (i < 5 && (h = *(long*)((char*)m_initVars + 0x118 + off)) != 0) {
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromHandle(h), lbl_1_bss_4F8)))->DummyTuto_Kill();
         ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x118 + off), 0, 0)))->DummyTuto_DestroyImpcaAreas();
         OBJ_Destroy_C(*(OBJ**)((char*)m_initVars + 0x118 + off));
         i++;
         *(long*)((char*)m_initVars + 0x118 + off) = 0;
         off += 4;
     }
-CHECK:
-    if (i >= 5) goto AFTER;
-    if (*(long*)((char*)m_initVars + 0x118 + off) != 0) goto BODY;
 AFTER:
     if (*(long*)((char*)m_initVars + 0x10c) == 0xc) {
         if (*(long*)((char*)m_initVars + 0x20c) == 4) {

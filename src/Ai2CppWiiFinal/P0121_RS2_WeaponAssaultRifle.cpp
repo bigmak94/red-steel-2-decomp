@@ -198,7 +198,7 @@ public:
     static RS2_WeaponAssaultRifle* Create(SCR* scr);
     static void StaticInit();
     void Init(SCR* scr);
-    void _WeaponAssaultRifle_Loop();
+    long _WeaponAssaultRifle_Loop();
     static void TRACK_WeaponAssaultRifle_Loop(void* self, unsigned long);
 };
 
@@ -215,8 +215,7 @@ RS2_WeaponAssaultRifle* RS2_WeaponAssaultRifle::Create(SCR* scr) { return new RS
 void RS2_WeaponAssaultRifle::StaticInit() { RS2_WeaponAssaultRifle_libs::StaticInit(); }
 void RS2_WeaponAssaultRifle::Init(SCR* scr) {}
 float TIME_GetDT_C();
-// NONMATCHING: 97% extra "li r3,2" before the final restgpr and register-allocation differences
-void RS2_WeaponAssaultRifle::_WeaponAssaultRifle_Loop() {
+long RS2_WeaponAssaultRifle::_WeaponAssaultRifle_Loop() {
     for (long i = 0; i < 10; i++) {
         long off = i * 4;
         float f = *(float*)((char*)m_initVars + off + 0xee0);
@@ -230,6 +229,7 @@ void RS2_WeaponAssaultRifle::_WeaponAssaultRifle_Loop() {
             }
         }
     }
+    return 2;
 }
 void RS2_WeaponAssaultRifle::TRACK_WeaponAssaultRifle_Loop(void* self, unsigned long) {
     ((RS2_WeaponAssaultRifle*)self)->_WeaponAssaultRifle_Loop();

@@ -266,3 +266,36 @@ SWEND:
         }
     }
 }
+
+// Power_Charging_Functions_StaticInit__30RS2_Action_Power_Charging_libsFv
+#pragma dont_inline on
+void RS2_Action_Power_Charging_libs::Power_Charging_Functions_StaticInit() {}
+
+// Power_Charging_Functions_Init__30RS2_Action_Power_Charging_libsFP3SCR
+long RS2_Action_Power_Charging_libs::Power_Charging_Functions_Init(SCR* scr) {
+    return 0;
+}
+#pragma dont_inline off
+
+// __ct__30RS2_Action_Power_Charging_libsFP3SCR
+RS2_Action_Power_Charging_libs::RS2_Action_Power_Charging_libs(SCR* scr) : RS2_Action_Template(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    m_Power_Charging_Functions_Init_34 = Power_Charging_Functions_Init(scr);
+}
+
+// __dt__30RS2_Action_Power_Charging_libsFv
+RS2_Action_Power_Charging_libs::~RS2_Action_Power_Charging_libs() {}
+
+// StaticInit__30RS2_Action_Power_Charging_libsFv
+void RS2_Action_Power_Charging_libs::StaticInit() {
+    Power_Charging_Functions_StaticInit();
+}
+
+// Init__30RS2_Action_Power_Charging_libsFP3SCR
+void RS2_Action_Power_Charging_libs::Init(SCR* scr) {
+    m_Power_Charging_Functions_Init_34 = Power_Charging_Functions_Init(scr);
+}

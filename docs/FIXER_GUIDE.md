@@ -103,3 +103,33 @@ Additions (from the first fixer batches):
 - Batch 68 (+6 OK in one file): offset MACROS like `EMI(T, 0xNN + i*4)` put the index before the base
   (`add rX,r0,rY` mismatch). Write `*(T*)((char*)m_initVars + i*4 + 0xNN)` (or base + off + 0xNN for
   stores) - check which order the target's `add` uses. `vector d = a - b;` (init form) avoids `__as__`.
+- Round 2: a constant `lis rX,0xb` with NO following addi is 0xb0000 (not 0xb0001). Copy-constructed struct
+  kept by pointer: `S_DamageContext* cp = &S_DamageContext(expr); f(*cp);` keeps the ctor's r3 (warning 10142
+  is accepted). `if/else if` chains on a small state -> `switch` with `default`. Missing trailing `return N;`
+  shows as a missing `li r3,N`. Early files: replace hand classes with `tools/classgen.py` chains (P0006 +11).
+- Round 2 batch 10: `neg/andc/srwi` = signed `x > 0` (not `!= 0`, which is `subic/subfe`) - a real logic
+  bug when wrong. A default-constructed struct with an `object` first member emits a zero store the original
+  lacks: use `unsigned long raw[N]; S_X& s = *(S_X*)raw;`.
+- Round 2 batches 14/15: check vector components (.y vs .z; Z is up) and float CONSTANT values (decode
+  `@F_xxxxxxxx` - the % score ignores float-label names, so a wrong float constant does not lower the %, but
+  [OK] compares the constant BYTES and stays blocked; it is also a real bug). Vector local copy-initialised from a member: declare it inside the block that uses it.
+- Round 2 batch 5 (+23 OK): a hand-written class chain that skips an intermediate class (e.g. missing
+  RS2_Enemy between RS2_Enemy_libs and RS2_EnemyPuppet) gives wrong vbase offsets -> every ctor/dtor/thunk
+  off. Replace with `tools/classgen.py <MostDerived>` output and add `Cls::~Cls() {}` for chain classes whose
+  `__dt__` is expected in this file. Missing `@N@12@...` thunks in a packet are the symptom.
+- `build/tmp/lead/inversions.txt` (tools/find_branch_inversions.py) lists near-miss functions whose diff has a
+  conditional branch of the OPPOSITE sense (bne vs beq, blt vs bge...). Each is either an inverted condition
+  (real logic bug: fix it with the goto-polarity table) or swapped then/else block placement (layout: swap
+  the bodies and negate the condition). Resolve these first; they are usually worth several %.
+- Round 2 batch 27: a handle used as a native object must go through `SCR_go_GetNativeObject(h)` before the
+  member call (a direct cast is a logic bug). `fmatch` may print "100.0%" without [OK] for 99.95%+ - read the
+  diff markers.
+- Round 2 batch 31: `a * k - c` fused into `fmsubs` where the target has `fmuls`+`fsubs` -> split into two
+  statements. Empty wide string `(unsigned short*)""` addressed via a label -> `static unsigned short
+  lbl_1_rodata_XXXX[2] = {0,0};` (a `char[]` gives 100% but not [OK]).
+- `tools/strlabels.py` (from round 2 batch 43): maps a function's string literals to the target's
+  `lbl_1_rodata_XXXX` labels by order of first use; then declare `static char lbl_1_rodata_XXXX[] = "...";`.
+- Never cache `CheckPoint_LIB* cp = this;` - call `((CheckPoint_LIB*)this)->M(...)` directly.
+- Round 2 batch 33: check a debug blob's initializer LENGTH against `fmatch.py data <label>` (one was cut short,
+  dropping a string). By-value `object` copied from a pointer member without the out-of-line copy ctor: call
+  through a cast `((R(*)(SCR*, POD))Fn)(scr, *(POD*)&member)` with a same-size POD struct.

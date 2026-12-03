@@ -1095,12 +1095,12 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeEnd() {
 }
 
 // PawnPlr_UpdateHealth__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 99.6% register choice for the 1.0f compare (f0/f1 swapped)
+// PawnPlr_UpdateHealth__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_UpdateHealth() {
     SCR2CPP_Context ctx(m_scr);
     VF(m_vars, 0x8) = VF(m_vars, 0x8) - VF(m_initVars, 0xd0);
     PawnPlr_SetInDangerMode();
-    if (!(VF(m_vars, 0x8) <= 1.0f)) {
+    if (VF(m_vars, 0x8) <= 1.0f) {
         VF(m_vars, 0x8) = 1.0f;
     } else {
         ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_HitGiven();
@@ -1128,13 +1128,13 @@ void RS2_Pawn_Player_libs::PawnPlr_SetZoneDamage(float f) {
 }
 
 // PawnPlr_TickZoneDamage__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 94.7% register allocation and branch layout in the else branch
 void RS2_Pawn_Player_libs::PawnPlr_TickZoneDamage() {
     SCR2CPP_Context ctx(m_scr);
     if (VL(m_initVars, 0x640) != 0) {
         if (VL(m_initVars, 0x1e1c) < 0) {
             float dt = TIME_GetDT_C();
-            VF(m_vars, 0x8) = VF(m_vars, 0x8) - VF(m_initVars, 0x644) * dt;
+            float rate = VF(m_initVars, 0x644);
+            VF(m_vars, 0x8) = VF(m_vars, 0x8) - rate * dt;
             PawnPlr_SetInDangerMode();
             if (VL(m_initVars, 0x634) == 0) {
                 if (VF(m_vars, 0x8) < VF(m_vars, 0x4) * 0.25f) {
@@ -1148,9 +1148,10 @@ void RS2_Pawn_Player_libs::PawnPlr_TickZoneDamage() {
             }
         } else {
             PawnPlr_SetInDangerMode();
+            char* iv = (char*)m_initVars;
             float dt = TIME_GetDT_C();
-            VF(m_initVars, 0x648) = VF(m_initVars, 0x644) * dt + VF(m_initVars, 0x648);
-            if (!(VF(m_initVars, 0x648) >= 10.0f)) {
+            *(float*)(iv + 0x648) = *(float*)(iv + 0x644) * dt + *(float*)(iv + 0x648);
+            if (VF(m_initVars, 0x648) >= 10.0f) {
                 VF(m_initVars, 0x648) = 0.0f;
                 PawnPlr_PlaySoundFromBank((MDF*)VP(m_initVars, 0x8c8), 0x2f);
                 VL(m_initVars, 0x1e1c) = VL(m_initVars, 0x1e1c) - 1;
@@ -1780,12 +1781,14 @@ void RS2_Pawn_Player_libs::PawnPlr_InteractionSynchroPhase(long phase) {
     VL(m_initVars, 0x7c8) = phase;
 }
 
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+
 // PawnPlr_ReserveInteractionArea__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 95.4% register allocation of the saved FP constants
+// NONMATCHING: 99.6% stack slot order of the vector locals (pos/sz/q/p2 declared in another order)
 long RS2_Pawn_Player_libs::PawnPlr_ReserveInteractionArea() {
     SCR2CPP_Context ctx(m_scr);
-    float c02 = 0.2f;
     float f31 = VF(m_initVars, 0x7bc) / (float)VL(m_initVars, 0x7c0);
+    float c02 = 0.2f;
     float size = DYN_ZDMSizeGet_C((DYN*)VP(m_initVars, 0x7a0), 0);
     if (VF(m_initVars, 0x7bc) > size) {
         VL(m_initVars, 0x7c8) = 1;
@@ -1800,18 +1803,14 @@ long RS2_Pawn_Player_libs::PawnPlr_ReserveInteractionArea() {
         off.x = 0.0f;
         off.y = 0.0f;
         off.z = f31 + c02;
-        vector pos;
-        OBJ_PosGet_C((OBJ*)VP(m_initVars, 0x79c), &pos);
-        vector sum = pos + off;
+        vector sum = PosOf((OBJ*)VP(m_initVars, 0x79c)) + off;
         OBJ_PosSetCut_C((OBJ*)VP(m_initVars, 0x79c), &sum);
-        vector p2;
-        OBJ_PosGet_C((OBJ*)VP(m_initVars, 0x79c), &p2);
-        vector q;
-        OBJ_PosGet_C((OBJ*)VP(m_initVars, 0x7cc), &q);
+        vector p2 = PosOf((OBJ*)VP(m_initVars, 0x79c));
+        vector q = PosOf((OBJ*)VP(m_initVars, 0x7cc));
         VF(m_initVars, 0x7a4) = p2.x;
         VF(m_initVars, 0x7a8) = p2.y;
         VF(m_initVars, 0x7ac) = q.z;
-        if (!(VF(m_initVars, 0x7bc) <= f29)) return 1;
+        if (VF(m_initVars, 0x7bc) <= f29) return 1;
     }
     return 0;
 }
@@ -1830,7 +1829,7 @@ void RS2_Pawn_Player_libs::PawnPlr_StopInteraction() {
 }
 
 // PawnPlr_ActionInteraction__20RS2_Pawn_Player_libsFll
-// NONMATCHING: 99.6% branch order of the b==0 anim selection
+// NONMATCHING: 99.7% float constant placement in the anim selection (labels differ)
 void RS2_Pawn_Player_libs::PawnPlr_ActionInteraction(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     PawnPlr_DisplayGun(0);
@@ -1841,7 +1840,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionInteraction(long a, long b) {
         VL(m_initVars, 0x7d4) = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_GetMyInteractionActID();
     }
     if (VL(m_initVars, 0x7d4) != -1) {
-        if (b == 0) {
+        if (b != 0) {
             Pawn_PlayAnim(VL(m_initVars, 0x7d4) + a, 0, 1.0f);
         } else {
             Pawn_PlayAnim(VL(m_initVars, 0x7d4) + a + 1, 0, 1.0f);

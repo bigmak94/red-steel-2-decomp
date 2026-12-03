@@ -1,5 +1,6 @@
 #include "ai2cpp/interfaces.h"
 
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 struct S_PawnComponent {
     long f00; long f04; long f08; long f0C; long f10; long f14;
     long f18; long f1C; vector v20;
@@ -721,7 +722,7 @@ void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b)
 }
 
 
-// NONMATCHING: 73.4% register allocation of loop locals and zero temporaries
+// NONMATCHING: 85.6% register allocation of loop locals and zero temporaries
 void RS2_Enemy_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);
     long z1 = 0;
@@ -732,32 +733,16 @@ void RS2_Enemy_libs::Enemy_AttachWeapons() {
             long off = i * 0x1c;
             if (ENEMY_VAR(OBJ*, 0x398 + off)) {
                 if (OBJ_IsDuplicated_C(m_obj)) {
-                    object me;
-                    me.m_handle = SCR_ObjMe_C();
-                    object w;
-                    w.m_handle = ENEMY_VAR(OBJ*, 0x398 + off);
-                    object self;
-                    self.m_handle = m_obj;
-                    object r = Global_DuplicateInMyWorld(m_scr, self, w, me);
+                    object r = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)ENEMY_VAR(OBJ*, 0x398 + off)), ObjFromHandle((long)SCR_ObjMe_C()));
                     ENEMY_VAR(object, 0x398 + off) = r;
                     if (ENEMY_VAR(OBJ*, 0x3a4 + off)) {
-                        object me2;
-                        me2.m_handle = SCR_ObjMe_C();
-                        object w2;
-                        w2.m_handle = ENEMY_VAR(OBJ*, 0x3a4 + off);
-                        object self2;
-                        self2.m_handle = m_obj;
-                        object r2 = Global_DuplicateInMyWorld(m_scr, self2, w2, me2);
+                        object r2 = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)ENEMY_VAR(OBJ*, 0x3a4 + off)), ObjFromHandle((long)SCR_ObjMe_C()));
                         ENEMY_VAR(object, 0x3a4 + off) = r2;
                     }
                 }
                 void* skl = SKL_ObjGetByChannel_C((SKL*)mdf, ENEMY_VAR(long, 0x39c + off));
                 if (skl) {
-                    object a;
-                    a.m_handle = ENEMY_VAR(OBJ*, 0x398 + off);
-                    object s;
-                    s.m_handle = skl;
-                    Enemy_InitializeWeaponComponent(i + 1, a, s);
+                    Enemy_InitializeWeaponComponent(i + 1, ObjFromHandle((long)ENEMY_VAR(OBJ*, 0x398 + off)), ObjFromHandle((long)skl));
                     ENEMY_VAR(OBJ*, 0x3a0 + off) = (OBJ*)OBJ_MDFGet_C(ENEMY_VAR(OBJ*, 0x398 + off), 0xf, 0);
                     if (ENEMY_VAR(OBJ*, 0x3a4 + off)) {
                         MDF* mdf2 = OBJ_MDFGet_C(ENEMY_VAR(OBJ*, 0x398 + off), 6, 0);
@@ -1244,31 +1229,44 @@ void RS2_Enemy_libs::Enemy_ProcessDataSet_HitReaction() {
 }
 
 
-// NONMATCHING: 99.2% fmuls operand order and string literal symbol naming
+static char lbl_1_rodata_AF4[] = "Enemy_DifficultyLevel_Template";
+static char lbl_1_rodata_B14[] = "fImpactEffectCoef";
+static char lbl_1_rodata_B28[] = "fMaxHealth";
+static char lbl_1_rodata_B34[] = "fCriticalLifeThreshold";
+static char lbl_1_rodata_B4C[] = "fDefenseWaitDurationStartMin";
+static char lbl_1_rodata_B6C[] = "fDefenseWaitDurationStartMax";
+static char lbl_1_rodata_B8C[] = "fCloseCombaFor1Ticket";
+static char lbl_1_rodata_BA4[] = "fCloseCombaFor2Tickets";
+static char lbl_1_rodata_BBC[] = "fCloseCombaFor3Tickets";
+static char lbl_1_rodata_BD4[] = "fDamageSlashLight";
+static char lbl_1_rodata_BE8[] = "fDamageSlashMedium";
+static char lbl_1_rodata_BFC[] = "fDamageSlashStrong";
+static char lbl_1_rodata_C10[] = "fDamageSlashMperade";
 void RS2_Enemy_libs::Enemy_ProcessDataSet_DifficultyLevel() {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x1e2c) == 0) {
-        ENEMY_VAR(long, 0x1e2c) = SCR_DataSetIdGet_C(m_scr, "Enemy_DifficultyLevel_Template");
+        ENEMY_VAR(long, 0x1e2c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_AF4);
     }
     long l = 0;
     long diff = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetDifficultyLevel();
     long idx = diff - 1;
     for (long k = 1; k < 5; k++) {
-        float f = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fImpactEffectCoef", idx, l);
+        float f = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_B14, idx, l);
         long off = k * 4;
-        *(float*)((char*)m_vars + off + 0x1f24) = f * *(float*)((char*)m_vars + off + 0x1f24);
+        float cur = *(float*)((char*)m_vars + off + 0x1f24);
+        *(float*)((char*)m_vars + off + 0x1f24) = cur * f;
     }
-    ENEMY_VAR(float, 0x4) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fMaxHealth", idx, l);
-    ENEMY_VAR(float, 0x1798) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fCriticalLifeThreshold", idx, l);
-    ENEMY_VAR(float, 0x1e30) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fDefenseWaitDurationStartMin", idx, l);
-    ENEMY_VAR(float, 0x1e34) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fDefenseWaitDurationStartMax", idx, l);
-    ENEMY_VAR(float, 0x1e38) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fCloseCombaFor1Ticket", idx, l);
-    ENEMY_VAR(float, 0x1e3c) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fCloseCombaFor2Tickets", idx, l);
-    ENEMY_VAR(float, 0x1e40) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fCloseCombaFor3Tickets", idx, l);
-    ENEMY_VAR(float, 0x1e44) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fDamageSlashLight", idx, l);
-    ENEMY_VAR(float, 0x1e48) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fDamageSlashMedium", idx, l);
-    ENEMY_VAR(float, 0x1e4c) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fDamageSlashStrong", idx, l);
-    ENEMY_VAR(float, 0x1e50) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), "fDamageSlashMperade", idx, l);
+    ENEMY_VAR(float, 0x4) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_B28, idx, l);
+    ENEMY_VAR(float, 0x1798) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_B34, idx, l);
+    ENEMY_VAR(float, 0x1e30) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_B4C, idx, l);
+    ENEMY_VAR(float, 0x1e34) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_B6C, idx, l);
+    ENEMY_VAR(float, 0x1e38) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_B8C, idx, l);
+    ENEMY_VAR(float, 0x1e3c) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_BA4, idx, l);
+    ENEMY_VAR(float, 0x1e40) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_BBC, idx, l);
+    ENEMY_VAR(float, 0x1e44) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_BD4, idx, l);
+    ENEMY_VAR(float, 0x1e48) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_BE8, idx, l);
+    ENEMY_VAR(float, 0x1e4c) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_BFC, idx, l);
+    ENEMY_VAR(float, 0x1e50) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_C10, idx, l);
 }
 
 
@@ -1435,47 +1433,22 @@ void RS2_Enemy_libs::Enemy_AddPickUps(long a, long b, object o) {
 }
 
 
-// NONMATCHING: 79.7% zero stores of object temporaries scheduled after the SCR_ObjMe call
 void RS2_Enemy_libs::Enemy_SpawnPickUps() {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x2b90)) {
         return;
     }
     if (ENEMY_VAR(long, 0x1df8) > 0) {
-        object o1;
-        object o2;
-        o1.m_handle = 0;
-        o2.m_handle = 0;
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(me, 4, ENEMY_VAR(long, 0x1df8), 1, 8, 2.0f, o2, o1, 0);
+        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(ObjFromHandle((long)SCR_ObjMe_C()), 4, ENEMY_VAR(long, 0x1df8), 1, 8, 2.0f, object(), object(), 0);
     }
     if (ENEMY_VAR(long, 0x1dfc) > 0) {
-        object o1;
-        object o2;
-        o1.m_handle = 0;
-        o2.m_handle = 0;
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(me, 5, ENEMY_VAR(long, 0x1dfc), 1, 8, 2.0f, o2, o1, 0);
+        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(ObjFromHandle((long)SCR_ObjMe_C()), 5, ENEMY_VAR(long, 0x1dfc), 1, 8, 2.0f, object(), object(), 0);
     }
     if (ENEMY_VAR(long, 0x1e00) > 0) {
-        object o1;
-        object o2;
-        o1.m_handle = 0;
-        o2.m_handle = 0;
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(me, 8, ENEMY_VAR(long, 0x1e00), 1, 8, 2.0f, o2, o1, 0);
+        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(ObjFromHandle((long)SCR_ObjMe_C()), 8, ENEMY_VAR(long, 0x1e00), 1, 8, 2.0f, object(), object(), 0);
     }
     if (ENEMY_VAR(long, 0x1e04) > 0) {
-        object o1;
-        object o2;
-        o1.m_handle = 0;
-        o2.m_handle = 0;
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(me, 9, ENEMY_VAR(long, 0x1e04), 1, 8, 2.0f, o2, o1, 0);
+        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_F4, 0, 0)))->PickUpManager_Use(ObjFromHandle((long)SCR_ObjMe_C()), 9, ENEMY_VAR(long, 0x1e04), 1, 8, 2.0f, object(), object(), 0);
     }
 }
 

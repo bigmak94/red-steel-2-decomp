@@ -305,7 +305,6 @@ long RS2_SafePlaceManager_Dojo_libs::TRIGGER_SafePlaceManager_Dojo_OnDestroy(voi
 }
 
 // SafePlaceManager_Shop_GetItemFromSlot__30RS2_SafePlaceManager_Dojo_libsFl
-// NONMATCHING: 96.1% switch/jump-table layout for mode 3 differs (16 bytes long: case-0 pop block placement)
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_GetItemFromSlot(long slot) {
     SCR2CPP_Context ctx(m_scr);
     switch (*(long*)((char*)m_initVars + 0x34)) {
@@ -322,7 +321,6 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_GetItemFromSlot(long 
         { long rv = 9; return rv; }
     case 3:
         switch (slot) {
-        case 0: { long rv = -1; return rv; }
         case 1: { long rv = 0x16; return rv; }
         case 2: { long rv = 0x17; return rv; }
         case 3: { long rv = 0x18; return rv; }

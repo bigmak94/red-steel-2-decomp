@@ -14,7 +14,7 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void vAvgInit(SCR* s, object o, MTH_tt_Matrix44& m, vector v);
 float DegToRad(SCR* s, object o, float f);
 void MTH_VecRotate_C(MTH_tt_Vector3* a, float f, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
-void MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 void fAvgAngleInit(SCR* s, object o, vector& v, float f);
 void fAvgInit(SCR* s, object o, vector& v, float f);
 long SCR_ObjMe_C();
@@ -80,7 +80,7 @@ public:
     void Init(SCR* scr);
 };
 
-// NONMATCHING: 98.6% stack slot order of the temp copies in the vAvgInit call and an extra f1 reload
+// NONMATCHING: 99.6% stack slot order of the by-value vector temp in the vAvgInit call
 long RS2_Camera3rd::_tck_Init() {
     long r;
     MTH_tt_Vector3 p60;
@@ -100,8 +100,8 @@ long RS2_Camera3rd::_tck_Init() {
         p24.x = 0.0f;
         p24.y = 1.0f;
         p24.z = 0.0f;
-        MTH_VecAngle_C(&p24, &p60, &p18);
-        fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x114), 0.0f);
+        float ang = MTH_VecAngle_C(&p24, &p60, &p18);
+        fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x114), ang);
         fAvgInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x120), 0.0f);
         CAM_ViewMatrixSet_C(*(long*)((char*)m_vars + 0x44), (OBJ*)SCR_ObjMe_C());
         SCR_TrackCurChangeNow_C(lbl_1_bss_3AC);

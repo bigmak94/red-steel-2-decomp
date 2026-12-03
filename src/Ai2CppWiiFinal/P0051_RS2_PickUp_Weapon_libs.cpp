@@ -266,7 +266,7 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_Disable() {
     }
 }
 
-// NONMATCHING: 95% stack slot layout of temporaries and vector locals
+// NONMATCHING: 96.7% stack slot layout of temporaries and vector locals
 long RS2_PickUp_Weapon_libs::PickUp_Weapon_Drop() {
     SCR2CPP_Context ctx(m_scr);
     switch (PU_IN()->state) {
@@ -337,7 +337,7 @@ void RS2_PickUp_Weapon_libs::PickUpCallSound() {
         if (d < 10.0f) {
             if (!SND_InstanceIsAlive_C(PU_IN()->f20) || PU_IN()->f20 == 0) {
                 if (!SND_InstanceIsPlaying_C(PU_IN()->f20)) {
-                    ObjFromHandle me(SCR_ObjMe_C());
+                    object me = PU_ObjFromHandle(SCR_ObjMe_C());
                     void* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_270, 0, 0);
                     PU_IN()->f20 = ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PickUpManager_PickUpSound(0x34, me);
                 }
@@ -394,7 +394,7 @@ long RS2_PickUp_Weapon_libs::PickUp_Weapon_BossStop_CB(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 91% register allocation of switch result and vector temporaries
+// NONMATCHING: 97.9% register allocation of switch result and vector temporaries
 void RS2_PickUp_Weapon_libs::PickUp_Weapon_BossPickUpStart() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 1;

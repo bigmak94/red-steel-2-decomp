@@ -222,7 +222,7 @@ long RS2_Spawner_Player_libs::Spawner_GetWantedPawnType(long t) {
     return t;
 }
 
-// NONMATCHING: 89.9% register allocation of the parameters and locals differs from the original
+// NONMATCHING: 94.1% register allocation of the parameters and locals differs from the original
 // Spawner_SetupMasksForGroup__23RS2_Spawner_Player_libsFUll
 long RS2_Spawner_Player_libs::Spawner_SetupMasksForGroup(unsigned long g, long n) {
     const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !\n\000\000[Streaming] No Valid AI to Stream when loading group '\000\000' FightSituations will not work!\n";
@@ -250,8 +250,9 @@ long RS2_Spawner_Player_libs::Spawner_SetupMasksForGroup(unsigned long g, long n
     char* base = iv + idx * 0x194;
     for (int j = 0; j < 20; j++) {
         if (g == *(unsigned long*)(base + 0x5EC + j * 0x14)) {
+            long joff = idx * 0x194 + j * 0x14;
             for (int k = 0; k < 4; k++) {
-                long w = Spawner_GetWantedPawnType(*(long*)(base + j * 0x14 + 0x5F0 + k * 4));
+                long w = Spawner_GetWantedPawnType(*(long*)((char*)(joff + (long)m_initVars) + k * 4 + 0x5F0));
                 if (w != 0) {
                     mask |= w << shift;
                     shift += 8;
@@ -283,7 +284,7 @@ long RS2_Spawner_Player_libs::Spawner_SetupMasks(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 91.8% string base is a local literal (target uses lbl_1_rodata_1B00), register/stack-slot order of loop vars and the object temp before the CheckPoint cast differ, SCR_tt_Signal_ size 0x54 inferred from the struct copy
+// NONMATCHING: 92.7% string base is a local literal (target uses lbl_1_rodata_1B00), register/stack-slot order of loop vars and the object temp before the CheckPoint cast differ, SCR_tt_Signal_ size 0x54 inferred from the struct copy
 // Spawner_FirstInit__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
 long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
     const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !
@@ -345,11 +346,11 @@ long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
         long grp = *(long*)((char*)m_initVars + 0x110);
         if (UIdx() != 0) {
             long off = UIdx() * 4;
-            g = *(long*)((char*)SCR_go_GetUniverseInit() + (off + 0x13D90));
+            g = *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x13D90);
             off = UIdx() * 4;
-            if (*(long*)((char*)SCR_go_GetUniverseInit() + (off + 0x13DA4)) != 0) {
+            if (*(long*)((char*)SCR_go_GetUniverseInit() + off + 0x13DA4) != 0) {
                 off = UIdx() * 4;
-                grp = *(long*)((char*)SCR_go_GetUniverseInit() + (off + 0x13DA4));
+                grp = *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x13DA4);
             }
             off = UIdx() * 4;
             *(long*)((char*)m_initVars + 0x104) = *(long*)((char*)m_initVars + off + 0xD4);
@@ -425,7 +426,7 @@ long RS2_Spawner_Player_libs::Spawner_IsAIStreamingEnabled() {
     return *(long*)((char*)m_initVars + 0x108);
 }
 
-// NONMATCHING: 99.5% register assignment of the last counter loop and the pawn pointer differs
+
 // Inventory_Setup__23RS2_Spawner_Player_libsFv
 void RS2_Spawner_Player_libs::Inventory_Setup() {
     SCR2CPP_Context ctx(m_scr);
@@ -569,7 +570,7 @@ void RS2_Spawner_Player_libs::Inventory_Setup() {
                 for (; i6 < (b6 = INV_IV(0xD68)); i6++) {
                     INV_OBTAIN(0x10, i6);
                 }
-                ((RS2_Pawn_Player_libs*)pawn)->PawnPlr_KatanaActivate(INV_IV(0xCC8));
+                ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)pawn))->PawnPlr_KatanaActivate(INV_IV(0xCC8));
                 long i7 = 0;
                 long b7;
                 for (; i7 < (b7 = INV_IV(0xCCC)); i7++) {

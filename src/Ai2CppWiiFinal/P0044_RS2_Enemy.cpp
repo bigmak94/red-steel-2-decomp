@@ -916,7 +916,7 @@ L_B858:
 
 // _Enemy_State_Lift__9RS2_EnemyFv
 #define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
-// NONMATCHING: 96.1% register pressure (extra live GPRs), zero/one constant hoisting
+// NONMATCHING: 96.5% register pressure (extra live GPRs), zero/one constant hoisting
 long RS2_Enemy::_Enemy_State_Lift() {
     long n;
     long r23;
@@ -1197,7 +1197,7 @@ L_C3EC:
 
 // _Enemy_State_DeathLift__9RS2_EnemyFv
 #define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
-// NONMATCHING: 86.1% stack frame and temp reuse differ; register numbering
+// NONMATCHING: 88.5% stack frame and temp reuse differ; register numbering
 long RS2_Enemy::_Enemy_State_DeathLift() {
     long n;
     long zero;

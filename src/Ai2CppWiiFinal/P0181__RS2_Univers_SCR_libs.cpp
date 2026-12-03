@@ -214,7 +214,7 @@ A64C:
     return;
 }
 
-// NONMATCHING: 87.4% register allocation of the locals (this lives in r25, original r27)
+// NONMATCHING: 88.7% register allocation of the locals (this lives in r25, original r27); also 24 bytes short (inner loop address form)
 void _RS2_Univers_SCR_libs::U_UpdateMasks() {
     SCR2CPP_Context ctx(m_scr);
     {
@@ -292,7 +292,7 @@ D60:
                 IVL(0x13d7c + r25) = IVL(0x13ed4 + off + r25);
             }
             if (r28 != 0) DBG_TraceEOL_C(m_scr, 5);
-            goto FC8;
+            return;
         }
     }
     if (IVU(0x13c58) == 0x4D311833) goto FC0;

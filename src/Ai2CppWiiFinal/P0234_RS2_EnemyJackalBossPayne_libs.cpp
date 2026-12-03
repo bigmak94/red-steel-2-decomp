@@ -1914,10 +1914,11 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
                         r31 = 1;
                         goto EF8;
                     }
-                    if (*(long*)((char*)m_initVars + 0x2e2c) > 0) {
-                        r31 = 1;
+                    if (*(long*)((char*)m_initVars + 0x2e2c) <= 0) {
                         goto EF8;
                     }
+                    r31 = 1;
+                    goto EF8;
                 }
             }
             *(long*)((char*)m_initVars + 0x108) = 8;

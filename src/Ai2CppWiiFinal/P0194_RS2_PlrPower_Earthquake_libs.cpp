@@ -120,19 +120,19 @@ long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWaveCheckPos(object
     }
     return 1;
 }
-// NONMATCHING: 93.6% original keeps the object handle in a saved register and uses an extra saved reg (r28)
+// NONMATCHING: 98.5% register choice for the 99.0f constant and the reload of the handle argument
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWave() {
     SCR2CPP_Context ctx(m_scr);
     long n = EQ_ENM()->EnemyManager_GetEnemyActiveCount();
     float best = 99.0f;
     for (long i = 0; i < n; i++) {
         object o = EQ_ENM()->EnemyManager_GetEnemyActive(i);
+        object h = o;
         vector p;
         OBJ_PosGet_C((OBJ*)o.m_handle, &p);
         vector d = p - EQ_IV->v10;
         float dist = MTH_VecNorm_C(&d);
         if (dist < best) {
-            object h = o;
             if (PlrPower_Earthquake_AdjustWaveCheckPos(h)) {
                 best = dist;
             }

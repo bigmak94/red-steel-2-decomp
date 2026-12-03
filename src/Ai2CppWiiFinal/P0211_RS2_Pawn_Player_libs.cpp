@@ -1288,7 +1288,6 @@ void RS2_Pawn_Player_libs::PawnPlr_AttachWMPKatana() {
         }
     }
 }
-// NONMATCHING: 99.4% early-return path reloads m_initVars->0x7fc (target re-reads it before the store)
 void RS2_Pawn_Player_libs::PawnPlr_AttachSword(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x800) == 0) {
@@ -1319,7 +1318,7 @@ void RS2_Pawn_Player_libs::PawnPlr_AttachSword(long a) {
         }
     }
     if (*(long*)((char*)m_initVars + 0x7fc) == 0) return;
-    *(long*)((char*)m_initVars + 0x838) = *(long*)((char*)m_initVars + 0x7fc);
+    *(long*)((char*)m_initVars + 0x838) = *(volatile long*)((char*)m_initVars + 0x7fc);
     void* mdf = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
     if (mdf != 0) {
         OBJ* skl;

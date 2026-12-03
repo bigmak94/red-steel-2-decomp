@@ -402,18 +402,14 @@ void RS2_Hud_libs::Hud_SetDisplayFightScore(long a) {
     MGM_SetIntProperty_C(0x9a0426c9, 0x4e, 0, 1, 0);
 }
 
-// NONMATCHING: 87% queue-entry locals kept on stack; frame size differs
+// NONMATCHING: 95% register allocation of the queue-entry fields (r27/r28/r29 and m_initVars base)
 void RS2_Hud_libs::Hud_FightScoreCurInputScoreMoveUp() {
     SCR2CPP_Context ctx(m_scr);
     long r27 = 0;
     long r31 = 0;
     char* e = (char*)m_initVars + (IVL(0xa74) << 4);
     struct EntCopy { long a; long b; long c; long d; };
-    EntCopy ec;
-    ec.a = *(long*)(e + 0xa24);
-    ec.b = *(long*)(e + 0xa28);
-    ec.c = *(long*)(e + 0xa2c);
-    ec.d = *(long*)(e + 0xa30);
+    EntCopy ec = *(EntCopy*)(e + 0xa24);
     long t = ec.a;
     long sc = ec.b;
     long u = ec.c;
@@ -441,11 +437,9 @@ void RS2_Hud_libs::Hud_FightScoreCurInputScoreMoveUp() {
     }
     IVL(0xa80) = r28;
     MGM_SetWStringProperty_C(r27, 0x15, 0, w, 0);
-    unsigned short* p;
+    unsigned short* p = s_wideSpace;
     if (r29 > 0) {
         p = Hud_IntToWString(r29, "X");
-    } else {
-        p = s_wideSpace;
     }
     MGM_SetWStringProperty_C(0x878b106f, 0x15, 0, p, 0);
     MGM_SetIntProperty_C(0xd1ab80a8, 0x4d, 0, r31, 0);
@@ -492,12 +486,13 @@ void RS2_Hud_libs::Hud_FightScoreCurInputTextFadeIn() {
     MGM_SetIntProperty_C(0x39ecdf6f, 0x4e, 0, 1, 0);
 }
 
-// NONMATCHING: 86% queue-entry locals kept on stack; frame size differs
 void RS2_Hud_libs::Hud_FightScoreCurInputTextFadeOut() {
     SCR2CPP_Context ctx(m_scr);
     long r6 = 0;
     char* e = (char*)m_initVars + (IVL(0xa74) << 4);
-    long t = *(long*)(e + 0xa24);
+    struct EntCopy { long a; long b; long c; long d; };
+    EntCopy ec = *(EntCopy*)(e + 0xa24);
+    long t = ec.a;
     IVF(0xa88) = -1.0f;
     switch (t) {
     case 0:
@@ -692,7 +687,6 @@ void RS2_Hud_libs::RS2_Hud_Stuff_Pop() {
     IVL(0x78c) = IVL(0x78c) - 1;
 }
 
-// NONMATCHING: 93% branch layout / cached base register
 void RS2_Hud_libs::RS2_Hud_Stuff_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x78c) > 0) {
@@ -700,7 +694,7 @@ void RS2_Hud_libs::RS2_Hud_Stuff_Update() {
             RS2_Hud_Stuff_Display();
         } else {
             if (IVF(0x790) > 0.0f) {
-                IVF(0x790) = IVF(0x790) - TIME_GetDT_C();
+                IVF(0x790) -= TIME_GetDT_C();
             } else {
                 RS2_Hud_Stuff_Pop();
             }
@@ -721,7 +715,7 @@ long RS2_Hud_libs::RS2_Hud_Stuff_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 94% vector/float conversion sequence and temp layout
+// NONMATCHING: 98.9% float register pairs (f2/f3) and TXT temp stack slot order; savegpr_28 vs _29
 void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (k == 4) {
@@ -745,9 +739,7 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
             break;
         }
     }
-    if (OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), o, lbl_1_bss_410) != 0) {
-        MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 0, 0);
-    } else {
+    if (OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), o, lbl_1_bss_410) == 0) {
         switch (k) {
         case 0:
             if ((*(long*)((char*)SCR_go_GetUniverseInit() + 0xea68) & 0x500) != 0x500) {
@@ -783,6 +775,8 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
             }
             break;
         }
+    } else {
+        MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 0, 0);
     }
     float curve = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x89c), f);
     float f31 = curve;

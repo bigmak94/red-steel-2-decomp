@@ -209,7 +209,6 @@ void RS2_Hud_libs::Hud_UpdateLifeDisplay() {
 }
 
 // Hud_UpdateEnemyBufferLifeDisplay__12RS2_Hud_libsFv
-// NONMATCHING: 99.4% register allocation of float constant and MGM arg
 void RS2_Hud_libs::Hud_UpdateEnemyBufferLifeDisplay() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x60) != 0) {
@@ -221,7 +220,8 @@ void RS2_Hud_libs::Hud_UpdateEnemyBufferLifeDisplay() {
     if (*(long*)((char*)m_initVars + 0x48) != 0) {
         float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
         *(float*)((char*)m_initVars + 0x54) = *(float*)((char*)m_initVars + 0x54) - dt;
-        MGM_SetIntProperty_C(0xf1cbf804, 0x4d, 0, 100 - (long)(100.0f * *(float*)((char*)m_initVars + 0x54)), 0);
+        long pct = 100 - (long)(100.0f * *(float*)((char*)m_initVars + 0x54));
+        MGM_SetIntProperty_C(0xf1cbf804, 0x4d, 0, pct, 0);
         if (*(float*)((char*)m_initVars + 0x54) <= *(float*)((char*)m_initVars + 0x4c)) {
             *(long*)((char*)m_initVars + 0x48) = 0;
             *(long*)((char*)m_initVars + 0x60) = 0;

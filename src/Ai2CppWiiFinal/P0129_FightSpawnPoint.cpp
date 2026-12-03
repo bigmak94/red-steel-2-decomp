@@ -45,7 +45,7 @@ public:
     void Init(SCR* scr);
 };
 
-// NONMATCHING: 98% float constant/register order around the 0.5f compare and the dt subtraction
+// NONMATCHING: 98.5% the 0.5f constant is loaded into f0 before the 0x41c load (ours loads the member first); no source form reorders it
 long FightSpawnPoint::_FightSpawnPoint_Activate() {
     FightSpawnPoint_UpdateAdvance();
     if (*(float*)((char*)m_initVars + 0x41c) > 0.0f) {

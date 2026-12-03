@@ -1823,7 +1823,7 @@ struct GXColorLike_ { unsigned char r, g, b, a; };
 extern "C" GXColorLike_ fg;
 extern "C" GXColorLike_ bg;
 
-// NONMATCHING: 94% debug stack dump; global color copies load in a different order (fg/bg)
+// NONMATCHING: 94% debug stack dump; first arg addi r3,base,0 (ours mr); fg/bg addr folded differently
 static const char sb[] = "\nError: Unlinked function called in module %s.\n\000SCR2CPP_init.cpp\000\000\000\000Address:      Back Chain    LR Save\n\000\000\000\0000x%08x:   0x%08x    0x%08x\n\000\n\000\000\000\000\000\000\000call to unresolved rso function\000";
 
 extern "C" void _unresolved() {
@@ -2144,7 +2144,7 @@ extern "C" void SCR2CPP_InitializeModels() {
     RS2_PatternGenerator::StaticInit();
     _LIBS::StaticInit();
 }
-// NONMATCHING: 94% binary-search tree of the 261-case switch has a different root/shape
+// NONMATCHING: 94% same 261 keys; target has 4 extra range-check pivots (bge) in the decision tree; sorted case order is worse (93.7%)
 extern "C" void* SCR2CPP_pfn_GetCreateModelFunction(long id) {
     switch (id) {
     case 321913537: return (void*)&LoadingMonitor::Create;
@@ -2411,7 +2411,7 @@ extern "C" void* SCR2CPP_pfn_GetCreateModelFunction(long id) {
     }
     return 0;
 }
-// NONMATCHING: 86% 373-case switch: compiler decision tree shape differs (root differs)
+// NONMATCHING: 86% same 373 keys; target decision tree has ~50 more compare nodes (423 vs 373 cases), size 11708 vs 10752
 extern "C" void* SCR2CPP_pfn_GetModelTrackFunction(long id) {
     switch (id) {
     case 234920427: return (void*)&RS2_PatternGenerator::TRACK_RS2_PatternGenerator_Run;

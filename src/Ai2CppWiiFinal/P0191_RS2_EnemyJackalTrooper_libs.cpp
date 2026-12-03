@@ -1592,7 +1592,6 @@ void RS2_EnemyJackalTrooper_libs::Enemy_PlayAnimTurn90L() {
     Enemy_PlayAnim(0x24, 7.0f);
 }
 
-// NONMATCHING: 97.9% branch/register layout of the store-then-return path differs
 long RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMove() {
     SCR2CPP_Context ctx(m_scr);
     if (P0191_VL(0x448) != 0) return 0x2f;
@@ -1609,7 +1608,11 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMove() {
         case 1:
             if (P0191_VF(0x55c) <= 0.0f) {
                 float r = MTH_FloatRand_C(0.0f, 100.0f);
-                res = (r > 50.0f) ? 0x27 : 0x2b;
+                if (r > 50.0f) {
+                    res = 0x27;
+                } else {
+                    res = 0x2b;
+                }
                 P0191_VF(0x55c) = 3.0f;
             }
             break;
@@ -1626,8 +1629,8 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMove() {
                     res = 0x2b;
                 } else {
                     res = 0x27;
-                    P0191_VF(0x55c) = 3.0f;
                 }
+                P0191_VF(0x55c) = 3.0f;
             }
             break;
         case 4: res = 0x2a; break;
@@ -1646,12 +1649,12 @@ float RS2_EnemyJackalTrooper_libs::Enemy_GetAnimMoveSpeed() {
     return 1.2f;
 }
 
-// NONMATCHING: 98.6% register allocation of the float address computation
 void RS2_EnemyJackalTrooper_libs::Enemy_PlayAnimStrongRun() {
     SCR2CPP_Context ctx(m_scr);
     if (P0191_IL(0x2f40) > 0) {
         if ((unsigned long)(P0191_IL(0x2f38) - 4) <= 1) {
-            char* base = (char*)m_initVars + P0191_VL(0x870) * 0x210;
+            char* base = (char*)m_initVars;
+            base += P0191_VL(0x870) * 0x210;
             float f31 = *(float*)(base + P0191_VL(0x878) * 0x2c + 0x584c);
             float ratio = ACT_ItemCurTimeRatioGet_C((ACT*)P0191_VL(0x18));
             long r30 = P0191_IL(0x2ef4) + 5;
@@ -1725,7 +1728,7 @@ void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeSettings() {
     *(vector*)((char*)m_vars + 0x1e20) = vector(0.0f, 0.0f, 0.100000001f);
 }
 
-// NONMATCHING: 99.5% loop counter setup: original copies the zero value with mr instead of li
+// NONMATCHING: 99.5% loop setup: original copies the zero with `mr r5,r3` (off in r3); ours constant-folds it to `li r5,0`
 void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();
@@ -2083,7 +2086,7 @@ void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeAttackDescriptor() {
     P0191_IL(0x4520) = 1;
 }
 
-// NONMATCHING: 98.0% original keeps a sub-struct base pointer in a register (addi) instead of folding offsets (addis)
+// NONMATCHING: 98.0% original keeps a sub-struct base pointer in a register (addi r4,r4,0x3390 then stw 0x5834(r4)); ours folds it into addis + negative displacement
 void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeComboDescriptor();

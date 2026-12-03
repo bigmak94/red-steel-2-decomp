@@ -1513,14 +1513,14 @@ CA_TAIL_LABEL:
     CA_TAIL();
 }
 
-// NONMATCHING: 91.0% register assignment of this/p1/rnd/a/b/c differs (same instruction count)
+// NONMATCHING: 92.0% register assignment of this/p1/rnd/a/b/c differs (same instruction count)
 long RS2_EnemyJackalTrooper_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
-    long a = 0;
     long b = 0;
-    long c = 0;
-    long rnd = MTH_IntRand_C(0, 100);
     long flag = 0;
+    long a = 0;
+    long rnd = MTH_IntRand_C(0, 100);
+    long c = 0;
     if (RS2_Enemy_libs::Enemy_IsInDangerMode()) {
         switch (p2) {
         case 2:
@@ -1659,7 +1659,7 @@ long RS2_EnemyJackalTrooper_libs::Enemy_ProcessCombo_StartSection(long a) {
     }
 }
 
-// NONMATCHING: 97.5% stack slot order of vector temporaries (v2/v4 need declaration before their inputs)
+// NONMATCHING: 99.4% stack slot order of loc/glob/v2 and s/v4 (reverse declaration order)
 long RS2_EnemyJackalTrooper_libs::Enemy_UpdateMoveDuringSlash(float) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)JV_P(0x18));
@@ -1681,9 +1681,10 @@ long RS2_EnemyJackalTrooper_libs::Enemy_UpdateMoveDuringSlash(float) {
         MTH_tt_Vector3 s;
         OBJ_SightGet_C(m_obj, &s);
         vector v4(s.x * fv, s.y * fv, s.z * fv);
-        JV_F(0x1f44) = v4.x;
-        JV_F(0x1f48) = v4.y;
-        JV_F(0x1f4c) = v4.z;
+        char* mv = (char*)m_vars;
+        *(float*)(mv + 0x1f44) = v4.x;
+        *(float*)(mv + 0x1f48) = v4.y;
+        *(float*)(mv + 0x1f4c) = v4.z;
     }
 }
 

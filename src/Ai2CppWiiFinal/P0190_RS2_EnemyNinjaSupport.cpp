@@ -1341,7 +1341,7 @@ public:
     void EnemyManager_RemoveFromAttackPosition(object o);
 };
 
-// NONMATCHING: 99.1% stack layout: the by-value vector argument copy is placed differently
+// NONMATCHING: 99.1% stack layout: the by-value vector argument copy sits at the top of the frame in the original (ours at the bottom)
 long RS2_EnemyNinjaSupport::_EnemyNinjaSupport_State_Defense() {
     long r31 = 0;
     if (Enemy_IsPlayerDetected()) {
@@ -1433,7 +1433,6 @@ E8C:
     return 2;
 }
 
-// NONMATCHING: 99.7% branch sense of the first float guard in the rafale loop
 long RS2_EnemyNinjaSupport::_EnemyNinjaSupport_State_ShootAndRun() {
     long n;
     if (SCR_i_GetMetaLabel() != 3) {
@@ -1449,8 +1448,7 @@ F30:
     goto FD0;
 F48:
     if (Enemy_IsAnimFinished() != 0) goto F6C;
-    if (FLT(m_vars, 0x5C0) >= 5.0f) goto F6C;
-    goto F78;
+    if (FLT(m_vars, 0x5C0) >= 5.0f) goto F78;
 F6C:
     SCR_SetMetaLabel(0);
     goto FDC;

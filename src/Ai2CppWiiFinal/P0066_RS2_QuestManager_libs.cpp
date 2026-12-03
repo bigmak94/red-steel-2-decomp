@@ -84,11 +84,11 @@ public:
     long QuestManager_TxgBriefing(long id);
 };
 
-// NONMATCHING: 99.8% loop register allocation (counter/offset) differs
 long RS2_QuestManager_libs::QuestIDToObj(long id) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
+    long off;
     long i = 0;
+    off = 0;
     for (; i < 0x1E; i++, off += 4) {
         long q = *(long*)((char*)m_vars + off + 0x6C);
         if (q != 0) {
@@ -200,19 +200,18 @@ long RS2_QuestManager_libs::QuestManager_GetMaxTier() {
     return *(long*)((char*)m_vars + 0x68);
 }
 
-// NONMATCHING: 99% loop register allocation differs
 void RS2_QuestManager_libs::QuestManager_SetCurQuestsCompleted() {
     SCR2CPP_Context ctx(m_scr);
+    long off;
     long i = 0;
-    long off = 0;
-    for (; i < 0x1E; i++) {
+    off = 0;
+    for (; i < 0x1E; i++, off += 4) {
         if (*(long*)((char*)m_vars + off + 0x6C) != 0) {
             if (QuestManager_GetQuestState(i) == 4) {
                 QuestManager_Objectives_CompleteCurQuestAllObjectives(i);
                 ((RS2_Quest_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + off + 0x6C)))->Quest_ChangeStateTo(5, 1);
             }
         }
-        off += 4;
     }
 }
 
@@ -236,7 +235,7 @@ void RS2_QuestManager_libs::QuestManager_ChangeQuestStateTo(long id, long a, lon
     }
 }
 
-// NONMATCHING: 99% loop register allocation differs
+// NONMATCHING: 98.8% loop register allocation differs
 void RS2_QuestManager_libs::QuestManager_MissionBoardInit(MDF* mdf) {
     SCR2CPP_Context ctx(m_scr);
     *(void**)((char*)m_vars + 0x63C) = mdf;
@@ -285,11 +284,11 @@ long RS2_QuestManager_libs::QuestManager_TxgBriefing(long id) {
     return r;
 }
 
-// NONMATCHING: 98% objective reload order / register allocation differs
+// NONMATCHING: 98% objective register allocation differs
 long RS2_QuestManager_libs::QuestManager_GetCurrentObjective() {
     SCR2CPP_Context ctx(m_scr);
-    long r25 = -1;
     long r24 = -1;
+    long r25 = -1;
     long i = 0;
     long off = 0;
     for (; i < *(long*)((char*)m_vars + 0x284); i++) {
@@ -315,7 +314,7 @@ long RS2_QuestManager_libs::QuestManager_GetCurrentObjective() {
     return -1;
 }
 
-// NONMATCHING: 99% counter/offset register allocation differs
+// NONMATCHING: 98.9% counter/offset register allocation differs
 long RS2_QuestManager_libs::QuestManager_IsQuestUpdateCount(long id) {
     SCR2CPP_Context ctx(m_scr);
     long max = 0;
@@ -336,6 +335,10 @@ long RS2_QuestManager_libs::QuestManager_IsQuestUpdateCount(long id) {
 }
 
 // NONMATCHING: 98% counter/offset register allocation; format buffer layout
+static char lbl_1_rodata_16DC[] = "%d";
+static char lbl_1_rodata_16E0[] = " ";
+
+// NONMATCHING: 98.6% counter/offset register allocation; format buffer layout
 long RS2_QuestManager_libs::QuestManager_GetQuestUpdateMaxCount(long id) {
     SCR2CPP_Context ctx(m_scr);
     long max = 0;
@@ -354,14 +357,14 @@ long RS2_QuestManager_libs::QuestManager_GetQuestUpdateMaxCount(long id) {
     if (max > 0) {
         long buf18[10];
         long buf40[13];
-        SCR_string2unichar_C(buf18, "%d", 10);
+        SCR_string2unichar_C(buf18, lbl_1_rodata_16DC, 10);
         SCR_strformat_i_C(buf40, buf18, 10, max);
         return SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(buf40)));
     }
-    return SCR_wstring2int_C(SCR_string2wstring_C(" "));
+    return SCR_wstring2int_C(SCR_string2wstring_C(lbl_1_rodata_16E0));
 }
 
-// NONMATCHING: 98% counter/offset register allocation; format buffer layout
+// NONMATCHING: 98.8% counter/offset register allocation
 long RS2_QuestManager_libs::QuestManager_GetQuestUpdateCount(long id) {
     SCR2CPP_Context ctx(m_scr);
     long cnt = 0;
@@ -382,14 +385,15 @@ long RS2_QuestManager_libs::QuestManager_GetQuestUpdateCount(long id) {
     if (max > 0) {
         long buf18[10];
         long buf40[13];
-        SCR_string2unichar_C(buf18, "%d", 10);
+        SCR_string2unichar_C(buf18, lbl_1_rodata_16DC, 10);
         SCR_strformat_i_C(buf40, buf18, 10, cnt);
         return SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(buf40)));
     }
-    return SCR_wstring2int_C(SCR_string2wstring_C(" "));
+    return SCR_wstring2int_C(SCR_string2wstring_C(lbl_1_rodata_16E0));
 }
 
-// NONMATCHING: 94% TXT_tt_TextEval_ temp copies (original keeps an extra copy); wide literal
+static unsigned short lbl_1_rodata_16D8[] = { 0x0020, 0x0000 };
+
 long RS2_QuestManager_libs::QuestManager_GetQuestNameToInt(long, long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (idx >= 0) {
@@ -399,12 +403,12 @@ long RS2_QuestManager_libs::QuestManager_GetQuestNameToInt(long, long idx) {
         TXT_GetByRank_C(*(long*)((char*)m_vars + 0x650), idx, &t1);
         t2 = t1;
         t3 = t1;
+        t1 = t3;
         return SCR_wstring2int_C(TXT_cwstr_C(&t3));
     }
-    return SCR_wstring2int_C((unsigned short*)L" ");
+    return SCR_wstring2int_C(lbl_1_rodata_16D8);
 }
 
-// NONMATCHING: 93% TXT_tt_TextEval_ temp copies (original keeps an extra copy)
 unsigned short* RS2_QuestManager_libs::QuestManager_GetQuestNameToString(long, long idx) {
     SCR2CPP_Context ctx(m_scr);
     TXT_tt_TextEval_ t3;
@@ -413,10 +417,11 @@ unsigned short* RS2_QuestManager_libs::QuestManager_GetQuestNameToString(long, l
     TXT_GetByRank_C(*(long*)((char*)m_vars + 0x650), idx, &t1);
     t2 = t1;
     t3 = t1;
+    t1 = t3;
     return TXT_cwstr_C(&t3);
 }
 
-// NONMATCHING: 97% register allocation in the loop
+// NONMATCHING: 99% register allocation in the loop (counter/offset/value)
 long RS2_QuestManager_libs::QuestManager_GetQuestMenuPlayerFromSlot(long slot) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x68) > 0) {
@@ -431,8 +436,8 @@ long RS2_QuestManager_libs::QuestManager_GetQuestMenuPlayerFromSlot(long slot) {
             if (off > 0) {
                 if (QuestManager_GetTier(r29) == 0) return -1;
             }
-            if (QuestManager_GetTier(r29) < 0) return -1;
-            return r29;
+            if (QuestManager_GetTier(r29) >= 0) return r29;
+            return -1;
         }
     }
     return -1;

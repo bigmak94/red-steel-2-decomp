@@ -814,13 +814,12 @@ void RS2_Actionnable_libs::MSGLIB_RegisterMe() {
     }
 }
 
-// NONMATCHING: 95.8% minor register allocation difference
 void RS2_Actionnable_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context g(m_scr);
     for (long i = 0; i < 5; i++) {
         long off = i * 0xc;
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + 0xa1c + off))) {
-            FLD(long, FLD(void*, this, 0x3C), 0xa54) &= ~(1L << (i + 5));
+            FLD(long, FLD(void*, this, 0x3C), 0xa54) &= ~(1 << (i + 5));
         }
     }
 }

@@ -224,7 +224,10 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(
     }
 }
 
-// NONMATCHING: 89.5% shared fail block layout (lfs f31 / addi r3 order) and out temp
+static char lbl_1_rodata_6258[] = "iUpgradeEffect";
+static char lbl_1_rodata_6268[] = "fValue";
+
+// NONMATCHING: 89.8% shared fail block layout (lfs f31 / addi r3 order) and out temp
 float RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerValue(long a, long b, long& out) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
@@ -233,16 +236,16 @@ float RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerValue(long a, l
         float r = -1.0f;
         return r;
     }
-    long t = *(long*)((char*)m_initVars + a * 4 + 0x64) + lvl + b * 2;
+    long t = *(long*)((char*)m_initVars + a * 4 + 0x64) + (lvl + b * 2);
     if (t > 0x16 || (a < 4 && t > *(long*)((char*)m_initVars + a * 4 + 0x68))) {
         out = -1;
         float r = -1.0f;
         return r;
     }
     long tmp;
-    long v = SCR_DataSetIntGet_C(m_scr, IV(t * 4), "iUpgradeEffect", 0, tmp);
+    long v = SCR_DataSetIntGet_C(m_scr, IV(t * 4), lbl_1_rodata_6258, 0, tmp);
     out = v;
-    float f = SCR_DataSetFloatGet_C(m_scr, IV(t * 4), "fValue", 0, tmp);
+    float f = SCR_DataSetFloatGet_C(m_scr, IV(t * 4), lbl_1_rodata_6268, 0, tmp);
     return f;
 }
 
@@ -517,44 +520,67 @@ void RS2_InventoryManager_libs::InventoryManager_SetExtraLifeUpgrade(long a, lon
     }
 }
 
-// NONMATCHING: 97.1% virtual call slot (0x18) and ObjMe store order before the vbase null check
+static char lbl_1_rodata_6270[] = "ShockwaveUpgradeA1Dataset";
+static char lbl_1_rodata_628C[] = "ShockwaveUpgradeA2Dataset";
+static char lbl_1_rodata_62A8[] = "ShockwaveUpgradeB1Dataset";
+static char lbl_1_rodata_62C4[] = "ShockwaveUpgradeB2Dataset";
+static char lbl_1_rodata_62E0[] = "LiftUpgrade1Dataset";
+static char lbl_1_rodata_62F4[] = "LiftUpgrade2Dataset";
+static char lbl_1_rodata_6308[] = "EarthquakeUpgradeA1Dataset";
+static char lbl_1_rodata_6324[] = "EarthquakeUpgradeA2Dataset";
+static char lbl_1_rodata_6340[] = "EarthquakeUpgradeB1Dataset";
+static char lbl_1_rodata_635C[] = "EarthquakeUpgradeB2Dataset";
+static char lbl_1_rodata_6378[] = "EarthquakeUpgradeC1Dataset";
+static char lbl_1_rodata_6394[] = "EarthquakeUpgradeC2Dataset";
+static char lbl_1_rodata_63B0[] = "ShieldUpgradeA1Dataset";
+static char lbl_1_rodata_63C8[] = "ShieldUpgradeA2Dataset";
+static char lbl_1_rodata_63E0[] = "ShieldUpgradeB1Dataset";
+static char lbl_1_rodata_63F8[] = "ShieldUpgradeB2Dataset";
+static char lbl_1_rodata_6410[] = "FireAndForgetUpgradeA1Dataset";
+static char lbl_1_rodata_6430[] = "FireAndForgetUpgradeA2Dataset";
+static char lbl_1_rodata_6450[] = "FireAndForgetUpgradeB1Dataset";
+static char lbl_1_rodata_6470[] = "FireAndForgetUpgradeB2Dataset";
+static char lbl_1_rodata_6490[] = "FireAndForgetUpgradeC1Dataset";
+static char lbl_1_rodata_64B0[] = "FireAndForgetUpgradeC2Dataset";
+static char lbl_1_rodata_64D0[] = "KatanaUpgradeDataset";
+static char lbl_1_rodata_64E8[] = "LifeUpgradeDataset";
+static char lbl_1_rodata_64FC[] = "FinishKillUpgradeDataset";
+
 long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     OBJ* o = OBJ_MDFGet_C((OBJ*)lbl_1_bss_5A8, 0, 0);
     *(OBJ**)((char*)SCR_go_GetUniverseInit() + 0x13e8c) = o;
     IV(0x64) = 0;
-    IV(0x00) = SCR_DataSetIdGet_C(m_scr, "ShockwaveUpgradeA1Dataset");
-    IV(0x04) = SCR_DataSetIdGet_C(m_scr, "ShockwaveUpgradeA2Dataset");
-    IV(0x08) = SCR_DataSetIdGet_C(m_scr, "ShockwaveUpgradeB1Dataset");
-    IV(0x0c) = SCR_DataSetIdGet_C(m_scr, "ShockwaveUpgradeB2Dataset");
+    IV(0x00) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6270);
+    IV(0x04) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_628C);
+    IV(0x08) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_62A8);
+    IV(0x0c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_62C4);
     IV(0x68) = 4;
-    IV(0x10) = SCR_DataSetIdGet_C(m_scr, "LiftUpgrade1Dataset");
-    IV(0x14) = SCR_DataSetIdGet_C(m_scr, "LiftUpgrade2Dataset");
+    IV(0x10) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_62E0);
+    IV(0x14) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_62F4);
     IV(0x6c) = 6;
-    IV(0x18) = SCR_DataSetIdGet_C(m_scr, "EarthquakeUpgradeA1Dataset");
-    IV(0x1c) = SCR_DataSetIdGet_C(m_scr, "EarthquakeUpgradeA2Dataset");
-    IV(0x20) = SCR_DataSetIdGet_C(m_scr, "EarthquakeUpgradeB1Dataset");
-    IV(0x24) = SCR_DataSetIdGet_C(m_scr, "EarthquakeUpgradeB2Dataset");
-    IV(0x28) = SCR_DataSetIdGet_C(m_scr, "EarthquakeUpgradeC1Dataset");
-    IV(0x2c) = SCR_DataSetIdGet_C(m_scr, "EarthquakeUpgradeC2Dataset");
+    IV(0x18) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6308);
+    IV(0x1c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6324);
+    IV(0x20) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6340);
+    IV(0x24) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_635C);
+    IV(0x28) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6378);
+    IV(0x2c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6394);
     IV(0x70) = 0xc;
-    IV(0x30) = SCR_DataSetIdGet_C(m_scr, "ShieldUpgradeA1Dataset");
-    IV(0x34) = SCR_DataSetIdGet_C(m_scr, "ShieldUpgradeA2Dataset");
-    IV(0x38) = SCR_DataSetIdGet_C(m_scr, "ShieldUpgradeB1Dataset");
-    IV(0x3c) = SCR_DataSetIdGet_C(m_scr, "ShieldUpgradeB2Dataset");
+    IV(0x30) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_63B0);
+    IV(0x34) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_63C8);
+    IV(0x38) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_63E0);
+    IV(0x3c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_63F8);
     IV(0x74) = 0x10;
-    IV(0x40) = SCR_DataSetIdGet_C(m_scr, "FireAndForgetUpgradeA1Dataset");
-    IV(0x44) = SCR_DataSetIdGet_C(m_scr, "FireAndForgetUpgradeA2Dataset");
-    IV(0x48) = SCR_DataSetIdGet_C(m_scr, "FireAndForgetUpgradeB1Dataset");
-    IV(0x4c) = SCR_DataSetIdGet_C(m_scr, "FireAndForgetUpgradeB2Dataset");
-    IV(0x50) = SCR_DataSetIdGet_C(m_scr, "FireAndForgetUpgradeC1Dataset");
-    IV(0x54) = SCR_DataSetIdGet_C(m_scr, "FireAndForgetUpgradeC2Dataset");
-    IV(0x58) = SCR_DataSetIdGet_C(m_scr, "KatanaUpgradeDataset");
-    IV(0x5c) = SCR_DataSetIdGet_C(m_scr, "LifeUpgradeDataset");
-    IV(0x60) = SCR_DataSetIdGet_C(m_scr, "FinishKillUpgradeDataset");
-    ObjFromHandle ob(SCR_ObjMe_C());
-    CheckPoint_LIB* cp = this;
-    cp->Actor_GetValidKey(ob);
+    IV(0x40) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6410);
+    IV(0x44) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6430);
+    IV(0x48) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6450);
+    IV(0x4c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6470);
+    IV(0x50) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_6490);
+    IV(0x54) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_64B0);
+    IV(0x58) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_64D0);
+    IV(0x5c) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_64E8);
+    IV(0x60) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_64FC);
+    ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(ObjFromHandle(SCR_ObjMe_C()));
     return 0;
 }
 
@@ -575,7 +601,7 @@ void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84)))->Hud_ExtraLife_Set(e);
 }
 
-// NONMATCHING: 89.5% stack frame layout of the object temps (0x40 frame in original)
+// NONMATCHING: 93.9% stack frame layout of the object temps (0x40 frame in original, data local at 0x20)
 long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_CapabilitiesInit();
@@ -597,10 +623,9 @@ long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
     {
         long data;
         Global_ResetCheckstock(m_scr, *(object*)&m_obj, &data);
-        CheckPoint_LIB* cp = this;
-        cp->Actor_CheckpointExchange(&data, 0);
+        ((CheckPoint_LIB*)this)->Actor_CheckpointExchange(&data, 0);
         long key = OBJ_KeyGet_C((OBJ*)m_obj);
-        cp->ChkPt_SaveCheckPointInfosForObject(key, &data);
+        ((CheckPoint_LIB*)this)->ChkPt_SaveCheckPointInfosForObject(key, &data);
     }
 END:
     return 0;

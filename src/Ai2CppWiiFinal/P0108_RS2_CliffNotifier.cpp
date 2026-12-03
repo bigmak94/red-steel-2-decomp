@@ -68,7 +68,6 @@ public:
     virtual Quest_LIB* Cast_Quest_LIB() {}
 };
 
-// NONMATCHING: 99% stack frame is 0x30 in ours vs 0x70 in the original (unknown extra locals)
 long RS2_CliffNotifier::_CliffNotifier_Init() {
     ((void**)m_initVars)[12] = OBJ_MDFGet_C(m_obj, 0x13, 0);
     for (long i = 0; i < 10; i++) {
@@ -132,7 +131,6 @@ struct RS2_Enemy_vt_stub : public SCR2CPP_BaseModel {
     virtual void Enemy_NotifyNearCliff();
 };
 
-// NONMATCHING: 99% original reloads the object handle from the stack for the OBJ_PosGet call (CSE in ours)
 long RS2_CliffNotifier::_CliffNotifier_Loop() {
     OBJ* e;
     vector enemyCopy;
@@ -147,7 +145,7 @@ long RS2_CliffNotifier::_CliffNotifier_Loop() {
             (SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
         object o = mgr->EnemyManager_GetEnemyActive(i);
         e = (OBJ*)o.m_handle;
-        OBJ_PosGet_C(e, &pos);
+        OBJ_PosGet_C((OBJ*)(*(void* volatile*)&o.m_handle), &pos);
         if (ZDE_ZdePosOverlap_C((ZDE*)((void**)m_initVars)[12], &pos)) {
             OBJ_SightGet_C(e, &enemySight);
             enemyCopy = enemySight;

@@ -865,10 +865,13 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_GetDodgeSlashType(long a, long b) {
     return res;
 }
 
-// NONMATCHING: 93.9% best attempt
+// NONMATCHING: 99.6% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldTakeCover() {
     SCR2CPP_Context ctx(m_scr);
-    if (EV_L(0x2b90) != 0 && EV_L(0x2be8) != 0) {
+    if (EV_L(0x2b90) != 0) {
+        if (EV_L(0x2be8) != 0) goto TC_BODY;
+        return 0;
+    TC_BODY:
         float now = TIME_Get_C();
         if (EV_F(0x2bf8) <= 0.0f) EV_F(0x2bf8) = TIME_Get_C();
         if (EV_L(0x20) == 1) {
@@ -1197,15 +1200,17 @@ SLG_E0:
     return 0;
 }
 
-// NONMATCHING: 90.2% best attempt
+// NONMATCHING: 93.8% best attempt (loop counter/flag register use, missing frame temp)
 long RS2_EnemyEnforcerSupport_libs::Enemy_ENSTUR_ChooseDodgeComboFromDirPriority(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
     long arr[2];
     arr[0] = p1;
     arr[1] = p2;
-    for (long i = 0; i < 2; i++) {
+    long i = 0;
+    for (; i < 2; i++) {
         long k = arr[i];
-        if (k == 1) {
+        switch (k) {
+        case 1: {
             vector pos, hz;
             OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
             OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
@@ -1221,7 +1226,8 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ENSTUR_ChooseDodgeComboFromDirPriority
                 vector r2 = b2 + pos2;
                 if (!Enemy_IsOutOfShootPointRange(r2)) return 5;
             }
-        } else if (k == 2) {
+        } break;
+        case 2: {
             vector pos, hz;
             OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
             OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
@@ -1235,7 +1241,8 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ENSTUR_ChooseDodgeComboFromDirPriority
                 vector r2 = b2 + pos2;
                 if (!Enemy_IsOutOfShootPointRange(r2)) return 6;
             }
-        } else if (k == 3) {
+        } break;
+        case 3: {
             vector pos, sight;
             OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
             OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
@@ -1251,6 +1258,7 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ENSTUR_ChooseDodgeComboFromDirPriority
                 vector r2 = b2 + pos2;
                 if (!Enemy_IsOutOfShootPointRange(r2)) return 9;
             }
+        } break;
         }
     }
     return 2;
@@ -1456,7 +1464,7 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldAttackAfterProtect() {
     return 1;
 }
 
-// NONMATCHING: 85.7% best attempt
+// NONMATCHING: 95.4% best attempt (fsub operand order, constant arg loads)
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     float maxd;
@@ -1466,7 +1474,9 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInAttack() {
             OBJ_PosGet_C((OBJ*)MDF_OwnerGet_C((MDF*)EV_L(0x2bfc)), (MTH_tt_Vector3*)&a);
             OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&b);
             EV_F(0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&a);
-            if (EV_F(0x5c0) <= 0.5f) return 0;
+            if (!(EV_F(0x5c0) <= 0.5f)) goto R1C;
+            return 0;
+        R1C:
             return 1;
         }
         long idx = Enemy_GetClosestShootPointFromPlayer();
@@ -1485,13 +1495,18 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInAttack() {
         if (EV_F(0x5c0) - EV_F(0xa74) <= maxd) return 0;
         return 1;
     }
+    float t58 = EI_F(0x2f58);
     if (EI_L(0x2f30) == 2) {
-        if (EV_F(0x5c0) - EV_F(0xa74) > EI_F(0x2f58)) return 1;
-        if (Enemy_IsAnEnemyInFrontOfMe(EV_F(0x5c0), 0.01f)) return 1;
-        return 0;
+        if (EV_F(0x5c0) - EV_F(0xa74) > t58) goto R1A;
+        if (Enemy_IsAnEnemyInFrontOfMe(EV_F(0x5c0), 0.01f) == 0) goto R0;
+    R1A:
+        return 1;
     }
-    if (EV_F(0x5c0) - EV_F(0xa74) > EI_F(0x2f54)) return 1;
-    if (Enemy_IsAnEnemyInFrontOfMe(EV_F(0x5c0), 7.0f) == 1) return 1;
+    if (EV_F(0x5c0) - EV_F(0xa74) > EI_F(0x2f54)) goto R1B;
+    if (Enemy_IsAnEnemyInFrontOfMe(EV_F(0x5c0), 7.0f) != 1) goto R0;
+R1B:
+    return 1;
+R0:
     return 0;
 }
 

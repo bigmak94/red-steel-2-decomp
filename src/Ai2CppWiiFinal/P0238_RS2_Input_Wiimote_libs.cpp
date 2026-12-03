@@ -343,15 +343,18 @@ long RS2_Input_Wiimote_libs::Wiimote_IsWMPCalibrationDone() {
     return 1;
 }
 
-// NONMATCHING: 88% original writes the IO result straight into the return slot (NRVO-like), frame size differs
+inline MTH_tt_Matrix44 WM_RotM44Get(long pad) {
+    MTH_tt_Matrix44 r;
+    IO_JoystickMotionPlusRotationGetM44_C(pad, &r);
+    return r;
+}
+
 MTH_tt_Matrix44 RS2_Input_Wiimote_libs::Wiimote_GetWiiMotionPlusOrientationRaw() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 m;
     MTH_M44SetIdentity_C(&m);
     if (Wiimote_IsWiiMotionPlusActive()) {
-        MTH_tt_Matrix44 ret;
-        IO_JoystickMotionPlusRotationGetM44_C(WIIV(long, 0x20), &ret);
-        return ret;
+        return WM_RotM44Get(WIIV(long, 0x20));
     }
     return m;
 }

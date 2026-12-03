@@ -85,14 +85,14 @@ public:
 // A2 at word 5, A3 at word 9, A4 at word 13 (each 4 entries).
 // ---------------------------------------------------------------------------
 
-// NONMATCHING: 99.9% register swap between the two MDF locals (a/b)
 void RS2_AppearanceManager_libs::AppearanceManager_ChangeTo(long idx) {
     SCR2CPP_Context ctx(m_scr);
     long cur = ((long*)m_vars)[0x12];
+    MDF* b;
     MDF* a = OBJ_MDFGet_C(m_obj, 3, ((long*)m_vars)[1 + cur]);
     VIS_DrawMaskSet_C((VIS*)a, 0, 1);
     MDF_IDSet_C(a, 0);
-    MDF* b = OBJ_MDFGet_C(m_obj, 3, ((long*)m_vars)[1 + idx]);
+    b = OBJ_MDFGet_C(m_obj, 3, ((long*)m_vars)[1 + idx]);
     VIS_DrawMaskSet_C((VIS*)b, 1, 0);
     MDF_IDSet_C(b, 0x17);
     if (((long*)m_vars)[5 + idx] != 0) {

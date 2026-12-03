@@ -1849,7 +1849,7 @@ L_END:
     return 2;
 }
 
-// NONMATCHING: 97.3% register allocation (base register r28 vs r29)
+// NONMATCHING: 97.4% register allocation (base register r28 vs r29)
 long RS2_Enemy::_Enemy_State_Bumped() {
     char* sb = lbl_1_bss_228;
     long r27;

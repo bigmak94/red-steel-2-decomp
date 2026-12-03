@@ -269,8 +269,8 @@ public:
 // Wiimote_GetWMPAverageSpeed__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
     SCR2CPP_Context ctx(m_scr);
-    float sum;
     float maxLen = 0.0f;
+    float sum;
     long best = 0;
     for (long i = 0; i < 12; i++) {
         float x = *(float*)((char*)m_initVars + i * 12 + 0xb90);
@@ -282,8 +282,7 @@ float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
             best = i;
         }
     }
-    long cnt = 1;
-    long j = best + 1;
+    sum = 0.0f;
     {
         char* p = (char*)m_initVars + best * 12;
         float x = *(float*)(p + 0xb90);
@@ -291,8 +290,10 @@ float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
         float yy = y * y;
         maxLen = MTH_FloatSqrt_C(yy + x * x);
     }
-    sum = 0.0f;
+    long cnt;
+    long j = best + 1;
     sum = sum + maxLen;
+    cnt = 1;
     while (j < 12) {
         float x = *(float*)((char*)m_initVars + j * 12 + 0xb90);
         float y = *(float*)((char*)m_initVars + j * 12 + 0xb94);
@@ -354,7 +355,8 @@ vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPSlashPointer(vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
     r.x = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xc8), v.x);
-    r.y = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xcc), v.y);
+    float vy = v.y;
+    r.y = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xcc), vy);
     r.z = 0.0f;
     return r;
 }

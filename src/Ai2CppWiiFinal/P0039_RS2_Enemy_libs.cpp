@@ -700,13 +700,12 @@ long RS2_Enemy_libs::Enemy_ShouldContinueToMove() {
     return 1;
 }
 
+inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 // Enemy_UpdateMoveDuringSlash__14RS2_Enemy_libsFf
 void RS2_Enemy_libs::Enemy_UpdateMoveDuringSlash(float f) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x78), 0x93c) == 0) {
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        FLD(vector, FLD(void*, this, 0x78), 0x1f44) = sight * f;
+        FLD(vector, FLD(void*, this, 0x78), 0x1f44) = SightOfObj(m_obj) * f;
     }
 }
 
@@ -790,7 +789,7 @@ long RS2_Enemy_libs::Enemy_CanIgnoreSuperBlock() {
 long RS2_Enemy_libs::Enemy_IsLastImpactCloseShootGun() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x7c), 0xa4) == 6) {
-        if (OBJ_SqrDist_C(m_obj, (OBJ*)lbl_1_bss_1F8) <= FLD(float, this, 0x1f38) * FLD(float, this, 0x1f38)) {
+        if (OBJ_SqrDist_C(m_obj, (OBJ*)lbl_1_bss_1F8) <= FLD(float, FLD(void*, this, 0x78), 0x1f38) * FLD(float, FLD(void*, this, 0x78), 0x1f38)) {
             return 1;
         }
     }
@@ -800,26 +799,30 @@ long RS2_Enemy_libs::Enemy_IsLastImpactCloseShootGun() {
 // Enemy_IsLastDamageInSpecialPowerOrHiddenMove__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_IsLastDamageInSpecialPowerOrHiddenMove() {
     SCR2CPP_Context ctx(m_scr);
-    long a = FLD(long, FLD(void*, this, 0x7c), 0xa0);
+    long a;
+    void* c = FLD(void*, this, 0x7c);
+    a = FLD(long, c, 0xa0);
     if ((unsigned long)(a - 10) <= 1 || a == 5 || a == 13) {
         return 1;
     }
-    if (FLD(long, FLD(void*, this, 0x7c), 0xc0) == -1) {
-        return 0;
-    }
+    if (FLD(long, c, 0xc0) == -1) goto R0;
     return 1;
+R0:
+    return 0;
 }
 
 // Enemy_IsLastDamageInForceImpactReactionWhileTurning__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_IsLastDamageInForceImpactReactionWhileTurning() {
     SCR2CPP_Context ctx(m_scr);
     long a = FLD(long, FLD(void*, this, 0x7c), 0xa0);
-    if ((unsigned long)(a - 10) <= 1 || a == 5) {
-        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) > 2) {
-            return 1;
-        }
-        return 0;
-    }
+    if ((unsigned long)(a - 10) <= 1) goto IN;
+    if (a != 5) goto OUT;
+IN:
+    if (FLD(long, FLD(void*, this, 0x7c), 0xb0) <= 2) goto Z;
+    return 1;
+OUT:
+    return 0;
+Z:
     return 0;
 }
 
@@ -835,7 +838,6 @@ long RS2_Enemy_libs::Enemy_IsLastDamageInForceImpactReaction() {
         if (FLD(long, FLD(void*, this, 0x7c), 0xb0) > 2) {
             return 1;
         }
-        return 0;
     }
     if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 8) {
         if (Enemy_CanIgnoreSuperBlock() == 0) {
@@ -867,18 +869,19 @@ long RS2_Enemy_libs::Enemy_ShouldImpactMixOnlyDuringLift() {
 // Enemy_ShouldBeLifted__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_ShouldBeLifted() {
     SCR2CPP_Context ctx(m_scr);
-    if (FLD(long, FLD(void*, this, 0x7c), 0x2d98) != 0) {
-        long s = FLD(long, FLD(void*, this, 0x78), 0x1f20);
-        if (s != 3 && s != 4) {
-            if (Enemy_IsLifted() == 0) {
-                if (FLD(long, FLD(void*, this, 0x78), 0x618) <= 0) goto B;
-                if (FLD(long, FLD(void*, this, 0x7c), 0x2dec) == 0) return 0;
+    long s;
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2d98) == 0) goto FAIL;
+    s = FLD(long, FLD(void*, this, 0x78), 0x1f20);
+    if (s == 3) goto FAIL;
+    if (s == 4) goto FAIL;
+    if (Enemy_IsLifted() != 0) goto FAIL;
+    if (FLD(long, FLD(void*, this, 0x78), 0x618) <= 0) goto B;
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2dec) != 0) goto B;
+FAIL:
+    return 0;
 B:
-                if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 5 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0) {
-                    return 1;
-                }
-            }
-        }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 5 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0) {
+        return 1;
     }
     return 0;
 }
@@ -1016,17 +1019,15 @@ float RS2_Enemy_libs::Enemy_GetImpactEffectDuration() {
     if (FLD(long, FLD(void*, this, 0x78), 0x618) > 0) {
         return 0.0f;
     }
-    void* c = FLD(void*, this, 0x7c);
     void* v = FLD(void*, this, 0x78);
-    float f = FLD(float, v, FLD(long, v, 0x1f20) * 4 + 0x1f24);
-    if (FLD(long, c, 0xc0) == -1) {
-        f = f * FLD(float, c, 0xc8) + f;
+    float f = FLD(float, (char*)v + FLD(long, v, 0x1f20) * 4, 0x1f24);
+    if (FLD(long, FLD(void*, this, 0x7c), 0xc0) == -1) {
+        f = f * FLD(float, FLD(void*, this, 0x7c), 0xc8) + f;
     } else {
-        f = f * FLD(float, c, 0x2d4c) + f;
+        f = f * FLD(float, FLD(void*, this, 0x7c), 0x2d4c) + f;
     }
     return f;
 }
-
 // Enemy_CanBeProjectedToStanceLying__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_CanBeProjectedToStanceLying() {
     SCR2CPP_Context ctx(m_scr);
@@ -1118,6 +1119,7 @@ void RS2_Enemy_libs::Enemy_NotifyInVolumeHole(object o) {
     Enemy_GotoState_Falling();
 }
 
+// Enemy_Kill__14RS2_Enemy_libsFl
 void RS2_Enemy_libs::Enemy_Kill(long l) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1FC, 0, 0)))->RS2_AutoTracking_Notify_EnemyKilled(FLD(long, FLD(void*, this, 0x7c), 0xa0));

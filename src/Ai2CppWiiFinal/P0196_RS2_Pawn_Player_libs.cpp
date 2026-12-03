@@ -1399,10 +1399,10 @@ vector RS2_Pawn_Player_libs::PawnPlr_DodgeMove() {
 // NONMATCHING: 95% return-slot (NRVO) and cached initVars register differ
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
     SCR2CPP_Context ctx(m_scr);
-    vector ret;
     PawnPlr_ApplyDashDamages((MDF*)IVP(0x490));
+    char* iv = (char*)m_initVars;
     float dt = TIME_GetDT_C();
-    IVF(0xae0) = IVF(0xae0) + IVF(0x66c) * dt;
+    *(float*)(iv + 0xae0) = *(float*)(iv + 0xae0) + *(float*)(iv + 0x66c) * dt;
     long fl = 0;
     long r27 = 0;
     if (IVL(0xac4) != 0) {
@@ -1449,7 +1449,7 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
     }
     vector v18;
     OBJ_PosGet_C(m_obj, &v18);
-    ret = vc0 - v18;
+    vector ret = vc0 - v18;
     ret.z = 0.0f;
     if (!MTH_VecNullEpsilon_C(&ret)) {
         float d = MTH_VecDistance_C(&vb4, &vc0);
@@ -1639,8 +1639,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Move() {
     PawnPlr_TagGrid();
     if (IVL(0x754) != 0 && IVL(0xa10) == 0) {
         if (IVL(0x758) != 0) {
-            vector sp;
-            sp = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetSynchroPos();
+            vector sp = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetSynchroPos();
             OBJ_PosSetCut_C(m_obj, &sp);
         }
         return;
@@ -1667,7 +1666,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Move() {
         mv = PawnPlr_UpdateJump();
     } else if (IVL(0xa10) != 0) {
         long r29 = ACT_CurGet_C((ACT*)VP(0x18));
-        if (r29 - PawnPlr_GetGrabbedActionId() != 0) {
+        if (r29 - PawnPlr_GetGrabbedActionId() == 0) {
             r31 = 1;
         }
         mv = PawnPlr_UpdateGrabMove();

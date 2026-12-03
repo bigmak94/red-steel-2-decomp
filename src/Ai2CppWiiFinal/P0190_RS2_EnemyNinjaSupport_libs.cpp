@@ -1331,7 +1331,7 @@ RET0:
     return 0;
 }
 
-// NONMATCHING: 99.8% branch sense of the float guard before the 0x990 checks (layout only)
+// NONMATCHING: 99.8% (float guard polarity fixed; remaining diff is small layout only)
 long RS2_EnemyNinjaSupport_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_SetRotationForAttack();
@@ -1348,7 +1348,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_UpdateRafale() {
     if (LNG(m_vars, 0x990) == 0) goto ZERO;
     if (LNG(m_vars, 0x998) <= 0) goto ZERO;
     if (Enemy_IsEnemyInFrontOfMePreventMeToShoot() != 0) goto ZERO;
-    if (FLT(m_vars, 0x5C0) <= 3.0f) goto CONT;
+    if (!(FLT(m_vars, 0x5C0) <= 3.0f)) goto CONT;
 ZERO:
     LNG(m_vars, 0x998) = 0;
     return;
@@ -1391,7 +1391,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_IsMyTargetCantTouchMe() {
     return 0;
 }
 
-// NONMATCHING: 97.2% register order: original keeps m_initVars in r3 and m_vars in r4 (ours swapped); shared return blocks
+// NONMATCHING: 97.4% register order of m_initVars/m_vars differs in the NOTB block; the merged RET1 block after the 0x27 test is laid out as a bne+inline return (original: beq to a shared block then b)
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_initVars, 0x2E7C) == 0) FLT(m_initVars, 0x2E5C) = 0.0f;
@@ -1478,7 +1478,8 @@ L42C4:
     LNG(m_initVars, 0xB1C0) = 0;
     a6 = LNG(m_initVars, 0xA0);
     if (a6 == 0xA) goto L300;
-    a7 = LNG(m_initVars, 0xC0);
+    long a7v = LNG(m_initVars, 0xC0);
+    a7 = a7v;
     if (a7 == -1) goto L310;
     if (LNG(m_vars, 0x20) != 0x1F) goto L310;
 L300:

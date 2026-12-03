@@ -171,7 +171,6 @@ void RS2_Action_Ingredient_Slash_libs::Action_OnEnter() {
     }
 }
 
-// NONMATCHING: 99.9% branch sense on the (ge) float compare of the early-out; other code matches
 // Action_NotifyNewAction__32RS2_Action_Ingredient_Slash_libsFl
 void RS2_Action_Ingredient_Slash_libs::Action_NotifyNewAction(long a) {
     SCR2CPP_Context ctx(m_scr);
@@ -186,7 +185,7 @@ void RS2_Action_Ingredient_Slash_libs::Action_NotifyNewAction(long a) {
     }
     if (a != -1) {
         if (((long*)((char*)m_vars + 0x1c))[a] != -1) {
-            if (VARF(0x18) >= VARF(0x4)) {
+            if (!(VARF(0x18) >= VARF(0x4))) {
                 goto NOTIFY_END;
             }
             if (a == 6 && VARL(0x128) != 0) {
@@ -199,7 +198,6 @@ NOTIFY_END:
     ;
 }
 
-// NONMATCHING: 99.8% float constant pool labels (@F_cdcc4c3e named by value in the original)
 // Action_bUpdate__32RS2_Action_Ingredient_Slash_libsFv
 long RS2_Action_Ingredient_Slash_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);
@@ -211,7 +209,7 @@ long RS2_Action_Ingredient_Slash_libs::Action_bUpdate() {
     if (VARL(0x10) == 0x1b || VARL(0x10) == -1) {
         goto CONT_UPDATE;
     }
-    if (VARF(0x18) >= VARF(0x0)) {
+    if (!(VARF(0x18) >= VARF(0x0))) {
         goto CONT_UPDATE;
     }
     return 0;

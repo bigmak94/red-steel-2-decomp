@@ -772,6 +772,7 @@ END:
 
 // RS2_Tutorial_HiddenMove_ShowActionTooltips__28RS2_Tutorial_HiddenMove_libsFv
 // NONMATCHING: 90.9% vector locals: stack slot order and vector ctor calls (dir/fwd) do not match
+// NONMATCHING: 99.5% tail jump-table block register assignment (r28/r29 swapped)
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() {
     SCR2CPP_Context ctx(m_scr);
     HUD_NATIVE()->Hud_TutorialTooltips_Multi_Enable(0);
@@ -854,12 +855,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() 
         }
         goto END;
     L4:
-        if ((unsigned long)(IV_L(0x58) - 4) > 1) {
-            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 4);
-            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
-            goto END;
-        }
-        {
+        if ((unsigned long)(IV_L(0x58) - 4) <= 1) {
             vector v1;
             vector v2;
             object d = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
@@ -881,6 +877,9 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() 
                     HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x334, t);
                 }
             }
+        } else {
+            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 4);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
         }
         goto END;
     L7:

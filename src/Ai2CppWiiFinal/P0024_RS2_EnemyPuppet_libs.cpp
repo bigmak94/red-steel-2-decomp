@@ -627,16 +627,17 @@ long RS2_EnemyPuppet_libs::EnemyPuppet_Behaviour_Init(SCR* scr) {
 }
 
 
-// NONMATCHING: 97% stack slot layout of block-scoped vector/object locals and callee-saved register allocation differ from the original
+// NONMATCHING: 97.4% stack slot layout of block-scoped vector/object locals and callee-saved register allocation differ (early returns shape)
 void RS2_EnemyPuppet_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
+    do {
     if (*(void**)((char*)m_vars + 0x18) == 0) goto L_C0BC;
     if (ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) < 0) goto L_C0BC;
     *(long*)((char*)m_initVars + 0x2e08) = ACT_CurFinished_C((ACT*)*(void**)((char*)m_vars + 0x18));
     goto L_C0D4;
 L_C0BC:
     *(long*)((char*)m_initVars + 0x2e08) = 1;
-    return;
+    break;
 L_C0D4:
     if (*(long*)m_vars == 0) goto L_C128;
     ((RS2_Enemy_libs*)this)->Enemy_ActiveGridTag_OldPos(0);
@@ -677,9 +678,9 @@ L_C128:
     ((RS2_Enemy_libs*)this)->Enemy_Sfx_Update();
     {
         long s = *(long*)((char*)m_vars + 0x20);
-        if (s == 2) return;
-        if (s == 0x27) return;
-        if (s == 0x13) return;
+        if (s == 2) break;
+        if (s == 0x27) break;
+        if (s == 0x13) break;
     }
     ((RS2_Enemy_libs*)this)->Enemy_ProcessBump();
     ((RS2_Enemy_libs*)this)->Enemy_TakeShootPoints();
@@ -817,6 +818,7 @@ L_C604:
             }
         }
     }
+    } while (0);
 }
 
 void RS2_EnemyPuppet_libs::Enemy_InitiliazeSettings() {
@@ -1269,7 +1271,9 @@ void RS2_EnemyPuppet_libs::EnemyPuppet_Behaviour_StaticInit() {
 }
 
 
-// NONMATCHING: 77% register allocation (this in r28) and object copy order differ; some branch bodies incomplete
+void S_DamageContext_CopyForEmit(S_DamageContext& a, const S_DamageContext& b) { a = b; }
+
+// NONMATCHING: 89.8% register allocation (this in r28) and some branch bodies differ
 void RS2_EnemyPuppet_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context sc(m_scr);
     *(long*)((char*)m_vars + 0x458) = 0;
@@ -1307,7 +1311,17 @@ L_D650:
         *(long*)((char*)m_initVars + 0x2d20) = 0;
     }
 L_D6A0:
-    *(S_DamageContext*)((char*)m_initVars + 0x98) = ctx;
+    {
+        S_DamageContext* d = (S_DamageContext*)((char*)m_initVars + 0x98);
+        d->o0 = ctx.o0;
+        d->w04 = ctx.w04; d->w08 = ctx.w08; d->w0C = ctx.w0C; d->w10 = ctx.w10; d->w14 = ctx.w14; d->w18 = ctx.w18;
+        d->w1C = ctx.w1C; d->w20 = ctx.w20; d->w24 = ctx.w24; d->w28 = ctx.w28; d->w2C = ctx.w2C;
+        d->f30 = ctx.f30; d->f34 = ctx.f34; d->f38 = ctx.f38; d->f3C = ctx.f3C;
+        d->v40 = ctx.v40;
+        d->v4C = ctx.v4C;
+        d->v58 = ctx.v58;
+        d->f64 = ctx.f64; d->w68 = ctx.w68; d->w6C = ctx.w6C; d->result = ctx.result;
+    }
     object o30;
     o30.m_handle = (void*)SCR_MainActorGet_C(0);
     *(long*)((char*)m_initVars + 0x100) = ((RS2_Enemy_libs*)this)->Enemy_ComputeAttackerQuadrant(o30);

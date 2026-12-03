@@ -664,7 +664,7 @@ void RS2_Enemy_libs::Enemy_GotoState_Cover() {
     Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_110);
 }
 
-// NONMATCHING: 84% local/loop register allocation differs from original
+// NONMATCHING: 92.7% local/loop register allocation differs from original
 long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mainObj = (OBJ*)SCR_MainActorGet_C(0);
@@ -969,7 +969,7 @@ void RS2_Enemy_libs::Enemy_SetTargetInfo() {
 done:;
 }
 
-// NONMATCHING: 92% extra temporaries: frame size 0x110 vs 0x100
+// NONMATCHING: 95.9% extra temporaries: frame size 0x110 vs 0x100
 void RS2_Enemy_libs::Enemy_SetToMoveInfo() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1203,7 +1203,6 @@ void RS2_Enemy_libs::Enemy_SetRotationForStrongGuardBreaker() {
     Enemy_SetRotationToTargetWithSpeed(15.0f);
 }
 
-// NONMATCHING: 81% return-slot copy (NRVO) layout differs
 vector RS2_Enemy_libs::Enemy_GetDamageInstigatorLocation() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(void*, FLD(void*, this, 0x7c), 0x98) != 0) {

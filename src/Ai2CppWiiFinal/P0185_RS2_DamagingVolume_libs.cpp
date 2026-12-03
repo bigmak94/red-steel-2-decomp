@@ -129,14 +129,15 @@ void RS2_DamagingVolume_libs::DV_PlayBreath() {
     }
 }
 
-// NONMATCHING: 99.2% loop counter/offset register assignment differs
+// NONMATCHING: 99.8% li order of the loop counter/offset (r29/r31) differs
 // DV_OnPlayerEnterZone__23RS2_DamagingVolume_libsF6object
 void RS2_DamagingVolume_libs::DV_OnPlayerEnterZone(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
-    for (long i = 0; i < 3; i++) {
-        off = i * 4;
-        char* e = (char*)m_vars + off;
+    char* e;
+    long i = 0;
+    for (; i < 3; i++, off += 4) {
+        e = (char*)m_vars + off;
         if (*(long*)(e + 0x14) == 4) {
             RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
                 (SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0));

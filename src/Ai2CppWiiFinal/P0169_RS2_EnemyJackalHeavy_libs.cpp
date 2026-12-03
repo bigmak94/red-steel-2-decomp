@@ -1245,8 +1245,9 @@ void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForFootStep(float f, long l) {
     }
 }
 
+inline vector PosOfG(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 // Enemy_Sfx_AttackHitGround__25RS2_EnemyJackalHeavy_libsFf
-// NONMATCHING: 99.1% local vector stack slot order differs
+// NONMATCHING: 99.2% operand order of sight.x * 3 and local stack slots differ
 void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_Sfx_AttackHitGround(0.65f);
@@ -1264,9 +1265,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
     c = b;
     if (*(long*)((char*)m_vars + 0x598) != 0) {
         void* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0);
-        vector e;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &e);
-        vector g = c - e;
+        vector g = c - PosOfG(*(OBJ**)((char*)m_vars + 0x598));
         if (MTH_VecNorm_C(&g) < 3.0f) {
             if (*(float*)((char*)m_vars + 0x2C44) <= 0.0f) {
                 ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
@@ -1430,7 +1429,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_HitEnemy(object o, MDF* mdf, long l) {
 }
 
 // Enemy_DestroyBreakableWithHammer__25RS2_EnemyJackalHeavy_libsFf
-// NONMATCHING: 98.0% local vector stack slots shared across branches differ
+// NONMATCHING: 99.0% keys/arr base register allocation and stack slots differ
 void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
     unsigned long* keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
@@ -1441,7 +1440,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
         zp++;
     } while (zp < arr + 16);
     if (*(long*)((char*)m_vars + 0x81C) != 0) {
-        void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
+        void* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x81C), 0x13, 0);
         if (mdf != 0) {
             long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
             if (n > 0) {
@@ -1656,7 +1655,6 @@ inline vector NormedB(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return 
 inline float AngleOfB(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C(&a, &b, (MTH_tt_Vector3*)&c); }
 
 // Enemy_SetMoveSight__25RS2_EnemyJackalHeavy_libsF6vector
-// NONMATCHING: 99.0% fadds operand order (ang + 2pi) differs
 void RS2_EnemyJackalHeavy_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector d = PosOfB(SCR_MainActorGet_C(0)) - PosOfB(m_obj);
@@ -1670,7 +1668,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_SetMoveSight(vector v) {
     if (ang > 3.1415927f) {
         ang = ang - 6.2831855f;
     } else if (ang < -3.1415927f) {
-        ang = ang + 6.2831855f;
+        ang += 6.2831855f;
     }
     Enemy_SetMoveQuadrant(ang);
     Enemy_SightSet(d, 10.0f);

@@ -324,23 +324,22 @@ void RS2_SliceVolumeFake_libs::SVF_Activate() {
     *(long*)m_vars = 1;
 }
 
-// NONMATCHING: 98.7% loop counter/offset register assignment differs (r29/r30 swapped)
+// NONMATCHING: 98.9% loop counter/offset register assignment differs (r29/r30 swapped)
 void RS2_SliceVolumeFake_libs::SVF_ActiveTrigger() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
     long off = 0;
-    for (i = 0; i < 5; i++) {
+    long i = 0;
+    for (; i < 5; i++, off += 0xE0) {
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0xC + off))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0xC + off));
         }
-        off += 0xE0;
     }
+    i = 0;
     off = 0;
-    for (i = 0; i < 5; i++) {
+    for (; i < 5; i++, off += 0xC) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x46C + off))) {
             ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x46C + off));
         }
-        off += 0xC;
     }
     *(long*)((char*)m_initVars + 0x4E4) = 1;
     SVF_GridUnTag();

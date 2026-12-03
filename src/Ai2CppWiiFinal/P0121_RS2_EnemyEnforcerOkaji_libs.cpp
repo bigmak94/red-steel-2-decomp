@@ -969,14 +969,13 @@ END:
 #define VW(off) (*(long*)((char*)m_vars + (off)))
 #define VP(off) (*(void**)((char*)m_vars + (off)))
 #define VF(off) (*(float*)((char*)m_vars + (off)))
-// NONMATCHING: 99% a conditional load of 0x1e14 is emitted as mr from a temp instead of lwz
 void RS2_EnemyEnforcerOkaji_libs::Enemy_InitializeArmour() {
     SCR2CPP_Context ctx(m_scr);
     long v24;
     SKL* mdf = (SKL*)OBJ_MDFGet_C((OBJ*)m_obj, 6, 0);
     v24 = 0;
     if (VW(0x1e14) != 0) {
-        v24 = VW(0x1e14);
+        v24 = *(volatile long*)((char*)m_vars + 0x1e14);
     }
     long r27 = 0x30000;
     VW(0x61c) = 7;

@@ -961,7 +961,6 @@ long RS2_Enemy_libs::Enemy_ComputeAttackerQuadrant(object o) {
 }
 
 // Enemy_ProcessImpactLocation__14RS2_Enemy_libsFv
-// NONMATCHING: 99.7% stack offsets of vector locals differ
 void RS2_Enemy_libs::Enemy_ProcessImpactLocation() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 dst;
@@ -1260,7 +1259,6 @@ void RS2_Enemy_libs::Enemy_Sfx_Reset() {
 }
 
 // Enemy_Sfx_Shadow_UpdatePosAndDir__14RS2_Enemy_libsFv
-// NONMATCHING: 99.5% stack offset of the position vector
 void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdatePosAndDir() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(void*, FLD(void*, this, 0x78), 0x854) != 0) {

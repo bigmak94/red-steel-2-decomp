@@ -336,10 +336,10 @@ void RS2_Elevator_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     for (long k = 0, off = 0; k < 5; k++, off += 0xc) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x48)) != 0) {
-            if (((IVL(0x80) >> k) & 1) != 0 && arg == 0) {
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + off + 0x44), 0);
-            } else {
+            if (((IVL(0x80) >> k) & 1) == 0 || arg != 0) {
                 ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + off + 0x44), 1);
+            } else {
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + off + 0x44), 0);
             }
             if (((IVL(0x80) >> k) & 1) == 0 || arg != 0) {
                 IVL(0x80) |= (1L << k);
@@ -450,7 +450,7 @@ void RS2_Elevator_libs::Elevator_InitCallback_StaticInit() {
 }
 
 // ---- Elevator_FirstInit__17RS2_Elevator_libsFR13ViD_tt_Stock_ ----
-static char str_7488[] =
+static char lbl_1_rodata_7488[] =
     "Elevator : elevator object is not a mover !\0"
     "Elevator : elevator's door object is not a mover neither a simple door !\0\0\0\0"
     "Elevator : floor's door object is not a mover neither a simple door !\0\0\0"
@@ -460,7 +460,7 @@ static char str_7488[] =
 long RS2_Elevator_libs::Elevator_FirstInit(ViD_tt_Stock_& stk) {
     char* str;
     unsigned long* keys = lbl_1_bss_7D0;
-    str = str_7488;
+    str = lbl_1_rodata_7488;
     SCR2CPP_Context ctx(m_scr);
     IVL(0x17a8) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 4), keys[2]);
     Debug_Assert(m_scr, *(object*)&m_obj, IVL(0x17a8), str + 0);

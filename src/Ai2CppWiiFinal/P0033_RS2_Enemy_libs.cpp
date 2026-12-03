@@ -536,7 +536,7 @@ public:
 
 
 // Enemy_SetRotationForImpactLeft__14RS2_Enemy_libsFv
-// NONMATCHING: 99.2% stack slot order of pos/temporary vectors
+// NONMATCHING: 99.3% stack slot order of pos/temporary vectors
 inline vector WImpPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector WImpNormOf(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 inline vector WImpCrossOf(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
@@ -1113,7 +1113,7 @@ void RS2_Enemy_libs::Enemy_DetectTargetToWait() {
 }
 
 // Enemy_DetectTargetToTurnAndWaitAnim__14RS2_Enemy_libsFv
-// NONMATCHING: 99.4% float compare branch sense
+// NONMATCHING: 99.7% float compare branch sense
 long RS2_Enemy_libs::Enemy_DetectTargetToTurnAndWaitAnim() {
     SCR2CPP_Context ctx(m_scr);
     long cur = ACT_CurGet_C((ACT*)FLD_P(m_p78, 0x18));
@@ -1128,10 +1128,12 @@ long RS2_Enemy_libs::Enemy_DetectTargetToTurnAndWaitAnim() {
     }
 virt:
     if (Enemy_DetectTargetToTurn() != 1) {
-        return 0;
+        goto ret0;
     }
 ret1:
     return 1;
+ret0:
+    return 0;
 }
 
 // Enemy_WeaponDrawOut__14RS2_Enemy_libsFv

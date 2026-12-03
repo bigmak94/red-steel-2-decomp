@@ -819,7 +819,7 @@ long RS2_EnemyEnforcerCommander_libs::Enemy_HasOneAnimEntry() {
 
 
 // Enemy_InitiliazeSettings__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 90% stack vector temp and constant register allocation
+// NONMATCHING: 93% this/zero register allocation (target keeps this in r30, zero in r31); 0.0f/0.5f store order
 void RS2_EnemyEnforcerCommander_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyEnforcerTroop_libs::Enemy_InitiliazeSettings();
@@ -865,13 +865,17 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_InitiliazeSettings() {
     WF(m_vars, 0xa50) = 5.0f;
     WF(m_vars, 0xa54) = 50.0f;
     WF(m_vars, 0xa58) = 5.0f;
-    WF(m_vars, 0x224) = 0.0f;
-    WF(m_vars, 0x228) = 0.0f;
-    WF(m_vars, 0x22c) = 0.0f;
+    {
+        char* vb = (char*)m_vars + 0x224;
+        *(float*)vb = 0.0f;
+        *(float*)(vb + 4) = 0.0f;
+        *(float*)(vb + 8) = 0.0f;
+    }
     long off = 0;
-    for (long i = 0; i < 2; i++, off += 4) {
-        if (WI(m_vars, 0x2c24 + off) != 0) {
-            WI(m_vars, 0x2c2c + off) = (long)OBJ_MDFGet_C((OBJ*)WI(m_vars, 0x2c24 + off), 0, 0);
+    long i = 0;
+    for (; i < 2; i++, off += 4) {
+        if (*(long*)((char*)m_vars + off + 0x2c24) != 0) {
+            *(long*)((char*)m_vars + off + 0x2c2c) = (long)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0x2c24), 0, 0);
         }
     }
 }
@@ -944,7 +948,7 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_GotoState_InitDrones() {
 }
 
 // Enemy_GotoState_Death__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 92% register allocation (object temp kept in a saved register)
+// NONMATCHING: 93% EcObj temp kept in a saved register (target stores it via r0 to the stack slot early)
 void RS2_EnemyEnforcerCommander_libs::Enemy_GotoState_Death() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_GotoState_Death();
@@ -991,18 +995,18 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_InitDroneSpawners() {
     long o4 = 0;
     long o20 = 0;
     while (i < 2) {
-        long obj = WI(m_vars, o4 + 0x2c24);
+        long obj = (*(long*)((char*)m_vars + o4 + 0x2c24));
         if (obj != 0) {
             OBJ_HieSetFather_C((OBJ*)obj, (OBJ*)SCR_ObjMe_C());
             MTH_tt_Matrix44 mat;
             OBJ_RotationGetM44_C(m_obj, &mat);
-            OBJ_RotationSetM44_C((OBJ*)WI(m_vars, o4 + 0x2c24), &mat);
+            OBJ_RotationSetM44_C((OBJ*)(*(long*)((char*)m_vars + o4 + 0x2c24)), &mat);
             MTH_tt_Vector3 pos;
             OBJ_PosGet_C(m_obj, &pos);
-            OBJ_PosSet_C((OBJ*)WI(m_vars, o4 + 0x2c24), &pos);
-            OBJ_ControlApplySet_C((OBJ*)WI(m_vars, o4 + 0x2c24), 1);
-            MDF_Reinit_C((MDF*)WI(m_vars, o4 + 0x2c2c));
-            WI(m_vars, o20 + 0x2c3c) = 0;
+            OBJ_PosSet_C((OBJ*)(*(long*)((char*)m_vars + o4 + 0x2c24)), &pos);
+            OBJ_ControlApplySet_C((OBJ*)(*(long*)((char*)m_vars + o4 + 0x2c24)), 1);
+            MDF_Reinit_C((MDF*)(*(long*)((char*)m_vars + o4 + 0x2c2c)));
+            (*(long*)((char*)m_vars + o20 + 0x2c3c)) = 0;
         }
         i++;
         o20 += 0x14;
@@ -1011,31 +1015,31 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_InitDroneSpawners() {
 }
 
 // Enemy_ResetDrones__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 92% vector temp stack order and register allocation
+// NONMATCHING: 97% vector temp stack order and register allocation
 long RS2_EnemyEnforcerCommander_libs::Enemy_ResetDrones() {
     SCR2CPP_Context ctx(m_scr);
     WI(m_vars, 0x2c84) = 0;
-    long o4 = 0;
     long i = 0;
+    long o4 = 0;
     long o20 = 0;
     while (i < 2) {
-        Geea_Spawner_libs* sp = (Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)WI(m_vars, o4 + 0x2c2c));
+        Geea_Spawner_libs* sp = (Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o4 + 0x2c2c)));
         if (sp->Geea_Spawner_GetNbSpawnedElement() > 0) {
-            ZDE* zde = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)WI(m_vars, o4 + 0x2c2c)))->GEEA_Spawner_GetZDE();
+            ZDE* zde = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o4 + 0x2c2c))))->GEEA_Spawner_GetZDE();
             if (zde != 0) {
                 vector mx(1.5f, 1.5f, 3.0f);
                 vector mn(-1.5f, -1.5f, 0.0f);
                 ZDE_SetMinMax_C(zde, &mn, &mx);
             }
-            WI(m_vars, o20 + 0x2c3c) = (long)((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)WI(m_vars, o4 + 0x2c2c)))->Geea_Spawner_GetSpawnedElement(0).m_handle;
-            OBJ* o = OBJ_MDFGet_C((OBJ*)WI(m_vars, o20 + 0x2c3c), 0, 0);
-            WI(m_vars, o20 + 0x2c38) = (long)o;
-            ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)WI(m_vars, o20 + 0x2c38)))->GEEA_Mover_Function_SetSpeed(6.0f);
-            WI(m_vars, o20 + 0x2c34) = 0;
-            WI(m_vars, o20 + 0x2c40) = 0;
-            WI(m_vars, o20 + 0x2c44) = 0;
-            WI(m_vars, o4 + 0x2c6c) = -1;
-            WI(m_vars, o4 + 0x2c74) = -1;
+            (*(long*)((char*)m_vars + o20 + 0x2c3c)) = (long)((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o4 + 0x2c2c))))->Geea_Spawner_GetSpawnedElement(0).m_handle;
+            OBJ* o = OBJ_MDFGet_C((OBJ*)(*(long*)((char*)m_vars + o20 + 0x2c3c)), 0, 0);
+            (*(long*)((char*)m_vars + o20 + 0x2c38)) = (long)o;
+            ((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)(*(long*)((char*)m_vars + o20 + 0x2c38))))->GEEA_Mover_Function_SetSpeed(6.0f);
+            (*(long*)((char*)m_vars + o20 + 0x2c34)) = 0;
+            (*(long*)((char*)m_vars + o20 + 0x2c40)) = 0;
+            (*(long*)((char*)m_vars + o20 + 0x2c44)) = 0;
+            (*(long*)((char*)m_vars + o4 + 0x2c6c)) = -1;
+            (*(long*)((char*)m_vars + o4 + 0x2c74)) = -1;
             WI(m_vars, 0x2c84) = WI(m_vars, 0x2c84) + 1;
         }
         i++;

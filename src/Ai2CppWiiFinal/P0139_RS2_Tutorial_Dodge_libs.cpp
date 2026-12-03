@@ -244,7 +244,7 @@ void* RS2_Tutorial_Dodge_libs::RS2_Tutorial_Dodge_Functions_Init(SCR* scr) { ret
 static inline long& IVAR(void* iv, long off) { return *(long*)((char*)iv + off); }
 static inline RS2_Tutorial_Dummy_libs* DummyAt(void* vars) { return (RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)vars + 0x24)); }
 
-// NONMATCHING: 98.7% register allocation of GetText temporaries and object/this evaluation order in Activate calls
+// NONMATCHING: 98.8% register allocation of GetText temporaries and object/this evaluation order in Activate calls
 void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
@@ -265,8 +265,8 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
             DummyAt(m_vars)->DummyTuto_SetSkipDamage(1);
             if (Tutorial_WaitForTimer(0.2f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* t2 = RS2_Tutorial_GetText(0x953023c4, 2);
                 unsigned short* t3 = RS2_Tutorial_GetText(0x953023c4, 3);
+                unsigned short* t2 = RS2_Tutorial_GetText(0x953023c4, 2);
                 HudAt()->Hud_TutorialText_SplashScreen_Open(3, t3, t2);
                 IVAR(m_initVars, 0x50) = 3;
             }

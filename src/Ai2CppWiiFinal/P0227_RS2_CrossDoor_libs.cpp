@@ -503,6 +503,7 @@ END:
 }
 
 // NONMATCHING: 99.8% stack slot of the signal struct copy
+static char lbl_1_rodata_7660[] = "CB_CrossDoor_Gateway";
 void RS2_CrossDoor_libs::CrossDoor_LoadDLU() {
     SCR2CPP_Context ctx(m_scr);
     long r29;
@@ -518,7 +519,7 @@ void RS2_CrossDoor_libs::CrossDoor_LoadDLU() {
         UNIVL(0x13d58) = 1;
         SCR_tt_Signal_ sig;
         ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(
-            &sig, m_scr, "CB_CrossDoor_Gateway", &RS2_CrossDoor_libs::TRIGGER_CB_CrossDoor_Gateway);
+            &sig, m_scr, lbl_1_rodata_7660, &RS2_CrossDoor_libs::TRIGGER_CB_CrossDoor_Gateway);
         ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject(UNIVP(0x13e88)))
             ->RS2_LoadingManager_LoadGroup(ObjFromHandle(SCR_ObjMe_C()), sig, r29, 1, 0, r28);
         LW(m_vars, 0x1c) = 1;
@@ -647,13 +648,15 @@ long RS2_CrossDoor_libs::TRIGGER_TExec_CrossDoor_Open(void* self, ViD_tt_Stock_&
     return ((RS2_CrossDoor_libs*)self)->TExec_CrossDoor_Open(stk);
 }
 
-// NONMATCHING: 60.1% static base address is computed late (r31 kept per asm not reproduced)
+#pragma push
+#pragma opt_propagation off
 void RS2_CrossDoor_libs::CrossDoor_Base_StaticInit() {
     unsigned long* p = &lbl_1_bss_7E8;
     p[2] = LOA_pt_KeySearchRealAddress(0x4d317880, 0);
     p[1] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
     p[0] = LOA_pt_KeySearchRealAddress(0x113085cd, 0);
 }
+#pragma pop
 
 long RS2_CrossDoor_libs::CrossDoor_Base_Init(SCR*) {
     return 0;

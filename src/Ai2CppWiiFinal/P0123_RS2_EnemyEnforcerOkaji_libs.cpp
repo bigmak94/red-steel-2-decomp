@@ -895,24 +895,24 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_CanIgnoreSuperBlock() {
     return 0;
 }
 
-// NONMATCHING: 99% fmuls operand order (call result must be the first operand)
 float RS2_EnemyEnforcerOkaji_libs::Enemy_GetImpactMixFactor() {
     SCR2CPP_Context ctx(m_scr);
     float f = RS2_Enemy_libs::Enemy_GetImpactMixFactor();
-    return f * 0.5f;
+    float h = 0.5f;
+    return f * h;
 }
 
-// NONMATCHING: 99% branch layout of the compound condition
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ShouldImpactMixAnimOnly() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_initVars, 0xa0) == 2) {
         return 1;
     }
     if (FLD(long, m_vars, 0x618) == 0) {
-        if (FLD(long, m_vars, 0x578) != 0 || FLD(long, m_vars, 0x88c) != 0) {
-            return 1;
-        }
+        if (FLD(long, m_vars, 0x578) != 0) goto ONE;
+        if (FLD(long, m_vars, 0x88c) != 0) goto ONE;
         return 0;
+    ONE:
+        return 1;
     }
     return RS2_Enemy_libs::Enemy_ShouldImpactMixAnimOnly();
 }
@@ -936,7 +936,7 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnSlashNotified() {
     return 1;
 }
 
-// NONMATCHING: 96% register allocation and a few branch layouts differ
+// NONMATCHING: 98% register allocation and a few branch layouts differ
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnTakeDamage(long arg) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_initVars, 0x2e7c) == 0) {
@@ -987,7 +987,10 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnTakeDamage(long arg) {
     long r30 = 0;
     switch (FLD(long, m_initVars, 0xa0)) {
     case 8:
-        return Enemy_CanIgnoreSuperBlock() != 0;
+        if (Enemy_CanIgnoreSuperBlock() != 0) {
+            return 1;
+        }
+        return 0;
     case 2:
     case 0xd:
         if (Enemy_IsParryAvailable() != 0) {

@@ -278,7 +278,7 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Katana() {
     MGM_SetIntProperty_C(0x642616cf, 0x4d, 0, 0x168, 0);
 }
 
-// NONMATCHING: 96.6% remaining diff: stack slots of local vectors and m_initVars register caching
+// NONMATCHING: 96.9% remaining diff: float temp register allocation (fmuls into f0), stack slots of local vectors and m_initVars register caching
 void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (IV->s0b0 == 1 && IV->f7a0 != 0 && IV->a7a4 == 0) {
@@ -317,7 +317,8 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
             if (p5c.x > 0.0f && p74.x < 1.0f - 94.0f / (float)MGM_GetViewportWidth_C() && p74.y > 94.0f / (float)MGM_GetViewportHeight_C() && p74.y < 1.0f) {
                 if (p74.x < 0.4f) {
                     IV->a94 = 1;
-                    f31 = f31 * -1.0f - 1.0f;
+                    f31 = f31 * -1.0f;
+                    f31 = f31 - 1.0f;
                     f30 = 180.0f;
                     f29 = -2.356194496154785f;
                 } else if (p74.x > 0.6f) {
@@ -327,7 +328,8 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
                     f29 = -0.7853981852531433f;
                 } else {
                     if (IV->a94 != 0) {
-                        f31 = f31 * -1.0f - 1.0f;
+                        f31 = f31 * -1.0f;
+                    f31 = f31 - 1.0f;
                         f30 = 180.0f;
                         f29 = -2.356194496154785f;
                     } else {

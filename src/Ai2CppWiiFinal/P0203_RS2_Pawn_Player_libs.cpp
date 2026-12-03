@@ -1710,6 +1710,7 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_HiddenMove(pid);
     if (*(long*)((char*)m_initVars + 0x5a8) == -1) {
         object zero;
+        zero.m_handle = 0;
         object me = ObjMe();
         *(long*)((char*)m_initVars + 0x5a8) = SFX_NATIVE()->SfxManager_Fx_GetId(me, 0x4000d, zero);
         object o54;
@@ -1896,14 +1897,19 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
         break;
     case 7:
         Actor_DamageContextOut_Reset();
-        if (moff == 0) {
+        switch (moff) {
+        case 0:
             *(float*)((char*)m_initVars + 0x5c) = 0.2f;
-        } else if (moff == 1) {
+            break;
+        case 1:
             *(float*)((char*)m_initVars + 0x5c) = 0.0f;
-        } else if (moff == 2) {
+            break;
+        case 2:
             *(float*)((char*)m_initVars + 0x5c) = 0.3f;
-        } else {
+            break;
+        default:
             *(float*)((char*)m_initVars + 0x5c) = 0.0f;
+            break;
         }
         *(long*)((char*)m_initVars + 0x4c) = pid;
         *(long*)((char*)m_initVars + 0x50) = 3;

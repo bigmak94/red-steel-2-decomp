@@ -44,7 +44,7 @@ struct RS2_WiideoMgr_InitVars {
 };
 
 // Statics of the manager (three words, filled by WiideoMgr_Functions_StaticInit).
-static void* s_bss508;
+static void* lbl_1_bss_508;
 static void* s_bss50C;
 static void* s_bss510;
 
@@ -129,7 +129,7 @@ void RS2_WiideoMgr_libs::WiideoMgr_StartWiideo() {
     if (IVARS->f18 != 0) {
         IVARS->f04 = 1;
         ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNI_PTR(0x13e84)))->Hud_RequestFadeOut();
-        SCR_TrackChange_C(0, (SCR_tt_Function_*)s_bss508);
+        SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_508);
     } else {
         WiideoMgr_DoRunWiideo();
     }
@@ -334,13 +334,16 @@ void RS2_WiideoMgr_libs::Init(SCR* scr) {
     m_WiideoMgr_Public_Init_18 = WiideoMgr_Public_Init(scr);
 }
 
-// NONMATCHING: 60.1% statics base is computed late (extra saved reg; stores not via r31)
+// NONMATCHING: 99.6% last two stores pick a different base register/relocation; pragma keeps base computed first
+#pragma push
+#pragma opt_propagation off
 void RS2_WiideoMgr_libs::WiideoMgr_Functions_StaticInit() {
-    void** p = &s_bss508;
+    void** p = &lbl_1_bss_508;
     p[2] = LOA_pt_KeySearchRealAddress(0x4d315092, 0);
     p[1] = LOA_pt_KeySearchRealAddress(0x0b301ef0, 0);
     p[0] = LOA_pt_KeySearchRealAddress(0x07303656, 0);
 }
+#pragma pop
 
 void* RS2_WiideoMgr_libs::WiideoMgr_Functions_Init(SCR* scr) {
     return 0;

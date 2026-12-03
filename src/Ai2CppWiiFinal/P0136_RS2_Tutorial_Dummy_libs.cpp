@@ -229,7 +229,7 @@ public:
 };
 
 
-// NONMATCHING: 99.1% stack frame is 0x20 smaller than the original (vector slots otherwise match)
+// NONMATCHING: 99.3% stack frame is 0x20 smaller than the original (vector slots otherwise match)
 void RS2_Tutorial_Dummy_libs::DummyTuto_Reset() {
     vector vc0;
     vector vb4;
@@ -247,11 +247,13 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Reset() {
     vc0 = -s2;
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_Teleport(stk);
     DummyTuto_ResetState();
-    long i = 0;
-    long j = 0;
-    while (i < 5 && IV(long, 0x118 + j) != 0) {
-        long v = IV(long, 0x118 + j);
-        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), *(object*)&v, (unsigned long)lbl_1_bss_4F8)))->DummyTuto_ResetState();
+    long j;
+    long i;
+    long v;
+    j = 0;
+    i = 0;
+    while (i < 5 && (v = IV(long, 0x118 + j)) != 0) {
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(v), (unsigned long)lbl_1_bss_4F8)))->DummyTuto_ResetState();
         i++;
         j += 4;
     }

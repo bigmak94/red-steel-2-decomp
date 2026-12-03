@@ -236,7 +236,12 @@ long RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_GetObjectLocation
     return -1;
 }
 
-// NONMATCHING: 97% argument temporaries for GetObjectLocation are stored right after each load
+static char lbl_1_rodata_5FE0[] = "LD ERROR : Trigger data error : No object to check (";
+static char lbl_1_rodata_6018[] = ")";
+static char lbl_1_rodata_601C[] = "LD ERROR : Trigger data error : No volume(";
+static char lbl_1_rodata_6048[] = "ERROR : Trigger_Volume_isInsideArea : modifier not found(";
+
+// NONMATCHING: 99.5% argument temporaries for GetObjectLocation: a/b handles swapped between r0 and r5
 long RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_isInsideArea(object a, object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle == 0) {
@@ -266,7 +271,9 @@ long RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_isInsideArea(obje
         return 0;
     }
     if (ZDE_ZdePosOverlap_C((ZDE*)m, &pa)) return 1;
-    *(long*)((char*)m_vars + 4) = Trigger_Volume_Oriented_GetObjectLocation(a, b);
+    long hb = *(volatile long*)&b;
+    long ha = *(volatile long*)&a;
+    *(long*)((char*)m_vars + 4) = Trigger_Volume_Oriented_GetObjectLocation(ObjFromHandle(ha), ObjFromHandle(hb));
     return 0;
 }
 
@@ -369,23 +376,23 @@ void RS2_Trigger_Volume_Oriented_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 98% register allocation of loop locals and debug temporaries
+struct TVRec { long action; SCR_tt_StringID_ id; };
+#define TVREC(i) ((TVRec*)((char*)m_initVars + 0x1298 + (i) * 12))
+
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long j = 0;
-    long off = 0;
-    for (; j < 5; j++, off += 0xc) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x129c + off))) {
-            long bit = (*(long*)((char*)m_initVars + 0x12d4) >> j) & 1;
-            if (bit == 0 || arg != 0) {
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + 0x1298 + off), 1);
+    for (long i = 0; i < 5; i++) {
+        if (SCR_StringIDIsEqual_C(id, TVREC(i)->id)) {
+            if (((*(long*)((char*)m_initVars + 0x12d4) >> i) & 1) == 0 || arg != 0) {
+                SCR_tt_StringID_ idA = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, TVREC(i)->action, 1);
             } else {
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + 0x1298 + off), 0);
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, TVREC(i)->action, 0);
             }
-            bit = (*(long*)((char*)m_initVars + 0x12d4) >> j) & 1;
-            if (bit == 0 || arg != 0) {
-                *(long*)((char*)m_initVars + 0x12d4) |= (1 << j);
-                MSGLIB_DoAction(*(long*)((char*)m_initVars + 0x1298 + off));
+            if (((*(long*)((char*)m_initVars + 0x12d4) >> i) & 1) == 0 || arg != 0) {
+                *(long*)((char*)m_initVars + 0x12d4) |= (1 << i);
+                MSGLIB_DoAction(TVREC(i)->action);
             }
         }
     }

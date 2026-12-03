@@ -699,7 +699,7 @@ public:
     void PawnPlr_Play_ShockwaveLight_Sound();
     void PawnPlr_Play_ShockwaveStrong_Sound();
     long PawnPlr_Play_Shoot();
-    long PawnPlr_Play_StabAttack();
+    void PawnPlr_Play_StabAttack();
     float PawnPlr_Play_StopReloadOneBullet();
     float PawnPlr_Play_Stunned();
     void PawnPlr_Play_SynchroButtonOn();
@@ -893,7 +893,7 @@ public:
     long PawnPlr_UpdateSecto();
     long PawnPlr_UpdateSfx();
     vector PawnPlr_UpdateSnap();
-    long PawnPlr_UpdateStabBlend();
+    void PawnPlr_UpdateStabBlend();
     float PawnPlr_UpdateState();
     vector PawnPlr_UpdateSynchro();
     long PawnPlr_UpdateTargetAccesibility();
@@ -1173,6 +1173,7 @@ public:
     long PC_GetCamera();
     long PC_GetCurrentGroundGmatId();
     float PC_GetPowerAngle();
+    long PC_GetInput();
 };
 
 void RS2_Pawn_Player_libs::PawnPlr_Sound_GuardBreaker() {
@@ -1606,3 +1607,139 @@ void RS2_Pawn_Player_libs::PawnPlr_Stop_PowerGun_Sound() {
 }
 
 // NOT ATTEMPTED (declared only, no body): PawnPlr_Play_StabAttack, PawnPlr_UpdateStabBlend (1560 and 1104 bytes).
+
+class RS2_InputManager_libs {
+public:
+    vector InputManager_GetWiiMotionPlusAnglesXYZ(long);
+};
+// PawnPlr_Play_StabAttack__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 96.2% float register allocation and branch layout
+struct MTH_tt_Curve;
+float MTH_FloatRatioGet_C(float lo, float hi, float v);
+float MTH_FloatLimit_C(float v, float lo, float hi);
+void ACT_CurSet_C(ACT* act, long idx, long v);
+long ACT_MixSetAt_C(ACT* act, long idx, long slot, float v, long a, long b);
+inline float PSA_Lim(float v) { return MTH_FloatLimit_C(v, 0.01f, 1.0f); }
+#define PSA_V(off) (*(long*)(*(char**)((char*)this + 0x80) + (off)))
+void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    vector ang = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)PSA_V(0x48c)))->PC_GetInput()))->InputManager_GetWiiMotionPlusAnglesXYZ(0);
+    float f31;
+    float f30;
+    if (ang.z >= -1.5707964f && ang.z <= 1.5707964f) {
+        PSA_V(0xab0) = 1;
+        float r = MTH_FloatRatioGet_C(-1.5707964f, 1.5707964f, ang.z);
+        float t = 1.0f - r;
+        if (t < 0.1f) {
+            PSA_V(0xab8) = 3;
+            PSA_V(0xabc) = 5;
+            PSA_V(0xac0) = 4;
+            f31 = PSA_Lim(1.0f - ang.z / 1.5707964f);
+            f30 = PSA_Lim(ang.z / -1.5707964f);
+        } else if (t < 0.6f) {
+            PSA_V(0xab8) = 5;
+            PSA_V(0xabc) = 3;
+            PSA_V(0xac0) = 4;
+            f31 = PSA_Lim(ang.z / 1.5707964f);
+            f30 = PSA_Lim(ang.z / -1.5707964f);
+        } else {
+            PSA_V(0xab8) = 4;
+            PSA_V(0xabc) = 5;
+            PSA_V(0xac0) = 3;
+            f31 = PSA_Lim(1.0f - ang.z / -1.5707964f);
+            f30 = PSA_Lim(ang.z / 1.5707964f);
+        }
+    } else if (ang.z >= 0.0f && ang.z <= 3.1415927f) {
+        PSA_V(0xab0) = 0;
+        float r = MTH_FloatRatioGet_C(0.0f, 3.1415927f, ang.z);
+        if (r < 0.1f) {
+            PSA_V(0xab8) = 5;
+            PSA_V(0xabc) = 3;
+            PSA_V(0xac0) = 6;
+            f31 = PSA_Lim(ang.z / 1.5707964f);
+            f30 = PSA_Lim((ang.z - 1.5707964f) / 1.5707964f);
+        } else if (r < 0.6f) {
+            PSA_V(0xab8) = 3;
+            PSA_V(0xabc) = 5;
+            PSA_V(0xac0) = 6;
+            f31 = PSA_Lim(1.0f - ang.z / 1.5707964f);
+            f30 = PSA_Lim((ang.z - 1.5707964f) / 1.5707964f);
+        } else {
+            PSA_V(0xab8) = 6;
+            PSA_V(0xabc) = 3;
+            PSA_V(0xac0) = 5;
+            f31 = PSA_Lim(1.0f - (ang.z - 1.5707964f) / 1.5707964f);
+            f30 = PSA_Lim(1.0f - ang.z / 1.5707964f);
+        }
+    } else if (ang.z <= 0.0f && ang.z >= -3.1415927f) {
+        PSA_V(0xab0) = 2;
+        float r = MTH_FloatRatioGet_C(-3.1415927f, 0.0f, ang.z);
+        float t = 1.0f - r;
+        if (t < 0.1f) {
+            PSA_V(0xab8) = 5;
+            PSA_V(0xabc) = 4;
+            PSA_V(0xac0) = 7;
+            f31 = PSA_Lim(ang.z / -1.5707964f);
+            f30 = PSA_Lim((1.5707964f + ang.z) / -1.5707964f);
+        } else if (t < 0.6f) {
+            PSA_V(0xab8) = 4;
+            PSA_V(0xabc) = 5;
+            PSA_V(0xac0) = 7;
+            f31 = PSA_Lim(1.0f - ang.z / -1.5707964f);
+            f30 = PSA_Lim((1.5707964f + ang.z) / -1.5707964f);
+        } else {
+            PSA_V(0xab8) = 7;
+            PSA_V(0xabc) = 4;
+            PSA_V(0xac0) = 5;
+            f31 = PSA_Lim(1.0f - (1.5707964f + ang.z) / -1.5707964f);
+            f30 = PSA_Lim(1.0f - ang.z / -1.5707964f);
+        }
+    }
+    ACT_CurSet_C((ACT*)*(void**)(*(char**)((char*)this + 0x7c) + 0x18), PSA_V(0xab8), 1);
+    PSA_V(0xaa0) = ACT_MixSetAt_C((ACT*)*(void**)(*(char**)((char*)this + 0x7c) + 0x18), PSA_V(0xabc), 4, f31, 1, 1);
+    PSA_V(0xaa4) = ACT_MixSetAt_C((ACT*)*(void**)(*(char**)((char*)this + 0x7c) + 0x18), PSA_V(0xac0), 4, f30, 2, 1);
+}
+
+// PawnPlr_UpdateStabBlend__20RS2_Pawn_Player_libsFv
+// NONMATCHING: 94.5% float register allocation and divide operand order
+struct MTH_tt_Curve;
+float MTH_FloatCurve_C(MTH_tt_Curve* c, float v);
+float MTH_FloatLimit_C(float v, float lo, float hi);
+float ACT_ItemCurTimeRatioGet_C(ACT* act);
+void ACT_MixValueSet_C(ACT* act, long mix, float v);
+inline float PSB_Lim(float v) { return MTH_FloatLimit_C(v, 0.01f, 1.0f); }
+#define PSB_L(off) (*(long*)(*(char**)((char*)this + 0x80) + (off)))
+void RS2_Pawn_Player_libs::PawnPlr_UpdateStabBlend() {
+    SCR2CPP_Context ctx(m_scr);
+    float f29;
+    float f30;
+    float ratio = ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)(*(char**)((char*)this + 0x7c) + 0x18));
+    float curve = MTH_FloatCurve_C((MTH_tt_Curve*)PSB_L(0xab4), ratio);
+    vector ang = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)PSB_L(0x48c)))->PC_GetInput()))->InputManager_GetWiiMotionPlusAnglesXYZ(0);
+    switch (PSB_L(0xab0)) {
+    case 1:
+        switch (PSB_L(0xab8)) {
+        case 3: f30 = PSB_Lim(1.0f - ang.z / 1.5707964f); f29 = PSB_Lim(ang.z / -1.5707964f); break;
+        case 5: f30 = PSB_Lim(ang.z / 1.5707964f); f29 = PSB_Lim(ang.z / -1.5707964f); break;
+        case 4: f30 = PSB_Lim(1.0f - ang.z / -1.5707964f); f29 = PSB_Lim(ang.z / 1.5707964f); break;
+        }
+        break;
+    case 0:
+        switch (PSB_L(0xab8)) {
+        case 5: f30 = PSB_Lim(ang.z / 1.5707964f); f29 = PSB_Lim((ang.z - 1.5707964f) / 1.5707964f); break;
+        case 3: f30 = PSB_Lim(1.0f - ang.z / 1.5707964f); f29 = PSB_Lim((ang.z - 1.5707964f) / 1.5707964f); break;
+        case 6: f30 = PSB_Lim(1.0f - (ang.z - 1.5707964f) / 1.5707964f); f29 = PSB_Lim(1.0f - ang.z / 1.5707964f); break;
+        }
+        break;
+    case 2:
+        switch (PSB_L(0xab8)) {
+        case 5: f30 = PSB_Lim(ang.z / -1.5707964f); f29 = PSB_Lim((1.5707964f + ang.z) / -1.5707964f); break;
+        case 4: f30 = PSB_Lim(1.0f - ang.z / -1.5707964f); f29 = PSB_Lim((1.5707964f + ang.z) / -1.5707964f); break;
+        case 7: f30 = PSB_Lim(1.0f - (1.5707964f + ang.z) / -1.5707964f); f29 = PSB_Lim(1.0f - ang.z / -1.5707964f); break;
+        }
+        break;
+    }
+    ACT_MixValueSet_C((ACT*)*(void**)(*(char**)((char*)this + 0x7c) + 0x18), 1, f30 * curve);
+    ACT_MixValueSet_C((ACT*)*(void**)(*(char**)((char*)this + 0x7c) + 0x18), 2, f29 * curve);
+}
+

@@ -201,12 +201,12 @@ void RS2_Quest_libs::Quest_UnlockSpecialChallenge() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 92.8% register allocation of loop vars and msg slot differs; pre-upcast null check handled via Message_LIB cast
+// NONMATCHING: 93.0% register allocation of loop vars and zero/msg slots differs (target has an extra mr of the zero)
 void RS2_Quest_libs::Quest_RemoveChallengeMsgID() {
     SCR2CPP_Context ctx(m_scr);
-    int i = 0;
     long off = 0;
-    for (; i < 5; i++) {
+    long i = 0;
+    for (; i < 5; i++, off += 0xc) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0xad0 + off))) {
             *(long*)((char*)m_initVars + 0xad8 + off) = 3;
             S_Message msg = *(S_Message*)((char*)m_initVars + 0xad0 + off);
@@ -214,7 +214,6 @@ void RS2_Quest_libs::Quest_RemoveChallengeMsgID() {
             *(long*)((char*)m_initVars + 0xad4 + off) = 0;
             *(long*)((char*)m_initVars + 0xad0 + off) = 0;
         }
-        off += 0xc;
     }
 }
 
@@ -314,19 +313,19 @@ END:
     ;
 }
 
-// NONMATCHING: 99.2% loop counter/offset register allocation differs (two li/addi pairs swapped)
 long RS2_Quest_libs::Quest_AreAllParentsValidated() {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
+    long off;
     long id;
-    for (int i = 0; i < 5; i++) {
+    int i = 0;
+    off = 0;
+    for (; i < 5; i++, off += 4) {
         id = *(long*)((char*)m_initVars + 0xa60 + off);
         if (id >= 0) {
             if (!((RS2_QuestManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 4)))->QuestManager_IsQuestValidated(id)) {
                 return 0;
             }
         }
-        off += 4;
     }
     return 1;
 }
