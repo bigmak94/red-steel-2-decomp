@@ -87,7 +87,7 @@ public:
     virtual void Vcall41(vector a, vector b);
 };
 
-// NONMATCHING: 95% register allocation of loop/vector locals and stack slot order differ; 8 bytes short
+// NONMATCHING: 96.4% float guard layout (else-part fall-through) and register allocation of loop/vector locals
 long RS2_SwingerShaker_libs::SwingerShaker_Explode(ViD_tt_Stock_& stk) {
     {
     SCR2CPP_Context ctx(m_scr);

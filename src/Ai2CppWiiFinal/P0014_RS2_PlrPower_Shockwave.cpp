@@ -5,10 +5,7 @@ struct DYN;
 struct ZDE;
 struct SCR_tt_Function_;
 
-struct S_DamageContext {
-    char pad[0x74];
-    S_DamageContext(const S_DamageContext& o);
-};
+#include "ai2cpp/damage.h"
 
 extern void* lbl_1_bss_70;
 

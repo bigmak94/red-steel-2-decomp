@@ -53,19 +53,20 @@ public:
     long _GunTrailManager_Loop();
 };
 
-// NONMATCHING: 93.6% register allocation / stack slot order of loop temporaries (see notes)
+// NONMATCHING: 95.7% stack slot order of the sight/pos/v/w vector temporaries
 long RS2_GunTrailManager::_GunTrailManager_Loop() {
     long idle = 1;
     for (long i = 0; i < 12; i++) {
-        if (*(long*)((char*)m_initVars + i * 4 + 0x1b0) & 1) {
+        char* ent = (char*)m_initVars + i * 4;
+        if (*(long*)(ent + 0x1b0) & 1) {
             float dt = TIME_GetDT_C();
-            float f26; { float t = *(float*)((char*)m_initVars + i * 4 + 0x180); t *= 0.5f; f26 = t * dt; }
+            float f26; { float t = *(float*)(ent + 0x180); t *= 0.5f; f26 = t * dt; }
             idle = 0;
-            if (*(long*)((char*)m_initVars + i * 4 + 0x1b0) & 2) {
-                *(float*)((char*)m_initVars + i * 4 + 0x150) -= f26;
+            if (*(long*)(ent + 0x1b0) & 2) {
+                *(float*)(ent + 0x150) -= f26;
             } else {
                 vector a;
-                OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + i * 4), &a);
+                OBJ_PosGet_C(*(OBJ**)ent, &a);
                 vector* p = (vector*)((char*)m_initVars + i * 12 + 0xc0);
                 float d = MTH_VecDistance_C(&a, p);
                 if (f26 > d) {

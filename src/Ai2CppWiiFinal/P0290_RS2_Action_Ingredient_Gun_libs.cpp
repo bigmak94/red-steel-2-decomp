@@ -319,7 +319,6 @@ void RS2_Action_Ingredient_Gun_libs::Action_NotifyNewAction(long idx) {
 }
 
 // Action_bUpdate__30RS2_Action_Ingredient_Gun_libsFv
-// NONMATCHING: 93% the shared fail-exit block is laid out at the end of the function instead of after the f8 check
 long RS2_Action_Ingredient_Gun_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_bUpdate();

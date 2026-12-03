@@ -13,7 +13,7 @@ char* SCR_string2wstring_C(char* s);
 #define UNIV_P(off) (*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
 #define UP(off) ((char*)SCR_go_GetUniverseInit() + (off))
 
-static const char sb_money[0xb8] = {
+static const char lbl_1_rodata_B2C8[0xb8] = {
     91,76,111,97,100,105,110,103,93,32,67,97,110,39,116,32,
     70,105,110,100,32,83,112,97,119,110,101,114,44,32,68,117,
     112,108,105,99,97,116,101,100,32,111,98,106,101,99,116,115,
@@ -84,7 +84,7 @@ long Global_GetEnemyMainType(SCR* scr, object o, long v) {
 char* Global_GetMoneyName(SCR* scr, object o, long money) {
     long buf[12];
     long digits[5];
-    char* r28 = (char*)sb_money;
+    char* r28 = (char*)lbl_1_rodata_B2C8;
     long m = money;
     for (long i = 0; i < 5; i++) {
         digits[i] = MTH_IntModulo_C(m, 1000);
@@ -118,7 +118,7 @@ char* Global_GetMoneyName(SCR* scr, object o, long money) {
 char* Global_GetNumberName(SCR* scr, object o, long money) {
     long buf[12];
     long digits[5];
-    char* r28 = (char*)sb_money;
+    char* r28 = (char*)lbl_1_rodata_B2C8;
     long m = money;
     for (long i = 0; i < 5; i++) {
         digits[i] = MTH_IntModulo_C(m, 1000);

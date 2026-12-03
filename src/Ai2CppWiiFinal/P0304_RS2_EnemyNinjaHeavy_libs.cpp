@@ -1627,19 +1627,18 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveInAttack() {
 }
 
 // Enemy_SetRotationForStrongGuardBreaker__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 99.3% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_SetRotationForStrongGuardBreaker() {
     SCR2CPP_Context ctx(m_scr);
     if (VRL(0x880) == 5) {
         if (VRL(0x88c) == 1) {
             float t = ACT_ItemCurTimeRatioGet_C((ACT*)VRL(0x18));
-            if (!(t <= IVF(0x2f00))) {
+            if (t <= IVF(0x2f00)) {
                 Enemy_SetRotationToTargetWithSpeed(15.0f);
             }
         }
         if (VRL(0x88c) == 2) {
             float t = ACT_ItemCurTimeRatioGet_C((ACT*)VRL(0x18));
-            if (!(t <= IVF(0x2f14))) {
+            if (t <= IVF(0x2f14)) {
                 Enemy_SetRotationToTargetWithSpeed(15.0f);
             }
         }
@@ -1879,7 +1878,6 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldWaitBeforeNextSlash() {
 }
 
 // Enemy_ShouldMoveBackBeforeNextSlash__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 99.0% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     SCR2CPP_Context ctx(m_scr);
     if (VRF(0x5c0) > 5.0f) {
@@ -1895,25 +1893,24 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     OBJ_SightGet_C(m_obj, &sight);
     vector v14(-sight.x, -sight.y, -sight.z);
     vector v38(v14.x * 8.0f, v14.y * 8.0f, v14.z * 8.0f);
-    if (RAY_CastWorld_C(&v44, &v38, 0) == 0) {
-        return 1;
+    if (RAY_CastWorld_C(&v44, &v38, 0) != 0) {
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 // Enemy_UpdateMoveDuringSlash__24RS2_EnemyNinjaHeavy_libsFf
 // NONMATCHING: 86.8% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateMoveDuringSlash(float unused) {
     SCR2CPP_Context ctx(m_scr);
-    ACT* act = (ACT*)VRL(0x18);
-    ACT_CurGet_C(act);
-    float dur = ACT_CurDurationGet_C(act);
-    float ratio = ACT_ItemCurTimeRatioGet_C(act);
+    ACT_CurGet_C((ACT*)VRL(0x18));
+    float dur = ACT_CurDurationGet_C((ACT*)VRL(0x18));
+    float ratio = ACT_ItemCurTimeRatioGet_C((ACT*)VRL(0x18));
     float f30 = (1.0f - ratio) * dur;
     if (f30 > 0.0f) {
         float dt = TIME_GetDT_C();
         vector mb;
-        ACT_MBMoveGet_C(act, &mb);
+        ACT_MBMoveGet_C((ACT*)VRL(0x18), &mb);
         vector g;
         MTH_VecLocalToGlobal_C(m_obj, &mb, &g);
         vector nv(g.x / dt, g.y / dt, g.z / dt);
@@ -1967,7 +1964,6 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateRafale() {
 }
 
 // Enemy_IsRafaleDone__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 90.4% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_IsRafaleDone() {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)(IVL(0x2e24) - 3) <= 3) {
@@ -2044,7 +2040,6 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldImpactMixAnimOnly() {
 }
 
 // Enemy_IsParryGunSucceed__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 97.5% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_IsParryGunSucceed() {
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
@@ -2245,7 +2240,6 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
 }
 
 // Enemy_NotifyDodge__24RS2_EnemyNinjaHeavy_libsFl
-// NONMATCHING: 95.0% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_NotifyDodge(long arg) {
     SCR2CPP_Context ctx(m_scr);
     if (VRF(0x8) <= 0.0f) return;
@@ -2375,7 +2369,6 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_Reset() {
 }
 
 // Enemy_InitiliazeSettings__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 99.6% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeSettings();

@@ -895,7 +895,7 @@ long GEEA_Mover_libs::GEEA_Mover_IsColinear(vector a, vector b) {
     MTH_VecCrossProduct_C(&a, &b, &c);
     return MTH_VecNullEpsilon_C(&c);
 }
-// NONMATCHING: 92% handle load order in the two enemy loops, frame size
+// NONMATCHING: 96% loop 2 has no self-handle check; loop 1 re-reads handle into a second register
 object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidate(vector origin, vector dir, float maxSqDist, float bestAngle, float minSqDist) {
     SCR2CPP_Context ctx(m_scr);
     object best;
@@ -921,20 +921,18 @@ object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidate(vector origin, vector dir
     n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
     for (long i = 0; i < n; i++) {
         void* h2 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i).m_handle;
-        if (h2 != (void*)SCR_ObjMe_C()) {
-            vector t;
-            OBJ_PosGet_C((OBJ*)h2, &t);
-            vector pos;
-            pos = t;
-            vector d;
-            d = pos - origin;
-            if (!(MTH_VecSqrNorm_C(&d) > maxSqDist)) {
-                if (!(MTH_VecSqrNorm_C(&d) < minSqDist)) {
-                    float ang = MTH_VecAbsAngle_C(&dir, &d);
-                    if (!(ang > bestAngle)) {
-                        bestAngle = ang;
-                        best.m_handle = h2;
-                    }
+        vector t;
+        OBJ_PosGet_C((OBJ*)h2, &t);
+        vector pos;
+        pos = t;
+        vector d;
+        d = pos - origin;
+        if (!(MTH_VecSqrNorm_C(&d) > maxSqDist)) {
+            if (!(MTH_VecSqrNorm_C(&d) < minSqDist)) {
+                float ang = MTH_VecAbsAngle_C(&dir, &d);
+                if (!(ang > bestAngle)) {
+                    bestAngle = ang;
+                    best.m_handle = h2;
                 }
             }
         }

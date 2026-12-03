@@ -737,13 +737,12 @@ void GEEA_Mover_libs::GEEA_Mover_UpdateKatanaZde(vector v) {
 }
 
 
-// NONMATCHING: 99.9% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_UpdateCollisionZde(vector v) {
     SCR2CPP_Context ctx(m_scr);
     ZDE* z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, *(long*)((char*)m_initVars + 0x1a0));
     if (z != 0) {
-        vector d = GEEA_Mover_GetParamPositionAtFloor(v) - v;
         vector l;
+        vector d = GEEA_Mover_GetParamPositionAtFloor(v) - v;
         MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&l);
         ZDE_LocalPosSet_C(z, (MTH_tt_Vector3*)&l);
     }

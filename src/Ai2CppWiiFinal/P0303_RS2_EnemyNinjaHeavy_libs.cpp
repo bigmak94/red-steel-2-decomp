@@ -1385,15 +1385,15 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimImpact() {
     }
 }
 #define GAM_SWITCH() switch (*(long*)((char*)m_vars + 0x16dc)) { case 1: r = 0x10; break; case 2: r = 0x12; break; case 3: r = 0x13; break; case 4: r = 0xf; break; }
-long // NONMATCHING: 93.5% register allocation
+long
 RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimMove() {
     long r;
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_GetAnim() == 0x17) {
-        if (!Enemy_IsAnimFinished()) {
-            r = 0x17;
-        } else {
+        if (Enemy_IsAnimFinished()) {
             GAM_SWITCH()
+        } else {
+            r = 0x17;
         }
     } else {
         GAM_SWITCH()
@@ -1412,15 +1412,19 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtectBroken() {
     }
     return 0x157;
 }
-long // NONMATCHING: 90.5% random branch layout
+long // NONMATCHING: 91.5% random branch layout
 RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimImpactFromType(long t) {
     SCR2CPP_Context ctx(m_scr);
+    long rv;
     ((RS2_Pawn_Player_libs*)::SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController();
     if (*(long*)((char*)m_initVars + 0xB1D0)) {
-        if (*(long*)((char*)m_initVars + 0x2e7c) >= MTH_IntRand_C(3, 5)) {
-            return 0x55;
-        }
-        return MTH_IntRand_C(0, 3) + 0x51;
+        if (*(long*)((char*)m_initVars + 0x2e7c) >= MTH_IntRand_C(3, 5)) goto IMRND;
+        rv = 0x55;
+        goto IMEND;
+IMRND:
+        rv = MTH_IntRand_C(0, 3) + 0x51;
+IMEND:
+        return rv;
     }
     switch (t) {
     case 0x1d: return 0x42;
@@ -1451,28 +1455,34 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtectEnter() {
     if (*(long*)((char*)m_initVars + 0xa0) == 0xb) r = 5;
     return r;
 }
-long // NONMATCHING: 91.9% switch layout
+long
 RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtect() {
     SCR2CPP_Context ctx(m_scr);
     long r;
-    if (*(long*)((char*)m_initVars + 0xa0) == 2) {
-        switch (MTH_IntRand_C(0, 4)) {
-        case 0: r = 0x78; break;
-        case 1: r = 0x79; break;
-        case 2: r = 0x7a; break;
-        default: r = 0x7b; break;
-        }
-    } else if (*(long*)((char*)m_initVars + 0xa0) == 0xb) {
-        r = 6;
-    } else {
-        switch (*(long*)((char*)m_initVars + 0xac)) {
-        case 1: r = 0x58; break;
-        case 2: r = 0x59; break;
-        case 4: r = 0x5b; break;
-        case 8: r = 0x5a; break;
-        default: r = 0x58; break;
-        }
+    long t = *(long*)((char*)m_initVars + 0xa0);
+    if (t == 2) goto GA;
+    if (t == 0xb) goto GB;
+    goto GC;
+GA:
+    switch (MTH_IntRand_C(0, 4)) {
+    case 0: r = 0x78; break;
+    case 1: r = 0x79; break;
+    case 2: r = 0x7a; break;
+    default: r = 0x7b; break;
     }
+    goto GEND;
+GB:
+    r = 6;
+    goto GEND;
+GC:
+    switch (*(long*)((char*)m_initVars + 0xac)) {
+    case 1: r = 0x58; break;
+    case 2: r = 0x59; break;
+    case 4: r = 0x5b; break;
+    case 8: r = 0x5a; break;
+    default: r = 0x58; break;
+    }
+GEND:
     return r;
 }
 extern void* lbl_1_bss_AA4;
@@ -1493,27 +1503,35 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsStateAllowReflexParry() {
     long r = Enemy_IsStateAllowParry();
     return r;
 }
-long // NONMATCHING: 85.6% vector temporaries
+long // NONMATCHING: 88.7% goto layout, vector temporaries
 RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimDodge(long dir) {
     SCR2CPP_Context ctx(m_scr);
     long r;
     Enemy_GetAnim();
-    if (dir == 4) {
+    if (dir == 4) goto GD4;
+    if (dir == 5) goto GD5;
+    r = 0x19;
+    goto GDEND;
+GD4:
+    {
         vector h; OBJ_HorizonGet_C(m_obj, &h);
         vector n(-h.x, -h.y, -h.z);
         vector v(n.x * 3.0f, n.y * 3.0f, n.z * 3.0f);
-        r = Enemy_CanDodgeDir(v, 0) ? 0x19 : 0x1a;
-    } else if (dir == 5) {
+        if (Enemy_CanDodgeDir(v, 0)) r = 0x19; else r = 0x1a;
+    }
+    goto GDEND;
+GD5:
+    {
         vector h; OBJ_HorizonGet_C(m_obj, &h);
         vector v(h.x * 3.0f, h.y * 3.0f, h.z * 3.0f);
-        r = Enemy_CanDodgeDir(v, 0) ? 0x1a : 0x19;
-    } else {
-        r = 0x19;
+        if (Enemy_CanDodgeDir(v, 0)) r = 0x1a; else r = 0x19;
     }
+GDEND:
     return r;
 }
-vector // NONMATCHING: 91.5% vector temporaries and rand order
+vector // NONMATCHING: 99.0% stack slot order of vector temporaries
 RS2_EnemyNinjaHeavy_libs::Enemy_GetDeflectPosition() {
+    SCR2CPP_Context ctx(m_scr);
     vector ret;
     vector me; OBJ_PosGet_C(m_obj, &me);
     vector tgt; OBJ_PosGet_C(SCR_MainActorGet_C(0), &tgt);

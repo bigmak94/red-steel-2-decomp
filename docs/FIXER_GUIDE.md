@@ -83,3 +83,14 @@ Additions (from the first fixer batches):
 - Fixer batch 40 (+2 OK): drop a cached `char* vv = (char*)m_vars;` and write `(char*)m_vars + off` inline when
   the base register differs. A dummy-vtable class only reproduces `lwz r12,0(rX)`; for a vptr at +4
   (`lwz r12,4(r3)`) try a wrapper `struct W { long pad; VDummy d; };` and call `((W*)p)->d.fN()` (untested).
+- Batches 58/62/63: check literal VALUES (`lis 0x1a; subi 1` = 0x19FFFF, not 0x19). Negated flag
+  `return !p` with p = (x != 0) -> `return 1 - p;` (subfic). `(unsigned long)` casts give `cmplw`. Locals
+  assigned only in switch cases: declare uninitialised. MSGLIB_ParseMessage: use the P0343 reference shape.
+- Batch 61: constants with a wrong high half (`0x1005d` where the asm has `lis 0x1000` -> `0x1000005d`) are real
+  bugs; compare every `lis`/`addi` constant pair against the source literal. Rename string blobs to the
+  original `lbl_1_rodata_XXXX` (helped in several files, hurt once - always measure). Batch 55: signed `x / 4`
+  -> `srawi`+`addze`; merged fail-return blocks via one `goto FAIL` label.
+- Batches 56/57 (+8 OK): by-value struct argument built with the out-of-line copy ctor ->
+  `f(S_X(*(S_X*)(...)))` inline (a named local adds a copy). Ternary returns compile to branches in the
+  target: write if/else. Check a missing `SCR2CPP_Context ctx(m_scr);` (whole function off by its push/pop).
+  Re-read a handle from m_vars at each use when the original reloads it.

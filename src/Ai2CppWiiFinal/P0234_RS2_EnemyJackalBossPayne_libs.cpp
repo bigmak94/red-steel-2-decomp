@@ -1,16 +1,6 @@
 #include "ai2cpp/interfaces.h"
 struct SCR_tt_Trigger_ { char raw[0xE0]; };   // 0xE0-byte record (defined locally)
-struct S_DamageContext {                       // 0x74 bytes (layout from docs/DISCOVERIES.md)
-    long w[12];
-    float f[4];
-    vector v0;
-    vector v1;
-    vector v2;
-    float g;
-    long h0;
-    long h1;
-    long result;
-};
+#include "ai2cpp/damage.h"
 struct MDF;
 struct Root;
 struct SCR_tt_Function_;

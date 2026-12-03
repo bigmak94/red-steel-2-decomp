@@ -754,15 +754,15 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_IsPointerOnMe() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     vector pd = GEEA_Mover_Functions_GetPointerDirection();
+    vector d;
     vector pp = GEEA_Mover_Functions_GetPlayerPosition();
     vector rp = GEEA_Mover_Functions_GetCurrentRealPosition();
-    vector d;
     d.x = rp.x - pp.x;
     d.y = rp.y - pp.y;
     d.z = rp.z - pp.z;
+    vector p;
     vector n;
     MTH_VecNormalize_C(&d, &n);
-    vector p;
     MTH_VecNormalize_C(&pd, &p);
     float dot = MTH_VecDotProduct_C(&p, &n);
     long __r = dot > 0.98f;
@@ -894,7 +894,7 @@ float GEEA_Mover_libs::GEEA_Mover_GetNearestNPCSq() {
         zero = 0.0f;
         for (long i = 0; i < n; i++) {
             if (arr[i].m_handle == lbl_1_bss_D5C) continue;
-            OBJ* m = OBJ_GetModifier(m_scr, ObjFromHandle(arr[i].m_handle), ObjFromHandle(m_obj), lbl_1_bss_D58);
+            OBJ* m = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle(arr[i].m_handle), lbl_1_bss_D58);
             if (m == 0) continue;
             if (best > zero) {
                 vector p;
@@ -1012,10 +1012,10 @@ long GEEA_Mover_libs::GEEA_Mover_IsInSin(vector v, float f, long b) {
     float dot = MTH_VecDotProduct_C(&d, &dir);
     if (dot >= f) {
         SCR2CPP_PopContext(ctx);
-        return 0;
+        return 1;
     }
     SCR2CPP_PopContext(ctx);
-    return 1;
+    return 0;
 }
 
 // NONMATCHING: 91.8% by-value vector argument copy register order differs

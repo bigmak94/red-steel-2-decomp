@@ -139,16 +139,7 @@ public:
     float FightSpawnPoint_GetEntryTime();
 };
 
-struct S_DamageContext {
-    object m_00;
-    long m_04, m_08, m_0c, m_10, m_14, m_18, m_1c, m_20, m_24, m_28, m_2c;
-    float m_30, m_34, m_38, m_3c;
-    vector m_40;
-    vector m_4c;
-    vector m_58;
-    float m_64;
-    long m_68, m_6c, m_70;
-};
+#include "ai2cpp/damage.h"
 
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
 public:
@@ -1470,9 +1461,9 @@ L_CDD0:
     Enemy_GotoState_Wait();
     {
         S_DamageContext c;
-        c.m_00.m_handle = (void*)SCR_ObjMe_C();
-        c.m_08 = 7;
-        c.m_38 = 1e10f;
+        c.o0.m_handle = (void*)SCR_ObjMe_C();
+        c.w08 = 7;
+        c.f38 = 1e10f;
         Actor_TakeDamage(c);
     }
     goto L_CF30;

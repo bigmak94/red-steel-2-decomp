@@ -1120,7 +1120,7 @@ void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* a);
 void CAM_View2Dto3D_C(long a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 extern void* lbl_1_bss_738;
-struct S_DamageContext { char pad[0x74]; S_DamageContext(const S_DamageContext& o); };
+#include "ai2cpp/damage.h"
 extern unsigned long lbl_1_bss_720;
 extern unsigned long lbl_1_bss_71C;
 OBJ* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);

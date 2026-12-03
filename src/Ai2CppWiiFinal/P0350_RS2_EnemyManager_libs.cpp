@@ -1474,7 +1474,7 @@ long RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerWanted(object o) {
 void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerImpossible(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x978) != 0) {
-        if (*(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
+        if (o.m_handle == *(void**)((char*)m_initVars + 0x97c)) {
             if (*(float*)((char*)m_initVars + 0x980) <= 0.0f) {
                 *(void**)((char*)m_initVars + 0x97c) = 0;
                 *(long*)((char*)m_initVars + 0x978) = 0;
@@ -1592,9 +1592,10 @@ long RS2_EnemyManager_libs::EnemyManager_NPCCanAttack() {
         return 1;
     }
     if (!EnemyManager_IsDroneCurrentFighter()) {
-        if (EnemyManager_DroneIsPrioritaryFight() == 0) {
-            return 1;
+        if (EnemyManager_DroneIsPrioritaryFight() != 0) {
+            return 0;
         }
+        return 1;
     }
     return 0;
 }

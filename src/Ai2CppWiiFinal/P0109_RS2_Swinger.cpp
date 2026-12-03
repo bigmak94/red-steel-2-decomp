@@ -66,7 +66,7 @@ public:
 struct SCR_tt_Function_;
 struct MDF;
 struct ViD_tt_Stock_;
-struct S_DamageContext { char raw[0x74]; };
+#include "ai2cpp/damage.h"
 
 class RS2_Swinger_libs : public RS2_Actor {
 public:

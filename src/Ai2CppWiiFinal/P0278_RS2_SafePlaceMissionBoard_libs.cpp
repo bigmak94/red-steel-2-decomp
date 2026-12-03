@@ -561,7 +561,6 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetCurrentRollOverSlo
     return r;
 }
 
-// NONMATCHING: 99.1% one register choice in the slot lookup
 long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetMissionID_AT_Slot(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (b - 1 < 0) {
@@ -628,7 +627,6 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetSoundBank() {
     return r;
 }
 
-// NONMATCHING: 99.4% loop variable register allocation
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetDefaultSnapColumn() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars + 0x370) = 7;

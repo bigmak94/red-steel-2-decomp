@@ -489,11 +489,10 @@ void RS2_PickUp_libs::PickUp_CheckDist() {
     }
 }
 
-// NONMATCHING: 99.4% fmuls operand order and one branch sense
 void RS2_PickUp_libs::PickUp_UpdateBling() {
     SCR2CPP_Context ctx(m_scr);
     if (PickUp_isCoin() != 0) {
-        if (!(RS2_FLD(float, m_initVars, 0x17c) <= TIME_Get_C())) {
+        if (RS2_FLD(float, m_initVars, 0x17c) <= TIME_Get_C()) {
             if (((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9C4, 0, 0)))->PickUpManager_IsBlingBlingAvailable() != 0) {
                 long id;
                 if (RS2_FLD(long, m_vars, 0) == 100) {
@@ -509,7 +508,8 @@ void RS2_PickUp_libs::PickUp_UpdateBling() {
                 if (dist > 40.0f) {
                     dist = 40.0f;
                 }
-                float s = 0.125f * dist;
+                float s = dist;
+                s *= 0.125f;
                 if (s < 1.0f) {
                     s = 1.0f;
                 }
@@ -603,13 +603,13 @@ void RS2_PickUp_libs::PickUp_MoveToPlayer() {
     }
 }
 
-// NONMATCHING: 96.1% float operand order and branch layout
+// NONMATCHING: 96.9% float operand order and branch layout
 void RS2_PickUp_libs::PickUp_DropManager() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Vector3 p;
     OBJ_PosGet_C(m_obj, &p);
     float z = PickUp_GetZFloor();
-    if (p.z < z + 0.1f) {
+    if (!(p.z >= z + 0.1f)) {
         PickUp_Drop(0);
     } else if (RS2_FLD(float, m_initVars, 0x120) < -0.1f) {
         if (RS2_FLD(long, m_initVars, 0x174) == 0) {

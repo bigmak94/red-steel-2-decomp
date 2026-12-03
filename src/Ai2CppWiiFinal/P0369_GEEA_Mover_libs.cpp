@@ -656,10 +656,10 @@ public:
     static long TRIGGER_GEEA_Mover_OnDestroy(void*, ViD_tt_Stock_&);
 };
 
-// NONMATCHING: 91% stack layout and temporaries differ (instruction count off by 7)
+// NONMATCHING: 92% cached m_initVars base and temporaries differ
 void GEEA_Mover_libs::GEEA_Mover_AddInertie() {
     SCR2CPP_Context ctx(m_scr);
-    if (GIV(long, 0x4c0) != 0) goto END;
+    if (GIV(long, 0x4c0) != 0) return;
     if (GIV(long, 0x4bc) != 0) {
         vector pcur = GEEA_Mover_Functions_GetCurrentPosition();
         vector d = pcur - GIV(vector, 0xa18);
@@ -722,8 +722,6 @@ void GEEA_Mover_libs::GEEA_Mover_AddInertie() {
             GEEA_Mover_Functions_SetCurrentPosition(v20);
         }
     }
-END:
-    ;
 }
 
 // NONMATCHING: 94% stack-slot order of argument temporaries
@@ -865,9 +863,10 @@ END:
 // NONMATCHING: 95% lfs/object-handle scheduling differs (p3/p4 loaded and 0.0f constant placed differently)
 void GEEA_Mover_libs::GEEA_Mover_SlashHit(vector p1, vector p2, object p3, object p4) {
     SCR2CPP_Context ctx(m_scr);
+    long tmp = (long)p3.m_handle;
     GIV(long, 0xb08) = 1;
     GIV(long, 0xb0c) = SCR_ObjMe_C();
-    GIV(long, 0xb10) = (long)p3.m_handle;
+    GIV(long, 0xb10) = tmp;
     GIV(long, 0xb14) = (long)p4.m_handle;
     GIV(float, 0xb18) = GIV(float, 0x7e4);
     GIV(float, 0xb1c) = 0.0f;
@@ -913,7 +912,7 @@ void GEEA_Mover_libs::GEEA_Mover_ShootRayCast(vector p1, vector p2, sHitInfo& ou
     }
 }
 
-// NONMATCHING: 77% stack layout and vector copy temporaries of the AddTrail args differ
+// NONMATCHING: 99% local slot order of the temp copy vs g/dir
 void GEEA_Mover_libs::GEEA_Mover_TrailLaunch(vector p1, vector p2) {
     SCR2CPP_Context ctx(m_scr);
     vector pos = GEEA_Mover_Functions_GetCurrentRealPosition();
@@ -928,8 +927,8 @@ void GEEA_Mover_libs::GEEA_Mover_TrailLaunch(vector p1, vector p2) {
     } else {
         dir = d / len;
     }
-    RS2_GunTrailManager_libs* mgr = (RS2_GunTrailManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13eac));
-    mgr->GunTrailManager_AddTrail(pos, p1, 360.0f);
+    vector t = pos;
+    ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(t, p1, 360.0f);
 }
 
 // NONMATCHING: 98% three instructions short in the speed selection branch
@@ -1100,7 +1099,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_AddLife() {
     }
 }
 
-// NONMATCHING: 94% matrix temporary stack layout differs
+// NONMATCHING: 99% vector temp v68 stack slot differs
 void GEEA_Mover_libs::GEEA_Mover_Functions_CrazyThings() {
     SCR2CPP_Context ctx(m_scr);
     if (GIV(long, 0x244) != 0) {
@@ -1155,8 +1154,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_CrazyThings() {
     MTH_M44EulerAnglesGet_C(&m190, &v44);
     MTH_tt_Matrix44 m90;
     MTH_M44FromEulerAngles_C(&v44, &m90);
-    MTH_tt_Matrix44 cp = m90;
-    GEEA_Mover_Functions_SetCurrentRealRotation(cp);
+    GEEA_Mover_Functions_SetCurrentRealRotation(m90);
     }
 END:
     ;
@@ -1193,7 +1191,6 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_IA_Action_StaticInit() {
 
 long GEEA_Mover_libs::GEEA_Mover_Functions_IA_Action_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 99.8% stack slot of the clamp argument temporaries differs
 void GEEA_Mover_libs::Geea_Mover_GotoWaypoint() {
     SCR2CPP_Context ctx(m_scr);
     if (GIV(long, 0x5e8) >= 0) {
@@ -1214,8 +1211,7 @@ void GEEA_Mover_libs::Geea_Mover_GotoWaypoint() {
                 if (spd < 0.0f) spd = *(float*)((char*)m_vars + 0x18);
                 spd *= TIME_GetDT_C();
                 if (len < spd) GIV(long, 0x5ec) = GIV(long, 0x5ec) + 1;
-                vector np = GEEA_Mover_Functions_ClampVector(pos, wpPos, spd);
-                GEEA_Mover_Functions_SetCurrentPosition(np);
+                GEEA_Mover_Functions_SetCurrentPosition(GEEA_Mover_Functions_ClampVector(pos, wpPos, spd));
                 GIV(vector, 0x4b0) = wpPos;
                 GEEA_Mover_Functions_SetCurrentDirectionWithBlendAndCheckDir(d);
             } else {

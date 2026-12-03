@@ -119,18 +119,20 @@ long RS2_Dialog_libs::Dialog_IsDisplayingInGameSubtitles() {
     return rv;
 }
 
-// NONMATCHING: 93% wide-string literal loaded into r5/r6 instead of the original's r4/r6 order
+// NONMATCHING: 93.3% argument evaluation order (original loads the literal base into r4 first)
+static unsigned short lbl_1_rodata_9B40[] = { 0x20, 0 };
+
 void RS2_Dialog_libs::Dialog_HideCinematicMessage() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
-    unsigned short* w = (unsigned short*)L" ";
+    unsigned short* w = lbl_1_rodata_9B40;
     MGM_SetWStringProperty_C(0xa96c10a0, 0x15, 0, w, 0);
     SCR2CPP_PopContext(ctx);
 }
 
-// NONMATCHING: 94% same wide-string literal register/order difference as Dialog_HideCinematicMessage
+// NONMATCHING: 94.6% same argument evaluation order as Dialog_HideCinematicMessage
 void RS2_Dialog_libs::Dialog_HideCinematicDisplay() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
-    MGM_SetWStringProperty_C(0xa96c10a0, 0x15, 0, (unsigned short*)L" ", 0);
+    MGM_SetWStringProperty_C(0xa96c10a0, 0x15, 0, lbl_1_rodata_9B40, 0);
     IVL(0x6c) = 0;
     SCR2CPP_PopContext(ctx);
 }

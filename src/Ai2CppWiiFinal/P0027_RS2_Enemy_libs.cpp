@@ -43,10 +43,7 @@ public:
 };
 struct DYN;
 void DYN_GravitySet_C(DYN* d, MTH_tt_Vector3* v);
-struct S_DamageContext {
-    char pad[0x74];
-    S_DamageContext(const S_DamageContext& o);
-};
+#include "ai2cpp/damage.h"
 class NativeDamage_ : public virtual SCR2CPP_Root {
 public:
     virtual void s0();

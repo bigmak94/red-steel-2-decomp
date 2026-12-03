@@ -463,13 +463,15 @@ void RS2_EnemyManager_libs::EnemyManager_OrderFighterAttackingToDelayAttack(long
 // NONMATCHING: 99.1% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_WantOnlyOneFighterAttakingBack() {
     SCR2CPP_Context ctx(m_scr);
+    long i = 0;
+    void* m;
     long first = 0;
-    for (long i = 0; i < 6; i++) {
+    for (; i < 6; i++) {
         void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
         if (h == 0) {
             continue;
         }
-        void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
         if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_AcceptOrderFromEnemyManager() == 0) {
             continue;
         }
@@ -780,8 +782,10 @@ void RS2_EnemyManager_libs::EnemyManager_MoveNPC(object o, long mode) {
 // NONMATCHING: 99.1% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_ProcessNPCDemand() {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0; i < 6; i++) {
-        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+    void* h;
+    long i = 0;
+    for (; i < 6; i++) {
+        h = *(void**)((char*)m_initVars + i * 4 + 0x338);
         if (h == 0) {
             continue;
         }
@@ -910,8 +914,10 @@ void RS2_EnemyManager_libs::EnemyManager_CheckTicketAvailability() {
 // NONMATCHING: 99.1% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_CheckEnemyInFrontOfPlayer() {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0; i < 6; i++) {
-        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+    void* h;
+    long i = 0;
+    for (; i < 6; i++) {
+        h = *(void**)((char*)m_initVars + i * 4 + 0x338);
         if (h == 0) {
             continue;
         }
@@ -949,11 +955,12 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateStrategy_Default() {
         *(long*)((char*)m_initVars + 0x7f4) = 0;
         return;
     }
-    if (*(float*)((char*)m_initVars + 0x7f0) > 0.0f) {
+    char* iv2 = (char*)m_initVars;
+    if (*(float*)(iv2 + 0x7f0) > 0.0f) {
         float now2 = TIME_Get_C();
-        float sum2 = *(float*)((char*)m_initVars + 0x824) + *(float*)((char*)m_initVars + 0x7ec);
+        float sum2 = *(float*)(iv2 + 0x824) + *(float*)(iv2 + 0x7ec);
         if (sum2 < now2) {
-            *(long*)((char*)m_initVars + 0x7f4) = 1;
+            *(long*)(iv2 + 0x7f4) = 1;
             EnemyManager_OrderFighterToAttack(0);
         }
     }

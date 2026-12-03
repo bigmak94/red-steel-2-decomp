@@ -6,13 +6,7 @@
 struct ACT;
 struct MDF;
 struct S_FightEvent;
-struct S_DamageContext {
-    long w0, w4, w8, wC, w10, w14, w18, w1C, w20, w24, w28, w2C;
-    float f30, f34, f38, f3C;
-    long w40, w44, w48, w4c, w50, w54, w58, w5c, w60;
-    float f64;
-    long w68, w6c, w70;
-};
+#include "ai2cpp/damage.h"
 
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 long SCR_ObjMe_C();

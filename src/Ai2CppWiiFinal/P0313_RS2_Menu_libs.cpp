@@ -192,11 +192,11 @@ long RS2_Menu_libs::Menu_CurrentMagmaContext() {
 }
 
 // Menu_PushMagmaContext__13RS2_Menu_libsFl
-// NONMATCHING: 98.8% count/base pointer register swap (base kept in r5 in original, r4 here)
 void RS2_Menu_libs::Menu_PushMagmaContext(long v) {
     SCR2CPP_Context ctx(m_scr);
+    long c;
     long* iv = (long*)m_initVars;
-    long c = iv[0x44 / 4];
+    c = iv[0x44 / 4];
     if (c < 4) {
         if (c == -1 || iv[0x48 / 4 + c] != v) {
             iv[0x4c / 4 + c] = v;

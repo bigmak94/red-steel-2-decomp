@@ -456,7 +456,7 @@ static char str_7488[] =
     "Elevator : floor's door object is not a mover neither a simple door !\0\0\0"
     "Elevator : switch object is not an actionnable !";
 
-// NONMATCHING: 95.5% loop strength reduction (k<<2 kept as induction var) and extra saved register
+// NONMATCHING: 97.1% string-literal arg order and one 8-byte-short loop (break/rotated loop layout)
 long RS2_Elevator_libs::Elevator_FirstInit(ViD_tt_Stock_& stk) {
     char* str;
     unsigned long* keys = lbl_1_bss_7D0;

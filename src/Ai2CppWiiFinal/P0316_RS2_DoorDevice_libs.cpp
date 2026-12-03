@@ -366,7 +366,6 @@ long RS2_DoorDevice_libs::DoorDevice_DoesStartLoadingBeforeHacking() {
 }
 
 // SetButtonState__19RS2_DoorDevice_libsFl
-// NONMATCHING: 96% register holding the object handles differs
 void RS2_DoorDevice_libs::DoorDevice_SetButtonState(long on) {
     SCR2CPP_Context ctx(m_scr);
     DBG_Assert_C(DDIL(0x374) != 0 || DDIL(0x378) != 0, "Error : DoorDevice_SetButtonState can be called only on a Tech Door!!");
@@ -846,7 +845,7 @@ long RS2_DoorDevice_libs::DoorDevice_IsPlayerLookingAtMe() {
 }
 
 // CheckPlayerPresence__19RS2_DoorDevice_libsFv
-// NONMATCHING: 95% return path layout (shared epilogue) differs
+// NONMATCHING: 98.1% register choice (lwz r0 vs r3) and one branch
 void RS2_DoorDevice_libs::DoorDevice_CheckPlayerPresence() {
     SCR2CPP_Context ctx(m_scr);
     DDVL(0x4c) = DDVL(0x50);
@@ -1045,16 +1044,16 @@ void RS2_DoorDevice_libs::MSGLIB_RegisterMe() {
 }
 
 // MSGLIB_FlagMessageNotFound__19RS2_DoorDevice_libsF16SCR_tt_StringID_
-// NONMATCHING: 95% one instruction short: bit-mask register allocation differs
+// NONMATCHING: 95% loop register allocation (i/off/one) and and-not form differ
 void RS2_DoorDevice_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
-    long one = 1;
-    long i = 0;
     long off = 0;
+    long i = 0;
+    long one = 1;
     for (; i < 8; i++, off += 0xc) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x380 + off))) {
             long bit = one << (i + 8);
-            DDIL(0x3dc) &= ~bit;
+            DDIL(0x3dc) = DDIL(0x3dc) & ~bit;
         }
     }
 }

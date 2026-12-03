@@ -238,7 +238,7 @@ long RS2_PickUpManager_libs::PickUpManager_PickUpSound(long a, object o) {
     return res;
 }
 
-// NONMATCHING: 98.6% vector temp copy ordering
+// NONMATCHING: 98.8% vector temp copy ordering
 long RS2_PickUpManager_libs::PickUpManager_SpawnPickUp(object a, object b, long c, float f, object d) {
     SCR2CPP_Context ctx(m_scr);
     OBJ* ob = OBJ_MDFGet_C((OBJ*)b.m_handle, 0, 0);

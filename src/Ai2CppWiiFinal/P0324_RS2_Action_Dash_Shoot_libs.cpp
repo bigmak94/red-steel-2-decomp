@@ -101,15 +101,12 @@ void RS2_Action_Dash_Shoot_libs::Action_Init() {
     *(long*)((char*)m_vars + 0x34) = 0x1c;
     *(long*)((char*)m_vars + 0x28) = 2;
 }
-// NONMATCHING: 94% bUpdate: compiler lays out return-0 blocks and the t==-1/t==9 compares differently than the original
 long RS2_Action_Dash_Shoot_libs::Action_bUpdate() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_bUpdate();
     if (*(long*)((char*)m_vars + 0xec) != 0) {
-        if (*(long*)((char*)m_vars + 0x10) != -1) {
-            if (*(long*)((char*)m_vars + 0x10) != 9) return 0;
-        }
-        if (*(float*)((char*)m_vars + 0x18) > 1.0f) return 0;
+        long t = *(long*)((char*)m_vars + 0x10);
+        if ((t != -1 && t != 9) || *(float*)((char*)m_vars + 0x18) > 1.0f) return 0;
     } else {
         long t = *(long*)((char*)m_vars + 0x10);
         if (t != -1 && t != 9 && *(float*)((char*)m_vars + 0x18) > *(float*)m_vars) return 0;
@@ -135,16 +132,19 @@ void RS2_Action_Dash_Shoot_libs::Action_Reinit() {
     RS2_Action_Template_libs::Action_Reinit();
     *(long*)((char*)m_vars + 0xec) = 0;
 }
-// NONMATCHING: 90% NotifyNewAction: original duplicates the action==9 / action==6 compares; layout differs
 void RS2_Action_Dash_Shoot_libs::Action_NotifyNewAction(long action) {
     SCR2CPP_Context ctx(m_scr);
     if (action != -1 && *(long*)((char*)m_vars + 0x1c + action * 4) != -1 &&
         *(float*)((char*)m_vars + 0x18) > *(float*)((char*)m_vars + 0x4)) {
-        if (action == 9 && *(long*)((char*)m_vars + 0x10) != -1) goto END;
+        if (action == 9) {
+            if (*(long*)((char*)m_vars + 0x10) == -1) goto CHK6;
+        }
+        if (action == 9) goto END;
+CHK6:
         if (action == 6) {
             if (*(long*)((char*)m_vars + 0x10) == 9) goto STORE;
-            goto END;
         }
+        if (action == 6) goto END;
 STORE:
         *(long*)((char*)m_vars + 0x10) = action;
     }

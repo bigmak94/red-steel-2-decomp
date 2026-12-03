@@ -134,20 +134,20 @@ long RS2_Action_CounterAttack_libs::Action_GetNextState() {
     return 0;
 }
 
-// NONMATCHING: 94.8% branch layout of the VAR(0x10) == -1 / idx == 1 test differs (tried 8 forms)
 void RS2_Action_CounterAttack_libs::Action_NotifyNewAction(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (idx != -1) {
         if (*(long*)((char*)m_vars + 0x1c + idx * 4) != -1) {
             if (*(float*)((char*)m_vars + 0x18) >= *(float*)((char*)m_vars + 0x4)) {
-                if (idx == 1 && ((long*)m_vars)[4] == -1) {
-                    ((long*)m_vars)[4] = idx;
-                } else if (idx != 1) {
-                    ((long*)m_vars)[4] = idx;
-                }
+                if (idx == 1 && ((long*)m_vars)[4] == -1) goto STW;
+                if (idx == 1) goto END;
+            STW:
+                ((long*)m_vars)[4] = idx;
             }
         }
     }
+END:
+    ;
 }
 
 #pragma dont_inline on

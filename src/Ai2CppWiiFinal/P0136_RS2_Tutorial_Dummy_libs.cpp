@@ -37,7 +37,7 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 class RS2_TutorialManager_libs { public: void RS2_TutorialManager_TrainingDummyUnRegister(); void RS2_TutorialManager_NotifyWrongHit(); };
 class RS2_Hud_libs { public: void Hud_StrongSlash_Hint(long, long); };
 class RS2_SfxManager_libs { public: void SfxManager_Fx_SetId_Free(object o, long id); long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m); };
-struct S_DamageContext { S_DamageContext(const S_DamageContext& o); char pad[0x74]; };
+#include "ai2cpp/damage.h"
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();

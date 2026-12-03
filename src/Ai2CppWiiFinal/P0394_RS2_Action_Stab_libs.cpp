@@ -118,7 +118,6 @@ void RS2_Action_Stab_libs::Action_Init() {
     *(long*)((char*)m_vars + 0xec) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xe8)))->PC_GetCamera();
 }
 
-// NONMATCHING: 99.5% float-constant relocations in the CamFPS_RequestShake branches differ (values equal)
 // Action_OnEnter__20RS2_Action_Stab_libsFv
 void RS2_Action_Stab_libs::Action_OnEnter() {
     SCR2CPP_Context ctx(m_scr);
@@ -132,9 +131,9 @@ void RS2_Action_Stab_libs::Action_OnEnter() {
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xe4)))->PawnPlr_StabStart();
     vector v = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xe8)))->PC_GetInput()))->InputManager_GetWiiMotionPlusAnglesXYZ(0);
     if (v.z > 0.0f) {
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xec)))->CamFPS_RequestShake(0x12, 1.0f, 0.0f);
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xec)))->CamFPS_RequestShake(0x12, 0.5f, 0.0f);
     } else {
-        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xec)))->CamFPS_RequestShake(0x13, 1.0f, 0.0f);
+        ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0xec)))->CamFPS_RequestShake(0x13, 0.5f, 0.0f);
     }
 }
 

@@ -1114,9 +1114,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFearOfPlayerWhenExplode() {
     if (*(long*)((char*)m_initVars + 0x24c) != 0) {
         *(long*)((char*)m_initVars + 0x248) = 1;
     }
-    vector v8 = GEEA_Mover_Functions_GetCurrentPosition();
-    vector v14 = v8 + v38;
-    GEEA_Mover_Functions_SetCurrentPosition(v14);
+    GEEA_Mover_Functions_SetCurrentPosition(GEEA_Mover_Functions_GetCurrentPosition() + v38);
     if (*(long*)((char*)m_initVars + 0x24c) != 0) {
         *(long*)((char*)m_initVars + 0x248) = old;
     }
@@ -1135,9 +1133,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateZDECheck() {
     if (*(long*)((char*)m_initVars + 0x24c) != 0) {
         *(long*)((char*)m_initVars + 0x248) = 1;
     }
-    vector v8 = GEEA_Mover_Functions_GetCurrentPosition();
-    vector v14 = v8 + v5c;
-    GEEA_Mover_Functions_SetCurrentPosition(v14);
+    GEEA_Mover_Functions_SetCurrentPosition(GEEA_Mover_Functions_GetCurrentPosition() + v5c);
     if (*(long*)((char*)m_initVars + 0x24c) != 0) {
         *(long*)((char*)m_initVars + 0x248) = old;
     }

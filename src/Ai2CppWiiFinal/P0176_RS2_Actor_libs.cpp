@@ -67,18 +67,7 @@ public:
     long Actor_Triggers_Init(SCR* scr);
 };
 
-struct S_DamageContext {
-    object o0;                                         // 0x00 (zeroed by the default ctor)
-    long w1, w2, w3, w4, w5, w6, w7, w8, w9, wA, wB;   // 0x04-0x2F
-    float f0, f1, f2, f3;   // 0x30-0x3F
-    vector v1;       // 0x40
-    vector v2;       // 0x4C
-    vector v3;       // 0x58
-    float fl;        // 0x64
-    long w68;        // 0x68
-    long w6C;        // 0x6C
-    long result;     // 0x70
-};
+#include "ai2cpp/damage.h"
 
 class RS2_Targetting_Manager_libs {
 public:
@@ -148,12 +137,12 @@ long RS2_Actor_libs::TExec_GiveDamage(ViD_tt_Stock_& stk) {
     S_DamageContext dmg;
     ((Damage_LIB*)this)->Actor_DamageContext_Reset(dmg);
     dmg.o0.m_handle = *(void**)((char*)&stk + 0x28);
-    dmg.w2 = *(long*)((char*)&stk + 0x0);
-    dmg.w3 = *(long*)((char*)&stk + 0x4);
-    dmg.f2 = *(float*)((char*)&stk + 0x14);
-    dmg.fl = *(float*)((char*)&stk + 0x18);
-    dmg.v1 = *(vector*)((char*)&stk + 0x50);
-    dmg.v2 = *(vector*)((char*)&stk + 0x5c);
+    dmg.w08 = *(long*)((char*)&stk + 0x0);
+    dmg.w0C = *(long*)((char*)&stk + 0x4);
+    dmg.f38 = *(float*)((char*)&stk + 0x14);
+    dmg.f64 = *(float*)((char*)&stk + 0x18);
+    dmg.v40 = *(vector*)((char*)&stk + 0x50);
+    dmg.v4C = *(vector*)((char*)&stk + 0x5c);
     Actor_TakeDamage(dmg);
     return 0;
 }

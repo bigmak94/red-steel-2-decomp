@@ -11,17 +11,7 @@ struct MDF;
 struct ACT;
 struct SNK;
 
-struct S_DamageContext {
-    long f00; long f04; long f08; long f0C; long f10; long f14;
-    long f18; long f1C; long f20; long f24; long f28; long f2C;
-    float f30; float f34; float f38; float f3C;
-    vector v40;
-    vector v4C;
-    vector v58;
-    float f64;
-    long f68; long f6C;
-    long result;   // 0x70
-};
+#include "ai2cpp/damage.h"
 
 #define OBJV(off) (*(object*)((char*)m_initVars + (off)))
 void OBJ_ControlRenderSet_C(OBJ* o, long v);

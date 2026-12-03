@@ -233,9 +233,9 @@ vector RS2_SfxManager_libs::SfxManager_GetFxPosition(long id) {
 
 // NONMATCHING: 91.9% stack slot order of out-params
 long RS2_SfxManager_libs::SfxManager_Fx_FindSpecificId(object a, long b, object c, long d) {
+    long x;
     SCR2CPP_Context ctx(m_scr);
     long y;
-    long x;
     SfxManager_UpdateIdArea(a, b, c, d, x, &y);
     return y;
 }
@@ -248,7 +248,7 @@ void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetAutoStopLoop(object o, long id,
     SfxManager_IdSetLoop(id, f);
 }
 
-static const char sbDbg[] =
+static const char lbl_1_rodata_BD30[] =
     "SfxManager failed to proceed Group object : \000\000\000\000 Called by"
     " : \000\000\000 --> Group Not Found\000\000\000\000SfxManager failed t"
     "o proceed Group with iMainType [\000]-[\000] Called by : \000\000 --> "
@@ -258,9 +258,8 @@ static const char sbDbg[] =
     "ner can set instance\000\000\000\000 --> Instance is free (no owner)\0"
     "00\000\000\000\000\000\000\000 --> Id Invalid\000 --> Invalid Set Acti"
     "vit";
-// NONMATCHING: 99.7% debug blob base register
 void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetActivity(object o, long id, long mode) {
-    const char* sb = sbDbg;
+    const char* sb = lbl_1_rodata_BD30;
     SCR2CPP_Context ctx(m_scr);
     if (!SfxManager_CheckIdAndOwner(o, id)) {
         return;
@@ -397,7 +396,9 @@ long RS2_SfxManager_libs::SfxManager_Fx_Launch(object a, long b, object c, long 
 // NONMATCHING: 94.5% register allocation
 void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtFather(object a, long b, object c, object e) {
     SCR2CPP_Context ctx(m_scr);
-    long id = SfxManager_IdGet(a, b, c, -1, 1);
+    object a0 = a;
+    object c0 = c;
+    long id = SfxManager_IdGet(a0, b, c0, -1, 1);
     if (id != -1) {
         SfxManager_IdSetFather(id, e);
         SfxManager_IdSetLoop(id, 1.0f);
@@ -547,8 +548,9 @@ void RS2_SfxManager_libs::SfxManager_SlowMotion_SetParams(long mode, float a, fl
     *(float*)((char*)m_initVars + 0x9b84) = d;
     *(MTH_tt_Curve**)((char*)m_initVars + 0x9b90) = cur;
     *(float*)((char*)m_initVars + 0x9b88) = 0.0f;
+    object mo = *(object*)&m_obj;
     float ftmp = TIME_GetFactor_C();
-    SlowMotion_SetFactor(m_scr, *(object*)&m_obj, ftmp);
+    SlowMotion_SetFactor(m_scr, mo, ftmp);
     if (MTH_FloatNullEpsilon_C(c) != 0) {
         TIME_SetFactor_C(a);
         *(float*)((char*)m_initVars + 0x9b70) = a;
@@ -745,35 +747,33 @@ long RS2_SfxManager_libs::SfxManager_Fx_Wpn_GetMuzzle(long t) {
     }
 }
 
-// NONMATCHING: 94.0% jump-table block layout
 long RS2_SfxManager_libs::SfxManager_Fx_Wpn_GetSlashType(long t) {
     SCR2CPP_Context ctx(m_scr);
     switch ((unsigned long)t) {
-    case 0: { long rv = 0x70000; return rv; }
     case 1: { long rv = 0x70001; return rv; }
-    case 2: { long rv = 0x70002; return rv; }
-    case 3: { long rv = 0x70003; return rv; }
     case 4: { long rv = 0x70004; return rv; }
-    case 5: { long rv = 0x70005; return rv; }
     case 6: { long rv = 0x70006; return rv; }
+    case 2: { long rv = 0x70002; return rv; }
     case 7: { long rv = 0x70007; return rv; }
+    case 5: { long rv = 0x70005; return rv; }
+    case 3: { long rv = 0x70003; return rv; }
     case 8: { long rv = 0x70008; return rv; }
     case 9: { long rv = 0x70009; return rv; }
+    case 0:
     default: { long rv = 0x70000; return rv; }
     }
 }
 
-// NONMATCHING: 99.7% constant-table scheduling
 long RS2_SfxManager_libs::SfxManager_Fx_Wpn_GetImpType(long t) {
     SCR2CPP_Context ctx(m_scr);
     switch ((unsigned long)t) {
     case 1: return 0x10001;
-    case 2: return 0x10002;
-    case 3: return 0x10003;
     case 4: return 0x10004;
-    case 5: return 0x10005;
     case 6: return 0x10006;
+    case 2: return 0x10002;
     case 7: return 0x10007;
+    case 5: return 0x10005;
+    case 3: return 0x10003;
     case 8: return 0x10008;
     case 9: return 0x10009;
     case 10: return 0x50011;
@@ -793,17 +793,16 @@ long RS2_SfxManager_libs::SfxManager_Fx_GetImpactSfxType(long a, long b) {
     return r;
 }
 
-// NONMATCHING: 95.5% jump-table block layout
 long RS2_SfxManager_libs::SfxManager_Fx_Wpn_GetDecType(long t) {
     SCR2CPP_Context ctx(m_scr);
     switch ((unsigned long)t) {
-    case 0:
-    case 2:
-        return 0x60000;
     case 1:
         return 0x60001;
     case 4:
         return 0x60004;
+    case 0:
+    case 2:
+        return 0x60000;
     case 3:
     case 6:
         return 0x60003;

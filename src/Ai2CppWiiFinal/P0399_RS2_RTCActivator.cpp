@@ -179,7 +179,7 @@ S1:
     }
     SCR_SetMetaLabel(0);
 L2F8:
-    if (IV_F(0x2dc) >= 0.0f) {
+    if (!(IV_F(0x2dc) >= 0.0f)) {
         goto L374;
     }
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)IV_P(0x24)))->SfxManager_AFX_FadeRequest(0, IV_F(0x2dc));

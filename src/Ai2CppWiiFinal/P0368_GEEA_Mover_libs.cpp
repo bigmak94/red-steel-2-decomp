@@ -880,7 +880,7 @@ void GEEA_Mover_libs::GEEA_Mover_SetDamageExplosionPower(MDF* mdf, float power, 
 // NONMATCHING: 99.1% first float compare emits beq instead of bne (cror form)
 void GEEA_Mover_libs::GEEA_Mover_MoveEndFire() {
     SCR2CPP_Context ctx(m_scr);
-    if (!(IVF(0x8d4) >= 0.0f)) {
+    if (IVF(0x8d4) >= 0.0f) {
         if (IVF(0x8bc) < 0.0f && IVF(0x8c0) < 0.0f) {
             if (IVF(0x8d0) < 0.0f) {
                 DBG_TraceString_C(m_scr, 0, "Warning, there wasn't animation for Attack (check m_fTimeOnFire)");

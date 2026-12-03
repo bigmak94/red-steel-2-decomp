@@ -874,6 +874,8 @@ long RS2_Menu_libs::RS2_Menu_Player_GetMissionID(long l) {
     return -1;
 }
 
+static char lbl_1_rodata_AA18[] = "/";
+static char lbl_1_rodata_AA1C[] = " ";
 // NONMATCHING: 99.9% register choice for the w[3] temporary in the QuestManager-slot branches
 long RS2_Menu_libs::RS2_Menu_Player_MagmaCallBack(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
@@ -884,7 +886,8 @@ long RS2_Menu_libs::RS2_Menu_Player_MagmaCallBack(ViD_tt_Stock_& stk) {
             long nt = QMGR->QuestManager_IsNewTier();
             long to = QMGR->QuestManager_GetTierOffset();
             long ct = QMGR->QuestManager_GetCurrentTier();
-            long want = ct + to + 1;
+            long want;
+            want = ct + to + 1;
             if (w[3] == want && nt != 0) {
                 QMGR->QuestManager_ValidNewUnlockTier();
                 w[0] = 1;
@@ -988,9 +991,9 @@ long RS2_Menu_libs::RS2_Menu_Player_MagmaCallBack(ViD_tt_Stock_& stk) {
         }
         else if (w[2] == 0x5039c310) {
             if (QMGR->QuestManager_IsCurObjectiveCount() != 0) {
-                w[0] = SCR_wstring2int_C(SCR_string2wstring_C((char*)"/"));
+                w[0] = SCR_wstring2int_C(SCR_string2wstring_C(lbl_1_rodata_AA18));
             } else {
-                w[0] = SCR_wstring2int_C(SCR_string2wstring_C((char*)" "));
+                w[0] = SCR_wstring2int_C(SCR_string2wstring_C(lbl_1_rodata_AA1C));
             }
         }
         else if (w[2] == 0x5cdf51e3) {
@@ -1004,9 +1007,9 @@ long RS2_Menu_libs::RS2_Menu_Player_MagmaCallBack(ViD_tt_Stock_& stk) {
         }
         else if (w[2] == 0x19c68c79) {
             if (QMGR->QuestManager_IsQuestUpdateCount(IV_L(0xcc)) != 0) {
-                w[0] = SCR_wstring2int_C(SCR_string2wstring_C((char*)"/"));
+                w[0] = SCR_wstring2int_C(SCR_string2wstring_C(lbl_1_rodata_AA18));
             } else {
-                w[0] = SCR_wstring2int_C(SCR_string2wstring_C((char*)" "));
+                w[0] = SCR_wstring2int_C(SCR_string2wstring_C(lbl_1_rodata_AA1C));
             }
         }
         else if (w[2] == 0x9a402085) {

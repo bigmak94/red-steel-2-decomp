@@ -322,9 +322,9 @@ void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Raw Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
-    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { long hi = off + 0x10000; long ix = hi - 0x173C; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
+    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { long ix = off + 0x88C4; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
     UNIV_L(0xE8C0) = 0;
-    for (long off = 0, k = 0; k < UNIV_L(0xE984); k++, off += 4) { long ix = off + 0x9988; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
+    for (long k = 0, off = 0; k < UNIV_L(0xE984); k++, off += 4) { long ix = off + 0x9988; *(long*)((char*)SCR_go_GetUniverseInit() + ix) = 0; }
     UNIV_L(0xE984) = 0;
     UNIV_L(0x10) = 0;
     for (long k = 0, off = 0; k < 7; k++, off += 4) UNIV_L(0x14 + off) = 0;
@@ -446,12 +446,12 @@ void Universe_StopVideo(SCR* scr, object o) {
     ViD_SetWiiIconsProhibited_C(UNIV_L(0x13CE4));
 }
 
-// NONMATCHING: 95.4% default case / switch layout differs
+// NONMATCHING: 97.3% object copy scheduled before the scr move differs
 void Universe_ChapterLaunch(SCR* scr, object o, long chapter) {
     object c1 = o;
     Universe_BackupCheckPointInfos(scr, c1, 0);
-    long r26 = 0;
-    long r31 = 0;
+    long r26;
+    long r31;
     switch (chapter) {
     case 1: r26 = 0x2D30299F; r31 = -1; break;
     case 2: r26 = 0x5A3026A1; r31 = -1; break;
@@ -514,12 +514,11 @@ long TTest_True(SCR* scr, object o, ViD_tt_Stock_& stk) { return 1; }
 
 long TTest_False(SCR* scr, object o, ViD_tt_Stock_& stk) { return 0; }
 
-// NONMATCHING: 91.5% flag test and saved-register set differ
 long TTest_MainActor(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long flag = STK(0x10);
     long m = SCR_MainActorGet_C(0);
-    long eq = (STK(0x28) == m);
-    if (flag) return !eq;
+    long eq = (m == STK(0x28));
+    if (flag) return 1 - eq;
     return eq;
 }
 
@@ -530,27 +529,24 @@ long TTest_ObjectActive(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 90.6% flag test and saved-register set differ
 long TTest_KeyPressed(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long flag = STK(0x10);
     long p = IO_KeyboardKeyPressed_C(STK(0)) != 0;
-    if (flag) return !p;
+    if (flag) return 1 - p;
     return p;
 }
 
-// NONMATCHING: 91.1% flag test and saved-register set differ
 long TTest_JoyButtonPressed(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long flag = STK(0x10);
     long p = IO_JoystickButtonPressed_C(0, STK(0)) != 0;
-    if (flag) return !p;
+    if (flag) return 1 - p;
     return p;
 }
 
-// NONMATCHING: 91.1% flag test and saved-register set differ
 long TTest_JoyButtonJustPressed(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long flag = STK(0x10);
     long p = IO_JoystickButtonJustPressed_C(0, STK(0)) != 0;
-    if (flag) return !p;
+    if (flag) return 1 - p;
     return p;
 }
 
@@ -575,20 +571,22 @@ long TrigTest_PivotInBV(SCR* scr, object a, object b, object c, long f) {
     return r;
 }
 
-// NONMATCHING: 85.9% object temporaries stack layout differs
+// NONMATCHING: 88.8% object temporaries stack layout differs
 long TTest_PivotInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {
     if (STK(0x2c) == 0) {
         STK(0x2c) = SCR_ObjMe_C();
     }
-    return TrigTest_PivotInBV(scr, o, ObjFromHandle(STK(0x28)), ObjFromHandle(STK(0x2c)), STK(0));
+    object oa = ObjFromHandle(STK(0x28));
+    object oc = ObjFromHandle(STK(0x2c));
+    return TrigTest_PivotInBV(scr, o, oa, oc, STK(0));
 }
 
-// NONMATCHING: 91.1% early-return structure differs
+// NONMATCHING: 92.7% early-return structure and handle loads differ
 long TTest_ActorPlayedPivotInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {
     if (STK(0x2c) == 0) {
         STK(0x2c) = SCR_ObjMe_C();
     }
-    if (STK(0x28) == SCR_MainActorGet_C(0)) {
+    if ((unsigned long)STK(0x28) == (unsigned long)SCR_MainActorGet_C(0)) {
         return STK(0) == 0 ? 0 : 1;
     }
     return TrigTest_PivotInBV(scr, o, ObjFromHandle(STK(0x28)), ObjFromHandle(STK(0x2c)), STK(0));
@@ -648,7 +646,7 @@ long TrigTest_PivotInCamembert(SCR* scr, object a, object b, object c, float f1,
     return r;
 }
 
-// NONMATCHING: 86.6% third saved register (live across call) not reproduced
+// NONMATCHING: 90.0% 0/1 result materialised via cntlzw/branch layout differs
 long TTest_OBJ_CustomBits(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long obj = STK(0x28);
     if (obj == 0) {
@@ -657,8 +655,9 @@ long TTest_OBJ_CustomBits(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long mask = STK(0);
     long bits = OBJ_CustomBitsGet_C((OBJ*)obj);
     if ((bits & mask) != 0) {
-        if (STK(0x10) == 0) return 1;
-        return 0;
+        long z = 0;
+        if (STK(0x10) == 0) z = 1;
+        return z;
     }
     return STK(0x10) != 0;
 }

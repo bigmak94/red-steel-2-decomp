@@ -281,7 +281,7 @@ public:
 
 static void* lbl_1_bss_C3C;
 static void* lbl_1_bss_C38;
-static const char s_blob[] = "Breakable_OnApply\0\0\0Breakable_OnEngineDestroy\0\0\0\tLD WARNING: Explosive Breakable without ZDE !!! Explosion Disabled";
+static const char lbl_1_rodata_BA18[] = "Breakable_OnApply\0\0\0Breakable_OnEngineDestroy\0\0\0\tLD WARNING: Explosive Breakable without ZDE !!! Explosion Disabled";
 
 class RS2_Breakable : public RS2_Breakable_libs {
 public:
@@ -310,9 +310,9 @@ public:
     long _Breakable_Loop();
 };
 
-// NONMATCHING: 99.4% first name argument is `mr r5, r31` in ours vs `addi r5, r31, 0` in the original; other variants tried did not change it
+// NONMATCHING: 99.5% first name argument is `mr r5, r31` in ours vs `addi r5, r31, 0` in the original (base+0, &lbl[0], (void*)&lbl tried: no change); float constants differ only by @F_ symbol names
 long RS2_Breakable::_Breakable_Init() {
-    const char* base = s_blob;
+    const char* base = lbl_1_rodata_BA18;
     SCR_tt_Signal_ sig1;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig1, m_scr, (char*)base, &RS2_Breakable_libs::TRIGGER_Breakable_OnApply);
     SCR_CBAdd_C(m_scr, 0x14FFFF, &sig1);

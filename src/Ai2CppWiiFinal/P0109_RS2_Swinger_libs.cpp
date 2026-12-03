@@ -11,8 +11,8 @@ struct SCR_tt_Function_;
 struct SNK;
 struct MDF;
 struct ViD_tt_Stock_;
-struct S_DamageContext { char raw[0x74]; };
-#define CTXV(off) (*(vector*)&ctx.raw[off])
+#include "ai2cpp/damage.h"
+#define CTXV(off) (*(vector*)((char*)&ctx + (off)))
 
 extern SCR_tt_Function_* lbl_1_bss_3C0;
 

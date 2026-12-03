@@ -75,7 +75,7 @@ public:
 };
 
 // PickUp_IsPlayerNear__21RS2_PickUp_Quest_libsFv
-// NONMATCHING: 93.5% neg/andc bool conversion of the ZDE result must happen after the context pop
+// NONMATCHING: 96.6% bool conversion of the ZDE result (neg/andc idiom) differs
 bool RS2_PickUp_Quest_libs::PickUp_IsPlayerNear() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* actor = SCR_MainActorGet_C(0);
@@ -84,7 +84,8 @@ bool RS2_PickUp_Quest_libs::PickUp_IsPlayerNear() {
         if (mdf != 0) {
             MTH_tt_Vector3 p;
             OBJ_PosGet_C(actor, &p);
-            return ZDE_ZdePosOverlap_C((ZDE*)mdf, &p);
+            long ov = ZDE_ZdePosOverlap_C((ZDE*)mdf, &p);
+            return ov;
         }
         MTH_tt_Vector3 a;
         MTH_tt_Vector3 b;
@@ -317,25 +318,21 @@ void RS2_PickUp_Quest_libs::MSGLIB_DoAction(long action) {
 }
 
 // MSGLIB_ParseMessage__21RS2_PickUp_Quest_libsF16SCR_tt_StringID_l
-// NONMATCHING: 82.4% id copy / object temporaries and register numbering differ
 void RS2_PickUp_Quest_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
-    long off = 0;
-    for (; i < 5; i++, off += 0xc) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x4b4 + off))) {
+    for (long i = 0; i < 5; i++) {
+        PUMsgB_* e = (PUMsgB_*)((char*)m_initVars + 0x4b0 + i * 0xc);
+        if (SCR_StringIDIsEqual_C(id, e->id)) {
             if (((*(long*)((char*)m_initVars + 0x4ec)) >> i & 1) == 0 || arg != 0) {
-                SCR_tt_StringID_ copy = id;
-                object from = ObjMe();
-                ((Message_LIB*)this)->MSGLIB_DebugReception(from, copy, *(long*)((char*)m_initVars + 0x4b0 + off), 1);
+                SCR_tt_StringID_ idA = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, *(long*)((char*)m_initVars + 0x4b0 + i * 0xc), 1);
             } else {
-                SCR_tt_StringID_ copy = id;
-                object from = ObjMe();
-                ((Message_LIB*)this)->MSGLIB_DebugReception(from, copy, *(long*)((char*)m_initVars + 0x4b0 + off), 0);
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, *(long*)((char*)m_initVars + 0x4b0 + i * 0xc), 0);
             }
             if (((*(long*)((char*)m_initVars + 0x4ec)) >> i & 1) == 0 || arg != 0) {
                 *(long*)((char*)m_initVars + 0x4ec) |= (1L << (i + 5));
-                this->MSGLIB_DoAction(*(long*)((char*)m_initVars + 0x4b0 + off));
+                this->MSGLIB_DoAction(*(long*)((char*)m_initVars + 0x4b0 + i * 0xc));
             }
         }
     }
@@ -366,13 +363,14 @@ void RS2_PickUp_Quest_libs::MSGLIB_RegisterMe() {
 }
 
 // MSGLIB_FlagMessageNotFound__21RS2_PickUp_Quest_libsF16SCR_tt_StringID_
-// NONMATCHING: 95.8% flag clear emitted as andc instead of nor+and
+// NONMATCHING: 98.7% register order of the flag word load
 void RS2_PickUp_Quest_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 5; i++) {
         PUMsgB_* e = (PUMsgB_*)((char*)m_initVars + 0x4b0 + i * 0xc);
         if (SCR_StringIDIsEqual_C(id, e->id)) {
-            long keep = ~(1L << (i + 5));
+            long keep = 1L << (i + 5);
+            keep = ~keep;
             *(long*)((char*)m_initVars + 0x4ec) = *(long*)((char*)m_initVars + 0x4ec) & keep;
         }
     }

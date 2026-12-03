@@ -1030,9 +1030,9 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
 void RS2_PlayerController_libs::PC_GetAndDisplayCursor0() {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* str = (unsigned short*)L"/jxcyc//F0//A0//s0.5/C";
+    vector cur;
     vector sample;
     IO_JoystickPointerSampleGet_C(0, 0, (MTH_tt_Vector3*)&sample);
-    vector cur;
     cur = sample;
     if (IV_(SCR*, 0x3c) != 0) {
         if (!NATIM()->InputManager_IsPointerValid()) {
@@ -1407,11 +1407,11 @@ long RS2_PlayerController_libs::PC_GetHiddenMoveAvailable(long p, long q) {
 long RS2_PlayerController_libs::PC_GetHiddenMoveOffset(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long rv = 0;
-    if ((a != -1 && IV_(long, a * 12 + 0x63c) == 6) || b == 6) {
+    if ((a != -1 && *(long*)((char*)m_initVars + a * 12 + 0x63c) == 6) || b == 6) {
         if (PC_GetNunchukDirection() == 2) {
             rv = 1;
         }
-    } else if (a != -1 && IV_(long, a * 12 + 0x63c) == 3) {
+    } else if (a != -1 && *(long*)((char*)m_initVars + a * 12 + 0x63c) == 3) {
         rv = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurrentSelectedGunID();
         return rv;
     }

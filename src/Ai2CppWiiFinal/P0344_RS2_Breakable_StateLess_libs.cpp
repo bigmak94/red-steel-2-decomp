@@ -315,56 +315,55 @@ void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Breakable_Fake_libs::BreakableFake_Init();
     float r = MTH_FloatRand_C(0.0f, 100.0f);
-    long* init = (long*)m_initVars;
     float f30;
-    if (init[6] == 0) {
-        if (init[7] == 0) f30 = 40.0f;
-        else if (init[7] == 1) f30 = 60.0f;
+    if (((long*)m_initVars)[6] == 0) {
+        if (((long*)m_initVars)[7] == 0) f30 = 40.0f;
+        else if (((long*)m_initVars)[7] == 1) f30 = 60.0f;
         else f30 = 100.0f;
     } else {
         f30 = 100.0f;
     }
-    if (init[8] == 1) {
+    if (((long*)m_initVars)[8] == 1) {
         long mn, mx;
-        if (init[6] == 0) {
-            if (init[7] == 0) { mn = 2; mx = 4; }
-            else if (init[7] == 1) { mn = 0x14; mx = 0x1e; }
+        if (((long*)m_initVars)[6] == 0) {
+            if (((long*)m_initVars)[7] == 0) { mn = 2; mx = 4; }
+            else if (((long*)m_initVars)[7] == 1) { mn = 0x14; mx = 0x1e; }
             else { mn = 0x46; mx = 0x64; }
         } else {
-            if (init[7] == 0) { mn = 0xc8; mx = 0x1f4; }
-            else if (init[7] == 1) { mn = 0x3e8; mx = 0x9c4; }
+            if (((long*)m_initVars)[7] == 0) { mn = 0xc8; mx = 0x1f4; }
+            else if (((long*)m_initVars)[7] == 1) { mn = 0x3e8; mx = 0x9c4; }
             else { mn = 0x1388; mx = 0x2710; }
         }
-        init[13] = MTH_IntRand_C(mn, mx);
-        if (0.5f * f30 < r) {
-            if (!(f30 >= r)) {
-                init[13] = init[13] / 2;
+        ((long*)m_initVars)[13] = MTH_IntRand_C(mn, mx);
+        if (!(0.5f * f30 >= r)) {
+            if (f30 >= r) {
+                ((long*)m_initVars)[13] = ((long*)m_initVars)[13] / 2;
             } else {
-                init[13] = 0;
+                ((long*)m_initVars)[13] = 0;
             }
         }
-    } else if (init[8] == 4) {
-        if (init[13] <= 0) init[13] = 0x10;
-    } else if (init[8] == 5) {
-        switch (init[7]) {
-        case 0: init[13] = 1; break;
-        case 1: init[13] = 2; break;
-        case 2: init[13] = 4; break;
-        default: init[13] = 8; break;
+    } else if (((long*)m_initVars)[8] == 4) {
+        if (((long*)m_initVars)[13] <= 0) ((long*)m_initVars)[13] = 0x10;
+    } else if (((long*)m_initVars)[8] == 5) {
+        switch (((long*)m_initVars)[7]) {
+        case 0: ((long*)m_initVars)[13] = 1; break;
+        case 1: ((long*)m_initVars)[13] = 2; break;
+        case 2: ((long*)m_initVars)[13] = 4; break;
+        default: ((long*)m_initVars)[13] = 8; break;
         }
-    } else if (init[8] == 8) {
-        switch (init[7]) {
-        case 0: init[13] = 5; break;
-        case 1: init[13] = 0xf; break;
-        case 2: init[13] = 0x1e; break;
-        default: init[13] = 8; break;
+    } else if (((long*)m_initVars)[8] == 8) {
+        switch (((long*)m_initVars)[7]) {
+        case 0: ((long*)m_initVars)[13] = 5; break;
+        case 1: ((long*)m_initVars)[13] = 0xf; break;
+        case 2: ((long*)m_initVars)[13] = 0x1e; break;
+        default: ((long*)m_initVars)[13] = 8; break;
         }
-    } else if (init[8] == 9) {
-        switch (init[7]) {
-        case 0: init[13] = 2; break;
-        case 1: init[13] = 4; break;
-        case 2: init[13] = 8; break;
-        default: init[13] = 8; break;
+    } else if (((long*)m_initVars)[8] == 9) {
+        switch (((long*)m_initVars)[7]) {
+        case 0: ((long*)m_initVars)[13] = 2; break;
+        case 1: ((long*)m_initVars)[13] = 4; break;
+        case 2: ((long*)m_initVars)[13] = 8; break;
+        default: ((long*)m_initVars)[13] = 8; break;
         }
     }
     if (((long*)m_vars)[1] != 0) {
@@ -374,14 +373,15 @@ void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
     if (!(((long*)m_vars)[0] & 2) && !(((long*)m_vars)[0] & 4) && (((long*)m_initVars)[1] & 0x80000)) {
         ObjFromHandle ob(SCR_ObjMe_C());
         object h = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGet(ob);
-        init[0x12c / 4] = (long)h.m_handle;
-        if (init[0x12c / 4] != 0) {
+        ((long*)m_initVars)[0x12c / 4] = (long)h.m_handle;
+        if (((long*)m_initVars)[0x12c / 4] != 0) {
             vector pos;
             OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_PosSet_C((OBJ*)init[0x12c / 4], (MTH_tt_Vector3*)&pos);
-            OBJ_HieSetFather_C((OBJ*)init[0x12c / 4], (OBJ*)SCR_ObjMe_C());
-            OBJ_ControlApplySet_C((OBJ*)init[0x12c / 4], 1);
-            OBJ_ControlRenderSet_C((OBJ*)init[0x12c / 4], 1);
+            OBJ_PosSet_C((OBJ*)((long*)m_initVars)[0x12c / 4], (MTH_tt_Vector3*)&pos);
+            OBJ* hh = (OBJ*)((long*)m_initVars)[0x12c / 4];
+            OBJ_HieSetFather_C(hh, (OBJ*)SCR_ObjMe_C());
+            OBJ_ControlApplySet_C((OBJ*)((long*)m_initVars)[0x12c / 4], 1);
+            OBJ_ControlRenderSet_C((OBJ*)((long*)m_initVars)[0x12c / 4], 1);
         } else {
             DBG_TraceEOL_C(m_scr, 0);
             DBG_TraceString_C(m_scr, 0, "Sfx Manager by Star : no more halo !!!");
@@ -393,10 +393,10 @@ void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
     SCR_CBAdd_C(m_scr, 0xd, &sig1);
     SCR_tt_Signal_ sig2;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig2, m_scr, "Breakable_StateLess_OnApply", &RS2_Breakable_StateLess_libs::TRIGGER_Breakable_StateLess_OnApply);
-    init[0x16c / 4] = SCR_CBAdd_C(m_scr, 0x14, &sig2);
+    ((long*)m_initVars)[0x16c / 4] = SCR_CBAdd_C(m_scr, 0x14, &sig2);
     SCR_tt_Signal_ sig3;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig3, m_scr, "Breakable_StateLess_OnApply", &RS2_Breakable_StateLess_libs::TRIGGER_Breakable_StateLess_OnApply);
-    init[0x170 / 4] = SCR_CBAdd_C(m_scr, 0x15, &sig3);
+    ((long*)m_initVars)[0x170 / 4] = SCR_CBAdd_C(m_scr, 0x15, &sig3);
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
     MDF_ApplyDistSet_C((MDF*)m_scr, 0, (long)(1.0f + *(float*)((char*)m_initVars + 0x134)));
 }
@@ -590,7 +590,7 @@ void RS2_Breakable_StateLess_libs::Breakable_StateLess_UpdateTargetting() {
                 ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(o, *(long*)((char*)m_initVars + 0x130));
                 *(long*)((char*)m_initVars + 0x164) = 1;
             }
-        } else if (*(long*)((char*)m_initVars + 0x164) != 0) {
+        } else if (*(volatile long*)((char*)m_initVars + 0x164) != 0) {
             if (d > *(float*)((char*)m_initVars + 0x134)) {
                 ObjFromHandle o(SCR_ObjMe_C());
                 ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(o);

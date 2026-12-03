@@ -229,7 +229,9 @@ long RS2_SfxManager::_SfxManager_Loop() {
             }
         }
     }
-    for (long k = 0, off = 0; k < IV_L(0xC); k++, off += 0x44) {
+    long off = 0;
+    long k = 0;
+    for (; k < IV_L(0xC); k++, off += 0x44) {
         char* E = (char*)m_initVars + off;
         if (*(long*)(E + 0x38B0) != 0) {
             if (MDF_Geti_C(*(MDF**)(E + 0x38A4), 0x3b, 0) != 0) {

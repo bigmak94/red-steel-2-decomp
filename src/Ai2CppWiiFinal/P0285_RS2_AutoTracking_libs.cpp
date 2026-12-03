@@ -439,7 +439,6 @@ void RS2_AutoTracking_libs::RS2_AutoTracking_Log_Money() {
     }
 }
 
-// NONMATCHING: 99% last field-load ordering of the fight-situation handle differs (r0/r29 double load)
 void RS2_AutoTracking_libs::RS2_AutoTracking_Log_FightSituation() {
     long a[9];
     SCR2CPP_Context ctx(m_scr);
@@ -472,7 +471,7 @@ void RS2_AutoTracking_libs::RS2_AutoTracking_Log_FightSituation() {
     }
     object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)ATL(SCR_go_GetUniverseInit(), 0x13E7C)))->EnemyManager_GetCurrentFightSituation();
     long fc = (long)fs.m_handle;
-    long fh = (long)fs.m_handle;
+    long fh = *(volatile long*)&fs.m_handle;
     if (fc != 0 && ATL(m_vars, 0x20) == 0) {
         float h = PlayerNative()->PawnPlr_GetHealth();
         ATF(m_vars, 0x28) = h;

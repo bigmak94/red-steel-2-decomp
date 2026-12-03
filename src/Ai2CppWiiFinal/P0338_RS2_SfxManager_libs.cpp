@@ -206,18 +206,19 @@ static const char sfx_render_dbg[] = "SfxManager failed to proceed Filter Type :
 
 // NONMATCHING: 92% vector locals in the wrong stack slots and ~6 extra instructions in the string/alpha setup
 long RS2_SfxManager_libs::SfxManager_Filter_RenderSet(long idx, long render) {
+    const char* sb = sfx_render_dbg;
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)(idx - 1) > 5) {
-        DBG_TraceString_C(m_scr, 0, (char*)sfx_render_dbg);
+        DBG_TraceString_C(m_scr, 0, (char*)sb);
         DBG_TraceInt_C(m_scr, 0, idx);
-        DBG_TraceString_C(m_scr, 0, (char*)sfx_render_dbg + 0x2c);
+        DBG_TraceString_C(m_scr, 0, (char*)sb + 0x2c);
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }
     if (SFX_ENT(0x0) == 0) {
-        DBG_TraceString_C(m_scr, 0, (char*)sfx_render_dbg);
+        DBG_TraceString_C(m_scr, 0, (char*)sb);
         DBG_TraceInt_C(m_scr, 0, idx);
-        DBG_TraceString_C(m_scr, 0, (char*)sfx_render_dbg + 0x48);
+        DBG_TraceString_C(m_scr, 0, (char*)sb + 0x48);
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }

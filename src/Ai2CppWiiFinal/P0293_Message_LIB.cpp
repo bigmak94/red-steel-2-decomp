@@ -28,15 +28,15 @@ void Message_LIB::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
 }
 
 // Debug strings: one blob with the literals at their original offsets (0x0, 0x18, 0x28, 0x40).
-static const char dbg_blob[] =
+static const char lbl_1_rodata_8B28[] =
     "[Reception] Message \0\0\0\0"
     " received by \0\0\0"
     "Accepted : Do Action \0\0\0"
     "Ignored (already read) : Won't do Action ";
 
-// NONMATCHING: 98.9% one `addi r5, r30, 0` (zero offset) emitted as `mr`
+// NONMATCHING: 99.2% one `addi r5, r30, 0` (zero offset) emitted as `mr`
 void Message_LIB::MSGLIB_DebugReception(object from, SCR_tt_StringID_ id, long a, long b) {
-    char* sb = (char*)dbg_blob;
+    char* sb = (char*)lbl_1_rodata_8B28;
     SCR2CPP_Context ctx(m_scr);
     DBG_TraceString_C(m_scr, 6, sb + 0);
     DBG_TraceStringID_C(m_scr, 6, id);

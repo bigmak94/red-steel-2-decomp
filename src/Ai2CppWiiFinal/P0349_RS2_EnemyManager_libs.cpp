@@ -815,8 +815,11 @@ object RS2_EnemyManager_libs::EnemyManager_SuggestEnemyToSlash(object o, long l)
                 if (!(dist > 5.0f)) {
                     long flag = 0;
                     if (dot > bestDot) {
-                        if (dist <= bestDist) flag = 1;
-                        else if (dist < bestDist + 1.5f) flag = 1;
+                        if (dist > bestDist) {
+                            if (dist < bestDist + 1.5f) flag = 1;
+                        } else {
+                            flag = 1;
+                        }
                     }
                     if (flag) {
                         bestDot = dot;
@@ -959,7 +962,7 @@ void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(object o) {
             long off = 0;
             for (long i = 0; i < 6; i++, off += 4) {
                 if (*(void**)((char*)m_initVars + off + 0x338) == 0) {
-                    *(void**)((char*)m_initVars + off + 0x338) = o.m_handle;
+                    *(void**)((char*)m_initVars + off + 0x338) = *(void* volatile*)&o.m_handle;
                     ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x338), 0, 0)))->Enemy_SetEnemyIndex(i);
                     *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)m_initVars + 0x21c) + 1;
                     if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Pawn_GetPawnType() == 2) {

@@ -51,17 +51,7 @@ public:
     void SfxManager_Fx_SetId_Stop(object a, long b);
 };
 
-struct S_DamageContext {
-    long w[12];        // 0x00
-    float f[4];        // 0x30
-    vector v0;         // 0x40
-    vector v1;         // 0x4C
-    vector v2;         // 0x58
-    float g;           // 0x64
-    long h0;           // 0x68
-    long h1;           // 0x6C
-    long res;          // 0x70
-};
+#include "ai2cpp/damage.h"
 
 // Shockwave model state (m_initVars block)
 struct RS2_Shockwave_InitVars {
@@ -259,29 +249,29 @@ void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b,
     IV->v2c = b;
     IV->v38 = c;
     RS2_Shockwave_InitVars* iv = IV;
-    iv->dmg.w[0] = ctx.w[0];
-    iv->dmg.w[1] = ctx.w[1];
-    iv->dmg.w[2] = ctx.w[2];
-    iv->dmg.w[3] = ctx.w[3];
-    iv->dmg.w[4] = ctx.w[4];
-    iv->dmg.w[5] = ctx.w[5];
-    iv->dmg.w[6] = ctx.w[6];
-    iv->dmg.w[7] = ctx.w[7];
-    iv->dmg.w[8] = ctx.w[8];
-    iv->dmg.w[9] = ctx.w[9];
-    iv->dmg.w[10] = ctx.w[10];
-    iv->dmg.w[11] = ctx.w[11];
-    iv->dmg.f[0] = ctx.f[0];
-    iv->dmg.f[1] = ctx.f[1];
-    iv->dmg.f[2] = ctx.f[2];
-    iv->dmg.f[3] = ctx.f[3];
-    iv->dmg.v0 = ctx.v0;
-    iv->dmg.v1 = ctx.v1;
-    iv->dmg.v2 = ctx.v2;
-    iv->dmg.g = ctx.g;
-    iv->dmg.h0 = ctx.h0;
-    iv->dmg.h1 = ctx.h1;
-    iv->dmg.res = ctx.res;
+    (*(long*)&iv->dmg.o0) = (*(long*)&ctx.o0);
+    iv->dmg.w04 = ctx.w04;
+    iv->dmg.w08 = ctx.w08;
+    iv->dmg.w0C = ctx.w0C;
+    iv->dmg.w10 = ctx.w10;
+    iv->dmg.w14 = ctx.w14;
+    iv->dmg.w18 = ctx.w18;
+    iv->dmg.w1C = ctx.w1C;
+    iv->dmg.w20 = ctx.w20;
+    iv->dmg.w24 = ctx.w24;
+    iv->dmg.w28 = ctx.w28;
+    iv->dmg.w2C = ctx.w2C;
+    iv->dmg.f30 = ctx.f30;
+    iv->dmg.f34 = ctx.f34;
+    iv->dmg.f38 = ctx.f38;
+    iv->dmg.f3C = ctx.f3C;
+    iv->dmg.v40 = ctx.v40;
+    iv->dmg.v4C = ctx.v4C;
+    iv->dmg.v58 = ctx.v58;
+    iv->dmg.f64 = ctx.f64;
+    iv->dmg.w68 = ctx.w68;
+    iv->dmg.w6C = ctx.w6C;
+    iv->dmg.result = ctx.result;
     IV->e8 = d;
     IV->t10 = 10.0f;
     IV->t14 = 30.0f;

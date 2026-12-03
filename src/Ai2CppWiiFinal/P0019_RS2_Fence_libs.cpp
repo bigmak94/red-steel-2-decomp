@@ -1,8 +1,6 @@
 #include "ai2cpp/interfaces.h"
 
-struct S_DamageContext {
-    char raw[0x74];
-};
+#include "ai2cpp/damage.h"
 struct MDF;
 struct SCR_tt_Function_;
 struct TBO;
@@ -64,8 +62,8 @@ void ACT_CurSet_C(ACT* a, long b, long c);
 
 #define IV(T, off) (*(T*)((char*)m_initVars + (off)))
 #define VARS_F(off) (*(float*)((char*)m_vars + (off)))
-#define DCL(off) (*(long*)(ctx.raw + (off)))
-#define DCF(off) (*(float*)(ctx.raw + (off)))
+#define DCL(off) (*(long*)((char*)&ctx + (off)))
+#define DCF(off) (*(float*)((char*)&ctx + (off)))
 #define IVIDX(off) (*(long*)((char*)m_initVars + IV(long, 0x120) * 4 + (off)))
 struct SNK;
 struct SCR_tt_Function_;
@@ -700,9 +698,9 @@ void RS2_Fence_libs::Actor_TakeDamage(S_DamageContext ctx) {
         IV(float, 0xc0) = DCF(0x34);
         IV(float, 0xc4) = DCF(0x38);
         IV(float, 0xc8) = DCF(0x3c);
-        *(vector*)((char*)m_initVars + 0xcc) = *(vector*)(ctx.raw + 0x40);
-        *(vector*)((char*)m_initVars + 0xd8) = *(vector*)(ctx.raw + 0x4c);
-        *(vector*)((char*)m_initVars + 0xe4) = *(vector*)(ctx.raw + 0x58);
+        *(vector*)((char*)m_initVars + 0xcc) = *(vector*)((char*)&ctx + 0x40);
+        *(vector*)((char*)m_initVars + 0xd8) = *(vector*)((char*)&ctx + 0x4c);
+        *(vector*)((char*)m_initVars + 0xe4) = *(vector*)((char*)&ctx + 0x58);
         IV(float, 0xf0) = DCF(0x64);
         IV(long, 0xf4) = DCL(0x68);
         IV(long, 0xf8) = DCL(0x6c);

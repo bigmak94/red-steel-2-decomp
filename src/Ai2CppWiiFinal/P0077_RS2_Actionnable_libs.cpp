@@ -129,7 +129,7 @@ public:
     virtual ~RS2_Actor();
 };
 
-struct S_DamageContext { long w[0x74 / 4]; };
+#include "ai2cpp/damage.h"
 
 class RS2_Actionnable_libs : public RS2_Actor, public virtual Message_LIB, public virtual CheckPoint_LIB {
 public:
@@ -514,10 +514,10 @@ void RS2_Actionnable_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context g(m_scr);
     if (FLD(long, FLD(void*, this, 0x3C), 0x40) != 0) {
         long s = FLD(long, FLD(void*, this, 0x3C), 0x44);
-        if (s == 1 && ctx.w[2] != 2) {
+        if (s == 1 && ctx.w08 != 2) {
             return;
         }
-        if (s == 2 && ctx.w[2] != 1) {
+        if (s == 2 && ctx.w08 != 1) {
             return;
         }
         Actionnable_Activate(1);

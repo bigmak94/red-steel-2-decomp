@@ -68,7 +68,7 @@ long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
 long MTH_IntMin_C(long a, long b);
 long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** out, long a, long b);
 
-struct S_DamageContext { char raw[0x74]; };
+#include "ai2cpp/damage.h"
 static unsigned long lbl_1_bss_648;
 long SCR_IsModel_C(SCR* scr, unsigned long m);
 

@@ -173,13 +173,14 @@ long RS2_Breakable_Fake_libs::BreakableFake_OnUnload(ViD_tt_Stock_&) {
     return 1;
 }
 
-// NONMATCHING: 94.6% signal-length constant folding (lis/subi on 0xE) differs
+// NONMATCHING: 94.8% signal-length constant folding (lis/subi on 0xE) differs
 // BreakableFake_LastInit__23RS2_Breakable_Fake_libsFR13ViD_tt_Stock_
+static char lbl_1_rodata_9B28[] = "BreakableFake_OnUnload";
 long RS2_Breakable_Fake_libs::BreakableFake_LastInit(ViD_tt_Stock_&) {
     SCR2CPP_Context ctx(m_scr);
     BreakableFake_Init();
     SCR_tt_Signal_ sig;
-    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, (char*)"BreakableFake_OnUnload", &RS2_Breakable_Fake_libs::TRIGGER_BreakableFake_OnUnload);
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, lbl_1_rodata_9B28, &RS2_Breakable_Fake_libs::TRIGGER_BreakableFake_OnUnload);
     long n = 0xE;
     SCR_CBAdd_C(m_scr, n - 1, &sig);
     return 1;

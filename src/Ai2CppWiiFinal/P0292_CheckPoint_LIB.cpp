@@ -24,7 +24,7 @@ struct ObjFromPtr : object {
 #define UVU(off) (*(unsigned long*)((char*)SCR_go_GetUniverseInit() + (off)))
 
 // Rodata blob of the debug strings (label lbl_1_rodata_88E8 and its neighbours).
-static char sb[0x240] = {
+static char lbl_1_rodata_88E8[0x240] = {
     0x54, 0x68, 0x65, 0x72, 0x65, 0x20, 0x69, 0x73, 0x20, 0x00, 0x00, 0x00, 0x20, 0x64, 0x75, 0x70,
     0x6C, 0x69, 0x63, 0x61, 0x74, 0x65, 0x73, 0x20, 0x69, 0x6E, 0x20, 0x4D, 0x69, 0x6E, 0x69, 0x20,
     0x50, 0x65, 0x72, 0x73, 0x69, 0x73, 0x74, 0x61, 0x6E, 0x74, 0x20, 0x63, 0x68, 0x65, 0x63, 0x6B,
@@ -91,7 +91,7 @@ public:
 };
 
 // Chkp_TestDoublonPersistant__14CheckPoint_LIBFv
-// NONMATCHING: 89.9% string/loop codegen, register allocation
+// NONMATCHING: 95.8% register numbering (this/n swapped); induction offsets match
 void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
     SCR2CPP_Context ctx(m_scr);
     long n = 0;
@@ -117,7 +117,7 @@ void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
 }
 
 // Chkp_TestDoublon__14CheckPoint_LIBFv
-// NONMATCHING: 92.4% loop codegen, register allocation
+// NONMATCHING: 95.8% register numbering (this/n swapped); induction offsets match
 void CheckPoint_LIB::Chkp_TestDoublon() {
     SCR2CPP_Context ctx(m_scr);
     long n = 0;
@@ -261,7 +261,6 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_semitrinkle(long a, long b, long c,
 }
 
 // ChkpPosArray_SmoothSort_smoothSort__14CheckPoint_LIBFPUlPlPll
-// NONMATCHING: 96.2% local/branch layout in the second loop
 void CheckPoint_LIB::ChkpPosArray_SmoothSort_smoothSort(unsigned long* keys, long* x, long* y, long n) {
     SCR2CPP_Context ctx(m_scr);
     if (n <= 1) return;
@@ -482,7 +481,7 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
             off += 4;
         }
         if (UV(0x9C78) >= 0x40) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), sb + 0x58);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x58);
         } else {
             UV(0x9C7C + (UV(0x9C78) << 2)) = key;
             UV(0x9D7C + (UV(0x9C78) << 3)) = data[0];
@@ -504,7 +503,7 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
             off += 4;
         }
         if (UV(0x9F7C) >= 0x20) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), sb + 0x98);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x98);
         } else {
             UV(0x9F80 + (UV(0x9F7C) << 2)) = key;
             UV(0xA000 + (UV(0x9F7C) << 3)) = data[0];
@@ -526,7 +525,7 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
             off += 4;
         }
         if (UV(0xE8C0) >= 0x10) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), sb + 0xD8);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0xD8);
         } else {
             UV(0xE8C4 + (UV(0xE8C0) << 2)) = key;
             UV(0xE904 + (UV(0xE8C0) << 3)) = data[0];
@@ -553,7 +552,7 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
             off += 4;
         }
         if (UV(0xE984) >= 8) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), sb + 0x110);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x110);
         } else {
             UV(0xE988 + (UV(0xE984) << 2)) = key;
             UV(0xE9A8 + (UV(0xE984) * 0x18)) = data[0];
@@ -575,7 +574,7 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
             return;
         }
         if (UV(0xA100) >= 0x200) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), sb + 0x14C);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x14C);
         } else {
             UV(0xA108 + (UV(0xA100) << 2)) = key;
             UV(0xA908 + (UV(0xA100) << 2)) = data[0];
@@ -593,7 +592,7 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
             return;
         }
         if (UV(0xB908) >= 0x2F8) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), sb + 0x190);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x190);
         } else {
             UV(0xB910 + (UV(0xB908) << 2)) = key;
             UV(0xC4F0 + (UV(0xB908) << 2)) = data[0];
@@ -607,20 +606,21 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
 }
 
 // ChkPt_LoadingVerbose__14CheckPoint_LIBF6objectl
-// NONMATCHING: 89.9% base pointer and branch layout
 void CheckPoint_LIB::ChkPt_LoadingVerbose(object o, long v) {
-    char* s = sb;
+    char* s = lbl_1_rodata_88E8;
     SCR2CPP_Context ctx(m_scr);
     if (UV(0x13918) == 0) {
         DBG_TraceColorSet_C(0xAA8888);
         DBG_TraceString_C(m_scr, 5, s + 0x1D0);
-        if (v == 1) {
+        switch (v) {
+        case 1:
             DBG_TraceColorSet_C(0xDDDD88);
             DBG_TraceString_C(m_scr, 5, s + 0x210);
-        }
-        if (v == 0) {
+            break;
+        case 0:
             DBG_TraceColorSet_C(0x88DD88);
             DBG_TraceString_C(m_scr, 5, s + 0x228);
+            break;
         }
         DBG_TraceColorSet_C(0);
         DBG_TraceEOL_C(m_scr, 5);
@@ -629,7 +629,7 @@ void CheckPoint_LIB::ChkPt_LoadingVerbose(object o, long v) {
 }
 
 // Actor_UpdateDataFromLastCheckpoint__14CheckPoint_LIBF6object
-// NONMATCHING: 95.1% stack layout of data array and register choice
+// NONMATCHING: 99.6% key/ob register swap (r30/r31)
 void CheckPoint_LIB::Actor_UpdateDataFromLastCheckpoint(object o) {
     SCR2CPP_Context ctx(m_scr);
     long data[6];
@@ -660,4 +660,5 @@ void CheckPoint_LIB::StaticInit() {}
 // Init__14CheckPoint_LIBFP3SCR
 void CheckPoint_LIB::Init(SCR* scr) {
     m_scr = scr;
-    m_obj = SCR_go
+    m_obj = SCR_go_GetObject(scr);
+}

@@ -44,10 +44,7 @@ struct ACT;
 struct MTH_tt_Curve;
 struct ZDE;
 extern unsigned long lbl_1_bss_720;
-struct S_DamageContext {
-    S_DamageContext(const S_DamageContext&);   // out-of-line copy ctor (defined elsewhere)
-    char pad[0x74];
-};
+#include "ai2cpp/damage.h"
 class Damage_LIB;
 SCR* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long key);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);

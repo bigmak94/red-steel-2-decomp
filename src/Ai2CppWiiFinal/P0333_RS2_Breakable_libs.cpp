@@ -595,7 +595,8 @@ void RS2_Breakable_libs::Breakable_SwitchVisual(long idx) {
     Breakable_SwitchColmap(idx);
 }
 
-// NONMATCHING: 99.8% stack slots of the temporary vectors
+inline vector BkPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
 // Breakable_SetDamageExplosionType__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_SetDamageExplosionType() {
     SCR2CPP_Context ctx(m_scr);
@@ -604,15 +605,12 @@ void RS2_Breakable_libs::Breakable_SetDamageExplosionType() {
     BKV(long, 0x2c) = 4;
     BKV(long, 0x3c) = 5;
     BKV(long, 0x38) = 4;
-    vector p;
     BKV(vector, 0x70) = vector(0.0f, 0.0f, 0.0f);
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p);
-    BKV(vector, 0x64) = p;
+    BKV(vector, 0x64) = BkPosOf(m_obj);
     BKV(float, 0x60) = TIME_Get_C();
     BKV(long, 0x48) = 2;
 }
 
-// NONMATCHING: 99.8% stack slots of the temporary vectors
 // Breakable_SetDamageFireType__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_SetDamageFireType() {
     SCR2CPP_Context ctx(m_scr);
@@ -621,10 +619,8 @@ void RS2_Breakable_libs::Breakable_SetDamageFireType() {
     BKV(long, 0x2c) = 9;
     BKV(long, 0x3c) = 2;
     BKV(long, 0x38) = 4;
-    vector p;
     BKV(vector, 0x70) = vector(0.0f, 0.0f, 0.0f);
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p);
-    BKV(vector, 0x64) = p;
+    BKV(vector, 0x64) = BkPosOf(m_obj);
     BKV(float, 0x60) = TIME_Get_C();
     BKV(long, 0x48) = 2;
 }
@@ -776,7 +772,7 @@ long RS2_Breakable_libs::Breakable_Reset() {
     return 0;
 }
 
-// NONMATCHING: 92.2% branch layout of the flag tests
+// NONMATCHING: 98.5% register/branch layout of the flag tests
 // Breakable_IsDashable__18RS2_Breakable_libsFv
 long RS2_Breakable_libs::Breakable_IsDashable() {
     SCR2CPP_Context ctx(m_scr);
@@ -787,10 +783,10 @@ long RS2_Breakable_libs::Breakable_IsDashable() {
         long r3 = 0;
         if (!(b & 0x80) && b != 8) r3 = 1;
         if (r3 != 0 && BKV(long, 0x818) == 0) r31 = 1;
-    } else {
-        r31 = 0;
-        if (BKV(long, 0x170) == 0 && BKV(long, 0x130) != 8 && BKV(long, 0x818) == 0) r31 = 1;
+        { long rv = r31; return rv; }
     }
+    r31 = 0;
+    if (BKV(long, 0x170) == 0 && BKV(long, 0x130) != 8 && BKV(long, 0x818) == 0) r31 = 1;
     return r31;
 }
 

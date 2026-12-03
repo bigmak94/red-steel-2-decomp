@@ -566,19 +566,7 @@ public:
     long Hud_Tutorial_Spoiler_IsTutoSpoilerActivated(object);
     void Hud_Tutorial_Spoiler_AllowShowTutoNPC(object, long);
 };
-struct S_DamageContext {
-    long f00; long f04; long f08; long f0C; long f10; long f14;
-    long f18; long f1C; long f20; long f24; long f28; long f2C;
-    float f30; float f34; float f38; float f3C;
-    vector v40;
-    vector v4C;
-    vector v58;
-    float f64;
-    long f68; long f6C;
-    long result;   // 0x70
-    S_DamageContext() {}
-    S_DamageContext(const S_DamageContext&);
-};
+#include "ai2cpp/damage.h"
 class RS2_Pawn_libs {
 public:
     void Pawn_Component_Display(long);
@@ -1033,8 +1021,8 @@ void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_CanBeDamagedByTargetBullet()) {
         S_DamageContext dmg;
-        dmg.f00 = (long)o.m_handle;
-        dmg.f08 = 2;
+        (*(long*)&dmg.o0) = (long)o.m_handle;
+        dmg.w08 = 2;
         dmg.f38 = 30.0f;
         Actor_TakeDamage(dmg);
     }
@@ -1045,8 +1033,8 @@ void RS2_Enemy_libs::Pawn_ProcessMyMeleeAttackParried(object o) {
     object none;
     ((RS2_Pawn_libs*)this)->Pawn_SetImpactAreaColmap(none);
     S_DamageContext dmg;
-    dmg.f00 = (long)o.m_handle;
-    dmg.f08 = 3;
+    (*(long*)&dmg.o0) = (long)o.m_handle;
+    dmg.w08 = 3;
     Actor_TakeDamage(dmg);
 }
 

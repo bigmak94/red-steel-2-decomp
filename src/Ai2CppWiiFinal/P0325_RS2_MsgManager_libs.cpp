@@ -108,7 +108,7 @@ struct MsgIV {
 #define IV ((MsgIV*)m_initVars)
 
 // Debug string blob (lbl_1_rodata_AD30 bytes 0x00..0xD8, copied verbatim from the original).
-static const char dbg_blob[] = {
+static const char lbl_1_rodata_AD30[] = {
     0x5b, 0x53, 0x65, 0x6e, 0x64, 0x69, 0x6e, 0x67, 0x5d, 0x20, 0x4d, 0x65,
     0x73, 0x73, 0x61, 0x67, 0x65, 0x20, 0x00, 0x00, 0x20, 0x5b, 0x00, 0x00,
     0x44, 0x69, 0x72, 0x65, 0x63, 0x74, 0x00, 0x00, 0x54, 0x68, 0x72, 0x6f,
@@ -164,7 +164,7 @@ long RS2_MsgManager_libs::MsgManager_GetMessage(SCR_tt_StringID_ id) {
     return 0;
 }
 
-// NONMATCHING: 89.6% copy of the notify argument is made after GetNativeObject (original copies first); stack temps differ
+// NONMATCHING: 90.9% copy of the notify argument: original stack temps differ (size 676 vs 724)
 void RS2_MsgManager_libs::MsgManager_CheckMessages(object o, SCR_tt_StringID_* ids, long n) {
     long order[8];
     long res[8];
@@ -198,9 +198,10 @@ void RS2_MsgManager_libs::MsgManager_CheckMessages(object o, SCR_tt_StringID_* i
                 for (mdf = 0; mdf < 2; mdf++) {
                     OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, mdf);
                     if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
+                        SCR_tt_StringID_ c2 = tmp;
                         Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
                         ml->MSGLIB_RegisterMe();
-                        ml->MSGLIB_FlagMessageNotFound(tmp);
+                        ml->MSGLIB_FlagMessageNotFound(c2);
                     }
                 }
             }
@@ -222,35 +223,36 @@ void RS2_MsgManager_libs::MsgManager_CheckMessages(object o, SCR_tt_StringID_* i
 
 // __as__16SCR_tt_StringID_ lives in P0325_SCR_tt_StringID_.cpp
 
-// NONMATCHING: 87.1% frame layout: original passes the queue copy as the only temp; ours adds a named copy
+// NONMATCHING: 90.8% extra 8-byte cp temp copy (ParseMessage by value); register permutation
 void RS2_MsgManager_libs::MsgManager_UpdateMsg() {
     SCR2CPP_Context ctx(m_scr);
     long n = LST_ObjectNbGet_C(0xe);
-    if (n != 0) {
-        long k;
-        for (k = 0; k < IV->qCount; k++) {
-            long j;
-            for (j = 0; j < n; j++) {
-                OBJ* obj = LST_ObjectGet_C(0xe, j);
-                long mdf;
-                for (mdf = 0; mdf < 2; mdf++) {
-                    OBJ* ob = OBJ_MDFGet_C(obj, 0, mdf);
-                    if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
-                        SCR_tt_StringID_ cp = IV->q[k];
-                        Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
-                        ml->MSGLIB_RegisterMe();
-                        ml->MSGLIB_ParseMessage(cp, *(long*)((char*)m_initVars + 0x7C + k * 4));
-                    }
+    if (n == 0) return;
+    long k = 0;
+    long off8 = 0;
+    long off4 = 0;
+    for (; k < IV->qCount; k++, off8 += 8, off4 += 4) {
+        long j = 0;
+        for (; j < n; j++) {
+            OBJ* obj = LST_ObjectGet_C(0xe, j);
+            long mdf = 0;
+            for (; mdf < 2; mdf++) {
+                OBJ* ob = OBJ_MDFGet_C(obj, 0, mdf);
+                if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
+                    SCR_tt_StringID_ cp = *(SCR_tt_StringID_*)((char*)m_initVars + 4 + off8);
+                    Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
+                    ml->MSGLIB_RegisterMe();
+                    ml->MSGLIB_ParseMessage(cp, *(long*)((char*)m_initVars + 0x7C + off4));
                 }
             }
         }
-        IV->qCount = 0;
     }
+    IV->qCount = 0;
 }
 
-// NONMATCHING: 96.6% notify-loop argument copies are placed after GetNativeObject; frame is 0x10 larger
+// NONMATCHING: 96.7% notify-loop argument copies are placed after GetNativeObject; frame is 0x10 larger
 long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, long prio) {
-    char* sb = (char*)dbg_blob;
+    char* sb = (char*)lbl_1_rodata_AD30;
     SCR2CPP_Context ctx(m_scr);
     long nb = LST_ObjectNbGet_C(0xe);
     if (prio != 3) {
@@ -427,7 +429,7 @@ long RS2_MsgManager_libs::MsgManager_Commands_Init(SCR* scr) {
 #pragma dont_inline off
 
 
-// NONMATCHING: 94.4% universe prio-array index uses displacement form instead of lwzx/stwx with index register
+
 void RS2_MsgManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     long k;
@@ -435,23 +437,23 @@ void RS2_MsgManager_libs::Actor_CheckpointExchange(long* data, long mode) {
         IV->bCount = *(long*)(SCR_go_GetUniverseInit() + 0xE2B0);
         for (k = 0; k < IV->bCount; k++) {
             IV->b[k] = *(SCR_tt_StringID_*)(SCR_go_GetUniverseInit() + 0xDCB0 + k * 8);
-            IV->bPrio[k] = *(long*)(SCR_go_GetUniverseInit() + (k * 4 + 0x10000 - 0x1F50));
+            IV->bPrio[k] = ((long*)SCR_go_GetUniverseInit())[k + 0x382C];
         }
         IV->aCount = *(long*)(SCR_go_GetUniverseInit() + 0xE8B4);
         for (k = 0; k < IV->aCount; k++) {
             IV->a[k] = *(SCR_tt_StringID_*)(SCR_go_GetUniverseInit() + 0xE2B4 + k * 8);
-            IV->aPrio[k] = *(long*)(SCR_go_GetUniverseInit() + (k * 4 + 0x10000 - 0x194C));
+            IV->aPrio[k] = ((long*)SCR_go_GetUniverseInit())[k + 0x39AD];
         }
         IV->serial = *(long*)(SCR_go_GetUniverseInit() + 0xE8B8);
     } else {
         for (k = 0; k < IV->bCount; k++) {
             *(SCR_tt_StringID_*)(SCR_go_GetUniverseInit() + 0xDCB0 + k * 8) = IV->b[k];
-            *(long*)(SCR_go_GetUniverseInit() + 0xE0B0 + k * 4) = IV->bPrio[k];
+            ((long*)SCR_go_GetUniverseInit())[k + 0x382C] = IV->bPrio[k];
         }
         *(long*)(SCR_go_GetUniverseInit() + 0xE2B0) = IV->bCount;
         for (k = 0; k < IV->aCount; k++) {
             *(SCR_tt_StringID_*)(SCR_go_GetUniverseInit() + 0xE2B4 + k * 8) = IV->a[k];
-            *(long*)(SCR_go_GetUniverseInit() + 0xE6B4 + k * 4) = IV->aPrio[k];
+            ((long*)SCR_go_GetUniverseInit())[k + 0x39AD] = IV->aPrio[k];
         }
         *(long*)(SCR_go_GetUniverseInit() + 0xE8B4) = IV->aCount;
         *(long*)(SCR_go_GetUniverseInit() + 0xE8B8) = IV->serial;

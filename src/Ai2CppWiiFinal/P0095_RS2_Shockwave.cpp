@@ -40,10 +40,7 @@ public:
 };
 
 extern unsigned long lbl_1_bss_370[];
-struct S_DamageContext {
-    char d[0x74];
-    S_DamageContext(const S_DamageContext& o);
-};
+#include "ai2cpp/damage.h"
 struct DYN;
 struct MDF;
 void* SCR_go_GetNativeObject(SCR* scr);

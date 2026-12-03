@@ -205,7 +205,6 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Explode() {
 }
 
 // SliceVolumeUpperPart_Fade__29RS2_SliceVolumeUpperPart_libsFl
-// NONMATCHING: 99.9% register choice in the MATANIM packing sequence
 // SliceVolumeUpperPart_Fade__29RS2_SliceVolumeUpperPart_libsFl
 void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Fade(long v) {
     SCR2CPP_Context ctx(m_scr);
@@ -216,7 +215,7 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Fade(long v) {
     }
     if (v != 0) {
         if (*(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x70) * 4 + 0x60) != -1) {
-            v = (v << 8) + ((v << 16) + v);
+            v = (v << 16) + ((v << 8) + v);
             MATANIM_SetInt_C(*(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x70) * 4 + 0x60), 0, 1, v);
             long hi = v >> 16;
             MATANIM_SetInt_C(*(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x70) * 4 + 0x60), 0, 2, hi);
@@ -237,11 +236,11 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Fade(long v) {
 }
 
 // SliceVolumeUpperPart_CenterFromPosGet__29RS2_SliceVolumeUpperPart_libsFv
-// NONMATCHING: 99.3% stack slot order of the banking/pos temporaries
+// NONMATCHING: 99.4% stack slot order of the banking/pos temporaries
 vector RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_CenterFromPosGet() {
     SCR2CPP_Context ctx(m_scr);
-    vector a;
     vector b;
+    vector a;
     OBJ_BankingGet_C(m_obj, &a);
     OBJ_PosGet_C(m_obj, &b);
     vector t = a * (*(float*)((char*)m_initVars + 0x88) * 0.5f);

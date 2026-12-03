@@ -238,7 +238,7 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
     }
     if (IVF(0x348) > 0.0f) {
         IVF(0x348) -= TIME_GetDT_C();
-        if (IVF(0x348) > 0.0f) {
+        if (IVF(0x348) <= 0.0f) {
             long s = IVL(0x34c);
             if (s != -1) {
                 VARS_DUMMY()->DummyTuto_FSMSet(s);

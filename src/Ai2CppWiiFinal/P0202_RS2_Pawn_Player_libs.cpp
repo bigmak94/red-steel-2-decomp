@@ -1076,15 +1076,7 @@ long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long n, long f);
 extern unsigned long lbl_1_bss_720;
 extern unsigned long lbl_1_bss_73C;
 struct ObjFromPtr : object { ObjFromPtr(void* p) { m_handle = p; } };
-struct S_DamageContext {
-    object o0;
-    unsigned long w4, w8, wc, w10, w14, w18, w1c, w20, w24, w28, w2c;
-    float f30, f34, f38, f3c;
-    vector v40, v4c, v58;
-    float f64;
-    unsigned long w68, w6c;
-    unsigned long result;
-};
+#include "ai2cpp/damage.h"
 class VIface_ : public virtual SCR2CPP_Root {
 public:
     virtual void v0();
@@ -1755,12 +1747,12 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyChargeDamages(float radius) {
             S_DamageContext cA;
             Actor_DamageContext_Reset(cA);
             cA.o0.m_handle = (void*)SCR_ObjMe_C();
-            cA.f3c = *(float*)((char*)m_initVars + 0x788);
-            cA.w8 = 0x10;
+            cA.f3C = *(float*)((char*)m_initVars + 0x788);
+            cA.w08 = 0x10;
             cA.w28 = (unsigned long)-1;
             cA.w14 = 2;
             cA.w18 = 4;
-            cA.wc = 1;
+            cA.w0C = 1;
             cA.f38 = 10.0f;
             S_DamageContext cB(cA);
             VIface_* nat = (VIface_*)SCR_go_GetNativeObject(mod);

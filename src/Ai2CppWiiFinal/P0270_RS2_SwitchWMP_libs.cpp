@@ -302,7 +302,7 @@ long RS2_SwitchWMP_libs::SwitchWMP_IsPlayerLookingAtMe() {
     return 0;
 }
 
-// NONMATCHING: 98.3% extra compare/branch layout in the HUD tooltip block (8 bytes)
+// NONMATCHING: 99.9% final branch to the shared epilogue targets a different address
 void RS2_SwitchWMP_libs::SwitchWMP_PlayerIn() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_L(0x3ec) == 0) { return; }
@@ -451,7 +451,6 @@ RET0:
     return 0;
 }
 
-// NONMATCHING: 91.4% temp object and RadToDeg argument layout
 float RS2_SwitchWMP_libs::SwitchWMP_GetWMPFrame() {
     SCR2CPP_Context ctx(m_scr);
     float dbz = SwitchWMP_GetDeltaBankingZ();
@@ -801,7 +800,7 @@ void RS2_SwitchWMP_libs::SwitchWMP_Update() {
     SWV_F(0x3d8) = w;
 }
 
-// NONMATCHING: 97.0% vtable float argument register order
+// NONMATCHING: 98.9% float load order (x + 0.5 operands) in the hand-pos reinit
 long RS2_SwitchWMP_libs::SwitchWMP_ReinitHandPos() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_F(0x3d8) > 0.0f) {

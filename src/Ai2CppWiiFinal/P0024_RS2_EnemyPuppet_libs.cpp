@@ -6,15 +6,7 @@ struct SCR_tt_Function_;
 struct ACT;
 
 // Damage context passed by value to Actor_TakeDamage (0x74 bytes).
-struct S_DamageContext {
-    object o0;                 // 0x00
-    long w1, w2;               // 0x04 0x08
-    long w3, w4, w5, w6, w7, w8, w9, w10, w11;   // 0x0C..0x2C
-    float f30, f34, f38, f3c;  // 0x30..0x3C
-    vector v40, v4c, v58;      // 0x40, 0x4C, 0x58
-    float f64;                 // 0x64
-    long w68, w6c, w70;        // 0x68, 0x6C, 0x70
-};
+#include "ai2cpp/damage.h"
 
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_OldPosGet_C(OBJ* o, MTH_tt_Vector3* v);
@@ -1300,7 +1292,7 @@ L_D5D8:
     if (atk == *(float*)((char*)m_vars + 0x964)) goto L_D638;
 L_D604:
     *(float*)((char*)m_vars + 0x964) = atk;
-    if (ctx.w2 == 1) {
+    if (ctx.w08 == 1) {
         *(long*)((char*)m_initVars + 0x2d20) = 1;
     } else {
         *(long*)((char*)m_initVars + 0x2d20) = 0;

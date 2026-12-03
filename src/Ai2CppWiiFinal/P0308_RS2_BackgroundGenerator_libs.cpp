@@ -98,8 +98,8 @@ long RS2_BackgroundGenerator_libs::BackGen_ActiveIdGet(long id) {
     SCR2CPP_Context ctx(m_scr);
     long off = id * 0x120;
     if (BGL((char*)m_initVars + off, 0x3b0) == 0) return -1;
-    long idx = 0;
     long base = id * 0x44;
+    long idx = 0;
     long remaining = BGL((char*)m_initVars + off, 0x3b4) + 1;
     while (remaining != 0) {
         if (BGL((char*)m_vars + base + idx * 4, 0x18) != 0) {
@@ -171,10 +171,11 @@ void RS2_BackgroundGenerator_libs::BackGen_SpawnListInit(long id) {
     }
 }
 
+static char lbl_1_rodata_9BF0[] = "[BackgroundGenerator] Too many objects spawned for this pattern.";
 // NONMATCHING: 98.0% stack/register order of temporaries
 void RS2_BackgroundGenerator_libs::BackGen_SpawnCreate(long id, float dt) {
     SCR2CPP_Context ctx(m_scr);
-    Debug_Assert(m_scr, ObjFromHandle((long)m_obj), BGL((char*)m_initVars + id * 0x120, 0x3a0) < 20, "[BackgroundGenerator] Too many objects spawned for this pattern.");
+    Debug_Assert(m_scr, ObjFromHandle((long)m_obj), BGL((char*)m_initVars + id * 0x120, 0x3a0) < 20, lbl_1_rodata_9BF0);
     object gao = BackGen_NewSpawnGaoGet(id);
     void* h = gao.m_handle;
     if (h != 0) {
@@ -287,11 +288,12 @@ void RS2_BackgroundGenerator_libs::BackGen_Update(float dt) {
 long RS2_BackgroundGenerator_libs::TExec_BackGen_PoolActiveSet(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     char* sp = (char*)&stk;
+    long k = 0;
     long a = (long)BGF(sp, 0x14);
     long b = (long)BGF(sp, 0x18);
     BGL((char*)m_initVars + a * 0x120, 0x3b8) = b;
     if (BGL((char*)m_initVars + a * 0x120, 0x3b8) > 0) {
-        for (long k = 0; k < BGL((char*)m_initVars + a * 0x120, 0x3ac); k++) {
+        for (k = 0; k < BGL((char*)m_initVars + a * 0x120, 0x3ac); k++) {
             BGL((char*)m_initVars + a * 0x120, 0x3bc + 4 * k) = BGL((char*)m_vars + a * 0x44, 0x18 + 4 * k);
         }
     }

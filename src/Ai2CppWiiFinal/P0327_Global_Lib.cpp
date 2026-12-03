@@ -84,11 +84,11 @@ object Global_DuplicateInGlobal(SCR* scr, object a, object b) {
     return r;
 }
 
-// NONMATCHING: 86% switch layout and register order around the world assignment
 object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
     OBJ* d = OBJ_Duplicate_C((OBJ*)b.m_handle);
     object r = ObjH(d);
     long k = OBJ_WorldKeyGet_C((OBJ*)b.m_handle);
+    long hit = 0;
     switch (k) {
     case 0x10000120:
     case 0x0b3016bf:
@@ -98,8 +98,11 @@ object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
     case 0x36310f44:
     case 0x1000014b:
     case 0x4d31182e:
-        OBJ_WorldAssign_C(d, Global_GetCurrentGlobalWorld(scr, a));
+        hit = 1;
         break;
+    }
+    if (hit) {
+        OBJ_WorldAssign_C(d, Global_GetCurrentGlobalWorld(scr, a));
     }
     return r;
 }
@@ -274,21 +277,29 @@ long Global_TipDisplay(SCR* scr, object o, long a, long b, long c) {
 }
 
 // NONMATCHING: 96% the original shares one return block for the early returns
+static char lbl_1_rodata_B348[] = "[K3D_SplashTexture_Hide] Tips #";
+
 long Global_TipHide(SCR* scr, object o) {
-    if (*(long*)(UNIV() + 0x13cf0) != -1) {
-        if (*(long*)(UNIV() + 0x13cf4) != -1) {
-            float dt = TIME_Get_C() - (float)*(long*)(UNIV() + 0x13cf4);
-            if (dt < 5.0f) {
-                return 0;
-            }
-        }
-        DBG_TraceString_C(scr, 9, "[K3D_SplashTexture_Hide] Tips #");
-        DBG_TraceInt_C(scr, 9, *(long*)(UNIV() + 0x13cf0));
-        DBG_TraceEOL_C(scr, 9);
-        K3D_SplashTexture_Hide_C();
-        *(long*)(UNIV() + 0x13cf0) = -1;
-        *(long*)(UNIV() + 0x13cf4) = -1;
+    if (*(long*)(UNIV() + 0x13cf0) == -1) {
+        goto RET1;
     }
+    if (*(long*)(UNIV() + 0x13cf4) != -1) {
+        float dt = TIME_Get_C() - (float)*(long*)(UNIV() + 0x13cf4);
+        if (dt < 5.0f) {
+            return 0;
+        }
+    }
+    DBG_TraceString_C(scr, 9, lbl_1_rodata_B348);
+    DBG_TraceInt_C(scr, 9, *(long*)(UNIV() + 0x13cf0));
+    DBG_TraceEOL_C(scr, 9);
+    K3D_SplashTexture_Hide_C();
+    *(long*)(UNIV() + 0x13cf0) = -1;
+    *(long*)(UNIV() + 0x13cf4) = -1;
+    {
+        long rv = 1;
+        return rv;
+    }
+RET1:
     return 1;
 }
 

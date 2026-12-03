@@ -1,6 +1,6 @@
 #include "ai2cpp/interfaces.h"
 
-struct S_DamageContext { char pad[0x74]; };
+#include "ai2cpp/damage.h"
 
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 long SCR_ObjMe_C();

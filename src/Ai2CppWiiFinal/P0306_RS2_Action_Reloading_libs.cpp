@@ -276,7 +276,6 @@ void RS2_Action_Reloading_libs::Action_Reinit() {
 }
 
 // Action_GetNextState__25RS2_Action_Reloading_libsFv
-// NONMATCHING: 99.5% register choice for the 0x10 slot base (r3/r4 swapped)
 long RS2_Action_Reloading_libs::Action_GetNextState() {
     SCR2CPP_Context ctx(m_scr);
     Action_Reinit();
@@ -286,12 +285,13 @@ long RS2_Action_Reloading_libs::Action_GetNextState() {
         RL_HUD()->Hud_GunEndReload();
     }
     RL_VAR(0x104) = 0;
-    char* vars = (char*)m_vars;
-    long idx = *(long*)(vars + 0x10);
-    if (idx != -1) {
-        *(long*)(vars + 0x10) = -1;
-        long rv = *(long*)((char*)m_vars + 0x1c + (idx << 2));
-        return rv;
+    long old;
+    long nxt;
+    if (*(long*)((char*)m_vars + 0x10) != -1) {
+        old = *(long*)((char*)m_vars + 0x10);
+        *(long*)((char*)m_vars + 0x10) = -1;
+        nxt = *(long*)((char*)m_vars + 0x1c + old * 4);
+        return nxt;
     }
     return 0;
 }

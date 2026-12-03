@@ -1,16 +1,6 @@
 #include "ai2cpp/interfaces.h"
 
-struct S_DamageContext {
-    long f00; long f04; long f08; long f0C; long f10; long f14;
-    long f18; long f1C; long f20; long f24; long f28; long f2C;
-    float f30; float f34; float f38; float f3C;
-    vector v40;
-    vector v4C;
-    vector v58;
-    float f64;
-    long f68; long f6C;
-    long result;   // 0x70
-};
+#include "ai2cpp/damage.h"
 
 struct RS2_Actor_Enhanced_vars {
     long active;      // 0x0
@@ -156,18 +146,18 @@ void RS2_Actor_Enhanced_libs::Actor_Activate(long a) {
 void RS2_Actor_Enhanced_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context c(m_scr);
     S_DamageContext& in = ((RS2_Actor_Enhanced_initvars*)m_initVars)->in;
-    in.f00 = ctx.f00;
-    in.f04 = ctx.f04;
-    in.f08 = ctx.f08;
-    in.f0C = ctx.f0C;
-    in.f10 = ctx.f10;
-    in.f14 = ctx.f14;
-    in.f18 = ctx.f18;
-    in.f1C = ctx.f1C;
-    in.f20 = ctx.f20;
-    in.f24 = ctx.f24;
-    in.f28 = ctx.f28;
-    in.f2C = ctx.f2C;
+    (*(long*)&in.o0) = (*(long*)&ctx.o0);
+    in.w04 = ctx.w04;
+    in.w08 = ctx.w08;
+    in.w0C = ctx.w0C;
+    in.w10 = ctx.w10;
+    in.w14 = ctx.w14;
+    in.w18 = ctx.w18;
+    in.w1C = ctx.w1C;
+    in.w20 = ctx.w20;
+    in.w24 = ctx.w24;
+    in.w28 = ctx.w28;
+    in.w2C = ctx.w2C;
     in.f30 = ctx.f30;
     in.f34 = ctx.f34;
     in.f38 = ctx.f38;
@@ -176,34 +166,34 @@ void RS2_Actor_Enhanced_libs::Actor_TakeDamage(S_DamageContext ctx) {
     in.v4C = ctx.v4C;
     in.v58 = ctx.v58;
     in.f64 = ctx.f64;
-    in.f68 = ctx.f68;
-    in.f6C = ctx.f6C;
+    in.w68 = ctx.w68;
+    in.w6C = ctx.w6C;
     in.result = ctx.result;
 }
 // NONMATCHING: 99.7% SCR guard lands at r1+0x30 instead of r1+0x2c (stack slot layout)
 void RS2_Actor_Enhanced_libs::Actor_DamageContext_Reset(S_DamageContext& ctx) {
     SCR2CPP_Context c(m_scr);
-    ctx.f00 = SCR_ObjMe_C();
+    (*(long*)&ctx.o0) = SCR_ObjMe_C();
     ctx.f3C = TIME_Get_C();
-    ctx.f08 = 1;
-    ctx.f0C = 0;
-    ctx.f28 = -1;
-    ctx.f2C = 0;
+    ctx.w08 = 1;
+    ctx.w0C = 0;
+    ctx.w28 = -1;
+    ctx.w2C = 0;
     ctx.f30 = 0.0f;
     ctx.f38 = 0.0f;
-    ctx.f18 = 0;
-    ctx.f1C = 0;
-    ctx.f14 = 0;
-    ctx.f04 = 0;
+    ctx.w18 = 0;
+    ctx.w1C = 0;
+    ctx.w14 = 0;
+    ctx.w04 = 0;
     ctx.result = 0;
-    ctx.f10 = 0;
-    ctx.f24 = 0;
-    ctx.f20 = 0;
+    ctx.w10 = 0;
+    ctx.w24 = 0;
+    ctx.w20 = 0;
     ctx.v4C = vector(0.0f, 0.0f, 0.0f);
     ctx.v40 = vector(0.0f, 0.0f, 0.0f);
     ctx.v40 = vector(0.0f, 0.0f, 0.0f);
-    ctx.f68 = 0;
-    ctx.f6C = 0;
+    ctx.w68 = 0;
+    ctx.w6C = 0;
 }
 void RS2_Actor_Enhanced_libs::Actor_DamageContextOut_Reset() {
     SCR2CPP_Context ctx(m_scr);

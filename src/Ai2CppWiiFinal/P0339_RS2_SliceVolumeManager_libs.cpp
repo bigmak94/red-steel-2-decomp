@@ -185,12 +185,12 @@ long RS2_SliceVolumeManager_libs::SliceVolumeManager_LastInit(ViD_tt_Stock_& stk
 void RS2_SliceVolumeManager_libs::SVM_AssignAccessories(object o, MDF* mdf) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 11; i++) {
-        if (SCR_ObjRefResolve_C(IVU(0xF4 + i * 4)) == (unsigned long)o.m_handle) {
+        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0xF4)) == (unsigned long)o.m_handle) {
             ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessory(*(object*)((char*)m_initVars + 0xC8 + i * 4));
         }
     }
     for (long i = 0; i < 11; i++) {
-        if (SCR_ObjRefResolve_C(IVU(0x14C + i * 4)) == (unsigned long)o.m_handle) {
+        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x14C)) == (unsigned long)o.m_handle) {
             ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessoryFixe(*(object*)((char*)m_initVars + 0x120 + i * 4));
             ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessoryFixeLastMat(IVL(0x178 + i * 4));
         }
@@ -204,7 +204,7 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_FakeIsDestroyed(object o) {
         if (IVU(4 + i * 4) == (unsigned long)o.m_handle) {
             if (IVL(0x34 + i * 4) != 0) {
                 ((RS2_SliceVolumeFake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IVP(0x34 + i * 4), 0, 0)))->SVF_ActiveTrigger();
-                IVL(0x34 + i * 4) = 0;
+                *(long*)((char*)m_initVars + 0x34 + i * 4) = 0;
             }
             i = 12;
         }
@@ -289,8 +289,10 @@ long RS2_SliceVolumeManager_libs::SliceVolumeManager_IsThisAttackValid(float f) 
 // NONMATCHING: 99.8% loop counter and base register allocation differ
 object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRequest(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    for (long k = 0; k < 11; k++, off += 4) {
+    long off;
+    long k = 0;
+    off = 0;
+    for (; k < 11; k++, off += 4) {
         if (*(unsigned long*)((char*)m_initVars + off + 0xF4) == 0 || SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + off + 0xF4)) == 0) {
             *(unsigned long*)((char*)m_initVars + off + 0xF4) = OBJ_ObjRefGet_C((OBJ*)o.m_handle);
             return *(object*)((char*)m_initVars + off + 0xC8);
@@ -302,8 +304,10 @@ object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRequest(object o
 // NONMATCHING: 97.5% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    for (long k = 0; k < 11; k++, off += 4) {
+    long off;
+    long k = 0;
+    off = 0;
+    for (; k < 11; k++, off += 4) {
         char* e = (char*)m_initVars + off;
         if ((unsigned long)o.m_handle == *(unsigned long*)(e + 0xC8)) {
             *(long*)(e + 0xF4) = 0;
@@ -317,8 +321,10 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryGiveBack(object o)
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRegister(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
-        long off = 0;
-        for (long k = 0; k < 11; k++, off += 4) {
+        long off;
+        long k = 0;
+        off = 0;
+        for (; k < 11; k++, off += 4) {
             object r = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, o, o);
             *(long*)((char*)m_initVars + off + 0xC8) = (long)r.m_handle;
             OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + off + 0xC8), 0);
@@ -330,8 +336,10 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRegister(object o)
 // NONMATCHING: 99.8% loop counter/zero register allocation differs
 object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeRequest(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    for (long k = 0; k < 11; k++, off += 4) {
+    long off;
+    long k = 0;
+    off = 0;
+    for (; k < 11; k++, off += 4) {
         if (*(unsigned long*)((char*)m_initVars + off + 0x14C) == 0 || SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + off + 0x14C)) == 0) {
             *(unsigned long*)((char*)m_initVars + off + 0x14C) = OBJ_ObjRefGet_C((OBJ*)o.m_handle);
             if (*(void**)((char*)m_initVars + off + 0x120) != 0) {
@@ -346,8 +354,8 @@ object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeRequest(obje
 // NONMATCHING: 97.7% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
     long k = 0;
+    long off = 0;
     for (; k < 11; k++, off += 4) {
         char* e = (char*)m_initVars + off;
         if ((unsigned long)o.m_handle == *(unsigned long*)(e + 0x120)) {

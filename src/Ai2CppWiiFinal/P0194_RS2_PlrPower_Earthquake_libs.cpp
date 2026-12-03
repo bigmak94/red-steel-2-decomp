@@ -43,18 +43,7 @@ public:
 };
 
 // ---- Layouts / externals used by this file ----
-struct S_DamageContext {
-    S_DamageContext(const S_DamageContext& o);
-    long w[12];        // 0x00
-    float f[4];        // 0x30
-    vector v40;        // 0x40
-    vector v4C;        // 0x4C
-    vector v58;        // 0x58
-    float f64;         // 0x64
-    long w68;          // 0x68
-    long w6C;          // 0x6C
-    long w70;          // 0x70
-};
+#include "ai2cpp/damage.h"
 struct EQ_InitVars {
     float f0;               // 0x00
     float f4;               // 0x04
@@ -254,7 +243,7 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_NotifyEnemyManagerEnd() {
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_PlaySound() {
     SCR2CPP_Context ctx(m_scr);
     MDF* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
-    if (EQ_IV->ctx28.w[6] == 4) {
+    if (EQ_IV->ctx28.w18 == 4) {
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_PlaySoundFromKatanaBank(0x4a);
     } else {
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_PlaySoundFromKatanaBank(0x49);
@@ -263,42 +252,42 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_PlaySound() {
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_Launch(S_DamageContext ctx, vector a, vector b, float f) {
     SCR2CPP_Context c(m_scr);
     EQ_InitVars* iv = EQ_IV;
-    iv->ctx28.w[0] = ctx.w[0];
-    iv->ctx28.w[1] = ctx.w[1];
-    iv->ctx28.w[2] = ctx.w[2];
-    iv->ctx28.w[3] = ctx.w[3];
-    iv->ctx28.w[4] = ctx.w[4];
-    iv->ctx28.w[5] = ctx.w[5];
-    iv->ctx28.w[6] = ctx.w[6];
-    iv->ctx28.w[7] = ctx.w[7];
-    iv->ctx28.w[8] = ctx.w[8];
-    iv->ctx28.w[9] = ctx.w[9];
-    iv->ctx28.w[10] = ctx.w[10];
-    iv->ctx28.w[11] = ctx.w[11];
-    iv->ctx28.f[0] = ctx.f[0];
-    iv->ctx28.f[1] = ctx.f[1];
-    iv->ctx28.f[2] = ctx.f[2];
-    iv->ctx28.f[3] = ctx.f[3];
+    (*(long*)&iv->ctx28.o0) = (*(long*)&ctx.o0);
+    iv->ctx28.w04 = ctx.w04;
+    iv->ctx28.w08 = ctx.w08;
+    iv->ctx28.w0C = ctx.w0C;
+    iv->ctx28.w10 = ctx.w10;
+    iv->ctx28.w14 = ctx.w14;
+    iv->ctx28.w18 = ctx.w18;
+    iv->ctx28.w1C = ctx.w1C;
+    iv->ctx28.w20 = ctx.w20;
+    iv->ctx28.w24 = ctx.w24;
+    iv->ctx28.w28 = ctx.w28;
+    iv->ctx28.w2C = ctx.w2C;
+    iv->ctx28.f30 = ctx.f30;
+    iv->ctx28.f34 = ctx.f34;
+    iv->ctx28.f38 = ctx.f38;
+    iv->ctx28.f3C = ctx.f3C;
     iv->ctx28.v40 = ctx.v40;
     iv->ctx28.v4C = ctx.v4C;
     iv->ctx28.v58 = ctx.v58;
     iv->ctx28.f64 = ctx.f64;
     iv->ctx28.w68 = ctx.w68;
     iv->ctx28.w6C = ctx.w6C;
-    iv->ctx28.w70 = ctx.w70;
+    iv->ctx28.result = ctx.result;
     EQ_IV->v10 = a;
     EQ_IV->v1C = b;
     float t = TIME_Get_C() - EQ_IV->fBC;
     if (t < 4.0f) {
         EQ_IV->c0 = EQ_IV->c0 + 1;
         if (EQ_IV->c0 > 2) {
-            EQ_IV->ctx28.w[6] = 1;
+            EQ_IV->ctx28.w18 = 1;
         }
     } else {
         EQ_IV->c0 = 0;
     }
     EQ_IV->fBC = TIME_Get_C();
-    if (EQ_IV->ctx28.w[6] == 4) {
+    if (EQ_IV->ctx28.w18 == 4) {
         EQ_IV->fC = 15.0f * f;
         EQ_IV->f4 = 1.0f;
     } else {

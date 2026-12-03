@@ -4,13 +4,7 @@
 struct SCR_tt_Function_;
 struct MDF;
 
-struct S_DamageContext {
-    long m_00, m_04, m_08, m_0c, m_10, m_14, m_18, m_1c, m_20, m_24, m_28, m_2c;
-    float m_30, m_34, m_38, m_3c;
-    long m_40, m_44, m_48, m_4c, m_50, m_54, m_58, m_5c, m_60;
-    float m_64;
-    long m_68, m_6c, m_70;
-};
+#include "ai2cpp/damage.h"
 
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 void SCR_TrackChange_C(long a, SCR_tt_Function_* fn);
@@ -108,7 +102,7 @@ void RS2_SwingerZ_libs::Actor_TakeDamage(S_DamageContext ctx) {
     *(float*)((char*)m_initVars + 0x1C) = 3.14159274f * (*(float*)((char*)m_initVars + 0x10) / 180.0f);
     vector v38;
     OBJ_PosGet_C(m_obj, &v38);
-    vector v44 = v38 - *(vector*)&ctx.m_40;
+    vector v44 = v38 - *(vector*)&(*(long*)((char*)&ctx + 0x40));
     vector v50;
     MTH_VecGlobalToLocal_C(m_obj, &v44, &v50);
     vector v5c;
@@ -116,15 +110,15 @@ void RS2_SwingerZ_libs::Actor_TakeDamage(S_DamageContext ctx) {
     v5c.y = v50.y;
     v5c.z = 0.0f;
     float len = MTH_VecNorm_C(&v5c);
-    float f31 = (ctx.m_38 * *(float*)((char*)m_initVars + 0xC)) * (len / *(float*)((char*)m_initVars + 0x4));
+    float f31 = (ctx.f38 * *(float*)((char*)m_initVars + 0xC)) * (len / *(float*)((char*)m_initVars + 0x4));
     vector v8;
     OBJ_BankingGet_C(m_obj, &v8);
     vector v14;
     OBJ_PosGet_C(m_obj, &v14);
-    vector v20 = v14 - *(vector*)&ctx.m_40;
+    vector v20 = v14 - *(vector*)&(*(long*)((char*)&ctx + 0x40));
     vector v2c;
     MTH_VecRotate_C(&v20, 1.5707964f, &v8, &v2c);
-    if (MTH_VecDotProduct_C(&v2c, (MTH_tt_Vector3*)&ctx.m_4c) < 0.0f) f31 = -f31;
+    if (MTH_VecDotProduct_C(&v2c, (MTH_tt_Vector3*)&(*(long*)((char*)&ctx + 0x4C))) < 0.0f) f31 = -f31;
     *(float*)((char*)m_initVars + 0x14) += f31;
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
     SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_628);

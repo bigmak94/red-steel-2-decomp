@@ -160,9 +160,9 @@ long RS2_EnemyPositioningManager_libs::EPM_Init() {
     }
     float c = 0.25f / (float)*(long*)((char*)m_initVars + 0x2c3c);
     long off = 0;
-    for (long k = 0; k < *(long*)((char*)m_initVars + 0x2c3c); k++) {
+    long k = 0;
+    for (; k < *(long*)((char*)m_initVars + 0x2c3c); k++, off += 0x58) {
         *(float*)((char*)m_initVars + off + 0x88) = (float)k * c + c;
-        off += 0x58;
     }
     return 1;
 }
@@ -203,9 +203,10 @@ long RS2_EnemyPositioningManager_libs::EPM_GetAvailableSlot(object o, long mask,
         long idxA = -1;
         OBJ_SightGet_C(m_obj, &sight);
         long off = 0;
-        for (long i = 0; i < *(long*)((char*)m_initVars + 0x2c3c); i++) {
+        long i = 0;
+        for (; i < *(long*)((char*)m_initVars + 0x2c3c); i++, off += 0x58) {
             if ((((EPM_Slot*)((char*)m_initVars + off))->type & mask) != 0) {
-                if (((EPM_Slot*)((char*)m_initVars + off))->f78 != 0 || ((EPM_Slot*)((char*)m_initVars + off))->owner == (long)o.m_handle) {
+                if (((EPM_Slot*)((char*)m_initVars + off))->f78 != 0 || ((EPM_Slot*)((char*)m_initVars + off))->owner == (unsigned long)o.m_handle) {
                     if (((EPM_Slot*)((char*)m_initVars + off))->f80 != 0) {
                         vector t2 = ((EPM_Slot*)((char*)m_initVars + off))->off + ((EPM_Slot*)((char*)m_initVars + off))->pos;
                         float d2 = MTH_VecSqrDistance_C(&pos, &t2);
@@ -225,7 +226,6 @@ long RS2_EnemyPositioningManager_libs::EPM_GetAvailableSlot(object o, long mask,
                     }
                 }
             }
-            off += 0x58;
         }
         if (idxA >= 0) {
             return idxA;
@@ -249,9 +249,10 @@ long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long
         long idx = -1;
         OBJ_SightGet_C(m_obj, &sight);
         long off = 0;
-        for (long i = 0; i < *(long*)((char*)m_initVars + 0x2c3c); i++) {
+        long i = 0;
+        for (; i < *(long*)((char*)m_initVars + 0x2c3c); i++, off += 0x58) {
             if ((((EPM_Slot*)((char*)m_initVars + off))->type & mask) != 0) {
-                if (((EPM_Slot*)((char*)m_initVars + off))->f78 != 0 || (b == 1 && ((EPM_Slot*)((char*)m_initVars + off))->owner == (long)o.m_handle)) {
+                if (((EPM_Slot*)((char*)m_initVars + off))->f78 != 0 || (b == 1 && ((EPM_Slot*)((char*)m_initVars + off))->owner == (unsigned long)o.m_handle)) {
                     if (((EPM_Slot*)((char*)m_initVars + off))->f80 == 1) {
                         if (((EPM_Slot*)((char*)m_initVars + off))->f7c == 1 || a == 0) {
                             vector t2 = ((EPM_Slot*)((char*)m_initVars + off))->off + ((EPM_Slot*)((char*)m_initVars + off))->pos;
@@ -266,7 +267,6 @@ long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long
                     }
                 }
             }
-            off += 0x58;
         }
         return idx;
     }

@@ -1,14 +1,6 @@
 #include "ai2cpp/interfaces.h"
 
-struct S_DamageContext {
-    long w[12];        // 0x00-0x2F
-    float f[4];        // 0x30-0x3F
-    vector v[3];       // 0x40, 0x4C, 0x58
-    float g;           // 0x64
-    long w68;          // 0x68
-    long w6c;          // 0x6C
-    long result;       // 0x70
-};
+#include "ai2cpp/damage.h"
 
 long SCR_ObjMe_C();
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
@@ -210,31 +202,31 @@ public:
 void RS2_Breakable_Directional_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     if (P0079_W(m_vars, 0x3c) == 0) {
-        if (ctx.w[5] != P0079_W(m_vars, 0x40)) return;
+        if (ctx.w14 != P0079_W(m_vars, 0x40)) return;
     } else {
         long v44 = P0079_W(m_vars, 0x44);
         if (v44 == 0) {
-            long c = ctx.w[5];
+            long c = ctx.w14;
             if (c == 8 || c == 4) return;
         }
         if (v44 == 1) {
-            if ((unsigned long)(ctx.w[5] - 1) <= 1) return;
+            if ((unsigned long)(ctx.w14 - 1) <= 1) return;
         }
     }
-    if (ctx.w[2] == 1) {
-        if (P0079_F(m_vars, 0x38) == ctx.f[3]) return;
-        P0079_F(m_vars, 0x38) = ctx.f[3];
+    if (ctx.w08 == 1) {
+        if (P0079_F(m_vars, 0x38) == ctx.f3C) return;
+        P0079_F(m_vars, 0x38) = ctx.f3C;
     }
-    P0079_W(m_initVars, 0xa0) = ctx.w[2];
-    P0079_W(m_initVars, 0xa4) = ctx.w[3];
-    P0079_F(m_initVars, 0xd0) = ctx.f[2];
-    *(vector*)((char*)m_initVars + 0xd8) = ctx.v[0];
-    *(vector*)((char*)m_initVars + 0xe4) = ctx.v[1];
-    P0079_W(m_initVars, 0xb0) = ctx.w[6];
+    P0079_W(m_initVars, 0xa0) = ctx.w08;
+    P0079_W(m_initVars, 0xa4) = ctx.w0C;
+    P0079_F(m_initVars, 0xd0) = ctx.f38;
+    *(vector*)((char*)m_initVars + 0xd8) = ctx.v40;
+    *(vector*)((char*)m_initVars + 0xe4) = ctx.v4C;
+    P0079_W(m_initVars, 0xb0) = ctx.w18;
     if (P0079_W(m_initVars, 0x170) != 0) {
         if (P0079_W(m_vars, 0x4c) != 0) Breakable_PlayHit();
-        if (ctx.w[2] == 1) {
-            SCR* s = OBJ_MDFGet_C((OBJ*)ctx.w[0], 0, 0);
+        if (ctx.w08 == 1) {
+            SCR* s = OBJ_MDFGet_C((OBJ*)(*(long*)&ctx.o0), 0, 0);
             ((P0079_NativeProxy*)SCR_go_GetNativeObject(s))->P0079_slot48(ObjMe());
         }
         return;
@@ -248,22 +240,22 @@ void RS2_Breakable_Directional_libs::Actor_TakeDamage(S_DamageContext ctx) {
     if (P0079_W(m_vars, 0x4c) != 0) Breakable_PlayHit();
     switch (P0079_W(m_initVars, 0x130)) {
     case 1:
-        if (ctx.w[2] != 2) return;
+        if (ctx.w08 != 2) return;
         goto BC8;
     case 2:
-        if (ctx.w[2] != 1) return;
+        if (ctx.w08 != 1) return;
         goto BC8;
     case 3:
-        if (ctx.w[2] == 1 && P0079_W(m_initVars, 0xb0) >= 4) goto BC8;
+        if (ctx.w08 == 1 && P0079_W(m_initVars, 0xb0) >= 4) goto BC8;
         return;
     case 4:
         if (P0079_W(m_initVars, 0xb0) >= 4) goto BC8;
         return;
     case 5:
-        if (ctx.w[2] == 1) return;
+        if (ctx.w08 == 1) return;
         goto BC8;
     case 7:
-        if (ctx.w[2] == 2) return;
+        if (ctx.w08 == 2) return;
         goto BC8;
     default:
         goto BC8;
@@ -278,10 +270,10 @@ BC8:
             P0079_F(m_vars, 0x8) = P0079_F(m_vars, 0x8) - (float)P0079_W(m_initVars, 0x140);
             break;
         case 4:
-            P0079_F(m_vars, 0x8) = P0079_F(m_vars, 0x8) - ctx.f[2];
+            P0079_F(m_vars, 0x8) = P0079_F(m_vars, 0x8) - ctx.f38;
             break;
         case 9:
-            P0079_F(m_vars, 0x8) = P0079_F(m_vars, 0x8) - ctx.f[2];
+            P0079_F(m_vars, 0x8) = P0079_F(m_vars, 0x8) - ctx.f38;
             break;
         case 0xa:
             P0079_F(m_vars, 0x8) = 0.0f;
@@ -296,8 +288,8 @@ BC8:
     if (P0079_F(m_vars, 0x8) <= 0.0f) {
         Breakable_Destroyed();
     } else {
-        if (ctx.w[2] == 1 && P0079_W(m_vars, 0x48) != 0) {
-            SCR* s = OBJ_MDFGet_C((OBJ*)ctx.w[0], 0, 0);
+        if (ctx.w08 == 1 && P0079_W(m_vars, 0x48) != 0) {
+            SCR* s = OBJ_MDFGet_C((OBJ*)(*(long*)&ctx.o0), 0, 0);
             ((P0079_NativeProxy*)SCR_go_GetNativeObject(s))->P0079_slot48(ObjMe());
         }
         long t = Breakable_FindTransition();

@@ -374,14 +374,13 @@ struct RS2_SfxManager_libs { void SfxManager_Fx_SetId_Free(object, long); };
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
 
-// NONMATCHING: 99.6% last branch is beq instead of bne (cror-form of the f<=0 test not reproduced)
 long RS2_WeaponAuto::_WeaponAuto_Loop() {
     for (long i = 0; i < 10; i++) {
         long off = i * 4;
         float f = *(float*)((char*)m_initVars + off + 0xee0);
         if (f > 0.0f) {
             f -= TIME_GetDT_C();
-            if (f >= 0.0f) {
+            if (f <= 0.0f) {
                 object me = ObjFromHandle(SCR_ObjMe_C());
                 ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Free(me, *(long*)((char*)m_initVars + off + 0xeb8));
                 *(float*)((char*)m_initVars + off + 0xee0) = -1.0f;

@@ -419,10 +419,9 @@ long RS2_WeaponWinchesterFps_libs::Weapon_IsPlayerWeapon() {
 // WeaponGetDataSets__28RS2_WeaponWinchesterFps_libsFv
 // NONMATCHING: 98.5% base+0 offset folds to mr instead of addi r4,r31,0
 void RS2_WeaponWinchesterFps_libs::WeaponGetDataSets() {
-    char* base = sb;
-    unsigned long z = 0;
+    const char* base = sb;
     SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, (char*)(base + z));
+    *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x00));
     *(long*)((char*)m_initVars + 0x238) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x18));
     *(long*)((char*)m_initVars + 0x23c) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x30));
     *(long*)((char*)m_initVars + 0x240) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x4c));
@@ -605,4 +604,19 @@ RS2_WeaponWinchesterFps_libs::RS2_WeaponWinchesterFps_libs(SCR* scr) : RS2_Weapo
 // __dt__28RS2_WeaponWinchesterFps_libsFv
 RS2_WeaponWinchesterFps_libs::~RS2_WeaponWinchesterFps_libs() {}
 
-// StaticInit__28RS2_WeaponWinchesterFps_libsFv
+// StaticInit__28RS2_WeaponWinchesterFps_libsFv
+void RS2_WeaponWinchesterFps_libs::StaticInit() {
+    WeaponWinchesterFps_Functions_StaticInit();
+}
+
+// Init__28RS2_WeaponWinchesterFps_libsFP3SCR
+void RS2_WeaponWinchesterFps_libs::Init(SCR* scr) {
+    m_WeaponWinchesterFps_Functions_Init_88 = (void*)WeaponWinchesterFps_Functions_Init(scr);
+}
+
+// WeaponWinchesterFps_Functions_StaticInit__28RS2_WeaponWinchesterFps_libsFv
+void RS2_WeaponWinchesterFps_libs::WeaponWinchesterFps_Functions_StaticInit() {}
+
+// WeaponWinchesterFps_Functions_Init__28RS2_WeaponWinchesterFps_libsFP3SCR
+long RS2_WeaponWinchesterFps_libs::WeaponWinchesterFps_Functions_Init(SCR*) { return 0; }
+

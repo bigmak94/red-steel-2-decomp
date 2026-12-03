@@ -31,7 +31,7 @@ class RS2_Breakable_libs { public: long Breakable_IsDestroyed(); void Breakable_
 class RS2_Breakable_Fake_libs { public: void Breakable_Fake_Destroy(); };
 class RS2_Enemy_queries { public: long Enemy_IsLyingOnGround(); long Enemy_IsKilled(); };
 class RS2_Breakable_probe : public SCR2CPP_BaseModel { public: virtual void p7(); virtual long p8(); };
-struct S_DamageContext { char pad[0x74]; S_DamageContext(const S_DamageContext& o); };
+#include "ai2cpp/damage.h"
 void* SCR_go_GetUniverseInit();
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);

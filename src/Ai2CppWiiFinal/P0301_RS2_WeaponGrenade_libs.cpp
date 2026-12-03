@@ -530,28 +530,29 @@ L1838:
     return 1;
 }
 
-// NONMATCHING: 85.9% dispatch through unresolved vtable slot of target class
+// NONMATCHING: 91.5% dispatch through unresolved vtable slot of target class
 void RS2_WeaponGrenade_libs::Weapon_Grenade_ProcessDamageOnNpc() {
     SCR2CPP_Context ctx(m_scr);
     long cnt = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
     for (long i = 0; i < cnt; i++) {
         object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
-        OBJ* eo = (OBJ*)e.m_handle;
         if (Weapon_Grenade_ShouldActorTakeDamage(e)) {
-            OBJ* ob = (OBJ*)OBJ_MDFGet_C(eo, 0, 0);
-            ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
+            OBJ* ob = (OBJ*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0);
+            S_DamageContext c = *(S_DamageContext*)((char*)m_initVars + 0x24);
+            ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(c);
         }
     }
 }
 
-// NONMATCHING: 86.1% dispatch through unresolved vtable slot of target class
+// NONMATCHING: 92.2% dispatch through unresolved vtable slot of target class
 void RS2_WeaponGrenade_libs::Weapon_Grenade_ProcessDamageOnPlayer() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
     OBJ* p = (OBJ*)SCR_MainActorGet_C(0);
     if (Weapon_Grenade_ShouldPlayerTakeDamage(ObjFromHandle((long)p))) {
         OBJ* ob = (OBJ*)OBJ_MDFGet_C(p, 0, 0);
-        ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
+        S_DamageContext c = *(S_DamageContext*)((char*)m_initVars + 0x24);
+        ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(c);
     }
 }
 
@@ -737,7 +738,7 @@ void RS2_WeaponGrenade_libs::WeaponShoot(object o, vector a, vector b, long c) {
 }
 
 // Actor_TakeDamage__22RS2_WeaponGrenade_libsF15S_DamageContext
-// NONMATCHING: 97.4% early-return epilogue layout
+// NONMATCHING: 99.8% early-return epilogue layout
 void RS2_WeaponGrenade_libs::Actor_TakeDamage(S_DamageContext c) {
     SCR2CPP_Context ctx(m_scr);
     if (RS2G_MV_L(0x188) == 0) {

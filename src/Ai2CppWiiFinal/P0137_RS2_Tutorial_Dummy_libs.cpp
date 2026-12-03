@@ -774,17 +774,7 @@ static RS2_PlayerController_libs* TD_PC(long mod) {
     return (RS2_PlayerController_libs*)SCR_go_GetNativeObject(((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController());
 }
 
-struct S_DamageContext {
-    unsigned long w[12];
-    float f[4];
-    vector v40;
-    vector v4c;
-    vector v58;
-    float f64;
-    unsigned long w68;
-    unsigned long w6c;
-    unsigned long w70;
-};
+#include "ai2cpp/damage.h"
 
 static void TD_VirtCall0xC0(void* nat, object* o) {
     typedef void (*VFn)(void*, object*);
@@ -796,7 +786,7 @@ static void TD_VirtCall0xC0(void* nat, object* o) {
 void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
     char* st = lbl_1_bss_4A8;
     SCR2CPP_Context guard(m_scr);
-    float f3 = ctx.f[3];
+    float f3 = ctx.f3C;
     long mod;
     IVL(0x158) = 0;
     if (*(long*)m_vars == 0) {
@@ -810,7 +800,7 @@ void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
     }
     IVL(0x35c) = ACT_MixSetAt_C((ACT*)IVP(0x354), 0x21, 0xc, 1.0f, 1, 0);
     SCR_TrackChange_C(3, (SCR_tt_Function_*)*(void**)(st + 0x34));
-    mod = OBJ_GetModifier(m_scr, ObjFromHandle_((long)m_obj), ObjFromHandle_((long)ctx.w[0]), *(unsigned long*)(st + 0x40));
+    mod = OBJ_GetModifier(m_scr, ObjFromHandle_((long)m_obj), ObjFromHandle_((long)(*(long*)&ctx.o0)), *(unsigned long*)(st + 0x40));
     if (mod == 0) {
         return;
     }
@@ -826,7 +816,7 @@ void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
             }
         } else {
             IVF(0x160) = f3;
-            if (ctx.w[2] == 1) {
+            if (ctx.w08 == 1) {
                 IVL(0x164) = 1;
             } else {
                 IVL(0x164) = 0;
