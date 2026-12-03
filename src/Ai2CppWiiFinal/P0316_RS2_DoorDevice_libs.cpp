@@ -289,8 +289,10 @@ public:
 #define DDIL(off) (*(long*)((char*)m_initVars + (off)))
 #define NATIVE_MDF(h, a, b) SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)(h), (a), (b)))
 
-static void* lbl_1_bss_B6C;
-static void* lbl_1_bss_B70;
+object lbl_1_bss_B6C;  // constructed by this unit's static initializer (fn_1_1DF448)
+#define lbl_1_bss_B6C (*(void**)&lbl_1_bss_B6C)
+object lbl_1_bss_B70;  // constructed by this unit's static initializer (fn_1_1DF448)
+#define lbl_1_bss_B70 (*(void**)&lbl_1_bss_B70)
 static unsigned long lbl_1_bss_B68[3];
 static unsigned long lbl_1_bss_B78;
 

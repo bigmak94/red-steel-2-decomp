@@ -148,10 +148,12 @@ public:
     long Hud_FightScorePoppingEnded();
 };
 
-static void* lbl_1_bss_408;
+object lbl_1_bss_408;  // constructed by this unit's static initializer (fn_1_A50FC)
+#define lbl_1_bss_408 (*(void**)&lbl_1_bss_408)
 static unsigned long lbl_1_bss_410;
 static void* lbl_1_bss_418;
-static void* lbl_1_bss_40C;
+object lbl_1_bss_40C;  // constructed by this unit's static initializer (fn_1_A50FC)
+#define lbl_1_bss_40C (*(void**)&lbl_1_bss_40C)
 
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 #define IVF(o) (*(float*)((char*)m_initVars + (o)))

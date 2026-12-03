@@ -124,7 +124,8 @@ void WOR_RenderParamWorldChange_C(long);
 
 
 
-static OBJ* lbl_1_bss_D18;
+object lbl_1_bss_D18;  // constructed by this unit's static initializer (fn_1_21FBF4)
+#define lbl_1_bss_D18 (*(OBJ**)&lbl_1_bss_D18)
 long OBJ_MDFGet_C(OBJ*, long, long);
 
 

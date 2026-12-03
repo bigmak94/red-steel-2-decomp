@@ -6,7 +6,8 @@ struct MTH_tt_Matrix44;
 struct GEEA_IA_Action_Statics { unsigned long a; void* b; unsigned long c; };
 extern GEEA_IA_Action_Statics lbl_1_bss_DC0;
 // DoSlash/DoShoot address the .b/.c members through their own labels (separate lis/@l in the target):
-extern void* lbl_1_bss_DC4;           // == lbl_1_bss_DC0.b
+object lbl_1_bss_DC4;  // constructed by this unit's static initializer (fn_1_236E54)
+#define lbl_1_bss_DC4 (*(void**)&lbl_1_bss_DC4)
 extern unsigned long lbl_1_bss_DC8;   // == lbl_1_bss_DC0.c
 #define GIV(T, off) (*(T*)((char*)m_initVars + (off)))
 long SCR_ObjMe_C();

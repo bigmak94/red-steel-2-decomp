@@ -189,7 +189,8 @@ void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
 // statics written by StaticInit, read by _CrossDoor_Init (labels kept as separate statics)
 static void* lbl_1_bss_7FC;
-static void* lbl_1_bss_7F8;
+object lbl_1_bss_7F8;  // constructed by this unit's static initializer (fn_1_15AF58)
+#define lbl_1_bss_7F8 (*(void**)&lbl_1_bss_7F8)
 
 long RS2_CrossDoor::_CrossDoor_Init() {
     if (SCR_i_GetMetaLabel() != 1) {

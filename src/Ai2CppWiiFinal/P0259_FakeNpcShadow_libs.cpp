@@ -21,7 +21,8 @@ public:
     void FakeNpcShadow_Update();
 };
 
-extern void* lbl_1_bss_940;
+object lbl_1_bss_940;  // constructed by this unit's static initializer (fn_1_1887EC)
+#define lbl_1_bss_940 (*(void**)&lbl_1_bss_940)
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 VIS* MATANIM_CreateInstanceAnim_C(VIS*, long);
 void MATANIM_SUBTEX_SetFloat_C(long, long, long, long, float);

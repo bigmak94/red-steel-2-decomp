@@ -15,7 +15,8 @@ long Global_IsInChallenge(SCR* scr, object o);
 void Universe_Copy_Raw2Map(SCR* scr, object o, long a);
 long TIME_RealElapsed_C(float a, float b);
 
-extern void* lbl_1_bss_FC0;
+object lbl_1_bss_FC0;  // constructed by this unit's static initializer (fn_1_263FBC)
+#define lbl_1_bss_FC0 (*(void**)&lbl_1_bss_FC0)
 
 class RS2_CheckPointMgr_libs : public SCR2CPP_BaseModel, public virtual CheckPoint_LIB {
 public:

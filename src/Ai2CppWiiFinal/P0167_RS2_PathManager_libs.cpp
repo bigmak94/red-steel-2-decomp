@@ -21,7 +21,8 @@ void DBG_TraceObj_C(SCR* scr, long a, OBJ* o);
 void DBG_TraceEOL_C(SCR* scr, long a);
 void SCR_CBAdd_C(SCR* s, long id, SCR_tt_Signal_* sig);
 long SCR_CreateSignal(SCR* s, char* name, long (*fn)(void*, ViD_tt_Stock_&));
-static void* lbl_1_bss_5D8;
+object lbl_1_bss_5D8;  // constructed by this unit's static initializer (fn_1_F7D38)
+#define lbl_1_bss_5D8 (*(void**)&lbl_1_bss_5D8)
 
 class RS2_MinimapManager_libs {
 public:

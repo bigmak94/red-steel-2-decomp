@@ -237,7 +237,8 @@ class RS2_SfxManager_libs { public: object SfxManager_Sfx_SwitchHaloGet(object a
 class RS2_Tutorial_Switch_libs { public: void RS2_Tutorial_Switch_SetSwitch(object o); };
 
 // static handle (set in SwitchWMP_Ingredient_Interface_StaticInit)
-static long lbl_1_bss_9A0;
+object lbl_1_bss_9A0;  // constructed by this unit's static initializer (fn_1_19C43C)
+#define lbl_1_bss_9A0 (*(long*)&lbl_1_bss_9A0)
 
 #define VL(o) (*(long*)((char*)m_vars + (o)))
 #define VF(o) (*(float*)((char*)m_vars + (o)))

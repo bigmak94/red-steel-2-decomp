@@ -27,7 +27,8 @@ public:
     void* ChestSpawner_Functions_Init(SCR* scr);
 };
 
-extern void* lbl_1_bss_528;
+object lbl_1_bss_528;  // constructed by this unit's static initializer (fn_1_D8D20)
+#define lbl_1_bss_528 (*(void**)&lbl_1_bss_528)
 void OBJ_ControlApplySet_C(OBJ* o, long v);
 void OBJ_ControlRenderSet_C(OBJ* o, long v);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);

@@ -36,7 +36,8 @@ float ACT_ItemCurTimeRatioGet_C(ACT* a);
 static unsigned long lbl_1_bss_A98[4];
 static unsigned long lbl_1_bss_AAC;
 static unsigned long lbl_1_bss_AA8;
-static unsigned long lbl_1_bss_AB0;
+object lbl_1_bss_AB0;  // constructed by this unit's static initializer (fn_1_1C8494)
+#define lbl_1_bss_AB0 (*(unsigned long*)&lbl_1_bss_AB0)
 
 void* SCR_go_GetNativeObject(SCR* scr);
 long SCR_IsModel_C(SCR* s, unsigned long id);

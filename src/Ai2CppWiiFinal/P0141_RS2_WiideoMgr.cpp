@@ -1,6 +1,7 @@
 #include "ai2cpp/interfaces.h"
 
-extern void* lbl_1_bss_518;
+object lbl_1_bss_518;  // constructed by this unit's static initializer (fn_1_D5C38)
+#define lbl_1_bss_518 (*(void**)&lbl_1_bss_518)
 extern char lbl_1_rodata_5F50[];
 SCR* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void OBJ_ControlSet_C(OBJ* o, long a, long b);

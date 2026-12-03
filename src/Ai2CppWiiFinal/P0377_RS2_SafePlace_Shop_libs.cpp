@@ -144,7 +144,8 @@ struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } }
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 static unsigned long lbl_1_bss_E04;
-static void* lbl_1_bss_E00;
+object lbl_1_bss_E00;  // constructed by this unit's static initializer (fn_1_241D3C)
+#define lbl_1_bss_E00 (*(void**)&lbl_1_bss_E00)
 struct RS2_ShopManager_libs { long RS2_ShopManager_RewardBuy(long, long); void RS2_ShopManager_SetExitNeeded(long); void RS2_ShopManager_SetNewGunID(long); long RS2_ShopManager_IsExitNeeded(); long RS2_ShopManager_GetNewGunID(); };
 struct RS2_Pawn_Player_libs { void PawnPlr_SetNewWeapon(long l); long PawnPlr_IsCombatModeActive(); };
 struct RS2_InputManager_libs { MTH_tt_Matrix44 InputManager_GetWiiMotionPlusOrientation(long); void InputManager_PushContext(long); void InputManager_PopContext(long); long InputManager_ExitIngredientDetected(); };

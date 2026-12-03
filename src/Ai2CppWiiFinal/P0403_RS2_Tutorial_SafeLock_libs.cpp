@@ -171,7 +171,8 @@ void* SCR_go_GetNativeObject(SCR* s);
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 float TIME_GetDT_C();
-extern void* lbl_1_bss_FF8;
+object lbl_1_bss_FF8;  // constructed by this unit's static initializer (fn_1_268BCC)
+#define lbl_1_bss_FF8 (*(void**)&lbl_1_bss_FF8)
 extern char lbl_1_rodata_D238[];
 
 class RS2_Hud_libs {

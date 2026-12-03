@@ -131,8 +131,10 @@ public:
 class RS2_Targetting_Manager_libs { public: void TgtMgr_RemoveTarget(object o); void TgtMgr_AddTarget(object o, long l); };
 class RS2_Pawn_Player_libs { public: void PawnPlr_RegisterCollideBreakable(object o); };
 
-extern OBJ* lbl_1_bss_428;
-extern OBJ* lbl_1_bss_42C;
+object lbl_1_bss_428;  // constructed by this unit's static initializer (fn_1_A923C)
+#define lbl_1_bss_428 (*(OBJ**)&lbl_1_bss_428)
+object lbl_1_bss_42C;  // constructed by this unit's static initializer (fn_1_A923C)
+#define lbl_1_bss_42C (*(OBJ**)&lbl_1_bss_42C)
 struct SCR_tt_Function_;
 extern SCR_tt_Function_* lbl_1_bss_430;
 extern SCR_tt_Function_* lbl_1_bss_434;

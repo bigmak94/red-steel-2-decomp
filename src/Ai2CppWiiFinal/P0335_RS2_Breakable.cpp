@@ -280,7 +280,8 @@ public:
 };
 
 static void* lbl_1_bss_C3C;
-static void* lbl_1_bss_C38;
+object lbl_1_bss_C38;  // constructed by this unit's static initializer (fn_1_1FBB48)
+#define lbl_1_bss_C38 (*(void**)&lbl_1_bss_C38)
 static const char lbl_1_rodata_BA18[] = "Breakable_OnApply\0\0\0Breakable_OnEngineDestroy\0\0\0\tLD WARNING: Explosive Breakable without ZDE !!! Explosion Disabled";
 
 class RS2_Breakable : public RS2_Breakable_libs {

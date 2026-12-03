@@ -120,7 +120,8 @@ public:
     void RS2_Tutorial_Dummy_Tutorials_Activate(long, object);
 };
 
-extern void* lbl_1_bss_3B0;
+object lbl_1_bss_3B0;  // constructed by this unit's static initializer (fn_1_9369C)
+#define lbl_1_bss_3B0 (*(void**)&lbl_1_bss_3B0)
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);

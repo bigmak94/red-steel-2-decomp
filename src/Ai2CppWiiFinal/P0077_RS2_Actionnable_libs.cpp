@@ -58,7 +58,8 @@ void OBJ_RotationGetM44_C(OBJ* o, MTH_tt_Matrix44* m);
 void OBJ_RotationSetM44_C(OBJ* o, MTH_tt_Matrix44* m);
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
-extern void* lbl_1_bss_314;
+object lbl_1_bss_314;  // constructed by this unit's static initializer (fn_1_7712C)
+#define lbl_1_bss_314 (*(void**)&lbl_1_bss_314)
 extern void* lbl_1_bss_304;
 extern void* lbl_1_bss_308;
 extern long lbl_1_bss_300[];

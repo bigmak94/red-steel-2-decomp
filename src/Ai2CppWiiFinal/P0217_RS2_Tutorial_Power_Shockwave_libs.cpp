@@ -211,7 +211,8 @@ void OBJ_PosSetCut_C(OBJ*, MTH_tt_Vector3*);
 void MTH_VecLocalToGlobal_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 object Global_DuplicateInMyWorld(SCR*, object, object, object);
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
-static OBJ* lbl_1_bss_780;
+object lbl_1_bss_780;  // constructed by this unit's static initializer (fn_1_14E144)
+#define lbl_1_bss_780 (*(OBJ**)&lbl_1_bss_780)
 #define SHK_UNI_NATIVE(off) SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + (off)))
 #define IVL(off) (*(long*)((char*)m_initVars + (off)))
 #define IVP(off) (*(void**)((char*)m_initVars + (off)))

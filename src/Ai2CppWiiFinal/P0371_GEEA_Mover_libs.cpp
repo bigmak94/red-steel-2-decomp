@@ -609,7 +609,8 @@ public:
 };
 
 
-extern void* lbl_1_bss_DD8;
+object lbl_1_bss_DD8;  // constructed by this unit's static initializer (fn_1_23AEC0)
+#define lbl_1_bss_DD8 (*(void**)&lbl_1_bss_DD8)
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 float TIME_GetDT_C();
 long MTH_FloatNullEpsilon_C(float f);

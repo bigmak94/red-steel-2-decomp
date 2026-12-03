@@ -55,7 +55,8 @@ float MTH_VecAngle_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
 void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
 void CAM_View3Dto2D_C(long, MTH_tt_Vector3*, MTH_tt_Vector3*);
-static void* lbl_1_bss_400;
+object lbl_1_bss_400;  // constructed by this unit's static initializer (fn_1_A3064)
+#define lbl_1_bss_400 (*(void**)&lbl_1_bss_400)
 OBJ* MDF_OwnerGet_C(MDF*);
 void OBJ_ControlSet_C(OBJ*, long, long);
 void Global_Pause(SCR*, object, long, long);

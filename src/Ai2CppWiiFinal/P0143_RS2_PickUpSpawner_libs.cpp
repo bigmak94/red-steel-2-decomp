@@ -78,7 +78,8 @@ public:
     long RS2_PickUpSpawner_Public_Init(SCR* scr);
 };
 
-static void* lbl_1_bss_520;
+object lbl_1_bss_520;  // constructed by this unit's static initializer (fn_1_D7918)
+#define lbl_1_bss_520 (*(void**)&lbl_1_bss_520)
 
 void RS2_PickUpSpawner_libs::PickUpSpawner_Token_RegisterToken(object o) {
     SCR2CPP_Context ctx(m_scr);

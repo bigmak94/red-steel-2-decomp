@@ -10,7 +10,8 @@ long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
 void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
 long Global_GameIsStarted(SCR* scr, object o);
 OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
-extern OBJ* lbl_1_bss_798;
+object lbl_1_bss_798;  // constructed by this unit's static initializer (fn_1_151D2C)
+#define lbl_1_bss_798 (*(OBJ**)&lbl_1_bss_798)
 extern unsigned long lbl_1_bss_794;
 static unsigned long lbl_1_bss_790[3];
 extern char lbl_1_rodata_7468[];

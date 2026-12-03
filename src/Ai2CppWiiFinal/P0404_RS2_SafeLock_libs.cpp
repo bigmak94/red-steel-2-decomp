@@ -247,7 +247,8 @@ long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p);
 #define MVP(o) (*(void**)((char*)m_vars + (o)))
 
 static char lbl_1_rodata_D240[] = "x = \0\0\0\0; y = \0\0; z = ";
-static void* lbl_1_bss_1008;
+object lbl_1_bss_1008;  // constructed by this unit's static initializer (fn_1_26AA60)
+#define lbl_1_bss_1008 (*(void**)&lbl_1_bss_1008)
 
 // NONMATCHING: 90% string base is loaded before the context push in the original; ours is scheduled later
 // SafeLock_PrintVector__17RS2_SafeLock_libsFR6vector

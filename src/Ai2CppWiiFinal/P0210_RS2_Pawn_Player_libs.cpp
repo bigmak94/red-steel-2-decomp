@@ -1065,7 +1065,8 @@ ACT* ACT_CurGet_C(ACT* a);
 float ACT_ItemCurTimeRatioGet_C(ACT* a);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 static unsigned long lbl_1_bss_74C;
-static unsigned long lbl_1_bss_748;
+object lbl_1_bss_748;  // constructed by this unit's static initializer (fn_1_145ABC)
+#define lbl_1_bss_748 (*(unsigned long*)&lbl_1_bss_748)
 #define UNIV_SCR() (*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c))
 #define INVMGR() ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(UNIV_SCR()))
 

@@ -11,7 +11,8 @@ void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 void OBJ_ControlSet_C(OBJ* o, long a, long b);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
-extern void* lbl_1_bss_A18;
+object lbl_1_bss_A18;  // constructed by this unit's static initializer (fn_1_1B0A94)
+#define lbl_1_bss_A18 (*(void**)&lbl_1_bss_A18)
 
 struct ObjFromHandle : object {
     ObjFromHandle(long h) { m_handle = (void*)h; }

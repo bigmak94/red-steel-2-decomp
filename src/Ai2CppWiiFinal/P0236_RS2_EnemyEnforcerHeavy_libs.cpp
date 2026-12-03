@@ -1277,7 +1277,8 @@ public:
 
 
 // ---- globals / external API used by this file ----
-static void* lbl_1_bss_858;
+object lbl_1_bss_858;  // constructed by this unit's static initializer (fn_1_169D60)
+#define lbl_1_bss_858 (*(void**)&lbl_1_bss_858)
 long SCR_ObjMe_C();
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);

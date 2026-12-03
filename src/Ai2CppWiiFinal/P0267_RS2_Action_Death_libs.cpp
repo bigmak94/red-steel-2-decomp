@@ -83,7 +83,8 @@ void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
-extern void* lbl_1_bss_980;
+object lbl_1_bss_980;  // constructed by this unit's static initializer (fn_1_195CF0)
+#define lbl_1_bss_980 (*(void**)&lbl_1_bss_980)
 class RS2_Pawn_libs { public: long Pawn_IsAnimFinished(); };
 class RS2_Pawn_Player_libs { public: void PawnPlr_ActionDeath(long); void PawnPlr_Attackable(long, float); void PawnPlr_StopDash(); void PawnPlr_ActionDashDazed(); };
 class RS2_PlayerController_libs { public: void PC_LockStick(long); void PC_SetInvincibility(long); SCR* PC_GetCamera(); };

@@ -217,7 +217,8 @@ class RS2_Actionnable_libs {
 public:
     long Actionnable_IsInitialised();
 };
-static long lbl_1_bss_B84;
+object lbl_1_bss_B84;  // constructed by this unit's static initializer (fn_1_1E1078)
+#define lbl_1_bss_B84 (*(long*)&lbl_1_bss_B84)
 static long lbl_1_bss_B80;
 
 #define VI(o) (*(long*)((char*)m_vars + (o)))

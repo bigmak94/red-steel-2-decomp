@@ -1,4 +1,6 @@
 #include "ai2cpp/interfaces.h"
+object lbl_1_bss_2C0;  // constructed by this unit's static initializer (fn_1_6704C)
+object lbl_1_bss_2C4;  // constructed by this unit's static initializer (fn_1_6704C)
 
 class FightSpawnPoint_libs {
 public:

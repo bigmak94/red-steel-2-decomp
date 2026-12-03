@@ -28,7 +28,8 @@ public:
     void* PawnPlr_GetController();
     long PawnPlr_IsCombatModeActive();
 };
-extern OBJ* lbl_1_bss_320;
+object lbl_1_bss_320;  // constructed by this unit's static initializer (fn_1_7982C)
+#define lbl_1_bss_320 (*(OBJ**)&lbl_1_bss_320)
 extern unsigned long lbl_1_bss_328;
 long SCR_IsModel_C(SCR* s, unsigned long v);
 OBJ* SCR_MainActorGet_C(long a);

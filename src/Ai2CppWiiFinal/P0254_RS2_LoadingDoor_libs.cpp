@@ -178,7 +178,8 @@ struct S_Message { long w[3]; };
 struct SNK;
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 static unsigned long lbl_1_bss_928;
-static void* lbl_1_bss_930;
+object lbl_1_bss_930;  // constructed by this unit's static initializer (fn_1_185680)
+#define lbl_1_bss_930 (*(void**)&lbl_1_bss_930)
 
 OBJ* OBJ_MDFGet_C(OBJ*, long, long);
 long SCR_IsModel_C(SCR*, unsigned long);

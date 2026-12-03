@@ -2,7 +2,8 @@
 #include "ai2cpp/vector_ops.h"
 
 struct MDF;
-extern void* lbl_1_bss_A60;
+object lbl_1_bss_A60;  // constructed by this unit's static initializer (fn_1_1BE65C)
+#define lbl_1_bss_A60 (*(void**)&lbl_1_bss_A60)
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);

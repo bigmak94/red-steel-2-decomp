@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+object lbl_1_bss_774;  // constructed by this unit's static initializer (fn_1_14BA38)
 struct MDF;
 struct Root;
 struct SCR_tt_Function_;

@@ -9,8 +9,10 @@ struct VIS;
 class RS2_SfxManager_libs;
 class RS2_SliceVolume_libs;
 class RS2_Pawn_Player_libs;
-extern long lbl_1_bss_CAC;
-extern long lbl_1_bss_CB0;
+object lbl_1_bss_CAC;  // constructed by this unit's static initializer (fn_1_20DE90)
+#define lbl_1_bss_CAC (*(long*)&lbl_1_bss_CAC)
+object lbl_1_bss_CB0;  // constructed by this unit's static initializer (fn_1_20DE90)
+#define lbl_1_bss_CB0 (*(long*)&lbl_1_bss_CB0)
 struct SCR_tt_Function_;
 struct ZDE;
 extern SCR_tt_Function_* lbl_1_bss_CA8;

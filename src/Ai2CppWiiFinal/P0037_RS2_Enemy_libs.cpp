@@ -1,4 +1,6 @@
 #include "ai2cpp/scr2cpp.h"
+object lbl_1_bss_1C4;  // constructed by this unit's static initializer (fn_1_39844)
+object lbl_1_bss_1D8;  // constructed by this unit's static initializer (fn_1_39844)
 
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
 

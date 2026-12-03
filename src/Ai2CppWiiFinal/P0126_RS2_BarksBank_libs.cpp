@@ -39,7 +39,8 @@ void DBG_TraceString_C(SCR* s, long lvl, char* str);
 void DBG_TraceEOL_C(SCR* s, long lvl);
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 
-static void* lbl_1_bss_478;
+object lbl_1_bss_478;  // constructed by this unit's static initializer (fn_1_B90C8)
+#define lbl_1_bss_478 (*(void**)&lbl_1_bss_478)
 static char s_barksBlob[852] =
     "BARKSA_IDLE_LOOKING_FOR_HERO\000\000\000\000BARKSA_DETECTION_SEE_HERO_IN_GRO"
     "UP_EXPECTING_TROUBLES\000\000\000BARKSA_DETECTION_HEAR_FOOTSTEP_IN_GROUP_"

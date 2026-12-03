@@ -2,7 +2,8 @@
 
 struct SCR_tt_Function_;
 extern void* lbl_1_bss_280;
-extern void* lbl_1_bss_284;
+object lbl_1_bss_284;  // constructed by this unit's static initializer (fn_1_5AE98)
+#define lbl_1_bss_284 (*(void**)&lbl_1_bss_284)
 void SCR_TrackCurChange_C(SCR_tt_Function_* f);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);

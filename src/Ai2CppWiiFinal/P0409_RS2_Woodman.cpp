@@ -201,7 +201,8 @@ void SCR_CreateSignal(SCR*, char*, long (*)(void*, ViD_tt_Stock_&));
 // ---- RS2_Woodman (model) bodies ----
 // Statics: one aggregate (StaticInit writes +0/+4/+8; Init/Loop read the 0x103C/0x1040/0x1038 words).
 static void* lbl_1_bss_1038[3];
-static void* lbl_1_bss_103C;
+object lbl_1_bss_103C;  // constructed by this unit's static initializer (fn_1_2700D8)
+#define lbl_1_bss_103C (*(void**)&lbl_1_bss_103C)
 static void* lbl_1_bss_1040;
 
 class RS2_SliceVolumeManager_libs {

@@ -12,7 +12,8 @@ void* SCR_go_GetUniverseInit();
 float TIME_GetDT_C();
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-static OBJ* lbl_1_bss_DF0;
+object lbl_1_bss_DF0;  // constructed by this unit's static initializer (fn_1_23CEF8)
+#define lbl_1_bss_DF0 (*(OBJ**)&lbl_1_bss_DF0)
 
 struct ViD_tt_Stock_ { long pad[0x23]; };
 

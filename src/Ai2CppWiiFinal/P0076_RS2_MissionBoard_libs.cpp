@@ -6,9 +6,11 @@ struct SCR_tt_Function_;
 struct ZDE;
 struct VIS;
 
-extern void* lbl_1_bss_2E8[];
+object lbl_1_bss_2E8;  // constructed by this unit's static initializer (fn_1_75830)
+#define lbl_1_bss_2E8 ((void**)&lbl_1_bss_2E8)
 extern unsigned long lbl_1_bss_2EC;
-extern void* lbl_1_bss_2F0;
+object lbl_1_bss_2F0;  // constructed by this unit's static initializer (fn_1_75830)
+#define lbl_1_bss_2F0 (*(void**)&lbl_1_bss_2F0)
 extern SCR_tt_Function_* lbl_1_bss_2F8;
 
 // m_initVars layout (RS2_MissionBoard_libs / RS2_MissionBoard)

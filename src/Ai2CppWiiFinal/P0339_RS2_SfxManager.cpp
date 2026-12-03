@@ -33,7 +33,8 @@ public:
 
 // statics written by StaticInit, read by Loop / Init
 static void* lbl_1_bss_C64;
-static void* lbl_1_bss_C60;
+object lbl_1_bss_C60;  // constructed by this unit's static initializer (fn_1_204074)
+#define lbl_1_bss_C60 (*(void**)&lbl_1_bss_C60)
 
 #define IV_L(off) (*(long*)((char*)m_initVars + (off)))
 #define IV_F(off) (*(float*)((char*)m_initVars + (off)))

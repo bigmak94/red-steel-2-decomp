@@ -363,8 +363,8 @@ void Global_Restart(SCR* scr, object o, long a);
 static unsigned long lbl_1_bss_E54;
 static unsigned long lbl_1_bss_E50;
 
-// NONMATCHING: 98.9% m_initVars cached in a different register, integer copy order
 vector RS2_PlayerController_libs::PC_GetSynchroSight() {
+    long x;
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
     vector r;
@@ -372,15 +372,15 @@ vector RS2_PlayerController_libs::PC_GetSynchroSight() {
         OBJ_SightGet_C(*(OBJ**)(iv + 0x5e0), &r);
         return r;
     }
-    long x = *(long*)(iv + 0x5e4);
+    x = *(long*)(iv + 0x5e4);
     *(long*)&r.y = *(long*)(iv + 0x5e8);
     *(long*)&r.x = x;
     *(long*)&r.z = *(long*)(iv + 0x5ec);
     return r;
 }
 
-// NONMATCHING: 98.9% m_initVars cached in a different register, integer copy order
 vector RS2_PlayerController_libs::PC_GetSynchroPos() {
+    long x;
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
     vector r;
@@ -388,7 +388,7 @@ vector RS2_PlayerController_libs::PC_GetSynchroPos() {
         OBJ_PosGet_C(*(OBJ**)(iv + 0x5e0), &r);
         return r;
     }
-    long x = *(long*)(iv + 0x5f0);
+    x = *(long*)(iv + 0x5f0);
     *(long*)&r.y = *(long*)(iv + 0x5f4);
     *(long*)&r.x = x;
     *(long*)&r.z = *(long*)(iv + 0x5f8);

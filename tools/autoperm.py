@@ -10,7 +10,7 @@ function is written back ONLY when it becomes an exact [OK] and nothing else in 
 usage: python tools/autoperm.py [--min 97] [--max 100] [--jobs 12] [--depth 3] [--exclude-list F]
                                 [--only-list F] [--cap 600] [--files a.cpp b.cpp]
 """
-import argparse, json, re, subprocess, sys, threading
+import argparse, hashlib, json, re, subprocess, sys, threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -30,6 +30,8 @@ ap.add_argument("--exclude-list", default=None)
 ap.add_argument("--only-list", default=None)
 ap.add_argument("--files", nargs="*", default=None)
 ap.add_argument("--log", default="build/tmp/autoperm/log.txt")
+ap.add_argument("--done-file", default="build/tmp/autoperm/done.txt",
+                help="functions already searched without success (symbol + hash of source and options); skipped on rerun")
 A = ap.parse_args()
 
 LINE = re.compile(r'\[(OK|\s*[\d.]+%)\] (\S+)')
@@ -300,6 +302,20 @@ def mutations(lines, _nested=False):
 
 
 lock = threading.Lock()
+DONE_PATH = ROOT / A.done_file
+DONE = set(DONE_PATH.read_text(encoding="utf-8").splitlines()) if DONE_PATH.exists() else set()
+
+
+def done_key(sym, src):
+    h = hashlib.md5(f"{A.depth}|{A.cap}|{A.beam}|{src}".encode("latin-1")).hexdigest()
+    return f"{sym} {h}"
+
+
+def mark_done(key):
+    with lock:
+        DONE.add(key)
+        with open(DONE_PATH, "a", encoding="utf-8") as f:
+            f.write(key + "\n")
 
 
 def log(msg):
@@ -332,6 +348,10 @@ def work(item):
         cr = [l.endswith('\r') for l in raw_lines]
         use_cr = sum(cr) * 2 > len(cr)
         cur = [l.rstrip('\r') for l in raw_lines]
+        dkey = done_key(sym, '\n'.join(cur))
+        if dkey in DONE:
+            tried -= 1
+            continue
         found = None
         seen = {'\n'.join(cur)}
         budget = A.cap
@@ -366,8 +386,9 @@ def work(item):
             nxt.sort(key=lambda t: -t[0])
             beam = nxt[:A.beam]
         if not found:
+            mark_done(dkey)
             continue
-        body = ('\r\n' if use_cr else '\n').join(found[1])
+        body =('\r\n' if use_cr else '\n').join(found[1])
         new_text = text[:s] + body + text[e:]
         # drop the NONMATCHING marker right above the definition
         ls = new_text.rfind('\n', 0, s - 1) + 1

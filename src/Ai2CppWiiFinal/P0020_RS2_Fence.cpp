@@ -22,7 +22,8 @@ long SCR_ObjMe_C();
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 extern long lbl_1_bss_B0;
 extern SCR_tt_Function_* lbl_1_bss_B4;
-extern OBJ* lbl_1_bss_B8;
+object lbl_1_bss_B8;  // constructed by this unit's static initializer (fn_1_1A984)
+#define lbl_1_bss_B8 (*(OBJ**)&lbl_1_bss_B8)
 float TIME_GetDT_C();
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void VIS_DrawMaskSet_C(VIS* v, long a, long b);

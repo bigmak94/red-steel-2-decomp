@@ -8,7 +8,8 @@ struct ViD_tt_Stock_;
 long SCR_ObjMe_C();
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
-extern void* lbl_1_bss_D60;
+object lbl_1_bss_D60;  // constructed by this unit's static initializer (fn_1_2275E4)
+#define lbl_1_bss_D60 (*(void**)&lbl_1_bss_D60)
 OBJ* OBJ_MDFGet_C(OBJ* obj, long a, long b);
 void* SCR_go_GetNativeObject(SCR* scr);
 float MTH_VecSqrNorm_C(MTH_tt_Vector3*);

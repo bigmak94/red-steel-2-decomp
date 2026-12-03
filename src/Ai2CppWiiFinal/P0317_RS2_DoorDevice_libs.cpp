@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+object lbl_1_bss_B78;  // constructed by this unit's static initializer (fn_1_1DFD80)
 struct Root;
 struct MDF;
 void OBJ_ControlApplySet_C(OBJ* o, long v);

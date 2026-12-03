@@ -1,4 +1,5 @@
 #include "ai2cpp/scr2cpp.h"
+object lbl_1_bss_8;  // constructed by this unit's static initializer (fn_1_263C)
 
 void Global_UnPause(SCR* scr, object o, long a, long b);
 

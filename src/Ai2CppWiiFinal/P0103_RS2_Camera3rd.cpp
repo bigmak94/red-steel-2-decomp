@@ -29,7 +29,8 @@ void* SCR_go_GetNativeObject(SCR* s);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 
 static SCR_tt_Function_* lbl_1_bss_3AC;
-static void* lbl_1_bss_3A8;
+object lbl_1_bss_3A8;  // constructed by this unit's static initializer (fn_1_91800)
+#define lbl_1_bss_3A8 (*(void**)&lbl_1_bss_3A8)
 
 class RS2_DebugMenu_libs {
 public:

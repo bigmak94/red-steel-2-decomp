@@ -271,7 +271,8 @@ public:
 };
 
 static const unsigned short lbl_8654[2] = {0, 0};
-static void* lbl_1_bss_9EC;
+object lbl_1_bss_9EC;  // constructed by this unit's static initializer (fn_1_1A8770)
+#define lbl_1_bss_9EC (*(void**)&lbl_1_bss_9EC)
 static void* lbl_1_bss_9E8;
 
 #define VL(o) (*(long*)((char*)m_vars + (o)))

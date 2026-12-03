@@ -112,7 +112,8 @@ public:
 };
 
 
-static void* lbl_1_bss_5C0;
+object lbl_1_bss_5C0;  // constructed by this unit's static initializer (fn_1_F2920)
+#define lbl_1_bss_5C0 (*(void**)&lbl_1_bss_5C0)
 
 long RS2_SafePlaceManager_TeleportMap_libs::SafePlaceManager_TeleportMap_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);

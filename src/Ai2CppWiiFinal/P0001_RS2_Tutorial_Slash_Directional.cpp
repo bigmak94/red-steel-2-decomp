@@ -4,7 +4,8 @@
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
-extern void* lbl_1_bss_0;
+object lbl_1_bss_0;  // constructed by this unit's static initializer (fn_1_18BC)
+#define lbl_1_bss_0 (*(void**)&lbl_1_bss_0)
 struct TXT_tt_TextEval_ { long a; long b; };
 void TXT_GetByRank_C(long a, long b, TXT_tt_TextEval_* t);
 unsigned short* TXT_cwstr_C(TXT_tt_TextEval_* t);

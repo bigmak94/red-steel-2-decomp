@@ -206,7 +206,8 @@ long SND_Play_C(SNK*, long, OBJ*, long);
 void SND_InstanceParamSet_C(long, long, float);
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 long ZDE_ZdePosOverlap_C(ZDE*, MTH_tt_Vector3*);
-extern void* lbl_1_bss_99C;
+object lbl_1_bss_99C;  // constructed by this unit's static initializer (fn_1_19BB28)
+#define lbl_1_bss_99C (*(void**)&lbl_1_bss_99C)
 extern void* lbl_1_bss_998;
 extern unsigned short lbl_1_rodata_83BC[];
 class RS2_Pawn_Player_libs {

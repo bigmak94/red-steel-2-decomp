@@ -28,6 +28,31 @@ OBJDIFF = ROOT / "build" / "tools" / "objdiff-cli.exe"
 COMPILERS = ROOT / "build" / "compilers"
 INDEX = ROOT / "build" / "fmatch_index.json"
 FLAGS_FILE = ROOT / "tools" / "fmatch_flags.json"
+SINIT_MAP = ROOT / "tools" / "sinit_map.json"
+LABEL = re.compile(r'lbl_1_(bss|data|rodata)_([0-9A-F]+)$')
+
+
+def rename_sinit(obj, src_name):
+    """The static initializer of a translation unit is named after the source file
+    (`__sinit_\\FILE_cpp`); the target calls it fn_1_XXXX. tools/sinit_map.json maps a source file to
+    the target function, and the symbol is renamed in the compiled object so it is diffed like any
+    other function."""
+    if not SINIT_MAP.exists():
+        return
+    with open(SINIT_MAP, encoding="utf-8") as f:
+        target = json.load(f).get(src_name)
+    if not target:
+        return
+    d = bytearray(Path(obj).read_bytes())
+    i = d.find(b"__sinit_")
+    if i < 0:
+        return
+    e = d.index(b"\0", i)
+    new = target.encode("latin-1")
+    if len(new) > e - i:
+        return
+    d[i:e] = new + bytes(e - i - len(new))
+    Path(obj).write_bytes(bytes(d))
 
 MODULE_DIRS = {
     "main": BUILD,
@@ -243,6 +268,15 @@ def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
         rn = rsyms[int(rr["target_symbol"])]["name"]
     except (KeyError, IndexError, ValueError):
         return False
+    lm, rm = LABEL.match(ln), LABEL.match(rn)
+    if lm and rm:
+        # Both sides are address-named labels (ours may be a neighbouring label of the same block, or
+        # a pooled reference resolved by objdiff): same section and same final address.
+        same = lm.group(1) == rm.group(1) and \
+            int(lm.group(2), 16) + int(lr.get("addend", 0) or 0) == int(rm.group(2), 16) + int(rr.get("addend", 0) or 0)
+        if not same or lm.group(1) == "bss":
+            return same
+        # initialised data: the contents are compared below as well
     lb, rb = ldata.get(ln), rdata.get(rn)
     if lb is None and rb is None and ln.startswith("lbl_1_bss_"):
         # Both sides point at uninitialized data (no bytes to compare). Accept: the symbol
@@ -304,6 +338,7 @@ def cmd_check(args):
             return 2
         if msg and not args.quiet:
             print(msg)
+        rename_sinit(obj, src.name)
         syms = args.symbols
         if not syms:
             syms = defined_functions(obj)

@@ -42,7 +42,8 @@ public:
     long _FakeNpcShadow_Loop();
 };
 
-extern void* lbl_1_bss_94C;
+object lbl_1_bss_94C;  // constructed by this unit's static initializer (fn_1_188BCC)
+#define lbl_1_bss_94C (*(void**)&lbl_1_bss_94C)
 extern SCR_tt_Function_* lbl_1_bss_948;
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 void SCR_TrackCurChangeNow_C(SCR_tt_Function_* f);

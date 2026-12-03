@@ -37,7 +37,8 @@ void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 void SCR_TrackChange_C(long a, SCR_tt_Function_* f);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern void* lbl_1_bss_36C;
+object lbl_1_bss_36C;  // constructed by this unit's static initializer (fn_1_8A4B8)
+#define lbl_1_bss_36C (*(void**)&lbl_1_bss_36C)
 extern void* lbl_1_bss_368;
 
 class RS2_EnemyManager_libs {

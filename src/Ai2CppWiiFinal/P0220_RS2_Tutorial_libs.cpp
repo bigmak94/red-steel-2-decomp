@@ -122,7 +122,8 @@ static unsigned long lbl_1_bss_7A8;
 static unsigned long lbl_1_bss_7A4;
 static unsigned long lbl_1_bss_7B0;
 static unsigned long lbl_1_bss_7A0[5];
-static void* lbl_1_bss_7B8;
+object lbl_1_bss_7B8;  // constructed by this unit's static initializer (fn_1_15334C)
+#define lbl_1_bss_7B8 (*(void**)&lbl_1_bss_7B8)
 class RS2_InputManager_libs {
 public:
     long InputManager_SpecialMoveDetected();

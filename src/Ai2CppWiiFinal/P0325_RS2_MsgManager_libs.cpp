@@ -89,7 +89,8 @@ void DBG_Assert_C(long c, char* s);
 
 // Statics (separate labels in the original).
 static unsigned long lbl_1_bss_BA4;
-static OBJ* lbl_1_bss_BA0;
+object lbl_1_bss_BA0;  // constructed by this unit's static initializer (fn_1_1E8D4C)
+#define lbl_1_bss_BA0 (*(OBJ**)&lbl_1_bss_BA0)
 
 // m_initVars layout (offsets verified against the asm).
 struct MsgIV {

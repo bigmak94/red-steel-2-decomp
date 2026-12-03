@@ -3,7 +3,8 @@
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
 
 void* SCR_go_GetUniverseInit();
-extern void* lbl_1_bss_220;
+object lbl_1_bss_220;  // constructed by this unit's static initializer (fn_1_47318)
+#define lbl_1_bss_220 (*(void**)&lbl_1_bss_220)
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 vector operator*(const vector& v, float f);

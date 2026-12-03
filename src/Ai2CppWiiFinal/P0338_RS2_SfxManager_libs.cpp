@@ -158,7 +158,8 @@ void OBJ_HieResetFather_C(OBJ* o);
 void OBJ_HieSetFather_C(OBJ* o, OBJ* f);
 void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_FloatRand_C(float a, float b);
-static void* lbl_1_bss_C58;
+object lbl_1_bss_C58;  // constructed by this unit's static initializer (fn_1_202790)
+#define lbl_1_bss_C58 (*(void**)&lbl_1_bss_C58)
 long MTH_IntMin_C(long a, long b);
 long MTH_IntMax_C(long a, long b);
 struct MDF;

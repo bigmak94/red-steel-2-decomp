@@ -38,12 +38,14 @@ public:
     void TgtMgr_RemoveTarget(object a);
 };
 
-extern OBJ* lbl_1_bss_94;
+object lbl_1_bss_94;  // constructed by this unit's static initializer (fn_1_19050)
+#define lbl_1_bss_94 (*(OBJ**)&lbl_1_bss_94)
 extern SCR_tt_Function_* lbl_1_bss_8C;
 void SCR_TrackCurChange_C(SCR_tt_Function_* f);
 void COB_SetRaycastSensitive_C(MDF* m, long a, long b);
 void MDF_IDSet_C(MDF* m, long a);
-extern OBJ* lbl_1_bss_98;
+object lbl_1_bss_98;  // constructed by this unit's static initializer (fn_1_19050)
+#define lbl_1_bss_98 (*(OBJ**)&lbl_1_bss_98)
 long OBJ_IsDying_C(OBJ* o);
 float OBJ_Dist_C(OBJ* a, OBJ* b);
 void OBJ_ControlRenderSet_C(OBJ* o, long a);

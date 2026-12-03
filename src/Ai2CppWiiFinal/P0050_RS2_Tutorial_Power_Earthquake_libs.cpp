@@ -2,7 +2,8 @@
 
 #define FLD(T, base, off) (*(T*)((char*)(base) + (off)))
 
-extern void* lbl_1_bss_260;
+object lbl_1_bss_260;  // constructed by this unit's static initializer (fn_1_56120)
+#define lbl_1_bss_260 (*(void**)&lbl_1_bss_260)
 
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* s);

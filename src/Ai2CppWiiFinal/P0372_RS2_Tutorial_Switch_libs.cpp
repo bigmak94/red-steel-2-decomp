@@ -162,7 +162,8 @@ public:
 };
 
 
-extern void* lbl_1_bss_DE8;
+object lbl_1_bss_DE8;  // constructed by this unit's static initializer (fn_1_23BD00)
+#define lbl_1_bss_DE8 (*(void**)&lbl_1_bss_DE8)
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);

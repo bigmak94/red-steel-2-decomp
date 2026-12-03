@@ -192,7 +192,8 @@ public:
     void Tutorial_Video_Manager_Stop();
     void Tutorial_Video_Manager_RequestPlay(long a, long b, long c);
 };
-static void* lbl_1_bss_A58;
+object lbl_1_bss_A58;  // constructed by this unit's static initializer (fn_1_1BD61C)
+#define lbl_1_bss_A58 (*(void**)&lbl_1_bss_A58)
 
 void RS2_Tutorial_Slash_libs::RS2_Tutorial_Start() {
     SCR2CPP_Context ctx(m_scr);

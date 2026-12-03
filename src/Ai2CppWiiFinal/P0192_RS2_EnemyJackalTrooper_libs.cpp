@@ -1310,7 +1310,8 @@ public:
 };
 
 // ---- module statics (distinct labels in the original: one variable each) ----
-static void* lbl_1_bss_68C;
+object lbl_1_bss_68C;  // constructed by this unit's static initializer (fn_1_1197DC)
+#define lbl_1_bss_68C (*(void**)&lbl_1_bss_68C)
 static unsigned long lbl_1_bss_688;
 
 // ---- accessors for the class's vars blocks (offsets from the asm) ----

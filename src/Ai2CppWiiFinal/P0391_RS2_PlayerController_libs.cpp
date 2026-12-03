@@ -7,7 +7,8 @@ struct MTH_tt_Matrix44 { float m[16]; MTH_tt_Matrix44() {} MTH_tt_Matrix44(const
 struct ViD_tt_Stock_;
 struct VIS;
 struct K3D_material;
-static void* lbl_1_bss_E80;
+object lbl_1_bss_E80;  // constructed by this unit's static initializer (fn_1_2592A4)
+#define lbl_1_bss_E80 (*(void**)&lbl_1_bss_E80)
 static void* lbl_1_bss_E8C;
 static unsigned long lbl_1_bss_E90;
 static void* lbl_1_bss_E94;

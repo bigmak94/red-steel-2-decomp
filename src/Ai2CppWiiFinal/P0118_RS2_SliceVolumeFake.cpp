@@ -108,7 +108,8 @@ public:
 };
 
 extern void* lbl_1_bss_43C;
-extern void* lbl_1_bss_438;
+object lbl_1_bss_438;  // constructed by this unit's static initializer (fn_1_AA5CC)
+#define lbl_1_bss_438 (*(void**)&lbl_1_bss_438)
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
 long RS2_SliceVolumeFake::_SliceVolumeFake_Loop() {

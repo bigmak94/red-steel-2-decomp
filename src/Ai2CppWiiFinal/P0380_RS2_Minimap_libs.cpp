@@ -131,7 +131,8 @@ struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } }
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 void SCR_CBAdd_C(SCR* scr, long id, SCR_tt_Signal_* sig);
 long SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&));
-static void* lbl_1_bss_E08;
+object lbl_1_bss_E08;  // constructed by this unit's static initializer (fn_1_246E88)
+#define lbl_1_bss_E08 (*(void**)&lbl_1_bss_E08)
 static void* lbl_1_bss_E10;
 static void* lbl_1_bss_E14;
 

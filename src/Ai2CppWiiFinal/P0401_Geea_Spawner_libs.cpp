@@ -137,7 +137,8 @@ public:
     static long TRIGGER_Geea_Spawner_OnDestroy(void*, ViD_tt_Stock_&);
 };
 
-static void* lbl_1_bss_FD8;
+object lbl_1_bss_FD8;  // constructed by this unit's static initializer (fn_1_266074)
+#define lbl_1_bss_FD8 (*(void**)&lbl_1_bss_FD8)
 static void* lbl_1_bss_FE4;
 static void* lbl_1_bss_FE0;
 

@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+object lbl_1_bss_2D4;  // constructed by this unit's static initializer (fn_1_6A050)
 
 #define FLD_L(p, o) (*(long*)((char*)(p) + (o)))
 #define FLD_P(p, o) (*(void**)((char*)(p) + (o)))

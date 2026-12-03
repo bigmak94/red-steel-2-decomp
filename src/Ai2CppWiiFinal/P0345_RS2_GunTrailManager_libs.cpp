@@ -35,7 +35,8 @@ long Universe_IsMenuMap(SCR* scr, object o);
 object Global_DuplicateInGlobal(SCR* scr, object a, object b);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 
-static unsigned long lbl_1_bss_C98;
+object lbl_1_bss_C98;  // constructed by this unit's static initializer (fn_1_20C000)
+#define lbl_1_bss_C98 (*(unsigned long*)&lbl_1_bss_C98)
 
 struct ObjOf : object { ObjOf(OBJ* o) { m_handle = o; } };
 

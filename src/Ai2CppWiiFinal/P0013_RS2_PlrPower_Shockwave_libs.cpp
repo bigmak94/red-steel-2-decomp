@@ -10,8 +10,10 @@ struct VIS;
 struct SCR_tt_Function_;
 extern void* lbl_1_bss_60;
 extern void* lbl_1_bss_64;
-extern void* lbl_1_bss_68;
-extern void* lbl_1_bss_6C;
+object lbl_1_bss_68;  // constructed by this unit's static initializer (fn_1_1385C)
+#define lbl_1_bss_68 (*(void**)&lbl_1_bss_68)
+object lbl_1_bss_6C;  // constructed by this unit's static initializer (fn_1_1385C)
+#define lbl_1_bss_6C (*(void**)&lbl_1_bss_6C)
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 void MDF_ControlApplySet_C(MDF* m, long v);
 void OBJ_ControlApplySet_C(OBJ* o, long v);

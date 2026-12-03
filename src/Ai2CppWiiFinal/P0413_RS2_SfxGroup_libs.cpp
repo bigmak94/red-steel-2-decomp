@@ -68,7 +68,8 @@ static const char sfxBlob[] =
     "\000S";;
 
 
-static void* lbl_1_bss_1068;
+object lbl_1_bss_1068;  // constructed by this unit's static initializer (fn_1_2748BC)
+#define lbl_1_bss_1068 (*(void**)&lbl_1_bss_1068)
 
 class RS2_SfxGroup_libs : public SCR2CPP_BaseModel, public virtual Message_LIB, public virtual CheckPoint_LIB {
 public:

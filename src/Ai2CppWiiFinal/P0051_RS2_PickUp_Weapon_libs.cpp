@@ -24,7 +24,8 @@ struct PU_Init_ {
 
 extern long lbl_1_bss_268[3];
 extern long lbl_1_bss_26C;
-extern long lbl_1_bss_270;
+object lbl_1_bss_270;  // constructed by this unit's static initializer (fn_1_5723C)
+#define lbl_1_bss_270 (*(long*)&lbl_1_bss_270)
 
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);

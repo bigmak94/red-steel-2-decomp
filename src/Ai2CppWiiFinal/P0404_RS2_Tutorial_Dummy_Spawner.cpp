@@ -51,7 +51,8 @@ public:
 };
 #pragma warning on (10184)
 
-static OBJ* lbl_1_bss_1000;
+object lbl_1_bss_1000;  // constructed by this unit's static initializer (fn_1_269428)
+#define lbl_1_bss_1000 (*(OBJ**)&lbl_1_bss_1000)
 
 // _RS2_Tutorial_Dummy_Spawner_Init__26RS2_Tutorial_Dummy_SpawnerFv
 long RS2_Tutorial_Dummy_Spawner::_RS2_Tutorial_Dummy_Spawner_Init() {

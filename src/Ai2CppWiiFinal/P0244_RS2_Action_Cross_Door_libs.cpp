@@ -181,7 +181,8 @@ public:
 // Converts a raw handle into an object argument (see docs/DISCOVERIES.md, SOLVED section).
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
-static void* lbl_1_bss_878;
+object lbl_1_bss_878;  // constructed by this unit's static initializer (fn_1_179490)
+#define lbl_1_bss_878 (*(void**)&lbl_1_bss_878)
 
 #define VW(off) (*(long*)((char*)m_vars + (off)))
 #define NAT(off) (SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + (off))))

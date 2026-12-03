@@ -17,8 +17,10 @@ void OBJ_SightSet_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 void CAM_ViewMatrixSet_C(long, OBJ*);
 
 // Statics of this script (lbl_1_bss_960 / 964 are separate labels).
-static void* lbl_1_bss_960;
-static void* lbl_1_bss_964;
+object lbl_1_bss_960;  // constructed by this unit's static initializer (fn_1_1934F4)
+#define lbl_1_bss_960 (*(void**)&lbl_1_bss_960)
+object lbl_1_bss_964;  // constructed by this unit's static initializer (fn_1_1934F4)
+#define lbl_1_bss_964 (*(void**)&lbl_1_bss_964)
 
 class RS2_Cam_FPS_libs : public SCR2CPP_BaseModel {
 public:

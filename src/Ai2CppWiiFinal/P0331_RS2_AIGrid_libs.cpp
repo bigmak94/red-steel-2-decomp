@@ -21,7 +21,8 @@ void MATANIM_SetInt_C(long a, long b, long c, long d);
 void* SCR_go_GetUniverseInit();
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 
-static void* lbl_1_bss_BF8;
+object lbl_1_bss_BF8;  // constructed by this unit's static initializer (fn_1_1F41F0)
+#define lbl_1_bss_BF8 (*(void**)&lbl_1_bss_BF8)
 
 class RS2_AIGrid_libs : public SCR2CPP_BaseModel {
 public:

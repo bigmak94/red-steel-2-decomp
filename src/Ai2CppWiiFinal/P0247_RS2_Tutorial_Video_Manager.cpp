@@ -18,7 +18,8 @@ void OBJ_LocalPosSet_C(OBJ* obj, OBJ* parent, MTH_tt_Vector3* v);
 void OBJ_HieSetFather_C(OBJ* obj, OBJ* father);
 long SCR_TrackCurStop_C();
 
-extern OBJ* lbl_1_bss_8C0;
+object lbl_1_bss_8C0;  // constructed by this unit's static initializer (fn_1_17D648)
+#define lbl_1_bss_8C0 (*(OBJ**)&lbl_1_bss_8C0)
 
 // Script-side state of the Init/Loop blocks (m_initVars of this class).
 struct RS2_TVM_InitVars {

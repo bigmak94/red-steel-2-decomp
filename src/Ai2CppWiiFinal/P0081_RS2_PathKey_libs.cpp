@@ -4,7 +4,8 @@
 long SCR_ObjMe_C();
 struct MDF;
 struct ZDE;
-extern OBJ* lbl_1_bss_330;
+object lbl_1_bss_330;  // constructed by this unit's static initializer (fn_1_7B690)
+#define lbl_1_bss_330 (*(OBJ**)&lbl_1_bss_330)
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);

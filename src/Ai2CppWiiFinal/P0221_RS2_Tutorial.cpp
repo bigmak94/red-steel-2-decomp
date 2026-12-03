@@ -116,7 +116,8 @@ void SCR_TrackCurChange_C(SCR_tt_Function_*);
 SCR* OBJ_MDFGet_C(OBJ*, long, long);
 void* SCR_go_GetNativeObject(SCR*);
 
-static void* lbl_1_bss_7C4;
+object lbl_1_bss_7C4;  // constructed by this unit's static initializer (fn_1_153C58)
+#define lbl_1_bss_7C4 (*(void**)&lbl_1_bss_7C4)
 static void* lbl_1_bss_7C0;
 
 class RS2_Hud_libs {

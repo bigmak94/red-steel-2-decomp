@@ -2,7 +2,8 @@
 #include "ai2cpp/vector_ops.h"
 
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern void* lbl_1_bss_2A0;
+object lbl_1_bss_2A0;  // constructed by this unit's static initializer (fn_1_5E0A8)
+#define lbl_1_bss_2A0 (*(void**)&lbl_1_bss_2A0)
 OBJ* OBJ_MDFGet_C(OBJ* obj, long a, long b);
 void* SCR_go_GetNativeObject(SCR* scr);
 

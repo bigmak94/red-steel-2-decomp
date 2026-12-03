@@ -1415,7 +1415,8 @@ public:
 
 // ---- P0235 model bodies: RS2_EnemyJackalBossPayne ----
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-static void* lbl_1_bss_850;
+object lbl_1_bss_850;  // constructed by this unit's static initializer (fn_1_168EEC)
+#define lbl_1_bss_850 (*(void**)&lbl_1_bss_850)
 
 long RS2_EnemyJackalBossPayne::TRACK_EnemyJackalBossPayne_State_Buff(void* self, unsigned long) {
     return ((RS2_EnemyJackalBossPayne*)self)->_EnemyJackalBossPayne_State_Buff();

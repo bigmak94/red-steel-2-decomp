@@ -53,7 +53,8 @@ class RS2_InputManager_libs {
 public:
     long InputManager_DefenseDetected();
 };
-static unsigned long lbl_1_bss_788;
+object lbl_1_bss_788;  // constructed by this unit's static initializer (fn_1_150444)
+#define lbl_1_bss_788 (*(unsigned long*)&lbl_1_bss_788)
 static const unsigned short lbl_1_rodata_7460[] = {0};
 #define PD_NATIVE(off) SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + (off)))
 #define PD_HUD() ((RS2_Hud_libs*)PD_NATIVE(0x13e84))

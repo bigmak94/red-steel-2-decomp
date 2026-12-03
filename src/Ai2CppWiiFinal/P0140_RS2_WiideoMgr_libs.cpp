@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+object lbl_1_bss_50C;  // constructed by this unit's static initializer (fn_1_D565C)
 
 // Helper classes of other scripts (only the methods used here are declared; defined elsewhere).
 class RS2_Menu_libs { public: void Menu_Enable(long); void Menu_PushMagmaContext(long); void Menu_PopMagmaContext(long); };

@@ -423,3 +423,36 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   return b - m;`) with swapped stack slots = the original had NO named locals: `return B() - A();` (temps are
   allocated in right-to-left evaluation order). Chains too: `vector r = v + m; F(r);` -> `F(v + A());`.
   Run it on a file after the manual pass: `python tools/autoperm.py --files X.cpp --min 90 --jobs 3`.
+
+## Static initializers and data pooling (lead, 2026-12-03 evening; partly applied)
+- The 166 unnamed `fn_1_XXXX` functions are the per-translation-unit static initializers (`__sinit_\FILE_cpp`):
+  each only calls `__ct__6objectFv` on that unit's global `object`s and sits at the END of the original unit's
+  code (so they also mark the real unit boundaries: one "libs" class is spread over several units).
+  `tools/sinit_map.json` maps a source file to its target initializer and `fmatch` renames the compiled symbol.
+  Recipe used for 97 files (`build/tmp/lead/pool/sinit_apply.py`, rerun it for the files it reported LATER):
+  `object lbl_1_bss_XXX;` + `#define lbl_1_bss_XXX (*(void**)&lbl_1_bss_XXX)` (self-referential macro, every
+  existing use keeps its old type). Left: files with 2-3 initializers (need the file split at the unit
+  boundary), sized-array declarations, P0250/P0251/P0341 (98.5%), and the 27 pooled ones (3+ objects).
+- **The original was built with data pooling ON and read-only strings**, not `pool_data off`:
+  a function that references 3+ distinct objects of the unit's own .bss/.rodata/.data loads ONE base
+  (`lis rX,lbl@ha; addi r31,rX,lbl@l`, the unit's section start) and uses `base+offset` for every reference,
+  including offset 0 (`addi r5,r31,0`): this is the old "first debug string addi vs mr" open problem and the
+  "`*_StaticInit` one base register" pattern. With 1-2 objects each is addressed by its own label.
+  Verified: P0179 SafePlaySound/SafeStopSound become [OK] with `#pragma pool_data on` + `#pragma
+  readonly_strings on` at the top of the file and the real string literals in the calls; P0012
+  Weapon_Functions_StaticInit becomes [OK] with five separate statics (`static object lbl_1_bss_38, _3C;
+  static unsigned long lbl_1_bss_40, _44, _48;`) and `#pragma pool_data on` at the top of the file.
+  (variants in `build/tmp/lead/pool/`: P0179g.cpp, P0012b.cpp). 363 target functions use a pooled base
+  (list: `build/tmp/lead/pool/pooled_fns.json`; 150 of them are not matched yet, 28 with the offset-0 addi).
+- Why it is NOT switched on globally yet: with pooling on our float LITERALS are pooled too, and 523 matched
+  functions break (`build/tmp/lead/pool/flagsweep.py`). The original never pools floats: all 343 float
+  constants sit deduplicated at the very start of the module's .rodata (`@F_xxxxxxxx`), i.e. they were extern
+  constants of another unit. To enable pooling in a file, its float literals must first become extern
+  constants (e.g. `extern const float F_0000803f;` with an fmatch name rule `F_x` == `@F_x`), not done yet.
+- The pragma must be at the top of the file: switching `pool_data` on only around one function gives wrong
+  offsets (statics declared while it was off all get offset 0).
+- A pooled function only matches if the unit's objects have the original offsets from the unit's section
+  start: define ALL statics of the unit in order (labels in address order), strings as real literals in
+  first-use order.
+- `fmatch` now treats two address-named labels as equal when section and address+addend agree (ours
+  `lbl_1_bss_48` vs target `lbl_1_bss_38`+0x10).

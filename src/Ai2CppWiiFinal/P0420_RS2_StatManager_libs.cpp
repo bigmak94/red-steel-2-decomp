@@ -255,7 +255,8 @@ void RS2_StatManager_libs::StatManager_GetHiddenMoveInfos(long type, long& dv, u
     }
 }
 
-static void* lbl_1_bss_1080;
+object lbl_1_bss_1080;  // constructed by this unit's static initializer (fn_1_27ECE0)
+#define lbl_1_bss_1080 (*(void**)&lbl_1_bss_1080)
 
 void RS2_StatManager_libs::StatManager_NotifyBasicInput(object o, long input, long kind) {
     SCR2CPP_Context ctx(m_scr);

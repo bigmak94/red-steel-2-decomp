@@ -22,7 +22,8 @@ public:
     void BarksManager_RegisterBank(long, MDF*);
 };
 
-extern void* lbl_1_bss_480;
+object lbl_1_bss_480;  // constructed by this unit's static initializer (fn_1_B9678)
+#define lbl_1_bss_480 (*(void**)&lbl_1_bss_480)
 
 class RS2_BarksBank_libs : public SCR2CPP_BaseModel {
 public:

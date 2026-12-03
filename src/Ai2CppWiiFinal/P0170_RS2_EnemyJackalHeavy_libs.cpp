@@ -715,7 +715,8 @@ public:
 struct JHStatics { unsigned long k0, k4, k8, kC, k10, k14; };
 static JHStatics lbl_1_bss_5F0;
 long LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern OBJ* lbl_1_bss_604;
+object lbl_1_bss_604;  // constructed by this unit's static initializer (fn_1_FDAAC)
+#define lbl_1_bss_604 (*(OBJ**)&lbl_1_bss_604)
 OBJ* OBJ_MDFGet_C(OBJ* obj, long a, long b);
 void* SCR_go_GetNativeObject(SCR* scr);
 float MTH_FloatRand_C(float, float);

@@ -1,5 +1,6 @@
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
+object lbl_1_bss_460;  // constructed by this unit's static initializer (fn_1_AFA6C)
 struct MDF;
 struct ACT;
 struct DYN;

@@ -25,7 +25,8 @@ void MTH_M44TargetGeneral_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Matrix4
 void Debug_Assert(SCR* scr, object o, long cond, char* msg);
 void MTH_M44SightGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern void* lbl_1_bss_D38;
+object lbl_1_bss_D38;  // constructed by this unit's static initializer (fn_1_221BEC)
+#define lbl_1_bss_D38 (*(void**)&lbl_1_bss_D38)
 void* SCR_go_GetUniverseInit();
 long SCR_ObjMe_C();
 void* SKL_ObjGetByChannel_C(SKL* s, long ch);

@@ -9,7 +9,8 @@ void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern void* lbl_1_bss_2D8;
+object lbl_1_bss_2D8;  // constructed by this unit's static initializer (fn_1_70534)
+#define lbl_1_bss_2D8 (*(void**)&lbl_1_bss_2D8)
 
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }

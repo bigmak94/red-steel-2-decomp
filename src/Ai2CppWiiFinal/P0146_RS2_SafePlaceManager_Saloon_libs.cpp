@@ -31,7 +31,8 @@ public:
     long PC_IsSynchroFinished();
 };
 
-extern void* lbl_1_bss_530;
+object lbl_1_bss_530;  // constructed by this unit's static initializer (fn_1_DCA9C)
+#define lbl_1_bss_530 (*(void**)&lbl_1_bss_530)
 
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }

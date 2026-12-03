@@ -174,12 +174,10 @@ public:
 };
 
 
-// NONMATCHING: 99.4% vector/object copy scheduling differs (register choice)
 long RS2_SfxManager_libs::SfxManager_Fx_GetId(const object a, long b, object c) {
     SCR2CPP_Context ctx(m_scr);
-    object a0 = a;
     object c0 = c;
-    long id = SfxManager_IdGet(a0, b, c0, -1, 1);
+    long id = SfxManager_IdGet(a, b, c0, -1, 1);
     if (SfxManager_CheckId_IsValid(id)) {
         SfxManager_IdSetLoop(id, 0.0f);
         SfxManager_IdSetFather(id, a);
@@ -188,12 +186,10 @@ long RS2_SfxManager_libs::SfxManager_Fx_GetId(const object a, long b, object c) 
     return -1;
 }
 
-// NONMATCHING: 99.4% object copy scheduling differs (register choice)
 long RS2_SfxManager_libs::SfxManager_Fx_GetFreeId(const object a, long b, object c) {
     SCR2CPP_Context ctx(m_scr);
-    object a0 = a;
     object c0 = c;
-    long id = SfxManager_IdGet(a0, b, c0, -1, 0);
+    long id = SfxManager_IdGet(a, b, c0, -1, 0);
     if (SfxManager_CheckId_IsValid(id)) {
         SfxManager_IdSetLoop(id, 0.0f);
         SfxManager_IdSetFather(id, a);
@@ -202,12 +198,10 @@ long RS2_SfxManager_libs::SfxManager_Fx_GetFreeId(const object a, long b, object
     return -1;
 }
 
-// NONMATCHING: 99.4% object copy scheduling differs (register choice)
 long RS2_SfxManager_libs::SfxManager_Fx_GetSpecificId(const object a, long b, const object c, long d) {
     SCR2CPP_Context ctx(m_scr);
-    object a0 = a;
     object c0 = c;
-    long id = SfxManager_IdGet(a0, b, c0, d, 1);
+    long id = SfxManager_IdGet(a, b, c0, d, 1);
     if (SfxManager_CheckId_IsValid(id)) {
         return id;
     }
@@ -389,12 +383,10 @@ long RS2_SfxManager_libs::SfxManager_Fx_Launch(const object a, long b, const obj
     return -1;
 }
 
-// NONMATCHING: 99.3% register allocation
 void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtFather(const object a, long b, const object c, const object e) {
     SCR2CPP_Context ctx(m_scr);
-    object a0 = a;
     object c0 = c;
-    long id = SfxManager_IdGet(a0, b, c0, -1, 1);
+    long id = SfxManager_IdGet(a, b, c0, -1, 1);
     if (id != -1) {
         SfxManager_IdSetFather(id, e);
         SfxManager_IdSetLoop(id, 1.0f);
@@ -538,7 +530,6 @@ long RS2_SfxManager_libs::SfxManager_Update_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 97.4% reload of m_initVars per store
 void RS2_SfxManager_libs::SfxManager_SlowMotion_SetParams(long mode, float a, float b, float c, float d, MTH_tt_Curve* cur) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x9b6c) = mode;
@@ -548,8 +539,7 @@ void RS2_SfxManager_libs::SfxManager_SlowMotion_SetParams(long mode, float a, fl
     *(MTH_tt_Curve**)((char*)m_initVars + 0x9b90) = cur;
     *(float*)((char*)m_initVars + 0x9b88) = 0.0f;
     object mo = *(object*)&m_obj;
-    float ftmp = TIME_GetFactor_C();
-    SlowMotion_SetFactor(m_scr, mo, ftmp);
+    SlowMotion_SetFactor(m_scr, mo, TIME_GetFactor_C());
     if (MTH_FloatNullEpsilon_C(c) != 0) {
         TIME_SetFactor_C(a);
         *(float*)((char*)m_initVars + 0x9b70) = a;

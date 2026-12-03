@@ -7,7 +7,8 @@ void SCR_TrackCurChangeNow_C(SCR_tt_Function_* fn);
 extern void* lbl_1_bss_FE4;
 extern void* lbl_1_bss_FE0;
 extern void* lbl_1_bss_FE8;
-extern void* lbl_1_bss_FF0;
+object lbl_1_bss_FF0;  // constructed by this unit's static initializer (fn_1_2683A0)
+#define lbl_1_bss_FF0 (*(void**)&lbl_1_bss_FF0)
 extern SCR_tt_Function_* lbl_1_bss_FF4;
 
 class Geea_Spawner_libs : public SCR2CPP_BaseModel {
