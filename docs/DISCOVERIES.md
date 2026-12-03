@@ -61,7 +61,6 @@ Read this before starting: it saves you time. Declare these locally in your file
 ## Open problems (don't spend long on these; mark NONMATCHING)
 - Some functions address several debug string literals through ONE base (`lis/addi lbl_1_rodata_XXX` then
   offsets). Our compiler gives each literal its own base. `-str pool`, `pool_strings` tried: no fix yet.
-- `SCR_ObjMe_C()` result stored into an `object` local: original keeps it in a register longer. Unsolved.
 - Call arguments are evaluated RIGHT TO LEFT. Passing by-value `vector`/`object` temporaries inline in
   the call (e.g. `f(..., vector(0,0,0), object(), ...)`) reproduces the original temp/stack layout;
   hoisting them into named locals usually does not. (P0042, P0041, P0034)
@@ -69,3 +68,21 @@ Read this before starting: it saves you time. Declare these locally in your file
   `tools/classgen.py <Class>` instead of a flat class.
 - Returning an `object` field: `return *(object*)&m_vars->field;` matches; a named `object r; r.m_handle=..;
   return r;` adds the default-ctor store. `object x;` always runs the default ctor (stores 0). (P0056)
+
+## SOLVED: `SCR_ObjMe_C()` passed as an `object` argument (verified 100%, P0053 OnDestroy)
+Symptom: target does `bl SCR_ObjMe_C ; stw r3, 0x8(r1)` immediately (store straight into the argument
+slot), yours keeps r3 in a register and stores later. Fix: build the object INSIDE the call argument
+with a local converting helper (do NOT add constructors to `object` in scr2cpp.h):
+```cpp
+long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+...
+((RS2_PlayerController_libs*)SCR_go_GetNativeObject(...))->PC_UnregisterNearIngredient(ObjMe());
+```
+(Arguments are evaluated before the `this` expression, so the object pointer call comes after.)
+- Float compares: `if (a <= b)` emits `cror`; to get a plain `ble`/`bge` write `if (!(a > b))` /
+  `if (!(a < b))`. (P0060)
+- Early `return` inside a context-guarded function: the original jumps to one shared epilogue; use
+  `goto END;` ... `END: ;` (P0050)
+- Decode float constants before assuming a logic difference (`@F_cdcc4c3e` = 0.2f). (P0050)

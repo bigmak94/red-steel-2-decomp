@@ -4,6 +4,7 @@ struct SCR_tt_Function_;
 struct MDF;
 struct TXT_tt_TextEval_ { long a; long b; };
 #define PU_IN() ((PU_Init_*)m_initVars)
+inline object PU_ObjFromHandle(long h) { object o; o.m_handle = (void*)h; return o; }
 struct PU_Init_ {
     char pad0[0x8];
     long state;        // 0x08
@@ -50,8 +51,6 @@ long SND_InstanceIsAlive_C(long h);
 long SND_InstanceIsPlaying_C(long h);
 void SND_InstanceStop_C(long h);
 object Global_DuplicateInGlobal(SCR* scr, object a, object b);
-object PawnPlr_GetCurrentMagnum();
-object PawnPlr_GetCurrentKatana();
 
 class RS2_Hud_libs {
 public:
@@ -92,8 +91,7 @@ public:
     virtual void v8();
     virtual void v9();
     virtual void v10();
-    virtual void v11();
-    virtual void v12(long);
+    virtual void v11(long);
 };
 
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {
@@ -196,6 +194,7 @@ vector RS2_PickUp_Weapon_libs::Actor_GetLookAtPos() {
     return pos + vector(0.0f, 0.0f, 1.5f);
 }
 
+// NONMATCHING: 93% object-local stack store timing and flag/string register allocation
 void RS2_PickUp_Weapon_libs::PickUp_Weapon_Enable(vector pos) {
     SCR2CPP_Context ctx(m_scr);
     OBJ_PosSet_C((OBJ*)m_obj, &pos);
@@ -203,28 +202,30 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_Enable(vector pos) {
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_268[0]);
     if (*(long*)((char*)m_vars + 4) != -1) {
         *(long*)m_vars = 1;
-        object me; me.m_handle = (void*)SCR_ObjMe_C();
+        object me = PU_ObjFromHandle(SCR_ObjMe_C());
         RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
         hud->Hud_RegisterForTooltip(me, *(long*)((char*)m_vars + 4));
+        TXT_tt_TextEval_ t2;
         TXT_tt_TextEval_ t1;
         TXT_GetByRank_C(0x95302fd5, 0, &t1);
-        TXT_tt_TextEval_ t2 = t1;
+        t2 = t1;
         unsigned short* s = TXT_cwstr_C(&t2);
         ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_TutorialTooltips_AddToStack(*(long*)((char*)m_vars + 4), 0x168, s, -1.0f);
         PU_IN()->f24 = 1;
-        object me2; me2.m_handle = (void*)SCR_ObjMe_C();
+        object me2 = PU_ObjFromHandle(SCR_ObjMe_C());
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4));
         tm->TgtMgr_AddTarget(me2, 3);
-        object me3; me3.m_handle = (void*)SCR_ObjMe_C();
+        object me3 = PU_ObjFromHandle(SCR_ObjMe_C());
         object self;
         self.m_handle = m_obj;
         void* mod = OBJ_GetModifier(m_scr, self, me3, (unsigned long)lbl_1_bss_26C);
         if (mod != 0) {
-            ((PU_NativeVirt*)SCR_go_GetNativeObject((SCR*)mod))->v12(1);
+            ((PU_NativeVirt*)SCR_go_GetNativeObject((SCR*)mod))->v11(1);
         }
     }
 }
 
+// NONMATCHING: 98% object local stored to stack late (register allocation)
 void RS2_PickUp_Weapon_libs::PickUp_Weapon_Disable() {
     SCR2CPP_Context ctx(m_scr);
     SCR_TrackCurStop_C();
@@ -258,25 +259,28 @@ void RS2_PickUp_Weapon_libs::PickUp_Weapon_Disable() {
         RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
         hud->Hud_TutorialTooltips_Disable();
         PU_IN()->f24 = 0;
-        object me; me.m_handle = (void*)SCR_ObjMe_C();
+        object me = PU_ObjFromHandle(SCR_ObjMe_C());
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4));
         tm->TgtMgr_RemoveTarget(me);
     }
 }
 
+// NONMATCHING: 95% stack slot layout of temporaries and vector locals
 long RS2_PickUp_Weapon_libs::PickUp_Weapon_Drop() {
     SCR2CPP_Context ctx(m_scr);
-    if (PU_IN()->state == 0) {
-        object mag = PawnPlr_GetCurrentMagnum();
+    switch (PU_IN()->state) {
+    case 0: {
+        object self;
+        object mag = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurrentMagnum();
         if (mag.m_handle == 0) {
             return 0;
         }
-        object self;
         self.m_handle = m_obj;
         object d = Global_DuplicateInGlobal(m_scr, self, mag);
         PU_IN()->f14 = (long)d.m_handle;
         OBJ_ScaleSet_C((OBJ*)PU_IN()->f14, 1.5f, 1.5f, 1.5f);
         OBJ_ControlApplySet_C((OBJ*)PU_IN()->f14, 0);
+        vector pos;
         vector sight;
         vector banking;
         OBJ_SightGet_C((OBJ*)m_obj, &sight);
@@ -284,11 +288,11 @@ long RS2_PickUp_Weapon_libs::PickUp_Weapon_Drop() {
         vector negb(-banking.x, -banking.y, -banking.z);
         OBJ_SightSet_C((OBJ*)PU_IN()->f14, &negb, &sight);
         OBJ_ControlRenderSet_C((OBJ*)PU_IN()->f14, 1);
-        vector pos;
         OBJ_PosGet_C((OBJ*)m_obj, &pos);
         OBJ_PosSet_C((OBJ*)PU_IN()->f14, &pos);
-    } else if (PU_IN()->state == 2) {
-        object katana = PawnPlr_GetCurrentKatana();
+    } break;
+    case 2: {
+        object katana = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurrentKatana();
         if (katana.m_handle == 0) {
             return 0;
         }
@@ -307,10 +311,13 @@ long RS2_PickUp_Weapon_libs::PickUp_Weapon_Drop() {
         vector off(0.0f, 0.0f, 1.5f);
         vector np = pos + off;
         OBJ_PosSet_C((OBJ*)PU_IN()->f18, &np);
+    } break;
+    default: break;
     }
     return 1;
 }
 
+// NONMATCHING: 99.9% last float temporary register differs
 float RS2_PickUp_Weapon_libs::PickUp_Weapon_CheckDist() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* me = SCR_MainActorGet_C(0);
@@ -323,6 +330,7 @@ float RS2_PickUp_Weapon_libs::PickUp_Weapon_CheckDist() {
     return r;
 }
 
+// NONMATCHING: 93% register choice for this pointer and local object
 void RS2_PickUp_Weapon_libs::PickUpCallSound() {
     SCR2CPP_Context ctx(m_scr);
     if (PU_IN()->f0C != 0) {
@@ -330,7 +338,7 @@ void RS2_PickUp_Weapon_libs::PickUpCallSound() {
         if (d < 10.0f) {
             if (!SND_InstanceIsAlive_C(PU_IN()->f20) || PU_IN()->f20 == 0) {
                 if (!SND_InstanceIsPlaying_C(PU_IN()->f20)) {
-                    object me; me.m_handle = (void*)SCR_ObjMe_C();
+                    object me = PU_ObjFromHandle(SCR_ObjMe_C());
                     void* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_270, 0, 0);
                     PU_IN()->f20 = ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PickUpManager_PickUpSound(0x34, me);
                 }
@@ -341,26 +349,30 @@ void RS2_PickUp_Weapon_libs::PickUpCallSound() {
     }
 }
 
+// NONMATCHING: 99% temporary text-object stack slot order
 long RS2_PickUp_Weapon_libs::PickUp_Weapon_Update() {
     SCR2CPP_Context ctx(m_scr);
     PickUpCallSound();
     if (PU_IN()->state == 2) {
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4));
         object lock = tm->TgtMgr_GetLockTarget();
-        if ((long)lock.m_handle == SCR_ObjMe_C()) {
+        unsigned long lh = (unsigned long)lock.m_handle;
+        if (lh == (unsigned long)SCR_ObjMe_C()) {
             if (PU_IN()->f24 != 2) {
+                TXT_tt_TextEval_ t2;
                 TXT_tt_TextEval_ t1;
                 TXT_GetByRank_C(0x95302fd5, 1, &t1);
-                TXT_tt_TextEval_ t2 = t1;
+                t2 = t1;
                 unsigned short* s = TXT_cwstr_C(&t2);
                 ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_TutorialTooltips_AddToStack(*(long*)((char*)m_vars + 4), 0x168, s, -1.0f);
                 PU_IN()->f24 = 2;
             }
         } else {
             if (PU_IN()->f24 != 1) {
+                TXT_tt_TextEval_ t2;
                 TXT_tt_TextEval_ t1;
                 TXT_GetByRank_C(0x95302fd5, 0, &t1);
-                TXT_tt_TextEval_ t2 = t1;
+                t2 = t1;
                 unsigned short* s = TXT_cwstr_C(&t2);
                 ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_TutorialTooltips_AddToStack(*(long*)((char*)m_vars + 4), 0x168, s, -1.0f);
                 PU_IN()->f24 = 1;
@@ -383,6 +395,7 @@ long RS2_PickUp_Weapon_libs::PickUp_Weapon_BossStop_CB(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+// NONMATCHING: 91% register allocation of switch result and vector temporaries
 void RS2_PickUp_Weapon_libs::PickUp_Weapon_BossPickUpStart() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 1;
@@ -469,6 +482,7 @@ void RS2_PickUp_Weapon_libs::Init(SCR* scr) {
     m_pubInit = RS2_PickUp_Weapon_Public_Init(scr);
 }
 
+// NONMATCHING: 73% base address of lbl_1_bss_268 is hoisted before the first call in original
 void RS2_PickUp_Weapon_libs::PickUp_Weapon_Functions_StaticInit() {
     long* k = lbl_1_bss_268;
     k[2] = (long)LOA_pt_KeySearchRealAddress(0x083016f3, 0);

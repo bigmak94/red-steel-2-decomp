@@ -316,7 +316,7 @@ virtual void Actor_IsActive();
     virtual void Enemy_GetClosestShootPointFromPlayer();
     virtual void Enemy_GetClosestCoverPosition();
     virtual void Enemy_CanGoStraigth(float);
-    virtual void Enemy_CanGoStraigthToPlayer();
+    virtual long Enemy_CanGoStraigthToPlayer();
     virtual void Enemy_StartAction_Move();
     virtual void Enemy_GoalUpdate();
     virtual void Enemy_SetTargetInfo();
@@ -337,7 +337,7 @@ virtual void Actor_IsActive();
     virtual void Enemy_InformEnemyManagerToCloseArena();
     virtual void Enemy_InformFightingInProgress();
     virtual long Enemy_ShouldMoveInWait();
-    virtual void Enemy_ShouldMoveInAttack();
+    virtual long Enemy_ShouldMoveInAttack();
     virtual void Enemy_ShouldRun(float);
     virtual void Enemy_ShouldTakeCover();
     virtual void Enemy_GetDodgeSlashType(long, long);
@@ -349,7 +349,7 @@ virtual void Actor_IsActive();
     virtual void Enemy_IsDodgeAvailable();
     virtual void Enemy_IsParryAvailable();
     virtual void Enemy_CanParryHiddenMove();
-    virtual void Enemy_CanDodge();
+    virtual long Enemy_CanDodge();
     virtual void Enemy_CanParryBullet();
     virtual void Enemy_CanParrySlash();
     virtual void Enemy_CanDodgeBullet();
@@ -359,10 +359,10 @@ virtual void Actor_IsActive();
     virtual void Enemy_ProcessDodgeOnSlashNotified();
     virtual void Enemy_ProcessProtectOnSlashNotified();
     virtual void Enemy_ShouldPlayGetAttackTicketAnim();
-    virtual void Enemy_ShouldPlayRoarAnim();
+    virtual long Enemy_ShouldPlayRoarAnim();
     virtual void Enemy_ShouldShift();
     virtual void Enemy_ShouldTaunt();
-    virtual void Enemy_ShouldReload();
+    virtual long Enemy_ShouldReload();
     virtual void Enemy_Reload();
     virtual long Enemy_ShouldGoInDefenseAfterProtect();
     virtual void Enemy_Dodge();
@@ -421,8 +421,8 @@ virtual void Actor_IsActive();
     virtual void Enemy_ShouldPlayPreAttackAnim();
     virtual void Enemy_ShouldMoveBackFastAfterAttack();
     virtual void Enemy_SetReflexAttack(long);
-    virtual void Enemy_ShouldAttackAgain();
-    virtual void Enemy_ShouldRotateWhenAttackAgain();
+    virtual long Enemy_ShouldAttackAgain();
+    virtual long Enemy_ShouldRotateWhenAttackAgain();
     virtual void Enemy_ShouldAttackAfterProtect();
     virtual void Enemy_ShouldAttackAfterDodgeBullet();
     virtual void Enemy_ShouldAttackAfterDodgeSlash();
@@ -464,7 +464,7 @@ virtual void Actor_IsActive();
     virtual void Enemy_UpdateMoveDuringBuildUp();
     virtual void Enemy_UpdateMoveDuringAttack();
     virtual void Enemy_UpdateMoveDuringStrongGuardBreaker();
-    virtual void Enemy_ProcessComboChange();
+    virtual long Enemy_ProcessComboChange();
     virtual void Enemy_ProcessCombo_StartElement(long);
     virtual void Enemy_ProcessCombo_EndElement();
     virtual void Enemy_ProcessCombo_StartSection(long);
@@ -602,6 +602,7 @@ long RS2_Enemy::_Enemy_PreTick() {
     return 2;
 }
 
+// NONMATCHING: 99.8% stack slot order of vector temporaries
 long RS2_Enemy::_Enemy_State_MoveBackFast() {
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 0x24) goto S24;
@@ -773,6 +774,7 @@ long RS2_Enemy::_Enemy_State_LyingOnGround() {
     return 2;
 }
 
+// NONMATCHING: 71.7% r29/r30 register allocation around EPM block
 long RS2_Enemy::_Enemy_State_ProjectOnGround() {
     long r29;
     float f31;
@@ -843,6 +845,7 @@ RET2:
     return 2;
 }
 
+// NONMATCHING: 93.6% float compare form and stack layout
 long RS2_Enemy::_Enemy_State_Wait() {
     long r31, r29;
     object me;
@@ -967,6 +970,7 @@ RET2:
 }
 
 // NONMATCHING: 95% stack layout of the zero-vector temporary
+// NONMATCHING: 95.0% stack layout of zero-vector temporary
 long RS2_Enemy::_Enemy_State_Dodge() {
     if (FLD(float, FLD(void*, this, 0xb4), 0x5e0) < FLD(float, FLD(void*, this, 0xb4), 0xa74)) goto A048;
     if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5e4)) == 1) goto A048;
@@ -1087,6 +1091,7 @@ RET2:
 }
 
 // NONMATCHING: 98% loop counter register (r29/r30) around the EPM block
+// NONMATCHING: 98.2% loop counter register around EPM block
 long RS2_Enemy::_Enemy_State_Impact() {
     long r29;
     float f31;
@@ -1216,6 +1221,7 @@ RET2:
 }
 
 // NONMATCHING: 92% register allocation (this kept in r30 instead of r31)
+// NONMATCHING: 92.8% this kept in r30 instead of r31 (switch)
 long RS2_Enemy::_Enemy_State_Idle() {
     long r29;
     long r30;
@@ -1406,6 +1412,359 @@ ABE4:
 ABF0:
     Enemy_InformEnemyManagerToStartFighting(1);
     Enemy_GoalUpdate();
+    return 2;
+}
+
+long RS2_Enemy::_Enemy_State_Attack() {
+    long r31;
+    object o18, o14, o10, o0c, o08;
+    float ft;
+    switch (SCR_i_GetMetaLabel()) {
+        case 0xc: goto L49414;
+        case 0xd: goto L4949C;
+        case 0xe: goto L49580;
+        case 0xf: goto L497D8;
+        case 0x10: goto L49850;
+        case 0x11: goto L498E8;
+        case 0x12: goto L49A34;
+        case 0x13: goto L49B0C;
+        case 0x14: goto L49D18;
+        case 0x15: goto L49E0C;
+        case 0x16: goto L49E4C;
+        case 0x17: goto L49EA4;
+        case 0x18: goto L49F0C;
+        case 0x19: goto L49F50;
+    }
+    if (SCR_TrackTestTransition_C(1) == 0) goto L492C0;
+    *(long*)&o18 = SCR_ObjMe_C();
+    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_Tutorial_Spoiler_RegisterNPC(o18);
+    FLD(long, FLD(void*, this, 0xb4), 0x4c0) = FLD(long, FLD(void*, this, 0xb8), 0x2e28);
+    if (Enemy_IsStateAllowParry() != 0) goto L492C0;
+    FLD(long, FLD(void*, this, 0xb8), 0x2e28) = 0;
+L492C0:
+    if (SCR_TrackTestTransition_C(2) == 0) goto L492F4;
+    FLD(long, FLD(void*, this, 0xb8), 0x2e28) = FLD(long, FLD(void*, this, 0xb4), 0x4c0);
+    Enemy_OnExitState_Attack();
+L492F4:
+    if (SCR_TrackTestTransition_C(4) == 0) goto L49FA4;
+    if (Enemy_IsAttacking() != 0) goto L49340;
+    Enemy_InitAttack();
+    Enemy_ChooseAttack();
+    goto L49370;
+L49340:
+    if (FLD(long, FLD(void*, this, 0xb4), 0x8dc) != 0) goto L4935C;
+    if (FLD(long, FLD(void*, this, 0xb4), 0x878) >= 0) goto L49370;
+L4935C:
+    Enemy_ChooseAttack();
+L49370:
+    *(long*)&o14 = SCR_ObjMe_C();
+    if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GiveAttackPositionToOneEnemy(o14) != 0) goto L493BC;
+    Enemy_ResetAttack();
+    Enemy_GoalUpdate();
+    return 4;
+L493BC:
+    FLD(float, FLD(void*, this, 0xb8), 0xA278) = TIME_Get_C();
+    Enemy_Sfx_AttackJump(0);
+    Enemy_Sfx_StrongGuardBreakerBuildUp(0);
+    if (FLD(long, FLD(void*, this, 0xb4), 0x8dc) != 0) goto L49D8C;
+    SCR_SetMetaLabel(0xc);
+L49414:
+    if (Enemy_UpdateRotationToTarget() == 0) goto L4942C;
+    return 1;
+L4942C:
+    SCR_SetMetaLabel(0);
+    Enemy_SetToMoveInfo();
+    if (Enemy_ShouldMoveInAttack() == 0) goto L49920;
+    if (Enemy_ShouldPlayRoarAnim() == 0) goto L494D0;
+    Enemy_PlayAnimRoarOnLowHp();
+    SCR_SetMetaLabel(0xd);
+L4949C:
+    if (Enemy_IsAnimFinished() != 0) goto L494B4;
+    return 1;
+L494B4:
+    SCR_SetMetaLabel(0);
+    Enemy_ChooseAttack();
+L494D0:
+    if (FLD(long, FLD(void*, this, 0xb8), 0x2fac) != 1) goto L494F8;
+    Enemy_Sfx_AttackJump(1);
+L494F8:
+    FLD(long, FLD(void*, this, 0xb4), 0x580) = 1;
+    Enemy_StartAction_Move();
+    FLD(float, FLD(void*, this, 0xb4), 0x5ac) = FLD(float, FLD(void*, this, 0xb4), 0x5c0);
+    FLD(float, FLD(void*, this, 0xb4), 0x5b0) = 0.0f;
+    ft = TIME_Get_C();
+    if (10.0f + FLD(float, FLD(void*, this, 0xb8), 0x2ed4) < ft) {
+        if (FLD(float, FLD(void*, this, 0xb4), 0x5c0) > 20.0f) Enemy_PlaySound(0x11);
+    }
+    SCR_SetMetaLabel(0xe);
+L49580:
+    r31 = 0;
+    goto L4971C;
+L495A8:
+    if (r31++ != 0) return 1;
+    goto L49710;
+L495C0:
+    if (Enemy_IsCurrentActionFinished() != 0) goto L49628;
+    if (FLD(long, FLD(void*, this, 0xb4), 0x16b4) != 0) goto L49628;
+    if (FLD(long, FLD(void*, this, 0xb8), 0x2df4) == 0) goto L4960C;
+    if (Enemy_ShouldWaitForSpammingReason() != 0) goto L49628;
+L4960C:
+    if (Enemy_ShouldMoveInAttack() != 0) goto L49634;
+L49628:
+    SCR_SetMetaLabel(0);
+    goto L4971C;
+L49634:
+    ft = TIME_Get_C();
+    if (!(ft > 0.3f + FLD(float, FLD(void*, this, 0xb8), 0xA278))) goto L496AC;
+    *(long*)&o10 = SCR_ObjMe_C();
+    if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GiveAttackPositionToOneEnemy(o10) != 0) goto L4969C;
+    Enemy_ResetAttack();
+    Enemy_GoalUpdate();
+    return 4;
+L4969C:
+    FLD(float, FLD(void*, this, 0xb8), 0xA278) = TIME_Get_C();
+L496AC:
+    if (!(FLD(float, FLD(void*, this, 0xb4), 0x5c0) > 2.0f + FLD(float, FLD(void*, this, 0xb4), 0x5ac))) goto L49710;
+    if (!(FLD(float, FLD(void*, this, 0xb4), 0x5b0) > 1.0f)) goto L496FC;
+    Enemy_ChooseAttack();
+    FLD(float, FLD(void*, this, 0xb4), 0x5ac) = FLD(float, FLD(void*, this, 0xb4), 0x5c0);
+    FLD(float, FLD(void*, this, 0xb4), 0x5b0) = 0.0f;
+    goto L49710;
+L496FC:
+    ft = TIME_GetDT_C();
+    FLD(float, FLD(void*, this, 0xb4), 0x5b0) = FLD(float, FLD(void*, this, 0xb4), 0x5b0) + ft;
+L49710:
+    if (r31-- != 0) goto L495C0;
+L4971C:
+    if (SCR_i_GetMetaLabel() != 0) goto L495A8;
+    FLD(long, FLD(void*, this, 0xb4), 0x580) = 0;
+    Enemy_StopCurrentAction();
+    if (FLD(long, FLD(void*, this, 0xb4), 0x16b4) == 0) goto L49790;
+    Enemy_StopCurrentAction();
+    Enemy_ResetAttack();
+    Enemy_GoalUpdate();
+    DBG_TraceString_C(FLD(SCR*, FLD(void*, this, 0), 0), 0, "STATE ATTACK ------------> on_track_update --> return track --> 03 Invalid Path\n");
+    return 4;
+L49790:
+    if (FLD(long, FLD(void*, this, 0xb8), 0x2df4) != 1) goto L49920;
+    if (Enemy_ShouldWaitForSpammingReason() != 1) goto L49920;
+    Enemy_PlayAnimTaunt();
+    SCR_SetMetaLabel(0xf);
+L497D8:
+    r31 = 0;
+    goto L49834;
+L497E0:
+    if (r31++ != 0) return 1;
+    goto L49828;
+L497F8:
+    if (Enemy_IsAnimFinished() == 0) goto L49814;
+    SCR_SetMetaLabel(0);
+    goto L49834;
+L49814:
+    Enemy_SetRotationForAttack();
+L49828:
+    if (r31-- != 0) goto L497F8;
+L49834:
+    if (SCR_i_GetMetaLabel() != 0) goto L497E0;
+    Enemy_StartAnimWait();
+    SCR_SetMetaLabel(0x10);
+L49850:
+    r31 = 0;
+    goto L498C0;
+L49858:
+    if (r31++ != 0) return 1;
+    goto L498B4;
+L49870:
+    if (Enemy_IsMyTargetIsSlashing() != 0) goto L4988C;
+    SCR_SetMetaLabel(0);
+    goto L498C0;
+L4988C:
+    Enemy_UpdateAnimWait();
+    Enemy_SetRotationForAttack();
+L498B4:
+    if (r31-- != 0) goto L49870;
+L498C0:
+    if (SCR_i_GetMetaLabel() != 0) goto L49858;
+    SCR_SetMetaLabel(0x11);
+    SCR_InitMetaWait(0.5f);
+    return 1;
+L498E8:
+    if (SCR_b_CheckMetaWait() != 0) goto L498FC;
+    return 1;
+L498FC:
+    SCR_SetMetaLabel(0);
+    Enemy_GotoState_Attack();
+    return 4;
+L49920:
+    if (FLD(long, FLD(void*, this, 0xb8), 0x2de4) != 1) goto L4995C;
+    if (Enemy_IsAttackForbiden() != 1) goto L4995C;
+    Enemy_PlayAnimWait();
+    return 4;
+L4995C:
+    if (FLD(long, FLD(void*, this, 0xb4), 0x2b90) != 0) goto L499A8;
+    {
+        vector v34 = FLD(vector, FLD(void*, this, 0xb4), 0x5d4);
+        FLD(vector, FLD(void*, this, 0xb4), 0x5d4) = FLD(vector, FLD(void*, this, 0xb4), 0x5b4);
+        Enemy_ToMoveDetection_Test();
+        FLD(vector, FLD(void*, this, 0xb4), 0x5d4) = v34;
+    }
+L499A8:
+    if (Enemy_IsPlayerDetected() != 0) goto L49B6C;
+    if (FLD(long, FLD(void*, this, 0xb4), 0x2b90) != 0) goto L499E4;
+    FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = FLD(vector, FLD(void*, this, 0xb4), 0x5b4);
+    FLD(vector, FLD(void*, this, 0xb4), 0x5d4) = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
+L499E4:
+    {
+        vector v28;
+        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0), 4), (MTH_tt_Vector3*)&v28);
+        FLD(float, FLD(void*, this, 0xb4), 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5d4), (MTH_tt_Vector3*)&v28);
+    }
+    FLD(long, FLD(void*, this, 0xb4), 0x580) = 1;
+    Enemy_StartAction_Move();
+    SCR_SetMetaLabel(0x12);
+L49A34:
+    r31 = 0;
+    goto L49AE4;
+L49A3C:
+    if (r31++ != 0) return 1;
+    goto L49AD8;
+L49A54:
+    if (Enemy_IsCurrentActionFinished() != 0) goto L49ABC;
+    if (FLD(long, FLD(void*, this, 0xb4), 0x16b4) != 0) goto L49ABC;
+    if (Enemy_IsPlayerDetected() != 0) goto L49ABC;
+    if (Enemy_CanGoStraigthToPlayer() != 1) goto L49ABC;
+    if (Enemy_ShouldMoveInAttack() != 0) goto L49AC8;
+L49ABC:
+    SCR_SetMetaLabel(0);
+    goto L49AE4;
+L49AC8:
+    FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = FLD(vector, FLD(void*, this, 0xb4), 0x5b4);
+L49AD8:
+    if (r31-- != 0) goto L49A54;
+L49AE4:
+    if (SCR_i_GetMetaLabel() != 0) goto L49A3C;
+    SCR_SetMetaLabel(0x13);
+    SCR_InitMetaWait(0.25f);
+    return 1;
+L49B0C:
+    if (SCR_b_CheckMetaWait() != 0) goto L49B20;
+    return 1;
+L49B20:
+    SCR_SetMetaLabel(0);
+    FLD(long, FLD(void*, this, 0xb4), 0x580) = 0;
+    {
+        FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = vector(0.0f, 0.0f, 0.0f);
+    }
+    Enemy_StopCurrentAction();
+    return 4;
+L49B6C:
+    if (FLD(long, FLD(void*, this, 0xb8), 0x2de4) != 1) goto L49C24;
+    if (Enemy_CanDodge() == 0) goto L49C24;
+    if (Enemy_IsAnEnemyInFrontOfMe(7.0f, 2.0f) != 1) goto L49C24;
+    if (Enemy_ComputeDodgeLocation() == 0) goto L49C1C;
+    *(long*)&o0c = SCR_ObjMe_C();
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyGuardBreakerImpossible(o0c);
+    *(long*)&o08 = SCR_ObjMe_C();
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyRushLongImpossible(o08);
+    Enemy_GotoState_Dodge();
+L49C1C:
+    return 4;
+L49C24:
+    if (FLD(long, FLD(void*, this, 0xb4), 0x16b4) == 0) goto L49C80;
+    if (Enemy_IsPlayerDetected() != 0) goto L49C80;
+    Enemy_ResetAttack();
+    Enemy_GoalUpdate();
+    DBG_TraceString_C(FLD(SCR*, FLD(void*, this, 0), 0), 0, " LD WARNING !!! Issue during attack, ennemy can't find valid path to player. Attack cancelled ! LD please Check GRID\n");
+    return 4;
+L49C80:
+    if (FLD(long, FLD(void*, this, 0xb4), 0x16b4) == 0) goto L49CC8;
+    if (!(FLD(float, FLD(void*, this, 0xb4), 0x5c0) > FLD(float, FLD(void*, this, 0xb8), 0x2f58))) goto L49CC8;
+    Enemy_ResetAttack();
+    Enemy_GoalUpdate();
+    return 4;
+L49CC8:
+    if (Enemy_ShouldMakePauseBeforeSlash() == 0) goto L49D8C;
+    if (Enemy_CanStartAttackBack() != 1) goto L49D84;
+    Enemy_StartAnimWait();
+    Enemy_InitPauseBeforeSlash();
+    SCR_SetMetaLabel(0x14);
+L49D18:
+    r31 = 0;
+    goto L49D74;
+L49D20:
+    if (r31++ != 0) return 1;
+    goto L49D68;
+L49D38:
+    if (Enemy_ShouldContinuePauseBeforeSlash() != 0) goto L49D60;
+    SCR_SetMetaLabel(0);
+    goto L49D74;
+L49D60:
+    Enemy_SuggestPlayerToParry();
+L49D68:
+    if (r31-- != 0) goto L49D38;
+L49D74:
+    if (SCR_i_GetMetaLabel() != 0) goto L49D20;
+    goto L49D8C;
+L49D84:
+    return 4;
+L49D8C:
+    if (Enemy_ProcessComboChange() != 0) return 4;
+    if (FLD(long, FLD(void*, this, 0xb8), 0x2f30) != 2) goto L49E2C;
+    if (Enemy_ShouldReload() == 0) goto L49E2C;
+    Enemy_Reload();
+    Enemy_PlayAnimGunReload();
+    SCR_SetMetaLabel(0x15);
+L49E0C:
+    if (Enemy_IsAnimFinished() != 0) goto L49E24;
+    return 1;
+L49E24:
+    SCR_SetMetaLabel(0);
+L49E2C:
+    FLD(long, FLD(void*, this, 0xb8), 0xA274) = 0;
+    Enemy_StartAction_Combo();
+    SCR_SetMetaLabel(0x16);
+L49E4C:
+    if (Enemy_IsCurrentActionFinished() != 0) goto L49E64;
+    return 1;
+L49E64:
+    SCR_SetMetaLabel(0);
+    FLD(long, FLD(void*, this, 0xb4), 0x8dc) = 0;
+    if (Enemy_ProcessDamageComboResult() != 0) return 4;
+    SCR_SetMetaLabel(0x17);
+L49EA4:
+    r31 = 0;
+    goto L49F7C;
+L49EAC:
+    if (r31++ != 0) return 1;
+    goto L49F70;
+L49EC0:
+    if (Enemy_ShouldAttackAgain() != 0) goto L49EE8;
+    SCR_SetMetaLabel(0);
+    goto L49F7C;
+L49EE8:
+    if (Enemy_ShouldRotateWhenAttackAgain() != 1) goto L49F2C;
+    SCR_SetMetaLabel(0x18);
+L49F0C:
+    if (Enemy_UpdateRotationToTarget() == 0) goto L49F24;
+    return 1;
+L49F24:
+    SCR_SetMetaLabel(0);
+L49F2C:
+    Enemy_ChooseAttack();
+    Enemy_StartAction_Combo();
+    SCR_SetMetaLabel(0x19);
+L49F50:
+    if (Enemy_IsCurrentActionFinished() != 0) goto L49F68;
+    return 1;
+L49F68:
+    SCR_SetMetaLabel(0);
+L49F70:
+    if (r31-- != 0) goto L49EC0;
+L49F7C:
+    if (SCR_i_GetMetaLabel() != 0) goto L49EAC;
+    Enemy_GotoState_Defense();
+    return 4;
+L49FA4:
     return 2;
 }
 

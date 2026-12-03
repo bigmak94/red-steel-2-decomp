@@ -8,6 +8,40 @@ struct MDF;
 struct SKL;
 struct ACT;
 struct DYN;
+vector operator*(const vector& v, float f);
+// fake class: only used to emit a virtual call at vptr offset 0xAC (36 own virtuals after SCR2CPP_BaseModel's 5 Cast_*)
+class RS2_Breakable_Vt_fake : public SCR2CPP_BaseModel {
+public:
+    virtual void vt_0(); virtual void vt_1(); virtual void vt_2(); virtual void vt_3(); virtual void vt_4();
+    virtual void vt_5(); virtual void vt_6(); virtual void vt_7(); virtual void vt_8(); virtual void vt_9();
+    virtual void vt_10(); virtual void vt_11(); virtual void vt_12(); virtual void vt_13(); virtual void vt_14();
+    virtual void vt_15(); virtual void vt_16(); virtual void vt_17(); virtual void vt_18(); virtual void vt_19();
+    virtual void vt_20(); virtual void vt_21(); virtual void vt_22(); virtual void vt_23(); virtual void vt_24();
+    virtual void vt_25(); virtual void vt_26(); virtual void vt_27(); virtual void vt_28(); virtual void vt_29();
+    virtual void vt_30(); virtual void vt_31(); virtual void vt_32(); virtual void vt_33(); virtual void vt_34();
+    virtual void vt_35();
+    virtual long Breakable_Fake_VirtualAc();
+};
+class RS2_StatManager_libs {
+public:
+    void StatManager_NotifySpecialPower(object o, long a, long b);
+};
+class RS2_Breakable_libs {
+public:
+    void Breakable_DestroyWithLift();
+};
+class RS2_Breakable_Fake_libs {
+public:
+    void Breakable_Fake_Destroy();
+};
+long DYN_HasWallReport_C(DYN* d);
+long DYN_ReportGetI_C(DYN* d, long a, long b, long c);
+MDF* MDF_OwnerGet_C(MDF* m);
+long SCR_IsModel_C(SCR* s, unsigned long id);
+float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+long GRID_GetBestGrid_C(MTH_tt_Vector3* p);
+long GRID_CapaGet_C(MTH_tt_Vector3* p);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* p);
 class RS2_Pawn_libs {
 public:
     void Pawn_Component_Display(long);
@@ -44,6 +78,7 @@ unsigned long SCR_TrackGet_C(long t);
 
 class RS2_Pawn_Player_libs {
 public:
+    float PawnPlayer_GetShockwaveUpgradeLength();
     float PawnPlr_GetFKFactor(long k);
     long PawnPlr_IsHiddenMoveActivated(long id);
     long PawnPlr_IsTargetAccessible();
@@ -63,6 +98,8 @@ public:
 };
 class RS2_EnemyPositioningManager_libs {
 public:
+    vector EPM_GetSlotPos(long idx);
+    void EPM_ReleaseSlot(long idx);
     long EPM_GetSlotType(long idx);
 };
 class FightSpawnPoint_libs {
@@ -187,7 +224,7 @@ public:
     virtual void Enemy_SetTurret(long);
     virtual void Enemy_SetTurretBehaviourDist(float);
     virtual long Enemy_GetAnimDeathFromType(long);
-    virtual void Enemy_GetAnimImpactFromType(long);
+    virtual long Enemy_GetAnimImpactFromType(long);
     virtual void Enemy_GetAnimImpactExitFromType(long);
     virtual void Enemy_GetAnimGrabSuccess();
     virtual void Enemy_GetAnimMixImpact();
@@ -519,7 +556,7 @@ public:
     virtual void Enemy_CanArmourPartBeDestroyed(long);
     virtual void Enemy_ShouldCounterAfterProtect();
     virtual void Enemy_ProcessProtectOnTakeDamage(long);
-    virtual void Enemy_GetImpactEffectDuration();
+    virtual float Enemy_GetImpactEffectDuration();
     virtual void Enemy_CanBeProjectedToStanceLying();
     virtual void Enemy_CanBeProjectedToStanceKneeling();
     virtual void Enemy_CanBeProjectedToStanceStanding();
@@ -606,6 +643,8 @@ public:
     void Enemy_PlayAnim(long, float);
     void Enemy_PlayAnimForced(long, float);
     void Enemy_PlayAnimGrab(long);
+    void Enemy_ActiveGridTag_CurrentPos(long);
+    void Enemy_Sfx_WallStruck(float);
     void Enemy_ShowLifeBar(long);
     void Enemy_Sfx_MovingAttackSmoke_SetActivity(long);
     void Enemy_PlaySound(long);
@@ -869,7 +908,299 @@ L_940:
     return 2;
 }
 
+// _Enemy_State_ImpactShockWave__9RS2_EnemyFv
+// NONMATCHING: 97.7% register allocation and stack slot order of locals
+extern char lbl_1_bss_228[];
+long RS2_Enemy::_Enemy_State_ImpactShockWave() {
+    long r27;
+    char* g = lbl_1_bss_228;
+    long label = SCR_i_GetMetaLabel();
+    long r25;
+    long r29;
+    long r30;
+    float f23, f24, f25, f26, f27, f28, f29, f30, f31;
+    if (label == 0x60) {
+        goto L_B64;
+    }
+    if (label == 0x61) {
+        goto L_202C;
+    }
+    if (label == 0x62) {
+        goto L_208C;
+    }
+    if (label == 0x63) {
+        goto L_2148;
+    }
+    Enemy_ResetAttack();
+    Enemy_SetRotationForImpact();
+    r27 = E_L(m_vars, 0x16f0);
+    if (r27 >= 0) {
+        vector p94 = ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_P(g, 0x24), 0, 0)))->EPM_GetSlotPos(r27);
+        MTH_tt_Vector3 p88;
+        OBJ_PosGet_C(m_obj, &p88);
+        p88.z = p94.z;
+        if (MTH_VecSqrDistance_C(&p94, &p88) > 36.0f) {
+            ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_P(g, 0x24), 0, 0)))->EPM_ReleaseSlot(E_L(m_vars, 0x16f0));
+            Enemy_SetSlotDestinationIndex(-1);
+        }
+    }
+    E_L(m_vars, 0x4a8) = 0;
+    r27 = Enemy_GetAnimImpactFromType(0x1d);
+    Enemy_Sfx_MovingAttackSmoke_SetActivity(1);
+    if (r27 == -1) {
+        goto L_E8C;
+    }
+    Enemy_PlayAnim(r27, 0.0f);
+    if (E_L(m_initVars, 0xb0) == 4) {
+        E_F(m_vars, 0x4a0) = 12.0f * ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlayer_GetShockwaveUpgradeLength();
+    } else {
+        E_F(m_vars, 0x4a0) = 4.0f * ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlayer_GetShockwaveUpgradeLength();
+    }
+    E_F(m_vars, 0x4a4) = 0.0f;
+    SCR_SetMetaLabel(0x60);
+L_B64:
+    r27 = 0;
+    f24 = -97.0f;
+    f31 = 50.0f;
+    f30 = 1.5f;
+    f26 = 1.0f;
+    f27 = 3.0f;
+    f28 = 0.5f;
+    f25 = -90.0f;
+    f29 = 0.0f;
+    r30 = 1;
+    r29 = 0;
+    goto L_E80;
+L_BB4:
+    if (r27++ == 0) {
+        goto L_E74;
+    }
+    return 1;
+L_BCC:
+    if (E_F(m_vars, 0x4a0) > f29) {
+        goto L_BE8;
+    }
+    SCR_SetMetaLabel(0);
+    goto L_E80;
+L_BE8:
+    if (E_L(m_vars, 0x1a5c) != 0) {
+        goto L_D10;
+    }
+    {
+        object me;
+        me.m_handle = (void*)SCR_ObjMe_C();
+        r25 = (long)OBJ_MDFGet_C((OBJ*)me.m_handle, 0x15, 0);
+    }
+    if (DYN_HasWallReport_C((DYN*)r25) == 0) {
+        goto L_D10;
+    }
+    {
+        long ret = DYN_ReportGetI_C((DYN*)r25, 0, 1, 0xce);
+        if (ret == 0) {
+            goto L_D10;
+        }
+        r25 = (long)OBJ_MDFGet_C((OBJ*)MDF_OwnerGet_C((MDF*)ret), 0, 0);
+    }
+    if (r25 == 0) {
+        goto L_CD0;
+    }
+    if (SCR_IsModel_C((SCR*)r25, E_L(g, 0x14)) != 0) {
+        goto L_C9C;
+    }
+    E_L(m_vars, 0x1a60) = r29;
+    if (E_F(m_vars, 0x4a4) > f30) {
+        E_L(m_vars, 0x1a5c) = r30;
+        E_F(m_vars, 0x8) = E_F(m_vars, 0x8) - f31;
+    }
+    E_F(m_vars, 0x4a0) = f24;
+    Enemy_Sfx_WallStruck(1.0f);
+L_C9C:
+    if (SCR_IsModel_C((SCR*)r25, E_L(g, 0x4)) != 0) {
+        goto L_CC4;
+    }
+    if (SCR_IsModel_C((SCR*)r25, E_L(g, 0x18)) == 0) {
+        goto L_D10;
+    }
+L_CC4:
+    E_P(m_vars, 0x4a8) = (void*)r25;
+    goto L_D10;
+L_CD0:
+    E_L(m_vars, 0x1a60) = r29;
+    if (E_F(m_vars, 0x4a4) > f30) {
+        E_L(m_vars, 0x1a5c) = r30;
+        E_F(m_vars, 0x8) = E_F(m_vars, 0x8) - f31;
+    }
+    E_F(m_vars, 0x4a0) = f24;
+    Enemy_Sfx_WallStruck(1.0f);
+L_D10:
+    if (!(E_F(m_vars, 0x4a0) > f25)) {
+        goto L_E74;
+    }
+    if (!(E_F(m_vars, 0x4a0) < f26)) {
+        goto L_D34;
+    }
+    f23 = f27 * TIME_GetDT_C();
+    goto L_D48;
+L_D34:
+    f23 = f27 * (E_F(m_vars, 0x4a0) * TIME_GetDT_C());
+L_D48:
+    if (f23 > f28) {
+        f23 = f28;
+    }
+    E_F(m_vars, 0x4a4) = E_F(m_vars, 0x4a4) + f23;
+    E_F(m_vars, 0x4a0) = E_F(m_vars, 0x4a0) - f23;
+    Enemy_ActiveGridTag_CurrentPos(0);
+    {
+        vector p58;
+        OBJ_SightGet_C(m_obj, &p58);
+        vector p70;
+        OBJ_PosGet_C(m_obj, &p70);
+        vector p64 = p58 * f23;
+        vector p7c = p70 - p64;
+        OBJ_PosSet_C(m_obj, &p7c);
+    }
+    {
+        vector p4c, p40;
+        OBJ_PosGet_C(m_obj, &p4c);
+        if (GRID_GetBestGrid_C(&p4c) != 0) {
+            OBJ_PosGet_C(m_obj, &p40);
+            if (GRID_CapaGet_C(&p40) != 1) {
+                goto L_E68;
+            }
+        }
+    }
+    E_F(m_vars, 0x4a0) = f24;
+    {
+        vector p10;
+        OBJ_SightGet_C(m_obj, &p10);
+        vector p28;
+        OBJ_PosGet_C(m_obj, &p28);
+        vector p1c = p10 * f23;
+        vector p34 = p28 + p1c;
+        OBJ_PosSet_C(m_obj, &p34);
+    }
+L_E68:
+    Enemy_ActiveGridTag_CurrentPos(1);
+L_E74:
+    if (r27-- != 0) {
+        goto L_BCC;
+    }
+L_E80:
+    if (SCR_i_GetMetaLabel() != 0) {
+        goto L_BB4;
+    }
+L_E8C:
+    if (E_P(m_vars, 0x4a8) == 0) {
+        goto L_F00;
+    }
+    if (SCR_IsModel_C((SCR*)E_P(m_vars, 0x4a8), E_L(g, 0x4)) == 0) {
+        goto L_EC0;
+    }
+    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)E_P(m_vars, 0x4a8)))->Breakable_DestroyWithLift();
+    goto L_EF4;
+L_EC0:
+    if (((RS2_Breakable_Vt_fake*)SCR_go_GetNativeObject((SCR*)E_P(m_vars, 0x4a8)))->Breakable_Fake_VirtualAc() == 0) {
+        goto L_EF4;
+    }
+    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)E_P(m_vars, 0x4a8)))->Breakable_Fake_Destroy();
+L_EF4:
+    E_L(m_vars, 0x4a8) = 0;
+L_F00:
+    Enemy_Sfx_MovingAttackSmoke_SetActivity(2);
+    if (E_F(m_vars, 0x8) <= 0.0f) {
+        goto L_F88;
+    }
+        {
+            object me2;
+            me2.m_handle = (void*)SCR_ObjMe_C();
+            ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_P(g, 0x1c), 0, 0)))->StatManager_NotifySpecialPower(me2, 1, 2);
+        }
+        E_L(m_vars, 0x1a5c) = 0;
+        Enemy_PlaySound(0x1c);
+        Enemy_Kill(1);
+        goto L_2194;
+L_F88:
+    if (E_F(m_vars, 0x4a0) != -97.0f) {
+        goto L_2174;
+    }
+    {
+        object me3;
+        me3.m_handle = (void*)SCR_ObjMe_C();
+        ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_P(g, 0x1c), 0, 0)))->StatManager_NotifySpecialPower(me3, 1, 1);
+    }
+    r27 = Enemy_GetAnimImpactFromType(0x1d);
+    E_L(m_vars, 0x1f20) = 1;
+    E_F(m_vars, 0x1f1c) = Enemy_GetImpactEffectDuration();
+    if (r27 == -1) {
+        goto L_204C;
+    }
+    Enemy_PlayAnim(r27 + 1, 0.0f);
+    SCR_SetMetaLabel(0x61);
+L_202C:
+    if (Enemy_IsAnimFinished() != 0) {
+        goto L_2044;
+    }
+    return 1;
+L_2044:
+    SCR_SetMetaLabel(0);
+L_204C:
+    r27 = Enemy_GetAnimImpactFromType(0x1d);
+    if (r27 == -1) {
+        goto L_20FC;
+    }
+    Enemy_PlayAnim(r27 + 2, 0.0f);
+    SCR_SetMetaLabel(0x62);
+L_208C:
+    r25 = 0;
+    f29 = 0.0f;
+    goto L_20F0;
+L_209C:
+    if (r25++ == 0) {
+        goto L_20E4;
+    }
+    return 1;
+L_20B4:
+    if (E_F(m_vars, 0x1f1c) > f29) {
+        goto L_20D0;
+    }
+    SCR_SetMetaLabel(0);
+    goto L_20F0;
+L_20D0:
+    E_F(m_vars, 0x1f1c) = E_F(m_vars, 0x1f1c) - TIME_GetDT_C();
+L_20E4:
+    if (r25-- != 0) {
+        goto L_20B4;
+    }
+L_20F0:
+    if (SCR_i_GetMetaLabel() != 0) {
+        goto L_209C;
+    }
+L_20FC:
+    E_F(m_vars, 0x1f1c) = 0.0f;
+    r27 = Enemy_GetAnimImpactFromType(0x1d);
+    if (r27 == -1) {
+        goto L_2168;
+    }
+    Enemy_PlayAnim(r27 + 3, 0.0f);
+    SCR_SetMetaLabel(0x63);
+L_2148:
+    if (Enemy_IsAnimFinished() != 0) {
+        goto L_2160;
+    }
+    return 1;
+L_2160:
+    SCR_SetMetaLabel(0);
+L_2168:
+    E_L(m_vars, 0x1f20) = 0;
+L_2174:
+    E_L(m_vars, 0x1a5c) = 0;
+    Enemy_GoalUpdate();
+L_2194:
+    return 2;
+}
+
 // _Enemy_State_DeathFall__9RS2_EnemyFv
+// NONMATCHING: 97.5% register choice for loop constants and mo pointer
 long RS2_Enemy::_Enemy_State_DeathFall() {
     long r29;
     long r30;
@@ -1087,6 +1418,7 @@ L_824:
 }
 
 // _Enemy_State_Grab__9RS2_EnemyFv
+// NONMATCHING: 96.1% stack slot order of temporaries in vAvgInit call
 long RS2_Enemy::_Enemy_State_Grab() {
     MTH_tt_Vector3 p12;
     MTH_tt_Vector3 p18;
@@ -1133,6 +1465,7 @@ long RS2_Enemy::_Enemy_State_Cover() {
 }
 
 // _Enemy_State_ProtectWeaken__9RS2_EnemyFv
+// NONMATCHING: 99.9% branch displacement differs
 long RS2_Enemy::_Enemy_State_ProtectWeaken() {
     if (SCR_TrackTestTransition_C(1) != 0) {
         E_L(m_vars, 0x4c0) = E_L(m_initVars, 0x2e28);

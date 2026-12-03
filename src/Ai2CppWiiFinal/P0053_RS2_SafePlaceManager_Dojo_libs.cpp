@@ -199,6 +199,7 @@ float RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_GetOffsetForIngredie
 }
 
 // SafePlaceManager_Shop_RewardBuy__30RS2_SafePlaceManager_Dojo_libsFll
+// NONMATCHING: 99.5% parameter registers r30/r31 swapped vs original
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_RewardBuy(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long r = RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_RewardBuy(a, b);
@@ -212,6 +213,7 @@ long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_RewardBuy(long a, lon
 }
 
 // SafePlaceManager_Shop_ManageHiddenMove__30RS2_SafePlaceManager_Dojo_libsFv
+// NONMATCHING: 89.9% SCR_ObjMe_C result is kept in a register instead of stored to the object local right away
 void RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_ManageHiddenMove() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x2bc) >= 0) {
@@ -289,6 +291,7 @@ long RS2_SafePlaceManager_Dojo_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Sto
 }
 
 // SafePlaceManager_Dojo_OnDestroy__30RS2_SafePlaceManager_Dojo_libsFR13ViD_tt_Stock_
+// NONMATCHING: 94.8% SCR_ObjMe_C result is kept in a register instead of stored to the object local right away
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Dojo_OnDestroy(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x2b8) = 1;
@@ -306,6 +309,7 @@ long RS2_SafePlaceManager_Dojo_libs::TRIGGER_SafePlaceManager_Dojo_OnDestroy(voi
 }
 
 // SafePlaceManager_Shop_GetItemFromSlot__30RS2_SafePlaceManager_Dojo_libsFl
+// NONMATCHING: 96.0% switch/jump-table layout for mode 3 differs (16 bytes short)
 long RS2_SafePlaceManager_Dojo_libs::SafePlaceManager_Shop_GetItemFromSlot(long slot) {
     SCR2CPP_Context ctx(m_scr);
     switch (*(long*)((char*)m_initVars + 0x34)) {

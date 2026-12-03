@@ -93,13 +93,10 @@ FightWave_libs::~FightWave_libs() {}
 
 object FightWave_libs::FightWave_GetSpawnPoint(long idx) {
     SCR2CPP_Context ctx(m_scr);
-    object r;
     if ((unsigned long)idx <= 9) {
-        r.m_handle = *(void**)((char*)m_initVars + idx * 4 + 0x770);
-    } else {
-        r.m_handle = 0;
+        return *(object*)((char*)m_initVars + idx * 4 + 0x770);
     }
-    return r;
+    return object();
 }
 
 long FightWave_libs::FightWave_GetTotalEnemyNumber() {
@@ -113,13 +110,10 @@ long FightWave_libs::FightWave_GetTotalEnemyNumber() {
 
 object FightWave_libs::FightWave_GetCoverPoints(long idx) {
     SCR2CPP_Context ctx(m_scr);
-    object r;
     if ((unsigned long)idx <= 9) {
-        r.m_handle = *(void**)((char*)m_initVars + idx * 4 + 0x7cc);
-    } else {
-        r.m_handle = 0;
+        return *(object*)((char*)m_initVars + idx * 4 + 0x7cc);
     }
-    return r;
+    return object();
 }
 
 long FightWave_libs::FightWave_AreAllEnemiesSpawned() {
@@ -127,7 +121,8 @@ long FightWave_libs::FightWave_AreAllEnemiesSpawned() {
     for (long i = 0; i < FightWave_Group_GetCount(); i++) {
         if (FightWave_Group_GetEnemyNumber_Max(i) > 0) {
             long total = FightWave_Group_GetEnemyNumber_Total(i);
-            if (FightWave_Group_GetEnemyCount(i) != total) {
+            long count = FightWave_Group_GetEnemyCount(i);
+            if (count != total) {
                 return 0;
             }
         }
@@ -160,18 +155,15 @@ long FightWave_libs::FightWave_HasPayneIn() {
 
 object FightWave_libs::FightWave_GetSentinelSP(object o) {
     SCR2CPP_Context ctx(m_scr);
-    object r;
     for (long i = 0; i < 10; i++) {
         if (*(long*)((char*)m_initVars + i * 4 + 0x748) != 0) {
             object s = ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x748), 0, 0)))->FightSpawnPoint_GetSentinel();
             if (s.m_handle == o.m_handle) {
-                r.m_handle = *(void**)((char*)m_initVars + i * 4 + 0x748);
-                return r;
+                return *(object*)((char*)m_initVars + i * 4 + 0x748);
             }
         }
     }
-    r.m_handle = 0;
-    return r;
+    return object();
 }
 
 void FightWave_libs::FightWave_ReleaseSentinelPosition(object o) {
@@ -193,14 +185,16 @@ void FightWave_libs::FightWave_ReleaseAllSentinelPosition() {
     }
 }
 
+// NONMATCHING: 97.8% cached b handle lands in r28 (original r27); the release copy reloads b instead of reusing the cached register
 object FightWave_libs::FightWave_TakeSentinelPosition(object a, object b) {
     SCR2CPP_Context ctx(m_scr);
-    object ret;
-    if (b.m_handle == 0) {
+    long bh = (long)b.m_handle;
+    if (bh == 0) {
         FightWave_GetSentinelSP(a);
     }
-    if (b.m_handle != 0 && ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)b.m_handle, 0, 0)))->FightSpawnPoint_IsUsingNextSpawnPoint() == 1) {
-        ret = ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)b.m_handle, 0, 0)))->FightSpawnPoint_GetNextSpawnPoint();
+    object ret;
+    if (bh != 0 && ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)bh, 0, 0)))->FightSpawnPoint_IsUsingNextSpawnPoint() == 1) {
+        ret = ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)bh, 0, 0)))->FightSpawnPoint_GetNextSpawnPoint();
     } else {
         for (long i = 0; i < 10 && ret.m_handle == 0; i++) {
             if (*(void**)((char*)m_initVars + i * 4 + 0x748) != 0 &&
@@ -210,7 +204,8 @@ object FightWave_libs::FightWave_TakeSentinelPosition(object a, object b) {
         }
     }
     if (ret.m_handle != 0) {
-        FightWave_ReleaseSentinelPosition(b);
+        object bc = b;
+        FightWave_ReleaseSentinelPosition(bc);
         ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ret.m_handle, 0, 0)))->FightSpawnPoint_SetSentinel(a);
     }
     return ret;
@@ -230,6 +225,7 @@ void FightWave_libs::FightWave_GetEnemySpawnInfos(long g, long& type, long& tota
     max = FightWave_Group_GetEnemyNumber_Max(g);
 }
 
+// NONMATCHING: 72.9% the table base pointer is materialised after the first call instead of before it, and the frame differs
 void FightWave_libs::FightWave_Base_StaticInit() {
     void** p = lbl_1_bss_2B8;
     p[3] = LOA_pt_KeySearchRealAddress(0x0b303a07, 0);
@@ -283,8 +279,7 @@ long FightWave_libs::FightWave_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     object me;
     me.m_handle = (void*)SCR_ObjMe_C();
-    CheckPoint_LIB* cp = this;
-    cp->Actor_UpdateDataFromLastCheckpoint(me);
+    ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(me);
     return 0;
 }
 

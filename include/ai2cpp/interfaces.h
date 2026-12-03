@@ -6,7 +6,7 @@
 // Return types verified from the base implementations (value left in r3/f1).
 #include "ai2cpp/scr2cpp.h"
 
-struct SCR_tt_StringID_ { unsigned long id; };
+struct SCR_tt_StringID_ { unsigned long id; unsigned long id2; };   // 8 bytes (verified: MSGLIB_IsValidID tests both words)
 struct SCR_tt_Trigger_;   // 0xE0-byte record; define locally if you need its fields
 struct S_Message;
 struct S_DamageContext;

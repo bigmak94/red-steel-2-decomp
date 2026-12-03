@@ -118,21 +118,25 @@ long FightWave_libs::FightWave_IsBackSpawnAllowed() {
     return 0;
 }
 
+// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 long FightWave_libs::FightWave_Group_PickUp_GetEnemyNumber(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
     return *(long*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x808);
 }
 
+// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 long FightWave_libs::FightWave_Group_PickUp_GetType(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
     return *(long*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x80c);
 }
 
+// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 long FightWave_libs::FightWave_Group_PickUp_GetNumber(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
     return *(long*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x810);
 }
 
+// NONMATCHING: 99% first mulli goes to r0 instead of r4 (register choice in vars+g*0x2f4+p*0x18 expression)
 object FightWave_libs::FightWave_Group_PickUp_GetSpec(long g, long p) {
     SCR2CPP_Context ctx(m_scr);
     return *(object*)((char*)m_vars + g * 0x2f4 + p * 0x18 + 0x814);
@@ -178,6 +182,7 @@ float FightWave_libs::FightWave_Group_GetDelayBeforeSpawn(long g) {
     return *(float*)((char*)m_vars + g * 0x2f4 + 0x88c);
 }
 
+// NONMATCHING: 99% g*0x2f4 and idx*4 temporaries swapped between r0 and r4
 long FightWave_libs::FightWave_Group_GetEGConditionForSpawn(long g, long idx) {
     SCR2CPP_Context ctx(m_scr);
     long off = idx * 4;
@@ -192,6 +197,7 @@ long FightWave_libs::FightWave_Group_IsNotPresentAtStart(long g) {
     return *(long*)((char*)m_vars + g * 0x2f4 + 0x884);
 }
 
+// NONMATCHING: 99% temporaries for b*0x2f4 and a*4 swapped between r0 and r3/r4
 object FightWave_libs::FightWave_GetCoverPointsGroup(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     object r;
@@ -202,6 +208,7 @@ object FightWave_libs::FightWave_GetCoverPointsGroup(long a, long b) {
     return object();
 }
 
+// NONMATCHING: 99% temporaries for b*0x2f4 and a*4 swapped between r0 and r3/r4
 object FightWave_libs::FightWave_GetShootPointsGroup(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     object r;

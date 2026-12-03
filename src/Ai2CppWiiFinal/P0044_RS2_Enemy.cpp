@@ -9,6 +9,7 @@ struct SKL;
 struct ACT;
 struct DYN;
 struct GRIP;
+vector operator*(const vector& v, float f);
 struct S_DamageContext;
 struct S_FightEvent;
 struct SCR_tt_Trigger_;
@@ -17,6 +18,7 @@ extern void* lbl_1_bss_1C4;
 extern void* lbl_1_bss_1D8;
 extern unsigned long lbl_1_bss_1C0[];
 extern void* lbl_1_bss_24C;
+extern void* lbl_1_bss_248;
 
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
@@ -43,6 +45,23 @@ void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 OBJ* SCR_MainActorGet_C(long i);
 void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
+struct GRIP;
+GRIP* GRID_GetBestGrid_C(MTH_tt_Vector3* p);
+long GRID_CapaGet_C(MTH_tt_Vector3* p);
+void GRID_PosGet_C(GRIP* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+long GRID_ShortWay_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, long d, long e, float f, long g, long h, float i, long j);
+long GRID_SmoothWay_C(MTH_tt_Vector3* p, long n, long b);
+void MTH_VecRotate_C(MTH_tt_Vector3* p1, float f, MTH_tt_Vector3* p2, MTH_tt_Vector3* p3);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void ACT_MixOff_C(ACT* a, long v);
+long COLOR_SetRGBA_C(long a, long b, long c, long d);
+void DBG_RenderSphere_C(SCR* s, MTH_tt_Vector3* p, float r, unsigned long c);
+long OBJ_IsDuplicated_C(OBJ* o);
+void OBJ_Destroy_C(OBJ* o);
+void* SCR_go_GetInitObject();
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* a);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 long ACT_ItemCurGet_C(ACT* a);
 float ACT_ItemCurTimeRatioGet_C(ACT* a);
@@ -61,6 +80,7 @@ public:
 };
 class RS2_EnemyManager_libs {
 public:
+    void EnemyManager_EnemyInfo(object o, long l);
     long EnemyManager_IsTargetToParry(object o);
     void EnemyManager_OS_NotifyAction(object o, long a);
 };
@@ -78,8 +98,19 @@ public:
     void EPM_ReleaseSlot(long idx);
     vector EPM_GetSlotPos(long idx);
 };
+class RS2_Hud_libs {
+public:
+    void Hud_Tutorial_Spoiler_UnregisterNPC(object o);
+};
+class RS2_Targetting_Manager_libs {
+public:
+    object TgtMgr_GetLockTarget();
+};
 class RS2_SfxManager_libs {
 public:
+    object SfxManager_GetFxObjectInstance(long id);
+    void SfxManager_Fx_SetId_StopThenFree(object o, long id);
+    long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
     void SfxManager_Fx_Fire_AtFather(object a, long b, object c, object d);
     void SfxManager_Filter_SetTargetMode(long a, long b);
     void SfxManager_Filter_SetThreshold(long a, long b);
@@ -623,9 +654,7 @@ public:
     void Enemy_StartKick();
     void Enemy_EndKick();
     void Enemy_ResetAttack();
-    void Enemy_Sfx_LandingSpe();
     void Enemy_UpdateLiftFallDyn(vector v);
-    void Enemy_PlaySound(long s);
     void Enemy_PlayAnimLiftImpactGround();
     float Enemy_GetMyGroundDistance();
     long Enemy_ShouldKick();
@@ -638,6 +667,18 @@ public:
     long Enemy_UpdateRotation(vector v);
     void Enemy_PlayAnimLift();
     void Enemy_PlayAnimLiftFall();
+    long Enemy_ShouldImpactMixOnlyDuringLift();
+    void Enemy_AnimMixType_Add(long t);
+    void Enemy_Recycle();
+    void Enemy_SpawnPickUps();
+    void Enemy_ShowLifeBar(long v);
+    void Enemy_RemoveFromTargettingManager();
+    void Enemy_PlaySound(long s);
+    void Enemy_Sfx_LandingSpe();
+    void Enemy_ActiveGridTag_CurrentPos(long a);
+    void Enemy_ResetGridCapacityFilters();
+    long Enemy_GRID_ValidatePosition(long a, vector& v);
+    long Enemy_IsGridCapacityValided(long a);
 };
 
 class RS2_Enemy : public RS2_Enemy_libs {
@@ -663,6 +704,7 @@ public:
 
 // _Enemy_State_Enter__9RS2_EnemyFv
 #define FSP_OF() ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_L(m_vars, 0x1d50), 0, 0)))
+// NONMATCHING: 98.7% register allocation of loop counters/vector temps
 long RS2_Enemy::_Enemy_State_Enter() {
     long n1;
     long n2;
@@ -881,6 +923,7 @@ L_B858:
 
 // _Enemy_State_Lift__9RS2_EnemyFv
 #define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
+// NONMATCHING: 96.1% register pressure (extra live GPRs), zero/one constant hoisting
 long RS2_Enemy::_Enemy_State_Lift() {
     long n;
     long r23;
@@ -1161,9 +1204,241 @@ L_C3EC:
     return 2;
 }
 
-// NOT YET WRITTEN: _Enemy_State_DeathLift
+// _Enemy_State_DeathLift__9RS2_EnemyFv
+#define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
+// NONMATCHING: 86.1% stack frame and temp reuse differ; register numbering
+long RS2_Enemy::_Enemy_State_DeathLift() {
+    long n;
+    long zero;
+    float fz;
+    float fm;
+    long r28;
+    long lbl = SCR_i_GetMetaLabel();
+    if (lbl == 0x35) goto S35;
+    if (lbl == 0x36) goto S36;
+    if (lbl == 0x37) goto S37;
+    if (lbl == 0x38) goto S38;
+    if (lbl == 0x39) goto S39;
+    if (lbl == 0x3a) goto S3A;
+    {
+        object ho;
+        ho.m_handle = (void*)SCR_ObjMe_C();
+        ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->Hud_Tutorial_Spoiler_UnregisterNPC(ho);
+    }
+    Enemy_ResetAttack();
+    ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_NotifyLiftFinished();
+    if (E_L(m_initVars, 0x2ecc) == 0) goto L_C4C8;
+    ACT_CurPlaySpeedSet_C((ACT*)E_P(m_vars, 0x18), 1.0f);
+    E_L(m_initVars, 0x2ecc) = 0;
+L_C4C8:
+    zero = 0;
+    fz = 0.0f;
+    E_F(m_vars, 0x1f1c) = fz;
+    E_L(m_vars, 0x1a3c) = zero;
+    if (E_L(m_initVars, 0x2ec8) == 0) goto L_C868;
+    E_F(m_vars, 0x4d4) = 2.0f;
+    *(vector*)((char*)m_vars + 0x510) = vector(0.0f, 0.0f, 0.0f);
+    if (Enemy_ShouldImpactMixOnlyDuringLift() == 0) goto L_C560;
+    E_L(m_vars, 0x4c0) = zero;
+    Enemy_ProcessImpactMix();
+    Enemy_AnimMixType_Add(0);
+    goto L_C5A4;
+L_C560:
+    E_L(m_vars, 0x4c0) = 1;
+    *(vector*)((char*)m_vars + 0x510) = vector(0.0f, 0.0f, -25.0f);
+    E_L(m_vars, 0x1a64) = zero;
+    Enemy_PlayAnimLiftFall();
+L_C5A4:
+    if (E_L(m_initVars, 0x2e0c) != 8) goto L_C64C;
+    SCR_SetMetaLabel(0x35);
+S35:
+    n = 0;
+    goto L_C638;
+L_C5C4:
+    if (n++ == 0) goto L_C62C;
+    return 1;
+L_C5DC:
+    if (Enemy_IsAnimFinished() != 0) goto L_C5FC;
+    if (E_L(m_vars, 0x1a3c) == 0) goto L_C608;
+L_C5FC:
+    SCR_SetMetaLabel(0);
+    goto L_C638;
+L_C608:
+    Enemy_UpdateLiftFallDyn(*(vector*)((char*)m_vars + 0x510));
+L_C62C:
+    if (n-- != 0) goto L_C5DC;
+L_C638:
+    if (SCR_i_GetMetaLabel() != 0) goto L_C5C4;
+    Enemy_PlayAnimLiftFall();
+L_C64C:
+    SCR_SetMetaLabel(0x36);
+S36:
+    n = 0;
+    goto L_C6D0;
+L_C65C:
+    if (n++ == 0) goto L_C6C4;
+    return 1;
+L_C674:
+    if (Enemy_IsAnimFinished() != 0) goto L_C694;
+    if (E_L(m_vars, 0x1a3c) == 0) goto L_C6A0;
+L_C694:
+    SCR_SetMetaLabel(0);
+    goto L_C6D0;
+L_C6A0:
+    Enemy_UpdateLiftFallDyn(*(vector*)((char*)m_vars + 0x510));
+L_C6C4:
+    if (n-- != 0) goto L_C674;
+L_C6D0:
+    if (SCR_i_GetMetaLabel() != 0) goto L_C65C;
+    if (E_L(m_vars, 0x1a3c) != 0) goto L_C7C0;
+    *(vector*)((char*)m_vars + 0x510) = vector(0.0f, 0.0f, -25.0f);
+    SCR_SetMetaLabel(0x37);
+S37:
+    n = 0;
+    fm = 0.0f;
+    goto L_C7B4;
+L_C730:
+    if (n++ == 0) goto L_C7A8;
+    return 1;
+L_C748:
+    if (E_L(m_vars, 0x1a3c) != 0) goto L_C764;
+    if (E_F(m_vars, 0x4d4) > fm) goto L_C770;
+L_C764:
+    SCR_SetMetaLabel(0);
+    goto L_C7B4;
+L_C770:
+    Enemy_UpdateLiftFallDyn(*(vector*)((char*)m_vars + 0x510));
+    {
+        float dt = TIME_GetDT_C();
+        E_F(m_vars, 0x4d4) = E_F(m_vars, 0x4d4) - dt;
+    }
+L_C7A8:
+    if (n-- != 0) goto L_C748;
+L_C7B4:
+    if (SCR_i_GetMetaLabel() != 0) goto L_C730;
+L_C7C0:
+    E_L(m_vars, 0x1a38) = 1;
+    if (E_L(m_initVars, 0x2ec4) != 0) goto L_C890;
+    E_L(m_initVars, 0x2ec8) = zero;
+    if (E_L(m_vars, 0x4c0) == 0) goto L_C800;
+    Enemy_Sfx_LandingSpe();
+    goto L_C834;
+L_C800:
+    if (E_L(m_vars, 0x1a64) == 0) goto L_C818;
+    Enemy_Sfx_Landing(1.3f);
+    goto L_C834;
+L_C818:
+    Enemy_Sfx_Landing(1.0f);
+L_C834:
+    Enemy_PlayAnimLiftImpactGround();
+    SCR_SetMetaLabel(0x38);
+S38:
+    if (Enemy_IsAnimFinished() != 0) goto L_C85C;
+    return 1;
+L_C85C:
+    SCR_SetMetaLabel(0);
+    goto L_C890;
+L_C868:
+    SCR_SetMetaLabel(0x39);
+S39:
+    if (Enemy_IsAnimFinished() != 0) goto L_C888;
+    return 1;
+L_C888:
+    SCR_SetMetaLabel(0);
+L_C890:
+    Enemy_RemoveFromTargettingManager();
+    Pawn_ActivateCollisionCylinder(0);
+    E_L(m_vars, 0x200) = zero;
+    E_L(m_vars, 0x1a64) = zero;
+    {
+        object a30;
+        object t2c;
+        a30.m_handle = (void*)SCR_ObjMe_C();
+        ((RS2_EnemyManager_libs*)UNIV_NATIVE(0x13e7c))->EnemyManager_EnemyInfo(a30, 0);
+        t2c = ((RS2_Targetting_Manager_libs*)UNIV_NATIVE(0x13ea4))->TgtMgr_GetLockTarget();
+        r28 = (long)t2c.m_handle;
+    }
+    if ((unsigned long)r28 != (unsigned long)SCR_ObjMe_C()) goto L_C920;
+    Enemy_ShowLifeBar(0);
+L_C920:
+    Enemy_SpawnPickUps();
+    Enemy_PlaySound(1);
+    {
+        MTH_tt_Vector3 pp;
+        vector va = vector(0.0f, 0.0f, 0.0f);
+        vector vb = vector(0.0f, 0.0f, 0.0f);
+        vector vc = vector(0.0f, 0.0f, 0.0f);
+        OBJ_PosGet_C(m_obj, &pp);
+        vector vp = *(vector*)&pp;
+        object o1;
+        object o2;
+        object o3;
+        o1.m_handle = (void*)0;
+        o2.m_handle = (void*)0;
+        o3.m_handle = (void*)SCR_ObjMe_C();
+        E_L(m_vars, 0x4c4) = ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Fx_Launch(o3, 0x30009, o2, -1, o1, vp, vc, vb, va, 0, 0.0f, 1.0f, 0);
+    }
+    E_L(m_vars, 0x4e8) = (long)((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_GetFxObjectInstance(E_L(m_vars, 0x4c4)).m_handle;
+    E_F(m_vars, 0x4d4) = 1.5f;
+    SCR_SetMetaLabel(0x3a);
+S3A:
+    n = 0;
+    fm = 0.0f;
+    goto L_CBC8;
+L_CAB8:
+    if (n++ == 0) goto L_CBBC;
+    return 1;
+L_CAD0:
+    if (E_F(m_vars, 0x4d4) > fm) goto L_CAEC;
+    SCR_SetMetaLabel(0);
+    goto L_CBC8;
+L_CAEC:
+    if (E_L(m_vars, 0x4e8) == 0) goto L_CBA8;
+    if (E_L(m_vars, 0x598) == 0) goto L_CBA8;
+    {
+        MTH_tt_Vector3 p5c;
+        MTH_tt_Vector3 p68;
+        vector d;
+        OBJ_PosGet_C(m_obj, &p5c);
+        OBJ_PosGet_C((OBJ*)E_L(m_vars, 0x598), &p68);
+        d = *(vector*)&p68 - *(vector*)&p5c;
+        d.z = fm;
+        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&d) == 0) goto L_CB80;
+        {
+            MTH_tt_Vector3 s44;
+            OBJ_SightGet_C((OBJ*)lbl_1_bss_248, &s44);
+            vector e50(-s44.x, -s44.y, -s44.z);
+            d = e50;
+        }
+    L_CB80:
+        {
+            vector e38(0.0f, 0.0f, 1.0f);
+            OBJ_SightSet_C((OBJ*)E_L(m_vars, 0x4e8), (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&e38);
+        }
+    }
+L_CBA8:
+    E_F(m_vars, 0x4d4) = E_F(m_vars, 0x4d4) - TIME_GetDT_C();
+L_CBBC:
+    if (n-- != 0) goto L_CAD0;
+L_CBC8:
+    if (SCR_i_GetMetaLabel() != 0) goto L_CAB8;
+    {
+        object o4;
+        o4.m_handle = (void*)SCR_ObjMe_C();
+        ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Fx_SetId_StopThenFree(o4, E_L(m_vars, 0x4c4));
+    }
+    ((RS2_Pawn_libs*)this)->Pawn_Component_Display(0);
+    Enemy_Recycle();
+    if (OBJ_IsDuplicated_C(m_obj) == 0) goto L_CC60;
+    Enemy_DetachWeapons();
+    OBJ_Destroy_C(m_obj);
+    if ((void*)m_obj == SCR_go_GetInitObject()) return 3;
+L_CC60:
+    return 2;
+}
 
 // _Enemy_State_Falling__9RS2_EnemyFv
+// NONMATCHING: 63.7% struct-by-value copy of S_DamageContext not unrolled like original
 long RS2_Enemy::_Enemy_State_Falling() {
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 0x3b) goto S3B;
@@ -1492,4 +1767,337 @@ L_check:
     return 2;
 }
 
-// NOT YET WRITTEN: _Enemy_Action_GridMove
+// _Enemy_Action_GridMove__9RS2_EnemyFv
+#define GM_V(off) (*(vector*)((char*)m_vars + (off)))
+// NONMATCHING: 88.2% vector locals hoisted to function top (larger frame, no copy-init)
+long RS2_Enemy::_Enemy_Action_GridMove() {
+    GRIP* g;
+    long n;
+    long r18;
+    long r19;
+    long r20;
+    long r22;
+    long r24;
+    long r25;
+    long r26;
+    long r27;
+    float f28;
+    vector vdc;
+    vector p124;
+    vector v118;
+    vector c4;
+    vector va;
+    vector vb;
+    vector va0;
+    vector v10c;
+    vector c94;
+    vector v100;
+    vector v88;
+    vector vf4;
+    vector ve8;
+    vector t70;
+    vector v7c;
+    vector vd0;
+    vector v58;
+    vector v64;
+    vector v4c;
+    vector v28;
+    vector v1c;
+    long r0;
+    long r21;
+
+    float f29;
+    float f30;
+    float f31;
+    Enemy_UpdateBurst();
+    if (E_F(m_vars, 0x5e0) >= E_F(m_vars, 0xa74)) goto L_D954;
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_StopCurrentAction();
+    return 4;
+L_D954:
+
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p124);
+    g = GRID_GetBestGrid_C((MTH_tt_Vector3*)&p124);
+    v118 = p124;
+    if (E_L(m_vars, 0x1d64) == 0) goto L_D9A0;
+    if (g != 0) goto L_D9C0;
+L_D9A0:
+    GM_V(0x1680) = GM_V(0x5d4);
+    GM_V(0x1698) = GM_V(0x1680);
+    goto L_E4AC;
+L_D9C0:
+    Enemy_ActiveGridTag_CurrentPos(0);
+    {
+        long capa = GRID_CapaGet_C((MTH_tt_Vector3*)&p124);
+        if (Enemy_IsGridCapacityValided(capa) != 0) goto L_DA04;
+    }
+    v118 = p124;
+    Enemy_GRID_ValidatePosition(5, v118);
+L_DA04:
+    if (!(MTH_VecDistance_C((MTH_tt_Vector3*)&v118, (MTH_tt_Vector3*)&p124) > 0.5f)) goto L_DA34;
+    GM_V(0x1698) = v118;
+    goto L_E4A0;
+L_DA34:
+    if (E_L(m_vars, 0x448) != 0) goto L_DE08;
+    if (E_L(m_vars, 0x16ac) == 0) goto L_DBD0;
+    Enemy_ResetGridCapacityFilters();
+    GM_V(0x1680) = GM_V(0x5d4);
+
+    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&c4);
+    GM_V(0x168c) = c4;
+    if (Enemy_GRID_ValidatePosition(2, GM_V(0x1680)) == 0) goto L_DAF0;
+    E_L(m_vars, 0xa7c) = GRID_ShortWay_C((OBJ*)m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0xa80), (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)((char*)m_vars + 0x1680), 0, 4, 128.0f, 0x80, 0x80, 0.5f, 0);
+    goto L_DAFC;
+L_DAF0:
+    E_L(m_vars, 0xa7c) = 0;
+L_DAFC:
+    if (E_L(m_vars, 0xa7c) > 0) goto L_DB60;
+    if (E_L(m_vars, 0x16d8) > 0) {
+        ACT_MixOff_C((ACT*)E_P(m_vars, 0x18), E_L(m_vars, 0x16d8));
+        E_L(m_vars, 0x16d8) = -1;
+        E_L(m_vars, 0x16dc) = -1;
+    }
+    E_L(m_vars, 0x16b4) = 1;
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_DB60:
+    E_L(m_vars, 0xa7c) = GRID_SmoothWay_C((MTH_tt_Vector3*)((char*)m_vars + 0xa80), E_L(m_vars, 0xa7c), 0);
+    E_L(m_vars, 0xa7c) = E_L(m_vars, 0xa7c) - 1;
+    if (E_L(m_vars, 0xa7c) < 0) goto L_DBA8;
+    GM_V(0x1698) = *(vector*)((char*)m_vars + 0xa80 + E_L(m_vars, 0xa7c) * 12);
+L_DBA8:
+    E_L(m_vars, 0x16ac) = 0;
+    E_L(m_vars, 0x16b4) = 0;
+    E_F(m_vars, 0x16b0) = 1.0f;
+    goto L_DC34;
+L_DBD0:
+    E_F(m_vars, 0x16b0) = E_F(m_vars, 0x16b0) - TIME_GetDT_C();
+    if (!(MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_vars + 0x1680), (MTH_tt_Vector3*)((char*)m_vars + 0x5d4)) > 0.5f)) goto L_DC10;
+    E_L(m_vars, 0x16ac) = 1;
+    goto L_DC34;
+L_DC10:
+    if (E_F(m_vars, 0x16b0) > 0.0f) goto L_DC34;
+    E_L(m_vars, 0x16ac) = 1;
+L_DC34:
+    r20 = E_L(m_vars, 0xa7c);
+    if (r20 >= 0) goto L_DC54;
+    GM_V(0x1698) = GM_V(0x1680);
+    goto L_E4A0;
+L_DC54:
+    r24 = r20 * 12;
+    goto L_DCC8;
+L_DC64:
+    r25 = COLOR_SetRGBA_C(0xff, 0, 0, 0x80);
+    {
+        va = vector(0.0f, 0.0f, 0.1f);
+        vb = *(vector*)((char*)m_vars + 0xa80 + r24) + va;
+        DBG_RenderSphere_C(m_scr, (MTH_tt_Vector3*)&vb, 0.1f, r25);
+    }
+    r20 = r20 - 1;
+    r24 = r24 - 12;
+L_DCC8:
+    if (r20 >= 0) goto L_DC64;
+
+    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&va0);
+
+    v10c = va0;
+    if (!(MTH_VecDistance_C((MTH_tt_Vector3*)&v10c, (MTH_tt_Vector3*)((char*)m_vars + 0x1698)) >= 1.0f)) goto L_DD04;
+    goto L_E4A0;
+L_DD04:
+    GM_V(0x168c) = GM_V(0x1698);
+    E_L(m_vars, 0xa7c) = E_L(m_vars, 0xa7c) - 1;
+    if (E_L(m_vars, 0xa7c) >= 0) goto L_DD8C;
+    if (E_L(m_vars, 0x16d8) > 0) {
+        ACT_MixOff_C((ACT*)E_P(m_vars, 0x18), E_L(m_vars, 0x16d8));
+        E_L(m_vars, 0x16d8) = -1;
+        E_L(m_vars, 0x16dc) = -1;
+    }
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_StopCurrentAction();
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_DD8C:
+    GM_V(0x1698) = *(vector*)((char*)m_vars + 0xa80 + E_L(m_vars, 0xa7c) * 12);
+    E_L(m_vars, 0x16a8) = GRID_CapaGet_C((MTH_tt_Vector3*)((char*)m_vars + 0x1698));
+    if (Enemy_IsGridCapacityValided(E_L(m_vars, 0x16a8)) != 0) goto L_DDF8;
+    E_L(m_vars, 0x16ac) = 1;
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_DDF8:
+    GRID_GetBestGrid_C((MTH_tt_Vector3*)((char*)m_vars + 0x168c));
+    goto L_E4A0;
+L_DE08:
+    if (E_L(m_vars, 0x16ac) == 0) goto L_E234;
+    Enemy_ResetGridCapacityFilters();
+    GM_V(0x1680) = GM_V(0x5d4);
+
+    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&c94);
+    GM_V(0x168c) = c94;
+    if (Enemy_GRID_ValidatePosition(2, GM_V(0x1680)) == 0) goto L_DEB4;
+    E_L(m_vars, 0xa7c) = GRID_ShortWay_C((OBJ*)m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0xa80), (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)((char*)m_vars + 0x1680), 0, 4, 128.0f, 0x80, 0x80, 0.5f, 0);
+    goto L_DEC0;
+L_DEB4:
+    E_L(m_vars, 0xa7c) = 0;
+L_DEC0:
+    if (E_L(m_vars, 0xa7c) > 0) goto L_DF24;
+    if (E_L(m_vars, 0x16d8) > 0) {
+        ACT_MixOff_C((ACT*)E_P(m_vars, 0x18), E_L(m_vars, 0x16d8));
+        E_L(m_vars, 0x16d8) = -1;
+        E_L(m_vars, 0x16dc) = -1;
+    }
+    E_L(m_vars, 0x16b4) = 1;
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_DF24:
+    E_L(m_vars, 0xa7c) = E_L(m_vars, 0xa7c) - 1;
+    if (E_L(m_vars, 0xa7c) <= 4) goto L_E1F0;
+    v100 = *(vector*)((char*)m_vars + 0xa80 + (E_L(m_vars, 0xa7c) - 4) * 12) - *(vector*)((char*)m_vars + 0xa80 + E_L(m_vars, 0xa7c) * 12);
+
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&v100, (MTH_tt_Vector3*)&v88);
+    v100 = v88;
+    vf4 = vector(0.0f, 0.0f, 0.0f);
+    r25 = 0;
+    r27 = 0;
+    r22 = 0;
+    f29 = 0.3926991f;
+    f30 = -1.0f;
+L_DFBC:
+    if (r27 >= 3) goto L_DFD8;
+    r24 = (E_L(m_vars, 0x2b6c) == 0);
+    goto L_DFE0;
+L_DFD8:
+    r24 = E_L(m_vars, 0x2b6c);
+L_DFE0:
+    f28 = 0.7853982f;
+    if (r27 == 1) goto L_E008;
+    if (r27 == 4) goto L_E008;
+    if (r27 == 2) goto L_E1E4;
+    if (r27 == 5) goto L_E1E4;
+    goto L_E014;
+L_E008:
+    f28 = f28 - f29;
+L_E014:
+    if (r24 == 1) f28 = f28 * f30;
+    ve8 = v100;
+    t70 = vector(0.0f, 0.0f, 1.0f);
+
+    MTH_VecRotate_C((MTH_tt_Vector3*)&ve8, f28, (MTH_tt_Vector3*)&t70, (MTH_tt_Vector3*)&v7c);
+    ve8 = v7c;
+    vd0 = vector(0.0f, 0.0f, 0.0f);
+    r19 = 0;
+    r18 = 0;
+    r20 = 0;
+L_E08C:
+    {
+        v58 = ve8 * (float)(r20 + 1);
+        v64 = p124 + v58;
+        vdc = v64;
+        if (Enemy_IsGridCapacityValided(GRID_CapaGet_C((MTH_tt_Vector3*)&vdc)) == 0) goto L_E11C;
+        if (r20 + 1 < 3) goto L_E104;
+        vd0 = vdc;
+        r18 = r20 + 1;
+    L_E104:
+        if (r20 != 5) goto L_E110;
+        r19 = 1;
+    L_E110:
+        r20 = r20 + 1;
+        if (r20 < 6) goto L_E08C;
+    }
+L_E11C:
+    if (r19 != 1) goto L_E14C;
+    GM_V(0xa80) = vdc;
+    E_L(m_vars, 0xa7c) = 0;
+    E_L(m_vars, 0x2b6c) = r24;
+    goto L_E1F0;
+L_E14C:
+    if (r18 <= r25) goto L_E168;
+    vf4 = vd0;
+    r25 = r18;
+    r26 = r24;
+L_E168:
+    if (r27 != 5) goto L_E1E4;
+    v4c = vector(0.0f, 0.0f, 0.0f);
+    r0 = 0;
+    if (v4c.x != vf4.x) r0 = 1;
+    else if (v4c.y != vf4.y) r0 = 1;
+    else if (v4c.z != vf4.z) r0 = 1;
+    if (r0 == 0) goto L_E1E4;
+    GM_V(0xa80) = vf4;
+    E_L(m_vars, 0xa7c) = r22;
+    E_L(m_vars, 0x2b6c) = r26;
+L_E1E4:
+    r27 = r27 + 1;
+    if (r27 < 6) goto L_DFBC;
+L_E1F0:
+    GM_V(0x1698) = *(vector*)((char*)m_vars + 0xa80 + E_L(m_vars, 0xa7c) * 12);
+    E_L(m_vars, 0x16ac) = 0;
+    E_L(m_vars, 0x16b4) = 0;
+    E_F(m_vars, 0x16b0) = 1.0f;
+    goto L_E26C;
+L_E234:
+    E_F(m_vars, 0x16b0) = E_F(m_vars, 0x16b0) - TIME_GetDT_C();
+    if (E_F(m_vars, 0x16b0) > 0.0f) goto L_E26C;
+    E_L(m_vars, 0x16ac) = 1;
+L_E26C:
+    r22 = E_L(m_vars, 0xa7c);
+    r24 = r22 * 12;
+    goto L_E2E8;
+L_E284:
+    r21 = COLOR_SetRGBA_C(0xff, 0, 0, 0x80);
+    {
+        va = vector(0.0f, 0.0f, 0.1f);
+        vb = *(vector*)((char*)m_vars + 0xa80 + r24) + va;
+        DBG_RenderSphere_C(m_scr, (MTH_tt_Vector3*)&vb, 0.1f, r21);
+    }
+    r22 = r22 - 1;
+    r24 = r24 - 12;
+L_E2E8:
+    if (r22 >= 0) goto L_E284;
+
+    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&v28);
+    v10c = v28;
+    if (!(MTH_VecDistance_C((MTH_tt_Vector3*)&v10c, (MTH_tt_Vector3*)((char*)m_vars + 0x1698)) < 1.0f)) goto L_E4A0;
+    if (E_L(m_vars, 0xa7c) <= 4) goto L_E38C;
+    if (!(MTH_VecDistance_C((MTH_tt_Vector3*)&v10c, (MTH_tt_Vector3*)((char*)m_vars + 0x1680)) < 1.0f)) goto L_E37C;
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_StopCurrentAction();
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_E37C:
+    E_L(m_vars, 0x16ac) = 1;
+    goto L_E4A0;
+L_E38C:
+
+    GRID_PosGet_C(g, (MTH_tt_Vector3*)&p124, (MTH_tt_Vector3*)&v1c);
+    v10c = v1c;
+    GM_V(0x168c) = GM_V(0x1698);
+    E_L(m_vars, 0xa7c) = E_L(m_vars, 0xa7c) - 1;
+    if (E_L(m_vars, 0xa7c) >= 0) goto L_E428;
+    if (E_L(m_vars, 0x16d8) > 0) {
+        ACT_MixOff_C((ACT*)E_P(m_vars, 0x18), E_L(m_vars, 0x16d8));
+        E_L(m_vars, 0x16d8) = -1;
+        E_L(m_vars, 0x16dc) = -1;
+    }
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_StopCurrentAction();
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_E428:
+    GM_V(0x1698) = *(vector*)((char*)m_vars + 0xa80 + E_L(m_vars, 0xa7c) * 12);
+    E_L(m_vars, 0x16a8) = GRID_CapaGet_C((MTH_tt_Vector3*)((char*)m_vars + 0x1698));
+    if (Enemy_IsGridCapacityValided(E_L(m_vars, 0x16a8)) != 0) goto L_E494;
+    E_L(m_vars, 0x16ac) = 1;
+    E_L(m_vars, 0xa20) = 0;
+    Enemy_ActiveGridTag_CurrentPos(1);
+    return 4;
+L_E494:
+    GRID_GetBestGrid_C((MTH_tt_Vector3*)((char*)m_vars + 0x168c));
+L_E4A0:
+    Enemy_ActiveGridTag_CurrentPos(1);
+L_E4AC:
+    Enemy_MoveToPosition(GM_V(0x1698));
+    return 2;
+}

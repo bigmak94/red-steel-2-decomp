@@ -63,6 +63,7 @@ public:
     virtual Damage_LIB* Cast_Damage_LIB();
 };
 
+// NONMATCHING: 99.6% original frame is 0x70 bytes (unknown extra locals), ours 0x20
 long RS2_PatternGenerator::_RS2_PatternGenerator_Init() {
     VIF_List_Init();
     if (((RS2_PatternGenerator_vars*)m_vars)->father != 0) {

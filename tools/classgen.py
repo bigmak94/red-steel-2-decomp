@@ -120,9 +120,39 @@ def infer_ret(sym, idx=None):
     return all_rets().get(sym)
 
 
+def hidden_ret(a):
+    """Detect a class-type return through a hidden pointer (r3 = return slot, r4 = this)."""
+    head = a[:12]
+    r_ret = None
+    for l in head:
+        m = re.match(r"mr (r\d+), r3$", l)
+        if m:
+            r_ret = m.group(1)
+            break
+    if not r_ret:
+        return None
+    # `this` in r4: an early load through r4 (or through a register copied from r4)
+    r4copies = {"r4"}
+    for l in head:
+        m = re.match(r"mr (r\d+), r4$", l)
+        if m:
+            r4copies.add(m.group(1))
+    if not any(re.match(r"lwz r\d+, 0x0\((%s)\)$" % "|".join(r4copies), l) for l in head):
+        return None
+    txt = chr(10).join(a)
+    if re.search(r"stfs f\d+, 0x[48]\(%s\)" % r_ret, txt) or "__ct__6vectorFfff" in txt or "mr r4, %s" % r_ret in txt:
+        return "vector"
+    if re.search(r"stw r\d+, 0x0\(%s\)" % r_ret, txt):
+        return "object"
+    return None
+
+
 def ret_from_lines(a):
     if not a:
         return None
+    hr = hidden_ret(a)
+    if hr:
+        return hr
     if a[0].startswith("b ") and len(a) == 1:
         return None  # tail call: unknown
     last_bl = max([i for i, l in enumerate(a) if l.startswith("bl ")] + [-1])
@@ -192,7 +222,9 @@ def main():
         for sym2 in p2:
             r = infer_ret(sym2)
             k2 = method_key(sym2)
-            if r and r != "void":
+            if r in ("vector", "object"):
+                slot_ret[k2] = r
+            elif r and r != "void":
                 slot_ret[k2] = r if slot_ret.get(k2) in (None, "void", r) else slot_ret[k2]
             elif r == "void":
                 slot_ret.setdefault(k2, "void")

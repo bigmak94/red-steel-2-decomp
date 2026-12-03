@@ -16,6 +16,52 @@ public:
     long RS2_ShopManager_IsSnapEnable();
 };
 
+class RS2_Pawn_Player_libs {
+public:
+    void* PawnPlr_GetController();
+};
+
+class RS2_PlayerController_libs {
+public:
+    void* PC_GetInput();
+};
+
+class RS2_SfxManager_libs {
+public:
+    long SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
+    object SfxManager_GetFxObjectInstance(long);
+};
+
+struct SCR_tt_Signal_ { long a, b, c; };
+void SCR_CreateSignal();
+long SCR_ObjMe_C();
+long SCR_i_GetMetaLabel();
+void SCR_SetMetaLabel(long);
+long WOR_IsLoading_C();
+long LST_ObjectNbGet_C(long);
+void* LST_ObjectGet_C(long, long);
+void* SCR_MainActorGet_C(long);
+object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
+void OBJ_ControlRenderSet_C(OBJ* o, long a);
+void OBJ_ControlApplySet_C(OBJ* o, long a);
+void MDF_ControlRenderSet_C(void* m, long a);
+void OBJ_PosGet_C(void* o, void* p);
+void OBJ_PosSet_C(void* o, void* p);
+void OBJ_RotationGetM44_C(void* o, void* m);
+void OBJ_RotationSetM44_C(void* o, void* m);
+void OBJ_SightGet_C(OBJ* o, void* p);
+void OBJ_HorizonGet_C(OBJ* o, void* p);
+void MTH_VecRotate_C(void* v, float f, void* in, void* out);
+void SCR_TrackCurChange_C(void* f);
+void* VIS_MaterialGet_C(void* v);
+void* MAT_KeyGet_C(void* k);
+long MATANIM_CreateGlobalAnim_C(void* a, long b);
+void MATANIM_SetInt_C(long a, long b, long c, long d);
+long MATANIM_CreateInstanceAnim_C(void* a, long b);
+void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
+long SCR_CBAdd_C(SCR* scr, long a, SCR_tt_Signal_* sig);
+extern void* lbl_1_bss_28C;
+
 class RS2_TutorialManager_libs {
 public:
     long RS2_TutorialManager_IsTeleportToTrainingYardInProgress();
@@ -115,7 +161,9 @@ public:
     virtual object LibIngredient_GetSnapObj();
     virtual long LibIngredient_IsValidForExit();
     static void StaticInit();
+    static long TRIGGER_SafePlaceManager_Dojo_OnDestroy(void*, ViD_tt_Stock_&);
     void SafePlaceManager_Dojo_UpdateSnapPos();
+    void SafePlaceManager_Dojo_DuplicateKatana();
     void SafePlaceManager_Dojo_HiddenMove_CheckAbilities();
     void SafePlaceManager_Dojo_SpecialPower_CheckAbilities();
 };
@@ -135,11 +183,223 @@ public:
     static RS2_SafePlaceManager_Dojo* Create(SCR* scr);
     static void StaticInit();
     void Init(SCR* scr);
-    void _SafePlaceManager_Dojo_Init();
+    long _SafePlaceManager_Dojo_Init();
     long _SafePlaceManager_Dojo_Loop();
     static void TRACK_SafePlaceManager_Dojo_Init(void* self, unsigned long);
     static long TRACK_SafePlaceManager_Dojo_Loop(void* self, unsigned long);
 };
+
+// NONMATCHING: 75% state machine body; register allocation differs (target keeps this in r22, ours r24) and extra hoisted constants
+long RS2_SafePlaceManager_Dojo::_SafePlaceManager_Dojo_Init() {
+    long r20, r21, r24, r25, r26, r29, r30, st, nz;
+    void* r23;
+    void* r27;
+    object o20, o1c, o18, o30, o2c, o28, o24;
+    vector v74, v8c, va4, vbc, v68, v80, v98, vb0, v178, v3d8, v3e4;
+    vector t5c, t38, t44, t50, pos;
+    char mat[0x40];
+    st = SCR_i_GetMetaLabel();
+    if (st == 1) goto L_BDA8;
+    if (st == 2) goto L_BE80;
+    if (st == 3) goto L_C000;
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x1391c) == 0) goto L_BD5C;
+    r21 = 0;
+    r20 = 0;
+L_BD0C:
+    OBJ_ControlRenderSet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x18), 0);
+    OBJ_ControlApplySet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x18), 0);
+    r21++;
+    r20 += 0xc;
+    if (r21 < 5) goto L_BD0C;
+    OBJ_ControlApplySet_C(m_obj, 0);
+    return 2;
+L_BD5C:
+    IV(void*, 0x8) = OBJ_MDFGet_C(m_obj, 0x13, 0);
+    IV(void*, 0xc) = OBJ_MDFGet_C(m_obj, 0x35, 0);
+    IV(long, 0x34) = 0;
+    SCR_SetMetaLabel(1);
+L_BDA8:
+    r20 = 0;
+    goto L_BE6C;
+L_BDB0:
+    nz = (r20 == 0);
+    r20++;
+    if (nz) goto L_BE60;
+    return 1;
+L_BDC8:
+    if (IV(long, 0x18) == 0) goto L_BDFC;
+    if (IV(long, 0x10) == 0) goto L_BDFC;
+    if (IV(long, 0x14) == 0) goto L_BDFC;
+    SCR_SetMetaLabel(0);
+    goto L_BE6C;
+L_BDFC:
+    if (SCR_MainActorGet_C(0) == 0) goto L_BE60;
+    IV(void*, 0x10) = OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0);
+    if (IV(void*, 0x10) == 0) goto L_BE60;
+    IV(void*, 0x18) = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)IV(void*, 0x10)))->PawnPlr_GetController();
+    if (IV(void*, 0x18) == 0) goto L_BE60;
+    IV(void*, 0x14) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IV(void*, 0x18)))->PC_GetInput();
+L_BE60:
+    nz = (r20 != 0);
+    r20--;
+    if (nz) goto L_BDC8;
+L_BE6C:
+    if (SCR_i_GetMetaLabel() != 0) goto L_BDB0;
+    SCR_SetMetaLabel(2);
+L_BE80:
+    r20 = 0;
+    goto L_BEC4;
+L_BE88:
+    nz = (r20 == 0);
+    r20++;
+    if (nz) goto L_BEB8;
+    return 1;
+L_BEA0:
+    if (WOR_IsLoading_C() != 0) goto L_BEB8;
+    SCR_SetMetaLabel(0);
+    goto L_BEC4;
+L_BEB8:
+    nz = (r20 != 0);
+    r20--;
+    if (nz) goto L_BEA0;
+L_BEC4:
+    if (SCR_i_GetMetaLabel() != 0) goto L_BE88;
+    r27 = *(void**)((char*)m_vars + 0x64);
+    r26 = LST_ObjectNbGet_C(1);
+    r20 = 0;
+    r24 = 0;
+    goto L_BFA4;
+L_BEF0:
+    r21 = (long)LST_ObjectGet_C(1, r24);
+    if (r21 == 0) goto L_BFA0;
+    if (*(long*)((char*)m_vars + r20 + 0x70) != 0) goto L_BF5C;
+    {
+        long t24 = SCR_ObjMe_C();
+        o2c.m_handle = m_obj;
+        o28.m_handle = r27;
+        o24.m_handle = (void*)t24;
+        o30 = Global_DuplicateInMyWorld(m_scr, o2c, o28, o24);
+        *(void**)((char*)m_vars + r20 + 0x70) = o30.m_handle;
+    }
+L_BF5C:
+    OBJ_PosGet_C((void*)r21, &pos);
+    OBJ_PosSet_C(*(void**)((char*)m_vars + r20 + 0x70), &pos);
+    OBJ_RotationGetM44_C((void*)r21, mat);
+    OBJ_RotationSetM44_C(*(void**)((char*)m_vars + r20 + 0x70), mat);
+    r20 += 0x10;
+L_BFA0:
+    r24++;
+L_BFA4:
+    if (r24 >= r26) goto L_BFB4;
+    if (r24 < 8) goto L_BEF0;
+L_BFB4:
+    r21 = 0;
+    r20 = 0;
+    goto L_BFE8;
+L_BFC0:
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r21 + 1);
+    MDF_ControlRenderSet_C(r23, 1);
+    r21++;
+    r20 += 0x10;
+L_BFE8:
+    if (r21 >= r26) goto L_BFF8;
+    if (r21 < 8) goto L_BFC0;
+L_BFF8:
+    SCR_SetMetaLabel(3);
+L_C000:
+    r20 = 0;
+    goto L_C050;
+L_C008:
+    nz = (r20 == 0);
+    r20++;
+    if (nz) goto L_C044;
+    return 1;
+L_C020:
+    if (IV(long, 0x2b8) == 0) {
+        SCR_SetMetaLabel(0);
+        goto L_C050;
+    }
+    SafePlaceManager_Dojo_DuplicateKatana();
+L_C044:
+    nz = (r20 != 0);
+    r20--;
+    if (nz) goto L_C020;
+L_C050:
+    if (SCR_i_GetMetaLabel() != 0) goto L_C008;
+    if (IV(long, 0x3b8) == -1) {
+        SCR_tt_Signal_ sig;
+        ((void (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "SafePlaceManager_Dojo_OnDestroy", &RS2_SafePlaceManager_Dojo_libs::TRIGGER_SafePlaceManager_Dojo_OnDestroy);
+        IV(long, 0x3b8) = SCR_CBAdd_C(m_scr, 0xd, &sig);
+    }
+L_C0AC:
+    r23 = (void*)IV(long, 0x58);
+    r23 = OBJ_MDFGet_C((OBJ*)r23, 3, 0);
+    r23 = VIS_MaterialGet_C((void*)r23);
+    r23 = MAT_KeyGet_C((void*)r23);
+    IV(long, 0x60) = MATANIM_CreateGlobalAnim_C(r23, 3);
+    MATANIM_SetInt_C(IV(long, 0x60), 0, 2, 0);
+    SafePlaceManager_Dojo_HiddenMove_CheckAbilities();
+    SafePlaceManager_Dojo_SpecialPower_CheckAbilities();
+    v68 = vector(0.0f, 0.0f, 0.0f);
+    IV(vector, 0x178) = v68;
+    IV(long, 0x174) = 9;
+    r24 = 0;
+    r20 = 0;
+    r21 = 0;
+L_C140:
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, 0);
+    IV(long, 0x2c4 + r21) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x2c4 + r21), 0, 1, 0x1a, 1);
+    IV(long, 0x2e4 + r21) = MATANIM_CreateInstanceAnim_C(r23, 1);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x2e4 + r21), 0, 1, 0x1a, 1);
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r24 + 1);
+    IV(long, 0x304 + r21) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x304 + r21), 0, 1, 0x1a, 1);
+    IV(long, 0x324 + r21) = MATANIM_CreateInstanceAnim_C(r23, 1);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x324 + r21), 0, 1, 0x1a, 1);
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r24 + 9);
+    IV(long, 0x344 + r21) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x344 + r21), 0, 1, 0x1a, 1);
+    IV(long, 0x364 + r21) = MATANIM_CreateInstanceAnim_C(r23, 1);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x364 + r21), 0, 1, 0x1a, 1);
+    r24++;
+    r20 += 0x10;
+    r21 += 4;
+    if (r24 < 8) goto L_C140;
+    r25 = *(long*)lbl_1_bss_288;
+    r24 = 0;
+    r21 = 0;
+    r20 = 0;
+    r26 = 0;
+L_C318:
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r21 + 0x18), 3, 0);
+    v74 = vector(0.0f, 0.0f, 0.0f);
+    v8c = vector(0.0f, 0.0f, 0.0f);
+    va4 = vector(0.0f, 0.0f, 0.0f);
+    vbc = vector(0.0f, 0.0f, 0.0f);
+    o18.m_handle = *(void**)((char*)m_vars + r21 + 0x18);
+    o20.m_handle = *(void**)((char*)m_vars + r21 + 0x18);
+    o1c.m_handle = (void*)r25;
+    {
+        RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
+        long fx = mgr->SfxManager_Fx_Launch(o20, 0, o1c, -1, o18, vbc, va4, v8c, v74, 1, 0.0f, 1.0f, 0);
+        *(long*)((char*)m_vars + r21 + 0x1c) = fx;
+    }
+    IV(long, 0x384 + r20) = MATANIM_CreateInstanceAnim_C(r23, 0);
+    MATANIM_SUBTEX_SetInt_C(IV(long, 0x384 + r20), 0, 1, 0x1a, 1);
+    r24++;
+    r21 += 0xc;
+    r20 += 4;
+    if (r24 < 5) goto L_C318;
+    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &t5c);
+    IV(vector, 0x3d8) = t5c;
+    OBJ_HorizonGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &t38);
+    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), &t44);
+    MTH_VecRotate_C(&t44, -0.55f, &t38, &t50);
+    IV(vector, 0x3e4) = t50;
+    SCR_TrackCurChange_C(lbl_1_bss_28C);
+    return 2;
+}
 
 long RS2_SafePlaceManager_Dojo::_SafePlaceManager_Dojo_Loop() {
     Ingredient_LIB* ing = this;
@@ -176,6 +436,14 @@ long RS2_SafePlaceManager_Dojo::_SafePlaceManager_Dojo_Loop() {
     return 2;
 }
 
+void RS2_SafePlaceManager_Dojo::TRACK_SafePlaceManager_Dojo_Init(void* self, unsigned long) {
+    ((RS2_SafePlaceManager_Dojo*)self)->_SafePlaceManager_Dojo_Init();
+}
+
+long RS2_SafePlaceManager_Dojo::TRACK_SafePlaceManager_Dojo_Loop(void* self, unsigned long) {
+    return ((RS2_SafePlaceManager_Dojo*)self)->_SafePlaceManager_Dojo_Loop();
+}
+
 RS2_SafePlaceManager_Dojo::RS2_SafePlaceManager_Dojo(SCR* scr) : RS2_SafePlaceManager_Dojo_libs(scr) {
     m_scr = scr;
     m_obj = SCR_go_GetObject(scr);
@@ -185,14 +453,6 @@ RS2_SafePlaceManager_Dojo::RS2_SafePlaceManager_Dojo(SCR* scr) : RS2_SafePlaceMa
 }
 
 RS2_SafePlaceManager_Dojo::~RS2_SafePlaceManager_Dojo() {}
-
-void RS2_SafePlaceManager_Dojo::TRACK_SafePlaceManager_Dojo_Init(void* self, unsigned long) {
-    ((RS2_SafePlaceManager_Dojo*)self)->_SafePlaceManager_Dojo_Init();
-}
-
-long RS2_SafePlaceManager_Dojo::TRACK_SafePlaceManager_Dojo_Loop(void* self, unsigned long) {
-    return ((RS2_SafePlaceManager_Dojo*)self)->_SafePlaceManager_Dojo_Loop();
-}
 
 RS2_SafePlaceManager_Dojo* RS2_SafePlaceManager_Dojo::Create(SCR* scr) {
     return new RS2_SafePlaceManager_Dojo(scr);

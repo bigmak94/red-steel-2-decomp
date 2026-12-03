@@ -54,6 +54,7 @@ public:
 
 static inline RS2_PatternGenerator_vars* PGV(void* p) { return (RS2_PatternGenerator_vars*)p; }
 
+// NONMATCHING: 99.6% stack slot order of the vector locals (pos/posInit/v38/v44) differs from original
 void RS2_PatternGenerator_libs::VIF_List_Init() {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 0x2a, 0);
