@@ -674,7 +674,7 @@ public:
     static long TRIGGER_GEEA_Mover_OnDestroy(void*, ViD_tt_Stock_&);
 };
 
-// NONMATCHING: 92% cached m_initVars base and temporaries differ
+// NONMATCHING: 92.6% cached m_initVars base and temporaries differ
 void GEEA_Mover_libs::GEEA_Mover_AddInertie() {
     SCR2CPP_Context ctx(m_scr);
     if (GIV(long, 0x4c0) != 0) return;
@@ -876,8 +876,7 @@ AFTER:
     }
 }
 
-// NONMATCHING: 95.3% target hoists the p3/p4 handle loads above the 0xb0c store
-void GEEA_Mover_libs::GEEA_Mover_SlashHit(vector p1, vector p2, object p3, object p4) {
+void GEEA_Mover_libs::GEEA_Mover_SlashHit(const vector p1, const vector p2, const object p3, const object p4) {
     SCR2CPP_Context ctx(m_scr);
     GIV(long, 0xb08) = 1;
     GIV(long, 0xb0c) = SCR_ObjMe_C();
@@ -1004,7 +1003,7 @@ void GEEA_Mover_libs::GEEA_Mover_ShootRayCast(vector p1, vector p2, sHitInfo& ou
     }
 }
 
-// NONMATCHING: 99% local slot order of the temp copy vs g/dir
+// NONMATCHING: 99.5% local slot order of the temp copy vs g/dir
 void GEEA_Mover_libs::GEEA_Mover_TrailLaunch(vector p1, vector p2) {
     SCR2CPP_Context ctx(m_scr);
     vector pos = GEEA_Mover_Functions_GetCurrentRealPosition();
@@ -1028,8 +1027,7 @@ inline vector GS_RayNormal() { vector r; RAY_NormalGet_C(&r); return r; }
 inline vector GS_RayPos() { vector r; RAY_PosGet_C(&r); return r; }
 inline long GS_CastWorld(vector& a, const vector& b) { return RAY_CastWorld_C(&a, (MTH_tt_Vector3*)&b, 0); }
 
-// NONMATCHING: 99.0% target hoists the hit.w0/w1 loads above the 0xb0c store (same as SlashHit)
-void GEEA_Mover_libs::GEEA_Mover_DoShootDirect(vector dir, sHitInfo hit) {
+void GEEA_Mover_libs::GEEA_Mover_DoShootDirect(const vector dir, const sHitInfo hit) {
     SCR2CPP_Context ctx(m_scr);
     vector pos = GEEA_Mover_Functions_GetCurrentRealPosition();
     vector off;
@@ -1269,7 +1267,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_EscapePlayer() {
     GEEA_Mover_Functions_SetCurrentPosition(v74);
 }
 
-// NONMATCHING: 94% float temporaries and stack-slot order in the tail differ
+// NONMATCHING: 94.5% float temporaries and stack-slot order in the tail differ
 void GEEA_Mover_libs::GEEA_Mover_Functions_AddLife() {
     SCR2CPP_Context ctx(m_scr);
     vector cur = GEEA_Mover_Functions_GetCurrentPosition();

@@ -175,7 +175,7 @@ public:
 
 
 // NONMATCHING: 99.4% vector/object copy scheduling differs (register choice)
-long RS2_SfxManager_libs::SfxManager_Fx_GetId(object a, long b, object c) {
+long RS2_SfxManager_libs::SfxManager_Fx_GetId(const object a, long b, object c) {
     SCR2CPP_Context ctx(m_scr);
     object a0 = a;
     object c0 = c;
@@ -189,7 +189,7 @@ long RS2_SfxManager_libs::SfxManager_Fx_GetId(object a, long b, object c) {
 }
 
 // NONMATCHING: 99.4% object copy scheduling differs (register choice)
-long RS2_SfxManager_libs::SfxManager_Fx_GetFreeId(object a, long b, object c) {
+long RS2_SfxManager_libs::SfxManager_Fx_GetFreeId(const object a, long b, object c) {
     SCR2CPP_Context ctx(m_scr);
     object a0 = a;
     object c0 = c;
@@ -203,7 +203,7 @@ long RS2_SfxManager_libs::SfxManager_Fx_GetFreeId(object a, long b, object c) {
 }
 
 // NONMATCHING: 99.4% object copy scheduling differs (register choice)
-long RS2_SfxManager_libs::SfxManager_Fx_GetSpecificId(object a, long b, object c, long d) {
+long RS2_SfxManager_libs::SfxManager_Fx_GetSpecificId(const object a, long b, const object c, long d) {
     SCR2CPP_Context ctx(m_scr);
     object a0 = a;
     object c0 = c;
@@ -231,8 +231,8 @@ vector RS2_SfxManager_libs::SfxManager_GetFxPosition(long id) {
     return vector(0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 91.9% stack slot order of out-params
-long RS2_SfxManager_libs::SfxManager_Fx_FindSpecificId(object a, long b, object c, long d) {
+// NONMATCHING: 99.7% stack slot order of out-params
+long RS2_SfxManager_libs::SfxManager_Fx_FindSpecificId(const object a, long b, const object c, long d) {
     long x;
     SCR2CPP_Context ctx(m_scr);
     long y;
@@ -331,8 +331,7 @@ void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetFather(object o, long id, objec
     SfxManager_IdSetFather(id, f);
 }
 
-// NONMATCHING: 84.9% vector copy scheduling
-void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetPosition(object o, long id, vector a, vector b, vector c) {
+void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetPosition(const object o, long id, const vector a, const vector b, const vector c) {
     SCR2CPP_Context ctx(m_scr);
     if (!SfxManager_CheckIdAndOwner(o, id)) {
         return;
@@ -341,8 +340,7 @@ void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetPosition(object o, long id, vec
     SfxManager_IdSetOrientation(id, b, c);
 }
 
-// NONMATCHING: 93.5% vector copy scheduling
-void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetOffset(object o, long id, vector v, long l) {
+void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetOffset(const object o, long id, const vector v, long l) {
     SCR2CPP_Context ctx(m_scr);
     if (!SfxManager_CheckIdAndOwner(o, id)) {
         return;
@@ -366,8 +364,7 @@ void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetColor(object o, long id, long c
     SfxManager_IdSetColor(id, col);
 }
 
-// NONMATCHING: 93.2% vector copy scheduling
-void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetAttractorOffset(object o, long id, vector v) {
+void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetAttractorOffset(const object o, long id, const vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (!SfxManager_CheckIdAndOwner(o, id)) {
         return;
@@ -375,8 +372,7 @@ void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetAttractorOffset(object o, long 
     SfxManager_IdSetAttractorOffset(id, v);
 }
 
-// NONMATCHING: 92.0% register allocation of params
-long RS2_SfxManager_libs::SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector p, vector q, vector w, vector s, long t, float h, float i, long u) {
+long RS2_SfxManager_libs::SfxManager_Fx_Launch(const object a, long b, const object c, long d, const object e, const vector p, const vector q, const vector w, const vector s, long t, float h, float i, long u) {
     SCR2CPP_Context ctx(m_scr);
     long id = SfxManager_IdGet(a, b, c, d, 1);
     if (SfxManager_CheckId_IsValid(id)) {
@@ -394,7 +390,7 @@ long RS2_SfxManager_libs::SfxManager_Fx_Launch(object a, long b, object c, long 
 }
 
 // NONMATCHING: 99.3% register allocation
-void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtFather(object a, long b, object c, object e) {
+void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtFather(const object a, long b, const object c, const object e) {
     SCR2CPP_Context ctx(m_scr);
     object a0 = a;
     object c0 = c;
@@ -406,8 +402,7 @@ void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtFather(object a, long b, object c
     }
 }
 
-// NONMATCHING: 84.0% vector copy scheduling
-void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtPosition(object a, long b, object c, vector p, vector q, vector w) {
+void RS2_SfxManager_libs::SfxManager_Fx_Fire_AtPosition(const object a, long b, const object c, const vector p, const vector q, const vector w) {
     SCR2CPP_Context ctx(m_scr);
     long id = SfxManager_IdGet(a, b, c, -1, 1);
     if (id != -1) {
@@ -429,8 +424,8 @@ object RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGet(object o) {
     return object();
 }
 
-// NONMATCHING: 87.0% register allocation in loop
-void RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGiveBack(object o) {
+// NONMATCHING: 87.6% register allocation in loop
+void RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGiveBack(const object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 10; i++) {
         if (o.m_handle == (void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x9ae8))) {
@@ -475,8 +470,8 @@ object RS2_SfxManager_libs::SfxManager_Sfx_SwitchHaloGet(object a, object b) {
     return object();
 }
 
-// NONMATCHING: 82.0% loop/branch layout
-void RS2_SfxManager_libs::SfxManager_Sfx_SwitchHaloGiveBack(object a, object b) {
+// NONMATCHING: 86.0% loop/branch layout
+void RS2_SfxManager_libs::SfxManager_Sfx_SwitchHaloGiveBack(const object a, const object b) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 6; i++) {
         if (b.m_handle == (void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38 + i * 4))) {
@@ -818,8 +813,8 @@ long RS2_SfxManager_libs::SfxManager_Fx_Wpn_GetDecType(long t) {
     }
 }
 
-// NONMATCHING: 42.5% vector arithmetic and temporaries approximated
-void RS2_SfxManager_libs::SfxManager_Fx_Wpn_LaunchImpact(long a, long b, vector p, vector n, long c, object o) {
+// NONMATCHING: 49.5% vector arithmetic and temporaries approximated
+void RS2_SfxManager_libs::SfxManager_Fx_Wpn_LaunchImpact(long a, long b, const vector p, const vector n, long c, const object o) {
     SCR2CPP_Context ctx(m_scr);
     vector pos = p;
     if (o.m_handle != 0) {

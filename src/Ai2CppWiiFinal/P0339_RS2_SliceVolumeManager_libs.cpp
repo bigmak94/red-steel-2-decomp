@@ -249,8 +249,8 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_Unregister(long idx) {
     *(long*)((char*)m_initVars + idx * 4 + 4) = 0;
 }
 
-// NONMATCHING: 96.5% vector copy and register order of the out-param temporaries differ
-void RS2_SliceVolumeManager_libs::SliceVolumeManager_RegisterForSV(object o, long idx, S_DamageContext dc) {
+// NONMATCHING: 99.8% vector copy and register order of the out-param temporaries differ
+void RS2_SliceVolumeManager_libs::SliceVolumeManager_RegisterForSV(const object o, long idx, S_DamageContext dc) {
     SCR2CPP_Context ctx(m_scr);
     IVF(0xC4) = dc.f3C;
     long n30 = (idx + IVL(0x64 + idx * 4)) * 4;

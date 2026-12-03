@@ -141,9 +141,8 @@ public:
 #define PCC() ((RS2_PlayerController_libs*)NATIVE(0xe8))
 #define DOOR() ((RS2_DoorDevice_libs*)NATIVE(0xf0))
 
-// NONMATCHING: 96.6% object/vector temp copy scheduling differs (register/store order of the 0x38 vector copy and object copy)
 // Action_Door_Device_Synchro__27RS2_Action_Door_Device_libsF6objectfl
-void RS2_Action_Door_Device_libs::Action_Door_Device_Synchro(object o, float f, long n) {
+void RS2_Action_Door_Device_libs::Action_Door_Device_Synchro(const object o, float f, long n) {
     SCR2CPP_Context ctx(m_scr);
     LVAR(0xf4) = 1;
     LVAR(0xf8) = n;

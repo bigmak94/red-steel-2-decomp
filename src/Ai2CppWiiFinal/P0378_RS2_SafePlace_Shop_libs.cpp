@@ -206,7 +206,6 @@ void SND_Play_C(SNK*, long, OBJ*, long);
 #define SHOPMGR() ((RS2_ShopManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e98)))
 #define PAWNMGR() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e6c)))
 #define STR_ONE() SCR_wstring2int_C(SCR_string2wstring_C(" "))
-// NONMATCHING: 99.6% register allocation of the iv/r28 locals in the case-5 string-table branches (r28/r29 swapped, savegpr_28 vs _29)
 long RS2_SafePlace_Shop_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     switch (SW(0x4)) {
@@ -231,8 +230,8 @@ long RS2_SafePlace_Shop_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Stock_& st
             if (IVW(0x38) > 1) {
                 long a = MTH_IntMax_C(IVW(0x28), 0);
                 long acc = SHOPMGR()->RS2_ShopManager_IsRewardAccessible(IVW(0x20), a);
-                if (acc == 0) { SW(0) = 1; goto END; }
-                SW(0) = -1;
+                if (acc != 0) { SW(0) = -1; goto END; }
+                SW(0) = 1;
             } else {
                 SW(0) = -1;
             }
@@ -242,8 +241,8 @@ long RS2_SafePlace_Shop_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Stock_& st
         if (SW(0x8) == 0x7cdbdc86) {
             long a = MTH_IntMax_C(IVW(0x28), 0);
             long m = SHOPMGR()->RS2_ShopManager_CheckMoneyForBuyingItem(IVW(0x20), a);
-            if (m == 0) { SW(0) = 1; goto END; }
-            SW(0) = -1;
+            if (m != 0) { SW(0) = -1; goto END; }
+            SW(0) = 1;
             goto END;
         }
         if (SW(0x8) == 0xb567f0c4) { SW(0) = -1; goto END; }
@@ -397,73 +396,64 @@ long RS2_SafePlace_Shop_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Stock_& st
         }
         if (SW(0x8) == 0xec5c2100) {
             if (SW(0xc) == 0) {
-                char* iv = (char*)m_initVars;
-                if (IVL(0x38) == 3) {
-                    long r28 = IVL(0x28);
+                if (IVW(0x38) == 3) {
+                    long r28 = IVW(0x28);
                     if (r28 == -1) r28 = 0;
-                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVL(0x20), r28)) SW(0) = STR_ONE();
+                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVW(0x20), r28)) SW(0) = STR_ONE();
                     else SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x20), r28);
-                } else if (IVL(0x38) == 2) {
-                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVL(0x20), IVL(0x2c))) SW(0) = STR_ONE();
-                    else SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVL(0x20), IVL(0x2c));
-                } else if (IVL(0x38) == 1) {
-                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVL(0x24), 0)) SW(0) = STR_ONE();
+                } else if (IVW(0x38) == 2) {
+                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVW(0x20), IVW(0x2c))) SW(0) = STR_ONE();
+                    else SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x20), IVW(0x2c));
+                } else if (IVW(0x38) == 1) {
+                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVW(0x24), 0)) SW(0) = STR_ONE();
                     else SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x24), 0);
                 } else {
-                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVL(0x24), IVL(0x2c))) SW(0) = STR_ONE();
+                    if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVW(0x24), IVW(0x2c))) SW(0) = STR_ONE();
                     else {
-                        long a = MTH_IntMax_C(IVW(0x2c), 0);
-                        SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x24), a);
+                        SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x24), MTH_IntMax_C(IVW(0x2c), 0));
                     }
                 }
             } else {
-                long a = SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc));
-                if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVW(0x24), a)) SW(0) = STR_ONE();
+                if (SHOPMGR()->RS2_ShopManager_IsRewardOwned(IVW(0x24), SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc)))) SW(0) = STR_ONE();
                 else {
-                    a = SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc));
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x20), a);
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetItemPriceNameToInt(IVW(0x20), SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc)));
                 }
             }
             goto END;
         }
         if (SW(0x8) == 0x13100b16) {
             if (SW(0xc) == 0) {
-                char* iv = (char*)m_initVars;
-                if (IVL(0x38) == 3) {
-                    long r28 = IVL(0x28);
+                if (IVW(0x38) == 3) {
+                    long r28 = IVW(0x28);
                     if (r28 == -1) r28 = 0;
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVL(0x20), r28);
-                } else if (IVL(0x38) == 2) {
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVL(0x20), IVL(0x2c));
-                } else if (IVL(0x38) == 1) {
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVL(0x24), 0);
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x20), r28);
+                } else if (IVW(0x38) == 2) {
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x20), IVW(0x2c));
+                } else if (IVW(0x38) == 1) {
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x24), 0);
                 } else {
-                    long a = MTH_IntMax_C(IVL(0x28), 0);
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x24), a);
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x24), MTH_IntMax_C(IVW(0x28), 0));
                 }
             } else {
-                long a = SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc));
-                SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x20), a);
+                SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x20), SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc)));
             }
             goto END;
         }
         if (SW(0x8) == 0xe16ffc36) {
             if (SW(0xc) == 0) {
-                char* iv = (char*)m_initVars;
-                if (IVL(0x38) == 3) {
-                    long r28 = IVL(0x28);
+                if (IVW(0x38) == 3) {
+                    long r28 = IVW(0x28);
                     if (r28 == -1) r28 = 0;
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVL(0x20), r28);
-                } else if (IVL(0x38) == 2) {
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVL(0x20), IVL(0x2c));
-                } else if (IVL(0x38) == 1) {
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVL(0x24), 0);
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVW(0x20), r28);
+                } else if (IVW(0x38) == 2) {
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardNameToInt(IVW(0x20), IVW(0x2c));
+                } else if (IVW(0x38) == 1) {
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVW(0x24), 0);
                 } else {
-                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVL(0x24), IVL(0x2c));
+                    SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVW(0x24), IVW(0x2c));
                 }
             } else {
-                long a = SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc));
-                SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVW(0x20), a);
+                SW(0) = SHOPMGR()->RS2_ShopManager_GetRewardDescToInt(IVW(0x20), SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc)));
             }
             goto END;
         }
@@ -472,13 +462,11 @@ long RS2_SafePlace_Shop_libs::RS2_SafePlace_Shop_MagmaCallBack(ViD_tt_Stock_& st
         if (SW(0x8) == 0x09f6d93f) {
             if (IVW(0x38) == 1) {
                 SafePlaceManager_SlotType(SW(0xc));
-                long item = SafePlaceManager_Shop_GetItemFromSlot(SW(0xc));
-                long u = SHOPMGR()->RS2_ShopManager_IsRewardUnlocked(item, 0);
+                long u = SHOPMGR()->RS2_ShopManager_IsRewardUnlocked(SafePlaceManager_Shop_GetItemFromSlot(SW(0xc)), 0);
                 if (u > 0) { SW(0) = 1; goto END; }
                 SW(0) = -1;
             } else if (IVW(0x38) > 1) {
-                long a = SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc));
-                long u = SHOPMGR()->RS2_ShopManager_IsRewardUnlocked(IVW(0x20), a);
+                long u = SHOPMGR()->RS2_ShopManager_IsRewardUnlocked(IVW(0x20), SafePlaceManager_Shop_GetUpgradeFromSlot(SW(0xc)));
                 if (u > 0) { SW(0) = 1; goto END; }
                 SW(0) = -1;
             }

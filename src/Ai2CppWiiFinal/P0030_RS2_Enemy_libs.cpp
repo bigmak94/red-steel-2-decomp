@@ -1057,8 +1057,7 @@ long RS2_Enemy_libs::Enemy_PlayerDistance_Test() {
     return 0;
 }
 
-// NONMATCHING: 85.3% by-value vector arg copies interleaved (known open problem: param forwarded by value)
-long RS2_Enemy_libs::Enemy_DBG_IsDetectedGround(long l, vector a, vector b) {
+long RS2_Enemy_libs::Enemy_DBG_IsDetectedGround(long l, const vector a, const vector b) {
     SCR2CPP_Context ctx(m_scr);
     vector p;
     p = a;

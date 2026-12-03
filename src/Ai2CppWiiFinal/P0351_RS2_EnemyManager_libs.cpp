@@ -1053,8 +1053,8 @@ void RS2_EnemyManager_libs::EnemyManager_Detection_Update() {
     }
 }
 
-// NONMATCHING: 96.0% register allocation / branch layout differs from original
-void RS2_EnemyManager_libs::EnemyManager_EnemyInfo(object o, long mode) {
+// NONMATCHING: 97.9% register allocation / branch layout differs from original
+void RS2_EnemyManager_libs::EnemyManager_EnemyInfo(const object o, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode == 0) {
         EnemyManager_Detection_Remove(o);

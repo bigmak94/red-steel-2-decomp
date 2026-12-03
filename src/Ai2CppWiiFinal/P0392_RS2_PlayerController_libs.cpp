@@ -484,6 +484,9 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* r);
 float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+inline vector PC_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline void PC_NormInto(const vector& a, vector& out) { MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &out); }
+inline float PC_VecAngle(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C(&a, &b, (MTH_tt_Vector3*)&c); }
 extern char lbl_1_bss_E88[];
 class RS2_TutorialManager_libs { public: object RS2_TutorialManager_GetDummyToParry(); };
 class RS2_Weapon_libs {
@@ -869,11 +872,10 @@ void RS2_PlayerController_libs::PC_NotifyOffscreenRelockSuccess() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 98.4% loop index kept in the wrong register (r4 instead of r3)
 void RS2_PlayerController_libs::PC_ResetSpamSlash() {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0; i != 12; i += 4) {
-        *(float*)((char*)m_initVars + 0x6b0 + i) = 0.0f;
+    for (long i = 0; i < 3; i++) {
+        *(float*)((char*)m_initVars + 0x6b0 + i * 4) = 0.0f;
     }
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
         (SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ResetPlayerSlashSpam();
@@ -1020,7 +1022,6 @@ END_:
         }
     }
 }
-// NONMATCHING: 100% (stack slots of two argument temporaries differ by 4)
 void RS2_PlayerController_libs::PC_CheckInterruptingStates() {
     SCR2CPP_Context ctx(m_scr);
     IVL(0x3d4) = -1;
@@ -1124,10 +1125,7 @@ AC8C:
     }
     if (IVL(0x5cc) == 0) goto AE24;
     if (PAWN_P()->PawnPlr_PawnSeesObstacle() == 0) goto AE24;
-    {
-        object lt = PC_GetLockedTarget();
-        if (lt.m_handle != 0) goto AE24;
-    }
+    if (PC_GetLockedTarget().m_handle != 0) goto AE24;
     if (PAWN_P()->PawnPlr_GetCrossing() != 0) goto AE24;
     if (IVL(0x5d4) == 0) goto ADFC;
     if (PC_IsSynchroFinished() == 0) goto ADFC;
@@ -1180,7 +1178,6 @@ B004:
 B08C:
     ;
 }
-// NONMATCHING: 99.6% stack slots of the block-scoped lock targets differ
 void RS2_PlayerController_libs::PC_CheckIdleContexts() {
     SCR2CPP_Context ctx(m_scr);
     long fight;
@@ -1230,11 +1227,8 @@ B2F8:
     fight = EMGR()->EnemyManager_IsFightingInProgress();
     if (IVL(0x30) != 1) goto B400;
     if (PC_Context_GetTransition(1) != 1) goto B3BC;
-    {
-        object lt = PC_GetLockedTarget();
-        if (lt.m_handle != 0) {
-            if (PAWN_P()->PawnPlr_IsGunDisplayed() == 0) goto B388;
-        }
+    if (PC_GetLockedTarget().m_handle != 0) {
+        if (PAWN_P()->PawnPlr_IsGunDisplayed() == 0) goto B388;
     }
 B368:
     if (fight != 0) goto B3BC;
@@ -1282,10 +1276,7 @@ B4EC:
 B514:
     if (IVL(0x30) != 2) goto B63C;
     if (PC_Context_GetTransition(1) != 1) goto B5DC;
-    {
-        object lt = PC_GetLockedTarget();
-        if (lt.m_handle != 0) goto B550;
-    }
+    if (PC_GetLockedTarget().m_handle != 0) goto B550;
     if (fight == 0) goto B57C;
 B550:
     if (PAWN_P()->PawnPlr_IsGunDisplayed() == 0) goto B59C;
@@ -1341,11 +1332,10 @@ B7DC:
     ;
 }
 extern char lbl_1_bss_E88[];
-// NONMATCHING: 99.7% register allocation of transition temporaries differs
 void RS2_PlayerController_libs::PC_CheckNormalStates() {
     char* e88 = lbl_1_bss_E88;
     SCR2CPP_Context ctx(m_scr);
-    long a30, a29, gun, t26, tr, ha, fl;
+    long a30, a29, gun, t26, ha, fl;
     a30 = 0;
     a29 = 0;
     object lt = PC_GetLockedTarget();
@@ -1356,8 +1346,7 @@ void RS2_PlayerController_libs::PC_CheckNormalStates() {
     gun = PAWN_P()->PawnPlr_GetGun();
     if (INPUTMGR()->InputManager_SlashDetected() == 0) goto L_B914;
     if (PC_GetSlashAbility() == 0) goto L_B914;
-    tr = PC_Context_GetTransition(2);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(2));
     goto L_C34C;
 L_B914:
     if (INPUTMGR()->InputManager_StabDetected() == 0) goto L_BBC8;
@@ -1377,8 +1366,7 @@ L_B9B0:
     if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)a29))->DummyTuto_GetCurrentStanceType() != 0) goto L_BA04;
     t26 = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)a29))->DummyTuto_GetCurrentStanceType();
 L_BA04:
-    tr = PC_Context_GetTransition(0x17);
-    ha = PC_GetHiddenMoveAvailable(tr, -1);
+    ha = PC_GetHiddenMoveAvailable(PC_Context_GetTransition(0x17), -1);
     if (ha != -1) goto L_BA30;
     if (t26 == -1) goto L_BB94;
 L_BA30:
@@ -1387,28 +1375,23 @@ L_BA30:
     if (a30 == 0) goto L_BAB8;
     if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)a30))->Enemy_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_BAB8;
     IVL(0x698) = (long)lt.m_handle;
-    tr = PC_Context_GetTransition(0x15);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
     goto L_C34C;
 L_BAB8:
     if (a29 == 0) goto L_BB1C;
     if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)a29))->DummyTuto_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_BB1C;
     IVL(0x698) = (long)lt.m_handle;
-    tr = PC_Context_GetTransition(0x15);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
     goto L_C34C;
 L_BB1C:
     if (IVL(0x62c) == -1) goto L_BB60;
-    tr = PC_Context_GetTransition(0x16);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x16));
     goto L_C34C;
 L_BB60:
-    tr = PC_Context_GetTransition(0x17);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x17));
     goto L_C34C;
 L_BB94:
-    tr = PC_Context_GetTransition(0x17);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x17));
     goto L_C34C;
 L_BBC8:
     if (INPUTMGR()->InputManager_ShootStartDetected() == 0) goto L_BC68;
@@ -1417,8 +1400,7 @@ L_BBC8:
     if (PC_IsAnyGunAvalaible() == 0) goto L_BC68;
     if (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetNbBullet() != 0) goto L_BC68;
     if (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurrentBulletInMagazine() != 0) goto L_BC68;
-    tr = PC_Context_GetTransition(3);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(3));
     goto L_C34C;
 L_BC68:
     if (INPUTMGR()->InputManager_ReloadDetected() == 0) goto L_BCB8;
@@ -1432,8 +1414,7 @@ L_BCB8:
     if (PC_IsAnyGunAvalaible() == 0) goto L_BD50;
     if (((RS2_WeaponVT*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_IsReloadNeeded() == 0) goto L_BD50;
 L_BD1C:
-    tr = PC_Context_GetTransition(0x12);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x12));
     goto L_C34C;
 L_BD50:
     if (INPUTMGR()->InputManager_ReloadDetected() == 0) goto L_BE08;
@@ -1452,31 +1433,26 @@ L_BE08:
     if (IVL(0x3e0) == 0) goto L_BFD0;
     if (IVL(0x3e4) == 0) goto L_BFD0;
     if (PC_IsAnyGunAvalaible() == 0) goto L_BFD0;
-    tr = PC_Context_GetTransition(3);
-    ha = PC_GetHiddenMoveAvailable(tr, -1);
+    ha = PC_GetHiddenMoveAvailable(PC_Context_GetTransition(3), -1);
     if (ha == -1) goto L_BF90;
     IVL(0x62c) = ha;
     IVL(0x630) = PC_GetHiddenMoveOffset(IVL(0x62c), 3);
     if (a30 == 0) goto L_BEF8;
     if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)a30))->Enemy_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_BEF8;
     IVL(0x698) = (long)lt.m_handle;
-    tr = PC_Context_GetTransition(0x15);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
     goto L_C34C;
 L_BEF8:
     if (a29 == 0) goto L_BF5C;
     if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)a29))->DummyTuto_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_BF5C;
     IVL(0x698) = (long)lt.m_handle;
-    tr = PC_Context_GetTransition(0x15);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
     goto L_C34C;
 L_BF5C:
-    tr = PC_Context_GetTransition(0x16);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x16));
     goto L_C34C;
 L_BF90:
-    tr = PC_Context_GetTransition(3);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(3));
     IVF(0x6d0) = TIME_RealGet_C();
     goto L_C34C;
 L_BFD0:
@@ -1491,12 +1467,10 @@ L_BFD0:
     if (IVL(0x3fc) == 0) goto L_C0FC;
     if (IVL(0x6c8) != 0) goto L_C0FC;
     if (!(TIME_RealGet_C() - IVF(0x6d0) > 1.0f)) goto L_C0FC;
-    tr = PC_Context_GetTransition(0x25);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x25));
     goto L_C12C;
 L_C0FC:
-    tr = PC_Context_GetTransition(0x11);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x11));
 L_C12C:
     IVF(0x6cc) = -1.0f;
     goto L_C34C;
@@ -1511,15 +1485,13 @@ L_C170:
     if (((RS2_WeaponVT*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_IsReloadNeeded() == 0) goto L_C224;
     if (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetNbBullet() == 0) goto L_C224;
     if (PAWN_P()->PawnPlr_IsGunDisplayed() == 0) goto L_C224;
-    tr = PC_Context_GetTransition(0x12);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x12));
 L_C224:
     if ((unsigned long)gun != (unsigned long)PAWN_P()->PawnPlr_GetMagnumModifier()) goto L_C2B8;
     if (IVL(0x3fc) == 0) goto L_C2B8;
     if (IVL(0x6c8) == 0) goto L_C2B8;
     if (PAWN_P()->PawnPlr_IsSpecialPowerActivated(4) == 0) goto L_C2B8;
-    tr = PC_Context_GetTransition(0x24);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x24));
     IVL(0x6c8) = 0;
 L_C2B8:
     if (IVL(0x3fc) != 0) goto L_C2D0;
@@ -1531,14 +1503,13 @@ L_C2D0:
 L_C2F4:
     if (INPUTMGR()->InputManager_ExitLockDetected() == 0) goto L_C34C;
     if (IVL(0x58) != 0) goto L_C34C;
-    tr = PC_Context_GetTransition(0x1c);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x1c));
 L_C34C:
     if (!(IVF(0x6cc) >= 0.0f)) goto L_C3C0;
     {
         float rdt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
         IVF(0x6cc) = IVF(0x6cc) + rdt;
-        if (IVF(0x6cc) > 0.0f) {
+        if (IVF(0x6cc) > 0.75f) {
             IVL(0x6d4) = 0;
             IVF(0x6cc) = -1.0f;
         }
@@ -1561,12 +1532,10 @@ L_C494:
     goto L_C538;
 L_C4B8:
     if (PAWN_P()->PawnPlr_IsFallingFromAirDash() != 0) goto L_C538;
-    tr = PC_Context_GetTransition(0x1a);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x1a));
     goto L_C538;
 L_C508:
-    tr = PC_Context_GetTransition(0x1a);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x1a));
 L_C538:
     if (PC_GetSlashAbility() == 0) goto L_CC54;
     if (INPUTMGR()->InputManager_SpecialMoveDetected() == 0) goto L_CC54;
@@ -1610,8 +1579,7 @@ L_C724:
     if (IVL(0xcc) != 8) goto L_C758;
     t26 = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)a29))->DummyTuto_GetCurrentStanceType();
 L_C758:
-    tr = PC_Context_GetTransition(6);
-    ha = PC_GetHiddenMoveAvailable(tr, IVL(0xcc));
+    ha = PC_GetHiddenMoveAvailable(PC_Context_GetTransition(6), IVL(0xcc));
     if (ha != -1) goto L_C788;
     if (t26 == -1) goto L_CC20;
 L_C788:
@@ -1634,21 +1602,14 @@ L_C810:
             if (rr == 0) goto L_CAD0;
             if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)rr))->Enemy_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_CAD0;
             IVL(0x698) = (long)ttp.m_handle;
-            tr = PC_Context_GetTransition(0x15);
-            ACT_NATIVE()->Action_NotifyNewAction(tr);
+            ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
         }
         IVL(0x630) = 0;
         {
-            vector pme, ptg, sight;
+            vector sight, nn;
             OBJ_SightGet_C((OBJ*)*(void**)(e88 + 0xc), (MTH_tt_Vector3*)&sight);
-            OBJ_PosGet_C((OBJ*)*(void**)(e88 + 0xc), (MTH_tt_Vector3*)&pme);
-            OBJ_PosGet_C((OBJ*)IVL(0x698), (MTH_tt_Vector3*)&ptg);
-            vector dd = ptg - pme;
-            vector nn;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&dd, (MTH_tt_Vector3*)&nn);
-            vector up(0.0f, 0.0f, 1.0f);
-            float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&nn, (MTH_tt_Vector3*)&up);
-            if (ang < 0.0f) {
+            PC_NormInto(PC_PosOf((OBJ*)IVL(0x698)) - PC_PosOf((OBJ*)*(void**)(e88 + 0xc)), nn);
+            if (PC_VecAngle(sight, nn, vector(0.0f, 0.0f, 1.0f)) < 0.0f) {
                 IVL(0x630) = 1;
             }
         }
@@ -1669,21 +1630,14 @@ L_C9A4:
             if (rr2 == 0) goto L_CAD0;
             if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)rr2))->DummyTuto_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_CAD0;
             IVL(0x698) = (long)ttp.m_handle;
-            tr = PC_Context_GetTransition(0x15);
-            ACT_NATIVE()->Action_NotifyNewAction(tr);
+            ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
         }
         IVL(0x630) = 0;
         {
-            vector pme2, ptg2, sight2;
+            vector sight2, nn2;
             OBJ_SightGet_C((OBJ*)*(void**)(e88 + 0xc), (MTH_tt_Vector3*)&sight2);
-            OBJ_PosGet_C((OBJ*)*(void**)(e88 + 0xc), (MTH_tt_Vector3*)&pme2);
-            OBJ_PosGet_C((OBJ*)IVL(0x698), (MTH_tt_Vector3*)&ptg2);
-            vector dd2 = ptg2 - pme2;
-            vector nn2;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&dd2, (MTH_tt_Vector3*)&nn2);
-            vector up2(0.0f, 0.0f, 1.0f);
-            float ang2 = MTH_VecAngle_C((MTH_tt_Vector3*)&sight2, (MTH_tt_Vector3*)&nn2, (MTH_tt_Vector3*)&up2);
-            if (ang2 < 0.0f) {
+            PC_NormInto(PC_PosOf((OBJ*)IVL(0x698)) - PC_PosOf((OBJ*)*(void**)(e88 + 0xc)), nn2);
+            if (PC_VecAngle(sight2, nn2, vector(0.0f, 0.0f, 1.0f)) < 0.0f) {
                 IVL(0x630) = 1;
             }
         }
@@ -1694,29 +1648,24 @@ L_CAD0:
     if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)a30))->Enemy_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_CB3C;
     if (fl == 0) goto L_CB3C;
     IVL(0x698) = (long)lt.m_handle;
-    tr = PC_Context_GetTransition(0x15);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
     goto L_CD08;
 L_CB3C:
     if (a29 == 0) goto L_CBA8;
     if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)a29))->DummyTuto_IsFinishKillAvailable(IVL(0x62c)) == 0) goto L_CBA8;
     if (fl == 0) goto L_CBA8;
     IVL(0x698) = (long)lt.m_handle;
-    tr = PC_Context_GetTransition(0x15);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x15));
     goto L_CD08;
 L_CBA8:
     if (IVL(0x62c) == -1) goto L_CBEC;
-    tr = PC_Context_GetTransition(0x16);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x16));
     goto L_CD08;
 L_CBEC:
-    tr = PC_Context_GetTransition(6);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(6));
     goto L_CD08;
 L_CC20:
-    tr = PC_Context_GetTransition(6);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(6));
     goto L_CD08;
 L_CC54:
     if (PC_GetSlashAbility() == 0) goto L_CD08;
@@ -1724,19 +1673,16 @@ L_CC54:
     if (PAWN_P()->PawnPlr_IsSpecialPowerActivated(3) == 0) goto L_CD08;
     if (IVL(0x424) != 0) goto L_CD08;
     if (!(TIME_Get_C() - IVF(0x6d8) > 1.2f)) goto L_CD08;
-    tr = PC_Context_GetTransition(0x13);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x13));
     IVF(0x6d8) = TIME_Get_C();
 L_CD08:
     if (IVL(0x27c) == 0) goto L_CD50;
     IVL(0x27c) = 0;
-    tr = PC_Context_GetTransition(0x14);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x14));
 L_CD50:
     if (IVL(0x698) == 0) goto L_CDA0;
     if (PC_IsPointerValid() == 0) goto L_CDA0;
-    tr = PC_Context_GetTransition(0x18);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x18));
 L_CDA0:
     if (PAWN_P()->PawnPlr_GetFallClimbing() != 0) goto L_CDD8;
     if (PAWN_P()->PawnPlr_GetCrossing() == 0) goto L_CF20;
@@ -1762,16 +1708,14 @@ L_CEC0:
     PAWN_P()->PawnPlr_SetQTEFailed(1);
 L_CF20:
     if (INPUTMGR()->InputManager_ExitIngredientDetected() == 0) goto L_CF68;
-    tr = PC_Context_GetTransition(0x21);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x21));
 L_CF68:
     if (IVL(0x3e4) == 0) goto L_D23C;
     if (INPUTMGR()->InputManager_MagnumSelectDetected() == 0) goto L_D024;
     if (PAWN_P()->PawnPlr_IsGunActivated(0) == 0) goto L_D024;
     if (PAWN_P()->PawnPlr_CanSwitchToWeapon(0) == 0) goto L_D00C;
     IVL(0x42c) = 0;
-    tr = PC_Context_GetTransition(0x26);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x26));
     goto L_D23C;
 L_D00C:
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e84)))->Hud_OpenWeaponPanel();
@@ -1782,8 +1726,7 @@ L_D024:
     if (PAWN_P()->PawnPlr_IsGunActivated(1) == 0) goto L_D0E0;
     if (PAWN_P()->PawnPlr_CanSwitchToWeapon(1) == 0) goto L_D0C8;
     IVL(0x42c) = 1;
-    tr = PC_Context_GetTransition(0x26);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x26));
     goto L_D23C;
 L_D0C8:
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e84)))->Hud_OpenWeaponPanel();
@@ -1793,8 +1736,7 @@ L_D0E0:
     if (PAWN_P()->PawnPlr_IsGunActivated(2) == 0) goto L_D190;
     if (PAWN_P()->PawnPlr_CanSwitchToWeapon(2) == 0) goto L_D178;
     IVL(0x42c) = 2;
-    tr = PC_Context_GetTransition(0x26);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x26));
     goto L_D23C;
 L_D178:
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e84)))->Hud_OpenWeaponPanel();
@@ -1804,8 +1746,7 @@ L_D190:
     if (PAWN_P()->PawnPlr_IsGunActivated(3) == 0) goto L_D23C;
     if (PAWN_P()->PawnPlr_CanSwitchToWeapon(3) == 0) goto L_D228;
     IVL(0x42c) = 3;
-    tr = PC_Context_GetTransition(0x26);
-    ACT_NATIVE()->Action_NotifyNewAction(tr);
+    ACT_NATIVE()->Action_NotifyNewAction(PC_Context_GetTransition(0x26));
     goto L_D23C;
 L_D228:
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e84)))->Hud_OpenWeaponPanel();

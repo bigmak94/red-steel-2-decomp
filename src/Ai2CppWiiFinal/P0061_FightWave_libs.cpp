@@ -548,8 +548,8 @@ long FightWave_libs::FightWave_IsSpawnPosReady(vector v) {
     return 1;
 }
 
-// NONMATCHING: 88.7% temp layout of the EnemyManager_SpawnEnemy argument copies
-object FightWave_libs::FightWave_SpawnEnemy(long g, object o, vector a, vector b) {
+// NONMATCHING: 96.8% temp layout of the EnemyManager_SpawnEnemy argument copies
+object FightWave_libs::FightWave_SpawnEnemy(long g, const object o, const vector a, const vector b) {
     SCR2CPP_Context ctx(m_scr);
     object ret;
     long ok = 0;
@@ -619,8 +619,7 @@ void FightWave_libs::FightWave_CheckEnemyNumbers(long g, long& a, long& b, long&
     }
 }
 
-// NONMATCHING: 98.5% by-value pos/sight/sp argument copies: original loads all 7 words before storing (known open problem)
-long FightWave_libs::FightWave_SpawnOneEnemyOnSP(long g, object sp, long& p6, long& p7) {
+long FightWave_libs::FightWave_SpawnOneEnemyOnSP(long g, const object sp, long& p6, long& p7) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
     vector sight;

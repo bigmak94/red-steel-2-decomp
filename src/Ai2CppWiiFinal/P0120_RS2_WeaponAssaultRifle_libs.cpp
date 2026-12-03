@@ -247,14 +247,13 @@ void RS2_WeaponAssaultRifle_libs::Weapon_Play_Sound(long snd) {
     }
 }
 
-// NONMATCHING: 83% argument copies to the call's temporaries are scheduled differently (loads batched in the original)
-void RS2_WeaponAssaultRifle_libs::Weapon_PlayImpactSFX(long a, vector v1, vector v2, long c, object o) {
+void RS2_WeaponAssaultRifle_libs::Weapon_PlayImpactSFX(long a, const vector v1, const vector v2, long c, const object o) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(
         *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Wpn_LaunchImpact(*(long*)((char*)m_vars + 0x34), a, v1, v2, c, o);
 }
 
-// NONMATCHING: 91% stack frame is 0x20 larger than the original (local slot layout differs) and the copies of the -hz argument are interleaved differently
+// NONMATCHING: 91.7% stack frame is 0x20 larger than the original (local slot layout differs) and the copies of the -hz argument are interleaved differently
 void RS2_WeaponAssaultRifle_libs::WeaponShoot(object o, vector origin, vector dir, long flag) {
     SCR2CPP_Context ctx(m_scr);
     vector v160;

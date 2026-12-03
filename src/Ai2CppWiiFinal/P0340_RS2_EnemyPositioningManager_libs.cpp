@@ -273,8 +273,8 @@ long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long
     return -1;
 }
 
-// NONMATCHING: 94.5% handle load scheduled before PopContext argument in original
-long RS2_EnemyPositioningManager_libs::EPM_LockSlot(long i, object o) {
+// NONMATCHING: 97.2% handle load scheduled before PopContext argument in original
+long RS2_EnemyPositioningManager_libs::EPM_LockSlot(long i, const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (i >= 0) {
         if (o.m_handle != 0) {

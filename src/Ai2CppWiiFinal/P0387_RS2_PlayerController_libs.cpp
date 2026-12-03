@@ -489,8 +489,7 @@ class RS2_Actionnable_libs { public: void Actionnable_GetTooltipTarget(object&, 
 class RS2_InputManager_libs { public: long InputManager_DefenseDetected(); };
 
 
-// NONMATCHING: 97.3% original reloads o.handle from memory for the IV(0x458) store; ours reuses the compare register
-void RS2_PlayerController_libs::PC_NotifyNearIngredient(object o) {
+void RS2_PlayerController_libs::PC_NotifyNearIngredient(const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (PC_IVU(0x458) == (unsigned long)o.m_handle) return;
     PC_IV(0x458) = (long)*(void* volatile*)&o.m_handle;
@@ -521,7 +520,7 @@ void RS2_PlayerController_libs::PC_ExitIngredientRequested(long v) {
     if (v != 0) PC_IV(0x610) = 1;
 }
 
-void RS2_PlayerController_libs::PC_NotifyNearCrossDoor(object o, long flag) {
+void RS2_PlayerController_libs::PC_NotifyNearCrossDoor(const object o, long flag) {
     SCR2CPP_Context ctx(m_scr);
     if (PC_IV(0x450) != 0) return;
     {
@@ -588,8 +587,8 @@ void RS2_PlayerController_libs::PC_NotifyNotNearActionnable(object o) {
     }
 }
 
-// NONMATCHING: 94.4% float constant and m_vars register allocation differ
-void RS2_PlayerController_libs::PC_NotifyNearDoorDevice(object o) {
+// NONMATCHING: 99.7% float constant and m_vars register allocation differ
+void RS2_PlayerController_libs::PC_NotifyNearDoorDevice(const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (((PCDoorVars*)m_vars)->flag != 0) return;
     ((PCDoorVars*)m_vars)->flag = 1;

@@ -843,7 +843,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateColliderCheck() {
 }
 
 // fear-from-border helpers: each block is one axis, body1 = max side, body2 = min side
-// NONMATCHING: 85% per-axis temporaries are scoped per block, the original reuses slots (frame 0x220 vs 0x1d0)
+// NONMATCHING: 85.6% per-axis temporaries are scoped per block, the original reuses slots (frame 0x220 vs 0x1d0)
 vector GEEA_Mover_libs::GEEA_Mover_Function_GetFearFromBorder(float p1, float p2) {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
@@ -983,7 +983,7 @@ float GEEA_Mover_libs::GEEA_Mover_Function_PosToLimit(float p, float lo, float h
 }
 
 // NONMATCHING: 91% same logic, but our per-branch temporaries take more stack (frame 0x230 vs 0x1f0)
-vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDist(vector a, float fl, vector b, long flag) {
+vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDist(vector a, float fl, const vector b, long flag) {
     SCR2CPP_Context ctx(m_scr);
     vector t;
     if (*(long*)((char*)m_initVars + 0x5e0) != 0) {
@@ -1091,14 +1091,12 @@ vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDist(vector a, float fl, ve
     return t;
 }
 
-// NONMATCHING: 59% callee-saved register set differs (vector copies of the args are scheduled differently)
-vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDistAbs(vector a, vector b, long flag) {
+vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDistAbs(const vector a, const vector b, long flag) {
     SCR2CPP_Context ctx(m_scr);
     return GEEA_Mover_Function_GetBorderDist(a, -1.0f, b, flag);
 }
 
-// NONMATCHING: 89% register/stack-slot order of the vector argument copies
-vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDistCoeff(vector a, float f, long flag) {
+vector GEEA_Mover_libs::GEEA_Mover_Function_GetBorderDistCoeff(const vector a, float f, long flag) {
     SCR2CPP_Context ctx(m_scr);
     return GEEA_Mover_Function_GetBorderDist(a, f, vector(0.0f, 0.0f, 0.0f), flag);
 }
@@ -1125,7 +1123,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFearOfPlayerWhenExplode() {
     }
 }
 
-// NONMATCHING: 92% stack slot layout of the vector temporaries (frame 0xa0 vs 0x90)
+// NONMATCHING: 92.5% stack slot layout of the vector temporaries (frame 0xa0 vs 0x90)
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateZDECheck() {
     SCR2CPP_Context ctx(m_scr);
     vector crp = GEEA_Mover_Functions_GetCurrentRealPosition();

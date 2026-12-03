@@ -225,7 +225,7 @@ long RS2_WiideoMgr_libs::WiideoMgr_GetRunningVideoState() {
 }
 
 // NONMATCHING: 99.4% register choice for the 0 store vs the o1 handle load
-long RS2_WiideoMgr_libs::WiideoMgr_ProcessWiideo(long a, long b, long c, long d, long e, long f, object o1, object o2) {
+long RS2_WiideoMgr_libs::WiideoMgr_ProcessWiideo(long a, long b, long c, long d, long e, long f, const object o1, const object o2) {
     SCR2CPP_Context ctx(m_scr);
     void* h1 = o1.m_handle;
     IVARS->f18 = d;
@@ -337,6 +337,7 @@ void RS2_WiideoMgr_libs::Init(SCR* scr) {
 // NONMATCHING: 99.6% last two stores pick a different base register/relocation; pragma keeps base computed first
 #pragma push
 #pragma opt_propagation off
+// NONMATCHING: 99.6%
 void RS2_WiideoMgr_libs::WiideoMgr_Functions_StaticInit() {
     void** p = &lbl_1_bss_508;
     p[2] = LOA_pt_KeySearchRealAddress(0x4d315092, 0);

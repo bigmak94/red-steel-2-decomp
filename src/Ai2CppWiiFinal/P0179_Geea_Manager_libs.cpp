@@ -123,8 +123,8 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySoundPriority(long 
         Geea_Manager_Functions_Sound_SafePlaySound(id, o, n);
     }
 }
-// NONMATCHING: 97.6% register allocation of loop variables (j/o swapped) and the lbl blob-first-string addi/mr
-long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(long id, object o, float prio, long n, sSound* arr, long count) {
+// NONMATCHING: 98.8% register allocation of loop variables (j/o swapped) and the lbl blob-first-string addi/mr
+long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(long id, const object o, float prio, long n, sSound* arr, long count) {
     SCR2CPP_Context ctx(m_scr);
     for (long j = 0; j < count; j++) {
         sSound* p = arr + j;

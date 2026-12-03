@@ -727,8 +727,7 @@ long GEEA_Mover_libs::Geea_SfxManager_Fx_Wpn_GetImpType(long t) {
 }
 
 // Geea_SfxManager_Fx_Wpn_LaunchImpact__15GEEA_Mover_libsFll6vector6vectorlf
-// NONMATCHING: 82.7% vector-argument copy loads/stores are interleaved, original loads all words first
-void GEEA_Mover_libs::Geea_SfxManager_Fx_Wpn_LaunchImpact(long a, long b, vector v1, vector v2, long c, float f) {
+void GEEA_Mover_libs::Geea_SfxManager_Fx_Wpn_LaunchImpact(long a, long b, const vector v1, const vector v2, long c, float f) {
     SCR2CPP_Context ctx(m_scr);
     Geea_SfxManager_Fx_Wpn_GetImpType(b);
     Geea_SfxManager_Fx_Wpn_GetImpScale(a);
@@ -737,8 +736,7 @@ void GEEA_Mover_libs::Geea_SfxManager_Fx_Wpn_LaunchImpact(long a, long b, vector
 }
 
 // GEEA_Mover_PlayImpactSFX__15GEEA_Mover_libsFl6vector6vector
-// NONMATCHING: 85.5% same vector-argument copy scheduling as LaunchImpact
-void GEEA_Mover_libs::GEEA_Mover_PlayImpactSFX(long a, vector v1, vector v2) {
+void GEEA_Mover_libs::GEEA_Mover_PlayImpactSFX(long a, const vector v1, const vector v2) {
     SCR2CPP_Context ctx(m_scr);
     Geea_SfxManager_Fx_Wpn_LaunchImpact(*(long*)((char*)m_initVars + 0x7e8), a, v1, v2, 1,
                                         *(float*)((char*)m_initVars + 0x7c4));
@@ -771,20 +769,17 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_Boids_IsInFov(object o, MDF* mdf) {
 
 inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
-inline vector NormedOf(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector NormedOf(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline float AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline float DotOf(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 
 // Geea_Enemy_SuggestPlayerToParry__15GEEA_Mover_libsFv
-// NONMATCHING: 99.6% stack slots of ap/mp/d/n locals swapped
 void GEEA_Mover_libs::Geea_Enemy_SuggestPlayerToParry() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_GetLockedTarget();
     vector sight = SightOf(SCR_MainActorGet_C(0));
-    vector ap = PosOf(SCR_MainActorGet_C(0));
-    vector mp = PosOf(m_obj);
-    vector d = mp - ap;
-    vector n = NormedOf(d);
-    vector z(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&n, (MTH_tt_Vector3*)&z);
+    vector n = NormedOf(PosOf(m_obj) - PosOf(SCR_MainActorGet_C(0)));
+    float ang = AngleOf(sight, n, vector(0.0f, 0.0f, 1.0f));
     long mode;
     if (ang < 0.0f) mode = 1;
     else mode = 2;
@@ -793,7 +788,6 @@ void GEEA_Mover_libs::Geea_Enemy_SuggestPlayerToParry() {
 }
 
 // Geea_Enemy_SuggestPlayerToParryUpdate__15GEEA_Mover_libsFv
-// NONMATCHING: 99.8% stack slots of front/ptm locals; call order vs slot order conflict
 void GEEA_Mover_libs::Geea_Enemy_SuggestPlayerToParryUpdate() {
     SCR2CPP_Context ctx(m_scr);
     long st = *(long*)((char*)m_initVars + 0xa08);
@@ -804,14 +798,9 @@ void GEEA_Mover_libs::Geea_Enemy_SuggestPlayerToParryUpdate() {
     if (st != 3) goto L978;
 LA:
     if (((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_GetWarningBack() != 0) goto L978;
-    {
-        vector front = GEEA_Mover_GetFrontVectorFromPlayer();
-        vector ptm = GEEA_Mover_Functions_PlayerToMe();
-        float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&ptm, (MTH_tt_Vector3*)&front);
-        if (dot < 0.0f) {
-            Geea_Enemy_SuggestPlayerToParry();
-            goto END;
-        }
+    if (DotOf(GEEA_Mover_Functions_PlayerToMe(), GEEA_Mover_GetFrontVectorFromPlayer()) < 0.0f) {
+        Geea_Enemy_SuggestPlayerToParry();
+        goto END;
     }
 L978:
     if (*(long*)((char*)m_initVars + 0xbb4) == 0) goto END;
@@ -844,28 +833,136 @@ vector GEEA_Mover_libs::GEEA_Mover_Functions_Boids_GetForceWithAttractor(vector 
     return GEEA_Mover_Functions_Boids_GetForce() + v;
 }
 
+#define IVF(off) (*(float*)((char*)m_initVars + (off)))
+#define IVL(off) (*(long*)((char*)m_initVars + (off)))
+
+long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long n, long m);
+void DBG_RasterStart_C(SCR* scr, char* s);
+void DBG_RasterStop_C(SCR* scr, char* s);
+float MTH_VecSqrNorm_C(MTH_tt_Vector3* a);
+long SCR_IsModel_C(SCR* scr, unsigned long k);
+struct Geea_Spawner_libs {
+    long Geea_Spawner_GetNbSpawnedElement();
+    object Geea_Spawner_GetSpawnedElement(long);
+};
+// Dummy native interface: virtual slot N sits at byte offset (N+2)*4 (vtable slot numbering).
+struct NatVT : public virtual SCR2CPP_Root {
+    virtual void f0();
+    virtual void f1(S_DamageContext& ctx);
+    virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual long f6();
+    virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11();
+    virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15();
+    virtual void f16(long a);
+};
+
+inline const vector& Boids_Id2(const vector& v, const vector*) { return v; }
+
+// GEEA_Mover_Functions_Boids_GetForce__15GEEA_Mover_libsFv
+vector GEEA_Mover_libs::GEEA_Mover_Functions_Boids_GetForce() {
+    SCR2CPP_Context ctx(m_scr);
+    SCR* sp = OBJ_MDFGet_C((OBJ*)IVL(0x5e0), 0, 0);
+    long nb = ((Geea_Spawner_libs*)SCR_go_GetNativeObject(sp))->Geea_Spawner_GetNbSpawnedElement();
+    float f29;
+    float f28 = IVF(0xd2c);
+    float f27 = IVF(0xd30);
+    vector pos = GEEA_Mover_Functions_GetCurrentPosition();
+    if (IVL(0xd50) != 0) pos.z = 0.0f;
+    vector v_f8(0.0f, 0.0f, 0.0f);
+    vector v_ec(0.0f, 0.0f, 0.0f);
+    vector v_e0(0.0f, 0.0f, 0.0f);
+    vector v_d4(0.0f, 0.0f, 0.0f);
+    vector tp;
+    vector vd;
+    long i;
+    long count = 0;
+    vector v_b0(0.0f, 0.0f, 0.0f);
+    SCR* ovSrc;
+    if (IVL(0x22c) >= 0) {
+        ovSrc = OBJ_MDFGet_C((OBJ*)m_obj, 0x13, IVL(0x60c));
+    } else {
+        ovSrc = 0;
+    }
+    OBJ* ov[8];
+    ov[0] = 0; ov[1] = 0; ov[2] = 0; ov[3] = 0; ov[4] = 0; ov[5] = 0; ov[6] = 0; ov[7] = 0;
+    if (ovSrc != 0) {
+        nb = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)ovSrc, ov, 8, 2);
+    }
+    DBG_RasterStart_C(m_scr, "Drone N^2 part");
+    for (i = 0; i < nb; i++) {
+        OBJ* o;
+        if (ovSrc != 0) {
+            o = ov[i];
+        } else {
+            object e = ((Geea_Spawner_libs*)SCR_go_GetNativeObject(sp))->Geea_Spawner_GetSpawnedElement(i);
+            o = (OBJ*)e.m_handle;
+        }
+        if ((unsigned long)o == (unsigned long)SCR_ObjMe_C()) continue;
+        SCR* s = OBJ_MDFGet_C(o, 0, 0);
+        if (s == 0) continue;
+        if (!SCR_IsModel_C(s, lbl_1_bss_DB8)) continue;
+        if (((GEEA_Mover_libs*)SCR_go_GetNativeObject(s))->GEEA_Mover_GonnaToExplode()) {
+            tp = PosOf(o);
+            if (IVL(0xd50) != 0) tp.z = 0.0f;
+            vd = pos - tp;
+            float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&vd);
+            if (sq < 0.1f) sq = 0.1f;
+            if (sq > IVF(0xd5c)) continue;
+            vd /= sq;
+            vd *= IVF(0xd54);
+            v_e0 += vd;
+        } else {
+            if (((NatVT*)SCR_go_GetNativeObject(s))->f6() == 0) continue;
+            long leader = GEEA_Mover_Functions_IsTheSquadronLeader(ObjFromHandle((long)o));
+            if (leader == 0 && ovSrc == 0) {
+                if (GEEA_Mover_Functions_Boids_IsInFov(ObjFromHandle((long)o), (MDF*)s) == 0) continue;
+            }
+            tp = PosOf(o);
+            if (IVL(0xd50) != 0) tp.z = 0.0f;
+            vd = pos - tp;
+            f29 = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&vd);
+            if (f29 < 0.1f) f29 = 0.1f;
+            vd /= f29;
+            count++;
+            v_ec += tp;
+            if (f29 > IVF(0xd58)) {
+                vd = vector(0.0f, 0.0f, 0.0f);
+            }
+            v_e0 += vd;
+        }
+    }
+    DBG_RasterStop_C(m_scr, "Drone N^2 part");
+    if (count > 0) {
+        float fc = (float)count;
+        v_ec /= fc;
+        v_ec = v_ec - pos;
+    }
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v_ec) == 0) {
+        float len = MTH_VecNorm_C((MTH_tt_Vector3*)&v_ec);
+        const vector* np;
+        v_ec = GEEA_Mover_Functions_ClampVectorSize(Boids_Id2(vector(np->x * f28, np->y * f28, np->z * f28), (np = &NormedOf(v_ec))), len);
+    }
+    v_e0 *= f27;
+    return f28 * v_ec + f27 * v_e0 + v_b0;
+}
+
 void DBG_TraceString_C(SCR* scr, long a, char* s);
 void DBG_TraceFloat_C(SCR* scr, long a, float v);
 void DBG_TraceEOL_C(SCR* scr, long a);
 float ZDE_SizeGet_C(ZDE* z);
 
-#define IVF(off) (*(float*)((char*)m_initVars + (off)))
-#define IVL(off) (*(long*)((char*)m_initVars + (off)))
-
 // GEEA_Mover_SetDamageExplosionPower__15GEEA_Mover_libsFP3MDFfl
-// NONMATCHING: 97.4% compiler drops the x*0.0f term of the explosion-power branch
 void GEEA_Mover_libs::GEEA_Mover_SetDamageExplosionPower(MDF* mdf, float power, long flag) {
     SCR2CPP_Context ctx(m_scr);
     float size = ZDE_SizeGet_C((ZDE*)mdf);
     if (flag != 0) size = IVF(0x600);
-    if (power < 0.1f * size) {
+    if (power < 0.4f * size) {
         IVL(0x3c) = 5;
     } else if (power < 0.8f * size) {
         IVL(0x3c) = 4;
-        if (IVL(0x62c) == 0) IVF(0x5c) = IVF(0x5c) * 0.5f;
+        if (IVL(0x62c) == 0) IVF(0x5c) /= 2.0f;
     } else {
         IVL(0x3c) = 2;
-        if (IVL(0x62c) == 0) IVF(0x5c) = IVF(0x5c) * 0.25f;
+        if (IVL(0x62c) == 0) IVF(0x5c) /= 4.0f;
     }
     if (IVL(0x62c) != 0) {
         if (power < size) {
@@ -874,7 +971,7 @@ void GEEA_Mover_libs::GEEA_Mover_SetDamageExplosionPower(MDF* mdf, float power, 
             DBG_TraceEOL_C(m_scr, 0);
             IVF(0x5c) = IVF(0x5c) * (1.0f - power / size);
         } else {
-            IVF(0x5c) = 0.0f * IVF(0x5c);
+            IVF(0x5c) *= 0.0f;
         }
     }
 }
@@ -1181,7 +1278,6 @@ inline vector MF_Cross(vector& a, vector& b) { vector r; MTH_VecCrossProduct_C(&
 #define MF_IVV(off) (*(vector*)((char*)m_initVars + (off)))
 
 // GEEA_Mover_MoveFire__15GEEA_Mover_libsF6vector
-// NONMATCHING: 98.4% the Debug_Assert object argument (m_obj) is copied before the VecNullEpsilon call; target copies it after
 void GEEA_Mover_libs::GEEA_Mover_MoveFire(vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (IVF(0x8d4) >= 0.0f || IVF(0x8d0) >= 0.0f) {
@@ -1194,7 +1290,8 @@ void GEEA_Mover_libs::GEEA_Mover_MoveFire(vector v) {
         MF_IVV(0x864) = GEEA_Mover_Functions_PlayerToMe();
         IVF(0x86c) = 0.0f;
         MF_IVV(0x870) = vector(0.0f, 0.0f, 1.0f);
-        Debug_Assert(m_scr, *(object*)&m_obj, MTH_VecNullEpsilon_C(&MF_IVV(0x864)) == 0, "Player is over drone, please use SnapDistance");
+        long isNull = MTH_VecNullEpsilon_C(&MF_IVV(0x864));
+        Debug_Assert(m_scr, *(object*)&m_obj, !isNull, "Player is over drone, please use SnapDistance");
         if (MTH_VecNullEpsilon_C(&MF_IVV(0x864))) {
             MF_IVV(0x864) = GEEA_Mover_Functions_GetVectorRotation(GEEA_Mover_Functions_GetPlayerRotation());
             IVF(0x86c) = 0.0f;
@@ -1262,11 +1359,10 @@ void MTH_M44SightGet_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v);
 inline vector CurPosOf(GEEA_Mover_libs* self) { return self->GEEA_Mover_Functions_GetCurrentPosition(); }
 
 // GEEA_Mover_Functions_MovementToRotateThenMove__15GEEA_Mover_libsFv
-// NONMATCHING: 97.6% this/initVars register assignment and local stack slots
 void GEEA_Mover_libs::GEEA_Mover_Functions_MovementToRotateThenMove() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0xc44) != 0) return;
-    vector d = CurPosOf(this) - *(vector*)((char*)m_initVars + 0xa18);
+    vector d = GEEA_Mover_Functions_GetCurrentPosition() - *(vector*)((char*)m_initVars + 0xa18);
     float norm = MTH_VecNorm_C((MTH_tt_Vector3*)&d);
     if (norm > *(float*)((char*)m_initVars + 0x1d0)) {
         vector v0 = d / norm;
@@ -1295,38 +1391,28 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_MovementToRotateThenMove() {
         } else {
             d = vector(0.0f, 0.0f, 1.0f) * d.z;
         }
-        vector np = *(vector*)((char*)m_initVars + 0xa18) + d;
-        GEEA_Mover_Functions_SetCurrentPosition(np);
+        GEEA_Mover_Functions_SetCurrentPosition(*(vector*)((char*)m_initVars + 0xa18) + d);
     }
 }
 
 float TIME_Get_C();
 float TIME_GetDT_C();
-long SCR_IsModel_C(SCR* scr, unsigned long k);
 long RAY_GMat_Geti_C(long a);
 void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 static unsigned long lbl_1_bss_DB0;
 struct RS2_Pawn_libs {
     void Pawn_SetImpactAreaColmap(object);
 };
-// Dummy native interface: virtual slot N sits at byte offset (N+2)*4 (vtable slot numbering).
-struct NatVT : public virtual SCR2CPP_Root {
-    virtual void f0();
-    virtual void f1(S_DamageContext& ctx);
-    virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual long f6();
-    virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11();
-    virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15();
-    virtual void f16(long a);
-};
+
+inline vector GlobalToLocalOf(OBJ* o, vector& a) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 
 // GEEA_Mover_DispatchDamage__15GEEA_Mover_libsFv
-// NONMATCHING: 97.1% float-compare branch form (cror/bne) and stack slot of loc
 void GEEA_Mover_libs::GEEA_Mover_DispatchDamage() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0xb50) != 0) {
         float dt = TIME_GetDT_C();
         IVF(0xb48) = IVF(0xb48) - dt;
-        if (IVF(0xb48) > 0.0f) {
+        if (IVF(0xb48) <= 0.0f) {
             if (IVL(0xb08) != 0) {
                 Actor_DamageContextOut_Reset();
                 IVF(0x60) = TIME_Get_C();
@@ -1344,16 +1430,12 @@ void GEEA_Mover_libs::GEEA_Mover_DispatchDamage() {
                     IVF(0x5c) = IVF(0xb18);
                     *(vector*)((char*)m_initVars + 0x64) = *(vector*)((char*)m_initVars + 0xb20);
                     *(vector*)((char*)m_initVars + 0x70) = *(vector*)((char*)m_initVars + 0xb2c);
-                    vector loc;
-                    MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x70), (MTH_tt_Vector3*)&loc);
-                    IVL(0x38) = GEEA_Mover_Functions_ComputeQuadrant(loc);
+                    IVL(0x38) = GEEA_Mover_Functions_ComputeQuadrant(GlobalToLocalOf(m_obj, *(vector*)((char*)m_initVars + 0x70)));
                     IVL(0x40) = 0;
                     IVF(0x60) = TIME_Get_C();
                     IVL(0x48) = IVL(0xb4c);
                     IVL(0x44) = 0;
-                    S_DamageContext arg = *(S_DamageContext*)((char*)m_initVars + 0x24);
-                    ((NatVT*)SCR_go_GetNativeObject(sc))->f0();
-                    ((NatVT*)SCR_go_GetNativeObject(sc))->f1(arg);
+                    EX_NAT(sc)->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
                 }
             } else {
                 GEEA_Mover_PlayImpactSFX(IVL(0xb44), *(vector*)((char*)m_initVars + 0xb20), *(vector*)((char*)m_initVars + 0xb38));
@@ -1361,110 +1443,4 @@ void GEEA_Mover_libs::GEEA_Mover_DispatchDamage() {
             IVL(0xb50) = IVL(0xb50) - 1;
         }
     }
-}
-
-long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long n, long m);
-void DBG_RasterStart_C(SCR* scr, char* s);
-void DBG_RasterStop_C(SCR* scr, char* s);
-float MTH_VecSqrNorm_C(MTH_tt_Vector3* a);
-struct Geea_Spawner_libs {
-    long GetNbSpawnedElement();
-    object GetSpawnedElement(long);
-};
-
-// GEEA_Mover_Functions_Boids_GetForce__15GEEA_Mover_libsFv
-// NONMATCHING: 81.5% overlap/spawner loop body scheduling and local stack layout
-vector GEEA_Mover_libs::GEEA_Mover_Functions_Boids_GetForce() {
-    SCR2CPP_Context ctx(m_scr);
-    SCR* sp = OBJ_MDFGet_C((OBJ*)IVL(0x5e0), 0, 0);
-    long nb = ((Geea_Spawner_libs*)SCR_go_GetNativeObject(sp))->GetNbSpawnedElement();
-    float f28 = IVF(0xd2c);
-    float f27 = IVF(0xd30);
-    vector pos = GEEA_Mover_Functions_GetCurrentPosition();
-    vector v_f8(0.0f, 0.0f, 0.0f);
-    vector v_ec(0.0f, 0.0f, 0.0f);
-    vector v_e0(0.0f, 0.0f, 0.0f);
-    vector v_d4(0.0f, 0.0f, 0.0f);
-    vector v_b0(0.0f, 0.0f, 0.0f);
-    long count = 0;
-    if (IVL(0xd50) != 0) pos.z = 0.0f;
-    SCR* ovSrc;
-    if (IVL(0x22c) >= 0) {
-        ovSrc = OBJ_MDFGet_C((OBJ*)m_obj, 0x13, IVL(0x60c));
-    } else {
-        ovSrc = 0;
-    }
-    OBJ* ov[8];
-    ov[0] = 0; ov[1] = 0; ov[2] = 0; ov[3] = 0; ov[4] = 0; ov[5] = 0; ov[6] = 0; ov[7] = 0;
-    if (ovSrc != 0) {
-        nb = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)ovSrc, ov, 8, 2);
-    }
-    DBG_RasterStart_C(m_scr, "Drone N^2 part");
-    for (long i = 0; i < nb; i++) {
-        OBJ* o;
-        if (ovSrc == 0) {
-            object e = ((Geea_Spawner_libs*)SCR_go_GetNativeObject(sp))->GetSpawnedElement(i);
-            o = (OBJ*)e.m_handle;
-        } else {
-            o = ov[i];
-        }
-        if ((long)o == SCR_ObjMe_C()) continue;
-        SCR* s = OBJ_MDFGet_C(o, 0, 0);
-        if (s == 0) continue;
-        if (!SCR_IsModel_C(s, lbl_1_bss_DB8)) continue;
-        if (((GEEA_Mover_libs*)SCR_go_GetNativeObject(s))->GEEA_Mover_GonnaToExplode()) {
-            vector op;
-            OBJ_PosGet_C(o, (MTH_tt_Vector3*)&op);
-            vector tp = op;
-            if (IVL(0xd50) != 0) tp.z = 0.0f;
-            vector vd = pos - tp;
-            float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&vd);
-            if (sq < 0.1f) sq = 0.1f;
-            if (sq > IVF(0xd5c)) continue;
-            vd /= sq;
-            vd *= IVF(0xd54);
-            v_e0 += vd;
-        } else {
-            if (((NatVT*)SCR_go_GetNativeObject(s))->f6() == 0) continue;
-            long leader = GEEA_Mover_Functions_IsTheSquadronLeader(ObjFromHandle((long)o));
-            if (leader == 0 && ovSrc == 0) {
-                if (GEEA_Mover_Functions_Boids_IsInFov(ObjFromHandle((long)o), (MDF*)s) == 0) continue;
-            }
-            vector op2;
-            OBJ_PosGet_C(o, (MTH_tt_Vector3*)&op2);
-            vector tp2 = op2;
-            if (IVL(0xd50) != 0) tp2.z = 0.0f;
-            vector vd2 = pos - tp2;
-            float sq2 = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&vd2);
-            float f29 = sq2;
-            if (sq2 < 0.1f) f29 = 0.1f;
-            vd2 /= f29;
-            count++;
-            v_ec += tp2;
-            if (f29 > IVF(0xd58)) {
-                vd2 = vector(0.0f, 0.0f, 0.0f);
-            }
-            v_e0 += vd2;
-        }
-    }
-    DBG_RasterStop_C(m_scr, "Drone N^2 part");
-    if (count > 0) {
-        float fc = (float)count;
-        v_ec /= fc;
-        v_ec = v_ec - pos;
-    }
-    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v_ec) == 0) {
-        float len = MTH_VecNorm_C((MTH_tt_Vector3*)&v_ec);
-        vector nrm;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v_ec, (MTH_tt_Vector3*)&nrm);
-        vector t(nrm.x * f28, nrm.y * f28, nrm.z * f28);
-        vector t2 = t;
-        vector cl = GEEA_Mover_Functions_ClampVectorSize(t2, len);
-        v_ec = cl;
-    }
-    v_e0 *= f27;
-    vector a14 = f27 * v_e0;
-    vector a20 = f28 * v_ec;
-    vector a2c = a20 + a14;
-    return a2c + v_b0;
 }

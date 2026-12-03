@@ -541,7 +541,7 @@ void RS2_PlayerController_libs::PC_KatCurReset() {
 }
 
 // PC_CalcSlashDirection__25RS2_PlayerController_libsFv
-// NONMATCHING: 85% loop reads m_initVars once (target reloads it each iteration); count/base register order differs
+// NONMATCHING: 85.8% loop reads m_initVars once (target reloads it each iteration); count/base register order differs
 void RS2_PlayerController_libs::PC_CalcSlashDirection() {
     SCR2CPP_Context ctx(m_scr);
     long count = 0;
@@ -558,8 +558,8 @@ void RS2_PlayerController_libs::PC_CalcSlashDirection() {
 }
 
 // PC_ComputePointedDirection__25RS2_PlayerController_libsF6vector
-// NONMATCHING: 93% local stack-slot layout differs; inline v copies land in different slots
-vector RS2_PlayerController_libs::PC_ComputePointedDirection(vector v) {
+// NONMATCHING: 99.8% local stack-slot layout differs; inline v copies land in different slots
+vector RS2_PlayerController_libs::PC_ComputePointedDirection(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector camDir;
     vector sight;
@@ -790,8 +790,7 @@ void RS2_PlayerController_libs::PC_StoreWiimotePositions() {
 }
 
 // PC_ApplyPointerAttraction__25RS2_PlayerController_libsF6vector
-// NONMATCHING: 92% stack frame order differs
-void RS2_PlayerController_libs::PC_ApplyPointerAttraction(vector v) {
+void RS2_PlayerController_libs::PC_ApplyPointerAttraction(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     NATIM()->InputManager_AttractPointer(v);
 }
@@ -844,7 +843,7 @@ void RS2_PlayerController_libs::PC_LaunchRumble(float a, float b) {
 }
 
 // PC_DisplayWiimotePositions__25RS2_PlayerController_libsFv
-// NONMATCHING: 84% best-effort transliteration of the weapon/cursor display paths; branch layout and frame differ
+// NONMATCHING: 84.6% best-effort transliteration of the weapon/cursor display paths; branch layout and frame differ
 void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
     SCR2CPP_Context ctx(m_scr);
     long flagA = 1;
@@ -1159,8 +1158,7 @@ long RS2_PlayerController_libs::PlayerController_InputsFunctions_Init(SCR* scr) 
 }
 
 // PC_StartSynchro__25RS2_PlayerController_libsFf6object6vector6vectorlllll
-// NONMATCHING: 97% register allocation of the stack arguments
-void RS2_PlayerController_libs::PC_StartSynchro(float f, object o, vector v1, vector v2, long a, long b, long c, long d, long e) {
+void RS2_PlayerController_libs::PC_StartSynchro(float f, const object o, const vector v1, const vector v2, long a, long b, long c, long d, long e) {
     SCR2CPP_Context ctx(m_scr);
     IV_(long, 0x60c) = 0;
     IV_(void*, 0x5e0) = o.m_handle;
@@ -1350,7 +1348,7 @@ long RS2_PlayerController_libs::PC_IsHiddenMoveEntryAction(long a) {
 }
 
 // PC_GetHiddenMoveFromContext__25RS2_PlayerController_libsFlll
-// NONMATCHING: 99% loop-exit register / branch layout
+// NONMATCHING: 99.8% loop-exit register / branch layout
 long RS2_PlayerController_libs::PC_GetHiddenMoveFromContext(long action, long p, long q) {
     SCR2CPP_Context ctx(m_scr);
     for (long off = 0, i = 0; i < 8; i++, off += 12) {
@@ -1457,7 +1455,7 @@ long RS2_PlayerController_libs::PC_IsEnemyCurrentlyFKAble() {
 }
 
 // PC_NotifyHit__25RS2_PlayerController_libsFl6object
-// NONMATCHING: 97% register allocation of this/kind/o; size 780 vs 788
+// NONMATCHING: 97.6% register allocation of this/kind/o; size 780 vs 788
 void RS2_PlayerController_libs::PC_NotifyHit(long kind, object o) {
     SCR2CPP_Context ctx(m_scr);
     if (IV_(long, 0xe0) == 0x1c) {

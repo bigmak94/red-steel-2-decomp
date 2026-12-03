@@ -71,6 +71,7 @@ inline vector PosOfObjC(object b) { vector r; OBJ_PosGet_C((OBJ*)b.m_handle, (MT
 inline vector BankOfObjC(object b) { vector r; OBJ_BankingGet_C((OBJ*)b.m_handle, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOfObjC(object b) { vector r; OBJ_SightGet_C((OBJ*)b.m_handle, (MTH_tt_Vector3*)&r); return r; }
 
+// NONMATCHING: 98.2%
 void Univers_CleanChkpBackup(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Chkp Structure...");
@@ -153,6 +154,7 @@ void Univers_CleanChkpBackup(SCR* scr, object o) {
     UNIV_L(0x13870) = 0;
 }
 
+// NONMATCHING: 98.1%
 void Univers_CleanMapBackup(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Map Structure...");
@@ -235,6 +237,7 @@ void Univers_CleanMapBackup(SCR* scr, object o) {
     UNIV_L(0x9C70) = 0;
 }
 
+// NONMATCHING: 95.5%
 void Univers_CleanSaveBackup(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Save Structure...");
@@ -317,6 +320,7 @@ void Univers_CleanSaveBackup(SCR* scr, object o) {
     UNIV_L(0x4E74) = 0;
 }
 
+// NONMATCHING: 99.7%
 void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Raw Structure...");
@@ -334,6 +338,7 @@ void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     UNIV_L(0xEA6C) = 0;
 }
 
+// NONMATCHING: 99.4%
 void Univers_CleanAllOptionsDatas(SCR* scr, object o) {
     UNIV_L(0x30) = 2;
     UNIV_L(0x34) = 0;
@@ -573,8 +578,7 @@ long TrigTest_PosInBV(SCR* scr, object a, vector v, object c) {
     return 0;
 }
 
-// NONMATCHING: 85.1% object temporaries stack layout differs
-long TrigTest_PivotInBV(SCR* scr, object a, object b, object c, long f) {
+long TrigTest_PivotInBV(SCR* scr, const object a, const object b, const object c, long f) {
     long r = TrigTest_PosInBV(scr, ObjFromHandle((long)a.m_handle), PosOfObj(b), ObjFromHandle((long)c.m_handle));
     if (f) r = !r;
     return r;

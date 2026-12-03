@@ -1740,39 +1740,62 @@ long RS2_EnemyJackalTank_libs::Enemy_InitiliazeAttackDescriptor() {
 struct sComboElem {
     long w[0x84];
 };
-struct sComboBlk {
+struct sComboFields {
+    long f00;
+    char p04[0x28];
+    long f2c;
+    char p30[0x210 - 0x30];
+};
+struct sComboArr {
+    sComboElem a[30];
+    inline sComboElem& operator[](long i) { return a[i]; }
+};
+struct sComboFArr {
+    sComboFields a[30];
+    inline sComboFields& operator[](long i) { return a[i]; }
+};
+struct sComboInit {
     char pad[0x5834];
-    sComboElem e;
+    sComboArr c;
+};
+struct sComboFInit {
+    char pad[0x5834];
+    sComboFArr c;
 };
 
 #pragma push
 #pragma warning off (10184)
 
 // Enemy_InitiliazeComboDescriptor__24RS2_EnemyJackalTank_libsFv
-// NONMATCHING: 99.8% constant offset split (addi base vs displacement) in the element copies
 long RS2_EnemyJackalTank_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeComboDescriptor();
-    *(sComboElem*)((char*)m_initVars + 0x7b44) = *(sComboElem*)((char*)m_initVars + 0x5834);
-    *(long*)((char*)m_initVars + 0x7b44) = 0xc;
-    *(sComboElem*)((char*)m_initVars + 0x7d54) = *(sComboElem*)((char*)m_initVars + 0x5a44);
-    *(long*)((char*)m_initVars + 0x7d54) = 0xd;
-    *(sComboElem*)((char*)m_initVars + 0x7f64) = *(sComboElem*)((char*)m_initVars + 0x5c54);
-    *(long*)((char*)m_initVars + 0x7f64) = 0x10;
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2940); b->e = *(sComboElem*)((char*)m_initVars + 0x5e64); }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2940); b->e.w[0] = 0xc; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2940); b->e.w[11] = 0xf; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2b50); b->e = *(sComboElem*)((char*)m_initVars + 0x6074); }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2b50); b->e.w[0] = 0xd; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2b50); b->e.w[11] = 0xe; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2d60); b->e = *(sComboElem*)((char*)m_initVars + 0x6284); }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2d60); b->e.w[0] = 0xe; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2d60); b->e.w[11] = 0xf; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2f70); b->e = *(sComboElem*)((char*)m_initVars + 0x6494); }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2f70); b->e.w[0] = 0xf; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x2f70); b->e.w[11] = 0xe; }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x3180); b->e = *(sComboElem*)((char*)m_initVars + 0x6ee4); }
-    { sComboBlk* b = (sComboBlk*)((char*)m_initVars + 0x3180); b->e.w[0] = 0x11; }
+    #define TC(i) (((sComboInit*)m_initVars)->c[i])
+    #define TF(i) (((sComboFInit*)m_initVars)->c[i])
+    #define TRAW(off) (*(sComboElem*)((char*)m_initVars + (off)))
+    TC(17) = TRAW(0x5834);
+    TF(17).f00 = 0xc;
+    TC(18) = TRAW(0x5a44);
+    TF(18).f00 = 0xd;
+    TC(19) = TRAW(0x5c54);
+    TF(19).f00 = 0x10;
+    TC(20) = TRAW(0x5e64);
+    TF(20).f00 = 0xc;
+    TF(20).f2c = 0xf;
+    TC(21) = TRAW(0x6074);
+    TF(21).f00 = 0xd;
+    TF(21).f2c = 0xe;
+    TC(22) = TRAW(0x6284);
+    TF(22).f00 = 0xe;
+    TF(22).f2c = 0xf;
+    TC(23) = TRAW(0x6494);
+    TF(23).f00 = 0xf;
+    TF(23).f2c = 0xe;
+    TC(24) = TRAW(0x6ee4);
+    TF(24).f00 = 0x11;
+    #undef TC
+    #undef TF
+    #undef TRAW
 }
 
 #pragma pop

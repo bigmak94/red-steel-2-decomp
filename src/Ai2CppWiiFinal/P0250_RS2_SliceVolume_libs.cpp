@@ -678,8 +678,8 @@ void RS2_SliceVolume_libs::SV_ComputeFirstCut(S_DamageContext ctx) {
 }
 
 // SV_ComputeLastCut__20RS2_SliceVolume_libsF15S_DamageContext
-// NONMATCHING: 75.5% stack slot order of the vector locals and the r==8 block ordering differ
-void RS2_SliceVolume_libs::SV_ComputeLastCut(S_DamageContext ctx) {
+// NONMATCHING: 80.3% stack slot order of the vector locals and the r==8 block ordering differ
+void RS2_SliceVolume_libs::SV_ComputeLastCut(const S_DamageContext ctx) {
     SCR2CPP_Context c(m_scr);
     vector d;
     vector pb;
@@ -724,7 +724,6 @@ void RS2_SliceVolume_libs::SV_ComputeLastCut(S_DamageContext ctx) {
 }
 
 // Actor_TakeDamage__20RS2_SliceVolume_libsF15S_DamageContext
-// NONMATCHING: 88% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::Actor_TakeDamage(S_DamageContext d) {
     SCR2CPP_Context ctx(m_scr);
     MDF_ControlApplySet_C((MDF*)m_scr, 1);

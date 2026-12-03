@@ -1351,9 +1351,9 @@ void RS2_Pawn_Player_libs::PawnPlr_ConsumePickUpSpec(long a) {
 void RS2_Pawn_Player_libs::PawnPlr_AddXP(long) {
     SCR2CPP_Context ctx(m_scr);
 }
-// NONMATCHING: 92.8% vector temporary stack layout and one extra instruction
+// NONMATCHING: 97.3% vector temporary stack layout and one extra instruction
 // PawnPlr_GetSlashSnappedObject__20RS2_Pawn_Player_libsF6vector6vectorlR6objectRP3MDF
-void RS2_Pawn_Player_libs::PawnPlr_GetSlashSnappedObject(vector a, vector b, long n, object& outObj, MDF*& outMdf) {
+void RS2_Pawn_Player_libs::PawnPlr_GetSlashSnappedObject(const vector a, const vector b, long n, object& outObj, MDF*& outMdf) {
     SCR2CPP_Context ctx(m_scr);
     SCR* src = OBJ_MDFGet_C(m_obj, 0x13, 1);
     object arr[20];

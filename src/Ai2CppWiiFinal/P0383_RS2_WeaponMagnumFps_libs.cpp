@@ -447,8 +447,7 @@ void RS2_WeaponMagnumFps_libs::Weapon_Play_Shoot() {
     ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0xd4), 1.0f / (*(float*)((char*)m_initVars + 0x2b8) / *(float*)((char*)m_initVars + 0x2b4)));
 }
 
-// NONMATCHING: 83.8% vector/object by-value argument copy order to the stack differs (known open problem)
-void RS2_WeaponMagnumFps_libs::Weapon_PlayImpactSFX(long a, vector v1, vector v2, long b, object o) {
+void RS2_WeaponMagnumFps_libs::Weapon_PlayImpactSFX(long a, const vector v1, const vector v2, long b, const object o) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)GetNativeAt(0x13e90))->SfxManager_Fx_Wpn_LaunchImpact(*(long*)((char*)m_vars + 0x34), a, v1, v2, b, o);
 }

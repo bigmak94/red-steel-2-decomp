@@ -188,8 +188,8 @@ long RS2_Targetting_Manager_libs::TgtMgr_IsServiceValid(long svc) {
 }
 
 // TgtMgr_AddTarget__27RS2_Targetting_Manager_libsF6objectl
-// NONMATCHING: 94.3% register allocation of the entry pointers
-void RS2_Targetting_Manager_libs::TgtMgr_AddTarget(object o, long flags) {
+// NONMATCHING: 97.9% register allocation of the entry pointers
+void RS2_Targetting_Manager_libs::TgtMgr_AddTarget(const object o, long flags) {
     char* base = (char*)sb6110;
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle == 0) {
@@ -225,8 +225,8 @@ void RS2_Targetting_Manager_libs::TgtMgr_AddTarget(object o, long flags) {
 }
 
 // TgtMgr_RemoveTarget__27RS2_Targetting_Manager_libsF6object
-// NONMATCHING: 90.9% argument evaluation order of the assert
-void RS2_Targetting_Manager_libs::TgtMgr_RemoveTarget(object o) {
+// NONMATCHING: 98.4% argument evaluation order of the assert
+void RS2_Targetting_Manager_libs::TgtMgr_RemoveTarget(const object o) {
     SCR2CPP_Context ctx(m_scr);
     Debug_Assert(m_scr, ObjFromHandle(m_obj), o.m_handle != 0, (char*)lbl_1_rodata_61C8);
     long idx = -1;
@@ -679,8 +679,8 @@ long RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoTargets(long a, long b, object
 }
 
 // TgtMgr_GetFFPaintingTarget__27RS2_Targetting_Manager_libsF6vector6object6object6object6object6object6object6object6object6object
-// NONMATCHING: 76.5% K3D rectangle scaling order differs
-object RS2_Targetting_Manager_libs::TgtMgr_GetFFPaintingTarget(vector v, object a1, object a2, object a3, object a4, object a5, object a6, object a7, object a8, object a9) {
+// NONMATCHING: 77.4% K3D rectangle scaling order differs
+object RS2_Targetting_Manager_libs::TgtMgr_GetFFPaintingTarget(const vector v, const object a1, const object a2, const object a3, const object a4, const object a5, const object a6, const object a7, const object a8, const object a9) {
     object ret;
     SCR2CPP_Context ctx(m_scr);
     unsigned long* L = lbl_1_bss_558;
@@ -766,8 +766,8 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetFFPaintingTarget(vector v, object 
 }
 
 // TgtMgr_GetFFAutoAndPaintTarget__27RS2_Targetting_Manager_libsF6vector6object6object6object6object6object6object6object6object6objectf
-// NONMATCHING: 70.8% K3D rectangle scaling and loop order differ
-object RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoAndPaintTarget(vector v, object a1, object a2, object a3, object a4, object a5, object a6, object a7, object a8, object a9, float radius) {
+// NONMATCHING: 71.3% K3D rectangle scaling and loop order differ
+object RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoAndPaintTarget(const vector v, const object a1, const object a2, const object a3, const object a4, const object a5, const object a6, const object a7, const object a8, const object a9, float radius) {
     object ret;
     SCR2CPP_Context ctx(m_scr);
     unsigned long* L = lbl_1_bss_558;
@@ -895,8 +895,8 @@ void RS2_Targetting_Manager_libs::TargetMgr_Functions_StaticInit() {
 long RS2_Targetting_Manager_libs::TargetMgr_Functions_Init(SCR* scr) { return 0; }
 
 // TgtMgr_Update__27RS2_Targetting_Manager_libsF6vector
-// NONMATCHING: 94.4% stack slot order of the locals
-void RS2_Targetting_Manager_libs::TgtMgr_Update(vector v) {
+// NONMATCHING: 96.2% stack slot order of the locals
+void RS2_Targetting_Manager_libs::TgtMgr_Update(const vector v) {
     vector sight;
     vector pos;
     SCR2CPP_Context ctx(m_scr);

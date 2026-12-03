@@ -591,6 +591,7 @@ void RS2_Cam_FPS_libs::CamFPS_PostApply() {
 
 // NONMATCHING: 99.4% sk1/sk2 register assignment (mdf vs sk1) and temp slot offsets differ
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+// NONMATCHING: 99.4%
 void RS2_Cam_FPS_libs::CamFPS_Reset() {
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x7f0) = vector(0.0f, 0.0f, 0.0f);
@@ -686,8 +687,8 @@ void RS2_Cam_FPS_libs::CamFPS_UpdateBOB() {
 }
 
 
-// NONMATCHING: 70% loop register order and by-value struct copy scheduling differ
-void RS2_Cam_FPS_libs::CamFPS_ApplyShake(st_CameraShake s) {
+// NONMATCHING: 85.3% loop register order and by-value struct copy scheduling differ
+void RS2_Cam_FPS_libs::CamFPS_ApplyShake(const st_CameraShake s) {
     SCR2CPP_Context ctx(m_scr);
     long idx;
     float best = 10000.0f;

@@ -16,8 +16,7 @@ class RS2_MsgManager_libs { public: void MsgManager_AddMsg(object o, SCR_tt_Stri
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 
-// NONMATCHING: 99.6% stw order of the 8-byte StringID copy is reversed
-void Message_LIB::MSGLIB_SendMessage(S_Message msg) {
+void Message_LIB::MSGLIB_SendMessage(const S_Message msg) {
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ copy = msg.id;
     ((RS2_MsgManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e9c)))->MsgManager_AddMsg(ObjMe(), copy, msg.arg);

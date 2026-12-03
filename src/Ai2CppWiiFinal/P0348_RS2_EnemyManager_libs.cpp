@@ -716,8 +716,8 @@ void RS2_EnemyManager_libs::EnemyManager_Initialize() {
     }
 }
 
-// NONMATCHING: 94.6% (see check output; register allocation / argument copy order differs)
-void RS2_EnemyManager_libs::EnemyManager_AddEnemy(object o) {
+// NONMATCHING: 99.1% (see check output; register allocation / argument copy order differs)
+void RS2_EnemyManager_libs::EnemyManager_AddEnemy(const object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long off = 0; off < 0x200; off += 4) {
         if ((*(long*)((char*)m_initVars + off + 0xc)) == 0) {
@@ -731,8 +731,7 @@ void RS2_EnemyManager_libs::EnemyManager_AddEnemy(object o) {
     }
 }
 
-// NONMATCHING: 95.8% (see check output; register allocation / argument copy order differs)
-void RS2_EnemyManager_libs::EnemyManager_RemoveEnemy(object o) {
+void RS2_EnemyManager_libs::EnemyManager_RemoveEnemy(const object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long off = 0; off < 0x200; off += 4) {
         if ((*(void**)((char*)m_initVars + off + 0xc)) == o.m_handle) {
@@ -907,8 +906,7 @@ void RS2_EnemyManager_libs::EnemyManager_SetInformationOfEnemy(object o, long v)
     }
 }
 
-// NONMATCHING: 92.8% (see check output; register allocation / argument copy order differs)
-object RS2_EnemyManager_libs::EnemyManager_SpawnEnemy(long type, object o, vector pos, vector dir) {
+object RS2_EnemyManager_libs::EnemyManager_SpawnEnemy(long type, const object o, const vector pos, const vector dir) {
     SCR2CPP_Context ctx(m_scr);
     object res;
     long mainType = Global_GetEnemyMainType(m_scr, *(object*)&m_obj, type);
@@ -1033,8 +1031,7 @@ long RS2_EnemyManager_libs::EnemyManager_FightSituationDeactivate(object o) {
     return 0;
 }
 
-// NONMATCHING: 90.0% (see check output; register allocation / argument copy order differs)
-object RS2_EnemyManager_libs::EnemyManager_FS_Sentinel_TakePosition(object a, object b) {
+object RS2_EnemyManager_libs::EnemyManager_FS_Sentinel_TakePosition(const object a, const object b) {
     SCR2CPP_Context ctx(m_scr);
     if (EMI(void*, 0x7c0) != 0) {
         return ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)EMI(void*, 0x7c0), 0, 0)))->FightSituation_TakeSentinelPosition(a, b);

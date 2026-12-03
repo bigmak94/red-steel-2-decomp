@@ -253,7 +253,7 @@ void fAvgAngleUpdate(SCR* scr, object o, vector& v, float val, float dt, float t
 }
 
 // vAvgInit__FP3SCR6objectR15MTH_tt_Matrix446vector
-// NONMATCHING: 98% component load order (register assignment of x/y/z)
+// NONMATCHING: 98.8% component load order (register assignment of x/y/z)
 void vAvgInit(SCR* scr, object o, MTH_tt_Matrix44& m, vector v) {
     float z = v.z;
     float y = v.y;
@@ -267,8 +267,7 @@ void vAvgInit(SCR* scr, object o, MTH_tt_Matrix44& m, vector v) {
 }
 
 // vAvgUpdate__FP3SCR6objectR15MTH_tt_Matrix446vector6vectorf
-// NONMATCHING: 95% load placement of the next Max() argument
-vector vAvgUpdate(SCR* scr, object o, MTH_tt_Matrix44& m, vector b, vector c, float dt) {
+vector vAvgUpdate(SCR* scr, const object o, MTH_tt_Matrix44& m, const vector b, const vector c, float dt) {
     float mx = MTH_FloatMax_C(c.x, dt);
     float m0 = m.m[0];
     float bl = MTH_FloatBlend_C(b.x, m.m[1], 0.5f);
@@ -295,7 +294,7 @@ vector vAvgUpdate(SCR* scr, object o, MTH_tt_Matrix44& m, vector b, vector c, fl
 
 // DBG_Render2DBox__FP3SCR6objectl6vector6vectorUl
 // NONMATCHING: 78% scheduling of the vector copies (CSE of component loads)
-void DBG_Render2DBox(SCR* scr, object o, long cam, vector a, vector b, unsigned long col) {
+void DBG_Render2DBox(SCR* scr, const object o, long cam, const vector a, const vector b, unsigned long col) {
     vector p0 = a;
     vector p1;
     p1.x = b.x;
@@ -528,8 +527,8 @@ long ResolveSecondDegreeEquation(SCR* scr, object o, float a, float b, float c, 
 }
 
 // ComputeCircleCircleIntersection__FP3SCR6object6vectorf6vectorfR6vectorR6vector
-// NONMATCHING: 86% register allocation and op order inside the two branches
-void ComputeCircleCircleIntersection(SCR* scr, object o, vector c1, float r1, vector c2, float r2, vector& o1, vector& o2) {
+// NONMATCHING: 91.6% register allocation and op order inside the two branches
+void ComputeCircleCircleIntersection(SCR* scr, const object o, const vector c1, float r1, const vector c2, float r2, vector& o1, vector& o2) {
     float r1s = r1 * r1;
     float r2s = r2 * r2;
     float c1x2 = c1.x * c1.x;

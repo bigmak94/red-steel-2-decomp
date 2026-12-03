@@ -324,8 +324,7 @@ vector RS2_WeaponShotgunFPS_libs::Weapon_GetMuzzleOffset() {
     return vector(0.28f, y, 0.04f);
 }
 
-// NONMATCHING: 83.8% copy of by-value vector/object args is scheduled differently
-void RS2_WeaponShotgunFPS_libs::Weapon_PlayImpactSFX(long a, vector v1, vector v2, long b, object o) {
+void RS2_WeaponShotgunFPS_libs::Weapon_PlayImpactSFX(long a, const vector v1, const vector v2, long b, const object o) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Wpn_LaunchImpact(VV(long, 0x34), a, v1, v2, b, o);
 }

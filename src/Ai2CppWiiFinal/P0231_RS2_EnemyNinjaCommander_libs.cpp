@@ -1411,7 +1411,6 @@ float MTH_FloatCos_C(float a);
 float MTH_FloatRand_C(float a, float b);
 long MTH_FloatNullEpsilon_C(float f);
 
-// NONMATCHING: 99.6% loop offset register allocation differs (offset kept in r5 instead of r3)
 void RS2_EnemyNinjaCommander_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeSettings();
@@ -1461,17 +1460,15 @@ void RS2_EnemyNinjaCommander_libs::Enemy_InitiliazeSettings() {
     *(vector*)((char*)m_vars + 0x820) = vector(0.0f, 0.0f, 0.0f);
     NC_I(m_initVars, 0x2e28) = -1;
     {
-        long off = 0;
         for (long k = 0; k < 47; k++) {
-            NC_I(m_initVars, off + 0x300c) = 1;
-            NC_I(m_initVars, off + 0x3094) = 2;
-            NC_I(m_initVars, off + 0x3014) = 0;
-            NC_I(m_initVars, off + 0x3028) = 1;
-            NC_F(float, m_initVars, off + 0x2ffc) = 0.5f;
-            NC_F(float, m_initVars, off + 0x2fd4) = 0.0f;
-            NC_I(m_initVars, off + 0x2fd8) = 1;
-            NC_F(float, m_initVars, off + 0x2fdc) = 1.0f;
-            off += 0xDC;
+            *(long*)((char*)m_initVars + k * 0xDC + 0x300c) = 1;
+            *(long*)((char*)m_initVars + k * 0xDC + 0x3094) = 2;
+            *(long*)((char*)m_initVars + k * 0xDC + 0x3014) = 0;
+            *(long*)((char*)m_initVars + k * 0xDC + 0x3028) = 1;
+            *(float*)((char*)m_initVars + k * 0xDC + 0x2ffc) = 0.5f;
+            *(float*)((char*)m_initVars + k * 0xDC + 0x2fd4) = 0.0f;
+            *(long*)((char*)m_initVars + k * 0xDC + 0x2fd8) = 1;
+            *(float*)((char*)m_initVars + k * 0xDC + 0x2fdc) = 1.0f;
         }
     }
     NC_F(float, m_initVars, 0x37ec) = 4.0f;
@@ -2037,12 +2034,10 @@ void RS2_EnemyNinjaCommander_libs::Enemy_SetAttackGauge(float f) {
     }
 }
 
-// NONMATCHING: 99.1% vars pointer register allocation
 void RS2_EnemyNinjaCommander_libs::Enemy_InflictSlashDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_InflictDamageOnMyTarget();
-    long s = NC_F(long, m_vars, 0x880);
-    if ((unsigned long)(s - 7) <= 1) {
+    if (NC_F(long, m_vars, 0x880) == 7 || NC_F(long, m_vars, 0x880) == 8) {
         NC_F(long, m_vars, 0x93C) = 0;
     }
 }
@@ -2108,8 +2103,28 @@ long RS2_EnemyNinjaCommander_libs::Enemy_NIC_ChooseLightAttack5(long a, long b, 
     }
 }
 
-#define SE_REC_I(off) (*(long*)((char*)m_initVars + NC_I(m_vars, 0x870) * 0x210 + NC_I(m_vars, 0x878) * 0x2C + (off)))
-#define SE_REC_F(off) (*(float*)((char*)m_initVars + NC_I(m_vars, 0x870) * 0x210 + NC_I(m_vars, 0x878) * 0x2C + (off)))
+struct ComboElemRec {
+    long f00;
+    long f04;
+    long f08;
+    long f0C;
+    long f10;
+    long f14;
+    float f18;
+    float f1C;
+    long f20;
+    long f24;
+    long f28;
+};
+struct ComboGroupRec {
+    ComboElemRec elem[12];
+};
+struct ComboInitView {
+    char pad[0x5834];
+    ComboGroupRec combo[16];
+};
+#define SE_REC_I(off) (*(long*)((char*)m_initVars + (off) + NC_I(m_vars, 0x870) * 0x210 + NC_I(m_vars, 0x878) * 0x2C))
+#define SE_REC_F(off) (*(float*)((char*)m_initVars + (off) + NC_I(m_vars, 0x870) * 0x210 + NC_I(m_vars, 0x878) * 0x2C))
 #define SE_TAIL() \
     NC_I(m_vars, 0x880) = SE_REC_I(0x5834); \
     *(sAttackDescriptor*)((char*)m_initVars + 0x2EF4) = *(sAttackDescriptor*)((char*)m_initVars + NC_I(m_vars, 0x880) * 0xDC + 0x2FD0); \
@@ -2120,186 +2135,172 @@ long RS2_EnemyNinjaCommander_libs::Enemy_NIC_ChooseLightAttack5(long a, long b, 
     if (MTH_FloatNullEpsilon_C(SE_CUR_F(0x3034))) { SE_CUR_F(0x3034) = 1.0f + SE_CUR_F(0x3030); }
 #define SE_CUR_F(off) (*(float*)((char*)m_initVars + NC_I(m_vars, 0x880) * 0xDC + (off)))
 
-// NONMATCHING: 96.8% combo boolean and record-address register allocation; epilogue shape
 long RS2_EnemyNinjaCommander_libs::Enemy_ProcessCombo_StartElement(long el) {
-    long ret = 0;
-    long r31;
+    SCR2CPP_Context ctx(m_scr);
+    long r31 = -1;
     long r5 = 0;
     long r29 = 0;
     long c = 0;
-    long x = 0;
-    {
-        SCR2CPP_Context ctx(m_scr);
-        r31 = -1;
-        if ((unsigned long)(NC_I(m_vars, 0x870) - 0xA) > 3) {
-            r29 = RS2_EnemyNinjaTroop_libs::Enemy_ProcessCombo_StartElement(-1);
-            ret = r29;
-            goto OUT_E;
+    if (NC_I(m_vars, 0x870) < 0xA || NC_I(m_vars, 0x870) > 0xD) {
+        long rv = RS2_EnemyNinjaTroop_libs::Enemy_ProcessCombo_StartElement(-1);
+        return rv;
+    }
+    if (NC_I(m_vars, 0x878) == 0) {
+        switch (MTH_IntRand_C(0, 6)) {
+        case 0: r31 = 9; break;
+        case 1: r31 = 10; break;
+        case 2: r31 = 11; break;
+        case 3: r31 = 12; break;
+        case 4: r31 = 13; break;
+        case 5: r31 = 14; break;
+        default: r31 = 9; break;
         }
-        if (NC_I(m_vars, 0x878) == 0) {
-            switch (MTH_IntRand_C(0, 6)) {
-            case 0: r31 = 9; break;
-            case 1: r31 = 10; break;
-            case 2: r31 = 11; break;
-            case 3: r31 = 12; break;
-            case 4: r31 = 13; break;
-            case 5: r31 = 14; break;
-            default: r31 = 9; break;
-            }
-            SE_REC_I(0x5834) = r31;
-            SE_REC_F(0x584C) = 0.0f;
-            SE_REC_F(0x5850) = 0.0f;
-            NC_I(m_vars, 0x2C30) = 0;
-            NC_I(m_vars, 0x2C34) = 1;
-            goto L_EE0C;
-        }
-        switch (NC_I(m_vars, 0x870)) {
-        case 10:
-            x = NC_I(m_vars, 0x2C34) ^ 3;
-            c = ((x >> 1) - (x & 3)) < 0;
-            break;
-        case 11:
-            x = NC_I(m_vars, 0x2C34) ^ 2;
-            c = ((x >> 1) - (x & 2)) < 0;
-            break;
-        case 12:
-            x = NC_I(m_vars, 0x2C34) ^ 1;
-            c = ((x >> 1) - (x & 1)) < 0;
-            break;
-        case 13:
-            x = NC_I(m_vars, 0x2C34) ^ 1;
-            c = ((x >> 1) - (x & 1)) < 0;
-            break;
-        default:
-            c = 0;
-            break;
-        }
-        if (c) {
-            NC_I(m_vars, 0x2C34) = NC_I(m_vars, 0x2C34) + 1;
-            switch (NC_I(m_vars, 0x880) - 9) {
-            case 14: r31 = Enemy_NIC_ChooseLightAttack(0xC, 0x11, 0x15); break;
-            case 0: case 1: case 5: case 7: case 11:
-                r31 = Enemy_NIC_ChooseLightAttack5(0xC, 0xB, 0xD, 0x11, 0x15);
-                break;
-            case 6: r31 = 0x10; break;
-            case 10: r31 = 0x14; break;
-            case 15: r31 = Enemy_NIC_ChooseLightAttack(0x9, 0xF, 0x13); break;
-            case 2: case 3: case 4: case 9: case 13:
-                r31 = Enemy_NIC_ChooseLightAttack5(0xE, 0xA, 0x9, 0xF, 0x13);
-                break;
-            case 8: r31 = 0x12; break;
-            case 12: r31 = 0x12; break;
-            default: break;
-            }
-            SE_REC_I(0x5834) = r31;
-            SE_REC_F(0x584C) = 0.0f;
-            SE_REC_F(0x5850) = 0.0f;
-            SE_REC_I(0x5840) = 0x11;
-            goto L_EE0C;
-        }
+        SE_REC_I(0x5834) = r31;
+        SE_REC_F(0x584C) = 0.0f;
+        SE_REC_F(0x5850) = 0.0f;
+        NC_I(m_vars, 0x2C30) = 0;
+        NC_I(m_vars, 0x2C34) = 1;
+        goto L_EE0C;
+    }
+    switch (NC_I(m_vars, 0x870)) {
+    case 10:
+        c = (NC_I(m_vars, 0x2C34) < 3);
+        break;
+    case 11:
+        c = (NC_I(m_vars, 0x2C34) < 2);
+        break;
+    case 12:
+        c = (NC_I(m_vars, 0x2C34) < 1);
+        break;
+    case 13:
+        c = (NC_I(m_vars, 0x2C34) < 1);
+        break;
+    default:
+        c = 0;
+        break;
+    }
+    if (c) {
+        NC_I(m_vars, 0x2C34) = NC_I(m_vars, 0x2C34) + 1;
         switch (NC_I(m_vars, 0x880) - 9) {
+        case 14: r31 = Enemy_NIC_ChooseLightAttack(0xC, 0x11, 0x15); break;
+        case 0: case 1: case 5: case 7: case 11:
+            r31 = Enemy_NIC_ChooseLightAttack5(0xC, 0xB, 0xD, 0x11, 0x15);
+            break;
         case 6: r31 = 0x10; break;
-        case 8: r31 = 0x12; break;
         case 10: r31 = 0x14; break;
-        case 12: r31 = 0x16; break;
-        case 0: case 1: case 5: case 7: case 11: case 14:
-            if (Enemy_IsMyTargetHasSlashAbility() && Enemy_IsMyTargetUseSword() && Enemy_IsGrabKatanaAllowed()) {
-                r31 = 1;
-            } else if (MTH_FloatRand_C(0.0f, 1.0f) > 0.5f) {
-                r31 = 7;
-            } else {
-                r31 = 0x1A;
-            }
+        case 15: r31 = Enemy_NIC_ChooseLightAttack(0x9, 0xF, 0x13); break;
+        case 2: case 3: case 4: case 9: case 13:
+            r31 = Enemy_NIC_ChooseLightAttack5(0xE, 0xA, 0x9, 0xF, 0x13);
             break;
-        case 2: case 3: case 4: case 9: case 13: case 15:
-            if (Enemy_IsMyTargetHasSlashAbility() && Enemy_IsMyTargetUseSword() && Enemy_IsGrabKatanaAllowed()) {
-                r31 = 0;
-            } else if (MTH_FloatRand_C(0.0f, 1.0f) > 0.5f) {
-                r31 = 8;
-            } else {
-                r31 = 0x1A;
-            }
-            break;
+        case 8: r31 = 0x12; break;
+        case 12: r31 = 0x12; break;
         default: break;
         }
-        if (r31 == 0x1A) {
-            NC_I(m_vars, 0x878) = 1;
-            SE_REC_I(0x5834) = 0x1A;
-            SE_REC_I(0x5860) = 0x1B;
-            SE_REC_I(0x588C) = 0x1C;
-            SE_REC_I(0x58B8) = 0x1D;
-            SE_REC_I(0x58E4) = 0x1E;
-            SE_REC_F(0x584C) = 0.0f;
-            SE_REC_F(0x5878) = 0.0f;
-            SE_REC_F(0x58A4) = 0.0f;
-            SE_REC_F(0x58D0) = 0.0f;
-            SE_REC_F(0x58FC) = 0.0f;
-            SE_REC_F(0x5850) = 0.0f;
-            SE_REC_F(0x587C) = 0.0f;
-            SE_REC_F(0x58A8) = 0.0f;
-            SE_REC_F(0x58D4) = 0.0f;
-            SE_REC_F(0x5900) = 0.0f;
-            SE_REC_I(0x5840) = 0x10;
-            SE_REC_I(0x586C) = 0x11;
-            SE_REC_I(0x5898) = 0x11;
-            SE_REC_I(0x58C4) = 0x11;
-            SE_REC_I(0x58F0) = 1;
-            SE_REC_I(0x5910) = -1;
-            goto L_EE0C;
-        }
-        if (r31 != -1) {
-            SE_REC_I(0x5834) = r31;
-            SE_REC_F(0x584C) = 0.0f;
-            SE_REC_F(0x5850) = 0.0f;
-            SE_REC_I(0x5860) = -1;
-        }
-    L_EE0C:
-        SE_TAIL();
-        switch (NC_I(m_vars, 0x870)) {
-        case 10: r5 = 3; break;
-        case 11: r5 = 2; break;
-        case 12: case 13: r5 = 1; break;
-        default: r5 = -1; break;
-        }
-        if (r5 == -1) goto L_F2E8;
-        {
-            long s = NC_I(m_vars, 0x878);
-            long t = (r5 - s) * 2;
-            r29 = 10 - t;
-        }
-        if (NC_I(m_vars, 0x2C30) == 0) {
-            if (MTH_IntRand_C(0, 10) >= r29) goto L_F2E8;
-        }
-        if (r31 == 0 || r31 == 1) goto L_F2E8;
-        if (r31 == 10 || r31 == 14) goto L_EFB4;
-        if (r31 == 11) goto L_F128;
-        if (r31 == 13) goto L_F128;
-        goto L_F298;
-    L_EFB4:
-        SE_REC_I(0x5834) = 0x17;
+        SE_REC_I(0x5834) = r31;
         SE_REC_F(0x584C) = 0.0f;
         SE_REC_F(0x5850) = 0.0f;
-        SE_TAIL();
-        goto L_F298;
-    L_F128:
-        SE_REC_I(0x5834) = 0x18;
-        SE_REC_F(0x584C) = 0.0f;
-        SE_REC_F(0x5850) = 0.0f;
-        SE_TAIL();
-    L_F298:
-        NC_I(m_initVars, 0x2F38) = 3;
-        NC_I(m_initVars, 0x2F3C) = 3;
-        NC_I(m_initVars, 0x2F4C) = 3;
-        NC_I(m_initVars, 0x2F40) = 1;
-        NC_I(m_initVars, 0x2FB0) = NC_I(m_vars, 0x2C24);
-        NC_F(float, m_initVars, 0x2FB4) = 0.8f;
-        NC_I(m_vars, 0x2C30) = 1;
-    L_F2E8:
-        ;
+        SE_REC_I(0x5840) = 0x11;
+        goto L_EE0C;
     }
-    ret = 1;
-OUT_E:
-    return ret;
+    switch (NC_I(m_vars, 0x880) - 9) {
+    case 6: r31 = 0x10; break;
+    case 8: r31 = 0x12; break;
+    case 10: r31 = 0x14; break;
+    case 12: r31 = 0x16; break;
+    case 0: case 1: case 5: case 7: case 11: case 14:
+        if (Enemy_IsMyTargetHasSlashAbility() && Enemy_IsMyTargetUseSword() && Enemy_IsGrabKatanaAllowed()) {
+            r31 = 1;
+        } else if (MTH_FloatRand_C(0.0f, 1.0f) > 0.5f) {
+            r31 = 7;
+        } else {
+            r31 = 0x1A;
+        }
+        break;
+    case 2: case 3: case 4: case 9: case 13: case 15:
+        if (Enemy_IsMyTargetHasSlashAbility() && Enemy_IsMyTargetUseSword() && Enemy_IsGrabKatanaAllowed()) {
+            r31 = 0;
+        } else if (MTH_FloatRand_C(0.0f, 1.0f) > 0.5f) {
+            r31 = 8;
+        } else {
+            r31 = 0x1A;
+        }
+        break;
+    default: break;
+    }
+    if (r31 == 0x1A) {
+        NC_I(m_vars, 0x878) = 1;
+        SE_REC_I(0x5834) = 0x1A;
+        SE_REC_I(0x5860) = 0x1B;
+        SE_REC_I(0x588C) = 0x1C;
+        SE_REC_I(0x58B8) = 0x1D;
+        SE_REC_I(0x58E4) = 0x1E;
+        SE_REC_F(0x584C) = 0.0f;
+        SE_REC_F(0x5878) = 0.0f;
+        SE_REC_F(0x58A4) = 0.0f;
+        SE_REC_F(0x58D0) = 0.0f;
+        SE_REC_F(0x58FC) = 0.0f;
+        SE_REC_F(0x5850) = 0.0f;
+        SE_REC_F(0x587C) = 0.0f;
+        SE_REC_F(0x58A8) = 0.0f;
+        SE_REC_F(0x58D4) = 0.0f;
+        SE_REC_F(0x5900) = 0.0f;
+        SE_REC_I(0x5840) = 0x10;
+        SE_REC_I(0x586C) = 0x11;
+        SE_REC_I(0x5898) = 0x11;
+        SE_REC_I(0x58C4) = 0x11;
+        SE_REC_I(0x58F0) = 1;
+        SE_REC_I(0x5910) = -1;
+        goto L_EE0C;
+    }
+    if (r31 != -1) {
+        SE_REC_I(0x5834) = r31;
+        SE_REC_F(0x584C) = 0.0f;
+        SE_REC_F(0x5850) = 0.0f;
+        SE_REC_I(0x5860) = -1;
+    }
+L_EE0C:
+    SE_TAIL();
+    switch (NC_I(m_vars, 0x870)) {
+    case 10: r5 = 3; break;
+    case 11: r5 = 2; break;
+    case 12: case 13: r5 = 1; break;
+    default: r5 = -1; break;
+    }
+    if (r5 == -1) goto L_F2E8;
+    {
+        long s = NC_I(m_vars, 0x878);
+        long t = (r5 - s) * 2;
+        r29 = 10 - t;
+    }
+    if (NC_I(m_vars, 0x2C30) == 0) {
+        if (MTH_IntRand_C(0, 10) >= r29) goto L_F2E8;
+    }
+    if (r31 == 0 || r31 == 1) goto L_F2E8;
+    if (r31 == 10 || r31 == 14) goto L_EFB4;
+    if (r31 == 11) goto L_F128;
+    if (r31 == 13) goto L_F128;
+    goto L_F298;
+L_EFB4:
+    SE_REC_I(0x5834) = 0x17;
+    SE_REC_F(0x584C) = 0.0f;
+    SE_REC_F(0x5850) = 0.0f;
+    SE_TAIL();
+    goto L_F298;
+L_F128:
+    SE_REC_I(0x5834) = 0x18;
+    SE_REC_F(0x584C) = 0.0f;
+    SE_REC_F(0x5850) = 0.0f;
+    SE_TAIL();
+L_F298:
+    NC_I(m_initVars, 0x2F38) = 3;
+    NC_I(m_initVars, 0x2F3C) = 3;
+    NC_I(m_initVars, 0x2F4C) = 3;
+    NC_I(m_initVars, 0x2F40) = 1;
+    NC_I(m_initVars, 0x2FB0) = NC_I(m_vars, 0x2C24);
+    NC_F(float, m_initVars, 0x2FB4) = 0.8f;
+    NC_I(m_vars, 0x2C30) = 1;
+L_F2E8:
+    return 1;
 }
 
 long RS2_EnemyNinjaCommander_libs::Enemy_ProcessComboChange() {
@@ -2307,19 +2308,17 @@ long RS2_EnemyNinjaCommander_libs::Enemy_ProcessComboChange() {
     return 0;
 }
 
-// NONMATCHING: 99.1% vars pointer register allocation
+// NONMATCHING: 99.1%
 void RS2_EnemyNinjaCommander_libs::Enemy_ProcessCombo_StartSection(long section) {
     SCR2CPP_Context ctx(m_scr);
     if (section == 8) {
-        long v870 = NC_F(long, m_vars, 0x870);
-        long v878 = NC_F(long, m_vars, 0x878);
-        char* rec = (char*)m_initVars + v870 * 0x210 + v878 * 0x2C;
-        if ((unsigned long)NC_F(long, rec, 0x5834) <= 1) {
+        if (((ComboInitView*)m_initVars)->combo[NC_I(m_vars, 0x870)].elem[NC_I(m_vars, 0x878)].f00 == 0 ||
+            ((ComboInitView*)m_initVars)->combo[NC_I(m_vars, 0x870)].elem[NC_I(m_vars, 0x878)].f00 == 1) {
             if (NC_F(long, m_initVars, 0x94) != 2) {
                 NC_F(float, m_vars, 0x2C2C) = 15.0f;
             }
-        } else if (NC_F(long, rec, 0x5860) == -1) {
-            if ((unsigned long)(NC_F(long, m_initVars, 0x48) - 1) <= 1) {
+        } else if (((ComboInitView*)m_initVars)->combo[NC_I(m_vars, 0x870)].elem[NC_I(m_vars, 0x878) + 1].f00 == -1) {
+            if (NC_F(long, m_initVars, 0x48) == 1 || NC_F(long, m_initVars, 0x48) == 2) {
                 if (NC_F(long, m_initVars, 0x94) == 4) {
                     NC_F(long, m_initVars, 0x2E20) = 1;
                     NC_F(long, m_initVars, 0x2F84) = MTH_IntRand_C(0, 2) + 0x5B;

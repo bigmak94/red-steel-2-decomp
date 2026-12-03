@@ -941,8 +941,7 @@ void RS2_InputManager_libs::InputManager_RequestPointerInvalidity(float f) {
     if (IB_OK_AT(0x250)) WM_AT(0x250)->Wiimote_RequestPointerInvalidity(f);
 }
 
-// NONMATCHING: NONMATCHING: 91% vector argument copy order (load-all-then-store) not reproduced
-void RS2_InputManager_libs::InputManager_AttractPointer(vector v) {
+void RS2_InputManager_libs::InputManager_AttractPointer(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (IB_OK_AT(0x250)) IB_AT(0x250)->InputBase_AttractPointer(v);
     if (IB_OK_AT(0x254)) IB_AT(0x254)->InputBase_AttractPointer(v);
@@ -1028,7 +1027,7 @@ L474:
 #define IVV(o) (*(vector*)((char*)m_initVars + (o)))
 #define IWM() ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x250)))
 #define IPC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))
-// NONMATCHING: NONMATCHING: 99% vector temp stack slot order and constant register allocation
+// NONMATCHING: 99.5% vector temp stack slot order and constant register allocation
 void RS2_InputManager_libs::InputManager_UpdateSlashValues(float f) {
     SCR2CPP_Context ctx(m_scr);
     float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
@@ -1172,7 +1171,7 @@ END:
 }
 
 // ---- SpecialPowerDetection ----
-// NONMATCHING: NONMATCHING: 94% float register order and stack frame size (0x210 vs 0x200)
+// NONMATCHING: 94.5% float register order and stack frame size (0x210 vs 0x200)
 void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 m1 = InputManager_GetWiiMotionPlusOrientation(0);

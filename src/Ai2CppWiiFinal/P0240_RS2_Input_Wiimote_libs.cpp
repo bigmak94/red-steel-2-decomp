@@ -265,7 +265,7 @@ public:
 };
 
 
-// NONMATCHING: 93.6% last float-constant load (0.0f for sum) and sum/max register assignment differ
+// NONMATCHING: 97.1% last float-constant load (0.0f for sum) and sum/max register assignment differ
 // NONMATCHING: 97% register/stack order of the first-loop maxLen and the sum constant
 // Wiimote_GetWMPAverageSpeed__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
@@ -350,9 +350,8 @@ void RS2_Input_Wiimote_libs::Wiimote_NotifyWMPRecalibration() {
     *(float*)((char*)m_initVars + 0x124) = -v.x;
 }
 
-// NONMATCHING: 94% statement scheduling of the z=0 store vs the second curve call
 // Wiimote_ScaleWMPSlashPointer__22RS2_Input_Wiimote_libsF6vector
-vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPSlashPointer(vector v) {
+vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPSlashPointer(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
     r.x = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xc8), v.x);
@@ -361,9 +360,8 @@ vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPSlashPointer(vector v) {
     return r;
 }
 
-// NONMATCHING: 94% statement scheduling of the z=0 store vs the second curve call
 // Wiimote_ScaleWMPPowerPointer__22RS2_Input_Wiimote_libsF6vector
-vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPPowerPointer(vector v) {
+vector RS2_Input_Wiimote_libs::Wiimote_ScaleWMPPowerPointer(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
     r.x = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xc8), v.x);
@@ -420,9 +418,8 @@ vector RS2_Input_Wiimote_libs::Wiimote_Compute2DProjectionFromM44(MTH_tt_Matrix4
     return ret;
 }
 
-// NONMATCHING: 93% argument-copy scheduling of the by-value vector temporaries
 // Wiimote_Compute2DOrientableProjection__22RS2_Input_Wiimote_libsFl6vector
-vector RS2_Input_Wiimote_libs::Wiimote_Compute2DOrientableProjection(long l, vector v) {
+vector RS2_Input_Wiimote_libs::Wiimote_Compute2DOrientableProjection(long l, const vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
     vector a = InputBase_GetWiiMotionPlusAnglesXYZRecenter(l, v);
@@ -523,7 +520,6 @@ void RS2_Input_Wiimote_libs::Wiimote_ComputeExtrapolatedOrientation(long l) {
     }
 }
 
-// NONMATCHING: 99.6% float temporaries are register-swapped in the x/y correction
 // Wiimote_UpdateWiiMotionPlusDiffBuffer__22RS2_Input_Wiimote_libsFv
 vector RS2_Input_Wiimote_libs::Wiimote_UpdateWiiMotionPlusDiffBuffer() {
     SCR2CPP_Context ctx(m_scr);

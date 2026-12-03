@@ -1750,27 +1750,24 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_InitiliazeSettings() {
 
 struct sAttackDescriptor { char pad[0xdc]; sAttackDescriptor& operator=(const sAttackDescriptor& o); };
 
-// NONMATCHING: 99.2% constant register allocation inside the attack loop differs
 void RS2_EnemyJackalBossPayne_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeAttackDescriptor();
     RS2_Enemy_libs::Enemy_ResetAttackDescriptor();
-    long off = 0x0;
-    for (unsigned long cnt = 0x2f; cnt != 0; cnt--) {
-        *(long*)((char*)m_initVars + off + 0x300c) = 0x1;
-        *(long*)((char*)m_initVars + off + 0x3014) = 0x3;
-        *(long*)((char*)m_initVars + off + 0x3094) = 0x3;
-        *(long*)((char*)m_initVars + off + 0x3098) = 0x2;
-        *(long*)((char*)m_initVars + off + 0x3028) = 0x2;
-        *(float*)((char*)m_initVars + off + 0x2ffc) = 0.5f;
-        *(float*)((char*)m_initVars + off + 0x2fd4) = 0.0f;
-        *(long*)((char*)m_initVars + off + 0x2fd8) = 0x1;
-        *(float*)((char*)m_initVars + off + 0x2fdc) = 1.0f;
-        *(long*)((char*)m_initVars + off + 0x308c) = 0x0;
-        *(long*)((char*)m_initVars + off + 0x301c) = 0x0;
-        *(long*)((char*)m_initVars + off + 0x3018) = 0x0;
-        *(long*)((char*)m_initVars + off + 0x3064) = -1;
-        off += 0xdc;
+    for (long i = 0; i < 0x2f; i++) {
+        *(long*)((char*)m_initVars + i * 0xdc + 0x300c) = 0x1;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3014) = 0x3;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3094) = 0x3;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3098) = 0x2;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3028) = 0x2;
+        *(float*)((char*)m_initVars + i * 0xdc + 0x2ffc) = 0.5f;
+        *(float*)((char*)m_initVars + i * 0xdc + 0x2fd4) = 0.0f;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x2fd8) = 0x1;
+        *(float*)((char*)m_initVars + i * 0xdc + 0x2fdc) = 1.0f;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x308c) = 0x0;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x301c) = 0x0;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3018) = 0x0;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3064) = -1;
     }
     *(float*)((char*)m_initVars + 0x3d14) = 3.5f;
     *(float*)((char*)m_initVars + 0x3d18) = 5.0f;

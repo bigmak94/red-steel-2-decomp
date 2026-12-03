@@ -1728,22 +1728,19 @@ void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeSettings() {
     *(vector*)((char*)m_vars + 0x1e20) = vector(0.0f, 0.0f, 0.100000001f);
 }
 
-// NONMATCHING: 99.5% loop setup: original copies the zero with `mr r5,r3` (off in r3); ours constant-folds it to `li r5,0`
 void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();
-    long off0 = 0;
-    long zero = off0;
-    for (long off = off0, n = 0; n < 47; n++, off += 0xdc) {
-        *(long*)((char*)m_initVars + off + 0x300c) = 1;
-        *(long*)((char*)m_initVars + off + 0x3094) = 3;
-        *(long*)((char*)m_initVars + off + 0x3014) = 3;
-        *(long*)((char*)m_initVars + off + 0x3028) = 2;
-        *(float*)((char*)m_initVars + off + 0x2ffc) = 0.5f;
-        *(float*)((char*)m_initVars + off + 0x2fd4) = 0.0f;
-        *(long*)((char*)m_initVars + off + 0x2fd8) = 1;
-        *(float*)((char*)m_initVars + off + 0x2fdc) = 1.0f;
-        *(long*)((char*)m_initVars + off + 0x30a8) = zero;
+    for (long i = 0; i < 47; i++) {
+        *(long*)((char*)m_initVars + i * 0xdc + 0x300c) = 1;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3094) = 3;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3014) = 3;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x3028) = 2;
+        *(float*)((char*)m_initVars + i * 0xdc + 0x2ffc) = 0.5f;
+        *(float*)((char*)m_initVars + i * 0xdc + 0x2fd4) = 0.0f;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x2fd8) = 1;
+        *(float*)((char*)m_initVars + i * 0xdc + 0x2fdc) = 1.0f;
+        *(long*)((char*)m_initVars + i * 0xdc + 0x30a8) = 0;
     }
     P0191_IF(0x3030) = 3.0f;
     P0191_IF(0x3034) = 5.0f;
@@ -2086,7 +2083,6 @@ void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeAttackDescriptor() {
     P0191_IL(0x4520) = 1;
 }
 
-// NONMATCHING: 98.0% original keeps a sub-struct base pointer in a register (addi r4,r4,0x3390 then stw 0x5834(r4)); ours folds it into addis + negative displacement
 void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeComboDescriptor();
@@ -2278,43 +2274,61 @@ void RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeComboDescriptor() {
     char* pr24_40 = (char*)m_initVars;
     float d187 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_40 + 0x40b4));
     *(float*)(pr24_40 + 0x7980) = (*(float*)(pr24_40 + 0x2d48) * d187);
-    char* q41 = (char*)m_initVars + 0x3390;
-    *(long*)(q41 + 0x5834) = 22;
-    char* q42 = (char*)m_initVars + 0x33a8;
-    *(float*)(q42 + 0x5834) = (1.29999995f * P0191_IF(0x2d48));
-    char* pr24_43 = (char*)m_initVars;
-    float d194 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_43 + 0x42ec));
-    *(float*)(pr24_43 + 0x8be0) = (*(float*)(pr24_43 + 0x2d48) * d194);
-    char* pr24_44 = (char*)m_initVars;
-    float d197 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_44 + 0x4348));
-    *(float*)(pr24_44 + 0x8be4) = (*(float*)(pr24_44 + 0x2d48) * d197);
-    char* q45 = (char*)m_initVars + 0x33b4;
-    *(long*)(q45 + 0x5834) = 0;
-    char* q46 = (char*)m_initVars + 0x33b8;
-    *(float*)(q46 + 0x5834) = (-1.0f * P0191_IF(0x2d48));
-    char* q47 = (char*)m_initVars + 0x35a0;
-    *(long*)(q47 + 0x5834) = 23;
-    char* q48 = (char*)m_initVars + 0x35b8;
-    *(float*)(q48 + 0x5834) = (1.29999995f * P0191_IF(0x2d48));
-    char* pr24_49 = (char*)m_initVars;
-    float d208 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_49 + 0x43c8));
-    *(float*)(pr24_49 + 0x8df0) = (*(float*)(pr24_49 + 0x2d48) * d208);
-    char* q50 = (char*)m_initVars + 0x35c4;
-    *(long*)(q50 + 0x5834) = 0;
-    char* q51 = (char*)m_initVars + 0x35c8;
-    *(float*)(q51 + 0x5834) = (-1.0f * P0191_IF(0x2d48));
-    char* q52 = (char*)m_initVars + 0x37b0;
-    *(long*)(q52 + 0x5834) = 24;
-    char* q53 = (char*)m_initVars + 0x37c8;
-    *(float*)(q53 + 0x5834) = (1.29999995f * P0191_IF(0x2d48));
-    char* pr24_54 = (char*)m_initVars;
-    float d219 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_54 + 0x44a4));
-    *(float*)(pr24_54 + 0x9000) = (*(float*)(pr24_54 + 0x2d48) * d219);
-    char* pr24_55 = (char*)m_initVars;
-    float d222 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_55 + 0x4500));
-    *(float*)(pr24_55 + 0x9004) = (*(float*)(pr24_55 + 0x2d48) * d222);
-    char* q56 = (char*)m_initVars + 0x37d4;
-    *(long*)(q56 + 0x5834) = 0;
-    char* q57 = (char*)m_initVars + 0x37d8;
-    *(float*)(q57 + 0x5834) = (-1.0f * P0191_IF(0x2d48));
+    struct ComboRec {
+        long f00;
+        char pad04[0x14];
+        float f18;
+        float f1c;
+        float f20;
+        long f24;
+        float f28;
+        char pad2c[0x210 - 0x2c];
+    };
+    struct ComboArr {
+        ComboRec a[30];
+        inline ComboRec& operator[](long i) { return a[i]; }
+    };
+    struct ComboInitView {
+        char pad[0x5834];
+        ComboArr recs;
+    };
+    #define CREC(i) (((ComboInitView*)m_initVars)->recs[i])
+    CREC(25).f00 = 22;
+    CREC(25).f18 = (1.29999995f * P0191_IF(0x2d48));
+    {
+        char* pr24_43 = (char*)m_initVars;
+        float d194 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_43 + 0x42ec));
+        ((ComboInitView*)pr24_43)->recs[25].f1c = (*(float*)(pr24_43 + 0x2d48) * d194);
+    }
+    {
+        char* pr24_44 = (char*)m_initVars;
+        float d197 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_44 + 0x4348));
+        ((ComboInitView*)pr24_44)->recs[25].f20 = (*(float*)(pr24_44 + 0x2d48) * d197);
+    }
+    CREC(25).f24 = 0;
+    CREC(25).f28 = (-1.0f * P0191_IF(0x2d48));
+    CREC(26).f00 = 23;
+    CREC(26).f18 = (1.29999995f * P0191_IF(0x2d48));
+    {
+        char* pr24_49 = (char*)m_initVars;
+        float d208 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_49 + 0x43c8));
+        ((ComboInitView*)pr24_49)->recs[26].f1c = (*(float*)(pr24_49 + 0x2d48) * d208);
+    }
+    CREC(26).f24 = 0;
+    CREC(26).f28 = (-1.0f * P0191_IF(0x2d48));
+    CREC(27).f00 = 24;
+    CREC(27).f18 = (1.29999995f * P0191_IF(0x2d48));
+    {
+        char* pr24_54 = (char*)m_initVars;
+        float d219 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_54 + 0x44a4));
+        ((ComboInitView*)pr24_54)->recs[27].f1c = (*(float*)(pr24_54 + 0x2d48) * d219);
+    }
+    {
+        char* pr24_55 = (char*)m_initVars;
+        float d222 = RS2_Enemy_libs::Enemy_GetAnimDuration(*(long*)(pr24_55 + 0x4500));
+        ((ComboInitView*)pr24_55)->recs[27].f20 = (*(float*)(pr24_55 + 0x2d48) * d222);
+    }
+    CREC(27).f24 = 0;
+    CREC(27).f28 = (-1.0f * P0191_IF(0x2d48));
+    #undef CREC
 }

@@ -518,9 +518,9 @@ L5AC:
     }
 }
 
-// NONMATCHING: 66.5% by-value vector params copied in callee; RayPlaneIntersection arg layout approximated
+// NONMATCHING: 99.8% by-value vector params copied in callee; RayPlaneIntersection arg layout approximated
 // TgtMgr_GetCursorProjection__27RS2_Targetting_Manager_libsFRlR6vector6vector6vector
-void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b, vector c, vector d) {
+void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b, vector c, const vector d) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), &pos);
@@ -531,7 +531,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b,
     RayPlaneIntersection(m_scr, *(object*)&m_obj, a, b, n, d, pos, -dot);
 }
 
-// NONMATCHING: 52.1% approximate reconstruction; control flow, debug render and vector math not transcribed exactly
+// NONMATCHING: 53.7% approximate reconstruction; control flow, debug render and vector math not transcribed exactly
 // TgtMgr_UpdatePointing__27RS2_Targetting_Manager_libsF6vector (returns object via hidden pointer)
 object RS2_Targetting_Manager_libs::TgtMgr_UpdatePointing(vector v) {
     object result;

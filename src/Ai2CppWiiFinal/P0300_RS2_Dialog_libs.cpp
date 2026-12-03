@@ -122,6 +122,7 @@ long RS2_Dialog_libs::Dialog_IsDisplayingInGameSubtitles() {
 // NONMATCHING: 93.3% argument evaluation order (original loads the literal base into r4 first)
 static unsigned short lbl_1_rodata_9B40[] = { 0x20, 0 };
 
+// NONMATCHING: 93.3%
 void RS2_Dialog_libs::Dialog_HideCinematicMessage() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     unsigned short* w = lbl_1_rodata_9B40;
@@ -344,7 +345,7 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
 }
 
 // NONMATCHING: 99.0% this/o2 land in r29/r30 swapped vs target; constant registers differ
-void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, object o1, object o2, long l) {
+void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, const object o1, const object o2, long l) {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     Dialog_Functions_Stop();
     if (a == 0) {

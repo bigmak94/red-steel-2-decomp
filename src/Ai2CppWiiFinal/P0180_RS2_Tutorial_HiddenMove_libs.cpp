@@ -235,7 +235,6 @@ struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
 #define HUD_NATIVE() ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e84)))
 
 // RS2_Tutorial_HiddenMove_Play__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 99.9% register assignment of two GetText results in one block
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_Play() {
     SCR2CPP_Context ctx(m_scr);
     long s74 = IV_L(0x74);
@@ -246,9 +245,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_Play() {
     if (IV_L(0x58) != 0) goto L6B24;
     if (IV_L(0x50) != 0) goto L69F4;
     {
-        unsigned short* t2 = RS2_Tutorial_GetText(IV_L(0x358), 2);
-        unsigned short* t3 = RS2_Tutorial_GetText(IV_L(0x358), 3);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, t3, t2);
+        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(IV_L(0x358), 3), RS2_Tutorial_GetText(IV_L(0x358), 2));
         HUD_NATIVE()->Hud_TutorialTooltips_Disable();
         DUMMY_NATIVE()->DummyTuto_SetSkipDamage(0);
         IV_L(0x50) = 1;
@@ -269,13 +266,7 @@ L69F4:
     IV_L(0x50) = 0;
     IV_L(0x58) = 1;
     IV_L(0x60) = 0;
-    {
-        unsigned short* t4;
-        unsigned short* t2;
-        t2 = RS2_Tutorial_GetText(IV_L(0x358), 2);
-        t4 = RS2_Tutorial_GetText(IV_L(0x358), 4);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t4, t2);
-    }
+    HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(IV_L(0x358), 4), RS2_Tutorial_GetText(IV_L(0x358), 2));
     DUMMY_NATIVE()->DummyTuto_FakeKill();
     DUMMY_NATIVE()->DummyTuto_FSMSet(1);
     DUMMY_NATIVE()->DummyTuto_FadeInRequest();
@@ -285,9 +276,7 @@ L6B24:
     if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
     Tutorial_ReinitTimer(0);
     if (IV_L(0x60) == 0) {
-        unsigned short* t2 = RS2_Tutorial_GetText(IV_L(0x358), 2);
-        unsigned short* t3 = RS2_Tutorial_GetText(IV_L(0x358), 3);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, t3, t2);
+        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(IV_L(0x358), 3), RS2_Tutorial_GetText(IV_L(0x358), 2));
     }
     HUD_NATIVE()->Hud_TutorialTooltips_Disable();
     DUMMY_NATIVE()->DummyTuto_SetSkipDamage(0);
@@ -310,11 +299,7 @@ L6BF4:
     IV_L(0x50) = 0;
     IV_L(0x60) = 0;
     IV_L(0x58) = 2;
-    {
-        unsigned short* t2 = RS2_Tutorial_GetText(IV_L(0x358), 2);
-        unsigned short* t7 = RS2_Tutorial_GetText(IV_L(0x358), 7);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t7, t2);
-    }
+    HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(IV_L(0x358), 7), RS2_Tutorial_GetText(IV_L(0x358), 2));
     DUMMY_NATIVE()->DummyTuto_UberFSMSet(1);
     DUMMY_NATIVE()->DummyTuto_FakeKill();
     {
@@ -407,7 +392,6 @@ long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_Functions_Init(SCR* s
 #define DUMMY_OBJ_VAR() ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x24)))
 
 // RS2_Tutorial_Stance_Play__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 99.8% register assignment of GetText results in several blocks
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_Stance_Play() {
     SCR2CPP_Context ctx(m_scr);
     long s74 = IV_L(0x74);
@@ -419,11 +403,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_Stance_Play() {
     if (IV_L(0x50) != 0) goto L6F58;
     if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
     Tutorial_ReinitTimer(0);
-    {
-        unsigned short* t8 = RS2_Tutorial_GetText(IV_L(0x358), 8);
-        unsigned short* t9 = RS2_Tutorial_GetText(IV_L(0x358), 9);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, t9, t8);
-    }
+    HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(IV_L(0x358), 9), RS2_Tutorial_GetText(IV_L(0x358), 8));
     HUD_NATIVE()->Hud_TutorialTooltips_Disable();
     DUMMY_OBJ_VAR()->DummyTuto_SetSkipDamage(0);
     IV_L(0x50) = 1;
@@ -462,11 +442,7 @@ L70B4:
     IV_L(0x58) = 3;
     IV_L(0x60) = 0;
     HUD_NATIVE()->Hud_TutorialTooltips_Disable();
-    {
-        unsigned short* t8 = RS2_Tutorial_GetText(IV_L(0x358), 8);
-        unsigned short* t13 = RS2_Tutorial_GetText(IV_L(0x358), 0xd);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t13, t8);
-    }
+    HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(IV_L(0x358), 0xd), RS2_Tutorial_GetText(IV_L(0x358), 8));
     DUMMY_OBJ_VAR()->DummyTuto_WinSuccessReward(1, 0xfa);
     DUMMY_OBJ_VAR()->DummyTuto_FSMSet(1);
     DUMMY_OBJ_VAR()->DummyTuto_FadeInRequest();
@@ -476,9 +452,7 @@ L1AC:
     if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
     Tutorial_ReinitTimer(0);
     if (IV_L(0x60) == 0) {
-        unsigned short* t11 = RS2_Tutorial_GetText(IV_L(0x358), 0xb);
-        unsigned short* t12 = RS2_Tutorial_GetText(IV_L(0x358), 0xc);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, t12, t11);
+        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(IV_L(0x358), 0xc), RS2_Tutorial_GetText(IV_L(0x358), 0xb));
     }
 L723C:
     HUD_NATIVE()->Hud_TutorialTooltips_Disable();
@@ -515,11 +489,7 @@ L7358:
     if (IV_L(0x60) != 3) goto L7544;
     IV_L(0x60) = 0;
     IV_L(0x58) = 5;
-    {
-        unsigned short* t11 = RS2_Tutorial_GetText(IV_L(0x358), 0xb);
-        unsigned short* t10 = RS2_Tutorial_GetText(IV_L(0x358), 0xa);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t10, t11);
-    }
+    HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(IV_L(0x358), 0xa), RS2_Tutorial_GetText(IV_L(0x358), 0xb));
     DUMMY_OBJ_VAR()->DummyTuto_WinSuccessReward(1, 0xfa);
     DUMMY_OBJ_VAR()->DummyTuto_UberFSMSet(2);
     DUMMY_OBJ_VAR()->DummyTuto_FakeKill();
@@ -770,9 +740,14 @@ END:
 
 #define TXT_9() RS2_Tutorial_GetText(0x95302f9a, 9)
 
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NormOf(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline void SetP(const vector& b, const vector& a, const vector*& pa, const vector*& pb) { pa = &a; pb = &b; }
+inline float VecAngle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+
 // RS2_Tutorial_HiddenMove_ShowActionTooltips__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 90.9% vector locals: stack slot order and vector ctor calls (dir/fwd) do not match
-// NONMATCHING: 99.5% tail jump-table block register assignment (r28/r29 swapped)
+// NONMATCHING: 99.6%
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() {
     SCR2CPP_Context ctx(m_scr);
     HUD_NATIVE()->Hud_TutorialTooltips_Multi_Enable(0);
@@ -783,44 +758,29 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() 
         r31 = 2;
     }
     switch (*(long*)((char*)m_vars + 0x18)) {
-    case 7: {
-        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, t);
+    case 7:
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, RS2_Tutorial_GetText(0x95302f9a, 9));
         break;
-    }
     case 1:
-    case 2: {
-        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, t);
+    case 2:
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, RS2_Tutorial_GetText(0x95302f9a, 9));
         break;
-    }
     case 3:
-    case 6: {
-        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 5);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x438, t);
-        t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, t);
+    case 6:
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x438, RS2_Tutorial_GetText(0x95302f9a, 5));
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, RS2_Tutorial_GetText(0x95302f9a, 9));
         break;
-    }
-    case 5: {
-        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 5);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2dc, t);
-        t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, t);
+    case 5:
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2dc, RS2_Tutorial_GetText(0x95302f9a, 5));
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, RS2_Tutorial_GetText(0x95302f9a, 9));
         break;
-    }
-    case 0: {
-        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, t);
-        t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, t);
+    case 0:
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, RS2_Tutorial_GetText(0x95302f9a, 9));
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, RS2_Tutorial_GetText(0x95302f9a, 9));
         break;
-    }
-    case 4: {
-        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
-        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x3c, t);
+    case 4:
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x3c, RS2_Tutorial_GetText(0x95302f9a, 9));
         break;
-    }
     default:
         break;
     }
@@ -837,56 +797,33 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() 
         if (v > 7) goto END;
         goto L56;
     L1:
-        {
-            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 1);
-            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x2bf, t);
-        }
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x2bf, RS2_Tutorial_GetText(0x95302f9a, 1));
         goto END;
     LE:
-        {
-            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 2);
-            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x262, t);
-        }
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x262, RS2_Tutorial_GetText(0x95302f9a, 2));
         goto END;
     L56:
-        {
-            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 4);
-            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
-        }
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, RS2_Tutorial_GetText(0x95302f9a, 4));
         goto END;
     L4:
         if ((unsigned long)(IV_L(0x58) - 4) <= 1) {
-            vector v1;
-            vector v2;
             object d = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
             if (d.m_handle != 0) {
-                OBJ_PosGet_C((OBJ*)d.m_handle, &v1);
-                OBJ_PosGet_C((OBJ*)lbl_1_bss_610.a0, &v2);
-                vector dir(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z);
-                vector nrm;
-                MTH_VecNormalize_C(&dir, &nrm);
-                vector fwd(0.0f, 0.0f, 1.0f);
-                vector sight;
-                OBJ_SightGet_C((OBJ*)lbl_1_bss_610.a0, &sight);
-                float ang = MTH_VecAngle_C(&nrm, &sight, &fwd);
+                const vector *p1, *p2;
+                vector nrm = NormOf((SetP(PosOf((OBJ*)lbl_1_bss_610.a0), PosOf((OBJ*)d.m_handle), p1, p2), vector(p2->x - p1->x, p2->y - p1->y, p2->z - p1->z)));
+                float ang = VecAngle(nrm, SightOf((OBJ*)lbl_1_bss_610.a0), vector(0.0f, 0.0f, 1.0f));
                 if (ang > 0.0f) {
-                    unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 0x10);
-                    HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
+                    HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, RS2_Tutorial_GetText(0x95302f9a, 0x10));
                 } else {
-                    unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 0xf);
-                    HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x334, t);
+                    HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x334, RS2_Tutorial_GetText(0x95302f9a, 0xf));
                 }
             }
         } else {
-            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 4);
-            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, RS2_Tutorial_GetText(0x95302f9a, 4));
         }
         goto END;
     L7:
-        {
-            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 0x11);
-            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x14, t);
-        }
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x14, RS2_Tutorial_GetText(0x95302f9a, 0x11));
     END:
         ;
     }
@@ -895,7 +832,6 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() 
 #define MGR_OBJ(off) ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_610.a8, 0, 0)))
 
 // RS2_Tutorial_FinishKill_Play__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 99.8% register reuse of the initVars pointer in the tail blocks
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_FinishKill_Play() {
     S610* p = &lbl_1_bss_610;
     SCR2CPP_Context ctx(m_scr);
@@ -906,13 +842,9 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_FinishKill_Play() {
     }
     if (IV_L(0x58) == 4) {
         if (IV_L(0x50) == 0) {
-            if (Tutorial_WaitForTimer(1.5f, 0) == 0) goto END;
+            if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
             Tutorial_ReinitTimer(0);
-            {
-                unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
-                unsigned short* t15 = RS2_Tutorial_GetText(IV_L(0x358), 0xf);
-                HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, t15, t14);
-            }
+            HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(IV_L(0x358), 0xf), RS2_Tutorial_GetText(IV_L(0x358), 0xe));
             HUD_NATIVE()->Hud_TutorialTooltips_Disable();
             DUMMY_NATIVE()->DummyTuto_SetSkipDamage(0);
             IV_L(0x50) = 1;
@@ -958,11 +890,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_FinishKill_Play() {
         IV_L(0x50) = 0;
         IV_L(0x58) = 5;
         HUD_NATIVE()->Hud_TutorialTooltips_Disable();
-        {
-            unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
-            unsigned short* t16 = RS2_Tutorial_GetText(IV_L(0x358), 0x10);
-            HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t16, t14);
-        }
+        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(IV_L(0x358), 0x10), RS2_Tutorial_GetText(IV_L(0x358), 0xe));
         DUMMY_NATIVE()->DummyTuto_FSMSet(1);
         DUMMY_NATIVE()->DummyTuto_FadeInRequest();
         goto END;
@@ -971,9 +899,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_FinishKill_Play() {
         if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
         Tutorial_ReinitTimer(0);
         if (IV_L(0x60) == 0) {
-            unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
-            unsigned short* t15 = RS2_Tutorial_GetText(IV_L(0x358), 0xf);
-            HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(2, t15, t14);
+            HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(IV_L(0x358), 0xf), RS2_Tutorial_GetText(IV_L(0x358), 0xe));
             ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a4, 0, 0)))->Tutorial_Video_Manager_RequestPlay(IV_L(0x35c), 1, 1);
         }
         HUD_NATIVE()->Hud_TutorialTooltips_Disable();
@@ -1029,11 +955,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_FinishKill_Play() {
     }
     IV_L(0x60) = 0;
     IV_L(0x58) = 6;
-    {
-        unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
-        unsigned short* t16 = RS2_Tutorial_GetText(IV_L(0x358), 0x10);
-        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t16, t14);
-    }
+    HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(IV_L(0x358), 0x10), RS2_Tutorial_GetText(IV_L(0x358), 0xe));
     return;
 FSMBLK:
     DUMMY_NATIVE()->DummyTuto_FSMSet(1);

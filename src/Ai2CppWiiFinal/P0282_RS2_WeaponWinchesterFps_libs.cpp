@@ -471,8 +471,7 @@ void RS2_WeaponWinchesterFps_libs::Weapon_Play_Shoot() {
 }
 
 // Weapon_PlayImpactSFX__28RS2_WeaponWinchesterFps_libsFl6vector6vectorl6object
-// NONMATCHING: 83.8% vector/object argument temporaries are copied in a different order
-void RS2_WeaponWinchesterFps_libs::Weapon_PlayImpactSFX(long a, vector b, vector c, long d, object e) {
+void RS2_WeaponWinchesterFps_libs::Weapon_PlayImpactSFX(long a, const vector b, const vector c, long d, const object e) {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Wpn_LaunchImpact(*(long*)((char*)m_vars + 0x34), a, b, c, d, e);
 }

@@ -1887,8 +1887,7 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateHUDAfterShoot(MDF* mdf) {
     }
 }
 
-// NONMATCHING: 95.9% vector parameter copy scheduling differs
-long RS2_Pawn_Player_libs::PawnPlr_ShootBulletToward(vector v, long a, float f) {
+long RS2_Pawn_Player_libs::PawnPlr_ShootBulletToward(const vector v, long a, float f) {
     SCR2CPP_Context ctx(m_scr);
     long gun = PawnPlr_GetGun();
     if (gun != 0) {
@@ -1900,8 +1899,7 @@ long RS2_Pawn_Player_libs::PawnPlr_ShootBulletToward(vector v, long a, float f) 
     return 0;
 }
 
-// NONMATCHING: 91.5% vector temp copies and register order differ
-long RS2_Pawn_Player_libs::PawnPlr_ShootBullet(vector v, float f) {
+long RS2_Pawn_Player_libs::PawnPlr_ShootBullet(const vector v, float f) {
     SCR2CPP_Context ctx(m_scr);
     long gun = PawnPlr_GetGun();
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetLockedTarget();
@@ -1916,8 +1914,7 @@ long RS2_Pawn_Player_libs::PawnPlr_ShootBullet(vector v, float f) {
     return 0;
 }
 
-// NONMATCHING: 89.0% temp vector placement and register order differ
-void RS2_Pawn_Player_libs::PawnPlr_Shoot(vector v, long flag) {
+void RS2_Pawn_Player_libs::PawnPlr_Shoot(const vector v, long flag) {
     SCR2CPP_Context ctx(m_scr);
     PawnPlr_WeaponReinitGoodHand();
     if (flag != 0) {
@@ -2015,6 +2012,7 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateAbilityToParryAttack() {
 
 // NONMATCHING: 94.7% spiral loop codegen and temp layout differ
 inline vector GridPosOf(GRI* g, vector& p) { vector r; GRID_PosGet_C(g, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
+// NONMATCHING: 94.7%
 long RS2_Pawn_Player_libs::PawnPlr_GRID_ValidatePosition(long maxRing, vector& pos) {
     SCR2CPP_Context ctx(m_scr);
     long res = 0;

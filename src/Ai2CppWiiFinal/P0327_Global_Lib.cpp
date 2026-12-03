@@ -37,7 +37,6 @@ void Global_ResetCheckstock(SCR* scr, object o, long* p) {
 
 static char lbl_1_rodata_B2C8[] = "[Loading] Can't Find Spawner, Duplicated objects attached to RS2_Base !!\n";
 
-// NONMATCHING: 99% one extra register move in the world-lookup branch
 long Global_GetCurrentGlobalWorld(SCR* scr, object o) {
     long r;
     if (*(long*)(UNIV() + 0x13e68) != 0) {
@@ -49,7 +48,6 @@ long Global_GetCurrentGlobalWorld(SCR* scr, object o) {
     return r;
 }
 
-// NONMATCHING: 94% compare-tree shape differs (original is a different binary-search layout)
 long Global_IsWorldInFix(SCR* scr, object o, long w) {
     switch (w) {
     case 0x10000120:
@@ -76,8 +74,7 @@ object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c) {
     return r;
 }
 
-// NONMATCHING: 82% register order of the duplicated handle vs the world argument copy
-object Global_DuplicateInGlobal(SCR* scr, object a, object b) {
+object Global_DuplicateInGlobal(SCR* scr, const object a, const object b) {
     OBJ* d = OBJ_Duplicate_C((OBJ*)b.m_handle);
     object r = ObjH(d);
     OBJ_WorldAssign_C(d, Global_GetCurrentGlobalWorld(scr, a));

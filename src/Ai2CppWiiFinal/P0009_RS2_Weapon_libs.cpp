@@ -800,8 +800,8 @@ vector RS2_Weapon_libs::Weapon_GetMuzzleOffset() {
     return vector(0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 57.7% register/stack allocation of temporaries, not fully resolved
-void RS2_Weapon_libs::Weapon_SfxFeedbackFFShoot(vector v) {
+// NONMATCHING: 59.1% register/stack allocation of temporaries, not fully resolved
+void RS2_Weapon_libs::Weapon_SfxFeedbackFFShoot(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
     if (mdf != 0) {
@@ -909,8 +909,8 @@ long RS2_Weapon_libs::Weapon_SfxFeedbackShoot(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 51.4% parameter register assignment differs
-void RS2_Weapon_libs::Weapon_SfxTrailShoot(vector a, vector b, vector c) {
+// NONMATCHING: 54.0% parameter register assignment differs
+void RS2_Weapon_libs::Weapon_SfxTrailShoot(const vector a, const vector b, const vector c) {
     SCR2CPP_Context ctx(m_scr);
     RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
         *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
@@ -938,8 +938,8 @@ void RS2_Weapon_libs::Weapon_SfxTrailShoot(vector a, vector b, vector c) {
     }
 }
 
-// NONMATCHING: 81.9% register/stack allocation and some expression order
-void RS2_Weapon_libs::Weapon_AddImpact(vector pos, long kind, object a, object b, object c, float fp) {
+// NONMATCHING: 83.4% register/stack allocation and some expression order
+void RS2_Weapon_libs::Weapon_AddImpact(const vector pos, long kind, const object a, const object b, const object c, float fp) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     if (kind != 0) {

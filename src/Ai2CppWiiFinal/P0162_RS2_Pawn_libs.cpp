@@ -346,8 +346,7 @@ object RS2_Pawn_libs::Pawn_GetCollisionCylinder() {
     return *(object*)((char*)m_vars + 0x294);
 }
 
-// NONMATCHING: 97.9% scheduling of the v1 vector copy before the AttachObjectToBone call (loads not interleaved)
-void RS2_Pawn_libs::Pawn_AddImpactArea(long t, long b, long c, vector v1, vector v2, vector v3) {
+void RS2_Pawn_libs::Pawn_AddImpactArea(long t, long b, long c, const vector v1, const vector v2, const vector v3) {
     void** p = lbl_1_bss_5B0;
     SCR2CPP_Context ctx(m_scr);
     if (VL(0x2a0) < 8) {
@@ -438,7 +437,7 @@ vector RS2_Pawn_libs::Pawn_GetSlashImpactAreaSize(long i) {
 }
 
 // NONMATCHING: 82.8% MDF-fallback register allocation (mdf kept in r0 instead of r3) and staging loads
-void RS2_Pawn_libs::Pawn_Component_Add(S_PawnComponent s) {
+void RS2_Pawn_libs::Pawn_Component_Add(const S_PawnComponent s) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)s.idx > 4) {
         return;

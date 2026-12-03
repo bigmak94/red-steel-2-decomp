@@ -354,8 +354,8 @@ void RS2_SliceVolumeUpperPart_libs::Actor_TakeDamage(S_DamageContext ctx) {
     }
 }
 // SliceVolumeUpperPart_Init__29RS2_SliceVolumeUpperPart_libsF6object
-// NONMATCHING: 92.4% register/constant scheduling in the physics setup block
-void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Init(object o) {
+// NONMATCHING: 95.5% register/constant scheduling in the physics setup block
+void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Init(const object o) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 0;
     MDF* mdf0 = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);

@@ -1018,8 +1018,7 @@ long GEEA_Mover_libs::GEEA_Mover_IsInSin(vector v, float f, long b) {
     return 0;
 }
 
-// NONMATCHING: 91.8% by-value vector argument copy register order differs
-long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMe(vector v) {
+long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMe(const vector v) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     long __r = GEEA_Mover_IsInSin(v, FLD(float, m_initVars, 0x774), 0);
@@ -1027,8 +1026,7 @@ long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMe(vector v) {
     return __r;
 }
 
-// NONMATCHING: 91.8% by-value vector argument copy register order differs
-long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMeForHit(vector v) {
+long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMeForHit(const vector v) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     long __r = GEEA_Mover_IsInSin(v, FLD(float, m_initVars, 0x778), 0);
@@ -1037,8 +1035,7 @@ long GEEA_Mover_libs::GEEA_Mover_IsInFrontOfMeForHit(vector v) {
 }
 
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
-// NONMATCHING: 87.0% stack slot order of sight/negation temporaries differs
-long GEEA_Mover_libs::GEEA_Mover_Functions_IsInMyFieldOfView(vector v) {
+long GEEA_Mover_libs::GEEA_Mover_Functions_IsInMyFieldOfView(const vector v) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     long __r = GEEA_Mover_IsInSin(v, FLD(float, m_initVars, 0x770), GEEA_Mover_SightIsRevert(-SightOfObj(m_obj)));

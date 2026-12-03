@@ -1439,19 +1439,17 @@ float MTH_FloatCos_C(float);
 void RS2_EnemyEnforcerHeavy_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();
-    long off = 0;
-    for (long n = 0x2F; n != 0; --n) {
-        *(long*)((char*)m_initVars + off + 0x300C) = 2;
-        *(long*)((char*)m_initVars + off + 0x3094) = 7;
-        *(long*)((char*)m_initVars + off + 0x3014) = 0;
-        *(long*)((char*)m_initVars + off + 0x3018) = 0;
-        *(long*)((char*)m_initVars + off + 0x3028) = 1;
-        *(long*)((char*)m_initVars + off + 0x3098) = 2;
-        *(float*)((char*)m_initVars + off + 0x2FFC) = 0.5f;
-        *(float*)((char*)m_initVars + off + 0x2FD4) = 0.0f;
-        *(long*)((char*)m_initVars + off + 0x2FD8) = 1;
-        *(float*)((char*)m_initVars + off + 0x2FDC) = 1.0f;
-        off += 0xDC;
+    for (long i = 0; i < 0x2F; i++) {
+        *(long*)((char*)m_initVars + i * 0xDC + 0x300C) = 2;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3094) = 7;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3014) = 0;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3018) = 0;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3028) = 1;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3098) = 2;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x2FFC) = 0.5f;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x2FD4) = 0.0f;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x2FD8) = 1;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x2FDC) = 1.0f;
     }
     *(float*)((char*)m_initVars + 0xB1B8) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromHandle((long)m_obj), 45.0f));
     *(float*)((char*)m_initVars + 0xB1BC) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromHandle((long)m_obj), 90.0f));
@@ -1491,19 +1489,19 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_InitiliazeAttackDescriptor() {
     *(float*)((char*)m_initVars + 0x3150) = 1.0f;
     *(long*)((char*)m_initVars + 0x314C) = 1;
     *(long*)((char*)m_initVars + 0x3154) = -1;
-    *(sAttackDescriptor*)((char*)m_initVars + 0x3188) = *(sAttackDescriptor*)((char*)m_initVars + 0x2FD0);
+    { sAttackDescriptor* atk = (sAttackDescriptor*)((char*)m_initVars + 0x2FD0); atk[2] = atk[0]; }
     *(long*)((char*)m_initVars + 0x31BC) = 12;
     *(float*)((char*)m_initVars + 0x31E8) = 4.0f;
     *(float*)((char*)m_initVars + 0x31EC) = 30.0f;
-    *(sAttackDescriptor*)((char*)m_initVars + 0x3264) = *(sAttackDescriptor*)((char*)m_initVars + 0x2FD0);
+    { sAttackDescriptor* atk = (sAttackDescriptor*)((char*)m_initVars + 0x2FD0); atk[3] = atk[0]; }
     *(long*)((char*)m_initVars + 0x3298) = 13;
     *(float*)((char*)m_initVars + 0x32C4) = 4.0f;
     *(float*)((char*)m_initVars + 0x32C8) = 30.0f;
-    *(sAttackDescriptor*)((char*)m_initVars + 0x3340) = *(sAttackDescriptor*)((char*)m_initVars + 0x2FD0);
+    { sAttackDescriptor* atk = (sAttackDescriptor*)((char*)m_initVars + 0x2FD0); atk[4] = atk[0]; }
     *(float*)((char*)m_initVars + 0x33A0) = 4.0f;
     *(float*)((char*)m_initVars + 0x33A4) = 30.0f;
     *(long*)((char*)m_initVars + 0x3374) = 10;
-    *(sAttackDescriptor*)((char*)m_initVars + 0x341C) = *(sAttackDescriptor*)((char*)m_initVars + 0x2FD0);
+    { sAttackDescriptor* atk = (sAttackDescriptor*)((char*)m_initVars + 0x2FD0); atk[5] = atk[0]; }
     *(float*)((char*)m_initVars + 0x347C) = 4.0f;
     *(float*)((char*)m_initVars + 0x3480) = 30.0f;
     *(long*)((char*)m_initVars + 0x3450) = 11;

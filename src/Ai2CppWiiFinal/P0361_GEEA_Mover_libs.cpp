@@ -785,8 +785,8 @@ float GEEA_Mover_libs::GEEA_Mover_ShadowSize() {
     return r;
 }
 
-// NONMATCHING: 91.4% clamp register allocation differs (colour uses shifts, matches)
-void GEEA_Mover_libs::GEEA_Mover_UpdateShadow(vector v) {
+// NONMATCHING: 94.4% clamp register allocation differs (colour uses shifts, matches)
+void GEEA_Mover_libs::GEEA_Mover_UpdateShadow(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (*(OBJ**)((char*)m_vars + 0x28) != 0 && *(long*)((char*)m_initVars + 0x2d0) != 0) {
         vector p = GEEA_Mover_GetParamPositionAtFloor(v) + *(vector*)((char*)m_initVars + 0x2d4);
@@ -1048,8 +1048,7 @@ float GEEA_Mover_libs::Geea_GetSnapDistance() {
     return *(float*)((char*)m_initVars + 0xbe0);
 }
 
-// NONMATCHING: 93.7% vector argument copy order differs
-long GEEA_Mover_libs::Geea_GetZde(vector v) {
+long GEEA_Mover_libs::Geea_GetZde(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x5e4) != 0) {
         return ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_initVars + 0x5e4)))->GEEA_Spawner_GetZDEOver(v);
@@ -1057,14 +1056,12 @@ long GEEA_Mover_libs::Geea_GetZde(vector v) {
     return -1;
 }
 
-// NONMATCHING: 92.5% vector argument copy order differs
-long GEEA_Mover_libs::Geea_ExistZde(vector v) {
+long GEEA_Mover_libs::Geea_ExistZde(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     return Geea_GetZde(v) >= 0;
 }
 
-// NONMATCHING: 93.8% vector argument copy order differs
-long GEEA_Mover_libs::Geea_FindZde(vector v) {
+long GEEA_Mover_libs::Geea_FindZde(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     long z = Geea_GetZde(v);
     if (z >= 0) {

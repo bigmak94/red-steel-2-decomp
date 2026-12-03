@@ -803,6 +803,7 @@ inline object TK_ObjMe() { return TK_ObjFromHandle(SCR_ObjMe_C()); }
 #define IVEC(idx) ((vector*)((char*)m_initVars + 0xA2D0 + (idx) * 0x1c))
 #define IVEC2(idx) ((vector*)((char*)m_initVars + 0xA2DC + (idx) * 0x1c))
 #define IFL(idx) ((float*)((char*)m_initVars + 0xA2E8 + (idx) * 0x1c))
+// NONMATCHING: 99.8%
 void RS2_Enemy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     vector p0b8;
@@ -1009,8 +1010,7 @@ void RS2_Enemy_libs::Pawn_ProcessEnemyMeleeAttackImpact(object) {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 94.6% only the order of the handle load vs the float-constant lis differs
-void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(object o) {
+void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_CanBeDamagedByTargetBullet()) {
         unsigned long raw[0x74 / 4];
@@ -1021,7 +1021,7 @@ void RS2_Enemy_libs::Pawn_ProcessEnemyShootStart(object o) {
     }
 }
 
-void RS2_Enemy_libs::Pawn_ProcessMyMeleeAttackParried(object o) {
+void RS2_Enemy_libs::Pawn_ProcessMyMeleeAttackParried(const object o) {
     SCR2CPP_Context ctx(m_scr);
     object none;
     ((RS2_Pawn_libs*)this)->Pawn_SetImpactAreaColmap(none);

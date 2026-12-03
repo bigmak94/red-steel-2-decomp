@@ -91,8 +91,8 @@ void OBJ_RotateLocalY_C(OBJ*, float);
 void OBJ_RotateLocalX_C(OBJ*, float);
 void OBJ_HorizonGet_C(OBJ*, MTH_tt_Vector3*);
 
-// NONMATCHING: 96.6% register allocation of this/loop variables (original keeps this in r26, j in r25)
-void RS2_FenceUP_libs::FenceUP_Init(object a, object b, object c) {
+// NONMATCHING: 98.5% register allocation of this/loop variables (original keeps this in r26, j in r25)
+void RS2_FenceUP_libs::FenceUP_Init(const object a, const object b, const object c) {
     SCR2CPP_Context ctx(m_scr);
     if ((OBJ*)a.m_handle != 0) {
         MTH_tt_Vector3 pos, sight, bank;

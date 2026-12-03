@@ -242,8 +242,7 @@ void RS2_Shockwave_libs::Init(SCR* scr) {
 
 inline void ZdeSetMinMaxV(ZDE* z, const vector& mn, const vector& mx) { ZDE_SetMinMax_C(z, (MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&mx); }
 
-// NONMATCHING: 99.1% instruction scheduling of the constant loads vs the dmg word copies (t10 was wrongly 10.0f: fixed to 2.5f)
-void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b, vector c, object d) {
+void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b, vector c, const object d) {
     SCR2CPP_Context sc(m_scr);
     IV->v20 = a;
     IV->v2c = b;

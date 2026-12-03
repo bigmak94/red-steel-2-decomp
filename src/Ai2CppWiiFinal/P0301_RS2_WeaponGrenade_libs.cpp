@@ -712,8 +712,8 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_InitWall() {
 }
 
 // WeaponShoot__22RS2_WeaponGrenade_libsF6object6vector6vectorl
-// NONMATCHING: 93.3% stack frame / local slot layout
-void RS2_WeaponGrenade_libs::WeaponShoot(object o, vector a, vector b, long c) {
+// NONMATCHING: 95.1% stack frame / local slot layout
+void RS2_WeaponGrenade_libs::WeaponShoot(const object o, vector a, vector b, long c) {
     SCR2CPP_Context ctx(m_scr);
     if (RS2G_MV_L(0x16c) > 0) {
         vector p;

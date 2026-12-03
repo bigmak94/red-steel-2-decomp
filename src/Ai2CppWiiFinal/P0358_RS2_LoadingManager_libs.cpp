@@ -411,7 +411,7 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_CancelCurrentLoad(long a, long 
 }
 
 // NONMATCHING: 89.3% early-exit block layout and signal copy loop differ
-void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroup(object o, SCR_tt_Signal_ s, unsigned long a, long unused, unsigned long b, long d) {
+void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroup(const object o, SCR_tt_Signal_ s, unsigned long a, long unused, unsigned long b, long d) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0xd4) != 0 && IVL(0xe4) == 0) {
         if (IVL(0x2a8) != 0) {
@@ -583,6 +583,7 @@ long RS2_LoadingManager_libs::LoadingManager_LastInit(ViD_tt_Stock_& s) {
     return 0;
 }
 
+// NONMATCHING: 99.8%
 long RS2_LoadingManager_libs::LoadingManager_CurrentLevelGet() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long key = OBJ_KeyGet_C(m_obj);

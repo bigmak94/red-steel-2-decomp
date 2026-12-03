@@ -793,18 +793,14 @@ long RS2_EnemyJackalHeavy_libs::Enemy_IsInFKRangeForCurrentStance() {
 }
 
 // Enemy_InitiliazeAttackDescriptor__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 98.6% constant preload scheduling in straight-line store block
 void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();
-    vector v20(0.0f, 0.0f, 2.1f);
-    *(vector*)((char*)m_vars + 0x820) = v20;
+    *(vector*)((char*)m_vars + 0x820) = vector(0.0f, 0.0f, 2.1f);
     *(float*)((char*)m_vars + 0x82C) = 1.2f;
     *(float*)((char*)m_vars + 0x830) = 3.0f;
-    vector v14(1.0f, 2.0f, 2.3f);
-    *(vector*)((char*)m_vars + 0x834) = v14;
-    vector v08(0.0f, 0.0f, 0.1f);
-    *(vector*)((char*)m_vars + 0x1E20) = v08;
+    *(vector*)((char*)m_vars + 0x834) = vector(1.0f, 2.0f, 2.3f);
+    *(vector*)((char*)m_vars + 0x1E20) = vector(0.0f, 0.0f, 0.1f);
     for (long i = 0; i < 2; i++) {
         *(long*)((char*)m_vars + 0x2C48 + i * 4) = -1;
     }
@@ -1066,7 +1062,6 @@ void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeAttackDescriptor() {
 }
 
 // Enemy_InitiliazeComboDescriptor__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 99.7% constant register scheduling differs
 void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeComboDescriptor();
@@ -1083,7 +1078,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeComboDescriptor() {
     *(float*)((char*)m_initVars + 0x6D18) = 0.5f;
     *(float*)((char*)m_initVars + 0x6D20) = 0.0f;
     *(long*)((char*)m_initVars + 0x5C54) = 2;
-    *(float*)((char*)m_initVars + 0x5C6C) = 0.4f;
+    *(float*)((char*)m_initVars + 0x5C6C) = 0.2f;
     *(long*)((char*)m_initVars + 0x5C68) = 0;
     *(long*)((char*)m_initVars + 0x5E64) = 3;
     *(long*)((char*)m_initVars + 0x5E68) = 0x10;
@@ -1191,8 +1186,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_HeavyActiveGridTag(vector pos, long flag) 
 }
 
 // Enemy_ActiveGridTag_Pos__25RS2_EnemyJackalHeavy_libsF6vectorll
-// NONMATCHING: 91.0% by-value vector argument copy scheduling differs
-void RS2_EnemyJackalHeavy_libs::Enemy_ActiveGridTag_Pos(vector pos, long a, long b) {
+void RS2_EnemyJackalHeavy_libs::Enemy_ActiveGridTag_Pos(const vector pos, long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ActiveGridTag_Pos(pos, a, b);
 }

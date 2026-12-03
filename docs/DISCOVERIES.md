@@ -392,3 +392,26 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   `li/srwi/srawi/subfc/adde` = `ok = x <= K`. Replace bit hacks with the plain compare. Drop explicit
   `if ((unsigned)x <= N)` guards before a dense switch (the switch emits its own range check). Two-level table
   index: `m_vars + DISP + g*S1 + p*S2` (displacement first, then outer, then inner index).
+
+## Round 4 findings (lead + fixers, 2026-12-03)
+- **`const` on by-value `vector`/`object`/struct PARAMETERS** (lead-verified, swept over every file): the
+  "original loads all argument words first, then stores" family (Weapon_PlayImpactSFX, GetBorderDistAbs,
+  InputManager_AttractPointer, PawnPlr_Shoot*, Wiimote_Scale*, MSGLIB_SendMessage(S_Message),
+  DoShootDirect(sHitInfo) ...) matches by declaring the forwarded parameter `const vector v` /
+  `const object o` in the DEFINITION. Mangling is unchanged. Sweep: `build/tmp/const_probe/sweep_const*.py`.
+- **`addi rB,rIV,K1` + `stw x, K2(rB)` with K1+K2 > 0x7FFF** (instead of `addis rB,rIV,1` + negative
+  displacement): the original indexes a record array through an INLINE `operator[]`:
+  `struct Arr { Rec a[N]; inline Rec& operator[](long i) { return a[i]; } };`
+  `struct View { char pad[BASE]; Arr recs; };` then `((View*)m_initVars)->recs[25].f00 = 22;`.
+  A plain array member (`Rec recs[N]`) folds into addis. Fixed Enemy_InitiliazeComboDescriptor in P0191,
+  P0384, P0193 (for whole-record copies keep a `long w[N]` view for the copy and a field view for stores).
+  The same `atk[idx] = atk[0]` through a typed base pointer fixed sAttackDescriptor copies (P0236).
+- **Attack-descriptor init loops** (`li r10,0` then `mr rX,r10` copies for every zero): write
+  `for (long i = 0; i < 47; i++) *(T*)((char*)m_initVars + i * 0xdc + 0x300c) = ...;` (index*stride +
+  displacement, no explicit `off` variable). Fixed P0191, P0233, P0236, P0384.
+- Vector stores to m_vars written `*(vector*)(...) = vector(a,b,c);` inline (not a named local then copy):
+  fixed P0169 AttackDescriptor (named locals add the stack slots / `mr r4,r3` pattern).
+- Long switch bodies: call results passed straight into arguments (`F(IVW(0x20), GetUpgrade(SW(0xc)))`)
+  instead of `long a = GetUpgrade(...)` fixed r28/r29 swaps (P0378 MagmaCallBack, 4448 B).
+- `MTH_tt_Matrix44` (P0239 fixer): offset +0x30 is a `vector t;` with `MTH_tt_Matrix44() {}` and no
+  user copy ctor; that one definition matches __as__, __ct__ copy and the by-value block copy.

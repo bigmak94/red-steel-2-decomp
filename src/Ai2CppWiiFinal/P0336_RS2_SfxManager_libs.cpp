@@ -213,8 +213,8 @@ void RS2_SfxManager_libs::SfxManager_DBG_StrObj(char* s, object o) {
     DBG_TraceEOL_C(m_scr, 0);
 }
 
-// NONMATCHING: 74.8% logic decoded; string-table/slot allocation and per-store reloads not reproduced
-long RS2_SfxManager_libs::SfxManager_RegisterGroup(long p1, object g, long p3, long p4, long p5, long p6) {
+// NONMATCHING: 76.2% logic decoded; string-table/slot allocation and per-store reloads not reproduced
+long RS2_SfxManager_libs::SfxManager_RegisterGroup(long p1, const object g, long p3, long p4, long p5, long p6) {
     char* base = (char*)sfxstr2;
     SCR2CPP_Context ctx(m_scr);
     MDF* mdfG = OBJ_MDFGet_C((OBJ*)g.m_handle, 10, 0);
@@ -734,8 +734,8 @@ long RS2_SfxManager_libs::SfxManager_GetIdInArea(object a, long b, object c, lon
     return best;
 }
 
-// NONMATCHING: 89.0% frame layout of the object copies differs
-long RS2_SfxManager_libs::SfxManager_IdGet(object a, long b, object c, long d, long e) {
+// NONMATCHING: 98.9% frame layout of the object copies differs
+long RS2_SfxManager_libs::SfxManager_IdGet(const object a, long b, const object c, long d, long e) {
     char* base = (char*)sfxstr;
     SCR2CPP_Context ctx(m_scr);
     long ret = -1;
@@ -876,6 +876,7 @@ void RS2_SfxManager_libs::SfxManager_IdSetFather(long id, object o) {
 inline vector HorizonOfObj(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector BankingOfObj(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+// NONMATCHING: 94.9%
 void RS2_SfxManager_libs::SfxManager_IdUpdateOffset(long id) {
     SCR2CPP_Context ctx(m_scr);
     vector off = *(vector*)((char*)m_initVars + id * 0x44 + 0x3E18);

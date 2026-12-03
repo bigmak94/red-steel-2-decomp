@@ -683,9 +683,8 @@ void RS2_EnemyManager_libs::EnemyManager_ErrorStringAndFloat(char* s, float f) {
     Debug_TraceFloat(m_scr, ObjP(m_obj), f);
     Debug_TraceEOL(m_scr, ObjP(m_obj));
 }
-// NONMATCHING: 96.9% vector arg copy: original loads x,y,z into r6,r3,r0 before storing; ours interleaves
 // EnemyManager_ErrorStringAndVector__21RS2_EnemyManager_libsFPc6vector (304)
-void RS2_EnemyManager_libs::EnemyManager_ErrorStringAndVector(char* s, vector v) {
+void RS2_EnemyManager_libs::EnemyManager_ErrorStringAndVector(char* s, const vector v) {
     SCR2CPP_Context ctx(m_scr);
     Debug_SetOutputNum(m_scr, ObjP(m_obj), 2);
     Debug_TraceString(m_scr, ObjP(m_obj), "Error Enemy : ");
@@ -953,9 +952,9 @@ float RS2_EnemyManager_libs::EnemyManager_GetTicketTime() {
     }
     { float t = 4.0f; return t; }
 }
-// NONMATCHING: 96.2% o.m_handle reload via volatile; loop register order (off in r3, i in r29) still differs
+// NONMATCHING: 99.2% o.m_handle reload via volatile; loop register order (off in r3, i in r29) still differs
 // EnemyManager_AddEnemyActive__21RS2_EnemyManager_libsF6object (308)
-void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(object o) {
+void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
         if (*(long*)((char*)m_initVars + 0x21c) < 6) {
@@ -979,9 +978,9 @@ void RS2_EnemyManager_libs::EnemyManager_AddEnemyActive(object o) {
         }
     }
 }
-// NONMATCHING: 90.3% original reloads o.m_handle after the 0x21c store; ours CSEs it
+// NONMATCHING: 98.6% original reloads o.m_handle after the 0x21c store; ours CSEs it
 // EnemyManager_RemoveEnemyActive__21RS2_EnemyManager_libsF6object (204)
-void RS2_EnemyManager_libs::EnemyManager_RemoveEnemyActive(object o) {
+void RS2_EnemyManager_libs::EnemyManager_RemoveEnemyActive(const object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
         long off = 0;

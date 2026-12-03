@@ -407,23 +407,23 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Block_Wait() {
     }
 }
 
-inline RS2_Tutorial_Dummy_libs* DummyN(void* vars) { return (RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)vars + 0x24)); }
-inline RS2_Tutorial_Video_Manager_libs* VideoM() { return (RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_990, 0, 0)); }
+#define HUDUNI ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))
+#define DUMMYN ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x24)))
+#define VIDEOM ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_990, 0, 0)))
 
-// NONMATCHING: 99.5% callee-saved register choice differs (r28/r29/r30) in block temporaries; sizes equal
 void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
     if (IVL(0x6c) != 0) {
         IVL(0x370) = 1;
-        VideoM()->Tutorial_Video_Manager_Stop();
+        VIDEOM->Tutorial_Video_Manager_Stop();
         IVL(0x378) = 0;
         return;
     }
     if (IVL(0x80) != 0) {
         IVL(0x80) = 0;
-        if ((unsigned long)(IVL(0x84) - 1) <= 3) {
-            HudUni()->Hud_TutorialTooltips_Success(0);
+        if (IVL(0x84) >= 1 && IVL(0x84) <= 4) {
+            HUDUNI->Hud_TutorialTooltips_Success(0);
             RS2_Tutorial_GiveReward(0x1e, 0xa);
         }
     }
@@ -431,49 +431,41 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
         IVL(0x370) = 0;
         if (IVL(0x50) == 3) {
             if (IVL(0x58) == 1) {
-                HudUni()->Hud_TutorialTooltips_Multi_Enable(0);
-                long a = RS2_Tutorial_GetText(0x95302f9a, 5);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)a);
-                long b = RS2_Tutorial_GetText(0x95302f9a, 0xb);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)b);
+                HUDUNI->Hud_TutorialTooltips_Multi_Enable(0);
+                HUDUNI->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 5));
+                HUDUNI->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 0xb));
             } else {
-                HudUni()->Hud_TutorialTooltips_Multi_Enable(0);
+                HUDUNI->Hud_TutorialTooltips_Multi_Enable(0);
                 IVL(0x34c) = 0;
                 if (IVL(0x348) != 0) {
-                    long a = RS2_Tutorial_GetText(0x95302f9a, 5);
-                    HudUni()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)a);
+                    HUDUNI->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 5));
                 }
                 if (IVL(0x350) != 0) {
-                    long b = RS2_Tutorial_GetText(0x95302f9a, 0xb);
-                    HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)b);
+                    HUDUNI->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 0xb));
                 }
             }
         } else if (IVL(0x50) == 4) {
             if (IVL(0x58) == 1) {
                 IVL(0x34c) = 0;
-                HudUni()->Hud_TutorialTooltips_Multi_Enable(0);
-                long a = RS2_Tutorial_GetText(0x95302f9a, 5);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)a);
-                long b = RS2_Tutorial_GetText(0x95302f9a, 0xb);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)b);
+                HUDUNI->Hud_TutorialTooltips_Multi_Enable(0);
+                HUDUNI->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 5));
+                HUDUNI->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 0xb));
             } else {
-                HudUni()->Hud_TutorialTooltips_Multi_Enable(0);
+                HUDUNI->Hud_TutorialTooltips_Multi_Enable(0);
                 IVL(0x34c) = 0;
                 if (IVL(0x348) != 0) {
-                    long a = RS2_Tutorial_GetText(0x95302f9a, 5);
-                    HudUni()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)a);
+                    HUDUNI->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 5));
                 }
                 if (IVL(0x350) != 0) {
-                    long b = RS2_Tutorial_GetText(0x95302f9a, 0xb);
-                    HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)b);
+                    HUDUNI->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 0xb));
                 }
             }
         } else if (IVL(0x50) == 5) {
             RS2_Tutorial_ToolTipSet(0x95302f9a, 7, 0x118, -1.0f);
-            HudUni()->Hud_TutorialTooltips_Tilt();
+            HUDUNI->Hud_TutorialTooltips_Tilt();
         }
     }
-    long ds = DummyN(m_vars)->DummyTuto_GetState();
+    long ds = DUMMYN->DummyTuto_GetState();
     RS2_Tutorial_CheckPlayerShake();
     if (IVL(0x58) == 1) {
         if (IVL(0x50) == 0) {
@@ -481,24 +473,20 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                 Tutorial_ReinitTimer(0);
                 Tutorial_Block_ToolTipReset();
                 IVL(0x364) = 0;
-                HudUni()->Hud_TutorialTooltips_Disable();
-                long f = RS2_Tutorial_GetText(0x95302f85, 1);
-                long s = RS2_Tutorial_GetText(0x95302f85, 0);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)s, (unsigned short*)f);
-                VideoM()->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 0), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 1));
+                VIDEOM->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
                 IVL(0x378) = 1;
                 IVL(0x50) = 3;
             }
         } else if (IVL(0x50) == 3) {
             if (Tutorial_WaitForTimer(0.4f, 2)) {
-                HudUni()->Hud_TutorialTooltips_Multi_Enable(0);
-                HudUni()->Hud_TutorialTooltips_Multi_DisableLine(0);
-                HudUni()->Hud_TutorialTooltips_Multi_DisableLine(1);
+                HUDUNI->Hud_TutorialTooltips_Multi_Enable(0);
+                HUDUNI->Hud_TutorialTooltips_Multi_DisableLine(0);
+                HUDUNI->Hud_TutorialTooltips_Multi_DisableLine(1);
                 Tutorial_WaitForTimer(0.1f, 3);
-                long a = RS2_Tutorial_GetText(0x95302f9a, 5);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)a);
-                long b = RS2_Tutorial_GetText(0x95302f9a, 0xb);
-                HudUni()->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)b);
+                HUDUNI->Hud_TutorialTooltips_Multi_SetLine(0, 0x2a8, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 5));
+                HUDUNI->Hud_TutorialTooltips_Multi_SetLine(1, 0x3ca, (unsigned short*)RS2_Tutorial_GetText(0x95302f9a, 0xb));
                 IVL(0x348) = 1;
                 IVL(0x350) = 1;
                 IVL(0x50) = 4;
@@ -507,26 +495,26 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
             if (IVL(0x348) != 0) {
                 if (RS2_Tutorial_Tests_Input_A()) {
                     if (IVL(0x34c) == 0) {
-                        HudUni()->Hud_TutorialTooltips_Multi_Success(0);
+                        HUDUNI->Hud_TutorialTooltips_Multi_Success(0);
                         IVL(0x34c) = 1;
                     }
                 } else {
                     if (IVL(0x34c) != 0) {
-                        HudUni()->Hud_TutorialTooltips_Multi_Reset(0);
+                        HUDUNI->Hud_TutorialTooltips_Multi_Reset(0);
                         IVL(0x34c) = 0;
                     }
                 }
-            }
-            if (IVL(0x378) == 0) {
-                VideoM()->Tutorial_Video_Manager_Stop();
-                VideoM()->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
-                IVL(0x378) = 1;
+                if (IVL(0x378) == 0) {
+                    VIDEOM->Tutorial_Video_Manager_Stop();
+                    VIDEOM->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
+                    IVL(0x378) = 1;
+                }
             }
             if (IVL(0x350) != 0) {
                 if (IVL(0x34c) != 0) {
                     if (IVL(0x354) == 0) {
                         if (RS2_Tutorial_Tests_Action_ShieldCounter()) {
-                            HudUni()->Hud_TutorialTooltips_Multi_Success(1);
+                            HUDUNI->Hud_TutorialTooltips_Multi_Success(1);
                             IVL(0x354) = 1;
                             IVL(0x50) = 1;
                             IVL(0x70) = 0;
@@ -537,22 +525,20 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
             }
         } else if (IVL(0x50) == 1) {
             if (Tutorial_WaitForTimer(0.1f, 2)) {
-                HudUni()->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
-                HudUni()->Hud_TutorialTooltips_Success(1);
+                HUDUNI->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
+                HUDUNI->Hud_TutorialTooltips_Success(1);
             }
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
                 Tutorial_ReinitTimer(1);
                 Tutorial_ReinitTimer(2);
                 Tutorial_Block_ToolTipReset();
-                HudUni()->Hud_TutorialTooltips_Disable();
-                VideoM()->Tutorial_Video_Manager_Stop();
-                long f = RS2_Tutorial_GetText(0x95302f85, 1);
-                long s = RS2_Tutorial_GetText(0x95302f85, 2);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)s, (unsigned short*)f);
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                VIDEOM->Tutorial_Video_Manager_Stop();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 2), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 1));
                 IVL(0x58) = 2;
                 IVL(0x50) = 0;
-                DummyN(m_vars)->DummyTuto_FadeInRequest();
+                DUMMYN->DummyTuto_FadeInRequest();
             }
         }
     } else if (IVL(0x58) == 2) {
@@ -561,62 +547,58 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                 Tutorial_ReinitTimer(0);
                 Tutorial_Block_ToolTipReset();
                 IVL(0x364) = 0;
-                HudUni()->Hud_TutorialTooltips_Disable();
-                long f = RS2_Tutorial_GetText(0x95302f85, 4);
-                long s = RS2_Tutorial_GetText(0x95302f85, 3);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)s, (unsigned short*)f);
-                VideoM()->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 3), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 4));
+                VIDEOM->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
                 IVL(0x50) = 3;
-                DummyN(m_vars)->DummyTuto_Parry_GoToStateIdle();
-                DummyN(m_vars)->DummyTuto_Parry_UberStateSet(0);
+                DUMMYN->DummyTuto_Parry_GoToStateIdle();
+                DUMMYN->DummyTuto_Parry_UberStateSet(0);
                 IVL(0x70) = 1;
                 IVL(0x7c) = 1;
             }
         } else if (IVL(0x50) == 3) {
             RS2_Tutorial_Block_Wait();
-            VideoM()->Tutorial_Video_Manager_Stop();
+            VIDEOM->Tutorial_Video_Manager_Stop();
         } else if (IVL(0x50) == 4) {
             RS2_Tutorial_Block_TestResult();
-            if (DummyN(m_vars)->DummyTuto_GetParryCount() >= 1) {
-                DummyN(m_vars)->DummyTuto_FSMSet(0xe);
+            if (DUMMYN->DummyTuto_GetParryCount() >= 1) {
+                DUMMYN->DummyTuto_FSMSet(0xe);
                 IVL(0x50) = 1;
                 IVL(0x70) = 0;
                 IVL(0x7c) = 0;
-                HudUni()->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialTooltips_Disable();
             } else {
-                if ((unsigned long)(ds - 5) <= 1) {
+                if (ds == 5 || ds == 6) {
                     Tutorial_ReinitTimer(0);
                     IVL(0x50) = 3;
                     Tutorial_Block_ToolTipReset();
                     if (ds == 6) {
                         if (IVL(0x36c) == 0) {
-                            HudUni()->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
-                            HudUni()->Hud_TutorialTooltips_Failed(1);
+                            HUDUNI->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
+                            HUDUNI->Hud_TutorialTooltips_Failed(1);
                             IVL(0x36c) = 1;
                         }
                     }
                 }
             }
-            if (DummyN(m_vars)->DummyTuto_GetState() == 0x11) {
-                DummyN(m_vars)->DummyTuto_FSMSet(0x12);
+            if (DUMMYN->DummyTuto_GetState() == 0x11) {
+                DUMMYN->DummyTuto_FSMSet(0x12);
             }
         } else if (IVL(0x50) == 1) {
             if (Tutorial_WaitForTimer(0.1f, 2)) {
-                HudUni()->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
-                HudUni()->Hud_TutorialTooltips_Success(1);
+                HUDUNI->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
+                HUDUNI->Hud_TutorialTooltips_Success(1);
             }
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
                 Tutorial_ReinitTimer(1);
                 Tutorial_ReinitTimer(2);
                 Tutorial_Block_ToolTipReset();
-                HudUni()->Hud_TutorialTooltips_Disable();
-                long f = RS2_Tutorial_GetText(0x95302f85, 4);
-                long s = RS2_Tutorial_GetText(0x95302f85, 5);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)s, (unsigned short*)f);
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 5), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 4));
                 IVL(0x58) = 3;
                 IVL(0x50) = 0;
-                DummyN(m_vars)->DummyTuto_FadeInRequest();
+                DUMMYN->DummyTuto_FadeInRequest();
             }
         }
     } else if (IVL(0x58) == 3) {
@@ -625,55 +607,53 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                 Tutorial_ReinitTimer(0);
                 Tutorial_Block_ToolTipReset();
                 object o;
-                DummyN(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o);
-                DummyN(m_vars)->DummyTuto_NotifyFadeInEnd();
-                HudUni()->Hud_TutorialTooltips_Disable();
-                long a = RS2_Tutorial_GetText(0x95302f85, 7);
-                long b = RS2_Tutorial_GetText(0x95302f85, 6);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)b, (unsigned short*)a);
-                VideoM()->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
+                DUMMYN->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o);
+                DUMMYN->DummyTuto_NotifyFadeInEnd();
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 6), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 7));
+                VIDEOM->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
                 IVL(0x364) = 0;
                 IVL(0x50) = 3;
-                DummyN(m_vars)->DummyTuto_Parry_GoToStateIdle();
-                DummyN(m_vars)->DummyTuto_Parry_UberStateSet(1);
-                DummyN(m_vars)->DummyTuto_LifeSet(25000.0f);
+                DUMMYN->DummyTuto_Parry_GoToStateIdle();
+                DUMMYN->DummyTuto_Parry_UberStateSet(1);
+                DUMMYN->DummyTuto_LifeSet(25000.0f);
                 IVL(0x70) = 1;
                 IVL(0x7c) = 1;
             }
         } else if (IVL(0x50) == 3) {
             RS2_Tutorial_Block_Wait();
-            VideoM()->Tutorial_Video_Manager_Stop();
+            VIDEOM->Tutorial_Video_Manager_Stop();
         } else if (IVL(0x50) == 4) {
             RS2_Tutorial_Block_TestResult();
-            if (DummyN(m_vars)->DummyTuto_GetParryCount() >= 1) {
-                DummyN(m_vars)->DummyTuto_FSMSet(0xe);
+            if (DUMMYN->DummyTuto_GetParryCount() >= 1) {
+                DUMMYN->DummyTuto_FSMSet(0xe);
                 IVL(0x50) = 5;
             } else {
-                if ((unsigned long)(ds - 5) <= 1) {
+                if (ds == 5 || ds == 6) {
                     Tutorial_ReinitTimer(0);
                     IVL(0x50) = 3;
                     Tutorial_Block_ToolTipReset();
                     if (ds == 6) {
                         if (IVL(0x36c) == 0) {
-                            HudUni()->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
-                            HudUni()->Hud_TutorialTooltips_Failed(1);
+                            HUDUNI->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
+                            HUDUNI->Hud_TutorialTooltips_Failed(1);
                             IVL(0x36c) = 1;
                         }
                     }
                 }
             }
-            if (DummyN(m_vars)->DummyTuto_GetState() == 0x11) {
-                DummyN(m_vars)->DummyTuto_FSMSet(0x12);
+            if (DUMMYN->DummyTuto_GetState() == 0x11) {
+                DUMMYN->DummyTuto_FSMSet(0x12);
             }
         } else if (IVL(0x50) == 5) {
             if (Tutorial_WaitForTimer(0.1f, 2)) {
                 Tutorial_ReinitTimer(1);
-                HudUni()->Hud_TutorialTooltips_Success(0);
+                HUDUNI->Hud_TutorialTooltips_Success(0);
             }
             if (RS2_Tutorial_Tests_GetDummyState() == 0xb) {
                 if (Tutorial_WaitForTimer(0.1f, 1)) {
                     RS2_Tutorial_ToolTipSet(0x95302f9a, 7, 0x118, -1.0f);
-                    HudUni()->Hud_TutorialTooltips_Tilt();
+                    HUDUNI->Hud_TutorialTooltips_Tilt();
                     IVL(0x370) = 7;
                 }
             } else {
@@ -682,10 +662,10 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                         goto END;
                     }
                 }
-                HudUni()->Hud_TutorialTooltips_Success(1);
-                DummyN(m_vars)->DummyTuto_FakeKill();
-                DummyN(m_vars)->DummyTuto_WinSuccessReward(1, 0x1f4);
-                DummyN(m_vars)->DummyTuto_Parry_GoToStateIdle();
+                HUDUNI->Hud_TutorialTooltips_Success(1);
+                DUMMYN->DummyTuto_FakeKill();
+                DUMMYN->DummyTuto_WinSuccessReward(1, 0x1f4);
+                DUMMYN->DummyTuto_Parry_GoToStateIdle();
                 IVL(0x50) = 1;
                 IVL(0x7c) = 0;
             }
@@ -694,13 +674,11 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                 Tutorial_ReinitTimer(0);
                 Tutorial_ReinitTimer(1);
                 Tutorial_ReinitTimer(2);
-                HudUni()->Hud_TutorialTooltips_Disable();
-                long f = RS2_Tutorial_GetText(0x95302f85, 7);
-                long s = RS2_Tutorial_GetText(0x95302f85, 8);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)s, (unsigned short*)f);
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 8), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 7));
                 IVL(0x58) = 4;
                 IVL(0x50) = 0;
-                DummyN(m_vars)->DummyTuto_FadeInRequest();
+                DUMMYN->DummyTuto_FadeInRequest();
                 Tutorial_Block_ToolTipReset();
             }
         }
@@ -710,64 +688,62 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                 Tutorial_ReinitTimer(0);
                 Tutorial_Block_ToolTipReset();
                 object o;
-                DummyN(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o);
-                DummyN(m_vars)->DummyTuto_NotifyFadeInEnd();
-                HudUni()->Hud_TutorialTooltips_Disable();
-                long a = RS2_Tutorial_GetText(0x95302f85, 0xa);
-                long b = RS2_Tutorial_GetText(0x95302f85, 9);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)b, (unsigned short*)a);
-                VideoM()->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
+                DUMMYN->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o);
+                DUMMYN->DummyTuto_NotifyFadeInEnd();
+                HUDUNI->Hud_TutorialTooltips_Disable();
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 9), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 0xa));
+                VIDEOM->Tutorial_Video_Manager_RequestPlay(5, 1, 1);
                 IVL(0x364) = 0;
                 IVL(0x50) = 3;
-                DummyN(m_vars)->DummyTuto_Parry_GoToStateIdle();
-                DummyN(m_vars)->DummyTuto_Parry_UberStateSet(1);
-                DummyN(m_vars)->DummyTuto_LifeSet(200.0f);
+                DUMMYN->DummyTuto_Parry_GoToStateIdle();
+                DUMMYN->DummyTuto_Parry_UberStateSet(1);
+                DUMMYN->DummyTuto_LifeSet(200.0f);
                 IVL(0x7c) = 1;
             }
         } else if (IVL(0x50) == 3) {
             RS2_Tutorial_Block_Wait();
-            VideoM()->Tutorial_Video_Manager_Stop();
+            VIDEOM->Tutorial_Video_Manager_Stop();
         } else if (IVL(0x50) == 4) {
             RS2_Tutorial_Block_TestResult();
-            if (DummyN(m_vars)->DummyTuto_GetParryCount() >= 1) {
-                DummyN(m_vars)->DummyTuto_FSMSet(0xd);
+            if (DUMMYN->DummyTuto_GetParryCount() >= 1) {
+                DUMMYN->DummyTuto_FSMSet(0xd);
                 IVL(0x50) = 5;
             } else {
-                if ((unsigned long)(ds - 5) <= 1) {
+                if (ds == 5 || ds == 6) {
                     Tutorial_ReinitTimer(0);
                     IVL(0x50) = 3;
                     Tutorial_Block_ToolTipReset();
                     if (ds == 6) {
                         if (IVL(0x36c) == 0) {
-                            HudUni()->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
-                            HudUni()->Hud_TutorialTooltips_Failed(1);
+                            HUDUNI->Hud_TutorialTooltips_AddToStack(0, 0, lbl_1_rodata_83A8, 1.0f);
+                            HUDUNI->Hud_TutorialTooltips_Failed(1);
                             IVL(0x36c) = 1;
                         }
                     }
                 }
             }
-            if (DummyN(m_vars)->DummyTuto_GetState() == 0x11) {
-                DummyN(m_vars)->DummyTuto_FSMSet(0x12);
+            if (DUMMYN->DummyTuto_GetState() == 0x11) {
+                DUMMYN->DummyTuto_FSMSet(0x12);
             }
         } else if (IVL(0x50) == 5) {
             if (Tutorial_WaitForTimer(0.1f, 2)) {
                 Tutorial_ReinitTimer(1);
-                HudUni()->Hud_TutorialTooltips_Success(0);
+                HUDUNI->Hud_TutorialTooltips_Success(0);
             }
             if (RS2_Tutorial_Tests_IsDummyDestroy()) {
-                HudUni()->Hud_TutorialTooltips_Success(1);
+                HUDUNI->Hud_TutorialTooltips_Success(1);
                 IVL(0x50) = 1;
-                DummyN(m_vars)->DummyTuto_WinSuccessReward(1, 0x1f4);
-                DummyN(m_vars)->DummyTuto_Parry_GoToStateIdle();
+                DUMMYN->DummyTuto_WinSuccessReward(1, 0x1f4);
+                DUMMYN->DummyTuto_Parry_GoToStateIdle();
             } else {
                 if (ds == 4) {
                     if (Tutorial_WaitForTimer(0.1f, 1)) {
                         RS2_Tutorial_ToolTipSet(0x95302f9a, 7, 0x118, -1.0f);
-                        HudUni()->Hud_TutorialTooltips_Tilt();
+                        HUDUNI->Hud_TutorialTooltips_Tilt();
                         IVL(0x370) = 7;
                     }
                 } else if (ds == 1) {
-                    HudUni()->Hud_TutorialTooltips_Warning(0);
+                    HUDUNI->Hud_TutorialTooltips_Warning(0);
                     Tutorial_ReinitTimer(2);
                     Tutorial_ReinitTimer(1);
                     IVL(0x50) = 3;
@@ -780,9 +756,7 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
                 Tutorial_ReinitTimer(1);
                 Tutorial_ReinitTimer(2);
                 Tutorial_Block_ToolTipReset();
-                long a = RS2_Tutorial_GetText(0x95302f85, 0xa);
-                long b = RS2_Tutorial_GetText(0x95302f85, 0xb);
-                HudUni()->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)b, (unsigned short*)a);
+                HUDUNI->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 0xb), (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 0xa));
                 IVL(0x58) = 5;
                 IVL(0x50) = 0;
             }
@@ -790,9 +764,7 @@ void RS2_Tutorial_Block_libs::RS2_Tutorial_Play() {
     } else if (IVL(0x58) == 5) {
         if (Tutorial_WaitForTimer(0.3f, 0)) {
             Tutorial_ReinitTimer(0);
-            long a = RS2_Tutorial_GetText(0x95302416, 6);
-            long b = RS2_Tutorial_GetText(0x95302f85, 0xc);
-            HudUni()->Hud_TutorialText_SplashScreen_Open(1, (unsigned short*)b, (unsigned short*)a);
+            HUDUNI->Hud_TutorialText_SplashScreen_Open(1, (unsigned short*)RS2_Tutorial_GetText(0x95302f85, 0xc), (unsigned short*)RS2_Tutorial_GetText(0x95302416, 6));
             RS2_Tutorial_CompleteTutorial();
         }
     }

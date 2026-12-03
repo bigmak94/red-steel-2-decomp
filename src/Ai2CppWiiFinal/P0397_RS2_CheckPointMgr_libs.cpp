@@ -236,8 +236,8 @@ void RS2_CheckPointMgr_libs::CheckPointMgr_VerboseRequest() {
     DBG_TraceEOL_C(m_scr, 5);
 }
 
-// NONMATCHING: 94.2% epilogue scheduling and a reloaded constant 1 around the univ store
-long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPoint(object o, long a, long b) {
+// NONMATCHING: 96.7% epilogue scheduling and a reloaded constant 1 around the univ store
+long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPoint(const object o, long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     CheckPointMgr_VerboseRequest();
     ((CPInit*)m_initVars)->f = 1;

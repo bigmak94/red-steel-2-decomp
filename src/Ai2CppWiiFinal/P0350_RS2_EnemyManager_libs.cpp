@@ -752,6 +752,7 @@ void RS2_EnemyManager_libs::EnemyManager_ResetPlayerSlashSpam() {
 // NONMATCHING: 99.6% register allocation of the loop counter and stack slots
 // EnemyManager_ProcessPlayerStartMeleeAttack__21RS2_EnemyManager_libsFv (376)
 inline vector MeleePosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+// NONMATCHING: 99.6%
 void RS2_EnemyManager_libs::EnemyManager_ProcessPlayerStartMeleeAttack() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mh = SCR_MainActorGet_C(0);
@@ -985,7 +986,7 @@ void RS2_EnemyManager_libs::EnemyManager_InitAttackAngle() {
         *(long*)((char*)m_initVars + i * 4 + 0x870) = 0;
     }
 }
-// NONMATCHING: 89% the original stores cos to the return slot before the sin call and reloads it
+// NONMATCHING: 89.7% the original stores cos to the return slot before the sin call and reloads it
 vector RS2_EnemyManager_libs::EnemyManager_ComputeAttackPosition(float angle, float dist) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
@@ -1366,6 +1367,7 @@ struct OSTopRec {
     object o;
     float d;
 };
+// NONMATCHING: 63.0%
 void RS2_EnemyManager_libs::EnemyManager_OS_NotifyAction(object o, long action) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
@@ -1454,9 +1456,9 @@ void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerLaunched(long a) {
     }
     *(float*)((char*)m_initVars + 0x980) = 2.0f;
 }
-// NONMATCHING: 76.4% branch layout of the nested condition
+// NONMATCHING: 80.9% branch layout of the nested condition
 // EnemyManager_NotifyGuardBreakerWanted__21RS2_EnemyManager_libsF6object (172)
-long RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerWanted(object o) {
+long RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerWanted(const object o) {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
     if (*(long*)((char*)m_initVars + 0x978) == 0) {

@@ -158,6 +158,7 @@ void RS2_Trigger_Volume_libs::Trigger_Volume_initTimer() {
     *(float*)((char*)m_initVars + 0x958) = 0.1f;
 }
 
+// NONMATCHING: 98.1%
 void RS2_Trigger_Volume_libs::Trigger_Volume_EnterArea() {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
@@ -176,6 +177,7 @@ void RS2_Trigger_Volume_libs::Trigger_Volume_EnterArea() {
     }
 }
 
+// NONMATCHING: 98.1%
 void RS2_Trigger_Volume_libs::Trigger_Volume_LeaveArea() {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
@@ -200,7 +202,7 @@ void RS2_Trigger_Volume_libs::Trigger_Volume_Reset() {
     *(long*)((char*)m_initVars + 0x954) = 0;
 }
 
-long RS2_Trigger_Volume_libs::Trigger_Volume_isInsideArea(object a, object b) {
+long RS2_Trigger_Volume_libs::Trigger_Volume_isInsideArea(const object a, const object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle == 0) {
         DBG_TraceString_C(m_scr, 0, "LD ERROR : Trigger data error : No object to check (");
@@ -268,6 +270,7 @@ void RS2_Trigger_Volume_libs::MSGLIB_DoAction(long action) {
     }
 }
 
+// NONMATCHING: 98.5%
 void RS2_Trigger_Volume_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0, off = 0; i < 5; i++, off += 12) {
@@ -287,6 +290,7 @@ void RS2_Trigger_Volume_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg)
     }
 }
 
+// NONMATCHING: 99.0%
 void RS2_Trigger_Volume_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[5];
     OBJ* o;

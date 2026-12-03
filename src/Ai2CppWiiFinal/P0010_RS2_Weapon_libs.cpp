@@ -212,8 +212,8 @@ void RS2_Weapon_libs::Weapon_Play_AnimForced(long id) {
 
 struct SDI_ObjFromHandle : object { SDI_ObjFromHandle(void* h) { m_handle = h; } };
 
-// NONMATCHING: 93.5% stack slots now match; register assignment differs (original keeps o in r23, this in r30)
-void RS2_Weapon_libs::Weapon_ShootDeepImpact(object o, vector a, vector b, float f) {
+// NONMATCHING: 99.8% stack slots now match; register assignment differs (original keeps o in r23, this in r30)
+void RS2_Weapon_libs::Weapon_ShootDeepImpact(const object o, const vector a, const vector b, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (f > FLD(float, m_p58, 0x2bc)) return;
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
@@ -281,8 +281,8 @@ vector RS2_Weapon_libs::Weapon_ShootRecoilAssistance(vector a, vector b) {
 inline vector SRI_RayPos() { vector r; RAY_PosGet_C(&r); return r; }
 inline vector SRI_Rotate(vector& v, float ang, vector& axis) { vector r; MTH_VecRotate_C(&v, ang, &axis, &r); return r; }
 
-// NONMATCHING: 96.6% stack slots match; AddImpact arg scheduling differs (original loads o.m_handle first)
-void RS2_Weapon_libs::Weapon_ShootRecoilImpact(object o, vector a, vector b, float f) {
+// NONMATCHING: 99.8% stack slots match; AddImpact arg scheduling differs (original loads o.m_handle first)
+void RS2_Weapon_libs::Weapon_ShootRecoilImpact(const object o, vector a, vector b, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (f > FLD(float, m_p58, 0x2bc)) return;
     if (FLD(long, m_p58, 0xf08) >= 1) {
@@ -336,7 +336,8 @@ void RS2_Weapon_libs::Weapon_End_Shoot() {
 // NONMATCHING: 95.4% original keeps the i20 zero flag as a register constant 0 with the cmpwi kept (ours loads it); stack slots match
 #pragma push
 #pragma warning off (10184)
-long RS2_Weapon_libs::WeaponShoot(object o, vector a, vector b, long n) {
+// NONMATCHING: 97.7%
+long RS2_Weapon_libs::WeaponShoot(const object o, vector a, vector b, long n) {
     SCR2CPP_Context ctx(m_scr);
     Weapon_Play_Sound(3);
     Weapon_Play_Shoot();
@@ -441,8 +442,8 @@ void RS2_Weapon_libs::Weapon_SetForceDamageContext(long a, long b, float c, floa
     FLD(long, m_p58, 0x464) = 1;
 }
 
-// NONMATCHING: 80.9% constant-zero flag folded, lbl_1_bss_38 base not CSE'd, stack layout differs
-long RS2_Weapon_libs::WeaponForceShoot(object o, vector a, long n, float f, long p, long q) {
+// NONMATCHING: 85.7% constant-zero flag folded, lbl_1_bss_38 base not CSE'd, stack layout differs
+long RS2_Weapon_libs::WeaponForceShoot(const object o, const vector a, long n, float f, long p, long q) {
     SCR2CPP_Context ctx(m_scr);
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
     if (n) Weapon_Play_Sound(7);

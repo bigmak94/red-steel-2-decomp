@@ -451,14 +451,13 @@ void RS2_WeaponGatling_libs::Weapon_Play_Sound(long sound) {
     }
 }
 
-// NONMATCHING: 84% the original copies the vector/object args in one batch of loads before the stores; ours interleaves
-void RS2_WeaponGatling_libs::Weapon_PlayImpactSFX(long a, vector v1, vector v2, long b, object o) {
+void RS2_WeaponGatling_libs::Weapon_PlayImpactSFX(long a, const vector v1, const vector v2, long b, const object o) {
     SCR2CPP_Context ctx(m_scr);
     SFX()->SfxManager_Fx_Wpn_LaunchImpact(GV(long, 0x34), a, v1, v2, b, o);
 }
 
 
-// NONMATCHING: 54% vector locals get default-ctor calls and the guard ctor is not inlined; control flow is right
+// NONMATCHING: 54.6% vector locals get default-ctor calls and the guard ctor is not inlined; control flow is right
 void RS2_WeaponGatling_libs::WeaponShoot(object o, vector v5, vector v6, long) {
     SCR2CPP_Context ctx(m_scr);
     vector l160, l16c;

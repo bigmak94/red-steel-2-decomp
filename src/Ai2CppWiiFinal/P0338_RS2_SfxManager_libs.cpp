@@ -278,7 +278,7 @@ void RS2_SfxManager_libs::SfxManager_UpdateFilterAlpha(long idx, long v) {
     }
 }
 
-// NONMATCHING: 90% float-to-int conversion constants and the current-entry test are scheduled differently; this/idx registers swapped
+// NONMATCHING: 90.6% float-to-int conversion constants and the current-entry test are scheduled differently; this/idx registers swapped
 void RS2_SfxManager_libs::SfxManager_Filter_BlendAlpha(long idx, float t, long a3, long a4) {
     SCR2CPP_Context ctx(m_scr);
     if (SFX_CUR == idx && a4 < 1 && t == 0.0f) {
@@ -301,7 +301,7 @@ void RS2_SfxManager_libs::SfxManager_Filter_BlendAlpha(long idx, float t, long a
     SfxManager_UpdateFilterAlpha(idx, (long)SFX_ENTF(-0x18));
 }
 
-// NONMATCHING: 92% this/idx register assignment and float constant scheduling differ
+// NONMATCHING: 92.8% this/idx register assignment and float constant scheduling differ
 void RS2_SfxManager_libs::SfxManager_Filter_BlendThreshold(long idx, float t, long a3, long a4) {
     SCR2CPP_Context ctx(m_scr);
     if (SFX_CUR == idx && a4 > 254 && t == 0.0f) {
@@ -391,8 +391,8 @@ static const char sfx_reg_blob[] =
 
 struct SfxObjFromPtr : object { SfxObjFromPtr(void* p) { m_handle = p; } };
 
-// NONMATCHING: 83% original keeps one string base register for the whole function and loads the stack argument earlier; argument register allocation differs
-void RS2_SfxManager_libs::SfxManager_RegisterFilter(long idx, object obj, long a, long b, long c, vector pos, long d, long e) {
+// NONMATCHING: 84.1% original keeps one string base register for the whole function and loads the stack argument earlier; argument register allocation differs
+void RS2_SfxManager_libs::SfxManager_RegisterFilter(long idx, const object obj, long a, long b, long c, const vector pos, long d, long e) {
     const char* sb = sfx_reg_blob;
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_initVars + 0x9CD0) == 0) {
@@ -503,7 +503,7 @@ long RS2_SfxManager_libs::SfxManager_AFX_NeutralEffectCheck() {
 
 // AFX_Update: fades every AFX parameter from its start value toward its target (uses the
 // m_initVars block 0x9CD8..0x9D40: duration, elapsed, mode, curve, per-parameter start/cur/target).
-// NONMATCHING: 92% original keeps the m_initVars base in a saved register (r29/r30) and the vector blend temp is in another stack slot
+// NONMATCHING: 92.5% original keeps the m_initVars base in a saved register (r29/r30) and the vector blend temp is in another stack slot
 void RS2_SfxManager_libs::SfxManager_AFX_Update() {
     SCR2CPP_Context ctx(m_scr);
     float t;

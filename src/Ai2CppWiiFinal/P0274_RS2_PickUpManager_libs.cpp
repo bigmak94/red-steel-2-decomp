@@ -274,8 +274,7 @@ long RS2_PickUpManager_libs::PickUpManager_Functions_Init(SCR*) { return 0; }
 void RS2_PickUpManager_libs::PickUpManager_Public_StaticInit() {}
 long RS2_PickUpManager_libs::PickUpManager_Public_Init(SCR*) { return 0; }
 
-// NONMATCHING: 95.3% vector argument copy scheduling
-void RS2_PickUpManager_libs::PickUpManager_Static_Spawn(object a, vector v1, vector v2, vector v3, long type, long q) {
+void RS2_PickUpManager_libs::PickUpManager_Static_Spawn(const object a, const vector v1, const vector v2, const vector v3, long type, long q) {
     SCR2CPP_Context ctx(m_scr);
     if (type == 1) {
         MoneyManager_ChestSpawn(q, v1, v2, v3, PU_IV_F(0xeb8));
@@ -306,8 +305,8 @@ void RS2_PickUpManager_libs::PickUpManager_Static_Spawn(object a, vector v1, vec
     }
 }
 
-// NONMATCHING: 78.8% parameter register assignment, default-case layout
-void RS2_PickUpManager_libs::PickUpManager_Use(object a, long b, long c, long d, long e, float f, object g, object h, long) {
+// NONMATCHING: 89.4% parameter register assignment, default-case layout
+void RS2_PickUpManager_libs::PickUpManager_Use(const object a, long b, long c, long d, long e, float f, const object g, const object h, long) {
     SCR2CPP_Context ctx(m_scr);
     if (PU_IV_L(0xed0) == 0) {
         PickUpManager_Init();
@@ -410,8 +409,8 @@ void RS2_PickUpManager_libs::PickUpManager_Use(object a, long b, long c, long d,
     }
 }
 
-// NONMATCHING: 79.2% reconstructed from asm, stack array layout and tail ordering differ
-void RS2_PickUpManager_libs::MoneyManager(object a, long b, long c, long d, float fp, object g) {
+// NONMATCHING: 80.0% reconstructed from asm, stack array layout and tail ordering differ
+void RS2_PickUpManager_libs::MoneyManager(const object a, long b, long c, long d, float fp, const object g) {
     SCR2CPP_Context ctx(m_scr);
     long arr1[4];
     long arr2[4];
