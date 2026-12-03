@@ -818,30 +818,25 @@ void STR_MaterialSet_C(K3D_material*);
 extern unsigned short lbl_1_rodata_CD8C[];
 
 // ---- PC_Context_GetIdle
-// NONMATCHING: 97% register allocation of the table index (r3 vs r5)
 long RS2_PlayerController_libs::PC_Context_GetIdle() {
     SCR2CPP_Context ctx(m_scr);
     long i;
-    long off;
-    off = 8;
-    for (i = 3; i > 0; i--, off -= 4) {
-        long a = *(long*)((char*)m_initVars + off + 3108);
+    for (i = 2; i >= 0; i--) {
+        long a = *(long*)((char*)m_initVars + i * 4 + 0xc24);
         if (a != -1) {
             long b = *(long*)((char*)m_initVars + a * 4 + 0xbf0);
             if (b != -1) return b;
         }
     }
-    off = 8;
-    for (i = 3; i > 0; i--, off -= 4) {
-        long a = *(long*)((char*)m_initVars + off + 3096);
+    for (i = 2; i >= 0; i--) {
+        long a = *(long*)((char*)m_initVars + i * 4 + 0xc18);
         if (a != -1) {
             long b = *(long*)((char*)m_initVars + a * 4 + 0xbf0);
             if (b != -1) return b;
         }
     }
-    off = 8;
-    for (i = 3; i > 0; i--, off -= 4) {
-        long a = *(long*)((char*)m_initVars + off + 3084);
+    for (i = 2; i >= 0; i--) {
+        long a = *(long*)((char*)m_initVars + i * 4 + 0xc0c);
         if (a != -1) {
             long b = *(long*)((char*)m_initVars + a * 4 + 0xbf0);
             if (b != -1) return b;
@@ -1027,31 +1022,22 @@ void RS2_PlayerController_libs::PC_DisplayDebugMenu() {
 }
 
 // ---- PC_DisplayShootAssistDebug
-// NONMATCHING: 99% float register assignment of rad/width
 void RS2_PlayerController_libs::PC_DisplayShootAssistDebug() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x2cc) != 0) {
         if (*(long*)((char*)m_initVars + 0x40) != 0) {
-            long a64 = *(long*)((char*)m_initVars + 0x64);
-            long a68 = *(long*)((char*)m_initVars + 0x68);
-            vector v1;
-            *(long*)&v1.y = a68;
-            *(long*)&v1.x = a64;
-            *(long*)&v1.z = *(long*)((char*)m_initVars + 0x6c);
+            vector v1 = *(vector*)((char*)m_initVars + 0x64);
             v1.z = 1.0f;
             vector o1;
             CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&o1);
             OBJ* owner = MDF_OwnerGet_C((MDF*)PC_GetCamera());
             float rad = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_GetShootAssistCircleRadius();
-            float fw, fh;
-            fw = (float)K3D_WidthGet_C();
-            fh = (float)K3D_HeightGet_C();
             vector v2;
-            v2.x = rad * (fh / fw);
+            v2.x = rad * ((float)K3D_HeightGet_C() / (float)K3D_WidthGet_C());
             v2.y = 0.0f;
             v2.z = 0.0f;
-            vector s = v1 + v2;
             vector o2;
+            vector s = v1 + v2;
             CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&o2);
             float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&o2);
             long col = COLOR_SetRGBA_C(0, 0xff, 0, 0xff);
@@ -1069,26 +1055,18 @@ void RS2_PlayerController_libs::PC_DisplayGunDebug() {
     if (*(long*)((char*)m_initVars + 0x2c8) != 0) {
         long g = (long)((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_GetGun();
         if (g == 0) return;
-        long a64 = *(long*)((char*)m_initVars + 0x64);
-        long a68 = *(long*)((char*)m_initVars + 0x68);
-        vector v1;
-        *(long*)&v1.y = a68;
-        *(long*)&v1.x = a64;
-        *(long*)&v1.z = *(long*)((char*)m_initVars + 0x6c);
+        vector v1 = *(vector*)((char*)m_initVars + 0x64);
         v1.z = 1.0f;
         vector o1;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&o1);
         OBJ* owner = MDF_OwnerGet_C((MDF*)PC_GetCamera());
         float rad = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)g))->Weapon_GetAccuracyCircleRadius();
-        float fw, fh;
-        fw = (float)K3D_WidthGet_C();
-        fh = (float)K3D_HeightGet_C();
         vector v2;
-        v2.x = rad * (fh / fw);
+        v2.x = rad * ((float)K3D_HeightGet_C() / (float)K3D_WidthGet_C());
         v2.y = 0.0f;
         v2.z = 0.0f;
-        vector s1 = v1 + v2;
         vector o2;
+        vector s1 = v1 + v2;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&s1, (MTH_tt_Vector3*)&o2);
         float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&o2);
         long col = COLOR_SetRGBA_C(0, 0xff, 0, 0xff);
@@ -1097,15 +1075,13 @@ void RS2_PlayerController_libs::PC_DisplayGunDebug() {
         DBG_RenderCircle_C(m_scr, (MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&sight, dist, col);
 
         rad = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)g))->Weapon_GetRecoilCircleRadius();
-        fw = (float)K3D_WidthGet_C();
-        fh = (float)K3D_HeightGet_C();
         vector t1;
-        t1.x = rad * (fh / fw);
+        t1.x = rad * ((float)K3D_HeightGet_C() / (float)K3D_WidthGet_C());
         t1.y = 0.0f;
         t1.z = 0.0f;
         v2 = t1;
-        vector s2 = v1 + v2;
         vector o2b;
+        vector s2 = v1 + v2;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&s2, (MTH_tt_Vector3*)&o2b);
         dist = MTH_VecDistance_C((MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&o2b);
         col = COLOR_SetRGBA_C(0xff, 0, 0, 0xff);
@@ -1114,15 +1090,13 @@ void RS2_PlayerController_libs::PC_DisplayGunDebug() {
         DBG_RenderCircle_C(m_scr, (MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&sightB, dist, col);
 
         rad = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)g))->Weapon_GetDispersionCircleRadius();
-        fw = (float)K3D_WidthGet_C();
-        fh = (float)K3D_HeightGet_C();
         vector t2;
-        t2.x = rad * (fh / fw);
+        t2.x = rad * ((float)K3D_HeightGet_C() / (float)K3D_WidthGet_C());
         t2.y = 0.0f;
         t2.z = 0.0f;
         v2 = t2;
-        vector s3 = v1 + v2;
         vector o2c;
+        vector s3 = v1 + v2;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&s3, (MTH_tt_Vector3*)&o2c);
         dist = MTH_VecDistance_C((MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&o2c);
         col = COLOR_SetRGBA_C(0xff, 0xff, 0xff, 0xff);

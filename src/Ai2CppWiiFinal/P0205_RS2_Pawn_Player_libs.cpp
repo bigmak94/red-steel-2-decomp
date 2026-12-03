@@ -1007,7 +1007,7 @@ struct MTH_tt_Curve;
 void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float SlowMotion_GetRealDT(SCR* scr, object o);
-void MTH_AvgUpdate_C(MTH_tt_Vector3* a, float b, float c, float d);
+float MTH_AvgUpdate_C(MTH_tt_Vector3* a, float b, float c, float d);
 void MTH_AvgInit_C(MTH_tt_Vector3* a, float b);
 void PawnPlr_OrientKatana(long a);
 void CAM_ViewBankingGet_C(long a, MTH_tt_Vector3* b);
@@ -1023,6 +1023,11 @@ float ACT_ItemCurTimeRatioGet_C(ACT* act);
 float MTH_FloatCurve_C(MTH_tt_Curve* c, float t);
 float MTH_FloatBlend_C(float a, float b, float t);
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+#define IVF(off) (*(float*)((char*)m_initVars + (off)))
+#define IVL(off) (*(long*)((char*)m_initVars + (off)))
+#define IVP(off) (*(void**)((char*)m_initVars + (off)))
+#define MVL(off) (*(long*)((char*)m_vars + (off)))
+#define MVP(off) (*(void**)((char*)m_vars + (off)))
 
 void RS2_Pawn_Player_libs::PawnPlr_ParryStart() {
     SCR2CPP_Context ctx(m_scr);
@@ -1129,6 +1134,13 @@ long SCR_IsModel_C(SCR* scr, unsigned long id);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void CAM_View3Dto2D_C(long a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 OBJ* MDF_OwnerGet_C(MDF* m);
+inline vector WB_Bank(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector WB_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector WB_Pos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector WB_To3D(const vector& a) { vector r; CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector WB_Norm(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector WB_G2L(OBJ* o, const vector& a) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline float WB_Angle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 
 void RS2_Pawn_Player_libs::PawnPlr_ActionPrepareForDashDazed() {
     SCR2CPP_Context ctx(m_scr);
@@ -1218,7 +1230,6 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveEnd() {
     PawnPlr_TrailSetActivity(0, 0.0f, 0);
 }
 
-// NONMATCHING: 88.5% object temp for DegToRad stored to stack before MTH call (register/stack order)
 void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveUpdate() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, ObjFromHandle((long)m_obj), 35.0f);
@@ -1227,10 +1238,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveUpdate() {
     if (*(long*)((char*)m_initVars + 0x3c) == 4) {
         curve = *(void**)((char*)m_initVars + 0x534);
     }
-    float t = MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio);
-    ObjFromHandle o2((long)m_obj);
-    float b = DegToRad(m_scr, o2, 35.0f);
-    *(float*)((char*)m_initVars + 0x5d4) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x5d0), b, t);
+    IVF(0x5d4) = MTH_FloatBlend_C(IVF(0x5d0), DegToRad(m_scr, ObjFromHandle((long)m_obj), 35.0f), MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio));
     if (*(long*)((char*)m_initVars + 0x578) == 0) {
         if (*(long*)((char*)m_initVars + 0x714) != 0) {
             *(long*)((char*)m_initVars + 0x714) = 0;
@@ -1238,7 +1246,6 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveUpdate() {
     }
 }
 
-// NONMATCHING: 90.2% object temp for DegToRad stored to stack before MTH call (register/stack order)
 void RS2_Pawn_Player_libs::PawnPlr_Power_LiftUpdate() {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x5d0) = -DegToRad(m_scr, ObjFromHandle((long)m_obj), 35.0f);
@@ -1247,10 +1254,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_LiftUpdate() {
     if (*(long*)((char*)m_initVars + 0x3c) == 4) {
         curve = *(void**)((char*)m_initVars + 0x534);
     }
-    float t = MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio);
-    ObjFromHandle o2((long)m_obj);
-    float b = DegToRad(m_scr, o2, 35.0f);
-    *(float*)((char*)m_initVars + 0x5d4) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x5d0), b, t);
+    IVF(0x5d4) = MTH_FloatBlend_C(IVF(0x5d0), DegToRad(m_scr, ObjFromHandle((long)m_obj), 35.0f), MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio));
     if (*(long*)((char*)m_initVars + 0x578) != 0) {
         long r = PawnPlr_ApplyPowerSlashDamages(0.2f, 1);
         if (*(long*)((char*)m_initVars + 0x718) == 0) {
@@ -1323,90 +1327,66 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeStart() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_Power(1);
     Actor_DamageContextOut_Reset();
-    *(long*)((char*)m_initVars + 0x2c) = 0xb;
-    *(long*)((char*)m_initVars + 0x30) = 1;
-    *(long*)((char*)m_initVars + 0x38) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetNunchukDirection();
-    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
-    *(float*)((char*)m_initVars + 0x58) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetSlashPowerIntensity();
-    *(long*)((char*)m_initVars + 0x28) = 2;
+    IVL(0x2c) = 0xb;
+    IVL(0x30) = 1;
+    IVL(0x38) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetNunchukDirection();
+    IVF(0x60) = TIME_Get_C();
+    IVF(0x58) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetSlashPowerIntensity();
+    IVL(0x28) = 2;
     vector vf8;
     vf8 = vector(0.5f, 0.5f, 1.0f);
     vector vec;
     vec = vector(0.5f, 0.0f, 1.0f);
-    vector vb0 = vec - vf8;
-    *(vector*)((char*)m_initVars + 0x7c) = vb0;
+    *(vector*)((char*)m_initVars + 0x7c) = vec - vf8;
     long v10 = 0;
     float r1 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(2, 2, v10);
     if (v10 != -1) {
-        *(float*)((char*)m_initVars + 0x54) = r1;
+        IVF(0x54) = r1;
     }
     float f31 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(2, 0, v10);
     if (v10 == -1) {
         f31 = 0.0f;
     }
     if (PawnPlr_Power_IsStrongCharge()) {
-        *(long*)((char*)m_initVars + 0x3c) = 4;
-        *(float*)((char*)m_initVars + 0x5c) = 30.0f * (1.0f + f31);
+        IVL(0x3c) = 4;
+        IVF(0x5c) = 30.0f * (1.0f + f31);
     } else {
-        *(long*)((char*)m_initVars + 0x3c) = 2;
-        *(float*)((char*)m_initVars + 0x5c) = 0.0f;
+        IVL(0x3c) = 2;
+        IVF(0x5c) = 0.0f;
     }
     if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
         return;
     }
     {
-    vector v80;
-    vector v8c;
-    CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&vf8, (MTH_tt_Vector3*)&v80);
-    CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&vec, (MTH_tt_Vector3*)&v8c);
-    vector v98 = v8c - v80;
-    vector va4;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&v98, (MTH_tt_Vector3*)&va4);
-    *(vector*)((char*)m_initVars + 0x70) = va4;
-    if (*(long*)((char*)m_initVars + 0x4c0) != 0) {
-        vector ve0 = vec - vf8;
-        ve0.z = 1.0f;
-        vf8 = vector(0.5f, 0.5f, 1.0f);
-        vector v68 = vf8 + ve0;
-        vec = v68;
-        vec.z = 1.0f;
-        PawnPlr_GetSlashScreenInAndOut(vf8, vec);
-        *(vector*)((char*)m_initVars + 0x5b8) = vf8;
-        *(vector*)((char*)m_initVars + 0x5c4) = vec;
-    }
-    if (vec != vf8) {
-        vector v5c = vec - vf8;
-        vector vd4;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v5c, (MTH_tt_Vector3*)&vd4);
-        vector v44(0.0f, 0.0f, 1.0f);
-        vector v50(1.0f, 0.0f, 0.0f);
-        float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&vd4, (MTH_tt_Vector3*)&v50, (MTH_tt_Vector3*)&v44);
-        ObjFromHandle o8((long)m_obj);
-        float rd = RadToDeg(m_scr, o8, ang);
-        float cv = MTH_FloatCurve_C((MTH_tt_Curve*)*(void**)((char*)m_initVars + 0x4c4), rd);
-        ObjFromHandle oc((long)m_obj);
-        *(float*)((char*)m_initVars + 0x4c8) = DegToRad(m_scr, oc, cv);
-    }
-    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ProcessPlayerStartMeleeAttack();
-    PawnPlr_DisplayGun(0);
-    PawnPlr_DisplaySword(1);
-    *(long*)((char*)m_initVars + 0x8d8) = 0;
-    long v10b;
-    float f31b = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(2, 1, v10b);
-    if (v10b == -1) {
-        f31b = 0.0f;
-    }
-    PawnPlr_Play_ChargedPower(*(long*)((char*)m_initVars + 0x2c), *(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
-    MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera());
-    vector v14;
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&v14);
-    vector v20 = v14;
-    vector v2c;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v2c);
-    vector v38 = v2c;
-    S_DamageContext ctxd(*(S_DamageContext*)((char*)m_initVars + 0x24));
-    ((RS2_PlrPower_Earthquake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_738, 0, 0)))->PlrPower_Earthquake_Launch(ctxd, v38, v20, 1.0f + f31b);
-    PawnPlr_NotifyEarthquake();
+        *(vector*)((char*)m_initVars + 0x70) = WB_Norm(WB_To3D(vec) - WB_To3D(vf8));
+        if (IVL(0x4c0) != 0) {
+            vector ve0 = vec - vf8;
+            ve0.z = 1.0f;
+            vf8 = vector(0.5f, 0.5f, 1.0f);
+            vec = vf8 + ve0;
+            vec.z = 1.0f;
+            PawnPlr_GetSlashScreenInAndOut(vf8, vec);
+            *(vector*)((char*)m_initVars + 0x5b8) = vf8;
+            *(vector*)((char*)m_initVars + 0x5c4) = vec;
+        }
+        if (vec != vf8) {
+            vector vd4 = WB_Norm(vec - vf8);
+            float ang = WB_Angle(vd4, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f));
+            IVF(0x4c8) = DegToRad(m_scr, ObjFromHandle((long)m_obj), MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x4c4), RadToDeg(m_scr, ObjFromHandle((long)m_obj), ang)));
+        }
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ProcessPlayerStartMeleeAttack();
+        PawnPlr_DisplayGun(0);
+        PawnPlr_DisplaySword(1);
+        IVL(0x8d8) = 0;
+        float f31b = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(2, 1, v10);
+        if (v10 == -1) {
+            f31b = 0.0f;
+        }
+        PawnPlr_Play_ChargedPower(IVL(0x2c), IVL(0x38), IVL(0x3c));
+        OBJ* owner = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera());
+        OBJ* gobj = (OBJ*)lbl_1_bss_738;
+        ((RS2_PlrPower_Earthquake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(gobj, 0, 0)))->PlrPower_Earthquake_Launch(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)), WB_Pos(m_obj), WB_Sight(m_obj), 1.0f + f31b);
+        PawnPlr_NotifyEarthquake();
     }
 }
 
@@ -1623,16 +1603,15 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveStart() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_Power(2);
     Actor_DamageContextOut_Reset();
-    *(long*)((char*)m_initVars + 0x2c) = 0xa;
-    *(long*)((char*)m_initVars + 0x30) = 1;
-    *(long*)((char*)m_initVars + 0x38) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetNunchukDirection();
-    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
-    *(float*)((char*)m_initVars + 0x58) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetSlashPowerIntensity();
-    *(long*)((char*)m_initVars + 0x28) = 2;
+    IVL(0x2c) = 0xa;
+    IVL(0x30) = 1;
+    IVL(0x38) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetNunchukDirection();
+    IVF(0x60) = TIME_Get_C();
+    IVF(0x58) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetSlashPowerIntensity();
+    IVL(0x28) = 2;
     vector v140;
     vector v134;
-    long dir = *(long*)((char*)m_initVars + 0x38);
-    switch (dir) {
+    switch (IVL(0x38)) {
     case 2:
         v140 = vector(0.0f, 0.5f, 1.0f);
         v134 = vector(1.0f, 0.5f, 1.0f);
@@ -1646,83 +1625,54 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_ShockwaveStart() {
         v134 = vector(0.0f, 0.5f, 1.0f);
         break;
     }
-    vector vc8 = v134 - v140;
-    *(vector*)((char*)m_initVars + 0x7c) = vc8;
+    *(vector*)((char*)m_initVars + 0x7c) = v134 - v140;
     long v10 = 0;
     float f31 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(0, 0, v10);
     if (v10 == -1) {
         f31 = 0.0f;
     }
     if (PawnPlr_Power_IsStrongCharge()) {
-        *(long*)((char*)m_initVars + 0x3c) = 4;
-        *(float*)((char*)m_initVars + 0x5c) = 25.0f * (1.0f + f31);
+        IVL(0x3c) = 4;
+        IVF(0x5c) = 25.0f * (1.0f + f31);
         PawnPlr_Play_ShockwaveStrong_Sound();
     } else {
-        *(long*)((char*)m_initVars + 0x3c) = 2;
-        *(float*)((char*)m_initVars + 0x5c) = 0.0f;
+        IVL(0x3c) = 2;
+        IVF(0x5c) = 0.0f;
         PawnPlr_Play_ShockwaveLight_Sound();
     }
     if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0x7c))) {
         return;
     }
     {
-        vector v98;
-        vector va4;
-        CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v140, (MTH_tt_Vector3*)&v98);
-        CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v134, (MTH_tt_Vector3*)&va4);
-        vector vb0 = va4 - v98;
-        vector vbc;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&vb0, (MTH_tt_Vector3*)&vbc);
-        *(vector*)((char*)m_initVars + 0x70) = vbc;
-        if (*(long*)((char*)m_initVars + 0x4c0) != 0) {
+        *(vector*)((char*)m_initVars + 0x70) = WB_Norm(WB_To3D(v134) - WB_To3D(v140));
+        if (IVL(0x4c0) != 0) {
             vector v128 = v134 - v140;
             v128.z = 1.0f;
             v140 = vector(0.5f, 0.5f, 1.0f);
-            vector v80 = v140 + v128;
-            v134 = v80;
+            v134 = v140 + v128;
             v134.z = 1.0f;
             PawnPlr_GetSlashScreenInAndOut(v140, v134);
             *(vector*)((char*)m_initVars + 0x5b8) = v140;
             *(vector*)((char*)m_initVars + 0x5c4) = v134;
         }
         if (v134 != v140) {
-            vector v74 = v134 - v140;
-            vector v11c;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&v74, (MTH_tt_Vector3*)&v11c);
-            vector v5c(0.0f, 0.0f, 1.0f);
-            vector v68(1.0f, 0.0f, 0.0f);
-            float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&v11c, (MTH_tt_Vector3*)&v68, (MTH_tt_Vector3*)&v5c);
-            ObjFromHandle o8((long)m_obj);
-            float rd = RadToDeg(m_scr, o8, ang);
-            float cv = MTH_FloatCurve_C((MTH_tt_Curve*)*(void**)((char*)m_initVars + 0x4c4), rd);
-            ObjFromHandle oc((long)m_obj);
-            *(float*)((char*)m_initVars + 0x4c8) = DegToRad(m_scr, oc, cv);
+            vector v11c = WB_Norm(v134 - v140);
+            float ang = WB_Angle(v11c, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f));
+            IVF(0x4c8) = DegToRad(m_scr, ObjFromHandle((long)m_obj), MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x4c4), RadToDeg(m_scr, ObjFromHandle((long)m_obj), ang)));
         }
         ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_ProcessPlayerStartMeleeAttack();
         PawnPlr_DisplayGun(0);
         PawnPlr_DisplaySword(1);
-        *(long*)((char*)m_initVars + 0x8d8) = 0;
-        PawnPlr_Play_ChargedPower(*(long*)((char*)m_initVars + 0x2c), *(long*)((char*)m_initVars + 0x38), *(long*)((char*)m_initVars + 0x3c));
+        IVL(0x8d8) = 0;
+        PawnPlr_Play_ChargedPower(IVL(0x2c), IVL(0x38), IVL(0x3c));
         OBJ* owner = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera());
-        long v10b = 0;
-        float f30 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(0, 1, v10b);
-        if (v10b == -1) {
+        float f30 = ((RS2_InventoryManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e8c)))->InventoryManager_GetSpecialPowerValue(0, 1, v10);
+        if (v10 == -1) {
             f30 = 0.0f;
         }
-        vector v14;
-        OBJ_BankingGet_C(owner, (MTH_tt_Vector3*)&v14);
-        vector v20 = v14;
-        vector v2c;
-        OBJ_SightGet_C(owner, (MTH_tt_Vector3*)&v2c);
-        vector v38 = v2c;
-        vector v44;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v44);
-        vector v50 = v44;
-        void* lbl72c = lbl_1_bss_72C;
-        float f31b = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetPowerAngle();
-        S_DamageContext cdm(*(S_DamageContext*)((char*)m_initVars + 0x24));
-        ((RS2_PlrPower_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl72c, 0, 0)))->PlrPower_Shockwave_Init(cdm, v50, v38, v20, f31b, 1.0f + f30);
-        ((RS2_PlrPower_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl72c, 0, 0)))->PlrPower_Shockwave_Launch();
+        OBJ* gobj = (OBJ*)lbl_1_bss_72C;
+        ((RS2_PlrPower_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(gobj, 0, 0)))->PlrPower_Shockwave_Init(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)), WB_Pos(m_obj), WB_Sight(owner), WB_Bank(owner), ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetPowerAngle(), 1.0f + f30);
+        ((RS2_PlrPower_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_72C, 0, 0)))->PlrPower_Shockwave_Launch();
         PawnPlr_NotifyShockwave();
     }
 }
@@ -1843,72 +1793,124 @@ void RS2_Pawn_Player_libs::PawnPlr_CounteredStart() {
     }
 }
 
-// NONMATCHING: 29.4% partial transcription: clamp/curve/avg tail and branch B vector math not fully reconstructed
 void RS2_Pawn_Player_libs::PawnPlr_WMPUpdateBlend(long arg) {
     SCR2CPP_Context ctx(m_scr);
-    float f30 = *(float*)((char*)m_initVars + 0xa94);
-    float f29 = *(float*)((char*)m_initVars + 0xaa8);
-    float f28 = *(float*)((char*)m_initVars + 0xa98);
-    if (*(long*)((char*)m_vars + 0x38c) == 0) {
-        vector v8c;
-        v8c = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetWMPAngles(1);
-        float ax = v8c.x;
-        float ay = v8c.y;
+    float f30 = IVF(0xa94);
+    float f29 = IVF(0xaa8);
+    float f28 = IVF(0xa98);
+    float cur;
+    if (MVL(0x38c) == 0) {
+        vector v8c = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetWMPAngles(1);
         vector v80;
         long inp = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetInput();
         if (inp != 0) {
             OBJ* ow = MDF_OwnerGet_C((MDF*)inp);
             if (ow != 0) {
                 OBJ_BankingGet_C(ow, (MTH_tt_Vector3*)&v80);
-                if (v80.y < 0.0f) {
+                if (v80.z < 0.0f) {
                     return;
                 }
             }
         }
         if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCurrentInputDevice() != 3) {
-            if (MTH_FloatAbs_C(ax) > 1.5707964f) {
-                ay = ay * -1.0f;
+            if (MTH_FloatAbs_C(v8c.x) > 1.5707964f) {
+                v8c.y *= -1.0f;
             }
-            if (MTH_FloatAbs_C(ay) > 1.5707964f) {
-                float r = 3.1415927f - MTH_FloatAbs_C(ay);
-                ay = MTH_FloatSign_C(ay) * r;
+            if (MTH_FloatAbs_C(v8c.y) > 1.5707964f) {
+                v8c.y = MTH_FloatSign_C(v8c.y) * (3.1415927f - MTH_FloatAbs_C(v8c.y));
             }
         }
-        *(float*)((char*)m_initVars + 0xa94) = ay;
-        if (*(float*)((char*)m_initVars + 0xa94) > 1.5707964f) {
-            *(float*)((char*)m_initVars + 0xa94) = 1.5707964f;
+        IVF(0xa94) = v8c.y;
+        IVF(0xa94) = (IVF(0xa94) > 1.5707964f) ? 1.5707964f : IVF(0xa94);
+        IVF(0xa94) = (IVF(0xa94) < -1.5707964f) ? -1.5707964f : IVF(0xa94);
+        IVF(0xa94) *= -2.0f;
+        IVF(0xa94) /= 3.1415927f;
+        IVF(0xa94) += 1.0f;
+        IVF(0xa94) *= 0.5f;
+        IVF(0xa94) = (IVF(0xa94) > 1.0f) ? 1.0f : IVF(0xa94);
+        IVF(0xa94) = (IVF(0xa94) < 0.0f) ? 0.0f : IVF(0xa94);
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCurrentInputDevice() != 3) {
+            if (MTH_FloatAbs_C(v8c.x) > 1.5707964f) {
+                v8c.x = MTH_FloatSign_C(v8c.x) * (3.1415927f - MTH_FloatAbs_C(v8c.x));
+            }
         }
-        if (*(float*)((char*)m_initVars + 0xa94) < -1.5707964f) {
-            *(float*)((char*)m_initVars + 0xa94) = -1.5707964f;
+        IVF(0xa98) = v8c.x;
+        IVF(0xa98) = (IVF(0xa98) > 1.5707964f) ? 1.5707964f : IVF(0xa98);
+        IVF(0xa98) = (IVF(0xa98) < -1.5707964f) ? -1.5707964f : IVF(0xa98);
+        IVF(0xa98) *= 2.0f;
+        IVF(0xa98) /= 3.1415927f;
+        if (!(IVF(0xa98) > 0.0f)) {
+            IVF(0xa98) /= 0.3f;
         }
-        *(float*)((char*)m_initVars + 0xa94) = *(float*)((char*)m_initVars + 0xa94) * -2.0f;
-        *(float*)((char*)m_initVars + 0xa94) = *(float*)((char*)m_initVars + 0xa94) / 3.1415927f;
-        *(float*)((char*)m_initVars + 0xa94) = *(float*)((char*)m_initVars + 0xa94) + 1.0f;
-        *(float*)((char*)m_initVars + 0xa94) = *(float*)((char*)m_initVars + 0xa94) * 0.5f;
-        if (*(float*)((char*)m_initVars + 0xa94) > 1.0f) {
-            *(float*)((char*)m_initVars + 0xa94) = 1.0f;
-        }
-        if (*(float*)((char*)m_initVars + 0xa94) < 0.0f) {
-            *(float*)((char*)m_initVars + 0xa94) = 0.0f;
-        }
+        IVF(0xa98) += 1.0f;
+        IVF(0xa98) *= 0.5f;
+        IVF(0xa98) = (IVF(0xa98) > 1.0f) ? 1.0f : IVF(0xa98);
+        IVF(0xa98) = (IVF(0xa98) < 0.0f) ? 0.0f : IVF(0xa98);
     } else {
         PawnPlr_OrientKatana(1);
-        vector v2c;
-        OBJ_BankingGet_C((OBJ*)*(void**)((char*)m_vars + 0x38c), (MTH_tt_Vector3*)&v2c);
-        vector v38;
-        vector v74;
-        v38 = v2c;
-        MTH_VecNormalize_C_((MTH_tt_Vector3*)&v2c, (MTH_tt_Vector3*)&v38);
-        MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)&v38, (MTH_tt_Vector3*)&v74);
+        vector vBL = WB_G2L(m_obj, WB_Norm(WB_Bank((OBJ*)MVP(0x38c))));
+        vector vSL = WB_G2L(m_obj, WB_Norm(WB_Sight((OBJ*)MVP(0x38c))));
+        vector v5c(0.0f, 1.0f, 0.0f);
+        vector v50(1.0f, 0.0f, 0.0f);
+        vector v44(0.0f, 0.0f, 1.0f);
+        float f26 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&vBL, (MTH_tt_Vector3*)&v50);
+        MTH_VecDotProduct_C((MTH_tt_Vector3*)&vSL, (MTH_tt_Vector3*)&v44);
+        float f25 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&vBL, (MTH_tt_Vector3*)&v44);
+        float f31 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&vBL, (MTH_tt_Vector3*)&v5c);
+        float f27 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&vSL, (MTH_tt_Vector3*)&v5c);
+        MTH_VecDotProduct_C((MTH_tt_Vector3*)&vSL, (MTH_tt_Vector3*)&v50);
+        float f2 = f26;
+        f2 *= -1.0f;
+        f2 *= 0.5f;
+        f2 += 0.5f;
+        if (!(f25 > 0.0f)) {
+            f25 /= 0.3f;
+        }
+        IVF(0xa94) = f2;
+        f25 *= 0.5f;
+        f25 += 0.5f;
+        IVF(0xa94) = (IVF(0xa94) > 1.0f) ? 1.0f : IVF(0xa94);
+        IVF(0xa94) = (IVF(0xa94) < 0.0f) ? 0.0f : IVF(0xa94);
+        IVF(0xa98) = f25;
+        IVF(0xa98) = (IVF(0xa98) > 1.0f) ? 1.0f : IVF(0xa98);
+        IVF(0xa98) = (IVF(0xa98) < 0.0f) ? 0.0f : IVF(0xa98);
+        if (f31 < 0.0f) {
+            IVF(0xaa8) = 1.0f - f27;
+            IVF(0xaa8) = (IVF(0xaa8) > 1.0f) ? 1.0f : IVF(0xaa8);
+            IVF(0xaa8) = (IVF(0xaa8) < 0.0f) ? 0.0f : IVF(0xaa8);
+            IVF(0xaa8) = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0xa38), IVF(0xaa8));
+        } else {
+            IVF(0xaa8) = 0.0f;
+        }
+        if (f31 < 0.0f && IVF(0xaa8) <= 0.0f) {
+            IVF(0xa94) = (IVF(0xa94) > 0.5f) ? 1.0f : IVF(0xa94);
+            IVF(0xa94) = (IVF(0xa94) <= 0.5f) ? 0.0f : IVF(0xa94);
+        } else if (f31 < 0.0f) {
+            if (IVL(0xa44) != 0) {
+                IVF(0xa94) = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0xa40), IVF(0xa94));
+            } else {
+                IVF(0xa94) = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0xa3c), IVF(0xa94));
+            }
+        }
     }
     if (arg != 0) {
-        float d = f30 - *(float*)((char*)m_initVars + 0xa94);
-        if (MTH_FloatAbs_C(d) > 0.01f) {
-            float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj));
-            (void)dt;
+        if (MTH_FloatAbs_C(f30 - IVF(0xa94)) > 0.01f) {
+            cur = IVF(0xa94);
+            IVF(0xa94) = MTH_AvgUpdate_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa48), SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj)), cur, 0.2f);
+        } else {
+            MTH_AvgInit_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa48), f30);
         }
-        MTH_AvgInit_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa48), 0.0f);
+        if (MTH_FloatAbs_C(f28 - IVF(0xa98)) > 0.01f) {
+            cur = IVF(0xa98);
+            IVF(0xa98) = MTH_AvgUpdate_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa54), SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj)), cur, 0.2f);
+        } else {
+            MTH_AvgInit_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa54), f28);
+        }
+        if (MTH_FloatAbs_C(f29 - IVF(0xaa8)) > 0.01f) {
+            cur = IVF(0xaa8);
+            IVF(0xaa8) = MTH_AvgUpdate_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa60), SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj)), cur, 0.2f);
+        } else {
+            MTH_AvgInit_C((MTH_tt_Vector3*)((char*)m_initVars + 0xa60), f29);
+        }
     }
-    (void)f28;
-    (void)f29;
 }

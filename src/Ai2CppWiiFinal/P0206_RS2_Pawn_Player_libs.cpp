@@ -1612,9 +1612,9 @@ void RS2_Pawn_Player_libs::PawnPlr_ReserveFinishKillArea() {
 }
 
 // PawnPlr_ActionFK__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 99.7% register choice for the FK offset sum
 void RS2_Pawn_Player_libs::PawnPlr_ActionFK() {
     SCR2CPP_Context ctx(m_scr);
+    long act;
     void* o = OBJ_MDFGet_C((OBJ*)VP(m_initVars, 0x78c), 0, 0);
     long isModel = SCR_IsModel_C((SCR*)o, lbl_1_bss_71C);
     long swordFK;
@@ -1628,7 +1628,6 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionFK() {
         ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)w))->Weapon_UseBullet();
         PawnPlr_UpdateHUDAfterShoot((MDF*)w);
     }
-    long act;
     if (isModel) {
         long off = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCurrentHiddenMoveOffset();
         act = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_GetFPSFinishKillActID();

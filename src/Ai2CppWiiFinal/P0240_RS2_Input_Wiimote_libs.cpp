@@ -714,15 +714,11 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnSlashAmplitude()
         break;
     case -2:
     case 2: {
-        float a = MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4));
-        if (a > 1.8f) {
-            float sg = MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
-            *(float*)((char*)m_initVars + 0xe84) += 0.785398185f * sg;
+        if (MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4)) > 1.8f) {
+            *(float*)((char*)m_initVars + 0xe84) += 0.785398185f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
         } else {
-            float a2 = MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4));
-            if (a2 > 0.9f) {
-                float sg = MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
-                *(float*)((char*)m_initVars + 0xe84) += 0.785398185f * sg;
+            if (MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4)) > 0.9f) {
+                *(float*)((char*)m_initVars + 0xe84) += 0.785398185f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
             }
         }
         break;
@@ -753,8 +749,7 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnMoveAmplitude() 
     case 2: {
         float a = MTH_FloatAbs_C(*(float*)((char*)m_initVars + 0xec4));
         if (a > 0.785398185f) {
-            float sg = MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
-            *(float*)((char*)m_initVars + 0xe84) += -0.785398185f * sg;
+            *(float*)((char*)m_initVars + 0xe84) += -0.785398185f * MTH_FloatSign_C(*(float*)((char*)m_initVars + 0xec4));
         }
         break;
     }
@@ -813,14 +808,10 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateWMPBuffer() {
     __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44((MTH_tt_Matrix44*)((char*)m_initVars + 0x770), &r2);
     const MTH_tt_Matrix44& r1 = Wiimote_UpdateWiiMotionPlusOrientation();
     __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44((MTH_tt_Matrix44*)((char*)m_initVars + 0x170), &r1);
-    vector t1 = Wiimote_GetWiiMotionPlusSpeeds();
-    *(vector*)((char*)m_initVars + 0xb90) = t1;
-    vector t2 = Wiimote_Compute2DProjection();
-    *(vector*)((char*)m_initVars + 0xa70) = t2;
-    vector t3 = Wiimote_Compute2DPowerProjection();
-    *(vector*)((char*)m_initVars + 0xb00) = t3;
-    vector t4 = Wiimote_UpdateWiiMotionPlusDiffBuffer();
-    *(vector*)((char*)m_initVars + 0xd40) = t4;
+    *(vector*)((char*)m_initVars + 0xb90) = Wiimote_GetWiiMotionPlusSpeeds();
+    *(vector*)((char*)m_initVars + 0xa70) = Wiimote_Compute2DProjection();
+    *(vector*)((char*)m_initVars + 0xb00) = Wiimote_Compute2DPowerProjection();
+    *(vector*)((char*)m_initVars + 0xd40) = Wiimote_UpdateWiiMotionPlusDiffBuffer();
     *(float*)((char*)m_initVars + 0xdd0) = Wiimote_UpdateAccelBuffer();
     float dot = Wiimote_GetWMPDotProd();
     if (InputBase_IsPointerValid()) {

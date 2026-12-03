@@ -269,7 +269,6 @@ inline vector SV_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector SV_NormedOf(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 
 // SliceVolume_AccessoryMoveSet__20RS2_SliceVolume_libsFl6vector
-// NONMATCHING: 99.4% register/stack allocation or instruction order differs
 void RS2_SliceVolume_libs::SliceVolume_AccessoryMoveSet(long idx, vector v) {
     SCR2CPP_Context ctx(m_scr);
     long off4 = idx * 4;
@@ -279,11 +278,8 @@ void RS2_SliceVolume_libs::SliceVolume_AccessoryMoveSet(long idx, vector v) {
     *(float*)((char*)m_initVars + off4 + 0x68) = MTH_FloatRand_C(-0.1f, 0.1f);
     vector d = SV_PosOf((OBJ*)*(void**)((char*)m_initVars + off4 + 0x38)) - SV_PosOf(m_obj);
     d.z = 0.0f;
-    vector n = SV_NormedOf(d);
-    vector w = n * MTH_FloatRand_C(0.22f, 0.26f);
-    d = w;
-    vector w2 = d + SV_PosOf(m_obj);
-    d = w2;
+    d = SV_NormedOf(d) * MTH_FloatRand_C(0.22f, 0.26f);
+    d = (d + SV_PosOf(m_obj));
     d.z = SV_PosOf((OBJ*)*(void**)((char*)m_initVars + off4 + 0x38)).z;
     OBJ_PosSet_C((OBJ*)*(void**)((char*)m_initVars + off4 + 0x38), &d);
 }

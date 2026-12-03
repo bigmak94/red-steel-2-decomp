@@ -631,34 +631,26 @@ long SCR_IsModel_C(SCR* s, unsigned long id);
 static unsigned long lbl_1_bss_DD0;
 static unsigned long lbl_1_bss_DD4;
 
-// NONMATCHING: 75% approximated shoot-ray logic; stack/register layout differs
+inline vector SH_Cross(const vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
+inline float SH_Angle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline vector SH_Blend(const vector& a, const vector& b, float t) { vector r; MTH_VecBlend_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, t, (MTH_tt_Vector3*)&r); return r; }
+inline vector SH_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+
 void GEEA_Mover_libs::GEEA_Mover_Shoot() {
     SCR2CPP_Context ctx(m_scr);
-    vector pl = GEEA_Mover_Functions_GetPlayerPosition();
+    vector v198;
     long flag = 0;
+    vector pl = GEEA_Mover_Functions_GetPlayerPosition();
     vector cr = GEEA_Mover_Functions_GetCurrentRealPosition();
     vector dir = pl - cr;
     vector fm = GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection();
     MTH_VecSetNormalize_C((MTH_tt_Vector3*)&fm);
-    vector up1 = vector(0.0f, 0.0f, -1.0f);
-    vector c1;
-    MTH_VecCrossProduct_C((MTH_tt_Vector3*)&up1, (MTH_tt_Vector3*)&fm, (MTH_tt_Vector3*)&c1);
-    vector up2 = vector(0.0f, 0.0f, -1.0f);
-    float f30 = MTH_VecAngle_C((MTH_tt_Vector3*)&up2, (MTH_tt_Vector3*)&fm, (MTH_tt_Vector3*)&c1);
-    vector up3 = vector(0.0f, 0.0f, -1.0f);
-    vector c2;
-    MTH_VecCrossProduct_C((MTH_tt_Vector3*)&up3, (MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&c2);
-    vector up4 = vector(0.0f, 0.0f, -1.0f);
-    float f31 = MTH_VecAngle_C((MTH_tt_Vector3*)&up4, (MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&c2);
+    float f30 = SH_Angle(vector(0.0f, 0.0f, -1.0f), fm, SH_Cross(vector(0.0f, 0.0f, -1.0f), fm));
+    float f31 = SH_Angle(vector(0.0f, 0.0f, -1.0f), dir, SH_Cross(vector(0.0f, 0.0f, -1.0f), dir));
     if (!MTH_FloatNullEpsilon_C(f30) && f30 > f31) {
-        vector q0 = vector(0.0f, 0.0f, -1.0f);
-        vector q1;
-        MTH_VecBlend_C((MTH_tt_Vector3*)&q0, (MTH_tt_Vector3*)&fm, f31 / f30, (MTH_tt_Vector3*)&q1);
-        fm = q1;
+        fm = SH_Blend(vector(0.0f, 0.0f, -1.0f), fm, f31 / f30);
     }
-    float nrm = MTH_VecNorm_C((MTH_tt_Vector3*)&dir);
-    vector e4 = fm * nrm;
-    vector v15c = e4 + GEEA_IV_V(0x7cc);
+    vector v15c = fm * MTH_VecNorm_C((MTH_tt_Vector3*)&dir) + GEEA_IV_V(0x7cc);
     vector v150;
     if (GEEA_Mover_IsPlayerInFrontOfMe() && MTH_FloatRand_C(0.0f, 1.0f) < GEEA_IV_F(0x7ec)) {
         v150 = dir;
@@ -666,32 +658,23 @@ void GEEA_Mover_libs::GEEA_Mover_Shoot() {
     } else {
         v150 = fm;
     }
-    long hit[2];
-    hit[0] = 0;
-    hit[1] = 0;
-    long found = 0;
+    sHitInfo hit;
+    hit.w0 = 0;
+    hit.w1 = 0;
     if (GEEA_IV_L(0x810) != 0) {
-        float rnd1 = MTH_FloatRand_C(0.0f, GEEA_IV_F(0x81c));
-        float f3 = GEEA_IV_F(0x818) + rnd1;
-        float f1 = GEEA_IV_F(0x80c) * f3 + GEEA_IV_F(0x814);
-        (void)f1;
+        f30 = GEEA_IV_F(0x80c) * (GEEA_IV_F(0x818) + MTH_FloatRand_C(0.0f, GEEA_IV_F(0x81c))) + GEEA_IV_F(0x814);
+        float ang = 1.5707964f;
         if (GEEA_IV_L(0x7c8) != 0) {
             if (flag == 0) {
                 v150 = v15c;
             }
-        }
-    }
-    {
-        vector u0 = vector(0.0f, 0.0f, -1.0f);
-        vector cc;
-        MTH_VecCrossProduct_C((MTH_tt_Vector3*)&u0, (MTH_tt_Vector3*)&v150, (MTH_tt_Vector3*)&cc);
-        vector ud8 = vector(0.0f, 0.0f, -1.0f);
-        float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&ud8, (MTH_tt_Vector3*)&v150, (MTH_tt_Vector3*)&cc);
-        if (ang > 3.1415927f) {
-            ang = 6.2831855f - ang;
-        }
-        if (ang < 0.0f) {
-            ang = -ang;
+            ang = SH_Angle(vector(0.0f, 0.0f, -1.0f), v150, SH_Cross(vector(0.0f, 0.0f, -1.0f), v150));
+            if (ang > 3.1415927f) {
+                ang = 6.2831855f - ang;
+            }
+            if (ang < 0.0f) {
+                ang = -ang;
+            }
         }
         f30 = f30 / ang;
         if (f30 > 1.0f) {
@@ -700,26 +683,31 @@ void GEEA_Mover_libs::GEEA_Mover_Shoot() {
         if (f30 < 0.0f) {
             f30 = 0.0f;
         }
-        vector v9c;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v150, (MTH_tt_Vector3*)&v9c);
-        vector va8 = vector(0.0f, 0.0f, -1.0f);
-        vector vb4;
-        MTH_VecBlend_C((MTH_tt_Vector3*)&va8, (MTH_tt_Vector3*)&v9c, f30, (MTH_tt_Vector3*)&vb4);
-        GEEA_IV_V(0x198) = vb4;
-    }
-    if (GEEA_IV_L(0xd18) == 0 && GEEA_IV_L(0x7c8) != 0 && flag != 0) {
-        GEEA_Mover_ShootRayCast(cr, GEEA_IV_V(0x198), *(sHitInfo*)hit);
+        v198 = SH_Blend(vector(0.0f, 0.0f, -1.0f), SH_Normed(v150), f30);
+        if (GEEA_IV_L(0xd18) == 0 && GEEA_IV_L(0x7c8) != 0 && flag != 0) {
+            GEEA_Mover_ShootRayCast(cr, v198, hit);
+            long isModel = 0;
+            if (hit.w0 != 0) {
+                if (OBJ_MDFGet_C((OBJ*)hit.w0, 0, 0) != 0) {
+                    if (SCR_IsModel_C((SCR*)OBJ_MDFGet_C((OBJ*)hit.w0, 0, 0), lbl_1_bss_DD4)) {
+                        isModel = 1;
+                    }
+                }
+            }
+            if (isModel == 0) {
+                v150 = v15c;
+                v198 = SH_Blend(vector(0.0f, 0.0f, -1.0f), SH_Normed(v150), f30);
+            }
+        }
     }
     if (GEEA_IV_L(0xd18) == 0) {
-        GEEA_Mover_ShootRayCast(cr, GEEA_IV_V(0x198), *(sHitInfo*)hit);
+        GEEA_Mover_ShootRayCast(cr, v198, hit);
     }
     if (GEEA_IV_L(0xd18) != 0) {
-        vector qq = cr;
-        GEEA_Mover_DoShootDirect(qq, *(sHitInfo*)hit);
+        GEEA_Mover_DoSlash(v198, vector(0.0f, 0.0f, 1.0f));
     } else {
-        GEEA_Mover_DoShoot(cr);
+        GEEA_Mover_DoShootDirect(v198, hit);
     }
-    found = 0;
 }
 // NONMATCHING: 98% compound condition layout differs (r0 reload of 0x7a8)
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateRound() {
@@ -981,6 +969,7 @@ inline vector SL_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 inline vector SL_L2G(OBJ* o, vector& a) { vector r; MTH_VecLocalToGlobal_C(o, &a, &r); return r; }
 inline vector SL_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 inline vector SL_Scale(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline vector SL_Mk(float x, float y, float z) { return vector(x, y, z); }
 #define SL_SFX() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
 
 // GEEA_Mover_ShootLoop__15GEEA_Mover_libsFv
@@ -1104,9 +1093,8 @@ void GEEA_Mover_libs::GEEA_Mover_ShootLoop() {
                 if (GEEA_IV_F(0x8fc) < 0.0f) h = GEEA_Mover_Functions_GetTargetHeight() - GEEA_Mover_Functions_GetCurrentPosition().z;
                 else h = (GEEA_IV_F(0x8fc) + GEEA_Mover_Functions_GetFloorHeight()) - GEEA_Mover_Functions_GetCurrentPosition().z;
                 if (!MTH_FloatNullEpsilon_C(h)) {
-                    up.z = h / dist;
-                    up.x = 0.0f;
-                    up.y = 0.0f;
+                    float hd = h / dist;
+                    up = SL_Mk(0.0f, 0.0f, hd);
                 }
             }
             if (GEEA_IV_L(0x9a4)) {

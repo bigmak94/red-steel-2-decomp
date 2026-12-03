@@ -55,13 +55,69 @@ struct RS2_PlayerController_libs {
 void CAM_View3Dto2D_C(long a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_FloatMin_C(float a, float b);
-float K3D_HeightGet_C();
-float K3D_WidthGet_C();
+long K3D_HeightGet_C();
+long K3D_WidthGet_C();
 long VIS_BVView3Dto2DRect_C(VIS* vis, long a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 
 
 // object built straight from a handle (no extra copies)
 struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
+
+// dummy native-object class: vtable slot k lives at byte offset 8 + 4*k
+struct TgtNat : public virtual SCR2CPP_Root {
+    virtual void a0_0(); virtual void a0_1(); virtual void a0_2(); virtual void a0_3(); virtual void a0_4(); virtual void a0_5(); virtual void a0_6(); virtual void a0_7(); virtual void a0_8(); virtual void a0_9();
+    virtual void ar0();
+    virtual void ar1();
+    virtual void ar2();
+    virtual void ar3();
+    virtual void ar4();
+    virtual void ar5();
+    virtual void ar6();
+    virtual void ar7();
+    virtual void ar8();
+    virtual vector m54();
+    virtual vector m58();
+    virtual void b0_0(); virtual void b0_1(); virtual void b0_2(); virtual void b0_3(); virtual void b0_4(); virtual void b0_5(); virtual void b0_6(); virtual void b0_7(); virtual void b0_8(); virtual void b0_9();
+    virtual long m84();
+    virtual object m88(long j);
+    virtual object m8c();
+    virtual long m90();
+    virtual float m94();
+    virtual long m98();
+    virtual float m9c();
+    virtual void ma0(float f);
+    virtual void c0_0(); virtual void c0_1(); virtual void c0_2(); virtual void c0_3(); virtual void c0_4(); virtual void c0_5(); virtual void c0_6(); virtual void c0_7(); virtual void c0_8(); virtual void c0_9();
+    virtual void c1_0(); virtual void c1_1(); virtual void c1_2(); virtual void c1_3(); virtual void c1_4(); virtual void c1_5(); virtual void c1_6(); virtual void c1_7(); virtual void c1_8(); virtual void c1_9();
+    virtual void c2_0(); virtual void c2_1(); virtual void c2_2(); virtual void c2_3(); virtual void c2_4(); virtual void c2_5(); virtual void c2_6(); virtual void c2_7(); virtual void c2_8(); virtual void c2_9();
+    virtual void c3_0(); virtual void c3_1(); virtual void c3_2(); virtual void c3_3(); virtual void c3_4(); virtual void c3_5(); virtual void c3_6(); virtual void c3_7(); virtual void c3_8(); virtual void c3_9();
+    virtual void c4_0(); virtual void c4_1(); virtual void c4_2(); virtual void c4_3(); virtual void c4_4(); virtual void c4_5(); virtual void c4_6(); virtual void c4_7(); virtual void c4_8(); virtual void c4_9();
+    virtual void c5_0(); virtual void c5_1(); virtual void c5_2(); virtual void c5_3(); virtual void c5_4(); virtual void c5_5(); virtual void c5_6(); virtual void c5_7(); virtual void c5_8(); virtual void c5_9();
+    virtual void c6_0(); virtual void c6_1(); virtual void c6_2(); virtual void c6_3(); virtual void c6_4(); virtual void c6_5(); virtual void c6_6(); virtual void c6_7(); virtual void c6_8(); virtual void c6_9();
+    virtual void c7_0(); virtual void c7_1(); virtual void c7_2(); virtual void c7_3(); virtual void c7_4(); virtual void c7_5(); virtual void c7_6(); virtual void c7_7(); virtual void c7_8(); virtual void c7_9();
+    virtual void c8_0(); virtual void c8_1(); virtual void c8_2(); virtual void c8_3(); virtual void c8_4(); virtual void c8_5(); virtual void c8_6(); virtual void c8_7(); virtual void c8_8(); virtual void c8_9();
+    virtual void c9_0(); virtual void c9_1(); virtual void c9_2(); virtual void c9_3(); virtual void c9_4(); virtual void c9_5(); virtual void c9_6(); virtual void c9_7(); virtual void c9_8(); virtual void c9_9();
+    virtual void c10_0(); virtual void c10_1(); virtual void c10_2(); virtual void c10_3(); virtual void c10_4(); virtual void c10_5(); virtual void c10_6(); virtual void c10_7(); virtual void c10_8(); virtual void c10_9();
+    virtual void c11_0(); virtual void c11_1(); virtual void c11_2(); virtual void c11_3(); virtual void c11_4(); virtual void c11_5(); virtual void c11_6(); virtual void c11_7(); virtual void c11_8(); virtual void c11_9();
+    virtual void c12_0(); virtual void c12_1(); virtual void c12_2(); virtual void c12_3(); virtual void c12_4(); virtual void c12_5(); virtual void c12_6(); virtual void c12_7(); virtual void c12_8(); virtual void c12_9();
+    virtual void c13_0(); virtual void c13_1(); virtual void c13_2(); virtual void c13_3(); virtual void c13_4(); virtual void c13_5(); virtual void c13_6(); virtual void c13_7(); virtual void c13_8(); virtual void c13_9();
+    virtual void c14_0(); virtual void c14_1(); virtual void c14_2(); virtual void c14_3(); virtual void c14_4(); virtual void c14_5(); virtual void c14_6(); virtual void c14_7(); virtual void c14_8(); virtual void c14_9();
+    virtual void c15_0(); virtual void c15_1(); virtual void c15_2(); virtual void c15_3(); virtual void c15_4(); virtual void c15_5(); virtual void c15_6(); virtual void c15_7(); virtual void c15_8(); virtual void c15_9();
+    virtual void c16_0(); virtual void c16_1(); virtual void c16_2(); virtual void c16_3(); virtual void c16_4(); virtual void c16_5(); virtual void c16_6(); virtual void c16_7(); virtual void c16_8(); virtual void c16_9();
+    virtual void c17_0(); virtual void c17_1(); virtual void c17_2(); virtual void c17_3(); virtual void c17_4(); virtual void c17_5(); virtual void c17_6(); virtual void c17_7(); virtual void c17_8(); virtual void c17_9();
+    virtual void c18_0(); virtual void c18_1(); virtual void c18_2(); virtual void c18_3(); virtual void c18_4(); virtual void c18_5(); virtual void c18_6(); virtual void c18_7(); virtual void c18_8(); virtual void c18_9();
+    virtual void c19_0(); virtual void c19_1(); virtual void c19_2(); virtual void c19_3(); virtual void c19_4(); virtual void c19_5(); virtual void c19_6(); virtual void c19_7(); virtual void c19_8(); virtual void c19_9();
+    virtual void c20_0(); virtual void c20_1(); virtual void c20_2(); virtual void c20_3(); virtual void c20_4(); virtual void c20_5(); virtual void c20_6(); virtual void c20_7(); virtual void c20_8(); virtual void c20_9();
+    virtual void c21_0(); virtual void c21_1(); virtual void c21_2(); virtual void c21_3(); virtual void c21_4(); virtual void c21_5(); virtual void c21_6(); virtual void c21_7(); virtual void c21_8(); virtual void c21_9();
+    virtual void c22_0(); virtual void c22_1(); virtual void c22_2(); virtual void c22_3(); virtual void c22_4(); virtual void c22_5(); virtual void c22_6(); virtual void c22_7(); virtual void c22_8(); virtual void c22_9();
+    virtual void c23_0(); virtual void c23_1(); virtual void c23_2(); virtual void c23_3(); virtual void c23_4(); virtual void c23_5(); virtual void c23_6(); virtual void c23_7(); virtual void c23_8(); virtual void c23_9();
+    virtual void c24_0(); virtual void c24_1(); virtual void c24_2(); virtual void c24_3(); virtual void c24_4(); virtual void c24_5(); virtual void c24_6(); virtual void c24_7(); virtual void c24_8(); virtual void c24_9();
+    virtual void c25_0(); virtual void c25_1(); virtual void c25_2(); virtual void c25_3(); virtual void c25_4(); virtual void c25_5(); virtual void c25_6(); virtual void c25_7(); virtual void c25_8(); virtual void c25_9();
+    virtual void c26_0(); virtual void c26_1(); virtual void c26_2(); virtual void c26_3(); virtual void c26_4(); virtual void c26_5(); virtual void c26_6(); virtual void c26_7(); virtual void c26_8(); virtual void c26_9();
+    virtual void c27_0(); virtual void c27_1(); virtual void c27_2(); virtual void c27_3(); virtual void c27_4(); virtual void c27_5(); virtual void c27_6(); virtual void c27_7(); virtual void c27_8(); virtual void c27_9();
+    virtual void cr0();
+    virtual void cr1();
+    virtual long m50c();
+};
 
 class sRegisteredTarget {
 public:
@@ -167,6 +223,12 @@ MDF* RS2_Targetting_Manager_libs::TgtMgr_GetOwner() {
 }
 
 // TgtMgr_SetOwner__27RS2_Targetting_Manager_libsFP3MDF
+inline vector PosOfO(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline float NormOf(const vector& v) { return MTH_VecNorm_C((MTH_tt_Vector3*)&v); }
+inline vector Scaled(const vector& d, float k) { return vector(d.x * k, d.y * k, d.z * k); }
+inline vector Halved(const vector& d) { return vector(d.x / 2.0f, d.y / 2.0f, d.z / 2.0f); }
+inline vector To2D(const vector& p) { vector r; CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOfTgt(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 void RS2_Targetting_Manager_libs::TgtMgr_SetOwner(MDF* owner) {
@@ -284,102 +346,73 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetPrelockTarget() {
 // TgtMgr_GetMostFocusedTarget__27RS2_Targetting_Manager_libsFv
 // NONMATCHING: 86.4% branch layout and temporaries differ
 object RS2_Targetting_Manager_libs::TgtMgr_GetMostFocusedTarget() {
-    object ret;
-    SCR2CPP_Context ctx(m_scr);
     unsigned long* L = lbl_1_bss_558;
-    MDF* owner = *(MDF**)((char*)m_initVars + 0x18);
-    vector sightA;
-    OBJ_SightGet_C((OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)owner))->PC_GetCamera()), &sightA);
-    vector nrmA;
-    MTH_VecNormalize_C(&sightA, &nrmA);
-    vector posB;
-    OBJ_PosGet_C((OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)owner))->PC_GetCamera()), &posB);
-    vector posA;
-    OBJ_PosGet_C((OBJ*)MDF_OwnerGet_C(owner), &posA);
+    SCR2CPP_Context ctx(m_scr);
+    long t = 0;
+    object ret;
+    vector nrmA = Normed(SightOfTgt((OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_GetCamera())));
+    vector posB = PosOfO((OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_GetCamera()));
+    vector posA = PosOfO((OBJ*)MDF_OwnerGet_C((MDF*)*(void**)((char*)m_initVars + 0x18)));
     float bestF = -1.0f;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
-    long r28 = fight;
     object gm = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
     if (gm.m_handle != 0) {
-        long r22 = 0;
-        if (fight == 0) {
-            MDF* m = OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0);
-            if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)m))->GeeaManager_IsFightingInProgress() != 0) r22 = 1;
-        } else {
-            r22 = 1;
-        }
-        r28 = r22;
+        if (fight != 0 || ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) t = 1;
+        fight = t;
     }
-    ret.m_handle = 0;
-    long i = 0;
-    long off = 0;
-    for (; i < TGT_COUNT(this); i++, off += 0x1c) {
-        sRegisteredTarget* e = (sRegisteredTarget*)((char*)m_initVars + 0x74 + off);
-        if ((e->flags & 2) == 0) continue;
-        unsigned long h = e->handle;
+    for (long i = 0; i < TGT_COUNT(this); i++) {
+        if ((TGT_ENTRIES(this)[i].flags & 2) == 0) continue;
+        unsigned long h = TGT_ENTRIES(this)[i].handle;
         if (h == TGT_WORD(this, 0x3d4)) continue;
-        if (e->w14 == 0) continue;
+        if (TGT_ENTRIES(this)[i].w14 == 0) continue;
         MDF* m26 = OBJ_MDFGet_C((OBJ*)h, 0, 0);
-        if (r28 != 0) {
-            if (e->w8 == 0 && !SCR_IsModel_C((SCR*)m26, L[5])) {
+        if (fight != 0) {
+            if (TGT_ENTRIES(this)[i].w8 == 0 && !SCR_IsModel_C((SCR*)m26, L[5])) {
                 if (!SCR_IsModel_C((SCR*)m26, L[0])) continue;
             }
-        } else {
+        }
+        if (fight == 0) {
             if (!TgtMgr_IsTargetInFrustrum(ObjFromHandle((void*)h))) continue;
         }
-        long mod = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)h), L[4]);
-        void* nat = SCR_go_GetNativeObject((SCR*)mod);
-        vector dirA = ((vector (*)(void*))VFN(nat, 0x54))(nat);
-        vector d78 = dirA - posB;
-        vector n84;
-        MTH_VecNormalize_C(&d78, &n84);
-        vector v9c = n84;
+        void* nat = SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)h), L[4]));
+        vector v9c;
+        v9c = Normed(((TgtNat*)nat)->m54() - posB);
         v9c.z = 0.0f;
-        vector p54;
-        OBJ_PosGet_C((OBJ*)h, &p54);
-        vector d60 = posA - p54;
-        float f22 = MTH_FloatAbs_C(MTH_VecNorm_C(&d60));
-        float dot = MTH_VecDotProduct_C(&nrmA, &v9c);
-        float f25 = MTH_FloatCurve_C((MTH_tt_Curve*)((char*)m_initVars + 0x408), dot);
-        float c2 = MTH_FloatCurve_C((MTH_tt_Curve*)((char*)m_initVars + 0x404), f22);
-        f25 = (c2 + f25) * 0.5f;
-        if (e->w8 != 0) {
-            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsTargetToParry(ObjFromHandle((void*)h))) e->w18 = 0;
-            bool done = false;
-            if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)owner))->PC_Get3CMode() != 2) {
-                if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsTargetToParry(ObjFromHandle((void*)h))) {
-                    f25 = f25 + 4.0f;
-                    done = true;
-                }
-            }
-            if (!done) {
-                void* nw = SCR_go_GetNativeObject((SCR*)e->w8);
-                if (((long (*)(void*))VFN(nw, 0x50c))(nw) != 0) {
+        float f22 = MTH_FloatAbs_C(NormOf(posA - PosOfO((OBJ*)h)));
+        float f25 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x408), MTH_VecDotProduct_C(&nrmA, &v9c));
+        float c2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x404), f22);
+        f25 = (c2 + f25) / 2.0f;
+        if (TGT_ENTRIES(this)[i].w8 != 0) {
+            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsTargetToParry(ObjFromHandle((void*)h))) TGT_ENTRIES(this)[i].w18 = 0;
+            if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_Get3CMode() != 2 && ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsTargetToParry(ObjFromHandle((void*)h))) {
+                f25 += 4.0f;
+            } else {
+                void* nw = SCR_go_GetNativeObject((SCR*)TGT_ENTRIES(this)[i].w8);
+                if (((TgtNat*)nw)->m50c() != 0) {
                     if (TgtMgr_IsTargetInFrustrum(ObjFromHandle((void*)h))) {
-                        if (f22 < 5.0f) f25 = f25 + 2.0f;
+                        if (f22 < 5.0f) f25 += 2.0f;
                     }
                 }
             }
         } else {
             if (SCR_IsModel_C((SCR*)m26, L[0])) {
-                f25 = f25 + 2.0f;
+                f25 += 2.0f;
             } else if (SCR_IsModel_C((SCR*)m26, L[5])) {
                 if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)m26))->GEEA_Mover_IsExtraPriority()) {
-                    f25 = f25 + 6.0f;
+                    f25 += 6.0f;
                 } else {
-                    MDF* gmd = OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0);
-                    if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)gmd))->GeeaManager_IsTargetToParry(ObjFromHandle((void*)h))) {
-                        f25 = f25 + 4.0f;
-                        e->w18 = 0;
-                    } else {
-                        if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)m26))->GEEA_Mover_IsAttacking()) f25 = f25 + 1.0f;
+                    if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0)))->GeeaManager_IsTargetToParry(ObjFromHandle((void*)h))) {
+                        f25 += 4.0f;
+                        TGT_ENTRIES(this)[i].w18 = 0;
+                    } else if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)m26))->GEEA_Mover_IsAttacking()) {
+                        f25 += 1.0f;
                     }
                 }
             }
         }
-        if (h == TGT_WORD(this, 0x3d0)) f25 = f25 + 1.0f;
+        if (h == TGT_WORD(this, 0x3d0)) f25 += 1.0f;
         if (f25 > bestF) {
-            if (e->w18 == 0) {
+            if (TGT_ENTRIES(this)[i].w18 == 0) {
                 bestF = f25;
                 ret.m_handle = (void*)h;
             }
@@ -388,27 +421,22 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetMostFocusedTarget() {
     if (ret.m_handle != 0) {
         long mod = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ret, L[4]);
         void* nat = SCR_go_GetNativeObject((SCR*)mod);
-        if (((long (*)(void*))VFN(nat, 0x98))(nat) != 0) {
+        if (((TgtNat*)nat)->m98() != 0) {
             void* nat2 = SCR_go_GetNativeObject((SCR*)mod);
-            float vf = ((float (*)(void*))VFN(nat2, 0x9c))(nat2);
+            float vf = ((TgtNat*)nat2)->m9c();
             if (TIME_Get_C() - vf > 0.5f) {
-                float tt = TIME_Get_C();
-                void* nat3 = SCR_go_GetNativeObject((SCR*)mod);
-                ((void (*)(void*, float))VFN(nat3, 0xa0))(nat3, tt);
+                ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->ma0(TIME_Get_C());
                 SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
                 SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
                 void* nat4 = SCR_go_GetNativeObject((SCR*)mod);
-                vector p30 = ((vector (*)(void*))VFN(nat4, 0x54))(nat4);
-                vector d3c = p30 - posB;
-                vector v48(d3c.x * 1.25f, d3c.y * 1.25f, d3c.z * 1.25f);
-                void* ray = RAY_CastWorld_C(&posB, &v48, 0);
+                void* ray = RAY_CastWorld_C(&posB, &Scaled(((TgtNat*)nat4)->m54() - posB, 1.25f), 0);
                 if (ray != 0) {
                     MDF* ow = MDF_OwnerGet_C((MDF*)ray);
                     if ((unsigned long)ow != (unsigned long)ret.m_handle) {
                         TGT_WORD(this, 0x3c4) = 0;
                         ret.m_handle = 0;
                     } else {
-                        TGT_WORD(this, 0x3c4) = (unsigned long)ret.m_handle;
+                        TGT_WORD(this, 0x3c4) = *(volatile unsigned long*)&ret.m_handle;
                     }
                 } else {
                     TGT_WORD(this, 0x3c4) = (unsigned long)ret.m_handle;
@@ -435,150 +463,108 @@ object RS2_Targetting_Manager_libs::TgtMgr_GetPointedObject() {
 
 // TgtMgr_ComputeShootAssistedPointer__27RS2_Targetting_Manager_libsF6vector
 // NONMATCHING: 79.8% K3D rectangle scaling order differs
-void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(vector v) {
+void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vector v) {
     SCR2CPP_Context ctx(m_scr);
-    TGT_WORD(this, 0x3f8) = 0;
-    TGT_WORD(this, 0x3e8) = 0;
-    *(vector*)((char*)m_initVars + 0x3ec) = v;
+    long t = 0;
     float bestD = 1000.0f;
     unsigned long bestH = 0;
     unsigned long bestMod = 0;
+    TGT_WORD(this, 0x3f8) = 0;
+    TGT_WORD(this, 0x3e8) = 0;
+    *(vector*)((char*)m_initVars + 0x3ec) = v;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
-    long r25 = fight;
     object gm = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
     if (gm.m_handle != 0) {
-        long r19 = 0;
-        if (fight == 0) {
-            MDF* m = OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0);
-            if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)m))->GeeaManager_IsFightingInProgress() != 0) r19 = 1;
-        } else {
-            r19 = 1;
-        }
-        r25 = r19;
+        if (fight != 0 || ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) t = 1;
+        fight = t;
     }
     vector pos114;
-    vector sight108;
     OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &pos114);
+    vector sight108;
     OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight108);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
     vector dir = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_ComputePointedDirection(v);
     MTH_VecSetNorm_C(&dir, *(float*)((char*)m_vars + 0x10));
     void* ray = RAY_CastWorld_C(&pos114, &dir, 0);
+    unsigned long root = 0;
     if (ray != 0) {
-        MDF* ow = MDF_OwnerGet_C((MDF*)ray);
-        unsigned long r22 = (unsigned long)ow;
-        unsigned long r27 = r22;
-        TGT_WORD(this, 0x3f8) = r22;
+        unsigned long ow = (unsigned long)MDF_OwnerGet_C((MDF*)ray);
+        root = ow;
+        TGT_WORD(this, 0x3f8) = ow;
         OBJ* f = OBJ_HieGetFather_C((OBJ*)ow);
-        while (f != 0) {
-            if (OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)r27), lbl_1_bss_568) != 0) break;
-            r27 = (unsigned long)f;
+        while (f != 0 && OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)root), lbl_1_bss_568) == 0) {
+            root = (unsigned long)f;
             f = OBJ_HieGetFather_C(f);
         }
-        long m2 = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)r27), lbl_1_bss_568);
+        long m2 = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)root), lbl_1_bss_568);
         if (m2 != 0) {
             TGT_WORD(this, 0x3e8) = 1;
-            void* nat = SCR_go_GetNativeObject((SCR*)m2);
-            object t14 = ((object (*)(void*))VFN(nat, 0x8c))(nat);
-            if (r22 == (unsigned long)t14.m_handle) {
-                vector p90;
-                OBJ_PosGet_C((OBJ*)r22, &p90);
-                vector o9c;
-                CAM_View3Dto2D_C(0, &p90, &o9c);
-                *(vector*)((char*)m_initVars + 0x3ec) = o9c;
+            object t14 = ((TgtNat*)SCR_go_GetNativeObject((SCR*)m2))->m8c();
+            if (ow == (unsigned long)t14.m_handle) {
+                *(vector*)((char*)m_initVars + 0x3ec) = To2D(PosOfO((OBJ*)ow));
                 return;
             }
         }
     }
-    float f30 = 0.0f;
-    float f31 = 0.5f;
-    long i = 0;
-    long off = 0;
-    for (; i < TGT_COUNT(this); i++, off += 0x1c) {
-        sRegisteredTarget* e = (sRegisteredTarget*)((char*)m_initVars + 0x74 + off);
-        if ((e->flags & 1) == 0) continue;
-        if (e->w8 == 0) continue;
-        unsigned long h = e->handle;
+    for (long i = 0; i < TGT_COUNT(this); i++) {
+        if ((TGT_ENTRIES(this)[i].flags & 1) == 0) continue;
+        if (TGT_ENTRIES(this)[i].w10 == 0) continue;
+        unsigned long h = TGT_ENTRIES(this)[i].handle;
         long mod = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle((void*)h), lbl_1_bss_568);
-        if (r25 != 0) {
-            void* nm = SCR_go_GetNativeObject((SCR*)mod);
-            if (((long (*)(void*))VFN(nm, 0x90))(nm) == 0) continue;
+        if (fight != 0) {
+            if (((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m90() == 0) continue;
         }
-        vector p84;
-        OBJ_PosGet_C((OBJ*)h, &p84);
-        float f28 = MTH_VecDistance_C(&p84, &pos114);
-        void* nm2 = SCR_go_GetNativeObject((SCR*)mod);
-        if (f28 > ((float (*)(void*))VFN(nm2, 0x94))(nm2)) continue;
-        void* nm3 = SCR_go_GetNativeObject((SCR*)mod);
-        vector p6c = ((vector (*)(void*))VFN(nm3, 0x54))(nm3);
-        vector d78 = p6c - pos114;
+        float f28 = MTH_VecDistance_C((MTH_tt_Vector3*)&PosOfO((OBJ*)h), &pos114);
+        if (f28 > ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m94()) continue;
         vector n0f0;
-        MTH_VecNormalize_C(&d78, &n0f0);
-        float dot = MTH_VecDotProduct_C(&sight108, &n0f0);
-        if (!(dot > f30)) continue;
-        void* nm4 = SCR_go_GetNativeObject((SCR*)mod);
-        long cnt = ((long (*)(void*))VFN(nm4, 0x84))(nm4);
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&(((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m54() - pos114), &n0f0);
+        if (!(MTH_VecDotProduct_C(&sight108, &n0f0) > 0.0f)) continue;
+        long cnt = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m84();
         for (long j = 0; j < cnt; j++) {
-            void* nm5 = SCR_go_GetNativeObject((SCR*)mod);
-            object k = ((object (*)(void*, long))VFN(nm5, 0x88))(nm5, j);
+            object k = ((TgtNat*)SCR_go_GetNativeObject((SCR*)mod))->m88(j);
             MDF* vis = OBJ_MDFGet_C((OBJ*)k.m_handle, 3, 0);
             vector e4;
             vector d8;
-            if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e4, &d8) != 0) {
-                e4.z = 0.0f;
-                d8.z = 0.0f;
-                vector s60 = e4 + d8;
-                vector cc(s60.x * f31, s60.y * f31, s60.z * f31);
-                float H = K3D_HeightGet_C();
-                float W = K3D_WidthGet_C();
-                float ratio = W / H;
-                vector c0 = v;
-                c0.x = v.x * ratio;
-                cc.x = cc.x * ratio;
-                e4.x = e4.x * ratio;
-                vector b4;
-                b4.x = cc.x;
-                b4.y = e4.y;
-                b4.z = e4.z;
-                float f28b = MTH_VecDistance_C(&cc, &b4);
-                b4 = e4;
-                b4.y = cc.y;
-                float f2 = MTH_VecDistance_C(&cc, &b4);
-                float f28c = MTH_FloatMin_C(f28b, f2);
-                float dA = MTH_VecDistance_C(&c0, &cc);
-                float radius = *(float*)((char*)m_vars + 0xc);
-                if (dA > f28c + radius) {
-                    float dB = MTH_VecDistance_C(&c0, &cc);
-                    if (dB < bestD) {
-                        bestD = dB;
-                        bestH = (unsigned long)k.m_handle;
-                        bestMod = (unsigned long)mod;
-                    }
+            if (VIS_BVView3Dto2DRect_C((VIS*)vis, 0, &e4, &d8) == 0) continue;
+            e4.z = 0.0f;
+            d8.z = 0.0f;
+            vector cc = Scaled(e4 + d8, 0.5f);
+            float H = K3D_HeightGet_C();
+            float W = K3D_WidthGet_C();
+            float ratio = W / H;
+            vector c0 = v;
+            c0.x = c0.x * ratio;
+            cc.x = cc.x * ratio;
+            e4.x = e4.x * ratio;
+            vector b4 = e4;
+            b4.x = cc.x;
+            float f28b = MTH_VecDistance_C(&cc, &b4);
+            b4 = e4;
+            b4.y = cc.y;
+            float f2 = MTH_VecDistance_C(&cc, &b4);
+            f28b = MTH_FloatMin_C(f28b, f2);
+            if (MTH_VecDistance_C(&c0, &cc) <= f28b + *(float*)((char*)m_vars + 0xc)) {
+                float dB = MTH_VecDistance_C(&c0, &cc);
+                if (dB < bestD) {
+                    bestD = dB;
+                    bestH = (unsigned long)k.m_handle;
+                    bestMod = (unsigned long)mod;
                 }
             }
         }
     }
     if (bestH != 0) {
         if (SCR_IsModel_C((SCR*)bestMod, lbl_1_bss_564) != 0) {
-            void* nm6 = SCR_go_GetNativeObject((SCR*)bestMod);
-            object o8 = ((object (*)(void*))VFN(nm6, 0x8c))(nm6);
+            object o8 = ((TgtNat*)SCR_go_GetNativeObject((SCR*)bestMod))->m8c();
             if (bestH != (unsigned long)o8.m_handle) {
-                vector p48;
-                OBJ_PosGet_C((OBJ*)bestH, &p48);
-                vector o54;
-                CAM_View3Dto2D_C(0, &p48, &o54);
-                *(vector*)((char*)m_initVars + 0x3ec) = o54;
+                *(vector*)((char*)m_initVars + 0x3ec) = To2D(PosOfO((OBJ*)bestH));
             }
         } else {
-            if (bestMod == bestH) {
+            if (root == bestH) {
                 *(vector*)((char*)m_initVars + 0x3ec) = v;
             } else {
-                void* nm7 = SCR_go_GetNativeObject((SCR*)bestMod);
-                vector p30 = ((vector (*)(void*))VFN(nm7, 0x58))(nm7);
-                vector o3c;
-                CAM_View3Dto2D_C(0, &p30, &o3c);
-                *(vector*)((char*)m_initVars + 0x3ec) = o3c;
+                *(vector*)((char*)m_initVars + 0x3ec) = To2D(((TgtNat*)SCR_go_GetNativeObject((SCR*)bestMod))->m58());
             }
         }
     }

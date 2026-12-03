@@ -678,12 +678,9 @@ void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void ZDE_LocalPosSet_C(ZDE* z, MTH_tt_Vector3* v);
 
-// NONMATCHING: 99.9% stack slot / register allocation differs from original (logic matches)
 vector GEEA_Mover_libs::GEEA_Mover_Functions_GetCurrentPosition() {
     SCR2CPP_Context ctx(m_scr);
-    vector m = GEEA_Mover_Functions_GetModifierPosition();
-    vector b = GEEA_Mover_Functions_GetCurrentBasePosition();
-    return b - m;
+    return GEEA_Mover_Functions_GetCurrentBasePosition() - GEEA_Mover_Functions_GetModifierPosition();
 }
 
 float GEEA_Mover_libs::GEEA_Mover_CurrentHeight() {
@@ -723,14 +720,12 @@ vector GEEA_Mover_libs::GEEA_Mover_GetZdeLocalPosition() {
     return *(vector*)((char*)m_initVars + 0x674);
 }
 
-// NONMATCHING: 99.9% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_UpdateKatanaZde(vector v) {
     SCR2CPP_Context ctx(m_scr);
     ZDE* z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, *(long*)((char*)m_initVars + 0x680));
     if (z != 0) {
-        vector d = GEEA_Mover_GetParamPositionAtFloor(v) - v;
-        vector w = d + *(vector*)((char*)m_initVars + 0x674);
         vector l;
+        vector w = (GEEA_Mover_GetParamPositionAtFloor(v) - v) + *(vector*)((char*)m_initVars + 0x674);
         MTH_VecGlobalToLocal_C(m_obj, (MTH_tt_Vector3*)&w, (MTH_tt_Vector3*)&l);
         ZDE_LocalPosSet_C(z, (MTH_tt_Vector3*)&l);
     }
@@ -886,13 +881,10 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_RefreshPositionCache() {
     *(vector*)((char*)m_initVars + 0xafc) = p;
 }
 
-// NONMATCHING: 99.8% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentPosition(vector v) {
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_initVars + 0xafc) = v;
-    vector m = GEEA_Mover_Functions_GetModifierPosition();
-    vector r = v + m;
-    GEEA_Mover_Functions_SetCurrentRealPosition(r);
+    GEEA_Mover_Functions_SetCurrentRealPosition((v + GEEA_Mover_Functions_GetModifierPosition()));
 }
 
 void GEEA_Mover_libs::GEEA_Mover_Functions_RefreshPosition() {

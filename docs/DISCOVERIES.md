@@ -415,3 +415,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   instead of `long a = GetUpgrade(...)` fixed r28/r29 swaps (P0378 MagmaCallBack, 4448 B).
 - `MTH_tt_Matrix44` (P0239 fixer): offset +0x30 is a `vector t;` with `MTH_tt_Matrix44() {}` and no
   user copy ctor; that one definition matches __as__, __ct__ copy and the by-value block copy.
+- **`tools/autoperm.py` (lead, mechanical permuter)**: tries statement swaps, declaration moves/splits/merges,
+  compound-assignment forms, operand swaps, single-use local inlining (`inline`, `inline-all`, `inline-chain`),
+  `const` class-type locals and if/else inversion on each near-miss, beam-searching on the fmatch score, and
+  writes a function back only when it is an exact [OK] with no regression in the file. What it showed:
+  two vector locals each filled by a call and used once in the next statement (`vector m = A(); vector b = B();
+  return b - m;`) with swapped stack slots = the original had NO named locals: `return B() - A();` (temps are
+  allocated in right-to-left evaluation order). Chains too: `vector r = v + m; F(r);` -> `F(v + A());`.
+  Run it on a file after the manual pass: `python tools/autoperm.py --files X.cpp --min 90 --jobs 3`.

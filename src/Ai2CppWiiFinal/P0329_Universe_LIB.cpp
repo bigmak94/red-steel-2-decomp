@@ -564,11 +564,11 @@ long TTest_JoyButtonJustPressed(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return p;
 }
 
-// NONMATCHING: 98.9% object temporaries / loop order differ
 long TrigTest_PosInBV(SCR* scr, object a, vector v, object c) {
+    void*m;
     long i = 0;
     for (; i < 5; i++) {
-        void* m = OBJ_MDFGet_C((OBJ*)c.m_handle, 0x13, i);
+        m = OBJ_MDFGet_C((OBJ*)c.m_handle, 0x13, i);
         if (m) {
             if (MDF_IsApply_C((MDF*)m)) {
                 if (ZDE_ZdePosOverlap_C((ZDE*)m, (MTH_tt_Vector3*)&v)) return 1;

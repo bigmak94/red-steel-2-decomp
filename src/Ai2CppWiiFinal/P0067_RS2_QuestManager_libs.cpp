@@ -535,15 +535,15 @@ long RS2_QuestManager_libs::QuestManager_SafePlaceManagerInit(MDF* mdf) {
     return -1;
 }
 
-// NONMATCHING: 98.8% register allocation (mdf vs type value)
 void RS2_QuestManager_libs::QuestManager_SafePlaceManagerVideoSet() {
+    long v;
     SCR2CPP_Context ctx(m_scr);
     if (IV(long, 0x654) != 0) {
         MDF* mdf = SCR_MdfRefResolve_C(IV(unsigned long, 0x654));
         if (mdf != 0) {
             long t = NATIVE(RS2_SafePlaceManager_libs, mdf)->SafePlaceManager_GetType();
             if ((unsigned long)t <= 4) {
-                long v = (*(long*)((char*)m_vars + t * 4 + 0x290));
+                v = (*(long*)((char*)m_vars + t * 4 + 0x290));
                 if (v > -1) {
                     NATIVE(RS2_SafePlaceManager_libs, mdf)->SafePlaceManager_SetVideoLevel(v);
                 }

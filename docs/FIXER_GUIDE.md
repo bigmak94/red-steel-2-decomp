@@ -139,3 +139,6 @@ Additions (from the first fixer batches):
 - Round 2 batch 78: `Cast_Damage_LIB` etc. are virtuals on `SCR2CPP_BaseModel` (vtable +8): an extra
   `lwz r12,8(r12)` before an interface member call = `((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(p))->
   Cast_Damage_LIB()->Method(...)`.
+- `tools/autoperm.py --files X.cpp --min 90 --jobs 3` (round 4): mechanical source permuter (statement swaps,
+  declaration moves, single-use local inlining, const locals, if/else inversion). Writes back exact matches
+  only. Cheap: run it on each of your files after your manual pass, and do not edit the file while it runs.

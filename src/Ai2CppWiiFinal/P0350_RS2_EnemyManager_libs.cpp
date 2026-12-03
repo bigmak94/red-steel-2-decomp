@@ -1076,9 +1076,16 @@ static long GAP_TryCand(MTH_tt_Vector3* v, long gridTag) {
 
 // NONMATCHING: 66.4% best-effort translation of a 3.5 KB function; control flow and register use are not exact
 // EnemyManager_GiveAttackPositionToOneEnemy__21RS2_EnemyManager_libsF6object (3528)
+inline float GAPAngle(vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C(&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline vector GAPNormed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+#define GAP_TRY(fv, rflag, vv)     f18 = fv;     if (rflag == 0) {         if (GRID_GetBestGrid_C(&vv) != 0) {             if (GRID_CapaGet_C(&vv) <= 0 || gridTag == GRID_CapaGet_C(&vv)) {                 r20 = 1;             }         }     }
+#define GAP_SIDE_BODY(s1, s2)     f18 = f31 s1 K;     vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);     if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {         f18 = f31 s2 K;         vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);         if (GRID_GetBestGrid_C(&vA) != 0) {             if (GRID_CapaGet_C(&vA) <= 0 || gridTag == GRID_CapaGet_C(&vA)) {                 r20 = 1;                 r19 = 0;             }         }     } else if (GRID_GetBestGrid_C(&vA) != 0) {         r20 = 1;         r19 = 0;     }
+#define GAP_SIDE(lim)     if (lim < 0.0f) {         GAP_SIDE_BODY(-, +)     } else {         GAP_SIDE_BODY(+, -)     }
+// NONMATCHING: in progress
 long RS2_EnemyManager_libs::EnemyManager_GiveAttackPositionToOneEnemy(object o) {
-    SCR2CPP_Context ctx(m_scr);
+    long r31, r30, r29;
     unsigned long* st = (unsigned long*)&lbl_1_bss_CC0;
+    SCR2CPP_Context ctx(m_scr);
     if (SCR_MainActorGet_C(0) == 0 || o.m_handle == 0) {
         return 0;
     }
@@ -1089,86 +1096,75 @@ long RS2_EnemyManager_libs::EnemyManager_GiveAttackPositionToOneEnemy(object o) 
     if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_IsUsedFirstTicket() == 0) {
         return 1;
     }
-    long r18 = 0;
     long r19 = -1;
-    long r20 = 0;
-    long r26 = 0;
-    long r31 = 0;
-    long r30 = 0;
-    long r29 = 0;
-    float f18 = 0.0f;
+    long r18 = 0;
+    r31 = 0;
+    r30 = 0;
+    r29 = 0;
+    long r20;
+    long r26;
+    float f18;
+    float f25;
     vector mpos;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &mpos);
     vector msight;
+    vector nd;
+    vector v118;
+    vector v10c;
+    vector v100;
+    vector vA;
+    OBJ_PosGet_C(SCR_MainActorGet_C(0), &mpos);
     OBJ_SightGet_C(SCR_MainActorGet_C(0), &msight);
-    vector vz(0.0f, 0.0f, 1.0f);
-    vector vx(1.0f, 0.0f, 0.0f);
-    float ang0 = MTH_VecAngle_C(&msight, &vx, &vz);
-    float f31 = EnemyManager_GetLimitedAngle(ang0);
+    float f31 = EnemyManager_GetLimitedAngle(GAPAngle(msight, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f)));
     float f30 = EnemyManager_GetLimitedAngle(f31 - 0.45f);
     float f29 = EnemyManager_GetLimitedAngle(0.45f + f31);
     long gridTag = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_GetGridTag();
-    float f28 = 0.0f;
+    float f28;
     for (long i = 0; i < 6; i++) {
-        long off = i * 4;
-        void* slot = *(void**)((char*)m_initVars + off + 0x870);
-        if (slot == 0) {
+        void* slot = *(void**)((char*)m_initVars + i * 4 + 0x870);
+        if (slot != 0) {
+            SCR* m = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)slot), st[1]);
+            if (m != 0) {
+                if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(m))->Enemy_IsKilled() || ((EMVirtDummy*)SCR_go_GetNativeObject(m))->v7()) {
+                    r19 = i;
+                    *(void**)((char*)m_initVars + i * 4 + 0x870) = 0;
+                    *(float*)((char*)m_initVars + i * 4 + 0x888) = 0.0f;
+                    *(long*)((char*)m_initVars + i * 4 + 0x8a0) = 0;
+                    continue;
+                }
+            }
+            if (slot == o.m_handle) {
+                r19 = i;
+                r18 = 1;
+                break;
+            }
+            if (*(void**)((char*)m_initVars + 0x968) == slot) {
+                continue;
+            }
+            f18 = *(float*)((char*)m_initVars + i * 4 + 0x888);
+            float a1 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f31 - f18));
+            float a2 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f30 - f18));
+            float a3 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f29 - f18));
+            if (a1 <= a2 && a1 <= a3) {
+                r31 = 1;
+            } else if (a2 <= a3 && a2 <= 0.45f) {
+                r30 = 1;
+            } else if (a3 <= a2 && a3 <= 0.45f) {
+                r29 = 1;
+            }
+        } else {
             if (r19 < 0) {
                 r19 = i;
             }
-            continue;
-        }
-        SCR* m = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)slot), st[1]);
-        long clear = 0;
-        if (m != 0) {
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject(m))->Enemy_IsKilled()) {
-                clear = 1;
-            } else if (((EMVirtDummy*)SCR_go_GetNativeObject(m))->v7()) {
-                clear = 1;
-            }
-        }
-        if (clear) {
-            r19 = i;
-            *(void**)((char*)m_initVars + off + 0x870) = 0;
-            *(float*)((char*)m_initVars + off + 0x888) = f28;
-            *(long*)((char*)m_initVars + off + 0x8a0) = 0;
-            continue;
-        }
-        if (slot == o.m_handle) {
-            r19 = i;
-            r18 = 1;
-            break;
-        }
-        if (*(void**)((char*)m_initVars + 0x968) == slot) {
-            continue;
-        }
-        float d = *(float*)((char*)m_initVars + off + 0x888);
-        float a1 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f31 - d));
-        float a2 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f30 - d));
-        float a3 = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f29 - d));
-        if (a1 <= a2 && a1 <= a3) {
-            r31 = 1;
-        } else if (a2 <= a3 && a2 <= 0.45f) {
-            r30 = 1;
-        } else if (a3 <= a2 && a3 <= 0.45f) {
-            r29 = 1;
         }
     }
-    vector opos;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &opos);
-    vector dd = opos - mpos;
-    vector nd = dd;
-    vector tmpn;
-    MTH_VecNormalize_C(&nd, &tmpn);
-    nd = tmpn;
-    float ang2 = EnemyManager_GetLimitedAngle(MTH_VecAngle_C(&nd, &vx, &vz));
-    f18 = ang2;
-    f28 = ang2;
-    RS2_Enemy_libs* en = (RS2_Enemy_libs*)SCR_go_GetNativeObject(mod);
-    float f25 = en->Enemy_GetAttackDistance();
-    vector v118 = EnemyManager_ComputeAttackPosition(f30, f25);
-    vector v10c = EnemyManager_ComputeAttackPosition(f29, f25);
-    vector v100 = EnemyManager_ComputeAttackPosition(f31, f25);
+    nd = MeleePosOf((OBJ*)o.m_handle) - mpos;
+    nd = GAPNormed(nd);
+    f18 = EnemyManager_GetLimitedAngle(GAPAngle(nd, vector(1.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 1.0f)));
+    f28 = f18;
+    f25 = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_GetAttackDistance();
+    v118 = EnemyManager_ComputeAttackPosition(f30, f25);
+    v10c = EnemyManager_ComputeAttackPosition(f29, f25);
+    v100 = EnemyManager_ComputeAttackPosition(f31, f25);
     long idx4 = r19 * 4;
     *(long*)((char*)m_initVars + idx4 + 0x8a0) = 1;
     if (SCR_IsModel_C(mod, st[0]) || SCR_IsModel_C(mod, st[4]) || SCR_IsModel_C(mod, st[2])) {
@@ -1180,120 +1176,61 @@ long RS2_EnemyManager_libs::EnemyManager_GiveAttackPositionToOneEnemy(object o) 
     }
     r26 = MTH_FloatAbs_C(f31 - f18) < 0.863f;
     r20 = 0;
-    if (*(void**)((char*)m_initVars + 0x968) != o.m_handle) {
-        r19 = 1;
-    } else {
+    if (*(void**)((char*)m_initVars + 0x968) == o.m_handle) {
         r20 = 1;
         r19 = (*(long*)((char*)m_initVars + 0x974) != 0);
+    } else {
+        r19 = 1;
     }
     if (r26 == 0) {
-        float f25b = EnemyManager_GetLimitedAngle(f31 - f18);
-        if (!(MTH_FloatAbs_C(f25b) >= 2.356194f)) {
-            if (f25b >= 0.0f) {
-                f18 = f31 + 2.356194f;
-                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
-                    f18 = f31 - 2.356194f;
-                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
-                        r20 = 1;
-                        r19 = 0;
-                    }
-                } else if (GRID_GetBestGrid_C(&vA) != 0) {
-                    r20 = 1;
-                    r19 = 0;
-                }
-            } else {
-                f18 = f31 - 2.356194f;
-                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
-                    f18 = f31 + 2.356194f;
-                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
-                        r20 = 1;
-                        r19 = 0;
-                    }
-                } else if (GRID_GetBestGrid_C(&vA) != 0) {
-                    r20 = 1;
-                    r19 = 0;
-                }
-            }
+        f25 = EnemyManager_GetLimitedAngle(f31 - f18);
+        float K = 2.3561945f;
+        if (MTH_FloatAbs_C(f25) < K) {
+            GAP_SIDE(f25)
         }
     }
-    if (r26 != 1 || r20 != 0) {
+    if (r26 == 1 || r20 == 0) {
         float A = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f31 - f18));
         float B = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f30 - f18));
         float C = MTH_FloatAbs_C(EnemyManager_GetLimitedAngle(f29 - f18));
-        long ord[3];
         if (A <= B && A <= C) {
-            ord[0] = 31;
-            ord[1] = (B <= C) ? 30 : 29;
-            ord[2] = (B <= C) ? 29 : 30;
-        } else if (B <= A && B <= C) {
-            ord[0] = 30;
-            ord[1] = 31;
-            ord[2] = 29;
-        } else {
-            ord[0] = 29;
-            ord[1] = 31;
-            ord[2] = 30;
-        }
-        for (long k = 0; k < 3; k++) {
-            if (k > 0 && r20 != 0) {
-                break;
+            GAP_TRY(f31, r31, v100)
+            if (r20 == 0) {
+                if (B <= C) {
+                    GAP_TRY(f30, r30, v118)
+                    if (r20 == 0) {
+                        GAP_TRY(f29, r29, v10c)
+                    }
+                } else {
+                    GAP_TRY(f29, r29, v10c)
+                    if (r20 == 0) {
+                        GAP_TRY(f30, r30, v118)
+                    }
+                }
             }
-            long c = ord[k];
-            if (c == 31) {
-                f18 = f31;
-                if (r31 == 0 && GAP_TryCand(&v100, gridTag)) {
-                    r20 = 1;
+        } else if (B <= A && B <= C) {
+            GAP_TRY(f30, r30, v118)
+            if (r20 == 0) {
+                GAP_TRY(f31, r31, v100)
+                if (r20 == 0) {
+                    GAP_TRY(f29, r29, v10c)
                 }
-            } else if (c == 30) {
-                f18 = f30;
-                if (r30 == 0 && GAP_TryCand(&v118, gridTag)) {
-                    r20 = 1;
-                }
-            } else {
-                f18 = f29;
-                if (r29 == 0 && GAP_TryCand(&v10c, gridTag)) {
-                    r20 = 1;
+            }
+        } else {
+            GAP_TRY(f29, r29, v10c)
+            if (r20 == 0) {
+                GAP_TRY(f31, r31, v100)
+                if (r20 == 0) {
+                    GAP_TRY(f30, r30, v118)
                 }
             }
         }
     }
     if (r26 == 1 && r20 == 0) {
-        float lim = EnemyManager_GetLimitedAngle(f31 - f18);
-        f29 = lim;
-        if (MTH_FloatAbs_C(lim) < 2.356194f) {
-            if (lim >= 0.0f) {
-                f18 = f31 + 2.356194f;
-                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
-                    f18 = f31 - 2.356194f;
-                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
-                        r20 = 1;
-                        r19 = 0;
-                    }
-                } else if (GRID_GetBestGrid_C(&vA) != 0) {
-                    r20 = 1;
-                    r19 = 0;
-                }
-            } else {
-                f18 = f31 - 2.356194f;
-                vector vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {
-                    f18 = f31 + 2.356194f;
-                    vector vB = EnemyManager_ComputeAttackPosition(f18, 3.0f);
-                    if (GRID_GetBestGrid_C(&vB) != 0 && (GRID_CapaGet_C(&vB) <= 0 || gridTag == GRID_CapaGet_C(&vB))) {
-                        r20 = 1;
-                        r19 = 0;
-                    }
-                } else if (GRID_GetBestGrid_C(&vA) != 0) {
-                    r20 = 1;
-                    r19 = 0;
-                }
-            }
+        f29 = EnemyManager_GetLimitedAngle(f31 - f18);
+        float K = 2.3561945f;
+        if (MTH_FloatAbs_C(f29) < K) {
+            GAP_SIDE(f29)
         }
     }
     if (r20 == 0) {
