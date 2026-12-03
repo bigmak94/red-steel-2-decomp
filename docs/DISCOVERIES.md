@@ -140,3 +140,26 @@ Our compiler, like the original, emits real calls for the vector helpers. Match 
 - `bl __mi__6vectorCFRC6vector` / `__pl__` -> `a - b` / `a + b`; `bl __ml__FRC6vectorf` -> `v * f` (vector_ops.h)
 - no call, inline lfs/stfs -> write the components by hand (`a.x = b.x; ...`).
 If you see a mismatch around these calls, it is the SOURCE form, not inlining. Don't use #pragma dont_inline.
+
+- **Direct `bl` to a virtual method**: when the asm calls a (base-class) virtual with a plain `bl`
+  instead of through the vtable, write the call qualified: `RS2_Enemy_libs::Enemy_GetAnimEntry(idx)`.
+  Unqualified calls always go through the vtable. (P0188)
+- **Debug-string blob**: `DBG_TraceString_C` takes `char*` (not `const char*`), otherwise the mangled
+  name differs. (P0179)
+- classgen now treats a function as `void` when nothing is moved into r3/f1 after the final
+  `SCR2CPP_PopContext` call (it previously misread loop code as a `long` return).
+- **Early `return` inside the context guard** duplicates the `SCR2CPP_PopContext` epilogue. If the asm
+  has a single PopContext exit, use nested `if`s that fall through to one exit. (P0185)
+- **Local `object X[10];`** emits a zero-init loop (default ctor); use it when the asm shows that loop.
+  Taking a pointer to a static (`unsigned long* K = (unsigned long*)&lbl;`) once at the top of the
+  function, before the context push, can fix base-register scheduling. (P0185)
+- **Value returned from inside the context guard**: if the asm pops the context *before* moving the
+  value into r3 on each path, write `{ long rv = expr; return rv; }` per path; a bare `return expr;`
+  can merge into one shared epilogue. An `object` accessor matches as `return *(object*)&field;`.
+- **Implicit copy-assign (`__as__`) of a plain struct** is emitted only when odr-used: declare
+  `operator=` without a body in the class file that calls it, and in the struct's own file force
+  emission with a tiny helper function that does `a = b;`. (P0178)
+- **`vector` init forms**: `vector c = f();` / `vector c(x,y,z);` construct in place (no `__as__`);
+  `c = vector(...)` on an existing local emits `__as__`. Pick the form the asm shows. (P0180)
+- Static aggregate writes: `unsigned long* p = (unsigned long*)&lbl; p[3] = k;` matched where the
+  struct-member form gave 81%. (P0180)

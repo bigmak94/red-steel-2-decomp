@@ -125,6 +125,11 @@ class RS2_Hud_libs {
 public:
     void Hud_TutorialTooltips_Multi_DisableLine(long);
     void Hud_TutorialTooltips_Disable();
+    void Hud_TutorialTooltips_Multi_Success(long);
+    void Hud_TutorialTooltips_Multi_Failed(long);
+    void Hud_TutorialTooltips_Multi_Reset(long);
+    void Hud_TutorialTooltips_Multi_Enable(long);
+    void Hud_TutorialTooltips_Multi_SetLine(long, long, unsigned short*);
     void Hud_TutorialText_SplashScreen_Open(long, unsigned short*, unsigned short*);
 };
 class RS2_Tutorial_Dummy_libs : public SCR2CPP_BaseModel {
@@ -133,6 +138,7 @@ public:
     virtual long Actor_IsActive();
     void DummyTuto_SetSkipDamage(long);
     void DummyTuto_FakeKill();
+    void DummyTuto_Kill();
     void DummyTuto_FSMSet(long);
     void DummyTuto_FadeInRequest();
     void DummyTuto_SetFinishKillable(long);
@@ -156,16 +162,30 @@ public:
     long PC_GetAction();
     void PC_InTutorialFnFSet(long);
     long PC_IsInRelockEntryAction();
+    long PC_GetCurrentHiddenMoveID();
 };
 class RS2_TutorialManager_libs {
 public:
     void RS2_TutorialManager_RemoveHiddenMoveFromTutorialsParents();
+    void RS2_TutorialManager_SetDummyToParry(object);
+    void RS2_TutorialManager_ResetDummyToParry(object);
+};
+class RS2_Tutorial_Video_Manager_libs {
+public:
+    void Tutorial_Video_Manager_RequestPlay(long, long, long);
+    void Tutorial_Video_Manager_Stop();
 };
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
 void* OBJ_MDFGet_C(OBJ* obj, long, long);
 long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
+float SlowMotion_GetRealDT(SCR* scr, object o);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* out);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* out);
+void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+#define IV_F(off) (*(float*)((char*)m_initVars + (off)))
 
 #define IV_L(off) (*(long*)((char*)m_initVars + (off)))
 #define UNIV_OBJ(off) (*(void**)((char*)SCR_go_GetUniverseInit() + (off)))
@@ -215,6 +235,7 @@ struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
 #define HUD_NATIVE() ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e84)))
 
 // RS2_Tutorial_HiddenMove_Play__28RS2_Tutorial_HiddenMove_libsFv
+// NONMATCHING: 99.9% register assignment of two GetText results in one block
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_Play() {
     SCR2CPP_Context ctx(m_scr);
     long s74 = IV_L(0x74);
@@ -386,6 +407,7 @@ long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_Functions_Init(SCR* s
 #define DUMMY_OBJ_VAR() ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x24)))
 
 // RS2_Tutorial_Stance_Play__28RS2_Tutorial_HiddenMove_libsFv
+// NONMATCHING: 99.8% register assignment of GetText results in several blocks
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_Stance_Play() {
     SCR2CPP_Context ctx(m_scr);
     long s74 = IV_L(0x74);
@@ -521,6 +543,7 @@ END:
 }
 
 // RS2_Tutorial_HiddenMove_GetCurrentTxg__28RS2_Tutorial_HiddenMove_libsFv
+// NONMATCHING: 99.7% switch-table block layout differs slightly
 long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_GetCurrentTxg() {
     SCR2CPP_Context ctx(m_scr);
     switch (*(long*)((char*)m_vars + 0x18)) {
@@ -537,6 +560,7 @@ long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_GetCurrentTxg() {
 }
 
 // RS2_Tutorial_HiddenMove_GetCurrentVideoID__28RS2_Tutorial_HiddenMove_libsFv
+// NONMATCHING: 99.3% merged return-block layout differs by a few instructions
 long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_GetCurrentVideoID() {
     SCR2CPP_Context ctx(m_scr);
     long v = *(long*)((char*)m_vars + 0x18);
@@ -572,30 +596,32 @@ long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_IsThirdTooltipNeeded(
     return 1;
 }
 
+#define PC_IS_RELOCK() (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e70)))->PC_IsInRelockEntryAction())
+#define PC_HIDDEN_ID() (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e70)))->PC_GetCurrentHiddenMoveID())
 #define PC_ACTION() (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e70)))->PC_GetAction())
 #define PAWN_DODGE() (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e6c)))->PawnPlr_GetDodgeDir())
 
 // RS2_Tutorial_HiddenMove_CheckFirstInputSuccess__28RS2_Tutorial_HiddenMove_libsFv
 long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_CheckFirstInputSuccess() {
     SCR2CPP_Context ctx(m_scr);
-    vector t = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e78)))->InputManager_GetPadNormAndAngle();
-    vector c = t;
+    vector c = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e78)))->InputManager_GetPadNormAndAngle();
     long dodge = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e6c)))->PawnPlr_CheckDodgeDir(c);
-    long v = *(long*)((char*)m_vars + 0x18);
-    if (v == 6 || v == 3) return dodge == 3;
-    if (v == 5) {
-        long r = 0;
-        if (dodge == 0 || dodge == 1) r = 1;
-        return r;
-    }
-    if (v == 0) {
+    switch (*(long*)((char*)m_vars + 0x18)) {
+    case 6:
+    case 3:
+        return dodge == 3;
+    case 5:
+        return dodge == 0 || dodge == 1;
+    case 0: {
         long r = 0;
         if (PC_ACTION() == 0x13) {
             if (PAWN_DODGE() == 2 || PAWN_DODGE() == 3) r = 1;
         }
         return r;
     }
-    return 0;
+    default:
+        return 0;
+    }
 }
 
 // RS2_Tutorial_HiddenMove_CheckEntryMoveSuccess__28RS2_Tutorial_HiddenMove_libsFv
@@ -603,13 +629,8 @@ long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_CheckEntryMoveSuccess
     SCR2CPP_Context ctx(m_scr);
     long v = *(long*)((char*)m_vars + 0x18);
     switch (v) {
-    case 0: {
-        long r = 0;
-        if (PC_ACTION() == 0xf) {
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e6c)))->PawnPlr_IsJumpInHiddenMoveWindow() != 0) r = 1;
-        }
-        return r;
-    }
+    case 7:
+        return PC_ACTION() == 0x13;
     case 1:
     case 2: {
         long r = 0;
@@ -629,16 +650,397 @@ long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_CheckEntryMoveSuccess
     case 5: {
         long r = 0;
         if (PC_ACTION() == 0x13) {
-            long d = PAWN_DODGE();
-            if (d == 0 || d == 1) r = 1;
+            if (PAWN_DODGE() == 0 || PAWN_DODGE() == 1) r = 1;
+        }
+        return r;
+    }
+    case 0: {
+        long r = 0;
+        if (PC_ACTION() == 0xf) {
+            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e6c)))->PawnPlr_IsJumpInHiddenMoveWindow() != 0) r = 1;
         }
         return r;
     }
     case 4:
         return ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)UNIV_OBJ(0x13e70)))->PC_IsInRelockEntryAction();
-    case 7:
-        return PC_ACTION() == 0x13;
     default:
         return 0;
     }
+}
+
+// RS2_Tutorial_HiddenMove_CheckAttackMoveFailed__28RS2_Tutorial_HiddenMove_libsFv
+long RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_CheckAttackMoveFailed() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (*(long*)((char*)m_vars + 0x18)) {
+    case 4: {
+        long r = 0;
+        if (PC_IS_RELOCK() == 0) {
+            if (PC_ACTION() != 1 && PC_ACTION() != 0x1e) r = 1;
+        }
+        return r;
+    }
+    case 0: {
+        long r = 0;
+        if (PC_ACTION() != 1 && PC_ACTION() != 0x1e && PC_ACTION() != 0xf) r = 1;
+        return r;
+    }
+    default: {
+        long r = 0;
+        if (PC_ACTION() != 1 && PC_ACTION() != 0x1e) r = 1;
+        return r;
+    }
+    }
+}
+
+// RS2_Tutorial_HiddenMove_UpdateActionTooltips__28RS2_Tutorial_HiddenMove_libsFl
+void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_UpdateActionTooltips(long flag) {
+    SCR2CPP_Context ctx(m_scr);
+    if (flag != 0) {
+        RS2_Tutorial_HiddenMove_ShowActionTooltips();
+    }
+    if (IV_L(0x58) != 4 && IV_L(0x58) != 5) {
+        if (PC_ACTION() == 0x2d && PC_HIDDEN_ID() == *(long*)((char*)m_vars + 0x18)) {
+            IV_F(0x354) = 0.0f;
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(0);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(1);
+            if (IV_L(0x350) != 0) {
+                HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(2);
+            }
+            goto END;
+        }
+    }
+    if (PC_ACTION() == 0x2c) {
+        IV_F(0x354) = 0.0f;
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(0);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(1);
+        if (IV_L(0x350) != 0) {
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(2);
+        }
+        goto END;
+    }
+    if (RS2_Tutorial_HiddenMove_CheckEntryMoveSuccess() != 0) {
+        IV_F(0x354) = 0.0f;
+        if (IV_L(0x348) != 0) goto END;
+        IV_L(0x348) = 1;
+        if (IV_L(0x350) != 0) {
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(1);
+            goto END;
+        }
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_Reset(1);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(0);
+        goto END;
+    }
+    if (IV_L(0x350) != 0 && RS2_Tutorial_HiddenMove_CheckFirstInputSuccess() != 0) {
+        IV_F(0x354) = 0.0f;
+        if (IV_L(0x34c) != 0) goto END;
+        IV_L(0x34c) = 1;
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_Success(0);
+        goto END;
+    }
+    if (IV_L(0x348) != 0 && RS2_Tutorial_HiddenMove_CheckAttackMoveFailed() != 0) {
+        IV_F(0x354) = 1.0f;
+        if (*(long*)((char*)m_vars + 0x18) == 4) {
+            if ((unsigned long)(IV_L(0x58) - 4) <= 1) {
+                IV_F(0x354) = 1.6f;
+            }
+        }
+        if (IV_L(0x350) != 0) {
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Failed(2);
+        } else {
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Failed(1);
+        }
+        goto E70;
+    }
+    {
+        float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
+        IV_F(0x354) = IV_F(0x354) - dt;
+        if (IV_F(0x354) < 0.0f) {
+            IV_F(0x354) = 0.0f;
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Reset(0);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_Reset(1);
+            if (IV_L(0x350) != 0) {
+                HUD_NATIVE()->Hud_TutorialTooltips_Multi_Reset(2);
+            }
+        }
+    }
+E70:
+    IV_L(0x34c) = 0;
+    IV_L(0x348) = 0;
+END:
+    ;
+}
+
+#define TXT_9() RS2_Tutorial_GetText(0x95302f9a, 9)
+
+// RS2_Tutorial_HiddenMove_ShowActionTooltips__28RS2_Tutorial_HiddenMove_libsFv
+// NONMATCHING: 90.9% vector locals: stack slot order and vector ctor calls (dir/fwd) do not match
+void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() {
+    SCR2CPP_Context ctx(m_scr);
+    HUD_NATIVE()->Hud_TutorialTooltips_Multi_Enable(0);
+    HUD_NATIVE()->Hud_TutorialTooltips_Multi_Enable(1);
+    long r31 = 1;
+    if (IV_L(0x350) != 0) {
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_Enable(2);
+        r31 = 2;
+    }
+    switch (*(long*)((char*)m_vars + 0x18)) {
+    case 7: {
+        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, t);
+        break;
+    }
+    case 1:
+    case 2: {
+        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, t);
+        break;
+    }
+    case 3:
+    case 6: {
+        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 5);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x438, t);
+        t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, t);
+        break;
+    }
+    case 5: {
+        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 5);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x2dc, t);
+        t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, t);
+        break;
+    }
+    case 0: {
+        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 2, t);
+        t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(1, 2, t);
+        break;
+    }
+    case 4: {
+        unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 9);
+        HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(0, 0x3c, t);
+        break;
+    }
+    default:
+        break;
+    }
+    {
+        long v = *(long*)((char*)m_vars + 0x18);
+        if (v == 4) goto L4;
+        if (v > 4) goto G8;
+        if (v == 1) goto L1;
+        if (v > 1) goto LE;
+        if (v >= 0) goto LE;
+        goto END;
+    G8:
+        if (v == 7) goto L7;
+        if (v > 7) goto END;
+        goto L56;
+    L1:
+        {
+            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 1);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x2bf, t);
+        }
+        goto END;
+    LE:
+        {
+            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 2);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x262, t);
+        }
+        goto END;
+    L56:
+        {
+            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 4);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
+        }
+        goto END;
+    L4:
+        if ((unsigned long)(IV_L(0x58) - 4) > 1) {
+            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 4);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
+            goto END;
+        }
+        {
+            vector v1;
+            vector v2;
+            object d = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
+            if (d.m_handle != 0) {
+                OBJ_PosGet_C((OBJ*)d.m_handle, &v1);
+                OBJ_PosGet_C((OBJ*)lbl_1_bss_610.a0, &v2);
+                vector dir(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z);
+                vector nrm;
+                MTH_VecNormalize_C(&dir, &nrm);
+                vector fwd(0.0f, 0.0f, 1.0f);
+                vector sight;
+                OBJ_SightGet_C((OBJ*)lbl_1_bss_610.a0, &sight);
+                float ang = MTH_VecAngle_C(&nrm, &sight, &fwd);
+                if (ang > 0.0f) {
+                    unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 0x10);
+                    HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, t);
+                } else {
+                    unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 0xf);
+                    HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x334, t);
+                }
+            }
+        }
+        goto END;
+    L7:
+        {
+            unsigned short* t = RS2_Tutorial_GetText(0x95302f9a, 0x11);
+            HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x14, t);
+        }
+    END:
+        ;
+    }
+}
+
+#define MGR_OBJ(off) ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_610.a8, 0, 0)))
+
+// RS2_Tutorial_FinishKill_Play__28RS2_Tutorial_HiddenMove_libsFv
+// NONMATCHING: 99.8% register reuse of the initVars pointer in the tail blocks
+void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_FinishKill_Play() {
+    S610* p = &lbl_1_bss_610;
+    SCR2CPP_Context ctx(m_scr);
+    long s74 = IV_L(0x74);
+    if (IV_L(0x50) == 1) {
+        IV_L(0x74) = 0;
+        RS2_Tutorial_HiddenMove_UpdateActionTooltips(s74);
+    }
+    if (IV_L(0x58) == 4) {
+        if (IV_L(0x50) == 0) {
+            if (Tutorial_WaitForTimer(1.5f, 0) == 0) goto END;
+            Tutorial_ReinitTimer(0);
+            {
+                unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
+                unsigned short* t15 = RS2_Tutorial_GetText(IV_L(0x358), 0xf);
+                HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(3, t15, t14);
+            }
+            HUD_NATIVE()->Hud_TutorialTooltips_Disable();
+            DUMMY_NATIVE()->DummyTuto_SetSkipDamage(0);
+            IV_L(0x50) = 1;
+            IV_L(0x74) = 1;
+            goto END;
+        }
+        if (IV_L(0x50) == 1 && RS2_Tutorial_Tests_GetDummyState() == 3) {
+            IV_L(0x70) = 0;
+            IV_L(0x50) = 3;
+            DUMMY_NATIVE()->DummyTuto_SetSkipDamage(1);
+            goto END;
+        }
+        if (IV_L(0x50) == 1) {
+            if (*(long*)((char*)m_vars + 0x18) == 4) {
+                object dup = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
+                if (dup.m_handle == 0) goto END;
+                ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), dup, p->kC)))->DummyTuto_SetFinishKillable(1);
+                ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a8, 0, 0)))->RS2_TutorialManager_SetDummyToParry(ObjFromHandle(dup.m_handle));
+                goto END;
+            } else {
+                DUMMY_NATIVE()->DummyTuto_SetFinishKillable(1);
+                goto END;
+            }
+        }
+        if (IV_L(0x50) != 3) goto END;
+        if (*(long*)((char*)m_vars + 0x18) == 4) {
+            object dup = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(IV_L(0x60));
+            if (dup.m_handle != 0) {
+                ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), dup, p->kC)))->DummyTuto_SetFinishKillable(0);
+                ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a8, 0, 0)))->RS2_TutorialManager_ResetDummyToParry(ObjFromHandle(dup.m_handle));
+            }
+        } else {
+            DUMMY_NATIVE()->DummyTuto_SetFinishKillable(0);
+        }
+        if (PC_ACTION() == 0x2c) goto END;
+        if (DUMMY_NATIVE()->Actor_IsActive() != 0) {
+            DUMMY_NATIVE()->DummyTuto_FakeKill();
+            HUD_NATIVE()->Hud_TutorialTooltips_Disable();
+        }
+        if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
+        Tutorial_ReinitTimer(0);
+        IV_L(0x70) = 1;
+        IV_L(0x50) = 0;
+        IV_L(0x58) = 5;
+        HUD_NATIVE()->Hud_TutorialTooltips_Disable();
+        {
+            unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
+            unsigned short* t16 = RS2_Tutorial_GetText(IV_L(0x358), 0x10);
+            HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t16, t14);
+        }
+        DUMMY_NATIVE()->DummyTuto_FSMSet(1);
+        DUMMY_NATIVE()->DummyTuto_FadeInRequest();
+        goto END;
+    }
+    if (IV_L(0x50) == 0) {
+        if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
+        Tutorial_ReinitTimer(0);
+        if (IV_L(0x60) == 0) {
+            unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
+            unsigned short* t15 = RS2_Tutorial_GetText(IV_L(0x358), 0xf);
+            HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(2, t15, t14);
+            ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a4, 0, 0)))->Tutorial_Video_Manager_RequestPlay(IV_L(0x35c), 1, 1);
+        }
+        HUD_NATIVE()->Hud_TutorialTooltips_Disable();
+        DUMMY_NATIVE()->DummyTuto_SetSkipDamage(0);
+        IV_L(0x50) = 1;
+        IV_L(0x74) = 1;
+        goto END;
+    }
+    if (IV_L(0x50) == 1 && RS2_Tutorial_Tests_GetDummyState() == 3) {
+        IV_L(0x70) = 0;
+        IV_L(0x50) = 3;
+        DUMMY_NATIVE()->DummyTuto_SetSkipDamage(1);
+        goto END;
+    }
+    if (IV_L(0x50) == 1) {
+        if (*(long*)((char*)m_vars + 0x18) == 4) {
+            object dup = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
+            if (dup.m_handle != 0) {
+                ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), dup, p->kC)))->DummyTuto_SetFinishKillable(1);
+                ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a8, 0, 0)))->RS2_TutorialManager_SetDummyToParry(ObjFromHandle(dup.m_handle));
+            }
+        } else {
+            DUMMY_NATIVE()->DummyTuto_SetFinishKillable(1);
+        }
+        ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a4, 0, 0)))->Tutorial_Video_Manager_Stop();
+        goto END;
+    }
+    if (IV_L(0x50) != 3) goto END;
+    if (*(long*)((char*)m_vars + 0x18) == 4) {
+        object dup = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
+        if (dup.m_handle != 0) {
+            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), dup, p->kC)))->DummyTuto_SetFinishKillable(0);
+            ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->a8, 0, 0)))->RS2_TutorialManager_ResetDummyToParry(ObjFromHandle(dup.m_handle));
+        }
+    } else {
+        DUMMY_NATIVE()->DummyTuto_SetFinishKillable(0);
+    }
+    if (PC_ACTION() == 0x2c) goto END;
+    if (!(*(long*)((char*)m_vars + 0x18) == 4 && IV_L(0x60) <= 0)) {
+        if (DUMMY_NATIVE()->Actor_IsActive() != 0) {
+            DUMMY_NATIVE()->DummyTuto_Kill();
+            DUMMY_NATIVE()->DummyTuto_WinSuccessReward(1, 0xfa);
+            HUD_NATIVE()->Hud_TutorialTooltips_Disable();
+        }
+    }
+    if (Tutorial_WaitForTimer(0.5f, 0) == 0) goto END;
+    Tutorial_ReinitTimer(0);
+    IV_L(0x60) = IV_L(0x60) + 1;
+    IV_L(0x70) = 1;
+    IV_L(0x50) = 0;
+    if (*(long*)((char*)m_vars + 0x18) == 4) {
+        if (IV_L(0x60) <= 1) goto FSMBLK;
+    }
+    IV_L(0x60) = 0;
+    IV_L(0x58) = 6;
+    {
+        unsigned short* t14 = RS2_Tutorial_GetText(IV_L(0x358), 0xe);
+        unsigned short* t16 = RS2_Tutorial_GetText(IV_L(0x358), 0x10);
+        HUD_NATIVE()->Hud_TutorialText_SplashScreen_Open(4, t16, t14);
+    }
+    return;
+FSMBLK:
+    DUMMY_NATIVE()->DummyTuto_FSMSet(1);
+    DUMMY_NATIVE()->DummyTuto_FadeInRequest();
+END:
+    ;
 }

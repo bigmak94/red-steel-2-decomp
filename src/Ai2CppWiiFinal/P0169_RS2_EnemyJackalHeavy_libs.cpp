@@ -11,7 +11,7 @@ float SCR_DataSetFloatGet_C(SCR* scr, long a, char* name, long idx, long& out);
 class RS2_Pawn_Player_libs { public: long PawnPlr_GetDifficultyLevel(); void* PawnPlr_GetController(); };
 class RS2_PlayerController_libs { public: void* PC_GetCamera(); };
 class RS2_EnemyManager_libs { public: long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o); };
-class RS2_SfxManager_libs { public: void SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m); };
+class RS2_SfxManager_libs { public: void SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m); void SfxManager_Fx_Fire_AtPosition(object a, long b, object c, vector d, vector e, vector f); };
 class RS2_Cam_FPS_libs { public: void CamFPS_RequestShake(long, float, float); };
 struct SCR_tt_Function_;
 struct ACT;
@@ -21,6 +21,10 @@ extern unsigned long lbl_1_bss_5F0[4];
 extern unsigned long lbl_1_bss_5F4;
 float TIME_GetDT_C();
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
+struct SKL;
+SKL* SKL_ObjGetByChannel_C(void* mdf, long ch);
+OBJ* MDF_OwnerGet_C(MDF* m);
 long SCR_IsModel_C(SCR* s, unsigned long k);
 long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** arr, long a, long b);
 class RS2_Breakable_libs { public: long Breakable_IsDestroyed(); void Breakable_Destroyed(); };
@@ -754,6 +758,7 @@ public:
     void Enemy_DestroyBreakable();
     void Enemy_ManageBreakable();
 
+    void Enemy_Sfx_Protect();
 };
 
 
@@ -766,6 +771,7 @@ long GRID_CapaGet_C(MTH_tt_Vector3* p);
 void GRID_Tag_C(GRI* g, MTH_tt_Vector3* p, long a, long b);
 
 // Enemy_IsInFKRangeForCurrentStance__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 99.5% local vector stack slot order differs
 long RS2_EnemyJackalHeavy_libs::Enemy_IsInFKRangeForCurrentStance() {
     SCR2CPP_Context ctx(m_scr);
     long r30 = 0;
@@ -786,32 +792,344 @@ long RS2_EnemyJackalHeavy_libs::Enemy_IsInFKRangeForCurrentStance() {
     return r31;
 }
 
-// Enemy_HeavyGetGridTag__25RS2_EnemyJackalHeavy_libsFv
-long RS2_EnemyJackalHeavy_libs::Enemy_HeavyGetGridTag() {
+// Enemy_InitiliazeAttackDescriptor__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 98.6% constant preload scheduling in straight-line store block
+void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
-    return *(long*)((char*)m_vars + 0x16F8) + 0x14;
-}
-
-// Enemy_HeavyActiveGridTag__25RS2_EnemyJackalHeavy_libsF6vectorl
-void RS2_EnemyJackalHeavy_libs::Enemy_HeavyActiveGridTag(vector pos, long flag) {
-    SCR2CPP_Context ctx(m_scr);
-    GRI* grid = (GRI*)GRID_GetBestGrid_C(&pos);
-    if (grid != 0) {
-        long capa = GRID_CapaGet_C(&pos);
-        if (capa == 0 || capa == Enemy_HeavyGetGridTag() || capa == 8) {
-            if (flag == 1) {
-                GRID_Tag_C(grid, &pos, 1, Enemy_HeavyGetGridTag());
-            } else {
-                GRID_Tag_C(grid, &pos, 1, 0);
-            }
-        }
+    RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();
+    vector v20(0.0f, 0.0f, 2.1f);
+    *(vector*)((char*)m_vars + 0x820) = v20;
+    *(float*)((char*)m_vars + 0x82C) = 1.2f;
+    *(float*)((char*)m_vars + 0x830) = 3.0f;
+    vector v14(1.0f, 2.0f, 2.3f);
+    *(vector*)((char*)m_vars + 0x834) = v14;
+    vector v08(0.0f, 0.0f, 0.1f);
+    *(vector*)((char*)m_vars + 0x1E20) = v08;
+    for (long i = 0; i < 2; i++) {
+        *(long*)((char*)m_vars + 0x2C48 + i * 4) = -1;
     }
+    for (long i = 0; i < 0x2F; i++) {
+        *(long*)((char*)m_initVars + i * 0xDC + 0x300C) = 1;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3094) = 3;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3014) = 4;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x3028) = 2;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x2FFC) = 1.0f;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x2FD4) = 0.0f;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x2FDC) = 0.5f;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x3000) = 6.0f;
+        *(float*)((char*)m_initVars + i * 0xDC + 0x3038) = 0.0f;
+        *(long*)((char*)m_initVars + i * 0xDC + 0x30A8) = 0;
+    }
+    *(float*)((char*)m_initVars + 0x3294) = 4.0f;
+    *(float*)((char*)m_initVars + 0x32C4) = 3.0f;
+    *(float*)((char*)m_initVars + 0x32C8) = 4.0f;
+    *(long*)((char*)m_initVars + 0x32A4) = 1;
+    *(long*)((char*)m_initVars + 0x32A8) = 5;
+    *(long*)((char*)m_initVars + 0x32BC) = 1;
+    *(float*)((char*)m_initVars + 0x3330) = 45.0f;
+    *(float*)((char*)m_initVars + 0x3334) = 45.0f;
+    *(long*)((char*)m_initVars + 0x3264) = 82;
+    *(float*)((char*)m_initVars + 0x3270) = 1.0f;
+    *(long*)((char*)m_initVars + 0x326C) = 1;
+    *(long*)((char*)m_initVars + 0x3274) = 83;
+    *(float*)((char*)m_initVars + 0x3284) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3280) = 1;
+    *(long*)((char*)m_initVars + 0x3288) = 0;
+    *(long*)((char*)m_initVars + 0x3298) = 84;
+    *(float*)((char*)m_initVars + 0x32E8) = 1.0f;
+    *(long*)((char*)m_initVars + 0x32E4) = 0;
+    *(long*)((char*)m_initVars + 0x32EC) = 0;
+    *(long*)((char*)m_initVars + 0x32F4) = 85;
+    *(float*)((char*)m_initVars + 0x3308) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3304) = 0;
+    *(long*)((char*)m_initVars + 0x330C) = 86;
+    *(float*)((char*)m_initVars + 0x3318) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3314) = 0;
+    *(float*)((char*)m_initVars + 0x344C) = 4.0f;
+    *(float*)((char*)m_initVars + 0x347C) = 3.0f;
+    *(float*)((char*)m_initVars + 0x3480) = 4.0f;
+    *(long*)((char*)m_initVars + 0x345C) = 1;
+    *(long*)((char*)m_initVars + 0x3460) = 5;
+    *(long*)((char*)m_initVars + 0x3474) = 1;
+    *(float*)((char*)m_initVars + 0x34E8) = 170.0f;
+    *(float*)((char*)m_initVars + 0x34EC) = 0.0f;
+    *(long*)((char*)m_initVars + 0x341C) = 92;
+    *(float*)((char*)m_initVars + 0x3428) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3424) = 0;
+    *(long*)((char*)m_initVars + 0x342C) = 93;
+    *(float*)((char*)m_initVars + 0x343C) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3438) = 0;
+    *(long*)((char*)m_initVars + 0x3440) = 0;
+    *(long*)((char*)m_initVars + 0x3450) = 94;
+    *(float*)((char*)m_initVars + 0x34A0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x349C) = 0;
+    *(long*)((char*)m_initVars + 0x34A4) = 0;
+    *(long*)((char*)m_initVars + 0x34AC) = 95;
+    *(float*)((char*)m_initVars + 0x34C0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x34BC) = 0;
+    *(long*)((char*)m_initVars + 0x34C4) = 96;
+    *(float*)((char*)m_initVars + 0x34D0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x34CC) = 0;
+    *(float*)((char*)m_initVars + 0x3528) = 4.0f;
+    *(float*)((char*)m_initVars + 0x3558) = 3.0f;
+    *(float*)((char*)m_initVars + 0x355C) = 4.0f;
+    *(long*)((char*)m_initVars + 0x3538) = 2;
+    *(long*)((char*)m_initVars + 0x353C) = 5;
+    *(long*)((char*)m_initVars + 0x3550) = 1;
+    *(float*)((char*)m_initVars + 0x35C4) = 0.0f;
+    *(float*)((char*)m_initVars + 0x35C8) = 170.0f;
+    *(long*)((char*)m_initVars + 0x34F8) = 97;
+    *(float*)((char*)m_initVars + 0x3504) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3500) = 0;
+    *(long*)((char*)m_initVars + 0x3508) = 98;
+    *(float*)((char*)m_initVars + 0x3518) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3514) = 0;
+    *(long*)((char*)m_initVars + 0x351C) = 0;
+    *(long*)((char*)m_initVars + 0x352C) = 99;
+    *(float*)((char*)m_initVars + 0x357C) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3578) = 0;
+    *(long*)((char*)m_initVars + 0x3580) = 0;
+    *(long*)((char*)m_initVars + 0x3588) = 100;
+    *(float*)((char*)m_initVars + 0x359C) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3598) = 0;
+    *(long*)((char*)m_initVars + 0x35A0) = 101;
+    *(float*)((char*)m_initVars + 0x35AC) = 1.0f;
+    *(long*)((char*)m_initVars + 0x35A8) = 0;
+    *(float*)((char*)m_initVars + 0x3604) = 5.0f;
+    *(float*)((char*)m_initVars + 0x3634) = 5.0f;
+    *(float*)((char*)m_initVars + 0x3638) = 7.0f;
+    *(long*)((char*)m_initVars + 0x3614) = 2;
+    *(long*)((char*)m_initVars + 0x3618) = 5;
+    *(long*)((char*)m_initVars + 0x3620) = 2;
+    *(long*)((char*)m_initVars + 0x362C) = 3;
+    *(float*)((char*)m_initVars + 0x36A0) = 180.0f;
+    *(float*)((char*)m_initVars + 0x36A4) = 180.0f;
+    *(long*)((char*)m_initVars + 0x35D4) = 102;
+    *(float*)((char*)m_initVars + 0x35E0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x35DC) = 0;
+    *(long*)((char*)m_initVars + 0x35E4) = 103;
+    *(float*)((char*)m_initVars + 0x35F4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x35F0) = 0;
+    *(long*)((char*)m_initVars + 0x35F8) = 0;
+    *(long*)((char*)m_initVars + 0x3608) = 104;
+    *(float*)((char*)m_initVars + 0x3658) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3654) = 0;
+    *(long*)((char*)m_initVars + 0x365C) = 0;
+    *(long*)((char*)m_initVars + 0x364C) = 1;
+    *(float*)((char*)m_initVars + 0x363C) = 0.20000000298023224f;
+    *(long*)((char*)m_initVars + 0x3630) = 2;
+    *(long*)((char*)m_initVars + 0x3664) = 105;
+    *(float*)((char*)m_initVars + 0x3678) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3674) = 0;
+    *(long*)((char*)m_initVars + 0x367C) = 106;
+    *(float*)((char*)m_initVars + 0x3688) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3684) = 0;
+    *(float*)((char*)m_initVars + 0x310C) = 5.0f;
+    *(float*)((char*)m_initVars + 0x3110) = 7.0f;
+    *(long*)((char*)m_initVars + 0x30EC) = 2;
+    *(long*)((char*)m_initVars + 0x30F8) = 2;
+    *(long*)((char*)m_initVars + 0x3104) = 4;
+    *(float*)((char*)m_initVars + 0x3178) = 90.0f;
+    *(float*)((char*)m_initVars + 0x317C) = 90.0f;
+    *(long*)((char*)m_initVars + 0x30AC) = 72;
+    *(float*)((char*)m_initVars + 0x30B8) = 1.0f;
+    *(long*)((char*)m_initVars + 0x30B4) = 0;
+    *(long*)((char*)m_initVars + 0x30BC) = 73;
+    *(float*)((char*)m_initVars + 0x30CC) = 0.20000000298023224f;
+    *(long*)((char*)m_initVars + 0x30C8) = 0;
+    *(long*)((char*)m_initVars + 0x30D0) = 0;
+    *(long*)((char*)m_initVars + 0x30E0) = 74;
+    *(float*)((char*)m_initVars + 0x3130) = 1.0f;
+    *(long*)((char*)m_initVars + 0x312C) = 0;
+    *(long*)((char*)m_initVars + 0x3134) = 0;
+    *(long*)((char*)m_initVars + 0x3124) = 1;
+    *(float*)((char*)m_initVars + 0x3114) = 0.20000000298023224f;
+    *(long*)((char*)m_initVars + 0x3108) = 1;
+    *(long*)((char*)m_initVars + 0x313C) = 75;
+    *(float*)((char*)m_initVars + 0x3150) = 1.0f;
+    *(long*)((char*)m_initVars + 0x314C) = 0;
+    *(long*)((char*)m_initVars + 0x3154) = 76;
+    *(float*)((char*)m_initVars + 0x3160) = 1.0f;
+    *(long*)((char*)m_initVars + 0x315C) = 0;
+    *(float*)((char*)m_initVars + 0x37EC) = 5.0f;
+    *(float*)((char*)m_initVars + 0x37F0) = 9.0f;
+    *(long*)((char*)m_initVars + 0x37CC) = 1;
+    *(long*)((char*)m_initVars + 0x37D8) = 2;
+    *(long*)((char*)m_initVars + 0x37E4) = 4;
+    *(float*)((char*)m_initVars + 0x3858) = 90.0f;
+    *(float*)((char*)m_initVars + 0x385C) = 90.0f;
+    *(long*)((char*)m_initVars + 0x378C) = 67;
+    *(float*)((char*)m_initVars + 0x3798) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3794) = 0;
+    *(long*)((char*)m_initVars + 0x379C) = 68;
+    *(float*)((char*)m_initVars + 0x37AC) = 0.20000000298023224f;
+    *(long*)((char*)m_initVars + 0x37A8) = 0;
+    *(long*)((char*)m_initVars + 0x37B0) = 0;
+    *(long*)((char*)m_initVars + 0x37C0) = 69;
+    *(float*)((char*)m_initVars + 0x3810) = 1.0f;
+    *(long*)((char*)m_initVars + 0x380C) = 0;
+    *(long*)((char*)m_initVars + 0x3814) = 0;
+    *(long*)((char*)m_initVars + 0x3804) = 1;
+    *(float*)((char*)m_initVars + 0x37F4) = 0.20000000298023224f;
+    *(long*)((char*)m_initVars + 0x37E8) = 2;
+    *(long*)((char*)m_initVars + 0x381C) = 70;
+    *(float*)((char*)m_initVars + 0x3830) = 1.0f;
+    *(long*)((char*)m_initVars + 0x382C) = 0;
+    *(long*)((char*)m_initVars + 0x3834) = 71;
+    *(float*)((char*)m_initVars + 0x3840) = 1.0f;
+    *(long*)((char*)m_initVars + 0x383C) = 0;
+    *(float*)((char*)m_initVars + 0x33A0) = 5.0f;
+    *(float*)((char*)m_initVars + 0x33A4) = 8.0f;
+    *(long*)((char*)m_initVars + 0x3380) = 8;
+    *(long*)((char*)m_initVars + 0x3384) = 5;
+    *(long*)((char*)m_initVars + 0x338C) = 2;
+    *(long*)((char*)m_initVars + 0x3398) = 4;
+    *(long*)((char*)m_initVars + 0x3390) = 3;
+    *(float*)((char*)m_initVars + 0x340C) = 15.0f;
+    *(float*)((char*)m_initVars + 0x3410) = 15.0f;
+    *(long*)((char*)m_initVars + 0x3340) = 77;
+    *(float*)((char*)m_initVars + 0x334C) = 0.699999988079071f;
+    *(long*)((char*)m_initVars + 0x3348) = 1;
+    *(long*)((char*)m_initVars + 0x3350) = 78;
+    *(float*)((char*)m_initVars + 0x3360) = 0.5f;
+    *(long*)((char*)m_initVars + 0x335C) = 1;
+    *(long*)((char*)m_initVars + 0x3364) = 0;
+    *(long*)((char*)m_initVars + 0x3374) = 79;
+    *(float*)((char*)m_initVars + 0x33C4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x33C0) = 0;
+    *(long*)((char*)m_initVars + 0x33C8) = 0;
+    *(long*)((char*)m_initVars + 0x33B8) = 1;
+    *(float*)((char*)m_initVars + 0x33A8) = 0.10000000149011612f;
+    *(long*)((char*)m_initVars + 0x339C) = 2;
+    *(long*)((char*)m_initVars + 0x33D0) = 80;
+    *(float*)((char*)m_initVars + 0x33E4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x33E0) = 0;
+    *(long*)((char*)m_initVars + 0x33E8) = 81;
+    *(float*)((char*)m_initVars + 0x33F4) = 1.0f;
+    *(long*)((char*)m_initVars + 0x33F0) = 0;
+    *(float*)((char*)m_initVars + 0x31E8) = 7.0f;
+    *(float*)((char*)m_initVars + 0x31EC) = 8.0f;
+    *(long*)((char*)m_initVars + 0x31E4) = 1;
+    *(long*)((char*)m_initVars + 0x31C8) = 2;
+    *(long*)((char*)m_initVars + 0x31CC) = 5;
+    *(long*)((char*)m_initVars + 0x31D4) = 0;
+    *(long*)((char*)m_initVars + 0x31E0) = 3;
+    *(float*)((char*)m_initVars + 0x3254) = 60.0f;
+    *(float*)((char*)m_initVars + 0x3258) = 60.0f;
+    *(long*)((char*)m_initVars + 0x3188) = 87;
+    *(float*)((char*)m_initVars + 0x3194) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3190) = 1;
+    *(long*)((char*)m_initVars + 0x3198) = 88;
+    *(float*)((char*)m_initVars + 0x31A8) = 0.25f;
+    *(long*)((char*)m_initVars + 0x31A4) = 0;
+    *(long*)((char*)m_initVars + 0x31AC) = 1;
+    *(long*)((char*)m_initVars + 0x31BC) = 89;
+    *(float*)((char*)m_initVars + 0x320C) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3208) = 0;
+    *(long*)((char*)m_initVars + 0x3210) = 1;
+    *(long*)((char*)m_initVars + 0x3218) = 90;
+    *(float*)((char*)m_initVars + 0x322C) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3228) = 0;
+    *(long*)((char*)m_initVars + 0x3230) = 91;
+    *(float*)((char*)m_initVars + 0x323C) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3238) = 0;
+    *(long*)((char*)m_initVars + 0x3260) = 1;
+    *(float*)((char*)m_initVars + 0x36E0) = 6.0f;
+    *(float*)((char*)m_initVars + 0x3710) = 5.0f;
+    *(float*)((char*)m_initVars + 0x3714) = 7.0f;
+    *(long*)((char*)m_initVars + 0x36F0) = 2;
+    *(long*)((char*)m_initVars + 0x36F4) = 5;
+    *(long*)((char*)m_initVars + 0x36FC) = 2;
+    *(long*)((char*)m_initVars + 0x3708) = 2;
+    *(float*)((char*)m_initVars + 0x377C) = 180.0f;
+    *(float*)((char*)m_initVars + 0x3780) = 180.0f;
+    *(long*)((char*)m_initVars + 0x36B0) = -1;
+    *(float*)((char*)m_initVars + 0x36BC) = 1.0f;
+    *(long*)((char*)m_initVars + 0x36B8) = 0;
+    *(long*)((char*)m_initVars + 0x36C0) = 108;
+    *(float*)((char*)m_initVars + 0x36D0) = 1.0f;
+    *(long*)((char*)m_initVars + 0x36CC) = 0;
+    *(long*)((char*)m_initVars + 0x36D4) = 0;
+    *(long*)((char*)m_initVars + 0x36E4) = 109;
+    *(float*)((char*)m_initVars + 0x3734) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3730) = 0;
+    *(long*)((char*)m_initVars + 0x3738) = 0;
+    *(long*)((char*)m_initVars + 0x3728) = 1;
+    *(float*)((char*)m_initVars + 0x3718) = 0.20000000298023224f;
+    *(long*)((char*)m_initVars + 0x370C) = 2;
+    *(long*)((char*)m_initVars + 0x3740) = 110;
+    *(float*)((char*)m_initVars + 0x3754) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3750) = 0;
+    *(long*)((char*)m_initVars + 0x3758) = 111;
+    *(float*)((char*)m_initVars + 0x3764) = 1.0f;
+    *(long*)((char*)m_initVars + 0x3760) = 0;
 }
 
-// Enemy_ActiveGridTag_Pos__25RS2_EnemyJackalHeavy_libsF6vectorll
-void RS2_EnemyJackalHeavy_libs::Enemy_ActiveGridTag_Pos(vector pos, long a, long b) {
+// Enemy_InitiliazeComboDescriptor__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 99.7% constant register scheduling differs
+void RS2_EnemyJackalHeavy_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
-    RS2_Enemy_libs::Enemy_ActiveGridTag_Pos(pos, a, b);
+    RS2_Enemy_libs::Enemy_InitiliazeComboDescriptor();
+    *(long*)((char*)m_initVars + 0x5A44) = 1;
+    *(float*)((char*)m_initVars + 0x5A5C) = 0.5f;
+    *(long*)((char*)m_initVars + 0x5A58) = 0;
+    *(long*)((char*)m_initVars + 0x6CD4) = 1;
+    *(long*)((char*)m_initVars + 0x6CD8) = 1;
+    *(long*)((char*)m_initVars + 0x6CE0) = 0x10;
+    *(float*)((char*)m_initVars + 0x6CEC) = 0.5f;
+    *(long*)((char*)m_initVars + 0x6CE8) = 0;
+    *(long*)((char*)m_initVars + 0x6D00) = 9;
+    *(long*)((char*)m_initVars + 0x6D0C) = 1;
+    *(float*)((char*)m_initVars + 0x6D18) = 0.5f;
+    *(float*)((char*)m_initVars + 0x6D20) = 0.0f;
+    *(long*)((char*)m_initVars + 0x5C54) = 2;
+    *(float*)((char*)m_initVars + 0x5C6C) = 0.4f;
+    *(long*)((char*)m_initVars + 0x5C68) = 0;
+    *(long*)((char*)m_initVars + 0x5E64) = 3;
+    *(long*)((char*)m_initVars + 0x5E68) = 0x10;
+    *(long*)((char*)m_initVars + 0x5E70) = 0;
+    *(float*)((char*)m_initVars + 0x5E7C) = 0.5f;
+    *(long*)((char*)m_initVars + 0x5E78) = 0;
+    *(long*)((char*)m_initVars + 0x5E90) = 7;
+    *(long*)((char*)m_initVars + 0x5E9C) = 0;
+    *(float*)((char*)m_initVars + 0x5EA8) = 0.5f;
+    *(long*)((char*)m_initVars + 0x6284) = 5;
+    *(long*)((char*)m_initVars + 0x6288) = 0x10;
+    *(long*)((char*)m_initVars + 0x6290) = 0;
+    *(float*)((char*)m_initVars + 0x629C) = 0.5f;
+    *(long*)((char*)m_initVars + 0x6298) = 0;
+    *(long*)((char*)m_initVars + 0x62B0) = 7;
+    *(long*)((char*)m_initVars + 0x62BC) = 0;
+    *(float*)((char*)m_initVars + 0x62C8) = 0.5f;
+    *(long*)((char*)m_initVars + 0x6494) = 6;
+    *(long*)((char*)m_initVars + 0x6498) = 0x10;
+    *(long*)((char*)m_initVars + 0x64A0) = 0;
+    *(float*)((char*)m_initVars + 0x64AC) = 0.5f;
+    *(long*)((char*)m_initVars + 0x64A8) = 0;
+    *(long*)((char*)m_initVars + 0x64C0) = 7;
+    *(long*)((char*)m_initVars + 0x64CC) = 0;
+    *(float*)((char*)m_initVars + 0x64D8) = 0.5f;
+    *(long*)((char*)m_initVars + 0x6AC4) = 7;
+    *(long*)((char*)m_initVars + 0x6AC8) = 1;
+    *(long*)((char*)m_initVars + 0x6AD0) = 0;
+    *(float*)((char*)m_initVars + 0x6ADC) = 0.0f;
+    *(long*)((char*)m_initVars + 0x6AD8) = 0;
+    *(long*)((char*)m_initVars + 0x6074) = 4;
+    *(long*)((char*)m_initVars + 0x6078) = 1;
+    *(long*)((char*)m_initVars + 0x6080) = 0;
+    *(float*)((char*)m_initVars + 0x608C) = 0.5f;
+    *(float*)((char*)m_initVars + 0x6094) = 0.7f;
+    *(long*)((char*)m_initVars + 0x6088) = 0;
+    *(long*)((char*)m_initVars + 0x66A4) = 1;
+    *(long*)((char*)m_initVars + 0x66A8) = 1;
+    *(long*)((char*)m_initVars + 0x66B0) = 0;
+    *(float*)((char*)m_initVars + 0x66BC) = 0.5f;
+    *(long*)((char*)m_initVars + 0x66B8) = 0;
+    *(long*)((char*)m_initVars + 0x68B4) = 8;
+    *(long*)((char*)m_initVars + 0x68B8) = 1;
+    *(long*)((char*)m_initVars + 0x68C0) = 0;
+    *(float*)((char*)m_initVars + 0x68CC) = 0.0f;
+    *(long*)((char*)m_initVars + 0x68C8) = 0;
 }
 
 // Enemy_InitializeArmour__25RS2_EnemyJackalHeavy_libsFv
@@ -850,6 +1168,35 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ProcessDataSet_DifficultyLevel() {
     *(float*)((char*)m_vars + 0x2C54) = SCR_DataSetFloatGet_C(m_scr, *(long*)((char*)m_vars + 0x1E2C), "fVulnerabilityTime", d, idx);
 }
 
+// Enemy_HeavyGetGridTag__25RS2_EnemyJackalHeavy_libsFv
+long RS2_EnemyJackalHeavy_libs::Enemy_HeavyGetGridTag() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_vars + 0x16F8) + 0x14;
+}
+
+// Enemy_HeavyActiveGridTag__25RS2_EnemyJackalHeavy_libsF6vectorl
+void RS2_EnemyJackalHeavy_libs::Enemy_HeavyActiveGridTag(vector pos, long flag) {
+    SCR2CPP_Context ctx(m_scr);
+    GRI* grid = (GRI*)GRID_GetBestGrid_C(&pos);
+    if (grid != 0) {
+        long capa = GRID_CapaGet_C(&pos);
+        if (capa == 0 || capa == Enemy_HeavyGetGridTag() || capa == 8) {
+            if (flag == 1) {
+                GRID_Tag_C(grid, &pos, 1, Enemy_HeavyGetGridTag());
+            } else {
+                GRID_Tag_C(grid, &pos, 1, 0);
+            }
+        }
+    }
+}
+
+// Enemy_ActiveGridTag_Pos__25RS2_EnemyJackalHeavy_libsF6vectorll
+// NONMATCHING: 91.0% by-value vector argument copy scheduling differs
+void RS2_EnemyJackalHeavy_libs::Enemy_ActiveGridTag_Pos(vector pos, long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_ActiveGridTag_Pos(pos, a, b);
+}
+
 // EnemyJackalHeavy_Base_StaticInit__25RS2_EnemyJackalHeavy_libsFv
 void RS2_EnemyJackalHeavy_libs::EnemyJackalHeavy_Base_StaticInit() {
     lbl_1_bss_5EC = (OBJ*)LOA_pt_KeySearchRealAddress(0x0830030c, 0);
@@ -875,6 +1222,93 @@ void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForAttachHitGround() {
     RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pawn->PawnPlr_GetController());
     RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)pc->PC_GetCamera());
     cam->CamFPS_RequestShake(15, 1.0f, 0.0f);
+}
+
+// Enemy_RequestShakeForFootStep__25RS2_EnemyJackalHeavy_libsFfl
+// NONMATCHING: 92.6% float register allocation (f30/f31) and frame size differ
+void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForFootStep(float f, long l) {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0));
+    void* ctrl = pawn->PawnPlr_GetController();
+    vector a, b;
+    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &a);
+    OBJ_PosGet_C(m_obj, &b);
+    vector c = b - a;
+    float dist = MTH_VecNorm_C(&c);
+    if (dist < 20.0f * f) {
+        float w = (1.0f - dist / 20.0f) / 20.0f * f;
+        if (*(long*)((char*)m_vars + 0x2C24) != 0) {
+            w = w * 1.5f;
+        }
+        RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_GetCamera());
+        cam->CamFPS_RequestShake(l, w, 0.0f);
+    }
+}
+
+// Enemy_Sfx_AttackHitGround__25RS2_EnemyJackalHeavy_libsFf
+// NONMATCHING: 99.1% local vector stack slot order differs
+void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_Sfx_AttackHitGround(0.65f);
+    RS2_Enemy_libs::Enemy_DamageContextOut_Update();
+    *(long*)((char*)m_initVars + 0x2C) = 4;
+    *(long*)((char*)m_initVars + 0x3C) = 2;
+    *(float*)((char*)m_initVars + 0x5C) = 10.0f;
+    vector sight;
+    OBJ_SightGet_C(m_obj, &sight);
+    vector a(sight.x * 3.0f, sight.y * 3.0f, sight.z * 3.0f);
+    vector pos;
+    OBJ_PosGet_C(m_obj, &pos);
+    vector b(pos.x + a.x, pos.y + a.y, pos.z + a.z);
+    vector c;
+    c = b;
+    if (*(long*)((char*)m_vars + 0x598) != 0) {
+        void* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0);
+        vector e;
+        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &e);
+        vector g = c - e;
+        if (MTH_VecNorm_C(&g) < 3.0f) {
+            if (*(float*)((char*)m_vars + 0x2C44) <= 0.0f) {
+                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+            }
+        } else {
+            Enemy_RequestShakeForAttachHitGround();
+        }
+    }
+    Enemy_DestroyBreakableWithHammer(3.0f);
+}
+
+// Enemy_Sfx_Landing__25RS2_EnemyJackalHeavy_libsFf
+void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Landing(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_Sfx_Landing(f);
+    if (f >= 0.8f) {
+        Enemy_RequestShakeForFootStep(f * 15.0f, 0x14);
+    } else {
+        Enemy_RequestShakeForFootStep(f * 2.0f, 0xe);
+    }
+}
+
+// Enemy_Sfx_FootStep__25RS2_EnemyJackalHeavy_libsFl
+void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_FootStep(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    vector pos;
+    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + idx * 4 + 0x848), &pos);
+    pos.z = *(float*)((char*)m_vars + 0x1E58);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(ObjMe(), 0x3000A, object(), -1, object(), pos, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.4f, 0);
+    Enemy_RequestShakeForFootStep(1.0f, 0xe);
+}
+
+// Enemy_ProcessAnimSignal__25RS2_EnemyJackalHeavy_libsFv
+void RS2_EnemyJackalHeavy_libs::Enemy_ProcessAnimSignal() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_ProcessAnimSignal();
+    if (*(void**)((char*)m_vars + 0x18) == 0) {
+        return;
+    }
+    if (ACT_CurHasSignal_C((ACT*)*(void**)((char*)m_vars + 0x18), 0x141, 0)) {
+        Enemy_DestroyBreakableWithHammer(0.0f);
+    }
 }
 
 // Enemy_IsMyTargetInMyComboSight__25RS2_EnemyJackalHeavy_libsFv
@@ -903,227 +1337,8 @@ long RS2_EnemyJackalHeavy_libs::Enemy_IsMyTargetCantTouchMe() {
     return 0;
 }
 
-// Enemy_ProcessAnimSignal__25RS2_EnemyJackalHeavy_libsFv
-void RS2_EnemyJackalHeavy_libs::Enemy_ProcessAnimSignal() {
-    SCR2CPP_Context ctx(m_scr);
-    RS2_Enemy_libs::Enemy_ProcessAnimSignal();
-    if (*(void**)((char*)m_vars + 0x18) == 0) {
-        return;
-    }
-    if (ACT_CurHasSignal_C((ACT*)*(void**)((char*)m_vars + 0x18), 0x141, 0)) {
-        Enemy_DestroyBreakableWithHammer(0.0f);
-    }
-}
-
-// Enemy_InflictDamageOnMyTarget__25RS2_EnemyJackalHeavy_libsFv
-void RS2_EnemyJackalHeavy_libs::Enemy_InflictDamageOnMyTarget() {
-    SCR2CPP_Context ctx(m_scr);
-    RS2_Enemy_libs::Enemy_InflictDamageOnMyTarget();
-    if (*(long*)((char*)m_initVars + 0x94) != 2) {
-        *(long*)((char*)m_vars + 0x2C28) = 0;
-        *(float*)((char*)m_vars + 0x2C44) = 1.0f;
-    } else {
-        if (!RS2_Enemy_libs::Enemy_IsMyTargetInFrontOfMe()) {
-            *(long*)((char*)m_vars + 0x2C28) = 0;
-        }
-    }
-}
-
-// Enemy_SetRotationForImpact__25RS2_EnemyJackalHeavy_libsFv
-void RS2_EnemyJackalHeavy_libs::Enemy_SetRotationForImpact() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0xB1D0) != 0) {
-        Enemy_SetRotationForImpactFront();
-    } else {
-        Enemy_SetRotationForImpactBack();
-    }
-}
-
-// Enemy_IsAlwaysLookingAtTarget__25RS2_EnemyJackalHeavy_libsFv
-long RS2_EnemyJackalHeavy_libs::Enemy_IsAlwaysLookingAtTarget() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0;
-}
-
-// Enemy_IsSmoothing_HeadLookAt__25RS2_EnemyJackalHeavy_libsFv
-long RS2_EnemyJackalHeavy_libs::Enemy_IsSmoothing_HeadLookAt() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0;
-}
-
-// Enemy_IsSmoothing_TorsoLookAt__25RS2_EnemyJackalHeavy_libsFv
-long RS2_EnemyJackalHeavy_libs::Enemy_IsSmoothing_TorsoLookAt() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0;
-}
-
-// Enemy_Sfx_GetImpactGameMat__25RS2_EnemyJackalHeavy_libsFv
-long RS2_EnemyJackalHeavy_libs::Enemy_Sfx_GetImpactGameMat() {
-    SCR2CPP_Context ctx(m_scr);
-    if (Enemy_IsMyTargetCantTouchMe()) {
-        return 8;
-    }
-    return 9;
-}
-
-// Enemy_SetFuraxMode__25RS2_EnemyJackalHeavy_libsFv
-void RS2_EnemyJackalHeavy_libs::Enemy_SetFuraxMode() {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_vars + 0x2C24) == 0) {
-        if (*(float*)((char*)m_vars + 0x5C0) > 12.0f) {
-            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
-                *(long*)((char*)m_vars + 0x2C24) = 1;
-                *(long*)((char*)m_vars + 0xA20) = 2;
-                Enemy_ChooseAttack();
-            }
-        }
-    }
-}
-
-// Enemy_Sfx_Landing__25RS2_EnemyJackalHeavy_libsFf
-void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Landing(float f) {
-    SCR2CPP_Context ctx(m_scr);
-    RS2_Enemy_libs::Enemy_Sfx_Landing(f);
-    if (f >= 0.8f) {
-        Enemy_RequestShakeForFootStep(f * 15.0f, 0x14);
-    } else {
-        Enemy_RequestShakeForFootStep(f * 2.0f, 0xe);
-    }
-}
-
-// Enemy_RequestShakeForFootStep__25RS2_EnemyJackalHeavy_libsFfl
-void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForFootStep(float f, long l) {
-    SCR2CPP_Context ctx(m_scr);
-    RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0));
-    void* ctrl = pawn->PawnPlr_GetController();
-    vector a, b;
-    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &a);
-    OBJ_PosGet_C(m_obj, &b);
-    vector c = b - a;
-    float dist = MTH_VecNorm_C(&c);
-    if (dist < 20.0f * f) {
-        float w = (1.0f - dist / 20.0f) / 20.0f * f;
-        if (*(long*)((char*)m_vars + 0x2C24) != 0) {
-            w = w * 1.5f;
-        }
-        RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_GetCamera());
-        cam->CamFPS_RequestShake(l, w, 0.0f);
-    }
-}
-
-// Enemy_SetMoveSight__25RS2_EnemyJackalHeavy_libsF6vector
-void RS2_EnemyJackalHeavy_libs::Enemy_SetMoveSight(vector v) {
-    SCR2CPP_Context ctx(m_scr);
-    vector p1;
-    OBJ_PosGet_C(m_obj, &p1);
-    vector p2;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &p2);
-    vector d = p2 - p1;
-    if (*(long*)((char*)m_vars + 0x20) != 5) {
-        d.z = 0.0f;
-        vector tmp;
-        MTH_VecNormalize_C(&d, &tmp);
-        d = tmp;
-    } else {
-        d = v;
-    }
-    vector e(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C(&d, &v, &e);
-    if (ang > 3.1415927f) {
-        ang = ang - 6.2831855f;
-    } else if (ang < -3.1415927f) {
-        ang = ang + 6.2831855f;
-    }
-    Enemy_SetMoveQuadrant(ang);
-    Enemy_SightSet(d, 10.0f);
-}
-
-// Enemy_HitEnemy__25RS2_EnemyJackalHeavy_libsF6objectP3MDFl
-void RS2_EnemyJackalHeavy_libs::Enemy_HitEnemy(object o, MDF* mdf, long l) {
-    SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x24) = SCR_ObjMe_C();
-    *(long*)((char*)m_initVars + 0x28) = 2;
-    *(long*)((char*)m_initVars + 0x2C) = l;
-    *(long*)((char*)m_initVars + 0x30) = 0;
-    *(long*)((char*)m_initVars + 0x34) = 2;
-    *(long*)((char*)m_initVars + 0x38) = 1;
-    *(long*)((char*)m_initVars + 0x3C) = 4;
-    *(long*)((char*)m_initVars + 0x40) = 4;
-    *(long*)((char*)m_initVars + 0x44) = 0;
-    *(long*)((char*)m_initVars + 0x48) = 0;
-    *(long*)((char*)m_initVars + 0x4C) = -1;
-    *(float*)((char*)m_initVars + 0x58) = 0.0f;
-    *(float*)((char*)m_initVars + 0x5C) = 29.0f;
-    if (*(long*)((char*)m_initVars + 0xA27C) == 0) {
-        *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
-        *(long*)((char*)m_initVars + 0xA27C) = 1;
-    }
-    vector p1;
-    OBJ_PosGet_C(m_obj, &p1);
-    *(vector*)((char*)m_initVars + 0x64) = p1;
-    vector p2;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &p2);
-    vector d = *(vector*)((char*)m_initVars + 0x64) - p2;
-    *(vector*)((char*)m_initVars + 0x70) = d;
-    *(vector*)((char*)m_initVars + 0x7C) = vector(0.0f, 0.0f, 0.0f);
-    *(long*)((char*)m_initVars + 0x8C) = 0;
-    *(long*)((char*)m_initVars + 0x90) = 0;
-    *(long*)((char*)m_initVars + 0x94) = 0x20;
-    ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
-}
-
-// Enemy_DestroyBreakable__25RS2_EnemyJackalHeavy_libsFv
-void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
-    unsigned long* keys = lbl_1_bss_5F0;
-    SCR2CPP_Context ctx(m_scr);
-    OBJ* arr[16];
-    OBJ** zp = arr;
-    do {
-        *zp = 0;
-        zp++;
-    } while (zp < arr + 16);
-    void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
-    if (mdf != 0) {
-        long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
-        for (long i = 0; i < n; i++) {
-            void* m = OBJ_MDFGet_C(arr[i], 0, 0);
-            if (m != 0) {
-                if (SCR_IsModel_C((SCR*)m, keys[0])) {
-                    if (!((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_IsDestroyed()) {
-                        ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_Destroyed();
-                        continue;
-                    }
-                }
-                if (SCR_IsModel_C((SCR*)m, keys[3])) {
-                    if (((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8()) {
-                        ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_Fake_Destroy();
-                        continue;
-                    }
-                }
-                if (SCR_IsModel_C((SCR*)m, keys[2])) {
-                    if (((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8() == 1) {
-                        if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsLyingOnGround()) {
-                            if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsKilled()) {
-                                unsigned long h = (unsigned long)arr[i];
-                                if (h != (unsigned long)SCR_ObjMe_C()) {
-                                    vector pa, pb;
-                                    OBJ_PosGet_C(m_obj, &pa);
-                                    OBJ_PosGet_C(arr[i], &pb);
-                                    vector d = pb - pa;
-                                    if (MTH_VecNorm_C(&d) < 2.5f) {
-                                        Enemy_HitEnemy(ObjFromHandle((long)arr[i]), (MDF*)m, 0x10);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // Enemy_ManageBreakable__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 99.6% base register allocation for keys/arr differs
 void RS2_EnemyJackalHeavy_libs::Enemy_ManageBreakable() {
     unsigned long* keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
@@ -1179,7 +1394,43 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ManageBreakable() {
     }
 }
 
+// Enemy_HitEnemy__25RS2_EnemyJackalHeavy_libsF6objectP3MDFl
+// NONMATCHING: 99.7% local vector stack slot order differs
+void RS2_EnemyJackalHeavy_libs::Enemy_HitEnemy(object o, MDF* mdf, long l) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_initVars + 0x24) = SCR_ObjMe_C();
+    *(long*)((char*)m_initVars + 0x28) = 2;
+    *(long*)((char*)m_initVars + 0x2C) = l;
+    *(long*)((char*)m_initVars + 0x30) = 0;
+    *(long*)((char*)m_initVars + 0x34) = 2;
+    *(long*)((char*)m_initVars + 0x38) = 1;
+    *(long*)((char*)m_initVars + 0x3C) = 4;
+    *(long*)((char*)m_initVars + 0x40) = 4;
+    *(long*)((char*)m_initVars + 0x44) = 0;
+    *(long*)((char*)m_initVars + 0x48) = 0;
+    *(long*)((char*)m_initVars + 0x4C) = -1;
+    *(float*)((char*)m_initVars + 0x58) = 0.0f;
+    *(float*)((char*)m_initVars + 0x5C) = 29.0f;
+    if (*(long*)((char*)m_initVars + 0xA27C) == 0) {
+        *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+        *(long*)((char*)m_initVars + 0xA27C) = 1;
+    }
+    vector p1;
+    OBJ_PosGet_C(m_obj, &p1);
+    *(vector*)((char*)m_initVars + 0x64) = p1;
+    vector p2;
+    OBJ_PosGet_C((OBJ*)o.m_handle, &p2);
+    vector d = *(vector*)((char*)m_initVars + 0x64) - p2;
+    *(vector*)((char*)m_initVars + 0x70) = d;
+    *(vector*)((char*)m_initVars + 0x7C) = vector(0.0f, 0.0f, 0.0f);
+    *(long*)((char*)m_initVars + 0x8C) = 0;
+    *(long*)((char*)m_initVars + 0x90) = 0;
+    *(long*)((char*)m_initVars + 0x94) = 0x20;
+    ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+}
+
 // Enemy_DestroyBreakableWithHammer__25RS2_EnemyJackalHeavy_libsFf
+// NONMATCHING: 98.0% local vector stack slots shared across branches differ
 void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
     unsigned long* keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
@@ -1250,7 +1501,74 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
     }
 }
 
+// Enemy_DestroyBreakable__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 97.6% register allocation of keys/arr base differs
+void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
+    unsigned long* keys = lbl_1_bss_5F0;
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* arr[16];
+    OBJ** zp = arr;
+    do {
+        *zp = 0;
+        zp++;
+    } while (zp < arr + 16);
+    void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
+    if (mdf != 0) {
+        long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
+        for (long i = 0; i < n; i++) {
+            void* m = OBJ_MDFGet_C(arr[i], 0, 0);
+            if (m != 0) {
+                if (SCR_IsModel_C((SCR*)m, keys[0])) {
+                    if (!((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_IsDestroyed()) {
+                        ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_Destroyed();
+                        continue;
+                    }
+                }
+                if (SCR_IsModel_C((SCR*)m, keys[3])) {
+                    if (((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8()) {
+                        ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_Fake_Destroy();
+                        continue;
+                    }
+                }
+                if (SCR_IsModel_C((SCR*)m, keys[2])) {
+                    if (((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8() == 1) {
+                        if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsLyingOnGround()) {
+                            if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsKilled()) {
+                                unsigned long h = (unsigned long)arr[i];
+                                if (h != (unsigned long)SCR_ObjMe_C()) {
+                                    vector pa, pb;
+                                    OBJ_PosGet_C(m_obj, &pa);
+                                    OBJ_PosGet_C(arr[i], &pb);
+                                    vector d = pb - pa;
+                                    if (MTH_VecNorm_C(&d) < 2.5f) {
+                                        Enemy_HitEnemy(ObjFromHandle((long)arr[i]), (MDF*)m, 0x10);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Enemy_InflictDamageOnMyTarget__25RS2_EnemyJackalHeavy_libsFv
+void RS2_EnemyJackalHeavy_libs::Enemy_InflictDamageOnMyTarget() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_InflictDamageOnMyTarget();
+    if (*(long*)((char*)m_initVars + 0x94) != 2) {
+        *(long*)((char*)m_vars + 0x2C28) = 0;
+        *(float*)((char*)m_vars + 0x2C44) = 1.0f;
+    } else {
+        if (!RS2_Enemy_libs::Enemy_IsMyTargetInFrontOfMe()) {
+            *(long*)((char*)m_vars + 0x2C28) = 0;
+        }
+    }
+}
+
 // Enemy_ProcessTick__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 95.6% m_vars pointer kept in a register instead of reloaded
 void RS2_EnemyJackalHeavy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
@@ -1319,44 +1637,144 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ProcessTick() {
     }
 }
 
-// Enemy_Sfx_AttackHitGround__25RS2_EnemyJackalHeavy_libsFf
-void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
+// Enemy_SetFuraxMode__25RS2_EnemyJackalHeavy_libsFv
+void RS2_EnemyJackalHeavy_libs::Enemy_SetFuraxMode() {
     SCR2CPP_Context ctx(m_scr);
-    RS2_Enemy_libs::Enemy_Sfx_AttackHitGround(0.65f);
-    RS2_Enemy_libs::Enemy_DamageContextOut_Update();
-    *(long*)((char*)m_initVars + 0x2C) = 4;
-    *(long*)((char*)m_initVars + 0x3C) = 2;
-    *(float*)((char*)m_initVars + 0x5C) = 10.0f;
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    vector a(sight.x * 3.0f, sight.y * 3.0f, sight.z * 3.0f);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector b(pos.x + a.x, pos.y + a.y, pos.z + a.z);
-    vector c;
-    c = b;
-    if (*(long*)((char*)m_vars + 0x598) != 0) {
-        void* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0);
-        vector e;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &e);
-        vector g = c - e;
-        if (MTH_VecNorm_C(&g) < 3.0f) {
-            if (*(float*)((char*)m_vars + 0x2C44) <= 0.0f) {
-                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+    if (*(long*)((char*)m_vars + 0x2C24) == 0) {
+        if (*(float*)((char*)m_vars + 0x5C0) > 12.0f) {
+            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                *(long*)((char*)m_vars + 0x2C24) = 1;
+                *(long*)((char*)m_vars + 0xA20) = 2;
+                Enemy_ChooseAttack();
             }
-        } else {
-            Enemy_RequestShakeForAttachHitGround();
         }
     }
-    Enemy_DestroyBreakableWithHammer(3.0f);
 }
 
-// Enemy_Sfx_FootStep__25RS2_EnemyJackalHeavy_libsFl
-void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_FootStep(long idx) {
+// Enemy_SetMoveSight__25RS2_EnemyJackalHeavy_libsF6vector
+// NONMATCHING: 98.8% local vector stack slot order differs
+void RS2_EnemyJackalHeavy_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
+    vector p1;
+    OBJ_PosGet_C(m_obj, &p1);
+    vector p2;
+    OBJ_PosGet_C(SCR_MainActorGet_C(0), &p2);
+    vector d = p2 - p1;
+    if (*(long*)((char*)m_vars + 0x20) != 5) {
+        d.z = 0.0f;
+        vector tmp;
+        MTH_VecNormalize_C(&d, &tmp);
+        d = tmp;
+    } else {
+        d = v;
+    }
+    vector e(0.0f, 0.0f, 1.0f);
+    float ang = MTH_VecAngle_C(&d, &v, &e);
+    if (ang > 3.1415927f) {
+        ang = ang - 6.2831855f;
+    } else if (ang < -3.1415927f) {
+        ang = ang + 6.2831855f;
+    }
+    Enemy_SetMoveQuadrant(ang);
+    Enemy_SightSet(d, 10.0f);
+}
+
+// Enemy_SetRotationForImpact__25RS2_EnemyJackalHeavy_libsFv
+void RS2_EnemyJackalHeavy_libs::Enemy_SetRotationForImpact() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0xB1D0) != 0) {
+        Enemy_SetRotationForImpactFront();
+    } else {
+        Enemy_SetRotationForImpactBack();
+    }
+}
+
+// Enemy_IsAlwaysLookingAtTarget__25RS2_EnemyJackalHeavy_libsFv
+long RS2_EnemyJackalHeavy_libs::Enemy_IsAlwaysLookingAtTarget() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_IsSmoothing_HeadLookAt__25RS2_EnemyJackalHeavy_libsFv
+long RS2_EnemyJackalHeavy_libs::Enemy_IsSmoothing_HeadLookAt() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_IsSmoothing_TorsoLookAt__25RS2_EnemyJackalHeavy_libsFv
+long RS2_EnemyJackalHeavy_libs::Enemy_IsSmoothing_TorsoLookAt() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_Sfx_Protect__25RS2_EnemyJackalHeavy_libsFv
+// NONMATCHING: 79.0% local layout and temporary argument order in the switch branches differ
+void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Protect() {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ* mainAct = SCR_MainActorGet_C(0);
+    vector v104(0.0f, 0.0f, 0.0f);
+    OBJ* owner = MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(mainAct, 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+    vector sight;
+    OBJ_SightGet_C(owner, &sight);
     vector pos;
-    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + idx * 4 + 0x848), &pos);
-    pos.z = *(float*)((char*)m_vars + 0x1E58);
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(ObjMe(), 0x3000A, object(), -1, object(), pos, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.4f, 0);
-    Enemy_RequestShakeForFootStep(1.0f, 0xe);
+    OBJ_PosGet_C(owner, &pos);
+    long st = *(long*)((char*)m_initVars + 0xA0);
+    switch (st) {
+    case 1: {
+        v104 = *(vector*)((char*)m_initVars + 0xE4);
+        if (MTH_VecNullEpsilon_C(&v104) == 1) {
+            return;
+        }
+        vector nrm;
+        MTH_VecNormalize_C(&v104, &nrm);
+        v104 = nrm;
+        void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+        vector e0(0.0f, 0.0f, 0.0f);
+        vector neg = -v104;
+        vector c8(neg.x * 0.4f, neg.y * 0.4f, neg.z * 0.4f);
+        e0 = c8;
+        SKL* skel = SKL_ObjGetByChannel_C(mdf, 0xf);
+        float f30;
+        switch (*(long*)((char*)m_initVars + 0xB0)) {
+        case 1:
+            f30 = 0.3f;
+            break;
+        case 2:
+            f30 = 0.4f;
+            break;
+        case 3:
+            f30 = 0.5f;
+            break;
+        default:
+            f30 = 1.0f;
+            break;
+        }
+        if (skel == 0) {
+            return;
+        }
+        f30 = f30 * 1.5f;
+        vector sn = -sight;
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(ObjMe(), 0x70008, object(), -1, ObjFromHandle((long)skel), vector(0.0f, 0.0f, 0.0f), v104, sn, e0, 0, 1.0f, f30, 0);
+    break;
+    }
+    case 2: {
+        vector a(0.0f, 0.0f, 0.0f);
+        vector d = pos - *(vector*)((char*)m_initVars + 0xD8);
+        vector nd;
+        MTH_VecNormalize_C(&d, &nd);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0x10008, object(), *(vector*)((char*)m_initVars + 0xD8), nd, a);
+    }
+    break;
+    default:
+        break;
+    }
+}
+
+// Enemy_Sfx_GetImpactGameMat__25RS2_EnemyJackalHeavy_libsFv
+long RS2_EnemyJackalHeavy_libs::Enemy_Sfx_GetImpactGameMat() {
+    SCR2CPP_Context ctx(m_scr);
+    if (Enemy_IsMyTargetCantTouchMe()) {
+        return 8;
+    }
+    return 9;
 }

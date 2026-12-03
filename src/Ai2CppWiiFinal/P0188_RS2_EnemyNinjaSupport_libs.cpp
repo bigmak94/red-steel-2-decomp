@@ -916,19 +916,24 @@ long RS2_EnemyNinjaSupport_libs::Enemy_PlayAnimMoveBack_Parrying() {
 // Enemy_PlayAnimWait__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_PlayAnimWait() {
     SCR2CPP_Context ctx(m_scr);
-    long v = *(long*)((char*)m_initVars + 0xb1a0);
-    if (v == 1) {
+    switch (*(long*)((char*)m_initVars + 0xb1a0)) {
+    case 1:
         Enemy_PlayAnim(0, 1.0f);
-    } else if (v == 0) {
+        break;
+    case 0:
         Enemy_PlayAnim(1, 1.0f);
-    } else {
+        break;
+    default:
         Enemy_PlayAnim(0, 1.0f);
+        break;
     }
-    long w = *(long*)((char*)m_initVars + 0xb1a0);
-    if (w == 0) {
+    switch (*(long*)((char*)m_initVars + 0xb1a0)) {
+    case 0:
         *(long*)((char*)m_initVars + 0x2e28) = 3;
-    } else if (w == 1) {
+        break;
+    case 1:
         *(long*)((char*)m_initVars + 0x2e28) = 0xc;
+        break;
     }
 }
 
@@ -1037,6 +1042,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_PlayAnimGunAim() {
     Enemy_PlayAnimForced(0x27, 0.0f);
 }
 
+// NONMATCHING: 98.8% argument temp (by-value vector to Enemy_CanDodgeDir) lands at the top of the frame in the original; ours at the bottom
 // Enemy_PlayAnimShooTAndRun__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_PlayAnimShooTAndRun() {
     SCR2CPP_Context ctx(m_scr);

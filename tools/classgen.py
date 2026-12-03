@@ -166,8 +166,12 @@ def ret_from_lines(a):
         return hr
     if a[0].startswith("b ") and len(a) == 1:
         return None  # tail call: unknown
+    pops = [i for i, l in enumerate(a) if l.startswith("bl ") and "PopContext" in l]
     last_bl = max([i for i, l in enumerate(a) if l.startswith("bl ") and "_restgpr" not in l
                    and "_savegpr" not in l and "PopContext" not in l] + [-1])
+    if pops:
+        # the return value is moved into r3/f1 after the context is popped
+        last_bl = max(last_bl, pops[-1])
     tail = a[last_bl + 1:]
     if any(re.match(r"(fmr|lfs|lfd|fadds|fsubs|fmuls|fdivs|fneg|fabs|frsp) f1,", l) for l in tail):
         return "float"

@@ -1,4 +1,5 @@
 #include "ai2cpp/interfaces.h"
+#include "ai2cpp/vector_ops.h"
 struct ACT;
 float MTH_FloatRand_C(float a, float b);
 long MTH_IntRand_C(long a, long b);
@@ -496,7 +497,7 @@ public:
     virtual long Enemy_InformEnemyManagerToStartFighting(long);
     virtual long Enemy_InformEnemyManagerToCloseArena();
     virtual long Enemy_InformFightingInProgress();
-    virtual float Enemy_ShouldMoveInWait();
+    virtual long Enemy_ShouldMoveInWait();
     virtual float Enemy_ShouldMoveInAttack();
     virtual long Enemy_ShouldRun(float);
     virtual long Enemy_ShouldTakeCover();
@@ -538,7 +539,7 @@ public:
     virtual long Actor_NotifyFightEvent(S_FightEvent);
     virtual long Enemy_NotifyFightEventUsingOSAction(object, long);
     virtual long Enemy_NotifyOffscreenRelockSuccess();
-    virtual long Enemy_NotifyPlayerPowerAction(long);
+    virtual void Enemy_NotifyPlayerPowerAction(long);
     virtual long Enemy_NotifyNearCliff();
     virtual long Enemy_IsOutOfShootPointRange(vector);
     virtual long Enemy_PlayVideo(SCR_tt_Trigger_);
@@ -616,8 +617,8 @@ public:
     virtual long Enemy_InitPauseBeforeSlash();
     virtual long Enemy_ShouldContinuePauseBeforeSlash();
     virtual float Enemy_ShouldWaitForSpammingReason();
-    virtual float Enemy_ShouldMoveBackBeforeNextSlash();
-    virtual float Enemy_ShouldWaitBeforeNextSlash();
+    virtual long Enemy_ShouldMoveBackBeforeNextSlash();
+    virtual long Enemy_ShouldWaitBeforeNextSlash();
     virtual long Enemy_ShouldTauntBeforeNextSlash();
     virtual long Enemy_ShouldContinueToMove();
     virtual long Enemy_UpdateMoveDuringSlash(float);
@@ -1242,12 +1243,12 @@ public:
     virtual long Enemy_GotoState_Wait();
     virtual long Enemy_GotoState_Defense();
     virtual long Enemy_GotoState_ShootAndRun();
-    virtual float Enemy_ShouldMoveInWait();
+    virtual long Enemy_ShouldMoveInWait();
     virtual long Enemy_ShouldReload();
     virtual long Enemy_Reload();
     virtual long Enemy_UpdateBurstState();
     virtual float Enemy_ProcessTick();
-    virtual long Enemy_NotifyPlayerPowerAction(long);
+    virtual void Enemy_NotifyPlayerPowerAction(long);
     virtual long Enemy_IsMyTargetCantTouchMe();
     virtual long Enemy_ChooseAttack();
     virtual long Enemy_SetReflexAttack(long);
@@ -1263,8 +1264,8 @@ public:
     virtual long Enemy_IsRafaleDone();
     virtual long Enemy_UpdateRafale();
     virtual long Enemy_StartSlash();
-    virtual float Enemy_ShouldMoveBackBeforeNextSlash();
-    virtual float Enemy_ShouldWaitBeforeNextSlash();
+    virtual long Enemy_ShouldMoveBackBeforeNextSlash();
+    virtual long Enemy_ShouldWaitBeforeNextSlash();
     virtual long Enemy_ShouldTauntBeforeNextSlash();
     virtual float Enemy_UpdateMoveDuringBuildUp();
     virtual float Enemy_UpdateMoveDuringAttack();
@@ -1297,6 +1298,94 @@ public:
     long Enemy_NinjaSupport_SetGuard();
 };
 
+
+// ---- helpers used by this packet ----
+long SCR_ObjMe_C();
+OBJ* SCR_MainActorGet_C(long);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* p);
+void SCR_AddFilter_C(long a, long b, long c, long d, long e);
+long RAY_CastWorld_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long c);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+void* SCR_go_GetUniverseInit();
+void* SCR_go_GetNativeObject(SCR* scr);
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+class RS2_EnemyManager_libs {
+public:
+    void EnemyManager_RemoveFromAttackPosition(object o);
+    long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o);
+};
+class RS2_SfxManager_libs {
+public:
+    long SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
+    void SfxManager_Fx_SetId_Free(object, long);
+};
+SKL* SKL_ObjGetByChannel_C(SKL*, long);
+OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
+float TIME_GetDT_C();
+struct ObjFromLong : object { ObjFromLong(long h) { m_handle = (void*)h; } };
+
+// native gun object: virtual slot 56 (0xE0) is WeaponShoot
+class NativeGun_P0189 : public virtual SCR2CPP_Root {
+public:
+    virtual void s0();
+    virtual void s1();
+    virtual void s2();
+    virtual void s3();
+    virtual void s4();
+    virtual void s5();
+    virtual void s6();
+    virtual void s7();
+    virtual void s8();
+    virtual void s9();
+    virtual void s10();
+    virtual void s11();
+    virtual void s12();
+    virtual void s13();
+    virtual void s14();
+    virtual void s15();
+    virtual void s16();
+    virtual void s17();
+    virtual void s18();
+    virtual void s19();
+    virtual void s20();
+    virtual void s21();
+    virtual void s22();
+    virtual void s23();
+    virtual void s24();
+    virtual void s25();
+    virtual void s26();
+    virtual void s27();
+    virtual void s28();
+    virtual void s29();
+    virtual void s30();
+    virtual void s31();
+    virtual void s32();
+    virtual void s33();
+    virtual void s34();
+    virtual void s35();
+    virtual void s36();
+    virtual void s37();
+    virtual void s38();
+    virtual void s39();
+    virtual void s40();
+    virtual void s41();
+    virtual void s42();
+    virtual void s43();
+    virtual void s44();
+    virtual void s45();
+    virtual void s46();
+    virtual void s47();
+    virtual void s48();
+    virtual void s49();
+    virtual void s50();
+    virtual void s51();
+    virtual void s52();
+    virtual void s53();
+    virtual void WeaponShoot(object, vector, vector, long);
+};
 
 // ---- functions (packet P0189) ----
 #pragma push
@@ -1373,3 +1462,345 @@ void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Actions_StaticInit() {}
 
 // EnemyNinjaSupport_Actions_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
 long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Actions_Init(SCR* scr) { return 0; }
+// EnemyNinjaSupport_Base_StaticInit__26RS2_EnemyNinjaSupport_libsFv
+void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Base_StaticInit() {}
+
+// EnemyNinjaSupport_Base_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
+long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Base_Init(SCR* scr) { return 0; }
+
+static SCR_tt_Function_* lbl_1_bss_674;
+static SCR_tt_Function_* lbl_1_bss_678;
+static SCR_tt_Function_* lbl_1_bss_67C;
+static SCR_tt_Function_* lbl_1_bss_680;
+struct BehStatics { unsigned long k0, k4, k8, kC, k10; };
+static BehStatics lbl_1_bss_670;
+
+// Enemy_GotoState_Defense__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_GotoState_Defense() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0x1e, 1);
+    Enemy_ChangeCurrentTrack(lbl_1_bss_680);
+}
+
+// Enemy_GotoState_Wait__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_GotoState_Wait() {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_RemoveFromAttackPosition(ObjMe());
+    Enemy_SetRotationToTargetInWait();
+    *(long*)((char*)m_vars + 0x1da4) = 1;
+    Enemy_ChangeStateSettings(0x10, 1);
+    Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_670.k0);
+}
+
+// Enemy_GotoState_DodgeBullet__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_GotoState_DodgeBullet() {
+    SCR2CPP_Context ctx(m_scr);
+    *(float*)((char*)m_vars + 0x1724) = 0.0f;
+    *(float*)((char*)m_vars + 0x172c) = 0.0f;
+    Enemy_ChangeStateSettings(0x23, 1);
+    Enemy_ChangeCurrentTrack(lbl_1_bss_674);
+}
+
+// Enemy_GotoState_ImpactShockWave__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_GotoState_ImpactShockWave() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x20) == 0x26) {
+        Enemy_GoalUpdate();
+    } else {
+        Enemy_ChangeStateSettings(0x26, 0);
+        Enemy_ChangeCurrentTrack(lbl_1_bss_67C);
+    }
+}
+
+// Enemy_GotoState_ShootAndRun__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_GotoState_ShootAndRun() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0x2a, 1);
+    Enemy_ChangeCurrentTrack(lbl_1_bss_678);
+}
+
+// NONMATCHING: 99% stack slot order of me/pl/n/cr locals
+// Enemy_GetDeflectPosition__26RS2_EnemyNinjaSupport_libsFv
+vector RS2_EnemyNinjaSupport_libs::Enemy_GetDeflectPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    vector me;
+    vector pl;
+    OBJ_PosGet_C(m_obj, &me);
+    OBJ_PosGet_C(SCR_MainActorGet_C(0), &pl);
+    vector dir(pl.x - me.x, pl.y - me.y, pl.z - me.z);
+    vector n;
+    MTH_VecNormalize_C(&dir, &n);
+    vector up(0.0f, 0.0f, 1.0f);
+    vector cr;
+    MTH_VecCrossProduct_C(&n, &up, &cr);
+    vector ret;
+    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x854), &ret);
+    float r1 = MTH_FloatRand_C(-0.5f, 0.5f);
+    vector t1;
+    t1.x = 0.0f;
+    t1.y = 0.0f;
+    t1.z = r1;
+    ret += t1;
+    ret += n * 0.5f;
+    float r2 = MTH_FloatRand_C(-0.2f, 0.2f);
+    ret += cr * r2;
+    return ret;
+}
+
+// Enemy_CanCounterAttack__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_CanCounterAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    return *(long*)((char*)m_initVars + 0x2da4);
+}
+
+// Enemy_ShouldMoveInWait__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ShouldMoveInWait() {
+    SCR2CPP_Context ctx(m_scr);
+    return 1;
+}
+
+// Enemy_NinjaSupport_SetGuard__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_NinjaSupport_SetGuard() {
+    SCR2CPP_Context ctx(m_scr);
+    long s = *(long*)((char*)m_vars + 0x20);
+    if (s != 0xe) {
+        if (*(long*)((char*)m_vars + 0x24) == 8) {
+            long r = MTH_IntRand_C(0, 100);
+            *(long*)((char*)m_initVars + 0xB1A0) = (r <= 50);
+        } else {
+            switch (*(long*)((char*)m_initVars + 0xB1A0)) {
+            case 0: {
+                long r = MTH_IntRand_C(0, 100);
+                *(long*)((char*)m_initVars + 0xB1A0) = (r > 50);
+                break;
+            }
+            case 1: {
+                long r = MTH_IntRand_C(0, 100);
+                *(long*)((char*)m_initVars + 0xB1A0) = (r <= 50);
+                break;
+            }
+            }
+        }
+    }
+    switch (*(long*)((char*)m_initVars + 0xB1A0)) {
+    case 0:
+        *(long*)((char*)m_initVars + 0x2e28) = 3;
+        break;
+    case 1:
+        *(long*)((char*)m_initVars + 0x2e28) = 0xc;
+        break;
+    }
+    *(float*)((char*)m_initVars + 0xB1A4) = 3.0f;
+}
+
+// Enemy_ProcessTick__26RS2_EnemyNinjaSupport_libsFv
+float RS2_EnemyNinjaSupport_libs::Enemy_ProcessTick() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_ProcessTick();
+    if (Enemy_IsAnimType(12) || Enemy_IsAnimType(1)) {
+        float dt = TIME_GetDT_C();
+        *(float*)((char*)m_initVars + 0xB1A4) = *(float*)((char*)m_initVars + 0xB1A4) - dt;
+        if (*(float*)((char*)m_initVars + 0xB1A4) < 0.0f) {
+            Enemy_NinjaSupport_SetGuard();
+        }
+    }
+    if (*(long*)((char*)m_initVars + 0xB190) != 0) {
+        if (Enemy_IsParryAvailable()) {
+            if (*(long*)((char*)m_initVars + 0xB194) == -1) {
+                SKL* skl = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0), 0x21);
+                *(long*)((char*)m_initVars + 0xB194) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, ObjFromLong(*(long*)((char*)m_initVars + 0xB190)), -1, ObjFromLong((long)skl), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
+            }
+        } else {
+            if (*(long*)((char*)m_initVars + 0xB194) != -1) {
+                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Free(ObjMe(), *(long*)((char*)m_initVars + 0xB194));
+                *(long*)((char*)m_initVars + 0xB194) = -1;
+            }
+        }
+    }
+    Enemy_UpdateBurstState();
+}
+
+// Enemy_UpdateBurstState__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_UpdateBurstState() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x580) != 0) {
+        if (Enemy_ShouldStartBurst()) {
+            Enemy_StartBurst();
+        }
+    }
+}
+
+// Enemy_NotifyPlayerPowerAction__26RS2_EnemyNinjaSupport_libsFl
+void RS2_EnemyNinjaSupport_libs::Enemy_NotifyPlayerPowerAction(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    long v = *(long*)((char*)m_vars + 0x20);
+    if (v == 2 || v == 0x27 || v == 0x13) {
+        return;
+    }
+    if (a == 0x15) {
+        if (*(float*)((char*)m_vars + 0x5c0) <= 10.0f) {
+            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe())) {
+                *(long*)((char*)m_vars + 0x8dc) = 8;
+                *(long*)((char*)m_vars + 0x8e0) = 0xe;
+            }
+        }
+    }
+}
+
+// NONMATCHING: 74% base register scheduling (lis of the label placed after the first call)
+// EnemyNinjaSupport_Behaviour_StaticInit__26RS2_EnemyNinjaSupport_libsFv
+void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Behaviour_StaticInit() {
+    BehStatics* p = &lbl_1_bss_670;
+    p->k10 = LOA_pt_KeySearchRealAddress(0x0b305d0a, 0);
+    p->kC = LOA_pt_KeySearchRealAddress(0x0b305c08, 0);
+    p->k8 = LOA_pt_KeySearchRealAddress(0x7b30235d, 0);
+    p->k4 = LOA_pt_KeySearchRealAddress(0x7b30235a, 0);
+    p->k0 = LOA_pt_KeySearchRealAddress(0x100004e1, 0);
+}
+
+// EnemyNinjaSupport_Behaviour_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
+long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Behaviour_Init(SCR* scr) { return 0; }
+
+// NONMATCHING: 99% stack slot order of the local vectors
+// Enemy_NJS_ChooseDodgeComboFromDirPriority__26RS2_EnemyNinjaSupport_libsFlll
+long RS2_EnemyNinjaSupport_libs::Enemy_NJS_ChooseDodgeComboFromDirPriority(long a, long b, long c) {
+    SCR2CPP_Context ctx(m_scr);
+    vector p8;
+    OBJ_PosGet_C(m_obj, &p8);
+    vector s14;
+    OBJ_SightGet_C(m_obj, &s14);
+    vector n20 = -s14;
+    vector m2c(3.0f * n20.x, 3.0f * n20.y, 3.0f * n20.z);
+    vector p38 = m2c + p8;
+    if (Enemy_CanGoStraigthToLocation(p38)) {
+        return 3;
+    }
+    if (*(float*)((char*)m_vars + 0x5c0) <= 10.0f) {
+        long r = MTH_IntRand_C(0, 4) + 4;
+        return r;
+    }
+    return 8;
+}
+
+// Enemy_OrderReflexAttack__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_OrderReflexAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_GotoState_Attack();
+}
+
+// Enemy_SetReflexAttack__26RS2_EnemyNinjaSupport_libsFl
+long RS2_EnemyNinjaSupport_libs::Enemy_SetReflexAttack(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_vars + 0x8dc) = a;
+    switch (a) {
+    case 2:
+        *(long*)((char*)m_vars + 0x8e0) = 2;
+        break;
+    case 3:
+        *(long*)((char*)m_vars + 0x8e0) = 9;
+        break;
+    default:
+        *(long*)((char*)m_vars + 0x8e0) = 5;
+        break;
+    }
+}
+
+// Enemy_ProcessComboChange__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ProcessComboChange() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_ShouldTauntBeforeNextSlash__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ShouldTauntBeforeNextSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_ShouldWaitBeforeNextSlash__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ShouldWaitBeforeNextSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    return 1;
+}
+
+// NONMATCHING: 99% stack slot order of the local vectors
+// Enemy_ShouldMoveBackBeforeNextSlash__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(float*)((char*)m_vars + 0x5c0) > 5.0f) {
+        return 0;
+    }
+    SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
+    SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
+    vector p2c;
+    OBJ_PosGet_C(m_obj, &p2c);
+    vector p44 = p2c + vector(0.0f, 0.0f, 0.2f);
+    vector s8;
+    OBJ_SightGet_C(m_obj, &s8);
+    vector n14 = -s8;
+    vector v38(8.0f * n14.x, 8.0f * n14.y, 8.0f * n14.z);
+    if (RAY_CastWorld_C(&p44, &v38, 0)) {
+        return 0;
+    }
+    return 1;
+}
+
+// Enemy_StartSlash__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_StartSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_StartSlash();
+    Pawn_Component_Type_Display(2, 1);
+    Pawn_Component_Type_Display(3, 0);
+}
+
+// Enemy_UpdateMoveDuringBuildUp__26RS2_EnemyNinjaSupport_libsFv
+float RS2_EnemyNinjaSupport_libs::Enemy_UpdateMoveDuringBuildUp() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_UpdateMoveDuringSlash(Enemy_ComputePlayerSpeedTowardMe());
+}
+
+// Enemy_UpdateMoveDuringAttack__26RS2_EnemyNinjaSupport_libsFv
+float RS2_EnemyNinjaSupport_libs::Enemy_UpdateMoveDuringAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_UpdateMoveDuringSlash(Enemy_ComputePlayerSpeedTowardMe());
+}
+
+// Enemy_UpdateMoveDuringStrongGuardBreaker__26RS2_EnemyNinjaSupport_libsFv
+float RS2_EnemyNinjaSupport_libs::Enemy_UpdateMoveDuringStrongGuardBreaker() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_UpdateMoveDuringSlash(Enemy_ComputePlayerSpeedTowardMe());
+}
+
+// Enemy_ShouldReload__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_ShouldReload() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 0;
+    if (*(long*)((char*)m_vars + 0x990) <= 0) {
+        if (*(float*)((char*)m_vars + 0x5c0) > 5.0f) {
+            r = 1;
+        }
+    }
+    return r;
+}
+
+// Enemy_Reload__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_Reload() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x58) != 0) {
+        OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + 0x58), 0, 0);
+    }
+    *(long*)((char*)m_vars + 0x990) = *(long*)((char*)m_vars + 0x98c);
+    *(long*)((char*)m_vars + 0x870) = 9;
+}
+
+// Enemy_WeaponGunShoot__26RS2_EnemyNinjaSupport_libsFv
+long RS2_EnemyNinjaSupport_libs::Enemy_WeaponGunShoot() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x8a8) != 0) {
+        vector a(0.0f, 0.0f, 0.0f);
+        vector b = a;
+        vector c = *(vector*)((char*)m_vars + 0x948);
+        ((NativeGun_P0189*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8)))->WeaponShoot(ObjMe(), c, b, 0);
+        *(long*)((char*)m_vars + 0x990) = *(long*)((char*)m_vars + 0x990) - 1;
+    }
+}

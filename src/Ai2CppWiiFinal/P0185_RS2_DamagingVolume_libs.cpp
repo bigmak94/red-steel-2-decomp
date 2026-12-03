@@ -68,6 +68,10 @@ long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
 long MTH_IntMin_C(long a, long b);
 long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** out, long a, long b);
 
+struct S_DamageContext { char raw[0x74]; };
+static unsigned long lbl_1_bss_648;
+long SCR_IsModel_C(SCR* scr, unsigned long m);
+
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
 #define DVV(T, off) (*(T*)((char*)m_vars + (off)))
@@ -125,11 +129,13 @@ void RS2_DamagingVolume_libs::DV_PlayBreath() {
     }
 }
 
+// NONMATCHING: 99.2% loop counter/offset register assignment differs
 // DV_OnPlayerEnterZone__23RS2_DamagingVolume_libsF6object
 void RS2_DamagingVolume_libs::DV_OnPlayerEnterZone(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
-    for (long i = 0; i < 3; i++, off += 4) {
+    for (long i = 0; i < 3; i++) {
+        off = i * 4;
         char* e = (char*)m_vars + off;
         if (*(long*)(e + 0x14) == 4) {
             RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
@@ -147,7 +153,8 @@ void RS2_DamagingVolume_libs::DV_OnPlayerEnterZone(object o) {
 void RS2_DamagingVolume_libs::DV_OnPlayerExitZone(object o) {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
-    for (long i = 0; i < 3; i++, off += 4) {
+    for (long i = 0; i < 3; i++) {
+        off = i * 4;
         char* e = (char*)m_vars + off;
         if (*(long*)(e + 0x14) == 4) {
             RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(
@@ -168,6 +175,7 @@ long RS2_DamagingVolume_libs::DV_IsInsideArea(object o) {
     return r;
 }
 
+// NONMATCHING: 89.3% MainActor temp stored before the old-state load is scheduled differently
 // DV_CheckPlayerInZone__23RS2_DamagingVolume_libsFv
 void RS2_DamagingVolume_libs::DV_CheckPlayerInZone() {
     SCR2CPP_Context ctx(m_scr);
@@ -195,12 +203,58 @@ void RS2_DamagingVolume_libs::DV_Deactivate() {
     DVV(long, 0x0) = 0;
 }
 
+// NONMATCHING: 56.6% S_DamageContext stack layout (frame 0x140) and register copy not reproduced
 // DV_DealDamage__23RS2_DamagingVolume_libsFlP3MDF
 void RS2_DamagingVolume_libs::DV_DealDamage(long a, MDF* m) {
+    SCR2CPP_Context ctx(m_scr);
+    S_DamageContext s;
+    *(long*)&s = 0;
+    Damage_LIB* dl = (Damage_LIB*)this;
+    dl->Actor_DamageContext_Reset(s);
+    *(long*)&s = SCR_ObjMe_C();
+    long kind = *(long*)((char*)m_vars + a * 4 + 0x14);
+    if (kind == 0) {
+        *(long*)((char*)&s + 0x8) = 9;
+        *(long*)((char*)&s + 0x18) = 2;
+    } else if (kind == 2) {
+        *(long*)((char*)&s + 0x8) = 4;
+        *(long*)((char*)&s + 0x18) = 4;
+    } else if (kind == 3) {
+        *(long*)((char*)&s + 0x8) = 4;
+        *(long*)((char*)&s + 0x18) = 4;
+    } else if (kind == 4) {
+        if (SCR_IsModel_C((SCR*)m, lbl_1_bss_648)) {
+            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)m))->PawnPlr_IsCombatModeActive() == 0) {
+                if (DVV(long, 0x5c) != 0) {
+                    DV_StopMinorCough();
+                    DVV(long, 0x5c) = 0;
+                }
+                DV_PlayMinorCough();
+            } else {
+                if (DVV(long, 0x5c) == 0) {
+                    DV_StopMinorCough();
+                    DVV(long, 0x5c) = 1;
+                }
+                DV_PlayMinorCough();
+            }
+        }
+        return;
+    }
+    float f;
+    if (*(long*)((char*)m_vars + a * 4 + 0x20) == 0) {
+        f = (1.0f - DVV(float, 0x44)) * *(float*)((char*)m_vars + a * 4 + 0x2c);
+    } else {
+        f = *(float*)((char*)m_vars + a * 4 + 0x2c);
+        DV_Deactivate();
+    }
+    *(float*)((char*)&s + 0x38) = f;
+    ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB()->Actor_TakeDamage(s);
 }
 
+// NONMATCHING: 95.7% stack frame size / array placement differs (target frame 0x130)
 // DV_CheckCollisions__23RS2_DamagingVolume_libsFv
 void RS2_DamagingVolume_libs::DV_CheckCollisions() {
+    unsigned long* K = (unsigned long*)&lbl_1_bss_640;
     SCR2CPP_Context ctx(m_scr);
     object A[10];
     object B[10];
@@ -212,14 +266,14 @@ void RS2_DamagingVolume_libs::DV_CheckCollisions() {
     DV_CheckPlayerInZone();
     long n = MTH_IntMin_C(ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)DVV(long, 0x40), (OBJ**)A, 10, 1), 10);
     for (long i = 0; i < n; i++) {
-        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[i], lbl_1_bss_640.w4);
+        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[i], K[1]);
         if (r != 0) {
             D[nD] = r;
             nD++;
         }
     }
     for (long j = 0; j < n; j++) {
-        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[j], lbl_1_bss_640.w0);
+        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[j], K[0]);
         if (r != 0) {
             E[nE] = r;
             nE++;
@@ -229,7 +283,7 @@ void RS2_DamagingVolume_libs::DV_CheckCollisions() {
         char* e = (char*)m_vars + i * 4;
         if ((*(long*)(e + 8) & 1) != 0 && DVV(long, 0x48) != 0) {
             DV_DealDamage(i, (MDF*)OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj),
-                                                   ObjFromHandle((long)SCR_MainActorGet_C(0)), lbl_1_bss_640.w8));
+                                                   ObjFromHandle((long)SCR_MainActorGet_C(0)), K[2]));
         }
         if ((*(long*)(e + 8) & 2) != 0) {
             for (long k = 0; k < nD; k++) {
