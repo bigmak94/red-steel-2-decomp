@@ -82,6 +82,24 @@ def target_asm(sym, idx):
     return "\n".join(out)
 
 
+def cmd_vtable(cls):
+    """Print the original vtable of a class (virtual function order) and the demangled entries."""
+    sym = f"__vt__{len(cls)}{cls}"
+    for d in MODULE_DIRS.values():
+        for asm in sorted((d / "asm").glob("*.s")):
+            txt = asm.read_text(encoding="utf-8", errors="replace")
+            i = txt.find(f".obj {sym},")
+            if i < 0:
+                continue
+            j = txt.find(".endobj", i)
+            print(txt[i:j].strip())
+            print("(slots: 2 header words, then virtual functions in declaration order; after a 0,0 pair"
+                  " come the vtables for each virtual-base interface, thunks are compiler-generated)")
+            return 0
+    print(f"no vtable {sym} found")
+    return 1
+
+
 def compile_src(src, cc, flags, out_obj):
     exe = COMPILERS / cc / "mwcceppc.exe"
     cmd = [str(exe)] + flags + ["-c", str(src), "-o", str(out_obj)]
@@ -125,6 +143,69 @@ def print_diff(l, r, width=48):
         print(f"  {mark} {fmt_ins(a):<{width}} | {fmt_ins(b)}")
 
 
+def elf_symbol_bytes(obj_path):
+    """Map symbol name -> bytes of its data (for data symbols with a size), plus index list."""
+    import struct
+    d = Path(obj_path).read_bytes()
+    shoff, = struct.unpack(">I", d[0x20:0x24])
+    shentsize, shnum = struct.unpack(">HH", d[0x2E:0x32])
+    secs = [struct.unpack(">10I", d[shoff + i * shentsize: shoff + i * shentsize + 40]) for i in range(shnum)]
+    out = {}
+    for sec in secs:
+        if sec[1] != 2:
+            continue
+        strtab = secs[sec[6]]
+        for off in range(sec[4], sec[4] + sec[5], 16):
+            name, value, size, info, other, shndx = struct.unpack(">IIIBBH", d[off:off + 16])
+            if shndx == 0 or shndx >= len(secs) or not size:
+                continue
+            end = d.index(bytes(1), strtab[4] + name)
+            nm = d[strtab[4] + name:end].decode("latin-1")
+            tsec = secs[shndx]
+            if tsec[1] == 8:  # NOBITS
+                continue
+            out[nm] = d[tsec[4] + value: tsec[4] + value + size]
+    return out
+
+
+_MODULE_DATA = {}
+
+
+def module_data(mod):
+    """Bytes of every data symbol defined in the module's non-code split objects."""
+    if mod not in _MODULE_DATA:
+        m = {}
+        for o in sorted((MODULE_DIRS[mod] / "obj").glob("*.o")):
+            if not o.stem.endswith("_text"):
+                m.update(elf_symbol_bytes(o))
+        _MODULE_DATA[mod] = m
+    return _MODULE_DATA[mod]
+
+
+def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
+    """True if two instructions differ only by relocation target symbols whose data is identical."""
+    li, ri = l.get("instruction"), r.get("instruction")
+    if not li or not ri:
+        return False
+    lr, rr = li.get("relocation"), ri.get("relocation")
+    if not lr or not rr or lr.get("type") != rr.get("type"):
+        return False
+    if [p for p in li["parts"] if "arg" not in p or not p["arg"].get("reloc")] !=        [p for p in ri["parts"] if "arg" not in p or not p["arg"].get("reloc")]:
+        return False
+    if lr.get("addend", 0) != rr.get("addend", 0):
+        return False
+    try:
+        ln = lsyms[int(lr["target_symbol"])]["name"]
+        rn = rsyms[int(rr["target_symbol"])]["name"]
+    except (KeyError, IndexError, ValueError):
+        return False
+    lb, rb = ldata.get(ln), rdata.get(rn)
+    if lb is None or rb is None:
+        return False
+    n = min(len(lb), len(rb))
+    return n > 0 and lb[:n] == rb[:n] and (len(lb) == len(rb) or n in (4, 8))
+
+
 def defined_functions(obj_path):
     """Return names of defined STT_FUNC symbols in a big-endian ELF32 object."""
     import struct
@@ -157,7 +238,7 @@ def cmd_check(args):
             mod_hint = e["module"] if e else None
         mod = args.module or mod_hint or "Ai2CppWiiFinal"
         cc = args.cc or flagsdb[mod]["cc"]
-        flags = flagsdb["common"] + flagsdb[mod]["flags"] + ["-i", str(ROOT / "include"), "-i", str(src.parent)]
+        flags = flagsdb["common"] + flagsdb[mod]["flags"] + ["-i", os.environ.get("FMATCH_INCLUDE", str(ROOT / "include")), "-i", str(src.parent)]
         if args.flags:
             flags += args.flags.split()
         ok, msg = compile_src(src, cc, flags, obj)
@@ -185,6 +266,15 @@ def cmd_check(args):
                 all_ok = False
                 continue
             pct = l.get("match_percent", 0.0) if l else 0.0
+            if l and pct < 100.0 and l.get("size") == r.get("size"):
+                ldata = dict(module_data(e["module"])); ldata.update(elf_symbol_bytes(ROOT / e["obj"]))
+                rdata = elf_symbol_bytes(obj)
+                li, ri = l.get("instructions", []), r.get("instructions", [])
+                bad = [k for k in range(max(len(li), len(ri)))
+                       if (li[k] if k < len(li) else {}).get("diff_kind") or (ri[k] if k < len(ri) else {}).get("diff_kind")]
+                if bad and len(li) == len(ri) and all(
+                        const_equivalent(li[k], ri[k], ldata, rdata, d["left"]["symbols"], d["right"]["symbols"]) for k in bad):
+                    pct = 100.0
             results.append((sym, pct))
             ok_sym = pct >= 100.0 and l.get("size") == r.get("size")
             all_ok &= ok_sym
@@ -204,7 +294,10 @@ def main():
     c.add_argument("--cc"); c.add_argument("--flags"); c.add_argument("--module")
     c.add_argument("-q", "--quiet", action="store_true")
     sub.add_parser("reindex")
+    v = sub.add_parser("vtable"); v.add_argument("cls")
     args = ap.parse_args()
+    if args.cmd == "vtable":
+        return cmd_vtable(args.cls)
     if args.cmd == "reindex":
         print(len(build_index()), "functions indexed"); return 0
     if args.cmd == "asm":

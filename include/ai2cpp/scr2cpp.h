@@ -45,7 +45,7 @@ public:
 
 // ---- Script context ----
 struct SCR_tt_MemoContext_ {
-    char pad[0x10];
+    char pad[0xC];   // size verified: 0xC (0x10 and 0x8 match fewer functions)
 };
 
 struct ViD_tt_Stock_;

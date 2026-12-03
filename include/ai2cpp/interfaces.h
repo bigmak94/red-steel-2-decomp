@@ -3,10 +3,11 @@
 // Script interface classes. A model/_libs class inherits the ones it implements VIRTUALLY:
 //   class RS2_Mover_libs : public SCR2CPP_BaseModel, public virtual Message_LIB, public virtual CheckPoint_LIB
 // Virtual function order is taken from the original vtables (__vt__11Message_LIB etc).
+// Return types verified from the base implementations (value left in r3/f1).
 #include "ai2cpp/scr2cpp.h"
 
 struct SCR_tt_StringID_ { unsigned long id; };
-struct SCR_tt_Trigger_ { unsigned long id; };
+struct SCR_tt_Trigger_;   // 0xE0-byte record; define locally if you need its fields
 struct S_Message;
 struct S_DamageContext;
 
@@ -14,10 +15,15 @@ class Message_LIB : public virtual SCR2CPP_Root {
 public:
     Message_LIB();
     virtual ~Message_LIB();
-    virtual long MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg);
+    virtual void MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg);
     virtual void MSGLIB_RegisterMe();
     virtual void MSGLIB_DoAction(long action);
     virtual void MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id);
+    // non-virtual helpers (return types verified from asm)
+    void MSGLIB_SendMessage(S_Message msg);
+    void MSGLIB_DebugReception(object from, SCR_tt_StringID_ id, long a, long b);
+    long MSGLIB_IsValidID(SCR_tt_StringID_ id);
+    void MSGLIB_CheckMessages(object o, SCR_tt_StringID_* ids, long n);
     static void StaticInit();
     void Init(SCR* scr);
     long m_msgUnk8;   // +0x8 (after the vptr; vptr placement follows the first virtual)
@@ -29,8 +35,23 @@ public:
     virtual ~CheckPoint_LIB();
     virtual long Actor_GetValidKey(object o);
     virtual void Actor_CheckpointExchange(long* data, long mode);
-    virtual void Actor_CheckpointPersistancy();
+    virtual long Actor_CheckpointPersistancy();
     virtual void Actor_UpdateDataFromLastCheckpoint(object o);
+    // non-virtual helpers (return types verified from asm)
+    void Chkp_TestDoublonPersistant();
+    void Chkp_TestDoublon();
+    void ChkpPosArray_SmoothSort_up(long& a, long& b);
+    void ChkpPosArray_SmoothSort_down(long& a, long& b);
+    void ChkpPosArray_SmoothSort_swap(unsigned long* keys, long* a, long* b, long i, long j);
+    long ChkpPosArray_SmoothSort_compare(unsigned long* keys, long* a, long* b, long i, long j);
+    void ChkpPosArray_SmoothSort_sift(long a, long b, long c, unsigned long* keys, long* x, long* y);
+    void ChkpPosArray_SmoothSort_trinkle(long a, long b, long c, long d, unsigned long* keys, long* x, long* y);
+    void ChkpPosArray_SmoothSort_semitrinkle(long a, long b, long c, long d, unsigned long* keys, long* x, long* y);
+    void ChkpPosArray_SmoothSort_smoothSort(unsigned long* keys, long* x, long* y, long n);
+    long ChkpPosArray_Find(unsigned long* keys, unsigned long key, long n);
+    long ChkPt_LoadCheckPointInfosForObject(unsigned long key, long* data);
+    void ChkPt_SaveCheckPointInfosForObject(unsigned long key, long* data);
+    void ChkPt_LoadingVerbose(object o, long v);
     static void StaticInit();
     void Init(SCR* scr);
     long m_chkUnk8;   // +0x8 (after the vptr; vptr placement follows the first virtual)
@@ -42,6 +63,8 @@ public:
     virtual ~Damage_LIB();
     virtual void Actor_TakeDamage(S_DamageContext ctx);
     virtual void Actor_DamageContext_Reset(S_DamageContext& ctx);
+    // non-virtual helpers (return types verified from asm)
+    void Actor_TakeDamageValue(long value);
     static void StaticInit();
     void Init(SCR* scr);
     long m_dmgUnk8;   // +0x8 (after the vptr; vptr placement follows the first virtual)
@@ -51,7 +74,7 @@ class Quest_LIB : public virtual SCR2CPP_Root {
 public:
     Quest_LIB();
     virtual ~Quest_LIB();
-    virtual void QuestIngredient_ManageInputTrigger();
+    virtual long QuestIngredient_ManageInputTrigger();
     virtual void QuestIngredient_Used(long);
     virtual void QuestIngredient_QuestCompleted();
     virtual void Quest_Lib_Init();
@@ -95,6 +118,11 @@ public:
     virtual void LibIngredient_DisplayHint(long, long);
     virtual float LibIngredient_GetSnapSpeed();
     virtual long LibIngredient_IsAnimControllNeeded();
+    // non-virtual helpers (return types verified from asm)
+    long LibIngredient_IsMinigameExited();
+    long LibIngredient_IsMinigameStarted();
+    void LibIngredient_SetMinigameStarted(long v);
+    void LibIngredient_SetMinigameExited(long v);
     static void StaticInit();
     void Init(SCR* scr);
     long m_ingrUnk8;   // +0x8 (after the vptr; vptr placement follows the first virtual)

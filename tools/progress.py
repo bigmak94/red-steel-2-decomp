@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Re-verify every src/Ai2CppWiiFinal/*.cpp with fmatch and record matched functions."""
-import json, re, subprocess, sys
+import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +31,8 @@ def main():
                 if v > best.get(k, (-1, ''))[0]:
                     best[k] = (v, f.name)
     matched = {k: v[1] for k, v in best.items() if v[0] >= 100.0}
+    if os.environ.get('FMATCH_INCLUDE'):
+        print(f'(experimental include) matched {len(matched)}'); return
     json.dump({'matched': matched, 'partial': {k: v for k, v in best.items() if v[0] < 100}},
               open(ROOT / 'build/matched_rso.json', 'w'), indent=0)
     bytes_by = {}
