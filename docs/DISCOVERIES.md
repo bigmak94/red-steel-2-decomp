@@ -509,3 +509,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   first function that should inline them.
 - Re-read after a branch: `*(volatile unsigned long*)&o.m_handle`.
 - TgtMgr_AddTarget (99.0%) is another offset-0 pooled string case (see the data pooling section).
+
+## Round 4 wave 2, batch 2 (P0263 Cam FPS 29 -> 34 of 36, P0262 flat at 45)
+- Pointer to a temp: `T* p = (T*)&(call() * dt); ... p->x, p->y, p->z` = one class temp read several times,
+  slot in pre-order temp position (CompensateRotationForMovement OK; also gives `mr r4,r3` + `lfs x(r4)`).
+- Inline wrapper style picks the slot layout: by-value return (`vector W(){vector r;..;return r;}`) puts the
+  temp in statement order; out-param (`void W(.., vector& d){vector r;..; d = r;}`) puts its local below all
+  temps in call-site order (UpdateControlled / UpdateSynchro OK).
+- Inlining limit: ~6+ expression nodes or 2+ stores through a reference parameter are not inlined; a void
+  helper made of nested one-statement helpers (`SubX; SubY; SubZ`) is (inline component-wise `a -= b`).
+- `if (q < 0.0f) q2 = 0.0f; else q2 = q;` gives `bge ELSE; b END; ELSE: fmr`; `x *= y` coalesces the product
+  into the same FP register.
+- WARNING: `vector(v.x*lk, v.y*lk, v.z*(lk = f()))` reads `lk` before the assignment: use a separate statement.
+- P0262 has a `static void CamFPS_EmitAmi(vector&, const vector&)` at the end only to keep the
+  `__ami__6vectorFRC6vector` instance emitted in that unit (shows as `[??]` in fmatch, harmless).

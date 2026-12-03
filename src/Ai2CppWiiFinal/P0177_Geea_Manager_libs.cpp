@@ -462,12 +462,12 @@ void Geea_Manager_libs::Geea_Manager_Functions_StaticInit() {}
 
 long Geea_Manager_libs::Geea_Manager_Functions_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 99.6% loop register allocation differs
 long Geea_Manager_libs::Geea_Manager_Functions_Ticket_FindObject(object o) {
+    long i;
     SCR2CPP_Context ctx(m_scr);
     long idx = -1;
-    long i = 0;
     long n = 0;
+    i = 0;
     for (; i < 0x80 && n < GIV(0x2C8) && idx == -1; i++) {
         long h = *(long*)((char*)m_initVars + 0x2D0 + 12 * i);
         if (h != 0) {
@@ -506,20 +506,20 @@ void Geea_Manager_libs::Geea_Manager_Functions_Ticket_FrameAttack(object o, long
     *(long*)((char*)m_initVars + 12 * idx + 0x2D8) = v;
 }
 
-// NONMATCHING: 98.6% register allocation of best/index/count differs
 void Geea_Manager_libs::Geea_Manager_Functions_Ticket_CallBackObject() {
+    float f;
     SCR2CPP_Context ctx(m_scr);
     if (*(float*)((char*)m_initVars + 0x2CC) > *(float*)((char*)m_initVars + 0x8D0)) {
         float best = -1.0f;
-        long bi = -1;
         long i = 0;
+        long bi = -1;
         long n = 0;
         for (i = 0; i < 0x80 && n < GIV(0x2C8); i++) {
             if (*(long*)((char*)m_initVars + 0x2D0 + 12 * i) != 0) {
                 long fl = *(long*)((char*)m_initVars + 0x2D8 + 12 * i);
                 n++;
                 if (fl != 0) {
-                    float f = *(float*)((char*)m_initVars + 0x2D4 + 12 * i);
+                    f = *(float*)((char*)m_initVars + 0x2D4 + 12 * i);
                     if (f < best) {
                         bi = i;
                         best = f;

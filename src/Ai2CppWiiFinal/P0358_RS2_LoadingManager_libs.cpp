@@ -584,14 +584,14 @@ long RS2_LoadingManager_libs::LoadingManager_LastInit(ViD_tt_Stock_& s) {
     return 0;
 }
 
-// NONMATCHING: 99.8%
 long RS2_LoadingManager_libs::LoadingManager_CurrentLevelGet() {
+    long r;
     SCR2CPP_Context ctx(m_scr);
     unsigned long key = OBJ_KeyGet_C(m_obj);
     for (long i = 0; i < ((long*)SCR_go_GetUniverseInit())[0x26e2]; i++) {
         if (key == (unsigned long)((long*)SCR_go_GetUniverseInit())[0x26e3 + i]) {
             long off = i * 0x18;
-            long r = *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x9bac);
+            r = *(long*)((char*)SCR_go_GetUniverseInit() + off + 0x9bac);
             return r;
         }
     }

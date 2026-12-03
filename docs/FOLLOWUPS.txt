@@ -52,3 +52,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 4 batch 3, review): P0153 TgtMgr_GetFFAutoTargets / GetFFPaintingTarget /
   GetFFAutoAndPaintTarget (second entry guard reads w10, final distance compare is <=, AutoAndPaint compares
   dist(c0, cc), separate 40.0f and m_vars+0x10 limits); TgtMgr_FilterTargets last test is f29 >= f30.
+- Logic changes following the binary (round 4 batch 2, review): P0263 CamFPS_SetOrientationLimited (accel-timer test
+  <= 0, tilt/pan f30 >= 0 polarity, zeroing guard, range clamp a0 >= lo && a0 <= hi, shared skeleton-channel handle);
+  CamFPS_CompensateRotationForMovement (four missing .z statements).

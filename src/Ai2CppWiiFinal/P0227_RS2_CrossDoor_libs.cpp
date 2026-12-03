@@ -387,16 +387,12 @@ object RS2_CrossDoor_libs::CrossDoor_GetSynchroObject() {
     return *(object*)((char*)m_vars + 0x10);
 }
 
-// NONMATCHING: 99.7% vector temporaries stack-slot order
 long RS2_CrossDoor_libs::CrossDoor_IsPlayerLookingAtMe() {
     SCR2CPP_Context ctx(m_scr);
     object t = CrossDoor_GetSynchroObject();
-    vector pa = CDPosOf((OBJ*)t.m_handle);
-    vector pb = CDPosOf(m_obj);
-    vector d = pb - pa;
+    vector d = CDPosOf(m_obj) - CDPosOf((OBJ*)t.m_handle);
     vector s = CDSightOf((OBJ*)PW(m_vars, 0x38));
-    float dot = MTH_VecDotProduct_C(&d, &s);
-    if (!(dot <= 0.0f)) {
+    if (!(MTH_VecDotProduct_C(&d, &s) <= 0.0f)) {
         goto VIS;
     }
     return 0;

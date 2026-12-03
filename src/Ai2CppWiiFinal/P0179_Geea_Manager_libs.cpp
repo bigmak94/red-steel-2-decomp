@@ -251,13 +251,14 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSound(long id, obje
         }
     }
 }
-// NONMATCHING: 98.6% register numbering of the loaded array base and count
 void Geea_Manager_libs::GeeaManager_RemoveInstance(object o) {
+    long count;
     SCR2CPP_Context ctx(m_scr);
+    char*e;
     char* iv = (char*)m_initVars;
-    long count = *(long*)(iv + 0xbc);
+    count = *(long*)(iv + 0xbc);
     for (long i = 0; i < count; i++) {
-        char* e = iv + i * 4;
+        e = iv + i * 4;
         if (*(unsigned long*)(e + 0xc8) == (unsigned long)o.m_handle) {
             if (count > 1) {
                 *(unsigned long*)(e + 0xc8) = *(unsigned long*)(iv + (count - 1) * 4 + 0xc8);

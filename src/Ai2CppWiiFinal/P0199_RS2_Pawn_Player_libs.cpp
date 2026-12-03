@@ -1089,7 +1089,6 @@ long RS2_Pawn_Player_libs::Pawn_SetCurAnimFrame(long frame) {
 }
 
 // ---- PawnPlr_PlayAnimImpact ----
-// NONMATCHING: 99.6% constant load order in the 0xf anim branch
 void RS2_Pawn_Player_libs::PawnPlr_PlayAnimImpact(float f) {
     SCR2CPP_Context ctx(m_scr);
     float ratio = 1.0f / (f / ACT_ActionDurationGet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0x28, 0));
@@ -1107,8 +1106,8 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayAnimImpact(float f) {
     }
     if (*(long*)((char*)m_initVars + 0xa0) == 0xf) {
         long ac = *(long*)((char*)m_initVars + 0xac);
-        ratio = 1.0f;
         anim = (ac == 1) ? 0x42 : 0x41;
+        ratio = 1.0f;
     } else if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsGuardBreaked() && ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0) {
         ratio = 1.0f / (f / ACT_ActionDurationGet_C((ACT*)*(void**)((char*)m_vars + 0x18), 0xfe, 0));
         if (*(long*)((char*)m_initVars + 0xa6c) != 0) {

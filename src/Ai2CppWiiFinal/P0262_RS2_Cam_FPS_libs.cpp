@@ -308,12 +308,12 @@ long RS2_Cam_FPS_libs::TExec_CineCamSettings(ViD_tt_Stock_& stk) {
     return 0;
 }
 
+inline float SlashAngle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+
 // NONMATCHING: 98% register assignment of this/params differs
 void RS2_Cam_FPS_libs::CamFPS_StartProceduralSlash(vector dir, long mode) {
     SCR2CPP_Context ctx(m_scr);
-    vector a(0.0f, 0.0f, 1.0f);
-    vector b(1.0f, 0.0f, 0.0f);
-    float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&a);
+    float ang = SlashAngle(vector(1.0f, 0.0f, 0.0f), dir, vector(0.0f, 0.0f, 1.0f));
     float f31 = -RadToDeg(m_scr, ObjFromHandle(m_obj), ang);
     switch (mode) {
     case 1:
@@ -752,10 +752,17 @@ inline vector ToLocal(OBJ* o, vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (
 inline vector ZdmLocalPosOf(DYN* d, long i) { vector r; DYN_ZDMLocalPosGet_C(d, i, (MTH_tt_Vector3*)&r); return r; }
 inline float AngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 inline vector ScaledVec(vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline void SubX(vector& a, const vector& b) { a.x = a.x - b.x; }
+inline void SubY(vector& a, const vector& b) { a.y = a.y - b.y; }
+inline void SubZ(vector& a, const vector& b) { a.z = a.z - b.z; }
+inline void SubVec(vector& a, const vector& b) { SubX(a, b); SubY(a, b); SubZ(a, b); }
+inline void SetVec(vector& d, const vector& s) { d = s; }
+inline void SightSetV(OBJ* o, vector& s, const vector& up) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&up); }
 inline long StrDisplayAt(unsigned short* s, const vector& pos, float f) { return STR_Display_W_C(s, (MTH_tt_Vector3*)&pos, f); }
 #define FMAXF(a, b) ((a) < (b) ? (b) : (a))
 #define FMINF(a, b) ((a) > (b) ? (b) : (a))
 
+// NONMATCHING: 98.4% FP register numbering (pan/angle/signal webs) and copies of the 1.0 limit differ; control flow and slots verified against the target
 void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     SCR2CPP_Context ctx(m_scr);
     if (PCN()->PC_GetFixedCamera() != 0) {
@@ -785,7 +792,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     float f27;
     float f31;
     if (r28 != 0) {
-        v240 = ScaledVec(v228, 0.5f);
+        SetVec(v240, vector(v228.x / 2.0f, v228.y / 2.0f, v228.z / 2.0f));
         if (v240.x > 0.0f) {
             if (VL(0x5f4) == 0) {
                 if (v240.x - VEC(0x604).x > 0.0f) {
@@ -845,7 +852,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     } else if (f22 >= 1.0f) {
         f24 = CamFPS_Config_GetPanPower(f22);
     }
-    f24 = f24 * f21;
+    f24 *= f21;
     f31 = 0.0f;
     f21 = CamFPS_Config_GetPanMinSpeed();
     float pmax = CamFPS_Config_GetPanMaxSpeed();
@@ -960,27 +967,30 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     f30 = 2.0f * v240.y;
     f31 = AngleOf(v21c, v1f8, v204);
     float ff;
+    float t24, t23, t22, t21;
     if (f30 >= 0.0f) {
-        f24 = CamFPS_Config_GetMinVector(1).y;
-        f23 = CamFPS_Config_GetMaxVector(1).y;
-        f22 = CamFPS_Config_GetMinVector(1).z;
-        f21 = CamFPS_Config_GetMaxVector(1).z;
-        float tv = (f30 - f24) / (f23 - f24);
+        t24 = CamFPS_Config_GetMinVector(1).y;
+        t23 = CamFPS_Config_GetMaxVector(1).y;
+        t22 = CamFPS_Config_GetMinVector(1).z;
+        t21 = CamFPS_Config_GetMaxVector(1).z;
+        float tv = (f30 - t24) / (t23 - t24);
         tv = FMAXF(tv, 0.0f);
         ff = (f26 - f27) * CamFPS_Config_GetTiltPower(tv) + f27;
     } else {
-        f24 = CamFPS_Config_GetMinVector(0).y;
-        f23 = CamFPS_Config_GetMaxVector(0).y;
-        f22 = CamFPS_Config_GetMinVector(0).z;
-        f21 = CamFPS_Config_GetMaxVector(0).z;
-        float tv = (-f30 - f24) / (f23 - f24);
+        t24 = CamFPS_Config_GetMinVector(0).y;
+        t23 = CamFPS_Config_GetMaxVector(0).y;
+        t22 = CamFPS_Config_GetMinVector(0).z;
+        t21 = CamFPS_Config_GetMaxVector(0).z;
+        float tv = (-f30 - t24) / (t23 - t24);
         tv = FMAXF(tv, 0.0f);
         ff = (f25 - f27) * CamFPS_Config_GetTiltPower(-tv) + f27;
     }
     if (ff <= f31) {
+        f24 = t24;
+        f23 = t23;
     } else {
-        f24 = f22;
-        f23 = f21;
+        f24 = t22;
+        f23 = t21;
     }
     if (VL(0x834) == 1) {
         if (MTH_FloatNullEpsilon_C(VF(0x838)) != 0) {
@@ -1004,6 +1014,8 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
         if (f30 > f24) {
             if (f30 < f23) {
                 f26 = CamFPS_Config_GetTiltPower((f30 - f24) / (f23 - f24)) * (f26 - f27) + f27;
+            } else {
+                f26 = f26;
             }
         } else {
             f26 = f27;
@@ -1096,9 +1108,9 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
         DYN_ZDMGlobalPosGet_C((DYN*)dyn, 0, (MTH_tt_Vector3*)&v1d4);
         v1d4.z = v1d4.z - DYN_ZDMSizeGet_C((DYN*)dyn, 0);
         MTH_VecNormalize_C((MTH_tt_Vector3*)&v210, (MTH_tt_Vector3*)&v1c8);
-        v1d4 -= v1c8 * ZdmLocalPosOf((DYN*)dyn, 0).y;
+        SubVec(v1d4, v1c8 * ZdmLocalPosOf((DYN*)dyn, 0).y);
         OBJ_PosSet_C((OBJ*)pawn.m_handle, (MTH_tt_Vector3*)&v1d4);
-        OBJ_SightSet_C((OBJ*)pawn.m_handle, (MTH_tt_Vector3*)&v210, (MTH_tt_Vector3*)&vector(0.0f, 0.0f, 1.0f));
+        SightSetV((OBJ*)pawn.m_handle, v210, vector(0.0f, 0.0f, 1.0f));
         if (mdf != 0) {
             OBJ* s1 = (OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 1);
             OBJ* s2 = (OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 0x3d);
@@ -1118,3 +1130,6 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
         }
     }
 }
+
+// Keeps the weak vector::operator-= (__ami__6vectorFRC6vector) emitted in this unit; SetOrientation subtracts inline.
+static void CamFPS_EmitAmi(vector& a, const vector& b) { a -= b; }

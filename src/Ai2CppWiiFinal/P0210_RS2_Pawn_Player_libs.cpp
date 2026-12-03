@@ -1077,13 +1077,13 @@ long RS2_Pawn_Player_libs::PawnPlr_IsQTESuccess() {
     return r;
 }
 
-// NONMATCHING: 98.8% register allocation of the initVars pointer and word loads differs
 vector RS2_Pawn_Player_libs::PawnPlr_GetOldPos() {
+    unsigned long a;
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
     vector v;
     unsigned long* w = (unsigned long*)&v;
-    unsigned long a = *(unsigned long*)(iv + 0x9dc);
+    a = *(unsigned long*)(iv + 0x9dc);
     unsigned long b = *(unsigned long*)(iv + 0x9e0);
     w[1] = b;
     w[0] = a;
@@ -1091,13 +1091,13 @@ vector RS2_Pawn_Player_libs::PawnPlr_GetOldPos() {
     return v;
 }
 
-// NONMATCHING: 98.8% register allocation of the initVars pointer and word loads differs
 vector RS2_Pawn_Player_libs::PawnPlr_GetCurPos() {
+    unsigned long a;
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
     vector v;
     unsigned long* w = (unsigned long*)&v;
-    unsigned long a = *(unsigned long*)(iv + 0x9e8);
+    a = *(unsigned long*)(iv + 0x9e8);
     unsigned long b = *(unsigned long*)(iv + 0x9ec);
     w[1] = b;
     w[0] = a;

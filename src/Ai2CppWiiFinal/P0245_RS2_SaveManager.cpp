@@ -474,7 +474,6 @@ long RS2_SaveManager::_SaveManager_Delete() {
 static char lbl_1_rodata_7E60[] = "[Nand] Load Finished. Profile ";
 static char lbl_1_rodata_7E80[] = ".";
 // _SaveManager_EndLoad__15RS2_SaveManagerFv
-// NONMATCHING: 99.2% register numbering of this and the constant 1
 long RS2_SaveManager::_SaveManager_EndLoad() {
     SAV_Unvalidate_C();
     DBG_TraceColorSet_C(0x8888aa);
@@ -487,8 +486,7 @@ long RS2_SaveManager::_SaveManager_EndLoad() {
     *(long*)UNI(0x13c90) = 1;
     Universe_Copy_Raw2Save(m_scr, *(object*)&m_obj, 1);
     Universe_Copy_Raw2Chkp(m_scr, *(object*)&m_obj, 0);
-    long slot4 = *(long*)UNI(0x138fc) << 2;
-    if (*(long*)((char*)SCR_go_GetUniverseInit() + slot4 + 4) > 0) {
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNI(0x138fc) << 2) + 4) > 0) {
         *(long*)UNI(0x138f8) = 1;
         *(long*)UNI(0x13c84) = 1;
     } else {
@@ -500,7 +498,6 @@ long RS2_SaveManager::_SaveManager_EndLoad() {
 }
 
 // _SaveManager_Error__15RS2_SaveManagerFv
-// NONMATCHING: 98.6% register numbering of the string base and TXT temporaries
 long RS2_SaveManager::_SaveManager_Error() {
     char* S = (char*)lbl_1_rodata_7C00;
     TXT_tt_TextEval_ t0c0, t0b8, t0b0, t0a8, t0a0, t098, t090, t088, t080, t078, t070, t068;
@@ -571,12 +568,10 @@ long RS2_SaveManager::_SaveManager_Error() {
         DBG_TraceString_C(m_scr, 0, S + 0x2e0);
         SAV_ReturnCommand_C(5);
         {
-            long idx = *(long*)UNI(0x138fc) * 0x2c;
-            *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1387c) = 0;
+            *(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNI(0x138fc) * 0x2c) + 0x1387c) = 0;
         }
         {
-            long idx = *(long*)UNI(0x138fc) * 0x2c;
-            *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13874) = 0;
+            *(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNI(0x138fc) * 0x2c) + 0x13874) = 0;
         }
         SaveManager_SetSaveErrorAsFixed();
         SCR_TrackCurChange_C(lbl_1_bss_8A0);
