@@ -1,5 +1,13 @@
 #include "ai2cpp/interfaces.h"
 struct MDF;
+struct MTH_tt_Matrix44 {
+    float m[12];
+    vector pos;
+    float w;
+    MTH_tt_Matrix44& operator=(const MTH_tt_Matrix44& o);
+};
+long OBJ_CustomBitsGet_C(OBJ* o);
+void OBJ_RotationGetM44_C(OBJ* o, MTH_tt_Matrix44* m);
 
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
 
@@ -26,6 +34,7 @@ public:
 class RS2_StatManager_libs {
 public:
     void StatManager_NotifyHiddenMove(object o, long a, long b);
+    void StatManager_NotifyBasicInput(object o, long a, long b);
 };
 class RS2_Targetting_Manager_libs {
 public:
@@ -65,6 +74,13 @@ object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
 long SKL_ObjGetByChannel_C(SKL* skl, long ch);
 VIS* MATANIM_CreateInstanceAnim_C(VIS* v, long a);
 extern OBJ* lbl_1_bss_220;
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* out);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
+float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+void MTH_VecRotate_C(MTH_tt_Vector3* dst, float ang, MTH_tt_Vector3* in, MTH_tt_Vector3* out);
+void MATANIM_SUBTEX_SetFloat_C(long h, long a, long b, long c, float f);
+void MATANIM_SUBTEX_SetFloat2_C(long h, long a, long b, long c, float f, float g);
+void MATANIM_SUBTEX_Reinit_C(long h, long a, long b, long c);
 class RS2_Pawn_libs {
 public:
     void Pawn_Component_Add(S_PawnComponent c);
@@ -550,6 +566,7 @@ public:
     static long Enemy_BehaviourImpact_Init(SCR*);
     void Enemy_Sfx_MovingAttackSmoke_SetActivity(long);
     void Enemy_PlaySound(long);
+    long Enemy_IsLifted();
 
     void Enemy_Sfx_Initialize();
     void Enemy_Sfx_Shadow_UpdatePosAndDir();
@@ -560,354 +577,9 @@ public:
     long Enemy_ShouldSlash();
 };
 
-// Enemy_ProcessFriendlyFireReaction__14RS2_Enemy_libsFv
-long RS2_Enemy_libs::Enemy_ProcessFriendlyFireReaction() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0;
-}
-
-// Enemy_ProcessDamageComboResult__14RS2_Enemy_libsFv
-long RS2_Enemy_libs::Enemy_ProcessDamageComboResult() {
-    SCR2CPP_Context ctx(m_scr);
-    return 0;
-}
-
-// Enemy_ProcessChainCount__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_ProcessChainCount() {
-    SCR2CPP_Context ctx(m_scr);
-    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
-        FLD(long, FLD(void*, this, 0x7c), 0x2e7c) += 1;
-        FLD(float, FLD(void*, this, 0x7c), 0x2e84) = 1.5f;
-    }
-}
-
-// Enemy_BehaviourImpact_Init__14RS2_Enemy_libsFP3SCR
-long RS2_Enemy_libs::Enemy_BehaviourImpact_Init(SCR* scr) {
-    return 0;
-}
-
-// Enemy_IgnoreTakeDamage__14RS2_Enemy_libsFv
-long RS2_Enemy_libs::Enemy_IgnoreTakeDamage() {
-    SCR2CPP_Context ctx(m_scr);
-    if (FLD(long, FLD(void*, this, 0x78), 0x0) == 0) {
-        return 1;
-    }
-    void* s = FLD(void*, this, 0x78);
-    if (FLD(long, s, 0x20) == 2 || FLD(long, s, 0x20) == 0x13 || FLD(long, s, 0x20) == 0x27 || FLD(long, s, 0x20) == 0x1a) {
-        return 1;
-    }
-    if (FLD(long, FLD(void*, this, 0x7c), 0x2e18) == 1) {
-        return 1;
-    }
-    if (FLD(long, FLD(void*, this, 0x7c), 0x2dac) != 0) {
-        if (FLD(long, s, 0x20) == 4 || FLD(long, s, 0x20) == 0x23) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// Enemy_GetImpactMixFactor__14RS2_Enemy_libsFv
-float RS2_Enemy_libs::Enemy_GetImpactMixFactor() {
-    SCR2CPP_Context ctx(m_scr);
-    float f;
-    if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 3) {
-        f = MTH_FloatRand_C(0.5f, 0.7f);
-    } else {
-        f = MTH_FloatRand_C(0.3f, 0.5f);
-    }
-    if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
-        f += 0.3f;
-    }
-
-    return f;
-}
-
-// Enemy_ProcessImpactMix__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_ProcessImpactMix() {
-    SCR2CPP_Context ctx(m_scr);
-    if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 3 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
-        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 3;
-    } else if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 4 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
-        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 4;
-
-    } else if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
-        RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70));
-        MTH_tt_Vector3 tmp;
-        OBJ_HorizonGet_C(MDF_OwnerGet_C(pc->PC_GetCamera()), &tmp);
-        float d = MTH_VecDotProduct_C(&tmp, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x7c) + 0xe4));
-        if (d > 0.0f) {
-            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
-        } else {
-            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
-        }
-    } else {
-        if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 0) {
-            long k = FLD(long, FLD(void*, this, 0x7c), 0x104);
-            if (k >= 5) {
-                if (k < 9) {
-                    if (k >= 7) {
-                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
-                    } else {
-                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
-                    }
-                }
-            } else {
-                if (k >= 3) {
-                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
-                } else if (k >= 1) {
-                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
-                }
-            }
-        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 1) {
-            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
-        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 2) {
-            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
-        } else {
-            FLD(long, FLD(void*, this, 0x78), 0x9fc) = MTH_IntRand_C(0, 2) + 1;
-        }
-    }
-    FLD(float, FLD(void*, this, 0x78), 0x9f0) = Enemy_GetImpactMixFactor();
-}
-
-// Enemy_Sfx_Reset__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_Sfx_Reset() {
-    SCR2CPP_Context ctx(m_scr);
-    {
-        SCR2CPP_Context ctx2(m_scr);
-    }
-    Enemy_Sfx_MovingAttackSmoke_SetActivity(3);
-}
-
-// Enemy_GetNbImpactDirInHistory__14RS2_Enemy_libsFll
-long RS2_Enemy_libs::Enemy_GetNbImpactDirInHistory(long dir, long n) {
-    SCR2CPP_Context ctx(m_scr);
-    long count = 0;
-    if (n >= 5) {
-        n = 5;
-    }
-    for (long i = 0; i < n; i++) {
-        if (((long*)((char*)FLD(void*, this, 0x78) + 0x4ac))[i] == dir) {
-            count++;
-        }
-    }
-    return count;
-}
-
-// Enemy_BehaviourImpact_StaticInit__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_BehaviourImpact_StaticInit() {
-    FLD(unsigned long, lbl_1_bss_1F0, 0x2c) = 0x10000136;
-    FLD(unsigned long, lbl_1_bss_1F0, 0x28) = 0xa930001a;
-    FLD(void*, lbl_1_bss_1F0, 0x24) = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
-    FLD(void*, lbl_1_bss_1F0, 0x20) = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
-    FLD(unsigned long, lbl_1_bss_1F0, 0x1c) = 0x1d302300;
-    FLD(void*, lbl_1_bss_1F0, 0x18) = LOA_pt_KeySearchRealAddress(0x07300823, 0);
-    FLD(unsigned long, lbl_1_bss_1F0, 0x14) = 0x073001d0;
-    FLD(unsigned long, lbl_1_bss_1F0, 0x10) = 0x100004cd;
-    FLD(void*, lbl_1_bss_1F0, 0xc) = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    FLD(void*, lbl_1_bss_1F0, 0x8) = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
-    FLD(unsigned long, lbl_1_bss_1F0, 0x4) = 0x07300e08;
-    FLD(unsigned long, lbl_1_bss_1F0, 0x0) = 0x0830136f;
-}
-
-// Enemy_ProcessHiddenMoveReaction__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_ProcessHiddenMoveReaction() {
-    SCR2CPP_Context ctx(m_scr);
-    void* mod;
-    long act = 0;
-    void* vars = FLD(void*, this, 0x7c);
-    switch (FLD(long, vars, 0xc4)) {
-    case 2:
-        act = 3;
-        break;
-    case 3:
-        act = 2;
-        break;
-    case 1:
-        act = 1;
-        break;
-    case 4:
-        act = 5;
-        break;
-    }
-    object o1;
-    o1.m_handle = m_obj;
-    object o2;
-    o2.m_handle = FLD(void*, vars, 0x98);
-    mod = OBJ_GetModifier(m_scr, o1, o2, lbl_1_bss_21C);
-    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0x10 && mod != 0) {
-        Enemy_PlaySound(0x23);
-    }
-    if (act != 0) {
-        if (Enemy_IsLastImpactCloseShootGun() != 0 || Enemy_IsAnimStanceJumping() != 0) {
-            act = 3;
-        }
-    }
-    Enemy_ProcessImpactEffect(act);
-    if (mod != 0) {
-        long hasHidden = FLD(long, FLD(void*, this, 0x78), 0x1f20) != 0;
-        long hid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController()))->PC_GetCurrentHiddenMoveID();
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        void* md = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_214, 0, 0));
-        ((RS2_StatManager_libs*)md)->StatManager_NotifyHiddenMove(me, hid, hasHidden);
-    }
-}
-
-// Enemy_ComputeAttackerQuadrant__14RS2_Enemy_libsF6object
-long RS2_Enemy_libs::Enemy_ComputeAttackerQuadrant(object o) {
-    SCR2CPP_Context ctx(m_scr);
-    if (o.m_handle == 0) {
-        return 0;
-    }
-    long q = 0;
-    vector selfPos;
-    vector otherPos;
-    OBJ_PosGet_C(m_obj, &selfPos);
-    OBJ_PosGet_C((OBJ*)o.m_handle, &otherPos);
-    vector rel = otherPos - selfPos;
-    vector loc;
-    MTH_VecGlobalToLocal_C(m_obj, &rel, &loc);
-    vector n;
-    n = loc;
-    n.z = 0.0f;
-    if (MTH_VecNullEpsilon_C(&n) == 0) {
-        vector nn;
-        MTH_VecNormalize_C(&n, &nn);
-        n = nn;
-    }
-    if (n.y > 0.707000017f) {
-        if (n.x > 0.0f) {
-            q = 1;
-        } else {
-            q = 8;
-        }
-    } else if (n.y < -0.707000017f) {
-        if (n.x > 0.0f) {
-            q = 4;
-        } else {
-            q = 5;
-        }
-    } else {
-        if (n.x > 0.707000017f) {
-            if (n.y > 0.0f) {
-                q = 2;
-            } else {
-                q = 3;
-            }
-        } else if (n.x < -0.707000017f) {
-            if (n.y > 0.0f) {
-                q = 7;
-            } else {
-                q = 6;
-            }
-        }
-    }
-    return q;
-}
-
-// Enemy_UpdateLiftFallDyn__14RS2_Enemy_libsF6vector
-void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
-    unsigned long* lbl = (unsigned long*)lbl_1_bss_1F0;
-    SCR2CPP_Context ctx(m_scr);
-    if (MTH_VecNullEpsilon_C(&v) == 0) {
-        *(vector*)((char*)FLD(void*, this, 0x78) + 0x1f44) = v;
-    }
-    if (DYN_HasGroundReport_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34)) != 0) {
-        MDF* rep = DYN_ReportGetI_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34), 0, 2, 0xce);
-        if (rep != 0) {
-            OBJ* mdf = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
-            if (mdf != 0) {
-                if (SCR_IsModel_C((SCR*)mdf, lbl[5]) == 0) {
-                    FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
-                }
-                if (SCR_IsModel_C((SCR*)mdf, lbl[0]) != 0) {
-                    if (((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_DestroyWithLift() == 0) {
-                        FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
-                    }
-                } else if (SCR_IsModel_C((SCR*)mdf, lbl[7]) != 0) {
-                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_Fake_Destroy();
-                }
-            } else {
-                FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
-            }
-        }
-    } else if (DYN_HasWallReport_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34)) != 0) {
-        MDF* rep = DYN_ReportGetI_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34), 0, 1, 0xce);
-        if (rep != 0) {
-            OBJ* mdf = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
-            if (mdf != 0) {
-                if (SCR_IsModel_C((SCR*)mdf, lbl[0]) != 0) {
-                    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_DestroyWithLift();
-                } else if (SCR_IsModel_C((SCR*)mdf, lbl[7]) != 0) {
-                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_Fake_Destroy();
-                }
-            }
-        }
-    }
-}
-
-// Enemy_UpdateLifeHud__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
-    SCR2CPP_Context ctx(m_scr);
-    object lt = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13ea4)))->TgtMgr_GetLockTarget();
-    if (FLD(long, FLD(void*, this, 0x7c), 0x2de0) != 0) {
-        if (lt.m_handle == (void*)SCR_ObjMe_C() || lt.m_handle == 0) {
-            goto update;
-        }
-        {
-            object a;
-            a.m_handle = m_obj;
-            if (OBJ_GetModifier(m_scr, a, lt, lbl_1_bss_200) != 0) {
-                goto skipupd;
-            }
-            object b;
-            b.m_handle = m_obj;
-            if (OBJ_GetModifier(m_scr, b, lt, lbl_1_bss_218) != 0) {
-                goto skipupd;
-            }
-        }
-update:
-        {
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_EnemyHitGiven();
-            if (FLD(long, FLD(void*, this, 0x78), 0x564) == 0) {
-                if (FLD(float, FLD(void*, this, 0x78), 0x8) < 0.25f * FLD(float, FLD(void*, this, 0x78), 0x4)) {
-                    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_EnemyAlertLife(1);
-                    FLD(long, FLD(void*, this, 0x78), 0x564) = 1;
-                }
-            }
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_UpdateEnemyLifeDisplay(FLD(float, FLD(void*, this, 0x78), 0x8) / FLD(float, FLD(void*, this, 0x78), 0x4), FLD(long, FLD(void*, this, 0x78), 0x1c));
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_UpdateEnemyArmorDisplay(FLD(long, FLD(void*, this, 0x78), 0x618), FLD(long, FLD(void*, this, 0x78), 0x614));
-        }
-skipupd:
-        ;
-    }
-}
-
-// Enemy_Sfx_Shadow_UpdatePosAndDir__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdatePosAndDir() {
-    SCR2CPP_Context ctx(m_scr);
-    if (FLD(void*, FLD(void*, this, 0x78), 0x854) != 0) {
-        OBJ* sh = (OBJ*)FLD(void*, FLD(void*, this, 0x78), 0xd8);
-        vector pos;
-        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x854), &pos);
-        FLD(float, FLD(void*, this, 0x78), 0x1e6c) = pos.y - FLD(float, FLD(void*, this, 0x78), 0x1e58);
-        pos.y = FLD(float, FLD(void*, this, 0x78), 0x1e58);
-        vector up(0.0f, 1.0f, 0.0f);
-        OBJ_BankingSet_C(sh, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x78) + 0x1e5c), (MTH_tt_Vector3*)&up);
-        OBJ_PosSet_C(sh, &pos);
-    }
-}
-
-// Enemy_Sfx_Shadow_UpdateMatOptimized__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdateMatOptimized() {
-    SCR2CPP_Context ctx(m_scr);
-    long h = FLD(long, FLD(void*, this, 0x78), 0xe0);
-    MATANIM_SetFloat2_C(h, 0, 6, 0.5f, 0.5f);
-    MATANIM_SetFloat2_C(h, 0, 9, 0.5f, 0.5f);
-}
 
 // Enemy_ProcessImpactEffect__14RS2_Enemy_libsFl
+// NONMATCHING: 96.9% tail branch layout of the state switch differs
 void RS2_Enemy_libs::Enemy_ProcessImpactEffect(long eff) {
     SCR2CPP_Context ctx(m_scr);
     if (eff == 0 || FLD(long, FLD(void*, this, 0x78), 0x628) != -1) {
@@ -974,7 +646,563 @@ void RS2_Enemy_libs::Enemy_ProcessImpactEffect(long eff) {
     }
 }
 
+// Enemy_ProcessImpactReaction__14RS2_Enemy_libsFv
+// NONMATCHING: 77.0% register allocation of the modifier/vars temporaries and object arg order differ
+void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
+    SCR2CPP_Context ctx(m_scr);
+    long act = 0;
+    if (FLD(long, FLD(void*, this, 0x78), 0x20) != 8) {
+        FLD(float, FLD(void*, this, 0x78), 0x1ea0) = 0.0f;
+        FLD(float, FLD(void*, this, 0x78), 0x1ea4) = 0.0f;
+    }
+    object o1;
+    o1.m_handle = m_obj;
+    object o2;
+    o2.m_handle = FLD(void*, FLD(void*, this, 0x7c), 0x98);
+    void* mod = OBJ_GetModifier(m_scr, o1, o2, lbl_1_bss_21C);
+    switch (FLD(long, FLD(void*, this, 0x7c), 0xa0)) {
+    case 0:
+    case 3:
+    case 5:
+    case 7:
+    case 8:
+    case 9:
+    case 12:
+    case 14:
+    case 15:
+        break;
+    case 1:
+    case 16: {
+        long b0 = FLD(long, FLD(void*, this, 0x7c), 0xb0);
+        if ((unsigned long)(b0 - 1) <= 1) {
+            if (FLD(float, FLD(void*, this, 0x78), 0x1ea4) <= 10.0f) {
+                FLD(float, FLD(void*, this, 0x78), 0x1ea4) = 10.0f;
+                if (FLD(float, FLD(void*, this, 0x78), 0x1ea0) < FLD(float, FLD(void*, this, 0x78), 0x1e98)) {
+                    FLD(float, FLD(void*, this, 0x78), 0x1ea0) = FLD(float, FLD(void*, this, 0x78), 0x1ea0) + FLD(float, FLD(void*, this, 0x78), 0x1ea4);
+                }
+            }
+        } else if (b0 == 4) {
+            if (FLD(float, FLD(void*, this, 0x78), 0x1ea4) <= 30.0f) {
+                FLD(float, FLD(void*, this, 0x78), 0x1ea4) = 30.0f;
+                FLD(float, FLD(void*, this, 0x78), 0x1ea0) = FLD(float, FLD(void*, this, 0x78), 0x1ea0) + FLD(float, FLD(void*, this, 0x78), 0x1ea4);
+            }
+            if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0x10 && mod != 0) {
+                Enemy_PlaySound(0x23);
+            }
+        }
+        if (Enemy_IsAnimStanceJumping() != 0 || Enemy_IsLifted() != 0) {
+            if (FLD(long, FLD(void*, this, 0x78), 0x618) > 0) {
+                FLD(long, FLD(void*, this, 0x7c), 0xa0) = 1;
+                FLD(long, FLD(void*, this, 0x7c), 0xac) = 4;
+            } else if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
+                act = 3;
+            } else {
+                FLD(long, FLD(void*, this, 0x7c), 0xa0) = 1;
+                FLD(long, FLD(void*, this, 0x7c), 0xac) = 4;
+            }
+            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+        }
+        break;
+    }
+    case 2:
+    case 13:
+        if (Enemy_IsAnimStanceJumping() != 0 || Enemy_IsLastImpactCloseShootGun() != 0 || Enemy_IsLifted() != 0) {
+            if (FLD(long, FLD(void*, this, 0x78), 0x618) > 0) {
+                FLD(long, FLD(void*, this, 0x7c), 0xa0) = 1;
+                FLD(long, FLD(void*, this, 0x7c), 0xac) = 4;
+            } else {
+                act = 3;
+            }
+            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+            break;
+        }
+        if (FLD(long, FLD(void*, this, 0x78), 0x29c) == 4 && FLD(long, FLD(void*, this, 0x78), 0x618) == 0) {
+            act = 2;
+            break;
+        }
+        if (FLD(long, FLD(void*, this, 0x78), 0x29c) == 1 && FLD(long, FLD(void*, this, 0x78), 0x618) == 0) {
+            act = 1;
+            break;
+        }
+        if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0xd) {
+            act = 1;
+        }
+        break;
+    case 4:
+        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) == 5) {
+            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+            act = 3;
+        } else {
+            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+        }
+        break;
+    case 6:
+        if (FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
+            return;
+        }
+        break;
+    case 10:
+        if (FLD(long, FLD(void*, this, 0x7c), 0x2d6c) != 0) {
+            Enemy_GotoState_ImpactShockWave();
+            return;
+        }
+        break;
+    case 11:
+        if (FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa || FLD(long, FLD(void*, this, 0x78), 0x20) == 0xd) {
+            return;
+        }
+        if (FLD(long, FLD(void*, this, 0x7c), 0x2df0) == 0) {
+            if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
+                act = 3;
+            } else {
+                act = 2;
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    if (FLD(float, FLD(void*, this, 0x78), 0x1ea0) >= FLD(float, FLD(void*, this, 0x78), 0x1e9c)) {
+        FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+        act = 3;
+        object me;
+        me.m_handle = SCR_ObjMe_C();
+        ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_214, 0, 0)))->StatManager_NotifyBasicInput(me, 0, 1);
+    } else if (FLD(float, FLD(void*, this, 0x78), 0x1ea0) >= FLD(float, FLD(void*, this, 0x78), 0x1e98)) {
+        FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+    }
+    Enemy_ProcessImpactEffect(act);
+}
+
+// Enemy_ProcessHiddenMoveReaction__14RS2_Enemy_libsFv
+// NONMATCHING: 96.7% vars pointer kept in r4 instead of r3
+void RS2_Enemy_libs::Enemy_ProcessHiddenMoveReaction() {
+    SCR2CPP_Context ctx(m_scr);
+    void* mod;
+    long act = 0;
+    void* vars = FLD(void*, this, 0x7c);
+    switch (FLD(long, vars, 0xc4)) {
+    case 2:
+        act = 3;
+        break;
+    case 3:
+        act = 2;
+        break;
+    case 1:
+        act = 1;
+        break;
+    case 4:
+        act = 5;
+        break;
+    }
+    object o1;
+    o1.m_handle = m_obj;
+    object o2;
+    o2.m_handle = FLD(void*, vars, 0x98);
+    mod = OBJ_GetModifier(m_scr, o1, o2, lbl_1_bss_21C);
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0x10 && mod != 0) {
+        Enemy_PlaySound(0x23);
+    }
+    if (act != 0) {
+        if (Enemy_IsLastImpactCloseShootGun() != 0 || Enemy_IsAnimStanceJumping() != 0) {
+            act = 3;
+        }
+    }
+    Enemy_ProcessImpactEffect(act);
+    if (mod != 0) {
+        long hasHidden = FLD(long, FLD(void*, this, 0x78), 0x1f20) != 0;
+        long hid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController()))->PC_GetCurrentHiddenMoveID();
+        object me;
+        me.m_handle = SCR_ObjMe_C();
+        void* md = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_214, 0, 0));
+        ((RS2_StatManager_libs*)md)->StatManager_NotifyHiddenMove(me, hid, hasHidden);
+    }
+}
+
+// Enemy_GetImpactMixFactor__14RS2_Enemy_libsFv
+float RS2_Enemy_libs::Enemy_GetImpactMixFactor() {
+    SCR2CPP_Context ctx(m_scr);
+    float f;
+    if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 3) {
+        f = MTH_FloatRand_C(0.5f, 0.7f);
+    } else {
+        f = MTH_FloatRand_C(0.3f, 0.5f);
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
+        f += 0.3f;
+    }
+
+    return f;
+}
+
+// Enemy_ProcessImpactMix__14RS2_Enemy_libsFv
+// NONMATCHING: 70.0% compiler CSEs this+0x78 address; original reloads per use
+void RS2_Enemy_libs::Enemy_ProcessImpactMix() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 3 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
+        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 3;
+    } else if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 4 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
+        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 4;
+
+    } else if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
+        RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70));
+        MTH_tt_Vector3 tmp;
+        OBJ_HorizonGet_C(MDF_OwnerGet_C(pc->PC_GetCamera()), &tmp);
+        float d = MTH_VecDotProduct_C(&tmp, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x7c) + 0xe4));
+        if (d > 0.0f) {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+        } else {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+        }
+    } else {
+        if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 0) {
+            long k = FLD(long, FLD(void*, this, 0x7c), 0x104);
+            if (k >= 5) {
+                if (k < 9) {
+                    if (k >= 7) {
+                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+                    } else {
+                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+                    }
+                }
+            } else {
+                if (k >= 3) {
+                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+                } else if (k >= 1) {
+                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+                }
+            }
+        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 1) {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 2) {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+        } else {
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = MTH_IntRand_C(0, 2) + 1;
+        }
+    }
+    FLD(float, FLD(void*, this, 0x78), 0x9f0) = Enemy_GetImpactMixFactor();
+}
+
+// Enemy_IgnoreTakeDamage__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_IgnoreTakeDamage() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x78), 0x0) == 0) {
+        return 1;
+    }
+    void* s = FLD(void*, this, 0x78);
+    if (FLD(long, s, 0x20) == 2 || FLD(long, s, 0x20) == 0x13 || FLD(long, s, 0x20) == 0x27 || FLD(long, s, 0x20) == 0x1a) {
+        return 1;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2e18) == 1) {
+        return 1;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2dac) != 0) {
+        if (FLD(long, s, 0x20) == 4 || FLD(long, s, 0x20) == 0x23) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Enemy_ComputeAttackerQuadrant__14RS2_Enemy_libsF6object
+// NONMATCHING: 99.2% stack offsets of vector locals differ
+long RS2_Enemy_libs::Enemy_ComputeAttackerQuadrant(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    if (o.m_handle == 0) {
+        return 0;
+    }
+    long q = 0;
+    vector selfPos;
+    vector otherPos;
+    OBJ_PosGet_C(m_obj, &selfPos);
+    OBJ_PosGet_C((OBJ*)o.m_handle, &otherPos);
+    vector rel = otherPos - selfPos;
+    vector loc;
+    MTH_VecGlobalToLocal_C(m_obj, &rel, &loc);
+    vector n;
+    n = loc;
+    n.z = 0.0f;
+    if (MTH_VecNullEpsilon_C(&n) == 0) {
+        vector nn;
+        MTH_VecNormalize_C(&n, &nn);
+        n = nn;
+    }
+    if (n.y > 0.707000017f) {
+        if (n.x > 0.0f) {
+            q = 1;
+        } else {
+            q = 8;
+        }
+    } else if (n.y < -0.707000017f) {
+        if (n.x > 0.0f) {
+            q = 4;
+        } else {
+            q = 5;
+        }
+    } else {
+        if (n.x > 0.707000017f) {
+            if (n.y > 0.0f) {
+                q = 2;
+            } else {
+                q = 3;
+            }
+        } else if (n.x < -0.707000017f) {
+            if (n.y > 0.0f) {
+                q = 7;
+            } else {
+                q = 6;
+            }
+        }
+    }
+    return q;
+}
+
+// Enemy_ProcessImpactLocation__14RS2_Enemy_libsFv
+// NONMATCHING: 99.7% stack offsets of vector locals differ
+void RS2_Enemy_libs::Enemy_ProcessImpactLocation() {
+    SCR2CPP_Context ctx(m_scr);
+    MTH_tt_Matrix44 dst;
+    vector a;
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1 || FLD(long, FLD(void*, this, 0x7c), 0xa0) == 5) {
+        switch (FLD(long, FLD(void*, this, 0x78), 0x1d20)) {
+        case 0:
+            if (FLD(long, FLD(void*, this, 0x7c), 0xac) == 8) {
+                FLD(long, FLD(void*, this, 0x78), 0x1d20) = 1;
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a8);
+            } else {
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a4);
+            }
+            break;
+        case 1:
+            switch (FLD(long, FLD(void*, this, 0x7c), 0xac)) {
+            case 4:
+                FLD(long, FLD(void*, this, 0x78), 0x1d20) = 0;
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a4);
+                break;
+            case 8:
+                FLD(long, FLD(void*, this, 0x78), 0x1d20) = 2;
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a8);
+                break;
+            default:
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a8);
+                break;
+            }
+            break;
+        case 2:
+            if (FLD(long, FLD(void*, this, 0x7c), 0xac) == 4) {
+                FLD(long, FLD(void*, this, 0x78), 0x1d20) = 1;
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a8);
+            } else {
+                FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2ac);
+            }
+            break;
+        }
+        FLD(long, FLD(void*, this, 0x78), 0x1d20) = 1;
+        FLD(long, FLD(void*, this, 0x78), 0x298) = FLD(long, FLD(void*, this, 0x78), 0x2a8);
+    }
+    FLD(long, FLD(void*, this, 0x78), 0x1cec) = FLD(long, FLD(void*, this, 0x78), 0x298);
+    if (FLD(void*, FLD(void*, this, 0x78), 0x298) != 0) {
+        FLD(long, FLD(void*, this, 0x78), 0x29c) = OBJ_CustomBitsGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x298));
+        vector pos44;
+        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x298), &pos44);
+        a = pos44;
+        if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2 || FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0xd) {
+            vector d = *(vector*)((char*)FLD(void*, this, 0x7c) + 0xd8) - a;
+            vector loc;
+            MTH_VecGlobalToLocal_C(m_obj, &d, &loc);
+            vector t;
+            t = loc;
+            t.z = 0.0f;
+            vector nn;
+            MTH_VecNormalize_C(&t, &nn);
+            t = nn;
+            if (t.y > 0.707000017f) {
+                if (t.x > 0.0f) {
+                    FLD(long, FLD(void*, this, 0x7c), 0x104) = 1;
+                } else {
+                    FLD(long, FLD(void*, this, 0x7c), 0x104) = 8;
+                }
+            } else if (t.y < -0.707000017f) {
+                if (t.x > 0.0f) {
+                    FLD(long, FLD(void*, this, 0x7c), 0x104) = 4;
+                } else {
+                    FLD(long, FLD(void*, this, 0x7c), 0x104) = 5;
+                }
+            } else {
+                if (t.x > 0.707000017f) {
+                    if (t.y > 0.0f) {
+                        FLD(long, FLD(void*, this, 0x7c), 0x104) = 2;
+                    } else {
+                        FLD(long, FLD(void*, this, 0x7c), 0x104) = 3;
+                    }
+                } else if (t.x < -0.707000017f) {
+                    if (t.y > 0.0f) {
+                        FLD(long, FLD(void*, this, 0x7c), 0x104) = 7;
+                    } else {
+                        FLD(long, FLD(void*, this, 0x7c), 0x104) = 6;
+                    }
+                }
+            }
+        }
+    } else {
+        FLD(long, FLD(void*, this, 0x78), 0x29c) = 2;
+        vector p14;
+        OBJ_PosGet_C(m_obj, &p14);
+        a = p14;
+        MTH_tt_Matrix44 mat;
+        OBJ_RotationGetM44_C(m_obj, &mat);
+        dst = mat;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa4) == 6) {
+        FLD(long, FLD(void*, this, 0x78), 0x29c) = 2;
+        vector p8;
+        OBJ_PosGet_C(m_obj, &p8);
+        a = p8;
+        MTH_tt_Matrix44 mat2;
+        OBJ_RotationGetM44_C(m_obj, &mat2);
+        dst = mat2;
+    }
+}
+
+// Enemy_ProcessFriendlyFireReaction__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_ProcessFriendlyFireReaction() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_UpdateLiftFallDyn__14RS2_Enemy_libsF6vector
+void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
+    unsigned long* lbl = (unsigned long*)lbl_1_bss_1F0;
+    SCR2CPP_Context ctx(m_scr);
+    if (MTH_VecNullEpsilon_C(&v) == 0) {
+        *(vector*)((char*)FLD(void*, this, 0x78) + 0x1f44) = v;
+    }
+    if (DYN_HasGroundReport_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34)) != 0) {
+        MDF* rep = DYN_ReportGetI_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34), 0, 2, 0xce);
+        if (rep != 0) {
+            OBJ* mdf = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
+            if (mdf != 0) {
+                if (SCR_IsModel_C((SCR*)mdf, lbl[5]) == 0) {
+                    FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
+                }
+                if (SCR_IsModel_C((SCR*)mdf, lbl[0]) != 0) {
+                    if (((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_DestroyWithLift() == 0) {
+                        FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
+                    }
+                } else if (SCR_IsModel_C((SCR*)mdf, lbl[7]) != 0) {
+                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_Fake_Destroy();
+                }
+            } else {
+                FLD(long, FLD(void*, this, 0x78), 0x1a3c) = 1;
+            }
+        }
+    } else if (DYN_HasWallReport_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34)) != 0) {
+        MDF* rep = DYN_ReportGetI_C((DYN*)FLD(void*, FLD(void*, this, 0x7c), 0x2d34), 0, 1, 0xce);
+        if (rep != 0) {
+            OBJ* mdf = OBJ_MDFGet_C(MDF_OwnerGet_C(rep), 0, 0);
+            if (mdf != 0) {
+                if (SCR_IsModel_C((SCR*)mdf, lbl[0]) != 0) {
+                    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_DestroyWithLift();
+                } else if (SCR_IsModel_C((SCR*)mdf, lbl[7]) != 0) {
+                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Breakable_Fake_Destroy();
+                }
+            }
+        }
+    }
+}
+
+// Enemy_UpdateLifeHud__14RS2_Enemy_libsFv
+// NONMATCHING: 94.8% control flow around the lock-target checks
+void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
+    SCR2CPP_Context ctx(m_scr);
+    object lt = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13ea4)))->TgtMgr_GetLockTarget();
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2de0) != 0) {
+        if (lt.m_handle == (void*)SCR_ObjMe_C() || lt.m_handle == 0) {
+            goto update;
+        }
+        {
+            object a;
+            a.m_handle = m_obj;
+            if (OBJ_GetModifier(m_scr, a, lt, lbl_1_bss_200) != 0) {
+                goto skipupd;
+            }
+            object b;
+            b.m_handle = m_obj;
+            if (OBJ_GetModifier(m_scr, b, lt, lbl_1_bss_218) != 0) {
+                goto skipupd;
+            }
+        }
+update:
+        {
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_EnemyHitGiven();
+            if (FLD(long, FLD(void*, this, 0x78), 0x564) == 0) {
+                if (FLD(float, FLD(void*, this, 0x78), 0x8) < 0.25f * FLD(float, FLD(void*, this, 0x78), 0x4)) {
+                    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_EnemyAlertLife(1);
+                    FLD(long, FLD(void*, this, 0x78), 0x564) = 1;
+                }
+            }
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_UpdateEnemyLifeDisplay(FLD(float, FLD(void*, this, 0x78), 0x8) / FLD(float, FLD(void*, this, 0x78), 0x4), FLD(long, FLD(void*, this, 0x78), 0x1c));
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_UpdateEnemyArmorDisplay(FLD(long, FLD(void*, this, 0x78), 0x618), FLD(long, FLD(void*, this, 0x78), 0x614));
+        }
+skipupd:
+        ;
+    }
+}
+
+// Enemy_ProcessChainCount__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ProcessChainCount() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
+        FLD(long, FLD(void*, this, 0x7c), 0x2e7c) += 1;
+        FLD(float, FLD(void*, this, 0x7c), 0x2e84) = 1.5f;
+    }
+}
+
+// Enemy_GetNbImpactDirInHistory__14RS2_Enemy_libsFll
+long RS2_Enemy_libs::Enemy_GetNbImpactDirInHistory(long dir, long n) {
+    SCR2CPP_Context ctx(m_scr);
+    long count = 0;
+    if (n >= 5) {
+        n = 5;
+    }
+    for (long i = 0; i < n; i++) {
+        if (((long*)((char*)FLD(void*, this, 0x78) + 0x4ac))[i] == dir) {
+            count++;
+        }
+    }
+    return count;
+}
+
+// Enemy_ProcessDamageComboResult__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_ProcessDamageComboResult() {
+    SCR2CPP_Context ctx(m_scr);
+    return 0;
+}
+
+// Enemy_BehaviourImpact_StaticInit__14RS2_Enemy_libsFv
+// NONMATCHING: 97.8% register allocation of the table base pointer
+void RS2_Enemy_libs::Enemy_BehaviourImpact_StaticInit() {
+    FLD(unsigned long, lbl_1_bss_1F0, 0x2c) = 0x10000136;
+    FLD(unsigned long, lbl_1_bss_1F0, 0x28) = 0xa930001a;
+    FLD(void*, lbl_1_bss_1F0, 0x24) = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    FLD(void*, lbl_1_bss_1F0, 0x20) = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
+    FLD(unsigned long, lbl_1_bss_1F0, 0x1c) = 0x1d302300;
+    FLD(void*, lbl_1_bss_1F0, 0x18) = LOA_pt_KeySearchRealAddress(0x07300823, 0);
+    FLD(unsigned long, lbl_1_bss_1F0, 0x14) = 0x073001d0;
+    FLD(unsigned long, lbl_1_bss_1F0, 0x10) = 0x100004cd;
+    FLD(void*, lbl_1_bss_1F0, 0xc) = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    FLD(void*, lbl_1_bss_1F0, 0x8) = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    FLD(unsigned long, lbl_1_bss_1F0, 0x4) = 0x07300e08;
+    FLD(unsigned long, lbl_1_bss_1F0, 0x0) = 0x0830136f;
+}
+
+// Enemy_BehaviourImpact_Init__14RS2_Enemy_libsFP3SCR
+long RS2_Enemy_libs::Enemy_BehaviourImpact_Init(SCR* scr) {
+    return 0;
+}
+
 // Enemy_Sfx_Initialize__14RS2_Enemy_libsFv
+// NONMATCHING: 77.6% register allocation and uninitialised stack temporaries
 void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* o = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
@@ -1017,4 +1245,120 @@ void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
         comp.w[10] = z;
         ((RS2_Pawn_libs*)this)->Pawn_Component_Add(comp);
     }
+}
+
+// Enemy_Sfx_Reset__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_Reset() {
+    SCR2CPP_Context ctx(m_scr);
+    {
+        SCR2CPP_Context ctx2(m_scr);
+    }
+    Enemy_Sfx_MovingAttackSmoke_SetActivity(3);
+}
+
+// Enemy_Sfx_Shadow_UpdatePosAndDir__14RS2_Enemy_libsFv
+// NONMATCHING: 99.5% stack offset of the position vector
+void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdatePosAndDir() {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(void*, FLD(void*, this, 0x78), 0x854) != 0) {
+        OBJ* sh = (OBJ*)FLD(void*, FLD(void*, this, 0x78), 0xd8);
+        vector pos;
+        OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x854), &pos);
+        FLD(float, FLD(void*, this, 0x78), 0x1e6c) = pos.y - FLD(float, FLD(void*, this, 0x78), 0x1e58);
+        pos.y = FLD(float, FLD(void*, this, 0x78), 0x1e58);
+        vector up(0.0f, 1.0f, 0.0f);
+        OBJ_BankingSet_C(sh, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x78) + 0x1e5c), (MTH_tt_Vector3*)&up);
+        OBJ_PosSet_C(sh, &pos);
+    }
+}
+
+// Enemy_Sfx_Shadow_UpdateMatOptimized__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdateMatOptimized() {
+    SCR2CPP_Context ctx(m_scr);
+    long h = FLD(long, FLD(void*, this, 0x78), 0xe0);
+    MATANIM_SetFloat2_C(h, 0, 6, 0.5f, 0.5f);
+    MATANIM_SetFloat2_C(h, 0, 9, 0.5f, 0.5f);
+}
+
+// Enemy_Sfx_Shadow_UpdateMatFromHelper__14RS2_Enemy_libsFl
+// NONMATCHING: 71.2% float expression contraction and register allocation
+void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdateMatFromHelper(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    long i31 = -1;
+    float f29 = 0.0f;
+    float f28 = 1.0f;
+    float f31 = 0.5f;
+    float f26 = f29;
+    float f27 = f28;
+    float f30 = f31;
+    void* s = FLD(void*, this, 0x78);
+    if (FLD(long, s, 0x854) != 0) {
+        long r27 = FLD(long, s, 0x848 + 4 * idx);
+        if (r27 != 0) {
+            vector p;
+            OBJ_PosGet_C((OBJ*)r27, &p);
+            vector bc;
+            bc = p;
+            if (idx == 5 || idx == 6) {
+                i31 = (idx == 6) ? 2 : 1;
+                vector v8c;
+                OBJ_PosGet_C((OBJ*)r27, &v8c);
+                vector v98 = bc - v8c;
+                vector c8 = v98;
+                vector v80;
+                OBJ_SightGet_C((OBJ*)r27, &v80);
+                vector b0 = v80;
+                b0.z = f29;
+                if (MTH_VecNullEpsilon_C(&b0) == 0) {
+                    f26 = MTH_VecNorm_C(&b0);
+                    vector t68(f29, f29, f28);
+                    vector t74(f29, f28, f29);
+                    f29 = MTH_VecAngle_C(&t74, &b0, &t68);
+                    vector t50(0.0f, 0.0f, 1.0f);
+                    vector r5c;
+                    MTH_VecRotate_C(&c8, f29, &t50, &r5c);
+                    c8 = r5c;
+                    f29 = (180.0f * f29) / 3.14159274f;
+                }
+                f28 = 1.0f;
+                f27 = f28 - 0.5f * f26;
+                f31 = c8.x * f28 + f31;
+                f30 = f30 + (c8.y * f27 - 0.0500000007f * f26);
+            } else if (idx == 3) {
+                i31 = 0;
+                vector v38;
+                OBJ_PosGet_C((OBJ*)FLD(void*, s, 0x850), &v38);
+                vector v44 = v38 - bc;
+                vector b0 = v44;
+                if (MTH_VecNullEpsilon_C(&b0) == 0) {
+                    vector v2c;
+                    MTH_VecNormalize_C(&b0, &v2c);
+                    b0 = v2c;
+                    b0.z = f29;
+                }
+                float nrm = MTH_VecNorm_C(&b0);
+                f27 = 0.800000012f - 0.550000012f * nrm;
+                if (f27 > 0.600000024f) {
+                    vector v20;
+                    OBJ_SightGet_C((OBJ*)r27, &v20);
+                    b0 = v20;
+                    b0.z = f29;
+                }
+                if (MTH_VecNullEpsilon_C(&b0) == 0) {
+                    vector t8(0.0f, 0.0f, 1.0f);
+                    vector t14(0.0f, 1.0f, 0.0f);
+                    f29 = MTH_VecAngle_C(&t14, &b0, &t8);
+                    f29 = (180.0f * f29) / 3.14159274f;
+                }
+            }
+        }
+    }
+    if (i31 == -1) {
+        return;
+    }
+    long h = FLD(long, FLD(void*, this, 0x78), 0xe0);
+    MATANIM_SUBTEX_SetFloat_C(h, 0, i31, 0x19, -f29);
+    MATANIM_SUBTEX_SetFloat2_C(h, 0, i31, 6, f28, f27);
+    MATANIM_SUBTEX_SetFloat2_C(h, 0, i31, 9, f31, f30);
+    MATANIM_SUBTEX_Reinit_C(h, 0, i31, -1);
 }

@@ -531,7 +531,6 @@ long MTH_FloatNullEpsilon_C(float);
 struct DYN;
 struct MDF;
 struct ACT;
-struct RS2_Breakable_libs_dummy;
 extern unsigned long lbl_1_bss_114;
 extern unsigned long lbl_1_bss_150;
 long DYN_HasWallReport_C(DYN*);
@@ -654,6 +653,9 @@ long GRID_CapaGet_C(MTH_tt_Vector3*);
 void MTH_VecLocalToGlobal_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 void ACT_MBRotGet_C(ACT*, MTH_tt_Vector3*);
 void OBJ_OldPosGet_C(OBJ*, MTH_tt_Vector3*);
+long ACT_CurGet_C(ACT*);
+long ACT_CurFinished_C(ACT*);
+void OBJ_SightSet_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 
 long RS2_Enemy_libs::Enemy_AnimMixType_IsAvailable(long idx) {
     SCR2CPP_Context ctx(m_scr);
@@ -676,6 +678,7 @@ void RS2_Enemy_libs::Enemy_AnimMixType_Off(long idx) {
     VW(0x9ec)--;
 }
 
+// NONMATCHING: 99.8% operand order of the (vars + offset) address adds differs in one spot
 long RS2_Enemy_libs::Enemy_AnimMixType_Add(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (!Enemy_AnimMixType_IsAvailable(idx)) {
@@ -719,6 +722,7 @@ long RS2_Enemy_libs::Enemy_AnimMixType_Add(long idx) {
     return 0;
 }
 
+// NONMATCHING: 94.9% the two zero stores take registers in a different order; loop stays the same
 void RS2_Enemy_libs::Enemy_UpdateAnimMixType() {
     SCR2CPP_Context ctx(m_scr);
     if (VW(0x9ec) == 0) {
@@ -808,6 +812,188 @@ void RS2_Enemy_libs::Enemy_ProcessPlayerBehaviour() {
 long RS2_Enemy_libs::Enemy_IsTutoSpoilerAllowed() {
     SCR2CPP_Context ctx(m_scr);
     return 1;
+}
+
+// NONMATCHING: 97.7% stack slots of block-local vectors and cached initVars differ from original
+#define IVEC(idx) ((vector*)((char*)m_initVars + 0xA2D0 + (idx) * 0x1c))
+#define IFL(idx) ((float*)((char*)m_initVars + 0xA2E8 + (idx) * 0x1c))
+void RS2_Enemy_libs::Enemy_ProcessTick() {
+    SCR2CPP_Context ctx(m_scr);
+    float now = TIME_Get_C();
+    TIME_GetDT_C();
+    if (VW(0x20) != 2) {
+        Enemy_Scale(IF(0x2d40));
+    }
+    if (VW(0x18) != 0 && ACT_CurGet_C((ACT*)VW(0x18)) >= 0) {
+        IV(0x2e08) = ACT_CurFinished_C((ACT*)VW(0x18));
+    } else {
+        IV(0x2e08) = 1;
+        return;
+    }
+    if (VW(0x0) != 0) {
+        Enemy_ActiveGridTag_OldPos(0);
+        Enemy_ActiveGridTag_CurrentPos(1);
+        VW(0x16fc) = VW(0x16f8);
+        vector vold;
+        OBJ_OldPosGet_C(m_obj, &vold);
+        *(vector*)((char*)m_vars + 0x16e4) = vold;
+    }
+    if (IF(0x2e84) <= 0.0f) {
+        IV(0x2e7c) = 0;
+    } else {
+        float dt = TIME_GetDT_C();
+        IF(0x2e84) = IF(0x2e84) - dt;
+    }
+    if (IV(0x2e54) > 0 && VW(0x20) != 0xe && (now - IF(0x2edc)) > IF(0x2e58)) {
+        IV(0x2e54) = 0;
+    }
+    if (IV(0x2e68) > 0 && VW(0x20) != 0xe && (now - IF(0x2edc)) > IF(0x2e6c)) {
+        IV(0x2e68) = 0;
+    }
+    if (IF(0x2e8c) <= 0.0f) {
+        IV(0x2e90) = 0;
+    } else {
+        float dt = TIME_GetDT_C();
+        IF(0x2e8c) = IF(0x2e8c) - dt;
+    }
+    Enemy_ApplyMoverTranslation();
+    Enemy_UpdateLeanDirX();
+    Enemy_UpdateNavigationSpeed();
+    Enemy_SightUpdate();
+    Enemy_CheckCyclingCollision();
+    if (VW(0x18) != 0) {
+        Enemy_UpdateAnimMixType();
+        if (!Enemy_IsActionGridMove()) {
+            vector ga0;
+            vector r94;
+            vector a88(0.0f, 0.0f, 1.0f);
+            ACT_MBRotGet_C((ACT*)VW(0x18), &r94);
+            MTH_VecLocalToGlobal_C(m_obj, &r94, &ga0);
+            OBJ_SightSet_C(m_obj, &ga0, &a88);
+        }
+    }
+    Enemy_ProcessAnimSignal();
+    Enemy_Sfx_Update();
+    if (VW(0x20) == 2 || VW(0x20) == 0x27 || VW(0x20) == 0x13) {
+        return;
+    }
+    Enemy_ProcessBump();
+    Enemy_ProcessPlayerBehaviour();
+    Enemy_TakeShootPoints();
+    Enemy_TakeCoverPoints();
+    Enemy_SetMainInfo();
+    OBJ* ma = SCR_MainActorGet_C(0);
+    if (ma != 0) {
+        void* mdf = OBJ_MDFGet_C(ma, 0, 0);
+        if (mdf != 0) {
+            long ctrl = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetController();
+            if (ctrl != 0) {
+                object tgt = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_GetPointedTarget();
+                long t29 = (long)tgt.m_handle;
+                if ((unsigned long)t29 == (unsigned long)SCR_ObjMe_C()) {
+                    if (MTH_FloatNullEpsilon_C(VF(0x1724))) {
+                        VF(0x1728) = TIME_Get_C();
+                    }
+                    float dtA = TIME_GetDT_C();
+                    VF(0x1724) = VF(0x1724) + dtA;
+                    object hobj = Pawn_GetHeadImpactAreaObject();
+                    long t2 = (long)hobj.m_handle;
+                    object tgt2 = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_GetPointedObject();
+                    if ((unsigned long)tgt2.m_handle == (unsigned long)t2) {
+                        float dtB = TIME_GetDT_C();
+                        VF(0x172c) = VF(0x172c) + dtB;
+                    }
+                } else {
+                    VF(0x1724) = 0.0f;
+                    VF(0x172c) = 0.0f;
+                }
+                vector p7c;
+                OBJ_PosGet_C(ma, &p7c);
+                *IVEC(IV(0xAFF0)) = p7c;
+                if (MTH_FloatNullEpsilon_C(TIME_GetDT_C())) {
+                    vector z(0.0f, 0.0f, 0.0f);
+                    *IVEC(IV(0xAFF0)) = z;
+                } else {
+                    float dt2 = TIME_GetDT_C();
+                    vector p40;
+                    OBJ_OldPosGet_C(ma, &p40);
+                    vector p4c;
+                    OBJ_PosGet_C(ma, &p4c);
+                    vector d = p4c - p40;
+                    vector q(d.x / dt2, d.y / dt2, d.z / dt2);
+                    *IVEC(IV(0xAFF0)) = q;
+                }
+                float dtD = TIME_GetDT_C();
+                *IFL(IV(0xAFF0)) = dtD;
+                IV(0xAFF0) += 1;
+                IV(0xAFF4) += 1;
+                if (IV(0xAFF0) > 0x77) {
+                    IV(0xAFF0) = 0;
+                }
+                if (IV(0xAFF4) > 0x78) {
+                    IV(0xAFF4) = 0x78;
+                }
+            }
+        }
+    }
+    if (VW(0x45c) != 0) {
+        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_GetAction() == 0x13) {
+            VW(0x460) = 1;
+        }
+    } else {
+        VW(0x460) = 0;
+    }
+    Enemy_OS_UpdateOpeningSystem();
+    Enemy_UpdateBurstState();
+    if (Enemy_ShouldKick() && !Enemy_IsActionSlash()) {
+        long me = SCR_ObjMe_C();
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(*(object*)&me)) {
+            Enemy_StopCurrentAction();
+        }
+    } else {
+        if (Enemy_ShouldDodgeCrosshair()) {
+            if (Enemy_ComputeDodgeLocation()) {
+                Enemy_GotoState_Dodge();
+            }
+        } else {
+            if (Enemy_ShouldDodgeBullet()) {
+                Enemy_GotoState_DodgeBullet();
+            }
+        }
+    }
+    if (Enemy_IsLifted() == 1) {
+        long me2 = SCR_ObjMe_C();
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SetLastEnemyImpacted(*(object*)&me2);
+    }
+    Enemy_SuggestPlayerToParryUpdate();
+    vector p0b8;
+    OBJ_PosGet_C(m_obj, &p0b8);
+    if (VF(0x1e84) - p0b8.z > 100.0f) {
+        Enemy_Kill(1);
+    }
+    vector p34;
+    OBJ_PosGet_C(m_obj, &p34);
+    if (GRID_GetBestGrid_C(&p34)) {
+        vector p28;
+        OBJ_PosGet_C(m_obj, &p28);
+        if (GRID_CapaGet_C(&p28) == 0x32) {
+            Enemy_Kill(1);
+        }
+    }
+    if (VW(0x570) != 0) {
+        if (TIME_Get_C() - VF(0x568) > VF(0x56c)) {
+            Enemy_Sfx_BuffedStop();
+            VW(0x570) = 0;
+        }
+    }
+    long ma2 = (long)SCR_MainActorGet_C(0);
+    IV(0x2e24) = Enemy_ComputeAttackerQuadrant(*(object*)&ma2);
+    long me3 = SCR_ObjMe_C();
+    if (((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_Tutorial_Spoiler_IsTutoSpoilerActivated(*(object*)&me3)) {
+        long me4 = SCR_ObjMe_C();
+        long r = Enemy_IsTutoSpoilerAllowed();
+        ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_Tutorial_Spoiler_AllowShowTutoNPC(*(object*)&me4, r);
+    }
 }
 
 long RS2_Enemy_libs::Enemy_CheckNotRunningTooLong() {

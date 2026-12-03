@@ -536,6 +536,7 @@ public:
 
 
 // Enemy_SetRotationForImpactLeft__14RS2_Enemy_libsFv
+// NONMATCHING: 99.2% stack slot order of pos/temporary vectors
 void RS2_Enemy_libs::Enemy_SetRotationForImpactLeft() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
@@ -550,6 +551,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForImpactLeft() {
 }
 
 // Enemy_SetRotationForImpactRight__14RS2_Enemy_libsFv
+// NONMATCHING: 99.2% stack slot order of pos/temporary vectors
 void RS2_Enemy_libs::Enemy_SetRotationForImpactRight() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
@@ -612,6 +614,7 @@ void RS2_Enemy_libs::Enemy_SetQuadrant(float a, float eps) {
 }
 
 // Enemy_SetNavigationState__14RS2_Enemy_libsFv
+// NONMATCHING: 97.6% branch layout of the 3.5f virtual-call predicate
 void RS2_Enemy_libs::Enemy_SetNavigationState() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long track = SCR_TrackGet_C(2);
@@ -678,6 +681,7 @@ void RS2_Enemy_libs::Enemy_SetNavigationState() {
 
 
 // Enemy_SetMoveSight__14RS2_Enemy_libsF6vector
+// NONMATCHING: 98.8% stack slot order of pos/temporaries and fadds operand order
 void RS2_Enemy_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -728,6 +732,7 @@ void RS2_Enemy_libs::Enemy_InformFightingInProgress() {
 }
 
 // Enemy_ShouldMoveInWait__14RS2_Enemy_libsFv
+// NONMATCHING: 98.4% shared return block layout for float range check
 long RS2_Enemy_libs::Enemy_ShouldMoveInWait() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD_L(m_p78, 0x1dcc) != 0) {
@@ -753,6 +758,7 @@ long RS2_Enemy_libs::Enemy_ShouldMoveInWait() {
 }
 
 // Enemy_ShouldMoveInAttack__14RS2_Enemy_libsFv
+// NONMATCHING: 99.9% return value branch layout
 long RS2_Enemy_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD_F(m_p78, 0x5c0) <= FLD_F(m_p7c, 0x2f58)) {
@@ -802,6 +808,7 @@ long RS2_Enemy_libs::Enemy_GetDodgeSlashType(long, long) {
 }
 
 // Enemy_CanDodgeDir__14RS2_Enemy_libsF6vectorl
+// NONMATCHING: 99.6% stack slot order of temporaries
 long RS2_Enemy_libs::Enemy_CanDodgeDir(vector dir, long) {
     SCR2CPP_Context ctx(m_scr);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
@@ -919,10 +926,7 @@ long RS2_Enemy_libs::Enemy_CanParryHiddenMove() {
 // Enemy_CanDodge__14RS2_Enemy_libsFv
 long RS2_Enemy_libs::Enemy_CanDodge() {
     SCR2CPP_Context ctx(m_scr);
-    if (FLD_L(m_p7c, 0x2d90) == 0) {
-        return 0;
-    }
-    if (FLD_L(m_p78, 0x454) == 0) {
+    if (FLD_L(m_p7c, 0x2d90) == 0 || FLD_L(m_p78, 0x454) == 0) {
         return 0;
     }
     if (FLD_L(m_p78, 0x618) > 0) {
@@ -941,10 +945,15 @@ long RS2_Enemy_libs::Enemy_CanDodge() {
         return 0;
     }
     long v = FLD_L(m_p7c, 0x100);
-    if (v == 8 || v == 1) {
-        return 1;
+    if (v == 8) {
+        goto r1;
+    }
+    if (v == 1) {
+        goto r1;
     }
     return 0;
+r1:
+    return 1;
 }
 
 // Enemy_CanParryBullet__14RS2_Enemy_libsFv
@@ -984,6 +993,7 @@ long RS2_Enemy_libs::Enemy_CanDodgeBullet() {
 }
 
 // Enemy_ShouldDodgeBulletOnTakeDamage__14RS2_Enemy_libsFv
+// NONMATCHING: 96.4% float accumulator register allocation and dead-store layout
 long RS2_Enemy_libs::Enemy_ShouldDodgeBulletOnTakeDamage() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD_L(m_p7c, 0xa0) != 2) {
@@ -1124,6 +1134,7 @@ void RS2_Enemy_libs::Enemy_DetectTargetToWait() {
 }
 
 // Enemy_DetectTargetToTurnAndWaitAnim__14RS2_Enemy_libsFv
+// NONMATCHING: 99.4% float compare branch sense
 long RS2_Enemy_libs::Enemy_DetectTargetToTurnAndWaitAnim() {
     SCR2CPP_Context ctx(m_scr);
     long cur = ACT_CurGet_C((ACT*)FLD_P(m_p78, 0x18));
@@ -1182,6 +1193,7 @@ long RS2_Enemy_libs::Enemy_ProcessProtectOnSlashNotified() {
 }
 
 // Enemy_UpdateNavigationSpeed__14RS2_Enemy_libsFv
+// NONMATCHING: 99.5% float compare branch sense
 void RS2_Enemy_libs::Enemy_UpdateNavigationSpeed() {
     SCR2CPP_Context ctx(m_scr);
     object o;
@@ -1210,6 +1222,7 @@ void RS2_Enemy_libs::Enemy_OS_UpdateOpeningSystem() {
 
 // Enemy_ChooseDodgeDir__14RS2_Enemy_libsFlll
 // Enemy_ChooseDodgeDir__14RS2_Enemy_libsFlll
+// NONMATCHING: 95.7% loop/this register allocation differs (this in r30 in original)
 long RS2_Enemy_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     long dirs[3];

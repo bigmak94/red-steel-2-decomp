@@ -668,6 +668,7 @@ void RS2_Enemy_libs::Enemy_InitializeAllDataSet(long idx) {
     FLD(long, m_d78, 0x1e2c) = SCR_DataSetIdGet_C(m_scr, SCR_unichar2string_C(buf40));
 }
 
+// NONMATCHING: 97.4% vector copy register allocation differs
 void RS2_Enemy_libs::Enemy_InitSpawn(object o, vector p, vector d) {
     SCR2CPP_Context ctx(m_scr);
     FLD(void*, m_d78, 0x1d50) = o.m_handle;
@@ -765,6 +766,7 @@ void RS2_Enemy_libs::Enemy_Display(long b) {
     }
 }
 
+// NONMATCHING: 94.8% wide-string literal and register allocation
 void RS2_Enemy_libs::Enemy_DisplayHp() {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
@@ -823,6 +825,7 @@ void RS2_Enemy_libs::Enemy_HudInformChangeEnemy() {
     }
 }
 
+// NONMATCHING: 99.4% stack slot order of locals
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParry() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70)))->PC_GetLockedTarget();
@@ -859,6 +862,7 @@ void RS2_Enemy_libs::Enemy_SuggestPlayerToParry() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e84)))->Hud_SetWarningBack(r, FLD(long, m_d78, 0x1c));
 }
 
+// NONMATCHING: 90.9% compare operand order and scheduling
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParryUpdate() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long* bss = (unsigned long*)lbl_1_bss_D8;
@@ -897,6 +901,7 @@ float RS2_Enemy_libs::Pawn_GetSnapDistance() {
     return FLD(float, m_d7c, 0x2d28);
 }
 
+// NONMATCHING: 79.9% matrix/vector temporaries and stack layout
 vector RS2_Enemy_libs::Pawn_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     void* m = OBJ_MDFGet_C(m_obj, 6, 0);
@@ -980,6 +985,7 @@ void RS2_Enemy_libs::Enemy_DamageContextOut_Update() {
     }
 }
 
+// NONMATCHING: 89.3% copy-constructor temporary ordering
 void RS2_Enemy_libs::Enemy_InflictGunDamageOnMyTarget(MDF* m, vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     Enemy_DamageContextOut_Update();
@@ -1004,6 +1010,7 @@ long RS2_Enemy_libs::Enemy_ShouldAddSlowMotionOnAttackMiss(float f) {
     return 0;
 }
 
+// NONMATCHING: 87.8% branch structure and temporaries
 void RS2_Enemy_libs::Enemy_InflictSlashDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_d78, 0x93c) != 0) {
@@ -1059,6 +1066,7 @@ void RS2_Enemy_libs::Enemy_InflictSlashDamageOnMyTarget() {
     }
 }
 
+// NONMATCHING: 81.8% branch layout of the early-out paths
 void RS2_Enemy_libs::Enemy_InflictDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
     long ok = 0;
@@ -1143,6 +1151,7 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_OldPos(long idx) {
     Enemy_ActiveGridTag_Pos(FLD(vector, m_d78, 0xa14), 2, idx);
 }
 
+// NONMATCHING: 99.6% stack slot order of loop temporaries
 void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < n; i++) {
@@ -1165,6 +1174,7 @@ void RS2_Enemy_libs::Enemy_ActiveGridTag_Path(vector* pts, long n, long a, long 
     }
 }
 
+// NONMATCHING: 95.3% string literal symbols (checker cannot equate pooled literals) and object temp scheduling
 void RS2_Enemy_libs::Enemy_ErrorString(char* str) {
     SCR2CPP_Context ctx(m_scr);
     { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 2); }
@@ -1175,6 +1185,7 @@ void RS2_Enemy_libs::Enemy_ErrorString(char* str) {
     { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
 }
 
+// NONMATCHING: 96.0% string literal symbols and object temp scheduling
 void RS2_Enemy_libs::Enemy_ErrorStringAndFloat(char* str, float f) {
     SCR2CPP_Context ctx(m_scr);
     { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 2); }
@@ -1186,6 +1197,7 @@ void RS2_Enemy_libs::Enemy_ErrorStringAndFloat(char* str, float f) {
     { object t; t.m_handle = m_obj; Debug_TraceEOL(m_scr, t); }
 }
 
+// NONMATCHING: 89.9% string literal symbols and register allocation
 void RS2_Enemy_libs::Enemy_ErrorStringAndVector(char* str, vector v) {
     SCR2CPP_Context ctx(m_scr);
     { object t; t.m_handle = m_obj; Debug_SetOutputNum(m_scr, t, 2); }
@@ -1250,6 +1262,7 @@ long RS2_Enemy_libs::TRIGGER_Enemy_AfterApplyAnimation(void* self, ViD_tt_Stock_
     return ((RS2_Enemy_libs*)self)->Enemy_AfterApplyAnimation(s);
 }
 
+// NONMATCHING: 86.2% constant address folding and register allocation
 void RS2_Enemy_libs::Enemy_Base_StaticInit() {
     long* b = lbl_1_bss_D8;
     unsigned long hi = 0x0b30;

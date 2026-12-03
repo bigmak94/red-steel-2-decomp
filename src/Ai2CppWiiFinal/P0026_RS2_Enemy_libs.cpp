@@ -76,6 +76,17 @@ struct EnemyAD {
 };
 struct DYN;
 struct ACT;
+struct SCR_tt_Signal_ { long a; long b; long c; };
+void SCR_CBAdd_C(SCR* s, long id, SCR_tt_Signal_* sig);
+VIS* MATANIM_CreateInstanceAnim_C(VIS* v, long a);
+long ACT_KitMerge_C(ACT* a, ACT* b, long c);
+void DYN_CrossableSet_C(DYN* d, long a, long b);
+void DYN_MassSet_C(DYN* d, float f);
+void DYN_FrictionSet_C(DYN* d, MTH_tt_Vector3* v);
+void COB_CrossableSet_C(OBJ* c, long a, long b);
+void DBG_TraceString_C(SCR* s, long a, char* c);
+void DBG_TraceEOL_C(SCR* s, long a);
+struct ACT;
 void MDF_ControlApplySet_C(MDF* m, long a);
 void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
 void DYN_FlagsSet_C(DYN* d, long a, long b);
@@ -91,8 +102,10 @@ long MTH_VecNull_C(MTH_tt_Vector3* v);
 class RS2_Pawn_Player_libs { public: long PawnPlr_GetDifficultyLevel(); };
 class RS2_PickUpManager_libs { public: void PickUpManager_Use(object a, long b, long c, long d, long e, float f, object g, object h, long i); };
 extern OBJ* lbl_1_bss_F4;
+extern OBJ* lbl_1_bss_E4;
+SCR_tt_Signal_ SCR_CreateSignal(SCR* s, char* n, long (*f)(void*, ViD_tt_Stock_&));
 class RS2_SfxManager_libs { public: void SfxManager_RemoveEnemy(object o); };
-class RS2_EnemyManager_libs { public: void EnemyManager_FullRemoveEnemy(object o); vector EnemyManager_SoftColCompute(object o); };
+class RS2_EnemyManager_libs { public: void EnemyManager_AddEnemy(object o); void EnemyManager_FullRemoveEnemy(object o); vector EnemyManager_SoftColCompute(object o); };
 OBJ* SCR_ObjMe_C();
 void* SCR_go_GetUniverseInit();
 SCR* SCR_go_GetNativeObject(SCR* s);
@@ -636,6 +649,11 @@ public:
     void Enemy_Scale(float);
     void Enemy_RemoveFromTargettingManager();
     void Enemy_ErrorString(char* s);
+    void Enemy_SetEnabledGravity(long a);
+    void Enemy_Sfx_Initialize();
+    static long TRIGGER_Enemy_OnDestroy(void* a, ViD_tt_Stock_& b);
+    static long TRIGGER_Enemy_AfterApplyAnimation(void* a, ViD_tt_Stock_& b);
+
     long Enemy_IsActionGridMove();
     float Enemy_GetAnimDuration(long a);
 };
@@ -669,6 +687,7 @@ void RS2_Enemy_libs::Enemy_SetGrenadeState(long s) {
 }
 
 
+// NONMATCHING: 97.7% local struct/ctor stack placement differs
 void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle) {
@@ -700,6 +719,7 @@ void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b)
 }
 
 
+// NONMATCHING: 73.4% register allocation of loop locals and zero temporaries
 void RS2_Enemy_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);
     long z1 = 0;
@@ -777,6 +797,7 @@ void RS2_Enemy_libs::Enemy_DetachWeapons() {
 }
 
 
+// NONMATCHING: 88.0% table pointer reloaded per store, operand order
 void RS2_Enemy_libs::Enemy_SetCombo(long p1, long p2, long p3, long p4, float p5, float p6, long p7) {
     SCR2CPP_Context ctx(m_scr);
     long kind;
@@ -942,6 +963,7 @@ void RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor() {
 }
 
 
+// NONMATCHING: 97.7% loop register allocation
 void RS2_Enemy_libs::Enemy_ResetComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 0x24; i++) {
@@ -1220,6 +1242,7 @@ void RS2_Enemy_libs::Enemy_ProcessDataSet_HitReaction() {
 }
 
 
+// NONMATCHING: 99.2% fmuls operand order and string literal symbol naming
 void RS2_Enemy_libs::Enemy_ProcessDataSet_DifficultyLevel() {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x1e2c) == 0) {
@@ -1262,6 +1285,7 @@ void RS2_Enemy_libs::Enemy_ProcessDataSet_PickUp() {
 }
 
 
+// NONMATCHING: 93.1% stack layout of vector temporaries
 long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x18) && MDF_IsApply_C((MDF*)ENEMY_IVAR(long, 0x2d34))) {
@@ -1311,6 +1335,87 @@ long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
 }
 
 
+// NONMATCHING: 99.4% extra vector temporaries change the stack frame
+void RS2_Enemy_libs::Enemy_Initialize() {
+    SCR2CPP_Context ctx(m_scr);
+    SCR_tt_Signal_ s1;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&s1, m_scr, "Enemy_OnDestroy", &RS2_Enemy_libs::TRIGGER_Enemy_OnDestroy);
+    SCR_CBAdd_C(m_scr, (0xe << 16) - 1, &s1);
+    ENEMY_VAR(MDF*, 0x18) = OBJ_MDFGet_C(m_obj, 0xf, 0);
+    ENEMY_IVAR(MDF*, 0x2d34) = OBJ_MDFGet_C(m_obj, 0x15, 0);
+    if (lbl_1_bss_E4) {
+        ENEMY_IVAR(MDF*, 0x2e04) = OBJ_MDFGet_C(lbl_1_bss_E4, 0xf, 0);
+        if (ENEMY_IVAR(MDF*, 0x2e04)) {
+            ACT_KitMerge_C((ACT*)ENEMY_VAR(MDF*, 0x18), (ACT*)ENEMY_IVAR(MDF*, 0x2e04), 1);
+        }
+    }
+    SCR_tt_Signal_ s2;
+    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&s2, m_scr, "Enemy_AfterApplyAnimation", &RS2_Enemy_libs::TRIGGER_Enemy_AfterApplyAnimation);
+    SCR_CBAdd_C((SCR*)ENEMY_VAR(MDF*, 0x18), (3 << 16) - 1, &s2);
+    Enemy_InitiliazeAttackDescriptor();
+    Enemy_InitiliazeComboDescriptor();
+    Enemy_InitiliazeSettings();
+    Enemy_InitializeArmour();
+    Enemy_InitializeDrone();
+    Enemy_FinishKill_Initialize();
+    Enemy_PlayerSnapDistance_Initialize();
+    MDF* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+    void* skl = SKL_ObjGetByChannel_C((SKL*)mdf, 2);
+    if (!skl) {
+        skl = SKL_ObjGetByChannel_C((SKL*)mdf, 0);
+    }
+    S_PawnComponent comp;
+    comp.f14 = 0;
+    comp.f00 = (long)SCR_ObjMe_C();
+    comp.f04 = (long)skl;
+    ((RS2_Pawn_libs*)this)->Pawn_Component_Add(comp);
+    MDF* m3 = OBJ_MDFGet_C((OBJ*)comp.f04, 3, 0);
+    if (m3) {
+        ENEMY_VAR(VIS*, 0x10c) = MATANIM_CreateInstanceAnim_C((VIS*)m3, 0);
+    } else {
+        ENEMY_VAR(long, 0x10c) = 0;
+    }
+    Enemy_Sfx_Initialize();
+    ENEMY_VAR(float, 0x8) = ENEMY_VAR(float, 0x4);
+    if (ENEMY_IVAR(long, 0x2d34)) {
+        DYN_ZDMFlagsSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0, 0, 2);
+        DYN_FlagsSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0x40, 1);
+        vector fr(1.0f, 1.0f, 0.0f);
+        DYN_FrictionSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), &fr);
+        DYN_MassSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 80.0f);
+        DYN_CrossableSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0, -1);
+        Enemy_SetEnabledGravity(0);
+        vector sp(0.0f, 0.0f, 0.0f);
+        DYN_SpeedSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), &sp);
+        ENEMY_VAR(long, 0x1a38) = 1;
+    }
+    MDF* m14 = OBJ_MDFGet_C(m_obj, 0x14, 0);
+    if (m14) {
+        COB_CrossableSet_C((OBJ*)m14, 1, 0);
+    }
+    SCR* em = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
+    if (em) {
+        object me;
+        me.m_handle = SCR_ObjMe_C();
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(em))->EnemyManager_AddEnemy(me);
+    } else {
+        DBG_TraceString_C(m_scr, 0xf, "WARNING : ENEMY INITIALIZING BEFORE MANAGER");
+        DBG_TraceEOL_C(m_scr, 0xf);
+    }
+    ENEMY_VAR(long, 0x458) = 0;
+    ENEMY_VAR(float, 0x1e58) = -10000.0f;
+    ENEMY_VAR(vector, 0x1e5c) = vector(0.0f, 0.0f, 1.0f);
+    ENEMY_VAR(long, 0x470) = ENEMY_IVAR(long, 0x2de8);
+    Enemy_AttachWeapons();
+    Pawn_AddImpactArea(3, 1, 0x1d, vector(0.0f, 0.0f, 0.0f), vector(0.5f, 0.16666667f, 0.0f), vector(0.0f, 0.0f, 0.0f));
+    Pawn_AddImpactArea(8, 2, 0xe, vector(0.0f, 0.0f, 0.0f), vector(0.5f, 0.5f, 0.0f), vector(0.5f, 0.5f, 0.0f));
+    Pawn_AddImpactArea(9, 4, 2, vector(-0.35f, 0.1f, 0.0f), vector(0.5f, 0.75f, 0.0f), vector(0.0f, 0.0f, 0.0f));
+    ENEMY_VAR(long, 0x974) = 0;
+    ENEMY_VAR(long, 0x970) = 0;
+    ENEMY_VAR(float, 0x980) = 0.0f;
+}
+
+
 void RS2_Enemy_libs::Enemy_SetLaskLockSwitchTime(float f) {
     SCR2CPP_Context ctx(m_scr);
     *(float*)((char*)m_initVars + 0x2d24) = f;
@@ -1329,6 +1434,7 @@ void RS2_Enemy_libs::Enemy_AddPickUps(long a, long b, object o) {
 }
 
 
+// NONMATCHING: 79.7% zero stores of object temporaries scheduled after the SCR_ObjMe call
 void RS2_Enemy_libs::Enemy_SpawnPickUps() {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x2b90)) {
@@ -1380,6 +1486,7 @@ void RS2_Enemy_libs::Enemy_Scale(float s) {
 }
 
 
+// NONMATCHING: 92.0% vector temporary copy sequence differs
 void RS2_Enemy_libs::Enemy_Reset() {
     SCR2CPP_Context ctx(m_scr);
     long saved = *(long*)m_vars;

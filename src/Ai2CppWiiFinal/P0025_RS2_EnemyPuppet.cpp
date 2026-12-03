@@ -993,7 +993,7 @@ public:
 };
 
 
-OBJ* lbl_1_bss_D0;
+extern OBJ* lbl_1_bss_D0;
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 float OBJ_Dist_C(OBJ* a, OBJ* b);
 long SCR_ObjMe_C();

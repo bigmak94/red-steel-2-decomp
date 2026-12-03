@@ -483,6 +483,7 @@ void RS2_Enemy_libs::Enemy_SetForceBlendFromDistToGround() {
     ACT_ForceBlend_C(*(ACT**)((char*)m_p78 + 0x18), v);
 }
 
+// NONMATCHING: 95.9%: stack frame 0x40 vs 0x30 (temp float[3] local layout) and m_vars register choice differ
 void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_p7c + 0x2e14) = 5;
@@ -724,6 +725,7 @@ void RS2_Enemy_libs::Enemy_PlayAnimImpactStabed() {
     }
 }
 
+// NONMATCHING: 99.8%: only relocation names differ (jump table and string literal pool), instructions identical
 void RS2_Enemy_libs::Enemy_PlayAnimImpactChest_Procedural() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_p7c + 0x2e10) = 0;
@@ -961,20 +963,25 @@ void RS2_Enemy_libs::Enemy_PlayAnimImpactHead() {
     long s = *(long*)((char*)m_p7c + 0xa0);
     if (s == 2 || s == 0xd) {
         long b = *(long*)((char*)m_p7c + 0x104);
-        if ((unsigned long)(b - 3) > 3) {
-            if ((unsigned long)(b - 7) <= 1) {
-                Enemy_SetRotationForImpactFront();
-                *(long*)((char*)m_p7c + 0x2e10) = 0xf;
-            } else if ((unsigned long)(b - 1) > 1) {
-                Enemy_SetRotationForImpactFront();
-                *(long*)((char*)m_p7c + 0x2e10) = 0xf;
-            } else {
-                Enemy_SetRotationForImpactFront();
-                *(long*)((char*)m_p7c + 0x2e10) = 0xf;
-            }
-        } else {
+        switch (b) {
+        case 7:
+        case 8:
+        case 1:
+        case 2:
+            Enemy_SetRotationForImpactFront();
+            *(long*)((char*)m_p7c + 0x2e10) = 0xf;
+            break;
+        case 3:
+        case 4:
+        case 5:
+        case 6:
             Enemy_SetRotationForImpactBack();
             *(long*)((char*)m_p7c + 0x2e10) = 0x14;
+            break;
+        default:
+            Enemy_SetRotationForImpactFront();
+            *(long*)((char*)m_p7c + 0x2e10) = 0xf;
+            break;
         }
         long anim = Enemy_GetAnimImpactFromType(*(long*)((char*)m_p7c + 0x2e10));
         if (anim != -1) {

@@ -9,6 +9,7 @@ struct SKL;
 struct ACT;
 struct SNK;
 
+vector operator*(const vector& v, float f);
 extern unsigned long lbl_1_bss_110;
 extern unsigned long lbl_1_bss_130;
 extern unsigned long lbl_1_bss_134;
@@ -22,6 +23,7 @@ extern unsigned long lbl_1_bss_17C;
 extern unsigned long lbl_1_bss_180;
 extern unsigned long lbl_1_bss_184;
 extern unsigned long lbl_1_bss_1A0;
+extern unsigned long lbl_1_bss_1A4;
 extern unsigned long lbl_1_bss_1B0;
 extern unsigned long lbl_1_bss_1B4;
 extern unsigned long lbl_1_bss_1B8;
@@ -76,11 +78,11 @@ public:
 };
 class RS2_EnemyManager_libs {
 public:
-    object EnemyManager_GetAttackPosition(object o);
+    vector EnemyManager_GetAttackPosition(object o);
 };
 class RS2_EnemyPositioningManager_libs {
 public:
-    object EPM_GetSlotPos(long l);
+    vector EPM_GetSlotPos(long l);
 };
 
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
@@ -376,7 +378,7 @@ public:
     virtual void Enemy_ShouldMoveInWait();
     virtual void Enemy_ShouldMoveInAttack();
     virtual void Enemy_ShouldRun(float);
-    virtual void Enemy_ShouldTakeCover();
+    virtual long Enemy_ShouldTakeCover();
     virtual void Enemy_GetDodgeSlashType(long, long);
     virtual void Enemy_ChooseDodgeDir(long, long, long);
     virtual void Enemy_IsStateAllowProject();
@@ -659,6 +661,7 @@ void RS2_Enemy_libs::Enemy_GotoState_Cover() {
     Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_110);
 }
 
+// NONMATCHING: 84% local/loop register allocation differs from original
 long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mainObj = (OBJ*)SCR_MainActorGet_C(0);
@@ -728,11 +731,9 @@ long RS2_Enemy_libs::Enemy_GetClosestShootPointFromPlayer() {
     return best;
 }
 
+// NONMATCHING: 96% stack slot and register order of locals differ
 void RS2_Enemy_libs::Enemy_GetClosestCoverPosition() {
     SCR2CPP_Context ctx(m_scr);
-    long best = -1;
-    float bestDist = 2147483648.0f;
-    float zero = 0.0f;
     OBJ* mainObj = (OBJ*)SCR_MainActorGet_C(0);
     vector mainPos;
     OBJ_PosGet_C(mainObj, (MTH_tt_Vector3*)&mainPos);
@@ -746,12 +747,15 @@ void RS2_Enemy_libs::Enemy_GetClosestCoverPosition() {
         OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&t90);
         c0 = t90;
     }
+    float bestDist = 2147483648.0f;
+    long best = -1;
     if (FLD(long, FLD(void*, this, 0x78), 0x2bfc) != 0) {
         return;
     }
     FLD(long, FLD(void*, this, 0x78), 0x2c04) = 0;
     long off = 0;
     long i = 0;
+    float zero = 0.0f;
     while (i < FLD(long, FLD(void*, this, 0x78), 0x2be8)) {
         void* mdf = OBJ_MDFGet_C((OBJ*)FLD(void*, (char*)FLD(void*, this, 0x78) + off, 0x2b98), 0, 0);
         if (mdf != 0) {
@@ -862,6 +866,7 @@ long RS2_Enemy_libs::Enemy_CanGoStraigthToPlayer() {
     return Enemy_CanGoStraigth(-1.0f);
 }
 
+// NONMATCHING: 99% branch layout of early-return differs
 long RS2_Enemy_libs::Enemy_CanGoStraigthToLocation(vector dest) {
     SCR2CPP_Context ctx(m_scr);
     Enemy_ResetGridCapacityFilters();
@@ -924,6 +929,7 @@ void RS2_Enemy_libs::Enemy_GoalUpdate() {
     Enemy_GotoState_Wait();
 }
 
+// NONMATCHING: 99% stack slot order of temporaries differs
 void RS2_Enemy_libs::Enemy_SetTargetInfo() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -960,6 +966,98 @@ void RS2_Enemy_libs::Enemy_SetTargetInfo() {
     }
     FLD(float, FLD(void*, this, 0x78), 0x5c0) = 0.0f;
 done:;
+}
+
+// NONMATCHING: 92% extra temporaries: frame size 0x110 vs 0x100
+void RS2_Enemy_libs::Enemy_SetToMoveInfo() {
+    SCR2CPP_Context ctx(m_scr);
+    vector pos;
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
+    FLD(vector, FLD(void*, this, 0x78), 0x5d4) = pos;
+    if (MTH_VecNull_C((MTH_tt_Vector3*)&FLD(vector, FLD(void*, this, 0x78), 0x5e4)) == 0) {
+        FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5e4);
+    } else if (FLD(long, FLD(void*, this, 0x78), 0x2b90) != 0 && Enemy_ShouldTakeCover()) {
+        Enemy_GetClosestCoverPosition();
+        if (FLD(long, FLD(void*, this, 0x78), 0x2bfc) != 0) {
+            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x2c08);
+        }
+    } else if (FLD(long, FLD(void*, this, 0x78), 0x2b90) != 0) {
+        if (FLD(long, FLD(void*, this, 0x78), 0x2bfc) != 0) {
+            ((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x2bfc)))->FightCoverPoint_Release();
+            FLD(long, FLD(void*, this, 0x78), 0x2bfc) = 0;
+            FLD(long, FLD(void*, this, 0x78), 0x2c04) = 0;
+        }
+        long idx = Enemy_GetClosestShootPointFromPlayer();
+        if (FLD(void*, (char*)FLD(void*, this, 0x78) + idx * 4, 0x2bc0) != 0) {
+            FLD(void*, FLD(void*, this, 0x78), 0x5d0) = FLD(void*, (char*)FLD(void*, this, 0x78) + idx * 4, 0x2bc0);
+            vector cc;
+            OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x5d0), (MTH_tt_Vector3*)&cc);
+            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = cc;
+        }
+    } else {
+        if (FLD(long, FLD(void*, this, 0x78), 0x2bfc) != 0) {
+            ((FightCoverPoint_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x2bfc)))->FightCoverPoint_Release();
+            FLD(long, FLD(void*, this, 0x78), 0x2bfc) = 0;
+            FLD(long, FLD(void*, this, 0x78), 0x2c04) = 0;
+        }
+        if (Enemy_IsAttacking() == 1) {
+            object me;
+            me.m_handle = (void*)SCR_ObjMe_C();
+            void* univ = SCR_go_GetUniverseInit();
+            vector ap = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, univ, 0x13e7c)))->EnemyManager_GetAttackPosition(me);
+            FLD(vector, FLD(void*, this, 0x78), 0x5d4) = ap;
+        } else if (FLD(long, FLD(void*, this, 0x78), 0x8e4) == 1) {
+            long k = FLD(long, FLD(void*, this, 0x78), 0x16f0);
+            if (k >= 0) {
+                void* epm = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1A4, 0, 0));
+                vector slot = ((RS2_EnemyPositioningManager_libs*)epm)->EPM_GetSlotPos(k);
+                FLD(vector, FLD(void*, this, 0x78), 0x5d4) = slot;
+            }
+        } else {
+            if (Enemy_IsPlayerDetected() != 0 && 0.0f != FLD(float, FLD(void*, this, 0x78), 0xa44)) {
+                if (Enemy_IsMyTargetSeeMeVeryFront() == 1) {
+                    vector p90;
+                    OBJ_PosGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p90);
+                    vector p9c;
+                    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p9c);
+                    vector e4 = p9c - p90;
+                    e4.z = 0.0f;
+                    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
+                        vector v78;
+                        MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v78);
+                        e4 = v78 * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                    }
+                    vector v6c = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
+                    FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v6c;
+                } else {
+                    if (FLD(float, FLD(void*, this, 0x78), 0x5c0) > FLD(float, FLD(void*, this, 0x78), 0xa44)) {
+                        vector p54;
+                        OBJ_SightGet_C((OBJ*)SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p54);
+                        vector e4 = p54 * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&e4) == 0) {
+                            vector v3c;
+                            MTH_VecNormalize_C((MTH_tt_Vector3*)&e4, (MTH_tt_Vector3*)&v3c);
+                            e4 = v3c * FLD(float, FLD(void*, this, 0x78), 0xa44);
+                        }
+                        vector v30 = FLD(vector, FLD(void*, this, 0x78), 0x5b4) + e4;
+                        FLD(vector, FLD(void*, this, 0x78), 0x5d4) = v30;
+                    }
+                }
+            } else {
+                FLD(vector, FLD(void*, this, 0x78), 0x5d4) = FLD(vector, FLD(void*, this, 0x78), 0x5b4);
+            }
+        }
+    }
+    vector p18;
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p18);
+    vector p24 = FLD(vector, FLD(void*, this, 0x78), 0x5d4) - p18;
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&p24) == 0) {
+        vector pc;
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pc);
+        FLD(float, FLD(void*, this, 0x78), 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)&FLD(vector, FLD(void*, this, 0x78), 0x5d4), (MTH_tt_Vector3*)&pc);
+    } else {
+        FLD(float, FLD(void*, this, 0x78), 0x5e0) = 0.0f;
+    }
 }
 
 void RS2_Enemy_libs::Enemy_SetMainInfo() {
@@ -1017,6 +1115,7 @@ void RS2_Enemy_libs::Enemy_UpdateBankingWithLeanDirX() {
     FLD(long, FLD(void*, this, 0x78), 0x1de8) = 0;
 }
 
+// NONMATCHING: 99% stack slot order of temporaries differs
 long RS2_Enemy_libs::Enemy_IsRotationToTargetOK() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
@@ -1072,6 +1171,7 @@ void RS2_Enemy_libs::Enemy_InitDir(vector dir) {
     FLD(vector, FLD(void*, this, 0x78), 0x16b8) = dir;
 }
 
+// NONMATCHING: 99% stack slot order of temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationToTargetWithSpeed(float f) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1104,6 +1204,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForStrongGuardBreaker() {
     Enemy_SetRotationToTargetWithSpeed(15.0f);
 }
 
+// NONMATCHING: 81% return-slot copy (NRVO) layout differs
 vector RS2_Enemy_libs::Enemy_GetDamageInstigatorLocation() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(void*, FLD(void*, this, 0x7c), 0x98) != 0) {
@@ -1115,6 +1216,7 @@ vector RS2_Enemy_libs::Enemy_GetDamageInstigatorLocation() {
     return FLD(vector, FLD(void*, this, 0x78), 0x5b4);
 }
 
+// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForDeathFront() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1122,6 +1224,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForDeathFront() {
     Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - pos, 0.0f);
 }
 
+// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForDeathBack() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1129,6 +1232,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForDeathBack() {
     Enemy_SightSet(pos - Enemy_GetDamageInstigatorLocation(), 0.0f);
 }
 
+// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForImpact() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1136,6 +1240,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForImpact() {
     Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - pos, 0.0f);
 }
 
+// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForImpactFront() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1143,6 +1248,7 @@ void RS2_Enemy_libs::Enemy_SetRotationForImpactFront() {
     Enemy_SightSet(Enemy_GetDamageInstigatorLocation() - pos, 0.0f);
 }
 
+// NONMATCHING: 99% stack slot order of vector temporaries differs
 void RS2_Enemy_libs::Enemy_SetRotationForImpactBack() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;

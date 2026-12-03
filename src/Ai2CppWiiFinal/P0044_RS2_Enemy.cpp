@@ -37,6 +37,18 @@ long MTH_FloatNullEpsilon_C(float f);
 void ACT_ForceBlend_C(ACT* a, long v);
 void ACT_CurPlaySpeedSet_C(ACT* a, float v);
 unsigned long SCR_TrackGet_C(long t);
+long ACT_CurGet_C(ACT* a);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+OBJ* SCR_MainActorGet_C(long i);
+void DYN_ZDMFlagsSet_C(DYN* d, long a, long b, long c);
+float MTH_VecSqrDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+long ACT_ItemCurGet_C(ACT* a);
+float ACT_ItemCurTimeRatioGet_C(ACT* a);
+long DYN_HasGroundReport_C(DYN* d);
+long DYN_HasWallReport_C(DYN* d);
+float MTH_FloatAbs_C(float f);
 
 class RS2_Pawn_Player_libs {
 public:
@@ -44,6 +56,7 @@ public:
     long PawnPlr_IsHiddenMoveActivated(long id);
     long PawnPlr_IsTargetAccessible();
     void PawnPlr_NotifyLiftFinished();
+    void PawnPlr_NotifyLiftSucceed();
     void PawnPlr_NotifyDashLiftKnockback();
 };
 class RS2_EnemyManager_libs {
@@ -54,6 +67,8 @@ public:
 class RS2_PlayerController_libs {
 public:
     MDF* PC_GetPawnMdf();
+    void PC_TriggerLock_Forced(object o);
+    object PC_GetLockedTarget();
     long PC_GetSlashAbility();
     long PC_GetCurrentHiddenMoveOffset();
 };
@@ -61,9 +76,29 @@ class RS2_EnemyPositioningManager_libs {
 public:
     long EPM_GetSlotType(long idx);
     void EPM_ReleaseSlot(long idx);
+    vector EPM_GetSlotPos(long idx);
+};
+class RS2_SfxManager_libs {
+public:
+    void SfxManager_Fx_Fire_AtFather(object a, long b, object c, object d);
+    void SfxManager_Filter_SetTargetMode(long a, long b);
+    void SfxManager_Filter_SetThreshold(long a, long b);
+    void SfxManager_Filter_SetAlpha(long a, long b);
+    void SfxManager_Filter_RenderSet(long a, long b);
+};
+class RS2_Pawn_libs {
+public:
+    void Pawn_Component_Display(long c);
 };
 class FightSpawnPoint_libs {
 public:
+    long FightSpawnPoint_IsEntryInterruptible();
+    long FightSpawnPoint_IsEntryCollisionActivated();
+    long FightSpawnPoint_IsGotoUsingGrid();
+    long FightSpawnPoint_GetGotoInterrupt();
+    float FightSpawnPoint_GetGotoInterruptPlayerRadius();
+    object FightSpawnPoint_GetGotoSpawnPoint();
+    long FightSpawnPoint_GetGotoMode();
     long FightSpawnPoint_GetEcoEntryType();
     long FightSpawnPoint_IsEcoEntryRun();
     float FightSpawnPoint_GetEcoEntryTime();
@@ -73,14 +108,14 @@ public:
 };
 
 struct S_DamageContext {
-    long m_00, m_04, m_08, m_0c, m_10, m_14, m_18, m_1c, m_20, m_24, m_28, m_2c;
+    object m_00;
+    long m_04, m_08, m_0c, m_10, m_14, m_18, m_1c, m_20, m_24, m_28, m_2c;
     float m_30, m_34, m_38, m_3c;
     vector m_40;
     vector m_4c;
     vector m_58;
     float m_64;
     long m_68, m_6c, m_70;
-    S_DamageContext& operator=(const S_DamageContext& o);
 };
 
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
@@ -184,9 +219,9 @@ public:
     virtual void Enemy_GetAnim_RecoverImpactEffect();
     virtual void Enemy_GetAnimLyingOnGroundDeathWaiting();
     virtual void Enemy_GetAnimEntryDefault();
-    virtual void Enemy_GetAnimEntry(long);
-    virtual void Enemy_HasOneAnimEntry();
-    virtual void Enemy_GetAnimFall();
+    virtual long Enemy_GetAnimEntry(long);
+    virtual long Enemy_HasOneAnimEntry();
+    virtual long Enemy_GetAnimFall();
     virtual void Enemy_PlayAnimImpactShotOnGround();
     virtual void Enemy_GetAnimMixShoot();
     virtual void Enemy_GetAnimProtect();
@@ -275,7 +310,7 @@ public:
     virtual void Enemy_PlayAnimCoverKneelShoot();
     virtual void Enemy_GetParryComponentFromAnim();
     virtual void Enemy_OrderMove(long);
-    virtual void Enemy_UpdateFallDynamic(long, long, long, long, long, long);
+    virtual long Enemy_UpdateFallDynamic(long, long, long, long, long, long);
     virtual void Enemy_IsAlwaysLookingAtTarget();
     virtual void Enemy_IsSmoothing_LookAt();
     virtual void Enemy_IsSmoothing_HeadLookAt();
@@ -353,7 +388,7 @@ public:
     virtual void Enemy_InformEnemyManagerToCloseArena();
     virtual void Enemy_InformFightingInProgress();
     virtual void Enemy_ShouldMoveInWait();
-    virtual void Enemy_ShouldMoveInAttack();
+    virtual long Enemy_ShouldMoveInAttack();
     virtual void Enemy_ShouldRun(float);
     virtual void Enemy_ShouldTakeCover();
     virtual void Enemy_GetDodgeSlashType(long, long);
@@ -365,7 +400,7 @@ public:
     virtual void Enemy_IsDodgeAvailable();
     virtual void Enemy_IsParryAvailable();
     virtual void Enemy_CanParryHiddenMove();
-    virtual void Enemy_CanDodge();
+    virtual long Enemy_CanDodge();
     virtual void Enemy_CanParryBullet();
     virtual void Enemy_CanParrySlash();
     virtual void Enemy_CanDodgeBullet();
@@ -378,7 +413,7 @@ public:
     virtual void Enemy_ShouldPlayRoarAnim();
     virtual void Enemy_ShouldShift();
     virtual void Enemy_ShouldTaunt();
-    virtual void Enemy_ShouldReload();
+    virtual long Enemy_ShouldReload();
     virtual void Enemy_Reload();
     virtual void Enemy_ShouldGoInDefenseAfterProtect();
     virtual void Enemy_Dodge();
@@ -427,7 +462,7 @@ public:
     virtual void Enemy_SetAttackGauge(float);
     virtual void Enemy_IsValidForReflexAttack();
     virtual void Enemy_IsValidForAttack();
-    virtual void Enemy_IsEnemyInFrontOfMePreventMeToShoot();
+    virtual long Enemy_IsEnemyInFrontOfMePreventMeToShoot();
     virtual void Enemy_ChooseAttackPosition();
     virtual void Enemy_ChooseStrongGuardBreaker();
     virtual void Enemy_ChooseAttack();
@@ -592,6 +627,17 @@ public:
     void Enemy_UpdateLiftFallDyn(vector v);
     void Enemy_PlaySound(long s);
     void Enemy_PlayAnimLiftImpactGround();
+    float Enemy_GetMyGroundDistance();
+    long Enemy_ShouldKick();
+    void Enemy_StartShoot();
+    void Enemy_EndShoot();
+    long Enemy_ComputeDodgeLocation();
+    void Enemy_SetEnabledGravity(long g);
+    long Enemy_IsCurrentActionFinished();
+    void Enemy_Sfx_ScaleFade(long s);
+    long Enemy_UpdateRotation(vector v);
+    void Enemy_PlayAnimLift();
+    void Enemy_PlayAnimLiftFall();
 };
 
 class RS2_Enemy : public RS2_Enemy_libs {
@@ -615,7 +661,180 @@ public:
     long _Enemy_Action_GridMove();
 };
 
-// NOT YET WRITTEN: _Enemy_State_Enter
+// _Enemy_State_Enter__9RS2_EnemyFv
+#define FSP_OF() ((FightSpawnPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)E_L(m_vars, 0x1d50), 0, 0)))
+long RS2_Enemy::_Enemy_State_Enter() {
+    long n1;
+    long n2;
+    long one;
+    float zf;
+    void* v;
+    long lbl = SCR_i_GetMetaLabel();
+    if (lbl == 0x27) goto S27;
+    if (lbl == 0x28) goto S28;
+    if (lbl == 0x29) goto S29;
+    if (lbl == 0x2a) goto S2A;
+    if (lbl == 0x2b) goto S2B;
+    if (SCR_TrackTestTransition_C(1) == 0) goto L_AF70;
+    E_L(m_initVars, 0x2e18) = 1;
+    E_L(m_vars, 0x1d70) = 0;
+    E_L(m_vars, 0x1f20) = 0;
+L_AF70:
+    if (SCR_TrackTestTransition_C(2) == 0) goto L_B05C;
+    if (E_L(m_vars, 0x1d68) != 2) goto L_AFA4;
+    if (E_L(m_vars, 0x20) == 8) goto L_B05C;
+    if (E_L(m_vars, 0x20) == 0xd) goto L_B05C;
+L_AFA4:
+    *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
+    *(vector*)((char*)m_vars + 0x5c4) = vector(0.0f, 0.0f, 0.0f);
+    E_L(m_vars, 0x1d60) = -1;
+    E_L(m_vars, 0x1d64) = 1;
+    E_L(m_vars, 0x1d50) = 0;
+    E_L(m_vars, 0x1d54) = 0;
+    E_L(m_initVars, 0x2e18) = 0;
+    Enemy_AddInTargettingManager();
+    DYN_ZDMFlagsSet_C((DYN*)E_P(m_initVars, 0x2d34), 0, 0, 2);
+    Enemy_SetEnabledGravity(1);
+L_B05C:
+    if (SCR_TrackTestTransition_C(4) == 0) goto L_B6A4;
+    if (E_L(m_vars, 0x1d54) != 0) goto L_B454;
+    if (!(Enemy_GetEntryTime() > 0.0f)) goto L_B0E0;
+    Enemy_PlayAnimIdle();
+    SCR_SetMetaLabel(0x27);
+    SCR_InitMetaWait(Enemy_GetEntryTime());
+    return 1;
+S27:
+    if (SCR_b_CheckMetaWait() != 0) goto L_B0D8;
+    return 1;
+L_B0D8:
+    SCR_SetMetaLabel(0);
+L_B0E0:
+    if (Enemy_GetEntryType() == 0) goto L_B3B8;
+    if (Enemy_GetEntryType() == -1) goto L_B3B8;
+    if (Enemy_GetEntryType() != 3) goto L_B190;
+    SCR_InitMetaWait(-1.5f);
+    SCR_SetMetaLabel(0x28);
+S28:
+    n1 = 0;
+    goto L_B180;
+L_B12C:
+    if (n1++ == 0) goto L_B174;
+    return 1;
+L_B144:
+    if (SCR_b_CheckMetaDuring() != 0) goto L_B15C;
+    SCR_SetMetaLabel(0);
+    goto L_B180;
+L_B15C:
+    ((RS2_Pawn_libs*)this)->Pawn_Component_Display(3);
+    Enemy_Sfx_ScaleFade(1);
+L_B174:
+    if (n1-- != 0) goto L_B144;
+L_B180:
+    if (SCR_i_GetMetaLabel() != 0) goto L_B12C;
+    goto L_B3B8;
+L_B190:
+    {
+        MTH_tt_Vector3 pos;
+        MTH_tt_Vector3 sight;
+        OBJ_SightGet_C((OBJ*)E_L(m_vars, 0x1d50), &sight);
+        vector a(sight.x * 10.0f, sight.y * 10.0f, sight.z * 10.0f);
+        OBJ_PosGet_C((OBJ*)E_L(m_vars, 0x1d50), &pos);
+        *(vector*)((char*)m_vars + 0x5e4) = *(vector*)&pos + a;
+    }
+    SCR_SetMetaLabel(0x29);
+S29:
+    if (Enemy_UpdateRotation(*(vector*)((char*)m_vars + 0x5e4)) != 0) return 1;
+    SCR_SetMetaLabel(0);
+    *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
+    E_L(m_initVars, 0x2e18) = (FSP_OF()->FightSpawnPoint_IsEntryInterruptible() == 0);
+    Enemy_SetEnabledGravity(0);
+    E_L(m_vars, 0x4c0) = Enemy_GetAnimEntry(0);
+    E_L(m_vars, 0x4c4) = Enemy_GetAnimEntry(1);
+    E_L(m_vars, 0x4c8) = Enemy_GetAnimEntry(2);
+    if (E_L(m_vars, 0x4c0) == -1) goto L_B3A0;
+    E_L(m_vars, 0x4cc) = -1;
+    E_L(m_vars, 0x4d0) = FSP_OF()->FightSpawnPoint_IsEntryCollisionActivated();
+    SCR_SetMetaLabel(0x2a);
+S2A:
+    {
+        v = m_vars;
+        long r7 = Enemy_HasOneAnimEntry();
+        if (Enemy_UpdateFallDynamic(E_L(v, 0x4c0), E_L(v, 0x4c4), E_L(v, 0x4c8), r7, 1, E_L(v, 0x4d0)) == 1) goto L_B398;
+        return 1;
+    }
+L_B398:
+    SCR_SetMetaLabel(0);
+L_B3A0:
+    E_L(m_initVars, 0x2e18) = 1;
+    Enemy_SetEnabledGravity(1);
+L_B3B8:
+    E_L(m_vars, 0x1d64) = FSP_OF()->FightSpawnPoint_IsGotoUsingGrid();
+    E_L(m_vars, 0x1d68) = FSP_OF()->FightSpawnPoint_GetGotoInterrupt();
+    E_F(m_vars, 0x1d6c) = FSP_OF()->FightSpawnPoint_GetGotoInterruptPlayerRadius();
+    {
+        object o = FSP_OF()->FightSpawnPoint_GetGotoSpawnPoint();
+        E_L(m_vars, 0x1d54) = (long)o.m_handle;
+    }
+L_B454:
+    if (E_L(m_vars, 0x1d54) == 0) goto L_B654;
+    E_L(m_vars, 0x1d60) = FSP_OF()->FightSpawnPoint_GetGotoMode();
+    if (E_L(m_vars, 0x1d60) == 0) goto L_B654;
+    E_L(m_initVars, 0x2e18) = (E_L(m_vars, 0x1d68) == 0);
+    {
+        vector v3c;
+        OBJ_PosGet_C((OBJ*)E_L(m_vars, 0x1d54), (MTH_tt_Vector3*)&v3c);
+        *(vector*)((char*)m_vars + 0x5e4) = v3c;
+    }
+    *(vector*)((char*)m_vars + 0x5c4) = *(vector*)((char*)m_vars + 0x5e4);
+    Enemy_SetMainInfo();
+    Enemy_SetEnabledGravity(1);
+    Enemy_StartAction_Move();
+    SCR_SetMetaLabel(0x2b);
+S2B:
+    n2 = 0;
+    one = 1;
+    zf = 0.0f;
+    goto L_B5D4;
+L_B528:
+    if (n2++ == 0) goto L_B5C8;
+    return 1;
+L_B540:
+    if (Enemy_IsCurrentActionFinished() != 0) goto L_B56C;
+    if (E_L(m_vars, 0x1d70) != 0) goto L_B56C;
+    if (E_L(m_vars, 0x16b4) == 0) goto L_B578;
+L_B56C:
+    SCR_SetMetaLabel(0);
+    goto L_B5D4;
+L_B578:
+    if (zf == E_F(m_vars, 0x1d6c)) goto L_B5C8;
+    {
+        vector v24;
+        vector v30;
+        OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&v24);
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v30);
+        if (MTH_VecDistance_C((MTH_tt_Vector3*)&v30, (MTH_tt_Vector3*)&v24) <= E_F(m_vars, 0x1d6c)) goto L_B5C8;
+    }
+    E_L(m_vars, 0x1d70) = one;
+L_B5C8:
+    if (n2-- != 0) goto L_B540;
+L_B5D4:
+    if (SCR_i_GetMetaLabel() != 0) goto L_B528;
+    Enemy_StopCurrentAction();
+    Enemy_PlayAnimIdle();
+    *(vector*)((char*)m_vars + 0x5e4) = vector(0.0f, 0.0f, 0.0f);
+    *(vector*)((char*)m_vars + 0x5c4) = vector(0.0f, 0.0f, 0.0f);
+    E_L(m_initVars, 0x2e18) = 1;
+L_B654:
+    E_L(m_vars, 0x1d50) = E_L(m_vars, 0x1d54);
+    E_L(m_vars, 0x1d54) = 0;
+    E_L(m_vars, 0x1d68) = 0;
+    if (E_L(m_vars, 0x1d50) == 0) goto L_B690;
+    if (E_L(m_vars, 0x1d70) != 1) goto L_B6A4;
+L_B690:
+    Enemy_GoalUpdate();
+L_B6A4:
+    return 2;
+}
 
 // _Enemy_State_ProtectBroken__9RS2_EnemyFv
 long RS2_Enemy::_Enemy_State_ProtectBroken() {
@@ -660,7 +879,220 @@ L_B858:
     return 2;
 }
 
-// NOT YET WRITTEN: _Enemy_State_Lift
+// _Enemy_State_Lift__9RS2_EnemyFv
+#define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
+long RS2_Enemy::_Enemy_State_Lift() {
+    long n;
+    long r23;
+    long zero;
+    long one;
+    float fl;
+    float f28;
+    float f29;
+    float f30;
+    float f31;
+    long lbl = SCR_i_GetMetaLabel();
+    if (lbl == 0x2e) goto S2E;
+    if (lbl == 0x2f) goto S2F;
+    if (lbl == 0x30) goto S30;
+    if (lbl == 0x31) goto S31;
+    if (lbl == 0x32) goto S32;
+    E_L(m_vars, 0x1a38) = 0;
+    E_L(m_vars, 0x1a3c) = 0;
+    E_L(m_initVars, 0x2ecc) = 0;
+    E_L(m_initVars, 0x2ec8) = 1;
+    E_L(m_vars, 0x1a58) = 0;
+    E_L(m_vars, 0x4c0) = 1;
+    Enemy_SetRotationForImpact();
+    Enemy_ResetAttack();
+    r23 = SCR_ObjMe_C();
+    {
+        MDF* m = OBJ_MDFGet_C((OBJ*)m_obj, 6, 0);
+        if (m != 0) {
+            r23 = (long)SKL_ObjGetByChannel_C((SKL*)m, 2);
+        }
+    }
+    {
+        object oa;
+        object ob;
+        object oc;
+        oa.m_handle = (void*)r23;
+        ob.m_handle = 0;
+        oc.m_handle = (void*)SCR_ObjMe_C();
+        ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(oc, 0x30015, ob, oa);
+    }
+    ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_NotifyLiftSucceed();
+    {
+        object od;
+        od.m_handle = (void*)SCR_ObjMe_C();
+        ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_TriggerLock_Forced(od);
+    }
+    ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Filter_SetTargetMode(1, 2);
+    ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Filter_SetThreshold(1, 0x20);
+    ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Filter_SetAlpha(1, 0x60);
+    ((RS2_SfxManager_libs*)UNIV_NATIVE(0x13e90))->SfxManager_Filter_RenderSet(1, 1);
+    Enemy_PlayAnimLift();
+    SCR_SetMetaLabel(0x2e);
+S2E:
+    n = 0;
+    zero = 0;
+    one = 1;
+    f28 = 36.0f;
+    f31 = 0.55f;
+    f30 = 0.1f;
+    f29 = 0.0f;
+    goto L_BCB4;
+L_BA80:
+    if (n++ == 0) goto L_BCA8;
+    return 1;
+L_BA98:
+    if (Enemy_IsAnimFinished() == 0) goto L_BAB4;
+    SCR_SetMetaLabel(0);
+    goto L_BCB4;
+L_BAB4:
+    r23 = E_L(m_vars, 0x16f0);
+    if (r23 < 0) goto L_BB40;
+    {
+        MTH_tt_Vector3 pos;
+        void* epm = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_24C, 0, 0));
+        vector slot = ((RS2_EnemyPositioningManager_libs*)epm)->EPM_GetSlotPos(r23);
+        OBJ_PosGet_C(m_obj, &pos);
+        pos.z = slot.z;
+        if (!(MTH_VecSqrDistance_C((MTH_tt_Vector3*)&slot, &pos) > f28)) goto L_BB40;
+        ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_24C, 0, 0)))->EPM_ReleaseSlot(E_L(m_vars, 0x16f0));
+        Enemy_SetSlotDestinationIndex(-1);
+    }
+L_BB40:
+    if (E_L(m_vars, 0x4c0) != 1) goto L_BB84;
+    {
+        object t;
+        t = ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_GetLockedTarget();
+        r23 = (long)t.m_handle;
+    }
+    if ((unsigned long)r23 == (unsigned long)SCR_ObjMe_C()) goto L_BB84;
+    E_L(m_vars, 0x4c0) = zero;
+L_BB84:
+    if (ACT_ItemCurGet_C((ACT*)E_P(m_vars, 0x18)) != 1) goto L_BCA8;
+    if (DYN_HasGroundReport_C((DYN*)E_P(m_initVars, 0x2d34)) != 0) goto L_BBC0;
+    if (DYN_HasWallReport_C((DYN*)E_P(m_initVars, 0x2d34)) == 0) goto L_BBC8;
+L_BBC0:
+    E_L(m_vars, 0x1a3c) = one;
+L_BBC8:
+    if (!(E_F(m_vars, 0x8) > f29)) goto L_BC4C;
+    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) > f30)) goto L_BC4C;
+    if (!(ACT_ItemCurTimeRatioGet_C((ACT*)E_P(m_vars, 0x18)) < f31)) goto L_BC4C;
+    if (E_L(m_vars, 0x1a3c) != 0) goto L_BC4C;
+    if (E_L(m_vars, 0x1a58) >= 4) goto L_BC4C;
+    if (E_L(m_vars, 0x4c0) == 0) goto L_BC4C;
+    if (E_L(m_initVars, 0x2ecc) != 0) goto L_BC70;
+    E_L(m_initVars, 0x2ecc) = one;
+    ACT_CurPlaySpeedSet_C((ACT*)E_P(m_vars, 0x18), 0.1f);
+    goto L_BC70;
+L_BC4C:
+    if (E_L(m_initVars, 0x2ecc) == 0) goto L_BC70;
+    E_L(m_initVars, 0x2ecc) = zero;
+    ACT_CurPlaySpeedSet_C((ACT*)E_P(m_vars, 0x18), 1.0f);
+L_BC70:
+    Enemy_UpdateLiftFallDyn(vector(0.0f, 0.0f, 0.0f));
+L_BCA8:
+    if (n-- != 0) goto L_BA98;
+L_BCB4:
+    if (SCR_i_GetMetaLabel() != 0) goto L_BA80;
+    E_L(m_vars, 0x1a3c) = zero;
+    E_L(m_initVars, 0x2ecc) = zero;
+    ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_NotifyLiftFinished();
+    Enemy_PlayAnimLiftFall();
+    SCR_SetMetaLabel(0x2f);
+S2F:
+    r23 = 0;
+    goto L_BD8C;
+L_BD04:
+    if (r23++ == 0) goto L_BD80;
+    return 1;
+L_BD1C:
+    if (Enemy_IsAnimFinished() != 0) goto L_BD3C;
+    if (E_L(m_vars, 0x1a3c) == 0) goto L_BD48;
+L_BD3C:
+    SCR_SetMetaLabel(0);
+    goto L_BD8C;
+L_BD48:
+    Enemy_UpdateLiftFallDyn(vector(0.0f, 0.0f, 0.0f));
+L_BD80:
+    if (r23-- != 0) goto L_BD1C;
+L_BD8C:
+    if (SCR_i_GetMetaLabel() != 0) goto L_BD04;
+    if (E_L(m_vars, 0x1a3c) == 0) goto L_BDB8;
+    if (E_L(m_initVars, 0x2ec4) == 0) goto L_BEA0;
+L_BDB8:
+    *(vector*)((char*)m_vars + 0x510) = vector(0.0f, 0.0f, -25.0f);
+    E_F(m_vars, 0x4d4) = 2.0f;
+    SCR_SetMetaLabel(0x30);
+S30:
+    r23 = 0;
+    f31 = 0.0f;
+    goto L_BE94;
+L_BE0C:
+    if (r23++ == 0) goto L_BE88;
+    return 1;
+L_BE24:
+    if (E_L(m_vars, 0x1a3c) != 0) goto L_BE40;
+    if (E_F(m_vars, 0x4d4) > f31) goto L_BE4C;
+L_BE40:
+    SCR_SetMetaLabel(0);
+    goto L_BE94;
+L_BE4C:
+    {
+        float dt = TIME_GetDT_C();
+        E_F(m_vars, 0x4d4) = E_F(m_vars, 0x4d4) - dt;
+    }
+    Enemy_UpdateLiftFallDyn(*(vector*)((char*)m_vars + 0x510));
+L_BE88:
+    if (r23-- != 0) goto L_BE24;
+L_BE94:
+    if (SCR_i_GetMetaLabel() != 0) goto L_BE0C;
+L_BEA0:
+    E_L(m_vars, 0x1a38) = one;
+    E_L(m_initVars, 0x2ec8) = zero;
+    if (E_L(m_initVars, 0x2ec4) != 0) goto L_BF00;
+    if (E_L(m_vars, 0x1a64) == 0) goto L_BEE4;
+    fl = 1.3f;
+    goto L_BEEC;
+L_BEE4:
+    fl = 1.0f;
+L_BEEC:
+    Enemy_Sfx_Landing(fl);
+L_BF00:
+    if (!(E_F(m_vars, 0x8) > 0.0f)) goto L_BFB4;
+    E_L(m_vars, 0x1f20) = 3;
+    *(S_DamageContext*)((char*)m_vars + 0x1ea8) = *(S_DamageContext*)((char*)m_initVars + 0x98);
+    E_F(m_vars, 0x1f1c) = Enemy_GetImpactEffectDuration();
+    E_L(m_initVars, 0xb14c) = 0;
+    E_L(m_initVars, 0xb150) = 0;
+    Enemy_PlayAnimLiftImpactGround();
+    SCR_SetMetaLabel(0x31);
+S31:
+    if (Enemy_IsAnimFinished() != 0) goto L_BF94;
+    return 1;
+L_BF94:
+    SCR_SetMetaLabel(0);
+    Enemy_GotoState_LyingOnGround();
+    goto L_C018;
+L_BFB4:
+    if (E_L(m_initVars, 0x2ec4) != 0) goto L_BFF4;
+    Enemy_PlayAnimLiftImpactGround();
+    SCR_SetMetaLabel(0x32);
+S32:
+    if (Enemy_IsAnimFinished() != 0) goto L_BFEC;
+    return 1;
+L_BFEC:
+    SCR_SetMetaLabel(0);
+L_BFF4:
+    Enemy_PlaySound(0x1c);
+    Enemy_Kill(1);
+L_C018:
+    E_L(m_vars, 0x1a64) = 0;
+    return 2;
+}
 
 // _Enemy_State_Inactive__9RS2_EnemyFv
 long RS2_Enemy::_Enemy_State_Inactive() {
@@ -669,9 +1101,8 @@ long RS2_Enemy::_Enemy_State_Inactive() {
 
 // _Enemy_State_ImpactLift__9RS2_EnemyFv
 long RS2_Enemy::_Enemy_State_ImpactLift() {
-    long n;
     long slot;
-    vector v;
+    long n;
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 0x33) goto S33;
     if (lbl == 0x34) goto S34;
@@ -703,10 +1134,7 @@ L_C2BC:
     SCR_SetMetaLabel(0);
     goto L_C31C;
 L_C2D8:
-    {
-        vector t(0.0f, 0.0f, -25.0f);
-        Enemy_UpdateLiftFallDyn(t);
-    }
+    Enemy_UpdateLiftFallDyn(vector(0.0f, 0.0f, -25.0f));
 L_C310:
     if (n-- != 0) goto L_C2BC;
 L_C31C:
@@ -725,23 +1153,201 @@ L_C390:
     SCR_SetMetaLabel(0);
     if (!(E_F(m_vars, 0x8) > 0.0f)) goto L_C3C8;
     Enemy_GotoState_LyingOnGround();
-    return 2;
+    goto L_C3EC;
 L_C3C8:
     Enemy_PlaySound(0x1c);
     Enemy_Kill(1);
+L_C3EC:
     return 2;
 }
 
 // NOT YET WRITTEN: _Enemy_State_DeathLift
 
-// NOT YET WRITTEN: _Enemy_State_Falling
+// _Enemy_State_Falling__9RS2_EnemyFv
+long RS2_Enemy::_Enemy_State_Falling() {
+    long lbl = SCR_i_GetMetaLabel();
+    if (lbl == 0x3b) goto S3B;
+    if (lbl == 0x3c) goto S3C;
+    Enemy_SetRotationForImpact();
+    Enemy_ResetAttack();
+    E_F(m_vars, 0x1a50) = Enemy_GetMyGroundDistance();
+    E_L(m_vars, 0x4c0) = Enemy_GetAnimFall();
+    if (E_L(m_vars, 0x4c0) == -1) goto L_CDD0;
+    E_L(m_vars, 0x4cc) = -1;
+    if (!(E_F(m_vars, 0x1a50) < 7.0f)) goto L_CD80;
+    SCR_SetMetaLabel(0x3b);
+S3B:
+    if (Enemy_UpdateFallDynamic(E_L(m_vars, 0x4c0), E_L(m_vars, 0x4c0) + 1, E_L(m_vars, 0x4c0) + 2, 0, 1, 1) != 0) goto L_CD74;
+    return 1;
+L_CD74:
+    SCR_SetMetaLabel(0);
+    goto L_CDD0;
+L_CD80:
+    SCR_SetMetaLabel(0x3c);
+S3C:
+    if (Enemy_UpdateFallDynamic(E_L(m_vars, 0x4c0), E_L(m_vars, 0x4c0) + 1, E_L(m_vars, 0x4c0) + 2, 0, 0, 1) != 0) goto L_CDC8;
+    return 1;
+L_CDC8:
+    SCR_SetMetaLabel(0);
+L_CDD0:
+    if (E_F(m_vars, 0x1a50) >= 7.0f) goto L_CF1C;
+    Enemy_GotoState_Wait();
+    {
+        S_DamageContext c;
+        c.m_00.m_handle = (void*)SCR_ObjMe_C();
+        c.m_08 = 7;
+        c.m_38 = 1e10f;
+        Actor_TakeDamage(c);
+    }
+    goto L_CF30;
+L_CF1C:
+    Enemy_GotoState_Wait();
+L_CF30:
+    return 2;
+}
 
 // _Enemy_Action_Slash__9RS2_EnemyFv
 long RS2_Enemy::_Enemy_Action_Slash() {
     return 2;
 }
 
-// NOT YET WRITTEN: _Enemy_Action_Shoot
+// _Enemy_Action_Shoot__9RS2_EnemyFv
+long RS2_Enemy::_Enemy_Action_Shoot() {
+    long n;
+    long lbl = SCR_i_GetMetaLabel();
+    if (lbl == 0x3d) goto S3D;
+    if (lbl == 0x3e) goto S3E;
+    if (lbl == 0x3f) goto S3F;
+    if (lbl == 0x40) goto S40;
+    E_L(m_vars, 0x454) = 0;
+    if (Enemy_ShouldReload() == 0) goto L_D074;
+    Enemy_PlayAnimGunReload();
+    Enemy_Reload();
+    SCR_SetMetaLabel(0x3d);
+S3D:
+    n = 0;
+    goto L_D064;
+L_CFF0:
+    if (n++ == 0) goto L_D058;
+    return 1;
+L_D008:
+    if (Enemy_IsAnimFinished() == 0) goto L_D024;
+    SCR_SetMetaLabel(0);
+    goto L_D064;
+L_D024:
+    Enemy_SetRotationToTarget();
+    if (Enemy_ShouldKick() != 1) goto L_D058;
+    Enemy_StopCurrentAction();
+    return 2;
+L_D058:
+    if (n-- != 0) goto L_D008;
+L_D064:
+    if (SCR_i_GetMetaLabel() != 0) goto L_CFF0;
+    goto L_D12C;
+L_D074:
+    if (ACT_CurGet_C((ACT*)E_P(m_vars, 0x18)) == 0x117) goto L_D12C;
+    Enemy_PlayAnimGunAim();
+    SCR_SetMetaLabel(0x3e);
+S3E:
+    n = 0;
+    goto L_D120;
+L_D0AC:
+    if (n++ == 0) goto L_D114;
+    return 1;
+L_D0C4:
+    if (Enemy_IsAnimFinished() == 0) goto L_D0E0;
+    SCR_SetMetaLabel(0);
+    goto L_D120;
+L_D0E0:
+    Enemy_SetRotationToTarget();
+    if (Enemy_ShouldKick() != 1) goto L_D114;
+    Enemy_StopCurrentAction();
+    return 2;
+L_D114:
+    if (n-- != 0) goto L_D0C4;
+L_D120:
+    if (SCR_i_GetMetaLabel() != 0) goto L_D0AC;
+L_D12C:
+    Enemy_PlayAnimPreAttack();
+    SCR_InitMetaWait(-0.1f);
+    SCR_SetMetaLabel(0x3f);
+S3F:
+    n = 0;
+    goto L_D1CC;
+L_D15C:
+    if (n++ == 0) goto L_D1C0;
+    return 1;
+L_D174:
+    if (SCR_b_CheckMetaDuring() != 0) goto L_D18C;
+    SCR_SetMetaLabel(0);
+    goto L_D1CC;
+L_D18C:
+    Enemy_SetRotationToTarget();
+    if (Enemy_ShouldKick() != 1) goto L_D1C0;
+    Enemy_StopCurrentAction();
+    return 2;
+L_D1C0:
+    if (n-- != 0) goto L_D174;
+L_D1CC:
+    if (SCR_i_GetMetaLabel() != 0) goto L_D15C;
+    E_L(m_vars, 0x9b4) = 0;
+    goto L_D37C;
+L_D1E8:
+    if (Enemy_IsEnemyInFrontOfMePreventMeToShoot() == 0) goto L_D214;
+    Enemy_StopCurrentAction();
+    return 4;
+L_D214:
+    Enemy_SetRotationToTarget();
+    Enemy_UpdateShootSequence();
+    Enemy_PlayAnimAttack();
+    Enemy_StartShoot();
+    Enemy_WeaponGunShoot();
+    SCR_SetMetaLabel(0x40);
+S40:
+    n = 0;
+    goto L_D2D0;
+L_D27C:
+    if (n++ == 0) goto L_D2C4;
+    return 1;
+L_D294:
+    if (Enemy_IsAnimFinished() == 0) goto L_D2B0;
+    SCR_SetMetaLabel(0);
+    goto L_D2D0;
+L_D2B0:
+    Enemy_SetRotationToTarget();
+L_D2C4:
+    if (n-- != 0) goto L_D294;
+L_D2D0:
+    if (SCR_i_GetMetaLabel() != 0) goto L_D27C;
+    Enemy_EndShoot();
+    if (E_L(m_vars, 0x9b4) < 0) goto L_D2FC;
+    E_L(m_vars, 0x454) = 1;
+L_D2FC:
+    if (E_L(m_vars, 0x454) == 0) goto L_D37C;
+    if (Enemy_ShouldMoveInAttack() == 0) goto L_D37C;
+    if (!(MTH_FloatAbs_C(E_F(m_vars, 0x5c0) - E_F(m_vars, 0x8ec)) > E_F(m_vars, 0x900))) goto L_D37C;
+    if (Enemy_CanGoStraigth(-1.0f) == 0) goto L_D37C;
+    SCR_SetMetaLabel(0);
+    goto L_D3A8;
+L_D37C:
+    if (Enemy_ShouldReload() != 0) goto L_D3A8;
+    if (Enemy_IsPlayerDetected() != 0) goto L_D1E8;
+L_D3A8:
+    E_L(m_vars, 0x454) = 1;
+    if (Enemy_CanDodge() == 0) goto L_D414;
+    if (!(E_F(m_vars, 0x1724) > 0.1f)) goto L_D414;
+    if (Enemy_ComputeDodgeLocation() == 0) goto L_D414;
+    Enemy_GotoState_Dodge();
+    return 4;
+L_D414:
+    E_L(m_vars, 0x454) = 0;
+    if (Enemy_ShouldReload() == 0) goto L_D454;
+    if (Enemy_IsPlayerDetected() == 0) goto L_D454;
+    return 4;
+L_D454:
+    Enemy_StopCurrentAction();
+    return 2;
+}
 
 // _Enemy_Action_Move__9RS2_EnemyFv
 long RS2_Enemy::_Enemy_Action_Move() {

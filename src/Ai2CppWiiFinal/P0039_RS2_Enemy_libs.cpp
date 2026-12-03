@@ -12,6 +12,7 @@ float TIME_Get_C();
 struct ACT;
 extern unsigned long lbl_1_bss_1E0;
 extern unsigned long lbl_1_bss_1F8;
+extern unsigned long lbl_1_bss_1FC;
 extern unsigned long lbl_1_bss_208;
 extern unsigned long lbl_1_bss_210;
 extern unsigned long lbl_1_bss_1E8;
@@ -20,6 +21,14 @@ float OBJ_SqrDist_C(OBJ* a, OBJ* b);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 long ACT_CurGet_C(ACT* a);
 float MTH_FloatRand_C(float a, float b);
+long MTH_IntRand_C(long a, long b);
+long SCR_MainActorGet_C(long a);
+OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+long MTH_FloatNullEpsilon_C(float f);
+long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
 void DBG_TraceObj_C(SCR* scr, long a, OBJ* o);
 void DBG_TraceString_C(SCR* scr, long a, char* s);
 void DBG_TraceEOL_C(SCR* scr, long a);
@@ -27,6 +36,23 @@ void DBG_TraceEOL_C(SCR* scr, long a);
 class RS2_Pawn_Player_libs {
 public:
     long PawnPlr_IsInDashLiftState();
+    void* PawnPlr_GetController();
+    void PawnPlr_NotifyReceivingLiftAttack(long l);
+};
+
+class RS2_AutoTracking_libs {
+public:
+    void RS2_AutoTracking_Notify_EnemyKilled(long l);
+};
+
+class RS2_PlrPower_Shockwave_libs {
+public:
+    vector PlrPower_Shockwave_GetSight();
+};
+
+class RS2_PlayerController_libs {
+public:
+    void PC_TriggerLock_Forced(object o);
 };
 
 class RS2_EnemyManager_libs {
@@ -34,6 +60,7 @@ public:
     long EnemyManager_IsNewAttackLaunchingMustBeAvoided();
     long EnemyManager_AllowEnemyToSlash(object o);
     void EnemyManager_SetMostDangerousEnemy(object o);
+    void EnemyManager_RemoveFromAttackPosition(object o);
 };
 
 struct MDF;
@@ -314,11 +341,11 @@ public:
     virtual void Enemy_ChooseDodgeDir(long, long, long);
     virtual long Enemy_IsStateAllowProject();
     virtual void Enemy_IsStateAllowParry();
-    virtual void Enemy_IsStateAllowReflexParry();
+    virtual long Enemy_IsStateAllowReflexParry();
     virtual void Enemy_IsStateAllowDodge();
     virtual void Enemy_IsDodgeAvailable();
     virtual void Enemy_IsParryAvailable();
-    virtual void Enemy_CanParryHiddenMove();
+    virtual long Enemy_CanParryHiddenMove();
     virtual void Enemy_CanDodge();
     virtual void Enemy_CanParryBullet();
     virtual void Enemy_CanParrySlash();
@@ -360,7 +387,7 @@ public:
     virtual void Enemy_UseShield();
     virtual void Enemy_CanProtect();
     virtual long Enemy_IsAttacking();
-    virtual void Enemy_IsSlashing();
+    virtual long Enemy_IsSlashing();
     virtual void Enemy_IsInShiftMove();
     virtual void Enemy_IsTaunting();
     virtual void Enemy_IsBuffed();
@@ -448,18 +475,46 @@ public:
     virtual void Enemy_NotifyInVolumeHole(object);
     virtual void Enemy_Kill(long);
     virtual long Enemy_IsParryMeleeSucceed();
-    virtual void Enemy_IsReflexParryMeleeSucceed(long, float, float, float, long);
-    virtual void Enemy_IsParryGunSucceed();
-    virtual void Enemy_IsParryDirInTheGoodDirectionOfImpact(long, long);
+    virtual long Enemy_IsReflexParryMeleeSucceed(long, float, float, float, long);
+    virtual long Enemy_IsParryGunSucceed();
+    virtual long Enemy_IsParryDirInTheGoodDirectionOfImpact(long, long);
     virtual void Enemy_ProcessArmourProtectFailed(long);
     virtual void Enemy_ProcessArmourProtectSucceeded();
     virtual long Enemy_CanArmourPartBeDestroyed(long);
     virtual long Enemy_ShouldCounterAfterProtect();
-    virtual void Enemy_ProcessProtectOnTakeDamage(long);
+    virtual long Enemy_ProcessProtectOnTakeDamage(long);
     virtual float Enemy_GetImpactEffectDuration();
     virtual long Enemy_CanBeProjectedToStanceLying();
     virtual long Enemy_CanBeProjectedToStanceKneeling();
     virtual long Enemy_CanBeProjectedToStanceStanding();
+    virtual void Enemy_ProcessImpactEffect(long);
+    virtual void Enemy_ProcessImpactReaction();
+    virtual void Enemy_ProcessHiddenMoveReaction();
+    virtual void Enemy_GetImpactMixFactor();
+    virtual void Enemy_ProcessImpactMix();
+    virtual void Enemy_IgnoreTakeDamage();
+    virtual void Enemy_ProcessImpactLocation();
+    virtual void Enemy_ProcessFriendlyFireReaction();
+    virtual void Enemy_ProcessChainCount();
+    virtual void Enemy_ProcessDamageComboResult();
+    virtual void Enemy_Sfx_Reset();
+    virtual void Enemy_Sfx_GetImpactGameMat();
+    virtual void Enemy_Sfx_GetImpactSfxScale();
+    virtual void Enemy_Sfx_Hit(long&);
+    virtual void Enemy_Sfx_AttackBuildUp(long);
+    virtual void Enemy_Sfx_AttackJump(long);
+    virtual void Enemy_Sfx_StrongGuardBreakerBuildUp(long);
+    virtual void Enemy_Sfx_Landing(float);
+    virtual void Enemy_Sfx_FootStep(long);
+    virtual void Enemy_Sfx_InitializeWeaponTrail(object, object, vector, vector);
+    virtual void Enemy_Sfx_AttackHitGround(float);
+    virtual void Enemy_Sfx_AttackSlideGround(long, float);
+    virtual void Enemy_GetDeflectPosition();
+    virtual void Enemy_Sfx_Deflect();
+    virtual void Enemy_Sfx_SetBuffState(long, float);
+    virtual void Enemy_Sfx_Buffed();
+    virtual void Enemy_Sfx_BuffedStop();
+    virtual void Enemy_UpdateAnimWait();
     long Enemy_IsMyTargetSeeMeFront();
     long Enemy_IsMyTargetSeeMeVeryFront();
     long Enemy_IsAttackDistanceOK();
@@ -471,12 +526,16 @@ public:
     void Enemy_Sfx_HitArmour();
     void Enemy_DestroyArmourId(long l);
     long Enemy_IsLifted();
+    long Enemy_ProcessArmourProtectOnTakeDamage();
     long Enemy_ShouldSlash();
     void Enemy_SetLastEnemyAlive();
     long Enemy_BehaviourAttack_Init(SCR*);
     long Enemy_IsLastDamageInSpecialPowerOrHiddenMove();
     long Enemy_ShouldImpactMixOnlyDuringLift();
     void Enemy_FakeDamageReactionOnEarthquake();
+    void Enemy_ForceLockTarget();
+    void Enemy_ProcessDodgeShockwave();
+    void Enemy_ProcessProtectSucceed();
 };
 
 // Enemy_ShouldSlash__14RS2_Enemy_libsFv
@@ -821,6 +880,7 @@ long RS2_Enemy_libs::Enemy_ShouldBeLifted() {
     }
     return r;
 }
+
 // Enemy_NotifyDodge__14RS2_Enemy_libsFl
 void RS2_Enemy_libs::Enemy_NotifyDodge(long l) {
     SCR2CPP_Context ctx(m_scr);
@@ -952,6 +1012,56 @@ long RS2_Enemy_libs::Enemy_CanBeProjectedToStanceStanding() {
     return 0;
 }
 
+// Enemy_ForceLockTarget__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ForceLockTarget() {
+    SCR2CPP_Context ctx(m_scr);
+    void* ma = (void*)SCR_MainActorGet_C(0);
+    if (ma != 0) {
+        void* a0 = FLD(void*, FLD(void*, this, 0), 4);
+        SCR* sc = FLD(SCR*, FLD(void*, this, 0), 0);
+        long r = OBJ_GetModifier(sc, *(object*)&a0, *(object*)&ma, lbl_1_bss_1E8);
+        if (r != 0) {
+            RS2_Pawn_Player_libs* pl = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(m_scr);
+            void* ctl = pl->PawnPlr_GetController();
+            if (ctl != 0) {
+                object me;
+                me.m_handle = SCR_ObjMe_C();
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctl))->PC_TriggerLock_Forced(me);
+            }
+            long s = FLD(long, FLD(void*, this, 0x7c), 0x2f48);
+            if (s == 2 || s == 3 || (unsigned long)(s - 5) <= 1) {
+                ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)r))->PawnPlr_NotifyReceivingLiftAttack(1);
+            } else {
+                ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)r))->PawnPlr_NotifyReceivingLiftAttack(0);
+            }
+        }
+    }
+}
+
+// Enemy_ProcessDodgeShockwave__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ProcessDodgeShockwave() {
+    SCR2CPP_Context ctx(m_scr);
+    vector sight = ((RS2_PlrPower_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_210, 0, 0)))->PlrPower_Shockwave_GetSight();
+    vector p8;
+    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), &p8);
+    vector p14;
+    OBJ_PosGet_C(m_obj, &p14);
+    vector d = p14 - p8;
+    vector cross;
+    vector n;
+    MTH_VecNormalize_C(&d, &n);
+    if (MTH_VecDotProduct_C(&sight, &n) > 0.92f) {
+        MTH_VecCrossProduct_C(&sight, &n, &cross);
+        if (MTH_FloatNullEpsilon_C(cross.y) != 0) {
+            FLD(long, FLD(void*, this, 0x78), 0x48c) = 4 + (FLD(long, FLD(void*, this, 0x78), 0x48c) == 4);
+        } else if (cross.y > 0.0f) {
+            FLD(long, FLD(void*, this, 0x78), 0x48c) = 5;
+        } else {
+            FLD(long, FLD(void*, this, 0x78), 0x48c) = 4;
+        }
+        Enemy_GotoState_DodgeBullet();
+    }
+}
 
 // Enemy_NotifyInVolumeHole__14RS2_Enemy_libsF6object
 void RS2_Enemy_libs::Enemy_NotifyInVolumeHole(object o) {
@@ -961,6 +1071,44 @@ void RS2_Enemy_libs::Enemy_NotifyInVolumeHole(object o) {
         return;
     }
     Enemy_GotoState_Falling();
+}
+
+// Enemy_Kill__14RS2_Enemy_libsFl
+void RS2_Enemy_libs::Enemy_Kill(long l) {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1FC, 0, 0)))->RS2_AutoTracking_Notify_EnemyKilled(FLD(long, FLD(void*, this, 0x7c), 0xa0));
+    if (FLD(long, FLD(void*, this, 0x78), 0) != 0) {
+        FLD(float, FLD(void*, this, 0x78), 0x8) = 0.0f;
+        FLD(long, FLD(void*, this, 0x78), 0x17cc) = l;
+        object me;
+        me.m_handle = SCR_ObjMe_C();
+        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_RemoveFromAttackPosition(me);
+        long s = FLD(long, FLD(void*, this, 0x78), 0x20);
+        if (s != 2 && s != 0x13 && s != 0x27) {
+            if (FLD(long, FLD(void*, this, 0x78), 0x578) != 0) {
+                Enemy_Sfx_SetBuffState(0, 0.0f);
+            }
+            if (FLD(long, FLD(void*, this, 0x78), 0x570) != 0) {
+                Enemy_Sfx_BuffedStop();
+            }
+            FLD(long, FLD(void*, this, 0x78), 0x1f20) = 0;
+            FLD(float, FLD(void*, this, 0x78), 0x1f1c) = 0.0f;
+            FLD(float, FLD(void*, this, 0x78), 0x1f4) = TIME_Get_C();
+            FLD(float, FLD(void*, this, 0x78), 0x558) = FLD(float, FLD(void*, this, 0x78), 0x1f4);
+            if (FLD(long, FLD(void*, this, 0x7c), 0x2ec4) != 0) {
+                FLD(long, FLD(void*, this, 0x7c), 0x2ec4) = 0;
+                FLD(long, FLD(void*, this, 0x78), 0x200) = 1;
+                Enemy_GotoState_DeathFall();
+            } else {
+                s = FLD(long, FLD(void*, this, 0x78), 0x20);
+                if ((unsigned long)(s - 0x11) <= 1) {
+                    Enemy_GotoState_DeathLift();
+                } else {
+                    Enemy_GotoState_Death();
+                }
+            }
+        }
+    }
 }
 
 // Enemy_IsParryMeleeSucceed__14RS2_Enemy_libsFv
@@ -973,17 +1121,20 @@ long RS2_Enemy_libs::Enemy_IsParryMeleeSucceed() {
     if (FLD(long, FLD(void*, this, 0x7c), 0xb0) < 4) {
         if ((FLD(long, FLD(void*, this, 0x7c), 0x2e28) & FLD(long, FLD(void*, this, 0x7c), 0xac)) != 0) {
             if ((FLD(long, FLD(void*, this, 0x78), 0x61c) & FLD(long, FLD(void*, this, 0x78), 0x29c)) == 0) {
-                return 1;
+                goto parry_yes;
             }
             FLD(long, FLD(void*, this, 0x7c), 0x2e54) += 1;
             FLD(float, FLD(void*, this, 0x7c), 0x2edc) = TIME_Get_C();
             if (FLD(long, FLD(void*, this, 0x7c), 0x2e54) < FLD(long, FLD(void*, this, 0x7c), 0x2e3c)) {
-                return 0;
+                goto parry_no;
             }
             if (FLD(long, FLD(void*, this, 0x7c), 0x2e2c) <= FLD(long, FLD(void*, this, 0x7c), 0x2e38)) {
-                return 1;
+                goto parry_yes;
             }
+        parry_no:
             return 0;
+        parry_yes:
+            return 1;
         }
         return 0;
     }
@@ -1002,4 +1153,234 @@ long RS2_Enemy_libs::Enemy_IsParryMeleeSucceed() {
     FLD(long, FLD(void*, this, 0x7c), 0x108) = 8;
     FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = 0.0f;
     return 0;
+}
+
+// Enemy_IsReflexParryMeleeSucceed__14RS2_Enemy_libsFlfffl
+long RS2_Enemy_libs::Enemy_IsReflexParryMeleeSucceed(long a, float f1, float f2, float f3, long e) {
+    SCR2CPP_Context ctx(m_scr);
+    if (Enemy_IsStateAllowReflexParry() == 0) {
+        return 0;
+    }
+    void* c = FLD(void*, this, 0x7c);
+    if (FLD(long, c, 0x2ef0) > 0) {
+        return 1;
+    }
+    if (FLD(long, c, 0x2e7c) >= a) {
+        FLD(float, c, 0x2e5c) = FLD(float, c, 0x2e5c) + f1;
+        if (FLD(long, c, 0xb0) > 2) {
+            FLD(float, c, 0x2e5c) = FLD(float, c, 0x2e5c) + f2;
+        }
+        if (Enemy_IsInDangerMode() != 0) {
+            FLD(float, c, 0x2e5c) = FLD(float, c, 0x2e5c) + f3;
+        }
+        float r = MTH_FloatRand_C(0.0f, 1.0f);
+        if (FLD(float, c, 0x2e5c) > r) {
+            if (FLD(long, c, 0xbc) != 2) {
+                if (e != 0) {
+                    FLD(long, c, 0x2e54) = FLD(long, c, 0x2e3c);
+                }
+                FLD(long, c, 0x2e2c) = 0;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// Enemy_IsParryGunSucceed__14RS2_Enemy_libsFv
+long RS2_Enemy_libs::Enemy_IsParryGunSucceed() {
+    SCR2CPP_Context ctx(m_scr);
+    void* c = FLD(void*, this, 0x7c);
+    long rnd = MTH_IntRand_C(0, 3);
+    long lim = FLD(long, c, 0x2e70) + rnd;
+    if ((unsigned long)(FLD(long, c, 0x104) - 3) <= 3) {
+        return 0;
+    }
+    if (FLD(long, c, 0xb0) < 4 && (FLD(long, FLD(void*, this, 0x78), 0x61c) & FLD(long, FLD(void*, this, 0x78), 0x29c)) != 0) {
+        return 0;
+    }
+    if (FLD(long, c, 0xb0) > 2) {
+        if (Enemy_IsLastImpactCloseShootGun() == 0) {
+            FLD(long, FLD(void*, this, 0x7c), 0x108) = 8;
+            FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = 0.0f;
+        }
+        return 0;
+    }
+    if (Enemy_IsLastImpactCloseShootGun() != 0) {
+        FLD(long, FLD(void*, this, 0x7c), 0x108) = 8;
+        FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = 0.0f;
+        return 0;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2e2c) < FLD(long, FLD(void*, this, 0x7c), 0x2e38) && FLD(long, FLD(void*, this, 0x7c), 0xbc) != 2 && FLD(long, FLD(void*, this, 0x7c), 0x2e68) < lim) {
+        return 1;
+    }
+    FLD(long, FLD(void*, this, 0x7c), 0x108) = 8;
+    FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = 0.0f;
+    return 0;
+}
+
+// Enemy_IsParryDirInTheGoodDirectionOfImpact__14RS2_Enemy_libsFll
+long RS2_Enemy_libs::Enemy_IsParryDirInTheGoodDirectionOfImpact(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 1;
+    switch (a) {
+    case 0:
+        r = 0;
+        break;
+    case 1:
+        r = 1;
+        break;
+    case 2:
+        if (b != 1) {
+            r = 0;
+        }
+        break;
+    case 3:
+        if (b != 2) {
+            r = 0;
+        }
+        break;
+    case 4:
+        if (b != 8 && b != 4) {
+            r = 0;
+        }
+        break;
+    case 5:
+        if (b != 1 && b != 8 && b != 4) {
+            r = 0;
+        }
+        break;
+    case 6:
+        if (b != 1 && b != 2) {
+            r = 0;
+        }
+        break;
+    case 7:
+        if (b != 2 && b != 8 && b != 4) {
+            r = 0;
+        }
+        break;
+    }
+    return r;
+}
+
+// Enemy_ProcessProtectSucceed__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_ProcessProtectSucceed() {
+    SCR2CPP_Context ctx(m_scr);
+    if (Enemy_ShouldCounterAfterProtect() != 0) {
+        FLD(long, FLD(void*, this, 0x7c), 0x108) = 0x10;
+        void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
+        void (*fp)(void*, long) = *(void (**)(void*, long))(*(char**)((char*)nat + 4) + 0x40);
+        fp(nat, 0x10);
+        FLD(long, FLD(void*, this, 0x7c), 0x2e1c) = 0;
+        FLD(long, FLD(void*, this, 0x7c), 0x2e68) = 0;
+        FLD(long, FLD(void*, this, 0x7c), 0x2e54) = 0;
+        FLD(long, FLD(void*, this, 0x7c), 0x2e2c) = 0;
+        FLD(long, FLD(void*, this, 0x7c), 0x2e30) = 0;
+    } else {
+        FLD(long, FLD(void*, this, 0x7c), 0x108) = 4;
+        void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
+        void (*fp)(void*, long) = *(void (**)(void*, long))(*(char**)((char*)nat + 4) + 0x40);
+        fp(nat, 4);
+        FLD(long, FLD(void*, this, 0x7c), 0x2e1c) = 1;
+        long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
+        if (a0 == 2 || a0 == 13) {
+            FLD(long, FLD(void*, this, 0x7c), 0x2e68) += 1;
+        } else {
+            FLD(long, FLD(void*, this, 0x7c), 0x2e54) += 1;
+        }
+        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
+            FLD(long, FLD(void*, this, 0x7c), 0x2e30) = FLD(long, FLD(void*, this, 0x7c), 0x2e2c);
+            FLD(long, FLD(void*, this, 0x7c), 0x2e2c) += 1;
+        } else {
+            long x = FLD(long, FLD(void*, this, 0x7c), 0x2e2c);
+            if (x > 0 && x <= FLD(long, FLD(void*, this, 0x7c), 0x2e30)) {
+                FLD(long, FLD(void*, this, 0x7c), 0x2e30) = x;
+                FLD(long, FLD(void*, this, 0x7c), 0x2e2c) = x - 1;
+            } else {
+                FLD(long, FLD(void*, this, 0x7c), 0x2e30) = x;
+            }
+        }
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xb0) < 4) {
+        long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
+        if (a0 == 1 || a0 == 5) {
+            void* h = SCR_ObjMe_C();
+            void* nat = SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c));
+            void (*fp)(void*, object*) = *(void (**)(void*, object*))(*(char**)((char*)nat + 4) + 0xc0);
+            fp(nat, (object*)&h);
+        }
+    }
+    FLD(float, FLD(void*, this, 0x7c), 0x2edc) = TIME_Get_C();
+    FLD(long, FLD(void*, this, 0x7c), 0x2e7c) = 0;
+    Enemy_GotoState_Protect();
+}
+
+// Enemy_ProcessProtectOnTakeDamage__14RS2_Enemy_libsFl
+long RS2_Enemy_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x78), 0x2b90) != 0) {
+        FLD(long, FLD(void*, this, 0x78), 0x2bf4) = FLD(long, FLD(void*, this, 0x78), 0x2bf4) + 1;
+    }
+    long flag = 0;
+    long old618 = FLD(long, FLD(void*, this, 0x78), 0x618);
+    if (Enemy_ProcessArmourProtectOnTakeDamage() != 0) {
+        flag = 1;
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0x2d68) != 0 || FLD(long, FLD(void*, this, 0x7c), 0x2d70) != 0 || FLD(long, FLD(void*, this, 0x7c), 0x2d74) != 0) {
+        long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
+        if (a0 == 1 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0 && FLD(long, FLD(void*, this, 0x7c), 0x2d68) != 0) {
+            flag = 1;
+        }
+        if (a0 == 6 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0 && FLD(long, FLD(void*, this, 0x7c), 0x2d74) != 0) {
+            flag = 1;
+        }
+        if ((a0 == 2 || a0 == 13) && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0 && FLD(long, FLD(void*, this, 0x7c), 0x2d70) != 0) {
+            flag = 1;
+        }
+        if (a0 == 5 && FLD(long, FLD(void*, this, 0x78), 0x59c) != 0 && FLD(long, FLD(void*, this, 0x7c), 0x2d68) != 0) {
+            flag = 1;
+        }
+    }
+    long s = FLD(long, FLD(void*, this, 0x78), 0x20);
+    if ((unsigned long)(s - 0x11) <= 1) {
+        goto set0;
+    }
+    if (s == 8) {
+        if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
+            long t = FLD(long, FLD(void*, this, 0x78), 0x424);
+            if (FLD(long, FLD(void*, this, 0x7c), 0x2e7c) < t || t <= 0) {
+                flag = 0;
+            } else {
+                flag = 1;
+            }
+        }
+        if (FLD(long, FLD(void*, this, 0x78), 0x428) != 0) {
+            if (Enemy_IsParryDirInTheGoodDirectionOfImpact(FLD(long, FLD(void*, this, 0x7c), 0x2e48), FLD(long, FLD(void*, this, 0x7c), 0xac)) != 0) {
+                flag = 1;
+            }
+            if (FLD(long, FLD(void*, this, 0x78), 0x614) > 0 && old618 == FLD(long, FLD(void*, this, 0x78), 0x618)) {
+                flag = 1;
+            }
+        }
+    } else if (s == 0xa || s == 0xd || s == 6) {
+set0:
+        flag = 0;
+    }
+    if (Enemy_IsSlashing() != 0) {
+        if (old618 > FLD(long, FLD(void*, this, 0x78), 0x618)) {
+            flag = 0;
+        }
+    }
+    if (FLD(long, FLD(void*, this, 0x78), 0x20) == 0x13) {
+        flag = 1;
+    }
+    if (Enemy_CanParryHiddenMove() == 0) {
+        flag = 0;
+    }
+    if (flag == 0) {
+        return 0;
+    }
+    Enemy_ProcessProtectSucceed();
+    return 1;
 }

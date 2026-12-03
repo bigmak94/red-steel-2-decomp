@@ -62,3 +62,10 @@ Read this before starting: it saves you time. Declare these locally in your file
 - Some functions address several debug string literals through ONE base (`lis/addi lbl_1_rodata_XXX` then
   offsets). Our compiler gives each literal its own base. `-str pool`, `pool_strings` tried: no fix yet.
 - `SCR_ObjMe_C()` result stored into an `object` local: original keeps it in a register longer. Unsolved.
+- Call arguments are evaluated RIGHT TO LEFT. Passing by-value `vector`/`object` temporaries inline in
+  the call (e.g. `f(..., vector(0,0,0), object(), ...)`) reproduces the original temp/stack layout;
+  hoisting them into named locals usually does not. (P0042, P0041, P0034)
+- ctor/dtor of deep classes (RS2_Enemy_libs etc.) only match with the REAL parent chain: use
+  `tools/classgen.py <Class>` instead of a flat class.
+- Returning an `object` field: `return *(object*)&m_vars->field;` matches; a named `object r; r.m_handle=..;
+  return r;` adds the default-ctor store. `object x;` always runs the default ctor (stores 0). (P0056)

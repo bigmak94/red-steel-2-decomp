@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""
+Generate C++ class declarations (inheritance chain + virtual functions in vtable order)
+for a class of Ai2CppWiiFinal.rso, from the original vtables.
+
+  python tools/classgen.py RS2_Enemy_libs          # print declarations for the whole chain
+  python tools/classgen.py RS2_Enemy_libs --chain  # just print the inheritance chain
+
+Data members are NOT known: each class gets a `// members:` placeholder comment. Return types
+are inferred from the original code (r3 / f1 written before returning); check them.
+"""
+import json
+import re
+import subprocess
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).parent))
+import fmatch  # noqa: E402
+
+DTK = ROOT / "tools_bin" / "dtk.exe"
+if not DTK.exists():
+    DTK = ROOT / "build" / "tools" / "dtk.exe"
+CACHE = ROOT / "build" / "classgen_cache.json"
+IFACES = ["Damage_LIB", "CheckPoint_LIB", "Message_LIB", "Ingredient_LIB", "Quest_LIB"]
+
+
+def load_vtables():
+    vts = {}
+    asm_dir = ROOT / "build/RD2E41/Ai2CppWiiFinal/asm"
+    for asm in sorted(asm_dir.glob("*.s")):
+        if "_text" in asm.stem:
+            continue
+        cur = None
+        for line in asm.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r'\.obj "?__vt__(\d+)(\w+?)"?, ', line)
+            if m and len(m.group(2)) >= int(m.group(1)):
+                cur = m.group(2)[: int(m.group(1))]
+                vts[cur] = []
+                continue
+            if cur is not None:
+                if line.startswith(".endobj"):
+                    cur = None
+                    continue
+                m = re.match(r'\s*\.4byte\s+"?([^"]+?)"?\s*$', line)
+                if m:
+                    vts[cur].append(m.group(1))
+    return vts
+
+
+def split_blocks(entries):
+    """Primary block (after the 2 header words) and secondary blocks (each after a 0,0 header)."""
+    blocks, cur, i = [], [], 2
+    while i < len(entries):
+        if entries[i] == "0x00000000" and i + 1 < len(entries) and entries[i + 1] == "0x00000000":
+            blocks.append(cur); cur = []; i += 2; continue
+        if entries[i] != "0x00000000":
+            cur.append(entries[i])
+        i += 1
+    blocks.append(cur)
+    return blocks[0], [b for b in blocks[1:] if b]
+
+
+def method_key(sym):
+    """Method identity independent of the defining class: name + parameter mangling."""
+    s = re.sub(r"^@\d+@\d+@", "", sym)
+    if s.startswith("__dt__"):
+        return "~"
+    m = re.match(r"^(.+?)__(\d+)(\w+)$", s)
+    if not m:
+        return s
+    name, n, rest = m.group(1), int(m.group(2)), m.group(3)
+    return name + "|" + rest[n:]
+
+
+def owner_class(sym):
+    s = re.sub(r"^@\d+@\d+@", "", sym)
+    m = re.match(r"^.+?__(\d+)(\w+)$", s)
+    if not m:
+        return None
+    return m.group(2)[: int(m.group(1))]
+
+
+@lru_cache(maxsize=None)
+def demangle(sym):
+    p = subprocess.run([str(DTK), "demangle", sym], capture_output=True, text=True)
+    return p.stdout.strip() or sym
+
+
+_RET = None
+
+
+def all_rets():
+    """Return-type guess for every RSO function, computed once and cached."""
+    global _RET
+    if _RET is not None:
+        return _RET
+    asm_dir = ROOT / "build/RD2E41/Ai2CppWiiFinal/asm"
+    newest = max(p.stat().st_mtime for p in asm_dir.glob("*.s"))
+    if CACHE.exists() and CACHE.stat().st_mtime >= newest:
+        _RET = json.load(open(CACHE))
+        return _RET
+    _RET = {}
+    for asm in sorted(asm_dir.glob("*_text.s")):
+        name, body = None, []
+        for line in asm.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith(".fn "):
+                name, body = line[4:].split(",")[0].strip().strip('"'), []
+            elif line.startswith(".endfn") and name:
+                _RET[name] = ret_from_lines(body); name = None
+            elif name and "*/" in line:
+                body.append(line.split("*/")[-1].strip())
+    json.dump(_RET, open(CACHE, "w"))
+    return _RET
+
+
+def infer_ret(sym, idx=None):
+    return all_rets().get(sym)
+
+
+def ret_from_lines(a):
+    if not a:
+        return None
+    if a[0].startswith("b ") and len(a) == 1:
+        return None  # tail call: unknown
+    last_bl = max([i for i, l in enumerate(a) if l.startswith("bl ")] + [-1])
+    tail = a[last_bl + 1:]
+    if any(re.match(r"(fmr|lfs|lfd|fadds|fsubs|fmuls|fdivs|fneg|fabs|frsp) f1,", l) for l in tail):
+        return "float"
+    if any(re.match(r"(li|mr|lwz|lha|lhz|lbz|addi|lis|ori|rlwinm|clrlwi|neg|subf|or|and|srawi|cntlzw|extsh|extsb|xor|add) r3,", l) for l in tail):
+        return "long"
+    if last_bl == -1:
+        # leaf: any write to r3 at all?
+        if any(re.match(r"\w+\.? r3,", l) and not l.startswith(("stw", "stfs", "cmp")) for l in a):
+            return "long"
+    return "void"
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__); return 1
+    cls = sys.argv[1]
+    vts = load_vtables()
+    if cls not in vts:
+        print(f"no vtable for {cls}"); return 1
+    prim = {c: split_blocks(v)[0] for c, v in vts.items()}
+    sec = {c: split_blocks(v)[1] for c, v in vts.items()}
+    keys = {c: [method_key(s) for s in p] for c, p in prim.items()}
+
+    def parent_of(c):
+        """Parent = class X whose vtable is a prefix of c's, where every slot is either the very
+        same symbol or overridden by c; prefer the longest, then the one with most own slots."""
+        best, bscore = None, (-1, -1)
+        pc = prim[c]
+        for o, po in prim.items():
+            if o == c or o == "SCR2CPP_BaseModel" or len(po) > len(pc) or len(po) < 5:
+                continue
+            ok = True
+            own = 0
+            for a, b in zip(po, pc):
+                if a == b:
+                    own += owner_class(a) == o
+                    continue
+                if method_key(a) == method_key(b) and owner_class(b) == c:
+                    continue
+                ok = False
+                break
+            if ok and (own > 0 or o == c + "_libs"):
+                score = (len(po), own)
+                if score > bscore:
+                    best, bscore = o, score
+        return best
+
+    chain = [cls]
+    while True:
+        p = parent_of(chain[-1])
+        if not p or p in chain:
+            break
+        chain.append(p)
+    chain.reverse()
+    if "--chain" in sys.argv:
+        print(" -> ".join(["SCR2CPP_BaseModel"] + chain)); return 0
+
+    idx = fmatch.get_index()
+    iface_ret = {}
+    for m in re.finditer(r"virtual\s+([\w*]+)\s+(\w+)\(", (ROOT / "include/ai2cpp/interfaces.h").read_text(encoding="utf-8")):
+        iface_ret[m.group(2)] = m.group(1)
+    slot_ret = {}
+    for c2, p2 in prim.items():
+        for sym2 in p2:
+            r = infer_ret(sym2)
+            k2 = method_key(sym2)
+            if r and r != "void":
+                slot_ret[k2] = r if slot_ret.get(k2) in (None, "void", r) else slot_ret[k2]
+            elif r == "void":
+                slot_ret.setdefault(k2, "void")
+
+    def ifaces_of(c):
+        found = []
+        for blk in sec[c]:
+            names = " ".join(blk)
+            for i in IFACES:
+                if f"{len(i)}{i}" in names and i not in found:
+                    found.append(i)
+            # thunk-only blocks: identify by method names
+            if not any(f"{len(i)}{i}" in names for i in IFACES):
+                if "MSGLIB_" in names: found.append("Message_LIB")
+                elif "Checkpoint" in names or "Chkp" in names: found.append("CheckPoint_LIB")
+                elif "TakeDamage" in names or "DamageContext" in names: found.append("Damage_LIB")
+                elif "LibIngredient" in names: found.append("Ingredient_LIB")
+                elif "Quest" in names: found.append("Quest_LIB")
+        return [i for i in dict.fromkeys(found)]
+
+    out = ['#include "ai2cpp/interfaces.h"', "",
+           f"// Generated by tools/classgen.py {cls}: chain " + " -> ".join(["SCR2CPP_BaseModel"] + chain),
+           "// Virtual functions are in original vtable order. Members are NOT generated: add them",
+           "// (with char padding) at the offsets you see in the asm. Check inferred return types.", ""]
+    prev, prev_keys, prev_ifaces = "SCR2CPP_BaseModel", keys.get("__none__", None), []
+    base_keys = []
+    for c in chain:
+        my_ifaces = ifaces_of(c)
+        new_ifaces = [i for i in my_ifaces if i not in prev_ifaces]
+        bases = [f"public {prev}"] + [f"public virtual {i}" for i in new_ifaces]
+        cls_start = len(out)
+        out.append(f"class {c} : {', '.join(bases)} {{")
+        out.append("public:")
+        out.append(f"    // members: (unknown) - own fields go here")
+        out.append(f"    {c}(SCR* scr);")
+        for k, sym in zip(keys[c], prim[c]):
+            if k in base_keys and owner_class(sym) != c:
+                continue
+            if k == "~":
+                if owner_class(sym) == c:
+                    out.append(f"    virtual ~{c}();")
+                continue
+            if k.startswith("Cast_") and owner_class(sym) != c:
+                continue
+            if k in base_keys and owner_class(sym) == c:
+                pass  # override
+            elif owner_class(sym) != c and k not in base_keys:
+                pass  # new slot introduced by c but implemented elsewhere? still declare
+            dm = demangle(sym)
+            m = re.match(r"^[\w:]+::(\w+)\((.*)\)(\s*const)?$", dm)
+            if not m:
+                out.append(f"    // ?? {sym}"); continue
+            name, params, const = m.group(1), m.group(2), m.group(3) or ""
+            if owner_class(sym) != c and k in base_keys:
+                continue
+            ret = iface_ret.get(name) or slot_ret.get(k) or infer_ret(sym) or "void"
+            if name.startswith("Cast_"):
+                ret = name[5:] + "*"
+            out.append(f"    virtual {ret} {name}({params}){const};")
+        # interface overrides (secondary blocks): thunks name the override
+        for blk in sec[c]:
+            for sym in blk:
+                if sym.startswith("@") and owner_class(sym) == c and not re.sub(r"^@\d+@\d+@", "", sym).startswith("__dt__"):
+                    real = re.sub(r"^@\d+@\d+@", "", sym)
+                    dm = demangle(real)
+                    m = re.match(r"^[\w:]+::(\w+)\((.*)\)$", dm)
+                    rt = iface_ret.get(m.group(1)) if m else None
+                    line = f"    virtual {rt or infer_ret(real) or 'void'} {m.group(1)}({m.group(2)});" if m else f"    // ?? {sym}"
+                    declared = m and any((" " + m.group(1) + "(") in l for l in out[cls_start:])
+                    if not declared:
+                        out.append(line + "  // interface override")
+        out.append("};")
+        out.append("")
+        base_keys = keys[c]
+        prev, prev_ifaces = c, prev_ifaces + new_ifaces
+    print("\n".join(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

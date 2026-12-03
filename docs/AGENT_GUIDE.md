@@ -18,6 +18,8 @@ python tools/fmatch.py check <file.cpp> <symbol> -q # only the score line
 python tools/fmatch.py find <text>                 # search function names
 python tools/fmatch.py vtable <ClassName>          # original vtable = the class's virtual functions, in order
 python tools/fmatch.py data <label>                # contents of a data label, e.g. the text of a string literal
+python tools/classgen.py <ClassName>               # GENERATED class declarations: full inheritance chain, interfaces,
+                                                   # all virtual functions in vtable order. START FROM THIS.
 ```
 
 String literals: when the asm loads `lbl_1_rodata_XXX` (or `lbl_1_data_XXX`) and passes it as a
@@ -54,7 +56,8 @@ pass `--cc` or `--flags`. If you think the compiler is wrong, say so in your rep
   every class, struct and function you need locally in that file. (Duplicating a class
   declaration in several files is fine and expected.)
 * Functions of the helper classes `vector`, `object`, `SCR2CPP_Context` and
-  `SCR2CPP_BaseModel` are already done in scr2cpp.h: never define them yourself.
+  `SCR2CPP_BaseModel` are already done in scr2cpp.h: never define them yourself. The free operators
+  `vector * float`, `float * vector`, `vector / float` are in `ai2cpp/vector_ops.h`: include it.
 * Every function in your assigned list should be in one of your files, in address order, even if not matched.
   For a function you could not get to 100%, keep your best attempt and put
   `// NONMATCHING: <percent>% <short reason>` on the line above it.
@@ -208,7 +211,12 @@ declared in `include/ai2cpp/interfaces.h` — `#include "ai2cpp/interfaces.h"` (
 scr2cpp.h) and never redeclare them. Signs in the constructor: calls to `__ct__11Message_LIBFv`,
 `__ct__14CheckPoint_LIBFv`, ... and `Init__11Message_LIBFP3SCR` etc.
 
-**Always start a class by running `python tools/fmatch.py vtable <Class>`**: the first block lists
+**Always start by pasting the output of `python tools/classgen.py <Class>`** into your file (it emits
+the whole parent chain, e.g. RS2_Actor_libs -> RS2_Actor -> ... -> your class, with the right interface
+virtual bases and every virtual function in vtable order; verified to reproduce the original layout).
+Then add data members with `char` padding at the offsets seen in the asm, fix any inferred return
+type that is wrong, and add the non-virtual methods you need. For reference, `fmatch.py vtable <Class>`
+shows the raw vtable: the first block lists
 the class's virtual functions in order — declare exactly those (that are not already inherited
 with the same signature) as `virtual`, in that order. The blocks after a `0, 0` pair are the
 interface vtables; their `@NN@12@...` thunks are generated automatically from your overrides.

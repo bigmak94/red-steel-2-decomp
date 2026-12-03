@@ -13,6 +13,7 @@ for l in open(ROOT / 'config/RD2E41/Ai2CppWiiFinal/symbols.txt', encoding='utf-8
 print(f"Packet {pid}: {len([n for n in p['functions'] if not n.startswith('@')])} functions, {p['bytes']} bytes of code. Classes: {', '.join(p['classes'])}")
 print(f"File prefix: {p['prefix']}<ClassName>.cpp")
 print("Functions (address order, size in bytes):")
-fns = [n for n in p['functions'] if not n.startswith('@')]
+HELPERS = {'__ml__FRC6vectorf', '__dv__FRC6vectorf', '__ml__FfRC6vector'}
+fns = [n for n in p['functions'] if not n.startswith('@') and n not in HELPERS]
 for n in fns:
     print(f"  {n}  ({sizes.get(n, '?')})")

@@ -33,6 +33,7 @@ public:
     bool operator!=(const vector& o) { return o.x != x || o.y != y || o.z != z; }
 };
 
+
 // Script object handle (4 bytes, passed by value).
 class object {
 public:
@@ -81,6 +82,8 @@ class Message_LIB;
 class CheckPoint_LIB;
 class Damage_LIB;
 
+#pragma push
+#pragma warning off (10184)   // "return value expected": the base Cast_* are intentionally bare blr
 class SCR2CPP_BaseModel : public virtual SCR2CPP_Root {
 public:
     // Base versions are a bare blr: pointer return type but no return statement.
@@ -92,5 +95,6 @@ public:
     virtual Ingredient_LIB* Cast_Ingredient_LIB() {}
     virtual Quest_LIB* Cast_Quest_LIB() {}
 };
+#pragma pop
 
 #endif

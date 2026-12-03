@@ -32,6 +32,9 @@ public:
     long EnemyManager_IsNewAttackLaunchingMustBeAvoided();
     long EnemyManager_AllowEnemyToSlash(object o);
     void EnemyManager_SetMostDangerousEnemy(object o);
+    long EnemyManager_IsAnEnemyInThatDirection(object, vector, float, float);
+    long EnemyManager_IsAnEnemyInFrontOfMe(object, float, float);
+    long EnemyManager_IsAnEnemyInMyBack(object, float, float);
 };
 
 struct MDF;
@@ -39,17 +42,41 @@ struct SCR_tt_Trigger_;
 struct S_DamageContext;
 struct S_FightEvent;
 
+struct SCR_tt_Signal_ { long a, b, c; };
+SCR_tt_Signal_ SCR_CreateSignal(SCR*, char*, long (*)(void*, ViD_tt_Stock_&));
+long SCR_CBAdd_C(SCR*, long, SCR_tt_Signal_*);
+void* OBJ_MDFGet_C(OBJ*, long, long);
+long SKL_ObjGetByChannel_C(void*, long);
+void MDF_ControlApplySet_C(MDF*, long);
 class RS2_SfxManager_libs {
 public:
+    long SfxManager_Fx_GetImpactSfxType(long, long);
     void SfxManager_SlowMotion_SetType(long);
     long SfxManager_Fx_GetId(object, long, object);
     long SfxManager_Fx_GetFreeId(object, long, object);
     void SfxManager_Fx_SetId_Play(object, long);
     void SfxManager_Fx_SetId_Stop(object, long);
     void SfxManager_Fx_SetId_Free(object, long);
+    void SfxManager_Fx_Fire_AtPosition(object, long, object, vector, vector, vector);
     long SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
 };
 long MTH_FloatNullEpsilon_C(float);
+long COLOR_SetRGBA_C(long, long, long, long);
+OBJ* SCR_MainActorGet_C(long);
+void* PawnPlr_GetController_dummy();
+long MTH_VecNullEpsilon_C(MTH_tt_Vector3*);
+void MTH_VecNormalize_C(MTH_tt_Vector3*, MTH_tt_Vector3*);
+
+class RS2_Pawn_libs {
+public:
+    void Pawn_Component_PlaySound(long, long, object);
+};
+void MTH_VecGlobalToLocal_C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MTH_VecLocalToGlobal_C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+class RS2_Pawn_Player_libs {
+public:
+    void* PawnPlr_GetController();
+};
 float MTH_FloatLimit_C(float, float, float);
 float MTH_FloatRand_C(float, float);
 float TIME_GetDT_C();
@@ -507,7 +534,7 @@ public:
     void Enemy_UpdateLifeHud();
     long Enemy_ComputeAttackerQuadrant(object);
     static void Enemy_BehaviourImpact_StaticInit();
-    static long Enemy_BehaviourImpact_Init(SCR*);
+    long Enemy_BehaviourImpact_Init(SCR*);
     void Enemy_Sfx_MovingAttackSmoke_SetActivity(long);
     void Enemy_Sfx_Initialize();
     void Enemy_Sfx_Shadow_UpdatePosAndDir();
@@ -544,27 +571,260 @@ public:
     void Enemy_Sfx_DamageArmourId(long);
     void Enemy_Sfx_DestroyArmourId(long);
     void Enemy_Sfx_ComponentTypeHit(long);
-    void Enemy_Sfx_StaticInit();
+    static void Enemy_Sfx_StaticInit();
     long Enemy_Sfx_Init(SCR*);
     void Enemy_StartAnimWait();
     void Enemy_ProcessWait_Enter();
-    void Enemy_IsAnEnemyInThatDirection(vector, float, float);
-    void Enemy_IsAnEnemyInFrontOfMe(float, float);
-    void Enemy_IsAnEnemyInMyBack(float, float);
-    void Enemy_Wait_StaticInit();
+    long Enemy_IsAnEnemyInThatDirection(vector, float, float);
+    long Enemy_IsAnEnemyInFrontOfMe(float, float);
+    long Enemy_IsAnEnemyInMyBack(float, float);
+    static void Enemy_Wait_StaticInit();
     long Enemy_Wait_Init(SCR*);
-    void Enemy_CB_Sfx(ViD_tt_Stock_&);
-    void Enemy_CB_Sound(ViD_tt_Stock_&);
-    void Enemy_FirstInit(ViD_tt_Stock_&);
-    void Enemy_Callbacks_StaticInit();
+    long Enemy_CB_Sfx(ViD_tt_Stock_&);
+    long Enemy_CB_Sound(ViD_tt_Stock_&);
+    long Enemy_FirstInit(ViD_tt_Stock_&);
+    static void Enemy_Callbacks_StaticInit();
     long Enemy_Callbacks_Init(SCR*);
     long Enemy_IsAnimType(long);
     long Enemy_IsAnimFinished();
     long Enemy_GetAnim();
     float Enemy_GetAnimDuration(long);
+    static long TRIGGER_Enemy_CB_Sfx(void*, ViD_tt_Stock_&);
+    static long TRIGGER_Enemy_CB_Sound(void*, ViD_tt_Stock_&);
+    static long TRIGGER_Enemy_FirstInit(void*, ViD_tt_Stock_&);
+    static void Enemy_Headers_StaticInit();
+    long Enemy_Headers_Init(SCR*);
+    static void Enemy_Public_StaticInit();
+    long Enemy_Public_Init(SCR*);
+    static void Enemy_Base_StaticInit();
+    long Enemy_Base_Init(SCR*);
+    static void Enemy_Actions_StaticInit();
+    long Enemy_Actions_Init(SCR*);
+    static void Enemy_Move_StaticInit();
+    long Enemy_Move_Init(SCR*);
+    static void Enemy_Behaviour_StaticInit();
+    long Enemy_Behaviour_Init(SCR*);
+    static void Enemy_Accessor_StaticInit();
+    long Enemy_Accessor_Init(SCR*);
+    static void Enemy_BehaviourAttack_StaticInit();
+    long Enemy_BehaviourAttack_Init(SCR*);
 };
 
 #define SFX_MGR() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))
+
+// Enemy_Sfx_ParryBroken__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_ParryBroken() {
+    SCR2CPP_Context ctx(m_scr);
+    float k = 0.6f;
+    long col = COLOR_SetRGBA_C(0xff, 0x80, 0x80, 0xff);
+    long me;
+    SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), 0x3000e, object(), -1, object(*(object*)&FLD(long, FLD(void*, this, 0x78), 0x854)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, k, col);
+    switch (FLD(long, FLD(void*, this, 0x7c), 0xa0)) {
+    case 2:
+    case 0xd:
+        ((RS2_Pawn_libs*)this)->Pawn_Component_PlaySound(FLD(long, FLD(void*, this, 0x7c), 0x2e60), 7, object());
+        break;
+    case 1:
+    case 5:
+        ((RS2_Pawn_libs*)this)->Pawn_Component_PlaySound(FLD(long, FLD(void*, this, 0x7c), 0x2e60), 9, object());
+        break;
+    }
+}
+
+// Enemy_Sfx_DamageArmourId__14RS2_Enemy_libsFl
+void RS2_Enemy_libs::Enemy_Sfx_DamageArmourId(long id) {
+    SCR2CPP_Context ctx(m_scr);
+    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
+        void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+        long off = id * 0x2c;
+        float sc = FLD(float, (char*)FLD(void*, this, 0x78) + off, 0x71c) * 0.5f;
+        long r29 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x730);
+        long r26 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x718);
+        if (r29 != 0) {
+            r26 = 0;
+        }
+        long r20 = 0;
+        long r21 = 0;
+        for (long j = 0, s = 0; j < 2; j++, s += 4) {
+            long k = FLD(long, (char*)FLD(void*, this, 0x78) + off + s, 0x720);
+            if (k == -1) {
+                continue;
+            }
+            long skl = SKL_ObjGetByChannel_C(mdf, k);
+            long me;
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r26, object(*(object*)&r29), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r20, 1.0f, sc, r21);
+        }
+    }
+}
+
+// Enemy_Sfx_ComponentTypeHit__14RS2_Enemy_libsFl
+void RS2_Enemy_libs::Enemy_Sfx_ComponentTypeHit(long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    vector va = vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xd8));
+    vector vb = vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4));
+    long h = FLD(long, (char*)FLD(void*, this, 0x78) + idx * 0x2c, 0x28);
+    long obj = FLD(long, (char*)FLD(void*, this, 0x78) + idx * 0x2c, 0x2c);
+    if (h != 0) {
+        if (obj == 0) {
+            obj = h;
+        }
+        if (FLD(long, FLD(void*, this, 0x7c), 0xa0) != 2) {
+            vector p;
+            OBJ_PosGet_C((OBJ*)obj, (MTH_tt_Vector3*)&p);
+            va = p;
+            vector sg;
+            OBJ_SightGet_C((OBJ*)obj, (MTH_tt_Vector3*)&sg);
+            vb = sg;
+        }
+    }
+    long me;
+    SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), 0x10002, object(), -1, object(), va, vb, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.5f, 0);
+}
+
+// Enemy_Sfx_DestroyArmourId__14RS2_Enemy_libsFl
+void RS2_Enemy_libs::Enemy_Sfx_DestroyArmourId(long id) {
+    SCR2CPP_Context ctx(m_scr);
+    void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+    long off = id * 0x2c;
+    long r20 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x730);
+    long r17 = FLD(long, (char*)FLD(void*, this, 0x78) + off, 0x718);
+    float f31 = FLD(float, (char*)FLD(void*, this, 0x78) + off, 0x71c);
+    if (r20 != 0) {
+        r17 = 0;
+    }
+    long r26 = 0;
+    long r27 = 0;
+    long r29 = 0;
+    long r30 = 0;
+    for (long j = 0, s = 0; j < 2; j++, s += 4) {
+        long k = FLD(long, (char*)FLD(void*, this, 0x78) + off + s, 0x720);
+        if (k == -1) {
+            continue;
+        }
+        long skl = SKL_ObjGetByChannel_C(mdf, k);
+        if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2) {
+            long me;
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r26, 1.0f, f31, r27);
+        } else {
+            long me2;
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me2 = SCR_ObjMe_C()), r17, object(*(object*)&r20), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), r29, 1.0f, f31, r30);
+        }
+    }
+}
+
+// Enemy_Sfx_HitArmour__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_HitArmour() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Pawn_Player_libs* plr = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0));
+    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)plr->PawnPlr_GetController());
+    OBJ* owner = MDF_OwnerGet_C(pc->PC_GetCamera());
+    vector sight;
+    OBJ_SightGet_C(owner, (MTH_tt_Vector3*)&sight);
+    vector pos;
+    OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&pos);
+    long type = SFX_MGR()->SfxManager_Fx_GetImpactSfxType(FLD(long, FLD(void*, this, 0x7c), 0xa0), FLD(long, FLD(void*, this, 0x78), 0x624));
+    switch (FLD(long, FLD(void*, this, 0x7c), 0xa0)) {
+    case 1: {
+        vector v144;
+        v144 = FLD(vector, FLD(void*, this, 0x7c), 0xe4);
+        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v144) != 0) {
+            return;
+        }
+        vector n;
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&v144, (MTH_tt_Vector3*)&n);
+        v144 = n;
+        vector v_e4 = v144 * 0.1f;
+        vector v_f0 = sight * 0.5f;
+        vector v_fc = v_f0 + v_e4;
+        vector v_108 = -v_fc;
+        vector v138;
+        v138 = v_108;
+        void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+        long skl = SKL_ObjGetByChannel_C(mdf, 0xf);
+        if (skl != 0) {
+            vector v9c = v138;
+            vector v_a8 = -sight;
+            vector v_b4 = v_a8;
+            vector v_c0 = v144;
+            long me;
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), type, object(), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), v_c0, v_b4, v9c, 0, 1.0f, 1.0f, 0);
+        }
+        break;
+    }
+    case 0x10:
+        break;
+    default: {
+        vector v150;
+        v150 = FLD(vector, FLD(void*, this, 0x7c), 0xd8);
+        vector v84 = pos - FLD(vector, FLD(void*, this, 0x7c), 0xd8);
+        vector v90;
+        MTH_VecNormalize_C((MTH_tt_Vector3*)&v84, (MTH_tt_Vector3*)&v90);
+        vector v144;
+        v144 = v90;
+        vector v30 = vector(0.0f, 0.0f, 0.0f);
+        vector v54 = -vector(0.0f, 0.0f, 0.0f);
+        vector v60 = v54;
+        long me;
+        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), type, object(), -1, object(), v150, v144, v60, v30, 0, 1.0f, 1.0f, 0);
+        break;
+    }
+    }
+}
+
+// Enemy_CB_Sfx__14RS2_Enemy_libsFR13ViD_tt_Stock_
+long RS2_Enemy_libs::Enemy_CB_Sfx(ViD_tt_Stock_& stk) {
+    SCR2CPP_Context ctx(m_scr);
+    long type = *(long*)&stk;
+    long chan = *(long*)((char*)&stk + 8);
+    long sub = *(long*)((char*)&stk + 0xc);
+    long me = *(long*)((char*)&stk + 0x28);
+    vector v120 = *(vector*)((char*)&stk + 0x50);
+    vector v108 = *(vector*)((char*)&stk + 0x68);
+    vector v114 = *(vector*)((char*)&stk + 0x5c);
+    vector vfc = *(vector*)((char*)&stk + 0x74);
+    if (me == 0) {
+        me = SCR_ObjMe_C();
+    }
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v120) != 0) {
+        vector pp;
+        OBJ_PosGet_C((OBJ*)me, (MTH_tt_Vector3*)&pp);
+        v120 = pp;
+    }
+    if (type == 0) {
+        vector ve4;
+        MTH_VecGlobalToLocal_C((void*)me, (MTH_tt_Vector3*)&vfc, (MTH_tt_Vector3*)&ve4);
+        vfc = ve4;
+        long chid = (chan << 16) | sub;
+        if (chid == -1) {
+            return 0;
+        }
+        vector vd8 = v120 + vfc;
+        long me2;
+        SFX_MGR()->SfxManager_Fx_Fire_AtPosition(*(object*)&(me2 = SCR_ObjMe_C()), chid, object(), vd8, v114, v108);
+        return 1;
+    } else if (type == 0xc) {
+        RS2_Enemy_libs* self = this;
+        void* vars = FLD(void*, self, 0x78);
+        vector va = vector(FLD(float, vars, 0x820) * 0.5f, FLD(float, vars, 0x824) * 0.5f, FLD(float, vars, 0x828) * 0.5f);
+        v120 = va;
+        long obj = FLD(long, vars, 0x84);
+        vector v84;
+        OBJ_PosGet_C((OBJ*)obj, (MTH_tt_Vector3*)&v84);
+        vector v90;
+        MTH_VecLocalToGlobal_C((void*)obj, (MTH_tt_Vector3*)&v120, (MTH_tt_Vector3*)&v90);
+        vector v9c = v90 + v84;
+        v120 = v9c;
+        vector v30 = vector(0.0f, 0.0f, 0.0f);
+        vector v48 = vector(0.0f, 0.0f, 0.0f);
+        vector v60 = vector(0.0f, 0.0f, 0.0f);
+        long me3;
+        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me3 = SCR_ObjMe_C()), 0x20003, object(), -1, object(), v120, v60, v48, v30, 0, 1.0f, 2.0f, 0);
+        long q = (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2) ? 7 : 6;
+        ((RS2_Pawn_libs*)this)->Pawn_Component_PlaySound(2, q, object());
+        return 1;
+    }
+    return 0;
+}
 
 // Enemy_Sfx_SlowMotionOnAttackParried__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_Sfx_SlowMotionOnAttackParried() {
@@ -589,16 +849,6 @@ void RS2_Enemy_libs::Enemy_Sfx_BuffedStop() {
     SCR2CPP_Context ctx(m_scr);
     long me = SCR_ObjMe_C();
     SFX_MGR()->SfxManager_Fx_SetId_Stop(*(object*)&me, FLD(long, FLD(void*, this, 0x78), 0x574));
-}
-
-// Enemy_Sfx_StaticInit__14RS2_Enemy_libsFv
-void RS2_Enemy_libs::Enemy_Sfx_StaticInit() {
-    lbl_1_bss_220 = LOA_pt_KeySearchRealAddress(0x1b307ae3, 0);
-}
-
-// Enemy_Sfx_Init__14RS2_Enemy_libsFP3SCR
-long RS2_Enemy_libs::Enemy_Sfx_Init(SCR* scr) {
-    return 0;
 }
 
 // Enemy_Sfx_Buffed__14RS2_Enemy_libsFv
@@ -715,3 +965,153 @@ void RS2_Enemy_libs::Enemy_ProcessWait_Enter() {
     Enemy_SetToMoveInfo();
     FLD(float, FLD(void*, this, 0x78), 0x1d78) = 0.0f;
 }
+
+// Enemy_IsAnEnemyInThatDirection__14RS2_Enemy_libsF6vectorff
+long RS2_Enemy_libs::Enemy_IsAnEnemyInThatDirection(vector v, float a, float b) {
+    SCR2CPP_Context ctx(m_scr);
+    long me;
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAnEnemyInThatDirection(*(object*)&(me = SCR_ObjMe_C()), v, a, b);
+}
+
+// Enemy_IsAnEnemyInFrontOfMe__14RS2_Enemy_libsFff
+long RS2_Enemy_libs::Enemy_IsAnEnemyInFrontOfMe(float a, float b) {
+    SCR2CPP_Context ctx(m_scr);
+    long me;
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAnEnemyInFrontOfMe(*(object*)&(me = SCR_ObjMe_C()), a, b);
+}
+
+// Enemy_IsAnEnemyInMyBack__14RS2_Enemy_libsFff
+long RS2_Enemy_libs::Enemy_IsAnEnemyInMyBack(float a, float b) {
+    SCR2CPP_Context ctx(m_scr);
+    long me;
+    return ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_IsAnEnemyInMyBack(*(object*)&(me = SCR_ObjMe_C()), a, b);
+}
+
+// Enemy_CB_Sound__14RS2_Enemy_libsFR13ViD_tt_Stock_
+long RS2_Enemy_libs::Enemy_CB_Sound(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    long snd = *(long*)&s;
+    if (*((long*)&s + 1) != 0) {
+        long add = FLD(long, FLD(void*, this, 0x78), 0x1e68);
+        if (add > 0) {
+            snd += add;
+        }
+    }
+    Enemy_PlaySound(snd);
+    return 1;
+}
+
+// Enemy_FirstInit__14RS2_Enemy_libsFR13ViD_tt_Stock_
+long RS2_Enemy_libs::Enemy_FirstInit(ViD_tt_Stock_& s) {
+    SCR2CPP_Context ctx(m_scr);
+    void* mdf = OBJ_MDFGet_C(m_obj, 0x14, 0);
+    if (mdf != 0) {
+        MDF_ControlApplySet_C((MDF*)mdf, 0);
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xB154) == 0) {
+        SCR_tt_Signal_ sig;
+        ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "Enemy_CB_Sfx", &RS2_Enemy_libs::TRIGGER_Enemy_CB_Sfx);
+        FLD(long, FLD(void*, this, 0x7c), 0xB154) = SCR_CBAdd_C(m_scr, 100, &sig);
+    }
+    if (FLD(long, FLD(void*, this, 0x7c), 0xB158) == 0) {
+        SCR_tt_Signal_ sig2;
+        ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig2, m_scr, "Enemy_CB_Sound", &RS2_Enemy_libs::TRIGGER_Enemy_CB_Sound);
+        FLD(long, FLD(void*, this, 0x7c), 0xB158) = SCR_CBAdd_C(m_scr, 110, &sig2);
+    }
+    return 1;
+}
+
+// TRIGGER_Enemy_CB_Sfx__14RS2_Enemy_libsFPvR13ViD_tt_Stock_
+long RS2_Enemy_libs::TRIGGER_Enemy_CB_Sfx(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_Enemy_libs*)self)->Enemy_CB_Sfx(s);
+}
+
+// TRIGGER_Enemy_CB_Sound__14RS2_Enemy_libsFPvR13ViD_tt_Stock_
+long RS2_Enemy_libs::TRIGGER_Enemy_CB_Sound(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_Enemy_libs*)self)->Enemy_CB_Sound(s);
+}
+
+// TRIGGER_Enemy_FirstInit__14RS2_Enemy_libsFPvR13ViD_tt_Stock_
+long RS2_Enemy_libs::TRIGGER_Enemy_FirstInit(void* self, ViD_tt_Stock_& s) {
+    return ((RS2_Enemy_libs*)self)->Enemy_FirstInit(s);
+}
+
+// __ct__14RS2_Enemy_libsFP3SCR
+RS2_Enemy_libs::RS2_Enemy_libs(SCR* scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    FLD(void*, this, 0x78) = SCR_go_GetVars(scr);
+    FLD(void*, this, 0x7c) = SCR_go_GetInitVars(scr);
+    FLD(void*, this, 0x80) = SCR_go_GetStaticVars(scr, 0);
+    Init(scr);
+}
+
+// __dt__14RS2_Enemy_libsFv
+RS2_Enemy_libs::~RS2_Enemy_libs() {
+}
+
+// StaticInit__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::StaticInit() {
+    Enemy_Headers_StaticInit();
+    Enemy_Public_StaticInit();
+    Enemy_Base_StaticInit();
+    Enemy_Actions_StaticInit();
+    Enemy_Move_StaticInit();
+    Enemy_Behaviour_StaticInit();
+    Enemy_Accessor_StaticInit();
+    Enemy_BehaviourAttack_StaticInit();
+    Enemy_BehaviourImpact_StaticInit();
+    Enemy_Sfx_StaticInit();
+    Enemy_Wait_StaticInit();
+    Enemy_Callbacks_StaticInit();
+}
+
+// Init__14RS2_Enemy_libsFP3SCR
+void RS2_Enemy_libs::Init(SCR* scr) {
+    FLD(long, this, 0x84) = Enemy_Headers_Init(scr);
+    FLD(long, this, 0x88) = Enemy_Public_Init(scr);
+    FLD(long, this, 0x8c) = Enemy_Base_Init(scr);
+    FLD(long, this, 0x90) = Enemy_Actions_Init(scr);
+    FLD(long, this, 0x94) = Enemy_Move_Init(scr);
+    FLD(long, this, 0x98) = Enemy_Behaviour_Init(scr);
+    FLD(long, this, 0x9c) = Enemy_Accessor_Init(scr);
+    FLD(long, this, 0xa0) = Enemy_BehaviourAttack_Init(scr);
+    FLD(long, this, 0xa4) = Enemy_BehaviourImpact_Init(scr);
+    FLD(long, this, 0xa8) = Enemy_Sfx_Init(scr);
+    FLD(long, this, 0xac) = Enemy_Wait_Init(scr);
+    FLD(long, this, 0xb0) = Enemy_Callbacks_Init(scr);
+}
+
+// Enemy_Sfx_StaticInit__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Sfx_StaticInit() {
+    lbl_1_bss_220 = LOA_pt_KeySearchRealAddress(0x1b307ae3, 0);
+}
+
+
+// Enemy_Wait_StaticInit__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Wait_StaticInit() {
+}
+
+
+// Enemy_Callbacks_StaticInit__14RS2_Enemy_libsFv
+void RS2_Enemy_libs::Enemy_Callbacks_StaticInit() {
+}
+
+
+// Enemy_Sfx_Init__14RS2_Enemy_libsFP3SCR
+long RS2_Enemy_libs::Enemy_Sfx_Init(SCR* scr) {
+    return 0;
+}
+
+
+// Enemy_Wait_Init__14RS2_Enemy_libsFP3SCR
+long RS2_Enemy_libs::Enemy_Wait_Init(SCR* scr) {
+    return 0;
+}
+
+
+// Enemy_Callbacks_Init__14RS2_Enemy_libsFP3SCR
+long RS2_Enemy_libs::Enemy_Callbacks_Init(SCR* scr) {
+    return 0;
+}
+
