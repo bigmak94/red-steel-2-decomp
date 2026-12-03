@@ -45,3 +45,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   GetNewRoundPosition Z clamp polarity.
 - Logic changes following the binary (round 4 batch 0, review): P0328 Universe_Copy_Raw2Chkp/Raw2Save/
   BackupCheckPointInfos offsets +0x10000, loop bounds and copy directions of the else branches.
+- Logic changes following the binary (round 4 batch 4, review): P0204/P0205 PawnPlr_FFTarget_Start (missing `out = 0`,
+  FloatMin argument order), FFTarget_Update (FloatNullEpsilon on field 0x1e34, not dt), Power_LiftStart (guard and
+  slot 0x64 = Actor_GetSnapDistance), CounteredStart (if/else, constants 0.666666f / 0.1999998f),
+  CounteredShotCompute (missing h.f170 = 0.0f, real vtable calls), FFShoot (slot 0xf0 = Enemy_AddInTargettingManager).

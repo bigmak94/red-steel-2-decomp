@@ -481,3 +481,16 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `char* iv = (char*)m_initVars;` declared before the context guard changes the saved-register choice.
 - Inlining limits seen: a helper taking `const vector&` + float is inlined only for a literal float and a
   member lvalue/temporary vector; never for a variable float, a local/parameter vector, or two vectors.
+
+## Round 4 wave 2, batch 4 (P0204 27 -> 32 of 34, P0205 32 -> 38 of 39)
+- An inline wrapper returning a global (`inline OBJ* G() { return (OBJ*)lbl; }`) used inside a call expression
+  is loaded with the other inline wrappers, before the regular argument calls (Earthquake/Shockwave Init).
+- Loop `cur = Hie(cur); mod = GetModifier(..., ObjFromHandle(cur))` with `lwz r7` where the target has `r3`:
+  `OBJ* nx = Hie(cur); cur = nx; mod = GetModifier(..., nx)`.
+- `object r; r = call();` makes `r` an interleaved temp; `object r = call();` takes the top stack slots first.
+- `if (a) {X} else {n = 1;}` gives `b L1; L1: li`; `long n = 1; if (a) n = ...` gives `li` before the compare.
+- By-value `vector` argument built from a call: pass it inline (`Shoot(PC()->GetCrosshairPos())`), named
+  locals give the wrong return-temp/arg-copy slots.
+- `fadds` operand order: `f = call(); f += 1.0f;` keeps (x, k); `call() + 1.0f` is canonicalised to (k, x).
+- Virtual slot beyond a known class: macro-generated dummy class with N filler virtuals (`CS2_VF16`, P0205).
+- An `inline` helper with an `object` parameter and an `if` body is never inlined; `always_inline` is unusable.
