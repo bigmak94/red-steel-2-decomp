@@ -214,6 +214,10 @@ class Gen:
             return
         if op == 'addi':
             src = self.val(ops[1])
+            if not re.match(r'^-?(0x[0-9a-fA-F]+|\d+)$', ops[2]):
+                # label operand (lbl@l): keep the symbol, the address is resolved by hand
+                self.G[ops[0]] = ('sym', ops[2].split('@')[0])
+                return
             imm = int(ops[2], 0)
             if src[0] == 'c':
                 self.G[ops[0]] = ('c', src[1] + imm)
@@ -335,7 +339,11 @@ class Gen:
                 continue
             if ln.strip() == 'blr':
                 continue
-            self.step(ln)
+            try:
+                self.step(ln)
+            except Exception as e:  # keep going: emit the raw line for hand translation
+                self.out.append('    // ?? ' + ln.strip() + '   (' + str(e)[:60] + ')')
+                self.err.append(ln.strip())
         return self.out
 
 

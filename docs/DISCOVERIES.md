@@ -276,3 +276,24 @@ Use `grep -n -A30 "::MSGLIB_RegisterMe()" src/Ai2CppWiiFinal/P0225_*.cpp` to see
   gives the wrong temp register. Declare a dummy class (`: public virtual SCR2CPP_Root` or
   `SCR2CPP_BaseModel`) with `virtual void fN()` fillers so the called slot lands at byte offset
   `(N+2)*4`, and call through it: the original's `lwz r12, 4(r3); lwz r12, off(r12); mtctr r12` comes out.
+- Open: `Weapon_PlayImpactSFX` in every weapon class (~84%): the original loads all by-value arg words
+  (object, vector, vector) first and then stores them; ours interleaves. Lead tried inline wrappers by
+  value / by reference: no single-copy form found yet. Don't spend attempts on it; mark NONMATCHING.
+- **`Action_GetNextState` template (every RS2_Action_*_libs)**: the tail matches only as
+  ```cpp
+  long old; long nxt;                      // declared right after the context guard
+  ...
+  if (VAR(0x10) != -1) { old = VAR(0x10); VAR(0x10) = -1; nxt = *(long*)((char*)m_vars + 0x1c + old * 4); return nxt; }
+  ```
+  (re-read VAR(0x10) instead of caching it). Fixed P0322 Hitted 99.6% -> 100%; see P0071_RS2_Action_Shoot1_libs.cpp.
+- `MSGLIB_ParseMessage` reference implementation: P0343_RS2_MessageAble_libs.cpp (100%). Message records are
+  accessed inline via a macro (`#define MREC(i) ((MsgRec*)((char*)m_initVars + (i)*12))`), not a cached pointer.
+- **Universe table with a large offset (> 0x7FFF)** (`addis r4, rIdx, 1; subi r0, r4, C; stwx/lwzx r, rBase, r0`):
+  write it as an ARRAY INDEX on a `long*` base: `((long*)SCR_go_GetUniverseInit())[i + 0x271f] = v;`
+  (0x271f*4 = 0x9c7c). Byte-pointer forms (`univ + 0x9c7c + i*4`, temp offsets) give `add` + `stw -C(r)`.
+  Lead-verified; fixes P0328's Universe_Copy_Raw2* / BackupCheckPointInfos family.
+- **Struct copy with a `lwzu/stwu` + `bdnz` loop** (e.g. `__as__8S_SfxGrpFRC8S_SfxGrp`) is the COMPILER-GENERATED
+  copy: scalar members are copied one by one, an array member becomes the 2-words-per-iteration loop.
+  Declare the real layout (`long handle, mdf, type, count; long members[10];`) and let the compiler generate
+  `operator=` (force emission with a helper `void X_CopyForEmit(X& a, const X& b) { a = b; }`). Hand-written
+  copies never match. The same struct assigned inside other functions gives the same inline loop. (lead, P0336)

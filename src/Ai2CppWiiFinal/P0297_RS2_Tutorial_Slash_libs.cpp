@@ -158,13 +158,39 @@ public:
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
+void* OBJ_MDFGet_C(OBJ* o, long a, long b);
+float TIME_GetDT_C();
 class RS2_Hud_libs {
 public:
+    void Hud_TutorialTooltips_Warning(long v);
+    void Hud_TutorialTooltips_Disable();
+    void Hud_TutorialTooltips_Success(long v);
+    void Hud_TutorialTooltips_AddToStack(long a, long b, unsigned short* c, float d);
     void Hud_TutorialText_SplashScreen_Open(long a, unsigned short* b, unsigned short* c);
 };
 class RS2_PlayerController_libs {
 public:
     void PC_SetShootAbilityInTuTorial(long v);
+    long PC_GetAction();
+};
+class RS2_Pawn_Player_libs {
+public:
+    void PawnPlr_SetInTutoPreparation(long v);
+};
+class RS2_Tutorial_Dummy_libs {
+public:
+    void DummyTuto_FSMSet(long v);
+    void DummyTuto_FadeInRequest();
+    void DummyTuto_NotifyFadeInEnd();
+    long DummyTuto_GetHitCount();
+    void DummyTuto_FakeKill();
+    void DummyTuto_WinSuccessReward(long a, long b);
+    void RS2_Tutorial_Dummy_Tutorials_Activate(long a, object o);
+};
+class RS2_Tutorial_Video_Manager_libs {
+public:
+    void Tutorial_Video_Manager_Stop();
+    void Tutorial_Video_Manager_RequestPlay(long a, long b, long c);
 };
 static void* lbl_1_bss_A58;
 
@@ -199,7 +225,458 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Functions_Init() {
     RS2_Tutorial_libs::RS2_Tutorial_Functions_Init();
 }
 
+#define V_L(o) (*(long*)((char*)m_initVars + (o)))
+#define V_F(o) (*(float*)((char*)m_initVars + (o)))
+#define GT(a, b) ((unsigned short*)RS2_Tutorial_GetText((a), (b)))
+#define HUDN() ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))
+#define PCN() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))
+#define PAWNN() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
+#define DUMMYN() ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x24)))
+#define VIDN() ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_A58, 0, 0)))
 
+// NONMATCHING: 98.7% store ordering of the m_initVars 0x50 write vs video-stop arg setup in the hit-count tails (8 bytes short)
+void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Tutorial_libs::RS2_Tutorial_Play();
+    if (V_L(0x6c) != 0) {
+        VIDN()->Tutorial_Video_Manager_Stop();
+        V_L(0x348) = 0;
+        V_L(0x74) = 1;
+        Tutorial_ReinitTimer(0);
+        Tutorial_ReinitTimer(1);
+        return;
+    }
+    {
+        long sub = V_L(0x50);
+        if (sub != 2 && sub != 9 && RS2_Tutorial_Tests_GetDummyState() == 5) {
+            V_L(0x54) = V_L(0x50);
+            V_L(0x50) = 9;
+            if (V_L(0x348) != 0x14) {
+                RS2_Tutorial_ToolTipSet(0x95302362, 0x14, 0, 1.0f);
+                HUDN()->Hud_TutorialTooltips_Warning(0);
+                V_L(0x348) = 0x14;
+            }
+            VIDN()->Tutorial_Video_Manager_Stop();
+        }
+    }
+    if (V_L(0x50) == 9) {
+        float dt = TIME_GetDT_C();
+        V_F(0x34c) = V_F(0x34c) + dt;
+        if (V_F(0x34c) >= 1.0f) {
+            unsigned short* t28 = GT(0x95302362, 0x24);
+            unsigned short* t27 = GT(0x95302362, 0x26);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+            VIDN()->Tutorial_Video_Manager_RequestPlay(0x15, 1, 1);
+            V_L(0x50) = 2;
+        }
+    }
+    if (V_L(0x50) == 2) {
+        if (RS2_Tutorial_Tests_GetDummyState() != 5) {
+            VIDN()->Tutorial_Video_Manager_Stop();
+            V_L(0x74) = 1;
+            V_L(0x50) = V_L(0x54);
+        }
+    }
+
+    if (V_L(0x58) == 1) {
+        long sub = V_L(0x50);
+        if (sub == 0) {
+            if (Tutorial_WaitForTimer(0.2f, 0)) {
+                Tutorial_ReinitTimer(0);
+                HUDN()->Hud_TutorialTooltips_Disable();
+                unsigned short* t28 = GT(0x95302362, 0x20);
+                unsigned short* t27 = GT(0x95302362, 0x15);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                VIDN()->Tutorial_Video_Manager_RequestPlay(0, 0, 1);
+                V_L(0x350) = 1;
+                V_L(0x50) = 3;
+                DUMMYN()->DummyTuto_FSMSet(1);
+                PAWNN()->PawnPlr_SetInTutoPreparation(1);
+                return;
+            }
+        } else if (sub == 3) {
+            if (RS2_Tutorial_Tests_GetWiiMoteOutOfScreen() == 0) {
+                if (V_L(0x348) != 0x10) {
+                    RS2_Tutorial_ToolTipSet(0x95302362, 0x10, 0, -1.0f);
+                    V_L(0x348) = 0x10;
+                    Tutorial_ReinitTimer(1);
+                    if (V_L(0x350) == 0) {
+                        VIDN()->Tutorial_Video_Manager_RequestPlay(0, 0, 1);
+                    }
+                } else {
+                    V_L(0x350) = 0;
+                }
+            } else if (PCN()->PC_GetAction() == 1 || PCN()->PC_GetAction() == 0 || PCN()->PC_GetAction() == 0x1f) {
+                if (V_L(0x348) != 0x17) {
+                    RS2_Tutorial_ToolTipSet(0x95302362, 0x17, 0, -1.0f);
+                    V_L(0x348) = 0x17;
+                }
+                if (Tutorial_WaitForTimer(0.5f, 1)) {
+                    Tutorial_ReinitTimer(1);
+                    V_L(0x74) = 1;
+                    V_L(0x50) = 1;
+                    DUMMYN()->DummyTuto_FSMSet(2);
+                    HUDN()->Hud_TutorialTooltips_Success(1);
+                    V_L(0x74) = 1;
+                }
+            }
+        } else if (sub == 1) {
+            if (Tutorial_WaitForTimer(1.5f, 0)) {
+                Tutorial_ReinitTimer(0);
+                VIDN()->Tutorial_Video_Manager_Stop();
+                unsigned short* t28 = GT(0x95302362, 0x20);
+                unsigned short* t27 = GT(0x95302362, 0x16);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                V_L(0x74) = 1;
+                V_L(0x58) = 2;
+                V_L(0x50) = 0;
+                DUMMYN()->DummyTuto_FadeInRequest();
+            }
+        } else {
+            V_L(0x350) = 0;
+        }
+    }
+
+    if (V_L(0x58) == 2) {
+        long sub = V_L(0x50);
+        if (sub == 0) {
+            if (Tutorial_WaitForTimer(0.38f, 0)) {
+                Tutorial_ReinitTimer(0);
+                HUDN()->Hud_TutorialTooltips_Disable();
+                unsigned short* t28 = GT(0x95302362, 0x19);
+                unsigned short* t27 = GT(0x95302362, 0x1);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                VIDN()->Tutorial_Video_Manager_RequestPlay(0x14, 1, 1);
+                V_L(0x50) = 3;
+                DUMMYN()->DummyTuto_FSMSet(1);
+                return;
+            }
+        } else if (sub == 8) {
+            V_L(0x50) = 3;
+        } else if (sub == 3) {
+            if (RS2_Tutorial_Tests_GetWiiMoteOutOfScreen() == 0) {
+                if (Tutorial_WaitForTimer(0.0f, 1)) {
+                    Tutorial_ReinitTimer(1);
+                    if (V_L(0x348) != 0x10) {
+                        RS2_Tutorial_ToolTipSet(0x95302362, 0x10, 0, -1.0f);
+                        V_L(0x348) = 0x10;
+                        if (V_L(0x350) == 0) {
+                            VIDN()->Tutorial_Video_Manager_RequestPlay(0, 0, 1);
+                            V_L(0x350) = 1;
+                        }
+                    } else {
+                        V_L(0x350) = 0;
+                    }
+                }
+            } else if (PCN()->PC_GetAction() == 1 || PCN()->PC_GetAction() == 0 || PCN()->PC_GetAction() == 0x1f) {
+                if (V_L(0x348) != 0x17) {
+                    RS2_Tutorial_ToolTipSet(0x95302362, 0x17, 0, -1.0f);
+                    V_L(0x348) = 0x17;
+                }
+                if (Tutorial_WaitForTimer(0.5f, 1)) {
+                    Tutorial_ReinitTimer(1);
+                    V_L(0x74) = 1;
+                    V_L(0x50) = 4;
+                    DUMMYN()->DummyTuto_FSMSet(2);
+                    HUDN()->Hud_TutorialTooltips_Success(1);
+                }
+            }
+        } else if (sub == 4) {
+            if (RS2_Tutorial_Tests_GetWiiMoteOutOfScreen() == 0) {
+                if (Tutorial_WaitForTimer(0.5f, 0)) {
+                    Tutorial_ReinitTimer(0);
+                    Tutorial_SetTimer(1, 0.7f);
+                    HUDN()->Hud_TutorialTooltips_Disable();
+                    V_L(0x50) = 3;
+                    DUMMYN()->DummyTuto_FSMSet(1);
+                }
+            } else if (V_L(0x74) != 0 && Tutorial_WaitForTimer(1.0f, 1)) {
+                if (V_L(0x348) != 0xf) {
+                    RS2_Tutorial_ToolTipSet(0x95302362, 0xf, 0x118, -1.0f);
+                    V_L(0x348) = 0xf;
+                    VIDN()->Tutorial_Video_Manager_RequestPlay(1, 1, 0);
+                }
+                V_L(0x74) = 0;
+            }
+            if (DUMMYN()->DummyTuto_GetHitCount() >= 3) {
+                DUMMYN()->DummyTuto_FakeKill();
+                HUDN()->Hud_TutorialTooltips_Success(1);
+                PAWNN()->PawnPlr_SetInTutoPreparation(0);
+                long one = 1;
+                V_F(0x3c) = -1.0f;
+                V_L(0x50) = one;
+                VIDN()->Tutorial_Video_Manager_Stop();
+                DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
+                V_L(0x74) = one;
+            }
+        } else if (sub == 1) {
+            if (Tutorial_WaitForTimer(1.5f, 0)) {
+                Tutorial_ReinitTimer(0);
+                unsigned short* t28 = GT(0x95302362, 0x19);
+                unsigned short* t27 = GT(0x95302362, 0x2);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                V_L(0x74) = 1;
+                V_L(0x58) = 3;
+                V_L(0x50) = 0;
+                DUMMYN()->DummyTuto_FadeInRequest();
+            }
+        }
+    }
+
+    if (V_L(0x58) == 3) {
+        long sub = V_L(0x50);
+        if (sub == 0) {
+            if (Tutorial_WaitForTimer(0.38f, 0)) {
+                Tutorial_ReinitTimer(0);
+                object tmp;
+                DUMMYN()->RS2_Tutorial_Dummy_Tutorials_Activate(V_L(0x30), tmp);
+                DUMMYN()->DummyTuto_NotifyFadeInEnd();
+                HUDN()->Hud_TutorialTooltips_Disable();
+                unsigned short* t28 = GT(0x95302362, 0x1d);
+                unsigned short* t27 = GT(0x95302362, 0x1e);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                VIDN()->Tutorial_Video_Manager_RequestPlay(1, 1, 1);
+                V_L(0x350) = 1;
+                V_L(0x50) = 4;
+                DUMMYN()->DummyTuto_FSMSet(2);
+                return;
+            }
+        } else if (sub == 4) {
+            if (V_L(0x74) != 0) {
+                V_L(0x74) = 0;
+                unsigned short* t27 = GT(0x95302362, 0xf);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, t27, -1.0f);
+                if (V_L(0x350) == 0) {
+                    VIDN()->Tutorial_Video_Manager_RequestPlay(1, 1, 1);
+                    V_L(0x350) = 1;
+                }
+            } else {
+                V_L(0x350) = 0;
+            }
+            if (DUMMYN()->DummyTuto_GetHitCount() >= 5) {
+                DUMMYN()->DummyTuto_FakeKill();
+                HUDN()->Hud_TutorialTooltips_Success(1);
+                long one = 1;
+                V_F(0x3c) = -1.0f;
+                VIDN()->Tutorial_Video_Manager_Stop();
+                DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
+                V_L(0x74) = one;
+            }
+        } else if (sub == 1) {
+            if (Tutorial_WaitForTimer(1.5f, 0)) {
+                Tutorial_ReinitTimer(0);
+                unsigned short* t28 = GT(0x95302362, 0x1f);
+                unsigned short* t27 = GT(0x95302362, 0x1f);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                V_L(0x74) = 1;
+                V_L(0x58) = 4;
+                V_L(0x50) = 0;
+            }
+        }
+        goto END;
+    }
+
+    if (V_L(0x58) == 4) {
+        if (Tutorial_WaitForTimer(0.3f, 0)) {
+            Tutorial_ReinitTimer(0);
+            unsigned short* t28 = GT(0x95302416, 0x6);
+            unsigned short* t27 = GT(0x95302362, 0xa);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(1, t27, t28);
+            DUMMYN()->DummyTuto_FadeInRequest();
+            V_L(0x58) = 5;
+            V_L(0x50) = 0;
+        }
+        goto END;
+    }
+
+    if (V_L(0x58) == 5) {
+        if (Tutorial_WaitForTimer(0.2f, 0)) {
+            Tutorial_ReinitTimer(0);
+            unsigned short* t28 = GT(0x95302362, 0x23);
+            unsigned short* t27 = GT(0x95302362, 0x22);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(0, t27, t28);
+            V_L(0x58) = 6;
+            V_L(0x50) = 0;
+        }
+        goto END;
+    }
+
+    if (V_L(0x58) == 6) {
+        long sub = V_L(0x50);
+        if (sub == 0) {
+            if (Tutorial_WaitForTimer(0.38f, 0)) {
+                Tutorial_ReinitTimer(0);
+                object tmp;
+                DUMMYN()->RS2_Tutorial_Dummy_Tutorials_Activate(V_L(0x30), tmp);
+                DUMMYN()->DummyTuto_NotifyFadeInEnd();
+                VIDN()->Tutorial_Video_Manager_RequestPlay(2, 1, 1);
+                V_L(0x350) = 1;
+                HUDN()->Hud_TutorialTooltips_Disable();
+                unsigned short* t28 = GT(0x95302362, 0x1a);
+                unsigned short* t27 = GT(0x95302362, 0x3);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                V_L(0x50) = 5;
+                DUMMYN()->DummyTuto_FSMSet(3);
+            }
+        } else if (sub == 5) {
+            if (V_L(0x74) != 0) {
+                V_L(0x74) = 0;
+                unsigned short* t27 = GT(0x95302362, 0xe);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x262, t27, -1.0f);
+                if (V_L(0x350) == 0) {
+                    VIDN()->Tutorial_Video_Manager_RequestPlay(2, 1, 1);
+                    V_L(0x350) = 1;
+                }
+            } else {
+                V_L(0x350) = 0;
+            }
+            if (DUMMYN()->DummyTuto_GetHitCount() >= 3) {
+                DUMMYN()->DummyTuto_FakeKill();
+                HUDN()->Hud_TutorialTooltips_Success(1);
+                long one = 1;
+                V_F(0x3c) = -1.0f;
+                VIDN()->Tutorial_Video_Manager_Stop();
+                DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
+                V_L(0x74) = one;
+                V_L(0x50) = 1;
+            }
+        } else if (sub == 1) {
+            if (Tutorial_WaitForTimer(1.5f, 0)) {
+                Tutorial_ReinitTimer(0);
+                unsigned short* t28 = GT(0x95302362, 0x1b);
+                unsigned short* t27 = GT(0x95302362, 0x4);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                V_L(0x74) = 1;
+                V_L(0x58) = 8;
+                V_L(0x50) = 0;
+                DUMMYN()->DummyTuto_FadeInRequest();
+            }
+        }
+        goto END;
+    }
+
+    if (V_L(0x58) == 8) {
+        long sub = V_L(0x50);
+        if (sub == 0) {
+            if (Tutorial_WaitForTimer(0.38f, 0)) {
+                Tutorial_ReinitTimer(0);
+                object tmp;
+                DUMMYN()->RS2_Tutorial_Dummy_Tutorials_Activate(V_L(0x30), tmp);
+                DUMMYN()->DummyTuto_NotifyFadeInEnd();
+                VIDN()->Tutorial_Video_Manager_RequestPlay(4, 1, 1);
+                V_L(0x350) = 1;
+                HUDN()->Hud_TutorialTooltips_Disable();
+                unsigned short* t28 = GT(0x95302362, 0x1b);
+                unsigned short* t27 = GT(0x95302362, 0x5);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                V_L(0x50) = 6;
+                DUMMYN()->DummyTuto_FSMSet(4);
+            }
+        } else if (sub == 6) {
+            if (V_L(0x74) != 0) {
+                V_L(0x74) = 0;
+                unsigned short* t27 = GT(0x95302362, 0x13);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x2bf, t27, -1.0f);
+                if (V_L(0x350) == 0) {
+                    VIDN()->Tutorial_Video_Manager_RequestPlay(4, 1, 1);
+                    V_L(0x350) = 1;
+                }
+            } else {
+                V_L(0x350) = 0;
+            }
+            if (DUMMYN()->DummyTuto_GetHitCount() >= 3) {
+                DUMMYN()->DummyTuto_FakeKill();
+                HUDN()->Hud_TutorialTooltips_Success(1);
+                long one = 1;
+                V_F(0x3c) = -1.0f;
+                VIDN()->Tutorial_Video_Manager_Stop();
+                DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
+                V_L(0x74) = one;
+                V_L(0x50) = 1;
+            }
+        } else if (sub == 1) {
+            if (Tutorial_WaitForTimer(1.5f, 0)) {
+                Tutorial_ReinitTimer(0);
+                unsigned short* t28 = GT(0x95302362, 0x1a);
+                unsigned short* t27 = GT(0x95302362, 0x6);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                V_L(0x74) = 1;
+                V_L(0x58) = 0xa;
+                V_L(0x50) = 0;
+                DUMMYN()->DummyTuto_FadeInRequest();
+            }
+        }
+        goto END;
+    }
+
+    if (V_L(0x58) == 0xa) {
+        long sub = V_L(0x50);
+        if (sub == 0) {
+            if (Tutorial_WaitForTimer(0.38f, 0)) {
+                Tutorial_ReinitTimer(0);
+                object tmp;
+                DUMMYN()->RS2_Tutorial_Dummy_Tutorials_Activate(V_L(0x30), tmp);
+                DUMMYN()->DummyTuto_NotifyFadeInEnd();
+                HUDN()->Hud_TutorialTooltips_Disable();
+                unsigned short* t28 = GT(0x95302362, 0x1c);
+                unsigned short* t27 = GT(0x95302362, 0x7);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                VIDN()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
+                V_L(0x350) = 1;
+                V_L(0x50) = 7;
+                DUMMYN()->DummyTuto_FSMSet(8);
+                V_L(0x74) = 0;
+                unsigned short* t29 = GT(0x95302362, 0x21);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, t29, 2.0f);
+            }
+        } else if (sub == 7) {
+            if (V_L(0x74) != 0) {
+                V_L(0x74) = 0;
+                unsigned short* t29 = GT(0x95302362, 0x21);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, t29, -1.0f);
+                if (V_L(0x350) == 0) {
+                    VIDN()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
+                    V_L(0x350) = 1;
+                }
+            } else {
+                V_L(0x350) = 0;
+            }
+            if (RS2_Tutorial_Tests_IsDummyDestroy()) {
+                V_F(0x3c) = -1.0f;
+                HUDN()->Hud_TutorialTooltips_Success(1);
+                VIDN()->Tutorial_Video_Manager_Stop();
+                DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
+                V_L(0x50) = 1;
+            }
+        } else if (sub == 1) {
+            if (Tutorial_WaitForTimer(1.5f, 0)) {
+                Tutorial_ReinitTimer(0);
+                unsigned short* p1c = GT(0x95302362, 0x1c);
+                unsigned short* p8 = GT(0x95302362, 0x8);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, p8, p1c);
+                V_L(0x74) = 1;
+                V_L(0x58) = 0xd;
+                V_L(0x50) = 0;
+            }
+        }
+        goto END;
+    }
+
+    if (V_L(0x58) == 0xd) {
+        if (Tutorial_WaitForTimer(0.3f, 0)) {
+            Tutorial_ReinitTimer(0);
+            unsigned short* p6 = GT(0x95302416, 0x6);
+            unsigned short* p22 = GT(0x95302362, 0x22);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(1, p22, p6);
+            RS2_Tutorial_CompleteTutorial();
+            RS2_Tutorial_GiveReward(0x1e, 0x1f4);
+        }
+        goto END;
+    }
+
+END:
+    ;
+}
 #pragma dont_inline on
 void RS2_Tutorial_Slash_libs::RS2_Tutorial_Slash_Functions_StaticInit() {
     lbl_1_bss_A58 = LOA_pt_KeySearchRealAddress(0x36310f4e, 0);

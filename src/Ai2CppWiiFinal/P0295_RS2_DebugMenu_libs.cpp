@@ -22,6 +22,10 @@ long MTH_IntMin_C(long a, long b);
 long MTH_IntMax_C(long a, long b);
 float TIME_GetDT_C();
 void SCR_TrackCurChange_C(SCR_tt_Function_* f);
+unsigned short* SCR_string2wstring_C(char* s);
+long IO_JoystickButtonJustPressed_C(long a, long b);
+OBJ* SCR_MainActorGet_C(long i);
+void Universe_ChapterLaunch(SCR* scr, object o, long l);
 
 struct RS2_EnemyManager_libs {
     long EnemyManager_DisplayGaugeGet();
@@ -356,5 +360,543 @@ void RS2_DebugMenu_libs::DebugMenu_Update() {
     }
     if (DBG_VAR(long, 0x48) != 0 || DBG_VAR(long, 0x4c) != 0) {
         DebugMenu_ProcessKillAllDroneMode();
+    }
+}
+
+// ---- DebugMenu_Display: switch-driven debug rows (NONMATCHING best-effort reconstruction).
+long STR_Display_W_C(unsigned short* s, MTH_tt_Vector3* p, float f);
+long STR_InsInt_C(long h, long col, long v);
+void STR_InsText_W_C(long h, long col, unsigned short* s);
+long STR_InsFloat_C(long h, long col, float f, long dec);
+void Debug_PrintDisplaySet(SCR* scr, object o, long l);
+void ViD_Reapply_C();
+void MDF_ControlApplySet_C(MDF* m, long v);
+
+#define DBG_UNIV(off) (SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + (off))))
+#define DBG_PC() ((RS2_PlayerController_libs*)DBG_NAT(0x8))
+#define DBG_PAWN() ((RS2_Pawn_Player_libs*)DBG_NAT(0xc))
+#define DBG_CAM() ((RS2_Cam_FPS_libs*)DBG_NAT(0x14))
+#define DBG_INPUT() ((RS2_InputManager_libs*)DBG_NAT(0x18))
+#define DBG_ONOFF(h, b) STR_InsText_W_C((h), -1, SCR_string2wstring_C((char*)((b) ? "ON" : "OFF")))
+
+// NONMATCHING: 38% row/switch structure and most labels follow the asm, but the per-row logic is approximated and about half the size of the original (12304 bytes)
+void RS2_DebugMenu_libs::DebugMenu_Display(long line, float y) {
+    SCR2CPP_Context ctx(m_scr);
+    long pad360 = DBG_INPUT()->InputManager_IsPadX360InUse();
+    long padPS2 = DBG_INPUT()->InputManager_IsPadPS2InUse();
+    DBG_INPUT()->InputManager_IsPadWiiInUse();
+    if (DBG_VAR(long, 0x24) == 0) {
+        return;
+    }
+    long base = line * 12;
+    long count = MTH_IntMin_C(12, 0x35 - base);
+    if (DBG_VAR(long, 0x74) == 1) {
+        vector p1(1.15f, 0.1f, 0.0f);
+        if (line < DBG_VAR(long, 0x50)) {
+            STR_Display_W_C(((unsigned short*)L">>"), (MTH_tt_Vector3*)&p1, 0.0f);
+        } else {
+            STR_Display_W_C(((unsigned short*)L"<<"), (MTH_tt_Vector3*)&p1, 0.0f);
+        }
+        vector p2(1.6f, 0.1f, 0.0f);
+        STR_Display_W_C((pad360 ? (unsigned short*)L"Press_Start" : (unsigned short*)L"Press_Back"), (MTH_tt_Vector3*)&p2, 0.0f);
+    }
+    for (long i = 0; i < count; i++) {
+        long row = base + i;
+        vector pos(y + 0.2f, 0.1f + (float)i * 0.1f, 0.0f);
+        long h = STR_Display_W_C(((unsigned short*)L"_:_"), (MTH_tt_Vector3*)&pos, 0.0f);
+        STR_InsInt_C(h, 0, row);
+        long sel = (DBG_VAR(long, 0x2c) == row);
+        long edit = (DBG_VAR(long, 0x54) != 0) && sel;
+        switch (row) {
+        case 0: {
+            RS2_Pawn_Player_libs* pw = DBG_PAWN();
+            long on = *(long*)((char*)pw + 0xb4);
+            if (edit) {
+                on = (on == 0);
+                *(long*)((char*)DBG_NAT(0xc) + 0xb4) = on;
+                DBG_PAWN()->PawnPlr_SetHasteMode(on);
+                DBG_PC()->PC_SetGodMode(on);
+                DBG_PAWN()->PawnPlr_SetInfiniteAmmo(on, on);
+                DBG_VAR(long, 0x48) = on;
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Cheater");
+            DBG_ONOFF(h, *(long*)((char*)DBG_NAT(0xc) + 0xb4));
+            break;
+        }
+        case 1: {
+            long fly = DBG_PC()->PC_Debug_IsFlying();
+            if (edit) {
+                fly = (fly == 0);
+                if (DBG_VAR(long, 0x10) != 0) {
+                    MDF_ControlApplySet_C((MDF*)DBG_VAR(long, 0x10), (fly == 0));
+                }
+                DBG_PC()->PC_Debug_SetFlying(fly);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Flying");
+            DBG_ONOFF(h, fly);
+            break;
+        }
+        case 2: {
+            long god = DBG_PC()->PC_IsGodMode();
+            if (edit) {
+                god = (god == 0);
+                DBG_PC()->PC_SetGodMode(god);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_God_Mode");
+            DBG_ONOFF(h, god);
+            break;
+        }
+        case 3: {
+            long haste = DBG_PAWN()->PawnPlr_GetHasteMode();
+            if (edit) {
+                haste = (haste == 0);
+                DBG_PAWN()->PawnPlr_SetHasteMode(haste);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Haste");
+            DBG_ONOFF(h, haste);
+            break;
+        }
+        case 4: {
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Kill_NPC_Mode");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"Press_left_during_game_to_kill_all_active_npc"));
+            break;
+        }
+        case 5: {
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Kill_Drone_Mode");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"Press_left_during_game_to_kill_all_active_drone"));
+            break;
+        }
+        case 6: {
+            long inf = DBG_PAWN()->PawnPlr_GetInfiniteAmmo(0);
+            if (edit) {
+                inf = (inf == 0);
+                DBG_PAWN()->PawnPlr_SetInfiniteAmmo(inf, 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Infinite_ammo");
+            DBG_ONOFF(h, inf);
+            break;
+        }
+        case 7: {
+            long inf = DBG_PAWN()->PawnPlr_GetInfiniteAmmo(1);
+            if (edit) {
+                inf = (inf == 0);
+                DBG_PAWN()->PawnPlr_SetInfiniteAmmo(0, inf);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Infinite_ammo_in_magasine");
+            DBG_ONOFF(h, inf);
+            break;
+        }
+        case 8: {
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Debug_Enemy");
+            DBG_ONOFF(h, DBG_VAR(long, 0x1c) != 0);
+            break;
+        }
+        case 9: {
+            long n = ((RS2_EnemyManager_libs*)DBG_UNIV(0x13e7c))->EnemyManager_GetEnemyActiveCount();
+            if (edit && n > 0) {
+                DBG_VAR(long, 0x44) = DBG_VAR(long, 0x44) + 1;
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Enemy_Num");
+            STR_InsInt_C(h, -1, n);
+            break;
+        }
+        case 10: {
+            if (edit) {
+                DBG_PAWN()->PawnPlr_Kill();
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Kill_Player");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"-"));
+            break;
+        }
+        case 11: {
+            long sl = DBG_INPUT()->InputManager_GetWiimoteCrosskeyStrongSlash();
+            if (edit) {
+                sl = (sl == 0);
+                DBG_INPUT()->InputManager_SetWiimoteCrosskeyStrongSlash(sl);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Auto_Strong_Slashes");
+            DBG_ONOFF(h, sl);
+            break;
+        }
+        case 12: {
+            long hud = DBG_PC()->PC_Debug_DisplayHUD();
+            if (edit) {
+                hud = (hud == 0);
+                DBG_PC()->PC_Debug_SetDisplayHUD(hud);
+                if (hud) {
+                    ((RS2_Menu_libs*)DBG_UNIV(0x13e80))->Menu_SetMagmaDisplayState(hud);
+                    ((RS2_MinimapManager_libs*)DBG_UNIV(0x13ea8))->MinimapManager_Show();
+                } else {
+                    ((RS2_MinimapManager_libs*)DBG_UNIV(0x13ea8))->MinimapManager_Hide();
+                }
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_HUD");
+            DBG_ONOFF(h, hud);
+            break;
+        }
+        case 13: {
+            long arms = DBG_PC()->PC_Debug_DisplayArms();
+            if (edit) {
+                arms = (arms == 0);
+                DBG_PC()->PC_Debug_SetDisplayArms(arms);
+                if (arms) {
+                    DBG_PAWN()->PawnPlr_ShowArmsAndWeapons();
+                } else {
+                    DBG_PAWN()->PawnPlr_HideArmsAndWeapons();
+                }
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_FPS");
+            DBG_ONOFF(h, arms);
+            break;
+        }
+        case 14: {
+            long cd = DBG_PC()->PC_Debug_IsCameraDebugging();
+            float fov = DBG_PC()->PC_Debug_GetCameraFOV();
+            float hgt = DBG_PC()->PC_Debug_GetCameraHeigth();
+            if (edit) {
+                cd = (cd == 0);
+                DBG_PC()->PC_Debug_SetCameraDebugging(cd);
+                if (cd) {
+                    DBG_CAM()->CamFPS_SetDebugFOV(fov);
+                    DBG_CAM()->CamFPS_SetDebugHeight(hgt);
+                }
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Cam_Debug");
+            DBG_ONOFF(h, cd);
+            break;
+        }
+        case 15: {
+            float fov = DBG_PC()->PC_Debug_GetCameraFOV();
+            if (edit) {
+                fov = (DBG_VAR(long, 0x58) != 0) ? fov + DBG_VAR(float, 0x60) : fov - DBG_VAR(float, 0x60);
+                DBG_CAM()->CamFPS_SetDebugFOV(fov);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Cam_FOV");
+            STR_InsFloat_C(h, -1, fov, 1);
+            break;
+        }
+        case 16: {
+            float hgt = DBG_PC()->PC_Debug_GetCameraHeigth();
+            if (edit) {
+                hgt = (DBG_VAR(long, 0x58) != 0) ? hgt + DBG_VAR(float, 0x60) : hgt - DBG_VAR(float, 0x60);
+                DBG_CAM()->CamFPS_SetDebugHeight(hgt);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Cam_Height");
+            STR_InsFloat_C(h, -1, hgt, 1);
+            break;
+        }
+        case 17: {
+            long dodge = DBG_PC()->PC_Debug_GetCanDodge();
+            if (edit) {
+                dodge = (dodge == 0);
+                DBG_PC()->PC_Debug_SetCanDodge(dodge);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Can_Dodge");
+            DBG_ONOFF(h, dodge);
+            break;
+        }
+        case 18: {
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Can_Shoot");
+            DBG_ONOFF(h, DBG_PC()->PC_GetShootAbility());
+            break;
+        }
+        case 19: {
+            long cs = DBG_INPUT()->InputManager_GetCrosskeySlashesMode();
+            if (edit) {
+                cs = (cs == 0);
+                DBG_INPUT()->InputManager_SetCrosskeySlashesMode(cs);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Crosskey_Slashes");
+            DBG_ONOFF(h, cs);
+            break;
+        }
+        case 20: {
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Incompatible_with_WM+");
+            DBG_ONOFF(h, DBG_VAR(long, 0x2c) != 0);
+            break;
+        }
+        case 21: {
+            long arms = DBG_PC()->PC_Debug_GetAnimArms();
+            if (edit) {
+                arms = (arms == 0);
+                DBG_PC()->PC_Debug_SetAnimArms(arms);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Animation_of_FPS_arms");
+            DBG_ONOFF(h, arms);
+            break;
+        }
+        case 22: {
+            long sp = DBG_PAWN()->PawnPlr_IsSpecialPowerActivated(1);
+            if (edit) {
+                DBG_PAWN()->PawnPlr_SpecialPowerActivate(1, sp == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Can_lift");
+            DBG_ONOFF(h, sp);
+            break;
+        }
+        case 23: {
+            long hc = DBG_PC()->PC_IsHiddenCrosshair();
+            if (edit) {
+                hc = (hc == 0);
+                DBG_PC()->PC_HideCrosshair(hc);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Hide_crosshair");
+            DBG_ONOFF(h, hc);
+            break;
+        }
+        case 24: {
+            long m3 = DBG_PC()->PC_Get3CMode();
+            if (edit) {
+                DBG_PC()->PC_Set3CMode(m3 + 1);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_3C//Lock_Mode");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"Auto Lock"));
+            break;
+        }
+        case 25: {
+            long g = ((RS2_EnemyManager_libs*)DBG_UNIV(0x13e7c))->EnemyManager_DisplayGaugeGet();
+            if (edit) {
+                ((RS2_EnemyManager_libs*)DBG_UNIV(0x13e7c))->EnemyManager_DisplayGaugeSet(g == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Npc_Attack_Gauge_");
+            DBG_ONOFF(h, g);
+            break;
+        }
+        case 26: {
+            long g = ((RS2_EnemyManager_libs*)DBG_UNIV(0x13e7c))->EnemyManager_DisplayHealthGet();
+            if (edit) {
+                ((RS2_EnemyManager_libs*)DBG_UNIV(0x13e7c))->EnemyManager_DisplayHealthSet(g == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Npc_Health_");
+            DBG_ONOFF(h, g);
+            break;
+        }
+        case 27: {
+            object none;
+            if (edit) {
+                Debug_PrintDisplaySet(m_scr, none, 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Screen_LOG");
+            DBG_ONOFF(h, DBG_VAR(long, 0x40));
+            break;
+        }
+        case 28: {
+            long d = DBG_PAWN()->PawnPlr_GetDifficultyLevel();
+            if (edit) {
+                DBG_PAWN()->PawnPlr_SetDifficultyLevel(d + 1 > 3 ? 0 : d + 1);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Difficulty");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"NORMAL"));
+            break;
+        }
+        case 29: {
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Replay_Level");
+            STR_InsInt_C(h, -1, DBG_VAR(long, 0x34));
+            break;
+        }
+        case 30: {
+            long ff = DBG_PAWN()->PawnPlr_GetFFMode();
+            if (edit) {
+                DBG_PAWN()->PawnPlr_SetFFMode(ff + 1 > 2 ? 0 : ff + 1);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Fire_Forget_Mode");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"AUTO"));
+            break;
+        }
+        case 31: {
+            long sc = DBG_PAWN()->PawnPlr_IsSpecialPowerActivated(3);
+            if (edit) {
+                DBG_PAWN()->PawnPlr_SpecialPowerActivate(3, sc == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Shield_Counter");
+            DBG_ONOFF(h, sc);
+            break;
+        }
+        case 32: {
+            long wmp = DBG_PC()->PC_Debug_GetWMPFake();
+            if (edit) {
+                DBG_PC()->PC_EnableWMPFake(wmp == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_WMP_Fake");
+            DBG_ONOFF(h, wmp);
+            break;
+        }
+        case 33: {
+            long act = ((RS2_StatManager_libs*)DBG_UNIV(0x13e7c))->StatManager_IsActive();
+            if (edit) {
+                ((RS2_StatManager_libs*)DBG_UNIV(0x13e7c))->StatManager_SetActive(act == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Fighting_Stats");
+            DBG_ONOFF(h, act);
+            break;
+        }
+        case 34: {
+            long nn = ((RS2_TutorialManager_libs*)DBG_UNIV(0x13e7c))->RS2_TutorialManager_GetNotANoob();
+            if (edit) {
+                ((RS2_TutorialManager_libs*)DBG_UNIV(0x13e7c))->RS2_TutorialManager_SetNotANoobMode(nn == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_No Tutorial");
+            DBG_ONOFF(h, nn);
+            break;
+        }
+        case 35: {
+            long zdm = DBG_VAR(long, 0x30) > 0.0f;
+            if (edit) {
+                zdm = (zdm == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_ZDM_Size");
+            DBG_ONOFF(h, zdm);
+            break;
+        }
+        case 36: {
+            long q = DBG_VAR(long, 0x50);
+            if (edit) {
+                ((RS2_QuestManager_libs*)DBG_UNIV(0x13e7c))->QuestManager_SetAllQuest(q == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Quest_Set_All");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"All Currents"));
+            break;
+        }
+        case 37: {
+            if (edit) {
+                ((RS2_QuestManager_libs*)DBG_UNIV(0x13e7c))->QuestManager_SetCurQuestsCompleted();
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Complete_Started_Quests");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"-"));
+            break;
+        }
+        case 38: {
+            if (edit) {
+                ((RS2_QuestManager_libs*)DBG_UNIV(0x13e7c))->QuestManager_StartedAccessibleQuest();
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Start_Accessible_Quests");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"-"));
+            break;
+        }
+        case 39: {
+            long nobj = ((RS2_QuestManager_libs*)DBG_UNIV(0x13e7c))->QuestManager_Objectives_GetObjNumber();
+            if (edit && DBG_VAR(long, 0x30) > 0) {
+                ((RS2_QuestManager_libs*)DBG_UNIV(0x13e7c))->QuestManager_Objectives_GetObjByRank(nobj);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Objective_Update");
+            STR_InsInt_C(h, -1, nobj);
+            break;
+        }
+        case 40: {
+            long rk = DBG_VAR(long, 0x30);
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Go_to_special_challenge");
+            STR_InsInt_C(h, -1, rk);
+            break;
+        }
+        case 41: {
+            if (edit) {
+                ((RS2_Pawn_Player_libs*)DBG_NAT(0xc))->PawnPlr_AddPickUp(1, 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Money x 100.000.000");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"-"));
+            break;
+        }
+        case 42: {
+            if (edit) {
+                ((RS2_ShopManager_libs*)DBG_UNIV(0x13e7c))->Reward_UnlockAll();
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Rewards Unlock");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"-"));
+            break;
+        }
+        case 43: {
+            long sel = DBG_VAR(long, 0x74);
+            if (edit) {
+                DBG_VAR(long, 0x74) = sel + 1;
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Buy");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"All Buy And Upgrade"));
+            break;
+        }
+        case 44: {
+            long mm = ((RS2_MinimapManager_libs*)DBG_UNIV(0x13ea8))->MinimapManager_IsActivated();
+            if (edit) {
+                ((RS2_MinimapManager_libs*)DBG_UNIV(0x13ea8))->MinimapManager_SetActivate(mm == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Minimap_Activated");
+            DBG_ONOFF(h, mm);
+            break;
+        }
+        case 45: {
+            long lv = DBG_VAR(long, 0x30);
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Launch_chapter");
+            STR_InsInt_C(h, -1, lv);
+            break;
+        }
+        case 46: {
+            if (edit) {
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_AI_Grid_Debug");
+            DBG_ONOFF(h, DBG_VAR(long, 0x40));
+            break;
+        }
+        case 47: {
+            if (edit) {
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_AI_Grid_Debug_Alpha_Blend");
+            DBG_ONOFF(h, DBG_VAR(long, 0x40));
+            break;
+        }
+        case 48: {
+            long sl = ((RS2_Pawn_Player_libs*)DBG_UNIV(0x13e7c))->PawnPlr_IsDebugSlash();
+            if (edit) {
+                ((RS2_Pawn_Player_libs*)DBG_UNIV(0x13e7c))->PawnPlr_SetDebugSlash(sl == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Slash_Debug");
+            DBG_ONOFF(h, sl);
+            break;
+        }
+        case 49: {
+            if (edit) {
+                ((RS2_Cam_FPS_libs*)DBG_UNIV(0x13e7c))->CamFPS_GetSlashZDE();
+                ViD_Reapply_C();
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Slash_Debug_reinit_zde");
+            STR_InsText_W_C(h, -1, ((unsigned short*)L"-"));
+            break;
+        }
+        case 50: {
+            long cs = ((RS2_Cam_FPS_libs*)DBG_UNIV(0x13e7c))->CamFPS_IsDebugSlash();
+            if (edit) {
+                ((RS2_Cam_FPS_libs*)DBG_UNIV(0x13e7c))->CamFPS_SetDebugSlash(cs == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_Slash_Debug_reinit_cam");
+            DBG_ONOFF(h, cs);
+            break;
+        }
+        case 51: {
+            long tr = ((RS2_AutoTracking_libs*)DBG_NAT(0x18))->RS2_AutoTracking_IsTrackingActive();
+            if (edit) {
+                ((RS2_AutoTracking_libs*)DBG_NAT(0x18))->RS2_AutoTracking_SetTracking(tr == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_AutoTracking");
+            DBG_ONOFF(h, tr);
+            break;
+        }
+        case 52: {
+            long rec = ((RS2_AutoTracking_libs*)DBG_NAT(0x18))->RS2_AutoTracking_IsRecordingActive();
+            if (edit) {
+                ((RS2_AutoTracking_libs*)DBG_NAT(0x18))->RS2_AutoTracking_DebugPause(rec == 0);
+            }
+            STR_InsText_W_C(h, 2, (unsigned short*)L"_AutoTracking_Recording");
+            DBG_ONOFF(h, rec);
+            break;
+        }
+        default:
+            break;
+        }
+        STR_InsText_W_C(h, -1, (sel ? (unsigned short*)L"/C008080/" : (unsigned short*)L"/CFFFFFF/"));
+    }
+    if (pad360 != 0 || padPS2 != 0) {
+        vector p(1.6f, 0.1f, 0.0f);
+        STR_Display_W_C(((unsigned short*)L"Exit_:_LStick_click"), (MTH_tt_Vector3*)&p, 0.0f);
+    } else {
+        vector p(1.6f, 0.1f, 0.0f);
+        STR_Display_W_C(((unsigned short*)L"Exit_:_Press_2_twice"), (MTH_tt_Vector3*)&p, 0.0f);
     }
 }

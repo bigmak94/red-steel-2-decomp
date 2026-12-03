@@ -1,9 +1,31 @@
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
+#include "ai2cpp/damage.h"
 
 // Free helpers (engine functions, defined elsewhere)
 void* LOA_pt_KeySearchRealAddress(unsigned long k, unsigned long idx);
 float TIME_Get_C();
+float TIME_GetDT_C();
+long MTH_IntRand_C(long lo, long hi);
+struct ACT;
+struct ZDE;
+struct OBJ;
+void SCR_AddFilter_C(long a, long b, long c, long d, long e);
+long RAY_CastWorld_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long c);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* p);
+void* OBJ_MDFGet_C(OBJ* o, long id, long idx);
+long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** out, long max, long flag);
+void ACT_CurGet_C(ACT* a);
+float ACT_CurDurationGet_C(ACT* a);
+void ACT_MBMoveGet_C(ACT* a, MTH_tt_Vector3* v);
+void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_FloatLimit_C(float x, float lo, float hi);
+long SCR_IsModel_C(SCR* s, unsigned long id);
+float ACT_ItemCurTimeRatioGet_C(ACT* a);
 
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 #define IVF(o) (*(float*)((char*)m_initVars + (o)))
@@ -15,6 +37,70 @@ static unsigned long lbl_1_bss_A98[4];
 static unsigned long lbl_1_bss_AAC;
 static unsigned long lbl_1_bss_AA8;
 static unsigned long lbl_1_bss_AB0;
+
+void* SCR_go_GetNativeObject(SCR* scr);
+long SCR_IsModel_C(SCR* s, unsigned long id);
+class RS2_Breakable_libs {
+public:
+    long Breakable_IsDestroyed();
+    void Breakable_Destroyed();
+};
+class RS2_Breakable_Fake_libs {
+public:
+    void Breakable_Fake_Destroy();
+};
+void* SCR_go_GetUniverseInit();
+void* OBJ_MDFGet_C(OBJ* o, long id, long idx);
+long SCR_ObjMe_C();
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+class RS2_EnemyManager_libs {
+public:
+    long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o);
+    void EnemyManager_NotifyGuardBreakerImpossible(object o);
+    long EnemyManager_NotifyGuardBreakerWanted(object o);
+};
+static RS2_EnemyManager_libs* P0304_EnemyMgr() {
+    return (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+        (SCR*)*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
+}
+static void EnemyManager_NotifyGuardBreakerImpossible_Me() {
+    P0304_EnemyMgr()->EnemyManager_NotifyGuardBreakerImpossible(ObjMe());
+}
+static long EnemyManager_NotifyGuardBreakerWanted_Me() {
+    return P0304_EnemyMgr()->EnemyManager_NotifyGuardBreakerWanted(ObjMe());
+}
+float MTH_FloatRand_C(float lo, float hi);
+class RS2_PlrPower_Earthquake_libs {
+public:
+    float PlrPower_EarthQuake_GetDistMax();
+};
+float TIME_Get_C();
+class RS2_SfxManager_libs {
+public:
+    void SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f1, vector f2, vector f3, vector f4, long g, float h, float i, long j);
+};
+void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* p);
+void OBJ_ScaleSet_C(OBJ* o, float x, float y, float z);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+void ZDE_LocalPosSet_C(ZDE* z, MTH_tt_Vector3* p);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+float DegToRad(SCR* scr, object o, float f);
+float MTH_FloatCos_C(float f);
+static long RS2_Breakable_IsDestroyedOf(OBJ* o) {
+    return ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)o))->Breakable_IsDestroyed();
+}
+static void Breakable_DestroyedOf(OBJ* o) {
+    ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)o))->Breakable_Destroyed();
+}
+static void Breakable_FakeDestroyOf(OBJ* o) {
+    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)o))->Breakable_Fake_Destroy();
+}
+static long Breakable_NativeCheckOf(OBJ* o) {
+    void* nat = SCR_go_GetNativeObject((SCR*)o);
+    void** vt = *(void***)((char*)nat + 4);
+    return ((long (*)(void*))vt[8])(nat);
+}
 
 struct MDF;
 struct Root;
@@ -1333,6 +1419,7 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_CanUpdateHeadLookAt() {
 }
 
 // Enemy_IsTutoSpoilerAllowed__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 98.8% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_IsTutoSpoilerAllowed() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
@@ -1365,6 +1452,105 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsTutoSpoilerAllowed() {
     return r;
 }
 
+// Enemy_Sfx_AttackHitGround__24RS2_EnemyNinjaHeavy_libsFf
+// NONMATCHING: 74.3% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
+    SCR2CPP_Context ctx(m_scr);
+    vector sight;
+    OBJ_SightGet_C(m_obj, &sight);
+    vector pos;
+    OBJ_PosGet_C(m_obj, &pos);
+    vector p1(pos.x + sight.x, pos.y + sight.y, pos.z + sight.z);
+    p1.z = VRF(0x1e58);
+    if (VRL(0x2c50) != 0) {
+        vector z1(0.0f, 0.0f, 0.0f);
+        vector z2(0.0f, 0.0f, 0.0f);
+        vector z3(0.0f, 0.0f, 0.0f);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(
+            *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+            ObjMe(), 0, ObjFromHandle(VRL(0x2c50)), -1, object(), p1, z3, z2, z1, 0, 1.0f, f, 0);
+    }
+    OBJ* so = (OBJ*)VRL(0x2c4c);
+    if (so != 0) {
+        OBJ_PosSet_C(so, &p1);
+        OBJ_ScaleSet_C(so, 1.0f, 1.0f, 1.0f);
+        OBJ_ControlRenderSet_C(so, 1);
+    }
+    Enemy_DamageContextOut_Update();
+    IVL(0x2c) = 0xb;
+    IVL(0x4c) = 4;
+    IVL(0x3c) = 5;
+    IVF(0x64) = p1.x;
+    IVF(0x68) = p1.y;
+    IVF(0x6c) = p1.z;
+    IVF(0x5c) = 10.0f;
+    VRL(0x2c44) = 1;
+    VRF(0x2c48) = 1.0f;
+    VRF(0x2c54) = TIME_Get_C();
+}
+
+// Enemy_ProcessTick__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 50.2% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_ProcessTick() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_ProcessTick();
+    TIME_GetDT_C();
+    if (VRL(0x2c44) != 0) {
+        VRF(0x2c48) = (TIME_Get_C() - VRF(0x2c54)) * 12.0f;
+        if (VRL(0x2c4c) != 0) {
+            float s = 4.0f * (VRF(0x2c48) / 12.0f) + 1.0f;
+            OBJ_ScaleSet_C((OBJ*)VRL(0x2c4c), s, s, 1.0f);
+        }
+    }
+    if (VRL(0x2c44) != 0) {
+        if (!(VRF(0x2c48) > 12.0f) && VRL(0x598) != 0) {
+            if (VRF(0x5c0) < VRF(0x2c48)) {
+                float d = 0.0f;
+                if (VRL(0x578) == 0) {
+                    d = VRF(0x5bc) - IVF(0x6c);
+                }
+                if (d < 0.2f && VRF(0x5c0) > VRF(0x2c48) - 3.0f) {
+                    if (VRL(0x2c4c) != 0) {
+                        OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 0);
+                    }
+                    VRL(0x2c44) = 0;
+                    IVL(0x2c) = 0xb;
+                    IVL(0x4c) = 4;
+                    IVL(0x3c) = 5;
+                    IVF(0x5c) = 10.0f;
+                    IVF(0x60) = TIME_Get_C();
+                    S_DamageContext cpy = *(S_DamageContext*)((char*)m_initVars + 0x24);
+                    void* nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)VRL(0x598), 0, 0));
+                    void** vt = *(void***)((char*)nat + 4);
+                    ((void (*)(void*))vt[2])(nat);
+                    ((void (*)(void*, void*))vt[3])(nat, &cpy);
+                }
+            } else {
+                // falls through to the common tail below
+            }
+        } else {
+            if (VRL(0x2c4c) != 0) {
+                OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 0);
+            }
+            VRL(0x2c44) = 0;
+        }
+    }
+    Enemy_UpdateStaffUpState();
+    if (IVL(0xB1D0) == 0) {
+        if (IVL(0xB1CC) != 0) {
+            vector v(0.0f, 0.0f, 1.0f);
+            ZDE_LocalPosSet_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), &v);
+            IVL(0xB1CC) = 0;
+        }
+    } else {
+        if (IVL(0xB1CC) == 0) {
+            vector v(0.0f, 0.0f, 4.0f);
+            ZDE_LocalPosSet_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), &v);
+            IVL(0xB1CC) = 1;
+        }
+    }
+}
+
 // EnemyNinjaHeavy_Behaviour_StaticInit__24RS2_EnemyNinjaHeavy_libsFv
 void RS2_EnemyNinjaHeavy_libs::EnemyNinjaHeavy_Behaviour_StaticInit() {
     unsigned long* p = (unsigned long*)&lbl_1_bss_A98;
@@ -1380,13 +1566,285 @@ long RS2_EnemyNinjaHeavy_libs::EnemyNinjaHeavy_Behaviour_Init(SCR* scr) {
     return 0;
 }
 
+// Enemy_NjH_ProcessBreakableToDestroy__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 78.3% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_NjH_ProcessBreakableToDestroy() {
+    SCR2CPP_Context ctx(m_scr);
+    long arr[16];
+    for (long i = 0; i < 16; i++) {
+        arr[i] = 0;
+    }
+    void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
+    long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)arr, 0x10, 1);
+    if (n > 0) {
+        vector sight;
+        OBJ_SightGet_C(m_obj, &sight);
+        for (long i = 0; i < n; i++) {
+            OBJ* o = (OBJ*)OBJ_MDFGet_C((OBJ*)arr[i], 0, 0);
+            if (o == 0) {
+                continue;
+            }
+            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_AA8) && RS2_Breakable_IsDestroyedOf(o) == 0) {
+                vector me;
+                OBJ_PosGet_C(m_obj, &me);
+                vector el;
+                OBJ_PosGet_C((OBJ*)arr[i], &el);
+                vector d = el - me;
+                vector nd;
+                MTH_VecNormalize_C(&d, &nd);
+                vector dv = nd;
+                if (MTH_VecDotProduct_C(&sight, &dv) > 0.0f) {
+                    Breakable_DestroyedOf(o);
+                }
+                continue;
+            }
+            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_AAC) && Breakable_NativeCheckOf(o) != 0) {
+                vector me;
+                OBJ_PosGet_C(m_obj, &me);
+                vector el;
+                OBJ_PosGet_C((OBJ*)arr[i], &el);
+                vector d = el - me;
+                vector nd;
+                MTH_VecNormalize_C(&d, &nd);
+                vector dv = nd;
+                if (MTH_VecDotProduct_C(&sight, &dv) > 0.0f) {
+                    Breakable_FakeDestroyOf(o);
+                }
+            }
+        }
+    }
+}
+
 // Enemy_ShouldMoveInAttack__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 99.9% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (VRF(0x5c0) <= IVF(0x2f58)) {
         return 1;
     }
     return 0;
+}
+
+// Enemy_SetRotationForStrongGuardBreaker__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 99.3% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_SetRotationForStrongGuardBreaker() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VRL(0x880) == 5) {
+        if (VRL(0x88c) == 1) {
+            float t = ACT_ItemCurTimeRatioGet_C((ACT*)VRL(0x18));
+            if (!(t <= IVF(0x2f00))) {
+                Enemy_SetRotationToTargetWithSpeed(15.0f);
+            }
+        }
+        if (VRL(0x88c) == 2) {
+            float t = ACT_ItemCurTimeRatioGet_C((ACT*)VRL(0x18));
+            if (!(t <= IVF(0x2f14))) {
+                Enemy_SetRotationToTargetWithSpeed(15.0f);
+            }
+        }
+    } else {
+        Enemy_SetRotationToTargetWithSpeed(15.0f);
+    }
+}
+
+// Enemy_SetRotationForAttack__24RS2_EnemyNinjaHeavy_libsFv
+void RS2_EnemyNinjaHeavy_libs::Enemy_SetRotationForAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VRL(0x880) == 0) {
+        if (!Enemy_IsMyTargetIsDodging()) {
+            Enemy_SetRotationToTargetWithSpeed(1.0f);
+        }
+    } else {
+        Enemy_SetRotationToTargetWithSpeed(5.0f);
+    }
+}
+
+// Enemy_ProcessCombo_StartSection__24RS2_EnemyNinjaHeavy_libsFl
+void RS2_EnemyNinjaHeavy_libs::Enemy_ProcessCombo_StartSection(long s) {
+    SCR2CPP_Context ctx(m_scr);
+    if (VRL(0x870) == 3) {
+        if (VRL(0x8e0) == 0xe && IVL(0xa0) == 0xb) {
+            IVL(0x2ef4) = -1;
+        }
+        if (s == 8) {
+            if (IVL(0x94) == 4) {
+                IVL(0x2e20) = 1;
+                long r = MTH_IntRand_C(0, 2);
+                IVL(0x2f84) = r + 0x16a;
+                IVF(0x2f90) = 1.5f;
+                IVL(0x2f9c) = -1;
+                VRL(0x890) = 1;
+                VRL(0x8dc) = 0;
+                VRL(0x888) = 3;
+            }
+        } else if (s == 4) {
+            Enemy_NjH_ProcessBreakableToDestroy();
+        }
+    }
+}
+
+// Enemy_ChooseAttack__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 74.0% register/branch layout differs from the original
+static void P0304_CopyBytes(void* d, const void* s, unsigned long n) {
+    char* dd = (char*)d;
+    const char* ss = (const char*)s;
+    for (unsigned long i = 0; i < n; i++) {
+        dd[i] = ss[i];
+    }
+}
+
+void RS2_EnemyNinjaHeavy_libs::Enemy_ChooseAttack() {
+    SCR2CPP_Context ctx(m_scr);
+    long r31 = 0;
+    if (VRL(0x974) != 0) {
+        EnemyManager_NotifyGuardBreakerImpossible_Me();
+        VRL(0x974) = 0;
+    }
+    if (VRL(0x8dc) != 0) {
+        long e = VRL(0x8e0);
+        if (e == 5) {
+            VRL(0x870) = 4;
+            VRL(0x8dc) = 0;
+        } else if (e == 4) {
+            if (IVL(0xa0) == 2) {
+                VRL(0x870) = 0;
+            } else if (VRF(0x5c0) < 6.0f) {
+                VRL(0x870) = (VRL(0x870) == 6) ? 2 : 6;
+            } else if (VRF(0x5c0) < 10.0f) {
+                VRL(0x870) = (VRL(0x870) == 1) ? 4 : 1;
+            } else {
+                VRL(0x870) = 0;
+            }
+        } else if (e == 0xe) {
+            VRL(0x870) = 3;
+        } else if (e == 0xf) {
+            VRL(0x870) = 3;
+        } else {
+            VRL(0x870) = 4;
+            VRL(0x8dc) = 0;
+        }
+    } else {
+        float arr[4];
+        if (VRF(0x5c0) >= 13.0f) {
+            if (VRF(0x5c0) >= 7.0f) {
+                arr[0] = 0.0f; arr[1] = 40.0f; arr[2] = 50.0f; arr[3] = 10.0f;
+            } else {
+                arr[0] = 0.0f; arr[1] = 37.5f; arr[2] = 25.0f; arr[3] = 37.5f;
+            }
+        } else {
+            arr[0] = 60.0f; arr[1] = 30.0f; arr[2] = 10.0f; arr[3] = 0.0f;
+        }
+        if (VRL(0x2c34) >= 0) {
+            arr[VRL(0x2c34)] = 0.0f;
+        }
+        float rnd = MTH_FloatRand_C(0.0f, 100.0f);
+        if (rnd < arr[0]) {
+            r31 = EnemyManager_NotifyGuardBreakerWanted_Me();
+            VRF(0x980) = 0.0f;
+        }
+        if (rnd < arr[0] && r31 != 0) {
+            VRL(0x870) = 3;
+            VRL(0x2c34) = 0;
+            VRL(0x974) = 1;
+        } else if (rnd < arr[0] + arr[1]) {
+            VRL(0x870) = 1;
+            VRL(0x2c34) = 1;
+        } else if (rnd < arr[0] + arr[1] + arr[2]) {
+            VRL(0x870) = 6;
+            VRL(0x2c34) = 2;
+        } else if (rnd < arr[0] + arr[1] + arr[2] + arr[3]) {
+            VRL(0x870) = 5;
+            VRL(0x2c34) = 3;
+        } else {
+            VRL(0x870) = 1;
+            VRL(0x2c34) = 1;
+        }
+    }
+    VRL(0x878) = 0;
+    VRL(0x880) = IVL(0x5834 + VRL(0x870) * 0x210 + VRL(0x878) * 0x2c);
+    char* src = (char*)m_initVars + VRL(0x880) * 0xdc;
+    *(long*)((char*)m_initVars + 0x2ef4) = *(long*)(src + 0x2fd0);
+    *(float*)((char*)m_initVars + 0x2ef8) = *(float*)(src + 0x2fd4);
+    *(long*)((char*)m_initVars + 0x2efc) = *(long*)(src + 0x2fd8);
+    *(float*)((char*)m_initVars + 0x2f00) = *(float*)(src + 0x2fdc);
+    *(long*)((char*)m_initVars + 0x2f04) = *(long*)(src + 0x2fe0);
+    *(float*)((char*)m_initVars + 0x2f08) = *(float*)(src + 0x2fe4);
+    *(long*)((char*)m_initVars + 0x2f0c) = *(long*)(src + 0x2fe8);
+    *(long*)((char*)m_initVars + 0x2f10) = *(long*)(src + 0x2fec);
+    *(float*)((char*)m_initVars + 0x2f14) = *(float*)(src + 0x2ff0);
+    *(long*)((char*)m_initVars + 0x2f18) = *(long*)(src + 0x2ff4);
+    *(float*)((char*)m_initVars + 0x2f1c) = *(float*)(src + 0x2ff8);
+    *(float*)((char*)m_initVars + 0x2f20) = *(float*)(src + 0x2ffc);
+    *(float*)((char*)m_initVars + 0x2f24) = *(float*)(src + 0x3000);
+    *(long*)((char*)m_initVars + 0x2f28) = *(long*)(src + 0x3004);
+    *(float*)((char*)m_initVars + 0x2f2c) = *(float*)(src + 0x3008);
+    *(long*)((char*)m_initVars + 0x2f30) = *(long*)(src + 0x300c);
+    *(long*)((char*)m_initVars + 0x2f34) = *(long*)(src + 0x3010);
+    *(long*)((char*)m_initVars + 0x2f38) = *(long*)(src + 0x3014);
+    *(long*)((char*)m_initVars + 0x2f3c) = *(long*)(src + 0x3018);
+    *(long*)((char*)m_initVars + 0x2f40) = *(long*)(src + 0x301c);
+    *(long*)((char*)m_initVars + 0x2f44) = *(long*)(src + 0x3020);
+    *(long*)((char*)m_initVars + 0x2f48) = *(long*)(src + 0x3024);
+    *(long*)((char*)m_initVars + 0x2f4c) = *(long*)(src + 0x3028);
+    *(long*)((char*)m_initVars + 0x2f50) = *(long*)(src + 0x302c);
+    *(float*)((char*)m_initVars + 0x2f54) = *(float*)(src + 0x3030);
+    *(float*)((char*)m_initVars + 0x2f58) = *(float*)(src + 0x3034);
+    *(float*)((char*)m_initVars + 0x2f5c) = *(float*)(src + 0x3038);
+    *(long*)((char*)m_initVars + 0x2f60) = *(long*)(src + 0x303c);
+    *(long*)((char*)m_initVars + 0x2f64) = *(long*)(src + 0x3040);
+    *(float*)((char*)m_initVars + 0x2f68) = *(float*)(src + 0x3044);
+    *(long*)((char*)m_initVars + 0x2f6c) = *(long*)(src + 0x3048);
+    *(long*)((char*)m_initVars + 0x2f70) = *(long*)(src + 0x304c);
+    *(long*)((char*)m_initVars + 0x2f74) = *(long*)(src + 0x3050);
+    *(float*)((char*)m_initVars + 0x2f78) = *(float*)(src + 0x3054);
+    *(long*)((char*)m_initVars + 0x2f7c) = *(long*)(src + 0x3058);
+    *(float*)((char*)m_initVars + 0x2f80) = *(float*)(src + 0x305c);
+    *(long*)((char*)m_initVars + 0x2f84) = *(long*)(src + 0x3060);
+    *(long*)((char*)m_initVars + 0x2f88) = *(long*)(src + 0x3064);
+    *(long*)((char*)m_initVars + 0x2f8c) = *(long*)(src + 0x3068);
+    *(float*)((char*)m_initVars + 0x2f90) = *(float*)(src + 0x306c);
+    *(long*)((char*)m_initVars + 0x2f94) = *(long*)(src + 0x3070);
+    *(float*)((char*)m_initVars + 0x2f98) = *(float*)(src + 0x3074);
+    *(long*)((char*)m_initVars + 0x2f9c) = *(long*)(src + 0x3078);
+    *(float*)((char*)m_initVars + 0x2fa0) = *(float*)(src + 0x307c);
+    *(long*)((char*)m_initVars + 0x2fa4) = *(long*)(src + 0x3080);
+    *(float*)((char*)m_initVars + 0x2fa8) = *(float*)(src + 0x3084);
+    *(long*)((char*)m_initVars + 0x2fac) = *(long*)(src + 0x3088);
+    *(long*)((char*)m_initVars + 0x2fb0) = *(long*)(src + 0x308c);
+    *(float*)((char*)m_initVars + 0x2fb4) = *(float*)(src + 0x3090);
+    *(long*)((char*)m_initVars + 0x2fb8) = *(long*)(src + 0x3094);
+    *(long*)((char*)m_initVars + 0x2fbc) = *(long*)(src + 0x3098);
+    *(float*)((char*)m_initVars + 0x2fc0) = *(float*)(src + 0x309c);
+    *(float*)((char*)m_initVars + 0x2fc4) = *(float*)(src + 0x30a0);
+    *(float*)((char*)m_initVars + 0x2fc8) = *(float*)(src + 0x30a4);
+    *(long*)((char*)m_initVars + 0x2fcc) = *(long*)(src + 0x30a8);
+    *(float*)((char*)m_initVars + 0x8ec) = *(float*)(src + 0x3030);
+    VRF(0x8ec) = *(float*)(src + 0x3030);
+    VRF(0x8f4) = VRF(0x8ec) - 1.0f;
+    VRF(0x8fc) = VRF(0x8ec);
+}
+
+// Enemy_SetReflexAttack__24RS2_EnemyNinjaHeavy_libsFl
+// NONMATCHING: 79.1% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_SetReflexAttack(long a) {
+    SCR2CPP_Context ctx(m_scr);
+    unsigned long k = (unsigned long)(a - 2);
+    VRL(0x8dc) = a;
+    if (k <= 1) {
+        goto L4;
+    }
+    if (a == 4) {
+        VRL(0x8e0) = 5;
+    } else if (a == 6) {
+        VRL(0x8e0) = 0xf;
+    } else if (a == 7) {
+        VRL(0x8e0) = 0xe;
+    }
+    goto END;
+L4:
+    VRL(0x8e0) = 4;
+END:
+    ;
 }
 
 // Enemy_OrderReflexAttack__24RS2_EnemyNinjaHeavy_libsFv
@@ -1419,6 +1877,57 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldWaitBeforeNextSlash() {
     return 1;
 }
 
+// Enemy_ShouldMoveBackBeforeNextSlash__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 99.0% register/branch layout differs from the original
+long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VRF(0x5c0) > 5.0f) {
+        return 0;
+    }
+    SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
+    SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
+    vector v20(0.0f, 0.0f, 0.2f);
+    vector pos;
+    OBJ_PosGet_C(m_obj, &pos);
+    vector v44(pos.x + v20.x, pos.y + v20.y, pos.z + v20.z);
+    vector sight;
+    OBJ_SightGet_C(m_obj, &sight);
+    vector v14(-sight.x, -sight.y, -sight.z);
+    vector v38(v14.x * 8.0f, v14.y * 8.0f, v14.z * 8.0f);
+    if (RAY_CastWorld_C(&v44, &v38, 0) == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+// Enemy_UpdateMoveDuringSlash__24RS2_EnemyNinjaHeavy_libsFf
+// NONMATCHING: 86.8% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateMoveDuringSlash(float unused) {
+    SCR2CPP_Context ctx(m_scr);
+    ACT* act = (ACT*)VRL(0x18);
+    ACT_CurGet_C(act);
+    float dur = ACT_CurDurationGet_C(act);
+    float ratio = ACT_ItemCurTimeRatioGet_C(act);
+    float f30 = (1.0f - ratio) * dur;
+    if (f30 > 0.0f) {
+        float dt = TIME_GetDT_C();
+        vector mb;
+        ACT_MBMoveGet_C(act, &mb);
+        vector g;
+        MTH_VecLocalToGlobal_C(m_obj, &mb, &g);
+        vector nv(g.x / dt, g.y / dt, g.z / dt);
+        float len = MTH_VecNorm_C(&nv);
+        float f31 = 0.0f;
+        if (VRL(0x88c) == 2 || VRL(0x88c) == 4) {
+            f31 = MTH_FloatLimit_C((VRF(0x5c0) - 4.5f) / f30 - len, 0.0f, 20.0f);
+        }
+        vector sight;
+        OBJ_SightGet_C(m_obj, &sight);
+        vector w(sight.x * f31, sight.y * f31, sight.z * f31);
+        *(vector*)((char*)m_vars + 0x1f44) = w;
+    }
+}
+
 // Enemy_UpdateMoveDuringStrongGuardBreaker__24RS2_EnemyNinjaHeavy_libsFv
 void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateMoveDuringStrongGuardBreaker() {
     SCR2CPP_Context ctx(m_scr);
@@ -1442,6 +1951,35 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_InitRafale() {
     SCR2CPP_Context ctx(m_scr);
     VRF(0x2c30) = TIME_Get_C();
     IVF(0xB1C8) = 0.0f;
+}
+
+// Enemy_UpdateRafale__24RS2_EnemyNinjaHeavy_libsFv
+void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateRafale() {
+    SCR2CPP_Context ctx(m_scr);
+    if (VRF(0x5c0) < 3.0f || IVL(0x2e24) == 6 || IVL(0x2e24) == 3) {
+        float dt = TIME_GetDT_C();
+        IVF(0xB1C8) = IVF(0xB1C8) + dt;
+    }
+    if (VRL(0x870) == 0) {
+        Enemy_NjH_ProcessBreakableToDestroy();
+    }
+}
+
+// Enemy_IsRafaleDone__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 90.4% register/branch layout differs from the original
+long RS2_EnemyNinjaHeavy_libs::Enemy_IsRafaleDone() {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)(IVL(0x2e24) - 3) <= 3) {
+        return 1;
+    }
+    float d = TIME_Get_C() - VRF(0x2c30);
+    if (d > 8.0f) {
+        return 1;
+    }
+    if (IVF(0xB1C8) > 3.0f) {
+        return 1;
+    }
+    return 0;
 }
 
 // EnemyNinjaHeavy_BehaviourAttack_StaticInit__24RS2_EnemyNinjaHeavy_libsFv
@@ -1485,16 +2023,333 @@ float RS2_EnemyNinjaHeavy_libs::Enemy_GetImpactMixFactor() {
     return RS2_Enemy_libs::Enemy_GetImpactMixFactor() / 3.0f;
 }
 
+// Enemy_ShouldImpactMixAnimOnly__24RS2_EnemyNinjaHeavy_libsFv
+long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldImpactMixAnimOnly() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_GetAnim();
+    if (IVL(0xB1D0) != 0 || IVL(0xB1D4) != 0) {
+        return 0;
+    }
+    if (IVL(0xa0) == 2) {
+        if (Enemy_IsLastImpactCloseShootGun() == 0) {
+            Enemy_ProcessChainCount();
+            return 1;
+        }
+    }
+    return RS2_Enemy_libs::Enemy_ShouldImpactMixAnimOnly();
+}
+
+// Enemy_IsParryGunSucceed__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 97.5% register/branch layout differs from the original
+long RS2_EnemyNinjaHeavy_libs::Enemy_IsParryGunSucceed() {
+    SCR2CPP_Context ctx(m_scr);
+    long rnd = MTH_IntRand_C(0, 3);
+    long lim = IVL(0x2e70) + rnd;
+    if ((unsigned long)(IVL(0x104) - 3) <= 3) {
+        return 0;
+    }
+    if (VRL(0x870) == 0) {
+        if (Enemy_IsLastImpactCloseShootGun() == 0) {
+            if (Enemy_IsLastDamageInSpecialPowerOrHiddenMove()) {
+                VRF(0x2c30) = 0.0f;
+            }
+            return 1;
+        }
+    }
+    if (IVL(0xb0) > 2 || Enemy_IsLastImpactCloseShootGun() != 0) {
+        IVL(0x108) = 8;
+        IVF(0x2e5c) = 0.0f;
+        return 0;
+    }
+    if (IVL(0x2e2c) < IVL(0x2e38) && IVL(0xbc) != 2 && IVL(0x2e68) < lim) {
+        return 1;
+    }
+    IVL(0x108) = 8;
+    IVF(0x2e5c) = 0.0f;
+    return 0;
+}
+
+// Enemy_IsParryMeleeSucceed__24RS2_EnemyNinjaHeavy_libsFv
+long RS2_EnemyNinjaHeavy_libs::Enemy_IsParryMeleeSucceed() {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)(IVL(0x100) - 3) <= 3) {
+        return 0;
+    }
+    if (IVL(0xbc) == 2) {
+        IVL(0x108) = 8;
+        IVF(0x2e5c) = 0.0f;
+        return 0;
+    }
+    if (IVL(0xa0) == 5 && IVL(0xb0) > 2) {
+        if (VRL(0x870) == 0) {
+            IVL(0x108) = 8;
+            IVF(0x2e5c) = 0.0f;
+        }
+        return 0;
+    }
+    return 1;
+}
+
+// Enemy_ProcessProtectOnTakeDamage__24RS2_EnemyNinjaHeavy_libsFl
+// NONMATCHING: 74.4% register/branch layout differs from the original
+static void P0304_NativeCall48(void* nat, void* arg) {
+    void** vt = *(void***)((char*)nat + 4);
+    ((void (*)(void*, void*))vt[48])(nat, arg);
+}
+
+long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
+    SCR2CPP_Context ctx(m_scr);
+    long r31 = 0;
+    long r30 = 0;
+    Enemy_UpdateStaffUpState();
+    long a0 = IVL(0xa0);
+    if (a0 == 8) {
+        return Enemy_CanIgnoreSuperBlock();
+    }
+    if (VRL(0x8e0) == 0xe && a0 == 0xb) {
+        return 1;
+    }
+    if (VRL(0x870) == 0 && (unsigned long)(VRL(0x88c) - 1) <= 3) {
+        long r3 = 0;
+        if (a0 == 1 || a0 == 5) {
+            r3 = Enemy_IsParryMeleeSucceed();
+        } else if (a0 == 2) {
+            r3 = Enemy_IsParryGunSucceed();
+        } else if (a0 == 0xc || a0 == 4 || a0 == 9) {
+            r3 = 0;
+        } else {
+            return 0;
+        }
+        if (r3 != 0) {
+            Enemy_Sfx_Deflect();
+            return 1;
+        }
+        return 0;
+    }
+    if (IVL(0xB1D0) != 0) {
+        IVL(0x2e7c) = IVL(0x2e7c) + 1;
+        IVF(0x2e84) = 2.0f;
+        unsigned long s = (unsigned long)(IVL(0xa0) - 1);
+        if (s <= 1) {
+            return 0;
+        }
+        if (IVL(0xa0) == 0xd) {
+            return 0;
+        }
+        if (IVL(0xa0) == 4 || IVL(0xa0) == 0xa) {
+            IVL(0xa0) = 1;
+            if (IVL(0xb0) > 2) {
+                IVL(0x2e7c) = 4;
+            }
+            return 0;
+        }
+        return 1;
+    }
+    if (IVL(0xB1D4) != 0) {
+        return 0;
+    }
+    if (IVL(0x2e20) != 0) {
+        return 0;
+    }
+    if (VRL(0x88c) > 1) {
+        IVL(0x2e1c) = 0;
+        return 0;
+    }
+    if (Enemy_IsAnimStanceLyingDown() != 0) {
+        VRL(0x2c2c) = VRL(0x2c2c) + 1;
+        if (VRL(0x2c2c) >= 3) {
+            VRL(0x2c2c) = 0;
+        } else {
+            return 0;
+        }
+    }
+    long rnd = MTH_IntRand_C(2, 4);
+    if (IVL(0x2e54) > rnd || (VRL(0x20) == 0x23 && IVL(0xa0) == 2)) {
+        VRL(0x8d8) = 3;
+        if (P0304_EnemyMgr()->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+            Enemy_SetReflexAttack(3);
+            return 1;
+        }
+    }
+    a0 = IVL(0xa0);
+    if (a0 == 4) {
+        return 0;
+    }
+    if (a0 == 2 || a0 == 0xd) {
+        if (VRL(0x88c) < 2) {
+            if (VRL(0xa20) != 0) {
+                r30 = 1;
+            } else if (IVL(0xb0) == 4) {
+                r30 = 1;
+            } else if (Enemy_IsLastImpactCloseShootGun() != 0) {
+                r30 = 1;
+            }
+        }
+        if (r30 != 0) {
+            if (IVL(0x2e90) > 2) {
+                VRL(0x8d8) = 3;
+                if (P0304_EnemyMgr()->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                    VRL(0x8dc) = 3;
+                    VRL(0x8e0) = 4;
+                    IVL(0x2e90) = 0;
+                    return 1;
+                }
+            }
+            VRL(0x48c) = (VRL(0x48c) == 5) ? 4 : 5;
+            Enemy_GotoState_DodgeBullet();
+            IVL(0x2e90) = IVL(0x2e90) + 1;
+            IVF(0x2e8c) = 1.0f;
+            return 1;
+        }
+    } else if (a0 == 1 || a0 == 5) {
+        if (Enemy_IsParryAvailable() != 0) {
+            r31 = Enemy_IsParryMeleeSucceed();
+        }
+    } else if (a0 == 0xb) {
+        Enemy_FakeDamageReactionOnEarthquake();
+    }
+    if (r31 == 0) {
+        if (a0 == 2 || a0 == 0xd) {
+            if (Enemy_IsParryAvailable() != 0) {
+                r31 = Enemy_IsParryGunSucceed();
+            }
+        }
+    }
+    if (r31 == 0) {
+        if (Enemy_IsReflexParryMeleeSucceed(2, 0.15f, 0.1f, 0.1f, 1) != 0) {
+            long rr = MTH_IntRand_C(0, 2);
+            VRL(0x48c) = 4 + (((-rr) & ~rr) >> 31);
+            Enemy_GotoState_DodgeBullet();
+            IVL(0x2e90) = IVL(0x2e90) + 1;
+            IVF(0x2e8c) = 1.0f;
+            return 1;
+        }
+    }
+    if (r31 == 0) {
+        return 0;
+    }
+    Enemy_Sfx_Deflect();
+    if (IVL(0xb0) < 4 && (IVL(0xa0) == 1 || IVL(0xa0) == 5)) {
+        object t = ObjMe();
+        P0304_NativeCall48(SCR_go_GetNativeObject((SCR*)VRL(0x59c)), &t);
+    }
+    IVF(0x2edc) = TIME_Get_C();
+    IVL(0x2e7c) = 0;
+    Enemy_GotoState_Protect();
+    return 1;
+}
+
+// Enemy_NotifyDodge__24RS2_EnemyNinjaHeavy_libsFl
+// NONMATCHING: 95.0% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_NotifyDodge(long arg) {
+    SCR2CPP_Context ctx(m_scr);
+    if (!(VRF(0x8) <= 0.0f)) {
+        if (Enemy_GetAnim() == 0x44 || Enemy_GetAnim() == 0x43 || Enemy_GetAnim() == 0x17) {
+            goto END;
+        }
+        if (VRL(0x8d4) != 0) {
+            goto END;
+        }
+        {
+            long s = VRL(0x20);
+            if (s == 0xd || s == 0xa || s == 0x8 || s == 0xe) {
+                goto END;
+            }
+        }
+        if (arg != 2) {
+            goto END;
+        }
+        if (VRF(0x5c0) < 7.5f) {
+            Enemy_GotoState_DodgeDash();
+        }
+    }
+END:
+    ;
+}
+
 // Enemy_ProcessDamageComboResult__24RS2_EnemyNinjaHeavy_libsFv
 long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessDamageComboResult() {
     SCR2CPP_Context ctx(m_scr);
     return 0;
 }
 
+// Enemy_NotifyPlayerPowerAction__24RS2_EnemyNinjaHeavy_libsFl
+// NONMATCHING: 71.0% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_NotifyPlayerPowerAction(long act) {
+    SCR2CPP_Context ctx(m_scr);
+    long t20 = VRL(0x20);
+    if (t20 == 2 || t20 == 0x27 || t20 == 0x13) {
+        return;
+    }
+    if (Enemy_IsAnimStanceJumping() != 0) {
+        return;
+    }
+    if (Enemy_IsAnimStanceLyingDown() != 0) {
+        return;
+    }
+    if (IVL(0xB1D0) != 0 || IVL(0xB1D4) != 0) {
+        return;
+    }
+    if (act == 0x12) {
+        if (Enemy_IsStateAllowDodge() == 0) {
+            return;
+        }
+        if (VRL(0x88c) >= 2) {
+            return;
+        }
+        if (VRF(0x5c0) < 10.0f && IVL(0xa0) == 0xa) {
+            RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+                (SCR*)*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
+            if (em->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                Enemy_SetReflexAttack(6);
+                return;
+            }
+        }
+        Enemy_ProcessDodgeShockwave();
+    } else if (act == 0x15) {
+        IVL(0xa0) = 0xb;
+        float dmax = ((RS2_PlrPower_Earthquake_libs*)SCR_go_GetNativeObject(
+            (SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_AB0, 0, 0)))->PlrPower_EarthQuake_GetDistMax();
+        if (VRF(0x5c0) >= 4.0f + dmax) {
+            Enemy_GoalUpdate();
+            return;
+        }
+        float t = TIME_Get_C() - IVF(0xB1D8);
+        if (t < 10.0f) {
+            RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
+                (SCR*)*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
+            if (em->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                Enemy_SetReflexAttack(7);
+                return;
+            }
+        }
+        Enemy_GotoState_Protect();
+    } else if (act == 0x14) {
+        if (VRL(0x20) != 0xa) {
+            Enemy_GotoState_Vanish();
+        }
+    }
+}
+
 // Enemy_CanBeProjectedToStanceKneeling__24RS2_EnemyNinjaHeavy_libsFv
 long RS2_EnemyNinjaHeavy_libs::Enemy_CanBeProjectedToStanceKneeling() {
     SCR2CPP_Context ctx(m_scr);
     return 0;
+}
+
+// Enemy_CanBeProjectedToStanceLying__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 79.4% register/branch layout differs from the original
+long RS2_EnemyNinjaHeavy_libs::Enemy_CanBeProjectedToStanceLying() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = 0;
+    if (Enemy_IsStateAllowProject() != 0) {
+        if (IVL(0xB1D0) != 0 || IVL(0xB1D4) != 0) {
+            r = 1;
+        } else if (Enemy_IsAnimStanceJumping() != 0) {
+            r = 1;
+        }
+    }
+    return r;
 }
 
 // EnemyNinjaHeavy_BehaviourImpact_StaticInit__24RS2_EnemyNinjaHeavy_libsFv
@@ -1513,4 +2368,310 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_Reset() {
     RS2_Enemy_libs::Enemy_Reset();
     VRL(0x2c34) = -1;
     IVL(0x2e60) = 1;
+}
+
+// Enemy_InitiliazeSettings__24RS2_EnemyNinjaHeavy_libsFv
+// NONMATCHING: 99.6% register/branch layout differs from the original
+void RS2_EnemyNinjaHeavy_libs::Enemy_InitiliazeSettings() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2_Enemy_libs::Enemy_InitiliazeSettings();
+    VRL(0x1c) = 0x12;
+    IVL(0x2d50) = (long)"NJH";
+    IVL(0x2dac) = 0x1;
+    IVL(0x2d54) = 0x1;
+    IVL(0x2da4) = 0x1;
+    IVL(0x2df4) = 0x1;
+    VRL(0x928) = 0x0;
+    VRL(0x42c) = 0x0;
+    IVL(0x2eb8) = 0x0;
+    IVL(0x2d7c) = 0x0;
+    IVL(0x2d84) = 0x0;
+    IVL(0x2d80) = 0x0;
+    VRL(0xa08) = 0x0;
+    IVL(0x2d68) = 0x1;
+    IVL(0x2d70) = 0x1;
+    IVL(0x2d74) = 0x1;
+    IVL(0x2d78) = 0x1;
+    IVL(0x2db4) = 0x1;
+    IVL(0x2d8c) = 0x0;
+    IVL(0x2ea0) = 0x0;
+    IVL(0x2e9c) = 0x1;
+    IVF(0x2d28) = 2.79999995f;
+    VRF(0x914) = 0.0f;
+    VRL(0x92c) = 0x50;
+    VRL(0x90c) = 0x5;
+    VRL(0x420) = 0x14;
+    VRL(0x424) = 0x0;
+    VRF(0x918) = 0.0f;
+    VRF(0x91c) = 0.5f;
+    VRF(0xa28) = 10.0f;
+    IVL(0x2db8) = 0x1;
+    VRF(0x8f0) = 1.0f;
+    VRF(0x8f4) = 3.0f;
+    VRF(0x8f8) = 0.5f;
+    VRF(0x8fc) = 10.0f;
+    VRF(0x900) = 1.0f;
+    VRF(0xa48) = 0.0f;
+    VRF(0xa4c) = 0.0f;
+    VRF(0xa50) = 0.0f;
+    VRF(0xa54) = 50.0f;
+    VRF(0xa58) = 0.0f;
+    *(vector*)((char*)m_vars + 0x224) = vector(0.0f, 0.0f, 0.0f);
+    VRF(0x2c28) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromHandle((long)m_obj), 120.0f));
+    IVL(0x2e60) = 0x1;
+    IVL(0x2e80) = 0x3;
+    IVL(0x2e28) = -0x1;
+    for (long i = 0; i < 0x2f; i++) {
+        long o = i * 0xdc;
+        IVL(0x300c + o) = 1;
+        IVL(0x3094 + o) = 2;
+        IVL(0x3014 + o) = 2;
+        IVL(0x3028 + o) = 1;
+        IVL(0x3098 + o) = 1;
+    }
+    IVF(0x3030) = 8.0f;
+    IVF(0x3034) = 9.0f;
+    IVL(0x3010) = 0x8;
+    IVL(0x3014) = 0x2;
+    IVL(0x3018) = 0x2;
+    IVL(0x3028) = 0x1;
+    IVF(0x3000) = 4.0f;
+    IVL(0x3048) = 0x1;
+    IVL(0x303c) = 0x1;
+    IVL(0x304c) = 0x1;
+    IVL(0x2fd0) = -0x1;
+    IVL(0x2fe0) = 0x20;
+    IVL(0x2fec) = 0x1;
+    IVF(0x2ff0) = 1.0f;
+    IVL(0x2ff4) = 0x0;
+    IVL(0x3004) = 0x21;
+    IVL(0x3050) = 0x1;
+    IVF(0x3054) = 1.0f;
+    IVL(0x3058) = 0x0;
+    IVL(0x3060) = -0x1;
+    IVL(0x3078) = 0x22;
+    IVF(0x307c) = 0.0f;
+    IVL(0x3080) = 0x0;
+    IVF(0x3084) = 1.0f;
+    IVF(0x310c) = 6.0f;
+    IVF(0x3110) = 7.0f;
+    IVL(0x30ec) = 0x8;
+    IVL(0x30f0) = 0x5;
+    IVL(0x30f4) = 0x4;
+    IVF(0x30dc) = 5.0f;
+    IVL(0x3104) = 0x3;
+    IVL(0x30ac) = 0x24;
+    IVF(0x30b8) = 1.0f;
+    IVL(0x30b4) = 0x1;
+    IVL(0x30bc) = 0x25;
+    IVL(0x30c8) = 0x1;
+    IVF(0x30cc) = 1.0f;
+    IVL(0x30d0) = 0x1;
+    IVL(0x30e0) = 0x26;
+    IVL(0x312c) = 0x1;
+    IVF(0x3130) = 1.0f;
+    IVL(0x3134) = 0x1;
+    IVL(0x313c) = 0x27;
+    IVF(0x3150) = 1.0f;
+    IVL(0x314c) = 0x1;
+    IVL(0x3154) = 0x28;
+    IVF(0x3158) = 0.0f;
+    IVL(0x315c) = 0x1;
+    IVF(0x3160) = 1.0f;
+    IVF(0x31e8) = 5.0f;
+    IVF(0x31ec) = 6.0f;
+    IVL(0x31c8) = 0x8;
+    IVL(0x31cc) = 0x4;
+    IVL(0x31d0) = 0x3;
+    IVF(0x31b8) = 5.0f;
+    IVL(0x31e0) = 0x1;
+    IVL(0x3188) = 0x2a;
+    IVF(0x3194) = 1.0f;
+    IVL(0x3190) = 0x1;
+    IVL(0x3198) = 0x2b;
+    IVL(0x31a4) = 0x1;
+    IVF(0x31a8) = 1.0f;
+    IVL(0x31ac) = 0x1;
+    IVL(0x31bc) = 0x2c;
+    IVL(0x3208) = 0x1;
+    IVF(0x320c) = 1.0f;
+    IVL(0x3210) = 0x1;
+    IVL(0x3218) = -0x1;
+    IVL(0x3230) = -0x1;
+    IVF(0x32c4) = 5.0f;
+    IVF(0x32c8) = 6.0f;
+    IVL(0x32a4) = 0x8;
+    IVL(0x32a8) = 0x4;
+    IVL(0x32ac) = 0x3;
+    IVF(0x3294) = 5.0f;
+    IVL(0x32bc) = 0x2;
+    IVL(0x3264) = -0x1;
+    IVL(0x3274) = 0x2d;
+    IVL(0x3280) = 0x1;
+    IVF(0x3284) = 1.0f;
+    IVL(0x3288) = 0x1;
+    IVL(0x3298) = 0x2e;
+    IVL(0x32e4) = 0x1;
+    IVF(0x32e8) = 1.0f;
+    IVL(0x32ec) = 0x1;
+    IVL(0x32f4) = -0x1;
+    IVL(0x330c) = -0x1;
+    IVF(0x33a0) = 5.0f;
+    IVF(0x33a4) = 6.0f;
+    IVL(0x3380) = 0x8;
+    IVL(0x3384) = 0x4;
+    IVL(0x3388) = 0x3;
+    IVF(0x3370) = 5.0f;
+    IVL(0x3398) = 0x2;
+    IVL(0x3340) = -0x1;
+    IVL(0x3350) = 0x2f;
+    IVL(0x335c) = 0x1;
+    IVF(0x3360) = 1.0f;
+    IVL(0x3364) = 0x1;
+    IVL(0x3374) = 0x30;
+    IVL(0x33c0) = 0x1;
+    IVF(0x33c4) = 1.0f;
+    IVL(0x33c8) = 0x1;
+    IVL(0x33d0) = 0x31;
+    IVF(0x33e4) = 1.0f;
+    IVL(0x33e0) = 0x1;
+    IVL(0x33e8) = 0x32;
+    IVF(0x33ec) = 0.0f;
+    IVL(0x33f0) = 0x1;
+    IVF(0x33f4) = 1.0f;
+    IVF(0x347c) = 14.0f;
+    IVF(0x3480) = 15.0f;
+    IVL(0x345c) = 0x8;
+    IVL(0x3460) = 0x5;
+    IVL(0x3464) = 0x4;
+    IVL(0x3468) = 0x1;
+    IVF(0x344c) = 5.0f;
+    IVL(0x3488) = 0x0;
+    IVL(0x3474) = 0x4;
+    IVL(0x341c) = 0x34;
+    IVF(0x3428) = 1.0f;
+    IVL(0x3424) = 0x1;
+    IVL(0x342c) = 0x35;
+    IVL(0x3438) = 0x1;
+    IVF(0x343c) = 0.800000012f;
+    IVL(0x3440) = 0x1;
+    IVL(0x3450) = 0x36;
+    IVL(0x349c) = 0x0;
+    IVF(0x34a0) = 1.0f;
+    IVL(0x34a4) = 0x0;
+    IVL(0x34ac) = 0x37;
+    IVF(0x34c0) = 1.0f;
+    IVL(0x34bc) = 0x0;
+    IVL(0x34c4) = 0x38;
+    IVF(0x34c8) = 0.0f;
+    IVL(0x34cc) = 0x0;
+    IVF(0x34d0) = 1.0f;
+    IVF(0x3558) = 5.0f;
+    IVF(0x355c) = 6.0f;
+    IVL(0x3538) = 0x8;
+    IVF(0x3528) = 5.0f;
+    IVL(0x3564) = 0x0;
+    IVL(0x3550) = 0x2;
+    IVL(0x34f8) = 0x3a;
+    IVF(0x3504) = 1.0f;
+    IVL(0x3500) = 0x1;
+    IVL(0x3508) = 0x3b;
+    IVL(0x3514) = 0x1;
+    IVF(0x3518) = 1.0f;
+    IVL(0x351c) = 0x1;
+    IVL(0x352c) = 0x3c;
+    IVL(0x3578) = 0x1;
+    IVF(0x357c) = 1.0f;
+    IVL(0x3580) = 0x1;
+    IVL(0x3588) = -0x1;
+    IVL(0x35a0) = -0x1;
+    IVF(0x3634) = 5.0f;
+    IVF(0x3638) = 6.0f;
+    IVL(0x3614) = 0x8;
+    IVF(0x3604) = 5.0f;
+    IVL(0x3640) = 0x0;
+    IVL(0x362c) = 0x3;
+    IVL(0x35d4) = -0x1;
+    IVL(0x35e4) = 0x3d;
+    IVL(0x35f0) = 0x1;
+    IVF(0x35f4) = 1.0f;
+    IVL(0x35f8) = 0x1;
+    IVL(0x3608) = 0x3e;
+    IVL(0x3654) = 0x1;
+    IVF(0x3658) = 1.0f;
+    IVL(0x365c) = 0x1;
+    IVL(0x3664) = 0x3f;
+    IVF(0x3678) = 1.0f;
+    IVL(0x3674) = 0x1;
+    IVL(0x367c) = 0x40;
+    IVF(0x3680) = 0.0f;
+    IVL(0x3684) = 0x1;
+    IVF(0x3688) = 1.0f;
+    IVF(0x3710) = 6.0f;
+    IVF(0x3714) = 7.0f;
+    IVL(0x36f0) = 0x8;
+    IVL(0x36f4) = 0x4;
+    IVL(0x36ec) = 0x1;
+    IVL(0x3708) = 0x3;
+    IVF(0x377c) = 30.0f;
+    IVF(0x3780) = 30.0f;
+    IVF(0x36e0) = 3.0f;
+    IVL(0x36b0) = 0x7d;
+    IVF(0x36bc) = 1.0f;
+    IVL(0x36b8) = 0x1;
+    IVL(0x36c0) = 0x7e;
+    IVF(0x36d0) = 1.0f;
+    IVL(0x36cc) = 0x0;
+    IVL(0x36d4) = 0x0;
+    IVL(0x36e4) = 0x7f;
+    IVF(0x3734) = 1.0f;
+    IVL(0x3730) = 0x0;
+    IVL(0x3738) = 0x0;
+    IVL(0x3740) = 0x80;
+    IVF(0x3754) = 1.0f;
+    IVL(0x3750) = 0x0;
+    IVL(0x3758) = 0x81;
+    IVF(0x3764) = 1.0f;
+    IVL(0x3760) = 0x1;
+    IVF(0x37ec) = 6.0f;
+    IVF(0x37f0) = 7.0f;
+    IVL(0x37cc) = 0x8;
+    IVL(0x37d0) = 0x4;
+    IVL(0x37d4) = 0x4;
+    IVF(0x37bc) = 6.0f;
+    IVL(0x37e4) = 0x3;
+    IVL(0x378c) = 0x83;
+    IVF(0x3798) = 1.0f;
+    IVL(0x3794) = 0x1;
+    IVL(0x379c) = 0x84;
+    IVL(0x37a8) = 0x1;
+    IVF(0x37ac) = 1.0f;
+    IVL(0x37b0) = 0x1;
+    IVL(0x37c0) = 0x85;
+    IVL(0x380c) = 0x1;
+    IVF(0x3810) = 1.0f;
+    IVL(0x3814) = 0x1;
+    IVL(0x381c) = 0x86;
+    IVF(0x3830) = 1.0f;
+    IVL(0x382c) = 0x1;
+    IVL(0x3834) = 0x87;
+    IVF(0x3838) = 0.0f;
+    IVL(0x383c) = 0x1;
+    IVF(0x3840) = 1.0f;
+    IVL(0x5834) = 0x0;
+    IVL(0x6494) = 0x9;
+    float anim = RS2_Enemy_libs::Enemy_GetAnimDuration(IVL(0x379c));
+    IVF(0x64ac) = 0.800000011920929f * anim;
+    IVL(0x5a44) = 0x1;
+    IVL(0x5c54) = 0x2;
+    IVL(0x5c80) = 0x3;
+    IVL(0x5cac) = 0x4;
+    IVL(0x5e64) = 0x5;
+    IVL(0x6074) = 0x6;
+    IVL(0x60a0) = 0x7;
+    IVL(0x6284) = 0x8;
+    IVL(0x62a8) = 0x0;
+    if (VRL(0x2c4c) != 0) {
+        OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 0);
+    }
 }

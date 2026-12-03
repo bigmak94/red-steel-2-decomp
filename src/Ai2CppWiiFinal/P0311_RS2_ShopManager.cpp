@@ -1,0 +1,187 @@
+#include "ai2cpp/interfaces.h"
+
+// Declaration of the _libs base (layout must match P0311_RS2_ShopManager_libs.cpp; no bodies here).
+class RS2_ShopManager_libs : public SCR2CPP_BaseModel, public virtual CheckPoint_LIB {
+public:
+    void* m_vars;   // 0xC
+    void* m_initVars;   // 0x10
+    void* m_staticVars;   // 0x14
+    long m_getters;   // 0x18
+    long m_txt;   // 0x1C
+    long m_functions;   // 0x20
+    long m_public;   // 0x24
+    long m_settersGetters;   // 0x28
+    long m_setup;   // 0x2C
+    long m_cheat;   // 0x30
+    long m_checkpoints;   // 0x34
+    long m_commands;   // 0x38
+    RS2_ShopManager_libs(SCR* scr);
+    static void StaticInit();
+    void Init(SCR* scr);
+    virtual ~RS2_ShopManager_libs();
+    virtual void Actor_CheckpointExchange(long*, long);
+    virtual long Actor_CheckpointPersistancy();
+    long RS2_ShopManager_Cheat_Init(SCR*);
+    static void RS2_ShopManager_Cheat_StaticInit();
+    long RS2_ShopManager_CheckMoneyForBuyingItem(long, long);
+    long RS2_ShopManager_Checkpoints_Init(SCR*);
+    static void RS2_ShopManager_Checkpoints_StaticInit();
+    long RS2_ShopManager_Commands_Init(SCR*);
+    static void RS2_ShopManager_Commands_StaticInit();
+    long RS2_ShopManager_EnableDojoSnap(ViD_tt_Stock_&);
+    long RS2_ShopManager_FKFamilly(long);
+    long RS2_ShopManager_FKLevelFromSlot(long);
+    long RS2_ShopManager_Functions_Init(SCR*);
+    static void RS2_ShopManager_Functions_StaticInit();
+    long RS2_ShopManager_GetAddAmmoNumberNameToint(long);
+    long RS2_ShopManager_GetAddAmmoNumberName(long);
+    long RS2_ShopManager_GetAddAmmoNumber(long);
+    long RS2_ShopManager_GetAmmoNumber(long);
+    long RS2_ShopManager_GetIntToWstring(long);
+    long RS2_ShopManager_GetItemPriceNameToInt(long, long);
+    long RS2_ShopManager_GetItemPrice(long, long);
+    long RS2_ShopManager_GetItemTokenPriceNameToInt(long, long);
+    long RS2_ShopManager_GetMoneyName(long);
+    long RS2_ShopManager_GetNewGunID();
+    long RS2_ShopManager_GetPlayerAmmoNumberNameToint(long);
+    long RS2_ShopManager_GetPlayerAmmoNumberName(long);
+    long RS2_ShopManager_GetPlayerMoney();
+    long RS2_ShopManager_GetRewardDescToInt(long, long);
+    long RS2_ShopManager_GetRewardDesc(long, long);
+    long RS2_ShopManager_GetRewardNameToInt(long, long);
+    long RS2_ShopManager_GetRewardNameToString(long, long);
+    long RS2_ShopManager_GetRewardNameToWString(long, long);
+    long RS2_ShopManager_GetRewardName(long, long);
+    long RS2_ShopManager_GetTokenName(long);
+    long RS2_ShopManager_GetUpgradeLevel(long);
+    long RS2_ShopManager_GetUpgradeType(long);
+    long RS2_ShopManager_Getters_Init(SCR*);
+    static void RS2_ShopManager_Getters_StaticInit();
+    long RS2_ShopManager_HiddenMoveMapping_ToPlayer(long);
+    long RS2_ShopManager_HiddenMoveMapping_ToShop(long);
+    void RS2_ShopManager_Init();
+    long RS2_ShopManager_IsAmmoMax(long);
+    long RS2_ShopManager_IsExitNeeded();
+    long RS2_ShopManager_IsRewardAccessible(long, long);
+    long RS2_ShopManager_IsRewardOwned(long, long);
+    long RS2_ShopManager_IsRewardUnlocked(long, long);
+    long RS2_ShopManager_IsSnapEnable();
+    long RS2_ShopManager_Public_Init(SCR*);
+    static void RS2_ShopManager_Public_StaticInit();
+    long RS2_ShopManager_RewardBuy(long, long);
+    long RS2_ShopManager_RewardObtain(long, long);
+    long RS2_ShopManager_RewardUnLock(long, long);
+    void RS2_ShopManager_SetExitNeeded(long);
+    void RS2_ShopManager_SetNewGunID(long);
+    long RS2_ShopManager_SettersGettersFunctions_Init(SCR*);
+    static void RS2_ShopManager_SettersGettersFunctions_StaticInit();
+    long RS2_ShopManager_Setup_Init(SCR*);
+    static void RS2_ShopManager_Setup_StaticInit();
+    long RS2_ShopManager_Txt_Init(SCR*);
+    static void RS2_ShopManager_Txt_StaticInit();
+    void Reward_AmmoUnlock(long, long);
+    void Reward_ArmorUpgradeUnlock(long, long);
+    void Reward_BuyALL();
+    void Reward_BuyAllAndUpgrade();
+    void Reward_BuyExtraLife();
+    void Reward_BuyFK();
+    void Reward_BuyHiddenMove();
+    void Reward_BuyPowers();
+    void Reward_BuyWeapons();
+    void Reward_ExtraLifeUnlock(long, long);
+    void Reward_FinishKillUnlock(long, long);
+    void Reward_GunsUnlock(long, long, long);
+    void Reward_HiddenMoveUnlock(long, long);
+    void Reward_LifeUpgradeUnlock(long, long);
+    void Reward_SpecialPowerUnlock(long, long, long);
+    void Reward_UnlockAll();
+    void Reward_UpgradeAllOwned();
+    void Reward_UpgradesKatanaUnlock(long);
+    long ShopManager_FirstInit(ViD_tt_Stock_&);
+    long ShopManager_LastInit(ViD_tt_Stock_&);
+    static long TRIGGER_RS2_ShopManager_EnableDojoSnap(void*, ViD_tt_Stock_&);
+    static long TRIGGER_ShopManager_FirstInit(void*, ViD_tt_Stock_&);
+    static long TRIGGER_ShopManager_LastInit(void*, ViD_tt_Stock_&);
+};
+
+struct MDF;
+long SCR_i_GetMetaLabel();
+void SCR_SetMetaLabel(long);
+long SCR_MainActorGet_C(long);
+void SCR_TrackCurStop_C();
+void MDF_ControlApplySet_C(MDF*, long);
+
+// Generated by tools/classgen.py RS2_ShopManager: model class, own part 0x3C..0x48, Root at 0x48, sizeof 0x60.
+class RS2_ShopManager : public RS2_ShopManager_libs {
+public:
+    void* m_vars;   // 0x3C
+    void* m_initVars;   // 0x40
+    void* m_staticVars;   // 0x44
+    RS2_ShopManager(SCR* scr);
+    static void StaticInit();
+    void Init(SCR* scr);
+    virtual Damage_LIB* Cast_Damage_LIB();
+    virtual CheckPoint_LIB* Cast_CheckPoint_LIB();
+    virtual Message_LIB* Cast_Message_LIB();
+    virtual Ingredient_LIB* Cast_Ingredient_LIB();
+    virtual Quest_LIB* Cast_Quest_LIB();
+    virtual ~RS2_ShopManager();
+    static RS2_ShopManager* Create(SCR*);
+    static long TRACK_RS2_ShopManager_Init(void*, unsigned long);
+    long _RS2_ShopManager_Init();
+};
+
+long RS2_ShopManager::_RS2_ShopManager_Init() {
+    if (SCR_i_GetMetaLabel() != 1) {
+        SCR_SetMetaLabel(1);
+    }
+    long i = 0;
+    goto L2780;
+L2740:
+    if (i++ != 0) {
+        return 1;
+    }
+    goto L2774;
+L2758:
+    if (SCR_MainActorGet_C(0) != 0) {
+        SCR_SetMetaLabel(0);
+        goto L2780;
+    }
+L2774:
+    if (i-- != 0) {
+        goto L2758;
+    }
+L2780:
+    if (SCR_i_GetMetaLabel() != 0) {
+        goto L2740;
+    }
+    MDF_ControlApplySet_C((MDF*)m_scr, 0);
+    SCR_TrackCurStop_C();
+    return 2;
+}
+
+long RS2_ShopManager::TRACK_RS2_ShopManager_Init(void* self, unsigned long) {
+    return ((RS2_ShopManager*)self)->_RS2_ShopManager_Init();
+}
+
+RS2_ShopManager::RS2_ShopManager(SCR* scr) : RS2_ShopManager_libs(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+}
+
+RS2_ShopManager::~RS2_ShopManager() {}
+
+RS2_ShopManager* RS2_ShopManager::Create(SCR* scr) { return new RS2_ShopManager(scr); }
+
+void RS2_ShopManager::StaticInit() { RS2_ShopManager_libs::StaticInit(); }
+
+void RS2_ShopManager::Init(SCR* scr) {}
+
+Damage_LIB* RS2_ShopManager::Cast_Damage_LIB() {}
+Message_LIB* RS2_ShopManager::Cast_Message_LIB() {}
+Ingredient_LIB* RS2_ShopManager::Cast_Ingredient_LIB() {}
+Quest_LIB* RS2_ShopManager::Cast_Quest_LIB() {}
+CheckPoint_LIB* RS2_ShopManager::Cast_CheckPoint_LIB() { return this; }

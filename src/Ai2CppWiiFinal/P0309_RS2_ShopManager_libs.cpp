@@ -11,6 +11,11 @@
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 long SCR_wstring2int_C(unsigned short* s);
+void SCR_string2unichar_C(long* out, char* s, long n);
+void SCR_strformat_i_C(long* out, long* fmt, long n, long v);
+char* SCR_unichar2string_C(long* s);
+long SCR_string2wstring_C(char* s);
+long SCR_wstring2string_C(unsigned short* s);
 class RS2_Pawn_Player_libs {
 public:
     long PawnPlr_GetMoney();
@@ -18,6 +23,8 @@ public:
     long PawnPlr_GetShotgunModifier();
     long PawnPlr_GetAssaultRifleModifier();
     long PawnPlr_GetWinchesterModifier();
+    long PawnPlr_GetAmmoMax(long w);
+    long PawnPlr_GetAmmo(long w);
 };
 class RS2_Weapon_libs {
 public:
@@ -258,3 +265,360 @@ long RS2_ShopManager_libs::RS2_ShopManager_Getters_Init(SCR* scr) { return 0; }
 void RS2_ShopManager_libs::RS2_ShopManager_Txt_StaticInit() {}
 
 long RS2_ShopManager_libs::RS2_ShopManager_Txt_Init(SCR* scr) { return 0; }
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetMoneyName(long k) {
+    long b[10];
+    long a[10];
+    SCR2CPP_Context ctx(m_scr);
+    SCR_string2unichar_C(a, "$%d", 7);
+    SCR_strformat_i_C(b, a, 0xc, k);
+    long r = SCR_string2wstring_C(SCR_unichar2string_C(b));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetTokenName(long k) {
+    long b[10];
+    long a[10];
+    SCR2CPP_Context ctx(m_scr);
+    SCR_string2unichar_C(a, "%d", 7);
+    SCR_strformat_i_C(b, a, 0xc, k);
+    long r = SCR_string2wstring_C(SCR_unichar2string_C(b));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetIntToWstring(long k) {
+    long b[10];
+    long a[10];
+    SCR2CPP_Context ctx(m_scr);
+    SCR_string2unichar_C(a, "%d", 2);
+    SCR_strformat_i_C(b, a, 0xc, k);
+    long r = SCR_string2wstring_C(SCR_unichar2string_C(b));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetPlayerMoney() {
+    SCR2CPP_Context ctx(m_scr);
+    long money = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetMoney();
+    long v = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetMoneyName(money));
+    return v;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumber(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (k) {
+    case 5: return 0x10;
+    case 6: return 4;
+    case 7: return 0x20;
+    case 8: return 8;
+    }
+    return 0;
+}
+
+// NONMATCHING: 94.7% per-case magazine sum; last add is scheduled before the context pop differently
+long RS2_ShopManager_libs::RS2_ShopManager_GetAmmoNumber(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (k) {
+    case 5: {
+        long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetMagnumModifier();
+        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
+        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = cur + nb;
+        return v;
+    }
+    case 6: {
+        long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetShotgunModifier();
+        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
+        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = cur + nb;
+        return v;
+    }
+    case 7: {
+        long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
+        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
+        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = cur + nb;
+        return v;
+    }
+    case 8: {
+        long mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetWinchesterModifier();
+        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetNbBullet();
+        long cur = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mod))->Weapon_GetCurrentBulletInMagazine();
+        long v = cur + nb;
+        return v;
+    }
+    }
+    return 0;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumberName(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    long n = RS2_ShopManager_GetAddAmmoNumber(k);
+    long r = RS2_ShopManager_GetIntToWstring(n);
+    return r;
+}
+
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetRewardNameToWString(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = RS2_ShopManager_GetRewardName(a, b);
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetRewardNameToString(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = SCR_wstring2string_C((unsigned short*)RS2_ShopManager_GetRewardName(a, b));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetRewardNameToInt(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetRewardName(a, b));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetRewardDescToInt(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetRewardDesc(a, b));
+    return r;
+}
+
+// NONMATCHING: 91.9% string path should share the epilogue with the money path
+long RS2_ShopManager_libs::RS2_ShopManager_GetItemPriceNameToInt(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long p = RS2_ShopManager_GetItemPrice(a, b);
+    long r;
+    if (p < 0) {
+        r = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C(""));
+    } else {
+        r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetMoneyName(p));
+    }
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetItemTokenPriceNameToInt(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long p = RS2_ShopManager_GetItemPrice(a, b);
+    long r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetTokenName(p));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetPlayerAmmoNumberName(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    long n = RS2_ShopManager_GetAmmoNumber(k);
+    long r = RS2_ShopManager_GetIntToWstring(n);
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetPlayerAmmoNumberNameToint(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetPlayerAmmoNumberName(k));
+    return r;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_GetAddAmmoNumberNameToint(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    long r = SCR_wstring2int_C((unsigned short*)RS2_ShopManager_GetAddAmmoNumberName(k));
+    return r;
+}
+
+// NONMATCHING: 84% jump-table switch; target reloads m_initVars per case with a shared default block
+long RS2_ShopManager_libs::RS2_ShopManager_GetItemPrice(long k, long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)(k - 1) > 0x1d) return -1;
+    if (idx < 0) return -1;
+    switch (k) {
+    case 1: return *(long*)((char*)m_initVars + idx * 4 + 0xb7c);
+    case 2: return *(long*)((char*)m_initVars + idx * 4 + 0xdb0);
+    case 3: return *(long*)((char*)m_initVars + idx * 4 + 0xfe4);
+    case 4: return *(long*)((char*)m_initVars + idx * 4 + 0x1218);
+    case 5: return *(long*)((char*)m_initVars + idx * 4 + 0xce4);
+    case 6: return *(long*)((char*)m_initVars + idx * 4 + 0xf18);
+    case 7: return *(long*)((char*)m_initVars + idx * 4 + 0x114c);
+    case 8: return *(long*)((char*)m_initVars + idx * 4 + 0x1380);
+    case 9: return *(long*)((char*)m_initVars + idx * 4 + 0xaac);
+    case 10: if (idx >= 8) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x28c);
+    case 11: if (idx >= 8) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x430);
+    case 12: if (idx >= 8) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x5d4);
+    case 13: if (idx >= 7) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x770);
+    case 14: if (idx >= 7) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x8c4);
+    case 15: if (idx >= 4) return -1; return *(long*)((char*)m_initVars + idx * 4 + 0x1480);
+    case 16: return *(long*)((char*)m_initVars + idx * 4 + 0x14b4);
+    case 17: return *(long*)((char*)m_initVars + idx * 4 + 0x14f0);
+    case 18: case 19: case 20: case 21: return *(long*)((char*)m_initVars + k * 4 + 0x13e0);
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+        return *(long*)((char*)m_initVars + k * 4 + 0x9ac);
+    case 30: return 0;
+    }
+    return -1;
+}
+
+long RS2_ShopManager_libs::RS2_ShopManager_CheckMoneyForBuyingItem(long a, long b) {
+    SCR2CPP_Context ctx(m_scr);
+    long price = RS2_ShopManager_GetItemPrice(a, b);
+    long money = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetMoney();
+    if (money >= price) return 1;
+    return 0;
+}
+
+#define SHOP_AMMO_MAX_CASE(W) {         long mx = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAmmoMax(W);         long am = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAmmo(W);         if (am < mx) goto FAIL;         return 1; }
+
+long RS2_ShopManager_libs::RS2_ShopManager_IsAmmoMax(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (k) {
+    case 5: SHOP_AMMO_MAX_CASE(0)
+    case 6: SHOP_AMMO_MAX_CASE(1)
+    case 7: SHOP_AMMO_MAX_CASE(2)
+    case 8: SHOP_AMMO_MAX_CASE(3)
+    }
+    goto FAIL;
+FAIL:
+    return 0;
+}
+
+struct TXT_tt_TextEval_ { long w0; long w1; };
+long TXT_cwstr_C(TXT_tt_TextEval_* ev);
+
+#define RS2_RW_LOAD(EV, OFF, IDX) {         (EV).w1 = *(long*)((char*)m_initVars + (IDX) * 8 + (OFF) + 4);         (EV).w0 = *(long*)((char*)m_initVars + (IDX) * 8 + (OFF)); }
+
+// NONMATCHING: 75.4% table loads use different base registers; empty-string path differs
+long RS2_ShopManager_libs::RS2_ShopManager_GetRewardName(long k, long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    TXT_tt_TextEval_ ev;
+    if (idx == -1) { long e = (long)""; return e; }
+    if ((unsigned long)k > 0x1e) goto TXT;
+    switch (k) {
+    case 1: RS2_RW_LOAD(ev, 0xc60, idx) break;
+    case 2: RS2_RW_LOAD(ev, 0xe94, idx) break;
+    case 3: RS2_RW_LOAD(ev, 0x10c8, idx) break;
+    case 4: RS2_RW_LOAD(ev, 0x12fc, idx) break;
+    case 5: RS2_RW_LOAD(ev, 0xd00, idx) break;
+    case 6: RS2_RW_LOAD(ev, 0xf34, idx) break;
+    case 7: RS2_RW_LOAD(ev, 0x1168, idx) break;
+    case 8: RS2_RW_LOAD(ev, 0x139c, idx) break;
+    case 9: RS2_RW_LOAD(ev, 0xac8, idx) break;
+    case 10: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x370, idx) break;
+    case 11: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x514, idx) break;
+    case 12: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x6b8, idx) break;
+    case 13: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x81c, idx) break;
+    case 14: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x970, idx) break;
+    case 15: ev.w0 = *(long*)((char*)m_initVars + 0x1490); ev.w1 = *(long*)((char*)m_initVars + 0x1494); break;
+    case 16: ev.w0 = *(long*)((char*)m_initVars + 0x14c4); ev.w1 = *(long*)((char*)m_initVars + 0x14c8); break;
+    case 17: RS2_RW_LOAD(ev, 0x1508, idx) break;
+    case 18: case 19: case 20: case 21: RS2_RW_LOAD(ev, 0x1438, k - 18) break;
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+        RS2_RW_LOAD(ev, 0xa24, k - 22) break;
+    case 30: return RS2_ShopManager_GetMoneyName(idx);
+    }
+TXT:
+    {
+        long r = TXT_cwstr_C(&ev);
+        return r;
+    }
+}
+
+// NONMATCHING: 76.3% same table pattern as GetRewardName with different offsets and register allocation
+long RS2_ShopManager_libs::RS2_ShopManager_GetRewardDesc(long k, long idx) {
+    SCR2CPP_Context ctx(m_scr);
+    TXT_tt_TextEval_ ev;
+    if ((unsigned long)k > 0x1e) goto TXT;
+    switch (k) {
+    case 1: RS2_RW_LOAD(ev, 0xca0, idx) break;
+    case 2: RS2_RW_LOAD(ev, 0xed4, idx) break;
+    case 3: RS2_RW_LOAD(ev, 0x1108, idx) break;
+    case 4: RS2_RW_LOAD(ev, 0x133c, idx) break;
+    case 5: RS2_RW_LOAD(ev, 0xd38, idx) break;
+    case 6: RS2_RW_LOAD(ev, 0xf6c, idx) break;
+    case 7: RS2_RW_LOAD(ev, 0x11a0, idx) break;
+    case 8: RS2_RW_LOAD(ev, 0x13d4, idx) break;
+    case 9: RS2_RW_LOAD(ev, 0xb00, idx) break;
+    case 10: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x3b0, idx) break;
+    case 11: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x554, idx) break;
+    case 12: if (idx >= 8) break; RS2_RW_LOAD(ev, 0x6f8, idx) break;
+    case 13: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x854, idx) break;
+    case 14: if (idx >= 7) break; RS2_RW_LOAD(ev, 0x9a8, idx) break;
+    case 15: ev.w0 = *(long*)((char*)m_initVars + 0x1498); ev.w1 = *(long*)((char*)m_initVars + 0x149c); break;
+    case 16: ev.w0 = *(long*)((char*)m_initVars + 0x14cc); ev.w1 = *(long*)((char*)m_initVars + 0x14d0); break;
+    case 17: RS2_RW_LOAD(ev, 0x1538, idx) break;
+    case 18: case 19: case 20: case 21: RS2_RW_LOAD(ev, 0x1458, k - 18) break;
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+        RS2_RW_LOAD(ev, 0xa64, k - 22) break;
+    case 30: return RS2_ShopManager_GetMoneyName(idx);
+    }
+TXT:
+    {
+        long r = TXT_cwstr_C(&ev);
+        return r;
+    }
+}
+
+// NONMATCHING: 60.1% logic decoded from asm; returns share one exit but the original pops per path
+long RS2_ShopManager_libs::RS2_ShopManager_IsRewardUnlocked(long k, long idx) {
+    long rv;
+    SCR2CPP_Context ctx(m_scr);
+    if ((unsigned long)k > 0x1e) { rv = -1; goto END; }
+    if (idx < 0) { rv = -1; goto END; }
+    switch (k) {
+    case 0: { rv = -1; goto END; }
+    case 1: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0xb40); goto END; }
+    case 2: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0xd74); goto END; }
+    case 3: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0xfa8); goto END; }
+    case 4: if (idx >= 8) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0x11dc); goto END; }
+    case 5:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(1, 0); goto END; }
+        if (idx > *(long*)((char*)m_initVars + 0xce0)) { rv = -1; goto END; }
+        { rv = 1; goto END; }
+    case 6:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(2, 0); goto END; }
+        if (idx > *(long*)((char*)m_initVars + 0xf14)) { rv = -1; goto END; }
+        { rv = 1; goto END; }
+    case 7:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(3, 0); goto END; }
+        if (idx > *(long*)((char*)m_initVars + 0x1148)) { rv = -1; goto END; }
+        { rv = 1; goto END; }
+    case 8:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(4, 0); goto END; }
+        if (idx > *(long*)((char*)m_initVars + 0x137c)) { rv = -1; goto END; }
+        { rv = 1; goto END; }
+    case 9:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx > *(long*)((char*)m_initVars + 0xaa8)) { rv = -1; goto END; }
+        { rv = 1; goto END; }
+    case 10:
+        if (idx >= 8) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
+        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x250); goto END; }
+    case 11:
+        if (idx >= 8) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
+        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x3f4); goto END; }
+    case 12:
+        if (idx >= 8) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
+        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x598); goto END; }
+    case 13:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
+        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x73c); goto END; }
+    case 14:
+        if (idx >= 7) { rv = -1; goto END; }
+        if (idx == 0) { rv = RS2_ShopManager_IsRewardOwned(k, idx); goto END; }
+        { rv = *(long*)((char*)m_initVars + idx * 4 + 0x890); goto END; }
+    case 15:
+        if (idx >= *(long*)((char*)m_initVars + 0x147c)) { rv = -1; goto END; }
+        { rv = 1; goto END; }
+    case 16: if (idx >= 4) { rv = -1; goto END; } { rv = *(long*)((char*)m_initVars + idx * 4 + 0x14a4); goto END; }
+    case 17: { rv = *(long*)((char*)m_initVars + idx * 4 + 0x14d8); goto END; }
+    case 18: case 19: case 20: case 21:
+        { rv = *(long*)((char*)m_initVars + k * 4 + 0x13d0); goto END; }
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+        { rv = *(long*)((char*)m_initVars + k * 4 + 0x98c); goto END; }
+    case 30: { rv = 1; goto END; }
+    }
+    rv = -1;
+END:
+    return rv;
+}

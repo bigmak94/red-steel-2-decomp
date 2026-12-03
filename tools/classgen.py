@@ -173,6 +173,13 @@ def hidden_ret(a):
                 break
     if not found:
         return None
+    # r3 dereferenced before the first call (this->vbptr->m_scr for the context): r3 is `this`, no hidden return
+    for l in a:
+        if l.startswith("bl "):
+            break
+        m = re.match(r"lwz r\d+, 0x0\((r\d+)\)$", l)
+        if m and m.group(1) in ("r3", r_ret):
+            return None
     txt = chr(10).join(a)
     if "__ct__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44" in txt or "__as__15MTH_tt_Matrix44" in txt or re.search(r"(stfs f|stw r)\d+, 0x3c\(%s\)" % r_ret, txt):
         return "MTH_tt_Matrix44"
@@ -185,7 +192,11 @@ def hidden_ret(a):
         if l == "mr r3, %s" % r_ret:
             for l2 in a[i + 1:i + 20]:
                 if l2.startswith("bl "):
-                    return "->" + l2[3:].strip()
+                    callee = l2[3:].strip()
+                    m6 = re.match(r"__a\w+__(\d+)(\w+?)F", callee)
+                    if m6:  # operator=, +=, ... on the return slot: it is that class
+                        return m6.group(2)[: int(m6.group(1))]
+                    return "->" + callee
     return None
 
 

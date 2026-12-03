@@ -6,7 +6,7 @@ struct SCR_tt_Function_;
 struct TXT_tt_TextEval_ { long w0; long w1; };
 
 char* SCR_go_GetUniverseInit();
-void SCR_CreateSignal();
+long SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&));
 void* SCR_go_GetNativeObject(SCR* scr);
 long SCR_ObjMe_C();
 OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
@@ -119,6 +119,7 @@ long RS2_Dialog_libs::Dialog_IsDisplayingInGameSubtitles() {
     return rv;
 }
 
+// NONMATCHING: 93% wide-string literal loaded into r5/r6 instead of the original's r4/r6 order
 void RS2_Dialog_libs::Dialog_HideCinematicMessage() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     unsigned short* w = (unsigned short*)L" ";
@@ -126,6 +127,7 @@ void RS2_Dialog_libs::Dialog_HideCinematicMessage() {
     SCR2CPP_PopContext(ctx);
 }
 
+// NONMATCHING: 94% same wide-string literal register/order difference as Dialog_HideCinematicMessage
 void RS2_Dialog_libs::Dialog_HideCinematicDisplay() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     MGM_SetWStringProperty_C(0xa96c10a0, 0x15, 0, (unsigned short*)L" ", 0);
@@ -159,14 +161,16 @@ void RS2_Dialog_libs::Dialog_ShowCinematicMessage(unsigned short* msg) {
 
 long RS2_Dialog_libs::Subtitles_Callback(ViD_tt_Stock_& stk) {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
-    long w0 = *(long*)&stk;
-    if (w0 == 0) {
-        unsigned short* msg = SCR_int2wstring_C(((long*)&stk)[1]);
-        Dialog_ShowCinematicMessage(msg);
-    } else if (w0 == 2) {
+    switch (*(long*)&stk) {
+    case 0:
+        Dialog_ShowCinematicMessage(SCR_int2wstring_C(((long*)&stk)[1]));
+        break;
+    case 2:
         Dialog_HideCinematicDisplay();
-    } else if (w0 == 1) {
+        break;
+    case 1:
         Dialog_HideCinematicMessage();
+        break;
     }
     SCR2CPP_PopContext(ctx);
     return 0;
@@ -201,14 +205,14 @@ void RS2_Dialog_libs::Dialog_HideText() {
 void RS2_Dialog_libs::Dialog_EnableSubtitles(long flag) {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     *(long*)(SCR_go_GetUniverseInit() + 0x40) = flag;
-    if (flag != 0) {
+    if (flag == 0) {
+        Dialog_HideText();
+    } else {
         if (IVL(0x50) != 0) {
             if (SCR_wstrlen_C((unsigned short*)IVP(0x3c)) != 0) {
                 Dialog_ShowText((unsigned short*)IVP(0x3c));
             }
         }
-    } else {
-        Dialog_HideText();
     }
     SCR2CPP_PopContext(ctx);
 }
@@ -239,7 +243,7 @@ long RS2_Dialog_libs::Dialog_FirstInit(ViD_tt_Stock_& stk) {
     if (IVL(0x68) == 0) {
         SCR_tt_Signal_ sig;
         ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, (char*)"Subtitles_Callback", &RS2_Dialog_libs::TRIGGER_Subtitles_Callback);
-        IVL(0x68) = SCR_CBGlobalAdd_C(m_scr, 0, 0x1E, &sig);
+        IVL(0x68) = SCR_CBGlobalAdd_C(m_scr, 0, 0x1EFFFF, &sig);
     }
     IVP(0x3c) = (void*)L" ";
     Dialog_EnableSubtitles(*(long*)(SCR_go_GetUniverseInit() + 0x40));
@@ -277,6 +281,90 @@ void RS2_Dialog_libs::Dialog_Functions_Stop() {
     IVL(0x54) = 0;
     Dialog_HideText();
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_A78);
+    SCR2CPP_PopContext(ctx);
+}
+
+// NONMATCHING: 90% float compare uses cr0 (target cr1) and TXT copy/frame layout differs
+long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
+    SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
+    IVF(0x4c) = 0.0f;
+    IVL(0x40) = IVL(0x40) + 1;
+    if (IVL(0x40) >= IVL(0x24)) {
+        IVL(0x28) = IVL(0x28) + 1;
+        IVL(0x40) = 0;
+        if (IVL(0x28) >= IVL(0x2c)) {
+            IVL(0x60) = 0;
+            IVL(0x5c) = 0;
+            SCR2CPP_PopContext(ctx);
+            return 0;
+        }
+        IVL(0x60) = 1;
+        IVF(0x48) = 0.0f;
+        long id = TXG_GetIDByIndex_C(IVL(0x10), IVL(0x28));
+        TXT_tt_TextEval_ tmp;
+        TXT_Construct_C(IVL(0x10), id, &tmp);
+        TXT_tt_TextEval_ t2 = tmp;
+        IVL(0x1c) = t2.w0;
+        IVL(0x20) = t2.w1;
+        SUB_SetTextTXT_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x1c));
+        IVL(0x34) = TXT_SoundGet_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x1c));
+        IVL(0x24) = SUB_GetLineCount_C();
+        if (IVL(0x34) != 0) {
+            IVF(0x30) = SND_FileDurationGet_C(IVL(0x34));
+        } else {
+            DBG_TraceString_C(m_scr, 1, (char*)"[Dialog] Invalid sound specified");
+            DBG_TraceEOL_C(m_scr, 1);
+            IVF(0x30) = 0.0f;
+        }
+    }
+    IVF(0x38) = SUB_GetLineDuration_C(IVL(0x40)) / 1000.0f;
+    if (IVF(0x38) < 0.0f) {
+        if (0.0f == IVF(0x30) || IVL(0x24) > 1) {
+            IVF(0x38) = *(float*)m_vars;
+        } else {
+            IVF(0x38) = IVF(0x30);
+        }
+    } else {
+        if (IVL(0x40) + 1 == IVL(0x24)) {
+            if (IVF(0x30) > IVF(0x48) + IVF(0x38)) {
+                IVF(0x38) = IVF(0x30) - IVF(0x48);
+            }
+        }
+    }
+    if (IVL(0x24) == 0) {
+        IVP(0x3c) = (void*)L" ";
+    } else {
+        IVP(0x3c) = SUB_GetLineText_C(IVL(0x40));
+    }
+    IVL(0x5c) = 1;
+    SCR2CPP_PopContext(ctx);
+    return 1;
+}
+
+// NONMATCHING: 93% this/o2 land in r29/r30 swapped vs target
+void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, object o1, object o2, long l) {
+    SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
+    Dialog_Functions_Stop();
+    if (a == 0) {
+        DBG_TraceError_C(m_scr, 1, (char*)"[Dialog] Invalid txg Specified");
+        DBG_TraceEOL_C(m_scr, 1);
+        SCR2CPP_PopContext(ctx);
+        return;
+    }
+    IVL(0x10) = a;
+    IVL(0x18) = *(long*)o1.m_handle;
+    IVF(0x44) = 0.0f;
+    SUB_SetBlockDefaultDuration_C(*(float*)m_vars);
+    IVL(0x2c) = TXG_LinesGetCount_C(IVL(0x10));
+    IVL(0x28) = -1;
+    IVF(0xc) = f;
+    IVL(0x14) = 1;
+    IVL(0x40) = 0;
+    IVL(0x24) = 0;
+    MVL(0x4) = *(long*)o2.m_handle;
+    IVL(0x54) = l;
+    IVL(0x50) = Dialog_Functions_SetupNextBlock();
+    SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_A7C);
     SCR2CPP_PopContext(ctx);
 }
 

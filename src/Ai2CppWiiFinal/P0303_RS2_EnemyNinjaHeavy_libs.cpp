@@ -1,3 +1,4 @@
+#include "ai2cpp/vector_ops.h"
 #include "ai2cpp/interfaces.h"
 struct MDF;
 struct Root;
@@ -1284,31 +1285,50 @@ public:
 };
 
 
+// ---- free engine helpers and external classes used by this file ----
+class RS2_Pawn_Player_libs {
+public:
+    long PawnPlr_GetController();
+};
+long MTH_IntRand_C(long a, long b);
+OBJ* SCR_MainActorGet_C(long);
+OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void* SCR_go_GetNativeObject(SCR* scr);
+struct SCR_tt_Function_;
+void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
+void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
+void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void MTH_VecCrossProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
+float MTH_FloatRand_C(float a, float b);
+
 // ---- definitions (address order) ----
-void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateStaffUpState() {
+void // NONMATCHING: 89.5% early-exit block layout differs
+RS2_EnemyNinjaHeavy_libs::Enemy_UpdateStaffUpState() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0xB1D0) = 0;
     *(long*)((char*)m_initVars + 0xB1D4) = 0;
     long a = Enemy_GetAnim();
-    if ((unsigned long)(a - 0x51) <= 2 || (unsigned long)(a - 5) <= 1) {
-        *(long*)((char*)m_initVars + 0xB1D0) = 1;
-        return;
-    }
-    if (a == 7) {
-        *(long*)((char*)m_initVars + 0xB1D4) = 1;
-        return;
-    }
+    if ((unsigned long)(a - 0x51) <= 2) goto A;
+    if ((unsigned long)(a - 5) <= 1) goto A;
+    if (a == 7) goto B;
+    return;
+A:
+    *(long*)((char*)m_initVars + 0xB1D0) = 1;
+    return;
+B:
+    *(long*)((char*)m_initVars + 0xB1D4) = 1;
+    return;
 }
 long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimEntry(long idx) {
     SCR2CPP_Context ctx(m_scr);
-    long t = Enemy_GetEntryType();
-    if (t == 0x10) {
-        return 0x89;
-    }
-    if (t == 0x12) {
-        if (idx == 0) return 0x74;
-        if (idx == 1) return 0x75;
-        if (idx == 2) return 0x76;
+    switch (Enemy_GetEntryType()) {
+    case 0x10: return 0x89;
+    case 0x12:
+        switch (idx) {
+        case 0: return 0x74;
+        case 1: return 0x75;
+        case 2: return 0x76;
+        }
     }
     return RS2_Enemy_libs::Enemy_GetAnimEntry(idx);
 }
@@ -1333,3 +1353,179 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimTurn90R() { SCR2CPP_Context ctx(m_s
 void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimTurn90L() { SCR2CPP_Context ctx(m_scr); Enemy_PlayAnim(0xb, 7.0f); }
 void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimTurnStepL() { SCR2CPP_Context ctx(m_scr); Enemy_PlayAnim(0x9, 7.0f); }
 void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimTurnStepR() { SCR2CPP_Context ctx(m_scr); Enemy_PlayAnim(0xa, 7.0f); }
+void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimWaitStunned() { SCR2CPP_Context ctx(m_scr); Enemy_PlayAnim(3, 0.0f); }
+void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimJumpBackFast() { SCR2CPP_Context ctx(m_scr); Enemy_PlayAnimForced(0x1c, 0.0f); }
+void RS2_EnemyNinjaHeavy_libs::EnemyNinjaHeavy_Actions_StaticInit() {}
+long RS2_EnemyNinjaHeavy_libs::EnemyNinjaHeavy_Actions_Init(SCR* scr) { return 0; }
+extern void* lbl_1_bss_A98;
+extern void* lbl_1_bss_A9C;
+extern void* lbl_1_bss_AA0;
+void RS2_EnemyNinjaHeavy_libs::Enemy_GotoState_Protect() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0xe, 1);
+    Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_A98);
+}
+void RS2_EnemyNinjaHeavy_libs::Enemy_GotoState_Defense() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0x1e, 1);
+    Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_A9C);
+}
+void RS2_EnemyNinjaHeavy_libs::Enemy_GotoState_Wait() {
+    SCR2CPP_Context ctx(m_scr);
+    Enemy_ChangeStateSettings(0x10, 1);
+    Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_AA0);
+}
+void RS2_EnemyNinjaHeavy_libs::Enemy_PlayAnimImpact() {
+    SCR2CPP_Context ctx(m_scr);
+    *(long*)((char*)m_vars + 0x2c38) = Enemy_GetAnim();
+    switch (*(long*)((char*)m_vars + 0x29c)) {
+    case 1: Enemy_PlayAnimImpactHead(); break;
+    case 4: Enemy_PlayAnimImpactLegs(); break;
+    default: Enemy_PlayAnimImpactChest(); break;
+    }
+}
+#define GAM_SWITCH() switch (*(long*)((char*)m_vars + 0x16dc)) { case 1: r = 0x10; break; case 2: r = 0x12; break; case 3: r = 0x13; break; case 4: r = 0xf; break; }
+long // NONMATCHING: 93.5% register allocation
+RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimMove() {
+    long r;
+    SCR2CPP_Context ctx(m_scr);
+    if (Enemy_GetAnim() == 0x17) {
+        if (!Enemy_IsAnimFinished()) {
+            r = 0x17;
+        } else {
+            GAM_SWITCH()
+        }
+    } else {
+        GAM_SWITCH()
+    }
+    return r;
+}
+#undef GAM_SWITCH
+long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtectBroken() {
+    SCR2CPP_Context ctx(m_scr);
+    switch (*(long*)((char*)m_initVars + 0xac)) {
+    case 1: return 0x157;
+    case 2: return 0x157;
+    case 4: return 0x157;
+    case 8: return 0x156;
+    case 0x100: return 0x156;
+    }
+    return 0x157;
+}
+long // NONMATCHING: 90.5% random branch layout
+RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimImpactFromType(long t) {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_Pawn_Player_libs*)::SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController();
+    if (*(long*)((char*)m_initVars + 0xB1D0)) {
+        if (*(long*)((char*)m_initVars + 0x2e7c) >= MTH_IntRand_C(3, 5)) {
+            return 0x55;
+        }
+        return MTH_IntRand_C(0, 3) + 0x51;
+    }
+    switch (t) {
+    case 0x1d: return 0x42;
+    case 0x1f: return 0x49;
+    case 0x20: return 0x4d;
+    }
+    return RS2_Enemy_libs::Enemy_GetAnimImpactFromType(t);
+}
+long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProjectOnGround() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0xB1D0)) {
+        if (Enemy_IsLastDamageInSpecialPowerOrHiddenMove() || Enemy_IsLastImpactCloseShootGun()) {
+            return 0x56;
+        }
+    }
+    return RS2_Enemy_libs::Enemy_GetAnimProjectOnGround();
+}
+long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimImpactExitFromType(long t) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_initVars + 0xB1D0)) {
+        return 7;
+    }
+    return -1;
+}
+long RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtectEnter() {
+    SCR2CPP_Context ctx(m_scr);
+    long r = -1;
+    if (*(long*)((char*)m_initVars + 0xa0) == 0xb) r = 5;
+    return r;
+}
+long // NONMATCHING: 91.9% switch layout
+RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimProtect() {
+    SCR2CPP_Context ctx(m_scr);
+    long r;
+    if (*(long*)((char*)m_initVars + 0xa0) == 2) {
+        switch (MTH_IntRand_C(0, 4)) {
+        case 0: r = 0x78; break;
+        case 1: r = 0x79; break;
+        case 2: r = 0x7a; break;
+        default: r = 0x7b; break;
+        }
+    } else if (*(long*)((char*)m_initVars + 0xa0) == 0xb) {
+        r = 6;
+    } else {
+        switch (*(long*)((char*)m_initVars + 0xac)) {
+        case 1: r = 0x58; break;
+        case 2: r = 0x59; break;
+        case 4: r = 0x5b; break;
+        case 8: r = 0x5a; break;
+        default: r = 0x58; break;
+        }
+    }
+    return r;
+}
+extern void* lbl_1_bss_AA4;
+void RS2_EnemyNinjaHeavy_libs::Enemy_GotoState_ImpactShockWave() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x20) == 0x26) {
+        Enemy_GoalUpdate();
+    } else {
+        Enemy_ChangeStateSettings(0x26, 0);
+        Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_AA4);
+    }
+}
+long RS2_EnemyNinjaHeavy_libs::Enemy_IsStateAllowReflexParry() {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(long*)((char*)m_vars + 0x20) == 8) {
+        return 1;
+    }
+    long r = Enemy_IsStateAllowParry();
+    return r;
+}
+long // NONMATCHING: 85.6% vector temporaries
+RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimDodge(long dir) {
+    SCR2CPP_Context ctx(m_scr);
+    long r;
+    Enemy_GetAnim();
+    if (dir == 4) {
+        vector h; OBJ_HorizonGet_C(m_obj, &h);
+        vector n(-h.x, -h.y, -h.z);
+        vector v(n.x * 3.0f, n.y * 3.0f, n.z * 3.0f);
+        r = Enemy_CanDodgeDir(v, 0) ? 0x19 : 0x1a;
+    } else if (dir == 5) {
+        vector h; OBJ_HorizonGet_C(m_obj, &h);
+        vector v(h.x * 3.0f, h.y * 3.0f, h.z * 3.0f);
+        r = Enemy_CanDodgeDir(v, 0) ? 0x1a : 0x19;
+    } else {
+        r = 0x19;
+    }
+    return r;
+}
+vector // NONMATCHING: 91.5% vector temporaries and rand order
+RS2_EnemyNinjaHeavy_libs::Enemy_GetDeflectPosition() {
+    vector ret;
+    vector me; OBJ_PosGet_C(m_obj, &me);
+    vector tgt; OBJ_PosGet_C(SCR_MainActorGet_C(0), &tgt);
+    vector d(tgt.x - me.x, tgt.y - me.y, tgt.z - me.z);
+    vector n; MTH_VecNormalize_C(&d, &n);
+    vector up(0.0f, 0.0f, 1.0f);
+    vector cr; MTH_VecCrossProduct_C(&n, &up, &cr);
+    OBJ_PosGet_C((OBJ*)*(void**)((char*)m_vars + 0x854), &ret);
+    float r1 = MTH_FloatRand_C(-0.5f, 0.5f);
+    ret += vector(0.0f, 0.0f, r1);
+    ret += n * 0.5f;
+    float r2 = MTH_FloatRand_C(-0.2f, 0.2f);
+    ret += cr * r2;
+    return ret;
+}

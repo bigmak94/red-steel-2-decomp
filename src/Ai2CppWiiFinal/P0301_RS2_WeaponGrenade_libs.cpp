@@ -1,3 +1,4 @@
+#include "ai2cpp/damage.h"
 #include "ai2cpp/interfaces.h"
 struct Root;
 
@@ -374,39 +375,58 @@ class RS2_SfxManager_libs {
 public:
     void SfxManager_Fx_SetId_StopThenFree(object o, long id);
     void SfxManager_Fx_SetId_Free(object o, long id);
+    void SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
 };
 static long lbl_1_bss_A80;
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
+struct DYN;
+void DYN_SpeedGet_C(DYN* d, MTH_tt_Vector3* v);
+void DYN_SpeedSet_C(DYN* d, MTH_tt_Vector3* v);
+float TIME_Get_C();
+float TIME_GetDT_C();
+float MTH_FloatMax_C(float a, float b);
+struct MDF;
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+void* OBJ_MDFGet_C(OBJ* o, long a, long b);
+void MDF_ControlApplySet_C(MDF* m, long v);
+struct DYN;
+void DYN_FlagsSet_C(DYN* d, long a, long b);
+void DYN_MassSet_C(DYN* d, float m);
+void DYN_FrictionSet_C(DYN* d, MTH_tt_Vector3* v);
+void DYN_GravitySet_C(DYN* d, MTH_tt_Vector3* v);
+void COB_SetRaycastSensitive_C(MDF* m, long a, long b);
+object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
+long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
+void DYN_Impulse_C(DYN* d, MTH_tt_Vector3* pos, MTH_tt_Vector3* dir, float f, float* outf, MTH_tt_Vector3* outv);
+void OBJ_PosSetCut_C(OBJ* o, MTH_tt_Vector3* v);
+class RS2_EnemyManager_libs {
+public:
+    long EnemyManager_GetEnemyActiveCount();
+    object EnemyManager_GetEnemyActive(long i);
+};
+long SCR_MainActorGet_C(long);
+long MTH_IntRand_C(long a, long b);
+float MTH_FloatRand_C(float a, float b);
+void DYN_UnColAdd_C(DYN* d, OBJ* o);
+void DYN_SpeedSet_C(DYN* d, MTH_tt_Vector3* v);
+void OBJ_ControlRenderSet_C(OBJ* o, long v);
+class RS2_Targetting_Manager_libs {
+public:
+    void TgtMgr_RemoveTarget(object o);
+public:
+    void TgtMgr_AddTarget(object o, long a);
+};
 
-#pragma dont_inline on
-// WeaponGrenade_Functions_StaticInit__22RS2_WeaponGrenade_libsFv
-void RS2_WeaponGrenade_libs::WeaponGrenade_Functions_StaticInit() {
-    unsigned long hi = 0x1000;
-    lbl_1_bss_A80 = hi + 0x136;
-}
-// WeaponGrenade_Functions_Init__22RS2_WeaponGrenade_libsFP3SCR
-long RS2_WeaponGrenade_libs::WeaponGrenade_Functions_Init(SCR* scr) { return 0; }
-#pragma dont_inline off
-
-// __ct__22RS2_WeaponGrenade_libsFP3SCR
-RS2_WeaponGrenade_libs::RS2_WeaponGrenade_libs(SCR* scr) : RS2_Weapon(scr) {
-    m_scr = scr;
-    m_obj = SCR_go_GetObject(scr);
-    m_vars = SCR_go_GetVars(scr);
-    m_initVars = SCR_go_GetInitVars(scr);
-    m_staticVars = SCR_go_GetStaticVars(scr, 0);
-    m_WeaponGrenade_Functions_Init_88 = (void*)(long)WeaponGrenade_Functions_Init(scr);
-}
-// __dt__22RS2_WeaponGrenade_libsFv
-RS2_WeaponGrenade_libs::~RS2_WeaponGrenade_libs() {}
-
-// StaticInit__22RS2_WeaponGrenade_libsFv
-void RS2_WeaponGrenade_libs::StaticInit() { WeaponGrenade_Functions_StaticInit(); }
-// Init__22RS2_WeaponGrenade_libsFP3SCR
-void RS2_WeaponGrenade_libs::Init(SCR* scr) {
-    m_WeaponGrenade_Functions_Init_88 = (void*)(long)WeaponGrenade_Functions_Init(scr);
-}
+#define RS2G_MV_V(off) (*(vector*)((char*)m_vars + (off)))
+#define RS2G_MV_F(off) (*(float*)((char*)m_vars + (off)))
+#define RS2G_MV_L(off) (*(long*)((char*)m_vars + (off)))
+#define RS2G_MV_P(off) (*(void**)((char*)m_vars + (off)))
+#define RS2G_IV_V(off) (*(vector*)((char*)m_initVars + (off)))
+#define RS2G_IV_F(off) (*(float*)((char*)m_initVars + (off)))
+#define RS2G_IV_L(off) (*(long*)((char*)m_initVars + (off)))
+inline vector RS2G_DynSpeedOf(DYN* d) { vector r; DYN_SpeedGet_C(d, (MTH_tt_Vector3*)&r); return r; }
+inline vector RS2G_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 // Weapon_Grenade_FreeSfx__22RS2_WeaponGrenade_libsFv
 void RS2_WeaponGrenade_libs::Weapon_Grenade_FreeSfx() {
@@ -423,44 +443,13 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_FreeSfx() {
     }
 }
 
-// Weapon_Play_Sound__22RS2_WeaponGrenade_libsFl
-void RS2_WeaponGrenade_libs::Weapon_Play_Sound(long p) {
-    SCR2CPP_Context ctx(m_scr);
-    if (*(SNK**)((char*)m_vars + 0xd8) != 0) {
-        SND_Play_C(*(SNK**)((char*)m_vars + 0xd8), p, (OBJ*)SCR_ObjMe_C(), 0);
-    }
-}
-
-// Weapon_Grenade_InitWall__22RS2_WeaponGrenade_libsFv
-void RS2_WeaponGrenade_libs::Weapon_Grenade_InitWall() {
-    SCR2CPP_Context ctx(m_scr);
-    long n = LST_ObjectNbGet_C(2);
-    for (long i = 0; i < n; i++) {
-        OBJ* o = LST_ObjectGet_C(2, i);
-        if (o != 0) {
-            void* c = OBJ_MDFGetByID_C(o, 0x14, 0);
-            if (c != 0) {
-                COB_CrossableSet_C((COB*)c, 2, 0);
-            }
-        }
-    }
-}
-
-#define RS2G_IV_V(off) (*(vector*)((char*)m_initVars + (off)))
-#define RS2G_IV_F(off) (*(float*)((char*)m_initVars + (off)))
-#define RS2G_IV_L(off) (*(long*)((char*)m_initVars + (off)))
-#define RS2G_MV_F(off) (*(float*)((char*)m_vars + (off)))
 // Weapon_Grenade_ShouldActorTakeDamage__22RS2_WeaponGrenade_libsF6object
+// NONMATCHING: 98.9% register allocation of float locals
 long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldActorTakeDamage(object o) {
     SCR2CPP_Context ctx(m_scr);
-    vector pa;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pa);
-    RS2G_IV_V(0x64) = pa;
-    vector pb;
-    OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&pb);
-    vector pc = RS2G_IV_V(0x64) - pb;
-    RS2G_IV_V(0x70) = pc;
     vector n;
+    RS2G_IV_V(0x64) = RS2G_PosOf(m_obj);
+    RS2G_IV_V(0x70) = RS2G_IV_V(0x64) - RS2G_PosOf((OBJ*)o.m_handle);
     n = RS2G_IV_V(0x70);
     float len = MTH_VecNorm_C((MTH_tt_Vector3*)&n);
     float z = n.z;
@@ -500,4 +489,326 @@ L1664:
         RS2G_IV_L(0x38) = 8;
     }
     return 1;
+}
+
+// Weapon_Grenade_ShouldPlayerTakeDamage__22RS2_WeaponGrenade_libsF6object
+// NONMATCHING: 99.1% register allocation of float locals
+long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldPlayerTakeDamage(object o) {
+    SCR2CPP_Context ctx(m_scr);
+    vector n;
+    RS2G_IV_V(0x64) = RS2G_PosOf(m_obj);
+    RS2G_IV_V(0x70) = RS2G_IV_V(0x64) - RS2G_PosOf((OBJ*)o.m_handle);
+    n = RS2G_IV_V(0x70);
+    float len = MTH_VecNorm_C((MTH_tt_Vector3*)&n);
+    float z = n.z;
+    n.z = 0.0f;
+    float k = RS2G_MV_F(0x194);
+    if (len > k) {
+        return 0;
+    }
+    if (len < 0.4f * k) {
+        RS2G_IV_L(0x44) = 0;
+        RS2G_IV_L(0x3c) = 4;
+        RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c);
+        goto L1838;
+    }
+    if (len < 0.7f * k) {
+        RS2G_IV_L(0x44) = 0;
+        RS2G_IV_L(0x3c) = 3;
+        RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c) / 1.5f;
+        goto L1838;
+    }
+    RS2G_IV_L(0x44) = 0;
+    RS2G_IV_L(0x3c) = 2;
+    RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c) * 0.5f;
+L1838:
+    if (z < 1.0f) {
+        RS2G_IV_L(0x38) = 4;
+    } else {
+        RS2G_IV_L(0x38) = 8;
+    }
+    return 1;
+}
+
+// NONMATCHING: 85.9% dispatch through unresolved vtable slot of target class
+void RS2_WeaponGrenade_libs::Weapon_Grenade_ProcessDamageOnNpc() {
+    SCR2CPP_Context ctx(m_scr);
+    long cnt = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
+    for (long i = 0; i < cnt; i++) {
+        object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
+        if (Weapon_Grenade_ShouldActorTakeDamage(e)) {
+            OBJ* ob = (OBJ*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0);
+            S_DamageContext c = *(S_DamageContext*)((char*)m_initVars + 0x24);
+            ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(c);
+        }
+    }
+}
+
+// NONMATCHING: 86.1% dispatch through unresolved vtable slot of target class
+void RS2_WeaponGrenade_libs::Weapon_Grenade_ProcessDamageOnPlayer() {
+    SCR2CPP_Context ctx(m_scr);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
+    OBJ* p = (OBJ*)SCR_MainActorGet_C(0);
+    if (Weapon_Grenade_ShouldPlayerTakeDamage(ObjFromHandle((long)p))) {
+        OBJ* ob = (OBJ*)OBJ_MDFGet_C(p, 0, 0);
+        S_DamageContext c = *(S_DamageContext*)((char*)m_initVars + 0x24);
+        ((Damage_LIB*)SCR_go_GetNativeObject((SCR*)ob))->Actor_TakeDamage(c);
+    }
+}
+
+// Weapon_Play_Sound__22RS2_WeaponGrenade_libsFl
+void RS2_WeaponGrenade_libs::Weapon_Play_Sound(long p) {
+    SCR2CPP_Context ctx(m_scr);
+    if (*(SNK**)((char*)m_vars + 0xd8) != 0) {
+        SND_Play_C(*(SNK**)((char*)m_vars + 0xd8), p, (OBJ*)SCR_ObjMe_C(), 0);
+    }
+}
+
+// NONMATCHING: 44.5% SfxManager_Fx_Launch argument packing not resolved
+void RS2_WeaponGrenade_libs::Weapon_GrenadeShoot_Start(object o, vector v, float f) {
+    SCR2CPP_Context ctx(m_scr);
+    RS2G_MV_L(0x188) = 1;
+    RS2G_MV_L(0x144) = 1;
+    RS2G_MV_F(0x178) = TIME_Get_C();
+    RS2G_MV_F(0x168) = RS2G_MV_F(0x190);
+    RS2G_MV_L(0x170) = 0;
+    RS2G_MV_F(0x180) = RS2G_MV_F(0x178);
+    RS2G_MV_F(0x184) = 0.2f;
+    RS2G_MV_V(0x158) = v;
+    switch (MTH_IntRand_C(0, 3)) {
+    case 0:
+        RS2G_MV_F(0x17c) = 0.5f;
+        break;
+    case 1:
+        RS2G_MV_F(0x17c) = -0.5f;
+        break;
+    default:
+        RS2G_MV_F(0x17c) = MTH_FloatRand_C(-0.5f, 0.5f);
+        break;
+    }
+    OBJ_ControlRenderSet_C(m_obj, 1);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x150), 1);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x14c), 1);
+    COB_SetRaycastSensitive_C((MDF*)RS2G_MV_P(0x14c), 1, 1);
+    if ((long)o.m_handle != SCR_ObjMe_C()) {
+        DYN_UnColAdd_C((DYN*)RS2G_MV_P(0x148), (OBJ*)o.m_handle);
+    }
+    DYN_SpeedSet_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&RS2G_MV_V(0x158));
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x148), 1);
+    ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(ObjFromHandle(SCR_ObjMe_C()), 1);
+    Weapon_Grenade_FreeSfx();
+    RS2G_MV_P(0x68) = 0;
+}
+
+// Weapon_GrenadeShoot_Update__22RS2_WeaponGrenade_libsFv
+void RS2_WeaponGrenade_libs::Weapon_GrenadeShoot_Update() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2G_MV_V(0x158) = RS2G_DynSpeedOf(*(DYN**)((char*)m_vars + 0x148));
+    float dtv = TIME_GetDT_C();
+    RS2G_MV_F(0x168) = RS2G_MV_F(0x168) - dtv;
+    if (TIME_Get_C() > RS2G_MV_F(0x180) + RS2G_MV_F(0x184)) {
+        Weapon_Play_Sound(10);
+        RS2G_MV_F(0x180) = TIME_Get_C();
+        RS2G_MV_F(0x184) = MTH_FloatMax_C(0.1f, 0.2f * RS2G_MV_F(0x168));
+    }
+}
+
+// Weapon_GrenadeShoot_UpdateSpeed__22RS2_WeaponGrenade_libsFv
+void RS2_WeaponGrenade_libs::Weapon_GrenadeShoot_UpdateSpeed() {
+    SCR2CPP_Context ctx(m_scr);
+    DYN_SpeedSet_C(*(DYN**)((char*)m_vars + 0x148), (MTH_tt_Vector3*)((char*)m_vars + 0x158));
+}
+
+// NONMATCHING: 48.1% SfxManager_Fx_Launch argument packing not resolved
+void RS2_WeaponGrenade_libs::Weapon_GrenadeShoot_Explosion(long k) {
+    SCR2CPP_Context ctx(m_scr);
+    Weapon_Grenade_FreeSfx();
+    RS2G_MV_L(0x144) = 0;
+    RS2G_MV_L(0x188) = 0;
+    OBJ_ControlRenderSet_C(m_obj, 0);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x148), 0);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x150), 0);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x14c), 0);
+    COB_SetRaycastSensitive_C((MDF*)RS2G_MV_P(0x14c), 0, 0);
+    ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ObjFromHandle(SCR_ObjMe_C()));
+    if (RS2G_MV_L(0x1a0) != 0 && RS2G_MV_L(0x1a4) != 0) {
+        vector a(0.0f, 0.0f, 0.0f);
+        vector b(0.0f, 0.0f, 1.0f);
+        vector c(0.0f, 0.0f, 0.0f);
+        vector p;
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p);
+        RS2G_MV_L(0x30) = 0;
+        RS2G_MV_L(0x34) = RS2G_MV_L(0x1a0);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, ObjFromHandle(0), 0, ObjFromHandle(0), a, b, c, p, 0, 1.0f, 1.0f, -1);
+    }
+    Weapon_Play_Sound(3);
+    TIME_Get_C();
+    ((RS2_WeaponGrenade_libs*)this)->Weapon_Grenade_ProcessDamageOnPlayer();
+    ((RS2_WeaponGrenade_libs*)this)->Weapon_Grenade_ProcessDamageOnNpc();
+}
+
+// Weapon_Grenade_Initialize__22RS2_WeaponGrenade_libsFv
+// NONMATCHING: 99.7% stack slot of the 0x5c temporary vector
+void RS2_WeaponGrenade_libs::Weapon_Grenade_Initialize() {
+    SCR2CPP_Context ctx(m_scr);
+    OBJ_ControlRenderSet_C(m_obj, 0);
+    RS2G_MV_L(0x34) = 8;
+    RS2G_MV_V(0x5c) = vector(0.0f, 0.0f, 0.0f);
+    RS2G_MV_L(0x144) = 0;
+    RS2G_MV_L(0x188) = 0;
+    RS2G_MV_L(0x140) = SCR_ObjMe_C();
+    RS2G_MV_P(0xd8) = OBJ_MDFGet_C(m_obj, 0x16, 0);
+    RS2G_MV_P(0x150) = OBJ_MDFGet_C(m_obj, 0x13, 0);
+    RS2G_MV_P(0x14c) = OBJ_MDFGet_C(m_obj, 0x14, 0);
+    RS2G_MV_P(0x148) = OBJ_MDFGet_C(m_obj, 0x15, 0);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x148), 0);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x150), 0);
+    MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x14c), 0);
+    DYN_FlagsSet_C((DYN*)RS2G_MV_P(0x148), 0x40, 0);
+    DYN_MassSet_C((DYN*)RS2G_MV_P(0x148), 2.0f);
+    vector fr(0.0f, 0.0f, 0.0f);
+    DYN_FrictionSet_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&fr);
+    vector gr(0.0f, 0.0f, -9.8f);
+    DYN_GravitySet_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&gr);
+    COB_SetRaycastSensitive_C((MDF*)RS2G_MV_P(0x14c), 0, 0);
+    Actor_DamageContextOut_Reset();
+    RS2G_IV_L(0x2c) = 4;
+    RS2G_IV_L(0x3c) = 5;
+    RS2G_IV_L(0x38) = 4;
+    RS2G_IV_L(0x44) = 0;
+    RS2G_IV_L(0x30) = 8;
+    RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c);
+    Weapon_Grenade_FreeSfx();
+}
+
+// WeaponInit__22RS2_WeaponGrenade_libsFv
+void RS2_WeaponGrenade_libs::WeaponInit() {
+    SCR2CPP_Context ctx(m_scr);
+    RS2G_MV_L(0x34) = 8;
+    RS2G_MV_V(0x5c) = vector(0.0f, 0.0f, 0.0f);
+    RS2G_MV_L(0x144) = 0;
+    RS2G_MV_L(0x188) = 0;
+    if (RS2G_MV_L(0x140) == 0) {
+        RS2G_MV_P(0x140) = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjMe(), ObjMe()).m_handle;
+        RS2G_MV_P(0x148) = OBJ_MDFGet_C((OBJ*)RS2G_MV_P(0x140), 0x15, 0);
+        RS2G_MV_P(0x154) = OBJ_MDFGet_C((OBJ*)RS2G_MV_P(0x140), 0, 0);
+        ((RS2_WeaponGrenade_libs*)SCR_go_GetNativeObject((SCR*)RS2G_MV_P(0x154)))->Weapon_Grenade_Initialize();
+        MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x154), 1);
+    }
+}
+
+// Weapon_Grenade_InitWall__22RS2_WeaponGrenade_libsFv
+void RS2_WeaponGrenade_libs::Weapon_Grenade_InitWall() {
+    SCR2CPP_Context ctx(m_scr);
+    long n = LST_ObjectNbGet_C(2);
+    for (long i = 0; i < n; i++) {
+        OBJ* o = LST_ObjectGet_C(2, i);
+        if (o != 0) {
+            void* c = OBJ_MDFGetByID_C(o, 0x14, 0);
+            if (c != 0) {
+                COB_CrossableSet_C((COB*)c, 2, 0);
+            }
+        }
+    }
+}
+
+// WeaponShoot__22RS2_WeaponGrenade_libsF6object6vector6vectorl
+// NONMATCHING: 93.3% stack frame / local slot layout
+void RS2_WeaponGrenade_libs::WeaponShoot(object o, vector a, vector b, long c) {
+    SCR2CPP_Context ctx(m_scr);
+    if (RS2G_MV_L(0x16c) > 0) {
+        vector p;
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p);
+        vector d = a - p;
+        a = vector(d.x * 0.8f, d.y * 0.8f, d.z * 0.8f);
+        vector q;
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&q);
+        a = vector(a.x + q.x, a.y + q.y, a.z + q.z);
+    }
+    float f31 = RS2G_MV_F(0x198);
+    vector p28 = RS2G_PosOf(m_obj);
+    float fo;
+    vector vo;
+    DYN_Impulse_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&p28, (MTH_tt_Vector3*)&a, f31, &fo, (MTH_tt_Vector3*)&vo);
+    vector p1c = RS2G_PosOf(m_obj);
+    OBJ_PosSetCut_C((OBJ*)RS2G_MV_P(0x140), (MTH_tt_Vector3*)&p1c);
+    Weapon_Grenade_InitWall();
+    vector t = vo;
+    ((RS2_WeaponGrenade_libs*)SCR_go_GetNativeObject((SCR*)RS2G_MV_P(0x154)))->Weapon_GrenadeShoot_Start(o, t, fo);
+}
+
+// Actor_TakeDamage__22RS2_WeaponGrenade_libsF15S_DamageContext
+// NONMATCHING: 97.4% early-return epilogue layout
+void RS2_WeaponGrenade_libs::Actor_TakeDamage(S_DamageContext c) {
+    SCR2CPP_Context ctx(m_scr);
+    if (RS2G_MV_L(0x188) == 0) {
+        if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), c.o0, lbl_1_bss_A80) != 0) {
+            char* iv = (char*)m_initVars;
+            *(void**)(iv + 0x98) = c.o0.m_handle;
+            *(long*)(iv + 0x9c) = c.w04;
+            *(long*)(iv + 0xa0) = c.w08;
+            *(long*)(iv + 0xa4) = c.w0C;
+            *(long*)(iv + 0xa8) = c.w10;
+            *(long*)(iv + 0xac) = c.w14;
+            *(long*)(iv + 0xb0) = c.w18;
+            *(long*)(iv + 0xb4) = c.w1C;
+            *(long*)(iv + 0xb8) = c.w20;
+            *(long*)(iv + 0xbc) = c.w24;
+            *(long*)(iv + 0xc0) = c.w28;
+            *(long*)(iv + 0xc4) = c.w2C;
+            *(float*)(iv + 0xc8) = c.f30;
+            *(float*)(iv + 0xcc) = c.f34;
+            *(float*)(iv + 0xd0) = c.f38;
+            *(float*)(iv + 0xd4) = c.f3C;
+            *(vector*)(iv + 0xd8) = c.v40;
+            *(vector*)(iv + 0xe4) = c.v4C;
+            *(vector*)(iv + 0xf0) = c.v58;
+            *(float*)(iv + 0xfc) = c.f64;
+            *(long*)(iv + 0x100) = c.w68;
+            *(long*)(iv + 0x104) = c.w6C;
+            *(long*)(iv + 0x108) = c.result;
+            RS2G_MV_L(0x188) = 0;
+            switch (RS2G_IV_L(0xa0)) {
+            case 2:
+                Weapon_GrenadeShoot_Explosion(0);
+                break;
+            case 0xa: {
+                vector t;
+                t = RS2G_IV_V(0xe4);
+                t.z = -RS2G_MV_F(0x160) * 0.5f;
+                RS2G_MV_V(0x158) = t;
+                Weapon_GrenadeShoot_UpdateSpeed();
+                break;
+            }
+            }
+        }
+    }
+}
+
+#pragma dont_inline on
+
+void RS2_WeaponGrenade_libs::WeaponGrenade_Functions_StaticInit() {
+    lbl_1_bss_A80 = 0x10000136;
+}
+// WeaponGrenade_Functions_Init__22RS2_WeaponGrenade_libsFP3SCR
+long RS2_WeaponGrenade_libs::WeaponGrenade_Functions_Init(SCR* scr) { return 0; }
+#pragma dont_inline off
+
+// __ct__22RS2_WeaponGrenade_libsFP3SCR
+RS2_WeaponGrenade_libs::RS2_WeaponGrenade_libs(SCR* scr) : RS2_Weapon(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+    m_WeaponGrenade_Functions_Init_88 = (void*)(long)WeaponGrenade_Functions_Init(scr);
+}
+// __dt__22RS2_WeaponGrenade_libsFv
+RS2_WeaponGrenade_libs::~RS2_WeaponGrenade_libs() {}
+
+// StaticInit__22RS2_WeaponGrenade_libsFv
+void RS2_WeaponGrenade_libs::StaticInit() { WeaponGrenade_Functions_StaticInit(); }
+// Init__22RS2_WeaponGrenade_libsFP3SCR
+void RS2_WeaponGrenade_libs::Init(SCR* scr) {
+    m_WeaponGrenade_Functions_Init_88 = (void*)(long)WeaponGrenade_Functions_Init(scr);
 }

@@ -335,3 +335,5 @@ Class-type return values use a hidden pointer: the caller passes the return slot
   real class/struct definition). Keep the report short.
 
 - Do NOT spawn subagents. If you run short of room, finish the functions you have, then work through the big ones last, one at a time.
+
+- Some packets contain FREE functions (script libraries like Debug_Lib, Global_Lib, TRIGGER_TEST_LIB) and the packet class list is wrong for them. Then skip classgen and write one file per library: `PNNNN_<Library>.cpp`.

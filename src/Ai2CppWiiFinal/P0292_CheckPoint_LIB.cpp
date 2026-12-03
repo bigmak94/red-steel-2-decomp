@@ -91,6 +91,7 @@ public:
 };
 
 // Chkp_TestDoublonPersistant__14CheckPoint_LIBFv
+// NONMATCHING: 89.9% string/loop codegen, register allocation
 void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
     SCR2CPP_Context ctx(m_scr);
     long n = 0;
@@ -110,6 +111,7 @@ void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
 }
 
 // Chkp_TestDoublon__14CheckPoint_LIBFv
+// NONMATCHING: 92.4% loop codegen, register allocation
 void CheckPoint_LIB::Chkp_TestDoublon() {
     SCR2CPP_Context ctx(m_scr);
     long n = 0;
@@ -184,17 +186,17 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_sift(long a, long b, long c, unsign
     SCR2CPP_Context ctx(m_scr);
     long t;
     while (b >= 3) {
-        t = c + a - b;
+        t = c + (a - b);
         if (ChkpPosArray_SmoothSort_compare(keys, x, y, t, a - 1) < 0) {
             t = a - 1;
             ChkpPosArray_SmoothSort_down(b, c);
         }
-        if (ChkpPosArray_SmoothSort_compare(keys, x, y, a, t) < 0) {
+        if (ChkpPosArray_SmoothSort_compare(keys, x, y, a, t) >= 0) {
+            b = 1;
+        } else {
             ChkpPosArray_SmoothSort_swap(keys, x, y, a, t);
             a = t;
             ChkpPosArray_SmoothSort_down(b, c);
-        } else {
-            b = 1;
         }
     }
 }
@@ -205,38 +207,35 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_trinkle(long a, long b, long c, lon
     long p = b;
     while (p > 0) {
         while (MTH_IntModulo_C(p, 2) == 0) {
-            p = p >> 1;
+            p = p / 2;
             ChkpPosArray_SmoothSort_up(c, d);
         }
-        if (p == 1) {
+        long e;
+        e = a - c;
+        if (p == 1 || ChkpPosArray_SmoothSort_compare(keys, x, y, e, a) <= 0) {
             p = 0;
-            continue;
-        }
-        long e = a - c;
-        if (ChkpPosArray_SmoothSort_compare(keys, x, y, e, a) > 0) {
-            p = p - 1;
-            if (c == 1) {
+        } else {
+        p = p - 1;
+        if (c == 1) {
+            ChkpPosArray_SmoothSort_swap(keys, x, y, a, e);
+            a = e;
+        } else if (c >= 3) {
+            long f = d + (a - c);
+            if (ChkpPosArray_SmoothSort_compare(keys, x, y, f, a - 1) < 0) {
+                f = a - 1;
+                ChkpPosArray_SmoothSort_down(c, d);
+                p = p * 2;
+            }
+            if (ChkpPosArray_SmoothSort_compare(keys, x, y, e, f) >= 0) {
                 ChkpPosArray_SmoothSort_swap(keys, x, y, a, e);
                 a = e;
-            } else if (c >= 3) {
-                long f = d + a - c;
-                if (ChkpPosArray_SmoothSort_compare(keys, x, y, f, a - 1) < 0) {
-                    f = a - 1;
-                    ChkpPosArray_SmoothSort_down(c, d);
-                    p = p * 2;
-                }
-                if (ChkpPosArray_SmoothSort_compare(keys, x, y, e, f) < 0) {
-                    ChkpPosArray_SmoothSort_swap(keys, x, y, a, f);
-                    a = f;
-                    ChkpPosArray_SmoothSort_down(c, d);
-                    p = 0;
-                } else {
-                    ChkpPosArray_SmoothSort_swap(keys, x, y, a, e);
-                    a = e;
-                }
+            } else {
+                ChkpPosArray_SmoothSort_swap(keys, x, y, a, f);
+                a = f;
+                ChkpPosArray_SmoothSort_down(c, d);
+                p = 0;
             }
-        } else {
-            p = 0;
+        }
         }
     }
     ChkpPosArray_SmoothSort_sift(a, c, d, keys, x, y);
@@ -253,14 +252,15 @@ void CheckPoint_LIB::ChkpPosArray_SmoothSort_semitrinkle(long a, long b, long c,
 }
 
 // ChkpPosArray_SmoothSort_smoothSort__14CheckPoint_LIBFPUlPlPll
+// NONMATCHING: 96.2% local/branch layout in the second loop
 void CheckPoint_LIB::ChkpPosArray_SmoothSort_smoothSort(unsigned long* keys, long* x, long* y, long n) {
     SCR2CPP_Context ctx(m_scr);
     if (n > 1) {
-        long p0 = 1;
-        long p1 = 1;
-        long pshift = 1;
-        long head = 0;
         long i = 1;
+        long head = 0;
+        long pshift = 1;
+        long p1 = 1;
+        long p0 = 1;
         while (i != n) {
             if (MTH_IntModulo_C(pshift, 8) == 3) {
                 ChkpPosArray_SmoothSort_sift(head, p1, p0, keys, x, y);
@@ -354,6 +354,7 @@ long CheckPoint_LIB::Actor_CheckpointPersistancy() {
 }
 
 // ChkPt_LoadCheckPointInfosForObject__14CheckPoint_LIBFUlPl
+// NONMATCHING: 80.4% universe base reuse and switch layout
 long CheckPoint_LIB::ChkPt_LoadCheckPointInfosForObject(unsigned long key, long* data) {
     SCR2CPP_Context ctx(m_scr);
     switch (Actor_CheckpointPersistancy()) {
@@ -454,6 +455,7 @@ long CheckPoint_LIB::ChkPt_LoadCheckPointInfosForObject(unsigned long key, long*
 }
 
 // ChkPt_SaveCheckPointInfosForObject__14CheckPoint_LIBFUlPl
+// NONMATCHING: 68.3% universe base reuse and switch layout
 void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long* data) {
     SCR2CPP_Context ctx(m_scr);
     switch (Actor_CheckpointPersistancy()) {
@@ -595,17 +597,20 @@ void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long*
 }
 
 // ChkPt_LoadingVerbose__14CheckPoint_LIBF6objectl
+// NONMATCHING: 89.9% base pointer and branch layout
 void CheckPoint_LIB::ChkPt_LoadingVerbose(object o, long v) {
+    char* s = sb;
     SCR2CPP_Context ctx(m_scr);
     if (UV(0x13918) == 0) {
         DBG_TraceColorSet_C(0xAA8888);
-        DBG_TraceString_C(m_scr, 5, sb + 0x1D0);
+        DBG_TraceString_C(m_scr, 5, s + 0x1D0);
         if (v == 1) {
             DBG_TraceColorSet_C(0xDDDD88);
-            DBG_TraceString_C(m_scr, 5, sb + 0x210);
-        } else if (v == 0) {
+            DBG_TraceString_C(m_scr, 5, s + 0x210);
+        }
+        if (v == 0) {
             DBG_TraceColorSet_C(0x88DD88);
-            DBG_TraceString_C(m_scr, 5, sb + 0x228);
+            DBG_TraceString_C(m_scr, 5, s + 0x228);
         }
         DBG_TraceColorSet_C(0);
         DBG_TraceEOL_C(m_scr, 5);
@@ -614,15 +619,17 @@ void CheckPoint_LIB::ChkPt_LoadingVerbose(object o, long v) {
 }
 
 // Actor_UpdateDataFromLastCheckpoint__14CheckPoint_LIBF6object
+// NONMATCHING: 95.1% stack layout of data array and register choice
 void CheckPoint_LIB::Actor_UpdateDataFromLastCheckpoint(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long data[9];
+    long data[6];
     Global_ResetCheckstock(m_scr, ObjFromPtr(m_obj), data);
     long key = Actor_GetValidKey(o);
     long p = Actor_CheckpointPersistancy();
     if ((unsigned long)(p - 1) <= 5) {
         if (!OBJ_IsDuplicated_C(m_obj)) {
-            OBJ_ListSet_C(m_obj, OBJ_ListGet_C(m_obj) | 0x2000);
+            OBJ* ob = m_obj;
+            OBJ_ListSet_C(ob, OBJ_ListGet_C(ob) | 0x2000);
         }
         if (ChkPt_LoadCheckPointInfosForObject(key, data)) {
             Actor_CheckpointExchange(data, 1);

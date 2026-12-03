@@ -3,3 +3,13 @@ P0198 RS2_Pawn_Player_libs: PawnPlr_Play_StabAttack (1560B), PawnPlr_UpdateStabB
 P0204 RS2_Pawn_Player_libs: PawnPlr_ParadeSlashStart, PawnPlr_FFShoot_SortTarget not attempted
 P0200 RS2_Pawn_Player_libs: PawnPlr_CB_ApplyTransformations (4044B) not attempted
 P0250 RS2_SliceVolume_libs: SliceVolume_PlayWrongHit, SliceVolume_Reinit, SV_ComputeFirstCut (2184B), SV_ComputeLastCut not attempted
+TOOL: tools/asm2c.py crashes on lbl_1_rodata_XXX@l operands (reported by P0284)
+P0295 RS2_DebugMenu_libs: DebugMenu_Display (12304B) only ~38%, approximate
+P0310 RS2_ShopManager_libs: RS2_ShopManager_RewardObtain (2284B), ShopManager_FirstInit (5720B) not attempted
+P0299 RS2_Breakable_Fake_libs: Actor_TakeDamage (1604B), Actor_CheckpointExchange (1396B) not attempted; BreakableFake_PlayImpact 73% draft
+P0309 RS2_ShopManager_libs: IsRewardOwned (2576B), IsRewardAccessible (1800B) not attempted
+P0312 RS2_MenuOut_libs: CBMagmaMenuOut (3056B) 42% approximate; PrepareStartMap 55% (jump table)
+FIXER: apply Action_GetNextState template (DISCOVERIES) to NONMATCHING copies in P0242, P0265, P0288, P0306 and others
+P0315 RS2_Menu: _Menu_CustomSensibility (6944B) 65% incomplete
+P0333 RS2_Breakable_libs: PlayHit 36.7% draft, DealDamage 70%, Breakable_Destroyed (2568B) 79%
+P0328 Universe_Copy_Raw2* (75-86%): stride-8/24 loops still use add+stw; try struct-array index ((Rec8*)univ)[i + K/8].w
