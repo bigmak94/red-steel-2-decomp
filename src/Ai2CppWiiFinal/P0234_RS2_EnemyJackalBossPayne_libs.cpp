@@ -1576,44 +1576,41 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_GotoState_Buff() {
     Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_820.w[0]);
 }
 
-// NONMATCHING: 97.1% stack slot / register allocation of vector temporaries
+inline vector BpPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 void RS2_EnemyJackalBossPayne_libs::Enemy_ProcessBuffPosition() {
     SCR2CPP_Context ctx(m_scr);
     void* bestSpawn = 0;
     vector bestPos;
     *(vector*)((char*)m_vars + 0x2c5c) = vector(0.0f, 0.0f, 0.0f);
     bestPos = vector(0.0f, 0.0f, 0.0f);
-    vector v2c;
-    vector v20;
-    vector v14;
+    void* spawn;
     long i;
     float best = 10000000.0f;
     object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetCurrentFightSituation();
-    if (fs.m_handle == 0) {
+    long hf = (long)fs.m_handle;
+    if (*(volatile long*)&fs.m_handle == 0) {
         return;
     }
-    MDF* m = OBJ_MDFGet_C((OBJ*)fs.m_handle, 0, 0);
+    MDF* m = OBJ_MDFGet_C((OBJ*)hf, 0, 0);
     if (m == 0) {
         return;
     }
     object wave = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)m))->FightSituation_GetWave(0);
-    if (wave.m_handle == 0) {
+    long hw = (long)wave.m_handle;
+    if (*(volatile long*)&wave.m_handle == 0) {
         return;
     }
-    MDF* m2 = OBJ_MDFGet_C((OBJ*)wave.m_handle, 0, 0);
+    MDF* m2 = OBJ_MDFGet_C((OBJ*)hw, 0, 0);
     i = 0;
     for (; i < 10; i++) {
         object sp = ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)m2))->FightWave_GetSpawnPoint(i);
-        void* spawn = sp.m_handle;
-        if (sp.m_handle != 0) {
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v20);
-            OBJ_PosGet_C((OBJ*)spawn, (MTH_tt_Vector3*)&v2c);
-            float d = MTH_VecDistance_C((MTH_tt_Vector3*)&v2c, (MTH_tt_Vector3*)&v20);
+        spawn = sp.m_handle;
+        if (*(volatile long*)&sp.m_handle != 0) {
+            float d = MTH_VecDistance_C((MTH_tt_Vector3*)&BpPosOf((OBJ*)spawn), (MTH_tt_Vector3*)&BpPosOf(m_obj));
             if (d < best) {
                 best = d;
                 bestSpawn = spawn;
-                OBJ_PosGet_C((OBJ*)spawn, (MTH_tt_Vector3*)&v14);
-                bestPos = v14;
+                bestPos = BpPosOf((OBJ*)spawn);
             }
         }
     }
@@ -1621,23 +1618,24 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_ProcessBuffPosition() {
     *(vector*)((char*)m_vars + 0x2c5c) = bestPos;
 }
 
-// NONMATCHING: 97.9% object null-check reload and register allocation
 void RS2_EnemyJackalBossPayne_libs::Enemy_ProcessTakingKatana() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_ChangeBaseKatana();
     object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetCurrentFightSituation();
-    if (fs.m_handle == 0) {
+    long hf = (long)fs.m_handle;
+    if (*(volatile long*)&fs.m_handle == 0) {
         return;
     }
-    MDF* m = OBJ_MDFGet_C((OBJ*)fs.m_handle, 0, 0);
+    MDF* m = OBJ_MDFGet_C((OBJ*)hf, 0, 0);
     if (m == 0) {
         return;
     }
     object wave = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)m))->FightSituation_GetWave(0);
-    if (wave.m_handle == 0) {
+    long hw = (long)wave.m_handle;
+    if (*(volatile long*)&wave.m_handle == 0) {
         return;
     }
-    MDF* m2 = OBJ_MDFGet_C((OBJ*)wave.m_handle, 0, 0);
+    MDF* m2 = OBJ_MDFGet_C((OBJ*)hw, 0, 0);
     object sp5 = ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)m2))->FightWave_GetSpawnPoint(5);
     void* h5 = sp5.m_handle;
     object sp6 = ((FightWave_libs*)SCR_go_GetNativeObject((SCR*)m2))->FightWave_GetSpawnPoint(6);
@@ -1687,7 +1685,7 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_BuffToSpawnEnemy() {
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_FS_NextWave();
 }
 
-// NONMATCHING: 99.7% vector operand order (0.25f * x) in the banking offset
+inline vector BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 vector RS2_EnemyJackalBossPayne_libs::Pawn_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x2f30) != 0xe) {
@@ -1704,9 +1702,8 @@ vector RS2_EnemyJackalBossPayne_libs::Pawn_GetLookAtPos() {
         OBJ* skl = SKL_ObjGetByChannel_C((SKL*)mdf, 0x1d);
         vector p5c;
         OBJ_PosGet_C(skl, (MTH_tt_Vector3*)&p5c);
-        vector b44;
-        OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&b44);
-        vector t50(b44.x * 0.25f, b44.y * 0.25f, b44.z * 0.25f);
+        vector* bp;
+        vector t50(bp->x / 4.0f, bp->y / 4.0f, (bp = &BankOf(m_obj))->z / 4.0f);
         p5c.x = p5c.x + t50.x;
         p5c.y = p5c.y + t50.y;
         p5c.z = p5c.z + t50.z;
@@ -1863,7 +1860,6 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_CanIgnoreSuperBlock() {
     return 0;
 }
 
-// NONMATCHING: 97.6% float operand order of the 0.15f adds (guard polarity fixed)
 long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
     SCR2CPP_Context ctx(m_scr);
     long r31;
@@ -1925,12 +1921,12 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
             goto EF8;
         } else {
             if (*(long*)((char*)m_initVars + 0x2e7c) > 0) {
-                *(float*)((char*)m_initVars + 0x2e5c) = *(float*)((char*)m_initVars + 0x2e5c) + 0.15f;
+                *(float*)((char*)m_initVars + 0x2e5c) += 0.15f;
                 if (*(long*)((char*)m_initVars + 0xb0) >= 4) {
-                    *(float*)((char*)m_initVars + 0x2e5c) = *(float*)((char*)m_initVars + 0x2e5c) + 0.15f;
+                    *(float*)((char*)m_initVars + 0x2e5c) += 0.15f;
                 }
                 if (Enemy_IsInDangerMode()) {
-                    *(float*)((char*)m_initVars + 0x2e5c) = *(float*)((char*)m_initVars + 0x2e5c) + 0.15f;
+                    *(float*)((char*)m_initVars + 0x2e5c) += 0.15f;
                 }
                 if (*(float*)((char*)m_initVars + 0x2e5c) > MTH_FloatRand_C(0.0f, 1.0f)) {
                     if (Enemy_CanParryHiddenMove()) {
@@ -1948,9 +1944,16 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
     }
 EF8:
     t = *(long*)((char*)m_vars + 0x20);
-    if ((unsigned long)(t - 0x11) <= 1 || t == 0xa || t == 0xd || t == 0xf || t == 6) {
+    switch (t) {
+    case 0x11:
+    case 0x12:
+    case 0xa:
+    case 0xd:
+    case 0xf:
+    case 6:
         r31 = 0;
-    } else if (t == 0x13) {
+        break;
+    case 0x13:
         return 1;
     }
     if (r31 == 0) {
@@ -2031,8 +2034,9 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessDodgeOnSlashNotified() {
 }
 
 inline vector HorizonOfObj(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector MulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 
-// NONMATCHING: 99.0% vector temporary register allocation
 long RS2_EnemyJackalBossPayne_libs::Enemy_ChooseDodgeDir(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     long arr[3];
@@ -2043,26 +2047,15 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ChooseDodgeDir(long a, long b, long c)
         long t = arr[i];
         long ok = 0;
         switch (t) {
-        case 1: {
-            vector n = -HorizonOfObj(m_obj);
-            vector v74(n.x * 3.0f, n.y * 3.0f, n.z * 3.0f);
-            ok = RS2_Enemy_libs::Enemy_CanDodgeDir(v74, 0);
+        case 1:
+            ok = RS2_Enemy_libs::Enemy_CanDodgeDir(MulV(-HorizonOfObj(m_obj), 3.0f), 0);
             break;
-        }
-        case 2: {
-            vector h = HorizonOfObj(m_obj);
-            vector v44(h.x * 3.0f, h.y * 3.0f, h.z * 3.0f);
-            ok = RS2_Enemy_libs::Enemy_CanDodgeDir(v44, 0);
+        case 2:
+            ok = RS2_Enemy_libs::Enemy_CanDodgeDir(MulV(HorizonOfObj(m_obj), 3.0f), 0);
             break;
-        }
-        case 3: {
-            vector s;
-            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&s);
-            vector n = -s;
-            vector v20(n.x * 10.0f, n.y * 10.0f, n.z * 10.0f);
-            ok = RS2_Enemy_libs::Enemy_CanDodgeDir(v20, 0);
+        case 3:
+            ok = RS2_Enemy_libs::Enemy_CanDodgeDir(MulV(-SightOfObj(m_obj), 10.0f), 0);
             break;
-        }
         case 6:
             ok = 1;
             break;
@@ -2077,7 +2070,6 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ChooseDodgeDir(long a, long b, long c)
     return 0;
 }
 
-// NONMATCHING: 99.6% switch block layout for the dodge parameters
 long RS2_EnemyJackalBossPayne_libs::Enemy_GetDodgeSlashType(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long r31 = 0;
@@ -2097,14 +2089,14 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_GetDodgeSlashType(long a, long b) {
         default: {
             r31 = 3;
             long v = *(long*)((char*)m_vars + 0x468);
-            p4 = 1 + (v != 2);
+            p4 = (v == 2) ? 1 : 2;
             p5 = 1 + (p4 == 1);
         }
         }
     } else {
         r31 = 6;
         long v = *(long*)((char*)m_vars + 0x468);
-        p4 = 1 + (v != 2);
+        p4 = (v == 2) ? 1 : 2;
         p5 = 1 + (p4 == 1);
     }
     long res = Enemy_ChooseDodgeDir(p4, p5, r31);
@@ -2160,13 +2152,16 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ShouldAddSlowMotionOnAttackMiss(float 
     return 0;
 }
 
-// NONMATCHING: 99.0% index computation register allocation
 void RS2_EnemyJackalBossPayne_libs::Enemy_ChooseStunAttack() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars + 0x870) = 10;
     *(long*)((char*)m_vars + 0x898) = 0;
     *(long*)((char*)m_vars + 0x878) = 0;
-    *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x5834);
+    {
+        char* tp = (char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210;
+        tp = tp + *(long*)((char*)m_vars + 0x878) * 0x2c;
+        *(long*)((char*)m_vars + 0x880) = *(long*)(tp + 0x5834);
+    }
     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x2fd0);
     *(float*)((char*)m_vars + 0x8ec) = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3030);
 }
@@ -2412,7 +2407,6 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_JKB_ShouldStunPlayerToSpawnEnemies() {
     return 1;
 }
 
-// NONMATCHING: 99.3% index computation register allocation
 void RS2_EnemyJackalBossPayne_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     vector v20;
@@ -2514,7 +2508,11 @@ L574:
 CA_END:
     *(long*)((char*)m_vars + 0x898) = 0;
     *(long*)((char*)m_vars + 0x878) = 0;
-    *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x5834);
+    {
+        char* tp = (char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210;
+        tp = tp + *(long*)((char*)m_vars + 0x878) * 0x2c;
+        *(long*)((char*)m_vars + 0x880) = *(long*)(tp + 0x5834);
+    }
     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x2fd0);
     *(float*)((char*)m_vars + 0x8ec) = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3030);
     if (*(long*)((char*)m_initVars + 0x2f30) == 2) {

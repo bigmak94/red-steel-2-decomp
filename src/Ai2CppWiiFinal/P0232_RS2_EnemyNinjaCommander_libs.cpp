@@ -1413,7 +1413,6 @@ float MTH_VecNorm_C(MTH_tt_Vector3*);
 float MTH_FloatLimit_C(float, float, float);
 void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
 
-// NONMATCHING: 99.5% register allocation of the sAttackDescriptor/table lookup tail
 void RS2_EnemyNinjaCommander_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (VAR_L(0x890) != 0 || VAR_L(0x8dc) != 0) {
@@ -1467,9 +1466,9 @@ void RS2_EnemyNinjaCommander_libs::Enemy_ChooseAttack() {
 TAIL:
     VAR_L(0x878) = 0;
     {
-        char* vars = (char*)m_vars;
-        char* init = (char*)m_initVars;
-        *(long*)(vars + 0x880) = *(long*)(init + *(long*)(vars + 0x870) * 0x210 + *(long*)(vars + 0x878) * 0x2c + 0x5834);
+        char* tp = (char*)m_initVars + VAR_L(0x870) * 0x210;
+        tp = tp + VAR_L(0x878) * 0x2c;
+        VAR_L(0x880) = *(long*)(tp + 0x5834);
     }
     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + VAR_L(0x880) * 0xdc + 0x2fd0);
     VAR_F(0x8ec) = *(float*)((char*)m_initVars + VAR_L(0x880) * 0xdc + 0x3030);
@@ -1572,16 +1571,16 @@ void MTH_VecRotate_C(MTH_tt_Vector3*, float, MTH_tt_Vector3*, MTH_tt_Vector3*);
 long MTH_IntModulo_C(long, long);
 float MTH_FloatRand_C(float, float);
 
+inline vector CdSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CdVecRotate(const vector& v, float ang, const vector& axis) {
+    vector r;
+    MTH_VecRotate_C((MTH_tt_Vector3*)&v, ang, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r);
+    return r;
+}
+inline vector CdMulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 #define DODGE_BLK(ANG, SCL, FLAG, T, F) { \
-    vector v0(0.0f, 0.0f, 1.0f); \
-    vector sight; \
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight); \
-    vector o; \
-    MTH_VecRotate_C((MTH_tt_Vector3*)&sight, ANG, (MTH_tt_Vector3*)&v0, (MTH_tt_Vector3*)&o); \
-    vector d(o.x * SCL, o.y * SCL, o.z * SCL); \
-    if (RS2_Enemy_libs::Enemy_CanDodgeDir(d, FLAG)) { r31 = T; } else { r31 = F; } }
+    if (RS2_Enemy_libs::Enemy_CanDodgeDir(CdMulV(CdVecRotate(CdSightOf(m_obj), ANG, vector(0.0f, 0.0f, 1.0f)), SCL), FLAG)) { r31 = T; } else { r31 = F; } }
 
-// NONMATCHING: 98.6% stack slot order / register allocation of the vector temporaries
 long RS2_EnemyNinjaCommander_libs::Enemy_GetAnimDodge(long dir) {
     SCR2CPP_Context ctx(m_scr);
     long r31;

@@ -600,3 +600,22 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   argument; a named local takes the top slot.
 - Loop-body locals moved to function scope (uninitialised, assigned in place) take the target's register.
 - Reload of a handle for its second use: `e = (OBJ*)*(void* volatile*)&h.m_handle;`.
+
+## ChooseAttack / CopyAD sweep (9 enemy files, +27 OK; 8 of 9 ChooseAttack exact)
+- ChooseAttack index lookup: `char* tp = (char*)m_initVars + a*0x210; tp = tp + b*0x2c; ... *(long*)(tp+0x5834)`
+  fixes the swapped r4/r5/r6; add the CopyAD pragma recipe where the descriptor is copied.
+- `#pragma always_inline on` inlines every same-file helper defined EARLIER, and `dont_inline` also disables
+  inlining inside the wrapped function: define neighbours (ChooseFrontCombo, ChooseCombo_Cross) after it.
+  `#pragma` inside a function body has no effect.
+- Float `x = x + k` -> `x += k` and `x * 0.5f` -> `x / 2.0f` for the target's operand order.
+- Two loads of one object handle (compare + later use): declare `OBJ* he; unsigned long hm;` before the loop, then
+  `he = (OBJ*)e.m_handle; hm = *(volatile unsigned long*)&e.m_handle;` (hm declared first). Non-loop null check:
+  `long h = (long)o.m_handle; if (*(volatile long*)&o.m_handle == 0) return; f((OBJ*)h);`.
+- Dodge-direction calls as one expression with by-value wrappers:
+  `Enemy_CanDodgeDir(MulV(VecRotate(SightOf(m_obj), ang, vector(0,0,1)), k), f)`.
+- `p4 = (v == 2) ? 1 : 2;` gives the subic/subfe/addi idiom; `1 + (v != 2)` does not.
+- Jump-table range: keep an explicit zero group up to case 47 with `default: return 1`; merging into default
+  trims the table to 44.
+- A `const vector&` bound to a temp still allocates a named-style slot.
+- `*(vector*)p = vector(...)` through an inline `UmAssign(vector*, const vector&)` gives `addi r4,r1,N`
+  instead of `mr r4,r3`.

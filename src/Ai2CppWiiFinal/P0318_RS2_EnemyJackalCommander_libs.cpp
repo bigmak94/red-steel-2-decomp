@@ -1754,33 +1754,35 @@ void RS2_EnemyJackalCommander_libs::Enemy_JKC_Sfx_WarScream() {
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(JKC_ObjMe(), 0x30007, object(), -1, object(), JKC_PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
 }
 
-// NONMATCHING: 99% jump-table block order (zero-return block placed first in original)
 long RS2_EnemyJackalCommander_libs::Enemy_JKC_IsValidForBuff() {
     SCR2CPP_Context ctx(m_scr);
     switch (JV_I(0x20)) {
-    case 1: case 9: case 11: case 15: case 16: case 20: case 21: case 22:
-    case 24: case 28: case 30: case 34: case 41: case 42: case 43: case 44:
-        return 1;
     case 0: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
     case 10: case 12: case 13: case 14: case 17: case 18: case 19: case 23:
     case 25: case 26: case 27: case 29: case 31: case 32: case 33: case 35:
     case 36: case 37: case 38: case 39: case 40: case 45: case 46: case 47:
-    default:
         return 0;
+    case 1: case 9: case 11: case 15: case 16: case 20: case 21: case 22:
+    case 24: case 28: case 30: case 34: case 41: case 42: case 43: case 44:
+    default:
+        return 1;
     }
 }
 
-// NONMATCHING: 98% register allocation of loop counter/object copy
 void RS2_EnemyJackalCommander_libs::Enemy_JKC_ManageBuff() {
     SCR2CPP_Context ctx(m_scr);
     long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
     JV_F(0x2c64) += TIME_GetDT_C();
     if (JV_F(0x2c64) >= 0.0f) {
         if (JV_F(0x2c64) >= 20.0f) {
+            unsigned long hm;
+            OBJ* he;
             for (long i = 0; i < count; i++) {
                 object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
-                if ((unsigned long)e.m_handle != (unsigned long)SCR_ObjMe_C()) {
-                    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0)))->Enemy_Sfx_SetBuffState(0, 0.0f);
+                he = (OBJ*)e.m_handle;
+                hm = *(volatile unsigned long*)&e.m_handle;
+                if (hm != (unsigned long)SCR_ObjMe_C()) {
+                    ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(he, 0, 0)))->Enemy_Sfx_SetBuffState(0, 0.0f);
                 }
             }
             Enemy_Sfx_SetBuffState(0, 0.0f);
@@ -1795,15 +1797,18 @@ void RS2_EnemyJackalCommander_libs::Enemy_JKC_ManageBuff() {
     }
 }
 
-// NONMATCHING: 97% register allocation (extra saved register, duplicate object copy)
 void RS2_EnemyJackalCommander_libs::Enemy_Kill(long a) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_Kill(a);
     long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
+    unsigned long hm;
+    OBJ* he;
     for (long i = 0; i < count; i++) {
         object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
-        if ((unsigned long)e.m_handle != (unsigned long)SCR_ObjMe_C()) {
-            void* mdf = OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0);
+        he = (OBJ*)e.m_handle;
+        hm = *(volatile unsigned long*)&e.m_handle;
+        if (hm != (unsigned long)SCR_ObjMe_C()) {
+            void* mdf = OBJ_MDFGet_C(he, 0, 0);
             if (mdf != 0) {
                 ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Enemy_Sfx_SetBuffState(0, 0.0f);
             }
@@ -1813,7 +1818,6 @@ void RS2_EnemyJackalCommander_libs::Enemy_Kill(long a) {
 
 inline vector SBS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline object SBS_ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
-// NONMATCHING: 99% stack slot order of the Fx object temporary
 void RS2_EnemyJackalCommander_libs::Enemy_Sfx_SetBuffState(long on, float) {
     SCR2CPP_Context ctx(m_scr);
     if (on != 0 && JV_I(0x578) == 0) {
@@ -1821,8 +1825,7 @@ void RS2_EnemyJackalCommander_libs::Enemy_Sfx_SetBuffState(long on, float) {
         pos = SBS_PosOf(m_obj);
         pos.z = JV_F(0x1e58);
         JV_I(0x57c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(SBS_ObjMe(), 0x30017, object(), -1, object(), pos, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
-        object fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(JV_I(0x57c));
-        JV_P(0x2c30) = fx.m_handle;
+        JV_P(0x2c30) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(JV_I(0x57c)).m_handle;
         JV_I(0x578) = 1;
     } else {
         if (on == 0 && JV_I(0x57c) != -1) {
@@ -1849,7 +1852,6 @@ void RS2_EnemyJackalCommander_libs::Enemy_GotoState_Buff() {
     Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_B88);
 }
 
-// NONMATCHING: 99% branch layout around the PopContext exit
 void RS2_EnemyJackalCommander_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
@@ -1859,9 +1861,9 @@ void RS2_EnemyJackalCommander_libs::Enemy_ProcessTick() {
             OBJ_PosGet_C(m_obj, &pos);
             pos.z = JV_F(0x1e58);
             OBJ_PosSet_C((OBJ*)JV_I(0x2c30), &pos);
-            Enemy_JKC_ManageBuff();
         }
     }
+    Enemy_JKC_ManageBuff();
 }
 
 long RS2_EnemyJackalCommander_libs::Enemy_IsValidForAttack() {
@@ -1874,48 +1876,44 @@ long RS2_EnemyJackalCommander_libs::Enemy_IsValidForAttack() {
 }
 
 inline object CA_ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
-// NONMATCHING: 95% register choice for m_vars after the notify calls
 void RS2_EnemyJackalCommander_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyJackalTrooper_libs::Enemy_ChooseAttack();
     if (JV_I(0x618) > 0) {
         switch (JV_I(0x870)) {
-        case 0: JV_I(0x870) = 0x11; goto END;
-        case 1: JV_I(0x870) = 0x12; goto END;
-        case 3: JV_I(0x870) = 0x14; goto END;
-        case 4: JV_I(0x870) = 0x15; goto END;
-        case 2: case 15: JV_I(0x870) = 0x13; goto END;
-        case 5: JV_I(0x870) = 0x16; goto END;
-        case 6: JV_I(0x870) = 0x17; goto END;
-        case 11: JV_I(0x870) = 0x18; goto END;
-        case 16: goto L5;
-        default: goto END;
-        }
-    }
-    goto END;
-L5:
-    if (JV_F(0x5c0) < 5.0f) {
-        if (JV_I(0x970) != 0) {
-            if (MTH_FloatNullEpsilon_C(JV_F(0x97c)) == 0) {
-                if (Enemy_IsMyTargetSeeMeFront()) {
-                    Enemy_ChooseStrongGuardBreaker();
-                    if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyGuardBreakerWanted(CA_ObjMe()) != 0) {
-                        JV_I(0x974) = 1;
-                        JV_F(0x980) = 0.0f;
-                    }
-                    if (JV_I(0x570) == 1) {
-                        Enemy_ChooseStrongGuardBreaker();
-                        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyGuardBreakerWanted(CA_ObjMe()) != 0) {
-                            JV_I(0x974) = 1;
+        case 0: JV_I(0x870) = 0x11; break;
+        case 1: JV_I(0x870) = 0x12; break;
+        case 3: JV_I(0x870) = 0x14; break;
+        case 4: JV_I(0x870) = 0x15; break;
+        case 2: case 15: JV_I(0x870) = 0x13; break;
+        case 5: JV_I(0x870) = 0x16; break;
+        case 6: JV_I(0x870) = 0x17; break;
+        case 11: JV_I(0x870) = 0x18; break;
+        case 16:
+            if (JV_F(0x5c0) < 5.0f) {
+                if (JV_I(0x970) != 0) {
+                    if (MTH_FloatNullEpsilon_C(JV_F(0x97c)) == 0) {
+                        if (Enemy_IsMyTargetSeeMeFront()) {
+                            Enemy_ChooseStrongGuardBreaker();
+                            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyGuardBreakerWanted(CA_ObjMe()) != 0) {
+                                JV_I(0x974) = 1;
+                            }
                             JV_F(0x980) = 0.0f;
                         }
                     }
                 }
             }
+            break;
+        default: break;
         }
     }
-END:
-    ;
+    if (JV_I(0x570) == 1) {
+        Enemy_ChooseStrongGuardBreaker();
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyGuardBreakerWanted(CA_ObjMe()) != 0) {
+            JV_I(0x974) = 1;
+        }
+        JV_F(0x980) = 0.0f;
+    }
 }
 
 void RS2_EnemyJackalCommander_libs::Enemy_UpdateMoveDuringBuildUp() {
@@ -1928,7 +1926,11 @@ void RS2_EnemyJackalCommander_libs::Enemy_UpdateMoveDuringAttack() {
     Enemy_UpdateMoveDuringSlash(10.0f);
 }
 
-// NONMATCHING: 99% stack slot order of the local vectors
+inline vector UmMBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector UmL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector UmSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void UmAssign(vector* d, const vector& v) { *d = v; }
+// NONMATCHING: 99.6% only the z component's fmuls operand order (k, z) vs (z, k) differs
 void RS2_EnemyJackalCommander_libs::Enemy_UpdateMoveDuringSlash(float f) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)JV_P(0x18));
@@ -1937,11 +1939,8 @@ void RS2_EnemyJackalCommander_libs::Enemy_UpdateMoveDuringSlash(float f) {
     float rem = (1.0f - ratio) * dur;
     if (rem > 0.0f) {
         float dt = TIME_GetDT_C();
-        MTH_tt_Vector3 mb;
-        ACT_MBMoveGet_C((ACT*)JV_P(0x18), &mb);
-        MTH_tt_Vector3 g;
-        MTH_VecLocalToGlobal_C(m_obj, &mb, &g);
-        vector n(g.x / dt, g.y / dt, g.z / dt);
+        vector* g;
+        vector n(g->x / dt, g->y / dt, (g = &UmL2G(m_obj, UmMBMoveOf((ACT*)JV_P(0x18))))->z / dt);
         float len = MTH_VecNorm_C((MTH_tt_Vector3*)&n);
         float s = 0.0f;
         long st = JV_I(0x88c);
@@ -1949,9 +1948,8 @@ void RS2_EnemyJackalCommander_libs::Enemy_UpdateMoveDuringSlash(float f) {
             float v = (JV_F(0x5c0) - JI_F(0x2f54)) / rem - len;
             s = MTH_FloatLimit_C(v, 0.0f, f);
         }
-        MTH_tt_Vector3 sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        *(vector*)((char*)m_vars + 0x1f44) = vector(sight.x * s, sight.y * s, sight.z * s);
+        vector* sp;
+        UmAssign((vector*)((char*)m_vars + 0x1f44), vector(sp->x * s, sp->y * s, (sp = &UmSightOf(m_obj))->z * s));
     }
 }
 

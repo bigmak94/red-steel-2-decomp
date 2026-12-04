@@ -1004,7 +1004,6 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ProcessCombo_StartElement(long p) {
     return r;
 }
 
-// NONMATCHING: 96.1% th[] float array stores and stack slots differ
 void RS2_EnemyNinjaTroop_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(long, 0x974) != 0) {
@@ -1023,7 +1022,7 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ChooseAttack() {
         SCR* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
         long p1 = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mdf))->PawnPlr_CanParryDir(1);
         long p0 = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mdf))->PawnPlr_CanParryDir(0);
-        float th[3];
+        float th[4];
         float f = NVAR(float, 0x5c0);
         if (f >= 10.0f) {
             if (p1) { th[0] = 70.0f; th[1] = 0.0f; th[2] = 30.0f; }
@@ -1031,13 +1030,13 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ChooseAttack() {
             else { th[0] = 60.0f; th[1] = 20.0f; th[2] = 20.0f; }
         } else {
             if (f >= 5.0f) {
-                if (p1) { th[0] = 0.0f; th[1] = 0.0f; th[2] = 100.0f; }
-                else if (p0) { th[0] = 0.0f; th[1] = 37.5f; th[2] = 62.5f; }
-                else { th[0] = 0.0f; th[1] = 40.0f; th[2] = 60.0f; }
-            } else {
                 if (p1) { th[0] = 35.0f; th[1] = 0.0f; th[2] = 65.0f; }
                 else if (p0) { th[0] = 0.0f; th[1] = 62.5f; th[2] = 37.5f; }
                 else { th[0] = 5.0f; th[1] = 60.0f; th[2] = 35.0f; }
+            } else {
+                if (p1) { th[0] = 0.0f; th[1] = 0.0f; th[2] = 100.0f; }
+                else if (p0) { th[0] = 0.0f; th[1] = 37.5f; th[2] = 62.5f; }
+                else { th[0] = 0.0f; th[1] = 40.0f; th[2] = 60.0f; }
             }
         }
         float r = MTH_FloatRand_C(0.0f, 100.0f);
@@ -1068,15 +1067,25 @@ DB0:
     }
     NVAR(long, 0x874) = NVAR(long, 0x870);
     NVAR(long, 0x878) = 0;
-    NVAR(long, 0x880) = *(long*)((char*)m_initVars + NVAR(long, 0x870) * 0x210 + NVAR(long, 0x878) * 0x2c + 0x5834);
+    {
+        char* tp = (char*)m_initVars + NVAR(long, 0x870) * 0x210;
+        tp = tp + NVAR(long, 0x878) * 0x2c;
+        NVAR(long, 0x880) = *(long*)(tp + 0x5834);
+    }
     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) =
         *(sAttackDescriptor*)((char*)m_initVars + 0x2fd0 + NVAR(long, 0x880) * 0xdc);
-    NVAR(float, 0x8ec) = IVAR(float, 0x3030 + NVAR(long, 0x880) * 0xdc);
+    NVAR(float, 0x8ec) = *(float*)((char*)m_initVars + NVAR(long, 0x880) * 0xdc + 0x3030);
     NVAR(float, 0x8f4) = NVAR(float, 0x8ec) - 1.0f;
     NVAR(float, 0x8fc) = NVAR(float, 0x8ec);
 }
 
-// NONMATCHING: 98.5% vector temp stack slots and fmuls operand order differ
+inline vector PcSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector PcVecRotate(const vector& v, float ang, const vector& axis) {
+    vector r;
+    MTH_VecRotate_C((MTH_tt_Vector3*)&v, ang, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r);
+    return r;
+}
+inline vector PcMulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 long RS2_EnemyNinjaTroop_libs::Enemy_ProcessComboChange() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(long, 0x870) == 0xb) return 0;
@@ -1094,26 +1103,18 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ProcessComboChange() {
             Enemy_ChooseAttack();
             return 1;
         }
-        vector v1(0.0f, 0.0f, 1.0f);
-        vector sight;
-        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-        vector rot;
-        MTH_VecRotate_C((MTH_tt_Vector3*)&sight, -0.785398f, (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&rot);
-        vector sc(rot.x * 5.0f, rot.y * 5.0f, rot.z * 5.0f);
-        if (Enemy_CanDodgeDir(sc, 0)) goto END_CHANGE;
-        vector v4(0.0f, 0.0f, 1.0f);
-        vector sight2;
-        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight2);
-        vector rot2;
-        MTH_VecRotate_C((MTH_tt_Vector3*)&sight2, 0.785398f, (MTH_tt_Vector3*)&v4, (MTH_tt_Vector3*)&rot2);
-        vector sc2(rot2.x * 5.0f, rot2.y * 5.0f, rot2.z * 5.0f);
-        if (Enemy_CanDodgeDir(sc2, 0)) NVAR(long, 0x870) = 0xd;
+        if (Enemy_CanDodgeDir(PcMulV(PcVecRotate(PcSightOf(m_obj), -0.78539818f, vector(0.0f, 0.0f, 1.0f)), 5.0f), 0)) goto END_CHANGE;
+        if (Enemy_CanDodgeDir(PcMulV(PcVecRotate(PcSightOf(m_obj), 0.78539818f, vector(0.0f, 0.0f, 1.0f)), 5.0f), 0)) NVAR(long, 0x870) = 0xd;
         else NVAR(long, 0x870) = MTH_IntRand_C(0, 2) + 2;
         NVAR(long, 0x878) = 0;
-        NVAR(long, 0x880) = *(long*)((char*)m_initVars + NVAR(long, 0x870) * 0x210 + NVAR(long, 0x878) * 0x2c + 0x5834);
+        {
+            char* tp = (char*)m_initVars + NVAR(long, 0x870) * 0x210;
+            tp = tp + NVAR(long, 0x878) * 0x2c;
+            NVAR(long, 0x880) = *(long*)(tp + 0x5834);
+        }
         *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) =
             *(sAttackDescriptor*)((char*)m_initVars + 0x2fd0 + NVAR(long, 0x880) * 0xdc);
-        NVAR(float, 0x8ec) = IVAR(float, 0x3030 + NVAR(long, 0x880) * 0xdc);
+        NVAR(float, 0x8ec) = *(float*)((char*)m_initVars + NVAR(long, 0x880) * 0xdc + 0x3030);
         NVAR(float, 0x8f4) = NVAR(float, 0x8ec) - 1.0f;
         NVAR(float, 0x8fc) = NVAR(float, 0x8ec);
         goto END_CHANGE;
@@ -1123,26 +1124,18 @@ long RS2_EnemyNinjaTroop_libs::Enemy_ProcessComboChange() {
             Enemy_ChooseAttack();
             return 1;
         }
-        vector v1(0.0f, 0.0f, 1.0f);
-        vector sight;
-        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-        vector rot;
-        MTH_VecRotate_C((MTH_tt_Vector3*)&sight, 0.785398f, (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&rot);
-        vector sc(rot.x * 5.0f, rot.y * 5.0f, rot.z * 5.0f);
-        if (Enemy_CanDodgeDir(sc, 0)) goto END_CHANGE;
-        vector v4(0.0f, 0.0f, 1.0f);
-        vector sight2;
-        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight2);
-        vector rot2;
-        MTH_VecRotate_C((MTH_tt_Vector3*)&sight2, -0.785398f, (MTH_tt_Vector3*)&v4, (MTH_tt_Vector3*)&rot2);
-        vector sc2(rot2.x * 5.0f, rot2.y * 5.0f, rot2.z * 5.0f);
-        if (Enemy_CanDodgeDir(sc2, 0)) NVAR(long, 0x870) = 0xc;
+        if (Enemy_CanDodgeDir(PcMulV(PcVecRotate(PcSightOf(m_obj), 0.78539818f, vector(0.0f, 0.0f, 1.0f)), 5.0f), 0)) goto END_CHANGE;
+        if (Enemy_CanDodgeDir(PcMulV(PcVecRotate(PcSightOf(m_obj), -0.78539818f, vector(0.0f, 0.0f, 1.0f)), 5.0f), 0)) NVAR(long, 0x870) = 0xc;
         else NVAR(long, 0x870) = MTH_IntRand_C(0, 2);
         NVAR(long, 0x878) = 0;
-        NVAR(long, 0x880) = *(long*)((char*)m_initVars + NVAR(long, 0x870) * 0x210 + NVAR(long, 0x878) * 0x2c + 0x5834);
+        {
+            char* tp = (char*)m_initVars + NVAR(long, 0x870) * 0x210;
+            tp = tp + NVAR(long, 0x878) * 0x2c;
+            NVAR(long, 0x880) = *(long*)(tp + 0x5834);
+        }
         *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) =
             *(sAttackDescriptor*)((char*)m_initVars + 0x2fd0 + NVAR(long, 0x880) * 0xdc);
-        NVAR(float, 0x8ec) = IVAR(float, 0x3030 + NVAR(long, 0x880) * 0xdc);
+        NVAR(float, 0x8ec) = *(float*)((char*)m_initVars + NVAR(long, 0x880) * 0xdc + 0x3030);
         NVAR(float, 0x8f4) = NVAR(float, 0x8ec) - 1.0f;
         NVAR(float, 0x8fc) = NVAR(float, 0x8ec);
         goto END_CHANGE;

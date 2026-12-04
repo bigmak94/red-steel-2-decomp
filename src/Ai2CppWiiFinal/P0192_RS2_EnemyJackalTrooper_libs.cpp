@@ -1324,7 +1324,7 @@ static unsigned long lbl_1_bss_688;
 #define ENEMY_MGR() ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
 
 // Shared tail of Enemy_ChooseAttack (duplicated in the original on one path).
-#define CA_TAIL()                                                                                     JV_I(0x898) = 0;                                                                                  JV_I(0x878) = 0;                                                                                  JV_I(0x880) = *(long*)((char*)m_initVars + (JV_I(0x870) * 0x210 + JV_I(0x878) * 0x2c + 0x5834));     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) =                                                   *(sAttackDescriptor*)((char*)m_initVars + JV_I(0x880) * 0xdc + 0x2fd0);                       JV_F(0x8ec) = *(float*)((char*)m_initVars + JV_I(0x880) * 0xdc + 0x3030);                         Enemy_SetToMoveInfo();                                                                            JV_F(0x5f0) = JV_F(0x5e0);                                                                        {                                                                                                     MTH_tt_Vector3 pos;                                                                               OBJ_PosGet_C(m_obj, &pos);                                                                        JV_F(0x5e0) = MTH_VecDistance_C(JV_VEC(0x5d4), &pos);                                         }
+#define CA_TAIL()                                                                                     JV_I(0x898) = 0;                                                                                  JV_I(0x878) = 0;                                                                                  { char* tp = (char*)m_initVars + JV_I(0x870) * 0x210; tp = tp + JV_I(0x878) * 0x2c; JV_I(0x880) = *(long*)(tp + 0x5834); }     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) =                                                   *(sAttackDescriptor*)((char*)m_initVars + JV_I(0x880) * 0xdc + 0x2fd0);                       JV_F(0x8ec) = *(float*)((char*)m_initVars + JV_I(0x880) * 0xdc + 0x3030);                         Enemy_SetToMoveInfo();                                                                            JV_F(0x5f0) = JV_F(0x5e0);                                                                        {                                                                                                     MTH_tt_Vector3 pos;                                                                               OBJ_PosGet_C(m_obj, &pos);                                                                        JV_F(0x5e0) = MTH_VecDistance_C(JV_VEC(0x5d4), &pos);                                         }
 
 // ---------------------------------------------------------------------------
 
@@ -1392,7 +1392,6 @@ long RS2_EnemyJackalTrooper_libs::Enemy_ChooseStrongGuardBreaker() {
     }
 }
 
-// NONMATCHING: 99.4% register allocation of the tail / 0x980 compare operand order
 long RS2_EnemyJackalTrooper_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (JV_I(0x974) != 0) {
@@ -1479,7 +1478,7 @@ long RS2_EnemyJackalTrooper_libs::Enemy_ChooseAttack() {
             if (r29 == 0) {
                 if (JV_I(0x870) == 1) JV_I(0x870) = 0;
                 else JV_I(0x870) = 1;
-                JV_F(0x980) = JV_F(0x980) + 1.0f;
+                JV_F(0x980) += 1.0f;
             } else {
                 JV_I(0x974) = 1;
             }
@@ -1504,7 +1503,7 @@ long RS2_EnemyJackalTrooper_libs::Enemy_ChooseAttack() {
             if (r29 == 0) {
                 if (JV_I(0x870) == 4) JV_I(0x870) = 3;
                 else JV_I(0x870) = 4;
-                JV_F(0x980) = JV_F(0x980) + 1.0f;
+                JV_F(0x980) += 1.0f;
             } else {
                 JV_I(0x974) = 1;
             }
@@ -1514,40 +1513,45 @@ CA_TAIL_LABEL:
     CA_TAIL();
 }
 
-// NONMATCHING: 92.0% register assignment of this/p1/rnd/a/b/c differs (same instruction count)
+// NONMATCHING: 98.0% register assignment of this/p1/a/b/c/rnd/flag (saved registers shifted); structure and block order match
 long RS2_EnemyJackalTrooper_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
-    long b = 0;
-    long flag = 0;
-    long a = 0;
-    long rnd = MTH_IntRand_C(0, 100);
-    long c = 0;
+    long a;
+    long b;
+    long c;
+    long rnd;
+    long flag;
+    a = 0;
+    b = 0;
+    c = 0;
+    rnd = MTH_IntRand_C(0, 100);
+    flag = 0;
     if (RS2_Enemy_libs::Enemy_IsInDangerMode()) {
         switch (p2) {
-        case 2:
-        case 3:
-            flag = (unsigned long)rnd >> 31;
-            break;
         case 1: {
             long x = rnd ^ 0x64;
             flag = (unsigned long)((x >> 1) - (x & 0x64)) >> 31;
             break;
         }
+        case 2:
+        case 3:
+            flag = (unsigned long)rnd >> 31;
+            break;
         case 4:
             flag = (unsigned long)rnd >> 31;
             break;
         }
     } else {
         switch (p2) {
-        case 2:
-        case 3:
-            flag = (unsigned long)rnd >> 31;
-            break;
         case 1: {
             long x = rnd ^ 0x64;
             flag = (unsigned long)((x >> 1) - (x & 0x64)) >> 31;
             break;
         }
+        case 2:
+        case 3:
+            flag = (unsigned long)rnd >> 31;
+            break;
         case 4:
             flag = (unsigned long)rnd >> 31;
             break;
@@ -1575,8 +1579,8 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
             break;
         default:
             c = 3;
-            a = (JV_I(0x468) != 2) ? 2 : 1;
-            b = (a == 1) ? 2 : 1;
+            a = (JV_I(0x468) == 2) ? 1 : 2;
+            b = 1 + (a == 1);
             break;
         }
     }

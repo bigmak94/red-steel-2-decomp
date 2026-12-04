@@ -1492,14 +1492,15 @@ void RS2_EnemyNinjaTank_libs::Enemy_EndSlash() {
 }
 
 // Enemy_ProcessCombo_StartSection__23RS2_EnemyNinjaTank_libsFl
-// NONMATCHING: 99.5% minor scheduling difference in the random index block
 void RS2_EnemyNinjaTank_libs::Enemy_ProcessCombo_StartSection(long arg) {
     SCR2CPP_Context ctx(m_scr);
     if (arg != 8) return;
     if (*(long*)((char*)m_vars + 0x2c24) == 0) return;
     long a = *(long*)((char*)m_vars + 0x870);
     long b = *(long*)((char*)m_vars + 0x878);
-    if (*(long*)((char*)m_initVars + a * 0x210 + b * 0x2c + 0x5860) != -1) return;
+    char* tp = (char*)m_initVars + a * 0x210;
+    tp = tp + b * 0x2c;
+    if (*(long*)(tp + 0x5860) != -1) return;
     long i = MTH_IntRand_C(0, 2);
     void* o = *(void**)((char*)m_vars + 0x2c28 + i * 4);
     if (o) {
@@ -1531,8 +1532,35 @@ void RS2_EnemyNinjaTank_libs::Enemy_ProcessTick() {
     }
 }
 
+struct S_AD_Copy {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c;
+    float f20; long f24; float f28; float f2c; float f30; long f34; float f38; long f3c;
+    long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c;
+    long f80; float f84; long f88; float f8c; long f90; long f94; long f98; float f9c;
+    long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
+};
+inline void CopyAD(S_AD_Copy& d, const S_AD_Copy& s) {
+    d.f00 = s.f00; d.f04 = s.f04; d.f08 = s.f08; d.f0c = s.f0c;
+    d.f10 = s.f10; d.f14 = s.f14; d.f18 = s.f18; d.f1c = s.f1c;
+    d.f20 = s.f20; d.f24 = s.f24; d.f28 = s.f28; d.f2c = s.f2c;
+    d.f30 = s.f30; d.f34 = s.f34; d.f38 = s.f38; d.f3c = s.f3c;
+    d.f40 = s.f40; d.f44 = s.f44; d.f48 = s.f48; d.f4c = s.f4c;
+    d.f50 = s.f50; d.f54 = s.f54; d.f58 = s.f58; d.f5c = s.f5c;
+    d.f60 = s.f60; d.f64 = s.f64; d.f68 = s.f68; d.f6c = s.f6c;
+    d.f70 = s.f70; d.f74 = s.f74; d.f78 = s.f78; d.f7c = s.f7c;
+    d.f80 = s.f80; d.f84 = s.f84; d.f88 = s.f88; d.f8c = s.f8c;
+    d.f90 = s.f90; d.f94 = s.f94; d.f98 = s.f98; d.f9c = s.f9c;
+    d.fa0 = s.fa0; d.fa4 = s.fa4; d.fa8 = s.fa8; d.fac = s.fac;
+    d.fb0 = s.fb0; d.fb4 = s.fb4; d.fb8 = s.fb8; d.fbc = s.fbc;
+    d.fc0 = s.fc0; d.fc4 = s.fc4; d.fc8 = s.fc8; d.fcc = s.fcc;
+    d.fd0 = s.fd0; d.fd4 = s.fd4; d.fd8 = s.fd8;
+}
+
+#pragma push
+#pragma always_inline on
 // Enemy_ChooseAttack__23RS2_EnemyNinjaTank_libsFv
-// NONMATCHING: 97.9% register allocation of the struct-copy block (src/dst base registers swapped)
 void RS2_EnemyNinjaTank_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     float tmp[4];
@@ -1598,71 +1626,16 @@ ENDL:
     if (*(long*)((char*)m_vars + 0x20) == 0x29) *(long*)((char*)m_vars + 0x870) = 8;
     *(long*)((char*)m_vars + 0x878) = 0;
     {
-        long a = *(long*)((char*)m_vars + 0x870);
-        long b = *(long*)((char*)m_vars + 0x878);
-        *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + a * 0x210 + b * 0x2c + 0x5834);
-        char* src = (char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc;
-        char* dst = (char*)m_initVars + 0x2ef4;
-    *(long*)(dst + 0x0) = *(long*)(src + 0x2fd0);
-    *(float*)(dst + 0x4) = *(float*)(src + 0x2fd4);
-    *(long*)(dst + 0x8) = *(long*)(src + 0x2fd8);
-    *(float*)(dst + 0xc) = *(float*)(src + 0x2fdc);
-    *(long*)(dst + 0x10) = *(long*)(src + 0x2fe0);
-    *(float*)(dst + 0x14) = *(float*)(src + 0x2fe4);
-    *(long*)(dst + 0x18) = *(long*)(src + 0x2fe8);
-    *(long*)(dst + 0x1c) = *(long*)(src + 0x2fec);
-    *(float*)(dst + 0x20) = *(float*)(src + 0x2ff0);
-    *(long*)(dst + 0x24) = *(long*)(src + 0x2ff4);
-    *(float*)(dst + 0x28) = *(float*)(src + 0x2ff8);
-    *(float*)(dst + 0x2c) = *(float*)(src + 0x2ffc);
-    *(float*)(dst + 0x30) = *(float*)(src + 0x3000);
-    *(long*)(dst + 0x34) = *(long*)(src + 0x3004);
-    *(float*)(dst + 0x38) = *(float*)(src + 0x3008);
-    *(long*)(dst + 0x3c) = *(long*)(src + 0x300c);
-    *(long*)(dst + 0x40) = *(long*)(src + 0x3010);
-    *(long*)(dst + 0x44) = *(long*)(src + 0x3014);
-    *(long*)(dst + 0x48) = *(long*)(src + 0x3018);
-    *(long*)(dst + 0x4c) = *(long*)(src + 0x301c);
-    *(long*)(dst + 0x50) = *(long*)(src + 0x3020);
-    *(long*)(dst + 0x54) = *(long*)(src + 0x3024);
-    *(long*)(dst + 0x58) = *(long*)(src + 0x3028);
-    *(long*)(dst + 0x5c) = *(long*)(src + 0x302c);
-    *(float*)(dst + 0x60) = *(float*)(src + 0x3030);
-    *(float*)(dst + 0x64) = *(float*)(src + 0x3034);
-    *(float*)(dst + 0x68) = *(float*)(src + 0x3038);
-    *(long*)(dst + 0x6c) = *(long*)(src + 0x303c);
-    *(long*)(dst + 0x70) = *(long*)(src + 0x3040);
-    *(float*)(dst + 0x74) = *(float*)(src + 0x3044);
-    *(long*)(dst + 0x78) = *(long*)(src + 0x3048);
-    *(long*)(dst + 0x7c) = *(long*)(src + 0x304c);
-    *(long*)(dst + 0x80) = *(long*)(src + 0x3050);
-    *(float*)(dst + 0x84) = *(float*)(src + 0x3054);
-    *(long*)(dst + 0x88) = *(long*)(src + 0x3058);
-    *(float*)(dst + 0x8c) = *(float*)(src + 0x305c);
-    *(long*)(dst + 0x90) = *(long*)(src + 0x3060);
-    *(long*)(dst + 0x94) = *(long*)(src + 0x3064);
-    *(long*)(dst + 0x98) = *(long*)(src + 0x3068);
-    *(float*)(dst + 0x9c) = *(float*)(src + 0x306c);
-    *(long*)(dst + 0xa0) = *(long*)(src + 0x3070);
-    *(float*)(dst + 0xa4) = *(float*)(src + 0x3074);
-    *(long*)(dst + 0xa8) = *(long*)(src + 0x3078);
-    *(float*)(dst + 0xac) = *(float*)(src + 0x307c);
-    *(long*)(dst + 0xb0) = *(long*)(src + 0x3080);
-    *(float*)(dst + 0xb4) = *(float*)(src + 0x3084);
-    *(long*)(dst + 0xb8) = *(long*)(src + 0x3088);
-    *(long*)(dst + 0xbc) = *(long*)(src + 0x308c);
-    *(float*)(dst + 0xc0) = *(float*)(src + 0x3090);
-    *(long*)(dst + 0xc4) = *(long*)(src + 0x3094);
-    *(long*)(dst + 0xc8) = *(long*)(src + 0x3098);
-    *(float*)(dst + 0xcc) = *(float*)(src + 0x309c);
-    *(float*)(dst + 0xd0) = *(float*)(src + 0x30a0);
-    *(float*)(dst + 0xd4) = *(float*)(src + 0x30a4);
-    *(long*)(dst + 0xd8) = *(long*)(src + 0x30a8);
+        char* tp = (char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210;
+        tp = tp + *(long*)((char*)m_vars + 0x878) * 0x2c;
+        *(long*)((char*)m_vars + 0x880) = *(long*)(tp + 0x5834);
+        CopyAD(*(S_AD_Copy*)((char*)m_initVars + 0x2ef4), *(S_AD_Copy*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x2fd0));
     }
     *(float*)((char*)m_vars + 0x8ec) = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3030);
     *(float*)((char*)m_vars + 0x8f4) = *(float*)((char*)m_vars + 0x8ec) - 1.0f;
     *(float*)((char*)m_vars + 0x8fc) = *(float*)((char*)m_vars + 0x8ec);
 }
+#pragma pop
 
 // __ct__23RS2_EnemyNinjaTank_libsFP3SCR
 RS2_EnemyNinjaTank_libs::RS2_EnemyNinjaTank_libs(SCR* scr) : RS2_EnemyNinjaTroop(scr) {

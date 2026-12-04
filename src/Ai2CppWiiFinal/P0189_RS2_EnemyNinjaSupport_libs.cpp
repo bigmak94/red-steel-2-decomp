@@ -2080,7 +2080,15 @@ long RS2_EnemyNinjaSupport_libs::Enemy_OrderReflexAttack() {
     Enemy_GotoState_Attack();
 }
 
-// NONMATCHING: 99% stack slot order and branch layout of the flag block
+inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector VecRotate(const vector& v, float ang, const vector& axis) {
+    vector r;
+    MTH_VecRotate_C((MTH_tt_Vector3*)&v, ang, (MTH_tt_Vector3*)&axis, &r);
+    return r;
+}
+inline vector MulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+
+// NONMATCHING: 99.6% last 3-temp site (-SightOf * 4): sight/mul temp slots swapped (original: sight 0x20 above mul 0x8)
 // Enemy_ChooseAttack__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
@@ -2094,13 +2102,7 @@ long RS2_EnemyNinjaSupport_libs::Enemy_ChooseAttack() {
     default: goto L2A1C;
     }
 L2868: {
-        vector a74(0.0f, 0.0f, 1.0f);
-        vector v80;
-        OBJ_SightGet_C(m_obj, &v80);
-        vector v8c;
-        MTH_VecRotate_C(&v80, 3.14159265f, &a74, &v8c);
-        vector v98(2.0f * v8c.x, 2.0f * v8c.y, 2.0f * v8c.z);
-        if (Enemy_CanDodgeDir(v98, 1)) {
+        if (Enemy_CanDodgeDir(MulV(VecRotate(SightOf(m_obj), 3.14159265f, vector(0.0f, 0.0f, 1.0f)), 2.0f), 1)) {
             *(long*)((char*)m_vars + 0x870) = 3;
         } else {
             *(long*)((char*)m_vars + 0x870) = 2;
@@ -2108,13 +2110,7 @@ L2868: {
         goto L2C84;
     }
 L2924: {
-        vector a38(0.0f, 0.0f, 1.0f);
-        vector v44;
-        OBJ_SightGet_C(m_obj, &v44);
-        vector v50;
-        MTH_VecRotate_C(&v44, 3.14159265f, &a38, &v50);
-        vector v5c(4.0f * v50.x, 4.0f * v50.y, 4.0f * v50.z);
-        if (Enemy_CanDodgeDir(v5c, 1)) {
+        if (Enemy_CanDodgeDir(MulV(VecRotate(SightOf(m_obj), 3.14159265f, vector(0.0f, 0.0f, 1.0f)), 4.0f), 1)) {
             if (*(long*)((char*)m_vars + 0x990) <= 0) {
                 *(long*)((char*)m_vars + 0x990) = 6;
             }
@@ -2138,17 +2134,9 @@ L2A28:
     if (!(*(float*)((char*)m_vars + 0x5c0) < *(float*)((char*)m_initVars + 0x3034))) goto L2B0C;
     {
         long r29 = 0;
-        long r0 = 1;
-        if (*(long*)((char*)m_vars + 0x874) == 0) goto FLAG_OK;
-        if (*(long*)((char*)m_vars + 0x874) == 1) goto FLAG_OK;
-        r0 = 0;
-FLAG_OK:
+        long r0 = (*(long*)((char*)m_vars + 0x874) == 0 || *(long*)((char*)m_vars + 0x874) == 1);
         if (r0 != 0) {
-            vector v20;
-            OBJ_SightGet_C(m_obj, &v20);
-            vector v14 = -v20;
-            vector v8(4.0f * v14.x, 4.0f * v14.y, 4.0f * v14.z);
-            if (Enemy_CanDodgeDir(v8, 1)) {
+            if (Enemy_CanDodgeDir(MulV(-SightOf(m_obj), 4.0f), 1)) {
                 r29 = 1;
             }
         }
@@ -2205,7 +2193,11 @@ L2C84:
     if (*(long*)((char*)m_vars + 0x870) == -1) {
         *(long*)((char*)m_vars + 0x870) = 8;
     }
-    *(long*)((char*)m_vars + 0x880) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x5834);
+    {
+        char* tp = (char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210;
+        tp = tp + *(long*)((char*)m_vars + 0x878) * 0x2c;
+        *(long*)((char*)m_vars + 0x880) = *(long*)(tp + 0x5834);
+    }
     *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x2fd0);
     *(float*)((char*)m_vars + 0x8ec) = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3030);
     *(float*)((char*)m_vars + 0x8f4) = *(float*)((char*)m_vars + 0x8ec) - 1.0f;

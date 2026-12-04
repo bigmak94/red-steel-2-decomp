@@ -1649,7 +1649,34 @@ void RS2_EnemyShinjiroLight_libs::Enemy_NotifyDodge(long p) {
 #define CA_IV(T, o) (*(T*)((char*)m_initVars + (o)))
 #define CA_R14() do { CA_MV(long, 0x870) = MTH_IntRand_C(0, 0xe); if (CA_MV(long, 0x870) == CA_MV(long, 0x874)) CA_MV(long, 0x870) = MTH_IntModulo_C(CA_MV(long, 0x870) + 1, 0xe); } while (0)
 
-// NONMATCHING: 98.7% register choice of the 0xdc attack-descriptor copy and jump-table index math
+struct S_AD_Copy {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c;
+    float f20; long f24; float f28; float f2c; float f30; long f34; float f38; long f3c;
+    long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c;
+    long f80; float f84; long f88; float f8c; long f90; long f94; long f98; float f9c;
+    long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
+};
+inline void CopyAD(S_AD_Copy& d, const S_AD_Copy& s) {
+    d.f00 = s.f00; d.f04 = s.f04; d.f08 = s.f08; d.f0c = s.f0c;
+    d.f10 = s.f10; d.f14 = s.f14; d.f18 = s.f18; d.f1c = s.f1c;
+    d.f20 = s.f20; d.f24 = s.f24; d.f28 = s.f28; d.f2c = s.f2c;
+    d.f30 = s.f30; d.f34 = s.f34; d.f38 = s.f38; d.f3c = s.f3c;
+    d.f40 = s.f40; d.f44 = s.f44; d.f48 = s.f48; d.f4c = s.f4c;
+    d.f50 = s.f50; d.f54 = s.f54; d.f58 = s.f58; d.f5c = s.f5c;
+    d.f60 = s.f60; d.f64 = s.f64; d.f68 = s.f68; d.f6c = s.f6c;
+    d.f70 = s.f70; d.f74 = s.f74; d.f78 = s.f78; d.f7c = s.f7c;
+    d.f80 = s.f80; d.f84 = s.f84; d.f88 = s.f88; d.f8c = s.f8c;
+    d.f90 = s.f90; d.f94 = s.f94; d.f98 = s.f98; d.f9c = s.f9c;
+    d.fa0 = s.fa0; d.fa4 = s.fa4; d.fa8 = s.fa8; d.fac = s.fac;
+    d.fb0 = s.fb0; d.fb4 = s.fb4; d.fb8 = s.fb8; d.fbc = s.fbc;
+    d.fc0 = s.fc0; d.fc4 = s.fc4; d.fc8 = s.fc8; d.fcc = s.fcc;
+    d.fd0 = s.fd0; d.fd4 = s.fd4; d.fd8 = s.fd8;
+}
+
+#pragma push
+#pragma always_inline on
 void RS2_EnemyShinjiroLight_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     vector v8;
@@ -1698,7 +1725,7 @@ D_E20:
         goto END_L;
     case 9:
         CA_MV(long, 0xa20) = 2;
-        if (CA_MV(float, 0x5c0) > 3.0f) {
+        if (CA_MV(float, 0x5c0) > 12.0f) {
             CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
         } else {
             CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xc;
@@ -1711,7 +1738,7 @@ D_E20:
         CA_R14();
         goto END_L;
     case 7:
-        if (CA_MV(float, 0x5c0) > 3.0f) {
+        if (CA_MV(float, 0x5c0) > 12.0f) {
             CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
             goto END_L;
         }
@@ -1737,7 +1764,7 @@ D_E20:
         }
         goto END_L;
     case 14:
-        if (CA_MV(float, 0x5c0) > 3.0f) {
+        if (CA_MV(float, 0x5c0) > 12.0f) {
             CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
         } else {
             CA_MV(long, 0x870) = 0x1a;
@@ -1754,7 +1781,7 @@ D_E20:
         goto END_L;
     }
 D_D198:
-    if (CA_MV(float, 0x5c0) > 3.0f) {
+    if (CA_MV(float, 0x5c0) > 12.0f) {
         long v30 = 0x15;
         long v29 = 0x14;
         CA_MV(long, 0xa20) = 1;
@@ -1783,73 +1810,19 @@ L_LOOP2:
 END_L:
     CA_MV(long, 0x874) = CA_MV(long, 0x870);
     CA_MV(long, 0x878) = 0;
-    CA_MV(long, 0x880) = CA_IV(long, CA_MV(long, 0x870) * 0x210 + CA_MV(long, 0x878) * 0x2c + 0x5834);
     {
-        char* base = (char*)m_initVars;
-        char* s = base + CA_MV(long, 0x880) * 0xdc + 0x2fd0;
-        char* d = base + 0x2ef4;
-    *(long*)(d + 0x0) = *(long*)(s + 0x0);
-    *(float*)(d + 0x4) = *(float*)(s + 0x4);
-    *(long*)(d + 0x8) = *(long*)(s + 0x8);
-    *(float*)(d + 0xc) = *(float*)(s + 0xc);
-    *(long*)(d + 0x10) = *(long*)(s + 0x10);
-    *(float*)(d + 0x14) = *(float*)(s + 0x14);
-    *(long*)(d + 0x18) = *(long*)(s + 0x18);
-    *(long*)(d + 0x1c) = *(long*)(s + 0x1c);
-    *(float*)(d + 0x20) = *(float*)(s + 0x20);
-    *(long*)(d + 0x24) = *(long*)(s + 0x24);
-    *(float*)(d + 0x28) = *(float*)(s + 0x28);
-    *(float*)(d + 0x2c) = *(float*)(s + 0x2c);
-    *(float*)(d + 0x30) = *(float*)(s + 0x30);
-    *(long*)(d + 0x34) = *(long*)(s + 0x34);
-    *(float*)(d + 0x38) = *(float*)(s + 0x38);
-    *(long*)(d + 0x3c) = *(long*)(s + 0x3c);
-    *(long*)(d + 0x40) = *(long*)(s + 0x40);
-    *(long*)(d + 0x44) = *(long*)(s + 0x44);
-    *(long*)(d + 0x48) = *(long*)(s + 0x48);
-    *(long*)(d + 0x4c) = *(long*)(s + 0x4c);
-    *(long*)(d + 0x50) = *(long*)(s + 0x50);
-    *(long*)(d + 0x54) = *(long*)(s + 0x54);
-    *(long*)(d + 0x58) = *(long*)(s + 0x58);
-    *(long*)(d + 0x5c) = *(long*)(s + 0x5c);
-    *(float*)(d + 0x60) = *(float*)(s + 0x60);
-    *(float*)(d + 0x64) = *(float*)(s + 0x64);
-    *(float*)(d + 0x68) = *(float*)(s + 0x68);
-    *(long*)(d + 0x6c) = *(long*)(s + 0x6c);
-    *(long*)(d + 0x70) = *(long*)(s + 0x70);
-    *(float*)(d + 0x74) = *(float*)(s + 0x74);
-    *(long*)(d + 0x78) = *(long*)(s + 0x78);
-    *(long*)(d + 0x7c) = *(long*)(s + 0x7c);
-    *(long*)(d + 0x80) = *(long*)(s + 0x80);
-    *(float*)(d + 0x84) = *(float*)(s + 0x84);
-    *(long*)(d + 0x88) = *(long*)(s + 0x88);
-    *(float*)(d + 0x8c) = *(float*)(s + 0x8c);
-    *(long*)(d + 0x90) = *(long*)(s + 0x90);
-    *(long*)(d + 0x94) = *(long*)(s + 0x94);
-    *(long*)(d + 0x98) = *(long*)(s + 0x98);
-    *(float*)(d + 0x9c) = *(float*)(s + 0x9c);
-    *(long*)(d + 0xa0) = *(long*)(s + 0xa0);
-    *(float*)(d + 0xa4) = *(float*)(s + 0xa4);
-    *(long*)(d + 0xa8) = *(long*)(s + 0xa8);
-    *(float*)(d + 0xac) = *(float*)(s + 0xac);
-    *(long*)(d + 0xb0) = *(long*)(s + 0xb0);
-    *(float*)(d + 0xb4) = *(float*)(s + 0xb4);
-    *(long*)(d + 0xb8) = *(long*)(s + 0xb8);
-    *(long*)(d + 0xbc) = *(long*)(s + 0xbc);
-    *(float*)(d + 0xc0) = *(float*)(s + 0xc0);
-    *(long*)(d + 0xc4) = *(long*)(s + 0xc4);
-    *(long*)(d + 0xc8) = *(long*)(s + 0xc8);
-    *(float*)(d + 0xcc) = *(float*)(s + 0xcc);
-    *(float*)(d + 0xd0) = *(float*)(s + 0xd0);
-    *(float*)(d + 0xd4) = *(float*)(s + 0xd4);
-    *(long*)(d + 0xd8) = *(long*)(s + 0xd8);
+        char* tp = (char*)m_initVars + CA_MV(long, 0x870) * 0x210;
+        tp = tp + CA_MV(long, 0x878) * 0x2c;
+        CA_MV(long, 0x880) = *(long*)(tp + 0x5834);
     }
+    CopyAD(*(S_AD_Copy*)((char*)m_initVars + 0x2ef4), *(S_AD_Copy*)((char*)m_initVars + CA_MV(long, 0x880) * 0xdc + 0x2fd0));
     CA_MV(float, 0x8ec) = *(float*)((char*)m_initVars + CA_MV(long, 0x880) * 0xdc + 0x3030);
     Enemy_SetToMoveInfo();
     CA_MV(float, 0x5f0) = CA_MV(float, 0x5e0);
     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v8);
     CA_MV(float, 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_vars + 0x5d4), (MTH_tt_Vector3*)&v8);
 }
+#pragma pop
 
 long RS2_EnemyShinjiroLight_libs::Enemy_GetAnimDeathFromType(long) {
     SCR2CPP_Context ctx(m_scr);
@@ -1859,8 +1832,6 @@ long RS2_EnemyShinjiroLight_libs::Enemy_GetAnimDeathFromType(long) {
 #define PP_MV(T, o) (*(T*)((char*)m_vars + (o)))
 #define PP_IV(T, o) (*(T*)((char*)m_initVars + (o)))
 
-// NONMATCHING: 91.0% branch layout of the early-return chain and bool idiom for (t == 0x23)
-// NONMATCHING: 99.8% native vcall loads vptr into r5 instead of r12
 long RS2_EnemyShinjiroLight_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     long t;
@@ -1894,10 +1865,7 @@ long RS2_EnemyShinjiroLight_libs::Enemy_ProcessProtectOnTakeDamage(long) {
             PP_MV(long, 0x8d8) = 0;
             Enemy_SetReflexAttack(1);
             Enemy_Sfx_Deflect();
-            {
-                void* nat = SCR_go_GetNativeObject((SCR*)PP_MV(void*, 0x59c));
-                (*(void (**)(void*, long))(*(char**)((char*)nat + 4) + 0x40))(nat, 0x10);
-            }
+            ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)PP_MV(long, 0x59c)))->Actor_DamageContextOut_SetResult(0x10);
             return 1;
         }
     }

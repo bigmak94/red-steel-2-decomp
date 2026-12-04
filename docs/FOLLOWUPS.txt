@@ -72,3 +72,11 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic (constant) fixes following the binary (round 5 batch 0): P0010 Weapon_ShootRecoilImpact / ShootDeepImpact
   ray start f8 * 0.05f (was 0.1f), ShootRecoilImpact trail end f8 * 1000.0f (was 0.00001f); Geea_DBG_StaticMine
   Track constant 6.9767437f (0x40df417c).
+- Logic changes following the binary (ChooseAttack sweep, review): P0284 ChooseAttack four distance checks
+  > 12.0f (were > 3.0f); P0151 ChooseAttack th[] distance bands swapped back (th[4]), ProcessComboChange angle
+  0.78539818f; P0318 ChooseAttack 0x570 == 1 block and 0x980 = 0 store one level up, ProcessTick calls
+  Enemy_JKC_ManageBuff unconditionally, IsValidForBuff cases 0..47 return 0 / default 1 (was inverted);
+  P0234 ProcessProtectOnTakeDamage final t test is a switch; P0284 ProcessProtectOnTakeDamage native vcall typed
+  as Actor_DamageContextOut_SetResult(0x10).
+- Open: P0232 ProcessProtectOnTakeDamage vcall slot 0xc0: RS2_Pawn_libs / RS2_Enemy_libs declared layouts in that
+  file both land on 0xbc (class layout off by one slot).
