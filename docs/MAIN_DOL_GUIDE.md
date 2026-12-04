@@ -204,3 +204,12 @@ statement is missed.
   `lbl_8054DBF0 + pad*0x1580` (+0x08 device handle for the Wii-remote layer, +0x19C state, +0x270 basis vectors).
 - CAM views: records of stride 0xA4 at universe+0x77B4, flags at +0x9C.
 Raw per-packet notes (structures, VR remarks): `build/tmp/lead/dol_notes_w1.md`.
+
+## Real names (since 2026-12-05)
+
+About 7,000 main.dol functions were renamed in config/RD2E41/symbols.txt: SDK names from SDK decomps and
+LyN engine names from Raving Rabbids: Travel in Time (`docs/LYN_SYMBOLS_FROM_R4.md`). A named function must
+be written with its exact C++ declaration so the compiler emits the same mangled symbol:
+`python tools/demangle.py <mangled>` prints it. Functions referenced from our source as `fn_...` were not
+renamed yet (472): rename them together with their declarations when their file is rewritten (a lead task:
+config/ must be edited by one owner while no agent runs). `packets_dol.py --show` prints R4 hints per function.

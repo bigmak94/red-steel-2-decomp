@@ -164,6 +164,10 @@ def main():
                     for n in fl["functions"]:
                         f = next(x for x in p["functions"] if x["name"] == n)
                         print("     %s %-40s %5d %s" % (f["addr"], n, f["size"], f["difficulty"]))
+                        if f.get("r4_sig") or f.get("r4_name"):
+                            # name/signature of the same function in Raving Rabbids: Travel in Time (LyN);
+                            # "inferred" hints are position-only guesses: verify against the asm.
+                            print("          R4 (%s): %s" % (f.get("r4_conf", "?"), f.get("r4_sig") or f.get("r4_name")))
                 return 0
         print("no packet", args.show)
         return 1
