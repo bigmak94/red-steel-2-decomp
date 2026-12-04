@@ -515,10 +515,11 @@ long RS2_DoorDevice_libs::DoorDevice_GetStateAfterIngredientReset() {
 inline vector DDBankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
 inline vector DDSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 inline vector DDPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
-#define DD_TRIGGER_LOOP(S)     for (long cnt = 0, toff = 0, soff = 0; cnt < 3; cnt++, toff += 0xe0, soff += 4) {         if (*(long*)((char*)m_initVars + 0x31c + soff) == (S)) {             if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x7c + toff))) {                 SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x7c + toff));             }         }     }
-#define DD_MSG_LOOP(S)     for (long cnt = 0, moff = 0, soff = 0; cnt < 2; cnt++, moff += 0xc, soff += 4) {         if (*(long*)((char*)m_initVars + 0x31c + soff) == (S)) {             if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x328 + moff))) {                 ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x328 + moff));             }         }     }
-// NONMATCHING: 94.9% stack frame (0x1a0 vs 0x160) and trigger/message loop register allocation differ
+inline vector DDHorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+#define DD_TRIGGER_LOOP(S)     for (cnt = 0; cnt < 3; cnt++) {         if (*(long*)((char*)m_initVars + cnt * 4 + 0x31c) == (S)) {             if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + cnt * 0xe0 + 0x7c))) {                 SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + cnt * 0xe0 + 0x7c));             }         }     }
+#define DD_MSG_LOOP(S)     for (cnt = 0; cnt < 2; cnt++) {         if (*(long*)((char*)m_initVars + cnt * 4 + 0x31c) == (S)) {             if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + cnt * 0xc + 0x328))) {                 ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + cnt * 0xc + 0x328));             }         }     }
 void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
+    long cnt;
     SCR2CPP_Context ctx(m_scr);
     if (DDVL(0x54) == 0) {
         DDIL(0x350) = st;
@@ -584,27 +585,17 @@ void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
         break;
     case 2:
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNotNearDoorDevice(ObjMe());
-        {
-            vector v0 = vector(0.0f, 0.0f, 0.0f);
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), DDPosOf((OBJ*)DDVP(0x28)), DDSightOf((OBJ*)DDVP(0x28)), DDBankOf((OBJ*)DDVP(0x28)), v0, 0, 1.0f, 1.0f, 0);
-        }
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), DDPosOf((OBJ*)DDVP(0x28)), DDSightOf((OBJ*)DDVP(0x28)), DDBankOf((OBJ*)DDVP(0x28)), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
         *(float*)((char*)m_vars + 0x2c) = 4.0f;
         break;
     case 3:
         DoorDevice_SetCurrentFeedback(2);
         {
-            vector p124;
-            OBJ_PosGet_C((OBJ*)DDVP(0x28), &p124);
-            vector s118;
-            OBJ_SightGet_C((OBJ*)DDVP(0x28), &s118);
-            vector v58 = vector(0.0f, 0.0f, 0.0f);
-            vector h64;
-            OBJ_HorizonGet_C((OBJ*)DDVP(0x28), &h64);
-            vector d70 = -h64;
-            vector d7c = d70;
-            vector c88 = s118;
-            vector c94 = p124;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60015, object(), -1, object(), c94, c88, d7c, v58, 0, 1.0f, 1.0f, 0);
+            vector p;
+            OBJ_PosGet_C((OBJ*)DDVP(0x28), &p);
+            vector s;
+            OBJ_SightGet_C((OBJ*)DDVP(0x28), &s);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60015, object(), -1, object(), p, s, -DDHorOf((OBJ*)DDVP(0x28)), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
         }
         break;
     case 4:
@@ -629,7 +620,6 @@ void RS2_DoorDevice_libs::DoorDevice_GotoState(long st, long force) {
 }
 
 // GotoStateWithoutTriggers__19RS2_DoorDevice_libsFll
-// NONMATCHING: 93.3% stack frame (0x170 vs 0x130) and trigger/message loop register allocation differ
 void RS2_DoorDevice_libs::DoorDevice_GotoStateWithoutTriggers(long st, long force) {
     SCR2CPP_Context ctx(m_scr);
     if (DDVL(0x54) == 0) {
@@ -688,27 +678,17 @@ void RS2_DoorDevice_libs::DoorDevice_GotoStateWithoutTriggers(long st, long forc
         break;
     case 2:
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNotNearDoorDevice(ObjMe());
-        {
-            vector v0 = vector(0.0f, 0.0f, 0.0f);
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), DDPosOf((OBJ*)DDVP(0x28)), DDSightOf((OBJ*)DDVP(0x28)), DDBankOf((OBJ*)DDVP(0x28)), v0, 0, 1.0f, 1.0f, 0);
-        }
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60002, object(), -1, object(), DDPosOf((OBJ*)DDVP(0x28)), DDSightOf((OBJ*)DDVP(0x28)), DDBankOf((OBJ*)DDVP(0x28)), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
         *(float*)((char*)m_vars + 0x2c) = 4.0f;
         break;
     case 3:
         DoorDevice_SetCurrentFeedback(2);
         {
-            vector p124;
-            OBJ_PosGet_C((OBJ*)DDVP(0x28), &p124);
-            vector s118;
-            OBJ_SightGet_C((OBJ*)DDVP(0x28), &s118);
-            vector v58 = vector(0.0f, 0.0f, 0.0f);
-            vector h64;
-            OBJ_HorizonGet_C((OBJ*)DDVP(0x28), &h64);
-            vector d70 = -h64;
-            vector d7c = d70;
-            vector c88 = s118;
-            vector c94 = p124;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60015, object(), -1, object(), c94, c88, d7c, v58, 0, 1.0f, 1.0f, 0);
+            vector p;
+            OBJ_PosGet_C((OBJ*)DDVP(0x28), &p);
+            vector s;
+            OBJ_SightGet_C((OBJ*)DDVP(0x28), &s);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x60015, object(), -1, object(), p, s, -DDHorOf((OBJ*)DDVP(0x28)), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
         }
         break;
     case 4:
@@ -782,15 +762,15 @@ void RS2_DoorDevice_libs::DoorDevice_MoveTo(object o) {
     OBJ_MatrixSetM44_C((OBJ*)DDIP(0x36c), &m418);
 }
 
+inline object DD_MovingGao(DD_NativeCrossDoor* d, long side) { return d->CrossDoor_GetDoorDeviceMovingGao(side); }
 // AttachToDoorMover__19RS2_DoorDevice_libsFv
-// NONMATCHING: 80% the flag (vars+0x30 == 0) is computed after the MDF lookup; original keeps it in a saved register
 void RS2_DoorDevice_libs::DoorDevice_AttachToDoorMover() {
     SCR2CPP_Context ctx(m_scr);
     if (DDIL(0x374) != 0) {
         return;
     }
     {
-        object mv = ((DD_NativeCrossDoor*)NATIVE_MDF(DDVP(0x4), 0, 0))->CrossDoor_GetDoorDeviceMovingGao(DDVL(0x30) == 0);
+        object mv = DD_MovingGao((DD_NativeCrossDoor*)NATIVE_MDF(DDVP(0x4), 0, 0), DDVL(0x30) == 0);
         OBJ_HieSetFather_C((OBJ*)SCR_ObjMe_C(), (OBJ*)mv.m_handle);
         OBJ_HieSetFather_C((OBJ*)DDIP(0x358), (OBJ*)mv.m_handle);
         OBJ_HieSetFather_C((OBJ*)DDIP(0x35c), (OBJ*)mv.m_handle);
@@ -832,13 +812,12 @@ long RS2_DoorDevice_libs::DoorDevice_IsPlayerLookingAtMe() {
 }
 
 // CheckPlayerPresence__19RS2_DoorDevice_libsFv
-// NONMATCHING: 99.9% register choice (lwz r0 vs r3) for the first DDVL(0x3c) load
 void RS2_DoorDevice_libs::DoorDevice_CheckPlayerPresence() {
     SCR2CPP_Context ctx(m_scr);
     DDVL(0x4c) = DDVL(0x50);
     OBJ* mdfA = (OBJ*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B6C, 0, 0);
     if (DDVL(0x3c) != 0) {
-        if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdfA))->PawnPlr_IsCombatModeActive()) {
+        if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x3c)))->PawnPlr_IsCombatModeActive()) {
             goto CPP_RET;
         }
     }
@@ -860,8 +839,8 @@ CPP_RET:
         DDVL(0x50) = 1;
         if (DDVL(0x4c) == 0) {
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)DDVP(0x44)))->PC_NotifyNearDoorDevice(ObjMe());
-            return;
         }
+        return;
     } else {
         DDVL(0x50) = 0;
         if (DDVL(0x4c) != 0) {
@@ -1034,15 +1013,11 @@ void RS2_DoorDevice_libs::MSGLIB_RegisterMe() {
 }
 
 // MSGLIB_FlagMessageNotFound__19RS2_DoorDevice_libsF16SCR_tt_StringID_
-// NONMATCHING: 99.1% loop register allocation (off/i/one) differs
 void RS2_DoorDevice_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    long one = 1;
-    for (; i < 8; i++, off += 0xc) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x380 + off))) {
-            DDIL(0x3dc) &= (unsigned long)~(one << (i + 8));
+    for (long i = 0; i < 8; i++) {
+        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0x380))) {
+            DDIL(0x3dc) &= ~(1 << (i + 8));
         }
     }
 }

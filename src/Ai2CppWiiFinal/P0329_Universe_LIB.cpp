@@ -53,7 +53,6 @@ void Univers_CleanMapBackup(SCR* scr, object o);
 void Univers_CleanSaveBackup(SCR* scr, object o);
 // NONMATCHING: 98.2% loop-counter/store register order differs
 void Univers_CleanChkpBackup(SCR* scr, object o);
-// NONMATCHING: 99.7% last store displacement folded differently
 void Univers_CleanAllProfileDatas(SCR* scr, object o);
 void Univers_CleanAllOptionsDatas(SCR* scr, object o);
 #define UNIV_IX(idx, off) (*(long*)((char*)SCR_go_GetUniverseInit() + (idx) + (off)))
@@ -70,80 +69,71 @@ inline vector PosOfObjC(object b) { vector r; OBJ_PosGet_C((OBJ*)b.m_handle, (MT
 inline vector BankOfObjC(object b) { vector r; OBJ_BankingGet_C((OBJ*)b.m_handle, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOfObjC(object b) { vector r; OBJ_SightGet_C((OBJ*)b.m_handle, (MTH_tt_Vector3*)&r); return r; }
 
-// NONMATCHING: 98.2%
 void Univers_CleanChkpBackup(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Chkp Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
-    long k = 0, p = 0, q = 0;
-    while (k < UNIV_L(0x136C4)) {
-        UNIV_IX(p, 0x136C8) = 0;
-        UNIV_IX(q, 0x13708) = 0;
-        UNIV_IX(q, 0x1370C) = 0;
-        k++; q += 8; p += 4;
+    long k = 0;
+    for (; k < UNIV_L(0x136C4); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x4DB2] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x13708) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x1370C) = 0;
     }
     UNIV_L(0x136C4) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x13788)) {
-        UNIV_IX(q, 0x1378C) = 0;
-        UNIV_IX(p, 0x137AC) = 0;
-        UNIV_IX(p, 0x137B0) = 0;
-        UNIV_IX(p, 0x137B4) = 0;
-        UNIV_IX(p, 0x137B8) = 0;
-        UNIV_IX(p, 0x137BC) = 0;
-        UNIV_IX(p, 0x137C0) = 0;
-        k++; p += 0x18; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x13788); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x4DE3] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x137AC) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x137B0) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x137B4) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x137B8) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x137BC) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x137C0) = 0;
     }
     UNIV_L(0x13788) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0xEA7C)) {
-        UNIV_IX(q, 0xEA80) = 0;
-        UNIV_IX(p, 0xEB80) = 0;
-        UNIV_IX(p, 0xEB84) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0xEA7C); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x3AA0] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0xEB80) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0xEB84) = 0;
     }
     UNIV_L(0xEA7C) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0xED80)) {
-        UNIV_IX(q, 0xED84) = 0;
-        UNIV_IX(p, 0xEE04) = 0;
-        UNIV_IX(p, 0xEE08) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0xED80); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x3B61] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0xEE04) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0xEE08) = 0;
     }
     UNIV_L(0xED80) = 0;
-    k = 0; p = 0;
-    while (k < UNIV_L(0xEF04)) {
-        UNIV_IX(p, 0xEF0C) = 0;
-        UNIV_IX(p, 0xF70C) = 0;
-        UNIV_IX(p, 0xFF0C) = 0;
-        k++; p += 4;
+    k = 0;
+    for (; k < UNIV_L(0xEF04); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x3BC3] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x3DC3] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x3FC3] = 0;
     }
     UNIV_L(0xEF04) = 0;
     UNIV_L(0xEF08) = 0;
-    k = 0; p = 0;
-    while (k < UNIV_L(0x1070C)) {
-        UNIV_IX(p, 0x10714) = 0;
-        UNIV_IX(p, 0x112F4) = 0;
-        UNIV_IX(p, 0x11ED4) = 0;
-        k++; p += 4;
+    k = 0;
+    for (; k < UNIV_L(0x1070C); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x41C5] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x44BD] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x47B5] = 0;
     }
     UNIV_L(0x1070C) = 0;
     UNIV_L(0x10710) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x130B4)) {
-        UNIV_IX(p, 0x12AB4) = 0;
-        UNIV_IX(p, 0x12AB8) = 0;
-        UNIV_IX(q, 0x12EB4) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x130B4); k++) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x12AB4) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x12AB8) = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x4BAD] = 0;
     }
     UNIV_L(0x130B4) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x136B8)) {
-        UNIV_IX(p, 0x130B8) = 0;
-        UNIV_IX(p, 0x130BC) = 0;
-        UNIV_IX(q, 0x134B8) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x136B8); k++) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x130B8) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x130BC) = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x4D2E] = 0;
     }
     UNIV_L(0x136B8) = 0;
     UNIV_L(0x136BC) = 0;
@@ -153,80 +143,71 @@ void Univers_CleanChkpBackup(SCR* scr, object o) {
     UNIV_L(0x13870) = 0;
 }
 
-// NONMATCHING: 98.1%
 void Univers_CleanMapBackup(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Map Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
-    long k = 0, p = 0, q = 0;
-    while (k < UNIV_L(0x9AC4)) {
-        UNIV_IX(p, 0x9AC8) = 0;
-        UNIV_IX(q, 0x9B08) = 0;
-        UNIV_IX(q, 0x9B0C) = 0;
-        k++; q += 8; p += 4;
+    long k = 0;
+    for (; k < UNIV_L(0x9AC4); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x26B2] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x9B08) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x9B0C) = 0;
     }
     UNIV_L(0x9AC4) = 0;
-    k = 0; q = 0; p = 0;
-    while (k < UNIV_L(0x9B88)) {
-        UNIV_IX(q, 0x9B8C) = 0;
-        UNIV_IX(p, 0x9BAC) = 0;
-        UNIV_IX(p, 0x9BB0) = 0;
-        UNIV_IX(p, 0x9BB4) = 0;
-        UNIV_IX(p, 0x9BB8) = 0;
-        UNIV_IX(p, 0x9BBC) = 0;
-        UNIV_IX(p, 0x9BC0) = 0;
-        k++; p += 0x18; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x9B88); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x26E3] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x9BAC) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x9BB0) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x9BB4) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x9BB8) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x9BBC) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x9BC0) = 0;
     }
     UNIV_L(0x9B88) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x4E7C)) {
-        UNIV_IX(q, 0x4E80) = 0;
-        UNIV_IX(p, 0x4F80) = 0;
-        UNIV_IX(p, 0x4F84) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x4E7C); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x13A0] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x4F80) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x4F84) = 0;
     }
     UNIV_L(0x4E7C) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x5180)) {
-        UNIV_IX(q, 0x5184) = 0;
-        UNIV_IX(p, 0x5204) = 0;
-        UNIV_IX(p, 0x5208) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x5180); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x1461] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x5204) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x5208) = 0;
     }
     UNIV_L(0x5180) = 0;
-    k = 0; p = 0;
-    while (k < UNIV_L(0x5304)) {
-        UNIV_IX(p, 0x530C) = 0;
-        UNIV_IX(p, 0x5B0C) = 0;
-        UNIV_IX(p, 0x630C) = 0;
-        k++; p += 4;
+    k = 0;
+    for (; k < UNIV_L(0x5304); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x14C3] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x16C3] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x18C3] = 0;
     }
     UNIV_L(0x5304) = 0;
     UNIV_L(0x5308) = 0;
-    k = 0; p = 0;
-    while (k < UNIV_L(0x6B0C)) {
-        UNIV_IX(p, 0x6B14) = 0;
-        UNIV_IX(p, 0x76F4) = 0;
-        UNIV_IX(p, 0x82D4) = 0;
-        k++; p += 4;
+    k = 0;
+    for (; k < UNIV_L(0x6B0C); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x1AC5] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x1DBD] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x20B5] = 0;
     }
     UNIV_L(0x6B0C) = 0;
     UNIV_L(0x6B10) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x94B4)) {
-        UNIV_IX(p, 0x8EB4) = 0;
-        UNIV_IX(p, 0x8EB8) = 0;
-        UNIV_IX(q, 0x92B4) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x94B4); k++) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x8EB4) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x8EB8) = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x24AD] = 0;
     }
     UNIV_L(0x94B4) = 0;
-    k = 0; p = 0; q = 0;
-    while (k < UNIV_L(0x9AB8)) {
-        UNIV_IX(p, 0x94B8) = 0;
-        UNIV_IX(p, 0x94BC) = 0;
-        UNIV_IX(q, 0x98B8) = 0;
-        k++; p += 8; q += 4;
+    k = 0;
+    for (; k < UNIV_L(0x9AB8); k++) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x94B8) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x94BC) = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x262E] = 0;
     }
     UNIV_L(0x9AB8) = 0;
     UNIV_L(0x9ABC) = 0;
@@ -236,80 +217,71 @@ void Univers_CleanMapBackup(SCR* scr, object o) {
     UNIV_L(0x9C70) = 0;
 }
 
-// NONMATCHING: 95.5%
 void Univers_CleanSaveBackup(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Save Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
     long k = 0, a = 0, b = 0;
-    while (k < UNIV_L(0x4CC8)) {
-        UNIV_IX(a, 0x4CCC) = 0;
-        UNIV_IX(b, 0x4D0C) = 0;
-        UNIV_IX(b, 0x4D10) = 0;
-        k++; b += 8; a += 4;
+    for (; k < UNIV_L(0x4CC8); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x1333] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x4D0C) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x4D10) = 0;
     }
     UNIV_L(0x4CC8) = 0;
     k = 0; b = 0; a = 0;
-    while (k < UNIV_L(0x4D8C)) {
-        UNIV_IX(a, 0x4D90) = 0;
-        UNIV_IX(b, 0x4DB0) = 0;
-        UNIV_IX(b, 0x4DB4) = 0;
-        UNIV_IX(b, 0x4DB8) = 0;
-        UNIV_IX(b, 0x4DBC) = 0;
-        UNIV_IX(b, 0x4DC0) = 0;
-        UNIV_IX(b, 0x4DC4) = 0;
-        k++; b += 0x18; a += 4;
+    for (; k < UNIV_L(0x4D8C); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x1364] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x4DB0) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x4DB4) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x4DB8) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x4DBC) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x4DC0) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 0x18 + 0x4DC4) = 0;
     }
     UNIV_L(0x4D8C) = 0;
     k = 0; a = 0; b = 0;
-    while (k < UNIV_L(0x80)) {
-        UNIV_IX(a, 0x84) = 0;
-        UNIV_IX(b, 0x184) = 0;
-        UNIV_IX(b, 0x188) = 0;
-        k++; b += 8; a += 4;
+    for (; k < UNIV_L(0x80); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x21] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x184) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x188) = 0;
     }
     UNIV_L(0x80) = 0;
     k = 0; a = 0; b = 0;
-    while (k < UNIV_L(0x384)) {
-        UNIV_IX(a, 0x388) = 0;
-        UNIV_IX(b, 0x408) = 0;
-        UNIV_IX(b, 0x40C) = 0;
-        k++; b += 8; a += 4;
+    for (; k < UNIV_L(0x384); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0xE2] = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x408) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x40C) = 0;
     }
     UNIV_L(0x384) = 0;
     k = 0; b = 0;
-    while (k < UNIV_L(0x508)) {
-        UNIV_IX(b, 0x510) = 0;
-        UNIV_IX(b, 0xD10) = 0;
-        UNIV_IX(b, 0x1510) = 0;
-        k++; b += 4;
+    for (; k < UNIV_L(0x508); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x144] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x344] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x544] = 0;
     }
     UNIV_L(0x508) = 0;
     UNIV_L(0x50C) = 0;
     k = 0; b = 0;
-    while (k < UNIV_L(0x1D10)) {
-        UNIV_IX(b, 0x1D18) = 0;
-        UNIV_IX(b, 0x28F8) = 0;
-        UNIV_IX(b, 0x34D8) = 0;
-        k++; b += 4;
+    for (; k < UNIV_L(0x1D10); k++) {
+        ((long*)SCR_go_GetUniverseInit())[k + 0x746] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0xA3E] = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0xD36] = 0;
     }
     UNIV_L(0x1D10) = 0;
     UNIV_L(0x1D14) = 0;
     k = 0; a = 0; b = 0;
-    while (k < UNIV_L(0x46B8)) {
-        UNIV_IX(b, 0x40B8) = 0;
-        UNIV_IX(b, 0x40BC) = 0;
-        UNIV_IX(a, 0x44B8) = 0;
-        k++; b += 8; a += 4;
+    for (; k < UNIV_L(0x46B8); k++) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x40B8) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x40BC) = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x112E] = 0;
     }
     UNIV_L(0x46B8) = 0;
     k = 0; a = 0; b = 0;
-    while (k < UNIV_L(0x4CBC)) {
-        UNIV_IX(a, 0x46BC) = 0;
-        UNIV_IX(a, 0x46C0) = 0;
-        UNIV_IX(b, 0x4ABC) = 0;
-        k++; a += 8; b += 4;
+    for (; k < UNIV_L(0x4CBC); k++) {
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x46BC) = 0;
+        *(long*)((char*)SCR_go_GetUniverseInit() + k * 8 + 0x46C0) = 0;
+        ((long*)SCR_go_GetUniverseInit())[k + 0x12AF] = 0;
     }
     UNIV_L(0x4CBC) = 0;
     UNIV_L(0x4CC0) = 0;
@@ -319,18 +291,17 @@ void Univers_CleanSaveBackup(SCR* scr, object o) {
     UNIV_L(0x4E74) = 0;
 }
 
-// NONMATCHING: 99.7%
 void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     DBG_TraceColorSet_C(0xAA8888);
     DBG_TraceString_C(scr, 5, "[Checkpoint] Cleaning Raw Structure...");
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(scr, 5);
-    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { ((long*)SCR_go_GetUniverseInit())[k + 0x2231] = 0; }
+    for (long off = 0, k = 0; k < UNIV_L(0xE8C0); k++, off += 4) { ((long*)SCR_go_GetUniverseInit())[k + 0x3a31] = 0; }
     UNIV_L(0xE8C0) = 0;
-    for (long k = 0, off = 0; k < UNIV_L(0xE984); k++, off += 4) { ((long*)SCR_go_GetUniverseInit())[k + 0x2662] = 0; }
+    for (long k = 0, off = 0; k < UNIV_L(0xE984); k++, off += 4) { ((long*)SCR_go_GetUniverseInit())[k + 0x3a62] = 0; }
     UNIV_L(0xE984) = 0;
     UNIV_L(0x10) = 0;
-    for (long k = 0, off = 0; k < 7; k++, off += 4) UNIV_L(0x14 + off) = 0;
+    for (long k = 0; k < 7; k++) *(long*)((char*)SCR_go_GetUniverseInit() + k * 4 + 0x14) = 0;
     UNIV_L(0xEA68) = 0;
     UNIV_L(0x14124) = 0;
     UNIV_L(0x13CC0) = 1;
@@ -359,8 +330,7 @@ void Univers_CleanAllOptionsDatas(SCR* scr, object o) {
     UNIV_L(0x78) = 0;
 }
 
-// NONMATCHING: 95.8% object argument temporaries differ
-void Univers_FullReinitCheckPointInfos(SCR* scr, object o) {
+void Univers_FullReinitCheckPointInfos(SCR* scr, const object o) {
     UNIV_L(0x4) = 0;
     UNIV_L(0x8) = 0;
     UNIV_L(0xC) = 0;
@@ -380,7 +350,6 @@ long Universe_IsActive(SCR* scr, object o) {
     return r;
 }
 
-// NONMATCHING: 99.5% final flag-chain tail branch layout differs
 long Universe_ReloadNeeded(SCR* scr, object o, unsigned long id) {
     long r31 = 1;
     long r30 = 0;
@@ -398,11 +367,12 @@ long Universe_ReloadNeeded(SCR* scr, object o, unsigned long id) {
         } else if (id == 0x4D311833 || id == 0x3330D5A7) {
             r31 = 0;
         } else {
-            if (id == (unsigned long)UNIV_L(0x13C5C)) r30 = 1;
-            if (UNIV_L(0x13C80)) { r31 = 0; }
-            else if (UNIV_L(0x138F8)) { r31 = 0; }
-            else if (UNIV_L(0x13C84)) { r31 = 0; }
-            else if (UNIV_L(0x13D20)) { r31 = 0; }
+            if (id == (unsigned long)UNIV_L(0x13C5C)) {
+                r30 = 1;
+                if (UNIV_L(0x13C80)) { r31 = 0; }
+                else if (UNIV_L(0x138F8)) { r31 = 0; }
+                else if (UNIV_L(0x13C84)) { r31 = 0; }
+            } else if (UNIV_L(0x13D20)) { r31 = 0; }
         }
     }
     if (r31) {
@@ -429,11 +399,10 @@ void Universe_AlloWiiIcons(SCR* scr, object o, long b) {
     ViD_SetWiiIconsProhibited_C(UNIV_L(0x13CE4));
 }
 
-// NONMATCHING: 98.5% slot range check compiled as bl/ble+b in target
+// NONMATCHING: 98.7% slot <= 1 check compiled as ble+b in target (ViD_SetWiiIconsProhibited moved inside the guards: logic fix)
 void Universe_StopVideo(SCR* scr, object o) {
-    long slot = UNIV_L(0x13CD8);
-    if (slot >= 0) {
-    if (UNIV_L(0x13CD8) <= 1) {
+    if (UNIV_L(0x13CD8) >= 0) {
+    if (UNIV_L(0x13CD8) > 1) return;
         long off = UNIV_L(0x13CD8) * 4;
         if (*(long*)((char*)SCR_go_GetUniverseInit() + off + 0x13CC8)) {
             if (BVO_IsRunning_C((BVO*)UNIV_L(0x13CC8))) {
@@ -452,14 +421,13 @@ void Universe_StopVideo(SCR* scr, object o) {
                 MDF_ControlApplySet_C((MDF*)m, 0);
                 UNIV_L(0x13EB4) = 0;
             }
+        ViD_SetWiiIconsProhibited_C(UNIV_L(0x13CE4));
         }
     }
-    }
-    ViD_SetWiiIconsProhibited_C(UNIV_L(0x13CE4));
 }
 
-// NONMATCHING: 97.3% object copy scheduled before the scr move differs
-void Universe_ChapterLaunch(SCR* scr, object o, long chapter) {
+
+void Universe_ChapterLaunch(SCR* scr, const object o, long chapter) {
     object c1 = o;
     Universe_BackupCheckPointInfos(scr, c1, 0);
     long r26;
@@ -582,25 +550,21 @@ long TrigTest_PivotInBV(SCR* scr, const object a, const object b, const object c
     return r;
 }
 
-// NONMATCHING: 88.8% object temporaries stack layout differs
-long TTest_PivotInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {
+long TTest_PivotInBV(SCR* scr, const object o, ViD_tt_Stock_& stk) {
     if (STK(0x2c) == 0) {
         STK(0x2c) = SCR_ObjMe_C();
     }
-    object oa = ObjFromHandle(STK(0x28));
-    object oc = ObjFromHandle(STK(0x2c));
-    return TrigTest_PivotInBV(scr, o, oa, oc, STK(0));
+    return TrigTest_PivotInBV(scr, o, *(object*)((char*)&stk + 0x28), *(object*)((char*)&stk + 0x2c), STK(0));
 }
 
-// NONMATCHING: 92.8% object argument copy scheduling differs
-long TTest_ActorPlayedPivotInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {
+long TTest_ActorPlayedPivotInBV(SCR* scr, const object o, ViD_tt_Stock_& stk) {
     if (STK(0x2c) == 0) {
         STK(0x2c) = SCR_ObjMe_C();
     }
     if ((unsigned long)STK(0x28) != (unsigned long)SCR_MainActorGet_C(0)) {
-        return STK(0) == 0 ? 0 : 1;
+        return STK(0) != 0;
     }
-    return TrigTest_PivotInBV(scr, o, ObjFromHandle(STK(0x28)), ObjFromHandle(STK(0x2c)), STK(0));
+    return TrigTest_PivotInBV(scr, o, *(object*)((char*)&stk + 0x28), *(object*)((char*)&stk + 0x2c), STK(0));
 }
 
 long TrigTest_BVBVOverlap(SCR* scr, object a, object b, object c, long f) {
@@ -626,38 +590,37 @@ long TrigTest_HorzDist(SCR* scr, object a, object b, object c, float d, long f) 
     return r;
 }
 
-// NONMATCHING: 50.0% logic only partly reconstructed
+// NONMATCHING: 72.9% logic now follows the target (range test, single SqrNorm, r = 1 for zero length); the original
+// inlines the vector copy, v * dot and v / len (stores into temps), ours calls __ml__/__dv__/__as__
 long TrigTest_PivotInCamembert(SCR* scr, object a, object b, object c, float f1, float f2, float f3, float f4, long f) {
+    long r;
     vector d = PosOfObjC(b);
     d -= PosOfObjC(c);
     vector bk = BankOfObjC(c);
     float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&bk);
-    long r;
-    if (dot < f2) {
+    if (dot < f2 || dot > f3) {
+        r = 0;
+    } else {
         vector bk2 = BankOfObjC(c);
         d -= bk2 * dot;
-    } else if (dot > f3) {
-        r = 0;
-        if (f) r = !r;
-        return r;
-    }
-    if (MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d) > f1 * f1) {
-        r = 0;
-    } else if (MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d) <= 0.0f) {
-        r = 1;
-    } else {
-        float len = MTH_FloatSqrt_C(MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d));
-        d = d / len;
-        vector sg = SightOfObjC(c);
-        float cs = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&sg);
-        r = (dot >= MTH_FloatCos_C(0.5f * f4 * 0.0174532925f)) ? 1 : 0;
-        r = (cs >= MTH_FloatCos_C(0.5f * f4 * 0.0174532925f)) ? 1 : 0;
+        float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d);
+        if (sq > f1 * f1) {
+            r = 0;
+        } else if (sq > 0.0f) {
+            float len = MTH_FloatSqrt_C(sq);
+            d = d / len;
+            vector sg = SightOfObjC(c);
+            float cs = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&sg);
+            if (cs >= MTH_FloatCos_C(0.5f * f4 * 0.0174532925f)) r = 1;
+            else r = 0;
+        } else {
+            r = 1;
+        }
     }
     if (f) r = !r;
     return r;
 }
 
-// NONMATCHING: 90.1% 0/1 result materialised via cntlzw/branch layout differs
 long TTest_OBJ_CustomBits(SCR* scr, object o, ViD_tt_Stock_& stk) {
     long obj = STK(0x28);
     if (obj == 0) {
@@ -665,12 +628,14 @@ long TTest_OBJ_CustomBits(SCR* scr, object o, ViD_tt_Stock_& stk) {
     }
     long mask = STK(0);
     long bits = OBJ_CustomBitsGet_C((OBJ*)obj);
+    long z;
     if ((bits & mask) != 0) {
-        long z = 1;
         if (STK(0x10) != 0) z = 0;
-        return z;
+        else z = 1;
+    } else {
+        z = STK(0x10) != 0;
     }
-    return STK(0x10) != 0;
+    return z;
 }
 
 long TTest_KindOfObjInBV(SCR* scr, object o, ViD_tt_Stock_& stk) {

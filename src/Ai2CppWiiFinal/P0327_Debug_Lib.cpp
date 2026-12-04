@@ -195,18 +195,14 @@ void Debug_PrintDisplaySet(SCR* scr, object o, long v) {
     *(long*)_Debug_Lib_vars = v;
 }
 
-// NONMATCHING: 98.5% register allocation of the loop offset vs the global base
 void Debug_Print_Update(SCR* scr, object o) {
     if (*(long*)_Debug_Lib_vars != 0) {
-        long off;
-        long i = 0;
-        off = 0;
-        for (; i < *(long*)((char*)_Debug_Lib_vars + 0x4c); i++, off += 4) {
+        for (long i = 0; i < *(long*)((char*)_Debug_Lib_vars + 0x4c); i++) {
             MTH_tt_Vector3 v;
             v.x = 0.05f;
             v.y = 0.05f * (float)i + 0.05f;
             v.z = 0.0f;
-            STR_Display_W_C(SCR_string2wstring_C(*(char**)((char*)_Debug_Lib_vars + off + 4)), &v, 0.0f);
+            STR_Display_W_C(SCR_string2wstring_C(*(char**)((char*)_Debug_Lib_vars + i * 4 + 4)), &v, 0.0f);
         }
     }
 }
@@ -283,9 +279,9 @@ void Debug_Error(SCR* scr, object o, char* s) {
     DBG_TraceEOL_C(scr, 0);
 }
 
-// NONMATCHING: 80% original passes the previous call result (r3) as the VIS arg across vector ctors
+// The original script never assigns its VIS variable: every call gets whatever is left in r3 (uninitialised local).
 void Debug_RenderGrid(SCR* scr, object o) {
-    VIS* v = (VIS*)scr;
+    VIS* v;
     VIS_GeoEditStart_C(v);
     VIS_GeoCleanAll_C(v);
     { vector t(-1.0f, -1.0f, 0.0f); VIS_GeoVertexAdd_C(v, &t); }

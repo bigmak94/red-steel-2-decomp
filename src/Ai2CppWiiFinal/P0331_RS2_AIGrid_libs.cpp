@@ -44,15 +44,15 @@ public:
     static long TRIGGER_AIGrid_FirstInit(void*, ViD_tt_Stock_&);
 };
 
+struct AIG_Cell { long n; long h; };
+struct AIG_View { char pad[0x134]; AIG_Cell c[100][100]; };
 // Grid_ResetCache__15RS2_AIGrid_libsFv
-// NONMATCHING: 98.8% register allocation of the loop counters differs
 void RS2_AIGrid_libs::Grid_ResetCache() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 100; i++) {
         for (long j = 0; j < 100; j++) {
-            long o = j * 8 + i * 0x320;
-            *(long*)((char*)m_initVars + 0x134 + o) = -1;
-            *(long*)((char*)m_initVars + 0x138 + o) = 0;
+            ((AIG_View*)m_initVars)->c[i][j].n = -1;
+            ((AIG_View*)m_initVars)->c[i][j].h = 0;
         }
     }
 }
@@ -99,8 +99,8 @@ void RS2_AIGrid_libs::AIGrid_UpdateBlend() {
     }
 }
 
+inline MTH_tt_Vector3* VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
 // AIGrid_Update__15RS2_AIGrid_libsFv
-// NONMATCHING: 99.7% vector constructor stack order and one add operand order differ
 void RS2_AIGrid_libs::AIGrid_Update() {
     SCR2CPP_Context ctx(m_scr);
     vector v38;
@@ -136,11 +136,9 @@ void RS2_AIGrid_libs::AIGrid_Update() {
                 n = 10;
             }
             if (i < 100 && j < 100) {
-                if (n != *(long*)((char*)m_initVars + i * 0x320 + j * 8 + 0x134)) {
-                    VIF_Del_C(*(VIF**)((char*)m_initVars + 8), *(long*)((char*)m_initVars + i * 0x320 + j * 8 + 0x134), *(long*)((char*)m_initVars + i * 0x320 + j * 8 + 0x138));
-                    vector v8(0.0f, 0.0f, 1.0f);
-                    vector v14(0.0f, 1.0f, 0.0f);
-                    *(long*)((char*)m_initVars + i * 0x320 + j * 8 + 0x138) = VIF_AddMatrix_C(*(VIF**)((char*)m_initVars + 8), n, &v38, &v14, &v8);
+                if (n != ((AIG_View*)m_initVars)->c[i][j].n) {
+                    VIF_Del_C(*(VIF**)((char*)m_initVars + 8), ((AIG_View*)m_initVars)->c[i][j].n, ((AIG_View*)m_initVars)->c[i][j].h);
+                    *(long*)((char*)m_initVars + i * 0x320 + j * 8 + 0x138) = VIF_AddMatrix_C(*(VIF**)((char*)m_initVars + 8), n, &v38, VP(vector(0.0f, 1.0f, 0.0f)), VP(vector(0.0f, 0.0f, 1.0f)));
                     *(long*)((char*)m_initVars + i * 0x320 + j * 8 + 0x134) = n;
                 }
             }

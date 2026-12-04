@@ -131,14 +131,14 @@ long Global_HasLoadingVideo(SCR* scr, object o, long v) {
     return 0;
 }
 
-// NONMATCHING: 99.6% tip id switch (zero-valued cases placed first; last compare-tree pivot differs)
 void Global_TipDisplayNow(SCR* scr, object o, long v) {
     if (*(long*)(UNIV() + 0x13cf0) == -1) {
         long t = 0;
         switch (v) {
         case 0x3031b2d4:
-        case 0x3f3068eb:
             t = 0;
+            break;
+        case 0x3f3068eb:
             break;
         case 0x2d30299f:
             t = 1;
@@ -156,17 +156,17 @@ void Global_TipDisplayNow(SCR* scr, object o, long v) {
         case 0x46302721:
             t = 5;
             break;
-        case 0x4130415d:
-        case 0x4a301681:
-            t = 6;
+        case 0x47301c49:
+        case 0x49302e1f:
+            t = 8;
             break;
         case 0x41303ff7:
         case 0x7f30056c:
             t = 7;
             break;
-        case 0x47301c49:
-        case 0x49302e1f:
-            t = 8;
+        case 0x4130415d:
+        case 0x4a301681:
+            t = 6;
             break;
         case 0x3d3049b4:
         case 0x3f3068e6:
@@ -183,92 +183,99 @@ void Global_TipDisplayNow(SCR* scr, object o, long v) {
     }
 }
 
-// NONMATCHING: 79% branch layout of the two tip-id trees (r31 dependent cases are semantically exact)
 long Global_TipDisplay(SCR* scr, object o, long a, long b, long c) {
-    long t = 0;
-    int found = 0;
+    long t;
     if (*(long*)(UNIV() + 0x13cf0) != -1) {
-        return 1;
+        goto END;
     }
     if (a == -1) {
         *(long*)(UNIV() + 0x13cd8) = 1;
         *(long*)(UNIV() + 0x13cd0) = 0;
         return 0;
     }
-    if (b == -1) {
+    if (b != -1) {
         switch (a) {
-        case 0x2a312157:
-        case 0x2a312159:
-        case 0x41303e7d:
-        case 0x42301b92:
-            t = 3; found = 1; break;
         case 0x2d30299f:
-            t = 1; found = 1; break;
         case 0x3031b2d4:
         case 0x3330d5a7:
-            t = 0; found = 1; break;
+        case 0x4130415d:
+            t = 0; break;
+        case 0x5a3026a1:
+            t = 6; break;
+        case 0x2a312157:
+        case 0x2a312159:
+        case 0x42301b92:
+            if (b == 0x5a3026a1) t = 9;
+            else if (b == 0x43302e29) t = 11;
+            else t = 7;
+            break;
+        case 0x43302e29:
+        case 0x46302721:
+            t = 4; break;
+        case 0x47301c49:
+            t = 11; break;
         case 0x3d3049b4:
+        case 0x49302e1f:
+        case 0x4a301681:
+            t = 10; break;
+        case 0x7f30056c:
+            t = 8; break;
+        case 0x41303ff7:
+            t = 12; break;
+        case 0x41303e7d:
+            t = 2; break;
         case 0x3f3068e6:
         case 0x3f3068ea:
         case 0x3f3068ec:
-            t = 12; found = 1; break;
-        case 0x41303ff7:
-        case 0x7f30056c:
-            t = 7; found = 1; break;
-        case 0x4130415d:
-        case 0x4a301681:
-            t = 6; found = 1; break;
-        case 0x43302e29:
-        case 0x46302721:
-            t = 5; found = 1; break;
-        case 0x47301c49:
-        case 0x49302e1f:
-            t = 8; found = 1; break;
-        case 0x5a3026a1:
-            t = 2; found = 1; break;
+            if (b == 0x41303e7d) t = 9;
+            else if (b == 0x46302721) t = 11;
+            else t = 7;
+            break;
+        case 0x2a312158:
+        case 0x3f3068eb:
+        default:
+            *(long*)(UNIV() + 0x13cd8) = 1;
+            *(long*)(UNIV() + 0x13cd0) = 0;
+            return 0;
         }
     } else {
         switch (a) {
+        case 0x3031b2d4:
+        case 0x3330d5a7:
+            t = 0; break;
+        case 0x2d30299f:
+            t = 1; break;
+        case 0x5a3026a1:
+            t = 2; break;
         case 0x2a312157:
         case 0x2a312159:
+        case 0x41303e7d:
         case 0x42301b92:
-            t = (b == 0x5a3026a1) ? 9 : ((b == 0x43302e29) ? 11 : 7);
-            found = 1;
-            break;
+            t = 3; break;
+        case 0x43302e29:
+        case 0x46302721:
+            t = 5; break;
+        case 0x47301c49:
+        case 0x49302e1f:
+            t = 8; break;
+        case 0x41303ff7:
+        case 0x7f30056c:
+            t = 7; break;
+        case 0x4130415d:
+        case 0x4a301681:
+            t = 6; break;
+        case 0x3d3049b4:
         case 0x3f3068e6:
         case 0x3f3068ea:
         case 0x3f3068ec:
-            t = (b == 0x41303e7d) ? 9 : ((b == 0x46302721) ? 11 : 7);
-            found = 1;
-            break;
-        case 0x2d30299f:
-        case 0x3031b2d4:
-        case 0x3330d5a7:
-        case 0x4130415d:
-            t = 0; found = 1; break;
-        case 0x3d3049b4:
-        case 0x49302e1f:
-        case 0x4a301681:
-            t = 10; found = 1; break;
-        case 0x41303e7d:
-            t = 2; found = 1; break;
-        case 0x41303ff7:
-            t = 12; found = 1; break;
-        case 0x43302e29:
-        case 0x46302721:
-            t = 4; found = 1; break;
-        case 0x47301c49:
-            t = 11; found = 1; break;
-        case 0x5a3026a1:
-            t = 6; found = 1; break;
-        case 0x7f30056c:
-            t = 8; found = 1; break;
+            t = 12; break;
+        case 0x2a312158:
+        case 0x3f3068eb:
+        default:
+            *(long*)(UNIV() + 0x13cd8) = 1;
+            *(long*)(UNIV() + 0x13cd0) = 0;
+            return 0;
         }
-    }
-    if (!found) {
-        *(long*)(UNIV() + 0x13cd8) = 1;
-        *(long*)(UNIV() + 0x13cd0) = 0;
-        return 0;
     }
     DBG_TraceString_C(scr, 9, "[K3D_SplashTexture_Display] Tips #");
     DBG_TraceInt_C(scr, 9, t);
@@ -276,10 +283,11 @@ long Global_TipDisplay(SCR* scr, object o, long a, long b, long c) {
     K3D_SplashTexture_Display_C("Tips", t, -1.0f);
     *(long*)(UNIV() + 0x13cf0) = t;
     *(long*)(UNIV() + 0x13cf4) = (long)TIME_Get_C();
+END:
     return 1;
 }
 
-// NONMATCHING: 96% the original shares one return block for the early returns
+
 static char lbl_1_rodata_B348[] = "[K3D_SplashTexture_Hide] Tips #";
 
 long Global_TipHide(SCR* scr, object o) {

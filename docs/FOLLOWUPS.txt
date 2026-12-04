@@ -153,3 +153,12 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 5 batch 17, review): P0376 _Mover_Light_Loop timer test inverted
   (LeaveCurrentKey when t <= 0); P0393 PC_TriggerLock_Forced one shared early return for both failure tests,
   manual-lock check `ManualLock() || GetModifier(..o..)`.
+- Logic changes following the binary (round 5 batch 12, review): P0314 Menu_FirstInit string pool offset (+8 bytes,
+  strings were wrong); P0316 CheckPlayerPresence native object from vars+0x3c, a return moved to the right if, SFX
+  manager pointer read from universe+0x13e90 (4 places, was its address); P0326 fAvgUpdate / fAvgAngleUpdate return
+  float, SegmentScreenIntersection returns early when dx == 0; P0329 profile clean-up indices 0x3a31/0x3a62 (were
+  0x2231/0x2662), ReloadNeeded flag chain nesting, StopVideo ViD_SetWiiIconsProhibited inside its guards,
+  PivotInCamembert rewritten from asm; P0333 OBJ_GetModifier object args swapped back, SCR_IsModel_C key, MDF index
+  from vars 0x82c/0x828, PickUpManager_Use args, SND_Play_C object, PlayHit rewritten from asm; P0327 Global_TipDisplay
+  explicit default cases.
+- Tool: `fmatch data <label>` dump starts at the first byte match (can be 8 bytes early).

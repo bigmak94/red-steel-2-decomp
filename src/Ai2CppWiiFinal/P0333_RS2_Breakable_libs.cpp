@@ -496,7 +496,7 @@ void RS2_Breakable_libs::Breakable_BlinkStop() {
     BKV(long, 0x894) = 0;
 }
 
-// NONMATCHING: 98.4% register allocation of the m/b locals
+// NONMATCHING: 98.5% m_vars/m registers swapped (r5/r6); byte-splat form fixed the add order
 // Breakable_BlinkIn__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_BlinkIn() {
     SCR2CPP_Context ctx(m_scr);
@@ -511,13 +511,12 @@ void RS2_Breakable_libs::Breakable_BlinkIn() {
     }
     long iv = (long)((float)(255 - b) * g);
     long t = (long)b + iv;
-    long v = ((t << 16) + t) + ((m & 0xFF000000) + (t << 8));
+    long v = t + (t << 8) + (t << 16) + (m & 0xFF000000);
     if (BKV(long, 0x88c) != 0) {
         MATANIM_SetInt_C(BKV(long, 0x88c), 0, 1, v);
     }
 }
 
-// NONMATCHING: 99.0% add operand order and m_vars base register
 // Breakable_BlinkOut__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_BlinkOut() {
     SCR2CPP_Context ctx(m_scr);
@@ -531,7 +530,7 @@ void RS2_Breakable_libs::Breakable_BlinkOut() {
         g = 2.0f * (0.5f - a);
     }
     long iv = (long)((float)(long)b * g);
-    long v = (iv << 16) + iv + ((m & 0xFF000000) + (iv << 8));
+    long v = iv + (iv << 8) + (iv << 16) + (m & 0xFF000000);
     if (BKV(long, 0x88c) != 0) {
         MATANIM_SetInt_C(BKV(long, 0x88c), 0, 1, v);
     }
@@ -594,6 +593,9 @@ void RS2_Breakable_libs::Breakable_SwitchVisual(long idx) {
 }
 
 inline vector BkPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector BkSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector BkL2G(OBJ* o, void* v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)v, (MTH_tt_Vector3*)&r); return r; }
+inline vector BkBankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 // Breakable_SetDamageExplosionType__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_SetDamageExplosionType() {
@@ -652,63 +654,66 @@ void RS2_Breakable_libs::Breakable_SetDamageExplosionPowerNPC(float p, long mode
     }
 }
 
-// NONMATCHING: 69.9% draft; the S_DamageContext copies and stack layout do not match yet
+inline float BkDist(MDF* m, OBJ* o) { return OBJ_Dist_C(o, MDF_OwnerGet_C(m)); }
+// NONMATCHING: 99.4% saved-register permutation (lb/arrE base r29/r30, mdf/nE r16/r17); logic fixed: MDF index from
+// vars 0x82c/0x828, OBJ_GetModifier(scr, me, target, key) argument order, IsModel keys, object[40] arrays
 // Breakable_DealDamage__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_DealDamage() {
+    unsigned long* lb = lbl_1_bss_C00;
     SCR2CPP_Context ctx(m_scr);
-    long arrE[40];
-    long arrD[40];
+    object arrE[40];
+    object arrD[40];
     long arrC[40];
     long arrB[40];
-    long i;
-    for (i = 0; i < 40; i++) arrE[i] = 0;
-    for (i = 0; i < 40; i++) arrD[i] = 0;
-    long n17 = 0;
-    long n1;
-    long n27 = 0, n21 = 0, n26 = 0, n22 = 0;
-    long hitMain = 0;
+    long n;
     OBJ* actor;
+    long nC;
+    long nB;
+    long k;
+    long hitMain;
+    long nE;
+    OBJ* mdf;
+    hitMain = 0;
     if (BKV(long, 0x82c) != -1) {
-        OBJ* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
+        mdf = OBJ_MDFGet_C(m_obj, 0x13, BKV(long, 0x82c));
         ZDE_SortRef_C((ZDE*)mdf, 0xf);
         if (mdf != 0) {
-            n17 = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)arrE, 0x28, 1);
+            nE = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)arrE, 0x28, 1);
         } else {
-            n17 = 0;
+            nE = 0;
         }
     } else {
-        n17 = 0;
+        nE = 0;
     }
     if (BKV(long, 0x828) != -1) {
-        OBJ* mdf2 = OBJ_MDFGet_C(m_obj, 0x13, 0);
+        mdf = OBJ_MDFGet_C(m_obj, 0x13, BKV(long, 0x828));
         vector p;
         OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p);
-        if (ZDE_ZdePosOverlap_C((ZDE*)mdf2, (MTH_tt_Vector3*)&p)) {
-            actor = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
-            if (actor != 0) {
+        if (ZDE_ZdePosOverlap_C((ZDE*)mdf, (MTH_tt_Vector3*)&p)) {
+            OBJ* a = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
+            if (a != 0) {
+                actor = a;
                 hitMain = 1;
             }
         }
     }
-    n1 = MTH_IntMin_C(n17, 0x28);
+    n = MTH_IntMin_C(nE, 0x28);
     MTH_IntMin_C(0, 0x28);
-    long* pB = arrB;
-    long* pC = arrC;
-    for (long k = 0; k < n1; k++) {
-        long e = arrE[k];
-        long r = OBJ_GetModifier(m_scr, ObjFromHandle(e), ObjFromHandle((long)m_obj), LBC00(0x1c));
+    nC = 0;
+    nB = 0;
+    for (k = 0; k < n; k++) {
+        long r = OBJ_GetModifier(m_scr, *(object*)&m_obj, arrE[k], lb[7]);
         if (r != 0) {
-            pC[n21 / 4] = r;
-            n27++;
-            n21 += 4;
+            arrC[nC] = r;
+            nC++;
         } else {
-            long r16 = OBJ_GetModifier(m_scr, ObjFromHandle(e), ObjFromHandle((long)m_obj), LBC00(0x24));
-            if (r16 != 0) {
-                if (SCR_IsModel_C((SCR*)r16, 0) || SCR_IsModel_C((SCR*)r16, 0)) {
-                    if (e != SCR_ObjMe_C()) {
-                        pB[n22 / 4] = r16;
-                        n26++;
-                        n22 += 4;
+            mdf = (OBJ*)OBJ_GetModifier(m_scr, *(object*)&m_obj, arrE[k], lb[9]);
+            if (mdf != 0) {
+                if (SCR_IsModel_C((SCR*)mdf, lb[0]) || SCR_IsModel_C((SCR*)mdf, lb[10])) {
+                    nE = (long)arrE[k].m_handle;
+                    if ((unsigned long)nE != (unsigned long)SCR_ObjMe_C()) {
+                        arrB[nB] = (long)mdf;
+                        nB++;
                     }
                 }
             }
@@ -717,25 +722,20 @@ void RS2_Breakable_libs::Breakable_DealDamage() {
     Actor_DamageContextOut_Reset();
     Breakable_SetDamageExplosionType();
     if (hitMain != 0) {
-        float dist = OBJ_Dist_C(m_obj, MDF_OwnerGet_C((MDF*)actor));
-        Breakable_SetDamageExplosionPower(dist, BKV(long, 0x818));
-        S_DamageContext c(*(S_DamageContext*)((char*)m_initVars + 0x24));
-        ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)actor))->Cast_Damage_LIB()->Actor_TakeDamage(c);
+        Breakable_SetDamageExplosionPower(BkDist((MDF*)actor, m_obj), BKV(long, 0x818));
+        ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)actor))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
     }
     if (BKV(long, 0x81c) > 0) {
-        for (long k = 0; k < n27; k++) {
-            float dist = OBJ_Dist_C(m_obj, MDF_OwnerGet_C((MDF*)arrC[k]));
-            Breakable_SetDamageExplosionPowerNPC(dist, BKV(long, 0x81c));
-            S_DamageContext c(*(S_DamageContext*)((char*)m_initVars + 0x24));
-            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)arrC[k]))->Cast_Damage_LIB()->Actor_TakeDamage(c);
+        for (long k = 0; k < nC; k++) {
+            Breakable_SetDamageExplosionPowerNPC(BkDist((MDF*)arrC[k], m_obj), BKV(long, 0x81c));
+            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)arrC[k]))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
         }
     }
     if (BKV(long, 0x820) > 0) {
         BKV(float, 0x5c) = (float)BKV(long, 0x820) * BMV(float, 0x34);
-        for (long k = 0; k < n26; k++) {
-            if (pB[k] != SCR_MdfMe_C()) {
-                S_DamageContext c(*(S_DamageContext*)((char*)m_initVars + 0x24));
-                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)pB[k]))->Cast_Damage_LIB()->Actor_TakeDamage(c);
+        for (long k = 0; k < nB; k++) {
+            if ((unsigned long)arrB[k] != (unsigned long)SCR_MdfMe_C()) {
+                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)arrB[k]))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
             }
         }
     }
@@ -789,9 +789,12 @@ long RS2_Breakable_libs::Breakable_IsDashable() {
 }
 
 
-// NONMATCHING: 79.0% best-effort translation (control flow follows the asm; register and stack-slot allocation not matched)
+// NONMATCHING: 98.9% this/zero saved registers swapped (r29/r30, r27/r28); logic fixed: PickUpManager_Use arguments,
+// SND_Play_C on the 0x16 modifier, Fx_Launch dir = vars 0x7fc vector
 // Breakable_Destroyed__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_Destroyed() {
+    unsigned long* lb = lbl_1_bss_C00;
+    long i;
     SCR2CPP_Context ctx(m_scr);
     if (BKV(long, 0x87c) != 0) {
         return;
@@ -799,22 +802,11 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
     BKV(long, 0x87c) = 1;
     BKV(long, 0x830) = 0;
     if (BKV(long, 0x864) != 0) {
-        ObjFromHandle me(SCR_ObjMe_C());
-        RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)));
-        tm->TgtMgr_RemoveTarget(me);
+        ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4))))->TgtMgr_RemoveTarget(ObjMe());
         BKV(long, 0x864) = 0;
     }
     if (BKV(long, 0x7f4) != 0) {
-        vector bank;
-        vector sight;
-        vector pos;
-        vector dir(BKV(float, 0x7fc), BKV(float, 0x800), BKV(float, 0x804));
-        OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&bank);
-        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-        object none;
-        RS2_SfxManager_libs* sfx = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)));
-        sfx->SfxManager_Fx_Launch(ObjFromHandle(SCR_ObjMe_C()), BKV(long, 0x7f4), none, -1, none, pos, dir, bank, sight, 1, 1.0f, BKV(float, 0x7f8), 0);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90))))->SfxManager_Fx_Launch(ObjMe(), BKV(long, 0x7f4), object(), -1, object(), BkPosOf(m_obj), BkSightOf(m_obj), BkBankOf(m_obj), BKV(vector, 0x7fc), 1, 1.0f, BKV(float, 0x7f8), 0);
     }
     OBJ* mdf = OBJ_MDFGet_C(m_obj, 0x14, BKV(long, 0x870));
     if (BKV(long, 0x144) == 0) {
@@ -836,7 +828,7 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
             if (v808 != 0) {
                 BKV(long, 0x88c) = MATANIM_CreateInstanceAnim_C((VIS*)v808, 0);
             }
-            SCR_TrackChange_C(0, (SCR_tt_Function_*)LBC00(0x4));
+            SCR_TrackChange_C(0, (SCR_tt_Function_*)lb[1]);
         }
         OBJ* v86c = OBJ_MDFGet_C(m_obj, 3, BKV(long, 0x86c));
         if (v86c != 0) {
@@ -864,18 +856,16 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
         }
     }
     if (BKV(long, 0x16c) > 0) {
-        OBJ* pk = OBJ_MDFGet_C((OBJ*)LBC00(0x30), 0, 0);
+        OBJ* pk = OBJ_MDFGet_C((OBJ*)lb[12], 0, 0);
         RS2_PickUpManager_libs* pm = (RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)pk);
         pm->PickUpManager_SetPickUpDelayed(0.0f);
-        ObjFromHandle me2(SCR_ObjMe_C());
-        RS2_PickUpManager_libs* pm2 = (RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)LBC00(0x30), 0, 0));
-        pm2->PickUpManager_Use(me2, BKV(long, 0x158), BKV(long, 0x15c), BKV(long, 0x160), BKV(long, 0x16c), (float)BKV(long, 0x164), me2, object(), BKV(long, 0x168));
+        ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lb[12], 0, 0)))->PickUpManager_Use(ObjMe(), BKV(long, 0x158), BKV(long, 0x16c), BKV(long, 0x160), BKV(long, 0x15c), (float)BKV(long, 0x164), BKV(object, 0x168), BKV(object, 0x928), 1);
     }
     if (BMV(long, 0x2c) != 0) {
         OBJ* grp = OBJ_GRPOwnerGet_C(m_obj);
         if (grp != 0) {
             OBJ* g2 = OBJ_MDFGet_C(grp, 0, 0);
-            if (g2 != 0 && SCR_IsModel_C((SCR*)g2, LBC00(0x34))) {
+            if (g2 != 0 && SCR_IsModel_C((SCR*)g2, lb[13])) {
                 RS2_BigDestroyablePrefab_libs* bd = (RS2_BigDestroyablePrefab_libs*)SCR_go_GetNativeObject((SCR*)g2);
                 bd->BigDestroyable_Destroy();
             }
@@ -888,19 +878,17 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
     }
     for (long i = 0; i < 5; i++) {
         if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x96c + i * 0xc))) {
-            S_Message msg = *(S_Message*)((char*)m_initVars + 0x96c + i * 0xc);
-            Message_LIB* ml = this;
-            if (ml != 0) ml->MSGLIB_SendMessage(msg);
+            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x96c + i * 0xc));
         }
     }
     if (BKV(long, 0x150) == 2) {
-        OBJ* sh = OBJ_MDFGet_C((OBJ*)LBC00(0x2c), 0, 0);
+        OBJ* sh = OBJ_MDFGet_C((OBJ*)lb[11], 0, 0);
         RS2_StatManager_libs* st = (RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)sh);
         st->StatManager_NotifySheriffStarShot();
     }
     OBJ* snd = OBJ_MDFGet_C(m_obj, 0x16, 0);
     if (snd != 0) {
-        SND_Play_C((SNK*)m_scr, BKV(long, 0x814), (OBJ*)SCR_ObjMe_C(), 0);
+        SND_Play_C((SNK*)snd, BKV(long, 0x814), (OBJ*)SCR_ObjMe_C(), 0);
     }
     if (BKV(long, 0x144) == 3) {
         BKV(long, 0x170) = 1;
@@ -919,20 +907,16 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
         }
         BKV(float, 0x880) = BKV(float, 0x824);
         MDF_ControlApplySet_C((MDF*)m_scr, 1);
-        SCR_TrackChange_C(0, (SCR_tt_Function_*)LBC00(0x14));
-        long univ = *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
-        if (univ != 0) {
-            RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)univ);
-            em->EnemyManager_NotifyBreakableExplosion();
+        SCR_TrackChange_C(0, (SCR_tt_Function_*)lb[5]);
+        if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e7c) != 0) {
+            ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_NotifyBreakableExplosion();
         }
     }
     if (BMV(long, 0x2c) == 0) {
         MDF_ControlApplySet_C((MDF*)m_scr, 0);
     }
     if (BKV(long, 0x14c) != 0) {
-        ObjFromHandle me3(SCR_ObjMe_C());
-        RS2_Breakable_Manager_libs* mgr = (RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)LBC00(0xc), 0, 0));
-        mgr->BreakableManager_UnregisterBreakableByObj(me3);
+        ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lb[3], 0, 0)))->BreakableManager_UnregisterBreakableByObj(ObjMe());
         if ((unsigned long)BKV(long, 0x144) <= 1) {
             OBJ* vis = OBJ_MDFGet_C(m_obj, 3, 0);
             vector pos;
@@ -961,23 +945,18 @@ void RS2_Breakable_libs::Breakable_Destroyed() {
             BKV(float, 0x8e8) = mn.x;
             BKV(float, 0x8ec) = mx.y;
             BKV(float, 0x8f0) = mx.z;
-            vector t3c;
-            MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0), (MTH_tt_Vector3*)&t3c);
-            mn = pos + t3c;
-            vector t24;
-            MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4), (MTH_tt_Vector3*)&t24);
-            mx = pos + t24;
-            for (long i = 0; i < 8; i++) {
-                vector tc;
-                MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0 + i * 12), (MTH_tt_Vector3*)&tc);
-                vector w = pos + tc;
-                BKV(vector, 0x8a0 + i * 12) = w;
-                if (mn.x > BKV(float, 0x8a0 + i * 12)) mn.x = BKV(float, 0x8a0 + i * 12);
-                if (mn.y > BKV(float, 0x8a4 + i * 12)) mn.y = BKV(float, 0x8a4 + i * 12);
-                if (mn.z > BKV(float, 0x8a8 + i * 12)) mn.z = BKV(float, 0x8a8 + i * 12);
-                if (mx.x < BKV(float, 0x8a0 + i * 12)) mx.x = BKV(float, 0x8a0 + i * 12);
-                if (mx.y < BKV(float, 0x8a4 + i * 12)) mx.y = BKV(float, 0x8a4 + i * 12);
-                if (mx.z < BKV(float, 0x8a8 + i * 12)) mx.z = BKV(float, 0x8a8 + i * 12);
+            mn = pos + BkL2G(m_obj, (char*)m_initVars + 0x8a0);
+            mx = pos + BkL2G(m_obj, (char*)m_initVars + 0x8f4);
+            i = 0;
+            long off = 0;
+            for (; i < 8; i++, off += 12) {
+                *(vector*)((char*)m_initVars + off + 0x8a0) = pos + BkL2G(m_obj, (char*)m_initVars + off + 0x8a0);
+                if (mn.x > *(float*)((char*)m_initVars + off + 0x8a0)) mn.x = *(float*)((char*)m_initVars + off + 0x8a0);
+                if (mn.y > *(float*)((char*)m_initVars + off + 0x8a4)) mn.y = *(float*)((char*)m_initVars + off + 0x8a4);
+                if (mn.z > *(float*)((char*)m_initVars + off + 0x8a8)) mn.z = *(float*)((char*)m_initVars + off + 0x8a8);
+                if (mx.x < *(float*)((char*)m_initVars + off + 0x8a0)) mx.x = *(float*)((char*)m_initVars + off + 0x8a0);
+                if (mx.y < *(float*)((char*)m_initVars + off + 0x8a4)) mx.y = *(float*)((char*)m_initVars + off + 0x8a4);
+                if (mx.z < *(float*)((char*)m_initVars + off + 0x8a8)) mx.z = *(float*)((char*)m_initVars + off + 0x8a8);
             }
             GRI* grid = GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos);
             if (grid != 0 && GRID_IsIn_C(grid, (MTH_tt_Vector3*)&pos)) {
@@ -1000,7 +979,6 @@ long RS2_Breakable_libs::Breakable_DestroyWithLift() {
 }
 
 
-// NONMATCHING: 98.7% this/mdf saved-register swap (r29/r30)
 // Breakable_Remove__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_Remove() {
     SCR2CPP_Context ctx(m_scr);
@@ -1055,25 +1033,16 @@ void RS2_Breakable_libs::Breakable_Remove() {
             BKV(float, 0x8e8) = mn.x;
             BKV(float, 0x8ec) = mx.y;
             BKV(float, 0x8f0) = mx.z;
-            vector t3c;
-            MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0), (MTH_tt_Vector3*)&t3c);
-            mn = pos + t3c;
-            vector t24;
-            MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4), (MTH_tt_Vector3*)&t24);
-            mx = pos + t24;
-            long i = 0;
-            long off = 0;
-            for (; i < 8; i++, off += 12) {
-                vector tc;
-                MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + off + 0x8a0), (MTH_tt_Vector3*)&tc);
-                vector w = pos + tc;
-                *(vector*)((char*)m_initVars + off + 0x8a0) = w;
-                if (mn.x > *(float*)((char*)m_initVars + off + 0x8a0)) mn.x = *(float*)((char*)m_initVars + off + 0x8a0);
-                if (mn.y > *(float*)((char*)m_initVars + off + 0x8a4)) mn.y = *(float*)((char*)m_initVars + off + 0x8a4);
-                if (mn.z > *(float*)((char*)m_initVars + off + 0x8a8)) mn.z = *(float*)((char*)m_initVars + off + 0x8a8);
-                if (mx.x < *(float*)((char*)m_initVars + off + 0x8a0)) mx.x = *(float*)((char*)m_initVars + off + 0x8a0);
-                if (mx.y < *(float*)((char*)m_initVars + off + 0x8a4)) mx.y = *(float*)((char*)m_initVars + off + 0x8a4);
-                if (mx.z < *(float*)((char*)m_initVars + off + 0x8a8)) mx.z = *(float*)((char*)m_initVars + off + 0x8a8);
+            mn = pos + BkL2G(m_obj, (char*)m_initVars + 0x8a0);
+            mx = pos + BkL2G(m_obj, (char*)m_initVars + 0x8f4);
+            for (long i = 0; i < 8; i++) {
+                *(vector*)((char*)m_initVars + i * 12 + 0x8a0) = pos + BkL2G(m_obj, (char*)m_initVars + i * 12 + 0x8a0);
+                if (mn.x > *(float*)((char*)m_initVars + i * 12 + 0x8a0)) mn.x = *(float*)((char*)m_initVars + i * 12 + 0x8a0);
+                if (mn.y > *(float*)((char*)m_initVars + i * 12 + 0x8a4)) mn.y = *(float*)((char*)m_initVars + i * 12 + 0x8a4);
+                if (mn.z > *(float*)((char*)m_initVars + i * 12 + 0x8a8)) mn.z = *(float*)((char*)m_initVars + i * 12 + 0x8a8);
+                if (mx.x < *(float*)((char*)m_initVars + i * 12 + 0x8a0)) mx.x = *(float*)((char*)m_initVars + i * 12 + 0x8a0);
+                if (mx.y < *(float*)((char*)m_initVars + i * 12 + 0x8a4)) mx.y = *(float*)((char*)m_initVars + i * 12 + 0x8a4);
+                if (mx.z < *(float*)((char*)m_initVars + i * 12 + 0x8a8)) mx.z = *(float*)((char*)m_initVars + i * 12 + 0x8a8);
             }
             GRI* grid = GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos);
             if (grid != 0 && GRID_IsIn_C(grid, (MTH_tt_Vector3*)&pos)) {
@@ -1085,52 +1054,39 @@ void RS2_Breakable_libs::Breakable_Remove() {
     OBJ_ControlRenderSet_C(m_obj, 0);
 }
 
-// NONMATCHING: 36.7% draft; sfx and vector normalisation logic not matched
+inline vector BkNormed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 // Breakable_PlayHit__18RS2_Breakable_libsFv
 void RS2_Breakable_libs::Breakable_PlayHit() {
     SCR2CPP_Context ctx(m_scr);
-    void* pawn = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0));
-    void* ctrl = ((RS2_Pawn_Player_libs*)pawn)->PawnPlr_GetController();
-    void* cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_GetCamera();
-    OBJ* owner = MDF_OwnerGet_C((MDF*)cam);
+    vector pos;
+    vector dir;
     vector sight;
-    OBJ_SightGet_C(owner, (MTH_tt_Vector3*)&sight);
     vector cpos;
-    OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&cpos);
-    void* sfxMgr = SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-    long sfxType = ((RS2_SfxManager_libs*)sfxMgr)->SfxManager_Fx_GetImpactSfxType(BKV(long, 0xa0), BKV(long, 0x148));
-    long kind = BKV(long, 0xa0);
-    if (kind == 1) {
-        vector e4 = BKV(vector, 0xe4);
-        vector t144;
-        t144 = e4;
-        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&t144)) {
+    OBJ* cam = MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+    OBJ_SightGet_C(cam, (MTH_tt_Vector3*)&sight);
+    OBJ_PosGet_C(cam, (MTH_tt_Vector3*)&cpos);
+    long sfx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_GetImpactSfxType(BKV(long, 0xa0), BKV(long, 0x148));
+    switch (BKV(long, 0xa0)) {
+    case 1:
+        dir = BKV(vector, 0xe4);
+        if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&dir)) {
             return;
         }
-        vector t120;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&t120);
-        vector t150 = t120;
-        t150.z = cpos.z;
-        vector vA = t144 * 0.2f;
-        vector vB = sight * 0.5f;
-        vector v108 = t150 - vB;
-        vector v114 = v108 - vA;
-        t150 = v114;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&t144, (MTH_tt_Vector3*)&e4);
-        BKV(vector, 0xe4) = t144;
-        vector origin = (vector)BKV(vector, 0xe4);
-        (void)origin;
-        (void)sfxType;
-        (void)owner;
-        (void)sight;
-    } else if (kind == 4 || kind == 2) {
-        vector t150 = BKV(vector, 0xd8);
-        vector d84 = t150 - sight;
-        (void)d84;
+        pos = BkPosOf(m_obj);
+        pos.z = cpos.z;
+        pos = pos - sight * 0.5f - dir * 0.2f;
+        dir = BkNormed(dir);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), sfx, object(), -1, object(), pos, dir, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        break;
+    case 4:
+    case 2:
+        pos = BKV(vector, 0xd8);
+        dir = BkNormed(cpos - BKV(vector, 0xd8));
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), sfx, object(), -1, object(), pos, dir, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        break;
     }
 }
 
-// NONMATCHING: 77.2% stack frame and S_Message copy order
 // Breakable_CallTrigger__18RS2_Breakable_libsFl
 void RS2_Breakable_libs::Breakable_CallTrigger(long idx) {
     SCR2CPP_Context ctx(m_scr);
@@ -1138,11 +1094,9 @@ void RS2_Breakable_libs::Breakable_CallTrigger(long idx) {
     if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x1c8))) {
         SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x1c8));
     }
-    long off2 = idx * 0xc;
-    if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off2 + 0x9a8))) {
-        S_Message msg = *(S_Message*)((char*)m_initVars + off2 + 0x9a8);
-        Message_LIB* ml = this;
-        if (ml != 0) ml->MSGLIB_SendMessage(msg);
+    off = idx * 0xc;
+    if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0x9a8))) {
+        ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + off + 0x9a8));
     }
 }
 

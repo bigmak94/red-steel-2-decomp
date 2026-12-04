@@ -213,17 +213,18 @@ void fAvgInit(SCR* scr, object o, vector& v, float f) {
 }
 
 // fAvgUpdate__FP3SCR6objectR6vectorfff
-// NONMATCHING: 99% final-value register allocation differs (fmadds dest f0 vs f1)
-void fAvgUpdate(SCR* scr, object o, vector& v, float val, float dt, float tau) {
+float fAvgUpdate(SCR* scr, object o, vector& v, float val, float dt, float tau) {
     if (MTH_FloatNullEpsilon_C(dt) != 0) {
-        v.x = (float)(double)val;
+        v.x = val;
         v.y = val;
+        return v.x;
     } else {
         float mx = MTH_FloatMax_C(dt, tau);
         float x0 = v.x;
         float bl = MTH_FloatBlend_C(val, v.y, 0.5f);
         v.y = val;
         v.x = (bl - x0) * (tau / mx) + x0;
+        return v.x;
     }
 }
 
@@ -235,35 +236,30 @@ void fAvgAngleInit(SCR* scr, object o, vector& v, float f) {
 }
 
 // fAvgAngleUpdate__FP3SCR6objectR6vectorfff
-// NONMATCHING: 92% statement/temp scheduling of object copies and frsp
-void fAvgAngleUpdate(SCR* scr, object o, vector& v, float val, float dt, float tau) {
+float fAvgAngleUpdate(SCR* scr, const object o, vector& v, float val, float dt, float tau) {
     if (MTH_FloatNullEpsilon_C(dt) != 0) {
-        v.x = (float)(double)val;
+        v.x = val;
         v.y = val;
+        return v.x;
     } else {
         float mx = MTH_FloatMax_C(dt, tau);
         float x0 = v.x;
         float bl = AngleBlend(scr, o, val, v.y, 0.5f);
         AnglesBeNice(scr, o, x0, bl);
-        float r = tau / mx;
-        float res = NormalizeAngle2Pi(scr, o, (bl - x0) * r + x0);
-        v.x = res;
+        v.x = NormalizeAngle2Pi(scr, o, (bl - x0) * (tau / mx) + x0);
         v.y = val;
+        return v.x;
     }
 }
 
 // vAvgInit__FP3SCR6objectR15MTH_tt_Matrix446vector
-// NONMATCHING: 98.8% component load order (register assignment of x/y/z)
-void vAvgInit(SCR* scr, object o, MTH_tt_Matrix44& m, vector v) {
-    float z = v.z;
-    float y = v.y;
-    float x = v.x;
-    m.m[0] = x;
-    m.m[1] = x;
-    m.m[4] = y;
-    m.m[5] = y;
-    m.m[8] = z;
-    m.m[9] = z;
+void vAvgInit(SCR* scr, object o, MTH_tt_Matrix44& m, const vector v) {
+    m.m[0] = v.x;
+    m.m[1] = v.x;
+    m.m[4] = v.y;
+    m.m[5] = v.y;
+    m.m[8] = v.z;
+    m.m[9] = v.z;
 }
 
 // vAvgUpdate__FP3SCR6objectR15MTH_tt_Matrix446vector6vectorf
@@ -293,18 +289,13 @@ vector vAvgUpdate(SCR* scr, const object o, MTH_tt_Matrix44& m, const vector b, 
 }
 
 // DBG_Render2DBox__FP3SCR6objectl6vector6vectorUl
-// NONMATCHING: 78% scheduling of the vector copies (CSE of component loads)
 void DBG_Render2DBox(SCR* scr, const object o, long cam, const vector a, const vector b, unsigned long col) {
     vector p0 = a;
-    vector p1;
-    p1.x = b.x;
+    vector p1 = b;
     p1.y = a.y;
-    p1.z = b.z;
     vector p2 = b;
-    vector p3;
-    p3.x = a.x;
+    vector p3 = a;
     p3.y = b.y;
-    p3.z = a.z;
     vector o0;
     CAM_View2Dto3D_C(cam, &p0, &o0);
     p0 = o0;
@@ -459,7 +450,7 @@ long SegmentBVIntersection(SCR* scr, object o, vector A, vector B, vector C, vec
 }
 
 // SegmentScreenIntersection__FP3SCR6objectR6vectorR6vector
-// NONMATCHING: 99% constant-pool register choice for 0.0/1.0
+// NONMATCHING: 99.3% the reloaded 0.0f in the B clamp gets f2 instead of f1 (early return in the dx == 0 case was a logic fix)
 void SegmentScreenIntersection(SCR* scr, object o, vector& A, vector& B) {
     long flag = 0;
     float dx, dy;
@@ -476,6 +467,7 @@ void SegmentScreenIntersection(SCR* scr, object o, vector& A, vector& B) {
         B.x = A.x;
         A.y = 0.0f;
         B.y = 1.0f;
+        return;
     } else {
         float t = dy / dx;
         float c = A.y - t * A.x;
@@ -525,15 +517,16 @@ long ResolveSecondDegreeEquation(SCR* scr, object o, float a, float b, float c, 
 }
 
 // ComputeCircleCircleIntersection__FP3SCR6object6vectorf6vectorfR6vectorR6vector
-// NONMATCHING: 91.6% register allocation and op order inside the two branches
+// NONMATCHING: 92.3% float register allocation inside the two branches (prologue squares now in target registers)
 void ComputeCircleCircleIntersection(SCR* scr, const object o, const vector c1, float r1, const vector c2, float r2, vector& o1, vector& o2) {
-    float r1s = r1 * r1;
-    float r2s = r2 * r2;
-    float c1x2 = c1.x * c1.x;
-    float c2x2 = c2.x * c2.x;
-    float c1y2 = c1.y * c1.y;
-    float c2y2 = c2.y * c2.y;
-    float ax = MTH_FloatAbs_C(c1.x - c2.x);
+    float c1x2, c1y2, r1s, c2y2, ax, c2x2, r2s;
+    r1s = r1 * r1;
+    r2s = r2 * r2;
+    c1x2 = c1.x * c1.x;
+    c2x2 = c2.x * c2.x;
+    c1y2 = c1.y * c1.y;
+    c2y2 = c2.y * c2.y;
+    ax = MTH_FloatAbs_C(c1.x - c2.x);
     float ay = MTH_FloatAbs_C(c1.y - c2.y);
     if (ay > ax) {
         float t1 = (r2s - r1s) - c2x2;

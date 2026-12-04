@@ -804,3 +804,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Naming one intermediate of a float temp chain (`float n = r2 - dsq; f = n / (r2 - k);`) fixed f1/f2.
 - Shared early-return block reached from two tests: `if (!A || !B) return;`, not a flag chain.
 - Table index macro term order: `(col)*4 + (row)*0xb4 + 0x704`.
+
+## Round 5 batch 12 (+38 OK; P0316, P0331 fully matched, P0329 53/55)
+- Several loops sharing one counter register: one function-scope `long cnt;` and `cnt * stride + disp` indexing.
+- A VIS_* call with r3 never set: the original used an uninitialised local (`VIS* v;`).
+- Two-level char* addressing with swapped add operands: struct-array view
+  (`struct View { char pad[0x134]; Cell c[100][100]; }`).
+- `&vector(...)` of a ctor temp gives `mr r4,r3`; `inline MTH_tt_Vector3* VP(const vector& v)` gives `addi rN,r1,slot`.
+- Argument evaluated after a virtual call's `this` chain: `inline R W(Cls* d, long arg) { return d->M(arg); }`.
+- Branch to a shared `li r3,1` epilogue from the first test: `goto END; ... END: return 1;`.
+- A 0/1 test laid out as `ble/b`: `return x != 0 ? 0 : 1;`.
+- Zero values hoisted into separate copied registers (`mr rX,r29`): convert `p += 4` induction loops to `k*stride+disp`.
+- Script functions with a float result in f1 (`frsp f1,...`) should return `v.x`.
+- TOOLING: `fmatch data <label>` can start 8 bytes early when an identical string precedes the label; check offsets
+  against neighbouring labels (P0314 Menu_FirstInit string pool was 8 bytes off: wrong menu strings).

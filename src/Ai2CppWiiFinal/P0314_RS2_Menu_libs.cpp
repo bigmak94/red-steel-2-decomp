@@ -877,7 +877,6 @@ long RS2_Menu_libs::RS2_Menu_Player_GetMissionID(long l) {
 
 static char lbl_1_rodata_AA18[] = "/";
 static char lbl_1_rodata_AA1C[] = " ";
-// NONMATCHING: 99.9% register choice for the w[3] temporary in the QuestManager-slot branches
 long RS2_Menu_libs::RS2_Menu_Player_MagmaCallBack(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long* w = (long*)&stk;
