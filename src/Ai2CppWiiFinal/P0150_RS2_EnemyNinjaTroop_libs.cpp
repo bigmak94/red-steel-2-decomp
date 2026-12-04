@@ -1082,10 +1082,12 @@ long RS2_EnemyNinjaTroop_libs::EnemyNinjaTroop_Actions_Init(SCR* scr) {
 
 // ---- P0150 batch 2 ----
 
-// NONMATCHING: 98.4% exact size; 6 li-burst window boundaries at 0x3084..0x35f8 shifted by 1 store
+// NONMATCHING: 98.4% logic and instruction set identical; only the pre-RA scheduler region after the
+// MTH_FloatCos_C call ends one store later (before 0x33a0, target before 0x3084), shifting 6 li bursts.
+// Adding one float store (or two int stores) in that region aligns everything else; no output-neutral
+// source form found (temps, inline wrappers, volatile, address forms, return types all normalise away).
 #pragma push
 #pragma always_inline on
-// NONMATCHING: 98.4%
 void RS2_EnemyNinjaTroop_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeSettings();

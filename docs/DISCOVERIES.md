@@ -884,3 +884,10 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   loads lk before the other components.
 - Far-off functions: fmatch prints branch-target addresses in different bases per side; filter those lines to see the
   real differences (missing/misplaced stores, wrong ids).
+
+## Round 6 batch 1 (P0150 Enemy_InitiliazeSettings 98.4%, scheduling only)
+- In long straight-line store sequences, `li` bursts start scheduler regions that restart after each call. A whole-
+  function "li burst shifted by one store" diff = the first region after a call is lighter/heavier than the
+  original's (float stores weigh more than int stores; one extra float store or two int stores re-align P0150).
+  Instruction set and order of stores are identical: logic is correct.
+- `#pragma scheduling off` on a scratch copy shows the pre-scheduling order (helps read region boundaries).
