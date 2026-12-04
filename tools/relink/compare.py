@@ -190,7 +190,8 @@ def diagnose(res, u, O, N, ours_span):
     res["fn_order_differs"] = common_o != common_n
     if res["fn_order_differs"]:
         moved = {a for a, b in zip(common_o, common_n) if a != b}
-        res["fn_order_kind"] = "cast" if all(m.startswith("Cast_") for m in moved) else "other"
+        res["fn_order_kind"] = ("basecast" if all("17SCR2CPP_BaseModel" in m for m in moved) else
+                                "cast" if all(m.startswith("Cast_") for m in moved) else "other")
     od = {x[2]: x for x in of}
     nd = {x[2]: x for x in nf}
     code, rel, size = [], [], []

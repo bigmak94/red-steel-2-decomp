@@ -159,7 +159,10 @@ def main():
         if m_none:
             add(n, "T6 functions not decompiled / not defined",
                 ", ".join(m_none[:6]) + (" ..." if len(m_none) > 6 else ""), len(m_none))
-        if u.get("fn_order_differs") and u.get("fn_order_kind") == "cast":
+        if u.get("fn_order_differs") and u.get("fn_order_kind") == "basecast":
+            add(n, "T7c SCR2CPP_BaseModel::Cast_* weak emission order (open problem)",
+                "the original emits them Quest-first; no known source/flag reproduces it (docs/RELINK.md)")
+        elif u.get("fn_order_differs") and u.get("fn_order_kind") == "cast":
             add(n, "T7a Cast_*_LIB order (Quest, Ingredient, Message, CheckPoint, Damage)",
                 "run tools/relink/fix_cast_order.py on this file")
         elif u.get("fn_order_differs"):

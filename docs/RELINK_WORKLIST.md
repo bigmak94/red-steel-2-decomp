@@ -32,14 +32,15 @@ Units: 717; status: data-reloc 55, identical 154, size 175, code 300, code-reloc
 | T4 missing static initializer (file-scope objects not constructed in source) | 55 | 55 |
 | T5 missing virtual-base thunks | 22 | 173 |
 | T6 functions not decompiled / not defined | 10 | 15 |
-| T7a Cast_*_LIB order (Quest, Ingredient, Message, CheckPoint, Damage) | 104 | 104 |
+| T7a Cast_*_LIB order (Quest, Ingredient, Message, CheckPoint, Damage) | 103 | 103 |
 | T7b function definition order differs | 362 | 362 |
+| T7c SCR2CPP_BaseModel::Cast_* weak emission order (open problem) | 1 | 1 |
 | T8 non-matching function code | 201 | 345 |
 
 ## Per file
 
 ### Geea_DBG_StaticMine_libs.cpp
-- **T7a** run tools/relink/fix_cast_order.py on this file
+- **T7c** the original emits them Quest-first; no known source/flag reproduces it (docs/RELINK.md)
 - **D5** __vt__17SCR2CPP_BaseModel: same functions, different order in the unit
 - **D5** __vt__24Geea_DBG_StaticMine_libs: same functions, different order in the unit
 

@@ -60,8 +60,9 @@ change behaviour and deserve a human look are listed in `docs/FOLLOWUPS.txt` ("L
 - **Open problems** (DISCOVERIES "Open" sections): first debug-string `addi rX,rY,0` vs `mr`;
   big SCR2CPP model-table switches (P0133); a possible inliner-threshold difference for small vector
   helpers (`docs/FOLLOWUPS.txt`).
-- **Linking**: functions are checked one by one; the RSO has not yet been relinked from these TUs and
-  byte-compared as a whole (data/rodata labels, statics, thunks).
+- **Linking**: see `docs/RELINK.md` (branch `relink`): the RSO now has TU splits and links fully from
+  source with `--non-matching`; 154 units are byte-identical including data and are linked from source
+  in the matching build. Per-file worklist: `docs/RELINK_WORKLIST.md`.
 - **main.dol** (engine, SDK) has not been started.
 
 ## How to resume
