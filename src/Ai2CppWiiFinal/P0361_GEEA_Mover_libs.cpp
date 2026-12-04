@@ -762,25 +762,22 @@ void GEEA_Mover_libs::GEEA_Mover_Check_ShadowColor() {
     }
 }
 
-// NONMATCHING: 97.1% constant reload / register choice in clamp differs
 float GEEA_Mover_libs::GEEA_Mover_ShadowSize() {
     SCR2CPP_Context ctx(m_scr);
     float f = GEEA_Mover_Functions_GetFocusHeight();
-    DBG_Assert_C(0.0f != f, "la hauteur cible des drones ne peut ê" "tre 0");
+    DBG_Assert_C(0.0f != f, "la hauteur cible des drones ne peut \xea" "tre 0");
     float h = GEEA_Mover_CurrentHeight();
+    float r = (1.0f - h / f) * (*(float*)((char*)m_initVars + 0x2e4) - *(float*)((char*)m_initVars + 0x2e0)) + *(float*)((char*)m_initVars + 0x2e0);
     float hi = *(float*)((char*)m_initVars + 0x2e4);
-    float lo = *(float*)((char*)m_initVars + 0x2e0);
-    float r = (1.0f - h / f) * (hi - lo) + lo;
     if (r < 0.0f) {
         r = 0.0f;
-    }
-    if (r > hi) {
+    } else if (r > hi) {
         r = hi;
     }
     return r;
 }
 
-// NONMATCHING: 94.4% clamp register allocation differs (colour uses shifts, matches)
+// NONMATCHING: 99.1% float register numbering of the clamp (c in f3/lo in f1 in the original) and one add operand order
 void GEEA_Mover_libs::GEEA_Mover_UpdateShadow(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (*(OBJ**)((char*)m_vars + 0x28) != 0 && *(long*)((char*)m_initVars + 0x2d0) != 0) {
@@ -799,8 +796,9 @@ void GEEA_Mover_libs::GEEA_Mover_UpdateShadow(const vector v) {
             c = lo;
         }
         long col = (long)(255.0f * c);
+        long rgb = (col << 16) + (col << 8) + col;
         if (*(long*)(iv + 0x2e8) > 0) {
-            MATANIM_SetInt_C(*(long*)(iv + 0x2f0), *(long*)(iv + 0x2f4), 1, (col << 16) + (col << 8) + col);
+            MATANIM_SetInt_C(*(long*)(iv + 0x2f0), *(long*)(iv + 0x2f4), 1, rgb);
         }
     }
 }
@@ -841,23 +839,16 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_RefreshRotationCache() {
     *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa30) = GEEA_Mover_Functions_GetCurrentRotation();
 }
 
-// NONMATCHING: 99.9% stack slot / register allocation differs from original (logic matches)
+inline MTH_tt_Matrix44 GM_M44Mul(MTH_tt_Matrix44* a, const MTH_tt_Matrix44& b) { MTH_tt_Matrix44 r; MTH_M44Mul_C(a, (MTH_tt_Matrix44*)&b, &r); return r; }
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentRotation(MTH_tt_Matrix44 m) {
     SCR2CPP_Context ctx(m_scr);
     *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa30) = m;
-    MTH_tt_Matrix44 t = GEEA_Mover_Functions_GetModifierRotation();
-    MTH_tt_Matrix44 r;
-    MTH_M44Mul_C(&m, &t, &r);
-    GEEA_Mover_Functions_SetCurrentRealRotation(r);
+    GEEA_Mover_Functions_SetCurrentRealRotation(GM_M44Mul(&m, GEEA_Mover_Functions_GetModifierRotation()));
 }
 
-// NONMATCHING: 99.9% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_Functions_RefreshRotation() {
     SCR2CPP_Context ctx(m_scr);
-    MTH_tt_Matrix44 t = GEEA_Mover_Functions_GetModifierRotation();
-    MTH_tt_Matrix44 r;
-    MTH_M44Mul_C((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), &t, &r);
-    GEEA_Mover_Functions_SetCurrentRealRotation(r);
+    GEEA_Mover_Functions_SetCurrentRealRotation(GM_M44Mul((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), GEEA_Mover_Functions_GetModifierRotation()));
 }
 
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentRealPosition(vector v) {
@@ -940,40 +931,33 @@ float GEEA_Mover_libs::GEEA_Mover_Functions_GetPercentOfBlendRotation(float f, M
     return res;
 }
 
-// NONMATCHING: 99.7% stack slot / register allocation differs from original (logic matches)
+inline MTH_tt_Matrix44 GM_M44Blend(MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, float f) { MTH_tt_Matrix44 r; MTH_M44Blend_C(a, b, f, &r); return r; }
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentRotationWithBlend(MTH_tt_Matrix44 m) {
     SCR2CPP_Context ctx(m_scr);
     float pct;
     if (*(long*)((char*)m_initVars + 0x250) != 0 && *(long*)((char*)m_initVars + 0x254) != 0) {
         pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x258), m);
-    } else if (*(long*)((char*)m_initVars + 0x780) != 0 && !(*(float*)((char*)m_initVars + 0x784) >= 0.0f)) {
+    } else if (*(long*)((char*)m_initVars + 0x780) != 0 && *(float*)((char*)m_initVars + 0x784) >= 0.0f) {
         pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x784), m);
-    } else if (*(long*)((char*)m_initVars + 0x78c) != 0 && !(*(float*)((char*)m_initVars + 0x788) >= 0.0f)) {
+    } else if (*(long*)((char*)m_initVars + 0x78c) != 0 && *(float*)((char*)m_initVars + 0x788) >= 0.0f) {
         pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x788), m);
     } else {
         pct = GEEA_Mover_Functions_GetPercentOfBlendRotation(*(float*)((char*)m_initVars + 0x77c), m);
     }
-    MTH_tt_Matrix44 t;
-    MTH_M44Blend_C((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), &m, pct, &t);
-    GEEA_Mover_Functions_SetCurrentRotation(t);
+    GEEA_Mover_Functions_SetCurrentRotation(GM_M44Blend((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), &m, pct));
 }
 
-// NONMATCHING: 99.7% stack slot / register allocation differs from original (logic matches)
+inline vector GM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 long GEEA_Mover_libs::GEEA_Mover_SightIsRevert(vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x188) != 0) {
-        vector p;
-        OBJ_PosGet_C((OBJ*)lbl_1_bss_D40, (MTH_tt_Vector3*)&p);
-        vector cur = GEEA_Mover_Functions_GetCurrentPosition();
-        vector d = cur - p;
-        if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&d) < 0.0f) {
+        if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&(GEEA_Mover_Functions_GetCurrentPosition() - GM_PosOf((OBJ*)lbl_1_bss_D40))) < 0.0f) {
             return 1;
         }
     }
     return 0;
 }
 
-// NONMATCHING: 99.6% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentDirectionWithBlend(vector v) {
     SCR2CPP_Context ctx(m_scr);
     v.z = 0.0f;
@@ -982,21 +966,19 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentDirectionWithBlend(vector v
         if (MTH_FloatNullEpsilon_C(MTH_FloatAbs_C(v.z) - 1.0f)) {
             return;
         }
-        MTH_tt_Matrix44 d = GEEA_Mover_Functions_SetMatrixToDir(*(MTH_tt_Matrix44*)((char*)m_initVars + 0xa2c), v);
-        GEEA_Mover_Functions_SetCurrentRotationWithBlend(d);
+        GEEA_Mover_Functions_SetCurrentRotationWithBlend(GEEA_Mover_Functions_SetMatrixToDir(*(MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), v));
     }
 }
 
-// NONMATCHING: 98.6% stack slot / register allocation differs from original (logic matches)
+inline const vector& GM_Ref(const vector& v) { return v; }
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentDirectionWithBlendAndCheckDir(vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (GEEA_Mover_SightIsRevert(v)) {
-        v = vector(-v.x, -v.y, -v.z);
+        v = GM_Ref(vector(-v.x, -v.y, -v.z));
     }
     GEEA_Mover_Functions_SetCurrentDirectionWithBlend(v);
 }
 
-// NONMATCHING: 99.6% stack slot / register allocation differs from original (logic matches)
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentDirection(vector v) {
     SCR2CPP_Context ctx(m_scr);
     v.z = 0.0f;
@@ -1005,8 +987,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentDirection(vector v) {
         if (MTH_FloatNullEpsilon_C(MTH_FloatAbs_C(v.z) - 1.0f)) {
             return;
         }
-        MTH_tt_Matrix44 d = GEEA_Mover_Functions_SetMatrixToDir(*(MTH_tt_Matrix44*)((char*)m_initVars + 0xa2c), v);
-        GEEA_Mover_Functions_SetCurrentRotation(d);
+        GEEA_Mover_Functions_SetCurrentRotation(GEEA_Mover_Functions_SetMatrixToDir(*(MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), v));
     }
 }
 

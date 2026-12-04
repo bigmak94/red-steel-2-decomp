@@ -775,3 +775,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Store then reload of the same handle: `*(void* volatile*)&o.m_handle` at the reload.
 - Inline wrapper around a call whose arguments are all temps (`SightSetV(o, Normed(vector(a-b)), vector(0,0,1))`)
   forces strict right-to-left construction; the up-vector temp gets the lowest slot.
+
+## Round 5 batch 15 (+23 OK; P0362, P0363 fully matched)
+- Matrix44 temps with swapped slots: `F(M44Mul(&m, GetX()))` with an inline by-value wrapper (pre-order layout:
+  argument copy, wrapper result, inner call). A Matrix44-returning wrapper with a variable float (`M44Blend`) inlines.
+- Signal copied by a lwzu/stwu loop of 10 iterations + one word: `*(struct{long w[21];}*)dst = *(...)&sig;`.
+- Two handle loads across two loops: declare `unsigned long hm; void* h1; long j; void* h2; long i;` up front, load
+  h2 volatile, reload through an inline `PosOf(const object&)`.
+- Component-wise add with the first call in the lower slot: `d = &Ref2(GetB(), c = &GetA()); vector r(d->x + c->x, ...)`.
+- A string label `A` on an otherwise exact function can be a literal newline (CRLF) or UTF-8 byte inside the string
+  (`ê` must be `\xea`). `build/tmp/fix5_b15/whyce.py <file> <sym>` prints the failing constant comparison.
+- Tooling: in a Bash heredoc `\n` / `\x` can become real bytes in Python; build backslashes with chr(92).

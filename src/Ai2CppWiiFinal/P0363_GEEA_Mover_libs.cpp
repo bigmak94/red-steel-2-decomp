@@ -819,18 +819,14 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_IsPointed() {
 
 
 static inline vector DiffByRef(const vector& a, const vector& b) { return a - b; }
-// NONMATCHING: 99.4% (the two inline vector temporaries of the diff calls get swapped stack slots)
+inline vector GM_NormedF(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 long GEEA_Mover_libs::GEEA_Mover_Functions_IsInFieldOfView() {
     SCR2CPP_Context ctx(m_scr);
     vector d = DiffByRef(GEEA_Mover_Functions_GetCurrentPosition(), GEEA_Mover_Functions_GetPlayerPosition());
     vector v = DiffByRef(GEEA_Mover_Functions_GetFrontExactMiddleOfPlayerPosition(), GEEA_Mover_Functions_GetPlayerPosition());
-    vector nd;
-    vector nv;
     d.z = 0.0f;
     v.z = 0.0f;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&nv);
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&nd);
-    float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&nd, (MTH_tt_Vector3*)&nv);
+    float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&GM_NormedF(d), (MTH_tt_Vector3*)&GM_NormedF(v));
     long r = (dot > 0.95f);
     return r;
 }

@@ -805,15 +805,11 @@ vector GEEA_Mover_libs::GEEA_Mover_Functions_ClampVectorSize(vector v, float max
     }
     return v;
 }
-// NONMATCHING: 99% stack slot order of the normalized-offset temporaries
+inline vector CV_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &r); return r; }
 vector GEEA_Mover_libs::GEEA_Mover_Functions_ClampVector(vector a, vector b, float limit) {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_VecDistance_C(&b, &a) > limit) {
-        vector d = b - a;
-        vector n;
-        MTH_VecNormalize_C(&d, &n);
-        vector s = n * limit;
-        return a + s;
+        return a + CV_Normed(b - a) * limit;
     }
     return b;
 }
@@ -896,44 +892,48 @@ long GEEA_Mover_libs::GEEA_Mover_IsColinear(vector a, vector b) {
     MTH_VecCrossProduct_C(&a, &b, &c);
     return MTH_VecNullEpsilon_C(&c);
 }
-// NONMATCHING: 96% loop 2 has no self-handle check; loop 1 re-reads handle into a second register
+inline vector GM_PosOfO(const object& o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, &r); return r; }
+inline vector GM_PosOf2(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidate(vector origin, vector dir, float maxSqDist, float bestAngle, float minSqDist) {
     SCR2CPP_Context ctx(m_scr);
     object best;
+    vector pos;
+    vector d;
+    unsigned long hm;
+    void* h1;
+    long j;
+    void* h2;
+    long i;
     long n = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_D38, 0, 0)))->GeeaManager_GetEnemyActiveCount();
-    for (long i = 0; i < n; i++) {
-        void* h1 = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_D38, 0, 0)))->GeeaManager_GetEnemyActive(i).m_handle;
-        if (h1 != (void*)SCR_ObjMe_C()) {
-            vector t;
-            OBJ_PosGet_C((OBJ*)h1, &t);
-            vector pos;
-            pos = t;
-            vector d;
+    for (i = 0; i < n; i++) {
+        object* ep = &((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_D38, 0, 0)))->GeeaManager_GetEnemyActive(i);
+        h1 = ep->m_handle;
+        hm = *(volatile unsigned long*)&ep->m_handle;
+        if (hm != (unsigned long)SCR_ObjMe_C()) {
+            pos = GM_PosOf2((OBJ*)h1);
             d = pos - origin;
             if (!(MTH_VecSqrNorm_C(&d) > maxSqDist)) {
                 float ang = MTH_VecAbsAngle_C(&dir, &d);
                 if (!(ang > bestAngle)) {
                     bestAngle = ang;
-                    best.m_handle = h1;
+                    best.m_handle = (void*)h1;
                 }
             }
         }
     }
     n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
-    for (long i = 0; i < n; i++) {
-        void* h2 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i).m_handle;
-        vector t;
-        OBJ_PosGet_C((OBJ*)h2, &t);
-        vector pos;
-        pos = t;
-        vector d;
+    for (j = 0; j < n; j++) {
+        object* ep2 = &((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(j);
+        h2 = *(void* volatile*)&ep2->m_handle;
+        pos = GM_PosOfO(*ep2);
         d = pos - origin;
-        if (!(MTH_VecSqrNorm_C(&d) > maxSqDist)) {
-            if (!(MTH_VecSqrNorm_C(&d) < minSqDist)) {
+        float sq = MTH_VecSqrNorm_C(&d);
+        if (!(sq > maxSqDist)) {
+            if (!(sq < minSqDist)) {
                 float ang = MTH_VecAbsAngle_C(&dir, &d);
                 if (!(ang > bestAngle)) {
                     bestAngle = ang;
-                    best.m_handle = h2;
+                    best.m_handle = (void*)h2;
                 }
             }
         }
@@ -954,7 +954,6 @@ object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidateRadius(vector origin, vect
     float b = f3 + f4;
     return GEEA_Mover_GetDirBestCandidate(origin - s, dir, a * a, bestAngle, b * b);
 }
-// NONMATCHING: 99% stack slot order of the vector temporaries
 vector GEEA_Mover_libs::GEEA_Mover_GetDirToCandidateRadius(vector origin, vector dir, float radius, object obj) {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_VecNull_C(&dir)) {
@@ -966,12 +965,15 @@ vector GEEA_Mover_libs::GEEA_Mover_GetDirToCandidateRadius(vector origin, vector
     vector n;
     MTH_VecNormalize_C(&dir, &n);
     float dp = MTH_VecDotProduct_C(&n, &off);
-    vector w = (origin + n * dp) - pos;
+    vector proj = origin + n * dp;
+    vector w = proj - pos;
     float len = MTH_VecNorm_C(&w);
     if (len < radius) {
         return dir;
     }
-    return (pos + w * (radius / len)) - origin;
+    vector s = w * (radius / len);
+    vector p2 = pos + s;
+    return p2 - origin;
 }
 void GEEA_Mover_libs::GEEA_Mover_Functions_Helper_StaticInit() {
     lbl_1_bss_D38 = LOA_pt_KeySearchRealAddress(0xa9300199, 0);

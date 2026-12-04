@@ -137,6 +137,7 @@ void Global_ResetCheckstock(SCR*, object, long*);
 static const char sbP0358[] = "[Streaming] All AI are loaded !!\n\0\0\0[Streaming] AI are not loaded !!\n\0\0\0[Streaming] Loading :\0\0\0 ";
 long SCR_IsValidSignal_C(SCR_tt_Signal_*);
 void SCR_ResetStock_C(ViD_tt_Stock_*);
+struct LM_Stock { long w[0x23]; };
 void DBG_TraceColorSet_C(long);
 void DBG_TraceEOL_C(SCR*, long);
 void Debug_TraceEnemyTypeName(SCR*, object, long, long);
@@ -145,7 +146,6 @@ long Global_GetEnemyMainType(SCR*, object, long);
 
 
 // ---- P0358 functions (address order) ----
-// NONMATCHING: 98.9% last register/stack order of the packed-field else branch
 void RS2_LoadingManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (((long*)SCR_go_GetUniverseInit())[0x4f63]) {
@@ -165,10 +165,7 @@ void RS2_LoadingManager_libs::Actor_CheckpointExchange(long* data, long mode) {
     } else {
         data[0] = IVL(0x290);
         data[1] = IVL(0x294);
-        long t3 = IVL(0x2a4) << 24;
-        long t2 = IVL(0x2a0) << 16;
-        long t1 = IVL(0x29c) << 8;
-        data[2] = (t2 + IVL(0x298)) + (t3 + t1);
+        data[2] = IVL(0x298) + (IVL(0x29c) << 8) + (IVL(0x2a0) << 16) + (IVL(0x2a4) << 24);
         data[3] = IVL(0x2c8);
         data[4] = IVL(0x2cc);
     }
@@ -190,20 +187,11 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_RequestSaveAfterfirstLoading(lo
     *(long*)((char*)m_initVars + 0x2b0) = v;
 }
 
-// NONMATCHING: 81.6% signal copy loop lwzu/stwu pattern not reproduced
+struct LM_SigW { long w[21]; };
 void RS2_LoadingManager_libs::RS2_LoadingManager_RegisterMasksSetup(SCR_tt_Signal_ sig, long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (idx < 4) {
-        unsigned long* s = (unsigned long*)&sig;
-        unsigned long* q = (unsigned long*)((char*)m_initVars + idx * 0x54 + 0xE8);
-        unsigned long* p = s - 1;
-        for (long i = 0; i < 10; i++) {
-            unsigned long a = p[1];
-            unsigned long b = *(p += 2);
-            q[1] = a;
-            *(q += 2) = b;
-        }
-        q[1] = p[1];
+        *(LM_SigW*)((char*)m_initVars + idx * 0x54 + 0xec) = *(LM_SigW*)&sig;
     }
 }
 
@@ -232,13 +220,13 @@ long RS2_LoadingManager_libs::RS2_LoadingManager_GetLoadedAIType(long idx) {
     return r;
 }
 
-// NONMATCHING: 91.0% stack frame layout (0xf0 original) and branch order of debug-flag chain
+// NONMATCHING: 91.1% debug strings use a pooled base register (needs pool_data), ctx/arr slot order, st[1] if-chain layout
 void RS2_LoadingManager_libs::RS2_LoadingManager_SetupMasks(unsigned long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 200; i++) {
         ((long*)SCR_go_GetUniverseInit())[0x4e4d + i] = 0;
     }
-    long st[3];
+    long st[0x23];
     SCR_ResetStock_C((ViD_tt_Stock_*)st);
     st[0] = a;
     st[1] = (IVL(0x2a4) << 24) + (IVL(0x29c) << 8) + ((IVL(0x2a0) << 16) + IVL(0x298));
@@ -301,7 +289,7 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_SetupMasks(unsigned long a, lon
         DBG_TraceEOL_C(m_scr, 5);
     }
     ObjFromHandle o3((long)m_obj);
-    long arr[3];
+    long arr[6];
     Global_ResetCheckstock(m_scr, o3, arr);
     arr[0] = st[0];
     arr[1] = st[1];
@@ -340,10 +328,10 @@ long RS2_LoadingManager_libs::RS2_LoadingManager_SetInitialGroup(unsigned long a
     return r;
 }
 
-// NONMATCHING: 99.5% stack local/register order of the signal temp
 void RS2_LoadingManager_libs::RS2_LoadingManager_WarnInstigator(SCR_tt_Signal_ sig, long v) {
     SCR2CPP_Context ctx(m_scr);
-    long loc = v;
+    LM_Stock loc;
+    loc.w[0] = v;
     SCR_CallSignal_C((SCR_tt_Signal_*)&sig, (ViD_tt_Stock_*)&loc);
 }
 
@@ -385,7 +373,6 @@ long RS2_LoadingManager_libs::RS2_LoadingManager_ManagerCallback(ViD_tt_Stock_& 
     return 0;
 }
 
-// NONMATCHING: 89.5% signal copy loop and stack frame (0x80 vs ours) differ
 void RS2_LoadingManager_libs::RS2_LoadingManager_CancelCurrentLoad(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x2a8) != 0) {
@@ -395,23 +382,11 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_CancelCurrentLoad(long a, long 
     *(long*)((char*)m_initVars + 0x2c0) = b;
     SCR_tt_Signal_ sig;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "RS2_LoadingManager_ManagerCallback", &RS2_LoadingManager_libs::TRIGGER_RS2_LoadingManager_ManagerCallback);
-    {
-        unsigned long* sp = (unsigned long*)&sig;
-        unsigned long* p = sp - 1;
-        unsigned long* q = (unsigned long*)((char*)m_initVars + 4);
-        for (long i = 0; i < 10; i++) {
-            unsigned long x = p[1];
-            unsigned long y = *(p += 2);
-            q[1] = x;
-            *(q += 2) = y;
-        }
-        q[1] = p[1];
-    }
+    *(LM_SigW*)((char*)m_initVars + 8) = *(LM_SigW*)&sig;
     ((long*)SCR_go_GetUniverseInit())[0x4f2f] = 1;
     SCR_TrackChange_C(0, lbl_1_bss_D14);
 }
 
-// NONMATCHING: 89.3% early-exit block layout and signal copy loop differ
 void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroup(const object o, SCR_tt_Signal_ s, unsigned long a, long unused, unsigned long b, long d) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0xd4) != 0 && IVL(0xe4) == 0) {
@@ -420,47 +395,39 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroup(const object o, SCR_t
         }
         if ((unsigned long)IVL(0x5c) == a) {
             RS2_LoadingManager_WarnInstigator(s, 4);
+            return;
         }
-    } else {
-        if (IVL(0xd8) != 0) {
-            if (IVL(0x2a8) != 0) {
-                DBG_TraceString_C(m_scr, 5, "[Loading] LdgMg: overwriting pending load request\n");
-            }
-            RS2_LoadingManager_WarnInstigator(*(SCR_tt_Signal_*)((char*)m_initVars + 0x70), 2);
-        }
-        IVL(0x2ac) = IVL(0x2ac) + 1;
-        IVL(0x6c) = (long)o.m_handle;
-        {
-            unsigned long* sp = (unsigned long*)&s;
-            unsigned long* p = sp - 1;
-            unsigned long* q = (unsigned long*)((char*)m_initVars + 0x6c);
-            for (long i = 0; i < 10; i++) {
-                unsigned long x = p[1];
-                unsigned long y = *(p += 2);
-                q[1] = x;
-                *(q += 2) = y;
-            }
-            q[1] = p[1];
-        }
-        IVL(0xc4) = a;
-        if (b != 0) {
-            IVL(0xc8) = b;
-        } else {
-            IVL(0xc8) = IVL(0x294);
-        }
-        IVL(0xcc) = d;
-        IVL(0xd0) = IVL(0x2ac);
-        IVL(0xd8) = 1;
     }
+    if (IVL(0xd8) != 0) {
+        if (IVL(0x2a8) != 0) {
+            DBG_TraceString_C(m_scr, 5, "[Loading] LdgMg: overwriting pending load request\n");
+        }
+        RS2_LoadingManager_WarnInstigator(*(SCR_tt_Signal_*)((char*)m_initVars + 0x70), 2);
+    }
+    IVL(0x2ac) = IVL(0x2ac) + 1;
+    IVL(0x6c) = (long)o.m_handle;
+    *(LM_SigW*)((char*)m_initVars + 0x70) = *(LM_SigW*)&s;
+    IVL(0xc4) = a;
+    if (b != 0) {
+        IVL(0xc8) = b;
+    } else {
+        IVL(0xc8) = IVL(0x294);
+    }
+    IVL(0xcc) = d;
+    IVL(0xd0) = IVL(0x2ac);
+    IVL(0xd8) = 1;
 }
 
-// NONMATCHING: 82.1% stack slot order of the signal temp vs CreateSignal result
+inline object LM_ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+inline SCR_tt_Signal_ LM_MakeSig(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&)) {
+    SCR_tt_Signal_ s;
+    ((void (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&s, scr, name, cb);
+    return s;
+}
 void RS2_LoadingManager_libs::RS2_LoadingManager_LoadGroupNoCB(unsigned long a, unsigned long b, long c) {
     SCR2CPP_Context ctx(m_scr);
-    SCR_tt_Signal_ sig;
-    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "RS2_LoadingManager_ManagerCallback", &RS2_LoadingManager_libs::TRIGGER_RS2_LoadingManager_ManagerCallback);
-    ObjFromHandle o(SCR_ObjMe_C());
-    RS2_LoadingManager_LoadGroup(o, sig, a, 1, b, c);
+    SCR_tt_Signal_ sig = LM_MakeSig(m_scr, (char*)"RS2_LoadingManager_ManagerCallback", &RS2_LoadingManager_libs::TRIGGER_RS2_LoadingManager_ManagerCallback);
+    RS2_LoadingManager_LoadGroup(LM_ObjMe(), sig, a, 1, b, c);
 }
 
 void RS2_LoadingManager_libs::RS2_LoadingManager_AnticipateLastLoaded(unsigned long a, long b) {
@@ -476,16 +443,10 @@ long RS2_LoadingManager_libs::TExec_LoadGroup(ViD_tt_Stock_& s) {
     return 0;
 }
 
-// NONMATCHING: 99.1% branch/merge layout of the busy check
 long RS2_LoadingManager_libs::RS2_LoadingManager_IsLoadingfinished() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
-    long busy = 1;
-    if (IVL(0xd8) == 0) {
-        if (IVL(0xd4) == 0) {
-            busy = 0;
-        }
-    }
+    long busy = (IVL(0xd8) != 0 || IVL(0xd4) != 0);
     if (!busy) {
         if (((long*)SCR_go_GetUniverseInit())[0x4f3c] == -1) {
             r = 1;

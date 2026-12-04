@@ -749,22 +749,19 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_SlashDetected() {
     return __r;
 }
 
-// NONMATCHING: 99.6% stack slot order of pointer/position temporaries differs
+inline const vector& GM_RefP(const vector& v, const vector*) { return v; }
+inline vector GM_NormedP(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 long GEEA_Mover_libs::GEEA_Mover_Functions_IsPointerOnMe() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     vector pd = GEEA_Mover_Functions_GetPointerDirection();
     vector d;
-    vector pp = GEEA_Mover_Functions_GetPlayerPosition();
-    vector rp = GEEA_Mover_Functions_GetCurrentRealPosition();
-    d.x = rp.x - pp.x;
-    d.y = rp.y - pp.y;
-    d.z = rp.z - pp.z;
-    vector p;
-    vector n;
-    MTH_VecNormalize_C(&d, &n);
-    MTH_VecNormalize_C(&pd, &p);
-    float dot = MTH_VecDotProduct_C(&p, &n);
+    const vector* pp;
+    const vector* rp = &GM_RefP(GEEA_Mover_Functions_GetCurrentRealPosition(), pp = &GEEA_Mover_Functions_GetPlayerPosition());
+    d.z = rp->z - pp->z;
+    d.y = rp->y - pp->y;
+    d.x = rp->x - pp->x;
+    float dot = MTH_VecDotProduct_C(&GM_NormedP(pd), &GM_NormedP(d));
     long __r = dot > 0.98f;
     SCR2CPP_PopContext(ctx);
     return __r;
@@ -879,36 +876,27 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Extended_StaticInit() {}
 
 long GEEA_Mover_libs::GEEA_Mover_Functions_Player_Info_Extended_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 96.2% register allocation of loop locals differs
+inline vector GM_PosOfN(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 float GEEA_Mover_libs::GEEA_Mover_GetNearestNPCSq() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     object arr[28];
-    float zero;
+    long i;
     float best = -1.0f;
     ZDE* z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, FLD(long, m_initVars, 0x60c));
     DBG_Assert_C((long)z, (char*)"la valeur entr\xe9 pour la zde d'explosion du drone est invalide.");
     if (z != 0) {
         ZDE_SortRef_C(z, 2);
         long n = ZDE_ZdeMdfGetAllOverlaps_C(z, (OBJ**)arr, 0x1c, 1);
-        zero = 0.0f;
-        for (long i = 0; i < n; i++) {
+        for (i = 0; i < n; i++) {
             if (arr[i].m_handle == lbl_1_bss_D5C) continue;
             OBJ* m = OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle(arr[i].m_handle), lbl_1_bss_D58);
             if (m == 0) continue;
-            if (best > zero) {
-                vector p;
-                OBJ_PosGet_C((OBJ*)arr[i].m_handle, &p);
-                vector c = GEEA_Mover_Functions_GetCurrentPosition();
-                vector df = p - c;
-                float d2 = MTH_VecSqrNorm_C(&df);
+            if (best > 0.0f) {
+                float d2 = MTH_VecSqrNorm_C(&(GM_PosOfN((OBJ*)arr[i].m_handle) - GEEA_Mover_Functions_GetCurrentPosition()));
                 best = MTH_FloatMin_C(best, d2);
             } else {
-                vector p;
-                OBJ_PosGet_C((OBJ*)arr[i].m_handle, &p);
-                vector c = GEEA_Mover_Functions_GetCurrentPosition();
-                vector df = p - c;
-                best = MTH_VecSqrNorm_C(&df);
+                best = MTH_VecSqrNorm_C(&(GM_PosOfN((OBJ*)arr[i].m_handle) - GEEA_Mover_Functions_GetCurrentPosition()));
             }
         }
     }
@@ -926,13 +914,14 @@ vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection() 
     return r;
 }
 
-// NONMATCHING: 99.8% stack slot order of the two helper results differs
+inline const vector& GM_Ref2(const vector& v, const vector*) { return v; }
 vector GEEA_Mover_libs::GEEA_Mover_Functions_GetFrontExactMiddleOfMyPosition() {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
-    vector cur = GEEA_Mover_Functions_GetCurrentPosition();
-    vector dir = GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection();
-    vector __r = vector(dir.x + cur.x, dir.y + cur.y, dir.z + cur.z);
+    const vector* c;
+    const vector* d;
+    d = &GM_Ref2(GEEA_Mover_Functions_GetFrontExactMiddleOfMyDirection(), c = &GEEA_Mover_Functions_GetCurrentPosition());
+    vector __r(d->x + c->x, d->y + c->y, d->z + c->z);
     SCR2CPP_PopContext(ctx);
     return __r;
 }
@@ -994,7 +983,6 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_CanAttack() {
     return __r;
 }
 
-// NONMATCHING: 99.8% stack slots of temporaries and constant load order differ
 long GEEA_Mover_libs::GEEA_Mover_IsInSin(vector v, float f, long b) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -1003,10 +991,10 @@ long GEEA_Mover_libs::GEEA_Mover_IsInSin(vector v, float f, long b) {
     d.z = 0.0f;
     dir.z = 0.0f;
     if (b != 0) {
-        vector t = -dir;
-        dir.x = t.x;
-        dir.y = t.y;
-        dir.z = t.z;
+        vector* t = &(-dir);
+        dir.x = t->x;
+        dir.y = t->y;
+        dir.z = t->z;
     }
     if (MTH_VecNull_C(&d) == 0) MTH_VecSetNormalize_C(&d);
     float dot = MTH_VecDotProduct_C(&d, &dir);
