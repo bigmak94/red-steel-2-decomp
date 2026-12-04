@@ -535,7 +535,7 @@ void RS2_Menu_libs::Menu_CustomSensitivity_InitDefaultMarkers() {
 }
 
 // Menu_CustomSensitivity_RefreshDeadZone__13RS2_Menu_libsFl
-// NONMATCHING: 99.1% register coloring of the int temporaries (r26/r27/r28/r30/r31) in both a!=0 blocks
+// NONMATCHING: 99.3% register coloring of the int temporaries (r26/r27/r28) in both a!=0 blocks (parameter a is reused as a script variable in the second block)
 void RS2_Menu_libs::Menu_CustomSensitivity_RefreshDeadZone(long a) {
     SCR2CPP_Context ctx(m_scr);
     long id = 0xCF396197;
@@ -560,10 +560,10 @@ void RS2_Menu_libs::Menu_CustomSensitivity_RefreshDeadZone(long a) {
     MGM_SetIntProperty_C(id, 0x21, 0xc, r27, 1);
     MGM_SetIntProperty_C(id, 0x20, 0xc, (MGM_GetViewportHeight_C() - r27) / 2, 1);
     if (a != 0) {
-        long r30 = (MGM_GetViewportHeight_C() - (long)f31) / 2;
-        long d = r30 - MGM_GetIntProperty_C(0x4AEA5EB5, 0x21, 0xc);
-        r30 = MTH_IntMax_C(d, (MGM_GetViewportHeight_C() * 7) / 100);
-        long mn = MTH_IntMin_C(MGM_GetViewportHeight_C() / 2, r30);
+        a = (MGM_GetViewportHeight_C() - (long)f31) / 2;
+        long d = a - MGM_GetIntProperty_C(0x4AEA5EB5, 0x21, 0xc);
+        a = MTH_IntMax_C(d, (MGM_GetViewportHeight_C() * 7) / 100);
+        long mn = MTH_IntMin_C(MGM_GetViewportHeight_C() / 2, a);
         MGM_SetIntProperty_C(0x4AEA5EB5, 0x20, 0xc, mn, 1);
         Menu_CustomSensitivity_SetIntToText((long)(100.0f * f30), 0x4AEA5EB5);
     }

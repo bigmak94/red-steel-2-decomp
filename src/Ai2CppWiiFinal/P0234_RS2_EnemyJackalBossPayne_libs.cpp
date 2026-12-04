@@ -1470,7 +1470,7 @@ static unsigned long lbl_1_bss_848;
 static unsigned long lbl_1_bss_84C;
 
 
-#define SE_IDX (*(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c)
+#define SE_AT(d) ((char*)m_initVars + (d) + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c)
 
 
 #define CA_SET870(k) do { *(long*)((char*)m_vars + 0x870) = (k); goto CA_END; } while (0)
@@ -1800,16 +1800,19 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_DeathVanishEnd() {
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_DisableAll();
 }
 
-// NONMATCHING: 79.0% base register scheduling of the lbl_1_bss_820 block
+#pragma push
+#pragma opt_propagation off
 void RS2_EnemyJackalBossPayne_libs::EnemyJackalBossPayne_Behaviour_StaticInit() {
-    lbl_1_bss_820.w[6] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304D57, 0);
-    lbl_1_bss_820.w[5] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B303712, 0);
-    lbl_1_bss_820.w[4] = (unsigned long)LOA_pt_KeySearchRealAddress(0x073036D7, 0);
-    lbl_1_bss_820.w[3] = (unsigned long)LOA_pt_KeySearchRealAddress(0x4D315097, 0);
-    lbl_1_bss_820.w[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x100004E1, 0);
-    lbl_1_bss_820.w[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304ECE, 0);
-    lbl_1_bss_820.w[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x07301301, 0);
+    unsigned long* p = lbl_1_bss_820.w;
+    p[6] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304D57, 0);
+    p[5] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B303712, 0);
+    p[4] = (unsigned long)LOA_pt_KeySearchRealAddress(0x073036D7, 0);
+    p[3] = (unsigned long)LOA_pt_KeySearchRealAddress(0x4D315097, 0);
+    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x100004E1, 0);
+    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304ECE, 0);
+    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x07301301, 0);
 }
+#pragma pop
 
 long RS2_EnemyJackalBossPayne_libs::EnemyJackalBossPayne_Behaviour_Init(SCR* scr) {
     return 0;
@@ -2115,14 +2118,16 @@ long RS2_EnemyJackalBossPayne_libs::EnemyJackalBossPayne_BehaviourImpact_Init(SC
     return 0;
 }
 
-// NONMATCHING: 95.0% register allocation of loop counters
 void RS2_EnemyJackalBossPayne_libs::Enemy_ForceLockTargetOnEnemy(long k) {
     SCR2CPP_Context ctx(m_scr);
-    object ma = ObjFromPtr(SCR_MainActorGet_C(0));
-    if (ma.m_handle == 0) {
+    void* h;
+    long i;
+    long n = 0;
+    OBJ* ma = SCR_MainActorGet_C(0);
+    if (ma == 0) {
         return;
     }
-    void* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ma, lbl_1_bss_84C);
+    void* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(ma), lbl_1_bss_84C);
     if (mod == 0) {
         return;
     }
@@ -2134,13 +2139,13 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_ForceLockTargetOnEnemy(long k) {
     if (cnt == 1) {
         return;
     }
-    long n = 0;
-    for (long i = 0; i < cnt; i++) {
-        object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
-        OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), e, lbl_1_bss_848);
-        if ((unsigned long)e.m_handle != (unsigned long)SCR_ObjMe_C()) {
+    for (i = 0; i < cnt; i++) {
+        object* e = (object*)&((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
+        h = (void*)*(volatile long*)&e->m_handle;
+        OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), *e, lbl_1_bss_848);
+        if ((unsigned long)h != (unsigned long)SCR_ObjMe_C()) {
             if (n == k) {
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_TriggerLock_Forced(e);
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_TriggerLock_Forced(ObjFromPtr(h));
             }
             n++;
         }
@@ -2212,13 +2217,12 @@ RD:
     return e;
 }
 
-// NONMATCHING: 95.6% jump table block order and index register allocation
 long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessCombo_StartElement(long e) {
     SCR2CPP_Context ctx(m_scr);
     long r31;
     long r;
     *(long*)((char*)m_initVars + 0x94) = 0;
-    if ((unsigned long)(*(long*)((char*)m_vars + 0x870) - 0xd) > 3) {
+    if (*(long*)((char*)m_vars + 0x870) < 0xd || *(long*)((char*)m_vars + 0x870) > 0x10) {
         if (*(long*)((char*)m_vars + 0x870) == 0xa) {
             *(float*)((char*)m_vars + 0x2c40) = TIME_Get_C();
             long rv1 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(-1);
@@ -2270,26 +2274,32 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessCombo_StartElement(long e) {
             case 0x13: case 0x14: case 0x15: case 0x1a: case 0x1c: case 0x1e:
                 r31 = Enemy_JKB_ChooseLightAttackLR(0x16, 0x12, 0x11, 0x17, 0x1b, 0x1d);
                 break;
-            case 0x17:
-                r31 = 0x18;
-                break;
             case 0x19:
                 r31 = 0x1a;
+                break;
+            case 0x17:
+                r31 = 0x18;
                 break;
             default:
                 r31 = 0x14;
                 break;
             }
             if (*(long*)((char*)m_initVars + (unsigned long)(r31 * 0xdc) + 0x300c) == 2) {
-                *(float*)((char*)m_initVars + SE_IDX + 0x584c) = 0.0f;
+                *(float*)(SE_AT(0x584c)) = 0.0f;
             } else {
-                *(float*)((char*)m_initVars + SE_IDX + 0x584c) = 0.4f;
+                *(float*)(SE_AT(0x584c)) = 0.4f;
             }
             goto TAIL;
         }
     }
-    r31 = *(long*)((char*)m_initVars + SE_IDX + 0x5834);
+    r31 = *(long*)(SE_AT(0x5834));
     switch (*(long*)((char*)m_vars + 0x880)) {
+    case 0x17:
+        r31 = 0x18;
+        break;
+    case 0x19:
+        r31 = 0x1a;
+        break;
     case 0x11: case 0x12: case 0x16: case 0x18: case 0x1b:
         if (TIME_Get_C() - *(float*)((char*)m_vars + 0x2c44) > 9.0f) {
             r = MTH_IntRand_C(0, 2);
@@ -2313,27 +2323,21 @@ long RS2_EnemyJackalBossPayne_libs::Enemy_ProcessCombo_StartElement(long e) {
         case 2: r31 = 0x1d; break;
         }
         break;
-    case 0x19:
-        r31 = 0x1a;
-        break;
-    case 0x17:
-        r31 = 0x18;
-        break;
     default:
         break;
     }
     if (*(long*)((char*)m_initVars + (unsigned long)(r31 * 0xdc) + 0x300c) == 2) {
-        *(float*)((char*)m_initVars + SE_IDX + 0x584c) = 0.0f;
+        *(float*)(SE_AT(0x584c)) = 0.0f;
     } else {
-        *(float*)((char*)m_initVars + SE_IDX + 0x584c) = 0.8f;
+        *(float*)(SE_AT(0x584c)) = 0.8f;
     }
 TAIL:
     if (r31 != -1) {
-        *(long*)((char*)m_initVars + SE_IDX + 0x5834) = r31;
+        *(long*)(SE_AT(0x5834)) = r31;
         if ((unsigned long)(r31 - 0x1d) <= 1) {
-            *(float*)((char*)m_initVars + SE_IDX + 0x5850) = 0.2f;
+            *(float*)(SE_AT(0x5850)) = 0.2f;
         } else {
-            *(float*)((char*)m_initVars + SE_IDX + 0x5850) = 0.0f;
+            *(float*)(SE_AT(0x5850)) = 0.0f;
         }
     }
     long rv2 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(-1);

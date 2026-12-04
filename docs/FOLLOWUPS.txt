@@ -258,3 +258,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   -1.0f (was 1.0f) and early return on the error path; RS2_Hud_IngredientTooltips_Update vertical screen test 94.0
   (was 47.0), vertical offset 47.0 (was 63.0), sin term * 1.4142 (was 1.0); P0169 Enemy_Sfx_Protect null skeleton
   leaves through the normal exit (was early return).
+- Fix (round 6 batch 27): P0339 InputManager_GetPointerPosition declared as returning `vector` through a hidden pointer
+  (was a two-float struct in registers: wrong ABI); P0234 ProcessCombo_StartElement 0x880 switch case layout.
+  Workaround (not original form): P0190 ProcessProtectOnTakeDamage 0x48C toggle reloads m_vars through a volatile local.

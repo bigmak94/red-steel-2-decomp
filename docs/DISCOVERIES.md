@@ -1105,3 +1105,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `if (X == 0) return;` inside a switch case whose asm branches to the shared exit is really `break;`.
 - Drop a cached queue-count local: re-read the field in each expression (`if (IVL(a) == 5)` then `(IVL(b)+IVL(a)) % 5`).
 - A rewrite that removes the last use of a vector operator the unit emitted: keep it with a small helper at file end.
+
+## Round 6 batch 27 (P0339 SfxManager 20/20, P0234 Boss Payne 49 -> 52, P0315 Menu 26 -> 27)
+- An engine call whose result the target writes to a stack slot through r3 returns a struct through a hidden pointer:
+  check other files' declarations (`vector InputManager_GetPointerPosition()`) before inventing a small struct.
+- Two-level table address with swapped final add: integer math `(long)m_initVars + row*S1 + col*S2 + disp`.
+- Range guard form changes top-of-function register order: `x < a || x > b` vs `(unsigned long)(x - a) > n`.
+- Scripts reuse dead parameters as variables in later blocks (moves r30/r31 reuse into place).
+- Shared exit blocks (`RET1: return 1;`) placed where the target lays them out (after a sibling goto block):
+  P0190 97.4 -> 99.3 alone.

@@ -28,7 +28,7 @@ public:
 };
 class RS2_InputManager_libs {
 public:
-    PtrPos InputManager_GetPointerPosition();
+    vector InputManager_GetPointerPosition();
 };
 
 // statics written by StaticInit, read by Loop / Init
@@ -206,21 +206,21 @@ public:
 
 
 // ===== bodies =====
-inline PtrPos PointerPosOf(void* native) { return ((RS2_InputManager_libs*)native)->InputManager_GetPointerPosition(); }
 // Loop has no context guard (no PushContext in the original).
-#define SFX_REMOVE_AT(ii) { IV_L(0x14) = IV_L(0x14) - 1; IV_L(0x18 + (ii) * 4) = IV_L(0x18 + IV_L(0x14) * 4); IV_L(0x18 + IV_L(0x14) * 4) = -1; }
-// NONMATCHING: 90.1% stack/register allocation of the loop locals and float-conversion scheduling differ
+#define SFX_REMOVE_AT(ii) { IV_L(0x14) = IV_L(0x14) - 1; *(long*)((char*)m_initVars + (ii) * 4 + 0x18) = *(long*)((char*)m_initVars + IV_L(0x14) * 4 + 0x18); *(long*)((char*)m_initVars + IV_L(0x14) * 4 + 0x18) = -1; }
+#define SFX_FLT(k, d) (*(long*)((char*)m_initVars + (d) + (k) * 0x30))
 long RS2_SfxManager::_SfxManager_Loop() {
+    vector a;
     float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
-    for (long i = 0; i < IV_L(0x14); i++) {
+    long i;
+    for (i = 0; i < IV_L(0x14); i++) {
         long id = *(long*)((char*)m_initVars + i * 4 + 0x18);
-        char* e = (char*)m_initVars + id * 0x44;
-        if (*(long*)(e + 0x3E00) == 0) {
+        if (*(long*)((char*)m_initVars + id * 0x44 + 0x3E00) == 0) {
             SFX_REMOVE_AT(i);
             i--;
         } else {
             long r = 0;
-            if (*(long*)(e + 0x3E00) != 2) r = MDF_Geti_C(*(MDF**)(e + 0x3DF4), 0x3b, 0);
+            if (*(long*)((char*)m_initVars + id * 0x44 + 0x3E00) != 2) r = MDF_Geti_C(*(MDF**)((char*)m_initVars + id * 0x44 + 0x3DF4), 0x3b, 0);
             if (r != 0) {
                 SfxManager_IdFree(id);
                 SFX_REMOVE_AT(i);
@@ -230,16 +230,13 @@ long RS2_SfxManager::_SfxManager_Loop() {
             }
         }
     }
-    long off = 0;
-    long k = 0;
-    for (; k < IV_L(0xC); k++, off += 0x44) {
-        char* E = (char*)m_initVars + off;
-        if (*(long*)(E + 0x38B0) != 0) {
-            if (MDF_Geti_C(*(MDF**)(E + 0x38A4), 0x3b, 0) != 0) {
-                if (*(long*)(E + 0x38B8) != 2) {
-                    *(long*)(E + 0x38B0) = 0;
+    for (i = 0; i < IV_L(0xC); i++) {
+        if (*(long*)((char*)m_initVars + i * 0x44 + 0x38B0) != 0) {
+            if (MDF_Geti_C(*(MDF**)((char*)m_initVars + i * 0x44 + 0x38A4), 0x3b, 0) != 0) {
+                if (*(long*)((char*)m_initVars + i * 0x44 + 0x38B8) != 2) {
+                    *(long*)((char*)m_initVars + i * 0x44 + 0x38B0) = 0;
                 } else {
-                    MDF_Reinit_C(*(MDF**)(E + 0x38A4));
+                    MDF_Reinit_C(*(MDF**)((char*)m_initVars + i * 0x44 + 0x38A4));
                 }
             }
         }
@@ -248,12 +245,12 @@ long RS2_SfxManager::_SfxManager_Loop() {
         if (IV_L(0x9B68) == 0) {
             IV_L(0x9B68) = 1;
             SlowMotion_SetFactor(m_scr, *(object*)&m_obj, IV_F(0x9B70));
-        } else if (IV_L(0x9B8C) != 0) {
-            SfxManager_SlowMotion_Update();
-        } else {
+        } else if (IV_L(0x9B8C) == 0) {
             if (IV_F(0x9B7C) <= 0.0f) SfxManager_SlowMotion_SetType(0);
             SfxManager_SlowMotion_Update();
             IV_F(0x9B7C) = IV_F(0x9B7C) - dt;
+        } else {
+            SfxManager_SlowMotion_Update();
         }
     } else if (IV_L(0x9B68) != 0) {
         IV_L(0x9B68) = 0;
@@ -265,9 +262,8 @@ long RS2_SfxManager::_SfxManager_Loop() {
             IV_F(0x9B98) = IV_F(0x9B9C) * dt + IV_F(0x9B98);
             IV_F(0x9BA0) = IV_F(0x9BA0) - dt;
             if (IV_F(0x9BA0) < 0.0f) {
-                long N = IV_L(0x9B94);
-                IV_F(0x9B98) = (float)*(long*)((char*)m_initVars + 0x10000 + N * 0x30 - 0x6444);
-                if (*(long*)((char*)m_initVars + 0x10000 + N * 0x30 - 0x6444) == 0) SfxManager_Filter_RenderSet(N, 0);
+                IV_F(0x9B98) = (float)SFX_FLT(IV_L(0x9B94), 0x9BBC);
+                if (SFX_FLT(IV_L(0x9B94), 0x9BBC) == 0) SfxManager_Filter_RenderSet(IV_L(0x9B94), 0);
             } else {
                 SfxManager_UpdateFilterAlpha(IV_L(0x9B94), (long)IV_F(0x9B98));
             }
@@ -276,32 +272,28 @@ long RS2_SfxManager::_SfxManager_Loop() {
             IV_F(0x9BA4) = IV_F(0x9BA8) * dt + IV_F(0x9BA4);
             IV_F(0x9BAC) = IV_F(0x9BAC) - dt;
             if (IV_F(0x9BAC) < 0.0f) {
-                long N = IV_L(0x9B94);
-                IV_F(0x9BA4) = (float)*(long*)((char*)m_initVars + 0x10000 + N * 0x30 - 0x6440);
-                if (*(long*)((char*)m_initVars + 0x10000 + N * 0x30 - 0x6440) == 0xff) SfxManager_Filter_RenderSet(N, 0);
+                IV_F(0x9BA4) = (float)SFX_FLT(IV_L(0x9B94), 0x9BC0);
+                if (SFX_FLT(IV_L(0x9B94), 0x9BC0) == 0xff) SfxManager_Filter_RenderSet(IV_L(0x9B94), 0);
             } else {
-                long N = IV_L(0x9B94);
-                MATANIM_SetInt_C(IV_L(0x9BB4 + N * 0x30), 0, 3, (long)IV_F(0x9BA4));
+                MATANIM_SetInt_C(SFX_FLT(IV_L(0x9B94), 0x9BB4), 0, 3, (long)IV_F(0x9BA4));
             }
         }
-        long T = IV_L(0x9BD4 + IV_L(0x9B94) * 0x30);
-        if (T == 1) {
-            vector a;
-            PtrPos p = PointerPosOf(SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E78)));
+        if (SFX_FLT(IV_L(0x9B94), 0x9BD4) == 1) {
+            vector p = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E78)))->InputManager_GetPointerPosition();
             {
+                float zz = 0.5f - p.y;
                 vector t;
                 t.x = p.x - 0.5f;
                 t.y = 1.0f;
-                t.z = 0.5f - p.y;
+                t.z = zz;
                 a = t;
             }
             vector b;
             MTH_VecLocalToGlobal_C((OBJ*)IV_P(0x9CD0), (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b);
             a = b;
             vector c(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)IV_P(0x9BB0 + IV_L(0x9B94) * 0x30), (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&c);
-        } else if (T == 2) {
-            vector a;
+            OBJ_SightSet_C((OBJ*)SFX_FLT(IV_L(0x9B94), 0x9BB0), (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&c);
+        } else if (SFX_FLT(IV_L(0x9B94), 0x9BD4) == 2) {
             object target = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E70)))->PC_GetLockedTarget();
             if (target.m_handle != 0) {
                 MDF* m = OBJ_MDFGet_C((OBJ*)target.m_handle, 6, 0);
@@ -326,7 +318,7 @@ long RS2_SfxManager::_SfxManager_Loop() {
                 a = p24;
             }
             vector d(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)IV_P(0x9BB0 + IV_L(0x9B94) * 0x30), (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&d);
+            OBJ_SightSet_C((OBJ*)SFX_FLT(IV_L(0x9B94), 0x9BB0), (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&d);
         }
     }
     SfxManager_AFX_Update();

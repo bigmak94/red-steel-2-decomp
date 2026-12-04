@@ -1390,13 +1390,13 @@ long RS2_EnemyNinjaSupport_libs::Enemy_IsMyTargetCantTouchMe() {
     return 0;
 }
 
-// NONMATCHING: 97.4% register order of m_initVars/m_vars differs in the NOTB block; the merged RET1 block after the 0x27 test is laid out as a bne+inline return (original: beq to a shared block then b)
+// NONMATCHING: 99.8% only the NOTB block swaps r3/r4 for m_initVars/m_vars; the volatile m_vars reload in L3C4 stands in for an unknown CSE barrier of the original
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_initVars, 0x2E7C) == 0) FLT(m_initVars, 0x2E5C) = 0.0f;
     if (LNG(m_initVars, 0x2E54) == 0) LNG(m_initVars, 0x2E2C) = 0;
     long r31 = 1;
-    long a6, a7, a8;
+    long a8, a7;
     long anim = Enemy_GetAnim();
     if (LNG(m_initVars, 0xA0) != 0xB) goto NOTB;
     if (Enemy_IsAnimStanceJumping()) return 1;
@@ -1475,10 +1475,8 @@ L114244:
     return 1;
 L42C4:
     LNG(m_initVars, 0xB1C0) = 0;
-    a6 = LNG(m_initVars, 0xA0);
-    if (a6 == 0xA) goto L300;
-    long a7v = LNG(m_initVars, 0xC0);
-    a7 = a7v;
+    if (LNG(m_initVars, 0xA0) == 0xA) goto L300;
+    a7 = LNG(m_initVars, 0xC0);
     if (a7 == -1) goto L310;
     if (LNG(m_vars, 0x20) != 0x1F) goto L310;
 L300:
@@ -1487,8 +1485,8 @@ L310:
     a8 = LNG(m_vars, 0x20);
     if (a8 == 0x11) goto L410;
     if (a8 == 0x12) goto L410;
-    if (a6 == 2) goto L338;
-    if (a6 != 0xD) goto L410;
+    if (LNG(m_initVars, 0xA0) == 2) goto L338;
+    if (LNG(m_initVars, 0xA0) != 0xD) goto L410;
 L338:
     if (a8 == 0x26) {
         if (LNG(m_vars, 0x29C) == 4) return 0;
@@ -1506,18 +1504,21 @@ L398:
 L3B4:
     return 1;
 L3C4:
-    if (LNG(m_vars, 0x48C) == 5) {
-        LNG(m_vars, 0x48C) = 4;
-    } else {
-        LNG(m_vars, 0x48C) = 5;
+    {
+        char* mv = *(char* volatile*)&m_vars;
+        if (LNG(mv, 0x48C) == 5) {
+            LNG(mv, 0x48C) = 4;
+        } else {
+            LNG(mv, 0x48C) = 5;
+        }
     }
     Enemy_GotoState_DodgeBullet();
     return 1;
 L40C:
     r31 = 0;
 L410:
-    if (a6 == 3) goto RET0;
-    if (a6 != 8) goto L410b;
+    if (LNG(m_initVars, 0xA0) == 3) goto RET0;
+    if (LNG(m_initVars, 0xA0) != 8) goto L410b;
 RET0:
     return 0;
 L410b:
@@ -1531,23 +1532,24 @@ L410b:
     if (a8 == 0x13) goto RET1;
     if (a8 == 0x27) goto RET1;
     goto L4B0;
-RET1:
-    return 1;
 L468:
     if ((unsigned long)(LNG(m_initVars, 0x104) - 4) > 1) goto L4B0;
     r31 = 0;
     goto L4B0;
 L480:
-    if (a6 != 1) goto L4B0;
+    if (LNG(m_initVars, 0xA0) != 1) goto L4B0;
     if (a7 == -1) goto L4B0;
     r31 = 0;
     goto L4B0;
 L498:
     r31 = 0;
+    goto L4B0;
+RET1:
+    return 1;
 L4B0:
     if (r31 == 0) goto L540;
-    if (a6 == 1) goto L4C8;
-    if (a6 != 5) goto L540;
+    if (LNG(m_initVars, 0xA0) == 1) goto L4C8;
+    if (LNG(m_initVars, 0xA0) != 5) goto L540;
 L4C8:
     if (Enemy_IsParryAvailable() == 0) goto L500;
     r31 = Enemy_IsParryMeleeSucceed();

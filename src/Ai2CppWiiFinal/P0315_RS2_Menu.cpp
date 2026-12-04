@@ -780,7 +780,6 @@ CS_END:
     return 2;
 }
 
-// NONMATCHING: 98% float constant register allocation in the 1.0/0.0 tail (f30/f31) and the extra f30 save
 long RS2_Menu::_Menu_PadCheck() {
     MenuStatics* p = &lbl_1_bss_B48;
     long r30;
@@ -866,7 +865,10 @@ C974:
     if (IV(0x34) != 0) goto C9B8;
     ((RS2_PlayerController_libs*)NATIVE_AT(0x13e70))->PC_HideCrosshair(1);
 C9B8:
-    if ((unsigned long)p->f5 != (unsigned long)SCR_TrackGet_C(1)) goto C9DC;
+    {
+        unsigned long tk = (unsigned long)SCR_TrackGet_C(1);
+        if (tk != (unsigned long)p->f5) goto C9DC;
+    }
     IV(0x8) = 1;
     goto CA20;
 C9DC:
@@ -908,14 +910,10 @@ CB7C:
     ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PushContext(2);
 CB94:
     IV(0x8) = 0;
-    float f30 = 7.0f;
-    *(float*)(SCR_go_GetUniverseInit() + 0x13d44) = f30;
-    f30 = 1.0f;
-    *(float*)(SCR_go_GetUniverseInit() + 0x13d50) = f30;
-    f30 = 0.0f;
-    float f31 = f30;
-    *(float*)(SCR_go_GetUniverseInit() + 0x13d48) = f30;
-    *(float*)(SCR_go_GetUniverseInit() + 0x13d4c) = f31;
+    *(float*)(SCR_go_GetUniverseInit() + 0x13d44) = 7.0f;
+    *(float*)(SCR_go_GetUniverseInit() + 0x13d50) = 1.0f;
+    *(float*)(SCR_go_GetUniverseInit() + 0x13d48) = 0.0f;
+    *(float*)(SCR_go_GetUniverseInit() + 0x13d4c) = 0.0f;
     ((RS2_PlayerController_libs*)NATIVE_AT(0x13e70))->PC_HideCrosshair(IV(0x34));
 CC08:
     r30 = 0;
