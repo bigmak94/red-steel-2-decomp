@@ -88,7 +88,7 @@ def parse_orig_asm(asmdir):
     """-> functions {name: (addr, size, refs)}, data objects [(sec, addr, size, name, refs)]"""
     fns, objs = {}, []
     hdr = re.compile(r"^# (\.\w+):0x[0-9A-F]+ \| 0x([0-9A-F]+) \| size: 0x([0-9A-F]+)")
-    for asm in sorted(Path(asmdir).glob("*.s")):
+    for asm in sorted(Path(asmdir).rglob("*.s")):
         cur = None
         sec_addr = None
         for line in open(asm, encoding="utf-8", errors="replace"):

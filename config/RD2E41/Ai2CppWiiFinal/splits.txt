@@ -224,10 +224,10 @@ Ai2CppWiiFinal/P0025_RS2_EnemyPuppet_libs.cpp:
 	.text       start:0x0001DC98 end:0x0001DCFC
 
 Ai2CppWiiFinal/P0025_RS2_EnemySword.cpp:
-	.text       start:0x0001DCFC end:0x0001DD1C
+	.text       start:0x0001DCFC end:0x0001DD58
 
 Ai2CppWiiFinal/P0025_RS2_EnemyPuppet.cpp:
-	.text       start:0x0001DD1C end:0x0001E08C
+	.text       start:0x0001DD58 end:0x0001E08C
 	.ctors      start:0x0000001C end:0x00000020
 	.data       start:0x00001BF8 end:0x00002318
 	.bss        start:0x000000D0 end:0x000000D8

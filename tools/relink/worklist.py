@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--imports", default="build/relink/rso_imports.txt")
     ap.add_argument("--out", default="docs/RELINK_WORKLIST.md")
     ap.add_argument("--json", default="build/relink/categories.json")
+    ap.add_argument("--tus", default="build/relink/inferred_tus.json")
     args = ap.parse_args()
 
     cmp_ = json.load(open(args.compare))
@@ -89,6 +90,13 @@ def main():
             groups.append([n])
     group_of = {n: g for g in groups for n in g if len(g) > 1}
 
+    tus_of_file = defaultdict(list)
+    inferred = Path(args.tus)
+    if inferred.exists():
+        for t in json.load(open(inferred))["tus"]:
+            for f in t["files"]:
+                tus_of_file[f].append(t)
+
     cat_units = defaultdict(set)
     cat_items = Counter()
     per = defaultdict(list)
@@ -102,14 +110,18 @@ def main():
         n = u["unit"]
         if u["status"] == "identical":
             continue
-        # ---- structure
-        if n in group_of:
-            g = group_of[n]
-            if g[0] == n:
-                add(n, "S1 class split over several files (one original TU)",
-                    f"merge {len(g)} files into one TU: " + ", ".join(Path(x).name for x in g))
-            else:
-                add(n, "S1 class split over several files (one original TU)", f"part of {Path(g[0]).name} group")
+        # ---- structure (against the inferred original TUs, tools/relink/infer_tus.py)
+        fname = Path(n).name
+        mine = tus_of_file.get(fname, [])
+        whole = [t for t in mine if t["files"] == [fname]]
+        cut = [t for t in mine if len(t["files"]) > 1]
+        if len(mine) > 1:
+            add(n, "S1 file holds several original TUs (split it)",
+                f"{len(mine)} TUs: " + ", ".join(t["name"] for t in mine[:6]) + (" ..." if len(mine) > 6 else ""),
+                len(mine))
+        if cut:
+            add(n, "S4 file boundary cuts an original TU (re-cut with the neighbour files)",
+                "; ".join(f"{t['name']} spans {', '.join(t['files'])}" for t in cut[:3]), len(cut))
         # ---- text
         extra = u.get("fn_extra", [])
         hacks = [x for x in extra if x not in orig_syms and x != "SINIT"]
@@ -147,9 +159,12 @@ def main():
         if m_none:
             add(n, "T6 functions not decompiled / not defined",
                 ", ".join(m_none[:6]) + (" ..." if len(m_none) > 6 else ""), len(m_none))
-        if u.get("fn_order_differs"):
-            add(n, "T7 function definition order differs", "reorder definitions to the original address order "
-                "(fmatch.py asm order; weak functions follow their first use)")
+        if u.get("fn_order_differs") and u.get("fn_order_kind") == "cast":
+            add(n, "T7a Cast_*_LIB order (Quest, Ingredient, Message, CheckPoint, Damage)",
+                "run tools/relink/fix_cast_order.py on this file")
+        elif u.get("fn_order_differs"):
+            add(n, "T7b function definition order differs", "reorder definitions to the original address order "
+                "(tools/relink/unitdiff.py shows both orders); mind inlining: see docs/RELINK.md")
         bad = u.get("fn_code_differs", []) + u.get("fn_size_differs", [])
         if bad:
             add(n, "T8 non-matching function code", f"{len(bad)}: " + ", ".join(bad[:5]) + (" ..." if len(bad) > 5 else ""),
@@ -182,7 +197,7 @@ def main():
             add(n, "R3 string/float/static order within the unit differs",
                 f"{rel['dataoff']} references land at another offset of this unit's data", rel["dataoff"])
         if rel["fnoff"] and not u.get("fn_order_differs"):
-            add(n, "T7 function definition order differs", f"{rel['fnoff']} intra-unit calls land elsewhere")
+            add(n, "T7b function definition order differs", f"{rel['fnoff']} intra-unit calls land elsewhere")
         # ---- data
         und = obj_undef.get(n, [])
         ext = sorted(x for x in und if x.startswith("lbl_1_"))
