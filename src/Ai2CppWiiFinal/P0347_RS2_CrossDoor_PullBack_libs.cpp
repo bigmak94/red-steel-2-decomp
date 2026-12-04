@@ -238,6 +238,9 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_RotateLocalZ_C(OBJ* o, float f);
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* r);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+inline vector CdPos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CdSight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CdNormed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 
 // m_initVars (0x64) and m_vars (0x60) of RS2_CrossDoor_PullBack_libs, raw offsets
 #define PBI_W(o) (*(long*)((char*)m_initVars + (o)))
@@ -332,21 +335,12 @@ long RS2_CrossDoor_PullBack_libs::TE_CrossDoor_MakeFaceFront(ViD_tt_Stock_& s) {
     return 1;
 }
 
-// NONMATCHING: 99.7% small register/ordering diff in the distance test
 void RS2_CrossDoor_PullBack_libs::CrossDoor_RotateIfNeeded() {
     SCR2CPP_Context ctx(m_scr);
     if (SCR_MainActorGet_C(0) != 0) {
         if (PBI_W(0x2d0) != 0) {
-            vector v14;
-            OBJ_PosGet_C(m_obj, &v14);
-            vector v20;
-            OBJ_PosGet_C(SCR_MainActorGet_C(0), &v20);
-            vector v2c = v20 - v14;
-            vector v38;
-            MTH_VecNormalize_C(&v2c, &v38);
-            vector v8;
-            OBJ_SightGet_C(PBI_O(0x2d4), &v8);
-            if (MTH_VecDotProduct_C(&v38, &v8) > 0.0f) {
+            vector v38 = CdNormed(CdPos(SCR_MainActorGet_C(0)) - CdPos(m_obj));
+            if (MTH_VecDotProduct_C(&v38, &CdSight(PBI_O(0x2d4))) > 0.0f) {
                 CrossDoor_FlipDoor();
             }
         }

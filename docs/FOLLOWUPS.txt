@@ -135,3 +135,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   in other enemy files. Open: P0301 GrenadeShoot_Explosion constant 1.0 vs 0.0 (function at 48%).
 - Tool: fmatch const_equivalent slices pooled string labels at the dtk symbol size (P0282 WeaponInit code identical
   but lbl_1_rodata_86B0 + 0xb0..0x1ac lies past its 164 bytes).
+- Logic changes following the binary (round 5 batch 13, review): P0340 EPM_Update 0x2c38 counter only inside the
+  mdf != 0 block, CircleUpdate_Position / GetNearSlot float guards inverted (body runs when x <= 0.8f / d2 <= maxD2);
+  P0337 Sfx_SheriffStarHaloGet reads 0x9AE8 (was 0x9B10), Sfx_SwitchHaloGet resolves base entry 0x9B38 each
+  iteration. Kept as in the original: P0336 Reset second record loop count read at 0xCEC (looks like a typo for 0x22CC).

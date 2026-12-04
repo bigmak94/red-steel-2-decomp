@@ -225,13 +225,12 @@ vector RS2_SfxManager_libs::SfxManager_GetFxPosition(long id) {
     return vector(0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 99.7% stack slot order of out-params
 long RS2_SfxManager_libs::SfxManager_Fx_FindSpecificId(const object a, long b, const object c, long d) {
+    long y[10];
     long x;
     SCR2CPP_Context ctx(m_scr);
-    long y;
-    SfxManager_UpdateIdArea(a, b, c, d, x, &y);
-    return y;
+    SfxManager_UpdateIdArea(a, b, c, d, x, y);
+    return y[0];
 }
 
 void RS2_SfxManager_libs::SfxManager_Fx_SetId_SetAutoStopLoop(object o, long id, float f) {
@@ -410,64 +409,76 @@ object RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGet(object o) {
     for (long i = 0; i < 10; i++) {
         if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x9b10)) == 0) {
             *(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4) = OBJ_ObjRefGet_C((OBJ*)o.m_handle);
-            return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4)));
+            return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9ae8 + i * 4)));
         }
     }
     return object();
 }
 
-// NONMATCHING: 87.6% register allocation in loop
 void RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGiveBack(const object o) {
     SCR2CPP_Context ctx(m_scr);
+    void* h;
     for (long i = 0; i < 10; i++) {
-        if (o.m_handle == (void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x9ae8))) {
+        h = o.m_handle;
+        if (h == (void*)SCR_ObjRefResolve_C(((unsigned long*)m_initVars)[i + 0x26ba])) {
             *(unsigned long*)((char*)m_initVars + 0x9b10 + i * 4) = 0;
-            OBJ_ControlApplySet_C((OBJ*)o.m_handle, 0);
-            OBJ_ControlRenderSet_C((OBJ*)o.m_handle, 0);
-            OBJ_HieResetFather_C((OBJ*)o.m_handle);
+            OBJ_ControlApplySet_C((OBJ*)h, 0);
+            OBJ_ControlRenderSet_C((OBJ*)h, 0);
+            OBJ_HieResetFather_C((OBJ*)h);
             return;
         }
     }
 }
 
-// NONMATCHING: 81.5% loop/branch layout
+// NONMATCHING: 99.7% dup temp / IsMenuMap arg slots swapped, loop-2 counter register
 object RS2_SfxManager_libs::SfxManager_Sfx_SwitchHaloGet(object a, object b) {
     SCR2CPP_Context ctx(m_scr);
+    long i;
+    long j;
+    void* hb;
+    void* hd;
+    void* ha;
     if (*(unsigned long*)((char*)m_initVars + 0x9b38) == 0) {
-        *(unsigned long*)((char*)m_initVars + 0x9b38) = OBJ_ObjRefGet_C((OBJ*)b.m_handle);
-        OBJ_ControlApplySet_C((OBJ*)b.m_handle, 0);
-        OBJ_ControlRenderSet_C((OBJ*)b.m_handle, 0);
+        hb = b.m_handle;
+        *(unsigned long*)((char*)m_initVars + 0x9b38) = OBJ_ObjRefGet_C((OBJ*)hb);
+        OBJ_ControlApplySet_C((OBJ*)hb, 0);
+        OBJ_ControlRenderSet_C((OBJ*)hb, 0);
         *(unsigned long*)((char*)m_initVars + 0x9b50) = 0;
         if (!Universe_IsMenuMap(m_scr, *(object*)&m_obj)) {
             for (long k = 1; k < 6; k++) {
-                object dup = Global_DuplicateInMostSwitableWorld(m_scr, *(object*)&m_obj, ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38 + k * 4))));
-                *(unsigned long*)((char*)m_initVars + 0x9b38 + k * 4) = OBJ_ObjRefGet_C((OBJ*)dup.m_handle);
-                OBJ_ControlApplySet_C((OBJ*)dup.m_handle, 0);
-                OBJ_ControlRenderSet_C((OBJ*)dup.m_handle, 0);
-                *(unsigned long*)((char*)m_initVars + 0x9b50 + k * 4) = 0;
+                object dup = Global_DuplicateInMostSwitableWorld(m_scr, *(object*)&m_obj, ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38))));
+                hd = dup.m_handle;
+                ((unsigned long*)m_initVars)[k + 0x26ce] = OBJ_ObjRefGet_C((OBJ*)*(void* volatile*)&dup.m_handle);
+                OBJ_ControlApplySet_C((OBJ*)hd, 0);
+                OBJ_ControlRenderSet_C((OBJ*)hd, 0);
+                ((unsigned long*)m_initVars)[k + 0x26d4] = 0;
             }
         }
     }
-    for (long i = 0; i < 6; i++) {
-        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b50 + i * 4)) == (unsigned long)a.m_handle) {
+    for (i = 0; i < 6; i++) {
+        ha = a.m_handle;
+        if ((void*)SCR_ObjRefResolve_C(((unsigned long*)m_initVars)[i + 0x26d4]) == ha) {
             return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38 + i * 4)));
         }
     }
-    for (long i = 0; i < 6; i++) {
-        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b50 + i * 4)) == 0) {
-            *(unsigned long*)((char*)m_initVars + 0x9b50 + i * 4) = OBJ_ObjRefGet_C((OBJ*)a.m_handle);
-            return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38 + i * 4)));
+    for (j = 0; j < 6; j++) {
+        if (SCR_ObjRefResolve_C(((unsigned long*)m_initVars)[j + 0x26d4]) == 0) {
+            *(unsigned long*)((char*)m_initVars + 0x9b50 + j * 4) = OBJ_ObjRefGet_C((OBJ*)a.m_handle);
+            return ObjFromHandle(SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38 + j * 4)));
         }
     }
     return object();
 }
 
-// NONMATCHING: 86.0% loop/branch layout
+
 void RS2_SfxManager_libs::SfxManager_Sfx_SwitchHaloGiveBack(const object a, const object b) {
     SCR2CPP_Context ctx(m_scr);
+    void* h;
     for (long i = 0; i < 6; i++) {
-        if (b.m_handle == (void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b38 + i * 4))) {
-            if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b50 + i * 4)) == (unsigned long)a.m_handle) {
+        h = b.m_handle;
+        if (h == (void*)SCR_ObjRefResolve_C(((unsigned long*)m_initVars)[i + 0x26ce])) {
+            h = a.m_handle;
+            if ((void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9b50 + i * 4)) == h) {
                 *(unsigned long*)((char*)m_initVars + 0x9b50 + i * 4) = 0;
                 OBJ_ControlApplySet_C((OBJ*)b.m_handle, 0);
                 OBJ_ControlRenderSet_C((OBJ*)b.m_handle, 0);

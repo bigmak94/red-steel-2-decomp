@@ -41,8 +41,10 @@ object lbl_1_bss_C98;  // constructed by this unit's static initializer (fn_1_20
 struct ObjOf : object { ObjOf(OBJ* o) { m_handle = o; } };
 
 inline vector NormedOf(vector& v) { vector r; MTH_VecNormalize_C(&v, &r); return r; }
+inline vector NormedC(const vector& v) { vector r; MTH_VecNormalize_C((vector*)&v, &r); return r; }
+inline void SightSetV(OBJ* o, const vector& n, const vector& up) { OBJ_SightSet_C(o, (vector*)&n, (vector*)&up); }
 
-// AddTrail: 0x20BCB0  (99.8%: up/n stack slots swapped vs original)
+// AddTrail: 0x20BCB0
 void RS2_GunTrailManager_libs::GunTrailManager_AddTrail(vector a, vector b, float f) {
     SCR2CPP_Context ctx(m_scr);
     OBJ_ControlApplySet_C(m_obj, 1);
@@ -51,10 +53,7 @@ void RS2_GunTrailManager_libs::GunTrailManager_AddTrail(vector a, vector b, floa
     *(vector*)((char*)m_initVars + 0xc0 + *(long*)((char*)m_initVars + 0x1e0) * 12) = b;
     *(float*)((char*)m_initVars + 0x150 + *(long*)((char*)m_initVars + 0x1e0) * 4) = 0.0f;
     *(float*)((char*)m_initVars + 0x180 + *(long*)((char*)m_initVars + 0x1e0) * 4) = f;
-    vector up(0.0f, 0.0f, 1.0f);
-    vector d(a.x - b.x, a.y - b.y, a.z - b.z);
-    vector n = NormedOf(d);
-    OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1e0) * 4), &n, &up);
+    SightSetV(*(OBJ**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1e0) * 4), NormedC(vector(a.x - b.x, a.y - b.y, a.z - b.z)), vector(0.0f, 0.0f, 1.0f));
     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1e0) * 4), 1);
     OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1e0) * 4), &a);
     *(long*)((char*)m_initVars + 0x1e0) = (*(long*)((char*)m_initVars + 0x1e0) + 1) % 12;

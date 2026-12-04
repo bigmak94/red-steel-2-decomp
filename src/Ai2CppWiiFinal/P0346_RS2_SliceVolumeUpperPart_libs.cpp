@@ -81,6 +81,13 @@ extern long lbl_1_bss_CA0[5];
 // Object handle built from the scalar returned by SCR_ObjMe_C (see DISCOVERIES).
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+inline vector SvuPos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuBank(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuSight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuHorizon(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuZMin(MDF* m) { vector r; ZDE_GetMin_C((ZDE*)m, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuZMax(MDF* m) { vector r; ZDE_GetMax_C((ZDE*)m, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuRot(MTH_tt_Vector3* a, float f, const vector& b) { vector r; MTH_VecRotate_C(a, f, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
 
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {
 public:
@@ -238,15 +245,9 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Fade(long v) {
 }
 
 // SliceVolumeUpperPart_CenterFromPosGet__29RS2_SliceVolumeUpperPart_libsFv
-// NONMATCHING: 99.4% stack slot order of the banking/pos temporaries
 vector RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_CenterFromPosGet() {
     SCR2CPP_Context ctx(m_scr);
-    vector b;
-    vector a;
-    OBJ_BankingGet_C(m_obj, &a);
-    OBJ_PosGet_C(m_obj, &b);
-    vector t = a * (*(float*)((char*)m_initVars + 0x88) * 0.5f);
-    return b + t;
+    return SvuPos(m_obj) + SvuBank(m_obj) * (*(float*)((char*)m_initVars + 0x88) / 2.0f);
 }
 
 // SliceVolumeUpperPart_SlowSet__29RS2_SliceVolumeUpperPart_libsFl
@@ -482,7 +483,6 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Cut() {
 }
 
 // SliceVolumeUpperPart_Activate__29RS2_SliceVolumeUpperPart_libsFll
-// NONMATCHING: 99.5% stack slot order of the vector temporaries
 void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Activate(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 1;
@@ -498,40 +498,19 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Activate(long a, long b
     if (*(long*)((char*)m_initVars + 0x78) != 0 && *(long*)((char*)m_initVars + 0x1c) != 0) {
         VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, 0), 1, 0);
         long rr = (long)MTH_FloatRand_C(1.5f, 2.0f);
-        vector hz;
-        OBJ_HorizonGet_C(m_obj, &hz);
-        vector bc = hz * (float)rr;
         vector e0;
-        e0 = bc;
-        vector v98;
-        OBJ_BankingGet_C(m_obj, &v98);
-        long five = 5;
-        vector a4 = v98 * (float)five;
         vector d4;
-        d4 = a4;
-        vector v8c = e0 + d4;
-        *(vector*)((char*)m_initVars + 0x7c) = v8c;
+        e0 = SvuHorizon(m_obj) * (float)rr;
+        long five = 5;
+        d4 = SvuBank(m_obj) * (float)five;
+        *(vector*)((char*)m_initVars + 0x7c) = e0 + d4;
         MDF* m14 = OBJ_MDFGet_C(m_obj, 0x13, 0);
         if (m14 != 0) {
-            vector mn;
-            ZDE_GetMin_C((ZDE*)m14, &mn);
-            vector mx;
-            ZDE_GetMax_C((ZDE*)m14, &mx);
-            vector c8 = mx - mn;
+            vector c8 = SvuZMax(m14) - SvuZMin(m14);
             *(float*)((char*)m_initVars + 0x88) = c8.z;
         }
-        vector v44;
-        OBJ_BankingGet_C(m_obj, &v44);
-        vector v5c;
-        OBJ_PosGet_C(m_obj, &v5c);
-        vector v50 = v44 * (*(float*)((char*)m_initVars + 0x88) * 0.5f);
-        vector v68 = v5c + v50;
-        OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v68);
-        vector v2c;
-        OBJ_BankingGet_C(m_obj, &v2c);
-        vector v38;
-        OBJ_SightGet_C(m_obj, &v38);
-        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v38, &v2c);
+        OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0x1c), &(SvuPos(m_obj) + SvuBank(m_obj) * (*(float*)((char*)m_initVars + 0x88) / 2.0f)));
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c), &SvuSight(m_obj), &SvuBank(m_obj));
         SCR_TrackChange_C(0, lbl_1_bss_CA8);
     } else {
         if (a == 1) {
@@ -543,15 +522,10 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Activate(long a, long b
             *(long*)((char*)m_initVars + 0x70) = 0;
             *(long*)((char*)m_initVars + 0xbc) = MTH_IntRand_C(0, 2);
         }
-        vector v20;
-        OBJ_SightGet_C(m_obj, &v20);
-        *(vector*)((char*)m_initVars + 0x44) = v20;
+        *(vector*)((char*)m_initVars + 0x44) = SvuSight(m_obj);
         *(long*)((char*)m_initVars + 0xc0) = MTH_IntRand_C(0, 2);
         *(float*)((char*)m_initVars + 0xc4) = MTH_FloatRand_C(-0.5235988f, 0.5235988f);
-        vector v8(0.0f, 0.0f, 1.0f);
-        vector v14;
-        MTH_VecRotate_C((MTH_tt_Vector3*)((char*)m_initVars + 0x44), -*(float*)((char*)m_initVars + 0xc4), &v8, &v14);
-        *(vector*)((char*)m_initVars + 0x44) = v14;
+        *(vector*)((char*)m_initVars + 0x44) = SvuRot((MTH_tt_Vector3*)((char*)m_initVars + 0x44), -*(float*)((char*)m_initVars + 0xc4), vector(0.0f, 0.0f, 1.0f));
         OBJ_RotateLocalZ_C(m_obj, *(float*)((char*)m_initVars + 0xc4));
         SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_CA0[0]);
     }

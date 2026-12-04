@@ -765,3 +765,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A literal compare inside a wait loop (not a hoisted local) gives `li` before `lis/lfs`.
 - Object result tested then reloaded: `void* h; object gao = F(); h = gao.m_handle; if (*(volatile long*)&gao.m_handle != 0)`.
 - Engine out-pointer calls fed a `vector(...)` temp: inline `Set(DYN*, const vector&)` wrapper.
+
+## Round 5 batch 13 (+26 OK; P0345 fully matched)
+- `for (; i < n; i++, off += S)` -> `i * S + disp` indexing fixed ~12 functions (this/offset register swaps).
+- Target `cmplw entry, handle` operand order: compare as pointers, `*(void**)&field == o.m_handle`.
+- Handle loaded once into a saved register before a call then reused: `void* h = o.m_handle;` at the top of each
+  loop iteration; one variable per distinct handle.
+- Frame 0x20 bigger around UpdateIdArea's out-parameter: declare it `long y[10]`, before the other locals.
+- Store then reload of the same handle: `*(void* volatile*)&o.m_handle` at the reload.
+- Inline wrapper around a call whose arguments are all temps (`SightSetV(o, Normed(vector(a-b)), vector(0,0,1))`)
+  forces strict right-to-left construction; the up-vector temp gets the lowest slot.

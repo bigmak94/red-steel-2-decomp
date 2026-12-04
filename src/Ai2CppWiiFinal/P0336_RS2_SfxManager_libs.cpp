@@ -472,22 +472,15 @@ void RS2_SfxManager_libs::SfxManager_UnRegisterGroup(long mainType, object g, lo
     }
 }
 
-// NONMATCHING: 94.4% zero-valued locals kept in one register (original keeps two zero registers)
 void RS2_SfxManager_libs::SfxManager_RemoveEnemy(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    unsigned long z = 0;
-    unsigned long z2 = 0;
-    for (; i < *(long*)((char*)m_initVars + 0x14); i++, off += 4) {
-        long idx = *(long*)((char*)m_initVars + off + 0x18);
+    for (long i = 0; i < *(long*)((char*)m_initVars + 0x14); i++) {
+        long idx = *(long*)((char*)m_initVars + i * 4 + 0x18);
         if (idx > -1) {
-            long k = idx * 0x44;
-            unsigned long h = (unsigned long)o.m_handle;
-            if (*(unsigned long*)((char*)m_initVars + k + 0x3e10) == h || *(unsigned long*)((char*)m_initVars + k + 0x3e0c) == h) {
-                SfxManager_Fx_SetId_StopThenFree(ObjFromHandleP(*(void**)((char*)m_initVars + k + 0x3e0c)), idx);
-                *(unsigned long*)((char*)m_initVars + k + 0x3e0c) = z;
-                *(unsigned long*)((char*)m_initVars + k + 0x3e10) = z2;
+            if (*(void**)((char*)m_initVars + idx * 0x44 + 0x3e10) == o.m_handle || *(void**)((char*)m_initVars + idx * 0x44 + 0x3e0c) == o.m_handle) {
+                SfxManager_Fx_SetId_StopThenFree(ObjFromHandleP(*(void**)((char*)m_initVars + idx * 0x44 + 0x3e0c)), idx);
+                *(unsigned long*)((char*)m_initVars + idx * 0x44 + 0x3e0c) = 0;
+                *(unsigned long*)((char*)m_initVars + idx * 0x44 + 0x3e10) = 0;
             }
         }
     }
@@ -526,71 +519,60 @@ long RS2_SfxManager_libs::SfxManager_LastInit(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 96.0% loop-variable register assignment differs
+// NONMATCHING: 99.8% (second record loop reads count at 0xCEC like the original)
 void RS2_SfxManager_libs::SfxManager_Reset() {
     SCR2CPP_Context ctx(m_scr);
-    long j4 = 0;
-    long off = 0;
-    long cnt = 0;
-    for (; cnt < *(long*)((char*)m_initVars + 0x14); cnt++) {
-        if (*(long*)((char*)m_initVars + off + 0x3E00) != 0) {
-            SfxManager_IdFree(*(long*)((char*)m_initVars + j4 + 0x18));
+    for (long cnt = 0; cnt < *(long*)((char*)m_initVars + 0x14); cnt++) {
+        if (*(long*)((char*)m_initVars + cnt * 0x44 + 0x3E00) != 0) {
+            SfxManager_IdFree(*(long*)((char*)m_initVars + cnt * 4 + 0x18));
         }
-        *(long*)((char*)m_initVars + j4 + 0x18) = -1;
-        off += 0x44;
-        j4 += 4;
+        *(long*)((char*)m_initVars + cnt * 4 + 0x18) = -1;
     }
-    j4 = 0;
-    off = 0;
     for (long k = 0; k < *(long*)((char*)m_initVars + 0x10); k++) {
-        *(long*)((char*)m_initVars + off + 0x3DF0) = 0;
-        *(long*)((char*)m_initVars + off + 0x3DF4) = 0;
-        *(long*)((char*)m_initVars + off + 0x3DF8) = 0;
-        *(long*)((char*)m_initVars + off + 0x3DFC) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E00) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E04) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E08) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E0C) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E10) = 0;
-        *(float*)((char*)m_initVars + off + 0x3E14) = 0.0f;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3DF0) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3DF4) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3DF8) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3DFC) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E00) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E04) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E08) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E0C) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E10) = 0;
+        *(float*)((char*)m_initVars + k * 0x44 + 0x3E14) = 0.0f;
         vector zv;
         zv.x = 0.0f;
         zv.y = 0.0f;
         zv.z = 0.0f;
-        *(vector*)((char*)m_initVars + off + 0x3E18) = zv;
-        *(long*)((char*)m_initVars + off + 0x3E24) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E28) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E2C) = 0;
-        *(long*)((char*)m_initVars + off + 0x3E30) = 0;
-        off += 0x44;
+        *(vector*)((char*)m_initVars + k * 0x44 + 0x3E18) = zv;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E24) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E28) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E2C) = 0;
+        *(long*)((char*)m_initVars + k * 0x44 + 0x3E30) = 0;
     }
     *(long*)((char*)m_initVars + 0x10) = 0;
-    off = 0;
     for (long k = 0; k < *(long*)((char*)m_initVars + 0x4); k++) {
-        *(long*)((char*)m_initVars + off + 0xCE0) = 0;
-        *(long*)((char*)m_initVars + off + 0xCE4) = 0;
-        *(long*)((char*)m_initVars + off + 0xCE8) = 0;
-        for (long i2 = 0; i2 < *(long*)((char*)m_initVars + off + 0xCEC); i2++) {
-            *(long*)((char*)m_initVars + off + 0xCF0 + i2 * 4) = -1;
+        *(long*)((char*)m_initVars + k * 0x38 + 0xCE0) = 0;
+        *(long*)((char*)m_initVars + k * 0x38 + 0xCE4) = 0;
+        *(long*)((char*)m_initVars + k * 0x38 + 0xCE8) = 0;
+        for (long i2 = 0; i2 < *(long*)((char*)m_initVars + k * 0x38 + 0xCEC); i2++) {
+            *(long*)((char*)m_initVars + k * 0x38 + 0xCF0 + i2 * 4) = -1;
         }
-        *(long*)((char*)m_initVars + off + 0xCEC) = 0;
-        off += 0x38;
+        *(long*)((char*)m_initVars + k * 0x38 + 0xCEC) = 0;
     }
     *(long*)((char*)m_initVars + 0x4) = 0;
-    off = 0;
     for (long k = 0; k < *(long*)((char*)m_initVars + 0x8); k++) {
-        *(long*)((char*)m_initVars + off + 0x22C0) = 0;
-        *(long*)((char*)m_initVars + off + 0x22C4) = 0;
-        *(long*)((char*)m_initVars + off + 0x22C8) = 0;
-        for (long i2 = 0; i2 < *(long*)((char*)m_initVars + off + 0xCEC); i2++) {
-            *(long*)((char*)m_initVars + off + 0x22D0 + i2 * 4) = -1;
+        *(long*)((char*)m_initVars + k * 0x38 + 0x22C0) = 0;
+        *(long*)((char*)m_initVars + k * 0x38 + 0x22C4) = 0;
+        *(long*)((char*)m_initVars + k * 0x38 + 0x22C8) = 0;
+        for (long i2 = 0; i2 < *(long*)((char*)m_initVars + k * 0x38 + 0xCEC); i2++) {
+            *(long*)((char*)m_initVars + k * 0x38 + 0x22D0 + i2 * 4) = -1;
         }
-        *(long*)((char*)m_initVars + off + 0x22CC) = 0;
-        off += 0x38;
+        *(long*)((char*)m_initVars + k * 0x38 + 0x22CC) = 0;
     }
     *(long*)((char*)m_initVars + 0x8) = 0;
     *(long*)((char*)m_initVars + 0x0) = 0;
 }
+
 
 long RS2_SfxManager_libs::TRIGGER_SfxManager_FirstInit(void* self, ViD_tt_Stock_& stk) {
     return ((RS2_SfxManager_libs*)self)->SfxManager_FirstInit(stk);
@@ -734,17 +716,17 @@ long RS2_SfxManager_libs::SfxManager_GetIdInArea(object a, long b, object c, lon
     return best;
 }
 
-// NONMATCHING: 98.9% frame layout of the object copies differs
+// NONMATCHING: 99.1% only the pooled-string offset-0 `addi r5,r29,0` (ours `mr`) remains
 long RS2_SfxManager_libs::SfxManager_IdGet(const object a, long b, const object c, long d, long e) {
     char* base = (char*)sfxstr;
+    long l28[10];
+    long l18;
     SCR2CPP_Context ctx(m_scr);
     long ret = -1;
     if (b >= 0) {
-        long l18;
-        long l28;
-        SfxManager_UpdateIdArea(a, b, c, d, l18, &l28);
-        if (l28 != -1) {
-            ret = SfxManager_GetIdInArea(a, b, c, l18, &l28, e);
+        SfxManager_UpdateIdArea(a, b, c, d, l18, l28);
+        if (l28[0] != -1) {
+            ret = SfxManager_GetIdInArea(a, b, c, l18, l28, e);
         }
     } else {
         DBG_TraceString_C(m_scr, 0, base + 0x0);
@@ -957,15 +939,12 @@ void RS2_SfxManager_libs::SfxManager_IdSetAttractorOffset(long id, vector v) {
     }
 }
 
-// NONMATCHING: 99.6% branch sense of the id<0 test differs
 long RS2_SfxManager_libs::SfxManager_CheckId_IsValid(long id) {
     SCR2CPP_Context ctx(m_scr);
-    if (id >= 0) {
-        if (id < *(long*)((char*)m_initVars + 0x10)) {
-            return 1;
-        }
+    if (id < 0 || id >= *(long*)((char*)m_initVars + 0x10)) {
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 long RS2_SfxManager_libs::SfxManager_CheckId_IsActive(long id) {
@@ -976,13 +955,13 @@ long RS2_SfxManager_libs::SfxManager_CheckId_IsActive(long id) {
     return 1;
 }
 
-// NONMATCHING: 99.3% register allocation differs by one
 long RS2_SfxManager_libs::SfxManager_CheckIdAndOwner(object o, long id) {
     char* base = (char*)sfxstr;
     SCR2CPP_Context ctx(m_scr);
     if (SfxManager_CheckId_IsValid(id) != 0) {
         if (SfxManager_CheckId_IsActive(id) != 0) {
-            if (*(unsigned long*)((char*)m_initVars + id * 0x44 + 0x3E0C) == (unsigned long)o.m_handle) {
+            unsigned long e = *(unsigned long*)((char*)m_initVars + id * 0x44 + 0x3E0C);
+            if (e == (unsigned long)o.m_handle) {
                 return 1;
             }
             DBG_TraceString_C(m_scr, 0, base + 0x100);

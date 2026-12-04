@@ -518,7 +518,6 @@ void RS2_Breakable_libs::Breakable_GotoNextTransition() {
 }
 
 
-// NONMATCHING: 93.8% register allocation (this in r30, extra saved reg)
 void RS2_Breakable_libs::Breakable_GotoFinalChange() {
     SCR2CPP_Context ctx(m_scr);
     MDF* mdf = (MDF*)OBJ_MDFGet_C(m_obj, 0x14, *(long*)((char*)m_initVars + 0x870));
@@ -594,22 +593,16 @@ void RS2_Breakable_libs::Breakable_GotoFinalChange() {
             *(float*)((char*)m_initVars + 0x8d0) = mn.x; *(float*)((char*)m_initVars + 0x8d4) = mn.y; *(float*)((char*)m_initVars + 0x8d8) = mx.z;
             *(float*)((char*)m_initVars + 0x8dc) = mx.x; *(float*)((char*)m_initVars + 0x8e0) = mn.y; *(float*)((char*)m_initVars + 0x8e4) = mx.z;
             *(float*)((char*)m_initVars + 0x8e8) = mn.x; *(float*)((char*)m_initVars + 0x8ec) = mx.y; *(float*)((char*)m_initVars + 0x8f0) = mx.z;
-            vector g3c = ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0));
-            mn = pos + g3c;
-            vector g24 = ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4));
-            mx = pos + g24;
-            long i = 0;
-            long off = 0;
-            for (; i < 8; i++, off += 12) {
-                vector g0c = ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0 + off));
-                vector t18 = pos + g0c;
-                *(vector*)((char*)m_initVars + 0x8a0 + off) = t18;
-                if (mn.x > *(float*)((char*)m_initVars + 0x8a0 + off)) mn.x = *(float*)((char*)m_initVars + 0x8a0 + off);
-                if (mn.y > *(float*)((char*)m_initVars + 0x8a4 + off)) mn.y = *(float*)((char*)m_initVars + 0x8a4 + off);
-                if (mn.z > *(float*)((char*)m_initVars + 0x8a8 + off)) mn.z = *(float*)((char*)m_initVars + 0x8a8 + off);
-                if (mx.x < *(float*)((char*)m_initVars + 0x8a0 + off)) mx.x = *(float*)((char*)m_initVars + 0x8a0 + off);
-                if (mx.y < *(float*)((char*)m_initVars + 0x8a4 + off)) mx.y = *(float*)((char*)m_initVars + 0x8a4 + off);
-                if (mx.z < *(float*)((char*)m_initVars + 0x8a8 + off)) mx.z = *(float*)((char*)m_initVars + 0x8a8 + off);
+            mn = pos + ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0));
+            mx = pos + ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4));
+            for (long i = 0; i < 8; i++) {
+                *(vector*)((char*)m_initVars + 0x8a0 + i * 12) = pos + ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0 + i * 12));
+                if (mn.x > *(float*)((char*)m_initVars + 0x8a0 + i * 12)) mn.x = *(float*)((char*)m_initVars + 0x8a0 + i * 12);
+                if (mn.y > *(float*)((char*)m_initVars + 0x8a4 + i * 12)) mn.y = *(float*)((char*)m_initVars + 0x8a4 + i * 12);
+                if (mn.z > *(float*)((char*)m_initVars + 0x8a8 + i * 12)) mn.z = *(float*)((char*)m_initVars + 0x8a8 + i * 12);
+                if (mx.x < *(float*)((char*)m_initVars + 0x8a0 + i * 12)) mx.x = *(float*)((char*)m_initVars + 0x8a0 + i * 12);
+                if (mx.y < *(float*)((char*)m_initVars + 0x8a4 + i * 12)) mx.y = *(float*)((char*)m_initVars + 0x8a4 + i * 12);
+                if (mx.z < *(float*)((char*)m_initVars + 0x8a8 + i * 12)) mx.z = *(float*)((char*)m_initVars + 0x8a8 + i * 12);
             }
             GRI* g = GRID_GetBestGrid_C((MTH_tt_Vector3*)&pos);
             if (g != 0) {
@@ -672,12 +665,9 @@ vector RS2_Breakable_libs::Actor_GetPointingZoneCenter() {
 }
 
 
-// NONMATCHING: 99.9% stack slot order of the summed vector
 vector RS2_Breakable_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
-    vector s = *(vector*)((char*)m_initVars + 0x840) + *(vector*)((char*)m_initVars + 0x84c);
-    vector g = LocalToGlobalOf(m_obj, (MTH_tt_Vector3*)&s);
-    return PosOf(m_obj) + g;
+    return PosOf(m_obj) + LocalToGlobalOf(m_obj, (MTH_tt_Vector3*)&(*(vector*)((char*)m_initVars + 0x840) + *(vector*)((char*)m_initVars + 0x84c)));
 }
 
 
@@ -724,7 +714,6 @@ void RS2_Breakable_libs::Actor_SetLastCheckWall(float f) {
 
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 91.9% register allocation and vector temp stack slots
 void RS2_Breakable_libs::Breakable_NotifyTagGrid() {
     SCR2CPP_Context ctx(m_scr);
     VIS* vis = (VIS*)OBJ_MDFGet_C(m_obj, 3, 0);
@@ -743,22 +732,16 @@ void RS2_Breakable_libs::Breakable_NotifyTagGrid() {
         *(float*)((char*)m_initVars + 0x8d0) = mn.x; *(float*)((char*)m_initVars + 0x8d4) = mn.y; *(float*)((char*)m_initVars + 0x8d8) = mx.z;
         *(float*)((char*)m_initVars + 0x8dc) = mx.x; *(float*)((char*)m_initVars + 0x8e0) = mn.y; *(float*)((char*)m_initVars + 0x8e4) = mx.z;
         *(float*)((char*)m_initVars + 0x8e8) = mn.x; *(float*)((char*)m_initVars + 0x8ec) = mx.y; *(float*)((char*)m_initVars + 0x8f0) = mx.z;
-        vector g3c = ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0));
-        mn = pos + g3c;
-        vector g24 = ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4));
-        mx = pos + g24;
-        long i = 0;
-        long off = 0;
-        for (; i < 8; i++, off += 12) {
-            vector g0c = ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0 + off));
-            vector t14 = pos + g0c;
-            *(vector*)((char*)m_initVars + 0x8a0 + off) = t14;
-            if (mn.x > *(float*)((char*)m_initVars + 0x8a0 + off)) mn.x = *(float*)((char*)m_initVars + 0x8a0 + off);
-            if (mn.y > *(float*)((char*)m_initVars + 0x8a4 + off)) mn.y = *(float*)((char*)m_initVars + 0x8a4 + off);
-            if (mn.z > *(float*)((char*)m_initVars + 0x8a8 + off)) mn.z = *(float*)((char*)m_initVars + 0x8a8 + off);
-            if (mx.x < *(float*)((char*)m_initVars + 0x8a0 + off)) mx.x = *(float*)((char*)m_initVars + 0x8a0 + off);
-            if (mx.y < *(float*)((char*)m_initVars + 0x8a4 + off)) mx.y = *(float*)((char*)m_initVars + 0x8a4 + off);
-            if (mx.z < *(float*)((char*)m_initVars + 0x8a8 + off)) mx.z = *(float*)((char*)m_initVars + 0x8a8 + off);
+        mn = pos + ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0));
+        mx = pos + ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8f4));
+        for (long i = 0; i < 8; i++) {
+            *(vector*)((char*)m_initVars + 0x8a0 + i * 12) = pos + ToGlobalOf(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x8a0 + i * 12));
+            if (mn.x > *(float*)((char*)m_initVars + 0x8a0 + i * 12)) mn.x = *(float*)((char*)m_initVars + 0x8a0 + i * 12);
+            if (mn.y > *(float*)((char*)m_initVars + 0x8a4 + i * 12)) mn.y = *(float*)((char*)m_initVars + 0x8a4 + i * 12);
+            if (mn.z > *(float*)((char*)m_initVars + 0x8a8 + i * 12)) mn.z = *(float*)((char*)m_initVars + 0x8a8 + i * 12);
+            if (mx.x < *(float*)((char*)m_initVars + 0x8a0 + i * 12)) mx.x = *(float*)((char*)m_initVars + 0x8a0 + i * 12);
+            if (mx.y < *(float*)((char*)m_initVars + 0x8a4 + i * 12)) mx.y = *(float*)((char*)m_initVars + 0x8a4 + i * 12);
+            if (mx.z < *(float*)((char*)m_initVars + 0x8a8 + i * 12)) mx.z = *(float*)((char*)m_initVars + 0x8a8 + i * 12);
         }
         if (*(long*)((char*)m_initVars + 0x924) != 0) {
             *(vector*)((char*)m_initVars + 0x900) = mn;
@@ -976,23 +959,20 @@ void RS2_Breakable_libs::MSGLIB_DoAction(long action) {
 }
 
 
-// NONMATCHING: 98.5% register numbering (this/id/arg one register off)
 void RS2_Breakable_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
-    long off = 0;
-    for (; i < 5; i++, off += 12) {
-        if (SCR_StringIDIsEqual_C(id, BRKVAL(off)->id)) {
+    for (long i = 0; i < 5; i++) {
+        if (SCR_StringIDIsEqual_C(id, BRKVAL(i * 12)->id)) {
             if (((*(long*)((char*)m_initVars + 0x968)) >> i & 1) == 0 || arg != 0) {
                 SCR_tt_StringID_ copy = id;
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMeObj(), copy, BRKVAL(off)->value, 1);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMeObj(), copy, BRKVAL(i * 12)->value, 1);
             } else {
                 SCR_tt_StringID_ copy2 = id;
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMeObj(), copy2, BRKVAL(off)->value, 0);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMeObj(), copy2, BRKVAL(i * 12)->value, 0);
             }
             if (((*(long*)((char*)m_initVars + 0x968)) >> i & 1) == 0 || arg != 0) {
                 *(long*)((char*)m_initVars + 0x968) |= 1 << (i + 5);
-                this->MSGLIB_DoAction(BRKVAL(off)->value);
+                this->MSGLIB_DoAction(BRKVAL(i * 12)->value);
             }
         }
     }

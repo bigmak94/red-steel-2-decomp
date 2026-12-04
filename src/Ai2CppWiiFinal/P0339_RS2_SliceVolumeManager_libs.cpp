@@ -181,29 +181,33 @@ long RS2_SliceVolumeManager_libs::SliceVolumeManager_LastInit(ViD_tt_Stock_& stk
     return 0;
 }
 
-// NONMATCHING: 92.7% loop-local register and call-argument ordering differ
+// NONMATCHING: 99.5% loop counter / handle registers swapped (r26/r27)
 void RS2_SliceVolumeManager_libs::SVM_AssignAccessories(object o, MDF* mdf) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 11; i++) {
-        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0xF4)) == (unsigned long)o.m_handle) {
+        unsigned long h = (unsigned long)o.m_handle;
+        unsigned long r = SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0xF4));
+        if (r == h) {
             ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessory(*(object*)((char*)m_initVars + 0xC8 + i * 4));
         }
     }
     for (long i = 0; i < 11; i++) {
-        if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x14C)) == (unsigned long)o.m_handle) {
+        unsigned long h = (unsigned long)o.m_handle;
+        unsigned long r = SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 4 + 0x14C));
+        if (r == h) {
             ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessoryFixe(*(object*)((char*)m_initVars + 0x120 + i * 4));
-            ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessoryFixeLastMat(IVL(0x178 + i * 4));
+            ((RS2_SliceVolume_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolume_SetAccessoryFixeLastMat(*(long*)((char*)m_initVars + i * 4 + 0x178));
         }
     }
 }
 
-// NONMATCHING: 98.9% register allocation of the array base/handle loads differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_FakeIsDestroyed(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 12; i++) {
-        if (IVU(4 + i * 4) == (unsigned long)o.m_handle) {
-            if (IVL(0x34 + i * 4) != 0) {
-                ((RS2_SliceVolumeFake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IVP(0x34 + i * 4), 0, 0)))->SVF_ActiveTrigger();
+        unsigned long e = *(unsigned long*)((char*)m_initVars + i * 4 + 4);
+        if (e == (unsigned long)o.m_handle) {
+            if (*(long*)((char*)m_initVars + i * 4 + 0x34) != 0) {
+                ((RS2_SliceVolumeFake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x34), 0, 0)))->SVF_ActiveTrigger();
                 *(long*)((char*)m_initVars + 0x34 + i * 4) = 0;
             }
             i = 12;
@@ -222,13 +226,12 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_UnregisterForSV(object o) {
     }
 }
 
-// NONMATCHING: 96.9% register allocation of the stack/array temporaries differs
-void RS2_SliceVolumeManager_libs::SliceVolumeManager_Register(object o, long idx) {
+void RS2_SliceVolumeManager_libs::SliceVolumeManager_Register(const object o, long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + idx * 4 + 0x94) < 1) {
         *(long*)((char*)m_initVars + (idx + *(long*)((char*)m_initVars + idx * 4 + 0x94)) * 4 + 4) = (long)o.m_handle;
         *(long*)((char*)m_initVars + idx * 4 + 0x94) = *(long*)((char*)m_initVars + idx * 4 + 0x94) + 1;
-        MDF* mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
+        MDF* mdf = OBJ_MDFGet_C((OBJ*)*(void* volatile*)&o.m_handle, 0, 0);
         switch (idx) {
         case 0: case 1: case 2: case 3: case 6: case 7: case 9: case 10:
             ((RS2_Fence_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Fence_Reinit(vector(0.0f, 0.0f, -665.0f), vector(0.0f, 1.0f, 0.0f));
@@ -249,18 +252,17 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_Unregister(long idx) {
     *(long*)((char*)m_initVars + idx * 4 + 4) = 0;
 }
 
-// NONMATCHING: 99.8% vector copy and register order of the out-param temporaries differ
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_RegisterForSV(const object o, long idx, S_DamageContext dc) {
     SCR2CPP_Context ctx(m_scr);
     IVF(0xC4) = dc.f3C;
-    long n30 = (idx + IVL(0x64 + idx * 4)) * 4;
-    if (IVP(0x34 + n30) != 0) {
-        ((RS2_SliceVolumeFake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IVP(0x34 + n30), 0, 0)))->SVF_Activate();
+    long n30 = (idx + *(long*)((char*)m_initVars + idx * 4 + 0x64)) * 4;
+    if (*(void**)((char*)m_initVars + n30 + 0x34) != 0) {
+        ((RS2_SliceVolumeFake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + n30 + 0x34), 0, 0)))->SVF_Activate();
     }
     ((RS2_SliceVolumeFake_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->SVF_Deactivate();
-    IVP(0x34 + n30) = o.m_handle;
-    if (IVP(4 + n30) != 0) {
-        MDF* mdf = OBJ_MDFGet_C((OBJ*)IVP(4 + n30), 0, 0);
+    *(void**)((char*)m_initVars + n30 + 0x34) = o.m_handle;
+    if (*(void**)((char*)m_initVars + n30 + 4) != 0) {
+        MDF* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + n30 + 4), 0, 0);
         switch (idx) {
         case 0: case 1: case 2: case 3: case 6: case 7: case 9: case 10:
             ((RS2_Fence_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Fence_Reinit(SvmPosOf(o), SvmSightOf(o));
@@ -276,7 +278,7 @@ void RS2_SliceVolumeManager_libs::SliceVolumeManager_RegisterForSV(const object 
             ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(dc);
             break;
         }
-        IVL(0x64 + idx * 4) = (IVL(0x64 + idx * 4) + 1) % IVL(0x94 + idx * 4);
+        *(long*)((char*)m_initVars + idx * 4 + 0x64) = (*(long*)((char*)m_initVars + idx * 4 + 0x64) + 1) % *(long*)((char*)m_initVars + idx * 4 + 0x94);
     }
 }
 
@@ -300,34 +302,25 @@ object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRequest(object o
     return object();
 }
 
-// NONMATCHING: 97.6% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off;
-    long k = 0;
-    off = 0;
-    for (; k < 11; k++, off += 4) {
-        char* e = (char*)m_initVars + off;
-        if ((unsigned long)o.m_handle == *(unsigned long*)(e + 0xC8)) {
-            *(long*)(e + 0xF4) = 0;
-            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + off + 0xC8), 0);
-            OBJ_HieResetFather_C(*(OBJ**)((char*)m_initVars + off + 0xC8));
+    for (long k = 0; k < 11; k++) {
+        if ((unsigned long)o.m_handle == *(unsigned long*)((char*)m_initVars + k * 4 + 0xC8)) {
+            *(long*)((char*)m_initVars + k * 4 + 0xF4) = 0;
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + k * 4 + 0xC8), 0);
+            OBJ_HieResetFather_C(*(OBJ**)((char*)m_initVars + k * 4 + 0xC8));
         }
     }
 }
 
-// NONMATCHING: 98.1% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryRegister(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
-        long off;
-        long k = 0;
-        off = 0;
-        for (; k < 11; k++, off += 4) {
+        for (long k = 0; k < 11; k++) {
             object r = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, o, o);
-            *(long*)((char*)m_initVars + off + 0xC8) = (long)r.m_handle;
-            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + off + 0xC8), 0);
-            *(long*)((char*)m_initVars + off + 0xF4) = 0;
+            *(long*)((char*)m_initVars + k * 4 + 0xC8) = (long)r.m_handle;
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + k * 4 + 0xC8), 0);
+            *(long*)((char*)m_initVars + k * 4 + 0xF4) = 0;
         }
     }
 }
@@ -349,38 +342,33 @@ object RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeRequest(obje
     return object();
 }
 
-// NONMATCHING: 97.8% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeGiveBack(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long k = 0;
-    long off = 0;
-    for (; k < 11; k++, off += 4) {
-        char* e = (char*)m_initVars + off;
-        if ((unsigned long)o.m_handle == *(unsigned long*)(e + 0x120)) {
-            *(long*)(e + 0x14C) = 0;
-            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + off + 0x120), 0);
-            OBJ_HieResetFather_C(*(OBJ**)((char*)m_initVars + off + 0x120));
-            MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x178), 0, 1, -1);
-            MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x178), 0, 2, 0xff);
-            COB_SetRaycastSensitive_C(OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x120), 0x14, 0), 0, 0);
-            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x120), 3, 0), 1, 0);
-            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x120), 3, 1), 0, 1);
+    for (long k = 0; k < 11; k++) {
+        if ((unsigned long)o.m_handle == *(unsigned long*)((char*)m_initVars + k * 4 + 0x120)) {
+            *(long*)((char*)m_initVars + k * 4 + 0x14C) = 0;
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + k * 4 + 0x120), 0);
+            OBJ_HieResetFather_C(*(OBJ**)((char*)m_initVars + k * 4 + 0x120));
+            MATANIM_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x178), 0, 1, -1);
+            MATANIM_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x178), 0, 2, 0xff);
+            COB_SetRaycastSensitive_C(OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x120), 0x14, 0), 0, 0);
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x120), 3, 0), 1, 0);
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x120), 3, 1), 0, 1);
         }
     }
 }
 
-// NONMATCHING: 97.8% loop counter/zero register allocation differs
 void RS2_SliceVolumeManager_libs::SliceVolumeManager_AccessoryFixeRegister(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
-        for (long k = 0, off = 0; k < 11; k++, off += 4) {
+        for (long k = 0; k < 11; k++) {
             object r = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, o, o);
-            *(long*)((char*)m_initVars + off + 0x120) = (long)r.m_handle;
-            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + off + 0x120), 0);
-            *(long*)((char*)m_initVars + off + 0x14C) = 0;
-            *(long*)((char*)m_initVars + off + 0x178) = (long)MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x120), 3, 1), 0);
-            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x120), 3, 0), 1, 0);
-            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x120), 3, 1), 0, 1);
+            *(long*)((char*)m_initVars + k * 4 + 0x120) = (long)r.m_handle;
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + k * 4 + 0x120), 0);
+            *(long*)((char*)m_initVars + k * 4 + 0x14C) = 0;
+            *(long*)((char*)m_initVars + k * 4 + 0x178) = (long)MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x120), 3, 1), 0);
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x120), 3, 0), 1, 0);
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x120), 3, 1), 0, 1);
         }
     }
 }

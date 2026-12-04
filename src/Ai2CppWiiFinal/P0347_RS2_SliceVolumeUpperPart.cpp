@@ -225,18 +225,16 @@ Ingredient_LIB* RS2_SliceVolumeUpperPart::Cast_Ingredient_LIB() {}
 Quest_LIB* RS2_SliceVolumeUpperPart::Cast_Quest_LIB() {}
 #pragma pop
 
-// NONMATCHING: 99.3% stack slot order of named vectors
+inline vector SvPos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvBank(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvSight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvRot(vector* axis, float f, const vector& v) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)axis, f, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+
 long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_PerfectLoop() {
     float dt = TIME_GetDT_C();
     vector lb0;
-    vector v98;
-    OBJ_PosGet_C(IV->o1c, &v98);
-    vector v8c = IV->v7c * dt;
-    vector va4 = v98 + v8c;
-    OBJ_PosSet_C(IV->o1c, &va4);
-    vector v74 = vector(0.0f, 0.0f, 9.8f) * dt;
-    vector v80 = IV->v7c - v74;
-    IV->v7c = v80;
+    OBJ_PosSet_C(IV->o1c, &(SvPos(IV->o1c) + IV->v7c * dt));
+    IV->v7c = IV->v7c - vector(0.0f, 0.0f, 9.8f) * dt;
     float x;
     if (IV->i8c != 0) {
         x = 6.2831855f * dt;
@@ -245,22 +243,9 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_PerfectLoop() {
     }
     IV->f98 += x;
     OBJ_RotateLocalY_C(IV->o1c, x);
-    vector v38;
-    OBJ_BankingGet_C(IV->o1c, &v38);
-    vector v50;
-    OBJ_PosGet_C(IV->o1c, &v50);
-    vector v44 = v38 * (0.5f * IV->f88);
-    vector v5c = v50 - v44;
-    OBJ_PosSet_C(m_obj, &v5c);
-    vector v20;
-    OBJ_BankingGet_C(IV->o1c, &v20);
-    vector v2c;
-    OBJ_SightGet_C(IV->o1c, &v2c);
-    OBJ_SightSet_C(m_obj, &v2c, &v20);
-    vector v8;
-    OBJ_PosGet_C(IV->o1c, &v8);
-    vector v14 = v8 - IV->vb0;
-    lb0 = v14;
+    OBJ_PosSet_C(m_obj, &(SvPos(IV->o1c) - SvBank(IV->o1c) * (IV->f88 / 2.0f)));
+    OBJ_SightSet_C(m_obj, &SvSight(IV->o1c), &SvBank(IV->o1c));
+    lb0 = SvPos(IV->o1c) - IV->vb0;
     if (lb0.z < 0.8f) {
         SliceVolumeUpperPart_Explode();
         SCR_TrackCurStop_C();
@@ -268,33 +253,16 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_PerfectLoop() {
     return 2;
 }
 
-// NONMATCHING: 99.8% stack slot order of vector locals
 long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_ShowLoop() {
     float dt = TIME_GetDT_C();
     IV->f90 += dt;
-    vector v68;
-    OBJ_SightGet_C(IV->o24, &v68);
-    vector v74;
-    MTH_VecRotate_C(&IV->v9c, IV->fac, &v68, &v74);
     vector v80;
-    v80 = v74;
+    v80 = SvRot(&IV->v9c, IV->fac, SvSight(IV->o24));
     OBJ_RotateLocalY_C(IV->o24, IV->fa8 * dt);
-    vector v50;
-    OBJ_PosGet_C(IV->o24, &v50);
-    vector v44 = v80 * dt;
-    vector v5c = v50 + v44;
-    OBJ_PosSet_C(IV->o24, &v5c);
-    vector v2c;
-    OBJ_SightGet_C(IV->o24, &v2c);
-    vector v38;
-    MTH_VecRotate_C(&IV->v9c, -IV->fac, &v2c, &v38);
-    v80 = v38;
+    OBJ_PosSet_C(IV->o24, &(SvPos(IV->o24) + v80 * dt));
+    v80 = SvRot(&IV->v9c, -IV->fac, SvSight(IV->o24));
     OBJ_RotateLocalY_C(IV->o20, -IV->fa8 * dt);
-    vector v14;
-    OBJ_PosGet_C(IV->o20, &v14);
-    vector v8 = v80 * dt;
-    vector v20 = v14 + v8;
-    OBJ_PosSet_C(IV->o20, &v20);
+    OBJ_PosSet_C(IV->o20, &(SvPos(IV->o20) + v80 * dt));
     if (IV->f90 > VV->fc) {
         IV->i94 = 1;
         OBJ_ControlRenderSet_C(IV->o20, 0);

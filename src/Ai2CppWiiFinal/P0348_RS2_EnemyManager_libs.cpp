@@ -613,20 +613,17 @@ object RS2_EnemyManager_libs::EnemyManager_GetEnemy(long idx) {
     return *(object*)((char*)m_initVars + 0xc + idx * 4);
 }
 
-// NONMATCHING: 99.0% (see check output; register allocation / argument copy order differs)
 object RS2_EnemyManager_libs::EnemyManager_GetEnemyActive(long idx) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
     long count = -1;
     for (long k = 0; k < 6; k++) {
-        void* v = *(void**)((char*)m_initVars + off + 0x338);
+        void* v = *(void**)((char*)m_initVars + k * 4 + 0x338);
         if (v != 0) {
             count++;
             if (count == idx) {
                 return *(object*)&v;
             }
         }
-        off += 4;
     }
     object none;
     return none;
@@ -716,12 +713,11 @@ void RS2_EnemyManager_libs::EnemyManager_Initialize() {
     }
 }
 
-// NONMATCHING: 99.1% (see check output; register allocation / argument copy order differs)
 void RS2_EnemyManager_libs::EnemyManager_AddEnemy(const object o) {
     SCR2CPP_Context ctx(m_scr);
-    for (long off = 0; off < 0x200; off += 4) {
-        if ((*(long*)((char*)m_initVars + off + 0xc)) == 0) {
-            EMI(void*, 0xc + off) = o.m_handle;
+    for (long i = 0; i < 0x80; i++) {
+        if ((*(long*)((char*)m_initVars + i * 4 + 0xc)) == 0) {
+            *(void**)((char*)m_initVars + i * 4 + 0xc) = o.m_handle;
             EMI(long, 0x8)++;
             DBG_TraceObj_C(m_scr, 0xf, (OBJ*)o.m_handle);
             DBG_TraceString_C(m_scr, 0xf, " Added");
@@ -758,13 +754,13 @@ void RS2_EnemyManager_libs::EnemyManager_AddSpawnerEnemy(object o) {
     }
 }
 
-// NONMATCHING: 99.4% (see check output; register allocation / argument copy order differs)
 void RS2_EnemyManager_libs::EnemyManager_DisableAll() {
     SCR2CPP_Context ctx(m_scr);
+    void* m;
     for (long i = 0; i < 0x80; i++) {
-        void* e = EMI(void*, 0xc + i * 4);
+        void* e = *(void**)((char*)m_initVars + i * 4 + 0xc);
         if (e != 0) {
-            void* m = OBJ_MDFGet_C((OBJ*)e, 0, 0);
+            m = OBJ_MDFGet_C((OBJ*)e, 0, 0);
             if (((NatIface*)SCR_go_GetNativeObject((SCR*)m))->f6()) {
                 ((NatIface*)SCR_go_GetNativeObject((SCR*)m))->f11(0);
             }
@@ -784,19 +780,13 @@ object RS2_EnemyManager_libs::EnemyManager_GetCurrentFightSituation() {
     return *(object*)((char*)m_initVars + 0x7c0);
 }
 
-// NONMATCHING: 99.7% (see check output; register allocation / argument copy order differs)
 object RS2_EnemyManager_libs::EnemyManager_SuggestSpawnerEnemy(object o) {
     SCR2CPP_Context ctx(m_scr);
     object res;
     float best = 0.0f;
     for (long i = 0; i < 0x100; i++) {
         if ((*(void**)((char*)m_initVars + i * 4 + 0x3c0)) != 0) {
-            vector pb;
-            vector pa;
-            OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&pa);
-            OBJ_PosGet_C((OBJ*)(*(void**)((char*)m_initVars + i * 4 + 0x3c0)), (MTH_tt_Vector3*)&pb);
-            vector d = pb - pa;
-            float n = MTH_VecNorm_C((MTH_tt_Vector3*)&d);
+            float n = MTH_VecNorm_C((MTH_tt_Vector3*)&(PosOfH((OBJ*)(*(void**)((char*)m_initVars + i * 4 + 0x3c0))) - PosOfH((OBJ*)o.m_handle)));
             if (n > best) {
                 best = n;
                 res.m_handle = (*(void**)((char*)m_initVars + i * 4 + 0x3c0));
@@ -806,10 +796,12 @@ object RS2_EnemyManager_libs::EnemyManager_SuggestSpawnerEnemy(object o) {
     return res;
 }
 
-// NONMATCHING: 98.2% (see check output; register allocation / argument copy order differs)
+// NONMATCHING: 98.6% result zero-init not shared with the loop offset register (+1 li)
 object RS2_EnemyManager_libs::EnemyManager_GetEnemyToSpawn(long type) {
     SCR2CPP_Context ctx(m_scr);
     object res;
+    long j;
+    void* h2;
     for (long i = 0; i < 0x80; i++) {
         void* h = (*(void**)((char*)m_initVars + i * 4 + 0xc));
         if (h != 0) {
@@ -823,12 +815,12 @@ object RS2_EnemyManager_libs::EnemyManager_GetEnemyToSpawn(long type) {
         }
     }
     if (res.m_handle == 0) {
-        for (long i = 0; i < 0x80; i++) {
-            void* h = (*(void**)((char*)m_initVars + i * 4 + 0xc));
-            if (h != 0) {
-                void* m = OBJ_MDFGet_C((OBJ*)h, 0, 0);
+        for (j = 0; j < 0x80; j++) {
+            h2 = (*(void**)((char*)m_initVars + j * 4 + 0xc));
+            if (h2 != 0) {
+                void* m = OBJ_MDFGet_C((OBJ*)h2, 0, 0);
                 if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)m))->Pawn_GetPawnType() == type) {
-                    res = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, *(object*)&h, *(object*)&h);
+                    res = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, *(object*)&h2, *(object*)&h2);
                     ((NatIface*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)res.m_handle, 0, 0)))->f72();
                     return res;
                 }
@@ -978,15 +970,13 @@ void RS2_EnemyManager_libs::EnemyManager_SetFightingInProgress(long v) {
     }
 }
 
-// NONMATCHING: 98.8% (see check output; register allocation / argument copy order differs)
 long RS2_EnemyManager_libs::EnemyManager_GetEnemyCountAroundPlayer(float r) {
     SCR2CPP_Context ctx(m_scr);
+    long k;
     long count = 0;
-    long off = 0;
-    long k = 0;
-    for (; k < 6; k++, off += 4) {
-        if (*(void**)((char*)m_initVars + off + 0x338) != 0) {
-            vector d = PosOfH((OBJ*)*(void**)((char*)m_initVars + off + 0x338)) - PosOfH(SCR_MainActorGet_C(0));
+    for (k = 0; k < 6; k++) {
+        if (*(void**)((char*)m_initVars + k * 4 + 0x338) != 0) {
+            vector d = PosOfH((OBJ*)*(void**)((char*)m_initVars + k * 4 + 0x338)) - PosOfH(SCR_MainActorGet_C(0));
             if (MTH_VecNorm_C((MTH_tt_Vector3*)&d) < r) {
                 count++;
             }
