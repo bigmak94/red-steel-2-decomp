@@ -365,7 +365,7 @@ L_7AB8:
     return 2;
 }
 
-// NONMATCHING: 99.7% pv (m_vars+0x32c) in r29 vs r30; m_vars/const register order in the 5*dt update
+// NONMATCHING: 99.7% pv (m_vars+0x32c) in r29 vs r30 (register allocation only)
 long RS2_SafePlaceMissionBoard::_SafePlaceMissionBoard_Loop() {
     vector c_c4;
     vector b8;
@@ -531,8 +531,7 @@ S2:
         MTH_VecBlend_C((MTH_tt_Vector3*)((char*)m_vars + 0x32c), (MTH_tt_Vector3*)((char*)m_vars + 0x35c), VF(0x374), &a28);
         OBJ_LocalPosSet_C((OBJ*)VP(0x368), ObjMe(), &a28);
         if (VF(0x374) < 1.0f) {
-            float dt = TIME_GetDT_C();
-            VF(0x374) = 5.0f * dt + VF(0x374);
+            VF(0x374) += 5.0f * TIME_GetDT_C();
         }
         goto END;
     }

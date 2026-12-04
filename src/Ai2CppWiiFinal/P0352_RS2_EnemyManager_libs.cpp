@@ -1057,37 +1057,46 @@ void RS2_EnemyManager_libs::EnemyManager_DebugDisplayHealth(object o) {
     }
 }
 
-// NONMATCHING: best attempt, control flow mirrors the original asm (labels kept), register/stack layout differs
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////// Rewritten from the asm: the two compare-then-reload spots use volatile reads (RL) to keep the original reload.
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 #define IVP(o) (*(OBJ**)((char*)m_initVars + (o)))
 #define IVF(o) (*(float*)((char*)m_initVars + (o)))
+#define IVO(o) ObjFromHandle(*(void**)((char*)m_initVars + (o)))
+#define IVLX(i, d) (*(long*)((char*)m_initVars + (i) * 4 + (d)))
+#define IVOX(i, d) (*(object*)((char*)m_initVars + (i) * 4 + (d)))
+#define IVOB(i, d) (*(object*)((char*)m_initVars + (i) * 4 + (d)))
+#define RL(x) (*(void* volatile*)&(x).m_handle)
+#define IVLY(i, d) (*(long*)((long)m_initVars + (i) * 4 + (d)))
+#define IVOY(i, d) (*(object*)((long)m_initVars + (i) * 4 + (d)))
+#define EVT(h) ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)(h), 0, 0)))
+#define ENL(h) ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)(h), 0, 0)))
 void RS2_EnemyManager_libs::EnemyManager_UpdateAttackGauge_Strategy() {
     SCR2CPP_Context ctx(m_scr);
-    long a[6];
-    long i, off, k, n28, r23, r25, r27, r30, r31, r8, r9, r3v, r5v;
-    float f28, f29, f30, f31;
-    OBJ* ob;
-    long v;
-    long* p;
-    long prev;
+    object a[6];
+    long i;
+    long k;
+    long j;
+    long nbSlash;
+    long flag;
+    long first;
+    long nbFirst;
+    void* e;
+    float g;
+    float sum;
+    float sum2;
+    float tier;
 
-    a[0] = 0;
     IVL(0x8d4) = 0;
-    a[1] = 0;
     IVL(0x8f0) = 0;
-    a[2] = 0;
-    a[3] = 0;
-    a[4] = 0;
-    a[5] = 0;
     IVL(0x90c) = 0;
-    for (i = 0, off = 0; i < 6; i++, off += 4) {
-        a[i] = 0;
-        IVL(0x8bc + off) = 0;
-        IVL(0x8d8 + off) = 0;
-        IVL(0x8f4 + off) = 0;
+    for (i = 0; i < 6; i++) {
+        IVLX(i, 0x8bc) = 0;
+        IVLX(i, 0x8d8) = 0;
+        IVLX(i, 0x8f4) = 0;
+        a[i].m_handle = 0;
     }
 
-    if (!(IVL(0x7c0) != 0 && EnemyManager_IsFightingInProgress() != 0)) {
+    if (IVL(0x7c0) == 0 || EnemyManager_IsFightingInProgress() == 0) {
         EnemyManager_SetDroneCanAttack(1);
         return;
     }
@@ -1095,244 +1104,160 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateAttackGauge_Strategy() {
         EnemyManager_OrderFighterAttackingToDelayAttack(0);
         return;
     }
-    n28 = 0;
+    nbSlash = 0;
     EnemyManager_UpdateAttackGauge();
 
     if (IVL(0x21c) == 1) {
-        for (i = 0, off = 0; i < 6; i++, off += 4) {
-            ob = IVP(0x338 + off);
-            if (ob != 0) {
-                if (EnemyManager_EnemyIsValidToAttack(ObjFromHandle(ob)) != 0) {
-                    IVP(0x8bc + IVL(0x8d4) * 4) = ob;
+        for (i = 0; i < 6; i++) {
+            if (IVLX(i, 0x338) != 0) {
+                if (EnemyManager_EnemyIsValidToAttack(IVOX(i, 0x338)) != 0) {
+                    IVLX(IVL(0x8d4), 0x8bc) = IVLX(i, 0x338);
                     IVL(0x8d4) = IVL(0x8d4) + 1;
-                    EnemyManager_LaunchEnemyAttack(ObjFromHandle(IVP(0x338 + off)), 0);
-                } else if (EnemyManager_EnemyIsAttacking(ObjFromHandle(ob)) == 0) {
-                    IVP(0x8f4 + IVL(0x90c) * 4) = ob;
+                    EnemyManager_LaunchEnemyAttack(IVOX(i, 0x338), 0);
+                } else if (EnemyManager_EnemyIsAttacking(IVOX(i, 0x338)) == 0) {
+                    IVLX(IVL(0x90c), 0x8f4) = IVLX(i, 0x338);
                     IVL(0x90c) = IVL(0x90c) + 1;
                 }
             }
         }
-        goto L_AF74;
-    }
-
-    r27 = 0;
-    for (i = 0, off = 0; i < 6; i++, off += 4) {
-        ob = IVP(0x338 + off);
-        if (ob == 0)
-            continue;
-        if (EnemyManager_EnemyIsAttacking(ObjFromHandle(ob)) != 1) {
-            if (EnemyManager_EnemyStillOnAttackPosition(*(object*)((char*)m_initVars + 0x338 + off)) == 0)
-                goto L9C0;
-        }
-        if (((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(ob, 0, 0)))->f341() == 0)
-            goto L9C0;
-        IVL(0x8d4) = IVL(0x8d4) + 1;
-        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(ob, 0, 0)))->Enemy_IsActionSlash() != 0) {
-            n28 = n28 + 1;
-        } else {
-            if (EnemyManager_ShouldLetAttackDrone() != 0) {
-                ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(ob, 0, 0)))->f360();
+    } else {
+        for (i = 0; i < 6; i++) {
+            if (IVLX(i, 0x338) == 0)
                 continue;
-            }
-        }
-        /* L8F0: insertion into the sorted table */
-        for (r30 = IVL(0x8d4) - 1, r25 = r30 * 4; r30 >= 0; r30--, r25 -= 4) {
-            if (r30 == 0) {
-                IVL(0x8bc + r25) = IVL(0x338 + off);
-                continue;
-            }
-            v = IVL(0x8b8 + r25);
-            if (v == 0)
-                continue;
-            {
-                float g1 = EnemyManager_GetAttackGauge(ObjFromHandle((OBJ*)v));
-                float g2 = EnemyManager_GetAttackGauge(ObjFromHandle(IVP(0x338 + off)));
-                if (!(g2 >= g1)) {
-                    IVL(0x8bc + r25) = IVL(0x338 + off);
-                    goto next_outer;
+            if ((EnemyManager_EnemyIsAttacking(IVOX(i, 0x338)) == 1
+                 || EnemyManager_EnemyStillOnAttackPosition(*(object*)((char*)m_initVars + i * 4 + 0x338)) != 0)
+                && EVT(IVLX(i, 0x338))->f341() != 0) {
+                IVL(0x8d4) = IVL(0x8d4) + 1;
+                if (ENL(IVLX(i, 0x338))->Enemy_IsActionSlash() != 0) {
+                    nbSlash = nbSlash + 1;
+                } else if (EnemyManager_ShouldLetAttackDrone() != 0) {
+                    EVT(IVLX(i, 0x338))->f360();
+                    continue;
                 }
-            }
-            IVL(0x8bc + r25) = IVL(0x8b8 + r25);
-            IVL(0x8bc + (r30 - 1) * 4) = r27;
-        }
-        goto next_outer;
-L9C0:
-        if (EnemyManager_EnemyIsValidToAttack(ObjFromHandle(ob)) == 0)
-            goto AA04;
-        if (EnemyManager_ShouldLetAttackDrone() != 0)
-            goto AA04;
-        if (EnemyManager_NPCCanAttack() != 0)
-            goto AA34;
-AA04:
-        IVL(0x8f4 + IVL(0x90c) * 4) = IVL(0x338 + off);
-        IVL(0x90c) = IVL(0x90c) + 1;
-        goto next_outer;
-AA34:
-        r23 = 5;
-        r25 = 0x14;
-        for (;;) {
-            p = (long*)((char*)a + r25);
-            if (*p != 0)
-                goto next_outer;
-            if (r23 == 0) {
-                *p = IVL(0x338 + off);
+                for (k = IVL(0x8d4) - 1; k >= 0; k--) {
+                    if (k == 0) {
+                        IVLX(k, 0x8bc) = ((long*)m_initVars)[i + 0x338 / 4];
+                    } else if ((e = (void*)IVLX(k, 0x8b8)) != 0) {
+                        if (EnemyManager_GetAttackGauge(IVOY(i, 0x338)) >= EnemyManager_GetAttackGauge(ObjFromHandle(e))) {
+                            IVLX(k, 0x8bc) = IVLX(i, 0x338);
+                            break;
+                        }
+                        IVLX(k, 0x8bc) = IVLX(k, 0x8b8);
+                        IVLX((k - 1), 0x8bc) = 0;
+                    }
+                }
+            } else if (EnemyManager_EnemyIsValidToAttack(IVOX(i, 0x338)) == 0
+                       || EnemyManager_ShouldLetAttackDrone() != 0
+                       || EnemyManager_NPCCanAttack() == 0) {
+                IVLX(IVL(0x90c), 0x8f4) = IVLX(i, 0x338);
+                IVL(0x90c) = IVL(0x90c) + 1;
             } else {
-                prev = p[-1];
-                if (prev != 0) {
-                    float g1 = EnemyManager_GetAttackGauge(ObjFromHandle((OBJ*)prev));
-                    float g2 = EnemyManager_GetAttackGauge(ObjFromHandle(IVP(0x338 + off)));
-                    if (g2 >= g1) {
-                        *p = p[-1];
-                        p[-1] = r27;
-                    } else {
-                        *p = IVL(0x338 + off);
-                        goto next_outer;
+                for (j = 5; j >= 0; j--) {
+                    if (a[j].m_handle != 0)
+                        break;
+                    if (j == 0) {
+                        a[j].m_handle = (void*)IVLY(i, 0x338);
+                    } else if (a[j - 1].m_handle != 0) {
+                        if (EnemyManager_GetAttackGauge(IVOY(i, 0x338)) >= EnemyManager_GetAttackGauge(a[j - 1])) {
+                            a[j].m_handle = IVOB(i, 0x338).m_handle;
+                            break;
+                        }
+                        a[j].m_handle = RL((&a[j])[-1]);
+                        a[j - 1].m_handle = 0;
                     }
                 }
             }
-            r23--;
-            r25 -= 4;
-            if (r23 < 0)
-                break;
         }
-next_outer:
-        ;
-    }
 
-    /* after loop 2 */
-    f30 = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x7c0), 0, 0)))->FightSituation_GetAttackGauge_AttackTier();
-    f28 = 0.0f;
-    r27 = 0;
-    r25 = 0;
-    r23 = 0;
-    f31 = 1.0f;
-    r31 = 0;
-    for (i = 0, off = 0; i < 6; i++, off += 4) {
-        r23 = 0;
-        v = IVL(0x8bc + off);
-        if (v == 0 && a[r25 / 4] != 0) {
-            f29 = EnemyManager_GetAttackGauge(ObjFromHandle((OBJ*)a[r25 / 4]));
-        } else {
-            f29 = EnemyManager_GetAttackGauge(ObjFromHandle((OBJ*)v));
-            r23 = 1;
-        }
-        if (!(f28 + f29 < f30)) {
-            goto ABCC;
-        }
-        if (r27 < 3)
-            goto AC04;
-        if (a[r25 / 4] != 0) {
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)a[r25 / 4], 0, 0)))->Enemy_IsUsedFirstTicket() != 0)
-                goto ABCC;
-        }
-        goto AC04;
-ABCC:
-        if (IVL(0x8bc + off) == 0)
-            goto ACAC;
-        if (r23 == 0)
-            goto ACAC;
-        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x8bc + off), 0, 0)))->Enemy_IsActionSlash() == 0)
-            goto ACAC;
-AC04:
-        if (IVL(0x8bc + off) != 0)
-            goto AC70;
-        if (a[r25 / 4] == 0)
-            goto AC70;
-        if (!(TIME_Get_C() - IVF(0x3b8) > f31))
-            goto AC70;
-        if (n28 >= 1)
-            goto AC70;
-        IVL(0x8bc + off) = a[r25 / 4];
-        a[r25 / 4] = r31;
-        IVF(0x3b8) = TIME_Get_C();
-        r25 += 4;
-        IVL(0x8d4) = IVL(0x8d4) + 1;
-AC70:
-        if (IVL(0x8bc + off) == 0)
-            break;
-        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x8bc + off), 0, 0)))->Enemy_IsUsedFirstTicket() == 1)
-            r27 = r27 + 1;
-        f28 = f28 + f29;
-        continue;
-ACAC:
-        if (IVL(0x8bc + off) == 0)
-            break;
-        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x8bc + off), 0, 0)))->Enemy_IsUsedFirstTicket() != 1)
-            continue;
-        ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x8bc + off), 0, 0)))->f360();
-        IVP(0x8f4 + IVL(0x90c) * 4) = IVP(0x338 + off);
-        IVL(0x90c) = IVL(0x90c) + 1;
-        IVL(0x8bc + off) = 0;
-        IVL(0x8d4) = IVL(0x8d4) - 1;
-    }
-
-    /* compaction of the active list */
-    r9 = -1;
-    r8 = 0;
-    r3v = 0;
-    r5v = 0;
-    for (k = 0; k < 6; k++, r8++, r3v += 4) {
-        if (r9 < 0) {
-            if (IVL(0x8bc + r3v) == 0)
-                r9 = r8;
-        } else {
-            if (IVL(0x8bc + r3v) != 0) {
-                IVL(0x8bc + r9 * 4) = IVL(0x8bc + r3v);
-                r9++;
-                IVL(0x8bc + r3v) = r5v;
-            }
-        }
-    }
-
-    r23 = 0;
-    r27 = 0;
-    while (r23 < IVL(0x8d4)) {
-        ob = IVP(0x8bc + r27);
-        if (ob != 0) {
-            if (((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(ob, 0, 0)))->f320() == 0) {
-                EnemyManager_LaunchEnemyAttack(ObjFromHandle(IVP(0x8bc + r27)), 0);
-            }
-        }
-        r23++;
-        r27 += 4;
-    }
-
-    f31 = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x7c0), 0, 0)))->FightSituation_GetAttackGauge_ReadyTier();
-    f28 = 0.0f;
-    r31 = 0;
-    r27 = 0;
-    for (k = 0; k < 6; k++, r27 += 4) {
-        r25 = a[k];
-        if (r25 == 0)
-            continue;
-        if (((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)r25, 0, 0)))->f320() == 1)
-            ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)r25, 0, 0)))->f360();
-        {
-            float gg = EnemyManager_GetAttackGauge(ObjFromHandle((OBJ*)r25));
-            if (f28 + gg < f31) {
-                f28 = f28 + gg;
-                a[k] = 0;
-                IVL(0x8d8 + IVL(0x8f0) * 4) = r25;
-                IVL(0x8f0) = IVL(0x8f0) + 1;
+        tier = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x7c0), 0, 0)))->FightSituation_GetAttackGauge_AttackTier();
+        sum = 0.0f;
+        nbFirst = 0;
+        j = 0;
+        for (i = 0; i < 6; i++) {
+            flag = 0;
+            e = IVOB(i, 0x8bc).m_handle;
+            if (e == 0 && a[j].m_handle != 0) {
+                g = EnemyManager_GetAttackGauge(a[j]);
             } else {
-                IVL(0x8f4 + IVL(0x90c) * 4) = r25;
-                a[k] = 0;
-                IVL(0x90c) = IVL(0x90c) + 1;
+                g = EnemyManager_GetAttackGauge(ObjFromHandle(e));
+                flag = 1;
+            }
+            if ((sum + g < tier && (nbFirst < 3 || (a[j].m_handle != 0 && ENL(a[j].m_handle)->Enemy_IsUsedFirstTicket() == 0)))
+                || (IVLX(i, 0x8bc) != 0 && flag != 0 && ENL(IVLX(i, 0x8bc))->Enemy_IsActionSlash() != 0)) {
+                if (IVLX(i, 0x8bc) == 0 && a[j].m_handle != 0 && TIME_Get_C() - IVF(0x3b8) > 1.0f && nbSlash < 1) {
+                    IVOB(i, 0x8bc).m_handle = RL(a[j]);
+                    a[j].m_handle = 0;
+                    IVF(0x3b8) = TIME_Get_C();
+                    j++;
+                    IVL(0x8d4) = IVL(0x8d4) + 1;
+                }
+                if (IVLX(i, 0x8bc) == 0)
+                    break;
+                if (ENL(IVLX(i, 0x8bc))->Enemy_IsUsedFirstTicket() == 1)
+                    nbFirst = nbFirst + 1;
+                sum += g;
+            } else {
+                if (IVLX(i, 0x8bc) == 0)
+                    break;
+                if (ENL(IVLX(i, 0x8bc))->Enemy_IsUsedFirstTicket() == 1) {
+                    EVT(IVLX(i, 0x8bc))->f360();
+                    IVLX(IVL(0x90c), 0x8f4) = IVLX(i, 0x338);
+                    IVL(0x90c) = IVL(0x90c) + 1;
+                    IVLX(i, 0x8bc) = 0;
+                    IVL(0x8d4) = IVL(0x8d4) - 1;
+                }
+            }
+        }
+
+        first = -1;
+        for (k = 0; k < 6; k++) {
+            if (first < 0) {
+                if (IVLX(k, 0x8bc) == 0)
+                    first = k;
+            } else if (RL(IVOB(k, 0x8bc)) != 0) {
+                IVOB(first, 0x8bc).m_handle = IVOB(k, 0x8bc).m_handle;
+                first++;
+                IVLX(k, 0x8bc) = 0;
+            }
+        }
+
+        for (k = 0; k < IVL(0x8d4); k++) {
+            if (IVLX(k, 0x8bc) != 0 && EVT(IVLX(k, 0x8bc))->f320() == 0)
+                EnemyManager_LaunchEnemyAttack(IVOX(k, 0x8bc), 0);
+        }
+
+        tier = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(IVP(0x7c0), 0, 0)))->FightSituation_GetAttackGauge_ReadyTier();
+        sum2 = 0.0f;
+        for (i = 0; i < 6; i++) {
+            object oc = a[i];
+            if (oc.m_handle != 0) {
+                if (EVT(oc.m_handle)->f320() == 1)
+                    EVT(oc.m_handle)->f360();
+                g = EnemyManager_GetAttackGauge(oc);
+                if (sum2 + g < tier) {
+                    sum2 += g;
+                    IVOB(IVL(0x8f0), 0x8d8).m_handle = RL(a[i]);
+                    a[i].m_handle = 0;
+                    IVL(0x8f0) = IVL(0x8f0) + 1;
+                } else {
+                    IVOB(IVL(0x90c), 0x8f4).m_handle = RL(a[i]);
+                    a[i].m_handle = 0;
+                    IVL(0x90c) = IVL(0x90c) + 1;
+                }
             }
         }
     }
 
-L_AF74:
     if (IVL(0x8d4) > 0)
         EnemyManager_SetDroneCanAttack(0);
     else
         EnemyManager_SetDroneCanAttack(1);
 
-    for (i = 0, off = 0; i < 6; i++, off += 4) {
+    for (i = 0; i < 6; i++) {
         if (IVL(0xbfc) != 0)
-            EnemyManager_DebugDisplayAttackGauge(ObjFromHandle(IVP(0x338 + off)));
+            EnemyManager_DebugDisplayAttackGauge(IVOX(i, 0x338));
         if (IVL(0xc00) != 0)
-            EnemyManager_DebugDisplayHealth(ObjFromHandle(IVP(0x338 + off)));
+            EnemyManager_DebugDisplayHealth(IVOX(i, 0x338));
     }
 }
 

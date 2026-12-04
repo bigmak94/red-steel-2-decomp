@@ -1248,14 +1248,11 @@ void RS2_EnemyPuppet_libs::EnemyPuppet_Behaviour_StaticInit() {
 
 void S_DamageContext_CopyForEmit(S_DamageContext& a, const S_DamageContext& b) { a = b; }
 
-// NONMATCHING: 89.8% register allocation (this in r28) and some branch bodies differ
 void RS2_EnemyPuppet_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context sc(m_scr);
     *(long*)((char*)m_vars + 0x458) = 0;
-    object a34 = ctx.o0;
-    object a38 = *(object*)&m_obj;
-    long mod = OBJ_GetModifier(m_scr, a38, a34, lbl_1_bss_C8);
-    if (mod == 0) return;
+    long mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, ctx.o0, lbl_1_bss_C8);
+    if (mod != 0) {
     void* nat = SCR_go_GetNativeObject((SCR*)mod);
     float atk = ((RS2_Pawn_Player_libs*)nat)->PawnPlr_GetAttackID();
     if (*(long*)((char*)m_initVars + 0x2d58) == 0) {
@@ -1282,9 +1279,11 @@ L_D638:
 L_D650:
     if (*(long*)((char*)m_initVars + 0x2d20) == 1) {
         void* nat2 = SCR_go_GetNativeObject((SCR*)mod);
-        if (((RS2_Pawn_Player_libs*)nat2)->PawnPlr_CurHasSignal(0x118) == 0) return;
-        *(long*)((char*)m_initVars + 0x2d20) = 0;
+        if (((RS2_Pawn_Player_libs*)nat2)->PawnPlr_CurHasSignal(0x118) != 0) {
+            *(long*)((char*)m_initVars + 0x2d20) = 0;
+        } else return;
     }
+    } else return;
 L_D6A0:
     {
         S_DamageContext* d = (S_DamageContext*)((char*)m_initVars + 0x98);
@@ -1301,51 +1300,28 @@ L_D6A0:
     o30.m_handle = (void*)SCR_MainActorGet_C(0);
     *(long*)((char*)m_initVars + 0x100) = ((RS2_Enemy_libs*)this)->Enemy_ComputeAttackerQuadrant(o30);
     *(long*)((char*)m_initVars + 0x2d20) = 0;
-    object o2c;
-    o2c.m_handle = (void*)SCR_ObjMe_C();
-    void* u = SCR_go_GetUniverseInit();
-    void* mgr = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u + 0x13e7c));
-    ((RS2_EnemyManager_libs*)mgr)->EnemyManager_SetLastEnemyImpacted(o2c);
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SetLastEnemyImpacted(PT_ObjMe());
     if (*(long*)((char*)m_vars + 0x59c) != 0) {
         Enemy_ProcessImpactLocation();
     }
     {
-        long k = 0x10;
-        for (int n = 0; n < 4; n++) {
-            *(long*)((char*)m_vars + k + 0x4ac) = *(long*)((char*)m_vars + k + 0x4a8);
-            k -= 4;
+        for (long k = 4; k >= 1; k--) {
+            ((long*)m_vars)[k + 0x4ac / 4] = ((long*)m_vars)[k - 1 + 0x4ac / 4];
         }
     }
     *(long*)((char*)m_vars + 0x4ac) = *(long*)((char*)m_initVars + 0xac);
     if (*(long*)((char*)m_vars + 0x2c24) != 0) {
         if (*(long*)((char*)m_vars + 0x618) >= 0) {
             if (Enemy_ProcessProtectOnTakeDamage(0) != 0) {
-                object o28;
-                o28.m_handle = (void*)SCR_ObjMe_C();
-                void* nat3 = SCR_go_GetNativeObject((SCR*)mod);
-                void* ctrl3 = ((RS2_Pawn_Player_libs*)nat3)->PawnPlr_GetController();
-                void* pc3 = SCR_go_GetNativeObject((SCR*)ctrl3);
-                ((RS2_PlayerController_libs*)pc3)->PC_NotifyHit(0, o28);
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController()))->PC_NotifyHit(0, PT_ObjMe());
                 if (*(long*)((char*)m_initVars + 0xa0) == 1) {
                     if (*(long*)((char*)m_initVars + 0xb0) == 3) {
-                        object o24;
-                        o24.m_handle = (void*)SCR_ObjMe_C();
-                        void* u5 = SCR_go_GetUniverseInit();
-                        void* mgr5 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u5 + 0x13e7c));
-                        ((RS2_EnemyManager_libs*)mgr5)->EnemyManager_OS_NotifyAction(o24, 1);
+                        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 1);
                     } else if (*(long*)((char*)m_initVars + 0xb0) == 4) {
-                        object o20;
-                        o20.m_handle = (void*)SCR_ObjMe_C();
-                        void* u6 = SCR_go_GetUniverseInit();
-                        void* mgr6 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u6 + 0x13e7c));
-                        ((RS2_EnemyManager_libs*)mgr6)->EnemyManager_OS_NotifyAction(o20, 3);
+                        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 3);
                     }
                 } else if (*(long*)((char*)m_initVars + 0xa0) == 2) {
-                    object o1c;
-                    o1c.m_handle = (void*)SCR_ObjMe_C();
-                    void* u7 = SCR_go_GetUniverseInit();
-                    void* mgr7 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u7 + 0x13e7c));
-                    ((RS2_EnemyManager_libs*)mgr7)->EnemyManager_OS_NotifyAction(o1c, 6);
+                    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 6);
                 }
                 Enemy_InformEnemyManagerToStartFighting(1);
                 Enemy_GotoState_Impact();
@@ -1355,39 +1331,23 @@ L_D6A0:
     }
     Enemy_InformEnemyManagerToStartFighting(1);
     if (mod != 0) {
-        object o18;
-        o18.m_handle = (void*)SCR_ObjMe_C();
-        void* nat4 = SCR_go_GetNativeObject((SCR*)mod);
-        void* ctrl4 = ((RS2_Pawn_Player_libs*)nat4)->PawnPlr_GetController();
-        void* pc4 = SCR_go_GetNativeObject((SCR*)ctrl4);
-        ((RS2_PlayerController_libs*)pc4)->PC_NotifyHit(1, o18);
+        ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController()))->PC_NotifyHit(1, PT_ObjMe());
         if (*(long*)((char*)m_initVars + 0xa0) == 1) {
-            long b0 = *(long*)((char*)m_initVars + 0xb0);
-            if ((unsigned long)(b0 - 2) <= 1) {
-                object o14;
-                o14.m_handle = (void*)SCR_ObjMe_C();
-                void* u8 = SCR_go_GetUniverseInit();
-                void* mgr8 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u8 + 0x13e7c));
-                ((RS2_EnemyManager_libs*)mgr8)->EnemyManager_OS_NotifyAction(o14, 0);
-            } else if (b0 == 4) {
-                object o10;
-                o10.m_handle = (void*)SCR_ObjMe_C();
-                void* u9 = SCR_go_GetUniverseInit();
-                void* mgr9 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u9 + 0x13e7c));
-                ((RS2_EnemyManager_libs*)mgr9)->EnemyManager_OS_NotifyAction(o10, 2);
+            switch (*(long*)((char*)m_initVars + 0xb0)) {
+            case 2:
+            case 3: {
+                ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 0);
+                break;
+            }
+            case 4: {
+                ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 2);
+                break;
+            }
             }
         } else if (*(long*)((char*)m_initVars + 0xa0) == 2) {
-            object oc;
-            oc.m_handle = (void*)SCR_ObjMe_C();
-            void* u10 = SCR_go_GetUniverseInit();
-            void* mgr10 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u10 + 0x13e7c));
-            ((RS2_EnemyManager_libs*)mgr10)->EnemyManager_OS_NotifyAction(oc, 5);
+            ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 5);
         } else if (*(long*)((char*)m_initVars + 0xa0) == 8) {
-            object o8;
-            o8.m_handle = (void*)SCR_ObjMe_C();
-            void* u11 = SCR_go_GetUniverseInit();
-            void* mgr11 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u11 + 0x13e7c));
-            ((RS2_EnemyManager_libs*)mgr11)->EnemyManager_OS_NotifyAction(o8, 10);
+            ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_OS_NotifyAction(PT_ObjMe(), 10);
         }
     }
     *(long*)((char*)m_vars + 0x1dcc) = 0;

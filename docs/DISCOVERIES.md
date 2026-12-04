@@ -1017,3 +1017,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `if (Abs(..) < FIELD)` keeps m_vars across the call: `float d = Abs(..); if (d < FIELD)`.
 - Register-held never-set flag (li in preheader, cmpwi in loop): `flag = 0;` at the loop end stops folding at the
   cost of one li (not reproducible exactly; P0010 Shoot functions 98.x).
+
+## Round 6 batch 14 (P0352 EnemyManager 47 -> 48, P0024 EnemyPuppet 46 -> 47)
+- A single compiler-generated `object`/struct `a = b` inside a big function makes MWCC stop inlining the whole function
+  (SCR2CPP_Context ctor, ObjFromHandle... go out of line). Use a small helper earlier in the file doing `d = s;`.
+- Compare-then-copy reload with no call between: volatile on the COMPARE load (`*(void* volatile*)&x.m_handle`).
+- Compare value reused for a later by-value argument on a merged path: load it into a plain local first.
+- A handle kept in a saved register across calls in a loop: block-local `object oc = a[i];` (void* got another reg).
+- Index-first `add rX, rIdx, rBase`: `((long*)m_initVars)[i + 0x338/4]`.
+- `x += 5.0f * TIME_GetDT_C();` fixed an fmadds m_vars/constant register order.

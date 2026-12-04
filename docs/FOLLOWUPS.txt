@@ -233,3 +233,5 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   P0404 UpdateRotation tooltip timer >= 6.0f (was < 6.0f), banking vector keeps the G2L y, L2G result back into bank2;
   P0010 Weapon_IsReloadNeeded when magazine <= 0 (was == 0), WeaponForceShoot father walk guarded by if (m21) with one
   || model check and no return value, WeaponShoot first-shot flag i20 always 0 (0xd0 is not read).
+- Logic changes following the binary (round 6 batch 14, review): P0352 EnemyManager_UpdateAttackGauge_Strategy both
+  insertion sorts had the gauge comparison inverted (now place when G(cur) >= G(prev), else shift), rewritten from asm.
