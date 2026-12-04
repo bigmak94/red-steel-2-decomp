@@ -281,7 +281,6 @@ struct ObjH : object {
 static inline vector FF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 static inline vector FF_L2G(OBJ* o, const vector& a) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&a, &r); return r; }
 
-// NONMATCHING: 99.6% m_initVars cached for the 0x34c Activate call is loaded before the object() store
 // RS2_Tutorial_Play__37RS2_Tutorial_Power_FireAndForget_libsFv
 void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
@@ -429,8 +428,8 @@ L_947BC:
         DummyOf(m_vars)->DummyTuto_NotifyFadeInEnd();
         DummyOf(m_vars)->DummyTuto_FSMSet(1);
         {
-            char* iv = (char*)m_initVars;
-            DummyFromHandle(*(void**)(iv + 0x34c))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)(iv + 0x30), object());
+            char* iv;
+            DummyFromHandle(*(void**)((iv = (char*)m_initVars) + 0x34c))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)(iv + 0x30), object());
         }
         DummyFromHandle((void*)IVX(0x34c))->DummyTuto_NotifyFadeInEnd();
         OBJ_PosSetCut_C((OBJ*)mdf, &(FF_PosOf((OBJ*)mdf) + FF_L2G((OBJ*)mdf, vector(1.0f, -4.0f, 0.0f))));

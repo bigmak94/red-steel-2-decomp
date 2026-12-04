@@ -235,3 +235,5 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   || model check and no return value, WeaponShoot first-shot flag i20 always 0 (0xd0 is not read).
 - Logic changes following the binary (round 6 batch 14, review): P0352 EnemyManager_UpdateAttackGauge_Strategy both
   insertion sorts had the gauge comparison inverted (now place when G(cur) >= G(prev), else shift), rewritten from asm.
+- Logic changes following the binary (round 6 batch 13, review): P0125 AssignNewBank / AssignNewBank2 tie test
+  minv == v with if/else on ties == 1; P0095 Spawner_FirstInit group g is unsigned long (cmplw).

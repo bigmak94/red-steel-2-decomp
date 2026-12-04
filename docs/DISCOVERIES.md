@@ -1026,3 +1026,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A handle kept in a saved register across calls in a loop: block-local `object oc = a[i];` (void* got another reg).
 - Index-first `add rX, rIdx, rBase`: `((long*)m_initVars)[i + 0x338/4]`.
 - `x += 5.0f * TIME_GetDT_C();` fixed an fmadds m_vars/constant register order.
+
+## Round 6 batch 13 (P0125 BarksManager 23 -> 30/30, P0105 FireAndForget 19/19, P0095 Spawner Player near-misses)
+- With `merge_float_consts on`, a float constant used BEFORE the unit's first pooled object (literal or int-to-float
+  conversion) turns string pooling off for the rest of the file; without the pragma floats go into the pool and shift
+  offsets. Fix: define the pooled strings as padded `static const char lbl_1_rodata_XXXX[N]` arrays at the top, before
+  the first float-using function (P0095).
+- Nested script tables: struct view `((Rec*)m_vars)[i].bank[b][s].f`; where the original adds strictly left to right,
+  `(char*)m_vars + i*SZ + FIELD + b*0x30 + s*0x10` (displacement right after the outer index).
+- m_vars held across a call on the LHS of `X[i].a[X[i].cnt] = call()`:
+  `*(long*)((char*)m_vars + i*0x34 + 0xa80 + X(i).cnt*4) = call();`.
+- Local array cleared at a constant offset with stwx from a counter starting at 0x190: `for (i = 100; i < 115; i++) p[i] = 0;`.
+- Loop bound and base reloaded each check and reused after the loop:
+  `for (i = 0; i < (bound = *(long*)((iv = (char*)m_initVars) + K)); i++)`.
+- `build/tmp/fix6_b13/perm.py`: declaration-order search (takes `type:name` entries).

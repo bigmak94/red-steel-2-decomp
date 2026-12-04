@@ -1,33 +1,23 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 // Helpers (local to this translation unit).
 static inline long& W(void* base, long off) { return *(long*)((char*)base + off); }
 
-// Shared debug string pool (exact bytes of the original string block).
-static const char kBarksStr[296] = {
-    0x42, 0x61, 0x72, 0x6B, 0x73, 0x4D, 0x61, 0x6E, 0x61, 0x67, 0x65, 0x72, 0x20, 0x3A, 0x20, 0x52,
-    0x65, 0x67, 0x69, 0x73, 0x74, 0x65, 0x72, 0x20, 0x65, 0x6E, 0x65, 0x6D, 0x79, 0x20, 0x00, 0x00,
-    0x42, 0x61, 0x72, 0x6B, 0x73, 0x4D, 0x61, 0x6E, 0x61, 0x67, 0x65, 0x72, 0x20, 0x3A, 0x20, 0x41,
-    0x73, 0x73, 0x69, 0x67, 0x6E, 0x20, 0x6C, 0x6F, 0x61, 0x64, 0x65, 0x64, 0x20, 0x62, 0x61, 0x6E,
-    0x6B, 0x20, 0x00, 0x00, 0x20, 0x74, 0x6F, 0x20, 0x00, 0x00, 0x00, 0x00, 0x42, 0x61, 0x72, 0x6B,
-    0x73, 0x4D, 0x61, 0x6E, 0x61, 0x67, 0x65, 0x72, 0x20, 0x3A, 0x20, 0x41, 0x73, 0x73, 0x69, 0x67,
-    0x6E, 0x20, 0x62, 0x61, 0x6E, 0x6B, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x6B, 0x65, 0x79, 0x20,
-    0x00, 0x00, 0x00, 0x00, 0x20, 0x28, 0x00, 0x00, 0x29, 0x20, 0x74, 0x6F, 0x20, 0x00, 0x00, 0x00,
-    0x42, 0x61, 0x72, 0x6B, 0x73, 0x4D, 0x61, 0x6E, 0x61, 0x67, 0x65, 0x72, 0x20, 0x3A, 0x20, 0x52,
-    0x65, 0x67, 0x69, 0x73, 0x74, 0x65, 0x72, 0x20, 0x62, 0x61, 0x6E, 0x6B, 0x20, 0x00, 0x00, 0x00,
-    0x42, 0x61, 0x72, 0x6B, 0x73, 0x4D, 0x61, 0x6E, 0x61, 0x67, 0x65, 0x72, 0x20, 0x3A, 0x20, 0x43,
-    0x61, 0x6E, 0x6E, 0x6F, 0x74, 0x20, 0x72, 0x65, 0x67, 0x69, 0x73, 0x74, 0x65, 0x72, 0x20, 0x62,
-    0x61, 0x6E, 0x6B, 0x20, 0x00, 0x00, 0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x29, 0x00, 0x00, 0x00,
-    0x42, 0x61, 0x72, 0x6B, 0x73, 0x4D, 0x61, 0x6E, 0x61, 0x67, 0x65, 0x72, 0x20, 0x3A, 0x20, 0x55,
-    0x6E, 0x72, 0x65, 0x67, 0x69, 0x73, 0x74, 0x65, 0x72, 0x20, 0x62, 0x61, 0x6E, 0x6B, 0x20, 0x77,
-    0x69, 0x74, 0x68, 0x20, 0x6B, 0x65, 0x79, 0x20, 0x00, 0x00, 0x00, 0x00, 0x42, 0x41, 0x52, 0x4B,
-    0x53, 0x4D, 0x41, 0x4E, 0x41, 0x47, 0x45, 0x52, 0x20, 0x3A, 0x20, 0x42, 0x61, 0x6E, 0x6B, 0x20,
-    0x77, 0x69, 0x74, 0x68, 0x20, 0x49, 0x64, 0x20, 0x00, 0x00, 0x00, 0x00, 0x20, 0x6E, 0x6F, 0x74,
-    0x20, 0x66, 0x6F, 0x75, 0x6E, 0x64, 0x00, 0x00,
-};
-
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct MDF;
+
+// Per-enemy-type barks bank table at m_vars (9 records of 0x128 bytes).
+struct BkSlot { long use; long key; MDF* mdf; long state; };
+struct BkEnemy { long h0; long h4; long loaded; long nbanks; BkSlot bank[5][3]; long curState[3]; MDF* curMdf[3]; long curKey[3]; long pad; };
+#define BK(i) (((BkEnemy*)m_vars)[i])
+struct BkTrace { long f0; long cnt; long type; long tone[5]; long obj[5]; };
+struct BkVars { BkEnemy e[9]; long a68; long a6c; long ntrace; BkTrace tr[16]; };
+#define TR(i) (((BkVars*)m_vars)->tr[i])
+#define NTR (((BkVars*)m_vars)->ntrace)
+inline BkEnemy& BkE(void* v, long i) { return ((BkEnemy*)v)[i]; }
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
 void* SCR_go_GetNativeObject(SCR* scr);
@@ -104,18 +94,13 @@ RS2_BarksManager_libs::RS2_BarksManager_libs(SCR* scr) {
 RS2_BarksManager_libs::~RS2_BarksManager_libs() {}
 
 // BarksManager_KeyToIndexes__21RS2_BarksManager_libsFllRlRl
-// NONMATCHING: 94.2% loop/register allocation differs from the original (bank/slot pointer form)
 long RS2_BarksManager_libs::BarksManager_KeyToIndexes(long key, long enemy, long& outBank, long& outSlot) {
     SCR2CPP_Context ctx(m_scr);
-    char* e = (char*)m_vars + enemy * 0x128;
-    long n = W(e, 0xc);
-    long bo = 0;
-    long b = 0;
-    for (; b < n; b++, bo += 0x30) {
-        long s = 0;
-        long so = 0;
-        for (; s < 3; s++, so += 0x10) {
-            if (W(e + bo + so, 0x14) == key) {
+    long b, s, cnt;
+    cnt = BK(enemy).nbanks;
+    for (b = 0; b < cnt; b++) {
+        for (s = 0; s < 3; s++) {
+            if (key == BK(enemy).bank[b][s].key) {
                 outBank = b;
                 outSlot = s;
                 return 1;
@@ -126,33 +111,26 @@ long RS2_BarksManager_libs::BarksManager_KeyToIndexes(long key, long enemy, long
 }
 
 // BarksManager_AddTrace__21RS2_BarksManager_libsF6object
-// NONMATCHING: 89.8% loop shape matches; reload and register pattern of the trace-record update differs
 void RS2_BarksManager_libs::BarksManager_AddTrace(object o) {
     SCR2CPP_Context ctx(m_scr);
     void* obj = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
     long type = BarksManager_EnemyTypeToBarksEnemyType(((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)obj))->Enemy_iGetPawnType());
-    char* mv = (char*)m_vars;
-    long n = W(mv, 0xa70);
-    long off = 0, i = 0;
-    while (i < n && W(mv, off + 0xa7c) != type) {
+    long i = 0;
+    while (i < NTR && type != TR(i).type) {
         i++;
-        off += 0x34;
     }
-    if (i == n) {
-        W(mv, i * 0x34 + 0xa94) = (long)o.m_handle;
-        W(m_vars, i * 0x34 + 0xa80) = 0;
-        W(m_vars, i * 0x34 + 0xa78) = 1;
-        W(m_vars, i * 0x34 + 0xa7c) = type;
-        W(m_vars, 0xa70) = W(m_vars, 0xa70) + 1;
+    if (i == NTR) {
+        TR(i).obj[0] = (long)o.m_handle;
+        TR(i).tone[0] = 0;
+        TR(i).cnt = 1;
+        TR(i).type = type;
+        NTR++;
     } else {
-        long pos = i * 0x34;
-        long cnt = W(m_vars, pos + 0xa78);
-        W(m_vars, pos + 0xa94 + cnt * 4) = (long)o.m_handle;
-        long tone = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)obj))->Enemy_ToneGet();
-        W(m_vars, pos + 0xa80 + cnt * 4) = tone;
-        W(m_vars, pos + 0xa78) = W(m_vars, pos + 0xa78) + 1;
-        W(m_vars, pos + 0xa7c) = type;
-        W(m_vars, 0xa70) = W(m_vars, 0xa70) + 1;
+        TR(i).obj[TR(i).cnt] = (long)o.m_handle;
+        *(long*)((char*)m_vars + i * 0x34 + 0xa80 + TR(i).cnt * 4) = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)obj))->Enemy_ToneGet();
+        TR(i).cnt++;
+        TR(i).type = type;
+        NTR++;
     }
 }
 
@@ -222,61 +200,60 @@ void RS2_BarksManager_libs::BarksManager_RegisterEnemy(long t, long* p) {
     if (W(e, 0x118) != -1) {
         return;
     }
-    DBG_TraceString_C(m_scr, 7, (char*)(kBarksStr + 0x0));
+    DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Register enemy ");
     DBG_TraceEOL_C(m_scr, 7);
     BarksManager_AssignNewBank2(t, p, 0);
 }
 
 // BarksManager_AssignNewBank__21RS2_BarksManager_libsFlPll
-// NONMATCHING: 80.0% min-usage selection; frame is one GPR larger (extra callee-saved reg), register allocation differs
 void RS2_BarksManager_libs::BarksManager_AssignNewBank(long t, long* p, long x) {
-    const char* S = kBarksStr;
     SCR2CPP_Context ctx(m_scr);
     long idx = BarksManager_EnemyTypeToBarksEnemyType(t);
     if (idx == -1) {
         return;
     }
-    long eo = idx * 0x128;
-    long cnt = W(m_vars, eo + 0xc);
-    W(m_vars, eo + 0x118) = -1;
-    long minv = W(m_vars, eo + 0x10);
+    long cnt = BK(idx).nbanks;
+    BK(idx).curKey[0] = -1;
+    long minv = BK(idx).bank[0][0].use;
     long ties = 1;
     for (long j = 1; j < cnt; j++) {
-        long v = W(m_vars, eo + j * 0x30 + 0x10);
+        long v = BK(idx).bank[j][0].use;
         if (v < minv) {
             minv = v;
             ties = 1;
-        } else if (v == minv) {
+        } else if (minv == v) {
             ties++;
         }
     }
-    long pick = 0;
-    if (ties != 1) {
+    long pick;
+    if (ties == 1) {
+        pick = 0;
+    } else {
         pick = MTH_IntRand_C(0, ties - 1);
     }
     for (long j = 0; j < cnt; j++) {
-        if (W(m_vars, eo + j * 0x30 + 0x10) == minv) {
+        if (minv == BK(idx).bank[j][0].use) {
             if (pick == 0) {
-                W(m_vars, eo + j * 0x30 + 0x10) = W(m_vars, eo + j * 0x30 + 0x10) + 1;
-                W(m_vars, eo + 0x118) = W(m_vars, eo + j * 0x30 + 0x14);
+                long key = *(long*)((char*)m_vars + idx * 0x128 + 0x14 + j * 0x30);
+                (*(long*)((char*)m_vars + idx * 0x128 + 0x10 + j * 0x30))++;
+                BK(idx).curKey[0] = key;
                 for (long k = 0; k < cnt; k++) {
-                    long key = W(m_vars, eo + k * 0x30 + 0x14);
-                    if (key != -1) p[key] = 0;
+                    if (BK(idx).bank[k][0].key != -1) p[BK(idx).bank[k][0].key] = 0;
                 }
-                long key = W(m_vars, eo + j * 0x30 + 0x14);
                 p[key] = 1;
-                if (W(m_vars, eo + j * 0x30 + 0x1c) == 2) {
-                    W(m_vars, eo + 0x10c) = W(m_vars, eo + j * 0x30 + 0x18);
-                    DBG_TraceString_C(m_scr, 7, (char*)(S + 0x20));
-                    DBG_TraceObj_C(m_scr, 7, MDF_OwnerGet_C((MDF*)W(m_vars, eo + 0x10c)));
-                    DBG_TraceString_C(m_scr, 7, (char*)(S + 0x44));
+                BK(idx).curKey[0] = *(long*)((char*)m_vars + idx * 0x128 + 0x14 + j * 0x30);
+                if (*(long*)((char*)m_vars + idx * 0x128 + 0x1c + j * 0x30) == 2) {
+                    BK(idx).curMdf[0] = *(MDF**)((char*)m_vars + idx * 0x128 + 0x18 + j * 0x30);
+                    DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Assign loaded bank ");
+                    DBG_TraceObj_C(m_scr, 7, MDF_OwnerGet_C(BK(idx).curMdf[0]));
+                    DBG_TraceString_C(m_scr, 7, (char*)" to ");
                     DBG_TraceEOL_C(m_scr, 7);
                 } else {
-                    W(m_vars, eo + j * 0x30 + 0x1c) = 1;
-                    W(m_vars, eo + 0x100) = 1;
-                    DBG_TraceString_C(m_scr, 7, (char*)(S + 0x4c));
-                    DBG_TraceInt_C(m_scr, 7, W(m_vars, eo + j * 0x30 + 0x14));
-                    DBG_TraceString_C(m_scr, 7, (char*)(S + 0x44));
+                    *(long*)((char*)m_vars + idx * 0x128 + 0x1c + j * 0x30) = 1;
+                    BK(idx).curState[0] = 1;
+                    DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Assign bank with key ");
+                    DBG_TraceInt_C(m_scr, 7, *(long*)((char*)m_vars + idx * 0x128 + 0x14 + j * 0x30));
+                    DBG_TraceString_C(m_scr, 7, (char*)" to ");
                     DBG_TraceEOL_C(m_scr, 7);
                 }
                 return;
@@ -287,35 +264,34 @@ void RS2_BarksManager_libs::BarksManager_AssignNewBank(long t, long* p, long x) 
 }
 
 // BarksManager_AssignNewBank2__21RS2_BarksManager_libsFlPll
-// NONMATCHING: 89.1% pick selection and 3-slot update loop register allocation differ; original keeps m_vars reloads in other registers
 void RS2_BarksManager_libs::BarksManager_AssignNewBank2(long t, long* p, long x) {
-    const char* S = kBarksStr;
     SCR2CPP_Context ctx(m_scr);
     long idx = BarksManager_EnemyTypeToBarksEnemyType(t);
     if (idx == -1) {
         return;
     }
-    long eo = idx * 0x128;
-    long cnt = W(m_vars, eo + 0xc);
-    W(m_vars, eo + 0x118) = -1;
-    long minv = W(m_vars, eo + 0x10);
+    long cnt = BK(idx).nbanks;
+    BK(idx).curKey[0] = -1;
+    long minv = BK(idx).bank[0][0].use;
     long ties = 1;
     for (long j = 1; j < cnt; j++) {
-        long v = W(m_vars, eo + j * 0x30 + 0x10);
+        long v = BK(idx).bank[j][0].use;
         if (v < minv) {
             minv = v;
             ties = 1;
-        } else if (v == minv) {
+        } else if (minv == v) {
             ties++;
         }
     }
-    long pick = 0;
-    if (ties != 1) {
+    long pick;
+    if (ties == 1) {
+        pick = 0;
+    } else {
         pick = MTH_IntRand_C(0, ties - 1);
     }
     long sel = -1;
     for (long j = 0; j < cnt && sel == -1; j++) {
-        if (W(m_vars, eo + j * 0x30 + 0x10) == minv) {
+        if (minv == BK(idx).bank[j][0].use) {
             if (pick != 0) {
                 pick--;
             } else {
@@ -328,91 +304,96 @@ void RS2_BarksManager_libs::BarksManager_AssignNewBank2(long t, long* p, long x)
     }
     for (long b = 0; b < cnt; b++) {
         for (long s = 0; s < 3; s++) {
-            long key = W(m_vars, eo + b * 0x30 + s * 0x10 + 0x14);
-            if (key != -1) p[key] = 0;
+            if (BK(idx).bank[b][s].key != -1) p[BK(idx).bank[b][s].key] = 0;
         }
     }
+    long key;
     for (long i = 0; i < 3; i++) {
         long b = (sel + i) % cnt;
-        long key = W(m_vars, eo + b * 0x30 + i * 0x10 + 0x14);
-        W(m_vars, eo + b * 0x30 + i * 0x10 + 0x10) = W(m_vars, eo + b * 0x30 + i * 0x10 + 0x10) + 1;
-        W(m_vars, eo + 0x118 + i * 4) = key;
+        key = BK(idx).bank[b][i].key;
+        BK(idx).bank[b][i].use++;
+        BK(idx).curKey[i] = key;
         p[key] = 1;
-        if (W(m_vars, eo + b * 0x30 + i * 0x10 + 0x1c) == 2) {
-            W(m_vars, eo + 0x10c + i * 4) = W(m_vars, eo + b * 0x30 + i * 0x10 + 0x18);
-            DBG_TraceString_C(m_scr, 7, (char*)(S + 0x20));
-            DBG_TraceObj_C(m_scr, 7, MDF_OwnerGet_C((MDF*)W(m_vars, eo + 0x10c + i * 4)));
-            DBG_TraceString_C(m_scr, 7, (char*)(S + 0x74));
+        if (BK(idx).bank[b][i].state == 2) {
+            BK(idx).curMdf[i] = BK(idx).bank[b][i].mdf;
+            DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Assign loaded bank ");
+            DBG_TraceObj_C(m_scr, 7, MDF_OwnerGet_C(BK(idx).curMdf[i]));
+            DBG_TraceString_C(m_scr, 7, (char*)" (");
             DBG_TraceInt_C(m_scr, 7, key);
-            DBG_TraceString_C(m_scr, 7, (char*)(S + 0x78));
+            DBG_TraceString_C(m_scr, 7, (char*)") to ");
             DBG_TraceEOL_C(m_scr, 7);
         } else {
-            W(m_vars, eo + b * 0x30 + i * 0x10 + 0x1c) = 1;
-            W(m_vars, eo + 0x100 + i * 4) = 1;
-            DBG_TraceString_C(m_scr, 7, (char*)(S + 0x4c));
-            DBG_TraceInt_C(m_scr, 7, key);
-            DBG_TraceString_C(m_scr, 7, (char*)(S + 0x44));
+            BK(idx).bank[b][i].state = 1;
+            BK(idx).curState[i] = 1;
+            DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Assign bank with key ");
+            DBG_TraceInt_C(m_scr, 7, BK(idx).bank[b][i].key);
+            DBG_TraceString_C(m_scr, 7, (char*)" to ");
             DBG_TraceEOL_C(m_scr, 7);
         }
     }
 }
 
 // BarksManager_RegisterBank__21RS2_BarksManager_libsFlP3MDF
-// NONMATCHING: 84.4% bank scan matches in shape; offset-add ordering and register allocation differ
 void RS2_BarksManager_libs::BarksManager_RegisterBank(long t, MDF* mdf) {
-    const char* S = kBarksStr;
+    long idx;
+    long mask;
+    long b;
+    long s;
     SCR2CPP_Context ctx(m_scr);
-    long idx = BarksManager_EnemyTypeToBarksEnemyType(t);
+    idx = BarksManager_EnemyTypeToBarksEnemyType(t);
     if (idx == -1) {
         return;
     }
-    long mask = ((RS2_BarksBank_libs*)SCR_go_GetNativeObject((SCR*)mdf))->BarksBank_GetLoadingMask();
-    long eo = idx * 0x128;
-    long cnt = W(m_vars, eo + 0xc);
-    for (long b = 0; b < cnt; b++) {
-        for (long s = 0; s < 3; s++) {
-            if (mask == W(m_vars, eo + b * 0x30 + s * 0x10 + 0x14)) {
-                W(m_vars, eo + b * 0x30 + s * 0x10 + 0x18) = (long)mdf;
-                W(m_vars, eo + b * 0x30 + s * 0x10 + 0x1c) = 2;
-                W(m_vars, eo + 0x8) = W(m_vars, eo + 0x8) + 1;
-                if (W(m_vars, eo + b * 0x30 + s * 0x10 + 0x14) == W(m_vars, eo + 0x118 + s * 4)) {
-                    W(m_vars, eo + 0x100 + s * 4) = 2;
-                    W(m_vars, eo + 0x10c + s * 4) = W(m_vars, eo + b * 0x30 + s * 0x10 + 0x18);
+    mask = ((RS2_BarksBank_libs*)SCR_go_GetNativeObject((SCR*)mdf))->BarksBank_GetLoadingMask();
+    for (b = 0; b < BK(idx).nbanks; b++) {
+        for (s = 0; s < 3; s++) {
+            if (mask == BK(idx).bank[b][s].key) {
+                *(MDF**)((char*)m_vars + idx * 0x128 + 0x18 + b * 0x30 + s * 0x10) = mdf;
+                *(long*)((char*)m_vars + idx * 0x128 + 0x1c + b * 0x30 + s * 0x10) = 2;
+                BkE(m_vars, idx).loaded++;
+                if (*(long*)((char*)m_vars + idx * 0x128 + 0x14 + b * 0x30 + s * 0x10) == BkE(m_vars, idx).curKey[s]) {
+                    BkE(m_vars, idx).curState[s] = 2;
+                    BkE(m_vars, idx).curMdf[s] = *(MDF**)((char*)m_vars + idx * 0x128 + 0x18 + b * 0x30 + s * 0x10);
                 }
-                DBG_TraceString_C(m_scr, 7, (char*)(S + 0x80));
+                DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Register bank ");
                 DBG_TraceObj_C(m_scr, 7, MDF_OwnerGet_C(mdf));
                 DBG_TraceEOL_C(m_scr, 7);
                 return;
             }
         }
     }
-    DBG_TraceString_C(m_scr, 7, (char*)(S + 0xa0));
+    DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Cannot register bank ");
     DBG_TraceObj_C(m_scr, 7, MDF_OwnerGet_C(mdf));
-    DBG_TraceString_C(m_scr, 7, (char*)(S + 0xc8));
+    DBG_TraceString_C(m_scr, 7, (char*)"(");
     DBG_TraceInt_C(m_scr, 7, mask);
-    DBG_TraceString_C(m_scr, 7, (char*)(S + 0xcc));
+    DBG_TraceString_C(m_scr, 7, (char*)")");
     DBG_TraceEOL_C(m_scr, 7);
 }
 
 // BarksManager_UnregisterBank__21RS2_BarksManager_libsFlP3MDF
-// NONMATCHING: 87.9% search loop and cleanup register allocation differ slightly (break-form search is worse)
 void RS2_BarksManager_libs::BarksManager_UnregisterBank(long t, MDF* mdf) {
-    const char* S = kBarksStr;
+    long b;
+    long mask;
+    long idx;
+    long s;
+    long fb;
+    long fs;
+    long cnt;
+    long found;
     SCR2CPP_Context ctx(m_scr);
-    long idx = BarksManager_EnemyTypeToBarksEnemyType(t);
+    idx = BarksManager_EnemyTypeToBarksEnemyType(t);
     if (idx == -1) {
         return;
     }
-    long mask = ((RS2_BarksBank_libs*)SCR_go_GetNativeObject((SCR*)mdf))->BarksBank_GetLoadingMask();
-    DBG_TraceString_C(m_scr, 7, (char*)(S + 0xd0));
+    mask = ((RS2_BarksBank_libs*)SCR_go_GetNativeObject((SCR*)mdf))->BarksBank_GetLoadingMask();
+    DBG_TraceString_C(m_scr, 7, (char*)"BarksManager : Unregister bank with key ");
     DBG_TraceInt_C(m_scr, 7, mask);
     DBG_TraceEOL_C(m_scr, 7);
-    long eo = idx * 0x128;
-    long cnt = W(m_vars, eo + 0xc);
-    long fb = 0, fs = 0, found = 0;
-    for (long b = 0; b < cnt && !found; b++) {
-        for (long s = 0; s < 3 && !found; s++) {
-            if (mask == W(m_vars, eo + b * 0x30 + s * 0x10 + 0x14)) {
+    found = 0;
+    cnt = BK(idx).nbanks;
+    for (b = 0; b < cnt && !found; b++) {
+        for (s = 0; s < 3 && !found; s++) {
+            if (mask == BK(idx).bank[b][s].key) {
                 fb = b;
                 fs = s;
                 found = 1;
@@ -420,15 +401,15 @@ void RS2_BarksManager_libs::BarksManager_UnregisterBank(long t, MDF* mdf) {
         }
     }
     if (!found) {
-        DBG_TraceString_C(m_scr, 7, (char*)(S + 0xfc));
+        DBG_TraceString_C(m_scr, 7, (char*)"BARKSMANAGER : Bank with Id ");
         DBG_TraceInt_C(m_scr, 7, mask);
-        DBG_TraceString_C(m_scr, 7, (char*)(S + 0x11c));
+        DBG_TraceString_C(m_scr, 7, (char*)" not found");
         DBG_TraceEOL_C(m_scr, 7);
         return;
     }
-    W(m_vars, eo + fb * 0x30 + fs * 0x10 + 0x18) = 0;
-    W(m_vars, eo + fb * 0x30 + fs * 0x10 + 0x1c) = 0;
-    W(m_vars, eo + 0x8) = W(m_vars, eo + 0x8) - 1;
+    *(long*)((char*)m_vars + idx * 0x128 + 0x18 + fb * 0x30 + fs * 0x10) = 0;
+    *(long*)((char*)m_vars + idx * 0x128 + 0x1c + fb * 0x30 + fs * 0x10) = 0;
+    BK(idx).loaded--;
 }
 
 // BarksManager_Play__21RS2_BarksManager_libsFll6object
@@ -442,24 +423,18 @@ void RS2_BarksManager_libs::BarksManager_Play(long t, long code, object o) {
 }
 
 // BarksManager_SetupMasks__21RS2_BarksManager_libsFPl
-// NONMATCHING: 95.2% register allocation of the nested bank loops differs
 void RS2_BarksManager_libs::BarksManager_SetupMasks(long* p) {
     SCR2CPP_Context ctx(m_scr);
-    for (long off = 0x190, i = 0; i < 15; i++, off += 4) {
-        *(long*)((char*)p + off) = 0;
+    for (long i = 100; i < 115; i++) {
+        p[i] = 0;
     }
-    DBG_TraceString_C(m_scr, 7, "BarksManager: Remove all banks except ");
-    long eo = 0;
-    for (long i = 0; i < 9; i++, eo += 0x128) {
-        long jo = 0;
-        for (long j = 0; j < 5; j++, jo += 0x30) {
-            long bank = eo + jo;
-            long so = 0, s4 = 0;
-            for (long k = 0; k < 3; k++, so += 0x10, s4 += 4) {
-                long st = W(m_vars, bank + so + 0x1c);
-                if ((unsigned long)(st - 1) <= 1) {
-                    long id = W(m_vars, eo + 0x118 + s4);
-                    if (id == W(m_vars, bank + so + 0x14)) {
+    DBG_TraceString_C(m_scr, 7, (char*)"BarksManager: Remove all banks except ");
+    for (long e = 0; e < 9; e++) {
+        for (long b = 0; b < 5; b++) {
+            for (long s = 0; s < 3; s++) {
+                if (BK(e).bank[b][s].state == 1 || BK(e).bank[b][s].state == 2) {
+                    long id = BK(e).curKey[s];
+                    if (id == BK(e).bank[b][s].key) {
                         DBG_TraceInt_C(m_scr, 7, id);
                         DBG_TraceEOL_C(m_scr, 7);
                         p[id] = 1;
