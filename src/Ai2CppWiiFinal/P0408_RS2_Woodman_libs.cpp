@@ -628,17 +628,17 @@ long RS2_Woodman_libs::Woodman_CutInvert(long a) {
 // ---------------------------------------------------------------------------
 // Keeps the compiler-generated S_DamageContext::operator= emitted in this unit (the original has it here).
 void Woodman_EmitDamageContextAssign(S_DamageContext& a, const S_DamageContext& b) { a = b; }
-// NONMATCHING: 98.8% register allocation only (mainAct r31 vs flag r25, switch flag web r24, MDF temps r27)
 void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
+    void* m;
     SCR2CPP_Context guard(m_scr);
     if (ctx.w08 == 1 && ctx.w14 != 0x100) {
         OBJ* mainAct = SCR_MainActorGet_C(0);
-        void* mdf0 = OBJ_MDFGet_C(mainAct, 0, 0);
-        void* pw0 = SCR_go_GetNativeObject((SCR*)mdf0);
+        m = OBJ_MDFGet_C(mainAct, 0, 0);
+        void* pw0 = SCR_go_GetNativeObject((SCR*)m);
         ((RS2_Pawn_Player_libs*)pw0)->PawnPlr_GetController();
         long r30 = 0;
-        if (mdf0 != 0) {
-            float atk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf0))->PawnPlr_GetAttackID();
+        if (m != 0) {
+            float atk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)m))->PawnPlr_GetAttackID();
             if (atk != VF(0xf4)) {
                 VF(0xf4) = atk;
             } else {
@@ -649,13 +649,14 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
             r30 = 1;
         }
         long r25 = 1;
+        float ang = 0.0f;
         long r24 = 0;
         vector e4;
         vector d8;
         vector cc;
         e4 = PosOf(mainAct) - PosOf((OBJ*)SCR_ObjMe_C());
         e4.z = 0.0f;
-        float ang = MTH_FloatATan2_C(ctx.v58.y, ctx.v58.x);
+        ang = MTH_FloatATan2_C(ctx.v58.y, ctx.v58.x);
         if (ang < 0.0f) {
             r24 = 1;
             ang += 3.1415927f;
@@ -699,49 +700,50 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
             VL(0x164) = 1;
             VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, VL(0xf8)), 0, 1);
             float f31;
+            long dir;
             switch (r29) {
             case 1:
-                f31 = -1.5707964f;
                 r31 = r31 * 4 + 1;
-                r24 = 1;
+                f31 = -1.5707964f;
+                dir = 1;
                 break;
             case 2:
-                f31 = -2.3561945f;
                 r31 = r31 * 4 + 2;
-                r24 = 0;
+                f31 = -2.3561945f;
+                dir = 0;
                 break;
             case 3:
-                f31 = 3.1415927f;
                 r31 = r31 * 4 + 4;
-                r24 = 0;
+                f31 = 3.1415927f;
+                dir = 0;
                 break;
             case 4:
-                f31 = 2.3561945f;
                 r31 = r31 * 4 + 3;
+                f31 = 2.3561945f;
                 r28 = 0;
-                r24 = 0;
+                dir = 0;
                 break;
             case 5:
-                f31 = 1.5707964f;
                 r31 = r31 * 4 + 1;
+                f31 = 1.5707964f;
                 r28 = 0;
-                r24 = 1;
+                dir = 1;
                 break;
             case 6:
-                f31 = 0.7853982f;
                 r31 = r31 * 4 + 2;
+                f31 = 0.7853982f;
                 r28 = 0;
-                r24 = 2;
+                dir = 2;
                 break;
             case 7:
-                f31 = 0.0f;
                 r31 = r31 * 4 + 4;
-                r24 = 2;
+                f31 = 0.0f;
+                dir = 2;
                 break;
             case 8:
-                f31 = -0.7853982f;
                 r31 = r31 * 4 + 3;
-                r24 = 2;
+                f31 = -0.7853982f;
+                dir = 2;
                 break;
             default:
                 return;
@@ -752,14 +754,14 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
                 OBJ_SightSet_C(VO(0x20), (MTH_tt_Vector3*)&SightOf(VO(0x14)), (MTH_tt_Vector3*)&BankOf(VO(0x14)));
                 if (r29 == 7 || r29 == 3) {
                     Woodman_VisualSetSplitFromMain(r31);
-                    Woodman_AnimMainNSplitSet(r27, r24, r30);
+                    Woodman_AnimMainNSplitSet(r27, dir, r30);
                     VL(0x168) = 1;
                     VL(0x1b0) = 1;
                     VL(0x0) = 0;
                     VL(0x1cc) = 2;
                 } else {
                     Woodman_VisualSetUpFromMain(r31);
-                    Woodman_AnimUpSet(r28, r24, r30);
+                    Woodman_AnimUpSet(r28, dir, r30);
                     VV(0x4c) = vector(0.0f, 0.0f, 1.3f);
                     VL(0x180) = 1;
                     VL(0x1c8) = 1;
@@ -770,13 +772,13 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
                 OBJ_SightSet_C(VO(0x20), (MTH_tt_Vector3*)&SightOf(VO(0x18)), (MTH_tt_Vector3*)&BankOf(VO(0x18)));
                 if (r29 == 7 || r29 == 3) {
                     Woodman_VisualSetSplitFromMain(r31);
-                    Woodman_AnimMainNSplitSet(r27, r24, r30);
+                    Woodman_AnimMainNSplitSet(r27, dir, r30);
                     VL(0x168) = 1;
                     VL(0x1b0) = 1;
                     VL(0x1d0) = 2;
                 } else {
                     Woodman_VisualSetMidFromMain(r31);
-                    Woodman_AnimMidSet(r28, r24, r30);
+                    Woodman_AnimMidSet(r28, dir, r30);
                     Woodman_AnimMainSet(r27);
                     VL(0x198) = 1;
                     VL(0x168) = 1;
@@ -785,39 +787,39 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
                 VL(0x0) = 0;
             }
             if (r31 < 4) {
-                void* m1 = OBJ_MDFGet_C(m_obj, 0x14, 1);
-                if (m1 != 0) {
-                    COB_SetRaycastSensitive_C((MDF*)m1, 0, 0);
-                    MDF_IDSet_C((MDF*)m1, 0);
+                m = OBJ_MDFGet_C(m_obj, 0x14, 1);
+                if (m != 0) {
+                    COB_SetRaycastSensitive_C((MDF*)m, 0, 0);
+                    MDF_IDSet_C((MDF*)m, 0);
                 }
                 VL(0x15c) = r31 + 1;
-                void* m2 = OBJ_MDFGet_C(m_obj, 0x14, VL(0x15c));
-                if (m2 != 0) {
-                    COB_SetRaycastSensitive_C((MDF*)m2, 1, 1);
-                    MDF_IDSet_C((MDF*)m2, 0x17);
+                m = OBJ_MDFGet_C(m_obj, 0x14, VL(0x15c));
+                if (m != 0) {
+                    COB_SetRaycastSensitive_C((MDF*)m, 1, 1);
+                    MDF_IDSet_C((MDF*)m, 0x17);
                 }
             } else {
-                void* m3 = OBJ_MDFGet_C(m_obj, 0x14, 0);
-                if (m3 != 0) {
-                    MDF_ControlApplySet_C((MDF*)m3, 0);
+                m = OBJ_MDFGet_C(m_obj, 0x14, 0);
+                if (m != 0) {
+                    MDF_ControlApplySet_C((MDF*)m, 0);
                 }
-                void* m4 = OBJ_MDFGet_C(m_obj, 0x14, VL(0x15c));
-                if (m4 != 0) {
-                    COB_SetRaycastSensitive_C((MDF*)m4, 0, 0);
-                    MDF_IDSet_C((MDF*)m4, 0);
+                m = OBJ_MDFGet_C(m_obj, 0x14, VL(0x15c));
+                if (m != 0) {
+                    COB_SetRaycastSensitive_C((MDF*)m, 0, 0);
+                    MDF_IDSet_C((MDF*)m, 0);
                 }
             }
             if (VL(0x24) != 0 && VL(0x18) != 0) {
                 OBJ_RotateLocalY_C(VO(0x20), f31);
                 ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), VL(0x24), object(), ObjFromPtr(VO(0x20)));
             }
-            void* m5 = OBJ_MDFGet_C(m_obj, 0x16, 0);
-            if (m5 != 0) {
-                SND_Play_C((SNK*)m5, VL(0x2c), (OBJ*)SCR_ObjMe_C(), 0);
+            m = OBJ_MDFGet_C(m_obj, 0x16, 0);
+            if (m != 0) {
+                SND_Play_C((SNK*)m, VL(0x2c), (OBJ*)SCR_ObjMe_C(), 0);
             }
-            void* m6 = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1028[0], 0, 0);
-            if (m6 != 0) {
-                ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)m6))->SliceVolumeManager_FakeIsDestroyed(ObjMe());
+            m = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1028[0], 0, 0);
+            if (m != 0) {
+                ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)m))->SliceVolumeManager_FakeIsDestroyed(ObjMe());
             }
         } else {
             Woodman_Sfx_WrongHit();

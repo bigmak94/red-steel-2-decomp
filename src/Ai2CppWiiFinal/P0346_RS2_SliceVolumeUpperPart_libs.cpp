@@ -332,8 +332,75 @@ void RS2_SliceVolumeUpperPart_libs::Init(SCR* scr) {
     m_SliceVolumeUpperPart_Public_Init_40 = SliceVolumeUpperPart_Public_Init(scr);
 }
 
+// keeps the out-of-line S_DamageContext copy constructor emitted in this unit like the original
+void P0346_DCUse(S_DamageContext);
+static void P0346_DCEmit(S_DamageContext* d) { P0346_DCUse(*d); }
+// The by-value S_DamageContext argument of PerfectCutTest is copied inline by the original (all words loaded,
+// then stored): explicit word copy and a direct call of the method's symbol.
+struct SVU_DC_POD { long w00; long w04; long w08; long w0C; long w10; long w14; long w18; long w1C; long w20; long w24; long w28; long w2C; float f30; float f34; float f38; float f3C; long v40; long v44; long v48; long v4C; long v50; long v54; long v58; long v5C; long v60; float f64; long w68; long w6C; long w70; };
+extern "C" void SliceVolumeUpperPart_PerfectCutTest__29RS2_SliceVolumeUpperPart_libsF15S_DamageContext(void*, SVU_DC_POD*);
+inline __attribute__((always_inline)) void SVU_DC_Copy(SVU_DC_POD* d, const SVU_DC_POD* sp) {
+    long tw00 = *(volatile long*)&sp->w00;
+    long tw04 = sp->w04;
+    long tw08 = sp->w08;
+    long tw0C = sp->w0C;
+    long tw10 = sp->w10;
+    long tw14 = sp->w14;
+    long tw18 = sp->w18;
+    long tw1C = sp->w1C;
+    long tw20 = sp->w20;
+    long tw24 = sp->w24;
+    long tw28 = sp->w28;
+    long tw2C = sp->w2C;
+    float tf30 = sp->f30;
+    float tf34 = sp->f34;
+    float tf38 = sp->f38;
+    float tf3C = sp->f3C;
+    long tv40 = sp->v40;
+    long tv44 = sp->v44;
+    long tv48 = sp->v48;
+    long tv4C = sp->v4C;
+    long tv50 = sp->v50;
+    long tv54 = sp->v54;
+    long tv58 = sp->v58;
+    long tv5C = sp->v5C;
+    long tv60 = sp->v60;
+    float tf64 = sp->f64;
+    long tw68 = sp->w68;
+    long tw6C = sp->w6C;
+    long tw70 = sp->w70;
+    *(volatile long*)&d->w00 = tw00;
+    d->w04 = tw04;
+    d->w08 = tw08;
+    d->w0C = tw0C;
+    d->w10 = tw10;
+    d->w14 = tw14;
+    d->w18 = tw18;
+    d->w1C = tw1C;
+    d->w20 = tw20;
+    d->w24 = tw24;
+    d->w28 = tw28;
+    d->w2C = tw2C;
+    d->f30 = tf30;
+    d->f34 = tf34;
+    d->f38 = tf38;
+    d->f3C = tf3C;
+    d->v40 = tv40;
+    d->v44 = tv44;
+    d->v48 = tv48;
+    d->v4C = tv4C;
+    d->v50 = tv50;
+    d->v54 = tv54;
+    d->v58 = tv58;
+    d->v5C = tv5C;
+    d->v60 = tv60;
+    d->f64 = tf64;
+    d->w68 = tw68;
+    d->w6C = tw6C;
+    *(volatile long*)&d->w70 = tw70;
+}
 // Actor_TakeDamage__29RS2_SliceVolumeUpperPart_libsF15S_DamageContext
-// NONMATCHING: 54.3% by-value S_DamageContext copy (DISCOVERIES open problem), branch shape differs
+// NONMATCHING: 98.7% lbl_1_bss_CAC@ha kept in r16 by the original (ours r29), one addi scheduled a slot early; inline DC copy is a POD workaround
 void RS2_SliceVolumeUpperPart_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     OBJ_MDFGet_C((OBJ*)lbl_1_bss_CAC, 0, 0);
@@ -341,23 +408,22 @@ void RS2_SliceVolumeUpperPart_libs::Actor_TakeDamage(S_DamageContext ctx) {
         float a = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAttackID();
         if (a != *(float*)((char*)m_initVars + 0x54)) {
             *(float*)((char*)m_initVars + 0x54) = a;
-            SliceVolumeUpperPart_PerfectCutTest(ctx);
+            {
+                SVU_DC_POD tmp;
+                SVU_DC_Copy(&tmp, (const SVU_DC_POD*)&ctx);
+                SliceVolumeUpperPart_PerfectCutTest__29RS2_SliceVolumeUpperPart_libsF15S_DamageContext(this, &tmp);
+            }
+        } else {
+            return;
         }
     } else {
-        vector a;
-        OBJ_PosGet_C(m_obj, &a);
-        vector b;
-        OBJ_PosGet_C((OBJ*)lbl_1_bss_CAC, &b);
-        vector d = b - a;
-        vector zz(0.0f, 0.0f, 0.0f);
-        vector z30 = zz;
-        vector zc(0.0f, 0.0f, 0.0f);
-        vector nz = -zc;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0x40), -1, object(), ctx.v40, d, nz, z30, 0, 1.0f, 0.3f, 0);
+        vector d = SvuPos((OBJ*)lbl_1_bss_CAC) - SvuPos(m_obj);
+        vector p = ctx.v40;
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0x40), -1, object(), p, d, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.3f, 0);
     }
 }
+struct SvuV3 { float x, y, z; SvuV3(float a, float b, float c) : x(a), y(b), z(c) {} };
 // SliceVolumeUpperPart_Init__29RS2_SliceVolumeUpperPart_libsF6object
-// NONMATCHING: 95.5% register/constant scheduling in the physics setup block
 void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Init(const object o) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 0;
@@ -434,11 +500,8 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Init(const object o) {
     MDF* dyn = OBJ_MDFGet_C(m_obj, 0x15, 0);
     DYN_MassSet_C((DYN*)dyn, *(float*)((char*)m_initVars + 0x10));
     DYN_FlagsSet_C((DYN*)dyn, 0x40, 0);
-    MTH_tt_Vector3 spd;
-    spd.x = 0.0f;
-    spd.y = 0.0f;
-    spd.z = -(2.0f * (*(float*)((char*)m_initVars + 0x10) / 80.0f) - (-1.0f));
-    DYN_SpeedSet_C((DYN*)dyn, &spd);
+    SvuV3 spd(0.0f, 0.0f, -(2.0f * (*(float*)((char*)m_initVars + 0x10) / 80.0f) - (-1.0f)));
+    DYN_SpeedSet_C((DYN*)dyn, (MTH_tt_Vector3*)&spd);
     vector fr(400.0f, 400.0f, 400.0f);
     DYN_FrictionSet_C((DYN*)dyn, &fr);
     vector gr(0.0f, 0.0f, -9.8f);
@@ -448,7 +511,6 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Init(const object o) {
 }
 
 // SliceVolumeUpperPart_Cut__29RS2_SliceVolumeUpperPart_libsFv
-// NONMATCHING: 78.5% vector temporary copies are scheduled differently
 void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Cut() {
     SCR2CPP_Context ctx(m_scr);
     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, 0), 0, 1);
@@ -463,18 +525,7 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Cut() {
     }
     if (*(long*)((char*)m_initVars + 0x34) != 0) {
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), *(long*)((char*)m_initVars + 0x34), object(), *(object*)((char*)m_initVars + 0x1c));
-        vector z30(0.0f, 0.0f, 0.0f);
-        vector z3c = z30;
-        vector v48;
-        OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v48);
-        vector v54 = v48;
-        vector v60;
-        OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v60);
-        vector v6c = v60;
-        vector v78;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v78);
-        vector v84 = v78;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0x40), -1, object(), v84, v6c, v54, z3c, 0, 1.0f, 0.8f, 0);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0x40), -1, object(), SvuPos(*(OBJ**)((char*)m_initVars + 0x1c)), SvuSight(*(OBJ**)((char*)m_initVars + 0x1c)), SvuBank(*(OBJ**)((char*)m_initVars + 0x1c)), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.8f, 0);
     }
     *(long*)((char*)m_initVars + 0x74) = 1;
     *(long*)m_vars = 0;
@@ -534,84 +585,41 @@ void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_Activate(long a, long b
 }
 
 // SliceVolumeUpperPart_PerfectCutTest__29RS2_SliceVolumeUpperPart_libsF15S_DamageContext
-// NONMATCHING: 83.9% vector temporary copy ordering differs
+inline vector SvuTo2D(const vector& v) { vector r; CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector SvuNormed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline float SvuDot(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 void RS2_SliceVolumeUpperPart_libs::SliceVolumeUpperPart_PerfectCutTest(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     if (*(long*)((char*)m_initVars + 0x8c) != 0) {
-        vector s168;
-        OBJ_SightGet_C((OBJ*)lbl_1_bss_CAC, &s168);
-        vector p114;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x2c), &p114);
-        vector v120;
-        CAM_View3Dto2D_C(0, &p114, &v120);
-        vector p12c;
-        OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x28), &p12c);
-        vector v138;
-        CAM_View3Dto2D_C(0, &p12c, &v138);
-        vector d144 = v138 - v120;
+        vector s168 = SvuSight((OBJ*)lbl_1_bss_CAC);
         vector v15c;
-        v15c = d144;
-        v15c.z = 0.0f;
-        vector n108;
-        MTH_VecNormalize_C(&v15c, &n108);
-        v15c = n108;
-        vector fc;
-        OBJ_SightGet_C(m_obj, &fc);
-        float dot = MTH_VecDotProduct_C(&s168, &fc);
-        if (dot > 0.0f) {
-            vector e4(0.0f, 0.0f, 1.0f);
-            vector f0;
-            MTH_VecRotate_C(&v15c, -1.5707964f, &e4, &f0);
-            v15c = f0;
-        } else {
-            vector cc(0.0f, 0.0f, 1.0f);
-            vector d8;
-            MTH_VecRotate_C(&v15c, 1.5707964f, &cc, &d8);
-            v15c = d8;
-        }
-        vector c0;
-        MTH_VecNormalize_C(&ctx.v58, &c0);
         vector v150;
-        v150 = c0;
-        float dot2 = MTH_VecDotProduct_C(&v150, &v15c);
-        float absd = MTH_FloatAbs_C(dot2);
-        if (absd > 0.86f) {
-            vector ha8;
-            OBJ_HorizonGet_C(m_obj, &ha8);
-            vector b4(ha8.x * 9.0f, ha8.y * 9.0f, ha8.z * 9.0f);
-            *(vector*)((char*)m_initVars + 0x9c) = b4;
+        v15c = SvuTo2D(SvuPos(*(OBJ**)((char*)m_initVars + 0x28))) - SvuTo2D(SvuPos(*(OBJ**)((char*)m_initVars + 0x2c)));
+        v15c.z = 0.0f;
+        v15c = SvuNormed(v15c);
+        if (SvuDot(s168, SvuSight(m_obj)) > 0.0f) {
+            v15c = SvuRot((MTH_tt_Vector3*)&v15c, -1.5707964f, vector(0.0f, 0.0f, 1.0f));
+        } else {
+            v15c = SvuRot((MTH_tt_Vector3*)&v15c, 1.5707964f, vector(0.0f, 0.0f, 1.0f));
+        }
+        v150 = SvuNormed(ctx.v58);
+        float dot2 = SvuDot(v150, v15c);
+        if (MTH_FloatAbs_C(dot2) > 0.86f) {
+            *(vector*)((char*)m_initVars + 0x9c) = SvuHorizon(m_obj) * 9.0f;
             if (dot2 < 0.0f) {
-                vector t9c;
-                t9c = -*(vector*)((char*)m_initVars + 0x9c);
-                *(vector*)((char*)m_initVars + 0x9c) = t9c;
+                *(vector*)((char*)m_initVars + 0x9c) = -*(vector*)((char*)m_initVars + 0x9c);
                 *(float*)((char*)m_initVars + 0xa8) = -30.0f;
                 *(float*)((char*)m_initVars + 0xac) = 0.26f;
             } else {
                 *(float*)((char*)m_initVars + 0xa8) = 30.0f;
                 *(float*)((char*)m_initVars + 0xac) = -0.26f;
             }
-            vector v84;
-            OBJ_BankingGet_C((OBJ*)lbl_1_bss_CAC, &v84);
-            vector v90;
-            OBJ_SightGet_C((OBJ*)lbl_1_bss_CAC, &v90);
-            OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v90, &v84);
-            long h = *(long*)((char*)m_initVars + 0x1c);
-            float ang = MTH_FloatATan2_C(ctx.v58.y, ctx.v58.x);
-            OBJ_RotateLocalY_C((OBJ*)h, -1.5707964f + ang);
+            OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c), (MTH_tt_Vector3*)&SvuSight((OBJ*)lbl_1_bss_CAC), (MTH_tt_Vector3*)&SvuBank((OBJ*)lbl_1_bss_CAC));
+            OBJ* h = *(OBJ**)((char*)m_initVars + 0x1c);
+            OBJ_RotateLocalY_C(h, -1.5707964f + MTH_FloatATan2_C(ctx.v58.y, ctx.v58.x));
             SliceVolumeUpperPart_Cut();
         } else {
-            vector z24(0.0f, 0.0f, 0.0f);
-            vector z30 = z24;
-            vector v3c;
-            OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v3c);
-            vector v48 = v3c;
-            vector v54;
-            OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v54);
-            vector v60 = v54;
-            vector v6c;
-            OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x1c), &v6c);
-            vector v78 = v6c;
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0x40), -1, object(), v78, v60, v48, z30, 0, 1.0f, 0.8f, 0);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0x40), -1, object(), SvuPos(*(OBJ**)((char*)m_initVars + 0x1c)), SvuSight(*(OBJ**)((char*)m_initVars + 0x1c)), SvuBank(*(OBJ**)((char*)m_initVars + 0x1c)), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.8f, 0);
         }
     }
 }

@@ -1051,3 +1051,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   cast to the struct pointer; replaces `#pragma opt_propagation off`.
 - Two call results in the same saved register (`mr r30,r3` twice): the script reused one variable (`if (m2) skl = ...;`).
 - Constant in a saved register with no li before a store: the store is probably inside a guarded block.
+
+## Round 6 batch 22 (P0408 Woodman 53/53, P0346 SliceVolumeUpperPart 28 -> 31, P0055 Dojo Init 99.8)
+- A lone `lis rX,@F_..@ha` hoisted into a saved register ahead of the calls: a dead float init (`float ang = 0.0f;`).
+- Switch case loading a float constant and updating an int: the order of those two lines decides r3/r4 for lis/slwi.
+- An object result reloaded from a slot just above another temp: bind it as `const object& o = Call();`.
+- `i * stride + disp` instead of hand-written induction variables can move `this` off r31 to the target's register.
+- `cmpwi` one slot early in a counted goto loop: write it as `for (k = 0; k < N; k++)`.
+- A call whose only by-value args are wrapper results (`Fx_Launch(..., Pos(o), Sight(o), Bank(o), vector(0,0,0))`)
+  gives the target's word-copy argument slots; named copies do not.

@@ -913,13 +913,15 @@ L_940:
 }
 
 // _Enemy_State_ImpactShockWave__9RS2_EnemyFv
-// NONMATCHING: 99.4% only callee-saved register numbers differ (g/r27 counters/r25 permuted)
+// NONMATCHING: 99.6% register allocation only: slot web (0x16f0) gets r25, original r27
 extern char lbl_1_bss_228[];
 long RS2_Enemy::_Enemy_State_ImpactShockWave() {
     long r27;
     char* g = lbl_1_bss_228;
     long label = SCR_i_GetMetaLabel();
     long r25;
+    long cnt2;
+    long cnt;
     float f23;
     if (label == 0x60) {
         goto L_B64;
@@ -961,10 +963,10 @@ long RS2_Enemy::_Enemy_State_ImpactShockWave() {
     E_F(m_vars, 0x4a4) = 0.0f;
     SCR_SetMetaLabel(0x60);
 L_B64:
-    r27 = 0;
+    cnt = 0;
     goto L_E80;
 L_BB4:
-    if (r27++ == 0) {
+    if (cnt++ == 0) {
         goto L_E74;
     }
     return 1;
@@ -1053,7 +1055,7 @@ L_D48:
 L_E68:
     Enemy_ActiveGridTag_CurrentPos(1);
 L_E74:
-    if (r27-- != 0) {
+    if (cnt-- != 0) {
         goto L_BCC;
     }
 L_E80:
@@ -1122,10 +1124,10 @@ L_204C:
     Enemy_PlayAnim(r27 + 2, 0.0f);
     SCR_SetMetaLabel(0x62);
 L_208C:
-    r25 = 0;
+    cnt2 = 0;
     goto L_20F0;
 L_209C:
-    if (r25++ == 0) {
+    if (cnt2++ == 0) {
         goto L_20E4;
     }
     return 1;
@@ -1138,7 +1140,7 @@ L_20B4:
 L_20D0:
     E_F(m_vars, 0x1f1c) -= TIME_GetDT_C();
 L_20E4:
-    if (r25-- != 0) {
+    if (cnt2-- != 0) {
         goto L_20B4;
     }
 L_20F0:

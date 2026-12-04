@@ -196,14 +196,16 @@ public:
 
 struct DojoObjH : object { DojoObjH(void* h) { m_handle = h; } };
 
-// NONMATCHING: 97.2% register allocation (target keeps this in r22, ours r31) and stack slot layout
+inline vector DjSight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector DjHorizon(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector DjRotate(const vector& v, float f, const vector& ax) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, f, (MTH_tt_Vector3*)&ax, (MTH_tt_Vector3*)&r); return r; }
+// NONMATCHING: 99.8% register allocation only (template r27 gets r23; bss value r25 / mdf r23 swapped in the Fx loop)
 long RS2_SafePlaceManager_Dojo::_SafePlaceManager_Dojo_Init() {
-    long r20, r21, r24, r25, r26, r29, r30, st;
+    long k;
+    long r20, r21, r24, r25, r26, st;
     void* r23;
     void* r27;
-    object o30, o34;
-    vector v74, v8c, va4, vbc, v68, v80, v98, vb0, v178, v3d8, v3e4;
-    vector t5c, t38, t44, t50, pos;
+    vector pos;
     char mat[0x40];
     st = SCR_i_GetMetaLabel();
     if (st == 1) goto L_BDA8;
@@ -211,12 +213,10 @@ long RS2_SafePlaceManager_Dojo::_SafePlaceManager_Dojo_Init() {
     if (st == 3) goto L_C000;
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x1391c) == 0) goto L_BD5C;
     r21 = 0;
-    r20 = 0;
 L_BD0C:
-    OBJ_ControlRenderSet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x18), 0);
-    OBJ_ControlApplySet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x18), 0);
+    OBJ_ControlRenderSet_C((OBJ*)*(void**)((char*)m_vars + r21 * 0xc + 0x18), 0);
+    OBJ_ControlApplySet_C((OBJ*)*(void**)((char*)m_vars + r21 * 0xc + 0x18), 0);
     r21++;
-    r20 += 0xc;
     if (r21 < 5) goto L_BD0C;
     OBJ_ControlApplySet_C(m_obj, 0);
     return 2;
@@ -274,15 +274,14 @@ L_BEC4:
 L_BEF0:
     r21 = (long)LST_ObjectGet_C(1, r24);
     if (r21 == 0) goto L_BFA0;
-    if (*(long*)((char*)m_vars + r20 + 0x70) != 0) goto L_BF5C;
-    o30 = Global_DuplicateInMyWorld(m_scr, DojoObjH(m_obj), DojoObjH(r27), DojoObjH((void*)SCR_ObjMe_C()));
-    *(void**)((char*)m_vars + r20 + 0x70) = o30.m_handle;
+    if (*(long*)((char*)m_vars + r20 * 0x10 + 0x70) != 0) goto L_BF5C;
+    *(void**)((char*)m_vars + r20 * 0x10 + 0x70) = Global_DuplicateInMyWorld(m_scr, DojoObjH(m_obj), DojoObjH(r27), DojoObjH((void*)SCR_ObjMe_C())).m_handle;
 L_BF5C:
     OBJ_PosGet_C((OBJ*)r21, (MTH_tt_Vector3*)&pos);
-    OBJ_PosSet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), (MTH_tt_Vector3*)&pos);
+    OBJ_PosSet_C((OBJ*)*(void**)((char*)m_vars + r20 * 0x10 + 0x70), (MTH_tt_Vector3*)&pos);
     OBJ_RotationGetM44_C((OBJ*)r21, (MTH_tt_Matrix44*)mat);
-    OBJ_RotationSetM44_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), (MTH_tt_Matrix44*)mat);
-    r20 += 0x10;
+    OBJ_RotationSetM44_C((OBJ*)*(void**)((char*)m_vars + r20 * 0x10 + 0x70), (MTH_tt_Matrix44*)mat);
+    r20++;
 L_BFA0:
     r24++;
 L_BFA4:
@@ -290,13 +289,11 @@ L_BFA4:
     if (r24 < 8) goto L_BEF0;
 L_BFB4:
     r21 = 0;
-    r20 = 0;
     goto L_BFE8;
 L_BFC0:
-    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r21 + 1);
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r21 * 0x10 + 0x70), 3, r21 + 1);
     MDF_ControlRenderSet_C((MDF*)r23, 1);
     r21++;
-    r20 += 0x10;
 L_BFE8:
     if (r21 >= r26) goto L_BFF8;
     if (r21 < 8) goto L_BFC0;
@@ -334,56 +331,41 @@ L_C0AC:
     SafePlaceManager_Dojo_SpecialPower_CheckAbilities();
     IV(vector, 0x178) = vector(0.0f, 0.0f, 0.0f);
     IV(long, 0x174) = 9;
-    r24 = 0;
-    r20 = 0;
-    r21 = 0;
-L_C140:
-    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, 0);
-    IV(long, 0x2c4 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x2c4 + r21), 0, 1, 0x1a, 1);
-    IV(long, 0x2e4 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x2e4 + r21), 0, 1, 0x1a, 1);
-    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r24 + 1);
-    IV(long, 0x304 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x304 + r21), 0, 1, 0x1a, 1);
-    IV(long, 0x324 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x324 + r21), 0, 1, 0x1a, 1);
-    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r20 + 0x70), 3, r24 + 9);
-    IV(long, 0x344 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x344 + r21), 0, 1, 0x1a, 1);
-    IV(long, 0x364 + r21) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x364 + r21), 0, 1, 0x1a, 1);
-    r24++;
-    r20 += 0x10;
-    r21 += 4;
-    if (r24 < 8) goto L_C140;
-    r25 = *(long*)lbl_1_bss_288;
-    r24 = 0;
-    r21 = 0;
-    r20 = 0;
-    r26 = 0;
-L_C318:
-    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + r21 + 0x18), 3, 0);
-    *(long*)((char*)m_vars + r21 + 0x1c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-        DojoObjH(*(void**)((char*)m_vars + r21 + 0x18)), 0, DojoObjH((void*)r25), -1, DojoObjH(*(void**)((char*)m_vars + r21 + 0x18)),
-        vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 0.0f, 1.0f, 0);
-    IV(long, 0x384 + r20) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
-    MATANIM_SUBTEX_SetInt_C(IV(long, 0x384 + r20), 0, 1, 0x1a, 1);
-    o34 = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + r21 + 0x1c));
-    if (o34.m_handle != 0) {
-        OBJ_ControlRenderSet_C((OBJ*)o34.m_handle, 0);
-        OBJ_ControlApplySet_C((OBJ*)o34.m_handle, 0);
+    for (k = 0; k < 8; k++) {
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + k * 0x10 + 0x70), 3, 0);
+    *(long*)((char*)m_initVars + k * 4 + 0x2c4) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x2c4), 0, 1, 0x1a, 1);
+    *(long*)((char*)m_initVars + k * 4 + 0x2e4) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x2e4), 0, 1, 0x1a, 1);
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + k * 0x10 + 0x70), 3, k + 1);
+    *(long*)((char*)m_initVars + k * 4 + 0x304) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x304), 0, 1, 0x1a, 1);
+    *(long*)((char*)m_initVars + k * 4 + 0x324) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 1);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x324), 0, 1, 0x1a, 1);
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + k * 0x10 + 0x70), 3, k + 9);
+    *(long*)((char*)m_initVars + k * 4 + 0x344) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x344), 0, 1, 0x1a, 1);
+    *(long*)((char*)m_initVars + k * 4 + 0x364) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x364), 0, 1, 0x1a, 1);
     }
-    r24++;
-    r21 += 0xc;
-    r20 += 4;
-    if (r24 < 5) goto L_C318;
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)&t5c);
-    IV(vector, 0x3d8) = t5c;
-    OBJ_HorizonGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)&t38);
-    OBJ_SightGet_C((OBJ*)*(void**)((char*)m_vars + 0xc), (MTH_tt_Vector3*)&t44);
-    MTH_VecRotate_C((MTH_tt_Vector3*)&t44, -0.55f, (MTH_tt_Vector3*)&t38, (MTH_tt_Vector3*)&t50);
-    IV(vector, 0x3e4) = t50;
+    r25 = *(long*)lbl_1_bss_288;
+    for (k = 0; k < 5; k++) {
+    r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + k * 0xc + 0x18), 3, 0);
+    *(long*)((char*)m_vars + k * 0xc + 0x1c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+        DojoObjH(*(void**)((char*)m_vars + k * 0xc + 0x18)), 0, DojoObjH((void*)r25), -1, DojoObjH(*(void**)((char*)m_vars + k * 0xc + 0x18)),
+        vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 0.0f, 1.0f, 0);
+    *(long*)((char*)m_initVars + k * 4 + 0x384) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
+    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x384), 0, 1, 0x1a, 1);
+    {
+        const object& o = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxObjectInstance(*(long*)((char*)m_vars + k * 0xc + 0x1c));
+        if (o.m_handle != 0) {
+            OBJ_ControlRenderSet_C((OBJ*)o.m_handle, 0);
+            OBJ_ControlApplySet_C((OBJ*)o.m_handle, 0);
+        }
+    }
+    }
+    IV(vector, 0x3d8) = DjSight((OBJ*)*(void**)((char*)m_vars + 0xc));
+    IV(vector, 0x3e4) = DjRotate(DjSight((OBJ*)*(void**)((char*)m_vars + 0xc)), -0.55f, DjHorizon((OBJ*)*(void**)((char*)m_vars + 0xc)));
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_28C);
     return 2;
 }

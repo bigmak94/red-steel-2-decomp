@@ -241,3 +241,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   IsActionnableTargetValid..ingredient block inside if (IV(0x3c) != 0); P0026 Enemy_Reset m_vars+0x1e5c =
   vector(0,0,1) (was 0,0,0), speed reset and 0x1a38 = 1 inside if (m_initVars+0x2d34), AttachWeapons reuses skl,
   AfterApplyAnimation v84 += lines and 0x1f5c store run every time (only L2G + divide inside the GridMove check).
+- Logic changes following the binary (round 6 batch 22, review): P0346 Actor_TakeDamage else branch passes ctx.v40 and
+  d = Pos(lbl_1_bss_CAC) - own pos, then -vector(0,0,0), vector(0,0,0); missing `else return;` restored. Workaround (not
+  original form): P0346 inline S_DamageContext copy via POD + extern "C" mangled call (same as P0040, P0344).
