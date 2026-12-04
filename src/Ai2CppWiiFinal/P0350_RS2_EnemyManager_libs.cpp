@@ -985,9 +985,11 @@ vector RS2_EnemyManager_libs::EnemyManager_ComputeAttackPosition(float angle, fl
     r.z = r.z + mp.z;
     return r;
 }
-// NONMATCHING: 99.8% only the stack slots of sight/a/mpos/res are mirrored (target: res highest, sight lowest)
 // EnemyManager_GetAttackPosition__21RS2_EnemyManager_libsF6object (424)
 inline vector GAPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector GAPSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline __attribute__((always_inline)) vector GAPMulF(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline __attribute__((always_inline)) vector GAPAddV(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
     vector out;
     SCR2CPP_Context ctx(m_scr);
@@ -995,13 +997,7 @@ vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
         if (*(void**)((char*)m_initVars + i * 4 + 0x870) == o.m_handle) {
             if (*(long*)((char*)m_initVars + i * 4 + 0x8a0) == 1) {
                 float dist = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetAttackDistance();
-                vector sight;
-                OBJ_SightGet_C(SCR_MainActorGet_C(0), &sight);
-                vector a(sight.x * dist, sight.y * dist, sight.z * dist);
-                vector mpos;
-                OBJ_PosGet_C(SCR_MainActorGet_C(0), &mpos);
-                vector res(mpos.x + a.x, mpos.y + a.y, mpos.z + a.z);
-                out = res;
+                out = GAPAddV(GAPosOf(SCR_MainActorGet_C(0)), GAPMulF(GAPSightOf(SCR_MainActorGet_C(0)), dist));
             } else {
                 out = EnemyManager_ComputeAttackPosition(*(float*)((char*)m_initVars + i * 4 + 0x888), 3.0f);
             }
@@ -1053,7 +1049,7 @@ static long GAP_TryCand(MTH_tt_Vector3* v, long gridTag) {
     return 0;
 }
 
-// NONMATCHING: 98.4% instructions identical; register allocation only (target gives the three flags r31-r29, above this/o)
+// NONMATCHING: 98.4% instructions identical; register allocation only (target gives the three flags r31-r29, above this/o); flag declaration order/position and init placement tried (round 6): no effect
 // EnemyManager_GiveAttackPositionToOneEnemy__21RS2_EnemyManager_libsF6object (3528)
 inline float GAPAngle(vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C(&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 inline vector GAPNormed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }

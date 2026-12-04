@@ -928,3 +928,9 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `call() * (a - b) + c` with swapped fmadd operands: `float tp = call(); f = tp * (a - b) + c;`.
 - `fcmpu` operands reversed: assign the call to a named local first.
 - `x = 0.0f; if (VF(..) > 0.0f)` with swapped r3/r4: move `x = 0.0f` inside the if.
+
+## Round 6 batch 9 (P0013 Weapon 23 -> 24, P0350 EnemyManager 46 -> 47)
+- An `extern` array of statics read at 3+ offsets is usually several separate statics: define each under its label name
+  with the three pooling pragmas (fixed RS2_Weapon::StaticInit 74.5 -> OK and a register swap in _Weapon_State_Loop).
+- Named vector locals whose slots rise in declaration order were temps of one expression: nested by-value wrappers and
+  always_inline multiply/add helpers (`out = GAPAddV(GAPosOf(M), GAPMulF(GAPSightOf(M), dist));`).

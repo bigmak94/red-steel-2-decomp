@@ -1,8 +1,14 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 struct S_DamageContext;
 struct SCR_tt_Function_;
-extern void* lbl_1_bss_50;
+static void* lbl_1_bss_50;
+static unsigned long lbl_1_bss_54;
+static unsigned long lbl_1_bss_58;
+static unsigned long lbl_1_bss_5C;
 void SCR_TrackCurChangeNow_C(SCR_tt_Function_* f);
 void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 #include "ai2cpp/damage.h"
@@ -288,29 +294,20 @@ Quest_LIB* RS2_Weapon::Cast_Quest_LIB() {}
 RS2_Weapon* RS2_Weapon::Create(SCR* scr) { return new RS2_Weapon(scr); }
 // NONMATCHING: 74% constant computation order (register choice)
 void RS2_Weapon::StaticInit() {
-    unsigned long* b = (unsigned long*)&lbl_1_bss_50;
     RS2_Weapon_libs::StaticInit();
-    unsigned long hi = 0x10000000;
-    unsigned long mid = 0x07300000;
-    unsigned long c = mid + 0x1d0;
-    unsigned long d = 0xa0000000;
-    unsigned long e = hi + 0x119;
-    unsigned long f = hi + 0x4cd;
-    unsigned long g = d + 0x2637;
-    b[3] = e;
-    b[2] = c;
-    b[1] = f;
-    b[0] = (unsigned long)LOA_pt_KeySearchRealAddress(g, 0);
+    lbl_1_bss_5C = 0x10000119;
+    lbl_1_bss_58 = 0x073001d0;
+    lbl_1_bss_54 = 0x100004cd;
+    lbl_1_bss_50 = LOA_pt_KeySearchRealAddress(0xa0002637, 0);
 }
 void RS2_Weapon::Init(SCR* scr) {}
 long RS2_Weapon::_Weapon_State_Init() {
     SCR_TrackCurChangeNow_C((SCR_tt_Function_*)lbl_1_bss_50);
     return 5;
 }
-// NONMATCHING: 99.6% stack slots match; register numbering: i (r27) vs o/d/s temps (r26), K (r21) vs 0.0f/list base (r20)
+// NONMATCHING: 99.8% register numbering only: loop counter i (target r27) vs o/gmat/d-s temps (target r26)
 long RS2_Weapon::_Weapon_State_Loop() {
     SCR* mdf;
-    unsigned long* K = (unsigned long*)&lbl_1_bss_50;
     long i;
     long j;
     long unload = 0;
@@ -353,7 +350,7 @@ long RS2_Weapon::_Weapon_State_Loop() {
         if (WIMP(i).delay <= 0.0f) {
             if (WIMP(i).active != 0) {
                 mdf = OBJ_MDFGet_C(WIMP(i).target, 0, 0);
-                if (SCR_IsModel_C(mdf, K[3])) {
+                if (SCR_IsModel_C(mdf, lbl_1_bss_5C)) {
                     ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Pawn_SetImpactAreaColmap(*(object*)&WIMP(i).area);
                 }
                 ((RS2_Actor_libs*)SCR_go_GetNativeObject(mdf))->Actor_SetGameMatId(RAY_GMat_Geti_C(0));
@@ -394,7 +391,7 @@ long RS2_Weapon::_Weapon_State_Loop() {
                     WI(long, 0x30c)++;
                 }
                 ((RS2_Actor_libs*)SCR_go_GetNativeObject(mdf))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
-                if (SCR_IsModel_C(mdf, K[1]) && ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mdf))->Enemy_IsLastImpactGunDodged()) {
+                if (SCR_IsModel_C(mdf, lbl_1_bss_54) && ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mdf))->Enemy_IsLastImpactGunDodged()) {
                     WV(long, 0xd0) = 0;
                 } else {
                     WV(long, 0xd0) = 1;
@@ -470,7 +467,7 @@ long RS2_Weapon::_Weapon_State_Loop() {
         if (n > 0) {
             for (long k = 0; k < n; k++) {
                 SCR* mdf = OBJ_MDFGet_C((OBJ*)list[k].m_handle, 0, 0);
-                if (mdf != 0 && SCR_IsModel_C(mdf, K[2])) {
+                if (mdf != 0 && SCR_IsModel_C(mdf, lbl_1_bss_58)) {
                     Actor_DamageContextOut_Reset();
                     WI(OBJ*, 0x24) = WDUST(j).obj;
                     WI(long, 0x2c) = 4;
