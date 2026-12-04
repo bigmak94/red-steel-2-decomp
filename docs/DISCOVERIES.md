@@ -998,3 +998,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - POD emulation of an inline S_DamageContext copy: make the first load and the first/last stores volatile to keep
   "load all, store all" order.
 - By-value argument copy whose source is an engine call returning an object: `(long)Call(...).m_handle` inline.
+
+## Round 6 batch 17 (P0373 Tutorial Slash Strong 15/15, P0009 Weapon 39/39, P0325 MsgManager 33 -> 35)
+- HIDDEN CAST CALL: a vcall at slot 0x10 whose result is `this` for a second vcall is
+  `((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(ob))->Cast_Message_LIB()->Method(...)`. Earlier passes wrote it as
+  `MSGLIB_RegisterMe()` + a method call on the same object (a real logic bug, 5 call sites in P0325).
+- Target saves a float parameter in f31 (`fmr f31,f1`) and ours does not: a statement using that parameter is missing.
+- Float argument evaluated first with its temp lowest: `F(a, W(), RefV(v, d = Dist(..)), d)` with
+  `inline const vector& RefV(const vector& v, float) { return v; }`.
+- Target reloads this->m after a call but ours keeps it: wrap the call in an inline helper (`inline float VNorm(...)`).

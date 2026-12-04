@@ -97,7 +97,7 @@ public:
 };
 class RS2_GunTrailManager_libs {
 public:
-    void AddTrail(vector a, vector b, float c);
+    void GunTrailManager_AddTrail(vector a, vector b, float c);
 };
 class RS2_SfxManager_libs {
 public:
@@ -744,33 +744,27 @@ void RS2_Weapon_libs::WeaponInit() {
 
 inline vector CSD_Rotate(const vector& v, float a, const vector& axis) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, a, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r); return r; }
 
-// NONMATCHING: 98.9% float register assignment (ratio/angle/scale in f31/f29/f28 in the original) and first param-copy load register order
-vector RS2_Weapon_libs::Weapon_ComputeShootDispersion(vector v) {
+vector RS2_Weapon_libs::Weapon_ComputeShootDispersion(const vector v) {
     SCR2CPP_Context ctx(m_scr);
-    vector pv;
-    long pc2 = ((long*)&v)[2];
-    long pc1 = ((long*)&v)[1];
-    long pc0 = ((long*)&v)[0];
-    ((long*)&pv)[2] = pc2;
-    ((long*)&pv)[1] = pc1;
-    ((long*)&pv)[0] = pc0;
+    vector pv = v;
     float f30 = MTH_FloatBlend_C(P0009_FLD(float, m_x54, 0x94), P0009_FLD(float, m_x54, 0x9c) * P0009_FLD(float, m_x58, 0x2f0), P0009_FLD(float, m_x58, 0x2f8));
     SCR* scr2 = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70);
     if (!((RS2_PlayerController_libs*)SCR_go_GetNativeObject(scr2))->PC_IsPointerValid()) {
         f30 = 0.5f;
     }
-    float fw = (float)K3D_WidthGet_C();
-    float f31 = f30 * ((float)K3D_HeightGet_C() / fw);
+    float f31 = f30 * ((float)K3D_HeightGet_C() / (float)K3D_WidthGet_C());
     float f29 = MTH_FloatRand_C(0.0f, 6.2831855f);
-    float f28 = MTH_FloatCurve_C(P0009_FLD(MTH_tt_Curve*, m_x54, 0x98), MTH_FloatRand_C(0.0f, 1.0f));
-    f28 = MTH_FloatBlend_C(f28, MTH_FloatCurve_C(P0009_FLD(MTH_tt_Curve*, m_x54, 0xa0), MTH_FloatRand_C(0.0f, 1.0f)), P0009_FLD(float, m_x58, 0x2f8));
+    float c1 = MTH_FloatCurve_C(P0009_FLD(MTH_tt_Curve*, m_x54, 0x98), MTH_FloatRand_C(0.0f, 1.0f));
+    float f28 = MTH_FloatBlend_C(c1, MTH_FloatCurve_C(P0009_FLD(MTH_tt_Curve*, m_x54, 0xa0), MTH_FloatRand_C(0.0f, 1.0f)), P0009_FLD(float, m_x58, 0x2f8));
     if (!((RS2_PlayerController_libs*)SCR_go_GetNativeObject(scr2))->PC_IsPointerValid()) {
         f28 = 1.0f;
     }
     vector v2c = CSD_Rotate(vector(1.0f, 0.0f, 0.0f), f29, vector(0.0f, 0.0f, 1.0f));
-    v2c.x = v2c.x * f31 * f28;
-    v2c.y = v2c.y * f30 * f28;
-    v2c.z = v2c.z * f28;
+    v2c.x = v2c.x * f31;
+    v2c.y = v2c.y * f30;
+    v2c.x *= f28;
+    v2c.y *= f28;
+    v2c.z *= f28;
     P0009_FLD(float, m_x58, 0x2f8) = P0009_FLD(float, m_x58, 0x2f8) + P0009_FLD(float, m_x58, 0x2f4);
     if (P0009_FLD(float, m_x58, 0x2f8) >= 1.0f) {
         P0009_FLD(float, m_x58, 0x2f8) = 1.0f;
@@ -800,52 +794,42 @@ vector RS2_Weapon_libs::Weapon_GetMuzzleOffset() {
     return vector(0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 59.1% register/stack allocation of temporaries, not fully resolved
+#define W_SFXMGR() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+#define W_GTM() ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))
+struct W_ObjFromHandle : object { W_ObjFromHandle(void* h) { m_handle = h; } };
+inline object W_ObjMe() { return W_ObjFromHandle(SCR_ObjMe_C()); }
+inline vector W_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
 void RS2_Weapon_libs::Weapon_SfxFeedbackFFShoot(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
     if (mdf != 0) {
-        long ch = Weapon_GetBoneIdForMuzzle();
-        OBJ* o = SKL_ObjGetByChannel_C((SKL*)mdf, ch);
+        OBJ* o = SKL_ObjGetByChannel_C((SKL*)mdf, Weapon_GetBoneIdForMuzzle());
         if (o != 0) {
-            vector hor;
-            OBJ_HorizonGet_C(o, &hor);
-            vector neg = -hor;
+            vector neg = -W_HorOf(o);
             vector tm = Weapon_GetMuzzleOffset();
-            object me;
-            me.m_handle = SCR_ObjMe_C();
-            object oo;
-            oo.m_handle = o;
-            object nul;
-            RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-                *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-            mgr->SfxManager_Fx_Launch(me, 0x2000e, nul, -1, oo, vector(0.0f, 0.0f, 0.0f), v, vector(0.0f, 0.0f, 0.0f), tm, 1, 1.0f, 1.0f, 0);
-            object me2;
-            me2.m_handle = SCR_ObjMe_C();
-            object oo2;
-            oo2.m_handle = o;
-            object nul2;
-            mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-                *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-            mgr->SfxManager_Fx_Launch(me2, 0x2000f, nul2, -1, oo2, vector(0.0f, 0.0f, 0.0f), neg, vector(0.0f, 0.0f, 0.0f), tm, 1, 1.0f, 1.0f, 0);
+            W_SFXMGR()->SfxManager_Fx_Launch(W_ObjMe(), 0x2000e, object(), -1, W_ObjFromHandle(o), vector(0.0f, 0.0f, 0.0f), v, vector(0.0f, 0.0f, 0.0f), tm, 1, 1.0f, 1.0f, 0);
+            W_SFXMGR()->SfxManager_Fx_Launch(W_ObjMe(), 0x2000f, object(), -1, W_ObjFromHandle(o), vector(0.0f, 0.0f, 0.0f), neg, vector(0.0f, 0.0f, 0.0f), tm, 1, 1.0f, 1.0f, 0);
         }
     }
 }
 
-// NONMATCHING: 60.3% register/stack allocation of temporaries, not fully resolved
+inline vector W_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector W_ToGlobal(OBJ* o, vector* l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)l, (MTH_tt_Vector3*)&r); return r; }
+
 long RS2_Weapon_libs::Weapon_SfxFeedbackShoot(ViD_tt_Stock_& stk) {
+    OBJ* o;
+    long muzzle;
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     if (P0009_FLD(long, m_x58, 0x2c4) == 0) {
         SCR2CPP_PopContext(ctx);
         return 0;
     }
-    RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-    long muzzle = mgr->SfxManager_Fx_Wpn_GetMuzzle(P0009_FLD(long, m_x54, 0x34));
+    muzzle = W_SFXMGR()->SfxManager_Fx_Wpn_GetMuzzle(P0009_FLD(long, m_x54, 0x34));
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
     if (mdf != 0) {
-        OBJ* o = SKL_ObjGetByChannel_C((SKL*)mdf, Weapon_GetBoneIdForMuzzle());
+        o = SKL_ObjGetByChannel_C((SKL*)mdf, Weapon_GetBoneIdForMuzzle());
         if (o != 0) {
             vector v174 = Weapon_GetTrailOffset();
             if (P0009_FLD(long, m_x58, 0x2b0) == 1) {
@@ -854,54 +838,23 @@ long RS2_Weapon_libs::Weapon_SfxFeedbackShoot(ViD_tt_Stock_& stk) {
             if (P0009_FLD(long, m_x58, 0x2c0) != 0) {
                 if (P0009_FLD(long, m_x58, 0x2e0) != 0) {
                     P0009_FLD(long, m_x58, 0x2e0) = 0;
-                    object me;
-                    me.m_handle = SCR_ObjMe_C();
-                    object nul;
-                    object oo;
-                    oo.m_handle = o;
-                    mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-                        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                    mgr->SfxManager_Fx_Launch(me, 0x2000e, nul, -1, oo, vector(0.0f, 0.0f, 0.0f),
+                    W_SFXMGR()->SfxManager_Fx_Launch(W_ObjMe(), 0x2000e, object(), -1, W_ObjFromHandle(o), vector(0.0f, 0.0f, 0.0f),
                         *(vector*)((char*)m_x58 + 0x2c8), vector(0.0f, 0.0f, 0.0f), v174, 1, 1.0f, 1.0f, 0);
                 } else {
-                    vector d8 = *(vector*)((char*)m_x58 + 0x2d4);
-                    vector e4;
-                    MTH_VecLocalToGlobal_C(o, &v174, &e4);
-                    vector f0;
-                    OBJ_PosGet_C(o, &f0);
-                    vector fc = f0 + e4;
-                    RS2_GunTrailManager_libs* gtm = (RS2_GunTrailManager_libs*)SCR_go_GetNativeObject(
-                        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13eac));
-                    gtm->AddTrail(fc, d8, P0009_FLD(float, m_x54, 0x44));
+                    W_GTM()->GunTrailManager_AddTrail(W_PosOf(o) + W_ToGlobal(o, &v174), *(vector*)((char*)m_x58 + 0x2d4), P0009_FLD(float, m_x54, 0x44));
                 }
             }
             if (P0009_FLD(long, m_x58, 0x2e4) != 0) {
                 P0009_FLD(long, m_x58, 0x2e4) = 0;
                 if (P0009_FLD(long, m_x58, 0x2c0) != 0) {
-                    object me2;
-                    me2.m_handle = SCR_ObjMe_C();
-                    object nul2;
-                    object oo2;
-                    oo2.m_handle = o;
-                    mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-                        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                    mgr->SfxManager_Fx_Launch(me2, 0x20012, nul2, -1, oo2, vector(0.0f, 0.0f, 0.0f),
+                    W_SFXMGR()->SfxManager_Fx_Launch(W_ObjMe(), 0x20012, object(), -1, W_ObjFromHandle(o), vector(0.0f, 0.0f, 0.0f),
                         *(vector*)((char*)m_x58 + 0x2c8), vector(0.0f, 0.0f, 0.0f), v174, 1, 1.0f, 1.0f, 0);
                 }
                 muzzle = (muzzle == 0x20006) ? 0x20010 : 0x20011;
             }
-            vector h84;
-            OBJ_HorizonGet_C(o, &h84);
-            vector neg = -h84;
+            vector neg = -W_HorOf(o);
             vector mz = Weapon_GetMuzzleOffset();
-            object me3;
-            me3.m_handle = SCR_ObjMe_C();
-            object nul3;
-            object oo3;
-            oo3.m_handle = o;
-            mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-                *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-            mgr->SfxManager_Fx_Launch(me3, muzzle, nul3, -1, oo3, vector(0.0f, 0.0f, 0.0f), neg, vector(0.0f, 0.0f, 0.0f), mz, 1, 1.0f, 1.0f, 0);
+            W_SFXMGR()->SfxManager_Fx_Launch(W_ObjMe(), muzzle, object(), -1, W_ObjFromHandle(o), vector(0.0f, 0.0f, 0.0f), neg, vector(0.0f, 0.0f, 0.0f), mz, 1, 1.0f, 1.0f, 0);
         }
     }
     P0009_FLD(long, m_x58, 0x2c4) = 0;
@@ -909,148 +862,122 @@ long RS2_Weapon_libs::Weapon_SfxFeedbackShoot(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 54.0% parameter register assignment differs
 void RS2_Weapon_libs::Weapon_SfxTrailShoot(const vector a, const vector b, const vector c) {
     SCR2CPP_Context ctx(m_scr);
-    RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-        *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-    mgr->SfxManager_Fx_Wpn_GetMuzzle(P0009_FLD(long, m_x54, 0x34));
+    W_SFXMGR()->SfxManager_Fx_Wpn_GetMuzzle(P0009_FLD(long, m_x54, 0x34));
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
     if (mdf != 0) {
         OBJ* o = SKL_ObjGetByChannel_C((SKL*)mdf, Weapon_GetBoneIdForMuzzle());
         if (o != 0) {
             if (P0009_FLD(long, m_x58, 0x2e0) != 0) {
                 P0009_FLD(long, m_x58, 0x2e0) = 0;
-                vector tr = Weapon_GetTrailOffset();
-                object me;
-                me.m_handle = SCR_ObjMe_C();
-                object nul1;
-                object nul2;
-                mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject(
-                    *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                mgr->SfxManager_Fx_Launch(me, 0x2000e, nul1, -1, nul2, a, b, vector(0.0f, 0.0f, 0.0f), tr, 1, 1.0f, 1.0f, 0);
+                W_SFXMGR()->SfxManager_Fx_Launch(W_ObjMe(), 0x2000e, object(), -1, object(), a, b, vector(0.0f, 0.0f, 0.0f), Weapon_GetTrailOffset(), 1, 1.0f, 1.0f, 0);
             } else {
-                RS2_GunTrailManager_libs* gtm = (RS2_GunTrailManager_libs*)SCR_go_GetNativeObject(
-                    *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13eac));
-                gtm->AddTrail(a, c, 360.0f);
+                W_GTM()->GunTrailManager_AddTrail(a, c, 360.0f);
             }
         }
     }
 }
 
-// NONMATCHING: 83.4% register/stack allocation and some expression order
+#define AI_M54(type, off) (*(type*)((char*)m_x54 + (off)))
+#define AI_M58(type, off) (*(type*)((char*)m_x58 + (off)))
+#define AI_REC(type, off) (*(type*)((char*)m_x58 + AI_M54(long, 0xdc) * 0x58 + (off)))
+#define AI_PREV(type, off) (*(type*)((char*)m_x58 + (AI_M54(long, 0xdc) - 1) * 0x58 + (off)))
+inline vector AI_RayPos() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
+inline float AI_VNorm(const vector& v) { return MTH_VecNorm_C((MTH_tt_Vector3*)&v); }
+inline const vector& AI_RefV(const vector& v, float) { return v; }
+inline vector AI_RayNormal() { vector r; RAY_NormalGet_C((MTH_tt_Vector3*)&r); return r; }
+
 void RS2_Weapon_libs::Weapon_AddImpact(const vector pos, long kind, const object a, const object b, const object c, float fp) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     if (kind != 0) {
-        if (P0009_FLD(long, m_x54, 0xdc) >= 0x1e) {
+        if (AI_M54(long, 0xdc) >= 0x1e) {
             SCR2CPP_PopContext(ctx);
             return;
         }
-        RECF(long, 0x4b0) = -1;
-        RECF(long, 0x4b4) = 0;
-        RECF(float, 0x4b8) = 0.0f;
-        if (P0009_FLD(long, m_x58, 0x464) != 0) {
-            RECF(long, 0x4b0) = P0009_FLD(long, m_x58, 0x418);
-            RECF(long, 0x4b4) = P0009_FLD(long, m_x58, 0x41c);
-            RECF(float, 0x4b8) = P0009_FLD(float, m_x58, 0x420);
-            RECF(float, 0x478) = P0009_FLD(float, m_x58, 0x428) * RECF(float, 0x478) + RECF(float, 0x478);
+        AI_REC(long, 0x4b0) = -1;
+        AI_REC(long, 0x4b4) = 0;
+        AI_REC(float, 0x4b8) = 0.0f;
+        if (AI_M58(long, 0x464) != 0) {
+            AI_REC(long, 0x4b0) = AI_M58(long, 0x418);
+            AI_REC(long, 0x4b4) = AI_M58(long, 0x41c);
+            AI_REC(float, 0x4b8) = AI_M58(float, 0x420);
+            AI_REC(float, 0x478) = AI_M58(float, 0x428) * AI_REC(float, 0x478) + AI_REC(float, 0x478);
         }
-        RECF(long, 0x468) = 1;
-        RECF(long, 0x46c) = (long)a.m_handle;
-        RECF(long, 0x470) = (long)c.m_handle;
-        RECF(long, 0x474) = (long)b.m_handle;
-        float lvlf = (float)Weapon_GetAmmoUpgradeLevel();
-        RECF(float, 0x478) = P0009_FLD(float, m_x54, 0x48) * (1.0f + P0009_FLD(float, m_x58, 0x2a8) * lvlf);
-        RECF(long, 0x4ac) = P0009_FLD(long, m_x54, 0x38);
-        RECF(float, 0x47c) = 0.0f;
-        RAY_PosGet_C((MTH_tt_Vector3*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x480));
-        vector t_ac = *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x480) - pos;
-        *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x48c) = t_ac;
-        RECF(long, 0x4a4) = RAY_MatIdGet_C();
-        vector t_a0 = pos - *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x480);
-        RECF(float, 0x4a8) = MTH_VecNorm_C((MTH_tt_Vector3*)&t_a0) / P0009_FLD(float, m_x54, 0x44);
-        P0009_FLD(long, m_x58, 0x308) = 0;
-        P0009_FLD(long, m_x54, 0xdc) = P0009_FLD(long, m_x54, 0xdc) + 1;
-        long lvl = Weapon_GetUpgradeLevel(3);
-        if (lvl > -1) {
-            switch (P0009_FLD(long, m_x58, 0x2a0)) {
+        AI_REC(long, 0x468) = 1;
+        AI_REC(long, 0x46c) = (long)a.m_handle;
+        AI_REC(long, 0x470) = (long)c.m_handle;
+        AI_REC(long, 0x474) = (long)b.m_handle;
+        AI_REC(float, 0x478) = AI_M54(float, 0x48) * (1.0f + AI_M58(float, 0x2a8) * (float)Weapon_GetAmmoUpgradeLevel());
+        AI_REC(long, 0x4ac) = AI_M54(long, 0x38);
+        AI_REC(float, 0x47c) = 0.0f;
+        AI_REC(vector, 0x480) = AI_RayPos();
+        AI_REC(vector, 0x48c) = AI_REC(vector, 0x480) - pos;
+        AI_REC(long, 0x4a4) = RAY_MatIdGet_C();
+        AI_REC(float, 0x4a8) = AI_VNorm(pos - AI_REC(vector, 0x480)) / AI_M54(float, 0x44);
+        if (AI_M54(long, 0xc8) != 0) {
+            AI_REC(float, 0x478) *= AI_M54(float, 0x6c) * fp;
+        }
+        AI_M58(long, 0x308) = 0;
+        AI_M54(long, 0xdc) = AI_M54(long, 0xdc) + 1;
+        if (Weapon_GetUpgradeLevel(3) > -1) {
+            switch (AI_M58(long, 0x2a0)) {
             case 4:
-                if (TIME_Get_C() - P0009_FLD(float, m_x58, 0x2a4) > 0.3f) {
-                    RECF(long, 0x454) = 4;
-                    RECF(float, 0x450) = RECF(float, 0x450) + TIME_GetDT_C();
-                    P0009_FLD(float, m_x58, 0x2a4) = TIME_Get_C();
+                if (TIME_Get_C() - AI_M58(float, 0x2a4) > 0.3f) {
+                    AI_REC(long, 0x454) = 4;
+                    AI_REC(float, 0x450) += TIME_GetDT_C();
+                    AI_M58(float, 0x2a4) = TIME_Get_C();
                 }
                 break;
             case 5:
-                P0009_FLD(long, m_x58, 0x308) = 1;
+                AI_M58(long, 0x308) = 1;
                 break;
-            case 8: {
-                vector t70;
-                RAY_PosGet_C((MTH_tt_Vector3*)&t70);
-                float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&t70);
-                vector t88;
-                t88 = *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x434);
-                RAY_PosGet_C((MTH_tt_Vector3*)&t88);
-                vector t94 = t88;
-                vector t7c = *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x434);
-                Weapon_ShootDeepImpact(a, t94, t7c, dist);
-                break;
+            case 8:
+            {
+                float dist;
+                Weapon_ShootDeepImpact(a, AI_RayPos(), AI_RefV(AI_REC(vector, 0x434), dist = MTH_VecDistance_C((MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&AI_RayPos())), dist);
             }
+                break;
             }
         }
     } else {
-        if (P0009_FLD(long, m_x54, 0xdc) >= 0x1e) {
+        if (AI_M54(long, 0xdc) >= 0x1e) {
             SCR2CPP_PopContext(ctx);
             return;
         }
-        RECF(long, 0x474) = (long)b.m_handle;
-        RECF(long, 0x4b0) = -1;
-        RECF(long, 0x4b4) = 0;
-        RECF(float, 0x4b8) = 0.0f;
-        if (P0009_FLD(long, m_x58, 0x464) != 0) {
-            P0009_FLD(long, m_x58, 0x464) = 0;
-            RECF(long, 0x4b0) = P0009_FLD(long, m_x58, 0x418);
-            RECF(long, 0x4b4) = P0009_FLD(long, m_x58, 0x41c);
-            RECF(float, 0x4b8) = P0009_FLD(float, m_x58, 0x420);
-            RECF(float, 0x478) = P0009_FLD(float, m_x58, 0x428) * RECF(float, 0x478) + RECF(float, 0x478);
+        AI_REC(long, 0x474) = (long)b.m_handle;
+        AI_REC(long, 0x4b0) = -1;
+        AI_REC(long, 0x4b4) = 0;
+        AI_REC(float, 0x4b8) = 0.0f;
+        if (AI_M58(long, 0x464) != 0) {
+            AI_M58(long, 0x464) = 0;
+            AI_REC(long, 0x4b0) = AI_M58(long, 0x418);
+            AI_REC(long, 0x4b4) = AI_M58(long, 0x41c);
+            AI_REC(float, 0x4b8) = AI_M58(float, 0x420);
+            AI_REC(float, 0x478) = AI_M58(float, 0x428) * AI_REC(float, 0x478) + AI_REC(float, 0x478);
         }
-        vector n64;
-        RAY_NormalGet_C((MTH_tt_Vector3*)&n64);
-        *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x498) = n64;
-        RECF(long, 0x468) = 0;
-        vector p58;
-        RAY_PosGet_C((MTH_tt_Vector3*)&p58);
-        *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x480) = p58;
-        RECF(long, 0x4a4) = RAY_MatIdGet_C();
-        vector t4c = pos - *(vector*)((char*)m_x58 + P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x480);
-        RECF(float, 0x4a8) = MTH_VecNorm_C((MTH_tt_Vector3*)&t4c) / P0009_FLD(float, m_x54, 0x44);
-        P0009_FLD(long, m_x58, 0x308) = 0;
-        P0009_FLD(long, m_x54, 0xdc) = P0009_FLD(long, m_x54, 0xdc) + 1;
-        long lvl = Weapon_GetUpgradeLevel(3);
-        if (lvl > -1) {
-            switch (P0009_FLD(long, m_x58, 0x2a0)) {
+        AI_REC(vector, 0x498) = AI_RayNormal();
+        AI_REC(long, 0x468) = 0;
+        AI_REC(vector, 0x480) = AI_RayPos();
+        AI_REC(long, 0x4a4) = RAY_MatIdGet_C();
+        AI_REC(float, 0x4a8) = AI_VNorm(pos - AI_REC(vector, 0x480)) / AI_M54(float, 0x44);
+        AI_M58(long, 0x308) = 0;
+        AI_M54(long, 0xdc) = AI_M54(long, 0xdc) + 1;
+        if (Weapon_GetUpgradeLevel(3) > -1) {
+            switch (AI_M58(long, 0x2a0)) {
             case 5:
-                P0009_FLD(long, m_x58, 0x308) = 1;
+                AI_M58(long, 0x308) = 1;
                 break;
             case 7: {
-                if (P0009_FLD(long, m_x54, 0xdc) != 1) {
-                    if (P0009_FLD(long, m_x58, P0009_FLD(long, m_x54, 0xdc) * 0x58 + 0x464) != 0) {
-                        vector t40;
-                        t40 = pos - *(vector*)((char*)m_x58 + (P0009_FLD(long, m_x54, 0xdc) - 1) * 0x58 + 0x480);
-                        float f1 = MTH_VecNorm_C((MTH_tt_Vector3*)&t40);
-                        RECF(float, 0x450) = RECF(float, 0x3f8) + f1 / (0.01f * P0009_FLD(float, m_x54, 0x44));
+                if (AI_M54(long, 0xdc) != 1) {
+                    if (AI_REC(long, 0x464) != 0) {
+                        AI_REC(float, 0x450) = AI_REC(float, 0x3f8) + AI_VNorm(pos - AI_PREV(vector, 0x480)) / (0.01f * AI_M54(float, 0x44));
                     }
                 }
-                vector tc4 = *(vector*)((char*)m_x58 + (P0009_FLD(long, m_x54, 0xdc) - 1) * 0x58 + 0x480) - pos;
-                vector t10;
-                RAY_PosGet_C((MTH_tt_Vector3*)&t10);
-                float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&t10);
-                vector t1c = tc4;
-                vector t28;
-                RAY_PosGet_C((MTH_tt_Vector3*)&t28);
-                vector t34 = t28;
-                Weapon_ShootRecoilImpact(a, t34, t1c, dist);
+                vector dir = AI_PREV(vector, 0x480) - pos;
+                float dist;
+                Weapon_ShootRecoilImpact(a, AI_RayPos(), AI_RefV(dir, dist = MTH_VecDistance_C((MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&AI_RayPos())), dist);
                 break;
             }
             }

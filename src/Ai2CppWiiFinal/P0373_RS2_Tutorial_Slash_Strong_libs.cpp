@@ -222,7 +222,6 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Start() {
     }
 }
 
-// NONMATCHING: 97.4% register allocation (float-zero base and m_initVars reloads differ)
 void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     ViD_tt_Stock_ stk;
@@ -252,17 +251,14 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
     long st = VARS_DUMMY()->DummyTuto_GetState();
     if (IVL(0x58) == 0) {
         if (IVL(0x50) == 0) {
-            unsigned short* t2 = RS2_Tutorial_GetText(0x953023d6, 2);
-            unsigned short* t3 = RS2_Tutorial_GetText(0x953023d6, 3);
-            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(2, t3, t2);
+            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(0x953023d6, 3), RS2_Tutorial_GetText(0x953023d6, 2));
             VIDEO_MGR_FROM_DF0()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
             IVL(0x50) = 1;
             IVL(0x34c) = -1;
         } else if (IVL(0x50) == 1) {
             if (st == 1) {
                 if (IVL(0x34c) != 1) {
-                    unsigned short* t4 = RS2_Tutorial_GetText(0x953023d6, 4);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, t4, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, RS2_Tutorial_GetText(0x953023d6, 4), -1.0f);
                     IVL(0x34c) = 1;
                 }
             } else if (st == 3) {
@@ -273,18 +269,14 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
                 IVF(0x348) = 0.5f;
                 IVL(0x34c) = 1;
                 if (UNI_INPUT()->TTest_SlashLightPowerDown(stk)) {
-                    unsigned short* t5 = RS2_Tutorial_GetText(0x953023d6, 5);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, t5, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, RS2_Tutorial_GetText(0x953023d6, 5), -1.0f);
                 } else {
-                    unsigned short* t6 = RS2_Tutorial_GetText(0x953023d6, 6);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, t6, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, RS2_Tutorial_GetText(0x953023d6, 6), -1.0f);
                 }
             }
         } else if (IVL(0x50) == 2) {
             VIDEO_MGR_FROM_DF0()->Tutorial_Video_Manager_Stop();
-            unsigned short* t2 = RS2_Tutorial_GetText(0x953023d6, 2);
-            unsigned short* t7 = RS2_Tutorial_GetText(0x953023d6, 7);
-            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(4, t7, t2);
+            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x953023d6, 7), RS2_Tutorial_GetText(0x953023d6, 2));
             IVL(0x58) = 1;
             IVL(0x50) = 0;
             VARS_DUMMY()->DummyTuto_FadeInRequest();
@@ -292,17 +284,14 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
         }
     } else if (IVL(0x58) == 1) {
         if (IVL(0x50) == 0) {
-            unsigned short* t8 = RS2_Tutorial_GetText(0x953023d6, 8);
-            unsigned short* t9 = RS2_Tutorial_GetText(0x953023d6, 9);
-            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(2, t9, t8);
+            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(0x953023d6, 9), RS2_Tutorial_GetText(0x953023d6, 8));
             VIDEO_MGR_FROM_DF0()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
             IVL(0x50) = 1;
             IVL(0x34c) = -1;
         } else if (IVL(0x50) == 1) {
             if (st == 1) {
                 if (IVL(0x34c) != 1) {
-                    unsigned short* t4 = RS2_Tutorial_GetText(0x953023d6, 4);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, t4, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, RS2_Tutorial_GetText(0x953023d6, 4), -1.0f);
                     IVL(0x34c) = 1;
                 }
             } else if (st == 3) {
@@ -313,11 +302,9 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
                 IVF(0x348) = 0.5f;
                 IVL(0x34c) = 1;
                 if (UNI_INPUT()->TTest_SlashLightPowerDown(stk)) {
-                    unsigned short* t5 = RS2_Tutorial_GetText(0x953023d6, 5);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, t5, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, RS2_Tutorial_GetText(0x953023d6, 5), -1.0f);
                 } else {
-                    unsigned short* t6 = RS2_Tutorial_GetText(0x953023d6, 6);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, t6, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, RS2_Tutorial_GetText(0x953023d6, 6), -1.0f);
                 }
             } else if (st == 4) {
                 IVF(0x348) = 0.01f;
@@ -327,9 +314,7 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
             }
         } else if (IVL(0x50) == 2) {
             VIDEO_MGR_FROM_DF0()->Tutorial_Video_Manager_Stop();
-            unsigned short* t8 = RS2_Tutorial_GetText(0x953023d6, 8);
-            unsigned short* t10 = RS2_Tutorial_GetText(0x953023d6, 0xa);
-            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(4, t10, t8);
+            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x953023d6, 0xa), RS2_Tutorial_GetText(0x953023d6, 8));
             IVL(0x58) = 2;
             IVL(0x50) = 0;
             VARS_DUMMY()->DummyTuto_FadeInRequest();
@@ -337,13 +322,10 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
         }
     } else if (IVL(0x58) == 2) {
         if (IVL(0x50) == 0) {
-            unsigned short* t11 = RS2_Tutorial_GetText(0x953023d6, 0xb);
-            unsigned short* t12 = RS2_Tutorial_GetText(0x953023d6, 0xc);
-            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(2, t12, t11);
+            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(2, RS2_Tutorial_GetText(0x953023d6, 0xc), RS2_Tutorial_GetText(0x953023d6, 0xb));
             VIDEO_MGR_FROM_DF0()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
             IVL(0x50) = 1;
-            unsigned short* t4 = RS2_Tutorial_GetText(0x953023d6, 4);
-            UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, t4, -1.0f);
+            UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, RS2_Tutorial_GetText(0x953023d6, 4), -1.0f);
             IVL(0x34c) = -1;
         } else if (IVL(0x50) == 1) {
             if (RS2_Tutorial_Tests_IsDummyDestroy()) {
@@ -351,46 +333,43 @@ void RS2_Tutorial_Slash_Strong_libs::RS2_Tutorial_Play() {
                 UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, (unsigned short*)"", -1.0f);
                 return;
             }
-            if (st == 1) {
+            switch (st) {
+            case 1:
                 if (IVL(0x34c) != 1) {
-                    unsigned short* t4 = RS2_Tutorial_GetText(0x953023d6, 4);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, t4, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, RS2_Tutorial_GetText(0x953023d6, 4), -1.0f);
                     IVL(0x34c) = 1;
                 }
-            } else if (st == 3) {
+                break;
+            case 3:
                 IVF(0x348) = 0.01f;
                 UNI_HUD()->Hud_TutorialTooltips_Success(0);
                 IVL(0x34c) = 1;
-            } else if (st == 2) {
+                break;
+            case 2:
                 IVF(0x348) = 0.5f;
                 IVL(0x34c) = 1;
                 if (UNI_INPUT()->TTest_SlashLightPowerDown(stk)) {
-                    unsigned short* t5 = RS2_Tutorial_GetText(0x953023d6, 5);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, t5, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, RS2_Tutorial_GetText(0x953023d6, 5), -1.0f);
                 } else {
-                    unsigned short* t6 = RS2_Tutorial_GetText(0x953023d6, 6);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, t6, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0, RS2_Tutorial_GetText(0x953023d6, 6), -1.0f);
                 }
-            } else if (st == 4) {
+                break;
+            case 4:
                 if (IVL(0x34c) != 4) {
-                    unsigned short* t13 = RS2_Tutorial_GetText(0x953023d6, 0xd);
-                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, t13, -1.0f);
+                    UNI_HUD()->Hud_TutorialTooltips_AddToStack(0, 0x352, RS2_Tutorial_GetText(0x953023d6, 0xd), -1.0f);
                 }
                 IVL(0x34c) = 4;
+                break;
             }
         } else if (IVL(0x50) == 2) {
             VIDEO_MGR_FROM_DF0()->Tutorial_Video_Manager_Stop();
-            unsigned short* t11 = RS2_Tutorial_GetText(0x953023d6, 0xb);
-            unsigned short* t14 = RS2_Tutorial_GetText(0x953023d6, 0xe);
-            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(4, t14, t11);
+            UNI_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x953023d6, 0xe), RS2_Tutorial_GetText(0x953023d6, 0xb));
             IVL(0x58) = 3;
             UNI_HUD()->Hud_TutorialTooltips_Disable();
             VARS_DUMMY()->DummyTuto_WinSuccessReward(1, 0x1f4);
         }
     } else if (IVL(0x58) == 3) {
-        unsigned short* t6 = RS2_Tutorial_GetText(0x95302416, 6);
-        unsigned short* t0 = RS2_Tutorial_GetText(0x953023d6, 0);
-        UNI_HUD()->Hud_TutorialText_SplashScreen_Open(1, t0, t6);
+        UNI_HUD()->Hud_TutorialText_SplashScreen_Open(1, RS2_Tutorial_GetText(0x953023d6, 0), RS2_Tutorial_GetText(0x95302416, 6));
         RS2_Tutorial_CompleteTutorial();
     }
 }

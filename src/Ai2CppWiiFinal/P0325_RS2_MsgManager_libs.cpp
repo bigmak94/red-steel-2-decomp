@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/scr2cpp.h"
 
 // ---- Local declarations (interface classes copied from include/ai2cpp/interfaces.h) ----
@@ -109,27 +112,7 @@ struct MsgIV {
 #define IV ((MsgIV*)m_initVars)
 
 // Debug string blob (lbl_1_rodata_AD30 bytes 0x00..0xD8, copied verbatim from the original).
-static const char lbl_1_rodata_AD30[] = {
-    0x5b, 0x53, 0x65, 0x6e, 0x64, 0x69, 0x6e, 0x67, 0x5d, 0x20, 0x4d, 0x65,
-    0x73, 0x73, 0x61, 0x67, 0x65, 0x20, 0x00, 0x00, 0x20, 0x5b, 0x00, 0x00,
-    0x44, 0x69, 0x72, 0x65, 0x63, 0x74, 0x00, 0x00, 0x54, 0x68, 0x72, 0x6f,
-    0x75, 0x67, 0x68, 0x00, 0x50, 0x65, 0x72, 0x73, 0x69, 0x73, 0x74, 0x61,
-    0x6e, 0x74, 0x00, 0x00, 0x5d, 0x20, 0x73, 0x65, 0x6e, 0x74, 0x20, 0x62,
-    0x79, 0x20, 0x6f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x20, 0x00, 0x00, 0x00,
-    0x20, 0x54, 0x6f, 0x6f, 0x20, 0x6d, 0x75, 0x63, 0x68, 0x20, 0x4d, 0x65,
-    0x73, 0x73, 0x61, 0x67, 0x65, 0x73, 0x20, 0x69, 0x6e, 0x20, 0x42, 0x55,
-    0x46, 0x46, 0x45, 0x52, 0x20, 0x21, 0x20, 0x0a, 0x00, 0x00, 0x00, 0x00,
-    0x54, 0x6f, 0x6f, 0x20, 0x6d, 0x61, 0x6e, 0x79, 0x20, 0x54, 0x68, 0x72,
-    0x6f, 0x75, 0x67, 0x68, 0x20, 0x4d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65,
-    0x73, 0x2e, 0x20, 0x32, 0x30, 0x30, 0x00, 0x00, 0x54, 0x6f, 0x6f, 0x20,
-    0x6d, 0x61, 0x6e, 0x79, 0x20, 0x50, 0x65, 0x72, 0x73, 0x69, 0x73, 0x74,
-    0x61, 0x6e, 0x74, 0x20, 0x4d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x73,
-    0x2e, 0x20, 0x32, 0x30, 0x30, 0x00, 0x00, 0x00, 0x5b, 0x52, 0x65, 0x6d,
-    0x6f, 0x76, 0x65, 0x5d, 0x20, 0x4d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65,
-    0x20, 0x00, 0x00, 0x00, 0x20, 0x69, 0x73, 0x20, 0x62, 0x65, 0x69, 0x6e,
-    0x67, 0x20, 0x72, 0x65, 0x6d, 0x6f, 0x76, 0x65, 0x64, 0x20, 0x62, 0x79,
-    0x00,
-};
+
 
 
 long RS2_MsgManager_libs::MsnManager_FirstInit(ViD_tt_Stock_& stk) {
@@ -165,14 +148,15 @@ long RS2_MsgManager_libs::MsgManager_GetMessage(SCR_tt_StringID_ id) {
     return 0;
 }
 
-// NONMATCHING: 90.9% copy of the notify argument: original stack temps differ (size 676 vs 724)
 void RS2_MsgManager_libs::MsgManager_CheckMessages(object o, SCR_tt_StringID_* ids, long n) {
     long order[8];
     long res[8];
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ tmp;
-    long count = 0;
     long i;
+    long count = 0;
+    long mdf;
+    OBJ* ob;
     for (i = 0; i < n; i++) {
         tmp = ids[i];
         if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
@@ -195,28 +179,22 @@ void RS2_MsgManager_libs::MsgManager_CheckMessages(object o, SCR_tt_StringID_* i
                     count++;
                 }
             } else {
-                long mdf;
                 for (mdf = 0; mdf < 2; mdf++) {
                     OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, mdf);
                     if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
                         SCR_tt_StringID_ c2 = tmp;
-                        Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
-                        ml->MSGLIB_RegisterMe();
-                        ml->MSGLIB_FlagMessageNotFound(c2);
+                        ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)ob))->Cast_Message_LIB()->MSGLIB_FlagMessageNotFound(c2);
                     }
                 }
             }
         }
     }
     for (i = 0; i < count; i++) {
-        long mdf;
         for (mdf = 0; mdf < 2; mdf++) {
-            OBJ* ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, mdf);
+            ob = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, mdf);
             if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
                 SCR_tt_StringID_ c4 = ids[order[i]];
-                Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
-                ml->MSGLIB_RegisterMe();
-                ml->MSGLIB_ParseMessage(c4, 0);
+                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)ob))->Cast_Message_LIB()->MSGLIB_ParseMessage(c4, 0);
             }
         }
     }
@@ -224,26 +202,22 @@ void RS2_MsgManager_libs::MsgManager_CheckMessages(object o, SCR_tt_StringID_* i
 
 // __as__16SCR_tt_StringID_ lives in P0325_SCR_tt_StringID_.cpp
 
-// NONMATCHING: 90.8% extra 8-byte cp temp copy (ParseMessage by value); register permutation
 void RS2_MsgManager_libs::MsgManager_UpdateMsg() {
     SCR2CPP_Context ctx(m_scr);
     long n = LST_ObjectNbGet_C(0xe);
     if (n == 0) return;
-    long k = 0;
-    long off8 = 0;
-    long off4 = 0;
-    for (; k < IV->qCount; k++, off8 += 8, off4 += 4) {
-        long j = 0;
-        for (; j < n; j++) {
-            OBJ* obj = LST_ObjectGet_C(0xe, j);
+    OBJ* obj;
+    long k;
+    long j;
+    for (k = 0; k < IV->qCount; k++) {
+        for (j = 0; j < n; j++) {
+            obj = LST_ObjectGet_C(0xe, j);
             long mdf = 0;
             for (; mdf < 2; mdf++) {
                 OBJ* ob = OBJ_MDFGet_C(obj, 0, mdf);
                 if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
-                    SCR_tt_StringID_ cp = *(SCR_tt_StringID_*)((char*)m_initVars + 4 + off8);
-                    Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
-                    ml->MSGLIB_RegisterMe();
-                    ml->MSGLIB_ParseMessage(cp, *(long*)((char*)m_initVars + 0x7C + off4));
+                    SCR_tt_StringID_ cp = *(SCR_tt_StringID_*)((long)m_initVars + k * 8 + 4);
+                    ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)ob))->Cast_Message_LIB()->MSGLIB_ParseMessage(cp, *(long*)((long)m_initVars + k * 4 + 0x7C));
                 }
             }
         }
@@ -251,28 +225,30 @@ void RS2_MsgManager_libs::MsgManager_UpdateMsg() {
     IV->qCount = 0;
 }
 
-// NONMATCHING: 96.7% notify-loop argument copies are placed after GetNativeObject; frame is 0x10 larger
+// NONMATCHING: 99.8% only the prio==2 loop counter register differs (r22 vs r20)
 long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, long prio) {
-    char* sb = (char*)lbl_1_rodata_AD30;
     SCR2CPP_Context ctx(m_scr);
     long nb = LST_ObjectNbGet_C(0xe);
+    long mdf;
+    OBJ* ob;
+    OBJ* obj;
     if (prio != 3) {
         DBG_TraceColorSet_C(0xCCBBBB);
-        DBG_TraceString_C(m_scr, 6, sb + 0x00);
+        DBG_TraceString_C(m_scr, 6, "[Sending] Message ");
         DBG_TraceStringID_C(m_scr, 6, id);
-        DBG_TraceString_C(m_scr, 6, sb + 0x14);
+        DBG_TraceString_C(m_scr, 6, " [");
         switch (prio) {
         case 0:
-            DBG_TraceString_C(m_scr, 6, sb + 0x18);
+            DBG_TraceString_C(m_scr, 6, "Direct");
             break;
         case 1:
-            DBG_TraceString_C(m_scr, 6, sb + 0x20);
+            DBG_TraceString_C(m_scr, 6, "Through");
             break;
         case 2:
-            DBG_TraceString_C(m_scr, 6, sb + 0x28);
+            DBG_TraceString_C(m_scr, 6, "Persistant");
             break;
         }
-        DBG_TraceString_C(m_scr, 6, sb + 0x34);
+        DBG_TraceString_C(m_scr, 6, "] sent by object ");
         DBG_TraceObj_C(m_scr, 6, (OBJ*)from.m_handle);
         DBG_TraceEOL_C(m_scr, 6);
         DBG_TraceColorSet_C(0);
@@ -283,7 +259,7 @@ long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, lo
             IV->serial++;
             IV->qCount++;
         } else {
-            DBG_TraceString_C(m_scr, 4, sb + 0x48);
+            DBG_TraceString_C(m_scr, 4, " Too much Messages in BUFFER ! \n");
         }
         if (prio == 0) {
             *(long*)((char*)m_initVars + 0x78 + IV->qCount * 4) = 1;
@@ -300,7 +276,7 @@ long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, lo
                 IV->aPrio[IV->aCount] = (IV->serial << 8) | prio;
                 IV->aCount++;
             } else {
-                DBG_Assert_C(0, sb + 0x6c);
+                DBG_Assert_C(0, "Too many Through Messages. 200");
             }
         }
         if (prio == 2) {
@@ -315,14 +291,14 @@ long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, lo
                 IV->bPrio[IV->bCount] = (IV->serial << 8) | prio;
                 IV->bCount++;
             } else {
-                DBG_Assert_C(0, sb + 0x8c);
+                DBG_Assert_C(0, "Too many Persistant Messages. 200");
             }
         }
     } else {
         DBG_TraceColorSet_C(0xAAAAAA);
-        DBG_TraceString_C(m_scr, 6, sb + 0xb0);
+        DBG_TraceString_C(m_scr, 6, "[Remove] Message ");
         DBG_TraceStringID_C(m_scr, 6, id);
-        DBG_TraceString_C(m_scr, 6, sb + 0xc4);
+        DBG_TraceString_C(m_scr, 6, " is being removed by");
         DBG_TraceObj_C(m_scr, 6, (OBJ*)from.m_handle);
         DBG_TraceEOL_C(m_scr, 6);
         DBG_TraceColorSet_C(0);
@@ -337,15 +313,12 @@ long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, lo
                 IV->aCount--;
                 long k;
                 for (k = 0; k < nb; k++) {
-                    OBJ* obj = LST_ObjectGet_C(0xe, k);
-                    long mdf;
+                    obj = LST_ObjectGet_C(0xe, k);
                     for (mdf = 0; mdf < 2; mdf++) {
-                        OBJ* ob = OBJ_MDFGet_C(obj, 0, mdf);
+                        ob = OBJ_MDFGet_C(obj, 0, mdf);
                         if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
                             SCR_tt_StringID_ cp = id;
-                            Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
-                            ml->MSGLIB_RegisterMe();
-                            ml->MSGLIB_FlagMessageNotFound(cp);
+                            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)ob))->Cast_Message_LIB()->MSGLIB_FlagMessageNotFound(cp);
                         }
                     }
                 }
@@ -361,15 +334,12 @@ long RS2_MsgManager_libs::MsgManager_AddMsg(object from, SCR_tt_StringID_ id, lo
                 IV->bCount--;
                 long k;
                 for (k = 0; k < nb; k++) {
-                    OBJ* obj = LST_ObjectGet_C(0xe, k);
-                    long mdf;
+                    obj = LST_ObjectGet_C(0xe, k);
                     for (mdf = 0; mdf < 2; mdf++) {
-                        OBJ* ob = OBJ_MDFGet_C(obj, 0, mdf);
+                        ob = OBJ_MDFGet_C(obj, 0, mdf);
                         if (ob && SCR_HasLib_C((SCR*)ob, lbl_1_bss_BA4)) {
                             SCR_tt_StringID_ cp = id;
-                            Message_LIB* ml = (Message_LIB*)SCR_go_GetNativeObject((SCR*)ob);
-                            ml->MSGLIB_RegisterMe();
-                            ml->MSGLIB_FlagMessageNotFound(cp);
+                            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)ob))->Cast_Message_LIB()->MSGLIB_FlagMessageNotFound(cp);
                         }
                     }
                 }
