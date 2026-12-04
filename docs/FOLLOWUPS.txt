@@ -139,10 +139,10 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   mdf != 0 block, CircleUpdate_Position / GetNearSlot float guards inverted (body runs when x <= 0.8f / d2 <= maxD2);
   P0337 Sfx_SheriffStarHaloGet reads 0x9AE8 (was 0x9B10), Sfx_SwitchHaloGet resolves base entry 0x9B38 each
   iteration. Kept as in the original: P0336 Reset second record loop count read at 0xCEC (looks like a typo for 0x22CC).
-- PENDING (lead): switch tools/fmatch_flags.json Ai2CppWiiFinal from `pool_data off` to `pool_data on`,
-  `readonly_strings on`, `merge_float_consts on` (sweep build/tmp/lead/pool/sweep_mfc.txt: +25 / -2). Opt-outs:
-  P0148 `#pragma pool_data off` at the top (verified 38/38); P0329 Universe_ReloadNeeded loses (89.6%) but the file
-  gains two: decide after batch 12.
+- DECIDED (lead): no global pool_data/readonly_strings/merge_float_consts switch. A paired sweep (each file
+  compiled with old and new flags back to back, build/tmp/lead/pool/pair_mfc.txt) gives 0 gains / 3 losses (P0148,
+  P0329, P0353). The earlier +25 was an artefact: flagsweep.py parsed '100.0%' (99.95-99.99) as matched. Files that
+  need pooling take the three pragmas at the top, per file.
 - Logic changes following the binary (round 5 batch 15, review): P0361 SetCurrentRotationWithBlend guards x >= 0.0f
   (both inverted), SetCurrentDirection / WithBlend matrix at m_initVars + 0xa30 (was 0xa2c); P0358 LoadGroup only
   returns after WarnInstigator when last-loaded == a, SetupMasks stock 0x8C and checkpoint array 6 longs (buffers

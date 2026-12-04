@@ -830,3 +830,6 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `__as__15S_DamageContext` present in a unit where the copy is also inlined: field-by-field copy through a pointer
   plus a small helper doing `a = b;` to keep the operator emitted.
 - `x -= TIME_GetDT_C()` (not `x = x - ...`) reloads m_initVars after the call like the target.
+- (lead, after round 5) A GLOBAL pool_data/readonly_strings/merge_float_consts switch gains nothing (paired sweep: 0
+  gains, 3 losses); use the three pragmas per file where a pooled base is needed. Beware: a fmatch line printed as
+  "[100.0%]" is NOT a match (99.95-99.99% rounds up); only "[OK]" counts.
