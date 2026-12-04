@@ -284,6 +284,7 @@ static unsigned short lbl_1_rodata_8178[16] = { 0x0056, 0x0069, 0x0074, 0x0065, 
 static unsigned short lbl_1_rodata_8198[4] = { 0x005f, 0x005f, 0x005f, 0x0000 };
 static unsigned short lbl_1_rodata_81A0[12] = { 0x0041, 0x006e, 0x0067, 0x006c, 0x0065, 0x0073, 0x005f, 0x003a, 0x005f, 0x0000, 0x0000, 0x0000 };
 
+inline const vector& SO_Ref(const vector& v) { return v; }
 inline vector SO_Rot(vector& a, float ang, const vector& c) { vector r; MTH_VecRotate_C(&a, ang, (vector*)&c, &r); return r; }
 inline vector SO_Cross(vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C(&a, (vector*)&b, &r); return r; }
 inline vector SO_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
@@ -292,7 +293,7 @@ inline float SO_Angle(const vector& a, const vector& b, const vector& c) { retur
 inline void SO_PosCopy(OBJ* a, OBJ* b) { vector p; OBJ_PosGet_C(a, &p); OBJ_PosSet_C(b, &p); }
 inline void SO_RotLocal(OBJ* b, vector& v, float ang) { vector r; MTH_VecGlobalToLocal_C(b, &v, &r); OBJ_RotateAroundLocalAxis_C(b, &r, ang); }
 
-// NONMATCHING: 99% FP register allocation differs (f31/f30 roles); structure verified against target
+// NONMATCHING: 99.1% FP/GPR register coloring differs (signal f29 vs pan f31, s27/b2 regs); stack slots now match
 void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(CFV_P(SCR*, 0x620)))->PC_GetFixedCamera() != 0) {
@@ -363,8 +364,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
         CFV_F(0xabc) = CamFPS_Config_GetPanAccelDuration();
         CFV_F(0xac4) = f30;
     }
-    f21 = MTH_FloatSign_C(f30);
-    if (MTH_FloatSign_C(CFV_F(0xac4)) != f21) {
+    if (MTH_FloatSign_C(CFV_F(0xac4)) != MTH_FloatSign_C(f30)) {
         CFV_F(0xabc) = CamFPS_Config_GetPanAccelDuration();
         CFV_F(0xac4) = f30;
     }
@@ -402,7 +402,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
         } else {
             nt = -(t1 / (f25 - f27));
         }
-        f30 = f30 * MTH_FloatCurve_C(CFV_P(MTH_tt_Curve*, 0x5b4), nt);
+        f30 *= MTH_FloatCurve_C(CFV_P(MTH_tt_Curve*, 0x5b4), nt);
         CFV_F(0xae0) = CFV_F(0xae0) + f30;
         if (!(CFV_F(0xae0) >= CFV_F(0xae4) && CFV_F(0xae0) <= CFV_F(0xae8))) {
             if (CFV_F(0xae0) < CFV_F(0xae4)) {
@@ -563,15 +563,13 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     }
     f21 = f22 * f24;
     if (CFV_L(0xab4) != 0) {
-        vector v88(0.2f, 0.8f, 0.0f);
-        long s27 = STR_Display_W_C(lbl_1_rodata_8178, &v88, 0.0f);
+        long s27 = STR_Display_W_C(lbl_1_rodata_8178, (MTH_tt_Vector3*)&SO_Ref(vector(0.2f, 0.8f, 0.0f)), 0.0f);
         STR_InsFloat_C(s27, 0x11, f21, 4);
         STR_InsText_W_C(s27, 0x19, lbl_1_rodata_8198);
         STR_InsFloat_C(s27, 0x1d, f23, 4);
         STR_InsText_W_C(s27, 0x24, lbl_1_rodata_8198);
         STR_InsFloat_C(s27, 0x28, f24, 4);
-        vector v7c(0.25f, 0.9f, 0.0f);
-        s27 = STR_Display_W_C(lbl_1_rodata_81A0, &v7c, 0.0f);
+        s27 = STR_Display_W_C(lbl_1_rodata_81A0, (MTH_tt_Vector3*)&SO_Ref(vector(0.25f, 0.9f, 0.0f)), 0.0f);
         STR_InsFloat_C(s27, 0xa, RadToDeg(m_scr, *(object*)&m_obj, f26), 4);
         STR_InsText_W_C(s27, 0x12, lbl_1_rodata_8198);
         STR_InsFloat_C(s27, 0x16, RadToDeg(m_scr, *(object*)&m_obj, f31), 4);

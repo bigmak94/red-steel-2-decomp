@@ -303,7 +303,6 @@ long RS2_SwitchWMP_libs::SwitchWMP_IsPlayerLookingAtMe() {
     return 0;
 }
 
-// NONMATCHING: 99.9% final branch to the shared epilogue targets a different address
 void RS2_SwitchWMP_libs::SwitchWMP_PlayerIn() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_L(0x3ec) == 0) { return; }
@@ -324,12 +323,12 @@ void RS2_SwitchWMP_libs::SwitchWMP_PlayerIn() {
                     SWV_L(0x3e8) = 1;
                 }
                 ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_NotifyNearIngredient(ObjMe());
-                goto END;
-            }
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_UnregisterNearIngredient(ObjMe());
-            if (SWV_L(0x3e8) != 0) {
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->RS2_Hud_IngredientTooltips_Off();
-                SWV_L(0x3e8) = 0;
+            } else {
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_UnregisterNearIngredient(ObjMe());
+                if (SWV_L(0x3e8) != 0) {
+                    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->RS2_Hud_IngredientTooltips_Off();
+                    SWV_L(0x3e8) = 0;
+                }
             }
             return;
         }
@@ -339,8 +338,6 @@ void RS2_SwitchWMP_libs::SwitchWMP_PlayerIn() {
             SWV_L(0x3e8) = 0;
         }
     }
-END:
-    ;
 }
 
 void RS2_SwitchWMP_libs::SwitchWMP_PlaySound(long snd) {
@@ -354,11 +351,11 @@ void RS2_SwitchWMP_libs::SwitchWMP_PlaySound(long snd) {
     }
 }
 
-// NONMATCHING: 99.7% float-to-int conversion operand order and branch sense
 long RS2_SwitchWMP_libs::SwitchWMP_ShouldPlaySound_NewPos(float x) {
     SCR2CPP_Context ctx(m_scr);
     long vi = (long)SWV_F(0x3d8);
-    if ((long)x != vi) { return 1; }
+    long xi = (long)x;
+    if (vi != xi) { return 1; }
     return 0;
 }
 
@@ -516,7 +513,6 @@ void RS2_SwitchWMP_libs::SwitchWMP_ValidateLight(long l) {
     SWI_F(0xe40) = 0.0f;
 }
 
-// NONMATCHING: 98.5% float constant / blend register allocation
 void RS2_SwitchWMP_libs::SwitchWMP_BlinkTargetLight() {
     SCR2CPP_Context ctx(m_scr);
     long idx = SWV_L(0x3d4);
@@ -532,78 +528,69 @@ void RS2_SwitchWMP_libs::SwitchWMP_BlinkTargetLight() {
     } else {
         *(long*)((char*)m_vars + cur * 4 + 0x430) = (long)MTH_FloatBlend_C(120.0f, 64.0f, bl);
     }
-    long lo = 7 - cur;
-    MATANIM_SetInt_C(SWV_L(0x3d0), lo, 1, SWV_L(0x3c4));
-    MATANIM_SetInt_C(SWV_L(0x3d0), lo, 0x10000001, 1);
-    MATANIM_SetInt_C(SWV_L(0x3d0), lo, 2, *(long*)((char*)m_vars + cur * 4 + 0x430));
+    MATANIM_SetInt_C(SWV_L(0x3d0), 7 - cur, 1, SWV_L(0x3c4));
+    MATANIM_SetInt_C(SWV_L(0x3d0), 7 - cur, 0x10000001, 1);
+    MATANIM_SetInt_C(SWV_L(0x3d0), 7 - cur, 2, *(long*)((char*)m_vars + cur * 4 + 0x430));
 }
 
-// NONMATCHING: 40.2% per-light branch structure not reproduced
 void RS2_SwitchWMP_libs::SwitchWMP_UpdateLight(float x) {
     SCR2CPP_Context ctx(m_scr);
-    for (long off = 0, i = 0; i < 7; i++, off += 4) {
-        long lo = 7 - i;
+    for (long i = 0; i < 7; i++) {
         if (i == SWI_L(0xe3c)) {
-            *(long*)((char*)m_vars + 0x430 + off) = (long)MTH_FloatBlend_C(255.0f, 0.0f, SWI_F(0xe40) / 1.5f);
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 2, *(long*)((char*)m_vars + 0x430 + off));
-            float dt = TIME_GetDT_C();
-            SWI_F(0xe40) = SWI_F(0xe40) + dt;
-            if (SWI_F(0xe40) < 1.5f) { SWI_L(0xe3c) = -1; }
-            continue;
-        }
-        long cur = *(long*)((char*)m_vars + SWV_L(0x3d4) * 4 + 0x400);
-        if (i == cur) {
+            *(long*)((char*)m_vars + i * 4 + 0x430) = (long)MTH_FloatBlend_C(255.0f, 0.0f, SWI_F(0xe40) / 1.5f);
+            MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 2, *(long*)((char*)m_vars + i * 4 + 0x430));
+            SWI_F(0xe40) += TIME_GetDT_C();
+            if (SWI_F(0xe40) >= 1.5f) {
+                SWI_L(0xe3c) = -1;
+            }
+        } else if (i != *(long*)((char*)m_vars + SWV_L(0x3d4) * 4 + 0x400)) {
+            if (*(long*)((char*)m_vars + i * 4 + 0x430) > 0 && !SwitchWMP_IsValidLight(x, *(long*)((char*)m_vars + i * 4 + 0x414))) {
+                *(long*)((char*)m_vars + i * 4 + 0x430) -= 2;
+                if (*(long*)((char*)m_vars + i * 4 + 0x430) < 0) {
+                    *(long*)((char*)m_vars + i * 4 + 0x430) = 0;
+                }
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 1, SWV_L(0x3cc));
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 0x10000001, 1);
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 2, *(long*)((char*)m_vars + i * 4 + 0x430));
+            } else if (*(long*)((char*)m_vars + i * 4 + 0x430) < 0x78 && SwitchWMP_IsValidLight(x, *(long*)((char*)m_vars + i * 4 + 0x414))) {
+                *(long*)((char*)m_vars + i * 4 + 0x430) = 0x78;
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 1, SWV_L(0x3cc));
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 0x10000001, 1);
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 2, *(long*)((char*)m_vars + i * 4 + 0x430));
+            }
+        } else {
             if (!SwitchWMP_IsValid(x) && SWI_L(0xe38) != 0) {
                 SWV_F(0x3dc) = 0.0f;
-                long v = *(long*)((char*)m_vars + 0x430 + off) - 1;
-                if (v < 0x78) { v = 0x78; }
-                *(long*)((char*)m_vars + 0x430 + off) = v;
-                MATANIM_SetInt_C(SWV_L(0x3d0), lo, 1, SWV_L(0x3c4));
-                MATANIM_SetInt_C(SWV_L(0x3d0), lo, 0x10000001, 1);
-                MATANIM_SetInt_C(SWV_L(0x3d0), lo, 2, *(long*)((char*)m_vars + 0x430 + off));
-                continue;
+                *(long*)((char*)m_vars + i * 4 + 0x430) -= 1;
+                if (*(long*)((char*)m_vars + i * 4 + 0x430) < 0x78) {
+                    *(long*)((char*)m_vars + i * 4 + 0x430) = 0x78;
+                }
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 1, SWV_L(0x3c4));
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 0x10000001, 1);
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 2, *(long*)((char*)m_vars + i * 4 + 0x430));
+            } else if (SwitchWMP_IsValid(x)) {
+                SWI_L(0xe38) = 1;
+                SWV_F(0x3dc) += TIME_GetDT_C();
+                if (*(long*)((char*)m_vars + i * 4 + 0x430) < 0x78) {
+                    *(long*)((char*)m_vars + i * 4 + 0x430) = 0x78;
+                } else if (*(long*)((char*)m_vars + i * 4 + 0x430) > 0xff) {
+                    *(long*)((char*)m_vars + i * 4 + 0x430) = 0xff;
+                }
+                if (TIME_Get_C() > SWV_F(0x8)) {
+                    SWV_L(0x3f8) = (SWV_L(0x3f8) == 0);
+                    SWV_F(0x8) = 0.5f * (1.0f - SWV_F(0x3dc) / SWV_F(0x4)) + TIME_Get_C();
+                    SWV_F(0x3a4) = 0.5f * (1.0f - SWV_F(0x3dc) / SWV_F(0x4));
+                    SwitchWMP_PlaySound(1);
+                }
+                if (SWV_L(0x3f8) != 0) {
+                    *(long*)((char*)m_vars + i * 4 + 0x430) = 64;
+                } else {
+                    *(long*)((char*)m_vars + i * 4 + 0x430) = 0x78;
+                }
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 1, SWV_L(0x3c8));
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 0x10000001, 1);
+                MATANIM_SetInt_C(SWV_L(0x3d0), 7 - i, 2, *(long*)((char*)m_vars + i * 4 + 0x430));
             }
-            if (!SwitchWMP_IsValid(x)) { continue; }
-            SWI_L(0xe38) = 1;
-            float dt = TIME_GetDT_C();
-            SWV_F(0x3dc) = SWV_F(0x3dc) + dt;
-            long v = *(long*)((char*)m_vars + 0x430 + off);
-            if (v < 0x78) { v = 0x78; }
-            else if (v > 0xff) { v = 0xff; }
-            *(long*)((char*)m_vars + 0x430 + off) = v;
-            float t = TIME_Get_C();
-            if (t > SWV_F(0x8)) {
-                SWV_L(0x3f8) = (SWV_L(0x3f8) == 0);
-                float t2 = TIME_Get_C();
-                float q = 1.0f - SWV_F(0x3dc) / SWV_F(0x4);
-                SWV_F(0x8) = 0.5f * q + t2;
-                SWV_F(0x3a4) = 0.5f * q;
-                SwitchWMP_PlaySound(1);
-            }
-            if (SWV_L(0x3f8) != 0) {
-                *(long*)((char*)m_vars + 0x430 + off) = 64;
-            } else {
-                *(long*)((char*)m_vars + 0x430 + off) = 0x78;
-            }
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 1, SWV_L(0x3c8));
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 0x10000001, 1);
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 2, *(long*)((char*)m_vars + 0x430 + off));
-            continue;
-        }
-        if (*(long*)((char*)m_vars + 0x430 + off) > 0 && !SwitchWMP_IsValidLight(x, SWV_L(0x414 + off))) {
-            long v = *(long*)((char*)m_vars + 0x430 + off) - 2;
-            if (v < 0) { v = 0; }
-            *(long*)((char*)m_vars + 0x430 + off) = v;
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 1, SWV_L(0x3cc));
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 0x10000001, 1);
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 2, *(long*)((char*)m_vars + 0x430 + off));
-            continue;
-        }
-        if (*(long*)((char*)m_vars + 0x430 + off) < 0x78 && SwitchWMP_IsValidLight(x, SWV_L(0x414 + off))) {
-            *(long*)((char*)m_vars + 0x430 + off) = 0x78;
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 1, SWV_L(0x3cc));
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 0x10000001, 1);
-            MATANIM_SetInt_C(SWV_L(0x3d0), lo, 2, *(long*)((char*)m_vars + 0x430 + off));
         }
     }
     if (!SwitchWMP_IsValid(x)) {
@@ -634,7 +621,7 @@ long RS2_SwitchWMP_libs::SwitchWMP_LookAtFinished() {
     OBJ_PosGet_C(MDF_OwnerGet_C((MDF*)UNIV_RAW(0x13e6c)), &p11c);
     vector v134;
     v134 = p11c;
-    v134.z = v134.z + 1.100000023841858f;
+    v134.z = v134.z + 1.6f;
     vector p104;
     OBJ_PosGet_C((OBJ*)SWV_P(0x3a0), &p104);
     vector v128;
@@ -728,6 +715,10 @@ long RS2_SwitchWMP_libs::SwitchWMP_LookAtFinished() {
     return 0;
 }
 
+#define SW_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define SW_VF16(p) SW_VF4(p##a) SW_VF4(p##b) SW_VF4(p##c) SW_VF4(p##d)
+class SW_NativeAC : public virtual SCR2CPP_Root { public: SW_VF16(a) SW_VF16(b) SW_VF4(c) SW_VF4(d) virtual void fx(); virtual void SlotAC(float); };
+
 // NONMATCHING: 98.2% loop register allocation (this in r31 vs r28)
 void RS2_SwitchWMP_libs::SwitchWMP_TriggerOnEnding() {
     SCR2CPP_Context ctx(m_scr);
@@ -746,16 +737,13 @@ void RS2_SwitchWMP_libs::SwitchWMP_TriggerOnEnding() {
     }
 }
 
-// NONMATCHING: 81.5% branch layout around the light state machine
+// NONMATCHING: 81.7% branch layout around the light state machine
 void RS2_SwitchWMP_libs::SwitchWMP_Update() {
     SCR2CPP_Context ctx(m_scr);
     float w = SwitchWMP_GetWMPFrame();
     SwitchWMP_UpdateLight(w);
     SwitchWMP_BlendLightning(SWV_F(0x3d8), w);
-    void* mg = UNIV_NATIVE(0x13e6c);
-    typedef void (*VF)(void*, float);
-    VF fn = *(VF*)((char*)*(void**)((char*)mg + 4) + 0xac);
-    fn(mg, w / 30.0f);
+    ((SW_NativeAC*)UNIV_NATIVE(0x13e6c))->SlotAC(w / 30.0f);
     SwitchWMP_SetRotationToSwitch(w);
     if (SwitchWMP_IsValid(w)) {
         if (SWV_L(0x3f4) == 0) {
@@ -793,40 +781,32 @@ void RS2_SwitchWMP_libs::SwitchWMP_Update() {
     SWV_F(0x3d8) = w;
 }
 
-// NONMATCHING: 98.9% float load order (x + 0.5 operands) in the hand-pos reinit
 long RS2_SwitchWMP_libs::SwitchWMP_ReinitHandPos() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_F(0x3d8) > 0.0f) {
         SWV_F(0x3dc) += 0.5f;
         SWV_F(0x3d8) = SWV_F(0x3d8) - SWV_F(0x3dc);
         if (SWV_F(0x3dc) >= 1.0f) { SWV_F(0x3dc) = 0.0f; }
-        void* mg = SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
-        typedef void (*VF)(void*, float);
-        VF fn = *(VF*)((char*)*(void**)((char*)mg + 4) + 0xac);
-        fn(mg, SWV_F(0x3d8) / 30.0f);
+        ((SW_NativeAC*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->SlotAC(SWV_F(0x3d8) / 30.0f);
         SwitchWMP_SetRotationToSwitch(SWV_F(0x3d8));
         return 0;
     }
     return 1;
 }
 
-// NONMATCHING: 91.2% int-to-float temp layout
 long RS2_SwitchWMP_libs::SwitchWMP_BlendHandPos() {
     SCR2CPP_Context ctx(m_scr);
     long v = (long)SwitchWMP_GetWMPFrame();
     SwitchWMP_BlinkTargetLight();
     float fv = (float)v;
     if (fv > SWV_F(0x3d8)) {
-        void* mg = SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
-        typedef void (*VF)(void*, float);
-        VF fn = *(VF*)((char*)*(void**)((char*)mg + 4) + 0xac);
-        fn(mg, SWV_F(0x3d8) / 30.0f);
+        ((SW_NativeAC*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->SlotAC(SWV_F(0x3d8) / 30.0f);
         SwitchWMP_SetRotationToSwitch(SWV_F(0x3d8));
         SwitchWMP_UpdateLight(SWV_F(0x3d8));
         if (SwitchWMP_ShouldPlaySound_NewPos(SWV_F(0x3d8) / 30.0f) != 0) {
             SwitchWMP_PlaySound(0);
         }
-        SWV_F(0x3d8) = SWV_F(0x3d8) + 1.0f;
+        SWV_F(0x3d8) += 1.0f;
         return 0;
     }
     if (-1.0f == SWV_F(0x3e0)) {

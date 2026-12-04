@@ -375,61 +375,49 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_Ingredient_Interface_
     return 0;
 }
 
-// NONMATCHING: 99.5% register order of the quest-slot loop counter (r30/r31 swapped)
 long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_CanPlayerGetAnOtherQuest() {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    for (long i = 0; i < 40; i++, off += 4) {
+    for (long i = 0; i < 40; i++) {
         RS2_QuestManager_libs* qm = (RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E94));
-        if (qm->QuestManager_GetQuestState(*(long*)((char*)m_vars + off + 0xA8)) == 3) {
+        if (qm->QuestManager_GetQuestState(*(long*)((char*)m_vars + (i * 4 + 0xA8))) == 3) {
             return 1;
         }
     }
     return 0;
 }
 
-// NONMATCHING: 99.2% register choice for the slot index / base address add
+// NONMATCHING: 99.5% li order before the counted loop (li r5,-1 first in the original)
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_InitQuestSlots() {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 40; i++) {
-        *(long*)((char*)m_vars + i * 4 + 0xA8) = -1;
+        *(long*)((char*)m_vars + (i * 4 + 0xA8)) = -1;
     }
     OBJ* me = SCR_ObjMe_C();
     MDF* m = OBJ_MDFGet_C(me, 0, 0);
     ((RS2_QuestManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E94)))->QuestManager_MissionBoardInit(m);
 }
 
-// NONMATCHING: 93.8% n computed before the slot>40 test in the original; loop pre-check differs
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestOnSlot(long q, long slot) {
     SCR2CPP_Context ctx(m_scr);
     long page = 0;
-    if (slot > 40) {
-        unsigned long n = (unsigned long)(slot - 1);
-        n /= 40;
-        for (unsigned long i = n; i != 0; i--) {
-            page++;
-            slot -= 40;
-            if (page >= 1) {
-                return;
-            }
+    while (slot > 40) {
+        page++;
+        slot -= 40;
+        if (page >= 1) {
+            return;
         }
     }
-    char* b = (char*)m_vars + page * 0xA0;
-    *(long*)(b + slot * 4 + 0xA8) = q;
+    *(long*)((char*)m_vars + 0xA8 + page * 0xA0 + slot * 4) = q;
 }
 
-// NONMATCHING: 97.0% frame is 0x50 in the original (extra saved reg / local), loop base kept in a different reg
 long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_IsPlayerInside() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* arr[5];
     arr[0] = 0; arr[1] = 0; arr[2] = 0; arr[3] = 0; arr[4] = 0;
     long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)*(void**)((char*)m_vars + 0x3B4), arr, 5, 4);
     if (n > 0) {
-        long i = 0;
-        long off = 0;
-        OBJ** p = arr;
-        while (i < n) {
-            MDF* m = OBJ_MDFGet_C(*(OBJ**)((char*)p + off), 0, 0);
+        for (long i = 0; i < n; i++) {
+            MDF* m = OBJ_MDFGet_C(arr[i], 0, 0);
             if (m != 0) {
                 if (SafePlaceMissionBoard_IsPlayerLookingAtMe()) {
                     if (SCR_IsModel_C((SCR*)m, lbl_1_bss_9E0)) {
@@ -437,8 +425,6 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_IsPlayerInside() {
                     }
                 }
             }
-            i++;
-            off += 4;
         }
     }
     return 0;

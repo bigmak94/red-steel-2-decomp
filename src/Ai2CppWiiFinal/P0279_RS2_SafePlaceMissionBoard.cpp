@@ -270,7 +270,7 @@ public:
     long PC_IsSynchroFinished();
 };
 
-static const unsigned short lbl_8654[2] = {0, 0};
+static const unsigned short lbl_1_rodata_8654[2] = {0, 0};
 object lbl_1_bss_9EC;  // constructed by this unit's static initializer (fn_1_1A8770)
 #define lbl_1_bss_9EC (*(void**)&lbl_1_bss_9EC)
 static void* lbl_1_bss_9E8;
@@ -279,7 +279,7 @@ static void* lbl_1_bss_9E8;
 #define VF(o) (*(float*)((char*)m_vars + (o)))
 #define VP(o) (*(void**)((char*)m_vars + (o)))
 
-// NONMATCHING: 99.0% register numbering of the loop counters (r28/r29/r30) in the state loops and the vector pointer
+// NONMATCHING: 99.8% OBJ*/pv block local in r28 vs r29 (loops now match)
 long RS2_SafePlaceMissionBoard::_SafePlaceMissionBoard_Init() {
     long r28;
     long st = SCR_i_GetMetaLabel();
@@ -351,15 +351,12 @@ L_7AB8:
     SafePlaceMissionBoard_InitDarkBackGround();
     SafePlaceMissionBoard_InitQuestSlots();
     {
-        long off = 0;
-        long i = 0;
-        for (; i < 0x28; i++, off += 4) {
-            if (*(long*)((char*)m_vars + off + 0xa8) != -1) {
+        for (r28 = 0; r28 < 0x28; r28++) {
+            if (*(long*)((char*)m_vars + r28 * 4 + 0xa8) != -1) {
                 long me = SCR_ObjMe_C();
-                object res = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)VP(0x378)), ObjFromHandle(me));
-                *(long*)((char*)m_vars + off + 0x3b8) = (long)res.m_handle;
+                *(long*)((char*)m_vars + r28 * 4 + 0x3b8) = (long)Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)VP(0x378)), ObjFromHandle(me)).m_handle;
             } else {
-                *(long*)((char*)m_vars + off + 0x3b8) = 0;
+                *(long*)((char*)m_vars + r28 * 4 + 0x3b8) = 0;
             }
         }
     }
@@ -368,8 +365,10 @@ L_7AB8:
     return 2;
 }
 
-// NONMATCHING: 99.6% stack frame 0x100 vs 0xf0 (the S1 block vector slots sit 0x10 higher)
+// NONMATCHING: 99.7% pv (m_vars+0x32c) in r29 vs r30; m_vars/const register order in the 5*dt update
 long RS2_SafePlaceMissionBoard::_SafePlaceMissionBoard_Loop() {
+    vector c_c4;
+    vector b8;
     SafePlaceMissionBoard_Fade();
     {
         long st = VL(0x5a4);
@@ -412,7 +411,7 @@ S0:
         }
         if (VL(0x5c0) == 0) {
             object o24 = ObjFromHandle(SCR_ObjMe_C());
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x10000 + 0x3e84)))->RS2_Hud_IngredientTooltips_On(o24, 0.0f, (unsigned short*)lbl_8654, 2);
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x10000 + 0x3e84)))->RS2_Hud_IngredientTooltips_On(o24, 0.0f, (unsigned short*)lbl_1_rodata_8654, 2);
             VL(0x5c0) = 1;
         }
         if (IO_JoystickButtonPressed_C(0, 1) == 0 && IO_JoystickButtonPressed_C(0, 0x40) == 0) goto END;
@@ -436,7 +435,6 @@ S1:
     SafePlaceMissionBoard_SetDefaultSnapColumn();
     {
         vector a_ac;
-        vector c_c4;
         OBJ_LocalPosGet_C((OBJ*)*(void**)((char*)m_vars + (VL(0x370) << 2) + 0x14c), ObjMe(), &a_ac);
         c_c4 = a_ac;
         VF(0x32c) = c_c4.x;
@@ -489,7 +487,7 @@ S2:
         long i = 0;
         long off = 0;
         for (; i < 9; i++, off += 4) {
-            vector c_c4, b8, a88, b7c, a70, a64;
+            vector a88, b7c, a70, a64;
             OBJ_LocalPosGet_C((OBJ*)*(void**)((char*)m_vars + off + 0x14c), ObjMe(), &a88);
             c_c4 = a88;
             OBJ_LocalPosGet_C((OBJ*)*(void**)((char*)m_vars + off + 0x150), ObjMe(), &b7c);

@@ -423,7 +423,6 @@ void RS2_PickUp_libs::RandomRotation() {
 }
 #pragma dont_inline off
 
-// NONMATCHING: 99.4% register allocation of the m_initVars reloads
 void RS2_PickUp_libs::PickUp_Blink() {
     SCR2CPP_Context ctx(m_scr);
     if (-1.0f != RS2_FLD(float, m_vars, 0x8)) {
@@ -437,9 +436,9 @@ void RS2_PickUp_libs::PickUp_Blink() {
                     RS2_FLD(float, m_initVars, 0x100) += TIME_GetDT_C();
                 }
                 if (RS2_FLD(float, m_initVars, 0xd4) >= RS2_FLD(float, m_vars, 0x8) - 3.0f) {
-                    RS2_FLD(float, m_initVars, 0xfc) = 50.0f;
-                } else {
                     RS2_FLD(float, m_initVars, 0xfc) = 10.0f;
+                } else {
+                    RS2_FLD(float, m_initVars, 0xfc) = 50.0f;
                 }
                 if (RS2_FLD(float, m_initVars, 0x100) >= RS2_FLD(float, m_initVars, 0xfc) * TIME_GetDT_C()) {
                     RS2_FLD(long, m_initVars, 0xf8) = RS2_FLD(long, m_initVars, 0xf8) == 0;
@@ -450,7 +449,6 @@ void RS2_PickUp_libs::PickUp_Blink() {
     }
 }
 
-// NONMATCHING: 96.8% register swap of m_initVars/1 and duplicated PopContext exit
 static char lbl_1_rodata_8514[] = "PickUp : shouldn't be there";
 void RS2_PickUp_libs::PickUp_CheckDist() {
     SCR2CPP_Context ctx(m_scr);
@@ -469,14 +467,7 @@ void RS2_PickUp_libs::PickUp_CheckDist() {
             OBJ_PosGet_C(m_obj, &p20);
             OBJ_PosGet_C(actor, &p2c);
             float d = MTH_VecSqrDistance_C(&p2c, &p20);
-            long r = 1;
-            if (RS2_FLD(long, m_initVars, 0xa8) == 0) {
-                float f0 = RS2_FLD(float, m_vars, 0x4) * RS2_FLD(float, m_vars, 0x4);
-                if (!(d < f0)) {
-                    r = 0;
-                }
-            }
-            RS2_FLD(long, m_initVars, 0xc4) = r;
+            RS2_FLD(long, m_initVars, 0xc4) = (RS2_FLD(long, m_initVars, 0xa8) != 0 || (d < RS2_FLD(float, m_vars, 0x4) * RS2_FLD(float, m_vars, 0x4)) != 0);
         } else {
             DBG_TraceString_C(m_scr, 0, lbl_1_rodata_8514);
             MTH_tt_Vector3 p14;
@@ -490,6 +481,8 @@ void RS2_PickUp_libs::PickUp_CheckDist() {
                 return;
             }
         }
+    } else {
+        return;
     }
 }
 
@@ -526,7 +519,10 @@ void RS2_PickUp_libs::PickUp_UpdateBling() {
     }
 }
 
-// NONMATCHING: 97.3% register reload of m_initVars/m_obj in the tail
+inline vector PU_Blend(vector& a, vector& b, float f) { vector r; MTH_VecBlend_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, f, (MTH_tt_Vector3*)&r); return r; }
+inline vector PU_Bank(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void PU_SightSet(OBJ* o, vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
+inline void PU_RotZ(float f, OBJ* o) { OBJ_RotateGlobalZ_C(o, f); }
 void RS2_PickUp_libs::PickUp_Turn() {
     SCR2CPP_Context ctx(m_scr);
     vector sight;
@@ -536,24 +532,17 @@ void RS2_PickUp_libs::PickUp_Turn() {
         up = vector(0.0f, 0.0f, -1.0f);
     }
     if (MTH_FloatAbs_C(sight.z) >= 0.8f) {
-        RS2_FLD(float, m_initVars, 0x168) = 30.0f * TIME_GetDT_C() + RS2_FLD(float, m_initVars, 0x168);
+        RS2_FLD(float, m_initVars, 0x168) += 30.0f * TIME_GetDT_C();
     } else {
         RS2_FLD(float, m_initVars, 0x168) = RS2_FLD(float, m_initVars, 0x168) - RS2_FLD(float, m_initVars, 0x164) * TIME_GetDT_C();
     }
     RS2_FLD(float, m_initVars, 0x14c) = (0.004f * RS2_FLD(float, m_initVars, 0x164)) * TIME_GetDT_C() + RS2_FLD(float, m_initVars, 0x14c);
-    vector blended;
-    MTH_VecBlend_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&up, RS2_FLD(float, m_initVars, 0x14c), (MTH_tt_Vector3*)&blended);
-    sight = blended;
-    vector banking;
-    OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&banking);
-    OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&banking);
-    OBJ* me = m_obj;
-    OBJ_RotateGlobalZ_C(me, (float)RS2_FLD(long, m_initVars, 0x16c) * RS2_FLD(float, m_initVars, 0x168) * TIME_GetDT_C());
+    sight = PU_Blend(sight, up, RS2_FLD(float, m_initVars, 0x14c));
+    PU_SightSet(m_obj, sight, PU_Bank(m_obj));
+    PU_RotZ((float)RS2_FLD(long, m_initVars, 0x16c) * RS2_FLD(float, m_initVars, 0x168) * TIME_GetDT_C(), m_obj);
     if (MTH_FloatAbs_C(sight.z) >= 0.99f) {
         sight.z = 1.0f;
-        vector banking2;
-        OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&banking2);
-        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&banking2);
+        PU_SightSet(m_obj, sight, PU_Bank(m_obj));
         RS2_FLD(long, m_initVars, 0x150) = 0;
     }
 }
@@ -613,7 +602,7 @@ void RS2_PickUp_libs::PickUp_MoveToPlayer() {
     }
 }
 
-// NONMATCHING: 97.7% extra m_initVars reloads between the scale stores
+inline void PU_Scale3(float* v, float k) { v[0] *= k; v[1] *= k; v[2] *= k; }
 void RS2_PickUp_libs::PickUp_DropManager() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Vector3 p;
@@ -631,9 +620,7 @@ void RS2_PickUp_libs::PickUp_DropManager() {
         }
         RS2_FLD(float, m_initVars, 0x118) *= 0.95f;
         RS2_FLD(float, m_initVars, 0x11c) *= 0.95f;
-        RS2_FLD(float, m_initVars, 0x124) *= 0.5f;
-        RS2_FLD(float, m_initVars, 0x128) *= 0.5f;
-        RS2_FLD(float, m_initVars, 0x12c) *= 0.5f;
+        PU_Scale3(&RS2_FLD(float, m_initVars, 0x124), 0.5f);
         if (PickUp_isCoin() == 1) {
             ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9C4, 0, 0)))->PickUpManager_PlayMoneyRecoilSound(ObjFromHandle(SCR_ObjMe_C()));
         }

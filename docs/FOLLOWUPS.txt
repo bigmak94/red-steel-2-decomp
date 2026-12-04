@@ -122,3 +122,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   hit array is `object hits[20]`.
 - Logic changes following the binary (round 5 batch 9, review): P0241 Wiimote_UpdateWMPPointerValues vAvgUpdate
   0.05f (was 0.1f); P0259 FakeNpcShadow_UpdateMatFromBone k==0 branch sets f28 = 0.6f, literal vectors, vb0.z = 0.
+- Logic changes following the binary (round 5 batch 10, review): P0275 PickUp_Blink rates swapped back (10.0 past
+  the 3 s mark, else 50.0); P0270 SwitchWMP_UpdateLight resets 0xe3c to -1 when e40 >= 1.5f (was < 1.5f),
+  LookAtFinished height offset 1.6f (was 1.1f).

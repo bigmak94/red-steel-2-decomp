@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma readonly_strings on
 #include "ai2cpp/interfaces.h"
 
 void* SCR_go_GetNativeObject(SCR* scr);
@@ -109,7 +111,6 @@ public:
 #define PCP(off) ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + (off))))
 #define PCC(off) ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + (off))))
 
-static char lbl_1_rodata_81E0[] = "POWER CHARGING => SPEC MOVE\000 UP\000 RIGHT\000\000 LEFT\000\000\000 DOWN\000\000\000 UNDEFINED ? : \000";
 
 // Action_Init__30RS2_Action_Power_Charging_libsFv
 void RS2_Action_Power_Charging_libs::Action_Init() {
@@ -205,14 +206,12 @@ M0:
     return 0;
 }
 
-// NONMATCHING: 99.3% string-base argument order (addi r5,r31,0 form for offset 0; ours emits mr and evaluates the string arg first)
 // Action_NotifyNewAction__30RS2_Action_Power_Charging_libsFl
 void RS2_Action_Power_Charging_libs::Action_NotifyNewAction(long action) {
-    char* sb = lbl_1_rodata_81E0;
     SCR2CPP_Context ctx(m_scr);
     if (action == 6) {
         if (PCF(0x18) >= PCF(0x4)) {
-            Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0x0);
+            Debug_TraceString(m_scr, *(object*)&m_obj, "POWER CHARGING => SPEC MOVE");
             long d = PCC(0xe8)->PC_GetNunchukDirection();
             if (d == 4) goto C4;
             if (d == 0x80) goto C80;
@@ -225,28 +224,28 @@ C4:
             if (PCP(0xe4)->PawnPlr_IsSpecialPowerActivated(1) != 0) {
                 PCV(0x10) = 0x14;
             }
-            Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0x1c);
+            Debug_TraceString(m_scr, *(object*)&m_obj, " UP");
             goto SWEND;
 C80:
             if (PCP(0xe4)->PawnPlr_IsSpecialPowerActivated(0) != 0) {
                 PCV(0x10) = 0x1b;
             }
-            Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0x20);
+            Debug_TraceString(m_scr, *(object*)&m_obj, " RIGHT");
             goto SWEND;
 C1:
             if (PCP(0xe4)->PawnPlr_IsSpecialPowerActivated(0) != 0) {
                 PCV(0x10) = 0x1b;
             }
-            Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0x28);
+            Debug_TraceString(m_scr, *(object*)&m_obj, " LEFT");
             goto SWEND;
 C8:
             if (PCP(0xe4)->PawnPlr_IsSpecialPowerActivated(2) != 0) {
                 PCV(0x10) = 0x27;
             }
-            Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0x30);
+            Debug_TraceString(m_scr, *(object*)&m_obj, " DOWN");
             goto SWEND;
 DEF:
-            Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0x38);
+            Debug_TraceString(m_scr, *(object*)&m_obj, " UNDEFINED ? : ");
             Debug_TraceInt(m_scr, *(object*)&m_obj, PCC(0xe8)->PC_GetNunchukDirection());
 SWEND:
             Debug_TraceEOL(m_scr, *(object*)&m_obj);

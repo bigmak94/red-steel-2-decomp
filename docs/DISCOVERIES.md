@@ -722,3 +722,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   the named copies.
 - Open: `this` / string-base register swap (P0244 ReadUserInputfterError): base declared after the context guard
   gives the registers but moves its lis/addi after the push call.
+
+## Round 5 batch 10 (+21 OK; P0264, P0265 fully matched)
+- Uninitialised local declared after the context guard (`long anim;` next to `long i;`) reproduces the original's
+  reuse of parameter a's register; an invented `anim = a;` swaps registers.
+- Strength-reduced loops: `m_vars + (i*4 + disp)`; two-level displacement first: `m_vars + 0xA8 + page*0xA0 + slot*4`.
+- One of two loads of an expression cached in a named local (`long o4 = idx * 4;`) fixed a register swap.
+- `while (slot > 40) { page++; slot -= 40; if (page >= 1) return; }` gives the divwu/mtctr counted-loop prologue.
+- Three in-place scales without reloads: inline `Scale3(float* v, float k)` helper.
+- Writing `7 - cur` inline in each call instead of a named local keeps `cur` in its own register.
+- Raw vcall at vptr+4 slot 0xac: dummy `: public virtual SCR2CPP_Root` class with 41 filler virtuals.
+- `inline void RotZ(float f, OBJ* o)`: object argument last is evaluated before the float expression's call.

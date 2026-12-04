@@ -258,11 +258,10 @@ public:
 
 // ---- address order ----
 // ---- address order ----
-// NONMATCHING: 99.7% return-object epilogue differs by one instruction
 object RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_FindQuestObjectByID(long id) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 40; i++) {
-        if (*(long*)((char*)m_vars + i * 4 + 0xa8) == id) {
+        if (*(long*)((char*)m_vars + (i * 4 + 0xa8)) == id) {
             object r;
             return r;
         }
@@ -298,17 +297,14 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_InitDarkBackGround() 
     }
 }
 
-// NONMATCHING: 99.1% this/loop-counter register allocation only
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestVisuals() {
     SCR2CPP_Context ctx(m_scr);
-    long i = 0;
-    long off = 0;
-    for (; i < 40; i++, off += 4) {
-        long ghost = SP_NATIVE_QM()->QuestManager_QuestIsGhost(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + off + 0xa8));
-        long id = *(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + off + 0xa8);
+    for (long i = 0; i < 40; i++) {
+        long ghost = SP_NATIVE_QM()->QuestManager_QuestIsGhost(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + i * 4 + 0xa8));
+        long id = *(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + i * 4 + 0xa8);
         if (id != -1) {
             long sp = SP_NATIVE_QM()->QuestManager_GetQuestRelatedSafeplace(id);
-            long state = SP_NATIVE_QM()->QuestManager_GetQuestState(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + off + 0xa8));
+            long state = SP_NATIVE_QM()->QuestManager_GetQuestState(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + i * 4 + 0xa8));
             if (ghost != 0) {
                 SafePlaceMissionBoard_ChangeQuestTypeMat(i, 4);
             } else {
@@ -361,17 +357,17 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestVisuals() {
                 Debug_TraceEOL(m_scr, ObjFromHandle((long)m_obj));
                 break;
             }
-            OBJ* a = *(OBJ**)((char*)m_vars + off + 0x3b8);
+            OBJ* a = *(OBJ**)((char*)m_vars + i * 4 + 0x3b8);
             if (a != 0) {
-                OBJ* b = *(OBJ**)((char*)m_vars + off + 0x14c);
+                OBJ* b = *(OBJ**)((char*)m_vars + i * 4 + 0x14c);
                 if (b != 0) {
                     OBJ_RejoinAndOrient_C(a, b);
                 }
             }
             if (!(sp == 4 && state < 5)) {
-                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + off + 0x3b8), 1);
+                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 4 + 0x3b8), 1);
             } else {
-                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + off + 0x3b8), 0);
+                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + i * 4 + 0x3b8), 0);
             }
         }
     }
@@ -422,15 +418,15 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_ChangeQuestLinksOutMa
     }
 }
 
-// NONMATCHING: 99.3% loop register allocation
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_ChangeQuestPosterMat(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
+    long i;
+    long anim;
     OBJ* o = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + a * 4 + 0x3b8), 3, 0);
-    long anim = a;
     if (o != 0) {
         anim = MATANIM_CreateInstanceAnim_C((VIS*)o, 0);
     }
-    for (long i = 0; i < 5; i++) {
+    for (i = 0; i < 5; i++) {
         if (i == b) {
             MATANIM_SetInt_C(anim, i, 0x10000001, 1);
         } else {
@@ -439,15 +435,15 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_ChangeQuestPosterMat(
     }
 }
 
-// NONMATCHING: 99.3% loop register allocation
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_ChangeQuestTypeMat(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
+    long i;
+    long anim;
     OBJ* o = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + a * 4 + 0x3b8), 3, 0);
-    long anim = a;
     if (o != 0) {
         anim = MATANIM_CreateInstanceAnim_C((VIS*)o, 1);
     }
-    for (long i = 0; i < 5; i++) {
+    for (i = 0; i < 5; i++) {
         if (i == b) {
             MATANIM_SetInt_C(anim, i, 0x10000001, 1);
         } else {
@@ -568,19 +564,19 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetMissionID_AT_Slot(
     return r;
 }
 
-// NONMATCHING: 99.3% loop-free register allocation (slot index)
 long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_isMissionActive(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long idx = b - 1;
     if (idx < 0) {
         return -1;
     }
-    long mission = *(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + 0xa8 + idx * 4);
+    long o4 = idx * 4;
+    long mission = *(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + 0xa8 + o4);
     if (mission == -1) {
         return -1;
     }
     SP_NATIVE_QM()->QuestManager_GetQuestRelatedSafeplace(mission);
-    long st = SP_NATIVE_QM()->QuestManager_GetQuestState(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + 0xa8 + idx * 4));
+    long st = SP_NATIVE_QM()->QuestManager_GetQuestState(*(long*)((char*)m_vars + *(long*)((char*)m_vars + 0x148) * 0xa0 + 0xa8 + o4));
     if (st < 5) {
         return -1;
     }
