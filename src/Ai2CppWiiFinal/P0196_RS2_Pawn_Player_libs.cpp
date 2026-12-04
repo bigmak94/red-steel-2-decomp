@@ -1532,32 +1532,28 @@ void RS2_Pawn_Player_libs::PawnPlr_TrainRumble(float f) {
     }
 }
 
-// NONMATCHING: 96% local ordering and the int-to-float rand expression
+// NONMATCHING: 98.3% blend result v8 is a named local here (top slot) but the lowest slot in the target
+inline vector TMC_Hor(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector TMC_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_Pawn_Player_libs::PawnPlr_TrainMoveCompute(vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x1f10) != -1 && IVP(0x1ef8) != 0) {
         long nv = !MTH_VecNullToler_C(&v, 0.2f);
-        if (IVL(0x1f14) != nv) {
-            IVL(0x1f14) = nv;
+        char* iv = (char*)m_initVars;
+        if (*(long*)(iv + 0x1f14) != nv) {
+            *(long*)(iv + 0x1f14) = nv;
             IVF(0x1f0c) = 0.4f;
             IVF(0x1f08) = MTH_FloatRand_C(2.5f, 3.5f);
             if (IVL(0x1f10) == 0) {
-                vector s98;
-                OBJ_SightGet_C((OBJ*)IVP(0x1ef8), &s98);
-                *(vector*)((char*)m_initVars + 0x1efc) = s98;
+                *(vector*)((char*)m_initVars + 0x1efc) = TMC_Sight((OBJ*)IVP(0x1ef8));
             } else {
-                vector s8c(0.0f, 0.0f, 0.0f);
-                *(vector*)((char*)m_initVars + 0x1efc) = s8c;
+                *(vector*)((char*)m_initVars + 0x1efc) = vector(0.0f, 0.0f, 0.0f);
             }
             float r1 = MTH_FloatRand_C(0.85f, 1.15f);
-            vector h74;
-            OBJ_HorizonGet_C((OBJ*)IVP(0x1ef8), &h74);
-            float sg = (float)(MTH_IntRand_C(0, 2) * 2 - 1);
-            vector s80 = (r1 * sg) * h74;
-            *(vector*)((char*)m_initVars + 0x1efc) += s80;
+            *(vector*)((char*)m_initVars + 0x1efc) += (r1 * (float)(MTH_IntRand_C(0, 2) * 2 - 1)) * TMC_Hor((OBJ*)IVP(0x1ef8));
             PawnPlr_TrainRumble(0.8f);
             *(vector*)((char*)m_initVars + 0x1efc) *= IVF(0x1f08);
-        } else if (IVF(0x1f0c) == 0.0f) {
+        } else if (*(float*)(iv + 0x1f0c) == 0.0f) {
             IVF(0x1f0c) = MTH_FloatRand_C(0.4f, 0.8f);
             if (IVF(0x1f08) > 1.2f) {
                 IVF(0x1f08) = MTH_FloatRand_C(0.6f, 1.2f);
@@ -1565,41 +1561,26 @@ void RS2_Pawn_Player_libs::PawnPlr_TrainMoveCompute(vector v) {
                 IVF(0x1f08) = MTH_FloatRand_C(2.5f, 3.5f);
             }
             if (IVL(0x1f10) == 0) {
-                vector s68;
-                OBJ_SightGet_C((OBJ*)IVP(0x1ef8), &s68);
-                *(vector*)((char*)m_initVars + 0x1efc) = s68;
+                *(vector*)((char*)m_initVars + 0x1efc) = TMC_Sight((OBJ*)IVP(0x1ef8));
             } else {
-                vector s5c(0.0f, 0.0f, 0.0f);
-                *(vector*)((char*)m_initVars + 0x1efc) = s5c;
+                *(vector*)((char*)m_initVars + 0x1efc) = vector(0.0f, 0.0f, 0.0f);
             }
             if (IVL(0x1f14) != 0) {
                 if (MTH_FloatRand_C(0.0f, 1.0f) < 0.6f) {
                     PawnPlr_TrainRumble(0.8f);
-                    vector h44;
-                    OBJ_HorizonGet_C((OBJ*)IVP(0x1ef8), &h44);
-                    float sg = (float)(MTH_IntRand_C(0, 2) * 2 - 1);
-                    float rr = MTH_FloatRand_C(0.85f, 1.15f) * sg;
-                    vector v50 = rr * h44;
-                    *(vector*)((char*)m_initVars + 0x1efc) += v50;
+                    *(vector*)((char*)m_initVars + 0x1efc) += (MTH_FloatRand_C(0.85f, 1.15f) * (float)(MTH_IntRand_C(0, 2) * 2 - 1)) * TMC_Hor((OBJ*)IVP(0x1ef8));
                 } else {
                     PawnPlr_TrainRumble(0.25f);
                     if (IVL(0x1f10) == 0) {
-                        vector h2c;
-                        OBJ_HorizonGet_C((OBJ*)IVP(0x1ef8), &h2c);
-                        vector v38 = MTH_FloatRand_C(-1.0f, 1.0f) * h2c;
-                        *(vector*)((char*)m_initVars + 0x1efc) += v38;
+                        *(vector*)((char*)m_initVars + 0x1efc) += MTH_FloatRand_C(-1.0f, 1.0f) * TMC_Hor((OBJ*)IVP(0x1ef8));
                     } else {
-                        vector h14;
-                        OBJ_HorizonGet_C((OBJ*)IVP(0x1ef8), &h14);
-                        vector v20 = MTH_FloatRand_C(-0.5f, 0.5f) * h14;
-                        *(vector*)((char*)m_initVars + 0x1efc) += v20;
+                        *(vector*)((char*)m_initVars + 0x1efc) += MTH_FloatRand_C(-0.5f, 0.5f) * TMC_Hor((OBJ*)IVP(0x1ef8));
                     }
                 }
                 *(vector*)((char*)m_initVars + 0x1efc) *= IVF(0x1f08);
             }
         } else {
-            float dt = TIME_GetDT_C();
-            IVF(0x1f0c) = IVF(0x1f0c) - MTH_FloatMin_C(dt, IVF(0x1f0c));
+            IVF(0x1f0c) -= MTH_FloatMin_C(TIME_GetDT_C(), *(float*)(iv + 0x1f0c));
         }
         float dt2 = TIME_GetDT_C();
         vector v8;
@@ -1608,10 +1589,12 @@ void RS2_Pawn_Player_libs::PawnPlr_TrainMoveCompute(vector v) {
     }
 }
 
-// NONMATCHING: 95.9% local layout (vector temps) and a few extra branch/copy blocks differ
+inline const vector& MV_Ref(const vector& v) { return v; }
+inline vector MV_Grav(DYN* d) { vector r; DYN_GravityGet_C(d, &r); return r; }
 void RS2_Pawn_Player_libs::PawnPlr_Move() {
     SCR2CPP_Context ctx(m_scr);
     vector mv;
+    vector g;
     long r31 = 0;
     if (IVF(0xa2c) > 0.0f) {
         float rdt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
@@ -1631,7 +1614,8 @@ void RS2_Pawn_Player_libs::PawnPlr_Move() {
         mv = vector(0.0f, 0.0f, 0.0f);
     }
     if (IVL(0x668) != 0) {
-        mv += PawnPlr_DodgeMove();
+        vector dm = PawnPlr_DodgeMove();
+        mv += dm;
     } else if (IVL(0x750) != 0 && IVL(0x740) == 0) {
         mv = PawnPlr_UpdateSynchro();
     } else if (IVL(0x740) != 0) {
@@ -1670,41 +1654,31 @@ void RS2_Pawn_Player_libs::PawnPlr_Move() {
                 }
                 IVL(0x704) = 0;
                 IVL(0x64c) = 0;
-            } else if (DYN_HasGroundReport_C((DYN*)IVP(0x490))) {
+            }
+            if (DYN_HasGroundReport_C((DYN*)IVP(0x490))) {
                 IVL(0x6f8) = 0;
-                vector p60;
-                OBJ_PosGet_C(m_obj, &p60);
-                IVF(0x498) = p60.z;
+                IVF(0x498) = ED_PosOf(m_obj).z;
                 IVF(0x494) = 0.0f;
             } else if (r31 == 0 && IVF(0xa2c) <= 0.0f) {
-                vector g54(0.0f, 0.0f, -9.8f);
-                DYN_GravitySet_C((DYN*)IVP(0x490), &g54);
+                DYN_GravitySet_C((DYN*)IVP(0x490), (vector*)&MV_Ref(vector(0.0f, 0.0f, -9.8f)));
                 float dt = TIME_GetDT_C();
                 IVF(0x494) = IVF(0x494) + dt;
-                vector g48;
-                DYN_GravityGet_C((DYN*)IVP(0x490), &g48);
-                vector g0 = g48;
-                g0.z = g0.z * IVF(0x494);
-                mv.z = mv.z + g0.z;
+                g = MV_Grav((DYN*)IVP(0x490));
+                g.z = g.z * IVF(0x494);
+                mv.z = mv.z + g.z;
             }
         }
-        vector p3c;
-        OBJ_PosGet_C(m_obj, &p3c);
-        *(vector*)((char*)m_initVars + 0x9dc) = p3c;
+        *(vector*)((char*)m_initVars + 0x9dc) = ED_PosOf(m_obj);
         DYN_SpeedSet_C((DYN*)IVP(0x490), &mv);
-        vector p24;
-        OBJ_PosGet_C(m_obj, &p24);
-        float dt2 = TIME_GetDT_C();
-        vector v18 = mv * dt2;
-        vector v30 = p24 + v18;
-        *(vector*)((char*)m_initVars + 0x9e8) = v30;
+        *(vector*)((char*)m_initVars + 0x9e8) = ED_PosOf(m_obj) + mv * TIME_GetDT_C();
         mv.z = 0.0f;
         float nrm = MTH_VecNorm_C(&mv);
         if (!MTH_VecNullToler_C(&mv, 0.1f) && IVL(0x8dc) != 0) {
             PawnPlr_PlayFootSteps(nrm);
             if (IVL(0x9d0) != 0) {
-                if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetCamera() != 0) {
-                    ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->CamFPS_ResetBOB();
+                void* cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetCamera();
+                if (cam != 0) {
+                    ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)cam))->CamFPS_ResetBOB();
                     IVL(0x9d0) = 0;
                 }
             }
@@ -1714,9 +1688,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Move() {
     } else {
         vector vcc;
         OBJ_PosGet_C(m_obj, &vcc);
-        float dt3 = TIME_GetDT_C();
-        vector vc = mv * dt3;
-        vcc += vc;
+        vcc += mv * TIME_GetDT_C();
         OBJ_PosSet_C(m_obj, &vcc);
     }
 }

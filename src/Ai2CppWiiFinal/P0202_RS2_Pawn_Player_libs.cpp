@@ -1338,21 +1338,24 @@ void RS2_Pawn_Player_libs::PawnPlr_ConsumePickUpSpec(long a) {
 void RS2_Pawn_Player_libs::PawnPlr_AddXP(long) {
     SCR2CPP_Context ctx(m_scr);
 }
-// NONMATCHING: 97.3% vector temporary stack layout and one extra instruction
+inline vector GSS_Div(const vector& v, float f) { return vector(v.x / f, v.y / f, v.z / f); }
+// NONMATCHING: 98.7% arr base pointer gets r18 instead of r31 (saved-register numbering shifted by one)
 // PawnPlr_GetSlashSnappedObject__20RS2_Pawn_Player_libsF6vector6vectorlR6objectRP3MDF
 void RS2_Pawn_Player_libs::PawnPlr_GetSlashSnappedObject(const vector a, const vector b, long n, object& outObj, MDF*& outMdf) {
     SCR2CPP_Context ctx(m_scr);
     SCR* src = OBJ_MDFGet_C(m_obj, 0x13, 1);
     object arr[20];
     long count = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)src, (OBJ**)arr, 0x14, 1);
-    vector t1 = vector(a) + vector(b);
-    vector mid(t1.x * 0.5f, t1.y * 0.5f, t1.z * 0.5f);
+    vector aa = a;
+    vector bb = b;
+    vector mid = GSS_Div(aa + bb, 2.0f);
     void* selObj = 0;
     MDF* selMdf = 0;
     float best = 0.0f;
     for (long i = 0; i < count; i++) {
-        SCR* mod1 = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(arr[i].m_handle), lbl_1_bss_720);
-        SCR* mod2 = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(arr[i].m_handle), lbl_1_bss_73C);
+        void* h = arr[i].m_handle;
+        SCR* mod1 = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(h), lbl_1_bss_720);
+        SCR* mod2 = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(h), lbl_1_bss_73C);
         if (mod1 != 0) {
             if (((VIface_*)SCR_go_GetNativeObject(mod1))->v6() == 0) {
                 continue;
@@ -2033,7 +2036,11 @@ void RS2_Pawn_Player_libs::PawnPlr_WaitWithKatanaUpdateDuringPowerSlash() {
         }
     }
 }
-// NONMATCHING: 96.0% float clamp/threshold codegen differs (lis r29 0.0 hoist, fmadd of the -0.5 term)
+// NONMATCHING: 97.9% target hoists the 0.0f literal base (lis r29) to entry; loop add operand order
+inline vector PWK_Bank(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector PWK_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector PWK_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &r); return r; }
+inline vector PWK_G2L(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
 // PawnPlr_ParryWithKatanaUpdate__20RS2_Pawn_Player_libsFv
 void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
     SCR2CPP_Context ctx(m_scr);
@@ -2069,37 +2076,26 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
             IVF(0xA98) = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0xA34), IVF(0xA98));
             IVF(0xA98) = 1.0f - IVF(0xA98);
         } else {
-            if (!(IVF(0xA94) > 0.9f)) {
-                if (IVF(0xA94) < 0.1f) {
-                    IVF(0xA98) = 0.0f;
-                } else {
-                    IVF(0xA98) = 1.0f;
-                }
-            } else {
+            if (IVF(0xA94) > 0.9f || IVF(0xA94) < 0.1f) {
                 IVF(0xA98) = 0.0f;
+            } else {
+                IVF(0xA98) = 1.0f;
             }
         }
         IVF(0xA98) = IVF(0xA98) * (1.0f - a1);
     } else {
         PawnPlr_OrientKatana(1);
-        vector bk;
-        OBJ_BankingGet_C((OBJ*)MVP(0x38C), &bk);
-        vector bkn;
-        MTH_VecNormalize_C(&bk, &bkn);
-        vector bl;
-        MTH_VecGlobalToLocal_C(m_obj, &bkn, &bl);
-        vector sg;
-        OBJ_SightGet_C((OBJ*)MVP(0x38C), &sg);
-        vector sgn;
-        MTH_VecNormalize_C(&sg, &sgn);
-        vector sl;
-        MTH_VecGlobalToLocal_C(m_obj, &sgn, &sl);
+        vector bl = PWK_G2L(m_obj, PWK_Normed(PWK_Bank((OBJ*)MVP(0x38C))));
+        vector sl = PWK_G2L(m_obj, PWK_Normed(PWK_Sight((OBJ*)MVP(0x38C))));
         vector v44(0.0f, 1.0f, 0.0f);
         vector v38(1.0f, 0.0f, 0.0f);
         float d1 = MTH_VecDotProduct_C(&bl, &v38);
         float d2 = MTH_VecDotProduct_C(&sl, &v44);
-        float t1 = -1.0f * d1 * 0.5f;
-        IVF(0xA94) = t1 + 0.5f;
+        float t1 = d1;
+        t1 *= -1.0f;
+        t1 *= 0.5f;
+        t1 += 0.5f;
+        IVF(0xA94) = t1;
         IVF(0xA94) = (IVF(0xA94) > 1.0f) ? 1.0f : IVF(0xA94);
         IVF(0xA94) = (IVF(0xA94) < 0.0f) ? 0.0f : IVF(0xA94);
         float a2 = MTH_FloatAbs_C(2.0f * (IVF(0xA94) - 0.5f));
@@ -2110,14 +2106,10 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA98) = IVF(0xA98) * (1.0f - a2);
     }
     long flag = IVL(0xA6C);
-    if (flag != 0) {
-        if (IVF(0xA94) < 0.8f && IVF(0xA94) > 0.2f) {
-            IVL(0xA6C) = 0;
-        }
-    } else {
-        if (flag == 0 && (IVF(0xA94) >= 0.8f || !(IVF(0xA94) <= 0.2f))) {
-            IVL(0xA6C) = 1;
-        }
+    if (flag != 0 && IVF(0xA94) < 0.8f && IVF(0xA94) > 0.2f) {
+        IVL(0xA6C) = 0;
+    } else if (flag == 0 && (IVF(0xA94) >= 0.8f || IVF(0xA94) <= 0.2f)) {
+        IVL(0xA6C) = 1;
     }
     for (long i = 0; i < 5; i++) {
         IVF(0xA78 + i * 4) = IVF(0xA7C + i * 4);

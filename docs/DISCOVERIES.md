@@ -743,3 +743,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `(char*)m_initVars + row*0x460 + 0x1b0 + k*0xe0` (constant before the inner index) gives `(base + row) + k`.
 - Several cached base pointers in turn in one register: the original reused one named variable for all of them.
 - Vtable call at +0x52C: dummy `: public virtual SCR2CPP_Root` class with 329 macro-generated filler virtuals.
+
+## Round 5 batch 7 (Pawn Player, +17 OK)
+- Object from the init form (`object t = call();`) loaded twice by the target: `object a = t; if (t.m_handle) use a`,
+  or `long h = (long)t.m_handle; if (*(volatile long*)&t.m_handle) use h`. Assign form (`object r; r = call();`):
+  test through `inline long IsSet(const object& o) { return (long)o.m_handle != 0; }`.
+- Named vector kept in the lowest slot: pass `*(const vector*)&V3(z, z, z)` with `float z = 0.0f;` (with three
+  float literals the struct ctor is not inlined).
+- Named objects get slots before argument-copy temps: vectors that only exist to be passed should be wrapper temps.
+- Several "register-only" diffs were a call/add duplicated per branch, a shared `else if` guard or a re-tested flag.
+- `((unsigned long*)m_initVars)[i + 0x78e]` gives base-then-index add order.
+- Uninitialised loop variables at the top in a different order fix loop register swaps.
