@@ -1,0 +1,60 @@
+--- a/src/cmd/rso.rs	2026-12-03 10:48:08.753380400 +0100
++++ b/src/cmd/rso.rs	2026-12-04 23:09:25.925488400 +0100
+@@ -80,6 +80,11 @@
+     #[argp(switch)]
+     /// patch calls to imported functions to branch to `_unresolved`
+     patch_unresolved: bool,
++
++    #[argp(switch)]
++    /// skip (and list) exports of the original module that the ELF does not define
++    /// (for non-matching relinks; the output can never be byte-identical then)
++    allow_missing_exports: bool,
+ }
+ 
+ pub fn run(args: Args) -> Result<()> {
+@@ -177,7 +182,7 @@
+     let module = if is_sel {
+         build_sel(&obj_file, reference.as_ref(), name, exports)?
+     } else {
+-        build_rso(&obj_file, reference.as_ref(), name, exports, args.patch_unresolved)?
++        build_rso(&obj_file, reference.as_ref(), name, exports, args.patch_unresolved, args.allow_missing_exports)?
+     };
+ 
+     let mut out = buf_writer(&args.output)?;
+@@ -333,6 +338,7 @@
+     name: String,
+     exports: Vec<String>,
+     patch_unresolved: bool,
++    allow_missing_exports: bool,
+ ) -> Result<RsoModule> {
+     // Sections to include, in order
+     let elf_sections = file
+@@ -428,9 +434,16 @@
+ 
+     // Exports
+     let mut out_exports = Vec::new();
++    let mut missing = 0usize;
+     for name in export_names(reference, exports) {
+-        let symbol =
+-            defined.get(name.as_str()).with_context(|| format!("Symbol '{name}' not found"))?;
++        let Some(symbol) = defined.get(name.as_str()) else {
++            if allow_missing_exports {
++                log::warn!("Missing export '{name}'");
++                missing += 1;
++                continue;
++            }
++            bail!("Symbol '{name}' not found");
++        };
+         let (section, offset) = if symbol.section() == SymbolSection::Absolute {
+             (DOL_SECTION_ABS, symbol.address() as u32)
+         } else {
+@@ -438,6 +451,9 @@
+         };
+         out_exports.push(RsoExport { name, section, offset });
+     }
++    if missing > 0 {
++        log::warn!("{missing} exports of the original module are missing");
++    }
+     (module.exports, module.export_name_order) = finish_exports(out_exports);
+ 
+     // Relocations. External relocations reference the ELF symbol index until imports are
