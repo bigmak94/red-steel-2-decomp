@@ -261,3 +261,10 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Fix (round 6 batch 27): P0339 InputManager_GetPointerPosition declared as returning `vector` through a hidden pointer
   (was a two-float struct in registers: wrong ABI); P0234 ProcessCombo_StartElement 0x880 switch case layout.
   Workaround (not original form): P0190 ProcessProtectOnTakeDamage 0x48C toggle reloads m_vars through a volatile local.
+- Logic changes following the binary (round 6 batch 25, review): P0167 PathManager_UpdateIcons final arrow loop inside
+  if (ng != 0); P0041 Enemy_Sfx_Deflect start speed 1.0f (was 0.0f) and sound index 6 (was 0),
+  StrongGuardBreakerBuildUp stop branch calls SfxManager_Fx_SetId_Free (was SetId_StopThenFree), hint calls restored,
+  launch float args 0.0f / field 0x82c, combined hint condition; WallStruck / CeilingStruck 5th arg object(), Ceiling
+  bank not negated; Enemy_Sfx_Hit rewritten (1/5 path 0xb0 switch, 0xc0 override and launch restored, paths 2 / 0xd
+  speed 1.0 (was 0.8), 0xd sound 0x1000a); P0232 ProcessProtectOnTakeDamage real Pawn_ProcessMyMeleeAttackParried call.
+  Workaround: P0043 _Enemy_State_Idle uses #pragma opt_common_subs off (99.6%).

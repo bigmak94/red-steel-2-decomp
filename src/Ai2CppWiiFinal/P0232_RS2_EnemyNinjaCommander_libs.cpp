@@ -1489,31 +1489,28 @@ long RS2_EnemyNinjaCommander_libs::Enemy_CanParryHiddenMove() {
     return 1;
 }
 
-// NONMATCHING: 99.3% stack slot order of the local vectors
+inline vector UmMBMove(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector UmL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector UmSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector UmMulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline __attribute__((always_inline)) void UmStore(char* d, const vector& v) { *(float*)(d + 0x1f44) = v.x; *(float*)(d + 0x1f48) = v.y; *(float*)(d + 0x1f4c) = v.z; }
+
 void RS2_EnemyNinjaCommander_libs::Enemy_UpdateMoveDuringSlash(float) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)VAR_P(0x18));
     float dur = ACT_CurDurationGet_C((ACT*)VAR_P(0x18));
-    float t = dur * (1.0f - ACT_ItemCurTimeRatioGet_C((ACT*)VAR_P(0x18)));
+    float t = 1.0f - ACT_ItemCurTimeRatioGet_C((ACT*)VAR_P(0x18));
+    t = t * dur;
     if (t > 0.0f) {
         float dt = TIME_GetDT_C();
-        vector mb;
-        ACT_MBMoveGet_C((ACT*)VAR_P(0x18), (MTH_tt_Vector3*)&mb);
-        vector gl;
-        MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&mb, (MTH_tt_Vector3*)&gl);
-        vector v38(gl.x / dt, gl.y / dt, gl.z / dt);
+        const vector* g;
+        vector v38(g->x / dt, g->y / dt, (g = &UmL2G(m_obj, UmMBMove((ACT*)VAR_P(0x18))))->z / dt);
         float len = MTH_VecNorm_C((MTH_tt_Vector3*)&v38);
         float f31 = 0.0f;
         if (VAR_L(0x88c) == 2 || VAR_L(0x88c) == 4) {
             f31 = MTH_FloatLimit_C((VAR_F(0x5c0) - 4.5f) / t - len, 0.0f, 20.0f);
         }
-        vector sight;
-        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-        vector v14(sight.x * f31, sight.y * f31, sight.z * f31);
-        char* vs = (char*)m_vars;
-        *(float*)(vs + 0x1f44) = v14.x;
-        *(float*)(vs + 0x1f48) = v14.y;
-        *(float*)(vs + 0x1f4c) = v14.z;
+        UmStore((char*)m_vars, UmMulV(UmSightOf(m_obj), f31));
     }
 }
 
@@ -1916,12 +1913,11 @@ long RS2_EnemyNinjaCommander_libs::Enemy_CanIgnoreSuperBlock() {
     return 0;
 }
 
-// NONMATCHING: 99.5% register allocation in the lv/anim checks
 long RS2_EnemyNinjaCommander_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     long flag = 1;
     long anim = RS2_Enemy_libs::Enemy_GetAnim();
-    if ((unsigned long)(VAR_L(0x20) - 0x11) <= 1) {
+    if (VAR_L(0x20) == 0x11 || VAR_L(0x20) == 0x12) {
         return 0;
     }
     long a = INIT_L(0xa0);
@@ -2049,10 +2045,7 @@ L1538:
         return 0;
     }
     if (INIT_L(0xa0) == 1 && INIT_L(0xb0) <= 2) {
-        object o = ObjMe();
-        void* mgr = SCR_go_GetNativeObject((SCR*)VAR_P(0x59c));
-        void* vt = *(void**)((char*)mgr + 4);
-        (*(void(**)(void*, object*))((char*)vt + 0xc0))(mgr, &o);
+        ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)VAR_P(0x59c)))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
     }
     Enemy_Sfx_Deflect();
     a = INIT_L(0xa0);

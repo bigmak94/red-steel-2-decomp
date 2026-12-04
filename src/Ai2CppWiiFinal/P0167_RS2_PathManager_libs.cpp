@@ -245,43 +245,46 @@ long RS2_PathManager_libs::PathManager_KeyLeadToObjective(long a, long* arr, lon
     return mask;
 }
 
-// NONMATCHING: 96.5% register allocation differs in the zeroing loop and stage E/F, plus one extra instruction (size 1848 vs 1844)
 // PathManager_UpdateIcons__20RS2_PathManager_libsFl
 void RS2_PathManager_libs::PathManager_UpdateIcons(long a) {
     SCR2CPP_Context ctx(m_scr);
     long loc78[12];
     long loc48[12];
     long loc18[12];
+    long i;
+    long lo8;
+    long ng;
+    long hi8;
+    long m26;
+    long m29;
     if (a != -1) {
         PMV->updIdx = a;
     }
-    for (long i = 0; i < 12; i++) {
+    for (i = 0; i < 12; i++) {
         if (i < PMV->f38C) {
             PKN(PMV->arrB[i])->PathKey_Unregister();
         }
-        loc78[i] = 0;
         PMV->arrC[i] = 0;
-        loc48[i] = 0;
         PMV->arrB[i] = 0;
+        loc78[i] = 0;
+        loc48[i] = 0;
     }
-    long lo8 = PMV->updIdx & 0xff;
-    long hi8 = PMV->updIdx >> 8;
+    lo8 = PMV->updIdx & 0xff;
+    hi8 = PMV->updIdx >> 8;
+    m29 = 1 << lo8;
     PMV->f38C = 0;
-    long m29 = 1 << lo8;
-    long m26 = 1 << hi8;
+    m26 = 1 << hi8;
     if (lo8 == 0x1f) {
-        for (long i = 0; i < PMV->keyCount; i++) {
+        for (i = 0; i < PMV->keyCount; i++) {
             if (PKN(PMV->keys[i])->PathKey_AreaByIndexGet(-1) & m29) {
                 PMV->arrB[PMV->f38C] = PMV->keys[i];
-                long cnt = PMV->f38C;
-                long tt = PKN(PMV->keys[i])->PathKey_GetType();
-                PMV->arrC[cnt] = !(tt - 9);
+                PMV->arrC[PMV->f38C] = !(PKN(PMV->keys[i])->PathKey_GetType() - 9);
                 PMV->f38C++;
             }
         }
         return;
     }
-    for (long i = 0; i < PMV->keyCount; i++) {
+    for (i = 0; i < PMV->keyCount; i++) {
         if (!(PKN(PMV->keys[i])->PathKey_AreaByIndexGet(-1) & m29)) {
             continue;
         }
@@ -311,31 +314,31 @@ void RS2_PathManager_libs::PathManager_UpdateIcons(long a) {
             PMV->arrC[PMV->f38C] = 0;
             loc78[PMV->f38C] = 0;
         }
-        PMV->f38C++;
+        PMV->f38C = PMV->f38C + 1;
     }
     for (long j = 0; j < PMV->f38C; j++) {
         if (PMV->arrC[j] != 0 && loc78[j] != 0) {
             long lv = PKN(PMV->arrB[j])->PathKey_GetLevels(lo8, -1);
-            if (m26 & (1 << lv)) {
-                loc78[j] = 1;
-            } else {
+            if ((m26 & (1 << lv)) == 0) {
                 loc78[j] = 0;
+            } else {
+                loc78[j] = 1;
             }
         } else {
             loc78[j] = 0;
         }
     }
-    m26 = 0;
+    ng = 0;
     for (long g = 0; g < PMV->goalCount; g++) {
         if (!PKN(PMV->goals[g])->PathKey_IsHiddenGoal()) {
             long area = PKN(PMV->goals[g])->PathKey_AreaByIndexGet(0);
             long levels = PKN(PMV->goals[g])->PathKey_GetLevels(area, -1);
-            loc18[m26] = MTH_MapPartCodeGet(area, levels);
-            m26 = m26 + 1;
+            loc18[ng] = MTH_MapPartCodeGet(area, levels);
+            ng = ng + 1;
         }
     }
-    if (m26 != 0) {
-        for (long i = 0; i < PMV->f38C; i++) {
+    if (ng != 0) {
+        for (i = 0; i < PMV->f38C; i++) {
             if (loc78[i] == 0) {
                 continue;
             }
@@ -351,38 +354,42 @@ void RS2_PathManager_libs::PathManager_UpdateIcons(long a) {
             long area_b = PKN(PMV->arrB[i])->PathKey_AreaLinkedGetByPart(area_a);
             long levels_b = PKN(PMV->arrB[i])->PathKey_GetLevels(area_b, -1);
             long code_b = MTH_MapPartCodeGet(area_b, levels_b);
-            loc48[i] = PathManager_KeyLeadToObjective(code_a, loc18, m26, code_b);
+            loc48[i] = PathManager_KeyLeadToObjective(code_a, loc18, ng, code_b);
         }
-    }
-    for (long i = 0; i < PMV->f38C; i++) {
-        PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(0);
-        if (loc78[i] != 0) {
-            if (PKN(PMV->arrB[i])->PathKey_IsEntrance() != 0 && loc48[i] != 0) {
-                long ok = 1;
-                long lf = loc78[i];
-                for (long k = 0; k < m26; k++) {
+        for (i = 0; i < PMV->f38C; i++) {
+            PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(0);
+            if (loc78[i] != 0) {
+                if (PKN(PMV->arrB[i])->PathKey_IsEntrance() != 0 && loc48[i] != 0) {
+                    long k;
+                    long j;
+                    long ok;
+                    long bit;
                     ok = 1;
-                    for (long j = 0; j < PMV->f38C; j++) {
-                        if (j == i) {
-                            continue;
+                    for (k = 0; k < ng; k++) {
+                        bit = 1 << k;
+                        for (j = 0; j < PMV->f38C; j++) {
+                            if (j == i) {
+                                continue;
+                            }
+                            if (loc78[i] == 0) {
+                                continue;
+                            }
+                            if (bit & loc48[j]) {
+                                ok = 0;
+                                break;
+                            }
                         }
-                        if (lf == 0) {
-                            continue;
-                        }
-                        if ((1 << k) & loc48[j]) {
-                            ok = 0;
+                        if (ok) {
+                            PKN(PMV->arrB[i])->PathKey_ArrowPointInverseTo(lo8);
+                            PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(1);
                             break;
                         }
+                        ok = 1;
                     }
-                    if (ok) {
-                        PKN(PMV->arrB[i])->PathKey_ArrowPointInverseTo(lo8);
-                        PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(1);
-                        break;
-                    }
+                } else if (loc48[i] != 0) {
+                    PKN(PMV->arrB[i])->PathKey_ArrowPointInverseTo(lo8);
+                    PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(1);
                 }
-            } else if (loc48[i] != 0) {
-                PKN(PMV->arrB[i])->PathKey_ArrowPointInverseTo(lo8);
-                PKN(PMV->arrB[i])->PathKey_SetLeadToObjective(1);
             }
         }
     }

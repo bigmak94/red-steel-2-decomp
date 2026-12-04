@@ -1114,3 +1114,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Scripts reuse dead parameters as variables in later blocks (moves r30/r31 reuse into place).
 - Shared exit blocks (`RET1: return 1;`) placed where the target lays them out (after a sibling goto block):
   P0190 97.4 -> 99.3 alone.
+
+## Round 6 batch 25 (P0232 Ninja Commander 53/53, P0167 PathManager 37/37, P0041 Enemy 29 -> 34)
+- Our compiler holding `this+OFF` in a saved register (addi rX,this,OFF then lwz 0(rX)): `#pragma opt_common_subs off`
+  around that one function (workaround), or write the first dominating access in a different form.
+- Meta-wait loops in state functions: one counter variable per loop, declared in loop order.
+- `1 << k` hoisted into the wrong volatile register: explicit `bit = 1 << k;` at the top of the outer loop body.
+- A branch marked different on otherwise identical code can mean a whole later loop belongs inside an if.
+- `build/tmp/fix6_b25/vt3.py` ranks variants by real diff-line count on a copy.
