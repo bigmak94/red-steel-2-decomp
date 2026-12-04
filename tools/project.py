@@ -1324,7 +1324,10 @@ def generate_build_ninja(
                     implicit=[dtk, config.config_path],
                     variables={
                         "config": config.config_path,
-                        "args": f"-n {step.name}",
+                        # Non-matching relinks of an RSO may not define every original export yet
+                        # (needs the patched dtk, tools/relink/dtk_allow_missing_exports.patch)
+                        "args": f"-n {step.name}"
+                        + (" --allow-missing-exports" if config.non_matching else ""),
                     },
                     order_only="post-link",
                 )

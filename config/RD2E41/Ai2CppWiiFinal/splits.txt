@@ -5,3 +5,3460 @@ Sections:
 	.rodata     type:rodata align:32
 	.data       type:data align:32
 	.bss        type:bss align:8
+
+Ai2CppWiiFinal/Geea_DBG_StaticMine_libs.cpp:
+	.text       start:0x00000000 end:0x000000F8
+	.data       start:0x00000000 end:0x00000040
+
+Ai2CppWiiFinal/Geea_DBG_StaticMine.cpp:
+	.text       start:0x000000F8 end:0x000003E4
+	.rodata     start:0x00000000 end:0x00000018
+	.data       start:0x00000040 end:0x00000060
+
+Ai2CppWiiFinal/P0001_RS2_Tutorial_Slash_Directional.cpp:
+	.text       start:0x000003E4 end:0x00001CCC
+	.ctors      start:0x00000000 end:0x00000004
+	.rodata     start:0x00000018 end:0x00000028
+	.data       start:0x00000060 end:0x00000290
+	.bss        start:0x00000000 end:0x00000008
+
+Ai2CppWiiFinal/P0001_RS2_TutorialManager_libs.cpp:
+	.text       start:0x00001CCC end:0x00002BDC
+	.ctors      start:0x00000004 end:0x00000008
+	.rodata     start:0x00000028 end:0x00000068
+	.bss        start:0x00000008 end:0x00000010
+
+Ai2CppWiiFinal/P0002_RS2_TutorialManager_libs.cpp:
+	.text       start:0x00002BDC end:0x00003630
+	.data       start:0x00000290 end:0x000002B0
+
+Ai2CppWiiFinal/P0003_RS2_TutorialManager.cpp:
+	.text       start:0x00003630 end:0x00004010
+	.ctors      start:0x00000008 end:0x0000000C
+	.rodata     start:0x00000068 end:0x00000080
+	.data       start:0x000002B0 end:0x000002D0
+	.bss        start:0x00000010 end:0x00000020
+
+Ai2CppWiiFinal/P0003_RS2_SlowMotionBullet_libs.cpp:
+	.text       start:0x00004010 end:0x0000452C
+	.rodata     start:0x00000080 end:0x00000088
+	.data       start:0x000002D0 end:0x00000388
+	.bss        start:0x00000020 end:0x00000028
+
+Ai2CppWiiFinal/P0003_RS2_Actor.cpp:
+	.text       start:0x0000452C end:0x00004574
+
+Ai2CppWiiFinal/P0004_RS2_SlowMotionBullet.cpp:
+	.text       start:0x00004574 end:0x000049B8
+	.rodata     start:0x00000088 end:0x00000098
+	.data       start:0x00000388 end:0x00000440
+
+Ai2CppWiiFinal/P0004_RS2_Mover_libs.cpp:
+	.text       start:0x000049B8 end:0x00006778
+	.rodata     start:0x00000098 end:0x000000A0
+	.bss        start:0x00000028 end:0x00000030
+
+Ai2CppWiiFinal/P0005_RS2_Mover_libs.cpp:
+	.text       start:0x00006778 end:0x000082A0
+	.rodata     start:0x000000A0 end:0x00000120
+	.data       start:0x00000440 end:0x00000628
+
+Ai2CppWiiFinal/P0006_RS2_Mover_libs.cpp:
+	.text       start:0x000082A0 end:0x000083C4
+
+Ai2CppWiiFinal/P0006_RS2_Mover.cpp:
+	.text       start:0x000083C4 end:0x00008B1C
+	.rodata     start:0x00000120 end:0x00000130
+	.data       start:0x00000628 end:0x000006A0
+	.bss        start:0x00000030 end:0x00000038
+
+Ai2CppWiiFinal/P0007_RS2_Trigger_Receiver_libs.cpp:
+	.text       start:0x00008B1C end:0x00009494
+	.data       start:0x000006A0 end:0x000007A8
+
+Ai2CppWiiFinal/P0007_RS2_Trigger_Base.cpp:
+	.text       start:0x00009494 end:0x00009560
+
+Ai2CppWiiFinal/P0008_RS2_Trigger_Receiver.cpp:
+	.text       start:0x00009560 end:0x00009ADC
+	.data       start:0x000007A8 end:0x000008B0
+
+Ai2CppWiiFinal/P0009_RS2_Weapon_libs.cpp:
+	.text       start:0x00009ADC end:0x0000D144
+	.rodata     start:0x00000130 end:0x00000508
+
+Ai2CppWiiFinal/P0010_RS2_Weapon_libs.cpp:
+	.text       start:0x0000D144 end:0x0000F3C4
+	.rodata     start:0x00000508 end:0x00000518
+	.bss        start:0x00000038 end:0x0000003C
+
+Ai2CppWiiFinal/P0011_RS2_Weapon_libs.cpp:
+	.text       start:0x0000F3C4 end:0x00010878
+	.rodata     start:0x00000518 end:0x00000548
+	.bss        start:0x0000003C end:0x00000050
+
+Ai2CppWiiFinal/P0012_RS2_Weapon_libs.cpp:
+	.text       start:0x00010878 end:0x00010D04
+	.ctors      start:0x0000000C end:0x00000010
+	.data       start:0x000008B0 end:0x00000A20
+
+Ai2CppWiiFinal/P0012_RS2_Actor_Enhanced.cpp:
+	.text       start:0x00010D04 end:0x00010DB0
+
+Ai2CppWiiFinal/P0013_RS2_Weapon.cpp:
+	.text       start:0x00010DB0 end:0x00012254
+	.rodata     start:0x00000548 end:0x00000558
+	.data       start:0x00000A20 end:0x00000B90
+	.bss        start:0x00000050 end:0x00000060
+
+Ai2CppWiiFinal/P0013_RS2_PlrPower_Shockwave_libs.cpp:
+	.text       start:0x00012254 end:0x00013A80
+	.ctors      start:0x00000010 end:0x00000014
+	.rodata     start:0x00000558 end:0x00000598
+	.data       start:0x00000B90 end:0x00000BC8
+	.bss        start:0x00000060 end:0x00000070
+
+Ai2CppWiiFinal/P0014_RS2_PlrPower_Shockwave.cpp:
+	.text       start:0x00013A80 end:0x00014218
+	.rodata     start:0x00000598 end:0x000005A0
+	.data       start:0x00000BC8 end:0x00000C00
+	.bss        start:0x00000070 end:0x00000088
+
+Ai2CppWiiFinal/P0014_RS2_Action_WaitNeutral_libs.cpp:
+	.text       start:0x00014218 end:0x00014818
+	.data       start:0x00000C00 end:0x00000C40
+
+Ai2CppWiiFinal/P0015_RS2_Action_Template.cpp:
+	.text       start:0x00014818 end:0x0001482C
+
+Ai2CppWiiFinal/P0015_RS2_Action_WaitNeutral.cpp:
+	.text       start:0x0001482C end:0x00014988
+	.data       start:0x00000C40 end:0x00000C80
+
+Ai2CppWiiFinal/P0015_RS2_Action_Stunned_libs.cpp:
+	.text       start:0x00014988 end:0x00014CCC
+	.data       start:0x00000C80 end:0x00000CC0
+
+Ai2CppWiiFinal/P0015_RS2_Action_Stunned.cpp:
+	.text       start:0x00014CCC end:0x00014E28
+	.data       start:0x00000CC0 end:0x00000D00
+
+Ai2CppWiiFinal/P0016_RS2_Action_ExtraLife_libs.cpp:
+	.text       start:0x00014E28 end:0x00015370
+	.data       start:0x00000D00 end:0x00000D40
+
+Ai2CppWiiFinal/P0016_RS2_Action_ExtraLife.cpp:
+	.text       start:0x00015370 end:0x000154CC
+	.data       start:0x00000D40 end:0x00000D80
+
+Ai2CppWiiFinal/P0016_RS2_Action_Controlled_libs.cpp:
+	.text       start:0x000154CC end:0x0001587C
+	.data       start:0x00000D80 end:0x00000DC0
+
+Ai2CppWiiFinal/P0017_RS2_Action_Controlled.cpp:
+	.text       start:0x0001587C end:0x000159D8
+	.data       start:0x00000DC0 end:0x00000E00
+
+Ai2CppWiiFinal/P0017_RS2_Actor_Enhanced_libs.cpp:
+	.text       start:0x000159D8 end:0x0001620C
+	.data       start:0x00000E00 end:0x00000EC0
+
+Ai2CppWiiFinal/P0018_RS2_Actor_Enhanced.cpp:
+	.text       start:0x0001620C end:0x000163EC
+	.data       start:0x00000EC0 end:0x00000F80
+
+Ai2CppWiiFinal/P0018_RS2_Tutorial_Door_Dynamite_libs.cpp:
+	.text       start:0x000163EC end:0x000166E4
+	.data       start:0x00000F80 end:0x00001098
+
+Ai2CppWiiFinal/P0018_RS2_Tutorial_Door_Dynamite.cpp:
+	.text       start:0x000166E4 end:0x000168BC
+	.data       start:0x00001098 end:0x000011B0
+
+Ai2CppWiiFinal/P0019_RS2_Fence_libs.cpp:
+	.text       start:0x000168BC end:0x00019298
+	.ctors      start:0x00000014 end:0x00000018
+	.rodata     start:0x000005A0 end:0x00000610
+	.data       start:0x000011B0 end:0x000012D0
+	.bss        start:0x00000088 end:0x000000B0
+
+Ai2CppWiiFinal/P0020_RS2_Fence.cpp:
+	.text       start:0x00019298 end:0x0001A9B8
+	.ctors      start:0x00000018 end:0x0000001C
+	.rodata     start:0x00000610 end:0x00000638
+	.data       start:0x000012D0 end:0x00001388
+	.bss        start:0x000000B0 end:0x000000C0
+
+Ai2CppWiiFinal/P0021_RS2_CheckpointableState_libs.cpp:
+	.text       start:0x0001A9B8 end:0x0001AD84
+	.data       start:0x00001388 end:0x000013C8
+
+Ai2CppWiiFinal/P0021_RS2_CheckpointableState.cpp:
+	.text       start:0x0001AD84 end:0x0001AFD0
+	.data       start:0x000013C8 end:0x00001408
+
+Ai2CppWiiFinal/P0022_RS2_MinimapAreaTrigger_libs.cpp:
+	.text       start:0x0001AFD0 end:0x0001B51C
+	.rodata     start:0x00000638 end:0x00000668
+	.data       start:0x00001408 end:0x00001428
+
+Ai2CppWiiFinal/P0023_RS2_MinimapAreaTrigger.cpp:
+	.text       start:0x0001B51C end:0x0001B688
+	.data       start:0x00001428 end:0x00001448
+
+Ai2CppWiiFinal/P0023_RS2_CheckpointableTriggers_libs.cpp:
+	.text       start:0x0001B688 end:0x0001BB44
+	.data       start:0x00001448 end:0x00001490
+
+Ai2CppWiiFinal/P0024_RS2_CheckpointableTriggers.cpp:
+	.text       start:0x0001BB44 end:0x0001BD44
+	.data       start:0x00001490 end:0x000014D8
+
+Ai2CppWiiFinal/P0024_RS2_EnemyPuppet_libs.cpp:
+	.text       start:0x0001BD44 end:0x0001DC98
+	.rodata     start:0x00000668 end:0x00000680
+	.data       start:0x000014D8 end:0x00001BF8
+	.bss        start:0x000000C0 end:0x000000D0
+
+Ai2CppWiiFinal/P0025_RS2_EnemyPuppet_libs.cpp:
+	.text       start:0x0001DC98 end:0x0001DCFC
+
+Ai2CppWiiFinal/P0025_RS2_EnemySword.cpp:
+	.text       start:0x0001DCFC end:0x0001DD1C
+
+Ai2CppWiiFinal/P0025_RS2_EnemyPuppet.cpp:
+	.text       start:0x0001DD1C end:0x0001E08C
+	.ctors      start:0x0000001C end:0x00000020
+	.data       start:0x00001BF8 end:0x00002318
+	.bss        start:0x000000D0 end:0x000000D8
+
+Ai2CppWiiFinal/P0025_RS2_Enemy_libs.cpp:
+	.text       start:0x0001E08C end:0x0001F3F4
+	.rodata     start:0x00000680 end:0x00000684
+	.bss        start:0x000000D8 end:0x000000DC
+
+Ai2CppWiiFinal/P0026_RS2_Enemy_libs.cpp:
+	.text       start:0x0001F3F4 end:0x000224F4
+	.rodata     start:0x00000684 end:0x00000D40
+	.bss        start:0x000000DC end:0x00000100
+
+Ai2CppWiiFinal/P0027_RS2_Enemy_libs.cpp:
+	.text       start:0x000224F4 end:0x00024DDC
+	.ctors      start:0x00000020 end:0x00000024
+	.rodata     start:0x00000D40 end:0x00000DE8
+
+Ai2CppWiiFinal/P0028_RS2_Enemy_libs.cpp:
+	.text       start:0x00024DDC end:0x00027454
+	.rodata     start:0x00000DE8 end:0x00000FA0
+	.data       start:0x00002318 end:0x00002544
+
+Ai2CppWiiFinal/P0029_RS2_Enemy_libs.cpp:
+	.text       start:0x00027454 end:0x0002936C
+	.rodata     start:0x00000FA0 end:0x00001064
+	.data       start:0x00002544 end:0x000025F0
+
+Ai2CppWiiFinal/P0030_RS2_Enemy_libs.cpp:
+	.text       start:0x0002936C end:0x0002C0B4
+	.rodata     start:0x00001064 end:0x00001104
+	.data       start:0x000025F0 end:0x00002660
+	.bss        start:0x00000100 end:0x00000110
+
+Ai2CppWiiFinal/P0031_RS2_Enemy_libs.cpp:
+	.text       start:0x0002C0B4 end:0x0002E2E0
+	.rodata     start:0x00001104 end:0x00001110
+
+Ai2CppWiiFinal/P0032_RS2_Enemy_libs.cpp:
+	.text       start:0x0002E2E0 end:0x0003087C
+	.rodata     start:0x00001110 end:0x0000118C
+	.bss        start:0x00000110 end:0x00000114
+
+Ai2CppWiiFinal/P0033_RS2_Enemy_libs.cpp:
+	.text       start:0x0003087C end:0x00033470
+	.rodata     start:0x0000118C end:0x00001190
+	.data       start:0x00002660 end:0x000027E8
+
+Ai2CppWiiFinal/P0034_RS2_Enemy_libs.cpp:
+	.text       start:0x00033470 end:0x00035B74
+	.ctors      start:0x00000024 end:0x00000028
+	.rodata     start:0x00001190 end:0x00001198
+	.bss        start:0x00000114 end:0x000001C0
+
+Ai2CppWiiFinal/P0035_RS2_Enemy_libs.cpp:
+	.text       start:0x00035B74 end:0x000375AC
+	.rodata     start:0x00001198 end:0x000011A4
+	.data       start:0x000027E8 end:0x00002944
+
+Ai2CppWiiFinal/P0036_RS2_Enemy_libs.cpp:
+	.text       start:0x000375AC end:0x00039014
+	.rodata     start:0x000011A4 end:0x000011A8
+	.data       start:0x00002944 end:0x00002A00
+	.bss        start:0x000001C0 end:0x000001E0
+
+Ai2CppWiiFinal/P0037_RS2_Enemy_libs.cpp:
+	.text       start:0x00039014 end:0x0003B54C
+	.ctors      start:0x00000028 end:0x0000002C
+	.rodata     start:0x000011A8 end:0x000011B0
+	.data       start:0x00002A00 end:0x00002B80
+
+Ai2CppWiiFinal/P0038_RS2_Enemy_libs.cpp:
+	.text       start:0x0003B54C end:0x0003CF54
+	.rodata     start:0x000011B0 end:0x000011B4
+	.data       start:0x00002B80 end:0x00002C30
+	.bss        start:0x000001E0 end:0x000001E8
+
+Ai2CppWiiFinal/P0039_RS2_Enemy_libs.cpp:
+	.text       start:0x0003CF54 end:0x0003FE48
+	.rodata     start:0x000011B4 end:0x000011D4
+	.data       start:0x00002C30 end:0x00002C94
+	.bss        start:0x000001E8 end:0x000001F0
+
+Ai2CppWiiFinal/P0040_RS2_Enemy_libs.cpp:
+	.text       start:0x0003FE48 end:0x00042EB8
+	.ctors      start:0x0000002C end:0x00000030
+	.rodata     start:0x000011D4 end:0x00001230
+	.data       start:0x00002C94 end:0x00002D20
+	.bss        start:0x000001F0 end:0x00000228
+
+Ai2CppWiiFinal/P0041_RS2_Enemy_libs.cpp:
+	.text       start:0x00042EB8 end:0x00045F04
+	.rodata     start:0x00001230 end:0x00001238
+
+Ai2CppWiiFinal/P0042_RS2_Enemy_libs.cpp:
+	.text       start:0x00045F04 end:0x00047EF0
+	.ctors      start:0x00000030 end:0x00000034
+	.rodata     start:0x00001238 end:0x00001258
+	.data       start:0x00002D20 end:0x00003440
+
+Ai2CppWiiFinal/P0043_RS2_Pawn.cpp:
+	.text       start:0x00047EF0 end:0x00047F4C
+
+Ai2CppWiiFinal/P0043_RS2_Enemy.cpp:
+	.text       start:0x00047F4C end:0x0004AEF4
+	.rodata     start:0x00001258 end:0x00001380
+	.data       start:0x00003440 end:0x00003498
+	.bss        start:0x00000228 end:0x00000248
+
+Ai2CppWiiFinal/P0044_RS2_Enemy.cpp:
+	.text       start:0x0004AEF4 end:0x0004E52C
+	.rodata     start:0x00001380 end:0x00001394
+	.bss        start:0x00000248 end:0x00000250
+
+Ai2CppWiiFinal/P0045_RS2_Enemy.cpp:
+	.text       start:0x0004E52C end:0x00051438
+	.rodata     start:0x00001394 end:0x00001430
+	.data       start:0x00003498 end:0x000034C0
+
+Ai2CppWiiFinal/P0046_RS2_Enemy.cpp:
+	.text       start:0x00051438 end:0x00052D24
+	.rodata     start:0x00001430 end:0x00001440
+
+Ai2CppWiiFinal/P0047_RS2_Enemy.cpp:
+	.text       start:0x00052D24 end:0x000530CC
+	.ctors      start:0x00000034 end:0x00000038
+	.data       start:0x000034C0 end:0x00003BE0
+
+Ai2CppWiiFinal/P0048_RS2_Quest_Special_Challenge_libs.cpp:
+	.text       start:0x000530CC end:0x000531B0
+	.data       start:0x00003BE0 end:0x00003C00
+
+Ai2CppWiiFinal/P0048_RS2_Quest_Special_Challenge.cpp:
+	.text       start:0x000531B0 end:0x0005330C
+	.data       start:0x00003C00 end:0x00003C20
+
+Ai2CppWiiFinal/P0048_RS2_Action_Power_Lift_libs.cpp:
+	.text       start:0x0005330C end:0x000537FC
+	.data       start:0x00003C20 end:0x00003C60
+	.bss        start:0x00000250 end:0x00000258
+
+Ai2CppWiiFinal/P0049_RS2_Action_Power_Lift.cpp:
+	.text       start:0x000537FC end:0x00053958
+	.data       start:0x00003C60 end:0x00003CA0
+
+Ai2CppWiiFinal/P0049_RS2_Action_Actionnable_libs.cpp:
+	.text       start:0x00053958 end:0x00054324
+	.data       start:0x00003CA0 end:0x00003CE0
+
+Ai2CppWiiFinal/P0049_RS2_Action_Actionnable.cpp:
+	.text       start:0x00054324 end:0x00054480
+	.data       start:0x00003CE0 end:0x00003D20
+
+Ai2CppWiiFinal/P0050_RS2_PatternGenerator_libs.cpp:
+	.text       start:0x00054480 end:0x000547BC
+	.data       start:0x00003D20 end:0x00003D40
+
+Ai2CppWiiFinal/P0050_RS2_PatternGenerator.cpp:
+	.text       start:0x000547BC end:0x00054A28
+	.rodata     start:0x00001440 end:0x00001450
+	.data       start:0x00003D40 end:0x00003D60
+	.bss        start:0x00000258 end:0x00000260
+
+Ai2CppWiiFinal/P0050_RS2_Tutorial_Power_Earthquake_libs.cpp:
+	.text       start:0x00054A28 end:0x000562DC
+	.ctors      start:0x00000038 end:0x0000003C
+	.rodata     start:0x00001450 end:0x00001460
+	.data       start:0x00003D60 end:0x00003E78
+	.bss        start:0x00000260 end:0x00000268
+
+Ai2CppWiiFinal/P0051_RS2_Tutorial_Power_Earthquake.cpp:
+	.text       start:0x000562DC end:0x000564B4
+	.data       start:0x00003E78 end:0x00003F90
+
+Ai2CppWiiFinal/P0051_RS2_PickUp_Weapon_libs.cpp:
+	.text       start:0x000564B4 end:0x00057448
+	.ctors      start:0x0000003C end:0x00000040
+	.data       start:0x00003F90 end:0x00004048
+	.bss        start:0x00000268 end:0x00000278
+
+Ai2CppWiiFinal/P0052_RS2_PickUp_Weapon.cpp:
+	.text       start:0x00057448 end:0x00057704
+	.data       start:0x00004048 end:0x00004100
+	.bss        start:0x00000278 end:0x00000280
+
+Ai2CppWiiFinal/P0052_RS2_SafePlaceManager_Dojo_libs.cpp:
+	.text       start:0x00057704 end:0x0005A958
+	.rodata     start:0x00001460 end:0x00001478
+	.data       start:0x00004100 end:0x00004170
+
+Ai2CppWiiFinal/P0053_RS2_SafePlaceManager_Dojo_libs.cpp:
+	.text       start:0x0005A958 end:0x0005BAF8
+	.ctors      start:0x00000040 end:0x00000044
+	.data       start:0x00004170 end:0x00004368
+	.bss        start:0x00000280 end:0x00000288
+
+Ai2CppWiiFinal/P0054_RS2_SafePlace_Shop.cpp:
+	.text       start:0x0005BAF8 end:0x0005BCBC
+
+Ai2CppWiiFinal/P0055_RS2_SafePlaceManager_Dojo.cpp:
+	.text       start:0x0005BCBC end:0x0005CB1C
+	.ctors      start:0x00000044 end:0x00000048
+	.rodata     start:0x00001478 end:0x00001498
+	.data       start:0x00004368 end:0x000044C0
+	.bss        start:0x00000288 end:0x00000298
+
+Ai2CppWiiFinal/P0056_RS2_MinimapManager_libs.cpp:
+	.text       start:0x0005CB1C end:0x0005DF20
+	.bss        start:0x00000298 end:0x000002A8
+
+Ai2CppWiiFinal/P0057_RS2_MinimapManager_libs.cpp:
+	.text       start:0x0005DF20 end:0x0005E224
+	.ctors      start:0x00000048 end:0x0000004C
+	.data       start:0x000044C0 end:0x000044E0
+
+Ai2CppWiiFinal/P0057_RS2_MinimapManager.cpp:
+	.text       start:0x0005E224 end:0x0005E4E0
+	.data       start:0x000044E0 end:0x00004500
+	.bss        start:0x000002A8 end:0x000002B0
+
+Ai2CppWiiFinal/P0058_RS2_EnemyEnforcerTroop_libs.cpp:
+	.text       start:0x0005E4E0 end:0x0006150C
+	.rodata     start:0x00001498 end:0x000014A8
+	.bss        start:0x000002B0 end:0x000002B8
+
+Ai2CppWiiFinal/P0059_RS2_EnemyEnforcerTroop_libs.cpp:
+	.text       start:0x0006150C end:0x00062E04
+	.data       start:0x00004500 end:0x00004C68
+
+Ai2CppWiiFinal/P0060_RS2_EnemyEnforcerTroop.cpp:
+	.text       start:0x00062E04 end:0x000633C8
+	.data       start:0x00004C68 end:0x00005390
+
+Ai2CppWiiFinal/P0060_FightWave_libs.cpp:
+	.text       start:0x000633C8 end:0x00063EE0
+
+Ai2CppWiiFinal/P0061_FightWave_libs.cpp:
+	.text       start:0x00063EE0 end:0x00066840
+	.rodata     start:0x000014A8 end:0x000014F0
+	.bss        start:0x000002B8 end:0x000002C8
+
+Ai2CppWiiFinal/P0062_FightWave_libs.cpp:
+	.text       start:0x00066840 end:0x000674CC
+	.ctors      start:0x0000004C end:0x00000050
+	.data       start:0x00005390 end:0x000053D0
+
+Ai2CppWiiFinal/P0063_FightWave.cpp:
+	.text       start:0x000674CC end:0x00067798
+	.data       start:0x000053D0 end:0x00005410
+
+Ai2CppWiiFinal/P0063_FightSituation_libs.cpp:
+	.text       start:0x00067798 end:0x0006939C
+	.rodata     start:0x000014F0 end:0x000015F8
+	.bss        start:0x000002C8 end:0x000002D4
+
+Ai2CppWiiFinal/P0064_FightSituation_libs.cpp:
+	.text       start:0x0006939C end:0x0006A6CC
+	.ctors      start:0x00000050 end:0x00000054
+	.rodata     start:0x000015F8 end:0x00001698
+	.bss        start:0x000002D4 end:0x000002D8
+
+Ai2CppWiiFinal/P0065_FightSituation_libs.cpp:
+	.text       start:0x0006A6CC end:0x0006B5A4
+	.rodata     start:0x00001698 end:0x000016D8
+	.data       start:0x00005410 end:0x00005500
+
+Ai2CppWiiFinal/P0066_FightSituation.cpp:
+	.text       start:0x0006B5A4 end:0x0006BD74
+	.data       start:0x00005500 end:0x00005570
+
+Ai2CppWiiFinal/P0066_RS2_QuestManager_libs.cpp:
+	.text       start:0x0006BD74 end:0x0006CE48
+	.rodata     start:0x000016D8 end:0x000016E4
+
+Ai2CppWiiFinal/P0067_RS2_QuestManager_libs.cpp:
+	.text       start:0x0006CE48 end:0x0006EA3C
+	.rodata     start:0x000016E4 end:0x000017D8
+
+Ai2CppWiiFinal/P0068_RS2_QuestManager_libs.cpp:
+	.text       start:0x0006EA3C end:0x00070218
+
+Ai2CppWiiFinal/P0069_RS2_QuestManager_libs.cpp:
+	.text       start:0x00070218 end:0x0007079C
+	.ctors      start:0x00000054 end:0x00000058
+	.data       start:0x00005570 end:0x000055B8
+	.bss        start:0x000002D8 end:0x000002E0
+
+Ai2CppWiiFinal/P0070_RS2_QuestManager.cpp:
+	.text       start:0x0007079C end:0x00070AE4
+	.data       start:0x000055B8 end:0x00005600
+
+Ai2CppWiiFinal/P0070_RS2_Action_FallClimb_libs.cpp:
+	.text       start:0x00070AE4 end:0x000711CC
+	.rodata     start:0x000017D8 end:0x000017E0
+	.data       start:0x00005600 end:0x00005640
+
+Ai2CppWiiFinal/P0071_RS2_Action_FallClimb.cpp:
+	.text       start:0x000711CC end:0x00071328
+	.data       start:0x00005640 end:0x00005680
+
+Ai2CppWiiFinal/P0071_RS2_Action_Shoot1_libs.cpp:
+	.text       start:0x00071328 end:0x00071E64
+	.data       start:0x00005680 end:0x000056C0
+
+Ai2CppWiiFinal/P0071_RS2_Action_Shoot1.cpp:
+	.text       start:0x00071E64 end:0x00071FC0
+	.data       start:0x000056C0 end:0x00005700
+
+Ai2CppWiiFinal/P0072_RS2_Action_Sheath_libs.cpp:
+	.text       start:0x00071FC0 end:0x000723B8
+	.data       start:0x00005700 end:0x00005740
+
+Ai2CppWiiFinal/P0072_RS2_Action_Sheath.cpp:
+	.text       start:0x000723B8 end:0x00072514
+	.data       start:0x00005740 end:0x00005780
+
+Ai2CppWiiFinal/P0072_RS2_Action_DrawGun_libs.cpp:
+	.text       start:0x00072514 end:0x00072964
+	.data       start:0x00005780 end:0x000057C0
+
+Ai2CppWiiFinal/P0073_RS2_Action_DrawGun.cpp:
+	.text       start:0x00072964 end:0x00072AC0
+	.data       start:0x000057C0 end:0x00005800
+
+Ai2CppWiiFinal/P0073_RS2_Action_Dash_Double_libs.cpp:
+	.text       start:0x00072AC0 end:0x00072CD4
+	.data       start:0x00005800 end:0x00005840
+
+Ai2CppWiiFinal/P0073_RS2_Action_Dash_Double.cpp:
+	.text       start:0x00072CD4 end:0x00072E30
+	.data       start:0x00005840 end:0x00005880
+
+Ai2CppWiiFinal/P0074_RS2_Action_CounteredAttack_libs.cpp:
+	.text       start:0x00072E30 end:0x0007333C
+	.data       start:0x00005880 end:0x000058C0
+	.bss        start:0x000002E0 end:0x000002E8
+
+Ai2CppWiiFinal/P0074_RS2_Action_CounteredAttack.cpp:
+	.text       start:0x0007333C end:0x00073498
+	.data       start:0x000058C0 end:0x00005900
+
+Ai2CppWiiFinal/P0074_RS2_Tutorial_Slash_Strong_Bamboo_libs.cpp:
+	.text       start:0x00073498 end:0x00073784
+	.data       start:0x00005900 end:0x00005A18
+
+Ai2CppWiiFinal/P0075_RS2_Tutorial_Slash_Strong_Bamboo.cpp:
+	.text       start:0x00073784 end:0x0007395C
+	.data       start:0x00005A18 end:0x00005B30
+
+Ai2CppWiiFinal/P0075_RS2_Tutorial_Parry_libs.cpp:
+	.text       start:0x0007395C end:0x00074C1C
+	.data       start:0x00005B30 end:0x00005C48
+
+Ai2CppWiiFinal/P0075_RS2_Tutorial_Parry.cpp:
+	.text       start:0x00074C1C end:0x00074DF4
+	.data       start:0x00005C48 end:0x00005D60
+
+Ai2CppWiiFinal/P0076_RS2_MissionBoard_libs.cpp:
+	.text       start:0x00074DF4 end:0x00075984
+	.ctors      start:0x00000058 end:0x0000005C
+	.rodata     start:0x000017E0 end:0x00001808
+	.data       start:0x00005D60 end:0x00005D80
+	.bss        start:0x000002E8 end:0x000002F8
+
+Ai2CppWiiFinal/P0076_RS2_MissionBoard.cpp:
+	.text       start:0x00075984 end:0x00075D54
+	.data       start:0x00005D80 end:0x00005DA0
+	.bss        start:0x000002F8 end:0x00000300
+
+Ai2CppWiiFinal/P0077_RS2_Actionnable_libs.cpp:
+	.text       start:0x00075D54 end:0x00078188
+	.ctors      start:0x0000005C end:0x00000060
+	.rodata     start:0x00001808 end:0x000019B8
+	.data       start:0x00005DA0 end:0x00005E08
+	.bss        start:0x00000300 end:0x00000318
+
+Ai2CppWiiFinal/P0078_RS2_Actionnable_libs.cpp:
+	.text       start:0x00078188 end:0x00078968
+	.data       start:0x00005E08 end:0x00005F20
+
+Ai2CppWiiFinal/P0078_RS2_Actionnable.cpp:
+	.text       start:0x00078968 end:0x00079900
+	.ctors      start:0x00000060 end:0x00000064
+	.rodata     start:0x000019B8 end:0x00001A68
+	.data       start:0x00005F20 end:0x00006038
+	.bss        start:0x00000318 end:0x00000330
+
+Ai2CppWiiFinal/P0079_RS2_Breakable_Directional_libs.cpp:
+	.text       start:0x00079900 end:0x0007A004
+	.data       start:0x00006038 end:0x00006148
+
+Ai2CppWiiFinal/P0079_RS2_Breakable.cpp:
+	.text       start:0x0007A004 end:0x0007A118
+
+Ai2CppWiiFinal/P0080_RS2_Breakable_Directional.cpp:
+	.text       start:0x0007A118 end:0x0007A470
+	.data       start:0x00006148 end:0x00006258
+
+Ai2CppWiiFinal/P0081_RS2_PathKey_libs.cpp:
+	.text       start:0x0007A470 end:0x0007BD94
+	.ctors      start:0x00000064 end:0x00000068
+	.rodata     start:0x00001A68 end:0x00001AA8
+	.data       start:0x00006258 end:0x00006288
+	.bss        start:0x00000330 end:0x00000338
+
+Ai2CppWiiFinal/P0082_RS2_PathKey_libs.cpp:
+	.text       start:0x0007BD94 end:0x0007C398
+	.data       start:0x00006288 end:0x000062F8
+
+Ai2CppWiiFinal/P0082_RS2_PathKey.cpp:
+	.text       start:0x0007C398 end:0x0007C644
+	.data       start:0x000062F8 end:0x00006368
+
+Ai2CppWiiFinal/P0083_RS2_MultiTrigger_libs.cpp:
+	.text       start:0x0007C644 end:0x0007C858
+	.data       start:0x00006368 end:0x00006450
+
+Ai2CppWiiFinal/P0083_RS2_MultiTrigger.cpp:
+	.text       start:0x0007C858 end:0x0007D4BC
+	.data       start:0x00006450 end:0x00006570
+	.bss        start:0x00000338 end:0x00000340
+
+Ai2CppWiiFinal/P0084_RS2_BashDoor_libs.cpp:
+	.text       start:0x0007D4BC end:0x0007F224
+	.ctors      start:0x00000068 end:0x0000006C
+	.bss        start:0x00000340 end:0x00000350
+
+Ai2CppWiiFinal/P0085_Ingredient_LIB.cpp:
+	.text       start:0x0007F224 end:0x0007F69C
+
+Ai2CppWiiFinal/P0085_RS2_BashDoor_libs.cpp:
+	.text       start:0x0007F69C end:0x0007FCC4
+	.rodata     start:0x00001AA8 end:0x00001AB0
+	.data       start:0x00006570 end:0x00006778
+
+Ai2CppWiiFinal/P0085_RS2_LoadingDoor.cpp:
+	.text       start:0x0007FCC4 end:0x0007FF88
+
+Ai2CppWiiFinal/P0087_RS2_BashDoor.cpp:
+	.text       start:0x0007FF88 end:0x00081F40
+	.rodata     start:0x00001AB0 end:0x00001AD0
+	.data       start:0x00006778 end:0x00006980
+	.bss        start:0x00000350 end:0x00000358
+
+Ai2CppWiiFinal/P0089_RS2_WeaponPayneGun_libs.cpp:
+	.text       start:0x00081F40 end:0x0008266C
+	.rodata     start:0x00001AD0 end:0x00001AD8
+	.data       start:0x00006980 end:0x00006AF0
+	.bss        start:0x00000358 end:0x00000360
+
+Ai2CppWiiFinal/P0089_RS2_WeaponPayneGun.cpp:
+	.text       start:0x0008266C end:0x00082918
+	.data       start:0x00006AF0 end:0x00006C60
+
+Ai2CppWiiFinal/P0090_RS2_EnemyEnforcerSupport_libs.cpp:
+	.text       start:0x00082918 end:0x00084BD8
+	.rodata     start:0x00001AD8 end:0x00001AE8
+
+Ai2CppWiiFinal/P0091_RS2_EnemyEnforcerSupport_libs.cpp:
+	.text       start:0x00084BD8 end:0x00087D50
+	.rodata     start:0x00001AE8 end:0x00001B00
+	.data       start:0x00006C60 end:0x00006C88
+	.bss        start:0x00000360 end:0x00000368
+
+Ai2CppWiiFinal/P0092_RS2_EnemyEnforcerSupport_libs.cpp:
+	.text       start:0x00087D50 end:0x00087FA0
+	.data       start:0x00006C88 end:0x000073B0
+
+Ai2CppWiiFinal/P0092_RS2_EnemyEnforcerSupport.cpp:
+	.text       start:0x00087FA0 end:0x000886D8
+	.data       start:0x000073B0 end:0x00007AD8
+
+Ai2CppWiiFinal/P0093_RS2_EnemySword_libs.cpp:
+	.text       start:0x000886D8 end:0x0008931C
+	.data       start:0x00007AD8 end:0x000081F8
+
+Ai2CppWiiFinal/P0094_RS2_EnemySword.cpp:
+	.text       start:0x0008931C end:0x000894D4
+	.data       start:0x000081F8 end:0x00008918
+
+Ai2CppWiiFinal/P0094_RS2_Shockwave_libs.cpp:
+	.text       start:0x000894D4 end:0x0008A6B4
+	.ctors      start:0x0000006C end:0x00000070
+	.data       start:0x00008918 end:0x00008950
+	.bss        start:0x00000368 end:0x00000370
+
+Ai2CppWiiFinal/P0095_RS2_Shockwave.cpp:
+	.text       start:0x0008A6B4 end:0x0008AFD4
+	.data       start:0x00008950 end:0x00008988
+	.bss        start:0x00000370 end:0x00000388
+
+Ai2CppWiiFinal/P0095_RS2_Spawner_Player_libs.cpp:
+	.text       start:0x0008AFD4 end:0x0008D490
+	.rodata     start:0x00001B00 end:0x00001C48
+	.data       start:0x00008988 end:0x000089D0
+
+Ai2CppWiiFinal/P0096_RS2_Spawner_Player.cpp:
+	.text       start:0x0008D490 end:0x0008D744
+	.data       start:0x000089D0 end:0x00008A18
+
+Ai2CppWiiFinal/P0096_RS2_RestartPoint_libs.cpp:
+	.text       start:0x0008D744 end:0x0008DA10
+	.data       start:0x00008A18 end:0x00008A38
+
+Ai2CppWiiFinal/P0097_RS2_RestartPoint.cpp:
+	.text       start:0x0008DA10 end:0x0008DB6C
+	.data       start:0x00008A38 end:0x00008A58
+
+Ai2CppWiiFinal/P0097_RS2_Action_Slash2_libs.cpp:
+	.text       start:0x0008DB6C end:0x0008DE28
+	.rodata     start:0x00001C48 end:0x00001C50
+	.data       start:0x00008A58 end:0x00008A98
+
+Ai2CppWiiFinal/P0097_RS2_Action_Slash2.cpp:
+	.text       start:0x0008DE28 end:0x0008DF84
+	.data       start:0x00008A98 end:0x00008AD8
+
+Ai2CppWiiFinal/P0098_RS2_Action_Power_Shockwave_libs.cpp:
+	.text       start:0x0008DF84 end:0x0008E43C
+	.data       start:0x00008AD8 end:0x00008B18
+	.bss        start:0x00000388 end:0x00000390
+
+Ai2CppWiiFinal/P0098_RS2_Action_Power_Shockwave.cpp:
+	.text       start:0x0008E43C end:0x0008E598
+	.data       start:0x00008B18 end:0x00008B58
+
+Ai2CppWiiFinal/P0098_RS2_Action_Interaction_libs.cpp:
+	.text       start:0x0008E598 end:0x0008E6E4
+	.data       start:0x00008B58 end:0x00008B98
+
+Ai2CppWiiFinal/P0099_RS2_Action_Interaction.cpp:
+	.text       start:0x0008E6E4 end:0x0008E840
+	.data       start:0x00008B98 end:0x00008BD8
+
+Ai2CppWiiFinal/P0099_RS2_Action_Ingredient_Slash_libs.cpp:
+	.text       start:0x0008E840 end:0x0008F2A0
+	.rodata     start:0x00001C50 end:0x00001C98
+	.data       start:0x00008BD8 end:0x00008C18
+	.bss        start:0x00000390 end:0x00000398
+
+Ai2CppWiiFinal/P0099_RS2_Action_Ingredient.cpp:
+	.text       start:0x0008F2A0 end:0x0008F2B4
+
+Ai2CppWiiFinal/P0100_RS2_Action_Ingredient_Slash.cpp:
+	.text       start:0x0008F2B4 end:0x0008F410
+	.data       start:0x00008C18 end:0x00008C58
+
+Ai2CppWiiFinal/P0100_RS2_Action_FKSynchro_libs.cpp:
+	.text       start:0x0008F410 end:0x0008FD6C
+	.rodata     start:0x00001C98 end:0x00001CA0
+	.data       start:0x00008C58 end:0x00008C98
+	.bss        start:0x00000398 end:0x000003A0
+
+Ai2CppWiiFinal/P0100_RS2_Action_FKSynchro.cpp:
+	.text       start:0x0008FD6C end:0x0008FEC8
+	.data       start:0x00008C98 end:0x00008CD8
+
+Ai2CppWiiFinal/P0101_RS2_Action_HiddenMove_libs.cpp:
+	.text       start:0x0008FEC8 end:0x000902C0
+	.data       start:0x00008CD8 end:0x00008D18
+
+Ai2CppWiiFinal/P0101_RS2_Action_HiddenMove.cpp:
+	.text       start:0x000902C0 end:0x0009041C
+	.data       start:0x00008D18 end:0x00008D58
+
+Ai2CppWiiFinal/P0101_RS2_Action_ComboShoot_libs.cpp:
+	.text       start:0x0009041C end:0x000905F4
+	.data       start:0x00008D58 end:0x00008D98
+
+Ai2CppWiiFinal/P0102_RS2_Action_ComboShoot.cpp:
+	.text       start:0x000905F4 end:0x00090750
+	.data       start:0x00008D98 end:0x00008DD8
+
+Ai2CppWiiFinal/P0102_RS2_Camera3rd_libs.cpp:
+	.text       start:0x00090750 end:0x000913C4
+	.data       start:0x00008DD8 end:0x00008DF8
+	.bss        start:0x000003A0 end:0x000003A8
+
+Ai2CppWiiFinal/P0103_RS2_Camera3rd.cpp:
+	.text       start:0x000913C4 end:0x0009180C
+	.ctors      start:0x00000070 end:0x00000074
+	.data       start:0x00008DF8 end:0x00008E18
+	.bss        start:0x000003A8 end:0x000003B0
+
+Ai2CppWiiFinal/P0103_RS2_Tutorial_Shop_Dojo_libs.cpp:
+	.text       start:0x0009180C end:0x00091AB4
+	.data       start:0x00008E18 end:0x00008F30
+
+Ai2CppWiiFinal/P0103_RS2_Tutorial_Shop_Dojo.cpp:
+	.text       start:0x00091AB4 end:0x00091C8C
+	.data       start:0x00008F30 end:0x00009048
+
+Ai2CppWiiFinal/P0104_RS2_Tutorial_Power_Lift_libs.cpp:
+	.text       start:0x00091C8C end:0x00093858
+	.ctors      start:0x00000074 end:0x00000078
+	.data       start:0x00009048 end:0x00009160
+	.bss        start:0x000003B0 end:0x000003B8
+
+Ai2CppWiiFinal/P0105_RS2_Tutorial_Power_Lift.cpp:
+	.text       start:0x00093858 end:0x00093A30
+	.data       start:0x00009160 end:0x00009278
+
+Ai2CppWiiFinal/P0105_RS2_Tutorial_Power_FireAndForget_libs.cpp:
+	.text       start:0x00093A30 end:0x00094F88
+	.rodata     start:0x00001CA0 end:0x00001CA8
+	.data       start:0x00009278 end:0x000093B0
+
+Ai2CppWiiFinal/P0106_RS2_Tutorial_Power_FireAndForget.cpp:
+	.text       start:0x00094F88 end:0x00095160
+	.data       start:0x000093B0 end:0x000094C8
+
+Ai2CppWiiFinal/P0106_RS2_Timer_libs.cpp:
+	.text       start:0x00095160 end:0x0009658C
+	.rodata     start:0x00001CA8 end:0x00001CF0
+	.data       start:0x000094C8 end:0x00009528
+
+Ai2CppWiiFinal/P0107_RS2_Timer_libs.cpp:
+	.text       start:0x0009658C end:0x00096898
+	.data       start:0x00009528 end:0x000095A0
+
+Ai2CppWiiFinal/P0107_RS2_Timer.cpp:
+	.text       start:0x00096898 end:0x00096BFC
+	.data       start:0x000095A0 end:0x00009618
+
+Ai2CppWiiFinal/P0108_RS2_CliffNotifier_libs.cpp:
+	.text       start:0x00096BFC end:0x00096DDC
+	.data       start:0x00009618 end:0x00009638
+
+Ai2CppWiiFinal/P0108_RS2_CliffNotifier.cpp:
+	.text       start:0x00096DDC end:0x000971FC
+	.rodata     start:0x00001CF0 end:0x00001D08
+	.data       start:0x00009638 end:0x00009658
+	.bss        start:0x000003B8 end:0x000003C0
+
+Ai2CppWiiFinal/P0109_RS2_Swinger_libs.cpp:
+	.text       start:0x000971FC end:0x00097C98
+	.data       start:0x00009658 end:0x00009718
+	.bss        start:0x000003C0 end:0x000003C8
+
+Ai2CppWiiFinal/P0109_RS2_Swinger.cpp:
+	.text       start:0x00097C98 end:0x00098454
+	.rodata     start:0x00001D08 end:0x00001D10
+	.data       start:0x00009718 end:0x000097D8
+
+Ai2CppWiiFinal/P0110_RS2_Hud_libs.cpp:
+	.text       start:0x00098454 end:0x0009ABD0
+	.rodata     start:0x00001D10 end:0x00001D50
+	.bss        start:0x000003C8 end:0x000003E8
+
+Ai2CppWiiFinal/P0111_RS2_Hud_libs.cpp:
+	.text       start:0x0009ABD0 end:0x0009DB38
+	.rodata     start:0x00001D50 end:0x00001DD0
+	.data       start:0x000097D8 end:0x000099E8
+
+Ai2CppWiiFinal/P0112_RS2_Hud_libs.cpp:
+	.text       start:0x0009DB38 end:0x0009FE50
+	.rodata     start:0x00001DD0 end:0x00001E40
+	.bss        start:0x000003E8 end:0x000003F8
+
+Ai2CppWiiFinal/P0113_RS2_Hud_libs.cpp:
+	.text       start:0x0009FE50 end:0x000A17E0
+	.ctors      start:0x00000078 end:0x00000080
+	.rodata     start:0x00001E40 end:0x00001E94
+	.bss        start:0x000003F8 end:0x00000400
+
+Ai2CppWiiFinal/P0114_RS2_Hud_libs.cpp:
+	.text       start:0x000A17E0 end:0x000A4664
+	.ctors      start:0x00000080 end:0x00000084
+	.rodata     start:0x00001E94 end:0x00001F10
+	.bss        start:0x00000400 end:0x00000408
+
+Ai2CppWiiFinal/P0115_RS2_Hud_libs.cpp:
+	.text       start:0x000A4664 end:0x000A7288
+	.ctors      start:0x00000084 end:0x00000088
+	.rodata     start:0x00001F10 end:0x00002028
+	.data       start:0x000099E8 end:0x00009A10
+	.bss        start:0x00000408 end:0x00000420
+
+Ai2CppWiiFinal/P0116_RS2_Hud_libs.cpp:
+	.text       start:0x000A7288 end:0x000A7584
+	.ctors      start:0x00000088 end:0x0000008C
+	.data       start:0x00009A10 end:0x00009A60
+
+Ai2CppWiiFinal/P0116_RS2_Hud.cpp:
+	.text       start:0x000A7584 end:0x000A7BCC
+	.rodata     start:0x00002028 end:0x00002038
+	.data       start:0x00009A60 end:0x00009AB0
+	.bss        start:0x00000420 end:0x00000428
+
+Ai2CppWiiFinal/P0117_RS2_SliceVolumeFake_libs.cpp:
+	.text       start:0x000A7BCC end:0x000A9A84
+	.ctors      start:0x0000008C end:0x00000090
+	.rodata     start:0x00002038 end:0x00002050
+	.data       start:0x00009AB0 end:0x00009BB0
+	.bss        start:0x00000428 end:0x00000438
+
+Ai2CppWiiFinal/P0118_RS2_SliceVolumeFake.cpp:
+	.text       start:0x000A9A84 end:0x000AA678
+	.ctors      start:0x00000090 end:0x00000094
+	.rodata     start:0x00002050 end:0x00002070
+	.data       start:0x00009BB0 end:0x00009CB0
+	.bss        start:0x00000438 end:0x00000440
+
+Ai2CppWiiFinal/P0118_RS2_WeaponTommyGunFps_libs.cpp:
+	.text       start:0x000AA678 end:0x000AB2D0
+	.rodata     start:0x00002070 end:0x00002210
+	.data       start:0x00009CB0 end:0x00009E20
+
+Ai2CppWiiFinal/P0119_RS2_WeaponTommyGunFps.cpp:
+	.text       start:0x000AB2D0 end:0x000AB5C0
+	.data       start:0x00009E20 end:0x00009F90
+	.bss        start:0x00000440 end:0x00000448
+
+Ai2CppWiiFinal/P0119_RS2_WeaponShotgunFPS_libs.cpp:
+	.text       start:0x000AB5C0 end:0x000AC224
+	.rodata     start:0x00002210 end:0x000023C0
+	.data       start:0x00009F90 end:0x0000A100
+
+Ai2CppWiiFinal/P0120_RS2_WeaponShotgunFPS.cpp:
+	.text       start:0x000AC224 end:0x000AC514
+	.data       start:0x0000A100 end:0x0000A270
+	.bss        start:0x00000448 end:0x00000450
+
+Ai2CppWiiFinal/P0120_RS2_WeaponAssaultRifle_libs.cpp:
+	.text       start:0x000AC514 end:0x000ACED0
+	.rodata     start:0x000023C0 end:0x000023C8
+	.data       start:0x0000A270 end:0x0000A3E0
+	.bss        start:0x00000450 end:0x00000458
+
+Ai2CppWiiFinal/P0121_RS2_WeaponAssaultRifle.cpp:
+	.text       start:0x000ACED0 end:0x000AD208
+	.data       start:0x0000A3E0 end:0x0000A550
+
+Ai2CppWiiFinal/P0121_RS2_EnemyEnforcerOkaji_libs.cpp:
+	.text       start:0x000AD208 end:0x000AFDC8
+	.ctors      start:0x00000094 end:0x00000098
+	.rodata     start:0x000023C8 end:0x000023D8
+	.data       start:0x0000A550 end:0x0000A5E8
+	.bss        start:0x00000458 end:0x00000468
+
+Ai2CppWiiFinal/P0122_RS2_EnemyEnforcerOkaji_libs.cpp:
+	.text       start:0x000AFDC8 end:0x000B2CC4
+	.rodata     start:0x000023D8 end:0x000023E0
+	.data       start:0x0000A5E8 end:0x0000A668
+	.bss        start:0x00000468 end:0x00000478
+
+Ai2CppWiiFinal/P0123_RS2_EnemyEnforcerOkaji_libs.cpp:
+	.text       start:0x000B2CC4 end:0x000B5D04
+	.rodata     start:0x000023E0 end:0x000023F0
+	.data       start:0x0000A668 end:0x0000A738
+
+Ai2CppWiiFinal/P0124_RS2_EnemyEnforcerOkaji_libs.cpp:
+	.text       start:0x000B5D04 end:0x000B63C8
+	.data       start:0x0000A738 end:0x0000AE60
+
+Ai2CppWiiFinal/P0124_RS2_EnemyEnforcerOkaji.cpp:
+	.text       start:0x000B63C8 end:0x000B705C
+	.data       start:0x0000AE60 end:0x0000B588
+
+Ai2CppWiiFinal/P0125_RS2_BarksManager_libs.cpp:
+	.text       start:0x000B705C end:0x000B8414
+	.rodata     start:0x000023F0 end:0x00002558
+	.data       start:0x0000B588 end:0x0000B6C0
+
+Ai2CppWiiFinal/P0126_RS2_BarksManager.cpp:
+	.text       start:0x000B8414 end:0x000B8740
+	.data       start:0x0000B6C0 end:0x0000B6E0
+
+Ai2CppWiiFinal/P0126_RS2_BarksBank_libs.cpp:
+	.text       start:0x000B8740 end:0x000B91F4
+	.ctors      start:0x00000098 end:0x0000009C
+	.rodata     start:0x00002558 end:0x00002910
+	.data       start:0x0000B6E0 end:0x0000B7E0
+	.bss        start:0x00000478 end:0x00000480
+
+Ai2CppWiiFinal/P0127_RS2_BarksBank.cpp:
+	.text       start:0x000B91F4 end:0x000B9684
+	.ctors      start:0x0000009C end:0x000000A0
+	.rodata     start:0x00002910 end:0x00002968
+	.data       start:0x0000B7E0 end:0x0000B800
+	.bss        start:0x00000480 end:0x00000488
+
+Ai2CppWiiFinal/P0127_FightSpawnPoint_libs.cpp:
+	.text       start:0x000B9684 end:0x000BAC94
+	.bss        start:0x00000488 end:0x00000490
+
+Ai2CppWiiFinal/P0128_FightSpawnPoint_libs.cpp:
+	.text       start:0x000BAC94 end:0x000BB494
+	.data       start:0x0000B800 end:0x0000B848
+
+Ai2CppWiiFinal/P0129_FightSpawnPoint.cpp:
+	.text       start:0x000BB494 end:0x000BB7D4
+	.data       start:0x0000B848 end:0x0000B890
+	.bss        start:0x00000490 end:0x00000498
+
+Ai2CppWiiFinal/P0129_FightShootPoint_libs.cpp:
+	.text       start:0x000BB7D4 end:0x000BBBD0
+	.data       start:0x0000B890 end:0x0000B8B0
+
+Ai2CppWiiFinal/P0130_FightShootPoint.cpp:
+	.text       start:0x000BBBD0 end:0x000BBD74
+	.data       start:0x0000B8B0 end:0x0000B8D0
+
+Ai2CppWiiFinal/P0130_RS2_EnemyEnforcerCommander_libs.cpp:
+	.text       start:0x000BBD74 end:0x000BD0AC
+	.rodata     start:0x00002968 end:0x00002970
+	.data       start:0x0000B8D0 end:0x0000BFF8
+	.bss        start:0x00000498 end:0x000004A0
+
+Ai2CppWiiFinal/P0131_RS2_EnemyEnforcerCommander.cpp:
+	.text       start:0x000BD0AC end:0x000BD338
+	.data       start:0x0000BFF8 end:0x0000C720
+
+Ai2CppWiiFinal/P0131_RS2_Action_Slash_Parried_libs.cpp:
+	.text       start:0x000BD338 end:0x000BD6D8
+	.data       start:0x0000C720 end:0x0000C760
+
+Ai2CppWiiFinal/P0132_RS2_Action_Slash_Parried.cpp:
+	.text       start:0x000BD6D8 end:0x000BD834
+	.data       start:0x0000C760 end:0x0000C7A0
+
+Ai2CppWiiFinal/P0132_RS2_Action_SlashSpam_libs.cpp:
+	.text       start:0x000BD834 end:0x000BDADC
+	.data       start:0x0000C7A0 end:0x0000C7E0
+
+Ai2CppWiiFinal/P0132_RS2_Action_SlashSpam.cpp:
+	.text       start:0x000BDADC end:0x000BDC38
+	.data       start:0x0000C7E0 end:0x0000C820
+
+Ai2CppWiiFinal/P0133_RS2_Action_Template_libs.cpp:
+	.text       start:0x000BDC38 end:0x000BE318
+	.data       start:0x0000C820 end:0x0000C8F0
+
+Ai2CppWiiFinal/P0133_RS2_Action_Template.cpp:
+	.text       start:0x000BE318 end:0x000C3540
+	.rodata     start:0x00002970 end:0x00005F08
+	.data       start:0x0000C8F0 end:0x0000C938
+	.bss        start:0x000004A0 end:0x000004A8
+
+Ai2CppWiiFinal/P0134_RS2_Action_Template.cpp:
+	.text       start:0x000C3540 end:0x000C8348
+
+Ai2CppWiiFinal/P0135_RS2_Tutorial_Slash_Strong_Reminder_libs.cpp:
+	.text       start:0x000C8348 end:0x000C856C
+	.data       start:0x0000C938 end:0x0000CA50
+
+Ai2CppWiiFinal/P0135_RS2_Tutorial_Slash_Strong_Reminder.cpp:
+	.text       start:0x000C856C end:0x000C8744
+	.data       start:0x0000CA50 end:0x0000CB68
+
+Ai2CppWiiFinal/P0135_RS2_Tutorial_Dummy_libs.cpp:
+	.text       start:0x000C8744 end:0x000CB334
+	.rodata     start:0x00005F08 end:0x00005F1C
+	.data       start:0x0000CB68 end:0x0000CBB4
+	.bss        start:0x000004A8 end:0x000004B8
+
+Ai2CppWiiFinal/P0136_RS2_Tutorial_Dummy_libs.cpp:
+	.text       start:0x000CB334 end:0x000CDAA0
+
+Ai2CppWiiFinal/P0137_RS2_Tutorial_Dummy_libs.cpp:
+	.text       start:0x000CDAA0 end:0x000D0A4C
+	.rodata     start:0x00005F1C end:0x00005F20
+	.data       start:0x0000CBB4 end:0x0000CC20
+	.bss        start:0x000004B8 end:0x00000500
+
+Ai2CppWiiFinal/P0138_RS2_Tutorial_Dummy_libs.cpp:
+	.text       start:0x000D0A4C end:0x000D0FB0
+	.ctors      start:0x000000A0 end:0x000000A4
+	.data       start:0x0000CC20 end:0x0000CCE0
+
+Ai2CppWiiFinal/P0138_RS2_Tutorial_Dummy.cpp:
+	.text       start:0x000D0FB0 end:0x000D34D8
+	.rodata     start:0x00005F20 end:0x00005F40
+	.data       start:0x0000CCE0 end:0x0000CDDC
+	.bss        start:0x00000500 end:0x00000508
+
+Ai2CppWiiFinal/P0139_RS2_Tutorial_Dummy.cpp:
+	.text       start:0x000D34D8 end:0x000D3760
+	.ctors      start:0x000000A4 end:0x000000A8
+	.data       start:0x0000CDDC end:0x0000CE98
+
+Ai2CppWiiFinal/P0139_RS2_Tutorial_Dodge_libs.cpp:
+	.text       start:0x000D3760 end:0x000D48F0
+	.rodata     start:0x00005F40 end:0x00005F48
+	.data       start:0x0000CE98 end:0x0000CFF8
+
+Ai2CppWiiFinal/P0140_RS2_Tutorial_Dodge.cpp:
+	.text       start:0x000D48F0 end:0x000D4AC8
+	.data       start:0x0000CFF8 end:0x0000D110
+
+Ai2CppWiiFinal/P0140_RS2_WiideoMgr_libs.cpp:
+	.text       start:0x000D4AC8 end:0x000D57D8
+	.ctors      start:0x000000A8 end:0x000000AC
+	.rodata     start:0x00005F48 end:0x00005F50
+	.data       start:0x0000D110 end:0x0000D130
+	.bss        start:0x00000508 end:0x00000518
+
+Ai2CppWiiFinal/P0141_RS2_WiideoMgr.cpp:
+	.text       start:0x000D57D8 end:0x000D5C44
+	.ctors      start:0x000000AC end:0x000000B0
+	.rodata     start:0x00005F50 end:0x00005F60
+	.data       start:0x0000D130 end:0x0000D150
+	.bss        start:0x00000518 end:0x00000520
+
+Ai2CppWiiFinal/P0141_RS2_AppearanceManager_libs.cpp:
+	.text       start:0x000D5C44 end:0x000D6DD0
+	.rodata     start:0x00005F60 end:0x00005FA0
+	.data       start:0x0000D150 end:0x0000D220
+
+Ai2CppWiiFinal/P0142_RS2_AppearanceManager.cpp:
+	.text       start:0x000D6DD0 end:0x000D7090
+	.data       start:0x0000D220 end:0x0000D290
+
+Ai2CppWiiFinal/P0143_RS2_PickUpSpawner_libs.cpp:
+	.text       start:0x000D7090 end:0x000D7D4C
+	.ctors      start:0x000000B0 end:0x000000B4
+	.rodata     start:0x00005FA0 end:0x00005FD0
+	.data       start:0x0000D290 end:0x0000D2D8
+	.bss        start:0x00000520 end:0x00000528
+
+Ai2CppWiiFinal/P0144_RS2_PickUpSpawner.cpp:
+	.text       start:0x000D7D4C end:0x000D7FD4
+	.data       start:0x0000D2D8 end:0x0000D320
+
+Ai2CppWiiFinal/P0144_RS2_ChestSpawner_libs.cpp:
+	.text       start:0x000D7FD4 end:0x000D8E90
+	.ctors      start:0x000000B4 end:0x000000B8
+	.rodata     start:0x00005FD0 end:0x00005FE0
+	.data       start:0x0000D320 end:0x0000D3B0
+	.bss        start:0x00000528 end:0x00000530
+
+Ai2CppWiiFinal/P0145_RS2_ChestSpawner.cpp:
+	.text       start:0x000D8E90 end:0x000D8FEC
+	.data       start:0x0000D3B0 end:0x0000D3D0
+
+Ai2CppWiiFinal/P0145_RS2_SafePlaceManager_Saloon_libs.cpp:
+	.text       start:0x000D8FEC end:0x000DBE54
+
+Ai2CppWiiFinal/P0146_RS2_SafePlaceManager_Saloon_libs.cpp:
+	.text       start:0x000DBE54 end:0x000DCE68
+	.ctors      start:0x000000B8 end:0x000000BC
+	.data       start:0x0000D3D0 end:0x0000D528
+	.bss        start:0x00000530 end:0x00000538
+
+Ai2CppWiiFinal/P0147_RS2_SafePlaceManager_Saloon.cpp:
+	.text       start:0x000DCE68 end:0x000DDB08
+	.data       start:0x0000D528 end:0x0000D680
+	.bss        start:0x00000538 end:0x00000540
+
+Ai2CppWiiFinal/P0148_RS2_Trigger_Volume_Oriented_libs.cpp:
+	.text       start:0x000DDB08 end:0x000DF080
+	.rodata     start:0x00005FE0 end:0x000060C8
+	.data       start:0x0000D680 end:0x0000D7E0
+
+Ai2CppWiiFinal/P0149_RS2_Trigger_Volume_Oriented.cpp:
+	.text       start:0x000DF080 end:0x000DF5E4
+	.data       start:0x0000D7E0 end:0x0000D8E8
+	.bss        start:0x00000540 end:0x00000548
+
+Ai2CppWiiFinal/P0150_RS2_EnemyNinjaTroop_libs.cpp:
+	.text       start:0x000DF5E4 end:0x000E2D10
+	.rodata     start:0x000060C8 end:0x00006100
+
+Ai2CppWiiFinal/P0151_RS2_EnemyNinjaTroop_libs.cpp:
+	.text       start:0x000E2D10 end:0x000E51A0
+	.rodata     start:0x00006100 end:0x00006110
+	.data       start:0x0000D8E8 end:0x0000E008
+	.bss        start:0x00000548 end:0x00000558
+
+Ai2CppWiiFinal/P0152_RS2_EnemyNinjaTroop.cpp:
+	.text       start:0x000E51A0 end:0x000E5A44
+	.data       start:0x0000E008 end:0x0000E728
+
+Ai2CppWiiFinal/P0152_FightCoverPoint_libs.cpp:
+	.text       start:0x000E5A44 end:0x000E5DE4
+	.data       start:0x0000E728 end:0x0000E748
+
+Ai2CppWiiFinal/P0153_FightCoverPoint.cpp:
+	.text       start:0x000E5DE4 end:0x000E5F40
+	.data       start:0x0000E748 end:0x0000E768
+
+Ai2CppWiiFinal/P0153_RS2_Targetting_Manager_libs.cpp:
+	.text       start:0x000E5F40 end:0x000E90A8
+	.ctors      start:0x000000BC end:0x000000C0
+	.rodata     start:0x00006110 end:0x00006248
+	.bss        start:0x00000558 end:0x00000584
+
+Ai2CppWiiFinal/P0154_RS2_Targetting_Manager_libs.cpp:
+	.text       start:0x000E90A8 end:0x000EAC20
+	.data       start:0x0000E768 end:0x0000E790
+	.bss        start:0x00000584 end:0x000005A8
+
+Ai2CppWiiFinal/P0155_RS2_Targetting_Manager.cpp:
+	.text       start:0x000EAC20 end:0x000EADFC
+	.data       start:0x0000E790 end:0x0000E7B8
+
+Ai2CppWiiFinal/P0155_RS2_Quest_libs.cpp:
+	.text       start:0x000EADFC end:0x000EBEF4
+	.rodata     start:0x00006248 end:0x00006258
+
+Ai2CppWiiFinal/P0156_RS2_Quest_libs.cpp:
+	.text       start:0x000EBEF4 end:0x000EC328
+	.data       start:0x0000E7B8 end:0x0000E820
+
+Ai2CppWiiFinal/P0156_RS2_Quest.cpp:
+	.text       start:0x000EC328 end:0x000EC628
+	.data       start:0x0000E820 end:0x0000E888
+
+Ai2CppWiiFinal/P0157_RS2_InventoryManager_libs.cpp:
+	.text       start:0x000EC628 end:0x000EE19C
+	.rodata     start:0x00006258 end:0x00006518
+	.bss        start:0x000005A8 end:0x000005B0
+
+Ai2CppWiiFinal/P0158_RS2_InventoryManager_libs.cpp:
+	.text       start:0x000EE19C end:0x000EEF5C
+	.ctors      start:0x000000C0 end:0x000000C4
+	.data       start:0x0000E888 end:0x0000E8D0
+
+Ai2CppWiiFinal/P0159_RS2_InventoryManager.cpp:
+	.text       start:0x000EEF5C end:0x000EF15C
+	.data       start:0x0000E8D0 end:0x0000E918
+
+Ai2CppWiiFinal/P0159_RS2_Action_Slash4_libs.cpp:
+	.text       start:0x000EF15C end:0x000EF424
+	.data       start:0x0000E918 end:0x0000E958
+
+Ai2CppWiiFinal/P0159_RS2_Action_Slash4.cpp:
+	.text       start:0x000EF424 end:0x000EF580
+	.data       start:0x0000E958 end:0x0000E998
+
+Ai2CppWiiFinal/P0160_RS2_Action_Parried_libs.cpp:
+	.text       start:0x000EF580 end:0x000EFA1C
+	.data       start:0x0000E998 end:0x0000E9D8
+
+Ai2CppWiiFinal/P0160_RS2_Action_Parried.cpp:
+	.text       start:0x000EFA1C end:0x000EFB78
+	.data       start:0x0000E9D8 end:0x0000EA18
+
+Ai2CppWiiFinal/P0160_RS2_Action_Counter_Failed_libs.cpp:
+	.text       start:0x000EFB78 end:0x000EFE70
+	.data       start:0x0000EA18 end:0x0000EA58
+
+Ai2CppWiiFinal/P0161_RS2_Action_Counter_Failed.cpp:
+	.text       start:0x000EFE70 end:0x000EFFCC
+	.data       start:0x0000EA58 end:0x0000EA98
+
+Ai2CppWiiFinal/P0161_RS2_Pawn_libs.cpp:
+	.text       start:0x000EFFCC end:0x000F0F84
+
+Ai2CppWiiFinal/P0162_RS2_Pawn_libs.cpp:
+	.text       start:0x000F0F84 end:0x000F2678
+	.ctors      start:0x000000C4 end:0x000000C8
+	.data       start:0x0000EA98 end:0x0000EBA0
+	.bss        start:0x000005B0 end:0x000005C0
+
+Ai2CppWiiFinal/P0163_RS2_Pawn.cpp:
+	.text       start:0x000F2678 end:0x000F2858
+	.data       start:0x0000EBA0 end:0x0000ECA8
+
+Ai2CppWiiFinal/P0163_RS2_SafePlaceManager_TeleportMap_libs.cpp:
+	.text       start:0x000F2858 end:0x000F2E84
+	.ctors      start:0x000000C8 end:0x000000CC
+	.data       start:0x0000ECA8 end:0x0000EE00
+	.bss        start:0x000005C0 end:0x000005C8
+
+Ai2CppWiiFinal/P0164_RS2_SafePlaceManager_TeleportMap.cpp:
+	.text       start:0x000F2E84 end:0x000F347C
+	.data       start:0x0000EE00 end:0x0000EF58
+	.bss        start:0x000005C8 end:0x000005D0
+
+Ai2CppWiiFinal/P0165_RS2_SafePlaceManager_Sheriff_libs.cpp:
+	.text       start:0x000F347C end:0x000F5F20
+	.rodata     start:0x00006518 end:0x00006520
+	.data       start:0x0000EF58 end:0x0000F168
+
+Ai2CppWiiFinal/P0166_RS2_SafePlaceManager_Sheriff.cpp:
+	.text       start:0x000F5F20 end:0x000F6B98
+	.rodata     start:0x00006520 end:0x00006568
+	.data       start:0x0000F168 end:0x0000F2C0
+	.bss        start:0x000005D0 end:0x000005D8
+
+Ai2CppWiiFinal/P0167_RS2_PathManager_libs.cpp:
+	.text       start:0x000F6B98 end:0x000F7F94
+	.ctors      start:0x000000CC end:0x000000D0
+	.rodata     start:0x00006568 end:0x000065A0
+	.data       start:0x0000F2C0 end:0x0000F2E0
+	.bss        start:0x000005D8 end:0x000005E0
+
+Ai2CppWiiFinal/P0168_RS2_PathManager_libs.cpp:
+	.text       start:0x000F7F94 end:0x000F8010
+
+Ai2CppWiiFinal/P0168_RS2_PathManager.cpp:
+	.text       start:0x000F8010 end:0x000F8288
+	.data       start:0x0000F2E0 end:0x0000F300
+	.bss        start:0x000005E0 end:0x000005E8
+
+Ai2CppWiiFinal/P0168_RS2_EnemyJackalHeavy_libs.cpp:
+	.text       start:0x000F8288 end:0x000F983C
+	.rodata     start:0x000065A0 end:0x000065FC
+	.data       start:0x0000F300 end:0x0000F328
+	.bss        start:0x000005E8 end:0x000005EC
+
+Ai2CppWiiFinal/P0169_RS2_EnemyJackalHeavy_libs.cpp:
+	.text       start:0x000F983C end:0x000FC76C
+	.ctors      start:0x000000D0 end:0x000000D4
+	.rodata     start:0x000065FC end:0x00006620
+	.bss        start:0x000005EC end:0x00000604
+
+Ai2CppWiiFinal/P0170_RS2_EnemyJackalHeavy_libs.cpp:
+	.text       start:0x000FC76C end:0x000FDCD4
+	.ctors      start:0x000000D4 end:0x000000D8
+	.data       start:0x0000F328 end:0x0000FA48
+	.bss        start:0x00000604 end:0x00000608
+
+Ai2CppWiiFinal/P0171_RS2_EnemyJackalHeavy.cpp:
+	.text       start:0x000FDCD4 end:0x000FDED4
+	.data       start:0x0000FA48 end:0x00010168
+
+Ai2CppWiiFinal/P0171_RS2_Input_Base_libs.cpp:
+	.text       start:0x000FDED4 end:0x000FEB94
+	.rodata     start:0x00006620 end:0x000066A8
+	.data       start:0x00010168 end:0x000101A0
+
+Ai2CppWiiFinal/P0172_RS2_Input_Base.cpp:
+	.text       start:0x000FEB94 end:0x000FED6C
+	.data       start:0x000101A0 end:0x000101D8
+
+Ai2CppWiiFinal/P0172_RS2_Action_Sprint.cpp:
+	.text       start:0x000FED6C end:0x000FF1F8
+	.data       start:0x000101D8 end:0x00010258
+
+Ai2CppWiiFinal/P0173_RS2_Action_Slash5_libs.cpp:
+	.text       start:0x000FF1F8 end:0x000FF4C0
+	.data       start:0x00010258 end:0x00010298
+
+Ai2CppWiiFinal/P0173_RS2_Action_Slash5.cpp:
+	.text       start:0x000FF4C0 end:0x000FF61C
+	.data       start:0x00010298 end:0x000102D8
+
+Ai2CppWiiFinal/P0173_RS2_Action_Obstacle_Cross_libs.cpp:
+	.text       start:0x000FF61C end:0x000FFB78
+	.data       start:0x000102D8 end:0x00010318
+
+Ai2CppWiiFinal/P0174_RS2_Action_Obstacle_Cross.cpp:
+	.text       start:0x000FFB78 end:0x000FFCD4
+	.data       start:0x00010318 end:0x00010358
+
+Ai2CppWiiFinal/P0174_RS2_Action_Scripted_libs.cpp:
+	.text       start:0x000FFCD4 end:0x0010002C
+	.data       start:0x00010358 end:0x00010398
+
+Ai2CppWiiFinal/P0174_RS2_Action_Scripted.cpp:
+	.text       start:0x0010002C end:0x00100188
+	.data       start:0x00010398 end:0x000103D8
+
+Ai2CppWiiFinal/P0175_RS2_Action_CounteredAttackPushBack_libs.cpp:
+	.text       start:0x00100188 end:0x001005D4
+	.data       start:0x000103D8 end:0x00010418
+
+Ai2CppWiiFinal/P0175_RS2_Action_CounteredAttackPushBack.cpp:
+	.text       start:0x001005D4 end:0x00100730
+	.data       start:0x00010418 end:0x00010458
+
+Ai2CppWiiFinal/P0175_RS2_Actor_libs.cpp:
+	.text       start:0x00100730 end:0x00101040
+	.rodata     start:0x000066A8 end:0x000066F8
+
+Ai2CppWiiFinal/P0176_RS2_Actor_libs.cpp:
+	.text       start:0x00101040 end:0x00101810
+	.data       start:0x00010458 end:0x00010510
+
+Ai2CppWiiFinal/P0177_RS2_Actor.cpp:
+	.text       start:0x00101810 end:0x001019DC
+	.data       start:0x00010510 end:0x000105C8
+
+Ai2CppWiiFinal/P0177_Geea_Manager_libs.cpp:
+	.text       start:0x001019DC end:0x00103338
+	.rodata     start:0x000066F8 end:0x00006750
+
+Ai2CppWiiFinal/P0178_Geea_Manager_libs.cpp:
+	.text       start:0x00103338 end:0x00105834
+	.rodata     start:0x00006750 end:0x00006848
+
+Ai2CppWiiFinal/P0179_Geea_Manager_libs.cpp:
+	.text       start:0x00105834 end:0x001064F0
+	.rodata     start:0x00006848 end:0x00006880
+	.data       start:0x000105C8 end:0x000105E8
+
+Ai2CppWiiFinal/P0179_Geea_Manager.cpp:
+	.text       start:0x001064F0 end:0x00106734
+	.data       start:0x000105E8 end:0x00010608
+	.bss        start:0x00000608 end:0x00000610
+
+Ai2CppWiiFinal/P0180_RS2_Tutorial_HiddenMove_libs.cpp:
+	.text       start:0x00106734 end:0x00109358
+	.ctors      start:0x000000D8 end:0x000000DC
+	.data       start:0x00010608 end:0x00010780
+	.bss        start:0x00000610 end:0x00000620
+
+Ai2CppWiiFinal/P0181_RS2_Tutorial_HiddenMove.cpp:
+	.text       start:0x00109358 end:0x00109530
+	.data       start:0x00010780 end:0x00010898
+
+Ai2CppWiiFinal/P0181__RS2_Univers_SCR_libs.cpp:
+	.text       start:0x00109530 end:0x0010AB24
+	.rodata     start:0x00006880 end:0x000069C0
+	.data       start:0x00010898 end:0x000108B8
+
+Ai2CppWiiFinal/P0182__RS2_Univers_SCR.cpp:
+	.text       start:0x0010AB24 end:0x0010AFE4
+	.data       start:0x000108B8 end:0x000108D8
+	.bss        start:0x00000620 end:0x00000628
+
+Ai2CppWiiFinal/P0182_RS2_SwingerZ_libs.cpp:
+	.text       start:0x0010AFE4 end:0x0010B370
+	.data       start:0x000108D8 end:0x00010990
+	.bss        start:0x00000628 end:0x00000630
+
+Ai2CppWiiFinal/P0183_RS2_SwingerZ.cpp:
+	.text       start:0x0010B370 end:0x0010B6C0
+	.data       start:0x00010990 end:0x00010A48
+
+Ai2CppWiiFinal/P0183_RS2_SoundManager_libs.cpp:
+	.text       start:0x0010B6C0 end:0x0010C844
+	.rodata     start:0x000069C0 end:0x00006C50
+	.data       start:0x00010A48 end:0x00010A68
+
+Ai2CppWiiFinal/P0184_RS2_SoundManager_libs.cpp:
+	.text       start:0x0010C844 end:0x0010C898
+
+Ai2CppWiiFinal/P0184_RS2_SoundManager.cpp:
+	.text       start:0x0010C898 end:0x0010CFC8
+	.rodata     start:0x00006C50 end:0x00006E50
+	.data       start:0x00010A68 end:0x00010A88
+	.bss        start:0x00000630 end:0x00000638
+
+Ai2CppWiiFinal/P0184_RS2_SafePlace_Character_libs.cpp:
+	.text       start:0x0010CFC8 end:0x0010D218
+	.data       start:0x00010A88 end:0x00010AA8
+
+Ai2CppWiiFinal/P0185_RS2_SafePlace_Character.cpp:
+	.text       start:0x0010D218 end:0x0010D4E8
+	.data       start:0x00010AA8 end:0x00010AC8
+	.bss        start:0x00000638 end:0x00000640
+
+Ai2CppWiiFinal/P0185_RS2_DamagingVolume_libs.cpp:
+	.text       start:0x0010D4E8 end:0x0010E2AC
+	.data       start:0x00010AC8 end:0x00010B00
+	.bss        start:0x00000640 end:0x00000650
+
+Ai2CppWiiFinal/P0186_RS2_DamagingVolume.cpp:
+	.text       start:0x0010E2AC end:0x0010E608
+	.rodata     start:0x00006E50 end:0x00006EC0
+	.data       start:0x00010B00 end:0x00010B38
+	.bss        start:0x00000650 end:0x00000658
+
+Ai2CppWiiFinal/P0186_Trigger_Gateway_libs.cpp:
+	.text       start:0x0010E608 end:0x0010EB24
+	.rodata     start:0x00006EC0 end:0x00006EE0
+	.data       start:0x00010B38 end:0x00010B58
+
+Ai2CppWiiFinal/P0187_Trigger_Gateway.cpp:
+	.text       start:0x0010EB24 end:0x0010EE18
+	.data       start:0x00010B58 end:0x00010B78
+	.bss        start:0x00000658 end:0x00000660
+
+Ai2CppWiiFinal/P0187_RS2_DoorSimple_libs.cpp:
+	.text       start:0x0010EE18 end:0x0010F4F8
+	.data       start:0x00010B78 end:0x00010B98
+	.bss        start:0x00000660 end:0x00000670
+
+Ai2CppWiiFinal/P0188_RS2_DoorSimple.cpp:
+	.text       start:0x0010F4F8 end:0x0010F6F8
+	.data       start:0x00010B98 end:0x00010BB8
+
+Ai2CppWiiFinal/P0188_RS2_EnemyNinjaSupport_libs.cpp:
+	.text       start:0x0010F6F8 end:0x00110A44
+	.rodata     start:0x00006EE0 end:0x00006EE8
+
+Ai2CppWiiFinal/P0189_RS2_EnemyNinjaSupport_libs.cpp:
+	.text       start:0x00110A44 end:0x00113A7C
+	.rodata     start:0x00006EE8 end:0x00006EF0
+	.bss        start:0x00000670 end:0x00000688
+
+Ai2CppWiiFinal/P0190_RS2_EnemyNinjaSupport_libs.cpp:
+	.text       start:0x00113A7C end:0x00114A40
+	.data       start:0x00010BB8 end:0x000112F8
+
+Ai2CppWiiFinal/P0190_RS2_EnemyNinjaSupport.cpp:
+	.text       start:0x00114A40 end:0x00115224
+	.data       start:0x000112F8 end:0x00011A38
+
+Ai2CppWiiFinal/P0191_RS2_EnemyJackalTrooper_libs.cpp:
+	.text       start:0x00115224 end:0x001182C8
+	.rodata     start:0x00006EF0 end:0x00006F00
+	.data       start:0x00011A38 end:0x00011A60
+
+Ai2CppWiiFinal/P0192_RS2_EnemyJackalTrooper_libs.cpp:
+	.text       start:0x001182C8 end:0x001199DC
+	.ctors      start:0x000000DC end:0x000000E0
+	.rodata     start:0x00006F00 end:0x00006F08
+	.data       start:0x00011A60 end:0x000121A8
+	.bss        start:0x00000688 end:0x00000690
+
+Ai2CppWiiFinal/P0193_RS2_EnemyJackalTrooper.cpp:
+	.text       start:0x001199DC end:0x00119BB4
+	.data       start:0x000121A8 end:0x000128C8
+
+Ai2CppWiiFinal/P0193_RS2_EnemyJackalTank_libs.cpp:
+	.text       start:0x00119BB4 end:0x0011B290
+	.rodata     start:0x00006F08 end:0x00006F10
+	.data       start:0x000128C8 end:0x00013030
+
+Ai2CppWiiFinal/P0194_RS2_EnemyJackalTank.cpp:
+	.text       start:0x0011B290 end:0x0011B468
+	.data       start:0x00013030 end:0x00013750
+
+Ai2CppWiiFinal/P0194_RS2_PlrPower_Earthquake_libs.cpp:
+	.text       start:0x0011B468 end:0x0011C39C
+	.data       start:0x00013750 end:0x00013788
+	.bss        start:0x00000690 end:0x000006A8
+
+Ai2CppWiiFinal/P0195_RS2_PlrPower_Earthquake.cpp:
+	.text       start:0x0011C39C end:0x0011C7A8
+	.data       start:0x00013788 end:0x000137C0
+	.bss        start:0x000006A8 end:0x000006B0
+
+Ai2CppWiiFinal/P0195_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x0011C7A8 end:0x0011F2AC
+	.rodata     start:0x00006F10 end:0x00006F18
+	.data       start:0x000137C0 end:0x000137F0
+
+Ai2CppWiiFinal/P0196_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x0011F2AC end:0x00122308
+	.ctors      start:0x000000E0 end:0x000000E4
+	.rodata     start:0x00006F18 end:0x00006F40
+	.bss        start:0x000006B0 end:0x000006D0
+
+Ai2CppWiiFinal/P0197_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00122308 end:0x00125884
+	.rodata     start:0x00006F40 end:0x00006F58
+	.bss        start:0x000006D0 end:0x000006E0
+
+Ai2CppWiiFinal/P0198_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00125884 end:0x00127A28
+	.ctors      start:0x000000E4 end:0x000000E8
+	.bss        start:0x000006E0 end:0x000006E8
+
+Ai2CppWiiFinal/P0199_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00127A28 end:0x0012A9AC
+	.bss        start:0x000006E8 end:0x000006F0
+
+Ai2CppWiiFinal/P0200_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x0012A9AC end:0x0012E128
+	.data       start:0x000137F0 end:0x00013830
+
+Ai2CppWiiFinal/P0201_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x0012E128 end:0x00131070
+	.rodata     start:0x00006F58 end:0x00006F70
+	.bss        start:0x000006F0 end:0x0000071C
+
+Ai2CppWiiFinal/P0202_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00131070 end:0x00134038
+	.rodata     start:0x00006F70 end:0x000070B0
+	.data       start:0x00013830 end:0x00013858
+
+Ai2CppWiiFinal/P0203_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00134038 end:0x00136FEC
+	.rodata     start:0x000070B0 end:0x000070E4
+	.data       start:0x00013858 end:0x00013878
+	.bss        start:0x0000071C end:0x0000072C
+
+Ai2CppWiiFinal/P0204_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00136FEC end:0x00139EE8
+	.rodata     start:0x000070E4 end:0x000070FC
+
+Ai2CppWiiFinal/P0205_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00139EE8 end:0x0013D228
+	.rodata     start:0x000070FC end:0x00007104
+	.bss        start:0x0000072C end:0x00000740
+
+Ai2CppWiiFinal/P0206_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x0013D228 end:0x001401CC
+	.rodata     start:0x00007104 end:0x00007148
+	.bss        start:0x00000740 end:0x00000748
+
+Ai2CppWiiFinal/P0207_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x001401CC end:0x001419BC
+	.ctors      start:0x000000E8 end:0x000000EC
+
+Ai2CppWiiFinal/P0208_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x001419BC end:0x001429F0
+
+Ai2CppWiiFinal/P0209_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x001429F0 end:0x00144644
+	.bss        start:0x00000748 end:0x0000074C
+
+Ai2CppWiiFinal/P0210_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00144644 end:0x00145C7C
+	.ctors      start:0x000000EC end:0x000000F0
+	.bss        start:0x0000074C end:0x00000750
+
+Ai2CppWiiFinal/P0211_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00145C7C end:0x00147ED4
+	.bss        start:0x00000750 end:0x00000758
+
+Ai2CppWiiFinal/P0212_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x00147ED4 end:0x001494EC
+	.rodata     start:0x00007148 end:0x00007340
+	.bss        start:0x00000758 end:0x0000075C
+
+Ai2CppWiiFinal/P0213_RS2_Pawn_Player_libs.cpp:
+	.text       start:0x001494EC end:0x0014A2F8
+	.ctors      start:0x000000F0 end:0x000000F4
+	.rodata     start:0x00007340 end:0x00007368
+	.data       start:0x00013878 end:0x000139A0
+	.bss        start:0x0000075C end:0x00000768
+
+Ai2CppWiiFinal/P0213_RS2_Pawn_Player.cpp:
+	.text       start:0x0014A2F8 end:0x0014B954
+	.rodata     start:0x00007368 end:0x00007458
+	.data       start:0x000139A0 end:0x00013AC8
+	.bss        start:0x00000768 end:0x00000778
+
+Ai2CppWiiFinal/P0214_RS2_Pawn_Player.cpp:
+	.text       start:0x0014B954 end:0x0014BAA8
+	.ctors      start:0x000000F4 end:0x000000F8
+
+Ai2CppWiiFinal/P0214_RS2_Input_PS2_libs.cpp:
+	.text       start:0x0014BAA8 end:0x0014BBAC
+	.data       start:0x00013AC8 end:0x00013B00
+
+Ai2CppWiiFinal/P0214_RS2_Input_PS2.cpp:
+	.text       start:0x0014BBAC end:0x0014BEBC
+	.data       start:0x00013B00 end:0x00013B38
+	.bss        start:0x00000778 end:0x00000780
+
+Ai2CppWiiFinal/P0215_RS2_Action_Slash6_libs.cpp:
+	.text       start:0x0014BEBC end:0x0014C190
+	.data       start:0x00013B38 end:0x00013B78
+
+Ai2CppWiiFinal/P0215_RS2_Action_Slash6.cpp:
+	.text       start:0x0014C190 end:0x0014C2EC
+	.data       start:0x00013B78 end:0x00013BB8
+
+Ai2CppWiiFinal/P0215_RS2_Action_Shoot6_libs.cpp:
+	.text       start:0x0014C2EC end:0x0014C634
+	.rodata     start:0x00007458 end:0x00007460
+	.data       start:0x00013BB8 end:0x00013BF8
+
+Ai2CppWiiFinal/P0216_RS2_Action_Shoot6.cpp:
+	.text       start:0x0014C634 end:0x0014C790
+	.data       start:0x00013BF8 end:0x00013C38
+
+Ai2CppWiiFinal/P0216_RS2_Action_Fire_And_Forget_Shoot_libs.cpp:
+	.text       start:0x0014C790 end:0x0014CB74
+	.data       start:0x00013C38 end:0x00013C78
+
+Ai2CppWiiFinal/P0216_RS2_Action_Fire_And_Forget_Shoot.cpp:
+	.text       start:0x0014CB74 end:0x0014CCD0
+	.data       start:0x00013C78 end:0x00013CB8
+
+Ai2CppWiiFinal/P0217_RS2_Tutorial_Power_Shockwave_libs.cpp:
+	.text       start:0x0014CCD0 end:0x0014E300
+	.ctors      start:0x000000F8 end:0x000000FC
+	.data       start:0x00013CB8 end:0x00013DD0
+	.bss        start:0x00000780 end:0x00000788
+
+Ai2CppWiiFinal/P0217_RS2_Tutorial_Power_Shockwave.cpp:
+	.text       start:0x0014E300 end:0x0014E4D8
+	.data       start:0x00013DD0 end:0x00013EE8
+
+Ai2CppWiiFinal/P0218_RS2_Tutorial_Parry_Directional_libs.cpp:
+	.text       start:0x0014E4D8 end:0x00150600
+	.ctors      start:0x000000FC end:0x00000100
+	.rodata     start:0x00007460 end:0x00007468
+	.data       start:0x00013EE8 end:0x00014000
+	.bss        start:0x00000788 end:0x00000790
+
+Ai2CppWiiFinal/P0219_RS2_Tutorial_Parry_Directional.cpp:
+	.text       start:0x00150600 end:0x001507D8
+	.data       start:0x00014000 end:0x00014118
+
+Ai2CppWiiFinal/P0219_RS2_Tutorial_libs.cpp:
+	.text       start:0x001507D8 end:0x00151D44
+	.ctors      start:0x00000100 end:0x00000104
+	.rodata     start:0x00007468 end:0x00007470
+	.data       start:0x00014118 end:0x00014168
+	.bss        start:0x00000790 end:0x000007A0
+
+Ai2CppWiiFinal/P0220_RS2_Tutorial_libs.cpp:
+	.text       start:0x00151D44 end:0x00153418
+	.ctors      start:0x00000104 end:0x00000108
+	.rodata     start:0x00007470 end:0x00007488
+	.bss        start:0x000007A0 end:0x000007C0
+
+Ai2CppWiiFinal/P0221_RS2_Tutorial_libs.cpp:
+	.text       start:0x00153418 end:0x0015364C
+	.data       start:0x00014168 end:0x00014280
+
+Ai2CppWiiFinal/P0221_RS2_Tutorial.cpp:
+	.text       start:0x0015364C end:0x00153CA0
+	.ctors      start:0x00000108 end:0x0000010C
+	.data       start:0x00014280 end:0x00014398
+	.bss        start:0x000007C0 end:0x000007C8
+
+Ai2CppWiiFinal/P0221_RS2_SwingerShaker_libs.cpp:
+	.text       start:0x00153CA0 end:0x00154200
+	.data       start:0x00014398 end:0x000143B8
+
+Ai2CppWiiFinal/P0222_RS2_SwingerShaker.cpp:
+	.text       start:0x00154200 end:0x001547D4
+	.data       start:0x000143B8 end:0x000143D8
+
+Ai2CppWiiFinal/P0222_RS2_Halo_libs.cpp:
+	.text       start:0x001547D4 end:0x00154A94
+	.data       start:0x000143D8 end:0x000143F8
+	.bss        start:0x000007C8 end:0x000007D0
+
+Ai2CppWiiFinal/P0222_RS2_Halo.cpp:
+	.text       start:0x00154A94 end:0x00154D64
+	.data       start:0x000143F8 end:0x00014418
+
+Ai2CppWiiFinal/P0223_RS2_Elevator_libs.cpp:
+	.text       start:0x00154D64 end:0x0015673C
+	.rodata     start:0x00007488 end:0x000075C0
+	.data       start:0x00014418 end:0x000144F8
+	.bss        start:0x000007D0 end:0x000007E0
+
+Ai2CppWiiFinal/P0224_RS2_Elevator.cpp:
+	.text       start:0x0015673C end:0x00156AE4
+	.data       start:0x000144F8 end:0x00014568
+
+Ai2CppWiiFinal/P0224_RS2_BigDestroyablePrefab_libs.cpp:
+	.text       start:0x00156AE4 end:0x001577C0
+	.rodata     start:0x000075C0 end:0x00007600
+	.data       start:0x00014568 end:0x000145D8
+	.bss        start:0x000007E0 end:0x000007E8
+
+Ai2CppWiiFinal/P0225_RS2_BigDestroyablePrefab.cpp:
+	.text       start:0x001577C0 end:0x00157A80
+	.data       start:0x000145D8 end:0x00014648
+
+Ai2CppWiiFinal/P0225_RS2_MinimapBeacon_libs.cpp:
+	.text       start:0x00157A80 end:0x001587CC
+	.rodata     start:0x00007600 end:0x00007640
+	.data       start:0x00014648 end:0x000146C0
+
+Ai2CppWiiFinal/P0226_RS2_MinimapBeacon_libs.cpp:
+	.text       start:0x001587CC end:0x00158ACC
+	.data       start:0x000146C0 end:0x00014730
+
+Ai2CppWiiFinal/P0226_RS2_MinimapBeacon.cpp:
+	.text       start:0x00158ACC end:0x00158E04
+	.rodata     start:0x00007640 end:0x00007660
+	.data       start:0x00014730 end:0x000147A0
+
+Ai2CppWiiFinal/P0227_RS2_CrossDoor_libs.cpp:
+	.text       start:0x00158E04 end:0x0015A384
+	.ctors      start:0x0000010C end:0x00000110
+	.rodata     start:0x00007660 end:0x000076B8
+	.bss        start:0x000007E8 end:0x000007F8
+
+Ai2CppWiiFinal/P0228_RS2_CrossDoor_libs.cpp:
+	.text       start:0x0015A384 end:0x0015AA88
+	.data       start:0x000147A0 end:0x000148D0
+
+Ai2CppWiiFinal/P0228_RS2_CrossDoor.cpp:
+	.text       start:0x0015AA88 end:0x0015B004
+	.ctors      start:0x00000110 end:0x00000114
+	.rodata     start:0x000076B8 end:0x000076E8
+	.data       start:0x000148D0 end:0x00014A08
+	.bss        start:0x000007F8 end:0x00000800
+
+Ai2CppWiiFinal/P0229_RS2_EnemyNinjaTank_libs.cpp:
+	.text       start:0x0015B004 end:0x0015C218
+	.rodata     start:0x000076E8 end:0x000076F0
+	.data       start:0x00014A08 end:0x00015130
+	.bss        start:0x00000800 end:0x00000810
+
+Ai2CppWiiFinal/P0230_RS2_EnemyNinjaTank.cpp:
+	.text       start:0x0015C218 end:0x0015C5F4
+	.data       start:0x00015130 end:0x00015858
+
+Ai2CppWiiFinal/P0231_RS2_EnemyNinjaCommander_libs.cpp:
+	.text       start:0x0015C5F4 end:0x0015F540
+	.rodata     start:0x000076F0 end:0x000076F8
+	.data       start:0x00015858 end:0x000158D8
+	.bss        start:0x00000810 end:0x00000818
+
+Ai2CppWiiFinal/P0232_RS2_EnemyNinjaCommander_libs.cpp:
+	.text       start:0x0015F540 end:0x00161C60
+	.rodata     start:0x000076F8 end:0x00007728
+	.data       start:0x000158D8 end:0x00015FF8
+
+Ai2CppWiiFinal/P0233_RS2_EnemyNinjaCommander.cpp:
+	.text       start:0x00161C60 end:0x0016205C
+	.data       start:0x00015FF8 end:0x00016718
+
+Ai2CppWiiFinal/P0233_RS2_EnemyJackalBossPayne_libs.cpp:
+	.text       start:0x0016205C end:0x00164844
+	.rodata     start:0x00007728 end:0x00007730
+	.bss        start:0x00000818 end:0x00000820
+
+Ai2CppWiiFinal/P0234_RS2_EnemyJackalBossPayne_libs.cpp:
+	.text       start:0x00164844 end:0x0016790C
+	.ctors      start:0x00000114 end:0x00000118
+	.data       start:0x00016718 end:0x000167A8
+	.bss        start:0x00000820 end:0x00000850
+
+Ai2CppWiiFinal/P0235_RS2_EnemyJackalBossPayne_libs.cpp:
+	.text       start:0x0016790C end:0x001687A4
+	.rodata     start:0x00007730 end:0x00007738
+	.data       start:0x000167A8 end:0x00016EE8
+
+Ai2CppWiiFinal/P0235_RS2_EnemyJackalBossPayne.cpp:
+	.text       start:0x001687A4 end:0x00168F34
+	.ctors      start:0x00000118 end:0x0000011C
+	.data       start:0x00016EE8 end:0x00017628
+	.bss        start:0x00000850 end:0x00000858
+
+Ai2CppWiiFinal/P0236_RS2_EnemyEnforcerHeavy_libs.cpp:
+	.text       start:0x00168F34 end:0x0016B40C
+	.ctors      start:0x0000011C end:0x00000120
+	.rodata     start:0x00007738 end:0x00007748
+	.data       start:0x00017628 end:0x000176B0
+	.bss        start:0x00000858 end:0x00000868
+
+Ai2CppWiiFinal/P0237_RS2_EnemyEnforcerHeavy_libs.cpp:
+	.text       start:0x0016B40C end:0x0016DE98
+	.rodata     start:0x00007748 end:0x00007750
+	.data       start:0x000176B0 end:0x00017DD0
+
+Ai2CppWiiFinal/P0238_RS2_EnemyEnforcerHeavy.cpp:
+	.text       start:0x0016DE98 end:0x0016E438
+	.data       start:0x00017DD0 end:0x000184F0
+
+Ai2CppWiiFinal/P0238_RS2_Input_Wiimote_libs.cpp:
+	.text       start:0x0016E438 end:0x0016EAC0
+
+Ai2CppWiiFinal/P0239_MTH_tt_Matrix44.cpp:
+	.text       start:0x0016EAC0 end:0x0016EB44
+
+Ai2CppWiiFinal/P0239_RS2_Input_Wiimote_libs.cpp:
+	.text       start:0x0016EB44 end:0x001719E4
+
+Ai2CppWiiFinal/P0240_RS2_Input_Wiimote_libs.cpp:
+	.text       start:0x001719E4 end:0x00174B24
+	.rodata     start:0x00007750 end:0x00007780
+
+Ai2CppWiiFinal/P0241_RS2_Input_Wiimote_libs.cpp:
+	.text       start:0x00174B24 end:0x00176BE0
+	.rodata     start:0x00007780 end:0x00007788
+	.data       start:0x000184F0 end:0x00018540
+
+Ai2CppWiiFinal/P0242_RS2_Input_Wiimote_libs.cpp:
+	.text       start:0x00176BE0 end:0x00176C70
+
+Ai2CppWiiFinal/P0242_RS2_Input_Wiimote.cpp:
+	.text       start:0x00176C70 end:0x00177700
+	.data       start:0x00018540 end:0x00018590
+	.bss        start:0x00000868 end:0x00000878
+
+Ai2CppWiiFinal/P0242_RS2_Action_Synchro_libs.cpp:
+	.text       start:0x00177700 end:0x00177DEC
+	.data       start:0x00018590 end:0x000185D0
+
+Ai2CppWiiFinal/P0243_RS2_Action_Synchro.cpp:
+	.text       start:0x00177DEC end:0x00177F48
+	.data       start:0x000185D0 end:0x00018610
+
+Ai2CppWiiFinal/P0243_RS2_Action_Grabbed_libs.cpp:
+	.text       start:0x00177F48 end:0x00178710
+	.data       start:0x00018610 end:0x00018650
+
+Ai2CppWiiFinal/P0243_RS2_Action_Grabbed.cpp:
+	.text       start:0x00178710 end:0x0017886C
+	.data       start:0x00018650 end:0x00018690
+
+Ai2CppWiiFinal/P0244_RS2_Action_Cross_Door_libs.cpp:
+	.text       start:0x0017886C end:0x001795DC
+	.ctors      start:0x00000120 end:0x00000124
+	.rodata     start:0x00007788 end:0x000077E0
+	.data       start:0x00018690 end:0x000186D0
+	.bss        start:0x00000878 end:0x00000880
+
+Ai2CppWiiFinal/P0244_RS2_Action_Cross_Door.cpp:
+	.text       start:0x001795DC end:0x00179738
+	.data       start:0x000186D0 end:0x00018710
+
+Ai2CppWiiFinal/P0244_RS2_SaveManager_libs.cpp:
+	.text       start:0x00179738 end:0x0017AF14
+	.rodata     start:0x000077E0 end:0x00007C00
+	.data       start:0x00018710 end:0x00018788
+	.bss        start:0x00000880 end:0x00000898
+
+Ai2CppWiiFinal/P0245_RS2_SaveManager_libs.cpp:
+	.text       start:0x0017AF14 end:0x0017AFD4
+
+Ai2CppWiiFinal/P0245_RS2_SaveManager.cpp:
+	.text       start:0x0017AFD4 end:0x0017C988
+	.rodata     start:0x00007C00 end:0x00007F50
+	.data       start:0x00018788 end:0x000187E0
+	.bss        start:0x00000898 end:0x000008B8
+
+Ai2CppWiiFinal/P0246_RS2_RTCManager_libs.cpp:
+	.text       start:0x0017C988 end:0x0017CC1C
+	.data       start:0x000187E0 end:0x00018800
+
+Ai2CppWiiFinal/P0246_RS2_RTCManager.cpp:
+	.text       start:0x0017CC1C end:0x0017CD78
+	.data       start:0x00018800 end:0x00018820
+
+Ai2CppWiiFinal/P0246_RS2_Tutorial_Video_Manager_libs.cpp:
+	.text       start:0x0017CD78 end:0x0017D2D0
+	.rodata     start:0x00007F50 end:0x00007F98
+	.data       start:0x00018820 end:0x00018840
+	.bss        start:0x000008B8 end:0x000008C0
+
+Ai2CppWiiFinal/P0247_RS2_Tutorial_Video_Manager.cpp:
+	.text       start:0x0017D2D0 end:0x0017D654
+	.ctors      start:0x00000124 end:0x00000128
+	.rodata     start:0x00007F98 end:0x00007FA8
+	.data       start:0x00018840 end:0x00018860
+	.bss        start:0x000008C0 end:0x000008C8
+
+Ai2CppWiiFinal/P0247_RS2_DamageReceiver_libs.cpp:
+	.text       start:0x0017D654 end:0x0017D8D0
+	.data       start:0x00018860 end:0x00018918
+
+Ai2CppWiiFinal/P0247_RS2_DamageReceiver.cpp:
+	.text       start:0x0017D8D0 end:0x0017DABC
+	.data       start:0x00018918 end:0x000189D0
+
+Ai2CppWiiFinal/P0248_RS2_SafePlaceManager_libs.cpp:
+	.text       start:0x0017DABC end:0x0017EB5C
+	.ctors      start:0x00000128 end:0x00000130
+	.rodata     start:0x00007FA8 end:0x00007FE0
+	.data       start:0x000189D0 end:0x00018A18
+	.bss        start:0x000008C8 end:0x000008E0
+
+Ai2CppWiiFinal/P0249_RS2_SafePlaceManager.cpp:
+	.text       start:0x0017EB5C end:0x0017EF04
+	.data       start:0x00018A18 end:0x00018A60
+	.bss        start:0x000008E0 end:0x000008E8
+
+Ai2CppWiiFinal/P0249_RS2_FlickeringLight_libs.cpp:
+	.text       start:0x0017EF04 end:0x0017F37C
+	.rodata     start:0x00007FE0 end:0x00008050
+	.data       start:0x00018A60 end:0x00018A80
+
+Ai2CppWiiFinal/P0250_RS2_FlickeringLight.cpp:
+	.text       start:0x0017F37C end:0x0017F924
+	.data       start:0x00018A80 end:0x00018AA0
+
+Ai2CppWiiFinal/P0250_RS2_SliceVolume_libs.cpp:
+	.text       start:0x0017F924 end:0x00182284
+	.ctors      start:0x00000130 end:0x00000134
+	.rodata     start:0x00008050 end:0x00008060
+	.bss        start:0x000008E8 end:0x00000900
+
+Ai2CppWiiFinal/P0251_RS2_SliceVolume_libs.cpp:
+	.text       start:0x00182284 end:0x0018248C
+	.data       start:0x00018AA0 end:0x00018B58
+
+Ai2CppWiiFinal/P0251_RS2_SliceVolume.cpp:
+	.text       start:0x0018248C end:0x00182F00
+	.ctors      start:0x00000134 end:0x00000138
+	.rodata     start:0x00008060 end:0x00008080
+	.data       start:0x00018B58 end:0x00018C10
+	.bss        start:0x00000900 end:0x00000908
+
+Ai2CppWiiFinal/P0252_RS2_Trigger_Base_libs.cpp:
+	.text       start:0x00182F00 end:0x0018338C
+	.data       start:0x00018C10 end:0x00018CF0
+
+Ai2CppWiiFinal/P0252_RS2_Trigger_Base.cpp:
+	.text       start:0x0018338C end:0x0018387C
+	.data       start:0x00018CF0 end:0x00018DD8
+	.bss        start:0x00000908 end:0x00000910
+
+Ai2CppWiiFinal/P0253_RS2_MultiTimedTrigger_libs.cpp:
+	.text       start:0x0018387C end:0x0018421C
+	.rodata     start:0x00008080 end:0x000080A0
+	.data       start:0x00018DD8 end:0x00018EE8
+	.bss        start:0x00000910 end:0x00000918
+
+Ai2CppWiiFinal/P0253_RS2_MultiTimedTrigger.cpp:
+	.text       start:0x0018421C end:0x00184928
+	.data       start:0x00018EE8 end:0x00018FD0
+	.bss        start:0x00000918 end:0x00000928
+
+Ai2CppWiiFinal/P0254_RS2_LoadingDoor_libs.cpp:
+	.text       start:0x00184928 end:0x00185C54
+	.ctors      start:0x00000138 end:0x0000013C
+	.rodata     start:0x000080A0 end:0x000080B8
+	.bss        start:0x00000928 end:0x00000938
+
+Ai2CppWiiFinal/P0255_RS2_LoadingDoor_libs.cpp:
+	.text       start:0x00185C54 end:0x00186C44
+	.rodata     start:0x000080B8 end:0x00008110
+	.data       start:0x00018FD0 end:0x00019220
+
+Ai2CppWiiFinal/P0256_RS2_LoadingDoor.cpp:
+	.text       start:0x00186C44 end:0x001871F8
+	.data       start:0x00019220 end:0x00019420
+	.bss        start:0x00000938 end:0x00000940
+
+Ai2CppWiiFinal/P0257_RS2_CrossDoor_Simple_libs.cpp:
+	.text       start:0x001871F8 end:0x00187BCC
+	.rodata     start:0x00008110 end:0x00008118
+	.data       start:0x00019420 end:0x00019558
+
+Ai2CppWiiFinal/P0258_RS2_CrossDoor_Simple.cpp:
+	.text       start:0x00187BCC end:0x00187FB8
+	.data       start:0x00019558 end:0x00019690
+
+Ai2CppWiiFinal/P0259_FakeNpcShadow_libs.cpp:
+	.text       start:0x00187FB8 end:0x00188918
+	.ctors      start:0x0000013C end:0x00000140
+	.data       start:0x00019690 end:0x000196B0
+	.bss        start:0x00000940 end:0x00000948
+
+Ai2CppWiiFinal/P0259_FakeNpcShadow.cpp:
+	.text       start:0x00188918 end:0x00188BD8
+	.ctors      start:0x00000140 end:0x00000144
+	.data       start:0x000196B0 end:0x000196D0
+	.bss        start:0x00000948 end:0x00000950
+
+Ai2CppWiiFinal/P0260_RS2_ComboNode_libs.cpp:
+	.text       start:0x00188BD8 end:0x00188D54
+	.data       start:0x000196D0 end:0x000196F0
+
+Ai2CppWiiFinal/P0260_RS2_ComboNode.cpp:
+	.text       start:0x00188D54 end:0x00188EC0
+	.data       start:0x000196F0 end:0x00019710
+
+Ai2CppWiiFinal/P0260_RS2_Cam_FPS_libs.cpp:
+	.text       start:0x00188EC0 end:0x00189C6C
+
+Ai2CppWiiFinal/P0261_RS2_Cam_FPS_libs.cpp:
+	.text       start:0x00189C6C end:0x0018CB64
+	.data       start:0x00019710 end:0x00019780
+	.bss        start:0x00000950 end:0x00000958
+
+Ai2CppWiiFinal/P0262_RS2_Cam_FPS_libs.cpp:
+	.text       start:0x0018CB64 end:0x0018FB98
+	.ctors      start:0x00000144 end:0x00000148
+	.rodata     start:0x00008118 end:0x000081B8
+
+Ai2CppWiiFinal/P0263_RS2_Cam_FPS_libs.cpp:
+	.text       start:0x0018FB98 end:0x00193230
+	.rodata     start:0x000081B8 end:0x000081C4
+	.bss        start:0x00000958 end:0x00000960
+
+Ai2CppWiiFinal/P0264_RS2_Cam_FPS_libs.cpp:
+	.text       start:0x00193230 end:0x001936C8
+	.ctors      start:0x00000148 end:0x0000014C
+	.rodata     start:0x000081C4 end:0x000081E0
+	.data       start:0x00019780 end:0x000197A0
+	.bss        start:0x00000960 end:0x00000968
+
+Ai2CppWiiFinal/P0264_RS2_Cam_FPS.cpp:
+	.text       start:0x001936C8 end:0x0019446C
+	.data       start:0x000197A0 end:0x000197C0
+	.bss        start:0x00000968 end:0x00000980
+
+Ai2CppWiiFinal/P0265_RS2_Action_Power_Charging_libs.cpp:
+	.text       start:0x0019446C end:0x00194C7C
+	.rodata     start:0x000081E0 end:0x00008228
+	.data       start:0x000197C0 end:0x00019800
+
+Ai2CppWiiFinal/P0265_RS2_Action_Power_Charging.cpp:
+	.text       start:0x00194C7C end:0x00194DD8
+	.data       start:0x00019800 end:0x00019840
+
+Ai2CppWiiFinal/P0265_RS2_Action_PowerSlash_libs.cpp:
+	.text       start:0x00194DD8 end:0x001953F8
+	.data       start:0x00019840 end:0x00019880
+
+Ai2CppWiiFinal/P0266_RS2_Action_PowerSlash.cpp:
+	.text       start:0x001953F8 end:0x00195554
+	.data       start:0x00019880 end:0x000198C0
+
+Ai2CppWiiFinal/P0266_RS2_Action_Land_libs.cpp:
+	.text       start:0x00195554 end:0x001957E0
+	.data       start:0x000198C0 end:0x00019900
+
+Ai2CppWiiFinal/P0266_RS2_Action_Land.cpp:
+	.text       start:0x001957E0 end:0x0019593C
+	.data       start:0x00019900 end:0x00019940
+
+Ai2CppWiiFinal/P0267_RS2_Action_Death_libs.cpp:
+	.text       start:0x0019593C end:0x00195E3C
+	.ctors      start:0x0000014C end:0x00000150
+	.data       start:0x00019940 end:0x00019980
+	.bss        start:0x00000980 end:0x00000988
+
+Ai2CppWiiFinal/P0267_RS2_Action_Death.cpp:
+	.text       start:0x00195E3C end:0x00195F98
+	.data       start:0x00019980 end:0x000199C0
+
+Ai2CppWiiFinal/P0267_RS2_Action_Dash_Dazed_libs.cpp:
+	.text       start:0x00195F98 end:0x0019626C
+	.data       start:0x000199C0 end:0x00019A00
+
+Ai2CppWiiFinal/P0268_RS2_Action_Dash_Dazed.cpp:
+	.text       start:0x0019626C end:0x001963C8
+	.data       start:0x00019A00 end:0x00019A40
+
+Ai2CppWiiFinal/P0268_LoadingMonitor_libs.cpp:
+	.text       start:0x001963C8 end:0x001966B0
+	.rodata     start:0x00008228 end:0x00008248
+	.data       start:0x00019A40 end:0x00019A60
+
+Ai2CppWiiFinal/P0268_LoadingMonitor.cpp:
+	.text       start:0x001966B0 end:0x00196F8C
+	.rodata     start:0x00008248 end:0x000083A8
+	.data       start:0x00019A60 end:0x00019A80
+	.bss        start:0x00000988 end:0x00000990
+
+Ai2CppWiiFinal/P0269_RS2_Tutorial_Block_libs.cpp:
+	.text       start:0x00196F8C end:0x001991B4
+	.ctors      start:0x00000150 end:0x00000154
+	.rodata     start:0x000083A8 end:0x000083B8
+	.data       start:0x00019A80 end:0x00019BA0
+	.bss        start:0x00000990 end:0x00000998
+
+Ai2CppWiiFinal/P0270_RS2_Tutorial_Block.cpp:
+	.text       start:0x001991B4 end:0x0019938C
+	.data       start:0x00019BA0 end:0x00019CC0
+
+Ai2CppWiiFinal/P0270_RS2_SwitchWMP_libs.cpp:
+	.text       start:0x0019938C end:0x0019BB88
+	.ctors      start:0x00000154 end:0x00000158
+	.rodata     start:0x000083B8 end:0x000083C8
+	.bss        start:0x00000998 end:0x000009A0
+
+Ai2CppWiiFinal/P0271_RS2_SwitchWMP_libs.cpp:
+	.text       start:0x0019BB88 end:0x0019DAE0
+	.ctors      start:0x00000158 end:0x0000015C
+	.rodata     start:0x000083C8 end:0x00008468
+	.data       start:0x00019CC0 end:0x00019F08
+	.bss        start:0x000009A0 end:0x000009A8
+
+Ai2CppWiiFinal/P0273_RS2_SwitchWMP.cpp:
+	.text       start:0x0019DAE0 end:0x0019E22C
+	.rodata     start:0x00008468 end:0x000084A8
+	.data       start:0x00019F08 end:0x0001A0E8
+	.bss        start:0x000009A8 end:0x000009B0
+
+Ai2CppWiiFinal/P0274_RS2_PickUpManager_libs.cpp:
+	.text       start:0x0019E22C end:0x001A0320
+	.rodata     start:0x000084A8 end:0x00008510
+	.data       start:0x0001A0E8 end:0x0001A130
+
+Ai2CppWiiFinal/P0275_RS2_PickUpManager.cpp:
+	.text       start:0x001A0320 end:0x001A050C
+	.data       start:0x0001A130 end:0x0001A150
+
+Ai2CppWiiFinal/P0275_RS2_PickUp_libs.cpp:
+	.text       start:0x001A050C end:0x001A3918
+	.rodata     start:0x00008510 end:0x00008548
+	.data       start:0x0001A150 end:0x0001A188
+	.bss        start:0x000009B0 end:0x000009D8
+
+Ai2CppWiiFinal/P0276_RS2_PickUp_libs.cpp:
+	.text       start:0x001A3918 end:0x001A4914
+	.ctors      start:0x0000015C end:0x00000164
+	.rodata     start:0x00008548 end:0x000085A0
+	.data       start:0x0001A188 end:0x0001A258
+	.bss        start:0x000009D8 end:0x000009E0
+
+Ai2CppWiiFinal/P0277_RS2_PickUp.cpp:
+	.text       start:0x001A4914 end:0x001A4D1C
+	.rodata     start:0x000085A0 end:0x000085B8
+	.data       start:0x0001A258 end:0x0001A2D0
+
+Ai2CppWiiFinal/P0277_RS2_SafePlaceMissionBoard_libs.cpp:
+	.text       start:0x001A4D1C end:0x001A57F4
+	.bss        start:0x000009E0 end:0x000009E8
+
+Ai2CppWiiFinal/P0278_RS2_SafePlaceMissionBoard_libs.cpp:
+	.text       start:0x001A57F4 end:0x001A7898
+	.rodata     start:0x000085B8 end:0x00008610
+	.data       start:0x0001A2D0 end:0x0001A458
+
+Ai2CppWiiFinal/P0279_RS2_SafePlaceMissionBoard.cpp:
+	.text       start:0x001A7898 end:0x001A8948
+	.ctors      start:0x00000164 end:0x00000168
+	.rodata     start:0x00008610 end:0x00008698
+	.data       start:0x0001A458 end:0x0001A5E0
+	.bss        start:0x000009E8 end:0x000009F0
+
+Ai2CppWiiFinal/P0280_RS2_UniversalTrigger_libs.cpp:
+	.text       start:0x001A8948 end:0x001A9280
+	.rodata     start:0x00008698 end:0x000086B0
+	.data       start:0x0001A5E0 end:0x0001A6C0
+	.bss        start:0x000009F0 end:0x000009F8
+
+Ai2CppWiiFinal/P0281_RS2_UniversalTrigger.cpp:
+	.text       start:0x001A9280 end:0x001A98B4
+	.data       start:0x0001A6C0 end:0x0001A778
+	.bss        start:0x000009F8 end:0x00000A00
+
+Ai2CppWiiFinal/P0281_RS2_DoorTeleporter_libs.cpp:
+	.text       start:0x001A98B4 end:0x001AA094
+	.data       start:0x0001A778 end:0x0001A7C0
+
+Ai2CppWiiFinal/P0282_RS2_DoorTeleporter.cpp:
+	.text       start:0x001AA094 end:0x001AA348
+	.data       start:0x0001A7C0 end:0x0001A808
+
+Ai2CppWiiFinal/P0282_RS2_WeaponWinchesterFps_libs.cpp:
+	.text       start:0x001AA348 end:0x001AAFD0
+	.rodata     start:0x000086B0 end:0x00008880
+	.data       start:0x0001A808 end:0x0001A978
+
+Ai2CppWiiFinal/P0283_RS2_WeaponWinchesterFps.cpp:
+	.text       start:0x001AAFD0 end:0x001AB2C0
+	.data       start:0x0001A978 end:0x0001AAE8
+	.bss        start:0x00000A00 end:0x00000A08
+
+Ai2CppWiiFinal/P0283_RS2_WeaponAuto_libs.cpp:
+	.text       start:0x001AB2C0 end:0x001ABD24
+	.data       start:0x0001AAE8 end:0x0001AC58
+	.bss        start:0x00000A08 end:0x00000A10
+
+Ai2CppWiiFinal/P0284_RS2_WeaponAuto.cpp:
+	.text       start:0x001ABD24 end:0x001AC088
+	.data       start:0x0001AC58 end:0x0001ADC8
+
+Ai2CppWiiFinal/P0284_RS2_EnemyShinjiroLight_libs.cpp:
+	.text       start:0x001AC088 end:0x001ADC24
+	.rodata     start:0x00008880 end:0x00008890
+	.data       start:0x0001ADC8 end:0x0001B680
+	.bss        start:0x00000A10 end:0x00000A18
+
+Ai2CppWiiFinal/P0285_RS2_EnemyShinjiro.cpp:
+	.text       start:0x001ADC24 end:0x001ADC58
+
+Ai2CppWiiFinal/P0285_RS2_EnemyShinjiroLight.cpp:
+	.text       start:0x001ADC58 end:0x001ADE30
+	.data       start:0x0001B680 end:0x0001BDA0
+
+Ai2CppWiiFinal/P0285_RS2_AutoTracking_libs.cpp:
+	.text       start:0x001ADE30 end:0x001AF560
+	.rodata     start:0x00008890 end:0x000088A0
+	.bss        start:0x00000A18 end:0x00000A20
+
+Ai2CppWiiFinal/P0286_RS2_AutoTracking_libs.cpp:
+	.text       start:0x001AF560 end:0x001B0EB4
+	.ctors      start:0x00000168 end:0x0000016C
+	.data       start:0x0001BDA0 end:0x0001BE30
+
+Ai2CppWiiFinal/P0287_RS2_AutoTracking.cpp:
+	.text       start:0x001B0EB4 end:0x001B1220
+	.data       start:0x0001BE30 end:0x0001BE78
+
+Ai2CppWiiFinal/P0287_RS2_Action_WaitKatana_libs.cpp:
+	.text       start:0x001B1220 end:0x001B1810
+	.data       start:0x0001BE78 end:0x0001BEB8
+
+Ai2CppWiiFinal/P0288_RS2_Action_WaitKatana.cpp:
+	.text       start:0x001B1810 end:0x001B196C
+	.data       start:0x0001BEB8 end:0x0001BEF8
+
+Ai2CppWiiFinal/P0288_RS2_Action_WaitGun_libs.cpp:
+	.text       start:0x001B196C end:0x001B2034
+	.data       start:0x0001BEF8 end:0x0001BF38
+
+Ai2CppWiiFinal/P0288_RS2_Action_WaitGun.cpp:
+	.text       start:0x001B2034 end:0x001B2190
+	.data       start:0x0001BF38 end:0x0001BF78
+
+Ai2CppWiiFinal/P0289_RS2_Action_Parry_libs.cpp:
+	.text       start:0x001B2190 end:0x001B27CC
+	.data       start:0x0001BF78 end:0x0001BFB8
+
+Ai2CppWiiFinal/P0289_RS2_Action_Parry.cpp:
+	.text       start:0x001B27CC end:0x001B2928
+	.data       start:0x0001BFB8 end:0x0001BFF8
+
+Ai2CppWiiFinal/P0289_RS2_Action_Jump_libs.cpp:
+	.text       start:0x001B2928 end:0x001B2E4C
+	.data       start:0x0001BFF8 end:0x0001C038
+	.bss        start:0x00000A20 end:0x00000A28
+
+Ai2CppWiiFinal/P0290_RS2_Action_Jump.cpp:
+	.text       start:0x001B2E4C end:0x001B2FA8
+	.data       start:0x0001C038 end:0x0001C078
+
+Ai2CppWiiFinal/P0290_RS2_Action_Ingredient_Gun_libs.cpp:
+	.text       start:0x001B2FA8 end:0x001B3B40
+	.rodata     start:0x000088A0 end:0x000088E8
+	.data       start:0x0001C078 end:0x0001C0B8
+	.bss        start:0x00000A28 end:0x00000A30
+
+Ai2CppWiiFinal/P0290_RS2_Action_Ingredient_Gun.cpp:
+	.text       start:0x001B3B40 end:0x001B3C9C
+	.data       start:0x0001C0B8 end:0x0001C0F8
+
+Ai2CppWiiFinal/P0291_RS2_Action_Fire_And_Forget_Target_libs.cpp:
+	.text       start:0x001B3C9C end:0x001B4038
+	.data       start:0x0001C0F8 end:0x0001C138
+
+Ai2CppWiiFinal/P0291_RS2_Action_Fire_And_Forget_Target.cpp:
+	.text       start:0x001B4038 end:0x001B4194
+	.data       start:0x0001C138 end:0x0001C178
+
+Ai2CppWiiFinal/P0291_Damage_LIB.cpp:
+	.text       start:0x001B4194 end:0x001B4444
+	.data       start:0x0001C178 end:0x0001C190
+
+Ai2CppWiiFinal/P0292_CheckPoint_LIB.cpp:
+	.text       start:0x001B4444 end:0x001B6028
+	.rodata     start:0x000088E8 end:0x00008B28
+	.data       start:0x0001C190 end:0x0001C1B0
+
+Ai2CppWiiFinal/P0293_Message_LIB.cpp:
+	.text       start:0x001B6028 end:0x001B643C
+	.rodata     start:0x00008B28 end:0x00008B98
+	.data       start:0x0001C1B0 end:0x0001C1D0
+
+Ai2CppWiiFinal/P0293_Ingredient_LIB.cpp:
+	.text       start:0x001B643C end:0x001B6C74
+	.data       start:0x0001C1D0 end:0x0001C250
+
+Ai2CppWiiFinal/P0294_Quest_LIB.cpp:
+	.text       start:0x001B6C74 end:0x001B7090
+	.data       start:0x0001C250 end:0x0001C278
+	.bss        start:0x00000A30 end:0x00000A38
+
+Ai2CppWiiFinal/P0294__LIBS_libs.cpp:
+	.text       start:0x001B7090 end:0x001B7534
+	.data       start:0x0001C278 end:0x0001C398
+
+Ai2CppWiiFinal/P0295__LIBS.cpp:
+	.text       start:0x001B7534 end:0x001B7908
+	.data       start:0x0001C398 end:0x0001C4B8
+
+Ai2CppWiiFinal/P0295_RS2_DebugMenu_libs.cpp:
+	.text       start:0x001B7908 end:0x001BB0D4
+	.rodata     start:0x00008B98 end:0x00009B28
+	.data       start:0x0001C4B8 end:0x0001C5B0
+	.bss        start:0x00000A38 end:0x00000A50
+
+Ai2CppWiiFinal/P0296_RS2_DebugMenu_libs.cpp:
+	.text       start:0x001BB0D4 end:0x001BB540
+	.ctors      start:0x0000016C end:0x00000170
+	.data       start:0x0001C5B0 end:0x0001C5D0
+
+Ai2CppWiiFinal/P0296_RS2_DebugMenu.cpp:
+	.text       start:0x001BB540 end:0x001BB9C0
+	.data       start:0x0001C5D0 end:0x0001C5F0
+	.bss        start:0x00000A50 end:0x00000A58
+
+Ai2CppWiiFinal/P0297_RS2_Tutorial_Slash_libs.cpp:
+	.text       start:0x001BB9C0 end:0x001BD7D8
+	.ctors      start:0x00000170 end:0x00000174
+	.data       start:0x0001C5F0 end:0x0001C708
+	.bss        start:0x00000A58 end:0x00000A60
+
+Ai2CppWiiFinal/P0298_RS2_Tutorial_Slash.cpp:
+	.text       start:0x001BD7D8 end:0x001BD9B0
+	.data       start:0x0001C708 end:0x0001C820
+
+Ai2CppWiiFinal/P0298_RS2_Tutorial_Shoot_libs.cpp:
+	.text       start:0x001BD9B0 end:0x001BDE04
+	.data       start:0x0001C820 end:0x0001C938
+
+Ai2CppWiiFinal/P0298_RS2_Tutorial_Shoot.cpp:
+	.text       start:0x001BDE04 end:0x001BDFDC
+	.data       start:0x0001C938 end:0x0001CA50
+
+Ai2CppWiiFinal/P0299_RS2_BossVideoTeleporter.cpp:
+	.text       start:0x001BDFDC end:0x001BE668
+	.ctors      start:0x00000174 end:0x00000178
+	.data       start:0x0001CA50 end:0x0001CA90
+	.bss        start:0x00000A60 end:0x00000A68
+
+Ai2CppWiiFinal/P0299_RS2_Breakable_Fake_libs.cpp:
+	.text       start:0x001BE668 end:0x001C00BC
+	.ctors      start:0x00000178 end:0x0000017C
+	.rodata     start:0x00009B28 end:0x00009B40
+	.data       start:0x0001CA90 end:0x0001CB78
+	.bss        start:0x00000A68 end:0x00000A78
+
+Ai2CppWiiFinal/P0300_RS2_Breakable_Fake.cpp:
+	.text       start:0x001C00BC end:0x001C0340
+	.data       start:0x0001CB78 end:0x0001CC60
+
+Ai2CppWiiFinal/P0300_RS2_Dialog_libs.cpp:
+	.text       start:0x001C0340 end:0x001C10F0
+	.rodata     start:0x00009B40 end:0x00009BD8
+	.data       start:0x0001CC60 end:0x0001CC80
+	.bss        start:0x00000A78 end:0x00000A80
+
+Ai2CppWiiFinal/P0301_RS2_Dialog.cpp:
+	.text       start:0x001C10F0 end:0x001C13C0
+	.data       start:0x0001CC80 end:0x0001CCA0
+
+Ai2CppWiiFinal/P0301_RS2_WeaponGrenade_libs.cpp:
+	.text       start:0x001C13C0 end:0x001C2E70
+	.data       start:0x0001CCA0 end:0x0001CE28
+	.bss        start:0x00000A80 end:0x00000A88
+
+Ai2CppWiiFinal/P0302_RS2_WeaponGrenade.cpp:
+	.text       start:0x001C2E70 end:0x001C34D8
+	.data       start:0x0001CE28 end:0x0001CFB0
+	.bss        start:0x00000A88 end:0x00000A90
+
+Ai2CppWiiFinal/P0302_RS2_WeaponGatling_libs.cpp:
+	.text       start:0x001C34D8 end:0x001C423C
+	.rodata     start:0x00009BD8 end:0x00009BE0
+	.data       start:0x0001CFB0 end:0x0001D120
+	.bss        start:0x00000A90 end:0x00000A98
+
+Ai2CppWiiFinal/P0303_RS2_WeaponGatling.cpp:
+	.text       start:0x001C423C end:0x001C45A0
+	.data       start:0x0001D120 end:0x0001D290
+
+Ai2CppWiiFinal/P0303_RS2_EnemyNinjaHeavy_libs.cpp:
+	.text       start:0x001C45A0 end:0x001C57A4
+	.bss        start:0x00000A98 end:0x00000AA8
+
+Ai2CppWiiFinal/P0304_RS2_EnemyNinjaHeavy_libs.cpp:
+	.text       start:0x001C57A4 end:0x001C9094
+	.ctors      start:0x0000017C end:0x00000180
+	.rodata     start:0x00009BE0 end:0x00009BF0
+	.bss        start:0x00000AA8 end:0x00000AB8
+
+Ai2CppWiiFinal/P0305_RS2_EnemyNinjaHeavy_libs.cpp:
+	.text       start:0x001C9094 end:0x001C9598
+	.data       start:0x0001D290 end:0x0001D9B8
+
+Ai2CppWiiFinal/P0305_RS2_EnemyNinjaHeavy.cpp:
+	.text       start:0x001C9598 end:0x001C9E7C
+	.data       start:0x0001D9B8 end:0x0001E0E0
+
+Ai2CppWiiFinal/P0306_RS2_Action_Reloading_libs.cpp:
+	.text       start:0x001C9E7C end:0x001CA5CC
+	.data       start:0x0001E0E0 end:0x0001E120
+
+Ai2CppWiiFinal/P0306_RS2_Action_Reloading.cpp:
+	.text       start:0x001CA5CC end:0x001CA728
+	.data       start:0x0001E120 end:0x0001E160
+
+Ai2CppWiiFinal/P0306_RS2_Action_Power_Earthquake_libs.cpp:
+	.text       start:0x001CA728 end:0x001CABB8
+	.data       start:0x0001E160 end:0x0001E1A0
+
+Ai2CppWiiFinal/P0307_RS2_Action_Power_Earthquake.cpp:
+	.text       start:0x001CABB8 end:0x001CAD14
+	.data       start:0x0001E1A0 end:0x0001E1E0
+
+Ai2CppWiiFinal/P0307_RS2_Tutorial_Dodge_Reminder_libs.cpp:
+	.text       start:0x001CAD14 end:0x001CB00C
+	.data       start:0x0001E1E0 end:0x0001E2F8
+
+Ai2CppWiiFinal/P0307_RS2_Tutorial_Dodge_Reminder.cpp:
+	.text       start:0x001CB00C end:0x001CB1E4
+	.data       start:0x0001E2F8 end:0x0001E410
+
+Ai2CppWiiFinal/P0308_RS2_BackgroundGenerator_libs.cpp:
+	.text       start:0x001CB1E4 end:0x001CC084
+	.rodata     start:0x00009BF0 end:0x00009C38
+	.data       start:0x0001E410 end:0x0001E430
+
+Ai2CppWiiFinal/P0308_RS2_BackgroundGenerator.cpp:
+	.text       start:0x001CC084 end:0x001CC2F8
+	.data       start:0x0001E430 end:0x0001E450
+	.bss        start:0x00000AB8 end:0x00000AC0
+
+Ai2CppWiiFinal/P0309_RS2_ShopManager_libs.cpp:
+	.text       start:0x001CC2F8 end:0x001CF2EC
+	.rodata     start:0x00009C38 end:0x00009C48
+	.data       start:0x0001E450 end:0x0001E778
+
+Ai2CppWiiFinal/P0310_RS2_ShopManager_libs.cpp:
+	.text       start:0x001CF2EC end:0x001D221C
+	.ctors      start:0x00000180 end:0x00000188
+	.rodata     start:0x00009C48 end:0x0000A790
+	.data       start:0x0001E778 end:0x0001E870
+	.bss        start:0x00000AC0 end:0x00000AD0
+
+Ai2CppWiiFinal/P0311_RS2_ShopManager_libs.cpp:
+	.text       start:0x001D221C end:0x001D2710
+	.data       start:0x0001E870 end:0x0001E8B8
+
+Ai2CppWiiFinal/P0311_RS2_ShopManager.cpp:
+	.text       start:0x001D2710 end:0x001D29BC
+	.data       start:0x0001E8B8 end:0x0001E900
+
+Ai2CppWiiFinal/P0312_RS2_MenuOut_libs.cpp:
+	.text       start:0x001D29BC end:0x001D4E48
+	.ctors      start:0x00000188 end:0x0000018C
+	.rodata     start:0x0000A790 end:0x0000A908
+	.data       start:0x0001E900 end:0x0001E9A0
+	.bss        start:0x00000AD0 end:0x00000AF0
+
+Ai2CppWiiFinal/P0313_RS2_MenuOut.cpp:
+	.text       start:0x001D4E48 end:0x001D5424
+	.ctors      start:0x0000018C end:0x00000190
+	.rodata     start:0x0000A908 end:0x0000A920
+	.data       start:0x0001E9A0 end:0x0001E9C0
+	.bss        start:0x00000AF0 end:0x00000AF8
+
+Ai2CppWiiFinal/P0313_RS2_Menu_libs.cpp:
+	.text       start:0x001D5424 end:0x001D7608
+	.ctors      start:0x00000190 end:0x00000194
+	.rodata     start:0x0000A920 end:0x0000A9C0
+	.data       start:0x0001E9C0 end:0x0001E9E0
+	.bss        start:0x00000AF8 end:0x00000B18
+
+Ai2CppWiiFinal/P0314_RS2_Menu_libs.cpp:
+	.text       start:0x001D7608 end:0x001DA234
+	.ctors      start:0x00000194 end:0x0000019C
+	.rodata     start:0x0000A9C0 end:0x0000AA20
+	.data       start:0x0001E9E0 end:0x0001EA28
+	.bss        start:0x00000B18 end:0x00000B48
+
+Ai2CppWiiFinal/P0315_RS2_Menu.cpp:
+	.text       start:0x001DA234 end:0x001DD000
+	.ctors      start:0x0000019C end:0x000001A0
+	.rodata     start:0x0000AA20 end:0x0000AC10
+	.data       start:0x0001EA28 end:0x0001EAB8
+	.bss        start:0x00000B48 end:0x00000B68
+
+Ai2CppWiiFinal/P0316_RS2_DoorDevice_libs.cpp:
+	.text       start:0x001DD000 end:0x001DFD78
+	.ctors      start:0x000001A0 end:0x000001A4
+	.rodata     start:0x0000AC10 end:0x0000ACD0
+	.bss        start:0x00000B68 end:0x00000B80
+
+Ai2CppWiiFinal/P0317_RS2_DoorDevice_libs.cpp:
+	.text       start:0x001DFD78 end:0x001E0564
+	.ctors      start:0x000001A4 end:0x000001A8
+	.data       start:0x0001EAB8 end:0x0001EBC0
+
+Ai2CppWiiFinal/P0317_RS2_DoorDevice.cpp:
+	.text       start:0x001E0564 end:0x001E1138
+	.ctors      start:0x000001A8 end:0x000001AC
+	.data       start:0x0001EBC0 end:0x0001ECC8
+	.bss        start:0x00000B80 end:0x00000B88
+
+Ai2CppWiiFinal/P0318_RS2_EnemyJackalCommander_libs.cpp:
+	.text       start:0x001E1138 end:0x001E3180
+	.rodata     start:0x0000ACD0 end:0x0000ACD8
+	.data       start:0x0001ECC8 end:0x0001F4F0
+	.bss        start:0x00000B88 end:0x00000B90
+
+Ai2CppWiiFinal/P0319_RS2_EnemyJackalCommander.cpp:
+	.text       start:0x001E3180 end:0x001E3880
+	.data       start:0x0001F4F0 end:0x0001FC10
+
+Ai2CppWiiFinal/P0319_RS2_EnemyEnforcerTank_libs.cpp:
+	.text       start:0x001E3880 end:0x001E40FC
+	.rodata     start:0x0000ACD8 end:0x0000ACE0
+	.data       start:0x0001FC10 end:0x00020338
+
+Ai2CppWiiFinal/P0320_RS2_EnemyEnforcerTank.cpp:
+	.text       start:0x001E40FC end:0x001E42D4
+	.data       start:0x00020338 end:0x00020A60
+
+Ai2CppWiiFinal/P0320_RS2_Action_ParadeSlash_libs.cpp:
+	.text       start:0x001E42D4 end:0x001E48A8
+	.data       start:0x00020A60 end:0x00020AA0
+
+Ai2CppWiiFinal/P0320_RS2_Action_ParadeSlash.cpp:
+	.text       start:0x001E48A8 end:0x001E4A04
+	.data       start:0x00020AA0 end:0x00020AE0
+
+Ai2CppWiiFinal/P0321_RS2_Action_Ingredient_libs.cpp:
+	.text       start:0x001E4A04 end:0x001E6508
+	.rodata     start:0x0000ACE0 end:0x0000AD28
+	.data       start:0x00020AE0 end:0x00020B20
+	.bss        start:0x00000B90 end:0x00000B98
+
+Ai2CppWiiFinal/P0322_RS2_Action_Ingredient.cpp:
+	.text       start:0x001E6508 end:0x001E6650
+	.data       start:0x00020B20 end:0x00020B60
+
+Ai2CppWiiFinal/P0322_RS2_Action_Hitted_libs.cpp:
+	.text       start:0x001E6650 end:0x001E6AA0
+	.data       start:0x00020B60 end:0x00020BA0
+
+Ai2CppWiiFinal/P0322_RS2_Action_Hitted.cpp:
+	.text       start:0x001E6AA0 end:0x001E6BFC
+	.data       start:0x00020BA0 end:0x00020BE0
+
+Ai2CppWiiFinal/P0323_RS2_Action_Dodge_libs.cpp:
+	.text       start:0x001E6BFC end:0x001E7458
+	.rodata     start:0x0000AD28 end:0x0000AD30
+	.data       start:0x00020BE0 end:0x00020C20
+	.bss        start:0x00000B98 end:0x00000BA0
+
+Ai2CppWiiFinal/P0323_RS2_Action_Dodge.cpp:
+	.text       start:0x001E7458 end:0x001E75B4
+	.data       start:0x00020C20 end:0x00020C60
+
+Ai2CppWiiFinal/P0323_RS2_Action_Dash_Slash_libs.cpp:
+	.text       start:0x001E75B4 end:0x001E7868
+	.data       start:0x00020C60 end:0x00020CA0
+
+Ai2CppWiiFinal/P0324_RS2_Action_Dash_Slash.cpp:
+	.text       start:0x001E7868 end:0x001E79C4
+	.data       start:0x00020CA0 end:0x00020CE0
+
+Ai2CppWiiFinal/P0324_RS2_Action_Dash_Shoot_libs.cpp:
+	.text       start:0x001E79C4 end:0x001E7E10
+	.data       start:0x00020CE0 end:0x00020D20
+
+Ai2CppWiiFinal/P0324_RS2_Action_Dash_Shoot.cpp:
+	.text       start:0x001E7E10 end:0x001E7F6C
+	.data       start:0x00020D20 end:0x00020D60
+
+Ai2CppWiiFinal/P0325_RS2_MsgManager_libs.cpp:
+	.text       start:0x001E7F6C end:0x001E9328
+	.ctors      start:0x000001AC end:0x000001B0
+	.rodata     start:0x0000AD30 end:0x0000AE10
+	.data       start:0x00020D60 end:0x00020DC8
+	.bss        start:0x00000BA0 end:0x00000BA8
+
+Ai2CppWiiFinal/P0326_RS2_MsgManager.cpp:
+	.text       start:0x001E9328 end:0x001EAC64
+	.data       start:0x00020DC8 end:0x00020E30
+	.bss        start:0x00000BA8 end:0x00000BB8
+
+Ai2CppWiiFinal/P0327_SlowMotion_Lib.cpp:
+	.text       start:0x001EAC64 end:0x001EAD48
+	.bss        start:0x00000BB8 end:0x00000BC8
+
+Ai2CppWiiFinal/P0327_Debug_Lib.cpp:
+	.text       start:0x001EAD48 end:0x001EB910
+	.rodata     start:0x0000AE10 end:0x0000B2C8
+	.data       start:0x00020E30 end:0x00020F38
+	.bss        start:0x00000BC8 end:0x00000BD0
+
+Ai2CppWiiFinal/P0327_Global_Lib.cpp:
+	.text       start:0x001EB910 end:0x001EC818
+	.rodata     start:0x0000B2C8 end:0x0000B380
+
+Ai2CppWiiFinal/P0328_Global_LIB.cpp:
+	.text       start:0x001EC818 end:0x001ECCF4
+	.data       start:0x00020F38 end:0x00020FF0
+	.bss        start:0x00000BD0 end:0x00000BD8
+
+Ai2CppWiiFinal/P0328_Universe_LIB.cpp:
+	.text       start:0x001ECCF4 end:0x001F03C4
+	.rodata     start:0x0000B380 end:0x0000B5D8
+
+Ai2CppWiiFinal/P0329_Universe_LIB.cpp:
+	.text       start:0x001F03C4 end:0x001F24D0
+	.rodata     start:0x0000B5D8 end:0x0000B6F8
+	.bss        start:0x00000BD8 end:0x00000BE8
+
+Ai2CppWiiFinal/P0330_TRIGGER_TEST_LIB.cpp:
+	.text       start:0x001F24D0 end:0x001F3770
+	.rodata     start:0x0000B6F8 end:0x0000B7A0
+	.bss        start:0x00000BE8 end:0x00000BF0
+
+Ai2CppWiiFinal/P0331_TRIGGER_EXEC_LIB.cpp:
+	.text       start:0x001F3770 end:0x001F3B50
+	.bss        start:0x00000BF0 end:0x00000BF8
+
+Ai2CppWiiFinal/P0331_RS2_AIGrid_libs.cpp:
+	.text       start:0x001F3B50 end:0x001F431C
+	.ctors      start:0x000001B0 end:0x000001B4
+	.data       start:0x00020FF0 end:0x00021010
+	.bss        start:0x00000BF8 end:0x00000C00
+
+Ai2CppWiiFinal/P0332_RS2_AIGrid.cpp:
+	.text       start:0x001F431C end:0x001F44F8
+	.data       start:0x00021010 end:0x00021030
+
+Ai2CppWiiFinal/P0332_RS2_PickUp_Quest_libs.cpp:
+	.text       start:0x001F44F8 end:0x001F5610
+	.rodata     start:0x0000B7A0 end:0x0000B7E0
+	.data       start:0x00021030 end:0x000210F8
+
+Ai2CppWiiFinal/P0333_RS2_PickUp_Quest.cpp:
+	.text       start:0x001F5610 end:0x001F5918
+	.data       start:0x000210F8 end:0x00021168
+
+Ai2CppWiiFinal/P0333_RS2_Breakable_libs.cpp:
+	.text       start:0x001F5918 end:0x001F859C
+	.rodata     start:0x0000B7E0 end:0x0000B9D8
+	.bss        start:0x00000C00 end:0x00000C04
+
+Ai2CppWiiFinal/P0334_RS2_Breakable_libs.cpp:
+	.text       start:0x001F859C end:0x001FAAB4
+	.ctors      start:0x000001B4 end:0x000001B8
+	.rodata     start:0x0000B9D8 end:0x0000BA18
+	.data       start:0x00021168 end:0x00021210
+	.bss        start:0x00000C04 end:0x00000C38
+
+Ai2CppWiiFinal/P0335_RS2_Breakable_libs.cpp:
+	.text       start:0x001FAAB4 end:0x001FB1CC
+	.data       start:0x00021210 end:0x00021320
+
+Ai2CppWiiFinal/P0335_RS2_Breakable.cpp:
+	.text       start:0x001FB1CC end:0x001FBC1C
+	.ctors      start:0x000001B8 end:0x000001BC
+	.rodata     start:0x0000BA18 end:0x0000BAA8
+	.data       start:0x00021320 end:0x00021430
+	.bss        start:0x00000C38 end:0x00000C40
+
+Ai2CppWiiFinal/P0336_RS2_SfxManager_libs.cpp:
+	.text       start:0x001FBC1C end:0x001FEC3C
+	.ctors      start:0x000001BC end:0x000001C0
+	.rodata     start:0x0000BAA8 end:0x0000BED8
+	.bss        start:0x00000C40 end:0x00000C50
+
+Ai2CppWiiFinal/P0337_RS2_SfxManager_libs.cpp:
+	.text       start:0x001FEC3C end:0x002017AC
+	.data       start:0x00021430 end:0x000214F8
+	.bss        start:0x00000C50 end:0x00000C58
+
+Ai2CppWiiFinal/P0338_RS2_SfxManager_libs.cpp:
+	.text       start:0x002017AC end:0x00203784
+	.ctors      start:0x000001C0 end:0x000001C4
+	.rodata     start:0x0000BED8 end:0x0000C050
+	.data       start:0x000214F8 end:0x00021518
+	.bss        start:0x00000C58 end:0x00000C60
+
+Ai2CppWiiFinal/P0339_RS2_SfxManager.cpp:
+	.text       start:0x00203784 end:0x00204080
+	.ctors      start:0x000001C4 end:0x000001C8
+	.data       start:0x00021518 end:0x00021538
+	.bss        start:0x00000C60 end:0x00000C68
+
+Ai2CppWiiFinal/P0339_RS2_SliceVolumeManager_libs.cpp:
+	.text       start:0x00204080 end:0x002050D0
+	.rodata     start:0x0000C050 end:0x0000C058
+	.data       start:0x00021538 end:0x00021620
+
+Ai2CppWiiFinal/P0340_RS2_SliceVolumeManager.cpp:
+	.text       start:0x002050D0 end:0x002052A8
+	.data       start:0x00021620 end:0x000216D8
+
+Ai2CppWiiFinal/P0340_RS2_EnemyPositioningManager_libs.cpp:
+	.text       start:0x002052A8 end:0x00206ED8
+	.rodata     start:0x0000C058 end:0x0000C068
+	.data       start:0x000216D8 end:0x000216F8
+
+Ai2CppWiiFinal/P0341_RS2_EnemyPositioningManager.cpp:
+	.text       start:0x00206ED8 end:0x00207130
+	.data       start:0x000216F8 end:0x00021718
+	.bss        start:0x00000C68 end:0x00000C70
+
+Ai2CppWiiFinal/P0341_Geea_Repulseur_libs.cpp:
+	.text       start:0x00207130 end:0x00207924
+	.ctors      start:0x000001C8 end:0x000001CC
+	.data       start:0x00021718 end:0x00021738
+	.bss        start:0x00000C70 end:0x00000C80
+
+Ai2CppWiiFinal/P0342_Geea_Repulseur.cpp:
+	.text       start:0x00207924 end:0x00207B5C
+	.data       start:0x00021738 end:0x00021758
+	.bss        start:0x00000C80 end:0x00000C88
+
+Ai2CppWiiFinal/P0342_RS2_Spinner_libs.cpp:
+	.text       start:0x00207B5C end:0x00208C40
+	.data       start:0x00021758 end:0x000217A0
+
+Ai2CppWiiFinal/P0343_RS2_Spinner_libs.cpp:
+	.text       start:0x00208C40 end:0x00208CE0
+
+Ai2CppWiiFinal/P0343_RS2_Spinner.cpp:
+	.text       start:0x00208CE0 end:0x00208F74
+	.data       start:0x000217A0 end:0x000217E8
+
+Ai2CppWiiFinal/P0343_RS2_MessageAble_libs.cpp:
+	.text       start:0x00208F74 end:0x00209CC4
+	.rodata     start:0x0000C068 end:0x0000C0A8
+	.data       start:0x000217E8 end:0x000218A8
+
+Ai2CppWiiFinal/P0344_RS2_MessageAble.cpp:
+	.text       start:0x00209CC4 end:0x00209F84
+	.data       start:0x000218A8 end:0x00021918
+
+Ai2CppWiiFinal/P0344_RS2_Breakable_StateLess_libs.cpp:
+	.text       start:0x00209F84 end:0x0020B9CC
+	.ctors      start:0x000001CC end:0x000001D0
+	.rodata     start:0x0000C0A8 end:0x0000C110
+	.data       start:0x00021918 end:0x00021A08
+	.bss        start:0x00000C88 end:0x00000C98
+
+Ai2CppWiiFinal/P0345_RS2_Breakable_StateLess.cpp:
+	.text       start:0x0020B9CC end:0x0020BCB0
+	.data       start:0x00021A08 end:0x00021AF8
+
+Ai2CppWiiFinal/P0345_RS2_GunTrailManager_libs.cpp:
+	.text       start:0x0020BCB0 end:0x0020C17C
+	.ctors      start:0x000001D0 end:0x000001D4
+	.data       start:0x00021AF8 end:0x00021B18
+	.bss        start:0x00000C98 end:0x00000CA0
+
+Ai2CppWiiFinal/P0346_RS2_GunTrailManager.cpp:
+	.text       start:0x0020C17C end:0x0020C600
+	.data       start:0x00021B18 end:0x00021B38
+
+Ai2CppWiiFinal/P0346_RS2_SliceVolumeUpperPart_libs.cpp:
+	.text       start:0x0020C600 end:0x0020E0D8
+	.ctors      start:0x000001D4 end:0x000001D8
+	.rodata     start:0x0000C110 end:0x0000C120
+	.data       start:0x00021B38 end:0x00021BF0
+	.bss        start:0x00000CA0 end:0x00000CB8
+
+Ai2CppWiiFinal/P0347_RS2_SliceVolumeUpperPart.cpp:
+	.text       start:0x0020E0D8 end:0x0020EB90
+	.rodata     start:0x0000C120 end:0x0000C128
+	.data       start:0x00021BF0 end:0x00021CA8
+
+Ai2CppWiiFinal/P0347_RS2_CrossDoor_PullBack_libs.cpp:
+	.text       start:0x0020EB90 end:0x0020FCCC
+	.data       start:0x00021CA8 end:0x00021DE0
+
+Ai2CppWiiFinal/P0348_RS2_CrossDoor_PullBack.cpp:
+	.text       start:0x0020FCCC end:0x00210190
+	.data       start:0x00021DE0 end:0x00021F18
+
+Ai2CppWiiFinal/P0348_RS2_EnemyManager_libs.cpp:
+	.text       start:0x00210190 end:0x002117F0
+	.rodata     start:0x0000C128 end:0x0000C16C
+	.data       start:0x00021F18 end:0x00021FD0
+
+Ai2CppWiiFinal/P0349_RS2_EnemyManager_libs.cpp:
+	.text       start:0x002117F0 end:0x002137E0
+	.rodata     start:0x0000C16C end:0x0000C250
+	.bss        start:0x00000CB8 end:0x00000CC0
+
+Ai2CppWiiFinal/P0350_RS2_EnemyManager_libs.cpp:
+	.text       start:0x002137E0 end:0x002166CC
+	.bss        start:0x00000CC0 end:0x00000CD8
+
+Ai2CppWiiFinal/P0351_RS2_EnemyManager_libs.cpp:
+	.text       start:0x002166CC end:0x00219308
+	.rodata     start:0x0000C250 end:0x0000C288
+	.bss        start:0x00000CD8 end:0x00000CE0
+
+Ai2CppWiiFinal/P0352_RS2_EnemyManager_libs.cpp:
+	.text       start:0x00219308 end:0x0021B22C
+	.ctors      start:0x000001D8 end:0x000001E0
+	.rodata     start:0x0000C288 end:0x0000C298
+	.data       start:0x00021FD0 end:0x00021FF0
+	.bss        start:0x00000CE0 end:0x00000CF8
+
+Ai2CppWiiFinal/P0353_RS2_EnemyManager.cpp:
+	.text       start:0x0021B22C end:0x0021B588
+	.data       start:0x00021FF0 end:0x00022010
+	.bss        start:0x00000CF8 end:0x00000D00
+
+Ai2CppWiiFinal/P0353_RS2_FightsBoard_libs.cpp:
+	.text       start:0x0021B588 end:0x0021C05C
+	.rodata     start:0x0000C298 end:0x0000C390
+	.data       start:0x00022010 end:0x00022148
+
+Ai2CppWiiFinal/P0354_RS2_FightsBoard.cpp:
+	.text       start:0x0021C05C end:0x0021C1B8
+	.data       start:0x00022148 end:0x00022168
+
+Ai2CppWiiFinal/P0354_RS2_Objective_libs.cpp:
+	.text       start:0x0021C1B8 end:0x0021D0E4
+	.bss        start:0x00000D00 end:0x00000D08
+
+Ai2CppWiiFinal/P0355_RS2_Objective_libs.cpp:
+	.text       start:0x0021D0E4 end:0x0021D644
+	.data       start:0x00022168 end:0x000221D8
+
+Ai2CppWiiFinal/P0356_RS2_Objective.cpp:
+	.text       start:0x0021D644 end:0x0021D9F0
+	.rodata     start:0x0000C390 end:0x0000C3A8
+	.data       start:0x000221D8 end:0x00022248
+
+Ai2CppWiiFinal/P0356_RS2_Input_X360_libs.cpp:
+	.text       start:0x0021D9F0 end:0x0021DC80
+	.rodata     start:0x0000C3A8 end:0x0000C3B0
+	.data       start:0x00022248 end:0x00022280
+
+Ai2CppWiiFinal/P0357_RS2_Input_X360.cpp:
+	.text       start:0x0021DC80 end:0x0021DF98
+	.data       start:0x00022280 end:0x000222B8
+	.bss        start:0x00000D08 end:0x00000D10
+
+Ai2CppWiiFinal/P0357_RS2_Action_CounterAttack_libs.cpp:
+	.text       start:0x0021DF98 end:0x0021E410
+	.data       start:0x000222B8 end:0x000222F8
+
+Ai2CppWiiFinal/P0358_RS2_Action_CounterAttack.cpp:
+	.text       start:0x0021E410 end:0x0021E56C
+	.data       start:0x000222F8 end:0x00022338
+
+Ai2CppWiiFinal/P0358_RS2_LoadingManager_libs.cpp:
+	.text       start:0x0021E56C end:0x0021FC0C
+	.ctors      start:0x000001E0 end:0x000001E4
+	.rodata     start:0x0000C3B0 end:0x0000C518
+	.bss        start:0x00000D10 end:0x00000D20
+
+Ai2CppWiiFinal/P0359_RS2_LoadingManager_libs.cpp:
+	.text       start:0x0021FC0C end:0x0021FE18
+	.data       start:0x00022338 end:0x00022380
+
+Ai2CppWiiFinal/P0359_RS2_LoadingManager.cpp:
+	.text       start:0x0021FE18 end:0x00220904
+	.rodata     start:0x0000C518 end:0x0000C658
+	.data       start:0x00022380 end:0x000223C8
+	.bss        start:0x00000D20 end:0x00000D38
+
+Ai2CppWiiFinal/P0360_GEEA_Mover_libs.cpp:
+	.text       start:0x00220904 end:0x002222A4
+	.ctors      start:0x000001E4 end:0x000001E8
+	.rodata     start:0x0000C658 end:0x0000C668
+	.bss        start:0x00000D38 end:0x00000D40
+
+Ai2CppWiiFinal/P0361_GEEA_Mover_libs.cpp:
+	.text       start:0x002222A4 end:0x00224054
+	.ctors      start:0x000001E8 end:0x000001F0
+	.rodata     start:0x0000C668 end:0x0000C6E0
+	.bss        start:0x00000D40 end:0x00000D58
+
+Ai2CppWiiFinal/P0362_GEEA_Mover_libs.cpp:
+	.text       start:0x00224054 end:0x00225744
+	.ctors      start:0x000001F0 end:0x000001F8
+	.rodata     start:0x0000C6E0 end:0x0000C720
+	.bss        start:0x00000D58 end:0x00000D60
+
+Ai2CppWiiFinal/P0363_GEEA_Mover_libs.cpp:
+	.text       start:0x00225744 end:0x00226D58
+	.bss        start:0x00000D60 end:0x00000D68
+
+Ai2CppWiiFinal/P0364_GEEA_Mover_libs.cpp:
+	.text       start:0x00226D58 end:0x00228BD0
+	.ctors      start:0x000001F8 end:0x000001FC
+	.rodata     start:0x0000C720 end:0x0000C728
+
+Ai2CppWiiFinal/P0365_GEEA_Mover_libs.cpp:
+	.text       start:0x00228BD0 end:0x0022A7BC
+	.bss        start:0x00000D68 end:0x00000D6C
+
+Ai2CppWiiFinal/P0366_GEEA_Mover_libs.cpp:
+	.text       start:0x0022A7BC end:0x0022D77C
+	.ctors      start:0x000001FC end:0x00000200
+	.rodata     start:0x0000C728 end:0x0000C7B0
+	.bss        start:0x00000D6C end:0x00000D7C
+
+Ai2CppWiiFinal/P0367_GEEA_Mover_libs.cpp:
+	.text       start:0x0022D77C end:0x00230B38
+	.ctors      start:0x00000200 end:0x0000020C
+	.rodata     start:0x0000C7B0 end:0x0000C884
+	.bss        start:0x00000D7C end:0x00000D98
+
+Ai2CppWiiFinal/P0368_GEEA_Mover_libs.cpp:
+	.text       start:0x00230B38 end:0x00233F8C
+	.ctors      start:0x0000020C end:0x00000210
+	.rodata     start:0x0000C884 end:0x0000CA18
+	.data       start:0x000223C8 end:0x00022418
+	.bss        start:0x00000D98 end:0x00000DC0
+
+Ai2CppWiiFinal/P0369_GEEA_Mover_libs.cpp:
+	.text       start:0x00233F8C end:0x00237064
+	.ctors      start:0x00000210 end:0x00000214
+	.bss        start:0x00000DC0 end:0x00000DD0
+
+Ai2CppWiiFinal/P0370_GEEA_Mover_libs.cpp:
+	.text       start:0x00237064 end:0x0023A2F0
+	.ctors      start:0x00000214 end:0x00000218
+	.bss        start:0x00000DD0 end:0x00000DD8
+
+Ai2CppWiiFinal/P0371_GEEA_Mover_libs.cpp:
+	.text       start:0x0023A2F0 end:0x0023B28C
+	.ctors      start:0x00000218 end:0x0000021C
+	.data       start:0x00022418 end:0x00022500
+	.bss        start:0x00000DD8 end:0x00000DE0
+
+Ai2CppWiiFinal/P0371_GEEA_Mover.cpp:
+	.text       start:0x0023B28C end:0x0023B5C4
+	.rodata     start:0x0000CA18 end:0x0000CA28
+	.data       start:0x00022500 end:0x000225E8
+	.bss        start:0x00000DE0 end:0x00000DE8
+
+Ai2CppWiiFinal/P0372_RS2_Tutorial_Switch_libs.cpp:
+	.text       start:0x0023B5C4 end:0x0023BFF8
+	.ctors      start:0x0000021C end:0x00000220
+	.data       start:0x000225E8 end:0x00022700
+	.bss        start:0x00000DE8 end:0x00000DF0
+
+Ai2CppWiiFinal/P0372_RS2_Tutorial_Switch.cpp:
+	.text       start:0x0023BFF8 end:0x0023C1F8
+	.data       start:0x00022700 end:0x00022818
+
+Ai2CppWiiFinal/P0373_RS2_Tutorial_Slash_Strong_libs.cpp:
+	.text       start:0x0023C1F8 end:0x0023D0B4
+	.ctors      start:0x00000220 end:0x00000224
+	.rodata     start:0x0000CA28 end:0x0000CA30
+	.data       start:0x00022818 end:0x00022930
+	.bss        start:0x00000DF0 end:0x00000DF8
+
+Ai2CppWiiFinal/P0373_RS2_Tutorial_Slash_Strong.cpp:
+	.text       start:0x0023D0B4 end:0x0023D28C
+	.data       start:0x00022930 end:0x00022A48
+
+Ai2CppWiiFinal/P0373_RS2_Tutorial_Move_libs.cpp:
+	.text       start:0x0023D28C end:0x0023D584
+	.data       start:0x00022A48 end:0x00022B60
+
+Ai2CppWiiFinal/P0374_RS2_Tutorial_Move.cpp:
+	.text       start:0x0023D584 end:0x0023D75C
+	.data       start:0x00022B60 end:0x00022C78
+
+Ai2CppWiiFinal/P0374_RS2_Tutorial_MissionBoard_libs.cpp:
+	.text       start:0x0023D75C end:0x0023DA48
+	.data       start:0x00022C78 end:0x00022D90
+
+Ai2CppWiiFinal/P0374_RS2_Tutorial_MissionBoard.cpp:
+	.text       start:0x0023DA48 end:0x0023DC20
+	.data       start:0x00022D90 end:0x00022EA8
+
+Ai2CppWiiFinal/P0375_RS2_Mover_Light_libs.cpp:
+	.text       start:0x0023DC20 end:0x0023F95C
+	.rodata     start:0x0000CA30 end:0x0000CA70
+	.data       start:0x00022EA8 end:0x00022F30
+	.bss        start:0x00000DF8 end:0x00000E00
+
+Ai2CppWiiFinal/P0376_RS2_Mover_Light_libs.cpp:
+	.text       start:0x0023F95C end:0x0023FC54
+	.data       start:0x00022F30 end:0x00022FA0
+
+Ai2CppWiiFinal/P0376_RS2_Mover_Light.cpp:
+	.text       start:0x0023FC54 end:0x002400F8
+	.data       start:0x00022FA0 end:0x00023010
+
+Ai2CppWiiFinal/P0377_RS2_SafePlace_Shop_libs.cpp:
+	.text       start:0x002400F8 end:0x00242640
+	.ctors      start:0x00000224 end:0x00000228
+	.rodata     start:0x0000CA70 end:0x0000CA80
+	.data       start:0x00023010 end:0x00023040
+	.bss        start:0x00000E00 end:0x00000E08
+
+Ai2CppWiiFinal/P0378_RS2_SafePlace_Shop_libs.cpp:
+	.text       start:0x00242640 end:0x00243FB8
+	.rodata     start:0x0000CA80 end:0x0000CA88
+	.data       start:0x00023040 end:0x00023190
+
+Ai2CppWiiFinal/P0379_RS2_SafePlace_Shop.cpp:
+	.text       start:0x00243FB8 end:0x002442E8
+	.data       start:0x00023190 end:0x000232E0
+
+Ai2CppWiiFinal/P0380_RS2_Minimap_libs.cpp:
+	.text       start:0x002442E8 end:0x00247164
+	.ctors      start:0x00000228 end:0x0000022C
+	.rodata     start:0x0000CA88 end:0x0000CB58
+	.bss        start:0x00000E08 end:0x00000E18
+
+Ai2CppWiiFinal/P0381_RS2_Minimap_libs.cpp:
+	.text       start:0x00247164 end:0x00247474
+	.ctors      start:0x0000022C end:0x00000230
+	.data       start:0x000232E0 end:0x00023328
+
+Ai2CppWiiFinal/P0381_RS2_Minimap.cpp:
+	.text       start:0x00247474 end:0x0024777C
+	.data       start:0x00023328 end:0x00023370
+
+Ai2CppWiiFinal/P0382_RS2_SingleTrigger_libs.cpp:
+	.text       start:0x0024777C end:0x0024848C
+	.rodata     start:0x0000CB58 end:0x0000CB98
+	.data       start:0x00023370 end:0x000234B8
+
+Ai2CppWiiFinal/P0383_RS2_SingleTrigger.cpp:
+	.text       start:0x0024848C end:0x002489B0
+	.data       start:0x000234B8 end:0x000235C8
+	.bss        start:0x00000E18 end:0x00000E20
+
+Ai2CppWiiFinal/P0383_RS2_WeaponMagnumFps_libs.cpp:
+	.text       start:0x002489B0 end:0x00249380
+	.rodata     start:0x0000CB98 end:0x0000CD38
+	.data       start:0x000235C8 end:0x00023738
+
+Ai2CppWiiFinal/P0384_RS2_WeaponMagnumFps.cpp:
+	.text       start:0x00249380 end:0x00249670
+	.data       start:0x00023738 end:0x000238A8
+	.bss        start:0x00000E20 end:0x00000E28
+
+Ai2CppWiiFinal/P0384_RS2_EnemyShinjiro_libs.cpp:
+	.text       start:0x00249670 end:0x0024C688
+	.rodata     start:0x0000CD38 end:0x0000CD40
+	.data       start:0x000238A8 end:0x000239C0
+
+Ai2CppWiiFinal/P0385_RS2_EnemyShinjiro_libs.cpp:
+	.text       start:0x0024C688 end:0x0024F5B0
+	.ctors      start:0x00000230 end:0x00000238
+	.data       start:0x000239C0 end:0x00023C20
+	.bss        start:0x00000E28 end:0x00000E50
+
+Ai2CppWiiFinal/P0386_RS2_EnemyShinjiro_libs.cpp:
+	.text       start:0x0024F5B0 end:0x0024FF30
+	.data       start:0x00023C20 end:0x00024340
+
+Ai2CppWiiFinal/P0386_RS2_EnemyShinjiro.cpp:
+	.text       start:0x0024FF30 end:0x002502DC
+	.data       start:0x00024340 end:0x00024A60
+
+Ai2CppWiiFinal/P0386_RS2_PlayerController_libs.cpp:
+	.text       start:0x002502DC end:0x00250BC4
+
+Ai2CppWiiFinal/P0387_RS2_PlayerController_libs.cpp:
+	.text       start:0x00250BC4 end:0x00252080
+	.rodata     start:0x0000CD40 end:0x0000CD48
+	.bss        start:0x00000E50 end:0x00000E54
+
+Ai2CppWiiFinal/P0388_RS2_PlayerController_libs.cpp:
+	.text       start:0x00252080 end:0x00253690
+	.bss        start:0x00000E54 end:0x00000E58
+
+Ai2CppWiiFinal/P0389_RS2_PlayerController_libs.cpp:
+	.text       start:0x00253690 end:0x00256580
+	.rodata     start:0x0000CD48 end:0x0000CD90
+	.bss        start:0x00000E58 end:0x00000E60
+
+Ai2CppWiiFinal/P0390_RS2_PlayerController_libs.cpp:
+	.text       start:0x00256580 end:0x002573E0
+	.ctors      start:0x00000238 end:0x00000240
+	.rodata     start:0x0000CD90 end:0x0000CD94
+	.bss        start:0x00000E60 end:0x00000E80
+
+Ai2CppWiiFinal/P0391_RS2_PlayerController_libs.cpp:
+	.text       start:0x002573E0 end:0x0025A47C
+	.ctors      start:0x00000240 end:0x00000244
+	.rodata     start:0x0000CD94 end:0x0000CED0
+	.bss        start:0x00000E80 end:0x00000E88
+
+Ai2CppWiiFinal/P0392_RS2_PlayerController_libs.cpp:
+	.text       start:0x0025A47C end:0x0025D68C
+	.rodata     start:0x0000CED0 end:0x0000CF08
+	.bss        start:0x00000E88 end:0x00000E9C
+
+Ai2CppWiiFinal/P0393_RS2_PlayerController_libs.cpp:
+	.text       start:0x0025D68C end:0x0025F438
+	.ctors      start:0x00000244 end:0x0000024C
+	.rodata     start:0x0000CF08 end:0x0000CF40
+	.data       start:0x00024A60 end:0x00024CE8
+	.bss        start:0x00000E9C end:0x00000EC0
+
+Ai2CppWiiFinal/P0394_RS2_PlayerController.cpp:
+	.text       start:0x0025F438 end:0x00260874
+	.ctors      start:0x0000024C end:0x00000250
+	.rodata     start:0x0000CF40 end:0x0000CF58
+	.data       start:0x00024CE8 end:0x00024D30
+	.bss        start:0x00000EC0 end:0x00000FB0
+
+Ai2CppWiiFinal/P0394_RS2_Action_Stab_libs.cpp:
+	.text       start:0x00260874 end:0x00260D88
+	.data       start:0x00024D30 end:0x00024D70
+
+Ai2CppWiiFinal/P0395_RS2_Action_Stab.cpp:
+	.text       start:0x00260D88 end:0x00260EE4
+	.data       start:0x00024D70 end:0x00024DB0
+
+Ai2CppWiiFinal/P0395_RS2_Action_ShieldCounter_libs.cpp:
+	.text       start:0x00260EE4 end:0x002614B8
+	.data       start:0x00024DB0 end:0x00024DF0
+
+Ai2CppWiiFinal/P0395_RS2_Action_ShieldCounter.cpp:
+	.text       start:0x002614B8 end:0x00261614
+	.data       start:0x00024DF0 end:0x00024E30
+
+Ai2CppWiiFinal/P0396_RS2_Action_Door_Device_libs.cpp:
+	.text       start:0x00261614 end:0x002622D8
+	.data       start:0x00024E30 end:0x00024E70
+
+Ai2CppWiiFinal/P0396_RS2_Action_Door_Device.cpp:
+	.text       start:0x002622D8 end:0x00262434
+	.data       start:0x00024E70 end:0x00024EB0
+
+Ai2CppWiiFinal/P0396_RS2_Action_DeathFall_libs.cpp:
+	.text       start:0x00262434 end:0x00262858
+	.data       start:0x00024EB0 end:0x00024EF0
+
+Ai2CppWiiFinal/P0397_RS2_Action_DeathFall.cpp:
+	.text       start:0x00262858 end:0x002629B4
+	.data       start:0x00024EF0 end:0x00024F30
+
+Ai2CppWiiFinal/P0397_RS2_CheckPointMgr_libs.cpp:
+	.text       start:0x002629B4 end:0x00263B4C
+	.ctors      start:0x00000250 end:0x00000254
+	.rodata     start:0x0000CF58 end:0x0000D180
+	.data       start:0x00024F30 end:0x00024F70
+	.bss        start:0x00000FB0 end:0x00000FC0
+
+Ai2CppWiiFinal/P0398_RS2_CheckPointMgr.cpp:
+	.text       start:0x00263B4C end:0x00263FF0
+	.ctors      start:0x00000254 end:0x00000258
+	.data       start:0x00024F70 end:0x00024FB0
+	.bss        start:0x00000FC0 end:0x00000FC8
+
+Ai2CppWiiFinal/P0398_RS2_RTCActivator_libs.cpp:
+	.text       start:0x00263FF0 end:0x002650AC
+	.rodata     start:0x0000D180 end:0x0000D1C8
+	.data       start:0x00024FB0 end:0x00025020
+
+Ai2CppWiiFinal/P0399_RS2_RTCActivator.cpp:
+	.text       start:0x002650AC end:0x00265838
+	.ctors      start:0x00000258 end:0x0000025C
+	.rodata     start:0x0000D1C8 end:0x0000D220
+	.data       start:0x00025020 end:0x00025090
+	.bss        start:0x00000FC8 end:0x00000FD8
+
+Ai2CppWiiFinal/P0400_RS2_RTCActivator_Heavy_libs.cpp:
+	.text       start:0x00265838 end:0x00265B44
+	.data       start:0x00025090 end:0x00025100
+
+Ai2CppWiiFinal/P0400_RS2_RTCActivator_Heavy.cpp:
+	.text       start:0x00265B44 end:0x00265DDC
+	.data       start:0x00025100 end:0x00025170
+
+Ai2CppWiiFinal/P0401_Geea_Spawner_libs.cpp:
+	.text       start:0x00265DDC end:0x00267AF8
+	.ctors      start:0x0000025C end:0x00000260
+	.rodata     start:0x0000D220 end:0x0000D238
+	.bss        start:0x00000FD8 end:0x00000FE8
+
+Ai2CppWiiFinal/P0402_Geea_Spawner_libs.cpp:
+	.text       start:0x00267AF8 end:0x00268104
+	.ctors      start:0x00000260 end:0x00000268
+	.data       start:0x00025170 end:0x00025190
+	.bss        start:0x00000FE8 end:0x00000FF0
+
+Ai2CppWiiFinal/P0402_Geea_Spawner.cpp:
+	.text       start:0x00268104 end:0x002683AC
+	.ctors      start:0x00000268 end:0x0000026C
+	.data       start:0x00025190 end:0x000251B0
+	.bss        start:0x00000FF0 end:0x00000FF8
+
+Ai2CppWiiFinal/P0403_RS2_Tutorial_SafeLock_libs.cpp:
+	.text       start:0x002683AC end:0x00268EC4
+	.ctors      start:0x0000026C end:0x00000270
+	.rodata     start:0x0000D238 end:0x0000D240
+	.data       start:0x000251B0 end:0x000252C8
+	.bss        start:0x00000FF8 end:0x00001000
+
+Ai2CppWiiFinal/P0403_RS2_Tutorial_SafeLock.cpp:
+	.text       start:0x00268EC4 end:0x002690C4
+	.data       start:0x000252C8 end:0x000253E0
+
+Ai2CppWiiFinal/P0404_RS2_Tutorial_Dummy_Spawner_libs.cpp:
+	.text       start:0x002690C4 end:0x002691A8
+	.data       start:0x000253E0 end:0x00025400
+
+Ai2CppWiiFinal/P0404_RS2_Tutorial_Dummy_Spawner.cpp:
+	.text       start:0x002691A8 end:0x00269434
+	.ctors      start:0x00000270 end:0x00000274
+	.data       start:0x00025400 end:0x00025420
+	.bss        start:0x00001000 end:0x00001008
+
+Ai2CppWiiFinal/P0404_RS2_SafeLock_libs.cpp:
+	.text       start:0x00269434 end:0x0026ACBC
+	.ctors      start:0x00000274 end:0x00000278
+	.rodata     start:0x0000D240 end:0x0000D290
+	.bss        start:0x00001008 end:0x00001010
+
+Ai2CppWiiFinal/P0405_RS2_SafeLock_libs.cpp:
+	.text       start:0x0026ACBC end:0x0026C484
+	.ctors      start:0x00000278 end:0x0000027C
+	.data       start:0x00025420 end:0x000255C8
+	.bss        start:0x00001010 end:0x00001020
+
+Ai2CppWiiFinal/P0406_RS2_SafeLock.cpp:
+	.text       start:0x0026C484 end:0x0026CBAC
+	.data       start:0x000255C8 end:0x00025770
+	.bss        start:0x00001020 end:0x00001028
+
+Ai2CppWiiFinal/P0408_RS2_Woodman_libs.cpp:
+	.text       start:0x0026CBAC end:0x0026F618
+	.ctors      start:0x0000027C end:0x00000280
+	.rodata     start:0x0000D290 end:0x0000D2A0
+	.data       start:0x00025770 end:0x00025878
+	.bss        start:0x00001028 end:0x00001038
+
+Ai2CppWiiFinal/P0409_RS2_Woodman.cpp:
+	.text       start:0x0026F618 end:0x0027010C
+	.ctors      start:0x00000280 end:0x00000284
+	.rodata     start:0x0000D2A0 end:0x0000D2C8
+	.data       start:0x00025878 end:0x00025930
+	.bss        start:0x00001038 end:0x00001048
+
+Ai2CppWiiFinal/P0409_RS2_FenceUP_libs.cpp:
+	.text       start:0x0027010C end:0x0027163C
+	.rodata     start:0x0000D2C8 end:0x0000D2D0
+	.data       start:0x00025930 end:0x00025950
+
+Ai2CppWiiFinal/P0410_RS2_FenceUP.cpp:
+	.text       start:0x0027163C end:0x002717A8
+	.data       start:0x00025950 end:0x00025970
+
+Ai2CppWiiFinal/P0410_RS2_Breakable_Manager_libs.cpp:
+	.text       start:0x002717A8 end:0x00271BA8
+	.data       start:0x00025970 end:0x00025990
+	.bss        start:0x00001048 end:0x00001050
+
+Ai2CppWiiFinal/P0410_RS2_Breakable_Manager.cpp:
+	.text       start:0x00271BA8 end:0x00271DF0
+	.data       start:0x00025990 end:0x000259B0
+	.bss        start:0x00001050 end:0x00001058
+
+Ai2CppWiiFinal/P0411_RS2_SafePlaceTeleporter_libs.cpp:
+	.text       start:0x00271DF0 end:0x00272D84
+	.ctors      start:0x00000284 end:0x00000288
+	.rodata     start:0x0000D2D0 end:0x0000D318
+	.data       start:0x000259B0 end:0x00025AA0
+	.bss        start:0x00001058 end:0x00001060
+
+Ai2CppWiiFinal/P0412_RS2_SafePlaceTeleporter.cpp:
+	.text       start:0x00272D84 end:0x00273234
+	.ctors      start:0x00000288 end:0x0000028C
+	.data       start:0x00025AA0 end:0x00025B90
+	.bss        start:0x00001060 end:0x00001068
+
+Ai2CppWiiFinal/P0413_RS2_SfxGroup_libs.cpp:
+	.text       start:0x00273234 end:0x00274B98
+	.ctors      start:0x0000028C end:0x00000290
+	.rodata     start:0x0000D318 end:0x0000D4C0
+	.data       start:0x00025B90 end:0x00025C90
+	.bss        start:0x00001068 end:0x00001070
+
+Ai2CppWiiFinal/P0414_RS2_SfxGroup.cpp:
+	.text       start:0x00274B98 end:0x00274EBC
+	.data       start:0x00025C90 end:0x00025D00
+
+Ai2CppWiiFinal/P0414_RS2_SfxFilter_libs.cpp:
+	.text       start:0x00274EBC end:0x00274FA0
+	.data       start:0x00025D00 end:0x00025D20
+
+Ai2CppWiiFinal/P0414_RS2_SfxFilter.cpp:
+	.text       start:0x00274FA0 end:0x002752D8
+	.data       start:0x00025D20 end:0x00025D40
+
+Ai2CppWiiFinal/P0415_RS2_Tuto_ObjectWithTooltip_libs.cpp:
+	.text       start:0x002752D8 end:0x00275584
+	.data       start:0x00025D40 end:0x00025D60
+
+Ai2CppWiiFinal/P0415_RS2_Tuto_ObjectWithTooltip.cpp:
+	.text       start:0x00275584 end:0x002757B0
+	.data       start:0x00025D60 end:0x00025D80
+
+Ai2CppWiiFinal/P0415_RS2_Trigger_Volume_libs.cpp:
+	.text       start:0x002757B0 end:0x00276A88
+	.rodata     start:0x0000D4C0 end:0x0000D5A8
+	.data       start:0x00025D80 end:0x00025EE0
+
+Ai2CppWiiFinal/P0416_RS2_Trigger_Volume.cpp:
+	.text       start:0x00276A88 end:0x00276FD8
+	.data       start:0x00025EE0 end:0x00025FE8
+	.bss        start:0x00001070 end:0x00001078
+
+Ai2CppWiiFinal/P0417_RS2_CrossDoor_PullLat_libs.cpp:
+	.text       start:0x00276FD8 end:0x002783F8
+	.data       start:0x00025FE8 end:0x00026120
+
+Ai2CppWiiFinal/P0418_RS2_CrossDoor_PullLat.cpp:
+	.text       start:0x002783F8 end:0x00278860
+	.data       start:0x00026120 end:0x00026258
+
+Ai2CppWiiFinal/P0418_RS2_EnemyJackalSupport_2Guns_libs.cpp:
+	.text       start:0x00278860 end:0x00279D20
+
+Ai2CppWiiFinal/P0419_RS2_EnemyJackalSupport_2Guns_libs.cpp:
+	.text       start:0x00279D20 end:0x0027CF8C
+	.rodata     start:0x0000D5A8 end:0x0000D5B0
+	.data       start:0x00026258 end:0x000262C8
+	.bss        start:0x00001078 end:0x00001080
+
+Ai2CppWiiFinal/P0420_RS2_EnemyJackalSupport_2Guns_libs.cpp:
+	.text       start:0x0027CF8C end:0x0027D1A0
+	.data       start:0x000262C8 end:0x000269E8
+
+Ai2CppWiiFinal/P0420_RS2_EnemyJackalSupport_2Guns.cpp:
+	.text       start:0x0027D1A0 end:0x0027DA20
+	.data       start:0x000269E8 end:0x00027108
+
+Ai2CppWiiFinal/P0420_RS2_StatManager_libs.cpp:
+	.text       start:0x0027DA20 end:0x0027ED58
+	.ctors      start:0x00000290 end:0x00000294
+	.rodata     start:0x0000D5B0 end:0x0000D5D8
+	.data       start:0x00027108 end:0x000271E8
+	.bss        start:0x00001080 end:0x00001088
+
+Ai2CppWiiFinal/P0421_RS2_StatManager_libs.cpp:
+	.text       start:0x0027ED58 end:0x0027EEBC
+	.data       start:0x000271E8 end:0x00027208
+
+Ai2CppWiiFinal/P0421_RS2_StatManager.cpp:
+	.text       start:0x0027EEBC end:0x0027F318
+	.data       start:0x00027208 end:0x00027228
+	.bss        start:0x00001088 end:0x00001090
+
+Ai2CppWiiFinal/P0421_RS2_InputManager_libs.cpp:
+	.text       start:0x0027F318 end:0x0028006C
+	.rodata     start:0x0000D5D8 end:0x0000D628
+
+Ai2CppWiiFinal/P0422_RS2_InputManager_libs.cpp:
+	.text       start:0x0028006C end:0x00280F44
+
+Ai2CppWiiFinal/P0423_RS2_InputManager_libs.cpp:
+	.text       start:0x00280F44 end:0x00285428
+
+Ai2CppWiiFinal/P0424_RS2_InputManager_libs.cpp:
+	.text       start:0x00285428 end:0x00286A2C
+
+Ai2CppWiiFinal/P0425_RS2_InputManager_libs.cpp:
+	.text       start:0x00286A2C end:0x0028977C
+	.rodata     start:0x0000D628 end:0x0000D640
+	.bss        start:0x00001090 end:0x00001098
+
+Ai2CppWiiFinal/P0426_RS2_InputManager_libs.cpp:
+	.text       start:0x0028977C end:0x0028B0F8
+	.ctors      start:0x00000294 end:0x00000298
+	.rodata     start:0x0000D640 end:0x0000DA30
+	.data       start:0x00027228 end:0x00027248
+	.bss        start:0x00001098 end:0x000010A8
+
+Ai2CppWiiFinal/P0427_RS2_InputManager.cpp:
+	.text       start:0x0028B0F8 end:0x0028B48C
+	.data       start:0x00027248 end:0x00027268
+	.bss        start:0x000010A8 end:0x000010AC
+
+Ai2CppWiiFinal/P0427_RS2_Action_Grip_Fall_libs.cpp:
+	.text       start:0x0028B48C end:0x0028B6D0
+	.data       start:0x00027268 end:0x000272A8
+
+Ai2CppWiiFinal/P0427_RS2_Action_Grip_Fall.cpp:
+	.text       start:0x0028B6D0 end:0x0028B82C
+	.data       start:0x000272A8 end:0x000272E8
