@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MDF;
 struct Root;
@@ -246,25 +249,20 @@ long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p);
 #define IF(o) (*(float*)((char*)m_initVars + (o)))
 #define MVP(o) (*(void**)((char*)m_vars + (o)))
 
-static char lbl_1_rodata_D240[] = "x = \0\0\0\0; y = \0\0; z = ";
 object lbl_1_bss_1008;  // constructed by this unit's static initializer (fn_1_26AA60)
 #define lbl_1_bss_1008 (*(void**)&lbl_1_bss_1008)
 
-// NONMATCHING: 90% string base is loaded before the context push in the original; ours is scheduled later
 // SafeLock_PrintVector__17RS2_SafeLock_libsFR6vector
-#pragma opt_propagation off
 void RS2_SafeLock_libs::SafeLock_PrintVector(vector& v) {
-    char* sb = lbl_1_rodata_D240;
     SCR2CPP_Context ctx(m_scr);
-    DBG_TraceString_C(m_scr, 0, sb + 0x0);
+    DBG_TraceString_C(m_scr, 0, "x = ");
     DBG_TraceFloat_C(m_scr, 0, v.x);
-    DBG_TraceString_C(m_scr, 0, sb + 0x8);
+    DBG_TraceString_C(m_scr, 0, "; y = ");
     DBG_TraceFloat_C(m_scr, 0, v.y);
-    DBG_TraceString_C(m_scr, 0, sb + 0x10);
+    DBG_TraceString_C(m_scr, 0, "; z = ");
     DBG_TraceFloat_C(m_scr, 0, v.z);
     DBG_TraceEOL_C(m_scr, 0);
 }
-#pragma opt_propagation reset
 
 // SafeLock_GetAngleVec__17RS2_SafeLock_libsFR6vectorR6vector
 float RS2_SafeLock_libs::SafeLock_GetAngleVec(vector& a, vector& b) {
@@ -368,7 +366,11 @@ void RS2_SafeLock_libs::SafeLock_DisableAllToolTip() {
 #define ARR34 (*(OBJ**)((char*)m_vars + 0x34 + UL(0x454) * 4))
 #define ARR50 (*(long*)((char*)m_vars + 0x50 + UL(0x454) * 4))
 #define FULLTUTO() (((RS2_Tutorial_SafeLock_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_1008, 0, 0)))->RS2_Tutorial_SafeLock_IsFullTuto())
-// NONMATCHING: 94% temporaries/stack slots of the vector locals and the pi constant register allocation differ
+// NONMATCHING: 99.9% float register numbering in the angle -> sight computation
+inline __attribute__((always_inline)) vector SL_Neg(const vector& v) { return vector(-v.x, -v.y, -v.z); }
+inline vector SL_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector SL_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SL_LtG(OBJ* o, const vector& l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&l, (MTH_tt_Vector3*)&r); return r; }
 // SafeLock_UpdateRotation__17RS2_SafeLock_libsFv
 void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
     SCR2CPP_Context ctx(m_scr);
@@ -376,10 +378,7 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
         UL(0x458) = 3;
         UL(0x468) = 1;
         UVEC(0x80) = vector(0.75f, -3.0f, 0.0f);
-        vector d = vector(-UF(0x80), -UF(0x84), -UF(0x88)) + vector(0.0f, 0.0f, -0.75f);
-        vector n;
-        MTH_VecNormalize_C(&d, &n);
-        UVEC(0x8c) = n;
+        UVEC(0x8c) = SL_Normed(SL_Neg(UVEC(0x80)) + vector(0.0f, 0.0f, -0.75f));
         return;
     }
     OBJ* mainA = SCR_MainActorGet_C(0);
@@ -395,9 +394,7 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
             if (UL(0x454) == 0 && SCR_IsValidTrigger_C(TRIG(0x288))) SCR_CallTrigger_C(TRIG(0x288));
             vector tA;
             MTH_VecLocalToGlobal_C(m_obj, &UVEC(0x9c), &tA);
-            vector p28;
-            OBJ_PosGet_C(ARR34, &p28);
-            vector tb = p28 + tA;
+            vector tb = SL_PosOf(ARR34) + tA;
             OBJ_PosSet_C(ARR34, &tb);
             UL(0x454) = UL(0x454) + 1;
         }
@@ -419,7 +416,8 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
         float f31 = a8;
         a8 = MTH_FloatTrunc_C(f31, UF(0x4c));
         if (UF(0x450) == a8) {
-            if (MTH_FloatAbs_C(f31 - UF(0x450)) < UF(0xb4)) a8 = UF(0x44c);
+            float df = MTH_FloatAbs_C(f31 - UF(0x450));
+            if (df < UF(0xb4)) a8 = UF(0x44c);
         }
         a8 = MTH_FloatTrunc_C(a8, UF(0x4c));
         float pi2 = 1.5707964f;
@@ -448,21 +446,14 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
                 UL(0x460) = 0;
             }
         }
-        float f5 = UF(0x48) - UF(0x44);
-        float f3 = a8 + UF(0x44);
-        float pm = (3.1415927f / f5) * f3;
-        float t2 = pm - 1.5707964f;
-        float tr = MTH_FloatTrunc_C(t2, UF(0x4c));
-        float sv = MTH_FloatSin_C(tr);
-        vector w;
-        w.z = -sv;
-        float cv = MTH_FloatCos_C(tr);
-        w.x = -cv;
-        vector v1;
-        MTH_VecLocalToGlobal_C(m_obj, &w, &v1);
-        vector v94;
-        v94 = v1;
-        if (UP(0x4) != 0) OBJ_SightSet_C((OBJ*)UP(0x4), &sight, &v94);
+        float pm = (3.1415927f / (UF(0x48) - UF(0x44))) * (a8 + UF(0x44));
+        f31 = MTH_FloatTrunc_C(pm - 1.5707964f, UF(0x4c));
+        float sv = MTH_FloatSin_C(f31);
+        loc.z = -sv;
+        float cv = MTH_FloatCos_C(f31);
+        loc.x = -cv;
+        bank2 = SL_LtG(m_obj, loc);
+        if (UP(0x4) != 0) OBJ_SightSet_C((OBJ*)UP(0x4), &sight, &bank2);
         OBJ* snd30 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x16, 0);
         float t3 = 0.0f;
         if (UL(0x45c) != 0 || UL(0x460) != 0 || UL(0x454) >= UL(0x60)) goto A280;
@@ -502,9 +493,7 @@ A120:
             if (UL(0x454) == 0 && SCR_IsValidTrigger_C(TRIG(0x288))) SCR_CallTrigger_C(TRIG(0x288));
             vector tp;
             MTH_VecLocalToGlobal_C(m_obj, &UVEC(0x9c), &tp);
-            vector p10;
-            OBJ_PosGet_C(ARR34, &p10);
-            vector t70 = p10 + tp;
+            vector t70 = SL_PosOf(ARR34) + tp;
             OBJ_PosSet_C(ARR34, &t70);
             UL(0x454) = UL(0x454) + 1;
             goto A280;
@@ -518,7 +507,7 @@ A280:
         if (UF(0x44c) == UF(0x450)) goto A368;
         UF(0x450) = UF(0x44c);
         if (IL(0x4ac) != 0) {
-            IF(0x4b0) = IF(0x4b0) + MTH_FloatAbs_C(UF(0x44c) - a8);
+            IF(0x4b0) += MTH_FloatAbs_C(UF(0x44c) - a8);
             if (IF(0x4b0) > 5.0f) {
                 IL(0x4c4) = 1;
                 SafeLock_EnableToolTipTiltWiimote(0);
@@ -533,8 +522,8 @@ A280:
         }
 A368:
         if (IL(0x4ac) == 0) {
-            IF(0x4b4) = IF(0x4b4) + TIME_GetDT_C();
-            if (IF(0x4b4) < 6.0f) {
+            IF(0x4b4) += TIME_GetDT_C();
+            if (IF(0x4b4) >= 6.0f) {
                 if (IL(0x4d4) == 0) {
                     IL(0x4d0) = 1;
                 } else {

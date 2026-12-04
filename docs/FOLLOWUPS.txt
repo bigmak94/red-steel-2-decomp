@@ -228,3 +228,8 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   Cast_Message_LIB()->Method() (were RegisterMe + method on the same object).
 - Possible sweep: other non-matching functions with `MSGLIB_RegisterMe()` followed by a method on the same pointer
   (hidden Cast_*_LIB vcall at slot 0x10).
+- Logic changes following the binary (round 6 batch 16, review): P0261 CamFPS_ApplyShake free timer slot = s.f9 (was
+  0.0f), UpdateBOB v1.x uses the 1st curve product (was the 5th), ApplyTransformations two separate if (flag) blocks;
+  P0404 UpdateRotation tooltip timer >= 6.0f (was < 6.0f), banking vector keeps the G2L y, L2G result back into bank2;
+  P0010 Weapon_IsReloadNeeded when magazine <= 0 (was == 0), WeaponForceShoot father walk guarded by if (m21) with one
+  || model check and no return value, WeaponShoot first-shot flag i20 always 0 (0xd0 is not read).

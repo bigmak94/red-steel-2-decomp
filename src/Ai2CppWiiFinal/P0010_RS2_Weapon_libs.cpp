@@ -332,10 +332,9 @@ void RS2_Weapon_libs::Weapon_End_Shoot() {
 
 #define PAWN() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e6c)))
 #define MODNB(m) (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)(m)))->Weapon_GetNbBullet())
-// NONMATCHING: 95.4% original keeps the i20 zero flag as a register constant 0 with the cmpwi kept (ours loads it); stack slots match
 #pragma push
 #pragma warning off (10184)
-// NONMATCHING: 97.7%
+// NONMATCHING: 98.1% the original keeps the first-shot flag i20 (always 0) in a register; ours needs a loop-end reassignment to stop folding it
 long RS2_Weapon_libs::WeaponShoot(const object o, vector a, vector b, long n) {
     SCR2CPP_Context ctx(m_scr);
     Weapon_Play_Sound(3);
@@ -352,7 +351,6 @@ long RS2_Weapon_libs::WeaponShoot(const object o, vector a, vector b, long n) {
         long idx = pcl->PC_GetPlayerIndex();
         vector bc;
         CAM_ViewPosGet_C(idx, &bc);
-        i20 = FLD(long, m_p54, 0xd0) != 0;
         RS2_Targetting_Manager_libs* tm = (RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_GetTargettingManager());
         b = tm->TgtMgr_GetShootAssistedPointer();
         long i21 = 0;
@@ -401,6 +399,7 @@ long RS2_Weapon_libs::WeaponShoot(const object o, vector a, vector b, long n) {
                     FLD(vector, m_p58, 0x2d4) = bc + t8c * 1000.0f;
                 }
             }
+            i20 = 0;
         }
     }
     if (FLD(long, m_p58, 0xf10) == 0) {
@@ -441,40 +440,42 @@ void RS2_Weapon_libs::Weapon_SetForceDamageContext(long a, long b, float c, floa
     FLD(long, m_p58, 0x464) = 1;
 }
 
-// NONMATCHING: 85.7% constant-zero flag folded, lbl_1_bss_38 base not CSE'd, stack layout differs
+// NONMATCHING: 98.4% the original keeps the first-pellet flag r22 (always 0) in a register; ours needs a loop-end reassignment to stop folding it
+inline vector WFS_Normed(const vector& x) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&x, (MTH_tt_Vector3*)&r); return r; }
+inline vector WFS_RayPos() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
+#pragma push
+#pragma warning off (10184)
+#pragma push
+#pragma warning off (10184)
 long RS2_Weapon_libs::WeaponForceShoot(const object o, const vector a, long n, float f, long p, long q) {
+    char* bss = lbl_1_bss_38;
     SCR2CPP_Context ctx(m_scr);
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
     if (n) Weapon_Play_Sound(7);
     else Weapon_Play_Sound(3);
     if (FLD(long, m_p58, 0x2e8) != -1) Weapon_Play_AnimForced(FLD(long, m_p58, 0x2e8));
     FLD(long, m_p54, 0xc8) = n;
-    void* univ = SCR_go_GetUniverseInit();
-    void* pc = FLD(void*, univ, 0x13e70);
+    void* pc = FLD(void*, SCR_go_GetUniverseInit(), 0x13e70);
     if (pc) {
         FLD(long, m_p54, 0xd0) = 0;
         FLD(float, m_p54, 0xcc) = TIME_Get_C();
-        RS2_PlayerController_libs* pcl = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc);
-        long idx = pcl->PC_GetPlayerIndex();
+        long idx = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_GetPlayerIndex();
         vector d4;
         CAM_ViewPosGet_C(idx, &d4);
-        long i23 = 0;
-        float f31 = 1.0f;
+        vector c8;
+        long i23;
         long r22 = 0;
         for (i23 = 0; i23 < FLD(long, m_p54, 0x40); i23++) {
-            vector v;
             if (p) {
-                vector c8 = Weapon_ComputeShootDispersion(a);
+                c8 = Weapon_ComputeShootDispersion(a);
                 c8.z = 1.0f;
+            }
+            vector v = a;
+            if (p) {
                 vector b0 = c8;
                 vector a4;
                 CAM_View2Dto3D_C(idx, &b0, &a4);
-                vector t74 = a4 - d4;
-                vector t80;
-                MTH_VecNormalize_C(&t74, &t80);
-                v = t80;
-            } else {
-                v = a;
+                v = WFS_Normed(a4 - d4);
             }
             if (r22 == 0) {
                 if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_Debug_DisplayArms()) {
@@ -493,52 +494,46 @@ long RS2_Weapon_libs::WeaponForceShoot(const object o, const vector a, long n, f
             }
             SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
             SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-            vector t5c = v * FLD(float, m_p58, 0x2bc);
-            MDF* mdf = RAY_CastWorld_C(&d4, &t5c, 0);
+            MDF* mdf = RAY_CastWorld_C(&d4, (MTH_tt_Vector3*)&(v * FLD(float, m_p58, 0x2bc)), 0);
             if (mdf) {
                 OBJ* owner = MDF_OwnerGet_C(mdf);
                 OBJ* cur = owner;
                 OBJ* father = OBJ_HieGetFather_C(owner);
                 void* m21 = OBJ_MDFGet_C(owner, 0, 0);
                 long r20 = 0;
-                if (m21) r20 = SCR_IsModel_C((SCR*)m21, FLD(unsigned long, lbl_1_bss_38, 0xc));
+                if (m21) r20 = SCR_IsModel_C((SCR*)m21, FLD(unsigned long, bss, 0xc));
                 while (father && !(m21 && r20)) {
                     cur = father;
                     father = OBJ_HieGetFather_C(father);
                     m21 = OBJ_MDFGet_C(cur, 0, 0);
-                    r20 = 0;
-                    if (SCR_IsModel_C((SCR*)m21, FLD(unsigned long, lbl_1_bss_38, 0x8))) r20 = 1;
-                    else if (SCR_IsModel_C((SCR*)m21, FLD(unsigned long, lbl_1_bss_38, 0x10))) r20 = 1;
+                    if (m21) {
+                        r20 = 0;
+                        if (SCR_IsModel_C((SCR*)m21, FLD(unsigned long, bss, 0x8)) || SCR_IsModel_C((SCR*)m21, FLD(unsigned long, bss, 0x10))) r20 = 1;
+                    }
                 }
-                object ownerObj;
-                ownerObj.m_handle = owner;
                 if (m21 && r20) {
-                    object curObj;
-                    curObj.m_handle = cur;
-                    Weapon_AddImpact(d4, 1, o, ownerObj, curObj, f);
+                    Weapon_AddImpact(d4, 1, o, SDI_ObjFromHandle(owner), SDI_ObjFromHandle(cur), f);
                 } else if (r22 == 0) {
                     Weapon_AddImpact(d4, 0, o, object(), object(), 1.0f);
                 }
                 if (r22 == 0) {
-                    vector t38;
-                    RAY_PosGet_C(&t38);
-                    FLD(vector, m_p58, 0x2d4) = t38;
+                    FLD(vector, m_p58, 0x2d4) = WFS_RayPos();
                 }
             } else {
                 if (r22 == 0) {
-                    vector t20 = v * 1000.0f;
-                    vector t2c = d4 + t20;
-                    FLD(vector, m_p58, 0x2d4) = t2c;
+                    FLD(vector, m_p58, 0x2d4) = d4 + v * 1000.0f;
                 }
             }
+            r22 = 0;
         }
         FLD(long, m_p58, 0x464) = 0;
     }
     if (FLD(long, m_p58, 0xf10) == 0) {
         if (q == 0) FLD(long, m_p54, 0x74) = FLD(long, m_p54, 0x74) - 1;
     }
-    return 0;
 }
+#pragma pop
+#pragma pop
 
 void RS2_Weapon_libs::Weapon_SetDamagePower(long v) {
     SCR2CPP_Context ctx(m_scr);
@@ -558,10 +553,9 @@ float RS2_Weapon_libs::Weapon_GetRateOfFire() {
     return FLD(float, m_p58, 0x2b4);
 }
 
-// NONMATCHING: 89.5% compiler emits srwi for the ==0 test, original uses cntlzw+rlwnm
 long RS2_Weapon_libs::Weapon_IsReloadNeeded() {
     SCR2CPP_Context ctx(m_scr);
-    long r = FLD(long, m_p54, 0x74) == 0;
+    long r = FLD(long, m_p54, 0x74) <= 0;
     return r;
 }
 

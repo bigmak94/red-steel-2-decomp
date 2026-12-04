@@ -507,66 +507,46 @@ void RS2_Cam_FPS_libs::CamFPS_AttachMicrophone() {
 }
 
 
-// NONMATCHING: 86% stack slot offsets and base register choice differ
+// NONMATCHING: 99.7% m_obj temp and cached m_vars get r30/r29 instead of r27 (register coloring only)
+inline vector AT_LtG(OBJ* o, void* l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)l, (MTH_tt_Vector3*)&r); return r; }
+inline vector AT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector AT_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector AT_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void AT_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
+inline OBJ* AT_Obj(OBJ* o) { return o; }
 void RS2_Cam_FPS_libs::CamFPS_ApplyTransformations(long flag) {
     SCR2CPP_Context ctx(m_scr);
+    OBJ* sk2;
     OBJ* player = (OBJ*)lbl_1_bss_950;
     OBJ* mdf = OBJ_MDFGet_C(player, 6, 0);
-    OBJ* sk2 = SKL_ObjGetByChannel_C((SKL*)mdf, 2);
+    sk2 = SKL_ObjGetByChannel_C((SKL*)mdf, 2);
     OBJ* sk3d = SKL_ObjGetByChannel_C((SKL*)mdf, 0x3d);
     if (flag != 0) {
-        vector ec;
-        MTH_VecLocalToGlobal_C(sk3d, (MTH_tt_Vector3*)((char*)m_vars + 0x808), &ec);
-        vector f8;
-        OBJ_PosGet_C(sk3d, &f8);
-        vector p104 = f8 + ec;
-        OBJ_PosSet_C(sk3d, &p104);
-        float r814 = DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x814));
-        float r81c = DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x81c));
-        float r818 = DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x818));
-        OBJ_RotateLocal_C(sk3d, r818, r81c, r814);
+        OBJ_PosSet_C(sk3d, &(AT_PosOf(sk3d) + AT_LtG(sk3d, (char*)m_vars + 0x808)));
+        OBJ_RotateLocal_C(sk3d, DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x818)),
+                          DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x81c)),
+                          DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x814)));
     }
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x620)))->PC_GetFixedCamera() == 0) {
-        vector e0;
-        OBJ_PosGet_C(sk2, &e0);
-        OBJ_PosSet_C(m_obj, &e0);
+        OBJ_PosSet_C(m_obj, &AT_PosOf(sk2));
         if (*(long*)((char*)m_initVars + 0xb8c) == 0) {
-            vector c8;
-            OBJ_BankingGet_C(sk2, &c8);
-            vector d4;
-            OBJ_SightGet_C(sk2, &d4);
-            OBJ_SightSet_C(m_obj, &d4, &c8);
+            OBJ_SightSet_C(m_obj, &AT_SightOf(sk2), &AT_BankOf(sk2));
         } else {
-            vector b0(0.0f, 0.0f, 1.0f);
-            vector bc;
-            OBJ_SightGet_C(sk2, &bc);
-            OBJ_SightSet_C(m_obj, &bc, &b0);
+            AT_SightSet(m_obj, AT_SightOf(sk2), vector(0.0f, 0.0f, 1.0f));
         }
     } else {
-        vector v98;
-        OBJ_PosGet_C(player, &v98);
-        vector v8c(0.0f, 0.0f, *(float*)((char*)m_vars + 0x6d8));
-        vector va4 = v98 + v8c;
-        OBJ_PosSet_C(m_obj, &va4);
-        vector v74;
-        OBJ_BankingGet_C(player, &v74);
-        vector v80;
-        OBJ_SightGet_C(player, &v80);
-        OBJ_SightSet_C(m_obj, &v80, &v74);
+        OBJ_PosSet_C(m_obj, &(AT_PosOf(player) + vector(0.0f, 0.0f, *(float*)((char*)m_vars + 0x6d8))));
+        OBJ_SightSet_C(m_obj, &AT_SightOf(player), &AT_BankOf(player));
     }
     if (flag != 0) {
-        vector v50;
-        MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0x7f0), &v50);
-        vector v5c;
-        OBJ_PosGet_C(m_obj, &v5c);
-        vector v68 = v5c + v50;
-        OBJ_PosSet_C(m_obj, &v68);
+        OBJ_PosSet_C(m_obj, &(AT_PosOf(m_obj) + AT_LtG(m_obj, (char*)m_vars + 0x7f0)));
         if (*(long*)((char*)m_initVars + 0xb8c) == 0) {
-            float a8 = DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x7fc));
-            float a4 = DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x804));
-            float a0 = DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x800));
-            OBJ_RotateLocal_C(m_obj, a0, a4, a8);
+            OBJ_RotateLocal_C(AT_Obj(m_obj), DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x800)),
+                              DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x804)),
+                              DegToRad(m_scr, ObjFromHandle(m_obj), *(float*)((char*)m_vars + 0x7fc)));
         }
+    }
+    if (flag != 0) {
         *(float*)((char*)m_vars + 0x630) = *(float*)((char*)m_vars + 0x820) + CamFPS_Config_GetFocalValue();
         if (OBJ_IsApply_C(m_obj) != 0) {
             SND_MicroMatrixSet_C(0, (OBJ*)SCR_ObjMe_C());
@@ -589,7 +569,6 @@ void RS2_Cam_FPS_libs::CamFPS_PostApply() {
 }
 
 
-// NONMATCHING: 99.4% sk1/sk2 register assignment (mdf vs sk1) and temp slot offsets differ
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector CF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline void CF_PosSet(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
@@ -647,7 +626,7 @@ float RS2_Cam_FPS_libs::CamFPS_GetBOBTimer() {
 }
 
 
-// NONMATCHING: 87% object temporaries (m_obj copies) are created in a different order
+inline float BOB_Norm(const vector& v) { return MTH_VecNorm_C((MTH_tt_Vector3*)&v); }
 void RS2_Cam_FPS_libs::CamFPS_UpdateBOB() {
     SCR2CPP_Context ctx(m_scr);
     float maxSpeed = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x620)))->PC_GetPlayerMaxSpeed();
@@ -656,51 +635,51 @@ void RS2_Cam_FPS_libs::CamFPS_UpdateBOB() {
         return;
     }
     vector mv = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x620)))->PC_GetPawnMovement();
-    float norm = MTH_VecNorm_C(&mv);
-    float dt1 = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
-    float fa = fAvgUpdate(m_scr, ObjFromHandle(m_obj), *(vector*)((char*)m_vars + 0x6e0), norm / maxSpeed, 0.1f, dt1);
+    float fa = fAvgUpdate(m_scr, ObjFromHandle(m_obj), *(vector*)((char*)m_vars + 0x6e0), BOB_Norm(mv) / maxSpeed, 0.1f, SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)));
     float cv = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x870), fa);
-    float dt2 = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
-    *(float*)((char*)m_vars + 0x6dc) = *(float*)((char*)m_vars + 0x6dc) + dt2 / cv;
+    *(float*)((char*)m_vars + 0x6dc) += SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)) / cv;
     *(float*)((char*)m_vars + 0x6dc) = MTH_FloatModulo_C(*(float*)((char*)m_vars + 0x6dc), 1.0f);
-    float t0, t1, t2, t3, f29, f28, f27, f26;
-    t0 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x848), *(float*)((char*)m_vars + 0x6dc));
-    f29 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x85c), fa) * t0;
-    t1 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x84c), *(float*)((char*)m_vars + 0x6dc));
-    f28 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x860), fa) * t1;
-    t2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x850), *(float*)((char*)m_vars + 0x6dc));
-    f27 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x864), fa) * t2;
-    t3 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x854), *(float*)((char*)m_vars + 0x6dc));
-    f26 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x868), fa) * t3;
-    t0 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x858), *(float*)((char*)m_vars + 0x6dc));
-    f29 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x86c), fa) * t0;
+    float t0 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x848), *(float*)((char*)m_vars + 0x6dc));
+    float p1 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x85c), fa);
+    p1 *= t0;
+    float t1 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x84c), *(float*)((char*)m_vars + 0x6dc));
+    float p2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x860), fa);
+    p2 *= t1;
+    float t2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x850), *(float*)((char*)m_vars + 0x6dc));
+    float p3 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x864), fa);
+    p3 *= t2;
+    float t3 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x854), *(float*)((char*)m_vars + 0x6dc));
+    float p4 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x868), fa);
+    p4 *= t3;
+    float t4 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x858), *(float*)((char*)m_vars + 0x6dc));
+    float p5 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x86c), fa);
+    p5 *= t4;
     vector v1;
-    v1.x = f29;
+    v1.x = p1;
     v1.y = 0.0f;
-    v1.z = f28;
+    v1.z = p2;
     *(vector*)((char*)m_vars + 0x808) += v1;
     vector v2;
-    v2.x = f27;
-    v2.y = f26;
-    v2.z = f29;
+    v2.x = p3;
+    v2.y = p4;
+    v2.z = p5;
     *(vector*)((char*)m_vars + 0x814) += v2;
 }
 
 
-// NONMATCHING: 85.3% loop register order and by-value struct copy scheduling differ
 void RS2_Cam_FPS_libs::CamFPS_ApplyShake(const st_CameraShake s) {
     SCR2CPP_Context ctx(m_scr);
     long idx;
     float best = 10000.0f;
-    for (long i = 0; i < 5; i++) {
-        float v = *(float*)((char*)m_vars + 0x7dc + i * 4);
-        if (v == 0.0f) {
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (*(float*)((char*)m_vars + 0x7dc + i * 4) == 0.0f) {
             idx = i;
             break;
         }
-        if (v < best) {
+        if (*(float*)((char*)m_vars + 0x7dc + i * 4) < best) {
             idx = i;
-            best = v;
+            best = *(float*)((char*)m_vars + 0x7dc + i * 4);
         }
     }
     *(long*)((char*)m_vars + idx * 0x30 + 0x6ec) = s.a0;
@@ -711,11 +690,11 @@ void RS2_Cam_FPS_libs::CamFPS_ApplyShake(const st_CameraShake s) {
     *(long*)((char*)m_vars + idx * 0x30 + 0x700) = s.a5;
     *(long*)((char*)m_vars + idx * 0x30 + 0x704) = s.a6;
     *(long*)((char*)m_vars + idx * 0x30 + 0x708) = s.a7;
+    *(long*)((char*)m_vars + idx * 0x30 + 0x718) = s.lB;
     *(float*)((char*)m_vars + idx * 0x30 + 0x70c) = s.f8;
     *(float*)((char*)m_vars + idx * 0x30 + 0x710) = s.f9;
     *(float*)((char*)m_vars + idx * 0x30 + 0x714) = s.fA;
-    *(long*)((char*)m_vars + idx * 0x30 + 0x718) = s.lB;
-    *(float*)((char*)m_vars + 0x7dc + idx * 4) = 0.0f;
+    *(float*)((char*)m_vars + 0x7dc + idx * 4) = s.f9;
 }
 
 
@@ -1105,7 +1084,8 @@ void RS2_Cam_FPS_libs::CampFPS_RequestShake(float a, float b, float c) {
 }
 
 
-// NONMATCHING: 94% float register allocation (f29/f30) and initVars reload differ
+// NONMATCHING: 99.4% first-block ratio gets f29 instead of f30 (register coloring only)
+inline float TS_StepMin(float dt, const float& a, const float& b) { return MTH_FloatMin_C(dt, a - b); }
 void RS2_Cam_FPS_libs::CamFPS_UpdateTrainShake() {
     SCR2CPP_Context ctx(m_scr);
     float f30;
@@ -1113,9 +1093,7 @@ void RS2_Cam_FPS_libs::CamFPS_UpdateTrainShake() {
         if (0.0f == *(float*)((char*)m_initVars + 0xb20)) {
             f30 = 1.0f;
         } else {
-            float dt = TIME_GetDT_C();
-            float mn = MTH_FloatMin_C(dt, *(float*)((char*)m_initVars + 0xb20) - *(float*)((char*)m_initVars + 0xb24));
-            *(float*)((char*)m_initVars + 0xb24) = *(float*)((char*)m_initVars + 0xb24) + mn;
+            *(float*)((char*)m_initVars + 0xb24) += TS_StepMin(TIME_GetDT_C(), *(float*)((char*)m_initVars + 0xb20), *(float*)((char*)m_initVars + 0xb24));
             f30 = *(float*)((char*)m_initVars + 0xb24) / *(float*)((char*)m_initVars + 0xb20);
         }
         *(float*)((char*)m_initVars + 0xb2c) = MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0xb28), *(float*)((char*)m_initVars + 0xb30), f30);
@@ -1128,15 +1106,11 @@ void RS2_Cam_FPS_libs::CamFPS_UpdateTrainShake() {
             return;
         }
     }
-    {
-        float dt = TIME_GetDT_C();
-        float mn = MTH_FloatMin_C(dt, *(float*)((char*)m_initVars + 0xb38) - *(float*)((char*)m_initVars + 0xb40));
-        *(float*)((char*)m_initVars + 0xb40) = *(float*)((char*)m_initVars + 0xb40) + mn;
-        if (0.0f == *(float*)((char*)m_initVars + 0xb38)) {
-            f30 = 1.0f;
-        } else {
-            f30 = *(float*)((char*)m_initVars + 0xb40) / *(float*)((char*)m_initVars + 0xb38);
-        }
+    *(float*)((char*)m_initVars + 0xb40) += TS_StepMin(TIME_GetDT_C(), *(float*)((char*)m_initVars + 0xb38), *(float*)((char*)m_initVars + 0xb40));
+    if (0.0f == *(float*)((char*)m_initVars + 0xb38)) {
+        f30 = 1.0f;
+    } else {
+        f30 = *(float*)((char*)m_initVars + 0xb40) / *(float*)((char*)m_initVars + 0xb38);
     }
     vector v2c;
     MTH_VecBlend_C((MTH_tt_Vector3*)((char*)m_initVars + 0xb44), (MTH_tt_Vector3*)((char*)m_initVars + 0xb5c), f30, &v2c);
@@ -1149,16 +1123,10 @@ void RS2_Cam_FPS_libs::CamFPS_UpdateTrainShake() {
     if (1.0f == f30) {
         float f29 = 0.01f * *(float*)((char*)m_initVars + 0xb2c);
         *(vector*)((char*)m_initVars + 0xb44) = *(vector*)((char*)m_initVars + 0xb50);
-        float r1 = MTH_FloatRand_C(-f29, f29);
-        float r2 = MTH_FloatRand_C(-f29, f29);
-        float r3 = MTH_FloatRand_C(-f29, f29);
-        *(vector*)((char*)m_initVars + 0xb5c) = vector(r3, r2, r1);
+        *(vector*)((char*)m_initVars + 0xb5c) = vector(MTH_FloatRand_C(-f29, f29), MTH_FloatRand_C(-f29, f29), MTH_FloatRand_C(-f29, f29));
         f29 = 20.0f * f29;
         *(vector*)((char*)m_initVars + 0xb68) = *(vector*)((char*)m_initVars + 0xb74);
-        r1 = MTH_FloatRand_C(-f29, f29);
-        r2 = MTH_FloatRand_C(-f29, f29);
-        r3 = MTH_FloatRand_C(-f29, f29);
-        *(vector*)((char*)m_initVars + 0xb80) = vector(r3, r2, r1);
+        *(vector*)((char*)m_initVars + 0xb80) = vector(MTH_FloatRand_C(-f29, f29), MTH_FloatRand_C(-f29, f29), MTH_FloatRand_C(-f29, f29));
         *(float*)((char*)m_initVars + 0xb40) = 0.0f;
     }
 }

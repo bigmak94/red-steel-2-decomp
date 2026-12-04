@@ -1007,3 +1007,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Float argument evaluated first with its temp lowest: `F(a, W(), RefV(v, d = Dist(..)), d)` with
   `inline const vector& RefV(const vector& v, float) { return v; }`.
 - Target reloads this->m after a call but ours keeps it: wrap the call in an inline helper (`inline float VNorm(...)`).
+
+## Round 6 batch 16 (P0261 Cam FPS 46 -> 48, P0404 SafeLock 35 -> 36, P0010 Weapon 53 -> 54)
+- `x += Min(TIME_GetDT_C(), a - b)` keeping m_initVars across the call: inline wrapper with `const float&` params,
+  `StepMin(TIME_GetDT_C(), fa, fb)` (addresses computed before the call, loads after). May fix P0338 AFX_Update.
+- Object-copy arguments made before a nested engine call: wrap the engine call in an inline function (BOB_Norm).
+- `vector(-v.x,-v.y,-v.z) + K` with the negated ctor first: always_inline `Neg(const vector&)` (`-v` calls __mi__).
+- `rlwnm rD, r(1), cntlzw(x), 31, 31` is `x <= 0`, not `x == 0` (that is srwi).
+- `if (Abs(..) < FIELD)` keeps m_vars across the call: `float d = Abs(..); if (d < FIELD)`.
+- Register-held never-set flag (li in preheader, cmpwi in loop): `flag = 0;` at the loop end stops folding at the
+  cost of one li (not reproducible exactly; P0010 Shoot functions 98.x).
