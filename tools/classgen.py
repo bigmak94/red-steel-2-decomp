@@ -27,12 +27,16 @@ CACHE = ROOT / "build" / "classgen_cache.json"
 IFACES = ["Damage_LIB", "CheckPoint_LIB", "Message_LIB", "Ingredient_LIB", "Quest_LIB"]
 
 
+def _asm_files():
+    """RSO asm files (per-TU files once the module has TU splits; see fmatch.asm_files)"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from fmatch import asm_files
+    return asm_files(ROOT / "build/RD2E41/Ai2CppWiiFinal")
+
+
 def load_vtables():
     vts = {}
-    asm_dir = ROOT / "build/RD2E41/Ai2CppWiiFinal/asm"
-    for asm in sorted(asm_dir.glob("*.s")):
-        if "_text" in asm.stem:
-            continue
+    for asm in _asm_files():
         cur = None
         for line in asm.read_text(encoding="utf-8", errors="replace").splitlines():
             m = re.match(r'\.obj "?__vt__(\d+)(\w+?)"?, ', line)
@@ -111,13 +115,12 @@ def all_rets():
     global _RET
     if _RET is not None:
         return _RET
-    asm_dir = ROOT / "build/RD2E41/Ai2CppWiiFinal/asm"
-    newest = max(p.stat().st_mtime for p in asm_dir.glob("*.s"))
+    newest = max(p.stat().st_mtime for p in _asm_files())
     if CACHE.exists() and CACHE.stat().st_mtime >= newest:
         _RET = json.load(open(CACHE))
         return _RET
     _RET = {}
-    for asm in sorted(asm_dir.glob("*_text.s")):
+    for asm in _asm_files():
         name, body = None, []
         for line in asm.read_text(encoding="utf-8", errors="replace").splitlines():
             if line.startswith(".fn "):

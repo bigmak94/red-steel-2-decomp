@@ -60,6 +60,27 @@ MODULE_DIRS = {
 }
 
 
+def asm_files(d):
+    """The module's asm files. With TU splits dtk writes asm/<lib>/<unit>.s (+ asm/auto_*.s for
+    anything not covered by a split); without splits only asm/auto_*.s. Top-level files left over
+    from an older split (stale auto_*.s) are ignored."""
+    asm_dir = d / "asm"
+    sub = sorted(p for p in asm_dir.rglob("*.s") if p.parent != asm_dir)
+    top = sorted(asm_dir.glob("*.s"))
+    if not sub:
+        return top
+    oldest = min(p.stat().st_mtime for p in sub) - 60
+    return sub + [p for p in top if p.stat().st_mtime >= oldest]
+
+
+def obj_for_asm(d, asm):
+    return (d / "obj" / asm.relative_to(d / "asm")).with_suffix(".o")
+
+
+def obj_files(d):
+    return [obj_for_asm(d, a) for a in asm_files(d) if obj_for_asm(d, a).exists()]
+
+
 def load_flags():
     with open(FLAGS_FILE, encoding="utf-8") as f:
         return json.load(f)
@@ -68,9 +89,8 @@ def load_flags():
 def build_index():
     idx = {}
     for mod, d in MODULE_DIRS.items():
-        asm_dir = d / "asm"
-        for asm in sorted(asm_dir.glob("*.s")):
-            obj = d / "obj" / (asm.stem + ".o")
+        for asm in asm_files(d):
+            obj = obj_for_asm(d, asm)
             with open(asm, encoding="utf-8", errors="replace") as f:
                 for line in f:
                     if line.startswith(".fn "):
@@ -84,7 +104,7 @@ def build_index():
 
 def get_index():
     if INDEX.exists():
-        newest = max(p.stat().st_mtime for d in MODULE_DIRS.values() for p in (d / "asm").glob("*.s"))
+        newest = max(p.stat().st_mtime for d in MODULE_DIRS.values() for p in asm_files(d))
         if INDEX.stat().st_mtime >= newest:
             with open(INDEX, encoding="utf-8") as f:
                 return json.load(f)
@@ -110,9 +130,7 @@ def target_asm(sym, idx):
 def dump_raw(label, length=0x200):
     """Raw bytes from the label onwards (dtk sometimes splits strings into float objects)."""
     for mod, d in MODULE_DIRS.items():
-        for o in sorted((d / "obj").glob("*.o")):
-            if o.stem.endswith("_text"):
-                continue
+        for o in obj_files(d):
             syms = elf_symbol_bytes(o)
             if label in syms:
                 import struct
@@ -137,9 +155,7 @@ def dump_raw(label, length=0x200):
 def cmd_data(label):
     """Print the original contents of a data/rodata label (e.g. a string literal)."""
     for d in MODULE_DIRS.values():
-        for asm in sorted((d / "asm").glob("*.s")):
-            if "_text" in asm.stem:
-                continue
+        for asm in asm_files(d):
             txt = asm.read_text(encoding="utf-8", errors="replace")
             for key in (f'.obj {label},', f'.obj "{label}",'):
                 i = txt.find(key)
@@ -155,7 +171,7 @@ def cmd_vtable(cls):
     """Print the original vtable of a class (virtual function order) and the demangled entries."""
     sym = f"__vt__{len(cls)}{cls}"
     for d in MODULE_DIRS.values():
-        for asm in sorted((d / "asm").glob("*.s")):
+        for asm in asm_files(d):
             txt = asm.read_text(encoding="utf-8", errors="replace")
             i = txt.find(f".obj {sym},")
             if i < 0:
@@ -254,9 +270,8 @@ def module_data(mod):
     """Bytes of every data symbol defined in the module's non-code split objects."""
     if mod not in _MODULE_DATA:
         m = {}
-        for o in sorted((MODULE_DIRS[mod] / "obj").glob("*.o")):
-            if not o.stem.endswith("_text"):
-                m.update(elf_symbol_bytes(o, _LREST))
+        for o in obj_files(MODULE_DIRS[mod]):
+            m.update(elf_symbol_bytes(o, _LREST))
         _MODULE_DATA[mod] = m
     return _MODULE_DATA[mod]
 
