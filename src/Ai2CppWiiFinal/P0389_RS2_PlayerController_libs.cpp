@@ -998,7 +998,7 @@ long RS2_PlayerController_libs::TTest_IsLocked(ViD_tt_Stock_& stk) {
 }
 
 // ---- Debug_DrawLine
-// NONMATCHING: 98% local vector stack slots (temp/d/p order)
+// NONMATCHING: 99.3% local vector stack slots (target has d lowest, p highest)
 void RS2_PlayerController_libs::Debug_DrawLine(vector a, vector b, unsigned long col, long n) {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* lbl = (unsigned short*)L"/jxcyc//F0//AFF//C00FF00//s0.5/x";
@@ -1009,7 +1009,8 @@ void RS2_PlayerController_libs::Debug_DrawLine(vector a, vector b, unsigned long
         for (; i < n; i++) {
             float t = (float)(i + 1) / (float)(n + 1);
             vector d = b - a;
-            vector p = a + vector(d.x * t, d.y * t, d.z * t);
+            vector t2(d.x * t, d.y * t, d.z * t);
+            vector p = a + t2;
             STR_Display_W_C(lbl, (MTH_tt_Vector3*)&p, 0.0f);
         }
     }
@@ -1146,7 +1147,6 @@ void RS2_PlayerController_libs::PC_DisplayPrelockTarget(object a, object b) {
 }
 
 // ---- PC_DisplayFinishKillableTarget
-// NONMATCHING: 98% vector slot order (v1/v3) and subf operand order in the marker loop
 void RS2_PlayerController_libs::PC_DisplayFinishKillableTarget(object a, object b) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
@@ -1173,19 +1173,19 @@ void RS2_PlayerController_libs::PC_DisplayFinishKillableTarget(object a, object 
         float f = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x5b0), dist);
         long hi = 0x10000000;
         for (long k = 0; k < 5; k++) {
-            MATANIM_SetInt_C((long)PC_IDX_OBJ(0x598), k, hi + 1, (r27 == k));
+            MATANIM_SetInt_C((long)PC_IDX_OBJ(0x598), k, hi + 1, (k == r27));
         }
         MTH_tt_Matrix44 mtx;
         OBJ_RotationGetM44_C((OBJ*)a.m_handle, &mtx);
         OBJ_RotationSetM44_C(PC_IDX_OBJ(0x578), &mtx);
         OBJ_RotateLocalZ_C(PC_IDX_OBJ(0x578), 3.1415927f);
         OBJ_RotateLocalX_C(PC_IDX_OBJ(0x578), -1.5707964f);
-        vector v1(0.0f, 0.0f, 1.0f);
-        vector v2(-v1.x, -v1.y, -v1.z);
+        vector* pv = (vector*)&vector(0.0f, 0.0f, 1.0f);
+        vector v2(-pv->x, -pv->y, -pv->z);
         OBJ_SightGet_C((OBJ*)a.m_handle, (MTH_tt_Vector3*)&v3);
         OBJ_BankingSet_C(PC_IDX_OBJ(0x578), (MTH_tt_Vector3*)&v3, (MTH_tt_Vector3*)&v2);
-        vector v4 = ((EngObj_VT*)SCR_go_GetNativeObject(sm))->f21();
-        OBJ_PosSet_C(PC_IDX_OBJ(0x578), (MTH_tt_Vector3*)&v4);
+        vector* p4 = (vector*)&((EngObj_VT*)SCR_go_GetNativeObject(sm))->f21();
+        OBJ_PosSet_C(PC_IDX_OBJ(0x578), (MTH_tt_Vector3*)p4);
         OBJ_ScaleSet_C(PC_IDX_OBJ(0x578), f, f, f);
         OBJ_ControlRenderSet_C(PC_IDX_OBJ(0x578), 1);
     }
@@ -1195,7 +1195,7 @@ L28:
 }
 
 // ---- PC_DisplayLockTarget
-// NONMATCHING: 92% register assignment (K table pointer and this) and object copy order
+// NONMATCHING: 96.3% register assignment: pooled .bss base (K) is r27 in the target, r31 here
 void RS2_PlayerController_libs::PC_DisplayLockTarget(object a, object b) {
     unsigned long* K = (unsigned long*)&lbl_1_bss_E58;
     SCR2CPP_Context ctx(m_scr);
@@ -1210,16 +1210,14 @@ void RS2_PlayerController_libs::PC_DisplayLockTarget(object a, object b) {
         if (sm2 == 0) goto DC4;
         if (((EngObj_VT*)SCR_go_GetNativeObject(sm2))->f333() != 1) goto DC4;
         {
-            long st = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(sm2))->Enemy_GetCurrentStanceType();
-            ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_FinishKillTooltips_On(b, st, dist);
+            ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_FinishKillTooltips_On(b, ((RS2_Enemy_libs*)SCR_go_GetNativeObject(sm2))->Enemy_GetCurrentStanceType(), dist);
         }
         goto F60;
     DC4:
         if (sm3 == 0) goto E1C;
         if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(sm3))->DummyTuto_IsFinishKillable() != 1) goto E1C;
         {
-            long st2 = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(sm3))->DummyTuto_GetCurrentStanceType();
-            ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_FinishKillTooltips_On(b, st2, dist);
+            ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_FinishKillTooltips_On(b, ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(sm3))->DummyTuto_GetCurrentStanceType(), dist);
         }
         goto F60;
     E1C:
@@ -1250,7 +1248,11 @@ F60:
 }
 
 // ---- PC_DisplayPickUpKatanaFX
-// NONMATCHING: 99% vector stack slot order
+inline vector PosOfObj(const object& o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&r); return r; }
+inline vector PosOfObj2(object o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&r); return r; }
+inline vector PosOfObj3(object* o) { vector r; OBJ_PosGet_C((OBJ*)o->m_handle, (MTH_tt_Vector3*)&r); return r; }
+inline vector PosOfP(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NormedV(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 void RS2_PlayerController_libs::PC_DisplayPickUpKatanaFX(long f) {
     SCR2CPP_Context ctx(m_scr);
     if (f == 0) {
@@ -1260,18 +1262,11 @@ void RS2_PlayerController_libs::PC_DisplayPickUpKatanaFX(long f) {
     if (*(long*)((char*)m_initVars + 0x594) != 0) OBJ_ControlRenderSet_C((OBJ*)*(long*)((char*)m_initVars + 0x594), 1);
     OBJ* cam = MDF_OwnerGet_C((MDF*)PC_GetCamera());
     object katana = ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_GetPickUpWeaponKatana();
-    vector p0;
-    OBJ* kobj = (OBJ*)katana.m_handle;
-    OBJ_PosGet_C(kobj, (MTH_tt_Vector3*)&p0);
-    vector v1;
-    v1 = p0;
-    vector p2;
-    OBJ_PosGet_C(cam, (MTH_tt_Vector3*)&p2);
-    vector v3 = p2 - v1;
-    vector v4;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&v3, (MTH_tt_Vector3*)&v4);
     vector dir;
-    dir = v4;
+    vector v1;
+    OBJ* kobj = (OBJ*)*(volatile unsigned long*)&katana.m_handle;
+    v1 = PosOfObj(katana);
+    dir = NormedV(PosOfP(cam) - v1);
     float d = OBJ_Dist_C(kobj, cam);
     float fc = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x5b0), d);
     long tgt = *(long*)((char*)m_initVars + 0x594);
@@ -1281,33 +1276,31 @@ void RS2_PlayerController_libs::PC_DisplayPickUpKatanaFX(long f) {
         MATANIM_SetInt_C(an, 0, 0x10000001, 0);
         MATANIM_SetInt_C(an, 1, 0x10000001, 1);
         MATANIM_SetInt_C(an, 2, 0x10000001, 0);
-        PC_GeeaAffLock(ObjFromHandle(cam), ObjFromHandle((void*)tgt), fc, 0.0f, v1 + vector(0.0f, 0.0f, 10.0f));
+        PC_GeeaAffLock(ObjFromHandle(cam), ObjFromHandle((void*)tgt), fc, 0.0f, v1 + vector(0.0f, 0.0f, 2.5f));
     } else {
         long an2 = (long)MATANIM_CreateInstanceAnim_C(OBJ_MDFGet_C((OBJ*)tgt, 3, 0), 0);
         MATANIM_SetInt_C(an2, 0, 0x10000001, 1);
         MATANIM_SetInt_C(an2, 1, 0x10000001, 0);
         MATANIM_SetInt_C(an2, 2, 0x10000001, 0);
-        PC_GeeaAffLock(ObjFromHandle(cam), ObjFromHandle((void*)tgt), fc, 0.0f, v1 + vector(0.0f, 0.0f, 10.0f));
+        PC_GeeaAffLock(ObjFromHandle(cam), ObjFromHandle((void*)tgt), fc, 0.0f, v1 + vector(0.0f, 0.0f, 2.5f));
     }
 }
 
 // ---- PC_DisplayHUD
+inline int ObjNe(const object& a, const object& b) { return a.m_handle != b.m_handle; }
 #define INV() ((RS2_InventoryManager_libs*)UNIV_NATIVE(0x13e8c))
 #define HUDM() ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))
 #define HUD_OFF_BLOCK() ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_IngredientTooltips_Off(); HUD_IV(0x5d0) = 0;
 #define PAWN() ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))
 #define HUD_IV(off) (*(long*)((char*)m_initVars + (off)))
-// NONMATCHING: 98.9% object copy and reload of the prelock/lock temporaries
 void RS2_PlayerController_libs::PC_DisplayHUD() {
     unsigned long* K;
     OBJ* cam;
     VIS* mdf;
     K3D_material* mat;
-    object pre;
-    object lk;
     object ea;
-    object pw;
     long v26, v27, v29;
+    long flag;
     long moneyJust, tokenJust, money, money29, tneed;
     float t;
     K = (unsigned long*)&lbl_1_bss_E58;
@@ -1319,15 +1312,10 @@ void RS2_PlayerController_libs::PC_DisplayHUD() {
     if (mat == 0) goto L_50C;
     STR_MaterialSet_C(mat);
     if (HUD_IV(0x40) == 0) goto L_50C;
-    v26 = 0;
-    v29 = 0;
-L_2F8:
-    if (*(long*)((char*)m_initVars + v29 + 0x578) == 0) goto L_314;
-    OBJ_ControlRenderSet_C((OBJ*)*(long*)((char*)m_initVars + v29 + 0x578), 0);
-L_314:
-    v26++;
-    v29 += 4;
-    if (v26 < 5) goto L_2F8;
+    for (v26 = 0; v26 < 5; v26++) {
+        if (*(long*)((char*)m_initVars + v26 * 4 + 0x578) != 0)
+            OBJ_ControlRenderSet_C((OBJ*)*(long*)((char*)m_initVars + v26 * 4 + 0x578), 0);
+    }
     if (HUD_IV(0x590) == 0) goto L_33C;
     OBJ_ControlRenderSet_C((OBJ*)HUD_IV(0x590), 0);
 L_33C:
@@ -1339,7 +1327,8 @@ L_360:
     if (HUD_IV(0x58c) < 5) goto L_388;
     HUD_IV(0x58c) = 0;
 L_388:
-    pre = PC_GetPrelockTarget();
+  {
+    object pre = PC_GetPrelockTarget();
     v26 = 0;
     if (pre.m_handle == 0) goto L_3B4;
     v26 = (long)OBJ_MDFGet_C((OBJ*)pre.m_handle, 0, 0);
@@ -1351,7 +1340,7 @@ L_3B4:
 L_408:
     PC_DisplayPrelockTarget(ObjFromHandle(cam), pre);
 L_424:
-    lk = PC_GetLockedTarget();
+    object lk = PC_GetLockedTarget();
     if (lk.m_handle == 0) goto L_458;
     PC_DisplayLockTarget(ObjFromHandle(cam), lk);
     goto L_46C;
@@ -1359,27 +1348,22 @@ L_458:
     ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_FinishKillTooltips_Off();
 L_46C:
     v29 = ((RS2_EnemyManager_libs*)UNIV_NATIVE(0x13e7c))->EnemyManager_GetEnemyActiveCount();
-    v26 = 0;
-    v27 = 0;
-    goto L_504;
-L_490:
-    ea = ((RS2_EnemyManager_libs*)UNIV_NATIVE(0x13e7c))->EnemyManager_GetEnemyActive(v26);
-    if (ea.m_handle == lk.m_handle) goto L_500;
-    PC_DisplayFinishKillableTarget(ObjFromHandle(cam), ea);
-    HUD_IV(0x58c) = HUD_IV(0x58c) + 1;
-    if (HUD_IV(0x58c) < 5) goto L_500;
-    HUD_IV(0x58c) = v27;
-L_500:
-    v26++;
-L_504:
-    if (v26 < v29) goto L_490;
+    for (v26 = 0; v26 < v29; v26++) {
+        ea = ((RS2_EnemyManager_libs*)UNIV_NATIVE(0x13e7c))->EnemyManager_GetEnemyActive(v26);
+        if (ObjNe(ea, lk)) {
+            PC_DisplayFinishKillableTarget(ObjFromHandle(cam), ea);
+            HUD_IV(0x58c) = HUD_IV(0x58c) + 1;
+            if (HUD_IV(0x58c) >= 5) HUD_IV(0x58c) = 0;
+        }
+    }
+  }
 L_50C:
     mdf = OBJ_MDFGet_C((OBJ*)K[4], 0, 0);
-    v26 = 0;
+    flag = 0;
     if (mdf == 0) goto L_530;
-    v26 = MDF_IsApply_C((MDF*)mdf);
+    flag = MDF_IsApply_C((MDF*)mdf);
 L_530:
-    if (v26 != 0) goto L_814;
+    if (flag != 0) goto L_814;
     if (HUD_IV(0x5cc) == 0) goto L_814;
     if (PAWN()->PawnPlr_PawnSeesObstacle() == 0) goto L_814;
     if (PAWN()->PawnPlr_IsCombatModeActive() == 0) goto L_590;
@@ -1435,7 +1419,7 @@ L_7BC:
     goto L_994;
 L_814:
     if (HUD_IV(0x5d0) == 0) goto L_994;
-    if (v26 != 0) goto L_870;
+    if (flag != 0) goto L_870;
     if (HUD_IV(0x5cc) == 0) goto L_870;
     if (PAWN()->PawnPlr_PawnSeesObstacle() == 0) goto L_870;
     if (PAWN()->PawnPlr_IsCombatModeActive() == 0) goto L_994;
@@ -1574,7 +1558,7 @@ L_6038:
     INV()->InventoryManager_LastTokenTreated();
     INV()->InventoryManager_TokenNeedToBeAddedSetTrue();
 L_6068:
-    pw = ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_GetPickUpWeaponKatana();
+    object pw = ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_GetPickUpWeaponKatana();
     if (pw.m_handle != 0) {
         if (OBJ_ControlTest_C((OBJ*)pw.m_handle, 8) != 0) {
             PC_DisplayPickUpKatanaFX(1);

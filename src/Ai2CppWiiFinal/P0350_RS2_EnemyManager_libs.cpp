@@ -676,7 +676,6 @@ public:
     void PickUp_Weapon_WallBlockerAdd(object o);
     void PickUp_Weapon_BossPickUpStart();
 };
-// NONMATCHING: 99.5% register order of the array address arithmetic in the loop
 // EnemyManager_SpecPickUpSetup__21RS2_EnemyManager_libsF6object (256)
 long RS2_EnemyManager_libs::EnemyManager_SpecPickUpSetup(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -685,14 +684,14 @@ long RS2_EnemyManager_libs::EnemyManager_SpecPickUpSetup(object o) {
         SCR* pk = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)ob))->FightSituation_GetSpecialPickUpToActivate();
         if (pk != 0) {
             for (long slot = 0; slot < 12; slot++) {
-                while (*(long*)((char*)m_initVars + slot * 4 + 0xc38) > 0) {
-                    long idx = *(long*)((char*)m_initVars + slot * 4 + 0xc38);
+                while (((long*)m_initVars)[slot + 0x30e] > 0) {
+                    long idx = ((long*)m_initVars)[slot + 0x30e];
                     unsigned long base = slot * 0x14;
-                    long v = *(long*)(idx * 4 + ((char*)m_initVars + base) + 0xc64);
+                    long v = *(long*)((char*)(base + (long)m_initVars) + idx * 4 + 0xc64);
                     object h;
                     h.m_handle = (void*)v;
                     ((RS2_PickUp_Weapon_libs*)SCR_go_GetNativeObject(pk))->PickUp_Weapon_WallBlockerAdd(h);
-                    *(long*)((char*)m_initVars + slot * 4 + 0xc38) = *(long*)((char*)m_initVars + slot * 4 + 0xc38) - 1;
+                    ((long*)m_initVars)[slot + 0x30e] = ((long*)m_initVars)[slot + 0x30e] - 1;
                 }
             }
             ((RS2_PickUp_Weapon_libs*)SCR_go_GetNativeObject(pk))->PickUp_Weapon_BossPickUpStart();
@@ -702,7 +701,6 @@ long RS2_EnemyManager_libs::EnemyManager_SpecPickUpSetup(object o) {
     return 0;
 }
 
-// NONMATCHING: 99.6% operand order of the address arithmetic and loop register use
 // EnemyManager_StopFighting__21RS2_EnemyManager_libsF6object (292)
 void RS2_EnemyManager_libs::EnemyManager_StopFighting(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -717,13 +715,13 @@ void RS2_EnemyManager_libs::EnemyManager_StopFighting(object o) {
             OBJ* el;
             long slot;
             for (slot = 0; slot < 12; slot++) {
-                while (*(long*)((char*)m_initVars + slot * 4 + 0xc38) > 0) {
-                    long idx = *(long*)((char*)m_initVars + slot * 4 + 0xc38);
+                while (((long*)m_initVars)[slot + 0x30e] > 0) {
+                    long idx = ((long*)m_initVars)[slot + 0x30e];
                     unsigned long base = slot * 0x14;
-                    el = (OBJ*)*(long*)(idx * 4 + ((char*)m_initVars + base) + 0xc64);
+                    el = (OBJ*)*(long*)((char*)(base + (long)m_initVars) + idx * 4 + 0xc64);
                     MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(el, 0x14, 0), 0);
                     OBJ_ControlRenderSet_C(el, 0);
-                    *(long*)((char*)m_initVars + slot * 4 + 0xc38) = *(long*)((char*)m_initVars + slot * 4 + 0xc38) - 1;
+                    ((long*)m_initVars)[slot + 0x30e] = ((long*)m_initVars)[slot + 0x30e] - 1;
                 }
             }
         }
@@ -749,10 +747,11 @@ void RS2_EnemyManager_libs::EnemyManager_ResetPlayerSlashSpam() {
         }
     }
 }
-// NONMATCHING: 99.6% register allocation of the loop counter and stack slots
 // EnemyManager_ProcessPlayerStartMeleeAttack__21RS2_EnemyManager_libsFv (376)
 inline vector MeleePosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
-// NONMATCHING: 99.6%
+inline float EMAbsAng(const vector& a, vector& b) { return MTH_VecAbsAngle_C((MTH_tt_Vector3*)&a, &b); }
+inline vector EMUpVec() { return vector(0.0f, 0.0f, 1.0f); }
+inline vector EMNormed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 void RS2_EnemyManager_libs::EnemyManager_ProcessPlayerStartMeleeAttack() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mh = SCR_MainActorGet_C(0);
@@ -764,10 +763,11 @@ void RS2_EnemyManager_libs::EnemyManager_ProcessPlayerStartMeleeAttack() {
     vector angs = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mod))->PawnPlr_GetAttackAngles();
     vector d;
     vector ppos = MeleePosOf(mh);
+    OBJ* eo;
     long i;
     for (i = 0; i < 6; i++) {
         if (*(void**)((char*)m_initVars + i * 4 + 0x338) != 0) {
-            OBJ* eo = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x338), 0, 0);
+            eo = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x338), 0, 0);
             vector ep = MeleePosOf((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x338));
             d = ep;
             if (!(MTH_VecDistance_C(&ppos, &d) > 3.0f)) {
@@ -776,7 +776,6 @@ void RS2_EnemyManager_libs::EnemyManager_ProcessPlayerStartMeleeAttack() {
         }
     }
 }
-// NONMATCHING: 99.5% register and stack slot allocation
 // EnemyManager_ProcessPlayerUpdateMeleeAttack__21RS2_EnemyManager_libsFv (444)
 long RS2_EnemyManager_libs::EnemyManager_ProcessPlayerUpdateMeleeAttack() {
     SCR2CPP_Context ctx(m_scr);
@@ -787,19 +786,18 @@ long RS2_EnemyManager_libs::EnemyManager_ProcessPlayerUpdateMeleeAttack() {
     float len = MTH_VecNorm_C(&sight);
     vector apos = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mod))->PawnPlr_GetAttackPosition();
     vector angs = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(mod))->PawnPlr_GetAttackAngles();
+    OBJ* eo;
     long flag = 0;
     long i = 0;
     void* last = 0;
     for (i = 0; i < 6; i++) {
         void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
         if (e != 0) {
-            OBJ* eo = OBJ_MDFGet_C((OBJ*)e, 0, 0);
-            vector v24 = ((EMVirtDummy*)SCR_go_GetNativeObject((SCR*)eo))->v48();
+            eo = OBJ_MDFGet_C((OBJ*)e, 0, 0);
             vector v30;
-            v30 = v24;
+            v30 = ((EMVirtDummy*)SCR_go_GetNativeObject((SCR*)eo))->v48();
             if (!(MTH_VecDistance_C(&apos, &v30) > len)) {
-                vector diff = v30 - apos;
-                if (!(MTH_VecAbsAngle_C(&diff, &sight) > angs.x)) {
+                if (!(EMAbsAng(v30 - apos, sight) > angs.x)) {
                     object nul = ObjFromHandle((long)last);
                     ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)eo))->Pawn_SetImpactAreaColmap(nul);
                     ((EMVirtDummy*)SCR_go_GetNativeObject((SCR*)eo))->v44(ObjFromHandle((long)mh));
@@ -836,23 +834,19 @@ void RS2_EnemyManager_libs::EnemyManager_NotifyPlayerTempo(float f) {
     *(float*)((char*)m_initVars + 0x9a8) = TIME_Get_C();
     *(float*)((char*)m_initVars + 0x9ac) = f;
 }
-// NONMATCHING: 99.6% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyInThatDirection__21RS2_EnemyManager_libsF6object6vectorff (372)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInThatDirection(object o, vector dir, float fa, float fb) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
         vector mypos;
         OBJ_PosGet_C((OBJ*)o.m_handle, &mypos);
-        vector up(0.0f, 0.0f, 1.0f);
         vector right;
-        MTH_VecCrossProduct_C(&dir, &up, &right);
+        MTH_VecCrossProduct_C(&dir, (MTH_tt_Vector3*)&EMUpVec(), &right);
         for (long i = 0; i < 6; i++) {
             void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
             if (e != 0) {
                 if (e != o.m_handle) {
-                    vector p;
-                    OBJ_PosGet_C((OBJ*)e, &p);
-                    vector d = p - mypos;
+                    vector d = MeleePosOf((OBJ*)e) - mypos;
                     d.z = 0.0f;
                     float dot = MTH_VecDotProduct_C(&dir, &d);
                     if (dot > 0.0f) {
@@ -869,7 +863,6 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInThatDirection(object o, vect
     }
     return 0;
 }
-// NONMATCHING: 99.8% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyInFrontOfMe__21RS2_EnemyManager_libsF6objectff (352)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInFrontOfMe(object o, float fa, float fb) {
     SCR2CPP_Context ctx(m_scr);
@@ -884,9 +877,7 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInFrontOfMe(object o, float fa
             void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
             if (e != 0) {
                 if (e != o.m_handle) {
-                    vector p;
-                    OBJ_PosGet_C((OBJ*)e, &p);
-                    vector d = p - mypos;
+                    vector d = MeleePosOf((OBJ*)e) - mypos;
                     d.z = 0.0f;
                     float dot = MTH_VecDotProduct_C(&sight, &d);
                     if (dot > 0.0f) {
@@ -903,7 +894,6 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInFrontOfMe(object o, float fa
     }
     return 0;
 }
-// NONMATCHING: 99.8% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyInMyBack__21RS2_EnemyManager_libsF6objectff (356)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInMyBack(object o, float fa, float fb) {
     SCR2CPP_Context ctx(m_scr);
@@ -918,9 +908,7 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInMyBack(object o, float fa, f
             void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
             if (e != 0) {
                 if (e != o.m_handle) {
-                    vector p;
-                    OBJ_PosGet_C((OBJ*)e, &p);
-                    vector d = p - mypos;
+                    vector d = MeleePosOf((OBJ*)e) - mypos;
                     d.z = 0.0f;
                     float dot = MTH_VecDotProduct_C(&sight, &d);
                     if (dot < 0.0f) {
@@ -937,7 +925,6 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyInMyBack(object o, float fa, f
     }
     return 0;
 }
-// NONMATCHING: 99.8% stack slot order of the temporary vectors
 // EnemyManager_IsAnEnemyBetweenMeAndPlayer__21RS2_EnemyManager_libsF6object (436)
 long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyBetweenMeAndPlayer(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -957,13 +944,9 @@ long RS2_EnemyManager_libs::EnemyManager_IsAnEnemyBetweenMeAndPlayer(object o) {
                 void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
                 if (e != 0) {
                     if (e != o.m_handle) {
-                        vector p;
-                        OBJ_PosGet_C((OBJ*)e, &p);
-                        vector d2 = p - player;
+                        vector d2 = MeleePosOf((OBJ*)e) - player;
                         d2.z = 0.0f;
-                        vector dn;
-                        MTH_VecNormalize_C(&dd, &dn);
-                        float dot = MTH_VecDotProduct_C(&dn, &d2);
+                        float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&EMNormed(dd), &d2);
                         if (dot > 0.0f) {
                             if (dot * dot < MTH_VecSqrNorm_C(&dd)) {
                                 float r = MTH_VecDotProduct_C(&horizon, &d2) / dot;
@@ -986,15 +969,15 @@ void RS2_EnemyManager_libs::EnemyManager_InitAttackAngle() {
         *(long*)((char*)m_initVars + i * 4 + 0x870) = 0;
     }
 }
-// NONMATCHING: 89.7% the original stores cos to the return slot before the sin call and reloads it
 vector RS2_EnemyManager_libs::EnemyManager_ComputeAttackPosition(float angle, float dist) {
     SCR2CPP_Context ctx(m_scr);
     vector r;
     r.x = MTH_FloatCos_C(angle);
-    float ns = -MTH_FloatSin_C(angle);
+    r.y = -MTH_FloatSin_C(angle);
+    r.z = 0.0f;
     r.x = r.x * dist;
-    r.y = ns * dist;
-    r.z = 0.0f * dist;
+    r.y = r.y * dist;
+    r.z = r.z * dist;
     vector mp;
     OBJ_PosGet_C(SCR_MainActorGet_C(0), &mp);
     r.x = r.x + mp.x;
@@ -1002,8 +985,9 @@ vector RS2_EnemyManager_libs::EnemyManager_ComputeAttackPosition(float angle, fl
     r.z = r.z + mp.z;
     return r;
 }
-// NONMATCHING: 97.7% stack slot order of the named vectors
+// NONMATCHING: 99.7% stack slot order of the sight/a/mpos/res vectors (reversed)
 // EnemyManager_GetAttackPosition__21RS2_EnemyManager_libsF6object (424)
+inline vector GAPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
     vector out;
     SCR2CPP_Context ctx(m_scr);
@@ -1021,17 +1005,13 @@ vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
                 goto END;
             }
             out = EnemyManager_ComputeAttackPosition(*(float*)((char*)m_initVars + i * 4 + 0x888), 3.0f);
-            goto END;
+            return out;
         }
     }
     if (SCR_MainActorGet_C(0) != 0) {
-        vector p;
-        OBJ_PosGet_C(SCR_MainActorGet_C(0), &p);
-        out = p;
+        out = GAPosOf(SCR_MainActorGet_C(0));
     } else {
-        vector q;
-        OBJ_PosGet_C((OBJ*)o.m_handle, &q);
-        out = q;
+        out = GAPosOf((OBJ*)o.m_handle);
     }
 END:
     return out;
@@ -1261,19 +1241,18 @@ void RS2_EnemyManager_libs::EnemyManager_RemoveFromAttackPosition(object o) {
         }
     }
 }
-// NONMATCHING: 99.2% load order of the float add
 // EnemyManager_ComputeAngleBackLimit__21RS2_EnemyManager_libsFfRff (304)
 long RS2_EnemyManager_libs::EnemyManager_ComputeAngleBackLimit(float a, float& out, float b) {
     SCR2CPP_Context ctx(m_scr);
     float lim = EnemyManager_GetLimitedAngle(a - b);
-    if (MTH_FloatAbs_C(lim) > 1.5707963f) {
+    if (MTH_FloatAbs_C(lim) > 1.5707964f) {
         if (lim > 0.0f) {
-            out = a - 1.5707963f;
+            out = a - 1.5707964f;
             if (MTH_FloatAbs_C(lim) < 2.0943951f) {
                 out += 0.5235988f;
             }
         } else {
-            out = 1.5707963f + a;
+            out = 1.5707964f + a;
             if (MTH_FloatAbs_C(lim) < 2.0943951f) {
                 out -= 0.5235988f;
             }
@@ -1282,41 +1261,36 @@ long RS2_EnemyManager_libs::EnemyManager_ComputeAngleBackLimit(float a, float& o
     }
     return 0;
 }
+// EnemyManager_DebugDisplayAllAttackPosition__21RS2_EnemyManager_libsFv (132)
+void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAllAttackPosition() {
+    SCR2CPP_Context ctx(m_scr);
+    for (long i = 0; i < 6; i++) {
+        object h;
+        h.m_handle = *(void**)((char*)m_initVars + i * 4 + 0x870);
+        EnemyManager_DebugDisplayAttackPosition(h, *(float*)((char*)m_initVars + i * 4 + 0x888), i);
+    }
+}
 // EnemyManager_DebugDisplayAttackPosition__21RS2_EnemyManager_libsF6objectfl (56)
 void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAttackPosition(object o, float f, long l) {
     SCR2CPP_Context ctx(m_scr);
 }
-// NONMATCHING: 67.1% register assignment of this, index and offset in the loop
-// EnemyManager_DebugDisplayAllAttackPosition__21RS2_EnemyManager_libsFv (132)
-void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAllAttackPosition() {
-    SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    for (long i = 0; i < 6; i++) {
-        object h;
-        h.m_handle = *(void**)((char*)m_initVars + off + 0x870);
-        EnemyManager_DebugDisplayAttackPosition(h, *(float*)((char*)m_initVars + off + 0x888), i);
-        off += 4;
-    }
-}
-// NONMATCHING: 63.0% temp array zeroing, loop register allocation and branch layout
 // EnemyManager_OS_NotifyAction__21RS2_EnemyManager_libsF6objectl (840)
 struct OSTopRec {
     object o;
     float d;
 };
-// NONMATCHING: 63.0%
 void RS2_EnemyManager_libs::EnemyManager_OS_NotifyAction(object o, long action) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle != 0) {
         OSTopRec top[3];
+        long k;
         for (long z = 0; z < 3; z++) {
             top[z].o.m_handle = 0;
         }
         for (long i = 0; i < 6; i++) {
-            void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
-            if (e != 0) {
-                if (e != o.m_handle) {
-                    SCR* mod = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)e), lbl_1_bss_CC4);
+            if (*(void**)((char*)m_initVars + i * 4 + 0x338) != 0) {
+                if (*(void**)((char*)m_initVars + i * 4 + 0x338) != o.m_handle) {
+                    SCR* mod = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(*(long*)((char*)m_initVars + i * 4 + 0x338)), lbl_1_bss_CC4);
                     ((EMVirtDummy*)SCR_go_GetNativeObject(mod))->v307(ObjFromHandle((long)o.m_handle), action);
                 }
             }
@@ -1325,41 +1299,42 @@ void RS2_EnemyManager_libs::EnemyManager_OS_NotifyAction(object o, long action) 
         if (mod2 != 0) {
             ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod2))->Enemy_OS_NotifyAction(action, 1.0f);
             float r = ((EMVirtDummy*)SCR_go_GetNativeObject(mod2))->v334();
-            if (!(r >= 1.0f)) {
-                vector pos;
-                OBJ_PosGet_C((OBJ*)o.m_handle, &pos);
-                for (long i = 0; i < 6; i++) {
-                    void* e = *(void**)((char*)m_initVars + i * 4 + 0x338);
-                    if (e != 0) {
-                        if (e != o.m_handle) {
-                            for (long j = 0; j < 3; j++) {
-                                vector ep;
-                                OBJ_PosGet_C((OBJ*)e, &ep);
-                                float d2 = MTH_VecSqrDistance_C(&pos, &ep);
-                                if (top[j].o.m_handle == 0) {
-                                    top[j].o = ObjFromHandle((long)e);
-                                    top[j].d = d2;
-                                    break;
-                                }
+            if (r >= 1.0f) {
+                return;
+            }
+            vector pos;
+            OBJ_PosGet_C((OBJ*)o.m_handle, &pos);
+            for (long i = 0; i < 6; i++) {
+                if (*(void**)((char*)m_initVars + i * 4 + 0x338) != 0) {
+                    if (*(void**)((char*)m_initVars + i * 4 + 0x338) != o.m_handle) {
+                        for (long j = 0; j < 3; j++) {
+                            vector ep;
+                            OBJ_PosGet_C((OBJ*)((void**)m_initVars)[i + 0xce], &ep);
+                            float d2 = MTH_VecSqrDistance_C(&pos, &ep);
+                            if (top[j].o.m_handle != 0) {
                                 if (d2 < top[j].d) {
-                                    for (long k = 2; k > j; k--) {
+                                    for (k = 2; k > j; k--) {
                                         top[k].o.m_handle = top[k - 1].o.m_handle;
                                         top[k].d = top[k - 1].d;
                                     }
-                                    top[j].o = ObjFromHandle((long)e);
+                                    top[j].o = ObjFromHandle(*(long*)((char*)m_initVars + i * 4 + 0x338));
                                     top[j].d = d2;
                                     break;
                                 }
+                            } else {
+                                top[j].o = ObjFromHandle(*(long*)((char*)m_initVars + i * 4 + 0x338));
+                                top[j].d = d2;
+                                break;
                             }
                         }
                     }
                 }
-                long k0 = 0;
-                float f = 0.3f - 0.1f * (float)k0;
-                if (top[0].o.m_handle != 0) {
-                    SCR* m3 = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), top[0].o, lbl_1_bss_CC4);
+            }
+            for (k = 0; k < 1; k++) {
+                if (top[k].o.m_handle != 0) {
+                    SCR* m3 = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), top[k].o, lbl_1_bss_CC4);
                     if (m3 != 0) {
-                        ((RS2_Enemy_libs*)SCR_go_GetNativeObject(m3))->Enemy_OS_NotifyAction(action, f);
+                        ((RS2_Enemy_libs*)SCR_go_GetNativeObject(m3))->Enemy_OS_NotifyAction(action, 0.3f - 0.1f * (float)k);
                     }
                 }
             }
@@ -1393,20 +1368,18 @@ void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerLaunched(long a) {
     }
     *(float*)((char*)m_initVars + 0x980) = 2.0f;
 }
-// NONMATCHING: 80.9% branch layout of the nested condition
 // EnemyManager_NotifyGuardBreakerWanted__21RS2_EnemyManager_libsF6object (172)
 long RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerWanted(const object o) {
     SCR2CPP_Context ctx(m_scr);
-    long r = 0;
     if (*(long*)((char*)m_initVars + 0x978) == 0) {
         object t = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_GetLockedTarget();
-        if (t.m_handle == o.m_handle) {
-            *(long*)((char*)m_initVars + 0x978) = 1;
-            *(void**)((char*)m_initVars + 0x97c) = o.m_handle;
-            r = 1;
-        }
+        if (t.m_handle == o.m_handle) goto SUCC;
     }
-    return r;
+    return 0;
+SUCC:
+    *(long*)((char*)m_initVars + 0x978) = 1;
+    *(void**)((char*)m_initVars + 0x97c) = o.m_handle;
+    return 1;
 }
 // EnemyManager_NotifyGuardBreakerImpossible__21RS2_EnemyManager_libsF6object (148)
 void RS2_EnemyManager_libs::EnemyManager_NotifyGuardBreakerImpossible(object o) {

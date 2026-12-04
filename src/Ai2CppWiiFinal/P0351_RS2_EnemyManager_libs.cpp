@@ -541,90 +541,52 @@ void RS2_EnemyManager_libs::EnemyManager_CancelEnemyAttack(object o) {
     }
 }
 
-// NONMATCHING: 92.4% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_EnemyIsAttacking(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle == 0) {
         return 0;
     }
-    object t2 = o;
-    object t1 = ObjFromHandleR(m_obj);
-    void* m = OBJ_GetModifier(m_scr, t1, t2, lbl_1_bss_CD8);
-    if (m != 0) {
-        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() == 1) {
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 1) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 4) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x23) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x1f) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2d) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0xe) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x8) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x25) {
-                goto ONE;
-            }
-            if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2b) {
-                goto ONE;
-            }
+    void* m = OBJ_GetModifier(m_scr, ObjFromHandleR(m_obj), o, lbl_1_bss_CD8);
+    if (m == 0) {
+        return 0;
+    }
+    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() == 1) {
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 1 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 4 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x23 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x1f ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2d ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0xe ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x8 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x25 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2b) {
+            return 1;
         }
     }
     return 0;
-ONE:
-    return 1;
 }
 
-// NONMATCHING: 91.7% register allocation / branch layout differs from original
 long RS2_EnemyManager_libs::EnemyManager_EnemyIsDefensing(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle == 0) {
         return 0;
     }
-    object t2 = o;
-    object t1 = ObjFromHandleR(m_obj);
-    void* m = OBJ_GetModifier(m_scr, t1, t2, lbl_1_bss_CD8);
+    void* m = OBJ_GetModifier(m_scr, ObjFromHandleR(m_obj), o, lbl_1_bss_CD8);
     if (m == 0) {
         return 0;
     }
-    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() != 1) {
-        return 0;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x1e) {
-        goto ONE;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x4) {
-        goto ONE;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x23) {
-        goto ONE;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0xe) {
-        goto ONE;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x8) {
-        goto ONE;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x25) {
-        goto ONE;
-    }
-    if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2b) {
-        goto ONE;
+    if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsAttacking() == 1) {
+        if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x1e ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 4 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x23 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0xe ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 8 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x25 ||
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetCurrentState() == 0x2b) {
+            return 1;
+        }
     }
     return 0;
-ONE:
-    return 1;
 }
 
 long RS2_EnemyManager_libs::EnemyManager_EnemyIsValidToAttack(object o) {
@@ -655,14 +617,19 @@ ONE:
     return 1;
 }
 
-// NONMATCHING: 95.3% register allocation / branch layout differs from original
 object RS2_EnemyManager_libs::EnemyManager_OrderFighterToAttack(long k) {
     SCR2CPP_Context ctx(m_scr);
     object res;
-    float bestDist = 10000000.0f;
-    float bestDot = 0.0f;
-    for (long i = 0; i < 6; i++) {
-        void* h = *(void**)((char*)m_initVars + i * 4 + 0x338);
+    void* h;
+    long i;
+    float dist;
+    float bestDist;
+    float dot;
+    float bestDot;
+    bestDist = 10000000.0f;
+    bestDot = 0.0f;
+    for (i = 0; i < 6; i++) {
+        h = *(void**)((char*)m_initVars + i * 4 + 0x338);
         if (h == 0) {
             continue;
         }
@@ -684,17 +651,20 @@ object RS2_EnemyManager_libs::EnemyManager_OrderFighterToAttack(long k) {
         if (EnemyManager_EnemyIsValidToAttack(ObjFromHandleR(h)) != 1) {
             continue;
         }
-        float dot = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDotXTargetAndMe();
-        float dist = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDistTargetLocation();
+        dot = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDotXTargetAndMe();
+        dist = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetDistTargetLocation();
         long ok = 0;
-        if (k == 0 || dot > bestDot) {
-            if (dist <= bestDist) {
-                ok = 1;
-            } else if (dist < 1.5f + bestDist) {
+        if (k != 0 && !(dot > bestDot)) {
+            continue;
+        }
+        if (dist > bestDist) {
+            if (dist < 1.5f + bestDist) {
                 if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_GetEpmSlotType() == 1) {
                     ok = 1;
                 }
             }
+        } else {
+            ok = 1;
         }
         if (ok != 0) {
             bestDot = dot;
@@ -829,7 +799,6 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateDistanceAndVitalSpace() {
     }
 }
 
-// NONMATCHING: 81.9% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_UpdateTicketAvailability() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x8d4) = 0;
@@ -837,49 +806,44 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateTicketAvailability() {
     *(long*)((char*)m_initVars + 0x90c) = 0;
     long flags[6];
     for (long i = 0; i < 6; i++) {
-        flags[i] = 0;
         *(void**)((char*)m_initVars + i * 4 + 0x8bc) = 0;
         *(void**)((char*)m_initVars + i * 4 + 0x8d8) = 0;
         *(void**)((char*)m_initVars + i * 4 + 0x8f4) = 0;
+        flags[i] = 0;
     }
-    float m1 = -1.0f;
     for (long pass = 0; pass < 6; pass++) {
-        float best = m1;
+        float best = -1.0f;
+        long j;
         long bestIdx = -1;
-        for (long j = 0; j < 6; j++) {
-            void* h = *(void**)((char*)m_initVars + j * 4 + 0x338);
-            if (h == 0) {
+        for (j = 0; j < 6; j++) {
+            if (*(void**)((char*)m_initVars + j * 4 + 0x338) == 0) {
                 continue;
             }
             if (flags[j] != 0) {
                 continue;
             }
-            if (best != m1) {
-                if (!(best > ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_GetDistTargetLocation())) {
+            if (best != -1.0f) {
+                if (!(best > ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + j * 4 + 0x338), 0, 0)))->Enemy_GetDistTargetLocation())) {
                     continue;
                 }
             }
+            best = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + j * 4 + 0x338), 0, 0)))->Enemy_GetDistTargetLocation();
             bestIdx = j;
-            best = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_GetDistTargetLocation();
         }
         if (bestIdx == -1) {
             continue;
         }
         flags[bestIdx] = 1;
-        void* h = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
-        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)h, 0, 0)))->Enemy_IsAttacking() == 1) {
-            long n = *(long*)((char*)m_initVars + 0x8d4);
-            *(void**)((char*)m_initVars + n * 4 + 0x8bc) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
-            *(long*)((char*)m_initVars + 0x8d4) = n + 1;
+        if (((RS2_Enemy_VT*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + bestIdx * 4 + 0x338), 0, 0)))->Enemy_IsAttacking() == 1) {
+            *(void**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x8d4) * 4 + 0x8bc) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+            *(long*)((char*)m_initVars + 0x8d4) = *(long*)((char*)m_initVars + 0x8d4) + 1;
         } else {
-            if (EnemyManager_EnemyIsValidToAttack(ObjFromHandleR(h)) == 1) {
-                long n = *(long*)((char*)m_initVars + 0x8f0);
-                *(void**)((char*)m_initVars + n * 4 + 0x8d8) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
-                *(long*)((char*)m_initVars + 0x8f0) = n + 1;
+            if (EnemyManager_EnemyIsValidToAttack(ObjFromHandleR(*(void**)((char*)m_initVars + bestIdx * 4 + 0x338))) == 1) {
+                *(void**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x8f0) * 4 + 0x8d8) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+                *(long*)((char*)m_initVars + 0x8f0) = *(long*)((char*)m_initVars + 0x8f0) + 1;
             } else {
-                long n = *(long*)((char*)m_initVars + 0x90c);
-                *(void**)((char*)m_initVars + n * 4 + 0x8f4) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
-                *(long*)((char*)m_initVars + 0x90c) = n + 1;
+                *(void**)((char*)m_initVars + *(long*)((char*)m_initVars + 0x90c) * 4 + 0x8f4) = *(void**)((char*)m_initVars + bestIdx * 4 + 0x338);
+                *(long*)((char*)m_initVars + 0x90c) = *(long*)((char*)m_initVars + 0x90c) + 1;
             }
         }
     }
@@ -1053,15 +1017,13 @@ void RS2_EnemyManager_libs::EnemyManager_Detection_Update() {
     }
 }
 
-// NONMATCHING: 97.9% register allocation / branch layout differs from original
 void RS2_EnemyManager_libs::EnemyManager_EnemyInfo(const object o, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode == 0) {
         EnemyManager_Detection_Remove(o);
         EnemyManager_RemoveEnemyActive(o);
-        char* univ = SCR_go_GetUniverseInit() + 0x13e7c;
-        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)univ))->EnemyManager_GetEnemyActiveCount() == 2) {
-            ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)univ))->EnemyManager_GetEnemyActive(0);
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount() == 2) {
+            object first = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(0);
         }
         if (*(void**)((char*)m_initVars + 0x97c) == o.m_handle) {
             *(void**)((char*)m_initVars + 0x97c) = 0;

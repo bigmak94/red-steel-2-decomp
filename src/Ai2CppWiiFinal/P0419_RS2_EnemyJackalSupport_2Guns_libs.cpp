@@ -1285,7 +1285,8 @@ long ACT_CurIsBlended_C(ACT* a);
 long SCR_ObjMe_C();
 struct ObjFromHandle2 : object { ObjFromHandle2(long h) { m_handle = (void*)h; } };
 inline object ObjMe2() { return ObjFromHandle2(SCR_ObjMe_C()); }
-struct JKS_NatVT2 : public virtual SCR2CPP_Root { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(object, vector, vector, long); };
+struct V3z { float x, y, z; V3z(float a, float b, float c) : x(a), y(b), z(c) {} };
+struct JKS_NatVT2 : public virtual SCR2CPP_Root { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(object, vector, V3z, long); virtual void f55(); virtual void f56(); };
 class FightShootPoint_libs { public: float FightShootPoint_GedMaxDistFromShootPoint(); };
 void* OBJ_MDFGetByID_C(OBJ* o, long a, long b);
 OBJ* MDF_OwnerGet_C(MDF* m);
@@ -1298,9 +1299,7 @@ float TIME_GetDT_C();
 
 long RS2_EnemyJackalSupport_2Guns_libs::EnemyJackalSupport_2Guns_Action_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 99.7% stack frame 0x80 vs 0x60 (zv temporaries) and an extra reload of m_vars in the tail
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_InitiliazeSettings() {
-    vector zv;
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeSettings();
     *(long*)((char*)m_vars + 0x1c) = 4;
@@ -1341,13 +1340,17 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_InitiliazeSettings() {
     *(float*)((char*)m_vars + 0x8f8) = 0.5f;
     *(float*)((char*)m_vars + 0x8fc) = 10.0f;
     *(float*)((char*)m_vars + 0x900) = 1.0f;
+    vector zv;
     zv.x = 0.0f; zv.y = 0.0f; zv.z = 0.0f;
     *(float*)((char*)m_vars + 0xa48) = 0.0f;
     *(float*)((char*)m_vars + 0xa4c) = 15.0f;
     *(float*)((char*)m_vars + 0xa50) = 5.0f;
     *(float*)((char*)m_vars + 0xa54) = 40.0f;
     *(float*)((char*)m_vars + 0xa58) = 5.0f;
-    *(float*)((char*)m_vars + 0x22c) = *(float*)((char*)m_vars + 0x228) = *(float*)((char*)m_vars + 0x224) = 0.0f;
+    {
+        vector* dst = (vector*)((char*)m_vars + 0x224);
+        dst->x = zv.x; dst->y = zv.y; dst->z = zv.z;
+    }
     *(float*)((char*)m_vars + 0x494) = 0.8999999761581421f;
     *(float*)((char*)m_vars + 0x498) = 0.6000000238418579f;
     *(float*)((char*)m_vars + 0x490) = 0.5f;
@@ -1832,12 +1835,11 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_GotoState_Dodge() {
     Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_107C);
 }
 
-// NONMATCHING: 89% compiler emits srwi instead of rlwnm for the (x == 0) result
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldReload() {
     long r;
     {
         SCR2CPP_Context ctx(m_scr);
-        r = *(long*)((char*)m_vars + 0x990) == 0;
+        r = *(long*)((char*)m_vars + 0x990) <= 0;
     }
     return r;
 }
@@ -1913,7 +1915,7 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldTakeCover() {
     return 0;
 }
 
-// NONMATCHING: 98.9% stack slot order of mine/mainp/d (d must be constructed last but sits highest)
+// NONMATCHING: 99.0% stack slot order of mine/mainp/d (target: d highest, mainp, mine; operator- is not inlined for temps/locals, placement new adds a null check)
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector mainp;
@@ -1935,7 +1937,7 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_SetMoveSight(vector v) {
     if (ang > 3.14159265f) {
         ang = ang - 6.2831855f;
     } else {
-        if (ang < -3.14159265f) ang = ang + 6.2831855f;
+        if (ang < -3.14159265f) ang += 6.2831855f;
     }
     Enemy_SetMoveQuadrant(ang);
     Enemy_SightSet(d, 10.0f);
@@ -1970,44 +1972,44 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ProcessCombo_EndElement() {
     return r;
 }
 
-// NONMATCHING: 90% m_vars+0x2b90 test moved to a goto NOCOVER block at the end; bool-result tail (mfcr) not matched
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     float maxd;
-    if (*(long*)((char*)m_vars + 0x2b90) == 0) goto NOCOVER;
-    if (Enemy_ShouldTakeCover() != 0) {
-        vector p1;
-        vector p2;
-        OBJ_PosGet_C(MDF_OwnerGet_C(*(MDF**)((char*)m_vars + 0x2bfc)), (MTH_tt_Vector3*)&p1);
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p2);
-        *(float*)((char*)m_vars + 0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&p2, (MTH_tt_Vector3*)&p1);
-        if (*(float*)((char*)m_vars + 0x5c0) <= *(float*)((char*)m_vars + 0x8ec)) return 0;
+    long r;
+    if (*(long*)((char*)m_vars + 0x2b90) != 0) {
+        if (Enemy_ShouldTakeCover() != 0) {
+            vector p2;
+            vector p1;
+            OBJ_PosGet_C(MDF_OwnerGet_C(*(MDF**)((char*)m_vars + 0x2bfc)), (MTH_tt_Vector3*)&p1);
+            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p2);
+            *(float*)((char*)m_vars + 0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&p2, (MTH_tt_Vector3*)&p1);
+            if (*(float*)((char*)m_vars + 0x5c0) <= *(float*)((char*)m_vars + 0x8ec)) return 0;
+        } else {
+            long idx = Enemy_GetClosestShootPointFromPlayer();
+            *(long*)((char*)m_vars + 0x5d0) = *(long*)((char*)m_vars + 0x2bc0 + idx * 4);
+            *(float*)((char*)m_vars + 0x5c0) = 0.0f;
+            if (*(long*)((char*)m_vars + 0x5d0) != 0) {
+                void* mdf = OBJ_MDFGetByID_C((OBJ*)*(long*)((char*)m_vars + 0x5d0), 0, 0);
+                if (mdf != 0) {
+                    maxd = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)mdf))->FightShootPoint_GedMaxDistFromShootPoint();
+                    vector p14;
+                    vector p8;
+                    OBJ_PosGet_C((OBJ*)*(long*)((char*)m_vars + 0x5d0), (MTH_tt_Vector3*)&p8);
+                    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p14);
+                    *(float*)((char*)m_vars + 0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&p14, (MTH_tt_Vector3*)&p8);
+                }
+            }
+            if (*(float*)((char*)m_vars + 0x5c0) - 1.0f <= maxd) return 0;
+        }
         return 1;
-    }
-    long idx = Enemy_GetClosestShootPointFromPlayer();
-    *(long*)((char*)m_vars + 0x5d0) = *(long*)((char*)m_vars + 0x2bc0 + idx * 4);
-    *(float*)((char*)m_vars + 0x5c0) = 0.0f;
-    if (*(long*)((char*)m_vars + 0x5d0) != 0) {
-        if (OBJ_MDFGetByID_C((OBJ*)*(long*)((char*)m_vars + 0x5d0), 0, 0) != 0) {
-            maxd = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGetByID_C((OBJ*)*(long*)((char*)m_vars + 0x5d0), 0, 0)))->FightShootPoint_GedMaxDistFromShootPoint();
-            vector p8;
-            vector p14;
-            OBJ_PosGet_C((OBJ*)*(long*)((char*)m_vars + 0x5d0), (MTH_tt_Vector3*)&p8);
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p14);
-            *(float*)((char*)m_vars + 0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&p14, (MTH_tt_Vector3*)&p8);
+    } else {
+        float x = *(float*)((char*)m_vars + 0x5c0);
+        r = 1;
+        if (!(x < *(float*)((char*)m_vars + 0x8f4))) {
+            if ((x > *(float*)((char*)m_vars + 0x8fc)) == 0) r = 0;
         }
     }
-    if (*(float*)((char*)m_vars + 0x5c0) - 1.0f <= maxd) return 0;
-    return 1;
-NOCOVER: {
-        float x = *(float*)((char*)m_vars + 0x5c0);
-        long r = 1;
-        if (x < *(float*)((char*)m_vars + 0x8f4)) goto NC_RET;
-        if (x > *(float*)((char*)m_vars + 0x8fc)) goto NC_RET;
-        r = 0;
-NC_RET:
-        return r;
-    }
+    return r;
 }
 
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_InitRafale() {
@@ -2066,34 +2068,26 @@ END:
     ;
 }
 
-// NONMATCHING: 81% early-exit copies of the epilogue and float-compare branch layout
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_WeaponGunShoot() {
     SCR2CPP_Context ctx(m_scr);
-    vector zt;
-    vector c18;
-    vector c24;
     Enemy_IsRafaleDone();
-    if (ACT_CurIsTransition_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0) goto END;
-    if (ACT_CurIsBlended_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0) goto END;
-    if (JKS_IsComboRight(*(long*)((char*)m_vars + 0x870)) != 0) {
-        if (!(TIME_Get_C() >= *(float*)((char*)m_initVars + 0xB190) + 0.3f)) goto END;
+    if (ACT_CurIsTransition_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0 ||
+        ACT_CurIsBlended_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0 ||
+        (JKS_IsComboRight(*(long*)((char*)m_vars + 0x870)) != 0 && TIME_Get_C() < *(float*)((char*)m_initVars + 0xB190) + 0.3f))
+        return;
+    if (*(long*)((char*)m_vars + 0x8a4) != 0) {
+        *(void**)((char*)m_vars + 0x8a8) = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x8a4), 0, 0);
+        if (*(long*)((char*)m_vars + 0x8a8) != 0) {
+            float t = MTH_FloatRand_C(0.15f, 0.35f);
+            t *= 0.15f * *(float*)((char*)m_vars + 0x5c0);
+            Enemy_ComputePassedShootLocation(0.0f, t);
+            float zf = 0.0f;
+            ((JKS_NatVT2*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x8a8)))->f54(ObjMe2(), *(vector*)((char*)m_vars + 0x948), V3z(zf, zf, zf), 0);
+            *(long*)((char*)m_vars + 0x990) = *(long*)((char*)m_vars + 0x990) - 1;
+        }
     }
-    if (*(long*)((char*)m_vars + 0x8a4) == 0) goto END;
-    *(void**)((char*)m_vars + 0x8a8) = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x8a4), 0, 0);
-    if (*(long*)((char*)m_vars + 0x8a8) == 0) goto END;
-    Enemy_ComputePassedShootLocation(0.0f, (0.15f * *(float*)((char*)m_vars + 0x5c0)) * MTH_FloatRand_C(0.15f, 0.35f));
-    zt.x = 0.0f; zt.y = 0.0f; zt.z = 0.0f;
-    c18.x = zt.x; c18.y = zt.y; c18.z = zt.z;
-    c24.x = *(float*)((char*)m_vars + 0x948);
-    c24.y = *(float*)((char*)m_vars + 0x94c);
-    c24.z = *(float*)((char*)m_vars + 0x950);
-    ((JKS_NatVT2*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x8a8)))->f56(ObjMe2(), c24, c18, 0);
-    *(long*)((char*)m_vars + 0x990) = *(long*)((char*)m_vars + 0x990) - 1;
-END:
-    ;
 }
 
-// NONMATCHING: 99.3% register order of the final float constant loads (fadds f0,f1,f0 with the constant in f0)
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
     long lvl = 0x5f;
@@ -2124,19 +2118,17 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateShootSequence() {
         ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x8a8)))->Weapon_SetDamagePower(st);
     *(float*)((char*)m_vars + 0x914) = MTH_FloatRand_C(0.8f, 1.2f);
     if (Enemy_IsInDangerMode() != 0)
-        *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) - 0.4f;
+        *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) - 0.2f;
     if (Enemy_IsMyTargetIsParrying() != 0)
-        *(float*)((char*)m_vars + 0x914) *= 1.5f;
+        *(float*)((char*)m_vars + 0x914) *= 0.75f;
     if (st == 4)
-        *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) + 0.3f;
+        *(volatile float*)((char*)m_vars + 0x914) += 0.3f;
 }
 
-// NONMATCHING: 72% best-effort; the combo selection loops and branch layout are not verified against the original
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ProcessCombo_StartElement(long id) {
     SCR2CPP_Context ctx(m_scr);
-    long res = 0;
+    long a = -1;
     if (*(long*)((char*)m_vars + 0x8dc) != 0 && *(long*)((char*)m_vars + 0x870) == 0) {
-        long a = -1;
         switch (*(long*)((char*)m_vars + 0x8e0)) {
         case 9: a = 0; break;
         case 0xb: a = 0x12; break;
@@ -2146,41 +2138,41 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ProcessCombo_StartElement(long id)
         }
         return RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(a);
     }
+    long res = 0;
     long st0 = *(long*)((char*)m_initVars + 0xB1A8);
-    long s878 = *(long*)((char*)m_vars + 0x878);
-    if ((st0 == 0 && s878 == 1) || (st0 != 0 && s878 == 3)) {
+    if ((st0 == 0 && *(long*)((char*)m_vars + 0x878) == 1) || (st0 != 0 && *(long*)((char*)m_vars + 0x878) == 3)) {
         *(long*)((char*)m_initVars + 0xB1A8) = 1;
         long pk;
         if (JKS_IsComboRight(*(long*)((char*)m_vars + 0x870)) != 0) {
-            do { pk = MTH_IntRand_C(1, 3); } while (*(long*)((char*)m_initVars + 0xB1AC) == pk);
+            pk = MTH_IntRand_C(1, 3);
+            while (*(long*)((char*)m_initVars + 0xB1AC) == pk) pk = MTH_IntRand_C(1, 3);
         } else if (JKS_IsComboLeft(*(long*)((char*)m_vars + 0x870)) != 0) {
-            do { pk = MTH_IntRand_C(0, 2); } while (*(long*)((char*)m_initVars + 0xB1AC) == pk);
+            pk = MTH_IntRand_C(0, 2);
+            while (*(long*)((char*)m_initVars + 0xB1AC) == pk) pk = MTH_IntRand_C(0, 2);
         } else {
-            do { pk = MTH_IntRand_C(0, 3); } while (*(long*)((char*)m_initVars + 0xB1AC) == pk || pk == 1);
+            pk = MTH_IntRand_C(0, 3);
+            while (*(long*)((char*)m_initVars + 0xB1AC) == pk || pk == 1) pk = MTH_IntRand_C(0, 3);
         }
         *(long*)((char*)m_initVars + 0xB1AC) = pk;
     }
-    if (*(long*)((char*)m_initVars + 0xB1A8) != 0) {
-        if (*(long*)((char*)m_initVars + 0xB1AC) == 1) {
-            res = Enemy_ProcessCombo_StartElement(MTH_IntRand_C(0, 2) + 9);
-        } else if (*(long*)((char*)m_initVars + 0xB1AC) == 0) {
-            res = Enemy_ProcessCombo_StartElement(MTH_IntRand_C(0, 2) + 6);
-        } else {
-            res = Enemy_ProcessCombo_StartElement(MTH_IntRand_C(0, 2) + 3);
-        }
+    if (*(long*)((char*)m_initVars + 0xB1A8) != 0 && *(long*)((char*)m_initVars + 0xB1AC) == 1) {
+        { long k = MTH_IntRand_C(0, 2) + 9; res = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(k); }
+    } else if (*(long*)((char*)m_initVars + 0xB1A8) != 0 && *(long*)((char*)m_initVars + 0xB1AC) == 0) {
+        { long k = MTH_IntRand_C(0, 2) + 6; res = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(k); }
+    } else if (*(long*)((char*)m_initVars + 0xB1A8) != 0) {
+        { long k = MTH_IntRand_C(0, 2) + 3; res = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(k); }
     }
     if (res == 0) res = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(-1);
     return res;
 }
 
-// NONMATCHING: 99.6% m_vars/m_initVars base registers swapped in the attack-descriptor index load
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0xB1A8) = 0;
     *(long*)((char*)m_initVars + 0xB1AC) = -1;
     *(float*)((char*)m_vars + 0x914) = MTH_FloatRand_C(0.8f, 1.2f);
     if (Enemy_IsInDangerMode() != 0)
-        *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) - 0.4f;
+        *(float*)((char*)m_vars + 0x914) = *(float*)((char*)m_vars + 0x914) - 0.2f;
     if (*(long*)((char*)m_vars + 0x8dc) != 0) {
         long s = *(long*)((char*)m_vars + 0x8e0) - 9;
         if ((unsigned long)s <= 3) {
@@ -2193,7 +2185,7 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_ChooseAttack() {
     } else {
         long s874 = *(long*)((char*)m_vars + 0x874) - 0xc;
         if ((unsigned long)s874 <= 2) {
-            *(float*)((char*)m_initVars + 0x2bf8) = TIME_Get_C();
+            *(float*)((char*)m_vars + 0x2bf8) = TIME_Get_C();
             *(long*)((char*)m_vars + 0x2bf4) = 0;
             *(long*)((char*)m_vars + 0x870) = 9;
         } else if (Enemy_ShouldTakeCover() != 0) {
@@ -2266,9 +2258,9 @@ void RS2_EnemyJackalSupport_2Guns_libs::Enemy_StartBurst() {
     *(long*)((char*)m_vars + 0x584) = 3;
 }
 
-// NONMATCHING: 84% best-effort translation of the burst state machine (branch layout and dt/store order not verified)
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateBurst() {
     SCR2CPP_Context ctx(m_scr);
+    float z = 0.0f;
     if (Enemy_IsPlayerDetected() == 0 && *(long*)((char*)m_vars + 0x584) != 1) return 0;
     switch (*(long*)((char*)m_vars + 0x584)) {
     case 0:
@@ -2301,32 +2293,34 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_UpdateBurst() {
             *(long*)((char*)m_vars + 0x584) = 1;
             return 1;
         }
-        if (ACT_CurIsTransition_C((ACT*)*(void**)((char*)m_vars + 0x18)) != 0) return 0;
-        if (*(float*)((char*)m_vars + 0x588) <= 0.0f) {
+        if (ACT_CurIsTransition_C((ACT*)*(void**)((char*)m_vars + 0x18)) == 0) {
+            if (*(float*)((char*)m_vars + 0x588) > 0.0f) {
+                if (*(float*)((char*)m_vars + 0x590) <= 0.0f) {
+                    Enemy_ComputePassedShootLocation(0.0f, z);
+                    if (*(long*)((char*)m_initVars + 0x94) & 1)
+                        Enemy_ComputePassedShootLocation(0.0f, 0.0f);
+                    else
+                        Enemy_ComputeAnticipatedShootLocation(2.0f);
+                    if (*(long*)((char*)m_initVars + 0xB1A4) != 0)
+                        *(long*)((char*)m_vars + 0x8a4) = *(long*)((char*)m_vars + 0x58);
+                    else
+                        *(long*)((char*)m_vars + 0x8a4) = *(long*)((char*)m_vars + 0x84);
+                    *(long*)((char*)m_initVars + 0xB1A4) = (*(long*)((char*)m_initVars + 0xB1A4) == 0);
+                    *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + 0x3188);
+                    Enemy_WeaponGunShoot();
+                    *(float*)((char*)m_vars + 0x590) = MTH_FloatRand_C(0.2f, 0.22f);
+                } else {
+                    *(float*)((char*)m_vars + 0x590) -= TIME_GetDT_C();
+                }
+                *(float*)((char*)m_vars + 0x588) -= TIME_GetDT_C();
+                return 0;
+            }
             *(float*)((char*)m_vars + 0x590) = 0.0f;
             *(long*)((char*)m_vars + 0x584) = 0;
-            return 0;
         }
-        if (*(float*)((char*)m_vars + 0x590) <= 0.0f) {
-            Enemy_ComputePassedShootLocation(0.0f, 0.0f);
-            if (*(long*)((char*)m_initVars + 0x94) & 1)
-                Enemy_ComputePassedShootLocation(0.0f, 0.0f);
-            else
-                Enemy_ComputeAnticipatedShootLocation(2.0f);
-            if (*(long*)((char*)m_initVars + 0xB1A4) == 0)
-                *(long*)((char*)m_vars + 0x8a4) = *(long*)((char*)m_vars + 0x58);
-            else
-                *(long*)((char*)m_vars + 0x8a4) = *(long*)((char*)m_vars + 0x84);
-            *(long*)((char*)m_initVars + 0xB1A4) = (*(long*)((char*)m_initVars + 0xB1A4) == 0);
-            *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + 0x3188);
-            Enemy_WeaponGunShoot();
-            *(float*)((char*)m_vars + 0x590) = MTH_FloatRand_C(0.4f, 0.22f);
-        } else {
-            *(float*)((char*)m_vars + 0x590) = *(float*)((char*)m_vars + 0x590) - TIME_GetDT_C();
-        }
-        *(float*)((char*)m_vars + 0x588) = *(float*)((char*)m_vars + 0x588) - TIME_GetDT_C();
-        return 0;
+        break;
     default:
         return 0;
     }
+    return 0;
 }

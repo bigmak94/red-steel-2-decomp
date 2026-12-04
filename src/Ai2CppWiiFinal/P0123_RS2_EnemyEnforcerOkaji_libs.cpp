@@ -938,7 +938,6 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnSlashNotified() {
     return 1;
 }
 
-// NONMATCHING: 98% register allocation and a few branch layouts differ
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnTakeDamage(long arg) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, m_initVars, 0x2e7c) == 0) {
@@ -954,23 +953,22 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnTakeDamage(long arg) {
     }
     if (FLD(long, m_initVars, 0xB25C) != 0 || (FLD(long, m_initVars, 0x2d3c) == 0 && FLD(long, m_vars, 0x20) == 7)) {
         if (FLD(long, m_initVars, 0xa0) == 1 && FLD(long, m_initVars, 0xb0) < 4) {
-            object o = ObjMe();
-            RS2_Enemy_libs* nat = (RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0x59c));
-            nat->Pawn_ProcessMyMeleeAttackParried(o);
+            ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_vars, 0x59c)))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
         }
         Enemy_Sfx_Deflect();
         return 1;
     }
-    if (FLD(long, m_vars, 0x618) == 0 && FLD(long, m_vars, 0x578) == 0) {
+    long v618 = FLD(long, m_vars, 0x618);
+    if (v618 == 0 && FLD(long, m_vars, 0x578) == 0) {
         return 0;
     }
-    if (FLD(long, m_vars, 0x8dc) != 0 && FLD(long, m_vars, 0x618) == 0 && FLD(long, m_initVars, 0xa0) != 8) {
+    if (FLD(long, m_vars, 0x8dc) != 0 && v618 == 0 && FLD(long, m_initVars, 0xa0) != 8) {
         FLD(long, m_initVars, 0xb0) = 0;
         return 0;
     }
     if (FLD(long, m_vars, 0x578) != 0) {
         if (FLD(long, m_initVars, 0xa0) == 2 || FLD(long, m_initVars, 0xa0) == 0xd) {
-            FLD(float, m_initVars, 0xd0) = FLD(float, m_initVars, 0xd0) * 0.8f;
+            FLD(float, m_initVars, 0xd0) *= 0.8f;
         }
         if (FLD(long, m_initVars, 0xa0) == 0xa && FLD(long, m_initVars, 0xb0) > 2 && FLD(long, m_vars, 0x88c) == 0) {
             if (Enemy_IsAnimStanceJumping() == 0) {
@@ -1026,59 +1024,42 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessProtectOnTakeDamage(long arg) {
     return 1;
 }
 
-// NONMATCHING: 75% branch layout and constant/temporary order differ in the random blocks
+inline void GdpAddX(vector& a, const vector& b) { a.x = a.x + b.x; }
+inline void GdpAddY(vector& a, const vector& b) { a.y = a.y + b.y; }
+inline void GdpAddZ(vector& a, const vector& b) { a.z = a.z + b.z; }
+inline void GdpAddAll(vector& a, const vector& b) { GdpAddX(a, b); GdpAddY(a, b); GdpAddZ(a, b); }
+inline vector GdpL2G(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, &v, &r); return r; }
+inline vector GdpPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 vector RS2_EnemyEnforcerOkaji_libs::Enemy_GetDeflectPosition() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* owner = MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
     vector acc(0.0f, 0.0f, 0.0f);
-    vector tmp;
-    vector p;
-    if (FLD(long, m_vars, 0x20) != 0x2b) {
-        goto BASE;
+    if (FLD(long, m_vars, 0x20) == 0x2b) {
+        if (FLD(long, m_initVars, 0xa0) == 1) {
+            switch (FLD(long, m_initVars, 0xac)) {
+            case 1:
+                acc = vector(MTH_FloatRand_C(0.7f, 0.8f), -0.5f, MTH_FloatRand_C(0.1f, 0.2f));
+                break;
+            case 2:
+                acc = vector(MTH_FloatRand_C(-0.7f, -0.8f), -0.5f, MTH_FloatRand_C(0.1f, 0.2f));
+                break;
+            case 4:
+                acc = vector(MTH_FloatRand_C(0.0f, 0.1f), -0.5f, MTH_FloatRand_C(0.0f, 0.0f));
+                break;
+            default:
+                acc = vector(MTH_FloatRand_C(0.0f, 0.1f), -0.5f, MTH_FloatRand_C(0.35f, 0.35f));
+                break;
+            }
+            if (FLD(long, m_initVars, 0x108) == 0x10) {
+                GdpAddAll(acc, vector(0.0f, -0.5f, -0.1f));
+            }
+        } else {
+            acc = vector(MTH_FloatRand_C(-0.1f, 0.1f), -0.5f, MTH_FloatRand_C(-0.1f, 0.1f));
+        }
+        acc = GdpL2G(owner, acc);
+        vector* p = (vector*)&GdpPosOf((OBJ*)FLD(void*, m_vars, 0x850));
+        return vector(p->x + acc.x, p->y + acc.y, p->z + acc.z);
     }
-    if (FLD(long, m_initVars, 0xa0) == 1) {
-        switch (FLD(long, m_initVars, 0xac)) {
-        case 1: {
-            float a = MTH_FloatRand_C(0.1f, 0.2f);
-            float b = MTH_FloatRand_C(0.7f, 0.8f);
-            { vector t(b, -0.5f, a); acc = t; }
-            break;
-        }
-        case 2: {
-            float a = MTH_FloatRand_C(0.1f, 0.2f);
-            float b = MTH_FloatRand_C(-0.7f, -0.8f);
-            { vector t(b, -0.5f, a); acc = t; }
-            break;
-        }
-        case 4: {
-            float a = MTH_FloatRand_C(0.0f, 0.0f);
-            float b = MTH_FloatRand_C(0.0f, 0.1f);
-            { vector t(b, -0.5f, a); acc = t; }
-            break;
-        }
-        default: {
-            float a = MTH_FloatRand_C(0.35f, 0.35f);
-            float b = MTH_FloatRand_C(0.0f, 0.1f);
-            { vector t(b, -0.5f, a); acc = t; }
-            break;
-        }
-        }
-    } else {
-        float a = MTH_FloatRand_C(-0.1f, 0.1f);
-        float b = MTH_FloatRand_C(-0.1f, 0.1f);
-        { vector t(b, -0.5f, a); acc = t; }
-    }
-    if (FLD(long, m_initVars, 0x108) == 0x10) {
-        vector t(0.0f, -0.5f, -0.1f);
-        acc.x = acc.x + t.x;
-        acc.y = acc.y + t.y;
-        acc.z = acc.z + t.z;
-    }
-    MTH_VecLocalToGlobal_C(owner, &acc, &tmp);
-    acc = tmp;
-    OBJ_PosGet_C((OBJ*)FLD(void*, m_vars, 0x850), &p);
-    return vector(p.x + acc.x, p.y + acc.y, p.z + acc.z);
-BASE:
     return RS2_Enemy_libs::Enemy_GetDeflectPosition();
 }
 
@@ -1182,7 +1163,6 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ChooseLightAttack(long a, long b, lo
     }
 }
 
-// NONMATCHING: 99% operand order of one fmuls
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_ChooseRosaceAttack() {
     SCR2CPP_Context ctx(m_scr);
     long r31 = -1;
@@ -1203,9 +1183,9 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_ChooseRosaceAtta
         default: r31 = 0x25; break;
         }
     } else if (Enemy_ENB_ProcessCombo_Bersek_ShouldUseTwist()) {
-        float f = MTH_FloatMin_C(1.0f, (float)FLD(long, m_initVars, 0xB1BC) * 0.25f);
+        float f = MTH_FloatMin_C(1.0f, (float)FLD(long, m_initVars, 0xB1BC) / 4.0f);
         FLD(float, m_initVars, 0xB1B8) = f;
-        FLD(float, m_initVars, 0xB1B8) = -0.2f * FLD(float, m_initVars, 0xB1B8) + 0.9f;
+        FLD(float, m_initVars, 0xB1B8) = -0.19999999f * FLD(float, m_initVars, 0xB1B8) + 0.9f;
         FLD(long, m_initVars, 0xB1BC) = FLD(long, m_initVars, 0xB1BC) + 1;
         if (FLD(long, m_initVars, 0xB1BC) > 2) {
             long s = FLD(long, m_vars, 0x880);
@@ -1275,50 +1255,55 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ChooseAttackFromList(long a, long b,
     return b;
 }
 
-// NONMATCHING: 85% jump table order is a guess, register allocation differs
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_StartElement() {
     SCR2CPP_Context ctx(m_scr);
     long r31 = -1;
     long r30 = 0;
-    long m = FLD(long, m_vars, 0x878);
-    if (m == 0) {
+    switch (FLD(long, m_vars, 0x878)) {
+    case 0:
         FLD(long, m_initVars, 0xB1B4) = 1;
-    } else if (m == 1) {
+        break;
+    case 1:
         FLD(long, m_initVars, 0xB1B4) = 2;
-    } else {
+        break;
+    default:
         FLD(long, m_initVars, 0xB1B4) = 3;
+        break;
     }
     long mode = FLD(long, m_initVars, 0xB1B4);
     if (mode == 1) {
         if (FLD(long, m_vars, 0x870) == 0x10) {
             r31 = Enemy_ENB_ProcessCombo_Bersek_ChooseRosaceAttack();
             if (FLD(long, m_initVars, 0xB1A4) == r31) {
-                long k = r31 - 0x1a;
-                if ((unsigned long)k <= 0xb) {
-                    switch (k) {
-                    case 0: r31 = 0x1b; break;
-                    case 1: r31 = 0x1a; break;
-                    case 2: r31 = 0x1c; break;
-                    case 3: r31 = 0x1e; break;
-                    case 4: r31 = 0x1d; break;
-                    case 5: r31 = 0x1f; break;
-                    case 6: r31 = 0x21; break;
-                    case 7: r31 = 0x20; break;
-                    case 8: r31 = 0x22; break;
-                    case 9: r31 = 0x24; break;
-                    case 10: r31 = 0x23; break;
-                    default: r31 = 0x25; break;
-                    }
+                switch (r31 - 0x1a) {
+                case 0: r31 = 0x1b; break;
+                case 1: r31 = 0x1a; break;
+                case 2: r31 = 0x1c; break;
+                case 3: r31 = 0x1e; break;
+                case 4: r31 = 0x1d; break;
+                case 5: r31 = 0x1f; break;
+                case 6: r31 = 0x21; break;
+                case 7: r31 = 0x20; break;
+                case 8: r31 = 0x22; break;
+                case 9: r31 = 0x24; break;
+                case 10: r31 = 0x23; break;
+                case 11: r31 = 0x25; break;
                 }
             }
         } else {
             long p = FLD(long, m_initVars, 0xB1A4);
-            if (p == 0x27) {
+            switch (p) {
+            case 0x27:
+                r31 = 0x26;
+                break;
+            case 0x26:
                 r31 = 0x27;
-            } else if (p == 0x26) {
-                r31 = 0x26;
-            } else {
-                r31 = 0x26;
+                break;
+            default: {
+                long x = MTH_IntRand_C(0, 2);
+                r31 = (x > 0) + 0x26;
+                break;
+            }
             }
         }
         FLD(long, m_initVars, 0xB1A4) = r31;
@@ -1337,18 +1322,20 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_StartElement() {
         } else if (Enemy_ENB_ProcessCombo_Bersek_ShouldUseSpecialFinish()) {
             FLD(long, m_initVars, 0xB1BC) = 0;
             long s2 = FLD(long, m_vars, 0x880);
-            if (s2 >= 0x20) {
-                if (s2 >= 0x26) {
-                } else if (s2 >= 0x23) {
-                    r31 = 0x2c;
-                } else {
-                    r31 = 0x29;
-                }
-            } else if (s2 >= 0x1d) {
-                r31 = 0x2c;
-            } else if (s2 >= 0x1a) {
-                r31 = 0x29;
+            if (s2 < 0x20) {
+                if (s2 >= 0x1d) goto L_2C;
+                if (s2 >= 0x1a) goto L_29;
+                goto L_END;
             }
+            if (s2 >= 0x26) goto L_END;
+            if (s2 >= 0x23) goto L_2C;
+L_29:
+            r31 = 0x29;
+            goto L_END;
+L_2C:
+            r31 = 0x2c;
+L_END:
+            ;
         } else {
             Enemy_ENB_ProcessCombo_Bersek_ChooseRosaceAttack();
         }
@@ -1370,7 +1357,7 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_StartElement() {
     return r30;
 }
 
-// NONMATCHING: 98.1% the r29!=0 path reloads m_vars (lwz r3,0xc0(r28)) before the 0x880 read, ours reuses r4
+// NONMATCHING: 99.8% r3/r4 swapped for the m_vars/m_initVars loads in the r29!=0 path (volatile m_vars reload)
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartElement(long unused) {
     SCR2CPP_Context ctx(m_scr);
     long r31 = 0;
@@ -1460,8 +1447,9 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartElement(long unused) {
                     break;
                 }
             } else {
+                long sw = FLD(long, *(void* volatile*)&m_vars, 0x880);
                 r30 = *(long*)((char*)m_initVars + b * 0x210 + c * 0x2c + 0x5834);
-                switch (FLD(long, m_vars, 0x880)) {
+                switch (sw) {
                 case 0:
                 case 1:
                 case 5:
@@ -1649,9 +1637,7 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_ChooseAttack() {
         FLD(long, m_vars, 0x870) = 7;
         goto L5A78;
     }
-    if (FLD(long, m_vars, 0x578) != 0) {
-        FLD(long, m_vars, 0x870) = 0xd;
-    } else if (FLD(float, m_vars, 0x5c0) > 8.0f) {
+    if (FLD(long, m_vars, 0x578) != 0 || FLD(float, m_vars, 0x5c0) > 8.0f) {
         FLD(long, m_vars, 0x870) = 0xd;
     } else {
         FLD(long, m_vars, 0x870) = 0xc;
@@ -1668,8 +1654,8 @@ L_zero:
         if (FLD(float, m_vars, 0x5c0) > FLD(float, m_initVars, 0x39a4)) {
             if (MTH_IntRand_C(0, 100) < 0x50) {
                 if (FLD(long, m_initVars, 0x2d3c) == 0) {
-                    void* vv = m_vars;
                     long t = 0x11;
+                    void* vv = m_vars;
                     if (FLD(long, vv, 0x874) == 0x11) t = 0xd;
                     FLD(long, vv, 0x870) = t;
                 } else {
@@ -1824,7 +1810,7 @@ L5A78:
     FLD(float, dst, 0x2fc4) = FLD(float, src, 0x30a0);
     FLD(float, dst, 0x2fc8) = FLD(float, src, 0x30a4);
     FLD(long, dst, 0x2fcc) = FLD(long, src, 0x30a8);
-    FLD(float, m_vars, 0x8ec) = FLD(float, src, 0x3030);
+    FLD(float, m_vars, 0x8ec) = *(float*)((char*)m_initVars + FLD(long, m_vars, 0x880) * 0xdc + 0x3030);
     FLD(float, m_vars, 0x8f4) = FLD(float, m_vars, 0x8ec) - 1.0f;
     FLD(float, m_vars, 0x8fc) = FLD(float, m_vars, 0x8ec);
     FLD(long, m_initVars, 0x2e48) = FLD(long, m_initVars, 0x2e4c);

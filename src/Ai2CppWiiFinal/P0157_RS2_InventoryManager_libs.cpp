@@ -546,6 +546,9 @@ static char lbl_1_rodata_64D0[] = "KatanaUpgradeDataset";
 static char lbl_1_rodata_64E8[] = "LifeUpgradeDataset";
 static char lbl_1_rodata_64FC[] = "FinishKillUpgradeDataset";
 
+// original references these data blobs one by one (they belong to other units): no pooling here
+#pragma push
+#pragma pool_data off
 long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     OBJ* o = OBJ_MDFGet_C((OBJ*)lbl_1_bss_5A8, 0, 0);
@@ -582,7 +585,8 @@ long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
     IV(0x60) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_64FC);
     ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(ObjFromHandle(SCR_ObjMe_C()));
     return 0;
-}
+}
+#pragma pop
 
 // NONMATCHING: 98.7% loop counter register allocation
 void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {

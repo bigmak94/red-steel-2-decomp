@@ -188,6 +188,9 @@ void RS2_Hud_libs::Hud_TutorialText_Disable() {
     }
 }
 
+// original references these data blobs one by one (they belong to other units): no pooling here
+#pragma push
+#pragma pool_data off
 void RS2_Hud_libs::Hud_TutorialText_SplashScreen_Open(long a, unsigned short* p1, unsigned short* p2) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x84c) == 0) {
@@ -282,6 +285,7 @@ void RS2_Hud_libs::Hud_TutorialText_SplashScreen_Open(long a, unsigned short* p1
         }
     }
 }
+#pragma pop
 
 void RS2_Hud_libs::Hud_TutorialText_SplashScreen_Closed() {
     SCR2CPP_Context ctx(m_scr);

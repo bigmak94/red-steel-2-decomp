@@ -735,6 +735,8 @@ public:
     long _Enemy_State_Bumped();
 };
 
+inline float CBDot(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+
 #define CB_V ((char*)m_vars)
 #define CB_I ((char*)m_initVars)
 #define CB_VL(o) (*(long*)(CB_V + (o)))
@@ -742,8 +744,8 @@ public:
 #define CB_IL(o) (*(long*)(CB_I + (o)))
 #define CB_IF(o) (*(float*)(CB_I + (o)))
 #define CB_IDX (CB_VL(0x870) * 0x210 + CB_VL(0x878) * 0x2c)
-#define CB_CL(o) (*(long*)(CB_I + CB_IDX + (o)))
-#define CB_CF(o) (*(float*)(CB_I + CB_IDX + (o)))
+#define CB_CL(o) (*(long*)(CB_I + (o) + CB_VL(0x870) * 0x210 + CB_VL(0x878) * 0x2c))
+#define CB_CF(o) (*(float*)(CB_I + (o) + CB_VL(0x870) * 0x210 + CB_VL(0x878) * 0x2c))
 #define CB_OBJ (*(OBJ**)(*(char**)this + 4))
 #define CB_ACT ((ACT*)*(void**)(CB_V + 0x18))
 #define CB_EMGR (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c))))
@@ -942,7 +944,6 @@ L_98:
 // Emits the vector operator+= (__apl__) body that the original file contains.
 void FK_VecAddEmit(vector* a, vector* b) { *a += *b; }
 
-// NONMATCHING: 99.7% slots of the lifetime-extended `t` (L2G temp) / v78 swapped; component adds cannot be a plain inline temp
 inline vector FKL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 inline vector FKPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector FKSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
@@ -950,6 +951,10 @@ inline void FKBlend(vector* out, const vector& c, float t, vector* d) { MTH_VecB
 inline void FKSightSet(OBJ* o, const vector& a, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 inline void FKPosSetCut(OBJ* o, const vector& v) { OBJ_PosSetCut_C(o, (MTH_tt_Vector3*)&v); }
 inline void FKPosSetDyn(OBJ* o, const vector& v) { OBJ_PosSetDyn_C(o, (MTH_tt_Vector3*)&v); }
+inline void FKAddX(vector& a, const vector& b) { a.x += b.x; }
+inline void FKAddY(vector& a, const vector& b) { a.y += b.y; }
+inline void FKAddZ(vector& a, const vector& b) { a.z += b.z; }
+inline void FKAdd(vector& a, const vector& b) { FKAddX(a, b); FKAddY(a, b); FKAddZ(a, b); }
 
 long RS2_Enemy::_Enemy_State_FinishKill_Synchro() {
     long r28;
@@ -1003,26 +1008,20 @@ L_4ED10:
     E_L(m_initVars, 0x2e18) = 1;
     r27 = (long)OBJ_MDFGet_C(m_obj, 0x15, 0);
     {
-        if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurActionTimeRatio() > E_F(m_vars, 0x17ec + 0x18 * E_L(m_vars, 0x17d4))) {
+        if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetCurActionTimeRatio() > *(float*)((char*)m_vars + E_L(m_vars, 0x17d4) * 0x18 + 0x17ec)) {
             if (MDF_IsApply_C((MDF*)r27) == 0) {
                 ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_FKDesynchro();
                 MDF_ControlApplySet_C((MDF*)r27, 1);
             }
+            if (E_F(m_vars, 0x8) > 0.0f) {
+                E_F(m_vars, 0x8) = 0.0f;
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_UpdateEnemyLifeDisplay(0.0f, E_L(m_vars, 0x1c));
+            }
         }
-    }
-    if (E_F(m_vars, 0x8) > 0.0f) {
-        E_F(m_vars, 0x8) = 0.0f;
-        ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_UpdateEnemyLifeDisplay(0.0f, E_L(m_vars, 0x1c));
     }
     {
         ACT_MBMoveGet_C(*(ACT**)((char*)m_vars + 0x18), (MTH_tt_Vector3*)&v90);
-        {
-            const vector& t = FKL2G(m_obj, v90);
-            vector* acc = (vector*)((char*)m_vars + 0x17ac);
-            acc->x += t.x;
-            acc->y += t.y;
-            acc->z += t.z;
-        }
+        FKAdd(*(vector*)((char*)m_vars + 0x17ac), FKL2G(m_obj, v90));
         ACT_MBRotGet_C(*(ACT**)((char*)m_vars + 0x18), (MTH_tt_Vector3*)&v84);
         FKSightSet(m_obj, FKL2G(m_obj, v84), vector(0.0f, 0.0f, 1.0f));
         vector v78 = FKPosOf(*(OBJ**)((char*)m_vars + 0x179c)) - *(vector*)((char*)m_vars + 0x17b8);
@@ -1214,7 +1213,6 @@ L_END:
     return 2;
 }
 
-// NONMATCHING: 96.8% register allocation (this in r28 vs r30), m_vars caching, vector slots
 long RS2_Enemy::_Enemy_Action_Combo() {
     long cnt;
     long lbl;
@@ -1388,8 +1386,7 @@ BD4:
                 CB_VF(0x8b8) = CB_IF(0x2f08) * CB_VF(0x86c);
                 Enemy_PlayAnimTimed(CB_IL(0x2f04), CB_VF(0x86c) * CB_CF(0x584c), 0.0f);
             } else {
-                dur = ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f04), 0);
-                CB_VF(0x8b8) = CB_VF(0x86c) * dur;
+                CB_VF(0x8b8) = CB_VF(0x86c) * ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f04), 0);
                 Enemy_PlayAnimTimed(CB_IL(0x2f04), CB_VF(0x8b8), 0.0f);
             }
         }
@@ -1401,10 +1398,6 @@ BD4:
         if (CB_IL(0x2f30) == 0xc) Enemy_SetGrenadeState(2);
 
         SCR_SetMetaLabel(0x56);
-        goto CHK56;
-    }
-    goto L016C;
-
 {
 long cnt;
 cnt = 0;
@@ -1419,8 +1412,7 @@ BODY56:
     }
     Enemy_ActionCombo_UpdateBuildUp();
     if (CB_IL(0x2f10) != 0) {
-        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
-        if (ratio <= CB_IF(0x2f14)) {
+        if (ACT_ItemCurTimeRatioGet_C(CB_ACT) <= CB_IF(0x2f14)) {
             if (!Enemy_ActionCombo_IsCurrentAttackDodgeable()) {
                 if (CB_IL(0x2f40) == 1 || CB_IL(0x2f60) == 0) Enemy_SetRotationForStrongGuardBreaker();
                 else Enemy_SetRotationForAttack();
@@ -1435,17 +1427,11 @@ BODY56:
     if (cur >= f29 && CB_VL(0x458) == 0) CB_VL(0x458) = 1;
 
     if (CB_IL(0x2f18) != 0) {
-        OBJ_PosGet_C(CB_OBJ, (MTH_tt_Vector3*)&p);
-        {
-            vector tmp = *(vector*)(CB_V + 0x5b4) - p;
-            t = tmp;
-        }
+        t = *(vector*)(CB_V + 0x5b4) - FKPosOf(CB_OBJ);
         t.z = 0.0f;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&t, (MTH_tt_Vector3*)&nrm);
-        t = nrm;
-        OBJ_SightGet_C(CB_OBJ, (MTH_tt_Vector3*)&sight);
-        dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&t);
-        if (dot >= MTH_FloatCos_C(0.6283185f)) {
+        t = NormedVecDodge(t);
+        dot = CBDot(FKSightOf(CB_OBJ), t);
+        if (dot >= MTH_FloatCos_C(0.62831855f)) {
             if (CB_IL(0x2f40) == 1) Enemy_UpdateMoveDuringStrongGuardBreaker();
             else Enemy_UpdateMoveDuringBuildUp();
         }
@@ -1469,6 +1455,7 @@ A56:
     CB_VL(0x968) = 0;
     Enemy_Sfx_AttackBuildUp(0);
     CB_VL(0x458) = 0;
+    }
 
 L016C:
     Enemy_Sfx_AttackJump(0);
@@ -1503,26 +1490,24 @@ L016C:
         if (CB_CF(0x5850) > 0.0f) Enemy_PlayAnimTimed(CB_IL(0x2f28), CB_CF(0x5850), 0.0f);
         else Enemy_PlayAnimForced(CB_IL(0x2f28), 0.0f);
     } else {
-        dur = ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f28), 0);
-        Enemy_PlayAnimTimed(CB_IL(0x2f28), CB_VF(0x86c) * dur, 0.0f);
+        Enemy_PlayAnimTimed(CB_IL(0x2f28), CB_VF(0x86c) * ACT_ActionDurationGet_C(CB_ACT, CB_IL(0x2f28), 0), 0.0f);
     }
 
     if (CB_IL(0x2f30) == 1) {
-        snd0 = 0;
         switch (CB_IL(0x2f38)) {
         case 2:
-            Pawn_Component_PlaySound(CB_IL(0x2fbc), 3, *(object*)&snd0);
+            Pawn_Component_PlaySound(CB_IL(0x2fbc), 3, object());
             break;
         case 3:
-            Pawn_Component_PlaySound(CB_IL(0x2fbc), 4, *(object*)&snd0);
+            Pawn_Component_PlaySound(CB_IL(0x2fbc), 4, object());
             break;
         default:
-            Pawn_Component_PlaySound(CB_IL(0x2fbc), 5, *(object*)&snd0);
+            Pawn_Component_PlaySound(CB_IL(0x2fbc), 5, object());
             break;
         }
-    }
-    if (CB_IL(0x2f50) != 0) {
-        Enemy_Sfx_AttackSlash_SetActivity(4, CB_IF(0x2f5c) > 0.0f ? 0.01f : 1.0f);
+        if (CB_IL(0x2f50) != 0) {
+            Enemy_Sfx_AttackSlash_SetActivity(4, CB_IF(0x2f5c) > 0.0f ? 0.01f : 1.0f);
+        }
     }
     if (CB_IL(0x2f7c) != 0 && CB_VL(0x944) == 0) Enemy_Sfx_MovingAttackSmoke_SetActivity(1);
 
@@ -1542,8 +1527,7 @@ BODY57:
     }
     Enemy_UpdateRafale();
     if (CB_IL(0x2f74) != 0) {
-        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
-        if (ratio <= CB_IF(0x2f78) && (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0)) {
+        if (ACT_ItemCurTimeRatioGet_C(CB_ACT) <= CB_IF(0x2f78) && (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0)) {
             Enemy_SetRotationForAttack();
         }
     }
@@ -1572,24 +1556,17 @@ BODY58:
         goto CHK58;
     }
     if (CB_IL(0x2f74) != 0) {
-        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
-        if (ratio <= CB_IF(0x2f78) && (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0)) {
+        if (ACT_ItemCurTimeRatioGet_C(CB_ACT) <= CB_IF(0x2f78) && (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0)) {
             if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
             else Enemy_SetRotationForAttack();
         }
     }
     if (CB_IL(0x2f7c) != 0 && CB_VL(0x944) == 0) {
-        OBJ_PosGet_C(CB_OBJ, (MTH_tt_Vector3*)&p);
-        {
-            vector tmp = *(vector*)(CB_V + 0x5b4) - p;
-            t = tmp;
-        }
+        t = *(vector*)(CB_V + 0x5b4) - FKPosOf(CB_OBJ);
         t.z = 0.0f;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&t, (MTH_tt_Vector3*)&nrm);
-        t = nrm;
-        OBJ_SightGet_C(CB_OBJ, (MTH_tt_Vector3*)&sight);
-        dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&t);
-        if (dot >= MTH_FloatCos_C(0.6283185f)) {
+        t = NormedVecDodge(t);
+        dot = CBDot(FKSightOf(CB_OBJ), t);
+        if (dot >= MTH_FloatCos_C(0.62831855f)) {
             if (CB_IL(0x2f40) == 0) Enemy_UpdateMoveDuringAttack();
             else Enemy_UpdateMoveDuringStrongGuardBreaker();
         }
@@ -1657,10 +1634,6 @@ L864:
         if (CB_IF(0x2f90) > 0.0f) Enemy_PlayAnimTimed(CB_VL(0x87c), CB_IF(0x2f90), 0.0f);
         else Enemy_PlayAnimForced(CB_VL(0x87c), 0.0f);
         SCR_SetMetaLabel(0x59);
-        goto CHK59;
-    }
-    goto BB4;
-
 {
 long cnt;
 cnt = 0;
@@ -1674,8 +1647,7 @@ BODY59:
         goto CHK59;
     }
     if (CB_IL(0x2f94) != 0) {
-        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
-        if (ratio <= CB_IF(0x2f98)) {
+        if (ACT_ItemCurTimeRatioGet_C(CB_ACT) <= CB_IF(0x2f98)) {
             if (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0) {
                 if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
                 else Enemy_SetRotationForAttack();
@@ -1687,6 +1659,7 @@ BODY59:
 CHK59:
     if (SCR_i_GetMetaLabel() != 0) goto ENT59;
 }
+    }
 BB4:
     CB_IL(0x2e20) = 0;
     Enemy_ProcessCombo_StartSection(0x10);
@@ -1697,12 +1670,6 @@ BB4:
                 if (CB_IF(0x2fa0) > 0.0f) Enemy_PlayAnimTimed(CB_IL(0x2f9c), CB_IF(0x2fa0), 0.0f);
                 else Enemy_PlayAnimForced(CB_IL(0x2f9c), 0.0f);
                 SCR_SetMetaLabel(0x5a);
-                goto CHK5A;
-            }
-        }
-    }
-    goto D44;
-
 {
 long cnt;
 cnt = 0;
@@ -1716,8 +1683,7 @@ BODY5A:
         goto CHK5A;
     }
     if (CB_IL(0x2fa4) != 0) {
-        ratio = ACT_ItemCurTimeRatioGet_C(CB_ACT);
-        if (ratio <= CB_IF(0x2fa8)) {
+        if (ACT_ItemCurTimeRatioGet_C(CB_ACT) <= CB_IF(0x2fa8)) {
             if (CB_IL(0x2f60) == 0 || CB_VL(0x460) == 0) {
                 if (CB_IL(0x2f40) == 1) Enemy_SetRotationForStrongGuardBreaker();
                 else Enemy_SetRotationForAttack();
@@ -1729,6 +1695,9 @@ BODY5A:
 CHK5A:
     if (SCR_i_GetMetaLabel() != 0) goto ENT5A;
 }
+            }
+        }
+    }
 D44:
     Enemy_EndSlash();
     CB_VL(0x458) = 0;

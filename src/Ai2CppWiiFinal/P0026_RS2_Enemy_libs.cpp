@@ -1241,6 +1241,9 @@ static char lbl_1_rodata_BD4[] = "fDamageSlashLight";
 static char lbl_1_rodata_BE8[] = "fDamageSlashMedium";
 static char lbl_1_rodata_BFC[] = "fDamageSlashStrong";
 static char lbl_1_rodata_C10[] = "fDamageSlashMperade";
+// original references these data blobs one by one (they belong to other units): no pooling here
+#pragma push
+#pragma pool_data off
 void RS2_Enemy_libs::Enemy_ProcessDataSet_DifficultyLevel() {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x1e2c) == 0) {
@@ -1267,6 +1270,7 @@ void RS2_Enemy_libs::Enemy_ProcessDataSet_DifficultyLevel() {
     ENEMY_VAR(float, 0x1e4c) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_BFC, idx, l);
     ENEMY_VAR(float, 0x1e50) = SCR_DataSetFloatGet_C(m_scr, ENEMY_VAR(long, 0x1e2c), lbl_1_rodata_C10, idx, l);
 }
+#pragma pop
 
 
 void RS2_Enemy_libs::Enemy_ProcessDataSet_PickUp() {

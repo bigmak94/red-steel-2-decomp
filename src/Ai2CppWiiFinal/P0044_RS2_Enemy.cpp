@@ -1279,11 +1279,12 @@ L_C7C0:
     Enemy_Sfx_LandingSpe();
     goto L_C834;
 L_C800:
-    if (E_L(m_vars, 0x1a64) == 0) goto L_C818;
-    Enemy_Sfx_Landing(1.3f);
-    goto L_C834;
-L_C818:
-    Enemy_Sfx_Landing(1.0f);
+    {
+        float lf;
+        if (E_L(m_vars, 0x1a64) != 0) lf = 1.3f;
+        else lf = 1.0f;
+        Enemy_Sfx_Landing(lf);
+    }
 L_C834:
     Enemy_PlayAnimLiftImpactGround();
     SCR_SetMetaLabel(0x38);
@@ -1372,7 +1373,7 @@ L_CAEC:
         }
     }
 L_CBA8:
-    E_F(m_vars, 0x4d4) = E_F(m_vars, 0x4d4) - TIME_GetDT_C();
+    E_F(m_vars, 0x4d4) -= TIME_GetDT_C();
 L_CBBC:
     if (n-- != 0) goto L_CAD0;
 L_CBC8:
@@ -1387,13 +1388,17 @@ L_CBC8:
     if (OBJ_IsDuplicated_C(m_obj) == 0) goto L_CC60;
     Enemy_DetachWeapons();
     OBJ_Destroy_C(m_obj);
-    if ((void*)m_obj == SCR_go_GetInitObject()) return 3;
+    {
+        void* mo = (void*)m_obj;
+        if (mo == SCR_go_GetInitObject()) return 3;
+    }
 L_CC60:
     return 2;
 }
 
 // _Enemy_State_Falling__9RS2_EnemyFv
-// NONMATCHING: 63.7% struct-by-value copy of S_DamageContext not unrolled like original
+#pragma push
+#pragma optimize_for_size off
 long RS2_Enemy::_Enemy_State_Falling() {
     long lbl = SCR_i_GetMetaLabel();
     if (lbl == 0x3b) goto S3B;
@@ -1420,7 +1425,7 @@ S3C:
 L_CDC8:
     SCR_SetMetaLabel(0);
 L_CDD0:
-    if (E_F(m_vars, 0x1a50) >= 7.0f) goto L_CF1C;
+    if (!(E_F(m_vars, 0x1a50) >= 7.0f)) goto L_CF1C;
     Enemy_GotoState_Wait();
     {
         S_DamageContext c;
@@ -1435,6 +1440,7 @@ L_CF1C:
 L_CF30:
     return 2;
 }
+#pragma pop
 
 // _Enemy_Action_Slash__9RS2_EnemyFv
 long RS2_Enemy::_Enemy_Action_Slash() {

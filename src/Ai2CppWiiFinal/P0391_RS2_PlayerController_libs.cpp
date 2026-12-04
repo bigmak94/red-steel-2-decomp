@@ -844,18 +844,14 @@ void RS2_PlayerController_libs::PC_LaunchRumble(float a, float b) {
 }
 
 // PC_DisplayWiimotePositions__25RS2_PlayerController_libsFv
-// NONMATCHING: 84.6% best-effort transliteration of the weapon/cursor display paths; branch layout and frame differ
+// NONMATCHING: restructured from the target asm
 void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
     SCR2CPP_Context ctx(m_scr);
     long flagA = 1;
-    long r28 = 0xff;
-    float f31 = 0.0f;
-    float f29o = 1.0f;
     if (IV_(SCR*, 0x3c) != 0) {
         if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_IsPointerValid() == 0) {
             flagA = 0;
-            vector c2d4(0.5f, 0.5f, 0.0f);
-            IV_(vector, 0x2d4) = c2d4;
+            IV_(vector, 0x2d4) = vector(0.5f, 0.5f, 0.0f);
         }
     }
     long r25 = PC_IsActionnableTargetValid();
@@ -875,14 +871,13 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
         void* mdf = OBJ_MDFGet_C((OBJ*)IV_(void*, 0x444), 0, 0);
         if (mdf != 0) {
             unsigned short* msg = ((RS2_Actionnable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Actionnable_GetNotUsableMessage();
-            vector c14(-0.2f, -0.1f, 0.0f);
-            vector t20 = IV_(vector, 0x64) + c14;
-            unsigned short* p = STR_Display_W_C(msg, (MTH_tt_Vector3*)&t20, 0.0f);
+            unsigned short* p = STR_Display_W_C(msg, (MTH_tt_Vector3*)&(IV_(vector, 0x64) + vector(-0.2f, -0.1f, 0.0f)), 0.0f);
             long n = ((NatVT*)SCR_go_GetNativeObject((SCR*)mdf))->f42();
             STR_InsInt_C((long)p, 0x1e, n - 2);
         }
     }
-    flagA = (flagA != 0);
+    long flagB = 1;
+    if (flagA == 0) flagB = 0;
     unsigned short* s94 = (unsigned short*)L"//CFFFFFF";
     if (IV_(long, 0x90) != 0 && IV_(long, 0x8c) == 0) {
         unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxlyt//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
@@ -891,50 +886,58 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
         ViD_MenuGameCursorMove_C(0, IV_(float, 0x64), IV_(float, 0x68));
     } else if (IV_(long, 0x8c) == 0) {
         long r29 = 0;
+        long r28;
+        float f29;
+        float f31;
+        float f29o;
+        long gun;
+        unsigned long mod;
+        unsigned long gg;
         if (PC_GetAction() == 2 || PC_GetAction() == 0x29 || PC_GetAction() == 0) {
             r29 = 1;
         }
-        float f29 = 0.7f;
+        f29 = 0.7f;
         r28 = 0xff;
-        long gun = 0;
-        long mod = 0;
-        bool done = false;
         if (r29 != 0) {
             mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetMagnumModifier();
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun() == mod) {
+            gg = (unsigned long)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun();
+            if (gg == mod) {
                 f29 = 0.4f;
-                done = true;
+                goto L_730;
             }
         }
-        if (!done && r29 != 0) {
+        if (r29 != 0) {
             mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetWinchesterModifier();
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun() == mod) {
+            gg = (unsigned long)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun();
+            if (gg == mod) {
                 f29 = 0.2f;
-                done = true;
+                goto L_730;
             }
         }
-        if (!done && r29 != 0) {
+        if (r29 != 0) {
             mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun() == mod) {
+            gg = (unsigned long)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun();
+            if (gg == mod) {
                 f29 = 0.4f;
-                done = true;
+                goto L_730;
             }
         }
-        if (!done && r29 != 0) {
+        if (r29 != 0) {
             mod = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetAssaultRifleModifier();
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun() == mod) {
+            gg = (unsigned long)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun();
+            if (gg == mod) {
                 f29 = 0.6f;
-                done = true;
+                goto L_730;
             }
         }
-        if (!done && r29 == 0) {
+        if (r29 == 0) {
             r28 = 0x96;
         }
-        float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
-        f31 = fAvgUpdate(m_scr, ObjFromHandle(m_obj), IV_(vector, 0x430), f29, 0.05f, dt);
-        gun = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun();
-        float f30 = 0.0f;
+    L_730:
+        f31 = fAvgUpdate(m_scr, ObjFromHandle(m_obj), IV_(vector, 0x430), f29, 0.05f, SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)));
+        gun = (long)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGun();
         if (gun != 0 && r29 != 0) {
+            float f30;
             float fa = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetAccuracyCircleRadius();
             f30 = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetRecoilCircleRadius() - fa;
             fa = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetAccuracyCircleRadius();
@@ -947,11 +950,11 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
             float fr = 255.0f * f3;
             float f0b = 75.0f * f30 + fr;
             r28 = (long)f0b;
-            (void)f0b;
+            float f1;
             float last = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetLastShootTime();
             float now = TIME_Get_C();
             float d3 = now - last;
-            float f1 = 0.0f;
+            f1 = 0.0f;
             if (d3 < 0.05f) {
                 f1 = 0.2f * (d3 / 0.05f);
             } else if (d3 < 0.2f) {
@@ -978,50 +981,51 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
                 STR_InsText_W_C((long)p, -1, s94);
                 STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
             }
-        } else if (flagA != 0) {
+        } else if (flagB != 0) {
             unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
         } else {
             vector t44 = IV_(vector, 0x70);
-            t44.x = MTH_FloatMax_C(MTH_FloatMin_C(t44.x, 0.99f), 0.01f);
-            t44.y = MTH_FloatMax_C(MTH_FloatMin_C(t44.y, 0.99f), 0.01f);
+            t44.x = MTH_FloatMin_C(t44.x, 0.99f);
+            t44.x = MTH_FloatMax_C(t44.x, 0.01f);
+            t44.y = MTH_FloatMin_C(t44.y, 0.99f);
+            t44.y = MTH_FloatMax_C(t44.y, 0.01f);
             unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&t44, 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
         }
-        (void)gun;
-        (void)mod;
-    }
-    if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_IsWMPPointerUsed() != 0) {
-        vector t38 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_GetWMPPointerFactor();
-        if (MTH_FloatAbs_C(t38.x) > IV_(float, 0x98) || MTH_FloatAbs_C(t38.y) > IV_(float, 0x98)) {
-            float ay = MTH_FloatAbs_C(t38.y);
-            float mx = MTH_FloatMax_C(MTH_FloatAbs_C(t38.x), ay);
-            float ratio = MTH_FloatRatioGet_C(IV_(float, 0x98), 2.0f, mx);
-            float curve = MTH_FloatCurve_C((MTH_tt_Curve*)IV_(void*, 0xa8), ratio);
-            f29o = MTH_FloatBlend_C(IV_(float, 0xa4), IV_(float, 0xa0), curve);
-            float dt2 = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
-            IV_(float, 0x9c) = IV_(float, 0x9c) + dt2;
-            IV_(float, 0x9c) = MTH_FloatModulo_C(IV_(float, 0x9c), f29o);
-            float fz = f29o * 0.5f - IV_(float, 0x9c);
-            f29o = 2.0f * MTH_FloatAbs_C(fz);
+        f29o = 1.0f;
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_IsWMPPointerUsed() != 0) {
+            vector t38 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_GetWMPPointerFactor();
+            if (MTH_FloatAbs_C(t38.x) > IV_(float, 0x98) || MTH_FloatAbs_C(t38.y) > IV_(float, 0x98)) {
+                float ay = MTH_FloatAbs_C(t38.y);
+                float mx = MTH_FloatMax_C(MTH_FloatAbs_C(t38.x), ay);
+                float ratio = MTH_FloatRatioGet_C(IV_(float, 0x98), 2.0f, mx);
+                float curve = MTH_FloatCurve_C((MTH_tt_Curve*)IV_(void*, 0xa8), ratio);
+                f29o = MTH_FloatBlend_C(IV_(float, 0xa4), IV_(float, 0xa0), curve);
+                float dt2 = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
+                IV_(float, 0x9c) = IV_(float, 0x9c) + dt2;
+                IV_(float, 0x9c) = MTH_FloatModulo_C(IV_(float, 0x9c), f29o);
+                float fz = f29o / 2.0f - IV_(float, 0x9c);
+                f29o = 2.0f * MTH_FloatAbs_C(fz);
+            } else {
+                IV_(float, 0x9c) = 0.0f;
+            }
         } else {
             IV_(float, 0x9c) = 0.0f;
         }
-    } else {
-        IV_(float, 0x9c) = 0.0f;
-    }
-    long r26 = (long)((float)r28 * f29o);
-    if (flagA != 0) {
-        unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0", (MTH_tt_Vector3*)&IV_(vector, 0x64), 0.0f);
-        STR_InsText_W_C((long)p, -1, s94);
-        STR_InsText_W_C((long)p, -1, (unsigned short*)L"//A");
-        STR_InsHexa_C((long)p, -1, r26);
-        STR_InsText_W_C((long)p, -1, (unsigned short*)L"//s");
-        STR_InsFloat_C((long)p, -1, f31, 2);
-        STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e8");
-        ViD_MenuGameCursorMove_C(0, IV_(float, 0x64), IV_(float, 0x68));
+        long r26 = (long)((float)r28 * f29o);
+        if (flagB != 0) {
+            unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0", (MTH_tt_Vector3*)&IV_(vector, 0x64), 0.0f);
+            STR_InsText_W_C((long)p, -1, s94);
+            STR_InsText_W_C((long)p, -1, (unsigned short*)L"//A");
+            STR_InsHexa_C((long)p, -1, r26);
+            STR_InsText_W_C((long)p, -1, (unsigned short*)L"//s");
+            STR_InsFloat_C((long)p, -1, f31, 2);
+            STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e8");
+            ViD_MenuGameCursorMove_C(0, IV_(float, 0x64), IV_(float, 0x68));
+        }
     }
 }
 
