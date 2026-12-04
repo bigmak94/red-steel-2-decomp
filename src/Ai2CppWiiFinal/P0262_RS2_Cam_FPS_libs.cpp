@@ -310,52 +310,65 @@ long RS2_Cam_FPS_libs::TExec_CineCamSettings(ViD_tt_Stock_& stk) {
 
 inline float SlashAngle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 
-// NONMATCHING: 98% register assignment of this/params differs
+// StartProceduralSlash: body in always_inline helpers taking `self` (gives the target's this/constant-base register order);
+// inside always_inline helpers nested inline calls stay out of line, so object arguments go through a POD cast.
+#define SVL(o) (*(long*)((char*)self->m_vars + (o)))
+#ifndef SVF
+#define SVF(o) (*(float*)((char*)self->m_vars + (o)))
+#define SVP(o) (*(void**)((char*)self->m_vars + (o)))
+#endif
+struct SlashObjPOD { void* h; };
+#define SLASH_R2D(scr, o, f) ((float (*)(SCR*, SlashObjPOD, float))RadToDeg)(scr, *(SlashObjPOD*)&(o), f)
+#define SLASH_D2R(scr, o, f) ((float (*)(SCR*, SlashObjPOD, float))DegToRad)(scr, *(SlashObjPOD*)&(o), f)
+inline __attribute__((always_inline)) void SlashStart(RS2_Cam_FPS_libs* self, float ang, long mode) {
+    float f31 = -SLASH_R2D(self->m_scr, self->m_obj, ang);
+    switch (mode) {
+    case 1:
+        SVF(0x8a8) = 0.5f;
+        SVF(0x894) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b0), f31);
+        SVF(0x894) *= 0.0f;
+        SVF(0x898) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b4), f31);
+        SVF(0x898) *= 0.0f;
+        SVF(0x89c) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b8), f31);
+        SVF(0x89c) *= 0.0f;
+        SVF(0x8a0) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8bc), f31);
+        SVF(0x8a0) *= 0.0f;
+        SVL(0x8ac) = SVL(0x8c0);
+        break;
+    case 4:
+        SVF(0x8a8) = 1.0f;
+        SVF(0x894) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b0), f31);
+        SVF(0x894) *= 1.25f;
+        SVF(0x898) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b4), f31);
+        SVF(0x898) *= 1.25f;
+        SVF(0x89c) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b8), f31);
+        SVF(0x89c) *= 1.25f;
+        SVF(0x8a0) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8bc), f31);
+        SVF(0x8a0) *= 1.25f;
+        SVL(0x8ac) = SVL(0x8c4);
+        break;
+    default:
+        SVF(0x8a8) = 1.0f;
+        SVF(0x894) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b0), f31);
+        SVF(0x894) *= 0.75f;
+        SVF(0x898) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b4), f31);
+        SVF(0x898) *= 0.75f;
+        SVF(0x89c) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8b8), f31);
+        SVF(0x89c) *= 0.75f;
+        SVF(0x8a0) = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8bc), f31);
+        SVF(0x8a0) *= 0.75f;
+        SVL(0x8ac) = SVL(0x8c0);
+        break;
+    }
+    SVF(0x8a4) = SVF(0x8a8);
+}
+inline __attribute__((always_inline)) void SlashD2R(RS2_Cam_FPS_libs* self, long off) { *(float*)((char*)self->m_vars + off) = SLASH_D2R(self->m_scr, self->m_obj, *(float*)((char*)self->m_vars + off)); }
 void RS2_Cam_FPS_libs::CamFPS_StartProceduralSlash(vector dir, long mode) {
     SCR2CPP_Context ctx(m_scr);
     float ang = SlashAngle(vector(1.0f, 0.0f, 0.0f), dir, vector(0.0f, 0.0f, 1.0f));
-    float f31 = -RadToDeg(m_scr, ObjFromHandle(m_obj), ang);
-    switch (mode) {
-    case 1:
-        VF(0x8a8) = 0.5f;
-        VF(0x894) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b0), f31);
-        VF(0x894) *= 0.0f;
-        VF(0x898) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b4), f31);
-        VF(0x898) *= 0.0f;
-        VF(0x89c) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b8), f31);
-        VF(0x89c) *= 0.0f;
-        VF(0x8a0) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8bc), f31);
-        VF(0x8a0) *= 0.0f;
-        VL(0x8ac) = VL(0x8c0);
-        break;
-    case 4:
-        VF(0x8a8) = 1.0f;
-        VF(0x894) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b0), f31);
-        VF(0x894) *= 1.25f;
-        VF(0x898) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b4), f31);
-        VF(0x898) *= 1.25f;
-        VF(0x89c) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b8), f31);
-        VF(0x89c) *= 1.25f;
-        VF(0x8a0) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8bc), f31);
-        VF(0x8a0) *= 1.25f;
-        VL(0x8ac) = VL(0x8c4);
-        break;
-    default:
-        VF(0x8a8) = 1.0f;
-        VF(0x894) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b0), f31);
-        VF(0x894) *= 0.75f;
-        VF(0x898) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b4), f31);
-        VF(0x898) *= 0.75f;
-        VF(0x89c) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8b8), f31);
-        VF(0x89c) *= 0.75f;
-        VF(0x8a0) = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8bc), f31);
-        VF(0x8a0) *= 0.75f;
-        VL(0x8ac) = VL(0x8c0);
-        break;
-    }
-    VF(0x8a4) = VF(0x8a8);
-    VF(0x894) = DegToRad(m_scr, ObjFromHandle(m_obj), VF(0x894));
-    VF(0x898) = DegToRad(m_scr, ObjFromHandle(m_obj), VF(0x898));
+    SlashStart(this, ang, mode);
+    SlashD2R(this, 0x894);
+    SlashD2R(this, 0x898);
     VF(0x884) = VF(0x874);
     VF(0x888) = VF(0x878);
     VF(0x88c) = VF(0x87c);

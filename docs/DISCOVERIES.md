@@ -916,3 +916,15 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   out-of-line copy ctor emitted with a small static helper passing the struct by value. (Workaround, not the original
   source form: P0040 Actor_TakeDamage 95.7, Enemy_Sfx_Initialize 98.5.)
 - `*(OBJ* volatile*)&o.m_handle` can be ignored (loads merged); `*(volatile long*)&o.m_handle` forces the reload.
+
+## Round 6 batch 2 (P0262 Cam FPS 45 -> 50/51)
+- `this` register out of order against locals / constant-address registers: move the body into an
+  `inline __attribute__((always_inline))` helper taking `RS2_Cam_FPS_libs* self` (two functions). Inside such a helper
+  normal inline calls stay out of line: pass objects as POD through a cast function pointer and put each call whose
+  temp slot order matters into its own small helper.
+- Large float register mismatches: one local per separate lifetime of a reused float variable, all declared at the top,
+  then search the declaration order by compiling (hill-climb on diff-line count: 116 -> 6 lines).
+- `fmr fX, fY` before compares: the original wrote the literal (`< 1.0f`) and the compiler reused the register.
+- `call() * (a - b) + c` with swapped fmadd operands: `float tp = call(); f = tp * (a - b) + c;`.
+- `fcmpu` operands reversed: assign the call to a named local first.
+- `x = 0.0f; if (VF(..) > 0.0f)` with swapped r3/r4: move `x = 0.0f` inside the if.
