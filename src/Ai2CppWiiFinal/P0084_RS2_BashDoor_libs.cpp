@@ -86,6 +86,11 @@ struct ObjFromHandle : object {
     ObjFromHandle(long h) { m_handle = (void*)h; }
 };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+inline vector BD_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector BD_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector BD_L2G(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, &v, &r); return r; }
+inline vector BD_Normed(vector& v) { vector r; MTH_VecNormalize_C(&v, &r); return r; }
+inline const vector& BD_Ref(const vector& v) { return v; }
 
 #include "ai2cpp/interfaces.h"
 
@@ -336,7 +341,6 @@ void RS2_BashDoor_libs::BashDoor_GetBackKeyDoor(object& a, object& b) {
     }
 }
 
-// NONMATCHING: 99.1% register choice for the vars/constant loads around dt / 0.5f
 long RS2_BashDoor_libs::BashDoor_ShakeFrontDoor() {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0x168) == 0) {
@@ -352,8 +356,7 @@ long RS2_BashDoor_libs::BashDoor_ShakeFrontDoor() {
     t = MTH_FloatRand_C(1.0f, 1.5f) * t;
     vector axis(0.0f, 1.0f, 0.0f);
     OBJ_RotateAroundLocalAxis_C((OBJ*)BDI_P(0x960), &axis, t);
-    float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj));
-    BDV_F(0x178) = BDV_F(0x178) + dt / 0.5f;
+    BDV_F(0x178) += SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj)) / 0.5f;
     if (BDV_F(0x178) >= 1.0f) {
         BDV_F(0x178) = 0.0f;
         return 0;
@@ -379,11 +382,10 @@ IPL_FALSE:
     return 0;
 }
 
-// NONMATCHING: 97.9% early-exit block layout (shared exit via CPP_RET); loop pre-check present
 void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
     long* g = lbl_1_bss_340;
-    vector pos;
     SCR2CPP_Context ctx(m_scr);
+    vector pos;
     if (BDV_P(0x6c) != 0) {
         if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x6c)))->PawnPlr_IsCombatModeActive()) {
             goto CPP_RET;
@@ -415,15 +417,11 @@ void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
             if (!SCR_IsModel_C((SCR*)mdf, (unsigned long)g[1])) {
                 continue;
             }
-            if (LoadingDoor_IsPlayerLookingAtMe()) {
-                if (BDV_L(0xf0) == 0 || BDV_L(0xb0) == 1) {
-                    BDV_L(0xac) = 1;
-                    BDV_L(0x4c) = 1;
-                    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_NotifyNearIngredient(ObjMe());
-                    return;
-                }
-            }
-            if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
+            if (LoadingDoor_IsPlayerLookingAtMe() && (BDV_L(0xf0) == 0 || BDV_L(0xb0) == 1)) {
+                BDV_L(0xac) = 1;
+                BDV_L(0x4c) = 1;
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_NotifyNearIngredient(ObjMe());
+            } else if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
                 BDV_L(0xac) = 0;
                 BDV_L(0x4c) = 0;
                 ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_UnregisterNearIngredient(ObjMe());
@@ -433,15 +431,11 @@ void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
     }
     OBJ_PosGet_C((OBJ*)g[0], &pos);
     if (ZDE_ZdePosOverlap_C((ZDE*)BDV_P(0x68), &pos)) {
-        if (LoadingDoor_IsPlayerLookingAtMe()) {
-            if (BDV_L(0xf0) == 0 || BDV_L(0xb0) == 1) {
-                BDV_L(0xac) = 1;
-                BDV_L(0x4c) = 1;
-                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_NotifyNearIngredient(ObjMe());
-                return;
-            }
-        }
-        if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
+        if (LoadingDoor_IsPlayerLookingAtMe() && (BDV_L(0xf0) == 0 || BDV_L(0xb0) == 1)) {
+            BDV_L(0xac) = 1;
+            BDV_L(0x4c) = 1;
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_NotifyNearIngredient(ObjMe());
+        } else if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
             BDV_L(0xac) = 0;
             BDV_L(0x4c) = 0;
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_UnregisterNearIngredient(ObjMe());
@@ -541,18 +535,12 @@ void RS2_BashDoor_libs::BashDoor_OpenInstantenously() {
     }
 }
 
-// NONMATCHING: 95.1% register choice for constant stores (r4/r5 swapped)
+// Inline Ingredient accessor with its own context guard (the original inlines it; see P0087 BD_IngrUnk8).
+inline __attribute__((always_inline)) long BD_IngrUnk8(Ingredient_LIB* ing) { SCR_tt_MemoContext_ mc; SCR2CPP_PushContext(mc, ing->m_scr); long r = *(long*)(ing->m_ingrUnk8); SCR2CPP_PopContext(mc); return r; }
+
 void RS2_BashDoor_libs::BashDoor_OpenFast() {
     SCR2CPP_Context ctx(m_scr);
-    long r;
-    if (BDV_L(0x54) != 0) goto OF_END;
-    if (BDV_L(0xa4) != 0) goto OF_END;
-    {
-        Ingredient_LIB* ing = this;
-        SCR2CPP_Context ctx2(ing->m_scr);
-        r = *(long*)ing->m_ingrUnk8;
-    }
-    if (r != 0) {
+    if (BDV_L(0x54) != 0 || BDV_L(0xa4) != 0 || BD_IngrUnk8(this) != 0) {
         return;
     }
     BashDoor_UpdateDoor();
@@ -562,11 +550,8 @@ void RS2_BashDoor_libs::BashDoor_OpenFast() {
     BDV_L(0x15c) = 0;
     BDV_L(0x158) = 0;
     BDV_L(0x50) = 5;
-OF_END:
-    ;
 }
 
-// NONMATCHING: 94.2% register caching of vars pointer; NaN-correct !(a >= b) form used for the second disjunct
 void RS2_BashDoor_libs::LoadingDoor_NotifyGoodHit() {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0x54) != 0) {
@@ -578,12 +563,10 @@ void RS2_BashDoor_libs::LoadingDoor_NotifyGoodHit() {
     vector hz;
     OBJ_HorizonGet_C((OBJ*)BDI_P(0x960), &hz);
     if (BDV_L(0xe8) == 1) {
-        vector t = -hz;
-        hz = t;
+        hz = -hz;
     }
     if (BDV_L(0xec) != 0 && BDV_L(0xb0) == -1) {
-        vector t = -hz;
-        hz = t;
+        hz = -hz;
     }
     OBJ* m960 = OBJ_MDFGet_C((OBJ*)BDI_P(0x960), 0, 0);
     OBJ_PosSet_C((OBJ*)BDI_P(0x968), &pos);
@@ -597,28 +580,24 @@ void RS2_BashDoor_libs::LoadingDoor_NotifyGoodHit() {
         f31 = BDV_F(0x114);
         LoadingDoor_PlaySound(1, BDV_L(0xbc));
     }
-    vector a = hz * f31;
-    vector b = pos + a;
-    if (MTH_FloatNullToler_C(BDV_F(0x80) + f31 - BDV_F(0x84), 0.01f) != 0 || !(BDV_F(0x80) + f31 >= BDV_F(0x84))) {
+    vector b = pos + hz * f31;
+    if (MTH_FloatNullToler_C(BDV_F(0x80) + f31 - BDV_F(0x84), 0.01f) != 0 || BDV_F(0x80) + f31 >= BDV_F(0x84)) {
         f31 = BDV_F(0x84) - BDV_F(0x80);
-        vector t12 = hz * f31;
-        vector t18 = pos + t12;
-        b = t18;
+        b = pos + hz * f31;
         BDV_L(0x54) = 1;
         BDV_L(0xac) = 0;
         BDV_L(0x4c) = 0;
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_UnregisterNearIngredient(ObjMe());
         BDV_F(0x164) = 0.9f;
-        if (BDV_L(0x108) != 0) {
-            void* univ = SCR_go_GetUniverseInit();
-            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)univ + 0x13e84)))->Hud_SetSlashHint(BDV_L(0xe8), 1);
+        char* v = (char*)m_vars;
+        if (*(long*)(v + 0x108) != 0) {
+            ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_SetSlashHint(*(long*)(v + 0xe8), 1);
         }
     }
     BDV_F(0x80) = BDV_F(0x80) + f31;
     OBJ_PosSet_C((OBJ*)BDI_P(0x96c), &b);
-    RS2_Mover_libs* mv = (RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)m960);
-    mv->Mover_Reset();
-    mv->Mover_PlayNormal();
+    ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)m960))->Mover_Reset();
+    ((RS2_Mover_libs*)SCR_go_GetNativeObject((SCR*)m960))->Mover_PlayNormal();
     if (BDV_L(0x54) == 0) {
         BDV_L(0x10c) = 1;
     }
@@ -642,7 +621,6 @@ void RS2_BashDoor_libs::LoadingDoor_UpdateWaitDLU() {
     BDV_L(0xb4) = 0;
 }
 
-// NONMATCHING: 99.7% vector stack slots of pos/hz/t50 differ
 void RS2_BashDoor_libs::LoadingDoor_NotifyWrongHit(long p) {
     SCR2CPP_Context ctx(m_scr);
     if (BDV_L(0x54) != 0 || p == 0) {
@@ -650,12 +628,9 @@ void RS2_BashDoor_libs::LoadingDoor_NotifyWrongHit(long p) {
     }
     vector pos;
     OBJ_PosGet_C((OBJ*)BDI_P(0x960), &pos);
-    vector hz;
-    OBJ_HorizonGet_C((OBJ*)BDI_P(0x960), &hz);
-    vector t50 = -hz;
+    vector t50 = -BD_HorizonOf((OBJ*)BDI_P(0x960));
     if (BDV_L(0xe8) == 1) {
-        vector t2c = -t50;
-        t50 = t2c;
+        t50 = -t50;
     }
     OBJ* m = OBJ_MDFGet_C((OBJ*)BDI_P(0x960), 0, 0);
     OBJ_PosSet_C((OBJ*)BDI_P(0x968), &pos);
@@ -666,13 +641,10 @@ void RS2_BashDoor_libs::LoadingDoor_NotifyWrongHit(long p) {
         f31 = BDV_F(0x114);
     }
     f31 /= 3.0f;
-    vector t20 = t50 * f31;
-    vector t44 = pos + t20;
+    vector t44 = pos + t50 * f31;
     if (BDV_F(0x80) - f31 <= 0.0f) {
         f31 = BDV_F(0x80);
-        vector t8 = t50 * f31;
-        vector t14 = pos + t8;
-        t44 = t14;
+        t44 = pos + t50 * f31;
     }
     BDV_F(0x80) = BDV_F(0x80) - f31;
     OBJ_PosSet_C((OBJ*)BDI_P(0x96c), &t44);
@@ -858,47 +830,35 @@ GS_DEFAULT:
     return -1;
 }
 
-// NONMATCHING: 91% return-slot construction differs (sret written directly in original)
 vector RS2_BashDoor_libs::LibIngredient_GetSnapPos() {
     SCR2CPP_Context ctx(m_scr);
-    vector ret;
     if (BDV_P(0x4) != 0) {
-        OBJ_PosGet_C((OBJ*)BDV_P(0x4), &ret);
-    } else {
-        vector t;
-        t = *(vector*)((char*)m_vars + 0xc);
-        if (BDV_L(0x100) == 0) {
-            if (BDV_L(0xb0) == 1) {
-                t = *(vector*)((char*)m_vars + 0xc);
-            } else {
-                t.y = -t.y;
-            }
-        }
-        vector g;
-        MTH_VecLocalToGlobal_C(m_obj, &t, &g);
-        vector p;
-        OBJ_PosGet_C(m_obj, &p);
-        ret = vector(p.x + g.x, p.y + g.y, p.z + g.z);
+        return BD_PosOf((OBJ*)BDV_P(0x4));
     }
-    return ret;
+    vector t;
+    t = *(vector*)((char*)m_vars + 0xc);
+    if (BDV_L(0x100) == 0) {
+        if (BDV_L(0xb0) == 1) {
+            t = *(vector*)((char*)m_vars + 0xc);
+        } else {
+            t.y = -t.y;
+        }
+    }
+    const vector* p;
+    const vector* g;
+    return vector(p->x + g->x, p->y + g->y, (p = &BD_PosOf(m_obj))->z + (g = &BD_L2G(m_obj, t))->z);
 }
 
-// NONMATCHING: 99.9% stack slot order of d and p
 vector RS2_BashDoor_libs::LibIngredient_GetSnapSight() {
     SCR2CPP_Context ctx(m_scr);
     vector out;
     vector a = LibIngredient_GetSnapPos();
-    vector p;
-    OBJ_PosGet_C((OBJ*)BDI_P(0x978), &p);
-    vector d(p.x - a.x, p.y - a.y, p.z - a.z);
-    out = d;
-    vector n;
-    MTH_VecNormalize_C(&out, &n);
-    out = n;
+    const vector* p;
+    out = BD_Ref(vector(p->x - a.x, p->y - a.y, (p = &BD_PosOf((OBJ*)BDI_P(0x978)))->z - a.z));
+    out = BD_Normed(out);
     return out;
 }
 
-// NONMATCHING: 96% argument copy order and nd/tgt stack slots for the SfxManager call
 void RS2_BashDoor_libs::LibIngredient_Hit() {
     SCR2CPP_Context ctx(m_scr);
     if (!((Ingredient_LIB*)this)->LibIngredient_IsMinigameStarted()) {
@@ -908,20 +868,14 @@ void RS2_BashDoor_libs::LibIngredient_Hit() {
     RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
     object katana = pawn->PawnPlr_GetKatanaObj();
     vector dir = LibIngredient_GetSnapSight();
-    vector nd;
-    MTH_VecNormalize_C(&dir, &nd);
-    dir = nd;
     vector tgt;
+    dir = BD_Normed(dir);
     if (BDV_P(0x48) != 0) {
-        vector p5c;
-        OBJ_PosGet_C((OBJ*)BDV_P(0x48), &p5c);
-        tgt = p5c;
+        tgt = BD_PosOf((OBJ*)BDV_P(0x48));
     } else {
-        vector p50;
-        OBJ_PosGet_C((OBJ*)katana.m_handle, &p50);
-        tgt = p50;
+        tgt = BD_PosOf((OBJ*)katana.m_handle);
     }
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0x70002, object(), tgt, vector(-dir.x, -dir.y, -dir.z), vector(0.0f, 0.0f, 0.0f));
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0x70002, object(), tgt, BD_Ref(vector(-dir.x, -dir.y, -dir.z)), vector(0.0f, 0.0f, 0.0f));
     OBJ* m = OBJ_MDFGet_C((OBJ*)katana.m_handle, 0x16, 0);
     SND_Play_C((SNK*)m, 0x3c, (OBJ*)katana.m_handle, 0);
     LoadingDoor_CheckQTEInput();

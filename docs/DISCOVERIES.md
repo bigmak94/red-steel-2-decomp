@@ -640,3 +640,18 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Target reusing one register for two values: reuse an existing local (e.g. the function-wide r29) for the second.
 - `f += f * k` gives the in-place `fmadds` on f31; `f = f * k + f` does not.
 - Array of quest pointers: `QM_Arr { count; cap; data; }*` at m_vars+0x62c; index with `i * 4 + disp`.
+
+## Round 5 batch 2 (+24 OK over 10 files)
+- An inline helper containing a context guard is never inlined under -inline auto: use
+  `inline __attribute__((always_inline))` with an explicit `SCR_tt_MemoContext_ mc; SCR2CPP_PushContext(mc, ...);
+  ...; SCR2CPP_PopContext(mc);` body (a SCR2CPP_Context object leaves out-of-line __ct__/__dt__ calls). Fixes
+  "inner ctx slot below all temps".
+- Inline wrapper around the consuming call with a dummy trailing pointer-assigning parameter:
+  `Overlap2(z, vector(s->x + A.x, ...), s = &PosOf(o))` creates that temp first (right-to-left args).
+- In-place vector `+=` with a temp argument: nested one-statement helpers (`VAdd(a,b)` calling AddX/AddY/AddZ);
+  plain `A += vector(...)` emits a `__apl__` call.
+- `li 0 ... li 1` then `cmpwi flag` = `ok = A() && !B(); if (ok) return N;` (an `if (...) ok = 1;` adds a register).
+- A register shared by variables of two loops: the script reused one variable for both.
+- A parameter load placed before a possibly aliasing store: assign the stored value into a local first.
+- Check f1/f2 argument loads of distance helpers (Enemy_IsAnEnemyInFrontOfMe): a wrong argument still scored 95%.
+- `build/tmp/fix5_b2/vtry.py`: tries source variants of one function, keeps only exact matches.

@@ -109,8 +109,14 @@ float RS2_Action_FallClimb_libs::FallClimb_GetAngleVec(vector& a, vector& b) {
     return f;
 }
 
+inline vector FC_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector FC_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector FC_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline const vector& FC_Ref(const vector& v) { return v; }
+inline vector FC_G2L(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline vector FC_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+
 // Action_OnEnter__25RS2_Action_FallClimb_libsFv
-// NONMATCHING: 99.7% only the stack-slot order WITHIN each statement's vector group differs (target: first-evaluated temp lowest; vector::operator-/+/unary- are inlined arithmetic there, helper wrappers do not inline)
 void RS2_Action_FallClimb_libs::Action_OnEnter() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Action_Template_libs::Action_OnEnter();
@@ -121,37 +127,14 @@ void RS2_Action_FallClimb_libs::Action_OnEnter() {
     OBJ* owner = MDF_OwnerGet_C((MDF*)*(void**)((char*)m_vars + 0xe4));
     object obst = FC_PAWN()->PawnPlr_GetObstacle();
     vector sight2;
-    {
-    MTH_tt_Vector3 p1;
-    MTH_tt_Vector3 p2;
-    OBJ_PosGet_C((OBJ*)obst.m_handle, &p1);
-    OBJ_PosGet_C(owner, &p2);
-    vector d(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
-    vector loc;
-    MTH_VecGlobalToLocal_C((OBJ*)obst.m_handle, &d, &loc);
-    FC_VEC(0xfc) = loc;
-    }
+    const vector* a;
+    const vector* b;
+    FC_VEC(0xfc) = FC_G2L((OBJ*)obst.m_handle, vector(b->x - a->x, b->y - a->y, (b = &FC_PosOf(owner))->z - (a = &FC_PosOf((OBJ*)obst.m_handle))->z));
     *(float*)((char*)m_vars + 0x100) = -0.0100f;
     *(float*)((char*)m_vars + 0x104) = 0.0f;
-    {
-    vector g;
-    MTH_VecLocalToGlobal_C((OBJ*)obst.m_handle, (MTH_tt_Vector3*)((char*)m_vars + 0xfc), &g);
-    MTH_tt_Vector3 pos;
-    OBJ_PosGet_C((OBJ*)obst.m_handle, &pos);
-    vector sum(pos.x + g.x, pos.y + g.y, pos.z + g.z);
-    FC_VEC(0xfc) = sum;
-    }
-    {
-    vector sight;
-    OBJ_SightGet_C((OBJ*)obst.m_handle, &sight);
-    vector neg(-sight.x, -sight.y, -sight.z);
-    FC_VEC(0xf0) = neg;
-    }
-    {
-    vector bank;
-    OBJ_BankingGet_C((OBJ*)obst.m_handle, &bank);
-    FC_VEC(0x108) = bank;
-    }
+    FC_VEC(0xfc) = FC_Ref(vector(a->x + b->x, a->y + b->y, (a = &FC_PosOf((OBJ*)obst.m_handle))->z + (b = &FC_L2G((OBJ*)obst.m_handle, FC_VEC(0xfc)))->z));
+    FC_VEC(0xf0) = FC_Ref(vector(-a->x, -a->y, -(a = &FC_SightOf((OBJ*)obst.m_handle))->z));
+    FC_VEC(0x108) = FC_BankOf((OBJ*)obst.m_handle);
     OBJ_SightGet_C(m_obj, &sight2);
     float angle = FallClimb_GetAngleVec(FC_VEC(0xf0), sight2);
     float f31 = 0.15f * angle;

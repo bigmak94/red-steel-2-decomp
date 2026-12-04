@@ -26,23 +26,18 @@ public:
     void* RestartPoint_Public_Init(SCR* scr);
 };
 
-// NONMATCHING: 99.6% pointer temp register (r4 vs r3) for m_initVars loads
+inline vector RP_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector RP_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+
+// NONMATCHING: 99.6% m_initVars base/idx registers swapped (r3/r4) at the range check
 // RestartPoint_UpdateUniverse__21RS2_RestartPoint_libsFv
 void RS2_RestartPoint_libs::RestartPoint_UpdateUniverse() {
     SCR2CPP_Context ctx(m_scr);
-    long idx = ((long*)m_initVars)[2];
-    if ((unsigned long)(idx - 1) <= 3) {
-        long v0 = ((long*)m_initVars)[0];
-        vector pos;
-        vector sight;
-        char* u = SCR_go_GetUniverseInit();
-        *(long*)(u + (((long*)m_initVars)[2] * 4) + 0x13d90) = v0;
-        OBJ_PosGet_C(m_obj, &pos);
-        *(vector*)(SCR_go_GetUniverseInit() + 0x13dbc + ((long*)m_initVars)[2] * 12) = pos;
-        OBJ_SightGet_C(m_obj, &sight);
-        *(vector*)(SCR_go_GetUniverseInit() + 0x13dfc + ((long*)m_initVars)[2] * 12) = sight;
-        long v4 = ((long*)m_initVars)[1];
-        *(long*)(SCR_go_GetUniverseInit() + (((long*)m_initVars)[2] * 4) + 0x13da4) = v4;
+    if ((unsigned long)(((long*)m_initVars)[2] - 1) <= 3) {
+        ((long*)SCR_go_GetUniverseInit())[((long*)m_initVars)[2] + 0x4f64] = ((long*)m_initVars)[0];
+        *(vector*)(SCR_go_GetUniverseInit() + 0x13dbc + ((long*)m_initVars)[2] * 12) = RP_PosOf(m_obj);
+        *(vector*)(SCR_go_GetUniverseInit() + 0x13dfc + ((long*)m_initVars)[2] * 12) = RP_SightOf(m_obj);
+        ((long*)SCR_go_GetUniverseInit())[((long*)m_initVars)[2] + 0x4f69] = ((long*)m_initVars)[1];
     }
 }
 

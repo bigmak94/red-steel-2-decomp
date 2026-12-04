@@ -94,3 +94,8 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic change following the binary (round 5 batch 1, review): P0039 Enemy_IsLastDamageInForceImpactReaction type-8 /
   CanIgnoreSuperBlock test is in the else of the SpecialPowerOrHiddenMove test; P0043 ProjectOnGround wait-loop
   blocks reordered.
+- Logic changes following the binary (round 5 batch 2, review): P0087 _LoadingDoor_Loop timer test polarity
+  (reset when the timer runs out); P0084 NotifyGoodHit (v80 + f31 >= v84, was negated), CheckPlayerPresence near
+  path no early return; P0091 ShouldMoveInAttack Enemy_IsAnEnemyInFrontOfMe(7.0f, 2.0f), ShouldReload x < 3.
+- Workaround to revisit: P0087 unused `static P0087_KeepCtxDtor` (dont_inline) keeps __dt__15SCR2CPP_ContextFv
+  emitted; it also emits an extra __ct__ the original unit may not have.

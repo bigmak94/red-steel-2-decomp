@@ -231,6 +231,7 @@ void SCR_SetMetaLabel(long);
 
 inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) long BD_IngrUnk8(Ingredient_LIB* ing) { SCR_tt_MemoContext_ mc; SCR2CPP_PushContext(mc, ing->m_scr); long r = *(long*)(ing->m_ingrUnk8); SCR2CPP_PopContext(mc); return r; }
 
 // ---- RS2_BashDoor ----
 
@@ -447,7 +448,6 @@ L98C:
     return 2;
 }
 
-// NONMATCHING: 99.6% only the stack slot of the inline Ingredient ctx guard (original at 0x4c, below the wrapper temps) differs
 // _LoadingDoor_Loop__12RS2_BashDoorFv
 long RS2_BashDoor::_LoadingDoor_Loop() {
     OBJ* gr29 = 0;
@@ -511,15 +511,7 @@ D7C:
     LoadingDoor_StopSound(1, BV(long, 0xB8));
 D8C:
     if (IV(long, 0x944) != 0) goto L1878R;
-    {
-        Ingredient_LIB* ing = this;
-        long r29v;
-        {
-            SCR2CPP_Context ctx(ing->m_scr);
-            r29v = *(long*)(ing->m_ingrUnk8);
-        }
-        if (r29v == 0) goto L1878R;
-    }
+    if (BD_IngrUnk8(this) == 0) goto L1878R;
     if (LoadingDoor_SaveFinished() == 0) goto L1878R;
     LoadingDoor_LoadDLU();
     goto L1878R;
@@ -630,7 +622,7 @@ L1454:
     {
         float dt = TIME_GetDT_C();
         BV(float, 0xF8) = BV(float, 0xF8) - dt;
-        if (BV(float, 0xF8) <= 0.0f) goto L1878R;
+        if (!(BV(float, 0xF8) <= 0.0f)) goto L1878R;
     }
     LoadingDoor_DoReset();
     BV(long, 0xA4) = 1;
@@ -704,6 +696,13 @@ L1878:
 L1878R:
     return 2;
 }
+
+// The original's inline Ingredient accessor (BD_IngrUnk8 above) left the SCR2CPP_Context dtor emitted in this unit;
+// this unused helper keeps __dt__15SCR2CPP_ContextFv emitted after the explicit push/pop inlining.
+#pragma push
+#pragma dont_inline on
+static void P0087_KeepCtxDtor(SCR* s) { SCR2CPP_Context c(s); }
+#pragma pop
 
 // _LoadingDoor_Init_Child__12RS2_BashDoorFv
 long RS2_BashDoor::_LoadingDoor_Init_Child() {

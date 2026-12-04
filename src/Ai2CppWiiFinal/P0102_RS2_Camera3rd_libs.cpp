@@ -81,13 +81,13 @@ long RS2_Camera3rd_libs::Cam3rd_GetViewportIndex() {
 }
 
 // Cam3rd_SetPawn__18RS2_Camera3rd_libsF6object
-// NONMATCHING: 99.5% last instruction-order diff (reload of m_obj handle after the universe call)
 void RS2_Camera3rd_libs::Cam3rd_SetPawn(object p) {
     SCR2CPP_Context ctx(m_scr);
     CP(0x4c) = p.m_handle;
-    char* u = (char*)SCR_go_GetUniverseInit();
-    void* hz = p.m_handle;
-    CP(0x48) = *(void**)(u + 0x13e70);
+    void* hz;
+    void* sc = *(void**)((char*)SCR_go_GetUniverseInit() + 0x13e70);
+    hz = p.m_handle;
+    CP(0x48) = sc;
     if (hz == 0) {
         MDF_ControlApplySet_C((MDF*)m_scr, 0);
     } else {

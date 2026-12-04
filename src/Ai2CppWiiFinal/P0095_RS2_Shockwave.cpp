@@ -97,6 +97,7 @@ long RS2_Shockwave::_tck_Fade() {
 }
 
 // _tck_Loop__13RS2_ShockwaveFv
+// NONMATCHING: 99.7% r29/r30 swapped between the static-table base (lb) and the loop-1 array base / loop-2 bound (original pools the unit's statics)
 long RS2_Shockwave::_tck_Loop() {
     unsigned long* lb = lbl_1_bss_370;
     float dt = TIME_GetDT_C();
@@ -151,18 +152,18 @@ long RS2_Shockwave::_tck_Loop() {
     void* zde2 = OBJ_MDFGet_C(m_obj, 0x13, 1);
     long cnt2 = (zde2 != 0) ? ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)zde2, (OBJ**)arr, 0x14, 1) : 0;
     long n2 = MTH_IntMin_C(cnt2, 0x14);
-    for (long j = 0; j < n2; j++) {
-        if (Shockwave_CheckPosNPC(arr[j]) == 0) {
+    for (n = 0; n < n2; n++) {
+        if (Shockwave_CheckPosNPC(arr[n]) == 0) {
             continue;
         }
-        SCR* mod4 = OBJ_GetModifier(m_scr, *(object*)&m_obj, arr[j], lb[4]);
+        SCR* mod4 = OBJ_GetModifier(m_scr, *(object*)&m_obj, arr[n], lb[4]);
         if (mod4 != 0) {
-            if (Shockwave_CheckNewNPC(arr[j]) == 0) {
+            if (Shockwave_CheckNewNPC(arr[n]) == 0) {
                 continue;
             }
-            Shockwave_RegisterNPC(arr[j]);
+            Shockwave_RegisterNPC(arr[n]);
             ((RS2_Shockwave_NatIface*)SCR_go_GetNativeObject(mod4))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x44)));
-            SWP(m_initVars, 0xE0) = arr[j].m_handle;
+            SWP(m_initVars, 0xE0) = arr[n].m_handle;
             Shockwave_PlayHit();
         }
     }

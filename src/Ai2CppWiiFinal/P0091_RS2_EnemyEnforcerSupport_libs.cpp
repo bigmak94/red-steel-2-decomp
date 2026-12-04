@@ -761,13 +761,9 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInWait() {
     return 1;
 }
 
-// NONMATCHING: 99.6% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldReload() {
     SCR2CPP_Context ctx(m_scr);
-    long v = EV_L(0x990) ^ 3;
-    long res = v >> 1;
-    res = res - (v & 3);
-    res = (long)((unsigned long)res >> 31);
+    long res = EV_L(0x990) < 3;
     return res;
 }
 
@@ -899,7 +895,6 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ProcessProtectOnSlashNotified() {
     return 1;
 }
 
-// NONMATCHING: 96.4% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
     SCR2CPP_Context ctx(m_scr);
     EV_L(0x2bf4) = EV_L(0x2bf4) + 1;
@@ -925,15 +920,22 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ProcessProtectOnTakeDamage(long a) {
         }
     } else if (s == 1) {
         if (EI_L(0x2e7c) > 0) {
-            EI_F(0x2e5c) = EI_F(0x2e5c) + 0.05f;
-            if (EI_L(0xb0) >= 4) EI_F(0x2e5c) = EI_F(0x2e5c) + 0.1f;
-            if (Enemy_IsInDangerMode()) EI_F(0x2e5c) = EI_F(0x2e5c) + 0.1f;
+            EI_F(0x2e5c) += 0.05f;
+            if (EI_L(0xb0) >= 4) EI_F(0x2e5c) += 0.1f;
+            if (Enemy_IsInDangerMode()) EI_F(0x2e5c) += 0.1f;
             if (EI_F(0x2e5c) > MTH_FloatRand_C(0.2f, 1.0f)) r30 = 1;
         }
     }
     long k = EV_L(0x20);
-    if ((unsigned long)(k - 0x11) <= 1 || k == 0xa || k == 0xd || k == 6) r30 = 0;
-    else if (k == 0x13) return 1;
+    if ((unsigned long)(k - 0x11) <= 1 || k == 0xa || k == 0xd || k == 6) goto PP_ZERO;
+    if (k == 0x13) goto PP_RET1;
+    goto PP_CHECK;
+PP_ZERO:
+    r30 = 0;
+    goto PP_CHECK;
+PP_RET1:
+    return 1;
+PP_CHECK:
     if (r30 == 0) return 0;
     EI_L(0x2e54) = EI_L(0x2e3c) + 1;
     Enemy_ProcessProtectSucceed();
@@ -1003,7 +1005,6 @@ void RS2_EnemyEnforcerSupport_libs::EnemyEnforcerSupport_BehaviourImpact_StaticI
 
 long RS2_EnemyEnforcerSupport_libs::EnemyEnforcerSupport_BehaviourImpact_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 99.3% best attempt
 void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateShootSequence() {
     SCR2CPP_Context ctx(m_scr);
     float f30 = 0.5f - ((float)EV_L(0x998) / (float)EV_L(0x994));
@@ -1016,7 +1017,7 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateShootSequence() {
     }
     f31 += 0.005f * EV_F(0x5c0);
     f31 = MTH_FloatMin_C(0.3f, f31);
-    if (!Enemy_IsMyTargetSeeMeFront()) f31 = f31 + 0.3f;
+    if (!Enemy_IsMyTargetSeeMeFront()) f31 += 0.3f;
     Enemy_ComputeRafaleLocation(f30, f31);
     long r30 = EI_L(0x2f34);
     long r0;
@@ -1131,7 +1132,10 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_StartGrenade() {
     EV_L(0x9c0) = EV_L(0x9c0) - 1;
 }
 
-// NONMATCHING: 99.1% best attempt
+inline vector ENS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ENS_HzOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ENS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+
 long RS2_EnemyEnforcerSupport_libs::Enemy_ENS_ChooseDodgeComboFromDirPriority(long p1, long p2, long p3) {
     SCR2CPP_Context ctx(m_scr);
     long arr[3];
@@ -1140,35 +1144,15 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ENS_ChooseDodgeComboFromDirPriority(lo
     arr[2] = p3;
     for (long i = 0; i < 3; i++) {
         switch (arr[i]) {
-        case 1: {
-            vector hz, pos;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
-            vector b(4.0f * hz.x, 4.0f * hz.y, 4.0f * hz.z);
-            vector r = b + pos;
-            if (Enemy_CanGoStraigthToLocation(r)) return 5;
+        case 1:
+            if (Enemy_CanGoStraigthToLocation(ENS_HzOf(m_obj) * 4.0f + ENS_PosOf(m_obj))) return 5;
             break;
-        }
-        case 2: {
-            vector hz, pos;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
-            vector nh = -hz;
-            vector b(4.0f * nh.x, 4.0f * nh.y, 4.0f * nh.z);
-            vector r = b + pos;
-            if (Enemy_CanGoStraigthToLocation(r)) return 6;
+        case 2:
+            if (Enemy_CanGoStraigthToLocation(-ENS_HzOf(m_obj) * 4.0f + ENS_PosOf(m_obj))) return 6;
             break;
-        }
-        case 3: {
-            vector pos, sight;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-            vector ns = -sight;
-            vector b(4.0f * ns.x, 4.0f * ns.y, 4.0f * ns.z);
-            vector r = b + pos;
-            if (Enemy_CanGoStraigthToLocation(r)) return 9;
+        case 3:
+            if (Enemy_CanGoStraigthToLocation(-ENS_SightOf(m_obj) * 4.0f + ENS_PosOf(m_obj))) return 9;
             break;
-        }
         }
     }
     return 2;
@@ -1195,65 +1179,29 @@ SLG_E0:
     return 0;
 }
 
-// NONMATCHING: 93.8% best attempt (loop counter/flag register use, missing frame temp)
 long RS2_EnemyEnforcerSupport_libs::Enemy_ENSTUR_ChooseDodgeComboFromDirPriority(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
     long arr[2];
+    long ok;
     arr[0] = p1;
     arr[1] = p2;
-    long i = 0;
-    for (; i < 2; i++) {
-        long k = arr[i];
-        switch (k) {
-        case 1: {
-            vector pos, hz;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
-            vector nh = -hz;
-            vector b(4.0f * nh.x, 4.0f * nh.y, 4.0f * nh.z);
-            vector r = b + pos;
-            if (Enemy_CanGoStraigthToLocation(r)) {
-                vector pos2, hz2;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos2);
-                OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz2);
-                vector nh2 = -hz2;
-                vector b2(4.0f * nh2.x, 4.0f * nh2.y, 4.0f * nh2.z);
-                vector r2 = b2 + pos2;
-                if (!Enemy_IsOutOfShootPointRange(r2)) return 5;
-            }
-        } break;
-        case 2: {
-            vector pos, hz;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
-            vector b(4.0f * hz.x, 4.0f * hz.y, 4.0f * hz.z);
-            vector r = b + pos;
-            if (Enemy_CanGoStraigthToLocation(r)) {
-                vector pos2, hz2;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos2);
-                OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz2);
-                vector b2(4.0f * hz2.x, 4.0f * hz2.y, 4.0f * hz2.z);
-                vector r2 = b2 + pos2;
-                if (!Enemy_IsOutOfShootPointRange(r2)) return 6;
-            }
-        } break;
-        case 3: {
-            vector pos, sight;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-            vector ns = -sight;
-            vector b(4.0f * ns.x, 4.0f * ns.y, 4.0f * ns.z);
-            vector r = b + pos;
-            if (Enemy_CanGoStraigthToLocation(r)) {
-                vector pos2, sight2;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos2);
-                OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight2);
-                vector ns2 = -sight2;
-                vector b2(4.0f * ns2.x, 4.0f * ns2.y, 4.0f * ns2.z);
-                vector r2 = b2 + pos2;
-                if (!Enemy_IsOutOfShootPointRange(r2)) return 9;
-            }
-        } break;
+    for (long i = 0; i < 2; i++) {
+        switch (arr[i]) {
+        case 1:
+            ok = Enemy_CanGoStraigthToLocation(-ENS_HzOf(m_obj) * 4.0f + ENS_PosOf(m_obj))
+                && !Enemy_IsOutOfShootPointRange(-ENS_HzOf(m_obj) * 4.0f + ENS_PosOf(m_obj));
+            if (ok) return 5;
+            break;
+        case 2:
+            ok = Enemy_CanGoStraigthToLocation(ENS_HzOf(m_obj) * 4.0f + ENS_PosOf(m_obj))
+                && !Enemy_IsOutOfShootPointRange(ENS_HzOf(m_obj) * 4.0f + ENS_PosOf(m_obj));
+            if (ok) return 6;
+            break;
+        case 3:
+            ok = Enemy_CanGoStraigthToLocation(-ENS_SightOf(m_obj) * 4.0f + ENS_PosOf(m_obj))
+                && !Enemy_IsOutOfShootPointRange(-ENS_SightOf(m_obj) * 4.0f + ENS_PosOf(m_obj));
+            if (ok) return 9;
+            break;
         }
     }
     return 2;
@@ -1459,20 +1407,14 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldAttackAfterProtect() {
     return 1;
 }
 
-// NONMATCHING: 95.4% best attempt (fsub operand order, constant arg loads)
 long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInAttack() {
     SCR2CPP_Context ctx(m_scr);
     float maxd;
     if (EV_L(0x2b90) != 0) {
         if (Enemy_ShouldTakeCover()) {
-            vector a, b;
-            OBJ_PosGet_C((OBJ*)MDF_OwnerGet_C((MDF*)EV_L(0x2bfc)), (MTH_tt_Vector3*)&a);
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&b);
-            EV_F(0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&a);
+            EV_F(0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&ENS_PosOf(m_obj), (MTH_tt_Vector3*)&ENS_PosOf((OBJ*)MDF_OwnerGet_C((MDF*)EV_L(0x2bfc))));
             if (!(EV_F(0x5c0) <= 0.5f)) goto R1C;
             return 0;
-        R1C:
-            return 1;
         }
         long idx = Enemy_GetClosestShootPointFromPlayer();
         EV_L(0x5d0) = *(long*)((char*)m_vars + 0x2bc0 + idx * 4);
@@ -1482,12 +1424,10 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInAttack() {
             if (sp != 0) {
                 maxd = ((FightShootPoint_libs*)SCR_go_GetNativeObject((SCR*)sp))->FightShootPoint_GedMaxDistFromShootPoint();
             }
-            vector c, d;
-            OBJ_PosGet_C((OBJ*)EV_L(0x5d0), (MTH_tt_Vector3*)&c);
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&d);
-            EV_F(0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&c);
+            EV_F(0x5c0) = MTH_VecDistance_C((MTH_tt_Vector3*)&ENS_PosOf(m_obj), (MTH_tt_Vector3*)&ENS_PosOf((OBJ*)EV_L(0x5d0)));
         }
         if (EV_F(0x5c0) - EV_F(0xa74) <= maxd) return 0;
+    R1C:
         return 1;
     }
     float t58 = EI_F(0x2f58);
@@ -1498,7 +1438,7 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ShouldMoveInAttack() {
         return 1;
     }
     if (EV_F(0x5c0) - EV_F(0xa74) > EI_F(0x2f54)) goto R1B;
-    if (Enemy_IsAnEnemyInFrontOfMe(EV_F(0x5c0), 7.0f) != 1) goto R0;
+    if (Enemy_IsAnEnemyInFrontOfMe(7.0f, 2.0f) != 1) goto R0;
 R1B:
     return 1;
 R0:

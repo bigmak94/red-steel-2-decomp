@@ -729,7 +729,6 @@ inline vector HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*
 inline vector MulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 
 // ---- RS2_EnemyEnforcerSupport functions (address order in packet) ----
-// NONMATCHING: 99.7% first dodge block: target keeps horizon/neg/scaled vectors as expression temps (slots 0x2c..0x50), the inline neg wrapper is refused by the inliner
 long RS2_EnemyEnforcerSupport::_EnemyEnforcerSupport_State_Defense() {
     long r29;
     long r28;
@@ -761,11 +760,8 @@ L_80:
 L_9C:
     r28 = -1;
     {
-        MTH_tt_Vector3 h;
-        OBJ_HorizonGet_C(m_obj, &h);
-        vector a(-h.x, -h.y, -h.z);
-        vector a4(a.x * 4.0f, a.y * 4.0f, a.z * 4.0f);
-        if (Enemy_CanDodgeDir(a4, 1) == 0) goto L_148;
+        const vector* h;
+        if (Enemy_CanDodgeDir(vector(-h->x, -h->y, -(h = &HorizonOf(m_obj))->z) * 4.0f, 1) == 0) goto L_148;
         r28 = Enemy_GetAnimDodge(1);
         goto L_1C8;
     }

@@ -41,6 +41,15 @@ float TIME_GetDT_C();
 long SCR_ObjMe_C();
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+inline vector P0078_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector P0078_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline const vector& P0078_Ref(const vector& v) { return v; }
+inline long P0078_Overlap2(ZDE* z, const vector& v, const vector*) { return ZDE_ZdePosOverlap_C(z, (MTH_tt_Vector3*)&v); }
+inline long P0078_Overlap(ZDE* z, const vector& v) { return ZDE_ZdePosOverlap_C(z, (MTH_tt_Vector3*)&v); }
+inline void P0078_AddX(vector& a, const vector& b) { a.x = a.x + b.x; }
+inline void P0078_AddY(vector& a, const vector& b) { a.y = a.y + b.y; }
+inline void P0078_AddZ(vector& a, const vector& b) { a.z = a.z + b.z; }
+inline void P0078_VAdd(vector& a, const vector& b) { P0078_AddX(a, b); P0078_AddY(a, b); P0078_AddZ(a, b); }
 struct ACT;
 long SCR_i_GetMetaLabel();
 void SCR_SetMetaLabel(long v);
@@ -389,7 +398,6 @@ L_93D4:
 // _Actionnable_CheckZDE (1000 bytes)
 #define P0078_PLAYER() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
 #define P0078_PC_OF_MAIN() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))
-// NONMATCHING: 99.8% only the stack slots of the (v44,A) and (v20,C) vector pairs are swapped (target allocates the result temp above its operand; vector arithmetic there is inline so helper wrappers cannot be used)
 long RS2_Actionnable::_Actionnable_CheckZDE() {
     OBJ* arr[5];
     arr[0] = 0; arr[1] = 0; arr[2] = 0; arr[3] = 0; arr[4] = 0;
@@ -438,18 +446,11 @@ L_8B40:
 L_8B48:
     if (hit != 0) goto L_8CE0;
     {
-        OBJ* sightObj = lbl_1_bss_320;
-        vector v44;
-        OBJ_SightGet_C(sightObj, &v44);
-        vector A(v44.x / 2.0f, v44.y / 2.0f, v44.z / 2.0f);
-        vector B(0.0f, 0.0f, 0.5f);
-        A.x = A.x + B.x;
-        A.y = A.y + B.y;
-        A.z = A.z + B.z;
-        vector v20;
-        OBJ_PosGet_C(sightObj, &v20);
-        vector C(v20.x + A.x, v20.y + A.y, v20.z + A.z);
-    if (ZDE_ZdePosOverlap_C((ZDE*)P0078_IV(0x9d4), &C) == 0) goto L_8CE0;
+        count = (long)lbl_1_bss_320;
+        const vector* s;
+        vector A(s->x / 2.0f, s->y / 2.0f, (s = &P0078_SightOf((OBJ*)count))->z / 2.0f);
+        P0078_VAdd(A, vector(0.0f, 0.0f, 0.5f));
+    if (P0078_Overlap2((ZDE*)P0078_IV(0x9d4), vector(s->x + A.x, s->y + A.y, s->z + A.z), s = &P0078_PosOf((OBJ*)count)) == 0) goto L_8CE0;
     }
     hit = 1;
     if (P0078_IV(0x9e0) == 0) goto L_8C44;
