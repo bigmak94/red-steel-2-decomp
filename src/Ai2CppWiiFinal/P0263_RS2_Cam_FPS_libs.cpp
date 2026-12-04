@@ -293,7 +293,7 @@ inline float SO_Angle(const vector& a, const vector& b, const vector& c) { retur
 inline void SO_PosCopy(OBJ* a, OBJ* b) { vector p; OBJ_PosGet_C(a, &p); OBJ_PosSet_C(b, &p); }
 inline void SO_RotLocal(OBJ* b, vector& v, float ang) { vector r; MTH_VecGlobalToLocal_C(b, &v, &r); OBJ_RotateAroundLocalAxis_C(b, &r, ang); }
 
-// NONMATCHING: 99.1% FP/GPR register coloring differs (signal f29 vs pan f31, s27/b2 regs); stack slots now match
+// NONMATCHING: 99.1% FP register coloring only (signal/pan webs f29<->f31, 2nd-half f21/f22/f23/f30 webs one reg off; 2nd s27 web r28); decl order searched, no gain
 void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(CFV_P(SCR*, 0x620)))->PC_GetFixedCamera() != 0) {
@@ -382,6 +382,8 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
     }
     CFV_F(0xac0) = f30;
     object pawn = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(CFV_P(SCR*, 0x620)))->PC_GetPawnObj();
+    OBJ* a2;
+    OBJ* b2;
     SKL* mdf = 0;
     vector v1a8;
     vector v19c;
@@ -587,8 +589,8 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientationLimited(long l) {
         v1a8 = v1c0;
         v1a8.z = 0.0f;
         if (mdf != 0) {
-            OBJ* a2 = SKL_ObjGetByChannel_C(mdf, 1);
-            OBJ* b2 = SKL_ObjGetByChannel_C(mdf, 0x3d);
+            a2 = SKL_ObjGetByChannel_C(mdf, 1);
+            b2 = SKL_ObjGetByChannel_C(mdf, 0x3d);
             if (a2 != 0 && b2 != 0) {
                 SO_PosCopy(a2, b2);
                 MTH_tt_Matrix44 m1e8;
@@ -788,8 +790,10 @@ inline float LL_AX(const vector& a, const vector& b) { return a.x + b.x; }
 inline float LL_AY(const vector& a, const vector& b) { return a.y + b.y; }
 inline float LL_AZ(const vector& a, const vector& b) { return a.z + b.z; }
 inline vector LL_Add(const vector& a, const vector& b) { return vector(LL_AX(a, b), LL_AY(a, b), LL_AZ(a, b)); }
+inline const vector& LL_Ref2(const vector& v, const vector*) { return v; }
+inline const vector& LL_RefF(const vector& v, float) { return v; }
+inline float LL_AngH(vector* a, vector* b, OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return MTH_VecAngle_C(a, b, &r); }
 
-// NONMATCHING: 98.5% temp slot order of the LocalPos/ctor temporaries and saved-register numbering (r28/r29) differ
 long RS2_Cam_FPS_libs::CamFPS_LookLockedTarget(object o, float dt) {
     SCR2CPP_Context ctx(m_scr);
     SKL* mdf;
@@ -874,14 +878,16 @@ long RS2_Cam_FPS_libs::CamFPS_LookLockedTarget(object o, float dt) {
         v1b8.z = v1b8.z - sz;
         vector v1ac;
         MTH_VecNormalize_C(&v1c4, &v1ac);
-        float lk = LL_LPos((DYN*)mdf).y;
-        v1b8 -= vector(v1ac.x * lk, v1ac.y * lk, v1ac.z * lk);
+        float lk;
+        v1b8 -= LL_RefF(vector(v1ac.x * lk, v1ac.y * lk, v1ac.z * lk), lk = LL_LPos((DYN*)mdf).y);
         OBJ_PosSet_C((OBJ*)pawnF.m_handle, &v1b8);
         LL_SightSetW((OBJ*)pawnF.m_handle, v1c4, vector(0.0f, 0.0f, 1.0f));
-        mdf = (SKL*)OBJ_MDFGet_C((OBJ*)pawnF.m_handle, 6, 0);
-        if (mdf != 0) {
-            OBJ* a = SKL_ObjGetByChannel_C(mdf, 1);
-            OBJ* b = SKL_ObjGetByChannel_C(mdf, 0x3d);
+        OBJ* a;
+        OBJ* b;
+        SKL* sk = (SKL*)OBJ_MDFGet_C((OBJ*)pawnF.m_handle, 6, 0);
+        if (sk != 0) {
+            a = SKL_ObjGetByChannel_C(sk, 1);
+            b = SKL_ObjGetByChannel_C(sk, 0x3d);
             if (a != 0 && b != 0) {
                 UC_PosCopy(a, b);
                 MTH_tt_Matrix44 m260;
@@ -890,7 +896,7 @@ long RS2_Cam_FPS_libs::CamFPS_LookLockedTarget(object o, float dt) {
                 vector v1a0;
                 OBJ_HorizonGet_C(b, &v1a0);
                 v1a0.z = 0.0f;
-                float ang = MTH_VecAngle_C(&v1c4, &v1dc, (vector*)&LL_Horizon((OBJ*)pawnF.m_handle));
+                float ang = LL_AngH(&v1c4, &v1dc, (OBJ*)pawnF.m_handle);
                 CFV_F(0x634) = -ang;
                 CFV_F(0x658) = CFV_F(0x634);
                 LL_RotLocal(b, v1a0, ang);

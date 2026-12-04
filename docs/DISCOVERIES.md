@@ -876,3 +876,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `*(char* volatile*)&m_vars` to stop reuse of an earlier m_vars load.
 - Float constant through a named local (`float k = 0.5f; f(..., k)`) changes the lis register order; assign the computed
   value before the constant when two float constant loads are swapped.
+
+## Round 6 batch 3 (P0297 Tutorial_Slash 17/17, P0263 Cam FPS 35/36)
+- Saved-register numbering swapped between an object pointer and pointers derived from it: declare the derived
+  pointers uninitialised BEFORE the source pointer, then assign.
+- Float version of Ref2: `LL_RefF(vector(..lk..), lk = Wrap().y)` evaluates the wrapper first, lower slot, and
+  loads lk before the other components.
+- Far-off functions: fmatch prints branch-target addresses in different bases per side; filter those lines to see the
+  real differences (missing/misplaced stores, wrong ids).

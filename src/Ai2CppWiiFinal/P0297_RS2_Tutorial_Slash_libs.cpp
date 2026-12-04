@@ -235,7 +235,6 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Functions_Init() {
 #define DUMMYN() ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x24)))
 #define VIDN() ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_A58, 0, 0)))
 
-// NONMATCHING: 98.7% store ordering of the m_initVars 0x50 write vs video-stop arg setup in the hit-count tails (8 bytes short)
 void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
@@ -264,9 +263,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
         float dt = TIME_GetDT_C();
         V_F(0x34c) = V_F(0x34c) + dt;
         if (V_F(0x34c) >= 1.0f) {
-            unsigned short* t28 = GT(0x95302362, 0x24);
-            unsigned short* t27 = GT(0x95302362, 0x26);
-            HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x26), GT(0x95302362, 0x24));
             VIDN()->Tutorial_Video_Manager_RequestPlay(0x15, 1, 1);
             V_L(0x50) = 2;
         }
@@ -285,9 +282,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
             if (Tutorial_WaitForTimer(0.2f, 0)) {
                 Tutorial_ReinitTimer(0);
                 HUDN()->Hud_TutorialTooltips_Disable();
-                unsigned short* t28 = GT(0x95302362, 0x20);
-                unsigned short* t27 = GT(0x95302362, 0x15);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x15), GT(0x95302362, 0x20));
                 VIDN()->Tutorial_Video_Manager_RequestPlay(0, 0, 1);
                 V_L(0x350) = 1;
                 V_L(0x50) = 3;
@@ -325,9 +320,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
                 VIDN()->Tutorial_Video_Manager_Stop();
-                unsigned short* t28 = GT(0x95302362, 0x20);
-                unsigned short* t27 = GT(0x95302362, 0x16);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, GT(0x95302362, 0x16), GT(0x95302362, 0x20));
                 V_L(0x74) = 1;
                 V_L(0x58) = 2;
                 V_L(0x50) = 0;
@@ -344,9 +337,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
             if (Tutorial_WaitForTimer(0.38f, 0)) {
                 Tutorial_ReinitTimer(0);
                 HUDN()->Hud_TutorialTooltips_Disable();
-                unsigned short* t28 = GT(0x95302362, 0x19);
-                unsigned short* t27 = GT(0x95302362, 0x1);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x1), GT(0x95302362, 0x19));
                 VIDN()->Tutorial_Video_Manager_RequestPlay(0x14, 1, 1);
                 V_L(0x50) = 3;
                 DUMMYN()->DummyTuto_FSMSet(1);
@@ -413,9 +404,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
         } else if (sub == 1) {
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* t28 = GT(0x95302362, 0x19);
-                unsigned short* t27 = GT(0x95302362, 0x2);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, GT(0x95302362, 0x2), GT(0x95302362, 0x19));
                 V_L(0x74) = 1;
                 V_L(0x58) = 3;
                 V_L(0x50) = 0;
@@ -433,9 +422,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
                 DUMMYN()->RS2_Tutorial_Dummy_Tutorials_Activate(V_L(0x30), tmp);
                 DUMMYN()->DummyTuto_NotifyFadeInEnd();
                 HUDN()->Hud_TutorialTooltips_Disable();
-                unsigned short* t28 = GT(0x95302362, 0x1d);
-                unsigned short* t27 = GT(0x95302362, 0x1e);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x1e), GT(0x95302362, 0x1d));
                 VIDN()->Tutorial_Video_Manager_RequestPlay(1, 1, 1);
                 V_L(0x350) = 1;
                 V_L(0x50) = 4;
@@ -445,8 +432,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
         } else if (sub == 4) {
             if (V_L(0x74) != 0) {
                 V_L(0x74) = 0;
-                unsigned short* t27 = GT(0x95302362, 0xf);
-                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, t27, -1.0f);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, GT(0x95302362, 0xf), -1.0f);
                 if (V_L(0x350) == 0) {
                     VIDN()->Tutorial_Video_Manager_RequestPlay(1, 1, 1);
                     V_L(0x350) = 1;
@@ -459,6 +445,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
                 HUDN()->Hud_TutorialTooltips_Success(1);
                 long one = 1;
                 V_F(0x3c) = -1.0f;
+                V_L(0x50) = one;
                 VIDN()->Tutorial_Video_Manager_Stop();
                 DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
                 V_L(0x74) = one;
@@ -466,9 +453,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
         } else if (sub == 1) {
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* t28 = GT(0x95302362, 0x1f);
-                unsigned short* t27 = GT(0x95302362, 0x1f);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, GT(0x95302362, 0x1f), GT(0x95302362, 0x1f));
                 V_L(0x74) = 1;
                 V_L(0x58) = 4;
                 V_L(0x50) = 0;
@@ -480,9 +465,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
     if (V_L(0x58) == 4) {
         if (Tutorial_WaitForTimer(0.3f, 0)) {
             Tutorial_ReinitTimer(0);
-            unsigned short* t28 = GT(0x95302416, 0x6);
-            unsigned short* t27 = GT(0x95302362, 0xa);
-            HUDN()->Hud_TutorialText_SplashScreen_Open(1, t27, t28);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(1, GT(0x95302362, 0xa), GT(0x95302416, 0x6));
             DUMMYN()->DummyTuto_FadeInRequest();
             V_L(0x58) = 5;
             V_L(0x50) = 0;
@@ -493,9 +476,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
     if (V_L(0x58) == 5) {
         if (Tutorial_WaitForTimer(0.2f, 0)) {
             Tutorial_ReinitTimer(0);
-            unsigned short* t28 = GT(0x95302362, 0x23);
-            unsigned short* t27 = GT(0x95302362, 0x22);
-            HUDN()->Hud_TutorialText_SplashScreen_Open(0, t27, t28);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(0, GT(0x95302362, 0x22), GT(0x95302362, 0x23));
             V_L(0x58) = 6;
             V_L(0x50) = 0;
         }
@@ -513,17 +494,14 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
                 VIDN()->Tutorial_Video_Manager_RequestPlay(2, 1, 1);
                 V_L(0x350) = 1;
                 HUDN()->Hud_TutorialTooltips_Disable();
-                unsigned short* t28 = GT(0x95302362, 0x1a);
-                unsigned short* t27 = GT(0x95302362, 0x3);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x3), GT(0x95302362, 0x1a));
                 V_L(0x50) = 5;
                 DUMMYN()->DummyTuto_FSMSet(3);
             }
         } else if (sub == 5) {
             if (V_L(0x74) != 0) {
                 V_L(0x74) = 0;
-                unsigned short* t27 = GT(0x95302362, 0xe);
-                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x262, t27, -1.0f);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x262, GT(0x95302362, 0xe), -1.0f);
                 if (V_L(0x350) == 0) {
                     VIDN()->Tutorial_Video_Manager_RequestPlay(2, 1, 1);
                     V_L(0x350) = 1;
@@ -536,17 +514,15 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
                 HUDN()->Hud_TutorialTooltips_Success(1);
                 long one = 1;
                 V_F(0x3c) = -1.0f;
+                V_L(0x50) = one;
                 VIDN()->Tutorial_Video_Manager_Stop();
                 DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
                 V_L(0x74) = one;
-                V_L(0x50) = 1;
             }
         } else if (sub == 1) {
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* t28 = GT(0x95302362, 0x1b);
-                unsigned short* t27 = GT(0x95302362, 0x4);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, GT(0x95302362, 0x4), GT(0x95302362, 0x1a));
                 V_L(0x74) = 1;
                 V_L(0x58) = 8;
                 V_L(0x50) = 0;
@@ -567,17 +543,14 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
                 VIDN()->Tutorial_Video_Manager_RequestPlay(4, 1, 1);
                 V_L(0x350) = 1;
                 HUDN()->Hud_TutorialTooltips_Disable();
-                unsigned short* t28 = GT(0x95302362, 0x1b);
-                unsigned short* t27 = GT(0x95302362, 0x5);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x5), GT(0x95302362, 0x1b));
                 V_L(0x50) = 6;
                 DUMMYN()->DummyTuto_FSMSet(4);
             }
         } else if (sub == 6) {
             if (V_L(0x74) != 0) {
                 V_L(0x74) = 0;
-                unsigned short* t27 = GT(0x95302362, 0x13);
-                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x2bf, t27, -1.0f);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x2bf, GT(0x95302362, 0x13), -1.0f);
                 if (V_L(0x350) == 0) {
                     VIDN()->Tutorial_Video_Manager_RequestPlay(4, 1, 1);
                     V_L(0x350) = 1;
@@ -588,19 +561,16 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
             if (DUMMYN()->DummyTuto_GetHitCount() >= 3) {
                 DUMMYN()->DummyTuto_FakeKill();
                 HUDN()->Hud_TutorialTooltips_Success(1);
-                long one = 1;
                 V_F(0x3c) = -1.0f;
                 VIDN()->Tutorial_Video_Manager_Stop();
                 DUMMYN()->DummyTuto_WinSuccessReward(1, 0x64);
-                V_L(0x74) = one;
+                V_L(0x74) = 1;
                 V_L(0x50) = 1;
             }
         } else if (sub == 1) {
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* t28 = GT(0x95302362, 0x1a);
-                unsigned short* t27 = GT(0x95302362, 0x6);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(4, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, GT(0x95302362, 0x6), GT(0x95302362, 0x1b));
                 V_L(0x74) = 1;
                 V_L(0x58) = 0xa;
                 V_L(0x50) = 0;
@@ -619,22 +589,18 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
                 DUMMYN()->RS2_Tutorial_Dummy_Tutorials_Activate(V_L(0x30), tmp);
                 DUMMYN()->DummyTuto_NotifyFadeInEnd();
                 HUDN()->Hud_TutorialTooltips_Disable();
-                unsigned short* t28 = GT(0x95302362, 0x1c);
-                unsigned short* t27 = GT(0x95302362, 0x7);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(2, t27, t28);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(2, GT(0x95302362, 0x7), GT(0x95302362, 0x1c));
                 VIDN()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
                 V_L(0x350) = 1;
                 V_L(0x50) = 7;
                 DUMMYN()->DummyTuto_FSMSet(8);
                 V_L(0x74) = 0;
-                unsigned short* t29 = GT(0x95302362, 0x21);
-                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, t29, 2.0f);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, GT(0x95302362, 0x21), 2.0f);
             }
         } else if (sub == 7) {
             if (V_L(0x74) != 0) {
                 V_L(0x74) = 0;
-                unsigned short* t29 = GT(0x95302362, 0x21);
-                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, t29, -1.0f);
+                HUDN()->Hud_TutorialTooltips_AddToStack(0, 0x118, GT(0x95302362, 0x21), -1.0f);
                 if (V_L(0x350) == 0) {
                     VIDN()->Tutorial_Video_Manager_RequestPlay(8, 1, 1);
                     V_L(0x350) = 1;
@@ -652,9 +618,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
         } else if (sub == 1) {
             if (Tutorial_WaitForTimer(1.5f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* p1c = GT(0x95302362, 0x1c);
-                unsigned short* p8 = GT(0x95302362, 0x8);
-                HUDN()->Hud_TutorialText_SplashScreen_Open(4, p8, p1c);
+                HUDN()->Hud_TutorialText_SplashScreen_Open(4, GT(0x95302362, 0x8), GT(0x95302362, 0x1c));
                 V_L(0x74) = 1;
                 V_L(0x58) = 0xd;
                 V_L(0x50) = 0;
@@ -666,9 +630,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
     if (V_L(0x58) == 0xd) {
         if (Tutorial_WaitForTimer(0.3f, 0)) {
             Tutorial_ReinitTimer(0);
-            unsigned short* p6 = GT(0x95302416, 0x6);
-            unsigned short* p22 = GT(0x95302362, 0x22);
-            HUDN()->Hud_TutorialText_SplashScreen_Open(1, p22, p6);
+            HUDN()->Hud_TutorialText_SplashScreen_Open(1, GT(0x95302362, 0x22), GT(0x95302416, 0x6));
             RS2_Tutorial_CompleteTutorial();
             RS2_Tutorial_GiveReward(0x1e, 0x1f4);
         }
