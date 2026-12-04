@@ -1060,3 +1060,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `cmpwi` one slot early in a counted goto loop: write it as `for (k = 0; k < N; k++)`.
 - A call whose only by-value args are wrapper results (`Fx_Launch(..., Pos(o), Sight(o), Bank(o), vector(0,0,0))`)
   gives the target's word-copy argument slots; named copies do not.
+
+## Round 6 batch 19 (P0308 BackgroundGenerator 29/29, P0042 Enemy 41 -> 44, P0336 SfxManager 32 -> 34)
+- Record arrays in m_initVars: real struct view (`BIV->pat[id].sp[idx].f`); where the target adds (iv + id*S1) before
+  the inner index use the char* form for that access; copy loops often mix both forms.
+- Two fields straddling a record boundary (+0x28/+0x2c, stride 0x2c): `((Rec*)iv)[idx].w[10]` and
+  `((Rec*)(iv+4))[idx].w[10]`.
+- Object read twice with a target reload: `object a; a = *(object*)lbl;` and pass `SfxOP(*(object*)lbl)` to the first call.
+- Call result as `const object&` needing a temp's low slot: `const object& g = Ref(call());`.
+- A parameter dead after one scaling (`id *= 0x44;`) keeps the target's register numbering.
+- Open: Fx_Launch zero arguments each in their own register copied from the loop induction register (P0042 ArmourId
+  96%); RS2_Enemy_libs ctor/dtor need the classgen RS2_Pawn chain instead of the flat class.

@@ -73,8 +73,8 @@ class RS2_Pawn_libs {
 public:
     void Pawn_Component_PlaySound(long, long, object);
 };
-void MTH_VecGlobalToLocal_C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
-void MTH_VecLocalToGlobal_C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MTH_VecGlobalToLocal_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+void MTH_VecLocalToGlobal_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 class RS2_Pawn_Player_libs {
 public:
     void* PawnPlr_GetController();
@@ -659,13 +659,13 @@ void RS2_Enemy_libs::Enemy_Sfx_DamageArmourId(long id) {
 }
 
 // Enemy_Sfx_ComponentTypeHit__14RS2_Enemy_libsFl
-// NONMATCHING: 98.7% only register numbering of the vector-copy base (r4/r5 vs r5/r0) and idx*0x2c temp differs
 void RS2_Enemy_libs::Enemy_Sfx_ComponentTypeHit(long idx) {
     SCR2CPP_Context ctx(m_scr);
+    struct CTRec { long w[11]; };
     vector va = vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xd8));
     vector vb = vector(*(vector*)((char*)FLD(void*, this, 0x7c) + 0xe4));
-    long h = FLD(long, (char*)FLD(void*, this, 0x78) + idx * 0x2c, 0x28);
-    long obj = FLD(long, (char*)FLD(void*, this, 0x78) + idx * 0x2c, 0x2c);
+    long h = ((CTRec*)FLD(void*, this, 0x78))[idx].w[10];
+    long obj = ((CTRec*)((char*)FLD(void*, this, 0x78) + 4))[idx].w[10];
     if (h != 0) {
         if (obj == 0) {
             obj = h;
@@ -678,9 +678,9 @@ void RS2_Enemy_libs::Enemy_Sfx_ComponentTypeHit(long idx) {
             OBJ_SightGet_C((OBJ*)obj, (MTH_tt_Vector3*)&sg);
             vb = sg;
         }
+        long me;
+        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), 0x10002, object(), -1, object(), va, vb, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.5f, 0);
     }
-    long me;
-    SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), 0x10002, object(), -1, object(), va, vb, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.5f, 0);
 }
 
 // Enemy_Sfx_DestroyArmourId__14RS2_Enemy_libsFl
@@ -712,115 +712,88 @@ void RS2_Enemy_libs::Enemy_Sfx_DestroyArmourId(long id) {
 }
 
 // Enemy_Sfx_HitArmour__14RS2_Enemy_libsFv
+inline vector HA_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 void RS2_Enemy_libs::Enemy_Sfx_HitArmour() {
     SCR2CPP_Context ctx(m_scr);
-    RS2_Pawn_Player_libs* plr = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0));
-    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)plr->PawnPlr_GetController());
-    OBJ* owner = MDF_OwnerGet_C(pc->PC_GetCamera());
+    vector v150;
+    vector v144;
+    vector v138;
     vector sight;
-    OBJ_SightGet_C(owner, (MTH_tt_Vector3*)&sight);
     vector pos;
+    OBJ* owner = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+    OBJ_SightGet_C(owner, (MTH_tt_Vector3*)&sight);
     OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&pos);
     long type = SFX_MGR()->SfxManager_Fx_GetImpactSfxType(FLD(long, FLD(void*, this, 0x7c), 0xa0), FLD(long, FLD(void*, this, 0x78), 0x624));
     switch (FLD(long, FLD(void*, this, 0x7c), 0xa0)) {
     case 1: {
-        vector v144;
         v144 = FLD(vector, FLD(void*, this, 0x7c), 0xe4);
         if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v144) != 0) {
             return;
         }
-        vector n;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v144, (MTH_tt_Vector3*)&n);
-        v144 = n;
-        vector v_e4 = v144 * 0.2f;
-        vector v_f0 = sight * 0.5f;
-        vector v_fc = v_f0 + v_e4;
-        vector v_108 = -v_fc;
-        vector v138;
-        v138 = v_108;
-        void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
-        long skl = SKL_ObjGetByChannel_C((SKL*)mdf, 0xf);
+        v144 = HA_Normed(v144);
+        v138 = -(sight * 0.5f + v144 * 0.2f);
+        long skl = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(m_obj, 6, 0), 0xf);
         if (skl != 0) {
-            vector v9c = v138;
-            vector v_a8 = -sight;
-            vector v_b4 = v_a8;
-            vector v_c0 = v144;
             long me;
-            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), type, object(), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), v_c0, v_b4, v9c, 0, 1.0f, 1.0f, 0);
+            SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), type, object(), -1, object(*(object*)&skl), vector(0.0f, 0.0f, 0.0f), v144, -sight, v138, 0, 1.0f, 1.0f, 0);
         }
         break;
     }
     case 0x10:
         break;
     default: {
-        vector v150;
         v150 = FLD(vector, FLD(void*, this, 0x7c), 0xd8);
-        vector v84 = pos - FLD(vector, FLD(void*, this, 0x7c), 0xd8);
-        vector v90;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&v84, (MTH_tt_Vector3*)&v90);
-        vector v144;
-        v144 = v90;
-        vector v30 = vector(0.0f, 0.0f, 0.0f);
-        vector v54 = -vector(0.0f, 0.0f, 0.0f);
-        vector v60 = v54;
+        v144 = HA_Normed(pos - FLD(vector, FLD(void*, this, 0x7c), 0xd8));
         long me;
-        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), type, object(), -1, object(), v150, v144, v60, v30, 0, 1.0f, 1.0f, 0);
+        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me = SCR_ObjMe_C()), type, object(), -1, object(), v150, v144, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
         break;
     }
     }
 }
 
+inline const vector& CB_Ref(const vector& v) { return v; }
 // Enemy_CB_Sfx__14RS2_Enemy_libsFR13ViD_tt_Stock_
+inline vector CB_PosOf(long o) { vector r; OBJ_PosGet_C((OBJ*)o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CB_GtoL(long o, vector& v) { vector r; MTH_VecGlobalToLocal_C((OBJ*)o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector CB_LtoG(long o, vector& v) { vector r; MTH_VecLocalToGlobal_C((OBJ*)o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 long RS2_Enemy_libs::Enemy_CB_Sfx(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
+    long me = *(long*)((char*)&stk + 0x28);
     long type = *(long*)&stk;
     long chan = *(long*)((char*)&stk + 8);
     long sub = *(long*)((char*)&stk + 0xc);
-    long me = *(long*)((char*)&stk + 0x28);
-    vector v120 = *(vector*)((char*)&stk + 0x50);
-    vector v108 = *(vector*)((char*)&stk + 0x68);
-    vector v114 = *(vector*)((char*)&stk + 0x5c);
-    vector vfc = *(vector*)((char*)&stk + 0x74);
+    vector pos = *(vector*)((char*)&stk + 0x50);
+    vector sight = *(vector*)((char*)&stk + 0x5c);
+    vector bank = *(vector*)((char*)&stk + 0x68);
+    vector ofs = *(vector*)((char*)&stk + 0x74);
     if (me == 0) {
         me = SCR_ObjMe_C();
     }
-    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v120) != 0) {
-        vector pp;
-        OBJ_PosGet_C((OBJ*)me, (MTH_tt_Vector3*)&pp);
-        v120 = pp;
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&pos) != 0) {
+        pos = CB_PosOf(me);
     }
-    if (type == 0) {
-        vector ve4;
-        MTH_VecGlobalToLocal_C((void*)me, (MTH_tt_Vector3*)&vfc, (MTH_tt_Vector3*)&ve4);
-        vfc = ve4;
+    switch (type) {
+    case 0: {
+        ofs = CB_GtoL(me, ofs);
         long chid = (chan << 16) | sub;
         if (chid == -1) {
-            return 0;
+            break;
         }
-        vector vd8 = v120 + vfc;
         long me2;
-        SFX_MGR()->SfxManager_Fx_Fire_AtPosition(*(object*)&(me2 = SCR_ObjMe_C()), chid, object(), vd8, v114, v108);
+        SFX_MGR()->SfxManager_Fx_Fire_AtPosition(*(object*)&(me2 = SCR_ObjMe_C()), chid, object(), pos + ofs, sight, bank);
         return 1;
-    } else if (type == 0xc) {
-        RS2_Enemy_libs* self = this;
-        void* vars = FLD(void*, self, 0x78);
-        vector va = vector(FLD(float, vars, 0x820) * 0.5f, FLD(float, vars, 0x824) * 0.5f, FLD(float, vars, 0x828) * 0.5f);
-        v120 = va;
+    }
+    case 0xc: {
+        void* vars = FLD(void*, this, 0x78);
         long obj = FLD(long, vars, 0x84);
-        vector v84;
-        OBJ_PosGet_C((OBJ*)obj, (MTH_tt_Vector3*)&v84);
-        vector v90;
-        MTH_VecLocalToGlobal_C((void*)obj, (MTH_tt_Vector3*)&v120, (MTH_tt_Vector3*)&v90);
-        vector v9c = v90 + v84;
-        v120 = v9c;
-        vector v30 = vector(0.0f, 0.0f, 0.0f);
-        vector v48 = vector(0.0f, 0.0f, 0.0f);
-        vector v60 = vector(0.0f, 0.0f, 0.0f);
+        pos = CB_Ref(vector(FLD(float, vars, 0x820) / 2.0f, FLD(float, vars, 0x824) / 2.0f, FLD(float, vars, 0x828) / 2.0f));
+        pos = CB_LtoG(obj, pos) + CB_PosOf(obj);
         long me3;
-        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me3 = SCR_ObjMe_C()), 0x20003, object(), -1, object(), v120, v60, v48, v30, 0, 1.0f, 2.0f, 0);
-        long q = (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2) ? 7 : 6;
+        SFX_MGR()->SfxManager_Fx_Launch(*(object*)&(me3 = SCR_ObjMe_C()), 0x20003, object(), -1, object(), pos, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 2.0f, 0);
+        long q = (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 2) + 6;
         ((RS2_Pawn_libs*)this)->Pawn_Component_PlaySound(2, q, object());
         return 1;
+    }
     }
     return 0;
 }

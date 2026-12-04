@@ -498,22 +498,24 @@ long RS2_SfxManager_libs::SfxManager_FirstInit(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 85.8% loop-local register assignment differs (r27/r28 swapped)
+inline OBJ* SfxOP(const object& o) { return (OBJ*)o.m_handle; }
+// SfxManager_LastInit__19RS2_SfxManager_libsFR13ViD_tt_Stock_
 long RS2_SfxManager_libs::SfxManager_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    OBJ* a = (OBJ*)lbl_1_bss_C40[0];
-    *(unsigned long*)((char*)m_initVars + 0x9AE8) = (unsigned long)OBJ_ObjRefGet_C(a);
-    OBJ_ControlApplySet_C(a, 0);
-    OBJ_ControlRenderSet_C(a, 0);
+    object a;
+    a = *(object*)lbl_1_bss_C40;
+    *(unsigned long*)((char*)m_initVars + 0x9AE8) = (unsigned long)OBJ_ObjRefGet_C(SfxOP(*(object*)lbl_1_bss_C40));
+    OBJ_ControlApplySet_C((OBJ*)a.m_handle, 0);
+    OBJ_ControlRenderSet_C((OBJ*)a.m_handle, 0);
     *(unsigned long*)((char*)m_initVars + 0x9B10) = 0;
     if (!Universe_IsMenuMap(m_scr, ObjFromHandleP(m_obj))) {
         for (long i = 0; i < 10; i++) {
-            object r = Global_DuplicateInMostSwitableWorld(m_scr, ObjFromHandleP(m_obj), ObjFromHandleP((void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + (i * 4 + 0x9AE8)))));
-            OBJ* ro = (OBJ*)r.m_handle;
-            *(unsigned long*)((char*)m_initVars + (i * 4 + 0x9AE8)) = (unsigned long)OBJ_ObjRefGet_C(ro);
-            OBJ_ControlApplySet_C(ro, 0);
-            OBJ_ControlRenderSet_C(ro, 0);
-            *(unsigned long*)((char*)m_initVars + (i * 4 + 0x9B10)) = 0;
+            object r;
+            r = Global_DuplicateInMostSwitableWorld(m_scr, ObjFromHandleP(m_obj), ObjFromHandleP((void*)SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + 0x9AE8))));
+            ((unsigned long*)m_initVars)[i + 0x26BA] = (unsigned long)OBJ_ObjRefGet_C(SfxOP(r));
+            OBJ_ControlApplySet_C((OBJ*)r.m_handle, 0);
+            OBJ_ControlRenderSet_C((OBJ*)r.m_handle, 0);
+            ((unsigned long*)m_initVars)[i + 0x26C4] = 0;
         }
     }
     return 0;
@@ -594,7 +596,7 @@ void RS2_SfxManager_libs::SfxManager_Initialize_StaticInit() {
 
 long RS2_SfxManager_libs::SfxManager_Initialize_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 63.0% parameter register assignment differs (original keeps this in r24, b in r30)
+// NONMATCHING: 96.2% b/c/d/n/arr register numbering; pooled-string offset-0 `addi r5,r31,0` (ours `mr`) needs unit data pooling
 void RS2_SfxManager_libs::SfxManager_UpdateIdArea(object a, long b, object c, long d, long& n, long* arr) {
     char* base = (char*)sfxstr;
     SCR2CPP_Context ctx(m_scr);
@@ -605,10 +607,10 @@ void RS2_SfxManager_libs::SfxManager_UpdateIdArea(object a, long b, object c, lo
     if (b == 0) {
         if (c.m_handle != 0) {
             for (long i = 0; i < *(long*)((char*)m_initVars + 0x8); i++) {
-                if (*(unsigned long*)((char*)m_initVars + i * 0x38 + 0x22C0) == (unsigned long)c.m_handle) {
+                if (*(void**)((char*)m_initVars + i * 0x38 + 0x22C0) == c.m_handle) {
                     n = *(long*)((char*)m_initVars + i * 0x38 + 0x22CC);
                     for (long k = 0; k < n; k++) {
-                        arr[k] = *(long*)((char*)m_initVars + 0x22D0 + i * 0x38 + k * 4);
+                        arr[k] = *(long*)((char*)m_initVars + (k * 4 + i * 0x38) + 0x22D0);
                     }
                     goto DCHECK;
                 }
@@ -625,18 +627,18 @@ void RS2_SfxManager_libs::SfxManager_UpdateIdArea(object a, long b, object c, lo
         }
     } else {
         long idx = b >> 16;
-        unsigned long low = b & 0xFFFF;
+        b = b & 0xFFFF;
         char* p = (char*)m_initVars + idx * 0x68;
-        p = p + low * 4;
+        p = p + b * 4;
         if (*(long*)(p + 0x590) != -1) {
             long v = *(long*)(p + 0x590);
             n = *(long*)((char*)m_initVars + v * 0x38 + 0xCEC);
             for (long k = 0; k < n; k++) {
-                arr[k] = *(long*)((char*)m_initVars + v * 0x38 + 0xCF0 + k * 4);
+                arr[k] = *(long*)((char*)m_initVars + (k * 4 + v * 0x38) + 0xCF0);
             }
-            c.m_handle = *(void**)((char*)m_initVars + v * 0x38 + 0xCE0);
             p = (char*)m_initVars + idx * 0x68;
-            p = p + low * 4;
+            c.m_handle = *(void**)((char*)m_initVars + v * 0x38 + 0xCE0);
+            p = p + b * 4;
             if (*(long*)(p + 0x938) == 1) {
                 *(long*)(p + 0x938) = 2;
             }
@@ -644,7 +646,7 @@ void RS2_SfxManager_libs::SfxManager_UpdateIdArea(object a, long b, object c, lo
             DBG_TraceString_C(m_scr, 0, base + 0x58);
             DBG_TraceInt_C(m_scr, 0, idx);
             DBG_TraceString_C(m_scr, 0, base + 0x8C);
-            DBG_TraceInt_C(m_scr, 0, low);
+            DBG_TraceInt_C(m_scr, 0, b);
             DBG_TraceString_C(m_scr, 0, base + 0x90);
             DBG_TraceObj_C(m_scr, 0, (OBJ*)a.m_handle);
             DBG_TraceString_C(m_scr, 0, base + 0x40);
@@ -654,7 +656,10 @@ void RS2_SfxManager_libs::SfxManager_UpdateIdArea(object a, long b, object c, lo
     }
 DCHECK:
     if (d > -1) {
-        if (d > n) {
+        if (d <= n) {
+            n = 1;
+            arr[0] = arr[d];
+        } else {
             n = 1;
             arr[0] = -1;
             DBG_TraceString_C(m_scr, 0, base + 0x0);
@@ -663,12 +668,10 @@ DCHECK:
             DBG_TraceObj_C(m_scr, 0, (OBJ*)a.m_handle);
             DBG_TraceString_C(m_scr, 0, base + 0xA0);
             DBG_TraceEOL_C(m_scr, 0);
-        } else {
-            n = 1;
-            arr[0] = arr[d];
         }
     }
 }
+
 
 // NONMATCHING: 98.2% register numbering of this/found/best differs
 long RS2_SfxManager_libs::SfxManager_GetIdInArea(object a, long b, object c, long d, long* ids, long flag) {
@@ -826,11 +829,12 @@ void RS2_SfxManager_libs::SfxManager_IdFree(long id) {
     *(long*)((char*)m_initVars + id * 0x44 + 0x3E10) = 0;
 }
 
-// NONMATCHING: 95.9% second read of the object handle is scheduled differently
+// SfxManager_IdSetFather__19RS2_SfxManager_libsFl6object
+// NONMATCHING: 97.0% only the load order of m_initVars and the handle differs (scheduling)
 void RS2_SfxManager_libs::SfxManager_IdSetFather(long id, object o) {
     SCR2CPP_Context ctx(m_scr);
     void* h = o.m_handle;
-    *(void**)((char*)m_initVars + id * 0x44 + 0x3E10) = o.m_handle;
+    *(long*)((char*)m_initVars + id * 0x44 + 0x3E10) = *(volatile long*)&o.m_handle;
     if (h == 0) {
         if (*(long*)((char*)m_initVars + id * 0x44 + 0x3E10) != 0) {
             if (*(long*)((char*)m_initVars + id * 0x44 + 0x3E04) == 0) {
@@ -839,7 +843,7 @@ void RS2_SfxManager_libs::SfxManager_IdSetFather(long id, object o) {
         }
     } else {
         vector pos;
-        OBJ_PosGet_C((OBJ*)o.m_handle, &pos);
+        OBJ_PosGet_C((OBJ*)h, &pos);
         OBJ_PosSet_C((OBJ*)*(void**)((char*)m_initVars + id * 0x44 + 0x3DF0), &pos);
         if (*(long*)((char*)m_initVars + id * 0x44 + 0x3E04) == 0) {
             MTH_tt_Matrix44 m;
@@ -854,35 +858,39 @@ void RS2_SfxManager_libs::SfxManager_IdSetFather(long id, object o) {
     }
 }
 
-// NONMATCHING: 94.9% temporary vector slots differ (engine out-pointers via inline wrappers)
 inline vector HorizonOfObj(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector BankingOfObj(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
-// NONMATCHING: 94.9%
+// SfxManager_IdUpdateOffset__19RS2_SfxManager_libsFl
 void RS2_SfxManager_libs::SfxManager_IdUpdateOffset(long id) {
     SCR2CPP_Context ctx(m_scr);
-    vector off = *(vector*)((char*)m_initVars + id * 0x44 + 0x3E18);
-    OBJ* p = (OBJ*)*(void**)((char*)m_initVars + id * 0x44 + 0x3E10);
+    OBJ* p;
+    id *= 0x44;
+    vector off = *(vector*)((char*)m_initVars + id + 0x3E18);
+    p = (OBJ*)*(void**)((char*)m_initVars + id + 0x3E10);
     if (p == 0) {
-        p = (OBJ*)*(void**)((char*)m_initVars + id * 0x44 + 0x3DF0);
+        p = (OBJ*)*(void**)((char*)m_initVars + id + 0x3DF0);
     }
     vector pos;
+    vector t;
     OBJ_PosGet_C(p, &pos);
     if (MTH_VecNullEpsilon_C(&off) == 0) {
-        long mode = *(long*)((char*)m_initVars + id * 0x44 + 0x3E24);
-        if (mode == 0) {
+        switch (*(long*)((char*)m_initVars + id + 0x3E24)) {
+        case 0:
             pos = pos + off;
-        } else if (mode == 1) {
-            vector t;
+            break;
+        case 1: {
             t = HorizonOfObj(p) * off.x;
             pos = pos + t;
             t = SightOfObj(p) * off.y;
             pos = pos + t;
             t = BankingOfObj(p) * off.z;
             pos = pos + t;
+            break;
+        }
         }
     }
-    OBJ_PosSet_C((OBJ*)*(void**)((char*)m_initVars + id * 0x44 + 0x3DF0), &pos);
+    OBJ_PosSet_C((OBJ*)*(void**)((char*)m_initVars + id + 0x3DF0), &pos);
 }
 
 void RS2_SfxManager_libs::SfxManager_IdSetOffset(long id, vector v, long mode) {

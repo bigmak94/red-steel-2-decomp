@@ -29,6 +29,16 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 #define BGF(p, off) (*(float*)((char*)(p) + (off)))
 #define BGP(p, off) (*(void**)((char*)(p) + (off)))
 
+// struct views of m_initVars / m_vars (record strides 0x120 / 0x44)
+struct BG_Spawn { void* o; float t1; float t2; };
+struct BG_Pat { BG_Spawn sp[20]; long count; float next; float range; long nb; long nbActive; long cur; long poolTimer; long pool[5]; };
+struct BG_IV { char pad[0x2ac]; float life; BG_Pat pat[10]; long nbPat; };
+struct BG_VRec { void* objs[5]; long active[5]; long random; void* posObj; float range; float r0; float r1; float n0; float n1; };
+struct BG_V { long pad; BG_VRec rec[10]; };
+#define BIV ((BG_IV*)m_initVars)
+#define BVV ((BG_V*)m_vars)
+#define BG_SP(id) ((BG_Spawn*)((char*)m_initVars + (id) * 0x120 + 0x2b0))
+
 class RS2_BackgroundGenerator_libs : public SCR2CPP_BaseModel {
 public:
     void* m_vars;   // 0x8
@@ -93,18 +103,18 @@ void RS2_BackgroundGenerator_libs::Init(SCR* scr) {
     m_RS2_BackgroundGenerator_Commands_Init_18 = (void*)RS2_BackgroundGenerator_Commands_Init(scr);
 }
 
-// NONMATCHING: 99.6% add operand order (offset, base) of the two in-loop address computations
+// BackGen_ActiveIdGet__28RS2_BackgroundGenerator_libsFl
 long RS2_BackgroundGenerator_libs::BackGen_ActiveIdGet(long id) {
     SCR2CPP_Context ctx(m_scr);
-    if (BGL((char*)m_initVars + id * 0x120, 0x3b0) == 0) return -1;
+    if (BIV->pat[id].nbActive == 0) return -1;
     long idx = 0;
-    long remaining = BGL((char*)m_initVars + id * 0x120, 0x3b4) + 1;
+    long remaining = BIV->pat[id].cur + 1;
     while (remaining != 0) {
-        if (BGL((char*)m_vars + id * 0x44 + idx * 4, 0x18) != 0) {
+        if (BVV->rec[id].active[idx] != 0) {
             remaining--;
             if (remaining == 0) return idx;
         }
-        idx = MTH_IntModulo_C(idx + 1, BGL((char*)m_initVars + id * 0x120, 0x3ac));
+        idx = MTH_IntModulo_C(idx + 1, BIV->pat[id].nb);
     }
     return -1;
 }
@@ -134,129 +144,123 @@ vector RS2_BackgroundGenerator_libs::BackGen_NewSpawnPosGet(long id) {
     return r;
 }
 
-// NONMATCHING: 92.5% loop offset/register allocation
+// BackGen_SpawnListInit__28RS2_BackgroundGenerator_libsFl
 void RS2_BackgroundGenerator_libs::BackGen_SpawnListInit(long id) {
     SCR2CPP_Context ctx(m_scr);
-    BGF((char*)m_initVars + id * 0x120, 0x3a8) = 0.5f * BGF((char*)m_vars + id * 0x44, 0x34);
-    BGL((char*)m_initVars + id * 0x120, 0x3ac) = 0;
-    BGL((char*)m_initVars + id * 0x120, 0x3b0) = 0;
-    BGL((char*)m_initVars + id * 0x120, 0x3b8) = -1;
+    BIV->pat[id].range = 0.5f * BVV->rec[id].range;
+    BIV->pat[id].nb = 0;
+    BIV->pat[id].nbActive = 0;
+    BIV->pat[id].poolTimer = -1;
     for (long i = 0; i < 5; i++) {
-        long e = id * 0x44 + 4 * i;
-        if (BGL((char*)m_vars, e + 4) == 0) break;
-        OBJ_ControlRenderSet_C((OBJ*)BGL((char*)m_vars, e + 4), 0);
-        BGL((char*)m_initVars + id * 0x120, 0x3ac) = BGL((char*)m_initVars + id * 0x120, 0x3ac) + 1;
-        if (BGL((char*)m_vars, e + 0x18) != 0) {
-            BGL((char*)m_initVars + id * 0x120, 0x3b0) = BGL((char*)m_initVars + id * 0x120, 0x3b0) + 1;
+        if (BVV->rec[id].objs[i] == 0) break;
+        OBJ_ControlRenderSet_C((OBJ*)BVV->rec[id].objs[i], 0);
+        BIV->pat[id].nb++;
+        if (BVV->rec[id].active[i] != 0) {
+            BIV->pat[id].nbActive++;
         }
     }
-    if (BGL((char*)m_initVars + id * 0x120, 0x3b0) > 1 && BGL((char*)m_vars + id * 0x44, 0x2c) == 0) {
-        BGL((char*)m_initVars + id * 0x120, 0x3b4) = MTH_IntRand_C(0, BGL((char*)m_initVars + id * 0x120, 0x3b0));
+    if (BIV->pat[id].nbActive > 1 && BVV->rec[id].random == 0) {
+        BIV->pat[id].cur = MTH_IntRand_C(0, BIV->pat[id].nbActive);
     } else {
-        BGL((char*)m_initVars + id * 0x120, 0x3b4) = 0;
+        *(long*)((char*)m_initVars + id * 0x120 + 0x3b4) = 0;
     }
-    BGL((char*)m_initVars + id * 0x120, 0x3a0) = 0;
-    BGF((char*)m_initVars + id * 0x120, 0x3a4) = MTH_FloatRand_C(BGF((char*)m_vars + id * 0x44, 0x38), BGF((char*)m_vars + id * 0x44, 0x3c));
+    BIV->pat[id].count = 0;
+    BIV->pat[id].next = MTH_FloatRand_C(BVV->rec[id].r0, BVV->rec[id].r1);
     for (long k = 0; k < 20; k++) {
-        long o = id * 0x120 + k * 0xc;
-        BGP(m_initVars, o + 0x2b0) = 0;
-        BGF(m_initVars, o + 0x2b4) = 0.0f;
-        BGF(m_initVars, o + 0x2b8) = 0.0f;
+        BG_SP(id)[k].o = 0;
+        BIV->pat[id].sp[k].t1 = 0.0f;
+        BIV->pat[id].sp[k].t2 = 0.0f;
     }
 }
 
 static char lbl_1_rodata_9BF0[] = "[BackgroundGenerator] Too many objects spawned for this pattern.";
 inline vector BG_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 inline vector BG_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
-// NONMATCHING: 98.9% gao/assert-arg stack slots swapped, register choice in the 0x2b4..0x3a0 stores
+// BackGen_SpawnCreate__28RS2_BackgroundGenerator_libsFlf
+inline const object& BG_RefO(const object& o) { return o; }
 void RS2_BackgroundGenerator_libs::BackGen_SpawnCreate(long id, float dt) {
     SCR2CPP_Context ctx(m_scr);
-    Debug_Assert(m_scr, ObjFromHandle((long)m_obj), BGL((char*)m_initVars + id * 0x120, 0x3a0) < 20, lbl_1_rodata_9BF0);
-    const object& gao = BackGen_NewSpawnGaoGet(id);
+    Debug_Assert(m_scr, ObjFromHandle((long)m_obj), BIV->pat[id].count < 20, lbl_1_rodata_9BF0);
+    const object& gao = BG_RefO(BackGen_NewSpawnGaoGet(id));
     void* h = gao.m_handle;
     if (*(volatile long*)&gao.m_handle != 0) {
         OBJ_SectoSetMask_C((OBJ*)h, 0);
-        BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0) = h;
+        BIV->pat[id].sp[BIV->pat[id].count].o = h;
         vector pos = BackGen_NewSpawnPosGet(id);
-        OBJ_PosSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), &pos);
-        OBJ_SightSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), &BG_SightOf((OBJ*)m_obj), &BG_BankOf((OBJ*)m_obj));
-        OBJ_ControlRenderSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), 1);
-        BGF((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b4) = 0.0f;
-        BGF((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b8) = 0.0f;
-        BGL((char*)m_initVars + id * 0x120, 0x3a0) = BGL((char*)m_initVars + id * 0x120, 0x3a0) + 1;
-        BGF((char*)m_initVars + id * 0x120, 0x3a4) = MTH_FloatRand_C(BGF((char*)m_vars + id * 0x44, 0x40), BGF((char*)m_vars + id * 0x44, 0x44));
-        BackGen_SpawnUpdate(id, BGL((char*)m_initVars + id * 0x120, 0x3a0) - 1, dt);
+        OBJ_PosSet_C((OBJ*)BIV->pat[id].sp[BIV->pat[id].count].o, &pos);
+        OBJ_SightSet_C((OBJ*)BIV->pat[id].sp[BIV->pat[id].count].o, &BG_SightOf((OBJ*)m_obj), &BG_BankOf((OBJ*)m_obj));
+        OBJ_ControlRenderSet_C((OBJ*)BIV->pat[id].sp[BIV->pat[id].count].o, 1);
+        BIV->pat[id].sp[BIV->pat[id].count].t1 = 0.0f;
+        BIV->pat[id].sp[BIV->pat[id].count].t2 = 0.0f;
+        BIV->pat[id].count++;
+        BIV->pat[id].next = MTH_FloatRand_C(*(float*)((char*)m_vars + 0x40 + id * 0x44), *(float*)((char*)m_vars + 0x44 + id * 0x44));
+        BackGen_SpawnUpdate(id, BIV->pat[id].count - 1, dt);
     }
 }
 
-// NONMATCHING: 94.4% loop register allocation
+// BackGen_NewSpawnCheck__28RS2_BackgroundGenerator_libsFll
 void RS2_BackgroundGenerator_libs::BackGen_NewSpawnCheck(long id, long idx) {
     SCR2CPP_Context ctx(m_scr);
-    float diff = BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b4) - BGF((char*)m_initVars + id * 0x120, 0x3a4);
+    float diff = BIV->pat[id].sp[idx].t1 - BIV->pat[id].next;
     if (diff > 0.0f) {
-        if (BGL((char*)m_initVars + id * 0x120, 0x3b8) != -1) {
-            if (BGL((char*)m_initVars + id * 0x120, 0x3b8) == 0) {
-                for (long k = 0; k < BGL((char*)m_initVars + id * 0x120, 0x3ac); k++) {
-                    BGL((char*)m_vars + id * 0x44, 0x18 + 4 * k) = BGL((char*)m_initVars + id * 0x120, 0x3bc + 4 * k);
+        if (BIV->pat[id].poolTimer != -1) {
+            if (BIV->pat[id].poolTimer == 0) {
+                for (long k = 0; k < BIV->pat[id].nb; k++) {
+                    BVV->rec[id].active[k] = BIV->pat[id].pool[k];
                 }
-                BGL((char*)m_initVars + id * 0x120, 0x3b0) = 0;
-                for (long k = 0; k < BGL((char*)m_initVars + id * 0x120, 0x3ac); k++) {
-                    if (BGL((char*)m_vars + id * 0x44, 0x18 + 4 * k) != 0) {
-                        BGL((char*)m_initVars + id * 0x120, 0x3b0) = BGL((char*)m_initVars + id * 0x120, 0x3b0) + 1;
+                BIV->pat[id].nbActive = 0;
+                for (long k = 0; k < BIV->pat[id].nb; k++) {
+                    if (BVV->rec[id].active[k] != 0) {
+                        BIV->pat[id].nbActive++;
                     }
                 }
             }
-            BGL((char*)m_initVars + id * 0x120, 0x3b8) = BGL((char*)m_initVars + id * 0x120, 0x3b8) - 1;
+            BIV->pat[id].poolTimer--;
         }
-        if (BGL((char*)m_initVars + id * 0x120, 0x3b0) != 0) {
+        if (BIV->pat[id].nbActive != 0) {
             BackGen_SpawnCreate(id, diff);
         } else {
-            BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b4) = diff;
-            BGF((char*)m_initVars + id * 0x120, 0x3a4) = MTH_FloatRand_C(BGF((char*)m_vars + id * 0x44, 0x40), BGF((char*)m_vars + id * 0x44, 0x44));
+            BIV->pat[id].sp[idx].t1 = diff;
+            BIV->pat[id].next = MTH_FloatRand_C(BVV->rec[id].n0, BVV->rec[id].n1);
         }
     }
 }
 
-// NONMATCHING: 84.8% register allocation and compaction-loop scheduling
+// BackGen_SpawnUpdate__28RS2_BackgroundGenerator_libsFllf
+inline vector BG_PosOf(void* o) { vector r; OBJ_PosGet_C((OBJ*)o, &r); return r; }
+inline vector BG_SightOf2(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_BackgroundGenerator_libs::BackGen_SpawnUpdate(long id, long idx, float dt) {
     SCR2CPP_Context ctx(m_scr);
-    BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b4) = BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b4) + dt;
-    BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b8) = BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b8) + dt;
-    if (BGP((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b0) != 0) {
+    BG_SP(id)[idx].t1 += dt;
+    BG_SP(id)[idx].t2 += dt;
+    if (BG_SP(id)[idx].o != 0) {
         if (dt > 0.0f) {
             vector a;
-            vector p;
-            OBJ_PosGet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b0), &p);
-            a = p;
-            vector s;
-            OBJ_SightGet_C((OBJ*)m_obj, &s);
-            a += dt * s;
-            OBJ_PosSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b0), &a);
+            a = BG_PosOf(BG_SP(id)[idx].o);
+            a += dt * BG_SightOf2((OBJ*)m_obj);
+            OBJ_PosSet_C((OBJ*)BG_SP(id)[idx].o, &a);
         }
-        float g = BGF(m_initVars, 0x2ac);
-        if (g < BGF((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b8)) {
-            OBJ_Destroy_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + idx * 0xc, 0x2b0));
-            BGL((char*)m_initVars + id * 0x120, 0x3a0) = BGL((char*)m_initVars + id * 0x120, 0x3a0) - 1;
-            if (BGL((char*)m_initVars + id * 0x120, 0x3a0) != 0) {
-                for (long j = 0; j < BGL((char*)m_initVars + id * 0x120, 0x3a0); j++) {
-                    long o = id * 0x120 + j * 0xc;
-                    BGP(m_initVars, o + 0x2b0) = BGP(m_initVars, o + 0x2bc);
-                    BGF(m_initVars, o + 0x2b4) = BGF(m_initVars, o + 0x2c0);
-                    BGF(m_initVars, o + 0x2b8) = BGF(m_initVars, o + 0x2c4);
+        if (BG_SP(id)[idx].t2 > *(float*)((char*)m_initVars + 0x2ac)) {
+            OBJ_Destroy_C((OBJ*)BG_SP(id)[idx].o);
+            BIV->pat[id].count--;
+            if (BIV->pat[id].count != 0) {
+                for (long j = 0; j < BIV->pat[id].count; j++) {
+                    BG_SP(id)[j].o = BG_SP(id)[j + 1].o;
+                    BIV->pat[id].sp[j].t1 = BIV->pat[id].sp[j + 1].t1;
+                    BIV->pat[id].sp[j].t2 = BIV->pat[id].sp[j + 1].t2;
                 }
-                long o2 = id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc;
-                BGP(m_initVars, o2 + 0x2b0) = 0;
-                BGF(m_initVars, o2 + 0x2b4) = 0.0f;
-                BGF(m_initVars, o2 + 0x2b8) = 0.0f;
+                BG_SP(id)[BIV->pat[id].count].o = 0;
+                BG_SP(id)[BIV->pat[id].count].t1 = 0.0f;
+                BG_SP(id)[BIV->pat[id].count].t2 = 0.0f;
                 BackGen_SpawnUpdate(id, 0, dt);
             } else {
-                BGP((char*)m_initVars + id * 0x120, 0x2b0) = 0;
+                BG_SP(id)[BIV->pat[id].count].o = 0;
             }
         } else {
-            if (idx != 19 && BGP((char*)m_initVars + id * 0x120 + (idx + 1) * 0xc, 0x2b0) != 0) {
-                BackGen_SpawnUpdate(id, idx + 1, dt);
-            } else {
+            if (idx == 19 || *(void**)((char*)m_initVars + id * 0x120 + (idx + 1) * 0xc + 0x2b0) == 0) {
                 BackGen_NewSpawnCheck(id, idx);
+            } else {
+                BackGen_SpawnUpdate(id, idx + 1, dt);
             }
         }
     } else {
@@ -276,28 +280,28 @@ void RS2_BackgroundGenerator_libs::BackGen_Update(float dt) {
     }
 }
 
-// NONMATCHING: 96.8% register allocation in copy loops
+// TExec_BackGen_PoolActiveSet__28RS2_BackgroundGenerator_libsFR13ViD_tt_Stock_
 long RS2_BackgroundGenerator_libs::TExec_BackGen_PoolActiveSet(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     char* sp = (char*)&stk;
-    long k = 0;
+    long k;
     long a = (long)BGF(sp, 0x14);
     long b = (long)BGF(sp, 0x18);
-    BGL((char*)m_initVars + a * 0x120, 0x3b8) = b;
-    if (BGL((char*)m_initVars + a * 0x120, 0x3b8) > 0) {
-        for (k = 0; k < BGL((char*)m_initVars + a * 0x120, 0x3ac); k++) {
-            BGL((char*)m_initVars + a * 0x120, 0x3bc + 4 * k) = BGL((char*)m_vars + a * 0x44, 0x18 + 4 * k);
+    BIV->pat[a].poolTimer = b;
+    if (BIV->pat[a].poolTimer > 0) {
+        for (k = 0; k < BIV->pat[a].nb; k++) {
+            BIV->pat[a].pool[k] = BVV->rec[a].active[k];
         }
     }
-    BGL((char*)m_vars + a * 0x44, 0x18) = BGL(sp, 0x0);
-    BGL((char*)m_vars + a * 0x44, 0x1c) = BGL(sp, 0x4);
-    BGL((char*)m_vars + a * 0x44, 0x20) = BGL(sp, 0x8);
-    BGL((char*)m_vars + a * 0x44, 0x24) = BGL(sp, 0xc);
-    BGL((char*)m_vars + a * 0x44, 0x28) = BGL(sp, 0x10);
-    BGL((char*)m_initVars + a * 0x120, 0x3b0) = 0;
-    for (long i = 0; i < BGL((char*)m_initVars + a * 0x120, 0x3ac); i++) {
-        if (BGL((char*)m_vars + a * 0x44, 0x18 + 4 * i) != 0) {
-            BGL((char*)m_initVars + a * 0x120, 0x3b0) = BGL((char*)m_initVars + a * 0x120, 0x3b0) + 1;
+    BVV->rec[a].active[0] = BGL(sp, 0x0);
+    BVV->rec[a].active[1] = BGL(sp, 0x4);
+    BVV->rec[a].active[2] = BGL(sp, 0x8);
+    BVV->rec[a].active[3] = BGL(sp, 0xc);
+    BVV->rec[a].active[4] = BGL(sp, 0x10);
+    BIV->pat[a].nbActive = 0;
+    for (long i = 0; i < BIV->pat[a].nb; i++) {
+        if (BVV->rec[a].active[i] != 0) {
+            BIV->pat[a].nbActive++;
         }
     }
     return 0;

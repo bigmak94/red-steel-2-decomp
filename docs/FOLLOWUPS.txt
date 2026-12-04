@@ -244,3 +244,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 6 batch 22, review): P0346 Actor_TakeDamage else branch passes ctx.v40 and
   d = Pos(lbl_1_bss_CAC) - own pos, then -vector(0,0,0), vector(0,0,0); missing `else return;` restored. Workaround (not
   original form): P0346 inline S_DamageContext copy via POD + extern "C" mangled call (same as P0040, P0344).
+- Logic changes following the binary (round 6 batch 19, review): P0042 Enemy_Sfx_ComponentTypeHit launch only inside
+  if (h != 0), Enemy_CB_Sfx channel id (chan << 16) | sub (was +), G2L/L2G declarations take OBJ*; P0336
+  SfxManager_LastInit duplicates slot 0 (m_initVars+0x9AE8) every pass (was slot i).
