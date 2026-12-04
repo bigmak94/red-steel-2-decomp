@@ -908,3 +908,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Frame much larger than the named locals (0xcd0): a big out-buffer array the first pass wrote as a single local.
 - A `cmpwi param, K` guarding a block the first pass never wrote is a missing condition: compare guards first.
 - Local arrays at descending addresses: declare them in reverse order; zero-fill statements first, loop inits last.
+
+## Round 6 batch 5 (P0040 Enemy 24 -> 25, P0189 Ninja Support 48 -> 51)
+- By-value struct copied inline (S_DamageContext, S_PawnComponent): declare the callee as `extern "C" void
+  <mangled name>(void*, POD*)` and pass a hand-filled POD temp; "load all, then store all" needs an
+  `__attribute__((always_inline))` helper (the #pragma always_inline region does not give that order). Keep the
+  out-of-line copy ctor emitted with a small static helper passing the struct by value. (Workaround, not the original
+  source form: P0040 Actor_TakeDamage 95.7, Enemy_Sfx_Initialize 98.5.)
+- `*(OBJ* volatile*)&o.m_handle` can be ignored (loads merged); `*(volatile long*)&o.m_handle` forces the reload.
