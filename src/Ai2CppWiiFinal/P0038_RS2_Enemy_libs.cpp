@@ -1069,7 +1069,11 @@ long RS2_Enemy_libs::Enemy_ShouldLaunchGrenade() {
     return 1;
 }
 
-// NONMATCHING: 88.0% vector ctor/operator calls are out-of-line in the original (inlined here), extra stack temps
+inline vector GS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GS_OldPosOf(OBJ* o) { vector r; OBJ_OldPosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GS_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector GS_Neg(const vector& v) { return vector(-v.x, -v.y, -v.z); }
+inline __attribute__((always_inline)) vector GS_Scale(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 // Enemy_WeaponGrenadeShoot__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_WeaponGrenadeShoot() {
     SCR2CPP_Context ctx(m_scr);
@@ -1079,6 +1083,7 @@ void RS2_Enemy_libs::Enemy_WeaponGrenadeShoot() {
             vector dir(0.0f, 0.0f, 0.0f);
             float f30;
             if (FLD(float, FLD(void*, this, 0x78), 0x5c0) > FLD(float, FLD(void*, this, 0x78), 0x8ec)) {
+                // aim where the target is going: -(old pos - pos) / dt, scaled down while it rolls
                 if (Enemy_ComputePlayerSpeedTowardMe() > -5.0f) {
                     f30 = 1.0f;
                     OBJ* actor = SCR_MainActorGet_C(0);
@@ -1093,60 +1098,28 @@ void RS2_Enemy_libs::Enemy_WeaponGrenadeShoot() {
                             }
                         }
                     }
-                    vector p1;
-                    vector p2;
-                    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), &p1);
-                    OBJ_OldPosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), &p2);
-                    float dt = TIME_GetDT_C();
-                    vector d1 = p2 - p1;
-                    vector d2 = d1 / dt;
-                    vector d3(-d2.x, -d2.y, -d2.z);
-                    dir = d3 * f30;
-                } else {
-                    vector p3;
-                    vector p4;
-                    OBJ_PosGet_C(m_obj, &p3);
-                    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), &p4);
-                    vector d = p4 - p3;
-                    dir = d;
-                    MTH_tt_Vector3 n;
-                    MTH_VecNormalize_C((MTH_tt_Vector3*)&dir, &n);
-                    vector s(n.x * 9.0f, n.y * 9.0f, n.z * 9.0f);
-                    dir = s;
+                    dir = GS_Neg((GS_OldPosOf((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598)) - GS_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598))) / TIME_GetDT_C()) * f30;
                 }
-                vector q;
-                OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598), &q);
-                vector r = q + dir;
-                *(vector*)((char*)FLD(void*, this, 0x78) + 0x948) = r;
+            } else {
+                // otherwise throw 9 units from me toward the target
+                dir = GS_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598)) - GS_PosOf(m_obj);
+                dir = GS_Scale(GS_Normed(dir), 9.0f);
             }
+            *(vector*)((char*)FLD(void*, this, 0x78) + 0x948) = GS_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x598)) + dir;
+            ((RS2_Weapon_libs_VT_P0038*)SCR_go_GetNativeObject((SCR*)mdf))
+                ->WeaponShoot(ObjMe(), FLD(vector, FLD(void*, this, 0x78), 0x948), vector(0.0f, 0.0f, 0.0f), 0);
+            FLD(long, FLD(void*, this, 0x78), 0x9c0) = FLD(long, FLD(void*, this, 0x78), 0x9c0) - 1;
+            FLD(float, FLD(void*, this, 0x78), 0x9c8) = TIME_Get_C();
         }
-        vector zero(0.0f, 0.0f, 0.0f);
-        vector b = zero;
-        vector c;
-        c.x = FLD(float, FLD(void*, this, 0x78), 0x948);
-        c.y = FLD(float, FLD(void*, this, 0x78), 0x94c);
-        c.z = FLD(float, FLD(void*, this, 0x78), 0x950);
-        long me = SCR_ObjMe_C();
-        ((RS2_Weapon_libs_VT_P0038*)SCR_go_GetNativeObject((SCR*)mdf))->WeaponShoot(*(object*)&me, c, b, 0);
-        FLD(long, FLD(void*, this, 0x78), 0x9c0) = FLD(long, FLD(void*, this, 0x78), 0x9c0) - 1;
-        FLD(float, FLD(void*, this, 0x78), 0x9c8) = TIME_Get_C();
     }
 }
 
-// NONMATCHING: 75.5% original calls out-of-line vector ctor __ct__6vectorFfff, inlined here
 // Enemy_WeaponGunShoot__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_WeaponGunShoot() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x78), 0x8a8) != 0) {
-        vector a(0.0f, 0.0f, 0.0f);
-        vector b;
-        b = a;
-        vector c;
-        c.x = FLD(float, FLD(void*, this, 0x78), 0x948);
-        c.y = FLD(float, FLD(void*, this, 0x78), 0x94c);
-        c.z = FLD(float, FLD(void*, this, 0x78), 0x950);
         ((RS2_Weapon_libs_VT_P0038*)SCR_go_GetNativeObject((SCR*)FLD(long, FLD(void*, this, 0x78), 0x8a8)))
-            ->WeaponShoot(ObjMe(), c, b, 0);
+            ->WeaponShoot(ObjMe(), FLD(vector, FLD(void*, this, 0x78), 0x948), vector(0.0f, 0.0f, 0.0f), 0);
         FLD(long, FLD(void*, this, 0x78), 0x990) = FLD(long, FLD(void*, this, 0x78), 0x990) - 1;
     }
 }

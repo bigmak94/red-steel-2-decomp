@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 // ---- engine / other-class declarations (declared only) ----
@@ -21,8 +24,6 @@ void SCR_TrackChange_C(long, SCR_tt_Function_*);
 void Global_Pause(SCR*, object, long, long);
 void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR*);
-static SCR_tt_Function_* lbl_1_bss_B08;
-static SCR_tt_Function_* lbl_1_bss_B04;
 void Global_UnPause(SCR*, object, long, long);
 class RS2_InputManager_libs { public: void InputManager_PushContext(long); void InputManager_PopContext(long); void InputManager_UseMenuSettings(long); long InputManager_CustomSettings_GetSensibilityFactor(); long InputManager_GetContext(); long InputManager_CustomSettings_GetSmoothingFactor(); long InputManager_CustomSettings_GetWMPMove(); long InputManager_CustomSettings_GetDefaultSensibilityFactor(); long InputManager_CustomSettings_GetDefaultSmoothingFactor(); long InputManager_CustomSettings_GetDefaultWMPMove(); };
 class RS2_Hud_libs { public: void Hud_Pause(long); };
@@ -135,8 +136,17 @@ public:
 };
 class RS2_SaveManager_libs { public: void SaveManager_Save(long); };
 SCR* OBJ_MDFGet_C(OBJ*, long, long);
-static OBJ* lbl_1_bss_B10;
-static void* lbl_1_bss_AF8[8];
+static object lbl_1_bss_AF8;  // constructed by this unit's static initializer (fn_1_1D75B0)
+static object lbl_1_bss_AFC;  // constructed by this unit's static initializer (fn_1_1D75B0)
+static object lbl_1_bss_B00;  // constructed by this unit's static initializer (fn_1_1D75B0)
+static SCR_tt_Function_* lbl_1_bss_B04;
+static SCR_tt_Function_* lbl_1_bss_B08;
+static SCR_tt_Function_* lbl_1_bss_B0C;
+static object lbl_1_bss_B10;  // constructed by this unit's static initializer (fn_1_1D75B0)
+#define lbl_1_bss_AF8 (*(OBJ**)&lbl_1_bss_AF8)
+#define lbl_1_bss_AFC (*(OBJ**)&lbl_1_bss_AFC)
+#define lbl_1_bss_B00 (*(OBJ**)&lbl_1_bss_B00)
+#define lbl_1_bss_B10 (*(OBJ**)&lbl_1_bss_B10)
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 long MGM_GetViewportWidth_C();
 long MGM_GetViewportHeight_C();
@@ -677,7 +687,6 @@ long RS2_Menu_libs::Menu_IsInCustomSensibilities() {
 
 // Menu_ForceCustomSensibilitiesQuit__13RS2_Menu_libsFv
 void RS2_Menu_libs::Menu_ForceCustomSensibilitiesQuit() {
-    void** L = lbl_1_bss_AF8;
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_GetContext() == 7) {
         long zero = 0;
@@ -697,14 +706,14 @@ void RS2_Menu_libs::Menu_ForceCustomSensibilitiesQuit() {
         ((RS2_PlayerController_libs*)NOBJ(0x13e70))->PC_SetMenuCursor(1);
         ((RS2_InputManager_libs*)NOBJ(0x13e78))->InputManager_UseMenuSettings(1);
         IVL(0x3c) = 4;
-        SCR_TrackChange_C(1, (SCR_tt_Function_*)L[4]);
+        SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_B08);
         Menu_PushMagmaContext(2);
         IVL(0x3c) = 4;
         ((RS2_QuestManager_libs*)NOBJ(0x13e94))->QuestManager_UseMissionBoard(0);
         K3D_BinkPauseCurrentVideo_C();
-        MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)L[2], 0, 0), 0);
-        if (OBJ_IsApply_C((OBJ*)L[0]) == 0) {
-            OBJ_ControlApplySet_C((OBJ*)L[0], 1);
+        MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B00, 0, 0), 0);
+        if (OBJ_IsApply_C((OBJ*)lbl_1_bss_AF8) == 0) {
+            OBJ_ControlApplySet_C((OBJ*)lbl_1_bss_AF8, 1);
             IVL(0xc) = 1;
         }
         ((RS2_Hud_libs*)NOBJ(0x13e84))->Hud_Pause(1);
@@ -729,15 +738,15 @@ void RS2_Menu_libs::Menu_ForceCustomSensibilitiesQuit() {
             IVL(0x0) = 1;
         }
         IVL(0x40) = 0;
-        SCR_TrackChange_C(1, (SCR_tt_Function_*)L[5]);
+        SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_B0C);
         MGM_PopAll_C(1);
         Menu_SetMagmaDisplayState(1);
         Menu_PushMagmaContext(0);
         MGM_PushPageFromName_C("P_HUD_0", 0, 0);
-        SCR_TrackChange_C(1, (SCR_tt_Function_*)L[5]);
+        SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_B0C);
         if (IVL(0x3c) == 4) {
             K3D_BinkResumeCurrentVideo_C();
-            MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)L[2], 0, 0), 1);
+            MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B00, 0, 0), 1);
         }
         if (IVL(0x4) != 0) {
             IVL(0x3c) = 2;
@@ -745,7 +754,7 @@ void RS2_Menu_libs::Menu_ForceCustomSensibilitiesQuit() {
                 ((RS2_MinimapManager_libs*)NOBJ(0x13ea8))->MinimapManager_Show();
                 IVL(0x15c) = 0;
             }
-            ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)L[1], 0, 0)))->RS2_AutoTracking_MenuPause(0);
+            ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_AFC, 0, 0)))->RS2_AutoTracking_MenuPause(0);
             Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
             ((RS2_Hud_libs*)NOBJ(0x13e84))->Hud_Pause(0);
             if (IVL(0x10) != 0) {
@@ -757,19 +766,15 @@ void RS2_Menu_libs::Menu_ForceCustomSensibilitiesQuit() {
 }
 
 // Menu_Functions_StaticInit__13RS2_Menu_libsFv
-#pragma push
-#pragma opt_propagation off
 void RS2_Menu_libs::Menu_Functions_StaticInit() {
-    unsigned long* p = (unsigned long*)lbl_1_bss_AF8;
-    p[6] = (unsigned long)LOA_pt_KeySearchRealAddress(0x4D317880, 0);
-    p[5] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0F3035FF, 0);
-    p[4] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0F30360C, 0);
-    p[3] = (unsigned long)LOA_pt_KeySearchRealAddress(0x6B300D3A, 0);
-    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x4D315097, 0);
-    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B301EF0, 0);
+    lbl_1_bss_B10 = (OBJ*)LOA_pt_KeySearchRealAddress(0x4D317880, 0);
+    lbl_1_bss_B0C = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x0F3035FF, 0);
+    lbl_1_bss_B08 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x0F30360C, 0);
+    lbl_1_bss_B04 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x6B300D3A, 0);
+    lbl_1_bss_B00 = (OBJ*)LOA_pt_KeySearchRealAddress(0x4D315097, 0);
+    lbl_1_bss_AFC = (OBJ*)LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_AF8 = (OBJ*)LOA_pt_KeySearchRealAddress(0x0B301EF0, 0);
 }
-#pragma pop
 
 // Menu_Functions_Init__13RS2_Menu_libsFP3SCR
 long RS2_Menu_libs::Menu_Functions_Init(SCR* scr) {

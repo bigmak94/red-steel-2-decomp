@@ -1204,14 +1204,14 @@ long RS2_Pawn_Player_libs::Texec_PlayerChapterAchieve(ViD_tt_Stock_& stk) {
         k = *(long*)&stk;
         if (k > *(long*)UNIVA(0x10)) {
             *(long*)UNIVA(0x10) = k;
-        }
-        *(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNIVA(0x138fc)) * 0x2c + 0x13884) = (*(long*)&stk + 1);
-        if (*(long*)&stk != 7) {
-            ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)UNIVA(0x13e88)))->RS2_LoadingManager_AnticipateLastLoaded(*(unsigned long*)UNIVA(0x13c58), 1);
-            Global_SetIsTransitingChapters(m_scr, ObjFromPtr(m_obj), 1);
-            Universe_AskForSave(m_scr, ObjFromPtr(m_obj), 1);
-        } else {
-            Universe_AskForSave(m_scr, ObjFromPtr(m_obj), 0);
+            *(long*)((char*)SCR_go_GetUniverseInit() + (*(long*)UNIVA(0x138fc)) * 0x2c + 0x13884) = (*(long*)&stk + 1);
+            if (*(long*)&stk != 7) {
+                ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)UNIVA(0x13e88)))->RS2_LoadingManager_AnticipateLastLoaded(*(unsigned long*)UNIVA(0x13c58), 1);
+                Global_SetIsTransitingChapters(m_scr, ObjFromPtr(m_obj), 1);
+                Universe_AskForSave(m_scr, ObjFromPtr(m_obj), 1);
+            } else {
+                Universe_AskForSave(m_scr, ObjFromPtr(m_obj), 0);
+            }
         }
     }
     if (*(long*)&stk == 7) {
@@ -1261,48 +1261,48 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_FinishKillHit(ViD_tt_Stock_& stk) {
     }
     return 0;
 }
-// NONMATCHING: 67.5% stack frame and vector temp layout (676 bytes vs 668)
+inline const vector& CBS_Ref(const vector& v) { return v; }
 long RS2_Pawn_Player_libs::PawnPlr_CB_Sfx(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    long* st = (long*)&stk;
-    long k = st[0];
-    long o = st[10];
-    long cnt = st[2];
-    vector V1 = *(vector*)((char*)&stk + 0x50);
-    vector V2 = *(vector*)((char*)&stk + 0x74);
-    vector V3 = *(vector*)((char*)&stk + 0x68);
-    vector V4 = *(vector*)((char*)&stk + 0x5c);
+    long o = *(long*)((char*)&stk + 0x28);
+    long k = *(long*)((char*)&stk + 0x0);
+    long cnt = *(long*)((char*)&stk + 0x8);
+    vector pos = *(vector*)((char*)&stk + 0x50);
+    vector sight = *(vector*)((char*)&stk + 0x5c);
+    vector bank = *(vector*)((char*)&stk + 0x68);
+    vector off = *(vector*)((char*)&stk + 0x74);
     if (o == 0) {
         o = (long)SCR_ObjMe_C();
     }
-    if (MTH_VecNullEpsilon_C(&V1)) {
+    if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&pos)) {
         vector t;
-        OBJ_PosGet_C((OBJ*)o, &t);
-        V1 = t;
+        OBJ_PosGet_C((OBJ*)o, (MTH_tt_Vector3*)&t);
+        pos = t;
     }
-    if (k == 0) {
-        vector t40;
-        MTH_VecGlobalToLocal_C((OBJ*)o, &V2, &t40);
-        V2 = t40;
-    } else if (k == 1) {
+    switch (k) {
+    case 0: {
+        vector t;
+        MTH_VecGlobalToLocal_C((OBJ*)o, (MTH_tt_Vector3*)&off, (MTH_tt_Vector3*)&t);
+        off = t;
+        break;
+    }
+    case 1:
         PawnPlr_Sfx_FinishKill((long)ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)), 0);
         return 1;
-    } else if (k == 2) {
+    case 2:
         PawnPlr_Sfx_FinishKill((long)ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)), 1);
         return 1;
-    } else if (k == 3) {
+    case 3:
         PawnPlr_Sfx_FinishKill((long)ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)), 2);
         return 1;
-    } else if (k == 4) {
+    case 4:
         return 1;
     }
-    if (cnt <= 0) {
-        return 0;
+    if (cnt > 0) {
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)UNIVA(0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjFromHandle(SCR_ObjMe_C()), cnt, object(), CBS_Ref(vector(pos.x + off.x, pos.y + off.y, pos.z + off.z)), sight, bank);
+        return 1;
     }
-    vector p = vector(V1.x + V2.x, V1.y + V2.y, V1.z + V2.z);
-    vector q = p;
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)UNIVA(0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjFromHandle(SCR_ObjMe_C()), cnt, object(), q, V4, V3);
-    return 1;
+    return 0;
 }
 long RS2_Pawn_Player_libs::PawnPlr_CB_Sound(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);

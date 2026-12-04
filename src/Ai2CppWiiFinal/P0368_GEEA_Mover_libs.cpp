@@ -627,7 +627,14 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 SCR* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetUniverseInit();
 
-static unsigned long lbl_1_bss_D98, lbl_1_bss_D9C, lbl_1_bss_DA0, lbl_1_bss_DA4, lbl_1_bss_DA8, lbl_1_bss_DAC, lbl_1_bss_DB0;
+static object lbl_1_bss_D98;  // constructed by this unit's static initializer (fn_1_232A68)
+static object lbl_1_bss_D9C;  // constructed by this unit's static initializer (fn_1_232A68)
+static unsigned long lbl_1_bss_DA0, lbl_1_bss_DA4;
+static object lbl_1_bss_DA8;  // constructed by this unit's static initializer (fn_1_232A68)
+static unsigned long lbl_1_bss_DAC, lbl_1_bss_DB0;
+#define lbl_1_bss_D98 (*(unsigned long*)&lbl_1_bss_D98)
+#define lbl_1_bss_D9C (*(unsigned long*)&lbl_1_bss_D9C)
+#define lbl_1_bss_DA8 (*(unsigned long*)&lbl_1_bss_DA8)
 static unsigned long lbl_1_bss_DB8;
 
 // GEEA_Mover_Functions_Hit_StaticInit__15GEEA_Mover_libsFv

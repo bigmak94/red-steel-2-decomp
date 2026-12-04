@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct SCR_tt_Trigger_ { char raw[0xE0]; };   // 0xE0-byte record (defined locally)
 #include "ai2cpp/damage.h"
@@ -1457,11 +1460,13 @@ struct ACT;
 long ACT_CurGet_C(ACT* a);
 
 // ===================== bodies =====================
-struct BssBlock820 { unsigned long w[7]; };
-static BssBlock820 lbl_1_bss_820;
+// Unit statics (pooled block, address order), filled by EnemyJackalBossPayne_Behaviour_StaticInit; 82C is an
+// `object` constructed by this unit's static initializer (fn_1_165924).
+static unsigned long lbl_1_bss_820;
 static unsigned long lbl_1_bss_824;
 static unsigned long lbl_1_bss_828;
-static unsigned long lbl_1_bss_82C;
+object lbl_1_bss_82C;
+#define lbl_1_bss_82C (*(unsigned long*)&lbl_1_bss_82C)
 static unsigned long lbl_1_bss_830;
 static unsigned long lbl_1_bss_834;
 static unsigned long lbl_1_bss_838;
@@ -1573,7 +1578,7 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_GotoState_Buff() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x2e1c) = 0;
     Enemy_ChangeStateSettings(0x24, 1);
-    Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_820.w[0]);
+    Enemy_ChangeCurrentTrack((SCR_tt_Function_*)lbl_1_bss_820);
 }
 
 inline vector BpPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
@@ -1803,14 +1808,13 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_DeathVanishEnd() {
 #pragma push
 #pragma opt_propagation off
 void RS2_EnemyJackalBossPayne_libs::EnemyJackalBossPayne_Behaviour_StaticInit() {
-    unsigned long* p = lbl_1_bss_820.w;
-    p[6] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304D57, 0);
-    p[5] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B303712, 0);
-    p[4] = (unsigned long)LOA_pt_KeySearchRealAddress(0x073036D7, 0);
-    p[3] = (unsigned long)LOA_pt_KeySearchRealAddress(0x4D315097, 0);
-    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x100004E1, 0);
-    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304ECE, 0);
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x07301301, 0);
+    lbl_1_bss_838 = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304D57, 0);
+    lbl_1_bss_834 = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B303712, 0);
+    lbl_1_bss_830 = (unsigned long)LOA_pt_KeySearchRealAddress(0x073036D7, 0);
+    lbl_1_bss_82C = (unsigned long)LOA_pt_KeySearchRealAddress(0x4D315097, 0);
+    lbl_1_bss_828 = (unsigned long)LOA_pt_KeySearchRealAddress(0x100004E1, 0);
+    lbl_1_bss_824 = (unsigned long)LOA_pt_KeySearchRealAddress(0x0B304ECE, 0);
+    lbl_1_bss_820 = (unsigned long)LOA_pt_KeySearchRealAddress(0x07301301, 0);
 }
 #pragma pop
 
@@ -1966,31 +1970,107 @@ EF8:
     return 1;
 }
 
-// NONMATCHING: 47.3% by-value S_DamageContext copy is not reproduced (known open problem)
+struct BP_DC_POD { long w00; long w04; long w08; long w0C; long w10; long w14; long w18; long w1C; long w20; long w24; long w28; long w2C; float f30; float f34; float f38; float f3C; long v40; long v44; long v48; long v4C; long v50; long v54; long v58; long v5C; long v60; float f64; long w68; long w6C; long w70; };
+extern "C" void Actor_TakeDamage__14RS2_Enemy_libsF15S_DamageContext(void*, BP_DC_POD*);
+inline __attribute__((always_inline)) void BP_DC_Copy(BP_DC_POD* d, const BP_DC_POD* sp) {
+    long tw00 = *(volatile long*)&sp->w00;
+    long tw04 = sp->w04;
+    long tw08 = sp->w08;
+    long tw0C = sp->w0C;
+    long tw10 = sp->w10;
+    long tw14 = sp->w14;
+    long tw18 = sp->w18;
+    long tw1C = sp->w1C;
+    long tw20 = sp->w20;
+    long tw24 = sp->w24;
+    long tw28 = sp->w28;
+    long tw2C = sp->w2C;
+    float tf30 = sp->f30;
+    float tf34 = sp->f34;
+    float tf38 = sp->f38;
+    float tf3C = sp->f3C;
+    long tv40 = sp->v40;
+    long tv44 = sp->v44;
+    long tv48 = sp->v48;
+    long tv4C = sp->v4C;
+    long tv50 = sp->v50;
+    long tv54 = sp->v54;
+    long tv58 = sp->v58;
+    long tv5C = sp->v5C;
+    long tv60 = sp->v60;
+    float tf64 = sp->f64;
+    long tw68 = sp->w68;
+    long tw6C = sp->w6C;
+    long tw70 = sp->w70;
+    *(volatile long*)&d->w00 = tw00;
+    d->w04 = tw04;
+    d->w08 = tw08;
+    d->w0C = tw0C;
+    d->w10 = tw10;
+    d->w14 = tw14;
+    d->w18 = tw18;
+    d->w1C = tw1C;
+    d->w20 = tw20;
+    d->w24 = tw24;
+    d->w28 = tw28;
+    d->w2C = tw2C;
+    d->f30 = tf30;
+    d->f34 = tf34;
+    d->f38 = tf38;
+    d->f3C = tf3C;
+    d->v40 = tv40;
+    d->v44 = tv44;
+    d->v48 = tv48;
+    d->v4C = tv4C;
+    d->v50 = tv50;
+    d->v54 = tv54;
+    d->v58 = tv58;
+    d->v5C = tv5C;
+    d->v60 = tv60;
+    d->f64 = tf64;
+    d->w68 = tw68;
+    d->w6C = tw6C;
+    *(volatile long*)&d->w70 = tw70;
+}
+// NONMATCHING: 98.8% saved-register rotation only (this/ctx/100.0f base: r29/r30/r31). The by-value S_DamageContext is
+// copied inline by the original (all loads, then stores): emulated with a POD copy + direct call of the base symbol
 void RS2_EnemyJackalBossPayne_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context c(m_scr);
-    if (SCR_TrackGet_C(2) == lbl_1_bss_840) {
+    unsigned long trk = SCR_TrackGet_C(2);
+    if (trk == lbl_1_bss_840) {
         return;
     }
     float f31 = 100.0f * (*(float*)((char*)m_vars + 0x8) / *(float*)((char*)m_vars + 0x4));
-    RS2_Enemy_libs::Actor_TakeDamage(ctx);
+    {
+        BP_DC_POD tmp;
+        BP_DC_Copy(&tmp, (const BP_DC_POD*)&ctx);
+        Actor_TakeDamage__14RS2_Enemy_libsF15S_DamageContext(this, &tmp);
+    }
     float f1v = 100.0f * (*(float*)((char*)m_vars + 0x8) / *(float*)((char*)m_vars + 0x4));
     if (*(float*)((char*)m_vars + 0x8) > 0.0f) {
-        if (f31 < 90.0f && f1v < 90.0f) goto SET1;
-        if (f31 < 65.0f && f1v < 65.0f) goto SET1;
-        if (f31 < 45.0f && f1v < 45.0f) goto SET1;
-        if (f31 < -1.0f && f1v < -1.0f) goto SET1;
-        goto AFTER;
-SET1:
-        *(long*)((char*)m_vars + 0x2c50) = 1;
+        // health crossed one of the phase thresholds during this hit
+        if (f31 >= 90.0f && f1v < 90.0f) {
+            *(long*)((char*)m_vars + 0x2c50) = 1;
+        } else if (f31 >= 65.0f && f1v < 65.0f) {
+            *(long*)((char*)m_vars + 0x2c50) = 1;
+        } else if (f31 >= 45.0f && f1v < 45.0f) {
+            *(long*)((char*)m_vars + 0x2c50) = 1;
+        } else if (f31 >= -1.0f && f1v < -1.0f) {
+            *(long*)((char*)m_vars + 0x2c50) = 1;
+        } else if (f31 >= -1.0f && f1v < -1.0f) {
+            *(long*)((char*)m_vars + 0x2c50) = 1;
+        }
     }
-AFTER:
     if (*(long*)((char*)m_vars + 0x2c80) == 0) {
         if (*(float*)((char*)m_vars + 0x8) / *(float*)((char*)m_vars + 0x4) < 0.5f) {
             Enemy_GotoState_Cinematic();
         }
     }
 }
+
+// keeps the out-of-line S_DamageContext copy constructor emitted in this unit like the original
+void P0234_DCUse(S_DamageContext);
+static void P0234_DCEmit(S_DamageContext* d) { P0234_DCUse(*d); }
 
 void RS2_EnemyJackalBossPayne_libs::Enemy_Kill(long k) {
     SCR2CPP_Context ctx(m_scr);

@@ -547,38 +547,41 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdatePointerInvalidyRequest(float d) {
     }
 }
 
-// NONMATCHING: 80% float expression reconstructed from asm; register allocation and normalisation temporaries differ
-vector RS2_Input_Wiimote_libs::Wiimote_SmoothPointer(vector v) {
+inline __attribute__((always_inline)) void SP_Copy(vector& d, const vector& s) { float x = s.x; float y = s.y; float z = s.z; d.x = x; d.y = y; d.z = z; }
+inline vector SP_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_Rotated(const vector& a, float ang, const vector& ax) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&a, ang, (MTH_tt_Vector3*)&ax, (MTH_tt_Vector3*)&r); return r; }
+vector RS2_Input_Wiimote_libs::Wiimote_SmoothPointer(const vector v) {
     SCR2CPP_Context ctx(m_scr);
-    vector ret = v;
+    vector ret;
+    SP_Copy(ret, v);
     vector d;
+    vector rot;
+    vector b;
+    vector a;
+    vector r;
     d = vector(FV(0xF50), FV(0xF54), 0.0f);
     if (MTH_VecNullToler_C((MTH_tt_Vector3*)&d, 9.9999997e-05f) != 0) {
         d = vector(1.0f, 0.0f, 0.0f);
     }
-    vector o;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&o);
-    d = o;
-    vector ax(0.0f, 0.0f, 1.0f);
-    vector t14;
-    MTH_VecRotate_C((MTH_tt_Vector3*)&d, -1.5707963705f, (MTH_tt_Vector3*)&ax, (MTH_tt_Vector3*)&t14);
-    vector rot;
-    rot = t14;
-    float m4 = *(float*)((char*)m_vars + 0x4);
-    float m8 = *(float*)((char*)m_vars + 0x8);
-    float det = d.x * rot.y - rot.x * d.y;
-    float ax_ = (rot.y * v.x - rot.x * v.y) / det;
-    float ay_ = ((-d.y) * v.x + d.x * v.y) / det;
-    float bx_ = (rot.y * m4 - rot.x * m8) / det;
-    float by_ = (d.x * m8 - d.y * m4) / det;
-    float dx = MTH_FloatAbs_C(bx_ - ax_);
-    float dy = MTH_FloatAbs_C(by_ - ay_);
+    d = SP_Normed(d);
+    rot = SP_Rotated(d, -1.5707963705f, vector(0.0f, 0.0f, 1.0f));
+    float m00 = d.x;
+    float m01 = rot.x;
+    float m10 = d.y;
+    float m11 = rot.y;
+    float det = m00 * m11 - m01 * m10;
+    b.x = (m11 * *(float*)((char*)m_vars + 0x4) + -m01 * *(float*)((char*)m_vars + 0x8)) / det;
+    b.y = (-m10 * *(float*)((char*)m_vars + 0x4) + m00 * *(float*)((char*)m_vars + 0x8)) / det;
+    a.x = (m11 * v.x + -m01 * v.y) / det;
+    a.y = (-m10 * v.x + m00 * v.y) / det;
+    float dx = MTH_FloatAbs_C(b.x - a.x);
+    float dy = MTH_FloatAbs_C(b.y - a.y);
     float ex = MTH_FloatExp_C(-FV(0xF58) * dx / FV(0x64));
     float ey = MTH_FloatExp_C(-FV(0xF58) * dy / FV(0x64));
-    float rx = bx_ * ex + ax_ * (1.0f - ex);
-    float ry = by_ * ey + ay_ * (1.0f - ey);
-    ret.x = d.x * rx + rot.x * ry;
-    ret.y = d.y * rx + rot.y * ry;
+    r.x = b.x * ex + a.x * (1.0f - ex);
+    r.y = b.y * ey + a.y * (1.0f - ey);
+    ret.x = m00 * r.x + m01 * r.y;
+    ret.y = m10 * r.x + m11 * r.y;
     FV(0xF50) = ret.x - *(float*)((char*)m_vars + 0x4);
     FV(0xF54) = ret.y - *(float*)((char*)m_vars + 0x8);
     return ret;

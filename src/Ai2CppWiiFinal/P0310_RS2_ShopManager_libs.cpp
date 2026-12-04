@@ -1,9 +1,13 @@
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
-extern unsigned long lbl_1_bss_AC0;
-extern unsigned long lbl_1_bss_AC4;
-extern unsigned long lbl_1_bss_AC8;
+// Statics of the three original units this file spans: AC0/AC4 (RS2_ShopManager_Functions), AC8 (Setup). AC4 is an
+// `object` constructed by the first unit's static initializer (fn_1_1D0330). AC8 is constructed by the Setup unit's
+// own initializer (fn_1_1D1EA8), which needs this file split at RS2_ShopManager_Public_StaticInit to be emitted.
+static unsigned long lbl_1_bss_AC0;
+object lbl_1_bss_AC4;
+#define lbl_1_bss_AC4 (*(unsigned long*)&lbl_1_bss_AC4)
+static unsigned long lbl_1_bss_AC8;
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 void* SCR_go_GetUniverseInit();
 class RS2_Pawn_Player_libs {

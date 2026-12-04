@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MDF;
 struct Root;
@@ -178,9 +180,12 @@ void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_FloatTrunc_C(float a, float b);
 float MTH_FloatRand_C(float a, float b);
 void MDF_ControlApplySet_C(MDF* m, long v);
-extern void* lbl_1_bss_1010;
-extern void* lbl_1_bss_1014;
-extern void* lbl_1_bss_1018;
+object lbl_1_bss_1010;  // constructed by this unit's static initializer (fn_1_26B9B4)
+object lbl_1_bss_1014;
+object lbl_1_bss_1018;
+#define lbl_1_bss_1010 (*(void**)&lbl_1_bss_1010)
+#define lbl_1_bss_1014 (*(void**)&lbl_1_bss_1014)
+#define lbl_1_bss_1018 (*(void**)&lbl_1_bss_1018)
 
 class RS2_InputManager_libs { public: void InputManager_PushContext(long); void InputManager_PopContext(long); };
 class RS2_Hud_libs { public: void Hud_DisplayHoldZToQuit(long); void Hud_GunStandBy(); };
@@ -433,10 +438,9 @@ long RS2_SafeLock_libs::SafeLock_LastInit(ViD_tt_Stock_&) {
 }
 
 void RS2_SafeLock_libs::SafeLock_Ingredient_Interface_StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_1010;
-    p[2] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x0e30d283, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_1018 = (void*)LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    lbl_1_bss_1014 = (void*)LOA_pt_KeySearchRealAddress(0x0e30d283, 0);
+    lbl_1_bss_1010 = (void*)LOA_pt_KeySearchRealAddress(0x06001962, 0);
 }
 
 void RS2_SafeLock_libs::StaticInit() {

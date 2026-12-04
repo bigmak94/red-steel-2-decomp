@@ -1016,7 +1016,10 @@ struct RS2_LoadingManager_libs {
     void RS2_LoadingManager_RegisterWeaponMasks(long);
     void RS2_LoadingManager_RegisterMasksSetup(SCR_tt_Signal_, long);
 };
-static OBJ* lbl_1_bss_75C;
+// constructed by this unit's static initializer (fn_1_149F84); lbl_1_bss_760 is used by P0212
+object lbl_1_bss_75C;
+object lbl_1_bss_760;
+#define lbl_1_bss_75C (*(OBJ**)&lbl_1_bss_75C)
 static const char lbl_1_rodata_7340[] = "PawnPlr_CB_ApplyTransformations";
 long Global_IsLoadingCheckPoint(SCR*, object);
 long Global_IsTransitingMaps(SCR*, object);

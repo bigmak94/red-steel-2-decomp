@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 struct SCR_tt_Function_;
@@ -117,7 +120,7 @@ public:
     void CamFPS_CustomSensibility_SetToCustom();
     void CamFPS_CustomSensibility_Init();
     void CamFPS_CustomSensibility_InitBoundingZones();
-    float CamFPS_CustomSensibility_GetPanPowerX();
+    long CamFPS_CustomSensibility_GetPanPowerX();
     void CamFPS_CustomSensibility_SetPanPowerX(long);
     void CamFPS_CustomSensibility_SetTiltPowerY(long);
     long CamFPS_CustomSensibility_GetPanSpeedFactor();
@@ -218,9 +221,18 @@ public:
     long _Menu_Shop();
 };
 
-struct MenuStatics { void* f0; void* f1; void* f2; void* f3; void* f4; void* f5; void* f6; };
-static MenuStatics lbl_1_bss_B48;
+// Unit statics (pooled block, address order), filled by RS2_Menu::StaticInit; the `object`s are constructed by
+// this unit's static initializer (fn_1_1DCFB4). B4C/B5C/B60 are track functions.
+object lbl_1_bss_B48;
+#define lbl_1_bss_B48 (*(void**)&lbl_1_bss_B48)
 static void* lbl_1_bss_B4C;
+object lbl_1_bss_B50;
+#define lbl_1_bss_B50 (*(void**)&lbl_1_bss_B50)
+object lbl_1_bss_B54;
+#define lbl_1_bss_B54 (*(void**)&lbl_1_bss_B54)
+object lbl_1_bss_B58;
+#define lbl_1_bss_B58 (*(void**)&lbl_1_bss_B58)
+static void* lbl_1_bss_B5C;
 static void* lbl_1_bss_B60;
 
 #define UNIV_OFF(off) (SCR_go_GetUniverseInit() + (off))
@@ -250,12 +262,11 @@ CONT:
 #define NATIVE_AT(off) ((void*)SCR_go_GetNativeObject(*(SCR**)UNIV_OFF(off)))
 
 long RS2_Menu::_Menu_Playing() {
-    MenuStatics* p = &lbl_1_bss_B48;
     if (SCR_i_GetMetaLabel() == 2) goto L468;
     if (SCR_TrackTestTransition_C(1) == 0) goto L484;
     if (IV(0x3c) == 4) {
         K3D_BinkResumeCurrentVideo_C();
-        MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)p->f4, 0, 0), 1);
+        MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B58, 0, 0), 1);
     }
     if (IV(4) == 0) goto L484;
     {
@@ -264,7 +275,7 @@ long RS2_Menu::_Menu_Playing() {
             ((RS2_MinimapManager_libs*)NATIVE_AT(0x13ea8))->MinimapManager_Show();
             IV(0x15c) = 0;
         }
-        ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->f2, 0, 0)))->RS2_AutoTracking_MenuPause(0);
+        ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B50, 0, 0)))->RS2_AutoTracking_MenuPause(0);
         Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
         ((RS2_Hud_libs*)NATIVE_AT(0x13e84))->Hud_Pause(0);
         if (IV(0x10) != 0) MGM_SetTo30fps_C(1);
@@ -300,7 +311,7 @@ L484:
     if (IV(0x1c) == 0) goto L610;
     if (((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_MenuPauseDetected() != 0) {
         IV(0x40) = 3;
-        SCR_TrackChange_C(1, (SCR_tt_Function_*)p->f5);
+        SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_B5C);
         ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PushContext(2);
         goto L610;
     }
@@ -308,7 +319,7 @@ L484:
         if (((RS2_QuestManager_libs*)NATIVE_AT(0x13e94))->QuestManager_IsMissionBoardUse() == 0) goto L610;
     }
     IV(0x40) = 1;
-    SCR_TrackChange_C(1, (SCR_tt_Function_*)p->f5);
+    SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_B5C);
     ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PushContext(2);
 L610:
     return 2;
@@ -351,17 +362,17 @@ static char sb[0x200] = {
 
 long RS2_Menu::_Menu_Pause() {
     char* r31 = sb;
-    MenuStatics* p = &lbl_1_bss_B48;
+    void** p = &lbl_1_bss_B48;   // pooled statics base: p[k] = the static at B48 + 4*k
     if (SCR_i_GetMetaLabel() == 3) goto L8C4;
     if (SCR_TrackTestTransition_C(1) == 0) goto L8E0;
     Menu_PushMagmaContext(2);
     IV(0x3c) = 4;
     ((RS2_QuestManager_libs*)NATIVE_AT(0x13e94))->QuestManager_UseMissionBoard(0);
-    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->f2, 0, 0)))->RS2_AutoTracking_MenuPause(1);
+    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p[2], 0, 0)))->RS2_AutoTracking_MenuPause(1);
     K3D_BinkPauseCurrentVideo_C();
-    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)p->f4, 0, 0), 0);
-    if (OBJ_IsApply_C((OBJ*)p->f0) == 0) {
-        OBJ_ControlApplySet_C((OBJ*)p->f0, 1);
+    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)p[4], 0, 0), 0);
+    if (OBJ_IsApply_C((OBJ*)p[0]) == 0) {
+        OBJ_ControlApplySet_C((OBJ*)p[0], 1);
         IV(0xc) = 1;
     }
     ((RS2_Hud_libs*)NATIVE_AT(0x13e84))->Hud_Pause(1);
@@ -442,48 +453,61 @@ long RS2_Menu::_Menu_MissionBoard() {
 
 #define CSIV(self, off) (*(long*)((char*)(self)->m_initVars + (off)))
 #define CS_VAL(self) (*(long*)((char*)(self)->m_initVars + 0x88 + 4 * CSIV(self, 0x84)))
+#define CS_IM ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))
+#define CS_CAM ((RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74))
+#define CS_DEBUG(off) do { \
+    Debug_SetOutputNum(m_scr, *(object*)&m_obj, 0); \
+    Debug_TraceString(m_scr, *(object*)&m_obj, r31 + (off)); \
+    Debug_TraceEOL(m_scr, *(object*)&m_obj); \
+} while (0)
 
-#define CS_TABLE(dirv) do { \
-    RS2_InputManager_libs* im = (RS2_InputManager_libs*)NATIVE_AT(0x13e78); \
-    RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74); \
+inline TXT_tt_TextEval_ CS_TxtByRank(long a, long b) { TXT_tt_TextEval_ r; TXT_GetByRank_C(a, b, &r); return r; }
+inline unsigned short* CS_TxtGet(long a, long b) { TXT_tt_TextEval_ t = CS_TxtByRank(a, b); return TXT_cwstr_C(&t); }
+
+// Left/right on the selected custom-sensitivity row: case bodies in the original's block order (0,1,4,2,3,6,7).
+#define CS_TABLE(dirv, wmp, wmpProp, wmpRank, wmpRow) do { \
     long r29; \
-    CSIV(this, 0xb8) = 1; \
     switch (CSIV(this, 0x84)) { \
     case 0: \
-        im->InputManager_CustomSettings_AddToSensibilityFactor(dirv); \
-        r29 = im->InputManager_CustomSettings_GetSensibilityFactor(); \
+        CSIV(this, 0xb8) = 1; \
+        CS_IM->InputManager_CustomSettings_AddToSensibilityFactor(dirv); \
+        r29 = CS_IM->InputManager_CustomSettings_GetSensibilityFactor(); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
         MGM_SetIntProperty_C(0x84614c77, 0x4d, 0, r29 - 1, 0); \
         Menu_CustomSensitivity_SetIntToText(r29, 0x95c90000 - 0x71b4); \
         break; \
     case 1: \
-        im->InputManager_CustomSettings_AddToSmoothingFactor(dirv); \
-        r29 = im->InputManager_CustomSettings_GetSmoothingFactor(); \
+        CSIV(this, 0xb8) = 1; \
+        CS_IM->InputManager_CustomSettings_AddToSmoothingFactor(dirv); \
+        r29 = CS_IM->InputManager_CustomSettings_GetSmoothingFactor(); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
         MGM_SetIntProperty_C(0x1d680000 + 0x1dcd, 0x4d, 0, r29 - 1, 0); \
         Menu_CustomSensitivity_SetIntToText(r29, 0x0cc20000 - 0x200a); \
         break; \
-    case 2: \
-        r29 = cam->CamFPS_CustomSensibility_GetPanPowerX() + dirv; \
-        cam->CamFPS_CustomSensibility_SetPanPowerX(r29); \
-        cam->CamFPS_CustomSensibility_SetTiltPowerY(r29); \
-        cam->CamFPS_CustomSensibility_GetPanPowerX(); \
+    case 4: \
+        CSIV(this, 0xb8) = 1; \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetPanPowerX() + (dirv); \
+        CS_CAM->CamFPS_CustomSensibility_SetPanPowerX(r29); \
+        CS_CAM->CamFPS_CustomSensibility_SetTiltPowerY(r29); \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetPanPowerX(); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
         MGM_SetIntProperty_C(0x6a6f2d5b, 0x4d, 0, r29, 0); \
         Menu_CustomSensitivity_SetCurveText(r29, 0x7bc70000 - 0x10a0); \
         break; \
-    case 3: \
-        r29 = cam->CamFPS_CustomSensibility_GetPanSpeedFactor() + dirv; \
-        cam->CamFPS_CustomSensibility_SetPanSpeedFactor(r29); \
-        cam->CamFPS_CustomSensibility_GetPanSpeedFactor(); \
+    case 2: \
+        CSIV(this, 0xb8) = 1; \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetPanSpeedFactor() + (dirv); \
+        CS_CAM->CamFPS_CustomSensibility_SetPanSpeedFactor(r29); \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetPanSpeedFactor(); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
         MGM_SetIntProperty_C(0xf40c0000 - 0x4708, 0x4d, 0, r29, 0); \
         Menu_CustomSensitivity_SetIntToText(r29, 0xe5a20000 + 0x7ac3); \
         break; \
-    case 4: \
-        r29 = cam->CamFPS_CustomSensibility_GetMaxSpeedFactor() + dirv; \
-        cam->CamFPS_CustomSensibility_SetMaxSpeedFactor(r29); \
-        cam->CamFPS_CustomSensibility_GetMaxSpeedFactor(); \
+    case 3: \
+        CSIV(this, 0xb8) = 1; \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetMaxSpeedFactor() + (dirv); \
+        CS_CAM->CamFPS_CustomSensibility_SetMaxSpeedFactor(r29); \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetMaxSpeedFactor(); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
         MGM_SetIntProperty_C(0x830d0000 - 0x7792, 0x4d, 0, r29, 0); \
         Menu_CustomSensitivity_SetIntToText(r29, 0x92a50000 + 0x4a55); \
@@ -491,114 +515,130 @@ long RS2_Menu::_Menu_MissionBoard() {
     case 5: \
         break; \
     case 6: \
-        im->InputManager_CustomSettings_UseWMPMove((dirv) > 0 ? 0 : 1); \
+        CSIV(this, 0xb8) = 1; \
+        CS_IM->InputManager_CustomSettings_UseWMPMove(wmp); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
-        MGM_SetIntProperty_C(0x1a060000 - 0x262c, 0x4d, 0, 0, 0); \
-        { \
-            TXT_tt_TextEval_ ev; \
-            TXT_tt_TextEval_ tmp; \
-            TXT_GetByRank_C(0x7e300000 + 0x6294, (dirv) > 0 ? 6 : 5, &ev); \
-            tmp = ev; \
-            MGM_SetWStringProperty_C(0x0bac0000 + 0x1bef, 0x15, 0, TXT_cwstr_C(&tmp), 0); \
-        } \
+        MGM_SetIntProperty_C(0x1a060000 - 0x262c, 0x4d, 0, wmpProp, 0); \
+        MGM_SetWStringProperty_C(0x0bac0000 + 0x1bef, 0x15, 0, CS_TxtGet(0x7e300000 + 0x6294, wmpRank), 0); \
         Menu_CustomSensitivity_SetHelpText(); \
-        MGM_SetIntProperty_C(CSIV(this, 0xa4), 0x4d, 0, (dirv) > 0 ? 0 : 0x36, 0); \
+        MGM_SetIntProperty_C(CSIV(this, 0xa4), 0x4d, 0, wmpRow, 0); \
         break; \
     case 7: \
-        r29 = cam->CamFPS_CustomSensibility_GetWMPPanPowerX() + dirv; \
-        cam->CamFPS_CustomSensibility_SetWMPPanPowerX(r29); \
-        cam->CamFPS_CustomSensibility_GetWMPPanPowerX(); \
+        CSIV(this, 0xb8) = 1; \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetWMPPanPowerX() + (dirv); \
+        CS_CAM->CamFPS_CustomSensibility_SetWMPPanPowerX(r29); \
+        r29 = CS_CAM->CamFPS_CustomSensibility_GetWMPPanPowerX(); \
         MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0x2c, 0); \
         MGM_SetIntProperty_C(0x6d030000 - 0x16be, 0x4d, 0, r29, 0); \
         Menu_CustomSensitivity_SetCurveText(r29, 0x7cab0000 + 0x2b79); \
         break; \
     default: \
-        Debug_SetOutputNum(m_scr, *(object*)&m_obj, 0); \
-        Debug_TraceString(m_scr, *(object*)&m_obj, sb + 0xe4); \
-        Debug_TraceEOL(m_scr, *(object*)&m_obj); \
+        CS_DEBUG(0xe4); \
         break; \
     } \
 } while (0)
 
-// NONMATCHING: 65% state machine rebuilt from the asm; per-setting case bodies and the wiimote branch are incomplete
+// Dead zone / out zone editor (sub-state 2 = dead zone, 4 = out zone).
+#define CS_ZONE_STEP(Get, Set, Other, cmpop, Refresh, delta) do { \
+    float fv = CS_CAM->Get() delta; \
+    if (fv cmpop CS_CAM->Other()) { \
+        CSIV(this, 0xb8) = 1; \
+        CS_CAM->Set(fv); \
+        Refresh(1); \
+    } \
+} while (0)
+
+// NONMATCHING: 99.9% logic verified block by block; only the row-0 (sensibility) slider value takes r28 instead of r29
 long RS2_Menu::_Menu_CustomSensibility() {
     char* r31 = sb;
-    MenuStatics* p = &lbl_1_bss_B48;
-    long r28, r29;
+    long i;
+    long r29;
     if (IV(0x3c) != 10) {
         IV(0x3c) = 10;
-        ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PushContext(7);
+        CS_IM->InputManager_PushContext(7);
         Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
         MGM_SetTo30fps_C(1);
         ((RS2_PlayerController_libs*)NATIVE_AT(0x13e70))->PC_SetMenuCursor(0);
-        IV(0xac) = ((RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74))->CamFPS_GetSensibility();
+        IV(0xac) = CS_CAM->CamFPS_GetSensibility();
         IV(0x84) = 0;
         MGM_SetIntProperty_C(0x5f0b196f, 0x4d, 0, 1, 0);
-        r28 = 1;
-        r29 = 4;
-        do {
-            MGM_SetIntProperty_C(*(long*)((char*)m_initVars + r29 + 0x88), 0x4d, 0, 0, 0);
-            r28++;
-            r29 += 4;
-        } while (r28 < 8);
-        ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_UseCustomSettings(1);
-        ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_UseMenuSettings(0);
-        ((RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74))->CamFPS_CustomSensibility_SetToCustom();
+        for (i = 1; i < 8; i++) {
+            MGM_SetIntProperty_C(*(long*)((char*)m_initVars + i * 4 + 0x88), 0x4d, 0, 0, 0);
+        }
+        CS_IM->InputManager_UseCustomSettings(1);
+        CS_IM->InputManager_UseMenuSettings(0);
+        CS_CAM->CamFPS_CustomSensibility_SetToCustom();
         Menu_CustomSensitivity_InitSlidersAndTexts();
         Menu_CustomSensitivity_InitLastMarkers();
         Menu_CustomSensitivity_SetHelpText();
     }
     switch (IV(0xa8)) {
-    case 0: {
-        RS2_InputManager_libs* im = (RS2_InputManager_libs*)NATIVE_AT(0x13e78);
-        if (im->InputManager_CustomSensibilityMenuTestDetected()) {
+    case 0:
+        if (CS_IM->InputManager_CustomSensibilityMenuTestDetected()) {
             IV(0xa8) = 1;
             MGM_SetIntProperty_C(0x835a0000 - 0x676b, 0x4d, 0, 0x3c, 0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadUpDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuPadUpDetected()) {
             MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0, 0);
-            if (IV(0x84) == 0) {
-                if (MGM_GetIntProperty_C(IV(0xa4), 0x4d, 0) == 0x36) IV(0x84) = 6;
-                else IV(0x84) = 7;
-            } else if (IV(0x84) <= 7) {
+            switch (IV(0x84)) {
+            case 0:
+                if (MGM_GetIntProperty_C(IV(0xa4), 0x4d, 0) != 0x36) IV(0x84) = 7;
+                else IV(0x84) = 6;
+                break;
+            case 6:
                 IV(0x84) = IV(0x84) - 1;
-            } else {
-                Debug_SetOutputNum(m_scr, *(object*)&m_obj, 0);
-                Debug_TraceString(m_scr, *(object*)&m_obj, r31 + 0xb0);
-                Debug_TraceEOL(m_scr, *(object*)&m_obj);
+                break;
+            case 2:
+                IV(0x84) = IV(0x84) - 1;
+                break;
+            case 1: case 3: case 4: case 5: case 7:
+                IV(0x84) = IV(0x84) - 1;
+                break;
+            default:
+                CS_DEBUG(0xb0);
+                break;
             }
             MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 1, 0);
             Menu_CustomSensitivity_SetHelpText();
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadDownDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuPadDownDetected()) {
             MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0, 0);
-            if (IV(0x84) <= 5) {
+            switch (IV(0x84)) {
+            case 0: case 2: case 3: case 4:
                 IV(0x84) = IV(0x84) + 1;
-            } else if (IV(0x84) == 6) {
-                if (MGM_GetIntProperty_C(IV(0xa4), 0x4d, 0) == 0x36) IV(0x84) = 0;
-                else IV(0x84) = IV(0x84) + 1;
-            } else if (IV(0x84) == 7) {
+                break;
+            case 1:
+                IV(0x84) = IV(0x84) + 1;
+                break;
+            case 5:
+                IV(0x84) = IV(0x84) + 1;
+                break;
+            case 6:
+                if (MGM_GetIntProperty_C(IV(0xa4), 0x4d, 0) != 0x36) IV(0x84) = IV(0x84) + 1;
+                else IV(0x84) = 0;
+                break;
+            case 7:
                 IV(0x84) = 0;
-            } else {
-                Debug_SetOutputNum(m_scr, *(object*)&m_obj, 0);
-                Debug_TraceString(m_scr, *(object*)&m_obj, r31 + 0xe4);
-                Debug_TraceEOL(m_scr, *(object*)&m_obj);
+                break;
+            default:
+                CS_DEBUG(0xb0);
+                break;
             }
             MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 1, 0);
             Menu_CustomSensitivity_SetHelpText();
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadLeftDetected() || im->InputManager_CustomSensibilityMenuPadLeftAutoRepeatDetected()) {
-            CS_TABLE(-1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadLeftDetected() || CS_IM->InputManager_CustomSensibilityMenuPadLeftAutoRepeatDetected()) {
+            CS_TABLE(-1, 1, 0, 5, 0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadRightDetected() || im->InputManager_CustomSensibilityMenuPadRightAutoRepeatDetected()) {
-            CS_TABLE(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadRightDetected() || CS_IM->InputManager_CustomSensibilityMenuPadRightAutoRepeatDetected()) {
+            CS_TABLE(1, 0, 1, 6, 0x36);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuSelectDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuSelectDetected()) {
             if (IV(0x84) == 5) {
                 MGM_PushPageFromName_C(r31 + 0x124, 0, 10);
                 MGM_SetIntProperty_C(0x835a0000 - 0x676b, 0x4d, 0, 0x28, 0);
@@ -608,172 +648,138 @@ long RS2_Menu::_Menu_CustomSensibility() {
             }
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuDefaultDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuDefaultDetected()) {
             IV(0xb8) = 0;
-            ((RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74))->CamFPS_CustomSensibility_Init();
-            im->InputManager_CustomSettings_InitInputWiimote();
-            {
-                long* w = (long*)NATIVE_AT(0x13e78);
-                w[0x4c / 4] = 0x19; w[0x50 / 4] = 0x19; w[0x54 / 4] = 1;
-                w[0x58 / 4] = 0x32; w[0x5c / 4] = 0x32; w[0x60 / 4] = 1; w[0x64 / 4] = 1;
-            }
+            CS_CAM->CamFPS_CustomSensibility_Init();
+            CS_IM->InputManager_CustomSettings_InitInputWiimote();
+            *(long*)(SCR_go_GetUniverseInit() + 0x4c) = 0x19;
+            *(long*)(SCR_go_GetUniverseInit() + 0x50) = 0x19;
+            *(long*)(SCR_go_GetUniverseInit() + 0x54) = 1;
+            *(long*)(SCR_go_GetUniverseInit() + 0x58) = 0x32;
+            *(long*)(SCR_go_GetUniverseInit() + 0x5c) = 0x32;
+            *(long*)(SCR_go_GetUniverseInit() + 0x60) = 1;
+            *(long*)(SCR_go_GetUniverseInit() + 0x64) = 1;
+            *(float*)(SCR_go_GetUniverseInit() + 0x68) = 0.15f;
+            *(float*)(SCR_go_GetUniverseInit() + 0x6c) = 0.25f;
+            *(float*)(SCR_go_GetUniverseInit() + 0x70) = 1.0f;
+            *(float*)(SCR_go_GetUniverseInit() + 0x74) = 0.67f;
             Menu_CustomSensitivity_InitSlidersAndTexts();
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuQuitDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuQuitDetected()) {
             MGM_SetIntProperty_C(CS_VAL(this), 0x4d, 0, 0, 0);
-            im->InputManager_PopContext(7);
+            CS_IM->InputManager_PopContext(7);
             Global_Pause(m_scr, *(object*)&m_obj, 1, 1);
             MGM_SetTo30fps_C(0);
             MGM_PushPageFromName_C(r31 + 0x164, 0, 10);
             ((RS2_PlayerController_libs*)NATIVE_AT(0x13e70))->PC_SetMenuCursor(1);
-            im->InputManager_UseMenuSettings(1);
+            CS_IM->InputManager_UseMenuSettings(1);
             IV(0x3c) = 4;
-            SCR_TrackChange_C(1, (SCR_tt_Function_*)p->f5);
+            SCR_TrackChange_C(1, (SCR_tt_Function_*)lbl_1_bss_B5C);
         }
         goto CS_END;
-    }
     case 1:
-        if (((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_CustomSensibilityMenuTestDetected() == 0) goto CS_END;
-        IV(0xa8) = 0;
-        MGM_SetIntProperty_C(0x835a0000 - 0x676b, 0x4d, 0, 0x46, 0);
+        if (CS_IM->InputManager_CustomSensibilityMenuTestDetected()) {
+            IV(0xa8) = 0;
+            MGM_SetIntProperty_C(0x835a0000 - 0x676b, 0x4d, 0, 0x46, 0);
+        }
         goto CS_END;
-    case 2: {
-        RS2_InputManager_libs* im = (RS2_InputManager_libs*)NATIVE_AT(0x13e78);
-        RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74);
-        float fv;
-        if (im->InputManager_CustomSensibilityMenuPadUpDetected() || im->InputManager_CustomSensibilityMenuPadUpAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetDeadZoneY() + 0.01f;
-            if (fv >= cam->CamFPS_CustomSensibility_GetOutZoneY()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetDeadZoneY(fv);
-            Menu_CustomSensitivity_RefreshDeadZone(1);
+    case 2:
+        if (CS_IM->InputManager_CustomSensibilityMenuPadUpDetected() || CS_IM->InputManager_CustomSensibilityMenuPadUpAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetDeadZoneY, CamFPS_CustomSensibility_SetDeadZoneY, CamFPS_CustomSensibility_GetOutZoneY, <, Menu_CustomSensitivity_RefreshDeadZone, + 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadDownDetected() || im->InputManager_CustomSensibilityMenuPadDownAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetDeadZoneY() - 0.01f;
-            if (fv >= cam->CamFPS_CustomSensibility_GetOutZoneY()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetDeadZoneY(fv);
-            Menu_CustomSensitivity_RefreshDeadZone(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadDownDetected() || CS_IM->InputManager_CustomSensibilityMenuPadDownAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetDeadZoneY, CamFPS_CustomSensibility_SetDeadZoneY, CamFPS_CustomSensibility_GetOutZoneY, <, Menu_CustomSensitivity_RefreshDeadZone, - 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadLeftDetected() || im->InputManager_CustomSensibilityMenuPadLeftAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetDeadZoneX() - 0.01f;
-            if (fv >= cam->CamFPS_CustomSensibility_GetOutZoneX()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetDeadZoneX(fv);
-            Menu_CustomSensitivity_RefreshDeadZone(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadLeftDetected() || CS_IM->InputManager_CustomSensibilityMenuPadLeftAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetDeadZoneX, CamFPS_CustomSensibility_SetDeadZoneX, CamFPS_CustomSensibility_GetOutZoneX, <, Menu_CustomSensitivity_RefreshDeadZone, - 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadRightDetected() || im->InputManager_CustomSensibilityMenuPadRightAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetDeadZoneX() + 0.01f;
-            if (fv >= cam->CamFPS_CustomSensibility_GetOutZoneX()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetDeadZoneX(fv);
-            Menu_CustomSensitivity_RefreshDeadZone(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadRightDetected() || CS_IM->InputManager_CustomSensibilityMenuPadRightAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetDeadZoneX, CamFPS_CustomSensibility_SetDeadZoneX, CamFPS_CustomSensibility_GetOutZoneX, <, Menu_CustomSensitivity_RefreshDeadZone, + 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuTestDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuTestDetected()) {
             IV(0xa8) = 3;
             MGM_SetIntProperty_C(0x6d980000 - 0x612b, 0x4d, 0, 0x3c, 0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuSwapZoneDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuSwapZoneDetected()) {
             IV(0xa8) = 4;
             MGM_SetIntProperty_C(0x6d980000 - 0x612b, 0x4d, 0, 0x5a, 0);
             Menu_CustomSensitivity_RefreshOutZone(1);
             Menu_CustomSensitivity_RefreshDeadZone(0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuDefaultDetected()) {
-            cam->CamFPS_CustomSensibility_InitBoundingZones();
+        if (CS_IM->InputManager_CustomSensibilityMenuDefaultDetected()) {
+            CS_CAM->CamFPS_CustomSensibility_InitBoundingZones();
             Menu_CustomSensitivity_RefreshDeadZone(1);
             Menu_CustomSensitivity_RefreshOutZone(0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuQuitDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuQuitDetected()) {
             IV(0xa8) = 0;
             MGM_SetIntProperty_C(0x6d980000 - 0x612b, 0x4d, 0, 0x28, 0);
             Menu_CustomSensitivity_InitSlidersAndTexts();
         }
         goto CS_END;
-    }
     case 3:
-        if (((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_CustomSensibilityMenuTestDetected() == 0) goto CS_END;
-        IV(0xa8) = 2;
-        MGM_SetIntProperty_C(0x6d980000 - 0x612b, 0x4d, 0, 0x46, 0);
+        if (CS_IM->InputManager_CustomSensibilityMenuTestDetected()) {
+            IV(0xa8) = 2;
+            MGM_SetIntProperty_C(0x6d980000 - 0x612b, 0x4d, 0, 0x46, 0);
+        }
         goto CS_END;
-    case 4: {
-        RS2_InputManager_libs* im = (RS2_InputManager_libs*)NATIVE_AT(0x13e78);
-        RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)NATIVE_AT(0x13e74);
-        float fv;
-        if (im->InputManager_CustomSensibilityMenuPadUpDetected() || im->InputManager_CustomSensibilityMenuPadUpAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetOutZoneY() + 0.01f;
-            if (fv <= cam->CamFPS_CustomSensibility_GetDeadZoneY()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetOutZoneY(fv);
-            Menu_CustomSensitivity_RefreshOutZone(1);
+    case 4:
+        if (CS_IM->InputManager_CustomSensibilityMenuPadUpDetected() || CS_IM->InputManager_CustomSensibilityMenuPadUpAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetOutZoneY, CamFPS_CustomSensibility_SetOutZoneY, CamFPS_CustomSensibility_GetDeadZoneY, >, Menu_CustomSensitivity_RefreshOutZone, + 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadDownDetected() || im->InputManager_CustomSensibilityMenuPadDownAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetOutZoneY() - 0.01f;
-            if (fv <= cam->CamFPS_CustomSensibility_GetDeadZoneY()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetOutZoneY(fv);
-            Menu_CustomSensitivity_RefreshOutZone(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadDownDetected() || CS_IM->InputManager_CustomSensibilityMenuPadDownAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetOutZoneY, CamFPS_CustomSensibility_SetOutZoneY, CamFPS_CustomSensibility_GetDeadZoneY, >, Menu_CustomSensitivity_RefreshOutZone, - 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadLeftDetected() || im->InputManager_CustomSensibilityMenuPadLeftAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetOutZoneX() - 0.01f;
-            if (fv <= cam->CamFPS_CustomSensibility_GetDeadZoneX()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetOutZoneX(fv);
-            Menu_CustomSensitivity_RefreshOutZone(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadLeftDetected() || CS_IM->InputManager_CustomSensibilityMenuPadLeftAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetOutZoneX, CamFPS_CustomSensibility_SetOutZoneX, CamFPS_CustomSensibility_GetDeadZoneX, >, Menu_CustomSensitivity_RefreshOutZone, - 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuPadRightDetected() || im->InputManager_CustomSensibilityMenuPadRightAutoRepeatDetected()) {
-            fv = cam->CamFPS_CustomSensibility_GetOutZoneX() + 0.01f;
-            if (fv <= cam->CamFPS_CustomSensibility_GetDeadZoneX()) goto CS_END;
-            IV(0xb8) = 1;
-            cam->CamFPS_CustomSensibility_SetOutZoneX(fv);
-            Menu_CustomSensitivity_RefreshOutZone(1);
+        if (CS_IM->InputManager_CustomSensibilityMenuPadRightDetected() || CS_IM->InputManager_CustomSensibilityMenuPadRightAutoRepeatDetected()) {
+            CS_ZONE_STEP(CamFPS_CustomSensibility_GetOutZoneX, CamFPS_CustomSensibility_SetOutZoneX, CamFPS_CustomSensibility_GetDeadZoneX, >, Menu_CustomSensitivity_RefreshOutZone, + 0.01f);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuTestDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuTestDetected()) {
             IV(0xa8) = 5;
             MGM_SetIntProperty_C(0xc8240000 - 0x56e5, 0x4d, 0, 0x3c, 0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuSwapZoneDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuSwapZoneDetected()) {
             IV(0xa8) = 2;
             MGM_SetIntProperty_C(0xc8240000 - 0x56e5, 0x4d, 0, 0x5a, 0);
             Menu_CustomSensitivity_RefreshDeadZone(1);
             Menu_CustomSensitivity_RefreshOutZone(0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuDefaultDetected()) {
-            cam->CamFPS_CustomSensibility_InitBoundingZones();
+        if (CS_IM->InputManager_CustomSensibilityMenuDefaultDetected()) {
+            CS_CAM->CamFPS_CustomSensibility_InitBoundingZones();
             Menu_CustomSensitivity_RefreshOutZone(1);
             Menu_CustomSensitivity_RefreshDeadZone(0);
             goto CS_END;
         }
-        if (im->InputManager_CustomSensibilityMenuQuitDetected()) {
+        if (CS_IM->InputManager_CustomSensibilityMenuQuitDetected()) {
             IV(0xa8) = 0;
             MGM_SetIntProperty_C(0xc8240000 - 0x56e5, 0x4d, 0, 0x28, 0);
             Menu_CustomSensitivity_InitSlidersAndTexts();
         }
         goto CS_END;
-    }
     case 5:
-        if (((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_CustomSensibilityMenuTestDetected() == 0) goto CS_END;
-        IV(0xa8) = 4;
-        MGM_SetIntProperty_C(0xc8240000 - 0x56e5, 0x4d, 0, 1, 0);
+        if (CS_IM->InputManager_CustomSensibilityMenuTestDetected()) {
+            IV(0xa8) = 4;
+            MGM_SetIntProperty_C(0xc8240000 - 0x56e5, 0x4d, 0, 1, 0);
+        }
         goto CS_END;
     default:
-        Debug_SetOutputNum(m_scr, *(object*)&m_obj, 0);
-        Debug_TraceString(m_scr, *(object*)&m_obj, r31 + 0x190);
-        Debug_TraceEOL(m_scr, *(object*)&m_obj);
+        CS_DEBUG(0x190);
         goto CS_END;
     }
 CS_END:
@@ -781,7 +787,6 @@ CS_END:
 }
 
 long RS2_Menu::_Menu_PadCheck() {
-    MenuStatics* p = &lbl_1_bss_B48;
     long r30;
     void* mdf;
     TXT_tt_TextEval_ tmp1, tmp2, tmp3, tmp4, ev1, ev2, ev3, ev4;
@@ -804,7 +809,7 @@ C6E0:
     if (Global_GameIsStarted(m_scr, *(object*)&m_obj) != 0) goto C708;
     return 4;
 C708:
-    mdf = OBJ_MDFGet_C((OBJ*)p->f4, 0, 0);
+    mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_B58, 0, 0);
     if (mdf == 0) goto C738;
     if (((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject((SCR*)mdf))->WiideoMgr_IsPlayingAndNotInInteractiveVideo() == 0) goto C738;
     return 4;
@@ -814,15 +819,15 @@ C738:
     r30 = 1;
     goto C7C8;
 C754:
-    if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->f3, 0, 0)))->Wiimote_IsExtensionUnknown() == 0) goto C77C;
+    if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B54, 0, 0)))->Wiimote_IsExtensionUnknown() == 0) goto C77C;
     r30 = 2;
     goto C7C8;
 C77C:
-    if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->f3, 0, 0)))->Wiimote_IsWMPConnected() != 0) goto C7A4;
+    if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B54, 0, 0)))->Wiimote_IsWMPConnected() != 0) goto C7A4;
     r30 = 3;
     goto C7C8;
 C7A4:
-    if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)p->f3, 0, 0)))->Wiimote_IsNunchukConnected() != 0) goto C7C8;
+    if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B54, 0, 0)))->Wiimote_IsNunchukConnected() != 0) goto C7C8;
     r30 = 4;
 C7C8:
     if (r30 != 1) goto C81C;
@@ -867,7 +872,7 @@ C974:
 C9B8:
     {
         unsigned long tk = (unsigned long)SCR_TrackGet_C(1);
-        if (tk != (unsigned long)p->f5) goto C9DC;
+        if (tk != (unsigned long)lbl_1_bss_B5C) goto C9DC;
     }
     IV(0x8) = 1;
     goto CA20;
@@ -876,7 +881,7 @@ C9DC:
     ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PushContext(2);
     K3D_BinkResumeCurrentVideo_C();
     K3D_BinkPauseCurrentVideo_C();
-    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)p->f4, 0, 0), 0);
+    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B58, 0, 0), 0);
 CA20:
     Menu_PushMagmaContext(3);
     MGM_PushPageFromName_C("P_50_Signal_lost", 0, 0x32);
@@ -904,7 +909,7 @@ CAC8:
     ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PopContext(2);
     Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
     K3D_BinkResumeCurrentVideo_C();
-    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)p->f4, 0, 0), 1);
+    MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_B58, 0, 0), 1);
     goto CB94;
 CB7C:
     ((RS2_InputManager_libs*)NATIVE_AT(0x13e78))->InputManager_PushContext(2);
@@ -975,15 +980,14 @@ RS2_Menu* RS2_Menu::Create(SCR* scr) { return new RS2_Menu(scr); }
 #pragma push
 #pragma opt_propagation off
 void RS2_Menu::StaticInit() {
-    MenuStatics* p = &lbl_1_bss_B48;
     RS2_Menu_libs::StaticInit();
-    p->f6 = LOA_pt_KeySearchRealAddress(0x0F3035FF, 0);
-    p->f5 = LOA_pt_KeySearchRealAddress(0x0F30360C, 0);
-    p->f4 = LOA_pt_KeySearchRealAddress(0x4D315097, 0);
-    p->f3 = LOA_pt_KeySearchRealAddress(0x1000019B, 0);
-    p->f2 = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    p->f1 = LOA_pt_KeySearchRealAddress(0x4D33123D, 0);
-    p->f0 = LOA_pt_KeySearchRealAddress(0x0B301EF0, 0);
+    lbl_1_bss_B60 = LOA_pt_KeySearchRealAddress(0x0F3035FF, 0);
+    lbl_1_bss_B5C = LOA_pt_KeySearchRealAddress(0x0F30360C, 0);
+    lbl_1_bss_B58 = LOA_pt_KeySearchRealAddress(0x4D315097, 0);
+    lbl_1_bss_B54 = LOA_pt_KeySearchRealAddress(0x1000019B, 0);
+    lbl_1_bss_B50 = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_B4C = LOA_pt_KeySearchRealAddress(0x4D33123D, 0);
+    lbl_1_bss_B48 = LOA_pt_KeySearchRealAddress(0x0B301EF0, 0);
 }
 #pragma pop
 void RS2_Menu::Init(SCR* scr) {}

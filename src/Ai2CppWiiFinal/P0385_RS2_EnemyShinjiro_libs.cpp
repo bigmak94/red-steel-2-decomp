@@ -1347,7 +1347,6 @@ void RS2_EnemyShinjiro_libs::Enemy_FinishKill_Initialize() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 53.1% SfxManager launch argument/temp layout not reproduced
 void RS2_EnemyShinjiro_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_AttachWeapons();
@@ -1355,30 +1354,15 @@ void RS2_EnemyShinjiro_libs::Enemy_AttachWeapons() {
     if (mdf) {
         SKL* skl = SKL_ObjGetByChannel_C((SKL*)mdf, *(long*)((char*)m_vars + 0x3b8));
         if (skl) {
-            vector z1(0.0f, 0.0f, 0.0f);
-            vector z2(0.0f, 0.0f, 0.0f);
-            vector z3(0.0f, 0.0f, 0.0f);
-            vector z4(0.0f, 0.0f, 0.0f);
-            object sk;
-            sk.m_handle = (void*)skl;
-            long id = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-                ->SfxManager_Fx_Launch(ObjMe(), 0, object(), -1, sk, z1, z2, z3, z4, 0, 0.0f, 1.5f, -1);
-            *(long*)((char*)m_initVars + 0xB288) = id;
+            *(long*)((char*)m_initVars + 0xB288) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                ->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB19C), -1, ObjFromHandle((long)skl),
+                    vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.5f, 0);
         }
-    }
-    mdf = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0x21, 0);
-    if (mdf) {
-        SKL* skl = SKL_ObjGetByChannel_C((SKL*)mdf, 0x21);
-        if (skl) {
-            vector z1(0.0f, 0.0f, 0.0f);
-            vector z2(0.0f, 0.0f, 0.0f);
-            vector z3(0.0f, 0.0f, 0.0f);
-            vector z4(0.0f, 0.0f, 0.0f);
-            object sk;
-            sk.m_handle = (void*)skl;
-            long id = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-                ->SfxManager_Fx_Launch(ObjMe(), 0, object(), -1, sk, z1, z2, z3, z4, 0, 0.0f, 1.0f, -1);
-            *(long*)((char*)m_initVars + 0xB28C) = id;
+        SKL* skl2 = SKL_ObjGetByChannel_C((SKL*)mdf, 0x21);
+        if (skl2) {
+            *(long*)((char*)m_initVars + 0xB28C) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                ->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB1A0), -1, ObjFromHandle((long)skl2),
+                    vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
         }
     }
 }
@@ -1643,119 +1627,101 @@ long RS2_EnemyShinjiro_libs::Enemy_ShouldMoveInAttack() {
     return 1;
 }
 
-// NONMATCHING: 60.5% jump-table/random dispatch decoded but shape approximated
+inline vector SE_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SE_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void SE_SightSet(OBJ* o, const vector& s, const vector& u) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&u); }
 long RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartElement(long unused) {
     SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_vars + 0x870) - 0xe <= 1) {
+    long sel;
+    long r31;
+    if ((unsigned long)(*(long*)((char*)m_vars + 0x870) - 0xe) <= 1) {
         Enemy_ForceLockTarget();
     }
     if (*(long*)((char*)m_vars + 0x878) == 0) {
         *(long*)((char*)m_initVars + 0xB29C) = 0;
     }
-    long sel = -1;
-    long c870 = *(long*)((char*)m_vars + 0x870);
-    if (c870 < 0x12) {
-        long n = *(long*)((char*)m_vars + 0x878);
-        if (n > 0) {
-            long vars880 = *(long*)((char*)m_vars + 0x880);
-            if (n > 1) {
-                switch (vars880) {
-                    case 0:
-                    case 1:
-                    case 2:
-                    case 3:
-                    case 4:
-                    case 6:
-                    case 15:
-                        sel = 33; break;
-                    case 7:
-                    case 8:
-                    case 9:
-                    case 10:
-                    case 11:
-                    case 14:
-                    case 16:
-                        sel = 30; break;
-                    case 30:
-                        sel = 31; break;
-                    case 31:
-                        sel = 32; break;
-                    case 33:
-                        sel = 34; break;
-                    case 34:
-                        sel = 35; break;
-                    default: break;
+    long n;
+    sel = -1;
+    if (*(long*)((char*)m_vars + 0x870) < 0x12 && (n = *(long*)((char*)m_vars + 0x878)) > 0) {
+        if (n > 1) {
+            switch (*(long*)((char*)m_vars + 0x880)) {
+            case 30: sel = 0x1f; break;
+            case 31: sel = 0x20; break;
+            case 33: sel = 0x22; break;
+            case 34: sel = 0x23; break;
+            case 7: case 8: case 9: case 10: case 11: case 14: case 16:
+                sel = 0x1e; break;
+            case 0: case 1: case 2: case 3: case 4: case 6: case 15:
+                sel = 0x21; break;
+            }
+        } else {
+            switch (*(long*)((char*)m_vars + 0x880)) {
+            case 28: case 29:
+                sel = MTH_IntRand_C(0, 2) + 0xf; break;
+            case 5: sel = 6; break;
+            case 12: sel = 0xd; break;
+            case 13: sel = 0xe; break;
+            case 40:
+                switch (MTH_IntRand_C(0, 0xb)) {
+                case 0: sel = 0; break;
+                case 1: sel = 1; break;
+                case 2: sel = 2; break;
+                case 3: sel = 3; break;
+                case 4: sel = 4; break;
+                case 5: sel = 7; break;
+                case 6: sel = 8; break;
+                case 7: sel = 9; break;
+                case 8: sel = 0xa; break;
+                case 9: sel = 0xb; break;
                 }
-            } else {
-                switch (vars880) {
-                    case 0:
-                    case 1:
-                    case 2:
-                    case 3:
-                    case 4:
-                    case 6:
-                    case 15:
-                    case 17:
-                    case 42:
-                        { long r = MTH_IntRand_C(0, 6); sel = (r <= 5) ? 0 + r : -1; } break;
-                    case 5:
-                        sel = 6; break;
-                    case 7:
-                    case 8:
-                    case 9:
-                    case 10:
-                    case 11:
-                    case 16:
-                    case 18:
-                    case 41:
-                        { long r = MTH_IntRand_C(0, 6); sel = (r <= 5) ? 7 + r : -1; } break;
-                    case 12:
-                        sel = 13; break;
-                    case 13:
-                        sel = 14; break;
-                    case 28:
-                    case 29:
-                        sel = 0xf + MTH_IntRand_C(0, 2); break;
-                    case 40:
-                        { long r = MTH_IntRand_C(0, 11); static const long tb[10] = {0,1,2,3,4,7,8,9,10,11}; sel = (r <= 9) ? tb[r] : -1; } break;
-                    default: break;
+                break;
+            case 7: case 8: case 9: case 10: case 11: case 16: case 18: case 41:
+                switch (MTH_IntRand_C(0, 6)) {
+                case 0: sel = 0; break;
+                case 1: sel = 1; break;
+                case 2: sel = 2; break;
+                case 3: sel = 3; break;
+                case 4: sel = 4; break;
+                case 5: sel = 5; break;
                 }
+                break;
+            case 0: case 1: case 2: case 3: case 4: case 6: case 15: case 17: case 42:
+                switch (MTH_IntRand_C(0, 6)) {
+                case 0: sel = 7; break;
+                case 1: sel = 8; break;
+                case 2: sel = 9; break;
+                case 3: sel = 0xa; break;
+                case 4: sel = 0xb; break;
+                case 5: sel = 0xc; break;
+                }
+                break;
             }
         }
-    } else if (c870 == 0x14) {
-        sel = 0x17 + MTH_IntRand_C(0, 4);
+    } else if (*(long*)((char*)m_vars + 0x870) == 0x14) {
+        sel = MTH_IntRand_C(0, 5) + 0x17;
     }
-    long r31 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(sel);
-    long anim = *(long*)((char*)m_initVars + 0x2f04);
-    if (anim != -1 && *(long*)((char*)m_vars + 0x878) > 0 && *(long*)((char*)m_initVars + 0x2f38) >= 4
-        && *(long*)((char*)m_initVars + 0x94) == 1 && *(long*)((char*)m_initVars + 0x2c) == 1
-        && *(long*)((char*)m_initVars + 0x3c) == 4) {
-        float dur = Enemy_GetAnimDuration(anim);
-        long c870b = *(long*)((char*)m_vars + 0x870);
-        long c878 = *(long*)((char*)m_vars + 0x878);
-        *(float*)((char*)m_initVars + c870b * 0x210 + c878 * 0x2c + 0xB1 * 0 + 0x584c) = 1.5f * dur;
+    if (sel != -1) {
+        r31 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(sel);
+    } else {
+        r31 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(-1);
+    }
+    if (*(long*)((char*)m_initVars + 0x2f04) != -1 && *(long*)((char*)m_vars + 0x878) > 0
+        && *(long*)((char*)m_initVars + 0x2f38) >= 4 && *(long*)((char*)m_initVars + 0x94) == 1
+        && *(long*)((char*)m_initVars + 0x2c) == 1 && *(long*)((char*)m_initVars + 0x3c) == 4) {
+        *(float*)((char*)m_initVars + 0x584c + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c)
+            = 1.5f * Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2f04));
     }
     if (*(long*)((char*)m_initVars + 0x2f28) != -1) {
         *(long*)((char*)m_initVars + 0xB294) = ACT_ActionItemsNbGet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0x2f28));
         *(long*)((char*)m_initVars + 0xB298) = 0;
     }
-    if (*(long*)((char*)m_initVars + 0xB190) != 0) {
-        long c880 = *(long*)((char*)m_vars + 0x880);
-        if (c880 == 0x29 || c880 == 0x2a) {
-            vector z(0.0f, 0.0f, 0.0f);
-            vector pos;
-            OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            object me = ObjMe();
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-                ->SfxManager_Fx_Fire_AtPosition(me, 0, object(), z, pos, z);
-        }
+    if (*(long*)((char*)m_initVars + 0xB190) != 0 && (unsigned long)(*(long*)((char*)m_vars + 0x880) - 0x29) <= 1) {
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB190), SE_PosOf(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f));
     }
     if (*(long*)((char*)m_vars + 0x880) == 0x28) {
         Enemy_SetEnabledGravity(0);
-        vector up(0.0f, 0.0f, 1.0f);
-        vector sight;
-        OBJ_SightGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&sight);
-        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&up);
+        SE_SightSet(m_obj, SE_SightOf(SCR_MainActorGet_C(0)), vector(0.0f, 0.0f, 1.0f));
     }
     *(long*)((char*)m_initVars + 0x2e1c) = 0;
     return r31;
@@ -1775,13 +1741,16 @@ long RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_EndElement() {
     return RS2_Enemy_libs::Enemy_ProcessCombo_EndElement();
 }
 
-// NONMATCHING: 41.7% shockwave/vector plumbing and mid-section cases approximated
+vector operator*(const vector& v, float f);
+inline vector SS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector SS_Add(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+// NONMATCHING: 83.6% only the inline S_DamageContext by-value copy (open problem) differs; logic verified
 void RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartSection(long s) {
     SCR2CPP_Context ctx(m_scr);
-    long c870 = *(long*)((char*)m_vars + 0x870);
-    if (c870 == 0x15) {
+    switch (*(long*)((char*)m_vars + 0x870)) {
+    case 0x15:
         if (s == 4) {
-            Enemy_DamageContextOut_Update();
+            RS2_Enemy_libs::Enemy_DamageContextOut_Update();
             *(long*)((char*)m_initVars + 0x2c) = 1;
             *(long*)((char*)m_initVars + 0x3c) = 3;
             *(float*)((char*)m_initVars + 0x5c) = 10.0f;
@@ -1789,62 +1758,87 @@ void RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartSection(long s) {
             OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x848), (MTH_tt_Vector3*)&pos);
             OBJ* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0xB198), 0, 0);
             if (mdf) {
-                vector sight(0.0f, 0.0f, 1.0f);
-                OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-                ((RS2_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Shockwave_Init(S_DamageContext(), pos, sight, vector(0.0f, 0.0f, 0.0f), ObjMe());
+                ((RS2_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Shockwave_Init(*(S_DamageContext*)((char*)m_initVars + 0x24), pos, SS_SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), ObjMe());
                 ((RS2_Shockwave_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Shockwave_Launch();
             }
         }
-    } else if (c870 == 0x16) {
+        break;
+    case 0x16:
         if (s == 4) {
-            OBJ* mainObj = (OBJ*)SCR_ObjMe_C();
-            SKL* skl = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(mainObj, 6, 0), 0x21);
-            if (skl) {
-                vector z1(0.0f, 0.0f, 0.0f);
-                vector z2(0.0f, 0.0f, 0.0f);
-                (void)z1;
-                (void)z2;
+            OBJ* m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
+            if (m) {
+                SKL* skl = SKL_ObjGetByChannel_C((SKL*)m, 0x21);
+                if (skl) {
+                    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                        ->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)((char*)m_initVars + 0xB1A4), -1, ObjFromHandle((long)skl),
+                            vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+                }
             }
         }
-    } else {
-        if (s == 2) {
-            long c880 = *(long*)((char*)m_vars + 0x880);
-            if (c880 - 0x29 <= 1 && (unsigned long)(c880 - 0x29) <= 1) {
+        break;
+    default:
+        switch (s) {
+        case 2:
+            if ((unsigned long)(*(long*)((char*)m_vars + 0x880) - 0x29) <= 1) {
                 vector p;
                 OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p);
                 vector sight;
                 OBJ_SightGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&sight);
-                vector np(p.x + sight.x * 9.0f, p.y + sight.y * 9.0f, p.z + sight.z * 9.0f);
-                OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&np);
+                OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&SS_Add(p, sight * 4.5f));
             }
-        } else if (s == 4) {
+            break;
+        case 4:
             OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0x3c0), 1);
             *(long*)((char*)m_vars + 0x888) = 1;
-        } else if (s == 8) {
-            long t = *(long*)((char*)m_initVars + 0x48);
-            if ((unsigned long)(t - 1) <= 1) {
+            break;
+        case 8:
+            if ((unsigned long)(*(long*)((char*)m_initVars + 0x48) - 1) <= 1) {
                 if (*(long*)((char*)m_initVars + 0x94) == 1) {
                     *(long*)((char*)m_initVars + 0x2f84) = 0x16;
+                    *(float*)((char*)m_initVars + 0xB2A4) = 2.5f;
+                    *(float*)((char*)m_initVars + 0xB2A8) = 2.5f;
                     *(long*)((char*)m_vars + 0x890) = 1;
                     *(long*)((char*)m_vars + 0x8dc) = 0;
                     *(long*)((char*)m_vars + 0x888) = 3;
+                } else {
+                    if (*(long*)((char*)m_initVars + 0x94) == 4) {
+                        *(long*)((char*)m_initVars + 0xB29C) += 1;
+                        if (*(long*)((char*)m_initVars + 0xB29C) >= *(long*)((char*)m_initVars + 0xB2AC)) {
+                            *(long*)((char*)m_initVars + 0x2e20) = 1;
+                            *(long*)((char*)m_initVars + 0x2f84) = MTH_IntRand_C(0, 2) + 0x131;
+                            *(float*)((char*)m_initVars + 0x2f90) = 3.0f;
+                            *(long*)((char*)m_initVars + 0x2f9c) = -1;
+                            *(long*)((char*)m_vars + 0x890) = 1;
+                            *(long*)((char*)m_vars + 0x8dc) = 0;
+                            *(long*)((char*)m_vars + 0x888) = 3;
+                            break;
+                        }
+                    }
+                    *(long*)((char*)m_vars + 0x888) = 1;
                 }
             }
+            break;
+        case 0x10:
+            OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0x3c0), 0);
+            if (*(long*)((char*)m_vars + 0x888) != 3) {
+                *(long*)((char*)m_vars + 0x888) = 1;
+            }
+            break;
         }
+        break;
     }
 }
 
 struct ACT;
 void* ACT_ItemCurGet_C(ACT* a);
-// NONMATCHING: 83.5% dead switch/local not reproduced
 long RS2_EnemyShinjiro_libs::Enemy_ActionCombo_UpdateStrike() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0xB294) > 1) {
-        void* cur = ACT_ItemCurGet_C(*(ACT**)((char*)m_vars + 0x18));
-        if (cur != *(void**)((char*)m_initVars + 0xB298)) {
-            *(void**)((char*)m_initVars + 0xB298) = cur;
-            long z = 0;
-            if (z == 0) {
+        long cur = (long)ACT_ItemCurGet_C(*(ACT**)((char*)m_vars + 0x18));
+        if (cur != *(long*)((char*)m_initVars + 0xB298)) {
+            *(long*)((char*)m_initVars + 0xB298) = cur;
+            *(long*)((char*)m_vars + 0x93c) = 0;
+            if (*(long*)((char*)m_initVars + 0x2f6c) == 0) {
                 Enemy_InflictDamageOnMyTarget();
             }
         }
@@ -1901,13 +1895,13 @@ END:
     ;
 }
 
-// NONMATCHING: 65.4% dead attack-id switch dropped by compiler
 void RS2_EnemyShinjiro_libs::Enemy_NotifyDodge(long kind) {
     SCR2CPP_Context ctx(m_scr);
     if (*(float*)((char*)m_initVars + 0xB2A8) > 0.0f) {
         return;
     }
-    if (SCR_TrackGet_C(1) == lbl_1_bss_E48) {
+    unsigned long tr = SCR_TrackGet_C(1);
+    if (tr == lbl_1_bss_E48) {
         return;
     }
     if (*(long*)((char*)m_vars + 0x8dc) != 0) {
@@ -1915,12 +1909,12 @@ void RS2_EnemyShinjiro_libs::Enemy_NotifyDodge(long kind) {
     }
     if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
             ->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe())) {
-        long k = 8;
+        *(long*)((char*)m_vars + 0x8dc) = 8;
         switch (kind) {
-        case 2: k = 0x11; break;
-        case 3: k = 0x12; break;
-        case 0: k = 0x13; break;
-        case 1: k = 0x14; break;
+        case 2: *(long*)((char*)m_vars + 0x8e0) = 0x11; break;
+        case 3: *(long*)((char*)m_vars + 0x8e0) = 0x12; break;
+        case 0: *(long*)((char*)m_vars + 0x8e0) = 0x13; break;
+        case 1: *(long*)((char*)m_vars + 0x8e0) = 0x14; break;
         }
         if (Enemy_IsAttacking()) {
             Enemy_ChooseAttack();
@@ -2002,71 +1996,192 @@ R1:
 }
 
 // attack picks, thresholds on vars+0x5c0) is approximated; the exact case grouping is not reproduced.
-// NONMATCHING: 22.2% structural draft; the attack state machine is approximated
+// Enemy_ChooseAttack: rewritten from the asm (jump table 23BE0, block order kept)
+long MTH_IntModulo_C(long a, long b);
+float MTH_VecDistance_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+struct sAttackDescriptor { char pad[4]; sAttackDescriptor& operator=(const sAttackDescriptor&); };
+#define CA_MV(T, o) (*(T*)((char*)m_vars + (o)))
+#define CA_IV(T, o) (*(T*)((char*)m_initVars + (o)))
+#define CA_R16() do { CA_MV(long, 0x870) = MTH_IntRand_C(0, 0x10); if (CA_MV(long, 0x870) == CA_MV(long, 0x874)) CA_MV(long, 0x870) = MTH_IntModulo_C(CA_MV(long, 0x870) + 1, 0x10); } while (0)
+
 void RS2_EnemyShinjiro_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
-    float dist = *(float*)((char*)m_vars + 0x5c0);
-    if (*(long*)((char*)m_vars + 0x8dc) != 0) {
-        long sub = *(long*)((char*)m_vars + 0x8e0);
-        if (sub - 9 >= 0 && (unsigned long)(sub - 9) <= 0xe) {
-            long k = *(long*)((char*)m_initVars + 0xAC);
-            if (k == 1) {
-                *(long*)((char*)m_vars + 0x870) = 0x22;
-            } else if (k == 2) {
-                *(long*)((char*)m_vars + 0x870) = 0x23;
-            } else if (k == 4) {
-                *(long*)((char*)m_vars + 0x870) = 0x21;
-            } else if (k == 8) {
-                *(long*)((char*)m_vars + 0x870) = 0x20;
-            } else if (k == 0x100) {
-                *(long*)((char*)m_vars + 0x870) = 0x21;
+    vector v8;
+    if (CA_MV(long, 0x8dc) != 0) {
+        switch ((unsigned long)(CA_MV(long, 0x8e0) - 9)) {
+        case 0: case 1: case 2: case 3:
+            switch (CA_IV(long, 0xac)) {
+            case 1: CA_MV(long, 0x870) = 0x22; break;
+            case 2: CA_MV(long, 0x870) = 0x23; break;
+            case 4: CA_MV(long, 0x870) = 0x21; break;
+            case 8: CA_MV(long, 0x870) = 0x20; break;
+            case 0x100: CA_MV(long, 0x870) = 0x21; break;
             }
-        } else {
-            *(long*)((char*)m_vars + 0x870) = 0x1e + MTH_IntRand_C(0, 2);
+            break;
+        case 12:
+            CA_MV(long, 0xa20) = 2;
+            if (CA_MV(float, 0x5c0) > 5.0f) {
+                CA_MV(long, 0x870) = 0x14;
+            } else {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xe;
+            }
+            break;
+        case 8:
+            if (CA_MV(float, 0x5c0) > 12.0f) {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xc;
+            } else {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xe;
+            }
+            break;
+        case 9:
+            CA_MV(long, 0xa20) = 2;
+            if (CA_MV(float, 0x5c0) > 12.0f) {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+            } else {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xc;
+            }
+            break;
+        case 10:
+            if (CA_MV(float, 0x5c0) > 5.0f) {
+                if (CA_MV(float, 0x5c0) > 12.0f) {
+                    CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+                } else {
+                    CA_MV(long, 0x870) = 0x14;
+                }
+            } else {
+                CA_R16();
+            }
+            break;
+        case 11:
+            if (CA_MV(float, 0x5c0) > 5.0f) {
+                if (CA_MV(float, 0x5c0) > 12.0f) {
+                    CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+                } else {
+                    CA_MV(long, 0x870) = 0x14;
+                }
+            } else {
+                CA_R16();
+            }
+            break;
+        case 7:
+            if (CA_MV(float, 0x5c0) > 12.0f) {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+            } else if (CA_MV(float, 0x5c0) > 10.0f) {
+                if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsPowerCharged() != 0) {
+                    CA_MV(long, 0x870) = 0x14;
+                } else {
+                    CA_MV(long, 0xa20) = 2;
+                    CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xc;
+                }
+            } else if (CA_MV(float, 0x5c0) > 8.0f) {
+                CA_MV(long, 0x870) = 0x15;
+            } else {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 0xe);
+                if (CA_MV(long, 0x870) == CA_MV(long, 0x874)) {
+                    CA_MV(long, 0x870) = 0x16;
+                }
+            }
+            break;
+        case 13:
+            if (CA_MV(float, 0x5c0) > 12.0f) {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+            } else {
+                CA_MV(long, 0x870) = 0x19;
+            }
+            if (CA_MV(long, 0x870) == CA_MV(long, 0x874)) {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x12;
+            }
+            break;
+        case 14:
+            if (CA_MV(float, 0x5c0) > 12.0f) {
+                CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+            } else {
+                CA_MV(long, 0x870) = 0x1a;
+            }
+            if (CA_MV(long, 0x870) == CA_MV(long, 0x874)) {
+                CA_MV(long, 0x870) = 0x1d;
+            }
+            break;
+        case 5:
+            CA_MV(long, 0x870) = 0x1c;
+            break;
+        default:
+            CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
+            break;
         }
-        return;
-    }
-    long cur = *(long*)((char*)m_vars + 0x874);
-    if (cur == 0x15 || cur == 0x16) {
-        *(long*)((char*)m_vars + 0xa20) = 2;
-        if (dist > 10.0f) {
-            *(long*)((char*)m_vars + 0x870) = 0x1e + MTH_IntRand_C(0, 2);
+    } else switch (CA_MV(long, 0x874)) {
+    case 0x15: case 0x16:
+        CA_MV(long, 0xa20) = 2;
+        if (CA_MV(float, 0x5c0) > 10.0f) {
+            CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e;
         } else {
-            *(long*)((char*)m_vars + 0x870) = 0xc + MTH_IntRand_C(0, 2);
+            CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0xc;
         }
-    } else if (cur >= 0x12 && cur <= 0x13) {
-        *(long*)((char*)m_vars + 0xa20) = 2;
-        if (dist > 3.0f) {
-            *(long*)((char*)m_vars + 0x870) = 0x15 + MTH_IntRand_C(0, 2);
+        break;
+    case 0x12: case 0x13:
+        CA_MV(long, 0xa20) = 2;
+        if (CA_MV(float, 0x5c0) > 8.0f) {
+            CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x15;
         } else {
-            *(long*)((char*)m_vars + 0x870) = MTH_IntRand_C(0, 16);
+            CA_R16();
         }
+        break;
+    default:
+    if (CA_MV(float, 0x5c0) > 12.0f) {
+        CA_MV(long, 0xa20) = 1;
+        do {
+            switch (MTH_IntRand_C(0, 4)) {
+            case 0: CA_MV(long, 0x870) = MTH_IntRand_C(0, 1) + 0xc; break;
+            case 1: CA_MV(long, 0x870) = 0x14; break;
+            case 2: CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x1e; break;
+            case 3: CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x15; break;
+            }
+        } while (CA_MV(long, 0x870) == CA_MV(long, 0x874));
     } else {
-        if (dist > 3.0f) {
-            *(long*)((char*)m_vars + 0xa20) = 1;
-            *(long*)((char*)m_vars + 0x870) = 0x1e + MTH_IntRand_C(0, 2);
-        } else {
-            *(long*)((char*)m_vars + 0x870) = MTH_IntRand_C(0, 16);
-        }
+        CA_MV(long, 0xa20) = 2;
+        do {
+            switch (MTH_IntRand_C(0, 3)) {
+            case 0: CA_MV(long, 0x870) = MTH_IntRand_C(0, 0xc); break;
+            case 1: CA_MV(long, 0x870) = MTH_IntRand_C(0, 2) + 0x12; break;
+            case 2: CA_MV(long, 0x870) = MTH_IntRand_C(0, 3) + 0xc; break;
+            }
+        } while (CA_MV(long, 0x870) == CA_MV(long, 0x874));
     }
+        break;
+    }
+    CA_MV(long, 0x874) = CA_MV(long, 0x870);
+    CA_MV(long, 0x878) = 0;
+    {
+        char* tp = (char*)m_initVars + CA_MV(long, 0x870) * 0x210;
+        tp = tp + CA_MV(long, 0x878) * 0x2c;
+        CA_MV(long, 0x880) = *(long*)(tp + 0x5834);
+    }
+    *(sAttackDescriptor*)((char*)m_initVars + 0x2ef4) = *(sAttackDescriptor*)((char*)m_initVars + CA_MV(long, 0x880) * 0xdc + 0x2fd0);
+    CA_MV(float, 0x8ec) = *(float*)((char*)m_initVars + CA_MV(long, 0x880) * 0xdc + 0x3030);
+    Enemy_SetToMoveInfo();
+    CA_MV(float, 0x5f0) = CA_MV(float, 0x5e0);
+    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v8);
+    CA_MV(float, 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_vars + 0x5d4), (MTH_tt_Vector3*)&v8);
 }
 
 struct ACT;
-ACT* ACT_LoopItemGet_C(ACT* a, long idx);
+long ACT_LoopItemGet_C(ACT* a, long idx);
 float TIME_Get_C();
 long MTH_IntRand_C(long a, long b);
-// NONMATCHING: 48.7% dead loads and ACT loop tail not reproduced
 void RS2_EnemyShinjiro_libs::Enemy_InitRafale() {
     SCR2CPP_Context ctx(m_scr);
-    char* v = (char*)m_vars;
-    *(float*)(v + 0x9a4) = 0.2f;
-    *(float*)(v + 0x9a8) = 0.2f;
-    *(long*)(v + 0x998) = MTH_IntRand_C(2, 5);
-    *(float*)(v + 0x99c) = 0.2f;
-    *(long*)(v + 0x994) = *(long*)(v + 0x998);
-    *(float*)(v + 0x1f40) = 0.0f;
-    *(float*)(v + 0x9a0) = TIME_Get_C() - *(float*)(v + 0x99c);
-    ACT_LoopItemGet_C(*(ACT**)(v + 0x18), *(long*)((char*)m_initVars + 0x2f28));
+    *(float*)((char*)m_vars + 0x9a4) = 0.2f;
+    *(float*)((char*)m_vars + 0x9a8) = 0.2f;
+    *(long*)((char*)m_vars + 0x998) = MTH_IntRand_C(2, 5);
+    *(float*)((char*)m_vars + 0x99c) = 0.2f;
+    *(long*)((char*)m_vars + 0x994) = *(long*)((char*)m_vars + 0x998);
+    *(long*)((char*)m_vars + 0x9ac) = 1;
+    *(float*)((char*)m_vars + 0x1f40) = 0.0f;
+    *(float*)((char*)m_vars + 0x9a0) = TIME_Get_C() - *(float*)((char*)m_vars + 0x99c);
+    *(long*)((char*)m_initVars + 0x2f40) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x301c);
+    *(long*)((char*)m_initVars + 0x2f38) = *(long*)((char*)m_initVars + *(long*)((char*)m_vars + 0x880) * 0xdc + 0x3014);
+    long v = ACT_LoopItemGet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0x2f28)) + 1;
+    *(long*)((char*)m_vars + 0x9b8) = (v != 0);
 }
 
 long RS2_EnemyShinjiro_libs::Enemy_IsRafaleDone() {
@@ -2083,44 +2198,111 @@ ZERO:
     return 0;
 }
 
-// NONMATCHING: 71.9% native-object virtual calls (slots 0xd0/0xe0) omitted
+struct ShinjNat : public virtual SCR2CPP_Root {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual void v21();
+    virtual void v22();
+    virtual void v23();
+    virtual void v24();
+    virtual void v25();
+    virtual void v26();
+    virtual void v27();
+    virtual void v28();
+    virtual void v29();
+    virtual void v30();
+    virtual void v31();
+    virtual void v32();
+    virtual void v33();
+    virtual void v34();
+    virtual void v35();
+    virtual void v36();
+    virtual void v37();
+    virtual void v38();
+    virtual void v39();
+    virtual void v40();
+    virtual void v41();
+    virtual void v42();
+    virtual void v43();
+    virtual void v44();
+    virtual void v45();
+    virtual void v46();
+    virtual void v47();
+    virtual void v48();
+    virtual void v49();
+    virtual void v50(long);
+    virtual void v54_pad51();
+    virtual void v54_pad52();
+    virtual void v54_pad53();
+    virtual void v54(object, vector, vector, long);
+};
 void RS2_EnemyShinjiro_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
-    char* v = (char*)m_vars;
-    if (*(long*)(v + 0x9b8) != 0 && *(long*)(v + 0x9ac) != 0) {
-        float f31 = (*(long*)(v + 0x998) > 0) ? *(float*)(v + 0x9a4) : *(float*)(v + 0x9a8);
-        float t = TIME_Get_C();
-        if (t > f31 + (*(float*)(v + 0x9a0) + *(float*)(v + 0x99c))) {
-            *(long*)(v + 0x9ac) = 0;
+    char* vars = (char*)m_vars;
+    if (*(long*)(vars + 0x9b8) != 0 && *(long*)(vars + 0x9ac) != 0) {
+        float f31;
+        if (*(long*)(vars + 0x998) > 0) {
+            f31 = *(float*)(vars + 0x9a4);
+        } else {
+            f31 = *(float*)(vars + 0x9a8);
+        }
+        if (TIME_Get_C() > f31 + (*(float*)(vars + 0x9a0) + *(float*)(vars + 0x99c))) {
+            *(long*)(vars + 0x9ac) = 0;
         } else {
             return;
         }
-    } else if (*(long*)(v + 0x998) <= 0) {
-        return;
+    } else {
+        if (*(long*)(vars + 0x998) <= 0) {
+            return;
+        }
     }
-    if (*(long*)(v + 0x990) == 0 || *(long*)(v + 0x998) <= 0) {
-        *(long*)(v + 0x998) = 0;
+    vars = (char*)m_vars;
+    if (*(long*)(vars + 0x990) == 0 || *(long*)(vars + 0x998) <= 0) {
+        *(long*)(vars + 0x998) = 0;
         return;
     }
     long r29 = 0;
-    if (*(long*)(v + 0x9b8) != 0) {
-        float t = TIME_Get_C();
-        if (t > *(float*)(v + 0x9a0) + *(float*)(v + 0x99c)) {
+    if (*(long*)(vars + 0x9b8) != 0) {
+        if (TIME_Get_C() > *(float*)(vars + 0x9a0) + *(float*)(vars + 0x99c)) {
             r29 = 1;
-            if (MTH_IntRand_C(0, 3) > 0) {
-                *(float*)(v + 0x99c) = 0.2f;
-            } else {
-                *(float*)(v + 0x99c) = 0.1f;
-            }
+            float fr = (MTH_IntRand_C(0, 3) > 0) ? 0.2f : 0.1f;
+            *(float*)((char*)m_vars + 0x99c) = fr;
         }
-    } else if (Enemy_IsAnimFinished()) {
-        r29 = 1;
-        Enemy_PlayAnimTimed(*(long*)((char*)m_initVars + 0x2f28), 0.2f, 15.0f);
+    } else {
+        if (Enemy_IsAnimFinished()) {
+            r29 = 1;
+            Enemy_PlayAnimTimed(*(long*)((char*)m_initVars + 0x2f28), 0.2f, 15.0f);
+        }
     }
-    if (r29) {
+    if (r29 != 0) {
         Enemy_UpdateShootSequence();
-        *(float*)(v + 0x9a0) = TIME_Get_C();
-        *(long*)(v + 0x998) = *(long*)(v + 0x998) - 1;
+        if (*(long*)((char*)m_vars + 0x8a8) != 0) {
+            ShinjNat* o = (ShinjNat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8));
+            o->v50(0x14);
+            ((ShinjNat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8)))->v54(ObjFromHandle(SCR_ObjMe_C()), *(vector*)((char*)m_vars + 0x948), *(vector*)((char*)m_vars + 0x954), 0);
+        }
+        *(float*)((char*)m_vars + 0x9a0) = TIME_Get_C();
+        *(long*)((char*)m_vars + 0x998) = *(long*)((char*)m_vars + 0x998) - 1;
     }
 }
 
@@ -2130,38 +2312,29 @@ float ACT_CurDurationGet_C(ACT* a);
 float ACT_ItemCurTimeRatioGet_C(ACT* a);
 void ACT_MBMoveGet_C(ACT* a, MTH_tt_Vector3* out);
 void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
-void MTH_VecNorm_C(MTH_tt_Vector3* a);
+float MTH_VecNorm_C(MTH_tt_Vector3* a);
 float MTH_FloatLimit_C(float v, float lo, float hi);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* out);
-// NONMATCHING: 67.8% float register flow across engine calls not reproduced
+inline vector UmMBMove(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector UmL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector UmSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) void UmStore(char* d, const vector& v) { *(float*)(d + 0x1f44) = v.x; *(float*)(d + 0x1f48) = v.y; *(float*)(d + 0x1f4c) = v.z; }
 void RS2_EnemyShinjiro_libs::Enemy_UpdateMoveDuringSlash(float unused) {
     SCR2CPP_Context ctx(m_scr);
-    ACT* act = *(ACT**)((char*)m_vars + 0x18);
-    ACT_CurGet_C(act);
-    float dur = ACT_CurDurationGet_C(act);
-    float ratio = ACT_ItemCurTimeRatioGet_C(act);
-    float p = (1.0f - ratio) * dur;
-    if (p > 0.0f) {
+    ACT_CurGet_C(*(ACT**)((char*)m_vars + 0x18));
+    float dur = ACT_CurDurationGet_C(*(ACT**)((char*)m_vars + 0x18));
+    float t = 1.0f - ACT_ItemCurTimeRatioGet_C(*(ACT**)((char*)m_vars + 0x18));
+    t = t * dur;
+    if (t > 0.0f) {
         float dt = TIME_GetDT_C();
-        MTH_tt_Vector3 mv;
-        ACT_MBMoveGet_C(act, &mv);
-        MTH_tt_Vector3 g;
-        MTH_VecLocalToGlobal_C(m_obj, &mv, &g);
-        MTH_tt_Vector3 n;
-        n.x = g.x / dt;
-        n.y = g.y / dt;
-        n.z = g.z / dt;
-        MTH_VecNorm_C(&n);
-        float f = 1.0f;
-        long st = *(long*)((char*)m_vars + 0x88c);
-        if (st == 2 || st == 4) {
-            f = MTH_FloatLimit_C((*(float*)((char*)m_vars + 0x5c0) - 4.5f) / p - ratio, 0.0f, 20.0f);
+        const vector* g;
+        vector v38(g->x / dt, g->y / dt, (g = &UmL2G(m_obj, UmMBMove(*(ACT**)((char*)m_vars + 0x18))))->z / dt);
+        float len = MTH_VecNorm_C((MTH_tt_Vector3*)&v38);
+        float f31 = 0.0f;
+        if (*(long*)((char*)m_vars + 0x88c) == 2 || *(long*)((char*)m_vars + 0x88c) == 4) {
+            f31 = MTH_FloatLimit_C((*(float*)((char*)m_vars + 0x5c0) - 4.5f) / t - len, 0.0f, 20.0f);
         }
-        MTH_tt_Vector3 sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        *(float*)((char*)m_vars + 0x1f44) = sight.x * f;
-        *(float*)((char*)m_vars + 0x1f48) = sight.y * f;
-        *(float*)((char*)m_vars + 0x1f4c) = sight.z * f;
+        UmStore((char*)m_vars, UmSightOf(m_obj) * f31);
     }
 }
 

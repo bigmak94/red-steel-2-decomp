@@ -83,12 +83,12 @@ public:
     RS2_SafePlace_Shop(SCR* scr);
     static void StaticInit();
     void Init(SCR* scr);
+    virtual ~RS2_SafePlace_Shop();
     virtual Damage_LIB* Cast_Damage_LIB();
     virtual CheckPoint_LIB* Cast_CheckPoint_LIB();
     virtual Message_LIB* Cast_Message_LIB();
     virtual Ingredient_LIB* Cast_Ingredient_LIB();
     virtual Quest_LIB* Cast_Quest_LIB();
-    virtual ~RS2_SafePlace_Shop();
     static RS2_SafePlace_Shop* Create(SCR*);
     static long TRACK_RS2_SafePlace_Shop_Init(void*, unsigned long);
     long _RS2_SafePlace_Shop_Init();

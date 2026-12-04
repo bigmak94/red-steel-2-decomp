@@ -1,7 +1,9 @@
 #include "ai2cpp/interfaces.h"
 struct MDF; struct S_FightEvent; struct SCR_tt_Trigger_;
-static OBJ* lbl_1_bss_5EC;
-static OBJ* lbl_1_bss_5E8;
+object lbl_1_bss_5E8;  // constructed by this unit's static initializer (fn_1_FAA28)
+#define lbl_1_bss_5E8 (*(OBJ**)&lbl_1_bss_5E8)
+object lbl_1_bss_5EC;  // constructed by this unit's static initializer (fn_1_FAA28)
+#define lbl_1_bss_5EC (*(OBJ**)&lbl_1_bss_5EC)
 extern void* lbl_1_bss_600;
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 void* SCR_go_GetNativeObject(SCR* scr);

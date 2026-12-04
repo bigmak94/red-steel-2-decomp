@@ -191,33 +191,33 @@ void RS2_SafePlaceManager_Saloon_libs::SafePlaceManager_Shop_ChangeRenderList(lo
     }
 }
 
-// NONMATCHING: 73% stack frame is 0x60 bytes larger than the original (extra locals / temporaries), loop register schedule differs
+struct V3 { float x, y, z; V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline vector SAL_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SAL_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SAL_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SAL_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SAL_View3DV(const V3& v) { vector r; CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector SAL_Neg(const vector& v) { return vector(-v.x, -v.y, -v.z); }
+inline void SAL_HorSetP(OBJ* o, const vector& h, MTH_tt_Vector3* u) { OBJ_HorizonSet_C(o, (MTH_tt_Vector3*)&h, u); }
+#define SAL_O(i) (*(OBJ**)((char*)m_vars + (i) * 4 + 0x3c))
+#define SAL_V(i, off) (*(vector*)((char*)m_initVars + (i) * 12 + (off)))
+#define SAL_M(i, off) (*(MTH_tt_Matrix44*)((char*)m_initVars + (i) * 0x40 + (off)))
 void RS2_SafePlaceManager_Saloon_libs::SafePlaceManager_Saloon_UpdateSnapPos() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     switch (FLD(long, m_initVars, 0x34)) {
     case 0:
         if (FLD(long, m_initVars, 0x238) == 0 && FLD(long, m_initVars, 0x234) != 0) {
             FLD(long, m_initVars, 0x234) = 0;
-            for (long i = 0, p40 = 0, p12 = 0; i < 4; i++, p40 += 0x40, p12 += 0xc) {
-                vector a = FLD(vector, (char*)m_initVars + p12, 0x2cc);
-                vAvgInit(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x35c), a);
-                vector b = FLD(vector, (char*)m_initVars + p12, 0x2fc);
-                vAvgInit(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x45c), b);
+            for (i = 0; i < 4; i++) {
+                vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x35c + i * 0x40), *(vector*)((char*)m_initVars + 0x2cc + i * 12));
+                vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x45c + i * 0x40), *(vector*)((char*)m_initVars + 0x2fc + i * 12));
             }
         }
         if (FLD(long, m_initVars, 0x238) == 0) {
-            for (long i = 0, p40 = 0, p12 = 0, p4 = 0; i < 4; i++, p40 += 0x40, p12 += 0xc, p4 += 4) {
-                vector v13c = vector(0.05f, 0.05f, 0.05f);
-                vector a148 = FLD(vector, (char*)m_initVars + p12, 0x23c);
-                float dt = TIME_GetDT_C();
-                vector r154 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x35c), a148, v13c, dt);
-                OBJ_PosSet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &r154);
-                MTH_tt_Vector3* pv = (MTH_tt_Vector3*)((char*)m_initVars + p12 + 0x29c);
-                vector v10c = vector(0.05f, 0.05f, 0.05f);
-                vector a118 = FLD(vector, (char*)m_initVars + p12, 0x26c);
-                dt = TIME_GetDT_C();
-                vector r124 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x45c), a118, v10c, dt);
-                OBJ_HorizonSet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &r124, pv);
+            for (i = 0; i < 4; i++) {
+                OBJ_PosSet_C(SAL_O(i), (MTH_tt_Vector3*)&vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), SAL_M(i, 0x35c), SAL_V(i, 0x23c), vector(0.05f, 0.05f, 0.05f), TIME_GetDT_C()));
+                SAL_HorSetP(SAL_O(i), vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), SAL_M(i, 0x45c), SAL_V(i, 0x26c), vector(0.05f, 0.05f, 0.05f), TIME_GetDT_C()), (MTH_tt_Vector3*)((char*)m_initVars + 0x29c + i * 12));
             }
         }
         break;
@@ -229,46 +229,21 @@ void RS2_SafePlaceManager_Saloon_libs::SafePlaceManager_Saloon_UpdateSnapPos() {
             if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70)))->PC_IsSynchroFinished() != 0) {
                 FLD(long, m_initVars, 0x234) = 1;
                 FLD(long, m_initVars, 0x238) = 0;
-                for (long i = 0, p4 = 0, p12 = 0, p40 = 0; i < 4; i++, p4 += 4, p12 += 0xc, p40 += 0x40) {
-                    vector p;
-                    OBJ_PosGet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &p);
-                    FLD(vector, (char*)m_initVars + p12, 0x23c) = p;
-                    vector h;
-                    OBJ_HorizonGet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &h);
-                    FLD(vector, (char*)m_initVars + p12, 0x26c) = h;
-                    float x = 0.2f * (float)(i + 1);
-                    vector d0(x, 0.5f, 0.4f);
-                    vector dc;
-                    CAM_View2Dto3D_C(0, &d0, &dc);
-                    FLD(vector, (char*)m_initVars + p12, 0x2cc) = dc;
-                    vector c4;
-                    OBJ_HorizonGet_C((OBJ*)lbl_1_bss_530, &c4);
-                    FLD(vector, (char*)m_initVars + p12, 0x2fc) = c4;
-                    vector b8;
-                    OBJ_BankingGet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &b8);
-                    FLD(vector, (char*)m_initVars + p12, 0x29c) = b8;
-                    vector ac = FLD(vector, (char*)m_initVars + p12, 0x23c);
-                    vAvgInit(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x35c), ac);
-                    vector a0 = FLD(vector, (char*)m_initVars + p12, 0x26c);
-                    vAvgInit(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x45c), a0);
+                for (i = 0; i < 4; i++) {
+                    SAL_V(i, 0x23c) = SAL_PosOf(SAL_O(i));
+                    SAL_V(i, 0x26c) = SAL_HorOf(SAL_O(i));
+                    SAL_V(i, 0x2cc) = SAL_View3DV(V3(0.2f * (float)(i + 1), 0.5f, 0.4f));
+                    SAL_V(i, 0x2fc) = SAL_HorOf((OBJ*)lbl_1_bss_530);
+                    SAL_V(i, 0x29c) = SAL_BankOf(SAL_O(i));
+                    vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x35c + i * 0x40), *(vector*)((char*)m_initVars + 0x23c + i * 12));
+                    vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x45c + i * 0x40), *(vector*)((char*)m_initVars + 0x26c + i * 12));
                 }
             }
         }
         if (FLD(long, m_initVars, 0x234) != 0) {
-            for (long i = 0, p40 = 0, p12 = 0, p4 = 0; i < 4; i++, p40 += 0x40, p12 += 0xc, p4 += 4) {
-                vector v70 = vector(0.05f, 0.05f, 0.05f);
-                vector v88 = FLD(vector, (char*)m_initVars + p12, 0x2cc);
-                float dt = TIME_GetDT_C();
-                vector r94 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x35c), v88, v70, dt);
-                OBJ_PosSet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &r94);
-                vector sight;
-                OBJ_SightGet_C((OBJ*)lbl_1_bss_530, &sight);
-                vector neg(-sight.x, -sight.y, -sight.z);
-                vector v40 = vector(0.05f, 0.05f, 0.05f);
-                vector v58 = FLD(vector, (char*)m_initVars + p12, 0x2fc);
-                dt = TIME_GetDT_C();
-                vector r64 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), FLD(MTH_tt_Matrix44, (char*)m_initVars + p40, 0x45c), v58, v40, dt);
-                OBJ_HorizonSet_C((OBJ*)FLD(void*, m_vars, p4 + 0x3c), &r64, &neg);
+            for (i = 0; i < 4; i++) {
+                OBJ_PosSet_C(SAL_O(i), (MTH_tt_Vector3*)&vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), SAL_M(i, 0x35c), SAL_V(i, 0x2cc), vector(0.05f, 0.05f, 0.05f), TIME_GetDT_C()));
+                OBJ_HorizonSet_C(SAL_O(i), (MTH_tt_Vector3*)&vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), SAL_M(i, 0x45c), SAL_V(i, 0x2fc), vector(0.05f, 0.05f, 0.05f), TIME_GetDT_C()), (MTH_tt_Vector3*)&SAL_Neg(SAL_SightOf((OBJ*)lbl_1_bss_530)));
             }
         }
         SafePlaceManager_Saloon_GetCardPointed();

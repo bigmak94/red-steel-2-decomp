@@ -35,7 +35,8 @@ struct RS2_Tutorial_Video_Manager_libs {
 };
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 extern unsigned short lbl_1_rodata_83A8[];
-extern void* lbl_1_bss_990;
+object lbl_1_bss_990;  // constructed by this unit's static initializer (fn_1_198FF8)
+#define lbl_1_bss_990 (*(void**)&lbl_1_bss_990)
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 void* SCR_go_GetNativeObject(SCR* scr);
 void* SCR_go_GetUniverseInit();
@@ -199,7 +200,6 @@ public:
 
 #define IVL(off) (*(long*)((char*)m_initVars + (off)))
 
-extern void* lbl_1_bss_990;
 
 void RS2_Tutorial_Block_libs::StaticInit() { RS2_Tutorial_Block_Functions_StaticInit(); }
 

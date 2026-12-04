@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MDF;
 struct Root;
@@ -45,7 +48,17 @@ public:
 };
 
 // Statics block of DebugMenu_Functions_StaticInit (one label + offsets).
-static unsigned long lbl_1_bss_A38[5];
+// Unit statics (pooled block, address order), filled by DebugMenu_Functions_StaticInit; the `object`s are
+// constructed by this unit's static initializer (fn_1_1BB384).
+object lbl_1_bss_A38;
+#define lbl_1_bss_A38 (*(void**)&lbl_1_bss_A38)
+object lbl_1_bss_A3C;
+#define lbl_1_bss_A3C (*(void**)&lbl_1_bss_A3C)
+static void* lbl_1_bss_A40;
+object lbl_1_bss_A44;
+#define lbl_1_bss_A44 (*(void**)&lbl_1_bss_A44)
+object lbl_1_bss_A48;
+#define lbl_1_bss_A48 (*(void**)&lbl_1_bss_A48)
 
 // m_vars field access (m_vars is a void* handle to the script's variable block).
 #define DM_L(o) (*(long*)((char*)m_vars + (o)))
@@ -109,12 +122,11 @@ END:
 #pragma push
 #pragma opt_propagation off
 void RS2_DebugMenu_libs::DebugMenu_Functions_StaticInit() {
-    unsigned long* p = lbl_1_bss_A38;
-    p[4] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
-    p[3] = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
-    p[2] = LOA_pt_KeySearchRealAddress(0x4e300b93, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    lbl_1_bss_A48 = (void*)LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
+    lbl_1_bss_A44 = (void*)LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    lbl_1_bss_A40 = (void*)LOA_pt_KeySearchRealAddress(0x4e300b93, 0);
+    lbl_1_bss_A3C = (void*)LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_A38 = (void*)LOA_pt_KeySearchRealAddress(0x0830030c, 0);
 }
 #pragma pop
 

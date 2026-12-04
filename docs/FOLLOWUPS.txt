@@ -276,3 +276,49 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   vtable calls are slots 77 (was 79) and 14 (was 16, P0120), P0283 spread rand +/-0.2 (was +/-0.1);
   P0241 Wiimote_UpdateWMPPointerValues writes m_vars 0xF34/0xF38 (was 0x34/0x38) and smooths into a separate result.
   Layout-only: P0095 / P0126 use pool_data/readonly_strings pragmas with separate statics / literal strings.
+- Logic changes following the binary (round 7 batch 6, review): P0275 PickUp_SetDropEffet largely rewritten
+  (type 0 floor+banking, cases 2-7 fill a direction instead of overwriting position, case 8 aims at player,
+  velocity formulas for 1/9/10, type 11 -> 9, missing case 12 coin ring, missing z+0.5 / spin / timer reset /
+  velocity blend; spawner aspiration test >= 0); PickUp_Update start-delay guard and state-5 deactivate test were
+  inverted, state-4 UpdateBling/CheckDist only when IVf4 == 0 and its counter only in state 4, type-7 token pickup
+  effect 0x6000b + attractor offset restored; PickUp_Drop both floor tests inverted, IV154 == 0 guard, blend-done
+  test inverted. P0037 Shoot-location helpers call MDF_OwnerGet_C(MDF*) (wrong overload), Anticipated adds
+  acc.z = 0. P0043 RS2_Actor_Enhanced_libs::Actor_TakeDamage override was missing (wrong vtable target).
+  P0006 RS2_Mover Cast_Message_LIB / Cast_CheckPoint_LIB were missing.
+  Open: P0113 / P0390 each hold two original TUs (fn_1_A03E8, fn_1_A0F44, fn_1_256920, fn_1_256D2C need a file split).
+- Logic changes following the binary (round 7 batch 3, review): P0052 Dojo Update3DRepresentation orientation cases
+  8-11 do three rotations (were two on wrong axes), "near target" path restored (tolerance 0.01, banking from camera,
+  local-to-global of 0x178, rotate 0.02 + renormalise), averaged-horizon fallback restored, final position uses
+  -0x178 offset; InputManager_GetWiiMotionPlusOrientation is a member returning a matrix (was a free function).
+  UpdateMove: whole `0x50 == 0` branch restored, fAvgAngleInit call added, constants -0.55 (was -0.4), 0.05 (was 0.1),
+  0.01 (was 0.0009); Hud_DisplayHoldZToQuit is an RS2_Hud_libs member. IsKatanaPointed pulse 0.20000005f.
+  HiddenMove_CheckAbilities locked branch render flag 0 (was 1). P0212 Texec_PlayerChapterAchieve progress store /
+  AnticipateLastLoaded / SetIsTransitingChapters / AskForSave only when chapter > max reached (were unconditional).
+  P0399 RTCActivator track statics were written to an alias but read from separate statics (never initialised).
+  P0420 StatManager_SetCurrentFinishKill was missing.
+- Logic changes following the binary (round 7 batch 1, review): P0385 Shinjiro Enemy_ChooseAttack rewritten from
+  jump table 23BE0 (reflex cases 9..23, distance thresholds 5/8/10/12, no-repeat re-roll loops, missing tail);
+  StartSection Shockwave_Init gets the Out context and up vector, case 0x16 Fx_Launch and case 0x10 restored,
+  case 2 teleport x4.5 (was 9.0), case 8 counters; StartElement random groups were swapped, case 0x14 range 5
+  (was 4), ForceLockTarget test unsigned, Fx_Fire_AtPosition object/arg order; AttachWeapons object args, last arg
+  0, second weapon reuses MDF 6; NotifyDodge / InitRafale / UpdateRafale / ActionCombo_UpdateStrike missing stores
+  and native calls; UpdateMoveDuringSlash default factor 0.0 (was 1.0), FloatLimit uses vector length.
+  P0195 OBJ_Dist_C returns float (was declared long). P0162 Pawn_Component_Remove compaction skipped 0x10c/0x110.
+  P0106 Timer_Loop both time compares inverted (triggers fired before expiry). P0042 RS2_Enemy_libs ctor/dtor
+  never called the RS2_Pawn ctor/dtor (classgen chain now). P0313 Menu statics never assigned (alias array).
+  Open: P0385 / P0362 / P0113 / P0390 hold two original TUs each (need file splits); P0385 bss E38-E44 undefined.
+- Logic changes following the binary (round 7 batch 2, review): P0315 _Menu_CustomSensibility row mapping (row 2
+  PanSpeedFactor, 3 MaxSpeedFactor, 4 PanPowerX), GetPanPowerX returns long, Wii MotionPlus row inverted, changed
+  flag per row, Default writes defaults into the universe (+0x4c..0x74 incl. floats 0.15/0.25/1.0/0.67), up/down
+  out-of-range only trace. P0334 Breakable Actor_TakeDamage parry call through the attacker pawn (vtable +4 slot
+  0xC0), case 8 tests the attacker model and falls through into case 10, damage-type masks corrected, no damage when
+  no mode case hits. P0234 Boss Payne phase flag when health crosses the threshold (was before < T). P0038
+  Enemy_WeaponGrenadeShoot "throw 9 units" is the else of vars 0x5c0 > 0x8ec; target update on every path; shoot
+  block only with a weapon model. Never-written / undefined statics fixed in P0344, P0315, P0234, P0334, P0310.
+- Logic changes following the binary (round 7 batch 4, review): P0304 NinjaHeavy ProcessProtectOnTakeDamage final
+  type switch (types 5/0xb/default return 0 instead of running the reflex dodge; types 2/0xd floats 0.15 x3);
+  ChooseAttack distance brackets inverted (>=13 {60,30,10,0}, 7-13 {0,37.5,25,37.5}, <7 {0,40,50,10}), bogus 0x8ec
+  store removed; ProcessTick calls Actor_TakeDamage through Cast_Damage_LIB(), effect-disable branch
+  (timer > 12 || target == 0). P0196 PawnPlr_DodgeMove side vector lost (block-local), circle path skipped the curve
+  scaling, else-mode snap-distance approach (cap 31/dt) / aim x 13 (was x 5); MoveFunctions statics never written.
+  P0248 Video statics never initialised (alias array).

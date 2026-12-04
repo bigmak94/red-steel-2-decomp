@@ -369,26 +369,95 @@ long RS2_SliceVolumeFake_libs::SVF_Init(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 56.6% by-value S_DamageContext copy is a counted loop here, unrolled load/store block in the original
+inline float SVF_DistTo(OBJ* b, OBJ* a) { return OBJ_Dist_C(a, b); }
+void P0117_DCUse(S_DamageContext);
+static void P0117_DCEmit(S_DamageContext* d) { P0117_DCUse(*d); }
+struct SVF_DC_POD { long w00; long w04; long w08; long w0C; long w10; long w14; long w18; long w1C; long w20; long w24; long w28; long w2C; float f30; float f34; float f38; float f3C; long v40; long v44; long v48; long v4C; long v50; long v54; long v58; long v5C; long v60; float f64; long w68; long w6C; long w70; };
+extern "C" void SliceVolumeManager_RegisterForSV__27RS2_SliceVolumeManager_libsF6objectl15S_DamageContext(void*, object, long, SVF_DC_POD*);
+inline __attribute__((always_inline)) void SVF_DC_Copy(SVF_DC_POD* d, const SVF_DC_POD* sp) {
+    long tw00 = *(volatile long*)&sp->w00;
+    long tw04 = sp->w04;
+    long tw08 = sp->w08;
+    long tw0C = sp->w0C;
+    long tw10 = sp->w10;
+    long tw14 = sp->w14;
+    long tw18 = sp->w18;
+    long tw1C = sp->w1C;
+    long tw20 = sp->w20;
+    long tw24 = sp->w24;
+    long tw28 = sp->w28;
+    long tw2C = sp->w2C;
+    float tf30 = sp->f30;
+    float tf34 = sp->f34;
+    float tf38 = sp->f38;
+    float tf3C = sp->f3C;
+    long tv40 = sp->v40;
+    long tv44 = sp->v44;
+    long tv48 = sp->v48;
+    long tv4C = sp->v4C;
+    long tv50 = sp->v50;
+    long tv54 = sp->v54;
+    long tv58 = sp->v58;
+    long tv5C = sp->v5C;
+    long tv60 = sp->v60;
+    float tf64 = sp->f64;
+    long tw68 = sp->w68;
+    long tw6C = sp->w6C;
+    long tw70 = sp->w70;
+    *(volatile long*)&d->w00 = tw00;
+    d->w04 = tw04;
+    d->w08 = tw08;
+    d->w0C = tw0C;
+    d->w10 = tw10;
+    d->w14 = tw14;
+    d->w18 = tw18;
+    d->w1C = tw1C;
+    d->w20 = tw20;
+    d->w24 = tw24;
+    d->w28 = tw28;
+    d->w2C = tw2C;
+    d->f30 = tf30;
+    d->f34 = tf34;
+    d->f38 = tf38;
+    d->f3C = tf3C;
+    d->v40 = tv40;
+    d->v44 = tv44;
+    d->v48 = tv48;
+    d->v4C = tv4C;
+    d->v50 = tv50;
+    d->v54 = tv54;
+    d->v58 = tv58;
+    d->v5C = tv5C;
+    d->v60 = tv60;
+    d->f64 = tf64;
+    d->w68 = tw68;
+    d->w6C = tw6C;
+    *(volatile long*)&d->w70 = tw70;
+}
+// Matches with a workaround: the original copies the by-value S_DamageContext inline; emulated with a POD word copy
 void RS2_SliceVolumeFake_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     if (*(long*)m_vars) {
         object locked = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(UnivSCR(0x13E70)))->PC_GetLockedTarget();
-        if (locked.m_handle && (long)locked.m_handle != SCR_ObjMe_C()) {
+        unsigned long lh = (unsigned long)locked.m_handle;
+        if (lh != 0 && lh != (unsigned long)SCR_ObjMe_C()) {
             return;
         }
-        long st = *(long*)((char*)m_initVars + 8);
-        if ((unsigned long)(st - 6) <= 1) {
-            if (OBJ_Dist_C(m_obj, SCR_MainActorGet_C(0)) > 3.1f) {
+        if ((unsigned long)(*(long*)((char*)m_initVars + 8) - 6) <= 1) {
+            OBJ* me = m_obj;
+            if (OBJ_Dist_C(me, SCR_MainActorGet_C(0)) > 3.1f) {
                 return;
             }
         }
         MDF* mdf = OBJ_MDFGet_C(lbl_1_bss_428, 0, 0);
-        RS2_SliceVolumeManager_libs* svm = (RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf);
-        if (!svm->SliceVolumeManager_IsThisAttackValid(ctx.f3C)) {
+        if (!((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_IsThisAttackValid(ctx.f3C)) {
             return;
         }
-        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_RegisterForSV(ObjMe(), *(long*)((char*)m_initVars + 8), ctx);
+        {
+            SVF_DC_POD tmp;
+            SVF_DC_Copy(&tmp, (const SVF_DC_POD*)&ctx);
+            SliceVolumeManager_RegisterForSV__27RS2_SliceVolumeManager_libsF6objectl15S_DamageContext(SCR_go_GetNativeObject((SCR*)mdf), ObjMe(), *(long*)((char*)m_initVars + 8), &tmp);
+        }
         if (*(long*)((char*)m_initVars + 0x4DC)) {
             ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(UnivSCR(0x13EA4)))->TgtMgr_RemoveTarget(ObjMe());
             *(long*)((char*)m_initVars + 0x4DC) = 0;

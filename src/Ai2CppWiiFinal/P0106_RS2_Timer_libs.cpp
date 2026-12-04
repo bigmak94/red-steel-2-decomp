@@ -112,43 +112,34 @@ static inline void* UniLoad() { return SCR_go_GetNativeObject(*(SCR**)((char*)SC
 #define MV_F(o) (*(float*)((char*)m_vars + (o)))
 
 // ---- Timer_Loop ----
-// NONMATCHING: 77% message-loop register order and cror/bne layout of the time compare
 void RS2_Timer_libs::Timer_Loop() {
     SCR2CPP_Context ctx(m_scr);
     if (IV_L(0x5a8)) {
         IV_F(0x5a4) += TIME_GetDT_C();
         if (IV_L(0xc)) {
-            if (IV_F(0x5a4) >= MV_F(4)) goto END;
-            long o = 0;
-            IV_L(0x5a8) = o;
-            S_Message msg;
-            long i = 0;
-            IV_L(0x5ac) = 1;
-            for (; i < 5; i++, o += 0xe0) {
-                if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)IV_P(0x20 + o))) SCR_CallTrigger_C((SCR_tt_Trigger_*)IV_P(0x20 + o));
-            }
-            i = 0;
-            o = 0;
-            for (; i < 5; i++, o += 0xc) {
-                if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)IV_P(0x560 + o))) {
-                    msg.id.id = *(unsigned long*)IV_P(0x560 + o);
-                    msg.id.id2 = *(unsigned long*)IV_P(0x564 + o);
-                    msg.arg = *(long*)IV_P(0x568 + o);
-                    MSGLIB_SendMessage(msg);
+            if (IV_F(0x5a4) >= MV_F(4)) {
+                long i;
+                IV_L(0x5a8) = 0;
+                IV_L(0x5ac) = 1;
+                for (i = 0; i < 5; i++) {
+                    if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x20))) SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x20));
+                }
+                for (i = 0; i < 5; i++) {
+                    if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x560))) {
+                        ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + i * 0xc + 0x560));
+                    }
                 }
             }
         }
     } else {
         if (IV_L(0x5ac)) {
             if (IV_F(0x5a0) >= IV_F(0x59c)) {
-                IV_F(0x5a0) += TIME_GetDT_C();
-            } else {
                 if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)IV_P(0x480))) SCR_CallTrigger_C((SCR_tt_Trigger_*)IV_P(0x480));
+            } else {
+                IV_F(0x5a0) += TIME_GetDT_C();
             }
         }
     }
-END:
-    ;
 }
 
 // ---- Timer_Reset ----
@@ -326,49 +317,46 @@ void RS2_Timer_libs::MSGLIB_DoAction(long action) {
 }
 
 // ---- MSGLIB_ParseMessage ----
-// NONMATCHING: 79% branch layout of the set/arg==0 paths (target is 16 bytes shorter)
+struct TimerMsgView { char pad[0x5b0]; long action; SCR_tt_StringID_ id; };
+#define TREC(i) ((TimerMsgView*)((char*)m_initVars + (i) * 12))
 void RS2_Timer_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 5; i++) {
-        TimerMsgRec* rec = (TimerMsgRec*)IV_P(0x5b0 + i * 12);
-        if (SCR_StringIDIsEqual_C(id, rec->id)) {
-            if (((IV_L(0x5ec) >> i) & 1) && arg == 0) {
-                SCR_tt_StringID_ idB = id;
-                object oB = ObjMe();
-                ((Message_LIB*)this)->MSGLIB_DebugReception(oB, idB, rec->action, 0);
-            } else {
+        if (SCR_StringIDIsEqual_C(id, TREC(i)->id)) {
+            if (((IV_L(0x5ec) >> i) & 1) == 0 || arg != 0) {
                 SCR_tt_StringID_ idA = id;
-                object oA = ObjMe();
-                ((Message_LIB*)this)->MSGLIB_DebugReception(oA, idA, rec->action, 1);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, TREC(i)->action, 1);
+            } else {
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, TREC(i)->action, 0);
             }
-            if (!(((IV_L(0x5ec) >> i) & 1) && arg == 0)) {
+            if (((IV_L(0x5ec) >> i) & 1) == 0 || arg != 0) {
                 IV_L(0x5ec) |= (1 << (i + 5));
-                MSGLIB_DoAction(rec->action);
+                MSGLIB_DoAction(TREC(i)->action);
             }
         }
     }
 }
 
 // ---- MSGLIB_RegisterMe ----
-// NONMATCHING: 73% id list build loop: register allocation and missing pointer-to-array arithmetic
 void RS2_Timer_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
-    long n = 0;
-    for (long i = 0; i < 5; i++) {
-        TimerMsgRec* rec = (TimerMsgRec*)IV_P(0x5b0 + i * 12);
-        SCR_tt_StringID_ tmp = rec->id;
-        if (MSGLIB_IsValidID(tmp)) {
-            ids[n].id = rec->id.id;
-            ids[n].id2 = rec->id.id2;
-            n++;
+    OBJ* o;
+    SCR2CPP_Context ctx(m_scr);
+    long i;
+    long count = 0;
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = TREC(i)->id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = TREC(i)->id.id;
+            ids[count].id2 = TREC(i)->id.id2;
+            count++;
         }
     }
-    if (n) {
-        OBJ* o = m_obj;
+    if (count != 0) {
+        o = m_obj;
         OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        object me = ObjMe();
-        MSGLIB_CheckMessages(me, ids, n);
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, count);
     }
 }
 

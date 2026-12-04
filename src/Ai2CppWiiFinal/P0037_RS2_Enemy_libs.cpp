@@ -694,16 +694,19 @@ long RS2_Enemy_libs::Enemy_IsInAir() {
     return c2;
 }
 
-// NONMATCHING: 79.7% bss base address materialized late; register allocation differs
+#pragma push
+#pragma opt_propagation off
 void RS2_Enemy_libs::Enemy_Accessor_StaticInit() {
-    lbl_1_bss_1C0[6] = LOA_pt_KeySearchRealAddress(0xb303a07, 0);
-    lbl_1_bss_1C0[5] = LOA_pt_KeySearchRealAddress(0x7300900, 0);
-    lbl_1_bss_1C0[4] = LOA_pt_KeySearchRealAddress(0x7300902, 0);
-    lbl_1_bss_1C0[3] = LOA_pt_KeySearchRealAddress(0xb303712, 0);
-    lbl_1_bss_1C0[2] = LOA_pt_KeySearchRealAddress(0xb303714, 0);
-    lbl_1_bss_1C0[1] = LOA_pt_KeySearchRealAddress(0x830030c, 0);
-    lbl_1_bss_1C0[0] = LOA_pt_KeySearchRealAddress(0xb304ece, 0);
+    void** p = lbl_1_bss_1C0;
+    p[6] = LOA_pt_KeySearchRealAddress(0xb303a07, 0);
+    p[5] = LOA_pt_KeySearchRealAddress(0x7300900, 0);
+    p[4] = LOA_pt_KeySearchRealAddress(0x7300902, 0);
+    p[3] = LOA_pt_KeySearchRealAddress(0xb303712, 0);
+    p[2] = LOA_pt_KeySearchRealAddress(0xb303714, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0x830030c, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0xb304ece, 0);
 }
+#pragma pop
 
 long RS2_Enemy_libs::Enemy_Accessor_Init(SCR* scr) {
     return 0;
@@ -919,32 +922,25 @@ void RS2_Enemy_libs::Enemy_ComputeMissedShootLocation() {
     }
 }
 
-// NONMATCHING: 41.6% accumulator loop structure and register allocation differ
+#define ENR_REC(k) (*(vector*)((char*)m_initVars + 0xA2D0 + (k) * 0x1c))
+#define ENR_W(k) (*(float*)((char*)m_initVars + (k) * 0x1c + 0xA2E8))
 void RS2_Enemy_libs::Enemy_ComputeAnticipatedShootLocation(float param) {
     SCR2CPP_Context ctx(m_scr);
+    float wsum = 0.0f;
     vector acc(0.0f, 0.0f, 0.0f);
     long found = 0;
-    float wsum = 0.0f;
-    char* iv = (char*)m_initVars;
-    long i = FLD(long, iv, 0xAFF0) - 1;
+    long i = FLD(long, m_initVars, 0xAFF0) - 1;
     if (i < 0) {
         i = 0x77;
     }
-    while (wsum < param) {
-        long total2 = FLD(long, iv, 0xAFF4);
-        if (found > total2) {
-            break;
-        }
+    while ((wsum < param) != 0 && found <= FLD(long, m_initVars, 0xAFF4)) {
         long j = i - 1;
         if (j < 0) {
-            j = total2 - 1;
+            j = FLD(long, m_initVars, 0xAFF4) - 1;
         }
-        float w = FLD(float, iv, i * 0x1c + 0xA2E8);
-        if (w > 0.0f) {
-            wsum += w;
-            vector d = *(vector*)(iv + i * 0x1c + 0xA2D0) - *(vector*)(iv + j * 0x1c + 0xA2D0);
-            vector t = d / w;
-            acc += t;
+        if (ENR_W(i) > 0.0f) {
+            wsum += ENR_W(i);
+            acc += (ENR_REC(i) - ENR_REC(j)) / ENR_W(i);
             found++;
         }
         i = i - 1;
@@ -952,13 +948,11 @@ void RS2_Enemy_libs::Enemy_ComputeAnticipatedShootLocation(float param) {
             i = 0x77;
         }
     }
+    acc.z = 0.0f;
     if (wsum > 0.0f) {
-        vector t8 = acc / (float)found;
-        vector t14 = t8 * wsum;
-        vector t20 = *(vector*)(iv + i * 0x1c + 0xA2D0) + t14;
-        FLD(vector, m_vars, 0x948) = t20;
+        FLD(vector, m_vars, 0x948) = ENR_REC(i) + acc / (float)found * wsum;
     } else {
-        FLD(vector, m_vars, 0x948) = *(vector*)(iv + i * 0x1c + 0xA2D0);
+        FLD(vector, m_vars, 0x948) = ENR_REC(i);
     }
     void* mdf = OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0);
     if (mdf != 0) {
@@ -968,7 +962,7 @@ void RS2_Enemy_libs::Enemy_ComputeAnticipatedShootLocation(float param) {
             RS2_PlayerController_libs* pc2 = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc);
             void* cam = pc2->PC_GetCamera();
             if (cam != 0) {
-                OBJ* owner = MDF_OwnerGet_C(cam);
+                OBJ* owner = MDF_OwnerGet_C((MDF*)cam);
                 if (owner != 0) {
                     vector p;
                     OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&p);
@@ -979,25 +973,21 @@ void RS2_Enemy_libs::Enemy_ComputeAnticipatedShootLocation(float param) {
     }
 }
 
-// NONMATCHING: 83.4% loop structure and register allocation differ
+inline vector ENR_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline vector ENR_MulK(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 void RS2_Enemy_libs::Enemy_ComputePassedShootLocation(float p1, float p2) {
     SCR2CPP_Context ctx(m_scr);
-    vector v44(0.0f, 0.0f, 0.0f);
-    long found = 0;
     float wsum = 0.0f;
+    long found = 0;
+    vector v44(0.0f, 0.0f, 0.0f);
     char* iv = (char*)m_initVars;
     long i = FLD(long, iv, 0xAFF0) - 1;
     if (i < 0) {
         i = 0x77;
     }
-    while (wsum < p1) {
-        long total2 = FLD(long, iv, 0xAFF4);
-        if (found > total2) {
-            break;
-        }
-        float w = FLD(float, iv, i * 0x1c + 0xA2E8);
-        if (w > 0.0f) {
-            wsum += w;
+    while ((wsum < p1) != 0 && found <= FLD(long, iv, 0xAFF4)) {
+        if (*(float*)(iv + i * 0x1c + 0xA2E8) > 0.0f) {
+            wsum += *(float*)(iv + i * 0x1c + 0xA2E8);
             found++;
         }
         i = i - 1;
@@ -1005,7 +995,7 @@ void RS2_Enemy_libs::Enemy_ComputePassedShootLocation(float p1, float p2) {
             i = 0x77;
         }
     }
-    FLD(vector, m_vars, 0x948) = *(vector*)(iv + i * 0x1c + 0xA2D0);
+    FLD(vector, m_vars, 0x948) = *(vector*)(iv + 0xA2D0 + i * 0x1c);
     void* mdf = OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0);
     if (mdf != 0) {
         RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf);
@@ -1014,7 +1004,7 @@ void RS2_Enemy_libs::Enemy_ComputePassedShootLocation(float p1, float p2) {
             RS2_PlayerController_libs* pc2 = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc);
             void* cam = pc2->PC_GetCamera();
             if (cam != 0) {
-                OBJ* owner = MDF_OwnerGet_C(cam);
+                OBJ* owner = MDF_OwnerGet_C((MDF*)cam);
                 if (owner != 0) {
                     vector p;
                     OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&p);
@@ -1024,53 +1014,38 @@ void RS2_Enemy_libs::Enemy_ComputePassedShootLocation(float p1, float p2) {
         }
     }
     if (!MTH_FloatNullEpsilon_C(p2)) {
-        float r1 = MTH_FloatRand_C(-0.2f, -0.4f);
-        float r2 = MTH_FloatRand_C(-p2, p2);
-        float r3 = MTH_FloatRand_C(-p2, p2);
-        vector rv(r3, r2, r1);
-        v44 = rv;
+        v44 = vector(MTH_FloatRand_C(-p2, p2), MTH_FloatRand_C(-p2, p2), MTH_FloatRand_C(-0.2f, -0.4f));
     }
     if (MTH_VecNullEpsilon_C(&v44)) {
-        float r1 = MTH_FloatRand_C(-0.2f, -0.4f);
-        float r2 = MTH_FloatRand_C(-0.8f, 0.8f);
-        float r3 = MTH_FloatRand_C(-0.8f, 0.8f);
-        vector rv(r3, r2, r1);
-        FLD(vector, m_vars, 0x954) = rv;
+        FLD(vector, m_vars, 0x954) = vector(MTH_FloatRand_C(-0.8f, 0.8f), MTH_FloatRand_C(-0.8f, 0.8f), MTH_FloatRand_C(-0.2f, -0.4f));
     } else {
-        vector n8;
-        MTH_VecNormalize_C(&v44, &n8);
-        vector v14(n8.x * 0.6f, n8.y * 0.6f, n8.z * 0.6f);
-        FLD(vector, m_vars, 0x954) = v14;
+        FLD(vector, m_vars, 0x954) = ENR_MulK(ENR_Normed(v44), 0.6f);
     }
     FLD(vector, m_vars, 0x954) += FLD(vector, m_vars, 0x948);
     FLD(vector, m_vars, 0x948) += v44;
 }
 
-// NONMATCHING: 66.7% loop and constant reuse differ; frame layout differs
+inline vector HorOfObj(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+// NONMATCHING: 99.6% logic verified vs asm; owner pointer in r28 instead of r30
 void RS2_Enemy_libs::Enemy_ComputeRafaleLocation(float p1, float p2) {
     SCR2CPP_Context ctx(m_scr);
+    float wsum = 0.0f;
+    long found = 0;
+    OBJ* owner;
     vector v74(0.0f, 0.0f, 0.0f);
     vector v68(0.0f, 0.0f, 0.0f);
     float absp1 = MTH_FloatAbs_C(p1);
-    char* iv = (char*)m_initVars;
-    long i0 = FLD(long, iv, 0xAFF0) - 1;
+    long i0 = FLD(long, m_initVars, 0xAFF0) - 1;
     if (i0 < 0) {
         i0 = 0x77;
     }
     long i = i0;
     if (MTH_FloatNullEpsilon_C(p1)) {
-        FLD(vector, m_vars, 0x948) = *(vector*)(iv + i0 * 0x1c + 0xA2D0);
+        FLD(vector, m_vars, 0x948) = (*(vector*)((char*)m_initVars + 0xA2D0 + i0 * 0x1c));
     } else {
-        float wsum = 0.0f;
-        long found = 0;
-        while (wsum < absp1) {
-            long total2 = FLD(long, iv, 0xAFF4);
-            if (found > total2) {
-                break;
-            }
-            float w = FLD(float, iv, i * 0x1c + 0xA2E8);
-            if (w > 0.0f) {
-                wsum += w;
+        while ((wsum < absp1) != 0 && found <= FLD(long, m_initVars, 0xAFF4)) {
+            if ((*(float*)((char*)m_initVars + i * 0x1c + 0xA2E8)) > 0.0f) {
+                wsum += (*(float*)((char*)m_initVars + i * 0x1c + 0xA2E8));
                 found++;
             }
             i = i - 1;
@@ -1078,13 +1053,12 @@ void RS2_Enemy_libs::Enemy_ComputeRafaleLocation(float p1, float p2) {
                 i = 0x77;
             }
         }
-        vector d = *(vector*)(iv + i0 * 0x1c + 0xA2D0) - *(vector*)(iv + i * 0x1c + 0xA2D0);
-        v68 = d;
+        v68 = (*(vector*)((char*)m_initVars + 0xA2D0 + i0 * 0x1c)) - (*(vector*)((char*)m_initVars + 0xA2D0 + i * 0x1c));
         MTH_VecNorm_C(&v68);
         if (p1 > 0.0f) {
-            FLD(vector, m_vars, 0x948) = *(vector*)(iv + i0 * 0x1c + 0xA2D0) + v68;
+            FLD(vector, m_vars, 0x948) = (*(vector*)((char*)m_initVars + 0xA2D0 + i0 * 0x1c)) + v68;
         } else {
-            FLD(vector, m_vars, 0x948) = *(vector*)(iv + i * 0x1c + 0xA2D0);
+            FLD(vector, m_vars, 0x948) = (*(vector*)((char*)m_initVars + 0xA2D0 + i * 0x1c));
         }
     }
     vector v5c(0.0f, 0.0f, 0.0f);
@@ -1096,27 +1070,20 @@ void RS2_Enemy_libs::Enemy_ComputeRafaleLocation(float p1, float p2) {
             RS2_PlayerController_libs* pc2 = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc);
             void* cam = pc2->PC_GetCamera();
             if (cam != 0) {
-                OBJ* owner = MDF_OwnerGet_C(cam);
+                owner = MDF_OwnerGet_C((MDF*)cam);
                 if (owner != 0) {
                     vector p50;
                     OBJ_PosGet_C(owner, (MTH_tt_Vector3*)&p50);
-                    vector h20;
-                    OBJ_HorizonGet_C(owner, (MTH_tt_Vector3*)&h20);
-                    v5c = h20;
+                    v5c = HorOfObj(owner);
                     FLD(float, m_vars, 0x950) = p50.z + FLD(float, m_vars, 0x1f40);
                 }
             }
         }
     }
-    float r1 = MTH_FloatRand_C(-v5c.x, v5c.x);
-    float f30 = MTH_FloatLimit_C(r1, -p2, p2);
-    float r2 = MTH_FloatRand_C(-v5c.y, v5c.y);
-    float f31 = MTH_FloatLimit_C(r2, -p2, p2);
-    float r3 = MTH_FloatRand_C(-0.1f, 0.1f);
-    vector v44(f30, f31, r3);
-    vector v8 = v44 * 2.0f;
-    vector v14 = FLD(vector, m_vars, 0x948) + v8;
-    FLD(vector, m_vars, 0x954) = v14;
+    float fx = MTH_FloatLimit_C(MTH_FloatRand_C(-v5c.x, v5c.x), -p2, p2);
+    float fy = MTH_FloatLimit_C(MTH_FloatRand_C(-v5c.y, v5c.y), -p2, p2);
+    vector v44(fx, fy, MTH_FloatRand_C(-0.1f, 0.1f));
+    FLD(vector, m_vars, 0x954) = FLD(vector, m_vars, 0x948) + v44 * 2.0f;
     FLD(vector, m_vars, 0x948) += v44;
 }
 
@@ -1314,55 +1281,59 @@ long RS2_Enemy_libs::Enemy_IsInCloseCombatPercent() {
     return 0;
 }
 
-// NONMATCHING: 65.0% nested switch layout differs
 void RS2_Enemy_libs::Enemy_SetReflexAttack(long v) {
     SCR2CPP_Context ctx(m_scr);
     FLD(long, m_vars, 0x8dc) = v;
     switch (v) {
-    case 1: {
-        long x = FLD(long, m_initVars, 0x100);
-        if (x == 1 || x == 8) {
+    case 1:
+        switch (FLD(long, m_initVars, 0x100)) {
+        case 1:
+        case 8:
             FLD(long, m_vars, 0x8e0) = 9;
-        } else if (x == 2 || x == 3) {
-            FLD(long, m_vars, 0x8e0) = 0xc;
-        } else if (x == 4 || x == 5) {
-            FLD(long, m_vars, 0x8e0) = 0xa;
-        } else if (x == 6 || x == 7) {
+            break;
+        case 6:
+        case 7:
             FLD(long, m_vars, 0x8e0) = 0xb;
+            break;
+        case 2:
+        case 3:
+            FLD(long, m_vars, 0x8e0) = 0xc;
+            break;
+        case 4:
+        case 5:
+            FLD(long, m_vars, 0x8e0) = 0xa;
+            break;
         }
         break;
-    }
-    case 2: {
-        long x = FLD(long, m_vars, 0x464);
-        if (x == 1) {
+    case 2:
+        switch (FLD(long, m_vars, 0x464)) {
+        case 1:
             FLD(long, m_vars, 0x8e0) = 7;
-        } else if (x == 2) {
+            break;
+        case 2:
             FLD(long, m_vars, 0x8e0) = 8;
-        } else {
+            break;
+        default:
             FLD(long, m_vars, 0x8e0) = 6;
+            break;
         }
         break;
-    }
     case 3:
+        FLD(long, m_vars, 0x8e0) = 4;
+        break;
     case 4:
         FLD(long, m_vars, 0x8e0) = 4;
         break;
     case 7:
         FLD(long, m_vars, 0x8e0) = 0xe;
         break;
-    default:
-        break;
     }
 }
 
-// NONMATCHING: 83.2% branch layout differs
 long RS2_Enemy_libs::Enemy_ShouldStartCloseCombat() {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_IsInCloseCombatRange() && FLD(long, m_vars, 0x8dc) == 0) {
-        RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c));
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        if (mgr->EnemyManager_AllowEnemyAndLaunchReflexAttack(me)) {
+        if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe())) {
             FLD(long, m_vars, 0x8dc) = 1;
             FLD(long, m_vars, 0x8e0) = 5;
             return 1;

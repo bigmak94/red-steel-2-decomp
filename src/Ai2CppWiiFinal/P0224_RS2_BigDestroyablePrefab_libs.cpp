@@ -83,32 +83,20 @@ public:
     static long TRIGGER_BigDestroyable_FirstInit(void*, ViD_tt_Stock_&);
 };
 
-// NONMATCHING: 88.7% stack frame and register allocation of the two loops differ (extra 0x10 frame in original)
 void RS2_BigDestroyablePrefab_libs::BigDestroyable_Destroy() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x3f4) == 0) {
         *(long*)((char*)m_initVars + 0x3f4) = 1;
-        long off = 0;
-        long i = 0;
-        for (; i < 4; i++) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 4 + off))) {
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 4 + off));
+        long i;
+        for (i = 0; i < 4; i++) {
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 4))) {
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 4));
             }
-            off += 0xe0;
         }
-        S_Message m;
-        i = 0;
-        off = 0;
-        for (; i < 4; i++) {
-            SCR_tt_StringID_* sid = (SCR_tt_StringID_*)((char*)m_initVars + 0x384 + off);
-            if (SCR_StringIDIsValid_C(*sid)) {
-                unsigned long a = sid->id;
-                m.b = sid->id2;
-                m.a = a;
-                m.c = *(long*)((char*)m_initVars + 0x38c + off);
-                ((Message_LIB*)this)->MSGLIB_SendMessage(m);
+        for (i = 0; i < 4; i++) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x384))) {
+                ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + i * 0xc + 0x384));
             }
-            off += 0xc;
         }
     }
 }
@@ -224,64 +212,46 @@ void RS2_BigDestroyablePrefab_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 73% original keeps address-taken temporaries and the constant 1 in registers across the loop
+struct BD_MsgRec { long pad; long action; SCR_tt_StringID_ id; };
+#define BD_MREC(i) ((BD_MsgRec*)((char*)m_initVars + (i) * 12 + 0x3b0))
+#define BD_IV_L(o) (*(long*)((char*)m_initVars + (o)))
 void RS2_BigDestroyablePrefab_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 5; i++) {
-        BD_ActionEntry* e = (BD_ActionEntry*)((char*)m_initVars + 0x3b4 + i * 0xc);
-        if (SCR_StringIDIsEqual_C(id, e->id)) {
-            long bit = (*(long*)((char*)m_initVars + 0x3f0) >> i) & 1;
-            if (bit == 0) {
-                goto A;
+        if (SCR_StringIDIsEqual_C(id, BD_MREC(i)->id)) {
+            if (((BD_IV_L(0x3f0) >> i) & 1) == 0 || arg != 0) {
+                SCR_tt_StringID_ idA = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, BD_MREC(i)->action, 1);
+            } else {
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, BD_MREC(i)->action, 0);
             }
-            if (arg == 0) {
-                goto B;
+            if (((BD_IV_L(0x3f0) >> i) & 1) == 0 || arg != 0) {
+                BD_IV_L(0x3f0) |= (1 << (i + 5));
+                MSGLIB_DoAction(BD_MREC(i)->action);
             }
-        A:
-            {
-                SCR_tt_StringID_ c1 = id;
-                MSGLIB_DebugReception(ObjMe(), c1, e->action, 1);
-            }
-            goto C;
-        B:
-            {
-                SCR_tt_StringID_ c2 = id;
-                MSGLIB_DebugReception(ObjMe(), c2, e->action, 0);
-            }
-        C:
-            bit = (*(long*)((char*)m_initVars + 0x3f0) >> i) & 1;
-            if (bit == 0) {
-                goto D;
-            }
-            if (arg == 0) {
-                continue;
-            }
-        D:
-            *(long*)((char*)m_initVars + 0x3f0) |= 1 << (i + 5);
-            MSGLIB_DoAction(e->action);
         }
     }
 }
 
-// NONMATCHING: 83% register allocation and local layout of the id array differ
 void RS2_BigDestroyablePrefab_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context ctx(m_scr);
     SCR_tt_StringID_ ids[5];
-    long n = 0;
-    for (long i = 0; i < 5; i++) {
-        BD_ActionEntry* e = (BD_ActionEntry*)((char*)m_initVars + 0x3b4 + i * 0xc);
-        SCR_tt_StringID_ tmp = e->id;
-        if (MSGLIB_IsValidID(tmp)) {
-            ids[n].id = e->id.id;
-            ids[n].id2 = e->id.id2;
-            n++;
+    OBJ* o;
+    SCR2CPP_Context ctx(m_scr);
+    long i;
+    long count = 0;
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = BD_MREC(i)->id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = BD_MREC(i)->id.id;
+            ids[count].id2 = BD_MREC(i)->id.id2;
+            count++;
         }
     }
-    if (n != 0) {
-        OBJ* o = m_obj;
+    if (count != 0) {
+        o = m_obj;
         OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        object me = ObjFromHandle(SCR_ObjMe_C());
-        ((Message_LIB*)this)->MSGLIB_CheckMessages(me, ids, n);
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, count);
     }
 }
 

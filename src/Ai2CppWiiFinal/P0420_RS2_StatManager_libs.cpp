@@ -317,6 +317,49 @@ void RS2_StatManager_libs::StatManager_NotifyHiddenMove(object o, long action, l
     at->RS2_AutoTracking_Notify_FightReward(score);
 }
 
+void RS2_StatManager_libs::StatManager_SetCurrentFinishKill(long move, long type) {
+    SCR2CPP_Context ctx(m_scr);
+    switch (type) {
+    case -1:
+        switch (move) {
+        case 0:
+            *(long*)((char*)m_vars + 0x8) = 0;
+            break;
+        case 1:
+            *(long*)((char*)m_vars + 0x8) = 1;
+            break;
+        case 3:
+            *(long*)((char*)m_vars + 0x8) = 2;
+            break;
+        }
+        break;
+    case 0:
+        *(long*)((char*)m_vars + 0x8) = 4;
+        break;
+    case 1:
+        *(long*)((char*)m_vars + 0x8) = 3;
+        break;
+    case 2:
+        *(long*)((char*)m_vars + 0x8) = 8;
+        break;
+    case 3:
+        *(long*)((char*)m_vars + 0x8) = 9;
+        break;
+    case 4:
+        *(long*)((char*)m_vars + 0x8) = 5;
+        break;
+    case 5:
+        *(long*)((char*)m_vars + 0x8) = 7;
+        break;
+    case 6:
+        *(long*)((char*)m_vars + 0x8) = 10;
+        break;
+    case 7:
+        *(long*)((char*)m_vars + 0x8) = 6;
+        break;
+    }
+}
+
 void RS2_StatManager_libs::StatManager_NotifyFinishKill(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x8) == -1) return;

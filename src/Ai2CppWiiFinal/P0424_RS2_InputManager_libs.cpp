@@ -275,7 +275,19 @@ public:
 
 
 // ---- local views of the engine / other-library declarations used by these functions ----
-struct MTH_tt_Matrix44 { float m[16]; };
+struct MTH_tt_Matrix44 {
+    float m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23;
+    long t0, t1, t2;   // translation (MTH_tt_Vector3), copied as words
+    float m33;
+    MTH_tt_Matrix44() {}
+    // the original copies a returned matrix inline, member by member (needs always_inline in the caller)
+    MTH_tt_Matrix44(const MTH_tt_Matrix44& s) {
+        m00 = s.m00; m01 = s.m01; m02 = s.m02; m03 = s.m03; m10 = s.m10; m11 = s.m11; m12 = s.m12; m13 = s.m13;
+        m20 = s.m20; m21 = s.m21; m22 = s.m22; m23 = s.m23;
+        { long a = s.t0; long b = s.t1; t1 = b; t0 = a; }
+        t2 = s.t2; m33 = s.m33;
+    }
+};
 void* SCR_go_GetNativeObject(SCR* scr);
 void IO_JoystickRumbleSet_C(long, long, float, float);
 void MTH_M44SetIdentity_C(MTH_tt_Matrix44* m);
@@ -437,7 +449,8 @@ long RS2_InputManager_libs::InputManager_IsWiiMotionPlusActive() {
 }
 
 
-// NONMATCHING: 55% the 16-float struct return copy is emitted as a bdnz loop; original unrolls it (lfs/stfs + lwz/stw mix)
+#pragma push
+#pragma always_inline on
 MTH_tt_Matrix44 RS2_InputManager_libs::InputManager_GetWiiMotionPlusOrientation(long a) {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 m;
@@ -449,6 +462,7 @@ MTH_tt_Matrix44 RS2_InputManager_libs::InputManager_GetWiiMotionPlusOrientation(
     }
     return m;
 }
+#pragma pop
 
 vector RS2_InputManager_libs::InputManager_GetWiiMotionPlusAngles(long a) {
     SCR2CPP_Context ctx(m_scr);

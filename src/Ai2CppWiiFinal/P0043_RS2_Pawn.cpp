@@ -466,6 +466,7 @@ public:
     virtual float Actor_GetHealth();
     virtual void Actor_SetHealth(long);
     virtual long Actor_GetAutoDamageFromSlash();
+    virtual void Actor_TakeDamage(S_DamageContext);
     virtual void Actor_DamageContextOut_Reset();
     virtual void Actor_DamageContextOut_SetResult(long);
     virtual long Actor_DamageContextIn_GetResult();

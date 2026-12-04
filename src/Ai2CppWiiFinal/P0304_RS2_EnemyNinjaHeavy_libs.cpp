@@ -97,11 +97,6 @@ static void Breakable_DestroyedOf(OBJ* o) {
 static void Breakable_FakeDestroyOf(OBJ* o) {
     ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)o))->Breakable_Fake_Destroy();
 }
-static long Breakable_NativeCheckOf(OBJ* o) {
-    void* nat = SCR_go_GetNativeObject((SCR*)o);
-    void** vt = *(void***)((char*)nat + 4);
-    return ((long (*)(void*))vt[8])(nat);
-}
 
 struct MDF;
 struct Root;
@@ -1455,36 +1450,34 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsTutoSpoilerAllowed() {
 }
 
 // Enemy_Sfx_AttackHitGround__24RS2_EnemyNinjaHeavy_libsFf
-// NONMATCHING: 74.3% register/branch layout differs from the original
+inline vector NH1_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NH1_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector NH1_Add(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 void RS2_EnemyNinjaHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
     SCR2CPP_Context ctx(m_scr);
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector p1(pos.x + sight.x, pos.y + sight.y, pos.z + sight.z);
+    vector p1 = NH1_Add(NH1_PosOf(m_obj), NH1_SightOf(m_obj));
     p1.z = VRF(0x1e58);
     if (VRL(0x2c50) != 0) {
-        vector z1(0.0f, 0.0f, 0.0f);
-        vector z2(0.0f, 0.0f, 0.0f);
-        vector z3(0.0f, 0.0f, 0.0f);
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(
             *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-            ObjMe(), 0, ObjFromHandle(VRL(0x2c50)), -1, object(), p1, z3, z2, z1, 0, 1.0f, f, 0);
+            ObjMe(), 0, ObjFromHandle(VRL(0x2c50)), -1, object(), p1, vector(0.0f, 0.0f, 0.0f),
+            vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, f, 0);
     }
-    OBJ* so = (OBJ*)VRL(0x2c4c);
-    if (so != 0) {
-        OBJ_PosSet_C(so, &p1);
-        OBJ_ScaleSet_C(so, 1.0f, 1.0f, 1.0f);
-        OBJ_ControlRenderSet_C(so, 1);
+    if (VRL(0x2c4c) != 0) {
+        OBJ_PosSet_C((OBJ*)VRL(0x2c4c), (MTH_tt_Vector3*)&p1);
+        OBJ_ScaleSet_C((OBJ*)VRL(0x2c4c), 1.0f, 1.0f, 1.0f);
+        OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 1);
     }
     Enemy_DamageContextOut_Update();
     IVL(0x2c) = 0xb;
     IVL(0x4c) = 4;
     IVL(0x3c) = 5;
-    IVF(0x64) = p1.x;
-    IVF(0x68) = p1.y;
-    IVF(0x6c) = p1.z;
+    {
+        vector* d = (vector*)((char*)m_initVars + 0x64);
+        d->x = p1.x;
+        d->y = p1.y;
+        d->z = p1.z;
+    }
     IVF(0x5c) = 10.0f;
     VRL(0x2c44) = 1;
     VRF(0x2c48) = 1.0f;
@@ -1492,7 +1485,20 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
 }
 
 // Enemy_ProcessTick__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 50.2% register/branch layout differs from the original
+// The by-value S_DamageContext argument is copied inline by the original (member by member); the virtual
+// Damage_LIB::Actor_TakeDamage (slot +0xC) is called through a view taking the argument copy's address (same ABI).
+struct NH_DC_POD { long w00, w04, w08, w0C, w10, w14, w18, w1C, w20, w24, w28, w2C; float f30, f34, f38, f3C; long v40, v44, v48, v4C, v50, v54, v58, v5C, v60; float f64; long w68, w6C, w70; };
+class NH_DamageV : public virtual SCR2CPP_Root { public: virtual void Dtor(); virtual void Actor_TakeDamagePOD(NH_DC_POD* ctx); };
+inline __attribute__((always_inline)) void NH_DC_Copy(NH_DC_POD* d, const NH_DC_POD* s) {
+    d->w00 = s->w00; d->w04 = s->w04; d->w08 = s->w08; d->w0C = s->w0C; d->w10 = s->w10; d->w14 = s->w14;
+    d->w18 = s->w18; d->w1C = s->w1C; d->w20 = s->w20; d->w24 = s->w24; d->w28 = s->w28; d->w2C = s->w2C;
+    d->f30 = s->f30; d->f34 = s->f34; d->f38 = s->f38; d->f3C = s->f3C;
+    { long a = s->v40; long b = s->v44; d->v44 = b; d->v40 = a; } d->v48 = s->v48;
+    { long a = s->v4C; long b = s->v50; d->v50 = b; d->v4C = a; } d->v54 = s->v54;
+    { long a = s->v58; long b = s->v5C; d->v5C = b; d->v58 = a; } d->v60 = s->v60;
+    d->f64 = s->f64; d->w68 = s->w68; d->w6C = s->w6C; d->w70 = s->w70;
+}
+// NONMATCHING: 98.7% r4/r5 swapped in the inline S_DamageContext argument copy (logic verified)
 void RS2_EnemyNinjaHeavy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
@@ -1503,52 +1509,47 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_ProcessTick() {
             float s = 4.0f * (VRF(0x2c48) / 12.0f) + 1.0f;
             OBJ_ScaleSet_C((OBJ*)VRL(0x2c4c), s, s, 1.0f);
         }
-    }
-    if (VRL(0x2c44) != 0) {
-        if (!(VRF(0x2c48) > 12.0f) && VRL(0x598) != 0) {
-            if (VRF(0x5c0) < VRF(0x2c48)) {
-                float d = 0.0f;
-                if (VRL(0x578) == 0) {
-                    d = VRF(0x5bc) - IVF(0x6c);
-                }
-                if (d < 0.2f && VRF(0x5c0) > VRF(0x2c48) - 3.0f) {
-                    if (VRL(0x2c4c) != 0) {
-                        OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 0);
-                    }
-                    VRL(0x2c44) = 0;
-                    IVL(0x2c) = 0xb;
-                    IVL(0x4c) = 4;
-                    IVL(0x3c) = 5;
-                    IVF(0x5c) = 10.0f;
-                    IVF(0x60) = TIME_Get_C();
-                    S_DamageContext cpy = *(S_DamageContext*)((char*)m_initVars + 0x24);
-                    void* nat = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)VRL(0x598), 0, 0));
-                    void** vt = *(void***)((char*)nat + 4);
-                    ((void (*)(void*))vt[2])(nat);
-                    ((void (*)(void*, void*))vt[3])(nat, &cpy);
-                }
-            } else {
-                // falls through to the common tail below
-            }
-        } else {
+        if (VRF(0x2c48) > 12.0f || VRL(0x598) == 0) {
             if (VRL(0x2c4c) != 0) {
                 OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 0);
             }
             VRL(0x2c44) = 0;
+        } else if (VRF(0x5c0) < VRF(0x2c48)) {
+            float d = 0.0f;
+            if (VRL(0x578) == 0) {
+                d = VRF(0x5bc) - IVF(0x6c);
+            }
+            if (d < 0.2f && VRF(0x5c0) > VRF(0x2c48) - 3.0f) {
+                if (VRL(0x2c4c) != 0) {
+                    OBJ_ControlRenderSet_C((OBJ*)VRL(0x2c4c), 0);
+                }
+                VRL(0x2c44) = 0;
+                IVL(0x2c) = 0xb;
+                IVL(0x4c) = 4;
+                IVL(0x3c) = 5;
+                IVF(0x5c) = 10.0f;
+                IVF(0x60) = TIME_Get_C();
+                void* mdf = OBJ_MDFGet_C((OBJ*)VRL(0x598), 0, 0);
+                NH_DC_POD t;
+                NH_DC_Copy(&t, (NH_DC_POD*)((char*)m_initVars + 0x24));
+                ((NH_DamageV*)((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB())->Actor_TakeDamagePOD(&t);
+            }
         }
     }
     Enemy_UpdateStaffUpState();
-    if (IVL(0xB1D0) == 0) {
-        if (IVL(0xB1CC) != 0) {
-            vector v(0.0f, 0.0f, 1.0f);
-            ZDE_LocalPosSet_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), &v);
-            IVL(0xB1CC) = 0;
+    if (IVL(0xB1D0) != 0) {
+        if (IVL(0xB1CC) == 0) {
+            ZDE* z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0);
+            vector v(0.0f, 0.0f, 4.0f);
+            ZDE_LocalPosSet_C(z, (MTH_tt_Vector3*)&v);
+            IVL(0xB1CC) = 1;
         }
     } else {
-        if (IVL(0xB1CC) == 0) {
-            vector v(0.0f, 0.0f, 4.0f);
-            ZDE_LocalPosSet_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), &v);
-            IVL(0xB1CC) = 1;
+        if (IVL(0xB1CC) != 0) {
+            ZDE* z = (ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0);
+            vector v(0.0f, 0.0f, 1.0f);
+            ZDE_LocalPosSet_C(z, (MTH_tt_Vector3*)&v);
+            IVL(0xB1CC) = 0;
         }
     }
 }
@@ -1569,47 +1570,29 @@ long RS2_EnemyNinjaHeavy_libs::EnemyNinjaHeavy_Behaviour_Init(SCR* scr) {
 }
 
 // Enemy_NjH_ProcessBreakableToDestroy__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 78.3% register/branch layout differs from the original
+inline vector NH2_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NH2_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 void RS2_EnemyNinjaHeavy_libs::Enemy_NjH_ProcessBreakableToDestroy() {
     SCR2CPP_Context ctx(m_scr);
-    long arr[16];
-    for (long i = 0; i < 16; i++) {
-        arr[i] = 0;
-    }
-    void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
-    long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)arr, 0x10, 1);
+    object arr[16];
+    vector sight;
+    vector dir;
+    long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)OBJ_MDFGet_C(m_obj, 0x13, 0), (OBJ**)arr, 0x10, 1);
     if (n > 0) {
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
+        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
         for (long i = 0; i < n; i++) {
-            OBJ* o = (OBJ*)OBJ_MDFGet_C((OBJ*)arr[i], 0, 0);
+            OBJ* o = (OBJ*)OBJ_MDFGet_C((OBJ*)arr[i].m_handle, 0, 0);
             if (o == 0) {
                 continue;
             }
-            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_AA8) && RS2_Breakable_IsDestroyedOf(o) == 0) {
-                vector me;
-                OBJ_PosGet_C(m_obj, &me);
-                vector el;
-                OBJ_PosGet_C((OBJ*)arr[i], &el);
-                vector d = el - me;
-                vector nd;
-                MTH_VecNormalize_C(&d, &nd);
-                vector dv = nd;
-                if (MTH_VecDotProduct_C(&sight, &dv) > 0.0f) {
+            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_AA8) != 0 && RS2_Breakable_IsDestroyedOf(o) == 0) {
+                dir = NH2_Normed(NH2_PosOf((OBJ*)arr[i].m_handle) - NH2_PosOf(m_obj));
+                if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&dir) > 0.0f) {
                     Breakable_DestroyedOf(o);
                 }
-                continue;
-            }
-            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_AAC) && Breakable_NativeCheckOf(o) != 0) {
-                vector me;
-                OBJ_PosGet_C(m_obj, &me);
-                vector el;
-                OBJ_PosGet_C((OBJ*)arr[i], &el);
-                vector d = el - me;
-                vector nd;
-                MTH_VecNormalize_C(&d, &nd);
-                vector dv = nd;
-                if (MTH_VecDotProduct_C(&sight, &dv) > 0.0f) {
+            } else if (SCR_IsModel_C((SCR*)o, lbl_1_bss_AAC) != 0 && ((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)o))->Actor_IsActive() != 0) {
+                dir = NH2_Normed(NH2_PosOf((OBJ*)arr[i].m_handle) - NH2_PosOf(m_obj));
+                if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&dir) > 0.0f) {
                     Breakable_FakeDestroyOf(o);
                 }
             }
@@ -1684,28 +1667,49 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_ProcessCombo_StartSection(long s) {
 }
 
 // Enemy_ChooseAttack__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 74.0% register/branch layout differs from the original
-static void P0304_CopyBytes(void* d, const void* s, unsigned long n) {
-    char* dd = (char*)d;
-    const char* ss = (const char*)s;
-    for (unsigned long i = 0; i < n; i++) {
-        dd[i] = ss[i];
-    }
+struct S_AD_Copy {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c;
+    float f20; long f24; float f28; float f2c; float f30; long f34; float f38; long f3c;
+    long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c;
+    long f80; float f84; long f88; float f8c; long f90; long f94; long f98; float f9c;
+    long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
+};
+inline void CopyAD(S_AD_Copy& d, const S_AD_Copy& s) {
+    d.f00 = s.f00; d.f04 = s.f04; d.f08 = s.f08; d.f0c = s.f0c;
+    d.f10 = s.f10; d.f14 = s.f14; d.f18 = s.f18; d.f1c = s.f1c;
+    d.f20 = s.f20; d.f24 = s.f24; d.f28 = s.f28; d.f2c = s.f2c;
+    d.f30 = s.f30; d.f34 = s.f34; d.f38 = s.f38; d.f3c = s.f3c;
+    d.f40 = s.f40; d.f44 = s.f44; d.f48 = s.f48; d.f4c = s.f4c;
+    d.f50 = s.f50; d.f54 = s.f54; d.f58 = s.f58; d.f5c = s.f5c;
+    d.f60 = s.f60; d.f64 = s.f64; d.f68 = s.f68; d.f6c = s.f6c;
+    d.f70 = s.f70; d.f74 = s.f74; d.f78 = s.f78; d.f7c = s.f7c;
+    d.f80 = s.f80; d.f84 = s.f84; d.f88 = s.f88; d.f8c = s.f8c;
+    d.f90 = s.f90; d.f94 = s.f94; d.f98 = s.f98; d.f9c = s.f9c;
+    d.fa0 = s.fa0; d.fa4 = s.fa4; d.fa8 = s.fa8; d.fac = s.fac;
+    d.fb0 = s.fb0; d.fb4 = s.fb4; d.fb8 = s.fb8; d.fbc = s.fbc;
+    d.fc0 = s.fc0; d.fc4 = s.fc4; d.fc8 = s.fc8; d.fcc = s.fcc;
+    d.fd0 = s.fd0; d.fd4 = s.fd4; d.fd8 = s.fd8;
 }
 
+#pragma push
+#pragma always_inline on
 void RS2_EnemyNinjaHeavy_libs::Enemy_ChooseAttack() {
+    float tmp[5];   // 5 slots in the original frame (only 0..3 used)
     SCR2CPP_Context ctx(m_scr);
-    long r31 = 0;
     if (VRL(0x974) != 0) {
         EnemyManager_NotifyGuardBreakerImpossible_Me();
         VRL(0x974) = 0;
     }
+    long fl = 0;
     if (VRL(0x8dc) != 0) {
-        long e = VRL(0x8e0);
-        if (e == 5) {
+        switch (VRL(0x8e0)) {
+        case 5:
             VRL(0x870) = 4;
             VRL(0x8dc) = 0;
-        } else if (e == 4) {
+            break;
+        case 4:
             if (IVL(0xa0) == 2) {
                 VRL(0x870) = 0;
             } else if (VRF(0x5c0) < 6.0f) {
@@ -1715,44 +1719,45 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_ChooseAttack() {
             } else {
                 VRL(0x870) = 0;
             }
-        } else if (e == 0xe) {
+            break;
+        case 0xe:
             VRL(0x870) = 3;
-        } else if (e == 0xf) {
+            break;
+        case 0xf:
             VRL(0x870) = 3;
-        } else {
+            break;
+        default:
             VRL(0x870) = 4;
             VRL(0x8dc) = 0;
+            break;
         }
     } else {
-        float arr[4];
         if (VRF(0x5c0) >= 13.0f) {
-            if (VRF(0x5c0) >= 7.0f) {
-                arr[0] = 0.0f; arr[1] = 40.0f; arr[2] = 50.0f; arr[3] = 10.0f;
-            } else {
-                arr[0] = 0.0f; arr[1] = 37.5f; arr[2] = 25.0f; arr[3] = 37.5f;
-            }
+            tmp[0] = 60.0f; tmp[1] = 30.0f; tmp[2] = 10.0f; tmp[3] = 0.0f;
+        } else if (VRF(0x5c0) >= 7.0f) {
+            tmp[0] = 0.0f; tmp[1] = 37.5f; tmp[2] = 25.0f; tmp[3] = 37.5f;
         } else {
-            arr[0] = 60.0f; arr[1] = 30.0f; arr[2] = 10.0f; arr[3] = 0.0f;
+            tmp[0] = 0.0f; tmp[1] = 40.0f; tmp[2] = 50.0f; tmp[3] = 10.0f;
         }
         if (VRL(0x2c34) >= 0) {
-            arr[VRL(0x2c34)] = 0.0f;
+            tmp[VRL(0x2c34)] = 0.0f;
         }
-        float rnd = MTH_FloatRand_C(0.0f, 100.0f);
-        if (rnd < arr[0]) {
-            r31 = EnemyManager_NotifyGuardBreakerWanted_Me();
+        float r = MTH_FloatRand_C(0.0f, 100.0f);
+        if (r < tmp[0]) {
+            fl = EnemyManager_NotifyGuardBreakerWanted_Me();
             VRF(0x980) = 0.0f;
         }
-        if (rnd < arr[0] && r31 != 0) {
+        if (r < tmp[0] && fl != 0) {
             VRL(0x870) = 3;
             VRL(0x2c34) = 0;
             VRL(0x974) = 1;
-        } else if (rnd < arr[0] + arr[1]) {
+        } else if (r < tmp[0] + tmp[1]) {
             VRL(0x870) = 1;
             VRL(0x2c34) = 1;
-        } else if (rnd < arr[0] + arr[1] + arr[2]) {
+        } else if (r < tmp[2] + (tmp[0] + tmp[1])) {
             VRL(0x870) = 6;
             VRL(0x2c34) = 2;
-        } else if (rnd < arr[0] + arr[1] + arr[2] + arr[3]) {
+        } else if (r < tmp[3] + (tmp[2] + (tmp[0] + tmp[1]))) {
             VRL(0x870) = 5;
             VRL(0x2c34) = 3;
         } else {
@@ -1761,90 +1766,37 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_ChooseAttack() {
         }
     }
     VRL(0x878) = 0;
-    VRL(0x880) = IVL(0x5834 + VRL(0x870) * 0x210 + VRL(0x878) * 0x2c);
-    char* src = (char*)m_initVars + VRL(0x880) * 0xdc;
-    *(long*)((char*)m_initVars + 0x2ef4) = *(long*)(src + 0x2fd0);
-    *(float*)((char*)m_initVars + 0x2ef8) = *(float*)(src + 0x2fd4);
-    *(long*)((char*)m_initVars + 0x2efc) = *(long*)(src + 0x2fd8);
-    *(float*)((char*)m_initVars + 0x2f00) = *(float*)(src + 0x2fdc);
-    *(long*)((char*)m_initVars + 0x2f04) = *(long*)(src + 0x2fe0);
-    *(float*)((char*)m_initVars + 0x2f08) = *(float*)(src + 0x2fe4);
-    *(long*)((char*)m_initVars + 0x2f0c) = *(long*)(src + 0x2fe8);
-    *(long*)((char*)m_initVars + 0x2f10) = *(long*)(src + 0x2fec);
-    *(float*)((char*)m_initVars + 0x2f14) = *(float*)(src + 0x2ff0);
-    *(long*)((char*)m_initVars + 0x2f18) = *(long*)(src + 0x2ff4);
-    *(float*)((char*)m_initVars + 0x2f1c) = *(float*)(src + 0x2ff8);
-    *(float*)((char*)m_initVars + 0x2f20) = *(float*)(src + 0x2ffc);
-    *(float*)((char*)m_initVars + 0x2f24) = *(float*)(src + 0x3000);
-    *(long*)((char*)m_initVars + 0x2f28) = *(long*)(src + 0x3004);
-    *(float*)((char*)m_initVars + 0x2f2c) = *(float*)(src + 0x3008);
-    *(long*)((char*)m_initVars + 0x2f30) = *(long*)(src + 0x300c);
-    *(long*)((char*)m_initVars + 0x2f34) = *(long*)(src + 0x3010);
-    *(long*)((char*)m_initVars + 0x2f38) = *(long*)(src + 0x3014);
-    *(long*)((char*)m_initVars + 0x2f3c) = *(long*)(src + 0x3018);
-    *(long*)((char*)m_initVars + 0x2f40) = *(long*)(src + 0x301c);
-    *(long*)((char*)m_initVars + 0x2f44) = *(long*)(src + 0x3020);
-    *(long*)((char*)m_initVars + 0x2f48) = *(long*)(src + 0x3024);
-    *(long*)((char*)m_initVars + 0x2f4c) = *(long*)(src + 0x3028);
-    *(long*)((char*)m_initVars + 0x2f50) = *(long*)(src + 0x302c);
-    *(float*)((char*)m_initVars + 0x2f54) = *(float*)(src + 0x3030);
-    *(float*)((char*)m_initVars + 0x2f58) = *(float*)(src + 0x3034);
-    *(float*)((char*)m_initVars + 0x2f5c) = *(float*)(src + 0x3038);
-    *(long*)((char*)m_initVars + 0x2f60) = *(long*)(src + 0x303c);
-    *(long*)((char*)m_initVars + 0x2f64) = *(long*)(src + 0x3040);
-    *(float*)((char*)m_initVars + 0x2f68) = *(float*)(src + 0x3044);
-    *(long*)((char*)m_initVars + 0x2f6c) = *(long*)(src + 0x3048);
-    *(long*)((char*)m_initVars + 0x2f70) = *(long*)(src + 0x304c);
-    *(long*)((char*)m_initVars + 0x2f74) = *(long*)(src + 0x3050);
-    *(float*)((char*)m_initVars + 0x2f78) = *(float*)(src + 0x3054);
-    *(long*)((char*)m_initVars + 0x2f7c) = *(long*)(src + 0x3058);
-    *(float*)((char*)m_initVars + 0x2f80) = *(float*)(src + 0x305c);
-    *(long*)((char*)m_initVars + 0x2f84) = *(long*)(src + 0x3060);
-    *(long*)((char*)m_initVars + 0x2f88) = *(long*)(src + 0x3064);
-    *(long*)((char*)m_initVars + 0x2f8c) = *(long*)(src + 0x3068);
-    *(float*)((char*)m_initVars + 0x2f90) = *(float*)(src + 0x306c);
-    *(long*)((char*)m_initVars + 0x2f94) = *(long*)(src + 0x3070);
-    *(float*)((char*)m_initVars + 0x2f98) = *(float*)(src + 0x3074);
-    *(long*)((char*)m_initVars + 0x2f9c) = *(long*)(src + 0x3078);
-    *(float*)((char*)m_initVars + 0x2fa0) = *(float*)(src + 0x307c);
-    *(long*)((char*)m_initVars + 0x2fa4) = *(long*)(src + 0x3080);
-    *(float*)((char*)m_initVars + 0x2fa8) = *(float*)(src + 0x3084);
-    *(long*)((char*)m_initVars + 0x2fac) = *(long*)(src + 0x3088);
-    *(long*)((char*)m_initVars + 0x2fb0) = *(long*)(src + 0x308c);
-    *(float*)((char*)m_initVars + 0x2fb4) = *(float*)(src + 0x3090);
-    *(long*)((char*)m_initVars + 0x2fb8) = *(long*)(src + 0x3094);
-    *(long*)((char*)m_initVars + 0x2fbc) = *(long*)(src + 0x3098);
-    *(float*)((char*)m_initVars + 0x2fc0) = *(float*)(src + 0x309c);
-    *(float*)((char*)m_initVars + 0x2fc4) = *(float*)(src + 0x30a0);
-    *(float*)((char*)m_initVars + 0x2fc8) = *(float*)(src + 0x30a4);
-    *(long*)((char*)m_initVars + 0x2fcc) = *(long*)(src + 0x30a8);
-    *(float*)((char*)m_initVars + 0x8ec) = *(float*)(src + 0x3030);
-    VRF(0x8ec) = *(float*)(src + 0x3030);
+    {
+        char* tp = (char*)m_initVars + VRL(0x870) * 0x210;
+        tp = tp + VRL(0x878) * 0x2c;
+        VRL(0x880) = *(long*)(tp + 0x5834);
+        CopyAD(*(S_AD_Copy*)((char*)m_initVars + 0x2ef4), *(S_AD_Copy*)((char*)m_initVars + VRL(0x880) * 0xdc + 0x2fd0));
+    }
+    VRF(0x8ec) = *(float*)((char*)m_initVars + VRL(0x880) * 0xdc + 0x3030);
     VRF(0x8f4) = VRF(0x8ec) - 1.0f;
     VRF(0x8fc) = VRF(0x8ec);
 }
+#pragma pop
 
 // Enemy_SetReflexAttack__24RS2_EnemyNinjaHeavy_libsFl
-// NONMATCHING: 79.1% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_SetReflexAttack(long a) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned long k = (unsigned long)(a - 2);
     VRL(0x8dc) = a;
-    if (k <= 1) {
-        goto L4;
-    }
-    if (a == 4) {
+    switch (a) {
+    case 4:
         VRL(0x8e0) = 5;
-    } else if (a == 6) {
+        break;
+    case 2:
+    case 3:
+        VRL(0x8e0) = 4;
+        break;
+    case 6:
         VRL(0x8e0) = 0xf;
-    } else if (a == 7) {
+        break;
+    case 7:
         VRL(0x8e0) = 0xe;
+        break;
     }
-    goto END;
-L4:
-    VRL(0x8e0) = 4;
-END:
-    ;
 }
 
 // Enemy_OrderReflexAttack__24RS2_EnemyNinjaHeavy_libsFv
@@ -2090,16 +2042,15 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsParryMeleeSucceed() {
 }
 
 // Enemy_ProcessProtectOnTakeDamage__24RS2_EnemyNinjaHeavy_libsFl
-// NONMATCHING: 74.4% register/branch layout differs from the original
-static void P0304_NativeCall48(void* nat, void* arg) {
-    void** vt = *(void***)((char*)nat + 4);
-    ((void (*)(void*, void*))vt[48])(nat, arg);
-}
+// Dummy view of the player pawn's vtable: slot 46 (+0xC0) = Pawn_ProcessMyMeleeAttackParried(object)
+#define NH_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define NH_VF16(p) NH_VF4(p##a) NH_VF4(p##b) NH_VF4(p##c) NH_VF4(p##d)
+class NH_PawnPlayerV : public virtual SCR2CPP_Root { public: NH_VF16(a) NH_VF16(b) NH_VF4(c) NH_VF4(d) NH_VF4(e) virtual void fx(); virtual void fy(); virtual void Pawn_ProcessMyMeleeAttackParried(object); };
 
 long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
     SCR2CPP_Context ctx(m_scr);
-    long r31 = 0;
-    long r30 = 0;
+    long parry = 0;
+    long dodge = 0;
     Enemy_UpdateStaffUpState();
     long a0 = IVL(0xa0);
     if (a0 == 8) {
@@ -2109,17 +2060,24 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
         return 1;
     }
     if (VRL(0x870) == 0 && (unsigned long)(VRL(0x88c) - 1) <= 3) {
-        long r3 = 0;
-        if (a0 == 1 || a0 == 5) {
-            r3 = Enemy_IsParryMeleeSucceed();
-        } else if (a0 == 2) {
-            r3 = Enemy_IsParryGunSucceed();
-        } else if (a0 == 0xc || a0 == 4 || a0 == 9) {
-            r3 = 0;
-        } else {
+        long ok;
+        switch (a0) {
+        case 1:
+        case 5:
+            ok = Enemy_IsParryMeleeSucceed();
+            break;
+        case 2:
+            ok = Enemy_IsParryGunSucceed();
+            break;
+        case 0xc:
+        case 4:
+        case 9:
+            ok = 0;
+            break;
+        default:
             return 0;
         }
-        if (r3 != 0) {
+        if (ok != 0) {
             Enemy_Sfx_Deflect();
             return 1;
         }
@@ -2128,14 +2086,13 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
     if (IVL(0xB1D0) != 0) {
         IVL(0x2e7c) = IVL(0x2e7c) + 1;
         IVF(0x2e84) = 2.0f;
-        unsigned long s = (unsigned long)(IVL(0xa0) - 1);
-        if (s <= 1) {
+        switch (IVL(0xa0)) {
+        case 1:
+        case 2:
+        case 0xd:
             return 0;
-        }
-        if (IVL(0xa0) == 0xd) {
-            return 0;
-        }
-        if (IVL(0xa0) == 4 || IVL(0xa0) == 0xa) {
+        case 4:
+        case 0xa:
             IVL(0xa0) = 1;
             if (IVL(0xb0) > 2) {
                 IVL(0x2e7c) = 4;
@@ -2156,35 +2113,31 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
     }
     if (Enemy_IsAnimStanceLyingDown() != 0) {
         VRL(0x2c2c) = VRL(0x2c2c) + 1;
-        if (VRL(0x2c2c) >= 3) {
-            VRL(0x2c2c) = 0;
-        } else {
+        if (VRL(0x2c2c) < 3) {
             return 0;
         }
+        VRL(0x2c2c) = 0;
     }
-    long rnd = MTH_IntRand_C(2, 4);
-    if (IVL(0x2e54) > rnd || (VRL(0x20) == 0x23 && IVL(0xa0) == 2)) {
+    if (IVL(0x2e54) > MTH_IntRand_C(2, 4) || (VRL(0x20) == 0x23 && IVL(0xa0) == 2)) {
         VRL(0x8d8) = 3;
         if (P0304_EnemyMgr()->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
             Enemy_SetReflexAttack(3);
             return 1;
         }
     }
-    a0 = IVL(0xa0);
-    if (a0 == 4) {
+    switch (IVL(0xa0)) {
+    case 4:
         return 0;
-    }
-    if (a0 == 2 || a0 == 0xd) {
+    case 2:
+    case 0xd:
         if (VRL(0x88c) < 2) {
             if (VRL(0xa20) != 0) {
-                r30 = 1;
-            } else if (IVL(0xb0) == 4) {
-                r30 = 1;
-            } else if (Enemy_IsLastImpactCloseShootGun() != 0) {
-                r30 = 1;
+                dodge = 1;
+            } else if (IVL(0xb0) == 4 || Enemy_IsLastImpactCloseShootGun() != 0) {
+                dodge = 1;
             }
         }
-        if (r30 != 0) {
+        if (dodge != 0) {
             if (IVL(0x2e90) > 2) {
                 VRL(0x8d8) = 3;
                 if (P0304_EnemyMgr()->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
@@ -2194,43 +2147,58 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessProtectOnTakeDamage(long unused) {
                     return 1;
                 }
             }
-            VRL(0x48c) = (VRL(0x48c) == 5) ? 4 : 5;
+            if (VRL(0x48c) == 5) {
+                VRL(0x48c) = 4;
+            } else {
+                VRL(0x48c) = 5;
+            }
             Enemy_GotoState_DodgeBullet();
             IVL(0x2e90) = IVL(0x2e90) + 1;
             IVF(0x2e8c) = 1.0f;
             return 1;
         }
-    } else if (a0 == 1 || a0 == 5) {
         if (Enemy_IsParryAvailable() != 0) {
-            r31 = Enemy_IsParryMeleeSucceed();
+            parry = Enemy_IsParryGunSucceed();
         }
-    } else if (a0 == 0xb) {
-        Enemy_FakeDamageReactionOnEarthquake();
-    }
-    if (r31 == 0) {
-        if (a0 == 2 || a0 == 0xd) {
-            if (Enemy_IsParryAvailable() != 0) {
-                r31 = Enemy_IsParryGunSucceed();
+        if (parry == 0) {
+            if (Enemy_IsReflexParryMeleeSucceed(2, 0.15f, 0.15f, 0.15f, 1) != 0) {
+                VRL(0x48c) = (MTH_IntRand_C(0, 2) > 0) + 4;
+                Enemy_GotoState_DodgeBullet();
+                IVL(0x2e90) = IVL(0x2e90) + 1;
+                IVF(0x2e8c) = 1.0f;
+                return 1;
             }
         }
-    }
-    if (r31 == 0) {
-        if (Enemy_IsReflexParryMeleeSucceed(2, 0.15f, 0.1f, 0.1f, 1) != 0) {
-            long rr = MTH_IntRand_C(0, 2);
-            VRL(0x48c) = 4 + (((-rr) & ~rr) >> 31);
-            Enemy_GotoState_DodgeBullet();
-            IVL(0x2e90) = IVL(0x2e90) + 1;
-            IVF(0x2e8c) = 1.0f;
-            return 1;
+        break;
+    case 1:
+        if (Enemy_IsParryAvailable() != 0) {
+            parry = Enemy_IsParryMeleeSucceed();
+        } else {
+            parry = Enemy_IsReflexParryMeleeSucceed(2, 0.15f, 0.1f, 0.1f, 1);
+            if (parry != 0) {
+                VRL(0x48c) = (MTH_IntRand_C(0, 2) > 0) + 4;
+                Enemy_GotoState_DodgeBullet();
+                IVL(0x2e90) = IVL(0x2e90) + 1;
+                IVF(0x2e8c) = 1.0f;
+                return 1;
+            }
         }
+        break;
+    case 5:
+        if (Enemy_IsParryAvailable() != 0) {
+            parry = Enemy_IsParryMeleeSucceed();
+        }
+        break;
+    case 0xb:
+        Enemy_FakeDamageReactionOnEarthquake();
+        break;
     }
-    if (r31 == 0) {
+    if (parry == 0) {
         return 0;
     }
     Enemy_Sfx_Deflect();
     if (IVL(0xb0) < 4 && (IVL(0xa0) == 1 || IVL(0xa0) == 5)) {
-        object t = ObjMe();
-        P0304_NativeCall48(SCR_go_GetNativeObject((SCR*)VRL(0x59c)), &t);
+        ((NH_PawnPlayerV*)SCR_go_GetNativeObject((SCR*)VRL(0x59c)))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
     }
     IVF(0x2edc) = TIME_Get_C();
     IVL(0x2e7c) = 0;
@@ -2271,60 +2239,49 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ProcessDamageComboResult() {
 }
 
 // Enemy_NotifyPlayerPowerAction__24RS2_EnemyNinjaHeavy_libsFl
-// NONMATCHING: 71.0% register/branch layout differs from the original
 void RS2_EnemyNinjaHeavy_libs::Enemy_NotifyPlayerPowerAction(long act) {
     SCR2CPP_Context ctx(m_scr);
-    long t20 = VRL(0x20);
-    if (t20 == 2 || t20 == 0x27 || t20 == 0x13) {
+    if (VRL(0x20) == 2 || VRL(0x20) == 0x27 || VRL(0x20) == 0x13) {
         return;
     }
-    if (Enemy_IsAnimStanceJumping() != 0) {
-        return;
-    }
-    if (Enemy_IsAnimStanceLyingDown() != 0) {
+    if (Enemy_IsAnimStanceJumping() != 0 || Enemy_IsAnimStanceLyingDown() != 0) {
         return;
     }
     if (IVL(0xB1D0) != 0 || IVL(0xB1D4) != 0) {
         return;
     }
-    if (act == 0x12) {
-        if (Enemy_IsStateAllowDodge() == 0) {
-            return;
-        }
-        if (VRL(0x88c) >= 2) {
-            return;
-        }
-        if (VRF(0x5c0) < 10.0f && IVL(0xa0) == 0xa) {
-            RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-                (SCR*)*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
-            if (em->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
-                Enemy_SetReflexAttack(6);
-                return;
+    switch (act) {
+    case 0x12:
+        if (Enemy_IsStateAllowDodge() != 0 && VRL(0x88c) < 2) {
+            if (VRF(0x5c0) < 10.0f && IVL(0xa0) == 0xa) {
+                if (P0304_EnemyMgr()->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                    Enemy_SetReflexAttack(6);
+                    break;
+                }
             }
+            Enemy_ProcessDodgeShockwave();
         }
-        Enemy_ProcessDodgeShockwave();
-    } else if (act == 0x15) {
+        break;
+    case 0x15:
         IVL(0xa0) = 0xb;
-        float dmax = ((RS2_PlrPower_Earthquake_libs*)SCR_go_GetNativeObject(
-            (SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_AB0, 0, 0)))->PlrPower_EarthQuake_GetDistMax();
-        if (VRF(0x5c0) >= 4.0f + dmax) {
-            Enemy_GoalUpdate();
-            return;
-        }
-        float t = TIME_Get_C() - IVF(0xB1D8);
-        if (t < 10.0f) {
-            RS2_EnemyManager_libs* em = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject(
-                (SCR*)*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
-            if (em->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
-                Enemy_SetReflexAttack(7);
-                return;
+        if (VRF(0x5c0) < 4.0f + ((RS2_PlrPower_Earthquake_libs*)SCR_go_GetNativeObject(
+                (SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_AB0, 0, 0)))->PlrPower_EarthQuake_GetDistMax()) {
+            if (TIME_Get_C() - IVF(0xB1D8) < 10.0f) {
+                if (P0304_EnemyMgr()->EnemyManager_AllowEnemyAndLaunchReflexAttack(ObjMe()) != 0) {
+                    Enemy_SetReflexAttack(7);
+                    break;
+                }
             }
+            Enemy_GotoState_Protect();
+        } else {
+            Enemy_GoalUpdate();
         }
-        Enemy_GotoState_Protect();
-    } else if (act == 0x14) {
+        break;
+    case 0x14:
         if (VRL(0x20) != 0xa) {
             Enemy_GotoState_Vanish();
         }
+        break;
     }
 }
 
@@ -2335,18 +2292,14 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_CanBeProjectedToStanceKneeling() {
 }
 
 // Enemy_CanBeProjectedToStanceLying__24RS2_EnemyNinjaHeavy_libsFv
-// NONMATCHING: 79.4% register/branch layout differs from the original
 long RS2_EnemyNinjaHeavy_libs::Enemy_CanBeProjectedToStanceLying() {
     SCR2CPP_Context ctx(m_scr);
-    long r = 0;
     if (Enemy_IsStateAllowProject() != 0) {
-        if (IVL(0xB1D0) != 0 || IVL(0xB1D4) != 0) {
-            r = 1;
-        } else if (Enemy_IsAnimStanceJumping() != 0) {
-            r = 1;
+        if (IVL(0xB1D0) != 0 || IVL(0xB1D4) != 0 || Enemy_IsAnimStanceJumping() != 0) {
+            return 1;
         }
     }
-    return r;
+    return 0;
 }
 
 // EnemyNinjaHeavy_BehaviourImpact_StaticInit__24RS2_EnemyNinjaHeavy_libsFv

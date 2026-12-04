@@ -102,7 +102,7 @@ public:
     vector SfxManager_GetFxPosition(long id);
     object SfxManager_Sfx_SheriffStarHaloGet(object o);
     void SfxManager_Fx_SetId_SetAttractorOffset(object o, long id, vector v);
-    void SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
+    long SfxManager_Fx_Launch(object a, long b, object c, long d, object e, vector f, vector g, vector h, vector i, long j, float k, float l, long m);
 };
 class RS2_PickUpManager_libs {
 public:
@@ -664,80 +664,66 @@ void RS2_PickUp_libs::PickUp_SpawnStatic(vector a, vector b, vector c, float f) 
     RS2_FLD(long, m_initVars, 0x188) = 8;
 }
 
-// NONMATCHING: 77.4% best-effort; vector temporaries and branch layout not matched
+inline void PU_AddX(float* d, const float* s) { d[0] += s[0]; }
+inline void PU_AddY(float* d, const float* s) { d[1] += s[1]; }
+inline void PU_AddZ(float* d, const float* s) { d[2] += s[2]; }
+inline void PU_VAdd(vector& d, const vector& s) { PU_AddX(&d.x, &s.x); PU_AddY(&d.x, &s.x); PU_AddZ(&d.x, &s.x); }
+inline void PU_RotX(float f, OBJ* o) { OBJ_RotateGlobalX_C(o, f); }
+inline void PU_RotY(float f, OBJ* o) { OBJ_RotateGlobalY_C(o, f); }
+inline vector PU_Blend2(vector& a, const vector& b, float f) { vector r; MTH_VecBlend_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, f, (MTH_tt_Vector3*)&r); return r; }
 void RS2_PickUp_libs::PickUp_Drop(long mode) {
     SCR2CPP_Context ctx(m_scr);
-    MTH_tt_Vector3 pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    RS2_FLD(vector, m_initVars, 0x10c) = *(vector*)&pos;
-    MTH_tt_Vector3 mep;
-    OBJ_PosGet_C((OBJ*)SCR_ObjMe_C(), &mep);
-    float z = PickUp_GetZFloor();
-    if (mep.z > z) {
-        float dt = TIME_GetDT_C();
-        vector g = vector(0.0f, 0.0f, -9.81f) * dt;
-        RS2_FLD(vector, m_initVars, 0x118) = RS2_FLD(vector, m_initVars, 0x118) + g;
-        OBJ_PosGet_C(m_obj, &pos);
-        vector vel = RS2_FLD(vector, m_initVars, 0x118) * TIME_GetDT_C();
-        vector np = *(vector*)&pos + vel;
-        RS2_FLD(vector, m_initVars, 0x10c) = np;
+    vector s;
+    RS2_FLD(vector, m_initVars, 0x10c) = PosW(m_obj);
+    if (PosW((OBJ*)SCR_ObjMe_C()).z > PickUp_GetZFloor()) {
+        PU_VAdd(RS2_FLD(vector, m_initVars, 0x118), vector(0.0f, 0.0f, -9.81f) * TIME_GetDT_C());
+        RS2_FLD(vector, m_initVars, 0x10c) = PosW(m_obj) + RS2_FLD(vector, m_initVars, 0x118) * TIME_GetDT_C();
     } else {
         RS2_FLD(float, m_initVars, 0x120) = 0.0f;
-        OBJ_PosGet_C(m_obj, &pos);
-        vector vel = RS2_FLD(vector, m_initVars, 0x118) * TIME_GetDT_C();
-        vector np = *(vector*)&pos + vel;
-        RS2_FLD(vector, m_initVars, 0x10c) = np;
+        RS2_FLD(vector, m_initVars, 0x10c) = PosW(m_obj) + RS2_FLD(vector, m_initVars, 0x118) * TIME_GetDT_C();
     }
     OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x10c));
-    OBJ_RotateGlobalX_C(m_obj, RS2_FLD(float, m_initVars, 0x124) * TIME_GetDT_C());
-    OBJ_RotateGlobalY_C(m_obj, RS2_FLD(float, m_initVars, 0x128) * TIME_GetDT_C());
-    OBJ_RotateGlobalZ_C(m_obj, RS2_FLD(float, m_initVars, 0x12c) * TIME_GetDT_C());
+    PU_RotX(RS2_FLD(float, m_initVars, 0x124) * TIME_GetDT_C(), m_obj);
+    PU_RotY(RS2_FLD(float, m_initVars, 0x128) * TIME_GetDT_C(), m_obj);
+    PU_RotZ(RS2_FLD(float, m_initVars, 0x12c) * TIME_GetDT_C(), m_obj);
     if (mode == 1 || mode == 2) {
-        if (RS2_FLD(long, m_initVars, 0x154) != 0) {
-            if (RS2_FLD(float, m_initVars, 0x114) > PickUp_GetZFloor()) {
-                RS2_FLD(long, m_initVars, 0xb8) = 3;
-                RS2_FLD(long, m_initVars, 0x150) = 1;
-                RS2_FLD(float, m_initVars, 0x14c) = 0.0f;
-                RS2_FLD(float, m_initVars, 0x164) = RS2_FLD(float, m_initVars, 0x168) / 20.0f;
-            }
-        } else {
-            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-            vector up(0.0f, 0.0f, 1.0f);
-            vector bl;
-            MTH_VecBlend_C((MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&up, RS2_FLD(float, m_initVars, 0x14c), (MTH_tt_Vector3*)&bl);
-            pos = *(MTH_tt_Vector3*)&bl;
-            vector sb(RS2_FLD(float, m_initVars, 0x158), RS2_FLD(float, m_initVars, 0x15c), 1.0f);
-            OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)&sb);
-            if (RS2_FLD(float, m_initVars, 0x14c) < 1.0f && RS2_FLD(float, m_initVars, 0x114) > PickUp_GetZFloor()) {
+        if (RS2_FLD(long, m_initVars, 0x154) != 0 && RS2_FLD(float, m_initVars, 0x114) <= PickUp_GetZFloor()) {
+            RS2_FLD(long, m_initVars, 0xb8) = 3;
+            RS2_FLD(long, m_initVars, 0x150) = 1;
+            RS2_FLD(float, m_initVars, 0x14c) = 0.0f;
+            RS2_FLD(float, m_initVars, 0x164) = RS2_FLD(float, m_initVars, 0x168) / 20.0f;
+        } else if (RS2_FLD(long, m_initVars, 0x154) == 0 && RS2_FLD(float, m_initVars, 0x114) <= PickUp_GetZFloor()) {
+            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&s);
+            s = PU_Blend2(s, vector(0.0f, 0.0f, 1.0f), RS2_FLD(float, m_initVars, 0x14c));
+            OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&s, PtrV(vector(RS2_FLD(float, m_initVars, 0x158), RS2_FLD(float, m_initVars, 0x15c), 1.0f)));
+            if (RS2_FLD(float, m_initVars, 0x14c) >= 1.0f && RS2_FLD(float, m_initVars, 0x114) <= PickUp_GetZFloor()) {
                 RS2_FLD(long, m_initVars, 0xb8) = 3;
             } else {
-                RS2_FLD(float, m_initVars, 0x14c) = 4.0f * TIME_GetDT_C() + RS2_FLD(float, m_initVars, 0x14c);
+                RS2_FLD(float, m_initVars, 0x14c) += 4.0f * TIME_GetDT_C();
             }
         }
     }
 }
 
-// NONMATCHING: 69.6% best-effort; large state machine not fully matched
 void RS2_PickUp_libs::PickUp_Update() {
     SCR2CPP_Context ctx(m_scr);
+    vector off;
     if (RS2_FLD(long, m_initVars, 0x14) == 6) {
         if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress() != 0) {
             return;
         }
     }
-    if (RS2_FLD(long, m_initVars, 0xb8) != 1) {
-        if (RS2_FLD(float, m_initVars, 0xf0) < 0.0f) {
-            if (RS2_FLD(float, m_initVars, 0xf0) < TIME_GetDT_C()) {
-                RS2_FLD(long, m_initVars, 0xb8) = 1;
-            } else {
-                RS2_FLD(float, m_initVars, 0xf0) = RS2_FLD(float, m_initVars, 0xf0) - TIME_GetDT_C();
-            }
+    if (RS2_FLD(long, m_initVars, 0xb8) != 1 && RS2_FLD(float, m_initVars, 0xf0) >= 0.0f) {
+        if (RS2_FLD(float, m_initVars, 0xf0) < TIME_GetDT_C()) {
+            RS2_FLD(long, m_initVars, 0xb8) = 1;
+        } else {
+            RS2_FLD(float, m_initVars, 0xf0) -= TIME_GetDT_C();
         }
     }
     switch (RS2_FLD(long, m_initVars, 0xb8)) {
     case 1:
         OBJ_ControlRenderSet_C(m_obj, 1);
-        RS2_FLD(float, m_initVars, 0xd4) = RS2_FLD(float, m_initVars, 0xd4) + TIME_GetDT_C();
+        RS2_FLD(float, m_initVars, 0xd4) += TIME_GetDT_C();
         if (RS2_FLD(float, m_initVars, 0xd4) > RS2_FLD(float, m_initVars, 0xb4)) {
             OBJ_ScaleSet_C(m_obj, 1.0f, 1.0f, 1.0f);
             PickUp_DeActivate();
@@ -747,14 +733,11 @@ void RS2_PickUp_libs::PickUp_Update() {
         break;
     case 5:
         if (RS2_FLD(long, m_initVars, 0x178) != -1) {
-            MTH_tt_Vector3 cam;
-            CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0xd8), &cam);
-            vector fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxPosition(RS2_FLD(long, m_initVars, 0x178));
-            vector off = *(vector*)&cam - *(vector*)&fx;
+            off = View2Dto3dW((MTH_tt_Vector3*)((char*)m_initVars + 0xd8)) - ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_GetFxPosition(RS2_FLD(long, m_initVars, 0x178));
             ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetAttractorOffset(ObjFromHandle(SCR_ObjMe_C()), RS2_FLD(long, m_initVars, 0x178), off);
         }
-        RS2_FLD(float, m_initVars, 0x184) = RS2_FLD(float, m_initVars, 0x184) + TIME_GetDT_C();
-        if (RS2_FLD(float, m_initVars, 0x184) < 1.0f) {
+        RS2_FLD(float, m_initVars, 0x184) += TIME_GetDT_C();
+        if (RS2_FLD(float, m_initVars, 0x184) >= 1.0f) {
             PickUp_DeActivate();
         }
         break;
@@ -773,7 +756,7 @@ void RS2_PickUp_libs::PickUp_Update() {
             if (RS2_FLD(float, m_initVars, 0x140) <= 0.0f) {
                 SwitchZDE(0);
             } else {
-                RS2_FLD(float, m_initVars, 0x140) = RS2_FLD(float, m_initVars, 0x140) - TIME_GetDT_C();
+                RS2_FLD(float, m_initVars, 0x140) -= TIME_GetDT_C();
             }
         }
         if (RS2_FLD(long, m_initVars, 0x150) != 0) {
@@ -784,18 +767,14 @@ void RS2_PickUp_libs::PickUp_Update() {
         } else if (RS2_FLD(long, m_initVars, 0x150) == 0) {
             PickUp_SetFinalPos();
         }
-        if (RS2_FLD(float, m_initVars, 0x120) != 0.0f) {
+        if (0.0f != RS2_FLD(float, m_initVars, 0x120)) {
             RS2_FLD(float, m_initVars, 0x120) = 0.0f;
         }
-        RS2_FLD(float, m_initVars, 0x118) = RS2_FLD(float, m_initVars, 0x118) * 0.95f;
-        RS2_FLD(float, m_initVars, 0x11c) = RS2_FLD(float, m_initVars, 0x11c) * 0.95f;
+        RS2_FLD(float, m_initVars, 0x118) *= 0.95f;
+        RS2_FLD(float, m_initVars, 0x11c) *= 0.95f;
         if (RS2_FLD(long, m_initVars, 0x104) != 0) {
-            MTH_tt_Vector3 pz;
-            OBJ_PosGet_C(m_obj, &pz);
-            if (RS2_FLD(float, m_initVars, 0x130) != pz.z) {
-                MTH_tt_Vector3 pp;
-                OBJ_PosGet_C(m_obj, &pp);
-                RS2_FLD(vector, m_initVars, 0x10c) = *(vector*)&pp;
+            if (RS2_FLD(float, m_initVars, 0x130) != PosW(m_obj).z) {
+                RS2_FLD(vector, m_initVars, 0x10c) = PosW(m_obj);
                 RS2_FLD(float, m_initVars, 0x114) = RS2_FLD(float, m_initVars, 0x130);
                 OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)((char*)m_initVars + 0x10c));
             }
@@ -815,175 +794,215 @@ void RS2_PickUp_libs::PickUp_Update() {
         }
         if (RS2_FLD(long, m_initVars, 0xf4) == 0) {
             PickUp_UpdateBling();
-        }
-        PickUp_CheckDist();
-        if (RS2_FLD(long, m_initVars, 0xc4) != 0) {
-            long k = RS2_FLD(long, m_initVars, 0x14);
-            if ((unsigned long)(k - 11) <= 2) {
-                PickUp_DeActivate();
-            } else if (k == 7) {
-                if (RS2_FLD(long, m_initVars, 0x180) != 0) {
-                    object h = ObjFromHandle(RS2_FLD(long, m_initVars, 0x180));
-                    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGiveBack(h);
+            PickUp_CheckDist();
+            if (RS2_FLD(long, m_initVars, 0xc4) != 0) {
+                if ((unsigned long)(RS2_FLD(long, m_initVars, 0x14) - 11) > 2) {
+                    if (RS2_FLD(long, m_initVars, 0x14) == 7) {
+                        if (RS2_FLD(long, m_initVars, 0x180) != 0) {
+                            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGiveBack(ObjFromHandle(RS2_FLD(long, m_initVars, 0x180)));
+                        }
+                        OBJ_ControlRenderSet_C(m_obj, 0);
+                        ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9C0, 0, 0)))->StatManager_NotifyTokenGot();
+                        vector p = PosW(m_obj) + vector(0.0f, 0.0f, 1.2f);
+                        PickUp_SetHudDest();
+                        RS2_FLD(long, m_initVars, 0x178) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjFromHandle(SCR_ObjMe_C()), 0x6000b, object(), -1, ObjFromHandle(SCR_ObjMe_C()), p, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, 1.0f, 0);
+                        off = View2Dto3dW((MTH_tt_Vector3*)((char*)m_initVars + 0xd8)) - p;
+                        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_SetAttractorOffset(ObjFromHandle(SCR_ObjMe_C()), RS2_FLD(long, m_initVars, 0x178), off);
+                        RS2_FLD(long, m_initVars, 0xb8) = 5;
+                        RS2_FLD(float, m_initVars, 0x184) = 0.0f;
+                        PickUp_GiveToPlayer();
+                        return;
+                    }
+                } else {
+                    PickUp_DeActivate();
                 }
-                OBJ_ControlRenderSet_C(m_obj, 0);
-                ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9C0, 0, 0)))->StatManager_NotifyTokenGot();
-                MTH_tt_Vector3 pos;
-                OBJ_PosGet_C(m_obj, &pos);
-                PickUp_SetHudDest();
-                RS2_FLD(long, m_initVars, 0xb8) = 5;
-                RS2_FLD(float, m_initVars, 0x184) = 0.0f;
-                PickUp_GiveToPlayer();
-                return;
+                RS2_FLD(float, m_initVars, 0xd4) = 0.0f;
+                RS2_FLD(float, m_initVars, 0xac) = RS2_FLD(float, m_initVars, 0xb0);
+                RS2_FLD(long, m_initVars, 0xb8) = 1;
+                RandomRotation();
             }
-            RS2_FLD(float, m_initVars, 0xd4) = 0.0f;
-            RS2_FLD(float, m_initVars, 0xac) = RS2_FLD(float, m_initVars, 0xb0);
-            RS2_FLD(long, m_initVars, 0xb8) = 1;
-            RandomRotation();
         }
-        break;
-    default:
+        RS2_FLD(long, m_initVars, 0xf4) = (RS2_FLD(long, m_initVars, 0xf4) + 1) % 3;
         break;
     }
-    RS2_FLD(long, m_initVars, 0xf4) = (RS2_FLD(long, m_initVars, 0xf4) + 1) % 3;
 }
 
-
-// NONMATCHING: 56.1% best-effort; jump-table case bodies not mapped to asm blocks
+inline vector SDE_Pos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_Horizon(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_Bank(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_BVMin(VIS* v) { vector r; VIS_BVMinGet_C(v, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_Rotate(const vector& a, float f, const vector& b) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&a, f, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
+inline vector SDE_Blend(vector& a, const vector& b, float f) { vector r; MTH_VecBlend_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, f, (MTH_tt_Vector3*)&r); return r; }
+inline void SDE_PosSet(OBJ* o, const vector& p) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&p); }
+inline void SDE_BankSet(OBJ* o, const vector& a, const vector& b) { OBJ_BankingSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+#define SDE_IV(T, off) (*(T*)((char*)m_initVars + (off)))
 void RS2_PickUp_libs::PickUp_SetDropEffet(object who, long type, float f1, float f2, float f3) {
+    unsigned long* K = lbl_1_bss_9B0;
     SCR2CPP_Context ctx(m_scr);
-    long k = 0;
-    RS2_FLD(long, m_initVars, 0x148) = type;
-    RS2_FLD(float, m_initVars, 0xac) = RS2_FLD(float, m_initVars, 0xb0);
-    RS2_FLD(long, m_initVars, 0xb8) = 0;
-    RS2_FLD(long, m_initVars, 0xf4) = MTH_IntRand_C(0, 3);
+    vector wp;
+    vector dir;
+    SDE_IV(long, 0x148) = type;
+    SDE_IV(float, 0xac) = SDE_IV(float, 0xb0);
+    SDE_IV(long, 0xb8) = 0;
+    SDE_IV(long, 0xf4) = MTH_IntRand_C(0, 3);
     if ((type & 0x40) != 0) {
-        RS2_FLD(float, m_initVars, 0xf0) = MTH_FloatRand_C(0.0f, 0.8f) + 0.9f;
+        SDE_IV(float, 0xf0) = 0.9f + MTH_FloatRand_C(0.0f, 0.8f);
     } else {
-        RS2_FLD(float, m_initVars, 0xf0) = -1.0f;
+        SDE_IV(float, 0xf0) = -1.0f;
     }
     type = type & 0x3f;
-    if (who.m_handle == 0) {
+    if (who.m_handle != 0) {
+    if (SDE_IV(long, 0x14) == 1) {
+        if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[0]) != 0) {
+            SDE_IV(long, 0x188) = 2;
+        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[3]) != 0) {
+            SDE_IV(long, 0x188) = 2;
+        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[2]) != 0) {
+            SDE_IV(long, 0x188) = 1;
+        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[8]) != 0) {
+            SDE_IV(long, 0x188) = 3;
+        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[6]) != 0) {
+            SDE_IV(long, 0x188) = 7;
+        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[9]) != 0) {
+            SDE_IV(long, 0x188) = 8;
+        } else {
+            SDE_IV(long, 0x188) = 6;
+        }
+    } else if (SDE_IV(long, 0x14) == 7) {
+        SDE_IV(long, 0x188) = 10;
+    }
+    wp = SDE_Pos((OBJ*)who.m_handle);
+    if (SDE_IV(long, 0x14) == 7) {
+        SDE_IV(long, 0x180) = (long)((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGet(ObjFromHandle(SCR_ObjMe_C())).m_handle;
+        if (SDE_IV(long, 0x180) != 0) {
+            SDE_PosSet((OBJ*)SDE_IV(long, 0x180), SDE_Pos(m_obj) + vector(0.0f, 0.0f, 0.5f));
+            OBJ_ControlApplySet_C((OBJ*)SDE_IV(long, 0x180), 1);
+            OBJ_ControlRenderSet_C((OBJ*)SDE_IV(long, 0x180), 1);
+        }
+    }
+    } else {
         return;
     }
-    k = RS2_FLD(long, m_initVars, 0x14);
-    if (k == 1) {
-        unsigned long* K = lbl_1_bss_9B0;
-        if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[0]) != 0) {
-            RS2_FLD(long, m_initVars, 0x188) = 2;
-        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[3]) != 0) {
-            RS2_FLD(long, m_initVars, 0x188) = 2;
-        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[2]) != 0) {
-            RS2_FLD(long, m_initVars, 0x188) = 1;
-        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[8]) != 0) {
-            RS2_FLD(long, m_initVars, 0x188) = 3;
-        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[6]) != 0) {
-            RS2_FLD(long, m_initVars, 0x188) = 7;
-        } else if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, K[9]) != 0) {
-            RS2_FLD(long, m_initVars, 0x188) = 8;
-        } else {
-            RS2_FLD(long, m_initVars, 0x188) = 6;
-        }
-    } else if (k == 7) {
-        RS2_FLD(long, m_initVars, 0x188) = 10;
+    if (SDE_IV(long, 0xb8) == 0) {
+        SDE_IV(long, 0xb8) = 2;
     }
-    MTH_tt_Vector3 wp;
-    OBJ_PosGet_C((OBJ*)who.m_handle, &wp);
-    if (k == 7) {
-        object h = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGet(ObjFromHandle(SCR_ObjMe_C()));
-        RS2_FLD(long, m_initVars, 0x180) = (long)h.m_handle;
-        if (RS2_FLD(long, m_initVars, 0x180) != 0) {
-            MTH_tt_Vector3 pz;
-            OBJ_PosGet_C(m_obj, &pz);
-            vector off(0.0f, 0.0f, 0.5f);
-            vector np = *(vector*)&pz + off;
-            OBJ_PosSet_C((OBJ*)RS2_FLD(long, m_initVars, 0x180), (MTH_tt_Vector3*)&np);
-            OBJ_ControlApplySet_C((OBJ*)RS2_FLD(long, m_initVars, 0x180), 1);
-            OBJ_ControlRenderSet_C((OBJ*)RS2_FLD(long, m_initVars, 0x180), 1);
-        }
-    }
-    if (RS2_FLD(long, m_initVars, 0xb8) == 0) {
-        RS2_FLD(long, m_initVars, 0xb8) = 2;
-    }
-    RS2_FLD(long, m_initVars, 0xcc) = who.m_handle != 0 ? (long)who.m_handle : 0;
-    if (RS2_FLD(long, m_initVars, 0xcc) != 0) {
-        if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), who, lbl_1_bss_9B0[9]) != 0) {
-            MDF* mdf = OBJ_MDFGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), 0x13, 0);
+    SDE_IV(long, 0xcc) = (long)who.m_handle;
+    if (SDE_IV(long, 0xcc) != 0) {
+        if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(SDE_IV(long, 0xcc)), K[9]) != 0) {
+            MDF* mdf = OBJ_MDFGet_C(SDE_IV(OBJ*, 0xcc), 0x13, 0);
             if (mdf != 0) {
-                RS2_FLD(unsigned long, m_initVars, 0xd0) = MDF_MdfRefGet_C(mdf);
+                SDE_IV(unsigned long, 0xd0) = MDF_MdfRefGet_C(mdf);
             }
         }
     }
-    k = RS2_FLD(long, m_initVars, 0x14);
-    if ((unsigned long)(k - 11) <= 1) {
-        float dist = ((RS2_PickUpSpawner_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), 0, 0)))->PickUpSpawner_GetSpecDistForAspiration();
-        if (dist > 0.0f) {
+    if ((unsigned long)(SDE_IV(long, 0x14) - 11) <= 1) {
+        float dist = ((RS2_PickUpSpawner_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SDE_IV(OBJ*, 0xcc), 0, 0)))->PickUpSpawner_GetSpecDistForAspiration();
+        if (dist >= 0.0f) {
             RS2_FLD(float, m_vars, 0x4) = dist;
         }
     }
-    RS2_FLD(float, m_initVars, 0x108) = f3;
-    MTH_tt_Vector3 bb;
-    VIS_BVMinGet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, 0), &bb);
-    RS2_FLD(vector, m_initVars, 0xe4) = *(vector*)&bb;
-    RS2_FLD(float, m_initVars, 0x130) = f2 - RS2_FLD(float, m_initVars, 0xe8);
-    RS2_FLD(float, m_initVars, 0x134) = f2 - RS2_FLD(float, m_initVars, 0xec);
-    RS2_FLD(float, m_initVars, 0x138) = RS2_FLD(float, m_initVars, 0x130);
-    RS2_FLD(float, m_initVars, 0x13c) = RS2_FLD(float, m_initVars, 0x134);
-    if (f1 == 0.0f || type == 12 || k == 7) {
-        RS2_FLD(vector, m_initVars, 0x124) = vector(0.0f, 0.0f, 0.0f);
-        RS2_FLD(vector, m_initVars, 0x158) = vector(0.0f, 0.0f, 0.0f);
-    } else {
+    SDE_IV(float, 0x108) = f3;
+    SDE_IV(vector, 0xe4) = SDE_BVMin((VIS*)OBJ_MDFGet_C(m_obj, 3, 0));
+    SDE_IV(float, 0x130) = f2 - SDE_IV(float, 0xe8);
+    SDE_IV(float, 0x134) = f2 - SDE_IV(float, 0xec);
+    SDE_IV(float, 0x138) = SDE_IV(float, 0x130);
+    SDE_IV(float, 0x13c) = SDE_IV(float, 0x134);
+    if (f1 != 0.0f && type != 12 && SDE_IV(long, 0x14) != 7) {
         RandomRotation();
+    } else {
+        SDE_IV(vector, 0x124) = vector(0.0f, 0.0f, 0.0f);
+        SDE_IV(vector, 0x158) = vector(0.0f, 0.0f, 0.0f);
     }
     if (type == 0) {
+        wp.z = PickUp_GetZFloor();
+        SDE_PosSet(m_obj, wp);
+        SDE_BankSet(m_obj, SDE_Sight((OBJ*)who.m_handle), vector(0.0f, 0.0f, 1.0f));
         return;
     }
-    RS2_FLD(long, m_initVars, 0x154) = 0;
-    if (type >= 1 && type <= 12) {
-        switch (type) {
-        case 1:
-            RS2_FLD(vector, m_initVars, 0x118) = vector(MTH_FloatRand_C(0.5f, 1.0f) * f1, -0.5f, 1.0f);
-            break;
-        case 2:
-            OBJ_HorizonGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), &wp);
-            break;
-        case 3:
-            OBJ_HorizonGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), &wp);
-            break;
-        case 4:
-            OBJ_SightGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), &wp);
-            break;
-        case 5:
-            OBJ_SightGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), &wp);
-            break;
-        case 6:
-            OBJ_BankingGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), &wp);
-            break;
-        case 7:
-            OBJ_BankingGet_C((OBJ*)RS2_FLD(long, m_initVars, 0xcc), &wp);
-            break;
-        case 8:
-            OBJ_PosGet_C(m_obj, &wp);
-            break;
-        case 9:
-            RS2_FLD(vector, m_initVars, 0x118) = vector(0.0f, 0.0f, 1.0f) * f1;
-            break;
-        case 10:
-            if (f1 < 1.0f) {
-                RS2_FLD(float, m_initVars, 0x118) = RS2_FLD(float, m_initVars, 0x118) / 1.5f;
-                RS2_FLD(float, m_initVars, 0x11c) = RS2_FLD(float, m_initVars, 0x11c) / 1.5f;
-                RS2_FLD(float, m_initVars, 0x120) = RS2_FLD(float, m_initVars, 0x120) / 1.5f;
-            }
-            break;
-        case 11:
-            RS2_FLD(vector, m_initVars, 0x118) = vector(MTH_FloatRand_C(-0.25f, 0.25f) * f1, MTH_FloatRand_C(-0.4f, 0.4f) * f1, 0.0f);
-            break;
-        default:
-            OBJ_PosGet_C(m_obj, &wp);
-            (void)PickUp_GetZFloor();
-            break;
+    wp.z = 0.5f + wp.z;
+    SDE_PosSet(m_obj, wp);
+    if (MTH_IntRand_C(1, 10) <= 1 && PickUp_isCoin() != 0) {
+        SDE_IV(long, 0x154) = 1;
+        SDE_IV(long, 0x16c) = MTH_IntRand_C(1, 10);
+        if (SDE_IV(long, 0x16c) >= 6) {
+            SDE_IV(long, 0x16c) = -1;
+        } else {
+            SDE_IV(long, 0x16c) = 1;
+        }
+    } else {
+        SDE_IV(long, 0x154) = 0;
+    }
+    if ((unsigned long)(type - 11) <= 1) {
+        RS2_FLD(float, m_vars, 0x8) = -1.0f;
+        SDE_IV(long, 0xc8) = 0;
+        if (type == 11) {
+            type = 9;
         }
     }
-    RS2_FLD(long, m_initVars, 0x104) = 1;
-    RS2_FLD(float, m_initVars, 0x17c) = TIME_Get_C() + MTH_FloatRand_C(0.0f, 1.0f);
+    switch (type) {
+    case 1:
+        SDE_IV(vector, 0x118) = vector(MTH_FloatRand_C(-0.5f, 0.5f), MTH_FloatRand_C(-0.5f, 0.5f), f1 * MTH_FloatRand_C(0.5f, 1.0f));
+        break;
+    case 2:
+        dir = SDE_Horizon(SDE_IV(OBJ*, 0xcc));
+        break;
+    case 3:
+        dir = -SDE_Horizon(SDE_IV(OBJ*, 0xcc));
+        break;
+    case 4:
+        dir = SDE_Sight(SDE_IV(OBJ*, 0xcc));
+        break;
+    case 5:
+        dir = -SDE_Sight(SDE_IV(OBJ*, 0xcc));
+        break;
+    case 6:
+        dir = SDE_Bank(SDE_IV(OBJ*, 0xcc));
+        break;
+    case 7:
+        dir = -SDE_Bank(SDE_IV(OBJ*, 0xcc));
+        break;
+    case 8:
+        dir = SDE_Normed(SDE_Pos(SCR_MainActorGet_C(0)) - SDE_Pos(m_obj));
+        break;
+    case 9:
+        SDE_IV(vector, 0x118) = vector(MTH_FloatRand_C(-0.4f, 0.4f), MTH_FloatRand_C(-0.4f, 0.4f), f1 * MTH_FloatRand_C(-0.5f, -1.0f));
+        if (f1 < 1.0f) {
+            float* d = &SDE_IV(float, 0x118);
+            d[0] = d[0] / 1.5f;
+            d[1] = d[1] / 1.5f;
+            d[2] = d[2] / 1.5f;
+        }
+        break;
+    case 10:
+        SDE_IV(vector, 0x118) = vector(f1 * MTH_FloatRand_C(-1.0f, 1.0f) / 2.0f, f1 * MTH_FloatRand_C(-1.0f, 1.0f) / 2.0f, f1 * MTH_FloatRand_C(-0.5f, 1.0f));
+        break;
+    case 12:
+        dir = SDE_Rotate(SDE_Sight((OBJ*)who.m_handle), 2.0943952f * (float)((long)f1 % 10 % 3), vector(0.0f, 0.0f, 1.0f));
+        wp = wp + dir * 0.1f;
+        wp.z = 0.02f * (float)((long)f1 / 10) + SDE_IV(float, 0x130);
+        SDE_IV(float, 0x130) = wp.z;
+        SDE_IV(float, 0x138) = wp.z;
+        SDE_PosSet(m_obj, wp);
+        SDE_BankSet(m_obj, vector(0.0f, 1.0f, 0.0f), vector(0.0f, 0.0f, 1.0f));
+        SDE_IV(long, 0x150) = 0;
+        SDE_IV(long, 0x170) = 0;
+        SDE_IV(long, 0x104) = 1;
+        SDE_IV(long, 0xb8) = 4;
+        {
+            float r = MTH_FloatRand_C(0.0f, 1.0f);
+            float t = TIME_Get_C();
+            SDE_IV(float, 0x17c) = t + r;
+        }
+        break;
+    default:
+        wp.z = PickUp_GetZFloor();
+        SDE_PosSet(m_obj, wp);
+        SDE_BankSet(m_obj, SDE_Sight((OBJ*)who.m_handle), vector(0.0f, 0.0f, 1.0f));
+        break;
+    }
+    if ((unsigned long)(type - 2) <= 6) {
+        SDE_IV(vector, 0x118) = SDE_Blend(dir, vector(dir.x + MTH_FloatRand_C(-0.25f, 0.25f), dir.y + MTH_FloatRand_C(-0.25f, 0.25f), -0.75f), MTH_FloatRand_C(0.5f, 1.0f)) * f1;
+    }
 }

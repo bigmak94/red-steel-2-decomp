@@ -644,12 +644,12 @@ public:
     static RS2_EnemySword* Create(SCR* scr);
     static void StaticInit();
     void Init(SCR* scr);
+    virtual ~RS2_EnemySword();   // declared first: the key function, so the vtable (and its thunks) are emitted here
     virtual Damage_LIB* Cast_Damage_LIB();
     virtual CheckPoint_LIB* Cast_CheckPoint_LIB();
     virtual Message_LIB* Cast_Message_LIB();
     virtual Ingredient_LIB* Cast_Ingredient_LIB();
     virtual Quest_LIB* Cast_Quest_LIB();
-    virtual ~RS2_EnemySword();
 };
 
 

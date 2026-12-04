@@ -1026,7 +1026,7 @@ struct MDF;
 struct ZDE;
 void MDF_ControlApplySet_C(MDF* mdf, long v);
 OBJ* SCR_MainActorGet_C(long idx);
-long OBJ_Dist_C(OBJ* a, OBJ* b);
+float OBJ_Dist_C(OBJ* a, OBJ* b);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
 void OBJ_SightGet_C(OBJ* obj, MTH_tt_Vector3* out);
@@ -1447,34 +1447,16 @@ void RS2_Pawn_Player_libs::PawnPlr_FinishKillMove() {
 
 // PawnPlr_CollideBreakable__20RS2_Pawn_Player_libsFv
 struct ObjFromPtr : object { ObjFromPtr(void* p) { m_handle = p; } };
-// NONMATCHING: 75% stack frame larger (924 vs 768 bytes): temporaries not reused like the original
+inline vector CB_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline float CB_Dot(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+#define CB_BRK ((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4))
 void RS2_Pawn_Player_libs::PawnPlr_CollideBreakable() {
     SCR2CPP_Context ctx(m_scr);
-    vector v_fc;
-    vector v_f0;
-    vector v_e4;
-    vector v_d8;
-    vector v_cc;
-    vector v_c0;
-    vector v_b4;
-    vector v_a8;
-    vector v_9c;
-    vector v_90;
-    vector v_84;
-    vector v_78;
-    vector v_6c;
-    vector v_60;
-    vector v_54;
-    vector v_48;
-    vector v_3c;
-    vector v_30;
-    vector v_24;
-    vector v_18;
-    vector v_0c;
     float f29;
     float f31;
+    long k;
     DYN* dyn = (DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0);
-    long k = 0;
+    k = 0;
     while (k < *(long*)((char*)m_initVars + 0xa0c)) {
         void* ptr = *(void**)((char*)m_initVars + 0x9f4 + k * 4);
         if (ptr == 0) {
@@ -1482,13 +1464,8 @@ void RS2_Pawn_Player_libs::PawnPlr_CollideBreakable() {
         }
         SCR* m2 = (SCR*)OBJ_MDFGet_C((OBJ*)ptr, 0, 0);
         if (m2 != 0) {
-            f31 = OBJ_Dist_C(m_obj, (OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4));
-            OBJ_PosGet_C(m_obj, &v_c0);
-            OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_cc);
-            v_d8 = v_cc - v_c0;
-            MTH_VecNormalize_C(&v_d8, &v_e4);
-            OBJ_SightGet_C(m_obj, &v_f0);
-            float dot = MTH_VecDotProduct_C(&v_f0, &v_e4);
+            f31 = OBJ_Dist_C(m_obj, CB_BRK);
+            float dot = CB_Dot(CB_SightOf(m_obj), CNP_Normed(CNP_PosOf(CB_BRK) - CNP_PosOf(m_obj)));
             if (dot > 0.5f) {
                 f29 = (dot - 0.5f) / 0.5f;
             } else {
@@ -1496,26 +1473,9 @@ void RS2_Pawn_Player_libs::PawnPlr_CollideBreakable() {
             }
             f29 = f29 * ((RS2_Actor_libs*)SCR_go_GetNativeObject(m2))->Actor_GetColDistance();
             if (f31 < f29) {
-                OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_78);
-                OBJ_PosGet_C(m_obj, &v_84);
-                v_90 = v_84 - v_78;
-                MTH_VecNormalize_C(&v_90, &v_9c);
-                OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_b4);
-                v_a8 = v_9c * f29;
-                v_fc = v_b4 + v_a8;
-                OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x9f4 + k * 4), &v_48);
-                v_54 = v_fc - v_48;
-                MTH_VecNormalize_C(&v_54, &v_60);
-                float t = MTH_FloatMin_C(0.11f, f29 - f31);
-                v_6c = v_60 * t;
-                v_fc += v_6c;
-                OBJ_PosGet_C(m_obj, &v_0c);
-                DYN_SpeedGet_C(dyn, &v_30);
-                f31 = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-                v_18 = v_fc - v_0c;
-                v_24 = v_18 / f31;
-                v_3c = v_30 + v_24;
-                DYN_SpeedSet_C(dyn, &v_3c);
+                vector v_fc = CNP_PosOf(CB_BRK) + CNP_Normed(CNP_PosOf(m_obj) - CNP_PosOf(CB_BRK)) * f29;
+                v_fc += CNP_Normed(v_fc - CNP_PosOf(CB_BRK)) * MTH_FloatMin_C(0.11f, f29 - f31);
+                CNP_SpeedSet(dyn, CNP_SpeedOf(dyn) + (v_fc - CNP_PosOf(m_obj)) / SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj)));
             }
         }
         *(void**)((char*)m_initVars + 0x9f4 + k * 4) = 0;

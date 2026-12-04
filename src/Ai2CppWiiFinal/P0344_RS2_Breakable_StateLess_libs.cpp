@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/damage.h"
 #include "ai2cpp/vector_ops.h"
@@ -250,9 +253,15 @@ class RS2_Targetting_Manager_libs { public: void TgtMgr_RemoveTarget(object o); 
 
 void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
-static OBJ* lbl_1_bss_C8C;
-static OBJ* lbl_1_bss_C90;
-static unsigned long lbl_1_bss_C88[4];
+// Unit statics (pooled block, address order): model key, then three objects constructed by this unit's
+// static initializer (fn_1_20B6E8) and filled by Breakable_StateLess_Functions_StaticInit.
+static unsigned long lbl_1_bss_C88;
+object lbl_1_bss_C8C;
+#define lbl_1_bss_C8C (*(OBJ**)&lbl_1_bss_C8C)
+object lbl_1_bss_C90;
+#define lbl_1_bss_C90 (*(OBJ**)&lbl_1_bss_C90)
+object lbl_1_bss_C94;
+#define lbl_1_bss_C94 (*(OBJ**)&lbl_1_bss_C94)
 
 RS2_Breakable_StateLess_libs::RS2_Breakable_StateLess_libs(SCR* scr) : RS2_Breakable_Fake(scr) {
     m_scr = scr;
@@ -539,7 +548,6 @@ inline __attribute__((always_inline)) void BSL_DC_Copy(BSL_DC_POD* d, const BSL_
 // NONMATCHING: 99.5% case 5 compiles to a plain bne where the original has `beq next; bne ok`. The base call
 // copies S_DamageContext inline (all loads, then stores): emulated with a POD copy + direct call of the base symbol.
 void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
-    unsigned long* K = lbl_1_bss_C88;
     SCR2CPP_Context ctx(m_scr);
     if (!(((long*)m_vars)[0] & 2)) {
         unsigned long flags = *(unsigned long*)((char*)m_initVars + 0x14);
@@ -551,7 +559,7 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
             if (mdf == 0) {
                 return;
             }
-            if (!SCR_IsModel_C((SCR*)mdf, K[0])) {
+            if (!SCR_IsModel_C((SCR*)mdf, lbl_1_bss_C88)) {
                 return;
             }
         } else {
@@ -585,8 +593,8 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
     }
     if (((long*)m_vars)[0] & 1) {
         if (*(long*)((char*)m_initVars + 0x34) > 0) {
-            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[3], 0, 0)))->PickUpManager_SetPickUpDelayed(0.0f);
-            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[3], 0, 0)))->PickUpManager_Use(ObjMe(), *(long*)((char*)m_initVars + 0x20), *(long*)((char*)m_initVars + 0x34), *(long*)((char*)m_initVars + 0x28), *(long*)((char*)m_initVars + 0x24), (float)*(long*)((char*)m_initVars + 0x2c), ObjFromHandle(*(long*)((char*)m_initVars + 0x30)), ObjFromHandle(*(long*)((char*)m_initVars + 0x38)), 1);
+            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_C94, 0, 0)))->PickUpManager_SetPickUpDelayed(0.0f);
+            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_C94, 0, 0)))->PickUpManager_Use(ObjMe(), *(long*)((char*)m_initVars + 0x20), *(long*)((char*)m_initVars + 0x34), *(long*)((char*)m_initVars + 0x28), *(long*)((char*)m_initVars + 0x24), (float)*(long*)((char*)m_initVars + 0x2c), ObjFromHandle(*(long*)((char*)m_initVars + 0x30)), ObjFromHandle(*(long*)((char*)m_initVars + 0x38)), 1);
         }
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x4c))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x4c));
@@ -596,7 +604,7 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
             *(long*)((char*)m_initVars + 0x164) = 0;
         }
         if (((long*)m_vars)[1] != 0) {
-            ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[1], 0, 0)))->BreakableManager_UnregisterBreakableByObj(ObjMe());
+            ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_C8C, 0, 0)))->BreakableManager_UnregisterBreakableByObj(ObjMe());
         }
         MDF_ControlApplySet_C((MDF*)m_scr, 0);
         if ((((long*)m_initVars)[1] & 0x80000) && *(long*)((char*)m_initVars + 0x12c) != 0) {
@@ -707,11 +715,10 @@ long RS2_Breakable_StateLess_libs::TRIGGER_Breakable_StateLess_OnApply(void* sel
 #pragma push
 #pragma opt_propagation off
 void RS2_Breakable_StateLess_libs::Breakable_StateLess_Functions_StaticInit() {
-    unsigned long* p = lbl_1_bss_C88;
-    p[3] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    p[2] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x0e305ad9, 0);
-    p[0] = 0x07300e08;
+    lbl_1_bss_C94 = (OBJ*)LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    lbl_1_bss_C90 = (OBJ*)LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    lbl_1_bss_C8C = (OBJ*)LOA_pt_KeySearchRealAddress(0x0e305ad9, 0);
+    lbl_1_bss_C88 = 0x07300e08;
 }
 
 #pragma pop

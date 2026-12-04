@@ -1122,3 +1122,38 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `1 << k` hoisted into the wrong volatile register: explicit `bit = 1 << k;` at the top of the outer loop body.
 - A branch marked different on otherwise identical code can mean a whole later loop belongs inside an if.
 - `build/tmp/fix6_b25/vt3.py` ranks variants by real diff-line count on a copy.
+
+## Round 7 (weakest functions, 2026-12-04)
+
+- Vtable + `@N@12@` thunk placement: a class's vtable and its thunks are emitted in the TU that defines the first
+  virtual *declared* in the class. Declaring the dtor (defined in that file) first produced all 17 missing thunks
+  in P0379 without changing slot order (overrides keep their slots).
+- A thunk named `@N@12@X__BaseClass` where the target has `@N@12@X__MidClass` means the middle class is missing its
+  override declaration (P0043 RS2_Actor_Enhanced_libs::Actor_TakeDamage).
+- Records of stride 0x1c above 0x7FFF: vectors as `base + DISP + i*S` (displacement first); floats as
+  `base + i*S + DISP` (no parentheses) to get the target `lfsx` form.
+- `mfcr`/`srwi` loop condition: `while ((wsum < lim) != 0 && n <= cnt)`.
+- Reusing a dead local can fix a register mismatch: `f((OBJ*)(lh = (unsigned long)m_obj))` (P0117).
+- New static initializers need a `tools/sinit_map.json` entry (file -> fn_1_X) before fmatch can score them.
+- A derived override of an already-matched base virtual: paste the base body and adjust (Dojo 56% -> OK).
+- All loops sharing one counter register in the target: one function-scope `long i;` for every loop.
+- An m_initVars value kept in a register across calls: the script cached it (`char* iv = (char*)m_initVars;`).
+- A pointer argument computed first into a saved register: wrap the call in an inline taking the pointer.
+- Pooled-bss static initializers: define each object separately in address order with `#pragma pool_data on` +
+  `merge_float_consts on`; wrap functions whose strings are not pooled in push / `pool_data off` / pop.
+- By-value struct records: `MSGLIB_SendMessage(*(S_Message*)(iv + j*0xc + 0x384))`.
+- Hoisted-constant runs (`mr rX,r8` zero copies + `li -1`) before a loop: index with `i*0x2c + disp` and fold the
+  displacement into later fields of an `[i-1]` copy.
+- Null-checked `(Message_LIB*)this` cast gives the `cmpwi r31,0; beq` pattern.
+- autoperm picks candidate functions from build/matched_rso.json: rerun tools/progress.py first if it is stale.
+- Pooled-unit statics: separate definitions in address order, `object X; #define X (*(T*)&X)` for objects; a struct
+  holding them gives an out-of-line ctor and does not match. Base set up in the wrong order: `void** p = &first;`
+  declared after the other base, then `p[k]`.
+- A materialised `(a == K)` tested later: `!= 0` folds away, `> 0` keeps it.
+- Original scripts do use real switch fallthrough (Breakable case 8 -> 10).
+- Vector words copied as a pair (`lwz,lwz,stw,stw`): `{ long a = s.x; long b = s.y; d.y = b; d.x = a; } d.z = s.z;`
+- Inline struct copy into a return slot: inline user copy ctor + `#pragma push / always_inline on / pop` around the caller.
+- Inline by-value struct to a virtual call: POD view class whose method takes `POD*` + always_inline field copy;
+  `volatile` on only the first source load gives "load all, then store all".
+- A file spanning two units with pooled bss: put the later unit's statics first so the pool base is its label.
+- An odd frame offset for a local float array can mean the original array was larger (`float tmp[5]`, 4 used).

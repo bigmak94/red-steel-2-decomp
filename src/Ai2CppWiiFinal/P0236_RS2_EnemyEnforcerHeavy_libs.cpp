@@ -1894,17 +1894,14 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_Sfx_InitializeWeaponTrail(object a, obje
     }
 }
 
-// NONMATCHING: 96.1% m_initVars reloaded per use in original, compiler CSEs it (r29 vs r3 base)
 void RS2_EnemyEnforcerHeavy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
-    long flag = *(long*)((char*)m_initVars + 0xB1A4);
-    if (flag != 0) {
+    if (*(long*)((char*)m_initVars + 0xB1A4) != 0) {
         if (*(float*)((char*)m_initVars + 0xB1AC) > 0.0f) {
-            *(float*)((char*)m_initVars + 0xB1AC) = *(float*)((char*)m_initVars + 0xB1AC) - TIME_GetDT_C();
+            *(float*)((char*)m_initVars + 0xB1AC) -= TIME_GetDT_C();
         } else {
-            float dt = TIME_GetDT_C();
-            *(float*)((char*)m_initVars + 0xB1A8) = *(float*)((char*)m_initVars + 0xB1A8) - 0.3f * dt;
+            *(float*)((char*)m_initVars + 0xB1A8) -= 0.3f * TIME_GetDT_C();
             ((RS2_WeaponGatling_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_vars + 0x8A8)))->Weapon_UpdateSfx(0, *(float*)((char*)m_initVars + 0xB1A8));
             if (*(float*)((char*)m_initVars + 0xB1A8) <= 0.0f) {
                 *(float*)((char*)m_initVars + 0xB1A8) = 0.0f;
@@ -2020,7 +2017,6 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_UpdateMoveDuringStrongGuardBreaker() {
     Enemy_UpdateMoveDuringSlash(r);
 }
 
-// NONMATCHING: 69.0% branch layout and the default-path arithmetic differ
 long RS2_EnemyEnforcerHeavy_libs::Enemy_GetDodgeSlashType(long c, long b) {
     SCR2CPP_Context ctx(m_scr);
     long result = 0;
@@ -2028,59 +2024,59 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_GetDodgeSlashType(long c, long b) {
     long r = MTH_IntRand_C(0, 100);
     long flag = 0;
     if (RS2_Enemy_libs::Enemy_IsInDangerMode()) {
-        if ((unsigned long)(b - 2) > 1) {
-            if (b == 1) {
-                flag = ((unsigned long)r) >> 31;
-            } else if (b == 4) {
-                long x = r ^ 0x1E;
-                flag = ((unsigned long)((x >> 1) - (x & 0x1E))) >> 31;
-            }
-        } else {
-            long x = r ^ 0x32;
-            flag = ((unsigned long)((x >> 1) - (x & 0x32))) >> 31;
+        switch (b) {
+        case 1:
+            flag = r < 0;
+            break;
+        case 2:
+        case 3:
+            flag = r < 50;
+            break;
+        case 4:
+            flag = r < 30;
+            break;
         }
     } else {
-        if ((unsigned long)(b - 2) > 1) {
-            if (b == 1) {
-                flag = ((unsigned long)r) >> 31;
-            } else if (b == 4) {
-                long x = r ^ 0xF;
-                flag = ((unsigned long)((x >> 1) - (x & 0xF))) >> 31;
-            }
-        } else {
-            long x = r ^ 0x1E;
-            flag = ((unsigned long)((x >> 1) - (x & 0x1E))) >> 31;
+        switch (b) {
+        case 1:
+            flag = r < 0;
+            break;
+        case 2:
+        case 3:
+            flag = r < 30;
+            break;
+        case 4:
+            flag = r < 15;
+            break;
         }
     }
     if (flag != 0) {
         long a;
         long bb;
-        if (c == 1) {
-            float speed = RS2_Enemy_libs::Enemy_ComputePlayerSpeedTowardMe();
-            c3 = 0;
-            if (speed > 7.0f) {
+        switch (c) {
+        case 1:
+            if (RS2_Enemy_libs::Enemy_ComputePlayerSpeedTowardMe() > 7.0f) {
                 a = 1;
                 bb = 3;
             } else {
                 a = 3;
                 bb = 1;
             }
-        } else if (c == 2) {
-            float speed = RS2_Enemy_libs::Enemy_ComputePlayerSpeedTowardMe();
-            c3 = 0;
-            if (speed > 7.0f) {
+            break;
+        case 2:
+            if (RS2_Enemy_libs::Enemy_ComputePlayerSpeedTowardMe() > 7.0f) {
                 a = 2;
                 bb = 3;
             } else {
                 a = 3;
                 bb = 2;
             }
-        } else {
+            break;
+        default:
             c3 = 3;
-            long x = *(long*)((char*)m_vars + 0x468);
-            long e = (x == 2);
-            a = 2 - e;
-            bb = 1 + e;
+            a = (*(long*)((char*)m_vars + 0x468) == 2) ? 1 : 2;
+            bb = (a == 1) ? 2 : 1;
+            break;
         }
         result = Enemy_ChooseDodgeDir(a, bb, c3);
     }

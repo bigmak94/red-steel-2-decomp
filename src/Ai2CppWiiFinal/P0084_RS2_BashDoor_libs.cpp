@@ -1,4 +1,7 @@
 // Packet P0084 (RS2_BashDoor_libs, Ingredient_LIB). Generated chain from tools/classgen.py.
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
@@ -6,7 +9,13 @@ struct MTH_tt_Curve;
 struct SNK;
 struct ZDE;
 
-extern long lbl_1_bss_340[];
+// Unit statics (pooled block, address order), filled by BashDoor_Base_StaticInit; the two `object`s are
+// constructed by this unit's static initializer (fn_1_7EB9C).
+object lbl_1_bss_340;
+#define lbl_1_bss_340 (*(OBJ**)&lbl_1_bss_340)
+static unsigned long lbl_1_bss_344;
+object lbl_1_bss_348;
+#define lbl_1_bss_348 (*(OBJ**)&lbl_1_bss_348)
 
 OBJ* SCR_MainActorGet_C(long);
 void* SCR_go_GetNativeObject(SCR*);
@@ -383,7 +392,6 @@ IPL_FALSE:
 }
 
 void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
-    long* g = lbl_1_bss_340;
     SCR2CPP_Context ctx(m_scr);
     vector pos;
     if (BDV_P(0x6c) != 0) {
@@ -394,7 +402,7 @@ void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
     if (BDV_L(0x54) != 0) {
         goto CPP_RET;
     }
-    if (((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)g[2], 0, 0)))->RS2_TutorialManager_IsDummyTutorialStarted()) {
+    if (((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_348, 0, 0)))->RS2_TutorialManager_IsDummyTutorialStarted()) {
     CPP_RET:
         return;
     }
@@ -414,7 +422,7 @@ void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
             if (mdf == 0) {
                 continue;
             }
-            if (!SCR_IsModel_C((SCR*)mdf, (unsigned long)g[1])) {
+            if (!SCR_IsModel_C((SCR*)mdf, lbl_1_bss_344)) {
                 continue;
             }
             if (LoadingDoor_IsPlayerLookingAtMe() && (BDV_L(0xf0) == 0 || BDV_L(0xb0) == 1)) {
@@ -429,7 +437,7 @@ void RS2_BashDoor_libs::LoadingDoor_CheckPlayerPresence() {
             return;
         }
     }
-    OBJ_PosGet_C((OBJ*)g[0], &pos);
+    OBJ_PosGet_C(lbl_1_bss_340, &pos);
     if (ZDE_ZdePosOverlap_C((ZDE*)BDV_P(0x68), &pos)) {
         if (LoadingDoor_IsPlayerLookingAtMe() && (BDV_L(0xf0) == 0 || BDV_L(0xb0) == 1)) {
             BDV_L(0xac) = 1;
@@ -687,7 +695,7 @@ long RS2_BashDoor_libs::BashDoor_GetContextDirection() {
     return r;
 }
 
-// NONMATCHING: 97.5% boolean compare materialization differs (target uses cmpwi 0/bne)
+// NONMATCHING: 99.9% materialised (act == 0x1b) tested with bne in the original; `!= 0` folds it, `> 0` keeps it (bgt)
 void RS2_BashDoor_libs::LoadingDoor_CheckQTEInput() {
     SCR2CPP_Context ctx(m_scr);
     BDV_L(0xfc) = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x7c)))->InputManager_GetSpecialMoveDirection();
@@ -696,12 +704,11 @@ void RS2_BashDoor_libs::LoadingDoor_CheckQTEInput() {
         long r31 = BashDoor_GetContextDirection();
         long act = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x74)))->PC_GetAction();
         long isAct = (act == 0x1b);
-        if (isAct == 1) goto CQ_SWITCH;
-        if (r31 == BDV_L(0xfc) || r31 == 9) {
+        if (isAct > 0) {
+        } else if (r31 == BDV_L(0xfc) || r31 == 9) {
             LoadingDoor_NotifyGoodHit();
-            return;
+            goto CQ_END;
         }
-CQ_SWITCH:
         switch (BDV_L(0xfc)) {
         case 4:
             if (r31 == 4) r30 = 1;
@@ -718,6 +725,8 @@ CQ_SWITCH:
         }
         LoadingDoor_NotifyWrongHit(r30);
     }
+CQ_END:
+    ;
 }
 
 long RS2_BashDoor_libs::BashDoor_GetDirection(long useCtx) {
@@ -740,18 +749,11 @@ long RS2_BashDoor_libs::BashDoor_GetDirection(long useCtx) {
     return 0;
 }
 
-// NONMATCHING: 75% global base address and constant scheduling differ
-#pragma push
-#pragma opt_propagation off
 void RS2_BashDoor_libs::BashDoor_Base_StaticInit() {
-    long* g = lbl_1_bss_340;
-    long a2 = (long)LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
-    g[2] = a2;
-    long base = 0x10000000;
-    g[1] = base + 0x136;
-    g[0] = (long)LOA_pt_KeySearchRealAddress(base + 0x14e, 0);
+    lbl_1_bss_348 = (OBJ*)LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
+    lbl_1_bss_344 = 0x10000136;
+    lbl_1_bss_340 = (OBJ*)LOA_pt_KeySearchRealAddress(0x1000014e, 0);
 }
-#pragma pop
 
 long RS2_BashDoor_libs::BashDoor_Base_Init(SCR*) {
     return 0;

@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 struct MDF;
@@ -1044,7 +1047,17 @@ OBJ* MDF_OwnerGet_C(MDF*);
 void SCR_TrackCurChange_C(SCR_tt_Function_*);
 long MDF_IsApply_C(MDF*);
 void OBJ_PosSetCut_C(OBJ*, MTH_tt_Vector3*);
+// Statics of the PawnPlayer_MoveFunctions unit (written by its StaticInit), pooled like the original.
+static unsigned long lbl_1_bss_6B0;
 static SCR_tt_Function_* lbl_1_bss_6B4;
+static object lbl_1_bss_6B8;   // constructed by the unit's static initializer (fn_1_1220E8)
+#define lbl_1_bss_6B8 (*(void**)&lbl_1_bss_6B8)
+static unsigned long lbl_1_bss_6BC;
+static unsigned long lbl_1_bss_6C0;
+static unsigned long lbl_1_bss_6C4;
+static object lbl_1_bss_6C8;   // constructed by the unit's static initializer (fn_1_1220E8)
+#define lbl_1_bss_6C8 (*(void**)&lbl_1_bss_6C8)
+static unsigned long lbl_1_bss_6CC;
 struct SKL;
 struct TRG;
 SKL* SKL_ObjGetByChannel_C(SKL*, long);
@@ -1070,7 +1083,6 @@ public:
 };
 void vAvgInit(SCR*, object, MTH_tt_Matrix44&, vector);
 void* SCR_go_GetUniverseInit();
-static void* lbl_1_bss_6B8;
 long OBJ_IsRender_C(OBJ*);
 long OBJ_GetModifier(SCR*, object, object, unsigned long);
 float MTH_FloatCurve_C(struct MTH_tt_Curve*, float);
@@ -1078,8 +1090,6 @@ void MTH_VecNormalize_C(MTH_tt_Vector3*, MTH_tt_Vector3*);
 float MTH_VecDistance_C(MTH_tt_Vector3*, MTH_tt_Vector3*);
 float MTH_FloatMin_C(float, float);
 void MTH_VecSetNorm_C(MTH_tt_Vector3*, float);
-static unsigned long lbl_1_bss_6BC;
-static unsigned long lbl_1_bss_6C0;
 long MTH_VecNullToler_C(MTH_tt_Vector3*, float);
 long MTH_IntRand_C(long, long);
 void MTH_VecBlendRotate_C(MTH_tt_Vector3*, MTH_tt_Vector3*, float, MTH_tt_Vector3*);
@@ -1102,7 +1112,6 @@ void MTH_VecCrossProduct_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 void OBJ_BankingGet_C(OBJ*, MTH_tt_Vector3*);
 float ACT_ItemCurTimeRatioGet_C(ACT*);
 float MTH_FloatCurve_C(MTH_tt_Curve*, float);
-static unsigned long lbl_1_bss_6B0[8];
 
 // ---- PawnPlr functions (packet P0196) ----
 
@@ -1285,115 +1294,94 @@ long RS2_Pawn_Player_libs::PawnPlr_CheckDodgeDir(vector v) {
     return r;
 }
 
-// NONMATCHING: 59% approximate: mode branches and circle-intersection path not fully reconstructed
+inline vector DM_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector DM_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float DM_Dist(const vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline vector DM_Cross(const vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
 vector RS2_Pawn_Player_libs::PawnPlr_DodgeMove() {
     SCR2CPP_Context ctx(m_scr);
-    vector ret(0.0f, 0.0f, 0.0f);
+    vector tpos;
+    vector mpos;
+    vector diff;
+    vector side;
+    vector c1;
+    vector c2;
+    vector pick;
+    MTH_tt_Curve* crv;
     if (IVL(0x688) != 0) {
         PawnPlr_ApplyDashDamages((MDF*)IVP(0x490));
     }
+    vector ret(0.0f, 0.0f, 0.0f);
     object tgt = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetLockedTarget();
-    vector v1fc, v1f0, v1e4;
     if (tgt.m_handle != 0) {
-        RS2_Pawn_libs* nat = (RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, *(object*)&m_obj, tgt, lbl_1_bss_6B0[4]));
-        v1fc = nat->Actor_GetPosition();
-        OBJ_PosGet_C(m_obj, &v1f0);
-        vector v184 = v1fc - v1f0;
-        v1e4 = v184;
-        vector v160;
-        OBJ_BankingGet_C(m_obj, &v160);
-        vector v16c;
-        MTH_VecNormalize_C(&v1e4, &v16c);
-        vector v178;
-        MTH_VecCrossProduct_C(&v16c, &v160, &v178);
-        vector v1d8 = v178;
-        v1fc.z = 0.0f;
-        v1f0.z = 0.0f;
+        tpos = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, *(object*)&m_obj, tgt, lbl_1_bss_6C0)))->Actor_GetPosition();
+        mpos = ED_PosOf(m_obj);
+        diff = tpos - mpos;
+        side = DM_Cross(ED_Normed(diff), DM_BankOf(m_obj));
+        tpos.z = 0.0f;
+        mpos.z = 0.0f;
     }
-    if (IVL(0x65c) <= 1 && IVL(0x65c) >= 0) {
+    switch (IVL(0x65c)) {
+    case 0:
+    case 1:
         if (tgt.m_handle != 0) {
-            float fr = MTH_VecNorm_C(&v1e4);
-            float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
-            float f30 = 21.0f * dt;
-            vector o1cc;
-            vector o1c0;
-            long cnt = ComputeCircleCircleIntersection(m_scr, *(object*)&m_obj, v1fc, fr, v1f0, f30, o1cc, o1c0);
-            if (cnt == 2) {
-                vector v13c = o1cc - v1f0;
-                if (!MTH_VecNullEpsilon_C(&v13c) && !MTH_FloatNullToler_C(f30, 0.02f)) {
-                    vector v1d8 = o1c0;
-                    if (IVL(0x65c) == 0) {
-                        v1d8 *= -1.0f;
-                    }
-                    vector v124 = o1cc - v1f0;
-                    vector v130;
-                    MTH_VecNormalize_C(&v124, &v130);
-                    if (MTH_VecDotProduct_C(&v130, &v1d8) > 0.0f) {
-                        vector v1b4 = o1cc;
-                        vector v10c = v1b4 - v1f0;
-                        float dt2 = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
-                        ret = v10c / dt2;
-                    } else {
-                        vector v1b4 = o1c0;
-                        vector v10c = v1b4 - v1f0;
-                        float dt2 = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
-                        ret = v10c / dt2;
-                    }
-                    return ret;
-                }
-            }
-            vector v1d8 = v1e4;
+            float rad = MTH_VecNorm_C((MTH_tt_Vector3*)&diff);
+            float step = 21.0f * SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            if (ComputeCircleCircleIntersection(m_scr, *(object*)&m_obj, tpos, rad, mpos, step, c1, c2) != 2) goto NO_CIRCLE;
+            if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&(c1 - mpos))) goto NO_CIRCLE;
+            if (MTH_FloatNullToler_C(step, 0.02f)) goto NO_CIRCLE;
             if (IVL(0x65c) == 0) {
-                v1d8 *= -1.0f;
+                side *= -1.0f;
             }
-            ret = v1d8;
+            if (ED_Dot(ED_Normed(c1 - mpos), side) > 0.0f) {
+                pick = c1;
+            } else {
+                pick = c2;
+            }
+            ret = (pick - mpos) / SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            goto CURVE0;
+        NO_CIRCLE:
+            if (IVL(0x65c) == 0) {
+                side *= -1.0f;
+            }
+            ret = side;
             ret *= 21.0f;
         } else {
-            vector e8;
-            OBJ_HorizonGet_C(m_obj, &e8);
-            vector f4;
-            MTH_VecNormalize_C(&e8, &f4);
-            vector h100(f4.x * 10.0f, f4.y * 10.0f, f4.z * 10.0f);
-            ret = h100;
+            ret = ED_Normed(DM_HorOf(m_obj)) * 10.0f;
             if (IVL(0x65c) == 0) {
                 ret *= -1.0f;
             }
         }
-        float cv = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x670), ACT_ItemCurTimeRatioGet_C((ACT*)VP(0x18)));
-        ret *= IVF(0x66c) * cv;
-    } else if (IVL(0x65c) == 3) {
+    CURVE0:
+        crv = (MTH_tt_Curve*)IVP(0x670);
+        break;
+    case 3:
         if (tgt.m_handle != 0) {
-            vector c4;
-            OBJ_SightGet_C(m_obj, &c4);
-            vector d0;
-            MTH_VecNormalize_C(&c4, &d0);
-            vector dc(d0.x * -15.0f, d0.y * -15.0f, d0.z * -15.0f);
-            ret = dc;
+            ret = ED_Normed(ED_SightOf(m_obj)) * -15.0f;
         } else {
-            vector ac;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + 0x68c), &ac);
-            vector b8(ac.x * -8.0f, ac.y * -8.0f, ac.z * -8.0f);
-            ret = b8;
+            ret = ED_Normed(*(vector*)((char*)m_initVars + 0x68c)) * -8.0f;
         }
-        float cv = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x680), ACT_ItemCurTimeRatioGet_C((ACT*)VP(0x18)));
-        ret *= IVF(0x66c) * cv;
-    } else {
+        crv = (MTH_tt_Curve*)IVP(0x680);
+        break;
+    default:
         if (tgt.m_handle != 0) {
-            vector sight;
-            OBJ_SightGet_C(m_obj, &sight);
-            vector nrm;
-            MTH_VecNormalize_C(&sight, &nrm);
-            vector a(nrm.x * 13.0f, nrm.y * 13.0f, nrm.z * 13.0f);
-            ret = a;
+            long mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, tgt, lbl_1_bss_6C0);
+            vector away = ED_PosOf(m_obj) - ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)mod))->Actor_GetPosition();
+            float snap = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)mod))->Actor_GetSnapDistance();
+            if (SCR_IsModel_C((SCR*)mod, lbl_1_bss_6B0) || SCR_IsModel_C((SCR*)mod, lbl_1_bss_6C4)) {
+                snap = 0.5f;
+            }
+            MTH_VecSetNorm_C((MTH_tt_Vector3*)&away, snap);
+            ret = ED_Normed(((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)mod))->Actor_GetPosition() - ED_PosOf(m_obj));
+            float dist = DM_Dist(ED_PosOf(m_obj), ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)mod))->Actor_GetPosition() + away);
+            MTH_VecSetNorm_C((MTH_tt_Vector3*)&ret, MTH_FloatMin_C(31.0f, dist / TIME_GetDT_C()));
         } else {
-            vector nrm2;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + 0x68c), &nrm2);
-            vector b(nrm2.x * 5.0f, nrm2.y * 5.0f, nrm2.z * 5.0f);
-            ret = b;
+            ret = ED_Normed(*(vector*)((char*)m_initVars + 0x68c)) * 13.0f;
         }
-        float cv = MTH_FloatCurve_C((MTH_tt_Curve*)IVP(0x678), ACT_ItemCurTimeRatioGet_C((ACT*)VP(0x18)));
-        ret *= IVF(0x66c) * cv;
+        crv = (MTH_tt_Curve*)IVP(0x678);
+        break;
     }
+    ret *= IVF(0x66c) * MTH_FloatCurve_C(crv, ACT_ItemCurTimeRatioGet_C((ACT*)VP(0x18)));
     return ret;
 }
 
@@ -1847,19 +1835,17 @@ long RS2_Pawn_Player_libs::TRIGGER_TExec_FallClimb_Leave(void* self, ViD_tt_Stoc
     return ((RS2_Pawn_Player_libs*)self)->TExec_FallClimb_Leave(stk);
 }
 
-// NONMATCHING: 91% static block: one base register (r30) and literal scheduling differ
 #pragma push
 #pragma opt_propagation off
 void RS2_Pawn_Player_libs::PawnPlayer_MoveFunctions_StaticInit() {
-    unsigned long* b = lbl_1_bss_6B0;
-    b[7] = 0x7e305fea;
-    b[6] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
-    b[5] = 0x1d302300;
-    b[4] = 0x073001d0;
-    b[3] = 0x100004cd;
-    b[2] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    b[1] = LOA_pt_KeySearchRealAddress(0x08300306, 0);
-    b[0] = 0x0830136f;
+    lbl_1_bss_6CC = 0x7e305fea;
+    lbl_1_bss_6C8 = (void*)LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
+    lbl_1_bss_6C4 = 0x1d302300;
+    lbl_1_bss_6C0 = 0x073001d0;
+    lbl_1_bss_6BC = 0x100004cd;
+    lbl_1_bss_6B8 = (void*)LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_6B4 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x08300306, 0);
+    lbl_1_bss_6B0 = 0x0830136f;
 }
 #pragma pop
 

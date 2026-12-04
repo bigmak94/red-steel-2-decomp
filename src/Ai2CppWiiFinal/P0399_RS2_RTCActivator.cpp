@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 struct MDF;
@@ -103,10 +105,13 @@ MDF* OBJ_MDFGet_C(OBJ*, long, long);
 void OBJ_ControlApplySet_C(OBJ*, long);
 long OBJ_CustomBitsGet_C(OBJ*);
 
-// Statics (separate labels in the original)
-static void* lbl_1_bss_FC8[4];
+// Statics (separate labels in the original, addressed through the unit's pooled bss base)
+object lbl_1_bss_FC8;  // constructed by this unit's static initializer (fn_1_26578C)
+object lbl_1_bss_FCC;
 static SCR_tt_Function_* lbl_1_bss_FD0;
 static SCR_tt_Function_* lbl_1_bss_FD4;
+#define lbl_1_bss_FC8 (*(void**)&lbl_1_bss_FC8)
+#define lbl_1_bss_FCC (*(void**)&lbl_1_bss_FCC)
 
 struct ObjFromPtr : object { ObjFromPtr(void* h) { m_handle = h; } };
 
@@ -119,7 +124,6 @@ long RS2_RTCActivator::_RS2_RTCActivator_Init() {
     MDF* mdf;
     long found;
     long count;
-    void** p = lbl_1_bss_FC8;
     found = 0;
     if (IV_L(0x0) != 0) {
         if (IV_P(0x588) != 0) {
@@ -142,30 +146,30 @@ long RS2_RTCActivator::_RS2_RTCActivator_Init() {
     }
     Debug_Assert(m_scr, ObjFromPtr(m_obj), IV_L(0x18), "[RTCAvtivator] Where is the Event ???");
     EVE_StopAll_C((EVE*)IV_P(0x18));
-    IV_P(0x20) = OBJ_MDFGet_C((OBJ*)p[0], 0, 0);
+    IV_P(0x20) = OBJ_MDFGet_C((OBJ*)lbl_1_bss_FC8, 0, 0);
     IV_L(0x24) = *(long*)(SCR_go_GetUniverseInit() + 0x13e90);
-    IV_L(0x598) = (long)p[1];
-    SCR_TrackCurChangeNow_C((SCR_tt_Function_*)p[2]);
+    IV_L(0x598) = (long)lbl_1_bss_FCC;
+    SCR_TrackCurChangeNow_C(lbl_1_bss_FD0);
     return 5;
 }
 
-// NONMATCHING: 98.4% register choice for cached m_initVars / mdf in the default path (r31 vs r4)
+// NONMATCHING: 99.7% logic verified; the cached m_initVars local gets r30 instead of r31
 long RS2_RTCActivator::_RS2_RTCActivator_Wait() {
     long lbl;
+    char* iv;
     long prio;
-    MDF* m;
     lbl = SCR_i_GetMetaLabel();
     if (lbl == 1) goto S1;
     if (lbl == 2) goto S2;
-    if (IV_L(0x4) == 0 && IV_L(0x14) != 4) {
-        prio = ((RS2_RTCManager_libs*)SCR_go_GetNativeObject((SCR*)IV_P(0x20)))->RS2_RTCManager_CurrentPrioGet();
-        if (IV_L(0x14) <= prio) {
+    iv = (char*)m_initVars;
+    if (*(long*)(iv + 0x4) == 0 && *(long*)(iv + 0x14) != 4) {
+        prio = ((RS2_RTCManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(iv + 0x20)))->RS2_RTCManager_CurrentPrioGet();
+        if (*(long*)(iv + 0x14) <= prio) {
             goto L38C;
         }
     }
-    if (IV_L(0x4) == 0) {
-        m = SCR_MdfMe_C();
-        ((RS2_RTCManager_libs*)SCR_go_GetNativeObject((SCR*)IV_P(0x20)))->RS2_RTCManager_ActiveSet(m, 1);
+    if (*(long*)(iv + 0x4) == 0) {
+        ((RS2_RTCManager_libs*)SCR_go_GetNativeObject((SCR*)IV_P(0x20)))->RS2_RTCManager_ActiveSet(SCR_MdfMe_C(), 1);
     }
     if (IV_F(0x30) > 0.0f) {
         SCR_SetMetaLabel(1);
@@ -199,7 +203,7 @@ L374:
     SCR_TrackCurChange_C(lbl_1_bss_FD4);
     goto RET2;
 L38C:
-    prio = ((RS2_RTCManager_libs*)SCR_go_GetNativeObject((SCR*)IV_P(0x20)))->RS2_RTCManager_CurrentPrioGet();
+    prio = ((RS2_RTCManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(iv + 0x20)))->RS2_RTCManager_CurrentPrioGet();
     if (IV_L(0x14) < prio) {
         OBJ_ControlApplySet_C((OBJ*)m_obj, 0);
     }
@@ -264,20 +268,13 @@ RS2_RTCActivator::~RS2_RTCActivator() {}
 
 RS2_RTCActivator* RS2_RTCActivator::Create(SCR* scr) { return new RS2_RTCActivator(scr); }
 
-#pragma push
-#pragma opt_propagation off
 void RS2_RTCActivator::StaticInit() {
-    unsigned long k;
-    void** p = lbl_1_bss_FC8;
     RS2_RTCActivator_libs::StaticInit();
-    k = 0x37010000;
-    p[3] = LOA_pt_KeySearchRealAddress(k - 0x45bd, 0);
-    p[2] = LOA_pt_KeySearchRealAddress(k - 0x45bf, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x1000014e, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0xbb300151, 0);
+    lbl_1_bss_FD4 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x3700ba43, 0);
+    lbl_1_bss_FD0 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x3700ba41, 0);
+    lbl_1_bss_FCC = LOA_pt_KeySearchRealAddress(0x1000014e, 0);
+    lbl_1_bss_FC8 = LOA_pt_KeySearchRealAddress(0xbb300151, 0);
 }
-
-#pragma pop
 
 void RS2_RTCActivator::Init(SCR* scr) {}
 

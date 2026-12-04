@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 // Script-side types used by this class (sizes from other packets / asm).
@@ -66,12 +69,17 @@ struct ObjFromHandle : object {
 };
 inline object ObjFromPtr(void* h) { return ObjFromHandle(h); }
 
-// Statics (labels as in the original .bss).
-static OBJ* lbl_1_bss_8C8;
-static unsigned long lbl_1_bss_8D0[4];
-static OBJ* lbl_1_bss_8D4;
+// Statics (labels as in the original .bss). Built with data pooling like the original: the Video unit's
+// statics (8D0..8DC) come first so the pooled base is lbl_1_bss_8D0; lbl_1_bss_8C8 belongs to the previous
+// unit (its own static initializer fn_1_17E03C would need this file split at 0x17E03C).
+// lbl_1_bss_8D0 / 8D4 are script objects: constructed by this unit's static initializer (fn_1_17E7F4)
+static object lbl_1_bss_8D0;
+static object lbl_1_bss_8D4;
+#define lbl_1_bss_8D0 (*(OBJ**)&lbl_1_bss_8D0)
+#define lbl_1_bss_8D4 (*(OBJ**)&lbl_1_bss_8D4)
 static unsigned long lbl_1_bss_8D8;
 static unsigned long lbl_1_bss_8DC;
+static OBJ* lbl_1_bss_8C8;
 
 class RS2_SafePlaceManager_libs : public SCR2CPP_BaseModel, public virtual CheckPoint_LIB {
 public:
@@ -376,7 +384,7 @@ void RS2_SafePlaceManager_libs::SafePlaceManager_PlayerTeleport() {
 void RS2_SafePlaceManager_libs::SafePlaceManager_SetPause() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_Menu_libs*)UNIV_NATIVE(0x13e80))->Menu_Enable(0);
-    OBJ_ControlSet_C((OBJ*)lbl_1_bss_8D0[0], 0, 0x8000);
+    OBJ_ControlSet_C(lbl_1_bss_8D0, 0, 0x8000);
     OBJ_ControlSet_C(MDF_OwnerGet_C((MDF*)m_scr), 0x8000, 0);
     Global_Pause(m_scr, *(object*)&m_obj, 1, 1);
     IV(0xac) = 1;
@@ -391,7 +399,7 @@ long RS2_SafePlaceManager_libs::SafePlaceManager_IsPlayingVideo() {
 void RS2_SafePlaceManager_libs::SafePlaceManager_SetUnPause() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_Menu_libs*)UNIV_NATIVE(0x13e80))->Menu_Enable(1);
-    OBJ_ControlSet_C((OBJ*)lbl_1_bss_8D0[0], 0x8000, 0);
+    OBJ_ControlSet_C(lbl_1_bss_8D0, 0x8000, 0);
     ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_Reset();
     Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
     IV(0xac) = 0;
@@ -414,11 +422,10 @@ long RS2_SafePlaceManager_libs::SafePlaceManager_Public_Init(SCR* scr) {
 }
 
 void RS2_SafePlaceManager_libs::RS2_SafePlaceManager_Video_StaticInit() {
-    unsigned long* p = (unsigned long*)lbl_1_bss_8D0;
-    p[3] = 0x10000136;
-    p[2] = 0x10000066;
-    p[1] = LOA_pt_KeySearchRealAddress(0x4d315097, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x0b301ef0, 0);
+    lbl_1_bss_8DC = 0x10000136;
+    lbl_1_bss_8D8 = 0x10000066;
+    lbl_1_bss_8D4 = (OBJ*)LOA_pt_KeySearchRealAddress(0x4d315097, 0);
+    lbl_1_bss_8D0 = (OBJ*)LOA_pt_KeySearchRealAddress(0x0b301ef0, 0);
 }
 
 long RS2_SafePlaceManager_libs::RS2_SafePlaceManager_Video_Init(SCR* scr) {

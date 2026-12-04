@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
@@ -54,7 +56,20 @@ long ACT_ItemCurFrameGet_C(ACT* a);
 long ACT_CurGet_C(ACT* a);
 long ACT_ItemCurCustomBitGet_C(ACT* a);
 long LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
-extern long lbl_1_bss_D8[];
+// Base statics of RS2_Enemy_libs (separate objects in the original unit, addressed through its pooled bss base)
+unsigned long lbl_1_bss_D8;
+unsigned long lbl_1_bss_DC;
+unsigned long lbl_1_bss_E0;
+object lbl_1_bss_E4;  // objects constructed by this unit's static initializer (fn_1_24C9C)
+unsigned long lbl_1_bss_E8;
+unsigned long lbl_1_bss_EC;
+unsigned long lbl_1_bss_F0;
+object lbl_1_bss_F4;
+unsigned long lbl_1_bss_F8;
+object lbl_1_bss_FC;
+#define lbl_1_bss_E4 (*(unsigned long*)&lbl_1_bss_E4)
+#define lbl_1_bss_F4 (*(unsigned long*)&lbl_1_bss_F4)
+#define lbl_1_bss_FC (*(unsigned long*)&lbl_1_bss_FC)
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* p);
 void Debug_SetOutputNum(SCR* s, object o, long v);
 void Debug_TraceString(SCR* s, object o, char* str);
@@ -628,6 +643,8 @@ long RS2_Enemy_libs::Enemy_Recycle() {
     return 0;
 }
 
+#pragma push
+#pragma pool_data off
 void RS2_Enemy_libs::Enemy_InitializeAllDataSet(long idx) {
     SCR2CPP_Context ctx(m_scr);
     long buf40[50];
@@ -664,6 +681,8 @@ void RS2_Enemy_libs::Enemy_InitializeAllDataSet(long idx) {
     SCR_strappend_s_C(buf40, 10, "DifficultyLevel");
     FLD(long, m_d78, 0x1e2c) = SCR_DataSetIdGet_C(m_scr, SCR_unichar2string_C(buf40));
 }
+
+#pragma pop
 
 void RS2_Enemy_libs::Enemy_InitSpawn(object o, vector p, const vector d) {
     SCR2CPP_Context ctx(m_scr);
@@ -862,14 +881,13 @@ void RS2_Enemy_libs::Enemy_SuggestPlayerToParry() {
 }
 
 void RS2_Enemy_libs::Enemy_SuggestPlayerToParryUpdate() {
-    unsigned long* bss = (unsigned long*)lbl_1_bss_D8;
     SCR2CPP_Context ctx(m_scr);
     unsigned long v = SCR_TrackGet_C(1);
-    if (v == bss[5]) goto BODY;
+    if (v == lbl_1_bss_EC) goto BODY;
     v = SCR_TrackGet_C(1);
-    if (v == bss[2]) goto BODY;
+    if (v == lbl_1_bss_E0) goto BODY;
     v = SCR_TrackGet_C(1);
-    if (v != bss[6]) goto AFTER;
+    if (v != lbl_1_bss_F0) goto AFTER;
 BODY:
     if (Enemy_IsAttackingBack() == 1) {
         if (Enemy_ShouldMakePauseBeforeSlash() == 1) {
@@ -1221,23 +1239,18 @@ long RS2_Enemy_libs::TRIGGER_Enemy_AfterApplyAnimation(void* self, ViD_tt_Stock_
     return ((RS2_Enemy_libs*)self)->Enemy_AfterApplyAnimation(s);
 }
 
-#pragma push
-#pragma opt_propagation off
 void RS2_Enemy_libs::Enemy_Base_StaticInit() {
-    long* b = lbl_1_bss_D8;
-    unsigned long hi = 0x0b30;
-    b[9] = LOA_pt_KeySearchRealAddress((hi << 16) + 0x3a07, 0);
-    b[8] = 0x10000136;
-    b[7] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    b[6] = LOA_pt_KeySearchRealAddress((hi << 16) + 0x3712, 0);
-    b[5] = LOA_pt_KeySearchRealAddress((hi << 16) + 0x3714, 0);
-    b[4] = LOA_pt_KeySearchRealAddress(0x073001e1, 0);
-    b[3] = LOA_pt_KeySearchRealAddress(0x1b308914, 0);
-    b[2] = LOA_pt_KeySearchRealAddress((hi << 16) + 0x4ece, 0);
-    b[1] = (hi << 16) + 0x169c;
-    b[0] = LOA_pt_KeySearchRealAddress((hi << 16) + 0x5139, 0);
+    lbl_1_bss_FC = LOA_pt_KeySearchRealAddress(0x0b303a07, 0);
+    lbl_1_bss_F8 = 0x10000136;
+    lbl_1_bss_F4 = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    lbl_1_bss_F0 = LOA_pt_KeySearchRealAddress(0x0b303712, 0);
+    lbl_1_bss_EC = LOA_pt_KeySearchRealAddress(0x0b303714, 0);
+    lbl_1_bss_E8 = LOA_pt_KeySearchRealAddress(0x073001e1, 0);
+    lbl_1_bss_E4 = LOA_pt_KeySearchRealAddress(0x1b308914, 0);
+    lbl_1_bss_E0 = LOA_pt_KeySearchRealAddress(0x0b304ece, 0);
+    lbl_1_bss_DC = 0x0b30169c;
+    lbl_1_bss_D8 = LOA_pt_KeySearchRealAddress(0x0b305139, 0);
 }
-#pragma pop
 
 long RS2_Enemy_libs::Enemy_Base_Init(SCR* scr) {
     return 0;

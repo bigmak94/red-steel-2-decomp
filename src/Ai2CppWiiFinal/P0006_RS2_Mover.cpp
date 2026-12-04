@@ -180,6 +180,8 @@ void RS2_Mover::Init(SCR* scr) {}
 
 Quest_LIB* RS2_Mover::Cast_Quest_LIB() {}
 Ingredient_LIB* RS2_Mover::Cast_Ingredient_LIB() {}
+Message_LIB* RS2_Mover::Cast_Message_LIB() { return this; }
+CheckPoint_LIB* RS2_Mover::Cast_CheckPoint_LIB() { return this; }
 Damage_LIB* RS2_Mover::Cast_Damage_LIB() {}
 
 long RS2_Mover::_Mover_Init() {
@@ -208,96 +210,65 @@ long RS2_Mover::_Mover_Init() {
     return 2;
 }
 
-// NONMATCHING: 69.9% branch layout and register allocation differ (this/A cached in other registers, extra temporaries)
+#define MLV(T, off) (*(T*)((char*)FLD(void*, this, 0x34) + (off)))
+#define MLI(T, off) (*(T*)((char*)FLD(void*, this, 0x38) + (off)))
+// NONMATCHING: 99.7% logic verified vs asm; key-time load uses r3/r4 swapped
 long RS2_Mover::_Mover_Loop() {
     char* A = (char*)FLD(void*, this, 0x34);
     if (FLD(long, A, 0xe0) != 0 && FLD(long, A, 0x364) == 0) {
         if (FLD(long, A, 0x3a8) == 0) {
-            float dt = TIME_GetDT_C();
-            FLD(float, A, 0x3b4) = FLD(float, A, 0x3b4) - dt;
-            if (FLD(float, A, 0x3b4) > 0.0f) {
-                return 2;
-            }
-            long idx = FLD(long, A, 0x3a0);
-            if (!(FLD(long, A + (idx << 2), 0x21c) != 0 && FLD(long, A, 0x3bc) == -1)) {
-                if (FLD(long, A, 0x3c0) == 0) {
+            MLV(float, 0x3b4) -= TIME_GetDT_C();
+            if (MLV(float, 0x3b4) <= 0.0f) {
+                if ((FLD(long, (char*)FLD(void*, this, 0x34) + MLV(long, 0x3a0) * 4, 0x21c) != 0 && MLV(long, 0x3bc) == -1) || MLV(long, 0x3c0) != 0) {
+                    MLV(long, 0x3a8) = 1;
+                } else {
                     Mover_LeaveCurrentKey();
-                    return 2;
                 }
             }
-            FLD(long, A, 0x3a8) = 1;
-            return 2;
         } else if (FLD(long, A, 0x3a8) == 1) {
-            long idx = FLD(long, A, 0x3a0);
-            if (FLD(long, A + (idx << 2), 0x21c) != 0 && FLD(long, A, 0x3bc) == -1) {
-                return 2;
+            if (!((FLD(long, A + FLD(long, A, 0x3a0) * 4, 0x21c) != 0 && FLD(long, A, 0x3bc) == -1) || FLD(long, A, 0x3c0) != 0)) {
+                Mover_LeaveCurrentKey();
             }
-            if (FLD(long, A, 0x3c0) != 0) {
-                return 2;
-            }
-            Mover_LeaveCurrentKey();
-            return 2;
         } else {
             long dir;
-            float dt;
             if (FLD(long, A, 0x3b0) == 0) {
                 dir = 1;
-                dt = TIME_GetDT_C();
-                long idx = FLD(long, A, 0x3a0) + 1;
-                FLD(float, A, 0x3b4) = FLD(float, A, 0x3b4) - dt / FLD(float, A + (idx << 2), 0x1dc);
+                FLD(float, A, 0x3b4) -= TIME_GetDT_C() / FLD(float, A + (FLD(long, A, 0x3a0) + 1) * 4, 0x1dc);
             } else {
                 dir = -1;
-                dt = TIME_GetDT_C();
-                long idx = FLD(long, A, 0x3a0);
-                FLD(float, A, 0x3b4) = FLD(float, A, 0x3b4) - dt / FLD(float, A + (idx << 2), 0x1dc);
+                FLD(float, A, 0x3b4) -= TIME_GetDT_C() / FLD(float, A + FLD(long, A, 0x3a0) * 4, 0x1dc);
             }
-            if (FLD(float, A, 0x3b4) > 0.0f) {
-                Mover_ComputePositionAndRotation(FLD(long, A, 0x3a0) + dir);
-                return 2;
-            }
-            FLD(float, A, 0x3b4) = 0.0f;
-            Mover_ComputePositionAndRotation(FLD(long, A, 0x3a0) + dir);
-            Mover_OnLeaveStopSound();
-            FLD(long, A, 0x3a0) = FLD(long, A, 0x3a0) + dir;
-            Mover_OnArriveKeyPlaySound();
-            char* B = (char*)FLD(void*, this, 0x38);
-            long idx = FLD(long, A, 0x3a0);
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)(B + idx * 0xe0 + 0x4d4))) {
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)(B + idx * 0xe0 + 0x4d4));
-            }
-            idx = FLD(long, A, 0x3a0);
-            B = (char*)FLD(void*, this, 0x38);
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)(B + idx * 0xc + 0x2114))) {
-                S_Message msg = *(S_Message*)(B + idx * 0xc + 0x2114);
-                Message_LIB* ml = (Message_LIB*)(this ? FLD(void*, this, 0x8) : 0);
-                ml->MSGLIB_SendMessage(msg);
-            }
-            if (FLD(long, A, 0x3bc) == FLD(long, A, 0x3a0)) {
-                FLD(long, A, 0x3bc) = -1;
-                FLD(long, A, 0x3c0) = 1;
-            }
-            B = (char*)FLD(void*, this, 0x38);
-            idx = FLD(long, A, 0x3a0);
-            float f = FLD(float, B + (idx << 2), 0x494);
-            if (f > 0.0f) {
-                FLD(float, A, 0x3b4) = f;
-                FLD(long, A, 0x3a8) = 0;
-                return 2;
-            }
-            if (!(FLD(long, A + (idx << 2), 0x21c) != 0 && FLD(long, A, 0x3bc) == -1)) {
-                if (FLD(long, A, 0x3c0) == 0) {
+            if (MLV(float, 0x3b4) > 0.0f) {
+                Mover_ComputePositionAndRotation(MLV(long, 0x3a0) + dir);
+            } else {
+                MLV(float, 0x3b4) = 0.0f;
+                Mover_ComputePositionAndRotation(MLV(long, 0x3a0) + dir);
+                Mover_OnLeaveStopSound();
+                MLV(long, 0x3a0) += dir;
+                Mover_OnArriveKeyPlaySound();
+                if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x38) + MLV(long, 0x3a0) * 0xe0 + 0x4d4))) {
+                    SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x38) + MLV(long, 0x3a0) * 0xe0 + 0x4d4));
+                }
+                if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x38) + MLV(long, 0x3a0) * 0xc + 0x2114))) {
+                    ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)FLD(void*, this, 0x38) + MLV(long, 0x3a0) * 0xc + 0x2114));
+                }
+                if (MLV(long, 0x3bc) == MLV(long, 0x3a0)) {
+                    MLV(long, 0x3bc) = -1;
+                    MLV(long, 0x3c0) = 1;
+                }
+                if (FLD(float, (char*)FLD(void*, this, 0x38) + MLV(long, 0x3a0) * 4, 0x494) > 0.0f) {
+                    MLV(float, 0x3b4) = FLD(float, (char*)FLD(void*, this, 0x38) + MLV(long, 0x3a0) * 4, 0x494);
+                    MLV(long, 0x3a8) = 0;
+                } else if (!((FLD(long, (char*)FLD(void*, this, 0x34) + MLV(long, 0x3a0) * 4, 0x21c) != 0 && MLV(long, 0x3bc) == -1) || MLV(long, 0x3c0) != 0)) {
                     Mover_LeaveCurrentKey();
-                    return 2;
+                } else {
+                    MLV(long, 0x3a8) = 1;
                 }
             }
-            FLD(long, A, 0x3a8) = 1;
-            return 2;
         }
-    }
-    if (FLD(long, A, 0xe0) != 0) {
-        void* act = FLD(void*, A, 0x368);
-        if (act != 0 && ACT_CurFinished_C((ACT*)act)) {
-            FLD(long, A, 0x3a8) = 0;
+    } else if (FLD(long, A, 0xe0) != 0) {
+        if (FLD(void*, A, 0x368) != 0 && ACT_CurFinished_C((ACT*)FLD(void*, A, 0x368))) {
+            MLV(long, 0x3a8) = 0;
         }
     }
     return 2;

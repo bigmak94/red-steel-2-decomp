@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/damage.h"
 #include "ai2cpp/vector_ops.h"
@@ -255,7 +258,26 @@ struct RS2_Targetting_Manager_libs {
     void TgtMgr_AddTarget(object, long);
     void TgtMgr_RemoveTarget(object);
 };
-extern OBJ* lbl_1_bss_C20;
+// Unit statics (pooled block, address order), filled by Breakable_Functions_StaticInit; the four `object`s are
+// constructed by this unit's static initializer (fn_1_1F9FEC).
+static unsigned long lbl_1_bss_C00;
+static void* lbl_1_bss_C04;
+static unsigned long lbl_1_bss_C08;
+object lbl_1_bss_C0C;
+#define lbl_1_bss_C0C (*(OBJ**)&lbl_1_bss_C0C)
+static void* lbl_1_bss_C10;
+static void* lbl_1_bss_C14;
+static void* lbl_1_bss_C18;
+static unsigned long lbl_1_bss_C1C;
+object lbl_1_bss_C20;
+#define lbl_1_bss_C20 (*(OBJ**)&lbl_1_bss_C20)
+static unsigned long lbl_1_bss_C24;
+static unsigned long lbl_1_bss_C28;
+object lbl_1_bss_C2C;
+#define lbl_1_bss_C2C (*(void**)&lbl_1_bss_C2C)
+object lbl_1_bss_C30;
+#define lbl_1_bss_C30 (*(void**)&lbl_1_bss_C30)
+static unsigned long lbl_1_bss_C34;
 float OBJ_Dist_C(OBJ*, OBJ*);
 long MTH_FloatNullEpsilon_C(float);
 void MDF_ControlApplySet_C(MDF*, long);
@@ -279,12 +301,9 @@ GRI* GRID_GetBestGrid_C(MTH_tt_Vector3*);
 long GRID_IsIn_C(GRI*, MTH_tt_Vector3*);
 void GRID_TagBox_C(GRI*, MTH_tt_Vector3*, MTH_tt_Vector3*, long);
 void SCR_TrackChange_C(long, SCR_tt_Function_*);
-extern void* lbl_1_bss_C04;
-extern OBJ* lbl_1_bss_C0C;
 struct RS2_Breakable_Manager_libs { void BreakableManager_UnregisterBreakableByObj(object); };
 struct RS2_Pawn_Player_libs { long PawnPlr_IsCombatModeActive(); };
 long SCR_IsModel_C(SCR*, unsigned long);
-extern unsigned long lbl_1_bss_C08;
 
 // ---------------------------------------------------------------------------
 struct RS2_SfxManager_libs {
@@ -301,7 +320,6 @@ inline object ObjMeObj() { return ObjFromHandle(SCR_ObjMe_C()); }
 // ---------------------------------------------------------------------------
 inline vector LocalToGlobalOf(OBJ* o, MTH_tt_Vector3* l) { vector r; MTH_VecLocalToGlobal_C(o, l, (MTH_tt_Vector3*)&r); return r; }
 
-static unsigned long lbl_1_bss_C00[14];
 
 
 // ---------------------------------------------------------------------------
@@ -359,9 +377,11 @@ long RS2_Breakable_libs::Breakable_FindTransition() {
 }
 
 
-// ---------------------------------------------------------------------------
-// NOTE: best-effort attempt (by-value S_DamageContext argument, jump table cases 8-10 unresolved).
-// NONMATCHING: 46.6% by-value S_DamageContext and jump-table cases 8-10 / vtable slot 48 call unresolved
+// Dummy view of a pawn's vtable (vptr at +4): slot 46 (+0xC0) = Pawn_ProcessMyMeleeAttackParried(object)
+#define BK_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define BK_VF16(p) BK_VF4(p##a) BK_VF4(p##b) BK_VF4(p##c) BK_VF4(p##d)
+class BK_PawnV : public virtual SCR2CPP_Root { public: BK_VF16(a) BK_VF16(b) BK_VF4(c) BK_VF4(d) BK_VF4(e) virtual void fx(); virtual void fy(); virtual void Pawn_ProcessMyMeleeAttackParried(object); };
+
 void RS2_Breakable_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     if (ctx.w08 == 1) {
@@ -382,10 +402,7 @@ void RS2_Breakable_libs::Actor_TakeDamage(S_DamageContext ctx) {
             if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e6c)))
                     ->PawnPlr_IsCombatModeActive() == 0) {
                 void* mdf = OBJ_MDFGet_C((OBJ*)ctx.o0.m_handle, 0, 0);
-                long me = SCR_ObjMe_C();
-                void* nat = SCR_go_GetNativeObject((SCR*)mdf);
-                object ob = ObjFromHandle(me);
-                ((void (*)(void*, object*))((*(void***)nat)[48]))(nat, &ob);
+                ((BK_PawnV*)SCR_go_GetNativeObject((SCR*)mdf))->Pawn_ProcessMyMeleeAttackParried(ObjMeObj());
             }
         }
         return;
@@ -397,84 +414,85 @@ void RS2_Breakable_libs::Actor_TakeDamage(S_DamageContext ctx) {
         return;
     }
     Breakable_PlayHit();
-    unsigned long sel = *(unsigned long*)((char*)m_initVars + 0x130);
-    if (sel > 10) {
-        goto L8BC4;
-    }
-    switch (sel) {
-    case 0: case 6: case 9: goto L8BC4;
-    case 1: if (ctx.w08 == 2) goto L8BC4; return;
-    case 2: if (ctx.w08 == 1) goto L8BC4; return;
+    switch (*(unsigned long*)((char*)m_initVars + 0x130)) {
+    case 0: case 6: case 9:
+        goto APPLY;
+    case 1:
+        if (ctx.w08 == 2) goto APPLY;
+        return;
+    case 2:
+        if (ctx.w08 == 1) goto APPLY;
+        return;
     case 3:
         if (ctx.w08 == 1) {
-            if (*(long*)((char*)m_initVars + 0xb0) >= 4) goto L8BC4;
+            if (*(long*)((char*)m_initVars + 0xb0) >= 4) goto APPLY;
         }
         return;
-    case 4: if (*(long*)((char*)m_initVars + 0xb0) >= 4) goto L8BC4; return;
-    case 5: if (ctx.w08 != 1) goto L8BC4; return;
-    case 7: if (ctx.w08 != 2) goto L8BC4; return;
-    case 8: if (ctx.o0.m_handle == 0) return; goto L8A5C;
-    default: goto L8BC4;
-    }
-L8BC4:
-    {
-        long a0 = *(long*)((char*)m_initVars + 0xa0);
-        if (*(long*)((char*)m_initVars + 0x138) == 0) {
-            *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - *(float*)((char*)m_initVars + 0xd0);
-        } else {
-            switch (a0) {
-            case 2: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - (float)*(long*)((char*)m_initVars + 0x13c); break;
-            case 1: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - (float)*(long*)((char*)m_initVars + 0x140); break;
-            case 4: case 9: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - ctx.f38; break;
-            case 10: case 11: case 5: *(float*)((char*)m_vars + 8) = 0.0f; break;
-            default: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - *(float*)((char*)m_initVars + 0xd0); break;
-            }
-        }
-        if (*(float*)((char*)m_vars + 8) <= 0.0f) {
-            Breakable_Destroyed();
-        } else {
-            long n = Breakable_FindTransition();
-            if (n == -1 || n == *(long*)((char*)m_vars + 0x30)) {
-                Breakable_BlinkSet();
-            } else {
-                *(long*)((char*)m_vars + 0x30) = n;
-                Breakable_SwitchTransition(n);
-            }
-        }
-    }
-    return;
-L8A5C:
-    {
-        void* mdf = OBJ_MDFGet_C(m_obj, 0, 0);
+    case 4:
+        if (*(long*)((char*)m_initVars + 0xb0) >= 4) goto APPLY;
+        return;
+    case 5:
+        if (ctx.w08 != 1) goto APPLY;
+        return;
+    case 7:
+        if (ctx.w08 != 2) goto APPLY;
+        return;
+    case 8: {
+        if (ctx.o0.m_handle == 0) return;
+        void* mdf = OBJ_MDFGet_C((OBJ*)ctx.o0.m_handle, 0, 0);
         if (mdf == 0) return;
         if (SCR_IsModel_C((SCR*)mdf, lbl_1_bss_C08) == 0) return;
     }
-    if (ctx.w08 == 2) {
-        if ((*(long*)((char*)m_initVars + 0x134) & 1) == 0) return;
-        goto L8BC4;
+    case 10:
+        switch (ctx.w08) {
+        case 2:
+            if (*(long*)((char*)m_initVars + 0x134) & 1) goto APPLY;
+            return;
+        case 1:
+            if (ctx.w18 == 4 || ctx.w18 == 5) {
+                if (*(long*)((char*)m_initVars + 0x134) & 6) goto APPLY;
+                return;
+            }
+            if (*(long*)((char*)m_initVars + 0x134) & 2) goto APPLY;
+            return;
+        case 4:
+            if (*(long*)((char*)m_initVars + 0x134) & 8) goto APPLY;
+            return;
+        case 10:
+            if (*(long*)((char*)m_initVars + 0x134) & 0x10) goto APPLY;
+            return;
+        case 11:
+            if (*(long*)((char*)m_initVars + 0x134) & 0x20) goto APPLY;
+            return;
+        case 5:
+            if (*(long*)((char*)m_initVars + 0x134) & 0x40) goto APPLY;
+            return;
+        }
+        break;
     }
-    if (ctx.w08 == 1) {
-        long v = *(long*)((char*)m_initVars + 0x134);
-        if ((v & 3) == 0) return;
-        goto L8BC4;
+APPLY:
+    if (*(long*)((char*)m_initVars + 0x138) != 0) {
+        switch (*(long*)((char*)m_initVars + 0xa0)) {
+        case 2: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - (float)*(long*)((char*)m_initVars + 0x13c); break;
+        case 1: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - (float)*(long*)((char*)m_initVars + 0x140); break;
+        case 4: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - ctx.f38; break;
+        case 9: *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - ctx.f38; break;
+        case 10: case 11: case 5: *(float*)((char*)m_vars + 8) = 0.0f; break;
+        }
+    } else {
+        *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - *(float*)((char*)m_initVars + 0xd0);
     }
-    if (ctx.w08 == 4) {
-        if ((*(long*)((char*)m_initVars + 0x134) & 4) == 0) return;
-        goto L8BC4;
+    if (*(float*)((char*)m_vars + 8) <= 0.0f) {
+        Breakable_Destroyed();
+    } else {
+        long n = Breakable_FindTransition();
+        if (n != -1 && n != *(long*)((char*)m_vars + 0x30)) {
+            *(long*)((char*)m_vars + 0x30) = n;
+            Breakable_SwitchTransition(n);
+        } else {
+            Breakable_BlinkSet();
+        }
     }
-    if (ctx.w08 == 10) {
-        if ((*(long*)((char*)m_initVars + 0x134) & 8) == 0) return;
-        goto L8BC4;
-    }
-    if (ctx.w08 == 11) {
-        if ((*(long*)((char*)m_initVars + 0x134) & 0x10) == 0) return;
-        goto L8BC4;
-    }
-    if (ctx.w08 == 5) {
-        if ((*(long*)((char*)m_initVars + 0x134) & 0x20) == 0) return;
-        goto L8BC4;
-    }
-    goto L8BC4;
 }
 
 
@@ -774,21 +792,20 @@ void RS2_Breakable_libs::Breakable_NotifyTagGrid() {
 #pragma push
 #pragma opt_propagation off
 void RS2_Breakable_libs::Breakable_Base_StaticInit() {
-    unsigned long* p = lbl_1_bss_C00;
-    p[13] = 0xad30a0a7;
-    p[12] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    p[11] = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
-    p[10] = 0x1d302300;
-    p[9] = 0x073001d0;
-    p[8] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
-    p[7] = 0x100004cd;
-    p[6] = LOA_pt_KeySearchRealAddress(0x1d300cd2, 0);
-    p[5] = LOA_pt_KeySearchRealAddress(0x1d300356, 0);
-    p[4] = LOA_pt_KeySearchRealAddress(0x0e30216c, 0);
-    p[3] = LOA_pt_KeySearchRealAddress(0x0e305ad9, 0);
-    p[2] = 0x07300e08;
-    p[1] = LOA_pt_KeySearchRealAddress(0x6b300454, 0);
-    p[0] = 0x0830136f;
+    lbl_1_bss_C34 = 0xad30a0a7;
+    lbl_1_bss_C30 = (void*)LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    lbl_1_bss_C2C = (void*)LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    lbl_1_bss_C28 = 0x1d302300;
+    lbl_1_bss_C24 = 0x073001d0;
+    lbl_1_bss_C20 = (OBJ*)LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    lbl_1_bss_C1C = 0x100004cd;
+    lbl_1_bss_C18 = (void*)LOA_pt_KeySearchRealAddress(0x1d300cd2, 0);
+    lbl_1_bss_C14 = (void*)LOA_pt_KeySearchRealAddress(0x1d300356, 0);
+    lbl_1_bss_C10 = (void*)LOA_pt_KeySearchRealAddress(0x0e30216c, 0);
+    lbl_1_bss_C0C = (OBJ*)LOA_pt_KeySearchRealAddress(0x0e305ad9, 0);
+    lbl_1_bss_C08 = 0x07300e08;
+    lbl_1_bss_C04 = (void*)LOA_pt_KeySearchRealAddress(0x6b300454, 0);
+    lbl_1_bss_C00 = 0x0830136f;
 }
 #pragma pop
 
