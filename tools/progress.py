@@ -23,7 +23,7 @@ def main():
     total = sum(p['nfn'] for p in packets)
     best = {}
     errors = []
-    with ThreadPoolExecutor(16) as ex:
+    with ThreadPoolExecutor(int(os.environ.get('PROGRESS_JOBS', '16'))) as ex:
         for f, res in ex.map(check, files):
             if res is None:
                 errors.append(f.name); continue

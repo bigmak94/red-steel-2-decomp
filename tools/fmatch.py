@@ -212,8 +212,14 @@ def print_diff(l, r, width=48):
         print(f"  {mark} {fmt_ins(a):<{width}} | {fmt_ins(b)}")
 
 
-def elf_symbol_bytes(obj_path):
-    """Map symbol name -> bytes of its data (for data symbols with a size), plus index list."""
+# Target-side "rest of section" bytes per data symbol: dtk sizes address labels (lbl_1_rodata_X) to the next
+# label, but a pooled reference can point past that size (label + addend); const_equivalent falls back here.
+_LREST = {}
+
+
+def elf_symbol_bytes(obj_path, rest=None):
+    """Map symbol name -> bytes of its data (for data symbols with a size), plus index list.
+    If `rest` is a dict, also store name -> bytes from the symbol to the end of its section."""
     import struct
     d = Path(obj_path).read_bytes()
     shoff, = struct.unpack(">I", d[0x20:0x24])
@@ -236,6 +242,8 @@ def elf_symbol_bytes(obj_path):
             if not size:  # e.g. string literals: take the rest of the section
                 size = max(0, tsec[5] - value)
             out[nm] = d[tsec[4] + value: tsec[4] + value + size]
+            if rest is not None:
+                rest[nm] = d[tsec[4] + value: tsec[4] + tsec[5]]
     return out
 
 
@@ -248,7 +256,7 @@ def module_data(mod):
         m = {}
         for o in sorted((MODULE_DIRS[mod] / "obj").glob("*.o")):
             if not o.stem.endswith("_text"):
-                m.update(elf_symbol_bytes(o))
+                m.update(elf_symbol_bytes(o, _LREST))
         _MODULE_DATA[mod] = m
     return _MODULE_DATA[mod]
 
@@ -285,6 +293,18 @@ def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
     if lb is None or rb is None:
         return False
     la, ra = int(lr.get("addend", 0) or 0), int(rr.get("addend", 0) or 0)
+    if la >= len(lb) and ln in _LREST:
+        # Reference past the dtk label size (pooled base + offset): compare the referenced object only,
+        # a NUL-terminated string if it looks like one, else at most 8 bytes.
+        tail = _LREST[ln][la:]
+        nul = tail.find(bytes(1), 0, 512)
+        if nul > 0 and all(32 <= c < 127 or c in (9, 10, 13) or c >= 0xa0 for c in tail[:nul]):
+            lb = tail[:nul + 1]
+        else:
+            lb = tail[:8]
+        rb = rb[ra:]
+        n = min(len(lb), len(rb))
+        return n == len(lb) and lb == rb[:n] if nul > 0 and len(lb) == nul + 1 else (n >= 1 and lb[:n] == rb[:n])
     lb, rb = lb[la:], rb[ra:]
     if not lb:
         return False
@@ -359,7 +379,7 @@ def cmd_check(args):
                 continue
             pct = l.get("match_percent", 0.0) if l else 0.0
             if l and pct < 100.0 and l.get("size") == r.get("size"):
-                ldata = dict(module_data(e["module"])); ldata.update(elf_symbol_bytes(ROOT / e["obj"]))
+                ldata = dict(module_data(e["module"])); ldata.update(elf_symbol_bytes(ROOT / e["obj"], _LREST))
                 rdata = elf_symbol_bytes(obj)
                 li, ri = l.get("instructions", []), r.get("instructions", [])
                 bad = [k for k in range(max(len(li), len(ri)))
