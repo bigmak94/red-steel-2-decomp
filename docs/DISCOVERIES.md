@@ -1071,3 +1071,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A parameter dead after one scaling (`id *= 0x44;`) keeps the target's register numbering.
 - Open: Fx_Launch zero arguments each in their own register copied from the loop induction register (P0042 ArmourId
   96%); RS2_Enemy_libs ctor/dtor need the classgen RS2_Pawn chain instead of the flat class.
+
+## Round 6 batch 21 (P0371 GEEA Mover 19/19, P0206 Pawn Player 38/38, P0061 FightWave 49 -> 50)
+- Float constant's lis hoisted to the top with lfs repeated per branch: the variable was initialised with the literal
+  AND re-assigned it in each branch (`float f = 2.0f; if (A) { f = 2.0f; ... }`).
+- Loop object whose result slot sits below the argument temps: a pointer to the call temp
+  (`object* e = (object*)&Call(i); e->m_handle`).
+- `long n = Count(); long ok = 0; if (n < 6)` emits `li ok,0` after the call like the target.
+- A register swap no declaration order fixes: the original may use a separate counter variable for one loop.
+- Tooling: Python text-mode writes on Windows turn \n into CRLF; open variant files in binary mode.

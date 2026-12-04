@@ -247,3 +247,5 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 6 batch 19, review): P0042 Enemy_Sfx_ComponentTypeHit launch only inside
   if (h != 0), Enemy_CB_Sfx channel id (chan << 16) | sub (was +), G2L/L2G declarations take OBJ*; P0336
   SfxManager_LastInit duplicates slot 0 (m_initVars+0x9AE8) every pass (was slot i).
+- Logic change (round 6 batch 21): P0061 FightWave_SpawnOneEnemy_SpawnPoints debug string " For Group n\xB0" (was
+  truncated to "\xB0").

@@ -1070,7 +1070,6 @@ class RS2_PlrPower_Earthquake_libs { public: void PlrPower_Earthquake_Stop(); };
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 
 // PawnPlr_Power_EarthquakeUpdate__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 86.5% branch layout of the curve selection and object temp order
 void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeUpdate() {
     SCR2CPP_Context ctx(m_scr);
     float deg = DegToRad(m_scr, ObjFromHandle(m_obj), 35.0f);
@@ -1078,9 +1077,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Power_EarthquakeUpdate() {
     float ratio = ACT_ItemCurTimeRatioGet_C((ACT*)VP(m_vars, 0x18));
     void* curve = VP(m_initVars, 0x530);
     if (VL(m_initVars, 0x3c) == 4) curve = VP(m_initVars, 0x534);
-    float cv = MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio);
-    float deg2 = DegToRad(m_scr, ObjFromHandle(m_obj), 35.0f);
-    VF(m_initVars, 0x5d4) = MTH_FloatBlend_C(VF(m_initVars, 0x5d0), deg2, cv);
+    VF(m_initVars, 0x5d4) = MTH_FloatBlend_C(VF(m_initVars, 0x5d0), DegToRad(m_scr, ObjFromHandle(m_obj), 35.0f), MTH_FloatCurve_C((MTH_tt_Curve*)curve, ratio));
     if (VL(m_initVars, 0x578) == 0) {
         if (VL(m_initVars, 0x714) != 0) {
             VL(m_initVars, 0x714) = 0;
@@ -1307,9 +1304,9 @@ public:
 };
 
 // PawnPlr_ActionParried__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 99.0% saved register for the shake value (r30 in the original)
 void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
     SCR2CPP_Context ctx(m_scr);
+    long s;
     if (VL(m_initVars, 0xbc) == 1) {
         ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_Parry(8);
     } else {
@@ -1318,9 +1315,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
     PawnPlr_PlayAnimParadeHit();
     switch (VL(m_initVars, 0xb4)) {
     case 2: {
-        long k = VL(m_initVars, 0xac);
-        long s;
-        switch (k) {
+        switch (VL(m_initVars, 0xac)) {
         case 1: s = 0; break;
         case 4: s = 3; break;
         case 8: s = 2; break;
@@ -1331,9 +1326,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
         break;
     }
     case 3: {
-        long k = VL(m_initVars, 0xac);
-        long s;
-        switch (k) {
+        switch (VL(m_initVars, 0xac)) {
         case 1: s = 4; break;
         case 4: s = 7; break;
         case 8: s = 6; break;
@@ -1344,9 +1337,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
         break;
     }
     case 4: {
-        long k = VL(m_initVars, 0xac);
-        long s;
-        switch (k) {
+        switch (VL(m_initVars, 0xac)) {
         case 1: s = 8; break;
         case 4: s = 11; break;
         case 8: s = 10; break;
@@ -1357,9 +1348,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionParried() {
         break;
     }
     case 5: {
-        long k = VL(m_initVars, 0xac);
-        long s;
-        switch (k) {
+        switch (VL(m_initVars, 0xac)) {
         case 1: s = 8; break;
         case 4: s = 11; break;
         case 8: s = 10; break;
@@ -1632,7 +1621,6 @@ inline vector FKD_LPos(DYN* p) { vector r; DYN_ZDMLocalPosGet_C(p, 0, &r); retur
 inline vector FKD_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline const vector& FKD_Ref(const vector& v) { return v; }
 // PawnPlr_StopFK__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 99.7% stack slots: e/ia sit above the earlier object argument temps (target has them below)
 void RS2_Pawn_Player_libs::PawnPlr_StopFK() {
     SCR2CPP_Context ctx(m_scr);
     if (OBJ_GetModifier(m_scr, ObjFromHandle(m_obj), ObjFromHandle(VP(m_initVars, 0x78c)), lbl_1_bss_71C) != 0) {
@@ -1650,14 +1638,14 @@ void RS2_Pawn_Player_libs::PawnPlr_StopFK() {
     long cnt; OBJ* eh; long i;
     cnt = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
     for (i = 0; i < cnt; i++) {
-        object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
-        eh = (OBJ*)e.m_handle;
-        if (*(volatile long*)&e.m_handle != 0) {
+        object* e = (object*)&((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
+        eh = (OBJ*)e->m_handle;
+        if (*(volatile long*)&e->m_handle != 0) {
             DYN_UnColRemove_C((DYN*)VP(m_initVars, 0x760), eh);
             for (long j = 0; j < ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(eh, 0, 0)))->Pawn_GetNumImpactAreas(); j++) {
-                object ia = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(eh, 0, 0)))->Pawn_GetImpactAreaObject(j);
-                long ih = (long)ia.m_handle;
-                if (*(volatile long*)&ia.m_handle != 0) {
+                object* ia = (object*)&((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(eh, 0, 0)))->Pawn_GetImpactAreaObject(j);
+                long ih = (long)ia->m_handle;
+                if (*(volatile long*)&ia->m_handle != 0) {
                     DYN_UnColRemove_C((DYN*)VP(m_initVars, 0x760), (OBJ*)ih);
                 }
             }
@@ -1878,12 +1866,13 @@ void RS2_Pawn_Player_libs::PawnPlr_ActionInteraction(long a, long b) {
     }
 }
 
+inline vector IUA_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline vector IUA_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
 // PawnPlr_InteractionUpdateAction__20RS2_Pawn_Player_libsFl
-// NONMATCHING: 79% branch order of the sword-hold block and temporaries
 long RS2_Pawn_Player_libs::PawnPlr_InteractionUpdateAction(long a) {
     SCR2CPP_Context ctx(m_scr);
     long st = 0;
-    float f31;
+    float f31 = 2.0f;
     if (ACT_CurHasSignal_C((ACT*)VP(m_vars, 0x18), 0x25b, 0)) {
         f31 = 2.0f;
         st = 3;
@@ -1897,31 +1886,17 @@ long RS2_Pawn_Player_libs::PawnPlr_InteractionUpdateAction(long a) {
         f31 = 2.0f;
     }
     if (ACT_CurHasSignal_C((ACT*)VP(m_vars, 0x18), 0x2bd, 0)) {
-        vector v60(0.0f, 0.0f, 0.8f);
-        vector v6c;
-        MTH_VecLocalToGlobal_C((OBJ*)VP(m_initVars, 0x7fc), &v60, &v6c);
-        vector v78;
-        OBJ_PosGet_C((OBJ*)VP(m_initVars, 0x7fc), &v78);
-        vector v84 = v78 + v6c;
-        vector v18(0.0f, 0.0f, 0.0f);
-        vector v24 = v18;
-        vector v30;
-        OBJ_BankingGet_C((OBJ*)VP(m_initVars, 0x7fc), &v30);
-        vector v3c = -v30;
-        vector v48 = v3c;
-        vector v54 = v84;
-        object z0;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjFromHandle((void*)SCR_ObjMe_C()), 0x10009, z0, v54, v48, v24);
+        vector p = PosOf((OBJ*)VP(m_initVars, 0x7fc)) + IUA_L2G((OBJ*)VP(m_initVars, 0x7fc), vector(0.0f, 0.0f, 0.8f));
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjFromHandle((void*)SCR_ObjMe_C()), 0x10009, object(), p, -IUA_BankOf((OBJ*)VP(m_initVars, 0x7fc)), vector(0.0f, 0.0f, 0.0f));
         PawnPlr_PlaySoundFromBank((MDF*)VP(m_initVars, 0x8c4), 0x33);
     }
     object t = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetInteractionTarget();
     OBJ_MDFGet_C((OBJ*)t.m_handle, 0, 0);
-    if (VL(m_initVars, 0x7d0) != st) {
+    if (st != VL(m_initVars, 0x7d0)) {
         VL(m_initVars, 0x7d0) = st;
         if (VL(m_initVars, 0x7d0) != 0) {
             long frames = ACT_ItemCurFramesNbGet_C((ACT*)VP(m_vars, 0x18));
-            long cur = ACT_ItemCurFrameGet_C((ACT*)VP(m_vars, 0x18));
-            long diff = frames - cur;
+            long diff = frames - ACT_ItemCurFrameGet_C((ACT*)VP(m_vars, 0x18));
             float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
             ACT_CurPlaySpeedSet_C((ACT*)VP(m_vars, 0x18), ((float)diff * dt) / f31);
             ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_SetQTEFinishKill(1, VL(m_initVars, 0x7d0));

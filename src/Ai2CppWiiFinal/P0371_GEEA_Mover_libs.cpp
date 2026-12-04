@@ -648,7 +648,6 @@ struct RS2_SfxManager_libs {
 float MTH_FloatRand_C(float a, float b);
 
 // GEEA_Mover_Functions_ClassicBeginUpdate__15GEEA_Mover_libsFv
-// NONMATCHING: 98.9% iv pointer reloaded in different registers (CSE)
 long GEEA_Mover_libs::GEEA_Mover_Functions_ClassicBeginUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (IV_L(0x628) == 0) {
@@ -698,7 +697,7 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_ClassicBeginUpdate() {
             }
             IV_F(0xf24) = -1.0f;
         } else {
-            IV_F(0xf24) = IV_F(0xf24) + TIME_GetDT_C();
+            IV_F(0xf24) += TIME_GetDT_C();
         }
     }
     if (!GEEA_Mover_Functions_IsInHitAnim() && IV_L(0xa08) != 2) {
@@ -722,7 +721,7 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_ClassicBeginUpdate() {
                         GEEA_Mover_Functions_PlayAnim(IV_L(0xeb8));
                     }
                 }
-                IV_F(0xf20) = IV_F(0xf20) + TIME_GetDT_C();
+                IV_F(0xf20) += TIME_GetDT_C();
             }
         } else {
             if (IV_L(0xf0c) != IV_L(0xeb0)) {
@@ -760,11 +759,9 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_ClassicBeginUpdate() {
                 GEEA_Mover_Functions_Sound_OnEyeBlink();
                 IV_L(0xea0) = 1;
             }
-            float dt = TIME_GetDT_C();
-            float inv = 1.0f / f31;
-            IV_F(0x3b4) = IV_F(0x3b4) + dt;
-            if (IV_F(0x3b4) > inv) {
-                IV_F(0x3b4) = IV_F(0x3b4) - inv;
+            IV_F(0x3b4) += TIME_GetDT_C();
+            if (IV_F(0x3b4) > 1.0f / f31) {
+                IV_F(0x3b4) -= 1.0f / f31;
                 if (IV_L(0x37c) != 0) {
                     GEEA_Mover_Functions_Graphic_DesactivateHeadEye();
                 } else {
@@ -776,7 +773,7 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_ClassicBeginUpdate() {
             }
         } else {
             if (IV_L(0x3b0) != 0 && IV_L(0xc44) == 0) {
-                if ((IV_L(0x79c) != 0 && IV_L(0x7a0) != 0) || (IV_L(0x79c) == 0 && IV_L(0xb54) != 0)) {
+                if ((IV_L(0x79c) == 0 && IV_L(0xb54) != 0) || (IV_L(0x79c) != 0 && IV_L(0x7a0) != 0)) {
                     if (IV_L(0x37c) == 0) {
                         GEEA_Mover_Functions_Graphic_ActivateHeadEye();
                     }
@@ -809,7 +806,6 @@ END:
 }
 
 // GEEA_Mover_Functions_ClassicEndUpdate__15GEEA_Mover_libsFv
-// NONMATCHING: 96.7% iv pointer register allocation and float constant order
 void GEEA_Mover_libs::GEEA_Mover_Functions_ClassicEndUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (IV_L(0x130) != 0 && IV_L(0xb60) != 0) {
@@ -827,15 +823,15 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_ClassicEndUpdate() {
             }
             if (esc > 1) {
                 if (IV_L(0x148) != 0) {
-                    IV_F(0x174) = IV_F(0x174) + TIME_GetDT_C();
+                    IV_F(0x174) += TIME_GetDT_C();
                 } else {
-                    IV_F(0x174) = IV_F(0x174) + dt;
+                    IV_F(0x174) += dt;
                 }
             } else {
                 if (IV_F(0x174) >= 0.0f) {
                     IV_F(0x174) = 0.0f;
                 } else {
-                    IV_F(0x174) = IV_F(0x174) + TIME_GetDT_C();
+                    IV_F(0x174) += TIME_GetDT_C();
                 }
                 IV_L(0x148) = 0;
             }
@@ -844,7 +840,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_ClassicEndUpdate() {
             if (IV_F(0x174) >= 0.0f) {
                 IV_F(0x174) = 0.0f;
             } else {
-                IV_F(0x174) = IV_F(0x174) + TIME_GetDT_C();
+                IV_F(0x174) += TIME_GetDT_C();
             }
         }
     }
