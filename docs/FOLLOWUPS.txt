@@ -167,3 +167,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   rotation block; P0055 _SafePlaceManager_Dojo_Init SCR_CBAdd_C key 0xdffff (was 0xd), MATANIM_CreateInstanceAnim_C
   arg 0 (was 1), missing GetFxObjectInstance / OBJ_ControlRenderSet_C / OBJ_ControlApplySet_C block restored,
   SCR_MainActorGet_C called once. P0004 _tck_Loop is still a `return 0` placeholder (needs decompiling).
+- Logic changes following the binary (round 5 batch 18, review): P0408 AnimUpSet / AnimMidSet MTH_FloatRand_C
+  (0.5235988f, 1.0471976f) (min/max were swapped), Actor_TakeDamage e4.z = 0.0f restored, missing
+  VIS_DrawMaskSet_C(OBJ_MDFGet_C(m_obj,3,VL(0xf8)),0,1) added, switch reuses one VL(0xf8) read. P0408 keeps a helper
+  Woodman_EmitDamageContextAssign to emit __as__15S_DamageContext (check unit symbol list before full link).

@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
@@ -67,26 +70,6 @@ static unsigned long lbl_1_bss_FB0;
 static unsigned long lbl_1_bss_FB4;
 static unsigned long lbl_1_bss_FB8;
 
-// Debug string blob (lbl_1_rodata_CF58), strings at the asm offsets
-static char lbl_1_rodata_CF58[] =
-    "[Checkpoint] Processing "
-    "a Checkpoint | \000Unknown "
-    "type\000\000\000\000Level Design : C"
-    "allback\000Level Design : E"
-    "nd of Wiideo\000\000\000\000Level De"
-    "sign : Loading Door\000Leve"
-    "l Design : Actionnable\000\000"
-    "Automatic : Unloading pr"
-    "evention\000\000\000\000Automatic : "
-    "Script specific\000 | Respa"
-    "wn point : \000 | Save requ"
-    "ested\000\000\000 | Save rejected"
-    "\000\000\000\000\000\000\000\000 | Without Save\000"
-    "[Checkpoint] Postponing "
-    "a Checkpoint | \000Cause : "
-    "Loading in Progress | \000\000"
-    "Cause : Fight Situation "
-    "in Progr";
 
 class RS2_CheckPointMgr_libs : public SCR2CPP_BaseModel, public virtual CheckPoint_LIB {
 public:
@@ -122,106 +105,104 @@ public:
 
 // NONMATCHING: 99.7% first switch case: the string at offset 0 is addressed as "mr" instead of "addi r5,r31,0"
 void RS2_CheckPointMgr_libs::CheckPointMgr_Verbose(long c, long state) {
-    char* sb = lbl_1_rodata_CF58;
     SCR2CPP_Context ctx(m_scr);
     DBG_TraceColorSet_C(0xAA8888);
-    DBG_TraceString_C(m_scr, 5, sb + 0x0);
+    DBG_TraceString_C(m_scr, 5, "[Checkpoint] Processing a Checkpoint | ");
     switch (state) {
     case -1:
         DBG_TraceColorSet_C(0x8888DD);
-        DBG_TraceString_C(m_scr, 5, sb + 0x28);
+        DBG_TraceString_C(m_scr, 5, "Unknown type");
         DBG_TraceColorSet_C(0);
         break;
     case 0:
         DBG_TraceColorSet_C(0xDD8888);
-        DBG_TraceString_C(m_scr, 5, sb + 0x38);
+        DBG_TraceString_C(m_scr, 5, "Level Design : Callback");
         DBG_TraceColorSet_C(0);
         break;
     case 4:
         DBG_TraceColorSet_C(0xDD8888);
-        DBG_TraceString_C(m_scr, 5, sb + 0x50);
+        DBG_TraceString_C(m_scr, 5, "Level Design : End of Wiideo");
         DBG_TraceColorSet_C(0);
         break;
     case 1:
         DBG_TraceColorSet_C(0xDD8888);
-        DBG_TraceString_C(m_scr, 5, sb + 0x70);
+        DBG_TraceString_C(m_scr, 5, "Level Design : Loading Door");
         DBG_TraceColorSet_C(0);
         break;
     case 2:
         DBG_TraceColorSet_C(0xDD8888);
-        DBG_TraceString_C(m_scr, 5, sb + 0x8c);
+        DBG_TraceString_C(m_scr, 5, "Level Design : Actionnable");
         DBG_TraceColorSet_C(0);
         break;
     case 3:
         DBG_TraceColorSet_C(0xDDDD88);
-        DBG_TraceString_C(m_scr, 5, sb + 0xa8);
+        DBG_TraceString_C(m_scr, 5, "Automatic : Unloading prevention");
         DBG_TraceColorSet_C(0);
         break;
     case 5:
         DBG_TraceColorSet_C(0xDD88DD);
-        DBG_TraceString_C(m_scr, 5, sb + 0xcc);
+        DBG_TraceString_C(m_scr, 5, "Automatic : Script specific");
         DBG_TraceColorSet_C(0);
         break;
     }
     DBG_TraceColorSet_C(0xAA8888);
     if (state != 3) {
-        DBG_TraceString_C(m_scr, 5, sb + 0xe8);
+        DBG_TraceString_C(m_scr, 5, " | Respawn point : ");
         DBG_TraceKey_C(m_scr, 5, ((CPInit*)m_initVars)->key);
     }
     if (c != 0) {
         if (((CPInit*)m_initVars)->a != 0 || Global_IsTransitingMaps(m_scr, *(object*)&m_obj)) {
             DBG_TraceColorSet_C(0x88DD88);
-            DBG_TraceString_C(m_scr, 5, sb + 0xfc);
+            DBG_TraceString_C(m_scr, 5, " | Save requested");
             DBG_TraceColorSet_C(0);
         } else {
             DBG_TraceColorSet_C(0x8888FF);
-            DBG_TraceString_C(m_scr, 5, sb + 0x110);
+            DBG_TraceString_C(m_scr, 5, " | Save rejected");
             DBG_TraceColorSet_C(0);
         }
     } else {
-        DBG_TraceString_C(m_scr, 5, sb + 0x128);
+        DBG_TraceString_C(m_scr, 5, " | Without Save");
     }
     DBG_TraceColorSet_C(0);
     DBG_TraceEOL_C(m_scr, 5);
 }
 
 void RS2_CheckPointMgr_libs::CheckPointMgr_VerbosePostpone(long, long state, long flag) {
-    char* sb = lbl_1_rodata_CF58;
     SCR2CPP_Context ctx(m_scr);
     DBG_TraceColorSet_C(0x888888);
-    DBG_TraceString_C(m_scr, 5, sb + 0x138);
+    DBG_TraceString_C(m_scr, 5, "[Checkpoint] Postponing a Checkpoint | ");
     switch (flag) {
     case 0:
         DBG_TraceColorSet_C(0x8888DD);
-        DBG_TraceString_C(m_scr, 5, sb + 0x160);
+        DBG_TraceString_C(m_scr, 5, "Cause : Loading in Progress | ");
         break;
     case 1:
         DBG_TraceColorSet_C(0x8888DD);
-        DBG_TraceString_C(m_scr, 5, sb + 0x180);
+        DBG_TraceString_C(m_scr, 5, "Cause : Fight Situation in Progress | ");
         break;
     }
     DBG_TraceColorSet_C(0x888888);
     switch (state) {
     case -1:
-        DBG_TraceString_C(m_scr, 5, sb + 0x28);
+        DBG_TraceString_C(m_scr, 5, "Unknown type");
         break;
     case 0:
-        DBG_TraceString_C(m_scr, 5, sb + 0x38);
+        DBG_TraceString_C(m_scr, 5, "Level Design : Callback");
         break;
     case 4:
-        DBG_TraceString_C(m_scr, 5, sb + 0x50);
+        DBG_TraceString_C(m_scr, 5, "Level Design : End of Wiideo");
         break;
     case 1:
-        DBG_TraceString_C(m_scr, 5, sb + 0x70);
+        DBG_TraceString_C(m_scr, 5, "Level Design : Loading Door");
         break;
     case 2:
-        DBG_TraceString_C(m_scr, 5, sb + 0x8c);
+        DBG_TraceString_C(m_scr, 5, "Level Design : Actionnable");
         break;
     case 3:
-        DBG_TraceString_C(m_scr, 5, sb + 0xa8);
+        DBG_TraceString_C(m_scr, 5, "Automatic : Unloading prevention");
         break;
     case 5:
-        DBG_TraceString_C(m_scr, 5, sb + 0xcc);
+        DBG_TraceString_C(m_scr, 5, "Automatic : Script specific");
         break;
     }
     DBG_TraceColorSet_C(0);
@@ -290,8 +271,9 @@ long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPointByKey(unsigned long key
     return 1;
 }
 
-// NONMATCHING: 97.7% the zero store to univ+0x3cb8 is materialised after the univ call
+// NONMATCHING: 97.7% the zero stores to univ+0x3cb8/0x3908/0x3c94 are materialised after the univ call (target keeps 0 in a saved reg); register numbering
 long RS2_CheckPointMgr_libs::CheckPointMgr_ActualDoCheckpoint() {
+    long l40[5];
     SCR2CPP_Context ctx(m_scr);
     long pf;
     long n;
@@ -349,13 +331,12 @@ long RS2_CheckPointMgr_libs::CheckPointMgr_ActualDoCheckpoint() {
     for (i = 0; i < n; i++) {
         OBJ* ob = LST_ObjectGet_C(0xd, i);
         md = OBJ_MDFGet_C(ob, 0, 0);
-        long l40;
-        Global_ResetCheckstock(m_scr, *(object*)&m_obj, &l40);
+        Global_ResetCheckstock(m_scr, *(object*)&m_obj, l40);
         CheckPoint_LIB* cp = ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)md))->Cast_CheckPoint_LIB();
-        cp->Actor_CheckpointExchange(&l40, 0);
+        cp->Actor_CheckpointExchange(l40, 0);
         long key = ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)md))->Cast_CheckPoint_LIB()->Actor_GetValidKey(ObjFromHandle((long)ob));
         CheckPoint_LIB* cp3 = ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)md))->Cast_CheckPoint_LIB();
-        cp3->ChkPt_SaveCheckPointInfosForObject(key, &l40);
+        cp3->ChkPt_SaveCheckPointInfosForObject(key, l40);
     }
     CheckPointMgr_Verbose(((CPInit*)m_initVars)->c, ((CPInit*)m_initVars)->st);
     if (Global_IsTransitingChapters(m_scr, *(object*)&m_obj)) {

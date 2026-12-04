@@ -818,3 +818,15 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Script functions with a float result in f1 (`frsp f1,...`) should return `v.x`.
 - TOOLING: `fmatch data <label>` can start 8 bytes early when an identical string precedes the label; check offsets
   against neighbouring labels (P0314 Menu_FirstInit string pool was 8 bytes off: wrong menu strings).
+
+## Round 5 batch 18 (+18 OK; P0403 fully matched, P0408 52/53)
+- Range check with base/value registers swapped: two compares that each re-read the field
+  (`*(long*)(iv+X) >= a && *(long*)(iv+X) <= b`), no local; same for a field read twice instead of a cnt local.
+- Text-pointer registers wrong: pass `GetText(...)` calls directly as arguments (`Open(4, GetText(a), GetText(b))`).
+- A constscan "crossed pair" on two float ARGUMENTS of one call can be a real argument swap: check f1/f2.
+- A stfs into a named vector's z slot right after `__as__` is a dropped `v.z = 0.0f;`.
+- Out-of-order slots in `p = PosOf; d = V*dt; e = p + d`: no named locals, one expression
+  `OBJ_PosSet_C(o, &(PosOf(o) + V*dt))`.
+- `__as__15S_DamageContext` present in a unit where the copy is also inlined: field-by-field copy through a pointer
+  plus a small helper doing `a = b;` to keep the operator emitted.
+- `x -= TIME_GetDT_C()` (not `x = x - ...`) reloads m_initVars after the call like the target.

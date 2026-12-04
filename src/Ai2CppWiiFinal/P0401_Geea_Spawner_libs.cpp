@@ -154,15 +154,12 @@ void Geea_Spawner_libs::GEEA_Spawner_Functions_Sound_OnBeginWaitingBeforeASpawn(
     SCR2CPP_Context ctx(m_scr);
     GEEA_Spawner_Functions_Sound_SafePlaySound(*(long*)((char*)m_initVars + 0xbe4), 0);
 }
-// NONMATCHING: 99.2% initVars base register chosen differently (r4 vs r3) around the 0x8dc compare
 void Geea_Spawner_libs::GEEA_Spawner_Functions_Sound_OnBeginWaitingBeforeFirstSpawn() {
     SCR2CPP_Context ctx(m_scr);
-    char* iv = (char*)m_initVars;
-    long s = *(long*)(iv + 0x8dc);
-    if ((unsigned long)(s - 0x1a) <= 4) {
+    if (*(long*)((char*)m_initVars + 0x8dc) >= 0x1a && *(long*)((char*)m_initVars + 0x8dc) <= 0x1e) {
         GEEA_Spawner_Functions_Sound_SafePlaySound(1, 0);
     } else {
-        GEEA_Spawner_Functions_Sound_SafePlaySound(*(long*)(iv + 0xbe0), 0);
+        GEEA_Spawner_Functions_Sound_SafePlaySound(*(long*)((char*)m_initVars + 0xbe0), 0);
     }
 }
 void Geea_Spawner_libs::GEEA_Spawner_Functions_Sound_OnEndWaitingBeforeASpawn() {
@@ -179,18 +176,12 @@ void Geea_Spawner_libs::Geea_Spawner_Functions_Sounds_StaticInit() {
 long Geea_Spawner_libs::Geea_Spawner_Functions_Sounds_Init(SCR* scr) {
     return 0;
 }
-// NONMATCHING: 73.4% out-of-range null return is laid out after the valid path (branch layout)
 object Geea_Spawner_libs::Geea_Spawner_GetSpawnWayPoint(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
-    if (b >= 6) {
+    if (b >= 6 || a >= 6) {
         return object();
     }
-    if (a < 6) {
-        long ia = a * 0x18;
-        long ib = b * 4;
-        return *(object*)((char*)m_initVars + ia + ib + 0xb18);
-    }
-    return object();
+    return *(object*)((char*)m_initVars + a * 0x18 + 0xb18 + b * 4);
 }
 object Geea_Spawner_libs::GEEA_Spawner_GetFloorReference() {
     SCR2CPP_Context ctx(m_scr);
@@ -411,12 +402,12 @@ void Geea_Spawner_libs::Geea_Spawner_UnPause() {
     ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_FE0, 0, 0)))->GeeaManager_UnPauseAllMoverOf(ObjMe());
 }
 
-// NONMATCHING: 99.0% register allocation of the sound flag value and the string literal base
+// NONMATCHING: 99.3% flag value (r4) and the 0x8dc load (r5) registers swapped
 void Geea_Spawner_libs::Geea_Spawner_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x18) = 0;
     long v = 1;
-    if ((unsigned long)(*(long*)((char*)m_initVars + 0x8dc) - 0x1a) <= 5) {
+    if (*(long*)((char*)m_initVars + 0x8dc) >= 0x1a && *(long*)((char*)m_initVars + 0x8dc) <= 0x1f) {
         v = 0;
     }
     *(long*)((char*)m_initVars + 0xb00) = v;
@@ -427,21 +418,16 @@ void Geea_Spawner_libs::Geea_Spawner_Initialize() {
     vector t = Geea_Spawner_GetPos();
     *(vector*)((char*)m_initVars + 0xbac) = t;
 }
-// NONMATCHING: 99.8% one vector temporary stack slot differs at the end
+inline vector RMPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector RMSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
 void Geea_Spawner_libs::Geea_Spawner_ReportMoveOnEntity() {
     SCR2CPP_Context ctx(m_scr);
     vector* ini = (vector*)((char*)m_initVars + 0xbac);
-    vector cur = Geea_Spawner_GetPos();
-    vector delta(cur.x - ini->x, cur.y - ini->y, cur.z - ini->z);
-    vector p = Geea_Spawner_GetPos();
-    *(vector*)((char*)m_initVars + 0xbac) = p;
+    vector delta = RMSub(Geea_Spawner_GetPos(), *ini);
+    *(vector*)((char*)m_initVars + 0xbac) = Geea_Spawner_GetPos();
     if (!MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&delta)) {
         for (long i = 0; i < *(long*)((char*)m_initVars + 0xae4); i++) {
-            void* o = (void*)*(long*)((char*)m_initVars + i * 4 + 0x8e0);
-            vector q;
-            OBJ_PosGet_C((OBJ*)o, (MTH_tt_Vector3*)&q);
-            vector r = q + delta;
-            OBJ_PosSet_C((OBJ*)*(long*)((char*)m_initVars + i * 4 + 0x8e0), (MTH_tt_Vector3*)&r);
+            OBJ_PosSet_C((OBJ*)*(long*)((char*)m_initVars + i * 4 + 0x8e0), (MTH_tt_Vector3*)&(RMPosOf((OBJ*)*(long*)((char*)m_initVars + i * 4 + 0x8e0)) + delta));
         }
     }
 }
@@ -496,7 +482,6 @@ void Geea_Spawner_libs::Geea_Spawner_SpawnEntity() {
     }
 }
 
-// NONMATCHING: 98.8% m_vars base register chosen differently in the trigger loop
 void Geea_Spawner_libs::Geea_Spawner_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0xae4) == 0) {
@@ -547,15 +532,13 @@ L370:
     if (*(long*)((char*)m_initVars + 0xba8) != 0) {
         Geea_Spawner_ReportMoveOnEntity();
     }
-    void* mv = m_vars;
-    long cnt2 = *(long*)((char*)mv + 8);
-    if (cnt2 > 0) {
-        if (*(long*)((char*)m_initVars + 0xae8) >= cnt2) {
+    if (*(long*)((char*)m_vars + 8) > 0) {
+        if (*(long*)((char*)m_initVars + 0xae8) >= *(long*)((char*)m_vars + 8)) {
             if (*(long*)((char*)m_initVars + 0xae4) <= 0) {
-                *(long*)mv = 0;
-                for (long off = 0, i = 0; i < 5; i++, off += 0xe0) {
-                    if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x1c))) {
-                        SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x1c));
+                *(long*)m_vars = 0;
+                for (long i = 0; i < 5; i++) {
+                    if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x1c))) {
+                        SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x1c));
                     }
                 }
             }
@@ -564,7 +547,6 @@ L370:
     Geea_Spawner_Detection_Update();
 }
 
-// NONMATCHING: 99.4% initVars base register reuse differs in the fight-state branches
 void Geea_Spawner_libs::Geea_Spawner_Detection_Update() {
     SCR2CPP_Context ctx(m_scr);
     if ((*(long*)((char*)m_initVars + 0x18)) != 0) {
@@ -623,7 +605,7 @@ void Geea_Spawner_libs::Geea_Spawner_Detection_Update() {
                             }
                         }
                     } else {
-                        (*(float*)((char*)m_initVars + 0xbf4)) = (*(float*)((char*)m_initVars + 0xbf4)) - TIME_GetDT_C();
+                        (*(float*)((char*)m_initVars + 0xbf4)) -= TIME_GetDT_C();
                     }
                 }
             }

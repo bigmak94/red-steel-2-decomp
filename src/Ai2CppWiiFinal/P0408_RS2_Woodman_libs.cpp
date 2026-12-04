@@ -52,6 +52,13 @@ public:
 inline vector HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
 inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
+inline vector BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector RotV(vector* v, float a, const vector& ax) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)v, a, (MTH_tt_Vector3*)&ax, (MTH_tt_Vector3*)&r); return r; }
+void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+inline void SightSetV(OBJ* o, const vector& s, const vector& u) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&u); }
+inline vector MulK(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline __attribute__((always_inline)) vector WSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
 #define VL(o) (*(long*)((char*)m_vars + (o)))
 #define VF(o) (*(float*)((char*)m_vars + (o)))
 #define VV(o) (*(vector*)((char*)m_vars + (o)))
@@ -205,18 +212,13 @@ void SCR_TrackCurChange_C(SCR_tt_Function_* f);
 extern void* lbl_1_bss_1030;
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.1% local vector stack-slot order (h / mul temp) differs
 void RS2_Woodman_libs::Woodman_AnimUpSet(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
-    vector h;
-    OBJ_HorizonGet_C(m_obj, &h);
-    vector t = h * MTH_FloatRand_C(3.0f, 3.5f);
-    VV(0x184) = t;
+    VV(0x184) = HorizonOf(m_obj) * MTH_FloatRand_C(3.0f, 3.5f);
     VF(0x190) = MTH_FloatRand_C(4.712389f, 9.424778f);
-    float r = MTH_FloatRand_C(1.0471976f, 0.5235988f);
+    float r = MTH_FloatRand_C(0.5235988f, 1.0471976f);
     if (a == 0) {
-        vector n = -VV(0x184);
-        VV(0x184) = n;
+        VV(0x184) = -VV(0x184);
         r = -r;
         VF(0x190) = -VF(0x190);
     }
@@ -228,38 +230,25 @@ void RS2_Woodman_libs::Woodman_AnimUpSet(long a, long b, long c) {
         VF(0x190) *= 1.8f;
     }
     if (b == 0) {
-        vector t2;
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        MTH_VecRotate_C(&VV(0x184), r, &sight, &t2);
-        VV(0x184) = t2;
+        VV(0x184) = RotV(&VV(0x184), r, SightOf(m_obj));
         float* q = (float*)((char*)m_vars + 0x184);
         q[0] *= 1.3f;
         q[1] *= 1.3f;
         q[2] *= 1.3f;
     } else if (b == 1) {
-        vector t2;
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        MTH_VecRotate_C(&VV(0x184), 0.5f * r, &sight, &t2);
-        VV(0x184) = t2;
+        VV(0x184) = RotV(&VV(0x184), r / 2.0f, SightOf(m_obj));
     }
     VF(0x194) = 3.0f;
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.1% local vector stack-slot order (h / mul temp) differs
 void RS2_Woodman_libs::Woodman_AnimMidSet(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
-    vector h;
-    OBJ_HorizonGet_C(m_obj, &h);
-    vector t = h * MTH_FloatRand_C(3.0f, 3.5f);
-    VV(0x19c) = t;
+    VV(0x19c) = HorizonOf(m_obj) * MTH_FloatRand_C(3.0f, 3.5f);
     VF(0x1a8) = MTH_FloatRand_C(4.712389f, 9.424778f);
-    float r = MTH_FloatRand_C(1.0471976f, 0.5235988f);
+    float r = MTH_FloatRand_C(0.5235988f, 1.0471976f);
     if (a == 0) {
-        vector n = -VV(0x19c);
-        VV(0x19c) = n;
+        VV(0x19c) = -VV(0x19c);
         r = -r;
         VF(0x1a8) = -VF(0x1a8);
     }
@@ -271,21 +260,13 @@ void RS2_Woodman_libs::Woodman_AnimMidSet(long a, long b, long c) {
         VF(0x1a8) *= 1.8f;
     }
     if (b == 0) {
-        vector t2;
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        MTH_VecRotate_C(&VV(0x19c), r, &sight, &t2);
-        VV(0x19c) = t2;
+        VV(0x19c) = RotV(&VV(0x19c), r, SightOf(m_obj));
         float* q = (float*)((char*)m_vars + 0x19c);
         q[0] *= 1.3f;
         q[1] *= 1.3f;
         q[2] *= 1.3f;
     } else if (b == 1) {
-        vector t2;
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        MTH_VecRotate_C(&VV(0x19c), 0.5f * r, &sight, &t2);
-        VV(0x19c) = t2;
+        VV(0x19c) = RotV(&VV(0x19c), r / 2.0f, SightOf(m_obj));
     }
     VF(0x1ac) = 3.0f;
 }
@@ -302,7 +283,6 @@ void RS2_Woodman_libs::Woodman_AnimMainSet(long a) {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.1% local stack-slot order and float operand order differ
 void RS2_Woodman_libs::Woodman_AnimMainNSplitSet(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     if (b == 2) {
@@ -310,7 +290,7 @@ void RS2_Woodman_libs::Woodman_AnimMainNSplitSet(long a, long b, long c) {
         VF(0x170) = 1.5707964f;
         VF(0x174) = 1.5707964f;
         if (c != 0) {
-            VF(0x178) = VF(0x178) * 0.5f;
+            VF(0x178) *= 0.5f;
         }
     } else {
         VF(0x16c) = 1.5707964f;
@@ -330,16 +310,11 @@ void RS2_Woodman_libs::Woodman_AnimMainNSplitSet(long a, long b, long c) {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.6% local vector stack-slot order (p/d/e) differs
 void RS2_Woodman_libs::Woodman_AnimUp() {
     SCR2CPP_Context ctx(m_scr);
     float dt = TIME_GetDT_C();
     VV(0x184) += vector(0.0f, 0.0f, -5.8f) * dt;
-    vector p;
-    OBJ_PosGet_C(VO(0x4), &p);
-    vector d = VV(0x184) * dt;
-    vector e = p + d;
-    OBJ_PosSet_C(VO(0x4), &e);
+    OBJ_PosSet_C(VO(0x4), (MTH_tt_Vector3*)&(PosOf(VO(0x4)) + VV(0x184) * dt));
     OBJ_RotateLocalY_C(VO(0x4), VF(0x190) * dt);
     VF(0x194) -= dt;
     if (VF(0x194) <= 0.0f) {
@@ -352,16 +327,11 @@ void RS2_Woodman_libs::Woodman_AnimUp() {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.6% local vector stack-slot order (p/d/e) differs
 void RS2_Woodman_libs::Woodman_AnimMid() {
     SCR2CPP_Context ctx(m_scr);
     float dt = TIME_GetDT_C();
     VV(0x19c) += vector(0.0f, 0.0f, -5.8f) * dt;
-    vector p;
-    OBJ_PosGet_C(VO(0x8), &p);
-    vector d = VV(0x19c) * dt;
-    vector e = p + d;
-    OBJ_PosSet_C(VO(0x8), &e);
+    OBJ_PosSet_C(VO(0x8), (MTH_tt_Vector3*)&(PosOf(VO(0x8)) + VV(0x19c) * dt));
     OBJ_RotateLocalY_C(VO(0x8), VF(0x1a8) * dt);
     VF(0x1ac) -= dt;
     if (VF(0x1ac) <= 0.0f) {
@@ -374,7 +344,6 @@ void RS2_Woodman_libs::Woodman_AnimMid() {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.6% local vector stack-slot order and operand order differ
 void RS2_Woodman_libs::Woodman_AnimMain() {
     SCR2CPP_Context ctx(m_scr);
     float dt = TIME_GetDT_C();
@@ -390,24 +359,11 @@ void RS2_Woodman_libs::Woodman_AnimMain() {
     }
     float f = VF(0x17c) / VF(0x178);
     if (VL(0x1b0) != 0) {
-        vector h;
-        OBJ_HorizonGet_C(VO(0x1c), &h);
-        vector s(0.1f * h.x, 0.1f * h.y, 0.1f * h.z);
-        vector p;
-        OBJ_PosGet_C(VO(0x1c), &p);
-        vector q = s * f;
-        vector rr = p + q;
-        OBJ_PosSet_C(m_obj, &rr);
+        OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&(PosOf(VO(0x1c)) + MulK(HorizonOf(VO(0x1c)), 0.1f) * f));
     } else {
-        vector p;
-        OBJ_PosGet_C(VO(0x1c), &p);
-        OBJ_PosSet_C(m_obj, &p);
+        OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&PosOf(VO(0x1c)));
     }
-    vector bk;
-    OBJ_BankingGet_C(VO(0x1c), &bk);
-    vector sg;
-    OBJ_SightGet_C(VO(0x1c), &sg);
-    OBJ_SightSet_C(m_obj, &sg, &bk);
+    OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&SightOf(VO(0x1c)), (MTH_tt_Vector3*)&BankOf(VO(0x1c)));
     float f1 = f * f;
     f = f * f1;
     OBJ_RotateLocalX_C(m_obj, VF(0x16c) * f);
@@ -416,26 +372,15 @@ void RS2_Woodman_libs::Woodman_AnimMain() {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 99.4% local vector stack-slot order differs (fully reversed)
 void RS2_Woodman_libs::Woodman_AnimSplit() {
     SCR2CPP_Context ctx(m_scr);
     if (VF(0x17c) == VF(0x178)) {
         VL(0x1b0) = 0;
     }
     float f = VF(0x17c) / VF(0x178);
-    vector h;
-    OBJ_HorizonGet_C(VO(0x1c), &h);
-    vector s(h.x * 0.1f, h.y * 0.1f, h.z * 0.1f);
-    vector q = s * f;
-    vector p;
-    OBJ_PosGet_C(VO(0x1c), &p);
-    vector d(p.x - q.x, p.y - q.y, p.z - q.z);
-    OBJ_PosSet_C(VO(0xc), &d);
-    vector bk;
-    OBJ_BankingGet_C(VO(0x1c), &bk);
-    vector sg;
-    OBJ_SightGet_C(VO(0x1c), &sg);
-    OBJ_SightSet_C(VO(0xc), &sg, &bk);
+    vector d = WSub(PosOf(VO(0x1c)), MulK(HorizonOf(VO(0x1c)), 0.1f) * f);
+    OBJ_PosSet_C(VO(0xc), (MTH_tt_Vector3*)&d);
+    OBJ_SightSet_C(VO(0xc), (MTH_tt_Vector3*)&SightOf(VO(0x1c)), (MTH_tt_Vector3*)&BankOf(VO(0x1c)));
     float f1 = f * f;
     f = f * f1;
     OBJ_RotateLocalX_C(VO(0xc), VF(0x1b4) * f);
@@ -526,7 +471,6 @@ void RS2_Woodman_libs::Woodman_VisualSetSplitFromMain(long a) {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 98.6% local vector stack-slot order differs
 void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
     SCR2CPP_Context ctx(m_scr);
     VF(0x16c) = 1.5707964f;
@@ -549,44 +493,22 @@ void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
     Woodman_VisualSetMidFromMain(0);
     Woodman_VisualSetSplitFromMain(0);
     OBJ_PosSet_C(m_obj, &pos);
-    vector t1(0.0f, 0.0f, 1.0f);
-    vector ng = -dir;
-    OBJ_SightSet_C(m_obj, &ng, &t1);
+    SightSetV(m_obj, -dir, vector(0.0f, 0.0f, 1.0f));
     if (VO(0x1c) != 0) {
         OBJ_PosSet_C(VO(0x1c), &pos);
-        vector t2(0.0f, 0.0f, 1.0f);
-        vector ng2 = -dir;
-        OBJ_SightSet_C(VO(0x1c), &ng2, &t2);
+        SightSetV(VO(0x1c), -dir, vector(0.0f, 0.0f, 1.0f));
     }
     if (VO(0x4) != 0 && VO(0x14) != 0) {
-        vector pA;
-        OBJ_PosGet_C(VO(0x14), &pA);
-        OBJ_PosSet_C(VO(0x4), &pA);
-        vector sA;
-        vector bA;
-        OBJ_BankingGet_C(VO(0x14), &bA);
-        OBJ_SightGet_C(VO(0x14), &sA);
-        OBJ_SightSet_C(VO(0x4), &sA, &bA);
+        OBJ_PosSet_C(VO(0x4), (MTH_tt_Vector3*)&PosOf(VO(0x14)));
+        OBJ_SightSet_C(VO(0x4), (MTH_tt_Vector3*)&SightOf(VO(0x14)), (MTH_tt_Vector3*)&BankOf(VO(0x14)));
     }
     if (VO(0x8) != 0 && VO(0x18) != 0) {
-        vector pB;
-        OBJ_PosGet_C(VO(0x18), &pB);
-        OBJ_PosSet_C(VO(0x8), &pB);
-        vector sB;
-        vector bB;
-        OBJ_BankingGet_C(VO(0x18), &bB);
-        OBJ_SightGet_C(VO(0x18), &sB);
-        OBJ_SightSet_C(VO(0x8), &sB, &bB);
+        OBJ_PosSet_C(VO(0x8), (MTH_tt_Vector3*)&PosOf(VO(0x18)));
+        OBJ_SightSet_C(VO(0x8), (MTH_tt_Vector3*)&SightOf(VO(0x18)), (MTH_tt_Vector3*)&BankOf(VO(0x18)));
     }
     if (VO(0xc) != 0 && VO(0x1c) != 0) {
-        vector pC;
-        OBJ_PosGet_C(VO(0x1c), &pC);
-        OBJ_PosSet_C(VO(0xc), &pC);
-        vector sC;
-        vector bC;
-        OBJ_BankingGet_C(VO(0x1c), &bC);
-        OBJ_SightGet_C(VO(0x1c), &sC);
-        OBJ_SightSet_C(VO(0xc), &sC, &bC);
+        OBJ_PosSet_C(VO(0xc), (MTH_tt_Vector3*)&PosOf(VO(0x1c)));
+        OBJ_SightSet_C(VO(0xc), (MTH_tt_Vector3*)&SightOf(VO(0x1c)), (MTH_tt_Vector3*)&BankOf(VO(0x1c)));
     }
     void* mdf = OBJ_MDFGet_C(m_obj, 0x14, 0);
     if (mdf != 0) {
@@ -599,10 +521,10 @@ void RS2_Woodman_libs::Woodman_Reinit(vector pos, vector dir) {
         MDF_IDSet_C((MDF*)mdf2, 0x17);
     }
     for (long i = 2; i < 5; i++) {
-        void* mdf3 = OBJ_MDFGet_C(m_obj, 0x14, i);
-        if (mdf3 != 0) {
-            COB_SetRaycastSensitive_C((MDF*)mdf3, 0, 0);
-            MDF_IDSet_C((MDF*)mdf3, 0);
+        mdf2 = OBJ_MDFGet_C(m_obj, 0x14, i);
+        if (mdf2 != 0) {
+            COB_SetRaycastSensitive_C((MDF*)mdf2, 0, 0);
+            MDF_IDSet_C((MDF*)mdf2, 0);
         }
     }
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_1030);
@@ -620,33 +542,19 @@ void RS2_Woodman_libs::Woodman_Shake() {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 77.8% by-value vector argument copies are not reproduced (known open problem)
+inline vector NormedV(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+#define SFXMGR() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
 void RS2_Woodman_libs::Woodman_Sfx_Hit() {
     SCR2CPP_Context ctx(m_scr);
-    OBJ* mainAct = SCR_MainActorGet_C(0);
-    void* mdf0 = OBJ_MDFGet_C(mainAct, 0, 0);
-    void* pawn = SCR_go_GetNativeObject((SCR*)mdf0);
-    void* ctrl = ((RS2_Pawn_Player_libs*)pawn)->PawnPlr_GetController();
-    void* pc = SCR_go_GetNativeObject((SCR*)ctrl);
-    void* cam = ((RS2_PlayerController_libs*)pc)->PC_GetCamera();
-    OBJ* owner = MDF_OwnerGet_C((MDF*)cam);
+    vector a8;
+    vector n9c;
     vector p90;
-    OBJ_PosGet_C(owner, &p90);
-    void* mgr = SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-    long fx = ((RS2_SfxManager_libs*)mgr)->SfxManager_Fx_GetImpactSfxType(VL(0x78), 3);
+    OBJ_PosGet_C(MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera()), &p90);
+    long fx = SFXMGR()->SfxManager_Fx_GetImpactSfxType(VL(0x78), 3);
     if (VL(0x78) == 2) {
-        vector a8;
         a8 = VV(0xb0);
-        vector d78 = p90 - VV(0xb0);
-        vector n84;
-        MTH_VecNormalize_C(&d78, &n84);
-        vector n9c;
-        n9c = n84;
-        vector z24(0.0f, 0.0f, 0.0f);
-        vector c30 = z24;
-        vector c3c(0.0f, 0.0f, 0.0f);
-        vector c48 = -c3c;
-        ((RS2_SfxManager_libs*)mgr)->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), a8, n9c, c48, c30, 0, 1.0f, 1.0f, 0);
+        n9c = NormedV(p90 - VV(0xb0));
+        SFXMGR()->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), a8, n9c, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
     }
 }
 
@@ -718,7 +626,9 @@ long RS2_Woodman_libs::Woodman_CutInvert(long a) {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 82.7% long function: control flow and copy-in code not fully reproduced
+// Keeps the compiler-generated S_DamageContext::operator= emitted in this unit (the original has it here).
+void Woodman_EmitDamageContextAssign(S_DamageContext& a, const S_DamageContext& b) { a = b; }
+// NONMATCHING: 98.8% register allocation only (mainAct r31 vs flag r25, switch flag web r24, MDF temps r27)
 void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
     if (ctx.w08 == 1 && ctx.w14 != 0x100) {
@@ -729,27 +639,26 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
         long r30 = 0;
         if (mdf0 != 0) {
             float atk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf0))->PawnPlr_GetAttackID();
-            if (atk == VF(0xf4)) {
+            if (atk != VF(0xf4)) {
+                VF(0xf4) = atk;
+            } else {
                 return;
             }
-            VF(0xf4) = atk;
         }
         if ((unsigned long)(ctx.w18 - 4) <= 1UL) {
             r30 = 1;
         }
         long r25 = 1;
         long r24 = 0;
-        vector a8;
-        OBJ_PosGet_C((OBJ*)SCR_ObjMe_C(), &a8);
-        vector b4;
-        OBJ_PosGet_C(mainAct, &b4);
         vector e4;
-        e4 = b4 - a8;
-        float fz = 0.0f;
+        vector d8;
+        vector cc;
+        e4 = PosOf(mainAct) - PosOf((OBJ*)SCR_ObjMe_C());
+        e4.z = 0.0f;
         float ang = MTH_FloatATan2_C(ctx.v58.y, ctx.v58.x);
         if (ang < 0.0f) {
             r24 = 1;
-            ang = ang + 3.1415927f;
+            ang += 3.1415927f;
         }
         long r29;
         if (ctx.w28 == 4) {
@@ -764,26 +673,15 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
         if (r24 != 0) {
             r29 = Woodman_CutRotate180(r29);
         }
-        vector s9c;
-        OBJ_SightGet_C(m_obj, &s9c);
-        vector d8;
-        d8 = s9c;
-        vector s90;
-        OBJ_SightGet_C(mainAct, &s90);
-        vector cc;
-        cc = s90;
-        vector n84;
-        MTH_VecNormalize_C(&cc, &n84);
-        cc = n84;
-        vector n78;
-        MTH_VecNormalize_C(&e4, &n78);
-        e4 = n78;
-        float dot = MTH_VecDotProduct_C(&d8, &e4);
+        d8 = SightOf(m_obj);
+        cc = SightOf(mainAct);
+        cc = NormedV(cc);
+        e4 = NormedV(e4);
         long r28 = 1;
         long r27 = 0;
+        float dot = MTH_VecDotProduct_C(&d8, &e4);
         if (dot < 0.0f) {
-            vector v6c = -d8;
-            d8 = v6c;
+            d8 = -d8;
             r27 = 1;
         } else {
             r29 = Woodman_CutInvert(r29);
@@ -799,50 +697,50 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
         if (r25 != 0) {
             long r31 = VL(0xf8);
             VL(0x164) = 1;
-            OBJ_MDFGet_C(m_obj, 3, VL(0xf8));
-            float f31 = 0.0f;
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, VL(0xf8)), 0, 1);
+            float f31;
             switch (r29) {
             case 1:
                 f31 = -1.5707964f;
-                r31 = VL(0xf8) * 4 + 1;
+                r31 = r31 * 4 + 1;
                 r24 = 1;
                 break;
             case 2:
                 f31 = -2.3561945f;
-                r31 = VL(0xf8) * 4 + 2;
+                r31 = r31 * 4 + 2;
                 r24 = 0;
                 break;
             case 3:
                 f31 = 3.1415927f;
-                r31 = VL(0xf8) * 4 + 4;
+                r31 = r31 * 4 + 4;
                 r24 = 0;
                 break;
             case 4:
                 f31 = 2.3561945f;
-                r31 = VL(0xf8) * 4 + 3;
+                r31 = r31 * 4 + 3;
                 r28 = 0;
                 r24 = 0;
                 break;
             case 5:
                 f31 = 1.5707964f;
-                r31 = VL(0xf8) * 4 + 1;
+                r31 = r31 * 4 + 1;
                 r28 = 0;
                 r24 = 1;
                 break;
             case 6:
                 f31 = 0.7853982f;
-                r31 = VL(0xf8) * 4 + 2;
+                r31 = r31 * 4 + 2;
                 r28 = 0;
                 r24 = 2;
                 break;
             case 7:
                 f31 = 0.0f;
-                r31 = VL(0xf8) * 4 + 4;
+                r31 = r31 * 4 + 4;
                 r24 = 2;
                 break;
             case 8:
                 f31 = -0.7853982f;
-                r31 = VL(0xf8) * 4 + 3;
+                r31 = r31 * 4 + 3;
                 r24 = 2;
                 break;
             default:
@@ -850,14 +748,8 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
             }
             Woodman_ChangeVisualMain(r31);
             if (VL(0x1c8) == 0) {
-                vector p60;
-                OBJ_PosGet_C(VO(0x14), &p60);
-                OBJ_PosSet_C(VO(0x20), &p60);
-                vector b48;
-                OBJ_BankingGet_C(VO(0x14), &b48);
-                vector s54;
-                OBJ_SightGet_C(VO(0x14), &s54);
-                OBJ_SightSet_C(VO(0x20), &s54, &b48);
+                OBJ_PosSet_C(VO(0x20), (MTH_tt_Vector3*)&PosOf(VO(0x14)));
+                OBJ_SightSet_C(VO(0x20), (MTH_tt_Vector3*)&SightOf(VO(0x14)), (MTH_tt_Vector3*)&BankOf(VO(0x14)));
                 if (r29 == 7 || r29 == 3) {
                     Woodman_VisualSetSplitFromMain(r31);
                     Woodman_AnimMainNSplitSet(r27, r24, r30);
@@ -874,14 +766,8 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
                     VL(0x1cc) = 1;
                 }
             } else {
-                vector p30;
-                OBJ_PosGet_C(VO(0x18), &p30);
-                OBJ_PosSet_C(VO(0x20), &p30);
-                vector b18;
-                OBJ_BankingGet_C(VO(0x18), &b18);
-                vector s24;
-                OBJ_SightGet_C(VO(0x18), &s24);
-                OBJ_SightSet_C(VO(0x20), &s24, &b18);
+                OBJ_PosSet_C(VO(0x20), (MTH_tt_Vector3*)&PosOf(VO(0x18)));
+                OBJ_SightSet_C(VO(0x20), (MTH_tt_Vector3*)&SightOf(VO(0x18)), (MTH_tt_Vector3*)&BankOf(VO(0x18)));
                 if (r29 == 7 || r29 == 3) {
                     Woodman_VisualSetSplitFromMain(r31);
                     Woodman_AnimMainNSplitSet(r27, r24, r30);
@@ -938,29 +824,30 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
             Woodman_Shake();
         }
     } else {
-        VL(0x70) = (long)ctx.o0.m_handle;
-        VL(0x74) = ctx.w04;
-        VL(0x78) = ctx.w08;
-        VL(0x7c) = ctx.w0C;
-        VL(0x80) = ctx.w10;
-        VL(0x84) = ctx.w14;
-        VL(0x88) = ctx.w18;
-        VL(0x8c) = ctx.w1C;
-        VL(0x90) = ctx.w20;
-        VL(0x94) = ctx.w24;
-        VL(0x98) = ctx.w28;
-        VL(0x9c) = ctx.w2C;
-        VF(0xa0) = ctx.f30;
-        VF(0xa4) = ctx.f34;
-        VF(0xa8) = ctx.f38;
-        VF(0xac) = ctx.f3C;
-        VV(0xb0) = ctx.v40;
-        VV(0xbc) = ctx.v4C;
-        VV(0xc8) = ctx.v58;
-        VF(0xd4) = ctx.f64;
-        VL(0xd8) = ctx.w68;
-        VL(0xdc) = ctx.w6C;
-        VL(0xe0) = ctx.result;
+        S_DamageContext* d = (S_DamageContext*)((char*)m_vars + 0x70);
+        d->o0 = ctx.o0;
+        d->w04 = ctx.w04;
+        d->w08 = ctx.w08;
+        d->w0C = ctx.w0C;
+        d->w10 = ctx.w10;
+        d->w14 = ctx.w14;
+        d->w18 = ctx.w18;
+        d->w1C = ctx.w1C;
+        d->w20 = ctx.w20;
+        d->w24 = ctx.w24;
+        d->w28 = ctx.w28;
+        d->w2C = ctx.w2C;
+        d->f30 = ctx.f30;
+        d->f34 = ctx.f34;
+        d->f38 = ctx.f38;
+        d->f3C = ctx.f3C;
+        d->v40 = ctx.v40;
+        d->v4C = ctx.v4C;
+        d->v58 = ctx.v58;
+        d->f64 = ctx.f64;
+        d->w68 = ctx.w68;
+        d->w6C = ctx.w6C;
+        d->result = ctx.result;
         VL(0xe8) = 0;
         Woodman_Sfx_Hit();
         Woodman_Shake();
@@ -968,7 +855,6 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// NONMATCHING: 97.4% redundant compare folded by the compiler
 void RS2_Woodman_libs::Woodman_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     if (VL(0x40) == 0) {
@@ -979,12 +865,10 @@ void RS2_Woodman_libs::Woodman_UpdateTargetting() {
         return;
     } else {
         float d = OBJ_Dist_C(m_obj, (OBJ*)lbl_1_bss_102C);
-        if (VL(0x3c) == 0) {
-            if (d < VF(0x44)) {
-                ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(ObjMe(), VL(0x40));
-                VL(0x3c) = 1;
-            }
-        } else if (*(volatile long*)&VL(0x3c) != 0 && d > VF(0x44)) {
+        if (VL(0x3c) == 0 && d < VF(0x44)) {
+            ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(ObjMe(), VL(0x40));
+            VL(0x3c) = 1;
+        } else if (VL(0x3c) != 0 && d > VF(0x44)) {
             ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ObjMe());
             VL(0x3c) = 0;
         }

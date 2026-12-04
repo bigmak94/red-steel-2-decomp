@@ -227,7 +227,6 @@ void RS2_Tutorial_SafeLock_libs::RS2_Tutorial_Functions_Init() {
     RS2_Tutorial_libs::RS2_Tutorial_Functions_Init();
 }
 
-// NONMATCHING: 99.6% register choice of the state-1 text temp and zero constant (r30 vs r29)
 void RS2_Tutorial_SafeLock_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
@@ -247,10 +246,7 @@ S1:
     if (!SAFEL()->SafeLock_NeedToShowToolTipA()) goto L_8680;
     if (FLD(long, m_initVars, 0x354) != 0) goto L_86E8;
     if (FLD(long, m_initVars, 0x348) != 0) goto L_85D0;
-    {
-        unsigned short* t = RS2_Tutorial_GetText(0x7e305f71, 3);
-        HUD2()->Hud_TutorialTooltips_AddToStack(0, 2, t, -1.0f);
-    }
+    HUD2()->Hud_TutorialTooltips_AddToStack(0, 2, RS2_Tutorial_GetText(0x7e305f71, 3), -1.0f);
     FLD(long, m_initVars, 0x354) = 1;
     goto L_86E8;
 L_85D0:
@@ -299,10 +295,7 @@ L_87A4:
     HUD2()->Hud_TutorialTooltips_AddToStack(0, 0x3ac, (unsigned short*)lbl_1_rodata_D238, -1.0f);
     goto L_882C;
 L_87EC:
-    {
-        unsigned short* t = RS2_Tutorial_GetText(0x7e305f71, 2);
-        HUD2()->Hud_TutorialTooltips_AddToStack(0, 0x3ac, t, -1.0f);
-    }
+    HUD2()->Hud_TutorialTooltips_AddToStack(0, 0x3ac, RS2_Tutorial_GetText(0x7e305f71, 2), -1.0f);
 L_882C:
     FLD(long, m_initVars, 0x358) = 1;
     goto L_886C;
@@ -322,13 +315,7 @@ L_889C:
     if (FLD(long, m_initVars, 0x348) != 0) goto L_89A0;
     if (!(FLD(float, m_initVars, 0x370) >= 0.5f)) goto L_8980;
     HUD2()->Hud_TutorialTooltips_Disable();
-    {
-        unsigned short* t0;
-        unsigned short* t1;
-        t1 = RS2_Tutorial_GetText(0x95302416, 6);
-        t0 = RS2_Tutorial_GetText(0x7e305f71, 4);
-        HUD2()->Hud_TutorialText_SplashScreen_Open(4, t0, t1);
-    }
+    HUD2()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x7e305f71, 4), RS2_Tutorial_GetText(0x95302416, 6));
     RS2_Tutorial_CompleteTutorial();
     goto L_89A0;
 L_8980:
