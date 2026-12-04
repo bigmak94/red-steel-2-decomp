@@ -240,7 +240,6 @@ void RS2_Tutorial_Switch_libs::RS2_Tutorial_Start() {
 }
 
 // RS2_Tutorial_Play__24RS2_Tutorial_Switch_libsFv
-// NONMATCHING: 99.8% saved-register choice for the tooltip text pointer (r30 instead of r29)
 void RS2_Tutorial_Switch_libs::RS2_Tutorial_Play() {
     unsigned short* t;
     SCR2CPP_Context ctx(m_scr);
@@ -302,10 +301,8 @@ void RS2_Tutorial_Switch_libs::RS2_Tutorial_Play() {
         if (SW_SWMP(SW_IVL(0x350))->SwitchWMP_IsDone()) {
             SW_HUD()->Hud_TutorialTooltips_Disable();
             if (SW_IVL(0x348) == 0) {
-                unsigned short* t30;
-                unsigned short* t29 = (unsigned short*)RS2_Tutorial_libs::RS2_Tutorial_GetText(0x95302416, 6);
-                t30 = (unsigned short*)RS2_Tutorial_libs::RS2_Tutorial_GetText(0x7e305f7b, 4);
-                SW_HUD()->Hud_TutorialText_SplashScreen_Open(7, t30, t29);
+                t = (unsigned short*)RS2_Tutorial_libs::RS2_Tutorial_GetText(0x95302416, 6);
+                SW_HUD()->Hud_TutorialText_SplashScreen_Open(7, (unsigned short*)RS2_Tutorial_libs::RS2_Tutorial_GetText(0x7e305f7b, 4), t);
                 SW_IVL(0x348) = 1;
             }
             RS2_Tutorial_libs::RS2_Tutorial_CompleteTutorial();

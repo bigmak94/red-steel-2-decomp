@@ -723,13 +723,15 @@ long RS2_PlayerController_libs::PC_AddIn2(long v) {
     return r;
 }
 
-// NONMATCHING: 99.8% local register allocation in the shift loop
 long RS2_PlayerController_libs::PC_RemoveFrom0(long v) {
     SCR2CPP_Context ctx(m_scr);
-    long count = 0;
-    long r = 0;
-    long found = -1;
+    long count;
+    long r;
+    long found;
     long i;
+    found = -1;
+    r = 0;
+    count = 0;
     for (i = 0; i < 3; i++) {
         long cur = (*(long*)((char*)m_initVars + i * 4 + 0xc0c));
         if (v == cur) {
@@ -749,13 +751,15 @@ long RS2_PlayerController_libs::PC_RemoveFrom0(long v) {
     return r;
 }
 
-// NONMATCHING: 99.8% local register allocation in the shift loop
 long RS2_PlayerController_libs::PC_RemoveFrom1(long v) {
     SCR2CPP_Context ctx(m_scr);
-    long count = 0;
-    long r = 0;
-    long found = -1;
+    long count;
+    long r;
+    long found;
     long i;
+    found = -1;
+    r = 0;
+    count = 0;
     for (i = 0; i < 3; i++) {
         long cur = (*(long*)((char*)m_initVars + i * 4 + 0xc18));
         if (v == cur) {
@@ -775,13 +779,15 @@ long RS2_PlayerController_libs::PC_RemoveFrom1(long v) {
     return r;
 }
 
-// NONMATCHING: 99.8% local register allocation in the shift loop
 long RS2_PlayerController_libs::PC_RemoveFrom2(long v) {
     SCR2CPP_Context ctx(m_scr);
-    long count = 0;
-    long r = 0;
-    long found = -1;
+    long count;
+    long r;
+    long found;
     long i;
+    found = -1;
+    r = 0;
+    count = 0;
     for (i = 0; i < 3; i++) {
         long cur = (*(long*)((char*)m_initVars + i * 4 + 0xc24));
         if (v == cur) {
@@ -837,9 +843,8 @@ END:
     return r;
 }
 
-#define TRANS(row, col) (*(long*)((char*)m_initVars + (col) * 4 + (row) * 0xb4 + 0x704))
+#define TRANS(row, col) (*(long*)((char*)m_initVars + 0x704 + (row) * 0xb4 + (col) * 4))
 
-// NONMATCHING: 99.6% temp register choice for the 2D table index
 long RS2_PlayerController_libs::PC_Context_GetTransition(long v) {
     SCR2CPP_Context ctx(m_scr);
     long i;

@@ -90,16 +90,14 @@ public:
     long _Mover_Light_Loop();
 };
 
-// NONMATCHING: 99.7% early-out branch on the first time test is emitted with the opposite sense (beq vs bne)
 long RS2_Mover_Light::_Mover_Light_Loop() {
     char* iv = (char*)FLD(void*, this, 0x34);
     if (FLD(long, iv, 0x3d0) == 0) {
         float dt = TIME_GetDT_C();
         FLD(float, FLD(void*, this, 0x34), 0x3dc) = FLD(float, FLD(void*, this, 0x34), 0x3dc) - dt;
         if (FLD(float, FLD(void*, this, 0x34), 0x3dc) <= 0.0f) {
-            goto END;
+            MoverLight_LeaveCurrentKey();
         }
-        MoverLight_LeaveCurrentKey();
         goto END;
     }
     {

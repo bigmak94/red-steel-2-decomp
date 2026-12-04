@@ -196,11 +196,13 @@ void RS2_Action_Door_Device_libs::Action_OnEnter() {
     VARP(0xf0) = OBJ_MDFGet_C((OBJ*)PCC()->PC_GetNearDoorDevice().m_handle, 0, 0);
     if (DOOR()->DoorDevice_GetType() == 0) {
         if (!DOOR()->DoorDevice_IsAnimInterrupted() && DOOR()->DoorDevice_DoesStartLoadingBeforeHacking()) {
-            ((RS2_CrossDoor_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)DOOR()->DoorDevice_GetIngredientToUnlock().m_handle, 0, 0)))->CrossDoor_StartLoading(0);
+            object ing = DOOR()->DoorDevice_GetIngredientToUnlock();
+            ((RS2_CrossDoor_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ing.m_handle, 0, 0)))->CrossDoor_StartLoading(0);
         }
     }
     if (DOOR()->DoorDevice_GetType() == 1) {
-        ((RS2_Actionnable_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)DOOR()->DoorDevice_GetIngredientToUnlock().m_handle, 0, 0)))->Actionnable_DoCheckpoint();
+        object ing2 = DOOR()->DoorDevice_GetIngredientToUnlock();
+        ((RS2_Actionnable_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)ing2.m_handle, 0, 0)))->Actionnable_DoCheckpoint();
     }
     PLR()->PawnPlr_WMPMixOFF();
     float f31;

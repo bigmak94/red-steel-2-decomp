@@ -941,10 +941,10 @@ inline vector SL_L2G(OBJ* o, vector& a) { vector r; MTH_VecLocalToGlobal_C(o, &a
 inline vector SL_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 inline vector SL_Scale(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 inline vector SL_Mk(float x, float y, float z) { return vector(x, y, z); }
+inline const vector& SL_Ref(const vector& v) { return v; }
 #define SL_SFX() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
 
 // GEEA_Mover_ShootLoop__15GEEA_Mover_libsFv
-// NONMATCHING: 99.6% dirN = vector(toMe/dist) is built via an inlined helper in the target (ct into a temp, then addi r4 + __as__; ours gives mr r4,r3); r2 float reg f1 vs f2
 void GEEA_Mover_libs::GEEA_Mover_ShootLoop() {
     SCR2CPP_Context ctx(m_scr);
     switch (GEEA_IV_L(0xa08)) {
@@ -1050,7 +1050,7 @@ void GEEA_Mover_libs::GEEA_Mover_ShootLoop() {
             float dist = MTH_VecNorm_C(&toMe);
             vector dirN;
             if (!MTH_VecNullEpsilon_C(&toMe)) {
-                dirN = vector(toMe.x / dist, toMe.y / dist, toMe.z / dist);
+                dirN = SL_Ref(vector(toMe.x / dist, toMe.y / dist, toMe.z / dist));
             } else {
                 dirN = vector(0.0f, 0.0f, 0.0f);
             }
@@ -1151,7 +1151,8 @@ void GEEA_Mover_libs::GEEA_Mover_ShootLoop() {
                     if (dsq > r2) {
                         GEEA_IV_F(0x994) = 0.0f;
                     } else {
-                        float f = (r2 - dsq) / (r2 - GEEA_IV_F(0x910));
+                        float n = r2 - dsq;
+                        float f = n / (r2 - GEEA_IV_F(0x910));
                         if (GEEA_IV_L(0x98c)) f *= f;
                         GEEA_IV_F(0x994) += GEEA_IV_F(0x990) * (f * TIME_GetDT_C());
                     }

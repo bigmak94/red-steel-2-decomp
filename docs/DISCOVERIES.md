@@ -797,3 +797,10 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Block-scoped locals stuck on the same registers in every order: the script used one function-scope variable per
   role; try splitting (`vars`/`vb`) or sharing one loop counter.
 - Init-order swap of two float constants (`lis r4` first): swap the two initial assignments.
+
+## Round 5 batch 17 (+15 OK; P0372, P0376, P0388, P0390, P0393 fully matched)
+- An object returned by a call that never needs its own slot is written inline (`if (Mgr()->GetX().m_handle == 0)`,
+  `f(Mgr()->GetX())`): the original names only script-level variables, and named ones get slots first.
+- Naming one intermediate of a float temp chain (`float n = r2 - dsq; f = n / (r2 - k);`) fixed f1/f2.
+- Shared early-return block reached from two tests: `if (!A || !B) return;`, not a flag chain.
+- Table index macro term order: `(col)*4 + (row)*0xb4 + 0x704`.

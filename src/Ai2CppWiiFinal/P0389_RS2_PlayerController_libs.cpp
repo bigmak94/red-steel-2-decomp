@@ -997,8 +997,8 @@ long RS2_PlayerController_libs::TTest_IsLocked(ViD_tt_Stock_& stk) {
     return r;
 }
 
+inline const vector& DL_Ref2(const vector& v, const vector*) { return v; }
 // ---- Debug_DrawLine
-// NONMATCHING: 99.3% local vector stack slots (target has d lowest, p highest)
 void RS2_PlayerController_libs::Debug_DrawLine(vector a, vector b, unsigned long col, long n) {
     SCR2CPP_Context ctx(m_scr);
     unsigned short* lbl = (unsigned short*)L"/jxcyc//F0//AFF//C00FF00//s0.5/x";
@@ -1008,9 +1008,8 @@ void RS2_PlayerController_libs::Debug_DrawLine(vector a, vector b, unsigned long
     if (0 < n) {
         for (; i < n; i++) {
             float t = (float)(i + 1) / (float)(n + 1);
-            vector d = b - a;
-            vector t2(d.x * t, d.y * t, d.z * t);
-            vector p = a + t2;
+            vector* d;
+            vector p = a + DL_Ref2(vector(d->x * t, d->y * t, d->z * t), d = &(b - a));
             STR_Display_W_C(lbl, (MTH_tt_Vector3*)&p, 0.0f);
         }
     }
@@ -1050,17 +1049,20 @@ void RS2_PlayerController_libs::PC_DisplayShootAssistDebug() {
 }
 
 // ---- PC_DisplayGunDebug
-// NONMATCHING: 98% register and stack slot assignment
+// NONMATCHING: 99.5% owner/col callee-saved registers swapped (r26/r27)
 void RS2_PlayerController_libs::PC_DisplayGunDebug() {
     SCR2CPP_Context ctx(m_scr);
+    OBJ* owner;
+    long col;
+    long g;
     if (*(long*)((char*)m_initVars + 0x2c8) != 0) {
-        long g = (long)((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_GetGun();
+        g = (long)((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_GetGun();
         if (g == 0) return;
         vector v1 = *(vector*)((char*)m_initVars + 0x64);
         v1.z = 1.0f;
         vector o1;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v1, (MTH_tt_Vector3*)&o1);
-        OBJ* owner = MDF_OwnerGet_C((MDF*)PC_GetCamera());
+        owner = MDF_OwnerGet_C((MDF*)PC_GetCamera());
         float rad = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)g))->Weapon_GetAccuracyCircleRadius();
         vector v2;
         v2.x = rad * ((float)K3D_HeightGet_C() / (float)K3D_WidthGet_C());
@@ -1070,7 +1072,7 @@ void RS2_PlayerController_libs::PC_DisplayGunDebug() {
         vector s1 = v1 + v2;
         CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&s1, (MTH_tt_Vector3*)&o2);
         float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&o2);
-        long col = COLOR_SetRGBA_C(0, 0xff, 0, 0xff);
+        col = COLOR_SetRGBA_C(0, 0xff, 0, 0xff);
         vector sight;
         OBJ_SightGet_C(owner, (MTH_tt_Vector3*)&sight);
         DBG_RenderCircle_C(m_scr, (MTH_tt_Vector3*)&o1, (MTH_tt_Vector3*)&sight, dist, col);

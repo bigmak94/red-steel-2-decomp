@@ -150,3 +150,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 5 batch 14, review): P0352 DeliveryEPMSlotToOneEnemy third
   EPM_GetNearSlot(.., 3, 0, ..) fallback runs whenever slot < 0 (was only inside dot >= 0); P0349
   SetLastEnemyImpacted rush-to-help loop stops after the first candidate that is not the impacted enemy.
+- Logic changes following the binary (round 5 batch 17, review): P0376 _Mover_Light_Loop timer test inverted
+  (LeaveCurrentKey when t <= 0); P0393 PC_TriggerLock_Forced one shared early return for both failure tests,
+  manual-lock check `ManualLock() || GetModifier(..o..)`.

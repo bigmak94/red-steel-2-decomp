@@ -530,20 +530,15 @@ long RS2_PlayerController_libs::PC_IsActionnableTargetValid() {
     }
     return r;
 }
-// NONMATCHING: 99.7% stack slots of pawn/d swapped (d must be declared before tgt/pawn, but that forces __as__)
+inline vector IIT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector IIT_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 long RS2_PlayerController_libs::PC_IsIngredientTargetValid() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
     if (*(void**)((char*)m_initVars + 0x458) != 0) {
         vector aim = PC_GetAimedDirection();
-        vector pawn;
-        OBJ_PosGet_C((OBJ*)lbl_1_bss_E70, (MTH_tt_Vector3*)&pawn);
-        vector tgt;
-        OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + 0x458), (MTH_tt_Vector3*)&tgt);
-        vector d = tgt - pawn;
-        vector n;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&n);
-        d = n;
+        vector d = IIT_PosOf((OBJ*)*(void**)((char*)m_initVars + 0x458)) - IIT_PosOf((OBJ*)lbl_1_bss_E70);
+        d = IIT_Normed(d);
         if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&aim, (MTH_tt_Vector3*)&d) > 0.5f) {
             r = 4;
         }

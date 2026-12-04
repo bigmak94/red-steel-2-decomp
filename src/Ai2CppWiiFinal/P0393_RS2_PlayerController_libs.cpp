@@ -569,16 +569,18 @@ void RS2_PlayerController_libs::PC_InTutorialFnFSet(long a) {
 
 #pragma push
 #pragma opt_propagation off
-// NONMATCHING: 98.6% static block base register / constant pooling differs (stmw/lmw register set)
 void RS2_PlayerController_libs::PlayerController_ActionsFunctions_StaticInit() {
-    unsigned long* p = lbl_1_bss_E88;
+    unsigned long mid;
+    unsigned long hi;
+    unsigned long* p;
+    p = lbl_1_bss_E88;
     p[8] = 0x7e305fea;
     p[7] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
     p[6] = LOA_pt_KeySearchRealAddress(0x1d301b47, 0);
-    unsigned long hi = 0x10000000;
+    hi = 0x10000000;
     p[5] = LOA_pt_KeySearchRealAddress(hi + 0x356, 0);
     p[4] = 0x1a3039f8;
-    unsigned long mid = 0x08300000;
+    mid = 0x08300000;
     p[3] = LOA_pt_KeySearchRealAddress(mid + 0x30c, 0);
     p[2] = hi + 0x4cd;
     p[1] = LOA_pt_KeySearchRealAddress(0xe304120, 0);
@@ -592,28 +594,16 @@ long RS2_PlayerController_libs::PlayerController_ActionsFunctions_Init(SCR*) {
 }
 #pragma dont_inline off
 
-// NONMATCHING: 99.9% early-return block placed after the OBJ_GetModifier test differs
 void RS2_PlayerController_libs::PC_TriggerLock_Forced(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_initVars + 0x40) != 0 && o.m_handle != 0) {
-        object t20 = o;
-        long ok = OBJ_GetModifier(m_scr, *(object*)&m_obj, t20, lbl_1_bss_EB0);
-        if (ok) {
-            object t1c = o;
-            ok = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_IsTargetRegistered(t1c, 2);
-        }
-        if (!ok) return;
+        if (!OBJ_GetModifier(m_scr, *(object*)&m_obj, o, lbl_1_bss_EB0) || !((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_IsTargetRegistered(o, 2)) return;
         if (*(long*)((char*)m_initVars + 0x30) == 1) {
             *(long*)((char*)m_initVars + 0x58) = 0;
             object t18 = o;
             ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_LockTargetForced(t18);
         } else if (*(long*)((char*)m_initVars + 0x30) == 0) {
-            long lk = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x3c)))->InputManager_ManualLockDetected();
-            if (!lk) {
-                object tc = o;
-                lk = OBJ_GetModifier(m_scr, *(object*)&m_obj, tc, lbl_1_bss_EB4);
-            }
-            if (lk) {
+            if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x3c)))->InputManager_ManualLockDetected() || OBJ_GetModifier(m_scr, *(object*)&m_obj, o, lbl_1_bss_EB4)) {
                 object tcL = o;
                 ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_LockTargetForced(tcL);
             }
@@ -633,7 +623,6 @@ void RS2_PlayerController_libs::PC_TriggerLock_Forced(object o) {
 #define PCU_PAWN() ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))
 #define PCU_ENEMY() ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
 
-// NONMATCHING: 99.4% stack slot offsets of object temporaries (0x1c/0x20 vs 0x2c/0x30) differ
 void RS2_PlayerController_libs::PC_UpdateLock() {
     SCR2CPP_Context ctx(m_scr);
     if (PCU_IVP(0x40) != 0) {
@@ -642,8 +631,7 @@ void RS2_PlayerController_libs::PC_UpdateLock() {
         object locked = PC_GetLockedTarget();
         long lk = 0;
         if (locked.m_handle != 0) {
-            object t = locked;
-            if (OBJ_GetModifier(m_scr, *(object*)&m_obj, t, lbl_1_bss_EB4)) {
+            if (OBJ_GetModifier(m_scr, *(object*)&m_obj, locked, lbl_1_bss_EB4)) {
                 lk = 1;
             }
         }
@@ -667,8 +655,7 @@ SWZ1A:
                 }
                 if (lk == 0) {
                     if (prelock.m_handle != 0 && prelock.m_handle != PCU_IVP(0x54)) {
-                        object t28 = prelock;
-                        if (PCU_TM()->TgtMgr_IsTargetAutoLockable(t28) && !PCU_IM()->InputManager_ExitLockDetected() && PCU_CAM()->CamFPS_GetRotationXRatio() < 0.25f) {
+                        if (PCU_TM()->TgtMgr_IsTargetAutoLockable(prelock) && !PCU_IM()->InputManager_ExitLockDetected() && PCU_CAM()->CamFPS_GetRotationXRatio() < 0.25f) {
                             PCU_TM()->TgtMgr_EnterLockMode();
                         }
                     } else {
@@ -691,8 +678,7 @@ AFTER54:
                     PCU_TM()->TgtMgr_EnterLockMode();
                     PCU_PAWN()->PawnPlr_NotifyLiftFinished();
                 }
-                object lt = PCU_TM()->TgtMgr_GetLockTarget();
-                if (lt.m_handle == 0) {
+                if (PCU_TM()->TgtMgr_GetLockTarget().m_handle == 0) {
                     PCU_TM()->TgtMgr_ExitLockMode();
                 }
                 if (PCU_IM()->InputManager_ExitLockDetected() && sw != 0 && PCU_IVL(0x58) == 0) {
@@ -760,26 +746,21 @@ SWZ2A:
             void* r28 = 0;
             if (gm.m_handle != 0) {
                 void* mdf = OBJ_MDFGet_C((OBJ*)gm.m_handle, 0, 0);
-                object tg = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->GeeaManager_GetTargetToParry();
-                r28 = tg.m_handle;
+                r28 = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->GeeaManager_GetTargetToParry().m_handle;
             }
             long e0 = PCU_IVL(0xe0);
             if (e0 == 0x1c || e0 == 0x1e || e0 == 0x12 || e0 == 0x14) {
                 PCU_IVF(0x5c) = 1.0f;
             }
-            object p1c = PCU_ENEMY()->EnemyManager_GetTargetToParry();
-            if (p1c.m_handle != 0) {
+            if (PCU_ENEMY()->EnemyManager_GetTargetToParry().m_handle != 0) {
                 if (PCU_IM()->InputManager_EnterLockDetected()) {
-                    object p18 = PCU_ENEMY()->EnemyManager_GetTargetToParry();
-                    PC_TriggerLock_Forced(p18);
+                    PC_TriggerLock_Forced(PCU_ENEMY()->EnemyManager_GetTargetToParry());
                     PCU_IVF(0x5c) = 1.0f;
                     goto E44C;
                 }
             }
             if (r28 != 0 && PCU_IM()->InputManager_EnterLockDetected()) {
-                object t14;
-                t14.m_handle = r28;
-                PC_TriggerLock_Forced(t14);
+                PC_TriggerLock_Forced(ObjFromHandle((long)r28));
                 PCU_IVF(0x5c) = 1.0f;
             }
 E44C:
@@ -844,11 +825,8 @@ E694:
 E6D4:
             PCU_IVF(0x5c) = MTH_FloatMax_C(1.0f, PCU_IVF(0x5c));
 E6F0:
-            {
-                object lt = PCU_TM()->TgtMgr_GetLockTarget();
-                if (lt.m_handle == 0) {
-                    PCU_TM()->TgtMgr_ExitLockMode();
-                }
+            if (PCU_TM()->TgtMgr_GetLockTarget().m_handle == 0) {
+                PCU_TM()->TgtMgr_ExitLockMode();
             }
             if (!MTH_FloatNullEpsilon_C(PCU_IVF(0x5c)) && PCU_IVF(0x5c) > 0.0f) {
                 float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
@@ -881,20 +859,13 @@ E78C:
     }
 }
 
-// NONMATCHING: 86.4% vector argument copy (temp layout) differs from the original word-wise copy
 void RS2_PlayerController_libs::PC_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x40) == 0) {
         *(long*)((char*)m_initVars + 0x40) = *(long*)((char*)SCR_go_GetUniverseInit() + 0x13ea4);
     }
     if (*(void**)((char*)m_initVars + 0x40) != 0) {
-        vector v;
-        unsigned long a = *(unsigned long*)((char*)m_initVars + 0x64);
-        unsigned long b = *(unsigned long*)((char*)m_initVars + 0x68);
-        ((unsigned long*)&v)[1] = b;
-        ((unsigned long*)&v)[0] = a;
-        ((unsigned long*)&v)[2] = *(unsigned long*)((char*)m_initVars + 0x6c);
-        ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_Update(v);
+        ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x40)))->TgtMgr_Update(*(vector*)((char*)m_initVars + 0x64));
     }
 }
 
