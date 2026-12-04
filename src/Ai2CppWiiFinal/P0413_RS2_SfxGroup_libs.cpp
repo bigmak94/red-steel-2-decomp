@@ -1,7 +1,7 @@
 #include "ai2cpp/interfaces.h"
 
 // ---- local declarations (verified signatures from asm mangled names) ----
-struct ViD_tt_Stock_ { long w[0x25]; };
+struct ViD_tt_Stock_ { long w[0x23]; };
 struct MDF;
 struct SKL;
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
@@ -150,7 +150,13 @@ long RS2_SfxGroup_libs::SfxGroup_OnDestroy(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 99.5% stack slots of the per-case vector temporaries (0x6c/0x15c) differ
+inline vector SG_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SG_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SG_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SG_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SG_L2G(OBJ* o, vector* a) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)a, (MTH_tt_Vector3*)&r); return r; }
+inline const vector& SG_Ref(const vector& v) { return v; }
+inline const vector& SG_Ref2(const vector& v, const vector*) { return v; }
 long RS2_SfxGroup_libs::SfxTrigger_Play_AutoStopLoop(ViD_tt_Stock_& stk) {
     char* sb = (char*)sfxBlob;
     SCR2CPP_Context ctx(m_scr);
@@ -196,33 +202,30 @@ long RS2_SfxGroup_libs::SfxTrigger_Play_AutoStopLoop(ViD_tt_Stock_& stk) {
         }
         if (MTH_VecNullEpsilon_C(&vC)) {
             switch (r21) {
-            case 1: { vector t; OBJ_BankingGet_C((OBJ*)grp, &t); vC = t; } break;
-            case 2: { vector t; OBJ_SightGet_C((OBJ*)grp, &t); vC = t; } break;
-            case 3: { vector t; OBJ_HorizonGet_C((OBJ*)grp, &t); vC = t; } break;
-            case 4: { vector t; OBJ_BankingGet_C((OBJ*)grp, &t); vector n = -t; vC = n; } break;
-            case 5: { vector t; OBJ_SightGet_C((OBJ*)grp, &t); vector n = -t; vC = n; } break;
-            case 6: { vector t; OBJ_HorizonGet_C((OBJ*)grp, &t); vector n = -t; vC = n; } break;
+            case 1: vC = SG_BankOf((OBJ*)grp); break;
+            case 2: vC = SG_SightOf((OBJ*)grp); break;
+            case 3: vC = SG_HorizonOf((OBJ*)grp); break;
+            case 4: vC = -SG_BankOf((OBJ*)grp); break;
+            case 5: vC = -SG_SightOf((OBJ*)grp); break;
+            case 6: vC = -SG_HorizonOf((OBJ*)grp); break;
             }
         }
         if (MTH_VecNullEpsilon_C(&vD) && r20 != r21) {
             switch (r20) {
-            case 1: { vector t; OBJ_BankingGet_C((OBJ*)grp, &t); vD = t; } break;
-            case 2: { vector t; OBJ_SightGet_C((OBJ*)grp, &t); vD = t; } break;
-            case 3: { vector t; OBJ_HorizonGet_C((OBJ*)grp, &t); vD = t; } break;
-            case 4: { vector t; OBJ_BankingGet_C((OBJ*)grp, &t); vector n = -t; vD = n; } break;
-            case 5: { vector t; OBJ_SightGet_C((OBJ*)grp, &t); vector n = -t; vD = n; } break;
-            case 6: { vector t; OBJ_HorizonGet_C((OBJ*)grp, &t); vector n = -t; vD = n; } break;
+            case 1: vD = SG_BankOf((OBJ*)grp); break;
+            case 2: vD = SG_SightOf((OBJ*)grp); break;
+            case 3: vD = SG_HorizonOf((OBJ*)grp); break;
+            case 4: vD = -SG_BankOf((OBJ*)grp); break;
+            case 5: vD = -SG_SightOf((OBJ*)grp); break;
+            case 6: vD = -SG_HorizonOf((OBJ*)grp); break;
             }
         }
         if (r25 != 0) {
             if (!MTH_VecNullEpsilon_C(&vA) && r27 == 1) {
-                vector t78;
-                MTH_VecLocalToGlobal_C((OBJ*)grp, &vA, &t78);
-                vA = t78;
+                vA = SG_L2G((OBJ*)grp, &vA);
             }
-            vector t60;
-            OBJ_PosGet_C((OBJ*)grp, &t60);
-            vB = vector(t60.x + vA.x, t60.y + vA.y, t60.z + vA.z);
+            const vector* p;
+            vB = SG_Ref2(vector(p->x + vA.x, p->y + vA.y, p->z + vA.z), p = &SG_PosOf((OBJ*)grp));
             vA = vector(0.0f, 0.0f, 0.0f);
             grp = 0;
         }
@@ -404,7 +407,6 @@ void RS2_SfxGroup_libs::SfxGroup_MessageImplementation_StaticInit() {}
 long RS2_SfxGroup_libs::SfxGroup_MessageImplementation_Init(SCR* scr) { return 0; }
 #pragma dont_inline off
 
-// NONMATCHING: 99.9% frame size 0xc0 vs 0xb0 (stock local placed one slot later)
 void RS2_SfxGroup_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode != 0) {

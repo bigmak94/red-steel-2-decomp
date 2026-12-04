@@ -950,7 +950,6 @@ void RS2_InputManager_libs::InputManager_AttractPointer(const vector v) {
 
 // ---- StabDetection ----
 static unsigned short lbl_1_rodata_D638[] = { 'L', 'o', 'w', 0 };
-// NONMATCHING: NONMATCHING: 99.3% stack slot order of the unused temp vector and string literal register
 void RS2_InputManager_libs::InputManager_StabDetection() {
     SCR2CPP_Context ctx(m_scr);
     float f31 = -1.6f;
@@ -1017,7 +1016,8 @@ L474:
         IVL(0x53c) = 0;
         if (IVL(0x538) == 2) {
             vector v(0.3f, 0.65f, 1.0f);
-            STR_Display_W_C(lbl_1_rodata_D638, (MTH_tt_Vector3*)&v, 0.5f);
+            float k = 0.5f;
+            STR_Display_W_C(lbl_1_rodata_D638, (MTH_tt_Vector3*)&v, k);
         }
         WM_AT(0x250)->Wiimote_RequestPointerInvalidity(0.1f);
     }
@@ -1027,7 +1027,6 @@ L474:
 #define IVV(o) (*(vector*)((char*)m_initVars + (o)))
 #define IWM() ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x250)))
 #define IPC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVL(0x24c)))
-// NONMATCHING: 99.5% vector temp stack slot order and constant register allocation
 void RS2_InputManager_libs::InputManager_UpdateSlashValues(float f) {
     SCR2CPP_Context ctx(m_scr);
     float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
@@ -1061,17 +1060,15 @@ void RS2_InputManager_libs::InputManager_UpdateSlashValues(float f) {
     if (IB_OK_AT(0x258)) {
         if (IVL(0x294) != 0 || IVL(0x2b8) != 0) {
             vector v90 = IB_AT(0x258)->InputBase_GetPadPosition(1);
-            v90.y = v90.y * -1.0f;
+            v90.y *= -1.0f;
             if (InputManager_IsWiimoteBouncing() || MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&v90)) return;
             IVV(0x4c0) = vector(0.5f, 0.5f, 0.0f) - v90;
             IVV(0x4cc) = vector(0.5f, 0.5f, 0.0f) + v90;
-            vector d = IVV(0x4c0) - IVV(0x4cc);
-            if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&d) == 0) {
+            if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&(IVV(0x4c0) - IVV(0x4cc))) == 0) {
                 IVL(0x3a4) = InputManager_GetSlashDir();
                 IVL(0x264) = 1;
                 BounceWiimote();
-                vector n = IB_AT(0x258)->InputBase_GetPadNormAndAngle(1);
-                if (n.x < 0.5f) {
+                if (IB_AT(0x258)->InputBase_GetPadNormAndAngle(1).x < 0.5f) {
                     IVL(0x4d8) = 0;
                     IVF(0x4dc) = 0.33f;
                 } else {
@@ -1115,11 +1112,11 @@ L918:
         InputManager_StabDetection();
     }
     {
-        vector d2 = IVV(0x3ac) - IVV(0x3b8);
-        float n2 = MTH_VecNorm_C((MTH_tt_Vector3*)&d2);
+        float n2 = MTH_VecNorm_C((MTH_tt_Vector3*)&(IVV(0x3ac) - IVV(0x3b8)));
         IVV(0x3b8) = IVV(0x3ac);
         if (n2 > 1.7f) IVL(0x268) = 1;
-        if (MTH_VecSqrNorm_C((MTH_tt_Vector3*)&IVV(0x410)) > IVF(0x540) * IVF(0x540)) {
+        float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&IVV(0x410));
+        if (sq > IVF(0x540) * IVF(0x540)) {
             if (IPC()->PC_GetAction() == 0x1e || IPC()->PC_GetAction() == 0x22) {
                 if (IVL(0x268) != 0) IVL(0x26c) = 1;
             }
@@ -1171,7 +1168,8 @@ END:
 }
 
 // ---- SpecialPowerDetection ----
-// NONMATCHING: 94.5% float register order and stack frame size (0x210 vs 0x200)
+inline const vector& IM_SDRef(const vector& v) { return v; }
+inline const vector& IM_SPRef2(const vector& v, const vector*) { return v; }
 void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     SCR2CPP_Context ctx(m_scr);
     MTH_tt_Matrix44 m1 = InputManager_GetWiiMotionPlusOrientation(0);
@@ -1183,6 +1181,8 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     OBJ_RotationSetM44_C(m_obj, &m1);
     vector bf8;
     OBJ_BankingGet_C(m_obj, &bf8);
+    vector slashPos;
+    vector powerPos;
     float f30 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&bf8, (MTH_tt_Vector3*)&b104);
     float f31 = IWM()->Wiimote_GetSlashMaxAccel();
     if (!(f31 > 1.5f)) goto L680;
@@ -1192,18 +1192,13 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     if (IVL(0x214) == 0) {
         IWM()->Wiimote_ComputeSlashSegment();
         vector d4 = IWM()->Wiimote_ComputeSlashMedian();
-        vector ref(0.0f, 1.0f, 0.0f);
-        float f27 = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&ref));
+        float f27 = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&IM_SDRef(vector(0.0f, 1.0f, 0.0f))));
         float f26 = 0.5f;
         long r28 = 0;
-        float f29 = 0.0f;
-        float f28 = 0.85f;
-        while (f27 > f28 && f26 > f29) {
+        while (f27 > 0.85f && f26 > 0.0f) {
             IWM()->Wiimote_ComputeExtrapolatedOrientation(r28);
-            vector m74 = IWM()->Wiimote_ComputeSlashMedian();
-            d4 = m74;
-            vector ref2(0.0f, 1.0f, 0.0f);
-            f27 = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&ref2));
+            d4 = IWM()->Wiimote_ComputeSlashMedian();
+            f27 = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&IM_SDRef(vector(0.0f, 1.0f, 0.0f))));
             r28 = 1;
             f26 = f26 - TIME_GetDT_C();
         }
@@ -1211,10 +1206,10 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
         vector startP = IWM()->Wiimote_GetSlashStartPos();
         vector endP = IWM()->Wiimote_GetSlashEndPos();
         long r30 = InputManager_GetEarlySlashDir(startP, endP);
-        vector slashPos = IWM()->Wiimote_GetSlashPos(6);
-        vector powerPos = IWM()->Wiimote_GetPowerPos(6);
-        vector sum = slashPos + powerPos;
-        slashPos = vector(sum.x * 0.5f, sum.y * 0.5f, sum.z * 0.5f);
+        slashPos = IWM()->Wiimote_GetSlashPos(6);
+        powerPos = IWM()->Wiimote_GetPowerPos(6);
+        const vector* s;
+        slashPos = IM_SPRef2(vector(s->x / 2.0f, s->y / 2.0f, s->z / 2.0f), s = &(slashPos + powerPos));
         switch (r30) {
         case -1:
             return;
@@ -1222,10 +1217,10 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
             if (slashPos.x > IVF(0x248)) return;
             break;
         case -2:
-            if (slashPos.x < IVF(0x23c) || f30 > 0.8f) return;
+            if (slashPos.y < IVF(0x23c) || f30 > 0.8f) return;
             break;
         case 2:
-            if (slashPos.x > IVF(0x240) || f30 > 0.8f) return;
+            if (slashPos.y > IVF(0x240) || f30 > 0.8f) return;
             break;
         default:
             break;
@@ -1235,8 +1230,8 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     }
     IVL(0x3a4) = InputManager_GetSlashDir();
     IVL(0x214) = 1;
-    IWM()->Wiimote_GetWiimoteAcceleration();
     {
+    vector acc = IWM()->Wiimote_GetWiimoteAcceleration();
     vector a4;
     a4 = IWM()->Wiimote_GetWiiMotionPlusSpeeds();
     vector v98;
@@ -1251,8 +1246,7 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     }
     IVF(0x210) = 1.0f;
     IVL(0x214) = 0;
-    vector v8c;
-    v8c = ((VD_WM*)SCR_go_GetNativeObject((SCR*)IVL(0x250)))->f7(0);
+    vector v8c = ((VD_WM*)SCR_go_GetNativeObject((SCR*)IVL(0x250)))->f7(0);
     IVL(0x264) = 1;
     IVF(0x3a8) = v8c.y;
     IVF(0x498) = 0.2f;
@@ -1260,17 +1254,15 @@ void RS2_InputManager_libs::InputManager_SpecialPowerDetection() {
     if (f31 > 4.8f && amp > 1.6f) IVL(0x4d8) = 2;
     else IVL(0x4d8) = 0;
     }
-    return;
+    goto END;
 L680:
     IVL(0x214) = 0;
-    return;
+END: ;
 }
 
 // ---- SlashDetection ----
-// NONMATCHING: 96.1% this-register choice (r28 vs r29) and slot layout; reads an uninitialised stack float
 void RS2_InputManager_libs::InputManager_SlashDetection() {
     SCR2CPP_Context ctx(m_scr);
-    float uninit98;
     MTH_tt_Matrix44 m1 = InputManager_GetWiiMotionPlusOrientation(0);
     OBJ_RotationSetM44_C(m_obj, &m1);
     vector b9c;
@@ -1324,33 +1316,28 @@ L980:
     IVL(0x214) = 0;
     {
         long nb = IWM()->Wiimote_GetNbSlashWithoutPointing();
-        float t = MTH_FloatMin_C(0.2f, 0.01f * (float)nb);
-        if (uninit98 < -t) return;
+        float k = 0.01f * (float)nb;
+        float t = MTH_FloatMin_C(0.2f, k);
+        t = -t;
+        if (b90.z < t) return;
     }
     IWM()->Wiimote_GetWMPMaxSpeed();
     float fAvg = IWM()->Wiimote_GetWMPAverageSpeed();
     float fAmp = IWM()->Wiimote_GetWMPMaxAmplitude();
     vector med60 = IWM()->Wiimote_ComputeSlashMedian();
-    vector ref3c(0.0f, 1.0f, 0.0f);
-    float fSim = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&med60, (MTH_tt_Vector3*)&ref3c));
+    float fSim = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&med60, (MTH_tt_Vector3*)&IM_SDRef(vector(0.0f, 1.0f, 0.0f))));
     float fT = 0.5f;
     long r28 = 0;
-    float fZero = 0.0f;
-    float fK = 0.85f;
-    while (fSim > fK && fT > fZero) {
+    while (fSim > 0.85f && fT > 0.0f) {
         IWM()->Wiimote_ComputeExtrapolatedOrientation(r28);
-        vector t30 = IWM()->Wiimote_ComputeSlashMedian();
-        med60 = t30;
-        vector ref24(0.0f, 1.0f, 0.0f);
-        fSim = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&med60, (MTH_tt_Vector3*)&ref24));
+        med60 = IWM()->Wiimote_ComputeSlashMedian();
+        fSim = MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&med60, (MTH_tt_Vector3*)&IM_SDRef(vector(0.0f, 1.0f, 0.0f))));
         r28 = 1;
         fT = fT - TIME_GetDT_C();
     }
     if (!IWM()->Wiimote_NotifySlash()) return;
-    vector st18 = IWM()->Wiimote_GetSlashStartPos();
-    IVV(0x4c0) = st18;
-    vector en0c = IWM()->Wiimote_GetSlashEndPos();
-    IVV(0x4cc) = en0c;
+    IVV(0x4c0) = IWM()->Wiimote_GetSlashStartPos();
+    IVV(0x4cc) = IWM()->Wiimote_GetSlashEndPos();
     long dir = InputManager_GetSlashDir();
     object bd = IPC()->PC_GetBashDoor();
     if (bd.m_handle != 0) {
@@ -1386,10 +1373,14 @@ L980:
     float fA = MTH_FloatMin_C(1.0f, fAmp / 1.3f);
     float fB = MTH_FloatMin_C(1.0f, fMax / 3.0f);
     float fSum = fB + fA;
-    float f27v = 0.0f;
-    float f26v = f27v;
-    float f28v = fSum * 0.5f;
-    if (dir == -1) {
+    float f28v;
+    float f27v;
+    float f26v;
+    f28v = fSum / 2.0f;
+    f27v = 0.0f;
+    f26v = f27v;
+    switch (dir) {
+    case -1:
         if (fMax > IVF(0x238) && (fAmp > IVF(0x220) || IVL(0x4e4) != 0 || (fAmp > IVF(0x220) - IVF(0x230) && fAvg > IVF(0x234)))) {
             IVL(0x4d8) = 2;
             IVL(0x4e4) = 1;
@@ -1397,7 +1388,8 @@ L980:
             f27v = MTH_FloatRatioGet_C(IVF(0x238), 5.5f, fMax);
             f26v = MTH_FloatRatioGet_C(IVF(0x220), 3.0f, fAmp);
         }
-    } else if (dir == 1) {
+        break;
+    case 1:
         if (fMax > IVF(0x238) && (fAmp > IVF(0x224) || IVL(0x4e4) != 0 || (fAmp > IVF(0x224) - IVF(0x230) && fAvg > IVF(0x234)))) {
             IVL(0x4d8) = 2;
             IVL(0x4e4) = 1;
@@ -1405,26 +1397,29 @@ L980:
             f27v = MTH_FloatRatioGet_C(IVF(0x238), 5.5f, fMax);
             f26v = MTH_FloatRatioGet_C(IVF(0x224), 3.0f, fAmp);
         }
-    } else if (dir == -2) {
+        break;
+    case -2:
         if (fMax > IVF(0x238) && (fAmp > IVF(0x22c) || (fAmp > IVF(0x22c) - IVF(0x230) && fAvg > IVF(0x234)))) {
             IVL(0x4d8) = 2;
             IVL(0x4e4) = 0;
             f27v = MTH_FloatRatioGet_C(IVF(0x238), 5.5f, fMax);
             f26v = MTH_FloatRatioGet_C(IVF(0x22c), 2.3f, fAmp);
         }
-    } else if (dir == 2) {
+        break;
+    case 2:
         if (fMax > IVF(0x238) && (fAmp > IVF(0x228) || (fAmp > IVF(0x228) - IVF(0x230) && fAvg > IVF(0x234)))) {
             IVL(0x4d8) = 2;
             IVL(0x4e4) = 0;
             f27v = MTH_FloatRatioGet_C(IVF(0x238), 5.5f, fMax);
             f26v = MTH_FloatRatioGet_C(IVF(0x228), 3.0f, fAmp);
         }
+        break;
     }
     if (InputManager_GetWiimoteCrosskeyStrongSlash()) {
         IVL(0x4d8) = 2;
         IVF(0x4dc) = 1.0f;
     } else if (IVL(0x4d8) == 2) {
-        IVF(0x4dc) = (f26v + f27v) * 0.5f;
+        IVF(0x4dc) = (f26v + f27v) / 2.0f;
         IVL(0x4e0) = IVL(0x4e0) + 2;
     } else {
         IVF(0x4dc) = f28v;

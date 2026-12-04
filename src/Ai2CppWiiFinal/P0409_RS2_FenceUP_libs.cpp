@@ -91,7 +91,12 @@ void OBJ_RotateLocalY_C(OBJ*, float);
 void OBJ_RotateLocalX_C(OBJ*, float);
 void OBJ_HorizonGet_C(OBJ*, MTH_tt_Vector3*);
 
-// NONMATCHING: 98.5% register allocation of this/loop variables (original keeps this in r26, j in r25)
+struct FU_V3 { float x, y, z; FU_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline vector FU_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FU_MulK(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline vector FU_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FU_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector FU_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 void RS2_FenceUP_libs::FenceUP_Init(const object a, const object b, const object c) {
     SCR2CPP_Context ctx(m_scr);
     if ((OBJ*)a.m_handle != 0) {
@@ -102,25 +107,25 @@ void RS2_FenceUP_libs::FenceUP_Init(const object a, const object b, const object
         OBJ_SightGet_C((OBJ*)a.m_handle, &sight);
         OBJ_SightSet_C(m_obj, &sight, &bank);
     }
-    long i = 0;
-    long flag = 1;
-    long j = 0;
+    long i;
+    long flag;
+    flag = 1;
+    i = 0;
     while (flag) {
         void* p = OBJ_MDFGet_C(m_obj, 3, i);
         if (p != 0) {
             VIS_DrawMaskSet_C((VIS*)p, 0, 1);
             long cnt = MAT_SubCountGet_C(VIS_MaterialGet_C((VIS*)p));
-            *(long*)((char*)m_initVars + j + 0x4c) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
+            *(long*)((char*)m_initVars + i * 4 + 0x4c) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
             if (cnt > 1) {
-                *(long*)((char*)m_initVars + j + 0x60) = MATANIM_CreateInstanceAnim_C((VIS*)p, 1);
+                *(long*)((char*)m_initVars + i * 4 + 0x60) = MATANIM_CreateInstanceAnim_C((VIS*)p, 1);
             } else {
-                *(long*)((char*)m_initVars + j + 0x60) = -1;
+                *(long*)((char*)m_initVars + i * 4 + 0x60) = -1;
             }
             if (i == 0) {
                 *(long*)((char*)m_initVars + 0x74) = MATANIM_GetInt_C(*(long*)((char*)m_initVars + 0x4c), 0, 1);
             }
             i++;
-            j += 4;
         } else {
             flag = 0;
         }
@@ -213,19 +218,17 @@ void RS2_FenceUP_libs::FenceUP_Hide() {
     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, FU_INIT(long, 0x48)), 0, 1);
 }
 
-// NONMATCHING: 98.9% stack slot order of the local vectors
 long RS2_FenceUP_libs::FenceUP_ComputeFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
     if (FU_INIT(long, 0x44) == 1) {
         float dt = TIME_GetDT_C();
         FU_INIT(float, 0x24) = FU_INIT(float, 0x24) + dt;
-        vector pos, sg1, bk1, p0;
-        OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), &bk1);
-        OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), &sg1);
-        OBJ_SightSet_C(m_obj, &sg1, &bk1);
-        OBJ_PosGet_C(FU_INIT(OBJ*, 0x0), &p0);
-        pos = p0;
+        vector pos, sg2, sg1, bk1;
+        OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&bk1);
+        OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&sg1);
+        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sg1, (MTH_tt_Vector3*)&bk1);
+        pos = FU_PosOf(FU_INIT(OBJ*, 0x0));
         if (FU_INIT(float, 0x24) >= FU_INIT(float, 0x20)) {
             float f2 = (FU_INIT(float, 0x24) - FU_INIT(float, 0x20)) / 0.4f;
             if (f2 > 1.0f) {
@@ -235,42 +238,19 @@ long RS2_FenceUP_libs::FenceUP_ComputeFall() {
             }
             float f31 = 2.0f * f2 - f2 * f2;
             OBJ_RotateLocalY_C(m_obj, FU_INIT(float, 0x30) * f31);
-            vector bk2;
-            OBJ_BankingGet_C(m_obj, &bk2);
-            float f1 = 0.8f * f31 + 0.2f;
-            vector t1 = bk2 * f1;
-            vector t2 = pos + t1;
-            pos = t2;
+            pos = pos + FU_BankOf(m_obj) * (0.8f * f31 + 0.2f);
         } else {
             float f31 = FU_INIT(float, 0x24) / FU_INIT(float, 0x20);
-            vector sg2;
-            OBJ_SightGet_C(m_obj, &sg2);
+            OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sg2);
             if (f31 > 0.7f) {
-                vector bk3;
-                OBJ_BankingGet_C(m_obj, &bk3);
-                vector t3 = bk3 * (0.6666666f * (f31 - 0.7f));
-                vector t4 = pos + t3;
-                pos = t4;
+                pos = pos + FU_BankOf(m_obj) * (0.6666666f * (f31 - 0.7f));
             }
         }
-        vector bk4;
-        OBJ_BankingGet_C(m_obj, &bk4);
-        vector v5(0.03f * bk4.x, 0.03f * bk4.y, 0.03f * bk4.z);
-        float fi = (float)FU_INIT(long, 0x40);
-        vector t6 = v5 * fi;
-        pos += t6;
+        pos += FU_MulK(FU_BankOf(m_obj), 0.03f) * (float)FU_INIT(long, 0x40);
         if (FU_INIT(long, 0x3c) != 0) {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, &hz);
-            vector t7(0.08f * hz.x, 0.08f * hz.y, 0.08f * hz.z);
-            vector t8 = pos + t7;
-            OBJ_PosSet_C(m_obj, &t8);
+            OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&(pos + FU_MulK(FU_HorizonOf(m_obj), 0.08f)));
         } else {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, &hz);
-            vector t9(0.08f * hz.x, 0.08f * hz.y, 0.08f * hz.z);
-            vector t10 = pos - t9;
-            OBJ_PosSet_C(m_obj, &t10);
+            OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&(pos - FU_MulK(FU_HorizonOf(m_obj), 0.08f)));
         }
     } else {
         ret = 1;
@@ -278,22 +258,17 @@ long RS2_FenceUP_libs::FenceUP_ComputeFall() {
     return ret;
 }
 
-// NONMATCHING: 91.4% stack slot order of the local vectors and a hoisted 0.0f constant
+// NONMATCHING: 91.8% target keeps the 0.0f address (lis) in r29 from entry for the else branch (+savegpr_29); m_initVars register r4/r5
 long RS2_FenceUP_libs::FenceUP_ComputeVFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
     float dt = TIME_GetDT_C();
     FU_INIT(float, 0x24) = FU_INIT(float, 0x24) + dt;
-    vector pos, sg1, bk1, p0;
-    OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), &bk1);
-    OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), &sg1);
-    OBJ_SightSet_C(m_obj, &sg1, &bk1);
-    vector hz;
-    OBJ_HorizonGet_C(m_obj, &hz);
-    vector t1(hz.x * 0.04f, hz.y * 0.04f, hz.z * 0.04f);
-    OBJ_PosGet_C(FU_INIT(OBJ*, 0x0), &p0);
-    vector t2 = p0 + t1;
-    pos = t2;
+    vector pos, sg1, bk1;
+    OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&bk1);
+    OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&sg1);
+    OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sg1, (MTH_tt_Vector3*)&bk1);
+    pos = FU_PosOf(FU_INIT(OBJ*, 0x0)) + FU_MulK(FU_HorizonOf(m_obj), 0.04f);
     if (FU_INIT(float, 0x24) >= FU_INIT(float, 0x20)) {
         float f2 = (FU_INIT(float, 0x24) - FU_INIT(float, 0x20)) / 0.4f;
         if (f2 > 1.0f) {
@@ -302,61 +277,33 @@ long RS2_FenceUP_libs::FenceUP_ComputeVFall() {
         }
         float f31 = 2.0f * f2 - f2 * f2;
         OBJ_RotateLocalX_C(m_obj, FU_INIT(float, 0x18));
-        vector hz2;
-        OBJ_HorizonGet_C(m_obj, &hz2);
-        vector bk2;
-        OBJ_BankingGet_C(m_obj, &bk2);
-        vector v0(0.0f, 0.0f, FU_INIT(float, 0x28) / 3.0f);
-        vector t4 = hz2 * (FU_INIT(float, 0x38) * f31);
-        vector t5 = bk2 * (FU_INIT(float, 0x34) * f31);
-        vector t6 = pos + v0;
-        vector t7 = t6 + t5;
-        vector t8 = t7 + t4;
-        pos = t8;
+        pos = pos + *(const vector*)&FU_V3(0.0f, 0.0f, FU_INIT(float, 0x28) / 3.0f) + FU_BankOf(m_obj) * (FU_INIT(float, 0x34) * f31) + FU_HorizonOf(m_obj) * (FU_INIT(float, 0x38) * f31);
     } else {
         float ratio = FU_INIT(float, 0x24) / FU_INIT(float, 0x20);
-        vector v1(0.0f, 0.0f, FU_INIT(float, 0x28) / 3.0f);
         float f31 = ratio * (ratio * ratio);
-        vector t = v1 * f31;
-        vector t2b = pos + t;
-        pos = t2b;
+        pos = pos + *(const vector*)&FU_V3(0.0f, 0.0f, FU_INIT(float, 0x28) / 3.0f) * f31;
         OBJ_RotateLocalX_C(m_obj, FU_INIT(float, 0x18) * f31);
     }
-    OBJ_PosSet_C(m_obj, &pos);
+    OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&pos);
     return ret;
 }
 
-// NONMATCHING: 98.4% stack slot order of the vector temporaries and fmuls operand order (0.6666666f and 0.08f constants fixed)
 long RS2_FenceUP_libs::FenceUP_ComputeWFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
     if (FU_INIT(long, 0x44) == 1) {
         float dt = TIME_GetDT_C();
         FU_INIT(float, 0x24) = FU_INIT(float, 0x24) + dt;
-        vector bk1;
-        OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), &bk1);
-        vector sg1;
-        OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), &sg1);
-        OBJ_SightSet_C(m_obj, &sg1, &bk1);
-        vector p0;
-        OBJ_PosGet_C(FU_INIT(OBJ*, 0x0), &p0);
-        vector pos;
-        pos = p0;
-        vector bk2;
-        OBJ_BankingGet_C(m_obj, &bk2);
-        vector t1(bk2.x * 0.08f, bk2.y * 0.08f, bk2.z * 0.08f);
-        vector t2 = t1 * (float)FU_INIT(long, 0x40);
-        pos += t2;
+        vector pos, sg1, bk1;
+        OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&bk1);
+        OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&sg1);
+        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sg1, (MTH_tt_Vector3*)&bk1);
+        pos = FU_PosOf(FU_INIT(OBJ*, 0x0));
+        pos += FU_MulK(FU_BankOf(m_obj), 0.08f) * (float)FU_INIT(long, 0x40);
         if (FU_INIT(long, 0x3c) != 0) {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, &hz);
-            vector t3(hz.x * 0.08f, hz.y * 0.08f, hz.z * 0.08f);
-            pos += t3;
+            pos += FU_MulK(FU_HorizonOf(m_obj), 0.08f);
         } else {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, &hz);
-            vector t4(hz.x * 0.08f, hz.y * 0.08f, hz.z * 0.08f);
-            pos -= t4;
+            pos -= FU_MulK(FU_HorizonOf(m_obj), 0.08f);
         }
         if (FU_INIT(float, 0x24) >= FU_INIT(float, 0x20)) {
             float f2 = (FU_INIT(float, 0x24) - FU_INIT(float, 0x20)) / 0.4f;
@@ -367,39 +314,18 @@ long RS2_FenceUP_libs::FenceUP_ComputeWFall() {
             }
             float f31 = 2.0f * f2 - f2 * f2;
             OBJ_RotateLocalY_C(m_obj, FU_INIT(float, 0x30) * f31);
-            vector bk3;
-            OBJ_BankingGet_C(m_obj, &bk3);
-            vector t5 = bk3 * (0.8f * f31);
-            vector t6 = pos + t5;
-            pos = t6;
+            pos = pos + FU_BankOf(m_obj) * (0.8f * f31);
         } else {
             float f31 = FU_INIT(float, 0x24) / FU_INIT(float, 0x20);
             if (f31 > 0.7f) {
-                vector bk4;
-                OBJ_BankingGet_C(m_obj, &bk4);
-                vector t7 = bk4 * (0.6666666f * (f31 - 0.7f));
-                vector t8 = pos + t7;
-                pos = t8;
+                pos = pos + FU_BankOf(m_obj) * (0.6666666f * (f31 - 0.7f));
             }
         }
-        vector bk5;
-        OBJ_BankingGet_C(m_obj, &bk5);
-        vector v5(bk5.x * 0.08f, bk5.y * 0.08f, bk5.z * 0.08f);
-        float fi = (float)FU_INIT(long, 0x40);
-        vector t9 = v5 * fi;
-        pos += t9;
+        pos += FU_MulK(FU_BankOf(m_obj), 0.08f) * (float)FU_INIT(long, 0x40);
         if (FU_INIT(long, 0x3c) != 0) {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, &hz);
-            vector t10(hz.x * 0.08f, hz.y * 0.08f, hz.z * 0.08f);
-            vector t11 = pos + t10;
-            OBJ_PosSet_C(m_obj, &t11);
+            OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&(pos + FU_MulK(FU_HorizonOf(m_obj), 0.08f)));
         } else {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, &hz);
-            vector t12(hz.x * 0.08f, hz.y * 0.08f, hz.z * 0.08f);
-            vector t13 = pos - t12;
-            OBJ_PosSet_C(m_obj, &t13);
+            OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&(pos - FU_MulK(FU_HorizonOf(m_obj), 0.08f)));
         }
     } else {
         ret = 1;
@@ -407,24 +333,20 @@ long RS2_FenceUP_libs::FenceUP_ComputeWFall() {
     return ret;
 }
 
-// NONMATCHING: 99.1% float register assignment of the angle/progress locals (f30/f31 swapped)
 long RS2_FenceUP_libs::FenceUP_ComputeFFall() {
     SCR2CPP_Context ctx(m_scr);
     float f31;
+    float sq;
     float f29 = 1.5f;
     long ret = 0;
     if (FU_INIT(long, 0x44) == 1) {
         float dt = TIME_GetDT_C();
         FU_INIT(float, 0x24) = FU_INIT(float, 0x24) + dt;
-        vector bk1;
-        OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), &bk1);
-        vector sg1;
-        OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), &sg1);
-        OBJ_SightSet_C(m_obj, &sg1, &bk1);
-        vector p0;
-        OBJ_PosGet_C(FU_INIT(OBJ*, 0x0), &p0);
-        vector pos;
-        pos = p0;
+        vector pos, sg1, bk1;
+        OBJ_BankingGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&bk1);
+        OBJ_SightGet_C(FU_INIT(OBJ*, 0x0), (MTH_tt_Vector3*)&sg1);
+        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sg1, (MTH_tt_Vector3*)&bk1);
+        pos = FU_PosOf(FU_INIT(OBJ*, 0x0));
         float f30 = FU_INIT(float, 0x24) / FU_INIT(float, 0x20);
         if (f30 > 1.0f) {
             f30 = 1.0f;
@@ -432,17 +354,11 @@ long RS2_FenceUP_libs::FenceUP_ComputeFFall() {
             ret = 1;
         }
         if (FU_INIT(float, 0x18) > 0.0f) {
-            vector sg2;
-            OBJ_SightGet_C(m_obj, &sg2);
-            vector t1 = sg2 * f30;
-            pos -= t1;
+            pos -= FU_SightOf(m_obj) * f30;
         } else {
-            vector sg3;
-            OBJ_SightGet_C(m_obj, &sg3);
-            vector t2 = sg3 * f30;
-            pos += t2;
+            pos += FU_SightOf(m_obj) * f30;
         }
-        f30 = f30 * f30;
+        sq = f30 * f30;
         if (FU_INIT(long, 0x3c) != 0) {
             if (FU_INIT(long, 0x40) != 1) {
                 f29 = -f29;
@@ -458,13 +374,10 @@ long RS2_FenceUP_libs::FenceUP_ComputeFFall() {
                 f31 = 0.5235988f;
             }
         }
-        pos.z = pos.z - 5.0f * f30;
-        vector hz;
-        OBJ_HorizonGet_C(m_obj, &hz);
-        vector t3 = hz * (f29 * f30);
-        pos += t3;
-        OBJ_RotateLocalY_C(m_obj, f31 * f30);
-        OBJ_PosSet_C(m_obj, &pos);
+        pos.z = pos.z - 5.0f * sq;
+        pos += FU_HorizonOf(m_obj) * (f29 * sq);
+        OBJ_RotateLocalY_C(m_obj, f31 * sq);
+        OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&pos);
     } else {
         ret = 1;
     }

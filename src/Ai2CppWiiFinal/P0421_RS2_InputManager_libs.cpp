@@ -301,7 +301,6 @@ void RS2_InputManager_libs::InputManager_SetContext(long c) {
 }
 
 // InputManager_AddActionInCurrentContext__21RS2_InputManager_libsFll
-// NONMATCHING: 98.4% stack/register order of the context load differs (target keeps it in r0)
 void RS2_InputManager_libs::InputManager_AddActionInCurrentContext(long a, long v) {
     SCR2CPP_Context ctx(m_scr);
     long cur = *(long*)((char*)m_initVars + 0x54c);
@@ -313,7 +312,7 @@ void RS2_InputManager_libs::InputManager_AddActionInCurrentContext(long a, long 
         DBG_TraceString_C(m_scr, 0, "INPUT ERROR : Too many actions added");
         return;
     }
-    *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x550) * 0x300 + cur * 0x40 + a * 4 + 0x554) = v;
+    *(long*)((char*)m_initVars + 0x554 + *(long*)((char*)m_initVars + 0x550) * 0x300 + cur * 0x40 + a * 4) = v;
 }
 
 // InputManager_SetPad__21RS2_InputManager_libsFl
@@ -323,24 +322,22 @@ void RS2_InputManager_libs::InputManager_SetPad(long p) {
 }
 
 // InputManager_bActionPressed__21RS2_InputManager_libsFl
-// NONMATCHING: 98.8% register choice in the action-slot address computation
 long RS2_InputManager_libs::InputManager_bActionPressed(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_initVars + 0x250) != 0) {
         long r = ((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x250)))->InputBase_ButtonPressed(
-            *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x550) * 0x300 + *(long*)((char*)m_initVars + 0x54c) * 0x40 + a * 4 + 0x554));
+            *(long*)((char*)m_initVars + 0x554 + *(long*)((char*)m_initVars + 0x550) * 0x300 + *(long*)((char*)m_initVars + 0x54c) * 0x40 + a * 4));
         return r;
     }
     return 0;
 }
 
 // InputManager_bActionJustPressed__21RS2_InputManager_libsFl
-// NONMATCHING: 98.8% register choice in the action-slot address computation
 long RS2_InputManager_libs::InputManager_bActionJustPressed(long a) {
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_initVars + 0x250) != 0) {
         long r = ((RS2_Input_Base_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x250)))->InputBase_ButtonTrigger(
-            *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x550) * 0x300 + *(long*)((char*)m_initVars + 0x54c) * 0x40 + a * 4 + 0x554));
+            *(long*)((char*)m_initVars + 0x554 + *(long*)((char*)m_initVars + 0x550) * 0x300 + *(long*)((char*)m_initVars + 0x54c) * 0x40 + a * 4));
         return r;
     }
     return 0;
@@ -394,18 +391,12 @@ long RS2_InputManager_libs::InputManager_GetStabDir() {
 }
 
 // InputManager_GetSlashDir__21RS2_InputManager_libsFv
-// NONMATCHING: 99.7% stack slots of the two local vector pairs swapped
 long RS2_InputManager_libs::InputManager_GetSlashDir() {
     SCR2CPP_Context ctx(m_scr);
     vector n;
-    vector a = InputManager_GetWMPSlashStartPos();
-    vector b = InputManager_GetWMPSlashEndPos();
-    vector d = b - a;
+    vector d = InputManager_GetWMPSlashEndPos() - InputManager_GetWMPSlashStartPos();
     if (MTH_FloatNullEpsilon_C(MTH_VecNorm_C(&d))) return 1;
-    vector a2 = InputManager_GetWMPSlashStartPos();
-    vector b2 = InputManager_GetWMPSlashEndPos();
-    vector d2 = b2 - a2;
-    MTH_VecNormalize_C(&d2, &n);
+    MTH_VecNormalize_C(&(InputManager_GetWMPSlashEndPos() - InputManager_GetWMPSlashStartPos()), &n);
     float ay = MTH_FloatAbs_C(n.y);
     float ax = MTH_FloatAbs_C(n.x);
     if (ax > ay) {

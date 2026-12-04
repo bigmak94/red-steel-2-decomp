@@ -217,31 +217,33 @@ inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 #define W_L(off) (*(long*)((char*)m_vars + (off)))
 #define W_O(off) (*(OBJ**)((char*)m_vars + (off)))
 
-// NONMATCHING: 99.5% stack slot of the ObjMe temporary (frame 0x20 larger than original)
+// NONMATCHING: 99.9% one FP temp register (f2/f3) in the bounding-box size; sz/sz2 volatile reproduce the target slots and store order (original form unknown)
 long RS2_Woodman::_Woodman_Init() {
     SCR_tt_Signal_ sig;
-    MTH_tt_Vector3 sz2;
+    volatile MTH_tt_Vector3 sz2;
     MTH_tt_Vector3 aPos, aSight, aBank;
     MTH_tt_Vector3 bPos, bSight, bBank;
     MTH_tt_Vector3 cPos, cSight, cBank;
     MTH_tt_Vector3 dPos, dSight, dBank;
     MTH_tt_Vector3 ePos, eSight, eBank;
-    MTH_tt_Vector3 sz, mx, mn;
-    long off = 0;
-    long flag = 1;
-    long i = 0;
+    volatile MTH_tt_Vector3 sz;
+    MTH_tt_Vector3 mx, mn;
+    long i;
+    long flag;
+    void* p;
+    flag = 1;
+    i = 0;
     while (flag) {
-        void* p = OBJ_MDFGet_C(m_obj, 3, i);
+        p = OBJ_MDFGet_C(m_obj, 3, i);
         if (p != 0) {
             if (i > 0) {
                 VIS_DrawMaskSet_C((VIS*)p, 0, 1);
-                *(long*)((char*)m_vars + off + 0x108) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
+                *(long*)((char*)m_vars + i * 4 + 0x108) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
             } else {
                 VIS_DrawMaskSet_C((VIS*)p, 1, 0);
-                *(long*)((char*)m_vars + off + 0x108) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
+                *(long*)((char*)m_vars + i * 4 + 0x108) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
             }
             i++;
-            off += 4;
         } else {
             flag = 0;
         }
@@ -249,7 +251,7 @@ long RS2_Woodman::_Woodman_Init() {
     flag = 1;
     i = 0;
     while (flag) {
-        void* p = OBJ_MDFGet_C(W_O(0x8), 3, i);
+        p = OBJ_MDFGet_C(W_O(0x8), 3, i);
         if (p != 0) {
             VIS_DrawMaskSet_C((VIS*)p, 0, 1);
             i++;
@@ -260,7 +262,7 @@ long RS2_Woodman::_Woodman_Init() {
     flag = 1;
     i = 0;
     while (flag) {
-        void* p = OBJ_MDFGet_C(W_O(0x4), 3, i);
+        p = OBJ_MDFGet_C(W_O(0x4), 3, i);
         if (p != 0) {
             VIS_DrawMaskSet_C((VIS*)p, 0, 1);
             i++;
@@ -270,14 +272,12 @@ long RS2_Woodman::_Woodman_Init() {
     }
     flag = 1;
     i = 0;
-    off = 0;
     while (flag) {
-        void* p = OBJ_MDFGet_C(W_O(0xc), 3, i);
+        p = OBJ_MDFGet_C(W_O(0xc), 3, i);
         if (p != 0) {
             VIS_DrawMaskSet_C((VIS*)p, 0, 1);
-            *(long*)((char*)m_vars + off + 0x14c) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
+            *(long*)((char*)m_vars + i * 4 + 0x14c) = MATANIM_CreateInstanceAnim_C((VIS*)p, 0);
             i++;
-            off += 4;
         } else {
             flag = 0;
         }
@@ -285,16 +285,16 @@ long RS2_Woodman::_Woodman_Init() {
     ((void (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(
         &sig, m_scr, (char*)"Woodman_DestroyUnregister", &RS2_Woodman_libs::TRIGGER_Woodman_DestroyUnregister);
     SCR_CBAdd_C(m_scr, 0xdffff, &sig);
-    void* mdf = OBJ_MDFGet_C(m_obj, 0x14, 0);
-    if (mdf != 0) {
-        MDF_ControlApplySet_C((MDF*)mdf, 1);
-        MDF_IDSet_C((MDF*)mdf, 0);
+    p = OBJ_MDFGet_C(m_obj, 0x14, 0);
+    if (p != 0) {
+        MDF_ControlApplySet_C((MDF*)p, 1);
+        MDF_IDSet_C((MDF*)p, 0);
     }
-    mdf = OBJ_MDFGet_C(m_obj, 0x14, 1);
-    if (mdf != 0) {
-        COB_SetRaycastSensitive_C((MDF*)mdf, 1, 1);
-        MDF_IDSet_C((MDF*)mdf, 0x17);
-        MDF_ControlApplySet_C((MDF*)mdf, 0);
+    p = OBJ_MDFGet_C(m_obj, 0x14, 1);
+    if (p != 0) {
+        COB_SetRaycastSensitive_C((MDF*)p, 1, 1);
+        MDF_IDSet_C((MDF*)p, 0x17);
+        MDF_ControlApplySet_C((MDF*)p, 0);
     }
     if (W_O(0x1c) != 0) {
         OBJ_PosGet_C(W_O(0x1c), &aPos);
@@ -331,27 +331,29 @@ long RS2_Woodman::_Woodman_Init() {
         OBJ_SightGet_C(W_O(0x1c), &eSight);
         OBJ_SightSet_C(W_O(0xc), &eSight, &eBank);
     }
-    mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
-    if (mdf != 0) {
-        ZDE_GetMin_C((ZDE*)mdf, &mn);
-        ZDE_GetMax_C((ZDE*)mdf, &mx);
-        sz.y = mx.y - mn.y;
-        sz.x = mx.x - mn.x;
-        sz.z = mx.z - mn.z;
-        sz2.x = sz.x;
-        sz2.y = sz.y;
-        sz2.z = sz.z;
-        W_F(0xec) = sz.y * 0.5f;
+    p = OBJ_MDFGet_C(m_obj, 0x13, 0);
+    if (p != 0) {
+        ZDE_GetMin_C((ZDE*)p, &mn);
+        ZDE_GetMax_C((ZDE*)p, &mx);
+        float y = mx.y - mn.y;
+        float z = mx.z - mn.z;
+        float x = mx.x - mn.x;
+        sz.y = y;
+        sz.x = x;
+        sz.z = z;
+        sz2.x = x;
+        sz2.y = y;
+        sz2.z = z;
+        W_F(0xec) = y / 2.0f;
     }
-    mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_103C, 0, 0);
-    if (mdf != 0) {
-        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_Register(ObjMe(), W_L(0xe4));
+    p = OBJ_MDFGet_C((OBJ*)lbl_1_bss_103C, 0, 0);
+    if (p != 0) {
+        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)p))->SliceVolumeManager_Register(ObjMe(), W_L(0xe4));
     }
     SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_1040);
     return 2;
 }
 
-// NONMATCHING: 97.8% compiler hoists the m_vars load to the top of the if block
 long RS2_Woodman::_Woodman_Loop() {
     if (W_L(0x164) != 0) {
         float dt = TIME_GetDT_C();
@@ -371,7 +373,7 @@ long RS2_Woodman::_Woodman_Loop() {
                 f31 = 0.0610865f;
                 f30 = 1.8f;
             }
-            char* V = (char*)m_vars;
+            char* V = *(char* volatile*)&m_vars;
             float x = MTH_FloatRand_C(-0.03f, 0.03f);
             x = ((1.8f - *(float*)(V + 0x160)) + x) / 0.14f;
             x = 6.2831855f * x;
@@ -382,7 +384,7 @@ long RS2_Woodman::_Woodman_Loop() {
             float k = *(float*)(V + 0x160) / f30;
             f31 = f31 * (k * (k * c));
             MTH_tt_Vector3 sg, bk;
-            OBJ_BankingGet_C(W_O(0x1c), &bk);
+            OBJ_BankingGet_C(*(OBJ**)(V + 0x1c), &bk);
             OBJ_SightGet_C(W_O(0x1c), &sg);
             OBJ_SightSet_C(m_obj, &sg, &bk);
             OBJ_RotateLocalX_C(m_obj, f31);

@@ -1373,7 +1373,8 @@ inline vector JKS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector JKS_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
 inline vector JKS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 
-// NONMATCHING: 99.1% stack slots of the per-case temporaries differ (wrapper temps vs named locals)
+#include "ai2cpp/vector_ops.h"
+// NONMATCHING: 99.7% CanGo argument temps laid out in reverse (target: pos highest, result lowest)
 long RS2_EnemyJackalSupport_2Guns_libs::Enemy_JKS_GetDodgeFromDirPriority(long p1, long p2, long p3, long p4) {
     SCR2CPP_Context ctx(m_scr);
     long dirs[4];
@@ -1384,54 +1385,34 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_JKS_GetDodgeFromDirPriority(long p
     long found;
     for (long i = 0; i < 3; i++) {
         switch (dirs[i]) {
-        case 1: {
+        case 1:
             found = 0;
             if (!Enemy_IsAnEnemyInThatDirection(-JKS_HorizonOf(m_obj), 5.0f, 0.5f)) {
-                vector pos = JKS_PosOf(m_obj);
-                vector nh2 = -JKS_HorizonOf(m_obj);
-                vector s(nh2.x * 5.0f, nh2.y * 5.0f, nh2.z * 5.0f);
-                vector q = s + pos;
-                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+                if (Enemy_CanGoStraigthToLocation(-JKS_HorizonOf(m_obj) * 5.0f + JKS_PosOf(m_obj))) found = 1;
             }
             if (found) return 0x61;
             break;
-        }
-        case 2: {
+        case 2:
             found = 0;
             if (!Enemy_IsAnEnemyInThatDirection(JKS_HorizonOf(m_obj), 5.0f, 0.5f)) {
-                vector pos = JKS_PosOf(m_obj);
-                vector hz = JKS_HorizonOf(m_obj);
-                vector s(hz.x * 5.0f, hz.y * 5.0f, hz.z * 5.0f);
-                vector q = s + pos;
-                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+                if (Enemy_CanGoStraigthToLocation(JKS_HorizonOf(m_obj) * 5.0f + JKS_PosOf(m_obj))) found = 1;
             }
             if (found) return 0x65;
             break;
-        }
-        case 3: {
+        case 3:
             found = 0;
             if (!Enemy_IsAnEnemyInThatDirection(-JKS_SightOf(m_obj), 5.0f, 0.5f)) {
-                vector pos = JKS_PosOf(m_obj);
-                vector nsg2 = -JKS_SightOf(m_obj);
-                vector s(nsg2.x * 5.0f, nsg2.y * 5.0f, nsg2.z * 5.0f);
-                vector q = s + pos;
-                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+                if (Enemy_CanGoStraigthToLocation(-JKS_SightOf(m_obj) * 5.0f + JKS_PosOf(m_obj))) found = 1;
             }
             if (found) return 0x6d;
             break;
-        }
-        case 6: {
+        case 6:
             found = 0;
             if (!Enemy_IsAnEnemyInThatDirection(JKS_SightOf(m_obj), 5.0f, 0.5f)) {
-                vector pos = JKS_PosOf(m_obj);
-                vector sg2 = JKS_SightOf(m_obj);
-                vector s(sg2.x * 5.0f, sg2.y * 5.0f, sg2.z * 5.0f);
-                vector q = s + pos;
-                if (Enemy_CanGoStraigthToLocation(q)) found = 1;
+                if (Enemy_CanGoStraigthToLocation(JKS_SightOf(m_obj) * 5.0f + JKS_PosOf(m_obj))) found = 1;
             }
             if (found) return 0x69;
             break;
-        }
         case -1:
             return -1;
         }

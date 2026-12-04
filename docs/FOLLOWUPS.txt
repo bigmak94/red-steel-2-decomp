@@ -181,3 +181,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   Tutorial_Shoot/Parry/MissionBoard/Dodge/Shop_Dojo). OSFatal takes GXColor by value; InitializeModels calls
   RS2_Action_Template::StaticInit (was inlining the _libs one). Other big sparse switches decoded in the first pass
   may have the same key errors: matched ones are byte-exact, non-matching ones should be checked.
+- Logic changes following the binary (round 5 batch 19, review): P0425 SlashDetection compares b90.z (was an
+  uninitialised float), direction test is a switch; SpecialPowerDetection cases -2/2 compare slashPos.y (was .x),
+  normal path falls into the shared IVL(0x214) = 0 exit, Wiimote acceleration result kept; P0413 ViD_tt_Stock_ is 0x8C
+  bytes (was declared 0x94). Workaround: P0409 _Woodman_Init uses volatile bounding-box vectors (not original form).

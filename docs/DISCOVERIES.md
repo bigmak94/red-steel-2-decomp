@@ -866,3 +866,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Loops sharing a parameter's register: one function-scope `long i;` reused for every loop.
 - Fixed-point decode `(float)(x & 0xff) * (1/128)` with (x, k) operand order: `/ 128.0f`.
 - Two `ble` before a bdnz loop: explicit `if (n > 0)` around the for.
+
+## Round 5 batch 19 (+20 OK; P0415, P0421, P0425 fully matched)
+- Displacement-first address `(char*)m_initVars + 0x554 + a*0x300 + b*0x40 + i*4` fixed three InputManager functions;
+  in loops `m_initVars + 0x14 + i*0xe0` worked where `i*0xe0 + 0x14` did not.
+- `long i; long flag; flag = 1; i = 0;` (flag assigned first) with `i*4 + disp` stores fixed this/loop swaps.
+- An uninitialised local read in a near-miss is often a real vector component the first pass missed: check its
+  stack offset against the named vectors.
+- `*(char* volatile*)&m_vars` to stop reuse of an earlier m_vars load.
+- Float constant through a named local (`float k = 0.5f; f(..., k)`) changes the lis register order; assign the computed
+  value before the constant when two float constant loads are swapped.

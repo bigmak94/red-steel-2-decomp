@@ -158,40 +158,32 @@ void RS2_Trigger_Volume_libs::Trigger_Volume_initTimer() {
     *(float*)((char*)m_initVars + 0x958) = 0.1f;
 }
 
-// NONMATCHING: 98.1%
 void RS2_Trigger_Volume_libs::Trigger_Volume_EnterArea() {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    for (; i < 5; i++, off += 0xe0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x14))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x14));
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x14 + i * 0xe0))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x14 + i * 0xe0));
         }
     }
-    i = 0;
-    off = 0;
-    for (; i < 5; i++, off += 0xc) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0x8d4))) {
-            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + off + 0x8d4));
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x8d4 + i * 0xc))) {
+            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x8d4 + i * 0xc));
         }
     }
 }
 
-// NONMATCHING: 98.1%
 void RS2_Trigger_Volume_libs::Trigger_Volume_LeaveArea() {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    for (; i < 5; i++, off += 0xe0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x474))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x474));
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x474 + i * 0xe0))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x474 + i * 0xe0));
         }
     }
-    i = 0;
-    off = 0;
-    for (; i < 5; i++, off += 0xc) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + off + 0x910))) {
-            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + off + 0x910));
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x910 + i * 0xc))) {
+            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)m_initVars + 0x910 + i * 0xc));
         }
     }
 }
@@ -270,39 +262,38 @@ void RS2_Trigger_Volume_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 98.5%
+struct TVPMsgRec_ { long action; SCR_tt_StringID_ id; };
+#define TVMREC(i) ((TVPMsgRec_*)((char*)m_initVars + (i) * 12 + 0x960))
 void RS2_Trigger_Volume_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    for (long i = 0, off = 0; i < 5; i++, off += 12) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964))) {
+    for (long i = 0; i < 5; i++) {
+        if (SCR_StringIDIsEqual_C(id, TVMREC(i)->id)) {
             if (((*(long*)((char*)m_initVars + 0x99c) >> i) & 1) == 0 || arg != 0) {
                 SCR_tt_StringID_ idA = id;
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, *(long*)((char*)m_initVars + off + 0x960), 1);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, TVMREC(i)->action, 1);
             } else {
                 SCR_tt_StringID_ idB = id;
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, *(long*)((char*)m_initVars + off + 0x960), 0);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, TVMREC(i)->action, 0);
             }
             if (((*(long*)((char*)m_initVars + 0x99c) >> i) & 1) == 0 || arg != 0) {
-                *(long*)((char*)m_initVars + 0x99c) |= (1L << (i + 5));
-                MSGLIB_DoAction(*(long*)((char*)m_initVars + off + 0x960));
+                *(long*)((char*)m_initVars + 0x99c) |= (1 << (i + 5));
+                MSGLIB_DoAction(TVMREC(i)->action);
             }
         }
     }
 }
 
-// NONMATCHING: 99.0%
 void RS2_Trigger_Volume_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[5];
     OBJ* o;
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
+    long i;
     long count = 0;
-    for (; i < 5; i++, off += 12) {
-        SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964);
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0x964);
         if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
-            ids[count].id = *(unsigned long*)((char*)m_initVars + off + 0x964);
-            ids[count].id2 = *(unsigned long*)((char*)m_initVars + off + 0x968);
+            ids[count].id = *(unsigned long*)((char*)m_initVars + i * 12 + 0x964);
+            ids[count].id2 = *(unsigned long*)((char*)m_initVars + i * 12 + 0x968);
             count++;
         }
     }
@@ -315,15 +306,12 @@ void RS2_Trigger_Volume_libs::MSGLIB_RegisterMe() {
     }
 }
 
-// NONMATCHING: 94.9% loop counter/offset register order and nor+and mask form
 void RS2_Trigger_Volume_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long i = 0;
-    for (; i < 5; i++, off += 12) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x964))) {
-            unsigned long m = ~(1UL << (i + 5));
-            *(unsigned long*)((char*)m_initVars + 0x99c) &= m;
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + i * 12 + 0x964))) {
+            *(unsigned long*)((char*)m_initVars + 0x99c) &= ~(1 << (i + 5));
         }
     }
 }
