@@ -377,28 +377,32 @@ void RS2_Cam_FPS_libs::CamFPS_StopProceduralSlash(float f) {
     VL(0x8ac) = VL(0x8c8);
 }
 
-// NONMATCHING: 99% register assignment of this differs
-void RS2_Cam_FPS_libs::CamFPS_UpdateProceduralSlash() {
-    SCR2CPP_Context ctx(m_scr);
+#define SVF(o) (*(float*)((char*)self->m_vars + (o)))
+#define SVP(o) (*(void**)((char*)self->m_vars + (o)))
+inline __attribute__((always_inline)) void SlashUpd(RS2_Cam_FPS_libs* self) {
     OBJ* o = OBJ_MDFGet_C((OBJ*)lbl_1_bss_950, 6, 0);
     SKL* s1 = SKL_ObjGetByChannel_C((SKL*)o, 0x3d);
     SKL_ObjGetByChannel_C((SKL*)o, 1);
-    if (!MTH_FloatNullEpsilon_C(VF(0x8a4))) {
+    if (!MTH_FloatNullEpsilon_C(SVF(0x8a4))) {
         float dt = TIME_GetDT_C();
-        VF(0x8a4) = VF(0x8a4) - dt;
-        if (VF(0x8a4) < 0.0f) {
-            VF(0x8a4) = 0.0f;
+        SVF(0x8a4) = SVF(0x8a4) - dt;
+        if (SVF(0x8a4) < 0.0f) {
+            SVF(0x8a4) = 0.0f;
         }
     }
-    if (!MTH_FloatNullEpsilon_C(VF(0x8a8))) {
-        float f31 = MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x8ac), 1.0f - VF(0x8a4) / VF(0x8a8));
-        VF(0x874) = MTH_FloatBlend_C(VF(0x884), VF(0x894), f31);
-        VF(0x878) = MTH_FloatBlend_C(VF(0x888), VF(0x898), f31);
-        VF(0x87c) = MTH_FloatBlend_C(VF(0x88c), VF(0x89c), f31);
-        VF(0x880) = MTH_FloatBlend_C(VF(0x890), VF(0x8a0), f31);
+    if (!MTH_FloatNullEpsilon_C(SVF(0x8a8))) {
+        float f31 = MTH_FloatCurve_C((MTH_tt_Curve*)SVP(0x8ac), 1.0f - SVF(0x8a4) / SVF(0x8a8));
+        SVF(0x874) = MTH_FloatBlend_C(SVF(0x884), SVF(0x894), f31);
+        SVF(0x878) = MTH_FloatBlend_C(SVF(0x888), SVF(0x898), f31);
+        SVF(0x87c) = MTH_FloatBlend_C(SVF(0x88c), SVF(0x89c), f31);
+        SVF(0x880) = MTH_FloatBlend_C(SVF(0x890), SVF(0x8a0), f31);
     }
-    OBJ_RotateLocalZ_C((OBJ*)s1, -VF(0x878));
-    OBJ_RotateLocalX_C((OBJ*)s1, VF(0x874));
+    OBJ_RotateLocalZ_C((OBJ*)s1, -SVF(0x878));
+    OBJ_RotateLocalX_C((OBJ*)s1, SVF(0x874));
+}
+void RS2_Cam_FPS_libs::CamFPS_UpdateProceduralSlash() {
+    SCR2CPP_Context ctx(m_scr);
+    SlashUpd(this);
 }
 
 float RS2_Cam_FPS_libs::CamFPS_GetLastRotationAngleX() {
@@ -583,12 +587,12 @@ long RS2_Cam_FPS_libs::CamFPS_CustomSensibility_GetDefaultPanSpeedFactor() {
     return 50;
 }
 
-// NONMATCHING: 98% float register allocation (f0/f1/f2) differs
 void RS2_Cam_FPS_libs::CamFPS_CustomSensibility_SetPanSpeedFactor(long v) {
     SCR2CPP_Context ctx(m_scr);
     long c = MTH_IntMax_C(0, MTH_IntMin_C(v, 100));
+    float q = ((float)c) / 50.0f;
     VF(0x564) = 0.0f;
-    VF(0x568) = (((float)c) / 50.0f) * VF(0xafc);
+    VF(0x568) = q * VF(0xafc);
     UNIVL(0x58) = c;
 }
 
@@ -611,16 +615,14 @@ void RS2_Cam_FPS_libs::CamFPS_CustomSensibility_SetMaxSpeedFactor(long v) {
     UNIVL(0x5c) = c;
 }
 
-// NONMATCHING: 98% register allocation of m_vars
 long RS2_Cam_FPS_libs::CamFPS_CustomSensibility_GetPanPowerX() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
-    unsigned long cur = (unsigned long)VL(0x56c);
-    if (cur == (unsigned long)VL(0xb08)) {
+    if ((unsigned long)VL(0x56c) == (unsigned long)VL(0xb08)) {
         r = 0;
-    } else if (cur == (unsigned long)VL(0xb0c)) {
+    } else if ((unsigned long)VL(0x56c) == (unsigned long)VL(0xb0c)) {
         r = 1;
-    } else if (cur == (unsigned long)VL(0xb10)) {
+    } else if ((unsigned long)VL(0x56c) == (unsigned long)VL(0xb10)) {
         r = 2;
     }
     return r;
@@ -653,16 +655,14 @@ void RS2_Cam_FPS_libs::CamFPS_CustomSensibility_SetTiltPowerY(long v) {
     UNIVL(0x60) = c;
 }
 
-// NONMATCHING: 98% register allocation of m_vars
 long RS2_Cam_FPS_libs::CamFPS_CustomSensibility_GetWMPPanPowerX() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
-    unsigned long cur = (unsigned long)VL(0xb04);
-    if (cur == (unsigned long)VL(0xb08)) {
+    if ((unsigned long)VL(0xb04) == (unsigned long)VL(0xb08)) {
         r = 0;
-    } else if (cur == (unsigned long)VL(0xb0c)) {
+    } else if ((unsigned long)VL(0xb04) == (unsigned long)VL(0xb0c)) {
         r = 1;
-    } else if (cur == (unsigned long)VL(0xb10)) {
+    } else if ((unsigned long)VL(0xb04) == (unsigned long)VL(0xb10)) {
         r = 2;
     }
     return r;
@@ -762,7 +762,7 @@ inline long StrDisplayAt(unsigned short* s, const vector& pos, float f) { return
 #define FMAXF(a, b) ((a) < (b) ? (b) : (a))
 #define FMINF(a, b) ((a) > (b) ? (b) : (a))
 
-// NONMATCHING: 98.4% FP register numbering (pan/angle/signal webs) and copies of the 1.0 limit differ; control flow and slots verified against the target
+// NONMATCHING: 99.4% only the 0x3d channel object (s2) gets r27 instead of r31 (mdf's register); FP webs split into per-web locals in target register order
 void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     SCR2CPP_Context ctx(m_scr);
     if (PCN()->PC_GetFixedCamera() != 0) {
@@ -773,8 +773,57 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
         v240 = vector(0.0f, 0.0f, 0.0f);
     }
     vector v234(0.0f, 1.0f, 0.0f);
-    float f29 = 0.0f;
-    float f28 = f29;
+    float f31a;
+    float f31b;
+    float f30b;
+    float f22a;
+    float f30c;
+    float f30d;
+    float f29;
+    float f30a;
+    float f28;
+    float f27;
+    float f26;
+    float f25;
+    float f24b;
+    float f23a;
+    float f23b;
+    float f22z;
+    float f22b;
+    float f22c;
+    float f21a;
+    float f21b;
+    float f21c;
+    float f21d;
+    float f21e;
+    float f24a;
+    float f21h;
+    float f21i;
+    float f21j;
+    float acc1;
+    float acc2;
+    float mx;
+    float pmax;
+    float ang;
+    float t;
+    float fr;
+    float ff;
+    float t24;
+    float t23;
+    float t22;
+    float t21;
+    float e0;
+    float f21f;
+    float a2;
+    float s22;
+    float sgn;
+    float s21;
+    float tol;
+    float f24d;
+    float dd;
+    float dd2;
+    f29 = 0.0f;
+    f28 = f29;
     if (VP(0x620) != 0) {
         f29 = PCN()->PC_GetSignalInvalidTime();
         f28 = PCN()->PC_GetSignalInvalidTimeMax();
@@ -782,15 +831,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     SCR* r27 = PCN()->PC_GetInput();
     long r28 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(r27))->InputManager_IsWMPPointerUsed();
     vector v228 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(r27))->InputManager_GetWMPPointerFactor();
-    float f30 = 0.25f;
-    float f21;
-    float f22;
-    float f23;
-    float f24;
-    float f26;
-    float f25;
-    float f27;
-    float f31;
+    f30a = 0.25f;
     if (r28 != 0) {
         SetVec(v240, vector(v228.x / 2.0f, v228.y / 2.0f, v228.z / 2.0f));
         if (v240.x > 0.0f) {
@@ -803,7 +844,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
                     VEC(0x604) = v240;
                 }
             }
-            float dd = VEC(0x604).x - v240.x;
+            dd = VEC(0x604).x - v240.x;
             if (dd > 0.1f) {
                 VL(0x5f4) = 1;
             } else if (dd < -0.05f) {
@@ -820,7 +861,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
                     VEC(0x604) = v240;
                 }
             }
-            float dd2 = VEC(0x604).x - v240.x;
+            dd2 = VEC(0x604).x - v240.x;
             if (dd2 < -0.1f) {
                 VL(0x5f4) = 1;
             } else if (dd2 > 0.05f) {
@@ -830,101 +871,103 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     } else {
         VL(0x5f4) = 0;
         VEC(0x604) = v240;
-        f30 = 1.0f;
+        f30a = 1.0f;
     }
     if (VL(0x5f4) != 0) {
         VF(0x5f0) = 0.5f;
     } else {
         VF(0x5f0) = 1.0f;
     }
-    f21 = fAvgUpdate(m_scr, ObjFromHandle(m_obj), VEC(0x5f8), VF(0x5f0), f30,
+    f21a = fAvgUpdate(m_scr, ObjFromHandle(m_obj), VEC(0x5f8), VF(0x5f0), f30a,
                      SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)));
-    f22 = MTH_FloatMin_C(MTH_FloatAbs_C(2.0f * v240.x), 2.0f);
-    f22 = fAvgUpdate(m_scr, ObjFromHandle(m_obj), VEC(0x674), f22, 0.05f,
+    f22z = MTH_FloatMin_C(MTH_FloatAbs_C(2.0f * v240.x), 2.0f);
+    f22a = fAvgUpdate(m_scr, ObjFromHandle(m_obj), VEC(0x674), f22z, 0.05f,
                      SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)));
-    f23 = CamFPS_Config_GetMinVector(1).x;
-    float mx = CamFPS_Config_GetMaxVector(1).x;
-    f24 = -1.0f;
-    if (f22 > f23 && f22 < mx) {
-        f24 = CamFPS_Config_GetPanPower((f22 - f23) / (mx - f23));
-    } else if (f22 > mx && f22 < 1.0f) {
-        f24 = CamFPS_Config_GetPanPower(1.0f);
-    } else if (f22 >= 1.0f) {
-        f24 = CamFPS_Config_GetPanPower(f22);
+    f23a = CamFPS_Config_GetMinVector(1).x;
+    mx = CamFPS_Config_GetMaxVector(1).x;
+    f24a = -1.0f;
+    if (f22a > f23a && f22a < mx) {
+        f24a = CamFPS_Config_GetPanPower((f22a - f23a) / (mx - f23a));
+    } else if (f22a > mx && f22a < 1.0f) {
+        f24a = CamFPS_Config_GetPanPower(1.0f);
+    } else if (f22a >= 1.0f) {
+        f24a = CamFPS_Config_GetPanPower(f22a);
     }
-    f24 *= f21;
-    f31 = 0.0f;
-    f21 = CamFPS_Config_GetPanMinSpeed();
-    float pmax = CamFPS_Config_GetPanMaxSpeed();
-    VF(0x638) = f24;
-    if (f24 > 0.0f) {
-        f31 = MTH_FloatAbs_C(f24 * (pmax - f21) + f21);
+    f24a *= f21a;
+    f31a = 0.0f;
+    f21b = CamFPS_Config_GetPanMinSpeed();
+    pmax = CamFPS_Config_GetPanMaxSpeed();
+    VF(0x638) = f24a;
+    if (f24a > 0.0f) {
+        f31a = MTH_FloatAbs_C(f24a * (pmax - f21b) + f21b);
         if (v240.x < 0.0f) {
-            f31 *= -1.0f;
+            f31a *= -1.0f;
         }
     }
     if (VL(0x824) == 1) {
         if (MTH_FloatNullEpsilon_C(VF(0x828)) != 0) {
-            f31 *= 0.0f;
+            f31a *= 0.0f;
         } else {
-            f31 *= (1.0f - MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x82c) / VF(0x828)));
+            f31a *= (1.0f - MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x82c) / VF(0x828)));
         }
     } else if (VL(0x824) == 0) {
         if (MTH_FloatNullEpsilon_C(VF(0x828)) == 0) {
-            f31 *= MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x82c) / VF(0x828));
+            f31a *= MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x82c) / VF(0x828));
         }
     }
     if (p != 0) {
-        if (0.0f != f31) {
+        if (0.0f != f31a) {
             if (f29 >= f28) {
                 if (0.0f != VF(0x654)) {
                     VF(0x654) -= SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)) *
                                  (MTH_FloatSign_C(VF(0x654)) * DegToRad(m_scr, ObjFromHandle(m_obj), VF(0x5e4)));
                 }
-                if (f31 * VF(0x654) < 0.0f) {
+                if (f31a * VF(0x654) < 0.0f) {
                     VF(0x654) = 0.0f;
                     CamFPS_BlockingBlock(1, 0.1f);
                 }
-                f31 = VF(0x654);
+                f31a = VF(0x654);
             }
         }
     } else {
-        VF(0x654) = f31;
+        VF(0x654) = f31a;
     }
     f27 = NormalizeAngle(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetCenterAngle());
     f26 = -NormalizeAngle(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetPitchUpMaxAngleOffset());
     f25 = NormalizeAngle(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetPitchDownMaxAngleOffset());
     vector v21c = VEC(0x624);
-    f30 = f31 * SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
+    f30b = f31a * SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
     if (VF(0xabc) <= 0.0f) {
         if (MTH_FloatNullEpsilon_C(VF(0xac0)) != 0) {
-            if (MTH_FloatNullEpsilon_C(f30) == 0) {
+            if (MTH_FloatNullEpsilon_C(f30b) == 0) {
                 VF(0xabc) = CamFPS_Config_GetPanAccelDuration();
-                VF(0xac4) = f30;
+                VF(0xac4) = f30b;
             }
         }
     }
-    f21 = MTH_FloatSign_C(f30);
-    if (MTH_FloatSign_C(VF(0xac4)) != f21) {
+    f21c = MTH_FloatSign_C(f30b);
+    sgn = MTH_FloatSign_C(VF(0xac4));
+    if (sgn != f21c) {
         VF(0xabc) = CamFPS_Config_GetPanAccelDuration();
-        VF(0xac4) = f30;
+        VF(0xac4) = f30b;
     }
-    f21 = 0.0f;
     if (VF(0xabc) > 0.0f) {
+        f21d = 0.0f;
         if (MTH_FloatNullEpsilon_C(CamFPS_Config_GetPanAccelDuration()) == 0) {
-            f21 = VF(0xabc) / CamFPS_Config_GetPanAccelDuration();
+            f21d = VF(0xabc) / CamFPS_Config_GetPanAccelDuration();
         }
-        f30 = f30 * (1.0f - f21);
+        f30b = f30b * (1.0f - f21d);
         VF(0xabc) -= SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
         if (VF(0xabc) <= 0.0f) {
             VF(0xabc) = 0.0f;
         }
     }
-    VF(0xac0) = f30;
+    VF(0xac0) = f30b;
     object pawn = PCN()->PC_GetPawnObj();
     vector v210;
     vector v204;
     vector v1f8;
+    OBJ* s2;
     OBJ* mdf = 0;
     if (pawn.m_handle != 0) {
         mdf = OBJ_MDFGet_C((OBJ*)pawn.m_handle, 6, 0);
@@ -934,20 +977,19 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
             }
         }
         v1f8 = v210;
-        float ang = AngleOf(v21c, v1f8, HorizonOf((OBJ*)pawn.m_handle));
-        float t = ang - f27;
-        float fr;
+        ang = AngleOf(v21c, v1f8, HorizonOf((OBJ*)pawn.m_handle));
+        t = ang - f27;
         if (t < 0.0f) {
             fr = t / (f26 - f27);
         } else {
             fr = -(t / (f25 - f27));
         }
-        f30 = f30 * MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x5b4), fr);
-        v210 = RotatedVec(v210, f30, vector(0.0f, 0.0f, 1.0f));
+        f30b *= MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x5b4), fr);
+        v210 = RotatedVec(v210, f30b, vector(0.0f, 0.0f, 1.0f));
     } else {
         v210 = VEC(0x624);
         v1f8 = v210;
-        v210 = RotatedVec(v210, f30, vector(0.0f, 0.0f, 1.0f));
+        v210 = RotatedVec(v210, f30b, vector(0.0f, 0.0f, 1.0f));
     }
     vector v1ec = v1f8;
     v1ec.z = 0.0f;
@@ -956,24 +998,22 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
     } else {
         v204 = vector(1.0f, 0.0f, 0.0f);
     }
-    f21 = PCN()->PC_GetPointingZonePenetretationFactor();
+    f21e = PCN()->PC_GetPointingZonePenetretationFactor();
     vector v1e0(0.0f, 0.0f, 1.0f);
     vector v1d4;
     vector v1c8;
     vector v1bc;
-    CamFPS_CompensateRotationForMovement(f21, v210, v204, v1e0);
+    CamFPS_CompensateRotationForMovement(f21e, v210, v204, v1e0);
     v234 = v210;
-    VF(0x654) = f31;
-    f30 = 2.0f * v240.y;
-    f31 = AngleOf(v21c, v1f8, v204);
-    float ff;
-    float t24, t23, t22, t21;
-    if (f30 >= 0.0f) {
+    VF(0x654) = f31a;
+    f30c = 2.0f * v240.y;
+    f31b = AngleOf(v21c, v1f8, v204);
+    if (f30c >= 0.0f) {
         t24 = CamFPS_Config_GetMinVector(1).y;
         t23 = CamFPS_Config_GetMaxVector(1).y;
         t22 = CamFPS_Config_GetMinVector(1).z;
         t21 = CamFPS_Config_GetMaxVector(1).z;
-        float tv = (f30 - t24) / (t23 - t24);
+        float tv = (f30c - t24) / (t23 - t24);
         tv = FMAXF(tv, 0.0f);
         ff = (f26 - f27) * CamFPS_Config_GetTiltPower(tv) + f27;
     } else {
@@ -981,39 +1021,40 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
         t23 = CamFPS_Config_GetMaxVector(0).y;
         t22 = CamFPS_Config_GetMinVector(0).z;
         t21 = CamFPS_Config_GetMaxVector(0).z;
-        float tv = (-f30 - t24) / (t23 - t24);
+        float tv = (-f30c - t24) / (t23 - t24);
         tv = FMAXF(tv, 0.0f);
         ff = (f25 - f27) * CamFPS_Config_GetTiltPower(-tv) + f27;
     }
-    if (ff <= f31) {
-        f24 = t24;
-        f23 = t23;
+    if (ff <= f31b) {
+        f24b = t24;
+        f23b = t23;
     } else {
-        f24 = t22;
-        f23 = t21;
+        f24b = t22;
+        f23b = t21;
     }
     if (VL(0x834) == 1) {
         if (MTH_FloatNullEpsilon_C(VF(0x838)) != 0) {
-            f30 *= 0.0f;
+            f30c *= 0.0f;
         } else {
-            f30 *= (1.0f - MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x83c) / VF(0x838)));
+            f30c *= (1.0f - MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x83c) / VF(0x838)));
         }
     } else if (VL(0x834) == 0) {
         if (MTH_FloatNullEpsilon_C(VF(0x838)) == 0) {
-            f30 *= MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x83c) / VF(0x838));
+            f30c *= MTH_FloatCurve_C((MTH_tt_Curve*)VP(0x844), VF(0x83c) / VF(0x838));
         }
     }
     if (p != 0) {
-        if (0.0f != f30) {
+        if (0.0f != f30c) {
             if (f29 >= f28) {
-                f30 = 0.0f;
+                f30c = 0.0f;
             }
         }
     }
-    if (f30 >= 0.0f) {
-        if (f30 > f24) {
-            if (f30 < f23) {
-                f26 = CamFPS_Config_GetTiltPower((f30 - f24) / (f23 - f24)) * (f26 - f27) + f27;
+    if (f30c >= 0.0f) {
+        if (f30c > f24b) {
+            if (f30c < f23b) {
+                float tp = CamFPS_Config_GetTiltPower((f30c - f24b) / (f23b - f24b));
+                f26 = tp * (f26 - f27) + f27;
             } else {
                 f26 = f26;
             }
@@ -1021,10 +1062,11 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
             f26 = f27;
         }
     } else {
-        f30 *= -1.0f;
-        if (f30 > f24) {
-            if (f30 < f23) {
-                f26 = CamFPS_Config_GetTiltPower(-((f30 - f24) / (f23 - f24))) * (f25 - f27) + f27;
+        f30c *= -1.0f;
+        if (f30c > f24b) {
+            if (f30c < f23b) {
+                float tp = CamFPS_Config_GetTiltPower(-((f30c - f24b) / (f23b - f24b)));
+                f26 = tp * (f25 - f27) + f27;
             } else {
                 f26 = f25;
             }
@@ -1032,35 +1074,35 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
             f26 = f27;
         }
     }
-    f21 = DegToRad(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetMaxSpeed()) * MTH_FloatSign_C(f26 - f31);
-    f30 = 1.0f;
-    if (MTH_FloatAbs_C(2.0f * v240.y) < f30) {
-        float e0 = 2.0f * MTH_FloatAbs_C(v240.y - VF(0xab8));
-        f22 = FMINF(e0, f30);
-        float a2 = FMAXF(f22, CamFPS_Config_GetMinimalSpeedAtten());
-        f30 = a2;
-        f21 = f21 * a2;
+    f21f = DegToRad(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetMaxSpeed()) * MTH_FloatSign_C(f26 - f31b);
+    f30d = 1.0f;
+    if (MTH_FloatAbs_C(2.0f * v240.y) < 1.0f) {
+        e0 = 2.0f * MTH_FloatAbs_C(v240.y - VF(0xab8));
+        f22b = FMINF(e0, 1.0f);
+        a2 = FMAXF(f22b, CamFPS_Config_GetMinimalSpeedAtten());
+        f30d = a2;
+        f21f *= a2;
     } else {
-        f21 = f21 * MTH_FloatBlend_C(f30, VF(0x5e8),
-                  MTH_FloatLimit_C((MTH_FloatAbs_C(2.0f * v240.y) - f30) / (VF(0x5ec) - f30), 0.0f, f30));
+        f21f *= MTH_FloatBlend_C(f30d, VF(0x5e8),
+                  MTH_FloatLimit_C((MTH_FloatAbs_C(2.0f * v240.y) - 1.0f) / (VF(0x5ec) - 1.0f), 0.0f, 1.0f));
     }
-    float s22 = MTH_FloatSign_C(VF(0xaa4));
-    float s21 = MTH_FloatSign_C(f21);
+    s22 = MTH_FloatSign_C(VF(0xaa4));
+    s21 = MTH_FloatSign_C(f21f);
     if (s21 != s22) {
         VL(0xa94) = 1;
         VF(0xab8) = v240.y;
     }
-    float tol = DegToRad(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetAngleToResetAtten());
-    if (MTH_FloatNullToler_C(f26 - f31, tol) != 0) {
+    tol = DegToRad(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetAngleToResetAtten());
+    if (MTH_FloatNullToler_C(f26 - f31b, tol) != 0) {
         VF(0xab8) = v240.y;
     }
-    float acc = CamFPS_Config_GetAccelDuration();
+    acc1 = CamFPS_Config_GetAccelDuration();
     if (VL(0xa94) != 0) {
         if (MTH_FloatNullToler_C(f26 - VF(0xab0), 0.001f) == 0) {
-            VF(0xa98) = acc;
+            VF(0xa98) = acc1;
             VF(0xa9c) = VF(0xaa4);
             VL(0xa94) = 0;
-            if (MTH_FloatSign_C(f21) != MTH_FloatSign_C(VF(0xaa4))) {
+            if (MTH_FloatSign_C(f21f) != MTH_FloatSign_C(VF(0xaa4))) {
                 VF(0xa9c) = 0.0f;
             }
         }
@@ -1071,34 +1113,34 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
             VF(0xa98) = 0.0f;
         }
     }
-    acc = CamFPS_Config_GetAccelPower((acc - VF(0xa98)) / acc);
-    f22 = MTH_FloatBlend_C(VF(0xa9c), f21, acc);
-    float f24d = 1.0f;
-    f21 = DegToRad(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetDecelAngle());
-    if (MTH_FloatAbs_C(f26 - f31) < f21) {
-        f24d = CamFPS_Config_GetDecelPower(MTH_FloatAbs_C(f26 - f31) / f21);
+    acc2 = CamFPS_Config_GetAccelPower((acc1 - VF(0xa98)) / acc1);
+    f22c = MTH_FloatBlend_C(VF(0xa9c), f21f, acc2);
+    f24d = 1.0f;
+    f21h = DegToRad(m_scr, ObjFromHandle(m_obj), CamFPS_Config_GetDecelAngle());
+    if (MTH_FloatAbs_C(f26 - f31b) < f21h) {
+        f24d = CamFPS_Config_GetDecelPower(MTH_FloatAbs_C(f26 - f31b) / f21h);
         VL(0xa94) = 1;
     }
-    f21 = f22 * f24d;
+    f21i = f22c * f24d;
     if (VL(0xab4) != 0) {
         long r27s = StrDisplayAt(ws_vitesse, vector(0.2f, 0.8f, 0.0f), 0.0f);
-        STR_InsFloat_C(r27s, 0x11, f21, 4);
+        STR_InsFloat_C(r27s, 0x11, f21i, 4);
         STR_InsText_W_C(r27s, 0x19, ws_underscores);
-        STR_InsFloat_C(r27s, 0x1d, acc, 4);
+        STR_InsFloat_C(r27s, 0x1d, acc2, 4);
         STR_InsText_W_C(r27s, 0x24, ws_underscores);
         STR_InsFloat_C(r27s, 0x28, f24d, 4);
         long r27y = StrDisplayAt(ws_angles, vector(0.25f, 0.9f, 0.0f), 0.0f);
         STR_InsFloat_C(r27y, 0xa, RadToDeg(m_scr, ObjFromHandle(m_obj), f26), 4);
         STR_InsText_W_C(r27y, 0x12, ws_underscores);
-        STR_InsFloat_C(r27y, 0x16, RadToDeg(m_scr, ObjFromHandle(m_obj), f31), 4);
+        STR_InsFloat_C(r27y, 0x16, RadToDeg(m_scr, ObjFromHandle(m_obj), f31b), 4);
         STR_InsText_W_C(r27y, 0x1d, ws_underscores);
-        STR_InsFloat_C(r27y, 0x21, f30, 4);
+        STR_InsFloat_C(r27y, 0x21, f30d, 4);
     }
     VF(0xaac) = f24d;
-    VF(0xaa4) = f21;
+    VF(0xaa4) = f21i;
     VF(0xab0) = f26;
-    f21 = f21 * SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)) + f31;
-    v234 = RotatedVec(v234, f21, v204);
+    f21j = f21i * SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)) + f31b;
+    v234 = RotatedVec(v234, f21j, v204);
     v1e0 = CrossOf(v204, v234);
     VEC(0x624) = v234;
     if (pawn.m_handle != 0) {
@@ -1113,7 +1155,7 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
         SightSetV((OBJ*)pawn.m_handle, v210, vector(0.0f, 0.0f, 1.0f));
         if (mdf != 0) {
             OBJ* s1 = (OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 1);
-            OBJ* s2 = (OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 0x3d);
+            s2 = (OBJ*)SKL_ObjGetByChannel_C((SKL*)mdf, 0x3d);
             if (s1 != 0) {
                 if (s2 != 0) {
                     OBJ_PosSet_C(s2, (MTH_tt_Vector3*)&PosOf(s1));
@@ -1122,9 +1164,9 @@ void RS2_Cam_FPS_libs::CamFPS_SetOrientation(long p) {
                     OBJ_RotationSetM44_C(s2, &m258);
                     OBJ_HorizonGet_C(s2, (MTH_tt_Vector3*)&v1bc);
                     v1bc.z = 0.0f;
-                    OBJ_RotateAroundLocalAxis_C(s2, (MTH_tt_Vector3*)&ToLocal(s2, v1bc), -f21);
-                    VF(0x658) = f21;
-                    VF(0x634) = f21;
+                    OBJ_RotateAroundLocalAxis_C(s2, (MTH_tt_Vector3*)&ToLocal(s2, v1bc), -f21j);
+                    VF(0x658) = f21j;
+                    VF(0x634) = f21j;
                 }
             }
         }

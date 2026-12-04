@@ -1474,7 +1474,7 @@ void RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Actions_StaticInit() {}
 // EnemyNinjaSupport_Actions_Init__26RS2_EnemyNinjaSupport_libsFP3SCR
 long RS2_EnemyNinjaSupport_libs::EnemyNinjaSupport_Actions_Init(SCR* scr) { return 0; }
 
-// NONMATCHING: 97% constant/register order of the li stores (compiler hoisting differs)
+// NONMATCHING: 97.8% scheduling of a few li/stw stores around 0x30ec and 0x3274 (register order of hoisted constants)
 // Enemy_InitiliazeSettings__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
@@ -1518,14 +1518,12 @@ long RS2_EnemyNinjaSupport_libs::Enemy_InitiliazeSettings() {
     *(float*)((char*)m_vars + 0xa54) = 50.0f;
     *(float*)((char*)m_vars + 0xa58) = 0.0f;
     *(long*)((char*)m_vars + 0x98c) = 15;
-    vector t18(0.0f, 0.0f, 0.0f);
-    *(vector*)((char*)m_vars + 0x224) = t18;
+    *(vector*)((char*)m_vars + 0x224) = vector(0.0f, 0.0f, 0.0f);
     *(float*)((char*)m_initVars + 0xB1C4) = MTH_FloatCos_C(DegToRad(m_scr, ObjFromLong((long)m_obj), 120.0f));
     *(float*)((char*)m_vars + 0x914) = 0.1f;
     *(long*)((char*)m_initVars + 0x2e28) = 0;
     *(long*)((char*)m_initVars + 0x2d98) = 1;
-    vector t0c(0.55f, 0.0f, 0.0f);
-    *(vector*)((char*)m_vars + 0x820) = t0c;
+    *(vector*)((char*)m_vars + 0x820) = vector(0.55f, 0.0f, 0.0f);
     *(long*)((char*)m_initVars + 0x2e34) = 0;
     *(long*)((char*)m_initVars + 0x2e38) = 2;
     *(long*)((char*)m_initVars + 0x2e40) = 2;
@@ -1907,28 +1905,23 @@ long RS2_EnemyNinjaSupport_libs::Enemy_GotoState_ShootAndRun() {
     Enemy_ChangeCurrentTrack(lbl_1_bss_678);
 }
 
-// NONMATCHING: 99% stack slot order of me/pl/n/cr locals
+inline vector DPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+struct DV3 { float x, y, z; DV3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline MTH_tt_Vector3* DVP(const vector& v) { return (MTH_tt_Vector3*)&v; }
 // Enemy_GetDeflectPosition__26RS2_EnemyNinjaSupport_libsFv
 vector RS2_EnemyNinjaSupport_libs::Enemy_GetDeflectPosition() {
     SCR2CPP_Context ctx(m_scr);
-    vector me;
-    vector pl;
-    OBJ_PosGet_C(m_obj, &me);
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &pl);
-    vector dir(pl.x - me.x, pl.y - me.y, pl.z - me.z);
     vector n;
-    MTH_VecNormalize_C(&dir, &n);
-    vector up(0.0f, 0.0f, 1.0f);
     vector cr;
-    MTH_VecCrossProduct_C(&n, &up, &cr);
+    const vector* p;
+    const vector* m;
+    vector dir(p->x - m->x, p->y - m->y, (p = &DPosOf(SCR_MainActorGet_C(0)))->z - (m = &DPosOf(m_obj))->z);
+    MTH_VecNormalize_C(&dir, &n);
+    MTH_VecCrossProduct_C(&n, DVP(vector(0.0f, 0.0f, 1.0f)), &cr);
     vector ret;
     OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x854), &ret);
     float r1 = MTH_FloatRand_C(-0.5f, 0.5f);
-    vector t1;
-    t1.x = 0.0f;
-    t1.y = 0.0f;
-    t1.z = r1;
-    ret += t1;
+    ret += *(const vector*)&DV3(0.0f, 0.0f, r1);
     ret += n * 0.5f;
     float r2 = MTH_FloatRand_C(-0.2f, 0.2f);
     ret += cr * r2;
@@ -2053,18 +2046,12 @@ void RS2_EnemyNinjaSupport_libs::Enemy_NotifyPlayerPowerAction(long a) {
 }
 
 
-// NONMATCHING: 99% stack slot order of the local vectors
+inline vector DSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector DMulV(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 // Enemy_NJS_ChooseDodgeComboFromDirPriority__26RS2_EnemyNinjaSupport_libsFlll
 long RS2_EnemyNinjaSupport_libs::Enemy_NJS_ChooseDodgeComboFromDirPriority(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
-    vector p8;
-    OBJ_PosGet_C(m_obj, &p8);
-    vector s14;
-    OBJ_SightGet_C(m_obj, &s14);
-    vector n20 = -s14;
-    vector m2c(3.0f * n20.x, 3.0f * n20.y, 3.0f * n20.z);
-    vector p38 = m2c + p8;
-    if (Enemy_CanGoStraigthToLocation(p38)) {
+    if (Enemy_CanGoStraigthToLocation(DMulV(-DSightOf(m_obj), 3.0f) + DPosOf(m_obj))) {
         return 3;
     }
     if (*(float*)((char*)m_vars + 0x5c0) <= 10.0f) {
@@ -2241,7 +2228,6 @@ long RS2_EnemyNinjaSupport_libs::Enemy_ShouldWaitBeforeNextSlash() {
     return 1;
 }
 
-// NONMATCHING: 99% stack slot order of the local vectors
 // Enemy_ShouldMoveBackBeforeNextSlash__26RS2_EnemyNinjaSupport_libsFv
 long RS2_EnemyNinjaSupport_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     SCR2CPP_Context ctx(m_scr);
@@ -2250,13 +2236,8 @@ long RS2_EnemyNinjaSupport_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     }
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-    vector p2c;
-    OBJ_PosGet_C(m_obj, &p2c);
-    vector p44 = p2c + vector(0.0f, 0.0f, 0.2f);
-    vector s8;
-    OBJ_SightGet_C(m_obj, &s8);
-    vector n14 = -s8;
-    vector v38(8.0f * n14.x, 8.0f * n14.y, 8.0f * n14.z);
+    vector p44 = DPosOf(m_obj) + vector(0.0f, 0.0f, 0.2f);
+    vector v38 = MulV(-SightOf(m_obj), 8.0f);
     if (RAY_CastWorld_C(&p44, &v38, 0)) {
         return 0;
     }

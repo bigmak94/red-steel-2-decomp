@@ -1110,12 +1110,12 @@ void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
 }
 
 // Enemy_UpdateLifeHud__14RS2_Enemy_libsFv
-// NONMATCHING: 99.9% first lock-target copy uses the pre-call load (r30) instead of the reloaded r0
 void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
     SCR2CPP_Context ctx(m_scr);
     object lt = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13ea4)))->TgtMgr_GetLockTarget();
     if (FLD(long, FLD(void*, this, 0x7c), 0x2de0) != 0) {
-        if (lt.m_handle == (void*)SCR_ObjMe_C() || *(void* volatile*)&lt.m_handle == 0) {
+        void* h = (void*)*(volatile long*)&lt.m_handle;
+        if (h == (void*)SCR_ObjMe_C() || lt.m_handle == 0) {
             goto update;
         }
         if (OBJ_GetModifier(m_scr, *(object*)&m_obj, lt, lbl_1_bss_200) != 0) {
@@ -1159,13 +1159,84 @@ inline object ObjMe40() { return ObjFromHandle40(SCR_ObjMe_C()); }
 #define TI(T, off) FLD(T, FLD(void*, this, 0x7c), off)
 static char lbl_1_rodata_11DC[] = "ERROR in ENEMY TAKE DAMAGE, m_stLastDamageIn.iDir is Undefined, Check it !!!!!!!!";
 
+// The by-value S_DamageContext argument of the base call is copied inline by the original (all words loaded,
+// then stored). Reproduced with an explicit word copy and a direct call of the base method's symbol.
+struct DC_POD { long w00, w04, w08, w0C, w10, w14, w18, w1C, w20, w24, w28, w2C; float f30, f34, f38, f3C; long v40, v44, v48, v4C, v50, v54, v58, v5C, v60; float f64; long w68, w6C, w70; };
+extern "C" void Actor_TakeDamage__23RS2_Actor_Enhanced_libsF15S_DamageContext(void*, DC_POD*);
+inline __attribute__((always_inline)) void DC_Copy(DC_POD* d, const DC_POD* sp) {
+    long tw00 = sp->w00;
+    long tw04 = sp->w04;
+    long tw08 = sp->w08;
+    long tw0C = sp->w0C;
+    long tw10 = sp->w10;
+    long tw14 = sp->w14;
+    long tw18 = sp->w18;
+    long tw1C = sp->w1C;
+    long tw20 = sp->w20;
+    long tw24 = sp->w24;
+    long tw28 = sp->w28;
+    long tw2C = sp->w2C;
+    float tf30 = sp->f30;
+    float tf34 = sp->f34;
+    float tf38 = sp->f38;
+    float tf3C = sp->f3C;
+    long tv40 = sp->v40;
+    long tv44 = sp->v44;
+    long tv48 = sp->v48;
+    long tv4C = sp->v4C;
+    long tv50 = sp->v50;
+    long tv54 = sp->v54;
+    long tv58 = sp->v58;
+    long tv5C = sp->v5C;
+    long tv60 = sp->v60;
+    float tf64 = sp->f64;
+    long tw68 = sp->w68;
+    long tw6C = sp->w6C;
+    long tw70 = sp->w70;
+    d->w04 = tw04;
+    d->w08 = tw08;
+    d->w0C = tw0C;
+    d->w10 = tw10;
+    d->w14 = tw14;
+    d->w18 = tw18;
+    d->w1C = tw1C;
+    d->w20 = tw20;
+    d->w24 = tw24;
+    d->w28 = tw28;
+    d->w2C = tw2C;
+    d->f30 = tf30;
+    d->f34 = tf34;
+    d->f38 = tf38;
+    d->f3C = tf3C;
+    d->v40 = tv40;
+    d->v44 = tv44;
+    d->v48 = tv48;
+    d->v4C = tv4C;
+    d->v50 = tv50;
+    d->v54 = tv54;
+    d->v58 = tv58;
+    d->v5C = tv5C;
+    d->v60 = tv60;
+    d->f64 = tf64;
+    d->w68 = tw68;
+    d->w6C = tw6C;
+    d->w70 = tw70;
+    d->w00 = tw00;
+}
+// keeps the out-of-line S_DamageContext copy constructor emitted in this unit like the original
+void P0040_DCUse(S_DamageContext);
+static void P0040_DCEmit(S_DamageContext* d) { P0040_DCUse(*d); }
+
 // Actor_TakeDamage__14RS2_Enemy_libsF15S_DamageContext
-// NONMATCHING: 90.8% by-value S_DamageContext copy for the base call is inline in the original (known open problem); rest is register allocation
+// NONMATCHING: 95.7% register allocation: crit gets r23 instead of r31 (rotates crit/K/stop/this/dc), spill choice in the inline argument copy
 void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
     unsigned long* K = (unsigned long*)lbl_1_bss_1F0;
     SCR2CPP_Context ctx(m_scr);
     long stop = 0;
     long crit = Enemy_IsInCriticalState();
+    void* plr;
+    void* mod1;
+    void* mod2;
     TV(long, 0x458) = 0;
     long basicInput = -1;
     long specialPower = -1;
@@ -1176,9 +1247,9 @@ void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
         if (TI(long, 0xa0) == 2) TV(float, 0x484) = TIME_Get_C();
         return;
     }
-    void* plr = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x2c / 4]);
-    void* mod1 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x10 / 4]);
-    void* mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x4 / 4]);
+    plr = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x2c / 4]);
+    mod1 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x10 / 4]);
+    mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x4 / 4]);
     if (plr != 0) {
         if (TV(float, 0x964) != dc.f3C) {
             TV(float, 0x964) = dc.f3C;
@@ -1208,7 +1279,11 @@ void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
     long savedDir = TI(long, 0x108);
     long savedQuadrant = TI(long, 0x100);
     float savedD4 = TI(float, 0xd4);
-    ((RS2_Actor_Enhanced_libs*)this)->Actor_TakeDamage(dc);
+    {
+        DC_POD tmp;
+        DC_Copy(&tmp, (DC_POD*)&dc);
+        Actor_TakeDamage__23RS2_Actor_Enhanced_libsF15S_DamageContext(this, &tmp);
+    }
     if (TI(long, 0xac) == 0) {
         Enemy_ErrorString(lbl_1_rodata_11DC);
         TI(long, 0xac) = 4;
@@ -1441,8 +1516,16 @@ long RS2_Enemy_libs::Enemy_BehaviourImpact_Init(SCR* scr) {
     return 0;
 }
 
+// The by-value S_PawnComponent argument is built in place by the original (the inlined copy of the
+// script's local struct is forwarded; only the never-written vector words are read from the local).
+struct PC_POD { OBJ* o00; OBJ* o04; long f08, f0C, f10, f14, f18, f1C; long v20, v24, v28; };
+extern "C" void Pawn_Component_Add__13RS2_Pawn_libsF15S_PawnComponent(void*, PC_POD*);
+// keeps the out-of-line S_PawnComponent copy constructor emitted in this unit like the original
+void P0040_PCUse(S_PawnComponent);
+static void P0040_PCEmit(S_PawnComponent* c) { P0040_PCUse(*c); }
+
 // Enemy_Sfx_Initialize__14RS2_Enemy_libsFv
-// NONMATCHING: 83.7% the original inlines the by-value S_PawnComponent copy (values forwarded, stores to comp removed); ours calls the copy ctor (optimize_for_size off inlines it but keeps the dead stores)
+// NONMATCHING: 98.5% register allocation only (this/dh/o get r30/r29/r31, original r31/r30/r29)
 void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* o = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
@@ -1456,24 +1539,28 @@ void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
         FLD(long, FLD(void*, this, 0x78), 0x860) = SKL_ObjGetByChannel_C((SKL*)o, 0xa);
         FLD(long, FLD(void*, this, 0x78), 0x864) = SKL_ObjGetByChannel_C((SKL*)o, 0x2d);
     }
-    OBJ* sfx = lbl_1_bss_220;
-    if (sfx != 0) {
-        object dup = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, ObjFromHandle40(sfx), ObjMe40());
-        OBJ* dh = (OBJ*)dup.m_handle;
-        OBJ* mdf = OBJ_MDFGet_C((OBJ*)dup.m_handle, 3, 0);
+    OBJ* dh = lbl_1_bss_220;
+    if (dh != 0) {
+        object dup = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, ObjFromHandle40(dh), ObjMe40());
+        dh = (OBJ*)dup.m_handle;
+        OBJ* mdf = OBJ_MDFGet_C((OBJ*)*(volatile long*)&dup.m_handle, 3, 0);
         if (mdf != 0) {
             o = (OBJ*)MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
         }
-        S_PawnComponent comp;
-        comp.o00.m_handle = dh;
-        comp.o04.m_handle = dh;
-        comp.f08 = (long)o;
-        comp.f0C = (long)this;
-        comp.f10 = (long)this;
-        comp.f14 = 4;
-        comp.f18 = (long)this;
-        comp.f1C = (long)this;
-        ((RS2_Pawn_libs*)this)->Pawn_Component_Add(comp);
+        PC_POD comp;
+        PC_POD arg;
+        arg.o00 = dh;
+        arg.o04 = dh;
+        arg.f08 = (long)o;
+        arg.f0C = (long)this;
+        arg.f10 = (long)this;
+        arg.f14 = 4;
+        arg.f18 = (long)this;
+        arg.f1C = (long)this;
+        arg.v20 = *(volatile long*)&comp.v20;
+        arg.v24 = *(volatile long*)&comp.v24;
+        arg.v28 = *(volatile long*)&comp.v28;
+        Pawn_Component_Add__13RS2_Pawn_libsF15S_PawnComponent(this, &arg);
     }
 }
 
