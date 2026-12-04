@@ -809,65 +809,69 @@ long RS2_Enemy_libs::Enemy_ComputeAngleLimit(float& r, float lim) {
     return 0;
 }
 
-// NONMATCHING: 99% local stack-slot order (vector pa/pb/bl/nrm) differs
 void RS2_Enemy_libs::Enemy_ProcessImpactWithNPCProjetedOnGround(object o, long l) {
     SCR2CPP_Context ctx(m_scr);
     long ty = *(long*)((char*)FLD(void*, 0x78) + 0x20);
     if (ty == 0x21 || ty == 0xd || ty == 0xa || ty == 2) {
         return;
     }
-    vector sight, pa, pb, bl, nrm;
+    vector sight;
     OBJ_SightGet_C((OBJ*)o.m_handle, &sight);
-    OBJ_PosGet_C(m_obj, &pa);
-    OBJ_PosGet_C((OBJ*)o.m_handle, &pb);
-    vector d = pb - pa;
+    vector d = PosOfP30((OBJ*)o.m_handle) - PosOfP30(m_obj);
+    vector bl;
     MTH_VecBlend_C(&sight, &d, 0.5f, &bl);
     bl.z = 0.0f;
-    MTH_VecNormalize_C(&bl, &nrm);
-    Enemy_SightSet(nrm, 0.0f);
+    Enemy_SightSet(NormedP30(bl), 0.0f);
     *(long*)((char*)FLD(void*, 0x7c) + 0x2e10) = l;
     Enemy_GotoState_Bumped();
 }
 
 
-// NONMATCHING: 95.8% register allocation; if/else in the loop compiled to a saved-condition (mfcr) form
+// NONMATCHING: 99.0% nested if (len < lim) { if (side >= 0) right else left } compiles to a saved-condition (mfcr) form here; the && form only adds one re-compare
 void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)FLD(void*, 0x78) + 0xa0c) == 0) {
         *(long*)((char*)FLD(void*, 0x78) + 0xa04) = 0;
         return;
     }
+    float side;
+    float len;
+    float speed;
+    float lim;
+    long count;
+    OBJ* e;
+    OBJ* right;
+    OBJ* left;
+    long i;
+    SCR* mgrScr;
     vector dir;
     vector sight;
     vector horizon;
     sight = SightOfP30(m_obj);
     horizon = HorizonOfP30(m_obj);
-    SCR* mgrScr = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
-    float speed = 1.0f;
-    OBJ* right = 0;
-    OBJ* left = 0;
-    long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActiveCount();
-    float impactDist = 1.0f;
-    for (long i = 0; i < count; i++) {
+    mgrScr = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
+    speed = 1.0f;
+    right = 0;
+    left = 0;
+    count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActiveCount();
+    for (i = 0; i < count; i++) {
         object h = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActive(i);
-        if (h.m_handle != 0 && h.m_handle != SCR_ObjMe_C()) {
-            OBJ* e = (OBJ*)h.m_handle;
+        e = (OBJ*)*(void* volatile*)&h.m_handle;
+        if (h.m_handle != 0 && e != (OBJ*)SCR_ObjMe_C()) {
             dir = PosOfP30(e) - PosOfP30(m_obj);
             dir.z = 0.0f;
-            float len = MTH_VecNorm_C(&dir);
+            len = MTH_VecNorm_C(&dir);
             if (len != 0.0f) {
                 dir = NormedP30(dir);
                 MTH_VecDotProduct_C(&dir, &sight);
-                float side = MTH_VecDotProduct_C(&dir, &horizon);
-                float lim = *(float*)((char*)FLD(void*, 0x78) + 0x1710);
-                if (len < impactDist && *(long*)((char*)FLD(void*, 0x78) + 0x20) == 0xd) {
+                side = MTH_VecDotProduct_C(&dir, &horizon);
+                lim = *(float*)((char*)FLD(void*, 0x78) + 0x1710);
+                if (len < 1.0f && *(long*)((char*)FLD(void*, 0x78) + 0x20) == 0xd) {
                     SCR* s = (SCR*)OBJ_MDFGet_C(e, 0, 0);
                     ((RS2_Enemy_libs*)SCR_go_GetNativeObject(s))->Enemy_ProcessImpactWithNPCProjetedOnGround(ObjMeP30(), 0);
                 }
-                if (len < lim) {
-                    if (side >= 0.0f) right = e;
-                    else left = e;
-                }
+                if (len < lim && side >= 0.0f) right = e;
+                else if (len < lim) left = e;
             }
         }
     }
@@ -1157,12 +1161,12 @@ END:;
 
 static char lbl_1_rodata_10C0[] ="Enemy_GroundDetection_Test : Ground with ID 0 no found : ";
 
-// NONMATCHING: 99.7%: stack slot of ctor temporary and nn local differ
+inline vector E30_RayNormal() { vector r; RAY_NormalGet_C(&r); return r; }
 void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* tgt = *(OBJ**)((char*)FLD(void*, 0x78) + 0x854);
     if (tgt != 0) {
-        vector q, u, hit, p, nn;
+        vector q, u, hit, p;
         OBJ_PosGet_C(tgt, &p);
         q = p;
         q.z += 0.1f;
@@ -1174,8 +1178,7 @@ void RS2_Enemy_libs::Enemy_GroundDetection_Test() {
         if (RAY_CastWorld_C(&q, &u, 0)) {
             RAY_PosGet_C(&hit);
             *(float*)((char*)FLD(void*, 0x78) + 0x1e58) = hit.z;
-            RAY_NormalGet_C(&nn);
-            *(vector*)((char*)FLD(void*, 0x78) + 0x1e5c) = nn;
+            *(vector*)((char*)FLD(void*, 0x78) + 0x1e5c) = E30_RayNormal();
             *(long*)((char*)FLD(void*, 0x78) + 0x1e68) = RAY_MatIdGet_C();
         } else if (*(long*)((char*)FLD(void*, 0x78) + 0x1e74) == 0) {
             if (Enemy_DBG_IsDetectedGround(0, q, u) == 0) {

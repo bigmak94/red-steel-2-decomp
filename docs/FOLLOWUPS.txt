@@ -69,3 +69,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   FloatNullEpsilon(pad.y)/(pad.x) guards are == 0 (were != 0), dot threshold 0.8f (was 1.6f); PC_NotifyHit
   SlowMotion_SetType(11) when o == lockedTarget (was !=); PC_CalcSlashDirection counting loop breaks at the first
   zero entry (was skipping it).
+- Logic (constant) fixes following the binary (round 5 batch 0): P0010 Weapon_ShootRecoilImpact / ShootDeepImpact
+  ray start f8 * 0.05f (was 0.1f), ShootRecoilImpact trail end f8 * 1000.0f (was 0.00001f); Geea_DBG_StaticMine
+  Track constant 6.9767437f (0x40df417c).

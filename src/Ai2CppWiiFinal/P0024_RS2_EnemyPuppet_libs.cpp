@@ -630,10 +630,14 @@ long RS2_EnemyPuppet_libs::EnemyPuppet_Behaviour_Init(SCR* scr) {
 
 struct PT_ObjFromHandle : object { PT_ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object PT_ObjMe() { return PT_ObjFromHandle(SCR_ObjMe_C()); }
+inline vector PT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector PT_OldPosOf(OBJ* o) { vector r; OBJ_OldPosGet_C(o, &r); return r; }
+inline const vector& PT_Ref(const vector& v) { return v; }
 
-// NONMATCHING: 99.7% only stack-slot order of the vector locals (t34..t58 expression temps) and r29/r30 allocation of mainActor differ
+// NONMATCHING: 99.8% stack slots match; only the m_initVars CSE register differs (r29 in target, r30 here)
 void RS2_EnemyPuppet_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
+    vector t88;
     do {
     if (*(void**)((char*)m_vars + 0x18) != 0 && ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18)) >= 0) {
         *(long*)((char*)m_initVars + 0x2e08) = ACT_CurFinished_C((ACT*)*(void**)((char*)m_vars + 0x18));
@@ -645,11 +649,7 @@ void RS2_EnemyPuppet_libs::Enemy_ProcessTick() {
     ((RS2_Enemy_libs*)this)->Enemy_ActiveGridTag_OldPos(0);
     ((RS2_Enemy_libs*)this)->Enemy_ActiveGridTag_CurrentPos(1);
     *(long*)((char*)m_vars + 0x16fc) = *(long*)((char*)m_vars + 0x16f8);
-    {
-        vector t7c;
-        OBJ_OldPosGet_C(m_obj, &t7c);
-        *(vector*)((char*)m_vars + 0x16e4) = t7c;
-    }
+    *(vector*)((char*)m_vars + 0x16e4) = PT_OldPosOf(m_obj);
 L_C128:
     if (*(float*)((char*)m_initVars + 0x2e84) <= 0.0f) {
         *(long*)((char*)m_initVars + 0x2e7c) = 0;
@@ -703,11 +703,8 @@ L_C128:
         }
         float dtA = TIME_GetDT_C();
         *(float*)((char*)m_vars + 0x1724) = *(float*)((char*)m_vars + 0x1724) + dtA;
-        object t10 = Pawn_GetHeadImpactAreaObject();
-        void* h29b = t10.m_handle;
-        void* u = SCR_go_GetUniverseInit();
-        void* nat2 = SCR_go_GetNativeObject((SCR*)*(void**)((char*)u + 0x13ea4));
-        object o14 = ((RS2_Targetting_Manager_libs*)nat2)->TgtMgr_GetPointedObject();
+        void* h29b = Pawn_GetHeadImpactAreaObject().m_handle;
+        object o14 = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_GetPointedObject();
         if (o14.m_handle != h29b) goto L_C35C;
         float dtB = TIME_GetDT_C();
         *(float*)((char*)m_vars + 0x172c) = *(float*)((char*)m_vars + 0x172c) + dtB;
@@ -717,24 +714,18 @@ L_C344:
     *(float*)((char*)m_vars + 0x1724) = 0.0f;
     *(float*)((char*)m_vars + 0x172c) = 0.0f;
 L_C35C:
-    {
-        vector t70;
-        OBJ_PosGet_C((OBJ*)mainActor, &t70);
-        *(vector*)((char*)m_initVars + 0xA2D0 + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = t70;
-    }
+    *(vector*)((char*)m_initVars + 0xA2D0 + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = PT_PosOf((OBJ*)mainActor);
     if (MTH_FloatNullEpsilon_C(TIME_GetDT_C()) != 0) {
         *(vector*)((char*)m_initVars + 0xA2DC + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = vector(0.0f, 0.0f, 0.0f);
         goto L_C460;
     }
     {
         float dt2 = TIME_GetDT_C();
-        vector t34;
-        vector t40;
-        OBJ_OldPosGet_C((OBJ*)mainActor, &t34);
-        OBJ_PosGet_C((OBJ*)mainActor, &t40);
-        vector t4c(t40.x - t34.x, t40.y - t34.y, t40.z - t34.z);
-        vector t58(t4c.x / dt2, t4c.y / dt2, t4c.z / dt2);
-        *(vector*)((char*)m_initVars + 0xA2DC + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = t58;
+        const vector* a;
+        const vector* b;
+        const vector* d;
+        *(vector*)((char*)m_initVars + 0xA2DC + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = PT_Ref(vector(d->x / dt2, d->y / dt2,
+            (d = &PT_Ref(vector(b->x - a->x, b->y - a->y, (b = &PT_PosOf((OBJ*)mainActor))->z - (a = &PT_OldPosOf((OBJ*)mainActor))->z)))->z / dt2));
     }
 L_C460:
     *(float*)((char*)m_initVars + 0xA2E8 + *(long*)((char*)m_initVars + 0xAFF0) * 0x1c) = TIME_GetDT_C();
@@ -781,19 +772,14 @@ L_C604:
     }
     ((RS2_Enemy_libs*)this)->Enemy_SuggestPlayerToParryUpdate();
     {
-        vector t88;
         OBJ_PosGet_C(m_obj, &t88);
         if (*(float*)((char*)m_vars + 0x1e84) - t88.z > 100.0f) {
             Enemy_Kill(1);
         }
     }
     {
-        vector t28;
-        OBJ_PosGet_C(m_obj, &t28);
-        if (GRID_GetBestGrid_C(&t28) != 0) {
-            vector t1c;
-            OBJ_PosGet_C(m_obj, &t1c);
-            if (GRID_CapaGet_C(&t1c) == 0x32) {
+        if (GRID_GetBestGrid_C(&PT_PosOf(m_obj)) != 0) {
+            if (GRID_CapaGet_C(&PT_PosOf(m_obj)) == 0x32) {
                 Enemy_Kill(1);
             }
         }

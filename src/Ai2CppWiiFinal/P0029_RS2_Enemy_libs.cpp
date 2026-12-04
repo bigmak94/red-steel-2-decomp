@@ -485,7 +485,6 @@ void RS2_Enemy_libs::Enemy_SetForceBlendFromDistToGround() {
 
 static char lbl_1_rodata_FB8[] = "In play anim Death, can not found animation !";
 
-// NONMATCHING: 99.7% only the m_p7c base register in the non-lying-down branch differs (r5 vs r4, same code otherwise)
 void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_p7c + 0x2e14) = 5;
@@ -568,10 +567,9 @@ void RS2_Enemy_libs::Enemy_PlayAnimDeath() {
                 }
             }
         } else if (s == 0xa) {
-            float f = *(float*)((char*)m_p78 + 0x4a0);
-            if (-99.0f == f) {
+            if (-99.0f == *(float*)((char*)m_p78 + 0x4a0)) {
                 *(long*)((char*)m_p7c + 0x2e14) = 0x16;
-            } else if (-98.0f == f) {
+            } else if (-98.0f == *(float*)((char*)m_p78 + 0x4a0)) {
                 *(long*)((char*)m_p7c + 0x2e14) = 0x15;
             } else {
                 *(long*)((char*)m_p7c + 0x2e14) = 0x10;

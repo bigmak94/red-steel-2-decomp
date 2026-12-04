@@ -25,22 +25,23 @@ public:
     virtual Damage_LIB* Cast_Damage_LIB() {}
 };
 
-// NONMATCHING: 99.1% vector locals stack-slot order differs from target (named locals vs wrapper temps)
+inline vector GDSM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline void GDSM_Disc(SCR* s, const vector& c, const vector& n, float r, unsigned long col) { DBG_RenderDisc_C(s, (MTH_tt_Vector3*)&c, (MTH_tt_Vector3*)&n, r, col); }
+inline vector GDSM_Div(const vector& v, float f) { return vector(v.x / f, v.y / f, v.z / f); }
+
 long Geea_DBG_StaticMine::_Geea_DBG_StaticMine_Track() {
     unsigned long col = COLOR_SetRGBA_C(0x80, 0x80, 0x80, 0x80);
     vector pos;
     vector up(0.0f, 0.0f, 1.0f);
     OBJ_PosGet_C(m_obj, &pos);
-    DBG_RenderDisc_C(m_scr, &pos, &up, 6.976744f, col);
+    DBG_RenderDisc_C(m_scr, &pos, &up, 6.9767437f, col);
     col = COLOR_SetRGBA_C(0xff, 0, 0, 0xb4);
     float r = MTH_FloatSqrt_C(4.0f);
-    vector p2;
-    vector off(0.0f, 0.0f, 1.0f);
-    vector up2(0.0f, 0.0f, 1.0f);
-    vector off2(off.x / 10.0f, off.y / 10.0f, off.z / 10.0f);
-    OBJ_PosGet_C(m_obj, &p2);
-    vector c(p2.x + off2.x, p2.y + off2.y, p2.z + off2.z);
-    DBG_RenderDisc_C(m_scr, &c, &up2, r, col);
+    vector* p;
+    vector* q;
+    GDSM_Disc(m_scr,
+        vector(p->x + q->x, p->y + q->y, (p = &GDSM_PosOf(m_obj))->z + (q = &GDSM_Div(vector(0.0f, 0.0f, 1.0f), 10.0f))->z),
+        vector(0.0f, 0.0f, 1.0f), r, col);
     return 2;
 }
 

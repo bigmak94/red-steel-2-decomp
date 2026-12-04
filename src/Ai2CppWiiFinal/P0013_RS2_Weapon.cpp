@@ -95,6 +95,8 @@ struct WpnDust {
 };
 inline void WSizeSet(ZDE* z, const vector& v) { ZDE_SizeSet_C(z, (MTH_tt_Vector3*)&v); }
 inline vector WPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline const vector& WRef(const vector& v) { return v; }
+struct WV3 { float x, y, z; WV3(float a, float b, float c) : x(a), y(b), z(c) {} };
 #define WV(T, off) (*(T*)((char*)m_vars + (off)))
 #define WI(T, off) (*(T*)((char*)m_initVars + (off)))
 // RS2_Weapon m_initVars layout (partial)
@@ -305,10 +307,12 @@ long RS2_Weapon::_Weapon_State_Init() {
     SCR_TrackCurChangeNow_C((SCR_tt_Function_*)lbl_1_bss_50);
     return 5;
 }
-// NONMATCHING: 99.3% stack slots of a few vector temps (the original inlines small vector helpers that our
-// compiler refuses to inline) and register numbering of the loop variables
+// NONMATCHING: 99.6% stack slots match; register numbering: i (r27) vs o/d/s temps (r26), K (r21) vs 0.0f/list base (r20)
 long RS2_Weapon::_Weapon_State_Loop() {
+    SCR* mdf;
     unsigned long* K = (unsigned long*)&lbl_1_bss_50;
+    long i;
+    long j;
     long unload = 0;
     Weapon_UpdateAnimSpeed();
     if (!MTH_FloatNullEpsilon_C(WI(float, 0x2f8)) && MTH_FloatNullEpsilon_C(WI(float, 0x300))) {
@@ -343,12 +347,12 @@ long RS2_Weapon::_Weapon_State_Loop() {
             }
         }
     }
-    long i = 0;
+    i = 0;
     while (i < WV(long, 0xdc)) {
         WIMP(i).delay -= TIME_GetDT_C();
         if (WIMP(i).delay <= 0.0f) {
             if (WIMP(i).active != 0) {
-                SCR* mdf = OBJ_MDFGet_C(WIMP(i).target, 0, 0);
+                mdf = OBJ_MDFGet_C(WIMP(i).target, 0, 0);
                 if (SCR_IsModel_C(mdf, K[3])) {
                     ((RS2_Pawn_libs*)SCR_go_GetNativeObject(mdf))->Pawn_SetImpactAreaColmap(*(object*)&WIMP(i).area);
                 }
@@ -441,7 +445,7 @@ long RS2_Weapon::_Weapon_State_Loop() {
             i++;
         }
     }
-    long j = 0;
+    j = 0;
     while (j < WI(long, 0x30c)) {
         WDUST(j).delay -= TIME_GetDT_C();
         if (WDUST(j).delay > 0.0f) {
@@ -457,12 +461,9 @@ long RS2_Weapon::_Weapon_State_Loop() {
         WDUST(j).life -= TIME_GetDT_C();
         float grow = 3.0f * TIME_GetDT_C() / 0.1f;
         ZDE* zde = (ZDE*)OBJ_MDFGet_C(WDUST(j).obj, 0x13, 0);
-        vector size;
-        float sz = grow + ZDE_SizeGet_C(zde);
-        size.x = sz;
-        size.y = sz;
-        size.z = sz;
-        ZDE_SizeSet_C(zde, &size);
+        float sz = ZDE_SizeGet_C(zde);
+        sz += grow;
+        ZDE_SizeSet_C(zde, (MTH_tt_Vector3*)&WV3(sz, sz, sz));
         ZDE_SortRef_C(zde, 1);
         object list[10];
         long n = ZDE_ZdeMdfGetAllOverlaps_C(zde, (OBJ**)list, 10, 1);
@@ -479,9 +480,9 @@ long RS2_Weapon::_Weapon_State_Loop() {
                     WI(vector, 0x64) = WDUST(j).pos;
                     WI(float, 0x60) = WDUST(j).time;
                     WI(long, 0x38) = 4;
-                    const vector& pa = WPosOf(WDUST(j).obj);
-                    const vector& pb = WPosOf((OBJ*)list[k].m_handle);
-                    WI(vector, 0x70) = vector(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
+                    const vector* pa;
+                    const vector* pb;
+                    WI(vector, 0x70) = WRef(vector(pb->x - pa->x, pb->y - pa->y, (pb = &WPosOf((OBJ*)list[k].m_handle))->z - (pa = &WPosOf(WDUST(j).obj))->z));
                     ((RS2_Actor_libs*)SCR_go_GetNativeObject(mdf))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
                 }
             }

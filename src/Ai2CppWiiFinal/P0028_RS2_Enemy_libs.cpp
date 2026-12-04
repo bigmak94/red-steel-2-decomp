@@ -498,7 +498,7 @@ float RS2_Enemy_libs::Enemy_GetAnimDuration(long id) {
     return ACT_ActionDurationGet_C(ENM_ACT(this), id, 0);
 }
 // ---- Enemy_PlayAnim ----
-// NONMATCHING: 98.3% string-pool blob (P0095 trick); small loop-offset register order differs
+// NONMATCHING: 99.3% only the pooled string base at offset 0 (addi r5,r29,0 vs mr) differs
 void RS2_Enemy_libs::Enemy_PlayAnim(long anim, float speed) {
     char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state ";
     SCR2CPP_Context ctx(m_scr);
@@ -513,25 +513,23 @@ void RS2_Enemy_libs::Enemy_PlayAnim(long anim, float speed) {
         return;
     }
     ACT_CurSet_C(ENM_ACT(this), anim, 0);
-    long off = 0;
-    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = off;
+    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = 0;
     FLD(long, FLD(char*, this, 0x7c), 0x2e0c) = (long)speed;
     if (FLD(long, FLD(char*, this, 0x7c), 0x2d54) != 0) {
         long i = 0;
-        for (; i < 4; i++, off += 0x1c) {
-            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0);
+        for (; i < 4; i++) {
+            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0);
             if (a != 0) {
-                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim) != 0) {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim, 0);
+                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim) != 0) {
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim, 0);
                 } else {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), 0, 1);
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), 0, 1);
                 }
             }
         }
     }
 }
 // ---- Enemy_PlayAnimForced ----
-// NONMATCHING: 98.5% string-pool blob; zero/offset register assignment differs
 void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
     char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000";
     SCR2CPP_Context ctx(m_scr);
@@ -552,29 +550,27 @@ void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
         return;
     }
     ACT_CurSet_C(ENM_ACT(this), anim, 1);
-    long off = 0;
-    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = off;
+    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = 0;
     FLD(long, FLD(char*, this, 0x7c), 0x2e0c) = (long)speed;
     if (FLD(long, FLD(char*, this, 0x7c), 0x2d54) != 0) {
         long i = 0;
-        for (; i < 4; i++, off += 0x1c) {
-            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0);
+        for (; i < 4; i++) {
+            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0);
             if (a != 0) {
                 DBG_TraceString_C(m_scr, 0, sb + 0xb4);
                 DBG_TraceInt_C(m_scr, 0, anim);
                 DBG_TraceString_C(m_scr, 0, sb + 0xf8);
                 DBG_TraceEOL_C(m_scr, 0);
-                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim) != 0) {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim, 1);
+                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim) != 0) {
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim, 1);
                 } else {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), 0, 1);
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), 0, 1);
                 }
             }
         }
     }
 }
 // ---- Enemy_PlayAnimTimed ----
-// NONMATCHING: 99% string-pool blob; one register differs in the loop
 void RS2_Enemy_libs::Enemy_PlayAnimTimed(long anim, float t, float speed) {
     char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(\000";
     SCR2CPP_Context ctx(m_scr);
@@ -592,28 +588,26 @@ void RS2_Enemy_libs::Enemy_PlayAnimTimed(long anim, float t, float speed) {
     if (t > 0.0f) {
         ACT_CurPlaySpeedSet_C(ENM_ACT(this), ACT_ActionDurationGet_C(ENM_ACT(this), anim, 0) / t);
     }
-    long off = 0;
-    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = off;
+    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = 0;
     FLD(long, FLD(char*, this, 0x7c), 0x2e0c) = (long)speed;
     if (FLD(long, FLD(char*, this, 0x7c), 0x2d54) != 0) {
         long i = 0;
-        for (; i < 4; i++, off += 0x1c) {
-            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0);
+        for (; i < 4; i++) {
+            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0);
             if (a != 0) {
-                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim) != 0) {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim, 1);
+                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim) != 0) {
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim, 1);
                     if (t > 0.0f) {
-                        ACT_CurPlaySpeedSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), ACT_ActionDurationGet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim, 0) / t);
+                        ACT_CurPlaySpeedSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), ACT_ActionDurationGet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim, 0) / t);
                     }
                 } else {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), 0, 1);
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), 0, 1);
                 }
             }
         }
     }
 }
 // ---- Enemy_PlayAnimSpeedForced ----
-// NONMATCHING: 98.8% string-pool blob; zero/offset register assignment differs
 void RS2_Enemy_libs::Enemy_PlayAnimSpeedForced(long anim, float t, float speed) {
     char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(\000\000\000\000\000\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimSpeedForced(\000";
     SCR2CPP_Context ctx(m_scr);
@@ -631,22 +625,20 @@ void RS2_Enemy_libs::Enemy_PlayAnimSpeedForced(long anim, float t, float speed) 
     if (t > 0.0f) {
         ACT_CurPlaySpeedSet_C(ENM_ACT(this), t);
     }
-    long zero = 0;
-    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = zero;
+    FLD(long, FLD(char*, this, 0x7c), 0x2e08) = 0;
     FLD(long, FLD(char*, this, 0x7c), 0x2e0c) = (long)speed;
     if (FLD(long, FLD(char*, this, 0x7c), 0x2d54) != 0) {
-        long off = zero;
         long i = 0;
-        for (; i < 4; i++, off += 0x1c) {
-            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0);
+        for (; i < 4; i++) {
+            ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0);
             if (a != 0) {
-                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim) != 0) {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), anim, 0);
+                if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim) != 0) {
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim, 0);
                     if (t > 0.0f) {
-                        ACT_CurPlaySpeedSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), t);
+                        ACT_CurPlaySpeedSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), t);
                     }
                 } else {
-                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + off, 0x3a0), 0, 0);
+                    ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), 0, 0);
                 }
             }
         }

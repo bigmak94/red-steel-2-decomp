@@ -73,6 +73,8 @@ inline float SW_Angle(vector& a, const vector& b, const vector& c) { return MTH_
 inline void SW_SightSet(OBJ* o, const vector& a, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 inline void SW_PosSetCut(OBJ* o, const vector& a) { OBJ_PosSetCut_C(o, (MTH_tt_Vector3*)&a); }
 inline vector SW_Rotate(vector& a, float f, vector& b) { vector r; MTH_VecRotate_C(&a, f, &b, &r); return r; }
+inline void SW_GravitySet(DYN* d, const vector& g) { DYN_GravitySet_C(d, (MTH_tt_Vector3*)&g); }
+inline const vector& SW_Ref(const vector& v) { return v; }
 inline void SW_SetMinMax(ZDE* z, const vector& a, const vector& b) { ZDE_SetMinMax_C(z, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 
 class RS2_EnemyManager_libs {
@@ -182,25 +184,20 @@ long RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_LastInit(ViD_tt_Stock_& stk
     OBJ_ControlApplySet_C(m_obj, 0);
     return 0;
 }
-// NONMATCHING: 99% stack slot assignment of the local vectors
 void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_ResetDyn() {
     SCR2CPP_Context ctx(m_scr);
     MDF_Reinit_C(FLD(MDF*, m_initVars, 0x100));
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    float ratio = FLD(float, m_initVars, 0x10) / FLD(float, m_initVars, 0xc);
-    vector speed = sight * ratio;
+    vector speed = SW_SightOf(m_obj) * (FLD(float, m_initVars, 0x10) / FLD(float, m_initVars, 0xc));
     DYN_SpeedSet_C(FLD(DYN*, m_initVars, 0x100), &speed);
-    vector grav(0.0f, 0.0f, 0.0f);
-    DYN_GravitySet_C(FLD(DYN*, m_initVars, 0x100), &grav);
+    SW_GravitySet(FLD(DYN*, m_initVars, 0x100), vector(0.0f, 0.0f, 0.0f));
     DYN_CrossableSet_C(FLD(DYN*, m_initVars, 0x100), 1, 0);
 }
-// NONMATCHING: 99% loop register allocation (initVars kept in r6 instead of r5)
 long RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_CheckNewNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
     long n = FLD(long, m_initVars, 0x18);
     for (long i = 0; i < n; i++) {
-        if (FLD(unsigned long, m_initVars, 0xc0 + i * 4) == (unsigned long)o.m_handle) {
+        unsigned long e = *(unsigned long*)((char*)m_initVars + i * 4 + 0xc0);
+        if (e == (unsigned long)o.m_handle) {
             return 0;
         }
     }
@@ -211,15 +208,11 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_RegisterNPC(object o) {
     FLD(long, (char*)m_initVars + FLD(long, m_initVars, 0x18) * 4, 0xc0) = (long)o.m_handle;
     FLD(long, m_initVars, 0x18) = FLD(long, m_initVars, 0x18) + 1;
 }
-// NONMATCHING: 99% stack slot assignment of the local vectors
 long RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_CheckPosNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
-    vector p;
     vector d;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-    d = p - *(vector*)((char*)m_initVars + 0x1c);
-    vector up(0.0f, 0.0f, 1.0f);
-    float ang = MTH_FloatAbs_C(MTH_VecAngle_C((MTH_tt_Vector3*)((char*)m_initVars + 0x28), &d, &up));
+    d = SW_PosOf((OBJ*)o.m_handle) - *(vector*)((char*)m_initVars + 0x1c);
+    float ang = MTH_FloatAbs_C(SW_Angle(*(vector*)((char*)m_initVars + 0x28), d, vector(0.0f, 0.0f, 1.0f)));
     float len = MTH_VecNorm_C(&d);
     if (len > 30.0f) {
         return 0;
@@ -237,15 +230,16 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_NotifyEnemyManagerStart() {
         ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyPlayerPowerAction(o, 0x12);
     }
 }
-// NONMATCHING: 99% stack frame size (0x40 vs 0x30)
+inline void SW_NotifyPPA(const object& o, long act) { ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyPlayerPowerAction(o, act); }
 void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_NotifyEnemyManagerEnd() {
     SCR2CPP_Context ctx(m_scr);
-    long n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
-    object t = *(object*)((char*)m_initVars + 0xf4);
-    long act = 0x13 + (PlrPower_Shockwave_CheckNewNPC(t) != 0);
-    for (long i = 0; i < n; i++) {
-        object o = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActive(i);
-        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_NotifyPlayerPowerAction(o, act);
+    long n;
+    long i;
+    long act;
+    n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
+    act = 0x13 + (PlrPower_Shockwave_CheckNewNPC(*(object*)((char*)m_initVars + 0xf4)) != 0);
+    for (i = 0; i < n; i++) {
+        SW_NotifyPPA(((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActive(i), act);
     }
 }
 // NONMATCHING: 94% float register assignment (aimScale/minDist) and loop-local stack slot order
@@ -295,8 +289,6 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_FindBestNPCToAim() {
         OBJ_SightSet_C(m_obj, &dir, (MTH_tt_Vector3*)((char*)m_initVars + 0x34));
     }
 }
-// NONMATCHING: 99.3% the original inlines the vector negation (fneg+ctor) as a temp below the other
-// temps; our compiler refuses to inline any 3-negation wrapper, so it is a named local here (stack slots)
 void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_CheckSightAndDust() {
     SCR2CPP_Context ctx(m_scr);
     vector sight;
@@ -312,10 +304,9 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_CheckSightAndDust() {
                     SW_PosOf(m_obj), SW_SightOf(m_obj), SW_BankOf(m_obj), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, 1.0f, 0);
         }
         if (MTH_FloatAbs_C(SW_Angle(sight, SW_SightOf(m_obj), SW_HorizonOf(m_obj))) < 0.2617994f) {
-            vector n(-((vector*)m_initVars)->x, -((vector*)m_initVars)->y, -((vector*)m_initVars)->z);
             ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e90)))
                 ->SfxManager_Fx_Launch(SW_ObjMe(), 0x40009, object(), -1, SW_ObjMe(),
-                    SW_PosOf(m_obj), SW_SightOf(m_obj), SW_BankOf(m_obj), n, 1, 1.0f, 1.0f, 0);
+                    SW_PosOf(m_obj), SW_SightOf(m_obj), SW_BankOf(m_obj), SW_Ref(vector(-((vector*)m_initVars)->x, -((vector*)m_initVars)->y, -((vector*)m_initVars)->z)), 1, 1.0f, 1.0f, 0);
         }
     }
 }

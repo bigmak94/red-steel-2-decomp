@@ -584,3 +584,19 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A dead `cmpwi rX,0` before a call: `if (x != 0) { f = f; }` (empty if, goto-next-line and identical branches
   are all removed).
 - A `beq` jumping past `bdnz` to the loop exit is a `break`, not a skipped increment: check the branch target.
+
+## Round 5 batch 0 (99%+ near-misses, +16 OK over 9 files)
+- A 99.x% diff showing only float-label `A` lines can be a WRONG CONSTANT (e.g. 0.1f vs 0.05f, 0.00001f vs 1000.0f,
+  6.976744f rounding to the wrong float; use the hex value 0x40df417c = 6.9767437f). `build/tmp/fix5_b0/whybad.py
+  <file> <sym>` prints instructions whose constant bytes differ.
+- `inline const vector& Ref(const vector& v) { return v; }` around an out-of-line ctor temp (`F(.., Ref(vector(..)))`,
+  `X = Ref(vector(..))`) makes the later copy / `__as__` read the temp from its stack slot instead of the ctor's r3.
+- Inline wrappers with a variable float parameter are never inlined; for a splat vector write `float sz = Get();
+  sz += k;` and pass `(MTH_tt_Vector3*)&V3(sz, sz, sz)` with an init-list struct V3.
+- Load a loop entry into `unsigned long e = entry;` before `if (e == (unsigned long)o.m_handle)`: fixes base-first
+  `add` and `cmplw` operand order.
+- A named float local read in two compares can shift volatile registers; write the load directly in each compare.
+- A call-result object passed through `inline void Notify(const object& o, long a)` stays a temp copied into the
+  argument; a named local takes the top slot.
+- Loop-body locals moved to function scope (uninitialised, assigned in place) take the target's register.
+- Reload of a handle for its second use: `e = (OBJ*)*(void* volatile*)&h.m_handle;`.
