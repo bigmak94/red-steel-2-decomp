@@ -951,3 +951,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   a register and re-adds the index per use like the original; `(char*)m_initVars + k*S + D` caches base+offset.
 - `bestD == -1.0f` inside a loop: write the literal, not a named local (named local leaves a dead lis in a saved reg).
 - `float circ = r * K;` named once and reused in two divisions fixed a swapped float register order.
+
+## Round 6 batch 7 (P0044 Enemy 17 -> 18, P0377 SafePlace Shop 49 -> 53/53)
+- An extra dead `b` after a switch case (target one instruction larger): the case had a dead store before continue
+  (`case 2: case 5: f28 = 0.0f; continue;`); a bare continue is folded away.
+- Compiler `divw/mullw/subf` with the divisor in a register = `x % 10`; `x - (x/10)*10` gives mulli.
+- `last = count; last--;` fixes a li/subi order where `last = count - 1` does not.
+- Stack slots all running downward in statement order (argument copies mixed with vector temps): no named locals in the
+  original; rewrite every engine out-pointer call as a by-value wrapper inside the consuming expression.
+- Target loads m_initVars before the other arguments and reuses it for a pointer argument: inline `const vector&`
+  wrapper around the call (`SP_HorSet(o, vAvgUpdate(...), SPV(0xf4))`).

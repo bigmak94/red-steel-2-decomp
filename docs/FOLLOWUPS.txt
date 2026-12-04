@@ -198,3 +198,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   if (f <= TIME_Get_C()).
 - Logic changes following the binary (round 6 batch 8, review): P0340 EPM_CircleUpdate slot update when the timer is
   <= 0.0f (was > 0), in-front flag cleared when dot <= 0.8f (was > 0.8).
+- Logic changes following the binary (round 6 batch 7, review): P0377 Update3DRepresentation PC_HideCrosshair on the
+  player controller from universe 0x13e70 in both branches (was IVP(0x18)), extra OBJ_HorizonGet_C removed; UpdateMove
+  m_initVars+0x84 = 0 and Hud_DisplayHoldZToQuit(0) restored at the end of the first block; CheckPlayerPresence tests
+  OBJ_MDFGet_C(ov[i], 0, 0) (was raw ov[i]).

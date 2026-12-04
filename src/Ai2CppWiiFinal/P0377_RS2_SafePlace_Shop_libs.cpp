@@ -138,6 +138,7 @@ void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
 long SCR_IsModel_C(SCR*, unsigned long);
 struct RS2_Menu_libs { void Menu_Shop_Open(object o, long l); void Menu_Shop_Close(long l); };
 struct RS2_Hud_libs { void Hud_DisplayHoldZToQuit(long l); void RS2_Hud_IngredientTooltips_On(object o, float f, unsigned short* s, long l); void RS2_Hud_IngredientTooltips_Off(); };
+struct V3 { float x, y, z; V3(float a, float b, float c) : x(a), y(b), z(c) {} };
 static const unsigned short kEmptyW[4] = {0, 0, 0, 0};
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 #define IVP(off) (*(void**)((char*)m_initVars + (off)))
@@ -152,27 +153,29 @@ struct RS2_InputManager_libs { MTH_tt_Matrix44 InputManager_GetWiiMotionPlusOrie
 
 // ---- functions ----
 
-// NONMATCHING: 96% wide-string/digit loop register and stack-slot order (mullw vs mulli, string pool register reuse)
 long RS2_SafePlace_Shop_libs::Shop_MoneyFormat(long value) {
     SCR2CPP_Context ctx(m_scr);
     long buf[16];
     long digits[15];
+    long last;
+    long count;
+    long j;
     SCR_string2unichar_C(buf, "$", SCR_wstrlen_C(SCR_string2wstring_C("$")));
     if (value == 0) {
         SCR_strappend_i_C(buf, 0xf, value);
-        long rv = SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(buf)));
-        return rv;
+        last = SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(buf)));
+        return last;
     }
-    long count = 0;
-    long i = 0;
+    count = 0;
     while (value > 0) {
-        digits[i] = value - (value / 10) * 10;
+        digits[count] = value % 10;
         count++;
         value = value / 10;
-        i++;
     }
-    long last = count - 1;
-    for (long j = 0; j < count; j++) {
+    j = 0;
+    last = count;
+    last--;
+    for (; j < count; j++) {
         long idx = last - j;
         if (j > 0) {
             if ((idx + 1) % 3 == 0) {
@@ -181,8 +184,8 @@ long RS2_SafePlace_Shop_libs::Shop_MoneyFormat(long value) {
         }
         SCR_strappend_i_C(buf, 0xf, digits[idx]);
     }
-    long rv = SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(buf)));
-    return rv;
+    last = SCR_wstring2int_C(SCR_string2wstring_C(SCR_unichar2string_C(buf)));
+    return last;
 }
 
 void RS2_SafePlace_Shop_libs::RS2_SafePlace_Shop_UpdateObject(long, long) {
@@ -230,44 +233,39 @@ void RS2_SafePlace_Shop_libs::SafePlaceManager_SetSnapToPage() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e84)))->Hud_DisplayHoldZToQuit(0);
 }
 
-// NONMATCHING: 91% early-exit / shared epilogue layout (object loop block order)
 void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_CheckPlayerPresence() {
     SCR2CPP_Context ctx(m_scr);
-    if (((RS2_Dialog_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13eb0)))->Dialog_IsPlaying() != 0) {
-        return;
-    }
-    void* h = *(void**)((char*)m_initVars + 0x10);
-    if (h != 0 && ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)h))->PawnPlr_IsCombatModeActive() != 0) {
+    void* h;
+    if (((RS2_Dialog_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13eb0)))->Dialog_IsPlaying() != 0
+        || ((h = *(void**)((char*)m_initVars + 0x10)) != 0 && ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)h))->PawnPlr_IsCombatModeActive() != 0)) {
         return;
     }
     OBJ* ov[5];
     ov[0] = 0; ov[1] = 0; ov[2] = 0; ov[3] = 0; ov[4] = 0;
     long n = ZDE_ZdeMdfGetAllOverlaps_C(*(ZDE**)((char*)m_initVars + 0x8), ov, 5, 4);
-    for (long i = 0; i < n; i++) {
-        OBJ* o = ov[i];
-        if (o == 0) {
-            continue;
-        }
-        if (SCR_IsModel_C((SCR*)o, lbl_1_bss_E04) == 0) {
-            continue;
-        }
-        if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
+    if (n > 0) {
+        for (long i = 0; i < n; i++) {
+            OBJ* o = OBJ_MDFGet_C(ov[i], 0, 0);
+            if (o == 0) {
+                continue;
+            }
+            if (SCR_IsModel_C((SCR*)o, lbl_1_bss_E04) == 0) {
+                continue;
+            }
+            if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
+            } else if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
+                ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
+            }
             return;
         }
-        if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
-        }
-        return;
     }
     vector pos;
     OBJ_PosGet_C((OBJ*)lbl_1_bss_E00, (MTH_tt_Vector3*)&pos);
     if (ZDE_ZdePosOverlap_C(*(ZDE**)((char*)m_initVars + 0x8), (MTH_tt_Vector3*)&pos)) {
         if (RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsPlayerLookingAtMe()) {
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_NotifyNearIngredient(ObjMe());
-            return;
-        }
-        if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
+        } else if (((Ingredient_LIB*)this)->LibIngredient_IsMinigameExited()) {
             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
         }
         return;
@@ -275,152 +273,113 @@ void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_CheckPlayerPresence() {
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x18)))->PC_UnregisterNearIngredient(ObjMe());
 }
 
-// NONMATCHING: 88% Matrix44 temporaries stack layout (frame 0x650 vs 0x5f0), vector copies, 12-case switch order
+inline vector SP_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_View3D(const vector& v) { vector r; CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_View3DV(const V3& v) { vector r; CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline float SP_Dot(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline float SP_Dist(const vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline void SP_SightSet(OBJ* o, const vector& s, const vector& u) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&u); }
+inline void SP_BankSet(OBJ* o, const vector& s, const vector& u) { OBJ_BankingSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&u); }
+inline void SP_PosSet(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
+#define SPV(off) (*(vector*)((char*)m_initVars + (off)))
+inline MTH_tt_Matrix44 SP_M44Mul(const MTH_tt_Matrix44& a, const MTH_tt_Matrix44& b) { MTH_tt_Matrix44 r; MTH_M44Mul_C((MTH_tt_Matrix44*)&a, (MTH_tt_Matrix44*)&b, &r); return r; }
+inline MTH_tt_Matrix44 SP_M44Inv(const MTH_tt_Matrix44& a) { MTH_tt_Matrix44 r; MTH_M44Invert_C((MTH_tt_Matrix44*)&a, &r); return r; }
+inline MTH_tt_Matrix44 SP_RotOf(OBJ* o) { MTH_tt_Matrix44 r; OBJ_RotationGetM44_C(o, &r); return r; }
+inline vector SP_M44SightOf(MTH_tt_Matrix44& m) { vector r; MTH_M44SightGet_C(&m, (MTH_tt_Vector3*)&r); return r; }
+inline vector SP_G2L(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline void SP_RotAx(OBJ* o, const vector& v, float a) { OBJ_RotateAroundLocalAxis_C(o, (MTH_tt_Vector3*)&v, a); }
+inline void SP_HorSet(OBJ* o, const vector& h, const vector& u) { OBJ_HorizonSet_C(o, (MTH_tt_Vector3*)&h, (MTH_tt_Vector3*)&u); }
+inline void SP_RotSet(OBJ* o, const MTH_tt_Matrix44& m) { OBJ_RotationSetM44_C(o, (MTH_tt_Matrix44*)&m); }
+#define SP_O ((OBJ*)IVP(0x8c))
+#define SP_HALFPI 1.5707964f
 void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_Update3DRepresentation() {
     SCR2CPP_Context ctx(m_scr);
     float f31 = MTH_FloatLimit_C((TIME_Get_C() - *(float*)((char*)m_initVars + 0x16c)) / *(float*)((char*)m_initVars + 0x14c), 0.0f, 1.0f);
-    float l = *(float*)((char*)m_initVars + 0x14c);
-    vector v290(l, l, l);
-    vector v29c = v290;
-    vector v2a8 = *(vector*)((char*)m_initVars + 0x9c);
-    vector v2b4 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), v2a8, v29c, TIME_GetDT_C());
-    OBJ_PosSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2b4);
+    OBJ_PosSet_C(SP_O, (MTH_tt_Vector3*)&vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), SPV(0x9c), vector(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c)), TIME_GetDT_C()));
     if (*(long*)((char*)m_initVars + 0x88) != 0) {
         *(long*)((char*)m_initVars + 0x64) = (long)(128.0f * (1.0f - f31));
         MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x60), 0, 2, *(long*)((char*)m_initVars + 0x64));
-        vector v260(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c));
-        vector v26c = *(vector*)((char*)m_initVars + 0xe8);
-        vector v284 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), v26c, v260, TIME_GetDT_C());
-        OBJ_HorizonSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v284, (MTH_tt_Vector3*)((char*)m_initVars + 0xf4));
+        SP_HorSet(SP_O, vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), SPV(0xe8), vector(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c)), TIME_GetDT_C()), SPV(0xf4));
     } else {
         *(long*)((char*)m_initVars + 0x64) = (long)(128.0f * f31);
         MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x60), 0, 2, *(long*)((char*)m_initVars + 0x64));
         if (*(long*)((char*)m_initVars + 0x50) != 0 && *(long*)((char*)m_initVars + 0x154) != 0) {
             *(long*)((char*)m_initVars + 0x170) = 1;
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x18)))->PC_HideCrosshair(1);
-            vector v248(0.5f, 0.5f, *(float*)((char*)m_initVars + 0x18c));
-            vector v254;
-            CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&v248, (MTH_tt_Vector3*)&v254);
-            *(vector*)((char*)m_initVars + 0x9c) = v254;
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e70)))->PC_HideCrosshair(1);
+            SPV(0x9c) = SP_View3DV(V3(0.5f, 0.5f, *(float*)((char*)m_initVars + 0x18c)));
             *(float*)((char*)m_initVars + 0x14c) = 0.1f;
             MTH_tt_Matrix44 m588 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x14)))->InputManager_GetWiiMotionPlusOrientation(0);
+            MTH_tt_Matrix44 m548;
             MTH_tt_Matrix44 m508;
+            MTH_tt_Matrix44 m4c8;
+            MTH_tt_Matrix44 m488;
             MTH_M44SetIdentity_C(&m508);
-            vector v23c;
-            MTH_M44SightGet_C(&m508, (MTH_tt_Vector3*)&v23c);
-            vector v2f0 = -v23c;
+            vector v2f0 = -SP_M44SightOf(m508);
             vector v2e4;
             MTH_M44BankingGet_C(&m508, (MTH_tt_Vector3*)&v2e4);
             MTH_M44SightSet_C(&m508, (MTH_tt_Vector3*)&v2e4);
             MTH_M44BankingSet_C(&m508, (MTH_tt_Vector3*)&v2f0);
-            OBJ_RotationSetM44_C((OBJ*)IVP(0x8c), &m508);
-            MTH_tt_Matrix44 m548;
+            OBJ_RotationSetM44_C(SP_O, &m508);
             MTH_M44SetIdentity_C(&m548);
-            MTH_tt_Matrix44 m408;
-            MTH_M44Invert_C(&m508, &m408);
-            MTH_tt_Matrix44 m448;
-            MTH_M44Mul_C(&m408, &m548, &m448);
-            MTH_tt_Matrix44 m4c8 = m448;
-            MTH_tt_Matrix44 m3c8;
-            MTH_M44Mul_C(&m548, &m4c8, &m3c8);
-            m548 = m3c8;
-            OBJ_RotationSetM44_C((OBJ*)IVP(0x8c), &m588);
-            MTH_tt_Matrix44 m388;
-            MTH_M44Mul_C(&m588, &m4c8, &m388);
-            m588 = m388;
-            MTH_tt_Matrix44 m488;
+            m4c8 = SP_M44Mul(SP_M44Inv(m508), m548);
+            m548 = SP_M44Mul(m548, m4c8);
+            OBJ_RotationSetM44_C(SP_O, &m588);
+            m588 = SP_M44Mul(m588, m4c8);
             OBJ_RotationGetM44_C(MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x18)))->PC_GetCamera()), &m488);
-            OBJ_RotationSetM44_C((OBJ*)IVP(0x8c), &m588);
-            long c = *(long*)((char*)m_initVars + 0x174);
-            if ((unsigned long)c <= 0xb) {
-                switch (c) {
-                case 0: { vector a(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); } break;
-                case 1: { vector a(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); } break;
-                case 2: { vector a(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); } break;
-                case 3: { vector a(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); } break;
-                case 4: { vector a(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); } break;
-                case 5: { vector a(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); } break;
-                case 6: { vector a(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); } break;
-                case 7: { vector a(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); } break;
-                case 8: { vector a(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); vector d(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&d, 1.5707964f); } break;
-                case 9: { vector a(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); vector d(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&d, 1.5707964f); } break;
-                case 10: { vector a(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); vector d(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&d, 1.5707964f); } break;
-                case 11: { vector a(0.0f, 0.0f, 1.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&a, 1.5707964f); vector b(0.0f, 1.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&b, 1.5707964f); vector d(1.0f, 0.0f, 0.0f); OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&d, 1.5707964f); } break;
-                }
+            OBJ_RotationSetM44_C(SP_O, &m588);
+            switch (*(long*)((char*)m_initVars + 0x174)) {
+            case 0: SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); break;
+            case 1: SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); break;
+            case 2: SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); break;
+            case 3: SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); break;
+            case 4: SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); break;
+            case 5: SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); break;
+            case 6: SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); break;
+            case 7: SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); break;
+            case 8: SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); break;
+            case 9: SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); break;
+            case 10: SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); break;
+            case 11: SP_RotAx(SP_O, vector(0.0f, 0.0f, 1.0f), SP_HALFPI); SP_RotAx(SP_O, vector(0.0f, 1.0f, 0.0f), SP_HALFPI); SP_RotAx(SP_O, vector(1.0f, 0.0f, 0.0f), SP_HALFPI); break;
             }
-            MTH_tt_Matrix44 m308;
-            OBJ_RotationGetM44_C((OBJ*)IVP(0x8c), &m308);
-            MTH_tt_Matrix44 m348;
-            MTH_M44Mul_C(&m308, &m488, &m348);
-            OBJ_RotationSetM44_C((OBJ*)IVP(0x8c), &m348);
+            OBJ_RotationSetM44_C(SP_O, &SP_M44Mul(SP_RotOf(SP_O), m488));
             *(long*)((char*)m_initVars + 0x150) = 1;
         } else {
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x18)))->PC_HideCrosshair(0);
-            vector vf8;
-            CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0x184), (MTH_tt_Vector3*)&vf8);
-            *(vector*)((char*)m_initVars + 0x9c) = vf8;
+            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e70)))->PC_HideCrosshair(0);
+            SPV(0x9c) = SP_View3D(SPV(0x184));
             if (*(long*)((char*)m_initVars + 0x150) != 0) {
                 *(long*)((char*)m_initVars + 0x150) = 0;
             }
-            vector vec;
-            OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vec);
-            float dist = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_initVars + 0x9c), (MTH_tt_Vector3*)&vec);
-            if (MTH_FloatNullToler_C(dist, 0.01f) != 0) {
+            if (MTH_FloatNullToler_C(SP_Dist(SPV(0x9c), SP_PosOf(SP_O)), 0.01f) != 0) {
                 if (*(long*)((char*)m_initVars + 0x154) == 0) {
-                    vector ve0(0.0f, 0.0f, 1.0f);
-                    *(vector*)((char*)m_initVars + 0x6c) = ve0;
-                    vector vbc;
-                    OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vbc);
-                    vector vc8;
-                    MTH_VecLocalToGlobal_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0x178), (MTH_tt_Vector3*)&vc8);
-                    vector vc8b;
-                    OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vc8b);
-                    vector vd4 = vc8b + vc8;
-                    *(vector*)((char*)m_initVars + 0x78) = vd4;
+                    SPV(0x6c) = vector(0.0f, 0.0f, 1.0f);
+                    SPV(0x78) = SP_PosOf(SP_O) + SP_L2G(SP_O, SPV(0x178));
                     *(long*)((char*)m_initVars + 0x154) = 1;
                 }
-                vector va4;
-                MTH_VecGlobalToLocal_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0x6c), (MTH_tt_Vector3*)&va4);
-                vector vb0;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&va4, (MTH_tt_Vector3*)&vb0);
-                OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vb0, 0.02f);
+                SP_RotAx(SP_O, SP_Normed(SP_G2L(SP_O, SPV(0x6c))), 0.02f);
                 vector v2d8;
-                OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2d8);
+                OBJ_HorizonGet_C(SP_O, (MTH_tt_Vector3*)&v2d8);
                 vector v2cc;
-                OBJ_SightGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2cc);
+                OBJ_SightGet_C(SP_O, (MTH_tt_Vector3*)&v2cc);
                 vector v2c0;
-                OBJ_BankingGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2c0);
-                vector v98 = v2d8;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&v2d8, (MTH_tt_Vector3*)&v98);
-                v2d8 = v98;
-                vector v8c = v2cc;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&v2cc, (MTH_tt_Vector3*)&v8c);
-                v2cc = v8c;
-                vector v80 = v2c0;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&v2c0, (MTH_tt_Vector3*)&v80);
-                v2c0 = v80;
-                OBJ_SightSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2cc, (MTH_tt_Vector3*)&v2c0);
-                OBJ_BankingSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2c0, (MTH_tt_Vector3*)&v2cc);
-                OBJ_HorizonSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2d8, (MTH_tt_Vector3*)&v2c0);
+                OBJ_BankingGet_C(SP_O, (MTH_tt_Vector3*)&v2c0);
+                v2d8 = SP_Normed(v2d8);
+                v2cc = SP_Normed(v2cc);
+                v2c0 = SP_Normed(v2c0);
+                OBJ_SightSet_C(SP_O, (MTH_tt_Vector3*)&v2cc, (MTH_tt_Vector3*)&v2c0);
+                OBJ_BankingSet_C(SP_O, (MTH_tt_Vector3*)&v2c0, (MTH_tt_Vector3*)&v2cc);
+                OBJ_HorizonSet_C(SP_O, (MTH_tt_Vector3*)&v2d8, (MTH_tt_Vector3*)&v2c0);
             } else {
-                vector v44(0.0f, 0.0f, 1.0f);
-                vector v50(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c));
-                vector v5c = *(vector*)((char*)m_initVars + 0x140);
-                vector v68 = v50;
-                vector v74 = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), v5c, v68, TIME_GetDT_C());
-                OBJ_HorizonSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v74, (MTH_tt_Vector3*)&v44);
+                SP_HorSet(SP_O, vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), SPV(0x140), vector(*(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c), *(float*)((char*)m_initVars + 0x14c)), TIME_GetDT_C()), vector(0.0f, 0.0f, 1.0f));
                 *(long*)((char*)m_initVars + 0x154) = 0;
             }
         }
     }
-    vector v14;
-    v14 = -*(vector*)((char*)m_initVars + 0x178);
-    vector v20;
-    MTH_VecLocalToGlobal_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v14, (MTH_tt_Vector3*)&v20);
-    vector v2c;
-    OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2c);
-    vector v38 = v2c + v20;
-    OBJ_PosSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v38);
+    SP_PosSet(SP_O, SP_PosOf(SP_O) + SP_L2G(SP_O, -SPV(0x178)));
 }
 
 long RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_IsTrainingSessionLaunched() {
@@ -438,69 +397,35 @@ long RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_GetShopPhase() {
     return rv;
 }
 
-// NONMATCHING: 97% local vector stack-slot order (temporaries of the matrix-free branch)
 void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_UpdateMove() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x8c) == 0) {
         return;
     }
     if (*(long*)((char*)m_initVars + 0x84) != 0) {
-        vector v15c;
-        OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v15c);
-        *(vector*)((char*)m_initVars + 0x78) = v15c;
+        SPV(0x78) = SP_PosOf((OBJ*)IVP(0x8c));
         *(float*)((char*)m_initVars + 0x14c) = 0.1f;
-        vector v150;
-        OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v150);
-        *(vector*)((char*)m_initVars + 0x90) = v150;
-        vector v144;
-        CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0x184), (MTH_tt_Vector3*)&v144);
-        *(vector*)((char*)m_initVars + 0x9c) = v144;
+        SPV(0x90) = SP_PosOf((OBJ*)IVP(0x8c));
+        SPV(0x9c) = SP_View3D(SPV(0x184));
         OBJ_ControlRenderSet_C((OBJ*)IVP(0x58), 1);
         OBJ* cam = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x18)))->PC_GetCamera());
-        vector v120(0.0f, 0.0f, 1.0f);
-        vector v12c;
-        OBJ_SightGet_C(cam, (MTH_tt_Vector3*)&v12c);
-        vector v138 = -v12c;
-        OBJ_SightSet_C((OBJ*)IVP(0x58), (MTH_tt_Vector3*)&v138, (MTH_tt_Vector3*)&v120);
-        vector v108;
-        OBJ_SightGet_C((OBJ*)IVP(0x58), (MTH_tt_Vector3*)&v108);
-        vector v114;
-        OBJ_BankingGet_C(cam, (MTH_tt_Vector3*)&v114);
-        OBJ_BankingSet_C((OBJ*)IVP(0x58), (MTH_tt_Vector3*)&v114, (MTH_tt_Vector3*)&v108);
-        vector vf0(0.5f, 0.5f, 0.1f + *(float*)((char*)m_initVars + 0x18c));
-        vector vfc;
-        CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)&vf0, (MTH_tt_Vector3*)&vfc);
-        OBJ_PosSet_C((OBJ*)IVP(0x58), (MTH_tt_Vector3*)&vfc);
+        SP_SightSet((OBJ*)IVP(0x58), -SP_SightOf(cam), vector(0.0f, 0.0f, 1.0f));
+        SP_BankSet((OBJ*)IVP(0x58), SP_BankOf(cam), SP_SightOf((OBJ*)IVP(0x58)));
+        SP_PosSet((OBJ*)IVP(0x58), SP_View3DV(V3(0.5f, 0.5f, 0.1f + *(float*)((char*)m_initVars + 0x18c))));
         MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x60), 0, 2, *(long*)((char*)m_initVars + 0x64));
-        float t = TIME_Get_C();
-        *(float*)((char*)m_initVars + 0x16c) = t;
-        vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), *(vector*)((char*)m_initVars + 0x90));
-        vector vd8;
-        OBJ_BankingGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vd8);
-        *(vector*)((char*)m_initVars + 0xf4) = vd8;
-        vector vcc;
-        OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vcc);
-        *(vector*)((char*)m_initVars + 0xe8) = vcc;
-        vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), *(vector*)((char*)m_initVars + 0xe8));
-        vector va8;
-        OBJ_HorizonGet_C(cam, (MTH_tt_Vector3*)&va8);
-        vector vb4;
-        OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vb4);
-        float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&vb4, (MTH_tt_Vector3*)&va8);
-        if (dot < 0.0f) {
-            vector v90(-1.0f, 0.0f, 1.5f);
-            vector v9c;
-            MTH_VecLocalToGlobal_C(cam, (MTH_tt_Vector3*)&v90, (MTH_tt_Vector3*)&v9c);
-            *(vector*)((char*)m_initVars + 0x140) = v9c;
+        *(float*)((char*)m_initVars + 0x16c) = TIME_Get_C();
+        vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), SPV(0x90));
+        SPV(0xf4) = SP_BankOf((OBJ*)IVP(0x8c));
+        SPV(0xe8) = SP_HorOf((OBJ*)IVP(0x8c));
+        vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), SPV(0xe8));
+        if (SP_Dot(SP_HorOf((OBJ*)IVP(0x8c)), SP_HorOf(cam)) < 0.0f) {
+            SPV(0x140) = SP_L2G(cam, vector(-1.0f, 0.0f, 1.5f));
         } else {
-            vector v78(1.0f, 0.0f, 1.5f);
-            vector v84;
-            MTH_VecLocalToGlobal_C(cam, (MTH_tt_Vector3*)&v78, (MTH_tt_Vector3*)&v84);
-            *(vector*)((char*)m_initVars + 0x140) = v84;
+            SPV(0x140) = SP_L2G(cam, vector(1.0f, 0.0f, 1.5f));
         }
-        vector v6c;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + 0x140), (MTH_tt_Vector3*)&v6c);
-        *(vector*)((char*)m_initVars + 0x140) = v6c;
+        SPV(0x140) = SP_Normed(SPV(0x140));
+        *(long*)((char*)m_initVars + 0x84) = 0;
+        ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e84)))->Hud_DisplayHoldZToQuit(0);
     }
     SafePlaceManager_Shop_Update3DRepresentation();
     long ph = SafePlaceManager_Shop_GetShopPhase();
@@ -511,25 +436,15 @@ void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_UpdateMove() {
     }
     *(long*)((char*)m_initVars + 0x88) = 1;
     *(long*)((char*)m_initVars + 0x154) = 0;
-    *(vector*)((char*)m_initVars + 0x9c) = *(vector*)((char*)m_initVars + 0x90);
-    vector v60;
-    OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v60);
-    *(vector*)((char*)m_initVars + 0x90) = v60;
-    vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), *(vector*)((char*)m_initVars + 0x90));
-    vector v3c;
-    OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v3c);
-    vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), v3c);
+    SPV(0x9c) = SPV(0x90);
+    SPV(0x90) = SP_PosOf((OBJ*)IVP(0x8c));
+    vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa8), SPV(0x90));
+    vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), SP_HorOf((OBJ*)IVP(0x8c)));
     *(float*)((char*)m_initVars + 0x14c) = 0.05f;
     *(float*)((char*)m_initVars + 0x16c) = TIME_Get_C();
 L17F0:
     if (*(long*)((char*)m_initVars + 0x88) != 0) {
-        vector v18;
-        MTH_VecLocalToGlobal_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0x178), (MTH_tt_Vector3*)&v18);
-        vector v24;
-        OBJ_PosGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v24);
-        vector v30 = v24 + v18;
-        float dist = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_initVars + 0x9c), (MTH_tt_Vector3*)&v30);
-        if (MTH_FloatNullToler_C(dist, 0.01f) != 0) {
+        if (MTH_FloatNullToler_C(SP_Dist(SPV(0x9c), SP_PosOf((OBJ*)IVP(0x8c)) + SP_L2G((OBJ*)IVP(0x8c), SPV(0x178))), 0.01f) != 0) {
             *(long*)((char*)m_initVars + 0x44) = 0;
             OBJ_PosSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0x9c));
             OBJ_HorizonSet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0xe8), (MTH_tt_Vector3*)((char*)m_initVars + 0xf4));

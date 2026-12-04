@@ -1159,10 +1159,10 @@ L_C3EC:
     return 2;
 }
 
+inline const vector& DL_Ref(const vector& v) { return v; }
 inline void DL_SightSet(OBJ* o, vector& d, const vector& up) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&up); }
 // _Enemy_State_DeathLift__9RS2_EnemyFv
 #define UNIV_NATIVE(off) ((void*)SCR_go_GetNativeObject((SCR*)E_P(SCR_go_GetUniverseInit(), (off))))
-// NONMATCHING: 98.1% this-pointer copy scheduled before the landing-scale branch; __as__ source via mr instead of addi
 long RS2_Enemy::_Enemy_State_DeathLift() {
     long r28;
     long n1;
@@ -1254,14 +1254,13 @@ L_C6D0:
     SCR_SetMetaLabel(0x37);
 S37:
     n3 = 0;
-    fm = 0.0f;
     goto L_C7B4;
 L_C730:
     if (n3++ == 0) goto L_C7A8;
     return 1;
 L_C748:
     if (E_L(m_vars, 0x1a3c) != 0) goto L_C764;
-    if (E_F(m_vars, 0x4d4) > fm) goto L_C770;
+    if (E_F(m_vars, 0x4d4) > 0.0f) goto L_C770;
 L_C764:
     SCR_SetMetaLabel(0);
     goto L_C7B4;
@@ -1285,7 +1284,7 @@ L_C7C0:
 L_C800:
     {
         float lf;
-        if (E_L(m_vars, 0x1a64) != 0) lf = 1.3f;
+        if (*(volatile long*)((char*)m_vars + 0x1a64) != 0) lf = 1.3f;
         else lf = 1.0f;
         Enemy_Sfx_Landing(lf);
     }
@@ -1330,13 +1329,12 @@ L_C920:
     SCR_SetMetaLabel(0x3a);
 S3A:
     n4 = 0;
-    fm = 0.0f;
     goto L_CBC8;
 L_CAB8:
     if (n4++ == 0) goto L_CBBC;
     return 1;
 L_CAD0:
-    if (E_F(m_vars, 0x4d4) > fm) goto L_CAEC;
+    if (E_F(m_vars, 0x4d4) > 0.0f) goto L_CAEC;
     SCR_SetMetaLabel(0);
     goto L_CBC8;
 L_CAEC:
@@ -1344,11 +1342,11 @@ L_CAEC:
     if (E_L(m_vars, 0x598) == 0) goto L_CBA8;
     {
         vector d = ENPosOf((OBJ*)E_L(m_vars, 0x598)) - ENPosOf(m_obj);
-        d.z = fm;
+        d.z = 0.0f;
         if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&d) == 0) goto L_CB80;
         {
             vector* s44;
-            d = vector(-s44->x, -s44->y, -(s44 = &ENSightOf((OBJ*)lbl_1_bss_248))->z);
+            d = DL_Ref(vector(-s44->x, -s44->y, -(s44 = &ENSightOf((OBJ*)lbl_1_bss_248))->z));
         }
     L_CB80:
         DL_SightSet((OBJ*)E_L(m_vars, 0x4e8), d, vector(0.0f, 0.0f, 1.0f));
@@ -1707,12 +1705,13 @@ L_check:
     return 2;
 }
 
+inline const vector& GM_Ref(const vector& v) { return v; }
 inline vector GM_GridPos(GRIP* g, vector& p) { vector r; GRID_PosGet_C((GRI*)g, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
 inline vector GM_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 inline vector GM_Rotated(vector& a, float ang, const vector& ax) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&a, ang, (MTH_tt_Vector3*)&ax, (MTH_tt_Vector3*)&r); return r; }
 // _Enemy_Action_GridMove__9RS2_EnemyFv
 #define GM_V(off) (*(vector*)((char*)m_vars + (off)))
-// NONMATCHING: 98.2% register numbering differs throughout; the original keeps a dead `b` for the case 2/5 continue block of the angle switch
+// NONMATCHING: 98.5% saved-register numbering only (this r23 vs r24, loop vars); instructions, stack slots and layout identical. Insensitive to declaration order / variable naming / autoperm
 long RS2_Enemy::_Enemy_Action_GridMove() {
     GRIP* g;
     long n;
@@ -1885,9 +1884,10 @@ L_DF24:
             break;
         case 2:
         case 5:
+            f28 = 0.0f;
             continue;
         }
-        if (r24 == 1) f28 = f28 * -1.0f;
+        if (r24 == 1) f28 *= -1.0f;
         vector ve8 = v100;
         ve8 = GM_Rotated(ve8, f28, vector(0.0f, 0.0f, 1.0f));
         vector vdc;
@@ -1915,9 +1915,9 @@ L_DF24:
             r26 = r24;
         }
         if (r27 == 5) {
-            vector* z = &vector(0.0f, 0.0f, 0.0f);
+            const vector& z = GM_Ref(vector(0.0f, 0.0f, 0.0f));
             r0 = 0;
-            if (z->x != vf4.x || z->y != vf4.y || z->z != vf4.z) r0 = 1;
+            if (z.x != vf4.x || z.y != vf4.y || z.z != vf4.z) r0 = 1;
             if (r0 != 0) {
                 GM_V(0xa80) = vf4;
                 E_L(m_vars, 0xa7c) = r22;
