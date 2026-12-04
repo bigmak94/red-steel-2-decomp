@@ -693,3 +693,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   (`lvl > a` vs `a > lvl` is easy to invert; two inverted upgrade checks found).
 - Wait loop `if (st++ == 0) goto X;` must jump to the `st--` tail label, not the body (body ran twice in
   TeleportMap_Init); other state functions may carry the same bug.
+
+## Round 5 batch 6 (+14 OK; P0177, P0178, P0180 fully matched)
+- Files with NO float literals can take `#pragma pool_data on` + `#pragma readonly_strings on` at the top with real
+  string literals (P0179, +2, nothing broke).
+- `addi r4,base; addi r0,end; li r3,0; stw` loop = default-ctor loop of `object X[N]`. Hand-written zero loops:
+  declare the start pointer before the end pointer.
+- Call result returned in an earlier dead local's register: `long rv;` declared after the other locals,
+  `rv = f(); return rv;`.
+- Loops sharing a counter register: separate variables, then permute their declaration order.
+- `f(x) + d` with swapped `add` operands: no named local in the original; write `Get_A(f) + Get_B(f)` (right operand
+  evaluated first).
+- `fmuls (x, k)`: inline `MulK(const vector& v, float k)` applied to a temp vector with a literal k.
+- TOOLING: `fmatch.py check <file> <symbol>` can score differently from a whole-file check (88% vs 99.9% on the same
+  source); compare whole-file scores only.

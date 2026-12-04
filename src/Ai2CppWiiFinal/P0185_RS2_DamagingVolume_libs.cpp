@@ -129,7 +129,6 @@ void RS2_DamagingVolume_libs::DV_PlayBreath() {
     }
 }
 
-// NONMATCHING: 99.8% li order of the loop counter/offset (r29/r31) differs
 // DV_OnPlayerEnterZone__23RS2_DamagingVolume_libsF6object
 void RS2_DamagingVolume_libs::DV_OnPlayerEnterZone(object o) {
     long off;
@@ -251,7 +250,6 @@ void RS2_DamagingVolume_libs::DV_DealDamage(long a, MDF* m) {
     ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB()->Actor_TakeDamage(s);
 }
 
-// NONMATCHING: 99.8% loop counter register (r21/r22) differs
 // DV_CheckCollisions__23RS2_DamagingVolume_libsFv
 void RS2_DamagingVolume_libs::DV_CheckCollisions() {
     unsigned long* K = (unsigned long*)&lbl_1_bss_640;
@@ -263,17 +261,20 @@ void RS2_DamagingVolume_libs::DV_CheckCollisions() {
     long E[10];
     long nD = 0;
     long nE = 0;
+    long b;
+    long a;
+    long c;
     DV_CheckPlayerInZone();
     long n = MTH_IntMin_C(ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)DVV(long, 0x40), (OBJ**)A, 10, 1), 10);
-    for (long i = 0; i < n; i++) {
-        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[i], K[1]);
+    for (a = 0; a < n; a++) {
+        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[a], K[1]);
         if (r != 0) {
             D[nD] = r;
             nD++;
         }
     }
-    for (long j = 0; j < n; j++) {
-        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[j], K[0]);
+    for (b = 0; b < n; b++) {
+        long r = OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), A[b], K[0]);
         if (r != 0) {
             E[nE] = r;
             nE++;
@@ -286,13 +287,13 @@ void RS2_DamagingVolume_libs::DV_CheckCollisions() {
                                                    ObjFromHandle((long)SCR_MainActorGet_C(0)), K[2]));
         }
         if ((*(long*)((char*)m_vars + i * 4 + 8) & 2) != 0) {
-            for (long k = 0; k < nD; k++) {
-                DV_DealDamage(i, (MDF*)D[k]);
+            for (c = 0; c < nD; c++) {
+                DV_DealDamage(i, (MDF*)D[c]);
             }
         }
         if ((*(long*)((char*)m_vars + i * 4 + 8) & 4) != 0) {
-            for (long k = 0; k < nE; k++) {
-                DV_DealDamage(i, (MDF*)E[k]);
+            for (b = 0; b < nE; b++) {
+                DV_DealDamage(i, (MDF*)E[b]);
             }
         }
     }

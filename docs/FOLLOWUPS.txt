@@ -117,3 +117,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   0x3cc == 0, EnterLockMode InformPlayerLockEnemy outside the if; P0164 TeleportMap_Init `if (st++ == 0)` jumps to
   the tail (body ran twice); P0169 ProcessTick 0x2C58 fade block in the else of CantTouchMe, Sfx_Protect 0.2f.
 - Possible sweep: other wait-loop state functions with `if (st++ == 0) goto <body>` instead of the st-- tail.
+- Logic changes following the binary (round 5 batch 6, review): P0190_libs Enemy_UpdateRafale 0x9A0 timestamp, 0x998
+  decrement and parry block inside the time-check if (ran every time); P0194 DealDamage hit count set in if/else,
+  hit array is `object hits[20]`.

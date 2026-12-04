@@ -18,6 +18,7 @@ void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 float TIME_Get_C();
+inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 class GEEA_Mover_libs {
 public:
@@ -123,6 +124,7 @@ public:
 };
 
 object Global_DuplicateInGlobal(SCR* scr, object a, object b);
+inline vector PlrPosOf(Geea_Manager_libs* t) { return t->GeeaManager_GetPlayerPosition(); }
 
 #define GIV(o) (*(long*)((char*)m_initVars + (o)))
 
@@ -174,14 +176,13 @@ object Geea_Manager_libs::GeeaManager_GetEnemyActive(long n) {
     return object();
 }
 
-// NONMATCHING: 99.4% register allocation of the count and loop index differs
 long Geea_Manager_libs::GeeaManager_GetEnemyActiveCountByType(long t) {
     SCR2CPP_Context ctx(m_scr);
     long i;
+    OBJ* o;
     long cnt = 0;
     for (i = 0; i < GIV(0xBC); i++) {
-        OBJ* e = *(OBJ**)((char*)m_initVars + 0xC8 + 4 * i);
-        OBJ* o = OBJ_MDFGet_C(e, 0, 0);
+        o = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0xC8 + 4 * i), 0, 0);
         if (((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)o))->Actor_IsActive() == 1) {
             if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)o))->GEEA_Mover_GetType() == t) {
                 cnt++;
@@ -198,7 +199,6 @@ vector Geea_Manager_libs::GeeaManager_GetPlayerPosition() {
     return p;
 }
 
-// NONMATCHING: 99.9% register/stack slot of the player and enemy vectors differs
 long Geea_Manager_libs::GeeaManager_GetEnemyCountAroundPlayer(float r) {
     SCR2CPP_Context ctx(m_scr);
     long i;
@@ -207,10 +207,9 @@ long Geea_Manager_libs::GeeaManager_GetEnemyCountAroundPlayer(float r) {
         OBJ* e = *(OBJ**)((char*)m_initVars + 0xC8 + 4 * i);
         OBJ* o = OBJ_MDFGet_C(e, 0, 0);
         if (((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)o))->Actor_IsActive() == 1) {
-            vector pl = GeeaManager_GetPlayerPosition();
-            vector en;
-            OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0xC8 + 4 * i), &en);
-            vector d(en.x - pl.x, en.y - pl.y, en.z - pl.z);
+            vector* a;
+            vector* b;
+            vector d(b->x - a->x, b->y - a->y, (b = &PosOf(*(OBJ**)((char*)m_initVars + 0xC8 + 4 * i)))->z - (a = &PlrPosOf(this))->z);
             if (MTH_VecNorm_C(&d) < r) {
                 cnt++;
             }

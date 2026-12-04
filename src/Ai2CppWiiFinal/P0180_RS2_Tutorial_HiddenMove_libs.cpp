@@ -743,11 +743,9 @@ END:
 inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector NormOf(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
-inline void SetP(const vector& b, const vector& a, const vector*& pa, const vector*& pb) { pa = &a; pb = &b; }
 inline float VecAngle(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 
 // RS2_Tutorial_HiddenMove_ShowActionTooltips__28RS2_Tutorial_HiddenMove_libsFv
-// NONMATCHING: 99.6%
 void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() {
     SCR2CPP_Context ctx(m_scr);
     HUD_NATIVE()->Hud_TutorialTooltips_Multi_Enable(0);
@@ -810,7 +808,7 @@ void RS2_Tutorial_HiddenMove_libs::RS2_Tutorial_HiddenMove_ShowActionTooltips() 
             object d = DUMMY_NATIVE()->DummyTuto_GetDuplicatedDummy(0);
             if (d.m_handle != 0) {
                 const vector *p1, *p2;
-                vector nrm = NormOf((SetP(PosOf((OBJ*)lbl_1_bss_610.a0), PosOf((OBJ*)d.m_handle), p1, p2), vector(p2->x - p1->x, p2->y - p1->y, p2->z - p1->z)));
+                vector nrm = NormOf(vector(p2->x - p1->x, p2->y - p1->y, (p2 = &PosOf((OBJ*)lbl_1_bss_610.a0))->z - (p1 = &PosOf((OBJ*)d.m_handle))->z));
                 float ang = VecAngle(nrm, SightOf((OBJ*)lbl_1_bss_610.a0), vector(0.0f, 0.0f, 1.0f));
                 if (ang > 0.0f) {
                     HUD_NATIVE()->Hud_TutorialTooltips_Multi_SetLine(r31, 0x118, RS2_Tutorial_GetText(0x95302f9a, 0x10));

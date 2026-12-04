@@ -68,6 +68,10 @@ OBJ* SCR_MainActorGet_C(long);
 MDF* OBJ_MDFGet_C(OBJ*, long, long);
 void MDF_ControlApplySet_C(MDF*, long);
 void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
+inline vector EQ_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline const vector& EQ_Ref(const vector& v) { return v; }
+inline vector EQ_PosOfO(const object& o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, &r); return r; }
+struct EQ_ObjH : object { EQ_ObjH(void* h) { m_handle = h; } };
 float MTH_VecNorm_C(MTH_tt_Vector3*);
 float MTH_VecAngle_C(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 float MTH_FloatAbs_C(float);
@@ -102,15 +106,11 @@ float RS2_PlrPower_Earthquake_libs::PlrPower_EarthQuake_GetDistMax() {
     SCR2CPP_Context ctx(m_scr);
     return EQ_IV->fC;
 }
-// NONMATCHING: 99.5% stack slot order of local vectors (p/d2c/temp) differs by one slot
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWaveCheckPos(object o) {
     SCR2CPP_Context ctx(m_scr);
     vector d2c;
-    vector p;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-    d2c = p - EQ_IV->v10;
-    vector z(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C(&EQ_IV->v1C, &d2c, &z);
+    d2c = EQ_PosOf((OBJ*)o.m_handle) - EQ_IV->v10;
+    float ang = MTH_VecAngle_C(&EQ_IV->v1C, &d2c, (MTH_tt_Vector3*)&EQ_Ref(vector(0.0f, 0.0f, 1.0f)));
     float absAng = MTH_FloatAbs_C(ang);
     if (MTH_VecNorm_C(&d2c) > EQ_IV->fC) {
         return 0;
@@ -120,20 +120,19 @@ long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWaveCheckPos(object
     }
     return 1;
 }
-// NONMATCHING: 98.5% register choice for the 99.0f constant and the reload of the handle argument
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWave() {
     SCR2CPP_Context ctx(m_scr);
     long n = EQ_ENM()->EnemyManager_GetEnemyActiveCount();
+    float dist;
+    void* hm;
     float best = 99.0f;
     for (long i = 0; i < n; i++) {
         object o = EQ_ENM()->EnemyManager_GetEnemyActive(i);
-        object h = o;
-        vector p;
-        OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-        vector d = p - EQ_IV->v10;
-        float dist = MTH_VecNorm_C(&d);
+        hm = *(void* volatile*)&o.m_handle;
+        vector d = EQ_PosOfO(o) - EQ_IV->v10;
+        dist = MTH_VecNorm_C(&d);
         if (dist < best) {
-            if (PlrPower_Earthquake_AdjustWaveCheckPos(h)) {
+            if (PlrPower_Earthquake_AdjustWaveCheckPos(EQ_ObjH(hm))) {
                 best = dist;
             }
         }
@@ -142,13 +141,13 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_AdjustWave() {
         EQ_IV->f8 = 0.8999999761581421f * (EQ_IV->f4 * (best / EQ_IV->fC));
     }
 }
-// NONMATCHING: 99.1% original reloads the object handle inside the loop, register choice differs
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckNewNPC(object o) {
     SCR2CPP_Context ctx(m_scr);
     EQ_InitVars* iv = EQ_IV;
     long n = iv->count;
     for (long i = 0; i < n; i++) {
-        if (iv->arr[i] == (unsigned long)o.m_handle) {
+        unsigned long e = iv->arr[i];
+        if (e == (unsigned long)o.m_handle) {
             return 0;
         }
     }
@@ -159,7 +158,6 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_RegisterNPC(object o) {
     EQ_IV->arr[EQ_IV->count] = (unsigned long)o.m_handle;
     EQ_IV->count = EQ_IV->count + 1;
 }
-// NONMATCHING: 99.9% stack slot order of locals (0x8/0x14) swapped
 inline vector PosOfObjP(object o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, &r); return r; }
 long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckRightPos(object o) {
     SCR2CPP_Context ctx(m_scr);
@@ -170,21 +168,17 @@ long RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_CheckRightPos(object o) {
     }
     return 1;
 }
-// NONMATCHING: 98.3% saved-register choice for the statics pointer; GetModifier result kept in a register
+// NONMATCHING: 99.6% saved registers of the statics pointer and the hits base are swapped (r29/r30)
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_DealDamage() {
     EQStatics* st = &lbl_1_bss_690;
     SCR2CPP_Context ctx(m_scr);
-    long hits[20];
-    long* he = hits + 20;
-    long* hp = hits;
-    do {
-        *hp = 0;
-        hp++;
-    } while (hp < he);
-    long n = 0;
+    object hits[20];
+    long n;
     MDF* mdf = OBJ_MDFGet_C((OBJ*)m_obj, 0x13, 0);
     if (mdf != 0) {
         n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, (OBJ**)hits, 0x14, 1);
+    } else {
+        n = 0;
     }
     n = MTH_IntMin_C(n, 0x14);
     for (long i = 0; i < n; i++) {
@@ -315,7 +309,6 @@ void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_Stop() {
 long RS2_PlrPower_Earthquake_libs::TRIGGER_PlrPower_Earthquake_LastInit(void* self, ViD_tt_Stock_& stk) {
     return ((RS2_PlrPower_Earthquake_libs*)self)->PlrPower_Earthquake_LastInit(stk);
 }
-// NONMATCHING: 93.0% statics pointer is computed later by the original (lis into r7); store order differs
 #pragma push
 #pragma opt_propagation off
 void RS2_PlrPower_Earthquake_libs::PlrPower_Earthquake_Functions_StaticInit() {

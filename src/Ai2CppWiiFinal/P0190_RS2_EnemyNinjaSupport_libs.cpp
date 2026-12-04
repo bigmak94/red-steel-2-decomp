@@ -1331,7 +1331,6 @@ RET0:
     return 0;
 }
 
-// NONMATCHING: 99.8% (float guard polarity fixed; remaining diff is small layout only)
 long RS2_EnemyNinjaSupport_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_SetRotationForAttack();
@@ -1363,19 +1362,19 @@ CONT:
     if (TIME_Get_C() > FLT(m_vars, 0x9A0) + FLT(m_vars, 0x99C)) {
         Enemy_UpdateShootSequence();
         Enemy_WeaponGunShoot();
-    }
-    FLT(m_vars, 0x9A0) = TIME_Get_C();
-    LNG(m_vars, 0x998) = LNG(m_vars, 0x998) - 1;
-    if (Enemy_IsMyTargetIsParrying()) {
-        LNG(m_initVars, 0xB1B4) = LNG(m_initVars, 0xB1B4) + 1;
+        FLT(m_vars, 0x9A0) = TIME_Get_C();
         LNG(m_vars, 0x998) = LNG(m_vars, 0x998) - 1;
-        if (Enemy_GetAnim() == 0x28) {
-            if (LNG(m_initVars, 0xB1B4) > 3) {
-                if (FLT(m_vars, 0x5C0) > 10.0f) {
-                    Enemy_GotoState_ShootAndRun();
-                    LNG(m_initVars, 0xB1D0) = 0x2A;
-                } else {
-                    Enemy_GotoState_Attack();
+        if (Enemy_IsMyTargetIsParrying()) {
+            LNG(m_initVars, 0xB1B4) = LNG(m_initVars, 0xB1B4) + 1;
+            LNG(m_vars, 0x998) = LNG(m_vars, 0x998) - 1;
+            if (Enemy_GetAnim() == 0x28) {
+                if (LNG(m_initVars, 0xB1B4) > 3) {
+                    if (FLT(m_vars, 0x5C0) > 10.0f) {
+                        Enemy_GotoState_ShootAndRun();
+                        LNG(m_initVars, 0xB1D0) = 0x2A;
+                    } else {
+                        Enemy_GotoState_Attack();
+                    }
                 }
             }
         }

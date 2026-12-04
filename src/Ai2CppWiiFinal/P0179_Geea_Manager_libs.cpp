@@ -1,3 +1,6 @@
+// The original unit was built with data pooling and read-only strings (pooled debug-string base).
+#pragma pool_data on
+#pragma readonly_strings on
 #include "ai2cpp/interfaces.h"
 
 struct SNK;
@@ -64,8 +67,6 @@ public:
     long Geea_Manager_Functions_Cheat_Init(SCR* scr);
 };
 
-// debug strings of lbl_1_rodata_6848 at their original offsets
-static const char lbl_1_rodata_6848[] = "\133\144\162\157\156\145\040\055\040\000\000\000\000\000\000\000\135\040\160\154\141\171\040\163\157\165\156\144\040\072\040\000\040\050\100\000\051\000\000\000\135\040\163\164\157\160\040\163\157\165\156\144\040\072\040\000";
 
 Geea_Manager_libs::Geea_Manager_libs(SCR* scr) {
     m_scr = scr;
@@ -123,7 +124,7 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySoundPriority(long 
         Geea_Manager_Functions_Sound_SafePlaySound(id, o, n);
     }
 }
-// NONMATCHING: 98.8% register allocation of loop variables (j/o swapped) and the lbl blob-first-string addi/mr
+// NONMATCHING: 98.8% register allocation of the loop index and the object pointer (r27/r28 swapped)
 long Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeUpdateSoundPriority(long id, const object o, float prio, long n, sSound* arr, long count) {
     SCR2CPP_Context ctx(m_scr);
     for (long j = 0; j < count; j++) {
@@ -209,18 +210,16 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSoundPriority(objec
         Geea_Manager_Functions_Sound_SafeStopSound(arr[idx].id, ObjFromHandle(arr[idx].obj), arr[idx].n);
     }
 }
-// NONMATCHING: 99.2% first debug string uses addi r5,r31,0 in the original, we emit mr
 void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySound(long id, object o, long n) {
-    char* s = (char*)lbl_1_rodata_6848;
     SCR2CPP_Context ctx(m_scr);
     if (id >= 0) {
-        DBG_TraceString_C(m_scr, 7, s + 0x00);
+        DBG_TraceString_C(m_scr, 7, "[drone - ");
         DBG_TraceObj_C(m_scr, 7, (OBJ*)o.m_handle);
-        DBG_TraceString_C(m_scr, 7, s + 0x10);
+        DBG_TraceString_C(m_scr, 7, "] play sound : ");
         DBG_TraceInt_C(m_scr, 7, id);
-        DBG_TraceString_C(m_scr, 7, s + 0x20);
+        DBG_TraceString_C(m_scr, 7, " (@");
         DBG_TraceInt_C(m_scr, 7, TIME_SecondGet_C());
-        DBG_TraceString_C(m_scr, 7, s + 0x24);
+        DBG_TraceString_C(m_scr, 7, ")");
         DBG_TraceEOL_C(m_scr, 7);
     }
     if (id >= 0) {
@@ -230,18 +229,16 @@ void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafePlaySound(long id, obje
         }
     }
 }
-// NONMATCHING: 99.2% first debug string uses addi r5,r31,0 in the original, we emit mr
 void Geea_Manager_libs::Geea_Manager_Functions_Sound_SafeStopSound(long id, object o, long n) {
-    char* s = (char*)lbl_1_rodata_6848;
     SCR2CPP_Context ctx(m_scr);
     if (id >= 0) {
-        DBG_TraceString_C(m_scr, 7, s + 0x00);
+        DBG_TraceString_C(m_scr, 7, "[drone - ");
         DBG_TraceObj_C(m_scr, 7, (OBJ*)o.m_handle);
-        DBG_TraceString_C(m_scr, 7, s + 0x28);
+        DBG_TraceString_C(m_scr, 7, "] stop sound : ");
         DBG_TraceInt_C(m_scr, 7, id);
-        DBG_TraceString_C(m_scr, 7, s + 0x20);
+        DBG_TraceString_C(m_scr, 7, " (@");
         DBG_TraceInt_C(m_scr, 7, TIME_SecondGet_C());
-        DBG_TraceString_C(m_scr, 7, s + 0x24);
+        DBG_TraceString_C(m_scr, 7, ")");
         DBG_TraceEOL_C(m_scr, 7);
     }
     if (id >= 0) {
