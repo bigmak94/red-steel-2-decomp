@@ -213,7 +213,8 @@ void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Power_FireAndForget_Pre
     }
 }
 
-// NONMATCHING: 99.5% register swap of GetText temporaries (r29/r30)
+#define FF_HUD() ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))
+
 // RS2_Tutorial_Power_FireAndForget_Wait__37RS2_Tutorial_Power_FireAndForget_libsFv
 void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Power_FireAndForget_Wait() {
     SCR2CPP_Context ctx(m_scr);
@@ -223,16 +224,12 @@ void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Power_FireAndForget_Wai
             ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_DisableLine(0);
             ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_DisableLine(1);
             ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_DisableLine(2);
-            unsigned short* t = RS2_Tutorial_GetText(0x2e306ae2, 5);
-            ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_SetLine(0, 0x14, t);
+            FF_HUD()->Hud_TutorialTooltips_Multi_SetLine(0, 0x14, RS2_Tutorial_GetText(0x2e306ae2, 5));
         }
         if (Tutorial_WaitForTimer(0.2f, 3)) {
-            unsigned long k = 0x2e306ae2;
-            unsigned short* t6 = RS2_Tutorial_GetText(k, 6);
-            ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_SetLine(1, 0x41a, t6);
+            FF_HUD()->Hud_TutorialTooltips_Multi_SetLine(1, 0x41a, RS2_Tutorial_GetText(0x2e306ae2, 6));
             if (*(long*)((char*)m_initVars + 0x58) != 3) {
-                unsigned short* t7 = RS2_Tutorial_GetText(k, 7);
-                ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_SetLine(2, 0x3fc, t7);
+                FF_HUD()->Hud_TutorialTooltips_Multi_SetLine(2, 0x3fc, RS2_Tutorial_GetText(0x2e306ae2, 7));
             }
         }
         if (Tutorial_WaitForTwoTimer(2, 3)) {
@@ -243,7 +240,6 @@ void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Power_FireAndForget_Wai
     }
 }
 
-// NONMATCHING: 99.6% register allocation of n/temporaries
 // RS2_Tutorial_Power_FireAndForget_TargetResult__37RS2_Tutorial_Power_FireAndForget_libsFv
 void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Power_FireAndForget_TargetResult() {
     SCR2CPP_Context ctx(m_scr);
@@ -252,8 +248,7 @@ void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Power_FireAndForget_Tar
         *(long*)((char*)m_initVars + 0x350) = n;
         ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_Success(1);
     } else if (Tutorial_WaitForTimer(1.5f, 0)) {
-        unsigned short* t = RS2_Tutorial_GetText(0x2e306ae2, 6);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_SetLine(1, 0x370, t);
+        FF_HUD()->Hud_TutorialTooltips_Multi_SetLine(1, 0x370, RS2_Tutorial_GetText(0x2e306ae2, 6));
         Tutorial_ReinitTimer(0);
     }
     if (n == 3 && *(long*)((char*)m_initVars + 0x58) != 3) {
@@ -283,18 +278,19 @@ static inline RS2_Tutorial_Dummy_libs* DummyFromHandle(void* h) {
 struct ObjH : object {
     ObjH(void* h) { m_handle = h; }
 };
+static inline vector FF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+static inline vector FF_L2G(OBJ* o, const vector& a) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&a, &r); return r; }
 
-// NONMATCHING: 97.3% `this` lives in r29 instead of r30 (whole-function register swap); case 5 tail order differs; the 0x6c 2/4 exit is a plain return (own PopContext)
+// NONMATCHING: 99.6% m_initVars cached for the 0x34c Activate call is loaded before the object() store
 // RS2_Tutorial_Play__37RS2_Tutorial_Power_FireAndForget_libsFv
 void RS2_Tutorial_Power_FireAndForget_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
     if (IVX(0x6c) == 0) goto L_941D4;
     IVX(0x74) = 1;
-    if (IVX(0x50) == 2) goto L_941C0;
-    if (IVX(0x50) != 4) goto END_PL;
-L_941C0:
-    IVX(0x50) = 1;
+    if (IVX(0x50) == 2 || IVX(0x50) == 4) {
+        IVX(0x50) = 1;
+    }
     return;
 
 L_941D4:
@@ -305,11 +301,7 @@ L_941D4:
     DummyOf(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVX(0x30), object());
     DummyOf(m_vars)->DummyTuto_NotifyFadeInEnd();
     DummyOf(m_vars)->DummyTuto_FSMSet(1);
-    {
-        unsigned short* t2 = RS2_Tutorial_GetText(0x2e306ae2, 2);
-        unsigned short* t3 = RS2_Tutorial_GetText(0x2e306ae2, 3);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(3, t3, t2);
-    }
+    FF_HUD()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(0x2e306ae2, 3), RS2_Tutorial_GetText(0x2e306ae2, 2));
     IVX(0x50) = 1;
     goto END_PL;
 
@@ -350,11 +342,7 @@ L_943B0:
     Tutorial_ReinitTimer(0);
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Disable();
-    {
-        unsigned short* t2 = RS2_Tutorial_GetText(0x2e306ae2, 2);
-        unsigned short* t4 = RS2_Tutorial_GetText(0x2e306ae2, 4);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, t4, t2);
-    }
+    FF_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x2e306ae2, 4), RS2_Tutorial_GetText(0x2e306ae2, 2));
     IVX(0x58) = 2;
     IVX(0x50) = 0;
     DummyOf(m_vars)->DummyTuto_FadeInRequest();
@@ -369,11 +357,7 @@ L_94480:
         DummyOf(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVX(0x30), object());
         DummyOf(m_vars)->DummyTuto_NotifyFadeInEnd();
         DummyOf(m_vars)->DummyTuto_FSMSet(1);
-        {
-            unsigned short* t8 = RS2_Tutorial_GetText(0x2e306ae2, 8);
-            unsigned short* t9 = RS2_Tutorial_GetText(0x2e306ae2, 9);
-            ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(3, t9, t8);
-        }
+        FF_HUD()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(0x2e306ae2, 9), RS2_Tutorial_GetText(0x2e306ae2, 8));
         IVX(0x50) = 1;
         IVX(0x348) = 0;
         goto END_PL;
@@ -396,17 +380,18 @@ L_94480:
         }
         if (RS2_Tutorial_Tests_GetDummyState() != 2) goto END_PL;
         IVX(0x348) = IVX(0x348) + 1;
-        if (IVX(0x348) >= 3) {
-            ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Success(1);
+        if (IVX(0x348) < 3) {
+            IVX(0x50) = 6;
             Tutorial_ReinitTimer(0);
-            DummyOf(m_vars)->DummyTuto_FakeKill();
-            IVX(0x50) = 7;
-            DummyOf(m_vars)->DummyTuto_WinSuccessReward(1, 0xfa);
             goto END_PL;
         }
-        IVX(0x50) = 6;
+        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Success(1);
         Tutorial_ReinitTimer(0);
+        DummyOf(m_vars)->DummyTuto_FakeKill();
+        IVX(0x50) = 7;
+        DummyOf(m_vars)->DummyTuto_WinSuccessReward(1, 0xfa);
         goto END_PL;
+
     case 6:
         if (!Tutorial_WaitForTimer(2.0f, 0)) goto END_PL;
         Tutorial_ReinitTimer(0);
@@ -420,11 +405,7 @@ L_94480:
         Tutorial_ReinitTimer(0);
         ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
         ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Disable();
-        {
-            unsigned short* t8 = RS2_Tutorial_GetText(0x2e306ae2, 8);
-            unsigned short* t10 = RS2_Tutorial_GetText(0x2e306ae2, 10);
-            ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, t10, t8);
-        }
+        FF_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x2e306ae2, 10), RS2_Tutorial_GetText(0x2e306ae2, 8));
         IVX(0x58) = 3;
         IVX(0x50) = 0;
         DummyOf(m_vars)->DummyTuto_FadeInRequest();
@@ -447,25 +428,14 @@ L_947BC:
         DummyOf(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVX(0x30), object());
         DummyOf(m_vars)->DummyTuto_NotifyFadeInEnd();
         DummyOf(m_vars)->DummyTuto_FSMSet(1);
-        DummyFromHandle((void*)IVX(0x34c))->RS2_Tutorial_Dummy_Tutorials_Activate(IVX(0x30), object());
+        {
+            char* iv = (char*)m_initVars;
+            DummyFromHandle(*(void**)(iv + 0x34c))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)(iv + 0x30), object());
+        }
         DummyFromHandle((void*)IVX(0x34c))->DummyTuto_NotifyFadeInEnd();
-        vector v5c(1.0f, -4.0f, 0.0f);
-        vector v68;
-        MTH_VecLocalToGlobal_C((OBJ*)mdf, &v5c, &v68);
-        vector v74;
-        OBJ_PosGet_C((OBJ*)mdf, &v74);
-        vector v80 = v74 + v68;
-        OBJ_PosSetCut_C((OBJ*)mdf, &v80);
-        vector v2c(-2.0f, 0.0f, 0.0f);
-        vector v38;
-        MTH_VecLocalToGlobal_C((OBJ*)mdf, &v2c, &v38);
-        vector v44;
-        OBJ_PosGet_C((OBJ*)mdf, &v44);
-        vector v50 = v44 + v38;
-        OBJ_PosSetCut_C((OBJ*)dup.m_handle, &v50);
-        unsigned short* t11 = RS2_Tutorial_GetText(0x2e306ae2, 11);
-        unsigned short* t12 = RS2_Tutorial_GetText(0x2e306ae2, 12);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(3, t12, t11);
+        OBJ_PosSetCut_C((OBJ*)mdf, &(FF_PosOf((OBJ*)mdf) + FF_L2G((OBJ*)mdf, vector(1.0f, -4.0f, 0.0f))));
+        OBJ_PosSetCut_C((OBJ*)dup.m_handle, &(FF_PosOf((OBJ*)mdf) + FF_L2G((OBJ*)mdf, vector(-2.0f, 0.0f, 0.0f))));
+        FF_HUD()->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(0x2e306ae2, 12), RS2_Tutorial_GetText(0x2e306ae2, 11));
     }
     IVX(0x50) = 1;
     IVX(0x348) = 0;
@@ -491,10 +461,7 @@ L_949BC:
     if (((RS2_Pawn_Player_libs*)UnivNative(0x13e6c))->PawnPlr_GetFFTargettedNumber((MDF*)*(void**)((char*)m_vars + 0x24)) >= 2) goto L_94A14;
     if (((RS2_Pawn_Player_libs*)UnivNative(0x13e6c))->PawnPlr_GetFFTargettedNumber((MDF*)IVX(0x34c)) < 2) goto L_94A58;
 L_94A14:
-    {
-        unsigned short* t7 = RS2_Tutorial_GetText(0x2e306ae2, 7);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_SetLine(2, 0x3fc, t7);
-    }
+    FF_HUD()->Hud_TutorialTooltips_Multi_SetLine(2, 0x3fc, RS2_Tutorial_GetText(0x2e306ae2, 7));
     IVX(0x354) = 0;
 L_94A58:
     RS2_Tutorial_Power_FireAndForget_TargetResult();
@@ -529,11 +496,7 @@ L_94C38:
     DummyFromHandle((void*)IVX(0x34c))->DummyTuto_FSMSet(3);
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Disable();
-    {
-        unsigned short* t11 = RS2_Tutorial_GetText(0x2e306ae2, 11);
-        unsigned short* t13 = RS2_Tutorial_GetText(0x2e306ae2, 13);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, t13, t11);
-    }
+    FF_HUD()->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x2e306ae2, 13), RS2_Tutorial_GetText(0x2e306ae2, 11));
     IVX(0x58) = 5;
     IVX(0x50) = 0;
     goto END_PL;
@@ -542,11 +505,7 @@ L_94D20:
     if (IVX(0x58) != 5) goto END_PL;
     if (!Tutorial_WaitForTimer(0.3f, 0)) goto END_PL;
     Tutorial_ReinitTimer(0);
-    {
-        unsigned short* t0 = RS2_Tutorial_GetText(0x2e306ae2, 0);
-        unsigned short* t6 = RS2_Tutorial_GetText(0x95302416, 6);
-        ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialText_SplashScreen_Open(1, t6, t0);
-    }
+    FF_HUD()->Hud_TutorialText_SplashScreen_Open(1, RS2_Tutorial_GetText(0x95302416, 6), RS2_Tutorial_GetText(0x2e306ae2, 0));
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Disable();
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
     ((RS2_Hud_libs*)UnivNative(0x13e84))->Hud_TutorialTooltips_Multi_DisableLine(0);

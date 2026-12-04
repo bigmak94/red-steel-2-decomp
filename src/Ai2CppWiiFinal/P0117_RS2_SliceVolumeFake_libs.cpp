@@ -501,35 +501,21 @@ long RS2_SliceVolumeFake_libs::Actor_CanFeedbackTargetting() {
     return 1;
 }
 
-// NONMATCHING: 99.4% stack slot order of p1/p2/dir/n/t/off (original allocates them in expression pre-order, i.e. reverse of ours)
+static inline vector SVF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+static inline vector SVF_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+static inline vector SVF_L2G(OBJ* o, const vector& a) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&a, &r); return r; }
+
 vector RS2_SliceVolumeFake_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
-    vector p1;
-    OBJ_PosGet_C(m_obj, &p1);
-    vector p2;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), &p2);
-    vector dir(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
-    vector n;
-    MTH_VecNormalize_C(&dir, &n);
-    vector t(n.x / 4.0f, n.y / 4.0f, n.z / 4.0f);
+    const vector* b;
+    const vector* a;
     vector off;
-    off = t;
+    off = SVF_Normed(vector(b->x - a->x, b->y - a->y, (b = &SVF_PosOf(SCR_MainActorGet_C(0)))->z - (a = &SVF_PosOf(m_obj))->z)) / 4.0f;
     off.z = 0.25f;
     if (*(long*)((char*)m_initVars + 8) != 4) {
-        vector v(0, 0, 1.6f);
-        vector g;
-        MTH_VecLocalToGlobal_C(m_obj, &v, &g);
-        vector p;
-        OBJ_PosGet_C(m_obj, &p);
-        vector q = p + g;
-        return q + off;
+        return SVF_PosOf(m_obj) + SVF_L2G(m_obj, vector(0, 0, 1.6f)) + off;
     }
-    vector g;
-    MTH_VecLocalToGlobal_C(m_obj, (vector*)((char*)m_initVars + 0x4B4), &g);
-    vector p;
-    OBJ_PosGet_C(m_obj, &p);
-    vector q = p + g;
-    return q + off;
+    return SVF_PosOf(m_obj) + SVF_L2G(m_obj, *(vector*)((char*)m_initVars + 0x4B4)) + off;
 }
 
 long OBJ_IsApply_C(OBJ* o);

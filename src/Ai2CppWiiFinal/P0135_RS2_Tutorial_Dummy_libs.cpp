@@ -387,7 +387,6 @@ void RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_SetSpawnObject(object o) {
     if (*(long*)((char*)m_initVars + 0x10c) > 0) DummyTuto_ResetPos();
 }
 
-// NONMATCHING: 99.8% vector temporaries stack slots differ
 void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     SCR2CPP_Context ctx(m_scr);
     *(object*)((char*)m_initVars + 0x118) = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjMe(), ObjMe());
@@ -399,13 +398,15 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Init360() {
     ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)mod1))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
     ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)mod2))->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x10c), object());
     vector pa = PosOf(m_obj) + SightOf(m_obj) * 2.0f;
-    vector t7c = pa + HorOf(m_obj) * 2.0f;
-    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &t7c);
-    vector t58 = pa - HorOf(m_obj) * 2.0f;
-    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &t58);
+    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &(pa + HorOf(m_obj) * 2.0f));
+    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &(pa - HorOf(m_obj) * 2.0f));
+
 }
 
-// NONMATCHING: 99.6% vector temporary stack slot order differs
+static inline vector DT_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+static inline vector DT_L2G(OBJ* o, const vector& a) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&a, &r); return r; }
+
+
 void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x118) == 0) {
@@ -422,80 +423,67 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     OBJ_BankingGet_C(m_obj, &banking);
     OBJ_SightGet_C(m_obj, &sight);
     OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &sight, &banking);
-    vector a88(-1.5f, -1.0f, 0.0f);
-    vector g94;
-    MTH_VecLocalToGlobal_C(m_obj, &a88, &g94);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector ac = pos + g94;
-    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &ac);
-    vector sight2; vector banking2;
-    OBJ_BankingGet_C(m_obj, &banking2);
-    OBJ_SightGet_C(m_obj, &sight2);
-    OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &sight2, &banking2);
-    vector a40(1.5f, -1.0f, 0.0f);
-    vector g4c;
-    MTH_VecLocalToGlobal_C(m_obj, &a40, &g4c);
-    vector pos2;
-    OBJ_PosGet_C(m_obj, &pos2);
-    vector v64 = pos2 + g4c;
-    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &v64);
+    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &(PosOf(m_obj) + DT_L2G(m_obj, vector(-1.5f, -1.0f, 0.0f))));
+    OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &SightOf(m_obj), &DT_BankOf(m_obj));
+    OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &(PosOf(m_obj) + DT_L2G(m_obj, vector(1.5f, -1.0f, 0.0f))));
 }
 
-// NONMATCHING: 99.4% register assignment of the MDF/SKL locals
+// NONMATCHING: 99.9% third SKL channel local gets r31 (this is dead there) instead of r30
 void RS2_Tutorial_Dummy_libs::DummyTuto_InitImpactAreas() {
+    void* ch;
+    void* skl;
     SCR2CPP_Context ctx(m_scr);
-    object o34 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
-    *(object*)((char*)m_initVars + 0x17c) = o34;
-    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o34.m_handle, 3, 0), 0, 1);
-    void* r29 = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
-    if (r29 != 0) {
-        void* r30 = SKL_ObjGetByChannel_C((SKL*)r29, 0xf);
-        if (r30 != 0) {
-            OBJ_HieSetFather_C((OBJ*)o34.m_handle, (OBJ*)r30);
+    object o = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
+    *(object*)((char*)m_initVars + 0x17c) = o;
+    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o.m_handle, 3, 0), 0, 1);
+    skl = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 6, 0);
+    if (skl != 0) {
+        ch = SKL_ObjGetByChannel_C((SKL*)skl, 0xf);
+        if (ch != 0) {
+            OBJ_HieSetFather_C((OBJ*)o.m_handle, (OBJ*)ch);
             MTH_tt_Matrix44 mx;
-            OBJ_RotationGetM44_C((OBJ*)r30, &mx);
-            OBJ_RotationSetM44_C((OBJ*)o34.m_handle, &mx);
+            OBJ_RotationGetM44_C((OBJ*)ch, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o.m_handle, &mx);
             vector p;
-            OBJ_PosGet_C((OBJ*)r30, &p);
-            OBJ_PosSet_C((OBJ*)o34.m_handle, &p);
+            OBJ_PosGet_C((OBJ*)ch, &p);
+            OBJ_PosSet_C((OBJ*)o.m_handle, &p);
         }
     }
-    object o24 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
-    o34 = o24;
-    *(object*)((char*)m_initVars + 0x180) = o24;
-    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o34.m_handle, 3, 0), 0, 1);
-    if (r29 != 0) {
-        void* r30 = SKL_ObjGetByChannel_C((SKL*)r29, 0xf);
-        if (r30 != 0) {
-            OBJ_HieSetFather_C((OBJ*)o34.m_handle, (OBJ*)r30);
+    o = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
+    *(object*)((char*)m_initVars + 0x180) = o;
+    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o.m_handle, 3, 0), 0, 1);
+    if (skl != 0) {
+        ch = SKL_ObjGetByChannel_C((SKL*)skl, 0xf);
+        if (ch != 0) {
+            OBJ_HieSetFather_C((OBJ*)o.m_handle, (OBJ*)ch);
             MTH_tt_Matrix44 mx;
-            OBJ_RotationGetM44_C((OBJ*)r30, &mx);
-            OBJ_RotationSetM44_C((OBJ*)o34.m_handle, &mx);
+            OBJ_RotationGetM44_C((OBJ*)ch, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o.m_handle, &mx);
             vector p;
-            OBJ_PosGet_C((OBJ*)r30, &p);
-            OBJ_PosSet_C((OBJ*)o34.m_handle, &p);
+            OBJ_PosGet_C((OBJ*)ch, &p);
+            OBJ_PosSet_C((OBJ*)o.m_handle, &p);
         }
     }
-    object o14 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
-    o34 = o14;
-    *(object*)((char*)m_initVars + 0x184) = o14;
-    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o34.m_handle, 3, 0), 0, 1);
-    if (r29 != 0) {
-        void* r30 = SKL_ObjGetByChannel_C((SKL*)r29, 0xf);
-        if (r30 != 0) {
-            OBJ_HieSetFather_C((OBJ*)o34.m_handle, (OBJ*)r30);
+    o = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), lbl_1_bss_4E4, ObjMe());
+    *(object*)((char*)m_initVars + 0x184) = o;
+    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o.m_handle, 3, 0), 0, 1);
+    if (skl != 0) {
+        ch = SKL_ObjGetByChannel_C((SKL*)skl, 0xf);
+        if (ch != 0) {
+            OBJ_HieSetFather_C((OBJ*)o.m_handle, (OBJ*)ch);
             MTH_tt_Matrix44 mx;
-            OBJ_RotationGetM44_C((OBJ*)r30, &mx);
-            OBJ_RotationSetM44_C((OBJ*)o34.m_handle, &mx);
+            OBJ_RotationGetM44_C((OBJ*)ch, &mx);
+            OBJ_RotationSetM44_C((OBJ*)o.m_handle, &mx);
             vector p;
-            OBJ_PosGet_C((OBJ*)r30, &p);
-            OBJ_PosSet_C((OBJ*)o34.m_handle, &p);
+            OBJ_PosGet_C((OBJ*)ch, &p);
+            OBJ_PosSet_C((OBJ*)o.m_handle, &p);
         }
     }
 }
 
-// NONMATCHING: 99.3% register/stack allocation of locals
+static inline void DT_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
+
+// NONMATCHING: 99.8% lbl_1_bss_4F4 value gets r31 instead of r28
 void RS2_Tutorial_Dummy_libs::DummyTuto_Init() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 0;
@@ -530,33 +518,15 @@ L60:
         void* r31 = OBJ_MDFGet_C(m_obj, 6, 0);
         void* r29 = SKL_ObjGetByChannel_C((SKL*)r31, 0x13);
         OBJ_HieSetFather_C(*(OBJ**)((char*)m_initVars + 0x1c4), (OBJ*)r29);
-        vector a8;
-        OBJ_BankingGet_C((OBJ*)r29, &a8);
-        vector b4 = -a8;
-        vector c0;
-        OBJ_SightGet_C((OBJ*)r29, &c0);
-        vector cc = -c0;
-        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x1c4), &cc, &b4);
+        DT_SightSet(*(OBJ**)((char*)m_initVars + 0x1c4), -SightOf((OBJ*)r29), -DT_BankOf((OBJ*)r29));
         OBJ_RotateLocalX_C(*(OBJ**)((char*)m_initVars + 0x1c4), -0.35f);
-        vector v78;
-        OBJ_BankingGet_C(*(OBJ**)((char*)m_initVars + 0x1c4), &v78);
-        vector t84(v78.x * 0.23f, v78.y * 0.23f, v78.z * 0.23f);
-        vector p90;
-        OBJ_PosGet_C((OBJ*)r29, &p90);
-        vector t9c = p90 - t84;
-        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1c4), &t9c);
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1c4), &(PosOf((OBJ*)r29) - DT_BankOf(*(OBJ**)((char*)m_initVars + 0x1c4)) * 0.23f));
         void* r28 = SKL_ObjGetByChannel_C((SKL*)r31, 0x22);
         OBJ_HieSetFather_C(*(OBJ**)((char*)m_initVars + 0x1bc), (OBJ*)r28);
         MTH_tt_Matrix44 mx;
         OBJ_RotationGetM44_C((OBJ*)r28, &mx);
         OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x1bc), &mx);
-        vector h48;
-        OBJ_HorizonGet_C((OBJ*)r28, &h48);
-        vector t54(h48.x * 0.13f, h48.y * 0.13f, h48.z * 0.13f);
-        vector p60;
-        OBJ_PosGet_C((OBJ*)r28, &p60);
-        vector t6c = p60 + t54;
-        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1bc), &t6c);
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1bc), &(PosOf((OBJ*)r28) + HorOf((OBJ*)r28) * 0.13f));
         if (*(long*)((char*)m_initVars + 0x1c0) != 0) goto L300;
         if (OBJ_IsDuplicated_C(m_obj) != 0) goto L300;
         {
@@ -568,13 +538,7 @@ L60:
         MTH_tt_Matrix44 mx2;
         OBJ_RotationGetM44_C((OBJ*)r28c, &mx2);
         OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0x1c0), &mx2);
-        vector h18;
-        OBJ_HorizonGet_C((OBJ*)r28c, &h18);
-        vector t24(h18.x * 0.13f, h18.y * 0.13f, h18.z * 0.13f);
-        vector p30;
-        OBJ_PosGet_C((OBJ*)r28c, &p30);
-        vector t3c = p30 + t24;
-        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1c0), &t3c);
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x1c0), &(PosOf((OBJ*)r28c) + HorOf((OBJ*)r28c) * 0.13f));
         OBJ_RotateLocalX_C(*(OBJ**)((char*)m_initVars + 0x1c0), 3.1415927f);
     }
 L300:
@@ -591,7 +555,6 @@ L374:
     ;
 }
 
-// NONMATCHING: 99.3% register order of the counters; stack slots of the zero temp differ
 void RS2_Tutorial_Dummy_libs::DummyTuto_FakeKill() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
@@ -603,21 +566,17 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_FakeKill() {
     Dummy_DisplayTarget(0);
     *(long*)m_vars = 0;
     long i;
-    long off;
     long h;
     if (OBJ_IsDuplicated_C(m_obj) != 0) goto END;
     i = 0;
-    off = 0;
-    while (i < 5 && (h = *(long*)((char*)m_initVars + 0x118 + off)) != 0) {
+    while (i < 5 && (h = *(long*)((char*)m_initVars + i * 4 + 0x118)) != 0) {
         ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromHandle(h), lbl_1_bss_4F8)))->DummyTuto_FakeKill();
         i++;
-        off += 4;
     }
 END:
     ;
 }
 
-// NONMATCHING: 98.7% counter registers / zero temp reg differ from the original
 void RS2_Tutorial_Dummy_libs::DummyTuto_Kill() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x30009, object(), -1, object(), PosOf(m_obj), SightOf(m_obj), vector(0.0f, 0.0f, 1.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
@@ -636,18 +595,15 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Kill() {
     *(long*)((char*)m_initVars + 0x360) = 0;
     SCR_TrackStop_C(2);
     long i;
-    long off;
     long h;
-    if (OBJ_IsDuplicated_C(m_obj) != 0) goto AFTER;
+    if (OBJ_IsDuplicated_C(m_obj) != 0) goto END;
     i = 0;
-    off = 0;
-    while (i < 5 && (h = *(long*)((char*)m_initVars + 0x118 + off)) != 0) {
+    while (i < 5 && (h = *(long*)((char*)m_initVars + i * 4 + 0x118)) != 0) {
         ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromHandle(h), lbl_1_bss_4F8)))->DummyTuto_Kill();
-        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x118 + off), 0, 0)))->DummyTuto_DestroyImpcaAreas();
-        OBJ_Destroy_C(*(OBJ**)((char*)m_initVars + 0x118 + off));
+        ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x118), 0, 0)))->DummyTuto_DestroyImpcaAreas();
+        OBJ_Destroy_C(*(OBJ**)((char*)m_initVars + i * 4 + 0x118));
+        *(long*)((char*)m_initVars + i * 4 + 0x118) = 0;
         i++;
-        *(long*)((char*)m_initVars + 0x118 + off) = 0;
-        off += 4;
     }
 AFTER:
     if (*(long*)((char*)m_initVars + 0x10c) == 0xc) {
@@ -655,74 +611,35 @@ AFTER:
             ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StopControlled();
         }
     }
+END:
+    ;
 }
 
-// NONMATCHING: 99.1% stack/register allocation of vector temporaries
 void RS2_Tutorial_Dummy_libs::DummyTuto_ResetPos() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_Dummy_PosSet(PosOf(*(OBJ**)((char*)m_initVars + 0x110)), SightOf(*(OBJ**)((char*)m_initVars + 0x110)));
     if (*(long*)((char*)m_initVars + 0x10c) == 0xc && *(long*)((char*)m_initVars + 0x20c) == 4) {
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartControlled(0);
-        vector s = SightOf(m_obj) * 2.0f;
-        vector p1d0 = PosOf(m_obj) + s;
+        vector p = PosOf(m_obj) + SightOf(m_obj) * 2.0f;
         if (*(long*)((char*)m_initVars + 0x1d8) == 2) {
-            vector v158(0.0f, 0.0f, 1.0f);
-            vector s164;
-            OBJ_SightGet_C(m_obj, &s164);
-            vector m170 = -s164;
-            OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &m170, &v158);
-            vector s128;
-            OBJ_SightGet_C(m_obj, &s128);
-            vector s134(s128.x * 5.0f, s128.y * 5.0f, s128.z * 5.0f);
-            vector pos140 = PosOf(m_obj);
-            vector a14c = pos140 + s134;
-            p1d0 = a14c;
+            DT_SightSet(*(OBJ**)((char*)m_initVars + 0x118), -SightOf(m_obj), vector(0.0f, 0.0f, 1.0f));
+            p = PosOf(m_obj) + SightOf(m_obj) * 5.0f;
             if (MTH_FloatModulo_C((float)*(long*)((char*)m_initVars + 0x248), 2.0f) == 0.0f) {
-                vector h104 = HorOf(m_obj);
-                float one = 1.0f;
-                vector v110(h104.x * one, h104.y * one, h104.z * one);
-                vector a11c = p1d0 + v110;
-                OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &a11c);
+                OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &(p + HorOf(m_obj) * 1.0f));
             } else {
-                vector e8 = HorOf(m_obj);
-                float one2 = 1.0f;
-                vector ec(e8.x * one2, e8.y * one2, e8.z * one2);
-                vector f8 = p1d0 - ec;
-                OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &f8);
+                OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &(p - HorOf(m_obj) * 1.0f));
             }
             *(long*)((char*)m_initVars + 0x248) = *(long*)((char*)m_initVars + 0x248) + 1;
         } else {
-            vector hbc = HorOf(m_obj) * 2.0f;
-            vector d4 = p1d0 + hbc;
-            OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &d4);
-            vector h98 = HorOf(m_obj) * 2.0f;
-            vector b0 = p1d0 - h98;
-            OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &b0);
+            OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &(p + HorOf(m_obj) * 2.0f));
+            OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &(p - HorOf(m_obj) * 2.0f));
         }
     } else if (*(long*)((char*)m_initVars + 0x10c) == 0x15) {
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartControlled(0);
-        vector b80;
-        OBJ_BankingGet_C(m_obj, &b80);
-        vector s8c;
-        OBJ_SightGet_C(m_obj, &s8c);
-        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &s8c, &b80);
-        vector v50(-1.5f, -1.0f, 0.0f);
-        vector v5c;
-        MTH_VecLocalToGlobal_C(m_obj, &v50, &v5c);
-        vector p68 = PosOf(m_obj);
-        vector t74 = p68 + v5c;
-        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &t74);
-        vector b38;
-        OBJ_BankingGet_C(m_obj, &b38);
-        vector s44;
-        OBJ_SightGet_C(m_obj, &s44);
-        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &s44, &b38);
-        vector v8(1.5f, -1.0f, 0.0f);
-        vector v14;
-        MTH_VecLocalToGlobal_C(m_obj, &v8, &v14);
-        vector p20 = PosOf(m_obj);
-        vector t2c = p20 + v14;
-        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &t2c);
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x118), &SightOf(m_obj), &DT_BankOf(m_obj));
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x118), &(PosOf(m_obj) + DT_L2G(m_obj, vector(-1.5f, -1.0f, 0.0f))));
+        OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + 0x11c), &SightOf(m_obj), &DT_BankOf(m_obj));
+        OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &(PosOf(m_obj) + DT_L2G(m_obj, vector(1.5f, -1.0f, 0.0f))));
     } else if (*(long*)((char*)m_initVars + 0x10c) == 0x17) {
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartControlled(0);
     }

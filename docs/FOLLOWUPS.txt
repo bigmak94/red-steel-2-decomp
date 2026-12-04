@@ -99,3 +99,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   path no early return; P0091 ShouldMoveInAttack Enemy_IsAnEnemyInFrontOfMe(7.0f, 2.0f), ShouldReload x < 3.
 - Workaround to revisit: P0087 unused `static P0087_KeepCtxDtor` (dont_inline) keeps __dt__15SCR2CPP_ContextFv
   emitted; it also emits an extra __ct__ the original unit may not have.
+- Logic changes following the binary (round 5 batch 3, review): P0127 FightSpawnPoint_IfDeactivate_CB returns 1 when
+  0x414==1 || 0x418==1 || vars+0x10==0 (was inverted); P0130 Enemy_ManageDrones 0x2c80 update and active-enemy loop
+  inside if (count > 0), GotoState_Death uses real virtuals Actor_IsActive / Actor_SetHealth(0); P0135
+  DummyTuto_Kill 0x10c/0x20c StopControlled check inside if (!OBJ_IsDuplicated).

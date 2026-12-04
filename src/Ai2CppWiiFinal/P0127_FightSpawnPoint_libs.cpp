@@ -209,12 +209,14 @@ void FightSpawnPoint_libs::FightSpawnPoint_InitGlobal() {
     ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(ObjFromHandle(SCR_ObjMe_C()));
 }
 
-// NONMATCHING: 99.4% stack frame locals differ by 0x10 (vector temps)
+static inline vector FSP_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+
 long FightSpawnPoint_libs::FightSpawnPoint_IsNotBackSpawn() {
+    SCR2CPP_Context ctx(m_scr);
     vector pos_me;
     vector sight;
     vector pos_obj;
-    SCR2CPP_Context ctx(m_scr);
+    vector dir;
     OBJ* me = SCR_MainActorGet_C(0);
     if (me == 0) {
         return 0;
@@ -224,8 +226,7 @@ long FightSpawnPoint_libs::FightSpawnPoint_IsNotBackSpawn() {
     OBJ_PosGet_C(m_obj, &pos_obj);
     if (*(long*)((char*)m_initVars + 0x3dc) == 1) {
         if (((RS2_EnemyManager_libs*)FSP_EnemyMgr())->EnemyManager_IsFightingInProgress() == 1) {
-            vector d = pos_obj - pos_me;
-            float n = MTH_VecNorm_C(&d);
+            float n = MTH_VecNorm_C(&(pos_obj - pos_me));
             if (*(float*)((char*)m_initVars + 0x3e8) < n) {
                 *(float*)((char*)m_initVars + 0x41c) = 0.5f;
                 return 0;
@@ -233,12 +234,8 @@ long FightSpawnPoint_libs::FightSpawnPoint_IsNotBackSpawn() {
         }
     }
     if (((RS2_EnemyManager_libs*)FSP_EnemyMgr())->EnemyManager_IsFightingInProgress() == 1) {
-        vector d2 = pos_obj - pos_me;
-        vector nrm;
-        MTH_VecNormalize_C(&d2, &nrm);
-        vector t;
-        t = nrm;
-        float dp = MTH_VecDotProduct_C(&sight, &t);
+        dir = FSP_Normed(pos_obj - pos_me);
+        float dp = MTH_VecDotProduct_C(&sight, &dir);
         if (dp < MTH_FloatCos_C(0.7853981852531433f)) {
             *(float*)((char*)m_initVars + 0x41c) = 0.5f;
             return 0;
@@ -247,9 +244,8 @@ long FightSpawnPoint_libs::FightSpawnPoint_IsNotBackSpawn() {
     if (*(long*)((char*)m_initVars + 0x3dc) == 1) {
         pos_me.z += 1.7f;
         pos_obj.z += 1.7f;
-        vector d3 = pos_obj - pos_me;
-        vector dir;
-        dir = d3;
+        dir = pos_obj - pos_me;
+
         SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
         MDF* hit = RAY_CastWorld_C(&pos_me, &dir, 0);
         if (hit == 0 || MDF_OwnerGet_C(hit) == me) {
@@ -479,11 +475,10 @@ void FightSpawnPoint_libs::FightSpawnPoint_CallTrigger(const SCR_tt_Trigger_& t)
     }
 }
 
-// NONMATCHING: 99.6% register allocation of loop counters
 void FightSpawnPoint_libs::FightSpawnPoint_SendEntrySignal() {
     SCR2CPP_Context ctx(m_scr);
-    for (long off = 0, i = 0; i < 4; i++, off += 0xe0) {
-        FightSpawnPoint_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_initVars + 0x5c + off));
+    for (long i = 0; i < 4; i++) {
+        FightSpawnPoint_CallTrigger(*(SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x5c));
     }
 }
 
@@ -507,20 +502,11 @@ long FightSpawnPoint_libs::FightSpawnPoint_Deactivate_CB(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 99.7% return block layout
 long FightSpawnPoint_libs::FightSpawnPoint_IfDeactivate_CB(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + 0x414) == 1) {
-        goto R0;
+    if (*(long*)((char*)m_initVars + 0x414) == 1 || *(long*)((char*)m_initVars + 0x418) == 1 || *(long*)((char*)m_vars + 0x10) == 0) {
+        return 1;
     }
-    if (*(long*)((char*)m_initVars + 0x418) == 1) {
-        goto R0;
-    }
-    if (*(long*)((char*)m_vars + 0x10) != 0) {
-        goto R0;
-    }
-    return 1;
-R0:
     return 0;
 }
 

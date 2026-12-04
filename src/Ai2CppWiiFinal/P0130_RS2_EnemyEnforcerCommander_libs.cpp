@@ -821,7 +821,6 @@ long RS2_EnemyEnforcerCommander_libs::Enemy_HasOneAnimEntry() {
 
 
 // Enemy_InitiliazeSettings__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 93% this/zero register allocation (target keeps this in r30, zero in r31); 0.0f/0.5f store order
 void RS2_EnemyEnforcerCommander_libs::Enemy_InitiliazeSettings() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyEnforcerTroop_libs::Enemy_InitiliazeSettings();
@@ -873,16 +872,15 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_InitiliazeSettings() {
         *(float*)(vb + 4) = 0.0f;
         *(float*)(vb + 8) = 0.0f;
     }
-    long off = 0;
-    long i = 0;
-    for (; i < 2; i++, off += 4) {
-        if (*(long*)((char*)m_vars + off + 0x2c24) != 0) {
-            *(long*)((char*)m_vars + off + 0x2c2c) = (long)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + off + 0x2c24), 0, 0);
+    for (long i = 0; i < 2; i++) {
+        if (*(long*)((char*)m_vars + i * 4 + 0x2c24) != 0) {
+            *(long*)((char*)m_vars + i * 4 + 0x2c2c) = (long)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_vars + i * 4 + 0x2c24), 0, 0);
         }
     }
 }
 
 // Enemy_InitializeArmour__31RS2_EnemyEnforcerCommander_libsFv
+
 void RS2_EnemyEnforcerCommander_libs::Enemy_InitializeArmour() {
     SCR2CPP_Context ctx(m_scr);
     OBJ_MDFGet_C(m_obj, 6, 0);
@@ -950,35 +948,22 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_GotoState_InitDrones() {
 }
 
 // Enemy_GotoState_Death__31RS2_EnemyEnforcerCommander_libsFv
-// NONMATCHING: 93% EcObj temp kept in a saved register (target stores it via r0 to the stack slot early)
 void RS2_EnemyEnforcerCommander_libs::Enemy_GotoState_Death() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_GotoState_Death();
-    long i = 0;
-    long o4 = 0;
-    long o20 = 0;
-    while (i < 2) {
-        if (WI(m_vars, o20 + 0x2c38) != 0) {
-            void* nat = SCR_go_GetNativeObject((SCR*)WI(m_vars, o20 + 0x2c38));
-            if (VCallL(nat, 0x20) != 0) {
-                if (WI(m_vars, o4 + 0x2c6c) != -1) {
-                    EcObj h(WI(m_vars, o20 + 0x2c3c));
-                    RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                    mgr->SfxManager_Fx_SetId_Stop(h, WI(m_vars, o4 + 0x2c6c));
-                }
-                if (WI(m_vars, o4 + 0x2c74) != -1) {
-                    EcObj h(WI(m_vars, o20 + 0x2c40));
-                    RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                    mgr->SfxManager_Fx_SetId_Stop(h, WI(m_vars, o4 + 0x2c74));
-                }
-                VCallVL(SCR_go_GetNativeObject((SCR*)WI(m_vars, o20 + 0x2c38)), 0x2c, 0);
+    for (long i = 0; i < 2; i++) {
+        if (*(long*)((char*)m_vars + i * 0x14 + 0x2c38) != 0 && ((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + i * 0x14 + 0x2c38)))->Actor_IsActive() != 0) {
+            if (*(long*)((char*)m_vars + i * 4 + 0x2c6c) != -1) {
+                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Stop(EcObj(*(long*)((char*)m_vars + i * 0x14 + 0x2c3c)), *(long*)((char*)m_vars + i * 4 + 0x2c6c));
             }
+            if (*(long*)((char*)m_vars + i * 4 + 0x2c74) != -1) {
+                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_SetId_Stop(EcObj(*(long*)((char*)m_vars + i * 0x14 + 0x2c40)), *(long*)((char*)m_vars + i * 4 + 0x2c74));
+            }
+            ((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)m_vars + i * 0x14 + 0x2c38)))->Actor_SetHealth(0);
         }
-        i++;
-        o20 += 0x14;
-        o4 += 4;
     }
 }
+
 
 // Enemy_GoalUpdate__31RS2_EnemyEnforcerCommander_libsFv
 void RS2_EnemyEnforcerCommander_libs::Enemy_GoalUpdate() {
@@ -1094,20 +1079,21 @@ void RS2_EnemyEnforcerCommander_libs::Enemy_ManageDrones() {
                 }
             }
         }
-    }
-    WI(m_vars, 0x2c80) = WI(m_vars, 0x2c84) > 0;
-    if (WI(m_vars, 0x2c80) != 0) {
-        long n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
-        long k = 0;
-        while (k < n) {
-            object ea = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(k);
-            if (ea.m_handle != 0) {
-                OBJ_MDFGet_C((OBJ*)ea.m_handle, 0, 0);
+        WI(m_vars, 0x2c80) = WI(m_vars, 0x2c84) > 0;
+        if (WI(m_vars, 0x2c80) != 0) {
+            long n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
+            long k = 0;
+            while (k < n) {
+                object ea = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(k);
+                if (ea.m_handle != 0) {
+                    OBJ_MDFGet_C((OBJ*)ea.m_handle, 0, 0);
+                }
+                k++;
             }
-            k++;
         }
     }
 }
+
 #undef V20
 #undef V4
 

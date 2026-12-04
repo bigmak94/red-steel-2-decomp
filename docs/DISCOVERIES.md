@@ -655,3 +655,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A parameter load placed before a possibly aliasing store: assign the stored value into a local first.
 - Check f1/f2 argument loads of distance helpers (Enemy_IsAnEnemyInFrontOfMe): a wrong argument still scored 95%.
 - `build/tmp/fix5_b2/vtry.py`: tries source variants of one function, keeps only exact matches.
+
+## Round 5 batch 3 (+14 OK; P0127, P0130 fully matched)
+- Write a call result argument inline (`Hud->SetLine(1, 0x370, GetText(k, 6))`), not via a named local; the `this`
+  expression must then be a #define macro, not an inline helper (helpers get hoisted ahead of the arguments).
+  Fixed r29/r30 swaps in the tutorial `_Wait` functions.
+- Named vector locals whose slots come out reversed: the original had none. Write `F(o, &(PosOf(x) + L2G(x, vector(..))))`
+  or `&(p + HorOf(o) * 2.0f)` with by-value wrappers (ignore warning 10142). Fixed six functions.
+- One function-scope `vector dir;` assigned in two blocks shares one slot (removes a 0x10 frame difference).
+- Unary-minus temps in argument order (`SightSet(o, &-Sight, &-Bank)`) need an inline wrapper with `const vector&`.
+- Open: WeaponGetDataSets (P0118/P0119) `addi r4,r31,0` vs our `mr`: pooled data; file-wide `#pragma pool_data on`
+  breaks other functions unless float literals become extern constants.
