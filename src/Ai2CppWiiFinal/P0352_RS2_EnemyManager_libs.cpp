@@ -678,7 +678,6 @@ void RS2_EnemyManager_libs::EnemyManager_InformPlayerLockEnemy(object o) {
 
 inline vector EPM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector EPM_NormedRef(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
-// NONMATCHING: 99.7% branch sense of the dot<0 test (cror+bne) not reproduced
 void RS2_EnemyManager_libs::EnemyManager_DeliveryEPMSlotToOneEnemy(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle) {
@@ -703,10 +702,10 @@ void RS2_EnemyManager_libs::EnemyManager_DeliveryEPMSlotToOneEnemy(object o) {
                 object a2 = o;
                 slot = ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_CE0, 0, 0)))->EPM_GetNearSlot(a2, 2, 1, 100.0f, isLock);
             }
-            if (slot < 0) {
-                object a3 = o;
-                slot = ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_CE0, 0, 0)))->EPM_GetNearSlot(a3, 3, 0, 100.0f, isLock);
-            }
+        }
+        if (slot < 0) {
+            object a3 = o;
+            slot = ((RS2_EnemyPositioningManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_CE0, 0, 0)))->EPM_GetNearSlot(a3, 3, 0, 100.0f, isLock);
         }
         if (slot >= 0) {
             long idx = ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->Enemy_GetSlotDestinationIndex();
@@ -722,12 +721,10 @@ END:
     ;
 }
 
-// NONMATCHING: 99.6% register choice of the second loop counter
 void RS2_EnemyManager_libs::EnemyManager_UpdateDeliveryEPMSlot() {
     SCR2CPP_Context ctx(m_scr);
     long jj;
-    if (SCR_MainActorGet_C(0) != 0 && *(long*)((char*)m_initVars + 0x21c) != 0) {
-    if (*(long*)((char*)m_initVars + 0x7c4) == 0)
+    if (SCR_MainActorGet_C(0) == 0 || *(long*)((char*)m_initVars + 0x21c) == 0 || *(long*)((char*)m_initVars + 0x7c4) == 0)
         return;
     if (*(float*)((char*)m_initVars + 0x914) > 0.0f) {
         float dt = TIME_GetDT_C();
@@ -752,27 +749,23 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateDeliveryEPMSlot() {
         object tmp = *(object*)((char*)m_initVars + 0x8d8 + jj * 4);
         EnemyManager_DeliveryEPMSlotToOneEnemy(tmp);
     }
-    for (long k = 0; k < *(long*)((char*)m_initVars + 0x90c); k++) {
-        object tmp = *(object*)((char*)m_initVars + 0x8f4 + k * 4);
+    for (jj = 0; jj < *(long*)((char*)m_initVars + 0x90c); jj++) {
+        object tmp = *(object*)((char*)m_initVars + 0x8f4 + jj * 4);
         EnemyManager_DeliveryEPMSlotToOneEnemy(tmp);
-    }
     }
 }
 
-// NONMATCHING: 98.9% loop register allocation (base/offset kept in different regs)
+// NONMATCHING: 99.4% loop register allocation (hoisted m_initVars base and slot address registers swapped)
 void RS2_EnemyManager_libs::EnemyManager_Attacking_Remove(object o) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
     long cnt = *(long*)((char*)m_initVars + 0x8d4);
-    long i;
-    for (i = 0; i < cnt; i++) {
-        long* p = (long*)((char*)m_initVars + off + 0x8bc);
+    for (long i = 0; i < cnt; i++) {
+        long* p = (long*)((char*)m_initVars + i * 4 + 0x8bc);
         if ((unsigned long)o.m_handle == (unsigned long)*p) {
             *p = *(long*)((char*)m_initVars + (cnt - 1) * 4 + 0x8bc);
             *(long*)((char*)m_initVars + 0x8d4) = *(long*)((char*)m_initVars + 0x8d4) - 1;
             break;
         }
-        off += 4;
     }
     if ((unsigned long)*(long*)((char*)m_initVars + 0x828) == (unsigned long)o.m_handle)
         *(long*)((char*)m_initVars + 0x828) = 0;
@@ -1001,21 +994,18 @@ float RS2_EnemyManager_libs::EnemyManager_GetAttackGauge(object o) {
     return 100000.0f;
 }
 
-// NONMATCHING: 99.1% register assignment of the loop base constant
 void RS2_EnemyManager_libs::EnemyManager_UpdateAttackGauge() {
     SCR2CPP_Context ctx(m_scr);
     long i;
-    long off = 0;
     for (i = 0; i < 6; i++) {
-        if (*(OBJ**)((char*)m_initVars + 0x338 + off) != 0) {
-            object a = *(object*)((char*)m_initVars + 0x338 + off);
+        if (*(OBJ**)((char*)m_initVars + 0x338 + i * 4) != 0) {
+            object a = *(object*)((char*)m_initVars + 0x338 + i * 4);
             float s = 0.0f;
             s += EnemyManager_GetAttackGauge_Distance(a);
-            object b = *(object*)((char*)m_initVars + 0x338 + off);
+            object b = *(object*)((char*)m_initVars + 0x338 + i * 4);
             s += EnemyManager_GetAttackGauge_Danger(b);
-            ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x338 + off), 0, 0)))->f339(s);
+            ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + 0x338 + i * 4), 0, 0)))->f339(s);
         }
-        off += 4;
     }
 }
 

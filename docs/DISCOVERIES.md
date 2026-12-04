@@ -786,3 +786,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A string label `A` on an otherwise exact function can be a literal newline (CRLF) or UTF-8 byte inside the string
   (`ê` must be `\xea`). `build/tmp/fix5_b15/whyce.py <file> <sym>` prints the failing constant comparison.
 - Tooling: in a Bash heredoc `\n` / `\x` can become real bytes in Python; build backslashes with chr(92).
+
+## Round 5 batch 14 (+16 OK; P0353 fully matched, P0349 54/55)
+- `x += -1` gives the target's subi register order where `x -= 1` and `x = x - 1` fail.
+- Handle loaded twice before the null test: `void* hh = a.m_handle; if (*(void* volatile*)&a.m_handle == 0) break;
+  f(ObjP(hh));`.
+- `(long)m_initVars + k*4 + disp` (integer math) gives index-first `add rX, rIdx, rBase` that char* forms miss.
+- By-value struct argument temp below the argument copy: cast the engine function to a by-value return type and
+  call it inline: `((SCR_tt_Signal_ (*)(SCR*, char*, cb))SCR_CreateSignal)(...)`.
+- Block-scoped locals stuck on the same registers in every order: the script used one function-scope variable per
+  role; try splitting (`vars`/`vb`) or sharing one loop counter.
+- Init-order swap of two float constants (`lis r4` first): swap the two initial assignments.

@@ -160,15 +160,12 @@ long RS2_FightsBoard_libs::TExec_Repop(ViD_tt_Stock_& stk) {
     return r;
 }
 
-// NONMATCHING: 99.6% stack slot of the second signal (sig2 vs. call temporary)
 long RS2_FightsBoard_libs::FightsBoard_FirstInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_Signal_ sig1;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig1, m_scr, "FightsBoard_AfterLoad", &RS2_FightsBoard_libs::TRIGGER_FightsBoard_AfterLoad);
     SCR_CBGlobalAdd_C(m_scr, 0, 7, &sig1);
-    SCR_tt_Signal_ sig2;
-    ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig2, m_scr, "FightsBoard_AtLoad", &RS2_FightsBoard_libs::TRIGGER_FightsBoard_AtLoad);
-    LoadingMgr()->RS2_LoadingManager_RegisterMasksSetup(sig2, 1);
+    LoadingMgr()->RS2_LoadingManager_RegisterMasksSetup(((SCR_tt_Signal_ (*)(SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(m_scr, "FightsBoard_AtLoad", &RS2_FightsBoard_libs::TRIGGER_FightsBoard_AtLoad), 1);
     return 0;
 }
 
@@ -276,7 +273,6 @@ ONE:
     return 1;
 }
 
-// NONMATCHING: 97.9% loop-variable register allocation in the candidate-pick loop
 long RS2_FightsBoard_libs::FightBoard_Randomize(MDF* m, unsigned long unit) {
     SCR2CPP_Context ctx(m_scr);
     float r = MTH_FloatRand_C(0.0f, 1.0f);
@@ -294,17 +290,23 @@ long RS2_FightsBoard_libs::FightBoard_Randomize(MDF* m, unsigned long unit) {
     long arr[4];
     long out[3];
     long cnt = 0;
-    for (long i = 0; i < 4; i++) {
+    long i;
+    long n;
+    for (i = 0; i < 4; i++) {
         long t = ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e88)))->RS2_LoadingManager_GetLoadedAIType(i);
         if (FightBoard_IsEnemyTypeAllowedForRepop(t)) {
             arr[cnt] = t;
             cnt++;
         }
     }
-    long n = MTH_IntRand_C(1, 4);
-    for (long i = 0; i < 3; i++) {
-        if (i < n && cnt != 0) {
-            out[i] = arr[MTH_IntRand_C(0, cnt)];
+    n = MTH_IntRand_C(1, 4);
+    for (i = 0; i < 3; i++) {
+        if (i < n) {
+            if (cnt == 0) {
+                out[i] = 0;
+            } else {
+                out[i] = arr[MTH_IntRand_C(0, cnt)];
+            }
         } else {
             out[i] = 0;
         }

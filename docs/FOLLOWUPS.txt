@@ -147,3 +147,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   (both inverted), SetCurrentDirection / WithBlend matrix at m_initVars + 0xa30 (was 0xa2c); P0358 LoadGroup only
   returns after WarnInstigator when last-loaded == a, SetupMasks stock 0x8C and checkpoint array 6 longs (buffers
   were too small); P0360 GetDirBestCandidate one MTH_VecSqrNorm_C call.
+- Logic changes following the binary (round 5 batch 14, review): P0352 DeliveryEPMSlotToOneEnemy third
+  EPM_GetNearSlot(.., 3, 0, ..) fallback runs whenever slot < 0 (was only inside dot >= 0); P0349
+  SetLastEnemyImpacted rush-to-help loop stops after the first candidate that is not the impacted enemy.
