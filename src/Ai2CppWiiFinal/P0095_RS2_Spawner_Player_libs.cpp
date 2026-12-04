@@ -285,10 +285,7 @@ long RS2_Spawner_Player_libs::Spawner_SetupMasks(ViD_tt_Stock_& stk) {
 // NONMATCHING: 92.7% string base is a local literal (target uses lbl_1_rodata_1B00), register/stack-slot order of loop vars and the object temp before the CheckPoint cast differ, SCR_tt_Signal_ size 0x54 inferred from the struct copy
 // Spawner_FirstInit__23RS2_Spawner_Player_libsFR13ViD_tt_Stock_
 long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
-    const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !
-\000\000[Streaming] No Valid AI to Stream when loading group '\000\000' FightSituations will not work!
-\000\000\000Spawner_OnDestroy\000\000\000Spawner_SetupMasks\000\000\000\000\000\000=L\314\315?\200\000\000[Streaming] A new Loading is needed for '\000\000\000' prediction function need to be updated !
-\000";
+    const char* sb = "[Streaming] No AI Streaming Infos for WalkthroughLevel '\000\000\000\000' FightSituations will not work !\n\000\000[Streaming] No Valid AI to Stream when loading group '\000\000' FightSituations will not work!\n\000\000\000Spawner_OnDestroy\000\000\000Spawner_SetupMasks\000\000\000\000\000\000=L\314\315?\200\000\000[Streaming] A new Loading is needed for '\000\000\000' prediction function need to be updated !\n";
     SCR2CPP_Context ctx(m_scr);
     if (OBJ_ControlTest_C(m_obj, 0x80) == 0) {
         vector p64;
@@ -324,7 +321,7 @@ long RS2_Spawner_Player_libs::Spawner_FirstInit(ViD_tt_Stock_& stk) {
     OBJ* o = MDF_OwnerGet_C((MDF*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E6C));
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13E40) == -1) {
         if (*(long*)((char*)m_initVars + 0x3B8) != 0) {
-            vector v40(0.0f, 0.0f, 0.1f);
+            vector v40(0.0f, 0.0f, 0.05f);
             vector v4c;
             OBJ_PosGet_C(m_obj, &v4c);
             vector v58(v4c.x + v40.x, v4c.y + v40.y, v4c.z + v40.z);

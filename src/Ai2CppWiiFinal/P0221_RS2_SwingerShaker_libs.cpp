@@ -124,7 +124,7 @@ long RS2_SwingerShaker_libs::SwingerShaker_Explode(ViD_tt_Stock_& stk) {
                 f27 = f14 * (1.0f - (dist - f18) / (f1C - f18));
             }
             vector up(0.0f, 0.0f, 1.0f);
-            float r1 = MTH_FloatRand_C(0.2f, 0.1f);
+            float r1 = MTH_FloatRand_C(0.2f, 0.4f);
             vector t74;
             MTH_VecRotate_C(&c, r1, &up, &t74);
             float r2 = MTH_FloatRand_C(0.9f, 1.1f);

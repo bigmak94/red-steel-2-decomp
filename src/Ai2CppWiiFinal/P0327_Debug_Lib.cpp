@@ -195,15 +195,16 @@ void Debug_PrintDisplaySet(SCR* scr, object o, long v) {
     *(long*)_Debug_Lib_vars = v;
 }
 
-// NONMATCHING: 98.4% register allocation of the loop offset vs the global base
+// NONMATCHING: 98.5% register allocation of the loop offset vs the global base
 void Debug_Print_Update(SCR* scr, object o) {
     if (*(long*)_Debug_Lib_vars != 0) {
-        long off = 0;
+        long off;
         long i = 0;
+        off = 0;
         for (; i < *(long*)((char*)_Debug_Lib_vars + 0x4c); i++, off += 4) {
             MTH_tt_Vector3 v;
-            v.x = 0.1f;
-            v.y = 0.1f * (float)i + 0.1f;
+            v.x = 0.05f;
+            v.y = 0.05f * (float)i + 0.05f;
             v.z = 0.0f;
             STR_Display_W_C(SCR_string2wstring_C(*(char**)((char*)_Debug_Lib_vars + off + 4)), &v, 0.0f);
         }

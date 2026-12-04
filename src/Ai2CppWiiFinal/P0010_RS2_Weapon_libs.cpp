@@ -398,7 +398,7 @@ long RS2_Weapon_libs::WeaponShoot(const object o, vector a, vector b, long n) {
                 }
             } else {
                 if (i20 == 0) {
-                    FLD(vector, m_p58, 0x2d4) = bc + t8c * 0.0001f;
+                    FLD(vector, m_p58, 0x2d4) = bc + t8c * 1000.0f;
                 }
             }
         }
@@ -526,7 +526,7 @@ long RS2_Weapon_libs::WeaponForceShoot(const object o, const vector a, long n, f
                 }
             } else {
                 if (r22 == 0) {
-                    vector t20 = v * 0.0001f;
+                    vector t20 = v * 1000.0f;
                     vector t2c = d4 + t20;
                     FLD(vector, m_p58, 0x2d4) = t2c;
                 }

@@ -383,7 +383,7 @@ void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_Update3DRepresentation() {
                 MTH_VecGlobalToLocal_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)((char*)m_initVars + 0x6c), (MTH_tt_Vector3*)&va4);
                 vector vb0;
                 MTH_VecNormalize_C((MTH_tt_Vector3*)&va4, (MTH_tt_Vector3*)&vb0);
-                OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vb0, 0.0f);
+                OBJ_RotateAroundLocalAxis_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&vb0, 0.02f);
                 vector v2d8;
                 OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v2d8);
                 vector v2cc;
@@ -519,7 +519,7 @@ void RS2_SafePlace_Shop_libs::SafePlaceManager_Shop_UpdateMove() {
     vector v3c;
     OBJ_HorizonGet_C((OBJ*)IVP(0x8c), (MTH_tt_Vector3*)&v3c);
     vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_initVars + 0x100), v3c);
-    *(float*)((char*)m_initVars + 0x14c) = 0.1f;
+    *(float*)((char*)m_initVars + 0x14c) = 0.05f;
     *(float*)((char*)m_initVars + 0x16c) = TIME_Get_C();
 L17F0:
     if (*(long*)((char*)m_initVars + 0x88) != 0) {

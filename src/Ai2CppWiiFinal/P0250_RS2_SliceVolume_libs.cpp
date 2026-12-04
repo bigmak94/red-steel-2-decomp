@@ -308,7 +308,7 @@ void RS2_SliceVolume_libs::SliceVolume_AccessoryUpdate() {
             OBJ_PosGet_C(m_obj, &mp);
             vector op;
             OBJ_PosGet_C((OBJ*)*(void**)((char*)m_initVars + o4 + 0x38), &op);
-            if (op.z < mp.z - 0.1f) {
+            if (op.z < mp.z - 0.2f) {
                 object o = *(object*)((char*)m_initVars + o4 + 0x38);
                 ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x24)))->SliceVolumeManager_AccessoryGiveBack(o);
                 *(long*)((char*)m_initVars + 0x94) &= (-1 - mask);
@@ -482,13 +482,13 @@ void RS2_SliceVolume_libs::SliceVolume_Reinit(vector p, vector q) {
     *(long*)((char*)m_initVars + 0x98) = 0;
     *(float*)((char*)m_initVars + 0x9c) = 0.0f;
     *(long*)((char*)m_initVars + 0xf0) = 0;
-    *(float*)((char*)m_vars + 0x18) = 0.7f;
+    *(float*)((char*)m_vars + 0x18) = 0.35f;
     *(long*)((char*)m_initVars + 0xf4) = 0;
     *(long*)((char*)m_vars + 0x0) = 1;
     *(long*)((char*)m_initVars + 0xec) = 0;
     *(long*)((char*)m_initVars + 0xf8) = 0;
     *(long*)((char*)m_initVars + 0xf0) = 0;
-    *(float*)((char*)m_vars + 0x18) = 0.7f;
+    *(float*)((char*)m_vars + 0x18) = 0.35f;
     *(long*)((char*)m_initVars + 0xf4) = 0;
     if (*(long*)((char*)m_vars + 0x14) == 0) {
         *(long*)((char*)m_vars + 0x14) = 1;

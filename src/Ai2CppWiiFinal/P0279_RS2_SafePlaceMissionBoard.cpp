@@ -460,7 +460,7 @@ S2:
             if (VF(0x32c) < VF(0x338)) {
                 vector a_a0;
                 OBJ_LocalPosGet_C((OBJ*)VP(0x368), ObjMe(), &a_a0);
-                VF(0x32c) = 0.1f + a_a0.x;
+                VF(0x32c) = 0.05f + a_a0.x;
                 *(vector*)((char*)m_vars + 0x35c) = *(vector*)((char*)m_vars + 0x32c);
                 VF(0x374) = 0.0f;
                 VL(0x36c) = 1;

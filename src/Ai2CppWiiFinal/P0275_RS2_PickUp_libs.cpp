@@ -558,51 +558,56 @@ void RS2_PickUp_libs::PickUp_Turn() {
     }
 }
 
-// NONMATCHING: 61.9% best-effort; control flow and vector temporaries not matched
+inline vector View2Dto3dW(MTH_tt_Vector3* p) { vector r; CAM_View2Dto3D_C(0, p, (MTH_tt_Vector3*)&r); return r; }
 void RS2_PickUp_libs::PickUp_MoveToPlayer() {
     SCR2CPP_Context ctx(m_scr);
     float dt = TIME_GetDT_C();
-    if (RS2_FLD(float, m_initVars, 0x108) > 0.0f) {
+    if (RS2_FLD(float, m_initVars, 0x108) <= 0.0f) {
         if (RS2_FLD(float, m_initVars, 0x108) != -1.0f) {
             ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_9C4, 0, 0)))->PickUpManager_PickUpSound(0x3f, ObjFromHandle(SCR_ObjMe_C()));
             RS2_FLD(float, m_initVars, 0x108) = -1.0f;
         }
-        MTH_tt_Vector3 p24;
-        OBJ_PosGet_C(m_obj, &p24);
-        MTH_tt_Vector3 p30;
-        CAM_View2Dto3D_C(0, (MTH_tt_Vector3*)((char*)m_initVars + 0xd8), &p30);
-        vector dir = *(vector*)&p30 - *(vector*)&p24;
+        vector dir;
+        dir = View2Dto3dW((MTH_tt_Vector3*)((char*)m_initVars + 0xd8)) - PosW(m_obj);
+        float len;
         if (MTH_VecIsValid_C((MTH_tt_Vector3*)&dir) != 0) {
-            float len = MTH_VecNorm_C((MTH_tt_Vector3*)&dir);
-            if (len <= 0.8f) {
-                float spd = RS2_FLD(float, m_initVars, 0xac) * dt;
-                if (len > spd) {
-                    float k = spd / len;
-                    dir = dir * k;
-                } else {
-                    PickUp_GiveToPlayer();
-                    OBJ_ScaleSet_C(m_obj, 1.0f, 1.0f, 1.0f);
-                    PickUp_DeActivate();
-                    return;
-                }
-            }
-            RS2_FLD(float, m_initVars, 0xac) = RS2_FLD(float, m_initVars, 0xac) * (1.0f + dt);
-            if (len > 2.0f) {
-                if (len * 0.5f < 0.2f) {
-                    OBJ_ScaleSet_C(m_obj, len * 0.5f, len * 0.5f, len * 0.5f);
-                }
-            }
-            MTH_tt_Vector3 p12;
-            OBJ_PosGet_C(m_obj, &p12);
-            vector np = *(vector*)&p12 + dir;
-            OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&np);
-            OBJ_RotateGlobalY_C(m_obj, RS2_FLD(float, m_initVars, 0x128) * TIME_GetDT_C());
-            OBJ_RotateGlobalZ_C(m_obj, RS2_FLD(float, m_initVars, 0x12c) * TIME_GetDT_C());
+            len = MTH_VecNorm_C((MTH_tt_Vector3*)&dir);
         } else {
             PickUp_GiveToPlayer();
             OBJ_ScaleSet_C(m_obj, 1.0f, 1.0f, 1.0f);
             PickUp_DeActivate();
+            return;
         }
+        if (len <= 0.2f) {
+            PickUp_GiveToPlayer();
+            OBJ_ScaleSet_C(m_obj, 1.0f, 1.0f, 1.0f);
+            PickUp_DeActivate();
+            return;
+        }
+        float spd = RS2_FLD(float, m_initVars, 0xac) * dt;
+        if (len > spd) {
+            float k = spd / len;
+            dir.x = dir.x * k;
+            dir.y = dir.y * k;
+            dir.z = dir.z * k;
+        } else {
+            PickUp_GiveToPlayer();
+            OBJ_ScaleSet_C(m_obj, 1.0f, 1.0f, 1.0f);
+            PickUp_DeActivate();
+            return;
+        }
+        RS2_FLD(float, m_initVars, 0xac) = RS2_FLD(float, m_initVars, 0xac) * (1.0f + dt);
+        if (len <= 2.0f) {
+            float s = len / 2.0f;
+            if (s >= 0.4f) {
+                OBJ_ScaleSet_C(m_obj, s, s, s);
+            }
+        }
+        OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&(PosW(m_obj) + dir));
+        OBJ* o1 = m_obj;
+        OBJ_RotateGlobalY_C(o1, RS2_FLD(float, m_initVars, 0x128) * TIME_GetDT_C());
+        OBJ* o2 = m_obj;
+        OBJ_RotateGlobalZ_C(o2, RS2_FLD(float, m_initVars, 0x12c) * TIME_GetDT_C());
     } else {
         RS2_FLD(float, m_initVars, 0x108) = RS2_FLD(float, m_initVars, 0x108) - dt;
     }
@@ -903,7 +908,7 @@ void RS2_PickUp_libs::PickUp_SetDropEffet(object who, long type, float f1, float
         if (RS2_FLD(long, m_initVars, 0x180) != 0) {
             MTH_tt_Vector3 pz;
             OBJ_PosGet_C(m_obj, &pz);
-            vector off(0.0f, 0.0f, 0.25f);
+            vector off(0.0f, 0.0f, 0.5f);
             vector np = *(vector*)&pz + off;
             OBJ_PosSet_C((OBJ*)RS2_FLD(long, m_initVars, 0x180), (MTH_tt_Vector3*)&np);
             OBJ_ControlApplySet_C((OBJ*)RS2_FLD(long, m_initVars, 0x180), 1);

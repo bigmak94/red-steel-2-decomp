@@ -1544,16 +1544,15 @@ END: ;
 
 
 // ---- PawnPlr_UpdateWMPPowerChargeArms ----
-// NONMATCHING: 99.7% one instruction differs (not identified)
 void RS2_Pawn_Player_libs::PawnPlr_UpdateWMPPowerChargeArms() {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Debug_GetAnimArms() == 0) {
         return;
     }
     PawnPlr_WMPUpdateBlend(1);
-    float f31 = 1.0f - (PAWN_IVF(0xa98) - 0.4f) / 0.5f;
+    float f31 = 1.0f - (PAWN_IVF(0xa98) - 0.2f) / 0.5f;
     if (f31 < 0.0f) f31 = 0.0f;
-    float f30 = (PAWN_IVF(0xa98) - 0.4f - 0.5f) / 0.5f;
+    float f30 = (PAWN_IVF(0xa98) - 0.2f - 0.5f) / 0.5f;
     if (f30 < 0.0f) f30 = 0.0f;
     float f29 = 1.0f - PAWN_IVF(0xa94);
     Pawn_PlayAnim(0x151, 0, 1.0f);

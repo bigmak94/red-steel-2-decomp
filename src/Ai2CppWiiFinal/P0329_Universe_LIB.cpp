@@ -55,7 +55,6 @@ void Univers_CleanSaveBackup(SCR* scr, object o);
 void Univers_CleanChkpBackup(SCR* scr, object o);
 // NONMATCHING: 99.7% last store displacement folded differently
 void Univers_CleanAllProfileDatas(SCR* scr, object o);
-// NONMATCHING: 99.4% float constants loaded before the call in the original
 void Univers_CleanAllOptionsDatas(SCR* scr, object o);
 #define UNIV_IX(idx, off) (*(long*)((char*)SCR_go_GetUniverseInit() + (idx) + (off)))
 void DBG_TraceKeyName_C(SCR* scr, long lvl, long key);
@@ -338,7 +337,6 @@ void Univers_CleanAllProfileDatas(SCR* scr, object o) {
     UNIV_L(0xEA6C) = 0;
 }
 
-// NONMATCHING: 99.4%
 void Univers_CleanAllOptionsDatas(SCR* scr, object o) {
     UNIV_L(0x30) = 2;
     UNIV_L(0x34) = 0;
@@ -354,7 +352,7 @@ void Univers_CleanAllOptionsDatas(SCR* scr, object o) {
     UNIV_L(0x5C) = 50;
     UNIV_L(0x60) = 1;
     UNIV_L(0x64) = 1;
-    UNIV_F(0x68) = 0.3f;
+    UNIV_F(0x68) = 0.15f;
     UNIV_F(0x6C) = 0.25f;
     UNIV_F(0x70) = 1.0f;
     UNIV_F(0x74) = 0.67f;

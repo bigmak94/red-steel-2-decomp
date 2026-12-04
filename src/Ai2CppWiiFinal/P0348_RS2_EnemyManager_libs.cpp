@@ -835,7 +835,7 @@ object RS2_EnemyManager_libs::EnemyManager_GetEnemyToSpawn(long type) {
             }
         }
     }
-    DBG_TraceString_C(m_scr, 4, " Failed to Spawn ");
+    DBG_TraceString_C(m_scr, 4, "Failed to Spawn ");
     Debug_TraceEnemyTypeName(m_scr, *(object*)&m_obj, 4, type);
     DBG_TraceEOL_C(m_scr, 4);
     return res;

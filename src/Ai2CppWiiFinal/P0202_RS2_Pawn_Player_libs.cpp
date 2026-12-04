@@ -1529,7 +1529,7 @@ L144:
     if (IVL(0x1F2C) == 0) goto L674;
     t20 = vector(0.0f, 0.0f, 0.0f);
     te0 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6F70, &te0, 3.0f), 0, (OBJ*)objJ.m_handle);
+    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6F70, &te0, 2.0f), 0, (OBJ*)objJ.m_handle);
     goto L674;
 
 L1D8:
@@ -1538,7 +1538,7 @@ L1D8:
     if (IVL(0x1F28) != 0) goto L674;
     if (IVL(0x1F2C) == 0) goto L674;
     te0 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FA0, &te0, 3.0f), 0, (OBJ*)objJ.m_handle);
+    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FA0, &te0, 2.0f), 0, (OBJ*)objJ.m_handle);
     goto L674;
 
 L250:
@@ -1551,7 +1551,7 @@ L250:
     if (IVL(0x1F28) != 0) goto L668;
     if (IVL(0x1F2C) == 0) goto L668;
     tbc = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FD8, &tbc, 3.0f), 0, (OBJ*)objJ.m_handle);
+    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FD8, &tbc, 2.0f), 0, (OBJ*)objJ.m_handle);
     goto L668;
 
 L328:
@@ -1575,7 +1575,7 @@ L394:
     if (IVL(0x1F28) != 0) goto L668;
     if (IVL(0x1F2C) == 0) goto L668;
     tb0 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FFC, &tb0, 3.0f), 0, (OBJ*)objJ.m_handle);
+    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FFC, &tb0, 2.0f), 0, (OBJ*)objJ.m_handle);
     goto L668;
 
 L42C:
@@ -1593,7 +1593,7 @@ L42C:
     if (IVL(0x1F28) != 0) goto L668;
     if (IVL(0x1F2C) == 0) goto L668;
     t50 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_7038, &t50, 3.0f), 0, (OBJ*)objJ.m_handle);
+    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_7038, &t50, 2.0f), 0, (OBJ*)objJ.m_handle);
     goto L668;
 
 L518:
@@ -1608,7 +1608,7 @@ L56C:
     if (IVL(0x1F28) != 0) goto L668;
     if (IVL(0x1F2C) == 0) goto L668;
     t20 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_7078, &t20, 3.0f), 0, (OBJ*)objJ.m_handle);
+    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_7078, &t20, 2.0f), 0, (OBJ*)objJ.m_handle);
     goto L668;
 
 L5C4:
@@ -2061,7 +2061,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA94) *= 0.5f;
         IVF(0xA94) = (IVF(0xA94) > 1.0f) ? 1.0f : IVF(0xA94);
         IVF(0xA94) = (IVF(0xA94) < 0.0f) ? 0.0f : IVF(0xA94);
-        float a1 = MTH_FloatAbs_C(3.0f * (IVF(0xA94) - 0.5f));
+        float a1 = MTH_FloatAbs_C(2.0f * (IVF(0xA94) - 0.5f));
         if (ang.x < 0.0f) {
             if (IVF(0xA94) > 0.9f) {
                 IVF(0xA94) = 1.0f;
@@ -2074,7 +2074,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA98) = ang.x;
         IVF(0xA98) = (IVF(0xA98) > 1.5707964f) ? 1.5707964f : IVF(0xA98);
         IVF(0xA98) = (IVF(0xA98) < 0.0f) ? 0.0f : IVF(0xA98);
-        IVF(0xA98) *= 3.0f;
+        IVF(0xA98) *= 2.0f;
         IVF(0xA98) /= 3.1415927f;
         IVF(0xA98) = (IVF(0xA98) > 1.0f) ? 1.0f : IVF(0xA98);
         IVF(0xA98) = (IVF(0xA98) < 0.0f) ? 0.0f : IVF(0xA98);
@@ -2115,7 +2115,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVF(0xA94) = t1 + 0.5f;
         IVF(0xA94) = (IVF(0xA94) > 1.0f) ? 1.0f : IVF(0xA94);
         IVF(0xA94) = (IVF(0xA94) < 0.0f) ? 0.0f : IVF(0xA94);
-        float a2 = MTH_FloatAbs_C(3.0f * (IVF(0xA94) - 0.5f));
+        float a2 = MTH_FloatAbs_C(2.0f * (IVF(0xA94) - 0.5f));
         IVF(0xA98) = d2;
         IVF(0xA98) = (IVF(0xA98) > 1.0f) ? 1.0f : IVF(0xA98);
         IVF(0xA98) = (IVF(0xA98) < 0.0f) ? 0.0f : IVF(0xA98);

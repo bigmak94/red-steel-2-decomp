@@ -980,7 +980,7 @@ void RS2_Input_Wiimote_libs::Wiimote_DisplayDebugSlash() {
     vector arr[6];
     for (long i = 0; i < 6; i++) {
         arr[i] = Wiimote_Compute2DOrientableProjection(i, med);
-        STR_Display_W_C(s, &arr[i], 8.0f);
+        STR_Display_W_C(s, &arr[i], 2.0f);
     }
 }
 

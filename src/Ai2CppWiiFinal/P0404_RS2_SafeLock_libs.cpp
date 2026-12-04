@@ -375,8 +375,8 @@ void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
     if (UL(0x454) >= UL(0x60)) {
         UL(0x458) = 3;
         UL(0x468) = 1;
-        UVEC(0x80) = vector(3.0f, 6.0f, 0.0f);
-        vector d = vector(-UF(0x80), -UF(0x84), -UF(0x88)) + vector(0.0f, 0.0f, -3.0f);
+        UVEC(0x80) = vector(0.75f, -3.0f, 0.0f);
+        vector d = vector(-UF(0x80), -UF(0x84), -UF(0x88)) + vector(0.0f, 0.0f, -0.75f);
         vector n;
         MTH_VecNormalize_C(&d, &n);
         UVEC(0x8c) = n;

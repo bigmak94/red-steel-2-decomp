@@ -248,7 +248,7 @@ long RS2_FenceUP_libs::FenceUP_ComputeFall() {
             if (f31 > 0.7f) {
                 vector bk3;
                 OBJ_BankingGet_C(m_obj, &bk3);
-                vector t3 = bk3 * (0.6666667f * (f31 - 0.7f));
+                vector t3 = bk3 * (0.6666666f * (f31 - 0.7f));
                 vector t4 = pos + t3;
                 pos = t4;
             }
@@ -326,7 +326,7 @@ long RS2_FenceUP_libs::FenceUP_ComputeVFall() {
     return ret;
 }
 
-// NONMATCHING: 96% output is 8 bytes longer than the original (extra vector op somewhere)
+// NONMATCHING: 98.4% stack slot order of the vector temporaries and fmuls operand order (0.6666666f and 0.08f constants fixed)
 long RS2_FenceUP_libs::FenceUP_ComputeWFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
@@ -377,14 +377,14 @@ long RS2_FenceUP_libs::FenceUP_ComputeWFall() {
             if (f31 > 0.7f) {
                 vector bk4;
                 OBJ_BankingGet_C(m_obj, &bk4);
-                vector t7 = bk4 * (0.6666667f * (f31 - 0.7f));
+                vector t7 = bk4 * (0.6666666f * (f31 - 0.7f));
                 vector t8 = pos + t7;
                 pos = t8;
             }
         }
         vector bk5;
         OBJ_BankingGet_C(m_obj, &bk5);
-        vector v5(bk5.x * 0.03f, bk5.y * 0.03f, bk5.z * 0.03f);
+        vector v5(bk5.x * 0.08f, bk5.y * 0.08f, bk5.z * 0.08f);
         float fi = (float)FU_INIT(long, 0x40);
         vector t9 = v5 * fi;
         pos += t9;

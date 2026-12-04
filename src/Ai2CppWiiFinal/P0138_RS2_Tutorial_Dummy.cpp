@@ -668,7 +668,7 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Shockwave() {
                 vector t = d * -6.0f;
                 DYN_SpeedSet_C((DYN*)IVL(0x358), &t);
             } else {
-                vector t = d * 6.0f;
+                vector t = d * -3.0f;
                 DYN_SpeedSet_C((DYN*)IVL(0x358), &t);
             }
         } else {

@@ -2331,7 +2331,7 @@ TAIL:
     if (r31 != -1) {
         *(long*)((char*)m_initVars + SE_IDX + 0x5834) = r31;
         if ((unsigned long)(r31 - 0x1d) <= 1) {
-            *(float*)((char*)m_initVars + SE_IDX + 0x5850) = 0.4f;
+            *(float*)((char*)m_initVars + SE_IDX + 0x5850) = 0.2f;
         } else {
             *(float*)((char*)m_initVars + SE_IDX + 0x5850) = 0.0f;
         }

@@ -1613,13 +1613,12 @@ public:
     vector InputManager_GetWiiMotionPlusAnglesXYZ(long);
 };
 // PawnPlr_Play_StabAttack__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 96.2% float register allocation and branch layout
 struct MTH_tt_Curve;
 float MTH_FloatRatioGet_C(float lo, float hi, float v);
 float MTH_FloatLimit_C(float v, float lo, float hi);
 void ACT_CurSet_C(ACT* act, long idx, long v);
 long ACT_MixSetAt_C(ACT* act, long idx, long slot, float v, long a, long b);
-inline float PSA_Lim(float v) { return MTH_FloatLimit_C(v, 0.01f, 1.0f); }
+#define PSA_Lim(v) MTH_FloatLimit_C((v), 0.01f, 1.0f)
 #define PSA_V(off) (*(long*)(*(char**)((char*)this + 0x80) + (off)))
 void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
     SCR2CPP_Context ctx(m_scr);
@@ -1630,7 +1629,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
         PSA_V(0xab0) = 1;
         float r = MTH_FloatRatioGet_C(-1.5707964f, 1.5707964f, ang.z);
         float t = 1.0f - r;
-        if (t < 0.1f) {
+        if (t < 0.4f) {
             PSA_V(0xab8) = 3;
             PSA_V(0xabc) = 5;
             PSA_V(0xac0) = 4;
@@ -1652,7 +1651,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
     } else if (ang.z >= 0.0f && ang.z <= 3.1415927f) {
         PSA_V(0xab0) = 0;
         float r = MTH_FloatRatioGet_C(0.0f, 3.1415927f, ang.z);
-        if (r < 0.1f) {
+        if (r < 0.4f) {
             PSA_V(0xab8) = 5;
             PSA_V(0xabc) = 3;
             PSA_V(0xac0) = 6;
@@ -1675,7 +1674,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
         PSA_V(0xab0) = 2;
         float r = MTH_FloatRatioGet_C(-3.1415927f, 0.0f, ang.z);
         float t = 1.0f - r;
-        if (t < 0.1f) {
+        if (t < 0.4f) {
             PSA_V(0xab8) = 5;
             PSA_V(0xabc) = 4;
             PSA_V(0xac0) = 7;

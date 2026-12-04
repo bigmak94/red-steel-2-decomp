@@ -619,3 +619,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - A `const vector&` bound to a temp still allocates a named-style slot.
 - `*(vector*)p = vector(...)` through an inline `UmAssign(vector*, const vector&)` gives `addi r4,r1,N`
   instead of `mr r4,r3`.
+
+## Wrong-constant pass (tools/constscan.py, 33 files, +7 OK)
+- Float labels are LITTLE-ENDIAN hex: `@F_cdcc4c3d` = 0.05f, `@F_cdcccc3d` = 0.1f. Earlier passes mis-decoded many by
+  one exponent bit (ours = 2x or 0.5x the target) and a few as big-endian (-368.39 for 0.1745329f).
+- fmatch's [OK] verdict compares constant DATA (const_equivalent), but the % of a non-matching function ignores
+  constant values: a 99% function can carry a wrong constant. Run `python tools/constscan.py --files <f> --min 0`
+  on any file you touch. Crossed pairs (target=A ours=B then target=B ours=A) are load-order noise; `0.125(d)` /
+  `524288.0(d)` are a float followed by a zero shown as double.
+- Use exact floats (1.0471976f for PI/3, 0.6666666f, 0.78539818f): a short literal that rounds differently is a
+  wrong constant.

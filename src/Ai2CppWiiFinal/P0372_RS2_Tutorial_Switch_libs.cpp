@@ -266,7 +266,7 @@ void RS2_Tutorial_Switch_libs::RS2_Tutorial_Play() {
             SW_IVF(0x360) = 0.0f;
             SW_IVL(0x364) = 0;
         }
-        if (SW_IVF(0x35c) >= 1.0f && (SW_IVL(0x364) != 0 || SW_IVL(0x348) == 0)) {
+        if (SW_IVF(0x35c) >= 0.5f && (SW_IVL(0x364) != 0 || SW_IVL(0x348) == 0)) {
             if (!SW_SWMP(SW_IVL(0x350))->SwitchWMP_IsInGoodAngle() && SW_IVL(0x354) == 0) {
                 SW_HUD()->Hud_RegisterForTooltip(SW_SWMP(SW_IVL(0x350))->SwitchWMP_GetTargetRafter(), 0);
                 t = (unsigned short*)RS2_Tutorial_libs::RS2_Tutorial_GetText(0x7e305f7b, 2);

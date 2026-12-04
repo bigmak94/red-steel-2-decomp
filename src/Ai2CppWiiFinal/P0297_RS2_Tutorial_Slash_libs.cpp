@@ -253,7 +253,7 @@ void RS2_Tutorial_Slash_libs::RS2_Tutorial_Play() {
             V_L(0x54) = V_L(0x50);
             V_L(0x50) = 9;
             if (V_L(0x348) != 0x14) {
-                RS2_Tutorial_ToolTipSet(0x95302362, 0x14, 0, 1.0f);
+                RS2_Tutorial_ToolTipSet(0x95302362, 0x14, 0, -1.0f);
                 HUDN()->Hud_TutorialTooltips_Warning(0);
                 V_L(0x348) = 0x14;
             }

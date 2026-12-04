@@ -246,7 +246,7 @@ void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_NotifyEnemyManagerEnd() {
 void RS2_PlrPower_Shockwave_libs::PlrPower_Shockwave_FindBestNPCToAim() {
     SCR2CPP_Context ctx(m_scr);
     long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
-    float minLimit = -368.39251708984375f;
+    float minLimit = 0.17453294f;
     float minDist = 99.0f;
 
     long best = 0;

@@ -352,7 +352,7 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
             float c3 = f31 * f31;
             float c4 = f31 * c3;
             LIV_F(0x50) = LIV_F(0x50) + dt;
-            LIV_F(0x58) = 1.0471975f * c4;
+            LIV_F(0x58) = 1.0471976f * c4;
             OBJ_RotateLocalY_C(m_obj, LIV_F(0x58));
             if (LIV_W(0xbc) == 0) {
                 goto END;

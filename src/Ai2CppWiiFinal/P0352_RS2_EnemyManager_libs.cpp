@@ -1019,7 +1019,6 @@ void RS2_EnemyManager_libs::EnemyManager_UpdateAttackGauge() {
     }
 }
 
-// NONMATCHING: 99.2% register order of the constant loads before STR_Display_W_C
 static const unsigned short wstr_C28C[] = {0, 0};
 static const unsigned short wstr_C290[] = {0x0041, 0};
 static const unsigned short wstr_C294[] = {0x0044, 0};
@@ -1030,17 +1029,17 @@ void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAttackGauge(object o) {
             float g = ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->f338();
             vector p;
             OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-            p.z += 3.0f;
+            p.z += 2.0f;
             vector s;
             CAM_View3Dto2D_C(0, &p, &s);
             s.x -= 0.02f;
             long r = STR_Display_W_C((unsigned short*)wstr_C28C, &s, 0.0f);
             STR_InsFloat_C(r, 0x14, g, 2);
             if (EnemyManager_EnemyIsAttacking(o)) {
-                s.y -= 0.1f;
+                s.y -= 0.05f;
                 STR_Display_W_C((unsigned short*)wstr_C290, &s, 0.0f);
             } else if (EnemyManager_EnemyIsDefensing(o)) {
-                s.y -= 0.1f;
+                s.y -= 0.05f;
                 STR_Display_W_C((unsigned short*)wstr_C294, &s, 0.0f);
             }
         }
@@ -1048,7 +1047,6 @@ void RS2_EnemyManager_libs::EnemyManager_DebugDisplayAttackGauge(object o) {
 }
 
 // NONMATCHING: 99.2% register order of the constant loads before STR_Display_W_C
-static const unsigned short wstr_C28C_h[] = {0, 0};
 void RS2_EnemyManager_libs::EnemyManager_DebugDisplayHealth(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle) {
@@ -1056,13 +1054,13 @@ void RS2_EnemyManager_libs::EnemyManager_DebugDisplayHealth(object o) {
             ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->f338();
             vector p;
             OBJ_PosGet_C((OBJ*)o.m_handle, &p);
-            p.z += 3.0f;
+            p.z += 2.0f;
             vector s;
             CAM_View3Dto2D_C(0, &p, &s);
             s.x -= 0.02f;
             if (*(long*)((char*)m_initVars + 0xbfc) != 0)
-                s.y += 0.1f;
-            long r = STR_Display_W_C((unsigned short*)L"", &s, 0.0f);
+                s.y += 0.05f;
+            long r = STR_Display_W_C((unsigned short*)wstr_C28C, &s, 0.0f);
             float v = ((EnemyVT_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->f8();
             STR_InsFloat_C(r, 0x14, v, 0);
         }

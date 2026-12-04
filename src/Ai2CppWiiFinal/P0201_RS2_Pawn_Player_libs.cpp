@@ -1495,7 +1495,7 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSnap() {
         p88.z = 0.0f;
         float f31 = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_initVars + 0x744), (MTH_tt_Vector3*)&p88);
         void* tm = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetTargettingManager();
-        if (changed == 0 && MTH_FloatNullToler_C(f30, 0.1f) == 0 && !(f31 > *(float*)((char*)m_initVars + 0x728))) {
+        if (changed == 0 && MTH_FloatNullToler_C(f30, 0.05f) == 0 && !(f31 > *(float*)((char*)m_initVars + 0x728))) {
             if (((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)tm))->TgtMgr_IsTargetDead(ObjFromPtr(*(void**)((char*)m_initVars + 0x740))) == 0 &&
                 ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)tm))->TgtMgr_IsTargetActive(ObjFromPtr(*(void**)((char*)m_initVars + 0x740))) != 0) {
                 vector p28;
@@ -1577,7 +1577,7 @@ vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
             OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank5);
             vector nrmb5;
             MTH_VecNormalize_C((MTH_tt_Vector3*)&bank5, (MTH_tt_Vector3*)&nrmb5);
-            vector d5(nrmb5.x * 0.1f, nrmb5.y * 0.1f, nrmb5.z * 0.1f);
+            vector d5(nrmb5.x * 0.05f, nrmb5.y * 0.05f, nrmb5.z * 0.05f);
             ret += d5;
             break;
         }

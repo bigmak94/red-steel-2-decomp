@@ -653,7 +653,7 @@ void RS2_SfxManager_libs::SfxManager_SlowMotion_SetType(long t) {
         long tmp;
         long g = SfxPlayerNative()->PawnPlr_GetSpecialPowerUpgradeValue(3, 0, tmp);
         float x = (g == -1) ? 1.0f : ((float)tmp + 1.0f);
-        SfxManager_SlowMotion_SetParams(18, 0.35f, 1.6f * x, 0.2f, 0.2f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        SfxManager_SlowMotion_SetParams(18, 0.35f, 0.6f * x, 0.2f, 0.2f, (MTH_tt_Curve*)lbl_1_bss_C50);
         break;
     }
     case 19:

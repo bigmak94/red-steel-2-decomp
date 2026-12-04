@@ -490,7 +490,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
             off += 0x1c;
         }
     }
-    *(float*)((char*)m_initVars + 0x3fc) = -2.0f;
+    *(float*)((char*)m_initVars + 0x3fc) = 1.5f;
     if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0) {
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_PlayLockSound();
         SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A0);

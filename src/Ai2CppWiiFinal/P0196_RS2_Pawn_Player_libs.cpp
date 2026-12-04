@@ -1459,9 +1459,9 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
     f30 = IVF(0xad8) + f1;
     ret.z = (f30 - IVF(0xadc)) / TIME_GetDT_C();
     if (IVL(0xac4) == 0) {
-        ret.z = ret.z * 0.7f;
-        ret.x = ret.x * 1.2f;
-        ret.y = ret.y * 1.2f;
+        ret.z = ret.z * 0.35f;
+        ret.x = ret.x * 0.85f;
+        ret.y = ret.y * 0.85f;
     }
     if (IVL(0xac4) != 0 && fl == 0) {
         ret.z = ret.z * 0.3f;

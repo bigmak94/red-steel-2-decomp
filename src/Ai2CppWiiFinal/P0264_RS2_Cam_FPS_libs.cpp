@@ -91,7 +91,7 @@ long RS2_Cam_FPS_libs::CamFPS_LastInit(ViD_tt_Stock_& stk) {
     CAM_ViewMatrixSet_C(*(long*)((char*)m_vars + 0x5b0), (OBJ*)SCR_ObjMe_C());
     CamFPS_BlockingReset();
     *(float*)((char*)m_vars + 0x6d4) = CamFPS_Config_GetFocalValue();
-    *(float*)((char*)m_vars + 0x6d8) = 0.6f;
+    *(float*)((char*)m_vars + 0x6d8) = 1.7f;
     if (*(long*)((char*)m_vars + 0xadc) == 0) {
         SCR_tt_Signal_ sig;
         ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(

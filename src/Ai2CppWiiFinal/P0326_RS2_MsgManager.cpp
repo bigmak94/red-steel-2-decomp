@@ -322,9 +322,9 @@ void DBG_Render2DBox(SCR* scr, const object o, long cam, const vector a, const v
 }
 
 // DBG_RenderPlane__FP3SCR6object6object6vector6vector
-// NONMATCHING: 99% stack slot of the normalised temporary
+inline vector DBG_NormW(vector& v) { vector r; MTH_VecNormalize_C(&v, &r); return r; }
 void DBG_RenderPlane(SCR* scr, object o1, object o2, vector a, vector b) {
-    OBJ_ScaleSet_C((OBJ*)o2.m_handle, 10.0f, 10.0f, 0.1f);
+    OBJ_ScaleSet_C((OBJ*)o2.m_handle, 10.0f, 10.0f, 0.05f);
     OBJ_PosSet_C((OBJ*)o2.m_handle, &b);
     vector n(0.0f, 1.0f, 0.0f);
     vector cr;
@@ -332,9 +332,7 @@ void DBG_RenderPlane(SCR* scr, object o1, object o2, vector a, vector b) {
     if (MTH_VecNullEpsilon_C(&cr) != 0) {
         n = vector(0.0f, 0.0f, 1.0f);
     }
-    vector nn;
-    MTH_VecNormalize_C(&a, &nn);
-    a = nn;
+    a = DBG_NormW(a);
     OBJ_BankingSet_C((OBJ*)o2.m_handle, &a, &n);
     OBJ_BankingSet_C((OBJ*)o2.m_handle, &a, &n);
 }

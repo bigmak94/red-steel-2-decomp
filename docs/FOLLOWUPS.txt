@@ -80,3 +80,14 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   as Actor_DamageContextOut_SetResult(0x10).
 - Open: P0232 ProcessProtectOnTakeDamage vcall slot 0xc0: RS2_Pawn_libs / RS2_Enemy_libs declared layouts in that
   file both land on 0xbc (class layout off by one slot).
+- Constant fixes (wrong-constant pass, behaviour-changing, all decoded from the binary): P0010 WeaponShoot /
+  WeaponForceShoot *1000.0f; P0013 FindBestNPCToAim 0.17453294f; P0095 0.05f; P0138 Shockwave d * -3.0f;
+  P0154 EnterLockMode 1.5f; P0196 UpdateJump 0.35f / 0.85f; P0198 StabAttack < 0.4f; P0199 0.2f; P0201 0.05f;
+  P0202 ParryWithKatanaUpdate 2.0f; P0206 0.5f; P0221 rand bound 0.4f; P0234 0x5850 = 0.2f; P0240 2.0f; P0250
+  0.35f / 0.2f; P0263 LookLockedTarget nine 0.5f; P0264 1.7f; P0275 MoveToPlayer re-transcribed (inverted compare),
+  SetDropEffet 0.5f; P0279 / P0326 / P0327 / P0352 / P0377 0.05f; P0329 0.15f; P0333 0.4f; P0337 SlowMotion case 18
+  0.6f; P0348 string "Failed to Spawn "; P0352 +2.0f; P0372 >= 0.5f; P0377 rotate 0.02f; P0404 vector(0.75,-3,0),
+  -0.75f; P0409 0.6666666f, 0.08f; P0425 SlashDetection 0.4f / 1.6f.
+- Approximated functions with missing code (constant sets differ): P0154 TgtMgr_UpdatePointing, P0196 DodgeMove,
+  P0234 Actor_TakeDamage, P0275 PickUp_Update / SetDropEffet, P0333 Breakable_PlayHit, P0337 SlowMotion_SetType /
+  Fx_Wpn_LaunchImpact.

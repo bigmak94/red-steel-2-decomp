@@ -1784,7 +1784,7 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateTargetAccesibility() {
         if (((VFn)(*(void**)(*(char**)((char*)o2 + 4) + 0x534)))(o2) == 0) {
             float f1 = v2c.z;
             if (VL(m_initVars, 0xac8) != 0) {
-                f1 = 1.0f + VF(m_initVars, 0xad8);
+                f1 = 0.5f + VF(m_initVars, 0xad8);
             }
             if (MTH_FloatAbs_C(f1 - v20.z) > 1.0f) {
                 VL(m_initVars, 0x794) = 0;

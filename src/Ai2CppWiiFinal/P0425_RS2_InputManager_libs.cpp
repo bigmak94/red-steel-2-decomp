@@ -1267,7 +1267,7 @@ L680:
 }
 
 // ---- SlashDetection ----
-// NONMATCHING: NONMATCHING: 95% this-register choice (r28 vs r29) and slot layout; reads an uninitialised stack float
+// NONMATCHING: 96.1% this-register choice (r28 vs r29) and slot layout; reads an uninitialised stack float
 void RS2_InputManager_libs::InputManager_SlashDetection() {
     SCR2CPP_Context ctx(m_scr);
     float uninit98;
@@ -1360,7 +1360,7 @@ L980:
         }
     }
     IWM()->Wiimote_SetStartResynch(dir);
-    IVF(0x50c) = 0.1f;
+    IVF(0x50c) = 0.4f;
     IVL(0x264) = 1;
     IVF(0x498) = 0.2f;
     IVL(0x3a4) = dir;
@@ -1370,11 +1370,11 @@ L980:
     switch (IVL(0x21c)) {
     case 0:
         IVF(0x220) = 1.0f; IVF(0x224) = 1.0f; IVF(0x228) = 1.0f; IVF(0x22c) = 0.0f;
-        IVF(0x230) = 0.2f; IVF(0x234) = 0.9f; IVF(0x238) = 3.0f;
+        IVF(0x230) = 0.2f; IVF(0x234) = 1.6f; IVF(0x238) = 3.0f;
         break;
     case 1:
-        IVF(0x220) = 0.9f; IVF(0x224) = 1.5f; IVF(0x228) = 1.7f; IVF(0x22c) = 0.0f;
-        IVF(0x230) = 0.2f; IVF(0x234) = 0.9f; IVF(0x238) = 4.8f;
+        IVF(0x220) = 1.6f; IVF(0x224) = 1.5f; IVF(0x228) = 1.7f; IVF(0x22c) = 0.0f;
+        IVF(0x230) = 0.2f; IVF(0x234) = 1.6f; IVF(0x238) = 4.8f;
         break;
     case 2:
         IVF(0x220) = 2.2f; IVF(0x224) = 2.1f; IVF(0x228) = 2.3f; IVF(0x22c) = 0.0f;

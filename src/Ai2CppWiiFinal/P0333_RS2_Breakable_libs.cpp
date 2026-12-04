@@ -623,12 +623,11 @@ void RS2_Breakable_libs::Breakable_SetDamageFireType() {
     BKV(long, 0x48) = 2;
 }
 
-// NONMATCHING: 99.3% register allocation of the float conversion
 // Breakable_SetDamageExplosionPower__18RS2_Breakable_libsFfl
 void RS2_Breakable_libs::Breakable_SetDamageExplosionPower(float p, long mode) {
     SCR2CPP_Context ctx(m_scr);
     float size = ZDE_SizeGet_C((ZDE*)BKV(long, 0x89c));
-    if (p < 0.2f * size) {
+    if (p < 0.4f * size) {
         BKV(long, 0x3c) = 5;
         BKV(float, 0x5c) = (float)mode * BMV(float, 0x34);
     } else if (p < 0.8f * size) {
