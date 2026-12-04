@@ -621,29 +621,19 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateSynchroPosing() {
     }
 }
 
-// NONMATCHING: 79% temporary vector stack slots are ordered differently
+struct WMV3 { float x, y, z; WMV3(float a, float b, float c) : x(a), y(b), z(c) {} };
 // Wiimote_DisplayDebug2DProjection__22RS2_Input_Wiimote_libsFv
 void RS2_Input_Wiimote_libs::Wiimote_DisplayDebug2DProjection() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     float k = 0.005f;
     unsigned long color = 0xff000080;
-    for (long i = 0; i < 12; i++) {
+    for (i = 0; i < 12; i++) {
         vector p;
         p = *(vector*)((char*)m_initVars + 0xa70 + i * 12);
         p.z = 1.0f;
         color += 0x1000;
-        vector c;
-        c.x = k;
-        c.y = k;
-        c.z = 0.0f;
-        vector q = p + c;
-        vector e;
-        e.x = k;
-        e.y = k;
-        e.z = 0.0f;
-        vector r = p - e;
-        object o = *(object*)&m_obj;
-        DBG_Render2DBox(m_scr, o, 0, r, q, color);
+        DBG_Render2DBox(m_scr, *(object*)&m_obj, 0, p - *(const vector*)&WMV3(k, k, 0.0f), p + *(const vector*)&WMV3(k, k, 0.0f), color);
     }
 }
 
@@ -913,60 +903,48 @@ vector RS2_Input_Wiimote_libs::Wiimote_ComputeSlashMedian() {
     return c;
 }
 
-// NONMATCHING: 83% temporary vector copies and stack layout around the SegmentBVIntersection call differ
 // Wiimote_ComputeSlashSegment__22RS2_Input_Wiimote_libsFv
 long RS2_Input_Wiimote_libs::Wiimote_ComputeSlashSegment() {
     SCR2CPP_Context ctx(m_scr);
-    vector med = Wiimote_ComputeSlashMedian();
     vector A[6];
-    for (long j = 0; j < 6; j++) {
+    long j;
+    vector med = Wiimote_ComputeSlashMedian();
+    for (j = 0; j < 6; j++) {
         A[j] = Wiimote_Compute2DOrientableProjection(j, med);
     }
+    vector V;
     vector S(0.0f, 0.0f, 0.0f);
     float tot = 0.0f;
-    for (long j = 0; j < 6; j++) {
-        const vector& d = A[j] - vector(0.5f, 0.5f, 0.0f);
-        float cv = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x120), MTH_VecNorm_C((MTH_tt_Vector3*)&d));
+    for (j = 0; j < 6; j++) {
+        float cv = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x120), MTH_VecNorm_C(&(A[j] - vector(0.5f, 0.5f, 0.0f))));
         S += cv * A[j];
         tot += cv;
     }
     S.x = S.x / tot;
     S.y = S.y / tot;
     S.z = S.z / tot;
-    vector V;
     V = vector(0.0f, 0.0f, 0.0f);
     float acc = 0.0f;
-    for (long j = 0; j < 5; j++) {
-        const vector& sum = A[j] + A[j + 1];
-        vector mid(sum.x * 0.5f, sum.y * 0.5f, sum.z * 0.5f);
-        const vector& d1 = mid - vector(0.5f, 0.5f, 0.0f);
-        float c2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x120), MTH_VecNorm_C((MTH_tt_Vector3*)&d1));
-        V += c2 * (A[j] - A[j + 1]);
-        const vector& d3 = A[j] - A[j + 1];
-        acc = c2 * MTH_VecNorm_C((MTH_tt_Vector3*)&d3) + acc;
+    for (j = 0; j < 5; j++) {
+        tot = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x120), MTH_VecNorm_C(&((A[j] + A[j + 1]) / 2.0f - vector(0.5f, 0.5f, 0.0f))));
+        V += tot * (A[j] - A[j + 1]);
+        acc += tot * MTH_VecNorm_C(&(A[j] - A[j + 1]));
     }
     if (MTH_VecNullEpsilon_C(&V) != 0) {
         return 0;
     }
-    vector N;
-    MTH_VecNormalize_C(&V, &N);
-    V = vector(N.x * 2.0f, N.y * 2.0f, N.z * 2.0f);
+    V = WMNormed(V) * 2.0f;
     vector P = Wiimote_ScaleWMPSlashPointer(S);
-    vector Q(1.0f, 1.0f, 0.0f);
-    vector Z(0.0f, 0.0f, 0.0f);
-    vector C1 = P + V;
-    vector C2 = P - V;
-    object o = *(object*)&m_obj;
-    SegmentBVIntersection(m_scr, o, C2, C1, Z, Q, *(vector*)((char*)m_initVars + 0x144), *(vector*)((char*)m_initVars + 0x150));
+    SegmentBVIntersection(m_scr, *(object*)&m_obj, P - V, P + V, vector(0.0f, 0.0f, 0.0f), vector(1.0f, 1.0f, 0.0f), *(vector*)((char*)m_initVars + 0x144), *(vector*)((char*)m_initVars + 0x150));
     return 1;
 }
-
-// NONMATCHING: 98.8% register assignment of the label pointer and the array pointer
+static const unsigned short lbl_1_rodata_775C[2] = {0x78, 0};
+// NONMATCHING: 99.1% register assignment of the label pointer (r29) and the array pointer (r28) swapped
 // Wiimote_DisplayDebugSlash__22RS2_Input_Wiimote_libsFv
 void RS2_Input_Wiimote_libs::Wiimote_DisplayDebugSlash() {
     SCR2CPP_Context ctx(m_scr);
     vector med = Wiimote_ComputeSlashMedian();
-    unsigned short* s = (unsigned short*)L"x";
+    unsigned short* s = (unsigned short*)lbl_1_rodata_775C;
     vector arr[6];
     for (long i = 0; i < 6; i++) {
         arr[i] = Wiimote_Compute2DOrientableProjection(i, med);

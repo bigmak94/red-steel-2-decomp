@@ -1364,7 +1364,7 @@ void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 
 #pragma push
 #pragma warning off (10184)
-// NONMATCHING: 97.9% register allocation of this (r30 vs r29), loop index/n regs, zero const reuse
+// NONMATCHING: 98.6% register allocation only (this r30 vs r29, loop counters/enemy handles)
 long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
     long i;
     long n;
@@ -1375,29 +1375,28 @@ long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
     if (SCR_TrackTestTransition_C(1)) {
         RS2_EnemyJackalCommander_libs::Enemy_JKC_PlayAnimWarScream();
         *(float*)JKC_VARS(0x2c34) = TIME_Get_C() + 0.6f;
-        long off = 0;
-        *(long*)JKC_VARS(0x2c38) = off;
+        *(long*)JKC_VARS(0x2c38) = 0;
         *(float*)JKC_VARS(0x2c64) = 0.0f;
         n = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActiveCount();
         float t = TIME_Get_C();
-        for (i = 0; i < n; i++, off += 4) {
+        for (i = 0; i < n; i++) {
             object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemyActive(i);
             void* enemy = e.m_handle;
-            void* who = *(void* volatile*)&e.m_handle;
+            void* who = (void*)*(volatile long*)&e.m_handle;
             if ((unsigned long)who != (unsigned long)SCR_ObjMe_C()) {
                 OBJ* md = OBJ_MDFGet_C((OBJ*)enemy, 0, 0);
                 if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)md))->Enemy_IsBuffed()
                     && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)md))->Enemy_IsKilled()
                     && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)md))->Enemy_IsDead()) {
-                    *(void**)JKC_VARS(0x2c3c + off) = enemy;
-                    *(float*)JKC_VARS(0x2c50 + off) = t;
+                    *(void**)((char*)m_vars + i * 4 + 0x2c3c) = enemy;
+                    *(float*)((char*)m_vars + i * 4 + 0x2c50) = t;
                     OBJ_PosGet_C((OBJ*)enemy, &p1);
                     OBJ_PosGet_C(m_obj, &p2);
-                    d.x = p2.x - p1.x;
-                    d.y = p2.y - p1.y;
                     d.z = p2.z - p1.z;
+                    d.y = p2.y - p1.y;
+                    d.x = p2.x - p1.x;
                     float dl = 0.04f * MTH_VecNorm_C(&d);
-                    *(float*)JKC_VARS(0x2c50 + off) = *(float*)JKC_VARS(0x2c50 + off) + dl;
+                    *(float*)((char*)m_vars + i * 4 + 0x2c50) += dl;
                     *(long*)JKC_VARS(0x2c38) = *(long*)JKC_VARS(0x2c38) + 1;
                 }
             }
@@ -1405,9 +1404,8 @@ long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
     }
     if (SCR_TrackTestTransition_C(2)) {
         if (*(long*)JKC_VARS(0x2c38) > 0) {
-            long koff = 0;
-            for (k = 0; k < 5; k++, koff += 4) {
-                void* h = *(void**)JKC_VARS(0x2c3c + koff);
+            for (k = 0; k < 5; k++) {
+                void* h = *(void**)((char*)m_vars + k * 4 + 0x2c3c);
                 if (h != 0) {
                     OBJ* o = OBJ_MDFGet_C((OBJ*)h, 0, 0);
                     if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_IsKilled()
@@ -1419,7 +1417,7 @@ long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
                             ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_Sfx_SetBuffState(1, 0.0f);
                         }
                     }
-                    *(void**)JKC_VARS(0x2c3c + koff) = 0;
+                    *(void**)((char*)m_vars + k * 4 + 0x2c3c) = 0;
                     *(long*)JKC_VARS(0x2c38) = *(long*)JKC_VARS(0x2c38) - 1;
                 }
             }
@@ -1434,11 +1432,10 @@ long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
             }
         }
         if (*(long*)JKC_VARS(0x2c38) > 0) {
-            long koff = 0;
-            for (k = 0; k < 5; k++, koff += 4) {
-                if ((*(void**)JKC_VARS(0x2c3c + koff) != 0 && TIME_Get_C() > *(float*)JKC_VARS(0x2c50 + koff))
+            for (k = 0; k < 5; k++) {
+                if ((*(void**)((char*)m_vars + k * 4 + 0x2c3c) != 0 && TIME_Get_C() > *(float*)((char*)m_vars + k * 4 + 0x2c50))
                     || RS2_Enemy_libs::Enemy_IsAnimFinished()) {
-                    void* h = *(void**)JKC_VARS(0x2c3c + koff);
+                    void* h = *(void**)((char*)m_vars + k * 4 + 0x2c3c);
                     OBJ* o = OBJ_MDFGet_C((OBJ*)h, 0, 0);
                     if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_IsKilled()
                         && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_IsDead()) {
@@ -1449,7 +1446,7 @@ long RS2_EnemyJackalCommander::_EnemyJackalCommander_State_Buff() {
                             ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)o))->Enemy_Sfx_SetBuffState(1, 0.0f);
                         }
                     }
-                    *(void**)JKC_VARS(0x2c3c + koff) = 0;
+                    *(void**)((char*)m_vars + k * 4 + 0x2c3c) = 0;
                     *(long*)JKC_VARS(0x2c38) = *(long*)JKC_VARS(0x2c38) - 1;
                 }
             }

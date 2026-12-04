@@ -321,16 +321,15 @@ inline vector ToGlobalOf(OBJ* o, MTH_tt_Vector3* l) { vector r; MTH_VecLocalToGl
 
 
 
-// NONMATCHING: 97.3% register allocation of the m_initVars reload (r28 vs r0)
 void RS2_Breakable_libs::Breakable_SwitchTransition(long idx) {
     SCR2CPP_Context ctx(m_scr);
     Breakable_SwitchVisual(idx);
     Breakable_CallTrigger(idx);
     if (*(long*)((char*)m_initVars + idx * 4 + 0x1a0) != 0) {
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Launch(ObjMeObj(), *(long*)((char*)m_initVars + idx * 4 + 0x1a0), object(), -1, object(),
+            ->SfxManager_Fx_Launch(ObjMeObj(), *(long*)((char*)m_initVars + 0x1a0 + idx * 4), object(), -1, object(),
                 PosOf(m_obj), SightOf(m_obj), BankingOf(m_obj), *(vector*)((char*)m_initVars + idx * 12 + 0x1b0),
-                1, 1.0f, *(float*)((char*)m_initVars + idx * 4 + 0x1a8), 0);
+                1, 1.0f, *(float*)((char*)m_initVars + 0x1a8 + idx * 4), 0);
     }
     void* snd = OBJ_MDFGet_C(m_obj, 0x16, 0);
     if (snd != 0) {
@@ -339,15 +338,16 @@ void RS2_Breakable_libs::Breakable_SwitchTransition(long idx) {
 }
 
 
-// NONMATCHING: 84.4% this/best register allocation (original keeps this in r30)
+// NONMATCHING: 99.2% m_initVars/address register swap (r4/r5) in the loop
 long RS2_Breakable_libs::Breakable_FindTransition() {
     SCR2CPP_Context ctx(m_scr);
-    long best = -1;
-    float mn = 100.0f;
+    float v;
     float thr = 100.0f * (((float*)m_vars)[2] / ((float*)m_vars)[1]);
+    float mn = 100.0f;
+    long best = -1;
     long cnt = *(long*)((char*)m_initVars + 0x878);
     for (long i = 0; i < cnt; i++) {
-        float v = *(float*)((char*)m_initVars + 0x180 + i * 4);
+        v = *(float*)((char*)m_initVars + 0x180 + i * 4);
         if (v >= thr) {
             if (mn > v) {
                 mn = v;
@@ -919,7 +919,6 @@ void RS2_Breakable_libs::Breakable_LD_StaticInit() {}
 long RS2_Breakable_libs::Breakable_LD_Init(SCR* scr) { return 0; }
 
 
-// NONMATCHING: 96.2% compiler merges identical case blocks (cases 2/12)
 void RS2_Breakable_libs::MSGLIB_DoAction(long action) {
     SCR2CPP_Context ctx(m_scr);
     switch (action) {
@@ -934,8 +933,8 @@ void RS2_Breakable_libs::MSGLIB_DoAction(long action) {
     case 29: Breakable_GotoFinalChange(); break;
     case 19: Actor_Activate(1); break;
     case 20: Actor_Activate(0); break;
-    case 11: OBJ_ControlApplySet_C(m_obj, 1); break;
-    case 12: OBJ_ControlApplySet_C(m_obj, 0); break;
+    case 11: OBJ_ControlApplySet_C(m_obj, 1); OBJ_ControlRenderSet_C(m_obj, 1); break;
+    case 12: OBJ_ControlApplySet_C(m_obj, 0); OBJ_ControlRenderSet_C(m_obj, 0); break;
     case 13: BRK_MDF_APPLY(0x14, 0, 1); break;
     case 14: BRK_MDF_APPLY(0x14, 1, 1); break;
     case 15: BRK_MDF_APPLY(0x14, 2, 1); break;

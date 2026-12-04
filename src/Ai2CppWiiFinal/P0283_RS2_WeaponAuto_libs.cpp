@@ -374,7 +374,7 @@ long RAY_CastWorld_C(MTH_tt_Vector3*, MTH_tt_Vector3*, long);
 OBJ* MDF_OwnerGet_C(MDF*);
 OBJ* OBJ_HieGetFather_C(OBJ*);
 long SCR_IsModel_C(SCR*, unsigned long);
-struct NatVT : public virtual SCR2CPP_Root { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(long); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(); virtual void f57(); virtual void f58(); virtual void f59(); virtual void f60(); virtual void f61(); virtual void f62(); virtual void f63(); virtual void f64(); virtual void f65(); virtual void f66(); virtual void f67(); virtual void f68(); virtual void f69(); virtual void f70(); virtual void f71(); virtual void f72(); virtual void f73(); virtual void f74(); virtual void f75(); virtual void f76(); virtual void f77(); virtual void f78(); virtual void f79(long, vector, vector); };
+struct NatVT : public virtual SCR2CPP_Root { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(long); virtual void f17(); virtual void f18(); virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24(); virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29(); virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34(); virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39(); virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44(); virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49(); virtual void f50(); virtual void f51(); virtual void f52(); virtual void f53(); virtual void f54(); virtual void f55(); virtual void f56(); virtual void f57(); virtual void f58(); virtual void f59(); virtual void f60(); virtual void f61(); virtual void f62(); virtual void f63(); virtual void f64(); virtual void f65(); virtual void f66(); virtual void f67(); virtual void f68(); virtual void f69(); virtual void f70(); virtual void f71(); virtual void f72(); virtual void f73(); virtual void f74(); virtual void f75(); virtual void f76(); virtual void f77(long, vector, vector); virtual void f78(); virtual void f79(); };
 class RS2_SfxManager_libs { public: void SfxManager_Fx_Wpn_LaunchImpact(long, long, vector, vector, long, object); void SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long); };
 class RS2_GunTrailManager_libs { public: void GunTrailManager_AddTrail(vector, vector, float); };
 
@@ -388,14 +388,14 @@ void RS2_WeaponAuto_libs::WeaponInit() {
     *(long*)((char*)m_vars + 0xd8) = OBJ_MDFGet_C(m_obj, 0x16, 0);
 }
 
-// NONMATCHING: 94% stack slot of the hz temp (engine out-param inside the call argument) and frame is 0x10 larger
+inline vector WA_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector WA_Neg(const vector& v) { return vector(-v.x, -v.y, -v.z); }
 void RS2_WeaponAuto_libs::Weapon_AddMuzzle() {
-    vector hz;
     SCR2CPP_Context ctx(m_scr);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(
         *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
         ObjMe(), 0x20006, object(), -1, ObjMe(), vector(0.0f, 0.0f, 0.0f),
-        (OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz), vector(-hz.x, -hz.y, -hz.z)), vector(0.0f, 0.0f, 0.0f),
+        WA_Neg(WA_HorOf(m_obj)), vector(0.0f, 0.0f, 0.0f),
         *(vector*)((char*)m_vars + 0x5c), 1, 1.0f, *(float*)((char*)m_vars + 0x58), 0);
 }
 
@@ -423,39 +423,35 @@ inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); re
 inline vector RayPosV() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
 inline vector RayNormalV() { vector r; RAY_NormalGet_C((MTH_tt_Vector3*)&r); return r; }
 inline vector NormedV(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
-inline float SqrNormV(vector& a) { return MTH_VecSqrNorm_C((MTH_tt_Vector3*)&a); }
+inline float SqrNormV(const vector& a) { return MTH_VecSqrNorm_C((MTH_tt_Vector3*)&a); }
+inline MTH_tt_Vector3* WA_VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
+struct WA_V3 { float x, y, z; WA_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline void WA_AddX(vector& a, const vector& b) { a.x = a.x + b.x; }
+inline void WA_AddY(vector& a, const vector& b) { a.y = a.y + b.y; }
+inline void WA_AddZ(vector& a, const vector& b) { a.z = a.z + b.z; }
+inline void WA_Add(vector& a, const vector& b) { WA_AddX(a, b); WA_AddY(a, b); WA_AddZ(a, b); }
 
-// NONMATCHING: 88% register assignment of owner/father/mdf/model and some stack slot order differ
+// NONMATCHING: 98.8% register allocation only (father r27/mdf r25/mo r26 in the target; ours r25/r27/r25)
 void RS2_WeaponAuto_libs::WeaponShoot(object o, vector origin, vector dir, long flag) {
     SCR2CPP_Context ctx(m_scr);
     Weapon_AddMuzzle();
     Weapon_Play_Sound(20);
-    float rnd = MTH_FloatRand_C(-0.1f, 0.1f);
-    vector vfc = MuzzleGlobal(m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0x5c));
-    vector pos = PosOf(m_obj);
-    vector v138 = pos + vfc;
-    vector v154(0.0f, 0.0f, -0.1f);
-    origin.x = origin.x + v154.x;
-    origin.y = origin.y + v154.y;
-    origin.z = origin.z + v154.z;
+    float rnd = MTH_FloatRand_C(-0.2f, 0.2f);
+    vector v138 = PosOf(m_obj) + MuzzleGlobal(m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0x5c));
+    WA_Add(origin, vector(0.0f, 0.0f, -0.1f));
     vector vdir = origin - v138;
-    vector vj;
-    vj.x = rnd;
-    vj.y = rnd;
-    vj.z = rnd - 0.3f;
-    vector vaim = origin + vj;
-    vector vaim2 = vaim - v138;
+    vector vaim2 = (origin + *(const vector*)&WA_V3(rnd, rnd, rnd - 0.3f)) - v138;
     vdir = NormedV(vdir);
     vaim2 = NormedV(vaim2);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-    vector vd0 = vdir * 50.0f;
-    long hit = RAY_CastWorld_C((MTH_tt_Vector3*)&v138, (MTH_tt_Vector3*)&vd0, 0);
+    long hit = RAY_CastWorld_C((MTH_tt_Vector3*)&v138, WA_VP(vdir * 50.0f), 0);
+    long mdf;
     long model = 0;
     if (hit != 0) {
         OBJ* owner = MDF_OwnerGet_C((MDF*)hit);
         OBJ* father = OBJ_HieGetFather_C(owner);
-        long mdf = OBJ_MDFGet_C(owner, 0, 0);
+        mdf = OBJ_MDFGet_C(owner, 0, 0);
         if (mdf != 0) model = SCR_IsModel_C((SCR*)mdf, lbl_1_bss_A0C);
         while (father != 0 && (mdf == 0 || model == 0)) {
             OBJ* old = father;
@@ -466,30 +462,21 @@ void RS2_WeaponAuto_libs::WeaponShoot(object o, vector origin, vector dir, long 
         if (mdf != 0 && model != 0) {
             vector v114 = RayPosV();
             long mo = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
-            vector vac = v138 - v114;
-            ((NatVT*)SCR_go_GetNativeObject((SCR*)mo))->f79(mdf, v114, vac);
+            ((NatVT*)SCR_go_GetNativeObject((SCR*)mo))->f77(mdf, v114, v138 - v114);
         } else {
-            object zero;
-            vector v6c = RayNormalV();
-            vector v84 = RayPosV();
-            long mat = RAY_MatIdGet_C();
-            Weapon_PlayImpactSFX(mat, v84, v6c, 1, zero);
+            Weapon_PlayImpactSFX(RAY_MatIdGet_C(), RayPosV(), RayNormalV(), 1, object());
         }
     }
     if (hit == 0) {
-        vector v48 = vdir * 1000.0f;
-        vector v54 = v138 + v48;
-        *(vector*)((char*)m_initVars + 0x2d4) = v54;
+        *(vector*)((char*)m_initVars + 0x2d4) = v138 + vdir * 1000.0f;
     } else {
-        vector v3c = RayPosV() - v138;
-        MTH_FloatMax_C(0.1f, SqrNormV(v3c) - 306.25f);
+        MTH_FloatMax_C(0.1f, MTH_VecSqrNorm_C(WA_VP(RayPosV() - v138)) - 306.25f);
         *(vector*)((char*)m_initVars + 0x2d4) = RayPosV();
     }
     ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject(
         *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(
         v138, *(vector*)((char*)m_initVars + 0x2d4), 360.0f);
 }
-
 #pragma dont_inline on
 void RS2_WeaponAuto_libs::WeaponAuto_Functions_StaticInit() {
     lbl_1_bss_A0C = 0x073001d0;

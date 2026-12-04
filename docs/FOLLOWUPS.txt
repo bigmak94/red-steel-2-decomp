@@ -268,3 +268,11 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   bank not negated; Enemy_Sfx_Hit rewritten (1/5 path 0xb0 switch, 0xc0 override and launch restored, paths 2 / 0xd
   speed 1.0 (was 0.8), 0xd sound 0x1000a); P0232 ProcessProtectOnTakeDamage real Pawn_ProcessMyMeleeAttackParried call.
   Workaround: P0043 _Enemy_State_Idle uses #pragma opt_common_subs off (99.6%).
+- Logic changes following the binary (round 6 batches 28-30, review): P0310 RS2_ShopManager_RewardUnLock cases 11-14
+  loop from 0 (was 1), cases 18-21 index by kind (was idx), cases 22-29 store at kind*4+0x98c, case 30 calls
+  RewardObtain (was HiddenMoveUnlock path), kind 0 / default return -1; P0334 MSGLIB_DoAction cases 11/12 also call
+  OBJ_ControlRenderSet_C; P0299 BreakableFake_PlayImpact passes the impact sfx type (was 0), corrected argument order,
+  flag 0 (was 1) and last float 1.0 (was 0.0), early returns folded into one guard; P0120 / P0283 WeaponShoot native
+  vtable calls are slots 77 (was 79) and 14 (was 16, P0120), P0283 spread rand +/-0.2 (was +/-0.1);
+  P0241 Wiimote_UpdateWMPPointerValues writes m_vars 0xF34/0xF38 (was 0x34/0x38) and smooths into a separate result.
+  Layout-only: P0095 / P0126 use pool_data/readonly_strings pragmas with separate statics / literal strings.

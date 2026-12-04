@@ -649,23 +649,25 @@ void RS2_Input_Wiimote_libs::InputBase_UpdatePointerValues(float dt) {
     *(float*)((char*)m_vars + 0x18) = c8.y;
 }
 
-// NONMATCHING: 83% approximate reconstruction; helper call sequence and temporaries not fully matched
+struct WM_V3 { float x, y, z; WM_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline __attribute__((always_inline)) vector WM_Sub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline __attribute__((always_inline)) vector WM_Mul(const vector& a, float k) { return vector(a.x * k, a.y * k, a.z * k); }
+
 long RS2_Input_Wiimote_libs::Wiimote_UpdateWMPPointerValues() {
     SCR2CPP_Context ctx(m_scr);
+    vector sm;
     vector raw;
     IO_JoystickExtPointerGet_C(*(long*)((char*)m_vars + 0x20), (MTH_tt_Vector3*)&raw);
     if (Wiimote_IsWiiMotionPlusActive() == 0 || Wiimote_IsWMPMoveAllowed() == 0 || raw.z < 0.0f) {
         return 0;
     }
-    vector w;
-    w = Wiimote_ScaleAndCenterPointer(raw);
-    if (w.x > 0.0f && w.x < 1.0f && w.y > 0.0f && w.y < 1.0f) {
-        w = Wiimote_ClampPointer(w);
+    raw = Wiimote_ScaleAndCenterPointer(raw);
+    if (raw.x > 0.0f && raw.x < 1.0f && raw.y > 0.0f && raw.y < 1.0f) {
+        raw = Wiimote_ClampPointer(raw);
     }
-    vector ctr(0.5f, 0.5f, 0.0f);
-    vector dd(w.x - ctr.x, w.y - ctr.y, w.z - ctr.z);
-    vector sc(dd.x * 2.0f, dd.y * 2.0f, dd.z * 2.0f);
-    vector d4(sc.x, -sc.y, sc.z);
+    vector sc = WM_Mul(WM_Sub(raw, vector(0.5f, 0.5f, 0.0f)), 2.0f);
+    sc.y = -sc.y;
+    vector d4 = sc;
     if (MTH_FloatAbs_C(d4.x) > MTH_FloatAbs_C(d4.y)) {
         d4.y = d4.y * MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0xDC), MTH_FloatAbs_C(sc.x));
     } else {
@@ -678,31 +680,33 @@ long RS2_Input_Wiimote_libs::Wiimote_UpdateWMPPointerValues() {
     if (IV(0xF3C) == 0) {
         vAvgInit(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0xE0), d4);
     }
-    vector avgIn = d4;
-    vector avg = vAvgUpdate(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0xE0),
-                            avgIn, vector(0.05f, 0.05f, 0.05f), SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
-    d4 = avg;
+    float k5 = 0.05f;
+    d4 = vAvgUpdate(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0xE0),
+                    d4, *(const vector*)&WM_V3(k5, k5, k5), SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
     if (MTH_FloatAbs_C(d4.x) < 1.0f) {
-        FV(0x34) = d4.x;
+        FV(0xF34) = d4.x;
     } else {
-        float sg = MTH_FloatSign_C(d4.x);
-        float ra = MTH_FloatRatioGet_C(1.0f, FV(0x58), MTH_FloatAbs_C(d4.x));
-        FV(0x34) = sg * ra + sg;
+        FV(0xF34) = MTH_FloatSign_C(d4.x) * MTH_FloatRatioGet_C(1.0f, FV(0x58), MTH_FloatAbs_C(d4.x)) + MTH_FloatSign_C(d4.x);
     }
     if (MTH_FloatAbs_C(d4.y) < 1.0f) {
-        FV(0x38) = d4.y;
+        FV(0xF38) = d4.y;
     } else if (d4.y > 0.0f) {
-        FV(0x38) = 1.0f + MTH_FloatRatioGet_C(1.0f, FV(0x60), MTH_FloatAbs_C(d4.y));
+        FV(0xF38) = 1.0f + MTH_FloatRatioGet_C(1.0f, FV(0x60), MTH_FloatAbs_C(d4.y));
     } else {
-        FV(0x38) = -1.0f - MTH_FloatRatioGet_C(1.0f, -FV(0x5C), MTH_FloatAbs_C(d4.y));
+        FV(0xF38) = -1.0f - MTH_FloatRatioGet_C(1.0f, -FV(0x5C), MTH_FloatAbs_C(d4.y));
     }
-    vector f8(d4.x * 0.5f, -(d4.y * 0.5f), d4.z * 0.5f);
-    f8 += vector(0.5f, 0.5f, 0.0f);
+    raw = d4;
+    raw.y = -raw.y;
+    raw.x = raw.x / 2.0f;
+    raw.y = raw.y / 2.0f;
+    raw.z = raw.z / 2.0f;
+    raw += vector(0.5f, 0.5f, 0.0f);
     if (Wiimote_GetSmoothingFactor() > 1.0f) {
-        vector sm = Wiimote_SmoothPointer(f8);
-        f8 = sm;
+        sm = Wiimote_SmoothPointer(raw);
+    } else {
+        sm = raw;
     }
-    vector lim = Wiimote_LimitPointerVector(f8);
+    vector lim = Wiimote_LimitPointerVector(sm);
     *(float*)((char*)m_vars + 0x14) = lim.x;
     *(float*)((char*)m_vars + 0x18) = lim.y;
     *(float*)((char*)m_vars + 0x4) = lim.x;

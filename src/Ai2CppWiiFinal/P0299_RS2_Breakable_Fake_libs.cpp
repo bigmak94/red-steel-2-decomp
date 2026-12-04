@@ -203,11 +203,13 @@ void RS2_Breakable_Fake_libs::BreakableFake_PlaySfx() {
 }
 
 // Actor_TakeDamage__23RS2_Breakable_Fake_libsF15S_DamageContext
-// NONMATCHING: 97.0% target loads the PickUpManager static (K[2]) after ObjMe() and before MTH_IntRand_C (ours after rand)
+// NONMATCHING: 99.5% register allocation only: target K base r31 / src+o r30 (ours r30 / r31, o r27), m_vars ptr/value r4/r3 swapped
 #define BF_IV(o) (*(unsigned long*)((char*)m_initVars + (o)))
-#define BF_PICKUP() ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(K[2], 0, 0)))
+inline OBJ* BF_KAt(OBJ** K, long i) { return K[i]; }
+#define BF_PICKUP() ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(BF_KAt(K, 2), 0, 0)))
 void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
     OBJ** K = (OBJ**)lbl_1_bss_A68;
+    long src;
     SCR2CPP_Context ctx(m_scr);
     BreakableFake_PlayImpact(c);
     long v = *(long*)m_vars;
@@ -259,8 +261,8 @@ void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
         }
         if (BF_IV(4) & 0x10) {
             if (OBJ_MDFGet_C(m_obj, 0x16, 0)) {
-                OBJ* o = m_obj;
-                SND_Play_C((SNK*)OBJ_MDFGet_C(o, 0x16, 0), 0, (OBJ*)SCR_ObjMe_C(), 0);
+                src = (long)m_obj;
+                SND_Play_C((SNK*)OBJ_MDFGet_C((OBJ*)src, 0x16, 0), 0, (OBJ*)SCR_ObjMe_C(), 0);
             }
         }
         if (!(*(long*)m_vars & 4)) {
@@ -268,7 +270,6 @@ void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
             if (BF_IV(8)) BreakableFake_PlaySfx();
             float scale = 2.0f;
             long cnt = 8;
-            long src;
             if (BF_IV(4) & 0x8000) src = BF_IV(0xC);
             else src = SCR_ObjMe_C();
             if (BF_IV(4) & 0x1000) {
@@ -410,56 +411,42 @@ long RS2_Breakable_Fake_libs::Actor_CheckpointPersistancy() {
 }
 
 #define SFX_NATIVE() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+inline vector BF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector BF_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
 // BreakableFake_PlayImpact__23RS2_Breakable_Fake_libsF15S_DamageContext
-// NONMATCHING: 0% draft (structure from asm; vector argument temporaries of the SfxManager_Fx_Launch calls not matched)
 void RS2_Breakable_Fake_libs::BreakableFake_PlayImpact(S_DamageContext c) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned long f = *(unsigned long*)((char*)m_initVars + 4);
-    if (!(f & 0x40000000)) return;
-    unsigned long v = *(unsigned long*)m_vars;
-    if (v & 2) return;
-    if (v & 4) return;
-    if (!(v & 1) && (f & 2)) return;
+    vector t150;
+    vector t144;
     vector sight;
     vector pos;
-    OBJ* cam = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
-    OBJ_SightGet_C(cam, &sight);
-    OBJ_PosGet_C(cam, &pos);
-    long type = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_GetImpactSfxType(c.w08, (long)v >> 28);
-    if (c.w08 == 1) {
-        vector t144;
-        t144 = c.v4C;
-        if (MTH_VecNullEpsilon_C(&t144)) return;
-        vector p120;
-        OBJ_PosGet_C(m_obj, &p120);
-        vector t150;
-        t150 = p120;
-        t150.z = pos.z;
-        vector f0 = t144 * 0.2f;
-        vector fc = sight * 0.5f;
-        vector t108 = t150 - fc;
-        vector t114 = t108 - f0;
-        t150 = t114;
-        vector e4;
-        MTH_VecNormalize_C(&t144, &e4);
-        t144 = e4;
-        vector z(0.0f, 0.0f, 0.0f);
-        vector a8 = z;
-        vector b4 = -a8;
-        SFX_NATIVE()->SfxManager_Fx_Launch(ObjMe(), 0, ObjMe(), -1, ObjMe(), b4, t144, t150, sight, 1, 1.0f, 0.0f, 0);
-    } else if (c.w08 == 2) {
-        vector t150;
-        t150 = c.v40;
-        vector a84 = pos - c.v40;
-        vector e90;
-        MTH_VecNormalize_C(&a84, &e90);
-        vector t144;
-        t144 = e90;
-        vector z(0.0f, 0.0f, 0.0f);
-        SFX_NATIVE()->SfxManager_Fx_Launch(ObjMe(), 0, ObjMe(), -1, ObjMe(), z, t144, t150, sight, 1, 1.0f, 0.0f, 0);
+    unsigned long f = *(unsigned long*)((char*)m_initVars + 4);
+    if (f & 0x40000000) {
+        unsigned long v = *(unsigned long*)m_vars;
+        if (!(v & 2) && !(v & 4) && ((v & 1) || !(f & 2))) {
+            OBJ* cam = MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+            OBJ_SightGet_C(cam, &sight);
+            OBJ_PosGet_C(cam, &pos);
+            long type = SFX_NATIVE()->SfxManager_Fx_GetImpactSfxType(c.w08, *(long*)m_vars >> 28);
+            switch (c.w08) {
+            case 1:
+                t144 = c.v4C;
+                if (MTH_VecNullEpsilon_C(&t144)) return;
+                t150 = BF_PosOf(m_obj);
+                t150.z = pos.z;
+                t150 = t150 - sight * 0.5f - t144 * 0.2f;
+                t144 = BF_Normed(t144);
+                SFX_NATIVE()->SfxManager_Fx_Launch(ObjMe(), type, object(), -1, object(), t150, t144, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+                break;
+            case 2:
+                t150 = c.v40;
+                t144 = BF_Normed(pos - c.v40);
+                SFX_NATIVE()->SfxManager_Fx_Launch(ObjMe(), type, object(), -1, object(), t150, t144, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+                break;
+            }
+        }
     }
 }
-
 // BreakableFake_Init__23RS2_Breakable_Fake_libsFv
 #define BF_IVF (*(unsigned long*)((char*)m_initVars + 4))
 void RS2_Breakable_Fake_libs::BreakableFake_Init() {

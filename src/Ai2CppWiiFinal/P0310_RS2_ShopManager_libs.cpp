@@ -307,139 +307,145 @@ long RS2_ShopManager_libs::RS2_ShopManager_RewardObtain(long kind, long idx) {
     return 1;
 }
 
-// NONMATCHING: 83% jump-table switch; the tail cases (18-30) and the RewardObtain call path are approximate
+// RS2_ShopManager_RewardUnLock__20RS2_ShopManager_libsFll
 long RS2_ShopManager_libs::RS2_ShopManager_RewardUnLock(long kind, long idx) {
     SCR2CPP_Context ctx(m_scr);
-    char* init = (char*)m_initVars;
     switch (kind) {
-    case 0:
-        return -1;
     case 1:
         if (idx == 0) {
-            *(long*)(init + 0xb40) = 1;
+            *(long*)((char*)m_initVars + 0xb40) = 1;
         } else if (idx < 8) {
             for (long i = 1; i < 8; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0xb40 + i * 4) = 1;
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0xb40) = 1;
             }
-            if (idx < 3) *(long*)(init + 0xb5c) = 0;
+            if (idx < 3) *(long*)((char*)m_initVars + 0xb5c) = 0;
         }
         break;
     case 2:
         if (idx == 0) {
-            *(long*)(init + 0xd74) = 1;
+            *(long*)((char*)m_initVars + 0xd74) = 1;
         } else if (idx < 8) {
             for (long i = 1; i < 8; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0xd74 + i * 4) = 1;
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0xd74) = 1;
             }
-            if (idx < 3) *(long*)(init + 0xd90) = 0;
+            if (idx < 3) *(long*)((char*)m_initVars + 0xd90) = 0;
         }
         break;
     case 3:
         if (idx == 0) {
-            *(long*)(init + 0xfa8) = 1;
+            *(long*)((char*)m_initVars + 0xfa8) = 1;
         } else if (idx < 8) {
             for (long i = 1; i < 8; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0xfa8 + i * 4) = 1;
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0xfa8) = 1;
             }
-            if (idx < 3) *(long*)(init + 0xfc4) = 0;
+            if (idx < 3) *(long*)((char*)m_initVars + 0xfc4) = 0;
         }
         break;
     case 4:
         if (idx == 0) {
-            *(long*)(init + 0x11dc) = 1;
+            *(long*)((char*)m_initVars + 0x11dc) = 1;
         } else if (idx < 8) {
             for (long i = 1; i < 8; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0x11dc + i * 4) = 1;
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0x11dc) = 1;
             }
-            if (idx < 3) *(long*)(init + 0x11f8) = 0;
+            if (idx < 3) *(long*)((char*)m_initVars + 0x11f8) = 0;
         }
         break;
     case 5:
-        if (idx < 7) *(long*)(init + 0xce0) += 1;
+        if (idx < 7) *(long*)((char*)m_initVars + 0xce0) += 1;
         break;
     case 6:
-        if (idx < 7) *(long*)(init + 0xf14) += 1;
+        if (idx < 7) *(long*)((char*)m_initVars + 0xf14) += 1;
         break;
     case 7:
-        if (idx < 7) *(long*)(init + 0x1148) += 1;
+        if (idx < 7) *(long*)((char*)m_initVars + 0x1148) += 1;
         break;
     case 8:
-        if (idx < 7) *(long*)(init + 0x137c) += 1;
+        if (idx < 7) *(long*)((char*)m_initVars + 0x137c) += 1;
         break;
     case 9:
-        if ((unsigned long)(idx - 1) <= 5) *(long*)(init + 0xaa8) += 1;
+        if (idx >= 1 && idx <= 6) *(long*)((char*)m_initVars + 0xaa8) += 1;
         break;
     case 10:
         if (idx == 0) {
-            *(long*)(init + 0x250) = 1;
+            *(long*)((char*)m_initVars + 0x250) = 1;
         } else if (idx < 8) {
             for (long i = 1; i < 7; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0x250 + i * 4) = 1;
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0x250) = 1;
             }
-            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)(init + 0x26c) = 1;
+            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)((char*)m_initVars + 0x26c) = 1;
         }
         break;
     case 11:
         if (idx == 0) {
-            *(long*)(init + 0x3f4) = 1;
+            *(long*)((char*)m_initVars + 0x3f4) = 1;
         } else if (idx < 8) {
-            for (long i = 1; i < 7; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0x3f4 + i * 4) = 1;
+            for (long i = 0; i < 7; i++) {
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0x3f4) = 1;
             }
-            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)(init + 0x410) = 1;
+            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)((char*)m_initVars + 0x410) = 1;
         }
         break;
     case 12:
         if (idx == 0) {
-            *(long*)(init + 0x598) = 1;
+            *(long*)((char*)m_initVars + 0x598) = 1;
         } else if (idx < 8) {
-            for (long i = 1; i < 7; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0x598 + i * 4) = 1;
+            for (long i = 0; i < 7; i++) {
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0x598) = 1;
             }
-            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)(init + 0x5b4) = 1;
+            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)((char*)m_initVars + 0x5b4) = 1;
         }
         break;
     case 13:
         if (idx == 0) {
-            *(long*)(init + 0x73c) = 1;
+            *(long*)((char*)m_initVars + 0x73c) = 1;
         } else if (idx < 7) {
-            for (long i = 1; i < 7; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0x73c + i * 4) = 1;
+            for (long i = 0; i < 7; i++) {
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0x73c) = 1;
             }
         }
         break;
     case 14:
         if (idx == 0) {
-            *(long*)(init + 0x890) = 1;
+            *(long*)((char*)m_initVars + 0x890) = 1;
         } else if (idx < 7) {
-            for (long i = 1; i < 6; i++) {
-                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)(init + 0x890 + i * 4) = 1;
+            for (long i = 0; i < 6; i++) {
+                if (idx > RS2_ShopManager_GetUpgradeLevel(i)) *(long*)((char*)m_initVars + i * 4 + 0x890) = 1;
             }
-            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)(init + 0x8a8) = 1;
+            if (RS2_ShopManager_GetUpgradeType(idx) == 3) *(long*)((char*)m_initVars + 0x8a8) = 1;
         }
         break;
     case 15:
-        if (idx < 4) *(long*)(init + 0x147c) += 1;
+        if (idx < 4) *(long*)((char*)m_initVars + 0x147c) += 1;
         break;
     case 16:
-        if (idx < 4) *(long*)(init + 0x14a4 + idx * 4) = 1;
+        if (idx < 4) *(long*)((char*)m_initVars + idx * 4 + 0x14a4) = 1;
         break;
     case 17:
-        if (idx < 6) *(long*)(init + 0x14d8 + idx * 4) = 1;
+        if (idx < 6) *(long*)((char*)m_initVars + idx * 4 + 0x14d8) = 1;
         break;
     case 18:
     case 19:
     case 20:
     case 21:
-        if (idx < 4) *(long*)(init + 0x13d0 + idx * 4) = 1;
+        if (idx < 4) *(long*)((char*)m_initVars + kind * 4 + 0x13d0) = 1;
         break;
+    case 22:
+    case 23:
+    case 24:
+    case 25:
+    case 26:
+    case 27:
+    case 28:
+    case 29:
+        *(long*)((char*)m_initVars + kind * 4 + 0x98c) = 1;
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_HiddenMoveUnlock(kind - 0x16, 1);
+        break;
+    case 30:
+        RS2_ShopManager_RewardObtain(kind, idx);
+        break;
+    case 0:
     default:
-        if (kind >= 22 && kind <= 30) {
-            *(long*)(init + 0x98c + (kind - 22) * 4) = 1;
-            SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
-            ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_HiddenMoveUnlock(kind - 0x16, 1);
-            break;
-        }
         return -1;
     }
     return 1;

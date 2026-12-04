@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
@@ -41,61 +44,44 @@ void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 
 object lbl_1_bss_478;  // constructed by this unit's static initializer (fn_1_B90C8)
 #define lbl_1_bss_478 (*(void**)&lbl_1_bss_478)
-static char s_barksBlob[852] =
-    "BARKSA_IDLE_LOOKING_FOR_HERO\000\000\000\000BARKSA_DETECTION_SEE_HERO_IN_GRO"
-    "UP_EXPECTING_TROUBLES\000\000\000BARKSA_DETECTION_HEAR_FOOTSTEP_IN_GROUP_"
-    "EXPECTING_TROUBLES\000\000BARKSA_DETECTION_HEAR_GUNSHOT_IN_GROUP_EXPEC"
-    "TING_TROUBLES\000\000\000BARKSA_ATTACK_AMBUSH_IN_GROUP\000\000\000BARKSA_ATTACK_RE"
-    "INFORCE\000BARKSA_COMBAT_PAUSE_INSTRUCTIONS_EACH_OTHERS\000\000\000\000BARKSA_C"
-    "OMBAT_PLAYER_ATTACK_MISS\000\000\000\000BARKSA_COMBAT_ENRAGED_TAKEN_LOT_OF_D"
-    "AMAGES\000\000BARKSA_COMBAT_ATTACK_MELEE\000\000BARKSA_COMBAT_ATTACK_SHOOTIN"
-    "G\000\000\000BARKSA_COMBAT_TAKE_SHOOTING_DAMAGES_HEAVY\000\000\000BARKSB_IDLE_VAND"
-    "ALISM\000\000\000BARKSB_DETECTION_SEE_HERO_ALONE_EXPECTING_TROUBLES\000\000\000\000\000\000"
-    "BARKSB_DETECTION_HEAR_FOOTSTEP_ALONE_EXPECTING_TROUBLES\000BARKSB_D"
-    "ETECTION_HEAR_GUNSHOT_ALONE_EXPECTING_TROUBLES\000\000BARKS_COMBAT_ATT"
-    "ACK\000BARKS_COMBAT_TAKE_DAMAGES\000\000\000BARKS_SEE_ALLY_FALL\000BARKS_SPAWN\000"
-    "BARKS_DIE\000\000\000BARKSB_DOES_HEAVY_MELEE_DAMAGE\000\000\000\000\000\000BARKSB_DOES_HEAV"
-    "Y_RANGED_DAMAGE\000?\000\000";
 
-// NONMATCHING: 98.8% the first case (id 0) needs `addi r4, r31, 0` but the compiler folds base+0 into `mr`
 void RS2_BarksBank_libs::BarksBank_Play(long id, object o) {
-    char* base = s_barksBlob;
     SCR2CPP_Context ctx(m_scr);
     long clean = -1;
     switch (id) {
-        case 0: clean = BarksBank_GetCleanID(103, 105, id); BarksBank_Trace(base + 0, clean); break;
-        case 1: clean = BarksBank_GetCleanID(1, 3, id); BarksBank_Trace(base + 32, clean); break;
-        case 2: clean = BarksBank_GetCleanID(27, 28, id); BarksBank_Trace(base + 88, clean); break;
-        case 3: clean = BarksBank_GetCleanID(25, 26, id); BarksBank_Trace(base + 148, clean); break;
-        case 5: clean = BarksBank_GetCleanID(29, 31, id); BarksBank_Trace(base + 208, clean); break;
-        case 6: clean = BarksBank_GetCleanID(32, 34, id); BarksBank_Trace(base + 240, clean); break;
-        case 7: clean = BarksBank_GetCleanID(42, 44, id); BarksBank_Trace(base + 264, clean); break;
-        case 8: clean = BarksBank_GetCleanID(45, 47, id); BarksBank_Trace(base + 312, clean); break;
-        case 9: clean = BarksBank_GetCleanID(48, 50, id); BarksBank_Trace(base + 348, clean); break;
-        case 10: clean = BarksBank_GetCleanID(51, 53, id); BarksBank_Trace(base + 392, clean); break;
-        case 11: clean = BarksBank_GetCleanID(54, 56, id); BarksBank_Trace(base + 420, clean); break;
-        case 14: clean = BarksBank_GetCleanID(63, 65, id); BarksBank_Trace(base + 452, clean); break;
-        case 15: clean = BarksBank_GetCleanID(29, 30, id); BarksBank_Trace(base + 496, clean); break;
+        case 0: clean = BarksBank_GetCleanID(103, 105, id); BarksBank_Trace("BARKSA_IDLE_LOOKING_FOR_HERO", clean); break;
+        case 1: clean = BarksBank_GetCleanID(1, 3, id); BarksBank_Trace("BARKSA_DETECTION_SEE_HERO_IN_GROUP_EXPECTING_TROUBLES", clean); break;
+        case 2: clean = BarksBank_GetCleanID(27, 28, id); BarksBank_Trace("BARKSA_DETECTION_HEAR_FOOTSTEP_IN_GROUP_EXPECTING_TROUBLES", clean); break;
+        case 3: clean = BarksBank_GetCleanID(25, 26, id); BarksBank_Trace("BARKSA_DETECTION_HEAR_GUNSHOT_IN_GROUP_EXPECTING_TROUBLES", clean); break;
+        case 5: clean = BarksBank_GetCleanID(29, 31, id); BarksBank_Trace("BARKSA_ATTACK_AMBUSH_IN_GROUP", clean); break;
+        case 6: clean = BarksBank_GetCleanID(32, 34, id); BarksBank_Trace("BARKSA_ATTACK_REINFORCE", clean); break;
+        case 7: clean = BarksBank_GetCleanID(42, 44, id); BarksBank_Trace("BARKSA_COMBAT_PAUSE_INSTRUCTIONS_EACH_OTHERS", clean); break;
+        case 8: clean = BarksBank_GetCleanID(45, 47, id); BarksBank_Trace("BARKSA_COMBAT_PLAYER_ATTACK_MISS", clean); break;
+        case 9: clean = BarksBank_GetCleanID(48, 50, id); BarksBank_Trace("BARKSA_COMBAT_ENRAGED_TAKEN_LOT_OF_DAMAGES", clean); break;
+        case 10: clean = BarksBank_GetCleanID(51, 53, id); BarksBank_Trace("BARKSA_COMBAT_ATTACK_MELEE", clean); break;
+        case 11: clean = BarksBank_GetCleanID(54, 56, id); BarksBank_Trace("BARKSA_COMBAT_ATTACK_SHOOTING", clean); break;
+        case 14: clean = BarksBank_GetCleanID(63, 65, id); BarksBank_Trace("BARKSA_COMBAT_TAKE_SHOOTING_DAMAGES_HEAVY", clean); break;
+        case 15: clean = BarksBank_GetCleanID(29, 30, id); BarksBank_Trace("BARKSB_IDLE_VANDALISM", clean); break;
         case 16: clean = -1; break;
         case 17: clean = -1; break;
         case 18: clean = -1; break;
-        case 19: clean = BarksBank_GetCleanID(13, 15, id); BarksBank_Trace(base + 520, clean); break;
+        case 19: clean = BarksBank_GetCleanID(13, 15, id); BarksBank_Trace("BARKSB_DETECTION_SEE_HERO_ALONE_EXPECTING_TROUBLES", clean); break;
         case 20: clean = -1; break;
-        case 21: clean = BarksBank_GetCleanID(19, 21, id); BarksBank_Trace(base + 576, clean); break;
+        case 21: clean = BarksBank_GetCleanID(19, 21, id); BarksBank_Trace("BARKSB_DETECTION_HEAR_FOOTSTEP_ALONE_EXPECTING_TROUBLES", clean); break;
         case 22: clean = -1; break;
-        case 23: clean = BarksBank_GetCleanID(22, 24, id); BarksBank_Trace(base + 632, clean); break;
+        case 23: clean = BarksBank_GetCleanID(22, 24, id); BarksBank_Trace("BARKSB_DETECTION_HEAR_GUNSHOT_ALONE_EXPECTING_TROUBLES", clean); break;
         case 24: clean = -1; break;
         case 25: clean = -1; break;
         case 26: clean = -1; break;
         case 27: clean = -1; break;
         case 28: clean = -1; break;
-        case 52: clean = BarksBank_GetCleanID(1, 6, id); BarksBank_Trace(base + 688, clean); break;
-        case 51: clean = BarksBank_GetCleanID(9, 9, id); BarksBank_Trace(base + 708, clean); break;
-        case 50: clean = BarksBank_GetCleanID(18, 20, id); BarksBank_Trace(base + 736, clean); break;
-        case 54: clean = BarksBank_GetCleanID(21, 22, id); BarksBank_Trace(base + 756, clean); break;
-        case 55: clean = BarksBank_GetCleanID(7, 7, id); BarksBank_Trace(base + 768, clean); break;
-        case 34: clean = BarksBank_GetCleanID(90, 92, id); BarksBank_Trace(base + 780, clean); break;
-        case 35: clean = BarksBank_GetCleanID(93, 95, id); BarksBank_Trace(base + 816, clean); break;
+        case 52: clean = BarksBank_GetCleanID(1, 6, id); BarksBank_Trace("BARKS_COMBAT_ATTACK", clean); break;
+        case 51: clean = BarksBank_GetCleanID(9, 9, id); BarksBank_Trace("BARKS_COMBAT_TAKE_DAMAGES", clean); break;
+        case 50: clean = BarksBank_GetCleanID(18, 20, id); BarksBank_Trace("BARKS_SEE_ALLY_FALL", clean); break;
+        case 54: clean = BarksBank_GetCleanID(21, 22, id); BarksBank_Trace("BARKS_SPAWN", clean); break;
+        case 55: clean = BarksBank_GetCleanID(7, 7, id); BarksBank_Trace("BARKS_DIE", clean); break;
+        case 34: clean = BarksBank_GetCleanID(90, 92, id); BarksBank_Trace("BARKSB_DOES_HEAVY_MELEE_DAMAGE", clean); break;
+        case 35: clean = BarksBank_GetCleanID(93, 95, id); BarksBank_Trace("BARKSB_DOES_HEAVY_RANGED_DAMAGE", clean); break;
         case 36: clean = -1; break;
         case 37: clean = -1; break;
         case 4: break;

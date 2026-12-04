@@ -66,6 +66,7 @@ struct LM_stat {
     long s8;          // 0x08
     char pad0C[0x14 - 0x0C];
     float s14;        // 0x14
+    char pad18[0x8C - 0x18];   // ViD_tt_Stock_ is 0x8C bytes
 };
 
 // Engine API (declared locally)
@@ -98,7 +99,6 @@ public:
 static void* lbl_1_bss_98C;
 static void* lbl_1_bss_988;
 
-// NONMATCHING: 94.6% frame/FPR-save layout differs (target keeps f20-f31 live, one extra hoisted constant set)
 // _Loop__14LoadingMonitorFv
 long LoadingMonitor::_Loop() {
     LMV(f10) = LMV(f10) + 1;
@@ -159,6 +159,7 @@ long LoadingMonitor::_Loop() {
             STR_Display_W_C((unsigned short*)L"flushable", &v68, 0.0f);
         }
         float f23 = 0.17f;
+        long r31 = 1;
         MTH_tt_Vector3 p5c;
         p5c.x = 0.1f; p5c.y = f23; p5c.z = 0.0f;
         STR_Display_W_C((unsigned short*)L"  step", &p5c, 0.0f);
@@ -171,14 +172,12 @@ long LoadingMonitor::_Loop() {
         MTH_tt_Vector3 p38;
         p38.x = 0.82f; p38.y = f23; p38.z = 0.0f;
         STR_Display_W_C((unsigned short*)L"  dMem2_(KB)", &p38, 0.0f);
-        f23 = f23 + 0.08f;
-        long r31 = 1;
+        f23 += 0.08f;
         while (r31 != 0) {
             LM_stat stat;
             r31 = WOR_GetLoadingStats_C((ViD_tt_Stock_*)&stat);
-            if (r31 == 0) {
-                break;
-            }
+            if (r31 != 0) {
+            unsigned short* blank;
             long s0 = stat.s0;
             float f22 = stat.s14;
             long r27 = stat.s4;
@@ -191,23 +190,25 @@ long LoadingMonitor::_Loop() {
             }
             float f21 = (float)r27 / 1024.0f;
             float f20 = (float)r25 / 1024.0f;
+            blank = (unsigned short*)L"________________";
             MTH_tt_Vector3 p2c;
             p2c.x = 0.1f; p2c.y = f23; p2c.z = 0.0f;
-            r27 = STR_Display_W_C((unsigned short*)L"________________", &p2c, 0.0f);
-            STR_InsText_W_C(r27, 0, SCR_string2wstring_C(name));
+            s0 = STR_Display_W_C(blank, &p2c, 0.0f);
+            STR_InsText_W_C(s0, 0, SCR_string2wstring_C(name));
             MTH_tt_Vector3 p20;
             p20.x = 0.5f; p20.y = f23; p20.z = 0.0f;
-            long r3b = STR_Display_W_C((unsigned short*)L"________________", &p20, 0.0f);
+            long r3b = STR_Display_W_C(blank, &p20, 0.0f);
             STR_InsFloat_C(r3b, 0, f22, 2);
             MTH_tt_Vector3 p14;
             p14.x = 0.66f; p14.y = f23; p14.z = 0.0f;
-            long r3c = STR_Display_W_C((unsigned short*)L"________________", &p14, 0.0f);
+            long r3c = STR_Display_W_C(blank, &p14, 0.0f);
             STR_InsFloat_C(r3c, 0, f21, 0);
             MTH_tt_Vector3 p8;
             p8.x = 0.82f; p8.y = f23; p8.z = 0.0f;
-            long r3d = STR_Display_W_C((unsigned short*)L"________________", &p8, 0.0f);
+            long r3d = STR_Display_W_C(blank, &p8, 0.0f);
             STR_InsFloat_C(r3d, 0, f20, 0);
-            f23 = f23 + 0.05f;
+            f23 += 0.05f;
+            }
         }
     }
     return 2;
