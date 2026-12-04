@@ -985,7 +985,7 @@ vector RS2_EnemyManager_libs::EnemyManager_ComputeAttackPosition(float angle, fl
     r.z = r.z + mp.z;
     return r;
 }
-// NONMATCHING: 99.7% stack slot order of the sight/a/mpos/res vectors (reversed)
+// NONMATCHING: 99.8% only the stack slots of sight/a/mpos/res are mirrored (target: res highest, sight lowest)
 // EnemyManager_GetAttackPosition__21RS2_EnemyManager_libsF6object (424)
 inline vector GAPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
@@ -1002,9 +1002,9 @@ vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
                 OBJ_PosGet_C(SCR_MainActorGet_C(0), &mpos);
                 vector res(mpos.x + a.x, mpos.y + a.y, mpos.z + a.z);
                 out = res;
-                goto END;
+            } else {
+                out = EnemyManager_ComputeAttackPosition(*(float*)((char*)m_initVars + i * 4 + 0x888), 3.0f);
             }
-            out = EnemyManager_ComputeAttackPosition(*(float*)((char*)m_initVars + i * 4 + 0x888), 3.0f);
             return out;
         }
     }
@@ -1013,7 +1013,6 @@ vector RS2_EnemyManager_libs::EnemyManager_GetAttackPosition(object o) {
     } else {
         out = GAPosOf((OBJ*)o.m_handle);
     }
-END:
     return out;
 }
 // EnemyManager_IsAttackAngleDirect__21RS2_EnemyManager_libsF6object (160)
@@ -1054,14 +1053,13 @@ static long GAP_TryCand(MTH_tt_Vector3* v, long gridTag) {
     return 0;
 }
 
-// NONMATCHING: 66.4% best-effort translation of a 3.5 KB function; control flow and register use are not exact
+// NONMATCHING: 98.4% instructions identical; register allocation only (target gives the three flags r31-r29, above this/o)
 // EnemyManager_GiveAttackPositionToOneEnemy__21RS2_EnemyManager_libsF6object (3528)
 inline float GAPAngle(vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C(&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 inline vector GAPNormed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 #define GAP_TRY(fv, rflag, vv)     f18 = fv;     if (rflag == 0) {         if (GRID_GetBestGrid_C(&vv) != 0) {             if (GRID_CapaGet_C(&vv) <= 0 || gridTag == GRID_CapaGet_C(&vv)) {                 r20 = 1;             }         }     }
 #define GAP_SIDE_BODY(s1, s2)     f18 = f31 s1 K;     vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);     if (GRID_GetBestGrid_C(&vA) != 0 && GRID_CapaGet_C(&vA) > 0 && gridTag != GRID_CapaGet_C(&vA)) {         f18 = f31 s2 K;         vA = EnemyManager_ComputeAttackPosition(f18, 3.0f);         if (GRID_GetBestGrid_C(&vA) != 0) {             if (GRID_CapaGet_C(&vA) <= 0 || gridTag == GRID_CapaGet_C(&vA)) {                 r20 = 1;                 r19 = 0;             }         }     } else if (GRID_GetBestGrid_C(&vA) != 0) {         r20 = 1;         r19 = 0;     }
 #define GAP_SIDE(lim)     if (lim < 0.0f) {         GAP_SIDE_BODY(-, +)     } else {         GAP_SIDE_BODY(+, -)     }
-// NONMATCHING: in progress
 long RS2_EnemyManager_libs::EnemyManager_GiveAttackPositionToOneEnemy(object o) {
     long r31, r30, r29;
     unsigned long* st = (unsigned long*)&lbl_1_bss_CC0;

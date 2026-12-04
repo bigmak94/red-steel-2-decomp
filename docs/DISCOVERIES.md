@@ -535,3 +535,15 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   (also hoists both loads above the compares).
 - `OBJ_PosSet_C(o, &vector(a,b,c))` gives `mr r4,r3`; a by-value wrapper `PosSetV(o, PosOf(x))` with a
   `const vector&` consumer gives the target's `addi r4,r1,N`.
+
+## Round 4 wave 3, batch 9 (P0351 EnemyManager 42 -> 54 of 55, P0350 flat at 46 of 48)
+- Declare locals uninitialised at the top in the target's register order (r31/f31 first), then assign them in
+  place: reproduces that allocation (MoveNPC, CheckNbOfTicketMaxByPawnType, UpdateDistanceAndVitalSpace).
+- A value computed once but reloaded at a later use: go through `object` (inline `const object&` compare helpers,
+  `object` struct copies); they are not CSE'd with plain `m_handle` loads, so the reload stays. Cleaner than volatile.
+- A fadds scheduled after the inner loop's counter setup is a loop-invariant written inside the loop:
+  write `x + k < y` in the loop body instead of a precomputed local.
+- `long k; for (k = 0; ...)` orders the counter `li` differently from `long k = 0; for (; ...)`: try both.
+- Temps in one statement get stack slots upward in evaluation order; a 3-arg inline setter whose extra last
+  argument assigns a pointer to a temp makes that temp evaluate first (MWCC evaluates arguments right to left).
+- Tooling: Git Bash rewrites an argument starting with `//` to `/`; use `MSYS_NO_PATHCONV=1`.
