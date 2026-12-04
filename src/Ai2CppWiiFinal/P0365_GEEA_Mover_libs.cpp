@@ -716,14 +716,11 @@ float MTH_VecAngle_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c);
 void MTH_VecRotate_C(MTH_tt_Vector3* a, float f, MTH_tt_Vector3* b, MTH_tt_Vector3* r);
 
 // ---- P0365 function definitions (address order) ----
-// NONMATCHING: 89.6% object locals reloaded from stack, register allocation differs
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckGatlingsMatAnim() {
     SCR2CPP_Context ctx(m_scr);
-    object bone;
-    object bone2;
     if (IV(long, 0x46c) == -1) {
-        bone = GEEA_Mover_Functions_GetGatlingBone();
-        bone2 = GEEA_Mover_Functions_GetGatlingBone2();
+        object bone = GEEA_Mover_Functions_GetGatlingBone();
+        object bone2 = GEEA_Mover_Functions_GetGatlingBone2();
         if (bone.m_handle != 0) {
             if (IV(long, 0x44c) >= 0) {
                 long mdf = OBJ_MDFGet_C((OBJ*)bone.m_handle, 3, 0);
@@ -734,21 +731,21 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckGatlingsMatAnim() {
                 }
             }
         }
-    }
-    if (IV(long, 0x46c) == 1) {
-        if (bone2.m_handle != 0) {
-            if (IV(long, 0x44c) >= 0) {
-                long mdf = OBJ_MDFGet_C((OBJ*)bone2.m_handle, 3, 0);
-                if (mdf != 0) {
-                    IV(long, 0x468) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, IV(long, 0x44c));
-                    GEEA_Mover_Functions_Graphic_SetColorsOnMatanim(IV(long, 0x468));
-                    IV(long, 0x46c) = 2;
+        if (IV(long, 0x46c) == 1) {
+            if (bone2.m_handle != 0) {
+                if (IV(long, 0x44c) >= 0) {
+                    long mdf = OBJ_MDFGet_C((OBJ*)bone2.m_handle, 3, 0);
+                    if (mdf != 0) {
+                        IV(long, 0x468) = MATANIM_CreateInstanceAnim_C((VIS*)mdf, IV(long, 0x44c));
+                        GEEA_Mover_Functions_Graphic_SetColorsOnMatanim(IV(long, 0x468));
+                        IV(long, 0x46c) = 2;
+                    }
                 }
             }
         }
-    }
-    if (IV(long, 0x46c) == -1) {
-        IV(long, 0x46c) = -2;
+        if (IV(long, 0x46c) == -1) {
+            IV(long, 0x46c) = -2;
+        }
     }
 }
 
@@ -791,7 +788,8 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateGatlings() {
     }
 }
 
-// NONMATCHING: 99.2% stack slot order of temporary vectors
+inline const vector& Ref_UH(const vector& v) { return v; }
+inline vector Normed_UH(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateHead() {
     SCR2CPP_Context ctx(m_scr);
     object hb = GEEA_Mover_Functions_GetHeadBone();
@@ -810,10 +808,8 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateHead() {
             if (IV(long, 0x18c) != 0 && IV(long, 0xc44) == 0) {
                 dir = sight;
             } else {
-                vector tmp = GEEA_Mover_Functions_RealPlayerToMeWithoutZ();
-                vector n;
-                MTH_VecNormalize_C(&tmp, &n);
-                dir = vector(-n.x, -n.y, -n.z);
+                const vector* n;
+                dir = Ref_UH(vector(-n->x, -n->y, -(n = &Normed_UH(GEEA_Mover_Functions_RealPlayerToMeWithoutZ()))->z));
             }
             float ang = MTH_VecAngle_C(&sight, &dir, &banking);
             float f31 = GEEA_Mover_Functions_ReplaceInRadianDefinition(-ang);
@@ -827,9 +823,9 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateHead() {
             }
         } else {
             float dt = TIME_GetDT_C();
-            IV(float, 0xb7c) = VV(float, 0x2c) * dt + IV(float, 0xb7c);
+            IV(float, 0xb7c) += VV(float, 0x2c) * dt;
             if (IV(float, 0xb7c) > IV(float, 0x538) || IV(float, 0xb7c) < -IV(float, 0x538)) {
-                VV(float, 0x2c) = VV(float, 0x2c) * -1.0f;
+                VV(float, 0x2c) *= -1.0f;
             }
         }
         IV(float, 0xb7c) = GEEA_Mover_Functions_ReplaceInRadianDefinition(IV(float, 0xb7c));
@@ -1095,7 +1091,8 @@ object GEEA_Mover_libs::GEEA_Mover_Functions_GetLockedOrPrelocked() {
     return r;
 }
 
-// NONMATCHING: 99.5% vector local stack slot order
+inline vector Normed_GF(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline float Dot_GF(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 object GEEA_Mover_libs::GEEA_Mover_Functions_GetFocused() {
     SCR2CPP_Context ctx(m_scr);
     object r = GEEA_Mover_Functions_GetLockedOrPrelocked();
@@ -1104,11 +1101,7 @@ object GEEA_Mover_libs::GEEA_Mover_Functions_GetFocused() {
         vector d2 = GEEA_Mover_Functions_GetFrontExactMiddleOfPlayerPosition() - GEEA_Mover_Functions_GetPlayerPosition();
         d1.z = 0.0f;
         d2.z = 0.0f;
-        vector n2;
-        MTH_VecNormalize_C(&d2, &n2);
-        vector n1;
-        MTH_VecNormalize_C(&d1, &n1);
-        float dot = MTH_VecDotProduct_C(&n1, &n2);
+        float dot = Dot_GF(Normed_GF(d1), Normed_GF(d2));
         if (dot < 0.95f) {
             r.m_handle = 0;
         }
@@ -1133,7 +1126,6 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_RemoveTargetting() {
     }
 }
 
-// NONMATCHING: 99.9% original reloads 0xbfc in the else path
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     float dist = OBJ_Dist_C((OBJ*)m_obj, (OBJ*)lbl_1_bss_D68);
@@ -1152,34 +1144,13 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateTargetting() {
             IV(long, 0xc00) = 0;
             chg = 1;
         }
-    }
-    if (IV(long, 0xbfc) == 0 && dist < IV(float, 0xbdc)) {
-        if (IV(long, 0xc04) != 0 && GEEA_Mover_Functions_IsPlayerNedingLock() != 0) {
-            goto UT_SET;
-        }
-        if (IV(long, 0xc04) != 0) {
-            goto UT_DONE1;
-        }
-    UT_SET:
-        IV(long, 0xbfc) = 1;
-        chg = 1;
-    UT_DONE1:;
-    } else {
-        if (*(volatile long*)((char*)m_initVars + 0xbfc) != 0) {
-            if (dist > IV(float, 0xbdc)) {
-                goto UT_CLEAR;
-            }
-            if (IV(long, 0xc04) == 0) {
-                goto UT_DONE2;
-            }
-            if (GEEA_Mover_Functions_IsPlayerNedingLock() != 0) {
-                goto UT_DONE2;
-            }
-        UT_CLEAR:
+        if (IV(long, 0xbfc) == 0 && dist < IV(float, 0xbdc) && ((IV(long, 0xc04) != 0 && GEEA_Mover_Functions_IsPlayerNedingLock() != 0) || IV(long, 0xc04) == 0)) {
+            IV(long, 0xbfc) = 1;
+            chg = 1;
+        } else if (IV(long, 0xbfc) != 0 && (dist > IV(float, 0xbdc) || (IV(long, 0xc04) != 0 && GEEA_Mover_Functions_IsPlayerNedingLock() == 0))) {
             IV(long, 0xbfc) = 0;
             chg = 1;
         }
-    UT_DONE2:;
     }
     if (chg != 0) {
         if (IV(long, 0xc00) == 0 && IV(long, 0xbfc) == 0) {
@@ -1225,7 +1196,7 @@ float GEEA_Mover_libs::Damping(float a, float b, float c, float d) {
     return rv;
 }
 
-// NONMATCHING: 95.9% vector temporary construction and stack slot order
+inline vector Cross_DZ(const vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateDeadZoneTarget(vector p) {
     SCR2CPP_Context ctx(m_scr);
     if (GEEA_Mover_Functions_IsLocked()) {
@@ -1235,24 +1206,15 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateDeadZoneTarget(vector p) {
         }
         vector a = *(vector*)((char*)m_initVars + 0xa18) - *(vector*)((char*)m_initVars + 0xbc8);
         vector b = *(vector*)((char*)m_initVars + 0xa18) + p;
-        b.z = 0.0f;
         a.z = 0.0f;
+        b.z = 0.0f;
         vector c = b - a;
-        vector pp = GEEA_Mover_Functions_GetPlayerPosition();
-        vector e = a - pp;
+        vector e = a - GEEA_Mover_Functions_GetPlayerPosition();
         e.z = 0.0f;
-        vector up(0.0f, 0.0f, 1.0f);
-        vector n;
-        MTH_VecNormalize_C(&e, &n);
-        vector cr;
-        MTH_VecCrossProduct_C(&n, &up, &cr);
+        vector cr = Cross_DZ(Normed_UH(e), vector(0.0f, 0.0f, 1.0f));
         float dt = MTH_VecDotProduct_C(&c, &cr);
         if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)((char*)m_initVars + 0xbc8)) == 0 && MTH_VecNullEpsilon_C(&cr) == 0) {
-            vector n1;
-            MTH_VecNormalize_C(&cr, &n1);
-            vector n2;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + 0xbc8), &n2);
-            float ang = MTH_FloatACos_C(MTH_VecDotProduct_C(&n2, &n1));
+            float ang = MTH_FloatACos_C(Dot_GF(Normed_UH(*(vector*)((char*)m_initVars + 0xbc8)), Normed_UH(cr)));
             float m = MTH_FloatModulo_C(ang, 1.5707964f);
             if (m > 0.7853982f) {
                 m = 1.5707964f - m;
@@ -1262,12 +1224,9 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateDeadZoneTarget(vector p) {
             dt = dt * g;
         }
         vector t = vector(cr.x * dt, cr.y * dt, cr.z * dt);
-        vector arg = t;
-        vector res = GEEA_Mover_Functions_ClampVectorSize(arg, k);
-        *(vector*)((char*)m_initVars + 0xbc8) = res;
+        *(vector*)((char*)m_initVars + 0xbc8) = GEEA_Mover_Functions_ClampVectorSize(t, k);
     } else {
-        vector z(0.0f, 0.0f, 0.0f);
-        *(vector*)((char*)m_initVars + 0xbc8) = z;
+        *(vector*)((char*)m_initVars + 0xbc8) = vector(0.0f, 0.0f, 0.0f);
     }
 }
 

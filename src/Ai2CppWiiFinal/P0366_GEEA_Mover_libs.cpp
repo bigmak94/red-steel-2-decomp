@@ -960,7 +960,13 @@ MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_RotationFromCurves(MTH_tt_
     return res;
 }
 
-// NONMATCHING: 99.6% instruction-exact; only stack slots differ (target keeps the three vectors of IVV(0xc08)=(IVV*k+rt)/(1+k) as inlined-helper temps below old/rt/d)
+inline void SubX_UHA(vector& a, const vector& b) { a.x = a.x - b.x; }
+inline void SubY_UHA(vector& a, const vector& b) { a.y = a.y - b.y; }
+inline void SubZ_UHA(vector& a, const vector& b) { a.z = a.z - b.z; }
+inline void SubV_UHA(vector& a, const vector& b) { SubX_UHA(a, b); SubY_UHA(a, b); SubZ_UHA(a, b); }
+inline __attribute__((always_inline)) vector MulF_UHA2(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline __attribute__((always_inline)) vector AddV_UHA2(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline __attribute__((always_inline)) vector DivF_UHA2(const vector& v, float k) { return vector(v.x / k, v.y / k, v.z / k); }
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateHitAnim() {
     SCR2CPP_Context ctx(m_scr);
     if (VRL(0x34) != 0) {
@@ -971,10 +977,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateHitAnim() {
             VRL(0x34) = 0;
         } else {
             float k = len * IVF(0x0c18);
-            vector s = vector(IVV(0xc08).x * k, IVV(0xc08).y * k, IVV(0xc08).z * k);
-            vector e = vector(s.x + rt.x, s.y + rt.y, s.z + rt.z);
-            vector f = vector(e.x / (1.0f + k), e.y / (1.0f + k), e.z / (1.0f + k));
-            IVV(0xc08) = f;
+            IVV(0xc08) = DivF_UHA2(AddV_UHA2(MulF_UHA2(IVV(0xc08), k), rt), 1.0f + k);
         }
     }
     if (IVF(0x71c) >= 0.0f) {
@@ -1001,16 +1004,12 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateHitAnim() {
             DBG_TraceEOL_C(m_scr, 0);
             float lim = IVF(0x69c) * TIME_GetDT_C();
             if (len > lim) {
-                vector t = IVV(0xc20) * lim;
-                vector* pv = &IVV(0xc20);
-                pv->x = pv->x - t.x;
-                pv->y = pv->y - t.y;
-                pv->z = pv->z - t.z;
+                SubV_UHA(IVV(0xc20), IVV(0xc20) * lim);
             } else {
                 IVV(0xc20) = vector(0.0f, 0.0f, 0.0f);
             }
+            GEEA_Mover_Functions_SetCurrentPosition(IVV(0xb64));
         }
-        GEEA_Mover_Functions_SetCurrentPosition(IVV(0xb64));
     }
     if (IVL(0xb78) == 0 && Actor_IsDead()) {
         IVL(0xb78) = 1;

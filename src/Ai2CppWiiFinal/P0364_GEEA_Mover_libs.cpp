@@ -780,7 +780,6 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_IsInHitAnim() {
     }
     return r31;
 }
-// NONMATCHING: 98.3% loop register allocation differs
 long GEEA_Mover_libs::GEEA_Mover_Functions_IsInHitKillAnim() {
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
@@ -788,28 +787,20 @@ long GEEA_Mover_libs::GEEA_Mover_Functions_IsInHitKillAnim() {
     if (*(long*)(iv + 0xf10) != 0) {
         return 0;
     }
-    long off = 0;
     long i = 0;
     while (found == 0 && i < *(long*)(iv + 0xed0)) {
-        if (*(long*)(iv + 0xf0c) == *(long*)(iv + off + 0xed4)) {
+        if (*(long*)(iv + 0xf0c) == *(long*)(iv + i * 4 + 0xed4)) {
             found = 1;
         }
         i++;
-        off += 4;
     }
     return found;
 }
-// NONMATCHING: 99.1% ok-flag register allocation differs
 long GEEA_Mover_libs::GEEA_Mover_Functions_IsInShootAnim() {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
-    long ok = 1;
     char* iv = (char*)m_initVars;
-    if (*(long*)(iv + 0xf0c) != *(long*)(iv + 0xec0)) {
-        if (*(long*)(iv + 0xf0c) != *(long*)(iv + 0xebc)) {
-            ok = 0;
-        }
-    }
+    long ok = (*(long*)(iv + 0xf0c) == *(long*)(iv + 0xec0) || *(long*)(iv + 0xf0c) == *(long*)(iv + 0xebc));
     if (ok && *(long*)(iv + 0xf10) == 0) {
         r = 1;
     }
@@ -874,18 +865,13 @@ unsigned long COLOR_GetRed_C(unsigned long c);
 unsigned long COLOR_GetBlue_C(unsigned long c);
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
 long MATANIM_CreateInstanceAnim_C(VIS* v, long a);
-// NONMATCHING: 99.4% colour temp register order differs
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_SetColorsOnMatanim(long idx) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x308) < 0) {
         return;
     }
-    unsigned long g1 = COLOR_GetGreen_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 8;
-    unsigned long r1 = COLOR_GetRed_C(*(unsigned long*)((char*)m_initVars + 0x300));
-    unsigned long rgb1 = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 16) + (g1 + r1);
-    unsigned long g2 = COLOR_GetGreen_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 8;
-    unsigned long r2 = COLOR_GetRed_C(*(unsigned long*)((char*)m_initVars + 0x304));
-    unsigned long rgb2 = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 16) + (g2 + r2);
+    unsigned long rgb1 = COLOR_GetRed_C(*(unsigned long*)((char*)m_initVars + 0x300)) + (COLOR_GetGreen_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 8) + (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x300)) << 16);
+    unsigned long rgb2 = COLOR_GetRed_C(*(unsigned long*)((char*)m_initVars + 0x304)) + (COLOR_GetGreen_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 8) + (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x304)) << 16);
     MATANIM_SUBTEX_SetInt_C(idx, *(long*)((char*)m_initVars + 0x314), *(long*)((char*)m_initVars + 0x31c), 1, rgb1);
     MATANIM_SUBTEX_SetInt_C(idx, *(long*)((char*)m_initVars + 0x314), *(long*)((char*)m_initVars + 0x31c), 2, 0xff);
     MATANIM_SUBTEX_SetInt_C(idx, *(long*)((char*)m_initVars + 0x318), *(long*)((char*)m_initVars + 0x320), 1, rgb2);
@@ -908,7 +894,6 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_SetColors() {
         i++;
     }
 }
-// NONMATCHING: 99.8% register allocation of head bone / colour temps
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckEyeMatAnim() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x378) == -1) {
@@ -922,16 +907,14 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckEyeMatAnim() {
                     unsigned long rgb = (COLOR_GetBlue_C(*(unsigned long*)((char*)m_initVars + 0x3b8)) << 16) + (r + g);
                     if (*(long*)((char*)m_initVars + 0x328) > *(long*)((char*)m_initVars + 0x388)) {
                         long i = 0;
-                        long off = 0;
                         while (i <= *(long*)((char*)m_initVars + 0x328) - *(long*)((char*)m_initVars + 0x324)) {
                             object bone = GEEA_Mover_Functions_GetBoneWithID(*(long*)((char*)m_initVars + 0x324) + i);
                             OBJ* m = OBJ_MDFGet_C((OBJ*)bone.m_handle, 3, 0);
-                            *(long*)((char*)m_initVars + off + 0x338) = MATANIM_CreateInstanceAnim_C((VIS*)m, *(long*)((char*)m_initVars + 0x388));
+                            *(long*)((char*)m_initVars + i * 4 + 0x338) = MATANIM_CreateInstanceAnim_C((VIS*)m, *(long*)((char*)m_initVars + 0x388));
                             if (*(long*)((char*)m_initVars + 0x3bc) != 0) {
-                                MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x3c0), 1, rgb);
+                                MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x3c0), 1, rgb);
                             }
                             i++;
-                            off += 4;
                         }
                     } else {
                         *(long*)((char*)m_initVars + 0x334) = MATANIM_CreateInstanceAnim_C((VIS*)h, *(long*)((char*)m_initVars + 0x388));
@@ -951,20 +934,18 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_CheckEyeMatAnim() {
     }
 }
 void MATANIM_SetInt_C(long a, long b, long c, long d);
-// NONMATCHING: 99.3% loop counter register order
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_DesactivateHeadEye() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     GEEA_Mover_Functions_Graphic_CheckEyeMatAnim();
     if (*(long*)((char*)m_initVars + 0x378) >= 0) {
         if (*(long*)((char*)m_initVars + 0x380) != 0) {
             if (*(long*)((char*)m_initVars + 0x328) > *(long*)((char*)m_initVars + 0x388)) {
-                long off = 0;
-                long i = 0;
+                i = 0;
                 while (i <= *(long*)((char*)m_initVars + 0x328) - *(long*)((char*)m_initVars + 0x324)) {
-                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x38c), 0x10000001, 0);
-                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x390), 0x10000001, 1);
+                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x38c), 0x10000001, 0);
+                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x390), 0x10000001, 1);
                     i++;
-                    off += 4;
                 }
             } else {
                 MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x334), *(long*)((char*)m_initVars + 0x38c), 0x10000001, 0);
@@ -973,12 +954,10 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_DesactivateHeadEye() {
         }
         if (*(long*)((char*)m_initVars + 0x384) != 0) {
             if (*(long*)((char*)m_initVars + 0x328) > *(long*)((char*)m_initVars + 0x388)) {
-                long off = 0;
-                long i = 0;
+                i = 0;
                 while (i <= *(long*)((char*)m_initVars + 0x328) - *(long*)((char*)m_initVars + 0x324)) {
-                    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x394), 0x1a, 1);
+                    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x394), 0x1a, 1);
                     i++;
-                    off += 4;
                 }
             } else {
                 MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x334), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x394), 0x1a, 1);
@@ -987,9 +966,9 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_DesactivateHeadEye() {
     }
     *(long*)((char*)m_initVars + 0x37c) = 0;
 }
-// NONMATCHING: 99.4% loop counter register order
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_ActivateHeadEye() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     if (*(long*)((char*)m_initVars + 0x37c) == 0) {
         GEEA_Mover_Functions_Sound_OnEyeGoesOn();
     }
@@ -997,13 +976,11 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_ActivateHeadEye() {
     if (*(long*)((char*)m_initVars + 0x378) >= 0) {
         if (*(long*)((char*)m_initVars + 0x380) != 0) {
             if (*(long*)((char*)m_initVars + 0x328) > *(long*)((char*)m_initVars + 0x388)) {
-                long off = 0;
-                long i = 0;
+                i = 0;
                 while (i <= *(long*)((char*)m_initVars + 0x328) - *(long*)((char*)m_initVars + 0x324)) {
-                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x38c), 0x10000001, 1);
-                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x390), 0x10000001, 0);
+                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x38c), 0x10000001, 1);
+                    MATANIM_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x390), 0x10000001, 0);
                     i++;
-                    off += 4;
                 }
             } else {
                 MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x334), *(long*)((char*)m_initVars + 0x38c), 0x10000001, 1);
@@ -1012,12 +989,10 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_ActivateHeadEye() {
         }
         if (*(long*)((char*)m_initVars + 0x384) != 0) {
             if (*(long*)((char*)m_initVars + 0x328) > *(long*)((char*)m_initVars + 0x388)) {
-                long off = 0;
-                long i = 0;
+                i = 0;
                 while (i <= *(long*)((char*)m_initVars + 0x328) - *(long*)((char*)m_initVars + 0x324)) {
-                    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + off + 0x338), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x394), 0x1a, 0);
+                    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + i * 4 + 0x338), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x394), 0x1a, 0);
                     i++;
-                    off += 4;
                 }
             } else {
                 MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x334), *(long*)((char*)m_initVars + 0x398), *(long*)((char*)m_initVars + 0x394), 0x1a, 0);
@@ -1070,30 +1045,25 @@ float MTH_FloatRand_C(float a, float b);
 void OBJ_ScaleSet_C(OBJ* o, float a, float b, float c);
 void MTH_VecRotate_C(MTH_tt_Vector3* out, float angle, MTH_tt_Vector3* in, MTH_tt_Vector3* out2);
 void MTH_M44TargetGeneral_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Matrix44* m);
-// NONMATCHING: 98.3% vector stack-slot order (uninitialised out-vectors) differs
+inline void Rot_UER(const vector& a, float f, const vector& b, vector* o) { MTH_VecRotate_C((MTH_tt_Vector3*)&a, f, (MTH_tt_Vector3*)&b, o); }
+// NONMATCHING: 99.1% matrix-copy m_initVars pointer in r30 instead of r31 (saved 0x248 swaps with it)
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateExplodeReal(float dt) {
     SCR2CPP_Context ctx(m_scr);
     if (dt > 0.8f) {
-        float k = (dt - 0.8f) / 0.19999999f;
+        dt = (dt - 0.8f) / 0.19999999f;
         OBJ* obj = m_obj;
-        float a = 0.2f * k;
+        float a = 0.2f * dt;
         float na = -a;
-        float x = MTH_FloatRand_C(na, a) + *(float*)((char*)m_initVars + 0x1b0);
-        float y = MTH_FloatRand_C(na, a) + *(float*)((char*)m_initVars + 0x1b0);
-        float z = MTH_FloatRand_C(na, a) + *(float*)((char*)m_initVars + 0x1b0);
-        OBJ_ScaleSet_C(obj, z, y, x);
-        float a2 = 0.2f * k;
+        OBJ_ScaleSet_C(obj, MTH_FloatRand_C(na, a) + *(float*)((char*)m_initVars + 0x1b0), MTH_FloatRand_C(na, a) + *(float*)((char*)m_initVars + 0x1b0), MTH_FloatRand_C(na, a) + *(float*)((char*)m_initVars + 0x1b0));
+        float a2 = 0.2f * dt;
         float na2 = -a2;
         float w = MTH_FloatRand_C(na2, a2);
         float u = MTH_FloatRand_C(na2, a2);
-        vector v14(0.0f, 0.0f, 1.0f);
-        vector v20(0.0f, 1.0f, 0.0f);
         vector v38;
-        MTH_VecRotate_C(&v20, w, &v14, &v38);
-        vector v8(0.0f, 0.0f, 1.0f);
         vector v2c;
-        MTH_VecRotate_C(&v8, u, &v38, &v2c);
         MTH_tt_Matrix44 mtx;
+        Rot_UER(vector(0.0f, 1.0f, 0.0f), w, vector(0.0f, 0.0f, 1.0f), &v38);
+        Rot_UER(vector(0.0f, 0.0f, 1.0f), u, v38, &v2c);
         MTH_M44TargetGeneral_C(&v38, &v2c, &mtx);
         char* iv = (char*)m_initVars;
         *(float*)(iv + 0x6dc) = mtx.m[0];

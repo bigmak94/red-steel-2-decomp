@@ -171,3 +171,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   (0.5235988f, 1.0471976f) (min/max were swapped), Actor_TakeDamage e4.z = 0.0f restored, missing
   VIS_DrawMaskSet_C(OBJ_MDFGet_C(m_obj,3,VL(0xf8)),0,1) added, switch reuses one VL(0xf8) read. P0408 keeps a helper
   Woodman_EmitDamageContextAssign to emit __as__15S_DamageContext (check unit symbol list before full link).
+- Logic changes following the binary (round 5 batch 16, review): P0365 UpdateTargetting lock flag 0xbfc only in the
+  else of the "gonna explode" path; P0366 UpdateHitAnim SetCurrentPosition only inside !FloatNullEpsilon; P0369
+  EscapePlayer v98.z = 0.0f restored, AddLife nrm/f28/0xc90 block inside if (IVL(0xcd4)); P0365 CheckGatlingsMatAnim
+  == 1 / == -1 checks inside the 0x46c == -1 guard. Open: P0364 UpdateWings constant 0.0/1.0 (function 79%).

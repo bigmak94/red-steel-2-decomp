@@ -833,3 +833,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - (lead, after round 5) A GLOBAL pool_data/readonly_strings/merge_float_consts switch gains nothing (paired sweep: 0
   gains, 3 losses); use the three pragmas per file where a pooled base is needed. Beware: a fmatch line printed as
   "[100.0%]" is NOT a match (99.95-99.99% rounds up); only "[OK]" counts.
+
+## Round 5 batch 16 (GEEA Mover, +18 OK; P0365 fully matched)
+- Colour split into g/r locals with swapped registers: one expression `R + (G << 8) + (B << 16)`.
+- `ok = A || B` (single assignment) instead of nested ifs clearing a flag fixes an ok-flag register swap.
+- Float parameter overwritten in place (`fmr f28,f1` then `fdivs f28`): reuse the parameter (`dt = (dt - 0.8f)/0.2f`).
+- Inlined `(v * k + rt) / (1 + k)` with temps below named locals: nested always_inline by-value helpers (MulF, AddV, DivF).
+- `vector q = cur; q.z = h;` gives word copy + one stfs; `vector(cur.x, cur.y, h)` calls the ctor.
+- Engine out-pointer calls (Normalize, Cross, M44FromEulerAngles) whose results sit below all named locals: by-value
+  inline wrappers called inside the consuming expression (six functions).
