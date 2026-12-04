@@ -191,3 +191,8 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 6 batch 4, review): P0367 MoveHit guard m_vars[8] - IV(0xd0) <= 0 (was > 0),
   one shared exit; Actor_SetHealth explode block when health <= 0 (was > 0); P0200 ApplyGunLeftArmTransformations
   VecNullEpsilon check guards only the reference-axis init (rotation runs every time).
+- Logic changes following the binary (round 6 batch 6, review): P0201 UpdateSnap dir.z = 0.0f restored, LoseKatana
+  GRID_ShortWay_C out-buffer is a 256-vector array (single vector overflowed the stack); P0274 MoneyManager_ChestSpawn
+  first spawn only when amount > 1200 (ran unconditionally), MoneyManager random three-way split guarded by d == 12,
+  second ratio divides by the total weight (was r26), PickUpSound second search loop and 0x13 fallback inside
+  if (f <= TIME_Get_C()).

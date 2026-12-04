@@ -1460,37 +1460,36 @@ void RS2_Pawn_Player_libs::PawnPlr_EndSnap() {
     }
 }
 
-// NONMATCHING: 96.9% temp vector layout differs
+inline vector P201_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector P201_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline float P201_NormOf(const vector& v) { return MTH_VecNorm_C((MTH_tt_Vector3*)&v); }
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateSnap() {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_FloatNullEpsilon_C(TIME_GetDT_C()) != 0) {
         return vector(0.0f, 0.0f, 0.0f);
     }
     if (*(long*)((char*)m_initVars + 0x740) != 0) {
-        void* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x740), 0, 0);
+        vector dir;
         vector ac;
+        vector a0;
+        vector a94;
+        vector p88;
+        void* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x740), 0, 0);
         if (((P201_ActorVT*)SCR_go_GetNativeObject((SCR*)mdf))->Actor_DamageContextIn_GetResult() == 0x20) {
             ac = ((P201_ActorVT*)SCR_go_GetNativeObject((SCR*)mdf))->Actor_GetSpecialMoveStartPos();
         } else {
             ac = ((P201_ActorVT*)SCR_go_GetNativeObject((SCR*)mdf))->Actor_GetPosition();
         }
-        vector p58;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p58);
-        vector b8;
-        b8 = p58 - ac;
-        MTH_VecSetNorm_C((MTH_tt_Vector3*)&b8, ((P201_ActorVT*)SCR_go_GetNativeObject((SCR*)mdf))->Actor_GetSnapDistance());
-        ac += b8;
-        vector p40;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p40);
-        vector v4c;
-        v4c = ac - p40;
-        float f30 = MTH_VecNorm_C((MTH_tt_Vector3*)&v4c);
+        dir = P201_PosOf(m_obj) - ac;
+        dir.z = 0.0f;
+        MTH_VecSetNorm_C((MTH_tt_Vector3*)&dir, ((P201_ActorVT*)SCR_go_GetNativeObject((SCR*)mdf))->Actor_GetSnapDistance());
+        ac += dir;
+        float f30 = P201_NormOf(ac - P201_PosOf(m_obj));
         long changed = 0;
         if (*(float*)((char*)m_initVars + 0x738) < f30 || MTH_FloatNullEpsilon_C(f30 - *(float*)((char*)m_initVars + 0x738)) != 0) {
             changed = 1;
         }
         *(float*)((char*)m_initVars + 0x738) = f30;
-        vector p88;
         OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p88);
         p88.z = 0.0f;
         float f31 = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_initVars + 0x744), (MTH_tt_Vector3*)&p88);
@@ -1498,18 +1497,10 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSnap() {
         if (changed == 0 && MTH_FloatNullToler_C(f30, 0.05f) == 0 && !(f31 > *(float*)((char*)m_initVars + 0x728))) {
             if (((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)tm))->TgtMgr_IsTargetDead(ObjFromPtr(*(void**)((char*)m_initVars + 0x740))) == 0 &&
                 ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)tm))->TgtMgr_IsTargetActive(ObjFromPtr(*(void**)((char*)m_initVars + 0x740))) != 0) {
-                vector p28;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p28);
-                vector a0;
-                a0 = ac - p28;
+                a0 = ac - P201_PosOf(m_obj);
                 if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&a0) == 0) {
-                    vector n1c;
-                    MTH_VecNormalize_C((MTH_tt_Vector3*)&a0, (MTH_tt_Vector3*)&n1c);
-                    vector a94;
-                    a94 = n1c;
-                    vector p10;
-                    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p10);
-                    float d = MTH_VecDistance_C((MTH_tt_Vector3*)&p10, (MTH_tt_Vector3*)&ac);
+                    a94 = P201_Normed(a0);
+                    float d = MTH_VecDistance_C((MTH_tt_Vector3*)&P201_PosOf(m_obj), (MTH_tt_Vector3*)&ac);
                     MTH_VecSetNorm_C((MTH_tt_Vector3*)&a94, MTH_FloatMin_C(*(float*)((char*)m_initVars + 0x724), d / TIME_GetDT_C()));
                     return a94;
                 }
@@ -1531,7 +1522,8 @@ void RS2_Pawn_Player_libs::PawnPlr_StartSynchro() {
     MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0), 0);
 }
 
-// NONMATCHING: 98.2% named temp slots (sight/nrm/d order) and fmul operand order differ
+inline vector P201_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector P201_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
     SCR2CPP_Context ctx(m_scr);
     vector ret = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_GetSynchroPos();
@@ -1541,53 +1533,23 @@ vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
     switch (st) {
     case 4:
         if (*(long*)((char*)m_initVars + 0x980) == 2) {
-            vector sight1;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight1);
-            vector nrm1;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight1, (MTH_tt_Vector3*)&nrm1);
-            vector d1(nrm1.x * 0.65f, nrm1.y * 0.65f, nrm1.z * 0.65f);
-            ret -= d1;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 0.65f;
         }
         break;
     case 1:
         switch (*(long*)((char*)m_initVars + 0x980)) {
         case 9: {
-            vector sight2;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight2);
-            vector nrm2;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight2, (MTH_tt_Vector3*)&nrm2);
-            vector d2(nrm2.x * 1.1f, nrm2.y * 1.1f, nrm2.z * 1.1f);
-            ret -= d2;
-            vector bank3;
-            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank3);
-            vector nrmb3;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank3, (MTH_tt_Vector3*)&nrmb3);
-            vector d3(nrmb3.x * 0.06f, nrmb3.y * 0.06f, nrmb3.z * 0.06f);
-            ret -= d3;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.1f;
+            ret -= P201_Normed(P201_BankOf((OBJ*)so.m_handle)) * 0.06f;
             break;
         }
         case 10: {
-            vector sight4;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight4);
-            vector nrm4;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight4, (MTH_tt_Vector3*)&nrm4);
-            vector d4(nrm4.x * 1.2f, nrm4.y * 1.2f, nrm4.z * 1.2f);
-            ret -= d4;
-            vector bank5;
-            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank5);
-            vector nrmb5;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank5, (MTH_tt_Vector3*)&nrmb5);
-            vector d5(nrmb5.x * 0.05f, nrmb5.y * 0.05f, nrmb5.z * 0.05f);
-            ret += d5;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.2f;
+            ret += P201_Normed(P201_BankOf((OBJ*)so.m_handle)) * 0.05f;
             break;
         }
         default: {
-            vector sight6;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight6);
-            vector nrm6;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight6, (MTH_tt_Vector3*)&nrm6);
-            vector d6(nrm6.x * 1.2f, nrm6.y * 1.2f, nrm6.z * 1.2f);
-            ret -= d6;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.2f;
             break;
         }
         }
@@ -1595,21 +1557,11 @@ vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
     case 2:
         switch (*(long*)((char*)m_initVars + 0x980)) {
         case 7: {
-            vector sight7;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight7);
-            vector nrm7;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight7, (MTH_tt_Vector3*)&nrm7);
-            vector d7(nrm7.x * 2.4f, nrm7.y * 2.4f, nrm7.z * 2.4f);
-            ret -= d7;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 2.4f;
             break;
         }
         case 8: {
-            vector sight8;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight8);
-            vector nrm8;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight8, (MTH_tt_Vector3*)&nrm8);
-            vector d8(nrm8.x * 2.4f, nrm8.y * 2.4f, nrm8.z * 2.4f);
-            ret -= d8;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 2.4f;
             break;
         }
         }
@@ -1617,47 +1569,22 @@ vector RS2_Pawn_Player_libs::PawnPlr_GetCrossingSynchroPos() {
     case 3:
         switch (*(long*)((char*)m_initVars + 0x980)) {
         case 9: {
-            vector sight9;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight9);
-            vector nrm9;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight9, (MTH_tt_Vector3*)&nrm9);
-            vector d9(nrm9.x * 1.17f, nrm9.y * 1.17f, nrm9.z * 1.17f);
-            ret -= d9;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.17f;
             break;
         }
         case 10: {
-            vector sight10;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight10);
-            vector nrm10;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight10, (MTH_tt_Vector3*)&nrm10);
-            vector d10(nrm10.x * 1.17f, nrm10.y * 1.17f, nrm10.z * 1.17f);
-            ret -= d10;
-            vector bank11;
-            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank11);
-            vector nrmb11;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank11, (MTH_tt_Vector3*)&nrmb11);
-            vector d11(nrmb11.x * 0.1f, nrmb11.y * 0.1f, nrmb11.z * 0.1f);
-            ret += d11;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.17f;
+            ret += P201_Normed(P201_BankOf((OBJ*)so.m_handle)) * 0.1f;
             break;
         }
         default: {
-            vector sight12;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight12);
-            vector nrm12;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight12, (MTH_tt_Vector3*)&nrm12);
-            vector d12(nrm12.x * 1.17f, nrm12.y * 1.17f, nrm12.z * 1.17f);
-            ret -= d12;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.17f;
             break;
         }
         }
         break;
     case 5: {
-            vector sight13;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight13);
-            vector nrm13;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight13, (MTH_tt_Vector3*)&nrm13);
-            vector d13(nrm13.x * 2.2f, nrm13.y * 2.2f, nrm13.z * 2.2f);
-            ret -= d13;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 2.2f;
         }
         break;
     }
@@ -1683,7 +1610,6 @@ void RS2_Pawn_Player_libs::PawnPlr_CancelSynchro() {
     MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0), 1);
 }
 
-// NONMATCHING: 98.5% temp slot order (sight/nrm/d) and fmul operand order differ
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_FloatNullEpsilon_C(TIME_GetDT_C()) != 0) {
@@ -1702,53 +1628,23 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
         switch (st) {
         case 4:
             if (*(long*)((char*)m_initVars + 0x980) == 2) {
-            vector sight1;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight1);
-            vector nrm1;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight1, (MTH_tt_Vector3*)&nrm1);
-            vector d1(nrm1.x * 0.65f, nrm1.y * 0.65f, nrm1.z * 0.65f);
-            ret -= d1;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 0.65f;
             }
             break;
         case 1:
             switch (*(long*)((char*)m_initVars + 0x980)) {
             case 9: {
-            vector sight2;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight2);
-            vector nrm2;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight2, (MTH_tt_Vector3*)&nrm2);
-            vector d2(nrm2.x * 1.1f, nrm2.y * 1.1f, nrm2.z * 1.1f);
-            ret -= d2;
-            vector bank3;
-            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank3);
-            vector nrmb3;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank3, (MTH_tt_Vector3*)&nrmb3);
-            vector d3(nrmb3.x * 0.06f, nrmb3.y * 0.06f, nrmb3.z * 0.06f);
-            ret -= d3;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.1f;
+            ret -= P201_Normed(P201_BankOf((OBJ*)so.m_handle)) * 0.06f;
             break;
             }
             case 10: {
-            vector sight4;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight4);
-            vector nrm4;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight4, (MTH_tt_Vector3*)&nrm4);
-            vector d4(nrm4.x * 1.2f, nrm4.y * 1.2f, nrm4.z * 1.2f);
-            ret -= d4;
-            vector bank5;
-            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank5);
-            vector nrmb5;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank5, (MTH_tt_Vector3*)&nrmb5);
-            vector d5(nrmb5.x * 0.05f, nrmb5.y * 0.05f, nrmb5.z * 0.05f);
-            ret += d5;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.2f;
+            ret += P201_Normed(P201_BankOf((OBJ*)so.m_handle)) * 0.05f;
             break;
             }
             default: {
-            vector sight6;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight6);
-            vector nrm6;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight6, (MTH_tt_Vector3*)&nrm6);
-            vector d6(nrm6.x * 1.2f, nrm6.y * 1.2f, nrm6.z * 1.2f);
-            ret -= d6;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.2f;
             break;
             }
             }
@@ -1756,21 +1652,11 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
         case 2:
             switch (*(long*)((char*)m_initVars + 0x980)) {
             case 7: {
-            vector sight7;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight7);
-            vector nrm7;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight7, (MTH_tt_Vector3*)&nrm7);
-            vector d7(nrm7.x * 2.4f, nrm7.y * 2.4f, nrm7.z * 2.4f);
-            ret -= d7;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 2.4f;
             break;
             }
             case 8: {
-            vector sight8;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight8);
-            vector nrm8;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight8, (MTH_tt_Vector3*)&nrm8);
-            vector d8(nrm8.x * 2.4f, nrm8.y * 2.4f, nrm8.z * 2.4f);
-            ret -= d8;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 2.4f;
             break;
             }
             }
@@ -1778,47 +1664,22 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
         case 3:
             switch (*(long*)((char*)m_initVars + 0x980)) {
             case 9: {
-            vector sight9;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight9);
-            vector nrm9;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight9, (MTH_tt_Vector3*)&nrm9);
-            vector d9(nrm9.x * 1.17f, nrm9.y * 1.17f, nrm9.z * 1.17f);
-            ret -= d9;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.17f;
             break;
             }
             case 10: {
-            vector sight10;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight10);
-            vector nrm10;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight10, (MTH_tt_Vector3*)&nrm10);
-            vector d10(nrm10.x * 1.17f, nrm10.y * 1.17f, nrm10.z * 1.17f);
-            ret -= d10;
-            vector bank11;
-            OBJ_BankingGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&bank11);
-            vector nrmb11;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&bank11, (MTH_tt_Vector3*)&nrmb11);
-            vector d11(nrmb11.x * 0.1f, nrmb11.y * 0.1f, nrmb11.z * 0.1f);
-            ret += d11;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.17f;
+            ret += P201_Normed(P201_BankOf((OBJ*)so.m_handle)) * 0.1f;
             break;
             }
             default: {
-            vector sight12;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight12);
-            vector nrm12;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight12, (MTH_tt_Vector3*)&nrm12);
-            vector d12(nrm12.x * 1.17f, nrm12.y * 1.17f, nrm12.z * 1.17f);
-            ret -= d12;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 1.17f;
             break;
             }
             }
             break;
         case 5: {
-            vector sight13;
-            OBJ_SightGet_C((OBJ*)so.m_handle, (MTH_tt_Vector3*)&sight13);
-            vector nrm13;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&sight13, (MTH_tt_Vector3*)&nrm13);
-            vector d13(nrm13.x * 2.2f, nrm13.y * 2.2f, nrm13.z * 2.2f);
-            ret -= d13;
+            ret -= P201_Normed(P201_SightOf((OBJ*)so.m_handle)) * 2.2f;
             break;
         }
         }
@@ -1828,13 +1689,9 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateSynchro() {
             *(float*)((char*)m_initVars + 0x498) = ret.z;
         }
     }
-    vector v1c = ret - *(vector*)((char*)m_initVars + 0x72C);
-    vector v28 = v1c * f31;
-    vector v214 = *(vector*)((char*)m_initVars + 0x72C) + v28;
-    vector p10;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p10);
-    vector v208 = v214 - p10;
-    return v208 / SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
+    vector tgt = *(vector*)((char*)m_initVars + 0x72C) + (ret - *(vector*)((char*)m_initVars + 0x72C)) * f31;
+    vector d = tgt - P201_PosOf(m_obj);
+    return d / SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
 }
 
 void RS2_Pawn_Player_libs::PawnPlr_StartControlled(long v) {
@@ -1935,37 +1792,25 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayHitIngredient() {
     PawnPlr_Play_IngredientHit(*(long*)((char*)m_initVars + 0x38));
 }
 
-// NONMATCHING: 93.3% first block keeps m_initVars reload differently
 void RS2_Pawn_Player_libs::PawnPlr_UpdateAnimSpeed() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x8e4) == 2) {
         if (-1.0f != *(float*)((char*)m_initVars + 0x8e8)) {
-            float fac = SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj));
-            ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(float*)((char*)m_initVars + 0x8e8) / fac);
+            ACT_CurPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(float*)((char*)m_initVars + 0x8e8) / SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj)));
         }
         if (-1.0f != *(float*)((char*)m_initVars + 0x8ec) && *(long*)((char*)m_initVars + 0xa90) > 0 && ACT_MixFinished_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa90)) == 0) {
-            char* iv = (char*)m_initVars;
-            float fac = SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj));
-            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)(iv + 0xa90), *(float*)(iv + 0x8ec) / fac);
+            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa90), *(float*)((char*)m_initVars + 0x8ec) / SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj)));
         }
         if (-1.0f != *(float*)((char*)m_initVars + 0x8f0) && *(long*)((char*)m_initVars + 0xa9c) > 0 && ACT_MixFinished_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa9c)) == 0) {
-            char* iv = (char*)m_initVars;
-            float fac = SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj));
-            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)(iv + 0xa9c), *(float*)(iv + 0x8f0) / fac);
+            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xa9c), *(float*)((char*)m_initVars + 0x8f0) / SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj)));
         }
         if (-1.0f != *(float*)((char*)m_initVars + 0x8f4) && *(long*)((char*)m_initVars + 0xaa4) > 0 && ACT_MixFinished_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xaa4)) == 0) {
-            char* iv = (char*)m_initVars;
-            float fac = SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj));
-            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)(iv + 0xaa4), *(float*)(iv + 0x8f4) / fac);
+            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xaa4), *(float*)((char*)m_initVars + 0x8f4) / SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj)));
         }
         if (-1.0f != *(float*)((char*)m_initVars + 0x8f8) && *(long*)((char*)m_initVars + 0xaa4) > 0 && ACT_MixFinished_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xaa4)) == 0) {
-            char* iv = (char*)m_initVars;
-            float fac = SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj));
-            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)(iv + 0xaa4), *(float*)(iv + 0x8f8) / fac);
+            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xaa4), *(float*)((char*)m_initVars + 0x8f8) / SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj)));
         } else if (-1.0f != *(float*)((char*)m_initVars + 0x8f8) && *(long*)((char*)m_initVars + 0xaac) > 0 && ACT_MixFinished_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xaac)) == 0) {
-            char* iv = (char*)m_initVars;
-            float fac = SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj));
-            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)(iv + 0xaac), *(float*)(iv + 0x8f8) / fac);
+            ACT_MixPlaySpeedSet_C(*(ACT**)((char*)m_vars + 0x18), *(long*)((char*)m_initVars + 0xaac), *(float*)((char*)m_initVars + 0x8f8) / SlowMotion_GetFactor(m_scr, ObjFromPtr(m_obj)));
         }
     }
 }
@@ -2010,9 +1855,9 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateAbilityToParryAttack() {
     }
 }
 
-// NONMATCHING: 94.7% spiral loop codegen and temp layout differ
+struct P201_V3 { float x, y, z; P201_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
 inline vector GridPosOf(GRI* g, vector& p) { vector r; GRID_PosGet_C(g, (MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&r); return r; }
-// NONMATCHING: 94.7%
+// NONMATCHING: 98.4% capa copy (mr r27,r3) scheduled before the dy init
 long RS2_Pawn_Player_libs::PawnPlr_GRID_ValidatePosition(long maxRing, vector& pos) {
     SCR2CPP_Context ctx(m_scr);
     long res = 0;
@@ -2028,12 +1873,9 @@ long RS2_Pawn_Player_libs::PawnPlr_GRID_ValidatePosition(long maxRing, vector& p
     long ring = 1;
     long done = 0;
     while (capa > 0 && done == 0) {
-        vector off;
-        off.x = (float)dx;
-        off.y = (float)dy;
-        off.z = 0.0f;
         vector c;
-        c = gp + off;
+        c = *(const vector*)&P201_V3((float)dx, (float)dy, 0.0f);
+        c = gp + c;
         if (GRID_GetBestGrid_C((MTH_tt_Vector3*)&c) != 0) {
             capa = GRID_CapaGet_C((MTH_tt_Vector3*)&c);
             if (capa <= 0) {
@@ -2070,9 +1912,12 @@ long RS2_Pawn_Player_libs::PawnPlr_GRID_ValidatePosition(long maxRing, vector& p
     return res;
 }
 
-// NONMATCHING: 93.6% temp vector placement differs
+inline vector P201_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 long RS2_Pawn_Player_libs::PawnPlr_LoseKatana() {
+    vector path[256];
     SCR2CPP_Context ctx(m_scr);
+    vector p94;
+    vector p88;
     if (*(long*)((char*)m_initVars + 0x1dc8) == 0) {
         return 0;
     }
@@ -2080,40 +1925,24 @@ long RS2_Pawn_Player_libs::PawnPlr_LoseKatana() {
     if (*(long*)((char*)m_initVars + 0xac) == 1) {
         r = -r;
     }
-    vector p7c;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p7c);
-    vector p94;
-    p94 = p7c;
-    vector h58;
-    OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&h58);
-    vector t64 = h58 * r;
-    vector t70 = p94 + t64;
-    vector p88;
-    p88 = t70;
+    p94 = P201_PosOf(m_obj);
+    p88 = p94 + P201_HorizonOf(m_obj) * r;
     if (PawnPlr_GRID_ValidatePosition(5, p88) == 0) {
         return 0;
     }
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-    vector v1c(0.0f, 0.0f, 0.25f);
-    vector t28 = p88 - p94;
-    vector t34 = t28 + v1c;
-    vector v40(0.0f, 0.0f, 0.25f);
-    vector t4c = p94 + v40;
-    if (RAY_CastWorld_C((MTH_tt_Vector3*)&t4c, (MTH_tt_Vector3*)&t34, 0) != 0) {
+    if (RAY_CastWorld_C((MTH_tt_Vector3*)&(p94 + vector(0.0f, 0.0f, 0.25f)), (MTH_tt_Vector3*)&(p88 - p94 + vector(0.0f, 0.0f, 0.25f)), 0) != 0) {
         return 0;
     }
     PawnPlr_UntagGrid();
-    vector b0;
-    long gs = GRID_ShortWay_C(m_obj, (MTH_tt_Vector3*)&b0, (MTH_tt_Vector3*)&p94, (MTH_tt_Vector3*)&p88, 0, 4, 128.0f, 0x80, 0x80, 0.5f, 0);
+    long gs = GRID_ShortWay_C(m_obj, (MTH_tt_Vector3*)path, (MTH_tt_Vector3*)&p94, (MTH_tt_Vector3*)&p88, 0, 4, 128.0f, 0x80, 0x80, 0.5f, 0);
     PawnPlr_TagGrid();
     if (gs <= 0) {
         return 0;
     }
-    vector cp;
-    cp = p88;
     void* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0xaf0), 0, 0);
-    ((RS2_PickUp_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PickUp_Weapon_Enable(cp);
+    ((RS2_PickUp_Weapon_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PickUp_Weapon_Enable(p88);
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_NotifyPlayerLoseKatana();
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48C)))->PC_SetSlashAbility(0);
     PawnPlr_KatanaActivate(0);

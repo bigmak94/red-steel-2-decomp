@@ -899,3 +899,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Debug_Assert with a computed condition: `{ long c = !Test(); Debug_Assert(m_scr, *(object*)&m_obj, c, msg); }`.
 - Same OBJ_*Get call for a guarded init and the next statement: write it twice through by-value wrappers.
 - `if (a && !v) {...} else if (v && !a) {...}` reproduces a redundant second compare.
+
+## Round 6 batch 6 (P0274 PickUpManager 26 -> 32/32, P0201 Pawn Player 54 -> 59/60)
+- `add rX, rInvariant, rIV` on a 2D table (row offset before m_initVars): a real 2D array member through a struct
+  view, `((View*)m_initVars)->pick[row][col]`; no char*/(long) form gives it.
+- With an induction index: `PU_IV(n * 4 + row * 0xf0 + 0x40)` (index term first) gives `o + (inv + iv)`.
+- A lwz reusing the loop condition's address (CSE across the back-edge): both accesses in the same struct-view form.
+- Frame much larger than the named locals (0xcd0): a big out-buffer array the first pass wrote as a single local.
+- A `cmpwi param, K` guarding a block the first pass never wrote is a missing condition: compare guards first.
+- Local arrays at descending addresses: declare them in reverse order; zero-fill statements first, loop inits last.
