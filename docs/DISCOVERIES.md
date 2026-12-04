@@ -891,3 +891,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   original's (float stores weigh more than int stores; one extra float store or two int stores re-align P0150).
   Instruction set and order of stores are identical: logic is correct.
 - `#pragma scheduling off` on a scratch copy shows the pre-scheduling order (helps read region boundaries).
+
+## Round 6 batch 4 (P0367 GEEA Mover 43 -> 49, P0200 Pawn Player 39 -> 40)
+- `lis 0x4330` high-word stores hoisted to entry with no conversion in the asm: the script converted unused call
+  results to float (`float dur = (float)ACT_CurBlendDurationGet_C(..);`).
+- `vector h = Half(mn + mx)` with an always_inline `Half` returning `vector(s.x/2.0f, ...)`: in-order x/y/z loads.
+- Debug_Assert with a computed condition: `{ long c = !Test(); Debug_Assert(m_scr, *(object*)&m_obj, c, msg); }`.
+- Same OBJ_*Get call for a guarded init and the next statement: write it twice through by-value wrappers.
+- `if (a && !v) {...} else if (v && !a) {...}` reproduces a redundant second compare.

@@ -1578,12 +1578,28 @@ void RS2_Pawn_Player_libs::PawnPlr_OrientKatana(long a) {
     }
 }
 
-// NONMATCHING: 84.5% stack frame and register allocation differ (int-to-float temps, vector locals)
+inline vector GLA_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector GLA_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
+inline vector GLA_BankingOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector GLA_Rot(vector& v, float f, const vector& ax) { vector r; MTH_VecRotate_C(&v, f, (MTH_tt_Vector3*)&ax, &r); return r; }
+// one joint: init the reference axis once, rotate the current axis around the second one, write it back
+#define GLA_JOINT(IV, o, GET, AX, SET, OTH) \
+    if (MTH_VecNullEpsilon_C(&P0200_F(m_initVars, IV, vector))) P0200_F(m_initVars, IV, vector) = GET(o); \
+    v230 = GET(o); \
+    v230 = GLA_Rot(v230, f31, AX(o)); \
+    P0200_F(m_initVars, IV, vector) = v230; \
+    MTH_VecSetNormalize_C(&v230); \
+    SET(o, &v230, &OTH(o));
+
 void RS2_Pawn_Player_libs::PawnPlr_ApplyGunLeftArmTransformations() {
     SCR2CPP_Context ctx(m_scr);
+    vector v230;
+    OBJ* o1;
+    OBJ* o2;
+    OBJ* o3;
     if (Pawn_IsAnimBlended()) {
-        ACT_CurBlendDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
-        ACT_CurBlendFrameGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+        float dur = (float)ACT_CurBlendDurationGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
+        float fr = (float)ACT_CurBlendFrameGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
     }
     SCR* h = OBJ_MDFGet_C(m_obj, 6, 0);
     if (h != 0) {
@@ -1607,153 +1623,37 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyGunLeftArmTransformations() {
             long nb = ACT_ItemCurFramesNbGet_C((ACT*)P0200_F(m_vars, 0x18, void*));
             f31 = f31 * MTH_FloatCurve_C((MTH_tt_Curve*)P0200_F(m_initVars, 0x918, void*), (float)cur / (float)nb);
         }
-        OBJ* o1 = SKL_ObjGetByChannel_C((SKL*)h, 0xd);
+        o1 = SKL_ObjGetByChannel_C((SKL*)h, 0xd);
         if (o1 != 0) {
-        switch (r27) {
-        case 0: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x920)))) {
-            vector t1_1; OBJ_SightGet_C(o1, &t1_1); (*(vector*)((char*)m_initVars + 0x920)) = t1_1;
-            vector t2_1; OBJ_SightGet_C(o1, &t2_1);
-            vector v230_1 = t2_1;
-            vector t3_1; OBJ_BankingGet_C(o1, &t3_1);
-            vector t4_1; MTH_VecRotate_C(&v230_1, f31, &t3_1, &t4_1);
-            v230_1 = t4_1; (*(vector*)((char*)m_initVars + 0x920)) = v230_1; MTH_VecSetNormalize_C(&v230_1);
-            vector t5_1; OBJ_BankingGet_C(o1, &t5_1);
-            OBJ_SightSet_C(o1, &v230_1, &t5_1);
-        }
-            break;
-        }
-        case 1: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x920)))) {
-            vector t1_2; OBJ_HorizonGet_C(o1, &t1_2); (*(vector*)((char*)m_initVars + 0x920)) = t1_2;
-            vector t2_2; OBJ_HorizonGet_C(o1, &t2_2);
-            vector v230_2 = t2_2;
-            vector t3_2; OBJ_SightGet_C(o1, &t3_2);
-            vector t4_2; MTH_VecRotate_C(&v230_2, f31, &t3_2, &t4_2);
-            v230_2 = t4_2; (*(vector*)((char*)m_initVars + 0x920)) = v230_2; MTH_VecSetNormalize_C(&v230_2);
-            vector t5_2; OBJ_BankingGet_C(o1, &t5_2);
-            OBJ_HorizonSet_C(o1, &v230_2, &t5_2);
-        }
-            break;
-        }
-        case 2: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x920)))) {
-            vector t1_3; OBJ_BankingGet_C(o1, &t1_3); (*(vector*)((char*)m_initVars + 0x920)) = t1_3;
-            vector t2_3; OBJ_BankingGet_C(o1, &t2_3);
-            vector v230_3 = t2_3;
-            vector t3_3; OBJ_HorizonGet_C(o1, &t3_3);
-            vector t4_3; MTH_VecRotate_C(&v230_3, f31, &t3_3, &t4_3);
-            v230_3 = t4_3; (*(vector*)((char*)m_initVars + 0x920)) = v230_3; MTH_VecSetNormalize_C(&v230_3);
-            vector t5_3; OBJ_SightGet_C(o1, &t5_3);
-            OBJ_BankingSet_C(o1, &v230_3, &t5_3);
-        }
-            break;
-        }
-        }
+            switch (r27) {
+            case 0: { GLA_JOINT(0x920, o1, GLA_SightOf, GLA_BankingOf, OBJ_SightSet_C, GLA_BankingOf) break; }
+            case 1: { GLA_JOINT(0x920, o1, GLA_HorizonOf, GLA_SightOf, OBJ_HorizonSet_C, GLA_BankingOf) break; }
+            case 2: { GLA_JOINT(0x920, o1, GLA_BankingOf, GLA_HorizonOf, OBJ_BankingSet_C, GLA_SightOf) break; }
+            }
         }
         MTH_tt_Curve* r26b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveForearmRight();
         MTH_tt_Curve* r27b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveForearmLeft();
         long r28b = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetForearmHorizontalMovingAxes();
-        if (v224.z > 0.0f) {
-            f31 = MTH_FloatCurve_C(r26b, v224.z);
-        } else {
-            f31 = -MTH_FloatCurve_C(r27b, -v224.z);
-        }
-        OBJ* o2 = SKL_ObjGetByChannel_C((SKL*)h, 0xc);
+        f31 = (v224.z > 0.0f) ? MTH_FloatCurve_C(r26b, v224.z) : -MTH_FloatCurve_C(r27b, -v224.z);
+        o2 = SKL_ObjGetByChannel_C((SKL*)h, 0xc);
         if (o2 != 0) {
-        switch (r28b) {
-        case 0: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x92c)))) {
-            vector t1_4; OBJ_SightGet_C(o2, &t1_4); (*(vector*)((char*)m_initVars + 0x92c)) = t1_4;
-            vector t2_4; OBJ_SightGet_C(o2, &t2_4);
-            vector v230_4 = t2_4;
-            vector t3_4; OBJ_BankingGet_C(o2, &t3_4);
-            vector t4_4; MTH_VecRotate_C(&v230_4, f31, &t3_4, &t4_4);
-            v230_4 = t4_4; (*(vector*)((char*)m_initVars + 0x92c)) = v230_4; MTH_VecSetNormalize_C(&v230_4);
-            vector t5_4; OBJ_BankingGet_C(o2, &t5_4);
-            OBJ_SightSet_C(o2, &v230_4, &t5_4);
-        }
-            break;
-        }
-        case 1: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x92c)))) {
-            vector t1_5; OBJ_HorizonGet_C(o2, &t1_5); (*(vector*)((char*)m_initVars + 0x92c)) = t1_5;
-            vector t2_5; OBJ_HorizonGet_C(o2, &t2_5);
-            vector v230_5 = t2_5;
-            vector t3_5; OBJ_SightGet_C(o2, &t3_5);
-            vector t4_5; MTH_VecRotate_C(&v230_5, f31, &t3_5, &t4_5);
-            v230_5 = t4_5; (*(vector*)((char*)m_initVars + 0x92c)) = v230_5; MTH_VecSetNormalize_C(&v230_5);
-            vector t5_5; OBJ_BankingGet_C(o2, &t5_5);
-            OBJ_HorizonSet_C(o2, &v230_5, &t5_5);
-        }
-            break;
-        }
-        case 2: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x92c)))) {
-            vector t1_6; OBJ_BankingGet_C(o2, &t1_6); (*(vector*)((char*)m_initVars + 0x92c)) = t1_6;
-            vector t2_6; OBJ_BankingGet_C(o2, &t2_6);
-            vector v230_6 = t2_6;
-            vector t3_6; OBJ_HorizonGet_C(o2, &t3_6);
-            vector t4_6; MTH_VecRotate_C(&v230_6, f31, &t3_6, &t4_6);
-            v230_6 = t4_6; (*(vector*)((char*)m_initVars + 0x92c)) = v230_6; MTH_VecSetNormalize_C(&v230_6);
-            vector t5_6; OBJ_SightGet_C(o2, &t5_6);
-            OBJ_BankingSet_C(o2, &v230_6, &t5_6);
-        }
-            break;
-        }
-        }
+            switch (r28b) {
+            case 0: { GLA_JOINT(0x92c, o2, GLA_SightOf, GLA_BankingOf, OBJ_SightSet_C, GLA_BankingOf) break; }
+            case 1: { GLA_JOINT(0x92c, o2, GLA_HorizonOf, GLA_SightOf, OBJ_HorizonSet_C, GLA_BankingOf) break; }
+            case 2: { GLA_JOINT(0x92c, o2, GLA_BankingOf, GLA_HorizonOf, OBJ_BankingSet_C, GLA_SightOf) break; }
+            }
         }
         MTH_tt_Curve* r26c = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveUpperarmRight();
         MTH_tt_Curve* r27c = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetCurveUpperarmLeft();
         long r30c = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetUpperarmHorizontalMovingAxes();
-        if (v224.z > 0.0f) {
-            f31 = MTH_FloatCurve_C(r26c, v224.z);
-        } else {
-            f31 = -MTH_FloatCurve_C(r27c, -v224.z);
-        }
-        OBJ* o3 = SKL_ObjGetByChannel_C((SKL*)h, 0xb);
+        f31 = (v224.z > 0.0f) ? MTH_FloatCurve_C(r26c, v224.z) : -MTH_FloatCurve_C(r27c, -v224.z);
+        o3 = SKL_ObjGetByChannel_C((SKL*)h, 0xb);
         if (o3 != 0) {
-        switch (r30c) {
-        case 0: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x938)))) {
-            vector t1_7; OBJ_SightGet_C(o3, &t1_7); (*(vector*)((char*)m_initVars + 0x938)) = t1_7;
-            vector t2_7; OBJ_SightGet_C(o3, &t2_7);
-            vector v230_7 = t2_7;
-            vector t3_7; OBJ_BankingGet_C(o3, &t3_7);
-            vector t4_7; MTH_VecRotate_C(&v230_7, f31, &t3_7, &t4_7);
-            v230_7 = t4_7; (*(vector*)((char*)m_initVars + 0x938)) = v230_7; MTH_VecSetNormalize_C(&v230_7);
-            vector t5_7; OBJ_BankingGet_C(o3, &t5_7);
-            OBJ_SightSet_C(o3, &v230_7, &t5_7);
-        }
-            break;
-        }
-        case 1: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x938)))) {
-            vector t1_8; OBJ_HorizonGet_C(o3, &t1_8); (*(vector*)((char*)m_initVars + 0x938)) = t1_8;
-            vector t2_8; OBJ_HorizonGet_C(o3, &t2_8);
-            vector v230_8 = t2_8;
-            vector t3_8; OBJ_SightGet_C(o3, &t3_8);
-            vector t4_8; MTH_VecRotate_C(&v230_8, f31, &t3_8, &t4_8);
-            v230_8 = t4_8; (*(vector*)((char*)m_initVars + 0x938)) = v230_8; MTH_VecSetNormalize_C(&v230_8);
-            vector t5_8; OBJ_BankingGet_C(o3, &t5_8);
-            OBJ_HorizonSet_C(o3, &v230_8, &t5_8);
-        }
-            break;
-        }
-        case 2: {
-        if (MTH_VecNullEpsilon_C(&(*(vector*)((char*)m_initVars + 0x938)))) {
-            vector t1_9; OBJ_BankingGet_C(o3, &t1_9); (*(vector*)((char*)m_initVars + 0x938)) = t1_9;
-            vector t2_9; OBJ_BankingGet_C(o3, &t2_9);
-            vector v230_9 = t2_9;
-            vector t3_9; OBJ_HorizonGet_C(o3, &t3_9);
-            vector t4_9; MTH_VecRotate_C(&v230_9, f31, &t3_9, &t4_9);
-            v230_9 = t4_9; (*(vector*)((char*)m_initVars + 0x938)) = v230_9; MTH_VecSetNormalize_C(&v230_9);
-            vector t5_9; OBJ_SightGet_C(o3, &t5_9);
-            OBJ_BankingSet_C(o3, &v230_9, &t5_9);
-        }
-            break;
-        }
-        }
+            switch (r30c) {
+            case 0: { GLA_JOINT(0x938, o3, GLA_SightOf, GLA_BankingOf, OBJ_SightSet_C, GLA_BankingOf) break; }
+            case 1: { GLA_JOINT(0x938, o3, GLA_HorizonOf, GLA_SightOf, OBJ_HorizonSet_C, GLA_BankingOf) break; }
+            case 2: { GLA_JOINT(0x938, o3, GLA_BankingOf, GLA_HorizonOf, OBJ_BankingSet_C, GLA_SightOf) break; }
+            }
         }
     }
 }
@@ -1784,7 +1684,10 @@ inline vector ATR_HorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return 
 inline vector ATR_BankingOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
 inline vector ATR_GlobalToLocal(OBJ* o, vector& v) { vector r; MTH_VecGlobalToLocal_C(o, &v, &r); return r; }
 inline vector ATR_LocalToGlobal(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, &v, &r); return r; }
-inline vector ATR_Sub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline __attribute__((always_inline)) vector ATR_Sub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline __attribute__((always_inline)) vector ATR_Scale(const vector& t, float k) { return vector(t.x * k, t.y * k, t.z * k); }
+inline float ATR_Norm(vector& v) { return MTH_VecNorm_C(&v); }
+inline float ATR_RealDT(SCR* s, const object& o) { return SlowMotion_GetRealDT(s, o); }
 inline void ATR_Normalize(const vector& v, vector& out) { MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &out); }
 #define ATR_IV(off) (*(long*)((char*)m_initVars + (off)))
 #define ATR_FV(off) (*(float*)((char*)m_initVars + (off)))
@@ -1792,7 +1695,7 @@ inline void ATR_Normalize(const vector& v, vector& out) { MTH_VecNormalize_C((MT
 #define ATR_ACT() (*(ACT**)((char*)m_vars + 0x18))
 #define ATR_PC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))
 
-// NONMATCHING: 95.7% original inlines vector operator-/operator* here (our compiler keeps the calls), shifting temp slots
+// NONMATCHING: 98% the original hoists the 0.0f constant address (lis r28) over the !IsPointerValid branch, which shifts gun/input/bone to r31/r27/r28
 long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     SCR* input2;
@@ -1805,7 +1708,7 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
         return 0;
     }
     OBJ* cam = MDF_OwnerGet_C(ATR_PC()->PC_GetCamera());
-    vector camDelta = ATR_SightOf(cam) - ATR_PC()->PC_GetAimedDirection();
+    vector camDelta = ATR_Sub(ATR_SightOf(cam), ATR_PC()->PC_GetAimedDirection());
     skl = (SKL*)OBJ_MDFGet_C(m_obj, 6, 0);
     if (skl != 0) {
         if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e78)))->InputManager_GetContext() != 9) {
@@ -1888,7 +1791,7 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
                     if (ATR_FV(0xa94) <= 0.1f || ATR_FV(0xa94) >= 0.9f) {
                         wmp2.z = MTH_FloatMin_C(wmp2.z, 0.7853982f);
                         wmp2.z = MTH_FloatMax_C(wmp2.z, -0.7853982f);
-                        wmp2.z = wmp2.z * 0.5f;
+                        wmp2.z *= 0.5f;
                     } else {
                         wmp2.z -= DegToRad(m_scr, *(object*)&m_obj, 10.0f);
                     }
@@ -1926,7 +1829,7 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
                     wmp2 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(input2))->InputManager_GetWiiMotionPlusAnglesXZY(1);
                     wmp2.z = MTH_FloatMin_C(wmp2.z, 0.7853982f);
                     wmp2.z = MTH_FloatMax_C(wmp2.z, -0.7853982f);
-                    wmp2.z = wmp2.z * 2.0f;
+                    wmp2.z *= 2.0f;
                     wmp2.z = MTH_FloatMax_C(wmp2.z, -0.7853982f);
                     if (ATR_FV(0xa98) >= 0.7f) {
                         wmp2.z = MTH_FloatMin_C(wmp2.z, 0.7853982f);
@@ -1985,17 +1888,16 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
             OBJ* root = SKL_ObjGetByChannel_C(skl, 3);
             vector rpos;
             OBJ_PosGet_C(root, &rpos);
-            float sp = fAvgUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x558), MTH_VecNorm_C(&mv) / maxSpd, 0.1f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+            float sp = fAvgUpdate(m_scr, *(object*)&m_obj, ATR_VEC(0x558), ATR_Norm(mv) / maxSpd, 0.1f, SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
             float c1 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x544), sp);
             float c2 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x548), sp);
             ATR_FV(0x550) += SlowMotion_GetRealDT(m_scr, *(object*)&m_obj) / c1;
             ATR_FV(0x550) = MTH_FloatModulo_C(ATR_FV(0x550), 1.0f);
-            const vector& t = vector(0.0f, MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x538), ATR_FV(0x550)), MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x53c), ATR_FV(0x550)));
-            vector off(t.x * c2, t.y * c2, t.z * c2);
-            const vector& g = ATR_LocalToGlobal(root, off);
-            rpos.x += g.x;
-            rpos.y += g.y;
-            rpos.z += g.z;
+            vector off = ATR_Scale(vector(0.0f, MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x538), ATR_FV(0x550)), MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x53c), ATR_FV(0x550))), c2);
+            vector* g = &ATR_LocalToGlobal(root, off);
+            rpos.x += g->x;
+            rpos.y += g->y;
+            rpos.z += g->z;
             OBJ_PosSet_C(root, &rpos);
             OBJ* rz = SKL_ObjGetByChannel_C(skl, 3);
             OBJ_RotateLocalZ_C(rz, c2 * MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x540), ATR_FV(0x550)));
@@ -2003,3 +1905,6 @@ long RS2_Pawn_Player_libs::PawnPlr_CB_ApplyTransformations(ViD_tt_Stock_& stk) {
     }
     return 0;
 }
+
+// keeps the __mi__6vectorCFRC6vector instance emitted in this unit (the original's caller was inlined away)
+static vector PawnPlr_EmitMi(const vector& a, const vector& b) { return a - b; }

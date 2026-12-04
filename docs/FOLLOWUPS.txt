@@ -188,3 +188,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 6 batch 3, review): P0297 RS2_Tutorial_Play stage-3 "hit count >= 5"
   block stores V_L(0x50) = 1 (was missing), stage-6 0x50 write right after V_F(0x3c) = -1.0f, stage-6 / stage-8
   splash text ids 0x1a / 0x1b (were swapped).
+- Logic changes following the binary (round 6 batch 4, review): P0367 MoveHit guard m_vars[8] - IV(0xd0) <= 0 (was > 0),
+  one shared exit; Actor_SetHealth explode block when health <= 0 (was > 0); P0200 ApplyGunLeftArmTransformations
+  VecNullEpsilon check guards only the reference-axis init (rotation runs every time).
