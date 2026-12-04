@@ -236,7 +236,6 @@ long RS2_Elevator_libs::TExec_Elevator_GotoFloor(ViD_tt_Stock_& stk) {
 }
 
 // ---- TExec_Elevator_NotifyFloor__17RS2_Elevator_libsFR13ViD_tt_Stock_ ----
-// NONMATCHING: 91.7% loop address arithmetic order and stock pointer register allocation differ
 long RS2_Elevator_libs::TExec_Elevator_NotifyFloor(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)&stk > -1) {
@@ -246,16 +245,15 @@ long RS2_Elevator_libs::TExec_Elevator_NotifyFloor(ViD_tt_Stock_& stk) {
                 IVL(0x17a0) = 1;
                 IVF(0x179c) = IVF(0x3c);
             }
-            for (long k = 0, off = 0; k < 5; k++, off += 0xe0) {
-                if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVL(0x1790) * 0x460 + off + 0x1b0)) != 0) {
-                    SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVL(0x1790) * 0x460 + off + 0x1b0));
+            long k;
+            for (k = 0; k < 5; k++) {
+                if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVL(0x1790) * 0x460 + 0x1b0 + k * 0xe0)) != 0) {
+                    SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + IVL(0x1790) * 0x460 + 0x1b0 + k * 0xe0));
                 }
             }
-            long off = 0;
-            long k = 0;
-            for (; k < 5; k++, off += 0xc) {
-                if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + IVL(0x1790) * 0x3c + off + 0x84)) != 0) {
-                    S_Message msg = *(S_Message*)((char*)m_initVars + IVL(0x1790) * 0x3c + off + 0x84);
+            for (k = 0; k < 5; k++) {
+                if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + IVL(0x1790) * 0x3c + 0x84 + k * 0xc)) != 0) {
+                    S_Message msg = *(S_Message*)((char*)m_initVars + IVL(0x1790) * 0x3c + k * 0xc + 0x84);
                     ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
                 }
             }
@@ -333,26 +331,24 @@ long RS2_Elevator_libs::TRIGGER_TExec_Elevator_GoDown(void* self, ViD_tt_Stock_&
 }
 
 // ---- MSGLIB_ParseMessage__17RS2_Elevator_libsF16SCR_tt_StringID_l ----
-// NONMATCHING: 98.4% register allocation of loop counters and this/arg differ
 void RS2_Elevator_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    for (long k = 0, off = 0; k < 5; k++, off += 0xc) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + off + 0x48)) != 0) {
+    for (long k = 0; k < 5; k++) {
+        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + k * 12 + 0x48)) != 0) {
             if (((IVL(0x80) >> k) & 1) == 0 || arg != 0) {
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + off + 0x44), 1);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + k * 12 + 0x44), 1);
             } else {
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + off + 0x44), 0);
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), id, *(long*)((char*)m_initVars + k * 12 + 0x44), 0);
             }
             if (((IVL(0x80) >> k) & 1) == 0 || arg != 0) {
                 IVL(0x80) |= (1L << k);
-                MSGLIB_DoAction(*(long*)((char*)m_initVars + off + 0x44));
+                MSGLIB_DoAction(*(long*)((char*)m_initVars + k * 12 + 0x44));
             }
         }
     }
 }
 
 // ---- MSGLIB_RegisterMe__17RS2_Elevator_libsFv ----
-// NONMATCHING: 98.9% loop counter register allocation differs
 struct ElMsg_ { long arg; SCR_tt_StringID_ id; };
 void RS2_Elevator_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[5];
@@ -378,14 +374,11 @@ void RS2_Elevator_libs::MSGLIB_RegisterMe() {
 }
 
 // ---- MSGLIB_FlagMessageNotFound__17RS2_Elevator_libsF16SCR_tt_StringID_ ----
-// NONMATCHING: 99.1% mask register allocation differs (nor/and order)
 void RS2_Elevator_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
     for (long k = 0; k < 5; k++) {
         if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x48 + 12 * k)) != 0) {
-            long nm = (1L << k);
-            nm = ~nm;
-            IVL(0x80) = nm & IVL(0x80);
+            ((long*)m_initVars)[0x80 / 4] &= ~(1 << k);
         }
     }
 }
@@ -458,11 +451,10 @@ static char lbl_1_rodata_7488[] =
     "Elevator : floor's door object is not a mover neither a simple door !\0\0\0"
     "Elevator : switch object is not an actionnable !";
 
-// NONMATCHING: 97.2% string-literal arg order (debug-blob first string as mr not addi) and loop layout (break/rotated loop)
+// NONMATCHING: 99.1% pooled data: first debug string as mr instead of addi rX,0 (needs pool_data), str/offset register swap
 long RS2_Elevator_libs::Elevator_FirstInit(ViD_tt_Stock_& stk) {
-    char* str;
     unsigned long* keys = lbl_1_bss_7D0;
-    str = lbl_1_rodata_7488;
+    char* str = lbl_1_rodata_7488;
     SCR2CPP_Context ctx(m_scr);
     IVL(0x17a8) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 4), keys[2]);
     Debug_Assert(m_scr, *(object*)&m_obj, IVL(0x17a8), str + 0);
@@ -479,23 +471,25 @@ long RS2_Elevator_libs::Elevator_FirstInit(ViD_tt_Stock_& stk) {
             }
         }
     }
-    for (long k = 0, off = 0; k < 5; k++, off += 4) {
-        if (*(long*)((char*)m_initVars + off + 0x8) == -1) {
-            break;
-        }
-        IVL(0x1798) = IVL(0x1798) + 1;
-        if (*(long*)((char*)m_initVars + off + 0x20) != 0) {
-            *(long*)((char*)m_initVars + off + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + off + 0x20), keys[2]);
-            if (*(long*)((char*)m_initVars + off + 0x17b4) != 0) {
-                *(long*)((char*)m_initVars + off + 0x17c8) = 0;
-            } else {
-                *(long*)((char*)m_initVars + off + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + off + 0x20), keys[1]);
-                if (*(long*)((char*)m_initVars + off + 0x17b4) != 0) {
-                    *(long*)((char*)m_initVars + off + 0x17c8) = 1;
+    long k;
+    for (k = 0; k < 5; k++) {
+        if (*(long*)((char*)m_initVars + k * 4 + 0x8) != -1) {
+            IVL(0x1798) = IVL(0x1798) + 1;
+            if (*(long*)((char*)m_initVars + k * 4 + 0x20) != 0) {
+                *(long*)((char*)m_initVars + k * 4 + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + k * 4 + 0x20), keys[2]);
+                if (*(long*)((char*)m_initVars + k * 4 + 0x17b4) != 0) {
+                    *(long*)((char*)m_initVars + k * 4 + 0x17c8) = 0;
                 } else {
-                    Debug_Assert(m_scr, *(object*)&m_obj, IVL(0x17a8), str + 0x78);
+                    *(long*)((char*)m_initVars + k * 4 + 0x17b4) = (long)OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + k * 4 + 0x20), keys[1]);
+                    if (*(long*)((char*)m_initVars + k * 4 + 0x17b4) != 0) {
+                        *(long*)((char*)m_initVars + k * 4 + 0x17c8) = 1;
+                    } else {
+                        Debug_Assert(m_scr, *(object*)&m_obj, IVL(0x17a8), str + 0x78);
+                    }
                 }
             }
+        } else {
+            k = 5;
         }
     }
     if (IVL(0x34) != 0) {

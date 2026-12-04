@@ -324,7 +324,7 @@ float RS2_Input_Wiimote_libs::Wiimote_GetWMPMaxSpeed() {
     return mx;
 }
 
-// NONMATCHING: 99% vector locals stack slots 0x8/0x14 swapped relative to the original
+inline const vector& WMRef(const vector& v) { return v; }
 // Wiimote_GetWMPMaxAmplitude__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPMaxAmplitude() {
     SCR2CPP_Context ctx(m_scr);
@@ -333,9 +333,7 @@ float RS2_Input_Wiimote_libs::Wiimote_GetWMPMaxAmplitude() {
         OBJ_RotationSetM44_C(m_obj, (MTH_tt_Matrix44*)((char*)m_initVars + 0x170 + i * 0x40));
         MTH_tt_Vector3 banking;
         OBJ_BankingGet_C(m_obj, &banking);
-        vector a(1.0f, 0.0f, 0.0f);
-        vector b(0.0f, 0.0f, 1.0f);
-        float ang = MTH_FloatAbs_C(MTH_VecAngle_C(&banking, &b, &a));
+        float ang = MTH_FloatAbs_C(MTH_VecAngle_C(&banking, (MTH_tt_Vector3*)&WMRef(vector(0.0f, 0.0f, 1.0f)), (MTH_tt_Vector3*)&WMRef(vector(1.0f, 0.0f, 0.0f))));
         if (ang > mx) {
             mx = ang;
         }
@@ -481,7 +479,6 @@ vector RS2_Input_Wiimote_libs::Wiimote_Compute2DPowerProjectionResync(long l) {
     return ret;
 }
 
-// NONMATCHING: 99% stack frame is 16 bytes larger (local temporary/matrix slot layout)
 // Wiimote_ComputeExtrapolatedOrientation__22RS2_Input_Wiimote_libsFl
 void RS2_Input_Wiimote_libs::Wiimote_ComputeExtrapolatedOrientation(long l) {
     SCR2CPP_Context ctx(m_scr);
@@ -489,26 +486,25 @@ void RS2_Input_Wiimote_libs::Wiimote_ComputeExtrapolatedOrientation(long l) {
     MTH_tt_Matrix44 mA;
     __ct__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44(&mA, (MTH_tt_Matrix44*)((char*)m_initVars + 0x1f0));
     vector v38 = *(vector*)((char*)m_initVars + 0xba8);
+    vector q;
+    long k;
     if (l != 0) {
         __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44(&mA, (MTH_tt_Matrix44*)((char*)m_initVars + 0x170));
         v38 = *(vector*)((char*)m_initVars + 0xb90);
         OBJ_RotationSetM44_C(m_obj, &mA);
-        vector q;
         q = v38 * f30;
         OBJ_RotateLocal_C(m_obj, -q.x, -q.y, q.z);
         MTH_tt_Matrix44 mB;
         OBJ_RotationGetM44_C(m_obj, &mB);
-        for (long k = 11; k > 0; k--) {
+        for (k = 11; k > 0; k--) {
             __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44((MTH_tt_Matrix44*)((char*)m_initVars + 0x170 + k * 0x40),
                 (MTH_tt_Matrix44*)((char*)m_initVars + 0x170 + (k - 1) * 0x40));
         }
         __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44((MTH_tt_Matrix44*)((char*)m_initVars + 0x170), &mB);
     } else {
-        for (long k = 0; k < 12; k++) {
+        for (k = 0; k < 12; k++) {
             OBJ_RotationSetM44_C(m_obj, &mA);
-            vector t8 = v38 * (float)(k + 1);
-            vector q;
-            q = t8 * f30;
+            q = v38 * (float)(k + 1) * f30;
             OBJ_RotateLocal_C(m_obj, -q.x, -q.y, q.z);
             MTH_tt_Matrix44 mC;
             OBJ_RotationGetM44_C(m_obj, &mC);
@@ -892,7 +888,8 @@ long RS2_Input_Wiimote_libs::Wiimote_IsSlashAllowed() {
     return r;
 }
 
-// NONMATCHING: 99.4% stack placement of the temporary vectors
+inline const vector& WMRef2(const vector& v, const vector*) { return v; }
+inline vector WMNormed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 // Wiimote_ComputeSlashMedian__22RS2_Input_Wiimote_libsFv
 vector RS2_Input_Wiimote_libs::Wiimote_ComputeSlashMedian() {
     SCR2CPP_Context ctx(m_scr);
@@ -911,15 +908,12 @@ vector RS2_Input_Wiimote_libs::Wiimote_ComputeSlashMedian() {
     vector bank1;
     OBJ_BankingGet_C(m_obj, &bank1);
     DBG_RenderVector_C(m_scr, &pos, &bank0, 0xff008000);
-    const vector& s = bank0 + bank1;
-    vector mid(0.5f * s.x, 0.5f * s.y, 0.5f * s.z);
-    c = mid;
+    const vector* s;
+    c = WMRef2(vector(s->x / 2.0f, s->y / 2.0f, s->z / 2.0f), s = &(bank0 + bank1));
     if (MTH_VecNullEpsilon_C(&c) != 0) {
         return vector(0.0f, 1.0f, 0.0f);
     }
-    vector n;
-    MTH_VecNormalize_C(&c, &n);
-    c = n;
+    c = WMNormed(c);
     return c;
 }
 

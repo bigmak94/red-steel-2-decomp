@@ -1197,7 +1197,6 @@ float RS2_Pawn_Player_libs::PawnPlr_LastMoneyEarnedTime() {
         (SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E8C)))->InventoryManager_LastMoneyEarnedTime();
     return f;
 }
-// NONMATCHING: 99.7% switch/pointer register allocation differs in the ammo cases
 // PawnPlr_AddPickUp__20RS2_Pawn_Player_libsFll
 void RS2_Pawn_Player_libs::PawnPlr_AddPickUp(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
@@ -1241,10 +1240,7 @@ void RS2_Pawn_Player_libs::PawnPlr_AddPickUp(long a, long b) {
         ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_730, 0, 0)))->PickUpManager_PickUpSound(0x3B, ObjMe());
         PawnPlr_GiveAmmo(0, b);
         SCR* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7E4), 0, 0);
-        long mag;
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet();
-        mag = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine();
-        HUDM()->Hud_SetAmmo(mag, nb, 0, 0);
+        HUDM()->Hud_SetAmmo(((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine(), ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet(), 0, 0);
         HUDM()->Hud_ExtraAmmo(0);
         break;
     }
@@ -1252,10 +1248,7 @@ void RS2_Pawn_Player_libs::PawnPlr_AddPickUp(long a, long b) {
         ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_730, 0, 0)))->PickUpManager_PickUpSound(0x3B, ObjMe());
         PawnPlr_GiveAmmo(1, b);
         SCR* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7F0), 0, 0);
-        long mag;
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet();
-        mag = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine();
-        HUDM()->Hud_SetAmmo(mag, nb, 1, 0);
+        HUDM()->Hud_SetAmmo(((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine(), ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet(), 1, 0);
         HUDM()->Hud_ExtraAmmo(1);
         break;
     }
@@ -1263,10 +1256,7 @@ void RS2_Pawn_Player_libs::PawnPlr_AddPickUp(long a, long b) {
         ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_730, 0, 0)))->PickUpManager_PickUpSound(0x3B, ObjMe());
         PawnPlr_GiveAmmo(2, b);
         SCR* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7F4), 0, 0);
-        long mag;
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet();
-        mag = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine();
-        HUDM()->Hud_SetAmmo(mag, nb, 2, 0);
+        HUDM()->Hud_SetAmmo(((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine(), ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet(), 2, 0);
         HUDM()->Hud_ExtraAmmo(2);
         break;
     }
@@ -1274,10 +1264,7 @@ void RS2_Pawn_Player_libs::PawnPlr_AddPickUp(long a, long b) {
         ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_730, 0, 0)))->PickUpManager_PickUpSound(0x3B, ObjMe());
         PawnPlr_GiveAmmo(3, b);
         SCR* mdf = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + 0x7F8), 0, 0);
-        long mag;
-        long nb = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet();
-        mag = ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine();
-        HUDM()->Hud_SetAmmo(mag, nb, 3, 0);
+        HUDM()->Hud_SetAmmo(((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetCurrentBulletInMagazine(), ((RS2_Weapon_libs*)SCR_go_GetNativeObject(mdf))->Weapon_GetNbBullet(), 3, 0);
         HUDM()->Hud_ExtraAmmo(3);
         break;
     }
@@ -1646,18 +1633,18 @@ L67C:
     IVL(0x1F28) = 1;
     return ret;
 }
-// NONMATCHING: 99.1% register allocation of the loop counters
 // PawnPlr_ApplyDashDamages__20RS2_Pawn_Player_libsFP3MDF
 void RS2_Pawn_Player_libs::PawnPlr_ApplyDashDamages(MDF* d) {
     unsigned long* t = lbl_1_bss_6F0;
     SCR2CPP_Context ctx(m_scr);
+    long j; SCR* mod; long i; SCR* mod2;
     long nw = DYN_WallReportNumberGet_C((DYN*)d);
-    for (long i = 0; i < nw; i++) {
+    for (i = 0; i < nw; i++) {
         MDF* rep = DYN_ReportGetI_C((DYN*)d, i, 1, 0xCE);
         if (rep == 0) {
             continue;
         }
-        SCR* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(MDF_OwnerGet_C(rep)), t[12]);
+        mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(MDF_OwnerGet_C(rep)), t[12]);
         if (mod != 0) {
             if (SCR_IsModel_C(mod, t[1]) != 0) {
                 if (((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod))->Breakable_IsDestroyed() == 0) {
@@ -1677,26 +1664,26 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyDashDamages(MDF* d) {
         }
     }
     long ng = DYN_GroundReportNumberGet_C((DYN*)d);
-    for (long j = 0; j < ng; j++) {
+    for (j = 0; j < ng; j++) {
         MDF* rep = DYN_ReportGetI_C((DYN*)d, j, 2, 0xCE);
         if (rep == 0) {
             continue;
         }
-        SCR* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(MDF_OwnerGet_C(rep)), t[12]);
-        if (mod != 0) {
-            if (SCR_IsModel_C(mod, t[1]) != 0) {
-                if (((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod))->Breakable_IsDestroyed() == 0) {
-                    if (((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod))->Breakable_IsDashable() != 0) {
-                        ((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod))->Breakable_Destroyed();
+        mod2 = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(MDF_OwnerGet_C(rep)), t[12]);
+        if (mod2 != 0) {
+            if (SCR_IsModel_C(mod2, t[1]) != 0) {
+                if (((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod2))->Breakable_IsDestroyed() == 0) {
+                    if (((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod2))->Breakable_IsDashable() != 0) {
+                        ((RS2_Breakable_libs*)SCR_go_GetNativeObject(mod2))->Breakable_Destroyed();
                         continue;
                     }
                 }
             }
         }
-        if (mod != 0 && SCR_IsModel_C(mod, t[13]) != 0) {
-            if (((VIface_*)SCR_go_GetNativeObject(mod))->v6() != 0) {
-                if (((VIface_*)SCR_go_GetNativeObject(mod))->v41() != 0) {
-                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject(mod))->Breakable_Fake_Destroy();
+        if (mod2 != 0 && SCR_IsModel_C(mod2, t[13]) != 0) {
+            if (((VIface_*)SCR_go_GetNativeObject(mod2))->v6() != 0) {
+                if (((VIface_*)SCR_go_GetNativeObject(mod2))->v41() != 0) {
+                    ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject(mod2))->Breakable_Fake_Destroy();
                 }
             }
         }

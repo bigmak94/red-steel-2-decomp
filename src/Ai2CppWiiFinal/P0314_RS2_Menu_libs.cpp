@@ -82,8 +82,8 @@ static SCR_tt_Function_* lbl_1_bss_B2C;
 static OBJ* lbl_1_bss_B28;
 static OBJ* lbl_1_bss_B40;
 static unsigned long lbl_1_bss_B18[9];
-// string pool of the original at lbl_1_rodata_A9C0 (bytes 0x00-0x5f)
-#define SB_A9C0 "\120\137\110\125\104\137\060\000\120\137\110\125\104\137\060\000\000\000\000\000\156\157\040\143\141\154\151\142\162\141\164\151\157\156\040\151\156\040\160\162\157\147\162\145\163\163\012\000\100\340\000\000\123\105\116\123\111\102\111\114\111\124\131\000\114\117\103\113\123\131\123\124\105\115\000\000\115\145\156\165\137\103\102\137\115\141\147\155\141\000\000\000\000\000\000\000"
+// string pool of the original at lbl_1_rodata_A9C0 (bytes 0x00-0x57; fmatch data dumps it from A9B8, 8 bytes early)
+#define SB_A9C0 "\120\137\110\125\104\137\060\000\000\000\000\000\156\157\040\143\141\154\151\142\162\141\164\151\157\156\040\151\156\040\160\162\157\147\162\145\163\163\012\000\100\340\000\000\123\105\116\123\111\102\111\114\111\124\131\000\114\117\103\113\123\131\123\124\105\115\000\000\115\145\156\165\137\103\102\137\115\141\147\155\141\000\000\000\000\000\000\000"
 
 class RS2_Menu_libs : public SCR2CPP_BaseModel {
 public:
@@ -758,7 +758,8 @@ long RS2_Menu_libs::TExec_LeaveMapRequest(ViD_tt_Stock_& s) {
     return 0;
 }
 
-// NONMATCHING: 99.8% string pool address/relocation differs slightly from the original
+// NONMATCHING: 99.8% only the pooled string base label differs (target addresses lbl_1_rodata_A9C0, a named
+// static array instead gets a different register/schedule: 95-96.6%)
 long RS2_Menu_libs::Menu_FirstInit(ViD_tt_Stock_& stk) {
     const char* sb = SB_A9C0;
     SCR2CPP_Context ctx(m_scr);
@@ -884,11 +885,7 @@ long RS2_Menu_libs::RS2_Menu_Player_MagmaCallBack(ViD_tt_Stock_& stk) {
     case 2:
         if (w[2] == 0x2ed4494c) {
             long nt = QMGR->QuestManager_IsNewTier();
-            long to = QMGR->QuestManager_GetTierOffset();
-            long ct = QMGR->QuestManager_GetCurrentTier();
-            long want;
-            want = ct + to + 1;
-            if (w[3] == want && nt != 0) {
+            if (w[3] == QMGR->QuestManager_GetCurrentTier() + QMGR->QuestManager_GetTierOffset() + 1 && nt != 0) {
                 QMGR->QuestManager_ValidNewUnlockTier();
                 w[0] = 1;
             } else {
@@ -1092,7 +1089,6 @@ struct TXT_tt_TextEval_;
 unsigned short* TXT_cwstr_C(TXT_tt_TextEval_*);
 long SCR_wstring2int_C(unsigned short*);
 
-// NONMATCHING: 99.8% register choice for the power-reward temporary (r29 instead of r30)
 long RS2_Menu_libs::RS2_Menu_Moves_MagmaCallBack(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long* w = (long*)&stk;
@@ -1115,14 +1111,14 @@ long RS2_Menu_libs::RS2_Menu_Moves_MagmaCallBack(ViD_tt_Stock_& stk) {
                     w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardNameToInt(IV_L(0xe0) + 0x16, 0);
                 }
                 if (IV_L(0xd8) != 0) {
-                    { long pr = RS2_Menu_Moves_GetPowerRewad(IV_L(0xe0)); w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardNameToInt(pr, 0); }
+                    w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardNameToInt(RS2_Menu_Moves_GetPowerRewad(IV_L(0xe0)), 0);
                 }
             } else {
                 if (IV_L(0xdc) != 0) {
                     w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardNameToInt(w[3] + 0x15, 0);
                 }
                 if (IV_L(0xd8) != 0) {
-                    { long pr = RS2_Menu_Moves_GetPowerRewad(w[3]); w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardNameToInt(pr, 0); }
+                    w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardNameToInt(RS2_Menu_Moves_GetPowerRewad(w[3]), 0);
                 }
             }
         } else if (w[2] == 0x14818a6f) {
@@ -1130,7 +1126,7 @@ long RS2_Menu_libs::RS2_Menu_Moves_MagmaCallBack(ViD_tt_Stock_& stk) {
                 w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardDescToInt(IV_L(0xe0) + 0x16, 0);
             }
             if (IV_L(0xd8) != 0) {
-                { long pr = RS2_Menu_Moves_GetPowerRewad(IV_L(0xe0)); w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardDescToInt(pr, 0); }
+                w[0] = ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e98)))->RS2_ShopManager_GetRewardDescToInt(RS2_Menu_Moves_GetPowerRewad(IV_L(0xe0)), 0);
             }
         } else if (w[2] == 0x18193577) {
             if (IV_L(0xdc) != 0) {
@@ -1143,15 +1139,13 @@ long RS2_Menu_libs::RS2_Menu_Moves_MagmaCallBack(ViD_tt_Stock_& stk) {
         break;
     case 7:
         if (w[2] == 0xf3bd3e58) {
-            long r = RS2_Menu_Moves_HMID_MagmaToPC(w[3]);
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e6c)))->PawnPlr_IsHiddenMoveActivated(r) != 0) {
+            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e6c)))->PawnPlr_IsHiddenMoveActivated(RS2_Menu_Moves_HMID_MagmaToPC(w[3])) != 0) {
                 w[0] = 1;
             } else {
                 w[0] = -1;
             }
         } else if (w[2] == 0xb1b43229) {
-            long r = RS2_Menu_Moves_PWRID_MagmaToPC(w[3]);
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e6c)))->PawnPlr_IsSpecialPowerActivated(r) != 0) {
+            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e6c)))->PawnPlr_IsSpecialPowerActivated(RS2_Menu_Moves_PWRID_MagmaToPC(w[3])) != 0) {
                 w[0] = 1;
             } else {
                 w[0] = -1;

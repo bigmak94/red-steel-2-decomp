@@ -1172,7 +1172,6 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayAnimSlashCountered(float f) {
 }
 
 // ---- PawnPlr_PlayAnimParadeHitOffensive ----
-// NONMATCHING: 98.3% object temp copy (PC_GetLockedTarget result) reload pattern
 void RS2_Pawn_Player_libs::PawnPlr_PlayAnimParadeHitOffensive() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0xa6c) != 0) {
@@ -1184,9 +1183,10 @@ void RS2_Pawn_Player_libs::PawnPlr_PlayAnimParadeHitOffensive() {
     } else {
         long id = 0x12c;
         object tgt = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetLockedTarget();
-        if (tgt.m_handle) {
+        long h = (long)tgt.m_handle;
+        if (*(volatile long*)&tgt.m_handle) {
             object a;
-            a.m_handle = tgt.m_handle;
+            a.m_handle = (void*)h;
             SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, a, lbl_1_bss_6E8);
             if (mod) {
                 long dir = ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_GetAttackDir();
@@ -1375,14 +1375,15 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_DeathFall() {
 }
 
 // ---- PawnPlr_Play_Shoot ----
-// NONMATCHING: 99.6% weapon vtable call register reuse and literal load order
+#define PS_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define PS_VF16(p) PS_VF4(p##a) PS_VF4(p##b) PS_VF4(p##c) PS_VF4(p##d)
+class PS_WeaponNative : public virtual SCR2CPP_Root { public: PS_VF16(a) PS_VF16(b) PS_VF16(c) PS_VF4(d) PS_VF4(e) PS_VF4(f) virtual void fx(); virtual long Weapon_GetShootAnimID(); };
 void RS2_Pawn_Player_libs::PawnPlr_Play_Shoot() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCrosshairPos();
     long gun = PawnPlr_GetGun();
     ACT_ForceBlend_C(PAWN_ACT, 0);
-    void* w = SCR_go_GetNativeObject((SCR*)gun);
-    long n = ((long (*)(void*))(*(void***)((char*)w + 4))[63])(w);
+    long n = ((PS_WeaponNative*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetShootAnimID();
     if ((unsigned long)PAWN_IV(0x7e0) == (unsigned long)PAWN_IV(0x7f0)) {
         if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_IsShotgun2Handed() != 0) {
             n += 6;

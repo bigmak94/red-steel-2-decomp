@@ -1,3 +1,7 @@
+// Original unit: data pooling + read-only strings, float constants merged into their own labels.
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
@@ -25,22 +29,6 @@ struct ObjFromPtr : object {
     ObjFromPtr(OBJ* o) { m_handle = o; }
 };
 
-// String blob of the script's data-set names (lbl_1_rodata_86B0), addressed by offset.
-static const char lbl_1_rodata_86B0[] =
-    "\127\151\156\143\150\145\163\164\145\162\102\141\163\151\143\163\104\141\164\141\123\145\164\000\127\151\156\143\150\145\163\164"
-    "\145\162\122\145\154\157\141\144\104\141\164\141\123\145\164\000\127\151\156\143\150\145\163\164\145\162\104\151\163\160\145\162"
-    "\163\151\157\156\104\141\164\141\123\145\164\000\127\151\156\143\150\145\163\164\145\162\101\162\155\106\157\154\154\157\167\104"
-    "\141\164\141\123\145\164\000\000\127\151\156\143\150\145\163\164\145\162\125\160\147\162\141\144\145\101\104\141\164\141\123\145"
-    "\164\000\000\000\127\151\156\143\150\145\163\164\145\162\125\160\147\162\141\144\145\102\104\141\164\141\123\145\164\000\000\000"
-    "\000\000\000\000\076\254\364\037\075\213\103\226\077\135\207\224\167\151\156\143\150\145\163\164\145\162\125\160\147\162\141\144"
-    "\145\122\145\154\157\141\144\061\104\141\164\141\123\145\164\000\167\151\156\143\150\145\163\164\145\162\125\160\147\162\141\144"
-    "\145\122\145\154\157\141\144\062\104\141\164\141\123\145\164\000\167\151\156\143\150\145\163\164\145\162\122\141\164\145\157\146"
-    "\106\151\162\145\061\104\141\164\141\123\145\164\000\000\000\000\167\151\156\143\150\145\163\164\145\162\122\141\164\145\157\146"
-    "\106\151\162\145\062\104\141\164\141\123\145\164\000\000\000\000\167\151\156\143\150\145\163\164\145\162\104\151\163\160\145\162"
-    "\163\151\157\156\061\104\141\164\141\123\145\164\000\000\000\000\167\151\156\143\150\145\163\164\145\162\104\151\163\160\145\162"
-    "\163\151\157\156\062\104\141\164\141\123\145\164\000\000\000\000\167\151\156\143\150\145\163\164\145\162\123\160\145\143\151\141"
-    "\154\104\141\164\141\123\145\164\000\000\000\000\167\151\156\143\150\145\163\164\145\162\101\155\155\157\125\160\147\162\141\144"
-    "\145\104\141\164\141\123\145\164\000\000\000\000\146\125\160\147\162\141\144\145\126\141\154\165\145\000\000\000\077\200\000\000";
 
 struct Root;
 
@@ -417,51 +405,45 @@ long RS2_WeaponWinchesterFps_libs::Weapon_IsPlayerWeapon() {
 }
 
 // WeaponGetDataSets__28RS2_WeaponWinchesterFps_libsFv
-// NONMATCHING: 99.0% base+0 offset folds to mr instead of addi r4,r31,0
 void RS2_WeaponWinchesterFps_libs::WeaponGetDataSets() {
-    const char* base = lbl_1_rodata_86B0;
     SCR2CPP_Context ctx(m_scr);
-    *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x00));
-    *(long*)((char*)m_initVars + 0x238) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x18));
-    *(long*)((char*)m_initVars + 0x23c) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x30));
-    *(long*)((char*)m_initVars + 0x240) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x4c));
+    *(long*)((char*)m_initVars + 0x234) = SCR_DataSetIdGet_C(m_scr, "WinchesterBasicsDataSet");
+    *(long*)((char*)m_initVars + 0x238) = SCR_DataSetIdGet_C(m_scr, "WinchesterReloadDataSet");
+    *(long*)((char*)m_initVars + 0x23c) = SCR_DataSetIdGet_C(m_scr, "WinchesterDispersionDataSet");
+    *(long*)((char*)m_initVars + 0x240) = SCR_DataSetIdGet_C(m_scr, "WinchesterArmFollowDataSet");
     switch (*(long*)((char*)m_initVars + 0x24c)) {
     case 0:
-        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x68));
+        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, "WinchesterUpgradeADataSet");
         break;
     case 1:
-        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x84));
+        *(long*)((char*)m_initVars + 0x244) = SCR_DataSetIdGet_C(m_scr, "WinchesterUpgradeBDataSet");
         break;
     }
 }
 
 // WeaponInit__28RS2_WeaponWinchesterFps_libsFv
-#pragma push
-#pragma opt_propagation off
-// NONMATCHING: 95.6% string base is computed after the context push, not before
+// NONMATCHING: 99.5% code identical; fmatch cannot compare pooled strings past the end of the target label lbl_1_rodata_86B0 (164 bytes)
 void RS2_WeaponWinchesterFps_libs::WeaponInit() {
-    const char* base = lbl_1_rodata_86B0;
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x140) = vector(0.0f, 0.0f, 0.0f);
     *(long*)((char*)m_initVars + 0x280) = 2;
     *(vector*)((char*)m_initVars + 0x28c) = vector(0.337799996f, 0.0f, 0.0680000037f);
     *(float*)((char*)m_initVars + 0x298) = 0.865350008f;
     *(long*)((char*)m_initVars + 0x29c) = 1;
-    *(long*)((char*)m_initVars + 0x254) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0xb0));
-    *(long*)((char*)m_initVars + 0x258) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0xd0));
-    *(long*)((char*)m_initVars + 0x25c) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0xf0));
-    *(long*)((char*)m_initVars + 0x260) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x110));
-    *(long*)((char*)m_initVars + 0x264) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x130));
-    *(long*)((char*)m_initVars + 0x268) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x150));
-    *(long*)((char*)m_initVars + 0x26c) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x170));
-    *(long*)((char*)m_initVars + 0x270) = SCR_DataSetIdGet_C(m_scr, (char*)(base + 0x18c));
+    *(long*)((char*)m_initVars + 0x254) = SCR_DataSetIdGet_C(m_scr, "winchesterUpgradeReload1DataSet");
+    *(long*)((char*)m_initVars + 0x258) = SCR_DataSetIdGet_C(m_scr, "winchesterUpgradeReload2DataSet");
+    *(long*)((char*)m_initVars + 0x25c) = SCR_DataSetIdGet_C(m_scr, "winchesterRateofFire1DataSet");
+    *(long*)((char*)m_initVars + 0x260) = SCR_DataSetIdGet_C(m_scr, "winchesterRateofFire2DataSet");
+    *(long*)((char*)m_initVars + 0x264) = SCR_DataSetIdGet_C(m_scr, "winchesterDispersion1DataSet");
+    *(long*)((char*)m_initVars + 0x268) = SCR_DataSetIdGet_C(m_scr, "winchesterDispersion2DataSet");
+    *(long*)((char*)m_initVars + 0x26c) = SCR_DataSetIdGet_C(m_scr, "winchesterSpecialDataSet");
+    *(long*)((char*)m_initVars + 0x270) = SCR_DataSetIdGet_C(m_scr, "winchesterAmmoUpgradeDataSet");
     long dummy;
-    *(float*)((char*)m_initVars + 0x2a8) = SCR_DataSetFloatGet_C(m_scr, *(long*)((char*)m_initVars + 0x270), (char*)(base + 0x1ac), 0, dummy);
+    *(float*)((char*)m_initVars + 0x2a8) = SCR_DataSetFloatGet_C(m_scr, *(long*)((char*)m_initVars + 0x270), "fUpgradeValue", 0, dummy);
     *(long*)((char*)m_vars + 0x18) = 0x23309067;
     *(long*)((char*)m_initVars + 0x2e8) = 1;
     RS2_Weapon_libs::WeaponInit();
 }
-#pragma pop
 
 // Weapon_Play_Shoot__28RS2_WeaponWinchesterFps_libsFv
 void RS2_WeaponWinchesterFps_libs::Weapon_Play_Shoot() {

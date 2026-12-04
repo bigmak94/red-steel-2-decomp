@@ -1405,20 +1405,18 @@ long RS2_Pawn_Player_libs::Pawnplr_GetNewWeapon() {
     return -1;
 }
 
-// NONMATCHING: 99.1% loop counter/register allocation differs
 long RS2_Pawn_Player_libs::PawnPlr_GetFFTargettedNumber(MDF* mdf) {
     SCR2CPP_Context ctx(m_scr);
     if (!SCR_IsModel_C((SCR*)mdf, lbl_1_bss_74C)) {
         return -1;
     }
-    long off = 0;
-    long i = 0;
-    long n = 0;
-    for (; i < 9; ++i, off += 4) {
-        if (*(long*)((char*)m_initVars + off + 0x1e38) != 0) {
-            for (long j = 0; j < ((FFTargetNative*)SCR_go_GetNativeObject((SCR*)mdf))->vt31(); ++j) {
+    long i; long j; long n;
+    n = 0;
+    for (i = 0; i < 9; i++) {
+        if (*(long*)((char*)m_initVars + i * 4 + 0x1e38) != 0) {
+            for (j = 0; j < ((FFTargetNative*)SCR_go_GetNativeObject((SCR*)mdf))->vt31(); ++j) {
                 object t = ((FFTargetNative*)SCR_go_GetNativeObject((SCR*)mdf))->vt32(j);
-                if ((unsigned long)t.m_handle == *(unsigned long*)((char*)m_initVars + off + 0x1e38)) {
+                if ((unsigned long)t.m_handle == ((unsigned long*)m_initVars)[i + 0x78e]) {
                     n++;
                 }
             }
@@ -1452,7 +1450,7 @@ long RS2_Pawn_Player_libs::PawnPlayer_SettersGettersFunctions_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 99.8% stack slot order of the zeroed vector temporary differs
+struct CPX_V3 { float x, y, z; CPX_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
 void RS2_Pawn_Player_libs::Actor_CheckpointExchange(long* data, long mode) {
     SCR2CPP_Context ctx(m_scr);
     if (mode != 0) {
@@ -1466,11 +1464,8 @@ void RS2_Pawn_Player_libs::Actor_CheckpointExchange(long* data, long mode) {
         }
         char* iv = (char*)m_initVars;
         if (*(void**)(iv + 0x1ee0) != 0) {
-            vector z;
-            z.x = 0.0f;
-            z.y = 0.0f;
-            z.z = 0.0f;
-            RS2_Pawn_libs::Pawn_AttachObjectToBone(*(object*)(iv + 0x1ee0), *(long*)(iv + 0x1ee4), z);
+            float zf = 0.0f;
+            RS2_Pawn_libs::Pawn_AttachObjectToBone(*(object*)(iv + 0x1ee0), *(long*)(iv + 0x1ee4), *(const vector*)&CPX_V3(zf, zf, zf));
             OBJ_ControlRenderSet_C((OBJ*)*(void**)((char*)m_initVars + 0x1ee0), 1);
         }
     } else {

@@ -1531,7 +1531,7 @@ void RS2_Pawn_Player_libs::PawnPlr_FFTarget_Start() {
     PawnPlr_Play_PowerGun_Sound();
 }
 
-// NONMATCHING: 99.0% original loads the call-result object twice (compare and store)
+inline long FT_IsSet(const object& o) { return (long)o.m_handle != 0; }
 void RS2_Pawn_Player_libs::PawnPlr_FFTarget_Update() {
     SCR2CPP_Context ctx(m_scr);
     float f31;
@@ -1557,7 +1557,7 @@ void RS2_Pawn_Player_libs::PawnPlr_FFTarget_Update() {
             if (TIME_RealGet_C() - *(float*)((char*)m_initVars + 0x1e6c) > 0.15f) {
                 object r;
                 r = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))->PC_GetTargettingManager()))->TgtMgr_GetFFPaintingTarget(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))->PC_GetCrosshairPos(), *(object*)((char*)m_initVars + 0x1e38), *(object*)((char*)m_initVars + 0x1e3c), *(object*)((char*)m_initVars + 0x1e40), *(object*)((char*)m_initVars + 0x1e44), *(object*)((char*)m_initVars + 0x1e48), *(object*)((char*)m_initVars + 0x1e4c), *(object*)((char*)m_initVars + 0x1e50), *(object*)((char*)m_initVars + 0x1e54), *(object*)((char*)m_initVars + 0x1e58));
-                if (r.m_handle != 0) {
+                if (FT_IsSet(r)) {
                     *(object*)((char*)m_initVars + 0x1e38 + *(long*)((char*)m_initVars + 0x1e60) * 4) = r;
                     *(long*)((char*)m_initVars + 0x1e60) = *(long*)((char*)m_initVars + 0x1e60) + 1;
                     *(float*)((char*)m_initVars + 0x1e6c) = TIME_RealGet_C();
@@ -1573,7 +1573,7 @@ void RS2_Pawn_Player_libs::PawnPlr_FFTarget_Update() {
             if (TIME_RealGet_C() - *(float*)((char*)m_initVars + 0x1e6c) > 0.5f) {
                 object r;
                 r = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))->PC_GetTargettingManager()))->TgtMgr_GetFFAutoAndPaintTarget(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))->PC_GetCrosshairPos(), *(object*)((char*)m_initVars + 0x1e38), *(object*)((char*)m_initVars + 0x1e3c), *(object*)((char*)m_initVars + 0x1e40), *(object*)((char*)m_initVars + 0x1e44), *(object*)((char*)m_initVars + 0x1e48), *(object*)((char*)m_initVars + 0x1e4c), *(object*)((char*)m_initVars + 0x1e50), *(object*)((char*)m_initVars + 0x1e54), *(object*)((char*)m_initVars + 0x1e58), f31);
-                if (r.m_handle != 0) {
+                if (FT_IsSet(r)) {
                     *(object*)((char*)m_initVars + 0x1e38 + *(long*)((char*)m_initVars + 0x1e60) * 4) = r;
                     *(long*)((char*)m_initVars + 0x1e60) = *(long*)((char*)m_initVars + 0x1e60) + 1;
                     *(float*)((char*)m_initVars + 0x1e6c) = TIME_RealGet_C();
@@ -1582,7 +1582,7 @@ void RS2_Pawn_Player_libs::PawnPlr_FFTarget_Update() {
             } else if (TIME_RealGet_C() - *(float*)((char*)m_initVars + 0x1e6c) > 0.15f) {
                 object r;
                 r = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))->PC_GetTargettingManager()))->TgtMgr_GetFFPaintingTarget(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)m_initVars + 0x48c)))->PC_GetCrosshairPos(), *(object*)((char*)m_initVars + 0x1e38), *(object*)((char*)m_initVars + 0x1e3c), *(object*)((char*)m_initVars + 0x1e40), *(object*)((char*)m_initVars + 0x1e44), *(object*)((char*)m_initVars + 0x1e48), *(object*)((char*)m_initVars + 0x1e4c), *(object*)((char*)m_initVars + 0x1e50), *(object*)((char*)m_initVars + 0x1e54), *(object*)((char*)m_initVars + 0x1e58));
-                if (r.m_handle != 0) {
+                if (FT_IsSet(r)) {
                     *(object*)((char*)m_initVars + 0x1e38 + *(long*)((char*)m_initVars + 0x1e60) * 4) = r;
                     *(long*)((char*)m_initVars + 0x1e60) = *(long*)((char*)m_initVars + 0x1e60) + 1;
                     *(float*)((char*)m_initVars + 0x1e6c) = TIME_RealGet_C();

@@ -1143,19 +1143,19 @@ long RS2_Pawn_Player::TRACK_PawnPlayer_State_WaitForSetup(void* self, unsigned l
     return ((RS2_Pawn_Player*)self)->_PawnPlayer_State_WaitForSetup();
 }
 
-// NONMATCHING: 99.8% vtable pointer loaded into r4 instead of r12 (vptr at +4 of the native object, no dummy class fits)
+#define PP_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define PP_VF16(p) PP_VF4(p##a) PP_VF4(p##b) PP_VF4(p##c) PP_VF4(p##d)
+#define PP_VF64(p) PP_VF16(p##a) PP_VF16(p##b) PP_VF16(p##c) PP_VF16(p##d)
+#define PP_VF256(p) PP_VF64(p##a) PP_VF64(p##b) PP_VF64(p##c) PP_VF64(p##d)
+// Dummy view of the enemy's vtable: slot 329 (+0x52C)
+class PP_EnemyV : public virtual SCR2CPP_Root { public: PP_VF256(a) PP_VF64(b) PP_VF4(c) PP_VF4(d) virtual void fx(); virtual long Slot52C(); };
 long RS2_Pawn_Player::_PawnPlayer_Main_DashedLift() {
     *(long*)((char*)m_initVars + 0x6f8) = 1;
     object locked = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetLockedTarget();
     if (*(long*)((char*)m_initVars + 0x704) != 0 && *(long*)((char*)m_initVars + 0x750) == 0 && locked.m_handle != 0) {
         long m = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), locked, lbl_1_bss_770);
         if (m == 0) goto AEAC;
-        {
-            void* nat = SCR_go_GetNativeObject((SCR*)m);
-            void** vt = *(void***)((char*)nat + 4);
-            long vr = ((long (*)(void*))vt[0x52c / 4])(nat);
-            if (vr == 0) goto AEAC;
-        }
+        if (((PP_EnemyV*)SCR_go_GetNativeObject((SCR*)m))->Slot52C() == 0) goto AEAC;
         if (((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsKilled() == 0) goto END;
 AEAC:
         PawnPlr_StopControlled();
@@ -1182,8 +1182,8 @@ void DYN_GravityGet_C(DYN*, MTH_tt_Vector3*);
 float DYN_MassGet_C(DYN*);
 void DYN_SpeedSet_C(DYN*, MTH_tt_Vector3*);
 float TIME_GetDT_C();
+inline vector GravOf(DYN* d) { vector r; DYN_GravityGet_C(d, (MTH_tt_Vector3*)&r); return r; }
 
-// NONMATCHING: 99% local vector stack slot order (g/v1/v2)
 long RS2_Pawn_Player::_PawnPlayer_State_Death() {
     long lab = SCR_i_GetMetaLabel();
     if (lab == 1) goto L34;
@@ -1193,12 +1193,7 @@ long RS2_Pawn_Player::_PawnPlayer_State_Death() {
     }
     PawnPlr_Play_Death();
     if (*(long*)((char*)m_initVars + 0x490) != 0) {
-        vector g;
-        DYN_GravityGet_C((DYN*)*(long*)((char*)m_initVars + 0x490), (MTH_tt_Vector3*)&g);
-        float dt = TIME_GetDT_C();
-        vector v1 = g * DYN_MassGet_C((DYN*)*(long*)((char*)m_initVars + 0x490));
-        vector v2 = v1 * dt;
-        DYN_SpeedSet_C((DYN*)*(long*)((char*)m_initVars + 0x490), (MTH_tt_Vector3*)&v2);
+        DYN_SpeedSet_C((DYN*)*(long*)((char*)m_initVars + 0x490), (MTH_tt_Vector3*)&(GravOf((DYN*)*(long*)((char*)m_initVars + 0x490)) * DYN_MassGet_C((DYN*)*(long*)((char*)m_initVars + 0x490)) * TIME_GetDT_C()));
     }
     SCR_SetMetaLabel(1);
 L34:

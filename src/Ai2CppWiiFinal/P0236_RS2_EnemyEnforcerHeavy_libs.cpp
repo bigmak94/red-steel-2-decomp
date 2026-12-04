@@ -1407,15 +1407,13 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_FinishKill_Initialize() {
     *(long*)((char*)m_vars + 0x191C) = 0;
 }
 
-// NONMATCHING: 99.5% stack slot order of the local vectors differs
+inline vector FKPosOf1(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 long RS2_EnemyEnforcerHeavy_libs::Enemy_IsInFKRangeForCurrentStance() {
     SCR2CPP_Context ctx(m_scr);
     long inRange = 0;
-    vector p1;
-    vector p2;
-    OBJ_PosGet_C((OBJ*)lbl_1_bss_858, &p1);
-    OBJ_PosGet_C(m_obj, &p2);
-    vector d(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
+    vector* a;
+    vector* b;
+    vector d(b->x - a->x, b->y - a->y, (b = &FKPosOf1(m_obj))->z - (a = &FKPosOf1((OBJ*)lbl_1_bss_858))->z);
     d.z = 0.0f;
     vector s;
     OBJ_SightGet_C(m_obj, &s);
@@ -1432,7 +1430,6 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_IsInFKRangeForCurrentStance() {
     return result;
 }
 
-// NONMATCHING: 98.0% loop register allocation and 4-byte size difference
 struct sAttackDescriptor { char pad[0xDC]; sAttackDescriptor& operator=(const sAttackDescriptor& o); };
 float DegToRad(SCR*, object, float);
 float MTH_FloatCos_C(float);
@@ -1882,7 +1879,6 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_Sfx_FootStep(long idx) {
     Enemy_ENH_RequestShakeForFootStep();
 }
 
-// NONMATCHING: 99.6% stack slot order of the local vector differs
 void RS2_EnemyEnforcerHeavy_libs::Enemy_Sfx_InitializeWeaponTrail(object a, object b, vector c, vector d) {
     SCR2CPP_Context ctx(m_scr);
     d = vector(1.7f, 0.0f, 0.0f);
@@ -1892,9 +1888,7 @@ void RS2_EnemyEnforcerHeavy_libs::Enemy_Sfx_InitializeWeaponTrail(object a, obje
         MTH_tt_Matrix44 m;
         OBJ_RotationGetM44_C((OBJ*)b.m_handle, &m);
         OBJ_RotationSetM44_C((OBJ*)a.m_handle, &m);
-        vector p;
-        OBJ_PosGet_C((OBJ*)b.m_handle, &p);
-        OBJ_PosSet_C((OBJ*)a.m_handle, &p);
+        OBJ_PosSet_C((OBJ*)a.m_handle, &FKPosOf2((OBJ*)b.m_handle));
         OBJ_LocalPosSet_C((OBJ*)a.m_handle, (OBJ*)a.m_handle, &d);
         OBJ_ControlRenderSet_C((OBJ*)a.m_handle, 1);
     }
@@ -2093,7 +2087,6 @@ long RS2_EnemyEnforcerHeavy_libs::Enemy_GetDodgeSlashType(long c, long b) {
     return result;
 }
 
-// NONMATCHING: 99.0% stack slot order of the local vectors differs
 inline vector PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
 inline float AngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C(&a, &b, (MTH_tt_Vector3*)&c); }

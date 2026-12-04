@@ -274,7 +274,6 @@ long RS2_CrossDoor_libs::CrossDoor_IsSafePlaceDoor() {
     return r;
 }
 
-// NONMATCHING: 92.4% saved-register/loop-counter allocation and S_Message copy order differ
 void RS2_CrossDoor_libs::CrossDoor_GotoState(long state) {
     SCR2CPP_Context ctx(m_scr);
     if (state == 2) {
@@ -293,24 +292,17 @@ C2:
 C4:
     {
         LW(m_initVars, 0x84) = 0;
-        long off = 0;
-        for (long i = 0; i < 2; i++) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x88))) {
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + off + 0x88));
+        long i;
+        for (i = 0; i < 2; i++) {
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x88))) {
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x88));
             }
-            off += 0xe0;
         }
-        S_Message msg;
-        off = 0;
-        for (long i = 0; i < 2; i++) {
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x248 + off))) {
-                unsigned long w0 = LW(m_initVars, 0x248 + off);
-                msg.b = LW(m_initVars, 0x24c + off);
-                msg.a = w0;
-                msg.c = LW(m_initVars, 0x250 + off);
-                MSGLIB_SendMessage(msg);
+        for (i = 0; i < 2; i++) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x248))) {
+                S_Message msg = *(S_Message*)((char*)m_initVars + i * 0xc + 0x248);
+                ((Message_LIB*)this)->MSGLIB_SendMessage(msg);
             }
-            off += 0xc;
         }
         if (LW(m_vars, 0x24) != 0) {
             if (LW(m_vars, 0x50) == 0) {
@@ -361,14 +353,12 @@ void RS2_CrossDoor_libs::CrossDoor_CloseDoor() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 99.7% vector temporaries stack-slot order (s/d/p8 swapped)
 inline vector CDPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 inline vector CDSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_CrossDoor_libs::CrossDoor_UpdatePlayerLocation() {
     SCR2CPP_Context ctx(m_scr);
-    CDPosOf((OBJ*)PW(m_vars, 0x40));
-    vector p8 = CDPosOf(m_obj);
-    vector d = CDPosOf((OBJ*)PW(m_vars, 0x38)) - p8;
+    vector pd = CDPosOf((OBJ*)PW(m_vars, 0x40));
+    vector d = CDPosOf((OBJ*)PW(m_vars, 0x38)) - CDPosOf(m_obj);
     vector s = CDSightOf(m_obj);
     float dot = MTH_VecDotProduct_C(&d, &s);
     if (dot >= 0.0f) {
@@ -498,8 +488,12 @@ END:
     return 0;
 }
 
-// NONMATCHING: 99.9% stack slot of the signal struct copy
 static char lbl_1_rodata_7660[] = "CB_CrossDoor_Gateway";
+inline SCR_tt_Signal_ CDMakeSig(SCR* scr, char* name, long (*cb)(void*, ViD_tt_Stock_&)) {
+    SCR_tt_Signal_ s;
+    ((void (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&s, scr, name, cb);
+    return s;
+}
 void RS2_CrossDoor_libs::CrossDoor_LoadDLU() {
     SCR2CPP_Context ctx(m_scr);
     long r29;
@@ -513,9 +507,7 @@ void RS2_CrossDoor_libs::CrossDoor_LoadDLU() {
     }
     if (r29 != 0) {
         UNIVL(0x13d58) = 1;
-        SCR_tt_Signal_ sig;
-        ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(
-            &sig, m_scr, lbl_1_rodata_7660, &RS2_CrossDoor_libs::TRIGGER_CB_CrossDoor_Gateway);
+        SCR_tt_Signal_ sig = CDMakeSig(m_scr, lbl_1_rodata_7660, &RS2_CrossDoor_libs::TRIGGER_CB_CrossDoor_Gateway);
         ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject(UNIVP(0x13e88)))
             ->RS2_LoadingManager_LoadGroup(ObjFromHandle(SCR_ObjMe_C()), sig, r29, 1, 0, r28);
         LW(m_vars, 0x1c) = 1;
@@ -644,7 +636,6 @@ long RS2_CrossDoor_libs::TRIGGER_TExec_CrossDoor_Open(void* self, ViD_tt_Stock_&
     return ((RS2_CrossDoor_libs*)self)->TExec_CrossDoor_Open(stk);
 }
 
-// NONMATCHING: 99.6% last store uses the same base register (r31 form not reproduced)
 #pragma push
 #pragma opt_propagation off
 void RS2_CrossDoor_libs::CrossDoor_Base_StaticInit() {

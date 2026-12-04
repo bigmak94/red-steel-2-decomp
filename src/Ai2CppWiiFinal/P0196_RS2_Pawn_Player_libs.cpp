@@ -1222,7 +1222,10 @@ void RS2_Pawn_Player_libs::PawnPlr_UpdateFallingBelowWorld() {
     }
 }
 
-// NONMATCHING: 99% float constant register order
+inline vector ED_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ED_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ED_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline float ED_Dot(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 void RS2_Pawn_Player_libs::PawnPlr_EnterDodge() {
     SCR2CPP_Context ctx(m_scr);
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_6B8, 0, 0)))->RS2_AutoTracking_Notify_Dash(IVL(0x65c));
@@ -1237,9 +1240,7 @@ void RS2_Pawn_Player_libs::PawnPlr_EnterDodge() {
     *(vector*)((char*)m_initVars + 0x68c) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48c)))->PC_GetAimedDirection();
     IVF(0x694) = 0.0f;
     IVF(0x6f4) = TIME_Get_C();
-    vector w18;
-    OBJ_SightGet_C(m_obj, &w18);
-    vAvgInit(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0x698), w18);
+    vAvgInit(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0x698), ED_SightOf(m_obj));
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)(*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84))))->Hud_DodgeStart(IVL(0x65c));
     PawnPlr_Play_Dodge(IVL(0x65c));
 }
@@ -1396,7 +1397,6 @@ vector RS2_Pawn_Player_libs::PawnPlr_DodgeMove() {
     return ret;
 }
 
-// NONMATCHING: 99.0% stack slot order of the vector temporaries differs
 vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
     SCR2CPP_Context ctx(m_scr);
     PawnPlr_ApplyDashDamages((MDF*)IVP(0x490));
@@ -1412,61 +1412,42 @@ vector RS2_Pawn_Player_libs::PawnPlr_UpdateJump() {
         }
     }
     vector vcc;
-    vector v84;
+    vector vc0;
+    vector vb4;
     if (IVL(0xac4) != 0) {
-        OBJ_PosGet_C(m_obj, &v84);
-        vector v90 = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)r27))->Actor_GetPosition();
-        vector v9c = v90 - v84;
-        vector va8;
-        MTH_VecNormalize_C(&v9c, &va8);
-        vcc = va8;
+        vcc = ED_Normed(((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)r27))->Actor_GetPosition() - ED_PosOf(m_obj));
     } else {
         vcc = *(vector*)((char*)m_initVars + 0x68c);
     }
     vcc.z = 0.0f;
-    vector vc0;
     if (IVL(0xac4) != 0) {
-        vector v60 = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)r27))->Actor_GetSnapDistance() * vcc;
-        vector v6c = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)r27))->Actor_GetPosition();
-        vector v78 = v6c - v60;
-        vc0 = v78;
+        vc0 = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)r27))->Actor_GetPosition() - ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)r27))->Actor_GetSnapDistance() * vcc;
     } else {
-        vector v3c(IVF(0x68c) * 5.0f, IVF(0x690) * 5.0f, IVF(0x694) * 5.0f);
-        vector v48;
-        OBJ_PosGet_C(m_obj, &v48);
-        vector v54 = v48 + v3c;
-        vc0 = v54;
+        vc0 = ED_PosOf(m_obj) + *(vector*)((char*)m_initVars + 0x68c) * 5.0f;
     }
     float f30 = MTH_FloatCurve_C((struct MTH_tt_Curve*)IVP(0xae8), IVF(0xae0) / IVF(0xae4));
-    vector vb4;
     OBJ_PosGet_C(m_obj, &vb4);
     vb4.z = vc0.z;
-    vector v24 = vc0 - vb4;
-    vector v30;
-    OBJ_SightGet_C(m_obj, &v30);
-    if (MTH_VecDotProduct_C(&v30, &v24) < 0.0f) {
+    if (ED_Dot(ED_SightOf(m_obj), vc0 - vb4) < 0.0f) {
         f30 = 0.0f;
     }
-    vector v18;
-    OBJ_PosGet_C(m_obj, &v18);
-    vector ret = vc0 - v18;
+    vector ret = vc0 - ED_PosOf(m_obj);
     ret.z = 0.0f;
     if (!MTH_VecNullEpsilon_C(&ret)) {
         float d = MTH_VecDistance_C(&vb4, &vc0);
         MTH_VecSetNorm_C(&ret, MTH_FloatMin_C(f30, d / TIME_GetDT_C()));
     }
-    float f1 = MTH_FloatCurve_C((struct MTH_tt_Curve*)IVP(0xaec), IVF(0xae0) / IVF(0xae4));
-    f30 = IVF(0xad8) + f1;
-    ret.z = (f30 - IVF(0xadc)) / TIME_GetDT_C();
+    float h = IVF(0xad8) + MTH_FloatCurve_C((struct MTH_tt_Curve*)IVP(0xaec), IVF(0xae0) / IVF(0xae4));
+    ret.z = (h - IVF(0xadc)) / TIME_GetDT_C();
     if (IVL(0xac4) == 0) {
-        ret.z = ret.z * 0.35f;
-        ret.x = ret.x * 0.85f;
-        ret.y = ret.y * 0.85f;
+        ret.x *= 0.85f;
+        ret.y *= 0.85f;
+        ret.z *= 0.35f;
     }
     if (IVL(0xac4) != 0 && fl == 0) {
-        ret.z = ret.z * 0.3f;
+        ret.z *= 0.3f;
     }
-    IVF(0xadc) = f30;
+    IVF(0xadc) = h;
     return ret;
 }
 

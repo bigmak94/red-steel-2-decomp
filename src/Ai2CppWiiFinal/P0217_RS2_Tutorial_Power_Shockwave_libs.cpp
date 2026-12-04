@@ -323,14 +323,15 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Power_Shockwave_GuardOpened
 }
 
 
-// NONMATCHING: 99.4% stack slot order of the vector/object locals and r29/r30 choice for the GetText temporaries
+inline vector PosOfS(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector L2GS(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 // Play__33RS2_Tutorial_Power_Shockwave_libsFv
 void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
     if (IVL(0x6c) != 0) {
         IVL(0x74) = 1;
-        if ((unsigned long)(IVL(0x50) - 2) <= 1) {
+        if (IVL(0x50) == 2 || IVL(0x50) == 3) {
             IVL(0x50) = 1;
         }
         ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_780, 0, 0)))->Tutorial_Video_Manager_Stop();
@@ -341,13 +342,10 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
         if (IVL(0x50) == 0) {
             if (!Tutorial_WaitForTimer(0.38f, 0)) goto END;
             Tutorial_ReinitTimer(0);
-            object o30;
-            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o30);
+            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), object());
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_NotifyFadeInEnd();
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_FSMSet(1);
-            long t6 = RS2_Tutorial_GetText(0x95302f57, 6);
-            long t7 = RS2_Tutorial_GetText(0x95302f57, 7);
-            ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)t7, (unsigned short*)t6);
+            ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 7), (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 6));
             ((RS2_Tutorial_Video_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_780, 0, 0)))->Tutorial_Video_Manager_RequestPlay(0x10, 1, 1);
             IVL(0x358) = 1;
             IVL(0x50) = 1;
@@ -387,9 +385,7 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
             Tutorial_ReinitTimer(0);
             ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
             ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialTooltips_Disable();
-            long t6 = RS2_Tutorial_GetText(0x95302f57, 6);
-            long t9 = RS2_Tutorial_GetText(0x95302f57, 9);
-            ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)t9, (unsigned short*)t6);
+            ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 9), (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 6));
             IVL(0x58) = 4;
             IVL(0x50) = 0;
             IVL(0x354) = 0;
@@ -404,29 +400,19 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
             OBJ* owner = MDF_OwnerGet_C((MDF*)VARP(0x24));
             ((RS2_Cam_FPS_libs*)SHK_UNI_NATIVE(0x13e74))->CamFPS_StartControlled(0);
             ((RS2_Pawn_Player_libs*)SHK_UNI_NATIVE(0x13e6c))->PawnPlr_StartControlled(0);
-            object o2c;
-            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o2c);
+            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), object());
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_NotifyFadeInEnd();
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_FSMSet(1);
-            vector v0f8(0.0f, -5.0f, 0.0f);
-            vector v104;
-            MTH_VecLocalToGlobal_C(owner, &v0f8, &v104);
-            vector v110;
-            OBJ_PosGet_C(owner, &v110);
-            vector v11c = v110 + v104;
-            OBJ_PosSetCut_C(owner, &v11c);
+            OBJ_PosSetCut_C(owner, (MTH_tt_Vector3*)&(PosOfS(owner) + L2GS(owner, vector(0.0f, -5.0f, 0.0f))));
             if (IVL(0x34c) == 0) {
                 object r34 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjFromPtr(owner), ObjFromPtr(owner));
                 IVP(0x34c) = OBJ_MDFGet_C((OBJ*)r34.m_handle, 0, 0);
-                object r1c = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjFromPtr(owner), ObjFromPtr(owner));
-                r34.m_handle = r1c.m_handle;
+                r34 = Global_DuplicateInMyWorld(m_scr, ObjFromPtr(m_obj), ObjFromPtr(owner), ObjFromPtr(owner));
                 IVP(0x350) = OBJ_MDFGet_C((OBJ*)r34.m_handle, 0, 0);
             }
-            object oc;
-            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x34c)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), oc);
+            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x34c)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), object());
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x34c)))->DummyTuto_NotifyFadeInEnd();
-            object o8;
-            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), o8);
+            ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->RS2_Tutorial_Dummy_Tutorials_Activate(IVL(0x30), object());
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->DummyTuto_NotifyFadeInEnd();
             if (IVL(0x354) == 0) {
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_Shockwave_Set(0);
@@ -434,25 +420,13 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->DummyTuto_Shockwave_Set(0);
             } else if (IVL(0x354) == 1) {
                 OBJ* o29 = MDF_OwnerGet_C((MDF*)IVP(0x34c));
-                vector v0c8(-4.0f, 0.0f, 0.0f);
-                vector v0d4;
-                MTH_VecLocalToGlobal_C((OBJ*)IVP(0x88), &v0c8, &v0d4);
-                vector ve0;
-                OBJ_PosGet_C((OBJ*)IVP(0x88), &ve0);
-                vector vec = ve0 + v0d4;
-                OBJ_PosSetCut_C(o29, &vec);
+                OBJ_PosSetCut_C(o29, (MTH_tt_Vector3*)&(PosOfS((OBJ*)IVP(0x88)) + L2GS((OBJ*)IVP(0x88), vector(-4.0f, 0.0f, 0.0f))));
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_Shockwave_Set(0);
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x34c)))->DummyTuto_Shockwave_Set(1);
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->DummyTuto_Shockwave_Set(0);
             } else if (IVL(0x354) == 2) {
                 OBJ* o29 = MDF_OwnerGet_C((MDF*)IVP(0x34c));
-                vector v98(4.0f, 0.0f, 0.0f);
-                vector va4;
-                MTH_VecLocalToGlobal_C((OBJ*)IVP(0x88), &v98, &va4);
-                vector vb0;
-                OBJ_PosGet_C((OBJ*)IVP(0x88), &vb0);
-                vector vbc = vb0 + va4;
-                OBJ_PosSetCut_C(o29, &vbc);
+                OBJ_PosSetCut_C(o29, (MTH_tt_Vector3*)&(PosOfS((OBJ*)IVP(0x88)) + L2GS((OBJ*)IVP(0x88), vector(4.0f, 0.0f, 0.0f))));
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARP(0x24)))->DummyTuto_Shockwave_Set(0);
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x34c)))->DummyTuto_Shockwave_Set(1);
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->DummyTuto_Shockwave_Set(0);
@@ -461,26 +435,12 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x34c)))->DummyTuto_Shockwave_Set(1);
                 ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->DummyTuto_Shockwave_Set(1);
                 OBJ* o30 = MDF_OwnerGet_C((MDF*)IVP(0x34c));
-                vector vb(-4.0f, 0.0f, 0.0f);
-                vector v74;
-                MTH_VecLocalToGlobal_C((OBJ*)IVP(0x88), &vb, &v74);
-                vector v80;
-                OBJ_PosGet_C((OBJ*)IVP(0x88), &v80);
-                vector v8c = v80 + v74;
-                OBJ_PosSetCut_C(o30, &v8c);
+                OBJ_PosSetCut_C(o30, (MTH_tt_Vector3*)&(PosOfS((OBJ*)IVP(0x88)) + L2GS((OBJ*)IVP(0x88), vector(-4.0f, 0.0f, 0.0f))));
                 OBJ* o29 = MDF_OwnerGet_C((MDF*)IVP(0x350));
-                vector v38(4.0f, 0.0f, 0.0f);
-                vector v44;
-                MTH_VecLocalToGlobal_C((OBJ*)IVP(0x88), &v38, &v44);
-                vector v50;
-                OBJ_PosGet_C((OBJ*)IVP(0x88), &v50);
-                vector v5c = v50 + v44;
-                OBJ_PosSetCut_C(o29, &v5c);
+                OBJ_PosSetCut_C(o29, (MTH_tt_Vector3*)&(PosOfS((OBJ*)IVP(0x88)) + L2GS((OBJ*)IVP(0x88), vector(4.0f, 0.0f, 0.0f))));
             }
             if (IVL(0x354) == 0) {
-                long t11 = RS2_Tutorial_GetText(0x95302f57, 0x11);
-                long t12 = RS2_Tutorial_GetText(0x95302f57, 0x12);
-                ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)t12, (unsigned short*)t11);
+                ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(2, (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 0x12), (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 0x11));
                 IVL(0x50) = 1;
             } else {
                 IVL(0x50) = 4;
@@ -524,9 +484,7 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
             ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x350)))->DummyTuto_FSMSet(4);
             ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
             ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialTooltips_Disable();
-            long t11 = RS2_Tutorial_GetText(0x95302f57, 0x11);
-            long t13 = RS2_Tutorial_GetText(0x95302f57, 0x13);
-            ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)t13, (unsigned short*)t11);
+            ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(4, (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 0x13), (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 0x11));
             IVL(0x58) = 5;
             IVL(0x50) = 0;
         }
@@ -535,9 +493,7 @@ void RS2_Tutorial_Power_Shockwave_libs::RS2_Tutorial_Play() {
     if (IVL(0x58) == 5) {
         if (!Tutorial_WaitForTimer(0.3f, 0)) goto END;
         Tutorial_ReinitTimer(0);
-        long t0 = RS2_Tutorial_GetText(0x95302f57, 0);
-        long t6 = RS2_Tutorial_GetText(0x95302416, 6);
-        ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(1, (unsigned short*)t6, (unsigned short*)t0);
+        ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialText_SplashScreen_Open(1, (unsigned short*)RS2_Tutorial_GetText(0x95302416, 6), (unsigned short*)RS2_Tutorial_GetText(0x95302f57, 0));
         ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialTooltips_Disable();
         ((RS2_Hud_libs*)SHK_UNI_NATIVE(0x13e84))->Hud_TutorialTooltips_Multi_Disable();
         RS2_Tutorial_CompleteTutorial();

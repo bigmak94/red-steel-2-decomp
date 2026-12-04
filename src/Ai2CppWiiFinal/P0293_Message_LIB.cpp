@@ -1,3 +1,6 @@
+// Original unit was built with data pooling and read-only strings (offset-0 `addi rX,base,0`).
+#pragma pool_data on
+#pragma readonly_strings on
 #include "ai2cpp/interfaces.h"
 
 struct S_Message { SCR_tt_StringID_ id; long arg; };
@@ -26,28 +29,19 @@ void Message_LIB::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// Debug strings: one blob with the literals at their original offsets (0x0, 0x18, 0x28, 0x40).
-static const char lbl_1_rodata_8B28[] =
-    "[Reception] Message \0\0\0\0"
-    " received by \0\0\0"
-    "Accepted : Do Action \0\0\0"
-    "Ignored (already read) : Won't do Action ";
-
-// NONMATCHING: 99.2% one `addi r5, r30, 0` (zero offset) emitted as `mr`
 void Message_LIB::MSGLIB_DebugReception(object from, SCR_tt_StringID_ id, long a, long b) {
-    char* sb = (char*)lbl_1_rodata_8B28;
     SCR2CPP_Context ctx(m_scr);
-    DBG_TraceString_C(m_scr, 6, sb + 0);
+    DBG_TraceString_C(m_scr, 6, "[Reception] Message ");
     DBG_TraceStringID_C(m_scr, 6, id);
-    DBG_TraceString_C(m_scr, 6, sb + 0x18);
+    DBG_TraceString_C(m_scr, 6, " received by ");
     DBG_TraceObj_C(m_scr, 6, (OBJ*)from.m_handle);
     if (b != 0) {
         DBG_TraceColorSet_C(0xAB0000 - 0x1156);
-        DBG_TraceString_C(m_scr, 6, sb + 0x28);
+        DBG_TraceString_C(m_scr, 6, "Accepted : Do Action ");
         DBG_TraceInt_C(m_scr, 6, a);
     } else {
         DBG_TraceColorSet_C(0xAB0000 - 0x5512);
-        DBG_TraceString_C(m_scr, 6, sb + 0x40);
+        DBG_TraceString_C(m_scr, 6, "Ignored (already read) : Won't do Action ");
         DBG_TraceInt_C(m_scr, 6, a);
     }
     DBG_TraceEOL_C(m_scr, 6);

@@ -1637,13 +1637,13 @@ struct ACT;
 float ACT_ItemCurTimeRatioGet_C(ACT* act);
 long ACT_CurGet_C(ACT* a);
 
-// NONMATCHING: 98.6% register allocation of the m_initVars/m_vars base pointers differs
 void RS2_EnemyJackalBossPayne_libs::Enemy_PlayAnimStrongRun() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x2f40) > 0) {
         if ((unsigned long)(*(long*)((char*)m_initVars + 0x2f38) - 4) <= 1) {
-            float v = *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210
-                                + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x584c);
+            char* tp = (char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210;
+            tp = tp + *(long*)((char*)m_vars + 0x878) * 0x2c;
+            float v = *(float*)(tp + 0x584c);
             v = v * (1.0f - ACT_ItemCurTimeRatioGet_C((ACT*)*(void**)((char*)m_vars + 0x18)));
             long target = *(long*)((char*)m_initVars + 0x2ef4) + 5;
             if (target != ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18))) {
@@ -1686,7 +1686,9 @@ public:
     object PawnPlr_GetSoraKatana();
 };
 
-// NONMATCHING: 99.7% stack slot order of the v40/v58 locals differs
+inline const vector& JKB_Ref(const vector& v) { return v; }
+inline vector JKB_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector JKB_L2G(OBJ* o, MTH_tt_Vector3* l) { vector r; MTH_VecLocalToGlobal_C(o, l, &r); return r; }
 void RS2_EnemyJackalBossPayne_libs::Enemy_Activate(long arg) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_Activate(arg);
@@ -1702,24 +1704,19 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_Activate(long arg) {
                 OBJ* skl = SKL_ObjGetByChannel_C((SKL*)mdf, 2);
                 if (skl != 0) {
                     OBJ_HieSetFather_C(*(OBJ**)((char*)m_initVars + 0xb3c8), skl);
-                    vector v40;
-                    MTH_VecLocalToGlobal_C(skl, (MTH_tt_Vector3*)((char*)m_initVars + 0xb1f0), &v40);
-                    vector v4c;
-                    OBJ_PosGet_C(skl, &v4c);
-                    vector v58(v4c.x + v40.x, v4c.y + v40.y, v4c.z + v40.z);
+                    vector* p;
+                    vector* l;
+                    vector v58(p->x + l->x, p->y + l->y, (p = &JKB_PosOf(skl))->z + (l = &JKB_L2G(skl, (MTH_tt_Vector3*)((char*)m_initVars + 0xb1f0)))->z);
                     OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + 0xb3c8), &v58);
                     MTH_tt_Matrix44 m70;
                     OBJ_RotationGetM44_C(skl, &m70);
                     OBJ_RotationSetM44_C(*(OBJ**)((char*)m_initVars + 0xb3c8), &m70);
                     float a = *(float*)((char*)m_initVars + 0xb1fc);
-                    vector v34(1.0f, 0.0f, 0.0f);
-                    OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0xb3c8), &v34, a);
+                    OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0xb3c8), (MTH_tt_Vector3*)&JKB_Ref(vector(1.0f, 0.0f, 0.0f)), a);
                     float b = *(float*)((char*)m_initVars + 0xb200);
-                    vector v28(0.0f, 1.0f, 0.0f);
-                    OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0xb3c8), &v28, b);
+                    OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0xb3c8), (MTH_tt_Vector3*)&JKB_Ref(vector(0.0f, 1.0f, 0.0f)), b);
                     float c = *(float*)((char*)m_initVars + 0xb204);
-                    vector v1c(0.0f, 0.0f, 1.0f);
-                    OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0xb3c8), &v1c, c);
+                    OBJ_RotateAroundLocalAxis_C(*(OBJ**)((char*)m_initVars + 0xb3c8), (MTH_tt_Vector3*)&JKB_Ref(vector(0.0f, 0.0f, 1.0f)), c);
                     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_initVars + 0xb3c8), 1);
                 }
             }

@@ -427,6 +427,8 @@ public:
 #define RS2G_IV_L(off) (*(long*)((char*)m_initVars + (off)))
 inline vector RS2G_DynSpeedOf(DYN* d) { vector r; DYN_SpeedGet_C(d, (MTH_tt_Vector3*)&r); return r; }
 inline vector RS2G_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void RS2G_FrictionSet(DYN* d, const vector& v) { DYN_FrictionSet_C(d, (MTH_tt_Vector3*)&v); }
+inline void RS2G_GravitySet(DYN* d, const vector& v) { DYN_GravitySet_C(d, (MTH_tt_Vector3*)&v); }
 
 // Weapon_Grenade_FreeSfx__22RS2_WeaponGrenade_libsFv
 void RS2_WeaponGrenade_libs::Weapon_Grenade_FreeSfx() {
@@ -444,7 +446,6 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_FreeSfx() {
 }
 
 // Weapon_Grenade_ShouldActorTakeDamage__22RS2_WeaponGrenade_libsF6object
-// NONMATCHING: 98.9% register allocation of float locals
 long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldActorTakeDamage(object o) {
     SCR2CPP_Context ctx(m_scr);
     vector n;
@@ -452,10 +453,12 @@ long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldActorTakeDamage(object o) {
     RS2G_IV_V(0x70) = RS2G_IV_V(0x64) - RS2G_PosOf((OBJ*)o.m_handle);
     n = RS2G_IV_V(0x70);
     float len = MTH_VecNorm_C((MTH_tt_Vector3*)&n);
+    float k;
+    float zero;
     float z = n.z;
-    n.z = 0.0f;
+    n.z = zero = 0.0f;
     RS2G_IV_L(0x44) = 0;
-    float k = RS2G_MV_F(0x194);
+    k = RS2G_MV_F(0x194);
     if (len < 0.4f * k) {
         RS2G_IV_L(0x3c) = 5;
         RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c);
@@ -468,7 +471,7 @@ long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldActorTakeDamage(object o) {
     }
     if (len < k) {
         RS2G_IV_L(0x3c) = 4;
-        RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c) * 0.5f;
+        RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c) / 2.0f;
         goto L1664;
     }
     if (len < 1.3f * k) {
@@ -492,7 +495,6 @@ L1664:
 }
 
 // Weapon_Grenade_ShouldPlayerTakeDamage__22RS2_WeaponGrenade_libsF6object
-// NONMATCHING: 99.1% register allocation of float locals
 long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldPlayerTakeDamage(object o) {
     SCR2CPP_Context ctx(m_scr);
     vector n;
@@ -500,9 +502,10 @@ long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldPlayerTakeDamage(object o) {
     RS2G_IV_V(0x70) = RS2G_IV_V(0x64) - RS2G_PosOf((OBJ*)o.m_handle);
     n = RS2G_IV_V(0x70);
     float len = MTH_VecNorm_C((MTH_tt_Vector3*)&n);
+    float k;
     float z = n.z;
     n.z = 0.0f;
-    float k = RS2G_MV_F(0x194);
+    k = RS2G_MV_F(0x194);
     if (len > k) {
         return 0;
     }
@@ -520,7 +523,7 @@ long RS2_WeaponGrenade_libs::Weapon_Grenade_ShouldPlayerTakeDamage(object o) {
     }
     RS2G_IV_L(0x44) = 0;
     RS2G_IV_L(0x3c) = 2;
-    RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c) * 0.5f;
+    RS2G_IV_F(0x5c) = RS2G_MV_F(0x19c) / 2.0f;
 L1838:
     if (z < 1.0f) {
         RS2G_IV_L(0x38) = 4;
@@ -647,7 +650,6 @@ void RS2_WeaponGrenade_libs::Weapon_GrenadeShoot_Explosion(long k) {
 }
 
 // Weapon_Grenade_Initialize__22RS2_WeaponGrenade_libsFv
-// NONMATCHING: 99.7% stack slot of the 0x5c temporary vector
 void RS2_WeaponGrenade_libs::Weapon_Grenade_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     OBJ_ControlRenderSet_C(m_obj, 0);
@@ -665,10 +667,8 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_Initialize() {
     MDF_ControlApplySet_C((MDF*)RS2G_MV_P(0x14c), 0);
     DYN_FlagsSet_C((DYN*)RS2G_MV_P(0x148), 0x40, 0);
     DYN_MassSet_C((DYN*)RS2G_MV_P(0x148), 2.0f);
-    vector fr(0.0f, 0.0f, 0.0f);
-    DYN_FrictionSet_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&fr);
-    vector gr(0.0f, 0.0f, -9.8f);
-    DYN_GravitySet_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&gr);
+    RS2G_FrictionSet((DYN*)RS2G_MV_P(0x148), vector(0.0f, 0.0f, 0.0f));
+    RS2G_GravitySet((DYN*)RS2G_MV_P(0x148), vector(0.0f, 0.0f, -9.8f));
     COB_SetRaycastSensitive_C((MDF*)RS2G_MV_P(0x14c), 0, 0);
     Actor_DamageContextOut_Reset();
     RS2G_IV_L(0x2c) = 4;
@@ -737,10 +737,9 @@ void RS2_WeaponGrenade_libs::WeaponShoot(const object o, vector a, vector b, lon
 }
 
 // Actor_TakeDamage__22RS2_WeaponGrenade_libsF15S_DamageContext
-// NONMATCHING: 99.8% early-return epilogue layout
 void RS2_WeaponGrenade_libs::Actor_TakeDamage(S_DamageContext c) {
     SCR2CPP_Context ctx(m_scr);
-    if (RS2G_MV_L(0x188) != 0) return;
+    if (RS2G_MV_L(0x188) == 0) return;
     {
         if (OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), c.o0, lbl_1_bss_A80) != 0) {
             char* iv = (char*)m_initVars;
@@ -775,7 +774,7 @@ void RS2_WeaponGrenade_libs::Actor_TakeDamage(S_DamageContext c) {
             case 0xa: {
                 vector t;
                 t = RS2G_IV_V(0xe4);
-                t.z = -RS2G_MV_F(0x160) * 0.5f;
+                t.z = -RS2G_MV_F(0x160) / 2.0f;
                 RS2G_MV_V(0x158) = t;
                 Weapon_GrenadeShoot_UpdateSpeed();
                 break;

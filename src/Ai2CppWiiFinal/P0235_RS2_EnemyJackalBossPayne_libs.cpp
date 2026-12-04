@@ -1477,19 +1477,14 @@ public:
     virtual void v51();
     virtual void v52();
     virtual void v53();
-    virtual void v54(object*, vector*, vector*, long);
+    virtual void v54(object, vector, vector, long);
 };
-// NONMATCHING: 99.8% vector local load order (two lines) differs from original
 void RS2_EnemyJackalBossPayne_libs::Enemy_WeaponGunShoot() {
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_vars + 0x8a8) != 0) {
         P0235Nat* o = (P0235Nat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8));
         o->v50(0x14);
-        vector vB = *(vector*)((char*)m_vars + 0x948);
-        vector vA = *(vector*)((char*)m_vars + 0x954);
-        object ob = P0235ObjFromHandle(SCR_ObjMe_C());
-        o = (P0235Nat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8));
-        o->v54(&ob, &vB, &vA, 0);
+        ((P0235Nat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8)))->v54(P0235ObjFromHandle(SCR_ObjMe_C()), *(vector*)((char*)m_vars + 0x948), *(vector*)((char*)m_vars + 0x954), 0);
     }
 }
 
@@ -1567,7 +1562,6 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_InitRafale() {
 }
 
 // ---- Enemy_UpdateRafale (684 bytes) ----
-// NONMATCHING: 99.6% vector local load order differs from original
 void RS2_EnemyJackalBossPayne_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
     char* vars = (char*)m_vars;
@@ -1616,11 +1610,7 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_UpdateRafale() {
         if (P0235_VI(0x8a8) != 0) {
             P0235Nat* o = (P0235Nat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8));
             o->v50(0x14);
-            vector vB = *(vector*)((char*)m_vars + 0x948);
-            vector vA = *(vector*)((char*)m_vars + 0x954);
-            object ob = P0235ObjFromHandle(SCR_ObjMe_C());
-            o = (P0235Nat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8));
-            o->v54(&ob, &vB, &vA, 0);
+            ((P0235Nat*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x8a8)))->v54(P0235ObjFromHandle(SCR_ObjMe_C()), *(vector*)((char*)m_vars + 0x948), *(vector*)((char*)m_vars + 0x954), 0);
         }
         P0235_VF(0x9a0) = TIME_Get_C();
         P0235_VI(0x998) = P0235_VI(0x998) - 1;
