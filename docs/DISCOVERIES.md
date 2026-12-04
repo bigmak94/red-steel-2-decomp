@@ -842,3 +842,9 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `vector q = cur; q.z = h;` gives word copy + one stfs; `vector(cur.x, cur.y, h)` calls the ctor.
 - Engine out-pointer calls (Normalize, Cross, M44FromEulerAngles) whose results sit below all named locals: by-value
   inline wrappers called inside the consuming expression (six functions).
+
+## Placeholders: P0001 TutorialManager (10 -> 34/34, file fully matched)
+- Inline vector subtraction (fsubs inline, then `bl __ct__6vectorFfff`): `inline __attribute__((always_inline))
+  VSub(a, b)` returning `vector(a.x-b.x, ...)`; `a - b` emits a `bl __mi__` call.
+- Key-array loops with a call inside: `keys[i*4]` indexing; the object pointer filled in the loop declared
+  uninitialised before the loop to take the higher register.
