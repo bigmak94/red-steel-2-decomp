@@ -773,7 +773,7 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_InitiliazeSettings() {
 }
 
 
-// NONMATCHING: 99% register choice for m_initVars reloads around offsets 0x30ec-0x3104 differs
+// NONMATCHING: 99.0% scheduling only: the li burst after the 0x3110 store starts one store later than the original (0x30f0 vs 0x30ec); stores, values and order identical (see DISCOVERIES round 6 batch 1)
 void RS2_EnemyEnforcerSupport_libs::Enemy_InitiliazeAttackDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_InitiliazeAttackDescriptor();

@@ -213,7 +213,6 @@ long SCR_IsModel_C(SCR* scr, unsigned long id);
 struct SCR_tt_Trigger_;
 long SCR_IsValidTrigger_C(SCR_tt_Trigger_* t);
 void SCR_CallTrigger_C(SCR_tt_Trigger_* t);
-static OBJ* lbl_1_bss_C8C;
 float MTH_FloatRand_C(float a, float b);
 long MTH_IntRand_C(long a, long b);
 void BreakableManager_RegisterBreakable_(void);
@@ -225,7 +224,7 @@ void OBJ_ControlRenderSet_C(OBJ* o, long v);
 void DBG_TraceEOL_C(SCR* s, long v);
 void DBG_TraceString_C(SCR* s, long v, char* str);
 void* SCR_CreateSignal_(void);
-class RS2_PickUpManager_libs { public: void SetPickUpDelayed(float f); };
+class RS2_PickUpManager_libs { public: void PickUpManager_SetPickUpDelayed(float f); void PickUpManager_Use(object a, long b, long c, long d, long e, float f, object g, object h, long i); };
 class RS2_Breakable_Manager_libs { public: void BreakableManager_UnregisterBreakableByObj(object o); void BreakableManager_RegisterBreakable(object o); };
 void* SCR_go_GetNativeObject_(void);
 long SCR_IsModel_C(SCR* scr, unsigned long id);
@@ -251,6 +250,7 @@ class RS2_Targetting_Manager_libs { public: void TgtMgr_RemoveTarget(object o); 
 
 void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
+static OBJ* lbl_1_bss_C8C;
 static OBJ* lbl_1_bss_C90;
 static unsigned long lbl_1_bss_C88[4];
 
@@ -310,7 +310,6 @@ long RS2_Breakable_StateLess_libs::Breakable_StateLess_OnApply(ViD_tt_Stock_& st
 }
 
 
-// NONMATCHING: 96.9% long per-type table and signal setup; frame/register layout differs, last MDF_ApplyDistSet args not reproduced
 void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Breakable_Fake_libs::BreakableFake_Init();
@@ -371,9 +370,7 @@ void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
         ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_C8C, 0, 0)))->BreakableManager_RegisterBreakable(ob);
     }
     if (!(((long*)m_vars)[0] & 2) && !(((long*)m_vars)[0] & 4) && (((long*)m_initVars)[1] & 0x80000)) {
-        ObjFromHandle ob(SCR_ObjMe_C());
-        object h = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGet(ob);
-        ((long*)m_initVars)[0x12c / 4] = (long)h.m_handle;
+        ((long*)m_initVars)[0x12c / 4] = (long)((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGet(ObjMe()).m_handle;
         if (((long*)m_initVars)[0x12c / 4] != 0) {
             vector pos;
             OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
@@ -390,24 +387,30 @@ void RS2_Breakable_StateLess_libs::BreakableFake_Init() {
     }
     SCR_tt_Signal_ sig1;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig1, m_scr, "Breakable_StateLess_OnDestroy", &RS2_Breakable_StateLess_libs::TRIGGER_Breakable_StateLess_OnDestroy);
-    SCR_CBAdd_C(m_scr, 0xd, &sig1);
+    SCR_CBAdd_C(m_scr, 0xdffff, &sig1);
     SCR_tt_Signal_ sig2;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig2, m_scr, "Breakable_StateLess_OnApply", &RS2_Breakable_StateLess_libs::TRIGGER_Breakable_StateLess_OnApply);
-    ((long*)m_initVars)[0x16c / 4] = SCR_CBAdd_C(m_scr, 0x14, &sig2);
+    ((long*)m_initVars)[0x16c / 4] = SCR_CBAdd_C(m_scr, 0x14ffff, &sig2);
     SCR_tt_Signal_ sig3;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig3, m_scr, "Breakable_StateLess_OnApply", &RS2_Breakable_StateLess_libs::TRIGGER_Breakable_StateLess_OnApply);
-    ((long*)m_initVars)[0x170 / 4] = SCR_CBAdd_C(m_scr, 0x15, &sig3);
+    ((long*)m_initVars)[0x170 / 4] = SCR_CBAdd_C(m_scr, 0x15ffff, &sig3);
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
-    MDF_ApplyDistSet_C((MDF*)m_scr, 0, (long)(1.0f + *(float*)((char*)m_initVars + 0x134)));
+    MDF_ApplyDistSet_C((MDF*)m_scr, (long)(1.0f + *(float*)((char*)m_initVars + 0x134)), (long)(1.0f + *(float*)((char*)m_initVars + 0x134)));
 }
 
 
-// NONMATCHING: 81.7% grid-tag loops (int->float index conversions and vector temporaries) not reproduced exactly
 void RS2_Breakable_StateLess_libs::BreakableStateLess_NotifyTagGrid() {
     SCR2CPP_Context ctx(m_scr);
+    vector pos;
+    vector mn;
+    vector mx;
+    vector hor;
+    vector sight;
+    vector r;
+    vector t;
+    long mode;
+    long apply = 0;
     long* vars = (long*)m_vars;
-    long mode = 0;
-    long r5 = 0;
     if (vars[1] == 0) {
         return;
     }
@@ -418,88 +421,128 @@ void RS2_Breakable_StateLess_libs::BreakableStateLess_NotifyTagGrid() {
         if (!(vars[1] & 2)) {
             return;
         }
-        vars[1] = vars[1] & ~0xa;
-        if (!(((long*)m_initVars)[1] & 2)) {
-            mode = 9;
-            r5 = 1;
-        } else {
+        vars[1] = vars[1] & ~9;
+        if (((long*)m_initVars)[1] & 2) {
             mode = 0;
+        } else {
+            mode = 9;
+            apply = 1;
         }
     }
-    void* mdf = OBJ_MDFGet_C(m_obj, 3, r5);
-    if (mdf == 0) {
-        return;
-    }
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    vector mn;
-    vector mx;
-    VIS_BVMinGet_C((VIS*)mdf, (MTH_tt_Vector3*)&mn);
-    VIS_BVMaxGet_C((VIS*)mdf, (MTH_tt_Vector3*)&mx);
-    vector hor;
-    OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hor);
-    vector sight;
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-    float fy = mx.y - mn.y;
-    float fx = mx.x - mn.x;
-    vector t;
-    MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&t);
-    mn = t;
-    long i = 0;
-    for (i = 0; (float)i < fy; i++) {
-        long j = 0;
+    void* mdf = OBJ_MDFGet_C(m_obj, 3, apply);
+    if (mdf != 0) {
+        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
+        VIS_BVMinGet_C((VIS*)mdf, (MTH_tt_Vector3*)&mn);
+        VIS_BVMaxGet_C((VIS*)mdf, (MTH_tt_Vector3*)&mx);
+        OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hor);
+        OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
+        float fy = mx.y - mn.y;
+        float fx = mx.x - mn.x;
+        MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&mn, (MTH_tt_Vector3*)&t);
+        mn = t;
+        long j;
+        long i;
+        GRI* g;
+        for (i = 0; (float)i < fy; i++) {
+            for (j = 0; (float)j < fx; j++) {
+                r = pos + mn + sight * (float)i + hor * (float)j;
+                g = GRID_GetBestGrid_C((MTH_tt_Vector3*)&r);
+                if (g) GRID_Tag_C(g, (MTH_tt_Vector3*)&r, 1, mode);
+            }
+            r = pos + mn + sight * (float)i + hor * fx;
+            g = GRID_GetBestGrid_C((MTH_tt_Vector3*)&r);
+            if (g) GRID_Tag_C(g, (MTH_tt_Vector3*)&r, 1, mode);
+        }
         for (j = 0; (float)j < fx; j++) {
-            vector p = pos + mn;
-            vector q = p + sight * (float)i;
-            vector r = q + hor * (float)j;
-            GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
+            r = pos + mn + sight * fy + hor * (float)j;
+            g = GRID_GetBestGrid_C((MTH_tt_Vector3*)&r);
+            if (g) GRID_Tag_C(g, (MTH_tt_Vector3*)&r, 1, mode);
         }
-        {
-            vector p = pos + mn;
-            vector q = p + sight * (float)i;
-            vector r = q + hor * fx;
-            GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
-        }
-    }
-    for (long j = 0; (float)j < fx; j++) {
-        vector p = pos + mn;
-        vector q = p + sight * fy;
-        vector r = q + hor * (float)j;
-        GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
-    }
-    {
-        vector p = pos + mn;
-        vector q = p + sight * fy;
-        vector r = q + hor * fx;
-        GRID_Tag_C(GRID_GetBestGrid_C((MTH_tt_Vector3*)&r), (MTH_tt_Vector3*)&r, 1, mode);
+        r = pos + mn + sight * fy + hor * fx;
+        g = GRID_GetBestGrid_C((MTH_tt_Vector3*)&r);
+        if (g) GRID_Tag_C(g, (MTH_tt_Vector3*)&r, 1, mode);
     }
 }
 
 
-// NONMATCHING: 59.9% SfxManager_Fx_Launch by-value vector/object argument copies not reproduced (known open problem)
+static inline vector BSL_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+static inline vector BSL_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+static inline vector BSL_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 void RS2_Breakable_StateLess_libs::BreakableFake_PlaySfx() {
     SCR2CPP_Context ctx(m_scr);
-    vector base = *(vector*)((char*)m_initVars + 0x40);
-    vector bank;
-    OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&bank);
-    vector sight;
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    ObjFromHandle o1(SCR_ObjMe_C());
-    ObjFromHandle o2(0);
-    ObjFromHandle o3(0);
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(o1, *(long*)((char*)m_initVars + 0x8), o2, -1, o3, pos, sight, base, bank, 1, 1.0f, *(float*)((char*)m_initVars + 0x3c), 0);
-    ;
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), *(long*)((char*)m_initVars + 0x8), ObjFromHandle(0), -1, ObjFromHandle(0), BSL_PosOf(m_obj), BSL_SightOf(m_obj), BSL_BankOf(m_obj), *(vector*)((char*)m_initVars + 0x40), 1, 1.0f, *(float*)((char*)m_initVars + 0x3c), 0);
 }
 
 
-// NONMATCHING: 60.0% by-value S_DamageContext copy for the base call and the pickup branch are not reproduced
+struct BSL_DC_POD { long w00; long w04; long w08; long w0C; long w10; long w14; long w18; long w1C; long w20; long w24; long w28; long w2C; float f30; float f34; float f38; float f3C; long v40; long v44; long v48; long v4C; long v50; long v54; long v58; long v5C; long v60; float f64; long w68; long w6C; long w70; };
+extern "C" void Actor_TakeDamage__23RS2_Breakable_Fake_libsF15S_DamageContext(void*, BSL_DC_POD*);
+inline __attribute__((always_inline)) void BSL_DC_Copy(BSL_DC_POD* d, const BSL_DC_POD* sp) {
+    long tw00 = *(volatile long*)&sp->w00;
+    long tw04 = sp->w04;
+    long tw08 = sp->w08;
+    long tw0C = sp->w0C;
+    long tw10 = sp->w10;
+    long tw14 = sp->w14;
+    long tw18 = sp->w18;
+    long tw1C = sp->w1C;
+    long tw20 = sp->w20;
+    long tw24 = sp->w24;
+    long tw28 = sp->w28;
+    long tw2C = sp->w2C;
+    float tf30 = sp->f30;
+    float tf34 = sp->f34;
+    float tf38 = sp->f38;
+    float tf3C = sp->f3C;
+    long tv40 = sp->v40;
+    long tv44 = sp->v44;
+    long tv48 = sp->v48;
+    long tv4C = sp->v4C;
+    long tv50 = sp->v50;
+    long tv54 = sp->v54;
+    long tv58 = sp->v58;
+    long tv5C = sp->v5C;
+    long tv60 = sp->v60;
+    float tf64 = sp->f64;
+    long tw68 = sp->w68;
+    long tw6C = sp->w6C;
+    long tw70 = sp->w70;
+    *(volatile long*)&d->w00 = tw00;
+    d->w04 = tw04;
+    d->w08 = tw08;
+    d->w0C = tw0C;
+    d->w10 = tw10;
+    d->w14 = tw14;
+    d->w18 = tw18;
+    d->w1C = tw1C;
+    d->w20 = tw20;
+    d->w24 = tw24;
+    d->w28 = tw28;
+    d->w2C = tw2C;
+    d->f30 = tf30;
+    d->f34 = tf34;
+    d->f38 = tf38;
+    d->f3C = tf3C;
+    d->v40 = tv40;
+    d->v44 = tv44;
+    d->v48 = tv48;
+    d->v4C = tv4C;
+    d->v50 = tv50;
+    d->v54 = tv54;
+    d->v58 = tv58;
+    d->v5C = tv5C;
+    d->v60 = tv60;
+    d->f64 = tf64;
+    d->w68 = tw68;
+    d->w6C = tw6C;
+    *(volatile long*)&d->w70 = tw70;
+}
+// NONMATCHING: 99.5% case 5 compiles to a plain bne where the original has `beq next; bne ok`. The base call
+// copies S_DamageContext inline (all loads, then stores): emulated with a POD copy + direct call of the base symbol.
 void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
+    unsigned long* K = lbl_1_bss_C88;
     SCR2CPP_Context ctx(m_scr);
-    unsigned long flags = *(unsigned long*)((char*)m_initVars + 0x14);
-    long* vars = (long*)m_vars;
-    if (!(vars[0] & 2)) {
+    if (!(((long*)m_vars)[0] & 2)) {
+        unsigned long flags = *(unsigned long*)((char*)m_initVars + 0x14);
         if (flags & 0x80) {
             if (c.o0.m_handle == 0) {
                 return;
@@ -508,7 +551,7 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
             if (mdf == 0) {
                 return;
             }
-            if (!SCR_IsModel_C((SCR*)mdf, lbl_1_bss_C88[0])) {
+            if (!SCR_IsModel_C((SCR*)mdf, K[0])) {
                 return;
             }
         } else {
@@ -537,40 +580,43 @@ void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
                     if (!(flags & 0x40)) return;
                 }
                 break;
-            default:
-                break;
             }
         }
     }
-    if (vars[0] & 1) {
+    if (((long*)m_vars)[0] & 1) {
         if (*(long*)((char*)m_initVars + 0x34) > 0) {
-            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_C88[3], 0, 0)))->SetPickUpDelayed(0.0f);
+            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[3], 0, 0)))->PickUpManager_SetPickUpDelayed(0.0f);
+            ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[3], 0, 0)))->PickUpManager_Use(ObjMe(), *(long*)((char*)m_initVars + 0x20), *(long*)((char*)m_initVars + 0x34), *(long*)((char*)m_initVars + 0x28), *(long*)((char*)m_initVars + 0x24), (float)*(long*)((char*)m_initVars + 0x2c), ObjFromHandle(*(long*)((char*)m_initVars + 0x30)), ObjFromHandle(*(long*)((char*)m_initVars + 0x38)), 1);
         }
         if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x4c))) {
             SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x4c));
         }
         if (*(long*)((char*)m_initVars + 0x164) != 0) {
-            ObjFromHandle ob(SCR_ObjMe_C());
-            ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ob);
+            ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ObjMe());
             *(long*)((char*)m_initVars + 0x164) = 0;
         }
-        if (vars[1] != 0) {
-            ObjFromHandle ob(SCR_ObjMe_C());
-            ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_C88[1], 0, 0)))->BreakableManager_UnregisterBreakableByObj(ob);
+        if (((long*)m_vars)[1] != 0) {
+            ((RS2_Breakable_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[1], 0, 0)))->BreakableManager_UnregisterBreakableByObj(ObjMe());
+        }
+        MDF_ControlApplySet_C((MDF*)m_scr, 0);
+        if ((((long*)m_initVars)[1] & 0x80000) && *(long*)((char*)m_initVars + 0x12c) != 0) {
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGiveBack(ObjFromHandle(*(long*)((char*)m_initVars + 0x12c)));
+            *(long*)((char*)m_initVars + 0x12c) = 0;
         }
     }
-    MDF_ControlApplySet_C((MDF*)m_scr, 0);
-    if ((flags & 0x80000) && *(long*)((char*)m_initVars + 0x12c) != 0) {
-        ObjFromHandle ob(*(long*)((char*)m_initVars + 0x12c));
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Sfx_SheriffStarHaloGiveBack(ob);
-        *(long*)((char*)m_initVars + 0x12c) = 0;
+    {
+        BSL_DC_POD tmp;
+        BSL_DC_Copy(&tmp, (const BSL_DC_POD*)&c);
+        Actor_TakeDamage__23RS2_Breakable_Fake_libsF15S_DamageContext(this, &tmp);
     }
-    RS2_Breakable_Fake_libs::Actor_TakeDamage(c);
     BreakableStateLess_NotifyTagGrid();
 }
 
 
-// NONMATCHING: 98.8% the flag-check/branch layout after the first if differs
+// keeps the out-of-line S_DamageContext copy constructor emitted in this unit like the original
+void P0344_DCUse(S_DamageContext);
+static void P0344_DCEmit(S_DamageContext* d) { P0344_DCUse(*d); }
+
 void RS2_Breakable_StateLess_libs::Breakable_StateLess_UpdateTargetting() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x130) == 0 && MTH_FloatNullEpsilon_C(*(float*)((char*)m_initVars + 0x160))) {
@@ -584,18 +630,14 @@ void RS2_Breakable_StateLess_libs::Breakable_StateLess_UpdateTargetting() {
     }
     {
         float d = OBJ_Dist_C(m_obj, lbl_1_bss_C90);
-        if (*(long*)((char*)m_initVars + 0x164) == 0) {
-            if (d < *(float*)((char*)m_initVars + 0x134)) {
-                ObjFromHandle o(SCR_ObjMe_C());
-                ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(o, *(long*)((char*)m_initVars + 0x130));
-                *(long*)((char*)m_initVars + 0x164) = 1;
-            }
-        } else if (*(volatile long*)((char*)m_initVars + 0x164) != 0) {
-            if (d > *(float*)((char*)m_initVars + 0x134)) {
-                ObjFromHandle o(SCR_ObjMe_C());
-                ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(o);
-                *(long*)((char*)m_initVars + 0x164) = 0;
-            }
+        if (*(long*)((char*)m_initVars + 0x164) == 0 && d < *(float*)((char*)m_initVars + 0x134)) {
+            ObjFromHandle o(SCR_ObjMe_C());
+            ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(o, *(long*)((char*)m_initVars + 0x130));
+            *(long*)((char*)m_initVars + 0x164) = 1;
+        } else if (*(long*)((char*)m_initVars + 0x164) != 0 && d > *(float*)((char*)m_initVars + 0x134)) {
+            ObjFromHandle o(SCR_ObjMe_C());
+            ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)(SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(o);
+            *(long*)((char*)m_initVars + 0x164) = 0;
         }
     }
 }

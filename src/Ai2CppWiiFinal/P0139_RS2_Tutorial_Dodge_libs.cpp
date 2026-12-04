@@ -244,7 +244,7 @@ void* RS2_Tutorial_Dodge_libs::RS2_Tutorial_Dodge_Functions_Init(SCR* scr) { ret
 static inline long& IVAR(void* iv, long off) { return *(long*)((char*)iv + off); }
 static inline RS2_Tutorial_Dummy_libs* DummyAt(void* vars) { return (RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)vars + 0x24)); }
 
-// NONMATCHING: 98.8% register allocation of GetText temporaries and object/this evaluation order in Activate calls
+#define HUDM ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))
 void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Tutorial_libs::RS2_Tutorial_Play();
@@ -265,9 +265,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
             DummyAt(m_vars)->DummyTuto_SetSkipDamage(1);
             if (Tutorial_WaitForTimer(0.2f, 0)) {
                 Tutorial_ReinitTimer(0);
-                unsigned short* t3 = RS2_Tutorial_GetText(0x953023c4, 3);
-                unsigned short* t2 = RS2_Tutorial_GetText(0x953023c4, 2);
-                HudAt()->Hud_TutorialText_SplashScreen_Open(3, t3, t2);
+                HUDM->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(0x953023c4, 3), RS2_Tutorial_GetText(0x953023c4, 2));
                 IVAR(m_initVars, 0x50) = 3;
             }
         } else {
@@ -285,9 +283,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                     Tutorial_ReinitTimer(0);
                     HudAt()->Hud_TutorialTooltips_Multi_Disable();
                     HudAt()->Hud_TutorialTooltips_Disable();
-                    unsigned short* t2 = RS2_Tutorial_GetText(0x953023c4, 2);
-                    unsigned short* t6 = RS2_Tutorial_GetText(0x953023c4, 6);
-                    HudAt()->Hud_TutorialText_SplashScreen_Open(4, t6, t2);
+                    HUDM->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x953023c4, 6), RS2_Tutorial_GetText(0x953023c4, 2));
                     IVAR(m_initVars, 0x58) = 2;
                     IVAR(m_initVars, 0x50) = 0;
                     DummyAt(m_vars)->DummyTuto_FadeInRequest();
@@ -302,11 +298,9 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                     Tutorial_ReinitTimer(0);
                     DummyAt(m_vars)->DummyTuto_SetSkipDamage(0);
                     object o;
-                    DummyAt(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVAR(m_initVars, 0x30), o);
+                    DummyAt(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x30), o);
                     DummyAt(m_vars)->DummyTuto_NotifyFadeInEnd();
-                    unsigned short* t7 = RS2_Tutorial_GetText(0x953023c4, 7);
-                    unsigned short* t8 = RS2_Tutorial_GetText(0x953023c4, 8);
-                    HudAt()->Hud_TutorialText_SplashScreen_Open(3, t8, t7);
+                    HUDM->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(0x953023c4, 8), RS2_Tutorial_GetText(0x953023c4, 7));
                     IVAR(m_initVars, 0x50) = 3;
                 }
                 break;
@@ -329,8 +323,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                 if (IVAR(m_initVars, 0x74)) {
                     if (Tutorial_WaitForTimer(0.15f, 0)) {
                         Tutorial_ReinitTimer(0);
-                        unsigned short* t9 = RS2_Tutorial_GetText(0x953023c4, 9);
-                        HudAt()->Hud_TutorialTooltips_AddToStack(0, 0x118, t9, -1.0f);
+                        HUDM->Hud_TutorialTooltips_AddToStack(0, 0x118, RS2_Tutorial_GetText(0x953023c4, 9), -1.0f);
                         HudAt()->Hud_TutorialText_Disable();
                         IVAR(m_initVars, 0x74) = 0;
                     }
@@ -357,9 +350,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                     Tutorial_ReinitTimer(0);
                     HudAt()->Hud_TutorialTooltips_Multi_Disable();
                     HudAt()->Hud_TutorialTooltips_Disable();
-                    unsigned short* t7 = RS2_Tutorial_GetText(0x953023c4, 7);
-                    unsigned short* t10 = RS2_Tutorial_GetText(0x953023c4, 10);
-                    HudAt()->Hud_TutorialText_SplashScreen_Open(4, t10, t7);
+                    HUDM->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x953023c4, 10), RS2_Tutorial_GetText(0x953023c4, 7));
                     IVAR(m_initVars, 0x58) = 3;
                     IVAR(m_initVars, 0x50) = 0;
                     DummyAt(m_vars)->DummyTuto_FadeInRequest();
@@ -375,11 +366,9 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                 if (Tutorial_WaitForTimer(0.38f, 0)) {
                     Tutorial_ReinitTimer(0);
                     object o;
-                    DummyAt(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(IVAR(m_initVars, 0x30), o);
+                    DummyAt(m_vars)->RS2_Tutorial_Dummy_Tutorials_Activate(*(long*)((char*)m_initVars + 0x30), o);
                     DummyAt(m_vars)->DummyTuto_NotifyFadeInEnd();
-                    unsigned short* t13 = RS2_Tutorial_GetText(0x953023c4, 13);
-                    unsigned short* t11 = RS2_Tutorial_GetText(0x953023c4, 11);
-                    HudAt()->Hud_TutorialText_SplashScreen_Open(3, t11, t13);
+                    HUDM->Hud_TutorialText_SplashScreen_Open(3, RS2_Tutorial_GetText(0x953023c4, 11), RS2_Tutorial_GetText(0x953023c4, 13));
                     IVAR(m_initVars, 0x50) = 3;
                 }
                 break;
@@ -402,8 +391,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                 if (IVAR(m_initVars, 0x74)) {
                     if (Tutorial_WaitForTimer(0.15f, 0)) {
                         Tutorial_ReinitTimer(0);
-                        unsigned short* t9 = RS2_Tutorial_GetText(0x953023c4, 9);
-                        HudAt()->Hud_TutorialTooltips_AddToStack(0, 0x118, t9, -1.0f);
+                        HUDM->Hud_TutorialTooltips_AddToStack(0, 0x118, RS2_Tutorial_GetText(0x953023c4, 9), -1.0f);
                         HudAt()->Hud_TutorialText_Disable();
                         IVAR(m_initVars, 0x74) = 0;
                         *(float*)((char*)m_initVars + 0x3c) = -1.0f;
@@ -431,9 +419,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
                     Tutorial_ReinitTimer(0);
                     HudAt()->Hud_TutorialTooltips_Multi_Disable();
                     HudAt()->Hud_TutorialTooltips_Disable();
-                    unsigned short* t13 = RS2_Tutorial_GetText(0x953023c4, 13);
-                    unsigned short* t12 = RS2_Tutorial_GetText(0x953023c4, 12);
-                    HudAt()->Hud_TutorialText_SplashScreen_Open(4, t12, t13);
+                    HUDM->Hud_TutorialText_SplashScreen_Open(4, RS2_Tutorial_GetText(0x953023c4, 12), RS2_Tutorial_GetText(0x953023c4, 13));
                     IVAR(m_initVars, 0x58) = 4;
                     IVAR(m_initVars, 0x50) = 0;
                 }
@@ -444,9 +430,7 @@ void RS2_Tutorial_Dodge_libs::RS2_Tutorial_Play() {
     } else if (IVAR(m_initVars, 0x58) == 4) {
         if (Tutorial_WaitForTimer(0.3f, 0)) {
             Tutorial_ReinitTimer(0);
-            unsigned short* t6 = RS2_Tutorial_GetText(0x95302416, 6);
-            unsigned short* t0 = RS2_Tutorial_GetText(0x953023c4, 0);
-            HudAt()->Hud_TutorialText_SplashScreen_Open(1, t0, t6);
+            HUDM->Hud_TutorialText_SplashScreen_Open(1, RS2_Tutorial_GetText(0x953023c4, 0), RS2_Tutorial_GetText(0x95302416, 6));
             HudAt()->Hud_TutorialTooltips_Disable();
             HudAt()->Hud_TutorialTooltips_Multi_Disable();
             RS2_Tutorial_CompleteTutorial();

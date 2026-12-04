@@ -989,3 +989,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   interface: `((SCR2CPP_BaseModel*)Nat(mod))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)src)`.
 - Inline-stored vector temp (three stfs, no ctor) passed as `&vector(...)`: init-list struct
   `(MTH_tt_Vector3*)&V3(0.1f, (float)j * 0.04f + 0.1f, 0.0f)`.
+
+## Round 6 batch 18 (P0139 Tutorial Dodge 17/17, P0344 Breakable StateLess 36 -> 40)
+- The "inline GetText args + macro this" recipe: the macro must not contain an inline helper (UnivField gets hoisted);
+  write `SCR_go_GetUniverseInit() + off` out in the macro.
+- A `long&`-returning inline accessor used as a call argument caches the base in a saved register before the `this`
+  call; a raw `*(long*)(iv+off)` reloads it afterwards like the original.
+- POD emulation of an inline S_DamageContext copy: make the first load and the first/last stores volatile to keep
+  "load all, store all" order.
+- By-value argument copy whose source is an engine call returning an object: `(long)Call(...).m_handle` inline.

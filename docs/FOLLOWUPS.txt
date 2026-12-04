@@ -215,3 +215,10 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   SfxManager_Fx_Launch object args reordered and float args (0.0f, 1.0f) (were swapped); P0202
   ApplyChargeDamages damage through Cast_Damage_LIB()->Actor_TakeDamage(ctx) (was two virtuals on the native object),
   ApplyPowerSlashDamages per-area call vtable slot 0x88 (was 0x8c).
+- Logic changes following the binary (round 6 batch 18, review): P0344 BreakableFake_Init SCR_CBAdd_C ids
+  0xdffff/0x14ffff/0x15ffff (were 0xd/0x14/0x15), MDF_ApplyDistSet((long)(1+x), (long)(1+x)); NotifyTagGrid mask ~9
+  (was ~0xa), GRID_Tag_C null check, mode/apply branch inverted; UpdateTargetting if/else-if nesting; PlaySfx Fx_Launch
+  vector args pos, sight, bank, iv+0x40 (last two were swapped); Actor_TakeDamage calls PickUpManager_SetPickUpDelayed,
+  PickUpManager_Use restored, halo flag iv[1] & 0x80000, pickup/trigger/target/halo block inside if (vars[0] & 1).
+- OPEN (P0344): lbl_1_bss_C8C / C90 are declared as separate statics but in the original they are C88[1] (breakable
+  manager) and C88[2]; ours are never initialised by StaticInit. Needs four separate statics + per-file pooling pragmas.
