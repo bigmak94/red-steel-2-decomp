@@ -1386,45 +1386,34 @@ void RS2_EnemyNinjaTank_libs::Enemy_InitiliazeSettings() {
     *(long*)((char*)m_initVars + 0x2dd0) = 0;
 }
 
+inline vector NT_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NT_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector NT_AddV(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline __attribute__((always_inline)) vector NT_SubV(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
 // Enemy_CloneMyselfTwice__23RS2_EnemyNinjaTank_libsFv
-// NONMATCHING: 71.6% stack frame and local-variable layout differ (original frame 0xE0, ours 0x110); the two spawn blocks reuse stack slots
 void RS2_EnemyNinjaTank_libs::Enemy_CloneMyselfTwice() {
     SCR2CPP_Context ctx(m_scr);
+    long i = 0;
     long cnt = 0;
-    for (long i = 0; i < 0x80; i++) {
+    for (i = 0; i < 0x80; i++) {
         object e = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_GetEnemy(i);
-        if (e.m_handle) {
-            if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)e.m_handle, 0, 0)))->Pawn_GetPawnType() == 0x13)
+        void* hv = e.m_handle;
+        if (*(volatile long*)&e.m_handle != 0) {
+            if (((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)hv, 0, 0)))->Pawn_GetPawnType() == 0x13)
                 cnt++;
         }
     }
     if (cnt == 1) {
-        vector h70;
-        OBJ_HorizonGet_C(m_obj, &h70);
-        vector a7c(h70.x * 0.5f, h70.y * 0.5f, h70.z * 0.5f);
-        vector s88;
-        OBJ_SightGet_C(m_obj, &s88);
-        vector a94(s88.x + a7c.x, s88.y + a7c.y, s88.z + a7c.z);
-        vector aa0 = a94;
-        vector p;
-        OBJ_PosGet_C(m_obj, &p);
-        vector ab8 = p;
-        long tmp10 = *(long*)((char*)m_vars + 0x1d50);
-        object o14 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SpawnEnemy(0x13, ObjFromHandle(tmp10), ab8, aa0);
-        *(long*)((char*)m_vars + 0x2c28) = (long)o14.m_handle;
-        vector h1c;
-        OBJ_HorizonGet_C(m_obj, &h1c);
-        vector a28(h1c.x * 0.5f, h1c.y * 0.5f, h1c.z * 0.5f);
-        vector s34;
-        OBJ_SightGet_C(m_obj, &s34);
-        vector a40(s34.x - a28.x, s34.y - a28.y, s34.z - a28.z);
-        vector a4c = a40;
-        vector a58;
-        OBJ_PosGet_C(m_obj, &a58);
-        vector a64 = a58;
-        long tmp8 = *(long*)((char*)m_vars + 0x1d50);
-        object oc = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_SpawnEnemy(0x13, ObjFromHandle(tmp8), a64, a4c);
-        *(long*)((char*)m_vars + 0x2c2c) = (long)oc.m_handle;
+        *(long*)((char*)m_vars + 0x2c28) = (long)((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
+            ->EnemyManager_SpawnEnemy(0x13, *(object*)((char*)m_vars + 0x1d50), NT_PosOf(m_obj), NT_AddV(NT_SightOf(m_obj), NT_HorOf(m_obj) * 0.5f)).m_handle;
+        *(long*)((char*)m_vars + 0x2c2c) = (long)((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
+            ->EnemyManager_SpawnEnemy(0x13, *(object*)((char*)m_vars + 0x1d50), NT_PosOf(m_obj), NT_SubV(NT_SightOf(m_obj), NT_HorOf(m_obj) * 0.5f)).m_handle;
+        for (i = 0; i < 2; i++) {
+            if (*(long*)((char*)m_vars + i * 4 + 0x2c28) != 0) {
+                ((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + i * 4 + 0x2c28), 0, 0)))->Enemy_Display(0);
+            }
+        }
     } else {
         *(long*)((char*)m_vars + 0x2c28) = 0;
         *(long*)((char*)m_vars + 0x2c2c) = 0;

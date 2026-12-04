@@ -322,3 +322,22 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   (timer > 12 || target == 0). P0196 PawnPlr_DodgeMove side vector lost (block-local), circle path skipped the curve
   scaling, else-mode snap-distance approach (cap 31/dt) / aim x 13 (was x 5); MoveFunctions statics never written.
   P0248 Video statics never initialised (alias array).
+- Logic changes following the binary (round 7 batch 5, review): P0278 MissionBoard MagmaCallBack type 2 id 0x23b697ce
+  returned the inverted value. P0122 Okaji Sfx_AttackHitGround fx id is the 3rd (object) argument, -1 the 4th;
+  ENB_UpdateDrone MATANIM_SetInt_C args (armour material +0x728, 0, 3, alpha), timer threshold 0.98 (was 0.0),
+  alpha reset on armour break, SetAttractorOffset call restored, tail condition and armour destroy rewritten, clears
+  initVars+0xb25c (was 0xb2a4); ENB_ResetDrone MDF ids swapped, Fx_Launch object args; ENB_UpdateEarthquake
+  Actor_TakeDamage via Cast_Damage_LIB(), damage context copy 0x74 bytes (was 0x70); Pawn_GetLookAtPos uses m_vars
+  (was m_initVars), vAvgUpdate args and result. P0229 Enemy_CloneMyselfTwice missing loop hiding both clones.
+  P0318 InitiliazeComboDescriptor 8 record copies shifted by one word. P0408 statics never connected.
+  Open for the port: P0180 bss 618/61C never initialised (StaticInit writes 610.a8/.kC), P0366 bss D6C/D70
+  undefined (StaticInit writes D68[1..2]).
+- Logic changes following the binary (round 7 batch 7, review): P0336 SfxManager_UnRegisterGroup never unlinked the
+  instance (rewritten); SfxManager statics C44/C48 never written (RegisterGroup passed 0 to SCR_IsModel_C). P0270
+  SwitchWMP_LookAtFinished state-2 time test inverted. P0302 Gatling WeaponShoot hit position is m_initVars+0x2d4
+  (was m_vars), FloatMax arg 306.25f. P0001 Tutorial / Slash_Directional Cast_CheckPoint_LIB returned garbage;
+  Slash_Directional ctor did not set m_scr/m_obj/m_vars/m_initVars/m_staticVars. P0394 PlayerController bss EC0
+  undefined extern array -> 59 real statics. P0367 D78/D7C defined; D84/D88 share storage with the D80 block
+  (port must define them as one block).
+  PORT NOTE: P0185 DV_DealDamage matches only through a non-portable dummy-vtable workaround; the real source form
+  is in a comment above it - use that form for the native build.

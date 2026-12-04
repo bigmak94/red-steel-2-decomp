@@ -215,8 +215,11 @@ class RS2_Pawn_Player_libs { public:
     long PawnPlr_GetController();
     void PawnPlr_StartControlled(long v);
 };
-static void* lbl_1_bss_904;
-static void* lbl_1_bss_900;
+// unit statics, constructed by this unit's static initializer (fn_1_182EA4)
+static object lbl_1_bss_900;
+#define lbl_1_bss_900 (*(void**)&lbl_1_bss_900)
+static object lbl_1_bss_904;
+#define lbl_1_bss_904 (*(void**)&lbl_1_bss_904)
 #define IV(T, off) (*(T*)((char*)m_initVars + (off)))
 #define MV(T, off) (*(T*)((char*)m_vars + (off)))
 long SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&));

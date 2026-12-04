@@ -37,11 +37,13 @@ public:
 float OBJ_Dist_C(OBJ* a, OBJ* b);
 void MTH_VecLocalToGlobal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 long OBJ_IsDying_C(OBJ* o);
-static void* lbl_1_bss_1028[3];
+// This unit's statics (bss 0x1028..0x1033; 0x1028/0x102C are objects constructed by the unit's static initializer fn_1_26F3D0)
+object lbl_1_bss_1028;
+object lbl_1_bss_102C;
+void* lbl_1_bss_1030;
 class RS2_SliceVolumeManager_libs { public: void SliceVolumeManager_Unregister(long a); void SliceVolumeManager_FakeIsDestroyed(object o); };
 float MTH_FloatATan2_C(float y, float x);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
-extern void* lbl_1_bss_102C;
 class RS2_SfxManager_libs {
 public:
     long SfxManager_Fx_GetImpactSfxType(long a, long b);
@@ -817,7 +819,7 @@ void RS2_Woodman_libs::Actor_TakeDamage(S_DamageContext ctx) {
             if (m != 0) {
                 SND_Play_C((SNK*)m, VL(0x2c), (OBJ*)SCR_ObjMe_C(), 0);
             }
-            m = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1028[0], 0, 0);
+            m = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1028.m_handle, 0, 0);
             if (m != 0) {
                 ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)m))->SliceVolumeManager_FakeIsDestroyed(ObjMe());
             }
@@ -866,7 +868,7 @@ void RS2_Woodman_libs::Woodman_UpdateTargetting() {
         }
         return;
     } else {
-        float d = OBJ_Dist_C(m_obj, (OBJ*)lbl_1_bss_102C);
+        float d = OBJ_Dist_C(m_obj, (OBJ*)lbl_1_bss_102C.m_handle);
         if (VL(0x3c) == 0 && d < VF(0x44)) {
             ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_AddTarget(ObjMe(), VL(0x40));
             VL(0x3c) = 1;
@@ -956,8 +958,8 @@ long RS2_Woodman_libs::Woodman_GetSecondCutDir() {
 // ---------------------------------------------------------------------------
 long RS2_Woodman_libs::Woodman_DestroyUnregister(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    if (OBJ_IsDying_C((OBJ*)lbl_1_bss_1028[0]) == 0) {
-        void* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1028[0], 0, 0);
+    if (OBJ_IsDying_C((OBJ*)lbl_1_bss_1028.m_handle) == 0) {
+        void* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1028.m_handle, 0, 0);
         if (mdf != 0) {
             ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_Unregister(VL(0xe4));
         }
@@ -973,7 +975,7 @@ long RS2_Woodman_libs::TRIGGER_Woodman_DestroyUnregister(void* self, ViD_tt_Stoc
 // ---------------------------------------------------------------------------
 void RS2_Woodman_libs::Woodman_Base_StaticInit() {
     unsigned long hi = 0x1d300000;
-    unsigned long* p = (unsigned long*)lbl_1_bss_1028;
+    unsigned long* p = (unsigned long*)&lbl_1_bss_1028;
     p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(hi + 0x14f1, 0);
     p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0830030c, 0);
     p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(hi + 0x1111, 0);

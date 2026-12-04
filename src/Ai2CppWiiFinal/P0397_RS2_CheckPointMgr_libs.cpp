@@ -65,10 +65,13 @@ struct CPInit {
 // Helper: universe pointer biased by 0x10000 (addis r,r,1 in the asm)
 inline char* UNIVP() { return (char*)SCR_go_GetUniverseInit() + 0x10000; }
 
-// Statics (lbl_1_bss_FB0 holds three words: FB0+0, FB0+4, FB0+8)
-static unsigned long lbl_1_bss_FB0;
-static unsigned long lbl_1_bss_FB4;
-static unsigned long lbl_1_bss_FB8;
+// Unit statics: three objects constructed by this unit's static initializer (fn_1_263904)
+static object lbl_1_bss_FB0;
+#define lbl_1_bss_FB0 (*(unsigned long*)&lbl_1_bss_FB0)
+static object lbl_1_bss_FB4;
+#define lbl_1_bss_FB4 (*(unsigned long*)&lbl_1_bss_FB4)
+static object lbl_1_bss_FB8;
+#define lbl_1_bss_FB8 (*(unsigned long*)&lbl_1_bss_FB8)
 
 
 class RS2_CheckPointMgr_libs : public SCR2CPP_BaseModel, public virtual CheckPoint_LIB {
@@ -429,10 +432,9 @@ long RS2_CheckPointMgr_libs::TRIGGER_CheckPointMgr_FirstInit(void* self, ViD_tt_
 #pragma opt_propagation off
 
 void RS2_CheckPointMgr_libs::CheckPointMgr_Functions_StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_FB0;
-    p[2] = LOA_pt_KeySearchRealAddress(0x4d31326d, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x4d317880, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_FB8 = LOA_pt_KeySearchRealAddress(0x4d31326d, 0);
+    lbl_1_bss_FB4 = LOA_pt_KeySearchRealAddress(0x4d317880, 0);
+    lbl_1_bss_FB0 = LOA_pt_KeySearchRealAddress(0x06001962, 0);
 }
 #pragma pop
 

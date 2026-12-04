@@ -940,19 +940,14 @@ object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidate(vector origin, vector dir
     }
     return best;
 }
-// NONMATCHING: 70% f3/f4 parameter register order and temp stack layout
+inline const vector& GR_Ref2(const vector& v, const vector*) { return v; }
 object GEEA_Mover_libs::GEEA_Mover_GetDirBestCandidateRadius(vector origin, vector dir, float radius, float bestAngle, float f3, float f4) {
     SCR2CPP_Context ctx(m_scr);
     if (MTH_VecNull_C(&dir)) {
-        object r;
-        return r;
+        return object();
     }
-    vector n;
-    MTH_VecNormalize_C(&dir, &n);
-    vector s(n.x * f3, n.y * f3, n.z * f3);
-    float a = 2.0f * f3 + radius;
-    float b = f3 + f4;
-    return GEEA_Mover_GetDirBestCandidate(origin - s, dir, a * a, bestAngle, b * b);
+    vector* n;
+    return GEEA_Mover_GetDirBestCandidate(origin - GR_Ref2(vector(n->x * f3, n->y * f3, n->z * f3), n = &CV_Normed(dir)), dir, (2.0f * f3 + radius) * (2.0f * f3 + radius), bestAngle, (f3 + f4) * (f3 + f4));
 }
 vector GEEA_Mover_libs::GEEA_Mover_GetDirToCandidateRadius(vector origin, vector dir, float radius, object obj) {
     SCR2CPP_Context ctx(m_scr);

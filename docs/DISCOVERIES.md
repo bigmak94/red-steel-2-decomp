@@ -1157,3 +1157,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   `volatile` on only the first source load gives "load all, then store all".
 - A file spanning two units with pooled bss: put the later unit's statics first so the pool base is its label.
 - An odd frame offset for a local float array can mean the original array was larger (`float tmp[5]`, 4 used).
+- MWCC turns a >= 5-test `if (x == K1) ... else if` chain into a switch; raw hex literals against a `long` field
+  (mixed signed/unsigned compares) keep the original sequential chain. A linear beq block is a real `switch`.
+- One-iteration loop `for (i = 0; i < 1; i++)` + long-array indexing reproduces `addis rI,1; subi; lwzx` with i in
+  a register (ResetDrone 25% -> OK).
+- Inline S_DamageContext argument copy SOLVED (DV_DealDamage): always_inline POD copy, all loads in field order then
+  all stores, only the first load volatile, call through a dummy `: public virtual SCR2CPP_Root` class at the slot.
+  Not portable: keep the natural form in a comment for the native build. Check dummy-vtable slots against the asm.
+- Offset-0 pooled string (`addi r5,r29,0`) fixed: with the three pooling pragmas write the strings as literals in
+  that function and move the file's other `static const char` blobs after it.
+- A constant kept in a saved register with no propagation: re-assign the same literal in an unrelated branch.
+- `(cnt-1)*S + off`: folded in target -> `INST(cnt, off - S)`; kept subi -> `cnt - 1`.
+- One named `object x = ObjMe();` can switch inlining off for a whole function: pass object/vector args inline.
+- A static initializer never inlines a struct ctor or placement new; only plain global `object` variables give
+  `b __ct__6objectFv`.

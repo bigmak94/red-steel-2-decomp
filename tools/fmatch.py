@@ -59,6 +59,18 @@ MODULE_DIRS = {
     "Ai2CppWiiFinal": BUILD / "Ai2CppWiiFinal",
 }
 
+# Source directories (first path component under src/) whose files belong to main.dol. Used to pick the
+# compiler flags when `check` is given no symbol and no --module (RSO files keep the old default).
+MAIN_SRC_DIRS = ("LyN",)
+
+
+def module_for_path(src):
+    try:
+        parts = Path(src).resolve().relative_to(ROOT / "src").parts
+    except ValueError:
+        return None
+    return "main" if parts and parts[0] in MAIN_SRC_DIRS else None
+
 
 def load_flags():
     with open(FLAGS_FILE, encoding="utf-8") as f:
@@ -344,7 +356,7 @@ def cmd_check(args):
         if args.symbols:
             e = idx.get(args.symbols[0])
             mod_hint = e["module"] if e else None
-        mod = args.module or mod_hint or "Ai2CppWiiFinal"
+        mod = args.module or mod_hint or module_for_path(src) or "Ai2CppWiiFinal"
         cc = args.cc or flagsdb[mod]["cc"]
         flags = flagsdb["common"] + flagsdb[mod]["flags"] + ["-i", os.environ.get("FMATCH_INCLUDE", str(ROOT / "include")), "-i", str(src.parent)]
         if args.flags:

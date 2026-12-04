@@ -457,100 +457,83 @@ void RS2_WeaponGatling_libs::Weapon_PlayImpactSFX(long a, const vector v1, const
 }
 
 
-// NONMATCHING: 54.6% vector locals get default-ctor calls and the guard ctor is not inlined; control flow is right
+#define GT_VF1(p) virtual void p();
+#define GT_VF4(p) GT_VF1(p##a) GT_VF1(p##b) GT_VF1(p##c) GT_VF1(p##d)
+#define GT_VF16(p) GT_VF4(p##a) GT_VF4(p##b) GT_VF4(p##c) GT_VF4(p##d)
+// native object of the hit owner (vptr at +4): slot 0x40 = (long), slot 0x13c = (MDF*, vector, vector)
+class GT_Native : public virtual SCR2CPP_Root {
+public:
+    GT_VF4(a) GT_VF4(b) GT_VF4(c) GT_VF1(d0) GT_VF1(d1)
+    virtual void Slot40(long);
+    GT_VF16(e) GT_VF16(f) GT_VF16(g) GT_VF4(h) GT_VF4(i) GT_VF4(k) GT_VF1(j0) GT_VF1(j1)
+    virtual void Slot13C(long, vector, vector);
+};
+inline void GT_AddX(vector& a, const vector& b) { a.x += b.x; }
+inline void GT_AddY(vector& a, const vector& b) { a.y += b.y; }
+inline void GT_AddZ(vector& a, const vector& b) { a.z += b.z; }
+inline void GT_AddTo(vector& a, const vector& b) { GT_AddX(a, b); GT_AddY(a, b); GT_AddZ(a, b); }
+inline const vector& GT_Ref(const vector& v) { return v; }
+inline vector GT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GT_L2G(OBJ* o, vector* v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)v, (MTH_tt_Vector3*)&r); return r; }
+inline vector GT_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector GT_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GT_RayPos() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
+inline vector GT_RayNormal() { vector r; RAY_NormalGet_C((MTH_tt_Vector3*)&r); return r; }
+// was: hit-position vector at m_initVars+0x2d4 was read/written at m_vars+0x2d4; dead MTH_FloatMax_C argument 0.0f -> 306.25f
+// NONMATCHING: 99.7% logic verified against the asm; HieGetFather loop copy order (mr r0/r27) only
 void RS2_WeaponGatling_libs::WeaponShoot(object o, vector v5, vector v6, long) {
     SCR2CPP_Context ctx(m_scr);
-    vector l160, l16c;
-    MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)&GV(vector, 0x5c), (MTH_tt_Vector3*)&l160);
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&l16c);
-    vector l19c = l16c + l160;
-    vector l154(0.0f, 0.0f, -0.1f);
-    v5 += l154;
-    vector l190 = v5 - l19c;
-    vector l184 = v6 - l19c;
-    vector l148;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&l190, (MTH_tt_Vector3*)&l148);
-    l190 = l148;
-    vector l13c;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&l184, (MTH_tt_Vector3*)&l13c);
-    l184 = l13c;
-    vector ldc = GV(vector, 0x5c);
-    vector le8(0.0f, 0.0f, 0.0f);
-    vector lf4 = le8;
-    vector l100;
-    OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&l100);
-    vector l10c(-l100.x, -l100.y, -l100.z);
-    vector l118 = l10c;
-    vector l124(0.0f, 0.0f, 0.0f);
-    vector l130 = l124;
-    object l1c = ObjMe();
-    object l20;
-    object l24 = ObjMe();
-    SFX()->SfxManager_Fx_Launch(l24, 0x20006, l20, -1, l1c, l130, l118, lf4, ldc, 1, 1.0f, GV(float, 0x58), 0);
+    vector start = GT_PosOf(m_obj) + GT_L2G(m_obj, &GV(vector, 0x5c));
+    GT_AddTo(v5, vector(0.0f, 0.0f, -0.1f));
+    vector dir1 = v5 - start;
+    vector dir2 = v6 - start;
+    vector hitPos;
+    vector* hp;
+    OBJ* father;
+    OBJ* owner;
+    long hit;
+    long isModel;
+    MDF* mdf;
+    dir1 = GT_Normed(dir1);
+    dir2 = GT_Normed(dir2);
+    SFX()->SfxManager_Fx_Launch(ObjMe(), 0x20006, object(), -1, ObjMe(), vector(0.0f, 0.0f, 0.0f),
+        GT_Ref(vector(-hp->x, -hp->y, -(hp = &GT_HorOf(m_obj))->z)), vector(0.0f, 0.0f, 0.0f), GV(vector, 0x5c), 1, 1.0f, GV(float, 0x58), 0);
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-    vector ld0 = l190 * 50.0f;
-    long hit = RAY_CastWorld_C((MTH_tt_Vector3*)&l19c, (MTH_tt_Vector3*)&ld0, 0);
-    long r26 = 0;
-    MDF* r25 = 0;
-    OBJ* r27 = 0;
+    hit = RAY_CastWorld_C((MTH_tt_Vector3*)&start, (MTH_tt_Vector3*)&(dir1 * 50.0f), 0);
+    isModel = 0;
     if (hit != 0) {
-        OBJ* owner = MDF_OwnerGet_C((MDF*)hit);
-        r27 = OBJ_HieGetFather_C(owner);
-        r25 = (MDF*)OBJ_MDFGet_C(owner, 0, 0);
-        if (r25 != 0) {
-            r26 = SCR_IsModel_C((SCR*)r25, lbl_1_bss_A94);
+        owner = MDF_OwnerGet_C((MDF*)hit);
+        father = OBJ_HieGetFather_C(owner);
+        mdf = (MDF*)OBJ_MDFGet_C(owner, 0, 0);
+        if (mdf != 0) {
+            isModel = SCR_IsModel_C((SCR*)mdf, lbl_1_bss_A94);
         }
-        while (r27 != 0 && (r25 == 0 || r26 == 0)) {
-            OBJ* f = OBJ_HieGetFather_C(r27);
-            MDF* m = (MDF*)OBJ_MDFGet_C(r27, 0, 0);
-            r27 = f;
-            r25 = m;
-            if (r25 != 0) {
-                r26 = SCR_IsModel_C((SCR*)r25, lbl_1_bss_A90);
+        while (father != 0 && (mdf == 0 || isModel == 0)) {
+            OBJ* f = OBJ_HieGetFather_C(father);
+            OBJ* cur = father;
+            father = f;
+            mdf = (MDF*)OBJ_MDFGet_C(cur, 0, 0);
+            if (mdf != 0) {
+                isModel = SCR_IsModel_C((SCR*)mdf, lbl_1_bss_A90);
             }
         }
         void* m27 = OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0);
-        if (r25 != 0 && r26 != 0) {
-            vector l178;
-            RAY_PosGet_C((MTH_tt_Vector3*)&l178);
-            vector lac = l19c - l178;
-            vector lb8 = lac;
-            vector lc4 = l178;
-            void* p = SCR_go_GetNativeObject((SCR*)m27);
-            void** vt = *(void***)((char*)p + 4);
-            ((void (*)(void*, long, vector*, vector*))vt[0x13c / 4])(p, (long)r25, &lc4, &lb8);
+        if (mdf != 0 && isModel != 0) {
+            RAY_PosGet_C((MTH_tt_Vector3*)&hitPos);
+            ((GT_Native*)SCR_go_GetNativeObject((SCR*)m27))->Slot13C((long)mdf, hitPos, start - hitPos);
         } else {
-            void* p = SCR_go_GetNativeObject((SCR*)m27);
-            void** vt = *(void***)((char*)p + 4);
-            ((void (*)(void*, long))vt[0x40 / 4])(p, 2);
-            vector l7c;
-            RAY_NormalGet_C((MTH_tt_Vector3*)&l7c);
-            vector l88 = l7c;
-            vector l94;
-            RAY_PosGet_C((MTH_tt_Vector3*)&l94);
-            vector la0 = l94;
-            long matId = RAY_MatIdGet_C();
-            object l18;
-            this->Weapon_PlayImpactSFX(matId, la0, l88, 1, l18);
+            ((GT_Native*)SCR_go_GetNativeObject((SCR*)m27))->Slot40(2);
+            this->Weapon_PlayImpactSFX(RAY_MatIdGet_C(), GT_RayPos(), GT_RayNormal(), 1, object());
         }
     }
     if (hit == 0) {
-        vector l64 = l190 * 1000.0f;
-        vector l70 = l19c + l64;
-        GV(vector, 0x2d4) = l70;
+        (*(vector*)((char*)m_initVars + 0x2d4)) = start + dir1 * 1000.0f;
     } else {
-        vector l4c;
-        RAY_PosGet_C((MTH_tt_Vector3*)&l4c);
-        vector l58 = l4c - l19c;
-        float nrm = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&l58);
-        MTH_FloatMax_C(0.1f, nrm - 0.0f);
-        vector l40;
-        RAY_PosGet_C((MTH_tt_Vector3*)&l40);
-        GV(vector, 0x2d4) = l40;
+        MTH_FloatMax_C(0.1f, MTH_VecSqrNorm_C((MTH_tt_Vector3*)&(GT_RayPos() - start)) - 306.25f);
+        (*(vector*)((char*)m_initVars + 0x2d4)) = GT_RayPos();
     }
-    vector l28 = GV(vector, 0x2d4);
-    ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(l19c, l28, 360.0f);
+    ((RS2_GunTrailManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13eac)))->GunTrailManager_AddTrail(start, (*(vector*)((char*)m_initVars + 0x2d4)), 360.0f);
 }
 
 #pragma dont_inline on
@@ -578,3 +561,8 @@ void RS2_WeaponGatling_libs::StaticInit() { WeaponAssaultRifle_Gatling_StaticIni
 void RS2_WeaponGatling_libs::Init(SCR* scr) {
     m_WeaponAssaultRifle_Gatling_Init_88 = (void*)WeaponAssaultRifle_Gatling_Init(scr);
 }
+
+// keeps the out-of-line vector::operator+= and object::object() instances emitted in this unit (as in the original)
+#pragma dont_inline on
+static void GT_KeepEmitted(vector& a, const vector& b) { a += b; object o; }
+#pragma dont_inline off

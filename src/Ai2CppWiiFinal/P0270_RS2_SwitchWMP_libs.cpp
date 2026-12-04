@@ -613,105 +613,76 @@ void RS2_SwitchWMP_libs::SwitchWMP_BlendLightning(float a, float b) {
     }
 }
 
-// NONMATCHING: 65.0% state machine temp vectors and stack layout
+inline vector SW_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SW_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline MTH_tt_Vector3* SW_VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
+inline vector SW_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+// was: inverted wait in state 2 (started the second synchro while TIME < end time instead of once it is reached)
+// NONMATCHING: logic verified against the asm
 long RS2_SwitchWMP_libs::SwitchWMP_LookAtFinished() {
     SCR2CPP_Context ctx(m_scr);
-    if (SWV_L(0x3a0) == 0) { return 1; }
-    vector p11c;
-    OBJ_PosGet_C(MDF_OwnerGet_C((MDF*)UNIV_RAW(0x13e6c)), &p11c);
+    if (SWV_L(0x3a0) == 0) goto R1;
     vector v134;
-    v134 = p11c;
-    v134.z = v134.z + 1.6f;
-    vector p104;
-    OBJ_PosGet_C((OBJ*)SWV_P(0x3a0), &p104);
     vector v128;
-    v128 = p104 - v134;
-    vector vf8;
-    MTH_VecNormalize_C(&v128, &vf8);
-    v128 = vf8;
-    long st = SWI_L(0xdf8);
-    if (st == 0) {
+    v134 = SW_PosOf(MDF_OwnerGet_C((MDF*)UNIV_RAW(0x13e6c)));
+    v134.z += 1.6f;
+    v128 = SW_PosOf((OBJ*)SWV_P(0x3a0)) - v134;
+    v128 = SW_Normed(v128);
+    switch (SWI_L(0xdf8)) {
+    case 0:
         if (SWI_L(0xde0) != 0) {
-            vector vec;
-            OBJ_PosGet_C((OBJ*)SWV_P(0x3a8), &vec);
-            OBJ_PosSet_C((OBJ*)SWI_L(0xde0), &vec);
+            OBJ_PosSet_C((OBJ*)SWI_L(0xde0), &SW_PosOf((OBJ*)SWV_P(0x3a8)));
             MTH_tt_Matrix44 m190;
             OBJ_RotationGetM44_C((OBJ*)SWV_P(0x3a8), &m190);
             OBJ_RotationSetM44_C((OBJ*)SWI_L(0xde0), &m190);
-            vector ve0(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)SWI_L(0xde0), &v128, &ve0);
-            vector c8(0.0f, 0.0f, 0.0f);
-            vector d4 = c8;
-            vector bc = v128;
-            object ob = *(object*)&SWI_L(0xde0);
-            ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xde4), ob, d4, bc, 1, 1, 1, 1, 0);
-            SWI_L(0xdf4) = 1;
-            SWI_L(0xdf8) = 1;
+            OBJ_SightSet_C((OBJ*)SWI_L(0xde0), &v128, SW_VP(vector(0.0f, 0.0f, 1.0f)));
+            ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xde4), *(object*)&SWI_L(0xde0), vector(0.0f, 0.0f, 0.0f), v128, 1, 1, 1, 1, 0);
         } else {
-            vector a0(0.0f, 0.0f, 0.0f);
-            vector a98 = v128;
-            vector b0 = a0;
-            object o0;
-            ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xde4), o0, b0, a98, 0, 1, 1, 0, 0);
+            ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xde4), object(), vector(0.0f, 0.0f, 0.0f), v128, 0, 1, 1, 0, 0);
             ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_SetFixedCamera(1);
-            SWI_L(0xdf4) = 1;
-            SWI_L(0xdf8) = 1;
         }
-        return 0;
-    }
-    if (st == 1) {
+        SWI_L(0xdf4) = 1;
+        SWI_L(0xdf8) = 1;
+        break;
+    case 1:
         if (((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_IsSynchroFinished() != 0) {
             SWI_L(0xdf8) = 2;
             SWI_F(0xdfc) = SWI_F(0xde8) + TIME_Get_C();
             if (SWI_L(0xde0) != 0) {
-                vector v8c(0.0f, 0.0f, 1.0f);
-                OBJ_SightSet_C((OBJ*)SWI_L(0xde0), &v128, &v8c);
+                OBJ_SightSet_C((OBJ*)SWI_L(0xde0), &v128, SW_VP(vector(0.0f, 0.0f, 1.0f)));
             }
         }
-        return 0;
-    }
-    if (st == 2) {
-        if (TIME_Get_C() < SWI_F(0xdfc)) {
+        break;
+    case 2:
+        if (TIME_Get_C() >= SWI_F(0xdfc)) {
             if (SWI_L(0xde0) != 0) {
-                vector vec;
-                OBJ_PosGet_C((OBJ*)SWV_P(0x3a8), &vec);
-                OBJ_PosSet_C((OBJ*)SWI_L(0xde0), &vec);
+                OBJ_PosSet_C((OBJ*)SWI_L(0xde0), &SW_PosOf((OBJ*)SWV_P(0x3a8)));
                 MTH_tt_Matrix44 m150;
                 OBJ_RotationGetM44_C((OBJ*)SWV_P(0x3a8), &m150);
                 OBJ_RotationSetM44_C((OBJ*)SWI_L(0xde0), &m150);
-                vector c68(0.0f, 0.0f, 0.0f);
-                vector v74 = c68;
-                vector v5c = v128;
-                object ob = *(object*)&SWI_L(0xde0);
-                ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xdec), ob, v74, v5c, 1, 1, 1, 1, 0);
+                ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xdec), *(object*)&SWI_L(0xde0), vector(0.0f, 0.0f, 0.0f), v128, 1, 1, 1, 1, 0);
             } else {
-                vector sight;
-                OBJ_SightGet_C((OBJ*)SWV_P(0x3a8), &sight);
-                vector c50(0.0f, 0.0f, 0.0f);
-                vector v50 = c50;
-                vector v38 = sight;
-                object o10;
-                ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xdec), o10, v50, v38, 0, 1, 1, 0, 0);
+                ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_StartSynchro(SWI_F(0xdec), object(), vector(0.0f, 0.0f, 0.0f), SW_SightOf((OBJ*)SWV_P(0x3a8)), 0, 1, 1, 0, 0);
                 ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_SetFixedCamera(1);
             }
             SWI_L(0xdf8) = 3;
-            return 0;
+        } else if (SWI_L(0xde0) != 0) {
+            OBJ_SightSet_C((OBJ*)SWI_L(0xde0), &v128, SW_VP(vector(0.0f, 0.0f, 1.0f)));
         }
-        if (SWI_L(0xde0) != 0) {
-            vector v20(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)SWI_L(0xde0), &v128, &v20);
-        }
-        return 0;
-    }
-    if (st == 3) {
+        break;
+    case 3:
         if (((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_IsSynchroFinished() != 0) {
             if (SWI_L(0xde0) == 0) {
                 ((RS2_PlayerController_libs*)UNIV_NATIVE(0x13e70))->PC_SetFixedCamera(0);
             }
             return 1;
         }
-        return 0;
+        break;
     }
+    goto R0;
+R1:
+    return 1;
+R0:
     return 0;
 }
 
@@ -816,55 +787,57 @@ long RS2_SwitchWMP_libs::SwitchWMP_BlendHandPos() {
     return 1;
 }
 
-// NONMATCHING: 56.6% state dispatch chain layout
 void RS2_SwitchWMP_libs::SwitchWMP_CheckState() {
     SCR2CPP_Context ctx(m_scr);
     if (SWV_L(0x3e8) != 0) {
         ((RS2_Hud_libs*)UNIV_NATIVE(0x13e84))->RS2_Hud_IngredientTooltips_Off();
         SWV_L(0x3e8) = 0;
     }
-    long st = SWV_L(0x3fc);
-    if (st == 0) {
+    switch (SWV_L(0x3fc)) {
+    case 0:
         SwitchWMP_Activate(1);
         ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_Play_SynchroSwitchWMP();
         SWV_L(0x3fc) = 1;
-    } else if (st == 1) {
+        break;
+    case 1:
         if (((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_IsAnimFinished(1.0f) != 0) {
-            if (((RS2_InputManager_libs*)UNIV_NATIVE(0x13e78))->InputManager_GetCurrentInputDevice() == 1) {
-                SWV_L(0x3fc) = 2;
-                SWV_F(0x3d8) = 0.0f;
-                ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_Play_SynchroSwitchWMPRotate();
-            } else if (((RS2_InputManager_libs*)UNIV_NATIVE(0x13e78))->InputManager_IngredientValidateDetected() != 0) {
-                SWV_L(0x3fc) = 4;
-                ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_Play_DesynchroSwitchWMP();
-                SwitchWMP_TriggerOnEnding();
+            if (((RS2_InputManager_libs*)UNIV_NATIVE(0x13e78))->InputManager_GetCurrentInputDevice() != 1) {
+                if (((RS2_InputManager_libs*)UNIV_NATIVE(0x13e78))->InputManager_IngredientValidateDetected() != 0) {
+                    SWV_L(0x3fc) = 4;
+                    ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_Play_DesynchroSwitchWMP();
+                    SwitchWMP_TriggerOnEnding();
+                    return;
+                }
+                return;
             }
+            SWV_L(0x3fc) = 2;
+            SWV_F(0x3d8) = 0.0f;
+            ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_Play_SynchroSwitchWMPRotate();
         }
-    } else if (st == 2) {
+        break;
+    case 2:
         if (SwitchWMP_BlendHandPos() != 0) {
             SWV_L(0x3fc) = 3;
         }
-    } else if (st == 3) {
+        break;
+    case 3:
         SwitchWMP_Update();
-    } else if (st == 5) {
+        break;
+    case 5:
         if (SwitchWMP_ReinitHandPos() != 0) {
             SWV_L(0x3fc) = 4;
             ((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_Play_DesynchroSwitchWMP();
             SwitchWMP_TriggerOnEnding();
         }
-    } else if (st == 4) {
-        long go = 0;
-        if (((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_IsAnimFinished(SWI_F(0xdf0)) != 0) {
-            if (SWV_L(0x3a0) != 0) { go = 1; }
-        }
-        if (go == 0) {
-            if (((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_IsAnimFinished(1.0f) != 0 && SWV_L(0x3a0) == 0) { go = 1; }
-        }
-        if (go != 0) {
+        break;
+    case 4:
+        if ((((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_IsAnimFinished(SWI_F(0xdf0)) != 0 && SWV_L(0x3a0) != 0)
+            || (((RS2_Pawn_Player_libs*)UNIV_NATIVE(0x13e6c))->PawnPlr_IsAnimFinished(1.0f) != 0 && SWV_L(0x3a0) == 0)) {
             if (SwitchWMP_LookAtFinished() != 0) {
                 SWV_L(0x3f0) = 1;
             }
         }
+        break;
     }
 }
 

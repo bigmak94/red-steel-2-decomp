@@ -650,17 +650,17 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_GetColumn() {
     return r;
 }
 
-// NONMATCHING: 69.6% message-id dispatch chain layout (repeated C check, branch order) not reproduced
+// message-id dispatch (case 6 is a real switch; raw hex literals mix signed/unsigned compares, which keeps the other chains unconverted)
 long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned long* w = (unsigned long*)&stk;
+    long* w = (long*)&stk;
     long mission = SafePlaceMissionBoard_GetRollOverMission();
     long tab = SafePlaceMissionBoard_GetCurrentTabToSCid();
     long state = SP_NATIVE_QM()->QuestManager_GetQuestState(mission);
-    long t = (long)w[1];
-    if (t == 2) {
+    switch (w[1]) {
+    case 2:
         if (w[2] == 0x23b697ce) {
-            if (state == 1) { w[0] = 1; } else { w[0] = -1; }
+            w[0] = (state == 1) ? -1 : 1;
         } else if (w[2] == 0x4765a11d) {
             w[0] = SafePlaceMissionBoard_CheckNextTab();
         } else if (w[2] == 0xb6dcca23) {
@@ -672,31 +672,38 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_
         } else if (w[2] == 0xb6dcca23) {
             if (SP_NATIVE_QM()->QuestManager_QuestIsGhost(mission) != 0) { w[0] = 1; } else { w[0] = -1; }
         }
-        goto COMMON;
-    }
-    if (t == 6) {
-        if (w[2] == 0xddaf0fca) {
+        break;
+    case 6:
+        switch (w[2]) {
+        case (long)0xddaf0fca:
             w[0] = SP_NATIVE_QM()->QuestManager_GetQuestState(mission);
-        } else if (w[2] == 0xddf78411) {
+            break;
+        case (long)0xddf78411:
             w[0] = SP_NATIVE_QM()->QuestManager_GetQuestRelatedSafeplace(mission) + 1;
-        } else if (w[2] == 0xbed3c769) {
+            break;
+        case (long)0xbed3c769:
             w[0] = SafePlaceMissionBoard_GetCurrentTab();
-        } else if (w[2] == 0xd6b70c90) {
+            break;
+        case (long)0xd6b70c90:
             if (w[3] == 1) {
                 w[0] = SP_NATIVE_QM()->QuestManager_GetQuestState(mission);
             } else {
                 w[0] = -1;
             }
-        } else if (w[2] == 0xc30db6aa) {
+            break;
+        case (long)0xc30db6aa:
             w[0] = 1;
-        } else if (w[2] == 0x34af1c8c) {
-            w[0] = 1;
-        } else if (w[2] == 0xd6d9a4c0) {
-            w[0] = SP_NATIVE_QM()->QuestManager_GetQuestState(mission);
+            break;
+        default:
+            if (w[2] == (long)0x34af1c8c) {
+                w[0] = 1;
+            } else if (w[2] == (long)0xd6d9a4c0) {
+                w[0] = SP_NATIVE_QM()->QuestManager_GetQuestState(mission);
+            }
+            break;
         }
-        goto COMMON;
-    }
-    if (t == 4) {
+        break;
+    case 4:
         if (w[2] == 0x1e88850b) {
             *(long*)((char*)m_vars + 0x600) = 1;
         } else if (w[2] == 0x7b829f01) {
@@ -721,9 +728,8 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_
         } else if (w[2] == 0xe5b3da3f) {
             return 0;
         }
-        goto COMMON;
-    }
-    if (t == 5) {
+        break;
+    case 5:
         if (w[2] == 0xf0aad3e) {
             w[0] = SP_NATIVE_QM()->QuestManager_QuestName(mission);
         } else if (w[2] == 0xddaf0fca) {
@@ -737,7 +743,7 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_
         } else if (w[2] == 0x83df2623) {
             w[0] = SP_NATIVE_QM()->QuestManager_QuestReward(mission);
         } else if (w[2] == 0xd5f802cb) {
-            if ((long)tab >= 0) {
+            if (tab >= 0) {
                 if (w[3] == 0) {
                     w[0] = SCR_wstring2int_C((unsigned short*)SCR_string2wstring_C("PLACEHOLDER SPECIAL CHALLENGE"));
                 } else if (w[3] == 1) {
@@ -756,8 +762,7 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_
             }
         }
         return 0;
-    }
-    if (t == 7) {
+    case 7:
         if (w[2] == 0x377365ed) {
             if (SafePlaceMissionBoard_isMissionActive(0, w[3]) == 1) { w[0] = 1; } else { w[0] = -1; }
         } else if (w[2] == 0xc5b7e9a3) {
@@ -767,16 +772,15 @@ long RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_MagmaCallBack(ViD_tt_
         } else if (w[2] == 0x84f7f6f8) {
             if ((unsigned long)(state - 2) <= 1) { w[0] = 1; } else { w[0] = -1; }
         }
-        goto COMMON;
-    }
-    if (t == 8) {
+        break;
+    case 8:
         if (w[2] == 0xe92073a9) {
-            SND_Play_C((SNK*)SafePlaceMissionBoard_GetSoundBank(), w[3], (OBJ*)SCR_ObjMe_C(), 0);
+            SNK* bank = (SNK*)SafePlaceMissionBoard_GetSoundBank();
+            SND_Play_C(bank, w[3], (OBJ*)SCR_ObjMe_C(), 0);
             w[0] = 1;
         }
-        goto COMMON;
+        break;
     }
-COMMON:
     SafePlaceMissionBoard_MagmaCallBack_Common(stk);
     if (*(long*)((char*)m_vars + 0x5e8) == 0 && w[2] == 0xb6dcca23) {
         w[0] = 1;

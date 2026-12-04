@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MTH_tt_Curve;
 struct Root;
@@ -157,8 +160,12 @@ long Universe_IsMenuMap(SCR* scr, object o);
 object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b);
 
 // statics written by SfxManager_Initialize_StaticInit
-static unsigned long lbl_1_bss_C40[3];
-static void* lbl_1_bss_C48;
+// one storage block for the unit statics C40 (object), C44 (model key), C48 (object): the old separate
+// C44/C48 statics were never written by SfxManager_Initialize_StaticInit (which writes through C40).
+static object lbl_1_bss_C40;  // constructed by this unit's static initializer (fn_1_1FD5E8)
+static unsigned long lbl_1_bss_C44;
+static object lbl_1_bss_C48;
+#define lbl_1_bss_C48 (*(void**)&lbl_1_bss_C48)
 struct ObjFromHandleP : object { ObjFromHandleP(void* h) { m_handle = h; } };
 struct SNK; struct MDF;
 void SND_Play_C(SNK* s, long a, OBJ* o, long b);
@@ -182,7 +189,6 @@ void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 
 // debug string blob at lbl_1_rodata_BD30 (offsets used by this file; strings sit at their asm offsets)
-static const char sfxstr[] = "SfxManager failed to proceed Group object : \000\000\000\000 Called by : \000\000\000 --> Group Not Found\000\000\000\000SfxManager failed to proceed Group with iMainType [\000]-[\000] Called by : \000\000 --> IdInGroup exceed group instances Nb\000\000\000\000 --> Group with invalid SfxType !\000\000\000\000\000\000\000\077\200\000\000A \000\000<#\327\012SfxManager failed to proceed Instance Id n\260\000 --> Only owner can set instance\000\000\000\000 --> Instance is free (no owner)\000\000\000\000\000\000\000\000 --> Id Invalid\000 --> Invalid Set Activity value\000SfxManager failed to proceed Filter Type : \000 --> Filter Type is invalid\000 --> Filter Type";
 void DBG_TraceInt_C(SCR* scr, long a, long v);
 float TIME_Get_C();
 void OBJ_HorizonGet_C(OBJ* o, MTH_tt_Vector3* v);
@@ -190,16 +196,19 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
 
 // debug string blob at lbl_1_rodata_BAA8 (RegisterGroup / UnRegisterGroup)
-static const char sfxstr2[] = "SfxManager_RegisterGroup FAILED -->  OBJ DO NOT HAVE PAR Modifier, check object : \000\000SfxManager_Register ERROR, see log for details\000\000SfxManager_RegisterGroup FAILED -->  OBJ DO NOT HAVE PAM in PAR Modifier, check object : \000\000\000SfxManager_RegisterGroup FAILED -->  OBJ DO NOT HAVE AI SfxGroup, check object : \000\000\000SfxManager_RegisterGroup FAILED -->  GROUP MAX LIMIT EXECEED, check constant. Obj failed : \000SfxManager_RegisterGroup FAILED -->  INSTANCE MAX LIMIT EXECEED, check constant. Obj failed : \000\000[SfxManager] Error on object : \000. Too many AutoStart SFX in the map !\000\000\000";
-static unsigned long lbl_1_bss_C44;
 struct SNK2_dummy;
 long SCR_IsModel_C(SCR* scr, unsigned long h);
 long MDF_Geti_C(MDF* m, long a, long b);
 void Debug_Assert(SCR* scr, object o, long a, char* s);
-struct S_SfxGrp { unsigned long f[14]; S_SfxGrp& operator=(const S_SfxGrp& o); };
+struct S_SfxGrp { object handle; long mdf, type, count; long members[10]; S_SfxGrp& operator=(const S_SfxGrp& o); };
+struct S_SfxFilt { unsigned long w0, w4, w8, wC, w10, w14, w18, w1C, w20; float f24; vector v28; unsigned long w34, w38, w3C, w40; };
+#define UIV ((char*)m_initVars)
+#define UL(off) (*(long*)(UIV + (off)))
+#define INST(i, off) (*(unsigned long*)(UIV + (i) * 0x44 + (off)))
+struct SfxGrpV { long h, mdf, type, cnt; long m[10]; };
+struct SfxV { char pad[0xCE0]; SfxGrpV g1[100]; SfxGrpV g0[100]; };
+#define GV(t) (((SfxV*)m_initVars)->t)
 struct MDF;
-static const char sfxCE0[] = "ERROR IN SFX MANAGER UNREGISTER GROUP !!!  on object : ";
-static const char sfxD18[] = "with type : ";
 void DBG_TraceInt_C(SCR* scr, long a, long v);
 
 void RS2_SfxManager_libs::SfxManager_Public_StaticInit() {}
@@ -213,30 +222,33 @@ void RS2_SfxManager_libs::SfxManager_DBG_StrObj(char* s, object o) {
     DBG_TraceEOL_C(m_scr, 0);
 }
 
-// NONMATCHING: 76.2% logic decoded; string-table/slot allocation and per-store reloads not reproduced
+// NONMATCHING: 99.6% logic verified against the asm; only an i vs mdfG/j register swap (r25/r26) left
 long RS2_SfxManager_libs::SfxManager_RegisterGroup(long p1, const object g, long p3, long p4, long p5, long p6) {
-    char* base = (char*)sfxstr2;
     SCR2CPP_Context ctx(m_scr);
-    MDF* mdfG = OBJ_MDFGet_C((OBJ*)g.m_handle, 10, 0);
+    long i;
+    long found;
+    long j;
+    MDF* mdfG;
+    mdfG = OBJ_MDFGet_C((OBJ*)g.m_handle, 10, 0);
     S_SfxGrp grp;
-    long found = -1;
+    found = -1;
     *(void**)m_initVars = g.m_handle;
-    for (long i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         MDF* mi = OBJ_MDFGet_C((OBJ*)*(void**)m_initVars, 0, i);
         if (mi != 0) {
             if (SCR_IsModel_C((SCR*)mi, lbl_1_bss_C44) != 0) {
                 if (mdfG == 0) {
-                    DBG_TraceString_C(m_scr, 0, base + 0x0);
+                    DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterGroup FAILED -->  OBJ DO NOT HAVE PAR Modifier, check object : ");
                     DBG_TraceObj_C(m_scr, 0, (OBJ*)*(void**)m_initVars);
                     DBG_TraceEOL_C(m_scr, 0);
-                    Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, base + 0x54);
+                    Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, "SfxManager_Register ERROR, see log for details");
                     return 0;
                 }
                 if (MDF_Geti_C(mdfG, 0x32, 0) == 0) {
-                    DBG_TraceString_C(m_scr, 0, base + 0x84);
+                    DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterGroup FAILED -->  OBJ DO NOT HAVE PAM in PAR Modifier, check object : ");
                     DBG_TraceObj_C(m_scr, 0, (OBJ*)*(void**)m_initVars);
                     DBG_TraceEOL_C(m_scr, 0);
-                    Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, base + 0x54);
+                    Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, "SfxManager_Register ERROR, see log for details");
                     return 0;
                 }
                 found = i;
@@ -244,229 +256,272 @@ long RS2_SfxManager_libs::SfxManager_RegisterGroup(long p1, const object g, long
         }
     }
     if (found == -1) {
-        DBG_TraceString_C(m_scr, 0, base + 0xE0);
+        DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterGroup FAILED -->  OBJ DO NOT HAVE AI SfxGroup, check object : ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)*(void**)m_initVars);
         DBG_TraceEOL_C(m_scr, 0);
-        Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, base + 0x54);
+        Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, "SfxManager_Register ERROR, see log for details");
         return 0;
     }
-    long k;
     if (p1 == 0) {
-        k = *(long*)((char*)m_initVars + 0x8);
+        i = UL(0x8);
     } else {
-        k = *(long*)((char*)m_initVars + 0x4);
+        i = UL(0x4);
     }
-    if (k >= 100) {
-        DBG_TraceString_C(m_scr, 0, base + 0x134);
+    if (i >= 100) {
+        DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterGroup FAILED -->  GROUP MAX LIMIT EXECEED, check constant. Obj failed : ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)*(void**)m_initVars);
         DBG_TraceEOL_C(m_scr, 0);
-        Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, base + 0x54);
+        Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, "SfxManager_Register ERROR, see log for details");
         return 0;
     }
-    if (p3 + *(long*)((char*)m_initVars + 0x10) - 1 >= 0x15E) {
-        DBG_TraceString_C(m_scr, 0, base + 0x190);
+    if (p3 + UL(0x10) - 1 >= 0x15E) {
+        DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterGroup FAILED -->  INSTANCE MAX LIMIT EXECEED, check constant. Obj failed : ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)*(void**)m_initVars);
         DBG_TraceEOL_C(m_scr, 0);
-        Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, base + 0x54);
+        Debug_Assert(m_scr, ObjFromHandleP(m_obj), 0, "SfxManager_Register ERROR, see log for details");
         return 0;
     }
     if (p3 == 0) {
-        if (*(long*)((char*)m_initVars + 0xC) >= 0x14) {
-            DBG_TraceString_C(m_scr, 0, base + 0x1F0);
+        if (UL(0xC) < 0x14) {
+            INST(UL(0xC), 0x38A0) = (unsigned long)g.m_handle;
+            INST(UL(0xC), 0x38A4) = (unsigned long)mdfG;
+            INST(UL(0xC), 0x38A8) = 0;
+            INST(UL(0xC), 0x38BC) = (unsigned long)g.m_handle;
+            INST(UL(0xC), 0x38C0) = 0;
+            INST(UL(0xC), 0x38B4) = p4;
+            INST(UL(0xC), 0x38B8) = p5;
+            INST(UL(0xC), 0x38B0) = 1;
+            UL(0xC) = UL(0xC) + 1;
+            p3 = 1;
+        } else {
+            DBG_TraceString_C(m_scr, 0, "[SfxManager] Error on object : ");
             DBG_TraceObj_C(m_scr, 0, (OBJ*)g.m_handle);
-            DBG_TraceString_C(m_scr, 0, base + 0x210);
+            DBG_TraceString_C(m_scr, 0, ". Too many AutoStart SFX in the map !");
             DBG_TraceEOL_C(m_scr, 0);
-            return p3;
         }
-        long n = *(long*)((char*)m_initVars + 0xC);
-        *(void**)((char*)m_initVars + n * 0x44 + 0x38A0) = g.m_handle;
-        *(MDF**)((char*)m_initVars + n * 0x44 + 0x38A4) = mdfG;
-        *(long*)((char*)m_initVars + n * 0x44 + 0x38A8) = 0;
-        *(long*)((char*)m_initVars + n * 0x44 + 0x38B4) = p4;
-        *(long*)((char*)m_initVars + n * 0x44 + 0x38B8) = p5;
-        *(void**)((char*)m_initVars + n * 0x44 + 0x38BC) = g.m_handle;
-        *(long*)((char*)m_initVars + n * 0x44 + 0x38C0) = 0;
-        *(long*)((char*)m_initVars + n * 0x44 + 0x38B0) = 1;
-        *(long*)((char*)m_initVars + 0xC) = *(long*)((char*)m_initVars + 0xC) + 1;
-        return 1;
-    }
-    grp.f[0] = (unsigned long)g.m_handle;
-    grp.f[1] = (unsigned long)mdfG;
-    grp.f[2] = (unsigned long)p1;
-    grp.f[3] = (unsigned long)p3;
-    if (p1 == 0) {
-        *(S_SfxGrp*)((char*)m_initVars + k * 0x38 + 0x22C0) = grp;
-        *(long*)((char*)m_initVars + 0x8) = *(long*)((char*)m_initVars + 0x8) + 1;
     } else {
-        *(S_SfxGrp*)((char*)m_initVars + k * 0x38 + 0xCE0) = grp;
-        long idx = p1 >> 16;
-        unsigned long low = p1 & 0xFFFF;
-        char* q = (char*)m_initVars + idx * 0x68;
-        q = q + low * 4;
-        *(long*)(q + 0x590) = k;
-        *(long*)((char*)m_initVars + 0x4) = *(long*)((char*)m_initVars + 0x4) + 1;
-        q = (char*)m_initVars + idx * 0x68;
-        q = q + low * 4;
-        *(long*)(q + 0x938) = 1;
-    }
-    for (long j = 0; j < p3; j++) {
-        long ec = *(long*)((char*)m_initVars + 0x10);
-        if (j == 0) {
-            *(void**)((char*)m_initVars + ec * 0x44 + 0x3DF0) = *(void**)m_initVars;
-        } else {
-            object dup = Global_DuplicateInMostSwitableWorld(m_scr, ObjFromHandleP(m_obj), ObjFromHandleP(*(void**)m_initVars));
-            *(void**)((char*)m_initVars + ec * 0x44 + 0x3DF0) = dup.m_handle;
-        }
-        *(MDF**)((char*)m_initVars + ec * 0x44 + 0x3DF4) = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + ec * 0x44 + 0x3DF0), 0xA, 0);
-        *(MDF**)((char*)m_initVars + ec * 0x44 + 0x3DF8) = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + ec * 0x44 + 0x3DF0), 0x16, 0);
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E0C) = 0;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E10) = 0;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E00) = 0;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E04) = p4;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E08) = p5;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3DFC) = p6;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E28) = p1;
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E2C) = k;
-        OBJ_ControlApplySet_C((OBJ*)*(void**)((char*)m_initVars + ec * 0x44 + 0x3DF0), 0);
-        OBJ_ControlRenderSet_C((OBJ*)*(void**)((char*)m_initVars + ec * 0x44 + 0x3DF0), 0);
-        MDF_Seti_C((MDF*)*(void**)((char*)m_initVars + ec * 0x44 + 0x3DF4), 0x3a, 0, 0);
-        *(long*)((char*)m_initVars + ec * 0x44 + 0x3E30) = j;
+        grp.handle = g;
+        grp.type = p1;
+        grp.mdf = (long)mdfG;
+        grp.count = p3;
         if (p1 == 0) {
-            *(long*)((char*)m_initVars + k * 0x38 + j * 4 + 0x22D0) = ec;
+            ((S_SfxGrp*)(UIV + 0x22C0))[i] = grp;
+            UL(0x8) = UL(0x8) + 1;
         } else {
-            *(long*)((char*)m_initVars + k * 0x38 + j * 4 + 0xCF0) = ec;
+            ((S_SfxGrp*)(UIV + 0xCE0))[i] = grp;
+            *(long*)(UIV + (p1 >> 16) * 0x68 + 0x590 + (p1 & 0xFFFF) * 4) = i;
+            UL(0x4) = UL(0x4) + 1;
+            *(long*)(UIV + (p1 >> 16) * 0x68 + 0x938 + (p1 & 0xFFFF) * 4) = 1;
         }
-        *(long*)((char*)m_initVars + 0x10) = *(long*)((char*)m_initVars + 0x10) + 1;
+        for (j = 0; j < grp.count; j++) {
+            if (j == 0) {
+                INST(UL(0x10), 0x3DF0) = *(unsigned long*)UIV;
+            } else {
+                void* h = Global_DuplicateInMostSwitableWorld(m_scr, ObjFromHandleP(m_obj), ObjFromHandleP(*(void**)m_initVars)).m_handle;
+                INST(UL(0x10), 0x3DF0) = (unsigned long)h;
+            }
+            INST(UL(0x10), 0x3DF4) = (unsigned long)OBJ_MDFGet_C((OBJ*)INST(UL(0x10), 0x3DF0), 0xA, 0);
+            INST(UL(0x10), 0x3DF8) = (unsigned long)OBJ_MDFGet_C((OBJ*)INST(UL(0x10), 0x3DF0), 0x16, 0);
+            INST(UL(0x10), 0x3E0C) = 0;
+            INST(UL(0x10), 0x3E10) = 0;
+            INST(UL(0x10), 0x3E00) = 0;
+            INST(UL(0x10), 0x3E04) = p4;
+            INST(UL(0x10), 0x3E08) = p5;
+            INST(UL(0x10), 0x3DFC) = p6;
+            INST(UL(0x10), 0x3E28) = p1;
+            INST(UL(0x10), 0x3E2C) = i;
+            OBJ_ControlApplySet_C((OBJ*)INST(UL(0x10), 0x3DF0), 0);
+            OBJ_ControlRenderSet_C((OBJ*)INST(UL(0x10), 0x3DF0), 0);
+            MDF_Seti_C((MDF*)INST(UL(0x10), 0x3DF4), 0x3a, 0, 0);
+            INST(UL(0x10), 0x3E30) = j;
+            if (p1 == 0) {
+                GV(g0)[i].m[j] = UL(0x10);
+            } else {
+                GV(g1)[i].m[j] = UL(0x10);
+            }
+            UL(0x10) = UL(0x10) + 1;
+        }
     }
     return p3;
 }
+static const char sfxstr[] = "SfxManager failed to proceed Group object : \000\000\000\000 Called by : \000\000\000 --> Group Not Found\000\000\000\000SfxManager failed to proceed Group with iMainType [\000]-[\000] Called by : \000\000 --> IdInGroup exceed group instances Nb\000\000\000\000 --> Group with invalid SfxType !\000\000\000\000\000\000\000\077\200\000\000A \000\000<#\327\012SfxManager failed to proceed Instance Id n\260\000 --> Only owner can set instance\000\000\000\000 --> Instance is free (no owner)\000\000\000\000\000\000\000\000 --> Id Invalid\000 --> Invalid Set Activity value\000SfxManager failed to proceed Filter Type : \000 --> Filter Type is invalid\000 --> Filter Type";
+static const char sfxCE0[] = "ERROR IN SFX MANAGER UNREGISTER GROUP !!!  on object : ";
+static const char sfxD18[] = "with type : ";
 
-// NONMATCHING: 23.6% logic decoded; the original unrolls the 0x44-byte entry copies with per-access reloads of the table base, not reproduced
+// NONMATCHING: 99.6% logic verified block by block against the asm; register allocation only (found/e share r25 in the original)
 void RS2_SfxManager_libs::SfxManager_UnRegisterGroup(long mainType, object g, long flag) {
     SCR2CPP_Context ctx(m_scr);
     long found = -1;
+    long i;
+    long j;
+    long e;
     if (flag == 0) {
-        long n = *(long*)((char*)m_initVars + 0xC);
-        for (long j = 0; j < n; j++) {
-            if (*(unsigned long*)((char*)m_initVars + 0x38A0 + j * 0x44) == (unsigned long)g.m_handle) {
-                found = j;
+        for (i = 0; i < UL(0xC); i++) {
+            if (*(void**)(UIV + i * 0x44 + 0x38A0) == g.m_handle) {
+                found = i;
                 break;
             }
         }
         if (found != -1) {
-            *(long*)((char*)m_initVars + 0xC) = *(long*)((char*)m_initVars + 0xC) - 1;
-            long last = *(long*)((char*)m_initVars + 0xC);
-            char* ef = (char*)m_initVars + 0x38A0 + found * 0x44;
-            char* el = (char*)m_initVars + 0x38A0 + last * 0x44;
-            for (long w = 0; w < 9; w++) {
-                *(unsigned long*)(ef + w * 4) = *(unsigned long*)(el + w * 4);
+            UL(0xC) = UL(0xC) - 1;
+            {
+                S_SfxFilt* s;
+                S_SfxFilt* d;
+                d = &((S_SfxFilt*)(UIV + 0x38A0))[found];
+                s = &((S_SfxFilt*)(UIV + 0x38A0))[UL(0xC)];
+                d->w0 = s->w0; d->w4 = s->w4; d->w8 = s->w8; d->wC = s->wC; d->w10 = s->w10;
+                d->w14 = s->w14; d->w18 = s->w18; d->w1C = s->w1C; d->w20 = s->w20; d->f24 = s->f24;
+                d->v28 = s->v28; d->w34 = s->w34; d->w38 = s->w38; d->w3C = s->w3C; d->w40 = s->w40;
             }
-            *(float*)(ef + 0x24) = *(float*)(el + 0x24);
-            *(vector*)(ef + 0x28) = *(vector*)(el + 0x28);
-            *(unsigned long*)(ef + 0x34) = *(unsigned long*)(el + 0x34);
-            *(unsigned long*)(ef + 0x38) = *(unsigned long*)(el + 0x38);
-            *(unsigned long*)(ef + 0x3C) = *(unsigned long*)(el + 0x3C);
-            *(unsigned long*)(ef + 0x40) = *(unsigned long*)(el + 0x40);
-            char* z = (char*)m_initVars + 0x38A0 + last * 0x44;
-            *(long*)(z + 0x00) = 0;
-            *(long*)(z + 0x04) = 0;
-            *(long*)(z + 0x08) = 0;
-            *(long*)(z + 0x1C) = 0;
-            *(long*)(z + 0x20) = 0;
-            *(long*)(z + 0x14) = 0;
-            *(long*)(z + 0x18) = 0;
-            *(long*)(z + 0x10) = 0;
+            INST(UL(0xC), 0x38A0) = 0;
+            INST(UL(0xC), 0x38A4) = 0;
+            INST(UL(0xC), 0x38A8) = 0;
+            INST(UL(0xC), 0x38BC) = 0;
+            INST(UL(0xC), 0x38C0) = 0;
+            INST(UL(0xC), 0x38B4) = 0;
+            INST(UL(0xC), 0x38B8) = 0;
+            INST(UL(0xC), 0x38B0) = 0;
         }
-    } else {
-        // group table: type 1 (mainType != 0) at 0xCE0 with count at +0x4, type 0 at 0x22C0 with count at +0x8
-        long gbase = (mainType != 0) ? 0xCE0 : 0x22C0;
-        long countOff = (mainType != 0) ? 0x4 : 0x8;
-        long ng = *(long*)((char*)m_initVars + countOff);
-        for (long i = 0; i < ng; i++) {
-            char* G = (char*)m_initVars + gbase + i * 0x38;
-            if (*(unsigned long*)G != (unsigned long)g.m_handle) {
-                continue;
-            }
-            long mc = *(long*)(G + 0xC);
-            for (long j = 0; j < mc; j++) {
-                long e = *(long*)(G + 0x10 + j * 4);
-                if (mainType == 0 && j != 0) {
-                    if (*(unsigned long*)((char*)m_initVars + e * 0x44 + 0x3DF0) != 0) {
-                        *(unsigned long*)((char*)m_initVars + e * 0x44 + 0x3DF0) = 0;
-                    }
-                }
-                long cnt = *(long*)((char*)m_initVars + 0x10);
-                if (cnt <= 0) {
-                    DBG_TraceString_C(m_scr, 0, (char*)sfxCE0);
-                    DBG_TraceObj_C(m_scr, 0, (OBJ*)g.m_handle);
-                    DBG_TraceString_C(m_scr, 0, (char*)sfxD18);
-                    DBG_TraceInt_C(m_scr, 0, mainType);
-                    DBG_TraceEOL_C(m_scr, 0);
-                } else {
-                    long L = cnt - 1;
-                    char* eL = (char*)m_initVars + L * 0x44 + 0x3DF0;
-                    char* ee = (char*)m_initVars + e * 0x44 + 0x3DF0;
-                    *(unsigned long*)(ee + 0x00) = *(unsigned long*)(eL + 0x00);
-                    *(unsigned long*)(ee + 0x04) = *(unsigned long*)(eL + 0x04);
-                    *(unsigned long*)(ee + 0x08) = *(unsigned long*)(eL + 0x08);
-                    *(unsigned long*)(ee + 0x10) = *(unsigned long*)(eL + 0x10);
-                    *(unsigned long*)(ee + 0x14) = *(unsigned long*)(eL + 0x14);
-                    *(unsigned long*)(ee + 0x18) = *(unsigned long*)(eL + 0x18);
-                    *(unsigned long*)(ee + 0x1C) = *(unsigned long*)(eL + 0x1C);
-                    *(unsigned long*)(ee + 0x20) = *(unsigned long*)(eL + 0x20);
-                    *(unsigned long*)(ee + 0x38) = *(unsigned long*)(eL + 0x38);
-                    *(unsigned long*)(ee + 0x3C) = *(unsigned long*)(eL + 0x3C);
-                    *(unsigned long*)(ee + 0x40) = *(unsigned long*)(eL + 0x40);
-                    if (*(unsigned long*)((char*)m_initVars + e * 0x44 + 0x3E28) == 0) {
-                        long k = *(long*)((char*)m_initVars + e * 0x44 + 0x3E2C);
-                        long pos = *(long*)((char*)m_initVars + e * 0x44 + 0x3E30);
-                        *(long*)((char*)m_initVars + k * 0x38 + pos * 4 + 0x22D0) = e;
+    } else if (mainType != 0) {
+        for (i = 0; i < UL(0x4); i++) {
+            if (*(void**)(UIV + i * 0x38 + 0xCE0) == g.m_handle) {
+                for (j = 0; j < GV(g1)[i].cnt; j++) {
+                    found = GV(g1)[i].m[j];
+                    if (UL(0x10) > 0) {
+                        INST(found, 0x3DF0) = INST(UL(0x10), 0x3DAC);
+                        INST(found, 0x3DF4) = INST(UL(0x10), 0x3DB0);
+                        INST(found, 0x3E0C) = INST(UL(0x10), 0x3DC8);
+                        INST(found, 0x3E10) = INST(UL(0x10), 0x3DCC);
+                        INST(found, 0x3E04) = INST(UL(0x10), 0x3DC0);
+                        INST(found, 0x3E08) = INST(UL(0x10), 0x3DC4);
+                        INST(found, 0x3E00) = INST(UL(0x10), 0x3DBC);
+                        INST(found, 0x3E28) = INST(UL(0x10), 0x3DE4);
+                        INST(found, 0x3E30) = INST(UL(0x10), 0x3DEC);
+                        INST(found, 0x3E2C) = INST(UL(0x10), 0x3DE8);
+                        INST(found, 0x3DF8) = INST(UL(0x10), 0x3DB4);
+                        if (INST(found, 0x3E28) == 0) {
+                            *(long*)(UIV + INST(found, 0x3E2C) * 0x38 + INST(found, 0x3E30) * 4 + 0x22D0) = found;
+                        } else {
+                            *(long*)(UIV + INST(found, 0x3E2C) * 0x38 + INST(found, 0x3E30) * 4 + 0xCF0) = found;
+                        }
+                        INST(UL(0x10) - 1, 0x3DF0) = 0;
+                        INST(UL(0x10), 0x3DB0) = 0;
+                        INST(UL(0x10) - 1, 0x3E0C) = 0;
+                        INST(UL(0x10) - 1, 0x3E10) = 0;
+                        INST(UL(0x10), 0x3DC0) = 0;
+                        INST(UL(0x10), 0x3DC4) = 0;
+                        INST(UL(0x10), 0x3DBC) = 0;
+                        INST(UL(0x10), 0x3DEC) = 0;
+                        INST(UL(0x10), 0x3DE8) = 0;
+                        INST(UL(0x10), 0x3DE4) = 0;
+                        INST(UL(0x10), 0x3DB4) = 0;
+                        UL(0x10) = UL(0x10) - 1;
                     } else {
-                        long k = *(long*)((char*)m_initVars + e * 0x44 + 0x3E2C);
-                        long pos = *(long*)((char*)m_initVars + e * 0x44 + 0x3E30);
-                        *(long*)((char*)m_initVars + k * 0x38 + pos * 4 + 0xCF0) = e;
+                        DBG_TraceString_C(m_scr, 0, (char*)sfxCE0);
+                        DBG_TraceObj_C(m_scr, 0, (OBJ*)g.m_handle);
+                        DBG_TraceString_C(m_scr, 0, (char*)sfxD18);
+                        DBG_TraceInt_C(m_scr, 0, mainType);
+                        DBG_TraceEOL_C(m_scr, 0);
                     }
-                    char* zl = (char*)m_initVars + L * 0x44 + 0x3DF0;
-                    *(unsigned long*)(zl + 0x00) = 0;
-                    *(unsigned long*)(zl + 0x04) = 0;
-                    *(unsigned long*)(zl + 0x08) = 0;
-                    *(unsigned long*)(zl + 0x1C) = 0;
-                    *(unsigned long*)(zl + 0x20) = 0;
-                    *(unsigned long*)(zl + 0x14) = 0;
-                    *(unsigned long*)(zl + 0x18) = 0;
-                    *(unsigned long*)(zl + 0x10) = 0;
-                    *(unsigned long*)(zl + 0x40) = 0;
-                    *(unsigned long*)(zl + 0x3C) = 0;
-                    *(unsigned long*)(zl + 0x38) = 0;
-                    *(long*)((char*)m_initVars + 0x10) = L;
+                    for (long k = 0; k < UL(0x14); k++) {
+                        if (found == *(long*)(UIV + k * 4 + 0x18)) {
+                            UL(0x14) = UL(0x14) - 1;
+                            *(long*)(UIV + k * 4 + 0x18) = *(long*)(UIV + UL(0x14) * 4 + 0x18);
+                            break;
+                        }
+                    }
                 }
+                found = i;
+                break;
             }
-            found = i;
-            break;
         }
         if (found != -1) {
-            *(long*)((char*)m_initVars + countOff) = *(long*)((char*)m_initVars + countOff) - 1;
-            long last = *(long*)((char*)m_initVars + countOff);
-            char* Gi = (char*)m_initVars + gbase + found * 0x38;
-            char* Gl = (char*)m_initVars + gbase + last * 0x38;
-            *(S_SfxGrp*)Gi = *(S_SfxGrp*)Gl;
-            *(unsigned long*)Gl = 0;
-            *(unsigned long*)(Gl + 0x4) = 0;
-            long lastMc = *(long*)(Gl + 0xC);
-            for (long t = 0; t < lastMc; t++) {
-                *(unsigned long*)(Gl + 0x10 + t * 4) = 0;
+            UL(0x4) = UL(0x4) - 1;
+            ((S_SfxGrp*)(UIV + 0xCE0))[found] = ((S_SfxGrp*)(UIV + 0xCE0))[UL(0x4)];
+            *(unsigned long*)(UIV + UL(0x4) * 0x38 + 0xCE0) = 0;
+            *(unsigned long*)(UIV + UL(0x4) * 0x38 + 0xCE4) = 0;
+            {
+                long type = *(long*)(UIV + found * 0x38 + 0xCE8);
+                *(long*)(UIV + (type >> 16) * 0x68 + 0x590 + (type & 0xFFFF) * 4) = found;
+                *(long*)(UIV + (type >> 16) * 0x68 + 0x938 + (type & 0xFFFF) * 4) = 1;
             }
-            *(long*)(Gl + 0xC) = 0;
-            if (mainType != 0) {
-                long type = *(long*)(Gi + 0x8);
-                char* q = (char*)m_initVars + (type >> 16) * 0x68 + (type & 0xFFFF) * 4;
-                *(long*)(q + 0x590) = found;
-                *(long*)(q + 0x938) = 1;
+            for (j = 0; j < *(long*)(UIV + UL(0x4) * 0x38 + 0xCEC); j++) {
+                *(unsigned long*)(UIV + UL(0x4) * 0x38 + j * 4 + 0xCF0) = 0;
             }
-            long gm = *(long*)(Gi + 0xC);
-            for (long t = 0; t < gm; t++) {
-                long e = *(long*)(Gi + 0x10 + t * 4);
-                *(long*)((char*)m_initVars + e * 0x44 + 0x3E2C) = found;
+            *(long*)(UIV + UL(0x4) * 0x38 + 0xCEC) = 0;
+            for (j = 0; j < GV(g1)[found].cnt; j++) {
+                INST(GV(g1)[found].m[j], 0x3E2C) = found;
+            }
+        }
+    } else {
+        for (i = 0; i < UL(0x8); i++) {
+            if (*(void**)(UIV + i * 0x38 + 0x22C0) == g.m_handle) {
+                for (j = 0; j < GV(g0)[i].cnt; j++) {
+                    found = GV(g0)[i].m[j];
+                    if (j != 0) {
+                        if (INST(found, 0x3DF0) != 0) {
+                            INST(found, 0x3DF0) = 0;
+                        }
+                    }
+                    if (UL(0x10) > 0) {
+                        INST(found, 0x3DF0) = INST(UL(0x10), 0x3DAC);
+                        INST(found, 0x3DF4) = INST(UL(0x10), 0x3DB0);
+                        INST(found, 0x3DF8) = INST(UL(0x10), 0x3DB4);
+                        INST(found, 0x3E0C) = INST(UL(0x10), 0x3DC8);
+                        INST(found, 0x3E10) = INST(UL(0x10), 0x3DCC);
+                        INST(found, 0x3E04) = INST(UL(0x10), 0x3DC0);
+                        INST(found, 0x3E08) = INST(UL(0x10), 0x3DC4);
+                        INST(found, 0x3E00) = INST(UL(0x10), 0x3DBC);
+                        INST(found, 0x3E28) = INST(UL(0x10), 0x3DE4);
+                        INST(found, 0x3E30) = INST(UL(0x10), 0x3DEC);
+                        INST(found, 0x3E2C) = INST(UL(0x10), 0x3DE8);
+                        if (INST(found, 0x3E28) == 0) {
+                            *(long*)(UIV + INST(found, 0x3E2C) * 0x38 + INST(found, 0x3E30) * 4 + 0x22D0) = found;
+                        } else {
+                            *(long*)(UIV + INST(found, 0x3E2C) * 0x38 + INST(found, 0x3E30) * 4 + 0xCF0) = found;
+                        }
+                        INST(UL(0x10) - 1, 0x3DF0) = 0;
+                        INST(UL(0x10), 0x3DB0) = 0;
+                        INST(UL(0x10), 0x3DB4) = 0;
+                        INST(UL(0x10) - 1, 0x3E0C) = 0;
+                        INST(UL(0x10) - 1, 0x3E10) = 0;
+                        INST(UL(0x10), 0x3DC0) = 0;
+                        INST(UL(0x10), 0x3DC4) = 0;
+                        INST(UL(0x10), 0x3DBC) = 0;
+                        INST(UL(0x10), 0x3DEC) = 0;
+                        INST(UL(0x10), 0x3DE8) = 0;
+                        INST(UL(0x10), 0x3DE4) = 0;
+                        UL(0x10) = UL(0x10) - 1;
+                    } else {
+                        DBG_TraceString_C(m_scr, 0, (char*)sfxCE0);
+                        DBG_TraceObj_C(m_scr, 0, (OBJ*)g.m_handle);
+                        DBG_TraceString_C(m_scr, 0, (char*)sfxD18);
+                        DBG_TraceInt_C(m_scr, 0, mainType);
+                        DBG_TraceEOL_C(m_scr, 0);
+                    }
+                    for (long k = 0; k < UL(0x14); k++) {
+                        if (found == *(long*)(UIV + k * 4 + 0x18)) {
+                            UL(0x14) = UL(0x14) - 1;
+                            *(long*)(UIV + k * 4 + 0x18) = *(long*)(UIV + UL(0x14) * 4 + 0x18);
+                            break;
+                        }
+                    }
+                }
+                found = i;
+                break;
+            }
+        }
+        if (found != -1) {
+            UL(0x8) = UL(0x8) - 1;
+            ((S_SfxGrp*)(UIV + 0x22C0))[found] = ((S_SfxGrp*)(UIV + 0x22C0))[UL(0x8)];
+            *(unsigned long*)(UIV + UL(0x8) * 0x38 + 0x22C0) = 0;
+            *(unsigned long*)(UIV + UL(0x8) * 0x38 + 0x22C4) = 0;
+            for (j = 0; j < *(long*)(UIV + UL(0x8) * 0x38 + 0x22CC); j++) {
+                *(unsigned long*)(UIV + UL(0x8) * 0x38 + j * 4 + 0x22D0) = 0;
+            }
+            *(long*)(UIV + UL(0x8) * 0x38 + 0x22CC) = 0;
+            for (j = 0; j < GV(g0)[found].cnt; j++) {
+                INST(GV(g0)[found].m[j], 0x3E2C) = found;
             }
         }
     }
@@ -503,8 +558,8 @@ inline OBJ* SfxOP(const object& o) { return (OBJ*)o.m_handle; }
 long RS2_SfxManager_libs::SfxManager_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     object a;
-    a = *(object*)lbl_1_bss_C40;
-    *(unsigned long*)((char*)m_initVars + 0x9AE8) = (unsigned long)OBJ_ObjRefGet_C(SfxOP(*(object*)lbl_1_bss_C40));
+    a = *(object*)&lbl_1_bss_C40;
+    *(unsigned long*)((char*)m_initVars + 0x9AE8) = (unsigned long)OBJ_ObjRefGet_C(SfxOP(*(object*)&lbl_1_bss_C40));
     OBJ_ControlApplySet_C((OBJ*)a.m_handle, 0);
     OBJ_ControlRenderSet_C((OBJ*)a.m_handle, 0);
     *(unsigned long*)((char*)m_initVars + 0x9B10) = 0;
@@ -587,10 +642,9 @@ long RS2_SfxManager_libs::TRIGGER_SfxManager_LastInit(void* self, ViD_tt_Stock_&
 #pragma push
 #pragma opt_propagation off
 void RS2_SfxManager_libs::SfxManager_Initialize_StaticInit() {
-    unsigned long* p = lbl_1_bss_C40;
-    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1b307449, 0);
-    p[1] = 0x1b307462;
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1d30376e, 0);
+    lbl_1_bss_C48 = LOA_pt_KeySearchRealAddress(0x1b307449, 0);
+    lbl_1_bss_C44 = 0x1b307462;
+    *(void**)&lbl_1_bss_C40 = LOA_pt_KeySearchRealAddress(0x1d30376e, 0);
 }
 #pragma pop
 

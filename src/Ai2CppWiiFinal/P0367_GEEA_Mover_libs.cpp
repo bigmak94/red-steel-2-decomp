@@ -25,12 +25,21 @@ void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
 struct ObjFromPtr : object { ObjFromPtr(void* h) { m_handle = h; } };
 struct Root;
 struct sHitInfo;
-extern void* lbl_1_bss_D7C;
-extern void* lbl_1_bss_D78;
+// Unit statics of the three GEEA_Mover units in this file (they were undefined externs before).
+// D78/D7C: objects constructed by the Global_CallBack unit's static initializer (fn_1_22DB60).
+object lbl_1_bss_D78;
+#define lbl_1_bss_D78 (*(void**)&lbl_1_bss_D78)
+object lbl_1_bss_D7C;
+#define lbl_1_bss_D7C (*(void**)&lbl_1_bss_D7C)
+// D80/D84/D88 (Collision unit) and D90 (Ticket unit) stay extern: the original constructs D84 and D90 as objects in
+// the other two units' static initializers (fn_1_22F5FC, fn_1_22F904), which needs this file split at the unit
+// boundaries. NOTE for the port: Collision_StaticInit writes D84/D88 through the D80 block (k4/k8), the readers use
+// the D84/D88 labels: one storage block in the original.
 extern void* lbl_1_bss_D84;
 extern void* lbl_1_bss_D90;
 struct CollStatics { unsigned long k0; void* k4; unsigned long k8; };
 extern CollStatics lbl_1_bss_D80;
+extern unsigned long lbl_1_bss_D88;
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetNativeObject(SCR* scr);
 long SCR_ObjMe_C();
@@ -52,7 +61,6 @@ float MTH_VecSqrNorm_C(MTH_tt_Vector3* v);
 void ZDE_SortRef_C(ZDE* z, long n);
 long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** refs, long n, long m);
 long SCR_IsModel_C(SCR* s, unsigned long id);
-extern unsigned long lbl_1_bss_D88;
 MDF* RAY_CastWorld_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long c);
 OBJ* MDF_OwnerGet_C(MDF* m);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);

@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MTH_tt_Matrix44;
 struct Root;
@@ -378,9 +381,124 @@ void MTH_VecSetNull_C(MTH_tt_Vector3*);
 void OBJ_PosGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* v);
 float SlowMotion_GetRealDT(SCR* scr, object o);
-extern void* lbl_1_bss_EC0;
-extern void* lbl_1_bss_F78;
-extern void* lbl_1_bss_F88;
+// unit statics (pooled .bss block at lbl_1_bss_EC0): 57 objects constructed by the unit's static initializer
+// (fn_1_260644) and two non-object words. They were an undefined `extern void* lbl_1_bss_EC0` array before.
+static object lbl_1_bss_EC0;
+#define lbl_1_bss_EC0 (*(void**)&lbl_1_bss_EC0)
+static object lbl_1_bss_EC4;
+#define lbl_1_bss_EC4 (*(void**)&lbl_1_bss_EC4)
+static object lbl_1_bss_EC8;
+#define lbl_1_bss_EC8 (*(void**)&lbl_1_bss_EC8)
+static object lbl_1_bss_ECC;
+#define lbl_1_bss_ECC (*(void**)&lbl_1_bss_ECC)
+static object lbl_1_bss_ED0;
+#define lbl_1_bss_ED0 (*(void**)&lbl_1_bss_ED0)
+static object lbl_1_bss_ED4;
+#define lbl_1_bss_ED4 (*(void**)&lbl_1_bss_ED4)
+static object lbl_1_bss_ED8;
+#define lbl_1_bss_ED8 (*(void**)&lbl_1_bss_ED8)
+static object lbl_1_bss_EDC;
+#define lbl_1_bss_EDC (*(void**)&lbl_1_bss_EDC)
+static object lbl_1_bss_EE0;
+#define lbl_1_bss_EE0 (*(void**)&lbl_1_bss_EE0)
+static object lbl_1_bss_EE4;
+#define lbl_1_bss_EE4 (*(void**)&lbl_1_bss_EE4)
+static object lbl_1_bss_EE8;
+#define lbl_1_bss_EE8 (*(void**)&lbl_1_bss_EE8)
+static object lbl_1_bss_EEC;
+#define lbl_1_bss_EEC (*(void**)&lbl_1_bss_EEC)
+static object lbl_1_bss_EF0;
+#define lbl_1_bss_EF0 (*(void**)&lbl_1_bss_EF0)
+static object lbl_1_bss_EF4;
+#define lbl_1_bss_EF4 (*(void**)&lbl_1_bss_EF4)
+static object lbl_1_bss_EF8;
+#define lbl_1_bss_EF8 (*(void**)&lbl_1_bss_EF8)
+static object lbl_1_bss_EFC;
+#define lbl_1_bss_EFC (*(void**)&lbl_1_bss_EFC)
+static object lbl_1_bss_F00;
+#define lbl_1_bss_F00 (*(void**)&lbl_1_bss_F00)
+static object lbl_1_bss_F04;
+#define lbl_1_bss_F04 (*(void**)&lbl_1_bss_F04)
+static object lbl_1_bss_F08;
+#define lbl_1_bss_F08 (*(void**)&lbl_1_bss_F08)
+static object lbl_1_bss_F0C;
+#define lbl_1_bss_F0C (*(void**)&lbl_1_bss_F0C)
+static object lbl_1_bss_F10;
+#define lbl_1_bss_F10 (*(void**)&lbl_1_bss_F10)
+static object lbl_1_bss_F14;
+#define lbl_1_bss_F14 (*(void**)&lbl_1_bss_F14)
+static object lbl_1_bss_F18;
+#define lbl_1_bss_F18 (*(void**)&lbl_1_bss_F18)
+static object lbl_1_bss_F1C;
+#define lbl_1_bss_F1C (*(void**)&lbl_1_bss_F1C)
+static object lbl_1_bss_F20;
+#define lbl_1_bss_F20 (*(void**)&lbl_1_bss_F20)
+static object lbl_1_bss_F24;
+#define lbl_1_bss_F24 (*(void**)&lbl_1_bss_F24)
+static object lbl_1_bss_F28;
+#define lbl_1_bss_F28 (*(void**)&lbl_1_bss_F28)
+static object lbl_1_bss_F2C;
+#define lbl_1_bss_F2C (*(void**)&lbl_1_bss_F2C)
+static object lbl_1_bss_F30;
+#define lbl_1_bss_F30 (*(void**)&lbl_1_bss_F30)
+static object lbl_1_bss_F34;
+#define lbl_1_bss_F34 (*(void**)&lbl_1_bss_F34)
+static object lbl_1_bss_F38;
+#define lbl_1_bss_F38 (*(void**)&lbl_1_bss_F38)
+static object lbl_1_bss_F3C;
+#define lbl_1_bss_F3C (*(void**)&lbl_1_bss_F3C)
+static object lbl_1_bss_F40;
+#define lbl_1_bss_F40 (*(void**)&lbl_1_bss_F40)
+static object lbl_1_bss_F44;
+#define lbl_1_bss_F44 (*(void**)&lbl_1_bss_F44)
+static object lbl_1_bss_F48;
+#define lbl_1_bss_F48 (*(void**)&lbl_1_bss_F48)
+static object lbl_1_bss_F4C;
+#define lbl_1_bss_F4C (*(void**)&lbl_1_bss_F4C)
+static object lbl_1_bss_F50;
+#define lbl_1_bss_F50 (*(void**)&lbl_1_bss_F50)
+static object lbl_1_bss_F54;
+#define lbl_1_bss_F54 (*(void**)&lbl_1_bss_F54)
+static object lbl_1_bss_F58;
+#define lbl_1_bss_F58 (*(void**)&lbl_1_bss_F58)
+static object lbl_1_bss_F5C;
+#define lbl_1_bss_F5C (*(void**)&lbl_1_bss_F5C)
+static object lbl_1_bss_F60;
+#define lbl_1_bss_F60 (*(void**)&lbl_1_bss_F60)
+static object lbl_1_bss_F64;
+#define lbl_1_bss_F64 (*(void**)&lbl_1_bss_F64)
+static object lbl_1_bss_F68;
+#define lbl_1_bss_F68 (*(void**)&lbl_1_bss_F68)
+static object lbl_1_bss_F6C;
+#define lbl_1_bss_F6C (*(void**)&lbl_1_bss_F6C)
+static object lbl_1_bss_F70;
+#define lbl_1_bss_F70 (*(void**)&lbl_1_bss_F70)
+static object lbl_1_bss_F74;
+#define lbl_1_bss_F74 (*(void**)&lbl_1_bss_F74)
+static object lbl_1_bss_F78;
+#define lbl_1_bss_F78 (*(void**)&lbl_1_bss_F78)
+static object lbl_1_bss_F7C;
+#define lbl_1_bss_F7C (*(void**)&lbl_1_bss_F7C)
+static object lbl_1_bss_F80;
+#define lbl_1_bss_F80 (*(void**)&lbl_1_bss_F80)
+static object lbl_1_bss_F84;
+#define lbl_1_bss_F84 (*(void**)&lbl_1_bss_F84)
+static void* lbl_1_bss_F88;
+static object lbl_1_bss_F8C;
+#define lbl_1_bss_F8C (*(void**)&lbl_1_bss_F8C)
+static void* lbl_1_bss_F90;
+static object lbl_1_bss_F94;
+#define lbl_1_bss_F94 (*(void**)&lbl_1_bss_F94)
+static object lbl_1_bss_F98;
+#define lbl_1_bss_F98 (*(void**)&lbl_1_bss_F98)
+static object lbl_1_bss_F9C;
+#define lbl_1_bss_F9C (*(void**)&lbl_1_bss_F9C)
+static object lbl_1_bss_FA0;
+#define lbl_1_bss_FA0 (*(void**)&lbl_1_bss_FA0)
+static object lbl_1_bss_FA4;
+#define lbl_1_bss_FA4 (*(void**)&lbl_1_bss_FA4)
+static object lbl_1_bss_FA8;
+#define lbl_1_bss_FA8 (*(void**)&lbl_1_bss_FA8)
 long LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
 class RS2_LoadingManager_libs {
@@ -453,11 +571,10 @@ long RS2_PlayerController::_tck_WaitForSetup() {
 
 // _tck_Init__20RS2_PlayerControllerFv
 long RS2_PlayerController::_tck_Init() {
-    void** S = (void**)&lbl_1_bss_EC0;
     SCR_tt_Signal_ sig;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, "PC_DisplayPointer", &RS2_PlayerController_libs::TRIGGER_PC_DisplayPointer);
     PC_IV(0x40c) = SCR_CBAdd_C((SCR*)PC_IV(0x38), 0x2ffff, &sig);
-    SCR_TrackChange_C(0, (SCR_tt_Function_*)S[0xd0 / 4]);
+    SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_F90);
     {
         long i;
         for (i = 0; i < 16; i++) {
@@ -469,79 +586,79 @@ long RS2_PlayerController::_tck_Init() {
         long off;
         long i;
         for (i = 0, off = 0; i < 5; i++, off += 4) {
-            *(long*)((char*)m_initVars + off + 0x578) = (long)Global_DuplicateInGlobal(m_scr, *(object*)&m_obj, *(object*)&S[0xcc / 4]).m_handle;
+            *(long*)((char*)m_initVars + off + 0x578) = (long)Global_DuplicateInGlobal(m_scr, *(object*)&m_obj, *(object*)&lbl_1_bss_F8C).m_handle;
             *(long*)((char*)m_initVars + off + 0x598) = (long)MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C((OBJ*)*(long*)((char*)m_initVars + off + 0x578), 3, 0), 0);
         }
         PC_IV(0x58c) = 4;
         {
-            PC_IV(0x590) = (long)Global_DuplicateInGlobal(m_scr, *(object*)&m_obj, *(object*)&S[0xcc / 4]).m_handle;
+            PC_IV(0x590) = (long)Global_DuplicateInGlobal(m_scr, *(object*)&m_obj, *(object*)&lbl_1_bss_F8C).m_handle;
         }
         PC_IV(0x5ac) = (long)MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C((OBJ*)PC_IV(0x590), 3, 0), 0);
         {
-            PC_IV(0x594) = (long)Global_DuplicateInGlobal(m_scr, *(object*)&m_obj, *(object*)&S[0xcc / 4]).m_handle;
+            PC_IV(0x594) = (long)Global_DuplicateInGlobal(m_scr, *(object*)&m_obj, *(object*)&lbl_1_bss_F8C).m_handle;
         }
     }
-    PC_IV(0xdc) = (long)OBJ_MDFGet_C((OBJ*)S[0x54/4], 0x0, 0x0);
+    PC_IV(0xdc) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F14, 0x0, 0x0);
     PC_IV(0xe0) = 0x1f;
     if (PC_IV(0x628) != 0) {
         ((PC_NatVirt*)SCR_go_GetNativeObject((SCR*)PC_IV(0xdc)))->f9();
     }
-    PC_IV(0x168) = (long)OBJ_MDFGet_C((OBJ*)S[0x54/4], 0x0, 0x0);
-    PC_IV(0xec) = (long)OBJ_MDFGet_C((OBJ*)S[0xa0/4], 0, 0);
-    PC_IV(0xf4) = (long)OBJ_MDFGet_C((OBJ*)S[0xa4/4], 0, 0);
-    PC_IV(0xf8) = (long)OBJ_MDFGet_C((OBJ*)S[0x7c/4], 0, 0);
-    PC_IV(0xfc) = (long)OBJ_MDFGet_C((OBJ*)S[0xa8/4], 0, 0);
-    PC_IV(0x100) = (long)OBJ_MDFGet_C((OBJ*)S[0xac/4], 0, 0);
-    PC_IV(0x104) = (long)OBJ_MDFGet_C((OBJ*)S[0x80/4], 0, 0);
-    PC_IV(0x108) = (long)OBJ_MDFGet_C((OBJ*)S[0x8/4], 0, 0);
-    PC_IV(0x190) = (long)OBJ_MDFGet_C((OBJ*)S[0xd4/4], 0, 0);
-    PC_IV(0xf0) = (long)OBJ_MDFGet_C((OBJ*)S[0x84/4], 0, 0);
-    PC_IV(0x10c) = (long)OBJ_MDFGet_C((OBJ*)S[0x88/4], 0, 0);
-    PC_IV(0x110) = (long)OBJ_MDFGet_C((OBJ*)S[0x88/4], 0, 0);
-    PC_IV(0x114) = (long)OBJ_MDFGet_C((OBJ*)S[0x8c/4], 0, 0);
-    PC_IV(0x118) = (long)OBJ_MDFGet_C((OBJ*)S[0x90/4], 0, 0);
-    PC_IV(0x11c) = (long)OBJ_MDFGet_C((OBJ*)S[0x58/4], 0, 0);
-    PC_IV(0x120) = (long)OBJ_MDFGet_C((OBJ*)S[0x94/4], 0, 0);
-    PC_IV(0x124) = (long)OBJ_MDFGet_C((OBJ*)S[0xe0/4], 0, 0);
-    PC_IV(0x128) = (long)OBJ_MDFGet_C((OBJ*)S[0x5c/4], 0, 0);
-    PC_IV(0x12c) = (long)OBJ_MDFGet_C((OBJ*)S[0x60/4], 0, 0);
-    PC_IV(0x130) = (long)OBJ_MDFGet_C((OBJ*)S[0x64/4], 0, 0);
-    PC_IV(0x134) = (long)OBJ_MDFGet_C((OBJ*)S[0x68/4], 0, 0);
-    PC_IV(0x144) = (long)OBJ_MDFGet_C((OBJ*)S[0x2c/4], 0, 0);
-    PC_IV(0x14c) = (long)OBJ_MDFGet_C((OBJ*)S[0x30/4], 0, 0);
-    PC_IV(0x13c) = (long)OBJ_MDFGet_C((OBJ*)S[0x34/4], 0, 0);
-    PC_IV(0x148) = (long)OBJ_MDFGet_C((OBJ*)S[0x38/4], 0, 0);
-    PC_IV(0x140) = (long)OBJ_MDFGet_C((OBJ*)S[0x3c/4], 0, 0);
-    PC_IV(0x154) = (long)OBJ_MDFGet_C((OBJ*)S[0x6c/4], 0, 0);
-    PC_IV(0x158) = (long)OBJ_MDFGet_C((OBJ*)S[0xc4/4], 0, 0);
-    PC_IV(0x15c) = (long)OBJ_MDFGet_C((OBJ*)S[0x20/4], 0, 0);
-    PC_IV(0x1c0) = (long)OBJ_MDFGet_C((OBJ*)S[0xb0/4], 0, 0);
-    PC_IV(0x160) = (long)OBJ_MDFGet_C((OBJ*)S[0xe4/4], 0, 0);
-    PC_IV(0x178) = (long)OBJ_MDFGet_C((OBJ*)S[0x98/4], 0, 0);
-    PC_IV(0x17c) = (long)OBJ_MDFGet_C((OBJ*)S[0x70/4], 0, 0);
-    PC_IV(0x164) = (long)OBJ_MDFGet_C((OBJ*)S[0xdc/4], 0, 0);
-    PC_IV(0x174) = (long)OBJ_MDFGet_C((OBJ*)S[0x0/4], 0, 0);
-    PC_IV(0x16c) = (long)OBJ_MDFGet_C((OBJ*)S[0x40/4], 0, 0);
-    PC_IV(0x170) = (long)OBJ_MDFGet_C((OBJ*)S[0x44/4], 0, 0);
-    PC_IV(0x180) = (long)OBJ_MDFGet_C((OBJ*)S[0xe8/4], 0, 0);
-    PC_IV(0x184) = (long)OBJ_MDFGet_C((OBJ*)S[0x24/4], 0, 0);
-    PC_IV(0x188) = (long)OBJ_MDFGet_C((OBJ*)S[0xd8/4], 0, 0);
-    PC_IV(0x18c) = (long)OBJ_MDFGet_C((OBJ*)S[0xc/4], 0, 0);
-    PC_IV(0x194) = (long)OBJ_MDFGet_C((OBJ*)S[0x4/4], 0, 0);
-    PC_IV(0x198) = (long)OBJ_MDFGet_C((OBJ*)S[0x48/4], 0, 0);
-    PC_IV(0x19c) = (long)OBJ_MDFGet_C((OBJ*)S[0xbc/4], 0, 0);
-    PC_IV(0x1a0) = (long)OBJ_MDFGet_C((OBJ*)S[0xc0/4], 0, 0);
-    PC_IV(0x1a4) = (long)OBJ_MDFGet_C((OBJ*)S[0x10/4], 0, 0);
-    PC_IV(0x1a8) = (long)OBJ_MDFGet_C((OBJ*)S[0x4c/4], 0, 0);
-    PC_IV(0x138) = (long)OBJ_MDFGet_C((OBJ*)S[0x50/4], 0, 0);
-    PC_IV(0x1ac) = (long)OBJ_MDFGet_C((OBJ*)S[0x14/4], 0, 0);
-    PC_IV(0x1b0) = (long)OBJ_MDFGet_C((OBJ*)S[0x74/4], 0, 0);
-    PC_IV(0x1bc) = (long)OBJ_MDFGet_C((OBJ*)S[0x28/4], 0, 0);
-    PC_IV(0x1b4) = (long)OBJ_MDFGet_C((OBJ*)S[0xb4/4], 0, 0);
-    PC_IV(0x1b8) = (long)OBJ_MDFGet_C((OBJ*)S[0x9c/4], 0, 0);
-    PC_IV(0x1c4) = (long)OBJ_MDFGet_C((OBJ*)S[0x78/4], 0, 0);
-    PC_IV(0x1d8) = (long)OBJ_MDFGet_C((OBJ*)S[0x18/4], 0, 0);
-    PC_IV(0x1dc) = (long)OBJ_MDFGet_C((OBJ*)S[0x1c/4], 0, 0);
+    PC_IV(0x168) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F14, 0x0, 0x0);
+    PC_IV(0xec) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F60, 0, 0);
+    PC_IV(0xf4) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F64, 0, 0);
+    PC_IV(0xf8) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F3C, 0, 0);
+    PC_IV(0xfc) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F68, 0, 0);
+    PC_IV(0x100) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F6C, 0, 0);
+    PC_IV(0x104) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F40, 0, 0);
+    PC_IV(0x108) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EC8, 0, 0);
+    PC_IV(0x190) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F94, 0, 0);
+    PC_IV(0xf0) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F44, 0, 0);
+    PC_IV(0x10c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F48, 0, 0);
+    PC_IV(0x110) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F48, 0, 0);
+    PC_IV(0x114) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F4C, 0, 0);
+    PC_IV(0x118) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F50, 0, 0);
+    PC_IV(0x11c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F18, 0, 0);
+    PC_IV(0x120) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F54, 0, 0);
+    PC_IV(0x124) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_FA0, 0, 0);
+    PC_IV(0x128) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F1C, 0, 0);
+    PC_IV(0x12c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F20, 0, 0);
+    PC_IV(0x130) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F24, 0, 0);
+    PC_IV(0x134) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F28, 0, 0);
+    PC_IV(0x144) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EEC, 0, 0);
+    PC_IV(0x14c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EF0, 0, 0);
+    PC_IV(0x13c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EF4, 0, 0);
+    PC_IV(0x148) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EF8, 0, 0);
+    PC_IV(0x140) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EFC, 0, 0);
+    PC_IV(0x154) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F2C, 0, 0);
+    PC_IV(0x158) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F84, 0, 0);
+    PC_IV(0x15c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EE0, 0, 0);
+    PC_IV(0x1c0) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F70, 0, 0);
+    PC_IV(0x160) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_FA4, 0, 0);
+    PC_IV(0x178) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F58, 0, 0);
+    PC_IV(0x17c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F30, 0, 0);
+    PC_IV(0x164) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F9C, 0, 0);
+    PC_IV(0x174) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EC0, 0, 0);
+    PC_IV(0x16c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F00, 0, 0);
+    PC_IV(0x170) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F04, 0, 0);
+    PC_IV(0x180) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_FA8, 0, 0);
+    PC_IV(0x184) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EE4, 0, 0);
+    PC_IV(0x188) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F98, 0, 0);
+    PC_IV(0x18c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_ECC, 0, 0);
+    PC_IV(0x194) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EC4, 0, 0);
+    PC_IV(0x198) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F08, 0, 0);
+    PC_IV(0x19c) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F7C, 0, 0);
+    PC_IV(0x1a0) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F80, 0, 0);
+    PC_IV(0x1a4) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_ED0, 0, 0);
+    PC_IV(0x1a8) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F0C, 0, 0);
+    PC_IV(0x138) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F10, 0, 0);
+    PC_IV(0x1ac) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_ED4, 0, 0);
+    PC_IV(0x1b0) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F34, 0, 0);
+    PC_IV(0x1bc) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EE8, 0, 0);
+    PC_IV(0x1b4) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F74, 0, 0);
+    PC_IV(0x1b8) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F5C, 0, 0);
+    PC_IV(0x1c4) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_F38, 0, 0);
+    PC_IV(0x1d8) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_ED8, 0, 0);
+    PC_IV(0x1dc) = (long)OBJ_MDFGet_C((OBJ*)lbl_1_bss_EDC, 0, 0);
     {
         float fov = ((RS2_Cam_FPS_libs*)PC_NAT(0x38))->CamFPS_GetDebugFOV();
         float v = (180.0f * fov) / 3.14159f;
@@ -684,67 +801,66 @@ RS2_PlayerController* RS2_PlayerController::Create(SCR* scr) {
 #pragma push
 #pragma opt_propagation off
 void RS2_PlayerController::StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_EC0;
     RS2_PlayerController_libs::StaticInit();
-    p[58] = LOA_pt_KeySearchRealAddress(0x0E30418B, 0);
-    p[57] = LOA_pt_KeySearchRealAddress(0x0E3023CE, 0);
-    p[56] = LOA_pt_KeySearchRealAddress(0x0E3023CB, 0);
-    p[55] = LOA_pt_KeySearchRealAddress(0x0E3023D8, 0);
-    p[54] = LOA_pt_KeySearchRealAddress(0x1D301B4A, 0);
-    p[53] = LOA_pt_KeySearchRealAddress(0x0E3042C8, 0);
-    p[52] = LOA_pt_KeySearchRealAddress(0x10000356, 0);
-    p[51] = LOA_pt_KeySearchRealAddress(0x29300B28, 0);
-    p[50] = LOA_pt_KeySearchRealAddress(0x1000015B, 0);
-    p[49] = LOA_pt_KeySearchRealAddress(0x1D301A76, 0);
-    p[48] = LOA_pt_KeySearchRealAddress(0x1B307A0B, 0);
-    p[47] = LOA_pt_KeySearchRealAddress(0x0E304303, 0);
-    p[46] = LOA_pt_KeySearchRealAddress(0x0830030C, 0);
-    p[45] = LOA_pt_KeySearchRealAddress(0x0B30561E, 0);
-    p[44] = LOA_pt_KeySearchRealAddress(0x0E30685F, 0);
-    p[43] = LOA_pt_KeySearchRealAddress(0x0E30234F, 0);
-    p[42] = LOA_pt_KeySearchRealAddress(0x0E30234D, 0);
-    p[41] = LOA_pt_KeySearchRealAddress(0x0E30234B, 0);
-    p[40] = LOA_pt_KeySearchRealAddress(0x0E302349, 0);
-    p[39] = LOA_pt_KeySearchRealAddress(0x0E305872, 0);
-    p[38] = LOA_pt_KeySearchRealAddress(0x0E304229, 0);
-    p[37] = LOA_pt_KeySearchRealAddress(0x0E302359, 0);
-    p[36] = LOA_pt_KeySearchRealAddress(0x0E30235B, 0);
-    p[35] = LOA_pt_KeySearchRealAddress(0x0E302357, 0);
-    p[34] = LOA_pt_KeySearchRealAddress(0x0E30235F, 0);
-    p[33] = LOA_pt_KeySearchRealAddress(0x0E302355, 0);
-    p[32] = LOA_pt_KeySearchRealAddress(0x0E302351, 0);
-    p[31] = LOA_pt_KeySearchRealAddress(0x0E30235D, 0);
-    p[30] = LOA_pt_KeySearchRealAddress(0x0E302363, 0);
-    p[29] = LOA_pt_KeySearchRealAddress(0x0E302369, 0);
-    p[28] = LOA_pt_KeySearchRealAddress(0x0E304238, 0);
-    p[27] = LOA_pt_KeySearchRealAddress(0x0E30236D, 0);
-    p[26] = LOA_pt_KeySearchRealAddress(0x0E30236F, 0);
-    p[25] = LOA_pt_KeySearchRealAddress(0x0E30236B, 0);
-    p[24] = LOA_pt_KeySearchRealAddress(0x0E302365, 0);
-    p[23] = LOA_pt_KeySearchRealAddress(0x0E302367, 0);
-    p[22] = LOA_pt_KeySearchRealAddress(0x0E302361, 0);
-    p[21] = LOA_pt_KeySearchRealAddress(0x0E304120, 0);
-    p[20] = LOA_pt_KeySearchRealAddress(0x0E302373, 0);
-    p[19] = LOA_pt_KeySearchRealAddress(0x08302311, 0);
-    p[18] = LOA_pt_KeySearchRealAddress(0x07300CB4, 0);
-    p[17] = LOA_pt_KeySearchRealAddress(0x0E30413E, 0);
-    p[16] = LOA_pt_KeySearchRealAddress(0x0E304135, 0);
-    p[15] = LOA_pt_KeySearchRealAddress(0x0E30237B, 0);
-    p[14] = LOA_pt_KeySearchRealAddress(0x0E302377, 0);
-    p[13] = LOA_pt_KeySearchRealAddress(0x0E30237D, 0);
-    p[12] = LOA_pt_KeySearchRealAddress(0x0E302375, 0);
-    p[11] = LOA_pt_KeySearchRealAddress(0x0E302379, 0);
-    p[10] = LOA_pt_KeySearchRealAddress(0x0E306674, 0);
-    p[9] = LOA_pt_KeySearchRealAddress(0x0E304253, 0);
-    p[8] = LOA_pt_KeySearchRealAddress(0x0E302385, 0);
-    p[7] = LOA_pt_KeySearchRealAddress(0xAA301712, 0);
-    p[6] = LOA_pt_KeySearchRealAddress(0xAA300E9D, 0);
-    p[5] = LOA_pt_KeySearchRealAddress(0x0E304AF4, 0);
-    p[4] = LOA_pt_KeySearchRealAddress(0x0830212C, 0);
-    p[3] = LOA_pt_KeySearchRealAddress(0x08301F07, 0);
-    p[2] = LOA_pt_KeySearchRealAddress(0x1D302058, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x1D301D32, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x0E30417F, 0);
+    lbl_1_bss_FA8 = (void*)LOA_pt_KeySearchRealAddress(0x0E30418B, 0);
+    lbl_1_bss_FA4 = (void*)LOA_pt_KeySearchRealAddress(0x0E3023CE, 0);
+    lbl_1_bss_FA0 = (void*)LOA_pt_KeySearchRealAddress(0x0E3023CB, 0);
+    lbl_1_bss_F9C = (void*)LOA_pt_KeySearchRealAddress(0x0E3023D8, 0);
+    lbl_1_bss_F98 = (void*)LOA_pt_KeySearchRealAddress(0x1D301B4A, 0);
+    lbl_1_bss_F94 = (void*)LOA_pt_KeySearchRealAddress(0x0E3042C8, 0);
+    lbl_1_bss_F90 = (void*)LOA_pt_KeySearchRealAddress(0x10000356, 0);
+    lbl_1_bss_F8C = (void*)LOA_pt_KeySearchRealAddress(0x29300B28, 0);
+    lbl_1_bss_F88 = (void*)LOA_pt_KeySearchRealAddress(0x1000015B, 0);
+    lbl_1_bss_F84 = (void*)LOA_pt_KeySearchRealAddress(0x1D301A76, 0);
+    lbl_1_bss_F80 = (void*)LOA_pt_KeySearchRealAddress(0x1B307A0B, 0);
+    lbl_1_bss_F7C = (void*)LOA_pt_KeySearchRealAddress(0x0E304303, 0);
+    lbl_1_bss_F78 = (void*)LOA_pt_KeySearchRealAddress(0x0830030C, 0);
+    lbl_1_bss_F74 = (void*)LOA_pt_KeySearchRealAddress(0x0B30561E, 0);
+    lbl_1_bss_F70 = (void*)LOA_pt_KeySearchRealAddress(0x0E30685F, 0);
+    lbl_1_bss_F6C = (void*)LOA_pt_KeySearchRealAddress(0x0E30234F, 0);
+    lbl_1_bss_F68 = (void*)LOA_pt_KeySearchRealAddress(0x0E30234D, 0);
+    lbl_1_bss_F64 = (void*)LOA_pt_KeySearchRealAddress(0x0E30234B, 0);
+    lbl_1_bss_F60 = (void*)LOA_pt_KeySearchRealAddress(0x0E302349, 0);
+    lbl_1_bss_F5C = (void*)LOA_pt_KeySearchRealAddress(0x0E305872, 0);
+    lbl_1_bss_F58 = (void*)LOA_pt_KeySearchRealAddress(0x0E304229, 0);
+    lbl_1_bss_F54 = (void*)LOA_pt_KeySearchRealAddress(0x0E302359, 0);
+    lbl_1_bss_F50 = (void*)LOA_pt_KeySearchRealAddress(0x0E30235B, 0);
+    lbl_1_bss_F4C = (void*)LOA_pt_KeySearchRealAddress(0x0E302357, 0);
+    lbl_1_bss_F48 = (void*)LOA_pt_KeySearchRealAddress(0x0E30235F, 0);
+    lbl_1_bss_F44 = (void*)LOA_pt_KeySearchRealAddress(0x0E302355, 0);
+    lbl_1_bss_F40 = (void*)LOA_pt_KeySearchRealAddress(0x0E302351, 0);
+    lbl_1_bss_F3C = (void*)LOA_pt_KeySearchRealAddress(0x0E30235D, 0);
+    lbl_1_bss_F38 = (void*)LOA_pt_KeySearchRealAddress(0x0E302363, 0);
+    lbl_1_bss_F34 = (void*)LOA_pt_KeySearchRealAddress(0x0E302369, 0);
+    lbl_1_bss_F30 = (void*)LOA_pt_KeySearchRealAddress(0x0E304238, 0);
+    lbl_1_bss_F2C = (void*)LOA_pt_KeySearchRealAddress(0x0E30236D, 0);
+    lbl_1_bss_F28 = (void*)LOA_pt_KeySearchRealAddress(0x0E30236F, 0);
+    lbl_1_bss_F24 = (void*)LOA_pt_KeySearchRealAddress(0x0E30236B, 0);
+    lbl_1_bss_F20 = (void*)LOA_pt_KeySearchRealAddress(0x0E302365, 0);
+    lbl_1_bss_F1C = (void*)LOA_pt_KeySearchRealAddress(0x0E302367, 0);
+    lbl_1_bss_F18 = (void*)LOA_pt_KeySearchRealAddress(0x0E302361, 0);
+    lbl_1_bss_F14 = (void*)LOA_pt_KeySearchRealAddress(0x0E304120, 0);
+    lbl_1_bss_F10 = (void*)LOA_pt_KeySearchRealAddress(0x0E302373, 0);
+    lbl_1_bss_F0C = (void*)LOA_pt_KeySearchRealAddress(0x08302311, 0);
+    lbl_1_bss_F08 = (void*)LOA_pt_KeySearchRealAddress(0x07300CB4, 0);
+    lbl_1_bss_F04 = (void*)LOA_pt_KeySearchRealAddress(0x0E30413E, 0);
+    lbl_1_bss_F00 = (void*)LOA_pt_KeySearchRealAddress(0x0E304135, 0);
+    lbl_1_bss_EFC = (void*)LOA_pt_KeySearchRealAddress(0x0E30237B, 0);
+    lbl_1_bss_EF8 = (void*)LOA_pt_KeySearchRealAddress(0x0E302377, 0);
+    lbl_1_bss_EF4 = (void*)LOA_pt_KeySearchRealAddress(0x0E30237D, 0);
+    lbl_1_bss_EF0 = (void*)LOA_pt_KeySearchRealAddress(0x0E302375, 0);
+    lbl_1_bss_EEC = (void*)LOA_pt_KeySearchRealAddress(0x0E302379, 0);
+    lbl_1_bss_EE8 = (void*)LOA_pt_KeySearchRealAddress(0x0E306674, 0);
+    lbl_1_bss_EE4 = (void*)LOA_pt_KeySearchRealAddress(0x0E304253, 0);
+    lbl_1_bss_EE0 = (void*)LOA_pt_KeySearchRealAddress(0x0E302385, 0);
+    lbl_1_bss_EDC = (void*)LOA_pt_KeySearchRealAddress(0xAA301712, 0);
+    lbl_1_bss_ED8 = (void*)LOA_pt_KeySearchRealAddress(0xAA300E9D, 0);
+    lbl_1_bss_ED4 = (void*)LOA_pt_KeySearchRealAddress(0x0E304AF4, 0);
+    lbl_1_bss_ED0 = (void*)LOA_pt_KeySearchRealAddress(0x0830212C, 0);
+    lbl_1_bss_ECC = (void*)LOA_pt_KeySearchRealAddress(0x08301F07, 0);
+    lbl_1_bss_EC8 = (void*)LOA_pt_KeySearchRealAddress(0x1D302058, 0);
+    lbl_1_bss_EC4 = (void*)LOA_pt_KeySearchRealAddress(0x1D301D32, 0);
+    lbl_1_bss_EC0 = (void*)LOA_pt_KeySearchRealAddress(0x0E30417F, 0);
 }
 #pragma pop
 

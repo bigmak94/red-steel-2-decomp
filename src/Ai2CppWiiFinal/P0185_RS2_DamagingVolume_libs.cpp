@@ -203,7 +203,80 @@ void RS2_DamagingVolume_libs::DV_Deactivate() {
 }
 
 // NONMATCHING: 56.6% S_DamageContext stack layout (frame 0x140) and register copy not reproduced
+// The by-value S_DamageContext argument of Actor_TakeDamage is copied inline by the original (all words loaded, then
+// stored); reproduced with a POD word copy and a call through the same vtable slot (Damage_LIB +0xc).
+struct DV_DC_POD { long w00, w04, w08, w0C, w10, w14, w18, w1C, w20, w24, w28, w2C; float f30, f34, f38, f3C; long v40, v44, v48, v4C, v50, v54, v58, v5C, v60; float f64; long w68, w6C, w70; };
+inline __attribute__((always_inline)) void DV_DC_Copy(DV_DC_POD* d, const DV_DC_POD* sp) {
+    long tw00 = *(volatile long*)&sp->w00;
+    long tw04 = sp->w04;
+    long tw08 = sp->w08;
+    long tw0C = sp->w0C;
+    long tw10 = sp->w10;
+    long tw14 = sp->w14;
+    long tw18 = sp->w18;
+    long tw1C = sp->w1C;
+    long tw20 = sp->w20;
+    long tw24 = sp->w24;
+    long tw28 = sp->w28;
+    long tw2C = sp->w2C;
+    float tf30 = sp->f30;
+    float tf34 = sp->f34;
+    float tf38 = sp->f38;
+    float tf3C = sp->f3C;
+    long tv40 = sp->v40;
+    long tv44 = sp->v44;
+    long tv48 = sp->v48;
+    long tv4C = sp->v4C;
+    long tv50 = sp->v50;
+    long tv54 = sp->v54;
+    long tv58 = sp->v58;
+    long tv5C = sp->v5C;
+    long tv60 = sp->v60;
+    float tf64 = sp->f64;
+    long tw68 = sp->w68;
+    long tw6C = sp->w6C;
+    long tw70 = sp->w70;
+    d->w00 = tw00;
+    d->w04 = tw04;
+    d->w08 = tw08;
+    d->w0C = tw0C;
+    d->w10 = tw10;
+    d->w14 = tw14;
+    d->w18 = tw18;
+    d->w1C = tw1C;
+    d->w20 = tw20;
+    d->w24 = tw24;
+    d->w28 = tw28;
+    d->w2C = tw2C;
+    d->f30 = tf30;
+    d->f34 = tf34;
+    d->f38 = tf38;
+    d->f3C = tf3C;
+    d->v40 = tv40;
+    d->v44 = tv44;
+    d->v48 = tv48;
+    d->v4C = tv4C;
+    d->v50 = tv50;
+    d->v54 = tv54;
+    d->v58 = tv58;
+    d->v5C = tv5C;
+    d->v60 = tv60;
+    d->f64 = tf64;
+    d->w68 = tw68;
+    d->w6C = tw6C;
+    d->w70 = tw70;
+}
+// keeps the out-of-line S_DamageContext copy constructor emitted in this unit like the original
+void P0185_DCUse(S_DamageContext);
+static void P0185_DCEmit(S_DamageContext* d) { P0185_DCUse(*d); }
+class DV_DamageIf : public virtual SCR2CPP_Root {
+public:
+    virtual void Slot8();
+    virtual void TakeDamagePOD(DV_DC_POD*);
+};
 // DV_DealDamage__23RS2_DamagingVolume_libsFlP3MDF
+// was: kind 4 returned early (same behaviour); matches through a POD copy + Damage_LIB slot 0xc call (matching workaround,
+// the source form is `((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB()->Actor_TakeDamage(s);`)
 void RS2_DamagingVolume_libs::DV_DealDamage(long a, MDF* m) {
     SCR2CPP_Context ctx(m_scr);
     S_DamageContext s;
@@ -237,17 +310,18 @@ void RS2_DamagingVolume_libs::DV_DealDamage(long a, MDF* m) {
                 DV_PlayMinorCough();
             }
         }
-        return;
     }
-    float f;
-    if (*(long*)((char*)m_vars + a * 4 + 0x20) == 0) {
-        f = (1.0f - DVV(float, 0x44)) * *(float*)((char*)m_vars + a * 4 + 0x2c);
-    } else {
-        f = *(float*)((char*)m_vars + a * 4 + 0x2c);
-        DV_Deactivate();
+    if (*(long*)((char*)m_vars + a * 4 + 0x14) != 4) {
+        if (*(long*)((char*)m_vars + a * 4 + 0x20) == 0) {
+            *(float*)((char*)&s + 0x38) = (1.0f - DVV(float, 0x44)) * *(float*)((char*)m_vars + a * 4 + 0x2c);
+        } else {
+            *(float*)((char*)&s + 0x38) = *(float*)((char*)m_vars + a * 4 + 0x2c);
+            DV_Deactivate();
+        }
+        DV_DC_POD tmp;
+        DV_DC_Copy(&tmp, (DV_DC_POD*)&s);
+        ((DV_DamageIf*)((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB())->TakeDamagePOD(&tmp);
     }
-    *(float*)((char*)&s + 0x38) = f;
-    ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)m))->Cast_Damage_LIB()->Actor_TakeDamage(s);
 }
 
 // DV_CheckCollisions__23RS2_DamagingVolume_libsFv

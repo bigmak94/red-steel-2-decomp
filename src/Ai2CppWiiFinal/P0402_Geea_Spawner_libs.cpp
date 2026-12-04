@@ -10,7 +10,8 @@ void OBJ_ControlApplySet_C(OBJ* o, long a);
 
 extern void* lbl_1_bss_FE4;
 extern void* lbl_1_bss_FE0;
-extern void* lbl_1_bss_FE8;
+object lbl_1_bss_FE8;  // constructed by this unit's static initializer (fn_1_267F80)
+#define lbl_1_bss_FE8 (*(void**)&lbl_1_bss_FE8)
 extern void* lbl_1_bss_FF0;
 extern SCR_tt_Function_* lbl_1_bss_FF4;
 

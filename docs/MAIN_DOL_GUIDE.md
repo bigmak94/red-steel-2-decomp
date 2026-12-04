@@ -1,0 +1,176 @@
+# Agent guide: decompiling the main.dol engine (LyN) of Red Steel 2 (RD2E41)
+
+You turn PowerPC functions of the game engine back into C++ that the original compiler turns into the same
+machine code. The engine will later be compiled for PC / VR headsets, so **correct logic comes first**:
+a function whose logic follows the asm exactly at a high score is useful; a 100% match is the proof.
+
+Project root: `C:\Users\vbess\red_steel2_decomp` (use the Bash tool, run everything from there).
+Also useful: `docs/MAIN_DOL_ENGINE_MAP.md` (what lives where), `docs/DISCOVERIES.md` (CodeWarrior tricks
+learned on the script module; most apply here too).
+
+## Tools
+
+```
+python tools/fmatch.py asm <symbol>               # target assembly (fn_8007EDB0, CAM_ViewPosGet_C__FlP14MTH_tt_Vector3 ...)
+python tools/fmatch.py check <file.cpp> -q        # compile your file, score every function in it
+python tools/fmatch.py check <file.cpp> <symbol>  # one function, with a side-by-side diff
+python tools/fmatch.py data <label>               # contents of a data label (string literal, table, float)
+python tools/fmatch.py find <text>                # search function names
+python tools/packets_dol.py --show D0041          # your packet: files and functions, in address order
+python tools/dol_map.py --show 8007EDB0           # what the map knows: callers count, SDK calls, strings, TU
+```
+
+Files under `src/LyN/` are compiled automatically with the engine flags (`tools/fmatch_flags.json`, key
+`"main"`). **Never change the flags, never pass `--cc`/`--flags`.** Never run `tools/dol_map.py` or
+`tools/packets_dol.py` without `--show`: they would renumber packets and rename files other agents use.
+
+`check` prints `[OK]` for a byte match, otherwise a percentage and a diff `TARGET (original) | YOURS`
+(`R` replaced, `+`/`-` inserted/deleted, `A` argument differs, `O` opcode differs). A line that differs only
+by a constant's NAME (`lbl_8054F060@sda21 | @31@sda21`) is fine: `check` compares the bytes behind it.
+
+## Compiler (fixed, for reference)
+
+Wii CodeWarrior `Wii/1.1` with `-O4,s -opt nopeephole -use_lmw_stmw on -inline auto -pragma "pool_data off"
+-pragma "readonly_strings on"`, small data 8 bytes (r13 `.sdata/.sbss`, r2 `.sdata2`), `-fp_contract on`,
+no exceptions, no RTTI. Evidence: 57 pilot functions + 19 probe functions match; `stmw` for 2+ saved GPRs and
+`nopeephole` are required (STR_InsInt_C); `-O4,p` breaks 7/8 probes; short string literals sit in `.sdata2`
+and long ones in `.rodata` with one `lis` per string (= `readonly_strings`, not `-str readonly` which pools);
+vtables have a 0 RTTI word; no exception tables in the engine; Wii 1.0/1.1/1.3 and GC 3.0a3+ give identical
+code on every probe (the SDK in this DOL was built with 4.3 build 145 = Wii/1.0), Wii 1.5+ differ.
+
+## Your output
+
+* A packet (`D0042`) lists functions in address order and the file(s) they go to, e.g.
+  `src/LyN/IO/IO_8007ECEC.cpp`. Write exactly those files (create the folder with `mkdir -p`). A file may
+  already exist with pilot functions in it: keep them and add yours **in address order** around them.
+* Every function of your list goes in the file, in address order. Not matched: keep your best attempt with
+  `// NONMATCHING: <pct>% <short reason>` above it. Not attempted: write nothing (a comment is fine).
+  **Never write stub bodies** - a small function defined earlier in a file gets inlined into later callers.
+* The file must compile. Scratch files go to `build/tmp/<packet>/` only.
+* Only touch your packet's files. Never edit `include/`, `tools/`, `docs/`, `config/` or other files in `src/`.
+
+## Writing a file
+
+```cpp
+// Script API: CAM (camera views) _C functions and their script-VM natives.
+#include "LyN/lyn.h"                        // MTH_tt_Vector3, MTH_tt_Matrix44, opaque OBJ/SCR/..., MTH_M_VecCopy
+
+struct CAM_View { char pad[0x9c]; unsigned long flags; };      // local struct, real offsets, char padding
+extern void* lbl_8054DD84;                                     // a global: its label name, C++ declaration
+extern "C" CAM_View* fn_800829C0(void* universe, long id);     // an unnamed function: extern "C" + fn_ name
+extern "C" long fn_8007E2C0();                                 // (callees are only DECLARED)
+
+inline CAM_View* CAM_ViewGet(long id) { return fn_800829C0(lbl_8054DD84, id); }   // tiny inline helper
+
+void CAM_ViewPosGet_C(long id, MTH_tt_Vector3* out) {          // a named function: real C++ signature
+    MTH_M_VecCopy(out, fn_802A2B20(CAM_ViewGet(id)));          //   (mangled name -> parameter types)
+}
+extern "C" char* fn_800E8830(char* pc) { ... }                  // an unnamed function you define
+```
+
+Naming rules:
+* **Unnamed functions** (`fn_8XXXXXXX`): define and declare them `extern "C"` with exactly that name. Real names
+  are applied later in a renaming pass; do not invent names in the symbol.
+* **Named functions** keep their C++ name; the mangled name gives the parameter types
+  (`CAM_ViewFocalSet_C__Flf` = `CAM_ViewFocalSet_C(long, float)`; `l` long, `Ul` unsigned long, `f` float,
+  `P14MTH_tt_Vector3` pointer, `P3OBJ` OBJ*, `PUs` unsigned short* (wide string), `PPc`...). The return type is not
+  in the mangled name: read it from the asm (r3 / f1 used after the call, or `li r3` / `lfs f1` before `blr`).
+* **Globals**: `extern <type> lbl_XXXXXXXX;` (plain C++ name). The declared SIZE decides the addressing:
+  `@sda21` in the asm = small (<= 8 bytes); `lis/addi @ha/@l` = big. Declare a struct of the real size when
+  the code uses offsets from one label.
+* Opaque engine types come from `lyn.h` (`OBJ`, `SCR`, `ACT`, ...). To read fields, declare a local struct
+  with a trailing underscore (`struct OBJ_ { char pad[0x18]; unsigned long flags; };`) and cast.
+* String literals: run `fmatch.py data lbl_...` and write the exact text (`"%d"` / `L"%d"` for `.string16` =
+  wide string). Never use an extern label for a literal.
+
+## Verified patterns (all from matched pilot code)
+
+**1. Script-API file: `_C` function + VM native** (`src/LyN/IO/IO_8007ECEC.cpp`, `CAM/CAM_800E872C.cpp`).
+The native pops arguments LAST FIRST, calls the `_C` function (inlined when small), pushes the result and
+returns `pc + 4`:
+```cpp
+long IO_JoystickButtonPressed_C(long pad, long button) { return fn_80028AC4(pad, button, 1); }  // "b fn_..."
+extern "C" char* fn_8007EDF4(char* pc) {
+    long button = fn_8007E2C0();          // pop (last argument first)
+    long pad = fn_8007E2C0();
+    fn_8007E434(IO_JoystickButtonPressed_C(pad, button));   // push long
+    return pc + 4;
+}
+```
+VM stack helpers (declare, never define unless they are in your list): pop `fn_8007E2C0` long,
+`fn_8007F238` float, `fn_8007E678` MTH_tt_Vector3*, `fn_80090490` OBJ*; push `fn_8007E434` long,
+`fn_8007F298` float, `fn_8007F080` vector. If the native CALLS the `_C` function (`bl CAM_ViewPosGet_C`)
+instead of inlining it, the `_C` function is too big or contains asm - just call it.
+
+**2. Register allocation follows DECLARATION order.** Target `mr r30,r3` for the first pop but yours is
+`r31`? Declare the variables first in parameter order, then assign in pop order:
+```cpp
+long a, b, c;  c = fn_8007E2C0();  b = fn_8007E2C0();  a = fn_8007E2C0();  fn_80028CC8(a, b, c);
+```
+
+**3. Paired-single vector copies** (`psq_l f0,0 / psq_st f0,0 / psq_l f0,8,1 / psq_st f0,8,1`) are asm in
+the function body: use the macro `MTH_M_VecCopy(dst, src)` from `lyn.h`. It must stay a macro: CodeWarrior
+never auto-inlines a function that contains asm (that is why natives `bl CAM_ViewPosGet_C`). Functions that
+contain asm also save registers with `bl _savegpr_N` / `_restgpr_N` (r11 = frame) instead of `stmw` - that
+is automatic. Other `ps_*` math (`ps_madd`, `ps_sum0` ... with `psq_l` of matrices) is hand-written asm too:
+write an `asm { }` block with `register` variables (`register float a; asm { psq_l a, 0(src), 0, 0 }`);
+the compiler allocates and schedules them. Harder; mark NONMATCHING if the scheduling differs.
+
+**4. Inline helpers.** Only straight-line inline functions are inlined at `-O4,s`; an inline function with
+an `if`/`?:` that returns early is NOT inlined (it becomes a weak out-of-line copy and a `bl`). If the target
+shows the helper's branches inlined, write them in place (or use a macro). A one-line accessor returning a
+member address makes the `addi` stick to the call (`inline MTH_tt_Vector3* OBJ_WorldPos(OBJ* o) { return
+&fn_8006D108(o, 1, 1)->pos; }` matched, the expanded form did not). `check` lists such helpers as
+`[??] not a known target function` - harmless.
+
+**5. Arguments are evaluated right to left** (second call happens first in the asm). Calls nested in the
+argument list reproduce that; hoisting them into locals in source order changes it.
+
+**6. Branch layout.** `if (!v || !f(v->x) || !f(v->y)) return 0; return 1;` vs the `&&` form give different
+block orders - pick the one whose `beq/bne` goes the same way. A test that jumps straight to a shared
+`li r3,0; blr` is usually `if (cond_fails) return 0;` first, then the work.
+
+**7. Float expressions.** `fmadds/fnmsubs` come from `-fp_contract on`. Operand order follows temporaries:
+`float r = (float)rand() / 32767.0f; return r * (hi - lo) + lo;` matched where the one-liner did not;
+`long i = a / b; return a - b * i;` gives `fctiwz` + `fnmsubs`. `a >= b` returned as a value gives
+`cror` + `mfcr` (keep it as an expression). Decode float constants with `fmatch.py data`.
+
+**8. Integers.** `clrlwi rX,rY,24` = `(unsigned char)` cast; `addis r0,rX,1 ; cmplwi r0,0xffff` = compare
+with `0xFFFFFFFF` on an unsigned variable; `cmplw` = unsigned compare (use `unsigned long` counters);
+`bdnz` loops come from simple counted `for` loops; a 16-bit wrap-around test like `(long)(a - b) <= 0xBFE1`
+is fine as written. Build packed values statement by statement (`c = a << 24; c |= b << 16; ...`) when one
+big expression orders the `or`s differently.
+
+**9. Varargs callees** (`crclr cr1eq` before the `bl`): declare them with `...`
+(`extern "C" int fn_8003C590(char*, const char*, ...);` = sprintf, `fn_8003C61C` = swprintf on `wchar_t`).
+
+**10. Switches** with jump tables match directly (`switch` with the cases in the order of the code blocks;
+`fmatch.py data jumptable_...` shows which block each value uses).
+
+**11. Runtime helpers are not named yet**: `fn_802A61DC` = `__cvt_fp2unsigned` (float -> unsigned), and the
+other `__div2i/__mod2i/__shl2i/__cvt_*` at 0x802A6120-0x802A69EC. If the only difference is
+`bl fn_802A61DC | bl __cvt_fp2unsigned`, write the natural C (`u = f;`) and put
+`// EQUIVALENT: runtime helper not yet named` above the function.
+
+**12. Constants.** The engine shares one copy of every float constant (`lbl_8054F060` = 0.0f ...). Write
+the literal value; `check` compares values, not labels.
+
+## Pitfalls
+
+* Packet files follow ESTIMATED translation units. If the target CALLS (`bl`) a small function that is
+  defined earlier in your file but your build inlines it, the two were in different TUs in the original:
+  define the callee AFTER its callers in your file (out of address order, with a comment) and say so in
+  your report.
+* Do not give a body to anything that is not in your list (it would be inlined or clash at link time).
+* SDK functions keep their SDK names when known (`OSGetTick`, `VIInit`...); unnamed SDK functions are `fn_`
+  too: declare them `extern "C"` like engine functions.
+* `extern "C"` on a definition is required for `fn_` names, otherwise the symbol gets C++ mangling and
+  `check` reports `[--] not found in your object`.
+* `-O4,s` makes small differences matter: an extra local, `int` vs `long`, `signed` vs `unsigned`, the order
+  of independent statements. Try a few, then move on (about 8 attempts per function).
+
+## Report (final message)
+
+Files written; per file `[OK]` count / total; NONMATCHING list with percentages; new verified patterns or
+struct layouts (with offsets) that other agents can reuse. Behaviour you found surprising (possible engine
+bug, magic numbers worth naming) goes in the report too. Do NOT spawn subagents.

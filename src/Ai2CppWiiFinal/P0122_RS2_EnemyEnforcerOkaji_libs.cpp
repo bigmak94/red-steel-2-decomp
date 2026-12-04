@@ -41,7 +41,7 @@ void OBJ_PosGet_C(OBJ*, MTH_tt_Vector3*);
 void OBJ_BankingGet_C(OBJ*, MTH_tt_Vector3*);
 MDF* OBJ_MDFGet_C(OBJ*, long, long);
 void vAvgInit(SCR*, object, MTH_tt_Matrix44&, vector);
-void vAvgUpdate(SCR*, object, MTH_tt_Matrix44&, vector, vector, float);
+vector vAvgUpdate(SCR*, object, MTH_tt_Matrix44&, vector, vector, float);
 
 long MTH_FloatNullEpsilon_C(float);
 void OBJ_SightGet_C(OBJ*, MTH_tt_Vector3*);
@@ -1077,116 +1077,101 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_RemoveAllArmour() {
     }
 }
 
-// NONMATCHING: 25% best attempt (vector temporaries and argument blocks not reproduced)
+inline vector OK_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector OK_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+#define OK_DL(i, f) (*(long*)((char*)m_initVars + (f) + (i) * 32))
+#define OK_DF(i, f) (*(float*)((char*)m_initVars + (f) + (i) * 32))
+inline vector OK_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+#define RD_L(i, f) (((long*)m_initVars)[(i) * 8 + (f) / 4])
+#define RD_F(i, f) (((float*)m_initVars)[(i) * 8 + (f) / 4])
+// drone record setup: a one-iteration loop indexing m_initVars as a long array (keeps the addis/subi/lwzx form)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ResetDrone() {
     SCR2CPP_Context ctx(m_scr);
     if (VL(m_initVars, 0xb254) > 0) {
-        object el = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_GetSpawnedElement(0);
-        VL(m_initVars, 0xb214) = (long)el.m_handle;
-        VL(m_initVars, 0xb218) = (long)OBJ_MDFGet_C((OBJ*)VL(m_initVars, 0xb214), 0x14, 0);
-        VL(m_initVars, 0xb21c) = (long)OBJ_MDFGet_C((OBJ*)VL(m_initVars, 0xb214), 0, 0);
-        VL(m_initVars, 0xb220) = -1;
-        *(float*)((char*)m_initVars + 0xb224) = 0.0f;
-        vector a0(0.0f, 0.0f, 0.0f);
-        vector a1 = a0;
-        vector a2(0.0f, 0.0f, 0.0f);
-        vector a3 = a2;
-        vector a4(0.0f, 0.0f, 0.0f);
-        vector a5 = a4;
-        vector a6(0.0f, 0.0f, 0.0f);
-        vector a7 = a6;
-        object o1 = ObjMe();
-        VL(m_initVars, 0xb228) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Launch(o1, 0, object(), -1, object(), a7, a5, a3, a1, 0, 0.0f, 0.8f, 0);
-        VL(m_initVars, 0xb22c) = 1;
-        VL(m_initVars, 0xb230) = 0;
-        object o2 = ObjMe();
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_SetId_Stop(o2, VL(m_initVars, 0xb228));
-        MDF_ControlApplySet_C((MDF*)VL(m_initVars, 0xb21c), 0);
-        vector b0(0.0f, 0.0f, 0.0f);
-        vector b1 = b0;
-        vector b2(0.0f, 0.0f, 0.0f);
-        vector b3 = b2;
-        vector b4(0.0f, 0.0f, 0.0f);
-        vector b5 = b4;
-        object o3 = ObjMe();
-        object o4;
-        o4.m_handle = (void*)VL(m_initVars, 0xb268);
-        object o5 = ObjMe();
+        long i;
+        for (i = 0; i < 1; i++) {
+            VL(m_initVars, 0xb214) = (long)((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_GetSpawnedElement(0).m_handle;
+            RD_L(i, 0xb218) = (long)OBJ_MDFGet_C((OBJ*)RD_L(i, 0xb214), 0, 0);
+            RD_L(i, 0xb21c) = (long)OBJ_MDFGet_C((OBJ*)RD_L(i, 0xb214), 0x14, 0);
+            RD_L(i, 0xb220) = -1;
+            RD_F(i, 0xb224) = 0.0f;
+            RD_L(i, 0xb228) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                ->SfxManager_Fx_Launch(ObjMe(), 0, ObjFromHandle(VL(m_initVars, 0xb260)), -1, ObjFromHandle(RD_L(i, 0xb214)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 0.8f, 0);
+            RD_L(i, 0xb22c) = 1;
+            RD_L(i, 0xb230) = 0;
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                ->SfxManager_Fx_SetId_Stop(ObjMe(), RD_L(i, 0xb228));
+            MDF_ControlApplySet_C((MDF*)RD_L(i, 0xb21c), 0);
+        }
         VL(m_initVars, 0xb26c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Launch(o5, 0, o4, -1, o3, b5, b4, b2, b0, 0, 0.0f, 0.8f, 0);
+            ->SfxManager_Fx_Launch(ObjMe(), 0, ObjFromHandle(VL(m_initVars, 0xb268)), -1, ObjMe(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 0.8f, 0);
     }
 }
 
-// NONMATCHING: 58% best attempt (vector temporaries, argument blocks and drone-array flow not fully reproduced)
+// Enemy_ENB_UpdateDrone: rewritten from the asm (drone records at m_initVars+0xb214, stride 0x20)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_UpdateDrone(long idx) {
+    long alpha;
     SCR2CPP_Context ctx(m_scr);
-    long off = idx * 32;
     VL(m_initVars, 0xb254) = ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_GetNbSpawnedElement();
     if (VL(m_initVars, 0xb254) > 0) {
-        if (VL(m_initVars, 0xb230 + off) == 0) {
-            if (!((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb218 + off)))->GEEA_Mover_Function_IsFunctionnal()) {
+        if (OK_DL(idx, 0xb230) == 0) {
+            if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)OK_DL(idx, 0xb218)))->GEEA_Mover_Function_IsFunctionnal() != 0) {
+                OK_DL(idx, 0xb230) = 1;
+                ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                    ->SfxManager_Fx_SetId_Play(ObjMe(), OK_DL(idx, 0xb228));
+                MDF_ControlApplySet_C((MDF*)OK_DL(idx, 0xb21c), 1);
+            } else {
                 return;
             }
-            VL(m_initVars, 0xb230 + off) = 1;
+        }
+        OBJ* ch;
+        vector off(0.0f, 0.0f, 0.0f);
+        MDF* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
+        long k = VL(m_vars, 0x614) - VL(m_vars, 0x618) - 1;
+        if (k >= 0 && *(long*)((char*)m_vars + k * 0x2c + 0x734) == 0) {
+            if (k != OK_DL(idx, 0xb220)) {
+                OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + k * 0x2c + 0x72c), 1);
+                OK_DL(idx, 0xb220) = k;
+                OK_DF(idx, 0xb224) = 0.0f;
+            }
+            if (OK_DF(idx, 0xb224) > 0.5f && *(long*)((char*)m_vars + k * 0x2c + 0x724) != -1) {
+                ch = SKL_ObjGetByChannel_C((SKL*)mdf, *(long*)((char*)m_vars + k * 0x2c + 0x724));
+            } else {
+                ch = SKL_ObjGetByChannel_C((SKL*)mdf, *(long*)((char*)m_vars + k * 0x2c + 0x720));
+            }
+            off = OK_PosOf(ch) - OK_PosOf((OBJ*)OK_DL(idx, 0xb214));
             ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-                ->SfxManager_Fx_SetId_Play(ObjMe(), VL(m_initVars, 0xb228 + off));
-            MDF_ControlApplySet_C((MDF*)VL(m_initVars, 0xb21c + off), 1);
-        }
-        OBJ* mo = m_obj;
-        MDF* mdf = OBJ_MDFGet_C(mo, 6, 0);
-        long r25 = VL(m_vars, 0x614) - VL(m_vars, 0x618) - 1;
-        if (r25 >= 0) {
-            long r30 = r25 * 0x2c;
-            if (VL((char*)m_vars + r30, 0x734) == 0) {
-                if (VL(m_initVars, 0xb1e0 + off) != r25) {
-                    OBJ_ControlRenderSet_C((OBJ*)VL((char*)m_vars + r30, 0x72c), 1);
-                    VL(m_initVars, 0xb1e0 + off) = r25;
-                    *(float*)((char*)m_initVars + 0xb1dc + off) = 0.0f;
-                }
-                float* tm = (float*)((char*)m_initVars + 0xb1dc + off);
-                OBJ* sk = (VL((char*)m_vars + r30, 0x724) != -1 && *tm > 0.5f)
-                    ? SKL_ObjGetByChannel_C((SKL*)mdf, VL((char*)m_vars + r30, 0x724))
-                    : SKL_ObjGetByChannel_C((SKL*)mdf, VL((char*)m_vars + r30, 0x720));
-                vector pos_a;
-                OBJ_PosGet_C((OBJ*)VL(m_initVars, 0xb214 + off), &pos_a);
-                MTH_tt_Vector3 pos_b;
-                OBJ_PosGet_C(sk, &pos_b);
-                vector dif(pos_b.x - pos_a.x, pos_b.y - pos_a.y, pos_b.z - pos_a.z);
-                MTH_tt_Vector3 nrm;
-                MTH_VecNormalize_C(&dif, &nrm);
-                vector t(nrm.x * 0.5f, nrm.y * 0.5f, nrm.z * 0.5f);
-                vector w(0.0f, 0.0f, 0.0f);
-                w += t;
-                float dt = SlowMotion_GetRealDT(m_scr, object());
-                *tm = *tm + dt;
-                long r26 = (long)MTH_FloatMax_C(0.0f, 255.0f * (1.0f - *tm));
-                if (*tm > 0.0f) {
-                    VL((char*)m_vars + r30, 0x734) = 1;
-                    VL(m_vars, 0x61c) |= VL((char*)m_vars + r30, 0x70c);
-                    VL(m_vars, 0x618) = VL(m_vars, 0x618) + 1;
-                    Enemy_HudInformChangeEnemy();
-                }
-                if (VL((char*)m_vars + r30, 0x728) != 0) {
-                    MATANIM_SetInt_C(0, 0, r26, 3);
-                }
+                ->SfxManager_Fx_SetId_SetAttractorOffset(ObjMe(), OK_DL(idx, 0xb228), off);
+            vector dir = OK_Normed(*(vector*)((char*)m_vars + 0x5b4) - OK_PosOf(m_obj)) * 2.0f;
+            dir += vector(0.0f, 0.0f, 1.0f);
+            OK_DF(idx, 0xb224) += SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
+            alpha = (long)MTH_FloatMax_C(0.0f, 255.0f * (1.0f - OK_DF(idx, 0xb224)));
+            if (OK_DF(idx, 0xb224) > 0.98f) {
+                *(long*)((char*)m_vars + k * 0x2c + 0x734) = 1;
+                VL(m_vars, 0x61c) = VL(m_vars, 0x61c) | *(long*)((char*)m_vars + k * 0x2c + 0x70c);
+                VL(m_vars, 0x618) = VL(m_vars, 0x618) + 1;
+                alpha = 0;
+                Enemy_HudInformChangeEnemy();
+            }
+            if (*(long*)((char*)m_vars + k * 0x2c + 0x728) != 0) {
+                MATANIM_SetInt_C(*(long*)((char*)m_vars + k * 0x2c + 0x728), 0, 3, alpha);
             }
         }
+    }
+    if (VL(m_initVars, 0xb254) == 0 || VL(m_vars, 0x618) == VL(m_vars, 0x614)) {
         if (VL(m_vars, 0x618) < VL(m_vars, 0x614)) {
-            if (VL(m_initVars, 0xb228 + off) != -1) {
-                Enemy_DestroyArmourId(VL(m_initVars, 0xb220 + off));
+            if (OK_DL(idx, 0xb220) != -1 && OK_DF(idx, 0xb224) < 0.98f) {
+                VL(m_vars, 0x618) = VL(m_vars, 0x618) + 1;
+                Enemy_DestroyArmourId(OK_DL(idx, 0xb220));
             }
-        } else {
-            if (VL(m_initVars, 0xb254) != 0) {
-                ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_KillAllMyMover();
-            }
+        } else if (VL(m_initVars, 0xb210) != 0) {
+            ((Geea_Spawner_libs*)SCR_go_GetNativeObject((SCR*)VL(m_initVars, 0xb210)))->Geea_Spawner_KillAllMyMover();
         }
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_SetId_Free(ObjMe(), VL(m_initVars, 0xb228 + off));
+            ->SfxManager_Fx_SetId_Free(ObjMe(), OK_DL(idx, 0xb228));
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
             ->SfxManager_Fx_SetId_StopThenFree(ObjMe(), VL(m_initVars, 0xb26c));
-        VL(m_initVars, 0xb2a4) = 0;
+        VL(m_initVars, 0xb25c) = 0;
     }
 }
 
@@ -1255,57 +1240,62 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ShouldMoveInWait() {
     return 1;
 }
 
-// NONMATCHING: 42% best attempt (struct copy and virtual interface details not reproduced)
+struct OKDC_V { long w[3]; };
+struct OKDC {
+    long w00, w04, w08, w0C, w10, w14, w18, w1C, w20, w24, w28, w2C;
+    float f30, f34, f38, f3C;
+    OKDC_V v40, v4C, v58;
+    float f64;
+    long w68, w6C, w70;
+};
+class OKDmg : public virtual SCR2CPP_Root {
+public:
+    virtual ~OKDmg();
+    virtual void Actor_TakeDamage(OKDC* byValueCopy);
+};
+// NONMATCHING: 99.3% r5/r6 swap (m_vars vs m_initVars+0x10000); rewritten from the asm. The S_DamageContext argument is copied inline (field by field into a
+// POD temp, callee declared through a dummy interface taking the copy's address)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_UpdateEarthquake() {
     SCR2CPP_Context ctx(m_scr);
-    float now = TIME_Get_C();
-    *(float*)((char*)m_initVars + 0xb1f0) = 8.0f * (now - *(float*)((char*)m_initVars + 0xb1e8));
-    float t = *(float*)((char*)m_initVars + 0xb1f0);
+    *(float*)((char*)m_initVars + 0xb1f0) = 8.0f * (TIME_Get_C() - *(float*)((char*)m_initVars + 0xb1e8));
     if (VL(m_initVars, 0xb204) != 0) {
-        float s = 2.6666667f * (t * 0.125f) + 1.0f;
+        float s = 2.6666667f * (*(float*)((char*)m_initVars + 0xb1f0) / 8.0f) + 1.0f;
         OBJ_ScaleSet_C((OBJ*)VL(m_initVars, 0xb204), s, s, 1.0f);
     }
-    if (!(t > 8.0f) && VL(m_vars, 0x598) != 0) {
-        goto ALT;
-    }
-    if (VL(m_initVars, 0xb204) != 0) {
-        OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 0);
-    }
-    VL(m_initVars, 0xb1e4) = 0;
-    return;
-ALT:
-    if (*(float*)((char*)m_vars + 0x5c0) >= t) {
-        return;
-    }
-    {
-        float f1 = (VL(m_vars, 0x578) == 0) ? (*(float*)((char*)m_vars + 0x5bc) - *(float*)((char*)m_initVars + 0x6c)) : 0.0f;
-        if (f1 >= 0.2f) {
-            return;
+    float t = *(float*)((char*)m_initVars + 0xb1f0);
+    if (t > 8.0f || VL(m_vars, 0x598) == 0) {
+        if (VL(m_initVars, 0xb204) != 0) {
+            OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 0);
         }
-        if (*(float*)((char*)m_vars + 0x5c0) <= t - 3.0f) {
-            return;
+        VL(m_initVars, 0xb1e4) = 0;
+    } else if (*(float*)((char*)m_vars + 0x5c0) < t) {
+        float d = 0.0f;
+        if (VL(m_vars, 0x578) == 0) {
+            d = *(float*)((char*)m_vars + 0x5bc) - *(float*)((char*)m_initVars + 0x6c);
+        }
+        if (d < 0.2f && *(float*)((char*)m_vars + 0x5c0) > *(float*)((char*)m_initVars + 0xb1f0) - 3.0f) {
+            if (VL(m_initVars, 0xb204) != 0) {
+                OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 0);
+            }
+            VL(m_initVars, 0xb1e4) = 0;
+            VL(m_initVars, 0x2c) = 0xb;
+            VL(m_initVars, 0x4c) = 4;
+            VL(m_initVars, 0x3c) = 5;
+            *(float*)((char*)m_initVars + 0x5c) = 10.0f;
+            *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
+            MDF* mdf = OBJ_MDFGet_C((OBJ*)VL(m_vars, 0x598), 0, 0);
+            OKDC c;
+            OKDC* s = (OKDC*)((char*)m_initVars + 0x24);
+            c.w00 = s->w00; c.w04 = s->w04; c.w08 = s->w08; c.w0C = s->w0C;
+            c.w10 = s->w10; c.w14 = s->w14; c.w18 = s->w18; c.w1C = s->w1C;
+            c.w20 = s->w20; c.w24 = s->w24; c.w28 = s->w28; c.w2C = s->w2C;
+            c.f30 = s->f30; c.f34 = s->f34; c.f38 = s->f38; c.f3C = s->f3C;
+            c.v40 = s->v40; c.v4C = s->v4C; c.v58 = s->v58;
+            c.f64 = s->f64;
+            c.w68 = s->w68; c.w6C = s->w6C; c.w70 = s->w70;
+            ((OKDmg*)((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB())->Actor_TakeDamage(&c);
         }
     }
-    if (VL(m_initVars, 0xb204) != 0) {
-        OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 0);
-    }
-    VL(m_initVars, 0xb1e4) = 0;
-    VL(m_initVars, 0x2c) = 0xb;
-    VL(m_initVars, 0x4c) = 4;
-    VL(m_initVars, 0x3c) = 5;
-    *(float*)((char*)m_initVars + 0x5c) = 10.0f;
-    *(float*)((char*)m_initVars + 0x60) = TIME_Get_C();
-    long param[0x70 / 4];
-    OBJ_MDFGet_C((OBJ*)VL(m_vars, 0x598), 0, 0);
-    for (long i = 0; i < 0x70 / 4; i++) {
-        param[i] = VL(m_initVars, 0x24 + i * 4);
-    }
-    EqNativeIface* ni = (EqNativeIface*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)VL(m_vars, 0x598), 0, 0));
-    ni->Eq_Slot2();
-    ni->Eq_Slot3(param);
-    return;
-ALT_END:
-    ;
 }
 
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessTick() {
@@ -1339,43 +1329,33 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_IsLastDamageInForceImpactReaction() {
     return 0;
 }
 
-// NONMATCHING: 79% best attempt (vector temporaries and argument blocks not reproduced)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_AttackHitGround(float f) {
     SCR2CPP_Context ctx(m_scr);
-    MTH_tt_Vector3 sight;
-    MTH_tt_Vector3 pos;
-    OBJ_SightGet_C(m_obj, &sight);
-    OBJ_PosGet_C(m_obj, &pos);
-    vector v90(pos.x + sight.x, pos.y + sight.y, pos.z + sight.z);
-    v90.z = *(float*)((char*)m_vars + 0x1e58);
-    long r31 = VL(m_initVars, 0xb1f8);
+    const vector* p;
+    const vector* s;
+    vector v(p->x + s->x, p->y + s->y, (p = &OK_PosOf(m_obj))->z + (s = &OK_SightOf(m_obj))->z);
+    v.z = *(float*)((char*)m_vars + 0x1e58);
+    long fx = VL(m_initVars, 0xb1f8);
     VL(m_initVars, 0xb204) = VL(m_initVars, 0xb1f4);
     if (VL(m_vars, 0x618) == 0) {
         if (VL(m_vars, 0x578) == 0) {
             Enemy_Sfx_SetBuffState(1, 0.0f);
             VL(m_initVars, 0xb1d4) = 1;
         }
-        r31 = VL(m_initVars, 0xb200);
+        fx = VL(m_initVars, 0xb200);
         VL(m_initVars, 0xb204) = 0;
     } else {
         if (VL(m_initVars, 0xb1dc) != 0 && VL(m_vars, 0x870) == 0xd) {
-            r31 = VL(m_initVars, 0xb200);
+            fx = VL(m_initVars, 0xb200);
             VL(m_initVars, 0xb204) = 0;
         }
     }
-    if (r31 != 0) {
-        vector a0(0.0f, 0.0f, 0.0f);
-        vector a1 = a0;
-        vector a2(0.0f, 0.0f, 0.0f);
-        vector a3 = a2;
-        vector a4(0.0f, 0.0f, 0.0f);
-        vector a5 = a4;
-        vector a6 = v90;
+    if (fx != 0) {
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Launch(ObjMe(), 0, object(), r31, object(), a6, a5, a3, a1, 0, 1.0f, f, 0);
+            ->SfxManager_Fx_Launch(ObjMe(), 0, ObjFromHandle(fx), -1, object(), v, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, f, 0);
     }
     if (VL(m_initVars, 0xb204) != 0) {
-        OBJ_PosSet_C((OBJ*)VL(m_initVars, 0xb204), (MTH_tt_Vector3*)&v90);
+        OBJ_PosSet_C((OBJ*)VL(m_initVars, 0xb204), (MTH_tt_Vector3*)&v);
         OBJ_ScaleSet_C((OBJ*)VL(m_initVars, 0xb204), 1.0f, 1.0f, 1.0f);
         OBJ_ControlRenderSet_C((OBJ*)VL(m_initVars, 0xb204), 1);
     }
@@ -1383,189 +1363,143 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_AttackHitGround(float f) {
     VL(m_initVars, 0x2c) = 0xb;
     VL(m_initVars, 0x4c) = 4;
     VL(m_initVars, 0x3c) = 5;
-    *(vector*)((char*)m_initVars + 0x64) = v90;
+    *(vector*)((char*)m_initVars + 0x64) = v;
     *(float*)((char*)m_initVars + 0x5c) = 10.0f;
     VL(m_initVars, 0xb1e4) = 1;
     *(float*)((char*)m_initVars + 0xb1f0) = 1.0f;
     *(float*)((char*)m_initVars + 0xb1e8) = TIME_Get_C();
 }
 
-// NONMATCHING: 54% best attempt (vector temporaries and argument blocks not reproduced)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_Deflect() {
     SCR2CPP_Context ctx(m_scr);
+    long sw;
     float f = 0.8f;
+    long id = 0x20003;
     if (VL(m_vars, 0x20) == 0x2b) {
         f = 0.4f;
+        id = 0x20003;
     }
-    long sw;
     switch (VL(m_initVars, 0xa0)) {
     case 2:
     case 0xd: sw = 7; break;
     case 1: sw = 6; break;
     default: sw = -1; break;
     }
-    if (sw == -1) {
-        return;
+    if (sw != -1) {
+        Pawn_Component_PlaySound(VL(m_initVars, 0x2e60), sw, object());
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Launch(ObjMe(), id, object(), -1, object(), Enemy_GetDeflectPosition(), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, f, 0);
     }
-    Pawn_Component_PlaySound(VL(m_initVars, 0x2e60), sw, object());
-    vector v28(0.0f, 0.0f, 0.0f);
-    vector v34 = v28;
-    vector v40(0.0f, 0.0f, 0.0f);
-    vector v4c = v40;
-    vector v58(0.0f, 0.0f, 0.0f);
-    vector v64 = v58;
-    vector d = Enemy_GetDeflectPosition();
-    vector v7c = d;
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-        ->SfxManager_Fx_Launch(ObjMe(), 0x20003, object(), -1, object(), v7c, v64, v4c, v34, 0, 1.0f, f, 0);
 }
 
-// NONMATCHING: 61% best attempt (object temporaries and argument blocks not reproduced)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_SetBuffState(long flag, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (flag != 0 && VL(m_vars, 0x578) == 0) {
         if (MTH_FloatNullEpsilon_C(f) != 0) {
             f = *(float*)((char*)m_initVars + 0x2d40);
         }
-        long r29 = 0x30018;
-        long r30 = VL(m_initVars, 0xb208);
-        if (r30 != 0) {
-            r29 = 0;
+        flag = 0x30018;
+        long h = VL(m_initVars, 0xb208);
+        if (h != 0) {
+            flag = 0;
         }
-        vector v28(0.0f, 0.0f, 0.0f);
-        vector v34 = v28;
-        vector v40(0.0f, 0.0f, 0.0f);
-        vector v4c = v40;
-        vector v58(0.0f, 0.0f, 0.0f);
-        vector v64 = v58;
-        vector v70(0.0f, 0.0f, 0.0f);
-        vector v7c = v70;
-        object o1 = ObjMe();
-        object o2;
-        o2.m_handle = (void*)r30;
-        object o3;
-        o3.m_handle = (void*)VL(m_vars, 0x850);
-        long r = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_Launch(o1, r29, o2, -1, o3, v7c, v64, v4c, v34, 0, 0.0f, f, 0);
-        VL(m_vars, 0x57c) = r;
+        VL(m_vars, 0x57c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+            ->SfxManager_Fx_Launch(ObjMe(), flag, ObjFromHandle(h), -1, *(object*)((char*)m_vars + 0x850), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, f, 0);
         VL(m_vars, 0x578) = 1;
-    } else if (flag == 0 && VL(m_vars, 0x57c) != -1) {
-        object o1 = ObjMe();
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-            ->SfxManager_Fx_SetId_Stop(o1, VL(m_vars, 0x57c));
-        VL(m_vars, 0x57c) = -1;
-        VL(m_vars, 0x578) = 0;
+    } else if (flag == 0) {
+        if (VL(m_vars, 0x57c) != -1) {
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+                ->SfxManager_Fx_SetId_Stop(ObjMe(), VL(m_vars, 0x57c));
+            VL(m_vars, 0x57c) = -1;
+            VL(m_vars, 0x578) = 0;
+        }
     }
 }
 
-// NONMATCHING: 57% out-of-line vector ctor calls and temp layout differ
 void RS2_EnemyEnforcerOkaji_libs::Enemy_Sfx_FootStep(long idx) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
-    OBJ_PosGet_C((OBJ*)VL((char*)m_vars + idx * 4, 0x848), &pos);
+    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + idx * 4 + 0x848), &pos);
     pos.z = *(float*)((char*)m_vars + 0x1e58);
-    vector a0(0.0f, 0.0f, 0.0f);
-    vector a1 = a0;
-    vector a2(0.0f, 0.0f, 0.0f);
-    vector a3 = a2;
-    vector a4(0.0f, 0.0f, 0.0f);
-    vector a5 = a4;
-    vector a6 = pos;
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-        ->SfxManager_Fx_Launch(ObjMe(), 0x3000a, object(), -1, object(), a6, a5, a3, a1, 0, 1.0f, 0.5f, 0);
+        ->SfxManager_Fx_Launch(ObjMe(), 0x3000a, object(), -1, object(), pos, vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.5f, 0);
 }
 
-// NONMATCHING: 77% block layout of the danger/non-danger branches differs
-static inline long SlashRoll_(long rnd, long c) {
-    long t = rnd ^ c;
-    long v = (t >> 1) - (t & c);
-    return (long)((unsigned long)v >> 31);
-}
 long RS2_EnemyEnforcerOkaji_libs::Enemy_GetDodgeSlashType(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long r31 = 0;
     long r30 = 0;
     long rnd = MTH_IntRand_C(0, 100);
-    long r26 = 0;
+    long ok = 0;
     if (Enemy_IsInDangerMode()) {
-        if (b - 2 <= 1) {
-            r26 = SlashRoll_(rnd, 0x64);
-        } else if (b == 1) {
-            r26 = SlashRoll_(rnd, 0x64);
-        } else if (b == 4) {
-            r26 = SlashRoll_(rnd, 0x50);
+        switch (b) {
+        case 1: ok = rnd < 100; break;
+        case 2:
+        case 3: ok = rnd < 100; break;
+        case 4: ok = rnd < 80; break;
         }
     } else {
-        if (b - 2 <= 1) {
-            r26 = SlashRoll_(rnd, 0x32);
-        } else if (b == 1) {
-            r26 = SlashRoll_(rnd, 0x64);
-        } else if (b == 4) {
-            r26 = SlashRoll_(rnd, 0x28);
+        switch (b) {
+        case 1: ok = rnd < 100; break;
+        case 2:
+        case 3: ok = rnd < 50; break;
+        case 4: ok = rnd < 40; break;
         }
     }
-    if (r26 != 0) {
-        if (a == 1) {
-            r31 = 1;
-        } else if (a == 2) {
-            r31 = 2;
-        } else {
-            r31 = (VL(m_vars, 0x468) != 2) ? 2 : 1;
+    if (ok != 0) {
+        switch (a) {
+        case 1: r31 = 1; break;
+        case 2: r31 = 2; break;
+        default:
+            r31 = (VL(m_vars, 0x468) == 2) ? 1 : 2;
             r30 = (r31 == 1) ? 2 : 1;
+            break;
         }
     }
     return Enemy_ChooseDodgeDir(r31, r30, 0);
 }
 
-// NONMATCHING: 75% best attempt (vector math and avg-filter argument blocks not reproduced)
+inline const vector& OK_Ref(const vector& v) { return v; }
+inline vector OK_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+// rewritten from the asm (same shape as RS2_EnemyJackalBossPayne_libs::Pawn_GetLookAtPos)
 vector RS2_EnemyEnforcerOkaji_libs::Pawn_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     if (VL(m_initVars, 0x2f30) != 0xe) {
         return RS2_Enemy_libs::Pawn_GetLookAtPos();
     }
-    object mo;
-    mo.m_handle = m_obj;
     MDF* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
-    if (mdf != 0) {
-        if (VL(m_vars, 0x23c) != 0) {
-            OBJ* sk = SKL_ObjGetByChannel_C((SKL*)mdf, 0x1d);
-            vector p;
-            OBJ_PosGet_C(sk, &p);
-            MTH_tt_Vector3 bank;
-            OBJ_BankingGet_C(m_obj, &bank);
-            vector t(bank.x * 0.25f, bank.y * 0.25f, bank.z * 0.25f);
-            p += t;
-            if (VL(m_vars, 0x24c) == 0) {
-                vAvgInit(m_scr, mo, *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p);
-                VL(m_vars, 0x24c) = 1;
-            }
-            vAvgUpdate(m_scr, mo, *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p, p, 0.0f);
-            *(vector*)((char*)m_initVars + 0x240) = p;
-        }
-        vector out = *(vector*)((char*)m_initVars + 0x240);
-        return out;
+    if (mdf == 0) {
+        goto BASE_CALL;
     }
+    if (VL(m_vars, 0x23c) == 0) {
+        goto RET_COPY;
+    }
+    {
+        vector p;
+        OBJ_PosGet_C(SKL_ObjGetByChannel_C((SKL*)mdf, 0x1d), (MTH_tt_Vector3*)&p);
+        vector* bp;
+        p += OK_Ref(vector(bp->x / 4.0f, bp->y / 4.0f, (bp = &OK_BankOf(m_obj))->z / 4.0f));
+        if (VL(m_vars, 0x24c) == 0) {
+            vAvgInit(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p);
+            VL(m_vars, 0x24c) = 1;
+        }
+        *(vector*)((char*)m_vars + 0x240) = vAvgUpdate(m_scr, ObjFromHandle((long)m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), p, *(vector*)((char*)m_vars + 0x230), SlowMotion_GetRealDT(m_scr, ObjFromHandle((long)m_obj)));
+    }
+RET_COPY:
+    return *(vector*)((char*)m_vars + 0x240);
+BASE_CALL:
     return RS2_Enemy_libs::Pawn_GetLookAtPos();
 }
 
-// NONMATCHING: 84% early-exit branch layout (target has shared `b` exit blocks)
 void RS2_EnemyEnforcerOkaji_libs::Enemy_OrderDelayAttack() {
     SCR2CPP_Context ctx(m_scr);
-    if (VL(m_vars, 0x20) == 0x2e) {
-        goto END;
-    }
-    if (VL(m_initVars, 0xb1d8) != 0) {
-        goto END;
-    }
-    if (VL(m_initVars, 0xb1d4) != 0) {
-        goto END;
+    if (VL(m_vars, 0x20) == 0x2e || VL(m_initVars, 0xb1d8) != 0 || VL(m_initVars, 0xb1d4) != 0) {
+        return;
     }
     if (VL(m_vars, 0x8dc) != 0) {
-        goto END;
+        return;
     }
     RS2_Enemy_libs::Enemy_OrderDelayAttack();
-END:
-    ;
 }
 
 void RS2_EnemyEnforcerOkaji_libs::Enemy_DeathVanishBegin() {

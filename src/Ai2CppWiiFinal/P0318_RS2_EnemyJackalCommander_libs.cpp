@@ -1673,31 +1673,61 @@ void RS2_EnemyJackalCommander_libs::Enemy_InitiliazeAttackDescriptor() {
     *(long*)((char*)m_initVars + 0x3758) = 0x90;
 }
 
-#define CPY_LOOP(D, S) { long* d_ = (long*)((char*)m_initVars + (D)); long* s_ = (long*)((char*)m_initVars + (S)); unsigned long c_; for (c_ = 0x42; c_ != 0; c_--) { long a_ = s_[1]; long b_ = s_[2]; d_[1] = a_; d_[2] = b_; s_ += 2; d_ += 2; } }
-// NONMATCHING: 57% 8 copy loops: bdnz loop body uses extra addi (update forms not produced)
+struct JC_ComboElem {
+    long w[0x84];
+};
+struct JC_ComboFields {
+    long f00;
+    char p04[0x28];
+    long f2c;
+    char p30[0x210 - 0x30];
+};
+struct JC_ComboArr {
+    JC_ComboElem a[30];
+    inline JC_ComboElem& operator[](long i) { return a[i]; }
+};
+struct JC_ComboFArr {
+    JC_ComboFields a[30];
+    inline JC_ComboFields& operator[](long i) { return a[i]; }
+};
+struct JC_ComboInit {
+    char pad[0x5834];
+    JC_ComboArr c;
+};
+struct JC_ComboFInit {
+    char pad[0x5834];
+    JC_ComboFArr c;
+};
+// combo records 17..24 copied from earlier records (same scheme as RS2_EnemyJackalTank_libs, P0193)
 void RS2_EnemyJackalCommander_libs::Enemy_InitiliazeComboDescriptor() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyJackalTrooper_libs::Enemy_InitiliazeComboDescriptor();
-    CPY_LOOP(0x7b44, 0x5834);
-    *(long*)((char*)m_initVars + 0x7b44) = 0xc;
-    CPY_LOOP(0x7d54, 0x5a44);
-    *(long*)((char*)m_initVars + 0x7d54) = 0xd;
-    CPY_LOOP(0x7f64, 0x5c54);
-    *(long*)((char*)m_initVars + 0x7f64) = 0x10;
-    CPY_LOOP(0x8174, 0x5e64);
-    *(long*)((char*)m_initVars + 0x8174) = 0xc;
-    *(long*)((char*)m_initVars + 0x81a0) = 0xf;
-    CPY_LOOP(0x8384, 0x6074);
-    *(long*)((char*)m_initVars + 0x8384) = 0xd;
-    *(long*)((char*)m_initVars + 0x83b0) = 0xe;
-    CPY_LOOP(0x8594, 0x6284);
-    *(long*)((char*)m_initVars + 0x8594) = 0xe;
-    *(long*)((char*)m_initVars + 0x85c0) = 0xf;
-    CPY_LOOP(0x87a4, 0x6494);
-    *(long*)((char*)m_initVars + 0x87a4) = 0xf;
-    *(long*)((char*)m_initVars + 0x87d0) = 0xe;
-    CPY_LOOP(0x89b4, 0x6ee4);
-    *(long*)((char*)m_initVars + 0x89b4) = 0x11;
+    #define TC(i) (((JC_ComboInit*)m_initVars)->c[i])
+    #define TF(i) (((JC_ComboFInit*)m_initVars)->c[i])
+    #define TRAW(off) (*(JC_ComboElem*)((char*)m_initVars + (off)))
+    TC(17) = TRAW(0x5834);
+    TF(17).f00 = 0xc;
+    TC(18) = TRAW(0x5a44);
+    TF(18).f00 = 0xd;
+    TC(19) = TRAW(0x5c54);
+    TF(19).f00 = 0x10;
+    TC(20) = TRAW(0x5e64);
+    TF(20).f00 = 0xc;
+    TF(20).f2c = 0xf;
+    TC(21) = TRAW(0x6074);
+    TF(21).f00 = 0xd;
+    TF(21).f2c = 0xe;
+    TC(22) = TRAW(0x6284);
+    TF(22).f00 = 0xe;
+    TF(22).f2c = 0xf;
+    TC(23) = TRAW(0x6494);
+    TF(23).f00 = 0xf;
+    TF(23).f2c = 0xe;
+    TC(24) = TRAW(0x6ee4);
+    TF(24).f00 = 0x11;
+    #undef TC
+    #undef TF
+    #undef TRAW
 }
 
 void RS2_EnemyJackalCommander_libs::Enemy_InitializeArmour() {

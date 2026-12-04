@@ -240,6 +240,19 @@ cflags_runtime = [
     "-inline auto",
 ]
 
+# main.dol engine + game code (LyN, 0x80004000-0x802A57E4), compiler Wii/1.1
+# (Wii/1.0..1.3 and GC/3.0a3+ give identical code on every probe; 1.5+ do not inline asm helpers).
+# Verified on probe functions, see docs/MAIN_DOL_GUIDE.md. Small data stays at the default 8 bytes.
+cflags_engine = [
+    *cflags_base,
+    "-O4,s",
+    "-opt nopeephole",
+    "-use_lmw_stmw on",
+    "-inline auto",
+    '-pragma "pool_data off"',
+    '-pragma "readonly_strings on"',
+]
+
 # REL flags
 cflags_rel = [
     *cflags_base,

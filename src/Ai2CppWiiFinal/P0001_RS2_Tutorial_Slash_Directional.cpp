@@ -504,8 +504,13 @@ void RS2_Tutorial_Slash_Directional_libs::Init(SCR* scr) {
     m_RS2_Tutorial_Slash_Directional_Functions_44 = (void*)RS2_Tutorial_Slash_Directional_Functions_Init(scr);
 }
 
-// NONMATCHING: 70.8% ctor body differs from target (base chain now real; extra field setup not reproduced)
-RS2_Tutorial_Slash_Directional::RS2_Tutorial_Slash_Directional(SCR* scr) : RS2_Tutorial_Slash_Directional_libs(scr) {}
+RS2_Tutorial_Slash_Directional::RS2_Tutorial_Slash_Directional(SCR* scr) : RS2_Tutorial_Slash_Directional_libs(scr) {
+    m_scr = scr;
+    m_obj = SCR_go_GetObject(scr);
+    m_vars = SCR_go_GetVars(scr);
+    m_initVars = SCR_go_GetInitVars(scr);
+    m_staticVars = SCR_go_GetStaticVars(scr, 0);
+}
 RS2_Tutorial_Slash_Directional::~RS2_Tutorial_Slash_Directional() {}
 RS2_Tutorial_Slash_Directional* RS2_Tutorial_Slash_Directional::Create(SCR* scr) {
     return new RS2_Tutorial_Slash_Directional(scr);
@@ -524,6 +529,5 @@ void RS2_Tutorial_Slash_Directional::Init(SCR* scr) {}
 Quest_LIB* RS2_Tutorial_Slash_Directional::Cast_Quest_LIB() {}
 Ingredient_LIB* RS2_Tutorial_Slash_Directional::Cast_Ingredient_LIB() {}
 Message_LIB* RS2_Tutorial_Slash_Directional::Cast_Message_LIB() {}
-// NONMATCHING: 0% needs a virtual-base cast to CheckPoint_LIB
-CheckPoint_LIB* RS2_Tutorial_Slash_Directional::Cast_CheckPoint_LIB() {}
+CheckPoint_LIB* RS2_Tutorial_Slash_Directional::Cast_CheckPoint_LIB() { return this; }
 Damage_LIB* RS2_Tutorial_Slash_Directional::Cast_Damage_LIB() {}
