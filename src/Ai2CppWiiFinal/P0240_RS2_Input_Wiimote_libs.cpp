@@ -265,7 +265,6 @@ public:
 };
 
 
-// NONMATCHING: 97.1% last float-constant load (0.0f for sum) and sum/max register assignment differ
 // NONMATCHING: 97% register/stack order of the first-loop maxLen and the sum constant
 // Wiimote_GetWMPAverageSpeed__22RS2_Input_Wiimote_libsFv
 float RS2_Input_Wiimote_libs::Wiimote_GetWMPAverageSpeed() {
@@ -688,7 +687,6 @@ float RS2_Input_Wiimote_libs::Wiimote_GetWMPDotProd() {
     return d;
 }
 
-// NONMATCHING: 98% register scheduling of the e84 loads relative to the float constants
 // Wiimote_UpdateResyncPoseDependingOnSlashAmplitude__22RS2_Input_Wiimote_libsFv
 void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnSlashAmplitude() {
     SCR2CPP_Context ctx(m_scr);
@@ -724,7 +722,6 @@ void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnSlashAmplitude()
     }
 }
 
-// NONMATCHING: 98.8% register scheduling of the e84 loads relative to the float constants
 // Wiimote_UpdateResyncPoseDependingOnMoveAmplitude__22RS2_Input_Wiimote_libsFv
 void RS2_Input_Wiimote_libs::Wiimote_UpdateResyncPoseDependingOnMoveAmplitude() {
     SCR2CPP_Context ctx(m_scr);
@@ -784,7 +781,6 @@ float RS2_Input_Wiimote_libs::Wiimote_GetSlashMaxAccel() {
     return mx;
 }
 
-// NONMATCHING: 99.7% stack placement of the temporary vectors (frame offsets differ by 0x18)
 // Wiimote_UpdateWMPBuffer__22RS2_Input_Wiimote_libsFv
 void RS2_Input_Wiimote_libs::Wiimote_UpdateWMPBuffer() {
     SCR2CPP_Context ctx(m_scr);

@@ -733,3 +733,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Writing `7 - cur` inline in each call instead of a named local keeps `cur` in its own register.
 - Raw vcall at vptr+4 slot 0xac: dummy `: public virtual SCR2CPP_Root` class with 41 filler virtuals.
 - `inline void RotZ(float f, OBJ* o)`: object argument last is evaluated before the float expression's call.
+
+## Round 5 batch 8 (+18 OK; P0217, P0227, P0233 fully matched)
+- Loop counter `li N` right before the increment, loop entered with `b cond`: the script wrote `k = 5;` (set to the
+  limit), not `break`.
+- Loop guard `cmpwi n,0; ble END` before a hoisted constant address: explicit `if (n > 0) { for (; i < n; i++) }`.
+- Temp evaluated first but placed below a ctor temp: `inline const vector& Ref2(const vector& v, const vector*)`
+  used as `c = Ref2(vector(s->x/2.0f, ...), s = &(a + b));`.
+- `(char*)m_initVars + row*0x460 + 0x1b0 + k*0xe0` (constant before the inner index) gives `(base + row) + k`.
+- Several cached base pointers in turn in one register: the original reused one named variable for all of them.
+- Vtable call at +0x52C: dummy `: public virtual SCR2CPP_Root` class with 329 macro-generated filler virtuals.

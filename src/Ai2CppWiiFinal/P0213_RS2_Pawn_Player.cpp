@@ -1242,8 +1242,11 @@ static const unsigned short lbl_1_rodata_73F4[] = { 0x2f, 0x53, 0x30, 0x2e, 0x37
 static const unsigned short lbl_1_rodata_7440[] = { 0x2f, 0x53, 0x30, 0x2e, 0x37, 0x2f, 0x0 };   // "/S0.7/"
 
 
-// NONMATCHING: 95.5% register allocation (pm pointer, m_initVars reloads) and cror float compare
+// NONMATCHING: 99.0% register allocation only (r26/r27 for the reused m_vars/m_initVars/STR locals, f2/f3 in the fmadds)
 long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
+    char* iv;
+    long r27;
+    long r26;
     vector z(0.0f, 0.0f, 0.0f);
     DYN_SpeedSet_C((DYN*)IVL(0x490), (MTH_tt_Vector3*)&z);
     PawnPlr_UntagGrid();
@@ -1284,9 +1287,10 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         }
     }
     if (IVL(0x630) != 0) {
-        if (((float*)m_vars)[2] < ((float*)m_vars)[1]) {
+        float* pv = (float*)m_vars;
+        if (pv[2] < pv[1]) {
             float rdt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-            ((float*)m_vars)[2] = (((float*)m_vars)[1] / 100.0f) * (20.0f * rdt) + ((float*)m_vars)[2];
+            pv[2] = (pv[1] / 100.0f) * (20.0f * rdt) + pv[2];
             ((float*)m_vars)[2] = MTH_FloatMin_C(((float*)m_vars)[2], ((float*)m_vars)[1]);
             if (((float*)m_vars)[2] >= ((float*)m_vars)[1]) {
                 IVL(0x630) = 0;
@@ -1315,12 +1319,13 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
             IVL(0x63c) = 0;
         }
     }
-    if (IVL(0x4a4) != 0) {
+    iv = (char*)m_initVars;
+    if (*(long*)(iv + 0x4a4) != 0) {
         long lvl = PawnPlr_GetArmorUpgradeLvl();
-        if (IVL(0x1e1c) < lvl) {
-            if (IVL(0x640) == 0) {
-                if (IVf(0x1e20) < 0.0f) {
-                    IVL(0x1e1c) = IVL(0x1e1c) + 1;
+        if (*(long*)(iv + 0x1e1c) < lvl) {
+            if (*(long*)(iv + 0x640) == 0) {
+                if (*(float*)(iv + 0x1e20) < 0.0f) {
+                    *(long*)(iv + 0x1e1c) = *(long*)(iv + 0x1e1c) + 1;
                     RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
                     hud->Hud_AddArmorAt(IVL(0x1e1c));
                     IVf(0x1e20) = 1.0f;
@@ -1337,7 +1342,7 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
     if (IVL(0x1f2c) != 0) {
         ZDE* zde = ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e74)))->CamFPS_GetSlashZDE();
         vector v94(0.6f, 0.05f, 0.0f);
-        long r27 = STR_Display_W_C((unsigned short*)lbl_1_rodata_7368, &v94, 0.0f);
+        r27 = STR_Display_W_C((unsigned short*)lbl_1_rodata_7368, &v94, 0.0f);
         STR_InsFloat_C(r27, 0xc, ZDE_SizeGet_C(zde), 3);
         vector v88(0.6f, 0.08f, 0.0f);
         r27 = STR_Display_W_C((unsigned short*)lbl_1_rodata_738C, &v88, 0.0f);
@@ -1348,18 +1353,18 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         vector v70(0.6f, 0.11f, 0.0f);
         STR_Display_W_C((unsigned short*)lbl_1_rodata_73B8, &v70, 0.0f);
         vector v64(0.6f, 0.14f, 0.0f);
-        unsigned short* w27 = (unsigned short*)lbl_1_rodata_73E0;
-        long r26 = STR_Display_W_C(w27, &v64, 0.0f);
+        r27 = (long)lbl_1_rodata_73E0;
+        r26 = STR_Display_W_C((unsigned short*)r27, &v64, 0.0f);
         MTH_tt_Matrix44 mtx2;
         OBJ_MatrixGetM44_C((OBJ*)lbl_1_bss_774, &mtx2);
         vector v58(mtx2.f[0], mtx2.f[1], mtx2.f[2]);
         STR_InsVector_C(r26, 0, (MTH_tt_Vector3*)&v58);
         vector v4c(0.6f, 0.19f, 0.0f);
-        r26 = STR_Display_W_C(w27, &v4c, 0.0f);
+        r26 = STR_Display_W_C((unsigned short*)r27, &v4c, 0.0f);
         vector v40(mtx2.f[4], mtx2.f[5], mtx2.f[6]);
         STR_InsVector_C(r26, 0, (MTH_tt_Vector3*)&v40);
         vector v34(0.6f, 0.24f, 0.0f);
-        r26 = STR_Display_W_C(w27, &v34, 0.0f);
+        r26 = STR_Display_W_C((unsigned short*)r27, &v34, 0.0f);
         vector v28(mtx2.f[8], mtx2.f[9], mtx2.f[10]);
         STR_InsVector_C(r26, 0, (MTH_tt_Vector3*)&v28);
         object arr[50];
@@ -1367,8 +1372,10 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         vector v1c(0.6f, 0.3f, 0.0f);
         long r3r = STR_Display_W_C((unsigned short*)lbl_1_rodata_73F4, &v1c, 0.0f);
         STR_InsInt_C(r3r, 0xc8, cnt);
-        unsigned short* w40 = (unsigned short*)lbl_1_rodata_7440;
+        unsigned short* w40;
         long i = 0;
+        if (cnt > 0) {
+        w40 = (unsigned short*)lbl_1_rodata_7440;
         for (; i < cnt; i++) {
             vector vv;
             vv.x = 0.6f;
@@ -1376,6 +1383,7 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
             vv.z = 0.0f;
             long r = STR_Display_W_C(w40, (MTH_tt_Vector3*)&vv, 0.0f);
             STR_InsGaoKey_C(r, 0, (OBJ*)arr[i].m_handle);
+        }
         }
     }
     return 2;
