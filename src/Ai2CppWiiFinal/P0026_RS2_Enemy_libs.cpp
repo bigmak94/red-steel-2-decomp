@@ -689,9 +689,10 @@ void RS2_Enemy_libs::Enemy_SetGrenadeState(long s) {
 }
 
 
-// NONMATCHING: 98.7% stack layout now exact; only the f00/f04 store sequence differs (original re-reads a.m_handle for the MDFGet call: two loads)
+// NONMATCHING: 99.9% scheduling only: original stores comp.f14 before comp.f00 (a.m_handle loaded twice: plain + via IWC_P)
 inline MTH_tt_Matrix44 IWC_RotOf(const object& o) { MTH_tt_Matrix44 r; OBJ_RotationGetM44_C((OBJ*)o.m_handle, &r); return r; }
 
+inline OBJ* IWC_P(const object& o) { return (OBJ*)o.m_handle; }
 void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle) {
@@ -704,9 +705,10 @@ void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b)
         }
         S_PawnComponent comp;
         comp.f00 = (long)a.m_handle;
-        comp.f04 = (long)a.m_handle;
+        OBJ* am = IWC_P(a);
         comp.f14 = n;
-        MDF* m = OBJ_MDFGet_C((OBJ*)a.m_handle, 0, 0);
+        comp.f04 = comp.f00;
+        MDF* m = OBJ_MDFGet_C(am, 0, 0);
         if (m && SCR_IsModel_C((SCR*)m, lbl_1_bss_DC)) {
             ((RS2_NativeVCall*)SCR_go_GetNativeObject((SCR*)m))->v45();
             comp.v20 = ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)m))->Weapon_GetSfxOffset();
@@ -722,48 +724,38 @@ void RS2_Enemy_libs::Enemy_InitializeWeaponComponent(long n, object a, object b)
 }
 
 
-// NONMATCHING: 85.6% register allocation of loop locals and zero temporaries
 void RS2_Enemy_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);
+    void* skl;
     long z1 = 0;
     long z2 = 0;
     MDF* mdf = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
     if (mdf) {
         for (long i = 0; i < 4; i++) {
-            long off = i * 0x1c;
-            if (ENEMY_VAR(OBJ*, 0x398 + off)) {
+            if ((*(OBJ**)((char*)m_vars + i * 0x1c + 0x398))) {
                 if (OBJ_IsDuplicated_C(m_obj)) {
-                    object r = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)ENEMY_VAR(OBJ*, 0x398 + off)), ObjFromHandle((long)SCR_ObjMe_C()));
-                    ENEMY_VAR(object, 0x398 + off) = r;
-                    if (ENEMY_VAR(OBJ*, 0x3a4 + off)) {
-                        object r2 = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)ENEMY_VAR(OBJ*, 0x3a4 + off)), ObjFromHandle((long)SCR_ObjMe_C()));
-                        ENEMY_VAR(object, 0x3a4 + off) = r2;
+                    (*(object*)((char*)m_vars + i * 0x1c + 0x398)) = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)(*(OBJ**)((char*)m_vars + i * 0x1c + 0x398))), ObjFromHandle((long)SCR_ObjMe_C()));
+                    if ((*(OBJ**)((char*)m_vars + i * 0x1c + 0x3a4))) {
+                        (*(object*)((char*)m_vars + i * 0x1c + 0x3a4)) = Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle((long)(*(OBJ**)((char*)m_vars + i * 0x1c + 0x3a4))), ObjFromHandle((long)SCR_ObjMe_C()));
                     }
                 }
-                void* skl = SKL_ObjGetByChannel_C((SKL*)mdf, ENEMY_VAR(long, 0x39c + off));
+                skl = SKL_ObjGetByChannel_C((SKL*)mdf, (*(long*)((char*)m_vars + i * 0x1c + 0x39c)));
                 if (skl) {
-                    Enemy_InitializeWeaponComponent(i + 1, ObjFromHandle((long)ENEMY_VAR(OBJ*, 0x398 + off)), ObjFromHandle((long)skl));
-                    ENEMY_VAR(OBJ*, 0x3a0 + off) = (OBJ*)OBJ_MDFGet_C(ENEMY_VAR(OBJ*, 0x398 + off), 0xf, 0);
-                    if (ENEMY_VAR(OBJ*, 0x3a4 + off)) {
-                        MDF* mdf2 = OBJ_MDFGet_C(ENEMY_VAR(OBJ*, 0x398 + off), 6, 0);
-                        void* skl2 = skl;
+                    Enemy_InitializeWeaponComponent(i + 1, ObjFromHandle((long)(*(OBJ**)((char*)m_vars + i * 0x1c + 0x398))), ObjFromHandle((long)skl));
+                    (*(OBJ**)((char*)m_vars + i * 0x1c + 0x3a0)) = (OBJ*)OBJ_MDFGet_C((*(OBJ**)((char*)m_vars + i * 0x1c + 0x398)), 0xf, 0);
+                    if ((*(OBJ**)((char*)m_vars + i * 0x1c + 0x3a4))) {
+                        MDF* mdf2 = OBJ_MDFGet_C((*(OBJ**)((char*)m_vars + i * 0x1c + 0x398)), 6, 0);
                         if (mdf2) {
-                            skl2 = SKL_ObjGetByChannel_C((SKL*)mdf2, ENEMY_VAR(long, 0x3a8 + off));
+                            skl = SKL_ObjGetByChannel_C((SKL*)mdf2, (*(long*)((char*)m_vars + i * 0x1c + 0x3a8)));
                         }
-                        if (skl2) {
-                            vector zz(0.0f, 0.0f, 0.0f);
-                            vector f(ENEMY_IVAR(float, 0x2d40), ENEMY_IVAR(float, 0x2d40), ENEMY_IVAR(float, 0x2d40));
-                            object y;
-                            y.m_handle = skl2;
-                            object x;
-                            x.m_handle = ENEMY_VAR(OBJ*, 0x3a4 + off);
-                            Enemy_Sfx_InitializeWeaponTrail(x, y, f, zz);
+                        if (skl) {
+                            Enemy_Sfx_InitializeWeaponTrail(ObjFromHandle((long)(*(OBJ**)((char*)m_vars + i * 0x1c + 0x3a4))), ObjFromHandle((long)skl), vector(ENEMY_IVAR(float, 0x2d40), ENEMY_IVAR(float, 0x2d40), ENEMY_IVAR(float, 0x2d40)), vector(0.0f, 0.0f, 0.0f));
                         }
                     }
                 }
             } else {
-                ENEMY_VAR(long, 0x3a0 + off) = z1;
-                ENEMY_VAR(long, 0x3a4 + off) = z2;
+                (*(long*)((char*)m_vars + i * 0x1c + 0x3a0)) = z1;
+                (*(long*)((char*)m_vars + i * 0x1c + 0x3a4)) = z2;
             }
         }
     }
@@ -1293,7 +1285,6 @@ inline vector AAA_MBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, &r); return r;
 inline vector AAA_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
 inline void AAA_SpeedSet(DYN* d, const vector& v) { DYN_SpeedSet_C(d, (MTH_tt_Vector3*)&v); }
 inline object AAA_ObjMe() { return ObjFromHandle((long)SCR_ObjMe_C()); }
-// NONMATCHING: 98.5% only the scheduling of one addi r3,r1,0x84 (v84 address) differs
 long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (ENEMY_VAR(long, 0x18) && MDF_IsApply_C((MDF*)ENEMY_IVAR(long, 0x2d34))) {
@@ -1308,10 +1299,10 @@ long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
             v84.x = v84.x / dt;
             v84.y = v84.y / dt;
             v84.z = v84.z / dt;
-            v84 += *(vector*)((char*)m_vars + 0x1f44);
-            v84 += *(vector*)((char*)m_vars + 0x1f50);
-            *(vector*)((char*)m_vars + 0x1f5c) = v84;
         }
+        v84 += *(vector*)((char*)m_vars + 0x1f44);
+        v84 += *(vector*)((char*)m_vars + 0x1f50);
+        *(vector*)((char*)m_vars + 0x1f5c) = v84;
         if (ENEMY_VAR(long, 0x1a38)) {
             v84.z = v84.z + v78.z;
         }
@@ -1328,7 +1319,6 @@ long RS2_Enemy_libs::Enemy_AfterApplyAnimation(ViD_tt_Stock_& stk) {
 }
 
 
-// NONMATCHING: 99.4% extra vector temporaries change the stack frame
 void RS2_Enemy_libs::Enemy_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_Signal_ s1;
@@ -1454,7 +1444,6 @@ void RS2_Enemy_libs::Enemy_Scale(float s) {
 }
 
 
-// NONMATCHING: 94.2% callee-saved register assignment (this/saved/zero) and one fmr f3 placement differ
 void RS2_Enemy_libs::Enemy_Reset() {
     SCR2CPP_Context ctx(m_scr);
     long saved = *(long*)m_vars;
@@ -1482,7 +1471,7 @@ void RS2_Enemy_libs::Enemy_Reset() {
     ENEMY_VAR(float, 0x1734) = 0.0f;
     ENEMY_VAR(float, 0x1738) = 0.0f;
     ENEMY_VAR(float, 0x1e58) = -10000.0f;
-    ENEMY_VAR(vector, 0x1e5c) = vector(0.0f, 0.0f, 0.0f);
+    ENEMY_VAR(vector, 0x1e5c) = vector(0.0f, 0.0f, 1.0f);
     ENEMY_VAR(long, 0x1e78) = 0;
     ENEMY_VAR(long, 0x1e7c) = 0;
     ENEMY_IVAR(long, 0x2e18) = 0;
@@ -1502,17 +1491,17 @@ void RS2_Enemy_libs::Enemy_Reset() {
     ENEMY_IVAR(long, 0x2e54) = 0;
     ENEMY_IVAR(long, 0x2e3c) = MTH_IntRand_C(ENEMY_IVAR(long, 0x2e40), ENEMY_IVAR(long, 0x2e44) + 1);
     ENEMY_IVAR(long, 0x2e60) = 2;
-    ENEMY_IVAR(long, 0x2e64) = ENEMY_VAR(long, 0x398 + (ENEMY_IVAR(long, 0x2e60) - 1) * 0x1c);
+    ENEMY_IVAR(long, 0x2e64) = *(long*)((char*)m_vars + (ENEMY_IVAR(long, 0x2e60) - 1) * 0x1c + 0x398);
     Enemy_Scale(ENEMY_IVAR(float, 0x2d40));
     if (ENEMY_IVAR(long, 0x2d34)) {
         MDF_ControlApplySet_C((MDF*)ENEMY_IVAR(long, 0x2d34), 1);
         DYN_ZDMFlagsSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0, 0, 2);
         DYN_FlagsSet_C((DYN*)ENEMY_IVAR(long, 0x2d34), 0, 1);
+        AAA_SpeedSet((DYN*)ENEMY_IVAR(long, 0x2d34), vector(0.0f, 0.0f, 0.0f));
+        ENEMY_VAR(long, 0x1a38) = 1;
     }
-    AAA_SpeedSet((DYN*)ENEMY_IVAR(long, 0x2d34), vector(0.0f, 0.0f, 0.0f));
-    ENEMY_VAR(long, 0x1a38) = 1;
     for (long k = 0; k < 5; k++) {
-        ENEMY_VAR(long, 0x4ac + k * 4) = 0;
+        *(long*)((char*)m_vars + k * 4 + 0x4ac) = 0;
     }
 }
 

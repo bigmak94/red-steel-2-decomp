@@ -800,27 +800,28 @@ void RS2_PlayerController_libs::PC_LaunchRumble(float a, float b) {
 }
 
 // PC_DisplayWiimotePositions__25RS2_PlayerController_libsFv
-// NONMATCHING: 96.1% register coloring only: STR_Display string/0.0f/m_initVars arg regs, d3 vs 0.2f (f2/f3)
+// Note: the original leaves r25 uninitialised when the input manager is missing (whole block skipped).
 void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
     SCR2CPP_Context ctx(m_scr);
     long flagA = 1;
     unsigned short* p;
+    long r25;
     if (IV_(SCR*, 0x3c) != 0) {
         if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_IsPointerValid() == 0) {
             flagA = 0;
             IV_(vector, 0x2d4) = vector(0.5f, 0.5f, 0.0f);
         }
-    }
-    long r25 = PC_IsActionnableTargetValid();
-    if (PC_IsIngredientTargetValid() != 0) {
-        IV_(long, 0x45c) = 1;
-        r25 = 4;
-    } else {
-        IV_(long, 0x460) = 0;
-        IV_(long, 0x45c) = 0;
-        if (*(long*)((char*)m_vars + 4) != 0) {
-            if (IV_(long, 0xe0) != 0x3c) {
-                r25 = 6;
+        r25 = PC_IsActionnableTargetValid();
+        if (PC_IsIngredientTargetValid() != 0) {
+            IV_(long, 0x45c) = 1;
+            r25 = 4;
+        } else {
+            IV_(long, 0x460) = 0;
+            IV_(long, 0x45c) = 0;
+            if (*(long*)((char*)m_vars + 4) != 0) {
+                if (IV_(long, 0xe0) != 0x3c) {
+                    r25 = 6;
+                }
             }
         }
     }
@@ -837,13 +838,15 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
     if (flagA == 0) flagB = 0;
     unsigned short* s94 = (unsigned short*)L"//CFFFFFF";
     if (IV_(long, 0x90) != 0 && IV_(long, 0x8c) == 0) {
-        p = STR_Display_W_C((unsigned short*)L"/jxlyt//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+        p = (unsigned short*)L"/jxlyt//F0//AFF//s0.7";
+        p = STR_Display_W_C(p, (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
         STR_InsText_W_C((long)p, -1, s94);
         STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e7");
         ViD_MenuGameCursorMove_C(0, IV_(float, 0x64), IV_(float, 0x68));
     } else if (IV_(long, 0x8c) == 0) {
         long r29 = 0;
         long r28;
+        long r26;
         float f29;
         float f31;
         float f29o;
@@ -915,8 +918,8 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
             if (d3 < 0.05f) {
                 f1 = 0.2f * (d3 / 0.05f);
             } else if (d3 < 0.2f) {
-                float q = (d3 - 0.05f) / 0.15f;
-                f1 = 0.2f * (1.0f - q);
+                d3 = d3 - 0.05f;
+                f1 = 0.2f * (1.0f - d3 / 0.15f);
             }
             f31 = f31 + f1;
             if (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_HasLastShotHitted() != 0) {
@@ -926,7 +929,8 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
                     float x = (TIME_Get_C() - ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetLastShootTime()) / 0.5f;
                     float cc = 1.0f - x * x;
                     long v = (long)(255.0f * cc);
-                    p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//s0.5", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+                    p = (unsigned short*)L"/jxcyc//F0//s0.5";
+                    p = STR_Display_W_C(p, (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
                     STR_InsText_W_C((long)p, -1, s94);
                     STR_InsText_W_C((long)p, -1, (unsigned short*)L"//A");
                     STR_InsHexa_C((long)p, -1, v);
@@ -934,12 +938,14 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
                 }
             }
             if (MTH_FloatNullEpsilon_C(f30) != 0) {
-                p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+                p = (unsigned short*)L"/jxcyc//F0//AFF//s0.7";
+                p = STR_Display_W_C(p, (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
                 STR_InsText_W_C((long)p, -1, s94);
                 STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
             }
         } else if (flagB != 0) {
-            p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+            p = (unsigned short*)L"/jxcyc//F0//AFF//s0.7";
+            p = STR_Display_W_C(p, (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
         } else {
@@ -948,7 +954,8 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
             t44.x = MTH_FloatMax_C(t44.x, 0.01f);
             t44.y = MTH_FloatMin_C(t44.y, 0.99f);
             t44.y = MTH_FloatMax_C(t44.y, 0.01f);
-            p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&t44, 0.0f);
+            p = (unsigned short*)L"/jxcyc//F0//AFF//s0.7";
+            p = STR_Display_W_C(p, (MTH_tt_Vector3*)&t44, 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
         }
@@ -970,9 +977,10 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
         } else {
             IV_(float, 0x9c) = 0.0f;
         }
-        long r26 = (long)((float)r28 * f29o);
+        r26 = (long)((float)r28 * f29o);
         if (flagB != 0) {
-            p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0", (MTH_tt_Vector3*)&IV_(vector, 0x64), 0.0f);
+            p = (unsigned short*)L"/jxcyc//F0";
+            p = STR_Display_W_C(p, (MTH_tt_Vector3*)&IV_(vector, 0x64), 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"//A");
             STR_InsHexa_C((long)p, -1, r26);

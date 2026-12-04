@@ -311,7 +311,7 @@ void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetUniverseInit();
 
 struct PtrStatics { unsigned long k0, k4, k8, kC; };
-static PtrStatics lbl_1_bss_1098;
+static unsigned long lbl_1_bss_1098[4];
 
 // InputManager_CustomSettings_GetDefaultWMPMove__21RS2_InputManager_libsFv
 long RS2_InputManager_libs::InputManager_CustomSettings_GetDefaultWMPMove() {
@@ -403,12 +403,10 @@ long RS2_InputManager_libs::InputManager_CustomSettings_GetWMPMove() {
     return 0;
 }
 
-#pragma push
-#pragma opt_propagation off
 // InputManager_FirstInit__21RS2_InputManager_libsFR13ViD_tt_Stock_
-// NONMATCHING: 98% this-pointer and loop-counter registers are swapped vs original (r29/r30); scoped opt_propagation off pragma
 long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
-    PtrStatics* st = &lbl_1_bss_1098;
+    long i;
+    PtrStatics* st = (PtrStatics*)lbl_1_bss_1098;
     SCR2CPP_Context ctx(m_scr);
     void* mdf;
     mdf = OBJ_MDFGet_C((OBJ*)st->k8, 0, 0);
@@ -445,10 +443,9 @@ long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
     SCR_tt_Signal_ s25;
     SCR_tt_Signal_ s26;
     SCR_tt_Signal_ s27;
-    long off0 = 0;
-    for (long i = 0; i < 12; i++, off0 += 0x54) {
+    for (i = 0; i < 12; i++) {
         SIGCALL(s00, "InputManager_EnterInput_None", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_None);
-        *(SCR_tt_Signal_*)((char*)m_initVars + off0 + 0x1154) = s00;
+        *(SCR_tt_Signal_*)((char*)m_initVars + i * 0x54 + 0x1154) = s00;
     }
     SIGCALL(s01, "InputManager_EnterInput_SafePlace", &RS2_InputManager_libs::TRIGGER_InputManager_EnterInput_SafePlace);
     *(SCR_tt_Signal_*)((char*)m_initVars + 0x12a4) = s01;
@@ -489,10 +486,9 @@ long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
     SIGCALL(s19, "InputManager_UpdateInput_Rodeo", &RS2_InputManager_libs::TRIGGER_InputManager_UpdateInput_Rodeo);
     *(SCR_tt_Signal_*)((char*)m_initVars + 0x18e0) = s19;
     *(long*)((char*)m_initVars + *(long*)((char*)m_initVars + 0x1d24) * 4 + 0x1d28) = 1;
-    long off20 = 0;
-    for (long i = 0; i < 12; i++, off20 += 0x54) {
+    for (i = 0; i < 12; i++) {
         SIGCALL(s20, "InputManager_ExitInput_None", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_None);
-        *(SCR_tt_Signal_*)((char*)m_initVars + off20 + 0x1934) = s20;
+        *(SCR_tt_Signal_*)((char*)m_initVars + i * 0x54 + 0x1934) = s20;
     }
     SIGCALL(s21, "InputManager_ExitInput_SafePlace", &RS2_InputManager_libs::TRIGGER_InputManager_ExitInput_SafePlace);
     *(SCR_tt_Signal_*)((char*)m_initVars + 0x1a84) = s21;
@@ -511,7 +507,6 @@ long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
     *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)SCR_go_GetUniverseInit() + 0x3c);
     return 0;
 }
-#pragma pop
 
 // TRIGGER_InputManager_FirstInit__21RS2_InputManager_libsFPvR13ViD_tt_Stock_
 long RS2_InputManager_libs::TRIGGER_InputManager_FirstInit(void* self, ViD_tt_Stock_& stk) {
@@ -522,7 +517,7 @@ long RS2_InputManager_libs::TRIGGER_InputManager_FirstInit(void* self, ViD_tt_St
 #pragma opt_propagation off
 // InputManager_PointerFunctions_StaticInit__21RS2_InputManager_libsFv
 void RS2_InputManager_libs::InputManager_PointerFunctions_StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_1098;
+    unsigned long* p = lbl_1_bss_1098;
     p[3] = LOA_pt_KeySearchRealAddress(0x08301c44, 0);
     p[2] = LOA_pt_KeySearchRealAddress(0x08301718, 0);
     p[1] = LOA_pt_KeySearchRealAddress(0x1000019b, 0);

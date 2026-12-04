@@ -237,3 +237,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   insertion sorts had the gauge comparison inverted (now place when G(cur) >= G(prev), else shift), rewritten from asm.
 - Logic changes following the binary (round 6 batch 13, review): P0125 AssignNewBank / AssignNewBank2 tie test
   minv == v with if/else on ties == 1; P0095 Spawner_FirstInit group g is unsigned long (cmplw).
+- Logic changes following the binary (round 6 batch 20, review): P0391 PC_DisplayWiimotePositions
+  IsActionnableTargetValid..ingredient block inside if (IV(0x3c) != 0); P0026 Enemy_Reset m_vars+0x1e5c =
+  vector(0,0,1) (was 0,0,0), speed reset and 0x1a38 = 1 inside if (m_initVars+0x2d34), AttachWeapons reuses skl,
+  AfterApplyAnimation v84 += lines and 0x1f5c store run every time (only L2G + divide inside the GridMove check).

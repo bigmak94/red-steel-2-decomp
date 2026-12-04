@@ -1040,3 +1040,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Loop bound and base reloaded each check and reused after the loop:
   `for (i = 0; i < (bound = *(long*)((iv = (char*)m_initVars) + K)); i++)`.
 - `build/tmp/fix6_b13/perm.py`: declaration-order search (takes `type:name` entries).
+
+## Round 6 batch 20 (P0426 InputManager 41/41, P0391 PlayerController 58/58, P0026 Enemy 32 -> 35)
+- First beq/bne of a block landing on a different label than ours: check NESTING first; four of five fixes here were
+  statement groups inside/outside the wrong if that looked like register-only diffs.
+- String literal copy-propagated (target computes it straight into r3): write it into a variable that has other
+  assignments (`p = L"..."; p = F(p, ...)`); also fixes `lis r4 0.0f / lis r3 str` before STR_Display_W_C (try P0352
+  EnemyManager_DebugDisplayHealth).
+- Statics base computed once before the context push: declare statics as an array (`static unsigned long X[4]`) and
+  cast to the struct pointer; replaces `#pragma opt_propagation off`.
+- Two call results in the same saved register (`mr r30,r3` twice): the script reused one variable (`if (m2) skl = ...;`).
+- Constant in a saved register with no li before a store: the store is probably inside a guarded block.
