@@ -251,29 +251,28 @@ void FightSituation_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 79% SCR_tt_StringID_ is 4 bytes in interfaces.h; original copies 8-byte records
+// MSGLIB_ParseMessage: same template as P0343 (records of 12 bytes at m_initVars+0x13f0: +0 action, +4 id; flags +0x142c)
+struct FSParseRec { long action; SCR_tt_StringID_ id; };
+struct FSObjFromHandle : object { FSObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object FSObjMe() { return FSObjFromHandle(SCR_ObjMe_C()); }
+#define FS_PREC(i) ((FSParseRec*)((char*)m_initVars + 0x13f0 + (i) * 12))
+#define FS_FLAGS (*(long*)((char*)m_initVars + 0x142c))
 void FightSituation_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long me1;
-    long me2;
-    long off = 0;
     for (long i = 0; i < 5; i++) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x13f4 + off))) {
-            long bit = (*(long*)((char*)m_initVars + 0x142c) >> i) & 1;
-            if (!bit || arg != 0) {
-                me1 = SCR_ObjMe_C();
-                ((Message_LIB*)this)->MSGLIB_DebugReception(*(object*)&me1, id, *(long*)((char*)m_initVars + 0x13f0 + off), 1);
+        if (SCR_StringIDIsEqual_C(id, FS_PREC(i)->id)) {
+            if (((FS_FLAGS >> i) & 1) == 0 || arg != 0) {
+                SCR_tt_StringID_ idA = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(FSObjMe(), idA, FS_PREC(i)->action, 1);
             } else {
-                me2 = SCR_ObjMe_C();
-                ((Message_LIB*)this)->MSGLIB_DebugReception(*(object*)&me2, id, *(long*)((char*)m_initVars + 0x13f0 + off), 0);
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(FSObjMe(), idB, FS_PREC(i)->action, 0);
             }
-            bit = (*(long*)((char*)m_initVars + 0x142c) >> i) & 1;
-            if (!bit || arg != 0) {
-                *(long*)((char*)m_initVars + 0x142c) |= (1L << i);
-                MSGLIB_DoAction(*(long*)((char*)m_initVars + 0x13f0 + off));
+            if (((FS_FLAGS >> i) & 1) == 0 || arg != 0) {
+                FS_FLAGS |= (1 << i);
+                MSGLIB_DoAction(FS_PREC(i)->action);
             }
         }
-        off += 0xc;
     }
 }
 

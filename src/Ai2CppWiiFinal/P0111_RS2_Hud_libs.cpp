@@ -95,19 +95,21 @@ public:
     void Hud_EnemyArmorChange(long a, long b);
 };
 
-static unsigned long s_hudTut[7];
+static unsigned long lbl_1_bss_3C8[7];
 
-// NONMATCHING: 70% static block base register/scheduling differs from the bss label
+#pragma push
+#pragma opt_propagation off
 void RS2_Hud_libs::Hud_Tutorials_StaticInit() {
-    unsigned long* p = s_hudTut;
-    p[0] = 0x07300e08;
-    p[1] = 0x1b3185e3;
-    p[2] = 0x100004cd;
-    p[3] = 0x0b305e62;
-    p[4] = 0x0b31d982;
-    p[5] = 0x1b318688;
+    unsigned long* p = lbl_1_bss_3C8;
     p[6] = 0x0b305afe;
+    p[5] = 0x1b308688;
+    p[4] = 0x0b30d982;
+    p[3] = 0x0b305e62;
+    p[2] = 0x100004cd;
+    p[1] = 0x1b3085e3;
+    p[0] = 0x07300e08;
 }
+#pragma pop
 
 long RS2_Hud_libs::Hud_Tutorials_Init(SCR* scr) {
     return 0;

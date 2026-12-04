@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 
 #define IV(T, off) (*(T*)((char*)m_initVars + (off)))
@@ -8,8 +10,10 @@ void* SCR_go_GetUniverseInit();
 float TIME_GetDT_C();
 void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern char lbl_1_bss_288[];
-extern void* lbl_1_bss_290;
+// This unit's .bss in address order (the objects are constructed by its static initializer, fn_1_5C944).
+object lbl_1_bss_288;
+void* lbl_1_bss_28C;
+object lbl_1_bss_290;
 
 class RS2_ShopManager_libs {
 public:
@@ -65,7 +69,6 @@ void MATANIM_SetInt_C(long a, long b, long c, long d);
 long MATANIM_CreateInstanceAnim_C(VIS* a, long b);
 void MATANIM_SUBTEX_SetInt_C(long a, long b, long c, long d, long e);
 long SCR_CBAdd_C(SCR* scr, long a, SCR_tt_Signal_* sig);
-extern void* lbl_1_bss_28C;
 
 class RS2_TutorialManager_libs {
 public:
@@ -348,7 +351,7 @@ L_C0AC:
     *(long*)((char*)m_initVars + k * 4 + 0x364) = MATANIM_CreateInstanceAnim_C((VIS*)r23, 0);
     MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + k * 4 + 0x364), 0, 1, 0x1a, 1);
     }
-    r25 = *(long*)lbl_1_bss_288;
+    r25 = *(long*)&lbl_1_bss_288;
     for (k = 0; k < 5; k++) {
     r23 = OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_vars + k * 0xc + 0x18), 3, 0);
     *(long*)((char*)m_vars + k * 0xc + 0x1c) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
@@ -384,7 +387,7 @@ long RS2_SafePlaceManager_Dojo::_SafePlaceManager_Dojo_Loop() {
         }
     } else if (this->SafePlaceManager_Shop_IsTrainingSessionLaunched()) {
         if (!((RS2_TutorialManager_libs*)SCR_go_GetNativeObject(
-                (SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_290, 0, 0)))->RS2_TutorialManager_IsTeleportToTrainingYardInProgress()) {
+                (SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_290.m_handle, 0, 0)))->RS2_TutorialManager_IsTeleportToTrainingYardInProgress()) {
             IV(long, 0x2c0) = 0;
         }
     } else {
@@ -428,11 +431,10 @@ RS2_SafePlaceManager_Dojo* RS2_SafePlaceManager_Dojo::Create(SCR* scr) {
 }
 
 void RS2_SafePlaceManager_Dojo::StaticInit() {
-    void** p = (void**)lbl_1_bss_288;
     RS2_SafePlaceManager_Dojo_libs::StaticInit();
-    p[2] = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x0e306a24, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x40309078, 0);
+    lbl_1_bss_290.m_handle = LOA_pt_KeySearchRealAddress(0x7e305cce, 0);
+    lbl_1_bss_28C = LOA_pt_KeySearchRealAddress(0x0e306a24, 0);
+    lbl_1_bss_288.m_handle = LOA_pt_KeySearchRealAddress(0x40309078, 0);
 }
 
 void RS2_SafePlaceManager_Dojo::Init(SCR* scr) {}

@@ -373,16 +373,17 @@ void RS2_AutoTracking_libs::RS2_AutoTracking_NotifyCheckpointSave(long v) {
     ATL(m_vars, 0x140) = v;
 }
 
-// NONMATCHING: 79% stack copy of the position vector (original keeps a named copy at +0x14 with 3 extra float stores)
+inline __attribute__((always_inline)) void AT_CopyV(vector& d, const vector& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 void RS2_AutoTracking_libs::RS2_AutoTracking_Log_PlayerPosition() {
-    SCR2CPP_Context ctx(m_scr);
     long a[9];
+    SCR2CPP_Context ctx(m_scr);
     if (RS2_AutoTracking_IsTrackingActive()) {
-        vector q = ObjPosWrap(MDF_OwnerGet_C((MDF*)ATL(SCR_go_GetUniverseInit(), 0x13E6C)));
+        vector q;
+        AT_CopyV(q, ObjPosWrap(MDF_OwnerGet_C((MDF*)ATL(SCR_go_GetUniverseInit(), 0x13E6C))));
+        float f = *(float*)m_vars;
         a[0] = (long)q.x;
         a[1] = (long)q.y;
         a[2] = (long)q.z;
-        float f = *(float*)m_vars;
         RS2_AutoTracking_Record(7, f, a);
     }
 }

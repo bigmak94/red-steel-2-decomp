@@ -54,12 +54,12 @@ public:
     static RS2_Actor* Create(SCR* scr);
     static void StaticInit();
     void Init(SCR* scr);
+    virtual ~RS2_Actor();   // declared first: the vtable and its thunks are emitted in this unit
     virtual Damage_LIB* Cast_Damage_LIB();
     virtual CheckPoint_LIB* Cast_CheckPoint_LIB();
     virtual Message_LIB* Cast_Message_LIB();
     virtual Ingredient_LIB* Cast_Ingredient_LIB();
     virtual Quest_LIB* Cast_Quest_LIB();
-    virtual ~RS2_Actor();
 };
 
 RS2_Actor::RS2_Actor(SCR* scr) : RS2_Actor_libs(scr) {

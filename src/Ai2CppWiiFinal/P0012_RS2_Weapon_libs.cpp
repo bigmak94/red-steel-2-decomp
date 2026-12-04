@@ -1,3 +1,4 @@
+#pragma pool_data on
 #include "ai2cpp/interfaces.h"
 
 struct ViD_tt_Stock_;
@@ -10,7 +11,12 @@ long OBJ_IsDuplicated_C(OBJ* o);
 void Global_ResetCheckstock(SCR* scr, object o, long* p);
 unsigned long OBJ_KeyGet_C(OBJ* o);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-static void* lbl_1_bss_38[5];
+// The unit's statics; the two objects are constructed by its static initializer (fn_1_10A10).
+static object lbl_1_bss_38;
+static object lbl_1_bss_3C;
+static unsigned long lbl_1_bss_40;
+static unsigned long lbl_1_bss_44;
+static unsigned long lbl_1_bss_48;
 
 // Actor base (declared here, defined in another translation unit).
 // Y holds the model base and the Damage vbptr (0x8); the CheckPoint vbptr lands after Y at 0x50.
@@ -18,10 +24,11 @@ class RS2_Actor_Enhanced_Y : public SCR2CPP_BaseModel, public virtual Damage_LIB
 public:
     char pad[0x50 - 0x0C];
 };
-class RS2_Actor_Enhanced : public RS2_Actor_Enhanced_Y, public virtual CheckPoint_LIB {
+// The Actor virtuals (and the Damage_LIB overrides) are declared by RS2_Actor_Enhanced_libs: the Damage_LIB
+// thunks of this unit's vtables are then named @120@12@...__23RS2_Actor_Enhanced_libs like the original.
+class RS2_Actor_Enhanced_libs : public RS2_Actor_Enhanced_Y {
 public:
-    RS2_Actor_Enhanced(SCR* scr);
-    virtual ~RS2_Actor_Enhanced();
+    virtual ~RS2_Actor_Enhanced_libs();
     virtual long Actor_IsActive();
     virtual long Actor_IsDead();
     virtual float Actor_GetHealth();
@@ -56,6 +63,11 @@ public:
     virtual float Actor_GetLastCheckWall();
     virtual void Actor_SetLastCheckWall(float f);
     virtual void Actor_DamageContext_Reset(S_DamageContext& ctx);
+};
+class RS2_Actor_Enhanced : public RS2_Actor_Enhanced_libs, public virtual CheckPoint_LIB {
+public:
+    RS2_Actor_Enhanced(SCR* scr);
+    virtual ~RS2_Actor_Enhanced();
 };
 
 class RS2_Weapon_libs : public RS2_Actor_Enhanced {
@@ -187,18 +199,13 @@ long RS2_Weapon_libs::TRIGGER_Weapon_FirstInit(void* self, ViD_tt_Stock_& stk) {
     return ((RS2_Weapon_libs*)self)->Weapon_FirstInit(stk);
 }
 
-// NONMATCHING: 95% lbl_1_bss_38 addressing: compiler keeps a separate lis/addi base register and an extra saved register (frame 0x20 vs 0x10)
-#pragma push
-#pragma opt_propagation off
 void RS2_Weapon_libs::Weapon_Functions_StaticInit() {
-    void** p = lbl_1_bss_38;
-    p[4] = (void*)0x7e305fea;
-    p[3] = (void*)0x073001d0;
-    p[2] = (void*)0x100004cd;
-    p[1] = LOA_pt_KeySearchRealAddress(0x84303226, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x8430322a, 0);
+    lbl_1_bss_48 = 0x7e305fea;
+    lbl_1_bss_44 = 0x073001d0;
+    lbl_1_bss_40 = 0x100004cd;
+    lbl_1_bss_3C.m_handle = LOA_pt_KeySearchRealAddress(0x84303226, 0);
+    lbl_1_bss_38.m_handle = LOA_pt_KeySearchRealAddress(0x8430322a, 0);
 }
-#pragma pop
 
 long RS2_Weapon_libs::Weapon_Functions_Init(SCR* scr) {
     return 0;

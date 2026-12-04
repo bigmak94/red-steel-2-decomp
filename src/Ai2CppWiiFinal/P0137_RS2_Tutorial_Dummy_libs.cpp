@@ -745,13 +745,8 @@ static RS2_PlayerController_libs* TD_PC(long mod) {
 
 #include "ai2cpp/damage.h"
 
-static void TD_VirtCall0xC0(void* nat, object* o) {
-    typedef void (*VFn)(void*, object*);
-    VFn fn = (VFn)(*(void**)((char*)*(void**)((char*)nat + 4) + 0xc0));
-    fn(nat, o);
-}
 
-// NONMATCHING: 46.6% large switch with many shared exits; static-base and ctx register allocation and the mod/PC blocks do not line up
+#define TM_NOTIFY2(n) ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)(st + 0x4c), 0, 0)))->RS2_TutorialManager_NotifyPlayerAction(n)
 void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
     char* st = lbl_1_bss_4A8;
     SCR2CPP_Context guard(m_scr);
@@ -769,36 +764,49 @@ void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
     IVL(0x35c) = ACT_MixSetAt_C((ACT*)IVP(0x354), 0x21, 0xc, 1.0f, 1, 0);
     SCR_TrackChange_C(3, (SCR_tt_Function_*)*(void**)(st + 0x34));
     mod = OBJ_GetModifier(m_scr, ObjFromHandle_((long)m_obj), ObjFromHandle_((long)(*(long*)&ctx.o0)), *(unsigned long*)(st + 0x40));
-    if (mod == 0) {
-        return;
-    }
-    if (IVL(0x15c) == 0) {
-        if (!(-1.0f == ctx.f3C) && ctx.f3C == IVF(0x160)) {
-            return;
-        }
-        IVF(0x160) = ctx.f3C;
-    } else {
-        if (!(-1.0f == ctx.f3C) && ctx.f3C == IVF(0x160)) {
-            if (IVL(0x164) == 0) {
+    if (mod != 0) {
+        float hid = ctx.f3C;
+        if (IVL(0x15c) == 0) {
+            if (-1.0f == hid || hid != IVF(0x160)) {
+                IVF(0x160) = hid;
+            } else {
                 return;
             }
         } else {
-            IVF(0x160) = ctx.f3C;
-            if (ctx.w08 == 1) {
-                IVL(0x164) = 1;
+            if (-1.0f == hid || hid != IVF(0x160)) {
+                IVF(0x160) = hid;
+                if (ctx.w08 == 1) {
+                    IVL(0x164) = 1;
+                } else {
+                    IVL(0x164) = 0;
+                }
             } else {
-                IVL(0x164) = 0;
+                if (IVL(0x164) == 0) {
+                    return;
+                }
+            }
+            if (IVL(0x164) == 1) {
+                if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_CurHasSignal(0x118)) {
+                    IVL(0x164) = 0;
+                } else {
+                    return;
+                }
             }
         }
-        if (IVL(0x164) == 1) {
-            if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_CurHasSignal(0x118)) {
-                IVL(0x164) = 0;
-            } else {
-                return;
-            }
-        }
+    } else {
+        return;
     }
-    *(S_DamageContext*)((char*)m_initVars + 0x98) = ctx;
+    {
+        S_DamageContext* d = (S_DamageContext*)((char*)m_initVars + 0x98);
+        d->o0 = ctx.o0;
+        d->w04 = ctx.w04; d->w08 = ctx.w08; d->w0C = ctx.w0C; d->w10 = ctx.w10; d->w14 = ctx.w14; d->w18 = ctx.w18;
+        d->w1C = ctx.w1C; d->w20 = ctx.w20; d->w24 = ctx.w24; d->w28 = ctx.w28; d->w2C = ctx.w2C;
+        d->f30 = ctx.f30; d->f34 = ctx.f34; d->f38 = ctx.f38; d->f3C = ctx.f3C;
+        d->v40 = ctx.v40;
+        d->v4C = ctx.v4C;
+        d->v58 = ctx.v58;
+        d->f64 = ctx.f64; d->w68 = ctx.w68; d->w6C = ctx.w6C; d->result = ctx.result;
+    }
     IVL(0x100) = DummyTuto_ComputeAttackerQuadrant(ObjFromHandle_(SCR_MainActorGet_C(0)));
     IVL(0x16c) = 0;
     if (IVL(0xb0) == 1) {
@@ -810,7 +818,7 @@ void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
         if (s == 2) {
             long a = IVL(0xac);
             if (a == 1 || a == 2) {
-                goto L_D00A8;
+                break;
             }
             DummyTuto_PlayWrongHit();
             return;
@@ -818,135 +826,71 @@ void RS2_Tutorial_Dummy_libs::Actor_TakeDamage(S_DamageContext ctx) {
         if (s == 3) {
             long a = IVL(0xac);
             if (a == 4 || a == 8) {
-                goto L_D00A8;
+                break;
             }
             DummyTuto_PlayWrongHit();
             return;
         }
         if (s == 4) {
             if (IVL(0xac) == 0x100) {
-                goto L_D00A8;
+                break;
             }
             DummyTuto_PlayWrongHit();
             return;
         }
-        goto L_D00A8;
-    }
-    case 6: {
-        if (DummyTuto_ParryDir_IsSlashGood()) {
-            goto L_D00A8;
-        }
-        DummyTuto_PlayWrongHit();
-        object o2c = ObjMe();
-        TD_VirtCall0xC0(UNI_NATIVE(0x13e6c), &o2c);
-        return;
-    }
-    case 8:
-    case 0x12: {
-        if (IVL(0x14c) != 0) {
-            goto L_D00A8;
-        }
-        IVL(0x208) = IVL(0x208) + 1;
-        DummyTuto_PlayWrongHit();
-        return;
-    }
-    case 0xa: {
-        long q = IVL(0x100);
-        if ((unsigned long)(q - 3) <= 3) {
-            goto L_D00A8;
-        }
-        IVL(0x208) = IVL(0x208) + 1;
-        object o30 = ObjMe();
-        TD_VirtCall0xC0(UNI_NATIVE(0x13e6c), &o30);
-        DummyTuto_PlayWrongHit();
-        return;
-    }
-    case 0xc: {
-        if (IVL(0x20c) != 2 || IVL(0x1d8) != 0 || IVL(0xc0) != 2) {
-            goto L_D00A8;
-        }
-        DummyTuto_PlayAnim(0x4d, 0, 0.4f);
-        IVL(0x1f4) = IVL(0x1f4) + 1;
-        ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x3000e, object(), -1, ObjFromHandle_(IVL(0x1c8)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
-        return;
+        break;
     }
     case 0x14: {
-        if (DummyTuto_SlashDir_IsSlashGood()) {
-            goto L_CFB28;
-        }
-        DummyTuto_PlayWrongHit();
-        if (IVL(0xa0) == 2) {
-            long s2 = IVL(0x1d8);
-            if (s2 == 0) {
-                IVL(0x1d0) = 1;
-                DummyTuto_PlayAnim(0x43, 0, 1.0f);
-            } else if (s2 == 1) {
-                IVL(0x1d0) = 4;
-                DummyTuto_PlayAnim(0x44, 0, 1.0f);
-            }
-            goto L_FAF0;
-        }
-        switch (IVL(0x1d8)) {
-        case 0:
-            IVL(0x1d0) = 1;
-            DummyTuto_PlayAnim(0x41, 0, 1.0f);
-            break;
-        case 1:
-            IVL(0x1d0) = 4;
-            DummyTuto_PlayAnim(0x42, 0, 1.0f);
-            break;
-        case 2:
-            IVL(0x1d0) = 7;
-            if (IVL(0xac) == 1) {
-                DummyTuto_PlayAnim(0x45, 0, 1.0f);
-            } else if (IVL(0xac) == 2) {
-                DummyTuto_PlayAnim(0x46, 0, 1.0f);
+        if (!DummyTuto_SlashDir_IsSlashGood()) {
+            DummyTuto_PlayWrongHit();
+            if (IVL(0xa0) == 2) {
+                switch (IVL(0x1d8)) {
+                case 0:
+                    IVL(0x1d0) = 1;
+                    DummyTuto_PlayAnim(0x43, 0, 1.0f);
+                    break;
+                case 1:
+                    IVL(0x1d0) = 4;
+                    DummyTuto_PlayAnim(0x44, 0, 1.0f);
+                    break;
+                }
             } else {
-                DummyTuto_PlayAnim(0x47, 0, 1.0f);
+                switch (IVL(0x1d8)) {
+                case 0:
+                    IVL(0x1d0) = 1;
+                    DummyTuto_PlayAnim(0x41, 0, 1.0f);
+                    break;
+                case 1:
+                    IVL(0x1d0) = 4;
+                    DummyTuto_PlayAnim(0x42, 0, 1.0f);
+                    break;
+                case 2:
+                    IVL(0x1d0) = 7;
+                    if (IVL(0xac) == 1) {
+                        DummyTuto_PlayAnim(0x45, 0, 1.0f);
+                    } else if (IVL(0xac) == 2) {
+                        DummyTuto_PlayAnim(0x46, 0, 1.0f);
+                    } else {
+                        DummyTuto_PlayAnim(0x47, 0, 1.0f);
+                    }
+                    break;
+                case 3:
+                    IVL(0x1d0) = 0xa;
+                    if (IVL(0xac) == 1) {
+                        DummyTuto_PlayAnim(0x45, 0, 1.0f);
+                    } else if (IVL(0xac) == 2) {
+                        DummyTuto_PlayAnim(0x46, 0, 1.0f);
+                    } else {
+                        DummyTuto_PlayAnim(0x47, 0, 1.0f);
+                    }
+                    break;
+                }
             }
-            break;
-        case 3:
-            IVL(0x1d0) = 0xa;
-            if (IVL(0xac) == 1) {
-                DummyTuto_PlayAnim(0x45, 0, 1.0f);
-            } else if (IVL(0xac) == 2) {
-                DummyTuto_PlayAnim(0x46, 0, 1.0f);
-            } else {
-                DummyTuto_PlayAnim(0x47, 0, 1.0f);
-            }
-            break;
-        default:
-            break;
-        }
-        goto L_FAF0;
-    }
-    case 0x16: {
-        if (IVL(0xa0) == 8) {
-            IVL(0x1d0) = 0xf;
-            if (IVL(0x1d8) > 0) {
-                IVL(0x14c) = 1;
-            }
+            ((TD_PawnPlayerV*)UNI_NATIVE(0x13e6c))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
             return;
         }
-        if (IVL(0x14c) != 0) {
-            goto L_D00A8;
-        }
-        IVL(0x208) = IVL(0x208) + 1;
-        DummyTuto_PlayWrongHit();
-        return;
-    }
-    default:
-        goto L_D00A8;
-    }
-
-L_FAF0: {
-        object o34 = ObjMe();
-        TD_VirtCall0xC0(UNI_NATIVE(0x13e6c), &o34);
-        return;
-    }
-
-L_CFB28: {
-        if (IVL(0x1d8) == 2) {
+        long sd = IVL(0x1d8);
+        if (sd == 2) {
             long s1 = IVL(0x1d0);
             if (s1 == 7 || s1 == 0xd) {
                 IVL(0x1f4) = IVL(0x1f4) + 1;
@@ -959,40 +903,8 @@ L_CFB28: {
                     } else {
                         DummyTuto_PlayAnim(0x4a, 0, 1.0f);
                     }
-                } else {
-                    IVL(0x1d0) = 0xe;
-                    if (IVL(0xac) == 1) {
-                        DummyTuto_PlayAnim(0x4b, 0, 1.0f);
-                    } else if (IVL(0xac) == 2) {
-                        DummyTuto_PlayAnim(0x4c, 0, 1.0f);
-                    } else {
-                        DummyTuto_PlayAnim(0x4d, 0, 1.0f);
-                    }
+                    return;
                 }
-                return;
-            }
-            goto L_D00A8;
-        }
-        goto L_CFC60;
-    }
-
-L_CFC60: {
-        if (IVL(0x1d8) != 3) {
-            goto L_D00A8;
-        }
-        long s1 = IVL(0x1d0);
-        if (s1 == 0xa || s1 == 0xd) {
-            IVL(0x1f4) = IVL(0x1f4) + 1;
-            if (IVL(0x1f4) < 3) {
-                IVL(0x1d0) = 0xb;
-                if (IVL(0xac) == 1) {
-                    DummyTuto_PlayAnim(0x49, 0, 1.0f);
-                } else if (IVL(0xac) == 2) {
-                    DummyTuto_PlayAnim(0x48, 0, 1.0f);
-                } else {
-                    DummyTuto_PlayAnim(0x4a, 0, 1.0f);
-                }
-            } else {
                 IVL(0x1d0) = 0xe;
                 if (IVL(0xac) == 1) {
                     DummyTuto_PlayAnim(0x4b, 0, 1.0f);
@@ -1001,73 +913,135 @@ L_CFC60: {
                 } else {
                     DummyTuto_PlayAnim(0x4d, 0, 1.0f);
                 }
+                return;
+            }
+        } else if (sd == 3) {
+            long s1 = IVL(0x1d0);
+            if (s1 == 0xa || s1 == 0xd) {
+                IVL(0x1f4) = IVL(0x1f4) + 1;
+                if (IVL(0x1f4) < 3) {
+                    IVL(0x1d0) = 0xb;
+                    if (IVL(0xac) == 1) {
+                        DummyTuto_PlayAnim(0x49, 0, 1.0f);
+                    } else if (IVL(0xac) == 2) {
+                        DummyTuto_PlayAnim(0x48, 0, 1.0f);
+                    } else {
+                        DummyTuto_PlayAnim(0x4a, 0, 1.0f);
+                    }
+                    return;
+                }
+                IVL(0x1d0) = 0xe;
+                IVF(0x1dc) = 10.0f;
+                IVL(0x1f4) = 0;
+                if (IVL(0xac) == 1) {
+                    DummyTuto_PlayAnim(0x4b, 0, 1.0f);
+                } else if (IVL(0xac) == 2) {
+                    DummyTuto_PlayAnim(0x4c, 0, 1.0f);
+                } else {
+                    DummyTuto_PlayAnim(0x4d, 0, 1.0f);
+                }
+                return;
+            } else if (s1 == 0xe) {
+                if (IVL(0x1f4) >= 2) {
+                    IVL(0x1d0) = 0xd;
+                    IVF(0x1dc) = 5.0f;
+                    IVL(0x1f4) = -1;
+                }
+            }
+        }
+        break;
+    }
+    case 8:
+    case 0x12:
+        if (IVL(0x14c) != 0) {
+            break;
+        }
+        IVL(0x208) = IVL(0x208) + 1;
+        DummyTuto_PlayWrongHit();
+        return;
+    case 0x16:
+        if (IVL(0xa0) == 8) {
+            IVL(0x1d0) = 0xf;
+            if (IVL(0x1d8) > 0) {
+                IVL(0x14c) = 1;
             }
             return;
         }
-        if (s1 != 0xe) {
-            goto L_D00A8;
+        if (IVL(0x14c) != 0) {
+            break;
         }
-        if (IVL(0x1f4) < 2) {
-            goto L_D00A8;
+        IVL(0x208) = IVL(0x208) + 1;
+        DummyTuto_PlayWrongHit();
+        return;
+    case 0xa:
+        if ((unsigned long)(IVL(0x100) - 3) <= 3) {
+            break;
         }
-        IVL(0x1d0) = 0xd;
-        IVF(0x1dc) = 5.0f;
-        IVL(0x1f4) = -1;
-        goto L_D00A8;
+        IVL(0x208) = IVL(0x208) + 1;
+        ((TD_PawnPlayerV*)UNI_NATIVE(0x13e6c))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
+        DummyTuto_PlayWrongHit();
+        return;
+    case 6:
+        if (DummyTuto_ParryDir_IsSlashGood()) {
+            break;
+        }
+        DummyTuto_PlayWrongHit();
+        ((TD_PawnPlayerV*)UNI_NATIVE(0x13e6c))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
+        return;
+    case 0xc:
+        if (IVL(0x20c) != 2 || IVL(0x1d8) != 0 || IVL(0xc0) != 2) {
+            break;
+        }
+        DummyTuto_PlayAnim(0x4d, 0, 0.4f);
+        IVL(0x1f4) = IVL(0x1f4) + 1;
+        ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Launch(ObjMe(), 0x3000e, object(), -1, ObjFromHandle_(IVL(0x1c8)), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, 1.0f, 0);
+        return;
     }
 
-L_D00A8: {
-        IVL(0x164) = 0;
-        if (DummyTuto_ProcessProtectOnTakeDamage()) {
-            object o1c = ObjMe();
-            TD_PC(mod)->PC_NotifyHit(0, o1c);
+    IVL(0x164) = 0;
+    if (DummyTuto_ProcessProtectOnTakeDamage()) {
+        TD_PC(mod)->PC_NotifyHit(0, ObjMe());
+        return;
+    }
+    IVL(0x1f4) = IVL(0x1f4) + 1;
+    if (IVL(0x14c) != 0) {
+        long a = IVL(0x10c);
+        if (a == 0x12 || a == 8 || a == 0x16 || a == 0xa || a == 6 || a == 0x14) {
+            *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - 20.0f;
+        } else {
+            *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - IVF(0xd0);
+        }
+        if (*(float*)((char*)m_vars + 8) <= 0.0f) {
+            DummyTuto_Kill();
             return;
         }
-        IVL(0x1f4) = IVL(0x1f4) + 1;
-        if (IVL(0x14c) != 0) {
-            long a = IVL(0x10c);
-            if (a == 0x12 || a == 8 || a == 0x16 || a == 0xa || a == 6 || a == 0x14) {
-                *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - 20.0f;
+    }
+    DummyTuto_ProcessImpactEffect(0);
+    if (mod != 0) {
+        TD_PC(mod)->PC_NotifyHit(1, ObjMe());
+    }
+    if (IVL(0xa0) == 1) {
+        if (IVL(0xb0) == 1) {
+            TM_NOTIFY2(6);
+        } else if (RS2_Tutorial_Dummy_Tutorials_IsHorizontalDir(IVL(0xac))) {
+            if (IVL(0xb0) == 3) {
+                TM_NOTIFY2(1);
             } else {
-                *(float*)((char*)m_vars + 8) = *(float*)((char*)m_vars + 8) - IVF(0xd0);
+                TM_NOTIFY2(2);
             }
-            if (!(*(float*)((char*)m_vars + 8) > 0.0f)) {
-                DummyTuto_Kill();
-                return;
-            }
-        }
-        DummyTuto_ProcessImpactEffect(0);
-        if (mod != 0) {
-            object o18 = ObjMe();
-            TD_PC(mod)->PC_NotifyHit(1, o18);
-        }
-        if (IVL(0xa0) == 1) {
-            if (IVL(0xb0) == 1) {
-                TM_NOTIFY(6);
-                return;
-            }
-            if (RS2_Tutorial_Dummy_Tutorials_IsHorizontalDir(IVL(0xac))) {
-                if (IVL(0xb0) == 3) {
-                    TM_NOTIFY(1);
-                } else {
-                    TM_NOTIFY(2);
-                }
+        } else {
+            if (IVL(0xb0) <= 3) {
+                TM_NOTIFY2(3);
             } else {
-                if (IVL(0xb0) > 3) {
-                    TM_NOTIFY(4);
-                } else {
-                    TM_NOTIFY(3);
-                }
+                TM_NOTIFY2(4);
             }
-            return;
         }
-        if (IVL(0xa0) == 5) {
-            TM_NOTIFY(7);
-        } else if (IVL(0xa0) == 0xb) {
-            TM_NOTIFY(8);
-        } else if (IVL(0xa0) == 0xa) {
-            TM_NOTIFY(0xb);
-        }
+    } else if (IVL(0xa0) == 5) {
+        TM_NOTIFY2(7);
+    } else if (IVL(0xa0) == 0xb) {
+        TM_NOTIFY2(8);
+    } else if (IVL(0xa0) == 0xa) {
+        TM_NOTIFY2(0xb);
     }
 }
 
@@ -1172,3 +1146,6 @@ vector RS2_Tutorial_Dummy_libs::Actor_GetTargettingFeedbackCenter() {
     }
     return ObjPosOf(SKL_ObjGetByChannel_C((SKL*)m, 0xd)) + TD_L2G(m_obj, a);
 }
+
+// keeps the compiler-generated S_DamageContext assignment emitted in this unit (the original has it)
+static void TD_DmgAssignForEmit(S_DamageContext& a, const S_DamageContext& b) { a = b; }

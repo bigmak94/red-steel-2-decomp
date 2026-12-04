@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
@@ -63,9 +65,13 @@ void OBJ_ListSet_C(OBJ* o, long v);
 #define UNIVP(o) (*(SCR**)(SCR_go_GetUniverseInit() + (o)))
 
 // statics: 0x7E8 / 0x7EC / 0x7F0 are written by CrossDoor_Base_StaticInit
-static unsigned long lbl_1_bss_7E8;
-static unsigned long lbl_1_bss_7EC;
-static unsigned long lbl_1_bss_7F0;
+// The unit's objects (pooled), constructed by its static initializer (fn_1_159FB0).
+object lbl_1_bss_7E8;
+object lbl_1_bss_7EC;
+object lbl_1_bss_7F0;
+#define lbl_1_bss_7E8 (*(unsigned long*)&lbl_1_bss_7E8)
+#define lbl_1_bss_7EC (*(unsigned long*)&lbl_1_bss_7EC)
+#define lbl_1_bss_7F0 (*(unsigned long*)&lbl_1_bss_7F0)
 
 
 

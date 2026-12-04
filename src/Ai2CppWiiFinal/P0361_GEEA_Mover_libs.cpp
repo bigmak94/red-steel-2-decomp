@@ -820,10 +820,17 @@ MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_GetCurrentRealRotation() {
     return r;
 }
 
-// NONMATCHING: 34.4% unrolled 16-float return copy from m_initVars+0xa30 not reproduced
+struct GM_W3 { long w[3]; };
 MTH_tt_Matrix44 GEEA_Mover_libs::GEEA_Mover_Functions_GetCurrentRotation() {
     SCR2CPP_Context ctx(m_scr);
-    return *(MTH_tt_Matrix44*)((char*)m_initVars + 0xa30);
+    MTH_tt_Matrix44 r;
+    float* s = (float*)((char*)m_initVars + 0xa30);
+    r.m[0] = s[0]; r.m[1] = s[1]; r.m[2] = s[2]; r.m[3] = s[3];
+    r.m[4] = s[4]; r.m[5] = s[5]; r.m[6] = s[6]; r.m[7] = s[7];
+    r.m[8] = s[8]; r.m[9] = s[9]; r.m[10] = s[10]; r.m[11] = s[11];
+    *(GM_W3*)&r.m[12] = *(GM_W3*)&s[12];
+    r.m[15] = s[15];
+    return r;
 }
 
 void GEEA_Mover_libs::GEEA_Mover_Functions_SetCurrentRealRotation(MTH_tt_Matrix44 m) {
@@ -888,25 +895,32 @@ static void* lbl_1_bss_D40;
 static void* lbl_1_bss_D48;
 static void* lbl_1_bss_D50;
 
-// NONMATCHING: 76.8% block layout / register allocation of the blend path differs
+// NONMATCHING: 99.0% logic verified; float registers ang/cap (f31/f29) swapped
 float GEEA_Mover_libs::GEEA_Mover_Functions_GetPercentOfBlendRotation(float f, MTH_tt_Matrix44 m) {
     SCR2CPP_Context ctx(m_scr);
-    char* iv = (char*)m_initVars;
+    char* iv2;
+    char* iv;
+    float lim;
+    float ang;
+    float cap;
     vector s1;
     vector s2;
-    MTH_M44SightGet_C((MTH_tt_Matrix44*)(iv + 0xa30), (MTH_tt_Vector3*)&s1);
+    MTH_M44SightGet_C((MTH_tt_Matrix44*)((char*)m_initVars + 0xa30), (MTH_tt_Vector3*)&s1);
     MTH_M44SightGet_C(&m, (MTH_tt_Vector3*)&s2);
-    float ang = MTH_FloatAbs_C(MTH_VecAbsAngle_C((MTH_tt_Vector3*)&s1, (MTH_tt_Vector3*)&s2));
-    float lim = 0.0f;
+    ang = MTH_FloatAbs_C(MTH_VecAbsAngle_C((MTH_tt_Vector3*)&s1, (MTH_tt_Vector3*)&s2));
+    iv = (char*)m_initVars;
+    lim = 0.0f;
     if (*(float*)(iv + 0x794) > 0.0f) {
-        lim = *(float*)(iv + 0x798) - TIME_GetDT_C() * *(float*)(iv + 0x794);
+        float dl = *(float*)(iv + 0x794) * TIME_GetDT_C();
+        lim = *(float*)(iv + 0x798) - dl;
         if (lim < 0.0f) {
             lim = 0.0f;
         }
     }
-    float cap;
     if (*(float*)(iv + 0x790) > 0.0f) {
-        cap = *(float*)(iv + 0x798) + *(float*)(iv + 0x790) * TIME_GetDT_C();
+        iv2 = (char*)m_initVars;
+        float dc = *(float*)(iv2 + 0x790) * TIME_GetDT_C();
+        cap = *(float*)(iv2 + 0x798) + dc;
         if (cap > f) {
             cap = f;
         }
@@ -914,21 +928,22 @@ float GEEA_Mover_libs::GEEA_Mover_Functions_GetPercentOfBlendRotation(float f, M
         cap = f;
     }
     cap = cap * TIME_GetDT_C();
-    float res = ang;
+    float mn = lim * TIME_GetDT_C();
+    f = ang;
     if (ang > cap) {
-        res = cap;
-    } else if (ang < lim * TIME_GetDT_C()) {
-        res = lim * TIME_GetDT_C();
+        f = cap;
+    } else if (ang < mn) {
+        f = mn;
     }
     if (!MTH_FloatNullEpsilon_C(TIME_GetDT_C())) {
-        *(float*)(iv + 0x798) = res / TIME_GetDT_C();
+        *(float*)((char*)m_initVars + 0x798) = f / TIME_GetDT_C();
     }
     if (MTH_FloatNullEpsilon_C(ang)) {
-        res = 1.0f;
+        f = 1.0f;
     } else {
-        res = res / ang;
+        f = f / ang;
     }
-    return res;
+    return f;
 }
 
 inline MTH_tt_Matrix44 GM_M44Blend(MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, float f) { MTH_tt_Matrix44 r; MTH_M44Blend_C(a, b, f, &r); return r; }

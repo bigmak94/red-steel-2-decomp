@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/damage.h"
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
@@ -23,7 +25,10 @@ void COB_SetRaycastSensitive_C(MDF* m, long a, long b);
 void COB_CrossableSet_C(COB* c, long a, long b);
 MDF* OBJ_MDFGet_C(OBJ* o, long a, long b);
 
-extern unsigned long lbl_1_bss_A68[3];
+// This unit's .bss, in address order; the objects are constructed by its static initializer (fn_1_1BF7C8).
+object lbl_1_bss_A68;
+object lbl_1_bss_A6C;
+object lbl_1_bss_A70;
 void OBJ_ControlApplySet_C(OBJ* o, long v);
 void OBJ_ControlRenderSet_C(OBJ* o, long v);
 long OBJ_IsApply_C(OBJ* o);
@@ -203,12 +208,12 @@ void RS2_Breakable_Fake_libs::BreakableFake_PlaySfx() {
 }
 
 // Actor_TakeDamage__23RS2_Breakable_Fake_libsF15S_DamageContext
-// NONMATCHING: 99.5% register allocation only: target K base r31 / src+o r30 (ours r30 / r31, o r27), m_vars ptr/value r4/r3 swapped
+// NONMATCHING: 98.1% register allocation only (pooled bss now; K[2] load scheduled one slot later): target K base r31 / src+o r30 (ours r30 / r31, o r27), m_vars ptr/value r4/r3 swapped
 #define BF_IV(o) (*(unsigned long*)((char*)m_initVars + (o)))
 inline OBJ* BF_KAt(OBJ** K, long i) { return K[i]; }
 #define BF_PICKUP() ((RS2_PickUpManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(BF_KAt(K, 2), 0, 0)))
 void RS2_Breakable_Fake_libs::Actor_TakeDamage(S_DamageContext c) {
-    OBJ** K = (OBJ**)lbl_1_bss_A68;
+    OBJ** K = (OBJ**)&lbl_1_bss_A68;
     long src;
     SCR2CPP_Context ctx(m_scr);
     BreakableFake_PlayImpact(c);
@@ -351,10 +356,9 @@ long RS2_Breakable_Fake_libs::TRIGGER_BreakableFake_Destroy(void* self, ViD_tt_S
 #pragma push
 #pragma opt_propagation off
 void RS2_Breakable_Fake_libs::Breakable_Fake_Functions_StaticInit() {
-    unsigned long* p = lbl_1_bss_A68;
-    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0xaa302788, 0);
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_A70.m_handle = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    lbl_1_bss_A6C.m_handle = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    lbl_1_bss_A68.m_handle = LOA_pt_KeySearchRealAddress(0x06001962, 0);
 }
 #pragma pop
 

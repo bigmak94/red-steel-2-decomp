@@ -603,343 +603,302 @@ void RS2_Fence_libs::Fence_Reinit(vector pos, vector sight) {
 }
 
 
-// NONMATCHING: 67% best-effort: case tables and stack temporaries not matched
+inline vector FNeg(const vector& v) { return -v; }
+inline vector FHorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float FDot(const vector& a, const vector& b) { return MTH_VecDotProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+
 void RS2_Fence_libs::Actor_TakeDamage(S_DamageContext ctx) {
+    long* st = lbl_1_bss_88;
     SCR2CPP_Context guard(m_scr);
-    long r27 = 0;
-    long r30 = 1;
-    long r24 = 0;
-    long r28 = 0;
-    float f29 = 0.0f;
-    float f30 = 0.0f;
-    float f31 = 0.0f;
-    long cut = 0;
-    if (!(DCL(0x08) == 1 && DCL(0x14) != 0x100)) {
-        IV(long, 0x8c) = DCL(0x00);
-        IV(long, 0x90) = DCL(0x04);
-        IV(long, 0x94) = DCL(0x08);
-        IV(long, 0x98) = DCL(0x0c);
-        IV(long, 0x9c) = DCL(0x10);
-        IV(long, 0xa0) = DCL(0x14);
-        IV(long, 0xa4) = DCL(0x18);
-        IV(long, 0xa8) = DCL(0x1c);
-        IV(long, 0xac) = DCL(0x20);
-        IV(long, 0xb0) = DCL(0x24);
-        IV(long, 0xb4) = DCL(0x28);
-        IV(long, 0xb8) = DCL(0x2c);
-        IV(float, 0xbc) = DCF(0x30);
-        IV(float, 0xc0) = DCF(0x34);
-        IV(float, 0xc4) = DCF(0x38);
-        IV(float, 0xc8) = DCF(0x3c);
-        *(vector*)((char*)m_initVars + 0xcc) = *(vector*)((char*)&ctx + 0x40);
-        *(vector*)((char*)m_initVars + 0xd8) = *(vector*)((char*)&ctx + 0x4c);
-        *(vector*)((char*)m_initVars + 0xe4) = *(vector*)((char*)&ctx + 0x58);
-        IV(float, 0xf0) = DCF(0x64);
-        IV(long, 0xf4) = DCL(0x68);
-        IV(long, 0xf8) = DCL(0x6c);
-        IV(long, 0xfc) = DCL(0x70);
-        if (IV(long, 0x18) == 2) {
-            Fence_Sfx_Hit();
+    long ok;
+    long cut;
+    OBJ* mainObj;
+    long sideFall;
+    OBJ* mdf;
+    long flipped;
+    float a1;
+    float a2;
+    float rot;
+    if (ctx.w08 == 1 && ctx.w14 != 0x100) {
+        mainObj = SCR_MainActorGet_C(0);
+        mdf = OBJ_MDFGet_C(mainObj, 0, 0);
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetController();
+        if (mdf != 0) {
+            float a = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetAttackID();
+            if (a != VARS_F(0xc)) {
+                VARS_F(0xc) = a;
+            } else {
+                return;
+            }
         }
-        return;
-    }
-    OBJ* mainObj = SCR_MainActorGet_C(0);
-    r28 = (long)mainObj;
-    OBJ* mdf = OBJ_MDFGet_C(mainObj, 0, 0);
-    ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetController();
-    if (mdf != 0) {
-        float a = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mdf))->PawnPlr_GetAttackID();
-        if (a == VARS_F(0xc)) {
+        if (IV(long, 0x1b4) != 0) {
             return;
         }
-        VARS_F(0xc) = a;
-    }
-    if (IV(long, 0x1b4) != 0) {
-        return;
-    }
-    if (IV(long, 0x1c) != 0) {
-        if (DCL(0x18) != 4 && DCL(0x18) != 5) {
+        if (IV(long, 0x1c) != 0 && ctx.w18 != 4 && ctx.w18 != 5) {
             Fence_Shake();
             return;
         }
-    }
-    {
-        object o40;
-        o40.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlayer_SwitchSnapTarget(o40);
-    }
-    f29 = 0.0f;
-    r30 = 1;
-    r24 = 0;
-    vector a4;
-    vector b0;
-    vector bc;
-    vector e0;
-    OBJ_PosGet_C((OBJ*)SCR_ObjMe_C(), (MTH_tt_Vector3*)&a4);
-    OBJ_PosGet_C((OBJ*)r28, (MTH_tt_Vector3*)&b0);
-    bc = b0 - a4;
-    e0 = bc;
-    float ang = MTH_FloatATan2_C(DCF(0x5c), DCF(0x58));
-    if (ang < f29) {
-        r24 = 1;
-        ang = ang + 3.1415927410125732f;
-    }
-    if (DCL(0x28) == 4) {
-        if (DCL(0x14) == 1) {
-            cut = 7;
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlayer_SwitchSnapTarget(ObjMe());
+        vector dir;
+        vector sight;
+        vector psight;
+        rot = 0.0f;
+        ok = 1;
+        flipped = 0;
+        vector delta = FPosOf(mainObj) - FPosOf((OBJ*)SCR_ObjMe_C());
+        dir = delta;
+        dir.z = 0.0f;
+        float ang = MTH_FloatATan2_C(ctx.v58.y, ctx.v58.x);
+        if (ang < 0.0f) {
+            flipped = 1;
+            ang += 3.1415927f;
+        }
+        if (ctx.w28 == 4) {
+            if (ctx.w14 == 1) {
+                cut = 7;
+            } else {
+                cut = 1;
+            }
         } else {
-            cut = 1;
+            switch (IV(long, 0x18)) {
+            case 1: cut = Fence_HCutGet(ang); break;
+            case 0: cut = Fence_VCutGet(ang); break;
+            case 2: cut = Fence_WCutGet(ang); break;
+            case 3: cut = Fence_FCutGet(ang); break;
+            }
         }
-    } else {
-        switch (IV(long, 0x18)) {
-        case 1: cut = Fence_HCutGet(ang); break;
-        case 0: cut = Fence_VCutGet(ang); break;
-        case 2: cut = Fence_WCutGet(ang); break;
-        case 3: cut = Fence_FCutGet(ang); break;
-        default: break;
+        if (flipped != 0) {
+            switch (cut) {
+            case 7: cut = 1; break;
+            case 8: cut = 2; break;
+            case 9: cut = 3; break;
+            case 10: cut = 4; break;
+            case 11: cut = 5; break;
+            case 12: cut = 6; break;
+            case 1: cut = 7; break;
+            default: cut = 0; break;
+            }
         }
-    }
-    if (r24 != 0) {
-        switch (cut) {
-        case 7: cut = 1; break;
-        case 8: cut = 2; break;
-        case 9: cut = 3; break;
-        case 10: cut = 4; break;
-        case 11: cut = 5; break;
-        case 12: cut = 6; break;
-        case 1: cut = 7; break;
-        default: cut = 0; break;
+        if (IV(long, 0x18) == 0) {
+            if (cut == 7 || cut == 1) {
+                ok = 0;
+            }
+        } else {
+            if (cut == 4 || cut == 10) {
+                ok = 0;
+            }
         }
-    }
-    if (IV(long, 0x18) == 0) {
-        if (cut == 7 || cut == 1) {
-            r30 = 0;
-        }
-    } else {
-        if (cut == 4 || cut == 10) {
-            r30 = 0;
-        }
-    }
-    vector d4;
-    vector c8;
-    vector v98;
-    vector v8c;
-    vector v80;
-    vector v74;
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&v98);
-    d4 = v98;
-    OBJ_SightGet_C((OBJ*)r28, (MTH_tt_Vector3*)&v8c);
-    c8 = v8c;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&c8, (MTH_tt_Vector3*)&v80);
-    c8 = v80;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&e0, (MTH_tt_Vector3*)&v74);
-    e0 = v74;
-    r27 = 1;
-    IV(long, 0x1b8) = 1;
-    if (IV(long, 0x18) != 3) {
-        if (MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&e0)) < 0.6000000238418579f) {
-            r30 = 0;
-        }
-        if (MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&c8)) < 0.6000000238418579f) {
-            r30 = 0;
-        }
-    } else {
-        if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&c8, (MTH_tt_Vector3*)&e0) > -0.6000000238418579f) {
-            r30 = 0;
-        } else if (MTH_FloatAbs_C(MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&e0)) < 0.20000000298023224f) {
-            vector hz;
-            OBJ_HorizonGet_C(m_obj, (MTH_tt_Vector3*)&hz);
-            if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&hz, (MTH_tt_Vector3*)&e0) < 0.0f) {
+        sideFall = 1;
+        sight = FSightOf(m_obj);
+        psight = FSightOf(mainObj);
+        psight = FNormed(psight);
+        dir = FNormed(dir);
+        IV(long, 0x1b8) = 1;
+        if (IV(long, 0x18) != 3) {
+            if (MTH_FloatAbs_C(FDot(sight, dir)) < 0.6f) {
+                ok = 0;
+            }
+            if (MTH_FloatAbs_C(FDot(sight, psight)) < 0.6f) {
+                ok = 0;
+            }
+        } else if (FDot(psight, dir) > -0.6f) {
+            ok = 0;
+        } else if (MTH_FloatAbs_C(FDot(sight, dir)) < 0.2f) {
+            if (FDot(FHorizonOf(m_obj), dir) < 0.0f) {
                 VARS_F(0x4) = -VARS_F(0x4);
             }
             if ((unsigned long)(cut - 1) <= 2 || (unsigned long)(cut - 11) <= 1) {
                 VARS_F(0x4) = -VARS_F(0x4);
             }
-            r27 = 0;
+            sideFall = 0;
         }
-    }
-    if (r27 != 0) {
-        if (MTH_VecDotProduct_C((MTH_tt_Vector3*)&d4, (MTH_tt_Vector3*)&e0) < 0.0f) {
-            vector v5c = -d4;
-            d4 = v5c;
-            VARS_F(0x4) = -VARS_F(0x4);
+        if (sideFall != 0) {
+            if (FDot(sight, dir) < 0.0f) {
+                sight = -sight;
+                VARS_F(0x4) = -VARS_F(0x4);
+            } else {
+                switch (cut) {
+                case 1: cut = 7; break;
+                case 2: cut = 6; break;
+                case 3: cut = 5; break;
+                case 5: cut = 3; break;
+                case 6: cut = 2; break;
+                case 7: cut = 1; break;
+                case 12: cut = 8; break;
+                case 11: cut = 9; break;
+                case 9: cut = 11; break;
+                case 8: cut = 12; break;
+                default: cut = 0; break;
+                }
+            }
+        }
+        if (ok != 0) {
+            switch (IV(long, 0x18)) {
+            case 1: a1 = 25.0f; a2 = 10.0f; break;
+            case 0: a1 = 50.0f; a2 = 40.0f; break;
+            case 2: a1 = 45.0f; a2 = a1; break;
+            case 3: a1 = 25.0f; a2 = a1; break;
+            }
+            VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, IV(long, 0x120)), 0, 1);
+            switch (cut) {
+            case 1:
+                IV(long, 0x120) = 1;
+                rot = -1.5707964f;
+                break;
+            case 2:
+                IV(long, 0x120) = 5;
+                rot = 6.2831855f * ((-90.0f - a2) / 360.0f);
+                break;
+            case 3:
+                IV(long, 0x120) = 3;
+                rot = 6.2831855f * ((-90.0f - a1) / 360.0f);
+                break;
+            case 4:
+                IV(long, 0x120) = 1;
+                rot = 3.1415927f;
+                break;
+            case 5:
+                IV(long, 0x120) = 2;
+                rot = 6.2831855f * ((90.0f + a1) / 360.0f);
+                IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
+                break;
+            case 6:
+                IV(long, 0x120) = 4;
+                rot = 6.2831855f * ((90.0f + a2) / 360.0f);
+                IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
+                break;
+            case 7:
+                IV(long, 0x120) = 1;
+                rot = 1.5707964f;
+                IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
+                break;
+            case 8:
+                IV(long, 0x120) = 5;
+                rot = 6.2831855f * ((90.0f - a2) / 360.0f);
+                mainObj = 0;
+                IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
+                break;
+            case 9:
+                IV(long, 0x120) = 3;
+                rot = 6.2831855f * ((90.0f - a1) / 360.0f);
+                mainObj = 0;
+                IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
+                break;
+            case 10:
+                IV(long, 0x120) = 1;
+                rot = 0.0f;
+                mainObj = 0;
+                break;
+            case 11:
+                IV(long, 0x120) = 2;
+                rot = 6.2831855f * ((-90.0f + a1) / 360.0f);
+                break;
+            case 12:
+                IV(long, 0x120) = 4;
+                rot = 6.2831855f * ((-90.0f + a2) / 360.0f);
+                mainObj = 0;
+                break;
+            default:
+                IV(long, 0x120) = 1;
+                break;
+            }
+            if (IV(long, 0x18) == 2 || IV(long, 0x18) == 3) {
+                if (IV(long, 0x120) != 1) {
+                    IV(long, 0x120) = IV(long, 0x120) - 2;
+                }
+            }
+            if (IV(long, 0x18) == 3 && IV(long, 0x24) != 0) {
+                if (sideFall == 0) {
+                    Fence_PlayAnim_SideFall();
+                } else {
+                    Fence_PlayAnim_NormalFall();
+                }
+            } else {
+                VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, IV(long, 0x120)), 1, 0);
+            }
+            {
+                MDF* m = (MDF*)OBJ_MDFGet_C(m_obj, 0x14, 0);
+                if (m != 0) {
+                    MDF_ControlApplySet_C(m, 0);
+                }
+            }
+            mdf = OBJ_MDFGet_C(m_obj, 0x14, 1);
+            if (mdf != 0) {
+                COB_SetRaycastSensitive_C((MDF*)mdf, 0, 0);
+                MDF_IDSet_C((MDF*)mdf, 0);
+            }
+            if (IV(long, 0x34) != 0) {
+                if (IV(long, 0x3c) != 0 && IV(long, 0x3c) != 0x5000a) {
+                    if (IV(long, 0x18) == 3) {
+                        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x50017, ObjFromHandle(0), ObjFromHandle(IV(long, 0x38)));
+                    }
+                    if (sideFall == 0) {
+                        FSightSet((OBJ*)IV(long, 0x34), FNeg(dir), FBankOf((OBJ*)IV(long, 0x34)));
+                    }
+                    OBJ_RotateLocalY_C((OBJ*)IV(long, 0x34), rot);
+                    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), IV(long, 0x3c), ObjFromHandle(0), ObjFromHandle(IV(long, 0x34)));
+                    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x5000e, ObjFromHandle(0), ObjFromHandle(IV(long, 0x34)));
+                } else {
+                    OBJ_RotateLocalY_C((OBJ*)IV(long, 0x34), rot);
+                    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x5000e, ObjFromHandle(0), ObjFromHandle(IV(long, 0x34)));
+                }
+            }
+            mdf = OBJ_MDFGet_C(m_obj, 0x16, 0);
+            if (mdf != 0) {
+                SND_Play_C((SNK*)mdf, IV(long, 0x44), (OBJ*)SCR_ObjMe_C(), 0);
+            }
+            if (IV(long, 0x18) != 3 || IV(long, 0x24) == 0) {
+                ((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(long, 0x11c)))->FenceUP_Launch(
+                    VARS_F(0x4), VARS_F(0x8), 3.0f * IV(float, 0x10c), IV(float, 0x110) / 2.0f,
+                    IV(long, 0x120) - 1, IV(long, 0x1b8), (long)mainObj);
+            }
+            IV(long, 0x1b4) = 1;
+            mdf = OBJ_MDFGet_C((OBJ*)st[3], 0, 0);
+            if (mdf != 0) {
+                ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_FakeIsDestroyed(ObjMe());
+            }
+            if (IV(long, 0x54) != 0) {
+                ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(ObjMe());
+                IV(long, 0x54) = 0;
+            }
+            switch (IV(long, 0x18)) {
+            case 1:
+                *(long*)m_vars = 0;
+                SCR_TrackChange_C(0, (SCR_tt_Function_*)st[2]);
+                break;
+            case 0:
+                *(long*)m_vars = 0;
+                SCR_TrackChange_C(0, (SCR_tt_Function_*)st[6]);
+                break;
+            case 2:
+                SCR_TrackChange_C(0, (SCR_tt_Function_*)st[7]);
+                break;
+            case 3:
+                *(long*)m_vars = 0;
+                if (IV(long, 0x24) == 0) {
+                    SCR_TrackChange_C(0, (SCR_tt_Function_*)st[8]);
+                } else {
+                    SCR_TrackChange_C(0, (SCR_tt_Function_*)st[5]);
+                    IV(float, 0x1b0) = 1.0f + VARS_F(0x10);
+                }
+                break;
+            }
         } else {
-            static const long cutMap[13] = {0, 7, 6, 5, 0, 3, 2, 1, 12, 11, 0, 9, 8};
-            cut = ((unsigned long)cut <= 12) ? cutMap[cut] : 0;
-        }
-    }
-    if (r30 == 0) {
-        Fence_Shake();
-        VARS_F(0x4) = MTH_FloatAbs_C(VARS_F(0x4));
-        return;
-    }
-    switch (IV(long, 0x18)) {
-    case 1: f31 = 25.0f; f30 = 10.0f; break;
-    case 0: f31 = 50.0f; f30 = 40.0f; break;
-    case 2: f31 = 45.0f; f30 = f31; break;
-    case 3: f31 = 25.0f; f30 = f31; break;
-    default: break;
-    }
-    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, IV(long, 0x120)), 0, 1);
-    switch (cut) {
-    case 1:
-        f29 = -1.5707963705062866f;
-        IV(long, 0x120) = 1;
-        break;
-    case 2:
-        f29 = 6.2831854820251465f * ((-90.0f - f30) / 360.0f);
-        IV(long, 0x120) = 5;
-        break;
-    case 3:
-        f29 = 6.2831854820251465f * ((-90.0f - f31) / 360.0f);
-        IV(long, 0x120) = 3;
-        break;
-    case 4:
-        f29 = 3.1415927410125732f;
-        IV(long, 0x120) = 1;
-        break;
-    case 5:
-        f29 = 6.2831854820251465f * ((90.0f + f31) / 360.0f);
-        IV(long, 0x120) = 2;
-        IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
-        break;
-    case 6:
-        f29 = 6.2831854820251465f * ((90.0f + f30) / 360.0f);
-        IV(long, 0x120) = 4;
-        IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
-        break;
-    case 7:
-        f29 = 1.5707963705062866f;
-        IV(long, 0x120) = 1;
-        IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
-        break;
-    case 8:
-        f29 = 6.2831854820251465f * ((90.0f - f30) / 360.0f);
-        IV(long, 0x120) = 5;
-        r28 = 0;
-        IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
-        break;
-    case 9:
-        f29 = 6.2831854820251465f * ((90.0f - f31) / 360.0f);
-        IV(long, 0x120) = 3;
-        r28 = 0;
-        IV(long, 0x1b8) = (IV(long, 0x1b8) == 0);
-        break;
-    case 10:
-        f29 = 0.0f;
-        IV(long, 0x120) = 1;
-        r28 = 0;
-        break;
-    case 11:
-        f29 = 6.2831854820251465f * ((-90.0f + f31) / 360.0f);
-        IV(long, 0x120) = 2;
-        break;
-    case 12:
-        f29 = 6.2831854820251465f * ((-90.0f + f30) / 360.0f);
-        IV(long, 0x120) = 4;
-        r28 = 0;
-        break;
-    default:
-        IV(long, 0x120) = 1;
-        break;
-    }
-    if (IV(long, 0x18) == 2 || IV(long, 0x18) == 3) {
-        if (IV(long, 0x120) != 1) {
-            IV(long, 0x120) = IV(long, 0x120) - 2;
-        }
-    }
-    if (IV(long, 0x18) == 3 && IV(long, 0x24) != 0) {
-        if (r27 == 0) {
-            Fence_PlayAnim_SideFall();
-        } else {
-            Fence_PlayAnim_NormalFall();
+            Fence_Shake();
+            VARS_F(0x4) = MTH_FloatAbs_C(VARS_F(0x4));
         }
     } else {
-        VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, IV(long, 0x120)), 1, 0);
-        ((RS2_FenceUP_libs*)SCR_go_GetNativeObject((SCR*)IV(long, 0x11c)))->FenceUP_Launch(
-            VARS_F(0x4), VARS_F(0x8), 3.0f * IV(float, 0x10c), IV(float, 0x110) * 0.5f,
-            IV(long, 0x120) - 1, IV(long, 0x1b8), r28);
-    }
-    if (OBJ_MDFGet_C(m_obj, 0x14, 0) != 0) {
-        MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x14, 0), 0);
-    }
-    MDF* mm = (MDF*)OBJ_MDFGet_C(m_obj, 0x14, 1);
-    if (mm != 0) {
-        COB_SetRaycastSensitive_C(mm, 0, 0);
-        MDF_IDSet_C(mm, 0);
-    }
-    if (IV(long, 0x34) != 0 && IV(long, 0x3c) != 0x5000a) {
-        if (IV(long, 0x18) == 3) {
-            object o34 = *(object*)((char*)m_initVars + 0x38);
-            object o38;
-            object o3c;
-            o3c.m_handle = (void*)SCR_ObjMe_C();
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(o3c, 0x50017, o38, o34);
+        S_DamageContext* d = (S_DamageContext*)((char*)m_initVars + 0x8c);
+        d->o0 = ctx.o0;
+        d->w04 = ctx.w04; d->w08 = ctx.w08; d->w0C = ctx.w0C; d->w10 = ctx.w10; d->w14 = ctx.w14; d->w18 = ctx.w18;
+        d->w1C = ctx.w1C; d->w20 = ctx.w20; d->w24 = ctx.w24; d->w28 = ctx.w28; d->w2C = ctx.w2C;
+        d->f30 = ctx.f30; d->f34 = ctx.f34; d->f38 = ctx.f38; d->f3C = ctx.f3C;
+        d->v40 = ctx.v40;
+        d->v4C = ctx.v4C;
+        d->v58 = ctx.v58;
+        d->f64 = ctx.f64; d->w68 = ctx.w68; d->w6C = ctx.w6C; d->result = ctx.result;
+        if (IV(long, 0x18) == 2) {
+            Fence_Sfx_Hit();
         }
-        if (r27 == 0) {
-            vector v44;
-            OBJ_BankingGet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v44);
-            vector v50 = -e0;
-            OBJ_SightSet_C((OBJ*)IV(long, 0x34), (MTH_tt_Vector3*)&v50, (MTH_tt_Vector3*)&v44);
-        }
-        OBJ_RotateLocalY_C((OBJ*)IV(long, 0x34), f29);
-        object o28 = *(object*)((char*)m_initVars + 0x34);
-        object o2c;
-        object o30;
-        o30.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(o30, IV(long, 0x3c), o2c, o28);
-        object o1c = *(object*)((char*)m_initVars + 0x34);
-        object o20;
-        object o24;
-        o24.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(o24, 0x5000e, o20, o1c);
-    } else if (IV(long, 0x34) != 0) {
-        OBJ_RotateLocalY_C((OBJ*)IV(long, 0x34), f29);
-        object o10 = *(object*)((char*)m_initVars + 0x34);
-        object o14;
-        object o18;
-        o18.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtFather(o18, 0x5000e, o14, o10);
-    }
-    OBJ* snd = OBJ_MDFGet_C(m_obj, 0x16, 0);
-    if (snd != 0) {
-        SND_Play_C((SNK*)snd, IV(long, 0x44), (OBJ*)SCR_ObjMe_C(), 0);
-    }
-    IV(long, 0x1b4) = 1;
-    OBJ* lm = OBJ_MDFGet_C((OBJ*)lbl_1_bss_88[3], 0, 0);
-    if (lm != 0) {
-        object oc;
-        oc.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)lm))->SliceVolumeManager_FakeIsDestroyed(oc);
-    }
-    if (IV(long, 0x54) != 0) {
-        object o8;
-        o8.m_handle = (void*)SCR_ObjMe_C();
-        ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)*(long*)((char*)SCR_go_GetUniverseInit() + 0x13ea4)))->TgtMgr_RemoveTarget(o8);
-        IV(long, 0x54) = 0;
-    }
-    switch (IV(long, 0x18)) {
-    case 1:
-        VARS_F(0x0) = 0.0f;
-        SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_88[2]);
-        break;
-    case 0:
-        VARS_F(0x0) = 0.0f;
-        SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_88[6]);
-        break;
-    case 2:
-        SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_88[7]);
-        break;
-    case 3:
-        VARS_F(0x0) = 0.0f;
-        if (IV(long, 0x24) == 0) {
-            SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_88[8]);
-        } else {
-            SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_88[5]);
-            IV(float, 0x1b0) = 1.0f + VARS_F(0x10);
-        }
-        break;
-    default:
-        break;
     }
 }

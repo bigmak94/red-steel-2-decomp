@@ -590,28 +590,27 @@ long TrigTest_HorzDist(SCR* scr, object a, object b, object c, float d, long f) 
     return r;
 }
 
-// NONMATCHING: 72.9% logic now follows the target (range test, single SqrNorm, r = 1 for zero length); the original
-// inlines the vector copy, v * dot and v / len (stores into temps), ours calls __ml__/__dv__/__as__
+inline __attribute__((always_inline)) void UCopyV(vector& d, const vector& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+inline __attribute__((always_inline)) vector UMulF(const vector& v, float k) { vector r; r.x = v.x * k; r.y = v.y * k; r.z = v.z * k; return r; }
+inline __attribute__((always_inline)) void UDivSelf(vector& v, float k) { v.x = v.x / k; v.y = v.y / k; v.z = v.z / k; }
+// NONMATCHING: 95.0% logic verified; the scaled-bank temp's default ctor is an out-of-line __ct__6vectorFv call (original fully inline)
 long TrigTest_PivotInCamembert(SCR* scr, object a, object b, object c, float f1, float f2, float f3, float f4, long f) {
     long r;
-    vector d = PosOfObjC(b);
+    vector d;
+    UCopyV(d, PosOfObjC(b));
     d -= PosOfObjC(c);
-    vector bk = BankOfObjC(c);
-    float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&bk);
+    float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&BankOfObjC(c));
     if (dot < f2 || dot > f3) {
         r = 0;
     } else {
-        vector bk2 = BankOfObjC(c);
-        d -= bk2 * dot;
+        d -= UMulF(BankOfObjC(c), dot);
         float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d);
         if (sq > f1 * f1) {
             r = 0;
         } else if (sq > 0.0f) {
-            float len = MTH_FloatSqrt_C(sq);
-            d = d / len;
-            vector sg = SightOfObjC(c);
-            float cs = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&sg);
-            if (cs >= MTH_FloatCos_C(0.5f * f4 * 0.0174532925f)) r = 1;
+            UDivSelf(d, MTH_FloatSqrt_C(sq));
+            dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&SightOfObjC(c));
+            if (dot >= MTH_FloatCos_C(0.017453292f * (0.5f * f4))) r = 1;
             else r = 0;
         } else {
             r = 1;
@@ -681,3 +680,6 @@ long TRIGGER_TTest_ObjectActive(void* self, ViD_tt_Stock_& stk) { return TTest_O
 long TRIGGER_TTest_KeyPressed(void* self, ViD_tt_Stock_& stk) { return TTest_KeyPressed((SCR*)SCR_MdfMe_C(), ObjMe(), stk); }
 
 long TRIGGER_TTest_JoyButtonPressed(void* self, ViD_tt_Stock_& stk) { return TTest_JoyButtonPressed((SCR*)SCR_MdfMe_C(), ObjMe(), stk); }
+
+// keeps the vector operators this unit emits in the original (their former users now inline them)
+static void U_EmitVectorOps(vector& a, const vector& b, float k) { a = b * k; a = b / k; a = vector(k, k, k); }

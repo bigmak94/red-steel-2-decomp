@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/damage.h"
 struct MDF;
@@ -24,10 +26,21 @@ OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
 void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* g, MTH_tt_Vector3* l);
-extern unsigned long lbl_1_bss_21C;
-extern unsigned long lbl_1_bss_200;
-extern unsigned long lbl_1_bss_218;
-extern OBJ* lbl_1_bss_214;
+// This unit's .bss (shared with P0037-P0039, one original translation unit), in address order.
+// The objects are constructed by the unit's static initializer (fn_1_426FC).
+unsigned long lbl_1_bss_1F0;
+unsigned long lbl_1_bss_1F4;
+object lbl_1_bss_1F8;
+object lbl_1_bss_1FC;
+unsigned long lbl_1_bss_200;
+unsigned long lbl_1_bss_204;
+unsigned long lbl_1_bss_208;
+unsigned long lbl_1_bss_20C;
+object lbl_1_bss_210;
+object lbl_1_bss_214;
+unsigned long lbl_1_bss_218;
+unsigned long lbl_1_bss_21C;
+#define lbl_1_bss_214 (*(OBJ**)&lbl_1_bss_214)
 class RS2_Pawn_Player_libs {
 public:
     void* PawnPlr_GetController();
@@ -100,7 +113,6 @@ void OBJ_PosGet_C(OBJ* obj, MTH_tt_Vector3* out);
 void OBJ_HorizonGet_C(OBJ* obj, MTH_tt_Vector3* out);
 float MTH_VecDotProduct_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 OBJ* MDF_OwnerGet_C(MDF* m);
-extern char lbl_1_bss_1F0[];
 class RS2_PlayerController_libs {
 public:
     MDF* PC_GetCamera();
@@ -1070,7 +1082,7 @@ long RS2_Enemy_libs::Enemy_ProcessFriendlyFireReaction() {
 
 // Enemy_UpdateLiftFallDyn__14RS2_Enemy_libsF6vector
 void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
-    unsigned long* lbl = (unsigned long*)lbl_1_bss_1F0;
+    unsigned long* lbl = (unsigned long*)&lbl_1_bss_1F0;
     SCR2CPP_Context ctx(m_scr);
     if (MTH_VecNullEpsilon_C(&v) == 0) {
         *(vector*)((char*)FLD(void*, this, 0x78) + 0x1f44) = v;
@@ -1154,7 +1166,7 @@ OBJ* SCR_MainActorGet_C(long);
 struct ObjFromHandle40 : object { ObjFromHandle40(void* h) { m_handle = h; } };
 inline object ObjMe40() { return ObjFromHandle40(SCR_ObjMe_C()); }
 #define EMGR40 ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))
-#define STATS40 ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[9], 0, 0)))
+#define STATS40 ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_214, 0, 0)))
 #define TV(T, off) FLD(T, FLD(void*, this, 0x78), off)
 #define TI(T, off) FLD(T, FLD(void*, this, 0x7c), off)
 static char lbl_1_rodata_11DC[] = "ERROR in ENEMY TAKE DAMAGE, m_stLastDamageIn.iDir is Undefined, Check it !!!!!!!!";
@@ -1230,7 +1242,6 @@ static void P0040_DCEmit(S_DamageContext* d) { P0040_DCUse(*d); }
 // Actor_TakeDamage__14RS2_Enemy_libsF15S_DamageContext
 // NONMATCHING: 95.7% register allocation: crit gets r23 instead of r31 (rotates crit/K/stop/this/dc), spill choice in the inline argument copy
 void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
-    unsigned long* K = (unsigned long*)lbl_1_bss_1F0;
     SCR2CPP_Context ctx(m_scr);
     long stop = 0;
     long crit = Enemy_IsInCriticalState();
@@ -1247,9 +1258,9 @@ void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
         if (TI(long, 0xa0) == 2) TV(float, 0x484) = TIME_Get_C();
         return;
     }
-    plr = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x2c / 4]);
-    mod1 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x10 / 4]);
-    mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, K[0x4 / 4]);
+    plr = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, lbl_1_bss_21C);
+    mod1 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, lbl_1_bss_200);
+    mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, src, lbl_1_bss_1F4);
     if (plr != 0) {
         if (TV(float, 0x964) != dc.f3C) {
             TV(float, 0x964) = dc.f3C;
@@ -1496,19 +1507,18 @@ long RS2_Enemy_libs::Enemy_ProcessDamageComboResult() {
 
 // Enemy_BehaviourImpact_StaticInit__14RS2_Enemy_libsFv
 void RS2_Enemy_libs::Enemy_BehaviourImpact_StaticInit() {
-    unsigned long* p = (unsigned long*)lbl_1_bss_1F0;
-    p[11] = (unsigned long)(0x10000136);
-    p[10] = (unsigned long)(0xa930001a);
-    p[9] = (unsigned long)(LOA_pt_KeySearchRealAddress(0xaa302788, 0));
-    p[8] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x1d301a7c, 0));
-    p[7] = (unsigned long)(0x1d302300);
-    p[6] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x07300823, 0));
-    p[5] = (unsigned long)(0x073001d0);
-    p[4] = (unsigned long)(0x100004cd);
-    p[3] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x06001962, 0));
-    p[2] = (unsigned long)(LOA_pt_KeySearchRealAddress(0x0830030c, 0));
-    p[1] = (unsigned long)(0x07300e08);
-    p[0] = (unsigned long)(0x0830136f);
+    lbl_1_bss_21C = 0x10000136;
+    lbl_1_bss_218 = 0xa930001a;
+    *(void**)&lbl_1_bss_214 = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    *(void**)&lbl_1_bss_210 = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
+    lbl_1_bss_20C = 0x1d302300;
+    lbl_1_bss_208 = (unsigned long)LOA_pt_KeySearchRealAddress(0x07300823, 0);
+    lbl_1_bss_204 = 0x073001d0;
+    lbl_1_bss_200 = 0x100004cd;
+    *(void**)&lbl_1_bss_1FC = LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    *(void**)&lbl_1_bss_1F8 = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    lbl_1_bss_1F4 = 0x07300e08;
+    lbl_1_bss_1F0 = 0x0830136f;
 }
 
 // Enemy_BehaviourImpact_Init__14RS2_Enemy_libsFP3SCR

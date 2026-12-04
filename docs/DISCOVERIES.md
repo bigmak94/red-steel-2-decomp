@@ -1193,3 +1193,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   wrapper there (always_inline does not override the region).
 - A float constant loaded into f31 just before a wait loop is a hoisted literal: write it inline in the compare.
 - Check string label bytes on otherwise exact pooled functions: a wrong debug string (`!!!` vs `!!`) shows there.
+- A pooled bss pair dtk sized at 8 bytes with no label at +4 is two 4-byte statics (an array gives addi + stw 4(rT)).
+- Inline lfs/stfs copy into a named vector instead of NRVO: always_inline `CopyV(vector& d, const vector& s)`.
+- Inline Matrix44 return copy: NRVO `r`, 12 float copies, `*(struct{long w[3];}*)&r.m[12] = ...`, last float.
+- A 10+ test if-chain on one expression becomes a signed binary switch tree; alternate two spellings of the
+  subject (`s[2]` / `*(unsigned long*)((char*)s + 8)`) to keep the linear chain.
+- Two hoisted pooled bases in the wrong lis order: declare both uninitialised, assign in target order.
+- A store before the next statement's loads in the target usually means the statements are swapped in source.
+- Universe-table index before the second SCR_go_GetUniverseInit call: one expression, no local.

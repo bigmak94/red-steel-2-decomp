@@ -1301,35 +1301,51 @@ public:
 
 // ---- RS2_EnemyNinjaHeavy_libs functions (packet P0305) ----
 
-// NONMATCHING: 59.5% by-value S_DamageContext copy is an out-of-line ctor call here (original copies inline); vector stack slots differ
+// The original inlines the S_DamageContext copy ctor for the by-value argument (interleaved word copy);
+// our compiler always calls it out of line. Emulated with a POD view of the same layout, copied field by
+// field, and the same Damage_LIB vtable slot (+0xc, Actor_TakeDamage) called through a view class.
+struct NjH_DC { long w00, w04, w08, w0C, w10, w14, w18, w1C, w20, w24, w28, w2C; float f30, f34, f38, f3C;
+    long v40, v44, v48, v4C, v50, v54, v58, v5C, v60; float f64; long w68, w6C, w70; };
+class NjH_DamageView : public virtual SCR2CPP_Root { public: virtual void s08(); virtual void Actor_TakeDamage(NjH_DC* c); };
+inline __attribute__((always_inline)) vector NjH_VSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline vector NjH_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector NjH_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector NjH_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
+// NONMATCHING: 98.7% inline S_DamageContext copy emulated (see above), source base register r4 vs r5; logic verified vs asm
 void RS2_EnemyNinjaHeavy_libs::Enemy_InflictSlashDamageOnMyTarget() {
     SCR2CPP_Context ctx(m_scr);
     vector v50(0.0f, 0.0f, 0.0f);
-    vector v44(0.0f, 0.0f, 0.0f);
+    vector dir(0.0f, 0.0f, 0.0f);
     if (*(OBJ**)((char*)m_vars + 0x598) != 0) {
-        vector p20;
-        vector p2c;
-        OBJ_PosGet_C(m_obj, &p20);
-        OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &p2c);
-        v44 = vector(p2c.x - p20.x, p2c.y - p20.y, p2c.z - p20.z);
-        v44.z = 0.0f;
-        vector v14;
-        MTH_VecNormalize_C(&v44, &v14);
-        v44 = v14;
-        vector v8;
-        OBJ_SightGet_C(m_obj, &v8);
-        float dot = MTH_VecDotProduct_C(&v44, &v8);
+        dir = NjH_VSub(NjH_PosOf(*(OBJ**)((char*)m_vars + 0x598)), NjH_PosOf(m_obj));
+        dir.z = 0.0f;
+        dir = NjH_Normed(dir);
+        float dot = MTH_VecDotProduct_C(&dir, &NjH_SightOf(m_obj));
         if (*(float*)((char*)m_vars + 0x5c0) <= *(float*)((char*)m_initVars + 0x2f24)) {
             if (dot > 0.8f) {
                 OBJ* mdf = OBJ_MDFGet_C(SCR_MainActorGet_C(0), 0, 0);
                 RS2_Enemy_libs::Enemy_DamageContextOut_Update();
-                ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(S_DamageContext(*(S_DamageContext*)((char*)m_initVars + 0x24)));
+                NjH_DC* s = (NjH_DC*)((char*)m_initVars + 0x24);
+                NjH_DC c;
+                c.w00 = s->w00; c.w04 = s->w04; c.w08 = s->w08; c.w0C = s->w0C; c.w10 = s->w10; c.w14 = s->w14;
+                c.w18 = s->w18; c.w1C = s->w1C; c.w20 = s->w20; c.w24 = s->w24; c.w28 = s->w28; c.w2C = s->w2C;
+                c.f30 = s->f30; c.f34 = s->f34; c.f38 = s->f38; c.f3C = s->f3C;
+                { long x = s->v40; c.v44 = s->v44; c.v40 = x; } c.v48 = s->v48;
+                { long x = s->v4C; c.v50 = s->v50; c.v4C = x; } c.v54 = s->v54;
+                { long x = s->v58; c.v5C = s->v5C; c.v58 = x; } c.v60 = s->v60;
+                c.f64 = s->f64; c.w68 = s->w68; c.w6C = s->w6C; c.w70 = s->w70;
+                ((NjH_DamageView*)((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB())->Actor_TakeDamage(&c);
                 return;
             }
         }
     }
     *(long*)((char*)m_initVars + 0x94) = 2;
 }
+
+// keeps the out-of-line S_DamageContext copy constructor emitted in this unit like the original
+void P0305_DCUse(S_DamageContext);
+static void P0305_DCEmit(S_DamageContext* d) { P0305_DCUse(*d); }
 
 void RS2_EnemyNinjaHeavy_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);

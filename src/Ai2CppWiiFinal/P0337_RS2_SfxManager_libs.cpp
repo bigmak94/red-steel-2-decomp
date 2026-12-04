@@ -5,9 +5,9 @@ struct Root;
 class RS2_Pawn_Player_libs {
 public:
     void PawnPlr_SlowMotion_SetAffectedMode(long);
-    long PawnPlr_GetSpecialPowerUpgradeValue(long, long, long&);
+    float PawnPlr_GetSpecialPowerUpgradeValue(long, long, long&);
 };
-void Hud_SetQTEFX(void*, long);
+class RS2_Hud_libs { public: void Hud_SetQTEFX(long); };
 SCR* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR*);
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
@@ -34,7 +34,7 @@ float SlowMotion_GetRealDT(SCR*, object);
 float MTH_FloatCurve_C(MTH_tt_Curve*, float);
 float MTH_FloatMin_C(float, float);
 void CAM_ViewPosGet_C(long, MTH_tt_Vector3*);
-void MTH_VecNorm_C(MTH_tt_Vector3*);
+float MTH_VecNorm_C(MTH_tt_Vector3*);
 void TIME_SetFactor_C(float);
 long MTH_FloatNullEpsilon_C(float);
 void SlowMotion_SetFactor(SCR*, object, float);
@@ -430,13 +430,13 @@ void RS2_SfxManager_libs::SfxManager_Sfx_SheriffStarHaloGiveBack(const object o)
     }
 }
 
-// NONMATCHING: 99.7% dup temp / IsMenuMap arg slots swapped, loop-2 counter register
+// NONMATCHING: 99.9% two object temp slots (0x10/0x14) swapped
 object RS2_SfxManager_libs::SfxManager_Sfx_SwitchHaloGet(object a, object b) {
     SCR2CPP_Context ctx(m_scr);
-    long i;
     long j;
     void* hb;
     void* hd;
+    long i;
     void* ha;
     if (*(unsigned long*)((char*)m_initVars + 0x9b38) == 0) {
         hb = b.m_handle;
@@ -506,32 +506,32 @@ long RS2_SfxManager_libs::SfxManager_UpdateInstance_State(long id) {
     return *(long*)((char*)m_initVars + id * 0x44 + 0x3e00);
 }
 
-// NONMATCHING: 92.7% vector temporaries/branch layout
+// Follows the instance's father object (+0x3e10): type 2 copies its position, type 3 its sight.
 void RS2_SfxManager_libs::SfxManager_UpdateInstance_Pos(long id) {
     SCR2CPP_Context ctx(m_scr);
-    if (*(long*)((char*)m_initVars + id * 0x44 + 0x3e10) != 0) {
-        long ty = *(long*)((char*)m_initVars + id * 0x44 + 0x3e04);
-        if (ty == 3) goto B3;
-        if (ty != 2) goto END;
-        {
+    OBJ* father = *(OBJ**)((char*)m_initVars + id * 0x44 + 0x3e10);
+    if (father != 0) {
+        switch (*(long*)((char*)m_initVars + id * 0x44 + 0x3e04)) {
+        case 2: {
             vector p;
-            OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + id * 0x44 + 0x3df0), &p);
+            OBJ_PosGet_C(father, &p);
             OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + id * 0x44 + 0x3df0), &p);
             SfxManager_IdUpdateOffset(id);
-            goto END;
+            break;
         }
-    B3: {
+        case 3: {
+            vector s;
             vector up;
             up.x = 0.0f;
             up.y = 0.0f;
             up.z = 1.0f;
-            vector s;
-            OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + id * 0x44 + 0x3df0), &s);
+            OBJ_SightGet_C(father, &s);
             OBJ_SightSet_C(*(OBJ**)((char*)m_initVars + id * 0x44 + 0x3df0), &s, &up);
             SfxManager_IdUpdateOffset(id);
+            break;
+        }
         }
     }
-END: ;
 }
 
 void RS2_SfxManager_libs::SfxManager_Update_StaticInit() {
@@ -586,138 +586,173 @@ long RS2_SfxManager_libs::SfxManager_SlowMotion_GetType() {
 static inline RS2_Pawn_Player_libs* SfxPlayerNative() {
     return (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c));
 }
-// NONMATCHING: 57.0% switch cases approximated (float expression of case 16/18 not exact)
+#define SM_IV9B8C (*(long*)((char*)m_initVars + 0x9b8c))
 void RS2_SfxManager_libs::SfxManager_SlowMotion_SetType(long t) {
+    MTH_tt_Curve* crv;
     SCR2CPP_Context ctx(m_scr);
     switch ((unsigned long)t) {
+    case 3:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
+        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
+        SfxManager_SlowMotion_SetParams(4, 0.07f, 0.1f, 0.0f, 0.0f, crv);
+        SM_IV9B8C = 0;
+        break;
+    case 4:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
+        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
+        SfxManager_SlowMotion_SetParams(4, 0.07f, 0.32f, 0.0f, 0.0f, crv);
+        SM_IV9B8C = 0;
+        break;
+    case 5:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
+        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
+        SfxManager_SlowMotion_SetParams(5, 0.15f, 2.0f, 0.0f, 0.0f, crv);
+        SM_IV9B8C = 0;
+        break;
     case 0:
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(-1);
         SfxManager_SlowMotion_SetParams(0, 1.0f, 0.0f, 0.0f, 0.0f, 0);
+        SM_IV9B8C = 0;
         break;
     case 2:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
-        SfxManager_SlowMotion_SetParams(2, 0.2f, 1.2f, 0.2f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        break;
-    case 3:
-        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(4, 0.07f, 0.1f, 0.0f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        break;
-    case 4:
-        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(4, 0.07f, 0.32f, 0.0f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        break;
-    case 5:
-        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(5, 0.15f, 2.0f, 0.0f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        break;
-    case 6:
-        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(6, 0.6f, 1.0f, 0.0f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        Hud_SetQTEFX(SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)), 1);
+        SfxManager_SlowMotion_SetParams(2, 0.2f, 1.2f, 0.2f, 0.0f, crv);
+        SM_IV9B8C = 1;
         break;
     case 8:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
-        SfxManager_SlowMotion_SetParams(8, 0.2f, 2.0f, 0.2f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        SfxManager_SlowMotion_SetParams(8, 0.2f, 2.0f, 0.2f, 0.0f, crv);
+        SM_IV9B8C = 1;
+        break;
+    case 6:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
+        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
+        SfxManager_SlowMotion_SetParams(6, 0.6f, 1.0f, 0.0f, 0.0f, crv);
+        ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_SetQTEFX(1);
+        SM_IV9B8C = 0;
         break;
     case 9:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(9, 0.25f, 1.0f, 0.25f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        SfxManager_SlowMotion_SetParams(9, 0.25f, 1.0f, 0.25f, 0.0f, crv);
+        SM_IV9B8C = 0;
         break;
     case 10:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(10, 0.07f, 0.5f, 0.0f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        SfxManager_SlowMotion_SetParams(10, 0.07f, 0.5f, 0.0f, 0.0f, crv);
+        SM_IV9B8C = 0;
         break;
     case 11:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C54;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(11, 0.2f, 0.3f, 0.25f, 0.2f, (MTH_tt_Curve*)lbl_1_bss_C54);
+        SfxManager_SlowMotion_SetParams(11, 0.2f, 0.3f, 0.25f, 0.2f, crv);
+        SM_IV9B8C = 0;
         break;
     case 12:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C54;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(12, 0.2f, 0.5f, 0.2f, 0.0f, (MTH_tt_Curve*)lbl_1_bss_C54);
+        SfxManager_SlowMotion_SetParams(12, 0.2f, 0.5f, 0.2f, 0.0f, crv);
+        SM_IV9B8C = 0;
         break;
     case 13:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C54;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(13, 0.2f, 0.5f, 0.2f, 0.1f, (MTH_tt_Curve*)lbl_1_bss_C54);
+        SfxManager_SlowMotion_SetParams(13, 0.2f, 0.5f, 0.2f, 0.1f, crv);
+        SM_IV9B8C = 0;
         break;
     case 14:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(14, 0.15f, 0.1f, 0.15f, 0.15f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        SfxManager_SlowMotion_SetParams(14, 0.15f, 0.1f, 0.15f, 0.15f, crv);
+        SM_IV9B8C = 0;
         break;
     case 15:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C54;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
-        SfxManager_SlowMotion_SetParams(15, 0.07f, 1.2f, 0.0f, 1.0f, (MTH_tt_Curve*)lbl_1_bss_C54);
+        SfxManager_SlowMotion_SetParams(15, 0.07f, 1.2f, 0.0f, 1.0f, crv);
+        SM_IV9B8C = 1;
         break;
     case 16: {
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
-        long tmp;
-        long g = SfxPlayerNative()->PawnPlr_GetSpecialPowerUpgradeValue(3, 0, tmp);
-        float x = (g == -1) ? 1.0f : ((float)tmp + 1.0f);
-        SfxManager_SlowMotion_SetParams(16, 0.15f, 1.6f * x, 0.2f, 0.2f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        long lvl;
+        float x = SfxPlayerNative()->PawnPlr_GetSpecialPowerUpgradeValue(3, 0, lvl);
+        if (lvl == -1) {
+            x = 1.0f;
+        } else {
+            x += 1.0f;
+        }
+        SfxManager_SlowMotion_SetParams(16, 0.15f, 1.6f * x, 0.2f, 0.2f, crv);
+        SM_IV9B8C = 0;
+        break;
+    }
+    case 18: {
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
+        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
+        long lvl;
+        float x = SfxPlayerNative()->PawnPlr_GetSpecialPowerUpgradeValue(3, 0, lvl);
+        if (lvl == -1) {
+            x = 1.0f;
+        } else {
+            x += 1.0f;
+        }
+        SfxManager_SlowMotion_SetParams(18, 0.35f, 0.6f * x, 0.2f, 0.2f, crv);
+        SM_IV9B8C = 0;
         break;
     }
     case 17:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
-        SfxManager_SlowMotion_SetParams(17, 0.2f, 1.2f, 0.2f, 0.8f, (MTH_tt_Curve*)lbl_1_bss_C50);
+        SfxManager_SlowMotion_SetParams(17, 0.2f, 1.2f, 0.2f, 0.8f, crv);
+        SM_IV9B8C = 0;
         break;
-    case 18: {
-        SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(2);
-        long tmp;
-        long g = SfxPlayerNative()->PawnPlr_GetSpecialPowerUpgradeValue(3, 0, tmp);
-        float x = (g == -1) ? 1.0f : ((float)tmp + 1.0f);
-        SfxManager_SlowMotion_SetParams(18, 0.35f, 0.6f * x, 0.2f, 0.2f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        break;
-    }
     case 19:
+        crv = (MTH_tt_Curve*)lbl_1_bss_C50;
         SfxPlayerNative()->PawnPlr_SlowMotion_SetAffectedMode(0);
-        SfxManager_SlowMotion_SetParams(19, 0.15f, 0.35f, 0.1f, 0.1f, (MTH_tt_Curve*)lbl_1_bss_C50);
-        break;
-    default:
+        SfxManager_SlowMotion_SetParams(19, 0.15f, 0.35f, 0.1f, 0.1f, crv);
+        SM_IV9B8C = 0;
         break;
     }
 }
 
-// NONMATCHING: 77.5% float control flow transcribed from asm, not exact
+#define SMF(off) (*(float*)((char*)m_initVars + (off)))
 void RS2_SfxManager_libs::SfxManager_SlowMotion_Update() {
     SCR2CPP_Context ctx(m_scr);
     float dt = SlowMotion_GetRealDT(m_scr, *(object*)&m_obj);
-    float a = *(float*)((char*)m_initVars + 0x9b80);
-    float f30 = *(float*)((char*)m_initVars + 0x9b70);
-    if (a > 0.0f) {
-        float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x9b90), *(float*)((char*)m_initVars + 0x9b88));
-        *(float*)((char*)m_initVars + 0x9b88) = *(float*)((char*)m_initVars + 0x9b88) + dt / *(float*)((char*)m_initVars + 0x9b80);
-        float f3 = *(float*)((char*)m_initVars + 0x9b78) - *(float*)((char*)m_initVars + 0x9b74);
-        f30 = c * f3 + *(float*)((char*)m_initVars + 0x9b74);
-        if (*(float*)((char*)m_initVars + 0x9b88) > 1.0f) {
-            f30 = *(float*)((char*)m_initVars + 0x9b78);
-            *(float*)((char*)m_initVars + 0x9b80) = 0.0f;
-            *(float*)((char*)m_initVars + 0x9b88) = 0.0f;
-            *(float*)((char*)m_initVars + 0x9b74) = *(float*)((char*)m_initVars + 0x9b78);
-            *(float*)((char*)m_initVars + 0x9b78) = 1.0f;
+    float f = SMF(0x9b70);
+    if (SMF(0x9b80) > 0.0f) {
+        float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x9b90), SMF(0x9b88));
+        f = c * (SMF(0x9b78) - SMF(0x9b74)) + SMF(0x9b74);
+        SMF(0x9b88) += dt / SMF(0x9b80);
+        if (SMF(0x9b88) > 1.0f) {
+            f = SMF(0x9b78);
+            SMF(0x9b80) = 0.0f;
+            SMF(0x9b88) = 0.0f;
+            SMF(0x9b74) = SMF(0x9b78);
+            SMF(0x9b78) = 1.0f;
         }
-        TIME_SetFactor_C(f30);
-    } else {
-        float d = *(float*)((char*)m_initVars + 0x9b84);
-        if (d > 0.0f) {
-            float h = *(float*)((char*)m_initVars + 0x9b7c);
-            if (h < d) {
-                float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x9b90), *(float*)((char*)m_initVars + 0x9b88));
-                *(float*)((char*)m_initVars + 0x9b88) = *(float*)((char*)m_initVars + 0x9b88) + dt / d;
-                float f2 = *(float*)((char*)m_initVars + 0x9b78) - *(float*)((char*)m_initVars + 0x9b74);
-                f30 = c * f2 + *(float*)((char*)m_initVars + 0x9b74);
-                *(float*)((char*)m_initVars + 0x9b88) = MTH_FloatMin_C(1.0f, *(float*)((char*)m_initVars + 0x9b88));
-                TIME_SetFactor_C(f30);
-            } else if (*(long*)((char*)m_initVars + 0x9b8c) != 0) {
-                float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x9b90), *(float*)((char*)m_initVars + 0x9b88));
-                float g = *(float*)((char*)m_initVars + 0x9b74);
-                *(float*)((char*)m_initVars + 0x9b88) = *(float*)((char*)m_initVars + 0x9b88) + dt / d;
-                f30 = c * g + g;
-                *(float*)((char*)m_initVars + 0x9b88) = MTH_FloatMin_C(1.0f, *(float*)((char*)m_initVars + 0x9b88));
-                TIME_SetFactor_C(f30);
-            }
+        TIME_SetFactor_C(f);
+    } else if (SMF(0x9b84) > 0.0f) {
+        if (SMF(0x9b7c) < SMF(0x9b84)) {
+            float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x9b90), SMF(0x9b88));
+            f = c * (SMF(0x9b78) - SMF(0x9b74)) + SMF(0x9b74);
+            SMF(0x9b88) += dt / SMF(0x9b84);
+            SMF(0x9b88) = MTH_FloatMin_C(1.0f, SMF(0x9b88));
+            TIME_SetFactor_C(f);
+        } else if (*(long*)((char*)m_initVars + 0x9b8c) != 0) {
+            float c = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x9b90), SMF(0x9b88));
+            f = SMF(0x9b74) * c + SMF(0x9b74);
+            SMF(0x9b88) += dt / SMF(0x9b84);
+            SMF(0x9b88) = MTH_FloatMin_C(1.0f, SMF(0x9b88));
+            f = MTH_FloatMin_C(1.0f, f);
+            TIME_SetFactor_C(f);
         }
     }
-    SlowMotion_SetFactor(m_scr, *(object*)&m_obj, *(float*)((char*)m_initVars + 0x9b70));
-    *(float*)((char*)m_initVars + 0x9b70) = f30;
+    SlowMotion_SetFactor(m_scr, *(object*)&m_obj, SMF(0x9b70));
+    SMF(0x9b70) = f;
 }
 
 void RS2_SfxManager_libs::SfxManager_SlowMotion_StaticInit() {
@@ -814,27 +849,29 @@ long RS2_SfxManager_libs::SfxManager_Fx_Wpn_GetDecType(long t) {
     }
 }
 
-// NONMATCHING: 49.5% vector arithmetic and temporaries approximated
+long SCR_ObjMe_C();
+inline object LI_ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+inline vector LI_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+// Impact FX: when attached to an object the position becomes an offset from that object (and the world
+// position argument is zeroed); the decal scale grows with the distance to the camera.
 void RS2_SfxManager_libs::SfxManager_Fx_Wpn_LaunchImpact(long a, long b, const vector p, const vector n, long c, const object o) {
     SCR2CPP_Context ctx(m_scr);
+    vector off(0.0f, 0.0f, 0.0f);
     vector pos = p;
+    vector cam;
     if (o.m_handle != 0) {
-        vector objPos;
-        OBJ_PosGet_C((OBJ*)o.m_handle, &objPos);
-        pos = objPos - p;
+        off = p - LI_PosOf((OBJ*)o.m_handle);
+        pos = vector(0.0f, 0.0f, 0.0f);
     }
     long imp = SfxManager_Fx_Wpn_GetImpType(b);
     float sc = SfxManager_Fx_Wpn_GetImpScale(a);
-    SfxManager_Fx_Launch(object(), imp, object(), -1, object(), pos, n, pos, n, 0, 1.0f, sc, 0);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(LI_ObjMe(), imp, object(), -1, o, pos, n, vector(0.0f, 0.0f, 0.0f), off, 0, 1.0f, sc, 0);
     if (c != 0) {
         long dec = SfxManager_Fx_Wpn_GetDecType(b);
         if (dec != 0) {
-            vector cam;
-            CAM_ViewPosGet_C(0, &cam);
-            vector dir = cam - p;
-            MTH_VecNorm_C(&dir);
-            float sc2 = sc + 0.0f;
-            SfxManager_Fx_Launch(object(), dec, object(), -1, object(), dir, n, dir, n, 0, 1.0f, sc2, 0);
+            CAM_ViewPosGet_C(0, (MTH_tt_Vector3*)&cam);
+            sc += 0.05f * MTH_VecNorm_C((MTH_tt_Vector3*)&(p - cam));
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(LI_ObjMe(), dec, object(), -1, o, pos, n, vector(0.0f, 0.0f, 0.0f), off, 0, 1.0f, sc, 0);
         }
     }
 }

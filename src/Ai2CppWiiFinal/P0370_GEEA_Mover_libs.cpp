@@ -628,7 +628,8 @@ void MTH_VecBlend_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float t, MTH_tt_Vector
 void MTH_VecNormalize_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 long SCR_IsModel_C(SCR* s, unsigned long id);
-static unsigned long lbl_1_bss_DD0;
+object lbl_1_bss_DD0;  // constructed by this unit's static initializer (fn_1_23952C)
+#define lbl_1_bss_DD0 (*(unsigned long*)&lbl_1_bss_DD0)
 static unsigned long lbl_1_bss_DD4;
 
 inline vector SH_Cross(const vector& a, const vector& b) { vector r; MTH_VecCrossProduct_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }

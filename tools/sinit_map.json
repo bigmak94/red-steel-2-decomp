@@ -132,5 +132,14 @@
 "P0207_RS2_Pawn_Player_libs.cpp": "fn_1_1407CC",
 "P0426_RS2_InputManager_libs.cpp": "fn_1_28A65C",
 "P0341_Geea_Repulseur_libs.cpp": "fn_1_2077D0",
-"P0262_RS2_Cam_FPS_libs.cpp": "fn_1_18E678"
+"P0262_RS2_Cam_FPS_libs.cpp": "fn_1_18E678",
+"P0040_RS2_Enemy_libs.cpp": "fn_1_426FC",
+"P0299_RS2_Breakable_Fake_libs.cpp": "fn_1_1BF7C8",
+"P0055_RS2_SafePlaceManager_Dojo.cpp": "fn_1_5C944",
+"P0312_RS2_MenuOut_libs.cpp": "fn_1_1D4CD4",
+"P0138_RS2_Tutorial_Dummy_libs.cpp": "fn_1_D0D34",
+"P0034_RS2_Enemy_libs.cpp": "fn_1_355D8",
+"P0227_RS2_CrossDoor_libs.cpp": "fn_1_159FB0",
+"P0012_RS2_Weapon_libs.cpp": "fn_1_10A10",
+"P0370_GEEA_Mover_libs.cpp": "fn_1_23952C"
 }

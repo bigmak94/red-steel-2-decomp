@@ -1,4 +1,55 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/scr2cpp.h"
+// The unit's .bss (pooled): 46 words written by Enemy_Behaviour_StaticInit; the objects at +0x44/+0x64/+0x78/+0x94
+// are constructed by the unit's static initializer (fn_1_355D8).
+long lbl_1_bss_110;
+unsigned long lbl_1_bss_114;
+unsigned long lbl_1_bss_118;
+unsigned long lbl_1_bss_11C;
+unsigned long lbl_1_bss_120;
+unsigned long lbl_1_bss_124;
+unsigned long lbl_1_bss_128;
+unsigned long lbl_1_bss_12C;
+unsigned long lbl_1_bss_130;
+unsigned long lbl_1_bss_134;
+unsigned long lbl_1_bss_138;
+unsigned long lbl_1_bss_13C;
+unsigned long lbl_1_bss_140;
+unsigned long lbl_1_bss_144;
+unsigned long lbl_1_bss_148;
+unsigned long lbl_1_bss_14C;
+unsigned long lbl_1_bss_150;
+object lbl_1_bss_154;
+unsigned long lbl_1_bss_158;
+unsigned long lbl_1_bss_15C;
+unsigned long lbl_1_bss_160;
+unsigned long lbl_1_bss_164;
+unsigned long lbl_1_bss_168;
+unsigned long lbl_1_bss_16C;
+unsigned long lbl_1_bss_170;
+object lbl_1_bss_174;
+unsigned long lbl_1_bss_178;
+unsigned long lbl_1_bss_17C;
+unsigned long lbl_1_bss_180;
+unsigned long lbl_1_bss_184;
+object lbl_1_bss_188;
+unsigned long lbl_1_bss_18C;
+unsigned long lbl_1_bss_190;
+unsigned long lbl_1_bss_194;
+unsigned long lbl_1_bss_198;
+unsigned long lbl_1_bss_19C;
+unsigned long lbl_1_bss_1A0;
+object lbl_1_bss_1A4;
+unsigned long lbl_1_bss_1A8;
+unsigned long lbl_1_bss_1AC;
+unsigned long lbl_1_bss_1B0;
+unsigned long lbl_1_bss_1B4;
+unsigned long lbl_1_bss_1B8;
+unsigned long lbl_1_bss_1BC;
+#define lbl_1_bss_154 (*(OBJ**)&lbl_1_bss_154)
+#define lbl_1_bss_174 (*(OBJ**)&lbl_1_bss_174)
+#define lbl_1_bss_188 (*(OBJ**)&lbl_1_bss_188)
 
 struct S_DamageContext;
 struct S_FightEvent;
@@ -618,8 +669,6 @@ public:
 };
 struct MDF;
 long MDF_ControlApplySet_C(MDF*, long);
-extern OBJ* lbl_1_bss_174;
-extern OBJ* lbl_1_bss_154;
 void* OBJ_MDFGet_C(OBJ*, long, long);
 OBJ* SCR_MainActorGet_C(long);
 long OBJ_IsDuplicated_C(OBJ*);
@@ -631,7 +680,6 @@ public:
     object SfxManager_GetFxObjectInstance(long);
     void SfxManager_Fx_SetId_StopThenFree(object, long);
 };
-extern OBJ* lbl_1_bss_188;
 long MTH_VecNullEpsilon_C(MTH_tt_Vector3*);
 void OBJ_SightSet_C(OBJ*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 extern long lbl_1_bss_110;
@@ -1207,53 +1255,51 @@ void RS2_Enemy_libs::Enemy_DeathVanishEnd() {
     }
 }
 
-// NONMATCHING: 98.3% last key store is scheduled before the next call differently
 void RS2_Enemy_libs::Enemy_Behaviour_StaticInit() {
-    char* base = (char*)&lbl_1_bss_110;
-    *(long*)(base + 0xac) = LOA_pt_KeySearchRealAddress(0xB30877F, 0);
-    *(long*)(base + 0xa8) = LOA_pt_KeySearchRealAddress(0xB3037DB, 0);
-    *(long*)(base + 0xa4) = LOA_pt_KeySearchRealAddress(0x7300276, 0);
-    *(long*)(base + 0xa0) = LOA_pt_KeySearchRealAddress(0x730027A, 0);
-    *(long*)(base + 0x9c) = LOA_pt_KeySearchRealAddress(0x1D301D5D, 0);
-    *(long*)(base + 0x98) = LOA_pt_KeySearchRealAddress(0x7300278, 0);
-    *(long*)(base + 0x94) = LOA_pt_KeySearchRealAddress(0xB303A07, 0);
-    *(long*)(base + 0x90) = LOA_pt_KeySearchRealAddress(0xB30406B, 0);
-    *(long*)(base + 0x8c) = LOA_pt_KeySearchRealAddress(0xB305C08, 0);
-    *(long*)(base + 0x88) = LOA_pt_KeySearchRealAddress(0x7300280, 0);
-    *(long*)(base + 0x84) = LOA_pt_KeySearchRealAddress(0x7300395, 0);
-    *(long*)(base + 0x80) = LOA_pt_KeySearchRealAddress(0x7300282, 0);
-    *(long*)(base + 0x7c) = LOA_pt_KeySearchRealAddress(0x73004B3, 0);
-    *(long*)(base + 0x78) = LOA_pt_KeySearchRealAddress(0x1000014E, 0);
-    *(long*)(base + 0x74) = LOA_pt_KeySearchRealAddress(0x7B30236F, 0);
-    *(long*)(base + 0x70) = LOA_pt_KeySearchRealAddress(0xB304D57, 0);
-    *(long*)(base + 0x6c) = LOA_pt_KeySearchRealAddress(0x73006FF, 0);
-    *(long*)(base + 0x68) = LOA_pt_KeySearchRealAddress(0x73003CD, 0);
-    *(long*)(base + 0x64) = LOA_pt_KeySearchRealAddress(0xAA302788, 0);
-    *(long*)(base + 0x60) = LOA_pt_KeySearchRealAddress(0x1B307E31, 0);
-    *(long*)(base + 0x5c) = LOA_pt_KeySearchRealAddress(0xA0002828, 0);
-    *(long*)(base + 0x58) = LOA_pt_KeySearchRealAddress(0x7300823, 0);
-    *(long*)(base + 0x54) = LOA_pt_KeySearchRealAddress(0x73001CD, 0);
-    *(long*)(base + 0x50) = LOA_pt_KeySearchRealAddress(0xA0002831, 0);
-    *(long*)(base + 0x4c) = LOA_pt_KeySearchRealAddress(0xB30560D, 0);
-    *(long*)(base + 0x48) = LOA_pt_KeySearchRealAddress(0xB302FC9, 0);
-    *(long*)(base + 0x44) = LOA_pt_KeySearchRealAddress(0x6001962, 0);
-    *(long*)(base + 0x40) = 0x100004CD;
-    *(long*)(base + 0x3c) = LOA_pt_KeySearchRealAddress(0xB302DC0, 0);
-    *(long*)(base + 0x38) = LOA_pt_KeySearchRealAddress(0xF30324D, 0);
-    *(long*)(base + 0x34) = LOA_pt_KeySearchRealAddress(0xB302DCC, 0);
-    *(long*)(base + 0x30) = LOA_pt_KeySearchRealAddress(0xE30972B, 0);
-    *(long*)(base + 0x2c) = LOA_pt_KeySearchRealAddress(0x100004E1, 0);
-    *(long*)(base + 0x28) = LOA_pt_KeySearchRealAddress(0xB30552B, 0);
-    *(long*)(base + 0x24) = LOA_pt_KeySearchRealAddress(0x7300534, 0);
-    *(long*)(base + 0x20) = LOA_pt_KeySearchRealAddress(0x73000F5, 0);
-    *(long*)(base + 0x1c) = LOA_pt_KeySearchRealAddress(0x7300537, 0);
-    *(long*)(base + 0x18) = LOA_pt_KeySearchRealAddress(0x7300FD0, 0);
-    *(long*)(base + 0x14) = LOA_pt_KeySearchRealAddress(0x7301303, 0);
-    *(long*)(base + 0x10) = LOA_pt_KeySearchRealAddress(0xB304ECE, 0);
-    *(long*)(base + 0xc) = LOA_pt_KeySearchRealAddress(0xB305BB6, 0);
-    *(long*)(base + 0x8) = LOA_pt_KeySearchRealAddress(0x1D301D1A, 0);
-    *(long*)(base + 0x4) = 0x830136F;
-    *(long*)(base + 0x0) = LOA_pt_KeySearchRealAddress(0x7B303B88, 0);
+    lbl_1_bss_1BC = LOA_pt_KeySearchRealAddress(0xB30877F, 0);
+    lbl_1_bss_1B8 = LOA_pt_KeySearchRealAddress(0xB3037DB, 0);
+    lbl_1_bss_1B4 = LOA_pt_KeySearchRealAddress(0x7300276, 0);
+    lbl_1_bss_1B0 = LOA_pt_KeySearchRealAddress(0x730027A, 0);
+    lbl_1_bss_1AC = LOA_pt_KeySearchRealAddress(0x1D301D5D, 0);
+    lbl_1_bss_1A8 = LOA_pt_KeySearchRealAddress(0x7300278, 0);
+    lbl_1_bss_1A4.m_handle = (void*)LOA_pt_KeySearchRealAddress(0xB303A07, 0);
+    lbl_1_bss_1A0 = LOA_pt_KeySearchRealAddress(0xB30406B, 0);
+    lbl_1_bss_19C = LOA_pt_KeySearchRealAddress(0xB305C08, 0);
+    lbl_1_bss_198 = LOA_pt_KeySearchRealAddress(0x7300280, 0);
+    lbl_1_bss_194 = LOA_pt_KeySearchRealAddress(0x7300395, 0);
+    lbl_1_bss_190 = LOA_pt_KeySearchRealAddress(0x7300282, 0);
+    lbl_1_bss_18C = LOA_pt_KeySearchRealAddress(0x73004B3, 0);
+    lbl_1_bss_188 = (OBJ*)LOA_pt_KeySearchRealAddress(0x1000014E, 0);
+    lbl_1_bss_184 = LOA_pt_KeySearchRealAddress(0x7B30236F, 0);
+    lbl_1_bss_180 = LOA_pt_KeySearchRealAddress(0xB304D57, 0);
+    lbl_1_bss_17C = LOA_pt_KeySearchRealAddress(0x73006FF, 0);
+    lbl_1_bss_178 = LOA_pt_KeySearchRealAddress(0x73003CD, 0);
+    lbl_1_bss_174 = (OBJ*)LOA_pt_KeySearchRealAddress(0xAA302788, 0);
+    lbl_1_bss_170 = LOA_pt_KeySearchRealAddress(0x1B307E31, 0);
+    lbl_1_bss_16C = LOA_pt_KeySearchRealAddress(0xA0002828, 0);
+    lbl_1_bss_168 = LOA_pt_KeySearchRealAddress(0x7300823, 0);
+    lbl_1_bss_164 = LOA_pt_KeySearchRealAddress(0x73001CD, 0);
+    lbl_1_bss_160 = LOA_pt_KeySearchRealAddress(0xA0002831, 0);
+    lbl_1_bss_15C = LOA_pt_KeySearchRealAddress(0xB30560D, 0);
+    lbl_1_bss_158 = LOA_pt_KeySearchRealAddress(0xB302FC9, 0);
+    lbl_1_bss_154 = (OBJ*)LOA_pt_KeySearchRealAddress(0x6001962, 0);
+    lbl_1_bss_150 = 0x100004CD;
+    lbl_1_bss_14C = LOA_pt_KeySearchRealAddress(0xB302DC0, 0);
+    lbl_1_bss_148 = LOA_pt_KeySearchRealAddress(0xF30324D, 0);
+    lbl_1_bss_144 = LOA_pt_KeySearchRealAddress(0xB302DCC, 0);
+    lbl_1_bss_140 = LOA_pt_KeySearchRealAddress(0xE30972B, 0);
+    lbl_1_bss_13C = LOA_pt_KeySearchRealAddress(0x100004E1, 0);
+    lbl_1_bss_138 = LOA_pt_KeySearchRealAddress(0xB30552B, 0);
+    lbl_1_bss_134 = LOA_pt_KeySearchRealAddress(0x7300534, 0);
+    lbl_1_bss_130 = LOA_pt_KeySearchRealAddress(0x73000F5, 0);
+    lbl_1_bss_12C = LOA_pt_KeySearchRealAddress(0x7300537, 0);
+    lbl_1_bss_128 = LOA_pt_KeySearchRealAddress(0x7300FD0, 0);
+    lbl_1_bss_124 = LOA_pt_KeySearchRealAddress(0x7301303, 0);
+    lbl_1_bss_120 = LOA_pt_KeySearchRealAddress(0xB304ECE, 0);
+    lbl_1_bss_11C = LOA_pt_KeySearchRealAddress(0xB305BB6, 0);
+    lbl_1_bss_118 = LOA_pt_KeySearchRealAddress(0x1D301D1A, 0);
+    lbl_1_bss_114 = 0x830136F;
+    lbl_1_bss_110 = LOA_pt_KeySearchRealAddress(0x7B303B88, 0);
 }
 
 long RS2_Enemy_libs::Enemy_Behaviour_Init(SCR* scr) {

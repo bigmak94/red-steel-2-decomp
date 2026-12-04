@@ -362,3 +362,22 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   ~30 rows corrected (cheater flag, infinite ammo args, enemy selection, FOV 60-120 / height 1-2, skeleton LOD row,
   3C lock modes, difficulty 1-3, quest/objective/challenge/buy/chapter rows, debug pause). Debug menu only.
   LINK: P0295 and P0296 are one original unit; merge them so the statics A38-A48 are shared.
+- Logic changes following the binary (round 7 batch 11, review): P0137 Tutorial_Dummy Actor_TakeDamage case 0x14
+  state 3 missing `IVF(0x1dc) = 10; IVL(0x1f4) = 0`, case 0xc Fx_Launch long arg 1 (was 0). P0019 Fence
+  Actor_TakeDamage dir.z = 0 before normalise, IV(0x3c) != 0 check (effect 0 no longer fired), FenceUP_Launch
+  placement and condition. P0094 Shockwave_CheckSightAndDust rebuilt (scale == 1 guards effect 0x4000a, object
+  IV->b8, missing 0x40009 effect within 15 degrees); Shockwave_PlayHit overwrote shared IV->v0 (now a local),
+  Fx_Launch position/zero args swapped, floats (1.0, 0.8) (were 0.0, 1.0).
+- Logic changes following the binary (round 7 batch 10, review): P0312 MenuOut CBMagmaMenuOut type-7 handling missing
+  (retail/demo, preorder slot, universe+0x10), most type-2 handling missing (MotionPlus/Nunchuk save check, WMP
+  calibration, CheckCode CheckPointPlr + Raw2Save/Raw2Chkp copies), three type-4 handlers (subtitles, difficulty,
+  save-if-needed), type-5 0xDB8450B9, universe offsets 0x30/0x40 (were 0x13d30/0x13d40), several returns 0;
+  MenuOut_PrepareStartMap map -> chapter table wrong (0-2:1, 3:2, 4-6:3, 7-10:4, 11-13:5, 14:6, 15:7);
+  ChapterSetTextForChapters chapters 5-7 use ranks 5-7. P0337 SfxManager SlowMotion_SetType initVars+0x9b8c flag,
+  Hud_SetQTEFX member, PawnPlr_GetSpecialPowerUpgradeValue returns float (types 16/18 test the out-param, value+1);
+  SlowMotion_Update final FloatMin(1, factor) clamp; Fx_Wpn_LaunchImpact on the universe SfxManager with ObjMe,
+  offset p - objPos (was reversed), decal scale + 0.05 x camera distance at the impact position;
+  UpdateInstance_Pos reads the father object. P0154 TgtMgr_UpdatePointing rewritten (closest 2D target within the
+  pointing zone, cursor attraction, PC_ApplyPointerAttraction - VR-relevant aim assist). P0111
+  Hud_Tutorials_StaticInit three wrong resource keys (0x1b3085e3, 0x0b30d982, 0x1b308688). P0012 missing
+  RS2_Actor_Enhanced_libs class (thunk owner).

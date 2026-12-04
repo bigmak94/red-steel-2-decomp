@@ -513,85 +513,119 @@ void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b,
     RayPlaneIntersection(m_scr, *(object*)&m_obj, a, b, pos, d, n, -dot);
 }
 
-// NONMATCHING: 53.7% approximate reconstruction; control flow, debug render and vector math not transcribed exactly
+struct MTH_tt_Curve;
+unsigned long COLOR_SetRGBA_C(long r, long g, long b, long a);
+void DBG_RenderCircle_C(SCR* scr, MTH_tt_Vector3* c, MTH_tt_Vector3* n, float r, unsigned long col);
+void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void CAM_View3Dto2D_C(long cam, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+float MTH_VecNorm_C(MTH_tt_Vector3* v);
+float MTH_FloatCurve_C(MTH_tt_Curve* c, float t);
+inline vector UP_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector UP_G2L(OBJ* o, vector& a) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector UP_Add(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+struct UP_Obj : object { UP_Obj(unsigned long h) { m_handle = (void*)h; } };
+#define UP_REC(i, off) (*(long*)((char*)m_initVars + (i) * 0x1c + (off)))
+
+// Pointing: picks the closest (in 2D screen distance) target whose pointing zone contains the cursor, and
+// accumulates a weighted cursor attraction toward the targets flagged as attracting (bit 0 of +0x80).
+// NONMATCHING: 99.5% register allocation only (best/handle GPRs, weight/length FPRs); logic verified vs asm
 // TgtMgr_UpdatePointing__27RS2_Targetting_Manager_libsF6vector (returns object via hidden pointer)
 object RS2_Targetting_Manager_libs::TgtMgr_UpdatePointing(vector v) {
-    object result;
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_IsPointerValid() == 0) {
-        result.m_handle = 0;
-        return result;
+        return UP_Obj(0);
     }
     vector zero(0.0f, 0.0f, 0.0f);
     *(float*)((char*)m_initVars + 0x1c) = -1.0f;
+    float bestDist = 100.0f;
+    unsigned long best = 0;
     vector pos;
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), (MTH_tt_Vector3*)&pos);
     vector sight;
     OBJ_SightGet_C(*(OBJ**)((char*)m_initVars + 0x24), (MTH_tt_Vector3*)&sight);
     vector pointed = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_ComputePointedDirection(v);
     vector acc(0.0f, 0.0f, 0.0f);
-    float sum = 0.0f;
+    float sumW = 0.0f;
     long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
     object geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
-    if (*(void**)&geea != 0) {
-        if (fight == 0) {
-            if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
-                fight = 1;
-            }
-        } else {
-            fight = 1;
-        }
+    if (geea.m_handle != 0) {
+        fight = fight || ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)geea.m_handle, 0, 0)))->GeeaManager_IsFightingInProgress();
     }
-    long count = 0;
-    long best = 0;
-    long bestOff = 0;
-    long off = 0;
-    float bestDot = 0.0f;
+    long attracted = 0;
     for (long i = 0; i < *(long*)((char*)m_initVars + 0x3bc); i++) {
-        off = i * 0x1c;
-        char* e = (char*)m_initVars + off;
-        if (*(long*)(e + 0x84) == 0) {
+        if (UP_REC(i, 0x84) == 0) {
             continue;
         }
-        unsigned long hnd = *(unsigned long*)(e + 0x78);
-        if (fight != 0 && *(long*)(e + 0x7c) == 0) {
-            object cp = *(object*)(e + 0x78);
-            if (OBJ_GetModifier(m_scr, *(object*)&m_obj, cp, lbl_1_bss_58C) == 0) {
+        if (fight != 0 && UP_REC(i, 0x7c) == 0) {
+            if (OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&UP_REC(i, 0x78), lbl_1_bss_58C) == 0) {
                 continue;
             }
         }
-        hnd = *(unsigned long*)(e + 0x78);
-        SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)(e + 0x78), lbl_1_bss_584);
-        vector look = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetLookAtPos();
-        vector dir = look - pos;
-        vector nd;
-        MTH_VecNormalize_C(&dir, &nd);
-        dir = nd;
-        float dot = MTH_VecDotProduct_C(&sight, &dir);
-        if (hnd == *(unsigned long*)((char*)m_initVars + 0x20)) {
+        unsigned long h = UP_REC(i, 0x78);
+        SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&h, lbl_1_bss_584);
+        vector dir = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetLookAtPos() - pos;
+        dir = UP_Normed(dir);
+        float dot = MTH_VecDotProduct_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&dir);
+        if (h == *(unsigned long*)((char*)m_initVars + 0x20)) {
             continue;
         }
         if (!(dot > 0.0f)) {
             continue;
         }
         vector center = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetPointingZoneCenter();
-        long a = 0;
-        vector bvec;
-        TgtMgr_GetCursorProjection(a, bvec, center, pointed);
-        if (a == 0) {
+        long hit;
+        vector proj;
+        TgtMgr_GetCursorProjection(hit, proj, center, pointed);
+        if (hit == 0) {
             continue;
         }
-        float dist = MTH_VecDistance_C(&bvec, &center);
-        float radius = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetPointingZoneRadius();
-        if (dist < radius) {
-            count++;
-            sum += dot;
+        float dist = MTH_VecDistance_C((MTH_tt_Vector3*)&proj, (MTH_tt_Vector3*)&center);
+        float w = ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetPointingZoneRadius();
+        if (*(long*)((char*)m_vars + 0x14) != 0) {
+            vector nrm;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)&(pos - center), (MTH_tt_Vector3*)&nrm);
+            DBG_RenderCircle_C(m_scr, (MTH_tt_Vector3*)&center, (MTH_tt_Vector3*)&nrm, w, COLOR_SetRGBA_C(0x7f, 0, 0, 0));
         }
-        bestOff = off;
-        best = (long)hnd;
+        proj.x -= center.x;
+        proj.y -= center.y;
+        proj.z -= center.z;
+        proj = UP_G2L((OBJ*)h, proj);
+        if (!(dist <= w)) {
+            continue;
+        }
+        w = 1.0f - dist / w;
+        vector scr2d;
+        CAM_View3Dto2D_C(0, (MTH_tt_Vector3*)&center, (MTH_tt_Vector3*)&scr2d);
+        scr2d.z = 0.0f;
+        vector d2 = v - scr2d;
+        dist = MTH_VecNorm_C((MTH_tt_Vector3*)&d2);
+        if (UP_REC(i, 0x80) & 1) {
+            float k = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_initVars + 0x400), 1.0f - w) - (1.0f - w);
+            k *= ((RS2_Actor_libs*)SCR_go_GetNativeObject(mod))->Actor_GetCursorAttractionPower();
+            k += 1.0f - w;
+            vector off = d2 * (k / (1.0f - w));
+            vector* t = &((UP_Add(scr2d, off) - v) * w);
+            acc.x += t->x;
+            acc.y += t->y;
+            acc.z += t->z;
+            sumW += w;
+            attracted = 1;
+        }
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = h;
+            if ((UP_REC(i, 0x80) & 1) && UP_REC(i, 0x7c) != 0) {
+                *(float*)((char*)m_initVars + 0x1c) = w;
+            }
+        }
     }
-    result.m_handle = (void*)best;
-    return result;
+    if (attracted != 0) {
+        acc.x /= sumW;
+        acc.y /= sumW;
+        acc.z = 0.0f;
+        ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_ApplyPointerAttraction(acc);
+    }
+    return UP_Obj(best);
 }
 
 // Init__27RS2_Targetting_Manager_libsFP3SCR

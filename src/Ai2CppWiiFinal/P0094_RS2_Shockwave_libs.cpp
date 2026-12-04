@@ -296,57 +296,43 @@ void RS2_Shockwave_libs::Shockwave_Init(S_DamageContext ctx, vector a, vector b,
     }
 }
 
-// NONMATCHING: 47.2% control flow and FX_Launch argument blocks not reconstructed
+inline vector SwBankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline const vector& SwRef(const vector& v) { return v; }
+inline vector SwHorizonOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float SwAngleOf(vector* a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+
 void RS2_Shockwave_libs::Shockwave_CheckSightAndDust() {
     SCR2CPP_Context ctx(m_scr);
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
+    vector sight = SightOf(m_obj);
     if (IV->started != 0) {
         return;
     }
-    if (MTH_FloatAbs_C(sight.z) >= 0.2f) {
-        return;
+    if (MTH_FloatAbs_C(sight.z) < 0.2f) {
+        if (1.0f == IV->scale) {
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+                ObjMe(), 0x4000a, ObjFromHandle(0), -1, IV->b8, PosOf(m_obj), SightOf(m_obj), SwBankOf(m_obj), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, 1.0f, 0);
+        }
+        if (MTH_FloatAbs_C(SwAngleOf(&sight, SightOf(m_obj), SwHorizonOf(m_obj))) < 0.2617994f) {
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
+                ObjMe(), 0x40009, ObjFromHandle(0), -1, ObjMe(), PosOf(m_obj), SightOf(m_obj), SwBankOf(m_obj), SwRef(vector(-IV->v0.x, -IV->v0.y, -IV->v0.z)), 1, 1.0f, 1.0f, 0);
+        }
     }
-    vector bank;
-    if (IV->scale == 1.0f) {
-        vector zero(0.0f, 0.0f, 0.0f);
-        bank = zero;
-    }
-    OBJ_BankingGet_C(m_obj, &bank);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-        ObjMe(), 0x4000a, ObjFromHandle(0), -1, ObjMe(), pos, sight, bank, bank, 1, 1.0f, 1.0f, 0);
 }
 
-// NONMATCHING: 84.5% stack layout and vector temporaries
+inline __attribute__((always_inline)) vector SwAdd(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 void RS2_Shockwave_libs::Shockwave_PlayHit() {
     SCR2CPP_Context ctx(m_scr);
+    vector pos;
     if (IV->objMe == 0) {
         IV->objMe = SCR_ObjMe_C();
-        vector p;
-        OBJ_PosGet_C(m_obj, &p);
-        IV->v0 = p;
+        pos = PosOf(m_obj);
     } else {
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        vector half(sight.x * 0.5f, sight.y * 0.5f, sight.z * 0.5f);
-        vector up(0.0f, 0.0f, 1.6f);
-        vector pos;
-        OBJ_PosGet_C((OBJ*)IV->objMe, &pos);
-        vector q(pos.x + up.x, pos.y + up.y, pos.z + up.z);
-        IV->v0 = q - half;
+        pos = SwAdd(PosOf((OBJ*)IV->objMe), vector(0.0f, 0.0f, 1.6f)) - SightOf(m_obj) * 0.5f;
     }
-    vector zero(0.0f, 0.0f, 0.0f);
-    vector bank;
-    OBJ_BankingGet_C(m_obj, &bank);
-    vector sight2;
-    OBJ_SightGet_C(m_obj, &sight2);
     ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-        ObjMe(), 0x30000, ObjFromHandle(0), -1, ObjMe(), zero, sight2, bank, IV->v0, 0, 0.0f, 1.0f, 0);
+        ObjMe(), 0x30000, ObjFromHandle(0), -1, ObjMe(), pos, SightOf(m_obj), SwBankOf(m_obj), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 0.8f, 0);
 }
 
-// NONMATCHING: 67.4% vector copy temporaries and frame layout
 void RS2_Shockwave_libs::Shockwave_Launch() {
     SCR2CPP_Context ctx(m_scr);
     Shockwave_CheckSightAndDust();
@@ -355,18 +341,8 @@ void RS2_Shockwave_libs::Shockwave_Launch() {
     MDF_ControlApplySet_C((MDF*)IV->mdf, 1);
     OBJ_ControlApplySet_C(m_obj, 1);
     if (IV->started != 0) {
-        vector a = IV->v0;
-        vector b;
-        OBJ_BankingGet_C(m_obj, &b);
-        vector c = b;
-        vector d;
-        OBJ_SightGet_C(m_obj, &d);
-        vector e = d;
-        vector f;
-        OBJ_PosGet_C(m_obj, &f);
-        vector g = f;
         IV->anim = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-            ObjMe(), 0, ObjFromHandle(IV->started), -1, ObjMe(), g, e, c, a, 0, 0.0f, 1.0f, 0);
+            ObjMe(), 0, *(object*)&IV->started, -1, ObjMe(), PosOf(m_obj), SightOf(m_obj), SwBankOf(m_obj), IV->v0, 0, 0.0f, 1.0f, 0);
     } else {
         OBJ_ControlRenderSet_C((OBJ*)IV->b8.m_handle, 1);
     }
