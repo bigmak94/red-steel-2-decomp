@@ -1915,25 +1915,24 @@ long RS2_EnemyJackalSupport_2Guns_libs::Enemy_ShouldTakeCover() {
     return 0;
 }
 
-// NONMATCHING: 99.0% stack slot order of mine/mainp/d (target: d highest, mainp, mine; operator- is not inlined for temps/locals, placement new adds a null check)
+// d = mainActorPos - myPos, built inline (the original inlined operator-): the z argument is evaluated first
+// (right to left) and the right operand of '-' first, so m_obj's position is fetched first but its temp sits lower.
+inline vector JSPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector JSNormed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline float JSAngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 void RS2_EnemyJackalSupport_2Guns_libs::Enemy_SetMoveSight(vector v) {
     SCR2CPP_Context ctx(m_scr);
-    vector mainp;
-    vector mine;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&mine);
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&mainp);
-    vector d(mainp.x - mine.x, mainp.y - mine.y, mainp.z - mine.z);
+    vector* a;
+    vector* b;
+    vector d(b->x - a->x, b->y - a->y, (b = &JSPosOf(SCR_MainActorGet_C(0)))->z - (a = &JSPosOf(m_obj))->z);
     long st = *(long*)((char*)m_vars + 0x20);
     if (st != 5 && st != 7) {
         d.z = 0.0f;
-        vector n;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&n);
-        d = n;
+        d = JSNormed(d);
     } else {
         d = v;
     }
-    vector up(0.0f, 0.0f, 1.0f);
-    float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&up);
+    float ang = JSAngleOf(d, v, vector(0.0f, 0.0f, 1.0f));
     if (ang > 3.14159265f) {
         ang = ang - 6.2831855f;
     } else {

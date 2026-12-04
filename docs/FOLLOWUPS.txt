@@ -62,3 +62,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 4 batch 6, review): P0040 Enemy_ProcessImpactMix random value is
   (IntRand(0,2) > 0) + 1, not IntRand(0,2) + 1; Enemy_Sfx_Shadow_UpdateMatFromHelper base position from the owner
   object at vars+0x854 (not the helper), case 3 sets X scale 0.6 and compares it against Y.
+- Logic changes following the binary (round 4 batch 5, review): P0123 Enemy_ProcessCombo_StartElement (base
+  StartElement + BuildUp block only in the case 0..3 branch), Enemy_ProcessCombo_StartSection (0x870 == 0xd block
+  only in case 8; constant 1.2f, was 0.6f), Enemy_ENB_ChooseAttackFromList always returns b.

@@ -560,3 +560,16 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   (`IM_HorizonDot(ptr, MDF_OwnerGet(...))`, arguments evaluated right to left).
 - One counter variable per wait loop fixes register numbering in state functions.
 - Vector temp slot below a negated copy: `d = vector(-p->x, -p->y, -(p = &SightOf(o))->z);`.
+
+## Round 4 wave 3, batch 5 (P0419 Jackal 2Guns 35/35, P0123 Enforcer Okaji 37/37)
+- Record copy with dst/src base registers swapped (r4/r5), e.g. the sAttackDescriptor copy ending ChooseAttack:
+  inline member-wise `CopyAD(S_AD_Copy& d, const S_AD_Copy& s)` under `#pragma push / always_inline on / pop`
+  around that one function (source evaluated first). Same 97-98% diff expected in P0170, P0229, P0284.
+- Inlined vector `operator-` into a local: `vector d(b->x - a->x, b->y - a->y, (b = &PosOf(X))->z - (a = &PosOf(Y))->z);`
+  (right operand and right-most argument evaluated first; temps allocated in pre-order so X's temp gets the higher
+  slot). Same trick for inlined `operator/` by a variable: `vector v(g->x/dt, g->y/dt, (g = &W(...))->z/dt)`.
+- A lone `cmpwi` with no branch is a conditional self-assignment: `long r = b; if (b == -1) r = b;`.
+- Two-level table index: write the displacement first, `base + DISP + outer*S1 + inner*S2`, or base/index swap.
+- Branches to the shared tail landing wrong often mean a trailing block belongs inside one switch case (two logic
+  bugs here).
+- Static initializer writing a renamed bss static: `unsigned long* p` + `#pragma opt_propagation off`.

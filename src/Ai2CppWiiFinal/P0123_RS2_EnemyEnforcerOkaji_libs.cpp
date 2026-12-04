@@ -766,15 +766,17 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_DeathVanishEnd() {
     }
 }
 
-// NONMATCHING: 62% three static stores go through a separate base register, one register too many
 struct EnforcerOkajiBehaviourStatics { unsigned long k0; unsigned long k4; unsigned long k8; };
-static EnforcerOkajiBehaviourStatics s_okajiBehaviour;
+static EnforcerOkajiBehaviourStatics lbl_1_bss_468;
+#pragma push
+#pragma opt_propagation off
 void RS2_EnemyEnforcerOkaji_libs::EnemyEnforcerOkaji_Behaviour_StaticInit() {
-    unsigned long b = 0x1b310000;
-    s_okajiBehaviour.k8 = (unsigned long)LOA_pt_KeySearchRealAddress(b - 0x7533, 0);
-    s_okajiBehaviour.k4 = (unsigned long)LOA_pt_KeySearchRealAddress(b - 0x7511, 0);
-    s_okajiBehaviour.k0 = (unsigned long)LOA_pt_KeySearchRealAddress(b - 0x6f26, 0);
+    unsigned long* p = (unsigned long*)&lbl_1_bss_468;
+    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1b308acd, 0);
+    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1b308aef, 0);
+    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1b3090da, 0);
 }
+#pragma pop
 
 long RS2_EnemyEnforcerOkaji_libs::EnemyEnforcerOkaji_Behaviour_Init(SCR* scr) {
     return 0;
@@ -1246,13 +1248,13 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_ChooseRosaceAtta
     return r31;
 }
 
-// NONMATCHING: 95% the cmpwi on the second argument is dropped (no branch to keep it)
+// The original always returns b; the leftover cmpwi comes from a self-assignment under 'if (b == -1)'.
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ChooseAttackFromList(long a, long b, long c, long d, long e, long f, long g) {
     SCR2CPP_Context ctx(m_scr);
     MTH_IntRand_C(0, a);
-    if (b == -1) {
-    }
-    return b;
+    long r = b;
+    if (b == -1) r = b;
+    return r;
 }
 
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ENB_ProcessCombo_Bersek_StartElement() {
@@ -1357,7 +1359,7 @@ L_END:
     return r30;
 }
 
-// NONMATCHING: 99.8% r3/r4 swapped for the m_vars/m_initVars loads in the r29!=0 path (volatile m_vars reload)
+// The r30 != -1 block belongs to the case 0..3 branch only (cases 7 / 0x10 / 0x11 go straight to the r31 == 0 test).
 long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartElement(long unused) {
     SCR2CPP_Context ctx(m_scr);
     long r31 = 0;
@@ -1448,7 +1450,7 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartElement(long unused) {
                 }
             } else {
                 long sw = FLD(long, *(void* volatile*)&m_vars, 0x880);
-                r30 = *(long*)((char*)m_initVars + b * 0x210 + c * 0x2c + 0x5834);
+                r30 = *(long*)((char*)m_initVars + 0x5834 + b * 0x210 + c * 0x2c);
                 switch (sw) {
                 case 0:
                 case 1:
@@ -1469,14 +1471,14 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartElement(long unused) {
                 }
             }
         }
+        if (r30 != -1) {
+            r31 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(r30);
+            if (FLD(long, m_vars, 0x878) != 0 && r29 == 0) {
+                FLD(long, m_initVars, 0x2f04) = Enemy_ENB_GetAttackBuildUpInCombo(r30);
+            }
+        }
         break;
     }
-    }
-    if (r30 != -1) {
-        r31 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(r30);
-        if (FLD(long, m_vars, 0x878) != 0 && r29 == 0) {
-            FLD(long, m_initVars, 0x2f04) = Enemy_ENB_GetAttackBuildUpInCombo(r30);
-        }
     }
     if (r31 == 0) {
         r31 = RS2_Enemy_libs::Enemy_ProcessCombo_StartElement(r30);
@@ -1489,7 +1491,7 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartElement(long unused) {
     return r31;
 }
 
-// NONMATCHING: 98% register choice for the float locals in the section 8 block
+// The 0x870 == 0xd block belongs to case 8 only; the section-8 fallback factor is 1.2f.
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartSection(long section) {
     SCR2CPP_Context ctx(m_scr);
     switch (section) {
@@ -1506,33 +1508,30 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_StartSection(long section) 
     case 8: {
         long v = FLD(long, m_initVars, 0xB1BC);
         if (v > 0) {
-            float f2 = FLD(float, m_vars, 0x86c);
-            if (f2 < 1.0f) {
-                float f1 = FLD(float, m_vars, 0x5c0);
-                float f0 = FLD(float, m_initVars, 0x2f58);
-                if (f1 < f0 && v < 6) {
+            if (FLD(float, m_vars, 0x86c) < 1.0f) {
+                if (FLD(float, m_vars, 0x5c0) < FLD(float, m_initVars, 0x2f58) && v < 6) {
                     if (v > 2) {
                         FLD(long, m_initVars, 0x2f84) = -1;
                     } else {
-                        FLD(float, m_vars, 0x86c) = f2 * f2;
+                        FLD(float, m_vars, 0x86c) *= FLD(float, m_vars, 0x86c);
                     }
                 } else if (v > 1) {
-                    FLD(float, m_vars, 0x86c) = 0.6f;
+                    FLD(float, m_vars, 0x86c) = 1.2f;
                 }
+            }
+        }
+        if (FLD(long, m_vars, 0x870) == 0xd) {
+            if (FLD(long, m_initVars, 0xB1DC) == 1 && FLD(long, m_initVars, 0xB25C) == 0) {
+                FLD(long, m_initVars, 0x2f84) = FLD(long, m_initVars, 0x2f84) + 2;
+                FLD(long, m_initVars, 0xB1D8) = 1;
+            } else if (FLD(long, m_initVars, 0xB1D4) != 0) {
+                FLD(long, m_initVars, 0x2f84) = FLD(long, m_initVars, 0x2f84) + 1;
             }
         }
         break;
     }
     default:
         break;
-    }
-    if (FLD(long, m_vars, 0x870) == 0xd) {
-        if (FLD(long, m_initVars, 0xB1DC) == 1 && FLD(long, m_initVars, 0xB25C) == 0) {
-            FLD(long, m_initVars, 0x2f84) = FLD(long, m_initVars, 0x2f84) + 2;
-            FLD(long, m_initVars, 0xB1D8) = 1;
-        } else if (FLD(long, m_initVars, 0xB1D4) != 0) {
-            FLD(long, m_initVars, 0x2f84) = FLD(long, m_initVars, 0x2f84) + 1;
-        }
     }
     FLD(long, m_vars, 0x888) = 1;
 }
@@ -1560,7 +1559,9 @@ long RS2_EnemyEnforcerOkaji_libs::Enemy_ProcessCombo_EndElement() {
     return ret;
 }
 
-// NONMATCHING: 99% two vector locals are on the stack in a different order
+inline vector OkMBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, &r); return r; }
+inline vector OkL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline vector OkSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 void RS2_EnemyEnforcerOkaji_libs::Enemy_UpdateMoveDuringSlash(float scale) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)FLD(void*, m_vars, 0x18));
@@ -1569,21 +1570,15 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_UpdateMoveDuringSlash(float scale) {
     float t = (1.0f - ratio) * dur;
     if (t > 0.0f) {
         float dt = TIME_GetDT_C();
-        vector v20;
-        vector v2c;
-        ACT_MBMoveGet_C((ACT*)FLD(void*, m_vars, 0x18), &v20);
-        MTH_VecLocalToGlobal_C(m_obj, &v20, &v2c);
-        vector v38(v2c.x / dt, v2c.y / dt, v2c.z / dt);
+        vector* g;
+        vector v38(g->x / dt, g->y / dt, (g = &OkL2G(m_obj, OkMBMoveOf((ACT*)FLD(void*, m_vars, 0x18))))->z / dt);
         float n = MTH_VecNorm_C(&v38);
         float mul = 0.0f;
         long st = FLD(long, m_vars, 0x88c);
         if (st == 2 || st == 4) {
             mul = MTH_FloatLimit_C((FLD(float, m_vars, 0x5c0) - FLD(float, m_initVars, 0x2f54)) / t - n, 0.0f, scale);
         }
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        vector tmp = sight * mul;
-        FLD(vector, m_vars, 0x1f44) = tmp;
+        FLD(vector, m_vars, 0x1f44) = OkSightOf(m_obj) * mul;
     }
 }
 
@@ -1602,7 +1597,35 @@ void RS2_EnemyEnforcerOkaji_libs::Enemy_UpdateMoveDuringAttack() {
     Enemy_UpdateMoveDuringSlash(10.0f);
 }
 
-// NONMATCHING: 97% branch layout around the 0x618 check and register choice in a record copy
+struct S_AD_Copy {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c;
+    float f20; long f24; float f28; float f2c; float f30; long f34; float f38; long f3c;
+    long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c;
+    long f80; float f84; long f88; float f8c; long f90; long f94; long f98; float f9c;
+    long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
+};
+inline void CopyAD(S_AD_Copy& d, const S_AD_Copy& s) {
+    d.f00 = s.f00; d.f04 = s.f04; d.f08 = s.f08; d.f0c = s.f0c;
+    d.f10 = s.f10; d.f14 = s.f14; d.f18 = s.f18; d.f1c = s.f1c;
+    d.f20 = s.f20; d.f24 = s.f24; d.f28 = s.f28; d.f2c = s.f2c;
+    d.f30 = s.f30; d.f34 = s.f34; d.f38 = s.f38; d.f3c = s.f3c;
+    d.f40 = s.f40; d.f44 = s.f44; d.f48 = s.f48; d.f4c = s.f4c;
+    d.f50 = s.f50; d.f54 = s.f54; d.f58 = s.f58; d.f5c = s.f5c;
+    d.f60 = s.f60; d.f64 = s.f64; d.f68 = s.f68; d.f6c = s.f6c;
+    d.f70 = s.f70; d.f74 = s.f74; d.f78 = s.f78; d.f7c = s.f7c;
+    d.f80 = s.f80; d.f84 = s.f84; d.f88 = s.f88; d.f8c = s.f8c;
+    d.f90 = s.f90; d.f94 = s.f94; d.f98 = s.f98; d.f9c = s.f9c;
+    d.fa0 = s.fa0; d.fa4 = s.fa4; d.fa8 = s.fa8; d.fac = s.fac;
+    d.fb0 = s.fb0; d.fb4 = s.fb4; d.fb8 = s.fb8; d.fbc = s.fbc;
+    d.fc0 = s.fc0; d.fc4 = s.fc4; d.fc8 = s.fc8; d.fcc = s.fcc;
+    d.fd0 = s.fd0; d.fd4 = s.fd4; d.fd8 = s.fd8;
+}
+
+#pragma push
+#pragma always_inline on
+// Record copy through an inline member-wise CopyAD (always_inline, as in P0237): its source argument is evaluated first.
 void RS2_EnemyEnforcerOkaji_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     MTH_IntRand_C(0, 100);
@@ -1753,63 +1776,7 @@ L5A78:
         p = p + FLD(long, m_vars, 0x878) * 0x2c;
         FLD(long, m_vars, 0x880) = FLD(long, p, 0x5834);
     }
-    char* dst = (char*)m_initVars;
-    char* src = (char*)m_initVars + FLD(long, m_vars, 0x880) * 0xdc;
-    FLD(long, dst, 0x2ef4) = FLD(long, src, 0x2fd0);
-    FLD(float, dst, 0x2ef8) = FLD(float, src, 0x2fd4);
-    FLD(long, dst, 0x2efc) = FLD(long, src, 0x2fd8);
-    FLD(float, dst, 0x2f00) = FLD(float, src, 0x2fdc);
-    FLD(long, dst, 0x2f04) = FLD(long, src, 0x2fe0);
-    FLD(float, dst, 0x2f08) = FLD(float, src, 0x2fe4);
-    FLD(long, dst, 0x2f0c) = FLD(long, src, 0x2fe8);
-    FLD(long, dst, 0x2f10) = FLD(long, src, 0x2fec);
-    FLD(float, dst, 0x2f14) = FLD(float, src, 0x2ff0);
-    FLD(long, dst, 0x2f18) = FLD(long, src, 0x2ff4);
-    FLD(float, dst, 0x2f1c) = FLD(float, src, 0x2ff8);
-    FLD(float, dst, 0x2f20) = FLD(float, src, 0x2ffc);
-    FLD(float, dst, 0x2f24) = FLD(float, src, 0x3000);
-    FLD(long, dst, 0x2f28) = FLD(long, src, 0x3004);
-    FLD(float, dst, 0x2f2c) = FLD(float, src, 0x3008);
-    FLD(long, dst, 0x2f30) = FLD(long, src, 0x300c);
-    FLD(long, dst, 0x2f34) = FLD(long, src, 0x3010);
-    FLD(long, dst, 0x2f38) = FLD(long, src, 0x3014);
-    FLD(long, dst, 0x2f3c) = FLD(long, src, 0x3018);
-    FLD(long, dst, 0x2f40) = FLD(long, src, 0x301c);
-    FLD(long, dst, 0x2f44) = FLD(long, src, 0x3020);
-    FLD(long, dst, 0x2f48) = FLD(long, src, 0x3024);
-    FLD(long, dst, 0x2f4c) = FLD(long, src, 0x3028);
-    FLD(long, dst, 0x2f50) = FLD(long, src, 0x302c);
-    FLD(float, dst, 0x2f54) = FLD(float, src, 0x3030);
-    FLD(float, dst, 0x2f58) = FLD(float, src, 0x3034);
-    FLD(float, dst, 0x2f5c) = FLD(float, src, 0x3038);
-    FLD(long, dst, 0x2f60) = FLD(long, src, 0x303c);
-    FLD(long, dst, 0x2f64) = FLD(long, src, 0x3040);
-    FLD(float, dst, 0x2f68) = FLD(float, src, 0x3044);
-    FLD(long, dst, 0x2f6c) = FLD(long, src, 0x3048);
-    FLD(long, dst, 0x2f70) = FLD(long, src, 0x304c);
-    FLD(long, dst, 0x2f74) = FLD(long, src, 0x3050);
-    FLD(float, dst, 0x2f78) = FLD(float, src, 0x3054);
-    FLD(long, dst, 0x2f7c) = FLD(long, src, 0x3058);
-    FLD(float, dst, 0x2f80) = FLD(float, src, 0x305c);
-    FLD(long, dst, 0x2f84) = FLD(long, src, 0x3060);
-    FLD(long, dst, 0x2f88) = FLD(long, src, 0x3064);
-    FLD(long, dst, 0x2f8c) = FLD(long, src, 0x3068);
-    FLD(float, dst, 0x2f90) = FLD(float, src, 0x306c);
-    FLD(long, dst, 0x2f94) = FLD(long, src, 0x3070);
-    FLD(float, dst, 0x2f98) = FLD(float, src, 0x3074);
-    FLD(long, dst, 0x2f9c) = FLD(long, src, 0x3078);
-    FLD(float, dst, 0x2fa0) = FLD(float, src, 0x307c);
-    FLD(long, dst, 0x2fa4) = FLD(long, src, 0x3080);
-    FLD(float, dst, 0x2fa8) = FLD(float, src, 0x3084);
-    FLD(long, dst, 0x2fac) = FLD(long, src, 0x3088);
-    FLD(long, dst, 0x2fb0) = FLD(long, src, 0x308c);
-    FLD(float, dst, 0x2fb4) = FLD(float, src, 0x3090);
-    FLD(long, dst, 0x2fb8) = FLD(long, src, 0x3094);
-    FLD(long, dst, 0x2fbc) = FLD(long, src, 0x3098);
-    FLD(float, dst, 0x2fc0) = FLD(float, src, 0x309c);
-    FLD(float, dst, 0x2fc4) = FLD(float, src, 0x30a0);
-    FLD(float, dst, 0x2fc8) = FLD(float, src, 0x30a4);
-    FLD(long, dst, 0x2fcc) = FLD(long, src, 0x30a8);
+    CopyAD(*(S_AD_Copy*)((char*)m_initVars + 0x2ef4), *(S_AD_Copy*)((char*)m_initVars + FLD(long, m_vars, 0x880) * 0xdc + 0x2fd0));
     FLD(float, m_vars, 0x8ec) = *(float*)((char*)m_initVars + FLD(long, m_vars, 0x880) * 0xdc + 0x3030);
     FLD(float, m_vars, 0x8f4) = FLD(float, m_vars, 0x8ec) - 1.0f;
     FLD(float, m_vars, 0x8fc) = FLD(float, m_vars, 0x8ec);
@@ -1817,4 +1784,5 @@ L5A78:
     FLD(long, m_initVars, 0xB19C) = FLD(long, m_initVars, 0xB198);
     FLD(long, m_initVars, 0xB198) = FLD(long, m_vars, 0x870);
 }
+#pragma pop
 
