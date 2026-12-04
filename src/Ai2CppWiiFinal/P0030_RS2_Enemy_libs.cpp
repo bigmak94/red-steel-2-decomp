@@ -827,7 +827,7 @@ void RS2_Enemy_libs::Enemy_ProcessImpactWithNPCProjetedOnGround(object o, long l
 }
 
 
-// NONMATCHING: 99.0% nested if (len < lim) { if (side >= 0) right else left } compiles to a saved-condition (mfcr) form here; the && form only adds one re-compare
+// The dead `side = side;` keeps MWCC from if-converting the right/left diamond into an mfcr test (matches the original).
 void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)FLD(void*, 0x78) + 0xa0c) == 0) {
@@ -870,8 +870,13 @@ void RS2_Enemy_libs::Enemy_AdaptPositionWithOther() {
                     SCR* s = (SCR*)OBJ_MDFGet_C(e, 0, 0);
                     ((RS2_Enemy_libs*)SCR_go_GetNativeObject(s))->Enemy_ProcessImpactWithNPCProjetedOnGround(ObjMeP30(), 0);
                 }
-                if (len < lim && side >= 0.0f) right = e;
-                else if (len < lim) left = e;
+                if (len < lim) {
+                    if (side >= 0.0f) {
+                        right = e; side = side;
+                    } else {
+                        left = e;
+                    }
+                }
             }
         }
     }
@@ -947,27 +952,31 @@ long RS2_Enemy_libs::Enemy_ManageNavigation() {
     return 1;
 }
 
-// NONMATCHING: 83.9% branch sense and return-block layout differ
 long RS2_Enemy_libs::Enemy_IsAlwaysLookingAtTarget() {
     SCR2CPP_Context ctx(m_scr);
     RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e7c));
-    if (mgr->EnemyManager_IsFightingInProgress() != 0) {
-        if (Enemy_IsPlayerDetected() != 0) {
-            if (*(long*)((char*)FLD(void*, 0x78) + 0x460) == 0) {
-                long ty = *(long*)((char*)FLD(void*, 0x78) + 0x20);
-                if (ty == 7 || ty == 0x10 || ty == 0x1e || ty == 4 || ty == 0xb) return 1;
-                return 0;
-            }
-        }
+    if (mgr->EnemyManager_IsFightingInProgress() == 0) goto R0;
+    if (Enemy_IsPlayerDetected() == 0) goto R0;
+    if (*(long*)((char*)FLD(void*, 0x78) + 0x460) == 0) goto BODY;
+R0:
+    return 0;
+BODY:
+    {
+        long ty = *(long*)((char*)FLD(void*, 0x78) + 0x20);
+        if (ty == 7 || ty == 0x10 || ty == 0x1e || ty == 4 || ty == 0xb) return 1;
     }
     return 0;
 }
-// NONMATCHING: 83.8% branch layout / pop placement differs
 long RS2_Enemy_libs::Enemy_CanUpdateTorsoLookAt() {
     SCR2CPP_Context ctx(m_scr);
-    if (lbl_1_bss_100 == SCR_TrackGet_C(1)) return 0;
-    if (lbl_1_bss_104 != SCR_TrackGet_C(1)) return 1;
+    unsigned long t = SCR_TrackGet_C(1);
+    if (t == lbl_1_bss_100) goto R0;
+    t = SCR_TrackGet_C(1);
+    if (t != lbl_1_bss_104) goto R1;
+R0:
     return 0;
+R1:
+    return 1;
 }
 
 
@@ -1207,36 +1216,36 @@ inline vector HorizonOfEnemy30(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_V
 inline vector PosOfEnemy30(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 
 // Enemy_GetEnemyOnMySide__14RS2_Enemy_libsFlf
-// NONMATCHING: 93.2% stack slot order of the vector locals and float constant load placement differ
 object RS2_Enemy_libs::Enemy_GetEnemyOnMySide(long side, float maxDist) {
     SCR2CPP_Context ctx(m_scr);
+    long count;
+    void* e;
+    long i;
+    SCR* mgrScr;
+    float len;
+    float best;
     object res;
-    res.m_handle = 0;
     vector dir;
     vector sight;
-    sight = SightOfEnemy30(m_obj);
     vector horizon;
+    sight = SightOfEnemy30(m_obj);
     horizon = HorizonOfEnemy30(m_obj);
-    SCR* mgrScr = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
-    float best = 10000000.0f;
-    long count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActiveCount();
-    for (long i = 0; i < count; i++) {
+    mgrScr = *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c);
+    best = 10000000.0f;
+    res.m_handle = 0;
+    count = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActiveCount();
+    for (i = 0; i < count; i++) {
         object h = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(mgrScr))->EnemyManager_GetEnemyActive(i);
-        void* e = h.m_handle;
-        if (e != 0 && e != SCR_ObjMe_C()) {
-            vector me = PosOfEnemy30(m_obj);
-            vector other = PosOfEnemy30((OBJ*)e);
-            vector diff = other - me;
-            dir = diff;
+        e = h.m_handle;
+        if (*(volatile long*)&h.m_handle != 0 && e != (void*)SCR_ObjMe_C()) {
+            dir = PosOfEnemy30((OBJ*)e) - PosOfEnemy30(m_obj);
             dir.z = 0.0f;
-            float len = MTH_VecNorm_C((MTH_tt_Vector3*)&dir);
-            vector nrm;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&nrm);
-            dir = nrm;
+            len = MTH_VecNorm_C((MTH_tt_Vector3*)&dir);
+            dir = NormedCP30(dir);
             MTH_VecDotProduct_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&sight);
             float d2 = MTH_VecDotProduct_C((MTH_tt_Vector3*)&dir, (MTH_tt_Vector3*)&horizon);
             if (len < maxDist) {
-                if (d2 > 0.0f && (side == 0 || side == 1)) {
+                if ((d2 <= 0.0f && side == 0) || (d2 > 0.0f && side == 1)) {
                     if (len < best) {
                         res.m_handle = e;
                         best = len;

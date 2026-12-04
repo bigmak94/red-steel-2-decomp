@@ -554,7 +554,6 @@ long RS2_SwitchWMP_libs::SwitchWMP_Sfx_Deactive_CB(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 98.4% register allocation (this/off/i swapped) in the random-light loop; frame and code otherwise identical
 long RS2_SwitchWMP_libs::SwitchWMP__LastInit(ViD_tt_Stock_& stk) {
     {
         SCR2CPP_Context ctx(m_scr);
@@ -562,23 +561,21 @@ long RS2_SwitchWMP_libs::SwitchWMP__LastInit(ViD_tt_Stock_& stk) {
             VL(0x14) = 5;
         }
         long i = 0;
-        long off = 0;
         while (i < VL(0x14)) {
             if (i == 0) {
-                *(long*)((char*)m_vars + off + 0x400) = MTH_IntRand_C(1, 7);
+                *(long*)((char*)m_vars + i * 4 + 0x400) = MTH_IntRand_C(1, 7);
             } else {
-                *(long*)((char*)m_vars + off + 0x400) = MTH_IntRand_C(0, 7);
-                while (*(long*)((char*)m_vars + off + 0x400) > *(long*)((char*)m_vars + off + 0x3fc) - VL(0x18) && *(long*)((char*)m_vars + off + 0x400) < *(long*)((char*)m_vars + off + 0x3fc) + VL(0x18)) {
-                    *(long*)((char*)m_vars + off + 0x400) = MTH_IntRand_C(0, 7);
+                *(long*)((char*)m_vars + i * 4 + 0x400) = MTH_IntRand_C(0, 7);
+                while (((long*)m_vars)[i + 0x100] > ((long*)m_vars)[i + 0xff] - VL(0x18) && ((long*)m_vars)[i + 0x100] < ((long*)m_vars)[i + 0xff] + VL(0x18)) {
+                    ((long*)m_vars)[i + 0x100] = MTH_IntRand_C(0, 7);
                 }
             }
             i++;
-            off += 4;
         }
         long k;
         for (k = 0; k < 7; k++) {
-            VL(0x414 + k * 4) = k * 5;
-            VL(0x430 + k * 4) = 0;
+            *(long*)((char*)m_vars + k * 4 + 0x414) = k * 5;
+            *(long*)((char*)m_vars + k * 4 + 0x430) = 0;
         }
         VL(0x42c) = 0x1e;
         if (VL(0x3bc) == 0) {
@@ -621,7 +618,6 @@ long RS2_SwitchWMP_libs::SwitchWMP__LastInit(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 97.8% register allocation of this/offset loop variables and the hoisted zero constant
 void RS2_SwitchWMP_libs::SwitchWMP_Reset() {
     SCR2CPP_Context ctx(m_scr);
     VL(0x3d4) = 0;
@@ -639,23 +635,21 @@ void RS2_SwitchWMP_libs::SwitchWMP_Reset() {
         VL(0x14) = 5;
     }
     long i = 0;
-    long off = 0;
     while (i < VL(0x14)) {
         if (i == 0) {
-            *(long*)((char*)m_vars + off + 0x400) = MTH_IntRand_C(1, 7);
+            *(long*)((char*)m_vars + i * 4 + 0x400) = MTH_IntRand_C(1, 7);
         } else {
-            *(long*)((char*)m_vars + off + 0x400) = MTH_IntRand_C(0, 7);
-            while (*(long*)((char*)m_vars + off + 0x400) > *(long*)((char*)m_vars + off + 0x3fc) - VL(0x18) && *(long*)((char*)m_vars + off + 0x400) < *(long*)((char*)m_vars + off + 0x3fc) + VL(0x18)) {
-                *(long*)((char*)m_vars + off + 0x400) = MTH_IntRand_C(0, 7);
+            *(long*)((char*)m_vars + i * 4 + 0x400) = MTH_IntRand_C(0, 7);
+            while (((long*)m_vars)[i + 0x100] > ((long*)m_vars)[i + 0xff] - VL(0x18) && ((long*)m_vars)[i + 0x100] < ((long*)m_vars)[i + 0xff] + VL(0x18)) {
+                ((long*)m_vars)[i + 0x100] = MTH_IntRand_C(0, 7);
             }
         }
         i++;
-        off += 4;
     }
     long k;
     for (k = 0; k < 7; k++) {
-        VL(0x414 + k * 4) = k * 5;
-        VL(0x430 + k * 4) = 0;
+        *(long*)((char*)m_vars + k * 4 + 0x414) = k * 5;
+        *(long*)((char*)m_vars + k * 4 + 0x430) = 0;
     }
     VL(0x42c) = 0x1d;
     SwitchWMP_ReinitLights();
@@ -754,28 +748,27 @@ void RS2_SwitchWMP_libs::MSGLIB_DoAction(long action) {
     }
 }
 
-// NONMATCHING: 98.3% register allocation (stack temporaries hoisted differently by the original)
+#define REC(i) ((SW_MsgRec*)((char*)m_initVars + 0xD90 + (i) * 12))
+struct SW_MsgRec { long pad; long action; SCR_tt_StringID_ id; };
 void RS2_SwitchWMP_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
-    long i;
-    long off = 0;
-    for (i = 0; i < 5; i++) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0xD98 + off))) {
+    for (long i = 0; i < 5; i++) {
+        if (SCR_StringIDIsEqual_C(id, REC(i)->id)) {
             if (((IL(0xdd0) >> i) & 1) == 0 || arg != 0) {
-                SCR_tt_StringID_ copy = id;
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), copy, *(long*)((char*)m_initVars + 0xD94 + off), 1);
+                SCR_tt_StringID_ idA = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idA, REC(i)->action, 1);
             } else {
-                SCR_tt_StringID_ copy = id;
-                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), copy, *(long*)((char*)m_initVars + 0xD94 + off), 0);
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(ObjMe(), idB, REC(i)->action, 0);
             }
             if (((IL(0xdd0) >> i) & 1) == 0 || arg != 0) {
-                IL(0xdd0) = IL(0xdd0) | (1 << (i + 5));
-                MSGLIB_DoAction(*(long*)((char*)m_initVars + 0xD94 + off));
+                IL(0xdd0) |= (1 << (i + 5));
+                MSGLIB_DoAction(REC(i)->action);
             }
         }
-        off += 12;
     }
 }
+#undef REC
 
 void RS2_SwitchWMP_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[5];

@@ -91,19 +91,14 @@ public:
 };
 
 // Chkp_TestDoublonPersistant__14CheckPoint_LIBFv
-// NONMATCHING: 96.0% register numbering (this/n swapped); induction offsets match
 void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
     SCR2CPP_Context ctx(m_scr);
-    long a = 0;
-    long aoff = 0;
+    long a;
     long n = 0;
-    for (; a < UV(0xB908); a++, aoff += 4) {
+    for (a = 0; a < UV(0xB908); a++) {
         long j = a + 1;
-        long joff = j << 2;
-        for (; j < UV(0xB908); j++, joff += 4) {
-            unsigned long kj = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + joff + 0x10000 - 0x46F0);
-            unsigned long ka = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + 0x10000 - 0x46F0 + aoff);
-            if (ka == kj) {
+        for (; j < UV(0xB908); j++) {
+            if (((unsigned long*)SCR_go_GetUniverseInit())[a + 0x2E44] == ((unsigned long*)SCR_go_GetUniverseInit())[j + 0x2E44]) {
                 n++;
             }
         }
@@ -117,19 +112,14 @@ void CheckPoint_LIB::Chkp_TestDoublonPersistant() {
 }
 
 // Chkp_TestDoublon__14CheckPoint_LIBFv
-// NONMATCHING: 96.0% register numbering (this/n swapped); induction offsets match
 void CheckPoint_LIB::Chkp_TestDoublon() {
     SCR2CPP_Context ctx(m_scr);
-    long a = 0;
-    long aoff = 0;
+    long a;
     long n = 0;
-    for (; a < UV(0xA100); a++, aoff += 4) {
+    for (a = 0; a < UV(0xA100); a++) {
         long j = a + 1;
-        long joff = j << 2;
-        for (; j < UV(0xA100); j++, joff += 4) {
-            unsigned long kj = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + joff + 0x10000 - 0x5EF8);
-            unsigned long ka = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + 0x10000 - 0x5EF8 + aoff);
-            if (ka == kj) {
+        for (; j < UV(0xA100); j++) {
+            if (((unsigned long*)SCR_go_GetUniverseInit())[a + 0x2842] == ((unsigned long*)SCR_go_GetUniverseInit())[j + 0x2842]) {
                 n++;
             }
         }
@@ -363,73 +353,64 @@ long CheckPoint_LIB::Actor_CheckpointPersistancy() {
 }
 
 // ChkPt_LoadCheckPointInfosForObject__14CheckPoint_LIBFUlPl
-// NONMATCHING: 80.4% universe base reuse and switch layout
 long CheckPoint_LIB::ChkPt_LoadCheckPointInfosForObject(unsigned long key, long* data) {
     SCR2CPP_Context ctx(m_scr);
     switch (Actor_CheckpointPersistancy()) {
     case 1: {
         long i = 0;
-        long off = 0;
         while (i < UV(0x9C78)) {
-            if (key == UVU(0x9C7C + off)) {
-                i = i << 3;
-                data[0] = UV(0x9D7C + i);
-                data[1] = UV(0x9D80 + i);
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x271F]) {
+                i = i << 1;
+                data[0] = ((long*)SCR_go_GetUniverseInit())[i + 0x275F];
+                data[1] = ((long*)SCR_go_GetUniverseInit())[i + 0x2760];
                 return 1;
             }
             i++;
-            off += 4;
         }
-        return 0;
+        break;
     }
     case 2: {
         long i = 0;
-        long off = 0;
         while (i < UV(0x9F7C)) {
-            if (key == UVU(0x9F80 + off)) {
-                i = i << 3;
-                data[0] = UV(0xA000 + i);
-                data[1] = UV(0xA004 + i);
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x27E0]) {
+                i = i << 1;
+                data[0] = ((long*)SCR_go_GetUniverseInit())[i + 0x2800];
+                data[1] = ((long*)SCR_go_GetUniverseInit())[i + 0x2801];
                 return 1;
             }
             i++;
-            off += 4;
         }
-        return 0;
+        break;
     }
     case 5: {
         long i = 0;
-        long off = 0;
         while (i < UV(0xE8C0)) {
-            if (key == UVU(0xE8C4 + off)) {
-                i = i << 3;
-                data[0] = UV(0xE904 + i);
-                data[1] = UV(0xE908 + i);
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3A31]) {
+                i = i << 1;
+                data[0] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A41];
+                data[1] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A42];
                 return 1;
             }
             i++;
-            off += 4;
         }
-        return 0;
+        break;
     }
     case 6: {
         long i = 0;
-        long off = 0;
         while (i < UV(0xE984)) {
-            if (key == UVU(0xE988 + off)) {
-                i = i * 0x18;
-                data[0] = UV(0xE9A8 + i);
-                data[1] = UV(0xE9AC + i);
-                data[2] = UV(0xE9B0 + i);
-                data[3] = UV(0xE9B4 + i);
-                data[4] = UV(0xE9B8 + i);
-                data[5] = UV(0xE9BC + i);
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3A62]) {
+                i = i * 6;
+                data[0] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A6A];
+                data[1] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A6B];
+                data[2] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A6C];
+                data[3] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A6D];
+                data[4] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A6E];
+                data[5] = ((long*)SCR_go_GetUniverseInit())[i + 0x3A6F];
                 return 1;
             }
             i++;
-            off += 4;
         }
-        return 0;
+        break;
     }
     case 3: {
         if (UV(0xA104) != UV(0xA100)) {
@@ -439,10 +420,9 @@ long CheckPoint_LIB::ChkPt_LoadCheckPointInfosForObject(unsigned long key, long*
             UV(0xA104) = UV(0xA100);
         }
         long idx = ChkpPosArray_Find((unsigned long*)((char*)SCR_go_GetUniverseInit() + 0xA108), key, UV(0xA104));
-        if (idx < 0) return 0;
-        idx = idx << 2;
-        data[0] = UV(0xA908 + idx);
-        data[1] = UV(0xB108 + idx);
+        if (idx < 0) break;
+        data[0] = ((long*)SCR_go_GetUniverseInit())[idx + 0x2A42];
+        data[1] = ((long*)SCR_go_GetUniverseInit())[idx + 0x2C42];
         return 1;
     }
     case 4: {
@@ -453,10 +433,9 @@ long CheckPoint_LIB::ChkPt_LoadCheckPointInfosForObject(unsigned long key, long*
             UV(0xB90C) = UV(0xB908);
         }
         long idx = ChkpPosArray_Find((unsigned long*)((char*)SCR_go_GetUniverseInit() + 0xB910), key, UV(0xB90C));
-        if (idx < 0) return 0;
-        idx = idx << 2;
-        data[0] = UV(0xC4F0 + idx);
-        data[1] = UV(0xD0D0 + idx);
+        if (idx < 0) break;
+        data[0] = ((long*)SCR_go_GetUniverseInit())[idx + 0x313C];
+        data[1] = ((long*)SCR_go_GetUniverseInit())[idx + 0x3434];
         return 1;
     }
     }
@@ -464,145 +443,133 @@ long CheckPoint_LIB::ChkPt_LoadCheckPointInfosForObject(unsigned long key, long*
 }
 
 // ChkPt_SaveCheckPointInfosForObject__14CheckPoint_LIBFUlPl
-// NONMATCHING: 68.3% universe base reuse and switch layout
 void CheckPoint_LIB::ChkPt_SaveCheckPointInfosForObject(unsigned long key, long* data) {
+    char* s = lbl_1_rodata_88E8;
     SCR2CPP_Context ctx(m_scr);
     switch (Actor_CheckpointPersistancy()) {
     case 1: {
         long i = 0;
-        long off = 0;
         while (i < UV(0x9C78)) {
-            if (key == UVU(0x9C7C + off)) {
-                UV(0x9D7C + (i << 3)) = data[0];
-                UV(0x9D80 + (i << 3)) = data[1];
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x271F]) {
+                ((long*)SCR_go_GetUniverseInit())[i * 2 + 0x275F] = data[0];
+                ((long*)SCR_go_GetUniverseInit())[i * 2 + 0x2760] = data[1];
                 return;
             }
             i++;
-            off += 4;
         }
         if (UV(0x9C78) >= 0x40) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x58);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), s + 0x58);
         } else {
-            UV(0x9C7C + (UV(0x9C78) << 2)) = key;
-            UV(0x9D7C + (UV(0x9C78) << 3)) = data[0];
-            UV(0x9D80 + (UV(0x9C78) << 3)) = data[1];
-            UV(0x9C78) = UV(0x9C78) + 1;
+            ((long*)SCR_go_GetUniverseInit())[UV(0x9C78) + 0x271F] = key;
+            ((long*)SCR_go_GetUniverseInit())[UV(0x9C78) * 2 + 0x275F] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[UV(0x9C78) * 2 + 0x2760] = data[1];
+            UV(0x9C78)++;
         }
-        return;
+        break;
     }
     case 2: {
         long i = 0;
-        long off = 0;
         while (i < UV(0x9F7C)) {
-            if (key == UVU(0x9F80 + off)) {
-                UV(0xA000 + (i << 3)) = data[0];
-                UV(0xA004 + (i << 3)) = data[1];
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x27E0]) {
+                ((long*)SCR_go_GetUniverseInit())[i * 2 + 0x2800] = data[0];
+                ((long*)SCR_go_GetUniverseInit())[i * 2 + 0x2801] = data[1];
                 return;
             }
             i++;
-            off += 4;
         }
         if (UV(0x9F7C) >= 0x20) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x98);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), s + 0x98);
         } else {
-            UV(0x9F80 + (UV(0x9F7C) << 2)) = key;
-            UV(0xA000 + (UV(0x9F7C) << 3)) = data[0];
-            UV(0xA004 + (UV(0x9F7C) << 3)) = data[1];
-            UV(0x9F7C) = UV(0x9F7C) + 1;
+            ((long*)SCR_go_GetUniverseInit())[UV(0x9F7C) + 0x27E0] = key;
+            ((long*)SCR_go_GetUniverseInit())[UV(0x9F7C) * 2 + 0x2800] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[UV(0x9F7C) * 2 + 0x2801] = data[1];
+            UV(0x9F7C)++;
         }
-        return;
+        break;
     }
     case 5: {
         long i = 0;
-        long off = 0;
         while (i < UV(0xE8C0)) {
-            if (key == UVU(0xE8C4 + off)) {
-                UV(0xE904 + (i << 3)) = data[0];
-                UV(0xE908 + (i << 3)) = data[1];
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3A31]) {
+                ((long*)SCR_go_GetUniverseInit())[i * 2 + 0x3A41] = data[0];
+                ((long*)SCR_go_GetUniverseInit())[i * 2 + 0x3A42] = data[1];
                 return;
             }
             i++;
-            off += 4;
         }
         if (UV(0xE8C0) >= 0x10) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0xD8);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), s + 0xD8);
         } else {
-            UV(0xE8C4 + (UV(0xE8C0) << 2)) = key;
-            UV(0xE904 + (UV(0xE8C0) << 3)) = data[0];
-            UV(0xE908 + (UV(0xE8C0) << 3)) = data[1];
-            UV(0xE8C0) = UV(0xE8C0) + 1;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE8C0) + 0x3A31] = key;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE8C0) * 2 + 0x3A41] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE8C0) * 2 + 0x3A42] = data[1];
+            UV(0xE8C0)++;
         }
-        return;
+        break;
     }
     case 6: {
         long i = 0;
-        long off = 0;
         while (i < UV(0xE984)) {
-            if (key == UVU(0xE988 + off)) {
-                long base = i * 0x18;
-                UV(0xE9A8 + base) = data[0];
-                UV(0xE9AC + base) = data[1];
-                UV(0xE9B0 + base) = data[2];
-                UV(0xE9B4 + base) = data[3];
-                UV(0xE9B8 + base) = data[4];
-                UV(0xE9BC + base) = data[5];
+            if (key == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3A62]) {
+                ((long*)SCR_go_GetUniverseInit())[i * 6 + 0x3A6A] = data[0];
+                ((long*)SCR_go_GetUniverseInit())[i * 6 + 0x3A6B] = data[1];
+                ((long*)SCR_go_GetUniverseInit())[i * 6 + 0x3A6C] = data[2];
+                ((long*)SCR_go_GetUniverseInit())[i * 6 + 0x3A6D] = data[3];
+                ((long*)SCR_go_GetUniverseInit())[i * 6 + 0x3A6E] = data[4];
+                ((long*)SCR_go_GetUniverseInit())[i * 6 + 0x3A6F] = data[5];
                 return;
             }
             i++;
-            off += 4;
         }
-        if (UV(0xE984) >= 8) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x110);
+        if (UV(0xE984) >= 0x8) {
+            Debug_Error(m_scr, ObjFromPtr(m_obj), s + 0x110);
         } else {
-            UV(0xE988 + (UV(0xE984) << 2)) = key;
-            UV(0xE9A8 + (UV(0xE984) * 0x18)) = data[0];
-            UV(0xE9AC + (UV(0xE984) * 0x18)) = data[1];
-            UV(0xE9B0 + (UV(0xE984) * 0x18)) = data[2];
-            UV(0xE9B4 + (UV(0xE984) * 0x18)) = data[3];
-            UV(0xE9B8 + (UV(0xE984) * 0x18)) = data[4];
-            UV(0xE9BC + (UV(0xE984) * 0x18)) = data[5];
-            UV(0xE984) = UV(0xE984) + 1;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) + 0x3A62] = key;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) * 6 + 0x3A6A] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) * 6 + 0x3A6B] = data[1];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) * 6 + 0x3A6C] = data[2];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) * 6 + 0x3A6D] = data[3];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) * 6 + 0x3A6E] = data[4];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xE984) * 6 + 0x3A6F] = data[5];
+            UV(0xE984)++;
         }
-        return;
+        break;
     }
     case 3: {
         long idx = ChkpPosArray_Find((unsigned long*)((char*)SCR_go_GetUniverseInit() + 0xA108), key, UV(0xA104));
         if (idx >= 0) {
-            idx = idx << 2;
-            UV(0xA908 + idx) = data[0];
-            UV(0xB108 + idx) = data[1];
+            ((long*)SCR_go_GetUniverseInit())[idx + 0x2A42] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[idx + 0x2C42] = data[1];
             return;
         }
         if (UV(0xA100) >= 0x200) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x14C);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), s + 0x14C);
         } else {
-            UV(0xA108 + (UV(0xA100) << 2)) = key;
-            UV(0xA908 + (UV(0xA100) << 2)) = data[0];
-            UV(0xB108 + (UV(0xA100) << 2)) = data[1];
-            UV(0xA100) = UV(0xA100) + 1;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xA100) + 0x2842] = key;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xA100) + 0x2A42] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xA100) + 0x2C42] = data[1];
+            UV(0xA100)++;
         }
-        return;
+        break;
     }
     case 4: {
         long idx = ChkpPosArray_Find((unsigned long*)((char*)SCR_go_GetUniverseInit() + 0xB910), key, UV(0xB90C));
         if (idx >= 0) {
-            idx = idx << 2;
-            UV(0xC4F0 + idx) = data[0];
-            UV(0xD0D0 + idx) = data[1];
+            ((long*)SCR_go_GetUniverseInit())[idx + 0x313C] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[idx + 0x3434] = data[1];
             return;
         }
         if (UV(0xB908) >= 0x2F8) {
-            Debug_Error(m_scr, ObjFromPtr(m_obj), lbl_1_rodata_88E8 + 0x190);
+            Debug_Error(m_scr, ObjFromPtr(m_obj), s + 0x190);
         } else {
-            UV(0xB910 + (UV(0xB908) << 2)) = key;
-            UV(0xC4F0 + (UV(0xB908) << 2)) = data[0];
-            UV(0xD0D0 + (UV(0xB908) << 2)) = data[1];
-            UV(0xB908) = UV(0xB908) + 1;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xB908) + 0x2E44] = key;
+            ((long*)SCR_go_GetUniverseInit())[UV(0xB908) + 0x313C] = data[0];
+            ((long*)SCR_go_GetUniverseInit())[UV(0xB908) + 0x3434] = data[1];
+            UV(0xB908)++;
         }
-        return;
+        break;
     }
     }
-    return;
 }
 
 // ChkPt_LoadingVerbose__14CheckPoint_LIBF6objectl

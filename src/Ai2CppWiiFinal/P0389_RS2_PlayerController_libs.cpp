@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MTH_tt_Matrix44;
 struct Root;
@@ -764,10 +767,13 @@ void OBJ_PosSet_C(OBJ*, MTH_tt_Vector3*);
 void OBJ_ScaleSet_C(OBJ*, float, float, float);
 void OBJ_ControlRenderSet_C(OBJ*, long);
 void MATANIM_SetInt_C(long, long, long, long);
-extern unsigned long lbl_1_bss_E5C;
-extern unsigned long lbl_1_bss_E64;
+static unsigned long lbl_1_bss_E58;
+static unsigned long lbl_1_bss_E5C;
+static unsigned long lbl_1_bss_E60;
+static unsigned long lbl_1_bss_E64;
+static unsigned long lbl_1_bss_E68;
+static unsigned long lbl_1_bss_E6C;
 long SCR_HasLib_C(SCR* scr, unsigned long lib);
-extern unsigned long lbl_1_bss_E58;
 SCR* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
 float OBJ_Dist_C(OBJ* a, OBJ* b);
 struct MTH_tt_Curve;
@@ -1049,7 +1055,7 @@ void RS2_PlayerController_libs::PC_DisplayShootAssistDebug() {
 }
 
 // ---- PC_DisplayGunDebug
-// NONMATCHING: 99.5% owner/col callee-saved registers swapped (r26/r27)
+// NONMATCHING: 99.8% owner/col callee-saved registers swapped (r26/r27); decl order, per-block col, inline col arg, sight wrappers tried
 void RS2_PlayerController_libs::PC_DisplayGunDebug() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* owner;
@@ -1197,18 +1203,16 @@ L28:
 }
 
 // ---- PC_DisplayLockTarget
-// NONMATCHING: 96.3% register assignment: pooled .bss base (K) is r27 in the target, r31 here
 void RS2_PlayerController_libs::PC_DisplayLockTarget(object a, object b) {
-    unsigned long* K = (unsigned long*)&lbl_1_bss_E58;
     SCR2CPP_Context ctx(m_scr);
-    SCR* sm = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, K[1]);
+    SCR* sm = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, lbl_1_bss_E5C);
     if (((EngObj_VT*)SCR_go_GetNativeObject(sm))->f22() != 0) {
         if (*(unsigned long*)((char*)m_initVars + 0x5b4) != (unsigned long)b.m_handle) {
             *(float*)((char*)m_initVars + 0x5bc) = *(float*)((char*)m_initVars + 0x5b8);
         }
         float dist = OBJ_Dist_C((OBJ*)b.m_handle, (OBJ*)a.m_handle);
-        SCR* sm2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, K[0]);
-        SCR* sm3 = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, K[5]);
+        SCR* sm2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, lbl_1_bss_E58);
+        SCR* sm3 = OBJ_GetModifier(m_scr, *(object*)&m_obj, b, lbl_1_bss_E6C);
         if (sm2 == 0) goto DC4;
         if (((EngObj_VT*)SCR_go_GetNativeObject(sm2))->f333() != 1) goto DC4;
         {

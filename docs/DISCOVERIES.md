@@ -1080,3 +1080,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `long n = Count(); long ok = 0; if (n < 6)` emits `li ok,0` after the call like the target.
 - A register swap no declaration order fixes: the original may use a separate counter variable for one loop.
 - Tooling: Python text-mode writes on Windows turn \n into CRLF; open variant files in binary mode.
+
+## Round 6 batch 26 (P0292 CheckPoint_LIB 23/23, P0166 Sheriff 35/35, P0271 SwitchWMP 84/84, P0030 Enemy 56/56, P0389 46/47)
+- Float if/else diamond turned into an mfcr/extrwi double test: a dead self-assignment in one branch (`side = side;`)
+  gives the plain branch layout.
+- Pooled bss whose statics live in another file of the same unit: define them as SEPARATE statics in address order with
+  the three pooling pragmas in your file (a single `static X[6]` array counts as one object: no pooled base).
+- Three float stores sharing one m_initVars load: through a pointer local (`T* d = &IV(off); d->x = ...;`).
+- Universe-table loops (addis rIdx,1 + subi + lwzx): index through a `long*` (`[i + K/4]`) for key and data arrays,
+  multiply in the index (`i * 2`, `i * 6`), not byte offsets.

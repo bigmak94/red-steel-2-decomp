@@ -190,7 +190,6 @@ static long lbl_1_bss_5D0;
 inline long SH_Bank(const object& o, MTH_tt_Vector3* b) { OBJ_BankingGet_C((OBJ*)o.m_handle, b); return 0; }
 inline void SH_Sight(const object& o, MTH_tt_Vector3* s, long) { OBJ_SightGet_C((OBJ*)o.m_handle, s); }
 
-// NONMATCHING: 98% loop counter register assignment and 12-byte temp frame layout differ
 // Init: _SafePlaceManager_Sheriff_Init__28RS2_SafePlaceManager_SheriffFv
 long RS2_SafePlaceManager_Sheriff::_SafePlaceManager_Sheriff_Init() {
     SCR_tt_Signal_ sigDestroy;
@@ -198,6 +197,8 @@ long RS2_SafePlaceManager_Sheriff::_SafePlaceManager_Sheriff_Init() {
     MTH_tt_Vector3 tv;
     long off;
     long i;
+    long k;
+    long j;
     long m;
     OBJ* mainAct;
     void* p;
@@ -221,10 +222,10 @@ L5FB8:
     IVP(0xC) = OBJ_MDFGet_C(m_obj, 0x35, 0);
     SCR_SetMetaLabel(1);
 L5FF8:
-    i = 0;
+    k = 0;
     goto L60BC;
 L6000:
-    if (i++ == 0) goto L60B0;
+    if (k++ == 0) goto L60B0;
     return 1;
 L6018:
     if (IVP(0x18) == 0) goto L604C;
@@ -243,16 +244,16 @@ L604C:
     p = SCR_go_GetNativeObject((SCR*)IVP(0x18));
     IVP(0x14) = ((RS2_PlayerController_libs*)p)->PC_GetInput();
 L60B0:
-    if (i-- != 0) goto L6018;
+    if (k-- != 0) goto L6018;
 L60BC:
     if (SCR_i_GetMetaLabel() != 0) goto L6000;
     IVL(0x260) = 1;
     SCR_SetMetaLabel(2);
 L60DC:
-    i = 0;
+    j = 0;
     goto L612C;
 L60E4:
-    if (i++ == 0) goto L6120;
+    if (j++ == 0) goto L6120;
     return 1;
 L60FC:
     if (IVL(0x260) != 0) goto L6118;
@@ -261,7 +262,7 @@ L60FC:
 L6118:
     SafePlaceManager_Sheriff_DuplicateGunz();
 L6120:
-    if (i-- != 0) goto L60FC;
+    if (j-- != 0) goto L60FC;
 L612C:
     if (SCR_i_GetMetaLabel() != 0) goto L60E4;
     IVL(0x60) = MATANIM_CreateGlobalAnim_C(MAT_KeyGet_C(VIS_MaterialGet_C((VIS*)OBJ_MDFGet_C((OBJ*)IVP(0x58), 3, 0))), 3);
@@ -302,13 +303,16 @@ L6238:
     IVL(0x294) = MATANIM_CreateInstanceAnim_C((VIS*)OBJ_MDFGet_C((OBJ*)MV(0x90), 3, 0), 0);
     MATANIM_SUBTEX_SetInt_C(IVL(0x294), 0, 1, 0x1a, 1);
     SafePlaceManager_Sheriff_Weapon_CheckAbilities();
-    IVF(0x178) = 0.2f;
-    IVF(0x17C) = 0.0f;
-    IVF(0x180) = 0.04f;
-    IVL(0x174) = 1;
     tv.x = 0.2f;
     tv.y = 0.0f;
     tv.z = 0.04f;
+    {
+        MTH_tt_Vector3* d = (MTH_tt_Vector3*)&IVF(0x178);
+        d->x = tv.x;
+        d->y = tv.y;
+        d->z = tv.z;
+    }
+    IVL(0x174) = 1;
     ((void (*)(SCR_tt_Signal_*, SCR*, char*, SigFn))SCR_CreateSignal)(&sigDestroy, m_scr, (char*)"SafePlaceManager_Sheriff_OnDestroy", &RS2_SafePlaceManager_Sheriff_libs::TRIGGER_SafePlaceManager_Sheriff_OnDestroy);
     SCR_CBAdd_C(m_scr, 0xDFFFF, &sigDestroy);
     ((void (*)(SCR_tt_Signal_*, SCR*, char*, SigFn))SCR_CreateSignal)(&sigLoad, m_scr, (char*)"SafePlaceManager_Sheriff_OnLoad", &RS2_SafePlaceManager_Sheriff_libs::TRIGGER_SafePlaceManager_Sheriff_OnLoad);

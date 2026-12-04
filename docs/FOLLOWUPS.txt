@@ -249,3 +249,5 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   SfxManager_LastInit duplicates slot 0 (m_initVars+0x9AE8) every pass (was slot i).
 - Logic change (round 6 batch 21): P0061 FightWave_SpawnOneEnemy_SpawnPoints debug string " For Group n\xB0" (was
   truncated to "\xB0").
+- Logic change following the binary (round 6 batch 26, review): P0030 Enemy_GetEnemyOnMySide side test
+  (d2 <= 0 && side == 0) || (d2 > 0 && side == 1) (side == 0 picked enemies on the wrong side).
