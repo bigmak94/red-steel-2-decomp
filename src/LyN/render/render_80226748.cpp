@@ -1,0 +1,283 @@
+// K3D material loader, WiiGlow side and shared FAT helpers (objects: WiiSubsurface 0x44, WiiGlow 0x30).
+// Names: "K3D_material_WiiSubsurface" (lbl_8042BA48), "K3D_material_WiiGlow" (lbl_8042BAEC).
+// VR port: these records carry the per-material shader/texture state the PC renderer will need to rebuild.
+#include "LyN/lyn.h"
+
+extern char lbl_804A807C[];          // K3D manager (heap table at +0x388, 0x2c-byte entries)
+extern char lbl_8045F410[];          // WiiGlow vtable
+extern char lbl_8042BA48[];          // "K3D_material_WiiSubsurface"
+extern char lbl_8042BAEC[];          // "K3D_material_WiiGlow"
+extern char lbl_8042B9C0[];          // FAT0014 message format
+extern char lbl_8042BA30[];          // "WiiSubsurface Material"
+extern char lbl_8042BA68[];          // FAT0014 message format (glow)
+extern char lbl_8042BAD8[];          // "WiiGlow Material"
+extern void* lbl_8054E178;           // global render object (sda21)
+extern "C" void fn_8026EA58(void);   // callback passed to fn_800312A4
+
+extern "C" void fn_80226F68(void* self, long kind);            // K3D_Material base ctor
+extern "C" void fn_80226FE4(void* self, long flags);           // K3D_Material base dtor
+extern "C" void fn_800403C4(void* mgr, void* p);               // free
+extern "C" void* fn_800400DC(void* mgr, unsigned long size, void* heap);   // alloc
+extern "C" void* fn_802CC540(long which);                      // heap table lookup
+extern "C" void fn_80083024(const char* fmt, const char* name, ...);       // K3D message printer
+extern "C" void fn_800312A4(unsigned long id, void* slot, void* cb, long a, long b);   // resource bind
+extern "C" unsigned long fn_80026B40(void);
+extern "C" long fn_802272C4(void* self, void* data);           // read block, bytes consumed
+extern "C" long fn_8022C824(void* data, void* dst);            // read record, bytes consumed
+extern "C" unsigned long fn_80226EA4(unsigned long word);      // flag word transform
+extern "C" void fn_80227CE4(void* self);
+extern "C" void fn_80226C5C(void);
+
+extern "C" unsigned long fn_8002CCDC(void* cursor, long mode, long a, long b);   // u32
+extern "C" unsigned long fn_8002CD98(void* cursor, long mode, long a);           // u32
+extern "C" float fn_8002CE54(void* cursor, long mode, long a);                   // float
+extern "C" unsigned char fn_8002C964(void* cursor, long mode, long a);           // u8
+
+struct K3D_MatSub {                  // material state block, object +0x20
+    unsigned char b00, b01, b02, b03;   // 0x00
+    unsigned long w04;                  // 0x04
+    char p08[4];
+    unsigned char b0c;                  // 0x0c
+    char p0d[0x37];
+    unsigned char b44;                  // 0x44
+    char p45[0x0f];
+    unsigned long w54;                  // 0x54
+    char p58[4];
+    unsigned char b5c;                  // 0x5c
+    char p5d[0x37];
+    unsigned char b94, b95, b96;        // 0x94..0x96
+    char p97[0x15];
+    unsigned char bac;                  // 0xac
+    char pad_ad[0x37];
+    unsigned char be4, be5, be6;        // 0xe4..0xe6
+};
+
+struct K3D_Mat {                     // material object (WiiSubsurface 0x44, WiiGlow 0x30)
+    void* vtbl;                         // 0x00
+    unsigned long w04;                  // 0x04 flag word (bit fields, see fn_80226C60)
+    char x08[4];                        // 0x08
+    unsigned char b0c;                  // 0x0c
+    char p0d[7];
+    long x14;                           // 0x14 record size
+    char p18[8];
+    K3D_MatSub* sub;                    // 0x20
+    char p24[8];
+    long x2c;                           // 0x2c
+    float x30;                          // 0x30
+    float v34[2];                       // 0x34
+    float x3c;                          // 0x3c
+    float x40;                          // 0x40
+    unsigned char b44, b45, b46;        // 0x44..0x46
+    char p47;
+    unsigned long x48;                  // 0x48
+    unsigned long x4c;                  // 0x4c
+};
+
+// Name of the WiiSubsurface material type.
+extern "C" void* fn_80226748() {
+    return lbl_8042BA48;
+}
+
+// Same name getter, second entry point.
+extern "C" void* fn_80226754() {
+    return lbl_8042BA48;
+}
+
+// Object size of the WiiSubsurface material.
+extern "C" long fn_80226760() {
+    return 0x44;
+}
+
+// Factory: allocate a WiiSubsurface material from the K3D heap, construct it, then let it load itself
+// (vtable slot 15) from parent with kind arg.
+extern "C" K3D_Mat* fn_8022648C(K3D_Mat* self);
+extern "C" K3D_Mat* fn_8022680C(K3D_Mat* self);
+// NONMATCHING: 78% heap-table lookup and vtable load scheduled differently
+extern "C" void* fn_80226768(void* parent, long arg) {
+    void* tbl = fn_802CC540(0);
+    char* mgr = lbl_804A807C;
+    long e = 0;
+    if (tbl) e = ((long*)tbl)[*(long*)(mgr + 0x388)];
+    void* heap = *(void**)(mgr + e * 0x2c + 0x3c);
+    K3D_Mat* obj = (K3D_Mat*)fn_800400DC(mgr, 0x44, heap);
+    if (obj) obj = fn_8022648C(obj);
+    typedef void (*LoadFn)(void*, void*, long);
+    (*(LoadFn**)obj)[15](obj, parent, arg);
+    return obj;
+}
+
+// Deleting destructor of the WiiGlow material (vtable slot 2).
+extern "C" K3D_Mat* fn_80226854(K3D_Mat* self, long del) {
+    if (self) {
+        fn_80226FE4(self, 0);
+        if ((short)del > 0) fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
+}
+
+// WiiGlow default state.
+// NONMATCHING: 96% register order of the state stores
+extern "C" long fn_802268B0(K3D_Mat* self) {
+    unsigned long zero = 0;
+    self->x2c = 1;
+    self->x14 = 0x20;
+    self->sub->b0c = 0;
+    self->sub->b44 = 1;
+    self->sub->w04 = (self->sub->w04 & 0x7fffffff) | (zero << 31);
+    fn_80226C5C();
+    return 1;
+}
+
+// Record size of the WiiGlow material (vtable slot 3).
+extern "C" long fn_80226908(K3D_Mat* self) {
+    self->x14 = 0x20;
+    return 0x20;
+}
+
+// Reads a WiiGlow material record from the FAT data at data. Returns bytes consumed, 0 on error.
+// NONMATCHING: 99% register numbering (ver/data swapped)
+extern "C" long fn_80226918(K3D_Mat* self, void* data) {
+    void* cur = data;
+    unsigned long ver = fn_8002CCDC(&cur, 2, 0, 0);
+    if (ver > 4) {
+        fn_80083024(lbl_8042BA68, lbl_8042BAD8, ver, 4);
+        return 0;
+    }
+    self->x2c = fn_8002CCDC(&cur, 2, 0, 0);
+    if (ver < 3) {
+        fn_8002CE54(&cur, 2, 0);
+        if (ver < 2) {
+            fn_8002CE54(&cur, 2, 0);
+            if (ver == 1) fn_8002CE54(&cur, 2, 0);
+        }
+    } else {
+        cur = (char*)cur + fn_802272C4(self, cur);
+        typedef long (*SizeFn)(void*);
+        SizeFn* vt = *(SizeFn**)self;
+        self->x14 = vt[5](self);
+    }
+    return (char*)cur - (char*)data;
+}
+
+// Name of the WiiGlow material type.
+extern "C" void* fn_80226A2C() {
+    return lbl_8042BAEC;
+}
+
+// Same name getter, second entry point.
+extern "C" void* fn_80226A38() {
+    return lbl_8042BAEC;
+}
+
+// Object size of the WiiGlow material.
+extern "C" long fn_80226A44() {
+    return 0x30;
+}
+
+// Factory for the WiiGlow material (same scheme as fn_80226768, 0x30-byte object).
+// NONMATCHING: 78% same factory shape as fn_80226768, size 0x30
+extern "C" void* fn_80226A4C(void* parent, long arg) {
+    void* tbl = fn_802CC540(0);
+    char* mgr = lbl_804A807C;
+    long e = 0;
+    if (tbl) e = ((long*)tbl)[*(long*)(mgr + 0x388)];
+    void* heap = *(void**)(mgr + e * 0x2c + 0x3c);
+    K3D_Mat* obj = (K3D_Mat*)fn_800400DC(mgr, 0x30, heap);
+    if (obj) obj = fn_8022680C(obj);
+    typedef void (*LoadFn)(void*, void*, long);
+    (*(LoadFn**)obj)[15](obj, parent, arg);
+    return obj;
+}
+
+// (defined after its caller fn_80226A4C, as in the original TU order, so it is not inlined)
+// Ctor of the WiiGlow material: base ctor (kind 1), vtable, default state.
+extern "C" long fn_802268B0(K3D_Mat* self);
+extern "C" K3D_Mat* fn_8022680C(K3D_Mat* self) {
+    fn_80226F68(self, 1);
+    self->vtbl = lbl_8045F410;
+    fn_802268B0(self);
+    return self;
+}
+
+// Applies the global render scale (lbl_8054E178 -> cfg +0x430 -> +0xec) to the 4 packed bytes of the
+// material state. Only the first branch touches bytes 0..2, the second only byte 3.
+// NONMATCHING: 88% scale reloads and bit-insert shapes differ; stack copy-back matches asm
+extern "C" void fn_80226AF0(K3D_Mat* self) {
+    char* g = (char*)lbl_8054E178;
+    char* cfg = *(char**)(g + 0x430);
+    if (cfg && *(void**)(*(char**)(g + 0x118) + 0xb0) && *(void**)(g + 0xc8)) {
+        K3D_MatSub* sub = self->sub;
+        unsigned long tmp = *(unsigned long*)sub;
+        if (sub->b44 == 0) {
+            sub->b00 = (*(float*)(cfg + 0xec)) * (float)sub->b00;
+            sub->b01 = (*(float*)(cfg + 0xec)) * (float)sub->b01;
+            sub->b02 = (*(float*)(cfg + 0xec)) * (float)sub->b02;
+        } else {
+            sub->b03 = (*(float*)(cfg + 0xec)) * (float)sub->b03;
+        }
+        fn_80227CE4(self);
+        unsigned char* t = (unsigned char*)&tmp;
+        sub->b00 = t[0];
+        sub->b01 = t[1];
+        sub->b02 = t[2];
+        sub->b03 = t[3];
+    } else {
+        fn_80227CE4(self);
+    }
+}
+
+// Empty slots (asm: blr only).
+extern "C" void fn_80226C58() {
+}
+
+extern "C" void fn_80226C5C() {
+}
+
+// Shared reader for the flag word, the sub-records and the 3 state bytes. data is the cursor start.
+// Returns bytes consumed, 0 if the record header is missing.
+// NONMATCHING: 82% bit-field inserts emitted as shifts, data/self registers swapped
+extern "C" long fn_80226C60(void* data, K3D_Mat* self) {
+    void* cur = data;
+    self->w04 = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long w = fn_80226EA4(self->w04);
+    unsigned long a = (w >> 16) & 3;
+    a = ((a << 1) | (a >> 1)) & 3;
+    w = (w & ~0x30000ul) | (a << 16);
+    self->x48 = 0;
+    self->x4c = 0;
+    unsigned long b = (w >> 12) & 3;
+    b = ((b << 1) | (b >> 1)) & 3;
+    w = (w & ~0x3000ul) | (b << 12);
+    self->w04 = w;
+
+    unsigned long id = fn_8002CCDC(&cur, 2, 0, 0);
+    if (!((w >> 30) & 1) || !(w >> 31)) id = 0;
+    if (id) fn_800312A4(id, &self->x48, (void*)fn_8026EA58, 0, 0);
+
+    unsigned long id2 = fn_8002CCDC(&cur, 2, 0, 0);
+    if (!((self->w04 >> 21) & 1)) id2 = 0;
+    if (id2) fn_800312A4(id2, &self->x4c, (void*)fn_8026EA58, 0, 0);
+
+    fn_8002CCDC(&cur, 2, 0, 0);
+    self->vtbl = (void*)fn_80026B40();
+
+    long n = fn_8022C824(cur, self->x08);
+    if (!n) return 0;
+    cur = (char*)cur + n;
+
+    if (self->b0c > 4) self->b0c = 0;
+    self->b44 = fn_8002C964(&cur, 2, 0);
+    self->b45 = fn_8002C964(&cur, 2, 0);
+    self->b46 = fn_8002C964(&cur, 2, 0);
+    if (self->b44 >= 0x1f) self->b44 = 0;
+    else if (self->b44 == 2) self->b44 = 1;
+    else if (self->b44 == 8) self->b44 = 7;
+
+    if (id == 0) self->w04 &= ~0x40000000ul;
+    if (id2 == 0) {
+        unsigned long t = (self->w04 >> 22) & 1;
+        self->w04 = (self->w04 & ~(1ul << 21)) | (t << 21);
+        self->w04 &= ~(1ul << 23);
+    }
+    return (char*)cur - (char*)data;
+}
