@@ -178,40 +178,33 @@ public:
     long PC_GetInput();
 };
 
-static void* s_bss538;
+static void* lbl_1_bss_538;
 
+inline vector SPS_PosOf(const object& o) { vector r; OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&r); return r; }
+inline vector SPS_SightOf(const object& o) { vector r; OBJ_SightGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&r); return r; }
+inline vector SPS_BankOf(const object& o) { vector r; OBJ_BankingGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&r); return r; }
+inline void SPS_PosSetCut(OBJ* o, const vector& v) { OBJ_PosSetCut_C(o, (MTH_tt_Vector3*)&v); }
+inline void SPS_SightSet(OBJ* o, const vector& a, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline __attribute__((always_inline)) void* SPS_IngrUnk8(Ingredient_LIB* ing) { SCR_tt_MemoContext_ mc; SCR2CPP_PushContext(mc, ing->m_scr); void* q = *(void**)(*(char**)((char*)ing + 0x8)); SCR2CPP_PopContext(mc); return q; }
 #define IVP(o) (*(void**)((char*)m_initVars + (o)))
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 #define IVF(o) (*(float*)((char*)m_initVars + (o)))
 #define MVP(o) (*(void**)((char*)m_vars + (o)))
 
-// NONMATCHING: 99.9% loop counter registers (r29/r30) and operand order of the m_vars address add
 long RS2_SafePlaceManager_Saloon::_SafePlaceManager_Saloon_Init() {
-    long r30;
+    long w;
     long r29;
     if (SCR_i_GetMetaLabel() == 1) goto L_CFA4;
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x1391c) == 0) goto L_CF58;
-    r30 = 0;
-    r29 = 0;
-    do {
-        OBJ_ControlRenderSet_C((OBJ*)MVP(0x3c + r29), 0);
-        r30++;
-        r29 += 4;
-    } while (r30 < 4);
-    r29 = 0;
-    r30 = 0;
-    do {
-        OBJ_ControlRenderSet_C((OBJ*)(*(void**)((char*)m_vars + r30 + 0x4c)), 0);
-        r29++;
-        r30 += 4;
-    } while (r29 < 6);
-    r29 = 0;
-    r30 = 0;
-    do {
-        OBJ_ControlRenderSet_C((OBJ*)(*(void**)((char*)m_vars + r30 + 0x64)), 0);
-        r29++;
-        r30 += 4;
-    } while (r29 < 4);
+    for (r29 = 0; r29 < 4; r29++) {
+        OBJ_ControlRenderSet_C((OBJ*)(*(void**)((char*)m_vars + r29 * 4 + 0x3c)), 0);
+    }
+    for (r29 = 0; r29 < 6; r29++) {
+        OBJ_ControlRenderSet_C((OBJ*)(*(void**)((char*)m_vars + r29 * 4 + 0x4c)), 0);
+    }
+    for (r29 = 0; r29 < 4; r29++) {
+        OBJ_ControlRenderSet_C((OBJ*)(*(void**)((char*)m_vars + r29 * 4 + 0x64)), 0);
+    }
     OBJ_ControlRenderSet_C((OBJ*)MVP(0x1c), 0);
     OBJ_ControlRenderSet_C((OBJ*)MVP(0x20), 0);
     OBJ_ControlApplySet_C(m_obj, 0);
@@ -222,10 +215,10 @@ L_CF58:
     IVL(0x34) = 0;
     SCR_SetMetaLabel(1);
 L_CFA4:
-    r29 = 0;
+    w = 0;
     goto L_D068;
 L_CFAC:
-    if (r29++ == 0) goto L_D05C;
+    if (w++ == 0) goto L_D05C;
     return 1;
 L_CFC4:
     if (IVP(0x18) != 0 && IVP(0x10) != 0 && IVP(0x14) != 0) {
@@ -242,7 +235,7 @@ L_CFC4:
         IVL(0x14) = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x18)))->PC_GetInput();
     }
 L_D05C:
-    if (r29-- != 0) goto L_CFC4;
+    if (w-- != 0) goto L_CFC4;
 L_D068:
     if (SCR_i_GetMetaLabel() != 0) goto L_CFAC;
     {
@@ -280,11 +273,10 @@ L_D068:
     SafePlaceManager_Saloon_Armor_CheckAbilities();
     SafePlaceManager_Saloon_FK_CheckAbilities();
     SafePlaceManager_Saloon_Health_CheckAbilities();
-    SCR_TrackCurChange_C((SCR_tt_Function_*)s_bss538);
+    SCR_TrackCurChange_C((SCR_tt_Function_*)lbl_1_bss_538);
     return 2;
 }
 
-// NONMATCHING: 99.8% stack slot order of the object/vector temporaries in the snap block
 long RS2_SafePlaceManager_Saloon::_SafePlaceManager_Saloon_Loop() {
     if (IVL(0x190) != 0) {
         float dt = TIME_GetDT_C();
@@ -292,30 +284,13 @@ long RS2_SafePlaceManager_Saloon::_SafePlaceManager_Saloon_Loop() {
         if (!(IVF(0x194) <= 0.0f)) goto L_END;
         IVL(0x190) = 0;
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x10)))->PawnPlr_Reset();
-        object o10 = LibIngredient_GetSnapObj();
-        MTH_tt_Vector3 p38;
-        OBJ_PosGet_C((OBJ*)o10.m_handle, &p38);
-        OBJ_PosSetCut_C(MDF_OwnerGet_C((MDF*)IVP(0x10)), &p38);
-        object o8 = LibIngredient_GetSnapObj();
-        MTH_tt_Vector3 p20;
-        OBJ_BankingGet_C((OBJ*)o8.m_handle, &p20);
-        object oc = LibIngredient_GetSnapObj();
-        MTH_tt_Vector3 p2c;
-        OBJ_SightGet_C((OBJ*)oc.m_handle, &p2c);
-        OBJ_SightSet_C(MDF_OwnerGet_C((MDF*)IVP(0x10)), &p2c, &p20);
+        SPS_PosSetCut(MDF_OwnerGet_C((MDF*)IVP(0x10)), SPS_PosOf(LibIngredient_GetSnapObj()));
+        SPS_SightSet(MDF_OwnerGet_C((MDF*)IVP(0x10)), SPS_SightOf(LibIngredient_GetSnapObj()), SPS_BankOf(LibIngredient_GetSnapObj()));
         goto L_END;
     }
-    {
-        Ingredient_LIB* ing = this;
-        void* q;
-        {
-            SCR2CPP_Context ctx(ing->m_scr);
-            q = *(void**)(*(char**)((char*)ing + 0x8));
-        }
-        if (q == 0) {
-            SafePlaceManager_Shop_CheckPlayerPresence();
-            goto L_6EC;
-        }
+    if (SPS_IngrUnk8(this) == 0) {
+        SafePlaceManager_Shop_CheckPlayerPresence();
+        goto L_6EC;
     }
     if (IVL(0x44) != 0) goto L_668;
     SafePlaceManager_Shop_Menu_Open();
@@ -367,7 +342,7 @@ RS2_SafePlaceManager_Saloon::~RS2_SafePlaceManager_Saloon() {}
 RS2_SafePlaceManager_Saloon* RS2_SafePlaceManager_Saloon::Create(SCR* scr) { return new RS2_SafePlaceManager_Saloon(scr); }
 void RS2_SafePlaceManager_Saloon::StaticInit() {
     RS2_SafePlaceManager_Saloon_libs::StaticInit();
-    s_bss538 = (void*)LOA_pt_KeySearchRealAddress(0x0E3071F3, 0);
+    lbl_1_bss_538 = (void*)LOA_pt_KeySearchRealAddress(0x0E3071F3, 0);
 }
 void RS2_SafePlaceManager_Saloon::Init(SCR* scr) {}
 #pragma push

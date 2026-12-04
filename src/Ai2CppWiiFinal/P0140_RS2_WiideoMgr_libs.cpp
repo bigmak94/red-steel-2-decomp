@@ -1,5 +1,5 @@
 #include "ai2cpp/interfaces.h"
-object lbl_1_bss_50C;  // constructed by this unit's static initializer (fn_1_D565C)
+#pragma pool_data on
 
 // Helper classes of other scripts (only the methods used here are declared; defined elsewhere).
 class RS2_Menu_libs { public: void Menu_Enable(long); void Menu_PushMagmaContext(long); void Menu_PopMagmaContext(long); };
@@ -46,8 +46,10 @@ struct RS2_WiideoMgr_InitVars {
 
 // Statics of the manager (three words, filled by WiideoMgr_Functions_StaticInit).
 static void* lbl_1_bss_508;
-static void* s_bss50C;
-static void* s_bss510;
+object lbl_1_bss_50C;  // constructed by this unit's static initializer (fn_1_D565C)
+static void* lbl_1_bss_510;
+#define s_bss50C (*(void**)&lbl_1_bss_50C)
+#define s_bss510 lbl_1_bss_510
 
 struct ViD_tt_Stock_ {
     long f00; long f04; long f08; long f0C; long f10;
@@ -334,17 +336,11 @@ void RS2_WiideoMgr_libs::Init(SCR* scr) {
     m_WiideoMgr_Public_Init_18 = WiideoMgr_Public_Init(scr);
 }
 
-// NONMATCHING: 99.6% last two stores pick a different base register/relocation; pragma keeps base computed first
-#pragma push
-#pragma opt_propagation off
-// NONMATCHING: 99.6%
 void RS2_WiideoMgr_libs::WiideoMgr_Functions_StaticInit() {
-    void** p = &lbl_1_bss_508;
-    p[2] = LOA_pt_KeySearchRealAddress(0x4d315092, 0);
-    p[1] = LOA_pt_KeySearchRealAddress(0x0b301ef0, 0);
-    p[0] = LOA_pt_KeySearchRealAddress(0x07303656, 0);
+    lbl_1_bss_510 = LOA_pt_KeySearchRealAddress(0x4d315092, 0);
+    lbl_1_bss_50C.m_handle = LOA_pt_KeySearchRealAddress(0x0b301ef0, 0);
+    lbl_1_bss_508 = LOA_pt_KeySearchRealAddress(0x07303656, 0);
 }
-#pragma pop
 
 void* RS2_WiideoMgr_libs::WiideoMgr_Functions_Init(SCR* scr) {
     return 0;

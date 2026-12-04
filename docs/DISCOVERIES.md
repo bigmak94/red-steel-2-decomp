@@ -666,3 +666,17 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Unary-minus temps in argument order (`SightSet(o, &-Sight, &-Bank)`) need an inline wrapper with `const vector&`.
 - Open: WeaponGetDataSets (P0118/P0119) `addi r4,r31,0` vs our `mr`: pooled data; file-wide `#pragma pool_data on`
   breaks other functions unless float literals become extern constants.
+
+## Round 5 batch 4 (+24 OK; P0136, P0138, P0140, P0144, P0147, P0148 fully matched)
+- Frame too small and computed vectors never used: they are fields of the struct passed to the next call
+  (ViD_tt_Stock_ is 0x8C bytes: position +0x50, sight +0x5C).
+- Temps of two sibling blocks with swapped slots: wrap the one that needs the higher slots in extra `{ { } }`
+  (deeper nesting gets higher slots).
+- Inlined `vector != zero` reading the zero vector from its slot: `const vector& z = Ref(vector(0,0,0));
+  if (z.x != v.x || ...)` with an inline identity `Ref`.
+- `{ long rv = (sel > 0) ? 2 : 1; return rv; }` computes before the context pop into a saved register;
+  `(sel > 0) + 1` is moved after the pop.
+- Vtable pointer at +4: dummy class `: public virtual SCR2CPP_Root` with macro-generated filler virtuals.
+- `const object a, const object b` on the definition fixes swapped argument copies when passed straight on by value.
+- Jump table out-of-range branch to the same address as case 0: `case 0: default:`.
+- P0140 StaticInit: statics defined once each in address order with `#pragma pool_data on` at the top of the file.

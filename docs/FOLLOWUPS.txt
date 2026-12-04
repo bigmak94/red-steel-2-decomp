@@ -103,3 +103,11 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   0x414==1 || 0x418==1 || vars+0x10==0 (was inverted); P0130 Enemy_ManageDrones 0x2c80 update and active-enemy loop
   inside if (count > 0), GotoState_Death uses real virtuals Actor_IsActive / Actor_SetHealth(0); P0135
   DummyTuto_Kill 0x10c/0x20c StopControlled check inside if (!OBJ_IsDuplicated).
+- Logic changes following the binary (round 5 batch 4, review): P0136 DummyTuto_Reset teleport destination and
+  facing now written into ViD_tt_Stock_ (+0x50 / +0x5C) (were computed and dropped); PlayHit / PlayWrongHit
+  constant 0.2f (was 0.4f), SfxManager_Fx_Launch object args swapped back, third vector -sight (was zero), float arg
+  1.0f, second branch passes normalised pos - IV(0xd8) (was uninitialised); P0148 MSGLIB_DoAction unknown actions
+  print the "unrecognized" trace (case 0: default:).
+- Which unit emits the weak __dt__15SCR2CPP_ContextFv: P0147 no longer emits it (context guard moved into an
+  always_inline helper), P0087 forces it with a dummy helper. Check against the original per-unit symbol lists
+  before the full RSO link.

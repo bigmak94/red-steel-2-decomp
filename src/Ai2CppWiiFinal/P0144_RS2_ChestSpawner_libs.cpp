@@ -43,6 +43,9 @@ void* SCR_go_GetUniverseInit();
 void* SCR_go_GetNativeObject(SCR* scr);
 inline vector OBJ_BankingVec(OBJ* o) { vector v; OBJ_BankingGet_C(o, &v); return v; }
 inline vector OBJ_SightVec(OBJ* o) { vector v; OBJ_SightGet_C(o, &v); return v; }
+inline vector CS_PosOf(OBJ* o) { vector v; OBJ_PosGet_C(o, &v); return v; }
+inline vector CS_HorizOf(OBJ* o) { vector v; OBJ_HorizonGet_C(o, &v); return v; }
+inline vector CS_Scale(const vector& v, float f) { return vector(v.x * f, v.y * f, v.z * f); }
 struct ObjFromHandle : object {
     ObjFromHandle(long h) { m_handle = (void*)h; }
 };
@@ -84,7 +87,6 @@ long RS2_ChestSpawner_libs::TRIGGER_ChestSpawner_Spawn_CB(void* self, ViD_tt_Sto
     return ((RS2_ChestSpawner_libs*)self)->ChestSpawner_Spawn_CB(stk);
 }
 
-// NONMATCHING: 99% stack slot order of block temporaries
 // ChestSpawner_FillPos__21RS2_ChestSpawner_libsFlP6vector
 void RS2_ChestSpawner_libs::ChestSpawner_FillPos(long mode, vector* out) {
     SCR2CPP_Context ctx(m_scr);
@@ -93,124 +95,39 @@ void RS2_ChestSpawner_libs::ChestSpawner_FillPos(long mode, vector* out) {
     case 0:
     case 2:
         if (mode != 2) {
-            vector t224;
-            OBJ_PosGet_C(m_obj, &t224);
-            *out = t224;
-            vector t200;
-            OBJ_HorizonGet_C(m_obj, &t200);
-            float k1 = 0.6f;
-            vector t20c(t200.x * k1, t200.y * k1, t200.z * k1);
-            vector t218 = *out + t20c;
-            *(out + 1) = t218;
-            vector t1dc;
-            OBJ_HorizonGet_C(m_obj, &t1dc);
-            float k2 = 0.6f;
-            vector t1e8(t1dc.x * k2, t1dc.y * k2, t1dc.z * k2);
-            vector t1f4 = *out - t1e8;
-            *(out + 2) = t1f4;
+            *out = CS_PosOf(m_obj);
+            *(out + 1) = *out + CS_Scale(CS_HorizOf(m_obj), 0.6f);
+            *(out + 2) = *out - CS_Scale(CS_HorizOf(m_obj), 0.6f);
         } else {
-            vector t1ac;
-            OBJ_HorizonGet_C(m_obj, &t1ac);
-            float k3 = 0.4f;
-            vector t1b8(t1ac.x * k3, t1ac.y * k3, t1ac.z * k3);
-            vector t1c4;
-            OBJ_PosGet_C(m_obj, &t1c4);
-            vector t1d0 = t1c4 + t1b8;
-            *out = t1d0;
-            vector t17c;
-            OBJ_HorizonGet_C(m_obj, &t17c);
-            float k4 = 0.4f;
-            vector t188(t17c.x * k4, t17c.y * k4, t17c.z * k4);
-            vector t194;
-            OBJ_PosGet_C(m_obj, &t194);
-            vector t1a0 = t194 - t188;
-            *(out + 1) = t1a0;
+            *out = CS_PosOf(m_obj) + CS_Scale(CS_HorizOf(m_obj), 0.4f);
+            *(out + 1) = CS_PosOf(m_obj) - CS_Scale(CS_HorizOf(m_obj), 0.4f);
         }
         break;
-    case 4: {
-        vector t170;
-        OBJ_PosGet_C(m_obj, &t170);
-        *out = t170;
-        vector t14c;
-        OBJ_BankingGet_C(m_obj, &t14c);
-        float k5 = 0.9f;
-            vector t158(t14c.x * k5, t14c.y * k5, t14c.z * k5);
-        vector t164 = *out + t158;
-        *(out + 1) = t164;
-        vector t128;
-        OBJ_BankingGet_C(m_obj, &t128);
-        float k6 = 0.8f;
-            vector t134(t128.x * k6, t128.y * k6, t128.z * k6);
-        vector t140 = *(out + 1) + t134;
-        *(out + 2) = t140;
+    case 4:
+        *out = CS_PosOf(m_obj);
+        *(out + 1) = *out + CS_Scale(OBJ_BankingVec(m_obj), 0.9f);
+        *(out + 2) = *(out + 1) + CS_Scale(OBJ_BankingVec(m_obj), 0.8f);
         break;
-    }
-    case 6: {
-        vector t11c;
-        OBJ_PosGet_C(m_obj, &t11c);
-        *out = t11c;
-        vector t0f8;
-        OBJ_BankingGet_C(m_obj, &t0f8);
-        float k7 = 0.95f;
-            vector t104(t0f8.x * k7, t0f8.y * k7, t0f8.z * k7);
-        vector t110 = *out + t104;
-        *(out + 1) = t110;
-        vector t0d4;
-        OBJ_BankingGet_C(m_obj, &t0d4);
-        float k8 = 0.83f;
-            vector t0e0(t0d4.x * k8, t0d4.y * k8, t0d4.z * k8);
-        vector t0ec = *(out + 1) + t0e0;
-        *(out + 2) = t0ec;
+    case 6:
+        *out = CS_PosOf(m_obj);
+        *(out + 1) = *out + CS_Scale(OBJ_BankingVec(m_obj), 0.95f);
+        *(out + 2) = *(out + 1) + CS_Scale(OBJ_BankingVec(m_obj), 0.83f);
         break;
-    }
-    case 8: {
-        vector tc8;
-        OBJ_PosGet_C(m_obj, &tc8);
-        *out = tc8;
-        vector ta4;
-        OBJ_BankingGet_C(m_obj, &ta4);
-        float k9 = 0.9f;
-            vector tb0(ta4.x * k9, ta4.y * k9, ta4.z * k9);
-        vector tbc = *out + tb0;
-        *(out + 1) = tbc;
-        vector t80;
-        OBJ_BankingGet_C(m_obj, &t80);
-        float k10 = 0.85f;
-            vector t8c(t80.x * k10, t80.y * k10, t80.z * k10);
-        vector t98 = *(out + 1) + t8c;
-        *(out + 2) = t98;
+    case 8:
+        *out = CS_PosOf(m_obj);
+        *(out + 1) = *out + CS_Scale(OBJ_BankingVec(m_obj), 0.9f);
+        *(out + 2) = *(out + 1) + CS_Scale(OBJ_BankingVec(m_obj), 0.85f);
         break;
-    }
-    case 5: {
-        vector t74;
-        OBJ_PosGet_C(m_obj, &t74);
-        *out = t74;
-        vector t44;
-        OBJ_BankingGet_C(m_obj, &t44);
-        float k11 = 0.79f;
-            vector t50(t44.x * k11, t44.y * k11, t44.z * k11);
-        vector t5c;
-        OBJ_PosGet_C(m_obj, &t5c);
-        vector t68 = t5c + t50;
-        *(out + 1) = t68;
+    case 5:
+        *out = CS_PosOf(m_obj);
+        *(out + 1) = CS_PosOf(m_obj) + CS_Scale(OBJ_BankingVec(m_obj), 0.79f);
         break;
-    }
     case 1:
     case 3:
-    case 7: {
-        vector t38;
-        OBJ_PosGet_C(m_obj, &t38);
-        *out = t38;
-        vector t8;
-        OBJ_BankingGet_C(m_obj, &t8);
-        float k12 = 0.3f;
-            vector t14(t8.x * k12, t8.y * k12, t8.z * k12);
-        vector t20;
-        OBJ_PosGet_C(m_obj, &t20);
-        vector t2c = t20 + t14;
-        *(out + 1) = t2c;
+    case 7:
+        *out = CS_PosOf(m_obj);
+        *(out + 1) = CS_PosOf(m_obj) + CS_Scale(OBJ_BankingVec(m_obj), 0.3f);
         break;
-    }
     }
 }
 
@@ -270,11 +187,9 @@ void RS2_ChestSpawner_libs::ChestSpawner_RandomSwitchPos(long mode, vector* out)
     }
 }
 
-// NONMATCHING: 96.8% return value is materialised before the context pop in a different order
 // ChestSpawn_ComputeReward__21RS2_ChestSpawner_libsFPlPlPlPlPlPl
 long RS2_ChestSpawner_libs::ChestSpawn_ComputeReward(long* p1, long* p2, long* p3, long* p4, long* p5, long* p6) {
     SCR2CPP_Context ctx(m_scr);
-    long ret;
     long sel = 0;
     float f = MTH_FloatRand_C(0.0f, 1.0f);
     *p1 = 1;
@@ -298,8 +213,7 @@ long RS2_ChestSpawner_libs::ChestSpawn_ComputeReward(long* p1, long* p2, long* p
         *p2 = MTH_IntRand_C(500, 600);
         break;
     default:
-        ret = 0;
-        goto DONE;
+        return 0;
     }
     if (sel != 0) {
         long arr[3];
@@ -368,9 +282,7 @@ long RS2_ChestSpawner_libs::ChestSpawn_ComputeReward(long* p1, long* p2, long* p
             *p6 = b;
         }
     }
-    ret = (sel > 0) + 1;
-DONE:
-    return ret;
+    { long rv = (sel > 0) ? 2 : 1; return rv; }
 }
 
 // ChestSpawner_Spawn__21RS2_ChestSpawner_libsFv

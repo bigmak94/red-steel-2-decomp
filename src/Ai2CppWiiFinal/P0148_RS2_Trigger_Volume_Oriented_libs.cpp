@@ -145,56 +145,56 @@ void RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_initTimer() {
     *(float*)((char*)m_initVars + 0x1294) = 0.1f;
 }
 
-// NONMATCHING: 98% loop counter/copy-temp register allocation differs (r28/r30/r29 swapped)
 void RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_EnterArea() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     if (*(long*)((char*)m_vars + 4) == -1) {
-        for (long off = 0, i = 0; i < 5; i++, off += 0xe0) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x18 + off)))
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x18 + off));
+        for (i = 0; i < 5; i++) {
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x18)))
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x18));
         }
-        for (long off = 0, i = 0; i < 5; i++, off += 0xc) {
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x1198 + off))) {
-                S_Message copy = *(S_Message*)((char*)m_initVars + 0x1198 + off);
+        for (i = 0; i < 5; i++) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x1198))) {
+                S_Message copy = *(S_Message*)((char*)m_initVars + i * 0xc + 0x1198);
                 ((Message_LIB*)this)->MSGLIB_SendMessage(copy);
             }
         }
     } else {
-        for (long off = 0, i = 0; i < 5; i++, off += 0xe0) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x8d8 + off)))
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x8d8 + off));
+        for (i = 0; i < 5; i++) {
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x8d8)))
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x8d8));
         }
-        for (long off = 0, i = 0; i < 5; i++, off += 0xc) {
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x1210 + off))) {
-                S_Message copy = *(S_Message*)((char*)m_initVars + 0x1210 + off);
+        for (i = 0; i < 5; i++) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x1210))) {
+                S_Message copy = *(S_Message*)((char*)m_initVars + i * 0xc + 0x1210);
                 ((Message_LIB*)this)->MSGLIB_SendMessage(copy);
             }
         }
     }
 }
 
-// NONMATCHING: 98% same loop register allocation issue as EnterArea
 void RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_LeaveArea() {
     SCR2CPP_Context ctx(m_scr);
+    long i;
     if (*(long*)((char*)m_vars + 4) == 1) {
-        for (long off = 0, i = 0; i < 5; i++, off += 0xe0) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x478 + off)))
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0x478 + off));
+        for (i = 0; i < 5; i++) {
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x478)))
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0x478));
         }
-        for (long off = 0, i = 0; i < 5; i++, off += 0xc) {
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x11d4 + off))) {
-                S_Message copy = *(S_Message*)((char*)m_initVars + 0x11d4 + off);
+        for (i = 0; i < 5; i++) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x11d4))) {
+                S_Message copy = *(S_Message*)((char*)m_initVars + i * 0xc + 0x11d4);
                 ((Message_LIB*)this)->MSGLIB_SendMessage(copy);
             }
         }
     } else {
-        for (long off = 0, i = 0; i < 5; i++, off += 0xe0) {
-            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0xd38 + off)))
-                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + 0xd38 + off));
+        for (i = 0; i < 5; i++) {
+            if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0xd38)))
+                SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)m_initVars + i * 0xe0 + 0xd38));
         }
-        for (long off = 0, i = 0; i < 5; i++, off += 0xc) {
-            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + 0x124c + off))) {
-                S_Message copy = *(S_Message*)((char*)m_initVars + 0x124c + off);
+        for (i = 0; i < 5; i++) {
+            if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)m_initVars + i * 0xc + 0x124c))) {
+                S_Message copy = *(S_Message*)((char*)m_initVars + i * 0xc + 0x124c);
                 ((Message_LIB*)this)->MSGLIB_SendMessage(copy);
             }
         }
@@ -241,20 +241,19 @@ static char lbl_1_rodata_6018[] = ")";
 static char lbl_1_rodata_601C[] = "LD ERROR : Trigger data error : No volume(";
 static char lbl_1_rodata_6048[] = "ERROR : Trigger_Volume_isInsideArea : modifier not found(";
 
-// NONMATCHING: 99.5% argument temporaries for GetObjectLocation: a/b handles swapped between r0 and r5
-long RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_isInsideArea(object a, object b) {
+long RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_isInsideArea(const object a, const object b) {
     SCR2CPP_Context ctx(m_scr);
     if (a.m_handle == 0) {
-        DBG_TraceString_C(m_scr, 0, "LD ERROR : Trigger data error : No object to check (");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_5FE0);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, ")");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_6018);
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }
     if (b.m_handle == 0) {
-        DBG_TraceString_C(m_scr, 0, "LD ERROR : Trigger data error : No volume(");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_601C);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, ")");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_6018);
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }
@@ -264,21 +263,20 @@ long RS2_Trigger_Volume_Oriented_libs::Trigger_Volume_Oriented_isInsideArea(obje
     pa = tmp;
     MDF* m = OBJ_MDFGet_C((OBJ*)b.m_handle, 0x13, 0);
     if (m == 0) {
-        DBG_TraceString_C(m_scr, 0, "ERROR : Trigger_Volume_isInsideArea : modifier not found(");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_6048);
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, ")");
+        DBG_TraceString_C(m_scr, 0, lbl_1_rodata_6018);
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }
     if (ZDE_ZdePosOverlap_C((ZDE*)m, &pa)) return 1;
-    long hb = *(volatile long*)&b;
-    long ha = *(volatile long*)&a;
-    *(long*)((char*)m_vars + 4) = Trigger_Volume_Oriented_GetObjectLocation(ObjFromHandle(ha), ObjFromHandle(hb));
+    *(long*)((char*)m_vars + 4) = Trigger_Volume_Oriented_GetObjectLocation(a, b);
     return 0;
 }
 
 
-// NONMATCHING: 99% jump-table switch matches; the default branch target differs
+static char lbl_1_rodata_6088[] = "Message : The given action is unrecognized for this object";
+
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_DoAction(long action) {
     SCR2CPP_Context ctx(m_scr);
     switch (action) {
@@ -338,8 +336,6 @@ void RS2_Trigger_Volume_Oriented_libs::MSGLIB_DoAction(long action) {
     case 2:
         OBJ_ControlApplySet_C(m_obj, 0);
         break;
-    default:
-        break;
     case 5: {
         MDF* m = OBJ_MDFGet_C((OBJ*)SCR_ObjMe_C(), 0, 0);
         if (m) MDF_ControlApplySet_C(m, 1);
@@ -371,13 +367,15 @@ void RS2_Trigger_Volume_Oriented_libs::MSGLIB_DoAction(long action) {
         break;
     }
     case 0:
-        DBG_TraceString_C(m_scr, 4, "Message : The given action is unrecognized for this object");
+    default:
+        DBG_TraceString_C(m_scr, 4, lbl_1_rodata_6088);
         break;
     }
 }
 
 struct TVRec { long action; SCR_tt_StringID_ id; };
 #define TVREC(i) ((TVRec*)((char*)m_initVars + 0x1298 + (i) * 12))
+struct TVInitVars_ { char pad0[0x1298]; TVRec msgs[5]; unsigned long flags; };   // flags at +0x12D4
 
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context ctx(m_scr);
@@ -398,41 +396,34 @@ void RS2_Trigger_Volume_Oriented_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, 
     }
 }
 
-// NONMATCHING: 99.2% register allocation of loop locals
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_RegisterMe() {
     SCR_tt_StringID_ ids[5];
     OBJ* o;
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long k = 0;
-    long j = 0;
+    long i;
     long count = 0;
-    for (; j < 5; j++, off += 0xc) {
-        SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)m_initVars + 0x129c + off);
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = ((TVInitVars_*)m_initVars)->msgs[i].id;
         if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
-            SCR_tt_StringID_* dst = (SCR_tt_StringID_*)((char*)ids + k);
-            SCR_tt_StringID_* src = (SCR_tt_StringID_*)((char*)m_initVars + 0x129c + off);
+            ids[count].id = ((TVInitVars_*)m_initVars)->msgs[i].id.id;
+            ids[count].id2 = ((TVInitVars_*)m_initVars)->msgs[i].id.id2;
             count++;
-            k += 8;
-            dst->id = src->id;
-            dst->id2 = src->id2;
         }
     }
     if (count != 0) {
-        OBJ* obj = m_obj;
-        OBJ_ListSet_C(obj, OBJ_ListGet_C(obj) | 0x4000);
-        ((Message_LIB*)this)->MSGLIB_CheckMessages(ObjMe(), ids, count);
+        o = m_obj;
+        OBJ_ListSet_C(o, (long)OBJ_ListGet_C(o) | 0x4000);
+        object from;
+        *(long*)&from = SCR_ObjMe_C();
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(from, ids, count);
     }
 }
 
-// NONMATCHING: 99.1% loop counter/mask-constant registers (original keeps the 1 in r30, offset in r31)
 void RS2_Trigger_Volume_Oriented_libs::MSGLIB_FlagMessageNotFound(SCR_tt_StringID_ id) {
     SCR2CPP_Context ctx(m_scr);
-    long off = 0;
-    long j = 0;
-    for (; j < 5; j++, off += 0xc) {
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)m_initVars + 0x129c + off))) {
-            *(long*)((char*)m_initVars + 0x12d4) &= ~(1 << j);
+    for (long i = 0; i < 5; i++) {
+        if (SCR_StringIDIsEqual_C(id, ((TVInitVars_*)m_initVars)->msgs[i].id)) {
+            ((TVInitVars_*)m_initVars)->flags &= (unsigned long)~(1l << i);
         }
     }
 }

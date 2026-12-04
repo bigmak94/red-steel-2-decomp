@@ -211,8 +211,8 @@ struct ObjFromPtr : object { ObjFromPtr(void* h) { m_handle = h; } };
 struct RS2_TutorialManager_libs {
     void RS2_TutorialManager_NotifyGoodHit();
 };
-extern OBJ* g_dummyTutoBss504;
-extern OBJ* g_dummyTutoBss500;
+extern OBJ* lbl_1_bss_504;
+extern OBJ* lbl_1_bss_500;
 struct DYN;
 struct RS2_SfxManager_libs {
     long SfxManager_Fx_Launch(object, long, object, long, object, vector, vector, vector, vector, long, float, float, long);
@@ -238,7 +238,17 @@ void MTH_VecSetNormalize_C(MTH_tt_Vector3* v);
 void DYN_SpeedSet_C(DYN* dyn, MTH_tt_Vector3* v);
 float SlowMotion_GetRealDT(SCR* scr, object o);
 void* OBJ_MDFGet_C(OBJ* obj, long, long);
-#define DUMMY_NOTIFY_GOOD_HIT() ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(g_dummyTutoBss504, 0, 0)))->RS2_TutorialManager_NotifyGoodHit()
+inline vector TDM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector TDM_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector TDM_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+inline vector TDM_Normed(vector& v) { vector r; MTH_VecNormalize_C(&v, &r); return r; }
+inline const vector& TDM_Ref(const vector& v) { return v; }
+inline void TDM_SpeedSet(DYN* d, const vector& v) { DYN_SpeedSet_C(d, (MTH_tt_Vector3*)&v); }
+float TIME_GetDT_C();
+inline void TDM_Rot2(float a, OBJ* o) { OBJ_RotateLocalZ_C(o, a); }
+inline void TDM_NormTo(const vector& v, vector& d) { MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &d); }
+inline float TDM_Angle(const vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, &b, (MTH_tt_Vector3*)&c); }
+#define DUMMY_NOTIFY_GOOD_HIT() ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_504, 0, 0)))->RS2_TutorialManager_NotifyGoodHit()
 struct SCR_tt_Function_;
 struct RS2_Hud_libs {
     long Hud_TutorialText_SplashScreen_IsOpen();
@@ -603,7 +613,6 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Slash() {
     return 2;
 }
 
-// NONMATCHING: 99.5% vector locals a/b/d/sight land in swapped stack slots (original a=0x2c, b=0x38, d=0x44)
 long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Shockwave() {
     switch (IVL(0x1d0)) {
     case 1:
@@ -653,23 +662,16 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Shockwave() {
                 float dt = TIME_GetDT_C();
                 IVF(0x1dc) = IVF(0x1dc) - dt;
             }
-            vector a;
-            vector b;
-            OBJ_PosGet_C(m_obj, &a);
-            OBJ_PosGet_C(g_dummyTutoBss500, &b);
-            vector d = b - a;
+            vector d = TDM_PosOf(lbl_1_bss_500) - TDM_PosOf(m_obj);
             if (MTH_VecNullEpsilon_C(&d)) {
-                vector sight;
-                OBJ_SightGet_C(m_obj, &sight);
+                const vector& sight = TDM_Ref(TDM_SightOf(m_obj));
                 d.x = sight.x; d.y = sight.y; d.z = sight.z;
             }
             MTH_VecSetNormalize_C(&d);
             if (IVL(0xb0) == 4) {
-                vector t = d * -6.0f;
-                DYN_SpeedSet_C((DYN*)IVL(0x358), &t);
+                TDM_SpeedSet((DYN*)IVL(0x358), d * -6.0f);
             } else {
-                vector t = d * -3.0f;
-                DYN_SpeedSet_C((DYN*)IVL(0x358), &t);
+                TDM_SpeedSet((DYN*)IVL(0x358), d * -3.0f);
             }
         } else {
             if (IVF(0x1dc) != -1.0f) {
@@ -690,20 +692,10 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Shockwave() {
     return 2;
 }
 
-// NONMATCHING: 99.2% vector local stack slots (a/b/d/n) and m_obj register allocation differ from original
 long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Dodge() {
-    vector bank;
-    vector sight;
-    vector a;
-    OBJ_PosGet_C(m_obj, &a);
-    vector b;
-    OBJ_PosGet_C((OBJ*)IVL(0x1e0), &b);
-    vector d = b - a;
     vector n;
-    MTH_VecNormalize_C(&d, &n);
-    OBJ_BankingGet_C(m_obj, &bank);
-    OBJ_SightGet_C(m_obj, &sight);
-    float angle = MTH_VecAngle_C(&sight, &n, &bank);
+    TDM_NormTo(TDM_PosOf((OBJ*)IVL(0x1e0)) - TDM_PosOf(m_obj), n);
+    float angle = TDM_Angle(TDM_SightOf(m_obj), n, TDM_BankOf(m_obj));
     float f29 = 3.1415927f;
     switch (IVL(0x1d0)) {
     case 1:
@@ -738,8 +730,8 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Dodge() {
         }
         if (IVL(0x1f4) == 3 || TIME_Get_C() - IVF(0x1f8) > 10.0f) {
             IVL(0x168) = 1;
-            f29 = 3.1415927f;
             IVL(0x1f4) = 0;
+            f29 = 3.1415927f;
             IVF(0x1f8) = 0.0f;
             IVL(0x1d0) = 4;
             DummyTuto_PlayAnim(1, 0, 1.0f);
@@ -772,10 +764,7 @@ long RS2_Tutorial_Dummy::_RS2_Tutorial_Dummy_Dodge() {
     if (MTH_FloatAbs_C(angle) < f29 * TIME_GetDT_C()) {
         OBJ_RotateLocalZ_C(m_obj, angle);
     } else {
-        OBJ* o = m_obj;
-        float sgn = MTH_FloatSign_C(angle);
-        float dt2 = TIME_GetDT_C();
-        OBJ_RotateLocalZ_C(o, f29 * dt2 * sgn);
+        TDM_Rot2(f29 * TIME_GetDT_C() * MTH_FloatSign_C(angle), m_obj);
     }
     return 2;
 }

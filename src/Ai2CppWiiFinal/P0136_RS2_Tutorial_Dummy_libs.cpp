@@ -6,7 +6,7 @@
 #define MV(T, off) (*(T*)((char*)m_vars + (off)))
 
 struct SCR_tt_Function_;
-struct ViD_tt_Stock_ { char pad[0x50]; };
+struct ViD_tt_Stock_ { char pad[0x50]; vector v50; vector v5C; char pad68[0x24]; };   // 0x8C bytes (teleport target pos 0x50, sight 0x5C)
 void SCR_TrackChange_C(long a, SCR_tt_Function_* fn);
 extern void* lbl_1_bss_4FC;
 extern void* lbl_1_bss_4F4;
@@ -229,33 +229,27 @@ public:
 };
 
 
-// NONMATCHING: 99.3% stack frame is 0x20 smaller than the original (vector slots otherwise match)
+inline vector TD_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector TD_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector TD_NormedC(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &r); return r; }
+inline float TD_Angle(const vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, &b, (MTH_tt_Vector3*)&c); }
+inline void TD_SightSet(OBJ* o, vector& a, const vector& b) { OBJ_SightSet_C(o, &a, (MTH_tt_Vector3*)&b); }
+inline void TD_Rot2(float a, OBJ* o) { OBJ_RotateLocalZ_C(o, a); }
+
 void RS2_Tutorial_Dummy_libs::DummyTuto_Reset() {
-    vector vc0;
-    vector vb4;
     ViD_tt_Stock_ stk;
     SCR2CPP_Context ctx(m_scr);
     SCR_ResetStock_C(&stk);
-    vector pos;
-    vector sight;
-    OBJ_SightGet_C((OBJ*)IV(void*, 0x110), &sight);
-    OBJ_PosGet_C((OBJ*)IV(void*, 0x110), &pos);
-    vector t = sight * IV(float, 0x114);
-    vb4 = pos + t;
-    vector s2;
-    OBJ_SightGet_C((OBJ*)IV(void*, 0x110), &s2);
-    vc0 = -s2;
+    stk.v50 = TD_PosOf((OBJ*)IV(void*, 0x110)) + TD_SightOf((OBJ*)IV(void*, 0x110)) * IV(float, 0x114);
+    stk.v5C = -TD_SightOf((OBJ*)IV(void*, 0x110));
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_Teleport(stk);
     DummyTuto_ResetState();
-    long j;
     long i;
     long v;
-    j = 0;
     i = 0;
-    while (i < 5 && (v = IV(long, 0x118 + j)) != 0) {
+    while (i < 5 && (v = *(long*)((char*)m_initVars + i * 4 + 0x118)) != 0) {
         ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)OBJ_GetModifier(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(v), (unsigned long)lbl_1_bss_4F8)))->DummyTuto_ResetState();
         i++;
-        j += 4;
     }
     DummyTuto_ResetPos();
 }
@@ -329,86 +323,75 @@ long RS2_Tutorial_Dummy_libs::RS2_Tutorial_Dummy_IsPlayerInRange() {
     return d <= IV(float, 0x134);
 }
 
-// NONMATCHING: 68.1% vector math sequence and SfxManager arguments not reconstructed exactly
 void RS2_Tutorial_Dummy_libs::DummyTuto_PlayHit() {
     SCR2CPP_Context ctx(m_scr);
-    RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0));
-    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pawn->PawnPlr_GetController());
-    OBJ* owner = MDF_OwnerGet_C((MDF*)pc->PC_GetCamera());
+    vector v150;
+    vector v144;
     vector sight;
-    OBJ_SightGet_C(owner, &sight);
     vector pos;
+    OBJ* owner = MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+    OBJ_SightGet_C(owner, &sight);
     OBJ_PosGet_C(owner, &pos);
-    long st = IV(long, 0xa0);
-    if (st == 1 || st == 5) {
-        vector v144 = *(vector*)((char*)m_initVars + 0xe4);
+    switch (IV(long, 0xa0)) {
+    case 1:
+    case 5:
+        v144 = IV(vector, 0xe4);
         if (MTH_VecNullEpsilon_C(&v144)) {
             return;
         }
-        vector v120;
-        OBJ_PosGet_C(m_obj, &v120);
-        vector v150 = v120;
+        v150 = TD_PosOf(m_obj);
         v150.z = pos.z;
-        vector vf0 = v144 * 0.4f;
-        vector vfc = sight * 0.5f;
-        vector v108 = v150 - vfc;
-        vector v114 = v108 - vf0;
-        v150 = v114;
-        vector ve4;
-        MTH_VecNormalize_C(&v144, &ve4);
-        v144 = ve4;
+        v150 = v150 - sight * 0.5f - v144 * 0.2f;
+        v144 = TD_NormedC(v144);
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-            ObjMe(), 0, object(), -1, *(object*)((char*)m_initVars + 0x138),
-            v150, v144, vector(0, 0, 0), vector(0, 0, 0), 0, 0.0f, 1.0f, 0);
-    } else if (st == 4 || st == 2) {
-        vector v150 = *(vector*)((char*)m_initVars + 0xd8);
-        vector ve4;
+            ObjMe(), 0, *(object*)((char*)m_initVars + 0x138), -1, object(),
+            v150, v144, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        break;
+    case 4:
+    case 2:
+        v150 = IV(vector, 0xd8);
+        v144 = TD_NormedC(pos - IV(vector, 0xd8));
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-            ObjMe(), 0, object(), -1, *(object*)((char*)m_initVars + 0x138),
-            v150, ve4, vector(0, 0, 0), vector(0, 0, 0), 0, 0.0f, 1.0f, 0);
+            ObjMe(), 0, *(object*)((char*)m_initVars + 0x138), -1, object(),
+            v150, v144, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        break;
     }
 }
 
-// NONMATCHING: 69.1% vector math sequence and SfxManager arguments not reconstructed exactly
 void RS2_Tutorial_Dummy_libs::DummyTuto_PlayWrongHit() {
     SCR2CPP_Context ctx(m_scr);
-    RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0));
-    RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pawn->PawnPlr_GetController());
-    OBJ* owner = MDF_OwnerGet_C((MDF*)pc->PC_GetCamera());
+    vector v150;
+    vector v144;
     vector sight;
-    OBJ_SightGet_C(owner, &sight);
     vector pos;
+    OBJ* owner = MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
+    OBJ_SightGet_C(owner, &sight);
     OBJ_PosGet_C(owner, &pos);
-    long st = IV(long, 0xa0);
-    if (st == 1 || st == 5) {
-        vector v144 = *(vector*)((char*)m_initVars + 0xe4);
+    switch (IV(long, 0xa0)) {
+    case 1:
+    case 5:
+        v144 = IV(vector, 0xe4);
         if (MTH_VecNullEpsilon_C(&v144)) {
             return;
         }
-        vector v120;
-        OBJ_PosGet_C(m_obj, &v120);
-        vector v150 = v120;
+        v150 = TD_PosOf(m_obj);
         v150.z = pos.z;
-        vector vf0 = v144 * 0.4f;
-        vector vfc = sight * 0.5f;
-        vector v108 = v150 - vfc;
-        vector v114 = v108 - vf0;
-        v150 = v114;
-        vector ve4;
-        MTH_VecNormalize_C(&v144, &ve4);
-        v144 = ve4;
+        v150 = v150 - sight * 0.5f - v144 * 0.2f;
+        v144 = TD_NormedC(v144);
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-            ObjMe(), 0, object(), -1, *(object*)((char*)m_initVars + 0x138),
-            v150, v144, vector(0, 0, 0), vector(0, 0, 0), 0, 0.0f, 1.0f, 0);
-    } else if (st == 4 || st == 2) {
-        vector v150 = *(vector*)((char*)m_initVars + 0xd8);
-        vector ve4;
+            ObjMe(), 0, *(object*)((char*)m_initVars + 0x13c), -1, object(),
+            v150, v144, -sight, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        break;
+    case 4:
+    case 2:
+        v150 = IV(vector, 0xd8);
+        v144 = TD_NormedC(pos - IV(vector, 0xd8));
         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(
-            ObjMe(), 0, object(), -1, *(object*)((char*)m_initVars + 0x138),
-            v150, ve4, vector(0, 0, 0), vector(0, 0, 0), 0, 0.0f, 1.0f, 0);
+            ObjMe(), 0, *(object*)((char*)m_initVars + 0x13c), -1, object(),
+            v150, v144, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
+        break;
     }
-    OBJ* tm = (OBJ*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_4F4, 0, 0);
-    ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)tm))->RS2_TutorialManager_NotifyWrongHit();
+    ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_4F4, 0, 0)))->RS2_TutorialManager_NotifyWrongHit();
 }
 
 void RS2_Tutorial_Dummy_libs::DummyTuto_PlayArmourHit(long) {
@@ -616,34 +599,21 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Parry_Dir_GoToStateStun(long a) {
     DummyTuto_PlayAnim(2, 0, 1.0f);
 }
 
-// NONMATCHING: 60.6% stack layout and register use of the vector temporaries differ
 long RS2_Tutorial_Dummy_libs::DummyTuto_Parry_Dir_FacePlayer() {
     SCR2CPP_Context ctx(m_scr);
-    float dist = OBJ_Dist_C(m_obj, (OBJ*)IV(void*, 0x1e0));
-    if (!(dist < 3.1f)) {
+    if (OBJ_Dist_C(m_obj, (OBJ*)IV(void*, 0x1e0)) < 3.1f) {
+        vector dir;
+        dir = TD_NormedC(TD_PosOf((OBJ*)IV(void*, 0x1e0)) - TD_PosOf(m_obj));
+        float ang = TD_Angle(TD_SightOf(m_obj), dir, vector(0.0f, 0.0f, 1.0f));
+        float spd = 3.1415927f;
+        if (MTH_FloatAbs_C(ang) < spd * TIME_GetDT_C()) {
+            TD_SightSet(m_obj, dir, vector(0.0f, 0.0f, 1.0f));
+            return 1;
+        }
+        TD_Rot2(spd * TIME_GetDT_C() * MTH_FloatSign_C(ang), m_obj);
         return 0;
     }
-    vector a;
-    OBJ_PosGet_C(m_obj, &a);
-    vector b;
-    OBJ_PosGet_C((OBJ*)IV(void*, 0x1e0), &b);
-    vector diff = b - a;
-    vector n;
-    MTH_VecNormalize_C(&diff, &n);
-    vector dir = n;
-    vector up(0, 0, 1);
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    float ang = MTH_VecAngle_C(&sight, &dir, &up);
-    float lim = 3.14159265f * TIME_GetDT_C();
-    if (MTH_FloatAbs_C(ang) >= lim) {
-        float sgn = MTH_FloatSign_C(ang);
-        OBJ_RotateLocalZ_C(m_obj, 3.14159265f * TIME_GetDT_C() * sgn);
-        return 0;
-    }
-    vector up2(0, 0, 1);
-    OBJ_SightSet_C(m_obj, &dir, &up2);
-    return 1;
+    return 0;
 }
 
 long RS2_Tutorial_Dummy_libs::DummyTuto_TestResult() {
@@ -825,57 +795,51 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_HiddenMove_Reset() {
     }
 }
 
-// NONMATCHING: 63.1% branch layout of the nested if chains differs
 long RS2_Tutorial_Dummy_libs::DummyTuto_SlashDir_IsSlashGood() {
     SCR2CPP_Context ctx(m_scr);
-    char* iv = (char*)m_initVars;
-    if ((*(long*)(iv + 0xa0)) == 2) {
+    if (IV(long, 0xa0) == 2) {
         return 0;
     }
-    long k = (*(long*)(iv + 0x1d8));
+    long k = IV(long, 0x1d8);
     if (k == 0) {
-        if ((*(long*)(iv + 0xac)) == 4 || (*(long*)(iv + 0xac)) == 8) {
-            (*(long*)(iv + 0x1d0)) = 2;
-            (*(float*)(iv + 0x1dc)) = 1.0f;
-            return 1;
-        }
-        (*(long*)(iv + 0x1d0)) = 3;
-        return 0;
-    }
-    if (k == 1) {
-        if ((*(long*)(iv + 0xac)) == 1 || (*(long*)(iv + 0xac)) == 2) {
-            (*(long*)(iv + 0x1d0)) = 5;
-            (*(float*)(iv + 0x1dc)) = 1.0f;
-            return 1;
-        }
-        (*(long*)(iv + 0x1d0)) = 6;
-        return 0;
-    }
-    if (k == 2) {
-        if ((*(long*)(iv + 0x1d0)) == 0xe) {
-            return 1;
-        }
-        if ((*(long*)(iv + 0xac)) == 0x100) {
-            (*(long*)(iv + 0x1d0)) = 9;
-            (*(long*)(iv + 0x1f4)) = 0;
+        if (IV(long, 0xac) != 4 && IV(long, 0xac) != 8) {
+            IV(long, 0x1d0) = 3;
             return 0;
         }
-        if ((*(long*)(iv + 0xb0)) == 4 || (*(long*)(iv + 0xb0)) == 5) {
-            return 1;
+        IV(long, 0x1d0) = 2;
+        IV(float, 0x1dc) = 1.0f;
+        return 1;
+    }
+    if (k == 1) {
+        if (IV(long, 0xac) != 1 && IV(long, 0xac) != 2) {
+            IV(long, 0x1d0) = 6;
+            return 0;
         }
-        (*(long*)(iv + 0x1d0)) = 9;
-        (*(long*)(iv + 0x1f4)) = 0;
+        IV(long, 0x1d0) = 5;
+        IV(float, 0x1dc) = 1.0f;
+        return 1;
+    }
+    if (k == 2) {
+        if (IV(long, 0x1d0) != 0xe) {
+            if (IV(long, 0xac) == 0x100) {
+                IV(long, 0x1d0) = 9;
+                IV(long, 0x1f4) = 0;
+                return 0;
+            }
+            if (IV(long, 0xb0) != 4 && IV(long, 0xb0) != 5) {
+                IV(long, 0x1d0) = 9;
+                IV(long, 0x1f4) = 0;
+                return 0;
+            }
+        }
+        return 1;
+    }
+    if (IV(long, 0x1d0) != 0xe && IV(long, 0xb0) != 4 && IV(long, 0xb0) != 5) {
+        IV(long, 0x1d0) = 0xc;
+        IV(long, 0x1f4) = 0;
         return 0;
     }
-    if ((*(long*)(iv + 0x1d0)) == 0xe) {
-        return 1;
-    }
-    if ((*(long*)(iv + 0xb0)) == 4 || (*(long*)(iv + 0xb0)) == 5) {
-        return 1;
-    }
-    (*(long*)(iv + 0x1d0)) = 0xc;
-    (*(long*)(iv + 0x1f4)) = 0;
-    return 0;
+    return 1;
 }
 
 void RS2_Tutorial_Dummy_libs::DummyTuto_SlashDir_UberStateSet(long v) {

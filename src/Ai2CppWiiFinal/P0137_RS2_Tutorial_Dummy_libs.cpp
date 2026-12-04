@@ -189,6 +189,19 @@ float MTH_FloatMax_C(float a, float b);
 inline object ObjMe() { return ObjFromHandle_(SCR_ObjMe_C()); }
 inline vector ObjSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 inline vector ObjPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline void TD_SightSet(OBJ* o, const vector& a, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
+inline vector TD_G2L(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline void TD_G2LOut(OBJ* o, const vector& v, vector& d) { MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, &d); }
+inline vector TD_Normed(vector& v) { vector r; MTH_VecNormalize_C(&v, &r); return r; }
+inline const vector& TD_Ref(const vector& v) { return v; }
+inline vector TD_L2G(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, &v, &r); return r; }
+inline void TD_PosSetCut(OBJ* o, const vector& v) { OBJ_PosSetCut_C(o, (MTH_tt_Vector3*)&v); }
+inline void TD_PosSetDyn(OBJ* o, const vector& v) { OBJ_PosSetDyn_C(o, (MTH_tt_Vector3*)&v); }
+// Dummy view of the player pawn's vtable: slot 46 (+0xC0) = Pawn_ProcessMyMeleeAttackParried(object)
+#define TD_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define TD_VF16(p) TD_VF4(p##a) TD_VF4(p##b) TD_VF4(p##c) TD_VF4(p##d)
+class TD_PawnPlayerV : public virtual SCR2CPP_Root { public: TD_VF16(a) TD_VF16(b) TD_VF4(c) TD_VF4(d) TD_VF4(e) virtual void fx(); virtual void fy(); virtual void Pawn_ProcessMyMeleeAttackParried(object); };
+
 class RS2_Tutorial_Dummy_libs : public RS2_Actor_Enhanced {
 public:
     void* m_vars;   // 0x50
@@ -303,35 +316,25 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_Shockwave_FakeDeath() {
 }
 
 
-// NONMATCHING: 99.4% stack slot order of the p20/v2c/v38 locals differs
 long RS2_Tutorial_Dummy_libs::DummyTuto_ComputeAttackerQuadrant(object att) {
     SCR2CPP_Context ctx(m_scr);
     if (att.m_handle == 0) {
         return 0;
     }
     long r = 0;
-    vector v68, p50, p44;
-    OBJ_PosGet_C(m_obj, &p44);
-    OBJ_PosGet_C((OBJ*)att.m_handle, &p50);
-    vector v5c = p50 - p44;
-    MTH_VecGlobalToLocal_C(m_obj, &v5c, &v68);
+    vector v68;
+    TD_G2LOut(m_obj, ObjPosOf((OBJ*)att.m_handle) - ObjPosOf(m_obj), v68);
     if (IVL(0xa0) == 2) {
-        vector p20, v38;
-        OBJ_PosGet_C(m_obj, &p20);
-        vector v2c = IVV(0xd8) - p20;
-        MTH_VecGlobalToLocal_C(m_obj, &v2c, &v38);
-        v68 = v38;
+        v68 = TD_G2L(m_obj, IVV(0xd8) - ObjPosOf(m_obj));
     }
     v68.z = 0.0f;
-    vector zero(0.0f, 0.0f, 0.0f);
+    const vector& zero = TD_Ref(vector(0.0f, 0.0f, 0.0f));
     long ne = 0;
-    if (v68.x != zero.x || v68.y != zero.y || v68.z != zero.z) {
+    if (zero.x != v68.x || zero.y != v68.y || zero.z != v68.z) {
         ne = 1;
     }
     if (ne) {
-        vector n;
-        MTH_VecNormalize_C(&v68, &n);
-        v68 = n;
+        v68 = TD_Normed(v68);
     }
     if (v68.y > 0.707f) {
         r = (v68.x > 0.0f) ? 1 : 8;
@@ -345,7 +348,6 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_ComputeAttackerQuadrant(object att) {
     return r;
 }
 
-// NONMATCHING: 99.7% stack slots of two vector temporaries are swapped
 void RS2_Tutorial_Dummy_libs::DummyTuto_ProcessImpactEffect(long a) {
     SCR2CPP_Context ctx(m_scr);
     DummyTuto_PlayHit();
@@ -361,11 +363,8 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_ProcessImpactEffect(long a) {
     }
     if (IVL(0xc0) != -1 && IVL(0xc0) == IVL(0x20c)) {
         if (IVL(0xc4) == 2) {
-            vector v30(0.0f, 0.0f, 1.0f);
-            vector v3c;
-            OBJ_SightGet_C((OBJ*)IVP(0x98), &v3c);
-            vector v48 = -v3c;
-            OBJ_SightSet_C(m_obj, &v48, &v30);
+            // extra block scopes: deeper-nested temps get the higher stack slots, as in the original
+            { { { TD_SightSet(m_obj, -ObjSightOf((OBJ*)IVP(0x98)), vector(0.0f, 0.0f, 1.0f)); } } }
             r30 = 0x17;
         } else if (IVL(0xc4) == 3) {
             r30 = 0x18;
@@ -398,11 +397,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_ProcessImpactEffect(long a) {
         } else if (IVL(0xa0) == 2) {
             r30 = 0x10;
         } else if (IVL(0xa0) == 5) {
-            vector v0c(0.0f, 0.0f, 1.0f);
-            vector v18;
-            OBJ_SightGet_C((OBJ*)IVP(0x98), &v18);
-            vector v24 = -v18;
-            OBJ_SightSet_C(m_obj, &v24, &v0c);
+            TD_SightSet(m_obj, -ObjSightOf((OBJ*)IVP(0x98)), vector(0.0f, 0.0f, 1.0f));
             if (IVL(0xb0) == 2) {
                 r30 = 0x14;
             } else if (IVL(0xb0) == 4) {
@@ -423,7 +418,6 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_ProcessImpactEffect(long a) {
     }
 }
 
-// NONMATCHING: 99.9% register allocation of initVars/flag and the object temporary in the virtual-call branch
 long RS2_Tutorial_Dummy_libs::DummyTuto_ProcessProtectOnTakeDamage() {
     SCR2CPP_Context ctx(m_scr);
     long c0 = IVL(0xc0);
@@ -468,11 +462,7 @@ long RS2_Tutorial_Dummy_libs::DummyTuto_ProcessProtectOnTakeDamage() {
         ((RS2_SfxManager_libs*)UNI_NATIVE(0x13e90))->SfxManager_Fx_Fire_AtFather(ObjMe(), 0x30006, ObjFromHandle_(0), ObjFromHandle_(IVL(0x1c8)));
     } else if (IVL(0xa0) == 1) {
         DummyTuto_PlayArmourHit(count - 1);
-        object me = ObjMe();
-        void* nat = UNI_NATIVE(0x13e6c);
-        typedef void (*VFn)(void*, object*);
-        VFn fn = (VFn)(*(void**)((char*)*(void**)((char*)nat + 4) + 0xc0));
-        fn(nat, &me);
+        ((TD_PawnPlayerV*)UNI_NATIVE(0x13e6c))->Pawn_ProcessMyMeleeAttackParried(ObjMe());
     } else {
         DummyTuto_PlayArmourHit(count - 1);
     }
@@ -689,7 +679,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_FinishKillInitialize() {
     IVF(0x350) = 1.0f;
 }
 
-// NONMATCHING: 98.7% stack slot order of the local vectors
+// NONMATCHING: 98.9% stack slots match; this/m saved registers swapped (r30/r31)
 void RS2_Tutorial_Dummy_libs::DummyTuto_FinishKillUpdate() {
     SCR2CPP_Context ctx(m_scr);
     switch (IVL(0x228)) {
@@ -700,16 +690,11 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_FinishKillUpdate() {
         float cur = ((RS2_PlayerController_libs*)UNI_NATIVE(0x13e70))->PC_GetSynchroCursor();
         vector a4;
         OBJ_PosGet_C((OBJ*)IVP(0x214), &a4);
-        vector v68;
-        OBJ_PosGet_C(m_obj, &v68);
-        a4.z = v68.z;
-        vector v5c;
-        OBJ_SightGet_C((OBJ*)IVP(0x214), &v5c);
+        a4.z = ObjPosOf(m_obj).z;
         vector v98;
-        MTH_VecBlendRotate_C((MTH_tt_Vector3*)((char*)m_initVars + 0x218), &v5c, cur, &v98);
+        MTH_VecBlendRotate_C((MTH_tt_Vector3*)((char*)m_initVars + 0x218), (MTH_tt_Vector3*)&TD_Ref(ObjSightOf((OBJ*)IVP(0x214))), cur, &v98);
         OBJ_PosSetCut_C(m_obj, &a4);
-        vector v50(0.0f, 0.0f, 1.0f);
-        OBJ_SightSet_C(m_obj, &v98, &v50);
+        TD_SightSet(m_obj, v98, vector(0.0f, 0.0f, 1.0f));
         IVV(0x22c) = a4;
         IVV(0x238) = a4;
     } break;
@@ -725,28 +710,20 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_FinishKillUpdate() {
         }
         vector v8c;
         ACT_MBMoveGet_C((ACT*)IVP(0x354), &v8c);
-        vector v44;
-        MTH_VecLocalToGlobal_C(m_obj, &v8c, &v44);
+        const vector& v44 = TD_Ref(TD_L2G(m_obj, v8c));
         char* ivp = (char*)m_initVars;
         *(float*)(ivp + 0x22c) = *(float*)(ivp + 0x22c) + v44.x;
         *(float*)(ivp + 0x230) = *(float*)(ivp + 0x230) + v44.y;
         *(float*)(ivp + 0x234) = *(float*)(ivp + 0x234) + v44.z;
         vector v80;
         ACT_MBRotGet_C((ACT*)IVP(0x354), &v80);
-        vector v2c(0.0f, 0.0f, 1.0f);
-        vector v38;
-        MTH_VecLocalToGlobal_C(m_obj, &v80, &v38);
-        OBJ_SightSet_C(m_obj, &v38, &v2c);
-        vector v20;
-        OBJ_PosGet_C((OBJ*)IVP(0x214), &v20);
-        vector v74 = v20 - IVV(0x238);
+        TD_SightSet(m_obj, TD_L2G(m_obj, v80), vector(0.0f, 0.0f, 1.0f));
+        vector v74 = ObjPosOf((OBJ*)IVP(0x214)) - IVV(0x238);
         v74.z = 0.0f;
         if (!MDF_IsApply_C(m)) {
-            vector v14 = IVV(0x22c) + v74;
-            OBJ_PosSetCut_C(m_obj, &v14);
+            TD_PosSetCut(m_obj, IVV(0x22c) + v74);
         } else {
-            vector v8 = IVV(0x22c) + v74;
-            OBJ_PosSetDyn_C(m_obj, &v8);
+            TD_PosSetDyn(m_obj, IVV(0x22c) + v74);
         }
         if (DummyTuto_IsAnimFinished()) {
             MDF_ControlApplySet_C(OBJ_MDFGet_C(m_obj, 0x15, 0), 0);
@@ -1186,7 +1163,6 @@ vector RS2_Tutorial_Dummy_libs::Actor_GetPointingZoneCenter() {
     return r;
 }
 
-// NONMATCHING: 99.3% stack slot of the temporary vector(0,0,0.8) differs
 vector RS2_Tutorial_Dummy_libs::Actor_GetTargettingFeedbackCenter() {
     SCR2CPP_Context ctx(m_scr);
     MDF* m = OBJ_MDFGet_C(m_obj, 6, 0);
@@ -1194,8 +1170,5 @@ vector RS2_Tutorial_Dummy_libs::Actor_GetTargettingFeedbackCenter() {
     if (ACT_CurGet_C((ACT*)IVP(0x354)) == 0x18 || ACT_CurGet_C((ACT*)IVP(0x354)) == 7) {
         a = vector(0.0f, 0.0f, 0.8f);
     }
-    vector c, b;
-    MTH_VecLocalToGlobal_C(m_obj, &a, &b);
-    OBJ_PosGet_C(SKL_ObjGetByChannel_C((SKL*)m, 0xd), &c);
-    return c + b;
+    return ObjPosOf(SKL_ObjGetByChannel_C((SKL*)m, 0xd)) + TD_L2G(m_obj, a);
 }
