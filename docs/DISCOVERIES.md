@@ -961,3 +961,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   original; rewrite every engine out-pointer call as a by-value wrapper inside the consuming expression.
 - Target loads m_initVars before the other arguments and reuses it for a pointer argument: inline `const vector&`
   wrapper around the call (`SP_HorSet(o, vAvgUpdate(...), SPV(0xf4))`).
+
+## Round 6 batch 11 (P0213 Pawn Player 32/32, P0338 SfxManager 40 -> 45)
+- All vectors except the script variables as temps (by-value / always_inline wrappers, `VP(vector(..))` for pointer
+  args) give the one-slot-after-another layout; one named vector in a later block pushes all temps to the frame bottom.
+- Declaring a local at its first assignment (`char* iv = ...`) instead of at the top let it share a saved register with
+  an earlier unrelated local.
+- fmadds operand order: `float k = 20.0f * rdt; x += (a / 100.0f) * k;` or `x = (20.0f * rdt) * (a / 100.0f) + x;`.
+- `&((char*)m_initVars)[off] + 0x9BB8` gives `add r, off, iv`; `(char*)m_initVars + 0x9BB8 + off` gives addis + add.
+- Splitting a nested call argument into `long key = ...; F(key, 0)` moved a mulli to the original's spot.
+- "A"-marked branch-target lines on an otherwise register-only diff can be a real nesting bug: compare branch landings.
+- `build/tmp/fix6_b11/vt2.py` counts real diff lines with label/branch-address noise filtered (useful when % is flat).

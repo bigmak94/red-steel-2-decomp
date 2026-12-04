@@ -202,3 +202,8 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   player controller from universe 0x13e70 in both branches (was IVP(0x18)), extra OBJ_HorizonGet_C removed; UpdateMove
   m_initVars+0x84 = 0 and Hud_DisplayHoldZToQuit(0) restored at the end of the first block; CheckPlayerPresence tests
   OBJ_MDFGet_C(ov[i], 0, 0) (was raw ov[i]).
+- Logic changes following the binary (round 6 batch 11, review): P0338 alpha/threshold blend state is one shared
+  current-filter state at m_initVars+0x9B98..0x9BAC (was indexed per entry), BlendAlpha/BlendThreshold stop path calls
+  RenderSet(cur, 0), RegisterFilter stores the anim handle directly and re-reads handles from the entry, AFX_Update
+  colour flag one a || b || c test; P0213 State_Loop low-life alert (0x634) and fight check only inside
+  if (IVL(0x630) && life < max).

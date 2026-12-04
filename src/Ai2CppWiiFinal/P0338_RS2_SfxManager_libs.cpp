@@ -1,3 +1,7 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
+// The unit was built with data pooling: functions using 3+ of its rodata objects address them from one base.
 #include "ai2cpp/interfaces.h"
 struct MTH_tt_Curve;
 struct Root;
@@ -201,25 +205,31 @@ long RS2_SfxManager_libs::SfxManager_Filter_CheckType(long t) {
 #define SFX_ENT(o) (*(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + (o)))
 #define SFX_ENTF(o) (*(float*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + (o)))
 #define SFX_CUR (*(long*)((char*)m_initVars + 0x9B94))
+// Current-filter blend state (not per entry): alpha cur/speed/time at 0x9B98/9C/A0, threshold at 0x9BA4/A8/AC.
+#define SFX_GF(o) (*(float*)((char*)m_initVars + (o)))
 
-// One blob: the original addresses the three debug strings through one base (offsets 0, 0x2c, 0x48).
-static const char sfx_render_dbg[] = "SfxManager failed to proceed Filter Type : \0 --> Filter Type is invalid\0 --> Filter Type without object";
 
-// NONMATCHING: 96.5% vector locals in the wrong stack slots and ~6 extra instructions in the string/alpha setup
+// By-value wrappers around the engine out-pointer calls (their results are temps, below the named locals).
+inline MTH_tt_Vector3* SfxVP(const vector& v) { return (MTH_tt_Vector3*)&v; }
+inline vector SfxPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector SfxSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector SfxL2G(OBJ* o, MTH_tt_Vector3* l) { vector r; MTH_VecLocalToGlobal_C(o, l, &r); return r; }
+inline __attribute__((always_inline)) vector SfxAdd(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline void SfxSightSet(OBJ* o, const vector& s, const vector& u) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&u); }
+
 long RS2_SfxManager_libs::SfxManager_Filter_RenderSet(long idx, long render) {
-    const char* sb = sfx_render_dbg;
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)(idx - 1) > 5) {
-        DBG_TraceString_C(m_scr, 0, (char*)sb);
+        DBG_TraceString_C(m_scr, 0, "SfxManager failed to proceed Filter Type : ");
         DBG_TraceInt_C(m_scr, 0, idx);
-        DBG_TraceString_C(m_scr, 0, (char*)sb + 0x2c);
+        DBG_TraceString_C(m_scr, 0, " --> Filter Type is invalid");
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }
     if (SFX_ENT(0x0) == 0) {
-        DBG_TraceString_C(m_scr, 0, (char*)sb);
+        DBG_TraceString_C(m_scr, 0, "SfxManager failed to proceed Filter Type : ");
         DBG_TraceInt_C(m_scr, 0, idx);
-        DBG_TraceString_C(m_scr, 0, (char*)sb + 0x48);
+        DBG_TraceString_C(m_scr, 0, " --> Filter Type without object");
         DBG_TraceEOL_C(m_scr, 0);
         return 0;
     }
@@ -230,34 +240,26 @@ long RS2_SfxManager_libs::SfxManager_Filter_RenderSet(long idx, long render) {
                 OBJ_HieResetFather_C((OBJ*)*(long*)((char*)m_initVars + 0x9BB0 + SFX_CUR * 0x30));
             }
             OBJ_HieSetFather_C((OBJ*)SFX_ENT(0x0), (OBJ*)lbl_1_bss_C58);
-            vector loc;
-            MTH_VecLocalToGlobal_C((OBJ*)lbl_1_bss_C58, (MTH_tt_Vector3*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x18), &loc);
-            vector a;
-            OBJ_PosGet_C((OBJ*)lbl_1_bss_C58, &a);
-            vector p(a.x + loc.x, a.y + loc.y, a.z + loc.z);
+            vector p = SfxAdd(SfxPosOf((OBJ*)lbl_1_bss_C58), SfxL2G((OBJ*)lbl_1_bss_C58, (MTH_tt_Vector3*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x18)));
             OBJ_PosSet_C((OBJ*)SFX_ENT(0x0), &p);
-            vector up(0.0f, 0.0f, 1.0f);
-            vector sight;
-            OBJ_SightGet_C((OBJ*)lbl_1_bss_C58, &sight);
-            OBJ_SightSet_C((OBJ*)SFX_ENT(0x0), &sight, &up);
+            SfxSightSet((OBJ*)SFX_ENT(0x0), SfxSightOf((OBJ*)lbl_1_bss_C58), vector(0.0f, 0.0f, 1.0f));
             if (SFX_ENT(0x14) != 0) {
                 float r = MTH_FloatRand_C(-3.14159265f, 3.14159265f);
-                vector ax(0.0f, 1.0f, 0.0f);
-                OBJ_RotateAroundLocalAxis_C((OBJ*)SFX_ENT(0x0), &ax, r);
+                OBJ_RotateAroundLocalAxis_C((OBJ*)SFX_ENT(0x0), SfxVP(vector(0.0f, 1.0f, 0.0f)), r);
             }
             OBJ_ControlRenderSet_C((OBJ*)SFX_ENT(0x0), 1);
             OBJ_ControlApplySet_C((OBJ*)SFX_ENT(0x0), 1);
             SFX_CUR = idx;
-            SFX_ENTF(-0x18) = (float)SFX_ENT(0xC);
-            SFX_ENTF(-0xC) = (float)SFX_ENT(0x10);
-            SFX_ENTF(-0x10) = -1.0f;
-            SFX_ENTF(-0x4) = -1.0f;
+            SFX_GF(0x9B98) = (float)SFX_ENT(0xC);
+            SFX_GF(0x9BA4) = (float)SFX_ENT(0x10);
+            SFX_GF(0x9BA0) = -1.0f;
+            SFX_GF(0x9BAC) = -1.0f;
         }
     } else {
-        if (SFX_CUR == idx) {
+        if (idx == SFX_CUR) {
             SFX_CUR = 0;
-            SFX_ENTF(-0x10) = -1.0f;
-            SFX_ENTF(-0x4) = -1.0f;
+            SFX_GF(0x9BA0) = -1.0f;
+            SFX_GF(0x9BAC) = -1.0f;
             OBJ_ControlRenderSet_C((OBJ*)SFX_ENT(0x0), 0);
             OBJ_ControlApplySet_C((OBJ*)SFX_ENT(0x0), 0);
             OBJ_HieResetFather_C((OBJ*)SFX_ENT(0x0));
@@ -266,24 +268,23 @@ long RS2_SfxManager_libs::SfxManager_Filter_RenderSet(long idx, long render) {
     return 1;
 }
 
-// NONMATCHING: 94% the count/handle base-address grouping differs (addis before add in the first load)
 void RS2_SfxManager_libs::SfxManager_UpdateFilterAlpha(long idx, long v) {
     SCR2CPP_Context ctx(m_scr);
     long off = idx * 0x30;
-    if (*(long*)((char*)m_initVars + off + 0x9BB4 + 0x4) > 1) {
-        for (long i = 0; i < *(long*)((char*)m_initVars + off + 0x9BB4 + 0x4); i++) {
-            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + off + 0x9BB4), 0, i, 2, v);
+    if (*(long*)((char*)m_initVars + 0x9BB4 + off + 0x4) > 1) {
+        for (long i = 0; i < *(long*)(off + (long)m_initVars + 0x9BB8); i++) {
+            MATANIM_SUBTEX_SetInt_C(*(long*)(off + (long)m_initVars + 0x9BB4), 0, i, 2, v);
         }
     } else {
-        MATANIM_SetInt_C(*(long*)((char*)m_initVars + off + 0x9BB4), 0, 2, v);
+        MATANIM_SetInt_C(*(long*)((char*)m_initVars + 0x9BB4 + off), 0, 2, v);
     }
 }
 
-// NONMATCHING: 90.6% float-to-int conversion constants and the current-entry test are scheduled differently; this/idx registers swapped
 void RS2_SfxManager_libs::SfxManager_Filter_BlendAlpha(long idx, float t, long a3, long a4) {
     SCR2CPP_Context ctx(m_scr);
-    if (SFX_CUR == idx && a4 < 1 && t == 0.0f) {
-        SfxManager_Filter_RenderSet(idx, 0);
+    long cur = SFX_CUR;
+    if (cur == idx && a4 < 1 && t == 0.0f) {
+        SfxManager_Filter_RenderSet(cur, 0);
         return;
     }
     if (!SfxManager_Filter_RenderSet(idx, 1)) return;
@@ -292,21 +293,21 @@ void RS2_SfxManager_libs::SfxManager_Filter_BlendAlpha(long idx, float t, long a
     long alpha = MTH_IntMax_C(0, a4);
     SFX_ENT(0xC) = alpha;
     if (t == 0.0f) {
-        SFX_ENTF(-0x18) = (float)alpha;
-        SFX_ENTF(-0x10) = -1.0f;
+        SFX_GF(0x9B98) = (float)alpha;
+        SFX_GF(0x9BA0) = -1.0f;
     } else {
-        if (c3 >= 0) SFX_ENTF(-0x18) = (float)c3;
-        SFX_ENTF(-0x10) = t;
-        SFX_ENTF(-0x14) = ((float)alpha - SFX_ENTF(-0x18)) / t;
+        if (c3 >= 0) SFX_GF(0x9B98) = (float)c3;
+        SFX_GF(0x9BA0) = t;
+        SFX_GF(0x9B9C) = ((float)alpha - SFX_GF(0x9B98)) / t;
     }
-    SfxManager_UpdateFilterAlpha(idx, (long)SFX_ENTF(-0x18));
+    SfxManager_UpdateFilterAlpha(idx, (long)SFX_GF(0x9B98));
 }
 
-// NONMATCHING: 92.8% this/idx register assignment and float constant scheduling differ
 void RS2_SfxManager_libs::SfxManager_Filter_BlendThreshold(long idx, float t, long a3, long a4) {
     SCR2CPP_Context ctx(m_scr);
-    if (SFX_CUR == idx && a4 > 254 && t == 0.0f) {
-        SfxManager_Filter_RenderSet(idx, 0);
+    long cur = SFX_CUR;
+    if (cur == idx && a4 > 254 && t == 0.0f) {
+        SfxManager_Filter_RenderSet(cur, 0);
         return;
     }
     if (!SfxManager_Filter_RenderSet(idx, 1)) return;
@@ -316,15 +317,15 @@ void RS2_SfxManager_libs::SfxManager_Filter_BlendThreshold(long idx, float t, lo
     SFX_ENT(0x10) = th;
     if (t == 0.0f) {
         MATANIM_SetInt_C(SFX_ENT(0x4), 0, 3, th);
-        SFX_ENTF(-0xC) = (float)th;
-        SFX_ENTF(-0x4) = -1.0f;
+        SFX_GF(0x9BA4) = (float)th;
+        SFX_GF(0x9BAC) = -1.0f;
     } else {
         if (a3 >= 0) {
-            SFX_ENTF(-0xC) = (float)a3;
+            SFX_GF(0x9BA4) = (float)a3;
             MATANIM_SetInt_C(SFX_ENT(0x4), 0, 3, a3);
         }
-        SFX_ENTF(-0x4) = t;
-        SFX_ENTF(-0x8) = ((float)th - SFX_ENTF(-0xC)) / t;
+        SFX_GF(0x9BAC) = t;
+        SFX_GF(0x9BA8) = ((float)th - SFX_GF(0x9BA4)) / t;
     }
 }
 
@@ -382,57 +383,48 @@ void RS2_SfxManager_libs::SfxManager_Filter_SetTargetMode(long idx, long mode) {
     }
 }
 
-// One blob holding the RegisterFilter debug texts at the original offsets from lbl_1_rodata_BED8.
-static const char sfx_reg_blob[] =
-    "SfxManager failed to proceed Filter Type : \000 --> Filter Type is invalid\000 --> Filter T"
-    "ype without object\000\000\000\000\000?\200\000\000\300I\017\333@I\017\333\277\200\000\000\000"
-    "\000\000\000C0\000\000\200\000\000\000SfxManager_RegisterFilter FAILED -->  No Camera have "
-    "been set\000\000\000SfxManager_Register ERROR, see log for details\000\000SfxManager_Regist"
-    "erFilter FAILED -->  Filter registered with NULL object";
 
 struct SfxObjFromPtr : object { SfxObjFromPtr(void* p) { m_handle = p; } };
 
-// NONMATCHING: 84.1% original keeps one string base register for the whole function and loads the stack argument earlier; argument register allocation differs
 void RS2_SfxManager_libs::SfxManager_RegisterFilter(long idx, const object obj, long a, long b, long c, const vector pos, long d, long e) {
-    const char* sb = sfx_reg_blob;
     SCR2CPP_Context ctx(m_scr);
     if (*(void**)((char*)m_initVars + 0x9CD0) == 0) {
         *(void**)((char*)m_initVars + 0x9CD0) = lbl_1_bss_C58;
     }
     if (*(void**)((char*)m_initVars + 0x9CD0) == 0) {
-        DBG_TraceString_C(m_scr, 0, (char*)sb + 0x88);
+        DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterFilter FAILED -->  No Camera have been set");
         DBG_TraceEOL_C(m_scr, 0);
-        Debug_Assert(m_scr, SfxObjFromPtr(m_obj), 0, (char*)sb + 0xc8);
+        Debug_Assert(m_scr, SfxObjFromPtr(m_obj), 0, "SfxManager_Register ERROR, see log for details");
         return;
     }
     if (obj.m_handle == 0) {
-        DBG_TraceString_C(m_scr, 0, (char*)sb + 0xf8);
+        DBG_TraceString_C(m_scr, 0, "SfxManager_RegisterFilter FAILED -->  Filter registered with NULL object");
         DBG_TraceEOL_C(m_scr, 0);
-        Debug_Assert(m_scr, SfxObjFromPtr(m_obj), 0, (char*)sb + 0xc8);
+        Debug_Assert(m_scr, SfxObjFromPtr(m_obj), 0, "SfxManager_Register ERROR, see log for details");
         return;
     }
     void* mdf16 = OBJ_MDFGet_C((OBJ*)obj.m_handle, 0x16, 0);
-    long anim = MATANIM_CreateGlobalAnim_C((long)MAT_KeyGet_C((K3D_material*)VIS_MaterialGet_C((VIS*)OBJ_MDFGet_C((OBJ*)obj.m_handle, 3, 0))), 0);
-    *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x4) = anim;
-    *(void**)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x28) = mdf16;
-    *(void**)((char*)m_initVars + 0x9BB0 + idx * 0x30) = obj.m_handle;
-    *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0xC) = b;
-    *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x10) = c;
-    *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x14) = a;
-    MTH_tt_Vector3* dv = (MTH_tt_Vector3*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x18);
+    long key = (long)MAT_KeyGet_C((K3D_material*)VIS_MaterialGet_C((VIS*)OBJ_MDFGet_C((OBJ*)obj.m_handle, 3, 0)));
+    SFX_ENT(0x4) = MATANIM_CreateGlobalAnim_C(key, 0);
+    *(void**)&SFX_ENT(0x28) = mdf16;
+    *(void**)&SFX_ENT(0x0) = obj.m_handle;
+    SFX_ENT(0xC) = b;
+    SFX_ENT(0x10) = c;
+    SFX_ENT(0x14) = a;
+    MTH_tt_Vector3* dv = (MTH_tt_Vector3*)&SFX_ENT(0x18);
     dv->x = pos.x;
     dv->y = pos.y;
     dv->z = pos.z;
-    *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x24) = d;
-    *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x2C) = e;
-    OBJ_ControlRenderSet_C((OBJ*)obj.m_handle, 0);
-    OBJ_ControlApplySet_C((OBJ*)obj.m_handle, 0);
+    SFX_ENT(0x24) = d;
+    SFX_ENT(0x2C) = e;
+    OBJ_ControlRenderSet_C((OBJ*)SFX_ENT(0x0), 0);
+    OBJ_ControlApplySet_C((OBJ*)SFX_ENT(0x0), 0);
     if (idx == 1) {
-        *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x8) = 2;
+        SFX_ENT(0x8) = 2;
     } else {
-        *(long*)((char*)m_initVars + 0x9BB0 + idx * 0x30 + 0x8) = 1;
+        SFX_ENT(0x8) = 1;
     }
-    MATANIM_SetInt_C(anim, 0, 3, c);
+    MATANIM_SetInt_C(SFX_ENT(0x4), 0, 3, c);
 }
 
 #pragma dont_inline on
@@ -502,9 +494,11 @@ long RS2_SfxManager_libs::SfxManager_AFX_NeutralEffectCheck() {
 }
 
 
+inline vector SfxVecBlend(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float t) { vector r; MTH_VecBlend_C(a, b, t, &r); return r; }
+
 // AFX_Update: fades every AFX parameter from its start value toward its target (uses the
 // m_initVars block 0x9CD8..0x9D40: duration, elapsed, mode, curve, per-parameter start/cur/target).
-// NONMATCHING: 92.5% original keeps the m_initVars base in a saved register (r29/r30) and the vector blend temp is in another stack slot
+// NONMATCHING: 95% original keeps m_initVars (r29) and m_initVars+0x10000 (r30) in saved registers across TIME_GetDT_C and has an extra 0xC-byte unused stack slot (frame 0x60)
 void RS2_SfxManager_libs::SfxManager_AFX_Update() {
     SCR2CPP_Context ctx(m_scr);
     float t;
@@ -537,17 +531,11 @@ void RS2_SfxManager_libs::SfxManager_AFX_Update() {
         long ch = 0;
         MTH_tt_Vector3* tg = (MTH_tt_Vector3*)((char*)m_initVars + 0x9D28);
         MTH_tt_Vector3* cu = (MTH_tt_Vector3*)((char*)m_initVars + 0x9D1C);
-        if (tg->x != cu->x) {
-            ch = 1;
-        } else if (tg->y != cu->y) {
-            ch = 1;
-        } else if (tg->z != cu->z) {
+        if (tg->x != cu->x || tg->y != cu->y || tg->z != cu->z) {
             ch = 1;
         }
         if (ch != 0) {
-            vector out;
-            MTH_VecBlend_C((MTH_tt_Vector3*)((char*)m_initVars + 0x9D10), tg, t, &out);
-            SfxManager_AFX_ColorAddSet(out);
+            SfxManager_AFX_ColorAddSet(SfxVecBlend((MTH_tt_Vector3*)((char*)m_initVars + 0x9D10), tg, t));
         }
         if (*(float*)((char*)m_initVars + 0x9D38) != *(float*)((char*)m_initVars + 0x9D3C)) {
             SfxManager_AFX_ColorAddCoefSet(MTH_FloatBlend_C(*(float*)((char*)m_initVars + 0x9D34),

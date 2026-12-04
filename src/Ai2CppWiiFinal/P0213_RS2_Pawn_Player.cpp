@@ -1242,9 +1242,7 @@ static const unsigned short lbl_1_rodata_73F4[] = { 0x2f, 0x53, 0x30, 0x2e, 0x37
 static const unsigned short lbl_1_rodata_7440[] = { 0x2f, 0x53, 0x30, 0x2e, 0x37, 0x2f, 0x0 };   // "/S0.7/"
 
 
-// NONMATCHING: 99.0% register allocation only (r26/r27 for the reused m_vars/m_initVars/STR locals, f2/f3 in the fmadds)
 long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
-    char* iv;
     long r27;
     long r26;
     vector z(0.0f, 0.0f, 0.0f);
@@ -1290,36 +1288,39 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         float* pv = (float*)m_vars;
         if (pv[2] < pv[1]) {
             float rdt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-            pv[2] = (pv[1] / 100.0f) * (20.0f * rdt) + pv[2];
+            float k = 20.0f * rdt;
+            pv[2] = (pv[1] / 100.0f) * k + pv[2];
             ((float*)m_vars)[2] = MTH_FloatMin_C(((float*)m_vars)[2], ((float*)m_vars)[1]);
             if (((float*)m_vars)[2] >= ((float*)m_vars)[1]) {
                 IVL(0x630) = 0;
                 RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
                 hud->Hud_ShowLifeBars(0, -1);
             }
+            // the low-life alert and the fight check only run while the life is regenerating
+            if (IVL(0x634) != 0) {
+                float* pm = (float*)m_vars;
+                if (pm[2] > 0.25f * pm[1]) {
+                    RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
+                    hud->Hud_AlertLife(0);
+                    IVL(0x634) = 0;
+                }
+            }
+            if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress() != 0) {
+                IVL(0x630) = 0;
+            }
         }
-    }
-    if (IVL(0x634) != 0) {
-        float* pm = (float*)m_vars;
-        if (pm[2] > 0.25f * pm[1]) {
-            RS2_Hud_libs* hud = (RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84));
-            hud->Hud_AlertLife(0);
-            IVL(0x634) = 0;
-        }
-    }
-    if (((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress() != 0) {
-        IVL(0x630) = 0;
     }
     if (IVL(0x63c) != 0) {
         float rdt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-        ((float*)m_vars)[2] = (IVf(0x638) / 100.0f) * (20.0f * rdt) + ((float*)m_vars)[2];
+        float k = 20.0f * rdt;
+        ((float*)m_vars)[2] += (IVf(0x638) / 100.0f) * k;
         ((float*)m_vars)[2] = MTH_FloatMin_C(((float*)m_vars)[2], IVf(0x638));
         if (MTH_FloatNullEpsilon_C(((float*)m_vars)[2] - IVf(0x638)) != 0) {
             ((float*)m_vars)[2] = IVf(0x638);
             IVL(0x63c) = 0;
         }
     }
-    iv = (char*)m_initVars;
+    char* iv = (char*)m_initVars;
     if (*(long*)(iv + 0x4a4) != 0) {
         long lvl = PawnPlr_GetArmorUpgradeLvl();
         if (*(long*)(iv + 0x1e1c) < lvl) {
@@ -1360,13 +1361,13 @@ long RS2_Pawn_Player::_PawnPlayer_State_Loop() {
         vector v58(mtx2.f[0], mtx2.f[1], mtx2.f[2]);
         STR_InsVector_C(r26, 0, (MTH_tt_Vector3*)&v58);
         vector v4c(0.6f, 0.19f, 0.0f);
-        r26 = STR_Display_W_C((unsigned short*)r27, &v4c, 0.0f);
+        long sA = STR_Display_W_C((unsigned short*)r27, &v4c, 0.0f);
         vector v40(mtx2.f[4], mtx2.f[5], mtx2.f[6]);
-        STR_InsVector_C(r26, 0, (MTH_tt_Vector3*)&v40);
+        STR_InsVector_C(sA, 0, (MTH_tt_Vector3*)&v40);
         vector v34(0.6f, 0.24f, 0.0f);
-        r26 = STR_Display_W_C((unsigned short*)r27, &v34, 0.0f);
+        long sB = STR_Display_W_C((unsigned short*)r27, &v34, 0.0f);
         vector v28(mtx2.f[8], mtx2.f[9], mtx2.f[10]);
-        STR_InsVector_C(r26, 0, (MTH_tt_Vector3*)&v28);
+        STR_InsVector_C(sB, 0, (MTH_tt_Vector3*)&v28);
         object arr[50];
         long cnt = ZDE_ZdeMdfGetAllOverlaps_C(zde, (OBJ**)arr, 0x32, 2);
         vector v1c(0.6f, 0.3f, 0.0f);
@@ -1403,27 +1404,30 @@ long SCR_b_CheckMetaDuring();
 long DYN_HasGroundReport_C(DYN*);
 void DYN_GravitySet_C(DYN*, MTH_tt_Vector3*);
 
-#define LIFT_MOVE_BODY() { vector vb4; OBJ_PosGet_C((OBJ*)m_obj, &vb4); v120 = vb4; vector v9c; ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v9c); vector va8; MTH_VecLocalToGlobal_C((OBJ*)m_obj, &v9c, &va8); v120 += va8; OBJ_PosSetDyn_C((OBJ*)m_obj, &v120); }
-// NONMATCHING: 98.1% vector stack slots (v114 should sit right below v120) and float register numbering
+struct LiftW3 { long w[3]; };
+inline vector LiftPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector LiftSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector LiftNeg(const vector& v) { return vector(-v.x, -v.y, -v.z); }
+inline __attribute__((always_inline)) vector LiftSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline vector LiftMBMove(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector LiftL2G(OBJ* o, const vector& l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&l, (MTH_tt_Vector3*)&r); return r; }
+inline vector LiftNormed(MTH_tt_Vector3* v) { vector r; MTH_VecNormalize_C(v, (MTH_tt_Vector3*)&r); return r; }
+inline MTH_tt_Vector3* LiftVP(const vector& v) { return (MTH_tt_Vector3*)&v; }
+#define LIFT_MOVE_BODY() { v120 = LiftPosOf((OBJ*)m_obj); v120 += LiftL2G((OBJ*)m_obj, LiftMBMove((ACT*)*(void**)((char*)m_vars + 0x18))); OBJ_PosSetDyn_C((OBJ*)m_obj, &v120); }
 long RS2_Pawn_Player::_PawnPlayer_Main_Lifted() {
     long lab = SCR_i_GetMetaLabel();
     long r30 = 0;
-    float f28, f29, f30, f31;
     vector v120;
+    vector v114;
     if (lab == 3) goto P3;
     if (lab == 4) goto P4;
     if (lab == 5) goto P5;
     if (lab == 6) goto P6;
     if (lab == 7) goto P7;
     {
-        vector v108;
-        OBJ_PosGet_C((OBJ*)m_obj, &v108);
-        *(vector*)((char*)m_initVars + 0x1e00) = v108;
+        *(vector*)((char*)m_initVars + 0x1e00) = LiftPosOf((OBJ*)m_obj);
         IVf(0x1dfc) = 0.0f;
-        vector vf0;
-        OBJ_SightGet_C((OBJ*)m_obj, &vf0);
-        vector vfc(-vf0.x, -vf0.y, -vf0.z);
-        *(vector*)((char*)m_initVars + 0x1e0c) = vfc;
+        *(vector*)((char*)m_initVars + 0x1e0c) = LiftNeg(LiftSightOf((OBJ*)m_obj));
         if (IVL(0x48c) != 0) {
             object lk = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetLockedTarget();
             if (!(lk.m_handle != 0 && IVL(0x1e18) != 0)) {
@@ -1434,34 +1438,26 @@ long RS2_Pawn_Player::_PawnPlayer_Main_Lifted() {
             }
         }
         if (IVL(0x98) != 0) {
-            vector vd8;
-            vector vcc;
-            OBJ_PosGet_C((OBJ*)IVL(0x98), &vcc);
-            OBJ_PosGet_C((OBJ*)m_obj, &vd8);
-            vector ve4(vd8.x - vcc.x, vd8.y - vcc.y, vd8.z - vcc.z);
-            *(vector*)((char*)m_initVars + 0x1e0c) = ve4;
+            *(vector*)((char*)m_initVars + 0x1e0c) = LiftSub(LiftPosOf((OBJ*)m_obj), LiftPosOf((OBJ*)IVL(0x98)));
         }
-        vector vc0(0.0f, 0.0f, 0.0f);
-        DYN_GravitySet_C((DYN*)IVL(0x490), (MTH_tt_Vector3*)&vc0);
+        DYN_GravitySet_C((DYN*)IVL(0x490), LiftVP(vector(0.0f, 0.0f, 0.0f)));
     }
     if (IVL(0xa0) != 0xe) goto L290;
     SCR_SetMetaLabel(3);
 P3:
     r30 = 0;
-    f29 = 1.0f;
-    f28 = 2.2f;
     goto CHK3;
 ITER3:
     if (r30++ == 0) goto BL3;
     return 1;
 BODY3:
-    if (IVf(0x1dfc) < f29) goto BODY3_GO;
+    if (IVf(0x1dfc) < 1.0f) goto BODY3_GO;
     SCR_SetMetaLabel(0);
     goto CHK3;
 BODY3_GO:
     {
         float rd = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-        IVf(0x1dfc) = IVf(0x1dfc) + rd / f28;
+        IVf(0x1dfc) = IVf(0x1dfc) + rd / 2.2f;
         LIFT_MOVE_BODY();
     }
 BL3:
@@ -1485,17 +1481,7 @@ BODY4:
         PawnPlr_Sfx_HitGround();
         goto CHK4;
     }
-    {
-        vector v90;
-        OBJ_PosGet_C((OBJ*)m_obj, &v90);
-        v120 = v90;
-        vector v78;
-        ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v78);
-        vector v84;
-        MTH_VecLocalToGlobal_C((OBJ*)m_obj, &v78, &v84);
-        v120 += v84;
-        OBJ_PosSetDyn_C((OBJ*)m_obj, &v120);
-    }
+    LIFT_MOVE_BODY();
 BL4:
     if (r30-- != 0) goto BODY4;
 CHK4:
@@ -1509,20 +1495,18 @@ L290:
     SCR_SetMetaLabel(5);
 P5:
     r30 = 0;
-    f29 = 1.0f;
-    f28 = 2.2f;
     goto CHK5;
 ITER5:
     if (r30++ == 0) goto BL5;
     return 1;
 BODY5:
-    if (IVf(0x1dfc) < f29) goto BODY5_GO;
+    if (IVf(0x1dfc) < 1.0f) goto BODY5_GO;
     SCR_SetMetaLabel(0);
     goto CHK5;
 BODY5_GO:
     {
         float rd = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-        IVf(0x1dfc) = IVf(0x1dfc) + rd / f28;
+        IVf(0x1dfc) = IVf(0x1dfc) + rd / 2.2f;
         LIFT_MOVE_BODY();
     }
 BL5:
@@ -1537,40 +1521,28 @@ L3AC:
     SCR_SetMetaLabel(6);
 P6:
     r30 = 0;
-    f28 = 1.0f;
-    f29 = 2.2f;
-    f30 = 4.5f;
-    f31 = 10.0f;
     goto CHK6;
 ITER6:
     if (r30++ == 0) goto BL6;
     return 1;
 BODY6:
-    if (IVf(0x1dfc) < f28) goto BODY6_GO;
+    if (IVf(0x1dfc) < 1.0f) goto BODY6_GO;
     SCR_SetMetaLabel(0);
     goto CHK6;
 BODY6_GO:
     {
         float rd = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-        IVf(0x1dfc) = IVf(0x1dfc) + rd / f29;
-        vector v114 = *(vector*)((char*)m_initVars + 0x1e00);
-        vector v30;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + 0x1e0c), (MTH_tt_Vector3*)&v30);
-        vector v3c(v30.x * f30, v30.y * f30, v30.z * f30);
-        vector v48 = v3c * MTH_FloatCurve_C((MTH_tt_Curve*)IVL(0x1df8), IVf(0x1dfc));
-        v114 += v48;
-        float c2 = MTH_FloatCurve_C((MTH_tt_Curve*)IVL(0x1df4), IVf(0x1dfc));
-        v114.z = f31 * c2 + v114.z;
+        IVf(0x1dfc) = IVf(0x1dfc) + rd / 2.2f;
+        *(LiftW3*)&v114 = *(LiftW3*)((char*)m_initVars + 0x1e00);
+        v114 += LiftNormed((MTH_tt_Vector3*)((char*)m_initVars + 0x1e0c)) * 4.5f * MTH_FloatCurve_C((MTH_tt_Curve*)IVL(0x1df8), IVf(0x1dfc));
+        v114.z = 10.0f * MTH_FloatCurve_C((MTH_tt_Curve*)IVL(0x1df4), IVf(0x1dfc)) + v114.z;
         OBJ_PosSetDyn_C((OBJ*)m_obj, &v114);
     }
 BL6:
     if (r30-- != 0) goto BODY6;
 CHK6:
     if (SCR_i_GetMetaLabel() != 0) goto ITER6;
-    {
-        vector v24(0.0f, 0.0f, -9.8f);
-        DYN_GravitySet_C((DYN*)IVL(0x490), (MTH_tt_Vector3*)&v24);
-    }
+    DYN_GravitySet_C((DYN*)IVL(0x490), LiftVP(vector(0.0f, 0.0f, -9.8f)));
     SCR_InitMetaWait(-2.2f);
     SCR_SetMetaLabel(7);
 P7:
@@ -1593,10 +1565,7 @@ BL7:
 CHK7:
     if (SCR_i_GetMetaLabel() != 0) goto ITER7;
 FIN:
-    {
-        vector v18(0.0f, 0.0f, -9.8f);
-        DYN_GravitySet_C((DYN*)IVL(0x490), (MTH_tt_Vector3*)&v18);
-    }
+    DYN_GravitySet_C((DYN*)IVL(0x490), LiftVP(vector(0.0f, 0.0f, -9.8f)));
     ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_Context_Remove(3);
     {
         long cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x48c)))->PC_GetCamera();
