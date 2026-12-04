@@ -1097,3 +1097,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Jump-table switches: read case -> target from `fmatch.py data jumptable_*` and write case labels in that block order;
   check out-of-range returns while doing it (P0028 returned 0x162 instead of -1).
 - One reused pointer whose last use lands in another register: give that last use its own variable, declared first.
+
+## Round 6 batch 23 (P0115 Hud 53 -> 56, Hud tooltips / SliceVolumeFake / Jackal Heavy near-misses)
+- Same value set in every switch case (lis/addi into a saved register per case): write `fx = K;` in every case, before
+  the float assignment.
+- Float constant loaded into a saved register long before use (`lfs f31` early): a named local declared at that point.
+- `if (X == 0) return;` inside a switch case whose asm branches to the shared exit is really `break;`.
+- Drop a cached queue-count local: re-read the field in each expression (`if (IVL(a) == 5)` then `(IVL(b)+IVL(a)) % 5`).
+- A rewrite that removes the last use of a vector operator the unit emitted: keep it with a small helper at file end.

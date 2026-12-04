@@ -254,3 +254,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 6 batch 24, review): P0028 Enemy_GetAnimImpactFromType out-of-range types
   return -1 (was 0x162), case 34 test < 4 -> 0x150; Enemy_IsAnimStanceLyingDown switch and return 1 inside
   if (flags & 2).
+- Logic changes following the binary (round 6 batch 23, review): P0115 Hud_FightScoreAddInputScore compare/store
+  -1.0f (was 1.0f) and early return on the error path; RS2_Hud_IngredientTooltips_Update vertical screen test 94.0
+  (was 47.0), vertical offset 47.0 (was 63.0), sin term * 1.4142 (was 1.0); P0169 Enemy_Sfx_Protect null skeleton
+  leaves through the normal exit (was early return).

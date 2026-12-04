@@ -154,14 +154,17 @@ inline vector SVF_Rotate(const vector& v, float a, const vector& axis) { vector 
 inline float SVF_Distance(const vector& a, const vector& b) { return MTH_VecDistance_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 inline void SVF_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
 
-// NONMATCHING: 98.8% register allocation of mdf/i/second-loop variables
+inline long SVF_IsSet(const object& o) { return (long)o.m_handle != 0; }
+// NONMATCHING: 98.9% second loop: acc handle and ok flag saved registers swapped (r30/r27)
 long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
     long nAcc = MTH_IntRand_C(2, 4);
+    long i;
+    long j;
     OBJ* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_438, 0, 0);
     object accs[6];
+    long j2;
+    long ok2;
     long nFixe;
-    long j;
-    long i;
     long count = 0;
     long ok;
     float ang;
@@ -175,8 +178,9 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
         nFixe = MTH_IntRand_C(2, 4);
     }
     for (i = 0; i < nFixe; i++) {
-        object tmp = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryFixeRequest(ObjMe());
-        object acc = tmp; if (*(void* volatile*)&tmp.m_handle == 0) break;
+        object acc;
+        acc = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryFixeRequest(ObjMe());
+        if (!SVF_IsSet(acc)) break;
         ok = 0;
         while (ok == 0) {
             ok = 1;
@@ -221,14 +225,15 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
         count++;
     }
     for (i = 0; i < nAcc; i++) {
-        object tmp = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryRequest(ObjMe());
-        object acc = tmp; if (*(void* volatile*)&tmp.m_handle == 0) break;
+        object acc;
+        acc = ((RS2_SliceVolumeManager_libs*)SCR_go_GetNativeObject((SCR*)mdf))->SliceVolumeManager_AccessoryRequest(ObjMe());
+        if (!SVF_IsSet(acc)) break;
         ang = MTH_FloatRand_C(0.0f, 6.2831855f);
         h = MTH_FloatRand_C(0.3f, 3.6f);
         scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.35f);
-        ok = 0;
-        while (ok == 0) {
-            ok = 1;
+        ok2 = 0;
+        while (ok2 == 0) {
+            ok2 = 1;
             ang = MTH_FloatRand_C(0.0f, 6.2831855f);
             h = MTH_FloatRand_C(0.6f, 3.6f);
             scale = (1.0f - (h - 0.3f) / 6.6f) * MTH_FloatRand_C(1.0f, 1.35f);
@@ -238,9 +243,9 @@ long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
                 dist = 0.06f * (h / 1.6f) + 0.12f;
             }
             newPos = SVF_PosOf(m_obj) + SVF_AsVec(SVF_V3(h)) + SVF_Rotate(SVF_SightOf(m_obj), ang, vector(0.0f, 0.0f, 1.0f)) * dist;
-            for (j = 0; j < count; j++) {
-                if (SVF_Distance(newPos, SVF_PosOf((OBJ*)accs[j].m_handle)) < 0.3f) {
-                    ok = 0;
+            for (j2 = 0; j2 < count; j2++) {
+                if (SVF_Distance(newPos, SVF_PosOf((OBJ*)accs[j2].m_handle)) < 0.3f) {
+                    ok2 = 0;
                 }
             }
         }

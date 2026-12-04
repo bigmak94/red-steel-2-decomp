@@ -279,7 +279,13 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Katana() {
     MGM_SetIntProperty_C(0x642616cf, 0x4d, 0, 0x168, 0);
 }
 
-// NONMATCHING: 96.9% remaining diff: float temp register allocation (fmuls into f0), stack slots of local vectors and m_initVars register caching
+inline vector TT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector TT_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector TT_VSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline float TT_AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+inline vector TT_To2D(MTH_tt_Vector3& p) { vector r; CAM_View3Dto2D_C(0, &p, (MTH_tt_Vector3*)&r); return r; }
+
+// NONMATCHING: 99.1% only the float registers of the 2D-projection copy (x/y/z vs the 0.0f constant) are numbered differently
 void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (IV->s0b0 == 1 && IV->f7a0 != 0 && IV->a7a4 == 0) {
@@ -293,7 +299,7 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
     if (IV->a7a4 == 0) {
         if (IV->count > 0 && !(IV->t7d8[0] < 0.0f)) {
             if (IV->f7c0 < IV->t7d8[0]) {
-                IV->f7c0 = IV->f7c0 + TIME_GetDT_C();
+                IV->f7c0 += TIME_GetDT_C();
             } else {
                 Hud_TutorialTooltips_ShiftStack();
                 if (IV->count > 0) {
@@ -305,36 +311,35 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
         }
         if (((long*)m_vars)[0] >= 0 && IV->a7a8[((long*)m_vars)[0]] != 0) {
             MTH_tt_Vector3 p74;
-            MTH_tt_Vector3 p5c;
             float f29;
             float f30;
             float f31;
             OBJ_PosGet_C((OBJ*)IV->a7a8[((long*)m_vars)[0]], &p74);
-            CAM_View3Dto2D_C(0, &p74, &p5c);
-            p74.x = p5c.x;
-            p74.y = p5c.y;
-            p74.z = p5c.z;
+            MTH_tt_Vector3* q = &TT_To2D(p74);
+            p74.x = q->x;
+            p74.y = q->y;
+            p74.z = q->z;
             f31 = 1.414199948310852f;
-            if (p5c.x > 0.0f && p74.x < 1.0f - 94.0f / (float)MGM_GetViewportWidth_C() && p74.y > 94.0f / (float)MGM_GetViewportHeight_C() && p74.y < 1.0f) {
+            if (q->x > 0.0f && p74.x < 1.0f - 94.0f / (float)MGM_GetViewportWidth_C() && p74.y > 94.0f / (float)MGM_GetViewportHeight_C() && p74.y < 1.0f) {
                 if (p74.x < 0.4f) {
-                    IV->a94 = 1;
-                    f31 = f31 * -1.0f;
-                    f31 = f31 - 1.0f;
+                    f31 *= -1.0f;
+                    f31 -= 1.0f;
                     f30 = 180.0f;
                     f29 = -2.356194496154785f;
+                    IV->a94 = 1;
                 } else if (p74.x > 0.6f) {
-                    f31 = f31 + 1.0f;
-                    IV->a94 = 0;
+                    f31 += 1.0f;
                     f30 = 270.0f;
                     f29 = -0.7853981852531433f;
+                    IV->a94 = 0;
                 } else {
                     if (IV->a94 != 0) {
-                        f31 = f31 * -1.0f;
-                    f31 = f31 - 1.0f;
+                        f31 *= -1.0f;
+                    f31 -= 1.0f;
                         f30 = 180.0f;
                         f29 = -2.356194496154785f;
                     } else {
-                        f31 = f31 + 1.0f;
+                        f31 += 1.0f;
                         f30 = 270.0f;
                         f29 = -0.7853981852531433f;
                     }
@@ -346,32 +351,26 @@ void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
                     p74.x = MTH_FloatLimit_C(p74.x, 0.0f, 1.0f);
                 } else {
                     p74.y = 0.5f;
-                    vector v20(0.0f, 0.0f, 1.0f);
-                    MTH_tt_Vector3 v2c;
-                    MTH_tt_Vector3 v38;
-                    OBJ_PosGet_C((OBJ*)lbl_1_bss_400, &v2c);
-                    OBJ_PosGet_C((OBJ*)IV->a7a8[((long*)m_vars)[0]], &v38);
-                    vector v44(v38.x - v2c.x, v38.y - v2c.y, v38.z - v2c.z);
-                    MTH_tt_Vector3 v50;
-                    OBJ_SightGet_C((OBJ*)lbl_1_bss_400, &v50);
-                    float ang = MTH_VecAngle_C(&v50, &v44, &v20);
-                    if (ang > 0.0f) {
+                    if (TT_AngleOf(TT_SightOf((OBJ*)lbl_1_bss_400), TT_VSub(TT_PosOf((OBJ*)IV->a7a8[((long*)m_vars)[0]]), TT_PosOf((OBJ*)lbl_1_bss_400)), vector(0.0f, 0.0f, 1.0f)) > 0.0f) {
                         p74.x = 0.0f;
                     } else {
                         p74.x = 1.0f;
                     }
                 }
+                f30 = -135.0f;
                 float ang2 = MTH_FloatATan2_C(p74.x - 0.5f, p74.y - 0.5f);
                 f29 = ang2;
-                f30 = -135.0f - (360.0f * ang2) / 6.2831854820251465f;
+                f30 -= (360.0f * ang2) / 6.2831854820251465f;
             }
             if (IV->f814 == 0) {
                 MGM_SetFloatProperty_C(0xec150000 - 0x500e, 0x23, 0, f30, 1);
                 vector v68(0.0f, 0.0f, 0.0f);
                 f30 = f31 * MTH_FloatSin_C(f29) + 1.0f;
-                v68.x = (47.0f / (float)MGM_GetViewportWidth_C()) * f30;
+                float k1 = 47.0f / (float)MGM_GetViewportWidth_C();
+                v68.x = k1 * f30;
                 f31 = f31 * MTH_FloatCos_C(f29) + 1.0f;
-                v68.y = (47.0f / (float)MGM_GetViewportHeight_C()) * f31;
+                float k2 = 47.0f / (float)MGM_GetViewportHeight_C();
+                v68.y = k2 * f31;
                 p74.x = p74.x - v68.x;
                 p74.y = p74.y - v68.y;
                 p74.z = p74.z - v68.z;

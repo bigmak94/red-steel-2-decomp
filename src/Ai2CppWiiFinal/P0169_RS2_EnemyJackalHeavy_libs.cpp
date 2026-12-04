@@ -1662,7 +1662,7 @@ long RS2_EnemyJackalHeavy_libs::Enemy_IsSmoothing_TorsoLookAt() {
 }
 
 // Enemy_Sfx_Protect__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 79.0% local layout and temporary argument order in the switch branches differ
+// NONMATCHING: 98.7% original hoists the 1.0f constant's high half into r29 before the inner switch (mdf then gets r31)
 void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Protect() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* mainAct = SCR_MainActorGet_C(0);
@@ -1672,54 +1672,47 @@ void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Protect() {
     OBJ_SightGet_C(owner, &sight);
     vector pos;
     OBJ_PosGet_C(owner, &pos);
-    long st = *(long*)((char*)m_initVars + 0xA0);
-    switch (st) {
+    switch (*(long*)((char*)m_initVars + 0xA0)) {
     case 1: {
         v104 = *(vector*)((char*)m_initVars + 0xE4);
         if (MTH_VecNullEpsilon_C(&v104) == 1) {
             return;
         }
-        vector nrm;
-        MTH_VecNormalize_C(&v104, &nrm);
-        v104 = nrm;
+        v104 = NormOfCG(v104);
         void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
         vector e0(0.0f, 0.0f, 0.0f);
-        vector neg = -v104;
-        vector c8(neg.x * 0.2f, neg.y * 0.2f, neg.z * 0.2f);
-        e0 = c8;
+        float k15 = 1.5f;
+        e0 = -v104 * 0.2f;
         SKL* skel = SKL_ObjGetByChannel_C((SKL*)mdf, 0xf);
         float f30;
+        long fx;
         switch (*(long*)((char*)m_initVars + 0xB0)) {
         case 1:
+            fx = 0x70008;
             f30 = 0.3f;
             break;
         case 2:
+            fx = 0x70008;
             f30 = 0.4f;
             break;
         case 3:
+            fx = 0x70008;
             f30 = 0.5f;
             break;
         default:
             f30 = 1.0f;
+            fx = 0x70008;
             break;
         }
         if (skel == 0) {
-            return;
+            break;
         }
-        f30 = f30 * 1.5f;
-        vector sn = -sight;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(ObjMe(), 0x70008, object(), -1, ObjFromHandle((long)skel), vector(0.0f, 0.0f, 0.0f), v104, sn, e0, 0, 1.0f, f30, 0);
-    break;
+        f30 *= k15;
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, ObjFromHandle((long)skel), vector(0.0f, 0.0f, 0.0f), v104, -sight, e0, 0, 1.0f, f30, 0);
+        break;
     }
-    case 2: {
-        vector a(0.0f, 0.0f, 0.0f);
-        vector d = pos - *(vector*)((char*)m_initVars + 0xD8);
-        vector nd;
-        MTH_VecNormalize_C(&d, &nd);
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0x10008, object(), *(vector*)((char*)m_initVars + 0xD8), nd, a);
-    }
-    break;
-    default:
+    case 2:
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E90)))->SfxManager_Fx_Fire_AtPosition(ObjMe(), 0x10008, object(), *(vector*)((char*)m_initVars + 0xD8), NormOfCG(pos - *(vector*)((char*)m_initVars + 0xD8)), vector(0.0f, 0.0f, 0.0f));
         break;
     }
 }

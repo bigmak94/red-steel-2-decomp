@@ -447,18 +447,13 @@ void RS2_Hud_libs::Hud_FightScoreCurInputScoreMoveUp() {
     MGM_SetIntProperty_C(0xd1ab80a8, 0x4e, 0, 1, 0);
 }
 
-// NONMATCHING: 83% queue-entry locals kept on stack; frame size differs
 void RS2_Hud_libs::Hud_FightScoreCurInputTextFadeIn() {
     SCR2CPP_Context ctx(m_scr);
     long r31 = 0;
     long r29 = 0;
     char* e = (char*)m_initVars + (IVL(0xa74) << 4);
     struct EntCopy { long a; long b; long c; long d; };
-    EntCopy ec;
-    ec.a = *(long*)(e + 0xa24);
-    ec.b = *(long*)(e + 0xa28);
-    ec.c = *(long*)(e + 0xa2c);
-    ec.d = *(long*)(e + 0xa30);
+    EntCopy ec = *(EntCopy*)(e + 0xa24);
     IVF(0xa88) = 2.0f;
     switch (ec.a) {
     case 0:
@@ -476,11 +471,9 @@ void RS2_Hud_libs::Hud_FightScoreCurInputTextFadeIn() {
     }
     MGM_SetWStringProperty_C(0x2c74b6b9, 0x15, 0, Hud_IntToWString(ec.b, "+$"), 0);
     MGM_SetWStringProperty_C(r29, 0x15, 0, (unsigned short*)ec.d, 0);
-    unsigned short* p;
+    unsigned short* p = s_wideSpace;
     if (ec.c > 0) {
         p = Hud_IntToWString(ec.c, "X");
-    } else {
-        p = s_wideSpace;
     }
     MGM_SetWStringProperty_C(0x68f61aa4, 0x15, 0, p, 0);
     MGM_SetIntProperty_C(0x39ecdf6f, 0x4d, 0, r31, 0);
@@ -510,25 +503,22 @@ void RS2_Hud_libs::Hud_FightScoreCurInputTextFadeOut() {
     MGM_SetIntProperty_C(0x39ecdf6f, 0x4e, 0, 1, 0);
 }
 
-// NONMATCHING: 83% param/this register allocation
 void RS2_Hud_libs::Hud_FightScoreAddInputScore(long a, unsigned short* p, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
-    long cnt = IVL(0xa78);
-    if (cnt == 5) {
+    if (IVL(0xa78) == 5) {
         DBG_TraceError_C(m_scr, 0, "Error: Two many Fight Scores queued !!");
-    } else {
-        long idx = (IVL(0xa74) + cnt) % 5;
-        char* e = (char*)m_initVars + (idx << 4);
-        *(long*)(e + 0xa24) = a;
-        *(long*)(e + 0xa28) = b;
-        *(long*)(e + 0xa2c) = c;
-        *(unsigned short**)(e + 0xa30) = p;
-        IVL(0xa78) = IVL(0xa78) + 1;
-        if (IVF(0xa88) == 1.0f) {
-            Hud_FightScoreCurInputTextFadeIn();
-        }
-        IVF(0xa8c) = 1.0f;
+        return;
     }
+    long off = ((IVL(0xa74) + IVL(0xa78)) % 5) << 4;
+    *(long*)((char*)m_initVars + off + 0xa24) = a;
+    *(long*)((char*)m_initVars + off + 0xa28) = b;
+    *(long*)((char*)m_initVars + off + 0xa2c) = c;
+    *(unsigned short**)((char*)m_initVars + off + 0xa30) = p;
+    IVL(0xa78) = IVL(0xa78) + 1;
+    if (IVF(0xa88) == -1.0f) {
+        Hud_FightScoreCurInputTextFadeIn();
+    }
+    IVF(0xa8c) = -1.0f;
 }
 
 void RS2_Hud_libs::Hud_FightScoreCurInputScoreRemoveFromQueue() {
@@ -715,7 +705,11 @@ long RS2_Hud_libs::RS2_Hud_Stuff_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 98.9% float register pairs (f2/f3) and TXT temp stack slot order; savegpr_28 vs _29
+inline __attribute__((always_inline)) vector FK_VAdd(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline vector FK_To2D(MTH_tt_Vector3& p) { vector r; CAM_View3Dto2D_C(0, &p, (MTH_tt_Vector3*)&r); return r; }
+inline TXT_tt_TextEval_ FK_TxtGet(unsigned long key, long rank) { TXT_tt_TextEval_ t; TXT_GetByRank_C(key, rank, &t); return t; }
+
+
 void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
     SCR2CPP_Context ctx(m_scr);
     if (k == 4) {
@@ -744,9 +738,7 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
         case 0:
             if ((*(long*)((char*)SCR_go_GetUniverseInit() + 0xea68) & 0x500) != 0x500) {
                 MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 1, 0);
-                TXT_tt_TextEval_ t20;
-                TXT_GetByRank_C(0x95302f9a, 1, &t20);
-                TXT_tt_TextEval_ t38 = t20;
+                TXT_tt_TextEval_ t38 = FK_TxtGet(0x95302f9a, 1);
                 MGM_SetWStringProperty_C(0xf9ec8d2a, 0x15, 0, TXT_cwstr_C(&t38), 0);
             } else {
                 MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 0, 0);
@@ -755,9 +747,7 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
         case 3:
             if ((*(long*)((char*)SCR_go_GetUniverseInit() + 0xea68) & 0x5000) != 0x5000) {
                 MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 1, 0);
-                TXT_tt_TextEval_ t18;
-                TXT_GetByRank_C(0x95302f9a, 2, &t18);
-                TXT_tt_TextEval_ t30 = t18;
+                TXT_tt_TextEval_ t30 = FK_TxtGet(0x95302f9a, 2);
                 MGM_SetWStringProperty_C(0xf9ec8d2a, 0x15, 0, TXT_cwstr_C(&t30), 0);
             } else {
                 MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 0, 0);
@@ -766,9 +756,7 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
         case 1:
             if ((*(long*)((char*)SCR_go_GetUniverseInit() + 0xea68) & 0x50000) != 0x50000) {
                 MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 1, 0);
-                TXT_tt_TextEval_ t10;
-                TXT_GetByRank_C(0x95302f9a, 7, &t10);
-                TXT_tt_TextEval_ t28 = t10;
+                TXT_tt_TextEval_ t28 = FK_TxtGet(0x95302f9a, 7);
                 MGM_SetWStringProperty_C(0xf9ec8d2a, 0x15, 0, TXT_cwstr_C(&t28), 0);
             } else {
                 MGM_SetIntProperty_C(0x8eebe4fb, 0x4d, 0, 0, 0);
@@ -782,24 +770,17 @@ void RS2_Hud_libs::RS2_Hud_FinishKillTooltips_On(object o, long k, float f) {
     float f31 = curve;
     MGM_SetIntProperty_C(0x5c51dadb, 0x21, 0xb, (long)(94.0f * curve), 1);
     MGM_SetIntProperty_C(0x5c51dadb, 0x21, 0xc, (long)(94.0f * f31), 1);
-    OBJ* ob = (OBJ*)o.m_handle;
-    OBJ_MDFGet_C(ob, 6, 0);
-    vector v1(0.0f, 0.0f, -0.1f);
-    FK_NativeStub* nat = (FK_NativeStub*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(ob, 0, 0));
-    vector ret = nat->s16();
-    vector v2(ret.x + v1.x, ret.y + v1.y, ret.z + v1.z);
-    MTH_tt_Vector3 p2d;
-    CAM_View3Dto2D_C(0, &v2, &p2d);
-    v2.x = p2d.x;
-    v2.y = p2d.y;
-    v2.z = p2d.z;
+    OBJ_MDFGet_C((OBJ*)o.m_handle, 6, 0);
+    vector v2 = FK_VAdd(((FK_NativeStub*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)o.m_handle, 0, 0)))->s16(), vector(0.0f, 0.0f, -0.1f));
+    MTH_tt_Vector3* p2d = &FK_To2D(v2);
+    v2.x = p2d->x;
+    v2.y = p2d->y;
+    v2.z = p2d->z;
     v2.x = MTH_FloatLimit_C(v2.x, 0.0f, 1.0f);
     v2.y = MTH_FloatLimit_C(v2.y, 0.0f, 1.0f);
-    float fw = (float)MGM_GetViewportWidth_C();
-    long xi = (long)(v2.x * fw);
+    long xi = (long)(v2.x * (float)MGM_GetViewportWidth_C());
     MGM_SetIntProperty_C(0x5c51dadb, 0x20, 0xb, (long)((float)xi - 47.0f * f31), 1);
-    float fh = (float)MGM_GetViewportHeight_C();
-    long yi = (long)(v2.y * fh);
+    long yi = (long)(v2.y * (float)MGM_GetViewportHeight_C());
     MGM_SetIntProperty_C(0x5c51dadb, 0x20, 0xc, (long)((float)yi - 63.0f * f31), 1);
 }
 
@@ -870,74 +851,59 @@ void RS2_Hud_libs::RS2_Hud_IngredientTooltips_Off() {
     IVL(0x8a4) = 0;
 }
 
-// NONMATCHING: 62% draft: tooltip placement math not fully recovered
+// NONMATCHING: 98.9% only the float registers of the 2D-projection copy (x/y/z vs the 0.0f constant) differ (same as P0114 TutorialTooltips_Update)
+struct IT_V3 { float x, y, z; IT_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+inline vector IT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector IT_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector IT_VSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline float IT_AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+
 void RS2_Hud_libs::RS2_Hud_IngredientTooltips_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x8a0) != 0 && IVL(0x8a4) != 0) {
-        vector off(0.0f, 0.0f, IVF(0x8ac));
-        vector pos;
-        OBJ_PosGet_C((OBJ*)IVL(0x8a4), (MTH_tt_Vector3*)&pos);
-        vector p1 = pos + off;
-        vector scr;
-        CAM_View3Dto2D_C(0, &p1, (MTH_tt_Vector3*)&scr);
-        p1 = scr;
-        float f30;
+        vector p74 = FK_VAdd(IT_PosOf((OBJ*)IVL(0x8a4)), *(const vector*)&IT_V3(0.0f, 0.0f, IVF(0x8ac)));
         float f29;
-        bool inside = false;
-        if (p1.x > 0.0f) {
-            float fw = (float)MGM_GetViewportWidth_C();
-            if (!(p1.x >= 1.0f - 94.0f / fw)) {
-                float fh = (float)MGM_GetViewportHeight_C();
-                if (p1.y > 47.0f / fh) {
-                    if (!(p1.y >= 1.0f)) {
-                        inside = true;
-                    }
-                }
-            }
-        }
-        if (inside) {
+        float f30;
+        float f31;
+        MTH_tt_Vector3* q = &FK_To2D(p74);
+        p74.x = q->x;
+        p74.y = q->y;
+        p74.z = q->z;
+        f31 = 1.414199948310852f;
+        if (p74.x > 0.0f && p74.x < 1.0f - 94.0f / (float)MGM_GetViewportWidth_C() && p74.y > 94.0f / (float)MGM_GetViewportHeight_C() && p74.y < 1.0f) {
             f30 = 270.0f;
-            f29 = -0.7853982f;
+            f29 = -0.7853981852531433f;
         } else {
-            p1.y = MTH_FloatLimit_C(p1.y, 0.0f, 1.0f);
-            if (MTH_FloatAbs_C(p1.x) >= 1.3f) {
-                vector z(0.0f, 0.0f, 1.0f);
-                vector a14;
-                OBJ_PosGet_C((OBJ*)lbl_1_bss_418, (MTH_tt_Vector3*)&a14);
-                vector a20;
-                OBJ_PosGet_C((OBJ*)IVL(0x8a4), (MTH_tt_Vector3*)&a20);
-                vector d(a20.x - a14.x, a20.y - a14.y, a20.z - a14.z);
-                vector sight;
-                OBJ_SightGet_C((OBJ*)lbl_1_bss_418, (MTH_tt_Vector3*)&sight);
-                float ang = MTH_VecAngle_C(&sight, &d, &z);
-                if (ang > 0.0f) {
-                    p1.x = 0.0f;
-                } else {
-                    p1.x = 1.0f;
-                }
+            p74.y = MTH_FloatLimit_C(p74.y, 0.0f, 1.0f);
+            if (MTH_FloatAbs_C(p74.x) < 1.3f) {
+                p74.y = MTH_FloatBlend_C(p74.y, 0.5f, MTH_FloatAbs_C(p74.x) / 1.3f);
+                p74.x = MTH_FloatLimit_C(p74.x, 0.0f, 1.0f);
             } else {
-                p1.y = MTH_FloatBlend_C(p1.y, 0.5f, MTH_FloatAbs_C(p1.x) / 1.3f);
-                p1.x = MTH_FloatLimit_C(p1.x, 0.0f, 1.0f);
+                p74.y = 0.5f;
+                if (IT_AngleOf(IT_SightOf((OBJ*)lbl_1_bss_418), IT_VSub(IT_PosOf((OBJ*)IVL(0x8a4)), IT_PosOf((OBJ*)lbl_1_bss_418)), vector(0.0f, 0.0f, 1.0f)) > 0.0f) {
+                    p74.x = 0.0f;
+                } else {
+                    p74.x = 1.0f;
+                }
             }
-            float a = p1.x - 0.5f;
-            float b = p1.y - 0.5f;
-            float ang = MTH_FloatATan2_C(a, b);
-            f30 = -135.0f - 360.0f * ang / 6.2831855f;
-            f29 = ang;
+            f30 = -135.0f;
+            float ang2 = MTH_FloatATan2_C(p74.x - 0.5f, p74.y - 0.5f);
+            f29 = ang2;
+            f30 -= (360.0f * ang2) / 6.2831854820251465f;
         }
         MGM_SetFloatProperty_C(0x7d5ec8a8, 0x23, 0, f30, 1);
         vector v68(0.0f, 0.0f, 0.0f);
-        float sn = MTH_FloatSin_C(f29);
-        float f30b = 1.0f * sn + 1.0f;
-        float fw2 = (float)MGM_GetViewportWidth_C();
-        v68.x = (47.0f / fw2) * f30b;
-        float cs = MTH_FloatCos_C(f29);
-        float f31 = 1.4142f * cs + 1.0f;
-        float fh2 = (float)MGM_GetViewportHeight_C();
-        v68.y = (63.0f / fh2) * f31;
-        p1 -= v68;
-        MGM_SetIntProperty_C(0xeef8ec16, 0x20, 0xb, (long)(p1.x * fw2), 1);
-        MGM_SetIntProperty_C(0xeef8ec16, 0x20, 0xc, (long)(p1.y * fh2), 1);
+        f30 = f31 * MTH_FloatSin_C(f29) + 1.0f;
+        float k1 = 47.0f / (float)MGM_GetViewportWidth_C();
+        v68.x = k1 * f30;
+        f31 = f31 * MTH_FloatCos_C(f29) + 1.0f;
+        float k2 = 47.0f / (float)MGM_GetViewportHeight_C();
+        v68.y = k2 * f31;
+        p74.x = p74.x - v68.x;
+        p74.y = p74.y - v68.y;
+        p74.z = p74.z - v68.z;
+        MGM_SetIntProperty_C(0xeef8ec16, 0x20, 0xb, (long)(p74.x * (float)MGM_GetViewportWidth_C()), 1);
+        MGM_SetIntProperty_C(0xeef8ec16, 0x20, 0xc, (long)(p74.y * (float)MGM_GetViewportHeight_C()), 1);
     }
 }
 
@@ -982,3 +948,6 @@ void RS2_Hud_libs::Hud_IngredientTooltipInit() {
 void RS2_Hud_libs::RS2_Hud_IngredientTooltips_StaticInit() {
     lbl_1_bss_418 = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
 }
+
+// keeps the vector operator instances emitted in this unit (no caller left after the tooltip rewrite)
+static void Hud115_EmitVecOps(vector& a, const vector& b, vector& c) { c = a + b; a -= b; }
