@@ -926,8 +926,7 @@ long RS2_Enemy_libs::Enemy_IsLastDamageInForceImpactReaction() {
         if (FLD(long, FLD(void*, this, 0x7c), 0xb0) > 2) {
             return 1;
         }
-    }
-    if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 8) {
+    } else if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 8) {
         if (Enemy_CanIgnoreSuperBlock() == 0) {
             return 1;
         }
@@ -1190,18 +1189,18 @@ long RS2_Enemy_libs::Enemy_ShouldCounterAfterProtect() {
     SCR2CPP_Context ctx(m_scr);
     void* c = FLD(void*, this, 0x7c);
     long r;
-    if (FLD(long, c, 0xa0) != 1) {
-        r = 0;
-    } else if (FLD(long, c, 0x2e2c) > FLD(long, c, 0x2e34)) {
-        r = 0;
-    } else if (FLD(long, c, 0x2e3c) >= 0 && FLD(long, c, 0x2e54) < FLD(long, c, 0x2e3c)) {
-        r = 0;
-    } else {
-        if (FLD(long, c, 0xb0) < 4) {
-            r = 1;
-        } else {
+    if (FLD(long, c, 0xa0) == 1) {
+        if (FLD(long, c, 0x2e2c) > FLD(long, c, 0x2e34)) {
             r = 0;
+        } else if (FLD(long, c, 0x2e3c) >= 0 && FLD(long, c, 0x2e54) < FLD(long, c, 0x2e3c)) {
+            r = 0;
+        } else if (FLD(long, c, 0xb0) >= 4) {
+            r = 0;
+        } else {
+            r = 1;
         }
+    } else {
+        r = 0;
     }
     return r;
 }
@@ -1212,12 +1211,11 @@ float RS2_Enemy_libs::Enemy_GetImpactEffectDuration() {
     if (FLD(long, FLD(void*, this, 0x78), 0x618) > 0) {
         return 0.0f;
     }
-    void* v = FLD(void*, this, 0x78);
-    float f = FLD(float, (char*)v + FLD(long, v, 0x1f20) * 4, 0x1f24);
+    float f = FLD(float, (char*)FLD(void*, this, 0x78) + FLD(long, FLD(void*, this, 0x78), 0x1f20) * 4, 0x1f24);
     if (FLD(long, FLD(void*, this, 0x7c), 0xc0) == -1) {
-        f = f * FLD(float, FLD(void*, this, 0x7c), 0xc8) + f;
+        f += f * FLD(float, FLD(void*, this, 0x7c), 0xc8);
     } else {
-        f = f * FLD(float, FLD(void*, this, 0x7c), 0x2d4c) + f;
+        f += f * FLD(float, FLD(void*, this, 0x7c), 0x2d4c);
     }
     return f;
 }
@@ -1414,8 +1412,7 @@ long RS2_Enemy_libs::Enemy_IsReflexParryMeleeSucceed(long a, float f1, float f2,
         if (Enemy_IsInDangerMode() != 0) {
             FLD(float, FLD(void*, this, 0x7c), 0x2e5c) = FLD(float, FLD(void*, this, 0x7c), 0x2e5c) + f3;
         }
-        float r = MTH_FloatRand_C(0.0f, 1.0f);
-        if (FLD(float, FLD(void*, this, 0x7c), 0x2e5c) > r) {
+        if (FLD(float, FLD(void*, this, 0x7c), 0x2e5c) > MTH_FloatRand_C(0.0f, 1.0f)) {
             if (FLD(long, FLD(void*, this, 0x7c), 0xbc) != 2) {
                 if (e != 0) {
                     FLD(long, FLD(void*, this, 0x7c), 0x2e54) = FLD(long, FLD(void*, this, 0x7c), 0x2e3c);
@@ -1434,7 +1431,7 @@ long RS2_Enemy_libs::Enemy_IsParryGunSucceed() {
     void* c = FLD(void*, this, 0x7c);
     long rnd = MTH_IntRand_C(0, 3);
     long lim = FLD(long, c, 0x2e70) + rnd;
-    if ((unsigned long)(FLD(long, c, 0x104) - 3) <= 3) {
+    if (FLD(long, c, 0x104) >= 3 && FLD(long, c, 0x104) <= 6) {
         return 0;
     }
     if (FLD(long, c, 0xb0) < 4 && (FLD(long, FLD(void*, this, 0x78), 0x61c) & FLD(long, FLD(void*, this, 0x78), 0x29c)) != 0) {
@@ -1465,19 +1462,19 @@ long RS2_Enemy_libs::Enemy_IsParryDirInTheGoodDirectionOfImpact(long a, long b) 
     SCR2CPP_Context ctx(m_scr);
     long r = 1;
     switch (a) {
-    case 0:
-        r = 0;
-        break;
     case 1:
         r = 1;
         break;
-    case 2:
-        if (b != 1) {
-            r = 0;
-        }
+    case 0:
+        r = 0;
         break;
     case 3:
         if (b != 2) {
+            r = 0;
+        }
+        break;
+    case 2:
+        if (b != 1) {
             r = 0;
         }
         break;

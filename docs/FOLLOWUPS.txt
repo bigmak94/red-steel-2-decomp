@@ -91,3 +91,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Approximated functions with missing code (constant sets differ): P0154 TgtMgr_UpdatePointing, P0196 DodgeMove,
   P0234 Actor_TakeDamage, P0275 PickUp_Update / SetDropEffet, P0333 Breakable_PlayHit, P0337 SlowMotion_SetType /
   Fx_Wpn_LaunchImpact.
+- Logic change following the binary (round 5 batch 1, review): P0039 Enemy_IsLastDamageInForceImpactReaction type-8 /
+  CanIgnoreSuperBlock test is in the else of the SpecialPowerOrHiddenMove test; P0043 ProjectOnGround wait-loop
+  blocks reordered.

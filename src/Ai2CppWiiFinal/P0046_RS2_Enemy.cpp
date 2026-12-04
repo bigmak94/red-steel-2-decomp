@@ -1170,7 +1170,6 @@ L_2194:
 }
 
 // _Enemy_State_DeathFall__9RS2_EnemyFv
-// NONMATCHING: 99.6% only the register of the final m_obj local differs (r29 vs r30)
 long RS2_Enemy::_Enemy_State_DeathFall() {
     long r29;
     object o1;
@@ -1300,8 +1299,8 @@ L_5D8:
     if (OBJ_IsDuplicated_C(m_obj) != 0) {
         Enemy_DetachWeapons();
         OBJ_Destroy_C(m_obj);
-        OBJ* mo = m_obj;
-        if ((void*)mo == SCR_go_GetInitObject()) {
+        r29 = (long)m_obj;
+        if ((void*)r29 == SCR_go_GetInitObject()) {
             return 3;
         }
     }

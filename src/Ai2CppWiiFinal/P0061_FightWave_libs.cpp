@@ -352,21 +352,19 @@ void FightWave_libs::FightWave_Group_SetEnemyNumber_Max(long g, long v) {
     *(long*)((char*)m_vars + g * 0x48 + 0x25c4) = v;
 }
 
-// NONMATCHING: 96.0% ctr-loop register allocation and hoisted constant
 void FightWave_libs::FightWave_Group_Init() {
     SCR2CPP_Context ctx(m_scr);
     for (long g = 0; g < FightWave_Group_GetCount(); g++) {
-        long off = g * 0x48;
-        *(float*)((char*)m_vars + off + 0x25b8) = FightWave_Group_GetTurretBehaviourDistMin_Init(g);
-        *(long*)((char*)m_vars + off + 0x25bc) = FightWave_Group_GetEnemyType_Init(g);
-        *(long*)((char*)m_vars + off + 0x25c0) = FightWave_Group_GetEnemyNumber_Total_Init(g);
-        *(long*)((char*)m_vars + off + 0x25c4) = FightWave_Group_GetEnemyNumber_Max_Init(g);
-        *(long*)((char*)m_vars + off + 0x2580) = 0;
-        *(long*)((char*)m_vars + off + 0x2588) = FightWave_Group_GetKilledEnemyForSpawn(g);
-        *(float*)((char*)m_vars + off + 0x258c) = FightWave_Group_GetDelayBeforeSpawn(g);
+        *(float*)((char*)m_vars + g * 0x48 + 0x25b8) = FightWave_Group_GetTurretBehaviourDistMin_Init(g);
+        *(long*)((char*)m_vars + g * 0x48 + 0x25bc) = FightWave_Group_GetEnemyType_Init(g);
+        *(long*)((char*)m_vars + g * 0x48 + 0x25c0) = FightWave_Group_GetEnemyNumber_Total_Init(g);
+        *(long*)((char*)m_vars + g * 0x48 + 0x25c4) = FightWave_Group_GetEnemyNumber_Max_Init(g);
+        *(long*)((char*)m_vars + g * 0x48 + 0x2580) = 0;
+        *(long*)((char*)m_vars + g * 0x48 + 0x2588) = FightWave_Group_GetKilledEnemyForSpawn(g);
+        *(float*)((char*)m_vars + g * 0x48 + 0x258c) = FightWave_Group_GetDelayBeforeSpawn(g);
         for (long j = 0; j < 5; j++) {
-            *(long*)((char*)m_vars + (off + j * 8) + 0x2594) = 0;
-            *(long*)((char*)m_vars + off + j * 8 + 0x2590) = 0;
+            *(long*)((char*)m_vars + g * 0x48 + j * 8 + 0x2594) = 0;
+            *(long*)((char*)m_vars + g * 0x48 + 0x2590 + j * 8) = 0;
         }
         if (FightWave_Group_IsNotPresentAtStart(g)) {
             *(long*)((char*)m_vars + 0x724) = 1;
@@ -374,32 +372,28 @@ void FightWave_libs::FightWave_Group_Init() {
     }
 }
 
-// NONMATCHING: 96.8% original reloads the carrier handle each loop pass (4 bytes short)
 void FightWave_libs::FightWave_CheckPickupCarrier(object o) {
     SCR2CPP_Context ctx(m_scr);
     for (long g = 0; g < FightWave_Group_GetCount(); g++) {
-        long off = g * 0x48;
         for (long j = 0; j < 5; j++) {
-            if (*(void**)((char*)m_vars + off + j * 8 + 0x2590) == o.m_handle) {
-                *(long*)((char*)m_vars + off + j * 8 + 0x2594) = 1;
-                *(void**)((char*)m_vars + off + j * 8 + 0x2590) = 0;
+            if (*(void**)((char*)m_vars + g * 0x48 + j * 8 + 0x2590) == o.m_handle) {
+                *(long*)((char*)m_vars + g * 0x48 + j * 8 + 0x2594) = 1;
+                *(void**)((char*)m_vars + g * 0x48 + 0x2590 + j * 8) = 0;
             }
         }
     }
 }
 
-// NONMATCHING: 94.5% register allocation in the group loop (4 bytes short; off-loop store order tried)
 void FightWave_libs::FightWave_InitializeEnemyCount() {
     SCR2CPP_Context ctx(m_scr);
     for (long g = 0; g < FightWave_Group_GetCount(); g++) {
-        long off = g * 0x48;
-        *(long*)((char*)m_vars + off + 0x2580) = 0;
-        *(long*)((char*)m_vars + off + 0x2584) = 0;
-        *(long*)((char*)m_vars + off + 0x2588) = FightWave_Group_GetKilledEnemyForSpawn(g);
-        *(float*)((char*)m_vars + off + 0x258c) = FightWave_Group_GetDelayBeforeSpawn(g);
+        *(long*)((char*)m_vars + g * 0x48 + 0x2580) = 0;
+        *(long*)((char*)m_vars + g * 0x48 + 0x2584) = 0;
+        *(long*)((char*)m_vars + g * 0x48 + 0x2588) = FightWave_Group_GetKilledEnemyForSpawn(g);
+        *(float*)((char*)m_vars + g * 0x48 + 0x258c) = FightWave_Group_GetDelayBeforeSpawn(g);
         for (long j = 0; j < 5; j++) {
-            *(long*)((char*)m_vars + off + j * 8 + 0x2590) = 0;
-            *(long*)((char*)m_vars + (off + j * 8) + 0x2594) = 0;
+            *(long*)((char*)m_vars + g * 0x48 + j * 8 + 0x2594) = 0;
+            *(long*)((char*)m_vars + g * 0x48 + 0x2590 + j * 8) = 0;
         }
     }
     *(long*)((char*)m_vars + 0x728) = 0;

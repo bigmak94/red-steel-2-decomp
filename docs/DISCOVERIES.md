@@ -629,3 +629,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   `524288.0(d)` are a float followed by a zero shown as double.
 - Use exact floats (1.0471976f for PI/3, 0.6666666f, 0.78539818f): a short literal that rounds differently is a
   wrong constant.
+
+## Round 5 batch 1 (+24 OK over 9 files; P0056, P0064 fully matched)
+- Inline wrapper with an extra unused last parameter `F(a, b, p = &Tmp())` evaluates that temp first (args right
+  to left) and puts its slot below the other temps (P0056 Init, P0059 UpdateMoveDuringSlash).
+- Switch case bodies laid out out of order (jump table targets 1, 0, 3, 2, ...): reorder the `case` labels in source.
+- Two equal address expressions written in different shapes (`m + g*0x48 + j*8 + 0x2594` vs `m + g*0x48 + 0x2590 +
+  j*8`) keep separate address computations like the target; one shared form gets CSE'd.
+- `x >= a && x <= b` vs `(unsigned)(x - a) <= b - a`: same compare code, different load/register order.
+- Target reusing one register for two values: reuse an existing local (e.g. the function-wide r29) for the second.
+- `f += f * k` gives the in-place `fmadds` on f31; `f = f * k + f` does not.
+- Array of quest pointers: `QM_Arr { count; cap; data; }*` at m_vars+0x62c; index with `i * 4 + disp`.

@@ -244,14 +244,13 @@ void RS2_MinimapManager_libs::MinimapManager_ModeHide() {
     }
 }
 
-// NONMATCHING: 99.4% only the b/c stack slots are swapped (original a=0x8, b=0x14, c=0x20; a is a ctor temp read via the returned pointer)
+// extra unused last parameter: evaluated first (right to left), so the up-vector temp gets the lowest slot
+inline void MM_SightSet(OBJ* o, const vector& a, const vector& b, const vector*) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b); }
 void RS2_MinimapManager_libs::MinimapManager_Init() {
     SCR2CPP_Context ctx(m_scr);
     OBJ_HieResetFather_C(m_obj);
-    vector* a = &vector(0.0f, 1.0f, 0.0f);
-    vector b(-a->x, -a->y, -a->z);
-    vector c(0.0f, 0.0f, 1.0f);
-    OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&c, (MTH_tt_Vector3*)&b);
+    vector* a;
+    MM_SightSet(m_obj, vector(0.0f, 0.0f, 1.0f), vector(-a->x, -a->y, -a->z), a = &vector(0.0f, 1.0f, 0.0f));
     MinimapManager_ModeHide();
     OBJ_ControlSet_C(m_obj, 0x40000, 0);
 }

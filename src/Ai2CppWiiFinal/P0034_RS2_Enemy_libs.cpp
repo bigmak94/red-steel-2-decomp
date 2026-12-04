@@ -797,13 +797,15 @@ long RS2_Enemy_libs::Enemy_IsTutoSpoilerAllowed() {
     return 1;
 }
 
-// NONMATCHING: 99.8% stack slot order of the velocity temporaries (original: q > d > p4c > p40, an inline wrapper that MWCC will not inline for us) and r29/r30
 struct TK_ObjFromHandle : object { TK_ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object TK_ObjMe() { return TK_ObjFromHandle(SCR_ObjMe_C()); }
+inline vector TK_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector TK_OldPosOf(OBJ* o) { vector r; OBJ_OldPosGet_C(o, &r); return r; }
+inline const vector& TK_Ref2(const vector& v, const vector*) { return v; }
 #define IVEC(idx) ((vector*)((char*)m_initVars + 0xA2D0 + (idx) * 0x1c))
 #define IVEC2(idx) ((vector*)((char*)m_initVars + 0xA2DC + (idx) * 0x1c))
 #define IFL(idx) ((float*)((char*)m_initVars + 0xA2E8 + (idx) * 0x1c))
-// NONMATCHING: 99.8%
+// NONMATCHING: 99.8% only r29/r30 choice for the m_initVars/m_vars pointer cached across TIME_GetDT_C / TIME_Get_C (target r29, ours r30)
 void RS2_Enemy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     vector p0b8;
@@ -894,20 +896,13 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
                     VF(0x1724) = 0.0f;
                     VF(0x172c) = 0.0f;
                 }
-                vector p7c;
-                OBJ_PosGet_C(ma, &p7c);
-                *IVEC(IV(0xAFF0)) = p7c;
+                *IVEC(IV(0xAFF0)) = TK_PosOf(ma);
                 if (MTH_FloatNullEpsilon_C(TIME_GetDT_C())) {
                     *IVEC2(IV(0xAFF0)) = vector(0.0f, 0.0f, 0.0f);
                 } else {
                     float dt2 = TIME_GetDT_C();
-                    vector p40;
-                    OBJ_OldPosGet_C(ma, &p40);
-                    vector p4c;
-                    OBJ_PosGet_C(ma, &p4c);
-                    vector d = p4c - p40;
-                    vector q(d.x / dt2, d.y / dt2, d.z / dt2);
-                    *IVEC2(IV(0xAFF0)) = q;
+                    vector* g;
+                    *IVEC2(IV(0xAFF0)) = TK_Ref2(vector(g->x / dt2, g->y / dt2, g->z / dt2), g = &(TK_PosOf(ma) - TK_OldPosOf(ma)));
                 }
                 *IFL(IV(0xAFF0)) = TIME_GetDT_C();
                 IV(0xAFF0) += 1;
@@ -955,12 +950,8 @@ void RS2_Enemy_libs::Enemy_ProcessTick() {
     if (VF(0x1e84) - p0b8.z > 100.0f) {
         Enemy_Kill(1);
     }
-    vector p34;
-    OBJ_PosGet_C(m_obj, &p34);
-    if (GRID_GetBestGrid_C(&p34)) {
-        vector p28;
-        OBJ_PosGet_C(m_obj, &p28);
-        if (GRID_CapaGet_C(&p28) == 0x32) {
+    if (GRID_GetBestGrid_C(&TK_PosOf(m_obj))) {
+        if (GRID_CapaGet_C(&TK_PosOf(m_obj)) == 0x32) {
             Enemy_Kill(1);
         }
     }

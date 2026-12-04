@@ -674,8 +674,10 @@ public:
 
 
 // Enemy_UpdateMoveDuringSlash__27RS2_EnemyEnforcerTroop_libsFf
-// NONMATCHING: 99.6% stack slots only: target order (high->low) dir,world,local,out,sight; ours local,world,dir,sight,out. Result vectors dir/out are allocated BEFORE their inputs in the target but can't be declared before them; big inline wrappers (3 fdivs/fmuls + ct) are not auto-inlined, placement-new adds a null check, `vector d; d = ...` adds __as__
-inline MTH_tt_Vector3 SightOf(OBJ* o) { MTH_tt_Vector3 r; OBJ_SightGet_C(o, &r); return r; }
+inline vector EtMBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector EtL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector EtSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline const vector& EtRef(const vector& v, const vector*) { return v; }
 void RS2_EnemyEnforcerTroop_libs::Enemy_UpdateMoveDuringSlash(float speed) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)*(void**)((char*)m_vars + 0x18));
@@ -684,11 +686,8 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_UpdateMoveDuringSlash(float speed) {
     float f30 = (1.0f - ratio) * dur;
     if (f30 > 0.0f) {
         float dt = TIME_GetDT_C();
-        MTH_tt_Vector3 local;
-        ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &local);
-        MTH_tt_Vector3 world;
-        MTH_VecLocalToGlobal_C(m_obj, &local, &world);
-        vector dir(world.x / dt, world.y / dt, world.z / dt);
+        vector* g;
+        vector dir(g->x / dt, g->y / dt, (g = &EtL2G(m_obj, EtMBMoveOf((ACT*)*(void**)((char*)m_vars + 0x18))))->z / dt);
         float len = MTH_VecNorm_C(&dir);
         float f31 = 0.0f;
         long mode = *(long*)((char*)m_vars + 0x88C);
@@ -697,9 +696,8 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_UpdateMoveDuringSlash(float speed) {
             float a = *(float*)((char*)m_vars + 0x5C0);
             f31 = MTH_FloatLimit_C((a - b) / f30 - len, 0.0f, speed);
         }
-        MTH_tt_Vector3 sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        vector out(sight.x * f31, sight.y * f31, sight.z * f31);
+        vector* s;
+        const vector& out = EtRef(vector(s->x * f31, s->y * f31, s->z * f31), s = &EtSightOf(m_obj));
         char* vars = (char*)m_vars;
         *(float*)(vars + 0x1F44) = out.x;
         *(float*)(vars + 0x1F48) = out.y;
