@@ -1145,50 +1145,38 @@ END_CHANGE:
     return 0;
 }
 
-// NONMATCHING: 99.1% vector temp stack slots differ
+inline vector NtPosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NtSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector NtAdd(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline __attribute__((always_inline)) vector NtNeg(const vector& a) { return vector(-a.x, -a.y, -a.z); }
+inline __attribute__((always_inline)) vector NtMulK(const vector& a, float k) { return vector(a.x * k, a.y * k, a.z * k); }
 long RS2_EnemyNinjaTroop_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     SCR2CPP_Context ctx(m_scr);
     if (NVAR(float, 0x5c0) > 9.0f) return 0;
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-    vector v1(0.0f, 0.0f, 0.2f);
-    vector pos;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pos);
-    vector v3(pos.x + v1.x, pos.y + v1.y, pos.z + v1.z);
-    vector sight;
-    OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-    vector v4(-sight.x, -sight.y, -sight.z);
-    vector v5(v4.x * 8.0f, v4.y * 8.0f, v4.z * 8.0f);
-    if (RAY_CastWorld_C((MTH_tt_Vector3*)&v3, (MTH_tt_Vector3*)&v5, 0) != 0) return 0;
+    vector start = NtAdd(NtPosOf(m_obj), vector(0.0f, 0.0f, 0.2f));
+    vector dir = NtMulK(NtNeg(NtSightOf(m_obj)), 8.0f);
+    if (RAY_CastWorld_C((MTH_tt_Vector3*)&start, (MTH_tt_Vector3*)&dir, 0) != 0) return 0;
     return 1;
 }
 
-// NONMATCHING: 99.0% vector temp stack slots differ
+inline __attribute__((always_inline)) vector NtSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline MTH_tt_Vector3* NtVP(const vector& v) { return (MTH_tt_Vector3*)&v; }
 vector RS2_EnemyNinjaTroop_libs::Enemy_GetDeflectPosition() {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
-    vector p1;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p1);
-    vector p2;
-    OBJ_PosGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&p2);
-    vector d(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
     vector n;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&n);
-    vector up(0.0f, 0.0f, 1.0f);
     vector cr;
-    MTH_VecCrossProduct_C((MTH_tt_Vector3*)&n, (MTH_tt_Vector3*)&up, (MTH_tt_Vector3*)&cr);
+    MTH_VecNormalize_C((MTH_tt_Vector3*)&NtSub(NtPosOf(SCR_MainActorGet_C(0)), NtPosOf(m_obj)), (MTH_tt_Vector3*)&n);
+    MTH_VecCrossProduct_C((MTH_tt_Vector3*)&n, NtVP(vector(0.0f, 0.0f, 1.0f)), (MTH_tt_Vector3*)&cr);
     OBJ_PosGet_C((OBJ*)NVAR(void*, 0x854), (MTH_tt_Vector3*)&ret);
-    vector z(0.0f, 0.0f, MTH_FloatRand_C(-0.5f, 0.5f));
-    ret += z;
-    vector h = n * 0.5f;
-    ret += h;
-    float a = MTH_FloatRand_C(-0.2f, 0.2f);
-    vector w = cr * a;
-    ret += w;
+    ret += vector(0.0f, 0.0f, MTH_FloatRand_C(-0.5f, 0.5f));
+    ret += n * 0.5f;
+    ret += cr * MTH_FloatRand_C(-0.2f, 0.2f);
     return ret;
 }
 
-// NONMATCHING: 92.3% Fx_Launch vector temp stack slots and object arg order differ
 inline vector BankingOfObj(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
@@ -1200,16 +1188,14 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ProcessTick() {
     if (IVAR(long, 0xB194) != 0) {
         if (Enemy_IsParryAvailable()) {
             if (IVAR(long, 0xB198) == -1) {
-                vector zero(0.0f, 0.0f, 0.0f);
                 IVAR(long, 0xB198) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(
                     *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-                    ->SfxManager_Fx_Launch(*(object*)&IVAR(void*, 0xB194), 0, ObjMe(), -1, *(object*)&NVAR(void*, 0x84c), PosOfObj((OBJ*)NVAR(void*, 0x84c)), SightOfObj((OBJ*)NVAR(void*, 0x84c)), BankingOfObj((OBJ*)NVAR(void*, 0x84c)), zero, 0, 1.0f, 0.0f, 0);
+                    ->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)&IVAR(void*, 0xB194), -1, *(object*)&NVAR(void*, 0x84c), PosOfObj((OBJ*)NVAR(void*, 0x84c)), SightOfObj((OBJ*)NVAR(void*, 0x84c)), BankingOfObj((OBJ*)NVAR(void*, 0x84c)), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
             }
             if (IVAR(long, 0xB19C) == -1) {
-                vector zero(0.0f, 0.0f, 0.0f);
                 IVAR(long, 0xB19C) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(
                     *(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
-                    ->SfxManager_Fx_Launch(*(object*)&NVAR(void*, 0x848), 0, ObjMe(), -1, *(object*)&IVAR(void*, 0xB194), PosOfObj((OBJ*)NVAR(void*, 0x848)), SightOfObj((OBJ*)NVAR(void*, 0x848)), BankingOfObj((OBJ*)NVAR(void*, 0x848)), zero, 0, 1.0f, 0.0f, 0);
+                    ->SfxManager_Fx_Launch(ObjMe(), 0, *(object*)&IVAR(void*, 0xB194), -1, *(object*)&NVAR(void*, 0x848), PosOfObj((OBJ*)NVAR(void*, 0x848)), SightOfObj((OBJ*)NVAR(void*, 0x848)), BankingOfObj((OBJ*)NVAR(void*, 0x848)), vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
             }
         } else {
             if (IVAR(long, 0xB198) != -1) {
@@ -1226,34 +1212,26 @@ void RS2_EnemyNinjaTroop_libs::Enemy_ProcessTick() {
     }
 }
 
-// NONMATCHING: 88.9% duplicated 0x48c dodge-state blocks (size +52) and reg allocation differ
 long RS2_EnemyNinjaTroop_libs::Enemy_ProcessProtectOnTakeDamage(long) {
     SCR2CPP_Context ctx(m_scr);
     if (IVAR(long, 0x2e7c) == 0) IVAR(float, 0x2e5c) = 0.0f;
     if (IVAR(long, 0x2e54) == 0) IVAR(long, 0x2e2c) = 0;
     long flag = 1;
     long anim = RS2_Enemy_libs::Enemy_GetAnim();
-    long t = NVAR(long, 0x20);
-    if ((unsigned long)(t - 0x11) <= 1) return 0;
+    if (NVAR(long, 0x20) == 0x11 || NVAR(long, 0x20) == 0x12) return 0;
     if (anim == 0x9b || anim == 0x9a || anim == 0x12a) return 0;
     if (anim == 0x95 || anim == 0x94 || anim == 0x1) {
-        long cnt = IVAR(long, 0xB1AC);
-        if (cnt < 3) {
-            IVAR(long, 0xB1AC) = cnt + 1;
+        if (IVAR(long, 0xB1AC) < 3) {
+            IVAR(long, 0xB1AC) += 1;
             return 0;
         }
     }
-    if (anim == 0x95 || anim == 0x94 || anim == 0x1) {
-        if (IVAR(long, 0xB1AC) < 3) {
-            goto L49C8;
-        }
+    if ((anim == 0x95 || anim == 0x94 || anim == 0x1) && IVAR(long, 0xB1AC) >= 3) {
         flag = 1;
-        goto L4A08;
+    } else {
+        if (IVAR(long, 0xa0) == 4) return 0;
+        if (IVAR(long, 0xa0) == 0xd && NVAR(long, 0x20) == 0x23) return 0;
     }
-L49C8:
-    if (IVAR(long, 0xa0) == 4) return 0;
-    if (IVAR(long, 0xa0) == 0xd && t == 0x23) return 0;
-L4A08:
     if (Enemy_IsMyTargetCantTouchMe() == 0) return 0;
     if (NVAR(float, 0x1f1c) > 0.0f) return 0;
     if (IVAR(long, 0x2e54) > IVAR(long, 0x2e3c)) {
@@ -1280,9 +1258,8 @@ L4A08:
         return 0;
     }
     NVAR(long, 0x2c1c) = 0;
-    t = NVAR(long, 0x20);
-    if (t == 0x1e && anim != 0x1b) return 0;
-    if (IVAR(long, 0xc0) != -1 && t == 0x1f) return 0;
+    long t = NVAR(long, 0x20);
+    if ((t == 0x1e && anim == 0x1b) || (IVAR(long, 0xc0) != -1 && t == 0x1f)) return 0;
     long r7 = IVAR(long, 0xa0);
     if (r7 == 0xb) {
         if (anim == 0x94 || anim == 0x1) return 0;
@@ -1292,14 +1269,9 @@ L4A08:
         if ((unsigned long)(anim - 0x63) <= 8) return 0;
         if (t == 0x26 && NVAR(long, 0x29c) == 4) return 0;
         if (!(t == 0x23 || t == 8)) {
-            if (NVAR(long, 0x29c) == 4) {
-                if (anim == 0 || (unsigned long)(anim - 0xd9) <= 1) {
-                    if (anim == 0xda) NVAR(long, 0x48c) = 8;
-                    else NVAR(long, 0x48c) = 7;
-                } else {
-                    if (NVAR(long, 0x48c) == 5) NVAR(long, 0x48c) = 4;
-                    else NVAR(long, 0x48c) = 5;
-                }
+            if (NVAR(long, 0x29c) == 4 && (anim == 0 || (unsigned long)(anim - 0xd9) <= 1)) {
+                if (anim == 0xda) NVAR(long, 0x48c) = 8;
+                else NVAR(long, 0x48c) = 7;
             } else {
                 if (NVAR(long, 0x48c) == 5) NVAR(long, 0x48c) = 4;
                 else NVAR(long, 0x48c) = 5;
@@ -1310,24 +1282,31 @@ L4A08:
         flag = 0;
     }
     if (r7 == 3 || r7 == 8) return 0;
-    if (t == 8) flag = 0;
-    else if (t == 0x26) {
-        if ((unsigned long)(IVAR(long, 0x104) - 4) <= 1) flag = 0;
-    } else if (t == 6) {
-        if (r7 == 1 && IVAR(long, 0xc0) != -1) flag = 0;
-    } else if (t == 0x11) {
+    switch (t) {
+    case 8:
         flag = 0;
-    } else if (t == 0x12) {
+        break;
+    case 0x26:
+        if ((unsigned long)(IVAR(long, 0x104) - 4) <= 1) flag = 0;
+        break;
+    case 6:
+        if (r7 == 1 && IVAR(long, 0xc0) != -1) flag = 0;
+        break;
+    case 0x11:
+        flag = 0;
+    case 0x12:
         if (r7 == 1) flag = 0;
-    } else if (t == 0x13) {
+        break;
+    case 0x13:
         flag = 1;
+        break;
     }
     if (flag != 0) {
         if (r7 == 1 || r7 == 5) {
-            if (Enemy_IsParryAvailable() == 0) {
-                flag = Enemy_IsReflexParryMeleeSucceed(2, 0.15f, 0.15f, 0.15f, 0);
-            } else {
+            if (Enemy_IsParryAvailable() != 0) {
                 flag = Enemy_IsParryMeleeSucceed();
+            } else {
+                flag = Enemy_IsReflexParryMeleeSucceed(2, 0.15f, 0.15f, 0.15f, 0);
             }
         }
     }

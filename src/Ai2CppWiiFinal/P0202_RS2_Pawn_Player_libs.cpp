@@ -1111,8 +1111,8 @@ public:
     virtual long v29();
     virtual long v30();
     virtual long v31();
-    virtual long v32();
-    virtual object v33(long k);
+    virtual object v32(long k);
+    virtual long v33();
     virtual long v34();
     virtual long v35();
     virtual long v36();
@@ -1450,189 +1450,81 @@ void RS2_Pawn_Player_libs::PawnPlr_GetSlashScreenInAndOut(vector& p, vector& q) 
         q = tmp;
     }
 }
-// NONMATCHING: 71.0% best-effort transcription of the control flow; register allocation and size differ
-// PawnPlr_ApplyPowerSlashDamages__20RS2_Pawn_Player_libsFfl  (best effort: control flow mirrors the asm with gotos)
+inline vector APS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector APS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector APS_BVCenter(VIS* v) { vector r; VIS_BVCenterGet_C(v, (MTH_tt_Vector3*)&r); return r; }
+inline vector APS_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector APS_Proj(const vector& a, const vector& b) { vector r; MTH_VecProjSegmentOnPlan_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&r); return r; }
+inline MTH_tt_Vector3* APS_VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
+struct APS_V3 { float x, y, z; APS_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
+#define APS_DBG(lbl) \
+    if (IVL(0x1F28) == 0 && IVL(0x1F2C) != 0) { \
+        STR_InsGaoKey_C(STR_Display_W_C(lbl, (MTH_tt_Vector3*)&APS_V3(0.1f, (float)j * 0.04f + 0.1f, 0.0f), 2.0f), 0, (OBJ*)h); \
+    }
+// NONMATCHING: 93.2% saved-register numbering and loop-invariant hoisting (string addresses, bss hi) differ
+// PawnPlr_ApplyPowerSlashDamages__20RS2_Pawn_Player_libsFfl
 long RS2_Pawn_Player_libs::PawnPlr_ApplyPowerSlashDamages(float radius, long n) {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
-    long count = 0;
-    long j = 0;
-    long k = 0;
-    long kcount = 0;
-    object objJ;
-    object mod8;
-    SCR* mod = 0;
-    SCR* owner = 0;
-    SCR* camz = 0;
-    ZDE* zde = 0;
-    vector sight;
     vector cross;
-    vector vA;
-    vector vB;
-    vector t8c;
-    vector t98;
-    vector ta4;
-    vector t110;
-    vector t5c;
-    vector t68;
-    vector t74;
-    vector t80;
-    vector t104;
-    vector t2c;
-    vector t38;
-    vector t44;
-    vector t50;
-    vector t20;
-    vector tbc;
-    vector tb0;
-    vector te0;
-    vector tec;
-    object o18;
-    float f25 = 0.0f;
-    float dist = 0.0f;
-    float ang = 0.0f;
-    long mdf = 0;
-    S_DamageContext s1a8;
-    S_DamageContext s134;
-    S_DamageContext* pS = 0;
-    object pcLocked;
-    object tmp8;
-    VIface_* nat = 0;
-    SCR* pc = 0;
+    OBJ* owner = MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_GetCamera());
+    MTH_VecCrossProduct_C((MTH_tt_Vector3*)((char*)m_initVars + 0x70), APS_VP(APS_SightOf(owner)), (MTH_tt_Vector3*)&cross);
+    ZDE* zde = ((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_GetCamera()))->CamFPS_GetSlashZDE();
     object arr[20];
-
-    owner = (SCR*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_GetCamera());
-    OBJ_SightGet_C((OBJ*)owner, &sight);
-    MTH_VecCrossProduct_C((MTH_tt_Vector3*)((char*)m_initVars + 0x70), &sight, &cross);
-    camz = (SCR*)((RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_GetCamera()))->CamFPS_GetSlashZDE();
-    zde = (ZDE*)camz;
-    count = ZDE_ZdeMdfGetAllOverlaps_C(zde, (OBJ**)arr, 0x14, 2);
+    long count = ZDE_ZdeMdfGetAllOverlaps_C(zde, (OBJ**)arr, 0x14, 2);
     PawnPlr_PatchKatanaDamage(arr, count, 0x14);
-    j = 0;
-    goto L67C;
-
-L144:
-    objJ = arr[j];
-    mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(arr[j].m_handle), lbl_1_bss_720);
-    if (mod != 0) goto L1D8;
-    if (IVL(0x1F28) != 0) goto L674;
-    if (IVL(0x1F2C) == 0) goto L674;
-    t20 = vector(0.0f, 0.0f, 0.0f);
-    te0 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6F70, &te0, 2.0f), 0, (OBJ*)objJ.m_handle);
-    goto L674;
-
-L1D8:
-    nat = (VIface_*)SCR_go_GetNativeObject(mod);
-    if (nat->v6() != 0) goto L250;
-    if (IVL(0x1F28) != 0) goto L674;
-    if (IVL(0x1F2C) == 0) goto L674;
-    te0 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FA0, &te0, 2.0f), 0, (OBJ*)objJ.m_handle);
-    goto L674;
-
-L250:
-    f25 = radius + ((VIface_*)SCR_go_GetNativeObject(mod))->v23();
-    kcount = ((VIface_*)SCR_go_GetNativeObject(mod))->v31();
-    OBJ_PosGet_C(m_obj, &vA);
-    vB = ((VIface_*)SCR_go_GetNativeObject(mod))->v17();
-    dist = MTH_VecDistance_C(&vB, &vA);
-    if (!(dist > f25)) goto L328;
-    if (IVL(0x1F28) != 0) goto L668;
-    if (IVL(0x1F2C) == 0) goto L668;
-    tbc = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FD8, &tbc, 2.0f), 0, (OBJ*)objJ.m_handle);
-    goto L668;
-
-L328:
-    if (((VIface_*)SCR_go_GetNativeObject(mod))->v10() == 0) goto L38C;
-    pS = (S_DamageContext*)&s1a8;
-    s1a8 = *(S_DamageContext*)((char*)m_initVars + 0x24);
-    nat = (VIface_*)SCR_go_GetNativeObject(mod);
-    nat->v0();
-    nat->v1(*pS);
-    goto L674;
-
-L38C:
-    k = 0;
-    goto L66C;
-
-L394:
-    nat = (VIface_*)SCR_go_GetNativeObject(mod);
-    o18 = nat->v33(k);
-    mdf = (long)OBJ_MDFGet_C((OBJ*)o18.m_handle, 3, 0);
-    if (mdf != 0) goto L42C;
-    if (IVL(0x1F28) != 0) goto L668;
-    if (IVL(0x1F2C) == 0) goto L668;
-    tb0 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_6FFC, &tb0, 2.0f), 0, (OBJ*)objJ.m_handle);
-    goto L668;
-
-L42C:
-    VIS_BVCenterGet_C((VIS*)mdf, &t8c);
-    MTH_VecLocalToGlobal_C((OBJ*)o18.m_handle, &t8c, &t98);
-    OBJ_PosGet_C((OBJ*)o18.m_handle, &ta4);
-    t110 = ta4 + t98;
-    OBJ_PosGet_C((OBJ*)owner, &t5c);
-    t68 = t110 - t5c;
-    MTH_VecProjSegmentOnPlan_C(&t68, &cross, &t74);
-    OBJ_PosGet_C((OBJ*)owner, &t80);
-    t104 = t80 + t74;
-    dist = MTH_VecDistance_C(&t104, &t110);
-    if (!(dist > 1.0f)) goto L518;
-    if (IVL(0x1F28) != 0) goto L668;
-    if (IVL(0x1F2C) == 0) goto L668;
-    t50 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_7038, &t50, 2.0f), 0, (OBJ*)objJ.m_handle);
-    goto L668;
-
-L518:
-    OBJ_SightGet_C((OBJ*)owner, &t2c);
-    OBJ_PosGet_C((OBJ*)owner, &t38);
-    t44 = t104 - t38;
-    ang = MTH_VecAngle_C(&t44, &t2c, &cross);
-    if (ang < IVF(0x5D0)) goto L56C;
-    if (!(ang > IVF(0x5D4))) goto L5C4;
-
-L56C:
-    if (IVL(0x1F28) != 0) goto L668;
-    if (IVL(0x1F2C) == 0) goto L668;
-    t20 = vector(0.1f, (float)j * 0.04f + 0.1f, 0.0f);
-    STR_InsGaoKey_C(STR_Display_W_C(lbl_1_rodata_7078, &t20, 2.0f), 0, (OBJ*)objJ.m_handle);
-    goto L668;
-
-L5C4:
-    if (objJ.m_handle != IVP(0x740)) goto L5D8;
-    PawnPlr_EndSnap();
-
-L5D8:
-    if (n == 0) goto L624;
-    pc = (SCR*)SCR_go_GetNativeObject((SCR*)IVP(0x48C));
-    pcLocked = ((RS2_PlayerController_libs*)pc)->PC_GetLockedTarget();
-    if (objJ.m_handle == pcLocked.m_handle) goto L624;
-    tmp8.m_handle = objJ.m_handle;
-    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_TriggerLock_Forced(tmp8);
-    PawnPlr_EndSnap();
-
-L624:
-    s134 = *(S_DamageContext*)((char*)m_initVars + 0x24);
-    pS = &s134;
-    nat = (VIface_*)SCR_go_GetNativeObject(mod);
-    nat->v0();
-    nat->v1(*pS);
-    ret = 1;
-
-L668:
-    k = k + 1;
-
-L66C:
-    if (k < kcount) goto L394;
-
-L674:
-    j = j + 1;
-
-L67C:
-    if (j < count) goto L144;
+    for (long j = 0; j < count; j++) {
+        void* h = arr[j].m_handle;
+        SCR* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(h), lbl_1_bss_720);
+        if (mod == 0) {
+            APS_DBG(lbl_1_rodata_6F70)
+            continue;
+        }
+        if (((VIface_*)SCR_go_GetNativeObject(mod))->v6() == 0) {
+            APS_DBG(lbl_1_rodata_6FA0)
+            continue;
+        }
+        float lim = radius + ((VIface_*)SCR_go_GetNativeObject(mod))->v23();
+        long kcount = ((VIface_*)SCR_go_GetNativeObject(mod))->v31();
+        if (MTH_VecDistance_C(APS_VP(((VIface_*)SCR_go_GetNativeObject(mod))->v17()), APS_VP(APS_PosOf(m_obj))) > lim) {
+            APS_DBG(lbl_1_rodata_6FD8)
+            continue;
+        }
+        if (((VIface_*)SCR_go_GetNativeObject(mod))->v10() != 0) {
+            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(mod))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+            continue;
+        }
+        for (long k = 0; k < kcount; k++) {
+            object o = ((VIface_*)SCR_go_GetNativeObject(mod))->v32(k);
+            SCR* mdf = OBJ_MDFGet_C((OBJ*)o.m_handle, 3, 0);
+            if (mdf == 0) {
+                APS_DBG(lbl_1_rodata_6FFC)
+                continue;
+            }
+            vector wp = APS_PosOf((OBJ*)o.m_handle) + APS_L2G((OBJ*)o.m_handle, APS_BVCenter((VIS*)mdf));
+            vector pp = APS_PosOf(owner) + APS_Proj(wp - APS_PosOf(owner), cross);
+            if (MTH_VecDistance_C((MTH_tt_Vector3*)&pp, (MTH_tt_Vector3*)&wp) > 1.0f) {
+                APS_DBG(lbl_1_rodata_7038)
+                continue;
+            }
+            float ang = MTH_VecAngle_C(APS_VP(pp - APS_PosOf(owner)), APS_VP(APS_SightOf(owner)), (MTH_tt_Vector3*)&cross);
+            if (ang < IVF(0x5D0) || ang > IVF(0x5D4)) {
+                APS_DBG(lbl_1_rodata_7078)
+                continue;
+            }
+            if (h == IVP(0x740)) {
+                PawnPlr_EndSnap();
+            }
+            if (n != 0) {
+                if (h != ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_GetLockedTarget().m_handle) {
+                    ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)IVP(0x48C)))->PC_TriggerLock_Forced(ObjFromPtr(h));
+                    PawnPlr_EndSnap();
+                }
+            }
+            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(mod))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
+            ret = 1;
+        }
+    }
     IVL(0x1F28) = 1;
     return ret;
 }
@@ -1692,7 +1584,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyDashDamages(MDF* d) {
         }
     }
 }
-// NONMATCHING: 91.3% S_DamageContext copy layout and register allocation
+inline vector ACD_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 // PawnPlr_ApplyChargeDamages__20RS2_Pawn_Player_libsFf
 void RS2_Pawn_Player_libs::PawnPlr_ApplyChargeDamages(float radius) {
     unsigned long* t = lbl_1_bss_6F0;
@@ -1702,21 +1594,19 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyChargeDamages(float radius) {
     object arr[20];
     long count = ZDE_ZdeMdfGetAllOverlaps_C(zde, (OBJ**)arr, 0x14, 2);
     for (long k = 0; k < count; k++) {
-        if (*(unsigned long*)((char*)m_initVars + 0x78C) != 0 && (unsigned long)arr[k].m_handle == *(unsigned long*)((char*)m_initVars + 0x78C)) {
+        void* e = arr[k].m_handle;
+        unsigned long iv = *(unsigned long*)((char*)m_initVars + 0x78C);
+        if (iv != 0 && (unsigned long)e == iv) {
             continue;
         }
-        SCR* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(arr[k].m_handle), t[12]);
+        SCR* mod = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), ObjFromPtr(e), t[12]);
         if (mod == 0) {
             continue;
         }
         if (((VIface_*)SCR_go_GetNativeObject(mod))->v6() == 0) {
             continue;
         }
-        vector pos;
-        OBJ_PosGet_C(m_obj, &pos);
-        vector p2 = ((VIface_*)SCR_go_GetNativeObject(mod))->v17();
-        float dist = MTH_VecDistance_C(&p2, &pos);
-        if (dist > radius) {
+        if (MTH_VecDistance_C(&((VIface_*)SCR_go_GetNativeObject(mod))->v17(), &ACD_PosOf(m_obj)) > radius) {
             continue;
         }
         if (SCR_IsModel_C(mod, t[1]) != 0) {
@@ -1744,15 +1634,9 @@ void RS2_Pawn_Player_libs::PawnPlr_ApplyChargeDamages(float radius) {
             cA.w18 = 4;
             cA.w0C = 1;
             cA.f38 = 10.0f;
-            S_DamageContext cB(cA);
-            VIface_* nat = (VIface_*)SCR_go_GetNativeObject(mod);
-            nat->v0();
-            nat->v1(cB);
+            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(mod))->Cast_Damage_LIB()->Actor_TakeDamage(cA);
         } else {
-            S_DamageContext cC(*(S_DamageContext*)((char*)m_initVars + 0x24));
-            VIface_* nat = (VIface_*)SCR_go_GetNativeObject(mod);
-            nat->v0();
-            nat->v1(cC);
+            ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject(mod))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
         }
     }
 }
@@ -2036,7 +1920,7 @@ void RS2_Pawn_Player_libs::PawnPlr_WaitWithKatanaUpdateDuringPowerSlash() {
         }
     }
 }
-// NONMATCHING: 97.9% target hoists the 0.0f literal base (lis r29) to entry; loop add operand order
+// NONMATCHING: 97.9% target hoists the 0.0f literal base (lis r29) to function entry (else-branch vector ctors)
 inline vector PWK_Bank(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
 inline vector PWK_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 inline vector PWK_Normed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, &r); return r; }
@@ -2112,7 +1996,7 @@ void RS2_Pawn_Player_libs::PawnPlr_ParryWithKatanaUpdate() {
         IVL(0xA6C) = 1;
     }
     for (long i = 0; i < 5; i++) {
-        IVF(0xA78 + i * 4) = IVF(0xA7C + i * 4);
+        *(float*)((char*)m_initVars + i * 4 + 0xA78) = *(float*)((char*)m_initVars + i * 4 + 0xA7C);
     }
     IVF(0xA8C) = IVF(0xA98);
     PawnPlr_Play_ParryKatanaStances();

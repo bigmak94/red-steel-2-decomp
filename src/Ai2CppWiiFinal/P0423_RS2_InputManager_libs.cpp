@@ -340,7 +340,7 @@ void RS2_InputManager_libs::InputManager_PushContext(long v) {
     }
 }
 
-// NONMATCHING: 98.5% base pointer kept in the wrong register and the found-branch exit layout differs
+// NONMATCHING: 99.5% m_initVars base and its +0x1d28 pointer swap r5/r6
 void RS2_InputManager_libs::InputManager_PopContext(long v) {
     SCR2CPP_Context ctx(m_scr);
     ViD_tt_Stock_ stk2;
@@ -365,9 +365,8 @@ void RS2_InputManager_libs::InputManager_PopContext(long v) {
                 i++;
             }
             *(long*)((char*)m_initVars + 0x1d24) = *(long*)((char*)m_initVars + 0x1d24) - 1;
-        } else {
-            return;
         }
+        return;
     } else if (v == top) {
         SCR_CallSignal_C((SCR_tt_Signal_*)((char*)m_initVars + top * 0x54 + 0x1934), &stk);
         *(long*)((char*)m_initVars + 0x1d24) = *(long*)((char*)m_initVars + 0x1d24) - 1;
@@ -582,7 +581,6 @@ long RS2_InputManager_libs::InputManager_UpdateInput_Pause(ViD_tt_Stock_& stk) {
     return 0;
 }
 
-// NONMATCHING: 97.5% the twelve timer compares reuse the m_initVars register that the original reloads
 long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x250) != 0 && NATIVE_IB(0x250)->InputBase_IsConnectedAndWorking() != 0) {
@@ -609,7 +607,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv1 <= 0.0f) {
                 IVL(0x310) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x64)) != 0) {
@@ -617,7 +615,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv2 <= 0.0f) {
                 IVL(0x314) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x68)) != 0) {
@@ -625,7 +623,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv3 <= 0.0f) {
                 IVL(0x318) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x250)->InputBase_ButtonPressed(IVL(0x6c)) != 0) {
@@ -633,7 +631,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv4 <= 0.0f) {
                 IVL(0x31c) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x60)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x64)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x68)) != 0 || NATIVE_IB(0x250)->InputBase_ButtonJustReleased(IVL(0x6c)) != 0) {
@@ -673,7 +671,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv5 <= 0.0f) {
                 IVL(0x310) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xf8)) != 0) {
@@ -681,7 +679,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv6 <= 0.0f) {
                 IVL(0x314) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0xfc)) != 0) {
@@ -689,7 +687,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv7 <= 0.0f) {
                 IVL(0x318) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x254)->InputBase_ButtonPressed(IVL(0x100)) != 0) {
@@ -697,7 +695,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv8 <= 0.0f) {
                 IVL(0x31c) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xf4)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xf8)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0xfc)) != 0 || NATIVE_IB(0x254)->InputBase_ButtonJustReleased(IVL(0x100)) != 0) {
@@ -737,7 +735,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv9 <= 0.0f) {
                 IVL(0x310) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x19c)) != 0) {
@@ -745,7 +743,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv10 <= 0.0f) {
                 IVL(0x314) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1a0)) != 0) {
@@ -753,7 +751,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv11 <= 0.0f) {
                 IVL(0x318) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x258)->InputBase_ButtonPressed(IVL(0x1a4)) != 0) {
@@ -761,7 +759,7 @@ long RS2_InputManager_libs::InputManager_UpdateInput_CustomSensibilityMenu(ViD_t
             if (tv12 <= 0.0f) {
                 IVL(0x31c) = 1;
             } else {
-                FVL(0x32c) = FVL(0x32c) - TIME_GetDT_C();
+                FVL(0x32c) -= TIME_GetDT_C();
             }
         }
         if (NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x198)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x19c)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x1a0)) != 0 || NATIVE_IB(0x258)->InputBase_ButtonJustReleased(IVL(0x1a4)) != 0) {

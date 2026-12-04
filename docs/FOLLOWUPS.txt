@@ -210,3 +210,8 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 6 batch 12, review): P0369 GEEA_Mover_AddBoids else branch calls
   GEEA_Mover_Functions_PlayerToMe (was GetPlayerPosition), v110.z = 0.0f restored, blend d64 = d64*d70 + v134*(1-d70);
   P0034 Pawn_GetMeleeAttackDir returns long (was declared void).
+- Logic changes following the binary (round 6 batch 15, review): P0151 Enemy_ProcessProtectOnTakeDamage guard
+  anim == 0x1b (was !=), 5/4 dodge toggle written once, flag chain switch with 0x11 falling into 0x12; ProcessTick
+  SfxManager_Fx_Launch object args reordered and float args (0.0f, 1.0f) (were swapped); P0202
+  ApplyChargeDamages damage through Cast_Damage_LIB()->Actor_TakeDamage(ctx) (was two virtuals on the native object),
+  ApplyPowerSlashDamages per-area call vtable slot 0x88 (was 0x8c).

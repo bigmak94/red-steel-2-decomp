@@ -981,3 +981,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   on a float local (empty if/|| gets folded into a range check).
 - `b; b` to the same label after an inner if: the inner if had `else { x = x; }`.
 - A load hoisted above a store to a neighbouring float field: the script computed that product into a local first.
+
+## Round 6 batch 15 (P0151 Ninja Troop 51/51, P0202 Pawn Player 27 -> 28, P0423 InputManager 38 -> 39)
+- constscan crossed pair on two float ARGUMENTS + object-argument slots reversed: check each argument against the asm
+  (was a real swap in both Fx_Launch calls).
+- `Cast_Damage_LIB` call followed by `lwz r12,4(r3)` on its result: the second virtual is called on the returned
+  interface: `((SCR2CPP_BaseModel*)Nat(mod))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)src)`.
+- Inline-stored vector temp (three stfs, no ctor) passed as `&vector(...)`: init-list struct
+  `(MTH_tt_Vector3*)&V3(0.1f, (float)j * 0.04f + 0.1f, 0.0f)`.
