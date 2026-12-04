@@ -934,3 +934,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   with the three pooling pragmas (fixed RS2_Weapon::StaticInit 74.5 -> OK and a register swap in _Weapon_State_Loop).
 - Named vector locals whose slots rise in declaration order were temps of one expression: nested by-value wrappers and
   always_inline multiply/add helpers (`out = GAPAddV(GAPosOf(M), GAPMulF(GAPSightOf(M), dist));`).
+
+## Round 6 batch 10 (P0203 Pawn Player 20/20, P0333 Breakable 30 -> 32)
+- Script variables are reused across blocks: if a saved register stays the same (or swaps) between blocks, reuse one
+  function-scope variable (`mdf`, `t`) for per-block modifier pointers; conversely a separate variable per block
+  (`z1`, `z2`) can fix a swap. Try both.
+- Object tested then passed on, loaded twice from a low temp slot: assign form `object lk; lk = call();
+  if (IsSet(lk)) f((OBJ*)lk.m_handle);` (init form takes a top slot and a single load).
+- A field cached in a local and used twice with swapped registers: re-read the field at each use.
+- Tooling: in-place variant tools should retry the file write (transient "OSError: Invalid argument" on Windows).

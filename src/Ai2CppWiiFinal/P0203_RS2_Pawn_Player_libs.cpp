@@ -1641,8 +1641,8 @@ void RS2_Pawn_Player_libs::PawnPlr_SlashStart() {
     }
     *(long*)((char*)m_initVars + 0x1f28) = 0;
 }
+inline long HmIsSet(const object& o) { return (long)o.m_handle != 0; }
 // PawnPlr_HiddenMoveStart__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 98.5%
 void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
@@ -1653,12 +1653,8 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     long moff = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetCurrentHiddenMoveOffset();
     ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_718, 0, 0)))->RS2_AutoTracking_Notify_HiddenMove(pid);
     if (*(long*)((char*)m_initVars + 0x5a8) == -1) {
-        object zero;
-        object me = ObjMe();
-        *(long*)((char*)m_initVars + 0x5a8) = SFX_NATIVE()->SfxManager_Fx_GetId(me, 0x4000d, zero);
-        object o54;
-        o54.m_handle = SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(m_obj, 6, 0), 0x3b);
-        SFX_NATIVE()->SfxManager_Fx_SetId_SetFather(ObjMe(), *(long*)((char*)m_initVars + 0x5a8), o54);
+        *(long*)((char*)m_initVars + 0x5a8) = SFX_NATIVE()->SfxManager_Fx_GetId(ObjMe(), 0x4000d, object());
+        SFX_NATIVE()->SfxManager_Fx_SetId_SetFather(ObjMe(), *(long*)((char*)m_initVars + 0x5a8), ObjFromHandle((long)SKL_ObjGetByChannel_C((SKL*)OBJ_MDFGet_C(m_obj, 6, 0), 0x3b)));
     }
     *(long*)((char*)m_initVars + 0x608) = 1;
     *(float*)((char*)m_initVars + 0x5f0) = 0.2f;
@@ -1709,8 +1705,9 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
             *(float*)((char*)m_initVars + 0x728) = 6.0f;
         }
         {
-            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
-            if (lk.m_handle != 0) {
+            object lk;
+            lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (HmIsSet(lk)) {
                 if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 4.0f) {
                     SFX_NATIVE()->SfxManager_SlowMotion_SetType(14);
                 }
@@ -1735,8 +1732,9 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
         *(float*)((char*)m_initVars + 0x724) = 30.0f;
         *(float*)((char*)m_initVars + 0x728) = 3.0f;
         {
-            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
-            if (lk.m_handle != 0) {
+            object lk;
+            lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (HmIsSet(lk)) {
                 if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 4.0f) {
                     SFX_NATIVE()->SfxManager_SlowMotion_SetType(14);
                 }
@@ -1759,8 +1757,9 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
         *(float*)((char*)m_initVars + 0x724) = 28.0f;
         *(float*)((char*)m_initVars + 0x728) = 12.0f;
         {
-            object lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
-            if (lk.m_handle != 0) {
+            object lk;
+            lk = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            if (HmIsSet(lk)) {
                 if (OBJ_Dist_C(m_obj, (OBJ*)lk.m_handle) > 4.0f) {
                     SFX_NATIVE()->SfxManager_SlowMotion_SetType(14);
                 }
@@ -1866,7 +1865,8 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
             *(long*)((char*)m_initVars + 0x65c) = *(long*)((char*)m_initVars + 0x660);
         } else if (PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLastAction() == 0xf) {
             *(long*)((char*)m_initVars + 0xac8) = 1;
-            object lk7 = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
+            object lk7;
+            lk7 = PC_NATIVE(*(SCR**)((char*)m_initVars + 0x48c))->PC_GetLockedTarget();
             *(long*)((char*)m_initVars + 0xac4) = (long)lk7.m_handle;
         }
         if (moff == 2) {
@@ -1898,5 +1898,6 @@ void RS2_Pawn_Player_libs::PawnPlr_HiddenMoveStart() {
     } else {
         animIdx = (pid - 7) * 4 + 0x4f;
     }
-    Pawn_PlayAnim(animIdx + moff, 1, 1.0f);
+    animIdx += moff;
+    Pawn_PlayAnim(animIdx, 1, 1.0f);
 }
