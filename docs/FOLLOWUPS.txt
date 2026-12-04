@@ -162,3 +162,8 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   from vars 0x82c/0x828, PickUpManager_Use args, SND_Play_C object, PlayHit rewritten from asm; P0327 Global_TipDisplay
   explicit default cases.
 - Tool: `fmatch data <label>` dump starts at the first byte match (can be 8 bytes early).
+- Logic sweep (wait-loop goto targets, State_Defense skip): all 85 `++ == 0` wait loops jump to the st-- tail; the
+  Defense skip bug did not repeat. Fixed instead: P0043 _Enemy_State_Idle MTH_VecNull_C guard inverted on the first
+  rotation block; P0055 _SafePlaceManager_Dojo_Init SCR_CBAdd_C key 0xdffff (was 0xd), MATANIM_CreateInstanceAnim_C
+  arg 0 (was 1), missing GetFxObjectInstance / OBJ_ControlRenderSet_C / OBJ_ControlApplySet_C block restored,
+  SCR_MainActorGet_C called once. P0004 _tck_Loop is still a `return 0` placeholder (needs decompiling).

@@ -1375,8 +1375,9 @@ long MTH_FloatNullEpsilon_C(float);
 long SCR_b_CheckMetaDuring();
 void SCR_InitMetaWait(float);
 
-// NONMATCHING: 94.1% register allocation of the dodge/loop counter (r30 instead of r29) and extra stack copies
+// NONMATCHING: 97.9% register allocation only (first wait-loop counter r30 instead of r29)
 long RS2_EnemyJackalSupport_2Guns::_RS2_EnemyJackalSupport_2Guns_State_Defense() {
+    long i;
     long r29;
     char* ui;
     float f31;
@@ -1408,11 +1409,11 @@ long RS2_EnemyJackalSupport_2Guns::_RS2_EnemyJackalSupport_2Guns_State_Defense()
     *(float*)((char*)m_initVars + 0xB190) = TIME_Get_C();
     SCR_SetMetaLabel(5);
 L_608:
-    r29 = 0;
+    i = 0;
     f31 = 0.3f;
     goto L_6B4;
 L_618:
-    if (r29++ == 0) goto L_6A8;
+    if (i++ == 0) goto L_6A8;
     return 1;
 L_630:
     if (RS2_Enemy_libs::Enemy_IsAnimFinished() != 0) {
@@ -1421,15 +1422,15 @@ L_630:
     }
     *(long*)((char*)m_vars + 0x8a4) = *(long*)((char*)m_vars + 0x58);
     {
-        ui = (char*)m_initVars + 0x10000;
+        ui = (char*)m_initVars;
         float t = TIME_Get_C();
-        if (t > f31 + *(float*)(ui - 0x4e70)) {
-            if (*(long*)(ui - 0x4e60) < 3) Enemy_UpdateShootWhileMoving();
+        if (t > f31 + *(float*)(ui + 0x10000 - 0x4e70)) {
+            if (*(long*)(ui + 0x10000 - 0x4e60) < 3) Enemy_UpdateShootWhileMoving();
         }
     }
     Enemy_SetRotationToTarget();
 L_6A8:
-    if (r29-- != 0) goto L_630;
+    if (i-- != 0) goto L_630;
 L_6B4:
     if (SCR_i_GetMetaLabel() != 0) goto L_618;
     goto L_6EC;
@@ -1441,22 +1442,18 @@ L_6CC:
 L_6EC:
     Enemy_SetRotationToTarget();
     f31 = MTH_FloatRand_C(*(float*)((char*)m_vars + 0x1e30), *(float*)((char*)m_vars + 0x1e34));
-    if (MTH_FloatNullEpsilon_C(f31) == 0) {
-        RS2_Enemy_libs::Enemy_StartAnimWait();
-        *(float*)((char*)m_vars + 0x608) = *(float*)((char*)m_vars + 0x5c0);
-        *(float*)((char*)m_vars + 0x430) = f31;
-        SCR_InitMetaWait(-*(float*)((char*)m_vars + 0x430));
-        SCR_SetMetaLabel(7);
-    } else {
-        Enemy_GoalUpdate();
-        return 4;
-    }
+    if (MTH_FloatNullEpsilon_C(f31) != 0) goto L_804;
+    RS2_Enemy_libs::Enemy_StartAnimWait();
+    *(float*)((char*)m_vars + 0x608) = *(float*)((char*)m_vars + 0x5c0);
+    *(float*)((char*)m_vars + 0x430) = f31;
+    SCR_InitMetaWait(-*(float*)((char*)m_vars + 0x430));
+    SCR_SetMetaLabel(7);
 L_754:
-    r29 = 0;
+    i = 0;
     f31 = 5.0f;
     goto L_7F8;
 L_764:
-    if (r29++ == 0) goto L_7EC;
+    if (i++ == 0) goto L_7EC;
     return 1;
 L_77C:
     if (SCR_b_CheckMetaDuring() == 0) {
@@ -1470,9 +1467,10 @@ L_77C:
     Enemy_SetRotationForAttack();
     Enemy_UpdateAnimWait();
 L_7EC:
-    if (r29-- != 0) goto L_77C;
+    if (i-- != 0) goto L_77C;
 L_7F8:
     if (SCR_i_GetMetaLabel() != 0) goto L_764;
+L_804:
     Enemy_GoalUpdate();
     return 4;
 }

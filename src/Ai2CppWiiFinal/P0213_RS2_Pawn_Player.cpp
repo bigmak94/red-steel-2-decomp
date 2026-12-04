@@ -1403,12 +1403,13 @@ long SCR_b_CheckMetaDuring();
 long DYN_HasGroundReport_C(DYN*);
 void DYN_GravitySet_C(DYN*, MTH_tt_Vector3*);
 
-#define LIFT_MOVE_BODY() { vector vb4; OBJ_PosGet_C((OBJ*)m_obj, &vb4); vector v120; v120 = vb4; vector v9c; ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v9c); vector va8; MTH_VecLocalToGlobal_C((OBJ*)m_obj, &v9c, &va8); v120 += va8; OBJ_PosSetDyn_C((OBJ*)m_obj, &v120); }
-// NONMATCHING: 93.9% stack frame 0x190 vs 0x180 (extra 0x10 local) shifts all vector slots; float regs
+#define LIFT_MOVE_BODY() { vector vb4; OBJ_PosGet_C((OBJ*)m_obj, &vb4); v120 = vb4; vector v9c; ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v9c); vector va8; MTH_VecLocalToGlobal_C((OBJ*)m_obj, &v9c, &va8); v120 += va8; OBJ_PosSetDyn_C((OBJ*)m_obj, &v120); }
+// NONMATCHING: 98.1% vector stack slots (v114 should sit right below v120) and float register numbering
 long RS2_Pawn_Player::_PawnPlayer_Main_Lifted() {
     long lab = SCR_i_GetMetaLabel();
     long r30 = 0;
     float f28, f29, f30, f31;
+    vector v120;
     if (lab == 3) goto P3;
     if (lab == 4) goto P4;
     if (lab == 5) goto P5;
@@ -1451,8 +1452,7 @@ P3:
     f28 = 2.2f;
     goto CHK3;
 ITER3:
-    r30 = r30 + 1;
-    if (r30 == 1) goto BL3;
+    if (r30++ == 0) goto BL3;
     return 1;
 BODY3:
     if (IVf(0x1dfc) < f29) goto BODY3_GO;
@@ -1465,8 +1465,7 @@ BODY3_GO:
         LIFT_MOVE_BODY();
     }
 BL3:
-    r30 = r30 - 1;
-    if (r30 != -1) goto BODY3;
+    if (r30-- != 0) goto BODY3;
 CHK3:
     if (SCR_i_GetMetaLabel() != 0) goto ITER3;
     SCR_InitMetaWait(-2.2f);
@@ -1475,8 +1474,7 @@ P4:
     r30 = 0;
     goto CHK4;
 ITER4:
-    r30 = r30 + 1;
-    if (r30 == 1) goto BL4;
+    if (r30++ == 0) goto BL4;
     return 1;
 BODY4:
     if (SCR_b_CheckMetaDuring() == 0) {
@@ -1490,7 +1488,6 @@ BODY4:
     {
         vector v90;
         OBJ_PosGet_C((OBJ*)m_obj, &v90);
-        vector v120;
         v120 = v90;
         vector v78;
         ACT_MBMoveGet_C((ACT*)*(void**)((char*)m_vars + 0x18), &v78);
@@ -1500,8 +1497,7 @@ BODY4:
         OBJ_PosSetDyn_C((OBJ*)m_obj, &v120);
     }
 BL4:
-    r30 = r30 - 1;
-    if (r30 != -1) goto BODY4;
+    if (r30-- != 0) goto BODY4;
 CHK4:
     if (SCR_i_GetMetaLabel() != 0) goto ITER4;
     goto FIN;
@@ -1517,8 +1513,7 @@ P5:
     f28 = 2.2f;
     goto CHK5;
 ITER5:
-    r30 = r30 + 1;
-    if (r30 == 1) goto BL5;
+    if (r30++ == 0) goto BL5;
     return 1;
 BODY5:
     if (IVf(0x1dfc) < f29) goto BODY5_GO;
@@ -1531,8 +1526,7 @@ BODY5_GO:
         LIFT_MOVE_BODY();
     }
 BL5:
-    r30 = r30 - 1;
-    if (r30 != -1) goto BODY5;
+    if (r30-- != 0) goto BODY5;
 CHK5:
     if (SCR_i_GetMetaLabel() != 0) goto ITER5;
     goto FIN;
@@ -1549,8 +1543,7 @@ P6:
     f31 = 10.0f;
     goto CHK6;
 ITER6:
-    r30 = r30 + 1;
-    if (r30 == 1) goto BL6;
+    if (r30++ == 0) goto BL6;
     return 1;
 BODY6:
     if (IVf(0x1dfc) < f28) goto BODY6_GO;
@@ -1571,8 +1564,7 @@ BODY6_GO:
         OBJ_PosSetDyn_C((OBJ*)m_obj, &v114);
     }
 BL6:
-    r30 = r30 - 1;
-    if (r30 != -1) goto BODY6;
+    if (r30-- != 0) goto BODY6;
 CHK6:
     if (SCR_i_GetMetaLabel() != 0) goto ITER6;
     {
@@ -1585,8 +1577,7 @@ P7:
     r30 = 0;
     goto CHK7;
 ITER7:
-    r30 = r30 + 1;
-    if (r30 == 1) goto BL7;
+    if (r30++ == 0) goto BL7;
     return 1;
 BODY7:
     if (SCR_b_CheckMetaDuring() == 0) {
@@ -1598,8 +1589,7 @@ BODY7:
         goto CHK7;
     }
 BL7:
-    r30 = r30 - 1;
-    if (r30 != -1) goto BODY7;
+    if (r30-- != 0) goto BODY7;
 CHK7:
     if (SCR_i_GetMetaLabel() != 0) goto ITER7;
 FIN:

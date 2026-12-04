@@ -1315,10 +1315,8 @@ public:
 #define EEI(T, o) (*(T*)((char*)m_initVars + (o)))
 #define EUNIV(T, o) (*(T*)((char*)SCR_go_GetUniverseInit() + (o)))
 
-// NONMATCHING: 98% the 0.0f constant load is scheduled before the `li r31,0` in the original
 long RS2_EnemyEnforcerHeavy::_EnemyEnforcerHeavy_State_Defense() {
     long i;
-    float z;
     long meta = SCR_i_GetMetaLabel();
     if (meta == 1) goto L_DF18;
     if (meta == 2) goto L_DFB4;
@@ -1339,7 +1337,6 @@ L_DF3C:
     EEV(float, 0x430) = 0.1f * (EEV(float, 0x430) * EEV(float, 0x5c0));
     SCR_SetMetaLabel(2);
 L_DFB4:
-    z = 0.0f;
     i = 0;
     goto L_E028;
 L_DFC4:
@@ -1347,7 +1344,7 @@ L_DFC4:
     goto L_E01C;
 L_DFDC:
     if (RS2_Enemy_libs::Enemy_UpdateRotationToTarget() != 0) goto L_E008;
-    if (EEV(float, 0x430) > z) goto L_E008;
+    if (EEV(float, 0x430) > 0.0f) goto L_E008;
     SCR_SetMetaLabel(0);
     goto L_E028;
 L_E008:

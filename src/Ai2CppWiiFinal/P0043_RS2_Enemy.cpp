@@ -1194,8 +1194,8 @@ D7C:
     return 2;
 }
 
-// NONMATCHING: 92% register allocation (this kept in r30 instead of r31)
-// NONMATCHING: 92.8% this kept in r30 instead of r31 (switch)
+// NONMATCHING: 97.7% this kept in r30 instead of r31 (this+0xb4 hoisted into r31) and vector argument-copy stack slots
+struct IdleObjH : object { IdleObjH(long h) { m_handle = (void*)h; } };
 long RS2_Enemy::_Enemy_State_Idle() {
     long r29;
     long r30;
@@ -1213,25 +1213,17 @@ long RS2_Enemy::_Enemy_State_Idle() {
     }
     if (Enemy_DetectTargetToTurn() != 0) goto AA44;
     if (FLD(long, FLD(void*, this, 0xb4), 0x1d58) != 0) goto A7F0;
-    *(volatile long*)&o8 = FLD(long, FLD(void*, this, 0xb4), 0x1d50);
-    *(long*)&me = SCR_ObjMe_C();
-    o10 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_FS_Sentinel_TakePosition(me, o8);
+    o10 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e7c)))->EnemyManager_FS_Sentinel_TakePosition(IdleObjH(SCR_ObjMe_C()), IdleObjH(FLD(long, FLD(void*, this, 0xb4), 0x1d50)));
     if (*(long*)&o10 == 0) goto A7AC;
     FLD(long, FLD(void*, this, 0xb4), 0x1d50) = *(long*)&o10;
     OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0xb4), 0x1d50), (MTH_tt_Vector3*)&v80);
     FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = v80;
     FLD(vector, FLD(void*, this, 0xb4), 0x5c4) = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
     Enemy_SetMainInfo();
-    if (MTH_VecNull_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5e4)) != 0) {
-        SCR_SetMetaLabel(0x1c);
-        goto C1C;
-    }
-    goto A720;
+    if (MTH_VecNull_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5e4)) != 0) goto A720;
+    SCR_SetMetaLabel(0x1c);
 C1C:
-    {
-        vector v74 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
-        if (Enemy_UpdateRotation(v74) != 0) return 1;
-    }
+    if (Enemy_UpdateRotation(FLD(vector, FLD(void*, this, 0xb4), 0x5e4)) != 0) return 1;
     SCR_SetMetaLabel(0);
     Enemy_StartAction_Move();
     SCR_SetMetaLabel(0x1d);
@@ -1258,10 +1250,7 @@ A714:
 A720:
     if (FLD(long, FLD(void*, this, 0xb4), 0x1d50) == 0) goto AA3C;
     OBJ_SightGet_C((OBJ*)FLD(void*, FLD(void*, this, 0xb4), 0x1d50), (MTH_tt_Vector3*)&v5c);
-    {
-        vector c68 = v5c;
-        Enemy_SightSet(c68, 5.0f);
-    }
+    Enemy_SightSet(v5c, 5.0f);
     FLD(float, FLD(void*, this, 0xb4), 0x1d4c) = Enemy_GetEcoEntryTime();
     FLD(long, FLD(void*, this, 0xb4), 0x1d58) = Enemy_GetEcoEntryType();
     FLD(long, FLD(void*, this, 0xb4), 0x1d5c) = Enemy_IsEcoEntryRun();
@@ -1276,20 +1265,13 @@ A7AC:
 A7F0:
     OBJ_SightGet_C((OBJ*)FLD(void*, FLD(void*, this, 0xb4), 0x1d50), (MTH_tt_Vector3*)&v38);
     OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0xb4), 0x1d50), (MTH_tt_Vector3*)&v44);
-    v50 = v44 + v38;
-    FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = v50;
+    FLD(vector, FLD(void*, this, 0xb4), 0x5e4) = v44 + v38;
     FLD(vector, FLD(void*, this, 0xb4), 0x5c4) = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
     Enemy_SetMainInfo();
-    if (MTH_VecNull_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5e4)) == 0) {
-        SCR_SetMetaLabel(0x1e);
-        goto C1E;
-    }
-    goto A8AC;
+    if (MTH_VecNull_C((MTH_tt_Vector3*)((char*)FLD(void*, this, 0xb4) + 0x5e4)) != 0) goto A8AC;
+    SCR_SetMetaLabel(0x1e);
 C1E:
-    {
-        vector v74 = FLD(vector, FLD(void*, this, 0xb4), 0x5e4);
-        if (Enemy_UpdateRotation(v74) != 0) return 1;
-    }
+    if (Enemy_UpdateRotation(FLD(vector, FLD(void*, this, 0xb4), 0x5e4)) != 0) return 1;
     SCR_SetMetaLabel(0);
 A8AC:
     if (0.0f != FLD(float, FLD(void*, this, 0xb4), 0x1d4c)) goto A958;
