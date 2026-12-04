@@ -856,3 +856,13 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   the default label is a real return-0 case. Emit cases in the target's leaf order.
 - A single `li r3,0` after all case leaves: grouped `case K:` labels plus `default: return 0;` at the end.
 - By-value `GXColor` arguments give "addi + lwz 0x0, copies stored right to left"; a hand-made copy does not.
+
+## Placeholders: Mover P0004 (26 -> 37/37), P0005 (46 -> 65/65), SlowMotionBullet (14/14), all fully matched
+- Hand-made flat classes replaced by the `classgen` virtual-base class chains fixed ctors, dtors, thunks and gave the
+  real interface calls (MSGLIB_SendMessage, vtable Mover_AddImpactArea, CheckPoint_LIB update). Old P0004 field names
+  were wrong: 0x10 is m_vars, 0x14 is m_initVars.
+- An init-list `struct V3` ctor is not inlined with float-expression arguments: compute components into float locals
+  (z, y, x) and pass `AsVec(V3(sx, sy, sz))` through an inline `const V3&` -> `const vector&` helper.
+- Loops sharing a parameter's register: one function-scope `long i;` reused for every loop.
+- Fixed-point decode `(float)(x & 0xff) * (1/128)` with (x, k) operand order: `/ 128.0f`.
+- Two `ble` before a bdnz loop: explicit `if (n > 0)` around the for.
