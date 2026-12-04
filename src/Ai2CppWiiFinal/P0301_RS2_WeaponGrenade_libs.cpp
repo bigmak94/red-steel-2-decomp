@@ -427,6 +427,8 @@ public:
 #define RS2G_IV_L(off) (*(long*)((char*)m_initVars + (off)))
 inline vector RS2G_DynSpeedOf(DYN* d) { vector r; DYN_SpeedGet_C(d, (MTH_tt_Vector3*)&r); return r; }
 inline vector RS2G_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector RS2G_MulK(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+inline const vector& RS2G_Ref(const vector& v) { return v; }
 inline void RS2G_FrictionSet(DYN* d, const vector& v) { DYN_FrictionSet_C(d, (MTH_tt_Vector3*)&v); }
 inline void RS2G_GravitySet(DYN* d, const vector& v) { DYN_GravitySet_C(d, (MTH_tt_Vector3*)&v); }
 
@@ -712,28 +714,20 @@ void RS2_WeaponGrenade_libs::Weapon_Grenade_InitWall() {
 }
 
 // WeaponShoot__22RS2_WeaponGrenade_libsF6object6vector6vectorl
-// NONMATCHING: 95.1% stack frame / local slot layout
 void RS2_WeaponGrenade_libs::WeaponShoot(const object o, vector a, vector b, long c) {
     SCR2CPP_Context ctx(m_scr);
-    if (RS2G_MV_L(0x16c) > 0) {
-        vector p;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p);
-        vector d = a - p;
-        a = vector(d.x * 0.8f, d.y * 0.8f, d.z * 0.8f);
-        vector q;
-        OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&q);
-        a = vector(a.x + q.x, a.y + q.y, a.z + q.z);
-    }
-    float f31 = RS2G_MV_F(0x198);
-    vector p28 = RS2G_PosOf(m_obj);
-    float fo;
     vector vo;
-    DYN_Impulse_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&p28, (MTH_tt_Vector3*)&a, f31, &fo, (MTH_tt_Vector3*)&vo);
-    vector p1c = RS2G_PosOf(m_obj);
-    OBJ_PosSetCut_C((OBJ*)RS2G_MV_P(0x140), (MTH_tt_Vector3*)&p1c);
+    float fo;
+    if (RS2G_MV_L(0x16c) > 0) {
+        a = RS2G_MulK(a - RS2G_PosOf(m_obj), 0.8f);
+        vector* q;
+        a = RS2G_Ref(vector(a.x + q->x, a.y + q->y, a.z + (q = &RS2G_PosOf(m_obj))->z));
+    }
+    float f = RS2G_MV_F(0x198);
+    DYN_Impulse_C((DYN*)RS2G_MV_P(0x148), (MTH_tt_Vector3*)&RS2G_PosOf(m_obj), (MTH_tt_Vector3*)&a, f, &fo, (MTH_tt_Vector3*)&vo);
+    OBJ_PosSetCut_C((OBJ*)RS2G_MV_P(0x140), (MTH_tt_Vector3*)&RS2G_PosOf(m_obj));
     Weapon_Grenade_InitWall();
-    vector t = vo;
-    ((RS2_WeaponGrenade_libs*)SCR_go_GetNativeObject((SCR*)RS2G_MV_P(0x154)))->Weapon_GrenadeShoot_Start(o, t, fo);
+    ((RS2_WeaponGrenade_libs*)SCR_go_GetNativeObject((SCR*)RS2G_MV_P(0x154)))->Weapon_GrenadeShoot_Start(o, vo, fo);
 }
 
 // Actor_TakeDamage__22RS2_WeaponGrenade_libsF15S_DamageContext

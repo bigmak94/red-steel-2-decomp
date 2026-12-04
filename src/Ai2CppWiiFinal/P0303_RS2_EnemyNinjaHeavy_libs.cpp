@@ -1533,16 +1533,18 @@ GD5:
 GDEND:
     return r;
 }
-vector // NONMATCHING: 99.0% stack slot order of vector temporaries
-RS2_EnemyNinjaHeavy_libs::Enemy_GetDeflectPosition() {
+inline vector NH_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline const vector& NH_Ref(const vector& v) { return v; }
+vector RS2_EnemyNinjaHeavy_libs::Enemy_GetDeflectPosition() {
     SCR2CPP_Context ctx(m_scr);
     vector ret;
-    vector me; OBJ_PosGet_C(m_obj, &me);
-    vector tgt; OBJ_PosGet_C(SCR_MainActorGet_C(0), &tgt);
-    vector d(tgt.x - me.x, tgt.y - me.y, tgt.z - me.z);
-    vector n; MTH_VecNormalize_C(&d, &n);
-    vector up(0.0f, 0.0f, 1.0f);
-    vector cr; MTH_VecCrossProduct_C(&n, &up, &cr);
+    vector n;
+    vector cr;
+    vector* b;
+    vector* a;
+    vector d(b->x - a->x, b->y - a->y, (b = &NH_PosOf(SCR_MainActorGet_C(0)))->z - (a = &NH_PosOf(m_obj))->z);
+    MTH_VecNormalize_C(&d, &n);
+    MTH_VecCrossProduct_C(&n, (MTH_tt_Vector3*)&NH_Ref(vector(0.0f, 0.0f, 1.0f)), &cr);
     OBJ_PosGet_C((OBJ*)*(void**)((char*)m_vars + 0x854), &ret);
     float r1 = MTH_FloatRand_C(-0.5f, 0.5f);
     ret += vector(0.0f, 0.0f, r1);

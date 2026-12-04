@@ -754,3 +754,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Several "register-only" diffs were a call/add duplicated per branch, a shared `else if` guard or a re-tested flag.
 - `((unsigned long*)m_initVars)[i + 0x78e]` gives base-then-index add order.
 - Uninitialised loop variables at the top in a different order fix loop register swaps.
+
+## Round 5 batch 11 (+19 OK; P0305 fully matched)
+- **`#pragma merge_float_consts on`** gives float literals their own deduplicated `@F_xxxxxxxx` labels addressed
+  directly (lis/lfs @l), like the original, even under `#pragma pool_data on`. File-wide `pool_data on` +
+  `readonly_strings on` + `merge_float_consts on` broke nothing in P0282, and the unit's rodata pool layout matched
+  byte for byte. Candidate for lifting the global pool_data blocker (see "data pooling" above).
+- Float register decided by the first assignment: declare uninitialised early (`float k; ... k = ...`) or share a zero
+  (`n.z = zero = 0.0f`); swapping two reused float variable names in a second block fixed f30/f31.
+- A literal compare inside a wait loop (not a hoisted local) gives `li` before `lis/lfs`.
+- Object result tested then reloaded: `void* h; object gao = F(); h = gao.m_handle; if (*(volatile long*)&gao.m_handle != 0)`.
+- Engine out-pointer calls fed a `vector(...)` temp: inline `Set(DYN*, const vector&)` wrapper.

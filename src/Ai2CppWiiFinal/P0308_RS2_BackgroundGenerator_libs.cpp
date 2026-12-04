@@ -93,25 +93,22 @@ void RS2_BackgroundGenerator_libs::Init(SCR* scr) {
     m_RS2_BackgroundGenerator_Commands_Init_18 = (void*)RS2_BackgroundGenerator_Commands_Init(scr);
 }
 
-// NONMATCHING: 98.9% slot-register allocation differs (id/idx/remaining)
+// NONMATCHING: 99.6% add operand order (offset, base) of the two in-loop address computations
 long RS2_BackgroundGenerator_libs::BackGen_ActiveIdGet(long id) {
     SCR2CPP_Context ctx(m_scr);
-    long off = id * 0x120;
-    if (BGL((char*)m_initVars + off, 0x3b0) == 0) return -1;
-    long base = id * 0x44;
+    if (BGL((char*)m_initVars + id * 0x120, 0x3b0) == 0) return -1;
     long idx = 0;
-    long remaining = BGL((char*)m_initVars + off, 0x3b4) + 1;
+    long remaining = BGL((char*)m_initVars + id * 0x120, 0x3b4) + 1;
     while (remaining != 0) {
-        if (BGL((char*)m_vars + base + idx * 4, 0x18) != 0) {
+        if (BGL((char*)m_vars + id * 0x44 + idx * 4, 0x18) != 0) {
             remaining--;
             if (remaining == 0) return idx;
         }
-        idx = MTH_IntModulo_C(idx + 1, BGL((char*)m_initVars + off, 0x3ac));
+        idx = MTH_IntModulo_C(idx + 1, BGL((char*)m_initVars + id * 0x120, 0x3ac));
     }
     return -1;
 }
 
-// NONMATCHING: 99.6% register scheduling
 object RS2_BackgroundGenerator_libs::BackGen_NewSpawnGaoGet(long id) {
     SCR2CPP_Context ctx(m_scr);
     long idx = BackGen_ActiveIdGet(id);
@@ -123,20 +120,17 @@ object RS2_BackgroundGenerator_libs::BackGen_NewSpawnGaoGet(long id) {
             BGL((char*)m_initVars + id * 0x120, 0x3b4) = MTH_IntModulo_C(BGL((char*)m_initVars + id * 0x120, 0x3b4) + 1, BGL((char*)m_initVars + id * 0x120, 0x3ac));
         }
     }
-    return Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(BGL((char*)m_vars + id * 0x44, idx * 4 + 4)), ObjMe());
+    return Global_DuplicateInMyWorld(m_scr, ObjFromHandle((long)m_obj), ObjFromHandle(*(long*)((char*)m_vars + id * 0x44 + 4 + idx * 4)), ObjMe());
 }
 
-// NONMATCHING: 99.9% last-instruction scheduling
+inline vector BG_HorOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
 vector RS2_BackgroundGenerator_libs::BackGen_NewSpawnPosGet(long id) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
     OBJ_PosGet_C((OBJ*)BGP((char*)m_vars + id * 0x44, 0x30), &pos);
     vector r;
     r = pos;
-    vector hz;
-    OBJ_HorizonGet_C((OBJ*)m_obj, &hz);
-    float rnd = MTH_FloatRand_C(-BGF((char*)m_initVars + id * 0x120, 0x3a8), BGF((char*)m_initVars + id * 0x120, 0x3a8));
-    r += rnd * hz;
+    r += MTH_FloatRand_C(-BGF((char*)m_initVars + id * 0x120, 0x3a8), BGF((char*)m_initVars + id * 0x120, 0x3a8)) * BG_HorOf((OBJ*)m_obj);
     return r;
 }
 
@@ -172,22 +166,20 @@ void RS2_BackgroundGenerator_libs::BackGen_SpawnListInit(long id) {
 }
 
 static char lbl_1_rodata_9BF0[] = "[BackgroundGenerator] Too many objects spawned for this pattern.";
-// NONMATCHING: 98.0% stack/register order of temporaries
+inline vector BG_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector BG_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
+// NONMATCHING: 98.9% gao/assert-arg stack slots swapped, register choice in the 0x2b4..0x3a0 stores
 void RS2_BackgroundGenerator_libs::BackGen_SpawnCreate(long id, float dt) {
     SCR2CPP_Context ctx(m_scr);
     Debug_Assert(m_scr, ObjFromHandle((long)m_obj), BGL((char*)m_initVars + id * 0x120, 0x3a0) < 20, lbl_1_rodata_9BF0);
-    object gao = BackGen_NewSpawnGaoGet(id);
+    const object& gao = BackGen_NewSpawnGaoGet(id);
     void* h = gao.m_handle;
-    if (h != 0) {
+    if (*(volatile long*)&gao.m_handle != 0) {
         OBJ_SectoSetMask_C((OBJ*)h, 0);
         BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0) = h;
         vector pos = BackGen_NewSpawnPosGet(id);
         OBJ_PosSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), &pos);
-        vector banking;
-        OBJ_BankingGet_C((OBJ*)m_obj, &banking);
-        vector sight;
-        OBJ_SightGet_C((OBJ*)m_obj, &sight);
-        OBJ_SightSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), &sight, &banking);
+        OBJ_SightSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), &BG_SightOf((OBJ*)m_obj), &BG_BankOf((OBJ*)m_obj));
         OBJ_ControlRenderSet_C((OBJ*)BGP((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b0), 1);
         BGF((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b4) = 0.0f;
         BGF((char*)m_initVars + id * 0x120 + BGL((char*)m_initVars + id * 0x120, 0x3a0) * 0xc, 0x2b8) = 0.0f;

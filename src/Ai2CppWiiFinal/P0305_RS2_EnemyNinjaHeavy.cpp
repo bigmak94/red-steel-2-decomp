@@ -1338,20 +1338,17 @@ struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } }
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 class RS2_EnemyManager_libs { public: void EnemyManager_RemoveFromAttackPosition(object o); long EnemyManager_AllowEnemyAndLaunchReflexAttack(object o); };
 
-// NONMATCHING: 99.1% stack/loop register ordering in the Wait/Protect transitions
 long RS2_EnemyNinjaHeavy::_EnemyNinjaHeavy_State_Defense() {
     long i;
     long lab = SCR_i_GetMetaLabel();
     if (lab == 1) goto L624;
     if (lab == 2) goto L71C;
     *(long*)((char*)m_initVars + 0x2e28) = -1;
-    if (Enemy_ShouldMoveBackBeforeNextSlash() != 0) {
-        if (RS2_Enemy_libs::Enemy_IsMyTargetInFrontOfMe() != 0) {
-            *(long*)((char*)m_vars + 0x1a38) = 0;
-            Enemy_PlayAnimJumpBackFast();
-            SCR_SetMetaLabel(1);
-        }
-    }
+    if (Enemy_ShouldMoveBackBeforeNextSlash() == 0) goto L698;
+    if (RS2_Enemy_libs::Enemy_IsMyTargetInFrontOfMe() == 0) goto L698;
+    *(long*)((char*)m_vars + 0x1a38) = 0;
+    Enemy_PlayAnimJumpBackFast();
+    SCR_SetMetaLabel(1);
 L624:
     i = 0;
     goto L680;
@@ -1369,6 +1366,7 @@ L674:
 L680:
     if (SCR_i_GetMetaLabel() != 0) goto L62C;
     *(long*)((char*)m_vars + 0x1a38) = 1;
+L698:
     *(long*)((char*)m_initVars + 0xA274) = 1;
     ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))->EnemyManager_RemoveFromAttackPosition(ObjMe());
     if (Enemy_ShouldWaitBeforeNextSlash() == 0) goto L738;
@@ -1388,10 +1386,8 @@ L738:
     return 2;
 }
 
-// NONMATCHING: 99.0% the f31 zero-constant load is scheduled before `i = 0` in the original
 long RS2_EnemyNinjaHeavy::_EnemyNinjaHeavy_State_Protect() {
     long i;
-    float z;
     long lab = SCR_i_GetMetaLabel();
     if (lab == 3) goto L854;
     if (lab == 4) goto L97C;
@@ -1438,7 +1434,6 @@ L98E8:
     SCR_SetMetaLabel(4);
 L97C:
     i = 0;
-    z = 0.0f;
     goto L9A04;
 L998C:
     if (i++ == 0) goto L99F8;
@@ -1453,8 +1448,8 @@ L99BC:
         float dt = TIME_GetDT_C();
         *(float*)((char*)m_vars + 0x4dc) = *(float*)((char*)m_vars + 0x4dc) - dt;
     }
-    if (*(float*)((char*)m_vars + 0x4dc) < z) {
-        *(float*)((char*)m_vars + 0x4dc) = z;
+    if (*(float*)((char*)m_vars + 0x4dc) < 0.0f) {
+        *(float*)((char*)m_vars + 0x4dc) = 0.0f;
     }
 L99F8:
     if (i-- != 0) goto L99A4;

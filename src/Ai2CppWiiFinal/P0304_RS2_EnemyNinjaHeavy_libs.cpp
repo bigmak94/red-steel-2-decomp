@@ -1877,6 +1877,10 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldWaitBeforeNextSlash() {
     return 1;
 }
 
+inline vector NH4_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector NH4_SightOf2(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline const vector& NH4_Id(const vector& v) { return v; }
+inline vector NH4_MulK(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 // Enemy_ShouldMoveBackBeforeNextSlash__24RS2_EnemyNinjaHeavy_libsFv
 long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     SCR2CPP_Context ctx(m_scr);
@@ -1885,22 +1889,22 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_ShouldMoveBackBeforeNextSlash() {
     }
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-    vector v20(0.0f, 0.0f, 0.2f);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector v44(pos.x + v20.x, pos.y + v20.y, pos.z + v20.z);
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    vector v14(-sight.x, -sight.y, -sight.z);
-    vector v38(v14.x * 8.0f, v14.y * 8.0f, v14.z * 8.0f);
-    if (RAY_CastWorld_C(&v44, &v38, 0) != 0) {
+    vector* p;
+    const vector* z;
+    vector start(p->x + z->x, p->y + z->y, (p = &NH4_PosOf(m_obj))->z + (z = &NH4_Id(vector(0.0f, 0.0f, 0.2f)))->z);
+    vector* sg;
+    vector dir = NH4_MulK(vector(-sg->x, -sg->y, -(sg = &NH4_SightOf2(m_obj))->z), 8.0f);
+    if (RAY_CastWorld_C(&start, &dir, 0) != 0) {
         return 0;
     }
     return 1;
 }
 
 // Enemy_UpdateMoveDuringSlash__24RS2_EnemyNinjaHeavy_libsFf
-// NONMATCHING: 86.8% register/branch layout differs from the original
+inline vector NH4_MBMoveOf(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector NH4_L2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector NH4_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline const vector& NH4_Ref(const vector& v, const vector*) { return v; }
 void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateMoveDuringSlash(float unused) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)VRL(0x18));
@@ -1909,20 +1913,15 @@ void RS2_EnemyNinjaHeavy_libs::Enemy_UpdateMoveDuringSlash(float unused) {
     float f30 = (1.0f - ratio) * dur;
     if (f30 > 0.0f) {
         float dt = TIME_GetDT_C();
-        vector mb;
-        ACT_MBMoveGet_C((ACT*)VRL(0x18), &mb);
-        vector g;
-        MTH_VecLocalToGlobal_C(m_obj, &mb, &g);
-        vector nv(g.x / dt, g.y / dt, g.z / dt);
+        vector* g;
+        vector nv(g->x / dt, g->y / dt, (g = &NH4_L2G(m_obj, NH4_MBMoveOf((ACT*)VRL(0x18))))->z / dt);
         float len = MTH_VecNorm_C(&nv);
         float f31 = 0.0f;
         if (VRL(0x88c) == 2 || VRL(0x88c) == 4) {
             f31 = MTH_FloatLimit_C((VRF(0x5c0) - 4.5f) / f30 - len, 0.0f, 20.0f);
         }
-        vector sight;
-        OBJ_SightGet_C(m_obj, &sight);
-        vector w(sight.x * f31, sight.y * f31, sight.z * f31);
-        *(vector*)((char*)m_vars + 0x1f44) = w;
+        vector* s;
+        *(vector*)((char*)m_vars + 0x1f44) = NH4_Ref(vector(s->x * f31, s->y * f31, s->z * f31), s = &NH4_SightOf(m_obj));
     }
 }
 

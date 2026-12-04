@@ -129,3 +129,9 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   when action id != -1; P0196 Move ground-report check is a separate if (was else if), CamFPS_ResetBOB on the
   PC_GetCamera() native object (was the player controller handle); P0202 ParryWithKatanaUpdate flag when >= 0.8 or
   <= 0.2 (second test was inverted).
+- Logic changes following the binary (round 5 batch 11, review): P0301 Actor_TakeDamage early return when
+  MV(0x188) == 0 (guard was inverted); P0305 State_Defense: when ShouldMoveBack / IsMyTargetInFrontOfMe fails, skip
+  the wait loop and the m_vars+0x1a38 = 1 store, jump to the 0xA274 store. Same Defense template may carry this bug
+  in other enemy files. Open: P0301 GrenadeShoot_Explosion constant 1.0 vs 0.0 (function at 48%).
+- Tool: fmatch const_equivalent slices pooled string labels at the dtk symbol size (P0282 WeaponInit code identical
+  but lbl_1_rodata_86B0 + 0xb0..0x1ac lies past its 164 bytes).
