@@ -547,3 +547,16 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Temps in one statement get stack slots upward in evaluation order; a 3-arg inline setter whose extra last
   argument assigns a pointer to a temp makes that temp evaluate first (MWCC evaluates arguments right to left).
 - Tooling: Git Bash rewrites an argument starting with `//` to `/`; use `MSYS_NO_PATHCONV=1`.
+
+## Round 4 wave 3, batch 6 (P0040 Enemy 19 -> 24 of 28, P0044 DeathLift/GridMove to ~98%)
+- `#pragma optimize_for_size off` around one function makes our compiler inline a by-value struct copy ctor
+  (S_PawnComponent, S_DamageContext) as the original does in Sfx_Initialize / TakeDamage, but leaves extra stores
+  and changes register saves: not a full match yet (still the open S_DamageContext problem).
+- Our compiler never inlines `vector::operator!=`; to reproduce the original's inlined form write
+  `vector* z = &vector(0,0,0); r0 = 0; if (z->x != v.x || z->y != v.y || z->z != v.z) r0 = 1;`.
+- A `cmpwi 5 / bge / cmpwi 3 / bge / cmpwi 1 ...` tree is a `switch` with grouped case labels, not nested ifs.
+- First-pass float locals that the target loads only in loop setup are compiler-hoisted literals: write the literal.
+- To evaluate a call chain before a plain pointer argument, put the pointer first in an inline wrapper
+  (`IM_HorizonDot(ptr, MDF_OwnerGet(...))`, arguments evaluated right to left).
+- One counter variable per wait loop fixes register numbering in state functions.
+- Vector temp slot below a negated copy: `d = vector(-p->x, -p->y, -(p = &SightOf(o))->z);`.

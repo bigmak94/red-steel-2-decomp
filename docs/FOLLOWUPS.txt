@@ -59,3 +59,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   (null object / failed m check return 0 instead of falling into the loop; only failed IsTicketFree loops),
   CheckNbOfTicketMaxByPawnType (returns count < max, was max < count), P0350 GetAttackPosition (== 1 path shares
   the ComputeAttackPosition return).
+- Logic changes following the binary (round 4 batch 6, review): P0040 Enemy_ProcessImpactMix random value is
+  (IntRand(0,2) > 0) + 1, not IntRand(0,2) + 1; Enemy_Sfx_Shadow_UpdateMatFromHelper base position from the owner
+  object at vars+0x854 (not the helper), case 3 sets X scale 0.6 and compares it against Y.

@@ -76,7 +76,8 @@ void MATANIM_SetFloat2_C(long h, long a, long b, float x, float y);
 struct VIS;
 struct SKL;
 struct S_PawnComponent {
-    long w[11];
+    object o00; object o04; long f08; long f0C; long f10; long f14;
+    long f18; long f1C; vector v20;
 };
 object Global_DuplicateInMyWorld(SCR* scr, object a, object b, object c);
 long SKL_ObjGetByChannel_C(SKL* skl, long ch);
@@ -666,7 +667,6 @@ TAIL_END:
 }
 
 // Enemy_ProcessImpactReaction__14RS2_Enemy_libsFv
-// NONMATCHING: 77.0% register allocation of the modifier/vars temporaries and object arg order differ
 void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
     SCR2CPP_Context ctx(m_scr);
     long act = 0;
@@ -674,11 +674,7 @@ void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
         FLD(float, FLD(void*, this, 0x78), 0x1ea0) = 0.0f;
         FLD(float, FLD(void*, this, 0x78), 0x1ea4) = 0.0f;
     }
-    object o1;
-    o1.m_handle = m_obj;
-    object o2;
-    o2.m_handle = FLD(void*, FLD(void*, this, 0x7c), 0x98);
-    void* mod = OBJ_GetModifier(m_scr, o1, o2, lbl_1_bss_21C);
+    void* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&FLD(void*, FLD(void*, this, 0x7c), 0x98), lbl_1_bss_21C);
     switch (FLD(long, FLD(void*, this, 0x7c), 0xa0)) {
     case 0:
     case 3:
@@ -690,17 +686,24 @@ void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
     case 14:
     case 15:
         break;
+    case 6:
+        if (FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
+            return;
+        }
+        break;
     case 1:
-    case 16: {
-        long b0 = FLD(long, FLD(void*, this, 0x7c), 0xb0);
-        if ((unsigned long)(b0 - 1) <= 1) {
+    case 16:
+        switch (FLD(long, FLD(void*, this, 0x7c), 0xb0)) {
+        case 1:
+        case 2:
             if (FLD(float, FLD(void*, this, 0x78), 0x1ea4) <= 10.0f) {
                 FLD(float, FLD(void*, this, 0x78), 0x1ea4) = 10.0f;
                 if (FLD(float, FLD(void*, this, 0x78), 0x1ea0) < FLD(float, FLD(void*, this, 0x78), 0x1e98)) {
                     FLD(float, FLD(void*, this, 0x78), 0x1ea0) = FLD(float, FLD(void*, this, 0x78), 0x1ea0) + FLD(float, FLD(void*, this, 0x78), 0x1ea4);
                 }
             }
-        } else if (b0 == 4) {
+            break;
+        case 4:
             if (FLD(float, FLD(void*, this, 0x78), 0x1ea4) <= 30.0f) {
                 FLD(float, FLD(void*, this, 0x78), 0x1ea4) = 30.0f;
                 FLD(float, FLD(void*, this, 0x78), 0x1ea0) = FLD(float, FLD(void*, this, 0x78), 0x1ea0) + FLD(float, FLD(void*, this, 0x78), 0x1ea4);
@@ -708,21 +711,18 @@ void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
             if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0x10 && mod != 0) {
                 Enemy_PlaySound(0x23);
             }
+            break;
         }
         if (Enemy_IsAnimStanceJumping() != 0 || Enemy_IsLifted() != 0) {
-            if (FLD(long, FLD(void*, this, 0x78), 0x618) > 0) {
+            if (FLD(long, FLD(void*, this, 0x78), 0x618) > 0 || FLD(long, FLD(void*, this, 0x7c), 0xb0) < 4) {
                 FLD(long, FLD(void*, this, 0x7c), 0xa0) = 1;
                 FLD(long, FLD(void*, this, 0x7c), 0xac) = 4;
-            } else if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
-                act = 3;
             } else {
-                FLD(long, FLD(void*, this, 0x7c), 0xa0) = 1;
-                FLD(long, FLD(void*, this, 0x7c), 0xac) = 4;
+                act = 3;
             }
             FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
         }
         break;
-    }
     case 2:
     case 13:
         if (Enemy_IsAnimStanceJumping() != 0 || Enemy_IsLastImpactCloseShootGun() != 0 || Enemy_IsLifted() != 0) {
@@ -747,19 +747,6 @@ void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
             act = 1;
         }
         break;
-    case 4:
-        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) == 5) {
-            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
-            act = 3;
-        } else {
-            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
-        }
-        break;
-    case 6:
-        if (FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
-            return;
-        }
-        break;
     case 10:
         if (FLD(long, FLD(void*, this, 0x7c), 0x2d6c) != 0) {
             Enemy_GotoState_ImpactShockWave();
@@ -768,14 +755,24 @@ void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
         break;
     case 11:
         if (FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa || FLD(long, FLD(void*, this, 0x78), 0x20) == 0xd) {
-            return;
+            goto RET11;
         }
         if (FLD(long, FLD(void*, this, 0x7c), 0x2df0) == 0) {
-            if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
-                act = 3;
-            } else {
+            if (FLD(long, FLD(void*, this, 0x7c), 0xb0) < 4) {
                 act = 2;
+            } else {
+                act = 3;
             }
+        }
+        break;
+    RET11:
+        return;
+    case 4:
+        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) == 5) {
+            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
+            act = 3;
+        } else {
+            FLD(long, FLD(void*, this, 0x7c), 0xb0) = 4;
         }
         break;
     default:
@@ -793,11 +790,12 @@ void RS2_Enemy_libs::Enemy_ProcessImpactReaction() {
     Enemy_ProcessImpactEffect(act);
 }
 
+struct ObjFromHandleHM : object { ObjFromHandleHM(void* h) { m_handle = h; } };
+inline object ObjMeHM() { return ObjFromHandleHM(SCR_ObjMe_C()); }
+
 // Enemy_ProcessHiddenMoveReaction__14RS2_Enemy_libsFv
-// NONMATCHING: 96.7% vars pointer kept in r4 instead of r3
 void RS2_Enemy_libs::Enemy_ProcessHiddenMoveReaction() {
     SCR2CPP_Context ctx(m_scr);
-    void* mod;
     long act = 0;
     void* vars = FLD(void*, this, 0x7c);
     switch (FLD(long, vars, 0xc4)) {
@@ -814,11 +812,7 @@ void RS2_Enemy_libs::Enemy_ProcessHiddenMoveReaction() {
         act = 5;
         break;
     }
-    object o1;
-    o1.m_handle = m_obj;
-    object o2;
-    o2.m_handle = FLD(void*, vars, 0x98);
-    mod = OBJ_GetModifier(m_scr, o1, o2, lbl_1_bss_21C);
+    void* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&FLD(void*, vars, 0x98), lbl_1_bss_21C);
     if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 0x10 && mod != 0) {
         Enemy_PlaySound(0x23);
     }
@@ -831,10 +825,7 @@ void RS2_Enemy_libs::Enemy_ProcessHiddenMoveReaction() {
     if (mod != 0) {
         long hasHidden = FLD(long, FLD(void*, this, 0x78), 0x1f20) != 0;
         long hid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mod))->PawnPlr_GetController()))->PC_GetCurrentHiddenMoveID();
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        void* md = SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_214, 0, 0));
-        ((RS2_StatManager_libs*)md)->StatManager_NotifyHiddenMove(me, hid, hasHidden);
+        ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_214, 0, 0)))->StatManager_NotifyHiddenMove(ObjMeHM(), hid, hasHidden);
     }
 }
 
@@ -854,49 +845,44 @@ float RS2_Enemy_libs::Enemy_GetImpactMixFactor() {
     return f;
 }
 
+inline float IM_HorizonDot(MTH_tt_Vector3* b, OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return MTH_VecDotProduct_C(&r, b); }
+
 // Enemy_ProcessImpactMix__14RS2_Enemy_libsFv
-// NONMATCHING: 70.0% compiler CSEs this+0x78 address; original reloads per use
 void RS2_Enemy_libs::Enemy_ProcessImpactMix() {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 3 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
         FLD(long, FLD(void*, this, 0x78), 0x9fc) = 3;
     } else if (FLD(long, FLD(void*, this, 0x78), 0x1f20) == 4 && FLD(long, FLD(void*, this, 0x78), 0x20) == 0xa) {
         FLD(long, FLD(void*, this, 0x78), 0x9fc) = 4;
-
     } else if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
-        RS2_PlayerController_libs* pc = (RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70));
-        MTH_tt_Vector3 tmp;
-        OBJ_HorizonGet_C(MDF_OwnerGet_C(pc->PC_GetCamera()), &tmp);
-        float d = MTH_VecDotProduct_C(&tmp, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x7c) + 0xe4));
-        if (d > 0.0f) {
+        if (IM_HorizonDot((MTH_tt_Vector3*)((char*)FLD(void*, this, 0x7c) + 0xe4),
+                MDF_OwnerGet_C(((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13e70)))->PC_GetCamera())) > 0.0f) {
             FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
         } else {
             FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
         }
-    } else {
-        if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 0) {
-            long k = FLD(long, FLD(void*, this, 0x7c), 0x104);
-            if (k >= 5) {
-                if (k < 9) {
-                    if (k >= 7) {
-                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
-                    } else {
-                        FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
-                    }
-                }
-            } else {
-                if (k >= 3) {
-                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
-                } else if (k >= 1) {
-                    FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
-                }
-            }
-        } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 1) {
+    } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) != 0) {
+        if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 1) {
             FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
         } else if (FLD(long, FLD(void*, this, 0x78), 0x9fc) == 2) {
             FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
         } else {
-            FLD(long, FLD(void*, this, 0x78), 0x9fc) = MTH_IntRand_C(0, 2) + 1;
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = (MTH_IntRand_C(0, 2) > 0) + 1;
+        }
+    } else {
+        switch (FLD(long, FLD(void*, this, 0x7c), 0x104)) {
+        case 3:
+        case 4:
+        case 7:
+        case 8:
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 1;
+            break;
+        case 1:
+        case 2:
+        case 5:
+        case 6:
+            FLD(long, FLD(void*, this, 0x78), 0x9fc) = 2;
+            break;
         }
     }
     FLD(float, FLD(void*, this, 0x78), 0x9f0) = Enemy_GetImpactMixFactor();
@@ -923,28 +909,22 @@ long RS2_Enemy_libs::Enemy_IgnoreTakeDamage() {
     return 0;
 }
 
+inline vector AQ_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector AQ_LocalOf(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, &r); return r; }
+inline vector AQ_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
 // Enemy_ComputeAttackerQuadrant__14RS2_Enemy_libsF6object
-// NONMATCHING: 99.2% stack offsets of vector locals differ
 long RS2_Enemy_libs::Enemy_ComputeAttackerQuadrant(object o) {
     SCR2CPP_Context ctx(m_scr);
     if (o.m_handle == 0) {
         return 0;
     }
-    long q = 0;
-    vector selfPos;
-    vector otherPos;
-    OBJ_PosGet_C(m_obj, &selfPos);
-    OBJ_PosGet_C((OBJ*)o.m_handle, &otherPos);
-    vector rel = otherPos - selfPos;
-    vector loc;
-    MTH_VecGlobalToLocal_C(m_obj, &rel, &loc);
     vector n;
-    n = loc;
+    long q = 0;
+    n = AQ_LocalOf(m_obj, AQ_PosOf((OBJ*)o.m_handle) - AQ_PosOf(m_obj));
     n.z = 0.0f;
     if (MTH_VecNullEpsilon_C(&n) == 0) {
-        vector nn;
-        MTH_VecNormalize_C(&n, &nn);
-        n = nn;
+        n = AQ_Normed(n);
     }
     if (n.y > 0.707000017f) {
         if (n.x > 0.0f) {
@@ -1130,7 +1110,7 @@ void RS2_Enemy_libs::Enemy_UpdateLiftFallDyn(vector v) {
 }
 
 // Enemy_UpdateLifeHud__14RS2_Enemy_libsFv
-// NONMATCHING: 95.8% register allocation of the object copies for OBJ_GetModifier (vptr reload order)
+// NONMATCHING: 99.9% first lock-target copy uses the pre-call load (r30) instead of the reloaded r0
 void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
     SCR2CPP_Context ctx(m_scr);
     object lt = ((RS2_Targetting_Manager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13ea4)))->TgtMgr_GetLockTarget();
@@ -1138,17 +1118,11 @@ void RS2_Enemy_libs::Enemy_UpdateLifeHud() {
         if (lt.m_handle == (void*)SCR_ObjMe_C() || *(void* volatile*)&lt.m_handle == 0) {
             goto update;
         }
-        {
-            object a;
-            a.m_handle = m_obj;
-            if (OBJ_GetModifier(m_scr, a, lt, lbl_1_bss_200) != 0) {
-                goto skipupd;
-            }
-            object b;
-            b.m_handle = m_obj;
-            if (OBJ_GetModifier(m_scr, b, lt, lbl_1_bss_218) != 0) {
-                goto skipupd;
-            }
+        if (OBJ_GetModifier(m_scr, *(object*)&m_obj, lt, lbl_1_bss_200) != 0) {
+            goto skipupd;
+        }
+        if (OBJ_GetModifier(m_scr, *(object*)&m_obj, lt, lbl_1_bss_218) != 0) {
+            goto skipupd;
         }
 update:
         {
@@ -1468,7 +1442,7 @@ long RS2_Enemy_libs::Enemy_BehaviourImpact_Init(SCR* scr) {
 }
 
 // Enemy_Sfx_Initialize__14RS2_Enemy_libsFv
-// NONMATCHING: 77.6% register allocation and uninitialised stack temporaries
+// NONMATCHING: 83.7% the original inlines the by-value S_PawnComponent copy (values forwarded, stores to comp removed); ours calls the copy ctor (optimize_for_size off inlines it but keeps the dead stores)
 void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* o = OBJ_MDFGet_C(SCR_ObjMe_C(), 6, 0);
@@ -1482,33 +1456,23 @@ void RS2_Enemy_libs::Enemy_Sfx_Initialize() {
         FLD(long, FLD(void*, this, 0x78), 0x860) = SKL_ObjGetByChannel_C((SKL*)o, 0xa);
         FLD(long, FLD(void*, this, 0x78), 0x864) = SKL_ObjGetByChannel_C((SKL*)o, 0x2d);
     }
-    if (lbl_1_bss_220 != 0) {
-        object a;
-        a.m_handle = m_obj;
-        object c;
-        c.m_handle = lbl_1_bss_220;
-        object me;
-        me.m_handle = SCR_ObjMe_C();
-        object dup = Global_DuplicateInMyWorld(m_scr, a, c, me);
+    OBJ* sfx = lbl_1_bss_220;
+    if (sfx != 0) {
+        object dup = Global_DuplicateInMyWorld(m_scr, *(object*)&m_obj, ObjFromHandle40(sfx), ObjMe40());
+        OBJ* dh = (OBJ*)dup.m_handle;
         OBJ* mdf = OBJ_MDFGet_C((OBJ*)dup.m_handle, 3, 0);
         if (mdf != 0) {
             o = (OBJ*)MATANIM_CreateInstanceAnim_C((VIS*)mdf, 0);
         }
-        long x;
-        long y;
-        long z;
         S_PawnComponent comp;
-        comp.w[0] = (long)dup.m_handle;
-        comp.w[1] = (long)dup.m_handle;
-        comp.w[2] = (long)o;
-        comp.w[3] = (long)this;
-        comp.w[4] = (long)this;
-        comp.w[5] = 4;
-        comp.w[6] = (long)this;
-        comp.w[7] = (long)this;
-        comp.w[8] = x;
-        comp.w[9] = y;
-        comp.w[10] = z;
+        comp.o00.m_handle = dh;
+        comp.o04.m_handle = dh;
+        comp.f08 = (long)o;
+        comp.f0C = (long)this;
+        comp.f10 = (long)this;
+        comp.f14 = 4;
+        comp.f18 = (long)this;
+        comp.f1C = (long)this;
         ((RS2_Pawn_libs*)this)->Pawn_Component_Add(comp);
     }
 }
@@ -1545,85 +1509,72 @@ void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdateMatOptimized() {
     MATANIM_SetFloat2_C(h, 0, 9, 0.5f, 0.5f);
 }
 
+inline vector UM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector UM_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector UM_Normed(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline float UM_AngleOf(const vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, &b, (MTH_tt_Vector3*)&c); }
+inline vector UM_Rotated(vector& a, float ang, const vector& ax) { vector r; MTH_VecRotate_C(&a, ang, (MTH_tt_Vector3*)&ax, &r); return r; }
+
 // Enemy_Sfx_Shadow_UpdateMatFromHelper__14RS2_Enemy_libsFl
-// NONMATCHING: 71.2% float expression contraction and register allocation
+// NONMATCHING: 99.2% lis register order of the 0.55/0.8 constants in case 3 (only diff)
 void RS2_Enemy_libs::Enemy_Sfx_Shadow_UpdateMatFromHelper(long idx) {
     SCR2CPP_Context ctx(m_scr);
-    long i31 = -1;
-    float f29 = 0.0f;
-    float f28 = 1.0f;
-    float f31 = 0.5f;
-    float f26 = f29;
-    float f27 = f28;
-    float f30 = f31;
-    void* s = FLD(void*, this, 0x78);
-    if (FLD(long, s, 0x854) != 0) {
-        long r27 = FLD(long, s, 0x848 + 4 * idx);
-        if (r27 != 0) {
-            vector p;
-            OBJ_PosGet_C((OBJ*)r27, &p);
-            vector bc;
-            bc = p;
-            if (idx == 5 || idx == 6) {
-                i31 = (idx == 6) ? 2 : 1;
-                vector v8c;
-                OBJ_PosGet_C((OBJ*)r27, &v8c);
-                vector v98 = bc - v8c;
-                vector c8 = v98;
-                vector v80;
-                OBJ_SightGet_C((OBJ*)r27, &v80);
-                vector b0 = v80;
-                b0.z = f29;
-                if (MTH_VecNullEpsilon_C(&b0) == 0) {
-                    f26 = MTH_VecNorm_C(&b0);
-                    vector t68(f29, f29, f28);
-                    vector t74(f29, f28, f29);
-                    f29 = MTH_VecAngle_C(&t74, &b0, &t68);
-                    vector t50(0.0f, 0.0f, 1.0f);
-                    vector r5c;
-                    MTH_VecRotate_C(&c8, f29, &t50, &r5c);
-                    c8 = r5c;
-                    f29 = (180.0f * f29) / 3.14159274f;
-                }
-                f28 = 1.0f;
-                f27 = f28 - 0.5f * f26;
-                f31 = c8.x * f28 + f31;
-                f30 = f30 + (c8.y * f27 - 0.0500000007f * f26);
-            } else if (idx == 3) {
-                i31 = 0;
-                vector v38;
-                OBJ_PosGet_C((OBJ*)FLD(void*, s, 0x850), &v38);
-                vector v44 = v38 - bc;
-                vector b0 = v44;
-                if (MTH_VecNullEpsilon_C(&b0) == 0) {
-                    vector v2c;
-                    MTH_VecNormalize_C(&b0, &v2c);
-                    b0 = v2c;
-                    b0.z = f29;
-                }
-                float nrm = MTH_VecNorm_C(&b0);
-                f27 = 0.800000012f - 0.550000012f * nrm;
-                if (f27 > 0.600000024f) {
-                    vector v20;
-                    OBJ_SightGet_C((OBJ*)r27, &v20);
-                    b0 = v20;
-                    b0.z = f29;
-                }
-                if (MTH_VecNullEpsilon_C(&b0) == 0) {
-                    vector t8(0.0f, 0.0f, 1.0f);
-                    vector t14(0.0f, 1.0f, 0.0f);
-                    f29 = MTH_VecAngle_C(&t14, &b0, &t8);
-                    f29 = (180.0f * f29) / 3.14159274f;
-                }
-            }
+    vector c8;
+    vector bc;
+    vector b0;
+    OBJ* owner = (OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x854);
+    OBJ* helper = *(OBJ**)((char*)FLD(void*, this, 0x78) + idx * 4 + 0x848);
+    long sub = -1;
+    float ang = 0.0f;
+    float sx = 1.0f;
+    float ox = 0.5f;
+    float sy = 1.0f;
+    float dist = 0.0f;
+    float oy = 0.5f;
+    if (owner == 0) return;
+    if (helper == 0) return;
+    bc = UM_PosOf(owner);
+    switch (idx) {
+    case 5:
+    case 6:
+        sub = (idx == 5) ? 1 : 2;
+        c8 = bc - UM_PosOf(helper);
+        b0 = UM_SightOf(helper);
+        b0.z = 0.0f;
+        if (MTH_VecNullEpsilon_C(&b0) == 0) {
+            dist = MTH_VecNorm_C(&b0);
+            ang = UM_AngleOf(vector(0.0f, 1.0f, 0.0f), b0, vector(0.0f, 0.0f, 1.0f));
+            c8 = UM_Rotated(c8, ang, vector(0.0f, 0.0f, 1.0f));
+            ang = (180.0f * ang) / 3.14159274f;
         }
+        sx = 1.0f;
+        sy = sx - 0.5f * dist;
+        ox = c8.x * sx + ox;
+        oy = oy + (c8.y * sy - 0.05f * dist);
+        break;
+    case 3:
+        sub = 0;
+        b0 = UM_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x78), 0x850)) - bc;
+        if (MTH_VecNullEpsilon_C(&b0) == 0) {
+            b0 = UM_Normed(b0);
+            b0.z = 0.0f;
+        }
+        sy = 0.8f - 0.55f * MTH_VecNorm_C(&b0);
+        sx = 0.6f;
+        if (sy > sx) {
+            b0 = UM_SightOf(helper);
+            b0.z = 0.0f;
+        }
+        if (MTH_VecNullEpsilon_C(&b0) == 0) {
+            ang = UM_AngleOf(vector(0.0f, 1.0f, 0.0f), b0, vector(0.0f, 0.0f, 1.0f));
+            ang = (180.0f * ang) / 3.14159274f;
+        }
+        break;
     }
-    if (i31 == -1) {
-        return;
-    }
+    if (sub == -1) return;
     long h = FLD(long, FLD(void*, this, 0x78), 0xe0);
-    MATANIM_SUBTEX_SetFloat_C(h, 0, i31, 0x19, -f29);
-    MATANIM_SUBTEX_SetFloat2_C(h, 0, i31, 6, f28, f27);
-    MATANIM_SUBTEX_SetFloat2_C(h, 0, i31, 9, f31, f30);
-    MATANIM_SUBTEX_Reinit_C(h, 0, i31, -1);
+    MATANIM_SUBTEX_SetFloat_C(h, 0, sub, 0x19, -ang);
+    MATANIM_SUBTEX_SetFloat2_C(h, 0, sub, 6, sx, sy);
+    MATANIM_SUBTEX_SetFloat2_C(h, 0, sub, 9, ox, oy);
+    MATANIM_SUBTEX_Reinit_C(h, 0, sub, -1);
 }
