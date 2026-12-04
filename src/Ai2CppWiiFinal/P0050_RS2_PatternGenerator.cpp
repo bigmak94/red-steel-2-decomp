@@ -23,7 +23,7 @@ long SCR_CBAdd_C(SCR* scr, long n, SCR_tt_Signal_* sig);
 void SCR_TrackCurChange_C(SCR_tt_Function_* f);
 void SCR_TrackCurStop_C();
 
-extern void* lbl_1_bss_258;
+static void* lbl_1_bss_258;  // owned by this unit (was an extern label into the original .bss)
 
 class RS2_PatternGenerator_libs : public SCR2CPP_BaseModel {
 public:

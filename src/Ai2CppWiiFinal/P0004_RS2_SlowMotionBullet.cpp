@@ -238,8 +238,8 @@ void RS2_SlowMotionBullet::StaticInit() {
 
 void RS2_SlowMotionBullet::Init(SCR* scr) {}
 
-Damage_LIB* RS2_SlowMotionBullet::Cast_Damage_LIB() { return this; }
-CheckPoint_LIB* RS2_SlowMotionBullet::Cast_CheckPoint_LIB() {}
-Message_LIB* RS2_SlowMotionBullet::Cast_Message_LIB() {}
-Ingredient_LIB* RS2_SlowMotionBullet::Cast_Ingredient_LIB() {}
 Quest_LIB* RS2_SlowMotionBullet::Cast_Quest_LIB() {}
+Ingredient_LIB* RS2_SlowMotionBullet::Cast_Ingredient_LIB() {}
+Message_LIB* RS2_SlowMotionBullet::Cast_Message_LIB() {}
+CheckPoint_LIB* RS2_SlowMotionBullet::Cast_CheckPoint_LIB() {}
+Damage_LIB* RS2_SlowMotionBullet::Cast_Damage_LIB() { return this; }

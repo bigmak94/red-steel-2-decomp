@@ -45,7 +45,6 @@ long Geea_DBG_StaticMine::_Geea_DBG_StaticMine_Track() {
     return 2;
 }
 
-void Geea_DBG_StaticMine_VecAssignForEmit(vector& a, const vector& b) { a = b; }
 
 long Geea_DBG_StaticMine::TRACK_Geea_DBG_StaticMine_Track(void* self, unsigned long) {
     return ((Geea_DBG_StaticMine*)self)->_Geea_DBG_StaticMine_Track();

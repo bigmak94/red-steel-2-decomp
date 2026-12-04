@@ -9,7 +9,7 @@ public:
     void* m_staticVars;  // 0x10
 
     Geea_DBG_StaticMine_libs(SCR* scr);
-    ~Geea_DBG_StaticMine_libs();
+    virtual ~Geea_DBG_StaticMine_libs();
     static void StaticInit();
     void Init(SCR* scr);
 };

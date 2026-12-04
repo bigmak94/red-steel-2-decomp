@@ -8,8 +8,8 @@ void SCR_SetMetaLabel(long v);
 long SCR_b_CheckMetaWait();
 void SCR_InitMetaWait(float t);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern void* lbl_1_bss_33C;
-extern void* lbl_1_bss_338;
+static void* lbl_1_bss_338;  // owned by this unit (statics: declaration order = .bss order)
+static void* lbl_1_bss_33C;
 
 // Declaration-only chain up to RS2_Trigger_Base (layout and vtable order).
 class RS2_Actor_libs : public SCR2CPP_BaseModel, public virtual Damage_LIB {

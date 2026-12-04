@@ -1338,16 +1338,6 @@ RS2_EnemyPuppet::RS2_EnemyPuppet(SCR* scr) : RS2_EnemyPuppet_libs(scr) {
     m_staticVars = SCR_go_GetStaticVars(scr, 0);
 }
 RS2_EnemyPuppet::~RS2_EnemyPuppet() {}
-RS2_Actor::~RS2_Actor() {}
-RS2_Actor_Enhanced_libs::~RS2_Actor_Enhanced_libs() {}
-RS2_Actor_Enhanced::~RS2_Actor_Enhanced() {}
-RS2_Pawn::~RS2_Pawn() {}
-RS2_Pawn_libs::~RS2_Pawn_libs() {}
-RS2_Enemy_libs::~RS2_Enemy_libs() {}
-RS2_Enemy::~RS2_Enemy() {}
-RS2_EnemySword_libs::~RS2_EnemySword_libs() {}
-RS2_EnemySword::~RS2_EnemySword() {}
-RS2_EnemyPuppet_libs::~RS2_EnemyPuppet_libs() {}
 RS2_EnemyPuppet* RS2_EnemyPuppet::Create(SCR* scr) { return new RS2_EnemyPuppet(scr); }
 void RS2_EnemyPuppet::StaticInit() {
     RS2_EnemyPuppet_libs::StaticInit();

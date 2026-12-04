@@ -36,6 +36,7 @@ public:
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
 public:
     // Layout (partial, raw FLD offsets): +0x78 -> enemy vars block V, +0x7c -> enemy component block C.
+    virtual ~RS2_Enemy_libs();  // key function: vtable is emitted with the ctor/dtor (P0042), not here
     virtual long Enemy_IsTaunting();
     virtual long Enemy_IsBuffed();
     virtual long Enemy_CanPlayBuff();
