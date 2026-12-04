@@ -573,3 +573,14 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Branches to the shared tail landing wrong often mean a trailing block belongs inside one switch case (two logic
   bugs here).
 - Static initializer writing a renamed bss static: `unsigned long* p` + `#pragma opt_propagation off`.
+
+## Round 4 wave 3, batch 7 (P0391 PlayerController 52 -> 57 of 58, P0389 flat at 44 of 47)
+- An inline wrapper around the call itself (`inline long Ray(const vector& a, const vector& b, long c)`) makes
+  the whole argument list, including non-inline ctors like `vector(-bp->x, -bp->y, -(bp = &BankOf(o))->z)`,
+  evaluate in the inline-hoisting phase in strict right-to-left order; without it inline-wrapper results are
+  hoisted first and plain ctors deferred (fixed PC_ComputeMovement).
+- Under -O4,s the inliner counts float literals and unary minus as expensive: a helper with three `-b.x` terms or
+  `x * -1.0f` is never inlined; `b.x * k` with the literal passed at the call site is.
+- A dead `cmpwi rX,0` before a call: `if (x != 0) { f = f; }` (empty if, goto-next-line and identical branches
+  are all removed).
+- A `beq` jumping past `bdnz` to the loop exit is a `break`, not a skipped increment: check the branch target.

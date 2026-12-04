@@ -542,47 +542,35 @@ void RS2_PlayerController_libs::PC_KatCurReset() {
 }
 
 // PC_CalcSlashDirection__25RS2_PlayerController_libsFv
-// NONMATCHING: 85.8% loop reads m_initVars once (target reloads it each iteration); count/base register order differs
 void RS2_PlayerController_libs::PC_CalcSlashDirection() {
     SCR2CPP_Context ctx(m_scr);
     long count = 0;
     for (long i = 0; i < 16; i++) {
-        if (IV_(long, 0x524 + i * 4) != 0) count++;
+        if (((long*)((char*)m_initVars + 0x524))[i] == 0) break;
+        count++;
     }
     if (count > 1) {
-        vector d = IV_(vector, 0x464) - IV_(vector, 0x464 + (count - 1) * 12);
-        IV_(vector, 0x568) = d;
+        IV_(vector, 0x568) = ((vector*)((char*)m_initVars + 0x464))[0] - ((vector*)((char*)m_initVars + 0x464))[count - 1];
     } else {
-        vector z(0.0f, 0.0f, 0.0f);
-        IV_(vector, 0x568) = z;
+        IV_(vector, 0x568) = vector(0.0f, 0.0f, 0.0f);
     }
 }
 
 // PC_ComputePointedDirection__25RS2_PlayerController_libsF6vector
-// NONMATCHING: 99.8% local stack-slot layout differs; inline v copies land in different slots
+inline vector PD_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector PD_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector PD_HorizOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector PD_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector PD_Rotate(MTH_tt_Vector3* a, float f, MTH_tt_Vector3* b) { vector r; MTH_VecRotate_C(a, f, b, (MTH_tt_Vector3*)&r); return r; }
 vector RS2_PlayerController_libs::PC_ComputePointedDirection(const vector v) {
     SCR2CPP_Context ctx(m_scr);
     vector camDir;
-    vector sight;
-    vector rot;
-    vector banking;
-    vector rot2;
-    vector hz;
-    vector nrm;
     vector r;
     OBJ* cam = MDF_OwnerGet_C((MDF*)PC_GetCamera());
-    OBJ_SightGet_C(cam, (MTH_tt_Vector3*)&sight);
-    camDir = sight;
-    OBJ_BankingGet_C(cam, (MTH_tt_Vector3*)&banking);
-    float ax = PC_GetCursorXAngle(v);
-    MTH_VecRotate_C((MTH_tt_Vector3*)&camDir, ax, (MTH_tt_Vector3*)&banking, (MTH_tt_Vector3*)&rot);
-    r = rot;
-    OBJ_HorizonGet_C(cam, (MTH_tt_Vector3*)&hz);
-    float ay = PC_GetCursorYAngle(v);
-    MTH_VecRotate_C((MTH_tt_Vector3*)&r, ay, (MTH_tt_Vector3*)&hz, (MTH_tt_Vector3*)&rot2);
-    r = rot2;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&r, (MTH_tt_Vector3*)&nrm);
-    r = nrm;
+    camDir = PD_SightOf(cam);
+    r = PD_Rotate((MTH_tt_Vector3*)&camDir, PC_GetCursorXAngle(v), (MTH_tt_Vector3*)&PD_BankOf(cam));
+    r = PD_Rotate((MTH_tt_Vector3*)&r, PC_GetCursorYAngle(v), (MTH_tt_Vector3*)&PD_HorizOf(cam));
+    r = PD_Normed(r);
     return r;
 }
 
@@ -608,7 +596,20 @@ void RS2_PlayerController_libs::PC_UpdateInputs() {
 }
 
 // PC_ComputeMovement__25RS2_PlayerController_libsFv
-// NONMATCHING: 93% best-effort transliteration; frame size 2168 vs 2100, register/slot order differs
+inline vector CM_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CM_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CM_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CM_HorizOf(OBJ* o) { vector r; OBJ_HorizonGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector CM_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline vector CM_Blend(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float f) { vector r; MTH_VecBlend_C(a, b, f, (MTH_tt_Vector3*)&r); return r; }
+inline long CM_Ray(const vector& a, const vector& b, long c) { return RAY_CastWorld_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, c); }
+inline vector CM_Scale(const vector& b, float k) { return vector(b.x * k, b.y * k, b.z * k); }
+inline vector CM_RayNormal() { vector r; RAY_NormalGet_C((MTH_tt_Vector3*)&r); return r; }
+inline vector CM_Proj(MTH_tt_Vector3* a, const vector& n) { vector r; MTH_VecProjSegmentOnPlan_C(a, (MTH_tt_Vector3*)&n, (MTH_tt_Vector3*)&r); return r; }
+inline void CM_SubX(vector& a, const vector& b) { a.x -= b.x; }
+inline void CM_SubY(vector& a, const vector& b) { a.y -= b.y; }
+inline void CM_SubZ(vector& a, const vector& b) { a.z -= b.z; }
+inline void CM_Sub(vector& a, const vector& b) { CM_SubX(a, b); CM_SubY(a, b); CM_SubZ(a, b); }
 void RS2_PlayerController_libs::PC_ComputeMovement() {
     SCR2CPP_Context ctx(m_scr);
     if (IV_(long, 0x3d8) == 0) {
@@ -627,9 +628,7 @@ void RS2_PlayerController_libs::PC_ComputeMovement() {
         pad = vector(0.0f, 0.0f, 0.0f);
     }
     if (IV_(long, 0x1c) != 0) {
-        vector t16c;
-        MTH_VecBlend_C((MTH_tt_Vector3*)&IV_(vector, 0x284), (MTH_tt_Vector3*)&pad, 1.0f - IV_(float, 0x20), (MTH_tt_Vector3*)&t16c);
-        pad = t16c;
+        pad = CM_Blend((MTH_tt_Vector3*)&IV_(vector, 0x284), (MTH_tt_Vector3*)&pad, 1.0f - IV_(float, 0x20));
     }
     IV_(vector, 0x284) = pad;
     vector t208(0.0f, 0.0f, 0.0f);
@@ -644,23 +643,16 @@ void RS2_PlayerController_libs::PC_ComputeMovement() {
         OBJ_PosGet_C((OBJ*)pawn.m_handle, (MTH_tt_Vector3*)&pp);
         pp.z = 0.0f;
         vector d = pl - pp;
-        vector bk;
-        OBJ_BankingGet_C((OBJ*)pawn.m_handle, (MTH_tt_Vector3*)&bk);
-        vector nd;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&nd);
         vector cr;
-        MTH_VecCrossProduct_C((MTH_tt_Vector3*)&nd, (MTH_tt_Vector3*)&bk, (MTH_tt_Vector3*)&cr);
+        MTH_VecCrossProduct_C((MTH_tt_Vector3*)&CM_Normed(d), (MTH_tt_Vector3*)&CM_BankOf((OBJ*)pawn.m_handle), (MTH_tt_Vector3*)&cr);
         if (MTH_FloatNullEpsilon_C(pad.x) == 0) {
             t208 = cr;
             t208 *= pad.x * IV_(float, 0x14);
         }
         if (MTH_FloatNullEpsilon_C(pad.y) == 0) {
-            vector t148 = pl - pp;
-            t1fc = t148;
+            t1fc = pl - pp;
             if (MTH_VecNull_C((MTH_tt_Vector3*)&t1fc) == 0) {
-                vector t13c;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&t1fc, (MTH_tt_Vector3*)&t13c);
-                t1fc = t13c;
+                t1fc = CM_Normed(t1fc);
             }
             if (pad.y > 0.0f) {
                 t1fc *= pad.y * IV_(float, 0xc);
@@ -669,14 +661,10 @@ void RS2_PlayerController_libs::PC_ComputeMovement() {
             }
         }
     } else {
-        if (MTH_FloatNullEpsilon_C(pad.y) != 0) {
-            vector s130;
-            OBJ_SightGet_C((OBJ*)pawn.m_handle, (MTH_tt_Vector3*)&s130);
-            t1fc = s130;
+        if (MTH_FloatNullEpsilon_C(pad.y) == 0) {
+            t1fc = CM_SightOf((OBJ*)pawn.m_handle);
             if (MTH_VecNull_C((MTH_tt_Vector3*)&t1fc) == 0) {
-                vector t124;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&t1fc, (MTH_tt_Vector3*)&t124);
-                t1fc = t124;
+                t1fc = CM_Normed(t1fc);
             }
             if (pad.y < 0.0f) {
                 t1fc *= pad.y * IV_(float, 0x10);
@@ -684,14 +672,10 @@ void RS2_PlayerController_libs::PC_ComputeMovement() {
                 t1fc *= pad.y * IV_(float, 0xc);
             }
         }
-        if (MTH_FloatNullEpsilon_C(pad.x) != 0) {
-            vector h118;
-            OBJ_HorizonGet_C((OBJ*)pawn.m_handle, (MTH_tt_Vector3*)&h118);
-            t208 = h118;
+        if (MTH_FloatNullEpsilon_C(pad.x) == 0) {
+            t208 = CM_HorizOf((OBJ*)pawn.m_handle);
             if (MTH_VecNull_C((MTH_tt_Vector3*)&t208) == 0) {
-                vector t10c;
-                MTH_VecNormalize_C((MTH_tt_Vector3*)&t208, (MTH_tt_Vector3*)&t10c);
-                t208 = t10c;
+                t208 = CM_Normed(t208);
             }
             t208 *= pad.x * IV_(float, 0x14);
         }
@@ -708,8 +692,10 @@ void RS2_PlayerController_libs::PC_ComputeMovement() {
     if (IV_(long, 0x1c) != 0) {
         IV_(vector, 0xac) = t1c0;
     } else {
-        vector t1b4 = t1fc;
-        vector t1a8 = t1c0;
+        vector t1b4;
+        vector t1a8;
+        t1b4 = t1fc;
+        t1a8 = t1c0;
         if (MTH_VecNullEpsilon_C((MTH_tt_Vector3*)&t1b4) == 0) {
             MTH_VecSetNormalize_C((MTH_tt_Vector3*)&t1b4);
         }
@@ -717,70 +703,40 @@ void RS2_PlayerController_libs::PC_ComputeMovement() {
             MTH_VecSetNormalize_C((MTH_tt_Vector3*)&t1a8);
         }
         float dp = MTH_VecDotProduct_C((MTH_tt_Vector3*)&t1b4, (MTH_tt_Vector3*)&t1a8);
-        if (dp >= 1.6f) {
-            vector t100;
-            MTH_VecBlend_C((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t1c0, 1.0f - IV_(float, 0x24), (MTH_tt_Vector3*)&t100);
-            IV_(vector, 0xac) = t100;
+        if (dp >= 0.8f) {
+            IV_(vector, 0xac) = CM_Blend((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t1c0, 1.0f - IV_(float, 0x24));
         } else if (dp <= -0.8f) {
-            vector t0f4;
-            MTH_VecBlend_C((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t1c0, 1.0f - IV_(float, 0x28), (MTH_tt_Vector3*)&t0f4);
-            IV_(vector, 0xac) = t0f4;
+            IV_(vector, 0xac) = CM_Blend((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t1c0, 1.0f - IV_(float, 0x28));
         } else {
-            vector t0e8;
-            MTH_VecBlend_C((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t1c0, 1.0f - IV_(float, 0x2c), (MTH_tt_Vector3*)&t0e8);
-            IV_(vector, 0xac) = t0e8;
+            IV_(vector, 0xac) = CM_Blend((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t1c0, 1.0f - IV_(float, 0x2c));
         }
     }
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
-    vector ba0;
-    OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&ba0);
-    vector tac(-ba0.x, -ba0.y, -ba0.z);
-    vector tb8;
-    OBJ_BankingGet_C(m_obj, (MTH_tt_Vector3*)&tb8);
-    vector tc4(tb8.x * 0.1f, tb8.y * 0.1f, tb8.z * 0.1f);
-    vector td0;
-    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&td0);
-    vector tdc = td0 + tc4;
-    if (RAY_CastWorld_C((MTH_tt_Vector3*)&tdc, (MTH_tt_Vector3*)&tac, 0) != 0) {
-        vector t88;
-        RAY_NormalGet_C((MTH_tt_Vector3*)&t88);
-        vector t94;
-        MTH_VecProjSegmentOnPlan_C((MTH_tt_Vector3*)&IV_(vector, 0xac), (MTH_tt_Vector3*)&t88, (MTH_tt_Vector3*)&t94);
-        IV_(vector, 0xac) = t94;
+    const vector* bp;
+    if (CM_Ray(CM_PosOf(m_obj) + CM_Scale(CM_BankOf(m_obj), 0.1f), vector(-bp->x, -bp->y, -(bp = &CM_BankOf(m_obj))->z), 0) != 0) {
+        IV_(vector, 0xac) = CM_Proj((MTH_tt_Vector3*)&IV_(vector, 0xac), CM_RayNormal());
         IV_(long, 0x5dc) = RAY_MatIdGet_C();
     }
     if (PC_Debug_IsFlying() != 0) {
         float f31 = 10.0f;
         OBJ* cam = MDF_OwnerGet_C((MDF*)PC_GetCamera());
-        vector t7c;
-        OBJ_SightGet_C(cam, (MTH_tt_Vector3*)&t7c);
-        vector t19c = t7c;
-        vector t70;
-        OBJ_HorizonGet_C(cam, (MTH_tt_Vector3*)&t70);
-        vector t190 = t70;
-        vector t64;
-        OBJ_BankingGet_C(cam, (MTH_tt_Vector3*)&t64);
-        vector t184 = t64;
+        vector t19c;
+        vector t190;
+        vector t184;
+        t19c = CM_SightOf(cam);
+        t190 = CM_HorizOf(cam);
+        t184 = CM_BankOf(cam);
         if (IO_JoystickButtonPressed_C(0, 1) != 0) {
             f31 = 20.0f;
         }
-        vector t58 = NATIM()->InputManager_GetPadMovement();
-        pad = t58;
-        vector t40 = t19c * pad.y;
-        vector t4c = t40 * f31;
-        IV_(vector, 0xac) = t4c;
-        vector t28 = t190 * pad.x;
-        vector t34 = t28 * f31;
-        IV_(vector, 0xac) += t34;
+        pad = NATIM()->InputManager_GetPadMovement();
+        IV_(vector, 0xac) = t19c * pad.y * f31;
+        IV_(vector, 0xac) += t190 * pad.x * f31;
         if (NATIM()->InputManager_MenuDebugFlyingUpDetected() != 0) {
-            vector t1c = t184 * f31;
-            IV_(vector, 0xac) += t1c;
+            IV_(vector, 0xac) += t184 * f31;
         } else if (NATIM()->InputManager_MenuDebugFlyingDownDetected() != 0) {
-            vector t10 = t184 * f31;
-            IV_(float, 0xac) = IV_(float, 0xac) - t10.x;
-            IV_(float, 0xb0) = IV_(float, 0xb0) - t10.y;
-            IV_(float, 0xb4) = IV_(float, 0xb4) - t10.z;
+            CM_Sub(IV_(vector, 0xac), t184 * f31);
         }
     }
 }
@@ -844,10 +800,11 @@ void RS2_PlayerController_libs::PC_LaunchRumble(float a, float b) {
 }
 
 // PC_DisplayWiimotePositions__25RS2_PlayerController_libsFv
-// NONMATCHING: restructured from the target asm
+// NONMATCHING: 96.1% register coloring only: STR_Display string/0.0f/m_initVars arg regs, d3 vs 0.2f (f2/f3)
 void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
     SCR2CPP_Context ctx(m_scr);
     long flagA = 1;
+    unsigned short* p;
     if (IV_(SCR*, 0x3c) != 0) {
         if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_IsPointerValid() == 0) {
             flagA = 0;
@@ -871,7 +828,7 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
         void* mdf = OBJ_MDFGet_C((OBJ*)IV_(void*, 0x444), 0, 0);
         if (mdf != 0) {
             unsigned short* msg = ((RS2_Actionnable_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Actionnable_GetNotUsableMessage();
-            unsigned short* p = STR_Display_W_C(msg, (MTH_tt_Vector3*)&(IV_(vector, 0x64) + vector(-0.2f, -0.1f, 0.0f)), 0.0f);
+            p = STR_Display_W_C(msg, (MTH_tt_Vector3*)&(IV_(vector, 0x64) + vector(-0.2f, -0.1f, 0.0f)), 0.0f);
             long n = ((NatVT*)SCR_go_GetNativeObject((SCR*)mdf))->f42();
             STR_InsInt_C((long)p, 0x1e, n - 2);
         }
@@ -880,7 +837,7 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
     if (flagA == 0) flagB = 0;
     unsigned short* s94 = (unsigned short*)L"//CFFFFFF";
     if (IV_(long, 0x90) != 0 && IV_(long, 0x8c) == 0) {
-        unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxlyt//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+        p = STR_Display_W_C((unsigned short*)L"/jxlyt//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
         STR_InsText_W_C((long)p, -1, s94);
         STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e7");
         ViD_MenuGameCursorMove_C(0, IV_(float, 0x64), IV_(float, 0x68));
@@ -969,7 +926,7 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
                     float x = (TIME_Get_C() - ((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)gun))->Weapon_GetLastShootTime()) / 0.5f;
                     float cc = 1.0f - x * x;
                     long v = (long)(255.0f * cc);
-                    unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//s0.5", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+                    p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//s0.5", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
                     STR_InsText_W_C((long)p, -1, s94);
                     STR_InsText_W_C((long)p, -1, (unsigned short*)L"//A");
                     STR_InsHexa_C((long)p, -1, v);
@@ -977,12 +934,12 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
                 }
             }
             if (MTH_FloatNullEpsilon_C(f30) != 0) {
-                unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+                p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
                 STR_InsText_W_C((long)p, -1, s94);
                 STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
             }
         } else if (flagB != 0) {
-            unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
+            p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&IV_(vector, 0x70), 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
         } else {
@@ -991,7 +948,7 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
             t44.x = MTH_FloatMax_C(t44.x, 0.01f);
             t44.y = MTH_FloatMin_C(t44.y, 0.99f);
             t44.y = MTH_FloatMax_C(t44.y, 0.01f);
-            unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&t44, 0.0f);
+            p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0//AFF//s0.7", (MTH_tt_Vector3*)&t44, 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"/\x00e9");
         }
@@ -999,11 +956,9 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
         if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_IsWMPPointerUsed() != 0) {
             vector t38 = ((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_GetWMPPointerFactor();
             if (MTH_FloatAbs_C(t38.x) > IV_(float, 0x98) || MTH_FloatAbs_C(t38.y) > IV_(float, 0x98)) {
-                float ay = MTH_FloatAbs_C(t38.y);
-                float mx = MTH_FloatMax_C(MTH_FloatAbs_C(t38.x), ay);
+                float mx = MTH_FloatMax_C(MTH_FloatAbs_C(t38.x), MTH_FloatAbs_C(t38.y));
                 float ratio = MTH_FloatRatioGet_C(IV_(float, 0x98), 2.0f, mx);
-                float curve = MTH_FloatCurve_C((MTH_tt_Curve*)IV_(void*, 0xa8), ratio);
-                f29o = MTH_FloatBlend_C(IV_(float, 0xa4), IV_(float, 0xa0), curve);
+                f29o = MTH_FloatBlend_C(IV_(float, 0xa4), IV_(float, 0xa0), MTH_FloatCurve_C((MTH_tt_Curve*)IV_(void*, 0xa8), ratio));
                 float dt2 = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
                 IV_(float, 0x9c) = IV_(float, 0x9c) + dt2;
                 IV_(float, 0x9c) = MTH_FloatModulo_C(IV_(float, 0x9c), f29o);
@@ -1017,7 +972,7 @@ void RS2_PlayerController_libs::PC_DisplayWiimotePositions() {
         }
         long r26 = (long)((float)r28 * f29o);
         if (flagB != 0) {
-            unsigned short* p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0", (MTH_tt_Vector3*)&IV_(vector, 0x64), 0.0f);
+            p = STR_Display_W_C((unsigned short*)L"/jxcyc//F0", (MTH_tt_Vector3*)&IV_(vector, 0x64), 0.0f);
             STR_InsText_W_C((long)p, -1, s94);
             STR_InsText_W_C((long)p, -1, (unsigned short*)L"//A");
             STR_InsHexa_C((long)p, -1, r26);
@@ -1353,14 +1308,13 @@ long RS2_PlayerController_libs::PC_IsHiddenMoveEntryAction(long a) {
 }
 
 // PC_GetHiddenMoveFromContext__25RS2_PlayerController_libsFlll
-// NONMATCHING: 99.8% loop-exit register / branch layout
 long RS2_PlayerController_libs::PC_GetHiddenMoveFromContext(long action, long p, long q) {
     SCR2CPP_Context ctx(m_scr);
-    for (long off = 0, i = 0; i < 8; i++, off += 12) {
+    for (long i = 0; i < 8; i++) {
         if (((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_IsHiddenMoveActivated(i) != 0) {
-            long e = (*(long*)((char*)m_initVars + off + 0x638));
+            long e = (*(long*)((char*)m_initVars + i * 12 + 0x638));
             if (action == e || (e == 0x13 && (unsigned long)(action - 0x37) <= 2) || (i == 7 && action == 0xf) || (i == 1 && action == 0x38)) {
-                if ((*(long*)((char*)m_initVars + off + 0x63c)) == p && (q & (*(long*)((char*)m_initVars + off + 0x640))) != 0) {
+                if ((*(long*)((char*)m_initVars + i * 12 + 0x63c)) == p && (q & (*(long*)((char*)m_initVars + i * 12 + 0x640))) != 0) {
                     return i;
                 }
             }
@@ -1460,7 +1414,10 @@ long RS2_PlayerController_libs::PC_IsEnemyCurrentlyFKAble() {
 }
 
 // PC_NotifyHit__25RS2_PlayerController_libsFl6object
-// NONMATCHING: 97.6% register allocation of this/kind/o; size 780 vs 788
+inline vector NH_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline float NH_AngleOf(vector& a, vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
+// The original tests `kind` before both rumble calls without using the result (dead cmpwi);
+// `if (kind != 0) { f31 = f31; }` reproduces that compare.
 void RS2_PlayerController_libs::PC_NotifyHit(long kind, object o) {
     SCR2CPP_Context ctx(m_scr);
     if (IV_(long, 0xe0) == 0x1c) {
@@ -1477,6 +1434,7 @@ void RS2_PlayerController_libs::PC_NotifyHit(long kind, object o) {
             f31 = 0.5f;
             f30 = 0.2f;
         }
+        if (kind != 0) { f31 = f31; }
         ((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_LaunchRumble(f31, f30);
     } else if (IV_(long, 0xe0) == 0x2d) {
         if (kind != 0) {
@@ -1489,7 +1447,7 @@ void RS2_PlayerController_libs::PC_NotifyHit(long kind, object o) {
                 ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_StartSlowMoMix();
             } else {
                 object lk = PC_GetLockedTarget();
-                if (o.m_handle != lk.m_handle) {
+                if (o.m_handle == lk.m_handle) {
                     if (!(IV_(long, 0x62c) == 7 && IV_(long, 0x630) == 2)) {
                         ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_SlowMotion_SetType(11);
                     }
@@ -1501,13 +1459,8 @@ void RS2_PlayerController_libs::PC_NotifyHit(long kind, object o) {
                     long flag = 1;
                     vector sight;
                     OBJ_SightGet_C((OBJ*)lbl_1_bss_E94, (MTH_tt_Vector3*)&sight);
-                    vector p1;
-                    OBJ_PosGet_C((OBJ*)lbl_1_bss_E94, (MTH_tt_Vector3*)&p1);
-                    vector p2;
-                    OBJ_PosGet_C((OBJ*)o.m_handle, (MTH_tt_Vector3*)&p2);
-                    vector dd = p2 - p1;
-                    vector z(0.0f, 0.0f, 1.0f);
-                    float ang = MTH_VecAngle_C((MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&dd, (MTH_tt_Vector3*)&z);
+                    vector dd = NH_PosOf((OBJ*)o.m_handle) - NH_PosOf((OBJ*)lbl_1_bss_E94);
+                    float ang = NH_AngleOf(sight, dd, vector(0.0f, 0.0f, 1.0f));
                     if (ang > 0.0f) {
                         flag = 0;
                     }
@@ -1525,6 +1478,7 @@ void RS2_PlayerController_libs::PC_NotifyHit(long kind, object o) {
             f30 = 1.0f;
             f31 = 0.35f;
         }
+        if (kind != 0) { f31 = f31; }
         ((RS2_InputManager_libs*)SCR_go_GetNativeObject(IV_(SCR*, 0x3c)))->InputManager_LaunchRumble(f30, f31);
         ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_Sound_PlayStabImpact();
     }

@@ -65,3 +65,7 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 4 batch 5, review): P0123 Enemy_ProcessCombo_StartElement (base
   StartElement + BuildUp block only in the case 0..3 branch), Enemy_ProcessCombo_StartSection (0x870 == 0xd block
   only in case 8; constant 1.2f, was 0.6f), Enemy_ENB_ChooseAttackFromList always returns b.
+- Logic changes following the binary (round 4 batch 7, review): P0391 PC_ComputeMovement no-lock branch
+  FloatNullEpsilon(pad.y)/(pad.x) guards are == 0 (were != 0), dot threshold 0.8f (was 1.6f); PC_NotifyHit
+  SlowMotion_SetType(11) when o == lockedTarget (was !=); PC_CalcSlashDirection counting loop breaks at the first
+  zero entry (was skipping it).
