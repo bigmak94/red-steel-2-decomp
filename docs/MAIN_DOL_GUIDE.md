@@ -174,3 +174,33 @@ the literal value; `check` compares values, not labels.
 Files written; per file `[OK]` count / total; NONMATCHING list with percentages; new verified patterns or
 struct layouts (with offsets) that other agents can reuse. Behaviour you found surprising (possible engine
 bug, magic numbers worth naming) goes in the report too. Do NOT spawn subagents.
+
+## First draft with m2c
+
+`python tools/m2c_draft.py SYMBOL` prints an m2c decompilation of the target (control flow, loops,
+switches, every call and store). Types are guesses (`s32`, `u8`, `?`) and fields are raw offsets
+(`unk1AE28`): rewrite it in the engine's style (local structs with real offsets, `extern "C" fn_...`
+prototypes), then iterate with `fmatch.py check`. Use it for any function with branches or loops so no
+statement is missed.
+
+## Patterns learned in wave 1 (30 packets)
+
+- Virtual-dispatch wrappers: `lwz r12,0(r3); lwz r12,off(r12); bctrl`. In this engine a vtable slot is at
+  `8 + 4*index` (two header words before the first virtual): model with a dummy class of
+  `virtual void fN();` fillers. Float args travel in f-registers independently of the long args.
+- `lis/addi r31, lbl` before any call, then `r31+0x0/0x10/...` for strings: pooled literals. Write the real
+  literals with `#pragma pool_data on` at the top of the file (not an extern char array).
+- Flags words: a bitfield struct (first field = MSB) reproduces `li + rlwimi` sets and `extrwi` reads.
+- Byte fields / params: type them `unsigned char` (a wider type adds `clrlwi`); a `(short)` cast adds `extsh`.
+- A small function defined earlier in the file is inlined into later callers: if the target calls it
+  out of line, define it AFTER its callers (and say so in a comment).
+- A virtual call right after storing the vptr needs a volatile read of the vptr, or the store is forwarded.
+- Fast path then shared `return 1`: write `if (fast) {...} else {...}` with one `return 1` at the end.
+- Float compares: `f > key` / `f < key` (not `>=`/`<=`) when the target uses `fcmpo` + `bgt/blt` layout.
+- `x == -1` on a value read from memory compiles to `addis r0,rX,1; cmplwi r0,0xffff`; keep the plain form.
+- Globals re-read after calls in the target: do not cache them in a local.
+- Fields above 0x7FFF are reached with `addis r,r,0x2`: write the full offset, the compiler splits it.
+- Input pad slots: `fn_80028A94(&pad)` does `*pad %= 10` and returns `pad <= 3`; slot base
+  `lbl_8054DBF0 + pad*0x1580` (+0x08 device handle for the Wii-remote layer, +0x19C state, +0x270 basis vectors).
+- CAM views: records of stride 0xA4 at universe+0x77B4, flags at +0x9C.
+Raw per-packet notes (structures, VR remarks): `build/tmp/lead/dol_notes_w1.md`.
