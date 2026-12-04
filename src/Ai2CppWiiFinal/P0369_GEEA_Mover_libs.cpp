@@ -771,13 +771,13 @@ vector GEEA_Mover_libs::GEEA_Mover_PatternPosition(vector a1, vector a2, vector 
     return ret;
 }
 
-// NONMATCHING: 94% missing a few instructions in the boids branch
 void GEEA_Mover_libs::GEEA_Mover_AddBoids() {
     SCR2CPP_Context ctx(m_scr);
     if (GIV(long, 0x238) != 0 && GIV(long, 0xc44) != 0) {
         return;
     }
     vector cur = GEEA_Mover_Functions_GetCurrentPosition();
+    vector v140;
     vector v134;
     if (GIV(long, 0x1c0) == 0 || GIV(long, 0x1b8) == 0) {
         if (GIV(long, 0xd44) != 0 && GIV(long, 0x7a0) != 0) {
@@ -787,8 +787,9 @@ void GEEA_Mover_libs::GEEA_Mover_AddBoids() {
             if (GIV(long, 0xe1c) != 0 && GIV(long, 0xe28) != 0) {
                 v110 = GEEA_Mover_Functions_PlayerToSquadronLeader();
             } else {
-                v110 = GEEA_Mover_Functions_GetPlayerPosition();
+                v110 = GEEA_Mover_Functions_PlayerToMe();
             }
+            v110.z = 0.0f;
             fv.z = 0.0f;
             if (!MTH_VecNullEpsilon_C(&fv)) {
                 MTH_VecSetNormalize_C(&fv);
@@ -797,8 +798,7 @@ void GEEA_Mover_libs::GEEA_Mover_AddBoids() {
             }
             float dp = MTH_VecDotProduct_C(&v110, &fv);
             float f31 = MTH_FloatMax_C(GIV(float, 0xd4c), MTH_FloatMin_C(MTH_FloatAbs_C(dp), GIV(float, 0xd48)));
-            float dt = TIME_GetDT_C();
-            float f30 = GIV(float, 0xe34) * dt;
+            float f30 = GIV(float, 0xe34) * TIME_GetDT_C();
             if (MTH_FloatAbs_C(f31 - GIV(float, 0xd48)) > f30) {
                 if (f31 > GIV(float, 0xd48)) {
                     f31 = f31 + f30;
@@ -814,8 +814,7 @@ void GEEA_Mover_libs::GEEA_Mover_AddBoids() {
                 vector up = vector(0.0f, 0.0f, 1.0f);
                 vector cr;
                 MTH_VecCrossProduct_C(&fv, &up, &cr);
-                vector vb0 = GEEA_Mover_PatternPosition(fv, up, cr, f31);
-                v104 += vb0;
+                v104 += GEEA_Mover_PatternPosition(fv, up, cr, f31);
             }
             vector ve0 = pp + v104;
             v134 = GEEA_Mover_Functions_Boids_GetForceWithAttractor(ve0);
@@ -829,20 +828,16 @@ AFTER:
         v134 *= GIV(float, 0x1bc);
     }
     {
-        vector v44 = v134 * (1.0f - GIV(float, 0xd70));
-        vector v50 = GIV(vector, 0xd64) * GIV(float, 0xd70);
-        vector v5c = v50 + v44;
-        GIV(vector, 0xd64) = v5c;
-        vector v140 = cur + GIV(vector, 0xd64);
+        GIV(vector, 0xd64) = GIV(vector, 0xd64) * GIV(float, 0xd70) + v134 * (1.0f - GIV(float, 0xd70));
+        v140 = cur + GIV(vector, 0xd64);
         float f30;
-        if (GIV(long, 0x7a0) == 0 || (GIV(long, 0x7a4) == 0 && GIV(long, 0x7a8) != 0)) {
-            f30 = GIV(float, 0xd3c);
-        } else {
+        if (GIV(long, 0x7a0) != 0 && ((GIV(long, 0x7a4) != 0 && GIV(long, 0x7a8) != 0) || GIV(long, 0x7a8) == 0)) {
             f30 = GIV(float, 0xd40);
-            if (f30 < 0.0f) f30 = GIV(float, 0xd3c);
+            if (f30 < 0.0f) { f30 = GIV(float, 0xd3c); } else { f30 = f30; }
+        } else {
+            f30 = GIV(float, 0xd3c);
         }
-        vector v20 = GEEA_Mover_Functions_ClampVector(cur, v140, f30 * TIME_GetDT_C());
-        GEEA_Mover_Functions_SetCurrentPosition(v20);
+        GEEA_Mover_Functions_SetCurrentPosition(GEEA_Mover_Functions_ClampVector(cur, v140, f30 * TIME_GetDT_C()));
     }
 }
 
@@ -873,7 +868,6 @@ inline vector DS_BVCenter(VIS* v) { vector r; VIS_BVCenterGet_C(v, &r); return r
 inline vector DS_L2G(OBJ* o, const vector& a) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&a, &r); return r; }
 #define DS_NAT(m) ((RS2_Actor_libs*)SCR_go_GetNativeObject((SCR*)(m)))
 
-// NONMATCHING: 99.9% f30/f31 swapped between the 1.0f constant and range
 long GEEA_Mover_libs::GEEA_Mover_DoSlash(vector a, vector b) {
     SCR2CPP_Context ctx(m_scr);
     void* zde = OBJ_MDFGet_C(m_obj, 0x13, GIV(long, 0x8dc));
@@ -890,6 +884,7 @@ long GEEA_Mover_libs::GEEA_Mover_DoSlash(vector a, vector b) {
     float range;
     hit = 0;
     for (i = 0; i < n; i++) {
+        float one = 1.0f;
         o = (OBJ*)list[i].m_handle;
         tgt = o;
         if (o == (OBJ*)lbl_1_bss_DC4) {
@@ -915,7 +910,7 @@ long GEEA_Mover_libs::GEEA_Mover_DoSlash(vector a, vector b) {
             if (o == (OBJ*)lbl_1_bss_DC4) p = DS_PosOf(o);
             else p = DS_NAT(mdf)->Actor_GetPosition();
             vector q = cur + DS_Proj(p - cur, cross);
-            if (DS_Dist(q, p) > 1.0f) continue;
+            if (DS_Dist(q, p) > one) continue;
             float ang = DS_Angle(q - cur, a, cross);
             if (ang < GIV(float, 0x8e4)) continue;
             if (ang > GIV(float, 0x8e8)) continue;
@@ -928,7 +923,7 @@ long GEEA_Mover_libs::GEEA_Mover_DoSlash(vector a, vector b) {
                 if (vis) {
                     vector w = DS_PosOf((OBJ*)sub.m_handle) + DS_L2G((OBJ*)sub.m_handle, DS_BVCenter(vis));
                     vector q = cur + DS_Proj(w - cur, cross);
-                    if (DS_Dist(q, w) > 1.0f) continue;
+                    if (DS_Dist(q, w) > one) continue;
                     float ang = DS_Angle(q - cur, a, cross);
                     if (ang < GIV(float, 0x8e4)) continue;
                     if (ang > GIV(float, 0x8e8)) continue;
@@ -1228,7 +1223,6 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_EscapePlayer() {
     GEEA_Mover_Functions_SetCurrentPosition(v74);
 }
 
-// NONMATCHING: 96.8% f29/f30/f31 float register rotation; c90 update fused into fmadds; m_initVars CSE across Sin
 void GEEA_Mover_libs::GEEA_Mover_Functions_AddLife() {
     SCR2CPP_Context ctx(m_scr);
     vector cur = GEEA_Mover_Functions_GetCurrentPosition();
@@ -1242,9 +1236,9 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_AddLife() {
         dirv = diff / len;
     }
     vector up = vector(0.0f, 0.0f, 1.0f);
-    float f29 = TIME_GetDT_C();
-    float f30 = f29 * MTH_FloatRand_C(-GIV(float, 0xc94), GIV(float, 0xc94)) + f29;
-    f29 = 1.0f;
+    float dt = TIME_GetDT_C();
+    float f30 = dt * MTH_FloatRand_C(-GIV(float, 0xc94), GIV(float, 0xc94)) + dt;
+    float f29 = 1.0f;
     if (GIV(long, 0xc98) != 0) {
         f29 = GIV(float, 0xc9c) * len + GIV(float, 0xca0);
     }
@@ -1291,8 +1285,9 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_AddLife() {
         }
     }
     float s = (MTH_FloatSin_C(*(float*)(iv + 0xcd8)) - 1.0f) / 2.0f;
+    float m = f28 * (*(float*)(iv + 0xce4) * s);
     *(float*)(iv + 0xc90) = *(float*)(iv + 0xc90) + *(float*)(iv + 0xce0);
-    GIV(float, 0xc90) += f28 * (*(float*)(iv + 0xce4) * s);
+    GIV(float, 0xc90) += m;
     }
     if (GIV(long, 0xcb4) != 0 && !MTH_FloatNullEpsilon_C(len)) {
         GIV(float, 0xcb8) = GEEA_Mover_Functions_ReplaceInRadianDefinition(f30 * GIV(float, 0xcbc) + GIV(float, 0xcb8));

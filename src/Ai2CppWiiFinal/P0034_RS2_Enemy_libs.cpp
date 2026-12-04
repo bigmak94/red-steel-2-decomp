@@ -571,7 +571,7 @@ class RS2_Pawn_libs {
 public:
     void Pawn_Component_Display(long);
     void Pawn_SetImpactAreaColmap(object);
-    void Pawn_GetMeleeAttackDir();
+    long Pawn_GetMeleeAttackDir();
     long Pawn_GetMeleeAttackType();
     long Pawn_GetOrientation();
 };
@@ -985,15 +985,15 @@ long RS2_Enemy_libs::Enemy_CheckNotRunningTooLong() {
     return 0;
 }
 
-// NONMATCHING: 85.7% original has a compare chain on the orientation value that the empty body does not reproduce
+// switch with dead float self-assignments: keeps the original compare chain (cases emptied after branch layout)
 void RS2_Enemy_libs::Pawn_ProcessEnemyMeleeAttackStart(object) {
     SCR2CPP_Context ctx(m_scr);
     if (VW(0x59c) != 0) {
         ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)VW(0x59c)))->Pawn_GetMeleeAttackDir();
         ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)VW(0x59c)))->Pawn_GetMeleeAttackType();
         long o = ((RS2_Pawn_libs*)SCR_go_GetNativeObject((SCR*)VW(0x59c)))->Pawn_GetOrientation();
-        if (o == 1 || o == 2 || o == 3) {
-        }
+        float f = 0.0f;
+        switch (o) { case 1: f = f; break; case 2: f = f; break; case 3: f = f; break; }
     }
 }
 
@@ -1031,7 +1031,6 @@ void RS2_Enemy_libs::Enemy_StartGrab(object o) {
     Enemy_GotoState_Grab();
 }
 
-// NONMATCHING: 99.6% zero constant and PC scr pointer swap registers (r28/r30)
 void RS2_Enemy_libs::Enemy_StartFKSynchro(object o) {
     SCR2CPP_Context ctx(m_scr);
     VW(0x179c) = (long)o.m_handle;
@@ -1047,9 +1046,7 @@ void RS2_Enemy_libs::Enemy_StartFKSynchro(object o) {
     ((RS2_StatManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_174, 0, 0)))->StatManager_SetCurrentFinishKill(st, hm);
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->RS2_Hud_FinishKillTooltips_NotifyFinishKill(st, hm);
     OBJ* mdf154 = lbl_1_bss_154;
-    st = Enemy_GetCurrentStanceType();
-    hm = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(pc))->PC_GetCurrentHiddenMoveID();
-    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(mdf154, 0, 0)))->RS2_AutoTracking_Notify_FinishKill(hm, st);
+    ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(mdf154, 0, 0)))->RS2_AutoTracking_Notify_FinishKill(((RS2_PlayerController_libs*)SCR_go_GetNativeObject(pc))->PC_GetCurrentHiddenMoveID(), Enemy_GetCurrentStanceType());
     MDF_ControlApplySet_C((MDF*)OBJ_MDFGet_C(m_obj, 0x15, 0), 0);
     VW(0x200) = 0;
     Enemy_GotoState_FinishKillSynchro();

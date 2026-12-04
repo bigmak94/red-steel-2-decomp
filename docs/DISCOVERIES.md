@@ -972,3 +972,12 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Splitting a nested call argument into `long key = ...; F(key, 0)` moved a mulli to the original's spot.
 - "A"-marked branch-target lines on an otherwise register-only diff can be a real nesting bug: compare branch landings.
 - `build/tmp/fix6_b11/vt2.py` counts real diff lines with label/branch-address noise filtered (useful when % is flat).
+
+## Round 6 batch 12 (P0369 GEEA Mover 31/31, P0034 Enemy 52 -> 54)
+- Hoisted float constant in the wrong register: `float one = 1.0f;` declared INSIDE the loop body (function scope or
+  before the loop does not work).
+- Float registers rotated: split a reused float variable (dt, then scale factor) into separate variables.
+- Empty compare chain with no bodies (cmpwi/beq END ... last cmpwi falling through): `switch` with `case N: f = f; break;`
+  on a float local (empty if/|| gets folded into a range check).
+- `b; b` to the same label after an inner if: the inner if had `else { x = x; }`.
+- A load hoisted above a store to a neighbouring float field: the script computed that product into a local first.
