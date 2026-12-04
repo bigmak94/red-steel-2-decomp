@@ -187,6 +187,8 @@ static long lbl_1_bss_5D0;
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 #define IVF(o) (*(float*)((char*)m_initVars + (o)))
 #define MV(o) (*(void**)((char*)m_vars + (o)))
+inline long SH_Bank(const object& o, MTH_tt_Vector3* b) { OBJ_BankingGet_C((OBJ*)o.m_handle, b); return 0; }
+inline void SH_Sight(const object& o, MTH_tt_Vector3* s, long) { OBJ_SightGet_C((OBJ*)o.m_handle, s); }
 
 // NONMATCHING: 98% loop counter register assignment and 12-byte temp frame layout differ
 // Init: _SafePlaceManager_Sheriff_Init__28RS2_SafePlaceManager_SheriffFv
@@ -315,7 +317,6 @@ L6238:
     return 2;
 }
 
-// NONMATCHING: 99% two object stack slots (0x8/0xC) swapped vs original
 // Loop: _SafePlaceManager_Sheriff_Loop__28RS2_SafePlaceManager_SheriffFv
 long RS2_SafePlaceManager_Sheriff::_SafePlaceManager_Sheriff_Loop() {
     MTH_tt_Vector3 pos;
@@ -337,14 +338,7 @@ long RS2_SafePlaceManager_Sheriff::_SafePlaceManager_Sheriff_Loop() {
             OBJ_PosGet_C((OBJ*)o0.m_handle, &pos);
         }
         OBJ_PosSetCut_C(MDF_OwnerGet_C((MDF*)IVP(0x10)), &pos);
-        {
-            object o1 = this->LibIngredient_GetSnapObj();
-            OBJ_BankingGet_C((OBJ*)o1.m_handle, &bank);
-        }
-        {
-            object o2 = this->LibIngredient_GetSnapObj();
-            OBJ_SightGet_C((OBJ*)o2.m_handle, &sight);
-        }
+        SH_Sight(this->LibIngredient_GetSnapObj(), &sight, SH_Bank(this->LibIngredient_GetSnapObj(), &bank));
         OBJ_SightSet_C(MDF_OwnerGet_C((MDF*)IVP(0x10)), &sight, &bank);
     }
     goto L67C0;

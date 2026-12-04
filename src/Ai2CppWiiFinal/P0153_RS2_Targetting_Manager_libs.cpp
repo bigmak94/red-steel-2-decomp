@@ -568,9 +568,9 @@ void RS2_Targetting_Manager_libs::TgtMgr_ComputeShootAssistedPointer(const vecto
 }
 
 // TgtMgr_GetFFAutoTargets__27RS2_Targetting_Manager_libsFllR6objectR6objectR6objectR6objectR6objectR6objectR6objectR6objectR6objectf
-// NONMATCHING: 99.7% L (r29) and the hoisted arr+b pointer (r28) swapped registers
 long RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoTargets(long a, long b, object& o1, object& o2, object& o3, object& o4, object& o5, object& o6, object& o7, object& o8, object& o9, float radius) {
     unsigned long* L = lbl_1_bss_558;
+    object* ab;
     SCR2CPP_Context ctx(m_scr);
     object arr[9];
     long i;
@@ -581,6 +581,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoTargets(long a, long b, object
     vector sight8c;
     OBJ_SightGet_C((OBJ*)*(void**)((char*)m_initVars + 0x24), &sight8c);
     for (long k = 0; k < 9; k++) arr[k].m_handle = 0;
+    ab = &arr[b];
     for (i = 0; i < TGT_COUNT(this) && count < a; i++) {
         if ((TGT_ENTRIES(this)[i].flags & 1) == 0) continue;
         if (TGT_ENTRIES(this)[i].w10 == 0) continue;
@@ -622,7 +623,7 @@ long RS2_Targetting_Manager_libs::TgtMgr_GetFFAutoTargets(long a, long b, object
             float f2 = MTH_VecDistance_C(&cc, &b50);
             f30 = MTH_FloatMin_C(f30, f2);
             if (DistCenter(cc) <= f30 + radius) {
-                arr[b + count].m_handle = k.m_handle;
+                ab[count].m_handle = k.m_handle;
                 count++;
             }
         }

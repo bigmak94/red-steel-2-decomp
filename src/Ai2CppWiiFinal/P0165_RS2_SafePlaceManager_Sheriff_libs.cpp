@@ -397,20 +397,26 @@ long RS2_SafePlaceManager_Sheriff_libs::SafePlaceManager_Sheriff_OnDestroy(ViD_t
     return 0;
 }
 
-// NONMATCHING: 99% register swap of the OBJ temporaries (o/ch) in the channel loop
 // SafePlaceManager_Shop_ChangeRenderList__33RS2_SafePlaceManager_Sheriff_libsFl
 void RS2_SafePlaceManager_Sheriff_libs::SafePlaceManager_Shop_ChangeRenderList(long param) {
     SCR2CPP_Context ctx(m_scr);
+    long n;
+    OBJ* ch;
+    OBJ* o;
+    long i;
+    long j;
+    OBJ* r;
+    long layer;
     unsigned long idx = *(long*)((char*)m_initVars + 0x20) - 1;
     if (idx > 3) return;
-    OBJ* o = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + idx * 0x28 + 0x14), 6, 0);
-    long n = SKL_GetNumChannels_C((SKL*)o);
-    long layer = 0;
+    o = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + idx * 0x28 + 0x14), 6, 0);
+    n = SKL_GetNumChannels_C((SKL*)o);
+    layer = 0;
     if (param != 0) layer = 2;
-    for (long i = 0; i < n; i++) {
-        OBJ* ch = SKL_ObjGetByChannel_C((SKL*)o, i);
-        OBJ* r = OBJ_MDFGet_C(ch, 3, 0);
-        for (long j = 0; r != 0; j++) {
+    for (i = 0; i < n; i++) {
+        ch = SKL_ObjGetByChannel_C((SKL*)o, i);
+        r = OBJ_MDFGet_C(ch, 3, 0);
+        for (j = 0; r != 0; j++) {
             r = OBJ_MDFGet_C(ch, 3, j);
             if (r != 0) VIS_RenderListOrderSet_C((VIS*)r, layer);
         }

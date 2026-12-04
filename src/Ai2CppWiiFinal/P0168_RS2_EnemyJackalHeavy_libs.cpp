@@ -928,32 +928,54 @@ void RS2_EnemyJackalHeavy_libs::Enemy_PlayAnimImpactShotOnGround() {
 }
 
 // Enemy_GetAnimImpactFromType__25RS2_EnemyJackalHeavy_libsFl
-// NONMATCHING: 86% switch/if tree matches but basic-block layout of the 0x1-0xe and 0xf-0x17 blocks differs
 long RS2_EnemyJackalHeavy_libs::Enemy_GetAnimImpactFromType(long t) {
     SCR2CPP_Context ctx(m_scr);
     char* iv = (char*)m_initVars;
     if (*(long*)(iv + 0xb1d0) != 0) return 0x8d;
-    if (t == 0x19) return 0x8b;
-    if (t > 0x19) {
-        if (t >= 0x21) {
-            if (t >= 0x23) goto DEF;
-            return 0x75;
-        }
-        if (t == 0x1d) return 0x75;
-        goto DEF;
+    switch (t) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    {
+        long s = *(long*)(iv + 0x2e7c);
+        if (s == 1) return 0x77;
+        if (s == 2) return 0x78;
+        return 0x79;
     }
-    if (t >= 0xf) {
-        if (t >= 0x18) return 0x8a;
+    case 15:
+    case 16:
+    case 17:
+    case 18:
+    case 19:
+    case 20:
+    case 21:
+    case 22:
+    case 23:
+    {
         long r = MTH_IntRand_C(0, 0xf);
         if (r > 10) return 0x73;
         if (r > 5) return 0x74;
         return 0x75;
     }
-    if (t >= 1) {
-        long s = *(long*)(iv + 0x2e7c);
-        if (s == 1) return 0x77;
-        if (s == 2) return 0x78;
-        return 0x79;
+    case 24:
+        return 0x8a;
+    case 25:
+        return 0x8b;
+    case 29:
+    case 33:
+    case 34:
+        return 0x75;
     }
 DEF:
     DBG_TraceString_C(m_scr, 0, (char*)"WARNING AI --> Jackal Heavy don't find impact anim to play with this AnimImpactType : ");
@@ -1072,8 +1094,8 @@ void RS2_EnemyJackalHeavy_libs::Enemy_PlayAnimRoarOnLowHp() {
     FV(long, 0x2c24) = 1;
 }
 
+inline vector JKH_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 // Enemy_AttachWeapons__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 99% local stack slots of the position vector and the ctor vector are swapped
 void RS2_EnemyJackalHeavy_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_AttachWeapons();
@@ -1084,9 +1106,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_AttachWeapons() {
         MTH_tt_Matrix44 m44;
         OBJ_RotationGetM44_C((OBJ*)FV(void*, 0x848), &m44);
         OBJ_RotationSetM44_C((OBJ*)FV(void*, 0x81c), &m44);
-        MTH_tt_Vector3 pos;
-        OBJ_PosGet_C((OBJ*)FV(void*, 0x848), &pos);
-        OBJ_PosSet_C((OBJ*)FV(void*, 0x81c), &pos);
+        OBJ_PosSet_C((OBJ*)FV(void*, 0x81c), (MTH_tt_Vector3*)&JKH_PosOf((OBJ*)FV(void*, 0x848)));
         {
             vector v(0.0f, 0.0f, 2.0f);
             OBJ_LocalPosSet_C((OBJ*)FV(void*, 0x81c), (OBJ*)FV(void*, 0x81c), &v);

@@ -154,6 +154,8 @@ public:
 };
 
 static inline long& LV(void* p, long off) { return *(long*)((char*)p + off); }
+inline long TM_Bank(const object& o, MTH_tt_Vector3* b) { OBJ_BankingGet_C((OBJ*)o.m_handle, b); return 0; }
+inline void TM_Sight(const object& o, MTH_tt_Vector3* s, long) { OBJ_SightGet_C((OBJ*)o.m_handle, s); }
 static inline void StL(void* p, long off, long v) { *(long*)((char*)p + off) = v; }
 static inline float& FV(void* p, long off) { return *(float*)((char*)p + off); }
 
@@ -162,7 +164,6 @@ static SCR_tt_Function_* lbl_1_bss_5C8;
 #pragma warning off (10184)
 
 // ---- functions (address order) ----
-// NONMATCHING: 99.8% object temporaries (b/c) stack slots swapped vs original
 long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
     if (LV(m_vars, 0x8) != 0) {
         OBJ* actor = SCR_MainActorGet_C(0);
@@ -191,10 +192,7 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Loop() {
             OBJ_PosSetCut_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p38);
             MTH_tt_Vector3 p2c;
             MTH_tt_Vector3 p20;
-            object b = LibIngredient_GetSnapObj();
-            OBJ_BankingGet_C((OBJ*)b.m_handle, &p20);
-            object c = LibIngredient_GetSnapObj();
-            OBJ_SightGet_C((OBJ*)c.m_handle, &p2c);
+            TM_Sight(LibIngredient_GetSnapObj(), &p2c, TM_Bank(LibIngredient_GetSnapObj(), &p20));
             OBJ_SightSet_C(MDF_OwnerGet_C((MDF*)LV(m_initVars, 0x10)), &p2c, &p20);
         }
         goto LEND;
@@ -221,7 +219,6 @@ LEND:
     return 2;
 }
 
-// NONMATCHING: 98.8% state register assignment (this in r31 instead of r30)
 long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Init() {
     if (SCR_i_GetMetaLabel() != 1) {
         StL(m_initVars, 0x8, (long)OBJ_MDFGet_C(m_obj, 0x13, 0));
@@ -233,8 +230,9 @@ long RS2_SafePlaceManager_TeleportMap::_SafePlaceManager_TeleportMap_Init() {
     st = 0;
     goto CHECK;
 BODY:
-    if (st++ == 0) goto L316C;
+    if (st++ == 0) goto TAIL;
     return 1;
+    goto TAIL;
 L316C:
     if (LV(m_initVars, 0x18) == 0) goto L31A0;
     if (LV(m_initVars, 0x10) == 0) goto L31A0;

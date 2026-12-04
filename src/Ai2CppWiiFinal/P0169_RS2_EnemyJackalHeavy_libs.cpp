@@ -32,6 +32,7 @@ class RS2_Breakable_Fake_libs { public: void Breakable_Fake_Destroy(); };
 class RS2_Enemy_queries { public: long Enemy_IsLyingOnGround(); long Enemy_IsKilled(); };
 class RS2_Breakable_probe : public SCR2CPP_BaseModel { public: virtual void p7(); virtual long p8(); };
 #include "ai2cpp/damage.h"
+#include "ai2cpp/vector_ops.h"
 void* SCR_go_GetUniverseInit();
 float MTH_VecNorm_C(MTH_tt_Vector3* v);
 void MTH_VecNormalize_C(MTH_tt_Vector3* in, MTH_tt_Vector3* out);
@@ -770,16 +771,14 @@ void* GRID_GetBestGrid_C(MTH_tt_Vector3* p);
 long GRID_CapaGet_C(MTH_tt_Vector3* p);
 void GRID_Tag_C(GRI* g, MTH_tt_Vector3* p, long a, long b);
 
+inline vector JH_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 // Enemy_IsInFKRangeForCurrentStance__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 99.5% local vector stack slot order differs
 long RS2_EnemyJackalHeavy_libs::Enemy_IsInFKRangeForCurrentStance() {
     SCR2CPP_Context ctx(m_scr);
     long r30 = 0;
-    vector p1;
-    OBJ_PosGet_C(lbl_1_bss_5EC, &p1);
-    vector p2;
-    OBJ_PosGet_C(m_obj, &p2);
-    vector d(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
+    vector* a;
+    vector* b;
+    vector d(b->x - a->x, b->y - a->y, (b = &JH_PosOf(m_obj))->z - (a = &JH_PosOf(lbl_1_bss_5EC))->z);
     d.z = 0.0f;
     vector s;
     OBJ_SightGet_C(m_obj, &s);
@@ -1218,21 +1217,19 @@ void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForAttachHitGround() {
     cam->CamFPS_RequestShake(15, 1.0f, 0.0f);
 }
 
+inline vector PosOfF(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 // Enemy_RequestShakeForFootStep__25RS2_EnemyJackalHeavy_libsFfl
-// NONMATCHING: 92.6% float register allocation (f30/f31) and frame size differ
 void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForFootStep(float f, long l) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Pawn_Player_libs* pawn = (RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0));
     void* ctrl = pawn->PawnPlr_GetController();
-    vector a, b;
-    OBJ_PosGet_C(*(OBJ**)((char*)m_vars + 0x598), &a);
-    OBJ_PosGet_C(m_obj, &b);
-    vector c = b - a;
+    vector c = PosOfF(m_obj) - PosOfF(*(OBJ**)((char*)m_vars + 0x598));
     float dist = MTH_VecNorm_C(&c);
     if (dist < 20.0f * f) {
-        float w = (1.0f - dist / 20.0f) / 20.0f * f;
+        float w = (1.0f - dist / 20.0f) / 20.0f;
+        w *= f;
         if (*(long*)((char*)m_vars + 0x2C24) != 0) {
-            w = w * 1.5f;
+            w *= 1.5f;
         }
         RS2_Cam_FPS_libs* cam = (RS2_Cam_FPS_libs*)SCR_go_GetNativeObject((SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_GetCamera());
         cam->CamFPS_RequestShake(l, w, 0.0f);
@@ -1240,8 +1237,11 @@ void RS2_EnemyJackalHeavy_libs::Enemy_RequestShakeForFootStep(float f, long l) {
 }
 
 inline vector PosOfG(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector NormOfG(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+inline vector NormOfCG(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+inline vector SightOfG(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline const vector& RefG(const vector& v) { return v; }
 // Enemy_Sfx_AttackHitGround__25RS2_EnemyJackalHeavy_libsFf
-// NONMATCHING: 99.2% operand order of sight.x * 3 and local stack slots differ
 void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_Sfx_AttackHitGround(0.65f);
@@ -1249,18 +1249,13 @@ void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_AttackHitGround(float f) {
     *(long*)((char*)m_initVars + 0x2C) = 4;
     *(long*)((char*)m_initVars + 0x3C) = 2;
     *(float*)((char*)m_initVars + 0x5C) = 10.0f;
-    vector sight;
-    OBJ_SightGet_C(m_obj, &sight);
-    vector a(sight.x * 3.0f, sight.y * 3.0f, sight.z * 3.0f);
-    vector pos;
-    OBJ_PosGet_C(m_obj, &pos);
-    vector b(pos.x + a.x, pos.y + a.y, pos.z + a.z);
     vector c;
-    c = b;
+    const vector* pp;
+    const vector* ap;
+    c = RefG(vector(pp->x + ap->x, pp->y + ap->y, (pp = &PosOfG(m_obj))->z + (ap = &(SightOfG(m_obj) * 3.0f))->z));
     if (*(long*)((char*)m_vars + 0x598) != 0) {
         void* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x598), 0, 0);
-        vector g = c - PosOfG(*(OBJ**)((char*)m_vars + 0x598));
-        if (MTH_VecNorm_C(&g) < 3.0f) {
+        if (MTH_VecNorm_C(&(c - PosOfG(*(OBJ**)((char*)m_vars + 0x598)))) < 3.0f) {
             if (*(float*)((char*)m_vars + 0x2C44) <= 0.0f) {
                 ((SCR2CPP_BaseModel*)SCR_go_GetNativeObject((SCR*)mdf))->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
             }
@@ -1331,7 +1326,7 @@ long RS2_EnemyJackalHeavy_libs::Enemy_IsMyTargetCantTouchMe() {
 }
 
 // Enemy_ManageBreakable__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 99.6% base register allocation for keys/arr differs
+// NONMATCHING: 99.7% keys (bss base) and hoisted arr base registers swapped (pooled-data base in the original?)
 void RS2_EnemyJackalHeavy_libs::Enemy_ManageBreakable() {
     unsigned long* keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
@@ -1352,13 +1347,8 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ManageBreakable() {
                 if (m != 0) {
                     if ((SCR_IsModel_C((SCR*)m, keys[0]) && !((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_IsDestroyed())
                         || (SCR_IsModel_C((SCR*)m, keys[3]) && ((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8())) {
-                        vector p1;
-                        OBJ_PosGet_C(m_obj, &p1);
-                        vector p2;
-                        OBJ_PosGet_C(arr[i], &p2);
-                        vector d = p2 - p1;
                         vector nn;
-                        MTH_VecNormalize_C(&d, &nn);
+                        MTH_VecNormalize_C(&(PosOfG(arr[i]) - PosOfG(m_obj)), &nn);
                         if (MTH_VecDotProduct_C(&sight, &nn) > 0.8f) {
                             *(long*)((char*)m_vars + 0x2C2C) = 1;
                             return;
@@ -1366,15 +1356,9 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ManageBreakable() {
                     } else if (SCR_IsModel_C((SCR*)m, keys[2]) && ((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8() == 1
                                && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsLyingOnGround()
                                && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsKilled()) {
-                        vector p3;
-                        OBJ_PosGet_C(m_obj, &p3);
-                        vector p4;
-                        OBJ_PosGet_C(arr[i], &p4);
-                        vector d2 = p4 - p3;
+                        vector d2 = PosOfG(arr[i]) - PosOfG(m_obj);
                         if (MTH_VecNorm_C(&d2) < 2.0f) {
-                            vector t;
-                            MTH_VecNormalize_C(&d2, &t);
-                            d2 = t;
+                            d2 = NormOfG(d2);
                             if (MTH_VecDotProduct_C(&sight, &d2) > 0.8f) {
                                 *(long*)((char*)m_vars + 0x2C2C) = 1;
                                 return;
@@ -1388,7 +1372,6 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ManageBreakable() {
 }
 
 // Enemy_HitEnemy__25RS2_EnemyJackalHeavy_libsF6objectP3MDFl
-// NONMATCHING: 99.7% local vector stack slot order differs
 void RS2_EnemyJackalHeavy_libs::Enemy_HitEnemy(object o, MDF* mdf, long l) {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_initVars + 0x24) = SCR_ObjMe_C();
@@ -1411,10 +1394,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_HitEnemy(object o, MDF* mdf, long l) {
     vector p1;
     OBJ_PosGet_C(m_obj, &p1);
     *(vector*)((char*)m_initVars + 0x64) = p1;
-    vector p2;
-    OBJ_PosGet_C((OBJ*)o.m_handle, &p2);
-    vector d = *(vector*)((char*)m_initVars + 0x64) - p2;
-    *(vector*)((char*)m_initVars + 0x70) = d;
+    *(vector*)((char*)m_initVars + 0x70) = *(vector*)((char*)m_initVars + 0x64) - PosOfG((OBJ*)o.m_handle);
     *(vector*)((char*)m_initVars + 0x7C) = vector(0.0f, 0.0f, 0.0f);
     *(long*)((char*)m_initVars + 0x8C) = 0;
     *(long*)((char*)m_initVars + 0x90) = 0;
@@ -1423,9 +1403,14 @@ void RS2_EnemyJackalHeavy_libs::Enemy_HitEnemy(object o, MDF* mdf, long l) {
 }
 
 // Enemy_DestroyBreakableWithHammer__25RS2_EnemyJackalHeavy_libsFf
-// NONMATCHING: 99.0% keys/arr base register allocation and stack slots differ
+// NONMATCHING: 99.7% keys (bss base) and hoisted arr base registers swapped (pooled-data base in the original?)
 void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
-    unsigned long* keys = lbl_1_bss_5F0;
+    long n;
+    unsigned long h;
+    unsigned long* keys;
+    long i;
+    void* m;
+    keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
     OBJ* arr[16];
     OBJ** zp = arr;
@@ -1436,52 +1421,31 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
     if (*(long*)((char*)m_vars + 0x81C) != 0) {
         void* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_vars + 0x81C), 0x13, 0);
         if (mdf != 0) {
-            long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
+            n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
             if (n > 0) {
                 vector sight;
+                vector t;
                 OBJ_SightGet_C(m_obj, &sight);
-                for (long i = 0; i < n; i++) {
-                    void* m = OBJ_MDFGet_C(arr[i], 0, 0);
+                for (i = 0; i < n; i++) {
+                    m = OBJ_MDFGet_C(arr[i], 0, 0);
                     if (m != 0) {
                         if (SCR_IsModel_C((SCR*)m, keys[0]) && !((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_IsDestroyed()) {
-                            vector p1;
-                            OBJ_PosGet_C(m_obj, &p1);
-                            vector p2;
-                            OBJ_PosGet_C(arr[i], &p2);
-                            vector d = p2 - p1;
-                            vector nn;
-                            MTH_VecNormalize_C(&d, &nn);
-                            vector t;
-                            t = nn;
+                            t = NormOfCG(PosOfG(arr[i]) - PosOfG(m_obj));
                             if (MTH_VecDotProduct_C(&sight, &t) > 0.0f) {
                                 ((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_Destroyed();
                             }
                         } else if (SCR_IsModel_C((SCR*)m, keys[3]) && ((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8()) {
-                            vector p3;
-                            OBJ_PosGet_C(m_obj, &p3);
-                            vector p4;
-                            OBJ_PosGet_C(arr[i], &p4);
-                            vector d2 = p4 - p3;
-                            vector nn2;
-                            MTH_VecNormalize_C(&d2, &nn2);
-                            vector t2;
-                            t2 = nn2;
-                            if (MTH_VecDotProduct_C(&sight, &t2) > 0.0f) {
+                            t = NormOfCG(PosOfG(arr[i]) - PosOfG(m_obj));
+                            if (MTH_VecDotProduct_C(&sight, &t) > 0.0f) {
                                 ((RS2_Breakable_Fake_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_Fake_Destroy();
                             }
                         } else if (SCR_IsModel_C((SCR*)m, keys[2]) && ((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8() == 1
                                    && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsLyingOnGround()
                                    && !((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsKilled()) {
-                            unsigned long h = (unsigned long)arr[i];
+                            h = (unsigned long)arr[i];
                             if (h != (unsigned long)SCR_ObjMe_C()) {
-                                vector p5;
-                                OBJ_PosGet_C(m_obj, &p5);
-                                vector p6;
-                                OBJ_PosGet_C(arr[i], &p6);
-                                vector d3 = p6 - p5;
-                                vector nn3;
-                                MTH_VecNormalize_C(&d3, &nn3);
-                                d3 = nn3;
+                                vector d3 = PosOfG(arr[i]) - PosOfG(m_obj);
+                                d3 = NormOfG(d3);
                                 if (MTH_VecDotProduct_C(&sight, &d3) > 0.0f) {
                                     Enemy_HitEnemy(ObjFromHandle((long)arr[i]), (MDF*)m, 0x10);
                                 }
@@ -1495,9 +1459,14 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakableWithHammer(float f) {
 }
 
 // Enemy_DestroyBreakable__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 99.0% register allocation of keys/arr base and loop counter differs
+// NONMATCHING: 99.6% keys (bss base) and hoisted arr base registers swapped (pooled-data base in the original?)
 void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
-    unsigned long* keys = lbl_1_bss_5F0;
+    long n;
+    unsigned long h;
+    unsigned long* keys;
+    long i;
+    void* m;
+    keys = lbl_1_bss_5F0;
     SCR2CPP_Context ctx(m_scr);
     OBJ* arr[16];
     OBJ** zp = arr;
@@ -1507,9 +1476,9 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
     } while (zp < arr + 16);
     void* mdf = OBJ_MDFGet_C(m_obj, 0x13, 0);
     if (mdf != 0) {
-        long n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
-        if (n > 0) for (long i = 0; i < n; i++) {
-            void* m = OBJ_MDFGet_C(arr[i], 0, 0);
+        n = ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)mdf, arr, 0x10, 1);
+        if (n > 0) for (i = 0; i < n; i++) {
+            m = OBJ_MDFGet_C(arr[i], 0, 0);
             if (m != 0) {
                 if (SCR_IsModel_C((SCR*)m, keys[0])) {
                     if (!((RS2_Breakable_libs*)SCR_go_GetNativeObject((SCR*)m))->Breakable_IsDestroyed()) {
@@ -1527,12 +1496,9 @@ void RS2_EnemyJackalHeavy_libs::Enemy_DestroyBreakable() {
                     if (((RS2_Breakable_probe*)SCR_go_GetNativeObject((SCR*)m))->p8() == 1) {
                         if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsLyingOnGround()) {
                             if (!((RS2_Enemy_libs*)SCR_go_GetNativeObject((SCR*)m))->Enemy_IsKilled()) {
-                                unsigned long h = (unsigned long)arr[i];
+                                h = (unsigned long)arr[i];
                                 if (h != (unsigned long)SCR_ObjMe_C()) {
-                                    vector pa, pb;
-                                    OBJ_PosGet_C(m_obj, &pa);
-                                    OBJ_PosGet_C(arr[i], &pb);
-                                    vector d = pb - pa;
+                                    vector d = PosOfG(arr[i]) - PosOfG(m_obj);
                                     if (MTH_VecNorm_C(&d) < 2.5f) {
                                         Enemy_HitEnemy(ObjFromHandle((long)arr[i]), (MDF*)m, 0x10);
                                     }
@@ -1561,7 +1527,6 @@ void RS2_EnemyJackalHeavy_libs::Enemy_InflictDamageOnMyTarget() {
 }
 
 // Enemy_ProcessTick__25RS2_EnemyJackalHeavy_libsFv
-// NONMATCHING: 95.6% m_vars pointer kept in a register instead of reloaded
 void RS2_EnemyJackalHeavy_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
@@ -1599,34 +1564,34 @@ void RS2_EnemyJackalHeavy_libs::Enemy_ProcessTick() {
     }
     Enemy_ManageBreakable();
     if (*(float*)((char*)m_vars + 0x2C44) > 0.0f) {
-        *(float*)((char*)m_vars + 0x2C44) = *(float*)((char*)m_vars + 0x2C44) - TIME_GetDT_C();
+        *(float*)((char*)m_vars + 0x2C44) -= TIME_GetDT_C();
     }
     if (Enemy_IsMyTargetCantTouchMe()) {
         *(float*)((char*)m_vars + 0x2C50) = 0.0f;
     } else {
         if (*(float*)((char*)m_vars + 0x2C50) < *(float*)((char*)m_vars + 0x2C54)) {
-            *(float*)((char*)m_vars + 0x2C50) = *(float*)((char*)m_vars + 0x2C50) + TIME_GetDT_C();
+            *(float*)((char*)m_vars + 0x2C50) += TIME_GetDT_C();
         }
-    }
-    if (*(long*)((char*)m_vars + 0x2C58) != 0) {
-        if (*(long*)((char*)m_vars + 0x2C60) != 0) {
-            if (*(float*)((char*)m_vars + 0x2C5C) < 255.0f) {
-                *(float*)((char*)m_vars + 0x2C5C) = 1500.0f * TIME_GetDT_C() + *(float*)((char*)m_vars + 0x2C5C);
+        if (*(long*)((char*)m_vars + 0x2C58) != 0) {
+            if (*(long*)((char*)m_vars + 0x2C60) != 0) {
+                if (*(float*)((char*)m_vars + 0x2C5C) < 255.0f) {
+                    *(float*)((char*)m_vars + 0x2C5C) += 1500.0f * TIME_GetDT_C();
+                }
+                if (*(float*)((char*)m_vars + 0x2C5C) >= 255.0f) {
+                    *(float*)((char*)m_vars + 0x2C5C) = 255.0f;
+                    *(long*)((char*)m_vars + 0x2C60) = 0;
+                }
+            } else {
+                if (*(float*)((char*)m_vars + 0x2C5C) > 0.0f) {
+                    *(float*)((char*)m_vars + 0x2C5C) -= 1500.0f * TIME_GetDT_C();
+                }
+                if (*(float*)((char*)m_vars + 0x2C5C) <= 0.0f) {
+                    *(float*)((char*)m_vars + 0x2C5C) = 0.0f;
+                    *(long*)((char*)m_vars + 0x2C60) = 1;
+                }
             }
-            if (*(float*)((char*)m_vars + 0x2C5C) >= 255.0f) {
-                *(float*)((char*)m_vars + 0x2C5C) = 255.0f;
-                *(long*)((char*)m_vars + 0x2C60) = 0;
-            }
-        } else {
-            if (*(float*)((char*)m_vars + 0x2C5C) > 0.0f) {
-                *(float*)((char*)m_vars + 0x2C5C) = *(float*)((char*)m_vars + 0x2C5C) - 1500.0f * TIME_GetDT_C();
-            }
-            if (*(float*)((char*)m_vars + 0x2C5C) <= 0.0f) {
-                *(float*)((char*)m_vars + 0x2C5C) = 0.0f;
-                *(long*)((char*)m_vars + 0x2C60) = 1;
-            }
+            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_vars + 0x2C58), 0, 1, 2, (long)*(float*)((char*)m_vars + 0x2C5C));
         }
-        MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_vars + 0x2C58), 0, 1, 2, (long)*(float*)((char*)m_vars + 0x2C5C));
     }
 }
 
@@ -1720,7 +1685,7 @@ void RS2_EnemyJackalHeavy_libs::Enemy_Sfx_Protect() {
         void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
         vector e0(0.0f, 0.0f, 0.0f);
         vector neg = -v104;
-        vector c8(neg.x * 0.4f, neg.y * 0.4f, neg.z * 0.4f);
+        vector c8(neg.x * 0.2f, neg.y * 0.2f, neg.z * 0.2f);
         e0 = c8;
         SKL* skel = SKL_ObjGetByChannel_C((SKL*)mdf, 0xf);
         float f30;

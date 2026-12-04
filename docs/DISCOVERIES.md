@@ -680,3 +680,16 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `const object a, const object b` on the definition fixes swapped argument copies when passed straight on by value.
 - Jump table out-of-range branch to the same address as case 0: `case 0: default:`.
 - P0140 StaticInit: statics defined once each in address order with `#pragma pool_data on` at the top of the file.
+
+## Round 5 batch 5 (+23 OK; P0164, P0165, P0168 fully matched)
+- Two object temps with swapped slots: chain inline helpers through a dummy argument,
+  `TM_Sight(Snap(), &s, TM_Bank(Snap(), &b))` (first-evaluated temp gets the lowest slot).
+- Compiler-hoisted loop base pointer in the wrong register: declare an explicit pointer local in the target's
+  register order (e.g. right after the bss pointer, before the context guard), assign it before the loop.
+- `mask = (mask << 2) | 3;` -> `mask <<= 2; mask |= 3;` fixed whole-function register permutations.
+- `x = x - f();` -> `x -= f();` stops caching m_vars in an extra saved register.
+- Fail path `out = -1; return -1.0f;` matched where `float r = -1.0f; return r;` did not.
+- Branchless compare `xor/srawi/and/subf/srwi 31`: the register in the `and` is the LEFT operand of `>`
+  (`lvl > a` vs `a > lvl` is easy to invert; two inverted upgrade checks found).
+- Wait loop `if (st++ == 0) goto X;` must jump to the `st--` tail label, not the body (body ran twice in
+  TeleportMap_Init); other state functions may carry the same bug.

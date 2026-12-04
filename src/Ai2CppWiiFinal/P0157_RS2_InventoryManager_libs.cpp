@@ -136,19 +136,20 @@ long RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerUpgradeSynergy(l
     return -1;
 }
 
-// NONMATCHING: 99.5% vars pointer kept in a different register
+// NONMATCHING: 99.7% add operand order (load + b*2) differs
 long RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerUpgradeLvl(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     if (b == 3) {
         return InventoryManager_GetSpecialPowerUpgradeSynergy(a);
     }
     char* v = (char*)m_initVars;
-    long t = *(long*)(v + a * 4 + 0x64) + b * 2;
+    long b2 = b * 2;
+    long t = *(long*)(v + a * 4 + 0x64) + b2;
     char* e = v + a * 4;
     if (t >= 0x16 || (a < 4 && t >= *(long*)(e + 0x68))) {
         return -2;
     }
-    long x = (*(long*)(v + 0x7c) >> (a * 6 + b * 2)) & 3;
+    long x = (*(long*)(v + 0x7c) >> (a * 6 + b2)) & 3;
     if (x & 1) {
         return 0;
     }
@@ -174,7 +175,6 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSynergy(l
     IV(0x80) |= 1 << (a + 0x16);
 }
 
-// NONMATCHING: 98.2% this/a/b parameter register allocation (r31/r29/r30 vs r29/r30/r31)
 void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
@@ -189,31 +189,34 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgrade(long a, 
     unsigned long mask = (unsigned long)-4;
     for (long i = 0; i < a; i++) {
         for (int j = 0; j < 3; j++) {
-            mask = (mask << 2) | 3;
+            mask <<= 2;
+            mask |= 3;
         }
     }
     for (long j = 0; j < b; j++) {
-        mask = (mask << 2) | 3;
+        mask <<= 2;
+            mask |= 3;
     }
     IV(0x7c) &= mask;
     IV(0x7c) |= bit;
 }
 
-// NONMATCHING: 98.2% this/b/c parameter register allocation
 void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(long a, long b, long c) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_GetSpecialPowerUpgradeLvl(a, b / 2);
-    long pos = MTH_IntModulo_C(b, 2) + a * 6 + (b / 2) * 2;
+    long pos = MTH_IntModulo_C(b, 2) + (a * 6 + (b / 2) * 2);
     unsigned long bit = 1UL << pos;
     if (c != 0) {
         unsigned long mask = (unsigned long)-4;
         for (long i = 0; i < a; i++) {
             for (int j = 0; j < 3; j++) {
-                mask = (mask << 2) | 3;
+                mask <<= 2;
+            mask |= 3;
             }
         }
         for (long j = 0; j < b / 2; j++) {
-            mask = (mask << 2) | 3;
+            mask <<= 2;
+            mask |= 3;
         }
         IV(0x7c) &= mask;
     }
@@ -227,20 +230,17 @@ void RS2_InventoryManager_libs::InventoryManager_AddSpecialPowerUpgradeSpecific(
 static char lbl_1_rodata_6258[] = "iUpgradeEffect";
 static char lbl_1_rodata_6268[] = "fValue";
 
-// NONMATCHING: 89.8% shared fail block layout (lfs f31 / addi r3 order) and out temp
 float RS2_InventoryManager_libs::InventoryManager_GetSpecialPowerValue(long a, long b, long& out) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetSpecialPowerUpgradeLvl(a, b);
     if (lvl == -1) {
         out = -1;
-        float r = -1.0f;
-        return r;
+        return -1.0f;
     }
-    long t = *(long*)((char*)m_initVars + a * 4 + 0x64) + (lvl + b * 2);
+    long t = (lvl + b * 2) + *(long*)((char*)m_initVars + a * 4 + 0x64);
     if (t > 0x16 || (a < 4 && t > *(long*)((char*)m_initVars + a * 4 + 0x68))) {
         out = -1;
-        float r = -1.0f;
-        return r;
+        return -1.0f;
     }
     long tmp;
     long v = SCR_DataSetIntGet_C(m_scr, IV(t * 4), lbl_1_rodata_6258, 0, tmp);
@@ -315,26 +315,24 @@ float RS2_InventoryManager_libs::InventoryManager_GetKatanaUpgradeValue() {
     return f;
 }
 
-// NONMATCHING: 99.6% switch variable register (r31 in original)
 long RS2_InventoryManager_libs::InventoryManager_GetFinishKillUpgradeLvl(long a) {
     SCR2CPP_Context ctx(m_scr);
     long i;
-    long k;
     if ((unsigned long)a > 2) {
         return -1;
     }
     switch (a) {
     case 0:
-        k = 0;
+        a = 0;
         break;
     case 1:
-        k = 1;
+        a = 1;
         break;
     case 2:
-        k = 2;
+        a = 2;
         break;
     }
-    long x = (IV(0x80) >> (k * 2 + 5)) & 3;
+    long x = (IV(0x80) >> (a * 2 + 5)) & 3;
     if (x == 0) {
         return -1;
     }
@@ -483,11 +481,10 @@ float RS2_InventoryManager_libs::InventoryManager_GetLifeUpgradeValue() {
     return f;
 }
 
-// NONMATCHING: 99.4% xor/and operand register order
 long RS2_InventoryManager_libs::InventoryManager_CanGetLifeUpgrade(long a) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetLifeUpgradeLvl();
-    return lvl > a;
+    return a > lvl;
 }
 
 long RS2_InventoryManager_libs::InventoryManager_GetExtraLifeUpgradeLvl() {
@@ -495,11 +492,10 @@ long RS2_InventoryManager_libs::InventoryManager_GetExtraLifeUpgradeLvl() {
     return ((unsigned long)IV(0x80) >> 19) & 7;
 }
 
-// NONMATCHING: 99.4% xor/and operand register order
 long RS2_InventoryManager_libs::InventoryManager_CanGetExtraLifeUpgrade(long a) {
     SCR2CPP_Context ctx(m_scr);
     long lvl = InventoryManager_GetExtraLifeUpgradeLvl();
-    return lvl > a;
+    return a > lvl;
 }
 
 void RS2_InventoryManager_libs::InventoryManager_SetExtraLifeUpgrade(long a, long b) {
@@ -588,21 +584,21 @@ long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
 }
 #pragma pop
 
-// NONMATCHING: 98.7% loop counter register allocation
 void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
     SCR2CPP_Context ctx(m_scr);
     long k;
-    for (long i = 0; i < 4; i++) {
-        InventoryManager_GunActivate(i, InventoryManager_IsGunActivated(i), 1);
+    long i;
+    for (long g = 0; g < 4; g++) {
+        InventoryManager_GunActivate(g, InventoryManager_IsGunActivated(g), 1);
     }
     k = InventoryManager_IsKatanaActivated();
     ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e6c)))->PawnPlr_KatanaActivate(k);
-    for (long i = 0; i < 8; i++) {
-        long v = InventoryManager_IsHiddenMoveActivated(i);
-        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e6c)))->PawnPlr_HiddenMoveActivate(i, v);
+    for (i = 0; i < 8; i++) {
+        k = InventoryManager_IsHiddenMoveActivated(i);
+        ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e6c)))->PawnPlr_HiddenMoveActivate(i, k);
     }
-    long e = InventoryManager_GetExtraLifeUpgradeLvl();
-    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84)))->Hud_ExtraLife_Set(e);
+    k = InventoryManager_GetExtraLifeUpgradeLvl();
+    ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84)))->Hud_ExtraLife_Set(k);
 }
 
 // NONMATCHING: 93.9% stack frame layout of the object temps (0x40 frame in original, data local at 0x20)

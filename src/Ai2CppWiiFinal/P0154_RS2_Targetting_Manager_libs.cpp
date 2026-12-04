@@ -83,6 +83,11 @@ public:
     void Enemy_HudInformChangeEnemy();
 };
 
+#define TM_VF4(p) virtual void p##a(); virtual void p##b(); virtual void p##c(); virtual void p##d();
+#define TM_VF16(p) TM_VF4(p##a) TM_VF4(p##b) TM_VF4(p##c) TM_VF4(p##d)
+#define TM_VF64(p) TM_VF16(p##a) TM_VF16(p##b) TM_VF16(p##c) TM_VF16(p##d)
+// dummy native view of RS2_Enemy_libs: 308 filler virtuals put Enemy_NotifyOffscreenRelockSuccess at vtable +0x4d8
+class TM_EnemyNative : public virtual SCR2CPP_Root { public: TM_VF64(a) TM_VF64(b) TM_VF64(c) TM_VF64(d) TM_VF16(e) TM_VF16(f) TM_VF16(g) TM_VF4(h) virtual void Enemy_NotifyOffscreenRelockSuccess(); };
 class GEEA_Mover_libs {
 public:
     void Geea_ShowLifeBar(long v);
@@ -308,23 +313,21 @@ RET0:
     return 0;
 }
 
-// NONMATCHING: 96.0% register allocation and object copies
 // TgtMgr_LockTargetForced__27RS2_Targetting_Manager_libsF6object
-void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(object o) {
+void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(const object o) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned long h = *(unsigned long*)&o;
-    if (h != 0 && *(unsigned long*)((char*)m_initVars + 0x3d4) != h) {
-        object a = *(object*)&h;
-        if (TgtMgr_IsTargetActive(*(object*)&h)) {
+    SCR* gm;
+    if (*(unsigned long*)&o != 0 && *(unsigned long*)((char*)m_initVars + 0x3d4) != *(unsigned long*)&o) {
+        if (TgtMgr_IsTargetActive(o)) {
             if (TgtMgr_IsTargetInTargettingRange(o)) {
                 if (!TgtMgr_IsTargetDead(o)) {
                     if (TgtMgr_IsTargetVisible(o)) {
                         *(long*)((char*)m_initVars + 0x3cc) = 1;
-                        *(unsigned long*)((char*)m_initVars + 0x3d4) = h;
+                        *(unsigned long*)((char*)m_initVars + 0x3d4) = *(unsigned long*)&o;
                         for (long i = 0; i < *(long*)((char*)m_initVars + 0x3bc); i++) {
-                            char* e = (char*)m_initVars + i * 0x1c;
-                            if (SCR_ObjRefResolve_C(*(unsigned long*)(e + 0x74)) == *(unsigned long*)((char*)m_initVars + 0x3d4)) {
-                                *(long*)(e + 0x8c) = 1;
+                            unsigned long r = SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + i * 0x1c + 0x74));
+                            if (r == *(unsigned long*)((char*)m_initVars + 0x3d4)) {
+                                *(long*)((char*)m_initVars + i * 0x1c + 0x8c) = 1;
                                 break;
                             }
                         }
@@ -333,16 +336,16 @@ void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(object o) {
                         }
                         if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0) {
                             ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_PlayLockSound();
-                        }
-                        SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A0);
-                        if (mod != 0) {
-                            ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_ShowLifeBar(1);
-                            ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_HudInformChangeEnemy();
-                        } else {
-                            SCR* gm = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A4);
-                            if (gm != 0) {
-                                ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_ShowLifeBar(1);
-                                ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_HudInformChangeEnemy();
+                            SCR* mod = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A0);
+                            if (mod != 0) {
+                                ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_ShowLifeBar(1);
+                                ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_HudInformChangeEnemy();
+                            } else {
+                                gm = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A4);
+                                if (gm != 0) {
+                                    ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_ShowLifeBar(1);
+                                    ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_HudInformChangeEnemy();
+                                }
                             }
                         }
                     }
@@ -352,29 +355,27 @@ void RS2_Targetting_Manager_libs::TgtMgr_LockTargetForced(object o) {
     }
 }
 
-// NONMATCHING: 98.8% register allocation of the geea return slot and frame size
 // TgtMgr_UpdateLock__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TgtMgr_UpdateLock() {
     SCR2CPP_Context ctx(m_scr);
+    SCR* gm;
     long fight;
-    object geea;
-    if (*(long*)((char*)m_initVars + 0x3cc) != 0) {
-        if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0) {
-            if (TgtMgr_IsTargetActive(*(object*)((char*)m_initVars + 0x3d4)) && !TgtMgr_IsTargetDead(*(object*)((char*)m_initVars + 0x3d4)) && TgtMgr_IsTargetInLockingRange(*(object*)((char*)m_initVars + 0x3d4))) {
-                goto END;
-            }
+    if (*(long*)((char*)m_initVars + 0x3cc) == 0) {
+        goto END;
+    }
+    if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0) {
+        if (TgtMgr_IsTargetActive(*(object*)((char*)m_initVars + 0x3d4)) && !TgtMgr_IsTargetDead(*(object*)((char*)m_initVars + 0x3d4)) && TgtMgr_IsTargetInLockingRange(*(object*)((char*)m_initVars + 0x3d4))) {
+            goto END;
         }
     }
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_GetAction() == 0x2c) {
         return;
     }
     fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
-    geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
-    if (*(void**)&geea != 0) {
-        if (fight != 0) {
-            fight = 1;
-        } else if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0) {
-            fight = 1;
+    {
+        object geea = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e6c)))->PawnPlr_GetGeeaManager();
+        if (*(void**)&geea != 0) {
+            fight = fight != 0 || ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsFightingInProgress() != 0;
         }
     }
     if (fight == 0 && *(unsigned long*)((char*)m_initVars + 0x3d4) == 0) {
@@ -396,7 +397,7 @@ void RS2_Targetting_Manager_libs::TgtMgr_UpdateLock() {
             ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_ShowLifeBar(1);
             ((RS2_Enemy_libs*)SCR_go_GetNativeObject(mod))->Enemy_HudInformChangeEnemy();
         } else {
-            SCR* gm = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A4);
+            gm = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A4);
             if (gm != 0) {
                 ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_ShowLifeBar(1);
                 ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_HudInformChangeEnemy();
@@ -423,7 +424,6 @@ void RS2_Targetting_Manager_libs::TgtMgr_StackLockedTarget(object o) {
     }
 }
 
-// NONMATCHING: 97.5% register allocation and temp order
 // TgtMgr_EnterLockMode__27RS2_Targetting_Manager_libsFv
 void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
     SCR2CPP_Context ctx(m_scr);
@@ -434,8 +434,8 @@ void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
         object cp = *(object*)((char*)m_initVars + 0x3d4);
         parry = ((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)*(void**)&geea, 0, 0)))->GeeaManager_IsTargetToParry(cp);
     }
-    long r28 = 1;
     long r29 = 1;
+    long r28 = 1;
     long r3f = (*(unsigned long*)((char*)m_initVars + 0x3d8) == 0 || *(unsigned long*)((char*)m_initVars + 0x3d8) == *(unsigned long*)((char*)m_initVars + 0x3d4)) ? 1 : 0;
     if (r3f == 0) {
         long r27 = 0;
@@ -459,35 +459,21 @@ void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
         }
     }
     long old29 = r29;
-    long fight = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
-    r29 = fight;
-    bool toLockBody = false;
-    if (old29 == 0) {
-        if (fight == 0) {
-            if (TgtMgr_IsPlayerDirTowardMe(*(object*)((char*)m_initVars + 0x3d8))) {
-                toLockBody = true;
-            }
-        } else {
-            toLockBody = true;
-        }
+    r29 = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsFightingInProgress();
+    if (old29 == 0 && ((r29 == 0 && TgtMgr_IsPlayerDirTowardMe(*(object*)((char*)m_initVars + 0x3d8))) || r29 != 0)) {
+        goto LOCK;
     }
-    if (!toLockBody) {
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_Get3CMode()) {
-            goto L5AC;
-        }
+    if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_Get3CMode()) {
+        goto L5AC;
     }
+LOCK:
     *(long*)((char*)m_initVars + 0x3cc) = 1;
     *(unsigned long*)((char*)m_initVars + 0x3d4) = *(unsigned long*)((char*)m_initVars + 0x3d8);
-    {
-        long cnt = 0;
-        long off = 0;
-        while (cnt < *(long*)((char*)m_initVars + 0x3bc)) {
-            if (SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + off + 0x74)) == *(unsigned long*)((char*)m_initVars + 0x3d4)) {
-                *(long*)((char*)m_initVars + off + 0x8c) = 1;
-                break;
-            }
-            cnt++;
-            off += 0x1c;
+    for (long cnt = 0; cnt < *(long*)((char*)m_initVars + 0x3bc); cnt++) {
+        unsigned long r = SCR_ObjRefResolve_C(*(unsigned long*)((char*)m_initVars + cnt * 0x1c + 0x74));
+        if (r == *(unsigned long*)((char*)m_initVars + 0x3d4)) {
+            *(long*)((char*)m_initVars + cnt * 0x1c + 0x8c) = 1;
+            break;
         }
     }
     *(float*)((char*)m_initVars + 0x3fc) = 1.5f;
@@ -502,33 +488,29 @@ void RS2_Targetting_Manager_libs::TgtMgr_EnterLockMode() {
                 ((GEEA_Mover_libs*)SCR_go_GetNativeObject(gm))->Geea_HudInformChangeEnemy();
             }
         }
-        ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_InformPlayerLockEnemy(*(object*)((char*)m_initVars + 0x3d4));
     }
+    ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_InformPlayerLockEnemy(*(object*)((char*)m_initVars + 0x3d4));
 L5AC:
     if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0 && ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e7c)))->EnemyManager_IsTargetToParry(*(object*)((char*)m_initVars + 0x3d4))) {
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_NotifyOffscreenRelockSuccess();
         SCR* mod2 = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)m_initVars + 0x3d4), lbl_1_bss_5A0);
         if (mod2 != 0) {
-            OBJ* nat = SCR_go_GetNativeObject(mod2);
-            typedef void (*VFn)(void*);
-            ((VFn)(*(void**)((char*)*(void**)((char*)nat + 4) + 0x4d8)))(nat);
+            ((TM_EnemyNative*)SCR_go_GetNativeObject(mod2))->Enemy_NotifyOffscreenRelockSuccess();
         }
     } else if (*(unsigned long*)((char*)m_initVars + 0x3d4) != 0 && parry != 0) {
         ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_initVars + 0x18)))->PC_NotifyOffscreenRelockSuccess();
     }
 }
 
-// NONMATCHING: 99.8% by-value vector params copied in callee; RayPlaneIntersection arg layout approximated
 // TgtMgr_GetCursorProjection__27RS2_Targetting_Manager_libsFRlR6vector6vector6vector
 void RS2_Targetting_Manager_libs::TgtMgr_GetCursorProjection(long& a, vector& b, vector c, const vector d) {
     SCR2CPP_Context ctx(m_scr);
     vector pos;
     OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + 0x24), &pos);
-    vector t = pos - c;
     vector n;
-    MTH_VecNormalize_C(&t, &n);
+    MTH_VecNormalize_C(&(pos - c), &n);
     float dot = MTH_VecDotProduct_C(&n, &c);
-    RayPlaneIntersection(m_scr, *(object*)&m_obj, a, b, n, d, pos, -dot);
+    RayPlaneIntersection(m_scr, *(object*)&m_obj, a, b, pos, d, n, -dot);
 }
 
 // NONMATCHING: 53.7% approximate reconstruction; control flow, debug render and vector math not transcribed exactly
