@@ -288,10 +288,11 @@ long RS2_SaveManager::_SaveManager_Idle() {
 }
 
 // _SaveManager_DBG_Profile__15RS2_SaveManagerFv
-// NONMATCHING: 99% register numbering of the string and static base pointers
 long RS2_SaveManager::_SaveManager_DBG_Profile() {
-    long* K = lbl_1_bss_898;
-    char* S = (char*)lbl_1_rodata_7C00;
+    long* K;
+    char* S;
+    S = (char*)lbl_1_rodata_7C00;
+    K = lbl_1_bss_898;
     long r27;
     {
         vector t9c(0.5f, 0.2f, 0.0f);
@@ -600,7 +601,6 @@ long RS2_SaveManager::_SaveManager_Load() {
 }
 
 // _SaveManager_Save__15RS2_SaveManagerFv
-// NONMATCHING: 99.4% register numbering of the time/slot temporaries (r29/r30 swapped)
 long RS2_SaveManager::_SaveManager_Save() {
     if (((long*)m_initVars)[3] != 0) {
         long idx4 = *(long*)UNI(0x138fc) << 2;
@@ -610,35 +610,17 @@ long RS2_SaveManager::_SaveManager_Save() {
     ((long*)m_initVars)[3] = 1;
     SAV_Validate_C();
     long v = TIME_DayGet_C();
-    {
-        long idx = *(long*)UNI(0x138fc) * 0x2c;
-        *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13888) = v;
-    }
+    *(long*)((char*)SCR_go_GetUniverseInit() + *(long*)UNI(0x138fc) * 0x2c + 0x13888) = v;
     v = TIME_MonthGet_C() + 1;
-    {
-        long idx = *(long*)UNI(0x138fc) * 0x2c;
-        *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1388c) = v;
-    }
+    *(long*)((char*)SCR_go_GetUniverseInit() + *(long*)UNI(0x138fc) * 0x2c + 0x1388c) = v;
     v = TIME_YearGet_C();
-    {
-        long idx = *(long*)UNI(0x138fc) * 0x2c;
-        *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13890) = v;
-    }
+    *(long*)((char*)SCR_go_GetUniverseInit() + *(long*)UNI(0x138fc) * 0x2c + 0x13890) = v;
     v = TIME_HourGet_C();
-    {
-        long idx = *(long*)UNI(0x138fc) * 0x2c;
-        *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13894) = v;
-    }
+    *(long*)((char*)SCR_go_GetUniverseInit() + *(long*)UNI(0x138fc) * 0x2c + 0x13894) = v;
     v = TIME_MinuteGet_C();
-    {
-        long idx = *(long*)UNI(0x138fc) * 0x2c;
-        *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13898) = v;
-    }
+    *(long*)((char*)SCR_go_GetUniverseInit() + *(long*)UNI(0x138fc) * 0x2c + 0x13898) = v;
     v = TIME_SecondGet_C();
-    {
-        long idx = *(long*)UNI(0x138fc) * 0x2c;
-        *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x1389c) = v;
-    }
+    *(long*)((char*)SCR_go_GetUniverseInit() + *(long*)UNI(0x138fc) * 0x2c + 0x1389c) = v;
     {
         long idx = *(long*)UNI(0x138fc) * 0x2c;
         SAV_SetSlotUserData_C(*(long*)UNI(0x138fc), 4, *(long*)((char*)SCR_go_GetUniverseInit() + idx + 0x13888));

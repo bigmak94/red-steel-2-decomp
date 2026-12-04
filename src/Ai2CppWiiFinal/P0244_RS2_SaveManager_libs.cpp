@@ -237,13 +237,12 @@ RS2_SaveManager_libs::RS2_SaveManager_libs(SCR* scr) {
 }
 
 
-// NONMATCHING: 83% indexed store form (target uses stwx on a computed index)
 void RS2_SaveManager_libs::SaveManager_SetSlotSelectedAvatar(long i) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
-        UNIVL(0x1387c + UNIVL(0x138fc) * 0x2c) = i;
+        *(long*)((char*)SCR_go_GetUniverseInit() + UNIVL(0x138fc) * 0x2c + 0x1387c) = i;
         if (Global_IsSaveEnabled(m_scr, ObjFromHandle((long)m_obj))) {
-            SAV_SetSlotUserData_C(UNIVL(0x138fc), 100, UNIVL(0x1387c + UNIVL(0x138fc) * 0x2c));
+            SAV_SetSlotUserData_C(UNIVL(0x138fc), 100, *(long*)((char*)SCR_go_GetUniverseInit() + UNIVL(0x138fc) * 0x2c + 0x1387c));
         }
     } else {
         DBG_TraceString_C(m_scr, 0, (char*)"Nand is not Ready, Cannot set Avatar");
@@ -251,13 +250,12 @@ void RS2_SaveManager_libs::SaveManager_SetSlotSelectedAvatar(long i) {
     }
 }
 
-// NONMATCHING: 83% indexed store form (target uses stwx on a computed index)
 void RS2_SaveManager_libs::SaveManager_SetSlotSelectedDifficulty(long i) {
     SCR2CPP_Context ctx(m_scr);
     if (UNIVL(0x13904) == 2) {
-        UNIVL(0x13880 + UNIVL(0x138fc) * 0x2c) = i;
+        *(long*)((char*)SCR_go_GetUniverseInit() + UNIVL(0x138fc) * 0x2c + 0x13880) = i;
         if (Global_IsSaveEnabled(m_scr, ObjFromHandle((long)m_obj))) {
-            SAV_SetSlotUserData_C(UNIVL(0x138fc), 101, UNIVL(0x13880 + UNIVL(0x138fc) * 0x2c));
+            SAV_SetSlotUserData_C(UNIVL(0x138fc), 101, *(long*)((char*)SCR_go_GetUniverseInit() + UNIVL(0x138fc) * 0x2c + 0x13880));
         }
     } else {
         DBG_TraceString_C(m_scr, 0, (char*)"Nand is not Ready, Cannot set Difficulty");
@@ -434,16 +432,14 @@ END:
     ;
 }
 
-// NONMATCHING: 96% frame layout of text temporaries and this/slot register swap
+inline TXT_tt_TextEval_ SM_TxtGet(long id, long rank) { TXT_tt_TextEval_ r; TXT_GetByRank_C(id, rank, &r); return r; }
 unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
     SCR2CPP_Context ctx(m_scr);
-    unsigned short* res;
-    unsigned short* wstr;
-    long lv = slot;
     SCR_wstring2widechar_C((long*)((char*)m_initVars + 0x34), SCR_string2wstring_C((char*)""), 1);
-    long k11 = slot * 11;
-    if (((long*)SCR_go_GetUniverseInit())[k11 + 19997] != 0) {
-        switch (((long*)SCR_go_GetUniverseInit())[k11 + 20001]) {
+    long k = slot * 0x2c;
+    long lv;
+    if (*(long*)((char*)SCR_go_GetUniverseInit() + k + 0x13874) != 0) {
+        switch (*(long*)((char*)SCR_go_GetUniverseInit() + k + 0x13884)) {
         case 0:
             lv = 0x63;
             break;
@@ -470,20 +466,17 @@ unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
             lv = 7;
             break;
         }
+        unsigned short* wstr;
         if (lv != 0x63) {
-            TXT_tt_TextEval_ e1;
-            TXT_GetByRank_C(0x7e3069f9, lv, &e1);
-            TXT_tt_TextEval_ e2 = e1;
+            TXT_tt_TextEval_ e2 = SM_TxtGet(0x7e3069f9, lv);
             wstr = TXT_cwstr_C(&e2);
         } else {
-            TXT_tt_TextEval_ e1;
-            TXT_GetByRank_C(0x29302940, 0, &e1);
-            TXT_tt_TextEval_ e2 = e1;
+            TXT_tt_TextEval_ e2 = SM_TxtGet(0x29302940, 0);
             wstr = TXT_cwstr_C(&e2);
         }
         SCR_wcsappend_ws_C((long*)((char*)m_initVars + 0x34), 0x3c, wstr);
         SCR_wcsappend_ws_C((long*)((char*)m_initVars + 0x34), 0x3c, SCR_string2wstring_C((char*)", "));
-        switch (((long*)SCR_go_GetUniverseInit())[k11 + 20000]) {
+        switch (*(long*)((char*)SCR_go_GetUniverseInit() + k + 0x13880)) {
         case 1:
             lv = 3;
             break;
@@ -494,22 +487,14 @@ unsigned short* RS2_SaveManager_libs::SaveManager_GetSlotString(long slot) {
             lv = 4;
             break;
         }
-        TXT_tt_TextEval_ e3;
-        TXT_GetByRank_C(0x7e306294, lv, &e3);
-        TXT_tt_TextEval_ e4 = e3;
-        wstr = TXT_cwstr_C(&e4);
-        SCR_wcsappend_ws_C((long*)((char*)m_initVars + 0x34), 0x3c, wstr);
-        res = SCR_widechar2wstring_C((long*)((char*)m_initVars + 0x34));
-    } else {
-        TXT_tt_TextEval_ e5;
-        TXT_GetByRank_C(0x113087b2, 0xc, &e5);
-        TXT_tt_TextEval_ e6 = e5;
-        res = TXT_cwstr_C(&e6);
+        TXT_tt_TextEval_ e4 = SM_TxtGet(0x7e306294, lv);
+        SCR_wcsappend_ws_C((long*)((char*)m_initVars + 0x34), 0x3c, TXT_cwstr_C(&e4));
+        return SCR_widechar2wstring_C((long*)((char*)m_initVars + 0x34));
     }
-    return res;
+    TXT_tt_TextEval_ e6 = SM_TxtGet(0x113087b2, 0xc);
+    return TXT_cwstr_C(&e6);
 }
 
-// NONMATCHING: 100.0% (TXT temporaries get different stack slots)
 long RS2_SaveManager_libs::SAV_MagmaCallback(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long* w = (long*)&stk;
@@ -571,10 +556,10 @@ K1_M3:
         return 1;
     }
     if (id == 0x9a169587) {
-        if (IV(0x1c) == 0) {
-            w[0] = 1;
-        } else {
+        if (IV(0x1c) != 0) {
             w[0] = -1;
+        } else {
+            w[0] = 1;
         }
         goto RET0;
     }
@@ -668,14 +653,10 @@ CASE5:
     }
     if (id == 0x790b1976) {
         if (UNIVL(0x138f8) != 0) {
-            TXT_tt_TextEval_ e1;
-            TXT_GetByRank_C(0x7e306294, 1, &e1);
-            TXT_tt_TextEval_ c1 = e1;
+            TXT_tt_TextEval_ c1 = SM_TxtGet(0x7e306294, 1);
             w[0] = SCR_wstring2int_C(TXT_cwstr_C(&c1));
         } else {
-            TXT_tt_TextEval_ e2;
-            TXT_GetByRank_C(0x7e306294, 0, &e2);
-            TXT_tt_TextEval_ c2 = e2;
+            TXT_tt_TextEval_ c2 = SM_TxtGet(0x7e306294, 0);
             w[0] = SCR_wstring2int_C(TXT_cwstr_C(&c2));
         }
         goto RET0;

@@ -284,12 +284,9 @@ END:
     return 2;
 }
 
-// NONMATCHING: 99.2% register allocation of the loop counters / this differs
 long RS2_MultiTimedTrigger::_RS2_Trigger_Exec_Else() {
-    long off4;
-    long r30;
     long i;
-    long off;
+    long r30;
     if (MTI_W(0x9A0) == 0) {
         MTI_W(0x9A0) = 1;
         MTI_F(0x998) = 0.0f;
@@ -301,18 +298,14 @@ long RS2_MultiTimedTrigger::_RS2_Trigger_Exec_Else() {
         MTI_F(0x99C) = MTI_F(0x998);
     }
     r30 = 1;
-    off4 = 0;
-    off = 0;
     for (i = 0; i < 10; i++) {
-        if (*(long*)((char*)m_vars + off4 + 0xBA0) == 0) {
+        if (*(long*)((char*)m_vars + i * 4 + 0xBA0) == 0) {
             r30 = 0;
-            if (*(float*)((char*)m_vars + off4 + 0xB78) <= MTI_F(0x99C) - MTI_F(0x998)) {
-                Trigger_CheckAndExec(*(SCR_tt_Trigger_*)((char*)m_vars + off + 0x2B8));
-                *(long*)((char*)m_vars + off4 + 0xBA0) = 1;
+            if (*(float*)((char*)m_vars + i * 4 + 0xB78) <= MTI_F(0x99C) - MTI_F(0x998)) {
+                Trigger_CheckAndExec(*(SCR_tt_Trigger_*)((char*)m_vars + i * 0xE0 + 0x2B8));
+                *(long*)((char*)m_vars + i * 4 + 0xBA0) = 1;
             }
         }
-        off4 += 4;
-        off += 0xE0;
     }
     TIME_FloatDtDiminution_C(MTI_F(0x998));
     if (r30 != 0) {

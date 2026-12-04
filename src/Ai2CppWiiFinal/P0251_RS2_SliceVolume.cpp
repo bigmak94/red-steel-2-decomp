@@ -307,7 +307,6 @@ long RS2_SliceVolume::_SliceVolume_Loop() {
     }
     return 2;
 }
-// NONMATCHING: 99.6% loop counter/offset register order (li r28/r29 swapped)
 long RS2_SliceVolume::_SliceVolume_Fade() {
     long c;
     if (MV(float, 0x18) > 0.0f) {
@@ -316,9 +315,9 @@ long RS2_SliceVolume::_SliceVolume_Fade() {
         if (MV(float, 0x18) < 3.0f) {
             if (IV(long, 0xF8) == 0) {
                 IV(long, 0xF8) = 1;
-                for (long off = 0, i = 0; i < IV(long, 0x90); i++, off += 4) {
-                    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x74), 3, 0), 0, 1);
-                    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + off + 0x74), 3, 1), 1, 0);
+                for (long i = 0; i < IV(long, 0x90); i++) {
+                    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x74), 3, 0), 0, 1);
+                    VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)*(void**)((char*)m_initVars + i * 4 + 0x74), 3, 1), 1, 0);
                 }
                 VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, MV(long, 0x14)), 0, 1);
                 VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C(m_obj, 3, MV(long, 0x14) + 2), 1, 0);

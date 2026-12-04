@@ -120,3 +120,5 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
 - Logic changes following the binary (round 5 batch 6, review): P0190_libs Enemy_UpdateRafale 0x9A0 timestamp, 0x998
   decrement and parry block inside the time-check if (ran every time); P0194 DealDamage hit count set in if/else,
   hit array is `object hits[20]`.
+- Logic changes following the binary (round 5 batch 9, review): P0241 Wiimote_UpdateWMPPointerValues vAvgUpdate
+  0.05f (was 0.1f); P0259 FakeNpcShadow_UpdateMatFromBone k==0 branch sets f28 = 0.6f, literal vectors, vb0.z = 0.

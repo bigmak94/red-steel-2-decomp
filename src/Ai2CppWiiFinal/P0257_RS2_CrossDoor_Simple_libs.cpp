@@ -304,7 +304,7 @@ void RS2_CrossDoor_Simple_libs::CrossDoor_CloseInstantaneously(long a) {
     }
 }
 
-// NONMATCHING: 99.5% stack slots of the temporaries differ (original declares the result vector first)
+inline __attribute__((always_inline)) vector CD_VAdd(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 long RS2_CrossDoor_Simple_libs::CrossDoor_Simple_UpdateOpeningDoorPosition() {
     SCR2CPP_Context ctx(m_scr);
     float t = VARS(float, 0x88) / VARS(float, 0x8c);
@@ -315,9 +315,7 @@ long RS2_CrossDoor_Simple_libs::CrossDoor_Simple_UpdateOpeningDoorPosition() {
     } else if (t < 0.0f) {
         t = 0.0f;
     }
-    vector p1 = *(vector*)((char*)m_vars + 0x7c) * t;
-    vector p2 = *(vector*)((char*)m_vars + 0x70) * (1.0f - t);
-    vector r(p2.x + p1.x, p2.y + p1.y, p2.z + p1.z);
+    vector r = CD_VAdd(*(vector*)((char*)m_vars + 0x70) * (1.0f - t), *(vector*)((char*)m_vars + 0x7c) * t);
     OBJ_PosSet_C(m_obj, (MTH_tt_Vector3*)&r);
     return flag;
 }

@@ -584,11 +584,14 @@ vector RS2_Input_Wiimote_libs::Wiimote_SmoothPointer(vector v) {
     return ret;
 }
 
-// NONMATCHING: 99.7% stack slots of the loop temporaries are 0x30 off (inline arr cast matched the loop)
 void RS2_Input_Wiimote_libs::InputBase_UpdatePointerValues(float dt) {
     SCR2CPP_Context ctx(m_scr);
     long n = IO_JoystickSampleNumberGet_C(*(long*)((char*)m_vars + 0x20));
     vector sum;
+    vector p;
+    vector c8;
+    vector bc;
+    vector e;
     if (IV(0xE5C) != 0) {
         IV(0xE28) += n;
         IV(0xE28) = MTH_IntMin_C(IV(0xE28), 4);
@@ -629,21 +632,16 @@ void RS2_Input_Wiimote_libs::InputBase_UpdatePointerValues(float dt) {
     FV(0xE60) = sum.z;
     *(float*)((char*)m_vars + 0xC) = sum.x;
     *(float*)((char*)m_vars + 0x10) = sum.y;
-    vector p;
     p = Wiimote_ScaleAndCenterPointer(sum);
-    vector bc;
     if (Wiimote_GetSmoothingFactor() > 1.0f) {
         bc = Wiimote_SmoothPointer(p);
     } else {
         bc = p;
     }
-    vector e;
     e = Wiimote_LimitPointerVector(bc);
-    vector c8;
     c8 = Wiimote_BlendPointer(e, dt);
     if (IV(0xA4) != 0) {
-        vector t14 = Wiimote_BlendPointer(e, dt);
-        e = t14;
+        e = Wiimote_BlendPointer(e, dt);
     }
     *(float*)((char*)m_vars + 0x4) = e.x;
     *(float*)((char*)m_vars + 0x8) = e.y;
@@ -682,7 +680,7 @@ long RS2_Input_Wiimote_libs::Wiimote_UpdateWMPPointerValues() {
     }
     vector avgIn = d4;
     vector avg = vAvgUpdate(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_initVars + 0xE0),
-                            avgIn, vector(0.1f, 0.1f, 0.1f), SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
+                            avgIn, vector(0.05f, 0.05f, 0.05f), SlowMotion_GetRealDT(m_scr, *(object*)&m_obj));
     d4 = avg;
     if (MTH_FloatAbs_C(d4.x) < 1.0f) {
         FV(0x34) = d4.x;

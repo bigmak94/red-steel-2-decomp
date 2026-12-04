@@ -591,7 +591,8 @@ void RS2_Cam_FPS_libs::CamFPS_PostApply() {
 
 // NONMATCHING: 99.4% sk1/sk2 register assignment (mdf vs sk1) and temp slot offsets differ
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
-// NONMATCHING: 99.4%
+inline vector CF_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline void CF_PosSet(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
 void RS2_Cam_FPS_libs::CamFPS_Reset() {
     SCR2CPP_Context ctx(m_scr);
     *(vector*)((char*)m_vars + 0x7f0) = vector(0.0f, 0.0f, 0.0f);
@@ -608,14 +609,13 @@ void RS2_Cam_FPS_libs::CamFPS_Reset() {
     fAvgInit(m_scr, ObjFromHandle(m_obj), *(vector*)((char*)m_vars + 0x6a4), 0.0f);
     fAvgInit(m_scr, ObjFromHandle(m_obj), *(vector*)((char*)m_vars + 0x6b0), 0.0f);
     fAvgInit(m_scr, ObjFromHandle(m_obj), *(vector*)((char*)m_vars + 0x5f8), 1.0f);
+    OBJ* sk1;
     OBJ* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_950, 6, 0);
     if (mdf != 0) {
-        OBJ* sk1 = SKL_ObjGetByChannel_C((SKL*)mdf, 1);
+        sk1 = SKL_ObjGetByChannel_C((SKL*)mdf, 1);
         OBJ* sk2 = SKL_ObjGetByChannel_C((SKL*)mdf, 0x3d);
         if (sk1 != 0 && sk2 != 0) {
-            vector p;
-            OBJ_PosGet_C(sk1, &p);
-            OBJ_PosSet_C(sk2, &p);
+            CF_PosSet(sk2, CF_PosOf(sk1));
             MTH_tt_Matrix44 mt;
             OBJ_RotationGetM44_C(sk1, &mt);
             OBJ_RotationSetM44_C(sk2, &mt);

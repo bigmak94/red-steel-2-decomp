@@ -707,3 +707,18 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - `fmuls (x, k)`: inline `MulK(const vector& v, float k)` applied to a temp vector with a literal k.
 - TOOLING: `fmatch.py check <file> <symbol>` can score differently from a whole-file check (88% vs 99.9% on the same
   source); compare whole-file scores only.
+
+## Round 5 batch 9 (+22 OK; P0250, P0251, P0253, P0257 fully matched)
+- Parameter and a later local sharing a register: declare the local uninitialised (`long lv;`), do not copy the
+  parameter into it (`long lv = slot;` takes a register above `this`).
+- Inlined vector add with result slot first: `inline __attribute__((always_inline)) vector Add(const vector& a,
+  const vector& b) { return vector(a.x+b.x, a.y+b.y, a.z+b.z); }` then `vector r = Add(A*k1, B*k2);`.
+- `vector up(n->x / 4.0f, n->y / 4.0f, (n = &Normed(PosOf(a) - PosOf(b)))->z / 4.0f);`: one named local with temps
+  under it in target order; `x / 4.0f` gives (x, k).
+- A wrapper with a variable float argument CAN be inlined when it returns by value
+  (`inline vector Blend(const vector&, MTH_tt_Vector3*, float)`) and fixes the NRVO return-slot case.
+- `float spd = load; spd *= norm; f(spd * dt);` fixes a commuted fmuls that no ordering of `load*norm*dt` does.
+- TXT_tt_TextEval_ copies: inline by-value `TXT_tt_TextEval_ e = TxtGet(id, rank);` puts the GetByRank slot below
+  the named copies.
+- Open: `this` / string-base register swap (P0244 ReadUserInputfterError): base declared after the context guard
+  gives the registers but moves its lis/addi after the push call.

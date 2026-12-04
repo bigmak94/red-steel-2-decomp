@@ -93,7 +93,7 @@ void FakeNpcShadow_libs::FakeNpcShadow_Update() {
 }
 
 // FakeNpcShadow_UpdatePos__18FakeNpcShadow_libsFl
-// NONMATCHING: 99.4% local vector stack order (a/b construction order)
+inline const vector& FNS_Ref(const vector& v) { return v; }
 void FakeNpcShadow_libs::FakeNpcShadow_UpdatePos(long i) {
     SCR2CPP_Context ctx(m_scr);
     if (FNS_V4(i, 0)) {
@@ -102,84 +102,76 @@ void FakeNpcShadow_libs::FakeNpcShadow_UpdatePos(long i) {
         OBJ_PosGet_C((OBJ*)FNS_V16(i, 0x258), &p1);
         OBJ_PosGet_C((OBJ*)FNS_V4(i, 0), &p0);
         p1.z = p0.z;
-        vector a(0.0f, 1.0f, 0.0f);
-        vector b(0.0f, 0.0f, 1.0f);
-        OBJ_BankingSet_C((OBJ*)FNS_V4(i, 0x168), &b, &a);
+        OBJ_BankingSet_C((OBJ*)FNS_V4(i, 0x168), (MTH_tt_Vector3*)&FNS_Ref(vector(0.0f, 0.0f, 1.0f)), (MTH_tt_Vector3*)&FNS_Ref(vector(0.0f, 1.0f, 0.0f)));
         OBJ_PosSet_C((OBJ*)FNS_V4(i, 0x168), &p1);
     }
 }
 
 // FakeNpcShadow_UpdateMatFromBone__18FakeNpcShadow_libsFll
-// NONMATCHING: 83% out-of-line vector ctors inlined and k-branch layout differs
+// NONMATCHING: 98.4% prologue temp register (add r3 vs r5 for the bones base) and one lis scheduling in the k==0 angle
+inline vector FNS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector FNS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector FNS_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
+inline vector FNS_Rot(const vector& a, float f, const vector& b) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&a, f, (MTH_tt_Vector3*)&b, &r); return r; }
 void FakeNpcShadow_libs::FakeNpcShadow_UpdateMatFromBone(long i, long k) {
     SCR2CPP_Context ctx(m_scr);
-    float f29 = 0.0f;
-    float f28 = 1.0f;
-    float f26 = f29;
-    float f31 = 0.5f;
-    float f27 = f28;
-    float f30 = f31;
-    long* bones = (long*)((char*)m_vars + i * 16 + 0x258);
+    float f31;
+    float f30;
+    float f29;
+    float f28;
+    float f27;
+    float f26;
+    long bk;
+    long off = i * 16;
+    long* bones = (long*)((char*)m_vars + off + 0x258);
     long b0 = bones[0];
-    long bk = bones[k];
+    f29 = 0.0f;
+    f28 = 1.0f;
+    f26 = f29;
+    f31 = 0.5f;
+    f27 = f28;
+    f30 = f31;
+    bk = bones[k];
     if (b0 == 0) {
         return;
     }
     if (bk == 0) {
         return;
     }
-    vector p0;
-    OBJ_PosGet_C((OBJ*)b0, &p0);
+    vector vc8;
     vector vbc;
-    vbc = p0;
-    if ((unsigned long)(k - 1) <= 1) {
-        vector v8c;
-        OBJ_PosGet_C((OBJ*)bk, &v8c);
-        vector v98 = vbc - v8c;
-        vector vc8;
-        vc8 = v98;
-        vector v80;
-        OBJ_SightGet_C((OBJ*)bk, &v80);
-        vector vb0;
-        vb0 = v80;
-        vb0.z = f29;
+    vector vb0;
+    vbc = FNS_PosOf((OBJ*)b0);
+    switch (k) {
+    case 1:
+    case 2:
+        vc8 = vbc - FNS_PosOf((OBJ*)bk);
+        vb0 = FNS_SightOf((OBJ*)bk);
+        vb0.z = 0.0f;
         if (MTH_VecNullEpsilon_C(&vb0) == 0) {
             f26 = MTH_VecNorm_C(&vb0);
-            vector v68 = vector(f29, f29, f28);
-            vector v74 = vector(f29, f28, f29);
-            f29 = MTH_VecAngle_C(&v74, &vb0, &v68);
-            vector v50 = vector(0.0f, 0.0f, f28);
-            vector v5c;
-            MTH_VecRotate_C(&vc8, f29, &v50, &v5c);
-            vc8 = v5c;
+            f29 = MTH_VecAngle_C((MTH_tt_Vector3*)&FNS_Ref(vector(0.0f, 1.0f, 0.0f)), &vb0, (MTH_tt_Vector3*)&FNS_Ref(vector(0.0f, 0.0f, 1.0f)));
+            vc8 = FNS_Rot(vc8, f29, vector(0.0f, 0.0f, 1.0f));
             f29 = 180.0f * f29 / 3.14159265f;
         }
         f28 = 1.0f;
         f27 = f28 - 0.5f * f26;
         f31 = vc8.x * f28 + f31;
         f30 = f30 + (vc8.y * f27 - 0.05f * f26);
-    } else if (k == 0) {
-        vector v2c;
-        OBJ_PosGet_C((OBJ*)FNS_VAR(0x258 + i * 16 + 12), &v2c);
-        vector v38 = v2c - vbc;
-        vector v44;
-        MTH_VecNormalize_C(&v38, &v44);
-        vector vb0;
-        vb0 = v44;
-        vb0.z = f29;
-        float nrm = MTH_VecNorm_C(&vb0);
-        f27 = 0.8f - 0.55f * nrm;
+        break;
+    case 0:
+        vb0 = FNS_Normed(FNS_PosOf((OBJ*)*(long*)((char*)m_vars + off + 0x264)) - vbc);
+        vb0.z = 0.0f;
+        f27 = 0.8f - 0.55f * MTH_VecNorm_C(&vb0);
+        f28 = 0.6f;
         if (f27 > f28) {
-            vector v20;
-            OBJ_SightGet_C((OBJ*)bk, &v20);
-            vb0 = v20;
-            vb0.z = f29;
+            vb0 = FNS_SightOf((OBJ*)bk);
+            vb0.z = 0.0f;
         }
         if (MTH_VecNullEpsilon_C(&vb0) == 0) {
-            vector v8b(0.0f, 0.0f, 1.0f);
-            vector v14b(0.0f, 1.0f, 0.0f);
-            f29 = 180.0f * MTH_VecAngle_C(&v14b, &vb0, &v8b) / 3.14159265f;
+            f29 = 180.0f * MTH_VecAngle_C((MTH_tt_Vector3*)&FNS_Ref(vector(0.0f, 1.0f, 0.0f)), &vb0, (MTH_tt_Vector3*)&FNS_Ref(vector(0.0f, 0.0f, 1.0f))) / 3.14159265f;
         }
+        break;
     }
     long anim = FNS_V4(i, 0x1e0);
     MATANIM_SUBTEX_SetFloat_C(anim, 0, k, 0x19, -f29);
