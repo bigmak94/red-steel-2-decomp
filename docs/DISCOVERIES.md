@@ -943,3 +943,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   if (IsSet(lk)) f((OBJ*)lk.m_handle);` (init form takes a top slot and a single load).
 - A field cached in a local and used twice with swapped registers: re-read the field at each use.
 - Tooling: in-place variant tools should retry the file write (transient "OSError: Invalid argument" on Windows).
+
+## Round 6 batch 8 (P0368 GEEA Mover 38 -> 39, P0340 EnemyPositioning 37 -> 41)
+- A "constant base pointer" local (`unsigned long* K = lbl_bss`) misplaced among compiler temps is usually the pooled
+  base: separate statics in address order + the three pooling pragmas (fmatch accepts the `...bss.0` base).
+- Fixed-stride records inside m_initVars: array-of-struct view `((View*)m_initVars)->r[k].off` keeps only m_initVars in
+  a register and re-adds the index per use like the original; `(char*)m_initVars + k*S + D` caches base+offset.
+- `bestD == -1.0f` inside a loop: write the literal, not a named local (named local leaves a dead lis in a saved reg).
+- `float circ = r * K;` named once and reused in two divisions fixed a swapped float register order.

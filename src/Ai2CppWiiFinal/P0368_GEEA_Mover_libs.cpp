@@ -1,3 +1,7 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
+// (pool_data: the original addresses 3+ statics of a unit through one compiler base; statics defined separately in address order)
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 #include "ai2cpp/damage.h"
@@ -623,23 +627,19 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 SCR* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetUniverseInit();
 
-static unsigned long lbl_1_bss_D98[8];
+static unsigned long lbl_1_bss_D98, lbl_1_bss_D9C, lbl_1_bss_DA0, lbl_1_bss_DA4, lbl_1_bss_DA8, lbl_1_bss_DAC, lbl_1_bss_DB0;
 static unsigned long lbl_1_bss_DB8;
 
 // GEEA_Mover_Functions_Hit_StaticInit__15GEEA_Mover_libsFv
-#pragma push
-#pragma opt_propagation off
 void GEEA_Mover_libs::GEEA_Mover_Functions_Hit_StaticInit() {
-    unsigned long* p = lbl_1_bss_D98;
-    p[6] = 0x10000119;
-    p[5] = 0x10000136;
-    p[4] = (unsigned long)LOA_pt_KeySearchRealAddress(0x1000014e, 0);
-    p[3] = 0xa930001a;
-    p[2] = 0x073001d0;
-    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0xa9300199, 0);
+    lbl_1_bss_DB0 = 0x10000119;
+    lbl_1_bss_DAC = 0x10000136;
+    lbl_1_bss_DA8 = (unsigned long)LOA_pt_KeySearchRealAddress(0x1000014e, 0);
+    lbl_1_bss_DA4 = 0xa930001a;
+    lbl_1_bss_DA0 = 0x073001d0;
+    lbl_1_bss_D9C = (unsigned long)LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_D98 = (unsigned long)LOA_pt_KeySearchRealAddress(0xa9300199, 0);
 }
-#pragma pop
 
 // GEEA_Mover_Functions_Hit_Init__15GEEA_Mover_libsFP3SCR
 long GEEA_Mover_libs::GEEA_Mover_Functions_Hit_Init(SCR* scr) { return 0; }
@@ -784,7 +784,7 @@ void GEEA_Mover_libs::Geea_Enemy_SuggestPlayerToParry() {
     if (ang < 0.0f) mode = 1;
     else mode = 2;
     ((RS2_Hud_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->Hud_SetWarningBack(mode, 0x7f);
-    *(long*)((char*)m_initVars + 0xbb4) = ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D98[0], 0, 0)))->GeeaManager_SetTargetToParry(ObjMe());
+    *(long*)((char*)m_initVars + 0xbb4) = ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D98, 0, 0)))->GeeaManager_SetTargetToParry(ObjMe());
 }
 
 // Geea_Enemy_SuggestPlayerToParryUpdate__15GEEA_Mover_libsFv
@@ -805,7 +805,7 @@ LA:
 L978:
     if (*(long*)((char*)m_initVars + 0xbb4) == 0) goto END;
     *(long*)((char*)m_initVars + 0xbb4) = 0;
-    ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D98[0], 0, 0)))->GeeaManager_ResetTargetToParry(ObjMe());
+    ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D98, 0, 0)))->GeeaManager_ResetTargetToParry(ObjMe());
 END:
     ;
 }
@@ -995,9 +995,7 @@ inline vector EX_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, &r); return r; }
 inline long EX_PosOverlap(ZDE* z, const vector& p) { return ZDE_ZdePosOverlap_C(z, (MTH_tt_Vector3*)&p); }
 
 /// GEEA_Mover_Explode__15GEEA_Mover_libsFv
-// NONMATCHING: 99.6% r28/r29 swapped between the statics base and the refs[] base
 void GEEA_Mover_libs::GEEA_Mover_Explode() {
-    unsigned long* K = lbl_1_bss_D98;
     SCR2CPP_Context ctx(m_scr);
     GEEA_Mover_Functions_Sound_OnExplode();
     GEEA_Mover_Functions_StopSound_OnExplode();
@@ -1010,7 +1008,7 @@ void GEEA_Mover_libs::GEEA_Mover_Explode() {
         IVL(0x290) = -1;
     }
     if (IVF(0x608) == -1.0f && IVF(0x604) == -1.0f) {
-        ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->GeeaManager_UnactiveEnemy(ObjMe());
+        ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D98, 0, 0)))->GeeaManager_UnactiveEnemy(ObjMe());
         GEEA_Mover_DropReward();
         return;
     }
@@ -1038,16 +1036,16 @@ void GEEA_Mover_libs::GEEA_Mover_Explode() {
             n = ZDE_ZdeMdfGetAllOverlaps_C(z, (OBJ**)refs, 0x1c, 1);
         }
         if (IVF(0x608) != -1.0f) {
-            if (EX_PosOverlap(z, EX_PosOf((OBJ*)K[4]))) {
-                refs[n++].m_handle = (void*)K[4];
+            if (EX_PosOverlap(z, EX_PosOf((OBJ*)lbl_1_bss_DA8))) {
+                refs[n++].m_handle = (void*)lbl_1_bss_DA8;
             }
         }
     }
-    ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->GeeaManager_UnactiveEnemy(ObjMe());
+    ((Geea_Manager_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D98, 0, 0)))->GeeaManager_UnactiveEnemy(ObjMe());
     if (z) {
         for (i = 0; i < n; i++) {
             *(vector*)((char*)m_initVars + 0x70) = EX_PosOf((OBJ*)refs[i].m_handle) - GEEA_Mover_Functions_GetCurrentRealPosition();
-            if ((OBJ*)refs[i].m_handle == (OBJ*)K[4]) {
+            if ((OBJ*)refs[i].m_handle == (OBJ*)lbl_1_bss_DA8) {
                 if (IVF(0x600) > 0.0f) {
                     float sd = OBJ_SqrDist_C(m_obj, (OBJ*)refs[i].m_handle);
                     if (IVF(0x600) * IVF(0x600) < sd) continue;
@@ -1068,7 +1066,7 @@ void GEEA_Mover_libs::GEEA_Mover_Explode() {
                 EX_NAT(pmdf)->Cast_Damage_LIB()->Actor_TakeDamage(*(S_DamageContext*)((char*)m_initVars + 0x24));
             } else {
                 if (IVF(0x604) == -1.0f) continue;
-                void* mdf = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), refs[i], K[2]);
+                void* mdf = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), refs[i], lbl_1_bss_DA0);
                 if (!mdf) continue;
                 IVF(0x5c) = IVF(0x604);
                 if (!EX_NAT(mdf)->Actor_IsActive()) continue;
@@ -1093,13 +1091,12 @@ float MTH_FloatRand_C(float a, float b);
 inline vector EX_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, &r); return r; }
 #define TD_MV(off) (*(float*)((char*)m_vars + (off)))
 #define TD_IVV(off) (*(vector*)((char*)m_initVars + (off)))
-// NONMATCHING: 99.8% m_initVars CSE temp of the MoveHit arguments lands in r30 instead of r28
+// NONMATCHING: 99.9% m_initVars CSE temp of the MoveHit arguments lands in r30 instead of r28
 void GEEA_Mover_libs::Actor_TakeDamage(S_DamageContext c) {
-    unsigned long* K = lbl_1_bss_D98;
     SCR2CPP_Context ctx(m_scr);
     float dmg = c.f38;
     if (c.w08 == 0xb) return;
-    if (c.o0.m_handle != 0 && OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), c.o0, K[3])) return;
+    if (c.o0.m_handle != 0 && OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), c.o0, lbl_1_bss_DA4)) return;
     if (Actor_IsActive()) {
         if (GEEA_Mover_GonnaToExplode()) return;
         void* src = c.o0.m_handle;
@@ -1113,7 +1110,7 @@ void GEEA_Mover_libs::Actor_TakeDamage(S_DamageContext c) {
             IVF(0x7b4) = 0.0f;
         }
         IVL(0x7a4) = 1;
-        void* pl = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), c.o0, K[5]);
+        void* pl = OBJ_GetModifier(m_scr, ObjFromPtr(m_obj), c.o0, lbl_1_bss_DAC);
         if (pl) {
             float atk = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)pl))->PawnPlr_GetAttackID();
             if (IVL(0x654) == 0) {
@@ -1222,7 +1219,7 @@ void GEEA_Mover_libs::Actor_TakeDamage(S_DamageContext c) {
             }
         }
         if (TD_MV(8) > 0.0f && TD_MV(8) - IVF(0xd0) <= 0.0f) {
-            ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)K[1], 0, 0)))->RS2_AutoTracking_Notify_DroneKilled();
+            ((RS2_AutoTracking_libs*)SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_D9C, 0, 0)))->RS2_AutoTracking_Notify_DroneKilled();
             IVL(0x628) = 1;
             Geea_EmptyLifeBar();
             GEEA_Mover_Functions_Sound_OnGonnaExplode();
@@ -1399,7 +1396,6 @@ float TIME_Get_C();
 float TIME_GetDT_C();
 long RAY_GMat_Geti_C(long a);
 void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
-static unsigned long lbl_1_bss_DB0;
 struct RS2_Pawn_libs {
     void Pawn_SetImpactAreaColmap(object);
 };

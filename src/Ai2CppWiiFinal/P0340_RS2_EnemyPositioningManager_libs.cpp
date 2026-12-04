@@ -99,42 +99,41 @@ public:
     object PC_GetPawnObj();
 };
 
-// NONMATCHING: 94.2% loop/vector temporary stack slots and register allocation differ
+inline const vector& EPM_Ref(const vector& v) { return v; }
 long RS2_EnemyPositioningManager_libs::EPM_CircleInit(EPM_Circle& c, long n) {
     SCR2CPP_Context ctx(m_scr);
-    long count = (long)((c.f0 * 6.2831855f) / ((2.0f * c.fc) * c.f8));
+    float circ = c.f0 * 6.2831855f;
+    long count = (long)(circ / ((2.0f * c.fc) * c.f8));
     if ((unsigned long)(count - 1) > 0x7f) {
         return 0;
     }
     c.count = count;
     c.start = *(long*)((char*)m_initVars + 0x2c3c);
-    float step = (c.f0 * 6.2831855f) / (float)count;
+    float step = circ / (float)count;
     float stepRad = step / c.f0;
     object t;
     t.m_handle = m_obj;
     float start = DegToRad(m_scr, t, c.f4);
-    long off = c.start * 0x58;
     for (long i = c.start; i < c.start + count; i++) {
         float ang = stepRad * (float)i + start;
-        *(float*)((char*)m_initVars + off + 0x3c) = c.f0 * MTH_FloatCos_C(ang);
+        *(float*)((char*)m_initVars + i * 0x58 + 0x3c) = c.f0 * MTH_FloatCos_C(ang);
         ang = stepRad * (float)i + start;
-        *(float*)((char*)m_initVars + off + 0x40) = c.f0 * MTH_FloatSin_C(ang);
-        *(float*)((char*)m_initVars + off + 0x44) = 0.25f;
+        *(float*)((char*)m_initVars + i * 0x58 + 0x40) = c.f0 * MTH_FloatSin_C(ang);
+        *(float*)((char*)m_initVars + i * 0x58 + 0x44) = 0.25f;
         vector nrm;
-        MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + off + 0x3c), &nrm);
-        vector up(0.0f, 0.0f, 1.0f);
         vector rt;
+        MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + i * 0x58 + 0x3c), &nrm);
+        vector up(0.0f, 0.0f, 1.0f);
         MTH_VecCrossProduct_C(&nrm, &up, &rt);
-        *(vector*)((char*)m_initVars + off + 0x48) = *(vector*)((char*)m_initVars + off + 0x3c) + (nrm + rt) * c.fc;
-        *(vector*)((char*)m_initVars + off + 0x54) = *(vector*)((char*)m_initVars + off + 0x3c) + vector(nrm.x - rt.x, nrm.y - rt.y, nrm.z - rt.z) * c.fc;
-        *(vector*)((char*)m_initVars + off + 0x60) = vector(0.0f, 0.0f, 0.0f);
-        *(vector*)((char*)m_initVars + off + 0x6c) = vector(0.0f, 0.0f, 0.0f);
-        *(long*)((char*)m_initVars + off + 0x78) = 1;
-        *(long*)((char*)m_initVars + off + 0x80) = 0;
-        *(long*)((char*)m_initVars + off + 0x84) = 0;
-        *(long*)((char*)m_initVars + off + 0x38) = n;
-        *(float*)((char*)m_initVars + off + 0x88) = 0.0f;
-        off += 0x58;
+        *(vector*)((char*)m_initVars + i * 0x58 + 0x48) = *(vector*)((char*)m_initVars + i * 0x58 + 0x3c) + (nrm + rt) * c.fc;
+        *(vector*)((char*)m_initVars + i * 0x58 + 0x54) = *(vector*)((char*)m_initVars + i * 0x58 + 0x3c) + EPM_Ref(vector(nrm.x - rt.x, nrm.y - rt.y, nrm.z - rt.z)) * c.fc;
+        *(vector*)((char*)m_initVars + i * 0x58 + 0x60) = vector(0.0f, 0.0f, 0.0f);
+        *(vector*)((char*)m_initVars + i * 0x58 + 0x6c) = vector(0.0f, 0.0f, 0.0f);
+        *(long*)((char*)m_initVars + i * 0x58 + 0x78) = 1;
+        *(long*)((char*)m_initVars + i * 0x58 + 0x80) = 0;
+        *(long*)((char*)m_initVars + i * 0x58 + 0x84) = 0;
+        *(long*)((char*)m_initVars + i * 0x58 + 0x38) = n;
+        *(float*)((char*)m_initVars + i * 0x58 + 0x88) = 0.0f;
     }
     *(long*)((char*)m_initVars + 0x2c3c) += count;
     return 1;
@@ -230,7 +229,7 @@ long RS2_EnemyPositioningManager_libs::EPM_GetAvailableSlot(object o, long mask,
     return -1;
 }
 
-// NONMATCHING: 93.7% float register allocation (-1.0f constant address kept in r23 in the original)
+// NONMATCHING: 99.4% f29/f30 swapped between the squared radius d and bestD (the in-loop -1.0f literal compare is right)
 long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long a, float d, long b) {
     SCR2CPP_Context ctx(m_scr);
     long i;
@@ -240,8 +239,7 @@ long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long
     if (o.m_handle != 0) {
         OBJ_PosGet_C((OBJ*)o.m_handle, &pos);
         float bestD = -1.0f;
-        float neg1 = -1.0f;
-        float maxD2 = d * d;
+        d *= d;
         long idx = -1;
         OBJ_SightGet_C(m_obj, &sight);
         for (i = 0; i < *(long*)((char*)m_initVars + 0x2c3c); i++) {
@@ -251,8 +249,8 @@ long RS2_EnemyPositioningManager_libs::EPM_GetNearSlot(object o, long mask, long
                         if (((EPM_Slot*)((char*)m_initVars + i * 0x58))->f7c == 1 || a == 0) {
                             vector t2 = ((EPM_Slot*)((char*)m_initVars + i * 0x58))->off + ((EPM_Slot*)((char*)m_initVars + i * 0x58))->pos;
                             float d2 = MTH_VecSqrDistance_C(&pos, &t2);
-                            if (d2 <= maxD2) {
-                                if (d2 < bestD || bestD == neg1) {
+                            if (d2 <= d) {
+                                if (d2 < bestD || bestD == -1.0f) {
                                     bestD = d2;
                                     idx = i;
                                 }
@@ -334,60 +332,54 @@ void RS2_EnemyPositioningManager_libs::EPM_Accessor_StaticInit() {}
 #pragma dont_inline on
 long RS2_EnemyPositioningManager_libs::EPM_Accessor_Init(SCR* scr) { return 0; }
 #pragma dont_inline off
-// NONMATCHING: 85.3% vector temporary stack layout and float compare form differ
+// (fixed two inverted float guards: the update runs when the timer is <= 0, and the in-front flag is cleared when dot <= 0.8)
+// Slot records as an array view (stride 0x58 from m_initVars+0x38): r[k].off forms keep only m_initVars in a register.
+struct EPM_Rec { long type; vector pos; vector v48; vector v54; vector v60; vector off; long f78; long f7c; long f80; long owner; float frac; float score; };
+struct EPM_RecView { char pad[0x38]; EPM_Rec r[128]; };
+#define EPM_R(i) (((EPM_RecView*)m_initVars)->r[i])
 void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate(EPM_Circle& c, long flag) {
     SCR2CPP_Context ctx(m_scr);
-    long off = c.start * 0x58;
     for (long k = c.start; k < c.start + c.count; k++) {
-        *(float*)((char*)m_initVars + off + 0x88) = *(float*)((char*)m_initVars + off + 0x88) - TIME_GetDT_C();
-        if (*(float*)((char*)m_initVars + off + 0x88) > 0.0f) {
-            *(vector*)((char*)m_initVars + off + 0x6c) = *(vector*)((char*)m_initVars + 0x20);
-            *(long*)((char*)m_initVars + off + 0x7c) = 1;
+        *(float*)((char*)m_initVars + k * 0x58 + 0x88) -= TIME_GetDT_C();
+        if (*(float*)((char*)m_initVars + k * 0x58 + 0x88) <= 0.0f) {
+            vector va4;
+            vector v98;
             vector v8c;
-            MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + off + 0x3c), &v8c);
+            vector v80;
+            *(vector*)((char*)m_initVars + k * 0x58 + 0x6c) = *(vector*)((char*)m_initVars + 0x20);
+            *(long*)((char*)m_initVars + k * 0x58 + 0x7c) = 1;
+            MTH_VecNormalize_C((MTH_tt_Vector3*)((char*)m_initVars + k * 0x58 + 0x3c), &v8c);
             if (flag != 0) {
-                *(float*)((char*)m_initVars + off + 0x8c) = MTH_VecDotProduct_C((MTH_tt_Vector3*)((char*)m_initVars + 0x2c), &v8c);
-                if (*(float*)((char*)m_initVars + off + 0x8c) > 0.8f) {
-                    *(long*)((char*)m_initVars + off + 0x7c) = 0;
+                *(float*)((char*)m_initVars + k * 0x58 + 0x8c) = MTH_VecDotProduct_C((MTH_tt_Vector3*)((char*)m_initVars + 0x2c), &v8c);
+                if (*(float*)((char*)m_initVars + k * 0x58 + 0x8c) <= 0.8f) {
+                    *(long*)((char*)m_initVars + k * 0x58 + 0x7c) = 0;
                 }
             }
             SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
             SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-            vector up(0.0f, 0.0f, 1.0f);
-            vector v50 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x3c);
-            vector v5c = v50 + up;
-            vector va4;
-            va4 = v5c;
-            vector v20(0.0f, 0.0f, 10.0f);
-            vector v2c = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x3c);
-            vector v38 = v2c - v20;
-            vector v98;
-            v98 = v38;
-            vector v14 = v98 - va4;
-            if (RAY_CastWorld_C(&va4, &v14, 0) != 0) {
-                vector v80;
+            va4 = EPM_R(k).off + EPM_R(k).pos + vector(0.0f, 0.0f, 1.0f);
+            v98 = EPM_R(k).off + EPM_R(k).pos - vector(0.0f, 0.0f, 10.0f);
+            if (RAY_CastWorld_C(&va4, &(v98 - va4), 0) != 0) {
                 RAY_PosGet_C(&v80);
-                *(float*)((char*)m_initVars + off + 0x68) = 0.1f + (v80.z - (((vector*)((char*)m_initVars + off + 0x6c))->z + ((vector*)((char*)m_initVars + off + 0x3c))->z));
+                *(float*)((char*)m_initVars + k * 0x58 + 0x68) = 0.1f + (v80.z - (((vector*)((char*)m_initVars + k * 0x58 + 0x6c))->z + ((vector*)((char*)m_initVars + k * 0x58 + 0x3c))->z));
             } else {
-                *(float*)((char*)m_initVars + off + 0x68) = 0.1f;
+                *(float*)((char*)m_initVars + k * 0x58 + 0x68) = 0.1f;
             }
-            *(long*)((char*)m_initVars + off + 0x80) = 0;
-            vector v8 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x3c);
-            vector v74 = v8 + *(vector*)((char*)m_initVars + off + 0x60);
+            *(long*)((char*)m_initVars + k * 0x58 + 0x80) = 0;
+            vector v74 = EPM_R(k).off + EPM_R(k).pos + EPM_R(k).v60;
             GRI* grid = GRID_GetBestGrid_C(&v74);
             if (grid != 0) {
                 vector v68;
                 GRID_PosGet_C(grid, &v74, &v68);
                 if (MTH_FloatAbs_C(v74.z - v68.z) < 1.0f) {
                     if (GRID_CapaGet_C(&v74) != 1) {
-                        *(long*)((char*)m_initVars + off + 0x80) = 1;
+                        *(long*)((char*)m_initVars + k * 0x58 + 0x80) = 1;
                     }
                 }
             } else {
-                *(long*)((char*)m_initVars + off + 0x80) = 1;
+                *(long*)((char*)m_initVars + k * 0x58 + 0x80) = 1;
             }
         }
-        off += 0x58;
     }
 }
 
@@ -428,24 +420,20 @@ void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate_Position(EPM_Circle& c, 
 }
 
 #pragma dont_inline off
-// NONMATCHING: 87.9% vector temporary stack layout and expression order differ
+#define COL_V(o) EPM_R(idx).o
 void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate_Col(EPM_Circle& c, long flag) {
     SCR2CPP_Context ctx(m_scr);
-    long off = *(long*)((char*)m_initVars + 0x2c38) * 0x58;
+    vector f8;
+    vector ec;
+    vector e0;
+    long idx = *(long*)((char*)m_initVars + 0x2c38);
+    long off = idx * 0x58;
     *(long*)((char*)m_initVars + off + 0x80) = 1;
     SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
     SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-    vector up(0.0f, 0.0f, 1.0f);
-    vector c8 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x3c);
-    vector d4 = c8 + up;
-    vector f8 = d4;
-    vector v98(0.0f, 0.0f, 10.0f);
-    vector a4 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x3c);
-    vector b0 = a4 - v98;
-    vector ec = b0;
-    vector v8c = ec - f8;
-    if (RAY_CastWorld_C(&f8, &v8c, 0) != 0) {
-        vector e0;
+    f8 = COL_V(off) + COL_V(pos) + vector(0.0f, 0.0f, 1.0f);
+    ec = COL_V(off) + COL_V(pos) - vector(0.0f, 0.0f, 10.0f);
+    if (RAY_CastWorld_C(&f8, &(ec - f8), 0) != 0) {
         RAY_PosGet_C(&e0);
         *(float*)((char*)m_initVars + off + 0x68) = 0.1f + (e0.z - (((vector*)((char*)m_initVars + off + 0x6c))->z + ((vector*)((char*)m_initVars + off + 0x3c))->z));
     } else {
@@ -454,43 +442,33 @@ void RS2_EnemyPositioningManager_libs::EPM_CircleUpdate_Col(EPM_Circle& c, long 
     }
     *(float*)((char*)m_initVars + off + 0x88) = 0.25f + *(float*)((char*)m_initVars + off + 0x88);
     if (*(long*)((char*)m_initVars + off + 0x80) != 0) {
-        f8 = *(vector*)((char*)m_initVars + off + 0x6c);
-        f8.z = f8.z + 0.25f;
+        f8 = COL_V(off);
+        f8.z += 0.25f;
         *(long*)((char*)m_initVars + off + 0x80) = 1;
-        vector v74 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x48);
-        vector v80 = v74 + *(vector*)((char*)m_initVars + off + 0x60);
-        ec = v80;
+        ec = COL_V(off) + COL_V(v48) + COL_V(v60);
         SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
         SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-        vector v68 = ec - f8;
-        if (RAY_CastWorld_C(&f8, &v68, 0) != 0) {
+        if (RAY_CastWorld_C(&f8, &(ec - f8), 0) != 0) {
             *(long*)((char*)m_initVars + off + 0x80) = 0;
         } else {
-            vector v50 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x54);
-            vector v5c = v50 + *(vector*)((char*)m_initVars + off + 0x60);
-            ec = v5c;
+            ec = COL_V(off) + COL_V(v54) + COL_V(v60);
             SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
             SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-            vector v44 = ec - f8;
-            if (RAY_CastWorld_C(&f8, &v44, 0) != 0) {
+            if (RAY_CastWorld_C(&f8, &(ec - f8), 0) != 0) {
                 *(long*)((char*)m_initVars + off + 0x80) = 0;
             } else {
-                vector v2c = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x48);
-                vector v38 = v2c + *(vector*)((char*)m_initVars + off + 0x60);
-                f8 = v38;
-                vector v14 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x54);
-                vector v20 = v14 + *(vector*)((char*)m_initVars + off + 0x60);
-                ec = v20;
+                f8 = COL_V(off) + COL_V(v48) + COL_V(v60);
+                ec = COL_V(off) + COL_V(v54) + COL_V(v60);
                 SCR_AddFilter_C(0x10001, 0x14, 0, 0, 0);
                 SCR_AddFilter_C(0x90001, 0, 0, 0, 0);
-                vector v8 = ec - f8;
-                if (RAY_CastWorld_C(&f8, &v8, 0) != 0) {
+                if (RAY_CastWorld_C(&f8, &(ec - f8), 0) != 0) {
                     *(long*)((char*)m_initVars + off + 0x80) = 0;
                 }
             }
         }
     }
 }
+#undef COL_V
 
 #pragma dont_inline off
 static char lbl_1_rodata_C058[] = "EPM_RayCasting";
@@ -536,62 +514,35 @@ void RS2_EnemyPositioningManager_libs::EPM_Update_StaticInit() {}
 long RS2_EnemyPositioningManager_libs::EPM_Update_Init(SCR* scr) { return 0; }
 #pragma dont_inline off
 
-// NONMATCHING: 96.5% radius spill and colour temporary layout differ
+inline MTH_tt_Vector3* EPM_VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
 void RS2_EnemyPositioningManager_libs::EPM_CircleDisplay(EPM_Circle& c) {
     SCR2CPP_Context ctx(m_scr);
-    long i = c.start;
-    long off = i * 0x58;
-    for (; i < c.start + c.count; i++) {
-        vector v80 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x3c);
-        vector v8c = v80 + *(vector*)((char*)m_initVars + off + 0x60);
+    for (long i = c.start; i < c.start + c.count; i++) {
         vector b0;
-        b0 = v8c;
-        vector v68 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x48);
-        vector v74 = v68 + *(vector*)((char*)m_initVars + off + 0x60);
         vector a4;
-        a4 = v74;
-        vector v50 = *(vector*)((char*)m_initVars + off + 0x6c) + *(vector*)((char*)m_initVars + off + 0x54);
-        vector v5c = v50 + *(vector*)((char*)m_initVars + off + 0x60);
         vector c98;
-        c98 = v5c;
-        if (*(long*)((char*)m_initVars + off + 0x80) != 0) {
-            if (*(long*)((char*)m_initVars + off + 0x78) != 0) {
-                if (*(long*)((char*)m_initVars + off + 0x7c) != 0) {
-                    unsigned long col = COLOR_SetRGBA_C(0, 0xff, 0, 0x80);
-                    float rad = c.fc;
-                    vector up(0.0f, 0.0f, 1.0f);
-                    DBG_RenderDisc_C(m_scr, &b0, &up, rad, col);
+        b0 = EPM_R(i).off + EPM_R(i).pos + EPM_R(i).v60;
+        a4 = EPM_R(i).off + EPM_R(i).v48 + EPM_R(i).v60;
+        c98 = EPM_R(i).off + EPM_R(i).v54 + EPM_R(i).v60;
+        if (EPM_R(i).f80 != 0) {
+            if (EPM_R(i).f78 != 0) {
+                if (EPM_R(i).f7c != 0) {
+                    { unsigned long col = COLOR_SetRGBA_C(0, 0xff, 0, 0x80); float rad = c.fc; DBG_RenderDisc_C(m_scr, &b0, EPM_VP(vector(0.0f, 0.0f, 1.0f)), rad, col); }
                 } else {
-                    unsigned long col = COLOR_SetRGBA_C(0, 0x40, 0, 0x80);
-                    float rad = c.fc;
-                    vector up(0.0f, 0.0f, 1.0f);
-                    DBG_RenderDisc_C(m_scr, &b0, &up, rad, col);
+                    { unsigned long col = COLOR_SetRGBA_C(0, 0x40, 0, 0x80); float rad = c.fc; DBG_RenderDisc_C(m_scr, &b0, EPM_VP(vector(0.0f, 0.0f, 1.0f)), rad, col); }
                 }
-            } else if (*(long*)((char*)m_initVars + off + 0x84) != 0) {
-                if (*(long*)((char*)m_initVars + off + 0x7c) != 0) {
-                    unsigned long col = COLOR_SetRGBA_C(0, 0, 0xff, 0x80);
-                    float rad = c.fc;
-                    vector up(0.0f, 0.0f, 1.0f);
-                    DBG_RenderDisc_C(m_scr, &b0, &up, rad, col);
+            } else if (EPM_R(i).owner != 0) {
+                if (EPM_R(i).f7c != 0) {
+                    { unsigned long col = COLOR_SetRGBA_C(0, 0, 0xff, 0x80); float rad = c.fc; DBG_RenderDisc_C(m_scr, &b0, EPM_VP(vector(0.0f, 0.0f, 1.0f)), rad, col); }
                 } else {
-                    unsigned long col = COLOR_SetRGBA_C(0, 0, 0x40, 0x80);
-                    float rad = c.fc;
-                    vector up(0.0f, 0.0f, 1.0f);
-                    DBG_RenderDisc_C(m_scr, &b0, &up, rad, col);
+                    { unsigned long col = COLOR_SetRGBA_C(0, 0, 0x40, 0x80); float rad = c.fc; DBG_RenderDisc_C(m_scr, &b0, EPM_VP(vector(0.0f, 0.0f, 1.0f)), rad, col); }
                 }
             } else {
-                unsigned long col = COLOR_SetRGBA_C(0xff, 0xff, 0xff, 0x80);
-                    float rad = c.fc;
-                vector up(0.0f, 0.0f, 1.0f);
-                DBG_RenderDisc_C(m_scr, &b0, &up, rad, col);
+                { unsigned long col = COLOR_SetRGBA_C(0xff, 0xff, 0xff, 0x80); float rad = c.fc; DBG_RenderDisc_C(m_scr, &b0, EPM_VP(vector(0.0f, 0.0f, 1.0f)), rad, col); }
             }
         } else {
-            unsigned long col = COLOR_SetRGBA_C(0xff, 0, 0, 0x80);
-                    float rad = c.fc;
-            vector up(0.0f, 0.0f, 1.0f);
-            DBG_RenderDisc_C(m_scr, &b0, &up, rad, col);
+            { unsigned long col = COLOR_SetRGBA_C(0xff, 0, 0, 0x80); float rad = c.fc; DBG_RenderDisc_C(m_scr, &b0, EPM_VP(vector(0.0f, 0.0f, 1.0f)), rad, col); }
         }
-        off += 0x58;
     }
 }
 
