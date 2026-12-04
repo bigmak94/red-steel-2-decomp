@@ -1375,9 +1375,9 @@ long MTH_FloatNullEpsilon_C(float);
 long SCR_b_CheckMetaDuring();
 void SCR_InitMetaWait(float);
 
-// NONMATCHING: 97.9% register allocation only (first wait-loop counter r30 instead of r29)
 long RS2_EnemyJackalSupport_2Guns::_RS2_EnemyJackalSupport_2Guns_State_Defense() {
     long i;
+    long j;
     long r29;
     char* ui;
     float f31;
@@ -1410,7 +1410,6 @@ long RS2_EnemyJackalSupport_2Guns::_RS2_EnemyJackalSupport_2Guns_State_Defense()
     SCR_SetMetaLabel(5);
 L_608:
     i = 0;
-    f31 = 0.3f;
     goto L_6B4;
 L_618:
     if (i++ == 0) goto L_6A8;
@@ -1424,7 +1423,7 @@ L_630:
     {
         ui = (char*)m_initVars;
         float t = TIME_Get_C();
-        if (t > f31 + *(float*)(ui + 0x10000 - 0x4e70)) {
+        if (t > 0.3f + *(float*)(ui + 0x10000 - 0x4e70)) {
             if (*(long*)(ui + 0x10000 - 0x4e60) < 3) Enemy_UpdateShootWhileMoving();
         }
     }
@@ -1449,25 +1448,24 @@ L_6EC:
     SCR_InitMetaWait(-*(float*)((char*)m_vars + 0x430));
     SCR_SetMetaLabel(7);
 L_754:
-    i = 0;
-    f31 = 5.0f;
+    j = 0;
     goto L_7F8;
 L_764:
-    if (i++ == 0) goto L_7EC;
+    if (j++ == 0) goto L_7EC;
     return 1;
 L_77C:
     if (SCR_b_CheckMetaDuring() == 0) {
         SCR_SetMetaLabel(0);
         goto L_7F8;
     }
-    if (*(float*)((char*)m_vars + 0x5c0) <= f31) {
+    if (*(float*)((char*)m_vars + 0x5c0) <= 5.0f) {
         Enemy_GoalUpdate();
         return 4;
     }
     Enemy_SetRotationForAttack();
     Enemy_UpdateAnimWait();
 L_7EC:
-    if (i-- != 0) goto L_77C;
+    if (j-- != 0) goto L_77C;
 L_7F8:
     if (SCR_i_GetMetaLabel() != 0) goto L_764;
 L_804:

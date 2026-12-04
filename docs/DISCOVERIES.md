@@ -1171,3 +1171,25 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - One named `object x = ObjMe();` can switch inlining off for a whole function: pass object/vector args inline.
 - A static initializer never inlines a struct ctor or placement new; only plain global `object` variables give
   `b __ct__6objectFv`.
+- Script callbacks with many `return 1` paths: SCR2CPP_Context + plain `return N;` per branch (explicit push/pop
+  with a return macro gets its tails merged).
+- `v = call(); return v;` can share a register with a dead local; `return call();` fixes it.
+- objdiff resolves pooled `base + offset` stores to whatever symbol sits at that offset in our .bss: define
+  neighbouring statics next to each other in address order.
+- Universe slot tables with stride 0x2C: `((long*)SCR_go_GetUniverseInit())[i*11 + K/4]`.
+- `#pragma always_inline on` around a function also inlines earlier same-file members; put
+  `inline __attribute__((always_inline))` on the one helper instead.
+- One load reused for a null test and a by-value object argument only if both use the same type.
+- `((Message_LIB*)this)->MSGLIB_SendMessage(...)` keeps the null-checked virtual-base conversion.
+- Inline component-wise vector add without `__ct__`: always_inline `AddInto(vector& d, a, b)` storing z, y, x.
+- Vector locals with out-of-order slots: declare all uninitialised at the top in descending target-slot order.
+- `x * (y * y)` in one expression can fix a float-register swap that cached locals do not.
+- Inline wrapper argument written as an assignment (`f30 = Rand(..) * Sign(f30)`) forces strict right-to-left order.
+- autoperm skips functions in its default done-file: pass `--done-file <scratch>` to retry.
+- `lis` of a constant address leaves a loop only when used twice after inlining; string reuse makes repeated labels
+  multi-use. `#pragma dont_reuse_strings on` + an inline helper owning the truly shared literals fixes it.
+- With fp_contract on, `a + b*(float)i` fuses into fmadds; compute the product into a local for fmuls + fadds.
+- Inside a `#pragma dont_inline on` region, wrap one function in push / `dont_inline off` / pop to use an inline
+  wrapper there (always_inline does not override the region).
+- A float constant loaded into f31 just before a wait loop is a hoisted literal: write it inline in the compare.
+- Check string label bytes on otherwise exact pooled functions: a wrong debug string (`!!!` vs `!!`) shows there.

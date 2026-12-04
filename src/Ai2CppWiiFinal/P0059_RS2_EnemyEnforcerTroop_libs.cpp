@@ -867,148 +867,139 @@ public:
     void EnemyManager_NotifyGuardBreakerImpossible(object o);
     long EnemyManager_NotifyGuardBreakerWanted(object o);
 };
-// 0xDC-byte attack record copied from initVars+0x2FD0 + idx*0xDC into initVars+0x2EF4
-struct S_ChooseAttackRec {
-    long f0; float f1; long f2; float f3; long f4; float f5; long f6; long f7;
-    float f8; long f9; float f10; float f11; float f12; long f13; float f14; long f15;
-    long f16; long f17; long f18; long f19; long f20; long f21; long f22; long f23;
-    float f24; float f25; float f26; long f27; long f28; float f29; long f30; long f31;
-    long f32; float f33; long f34; float f35; long f36; long f37; long f38; float f39;
-    long f40; float f41; long f42; float f43; long f44; long f45; float f46; long f47;
-    long f48; float f49; float f50; float f51; long f52; long f53;
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
+#define CA_EMGR ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C)))
+// 0xDC-byte attack descriptor copied from initVars+0x2FD0 + idx*0xDC into initVars+0x2EF4
+struct S_AD_Copy {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c;
+    float f20; long f24; float f28; float f2c; float f30; long f34; float f38; long f3c;
+    long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c;
+    long f80; float f84; long f88; float f8c; long f90; long f94; long f98; float f9c;
+    long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
 };
+inline __attribute__((always_inline)) void CopyAD(S_AD_Copy& d, const S_AD_Copy& s) {
+    d.f00 = s.f00; d.f04 = s.f04; d.f08 = s.f08; d.f0c = s.f0c;
+    d.f10 = s.f10; d.f14 = s.f14; d.f18 = s.f18; d.f1c = s.f1c;
+    d.f20 = s.f20; d.f24 = s.f24; d.f28 = s.f28; d.f2c = s.f2c;
+    d.f30 = s.f30; d.f34 = s.f34; d.f38 = s.f38; d.f3c = s.f3c;
+    d.f40 = s.f40; d.f44 = s.f44; d.f48 = s.f48; d.f4c = s.f4c;
+    d.f50 = s.f50; d.f54 = s.f54; d.f58 = s.f58; d.f5c = s.f5c;
+    d.f60 = s.f60; d.f64 = s.f64; d.f68 = s.f68; d.f6c = s.f6c;
+    d.f70 = s.f70; d.f74 = s.f74; d.f78 = s.f78; d.f7c = s.f7c;
+    d.f80 = s.f80; d.f84 = s.f84; d.f88 = s.f88; d.f8c = s.f8c;
+    d.f90 = s.f90; d.f94 = s.f94; d.f98 = s.f98; d.f9c = s.f9c;
+    d.fa0 = s.fa0; d.fa4 = s.fa4; d.fa8 = s.fa8; d.fac = s.fac;
+    d.fb0 = s.fb0; d.fb4 = s.fb4; d.fb8 = s.fb8; d.fbc = s.fbc;
+    d.fc0 = s.fc0; d.fc4 = s.fc4; d.fc8 = s.fc8; d.fcc = s.fcc;
+    d.fd0 = s.fd0; d.fd4 = s.fd4; d.fd8 = s.fd8;
+}
 #define CA_VAR_L(off) (*(long*)((char*)m_vars + (off)))
 #define CA_VAR_F(off) (*(float*)((char*)m_vars + (off)))
 #define CA_INIT_L(off) (*(long*)((char*)m_initVars + (off)))
 #define CA_INIT_F(off) (*(float*)((char*)m_initVars + (off)))
 
 // Enemy_ChooseAttack__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 34.7% long SCR_ObjMe/NotifyGuardBreaker blocks and the 0xDC record copy are not reproduced
 void RS2_EnemyEnforcerTroop_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     if (CA_VAR_L(0x974) != 0) {
-        object me;
-        *(long*)&me = SCR_ObjMe_C();
-        RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
-        mgr->EnemyManager_NotifyGuardBreakerImpossible(me);
+        CA_EMGR->EnemyManager_NotifyGuardBreakerImpossible(ObjMe());
         CA_VAR_L(0x974) = 0;
     }
     CA_VAR_L(0x870) = -1;
-    if (CA_VAR_L(0x8DC) == 0) {
-        // no active reflex state
-        if (Enemy_IsInDangerMode() != 0) {
-            object me;
-            *(long*)&me = SCR_ObjMe_C();
-            RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
-            if (mgr->EnemyManager_NotifyGuardBreakerWanted(me) != 0) {
-                if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x3710)) {
-                    CA_VAR_L(0x870) = 5;
-                } else {
-                    long r = MTH_IntRand_C(0, 3);
-                    if (r == 0) {
-                        CA_VAR_L(0x870) = 0;
-                    } else if (r == 1) {
-                        CA_VAR_L(0x870) = 1;
-                    } else if (r == 2) {
-                        CA_VAR_L(0x870) = 2;
-                    }
-                }
+    if (CA_VAR_L(0x8DC) != 0) {
+        if (CA_VAR_L(0x8DC) == 5) {
+            if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x3710) && Enemy_IsMyTargetSeeMeFront() != 0 &&
+                CA_EMGR->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+                CA_VAR_L(0x870) = 5;
                 CA_VAR_F(0x980) = 0.0f;
                 CA_VAR_L(0x974) = 1;
-                goto L_choose_end;
+            } else {
+                CA_VAR_L(0x870) = 4;
+            }
+        } else {
+            switch (CA_VAR_L(0x8E0)) {
+            case 7:
+                if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x38CC) && CA_EMGR->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+                    CA_VAR_L(0x870) = 5;
+                    CA_VAR_F(0x980) = 0.0f;
+                    CA_VAR_L(0x974) = 1;
+                } else {
+                    CA_VAR_L(0x870) = 7;
+                }
+                break;
+            case 8:
+                if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x39A8) && CA_EMGR->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+                    CA_VAR_L(0x870) = 5;
+                    CA_VAR_F(0x980) = 0.0f;
+                    CA_VAR_L(0x974) = 1;
+                } else {
+                    CA_VAR_L(0x870) = 8;
+                }
+                break;
+            case 4:
+                CA_VAR_L(0x870) = 6;
+                break;
+            default:
+                CA_VAR_L(0x8DC) = 0;
+                CA_VAR_L(0x870) = 4;
+                break;
             }
         }
-        if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x3710)) {
-            object me;
-            *(long*)&me = SCR_ObjMe_C();
-            RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
-            if (mgr->EnemyManager_NotifyGuardBreakerWanted(me) != 0) {
-                long r = MTH_IntRand_C(0, 2);
-                CA_VAR_L(0x870) = (r != 0) ? 5 : 0;
-                goto L_choose_end;
+    } else {
+        if (Enemy_IsInDangerMode() != 0 && CA_EMGR->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+            if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x3710)) {
+                CA_VAR_L(0x870) = 5;
+            } else {
+                switch (MTH_IntRand_C(0, 3)) {
+                case 0:
+                    CA_VAR_L(0x870) = 0;
+                    break;
+                case 1:
+                    CA_VAR_L(0x870) = 1;
+                    break;
+                case 2:
+                    CA_VAR_L(0x870) = 2;
+                    break;
+                }
             }
-        }
-        {
-            long r = MTH_IntRand_C(0, 4);
-            if (r == 0) {
+            CA_VAR_F(0x980) = 0.0f;
+            CA_VAR_L(0x974) = 1;
+        } else if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x3710) && CA_EMGR->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+            CA_VAR_L(0x870) = (MTH_IntRand_C(0, 2) > 0) ? 5 : 0;
+        } else {
+            switch (MTH_IntRand_C(0, 4)) {
+            case 0:
                 CA_VAR_L(0x870) = 0;
-            } else if (r == 1) {
+                break;
+            case 1:
                 CA_VAR_L(0x870) = 1;
-            } else if (r == 2) {
+                break;
+            case 2:
                 CA_VAR_L(0x870) = 2;
+                break;
+            default:
+                CA_VAR_L(0x870) = 3;
+                break;
+            }
+            if ((unsigned long)CA_VAR_L(0x870) <= 2 && CA_EMGR->EnemyManager_NotifyGuardBreakerWanted(ObjMe()) != 0) {
+                CA_VAR_F(0x980) = 0.0f;
+                CA_VAR_L(0x974) = 1;
             } else {
                 CA_VAR_L(0x870) = 3;
             }
         }
-        if ((unsigned long)CA_VAR_L(0x870) <= 2) {
-            object me;
-            *(long*)&me = SCR_ObjMe_C();
-            RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
-            if (mgr->EnemyManager_NotifyGuardBreakerWanted(me) != 0) {
-                CA_VAR_F(0x980) = 0.0f;
-                CA_VAR_L(0x974) = 1;
-                goto L_choose_end;
-            }
-        }
-        CA_VAR_L(0x870) = 3;
-        goto L_choose_end;
     }
-    if (CA_VAR_L(0x8DC) == 5) {
-        if (CA_VAR_F(0x5C0) >= CA_INIT_F(0x3710) && Enemy_IsMyTargetSeeMeFront() != 0) {
-            object me;
-            *(long*)&me = SCR_ObjMe_C();
-            RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
-            if (mgr->EnemyManager_NotifyGuardBreakerWanted(me) != 0) {
-                CA_VAR_L(0x870) = 5;
-                CA_VAR_F(0x980) = 0.0f;
-                CA_VAR_L(0x974) = 1;
-                goto L_choose_end;
-            }
-        }
-        CA_VAR_L(0x870) = 4;
-        goto L_choose_end;
-    }
-    switch (CA_VAR_L(0x8E0)) {
-    case 7:
-    case 8: {
-        float thr = (CA_VAR_L(0x8E0) == 7) ? CA_INIT_F(0x38CC) : CA_INIT_F(0x39A8);
-        if (CA_VAR_F(0x5C0) >= thr) {
-            object me;
-            *(long*)&me = SCR_ObjMe_C();
-            RS2_EnemyManager_libs* mgr = (RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13E7C));
-            if (mgr->EnemyManager_NotifyGuardBreakerWanted(me) != 0) {
-                CA_VAR_L(0x870) = 5;
-                CA_VAR_F(0x980) = 0.0f;
-                CA_VAR_L(0x974) = 1;
-                goto L_choose_end;
-            }
-        }
-        CA_VAR_L(0x870) = (CA_VAR_L(0x8E0) == 7) ? 7 : 8;
-        goto L_choose_end;
-    }
-    case 4:
-        CA_VAR_L(0x870) = 6;
-        goto L_choose_end;
-    default:
-        CA_VAR_L(0x8DC) = 0;
-        CA_VAR_L(0x870) = 4;
-        goto L_choose_end;
-    }
-
-L_choose_end:
     CA_VAR_L(0x878) = 0;
     {
-        long idx = CA_VAR_L(0x870);
-        long sub = CA_VAR_L(0x878);
-        CA_VAR_L(0x880) = CA_INIT_L(idx * 0x210 + sub * 0x2C + 0x5834);
+        char* p = (char*)m_initVars + CA_VAR_L(0x870) * 0x210;
+        p = p + CA_VAR_L(0x878) * 0x2c;
+        CA_VAR_L(0x880) = *(long*)(p + 0x5834);
     }
-    {
-        long idx = CA_VAR_L(0x880);
-        S_ChooseAttackRec* src = (S_ChooseAttackRec*)((char*)m_initVars + idx * 0xDC + 0x2FD0);
-        S_ChooseAttackRec* dst = (S_ChooseAttackRec*)((char*)m_initVars + 0x2EF4);
-        *dst = *src;
-    }
-    CA_VAR_F(0x8EC) = CA_INIT_F(CA_VAR_L(0x880) * 0xDC + 0x3030);
+    CopyAD(*(S_AD_Copy*)((char*)m_initVars + 0x2ef4), *(S_AD_Copy*)((char*)m_initVars + CA_VAR_L(0x880) * 0xdc + 0x2fd0));
+    CA_VAR_F(0x8EC) = *(float*)((char*)m_initVars + CA_VAR_L(0x880) * 0xdc + 0x3030);
     CA_VAR_F(0x8F4) = CA_VAR_F(0x8EC) - 1.0f;
     CA_VAR_F(0x8FC) = CA_VAR_F(0x8EC);
     CA_INIT_L(0x2E48) = CA_INIT_L(0x2E4C);

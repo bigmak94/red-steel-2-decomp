@@ -149,12 +149,13 @@ public:
     RS2_Tutorial(SCR* scr);
     static void StaticInit();
     void Init(SCR* scr);
+    // dtor declared first: it is defined in this file, so the vtable and its @64@12@ thunks are emitted here (overrides keep their slots)
+    virtual ~RS2_Tutorial();
     virtual Damage_LIB* Cast_Damage_LIB();
     virtual CheckPoint_LIB* Cast_CheckPoint_LIB();
     virtual Message_LIB* Cast_Message_LIB();
     virtual Ingredient_LIB* Cast_Ingredient_LIB();
     virtual Quest_LIB* Cast_Quest_LIB();
-    virtual ~RS2_Tutorial();
     static RS2_Tutorial* Create(SCR*);
     static long TRACK_RS2_Tutorial_Init(void*, unsigned long);
     static long TRACK_RS2_Tutorial_Loop(void*, unsigned long);

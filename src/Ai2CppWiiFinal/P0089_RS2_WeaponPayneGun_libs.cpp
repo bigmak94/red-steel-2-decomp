@@ -322,7 +322,7 @@ inline vector NormedWpg(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector
 inline vector RayPosWpg() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
 inline MDF* CastWorldWpg(vector& p, const vector& d, long m) { return RAY_CastWorld_C((MTH_tt_Vector3*)&p, (MTH_tt_Vector3*)&d, m); }
 
-// NONMATCHING: 98.5% only the register choice of the loop variables (father/obj/flag in r26/r28/r27 vs r28/r27/r26) differs
+// NONMATCHING: 98.9% registers now match; only the scheduling of the father copy (mr r28,r0) inside the parent-walk loop differs
 void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n) {
     SCR2CPP_Context ctx(m_scr);
     vector d4 = PosOfWpg(m_obj) + LocalToGlobalWpg(m_obj, &((RS2_WeaponPayneGun_libs_vars_*)m_vars)->v5c);
@@ -335,15 +335,19 @@ void RS2_WeaponPayneGun_libs::WeaponShoot(object o, vector p1, vector p2, long n
     SCR_AddFilter_C(0x90001, 0x17, 0, 0, 0);
     MDF* mdf = CastWorldWpg(d4, c8 * 50.0f, 0);
     if (mdf) {
-        OBJ* owner = MDF_OwnerGet_C(mdf);
-        OBJ* father = OBJ_HieGetFather_C(owner);
-        OBJ* r27 = (OBJ*)OBJ_MDFGet_C(owner, 0, 0);
-        long r26 = 0;
+        OBJ* cur;
+        OBJ* father;
+        OBJ* r27;
+        long r26;
+        cur = MDF_OwnerGet_C(mdf);
+        father = OBJ_HieGetFather_C(cur);
+        r27 = (OBJ*)OBJ_MDFGet_C(cur, 0, 0);
+        r26 = 0;
         if (r27) {
             r26 = SCR_IsModel_C((SCR*)r27, lbl_1_bss_35C);
         }
         while (father && !(r27 && r26)) {
-            OBJ* cur = father;
+            cur = father;
             father = OBJ_HieGetFather_C(cur);
             r27 = (OBJ*)OBJ_MDFGet_C(cur, 0, 0);
             if (r27) {

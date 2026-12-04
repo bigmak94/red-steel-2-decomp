@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MTH_tt_Matrix44;
 struct Root;
@@ -311,7 +313,11 @@ void* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* SCR_go_GetUniverseInit();
 
 struct PtrStatics { unsigned long k0, k4, k8, kC; };
-static unsigned long lbl_1_bss_1098[4];
+static object lbl_1_bss_1098_0;   // the four objects are constructed by the unit's static initializer (fn_1_28A65C)
+static object lbl_1_bss_109C;
+static object lbl_1_bss_10A0;
+static object lbl_1_bss_10A4;
+#define lbl_1_bss_1098 ((unsigned long*)&lbl_1_bss_1098_0)
 
 // InputManager_CustomSettings_GetDefaultWMPMove__21RS2_InputManager_libsFv
 long RS2_InputManager_libs::InputManager_CustomSettings_GetDefaultWMPMove() {
@@ -403,6 +409,8 @@ long RS2_InputManager_libs::InputManager_CustomSettings_GetWMPMove() {
     return 0;
 }
 
+#pragma push
+#pragma pool_data off
 // InputManager_FirstInit__21RS2_InputManager_libsFR13ViD_tt_Stock_
 long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
     long i;
@@ -507,6 +515,7 @@ long RS2_InputManager_libs::InputManager_FirstInit(ViD_tt_Stock_& stk) {
     *(long*)((char*)m_initVars + 0x21c) = *(long*)((char*)SCR_go_GetUniverseInit() + 0x3c);
     return 0;
 }
+#pragma pop
 
 // TRIGGER_InputManager_FirstInit__21RS2_InputManager_libsFPvR13ViD_tt_Stock_
 long RS2_InputManager_libs::TRIGGER_InputManager_FirstInit(void* self, ViD_tt_Stock_& stk) {

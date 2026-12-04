@@ -374,7 +374,8 @@ unsigned long LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
 long OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
 unsigned long lbl_1_bss_EB0;
 unsigned long lbl_1_bss_EB4;
-unsigned long lbl_1_bss_EB8;
+object lbl_1_bss_EB8;   // constructed by the static initializer fn_1_25F180
+#define lbl_1_bss_EB8 (*(unsigned long*)&lbl_1_bss_EB8)
 static unsigned long lbl_1_bss_E88[9];
 static unsigned long lbl_1_bss_E9C;
 struct NatVT42 : public virtual SCR2CPP_Root {   // dummy: slot 42 = long f42()

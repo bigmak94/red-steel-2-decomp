@@ -3,11 +3,12 @@
 struct SCR_tt_Function_;
 void SCR_TrackCurChange_C(SCR_tt_Function_* fn);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
-extern SCR_tt_Function_* lbl_1_bss_14;
 struct RS2_TutorialTbl_ { void* a; void* b; void* c; };
-extern RS2_TutorialTbl_ lbl_1_bss_10;
-
-extern OBJ* lbl_1_bss_18;
+// unit statics: the static initializer (fn_1_3FDC) constructs the objects at 0x10 and 0x18
+object lbl_1_bss_10;
+SCR_tt_Function_* lbl_1_bss_14;
+object lbl_1_bss_18;
+#define lbl_1_bss_18 (*(OBJ**)&lbl_1_bss_18)
 long SCR_i_GetMetaLabel();
 void SCR_SetMetaLabel(long v);
 long SCR_b_CheckMetaWait();
@@ -198,7 +199,7 @@ long RS2_TutorialManager::_RS2_TutorialManager_Loop() {
                 TM_IV(long, 0xb8) = 1;
                 OBJ_ControlSet_C(m_obj, 0x8000, 0);
                 TM_NATIVE(RS2_InputManager_libs, 0x13e78)->InputManager_PushContext(5);
-                TM_OBJNATIVE(RS2_WiideoMgr_libs, lbl_1_bss_10.a)->WiideoMgr_StartSpecificWiideo(1, 0, 1, 0, 0);
+                TM_OBJNATIVE(RS2_WiideoMgr_libs, (*(void**)&lbl_1_bss_10))->WiideoMgr_StartSpecificWiideo(1, 0, 1, 0, 0);
                 OBJ* shop = TM_IV(OBJ*, 0xb0);
                 TM_NATIVE(RS2_LoadingManager_libs, 0x13e88)->RS2_LoadingManager_LoadGroupNoCB(
                     TM_OBJNATIVE(TM_ShopView, shop)->SafePlaceManager_Shop_GetGroupKeyForHiddenMoveTuto(),
@@ -245,7 +246,7 @@ long RS2_TutorialManager::_RS2_TutorialManager_Loop() {
             TM_IV(long, 0xb4) = -1;
             TM_OBJNATIVE(RS2_Tutorial_Dummy_libs, dummy.m_handle)->DummyTuto_Reset();
             if (TM_IV(long, 0xb8) != 0) {
-                TM_OBJNATIVE(RS2_WiideoMgr_libs, lbl_1_bss_10.a)->WiideoMgr_EndSpecificWiideo(1);
+                TM_OBJNATIVE(RS2_WiideoMgr_libs, (*(void**)&lbl_1_bss_10))->WiideoMgr_EndSpecificWiideo(1);
                 OBJ_ControlSet_C(m_obj, 0, 0x8000);
             }
             MGM_PushPageFromName_C("P_10_HIDDING_SCREEN", 0, 10);
@@ -314,7 +315,7 @@ RS2_TutorialManager* RS2_TutorialManager::Create(SCR* scr) {
 #pragma push
 #pragma opt_propagation off
 void RS2_TutorialManager::StaticInit() {
-    RS2_TutorialTbl_* t = &lbl_1_bss_10;
+    RS2_TutorialTbl_* t = (RS2_TutorialTbl_*)&lbl_1_bss_10;
     RS2_TutorialManager_libs::StaticInit();
     unsigned long hi = 0x7e30;
     t->c = LOA_pt_KeySearchRealAddress((hi << 16) + 0x5cce, 0);

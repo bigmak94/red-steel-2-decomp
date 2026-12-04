@@ -1513,7 +1513,6 @@ CA_TAIL_LABEL:
     CA_TAIL();
 }
 
-// NONMATCHING: 98.0% register assignment of this/p1/a/b/c/rnd/flag (saved registers shifted); structure and block order match
 long RS2_EnemyJackalTrooper_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     SCR2CPP_Context ctx(m_scr);
     long a;
@@ -1528,32 +1527,28 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
     flag = 0;
     if (RS2_Enemy_libs::Enemy_IsInDangerMode()) {
         switch (p2) {
-        case 1: {
-            long x = rnd ^ 0x64;
-            flag = (unsigned long)((x >> 1) - (x & 0x64)) >> 31;
+        case 1:
+            flag = rnd < 100;
             break;
-        }
         case 2:
         case 3:
-            flag = (unsigned long)rnd >> 31;
+            flag = rnd < 0;
             break;
         case 4:
-            flag = (unsigned long)rnd >> 31;
+            flag = rnd < 0;
             break;
         }
     } else {
         switch (p2) {
-        case 1: {
-            long x = rnd ^ 0x64;
-            flag = (unsigned long)((x >> 1) - (x & 0x64)) >> 31;
+        case 1:
+            flag = rnd < 100;
             break;
-        }
         case 2:
         case 3:
-            flag = (unsigned long)rnd >> 31;
+            flag = rnd < 0;
             break;
         case 4:
-            flag = (unsigned long)rnd >> 31;
+            flag = rnd < 0;
             break;
         }
     }
@@ -1584,8 +1579,8 @@ long RS2_EnemyJackalTrooper_libs::Enemy_GetDodgeSlashType(long p1, long p2) {
             break;
         }
     }
-    long res = this->Enemy_ChooseDodgeDir(a, b, c);
-    return res;
+    rnd = this->Enemy_ChooseDodgeDir(a, b, c);
+    return rnd;
 }
 
 long RS2_EnemyJackalTrooper_libs::Enemy_ProcessImpactMix() {
@@ -1664,7 +1659,11 @@ long RS2_EnemyJackalTrooper_libs::Enemy_ProcessCombo_StartSection(long a) {
     }
 }
 
-// NONMATCHING: 99.4% stack slot order of loc/glob/v2 and s/v4 (reverse declaration order)
+inline vector JtMBMove(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&r); return r; }
+inline vector JtL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector JtSight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector JtMulF(const vector& v, float f) { return vector(v.x * f, v.y * f, v.z * f); }
+inline __attribute__((always_inline)) void JtSetF(float* d, const vector& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
 long RS2_EnemyJackalTrooper_libs::Enemy_UpdateMoveDuringSlash(float) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C((ACT*)JV_P(0x18));
@@ -1673,23 +1672,14 @@ long RS2_EnemyJackalTrooper_libs::Enemy_UpdateMoveDuringSlash(float) {
     float f30 = (1.0f - ratio) * dur;
     if (f30 > 0.0f) {
         float dt = TIME_GetDT_C();
-        MTH_tt_Vector3 loc;
-        MTH_tt_Vector3 glob;
-        ACT_MBMoveGet_C((ACT*)JV_P(0x18), &loc);
-        MTH_VecLocalToGlobal_C(m_obj, &loc, &glob);
-        vector v2(glob.x / dt, glob.y / dt, glob.z / dt);
+        const vector* g;
+        vector v2(g->x / dt, g->y / dt, (g = &JtL2G(m_obj, JtMBMove((ACT*)JV_P(0x18))))->z / dt);
         float len = MTH_VecNorm_C(&v2);
         float fv = 0.0f;
         if (JV_I(0x88c) == 2 || JV_I(0x88c) == 4) {
             fv = MTH_FloatLimit_C((JV_F(0x5c0) - 4.5f) / f30 - len, 0.0f, 5.0f);
         }
-        MTH_tt_Vector3 s;
-        OBJ_SightGet_C(m_obj, &s);
-        vector v4(s.x * fv, s.y * fv, s.z * fv);
-        char* mv = (char*)m_vars;
-        *(float*)(mv + 0x1f44) = v4.x;
-        *(float*)(mv + 0x1f48) = v4.y;
-        *(float*)(mv + 0x1f4c) = v4.z;
+        JtSetF((float*)((char*)m_vars + 0x1f44), JtMulF(JtSight(m_obj), fv));
     }
 }
 

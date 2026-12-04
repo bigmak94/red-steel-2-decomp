@@ -39,7 +39,8 @@ void* LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
 long SCR_ObjMe_C();
 void* SCR_go_GetUniverseInit();
 
-static OBJ* lbl_1_bss_CE8;
+static object lbl_1_bss_CE8;   // constructed by the static initializer fn_1_219B34
+#define lbl_1_bss_CE8 (*(OBJ**)&lbl_1_bss_CE8)
 struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
 OBJ* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long c);
 class RS2_Pawn_Player_libs {

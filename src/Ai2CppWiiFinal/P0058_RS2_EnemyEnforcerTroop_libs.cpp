@@ -1584,13 +1584,16 @@ long RS2_EnemyEnforcerTroop_libs::Enemy_ShouldMoveInWait() {
 
 
 // Enemy_ProcessTick__27RS2_EnemyEnforcerTroop_libsFv
-// NONMATCHING: 55% vector ctor is a real call in original (header ctor is inline); sfx launch argument layout
+inline vector ET_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ET_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector ET_BankOf(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+#define ET_SFXMGR() ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))
+#define ET_848() (*(void**)((char*)*(void**)((char*)this + 0xC0) + 0x848))
 void RS2_EnemyEnforcerTroop_libs::Enemy_ProcessTick() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_ProcessTick();
     if (Enemy_IsAnimType(12) != 0 || Enemy_IsAnimType(1) != 0) {
-        float dt = TIME_GetDT_C();
-        *(float*)(ENF_C4() + 0xB1A8) = *(float*)(ENF_C4() + 0xB1A8) - dt;
+        *(float*)(ENF_C4() + 0xB1A8) -= TIME_GetDT_C();
         if (*(float*)(ENF_C4() + 0xB1A8) < 0.0f) {
             Enemy_Enforcer_SetGuard();
         }
@@ -1598,31 +1601,13 @@ void RS2_EnemyEnforcerTroop_libs::Enemy_ProcessTick() {
     if (*(long*)(ENF_C4() + 0xB190) != 0) {
         if (Enemy_IsParryAvailable() != 0) {
             if (*(long*)(ENF_C4() + 0xB194) == -1) {
-                vector t28(0.0f, 0.0f, 0.0f);
-                MTH_tt_Vector3 a40, a58, a70;
-                OBJ_BankingGet_C((OBJ*)*(void**)((char*)*(void**)((char*)this + 0xC0) + 0x848), &a40);
-                vector v4c(a40.x, a40.y, a40.z);
-                OBJ_SightGet_C((OBJ*)*(void**)((char*)*(void**)((char*)this + 0xC0) + 0x848), &a58);
-                vector v64(a58.x, a58.y, a58.z);
-                OBJ_PosGet_C((OBJ*)*(void**)((char*)*(void**)((char*)this + 0xC0) + 0x848), &a70);
-                vector v7c(a70.x, a70.y, a70.z);
-                vector v34 = t28;
-                object o1;
-                o1.m_handle = (void*)SCR_ObjMe_C();
-                object o2;
-                o2.m_handle = (void*)*(long*)(ENF_C4() + 0xB190);
-                object o3;
-                o3.m_handle = (void*)*(long*)((char*)*(void**)((char*)this + 0xC0) + 0x848);
-                RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                long hnd = mgr->SfxManager_Fx_Launch(o1, 0, o2, -1, o3, v7c, v64, v4c, v34, 0, 0.0f, 1.0f, 0);
-                *(long*)(ENF_C4() + 0xB194) = hnd;
+                *(long*)(ENF_C4() + 0xB194) = ET_SFXMGR()->SfxManager_Fx_Launch(ObjMe_P58(), 0, ObjFromHandle_P58(*(long*)(ENF_C4() + 0xB190)), -1,
+                    ObjFromHandle_P58((long)ET_848()), ET_PosOf((OBJ*)ET_848()), ET_SightOf((OBJ*)ET_848()), ET_BankOf((OBJ*)ET_848()),
+                    vector(0.0f, 0.0f, 0.0f), 0, 0.0f, 1.0f, 0);
             }
         } else {
             if (*(long*)(ENF_C4() + 0xB194) != -1) {
-                object me;
-                me.m_handle = (void*)SCR_ObjMe_C();
-                RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90));
-                mgr->SfxManager_Fx_SetId_Free(me, *(long*)(ENF_C4() + 0xB194));
+                ET_SFXMGR()->SfxManager_Fx_SetId_Free(ObjMe_P58(), *(long*)(ENF_C4() + 0xB194));
                 *(long*)(ENF_C4() + 0xB194) = -1;
             }
         }

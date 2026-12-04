@@ -87,74 +87,50 @@ public:
     virtual void Vcall41(vector a, vector b);
 };
 
-// NONMATCHING: 98.2% vector temporary stack slot order and register allocation of loop/vector locals
+inline vector SsPos(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SsNormed(const vector& v) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline vector SsRot(const vector& v, float a, const vector& axis) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&v, a, (MTH_tt_Vector3*)&axis, (MTH_tt_Vector3*)&r); return r; }
+inline vector SsG2L(OBJ* o, const vector& v) { vector r; MTH_VecGlobalToLocal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector SsSub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+#define SS_TGT(i) (*(OBJ**)((char*)m_initVars + (i) * 4))
+#define SS_F(o) (*(float*)((char*)&stk + (o)))
+
 long RS2_SwingerShaker_libs::SwingerShaker_Explode(ViD_tt_Stock_& stk) {
     {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)&stk + 0x28) != 0) {
-        for (long i = 0, off = 0; i < 10; i++, off += 4) {
-            if (*(long*)((char*)m_initVars + off) == 0) {
+        for (long i = 0; i < 10; i++) {
+            if (SS_TGT(i) == 0) {
                 continue;
             }
-            vector pa;
-            vector pb;
-            OBJ_PosGet_C(*(OBJ**)((char*)&stk + 0x28), &pa);
-            OBJ_PosGet_C(*(OBJ**)((char*)m_initVars + off), &pb);
-            vector c(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
-            float dist = MTH_VecNorm_C(&c);
+            vector c = SsSub(SsPos(SS_TGT(i)), SsPos(*(OBJ**)((char*)&stk + 0x28)));
+            vector vbc;
+            float dist = MTH_VecNorm_C((MTH_tt_Vector3*)&c);
             long flag = 0;
-            if (c.z > (c.x + c.y) * 0.5f) {
+            if (c.z > (c.x + c.y) / 2.0f) {
                 flag = 1;
             }
             c.z = 0.0f;
-            vector t98;
-            MTH_VecNormalize_C(&c, &t98);
-            c = t98;
-            float f18 = *(float*)((char*)&stk + 0x18);
+            c = SsNormed(c);
             float f27;
-            if (dist <= f18) {
-                float f14 = *(float*)((char*)&stk + 0x14);
-                f27 = f14;
+            if (dist <= SS_F(0x18)) {
+                f27 = SS_F(0x14);
             } else {
-                float f1C = *(float*)((char*)&stk + 0x1c);
-                if (!(dist <= f1C)) {
+                if (!(dist <= SS_F(0x1c))) {
                     continue;
                 }
-                float f14 = *(float*)((char*)&stk + 0x14);
-                f27 = f14 * (1.0f - (dist - f18) / (f1C - f18));
+                f27 = SS_F(0x14) * (1.0f - (dist - SS_F(0x18)) / (SS_F(0x1c) - SS_F(0x18)));
             }
-            vector up(0.0f, 0.0f, 1.0f);
-            float r1 = MTH_FloatRand_C(0.2f, 0.4f);
-            vector t74;
-            MTH_VecRotate_C(&c, r1, &up, &t74);
-            float r2 = MTH_FloatRand_C(0.9f, 1.1f);
-            vector t80 = t74 * f27;
-            vector t8c = t80 * r2;
-            c = t8c;
+            c = SsRot(c, MTH_FloatRand_C(0.2f, 0.4f), vector(0.0f, 0.0f, 1.0f)) * f27 * MTH_FloatRand_C(0.9f, 1.1f);
             if (flag != 0) {
                 f27 = 2.0f;
             } else {
                 f27 = 10.0f;
             }
-            vector up2(0.0f, 0.0f, 1.0f);
-            float r3 = MTH_FloatRand_C(-1.0f, 1.0f);
-            float r4 = MTH_FloatSign_C(r3);
-            float r5 = MTH_FloatRand_C(0.3f, 0.7f);
-            r4 = r5 * r4;
-            vector t44;
-            MTH_VecNormalize_C(&c, &t44);
-            vector t50;
-            MTH_VecRotate_C(&t44, r4, &up2, &t50);
-            vector t5c = t50 * f27;
-            vector vbc;
-            vbc = t5c;
-            SCR* mdf = OBJ_MDFGet_C(*(OBJ**)((char*)m_initVars + off), 0, 0);
-            vector t2c;
-            MTH_VecGlobalToLocal_C(*(OBJ**)((char*)m_initVars + off), &c, &t2c);
-            c = t2c;
-            vector t20;
-            MTH_VecGlobalToLocal_C(*(OBJ**)((char*)m_initVars + off), &vbc, &t20);
-            vbc = t20;
+            vbc = SsRot(SsNormed(c), MTH_FloatRand_C(0.3f, 0.7f) * MTH_FloatSign_C(MTH_FloatRand_C(-1.0f, 1.0f)), vector(0.0f, 0.0f, 1.0f)) * f27;
+            SCR* mdf = OBJ_MDFGet_C(SS_TGT(i), 0, 0);
+            c = SsG2L(SS_TGT(i), c);
+            vbc = SsG2L(SS_TGT(i), vbc);
             ((SwingerNativeVt*)SCR_go_GetNativeObject(mdf))->Vcall41(c, vbc);
         }
     }

@@ -55,8 +55,8 @@ struct NativeVT_ : public virtual SCR2CPP_Root {
     virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
     virtual void v30(); virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34();
     virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38();
-    virtual void VF39(void*, void*);
-    virtual void VF40(void*);
+    virtual void VF39(vector, vector);
+    virtual void VF40(vector);
 };
 
 struct PairVec_ { vector a; vector b; };
@@ -73,8 +73,17 @@ struct SwVars_ {
 
 #define SWV ((SwVars_*)m_initVars)
 
-// NONMATCHING: 98.8% vector temporary stack slot order and loop register allocation differ
+inline vector SwRot(const vector& axis, float f, const vector& v) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&axis, f, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline const vector& Ref(const vector& v) { return v; }
+inline vector SwNorm(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+
 long RS2_SwingerShaker::_SwingerShaker_Loop() {
+    SwVars_* p;
+    long j;
+    SCR* mdf2;
+    SwVars_* p3;
+    long j3;
+    SCR* m3;
     float dt = TIME_GetDT_C();
     SWV->timer += dt;
     if (SWV->arr[SWV->idx] < SWV->timer) {
@@ -84,24 +93,9 @@ long RS2_SwingerShaker::_SwingerShaker_Loop() {
                     float rnd = MTH_FloatRand_C(-0.2f, 0.2f);
                     float f30 = rnd;
                     SCR* mdf = OBJ_MDFGet_C((OBJ*)SWV->objs[i], 0, 0);
-                    vector v74(0.0f, 0.0f, 1.0f);
-                    vector v80;
-                    MTH_VecRotate_C(&SWV->vecs[SWV->idx], f30, &v74, &v80);
-                    float rnd2 = MTH_FloatRand_C(0.55f, 1.1f);
-                    vector v98 = v80 * rnd2;
-                    vector v50(0.0f, 0.0f, 1.0f);
-                    f30 = MTH_FloatSign_C(f30);
-                    float rnd3 = MTH_FloatRand_C(0.3f, 0.7f);
-                    f30 = rnd3 * f30;
-                    vector v5C;
-                    vector v68;
-                    MTH_VecNormalize_C(&SWV->vecs[SWV->idx], &v5C);
-                    MTH_VecRotate_C(&v5C, f30, &v50, &v68);
-                    vector v8C(v68.x * 5.0f, v68.y * 5.0f, v68.z * 5.0f);
-                    vector pA = v8C;
-                    vector pB = v98;
-                    NativeVT_* nat = (NativeVT_*)SCR_go_GetNativeObject(mdf);
-                    nat->VF39(&pB, &pA);
+                    vector v98 = SwRot(SWV->vecs[SWV->idx], f30, vector(0.0f, 0.0f, 1.0f)) * MTH_FloatRand_C(0.55f, 1.1f);
+                    vector v8C = SwRot(SwNorm(SWV->vecs[SWV->idx]), f30 = MTH_FloatRand_C(0.3f, 0.7f) * MTH_FloatSign_C(f30), vector(0.0f, 0.0f, 1.0f)) * 5.0f;
+                    ((NativeVT_*)SCR_go_GetNativeObject(mdf))->VF39(v98, v8C);
                 }
             }
             SWV->idx = (SWV->idx + 1) % 10;
@@ -109,15 +103,12 @@ long RS2_SwingerShaker::_SwingerShaker_Loop() {
         } else {
             SWV->idx = (SWV->idx + 1) % 10;
             if (MTH_FloatNullEpsilon_C(SWV->arr[SWV->idx]) != 0) SWV->idx = 0;
-            for (long j = 0; j < 10; j++) {
+            for (j = 0; j < 10; j++) {
                 if (SWV->objs[j] != 0) {
-                    SCR* mdf = OBJ_MDFGet_C((OBJ*)SWV->objs[j], 0, 0);
-                    SwVars_* p = SWV;
+                    mdf2 = OBJ_MDFGet_C((OBJ*)SWV->objs[j], 0, 0);
+                    p = SWV;
                     float rnd = MTH_FloatRand_C(0.25f, 1.25f);
-                    vector v20 = p->vecs[p->idx] * rnd;
-                    vector v2C = v20;
-                    NativeVT_* nat = (NativeVT_*)SCR_go_GetNativeObject(mdf);
-                    nat->VF40(&v2C);
+                    ((NativeVT_*)SCR_go_GetNativeObject(mdf2))->VF40(p->vecs[p->idx] * rnd);
                 }
             }
         }
@@ -128,15 +119,12 @@ long RS2_SwingerShaker::_SwingerShaker_Loop() {
                 float d = TIME_GetDT_C();
                 SWV->timer2 = SWV->timer2 + d;
                 if (SWV->timer2 > 0.3f) {
-                    for (long j = 0; j < 10; j++) {
-                        if (SWV->objs[j] != 0) {
-                            SCR* mdf = OBJ_MDFGet_C((OBJ*)SWV->objs[j], 0, 0);
-                            SwVars_* p = SWV;
+                    for (j3 = 0; j3 < 10; j3++) {
+                        if (SWV->objs[j3] != 0) {
+                            m3 = OBJ_MDFGet_C((OBJ*)SWV->objs[j3], 0, 0);
+                            p3 = SWV;
                             float rnd = MTH_FloatRand_C(0.25f, 1.25f);
-                            vector v08 = p->vecs[p->idx] * rnd;
-                            vector v14 = v08;
-                            NativeVT_* nat = (NativeVT_*)SCR_go_GetNativeObject(mdf);
-                            nat->VF40(&v14);
+                            ((NativeVT_*)SCR_go_GetNativeObject(m3))->VF40(p3->vecs[p3->idx] * rnd);
                         }
                     }
                     SWV->timer2 = 0.0f;

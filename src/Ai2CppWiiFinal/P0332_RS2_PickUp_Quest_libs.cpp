@@ -133,15 +133,11 @@ void RS2_PickUp_Quest_libs::PickUpQuest_DeActivate() {
 inline vector ZeroVec() { return vector(0.0f, 0.0f, 0.0f); }
 
 // PickUpQuest_OnTaken__21RS2_PickUp_Quest_libsFv
-// NONMATCHING: 60.9% vector temporaries are built and copied in a different order (copy-init elision)
 void RS2_PickUp_Quest_libs::PickUpQuest_OnTaken() {
     SCR2CPP_Context ctx(m_scr);
     PickUpQuest_TriggerAndMessageSending();
-    vector va = ZeroVec();
-    vector vb = ZeroVec();
-    vector vc = ZeroVec();
-    vector vd = ZeroVec();
-    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x6000c, object(), -1, ObjMe(), vd, vc, vb, va, 1, 1.0f, *(float*)((char*)m_initVars + 0xc), 0);
+    ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), 0x6000c, object(), -1, ObjMe(),
+        vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, *(float*)((char*)m_initVars + 0xc), 0);
     PickUpQuest_DeActivate();
 }
 

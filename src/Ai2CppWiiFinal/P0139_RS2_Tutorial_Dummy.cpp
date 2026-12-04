@@ -149,8 +149,10 @@ public:
 };
 
 void* LOA_pt_KeySearchRealAddress(unsigned long, unsigned long);
-static void* lbl_1_bss_504;
-static void* lbl_1_bss_500;
+static object lbl_1_bss_500;
+static object lbl_1_bss_504;
+#define lbl_1_bss_500 (*(void**)&lbl_1_bss_500)
+#define lbl_1_bss_504 (*(void**)&lbl_1_bss_504)
 
 long RS2_Tutorial_Dummy::TRACK_RS2_Tutorial_Dummy_Block(void* self, unsigned long) {
     return ((RS2_Tutorial_Dummy*)self)->_RS2_Tutorial_Dummy_Block();

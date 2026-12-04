@@ -826,18 +826,13 @@ char* SCR_go_GetUniverseInit();
 void OBJ_BankingGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 class RS2_SfxManager_libs { public: void SfxManager_Fx_Fire_AtPosition(object a, long b, object c, vector d, vector e, vector f); };
-inline vector GEEA_SfxBanking(OBJ* o) { vector raw; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&raw); vector r = raw; return r; }
-inline vector GEEA_SfxSight(OBJ* o) { vector raw; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&raw); vector r = raw; return r; }
-// NONMATCHING: 63.2% vector stack-slot layout (raw+copy temps) differs
+inline vector GEEA_SfxBanking(OBJ* o) { vector r; OBJ_BankingGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GEEA_SfxSight(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_SafeLaunchSfx(long id) {
     SCR2CPP_Context ctx(m_scr);
     if (id != 0) {
-        vector bank = GEEA_SfxBanking(m_obj);
-        vector sight = GEEA_SfxSight(m_obj);
-        vector pos = GEEA_Mover_Functions_GetCurrentRealPosition();
-        object none;
-        object refo = GEEA_Mover_Functions_GetRefObject();
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(refo, id, none, pos, sight, bank);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(
+            GEEA_Mover_Functions_GetRefObject(), id, object(), GEEA_Mover_Functions_GetCurrentRealPosition(), GEEA_SfxSight(m_obj), GEEA_SfxBanking(m_obj));
     }
 }
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_PlayerIsDetected() {
@@ -1090,68 +1085,55 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateExplodeReal(float dt) {
     }
 }
 float TIME_GetDT_C();
-// NONMATCHING: 79.0% float/colour branch layout differs
+#define UW_F(o) (*(float*)((char*)m_initVars + (o)))
+#define UW_L(o) (*(long*)((char*)m_initVars + (o)))
 void GEEA_Mover_libs::GEEA_Mover_Functions_Graphic_UpdateWings() {
     SCR2CPP_Context ctx(m_scr);
-    bool go;
-    if (*(long*)((char*)m_initVars + 0x420) != 0) {
-        go = *(float*)((char*)m_initVars + 0x41c) < 1.0f;
-    } else {
-        go = *(float*)((char*)m_initVars + 0x41c) > 0.0f;
-    }
-    if (go) {
+    if ((UW_L(0x420) != 0 && UW_F(0x41c) < 1.0f) || (UW_L(0x420) == 0 && UW_F(0x41c) > 0.0f)) {
         GEEA_Mover_Functions_Graphic_CheckWingsMatAnim();
-        if (*(long*)((char*)m_initVars + 0x420) != 0) {
-            if (*(long*)((char*)m_initVars + 0x418) >= 0) {
-                float dt = TIME_GetDT_C();
-                *(float*)((char*)m_initVars + 0x41c) = *(float*)((char*)m_initVars + 0x42c) * dt + *(float*)((char*)m_initVars + 0x41c);
-                if (*(float*)((char*)m_initVars + 0x41c) > 1.0f) {
-                    *(float*)((char*)m_initVars + 0x41c) = 1.0f;
-                }
+        if (UW_L(0x420) != 0) {
+            if (UW_L(0x418) < 0) {
+                UW_F(0x41c) = 1.0f;
             } else {
-                *(float*)((char*)m_initVars + 0x41c) = 1.0f;
+                UW_F(0x41c) = UW_F(0x42c) * TIME_GetDT_C() + UW_F(0x41c);
+                if (UW_F(0x41c) > 1.0f) UW_F(0x41c) = 1.0f;
             }
         } else {
-            if (*(long*)((char*)m_initVars + 0x418) >= 0) {
-                float dt = TIME_GetDT_C();
-                *(float*)((char*)m_initVars + 0x41c) = *(float*)((char*)m_initVars + 0x41c) - *(float*)((char*)m_initVars + 0x430) * dt;
-                if (*(float*)((char*)m_initVars + 0x41c) < 0.0f) {
-                    *(float*)((char*)m_initVars + 0x41c) = 0.0f;
-                }
+            if (UW_L(0x418) < 0) {
+                UW_F(0x41c) = 0.0f;
             } else {
-                *(float*)((char*)m_initVars + 0x41c) = 0.0f;
+                UW_F(0x41c) = UW_F(0x41c) - UW_F(0x430) * TIME_GetDT_C();
+                if (UW_F(0x41c) < 0.0f) UW_F(0x41c) = 0.0f;
             }
         }
-        if (*(long*)((char*)m_initVars + 0x434) != 0) {
-            if (*(long*)((char*)m_initVars + 0x984) != 0) {
-                *(float*)((char*)m_initVars + 0x41c) = *(float*)((char*)m_initVars + 0x994) / *(float*)((char*)m_initVars + 0x990);
-                if (*(float*)((char*)m_initVars + 0x41c) > 1.0f) {
-                    *(float*)((char*)m_initVars + 0x41c) = 1.0f;
-                }
+        if (UW_L(0x434) != 0) {
+            long r, g, b, color;
+            if (UW_L(0x984) != 0) {
+                UW_F(0x41c) = UW_F(0x994) / UW_F(0x990);
+                if (UW_F(0x41c) > 1.0f) UW_F(0x41c) = 1.0f;
             }
-            long color;
-            if (*(float*)((char*)m_initVars + 0x41c) >= *(float*)((char*)m_initVars + 0x438)) {
-                float t = (*(float*)((char*)m_initVars + 0x41c) - *(float*)((char*)m_initVars + 0x438)) / (1.0f - *(float*)((char*)m_initVars + 0x438));
-                float s = 255.0f * t;
-                long a = (long)(s * *(float*)((char*)m_initVars + 0x440));
-                long b = (long)(s * *(float*)((char*)m_initVars + 0x43c));
-                color = (b << 16) + (a << 8) + 0xff;
+            if (UW_F(0x41c) >= UW_F(0x438)) {
+                float s = 255.0f * ((UW_F(0x41c) - UW_F(0x438)) / (1.0f - UW_F(0x438)));
+                r = 0xff;
+                g = (long)(s * UW_F(0x440));
+                b = (long)(s * UW_F(0x43c));
             } else {
-                float t2 = *(float*)((char*)m_initVars + 0x41c) / *(float*)((char*)m_initVars + 0x438);
-                color = (long)(255.0f * t2);
+                r = (long)(255.0f * (UW_F(0x41c) / UW_F(0x438)));
+                g = 0;
+                b = 0;
             }
-            MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x410), *(long*)((char*)m_initVars + 0x3fc), *(long*)((char*)m_initVars + 0x400), 1, color);
-            if (*(long*)((char*)m_initVars + 0x418) > 1) {
-                MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x414), *(long*)((char*)m_initVars + 0x3fc), *(long*)((char*)m_initVars + 0x400), 1, color);
+            color = r + (g << 8) + (b << 16);
+            MATANIM_SUBTEX_SetInt_C(UW_L(0x410), UW_L(0x3fc), UW_L(0x400), 1, color);
+            if (UW_L(0x418) > 1) {
+                MATANIM_SUBTEX_SetInt_C(UW_L(0x414), UW_L(0x3fc), UW_L(0x400), 1, color);
             }
-            GEEA_Mover_Functions_Graphic_UpdateExplodeReal(*(float*)((char*)m_initVars + 0x41c));
+            GEEA_Mover_Functions_Graphic_UpdateExplodeReal(UW_F(0x41c));
         } else {
-            if (*(long*)((char*)m_initVars + 0x418) > 0) {
-                float v = *(float*)((char*)m_initVars + 0x41c) * (*(float*)((char*)m_initVars + 0x428) - *(float*)((char*)m_initVars + 0x424)) + *(float*)((char*)m_initVars + 0x424);
-                long c = (long)(255.0f * v);
-                MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x410), *(long*)((char*)m_initVars + 0x3fc), *(long*)((char*)m_initVars + 0x400), 2, c);
-                if (*(long*)((char*)m_initVars + 0x418) > 1) {
-                    MATANIM_SUBTEX_SetInt_C(*(long*)((char*)m_initVars + 0x414), *(long*)((char*)m_initVars + 0x3fc), *(long*)((char*)m_initVars + 0x400), 2, c);
+            if (UW_L(0x418) > 0) {
+                long c = (long)(255.0f * (UW_F(0x41c) * (UW_F(0x428) - UW_F(0x424)) + UW_F(0x424)));
+                MATANIM_SUBTEX_SetInt_C(UW_L(0x410), UW_L(0x3fc), UW_L(0x400), 2, c);
+                if (UW_L(0x418) > 1) {
+                    MATANIM_SUBTEX_SetInt_C(UW_L(0x414), UW_L(0x3fc), UW_L(0x400), 2, c);
                 }
             }
         }

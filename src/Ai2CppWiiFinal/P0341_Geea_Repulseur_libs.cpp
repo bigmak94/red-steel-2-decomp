@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 
@@ -43,12 +45,10 @@ public:
 };
 
 // Static (bss) block of the Repulseur functions.
-struct GeeaRepStatics {
-    OBJ* o0;          // +0x0
-    unsigned long k4; // +0x4
-    OBJ* o8;          // +0x8
-};
-static GeeaRepStatics lbl_1_bss_C70;
+// (pooled: separate statics in address order; the unit's static initializer fn_1_2077D0 constructs the two objects)
+static object lbl_1_bss_C70;
+static unsigned long lbl_1_bss_C74;
+static object lbl_1_bss_C78;
 
 // m_initVars layout of the Repulseur.
 struct GeeaRepIV {
@@ -131,9 +131,8 @@ long Geea_Repulseur_libs::Geea_Repulseur_Initialize() {
 
 // NONMATCHING: 98% register allocation / stack-slot order of the loop locals (logic matches)
 void Geea_Repulseur_libs::Geea_Repulseur_Update() {
-    GeeaRepStatics* S = &lbl_1_bss_C70;
     SCR2CPP_Context ctx(m_scr);
-    if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(S->o0, 0, 0)))->GeeaManager_GetEnemyActiveCount() > 0) {
+    if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_C70.m_handle, 0, 0)))->GeeaManager_GetEnemyActiveCount() > 0) {
         OBJ* ov[8];
         ov[0] = 0; ov[1] = 0; ov[2] = 0; ov[3] = 0;
         ov[4] = 0; ov[5] = 0; ov[6] = 0; ov[7] = 0;
@@ -141,7 +140,7 @@ void Geea_Repulseur_libs::Geea_Repulseur_Update() {
         long n = ZDE_ZdeMdfGetAllOverlaps_C(((GeeaRepIV*)m_initVars)->zde, ov, 8, 1);
         long off = 0;
         for (long i = 0; i < n; i++) {
-            OBJ* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)ov + off), S->k4);
+            OBJ* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)ov + off), lbl_1_bss_C74);
             if (mdf != 0) {
                 if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)mdf))->gm_f6()) {
                     vector pa;
@@ -156,7 +155,7 @@ void Geea_Repulseur_libs::Geea_Repulseur_Update() {
                     float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d);
                     if (MTH_FloatNullEpsilon_C(sq)) {
                         vector pc;
-                        OBJ_PosGet_C(S->o8, (MTH_tt_Vector3*)&pc);
+                        OBJ_PosGet_C((OBJ*)lbl_1_bss_C78.m_handle, (MTH_tt_Vector3*)&pc);
                         vector pm;
                         OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pm);
                         d = pm - pc;
@@ -217,10 +216,9 @@ long Geea_Repulseur_libs::TRIGGER_TExec_Geea_Repulseur_UnActivate(void* self, Vi
 #pragma push
 #pragma opt_propagation off
 void Geea_Repulseur_libs::Geea_Repulseur_Functions_StaticInit() {
-    GeeaRepStatics* S = &lbl_1_bss_C70;
-    S->o8 = (OBJ*)LOA_pt_KeySearchRealAddress(0x1000014e, 0);
-    S->k4 = 0xa930001a;
-    S->o0 = (OBJ*)LOA_pt_KeySearchRealAddress(0xa9300199, 0);
+    lbl_1_bss_C78.m_handle = (void*)LOA_pt_KeySearchRealAddress(0x1000014e, 0);
+    lbl_1_bss_C74 = 0xa930001a;
+    lbl_1_bss_C70.m_handle = (void*)LOA_pt_KeySearchRealAddress(0xa9300199, 0);
 }
 #pragma pop
 

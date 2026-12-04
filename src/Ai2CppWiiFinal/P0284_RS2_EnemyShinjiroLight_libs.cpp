@@ -1336,6 +1336,8 @@ void OBJ_SightGet_C(OBJ* o, MTH_tt_Vector3* v);
 void OBJ_SightSet_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 OBJ* SCR_MainActorGet_C(long i);
 inline vector PosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SL_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline MTH_tt_Vector3* SL_VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
 
 long MTH_IntModulo_C(long a, long b);
 long MTH_IntRand_C(long lo, long hi);
@@ -1444,7 +1446,6 @@ void RS2_EnemyShinjiroLight_libs::Enemy_InitiliazeAttackDescriptor() {
     *(long*)((char*)m_initVars + 0x4b24) = 1;
 }
 
-// NONMATCHING: 90.0% switch block order / vector temp layout in the SFX section differ
 long RS2_EnemyShinjiroLight_libs::Enemy_ProcessCombo_StartElement(long) {
     SCR2CPP_Context ctx(m_scr);
     long r = 0;
@@ -1486,20 +1487,17 @@ long RS2_EnemyShinjiroLight_libs::Enemy_ProcessCombo_StartElement(long) {
                     r = 0xe;
                     break;
                 case 29: {
-                    unsigned long k = MTH_IntRand_C(0, 0xb);
-                    if (k <= 9) {
-                        switch (k) {
-                        case 0: r = 0; break;
-                        case 1: r = 1; break;
-                        case 2: r = 2; break;
-                        case 3: r = 3; break;
-                        case 4: r = 4; break;
-                        case 5: r = 7; break;
-                        case 6: r = 8; break;
-                        case 7: r = 9; break;
-                        case 8: r = 0xa; break;
-                        case 9: r = 0xb; break;
-                        }
+                    switch ((unsigned long)MTH_IntRand_C(0, 0xb)) {
+                    case 0: r = 0; break;
+                    case 1: r = 1; break;
+                    case 2: r = 2; break;
+                    case 3: r = 3; break;
+                    case 4: r = 4; break;
+                    case 5: r = 7; break;
+                    case 6: r = 8; break;
+                    case 7: r = 9; break;
+                    case 8: r = 0xa; break;
+                    case 9: r = 0xb; break;
                     }
                     break;
                 }
@@ -1532,14 +1530,15 @@ long RS2_EnemyShinjiroLight_libs::Enemy_ProcessCombo_StartElement(long) {
         r = RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartElement(-1);
     }
     if (*(long*)((char*)m_initVars + 0x2f04) != -1) {
-        if (*(long*)((char*)m_vars + 0x878) > 0) {
+        char* vv = (char*)m_vars;
+        if (*(long*)(vv + 0x878) > 0) {
             if (*(long*)((char*)m_initVars + 0x2f38) >= 4) {
                 if (*(long*)((char*)m_initVars + 0x94) == 1) {
                     if (*(long*)((char*)m_initVars + 0x2c) == 1) {
                         if (*(long*)((char*)m_initVars + 0x3c) == 4) {
                             float dur = Enemy_GetAnimDuration(*(long*)((char*)m_initVars + 0x2f04));
                             float v = 1.5f * dur;
-                            *(float*)((char*)m_initVars + *(long*)((char*)m_vars + 0x870) * 0x210 + *(long*)((char*)m_vars + 0x878) * 0x2c + 0x584c) = v;
+                            *(float*)((char*)m_initVars + 0x584c + *(long*)(vv + 0x870) * 0x210 + *(long*)(vv + 0x878) * 0x2c) = v;
                         }
                     }
                 }
@@ -1552,20 +1551,12 @@ long RS2_EnemyShinjiroLight_libs::Enemy_ProcessCombo_StartElement(long) {
     }
     if (*(long*)((char*)m_initVars + 0xb190) != 0) {
         if ((unsigned long)(*(long*)((char*)m_vars + 0x880) - 0x29) <= 1) {
-            vector z1 = vector(0.0f, 0.0f, 0.0f);
-            vector pos = PosOfObj(m_obj);
-            vector z2 = vector(0.0f, 0.0f, 0.0f);
-            object o2 = ObjFromHandle(*(long*)((char*)m_initVars + 0xb190));
-            object o1 = ObjFromHandle(SCR_ObjMe_C());
-            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(o1, 0, o2, pos, z2, z1);
+            ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Fire_AtPosition(ObjFromHandle(SCR_ObjMe_C()), 0, ObjFromHandle(*(long*)((char*)m_initVars + 0xb190)), PosOfObj(m_obj), vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f));
         }
     }
     if (*(long*)((char*)m_vars + 0x880) == 0x28) {
         Enemy_SetEnabledGravity(0);
-        vector up = vector(0.0f, 0.0f, 1.0f);
-        vector sight;
-        OBJ_SightGet_C(SCR_MainActorGet_C(0), (MTH_tt_Vector3*)&sight);
-        OBJ_SightSet_C(m_obj, (MTH_tt_Vector3*)&sight, (MTH_tt_Vector3*)&up);
+        OBJ_SightSet_C(m_obj, SL_VP(SL_SightOf(SCR_MainActorGet_C(0))), SL_VP(vector(0.0f, 0.0f, 1.0f)));
     }
     *(long*)((char*)m_initVars + 0x2e1c) = 0;
     return r;

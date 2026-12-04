@@ -121,7 +121,8 @@ public:
 // Static block of the StaticInit at lbl_1_bss_9B0 (one label + offsets: one aggregate).
 static unsigned long lbl_1_bss_9B0[10];
 // Pointer stored by PickUp_InitCallback_StaticInit and read by PickUp_OnEngineDestroy.
-static OBJ* lbl_1_bss_9D8;
+static object lbl_1_bss_9D8;   // constructed by the static initializer fn_1_1A4610
+#define lbl_1_bss_9D8 (*(OBJ**)&lbl_1_bss_9D8)
 
 // StaticInit__15RS2_PickUp_libsFv
 void RS2_PickUp_libs::StaticInit() {

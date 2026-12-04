@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MDF;
 struct Root;
@@ -1039,15 +1042,17 @@ OBJ* OBJ_MDFGet_C(OBJ* o, long a, long b);
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
 // ---- statics (labels from the original .bss) ----
-static unsigned long lbl_1_bss_6D0[3];
+// unit statics (pooled: the static initializer fn_1_1258EC constructs all three through one base)
+static object lbl_1_bss_6D0;
+static object lbl_1_bss_6D4;
+static object lbl_1_bss_6D8;
 static long lbl_1_bss_6E0;
 
 void RS2_Pawn_Player_libs::PawnPlayer_FXFunctions_StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_6D0[0];
     unsigned long hi = 0x40300000;
-    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(hi + 0x53d9, 0);
-    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(hi + 0xde8, 0);
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(hi + 0xe09, 0);
+    lbl_1_bss_6D8.m_handle = LOA_pt_KeySearchRealAddress(hi + 0x53d9, 0);
+    lbl_1_bss_6D4.m_handle = LOA_pt_KeySearchRealAddress(hi + 0xde8, 0);
+    lbl_1_bss_6D0.m_handle = LOA_pt_KeySearchRealAddress(hi + 0xe09, 0);
 }
 long RS2_Pawn_Player_libs::PawnPlayer_FXFunctions_Init(SCR* scr) {
     return 0;
@@ -1700,7 +1705,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
 }
 
 // PawnPlr_UpdateStabBlend__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 94.5% float register allocation and divide operand order
+// NONMATCHING: 96.1% float register allocation and divide operand order
 struct MTH_tt_Curve;
 float MTH_FloatCurve_C(MTH_tt_Curve* c, float v);
 float MTH_FloatLimit_C(float v, float lo, float hi);

@@ -80,7 +80,8 @@ public:
 static SCR_tt_Function_* lbl_1_bss_B30;
 static SCR_tt_Function_* lbl_1_bss_B2C;
 static OBJ* lbl_1_bss_B28;
-static OBJ* lbl_1_bss_B40;
+static object lbl_1_bss_B40;   // constructed by the static initializer fn_1_1D9AB4
+#define lbl_1_bss_B40 (*(OBJ**)&lbl_1_bss_B40)
 static unsigned long lbl_1_bss_B18[9];
 // string pool of the original at lbl_1_rodata_A9C0 (bytes 0x00-0x57; fmatch data dumps it from A9B8, 8 bytes early)
 #define SB_A9C0 "\120\137\110\125\104\137\060\000\000\000\000\000\156\157\040\143\141\154\151\142\162\141\164\151\157\156\040\151\156\040\160\162\157\147\162\145\163\163\012\000\100\340\000\000\123\105\116\123\111\102\111\114\111\124\131\000\114\117\103\113\123\131\123\124\105\115\000\000\115\145\156\165\137\103\102\137\115\141\147\155\141\000\000\000\000\000\000\000"
@@ -252,271 +253,267 @@ void RS2_Menu_libs::Menu_QuitPauseMenu() {
     SCR_TrackChange_C(1, lbl_1_bss_B30);
 }
 
-#define CB_RET(v) { long rv_ = (v); SCR2CPP_PopContext(ctx); return rv_; }
-// NONMATCHING: 62.5% per-return PopContext paths are merged by the compiler; frame and register layout differ
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+struct ViD_tt_Stock_ { long w[0x23]; };
 long RS2_Menu_libs::Menu_CB_Magma(ViD_tt_Stock_& stk) {
     unsigned long* K = lbl_1_bss_B18;
-    SCR_tt_MemoContext_ ctx;
-    SCR2CPP_PushContext(ctx, m_scr);
-    long* w = (long*)&stk;
-    long stk2[4];
-    long r28;
-    void* r27;
+    ViD_tt_Stock_ stk2;
+    void* inp;
+    void* mdf;
+    SCR2CPP_Context ctx(m_scr);
     if (MDF_IsApply_C((MDF*)m_scr) == 0) {
-        CB_RET(0)
+        return 0;
     }
     RS2_Menu_Player_MagmaCallBack(stk);
     RS2_Menu_Moves_MagmaCallBack(stk);
-    if (w[1] == 2) goto C2;
-    if (w[1] == 6) goto C6;
-    if (w[1] == 4) goto C4;
-    if (w[1] == 8) goto C8;
-    if (w[1] == 5) goto C5;
-    if (w[1] == 7) goto C7;
+    if (stk.w[1] == 2) goto C2;
+    if (stk.w[1] == 6) goto C6;
+    if (stk.w[1] == 4) goto C4;
+    if (stk.w[1] == 8) goto C8;
+    if (stk.w[1] == 5) goto C5;
+    if (stk.w[1] == 7) goto C7;
     goto L887C;
 
 C2:
     if (IV_L(0x4) == 0) goto C2b;
-    r27 = ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_GetInput();
-    if (w[2] == 0x0cedfcc9) {
+    inp = ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_GetInput();
+    if (stk.w[2] == 0x0cedfcc9) {
         UNIV_L(0x13d40) = 1;
         if (((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->Wiimote_IsWMPConnected() != 0 &&
             ((RS2_Input_Wiimote_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[0], 0, 0)))->Wiimote_IsNunchukConnected() != 0) {
-            w[0] = 1;
+            stk.w[0] = 1;
+            return 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
+            return 1;
         }
-        CB_RET(1)
     }
-    if (w[2] == 0x5d6abd46) {
-        r28 = 1;
-        UNIV_L(0x13d40) = r28;
-        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_IsStable() != 0) {
-            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_StartWMPCalibration();
-            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_PushContext(0);
-            w[0] = r28;
+    if (stk.w[2] == 0x5d6abd46) {
+        UNIV_L(0x13d40) = 1;
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IsStable() != 0) {
+            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_StartWMPCalibration();
+            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_PushContext(0);
+            stk.w[0] = 1;
+            return 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
+            return 1;
         }
-        CB_RET(1)
     }
-    if (w[2] == 0x0df0a8b9) {
+    if (stk.w[2] == 0x0df0a8b9) {
         if (UNIV_F(0x13d44) <= 0.0f) {
-            w[0] = -1;
+            stk.w[0] = -1;
+            return 1;
         } else {
-            w[0] = 1;
+            stk.w[0] = 1;
+            return 1;
         }
-        CB_RET(1)
     }
-    if (w[2] == 0x557fdf67) {
-        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_IsWMPCalibrationDone() != 0) {
-            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_PopContext(0);
-            w[0] = 1;
+    if (stk.w[2] == 0x557fdf67) {
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IsWMPCalibrationDone() != 0) {
+            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_PopContext(0);
+            stk.w[0] = 1;
             UNIV_L(0x13d40) = 0;
+            return 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
+            return 1;
         }
-        CB_RET(1)
     }
-    if (w[2] == 0x25eb47b3) {
-        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_IsWMPCalibrationInProgress() != 0) {
-            w[0] = 1;
+    if (stk.w[2] == 0x25eb47b3) {
+        if (((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_IsWMPCalibrationInProgress() != 0) {
+            stk.w[0] = 1;
+            return 1;
         } else {
             DBG_TraceString_C(m_scr, 0, (char*)"no calibration in progress\n");
-            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)r27))->InputManager_PopContext(0);
-            w[0] = -1;
+            ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)inp))->InputManager_PopContext(0);
+            stk.w[0] = -1;
+            return 1;
         }
-        CB_RET(1)
     }
 
 C2b:
-    if (w[2] == 0x9288a1a3) {
-        if (((RS2_SaveManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[8], 0, 0)))->SaveManager_SaveFinished() == 0) {
-            w[0] = -1;
-            goto L887C;
+    if (stk.w[2] == 0x9288a1a3) {
+        if (((RS2_SaveManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[8], 0, 0)))->SaveManager_SaveFinished() != 0) {
+            stk.w[0] = 1;
+            switch (IV_L(0x24)) {
+            case 2:
+            IV_L(0x24) = 0;
+            UNIV_L(0x13db8) = 0;
+            UNIV_L(0x13d8c) = 0;
+            UNIV_L(0x13df8) = 0;
+            ((RS2_LoadingManager_libs*)NATIVE(0x13e88))->RS2_LoadingManager_CancelCurrentLoad(1, 0);
+            UNIV_L(0x138f8) = 0;
+            Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
+            Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
+            Menu_PopAllMagmaContexts();
+                break;
+            case 3:
+            case 5:
+            IV_L(0x24) = 0;
+            Universe_Copy_Raw2Map(m_scr, *(object*)&m_obj, 1);
+            Universe_Copy_Raw2Save(m_scr, *(object*)&m_obj, 0);
+            Universe_Copy_Raw2Chkp(m_scr, *(object*)&m_obj, 0);
+            UNIV_L(0x13db8) = 0;
+            UNIV_L(0x13d8c) = 0;
+            UNIV_L(0x13df8) = 0;
+            UNIV_L(0x13c78) = 1;
+            ((RS2_LoadingManager_libs*)NATIVE(0x13e88))->RS2_LoadingManager_CancelCurrentLoad(1, 0);
+            UNIV_L(0x138f8) = 0;
+            Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
+            Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
+            Menu_PopAllMagmaContexts();
+                break;
+            case 4:
+            IV_L(0x24) = 0;
+            UNIV_L(0x138f8) = 0;
+            Universe_ChapterLaunch(m_scr, *(object*)&m_obj, IV_L(0x28));
+            Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
+            if (Global_HasLoadingVideo(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8)) != 0) {
+                break;
+            }
+            Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
+                break;
+            }
+        } else {
+            stk.w[0] = -1;
         }
-        w[0] = 1;
-        if (IV_L(0x24) == 2) goto C2m2;
-        if (IV_L(0x24) == 3) goto C2m3;
-        if (IV_L(0x24) == 5) goto C2m3;
-        if (IV_L(0x24) == 4) goto C2m4;
         goto L887C;
     }
-    if (w[2] == 0xa038eb72) {
+    if (stk.w[2] == 0xa038eb72) {
         if (UNIV_L(0x13924) != 0) {
-            w[0] = 1;
+            stk.w[0] = 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
         }
         goto L887C;
     }
-    if (w[2] == 0x44bceedc) {
+    if (stk.w[2] == 0x44bceedc) {
         if (UNIV_L(0x13924) == 1) {
-            w[0] = 1;
+            stk.w[0] = 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
         }
         goto L887C;
     }
-    if (w[2] == 0xd50f4f0e) {
+    if (stk.w[2] == 0xd50f4f0e) {
         if (UNIV_L(0x13924) == 2) {
-            w[0] = 1;
+            stk.w[0] = 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
         }
         goto L887C;
     }
-    if (w[2] == 0xf3313ece) {
+    if (stk.w[2] == 0xf3313ece) {
         if (UNIV_L(0x13924) == 3) {
-            w[0] = 1;
+            stk.w[0] = 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
         }
         goto L887C;
     }
-    if (w[2] == 0x728af937) {
+    if (stk.w[2] == 0x728af937) {
         if (UNIV_L(0x1391c) != 0) {
-            w[0] = 1;
+            stk.w[0] = 1;
         } else {
-            w[0] = -1;
+            stk.w[0] = -1;
         }
         goto L887C;
     }
-    if (w[2] == 0x598839ad) {
+    if (stk.w[2] == 0x598839ad) {
         if (Global_IsSaveEnabled(m_scr, *(object*)&m_obj) != 0) {
-            w[0] = -1;
+            stk.w[0] = -1;
         } else {
-            w[0] = 1;
+            stk.w[0] = 1;
         }
         goto L887C;
     }
-    if (w[2] == 0xbaeb46e9) {
+    if (stk.w[2] == 0xbaeb46e9) {
         if (IV_L(0x158) > 0) {
             if (UNIV_L(0x1391c) != 0) {
-                w[0] = 1;
+                stk.w[0] = 1;
                 goto L887C;
             }
         }
-        w[0] = -1;
+        stk.w[0] = -1;
         goto L887C;
     }
-    goto L887C;
-
-C2m2:
-    IV_L(0x24) = 0;
-    UNIV_L(0x13db8) = 0;
-    UNIV_L(0x13d8c) = 0;
-    UNIV_L(0x13df8) = 0;
-    ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e88)))->RS2_LoadingManager_CancelCurrentLoad(1, 0);
-    UNIV_L(0x138f8) = 0;
-    Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
-    Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
-    Menu_PopAllMagmaContexts();
-    goto L887C;
-
-C2m3:
-    IV_L(0x24) = 0;
-    Universe_Copy_Raw2Map(m_scr, *(object*)&m_obj, 1);
-    Universe_Copy_Raw2Save(m_scr, *(object*)&m_obj, 0);
-    Universe_Copy_Raw2Chkp(m_scr, *(object*)&m_obj, 0);
-    UNIV_L(0x13db8) = 0;
-    UNIV_L(0x13d8c) = 0;
-    UNIV_L(0x13df8) = 0;
-    UNIV_L(0x13c78) = 1;
-    ((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)UNIV_P(0x13e88)))->RS2_LoadingManager_CancelCurrentLoad(1, 0);
-    UNIV_L(0x138f8) = 0;
-    Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
-    Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
-    Menu_PopAllMagmaContexts();
-    goto L887C;
-
-C2m4:
-    IV_L(0x24) = 0;
-    UNIV_L(0x138f8) = 0;
-    Universe_ChapterLaunch(m_scr, *(object*)&m_obj, IV_L(0x28));
-    Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
-    if (Global_HasLoadingVideo(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8)) != 0) {
-        goto L887C;
-    }
-    Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
     goto L887C;
 
 C6:
-    if (w[2] == 0x9bb86ba2) {
-        w[0] = ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_GetCameraSensibility() + 1;
+    if (stk.w[2] == 0x9bb86ba2) {
+        stk.w[0] = ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_GetCameraSensibility() + 1;
         goto L887C;
     }
-    if (w[2] == 0x0f4ed0ad) {
-        w[0] = ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_Get3CMode() + 1;
+    if (stk.w[2] == 0x0f4ed0ad) {
+        stk.w[0] = ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_Get3CMode() + 1;
         goto L887C;
     }
-    if (w[2] == 0x531adca0) {
-        w[0] = 3 - ((RS2_InputManager_libs*)NATIVE(0x13e78))->InputManager_GetSlashWMPMode();
+    if (stk.w[2] == 0x531adca0) {
+        stk.w[0] = 3 - ((RS2_InputManager_libs*)NATIVE(0x13e78))->InputManager_GetSlashWMPMode();
         goto L887C;
     }
-    if (w[2] == 0xd79bd8d2) {
-        w[0] = 4 - UNIV_L(0x30);
+    if (stk.w[2] == 0xd79bd8d2) {
+        stk.w[0] = 4 - UNIV_L(0x30);
         goto L887C;
     }
-    if (w[2] == 0x94ba9949) {
-        w[0] = Universe_ChapterLifeRankCompute(m_scr, *(object*)&m_obj);
+    if (stk.w[2] == 0x94ba9949) {
+        stk.w[0] = Universe_ChapterLifeRankCompute(m_scr, *(object*)&m_obj);
         goto L887C;
     }
-    if (w[2] == 0xe3fbd769) {
-        w[0] = UNIV_L(0x40) + 1;
-        CB_RET(1)
+    if (stk.w[2] == 0xe3fbd769) {
+        stk.w[0] = UNIV_L(0x40) + 1;
+        return 1;
     }
     goto L887C;
 
 C4:
-    if (w[2] == 0xfeaead7e) {
+    if (stk.w[2] == 0xfeaead7e) {
         Menu_PopAllMagmaContexts();
-        r28 = w[3];
-        if (w[3] == 0x3e7) {
+        if (stk.w[3] == 0x3e7) {
             UNIV_L(0x13db8) = 0;
             UNIV_L(0x13d8c) = 0;
             UNIV_L(0x13df8) = 0;
             ((RS2_LoadingManager_libs*)NATIVE(0x13e88))->RS2_LoadingManager_CancelCurrentLoad(1, 0);
         } else {
-            UNIV_L(0x13db8) = w[3];
-            UNIV_L(0x13d8c) = w[3];
-            UNIV_L(0x13df8) = w[3];
+            UNIV_L(0x13db8) = stk.w[3];
+            UNIV_L(0x13d8c) = stk.w[3];
+            UNIV_L(0x13df8) = stk.w[3];
             ((RS2_LoadingManager_libs*)NATIVE(0x13e88))->RS2_LoadingManager_CancelCurrentLoad(1, 0);
         }
         Universe_Copy_Raw2Chkp(m_scr, *(object*)&m_obj, 1);
         Global_UnPause(m_scr, *(object*)&m_obj, 1, 1);
         Global_TipDisplay(m_scr, *(object*)&m_obj, UNIV_L(0x13cf8), -1, 0);
-        w[0] = 1;
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == 0x55bcf632) {
+    if (stk.w[2] == 0x55bcf632) {
         IV_L(0x24) = 3;
         ((RS2_SaveManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[8], 0, 0)))->SaveManager_Load();
         goto L8650;
     }
-    if (w[2] == 0xb9c982c8) {
+    if (stk.w[2] == 0xb9c982c8) {
         IV_L(0x24) = 2;
         ((RS2_SaveManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[8], 0, 0)))->SaveManager_Load();
         goto L8650;
     }
-    if (w[2] == 0x1df8b243) {
+    if (stk.w[2] == 0x1df8b243) {
         IV_L(0x24) = 4;
         IV_L(0x28) = UNIV_L(0x1391c);
         UNIV_L(0x1391c) = 0;
         ((RS2_SaveManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[8], 0, 0)))->SaveManager_Load();
         goto L8650;
     }
-    if (w[2] == 0x9bb4ac7b) {
+    if (stk.w[2] == 0x9bb4ac7b) {
         IV_L(0x24) = 5;
         goto L8650;
     }
-    if (w[2] == 0x5c7ddbaa) {
+    if (stk.w[2] == 0x5c7ddbaa) {
         if (UNIV_L(0x13930) != 0) {
             if (UNIV_L(0x1391c) == 7) {
                 UNIV_L(0x13d20) = 1;
                 ((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[2], 0, 0)))->WiideoMgr_StartSpecificWiideo(0, 0xf, 0, 0, 0);
-                r28 = SCR_ObjByKeyTryGet_C(0x2d30d3ad);
-                ((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[2], 0, 0)))->WiideoMgr_SetEndingTrigger(*(object*)&r28);
+                ((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[2], 0, 0)))->WiideoMgr_SetEndingTrigger(ObjFromHandle(SCR_ObjByKeyTryGet_C(0x2d30d3ad)));
                 UNIV_L(0x13ce0) = 0;
             } else {
                 UNIV_L(0x13c58) = 0x4d311833;
@@ -546,10 +543,10 @@ C4:
             UNIV_L(0x13ce0) = 1;
             UNIV_L(0x13c74) = 1;
         }
-        w[0] = 1;
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == 0x3f3fd532) {
+    if (stk.w[2] == 0x3f3fd532) {
         if (IV_L(0x2c) != 0) {
             goto L8650;
         }
@@ -563,106 +560,67 @@ C4:
             SCR_TrackChange_C(1, (SCR_tt_Function_*)K[6]);
         }
         IV_L(0x20) = 0;
-        w[0] = 1;
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == IV_L(0x64)) {
-        ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_SetCameraSensibility(w[3] - 1);
+    if (stk.w[2] == IV_L(0x64)) {
+        ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_SetCameraSensibility(stk.w[3] - 1);
         IV_L(0xb4) = 1;
-        w[0] = 1;
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == 0xc596470e) {
+    if (stk.w[2] == 0xc596470e) {
         SCR_TrackChange_C(1, (SCR_tt_Function_*)K[1]);
-        w[0] = 1;
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == IV_L(0x68)) {
-        ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_Set3CMode(w[3] - 1);
+    if (stk.w[2] == IV_L(0x68)) {
+        ((RS2_PlayerController_libs*)NATIVE(0x13e70))->PC_Set3CMode(stk.w[3] - 1);
         IV_L(0xb0) = 1;
-        w[0] = 1;
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == 0xaeed38e6) {
+    if (stk.w[2] == 0xaeed38e6) {
         Menu_SaveOption();
         goto L8650;
     }
-    if (w[2] == 0x531adca0) {
-        ((RS2_InputManager_libs*)NATIVE(0x13e78))->InputManager_SetSlashWMPMode(3 - w[3]);
+    if (stk.w[2] == 0x531adca0) {
+        ((RS2_InputManager_libs*)NATIVE(0x13e78))->InputManager_SetSlashWMPMode(3 - stk.w[3]);
         IV_L(0xbc) = 1;
         goto L8650;
     }
-    if (w[2] == 0xe3fbd769) {
+    if (stk.w[2] == 0xe3fbd769) {
+        mdf = OBJ_MDFGet_C((OBJ*)K[7], 0, 0);
         IV_L(0xc0) = 1;
-        ((RS2_Dialog_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)K[7], 0, 0)))->Dialog_EnableSubtitles((w[3] - 2) != 0);
-        w[0] = 1;
+        ((RS2_Dialog_libs*)SCR_go_GetNativeObject((SCR*)mdf))->Dialog_EnableSubtitles((stk.w[3] - 2) != 0);
+        stk.w[0] = 1;
         goto L8650;
     }
-    if (w[2] == 0x7e4f44fd) {
+    if (stk.w[2] == 0x7e4f44fd) {
         if (IV_L(0x158) > 0 && UNIV_L(0x1391c) != 0) {
             goto L8624;
         }
-        stk2[1] = IV_L(0x14c);
-        stk2[3] = IV_L(0x150);
-        stk2[2] = IV_L(0x154);
-        TExec_PreLoadGroupWithStartPoint(m_scr, *(object*)&m_obj, *(ViD_tt_Stock_*)stk2);
+        stk2.w[1] = IV_L(0x14c);
+        stk2.w[3] = IV_L(0x150);
+        stk2.w[2] = IV_L(0x154);
+        TExec_PreLoadGroupWithStartPoint(m_scr, *(object*)&m_obj, stk2);
 L8624:
         if (IV_L(0x158) > 0) {
-            stk2[0] = IV_L(0x158);
-            ((RS2_Pawn_Player_libs*)NATIVE(0x13e6c))->Texec_PlayerChapterAchieve(*(ViD_tt_Stock_*)stk2);
+            stk2.w[0] = IV_L(0x158);
+            ((RS2_Pawn_Player_libs*)NATIVE(0x13e6c))->Texec_PlayerChapterAchieve(stk2);
         }
         goto L8650;
     }
     goto L8650;
 
-C5:
-    if (w[2] == 0x89925f18) {
-        w[0] = IV_L(0x38);
-        CB_RET(1)
-    }
-    if (w[2] == 0x16768288) {
-        Universe_BackupCheckPointInfos(m_scr, *(object*)&m_obj, 1);
-        w[0] = SCR_wstring2int_C(Global_GetMoneyName(m_scr, *(object*)&m_obj, UNIV_L(0x13920)));
-        CB_RET(1)
-    }
-    if (w[2] == 0xbf5c0628) {
-        r28 = Universe_ChapterScoreCompute(m_scr, *(object*)&m_obj, UNIV_L(0x13920));
-        w[0] = SCR_wstring2int_C(Global_GetNumberName(m_scr, *(object*)&m_obj, r28));
-        CB_RET(1)
-    }
-    if (w[2] == 0x508e98b4) {
-        w[0] = SCR_wstring2int_C(Global_GetMoneyName(m_scr, *(object*)&m_obj, UNIV_L(0x13928)));
-        CB_RET(1)
-    }
-    goto L887C;
-
-C7:
-    if (w[2] == 0x31cd309e) {
-        if (UNIV_L(0x13d3c) != 0) {
-            w[0] = -1;
-        } else {
-            w[0] = 1;
-        }
-        CB_RET(1)
-    }
-    goto L887C;
-
-C8:
-    if (w[2] == 0x2bad2b21) {
-        SND_Play_C((SNK*)IV_L(0x60), w[3], (OBJ*)SCR_ObjMe_C(), 0);
-        w[0] = 1;
-        goto L887C;
-    }
-    goto L887C;
-
 L8650:
     if (IV_L(0x4) == 0) {
         goto L887C;
     }
-    if (w[2] != 0x71c126fb) {
+    if (stk.w[2] != 0x71c126fb) {
         goto L887C;
     }
-    if (w[3] == 1) {
+    if (stk.w[3] == 1) {
         IV_L(0x30) = 1;
         UNIV_F(0x13d44) = 7.0f;
     } else {
@@ -670,18 +628,53 @@ L8650:
     }
     goto L887C;
 
+C8:
+    if (stk.w[2] == 0x2bad2b21) {
+        SND_Play_C((SNK*)IV_L(0x60), stk.w[3], (OBJ*)SCR_ObjMe_C(), 0);
+        stk.w[0] = 1;
+        goto L887C;
+    }
+    goto L887C;
+
+C5:
+    if (stk.w[2] == 0x89925f18) {
+        stk.w[0] = IV_L(0x38);
+        return 1;
+    }
+    if (stk.w[2] == 0x16768288) {
+        Universe_BackupCheckPointInfos(m_scr, *(object*)&m_obj, 1);
+        stk.w[0] = SCR_wstring2int_C(Global_GetMoneyName(m_scr, *(object*)&m_obj, UNIV_L(0x13920)));
+        return 1;
+    }
+    if (stk.w[2] == 0xbf5c0628) {
+        stk.w[0] = SCR_wstring2int_C(Global_GetNumberName(m_scr, *(object*)&m_obj, Universe_ChapterScoreCompute(m_scr, *(object*)&m_obj, UNIV_L(0x13920))));
+        return 1;
+    }
+    if (stk.w[2] == 0x508e98b4) {
+        stk.w[0] = SCR_wstring2int_C(Global_GetMoneyName(m_scr, *(object*)&m_obj, UNIV_L(0x13928)));
+        return 1;
+    }
+
+C7:
+    if (stk.w[2] == 0x31cd309e) {
+        if (UNIV_L(0x13d3c) != 0) {
+            stk.w[0] = -1;
+            return 1;
+        } else {
+            stk.w[0] = 1;
+            return 1;
+        }
+    }
+    goto L887C;
+
 L887C:
-    if (IV_L(0x78) == 0) {
-        goto L88B8;
+    if (IV_L(0x78) != 0) {
+        return ((RS2_SafePlaceMissionBoard_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IV_L(0x78), 0, 0)))->SafePlaceMissionBoard_MagmaCallBack(stk);
     }
-    r28 = ((RS2_SafePlaceMissionBoard_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IV_L(0x78), 0, 0)))->SafePlaceMissionBoard_MagmaCallBack(stk);
-    CB_RET(r28)
-L88B8:
-    if (IV_L(0x80) == 0) {
-        CB_RET(0)
+    if (IV_L(0x80) != 0) {
+        return ((NativeMagmaCallBack_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IV_L(0x80), 0, 0)))->vf50(stk);
     }
-    r28 = ((NativeMagmaCallBack_dummy*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)IV_L(0x80), 0, 0)))->vf50(stk);
-    CB_RET(r28)
+    return 0;
 }
 
 long RS2_Menu_libs::TRIGGER_Menu_CB_Magma(void* self, ViD_tt_Stock_& s) { return ((RS2_Menu_libs*)self)->Menu_CB_Magma(s); }

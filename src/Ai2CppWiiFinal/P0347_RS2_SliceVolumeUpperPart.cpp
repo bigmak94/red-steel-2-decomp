@@ -283,8 +283,18 @@ inline vector SightOfIV(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
 #define LVR_F(o) (*(float*)((char*)m_vars + (o)))
 #define LVR_W(o) (*(long*)((char*)m_vars + (o)))
 
-// NONMATCHING: 97.6% stack slot order of vector locals and float register order in lerp
+inline MTH_tt_Vector3* VPIV(const vector& v) { return (MTH_tt_Vector3*)&v; }
+inline vector NormedIV(vector& a) { vector r; MTH_VecNormalize_C(&a, &r); return r; }
+
 long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
+    vector v104;
+    vector vf8;
+    vector vec;
+    vector ve0;
+    vector vd4;
+    vector vc8;
+    vector vbc;
+    vector vb0;
     if (LVR_W(0x0) == 0) {
         goto END;
     }
@@ -292,12 +302,6 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
         float dt = TIME_GetDT_C();
         LVR_F(0x4) = LVR_F(0x4) - dt;
         if (LVR_F(0x4) > 0.0f) {
-            vector v104;
-            vector vec;
-            vector vd4;
-            vector vf8;
-            vector ve0;
-            vector vc8;
             v104 = BankOfIV(LIV_O(0x14));
             vec = SightOfIV(LIV_O(0x14));
             vd4 = PosOfIV(LIV_O(0x14));
@@ -309,18 +313,14 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
             float k;
             float w = u * u;
             k = 1.0f - w;
-            vector vbc;
             vbc = vector(vd4.x * k + vc8.x * w, vd4.y * k + vc8.y * w, vd4.z * k + vc8.z * w);
             OBJ_PosSet_C((OBJ*)SCR_ObjMe_C(), &vbc);
-            vector t50(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C(m_obj, &LIV_V(0x44), &t50);
+            OBJ_SightSet_C(m_obj, &LIV_V(0x44), VPIV(vector(0.0f, 0.0f, 1.0f)));
             float f31 = LIV_F(0x50) / 1.9f;
-            LVR_F(0x8) = LVR_F(0x8) + 0.05f;
+            LVR_F(0x8) += 0.05f;
             dt = TIME_GetDT_C();
-            float c3 = f31 * f31;
-            float c4 = f31 * c3;
             LIV_F(0x50) = LIV_F(0x50) + dt;
-            LIV_F(0x58) = 1.0471976f * c4;
+            LIV_F(0x58) = 1.0471976f * (f31 * (f31 * f31));
             OBJ_RotateLocalY_C(m_obj, LIV_F(0x58));
             if (LIV_W(0xbc) == 0) {
                 goto END;
@@ -345,35 +345,22 @@ long RS2_SliceVolumeUpperPart::_SliceVolumeUpperPart_Loop() {
         long r31 = DYN_HasGroundReport_C((DYN*)OBJ_MDFGet_C(m_obj, 0x15, 0));
         float dt = TIME_GetDT_C();
         LIV_F(0x50) = LIV_F(0x50) + dt;
-        vector t44(0.0f, 0.0f, 1.0f);
-        OBJ_SightSet_C(m_obj, &LIV_V(0x44), &t44);
-        float dt2 = TIME_GetDT_C();
-        LIV_F(0x58) = 1.5707964f * dt2 + LIV_F(0x58);
+        OBJ_SightSet_C(m_obj, &LIV_V(0x44), VPIV(vector(0.0f, 0.0f, 1.0f)));
+        LIV_F(0x58) += 1.5707964f * TIME_GetDT_C();
         if (LIV_F(0x58) > 1.5707964f) {
             LIV_F(0x58) = 1.5707964f;
         }
         OBJ_RotateLocalY_C(m_obj, LIV_F(0x58));
         if (r31 == 0) {
-            vector vb0;
             OBJ_BankingGet_C(m_obj, &vb0);
             vb0.z = 0.0f;
-            vector n;
-            MTH_VecNormalize_C(&vb0, &n);
-            vector v2c(0.3f * n.x, 0.3f * n.y, 0.3f * n.z);
-            dt = TIME_GetDT_C();
-            vector v38 = v2c * dt;
-            vb0 = v38;
-            vector v8;
-            OBJ_PosGet_C(m_obj, &v8);
-            vector v14 = v8 + vb0;
-            OBJ_PosSet_C(m_obj, &v14);
+            vb0 = NormedIV(vb0) * 0.3f * TIME_GetDT_C();
+            OBJ_PosSet_C(m_obj, &(PosOfIV(m_obj) + vb0));
             if (LIV_W(0xbc) != 0) {
                 if (LIV_W(0xc0) != 0) {
-                    dt = TIME_GetDT_C();
-                    LIV_F(0x5c) = 6.2831855f * dt + LIV_F(0x5c);
+                    LIV_F(0x5c) += 6.2831855f * TIME_GetDT_C();
                 } else {
-                    dt = TIME_GetDT_C();
-                    LIV_F(0x5c) = -6.2831855f * dt + LIV_F(0x5c);
+                    LIV_F(0x5c) += -6.2831855f * TIME_GetDT_C();
                 }
             }
         } else {

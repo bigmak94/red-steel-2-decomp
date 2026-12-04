@@ -287,7 +287,9 @@ void RS2_Dialog_libs::Dialog_Functions_Stop() {
     SCR2CPP_PopContext(ctx);
 }
 
-// NONMATCHING: 97.7% TXT temp/copy stack slots swapped vs target (tried wrapper and decl order: worse)
+#pragma push
+#pragma dont_inline off
+inline TXT_tt_TextEval_ DlgTxtCons(long g, long id) { TXT_tt_TextEval_ r; TXT_Construct_C(g, id, &r); return r; }
 long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);
     IVF(0x4c) = 0.0f;
@@ -304,11 +306,10 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
         IVL(0x60) = 1;
         IVF(0x48) = 0.0f;
         long id = TXG_GetIDByIndex_C(IVL(0x10), IVL(0x28));
-        TXT_tt_TextEval_ tmp;
-        TXT_Construct_C(IVL(0x10), id, &tmp);
-        TXT_tt_TextEval_ t2 = tmp;
-        IVL(0x1c) = t2.w0;
-        IVL(0x20) = t2.w1;
+        TXT_tt_TextEval_ t2 = DlgTxtCons(IVL(0x10), id);
+        TXT_tt_TextEval_* d = (TXT_tt_TextEval_*)((char*)m_initVars + 0x1c);
+        d->w0 = t2.w0;
+        d->w1 = t2.w1;
         SUB_SetTextTXT_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x1c));
         IVL(0x34) = TXT_SoundGet_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x1c));
         IVL(0x24) = SUB_GetLineCount_C();
@@ -335,7 +336,7 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
         }
     }
     if (IVL(0x24) == 0) {
-        IVP(0x3c) = (void*)L" ";
+        IVP(0x3c) = (void*)lbl_1_rodata_9B40;
     } else {
         IVP(0x3c) = SUB_GetLineText_C(IVL(0x40));
     }
@@ -343,6 +344,7 @@ long RS2_Dialog_libs::Dialog_Functions_SetupNextBlock() {
     SCR2CPP_PopContext(ctx);
     return 1;
 }
+#pragma pop
 
 void RS2_Dialog_libs::Dialog_Functions_Start(unsigned long a, float f, const object o1, const object o2, long l) {
     SCR_tt_MemoContext_ ctx; SCR2CPP_PushContext(ctx, m_scr);

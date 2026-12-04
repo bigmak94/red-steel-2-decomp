@@ -213,12 +213,12 @@ void Univers_CleanAllMapsCheckpointsAndMessages(SCR* scr, object o) {
     UNIV_L(0xe8bc) = 0;
 }
 
-// NONMATCHING: 98.2% register allocation only (target gives b0..b5 r30..r25, loop vars r24/r21/r22; ours puts loop temps in r29..r31)
+// NONMATCHING: 99.4% register allocation only (k1 and loop counter i swap r30/r24)
 void Universe_BackupCheckPointInfos(SCR* scr, const object o, long flag) {
-    unsigned long k1 = (unsigned long)OBJ_KeyGet_C(MDF_OwnerGet_C((MDF*)UNIV_P(0x13e8c)));
-    unsigned long k2 = (unsigned long)OBJ_KeyGet_C(MDF_OwnerGet_C((MDF*)UNIV_P(0x13e88)));
     unsigned long b1, b2, b3, b4, b5;
     long i;
+    unsigned long k1 = (unsigned long)OBJ_KeyGet_C(MDF_OwnerGet_C((MDF*)UNIV_P(0x13e8c)));
+    unsigned long k2 = (unsigned long)OBJ_KeyGet_C(MDF_OwnerGet_C((MDF*)UNIV_P(0x13e88)));
     if (flag != 0) {
         DBG_TraceColorSet_C(0xAA8888);
         DBG_TraceString_C(scr, 5, "[Checkpoint] Retrieving Story Mode Information...");
@@ -229,12 +229,12 @@ void Universe_BackupCheckPointInfos(SCR* scr, const object o, long flag) {
         while (i < UNIV_L(0xE984)) {
             if (k1 == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3a62]) {
                 long m = i * 24;
-                k1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6a];
-                b1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6b];
-                b2 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6c];
-                b3 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6d];
-                b4 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6e];
-                b5 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6f];
+                k1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9a8);
+                b1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9ac);
+                b2 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9b0);
+                b3 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9b4);
+                b4 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9b8);
+                b5 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9bc);
                 break;
             }
             i++;
@@ -267,12 +267,12 @@ void Universe_BackupCheckPointInfos(SCR* scr, const object o, long flag) {
     while (i < UNIV_L(0xE984)) {
         if (k1 == ((unsigned long*)SCR_go_GetUniverseInit())[i + 0x3a62]) {
             long m = i * 24;
-            k1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6a];
-            b1 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6b];
-            b2 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6c];
-            b3 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6d];
-            b4 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6e];
-            b5 = ((unsigned long*)SCR_go_GetUniverseInit())[i * 6 + 0x3a6f];
+            k1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9a8);
+            b1 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9ac);
+            b2 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9b0);
+            b3 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9b4);
+            b4 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9b8);
+            b5 = *(unsigned long*)((char*)SCR_go_GetUniverseInit() + m + 0xe9bc);
             break;
         }
         i++;

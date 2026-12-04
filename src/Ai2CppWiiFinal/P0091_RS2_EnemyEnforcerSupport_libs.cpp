@@ -826,37 +826,43 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateMoveDuringStrongGuardBreaker() {
     Enemy_UpdateMoveDuringSlash(MTH_FloatLimit_C(s, -2.0f, 10.0f));
 }
 
-// NONMATCHING: 32.9% best attempt
 long RS2_EnemyEnforcerSupport_libs::Enemy_GetDodgeSlashType(long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     long res = 0;
     long r30 = 0;
-    long r27 = MTH_IntRand_C(0, 100);
-    long r26 = 0;
+    long rnd = MTH_IntRand_C(0, 100);
+    long ok = 0;
+    long d1, d2;
     if (Enemy_IsInDangerMode()) {
-        if ((unsigned long)(b - 2) <= 1) r26 = SLASH_SGN(r27 ^ 0x32, 0x32);
-        else if (b == 1) r26 = (long)((unsigned long)r27 >> 31);
-        else if (b == 4) r26 = SLASH_SGN(r27 ^ 0x1e, 0x1e);
-    } else {
-        if ((unsigned long)(b - 2) <= 1) r26 = SLASH_SGN(r27 ^ 0x1e, 0x1e);
-        else if (b == 1) r26 = (long)((unsigned long)r27 >> 31);
-        else if (b == 4) r26 = SLASH_SGN(r27 ^ 0xf, 0xf);
-    }
-    if (r26 != 0) {
-        if (a == 1) {
-            float s = Enemy_ComputePlayerSpeedTowardMe();
-            if (s > 7.0f) res = Enemy_ChooseDodgeDir(1, 3, r30);
-            else res = Enemy_ChooseDodgeDir(3, 1, r30);
-        } else if (a == 2) {
-            float s = Enemy_ComputePlayerSpeedTowardMe();
-            if (s > 7.0f) res = Enemy_ChooseDodgeDir(2, 3, r30);
-            else res = Enemy_ChooseDodgeDir(3, 2, r30);
-        } else {
-            r30 = 3;
-            long m = EV_L(0x468);
-            if (m != 2) res = Enemy_ChooseDodgeDir(2, 1, r30);
-            else res = Enemy_ChooseDodgeDir(1, 2, r30);
+        switch (b) {
+        case 1: ok = rnd < 0; break;
+        case 2: case 3: ok = rnd < 50; break;
+        case 4: ok = rnd < 30; break;
         }
+    } else {
+        switch (b) {
+        case 1: ok = rnd < 0; break;
+        case 2: case 3: ok = rnd < 30; break;
+        case 4: ok = rnd < 15; break;
+        }
+    }
+    if (ok) {
+        switch (a) {
+        case 1:
+            if (Enemy_ComputePlayerSpeedTowardMe() > 7.0f) { d1 = 1; d2 = 3; }
+            else { d1 = 3; d2 = 1; }
+            break;
+        case 2:
+            if (Enemy_ComputePlayerSpeedTowardMe() > 7.0f) { d1 = 2; d2 = 3; }
+            else { d1 = 3; d2 = 2; }
+            break;
+        default:
+            r30 = 3;
+            d1 = (EV_L(0x468) == 2) ? 1 : 2;
+            d2 = (d1 == 1) + 1;
+            break;
+        }
+        res = Enemy_ChooseDodgeDir(d1, d2, r30);
     }
     return res;
 }
@@ -942,64 +948,39 @@ PP_CHECK:
     return 1;
 }
 
-// NONMATCHING: 76.5% best attempt
-#pragma dont_inline on
+inline vector DP_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector DP_L2G(OBJ* o, vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
+inline void DP_AddX(vector& a, const vector& b) { a.x += b.x; }
+inline void DP_AddY(vector& a, const vector& b) { a.y += b.y; }
+inline void DP_AddZ(vector& a, const vector& b) { a.z += b.z; }
+inline void DP_VAdd(vector& a, const vector& b) { DP_AddX(a, b); DP_AddY(a, b); DP_AddZ(a, b); }
+inline __attribute__((always_inline)) vector DP_Add(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 vector RS2_EnemyEnforcerSupport_libs::Enemy_GetDeflectPosition() {
-    SCR_tt_MemoContext_ ctx;
-    SCR2CPP_PushContext(ctx, m_scr);
+    SCR2CPP_Context ctx(m_scr);
     OBJ* owner = (OBJ*)MDF_OwnerGet_C((MDF*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)SCR_MainActorGet_C(0), 0, 0)))->PawnPlr_GetController()))->PC_GetCamera());
     vector res(0.0f, 0.0f, 0.0f);
     if (EI_L(0xa0) == 1 && EI_L(0x108) != 8) {
         switch (EI_L(0xac)) {
-        case 1: {
-            float r1 = MTH_FloatRand_C(0.1f, 0.2f);
-            float r2 = MTH_FloatRand_C(0.05f, 0.1f);
-            vector v(r2, -0.5f, r1);
-            res = v;
+        case 1:
+            res = vector(MTH_FloatRand_C(0.05f, 0.1f), -0.5f, MTH_FloatRand_C(0.1f, 0.2f));
+            break;
+        case 2:
+            res = vector(MTH_FloatRand_C(-0.1f, -0.05f), -0.5f, MTH_FloatRand_C(0.1f, 0.2f));
+            break;
+        case 4:
+            res = vector(MTH_FloatRand_C(0.0f, 0.1f), -0.5f, MTH_FloatRand_C(0.0f, 0.0f));
+            break;
+        case 8:
+            res = vector(MTH_FloatRand_C(0.0f, 0.1f), -0.5f, MTH_FloatRand_C(0.35f, 0.35f));
             break;
         }
-        case 2: {
-            float r1 = MTH_FloatRand_C(0.1f, 0.2f);
-            float r2 = MTH_FloatRand_C(-0.1f, -0.05f);
-            vector v(r2, -0.5f, r1);
-            res = v;
-            break;
-        }
-        case 4: {
-            float r1 = MTH_FloatRand_C(0.0f, 0.0f);
-            float r2 = MTH_FloatRand_C(0.0f, 0.1f);
-            vector v(r2, -0.5f, r1);
-            res = v;
-            break;
-        }
-        case 8: {
-            float r1 = MTH_FloatRand_C(0.35f, 0.35f);
-            float r2 = MTH_FloatRand_C(0.0f, 0.1f);
-            vector v(r2, -0.5f, r1);
-            res = v;
-            break;
-        }
-        }
+        if (EI_L(0x108) == 0x10) DP_VAdd(res, vector(0.0f, -0.5f, -0.1f));
     } else {
-        float r1 = MTH_FloatRand_C(-0.1f, 0.1f);
-        float r2 = MTH_FloatRand_C(-0.1f, 0.1f);
-        vector v(r2, -0.5f, r1);
-        res = v;
+        res = vector(MTH_FloatRand_C(-0.1f, 0.1f), -0.5f, MTH_FloatRand_C(-0.1f, 0.1f));
     }
-    if (EI_L(0x108) == 0x10) {
-        vector off(0.0f, -0.5f, -0.1f);
-        res += off;
-    }
-    vector g;
-    MTH_VecLocalToGlobal_C(owner, (MTH_tt_Vector3*)&res, (MTH_tt_Vector3*)&g);
-    res = g;
-    vector p;
-    OBJ_PosGet_C((OBJ*)EV_L(0x850), (MTH_tt_Vector3*)&p);
-    vector out(p.x + res.x, p.y + res.y, p.z + res.z);
-    SCR2CPP_PopContext(ctx);
-    return out;
+    res = DP_L2G(owner, res);
+    return DP_Add(DP_PosOf((OBJ*)EV_L(0x850)), res);
 }
-#pragma dont_inline off
 
 void RS2_EnemyEnforcerSupport_libs::EnemyEnforcerSupport_BehaviourImpact_StaticInit() {}
 
@@ -1079,52 +1060,103 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_IsRafaleDone() {
     return 0;
 }
 
-// NONMATCHING: 81.0% best attempt
-struct P0091_W3 { long a, b, c; };
+class RS2_Weapon_libs_VT_P0091 : public virtual SCR2CPP_Root {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual void v21();
+    virtual void v22();
+    virtual void v23();
+    virtual void v24();
+    virtual void v25();
+    virtual void v26();
+    virtual void v27();
+    virtual void v28();
+    virtual void v29();
+    virtual void v30();
+    virtual void v31();
+    virtual void v32();
+    virtual void v33();
+    virtual void v34();
+    virtual void v35();
+    virtual void v36();
+    virtual void v37();
+    virtual void v38();
+    virtual void v39();
+    virtual void v40();
+    virtual void v41();
+    virtual void v42();
+    virtual void v43();
+    virtual void v44();
+    virtual void v45();
+    virtual void v46();
+    virtual void v47();
+    virtual void v48();
+    virtual void v49();
+    virtual void SetShootMode(long);   // slot 0xd0
+    virtual void v51();
+    virtual void v52();
+    virtual void v53();
+    virtual void WeaponShoot(object o, vector a, vector b, long l);
+};
+struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
 void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
     if (EV_L(0x9ac) != 0) {
         float f31;
         if (EV_L(0x998) > 0) f31 = EV_F(0x9a4);
         else f31 = EV_F(0x9a8);
-        if (!(TIME_Get_C() > f31 + (EV_F(0x9a0) + EV_F(0x99c)))) return;
-        EV_L(0x9ac) = 0;
-    } else {
-        if (EV_L(0x998) <= 0) return;
+        if (TIME_Get_C() > f31 + (EV_F(0x9a0) + EV_F(0x99c))) {
+            EV_L(0x9ac) = 0;
+        } else {
+            return;
+        }
+    } else if (EV_L(0x998) <= 0) {
+        return;
     }
     if (EV_L(0x990) == 0 || EV_L(0x998) <= 0) {
         EV_L(0x998) = 0;
         return;
     }
-    bool inRange = false;
-    if (EV_L(0x8dc) == 0 && EV_L(0x2b90) == 0) {
-        if (EV_F(0x5c0) < EI_F(0x3034) || EV_F(0x5c0) > EI_F(0x2f58)) inRange = true;
-    }
-    if (inRange && EV_L(0x870) != 4 && EV_L(0x870) != 9) {
+    if (EV_L(0x8dc) == 0 && EV_L(0x2b90) == 0 && (EV_F(0x5c0) < EI_F(0x3034) || EV_F(0x5c0) > EI_F(0x2f58))
+        && EV_L(0x870) != 4 && EV_L(0x870) != 9) {
         EV_L(0x998) = 0;
         EV_F(0x9a0) = 0.0f;
         return;
     }
-    if (!(TIME_Get_C() > EV_F(0x9a0) + EV_F(0x99c))) return;
-    Enemy_UpdateShootSequence();
-    EV_F(0x9f8) = MTH_FloatRand_C(0.2f, 0.3f);
-    Enemy_AnimMixType_Add(2);
-    if (EV_L(0x8a8) != 0) {
-        void* o = SCR_go_GetNativeObject((SCR*)EV_L(0x8a8));
-        P0091_W3 va, vb;
-        va.a = EV_L(0x954);
-        va.b = EV_L(0x958);
-        va.c = EV_L(0x95c);
-        vb.a = EV_L(0x948);
-        vb.b = EV_L(0x94c);
-        vb.c = EV_L(0x950);
-        long me = SCR_ObjMe_C();
-        ((void (*)(void*, long))(*(void***)((char*)o + 4))[0xd0 / 4])(o, 0x14);
-        ((void (*)(void*, long*, P0091_W3*, P0091_W3*, long))(*(void***)((char*)o + 4))[0xe0 / 4])(o, &me, &vb, &va, 0);
+    if (TIME_Get_C() > EV_F(0x9a0) + EV_F(0x99c)) {
+        Enemy_UpdateShootSequence();
+        EV_F(0x9f8) = MTH_FloatRand_C(0.2f, 0.3f);
+        Enemy_AnimMixType_Add(2);
+        if (EV_L(0x8a8) != 0) {
+            ((RS2_Weapon_libs_VT_P0091*)SCR_go_GetNativeObject((SCR*)EV_L(0x8a8)))->SetShootMode(0x14);
+            ((RS2_Weapon_libs_VT_P0091*)SCR_go_GetNativeObject((SCR*)EV_L(0x8a8)))
+                ->WeaponShoot(ObjMe(), *(vector*)((char*)m_vars + 0x948), *(vector*)((char*)m_vars + 0x954), 0);
+        }
+        EV_L(0x990) = EV_L(0x990) - 1;
+        EV_F(0x9a0) = TIME_Get_C();
+        EV_L(0x998) = EV_L(0x998) - 1;
     }
-    EV_L(0x990) = EV_L(0x990) - 1;
-    EV_F(0x9a0) = TIME_Get_C();
-    EV_L(0x998) = EV_L(0x998) - 1;
 }
 
 void RS2_EnemyEnforcerSupport_libs::Enemy_StartGrenade() {
@@ -1207,12 +1239,34 @@ long RS2_EnemyEnforcerSupport_libs::Enemy_ENSTUR_ChooseDodgeComboFromDirPriority
     return 2;
 }
 
-// NONMATCHING: 14.6% best attempt
+struct S_AD_Copy {
+    long f00; float f04; long f08; float f0c; long f10; float f14; long f18; long f1c;
+    float f20; long f24; float f28; float f2c; float f30; long f34; float f38; long f3c;
+    long f40; long f44; long f48; long f4c; long f50; long f54; long f58; long f5c;
+    float f60; float f64; float f68; long f6c; long f70; float f74; long f78; long f7c;
+    long f80; float f84; long f88; float f8c; long f90; long f94; long f98; float f9c;
+    long fa0; float fa4; long fa8; float fac; long fb0; float fb4; long fb8; long fbc;
+    float fc0; long fc4; long fc8; float fcc; float fd0; float fd4; long fd8;
+};
+inline __attribute__((always_inline)) void CopyAD(S_AD_Copy& d, const S_AD_Copy& s) {
+    d.f00 = s.f00; d.f04 = s.f04; d.f08 = s.f08; d.f0c = s.f0c;
+    d.f10 = s.f10; d.f14 = s.f14; d.f18 = s.f18; d.f1c = s.f1c;
+    d.f20 = s.f20; d.f24 = s.f24; d.f28 = s.f28; d.f2c = s.f2c;
+    d.f30 = s.f30; d.f34 = s.f34; d.f38 = s.f38; d.f3c = s.f3c;
+    d.f40 = s.f40; d.f44 = s.f44; d.f48 = s.f48; d.f4c = s.f4c;
+    d.f50 = s.f50; d.f54 = s.f54; d.f58 = s.f58; d.f5c = s.f5c;
+    d.f60 = s.f60; d.f64 = s.f64; d.f68 = s.f68; d.f6c = s.f6c;
+    d.f70 = s.f70; d.f74 = s.f74; d.f78 = s.f78; d.f7c = s.f7c;
+    d.f80 = s.f80; d.f84 = s.f84; d.f88 = s.f88; d.f8c = s.f8c;
+    d.f90 = s.f90; d.f94 = s.f94; d.f98 = s.f98; d.f9c = s.f9c;
+    d.fa0 = s.fa0; d.fa4 = s.fa4; d.fa8 = s.fa8; d.fac = s.fac;
+    d.fb0 = s.fb0; d.fb4 = s.fb4; d.fb8 = s.fb8; d.fbc = s.fbc;
+    d.fc0 = s.fc0; d.fc4 = s.fc4; d.fc8 = s.fc8; d.fcc = s.fcc;
+    d.fd0 = s.fd0; d.fd4 = s.fd4; d.fd8 = s.fd8;
+}
+
 void RS2_EnemyEnforcerSupport_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
-    long d8dc;
-    float dt;
-    char* src;
     EV_L(0x870) = -1;
     if ((unsigned long)(EV_L(0x874) - 0x11) <= 2) {
         EV_F(0x2bf8) = TIME_Get_C();
@@ -1220,160 +1274,92 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_ChooseAttack() {
         EV_L(0x870) = 2;
     }
     if (Enemy_ShouldTakeCover()) {
-        long c = EV_L(0x2c00);
-        if (c == 0) EV_L(0x870) = 0x13;
-        else if (c == 2) EV_L(0x870) = 0x11;
+        if (EV_L(0x2c00) == 0) EV_L(0x870) = 0x13;
+        else if (EV_L(0x2c00) == 2) EV_L(0x870) = 0x11;
         else EV_L(0x870) = 0x12;
-        goto CA_END;
-    }
-    d8dc = EV_L(0x8dc);
-    if (d8dc == 0) {
+    } else if (EV_L(0x8dc) != 0) {
+        if (EV_L(0x8dc) == 5) {
+            if (Enemy_CanLaunchGrenade()) EV_L(0x870) = 1;
+            else if (EV_F(0x5c0) < EI_F(0x31ec)) EV_L(0x870) = 7;
+            else EV_L(0x870) = 8;
+            if (Enemy_IsEnemyInFrontOfMePreventMeToShoot()) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 3, 0);
+        } else if (EV_L(0x8dc) == 3) {
+            if (EI_L(0xb0) == 1) EV_L(0x870) = 0xd;
+            else EV_L(0x870) = 0x10;
+        } else {
+            switch (EV_L(0x8e0)) {
+            case 7:
+                if (MTH_IntRand_C(0, 3) == 0) EV_L(0x870) = 0;
+                else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 3, 0);
+                break;
+            case 8:
+                if (MTH_IntRand_C(0, 3) == 0) EV_L(0x870) = 0;
+                else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(2, 3, 0);
+                break;
+            case 6:
+                if (MTH_IntRand_C(0, 3) == 0) EV_L(0x870) = 2;
+                else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 0, 0);
+                break;
+            case 9: EV_L(0x870) = 0xd; break;
+            case 10: EV_L(0x870) = 0xc; break;
+            case 11: EV_L(0x870) = 0xe; break;
+            case 12: EV_L(0x870) = 0xf; break;
+            case 4: EV_L(0x870) = 0x10; break;
+            default:
+                EV_L(0x8dc) = 0;
+                EV_L(0x870) = 2;
+                break;
+            }
+        }
+    } else {
         EV_F(0x914) = MTH_FloatRand_C(0.8f, 1.2f);
-        if (Enemy_IsInDangerMode()) EV_F(0x914) = EV_F(0x914) - 0.2f;
+        if (Enemy_IsInDangerMode()) EV_F(0x914) -= 0.2f;
         if (Enemy_CanLaunchGrenade() && Enemy_ShouldLaunchGrenade()) {
             EV_L(0x870) = 1;
-            goto CA_END;
-        }
-        if (!(EV_F(0x5c0) < EI_F(0x3034))) goto CA_E60;
-        if (MTH_IntRand_C(0, 3) <= 0) {
-            EV_L(0x870) = 0x10;
+        } else if (EV_F(0x5c0) < EI_F(0x3034)) {
+            if (MTH_IntRand_C(0, 3) > 0) {
+                if (Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 0, 0) == 9) EV_L(0x870) = 9;
+                else EV_L(0x870) = 0;
+            } else {
+                EV_L(0x870) = 0x10;
+            }
+        } else if (EV_F(0x5c0) < EI_F(0x31e8)) {
+            if (Enemy_IsInDangerMode() || MTH_IntRand_C(0, 2) > 0) {
+                if (MTH_IntRand_C(0, 2) > 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 2, 1);
+                else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 1, 2);
+            } else {
+                if (MTH_IntRand_C(0, 2) > 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(2, 1, 3);
+                else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 2, 3);
+            }
+        } else if (EV_L(0x2b90) != 0) {
+            if (EI_F(0xb1a0) >= 0.15f) {
+                if (MTH_FloatRand_C(0.0f, 2.0f) > 0.0f) EV_L(0x870) = Enemy_ENSTUR_ChooseDodgeComboFromDirPriority(2, 1);
+                else EV_L(0x870) = Enemy_ENSTUR_ChooseDodgeComboFromDirPriority(1, 2);
+                EI_F(0xb1a0) = 0.0f;
+            } else {
+                EV_L(0x870) = 2;
+            }
+        } else if (EV_F(0x5c0) < EI_F(0x31ec)) {
+            if (MTH_IntRand_C(0, 2) > 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(2, 1, 0);
+            else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 2, 0);
         } else {
-            if (Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 0, 0) == 9) EV_L(0x870) = 9;
-            else EV_L(0x870) = 0;
-        }
-        goto CA_END;
-    CA_E60:
-        if (!(EV_F(0x5c0) < EI_F(0x31e8))) goto CA_F38;
-        if (!Enemy_IsInDangerMode()) {
-            if (MTH_IntRand_C(0, 2) <= 0) goto CA_EE4;
-        }
-        if (MTH_IntRand_C(0, 2) <= 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 1, 2);
-        else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 2, 1);
-        goto CA_END;
-    CA_EE4:
-        if (MTH_IntRand_C(0, 2) <= 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 2, 3);
-        else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(2, 1, 3);
-        goto CA_END;
-    CA_F38:
-        if (EV_L(0x2b90) == 0) goto CA_FD8;
-        if (!(EI_F(0xb1a0) >= 0.15f)) {
-            EV_L(0x870) = 2;
-            goto CA_END;
-        }
-        if (MTH_FloatRand_C(0.0f, 2.0f) > 0.0f) EV_L(0x870) = Enemy_ENSTUR_ChooseDodgeComboFromDirPriority(2, 1);
-        else EV_L(0x870) = Enemy_ENSTUR_ChooseDodgeComboFromDirPriority(1, 2);
-        EI_F(0xb1a0) = 0.0f;
-        goto CA_END;
-    CA_FD8:
-        if (!(EV_F(0x5c0) < EI_F(0x31ec))) goto CA_7038;
-        if (MTH_IntRand_C(0, 2) <= 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 2, 0);
-        else EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(2, 1, 0);
-        goto CA_END;
-    CA_7038:
-        if (Enemy_IsInDangerMode() || EV_F(0x5c0) > EI_F(0x3638)) EV_L(0x870) = 4;
-        else EV_L(0x870) = 7;
-        if (Enemy_IsEnemyInFrontOfMePreventMeToShoot()) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 3, 0);
-        goto CA_END;
-    } else if (d8dc == 5) {
-        if (Enemy_CanLaunchGrenade()) {
-            EV_L(0x870) = 1;
-        } else {
-            if (EV_F(0x5c0) < EI_F(0x31ec)) EV_L(0x870) = 7;
-            else EV_L(0x870) = 8;
-        }
-        if (Enemy_IsEnemyInFrontOfMePreventMeToShoot()) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 3, 0);
-    } else if (d8dc == 3) {
-        if (EI_L(0xb0) == 1) EV_L(0x870) = 0xd;
-        else EV_L(0x870) = 0x10;
-    } else {
-        switch (EV_L(0x8e0)) {
-        case 4: EV_L(0x870) = 0x10; break;
-        case 6:
-            if (MTH_IntRand_C(0, 3) != 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(3, 0, 0);
-            else EV_L(0x870) = 2;
-            break;
-        case 7:
-            if (MTH_IntRand_C(0, 3) != 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 3, 0);
-            else EV_L(0x870) = 0;
-            break;
-        case 8:
-            if (MTH_IntRand_C(0, 3) != 0) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(2, 3, 0);
-            else EV_L(0x870) = 0;
-            break;
-        case 9: EV_L(0x870) = 0xd; break;
-        case 10: EV_L(0x870) = 0xc; break;
-        case 11: EV_L(0x870) = 0xe; break;
-        case 12: EV_L(0x870) = 0xf; break;
-        default:
-            EV_L(0x8dc) = 0;
-            EV_L(0x870) = 2;
-            break;
+            if (Enemy_IsInDangerMode() || EV_F(0x5c0) > EI_F(0x3638)) EV_L(0x870) = 4;
+            else EV_L(0x870) = 7;
+            if (Enemy_IsEnemyInFrontOfMePreventMeToShoot()) EV_L(0x870) = Enemy_ENS_ChooseDodgeComboFromDirPriority(1, 3, 0);
         }
     }
-CA_END:
     if (EV_L(0x8dc) != 0 && EV_L(0x990) < 3) EV_L(0x990) = 3;
-    dt = TIME_GetDT_C();
-    EI_F(0xb1a0) = EI_F(0xb1a0) + dt;
+    EI_F(0xb1a0) += TIME_GetDT_C();
     EV_L(0x878) = 0;
-    EV_L(0x880) = *(long*)((char*)m_initVars + EV_L(0x870) * 0x210 + EV_L(0x878) * 0x2c + 0x5834);
-    src = (char*)m_initVars + EV_L(0x880) * 0xdc;
-    *(long*)((char*)m_initVars + 0x2ef4) = *(long*)(src + 0x2fd0);
-    *(float*)((char*)m_initVars + 0x2ef8) = *(float*)(src + 0x2fd4);
-    *(long*)((char*)m_initVars + 0x2efc) = *(long*)(src + 0x2fd8);
-    *(float*)((char*)m_initVars + 0x2f00) = *(float*)(src + 0x2fdc);
-    *(long*)((char*)m_initVars + 0x2f04) = *(long*)(src + 0x2fe0);
-    *(float*)((char*)m_initVars + 0x2f08) = *(float*)(src + 0x2fe4);
-    *(long*)((char*)m_initVars + 0x2f0c) = *(long*)(src + 0x2fe8);
-    *(long*)((char*)m_initVars + 0x2f10) = *(long*)(src + 0x2fec);
-    *(float*)((char*)m_initVars + 0x2f14) = *(float*)(src + 0x2ff0);
-    *(long*)((char*)m_initVars + 0x2f18) = *(long*)(src + 0x2ff4);
-    *(float*)((char*)m_initVars + 0x2f1c) = *(float*)(src + 0x2ff8);
-    *(float*)((char*)m_initVars + 0x2f20) = *(float*)(src + 0x2ffc);
-    *(float*)((char*)m_initVars + 0x2f24) = *(float*)(src + 0x3000);
-    *(long*)((char*)m_initVars + 0x2f28) = *(long*)(src + 0x3004);
-    *(float*)((char*)m_initVars + 0x2f2c) = *(float*)(src + 0x3008);
-    *(long*)((char*)m_initVars + 0x2f30) = *(long*)(src + 0x300c);
-    *(long*)((char*)m_initVars + 0x2f34) = *(long*)(src + 0x3010);
-    *(long*)((char*)m_initVars + 0x2f38) = *(long*)(src + 0x3014);
-    *(long*)((char*)m_initVars + 0x2f3c) = *(long*)(src + 0x3018);
-    *(long*)((char*)m_initVars + 0x2f40) = *(long*)(src + 0x301c);
-    *(long*)((char*)m_initVars + 0x2f44) = *(long*)(src + 0x3020);
-    *(long*)((char*)m_initVars + 0x2f48) = *(long*)(src + 0x3024);
-    *(long*)((char*)m_initVars + 0x2f4c) = *(long*)(src + 0x3028);
-    *(long*)((char*)m_initVars + 0x2f50) = *(long*)(src + 0x302c);
-    *(float*)((char*)m_initVars + 0x2f54) = *(float*)(src + 0x3030);
-    *(float*)((char*)m_initVars + 0x2f58) = *(float*)(src + 0x3034);
-    *(float*)((char*)m_initVars + 0x2f5c) = *(float*)(src + 0x3038);
-    *(long*)((char*)m_initVars + 0x2f60) = *(long*)(src + 0x303c);
-    *(long*)((char*)m_initVars + 0x2f64) = *(long*)(src + 0x3040);
-    *(float*)((char*)m_initVars + 0x2f68) = *(float*)(src + 0x3044);
-    *(long*)((char*)m_initVars + 0x2f6c) = *(long*)(src + 0x3048);
-    *(long*)((char*)m_initVars + 0x2f70) = *(long*)(src + 0x304c);
-    *(long*)((char*)m_initVars + 0x2f74) = *(long*)(src + 0x3050);
-    *(float*)((char*)m_initVars + 0x2f78) = *(float*)(src + 0x3054);
-    *(long*)((char*)m_initVars + 0x2f7c) = *(long*)(src + 0x3058);
-    *(float*)((char*)m_initVars + 0x2f80) = *(float*)(src + 0x305c);
-    *(long*)((char*)m_initVars + 0x2f84) = *(long*)(src + 0x3060);
-    *(long*)((char*)m_initVars + 0x2f88) = *(long*)(src + 0x3064);
-    *(float*)((char*)m_initVars + 0x2f90) = *(float*)(src + 0x306c);
-    *(long*)((char*)m_initVars + 0x2f94) = *(long*)(src + 0x3070);
-    *(float*)((char*)m_initVars + 0x2f98) = *(float*)(src + 0x3074);
-    *(long*)((char*)m_initVars + 0x2f9c) = *(long*)(src + 0x3078);
-    *(float*)((char*)m_initVars + 0x2fa0) = *(float*)(src + 0x307c);
-    *(long*)((char*)m_initVars + 0x2fa4) = *(long*)(src + 0x3080);
-    *(float*)((char*)m_initVars + 0x2fa8) = *(float*)(src + 0x3084);
-    *(long*)((char*)m_initVars + 0x2fac) = *(long*)(src + 0x3088);
-    *(long*)((char*)m_initVars + 0x2fb0) = *(long*)(src + 0x308c);
-    *(float*)((char*)m_initVars + 0x2fb4) = *(float*)(src + 0x3090);
-    *(long*)((char*)m_initVars + 0x2fb8) = *(long*)(src + 0x3094);
-    *(long*)((char*)m_initVars + 0x2fbc) = *(long*)(src + 0x3098);
-    *(float*)((char*)m_initVars + 0x2fc0) = *(float*)(src + 0x309c);
-    *(float*)((char*)m_initVars + 0x2fc4) = *(float*)(src + 0x30a0);
-    *(float*)((char*)m_initVars + 0x2fc8) = *(float*)(src + 0x30a4);
-    *(long*)((char*)m_initVars + 0x2fcc) = *(long*)(src + 0x30a8);
-    EV_F(0x8f4) = *(float*)(src + 0x3030);
-    EV_F(0x8fc) = *(float*)(src + 0x3034);
-    EV_F(0x8ec) = *(float*)(src + 0x3030);
+    {
+        char* p = (char*)m_initVars + EV_L(0x870) * 0x210;
+        p = p + EV_L(0x878) * 0x2c;
+        EV_L(0x880) = *(long*)(p + 0x5834);
+    }
+    CopyAD(*(S_AD_Copy*)((char*)m_initVars + 0x2ef4), *(S_AD_Copy*)((char*)m_initVars + EV_L(0x880) * 0xdc + 0x2fd0));
+    EV_F(0x8f4) = *(float*)((char*)m_initVars + EV_L(0x880) * 0xdc + 0x3030);
+    EV_F(0x8fc) = *(float*)((char*)m_initVars + EV_L(0x880) * 0xdc + 0x3034);
+    EV_F(0x8ec) = *(float*)((char*)m_initVars + EV_L(0x880) * 0xdc + 0x3030);
     EV_F(0xa54) = EV_F(0x8fc);
     EI_L(0xb194) = EI_L(0xb190);
     EI_L(0xb190) = EV_L(0x870);
@@ -1472,87 +1458,57 @@ void RS2_EnemyEnforcerSupport_libs::Enemy_UpdateShootWhileMoving() {
     }
 }
 
-// NONMATCHING: 72.4% best attempt
-#pragma dont_inline on
+inline vector GS_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GS_OldPosOf(OBJ* o) { vector r; OBJ_OldPosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector GS_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector GS_DivF(const vector& v, float k) { return vector(v.x / k, v.y / k, v.z / k); }
+inline __attribute__((always_inline)) vector GS_Scale(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
+
+// NONMATCHING: 99.6% float register only (2b90 block value in f31, target f30)
 void RS2_EnemyEnforcerSupport_libs::Enemy_WeaponGrenadeShoot() {
-    SCR_tt_MemoContext_ ctx;
-    SCR2CPP_PushContext(ctx, m_scr);
+    SCR2CPP_Context ctx(m_scr);
     if (EV_L(0x8a4) != 0) {
         void* mdf = OBJ_MDFGet_C((OBJ*)EV_L(0x8a4), 0, 0);
         if (mdf != 0) {
-            vector v12c(0.0f, 0.0f, 0.0f);
+            vector dir(0.0f, 0.0f, 0.0f);
             float f30;
             if (EV_F(0x5c0) > EV_F(0x8ec)) {
                 if (Enemy_ComputePlayerSpeedTowardMe() > -5.0f) {
                     f30 = 1.0f;
-                    void* mainAct = SCR_MainActorGet_C(0);
-                    if (mainAct != 0) {
-                        void* mo = OBJ_MDFGet_C((OBJ*)mainAct, 0, 0);
-                        if (mo != 0) {
-                            void* pc = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)mo))->PawnPlr_GetController();
-                            if (pc != 0) {
-                                if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)pc))->PC_GetAction() == 0x13) f30 = 0.1f;
+                    void* actor = SCR_MainActorGet_C(0);
+                    if (actor != 0) {
+                        void* pm = OBJ_MDFGet_C((OBJ*)actor, 0, 0);
+                        if (pm != 0) {
+                            void* ctrl = ((RS2_Pawn_Player_libs*)SCR_go_GetNativeObject((SCR*)pm))->PawnPlr_GetController();
+                            if (ctrl != 0) {
+                                if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)ctrl))->PC_GetAction() == 0x13) {
+                                    f30 = 0.1f;
+                                }
                             }
                         }
                     }
                     float dt = TIME_GetDT_C();
-                    vector pos, oldp;
-                    OBJ_PosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&pos);
-                    OBJ_OldPosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&oldp);
-                    vector dif = oldp - pos;
-                    vector v108(dif.x / dt, dif.y / dt, dif.z / dt);
-                    vector v114 = -v108;
-                    vector v120 = v114 * f30;
-                    v12c = v120;
-                } else {
-                    vector a, b;
-                    OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&a);
-                    OBJ_PosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&b);
-                    vector d8 = b - a;
-                    v12c = d8;
-                    vector nrm;
-                    MTH_VecNormalize_C((MTH_tt_Vector3*)&v12c, (MTH_tt_Vector3*)&nrm);
-                    vector b4(nrm.x * 9.0f, nrm.y * 9.0f, nrm.z * 9.0f);
-                    v12c = b4;
+                    dir = -GS_DivF(GS_OldPosOf((OBJ*)EV_L(0x598)) - GS_PosOf((OBJ*)EV_L(0x598)), dt) * f30;
                 }
             } else {
-                vector a, b;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&a);
-                OBJ_PosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&b);
-                v12c = b - a;
+                dir = GS_PosOf((OBJ*)EV_L(0x598)) - GS_PosOf(m_obj);
+                dir = GS_Scale(GS_Normed(dir), 9.0f);
             }
-            vector p90;
-            OBJ_PosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&p90);
-            vector v9c = p90 + v12c;
-            EV_F(0x948) = 0.0f;
-            *(vector*)((char*)m_vars + 0x948) = v9c;
+            *(vector*)((char*)m_vars + 0x948) = GS_PosOf((OBJ*)EV_L(0x598)) + dir;
             if (EV_L(0x2b90) != 0) {
-                vector p78, p84;
-                OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&p78);
-                OBJ_PosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&p84);
-                f30 = p84.z - p78.z;
+                f30 = GS_PosOf((OBJ*)EV_L(0x598)).z - GS_PosOf(m_obj).z;
                 if (f30 <= 0.0f) f30 = 0.0f;
-                vector sight;
-                OBJ_SightGet_C(m_obj, (MTH_tt_Vector3*)&sight);
-                vector v3c = sight * f30;
-                vector v48(v3c.x * 2.0f, v3c.y * 2.0f, v3c.z * 2.0f);
-                vector p54;
-                OBJ_PosGet_C((OBJ*)EV_L(0x598), (MTH_tt_Vector3*)&p54);
-                vector v60 = p54 + v12c;
-                vector v6c = v60 + v48;
-                *(vector*)((char*)m_vars + 0x948) = v6c;
+                *(vector*)((char*)m_vars + 0x948) = GS_PosOf((OBJ*)EV_L(0x598)) + dir + GS_Scale(GS_SightOf(m_obj) * f30, 2.0f);
             }
-            vector tmp(0.0f, 0.0f, 0.0f);
-            vector s18 = tmp;
-            vector s24 = *(vector*)((char*)m_vars + 0x948);
-            long me = SCR_ObjMe_C();
-            void* o = SCR_go_GetNativeObject((SCR*)mdf);
-            ((void (*)(void*, long*, vector*, vector*, long))(*(void***)((char*)o + 4))[0xe0 / 4])(o, &me, &s24, &s18, 0);
+            ((RS2_Weapon_libs_VT_P0091*)SCR_go_GetNativeObject((SCR*)mdf))
+                ->WeaponShoot(ObjMe(), *(vector*)((char*)m_vars + 0x948), vector(0.0f, 0.0f, 0.0f), 0);
             EV_L(0x9c0) = EV_L(0x9c0) - 1;
             EV_F(0x9c8) = TIME_Get_C();
         }
     }
-    SCR2CPP_PopContext(ctx);
 }
-#pragma dont_inline off
 
+
+// keeps the __apl__6vectorFRC6vector instance emitted in this unit (the original uses += elsewhere in the unit)
+static void ENS_EmitApl(vector& a, const vector& b) { a += b; }

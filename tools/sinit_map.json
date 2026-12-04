@@ -121,5 +121,16 @@
 "P0196_RS2_Pawn_Player_libs.cpp": "fn_1_1220E8",
 "P0248_RS2_SafePlaceManager_libs.cpp": "fn_1_17E7F4",
 "P0402_Geea_Spawner_libs.cpp": "fn_1_267F80",
-"P0408_RS2_Woodman_libs.cpp": "fn_1_26F3D0"
+"P0408_RS2_Woodman_libs.cpp": "fn_1_26F3D0",
+"P0003_RS2_TutorialManager.cpp": "fn_1_3FDC",
+"P0139_RS2_Tutorial_Dummy.cpp": "fn_1_D36F0",
+"P0314_RS2_Menu_libs.cpp": "fn_1_1D9AB4",
+"P0393_RS2_PlayerController_libs.cpp": "fn_1_25F180",
+"P0276_RS2_PickUp_libs.cpp": "fn_1_1A4610",
+"P0352_RS2_EnemyManager_libs.cpp": "fn_1_219B34",
+"P0198_RS2_Pawn_Player_libs.cpp": "fn_1_1258EC",
+"P0207_RS2_Pawn_Player_libs.cpp": "fn_1_1407CC",
+"P0426_RS2_InputManager_libs.cpp": "fn_1_28A65C",
+"P0341_Geea_Repulseur_libs.cpp": "fn_1_2077D0",
+"P0262_RS2_Cam_FPS_libs.cpp": "fn_1_18E678"
 }

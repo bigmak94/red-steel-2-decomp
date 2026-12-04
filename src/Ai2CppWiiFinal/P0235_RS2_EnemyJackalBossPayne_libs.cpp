@@ -1630,18 +1630,16 @@ float MTH_FloatCurve_C(MTH_tt_Curve* c, float t);
 float ACT_ItemCurTimeRatioGet_C(ACT* a);
 class RS2_Pawn_Player_libs { public: SCR* PawnPlr_GetController(); };
 class RS2_PlayerController_libs { public: MDF* PC_GetCamera(); };
-// NONMATCHING: 97.7% float register order and o8 store scheduling differ
 void RS2_EnemyJackalBossPayne_libs::Enemy_SnapToPlayer_Lift() {
     SCR2CPP_Context ctx(m_scr);
+    float f31;
     long act = SCR_MainActorGet_C(0);
     float f30 = 4.0f;
     float f29 = 0.8f;
     if (act == 0) {
         return;
     }
-    object o8 = P0235ObjFromHandle(act);
-    object oC = P0235ObjFromHandle((long)m_obj);
-    SCR* mod = OBJ_GetModifier(m_scr, oC, o8, lbl_1_bss_84C);
+    SCR* mod = OBJ_GetModifier(m_scr, P0235ObjFromHandle((long)m_obj), P0235ObjFromHandle(act), lbl_1_bss_84C);
     if (mod == 0) {
         return;
     }
@@ -1663,36 +1661,27 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_SnapToPlayer_Lift() {
         }
     }
     float ratio = ACT_ItemCurTimeRatioGet_C(*(ACT**)((char*)m_vars + 0x18));
-    float f31 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x2c6c), ratio);
+    f31 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x2c6c), ratio);
     OBJ_PosGet_C(m_obj, &v70);
     dc = v70;
     OBJ_PosGet_C(m_obj, &v64);
     d0 = v64;
-    vector t34 = ac * f29;
-    vector t40 = b8 * f30;
-    vector t4c = a0 + t40;
-    vector t58 = t4c - t34;
-    c4 = t58;
-    vector t10 = c4 - dc;
-    vector t1c = t10 * f31;
-    vector t28 = dc + t1c;
-    d0 = t28;
+    c4 = a0 + b8 * f30 - ac * f29;
+    d0 = dc + (c4 - dc) * f31;
     OBJ_PosSetDyn_C(m_obj, &d0);
 }
 
 // ---- Enemy_JKB_SnapToPlayer_Grab (604 bytes) ----
-// NONMATCHING: 97.7% vector copy order / float register and o8 store scheduling differ
 void RS2_EnemyJackalBossPayne_libs::Enemy_JKB_SnapToPlayer_Grab() {
     SCR2CPP_Context ctx(m_scr);
+    float f31;
     long act = SCR_MainActorGet_C(0);
     float f30 = 2.5f;
     float f29 = 0.0f;
     if (act == 0) {
         return;
     }
-    object o8 = P0235ObjFromHandle(act);
-    object oC = P0235ObjFromHandle((long)m_obj);
-    SCR* mod = OBJ_GetModifier(m_scr, oC, o8, lbl_1_bss_84C);
+    SCR* mod = OBJ_GetModifier(m_scr, P0235ObjFromHandle((long)m_obj), P0235ObjFromHandle(act), lbl_1_bss_84C);
     if (mod == 0) {
         return;
     }
@@ -1713,20 +1702,13 @@ void RS2_EnemyJackalBossPayne_libs::Enemy_JKB_SnapToPlayer_Grab() {
         }
     }
     float ratio = ACT_ItemCurTimeRatioGet_C(*(ACT**)((char*)m_vars + 0x18));
-    float f31 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x2c6c), ratio);
+    f31 = MTH_FloatCurve_C(*(MTH_tt_Curve**)((char*)m_vars + 0x2c6c), ratio);
     OBJ_PosGet_C(m_obj, &v70);
     dc = v70;
     OBJ_PosGet_C(m_obj, &v64);
     d0 = v64;
-    vector t34 = ac * f29;
-    vector t40 = b8 * f30;
-    vector t4c = a0 + t40;
-    vector t58 = t4c - t34;
-    c4 = t58;
-    vector t10 = c4 - dc;
-    vector t1c = t10 * f31;
-    vector t28 = dc + t1c;
-    d0 = t28;
+    c4 = a0 + b8 * f30 - ac * f29;
+    d0 = dc + (c4 - dc) * f31;
     OBJ_PosSetDyn_C(m_obj, &d0);
 }
 

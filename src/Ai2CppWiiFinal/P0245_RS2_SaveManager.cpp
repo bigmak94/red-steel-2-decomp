@@ -216,45 +216,32 @@ L3:
 }
 
 // _SaveManager_Check__15RS2_SaveManagerFv
-// NONMATCHING: 68% register allocation and folded offsets of the universe array stores (stwx in original)
+#define SLOT(i, k) (((long*)SCR_go_GetUniverseInit())[(i) * 11 + (k)])
 long RS2_SaveManager::_SaveManager_Check() {
     SAV_UpdateValid_C();
-    long z25 = 0, z26 = 0, z27 = 0, z28 = 0, z29 = 0, z30 = 0, z31 = 0, z20 = 0, z21 = 0;
-    long off = 0;
     for (long i = 0; i < 3; i++) {
-        long v = SAV_GetSlotData_C(i, 0);
-        *(long*)UNI(off + 0x13874) = v;
-        if (*(long*)UNI(off + 0x13874) != 0) {
-            v = SAV_GetSlotData_C(i, 0x64);
-            *(long*)UNI(off + 0x1387c) = v;
-            v = SAV_GetSlotData_C(i, 0x65);
-            *(long*)UNI(off + 0x13880) = v;
-            v = SAV_GetSlotData_C(i, 0x66);
-            *(long*)UNI(off + 0x13884) = v;
-            v = SAV_GetSlotData_C(i, 0x4);
-            *(long*)UNI(off + 0x13888) = v;
-            v = SAV_GetSlotData_C(i, 0x5) + 1;
-            *(long*)UNI(off + 0x1388c) = v;
-            v = SAV_GetSlotData_C(i, 0x6);
-            *(long*)UNI(off + 0x13890) = v;
-            v = SAV_GetSlotData_C(i, 0x3);
-            *(long*)UNI(off + 0x13894) = v;
-            v = SAV_GetSlotData_C(i, 0x2);
-            *(long*)UNI(off + 0x13898) = v;
-            v = SAV_GetSlotData_C(i, 0x1);
-            *(long*)UNI(off + 0x1389c) = v;
+        SLOT(i, 0x4E1D) = SAV_GetSlotData_C(i, 0);
+        if (SLOT(i, 0x4E1D) != 0) {
+            SLOT(i, 0x4E1F) = SAV_GetSlotData_C(i, 0x64);
+            SLOT(i, 0x4E20) = SAV_GetSlotData_C(i, 0x65);
+            SLOT(i, 0x4E21) = SAV_GetSlotData_C(i, 0x66);
+            SLOT(i, 0x4E22) = SAV_GetSlotData_C(i, 0x4);
+            SLOT(i, 0x4E23) = SAV_GetSlotData_C(i, 0x5) + 1;
+            SLOT(i, 0x4E24) = SAV_GetSlotData_C(i, 0x6);
+            SLOT(i, 0x4E25) = SAV_GetSlotData_C(i, 0x3);
+            SLOT(i, 0x4E26) = SAV_GetSlotData_C(i, 0x2);
+            SLOT(i, 0x4E27) = SAV_GetSlotData_C(i, 0x1);
         } else {
-            *(long*)UNI(off + 0x1387c) = z25;
-            *(long*)UNI(off + 0x13880) = z26;
-            *(long*)UNI(off + 0x13884) = z27;
-            *(long*)UNI(off + 0x13888) = z28;
-            *(long*)UNI(off + 0x1388c) = z29;
-            *(long*)UNI(off + 0x13890) = z30;
-            *(long*)UNI(off + 0x13894) = z31;
-            *(long*)UNI(off + 0x13898) = z20;
-            *(long*)UNI(off + 0x1389c) = z21;
+            SLOT(i, 0x4E1F) = 0;
+            SLOT(i, 0x4E20) = 0;
+            SLOT(i, 0x4E21) = 0;
+            SLOT(i, 0x4E22) = 0;
+            SLOT(i, 0x4E23) = 0;
+            SLOT(i, 0x4E24) = 0;
+            SLOT(i, 0x4E25) = 0;
+            SLOT(i, 0x4E26) = 0;
+            SLOT(i, 0x4E27) = 0;
         }
-        off += 0x2c;
     }
     *(long*)UNI(0x13904) = 2;
     DBG_TraceString_C(m_scr, 0, "NandIsReady");

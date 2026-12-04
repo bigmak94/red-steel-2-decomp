@@ -264,7 +264,8 @@ public:
 #define UNIVL(o) (*(long*)((char*)SCR_go_GetUniverseInit() + (o)))
 #define IVL(o) (*(long*)((char*)m_initVars + (o)))
 
-static void* lbl_1_bss_950;
+static object lbl_1_bss_950;   // constructed by the unit's static initializer (fn_1_18E678)
+#define lbl_1_bss_950 (*(void**)&lbl_1_bss_950)
 
 // Script "TExec" functions
 long RS2_Cam_FPS_libs::TExec_CamMode(ViD_tt_Stock_& stk) {

@@ -1,3 +1,5 @@
+#pragma pool_data on
+#pragma merge_float_consts on
 #include "ai2cpp/interfaces.h"
 struct MDF;
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
@@ -1179,36 +1181,52 @@ void RS2_Pawn_Player_libs::PawnPlr_FallClimb_Start() {
     PawnPlr_StopAdditiveTrack();
 }
 
-static unsigned long lbl_1_bss_6F0[21];
+// unit statics in address order (pooled); the objects are constructed by the unit's static initializer (fn_1_1407CC)
+static unsigned long lbl_1_bss_6F0;
+static unsigned long lbl_1_bss_6F4;
+static unsigned long lbl_1_bss_6F8;
+static unsigned long lbl_1_bss_6FC;
+static unsigned long lbl_1_bss_700;
+static unsigned long lbl_1_bss_704;
+static unsigned long lbl_1_bss_708;
+static unsigned long lbl_1_bss_70C;
+static unsigned long lbl_1_bss_710;
+static unsigned long lbl_1_bss_714;
+static object lbl_1_bss_718;
+static unsigned long lbl_1_bss_71C;
+static unsigned long lbl_1_bss_720;
+static unsigned long lbl_1_bss_724;
+static object lbl_1_bss_728;
+static object lbl_1_bss_72C;
+static object lbl_1_bss_730;
+static unsigned long lbl_1_bss_734;
+static object lbl_1_bss_738;
+static unsigned long lbl_1_bss_73C;
+static unsigned long lbl_1_bss_740;
 
-// NONMATCHING: 99.1% last store uses lbl@l(rHi) instead of 0x0(rBase) (extra saved register)
-#pragma push
-#pragma opt_propagation off
 void RS2_Pawn_Player_libs::PawnPlayer_ActionsFunctions_StaticInit() {
-    unsigned long* p = lbl_1_bss_6F0;
-    p[20] = 0x7e305fea;
-    p[19] = 0x10000119;
-    p[18] = LOA_pt_KeySearchRealAddress(0x1d301b47, 0);
-    p[17] = 0xa930001a;
-    p[16] = LOA_pt_KeySearchRealAddress(0x083016f3, 0);
-    p[15] = LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
-    p[14] = LOA_pt_KeySearchRealAddress(0xaa302788, 0);
-    p[13] = 0x1d302300;
-    p[12] = 0x073001d0;
-    p[11] = 0x100004cd;
-    p[10] = LOA_pt_KeySearchRealAddress(0x06001962, 0);
-    p[9] = LOA_pt_KeySearchRealAddress(0x08303b9a, 0);
-    p[8] = LOA_pt_KeySearchRealAddress(0x08303b98, 0);
-    p[7] = LOA_pt_KeySearchRealAddress(0x08303b9e, 0);
-    p[6] = LOA_pt_KeySearchRealAddress(0x08303b9c, 0);
-    p[5] = LOA_pt_KeySearchRealAddress(0xaa300f86, 0);
-    p[4] = LOA_pt_KeySearchRealAddress(0x08303b94, 0);
-    p[3] = LOA_pt_KeySearchRealAddress(0x08303b92, 0);
-    p[2] = LOA_pt_KeySearchRealAddress(0x08303bbe, 0);
-    p[1] = 0x0830136f;
-    p[0] = LOA_pt_KeySearchRealAddress(0xaa305d46, 0);
+    lbl_1_bss_740 = 0x7e305fea;
+    lbl_1_bss_73C = 0x10000119;
+    lbl_1_bss_738.m_handle = (void*)LOA_pt_KeySearchRealAddress(0x1d301b47, 0);
+    lbl_1_bss_734 = 0xa930001a;
+    lbl_1_bss_730.m_handle = (void*)LOA_pt_KeySearchRealAddress(0x083016f3, 0);
+    lbl_1_bss_72C.m_handle = (void*)LOA_pt_KeySearchRealAddress(0x1d301a7c, 0);
+    lbl_1_bss_728.m_handle = (void*)LOA_pt_KeySearchRealAddress(0xaa302788, 0);
+    lbl_1_bss_724 = 0x1d302300;
+    lbl_1_bss_720 = 0x073001d0;
+    lbl_1_bss_71C = 0x100004cd;
+    lbl_1_bss_718.m_handle = (void*)LOA_pt_KeySearchRealAddress(0x06001962, 0);
+    lbl_1_bss_714 = LOA_pt_KeySearchRealAddress(0x08303b9a, 0);
+    lbl_1_bss_710 = LOA_pt_KeySearchRealAddress(0x08303b98, 0);
+    lbl_1_bss_70C = LOA_pt_KeySearchRealAddress(0x08303b9e, 0);
+    lbl_1_bss_708 = LOA_pt_KeySearchRealAddress(0x08303b9c, 0);
+    lbl_1_bss_704 = LOA_pt_KeySearchRealAddress(0xaa300f86, 0);
+    lbl_1_bss_700 = LOA_pt_KeySearchRealAddress(0x08303b94, 0);
+    lbl_1_bss_6FC = LOA_pt_KeySearchRealAddress(0x08303b92, 0);
+    lbl_1_bss_6F8 = LOA_pt_KeySearchRealAddress(0x08303bbe, 0);
+    lbl_1_bss_6F4 = 0x0830136f;
+    lbl_1_bss_6F0 = LOA_pt_KeySearchRealAddress(0xaa305d46, 0);
 }
-#pragma pop
 
 long RS2_Pawn_Player_libs::PawnPlayer_ActionsFunctions_Init(SCR*) {
     return 0;

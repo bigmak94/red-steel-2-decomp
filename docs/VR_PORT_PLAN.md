@@ -42,6 +42,14 @@ Details: `docs/MAIN_DOL_ENGINE_MAP.md`, `docs/MAIN_DOL_LIBS_MAP.md` (written by 
    layer (`RS2_Input_Wiimote_libs`, slash recognition) or replacing it with 1:1 sword tracking; world-space HUD;
    comfort options; frame timing at 72-120 Hz.
 
+## Matching workarounds the native build must undo
+
+Some functions only byte-match through constructs that are wrong or fragile on another compiler / 64-bit target:
+dummy classes with filler virtuals to hit a vtable slot, `void*` parameters standing in for by-value structs,
+`volatile` loads, `#pragma` tricks, macros aliasing statics, 32-bit pointer/`long` casts. `docs/FOLLOWUPS.txt`
+lines marked PORT NOTE list known cases; before the native build, grep for these patterns and replace them with
+the natural form (usually given in a comment next to the function).
+
 ## Rules that carry over
 
 - `docs/AGENT_GUIDE.md`, `docs/FIXER_GUIDE.md`, `docs/DISCOVERIES.md` hold the matching knowledge.

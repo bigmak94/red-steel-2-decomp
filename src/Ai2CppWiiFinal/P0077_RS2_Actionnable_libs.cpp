@@ -170,7 +170,7 @@ public:
     void Actionnable_TechDeskWaitForButtonPressed();
     long Actionnable_IsInitialised();
     object Actionnable_GetSwitchDevicePosition();
-    char* Actionnable_GetNotUsableMessage();
+    unsigned short* Actionnable_GetNotUsableMessage();
     void ActionableSetSnapPoint(object);
     void Actionnable_GetTooltipTarget(object&, float&);
     object Actionnable_TechDeskGetPDAHoleTooltipTarget();
@@ -250,44 +250,35 @@ void RS2_Actionnable_libs::Actionnable_SetGoodVisual() {
     }
 }
 
-// NONMATCHING: 78.5% message-send copy temporaries and loop register allocation differ
+// NONMATCHING: 97.6% register allocation only (this in r28, target r31)
 void RS2_Actionnable_libs::Actionnable_OnSwitchOn() {
     SCR2CPP_Context ctx(m_scr);
-    long i, off;
-    for (i = 0, off = 0; i < 5; i++, off += 0xE0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + 0x54 + off))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + 0x54 + off));
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + i * 0xE0 + 0x54))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + i * 0xE0 + 0x54));
         }
     }
-    S_Message msg;
-    for (i = 0, off = 0; i < 5; i++, off += 0xC) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + 0x914 + off))) {
-            msg = *(S_Message*)((char*)FLD(void*, this, 0x3C) + 0x914 + off);
-            Message_LIB* who = (Message_LIB*)this;
-            if (this != 0) who = (Message_LIB*)FLD(void*, this, 0x30);
-            who->MSGLIB_SendMessage(msg);
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + i * 0xC + 0x914))) {
+            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)FLD(void*, this, 0x3C) + i * 0xC + 0x914));
         }
     }
     FLD(long, FLD(void*, this, 0x3C), 0x9DC) = 1;
     Actionnable_Sfx_Deactivate();
 }
 
-// NONMATCHING: 81.4% message-send copy temporaries and loop register allocation differ
 void RS2_Actionnable_libs::Actionnable_OnSwitchOff() {
     SCR2CPP_Context ctx(m_scr);
-    long i, off;
-    for (i = 0, off = 0; i < 5; i++, off += 0xE0) {
-        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + 0x4B4 + off))) {
-            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + 0x4B4 + off));
+    long i;
+    for (i = 0; i < 5; i++) {
+        if (SCR_IsValidTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + i * 0xE0 + 0x4B4))) {
+            SCR_CallTrigger_C((SCR_tt_Trigger_*)((char*)FLD(void*, this, 0x3C) + i * 0xE0 + 0x4B4));
         }
     }
-    S_Message msg;
-    for (i = 0, off = 0; i < 5; i++, off += 0xC) {
-        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + 0x950 + off))) {
-            msg = *(S_Message*)((char*)FLD(void*, this, 0x3C) + 0x950 + off);
-            Message_LIB* who = (Message_LIB*)this;
-            if (this != 0) who = (Message_LIB*)FLD(void*, this, 0x30);
-            who->MSGLIB_SendMessage(msg);
+    for (i = 0; i < 5; i++) {
+        if (SCR_StringIDIsValid_C(*(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + i * 0xC + 0x950))) {
+            ((Message_LIB*)this)->MSGLIB_SendMessage(*(S_Message*)((char*)FLD(void*, this, 0x3C) + i * 0xC + 0x950));
         }
     }
     FLD(long, FLD(void*, this, 0x3C), 0x9DC) = 0;
@@ -303,110 +294,83 @@ long RS2_Actionnable_libs::Actionnable_AnimFinished() {
     return r;
 }
 
-// NONMATCHING: 58.6% large state machine; vector/matrix temporaries and register allocation differ
+inline vector LA_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector LA_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector LA_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) vector LA_Sub(const vector& a, const vector& b) { return vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline void LA_PosSetV(OBJ* o, const vector& v) { OBJ_PosSet_C(o, (MTH_tt_Vector3*)&v); }
+inline void LA_SightSetV(OBJ* o, vector& s, const vector& up) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&up); }
+#define LA_PC() ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))
 long RS2_Actionnable_libs::Actionnable_LookAtFinished() {
     SCR2CPP_Context g(m_scr);
-    if (FLD(long, FLD(void*, this, 0x38), 0x10) == 0) {
-        return 1;
-    }
+    vector a;
+    vector d;
+    vector q;
+    if (FLD(long, FLD(void*, this, 0x38), 0x10) == 0) goto R1;
     if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) == 0) {
         return 1;
     }
-    vector v128;
-    OBJ_PosGet_C((OBJ*)MDF_OwnerGet_C((MDF*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E6C)), (MTH_tt_Vector3*)&v128);
-    vector a = v128;
+    a = LA_PosOf((OBJ*)MDF_OwnerGet_C((MDF*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E6C)));
     a.z += 1.6f;
-    vector v110;
-    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x10), (MTH_tt_Vector3*)&v110);
-    vector d(v110.x - a.x, v110.y - a.y, v110.z - a.z);
-    vector nrm;
-    MTH_VecNormalize_C((MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&nrm);
-    d = nrm;
-    vector p;
-    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), (MTH_tt_Vector3*)&p);
-    vector e;
-    OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C), (MTH_tt_Vector3*)&e);
-    vector q = p;
-    q.z = e.z;
+    d = LA_Sub(LA_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x10)), a);
+    d = LA_Normed(d);
+    q = LA_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4));
+    q.z = LA_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C)).z;
     OBJ_PosSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), (MTH_tt_Vector3*)&q);
     switch (FLD(long, FLD(void*, this, 0x3C), 0x9CC)) {
     case 0:
         if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) != 0) {
             MTH_tt_Matrix44 m;
-            OBJ_PosGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C), (MTH_tt_Vector3*)&e);
-            OBJ_PosSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), (MTH_tt_Vector3*)&e);
+            LA_PosSetV((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), LA_PosOf((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C)));
             OBJ_RotationGetM44_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C), &m);
             OBJ_RotationSetM44_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), &m);
-            vector dir(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&dir);
-            vector zero(0.0f, 0.0f, 0.0f);
-            vector v_b0 = d;
-            vector v_c8 = zero;
-            ObjFromPtr h((void*)FLD(long, FLD(void*, this, 0x3C), 0x9B4));
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9B8), h, v_c8, v_b0, 1, 1, 1, 1, 0);
+            LA_SightSetV((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), d, vector(0.0f, 0.0f, 1.0f));
+            LA_PC()->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9B8), ObjFromPtr(FLD(void*, FLD(void*, this, 0x3C), 0x9B4)), vector(0.0f, 0.0f, 0.0f), d, 1, 1, 1, 1, 0);
         } else {
-            vector v_8c = d;
-            vector zero(0.0f, 0.0f, 0.0f);
-            vector v_a4 = zero;
-            ObjFromPtr h0((void*)0);
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9B8), h0, v_a4, v_8c, 0, 1, 1, 0, 0);
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_SetFixedCamera(1);
+            LA_PC()->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9B8), ObjFromPtr(0), vector(0.0f, 0.0f, 0.0f), d, 0, 1, 1, 0, 0);
+            LA_PC()->PC_SetFixedCamera(1);
         }
         FLD(long, FLD(void*, this, 0x3C), 0x9C8) = 1;
         FLD(long, FLD(void*, this, 0x3C), 0x9CC) = 1;
-        return 0;
+        break;
     case 1:
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_IsSynchroFinished() == 0) {
-            return 0;
-        }
+        if (LA_PC()->PC_IsSynchroFinished() == 0) break;
         FLD(long, FLD(void*, this, 0x3C), 0x9CC) = 2;
         FLD(float, FLD(void*, this, 0x3C), 0x9D0) = FLD(float, FLD(void*, this, 0x3C), 0x9BC) + TIME_Get_C();
         if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) != 0) {
-            vector dir(0.0f, 0.0f, 1.0f);
-            OBJ_SightSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&dir);
+            LA_SightSetV((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), d, vector(0.0f, 0.0f, 1.0f));
         }
-        return 0;
+        break;
     case 2:
         if (TIME_Get_C() >= FLD(float, FLD(void*, this, 0x3C), 0x9D0)) {
             if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) != 0) {
-                vector dir(0.0f, 0.0f, 1.0f);
-                OBJ_SightSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), (MTH_tt_Vector3*)&d, (MTH_tt_Vector3*)&dir);
+                MTH_tt_Matrix44 m;
+                OBJ_RotationGetM44_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C), &m);
+                OBJ_RotationSetM44_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), &m);
+                LA_PC()->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9C0), ObjFromPtr(FLD(void*, FLD(void*, this, 0x3C), 0x9B4)), vector(0.0f, 0.0f, 0.0f), d, 1, 1, 1, 1, 0);
+            } else {
+                LA_PC()->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9C0), ObjFromPtr(0), vector(0.0f, 0.0f, 0.0f), LA_SightOf((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C)), 0, 1, 1, 0, 0);
+                LA_PC()->PC_SetFixedCamera(1);
             }
-            return 0;
-        }
-        if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) != 0) {
-            MTH_tt_Matrix44 m;
-            OBJ_RotationGetM44_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C), &m);
-            OBJ_RotationSetM44_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), &m);
-            vector zero(0.0f, 0.0f, 0.0f);
-            vector v_5c = d;
-            vector v_68 = zero;
-            vector v_74 = v_68;
-            ObjFromPtr h((void*)FLD(long, FLD(void*, this, 0x3C), 0x9B4));
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9C0), h, v_74, v_5c, 1, 1, 1, 1, 0);
+            FLD(long, FLD(void*, this, 0x3C), 0x9CC) = 3;
         } else {
-            vector v2c;
-            OBJ_SightGet_C((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0xA0C), (MTH_tt_Vector3*)&v2c);
-            vector zero(0.0f, 0.0f, 0.0f);
-            vector v_38 = v2c;
-            vector v_50 = zero;
-            ObjFromPtr h0((void*)0);
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_StartSynchro(FLD(float, FLD(void*, this, 0x3C), 0x9C0), h0, v_50, v_38, 0, 1, 1, 0, 0);
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_SetFixedCamera(1);
+            if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) != 0) {
+                LA_SightSetV((OBJ*)FLD(void*, FLD(void*, this, 0x3C), 0x9B4), d, vector(0.0f, 0.0f, 1.0f));
+            }
         }
-        FLD(long, FLD(void*, this, 0x3C), 0x9CC) = 3;
-        return 0;
+        break;
     case 3:
-        if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_IsSynchroFinished() == 0) {
-            return 0;
-        }
+        if (LA_PC()->PC_IsSynchroFinished() == 0) break;
         if (FLD(long, FLD(void*, this, 0x3C), 0x9B4) == 0) {
-            ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E70)))->PC_SetFixedCamera(0);
+            LA_PC()->PC_SetFixedCamera(0);
         }
         return 1;
-    default:
-        return 0;
     }
+    goto R0;
+R1:
+    return 1;
+R0:
+    return 0;
 }
 
 long RS2_Actionnable_libs::Actionnable_SaveFinished() {
@@ -544,17 +508,23 @@ object RS2_Actionnable_libs::Actionnable_GetSwitchDevicePosition() {
     return r;
 }
 
-// NONMATCHING: 71.6% literal kept in a callee-saved register across PopContext not reproduced
-char* RS2_Actionnable_libs::Actionnable_GetNotUsableMessage() {
+static const unsigned short lbl_1_rodata_1858[] = { 0x0059, 0x004f, 0x0055, 0x005f, 0x0044, 0x004f, 0x005f, 0x004e, 0x004f, 0x0054, 0x005f, 0x0048, 0x0041, 0x0056, 0x0045, 0x005f, 0x0054, 0x0048, 0x0045, 0x005f, 0x0052, 0x0049, 0x0047, 0x0048, 0x0054, 0x005f, 0x004b, 0x0045, 0x0059, 0x005f, 0x0000 };   // L"YOU_DO_NOT_HAVE_THE_RIGHT_KEY_"
+static const unsigned short lbl_1_rodata_1898[] = { 0x0000, 0x0000, 0x0000, 0x0000 };
+// optimization_level 3: workaround to keep the literal in r31 across the PopContext like the original
+#pragma push
+#pragma optimization_level 3
+unsigned short* RS2_Actionnable_libs::Actionnable_GetNotUsableMessage() {
     SCR2CPP_Context g(m_scr);
-    char* r;
     if ((unsigned long)(FLD(long, FLD(void*, this, 0x3C), 0x28) - 3) <= 9) {
-        r = (char*)"YOU_DO_NOT_HAVE_THE_RIGHT_KEY_";
-        return r;
+        unsigned short* rv = (unsigned short*)lbl_1_rodata_1858;
+        return rv;
     }
-    r = (char*)"\0\0\0\0\0\0\0";
-    return r;
+    {
+        unsigned short* rv = (unsigned short*)lbl_1_rodata_1898;
+        return rv;
+    }
 }
+#pragma pop
 
 void RS2_Actionnable_libs::ActionableSetSnapPoint(object o) {
     SCR2CPP_Context g(m_scr);
@@ -573,28 +543,28 @@ void RS2_Actionnable_libs::Actionnable_GetTooltipTarget(object& o, float& f) {
     }
 }
 
-// NONMATCHING: 80.7% object return merge and register allocation differ
+struct TDObjFromHandle : object { TDObjFromHandle(long h) { m_handle = (void*)h; } };
 object RS2_Actionnable_libs::Actionnable_TechDeskGetPDAHoleTooltipTarget() {
     SCR2CPP_Context g(m_scr);
-    object r;
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);
     if (mdf != 0) {
-        r.m_handle = (void*)SKL_ObjGetByChannel_C((SKL*)mdf, 4);
-    } else {
-        r.m_handle = (void*)SCR_ObjMe_C();
+        return TDObjFromHandle(SKL_ObjGetByChannel_C((SKL*)mdf, 4));
     }
-    return r;
+    return TDObjFromHandle(SCR_ObjMe_C());
 }
 
-// NONMATCHING: 74.8% array base register order and constant materialisation differ
+#pragma push
+#pragma opt_propagation off
 void RS2_Actionnable_libs::Actionnable_Functions_StaticInit() {
-    ((long*)lbl_1_bss_300)[5] = LOA_pt_KeySearchRealAddress(0x4D317880, 0);
-    ((long*)lbl_1_bss_300)[4] = LOA_pt_KeySearchRealAddress(0xAD308925, 0);
-    ((long*)lbl_1_bss_300)[3] = LOA_pt_KeySearchRealAddress(0x0E30324A, 0);
-    ((long*)lbl_1_bss_300)[2] = LOA_pt_KeySearchRealAddress(0xAD3066C9, 0);
-    ((long*)lbl_1_bss_300)[1] = LOA_pt_KeySearchRealAddress(0xAA305F67, 0);
-    ((long*)lbl_1_bss_300)[0] = LOA_pt_KeySearchRealAddress(0x1D3002A6, 0);
+    long* p = lbl_1_bss_300;
+    p[5] = LOA_pt_KeySearchRealAddress(0x4D317880, 0);
+    p[4] = LOA_pt_KeySearchRealAddress(0xAD308925, 0);
+    p[3] = LOA_pt_KeySearchRealAddress(0x0E30324A, 0);
+    p[2] = LOA_pt_KeySearchRealAddress(0xAD3066C9, 0);
+    p[1] = LOA_pt_KeySearchRealAddress(0xAA305F67, 0);
+    p[0] = LOA_pt_KeySearchRealAddress(0x1D3002A6, 0);
 }
+#pragma pop
 
 long RS2_Actionnable_libs::Actionnable_Functions_Init(SCR* scr) {
     return 0;
@@ -770,55 +740,48 @@ void RS2_Actionnable_libs::MSGLIB_DoAction(long a) {
     }
 }
 
-// NONMATCHING: 71.3% copy temporaries and bit-test branch layout differ
+struct AMsgRec { long pad; long action; SCR_tt_StringID_ id; };
+#define AMREC(i) ((AMsgRec*)((char*)FLD(void*, this, 0x3C) + (i) * 12 + 0xa14))
+#define AIV_L(o) (*(long*)((char*)FLD(void*, this, 0x3C) + (o)))
+struct AObjFromHandle : object { AObjFromHandle(long h) { m_handle = (void*)h; } };
+inline object AObjMe() { return AObjFromHandle(SCR_ObjMe_C()); }
 void RS2_Actionnable_libs::MSGLIB_ParseMessage(SCR_tt_StringID_ id, long arg) {
     SCR2CPP_Context g(m_scr);
     for (long i = 0; i < 5; i++) {
-        long off = i * 0xc;
-        if (SCR_StringIDIsEqual_C(id, *(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + 0xa1c + off))) {
-            if (((FLD(long, FLD(void*, this, 0x3C), 0xa54) >> i) & 1) == 0 || arg != 0) {
-                SCR_tt_StringID_ idc = id;
-                ObjFromPtr me((void*)SCR_ObjMe_C());
-                Message_LIB* who = (Message_LIB*)this;
-                if (this != 0) who = (Message_LIB*)FLD(void*, this, 0x30);
-                who->MSGLIB_DebugReception(me, idc, FLD(long, FLD(void*, this, 0x3C), 0xa18 + off), 1);
+        if (SCR_StringIDIsEqual_C(id, AMREC(i)->id)) {
+            if (((AIV_L(0xa54) >> i) & 1) == 0 || arg != 0) {
+                SCR_tt_StringID_ idA = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(AObjMe(), idA, AMREC(i)->action, 1);
             } else {
-                SCR_tt_StringID_ idc = id;
-                ObjFromPtr me((void*)SCR_ObjMe_C());
-                Message_LIB* who = (Message_LIB*)this;
-                if (this != 0) who = (Message_LIB*)FLD(void*, this, 0x30);
-                who->MSGLIB_DebugReception(me, idc, FLD(long, FLD(void*, this, 0x3C), 0xa18 + off), 0);
+                SCR_tt_StringID_ idB = id;
+                ((Message_LIB*)this)->MSGLIB_DebugReception(AObjMe(), idB, AMREC(i)->action, 0);
             }
-            if (((FLD(long, FLD(void*, this, 0x3C), 0xa54) >> i) & 1) == 0 || arg != 0) {
-                FLD(long, FLD(void*, this, 0x3C), 0xa54) |= (1L << (i + 5));
-                MSGLIB_DoAction(FLD(long, FLD(void*, this, 0x3C), 0xa18 + off));
+            if (((AIV_L(0xa54) >> i) & 1) == 0 || arg != 0) {
+                AIV_L(0xa54) |= (1 << (i + 5));
+                MSGLIB_DoAction(AMREC(i)->action);
             }
         }
     }
 }
 
-// NONMATCHING: 70.4% array and copy temporaries differ
 void RS2_Actionnable_libs::MSGLIB_RegisterMe() {
-    SCR2CPP_Context g(m_scr);
-    long count = 0;
     SCR_tt_StringID_ ids[5];
-    for (long i = 0; i < 5; i++) {
-        long off = i * 0xc;
-        SCR_tt_StringID_ tmp = *(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + 0xa1c + off);
-        Message_LIB* who = (Message_LIB*)this;
-        if (this != 0) who = (Message_LIB*)FLD(void*, this, 0x30);
-        if (who->MSGLIB_IsValidID(tmp)) {
-            ids[count] = *(SCR_tt_StringID_*)((char*)FLD(void*, this, 0x3C) + 0xa1c + off);
+    OBJ* o;
+    SCR2CPP_Context g(m_scr);
+    long i;
+    long count = 0;
+    for (i = 0; i < 5; i++) {
+        SCR_tt_StringID_ tmp = AMREC(i)->id;
+        if (((Message_LIB*)this)->MSGLIB_IsValidID(tmp)) {
+            ids[count].id = AMREC(i)->id.id;
+            ids[count].id2 = AMREC(i)->id.id2;
             count++;
         }
     }
     if (count != 0) {
-        OBJ* o = m_obj;
+        o = m_obj;
         OBJ_ListSet_C(o, OBJ_ListGet_C(o) | 0x4000);
-        ObjFromPtr me((void*)SCR_ObjMe_C());
-        Message_LIB* who = (Message_LIB*)this;
-        if (this != 0) who = (Message_LIB*)FLD(void*, this, 0x30);
-        who->MSGLIB_CheckMessages(me, ids, count);
+        ((Message_LIB*)this)->MSGLIB_CheckMessages(AObjMe(), ids, count);
     }
 }
 
@@ -839,43 +802,39 @@ long RS2_Actionnable_libs::Actionnable_MessageImplementation_Init(SCR* scr) {
     return 0;
 }
 
-// NONMATCHING: 78.0% vector temporary and branch layout differ
+struct SA_V3 { float x, y, z; };
+inline void SA_SetFatherMe(OBJ* c) { OBJ_HieSetFather_C(c, (OBJ*)SCR_ObjMe_C()); }
+inline vector SA_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
+inline vector SA_L2G(OBJ* o, MTH_tt_Vector3* v) { vector r; MTH_VecLocalToGlobal_C(o, v, (MTH_tt_Vector3*)&r); return r; }
+inline __attribute__((always_inline)) void SA_AddInto(vector& d, const vector& a, const vector& b) { d.z = a.z + b.z; d.y = a.y + b.y; d.x = a.x + b.x; }
+static char lbl_1_rodata_18E0[] = "Sfx Manager by Switch : no more halo !!!";
 void RS2_Actionnable_libs::Actionnable_Sfx_Activate() {
     SCR2CPP_Context g(m_scr);
-    if (FLD(long, FLD(void*, this, 0x38), 0x4) != 0) {
+    if (FLD(void*, FLD(void*, this, 0x38), 0x4) != 0) {
         if (FLD(long, FLD(void*, this, 0x3C), 0x9E0) == 0 || FLD(long, FLD(void*, this, 0x3C), 0x30) != 0) {
-            ObjFromPtr a((void*)FLD(long, FLD(void*, this, 0x38), 0x4));
-            ObjFromPtr b((void*)SCR_ObjMe_C());
-            RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E90));
-            object r = mgr->SfxManager_Sfx_SwitchHaloGet(b, a);
-            FLD(void*, FLD(void*, this, 0x38), 0x4) = r.m_handle;
+            FLD(void*, FLD(void*, this, 0x38), 0x4) = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E90)))
+                ->SfxManager_Sfx_SwitchHaloGet(ObjFromPtr((void*)SCR_ObjMe_C()), ObjFromPtr(FLD(void*, FLD(void*, this, 0x38), 0x4))).m_handle;
             if (FLD(long, FLD(void*, this, 0x38), 0x4) != 0) {
-                vector L;
-                vector P;
-                MTH_VecLocalToGlobal_C((OBJ*)m_obj, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x3C) + 0x98C), (MTH_tt_Vector3*)&L);
-                OBJ_PosGet_C((OBJ*)m_obj, (MTH_tt_Vector3*)&P);
-                vector W = P + L;
-                OBJ_PosSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x4), (MTH_tt_Vector3*)&W);
+                vector w;
+                SA_AddInto(w, SA_PosOf((OBJ*)m_obj), SA_L2G((OBJ*)m_obj, (MTH_tt_Vector3*)((char*)FLD(void*, this, 0x3C) + 0x98C)));
+                OBJ_PosSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x4), (MTH_tt_Vector3*)&w);
                 OBJ_ControlRenderSet_C((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x4), 1);
                 OBJ_ControlApplySet_C((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x4), 1);
-                OBJ_HieSetFather_C((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x4), (OBJ*)SCR_ObjMe_C());
+                SA_SetFatherMe((OBJ*)FLD(void*, FLD(void*, this, 0x38), 0x4));
+            } else {
+                DBG_TraceEOL_C(m_scr, 0);
+                DBG_TraceString_C(m_scr, 0, lbl_1_rodata_18E0);
+                DBG_TraceEOL_C(m_scr, 0);
             }
         }
-    } else {
-        DBG_TraceEOL_C(m_scr, 0);
-        DBG_TraceString_C(m_scr, 0, (char*)"Sfx Manager by Switch : no more halo !!!");
-        DBG_TraceEOL_C(m_scr, 0);
     }
 }
 
-// NONMATCHING: 83.0% object local layout differs
 void RS2_Actionnable_libs::Actionnable_Sfx_Deactivate() {
     SCR2CPP_Context g(m_scr);
-    if (FLD(long, FLD(void*, this, 0x38), 0x4) != 0) {
-        ObjFromPtr a((void*)FLD(long, FLD(void*, this, 0x38), 0x4));
-        ObjFromPtr b((void*)SCR_ObjMe_C());
-        RS2_SfxManager_libs* mgr = (RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E90));
-        mgr->SfxManager_Sfx_SwitchHaloGiveBack(b, a);
+    if (FLD(void*, FLD(void*, this, 0x38), 0x4) != 0) {
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject((SCR*)FLD(void*, SCR_go_GetUniverseInit(), 0x13E90)))
+            ->SfxManager_Sfx_SwitchHaloGiveBack(ObjFromPtr((void*)SCR_ObjMe_C()), ObjFromPtr(FLD(void*, FLD(void*, this, 0x38), 0x4)));
     }
 }
 
