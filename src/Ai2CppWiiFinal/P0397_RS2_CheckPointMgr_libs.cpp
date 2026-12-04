@@ -103,7 +103,6 @@ public:
 
 // ---- P0397 functions (address order) ----
 
-// NONMATCHING: 99.7% first switch case: the string at offset 0 is addressed as "mr" instead of "addi r5,r31,0"
 void RS2_CheckPointMgr_libs::CheckPointMgr_Verbose(long c, long state) {
     SCR2CPP_Context ctx(m_scr);
     DBG_TraceColorSet_C(0xAA8888);
@@ -217,7 +216,7 @@ void RS2_CheckPointMgr_libs::CheckPointMgr_VerboseRequest() {
     DBG_TraceEOL_C(m_scr, 5);
 }
 
-// NONMATCHING: 96.7% epilogue scheduling and a reloaded constant 1 around the univ store
+
 long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPoint(const object o, long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     CheckPointMgr_VerboseRequest();
@@ -238,14 +237,13 @@ long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPoint(const object o, long a
         ((CPInit*)m_initVars)->d = 1;
     }
     ((CPInit*)m_initVars)->key = OBJ_KeyGet_C((OBJ*)o.m_handle);
-    long one = 1;
-    *(long*)(UNIVP() + 0x3c98) = one;
+    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c98) = 1;
     ((CPInit*)m_initVars)->c = a;
     ((CPInit*)m_initVars)->st = b;
     return 1;
 }
 
-// NONMATCHING: 96.3% constant 1 kept in a register before the univ store (opt_propagation off changes the prologue)
+
 long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPointByKey(unsigned long key, long, long) {
     SCR2CPP_Context ctx(m_scr);
     CheckPointMgr_VerboseRequest();
@@ -265,24 +263,26 @@ long RS2_CheckPointMgr_libs::CheckPointMgr_SaveCheckPointByKey(unsigned long key
         OBJ_SightGet_C(MDF_OwnerGet_C((MDF*)*(void**)(UNIVP() + 0x3e68)), &s);
         *(vector*)(UNIVP() + 0x3ca8) = *(vector*)&s;
     }
-    long one = 1;
     ((CPInit*)m_initVars)->d = 0;
-    *(long*)(UNIVP() + 0x3c98) = one;
+    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c98) = 1;
+
     return 1;
 }
 
-// NONMATCHING: 97.7% the zero stores to univ+0x3cb8/0x3908/0x3c94 are materialised after the univ call (target keeps 0 in a saved reg); register numbering
+// NONMATCHING: 98.8% register numbering only (target: this in r30, n in r31)
+
 long RS2_CheckPointMgr_libs::CheckPointMgr_ActualDoCheckpoint() {
-    long l40[5];
+    long l40[6];
     SCR2CPP_Context ctx(m_scr);
+
     long pf;
     long n;
     long i;
     long st;
     long a1;
     long a2;
-    long zero;
     void* md;
+
     if (((RS2_LoadingManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)(UNIVP() + 0x3e88)))->RS2_LoadingManager_IsRunning()) {
         st = ((CPInit*)m_initVars)->st;
         if (st != 3 && st != 6) {
@@ -349,8 +349,7 @@ long RS2_CheckPointMgr_libs::CheckPointMgr_ActualDoCheckpoint() {
         if (!Global_IsInChallenge(m_scr, *(object*)&m_obj)) {
             Universe_Copy_Raw2Map(m_scr, *(object*)&m_obj, 0);
         }
-        zero = 0;
-        *(long*)(UNIVP() + 0x3cb8) = zero;
+        *(long*)((char*)SCR_go_GetUniverseInit() + 0x13cb8) = 0;
     }
     if (((CPInit*)m_initVars)->c != 0) {
         if (((CPInit*)m_initVars)->a != 0 || Global_IsTransitingMaps(m_scr, *(object*)&m_obj)) {
@@ -364,8 +363,7 @@ long RS2_CheckPointMgr_libs::CheckPointMgr_ActualDoCheckpoint() {
         }
     }
     if (((CPInit*)m_initVars)->st != 3) {
-        zero = 0;
-        *(long*)(UNIVP() + 0x3908) = zero;
+        *(long*)((char*)SCR_go_GetUniverseInit() + 0x13908) = 0;
     }
     ((CPInit*)m_initVars)->b = 0;
     *(long*)(UNIVP() + 0x3c94) = 0;
@@ -429,7 +427,7 @@ long RS2_CheckPointMgr_libs::TRIGGER_CheckPointMgr_FirstInit(void* self, ViD_tt_
 #pragma dont_inline on
 #pragma push
 #pragma opt_propagation off
-// NONMATCHING: 99.6% one stw operand differs (statics split into lbl_1_bss_FB0/FB4/FB8)
+
 void RS2_CheckPointMgr_libs::CheckPointMgr_Functions_StaticInit() {
     unsigned long* p = (unsigned long*)&lbl_1_bss_FB0;
     p[2] = LOA_pt_KeySearchRealAddress(0x4d31326d, 0);

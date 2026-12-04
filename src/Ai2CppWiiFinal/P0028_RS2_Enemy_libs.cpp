@@ -1,3 +1,6 @@
+#pragma pool_data on
+#pragma readonly_strings on
+#pragma merge_float_consts on
 #include "ai2cpp/scr2cpp.h"
 
 struct ACT;
@@ -498,16 +501,14 @@ float RS2_Enemy_libs::Enemy_GetAnimDuration(long id) {
     return ACT_ActionDurationGet_C(ENM_ACT(this), id, 0);
 }
 // ---- Enemy_PlayAnim ----
-// NONMATCHING: 99.3% only the pooled string base at offset 0 (addi r5,r29,0 vs mr) differs
 void RS2_Enemy_libs::Enemy_PlayAnim(long anim, float speed) {
-    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state ";
     SCR2CPP_Context ctx(m_scr);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, sb);
+        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnim(");
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, sb + 0x34);
+        DBG_TraceString_C(m_scr, 0, ") on enemy ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, sb + 0x40);
+        DBG_TraceString_C(m_scr, 0, " in state ");
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
@@ -531,20 +532,19 @@ void RS2_Enemy_libs::Enemy_PlayAnim(long anim, float speed) {
 }
 // ---- Enemy_PlayAnimForced ----
 void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
-    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000";
     SCR2CPP_Context ctx(m_scr);
-    DBG_TraceString_C(m_scr, 0, sb + 0x4c);
+    DBG_TraceString_C(m_scr, 0, "GPP Message : Enemy_PlayAnimForced(");
     DBG_TraceInt_C(m_scr, 0, anim);
-    DBG_TraceString_C(m_scr, 0, sb + 0x70);
+    DBG_TraceString_C(m_scr, 0, ", ");
     DBG_TraceFloat_C(m_scr, 0, speed);
-    DBG_TraceString_C(m_scr, 0, sb + 0x74);
+    DBG_TraceString_C(m_scr, 0, ")");
     DBG_TraceEOL_C(m_scr, 0);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, sb + 0x78);
+        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(");
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, sb + 0x34);
+        DBG_TraceString_C(m_scr, 0, ") on enemy ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, sb + 0x40);
+        DBG_TraceString_C(m_scr, 0, " in state ");
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
@@ -557,9 +557,9 @@ void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
         for (; i < 4; i++) {
             ACT* a = FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0);
             if (a != 0) {
-                DBG_TraceString_C(m_scr, 0, sb + 0xb4);
+                DBG_TraceString_C(m_scr, 0, "GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[");
                 DBG_TraceInt_C(m_scr, 0, anim);
-                DBG_TraceString_C(m_scr, 0, sb + 0xf8);
+                DBG_TraceString_C(m_scr, 0, "]");
                 DBG_TraceEOL_C(m_scr, 0);
                 if (ACT_ActionExists_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim) != 0) {
                     ACT_CurSet_C(FLD(ACT*, FLD(char*, this, 0x78) + i * 0x1c, 0x3a0), anim, 1);
@@ -572,14 +572,13 @@ void RS2_Enemy_libs::Enemy_PlayAnimForced(long anim, float speed) {
 }
 // ---- Enemy_PlayAnimTimed ----
 void RS2_Enemy_libs::Enemy_PlayAnimTimed(long anim, float t, float speed) {
-    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(\000";
     SCR2CPP_Context ctx(m_scr);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, sb + 0xfc);
+        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(");
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, sb + 0x34);
+        DBG_TraceString_C(m_scr, 0, ") on enemy ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, sb + 0x40);
+        DBG_TraceString_C(m_scr, 0, " in state ");
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
@@ -609,14 +608,13 @@ void RS2_Enemy_libs::Enemy_PlayAnimTimed(long anim, float t, float speed) {
 }
 // ---- Enemy_PlayAnimSpeedForced ----
 void RS2_Enemy_libs::Enemy_PlayAnimSpeedForced(long anim, float t, float speed) {
-    char* sb = "GPP ERROR : [Action does not exist] Enemy_PlayAnim(\000) on enemy \000 in state \000\000GPP Message : Enemy_PlayAnimForced(\000, \000\000)\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimForced(\000\000\000GPP Message : inside Enemy_PlayAnimForced / m_asAttachedWeapons[\000\000\000\000]\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimTimed(\000\000\000\000\000\000\000\000GPP ERROR : [Action does not exist] Enemy_PlayAnimSpeedForced(\000";
     SCR2CPP_Context ctx(m_scr);
     if (ACT_ActionExists_C(ENM_ACT(this), anim) == 0) {
-        DBG_TraceString_C(m_scr, 0, sb + 0x13c);
+        DBG_TraceString_C(m_scr, 0, "GPP ERROR : [Action does not exist] Enemy_PlayAnimSpeedForced(");
         DBG_TraceInt_C(m_scr, 0, anim);
-        DBG_TraceString_C(m_scr, 0, sb + 0x34);
+        DBG_TraceString_C(m_scr, 0, ") on enemy ");
         DBG_TraceObj_C(m_scr, 0, (OBJ*)SCR_ObjMe_C());
-        DBG_TraceString_C(m_scr, 0, sb + 0x40);
+        DBG_TraceString_C(m_scr, 0, " in state ");
         DBG_TraceInt_C(m_scr, 0, FLD(long, FLD(char*, this, 0x78), 0x20));
         DBG_TraceEOL_C(m_scr, 0);
         return;
@@ -687,18 +685,14 @@ long RS2_Enemy_libs::Enemy_GetAnimDeathFromType(long t) {
     }
 }
 // ---- Enemy_GetAnimImpactFromType ----
-// NONMATCHING: 91% jump-table switch layout (+40 bytes); random-case blocks differ
 long RS2_Enemy_libs::Enemy_GetAnimImpactFromType(long t) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(char*, this, 0x7c), 0xac) == 0x100) {
-        if ((unsigned long)t > 0x22) {
-            goto oor;
-        }
         switch (t) {
         case 1: return 0x164;
         case 2: return 0x165;
-        case 10: return 0x167;
         case 12: return 0x168;
+        case 10: return 0x167;
         case 15: return 0x15a;
         case 16: return 0x15b;
         case 17: return 0x15c;
@@ -710,6 +704,7 @@ long RS2_Enemy_libs::Enemy_GetAnimImpactFromType(long t) {
         case 23: return 0x162;
         case 24: return 0x16a;
         case 25: return 0x16b;
+        case 29: return 0x171;
         case 26: return 0x16d;
         case 27:
             if (MTH_FloatRand_C(0.0f, 100.0f) < 50.0f) {
@@ -717,28 +712,24 @@ long RS2_Enemy_libs::Enemy_GetAnimImpactFromType(long t) {
             }
             return 0x16f;
         case 28: return 0x16e;
-        case 29: return 0x171;
         case 33: return 0x16e;
         case 34: return 0x16e;
-        default: return -1;
+        default: goto DEF;
         }
-    }
-    if ((unsigned long)t > 0x22) {
-        goto oor;
     }
     switch (t) {
     case 1: return 0x14b;
     case 2: return 0x14c;
     case 3: return 0x149;
     case 4: return 0x14a;
+    case 7: return 0x151;
     case 5: return 0x14f;
     case 6: return 0x150;
-    case 7: return 0x151;
     case 8: return 0x14d;
     case 9: return 0x14e;
+    case 12: return 0x158;
     case 10: return 0x156;
     case 11: return 0x157;
-    case 12: return 0x158;
     case 13: return 0x152 + MTH_IntRand_C(0, 2);
     case 14: return 0x154 + MTH_IntRand_C(0, 2);
     case 15: return 0x15a;
@@ -752,6 +743,7 @@ long RS2_Enemy_libs::Enemy_GetAnimImpactFromType(long t) {
     case 23: return 0x162;
     case 24: return 0x16a;
     case 25: return 0x16b;
+    case 29: return 0x171;
     case 26: return 0x16d;
     case 27:
         if (MTH_FloatRand_C(0.0f, 100.0f) < 50.0f) {
@@ -759,17 +751,15 @@ long RS2_Enemy_libs::Enemy_GetAnimImpactFromType(long t) {
         }
         return 0x16f;
     case 28: return 0x16e;
-    case 29: return 0x171;
     case 33: return 0x16e;
     case 34:
-        if (FLD(long, FLD(char*, this, 0x7c), 0xb0) >= 4) {
-            return 0x157;
+        if (FLD(long, FLD(char*, this, 0x7c), 0xb0) < 4) {
+            return 0x150;
         }
-        return 0x150;
-    default: return -1;
+        return 0x157;
     }
-oor:
-    return 0x162;
+DEF:
+    return -1;
 }
 // ---- Enemy_GetAnimImpactExitFromType ----
 long RS2_Enemy_libs::Enemy_GetAnimImpactExitFromType(long t) {
@@ -782,40 +772,33 @@ long RS2_Enemy_libs::Enemy_GetAnimGrabSuccess() {
     return -1;
 }
 // ---- Enemy_GetAnimMixImpact ----
-// NONMATCHING: 72% branch and return-block layout differs (+8 bytes)
 long RS2_Enemy_libs::Enemy_GetAnimMixImpact() {
     SCR2CPP_Context ctx(m_scr);
     char* p = FLD(char*, this, 0x78);
     long a = FLD(long, p, 0x20);
     if ((unsigned long)(a - 0x11) <= 2) {
-        long n = FLD(long, p, 0x9fc);
-        if (n == 1) {
+        switch (FLD(long, p, 0x9fc)) {
+        case 1:
             if ((unsigned long)(FLD(long, FLD(char*, this, 0x7c), 0xac) - 1) <= 1) {
                 return 0x1b4;
             }
             return 0x192;
-        }
-        if (n == 2) {
+        case 2:
             if ((unsigned long)(FLD(long, FLD(char*, this, 0x7c), 0xac) - 1) <= 1) {
                 return 0x1b3;
             }
             return 0x18f;
+        default:
+            goto DEF;
         }
-        return -1;
     }
-    long n2 = FLD(long, p, 0x9fc);
-    if (n2 == 1) {
-        return 0x190;
+    switch (FLD(long, p, 0x9fc)) {
+    case 1: return 0x190;
+    case 2: return 0x191;
+    case 3: return 0x192;
+    case 4: return 0x18f;
     }
-    if (n2 == 2) {
-        return 0x191;
-    }
-    if (n2 == 3) {
-        return 0x192;
-    }
-    if (n2 == 4) {
-        return 0x18f;
-    }
+DEF:
     return -1;
 }
 // ---- Enemy_GetAnimLift ----
@@ -902,29 +885,26 @@ long RS2_Enemy_libs::Enemy_IsAnimStanceJumping() {
     }
     return 0;
 }
-// NONMATCHING: 83% return-0 blocks merged differently (switch on anim)
 long RS2_Enemy_libs::Enemy_IsAnimStanceLyingDown() {
     SCR2CPP_Context ctx(m_scr);
-    if ((Enemy_GetCurAnimFlags() & 2) == 0) {
-        return 0;
-    }
-    long frame = ACT_ItemCurFrameGet_C(ENM_ACT(this));
-    long anim = Enemy_GetAnim();
-    switch (anim) {
-    case 0x189:
-        if (frame > 0xe) {
-            return 0;
+    if ((Enemy_GetCurAnimFlags() & 2) != 0) {
+        long frame = ACT_ItemCurFrameGet_C(ENM_ACT(this));
+        long anim = Enemy_GetAnim();
+        switch (anim) {
+        case 0x189:
+            if (frame > 0xe) {
+                return 0;
+            }
+            break;
+        case 0x18a:
+            if (frame > 0x14) {
+                return 0;
+            }
+            break;
         }
-        break;
-    case 0x18a:
-        if (frame > 0x14) {
-            return 0;
-        }
-        break;
-    default:
-        break;
+        return 1;
     }
-    return 1;
+    return 0;
 }
 // ---- Enemy_GetAnim_UnderImpactEffect ----
 long RS2_Enemy_libs::Enemy_GetAnim_UnderImpactEffect() {
@@ -1122,21 +1102,20 @@ long RS2_Enemy_libs::Enemy_GetAnimEntry(long type) {
     }
 }
 // ---- Enemy_HasOneAnimEntry ----
-// NONMATCHING: 94% switch block layout (+16 bytes)
 long RS2_Enemy_libs::Enemy_HasOneAnimEntry() {
     SCR2CPP_Context ctx(m_scr);
     switch (Enemy_GetEntryType()) {
+    case 6: return 0;
+    case 8: return 0;
     case 1: return 0;
+    case 7: return 0;
     case 2: return 0;
-    case 3: return 1;
+    case 9: return 0;
+    case 11: return 0;
     case 4: return 1;
     case 5: return 1;
-    case 6: return 0;
-    case 7: return 0;
-    case 8: return 0;
-    case 9: return 0;
     case 10: return 1;
-    case 11: return 0;
+    case 3:
     default: return 1;
     }
 }

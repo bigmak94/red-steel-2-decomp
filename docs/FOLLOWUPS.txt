@@ -251,3 +251,6 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   truncated to "\xB0").
 - Logic change following the binary (round 6 batch 26, review): P0030 Enemy_GetEnemyOnMySide side test
   (d2 <= 0 && side == 0) || (d2 > 0 && side == 1) (side == 0 picked enemies on the wrong side).
+- Logic changes following the binary (round 6 batch 24, review): P0028 Enemy_GetAnimImpactFromType out-of-range types
+  return -1 (was 0x162), case 34 test < 4 -> 0x150; Enemy_IsAnimStanceLyingDown switch and return 1 inside
+  if (flags & 2).

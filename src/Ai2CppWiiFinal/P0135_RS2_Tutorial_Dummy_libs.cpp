@@ -428,8 +428,9 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitEQ() {
     OBJ_PosSetCut_C(*(OBJ**)((char*)m_initVars + 0x11c), &(PosOf(m_obj) + DT_L2G(m_obj, vector(1.5f, -1.0f, 0.0f))));
 }
 
-// NONMATCHING: 99.9% third SKL channel local gets r31 (this is dead there) instead of r30
 void RS2_Tutorial_Dummy_libs::DummyTuto_InitImpactAreas() {
+
+    void* ch3;
     void* ch;
     void* skl;
     SCR2CPP_Context ctx(m_scr);
@@ -468,14 +469,14 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitImpactAreas() {
     *(object*)((char*)m_initVars + 0x184) = o;
     VIS_DrawMaskSet_C((VIS*)OBJ_MDFGet_C((OBJ*)o.m_handle, 3, 0), 0, 1);
     if (skl != 0) {
-        ch = SKL_ObjGetByChannel_C((SKL*)skl, 0xf);
-        if (ch != 0) {
-            OBJ_HieSetFather_C((OBJ*)o.m_handle, (OBJ*)ch);
+        ch3 = SKL_ObjGetByChannel_C((SKL*)skl, 0xf);
+        if (ch3 != 0) {
+            OBJ_HieSetFather_C((OBJ*)o.m_handle, (OBJ*)ch3);
             MTH_tt_Matrix44 mx;
-            OBJ_RotationGetM44_C((OBJ*)ch, &mx);
+            OBJ_RotationGetM44_C((OBJ*)ch3, &mx);
             OBJ_RotationSetM44_C((OBJ*)o.m_handle, &mx);
             vector p;
-            OBJ_PosGet_C((OBJ*)ch, &p);
+            OBJ_PosGet_C((OBJ*)ch3, &p);
             OBJ_PosSet_C((OBJ*)o.m_handle, &p);
         }
     }
@@ -483,7 +484,8 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitImpactAreas() {
 
 static inline void DT_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
 
-// NONMATCHING: 99.8% lbl_1_bss_4F4 value gets r31 instead of r28
+// NONMATCHING: 99.8% register only: lbl_1_bss_4F4 value gets r31 instead of r28 (sharing r28/r29 locals tried, no fix)
+
 void RS2_Tutorial_Dummy_libs::DummyTuto_Init() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)m_vars = 0;

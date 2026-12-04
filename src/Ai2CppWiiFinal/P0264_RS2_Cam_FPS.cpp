@@ -28,6 +28,7 @@ class RS2_PlayerController_libs { public: long PC_IsPointerValid(); void PC_Disp
 class RS2_LoadingManager_libs { public: long RS2_LoadingManager_IsLoadingAboutToFinish(); };
 class RS2_Pawn_Player_libs { public: void PawnPlr_AttachSword(long); void PawnPlr_DisplaySword(long); void PawnPlr_AttachMagnum(long); };
 class RS2_Spawner_Player_libs { public: void Inventory_Setup(); };
+inline MTH_tt_Vector3* VP(const vector& v) { return (MTH_tt_Vector3*)&v; }
 inline vector SightOfObj(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 #define UNIV_INIT() ((char*)SCR_go_GetUniverseInit() + 0x10000)
 
@@ -163,7 +164,6 @@ long RS2_Cam_FPS::_tck_Init() {
     return 5;
 }
 
-// NONMATCHING: 97.8% stack slot order of local vectors; object copy register differs (r3 vs r4 base) in the original
 // _tck_NormalCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_NormalCam() {
     void** S = lbl_1_bss_968;
@@ -182,13 +182,9 @@ long RS2_Cam_FPS::_tck_NormalCam() {
         CamFPS_BlockingBlock(1, 0.0f);
         vector d = *(vector*)((char*)m_vars + 0x624);
         d.z = 0.0f;
-        vector zUp(0.0f, 0.0f, 1.0f);
-        vector yUp(0.0f, 1.0f, 0.0f);
-        float ang = MTH_VecAngle_C(&yUp, &d, &zUp);
-        vector z2(0.0f, 0.0f, 1.0f);
-        vector x1(1.0f, 0.0f, 0.0f);
+        float ang = MTH_VecAngle_C(VP(vector(0.0f, 1.0f, 0.0f)), &d, VP(vector(0.0f, 0.0f, 1.0f)));
         vector rot;
-        MTH_VecRotate_C(&x1, -ang, &z2, &rot);
+        MTH_VecRotate_C(VP(vector(1.0f, 0.0f, 0.0f)), -ang, VP(vector(0.0f, 0.0f, 1.0f)), &rot);
         fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x6bc), ang);
         float ang2 = MTH_VecAngle_C(&d, (MTH_tt_Vector3*)((char*)m_vars + 0x624), &rot);
         fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x6c8), ang2);
@@ -198,11 +194,9 @@ long RS2_Cam_FPS::_tck_NormalCam() {
         return 5;
     }
     CamFPS_ApplyTransformations(0);
-    object ob = *(object*)&m_obj;
-    long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ob);
-    CamFPS_BlockingUpdate(dt, valid);
+    CamFPS_BlockingUpdate(SlowMotion_GetRealDT(m_scr, (*(object*)&m_obj)), (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid()));
     CamFPS_HandleNormalRotation();
+
     CamFPS_UpdateProceduralSlash();
     CamFPS_UpdateBOB();
     CamFPS_UpdateShakes();
@@ -229,7 +223,6 @@ long RS2_Cam_FPS::_tck_WaitForSetup() {
     return 2;
 }
 
-// NONMATCHING: 97.6% object copy register differs (r3 vs r4 base) from the original
 // _tck_LockedCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_LockedCam() {
     void** S = lbl_1_bss_968;
@@ -267,7 +260,6 @@ long RS2_Cam_FPS::_tck_LockedCam() {
     return 2;
 }
 
-// NONMATCHING: 96.2% object copy register/order differs (store to 0x8(r1) is early in the original)
 // _tck_CinematicCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_CinematicCam() {
     if (*(long*)((char*)m_vars + 0xad8) == 0) {
@@ -276,10 +268,7 @@ long RS2_Cam_FPS::_tck_CinematicCam() {
     }
     *(long*)m_vars = 4;
     CamFPS_ApplyTransformations(0);
-    object ob = *(object*)&m_obj;
-    long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ob);
-    CamFPS_BlockingUpdate(dt, valid);
+    CamFPS_BlockingUpdate(SlowMotion_GetRealDT(m_scr, (*(object*)&m_obj)), (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid()));
     SCR* in = (SCR*)((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_GetInput();
     if (in != 0) {
         if (((RS2_InputManager_libs*)SCR_go_GetNativeObject(in))->InputManager_GetContext() != 6) {
@@ -295,7 +284,6 @@ long RS2_Cam_FPS::_tck_CinematicCam() {
     return 2;
 }
 
-// NONMATCHING: 97.4% object temp for SlowMotion built before the PC call; vector slot order
 // _tck_ControlledCam__11RS2_Cam_FPSFv
 long RS2_Cam_FPS::_tck_ControlledCam() {
     void** S = lbl_1_bss_968;
@@ -311,13 +299,9 @@ long RS2_Cam_FPS::_tck_ControlledCam() {
             *(vector*)((char*)m_vars + 0x624) = SightOfObj(m_obj);
             vector d = *(vector*)((char*)m_vars + 0x624);
             d.z = 0.0f;
-            vector zUp(0.0f, 0.0f, 1.0f);
-            vector yUp(0.0f, 1.0f, 0.0f);
-            float ang = MTH_VecAngle_C(&yUp, &d, &zUp);
-            vector z2(0.0f, 0.0f, 1.0f);
-            vector x1(1.0f, 0.0f, 0.0f);
+            float ang = MTH_VecAngle_C(VP(vector(0.0f, 1.0f, 0.0f)), &d, VP(vector(0.0f, 0.0f, 1.0f)));
             vector rot;
-            MTH_VecRotate_C(&x1, -ang, &z2, &rot);
+            MTH_VecRotate_C(VP(vector(1.0f, 0.0f, 0.0f)), -ang, VP(vector(0.0f, 0.0f, 1.0f)), &rot);
             fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x6bc), ang);
             float ang2 = MTH_VecAngle_C(&d, (MTH_tt_Vector3*)((char*)m_vars + 0x624), &rot);
             fAvgAngleInit(m_scr, ObjFromPtr(m_obj), *(vector*)((char*)m_vars + 0x6c8), ang2);
@@ -344,9 +328,8 @@ long RS2_Cam_FPS::_tck_ControlledCam() {
     if (*(long*)((char*)m_vars + 0xacc) != 0) {
         CamFPS_UpdateControlled();
     }
-    long valid = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid();
-    float dt = SlowMotion_GetRealDT(m_scr, ObjFromPtr(m_obj));
-    CamFPS_BlockingUpdate(dt, valid);
+    CamFPS_BlockingUpdate(SlowMotion_GetRealDT(m_scr, (*(object*)&m_obj)), (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_IsPointerValid()));
+
     if (((RS2_PlayerController_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)m_vars + 0x620)))->PC_GetAction() != 0x2c) {
         CamFPS_UpdateShakes();
     }

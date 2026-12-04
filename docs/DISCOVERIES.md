@@ -1089,3 +1089,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
 - Three float stores sharing one m_initVars load: through a pointer local (`T* d = &IV(off); d->x = ...;`).
 - Universe-table loops (addis rIdx,1 + subi + lwzx): index through a `long*` (`[i + K/4]`) for key and data arrays,
   multiply in the index (`i * 2`, `i * 6`), not byte offsets.
+
+## Round 6 batch 24 (P0028 Enemy 51/51, P0264 Cam FPS 26/26, P0397 CheckPointMgr 27 -> 29, P0135 32 -> 33)
+- Universe store of a constant loaded into a saved register BEFORE `bl SCR_go_GetUniverseInit`: write the full offset
+  as one literal, `*(long*)((char*)SCR_go_GetUniverseInit() + 0x13c98) = 1;` (an inline UNIVP() base + small offset
+  loads the constant after the call).
+- Jump-table switches: read case -> target from `fmatch.py data jumptable_*` and write case labels in that block order;
+  check out-of-range returns while doing it (P0028 returned 0x162 instead of -1).
+- One reused pointer whose last use lands in another register: give that last use its own variable, declared first.
