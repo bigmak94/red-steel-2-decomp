@@ -175,3 +175,9 @@ P0385 RS2_EnemyShinjiro_libs: Enemy_ChooseAttack (2000B) 22% draft; several 40-7
   else of the "gonna explode" path; P0366 UpdateHitAnim SetCurrentPosition only inside !FloatNullEpsilon; P0369
   EscapePlayer v98.z = 0.0f restored, AddLife nrm/f28/0xc90 block inside if (IVL(0xcd4)); P0365 CheckGatlingsMatAnim
   == 1 / == -1 checks inside the 0x46c == -1 guard. Open: P0364 UpdateWings constant 0.0/1.0 (function 79%).
+- Logic changes following the binary (round 6 batch 0, IMPORTANT): P0133 SCR2CPP_pfn_GetCreateModelFunction /
+  GetModelTrackFunction switches rebuilt from the asm decision tree: over a hundred model keys were wrong (e.g.
+  RS2_Actor_Enhanced 0x1D30253C, was 0x1B00253C) and seven Create entries were missing (FightSituation, FightWave,
+  Tutorial_Shoot/Parry/MissionBoard/Dodge/Shop_Dojo). OSFatal takes GXColor by value; InitializeModels calls
+  RS2_Action_Template::StaticInit (was inlining the _libs one). Other big sparse switches decoded in the first pass
+  may have the same key errors: matched ones are byte-exact, non-matching ones should be checked.

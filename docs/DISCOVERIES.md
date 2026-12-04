@@ -848,3 +848,11 @@ PawnPlr_ShootBulletToward, Wiimote_Compute2DOrientableProjection, ...). The mang
   VSub(a, b)` returning `vector(a.x-b.x, ...)`; `a - b` emits a `bl __mi__` call.
 - Key-array loops with a call inside: `keys[i*4]` indexing; the object pointer filled in the loop declared
   uninitialised before the loop to take the higher register.
+
+## Round 6 batch 0 (P0133 Action_Template 12 -> 15/15)
+- Big sparse switches compile to binary search trees: do not trust first-pass case keys. Rebuild key -> leaf from the
+  asm by walking the tree with register/interval tracking (`build/tmp/fix6_b0/dfs.py`, `nulls.py`, `regen.py`). Some
+  keys appear only as interval leaves (`bge leaf`), some compares are pivots (`bge default`); only a `beq` straight to
+  the default label is a real return-0 case. Emit cases in the target's leaf order.
+- A single `li r3,0` after all case leaves: grouped `case K:` labels plus `default: return 0;` at the end.
+- By-value `GXColor` arguments give "addi + lwz 0x0, copies stored right to left"; a hand-made copy does not.
