@@ -66,13 +66,9 @@ extern "C" char* fn_8007F264(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 83% register allocation and load order of the script float stack push (logic verified)
 extern "C" void fn_8007F298(float f) {
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = f;
-    long n = lbl_8054DE24;
-    char* p = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE1C[n] = p;
-    lbl_8054DE24 = n + 1;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 += 4;
 }
 

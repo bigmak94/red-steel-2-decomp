@@ -154,21 +154,13 @@ void ABGR_ArrayBlendAlpha(unsigned long* dst, unsigned long* src, unsigned long 
     }
 }
 
-// NONMATCHING: 39.3% per-channel scheduling: int-to-float trick and store order differ
+// One channel: c1 byte + (long)(t * (signed) byte difference).
+#define ABGR_M_CH(c, s) (((c) >> (s)) & 0xFF)
+#define ABGR_M_LERP(c1, c2, s, t)     (ABGR_M_CH(c1, s) + (long)((t) * (float)(long)(ABGR_M_CH(c2, s) - ABGR_M_CH(c1, s))))
+
 unsigned long ABGR_u32_Interpol2ColorsLerp(unsigned long c1, unsigned long c2, float t) {
-    unsigned long lo = c1 & 0xFF;
-    long d0 = (long)(c2 & 0xFF) - (long)lo;
-    unsigned long b1 = (c1 >> 8) & 0xFF;
-    long d1 = (long)((c2 >> 8) & 0xFF) - (long)b1;
-    unsigned long top = c1 >> 24;
-    long d3 = (long)(c2 >> 24) - (long)top;
-    unsigned long b2 = (c1 >> 16) & 0xFF;
-    long d2 = (long)((c2 >> 16) & 0xFF) - (long)b2;
-    lo = lo + (long)(t * (float)d0);
-    b1 = b1 + (long)(t * (float)d1);
-    top = top + (long)(t * (float)d3);
-    b2 = b2 + (long)(t * (float)d2);
-    return (lo | (b1 << 8)) | ((top << 24) | (b2 << 16));
+    return (ABGR_M_LERP(c1, c2, 0, t) | (ABGR_M_LERP(c1, c2, 8, t) << 8))
+         | ((ABGR_M_LERP(c1, c2, 24, t) << 24) | (ABGR_M_LERP(c1, c2, 16, t) << 16));
 }
 
 unsigned long ABGR_u32_Mul(unsigned long c, float t) {
@@ -187,36 +179,29 @@ unsigned long ABGR_u32_Mul(unsigned long c, float t) {
     return s;
 }
 
-// NONMATCHING: 88.4% register allocation in the loop
+// NONMATCHING: 97.6% register coloring of the hoisted bit masks/constants (logic verified)
 void ABGR_ArrayMulKeepAlpha(unsigned long* dst, unsigned long* src, unsigned long n, float t) {
     if (t >= 0.98f) {
         memcpy(dst, src, n * 4);
         return;
     }
     if (t <= 0.02f) {
-        unsigned long i;
-        for (i = 0; i < n; i++) {
-            dst[i] = src[i] & 0xFF000000;
+        while (n--) {
+            *dst++ = *src++ & 0xFF000000;
         }
         return;
     }
     float v = 16384.0f + (32768.0f + t);
     unsigned long w = *(unsigned long*)&v;
-    unsigned long* table = lbl_8054DBD8;
-    unsigned long e = table[w & 0xFF];
-    unsigned long i;
-    for (i = 0; i < n; i++) {
-        unsigned long* p = dst;
+    unsigned long e = lbl_8054DBD8[w & 0xFF];
+    while (n--) {
         *dst = 0;
         if (e & 0x80) *dst += (*src & 0xFEFEFE) >> 1;
         if (e & 0x40) *dst += (*src & 0xFCFCFC) >> 2;
         if (e & 0x20) *dst += (*src & 0xF8F8F8) >> 3;
         if (e & 0x10) *dst += (*src & 0xF0F0F0) >> 4;
         if (e & 0x08) *dst += (*src & 0xE0E0E0) >> 5;
-        dst++;
-        unsigned long sv = *src;
-        src++;
-        *p = *p | (sv & 0xFF000000);
+        *dst++ |= *src++ & 0xFF000000;
     }
 }
 
@@ -349,41 +334,14 @@ extern "C" void fn_80026924(ABGR_* dst, unsigned long c) {
     dst->b[0] = (unsigned char)(c & 0xFF);
 }
 
-// NONMATCHING: 71.0% float-to-byte conversion order
+// Float channel [0,1] -> byte: saturates at >= 1 and <= 0, otherwise rounds 255*f + 0.5.
+#define ABGR_M_F2B(f) ((f) >= 1.0f ? 0xFF : ((f) <= 0.0f ? 0 : (long)(255.0f * (f) + 0.5f)))
+
 void ABGR_SetU32(unsigned long* dst, const ABGRf_* c) {
-    unsigned long v;
-    if (c->c3 == 1.0f) {
-        v = 0xFF;
-    } else if (c->c3 == 0.0f) {
-        v = 0;
-    } else {
-        v = (unsigned char)(long)((255.0f * c->c3) + 0.5f);
-    }
-    *dst = v << 24;
-    if (c->c2 == 1.0f) {
-        v = 0xFF;
-    } else if (c->c2 == 0.0f) {
-        v = 0;
-    } else {
-        v = (unsigned char)(long)((255.0f * c->c2) + 0.5f);
-    }
-    *dst = *dst | (v << 16);
-    if (c->c1 == 1.0f) {
-        v = 0xFF;
-    } else if (c->c1 == 0.0f) {
-        v = 0;
-    } else {
-        v = (unsigned char)(long)((255.0f * c->c1) + 0.5f);
-    }
-    *dst = *dst | (v << 8);
-    if (c->c0 == 1.0f) {
-        v = 0xFF;
-    } else if (c->c0 == 0.0f) {
-        v = 0;
-    } else {
-        v = (unsigned char)(long)((255.0f * c->c0) + 0.5f);
-    }
-    *dst = *dst | v;
+    *dst = (unsigned char)ABGR_M_F2B(c->c3) << 24;
+    *dst |= (unsigned char)ABGR_M_F2B(c->c2) << 16;
+    *dst |= (unsigned char)ABGR_M_F2B(c->c1) << 8;
+    *dst |= (unsigned char)ABGR_M_F2B(c->c0);
 }
 
 // NONMATCHING: 98.5% constant scaling operand order
@@ -453,36 +411,35 @@ void ABGR_HSV2BGR(float* r, float* g, float* b, float h, float s, float v) {
     }
 }
 
-// NONMATCHING: 73.9% logic from m2c and asm reading; temporaries differ
-void ABGR_ColorCorrection(ABGR_* col, float f1, float f2, float f3, float f4, unsigned long k) {
+// lum/contrast/sat/hue are neutral at 0.5; the low byte of k is the tint amount (0..255) and its
+// upper three bytes the tint colour (k>>8 -> b[2], k>>16 -> b[1], k>>24 -> b[0]).
+void ABGR_ColorCorrection(ABGR_* col, float lum, float contrast, float sat, float hue, unsigned long k) {
     float amt = (float)(unsigned char)k / 255.0f;
-    if (0.5f != f1 || 0.5f != f2 || 0.5f != f3 || 0.5f != f4 || 0.0f != amt) {
-        float h, s, v;
-        float r = (float)col->b[2] / 255.0f;
-        float g = (float)col->b[1] / 255.0f;
-        float bl = (float)col->b[0] / 255.0f;
-        ABGR_BGR2HSV(r, g, bl, &h, &s, &v);
-        v = f32_Limit((2.0f * (f1 - 0.5f)) + v, 0.0f, 1.0f);
-        s = f32_Limit((2.0f * (f3 - 0.5f)) + s, 0.0f, 1.0f);
-        float hh = h + (360.0f * (f4 - 0.5f));
-        if (hh < 0.0f) {
-            hh += 360.0f;
-        }
-        if (hh > 360.0f) {
-            hh -= 360.0f;
-        }
+    if (0.5f != lum || 0.5f != contrast || 0.5f != sat || 0.5f != hue || 0.0f != amt) {
         float R, G, B;
-        ABGR_HSV2BGR(&R, &G, &B, hh, s, v);
-        R = f32_Limit((2.0f * ((R - 0.5f) * f2)) + 0.5f, 0.0f, 1.0f);
-        G = f32_Limit((2.0f * ((G - 0.5f) * f2)) + 0.5f, 0.0f, 1.0f);
-        B = f32_Limit((2.0f * ((B - 0.5f) * f2)) + 0.5f, 0.0f, 1.0f);
-        float inv = 1.0f - amt;
-        B = (B * inv) + (amt * ((float)((k & 0xFF000000) >> 24) / 255.0f));
-        G = (G * inv) + (amt * ((float)((k & 0xFF0000) >> 16) / 255.0f));
-        R = (R * inv) + (amt * ((float)((k & 0xFF00) >> 8) / 255.0f));
-        col->b[2] = (unsigned char)(long)(255.0f * R);
-        col->b[1] = (unsigned char)(long)(255.0f * G);
-        col->b[0] = (unsigned char)(long)(255.0f * B);
+        float h, s, v;
+        float A = (float)col->b[3] / 255.0f;   // unused; its int->float temp slot is needed for the match
+        R = (float)col->b[2] / 255.0f;
+        G = (float)col->b[1] / 255.0f;
+        B = (float)col->b[0] / 255.0f;
+        ABGR_BGR2HSV(R, G, B, &h, &s, &v);
+        v += 2.0f * (lum - 0.5f);
+        v = f32_Limit(v, 0.0f, 1.0f);
+        s += 2.0f * (sat - 0.5f);
+        s = f32_Limit(s, 0.0f, 1.0f);
+        h += 360.0f * (hue - 0.5f);
+        if (h < 0.0f) h += 360.0f;
+        if (h > 360.0f) h -= 360.0f;
+        ABGR_HSV2BGR(&R, &G, &B, h, s, v);
+        R = f32_Limit(2.0f * ((R - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
+        G = f32_Limit(2.0f * ((G - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
+        B = f32_Limit(2.0f * ((B - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
+        R = R * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF00) >> 8) / 255.0f);
+        G = G * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF0000) >> 16) / 255.0f);
+        B = B * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF000000) >> 24) / 255.0f);
+        col->b[2] = 255.0f * R;
+        col->b[1] = 255.0f * G;
+        col->b[0] = 255.0f * B;
     }
 }
 
@@ -515,7 +472,6 @@ void JpegInfo(_jpegdata* j, const void* buf);
 void JpegRead(_jpegdata* j, const void* buf);
 void GDK_images_Convert24To32Bpp(unsigned char* src, unsigned char* dst, unsigned long w, unsigned long h);
 
-// NONMATCHING: 87.3% lbl table load scheduling and size product order
 long GDK_images_JPEG_b_LoadFromBuffer(unsigned char* buf, GDK_tt_images_Desc* d, unsigned long flag, unsigned long unused) {
     _jpegdata jpeg;
     memset(&jpeg, 0, 0x30);
@@ -535,12 +491,9 @@ long GDK_images_JPEG_b_LoadFromBuffer(unsigned char* buf, GDK_tt_images_Desc* d,
         return 0;
     }
     unsigned long* info = (unsigned long*)fn_802CC540(0);
-    unsigned long idx = 0;
-    if (info != 0) {
-        idx = info[*(unsigned long*)(lbl_804A807C + 0x388)];
-    }
-    unsigned long align = *(unsigned long*)(lbl_804A807C + idx * 0x2C + 0x3C);
-    d->data = (unsigned char*)fn_800400DC(lbl_804A807C, size, align);
+    char* heap = lbl_804A807C;
+    d->data = (unsigned char*)fn_800400DC(heap, size,
+        *(unsigned long*)(heap + (info ? info[*(unsigned long*)(heap + 0x388)] : 0) * 0x2C + 0x3C));
     jpeg.data = (unsigned long)d->data;
     JpegRead(&jpeg, buf);
     fn_8001C29C(d->data, d->data, d->w, d->h);

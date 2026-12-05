@@ -5,31 +5,65 @@
 
 struct K3D_texture;
 struct K3D_HLSL;
-struct K3D_tt_GZone;
+// Gravity zone (0x64 bytes; 32 banks of 32 zones at K3D+0xD54, counts at K3D+0x19D54).
+struct K3D_tt_GZone {
+    unsigned long type;         // 0x00 0 = sphere, 1 = capsule (segment centre +- halfLen * axis)
+    float radius;               // 0x04
+    float halfLen;              // 0x08
+    unsigned long flags;        // 0x0C category bits (matched against maskA / maskB)
+    MTH_tt_Vector3 axis;        // 0x10
+    MTH_tt_Vector3 center;      // 0x1C
+    char pad28[0x58 - 0x28];
+    unsigned long flags58;      // 0x58 bit 0 selects the flag != 0 query set
+    unsigned long mode;         // 0x5C 0 = pull towards the centre / segment, 1 = push along the axis
+    float strength;             // 0x60
+};
 struct MTH_tt_TrMatrix;
 struct K3D;
 
 extern char lbl_804A807C[0x480];
 extern void* lbl_8054DD84;
 
+// Dynamic pool (lbl_804A807C): per-thread current arena record (0x2C bytes at +0x18, +0x24 = owner word),
+// thread slot index at +0x388. fn_80007368 is the out-of-line copy of this lookup.
+struct DynPoolArena_ { char pad[0x24]; unsigned long owner; char pad28[4]; };
+extern "C" void* fn_802CC540(unsigned long);
 extern "C" void fn_800403C4(void* heap, void* p);                 // free into heap
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long owner);   // alloc from heap
-extern "C" void* fn_802CC540(unsigned long);
-extern "C" unsigned long fn_8033E750(void* p);                    // address -> GX/physical
+extern "C" unsigned long fn_8033E750(void* obj);                  // GXGetTexObjData: image address (physical)
 extern "C" void* fn_8033EAD0(long handle);
 extern "C" void fn_802C38E0(void* p, unsigned long size);
 extern "C" void fn_80340370(long on);
 extern "C" void fn_803403A0(long on);
 extern "C" void fn_8006D598(const char* fmt, ...);
 extern "C" char* fn_800829C0(void* universe, long id);
-extern "C" void fn_80010CE0(void* dst, const void* a, const void* b);
+extern "C" void fn_80010CE0(void* dst, const void* a, const void* b);   // dst = a - b
+extern "C" float fn_8001B77C(const MTH_tt_Vector3* v);                // squared norm
+extern "C" void fn_8001594C(MTH_tt_Vector3* v);                       // zero
+extern "C" void fn_80033584(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src);   // normalize
+extern "C" void fn_80015FD4(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src, float s);   // scale
+extern "C" float fn_80016250(float f);                                // fabsf
+long MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps);
+void MTH_Vec3AddScale(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
+void MTH_Vec3Add(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_800BAEF0(void* dst, const void* m);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* dst, const MTH_tt_TrMatrix* src);
 
 extern "C" void DCInvalidateRange(void* p, unsigned long n);
+extern "C" void DCFlushRange(void* p, unsigned long n);
+extern "C" void GXInitTexObj(void* obj, void* image, unsigned short w, unsigned short h, unsigned long fmt,
+                             unsigned long wrapS, unsigned long wrapT, unsigned char mipmap);
+extern "C" void GXInitTexObjLOD(void* obj, unsigned long minF, unsigned long magF, float minLod, float maxLod,
+                                float bias, unsigned char biasClamp, unsigned char edgeLod, unsigned long aniso);
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, unsigned long owner);   // aligned alloc
+extern "C" DynPoolArena_* fn_80007368(void* heap);               // current arena of a pool (out-of-line copy)
+extern "C" void* fn_8026D3A0(K3D_texture* t, unsigned long level, unsigned long face);   // source data of a mip level
+extern float lbl_8054E110;                                         // global texture LOD bias
+long AddrMode(unsigned char m);
 extern "C" void GXSetZMode(unsigned char enable, unsigned long func, unsigned char update);
-extern "C" void GXSetCopyClear(void* color, unsigned long z);
+struct _GXColor { unsigned char r, g, b, a; };
+extern "C" void GXSetCopyClear(_GXColor color, unsigned long z);
 extern "C" void GXSetTexCopySrc(unsigned short left, unsigned short top, unsigned short w, unsigned short h);
 extern "C" void GXSetTexCopyDst(unsigned short w, unsigned short h, unsigned long fmt, unsigned char mipmap);
 extern "C" void GXCopyTex(void* dst, unsigned char clear);
@@ -44,13 +78,13 @@ struct WGLState_ {
     unsigned long u0;          // 0x00
     unsigned char b4;          // 0x04
     char pad5[3];
-    unsigned long u8v;         // 0x08
+    long l8;                   // 0x08 cached Z compare func
     unsigned char b0c;         // 0x0C
     char pad0d[0x123];         // 0x0D..0x12F
     unsigned char b130;        // 0x130
     unsigned char b131;        // 0x131
     char pad132[0xC2];         // 0x132..0x1F3
-    unsigned long color;       // 0x1F4 copy-clear colour
+    _GXColor color;            // 0x1F4 copy-clear colour
     unsigned long zclear;      // 0x1F8 copy-clear depth
 };
 extern WGLState_* lbl_8054E1C8;
@@ -62,23 +96,52 @@ struct ViD {
 };
 
 // K3D texture object (size of the struct is only what the functions here touch).
+// Mip table of a texture source (+0x3C): one entry per level, 8 bytes.
+struct K3D_TexMip_ { unsigned short w; unsigned short h; void* data; };
+struct K3D_TexSrc_ {
+    char pad0;
+    unsigned char nMips;        // 0x01 levels in the source
+    unsigned char flags;        // 0x02 bit 2: the level blocks may be taken over by the texture
+    char pad3[5];
+    K3D_TexMip_* mips;          // 0x08
+};
+
+// K3D texture object (only the fields the functions here touch).
 struct K3D_texture {
-    unsigned long flags;        // 0x00 (bit 0x800 selects the non-mipmapped path)
-    void* data;                 // 0x04 pixel data (pool block)
+    unsigned long flags;        // 0x00 0x8 render target, 0x800 no mipmaps, 0x8000 own LOD bias, 0x80000 no load,
+                                //      0x02000000/0x04000000/0x08000000 filter quality, 0x10000000 bias clamp
+    void* data;                 // 0x04 GXTexObj (0x20-byte pool block)
     unsigned short width;       // 0x08
     unsigned short height;      // 0x0A
-    char pad0C[4];              // 0x0C
+    char pad0C[2];              // 0x0C
+    short lodBias;              // 0x0E LOD bias in 1/8192 units (flag 0x8000)
     unsigned char format;       // 0x10 K3D pixel format
-    char pad11[7];              // 0x11..0x17
-    void* extra18;              // 0x18 secondary pool block
+    unsigned char wrapS;        // 0x11 address mode (AddrMode)
+    unsigned char wrapT;        // 0x12
+    char pad13[5];              // 0x13..0x17
+    void* extra18;              // 0x18 image data (32-byte aligned pool block)
     void* locked;               // 0x1C cached address while locked
     unsigned long handle20;     // 0x20 handle (-1 = none)
     unsigned short u24;         // 0x24 first mip level
+    char pad26[0x3c - 0x26];
+    K3D_TexSrc_* src;           // 0x3C source mip chain
     unsigned char u8_GetNumMipMapLevel();
     unsigned long u32_GetMemNeeded(unsigned long level, unsigned long n);
 };
 
 struct K3D_S {
+    // vtable slots 0xA0 / 0xA4 (index 38 / 39 after the two header words): viewport and scissor setters.
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
+    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
+    virtual void v30(); virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34();
+    virtual void v35(); virtual void v36(); virtual void v37();
+    virtual void SetViewport(unsigned long x, unsigned long y, unsigned long w, unsigned long h, float zn, float zf);
+    virtual void SetScissor(unsigned long x, unsigned long y, unsigned long w, unsigned long h);
+    void TexLoad(K3D_texture* t);
     void* LockTexture(K3D_texture* t, unsigned long* p, unsigned long flag);
     void UnLockTexture(K3D_texture* t);
     void TexUnload(K3D_texture* t);
@@ -86,7 +149,12 @@ struct K3D_S {
     void TexPostRenderTo(unsigned long a, unsigned long b, K3D_texture* t);
     void TexConvertRGBATileToUntile(void* dst, const void* src, unsigned short w, unsigned short h);
     void TexConvertRGBAUntileToTile(void* dst, const void* src, unsigned short w, unsigned short h);
-    char pad0[0x5c8];
+    void LockDisplay();
+    void UnlockDisplay();
+    // vptr at 0x00
+    char pad4[0xf8 - 4];
+    unsigned long uF8;          // 0xF8 anisotropy level (< 4 -> GX_ANISO_2, else GX_ANISO_4)
+    char padFC[0x5c8 - 0xfc];
     unsigned long u5c8;         // 0x5C8 copy source left
     unsigned long u5cc;         // 0x5CC copy source top
     char pad1[0x870 - 0x5d0];
@@ -105,12 +173,153 @@ struct K3D_HLSLlist {
 };
 
 struct K3D {
+    void GZone_GetForce(MTH_tt_Vector3* out, K3D_tt_GZone* z, MTH_tt_Vector3* pos);
     long GZone_GetForMatrix(K3D_tt_GZone** out, unsigned long idx, unsigned long maskA, unsigned long maskB,
                             MTH_tt_TrMatrix* m, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, unsigned long flag);
     long GZone_GetForMatrixTransform(K3D_tt_GZone* dst, unsigned long idx, unsigned long maskA,
                                      unsigned long maskB, MTH_tt_TrMatrix* m, MTH_tt_Vector3* v1,
                                      MTH_tt_Vector3* v2, unsigned long flag);
+    char pad0[0xd54];
+    K3D_tt_GZone gzones[32][32];        // 0xD54
+    unsigned long gzoneCount[32];       // 0x19D54
 };
+
+// ---- K3D_S::TexLoad(K3D_texture*): build the GX texture object of a texture ----
+// Render targets (flag 0x8) get an empty RGBA8 image of the texture size. Other textures copy their mip chain
+// (from the first mip level t->u24) into one 32-byte aligned block (or take over the source block when the source
+// owns exactly the needed levels, flag 2), then set wrap modes, filters, LOD range and LOD bias.
+// NONMATCHING: 97% saved-register permutation; flags |= 0x800 lacks the target's no-op "clrrwi r0,r0,0" (logic verified)
+void K3D_S::TexLoad(K3D_texture* t) {
+    unsigned long size;
+    unsigned short w;
+    unsigned short h;
+    unsigned long level;
+    unsigned long levels;
+    long fmt;
+    unsigned long reuse;
+    unsigned long fl = t->flags;
+    t->data = 0;
+    t->handle20 = -1;
+    if (fl & 0x8) {
+        void* obj = fn_800400DC(lbl_804A807C, 0x20, fn_80007368(lbl_804A807C)->owner);
+        unsigned long size = GXGetTexBufferSize(t->width, t->height, 6, 0, 0);
+        t->extra18 = fn_800401B0(lbl_804A807C, size, 0x20, fn_80007368(lbl_804A807C)->owner);
+        t->flags |= 0x800;
+        LockDisplay();
+        GXInitTexObj(obj, t->extra18, t->width, t->height, 6, AddrMode(t->wrapS), AddrMode(t->wrapT), 0);
+        GXInitTexObjLOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+        UnlockDisplay();
+        t->data = obj;
+        t->format = 0;
+        return;
+    }
+    if (fl & 0x80000) return;
+
+    K3D_TexSrc_* src = t->src;
+    level = t->u24;
+    unsigned long n = src->nMips;
+    K3D_TexMip_* m0 = src->mips;
+    unsigned long last = n - 1;
+    unsigned short mw = m0->w;
+    unsigned short mh = m0->h;
+    w = mw >> (unsigned short)(level < last ? level : last);
+    h = mh >> (unsigned short)(level < last ? level : last);
+    if (n <= 1 || (fl & 0x800)) {
+        t->flags |= 0x800;
+        level = 0;
+        levels = 1;
+    } else {
+        unsigned long m = (unsigned char)t->u8_GetNumMipMapLevel();
+        unsigned long first = t->u24;
+        if (m < n) n = m;
+        unsigned long cnt = n - first;
+        levels = 1;
+        if (cnt > 1) levels = cnt;
+    }
+
+    switch (t->format) {
+    case 1:
+    case 17:
+    case 18: fmt = 1; break;
+    case 9:
+    case 27: fmt = 0xE; break;
+    case 19: fmt = 3; break;
+    case 21: fmt = 2; break;
+    case 0:  fmt = 6; break;
+    default:
+        fn_8006D598(lbl_804709E0, t->format);
+        fmt = 6;
+        break;
+    }
+
+    size = GXGetTexBufferSize(w, h, fmt, levels > 1, levels);
+    src = t->src;
+    reuse = 0;
+    if ((src->flags & 2) && levels == src->nMips - t->u24) reuse = 1;
+    if (reuse) {
+        t->extra18 = src->mips[level].data;
+        t->src->mips[level].data = 0;
+    } else {
+        t->extra18 = fn_800401B0(lbl_804A807C, size, 0x20, fn_80007368(lbl_804A807C)->owner);
+    }
+    if (!reuse) {
+        fn_8026D3A0(t, 0, 0);
+        char* dst = (char*)t->extra18;
+        unsigned long cw = w;
+        unsigned long ch = h;
+        for (; level < levels; level++) {
+            void* p = fn_8026D3A0(t, level, 0);
+            unsigned long sz = GXGetTexBufferSize(cw, ch, fmt, 0, 0);
+            memcpy(dst, p, sz);
+            dst += sz;
+            cw >>= 1;
+            ch >>= 1;
+        }
+    }
+
+    DCFlushRange(t->extra18, size);
+    void* obj = fn_800400DC(lbl_804A807C, 0x20, fn_80007368(lbl_804A807C)->owner);
+    LockDisplay();
+    GXInitTexObj(obj, t->extra18, w, h, fmt, AddrMode(t->wrapS), AddrMode(t->wrapT), 1);
+    float maxLod = (float)levels - 1.0f;
+    if (levels > 1) {
+        long minF;
+        long magF = 1;
+        long aniso = 0;
+        if (fmt == 6) {
+            minF = 2;
+        } else {
+            unsigned long f = t->flags;
+            if (f & 0x02000000) {
+                magF = 1;
+                if (f & 0x04000000) {
+                    minF = 5;
+                    if (f & 0x08000000) {
+                        if (uF8 < 4) aniso = 1;
+                        else aniso = 2;
+                    }
+                } else {
+                    minF = 3;
+                }
+            } else {
+                minF = 2;
+                magF = 0;
+            }
+        }
+        unsigned char clamp = (t->flags & 0x10000000) != 0;
+        float bias;
+        if (t->flags & 0x8000) {
+            bias = (1.0f / 8192.0f) * (float)t->lodBias;
+        } else {
+            bias = lbl_8054E110;
+        }
+        GXInitTexObjLOD(obj, minF, magF, 0.0f, maxLod, bias, clamp, 1, aniso);
+    } else {
+        GXInitTexObjLOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+    }
+    UnlockDisplay();
+    t->data = obj;
+}
 
 // ---- AddrMode(unsigned char): address mode 1 -> 1, 2 -> 2, else 0 ----
 long AddrMode(unsigned char m) {
@@ -125,19 +334,18 @@ long AddrMode(unsigned char m) {
 extern "C" long fn_8027E940() { return 0; }
 
 // ---- K3D_S::LockTexture(K3D_texture*, unsigned long*, unsigned long): cached pointer for the texture ----
-// NONMATCHING: 72% register order in the size/mip block (logic verified)
+// NONMATCHING: 97.7% t->data is re-read after the null test in the target (logic verified)
 void* K3D_S::LockTexture(K3D_texture* t, unsigned long* p, unsigned long flag) {
-    if (t->data == 0) return 0;
+    if (*(unsigned long*)&t->data == 0) return 0;
     void* addr = (void*)(fn_8033E750(t->data) + 0x80000000UL);
     if (flag == 0) {
         t->locked = addr;
-        unsigned long mips = t->u8_GetNumMipMapLevel();
-        unsigned long diff = mips - t->u24;
+        unsigned long levels = (unsigned char)t->u8_GetNumMipMapLevel() - t->u24;
         unsigned long mip = (t->flags & 0x800) == 0;
-        unsigned long levels = mip ? diff : 1;
         unsigned long fmt = WGL_ConvertPixFmtFromK3D(t->format);
-        unsigned long size = GXGetTexBufferSize(t->width, t->height, fmt, mip, levels);
-        DCInvalidateRange(addr, size);
+        unsigned long w = t->width;
+        unsigned long h = t->height;
+        DCInvalidateRange(addr, GXGetTexBufferSize(w, h, fmt, mip, mip ? levels : 1));
     }
     return addr;
 }
@@ -172,7 +380,7 @@ extern "C" long fn_8027EAE0() { return 0; }
 extern "C" void fn_8027EAE8() {}
 
 // ---- K3D_S::TexUnload(K3D_texture*): free the pixel, secondary and handle blocks ----
-// NONMATCHING: 95% local reuse of the data/handle pointers (logic verified)
+// NONMATCHING: 95.3% t->data is re-read after the null test in the target (logic verified)
 void K3D_S::TexUnload(K3D_texture* t) {
     if (t->data != 0) {
         void* d = t->data;
@@ -193,14 +401,11 @@ void K3D_S::TexUnload(K3D_texture* t) {
 }
 
 // ---- K3D_S::TexRenderTo(unsigned long, unsigned long, K3D_texture*): begin rendering into a texture ----
-// NONMATCHING: 80% vtable call scheduling and w/h register order
 void K3D_S::TexRenderTo(unsigned long a, unsigned long b, K3D_texture* t) {
-    unsigned long h = t ? t->height : (unsigned short)u874;
-    unsigned long w = t ? t->width : (unsigned short)u870;
-    typedef void (*VF7)(void*, unsigned long, unsigned long, unsigned long, unsigned long, float, float);
-    typedef void (*VF5)(void*, unsigned long, unsigned long, unsigned long, unsigned long);
-    ((VF7)((*(void***)this)[0xA0 / 4]))(this, w, h, 0, 0, 0.0f, 1.0f);
-    ((VF5)((*(void***)this)[0xA4 / 4]))(this, 0, 0, w, h);
+    unsigned short w = t ? t->width : u870;
+    unsigned short h = t ? t->height : u874;
+    SetViewport(w, h, 0, 0, 0.0f, 1.0f);
+    SetScissor(0, 0, w, h);
 }
 
 // The 4-byte stubs of the original (blr only).
@@ -209,16 +414,19 @@ extern "C" void fn_8027EC5C() {}
 extern "C" void fn_8027EC60() {}
 
 // ---- K3D_S::TexPostRenderTo(unsigned long, unsigned long, K3D_texture*): copy the framebuffer into a texture ----
-// NONMATCHING: 86% colour-clear GXColor copy and register allocation
+// NONMATCHING: 99.6% stack slots of the GXColor local and its by-value copy swapped (logic verified)
 void K3D_S::TexPostRenderTo(unsigned long a, unsigned long b, K3D_texture* t) {
+    _GXColor col;
     if (t == 0) return;
-    if (t->data == 0) return;
-    unsigned long w = t->width;
-    unsigned long h = t->height;
-    unsigned long fmt = WGL_ConvertPixFmtFromK3D(t->format);
-    unsigned long dstFmt = fmt;
-    if (fmt == 1) dstFmt = 0x28;
-    else if (fmt == 3) dstFmt = 0x23;
+    void* obj = t->data;
+    if (obj == 0) return;
+    unsigned short w = t->width;
+    unsigned short h = t->height;
+    long fmt = WGL_ConvertPixFmtFromK3D(t->format);
+    switch (fmt) {
+    case 1: fmt = 0x28; break;     // GX_TF_IA8 -> GX_CTF_YUVA8? (copy format)
+    case 3: fmt = 0x23; break;
+    }
 
     WGLState_* s = lbl_8054E1C8;
     if (s->b130 != 1 || s->u0 != 0) {
@@ -231,32 +439,35 @@ void K3D_S::TexPostRenderTo(unsigned long a, unsigned long b, K3D_texture* t) {
         s->b131 = 1;
     }
     s = lbl_8054E1C8;
-    if (s->b4 != 1 || s->b0c != 1 || s->u8v != 7 || s->u0 == 0) {
+    if (s->b4 != 1 || s->b0c != 1 || s->l8 != 7 || s->u0 != 0) {
         GXSetZMode(1, 7, 1);
         s->b4 = 1;
         s->b0c = 1;
-        s->u8v = 7;
+        s->l8 = 7;
     }
 
     unsigned long clr;
-    void* uni = lbl_8054DD84;
-    if (*(unsigned long*)((char*)uni + 0xC) != 0 && (*(unsigned long*)(fn_800829C0(uni, 0) + 0x9C) & 0x10)) {
+    if (*(unsigned long*)((char*)lbl_8054DD84 + 0xC) != 0 &&
+        (*(unsigned long*)(fn_800829C0(lbl_8054DD84, 0) + 0x9C) & 0x10)) {
         clr = 0xAAAAAA;
     } else {
         clr = ((ViD*)lbl_8054DD84)->pt_GetActiverRenderParams(0)->u4;
     }
+    *(unsigned long*)&col = clr;
 
     s = lbl_8054E1C8;
-    if (clr != s->color || s->zclear != 0xFFFFFF) {
-        unsigned long tmp = clr;
-        GXSetCopyClear(&tmp, 0xFFFFFF);
-        s->color = clr;
+    if (clr != *(unsigned long*)&s->color || s->zclear != 0xFFFFFF) {
+        GXSetCopyClear(col, 0xFFFFFF);
+        s->color.r = col.r;
+        s->color.g = col.g;
+        s->color.b = col.b;
+        s->color.a = col.a;
         s->zclear = 0xFFFFFF;
     }
 
-    GXSetTexCopySrc((unsigned short)u5c8, (unsigned short)u5cc, (unsigned short)w, (unsigned short)h);
-    GXSetTexCopyDst((unsigned short)w, (unsigned short)h, dstFmt, 0);
-    GXCopyTex((void*)fn_8033E750(t->data), 1);
+    GXSetTexCopySrc(u5c8, u5cc, w, h);
+    GXSetTexCopyDst(w, h, fmt, 0);
+    GXCopyTex((void*)fn_8033E750(obj), 1);
     GXPixModeSync();
 }
 
@@ -264,50 +475,64 @@ void K3D_S::TexPostRenderTo(unsigned long a, unsigned long b, K3D_texture* t) {
 extern "C" void fn_8027EE6C() {}
 
 // ---- K3D_S::TexConvertRGBATileToUntile: 4x4 GX RGBA8 tiles -> linear rows ----
-// NONMATCHING: 66% pixel repacking expression order (bit mapping verified)
+// GX RGBA8 tile = 32 bytes AR pairs then 32 bytes GB pairs; each output word is B,G,R,A in memory
+// (= little-endian A8R8G8B8 / D3D layout). `this` is unused.
+// NONMATCHING: 96.4% temp register of the two u16 counter increments (logic verified)
 void K3D_S::TexConvertRGBATileToUntile(void* dst, const void* src, unsigned short w, unsigned short h) {
     unsigned long* d = (unsigned long*)dst;
     const unsigned long* s = (const unsigned long*)src;
-    for (unsigned short y = 0; y < h; y += 4) {
-        for (int r = 0; r < 4; r++) {
-            const unsigned long* p = s;
-            for (unsigned short x = 0; x < w; x += 4) {
-                for (int k = 0; k < 2; k++) {
-                    unsigned long a = p[k];
-                    unsigned long b = p[k + 8];
-                    d[0] = (a >> 24) | (((a >> 16) & 0xFF) << 8) | (((b >> 24) & 0xFF) << 16) | (((b >> 16) & 0xFF) << 24);
-                    d[1] = ((a >> 8) & 0xFF) | ((a & 0xFF) << 8) | (((b >> 8) & 0xFF) << 16) | ((b & 0xFF) << 24);
+    const unsigned long* p;
+    unsigned short y;
+    unsigned long r;
+    unsigned short x;
+    unsigned short k;
+    for (y = 0; y < h; y += 4) {
+        for (r = 0; r < 4; r++) {
+            p = s;
+            for (x = 0; x < w; x += 4, p += 14) {
+                for (k = 0; k < 2; k++) {
+                    unsigned long b = p[8];
+                    unsigned long a = p[0];
+                    p++;
+                    d[0] = (((a & 0xFF000000) >> 24) | ((b & 0xFF000000) >> 8)) |
+                           (((a & 0xFF0000) >> 8) | ((b & 0xFF0000) << 8));
+                    d[1] = (((a & 0xFF00) >> 8) | ((b & 0xFF00) << 8)) | (((a & 0xFF) << 8) | ((b & 0xFF) << 24));
                     d += 2;
                 }
-                p += 16;
             }
             s += 2;
         }
-        s += ((((int)w - 1) >> 2) * 16 + 8);
+        s += (((w - 1) >> 2) * 16 + 8);
     }
 }
 
 // ---- K3D_S::TexConvertRGBAUntileToTile: linear rows -> 4x4 GX RGBA8 tiles ----
-// NONMATCHING: 68% pixel repacking expression order (inverse of TileToUntile, verified)
+// NONMATCHING: 95.4% loop counter register numbering (logic verified)
 void K3D_S::TexConvertRGBAUntileToTile(void* dst, const void* src, unsigned short w, unsigned short h) {
     unsigned long* base = (unsigned long*)dst;
     const unsigned long* s = (const unsigned long*)src;
-    for (unsigned short y = 0; y < h; y += 4) {
-        for (int r = 0; r < 4; r++) {
-            unsigned long* t = base;
-            for (unsigned short x = 0; x < w; x += 4) {
-                for (int k = 0; k < 2; k++) {
-                    unsigned long w1 = s[0];
-                    unsigned long w2 = s[1];
+    unsigned short x;
+    unsigned long* t;
+    unsigned short y;
+    unsigned long r;
+    unsigned short k;
+    for (y = 0; y < h; y += 4) {
+        for (r = 0; r < 4; r++, base += 2) {
+            t = base;
+            for (x = 0; x < w; x += 4, t += 14) {
+                for (k = 0; k < 2; k++) {
+                    unsigned long a = s[0];
+                    unsigned long b = s[1];
                     s += 2;
-                    t[k] = ((w1 & 0xFF) << 24) | (((w1 >> 8) & 0xFF) << 16) | ((w2 & 0xFF) << 8) | ((w2 >> 8) & 0xFF);
-                    t[k + 8] = (((w1 >> 16) & 0xFF) << 24) | ((w1 >> 24) << 16) | (((w2 >> 16) & 0xFF) << 8) | (w2 >> 24);
+                    t[0] = ((a & 0xFF) << 24) | ((a & 0xFF00) << 8);
+                    t[8] = ((a & 0xFF0000) << 8) | ((a & 0xFF000000) >> 8);
+                    t[0] |= ((b & 0xFF) << 8) | ((b & 0xFF00) >> 8);
+                    t[8] |= ((b & 0xFF0000) >> 8) | ((b & 0xFF000000) >> 24);
+                    t++;
                 }
-                t += 16;
             }
-            base += 2;
         }
-        base += ((((int)w - 1) >> 2) * 16 + 8);
+        base += (((w - 1) >> 2) * 16 + 8);
     }
 }
 
@@ -322,16 +547,12 @@ void K3D_HLSLlist::Close() {
     items = 0;
 }
 
-// NONMATCHING: 64% pool-owner lookup (table at lbl_804A807C+0x388, 0x2C records) reconstructed
 void K3D_HLSLlist::Init() {
-    unsigned long size = (unsigned long)cap * 4;
-    void* a = fn_802CC540(0);
-    unsigned long idx = 0;
-    if (a != 0) {
-        idx = *(unsigned long*)((char*)a + *(unsigned long*)(lbl_804A807C + 0x388) * 4);
-    }
-    unsigned long owner = *(unsigned long*)(lbl_804A807C + idx * 0x2c + 0x3c);
-    items = (K3D_HLSL**)fn_800400DC(lbl_804A807C, size, owner);
+    unsigned long size = cap * 4;
+    unsigned long* tls = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    items = (K3D_HLSL**)fn_800400DC(heap, size,
+                                    ((DynPoolArena_*)(heap + 0x18))[tls ? tls[*(unsigned long*)(heap + 0x388)] : 0].owner);
 }
 
 // NONMATCHING: 92% loop/count register order
@@ -350,18 +571,20 @@ void K3D_HLSLlist::DelHLSL(K3D_HLSL* h) {
 }
 
 // ---- K3D::GZone_GetForMatrixTransform: copy the matching zones and transform them by a matrix ----
-// NONMATCHING: 98% loop shape (logic verified)
 long K3D::GZone_GetForMatrixTransform(K3D_tt_GZone* dst, unsigned long idx, unsigned long maskA,
                                       unsigned long maskB, MTH_tt_TrMatrix* m, MTH_tt_Vector3* v1,
                                       MTH_tt_Vector3* v2, unsigned long flag) {
-    char inv[0x64];
+    char inv[0x94];   // MTH_tt_TrMatrix
     K3D_tt_GZone* list[0x20];
     long n = GZone_GetForMatrix(list, idx, maskA, maskB, m, v1, v2, flag);
     if (n != 0) {
+        unsigned long i;
         char* src = (char*)list[0];
         MTH_TrMatrixInvert((MTH_tt_TrMatrix*)inv, m);
         char* out = (char*)dst;
-        for (long i = 0; i < n; i++) {
+        // NOTE (engine bug kept): walks the zone array from list[0] instead of using list[i]; only correct when
+        // the matching zones are contiguous in the bank.
+        for (i = 0; i < n; i++) {
             memcpy(out, src, 0x64);
             fn_80010CE0(out + 0x1c, src + 0x1c, (char*)m + 0x80);
             fn_800BAEF0(out + 0x1c, inv);
@@ -373,28 +596,119 @@ long K3D::GZone_GetForMatrixTransform(K3D_tt_GZone* dst, unsigned long idx, unsi
     return n;
 }
 
-// ---- K3D::GZone_GetForMatrix: collect the zones of one set whose flags pass both masks ----
-// NONMATCHING: 78% loop shape and pointer walk (logic verified)
+// ---- K3D::GZone_GetForMatrix: collect the zones of one bank whose flags pass both masks ----
+// (flag != 0 keeps only zones with bit 0 of +0x58 set, flag == 0 only those without it)
+// NONMATCHING: 99.1% zone pointer / flags registers swapped (logic verified)
 long K3D::GZone_GetForMatrix(K3D_tt_GZone** out, unsigned long idx, unsigned long maskA, unsigned long maskB,
                              MTH_tt_TrMatrix* m, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, unsigned long flag) {
-    char* self = (char*)this;
-    unsigned long count = 0;
-    if (idx < 0x20) count = *(unsigned long*)(self + 0x19D54 + idx * 4);
-    char* base = self + idx * 0xC80 + 0xD54;
-    long n = 0;
-    for (unsigned long i = 0; i < count; i++) {
-        char* item = base + i * 0x64;
-        unsigned long fl = *(unsigned long*)(item + 0xC);
-        if ((fl & maskA) == 0) continue;
-        if ((fl & maskB) != 0) continue;
-        unsigned long bit = *(unsigned long*)(item + 0x58) & 1;
-        if (flag != 0) {
-            if (bit == 0) continue;
-        } else {
-            if (bit != 0) continue;
+    K3D_tt_GZone* zones; unsigned long count; long n; unsigned long i; K3D_tt_GZone* z;
+    n = 0;
+    count = idx >= 32 ? 0 : gzoneCount[idx];
+    zones = gzones[idx];
+    for (i = 0; i < count; i++) {
+        z = &zones[i];
+        if ((z->flags & maskA) != 0 && (z->flags & maskB) == 0 &&
+            (flag == 0 || (z->flags58 & 1) != 0) && (flag != 0 || (z->flags58 & 1) == 0)) {
+            *out++ = z;
+            n++;
         }
-        *out++ = (K3D_tt_GZone*)item;
-        n++;
     }
     return n;
+}
+
+// Vector copy as paired-single asm with compiler-allocated temporaries (lets the scheduler interleave it).
+#define VEC_COPY_R(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _t1, _t0;     asm { psq_l _t0, 0(_s), 0, 0; psq_st _t0, 0(_d), 0, 0; psq_l _t1, 8(_s), 1, 0; psq_st _t1, 8(_d), 1, 0 } }
+
+// ---- K3D::GZone_GetForce: force a gravity zone applies at a point (zero outside the zone) ----
+// Sphere (type 0): inside radius r, k = 1 - dist^2 / r^2. Capsule (type 1): segment centre +- halfLen * axis,
+// radius r around it, same falloff on the distance to the segment. Mode 0 pulls towards the centre / segment,
+// mode 1 pushes along the zone axis; the result is scaled by strength * k.
+// NONMATCHING: 99.8% sphere falloff k lands in f31 instead of f29 (logic verified)
+void K3D::GZone_GetForce(MTH_tt_Vector3* out, K3D_tt_GZone* z, MTH_tt_Vector3* pos) {
+    MTH_tt_Vector3 center;
+    MTH_tt_Vector3 axis;
+    MTH_tt_Vector3 d;
+    MTH_tt_Vector3 diff;
+    MTH_tt_Vector3 c;
+    MTH_tt_Vector3 a;
+    float k;
+    VEC_COPY_R(&center, &z->center);
+    VEC_COPY_R(&axis, &z->axis);
+    fn_80010CE0(&diff, pos, &center);
+    float dist2 = fn_8001B77C(&diff);
+    fn_8001594C(out);
+    switch (z->type) {
+    case 0: {
+        float r2 = z->radius * z->radius;
+        if (dist2 >= r2) return;
+        if (z->mode == 0) {
+            k = 1.0f - dist2 / r2;
+            fn_80010CE0(out, &center, pos);
+            if (!MTH_b_Vec3NullEpsilon(out, 0.001f)) {
+                fn_80033584(out, out);
+                fn_80015FD4(out, out, z->strength * k);
+            }
+        } else if (z->mode == 1) {
+            fn_80015FD4(out, &axis, z->strength * (1.0f - dist2 / r2));
+        }
+        break;
+    }
+    case 1: {
+        fn_80010CE0(&diff, pos, &center);
+        register MTH_tt_Vector3* _a = &diff;
+        register const MTH_tt_Vector3* _b = &z->axis;
+        register float dot;
+        register float t0, t1, t2, t3;
+        asm {
+            psq_l t1, 4(_b), 0, 0
+            psq_l t2, 4(_a), 0, 0
+            psq_l t3, 0(_a), 0, 0
+            ps_mul t2, t2, t1
+            psq_l t0, 0(_b), 0, 0
+            ps_madd t1, t3, t0, t2
+            ps_sum0 dot, t1, t2, t2
+        }
+        float h = z->halfLen;
+        float r = z->radius;
+        VEC_COPY_R(&c, &center);
+        VEC_COPY_R(&a, &axis);
+        if (dot > h + r) return;
+        if (fn_80016250(dot) > h) {
+            if (dot > 0.0f) {
+                MTH_Vec3AddScale(&diff, &c, &a, h);
+            } else {
+                MTH_Vec3AddScale(&diff, &c, &a, -h);
+            }
+            fn_80010CE0(&d, pos, &diff);
+            float l2 = fn_8001B77C(&d);
+            if (l2 > r * r) return;
+            dist2 = 1.0f - l2 / (r * r);
+        } else {
+            fn_80015FD4(&diff, &a, dot);
+            MTH_Vec3Add(&diff, &diff, &c);
+            fn_80010CE0(&d, pos, &diff);
+            float l2 = fn_8001B77C(&d);
+            if (l2 > r * r) return;
+            dist2 = 1.0f - l2 / (r * r);
+        }
+        if (z->mode == 0) {
+            register MTH_tt_Vector3* _s = &d;
+            register MTH_tt_Vector3* _o = out;
+            register float _n;
+            asm {
+                psq_l _n, 0(_s), 0, 0
+                ps_neg _n, _n
+                psq_st _n, 0(_o), 0, 0
+            }
+            out->z = -d.z;
+            if (!MTH_b_Vec3NullEpsilon(out, 0.001f)) {
+                fn_80033584(out, out);
+                fn_80015FD4(out, out, z->strength * dist2);
+            }
+        } else if (z->mode == 1) {
+            fn_80015FD4(out, &axis, z->strength * dist2);
+        }
+        break;
+    }
+    }
 }

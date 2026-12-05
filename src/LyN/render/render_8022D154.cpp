@@ -1,6 +1,6 @@
 // K3D UV modifiers (texture-coordinate animation): Translation, Rotation, Scale.
-// Object layout: base header of 0xC bytes, vptr at +0xC. The engine's vptr is not at +0, so these classes are
-// written without C++ virtuals: the vptr is stored by hand and virtual calls go through the vtable slot offset.
+// Object layout: base header of 0xC bytes, vptr at +0xC. The vptr is stored by hand (K3D_SetVptr) and virtual
+// calls go through K3D_UVVObj, a dummy virtual class whose vptr CodeWarrior also places at +0xC.
 // Rotation/Scale: angle in degrees (wrapped to 0..360), sin/cos at +0x24/+0x28. Rotation flags word at +0x1C
 // (bit 0 = active). VR port: Rotation builds a 2x3 affine UV transform around the pivot (+0x14,+0x18).
 #include "LyN/lyn.h"
@@ -28,11 +28,15 @@ extern char lbl_8042BF90[];     // "K3D_UVModifier_Scale"
 
 inline void* operator new(unsigned long, void* p) { return p; }   // placement new (no <new> in lyn.h)
 
-// Vptr at +0xC of the object. A virtual call loads the vptr, then the slot at the given byte offset.
+// Vptr at +0xC of the object.
 inline void K3D_SetVptr(void* self, char* vt) { *(char**)((char*)self + 0xC) = vt; }
-inline void K3D_VCall(void* self, unsigned long off) {
-    (*(void (**)(void*))(*(char* volatile*)((char*)self + 0xC) + off))(self);
-}
+// Virtual calls go through a real virtual class: CodeWarrior places the vptr after the 0xC bytes of data that
+// precede the first virtual, so the vptr is at +0xC and `this` is passed unchanged (slot i at 8 + 4*i).
+struct K3D_UVVObj {
+    char hdr[0xC];
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6();
+};
 
 class K3D_UVModifier {
 public:
@@ -106,10 +110,9 @@ void K3D_UVModifier_Translation::Copy(const K3D_UVModifier_Translation* o) {
 
 // ---- Rotation ----------------------------------------------------------------------------------
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 K3D_UVModifier_Rotation::K3D_UVModifier_Rotation() : K3D_UVModifier(3) {
     K3D_SetVptr(this, (char*)__vt__23K3D_UVModifier_Rotation);
-    K3D_VCall(this, 0x20);
+    ((K3D_UVVObj*)this)->v6();
 }
 
 // Deleting destructor (the engine's vtable entry): delete with the heap helper when the flag is set.
@@ -122,7 +125,6 @@ unsigned long K3D_UVModifier_Rotation::u32_GetUVParamsFlags() const {
     return (flags & 1) ? 2 : 0;
 }
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 unsigned long K3D_UVModifier_Rotation::u32_Load(char* s) {
     char* p = s;
     unsigned long n = K3D_UVModifier::u32_Load(s);
@@ -134,51 +136,34 @@ unsigned long K3D_UVModifier_Rotation::u32_Load(char* s) {
         f18 = fn_8002CE54(&p, 2, 0);
     }
     flags = fn_8002CCDC(&p, 2, 0, 0);
-    K3D_VCall(this, 0x1C);
+    ((K3D_UVVObj*)this)->v5();      // Reinit
     return p - s;
 }
 
-// Update: advance the angle by speed*dt (degrees, wrapped), recompute sin/cos. Returns 1 when it updated.
-// NONMATCHING: 86% register allocation of the angle wrap (floor result, constant loads order)
+// Update: advance the angle by speed*dt (degrees, wrapped to 0..360), recompute sin/cos. Returns 1 when it updated.
+// Float constants are written as literals: an extern float label may alias the members, which blocks the
+// scheduler from hoisting the constant loads above the member stores.
 extern "C" unsigned long fn_8022D3BC(K3D_UVModifier_Rotation* self, float dt, unsigned long ul) {
     if (!self->b_CanUpdate(ul)) return 0;
     if (!(self->flags & 1)) return 0;
-    float ang = self->f20 + self->f10 * dt;
-    self->f20 = ang;
-    float fl = (float)floor(lbl_8054FE38 * ang);
-    ang = self->f20 - lbl_8054F230 * fl;
-    self->f20 = ang;
-    float x = fn_800ECD38(lbl_8054FBB8 * ang, lbl_8054F350);
-    OptCosSin_0_2pi(x, &self->f28, &self->f24);
+    self->f20 = self->f10 * dt + self->f20;
+    self->f20 = self->f20 - 360.0f * (float)floor(0.00277777994f * self->f20);
+    OptCosSin_0_2pi(fn_800ECD38(0.017453292f * self->f20, 6.2831855f), &self->f28, &self->f24);
     return 1;
 }
 
-// NONMATCHING: 77% matrix buffer sits 4 bytes higher in the frame (0x60 vs 0x50) and copy scheduling differs
+// 2x4 UV matrix: rotation by the angle around the pivot (f14, f18), then out = m * out.
 void K3D_UVModifier_Rotation::Apply(float dt, unsigned long ul, float* out) {
-    float w[17];
     fn_8022D3BC(this, dt, ul);
-    w[9] = out[0]; w[10] = out[1]; w[11] = out[2]; w[12] = out[3];
-    w[13] = out[4]; w[14] = out[5]; w[15] = out[6]; w[16] = out[7];
-    unsigned long* z = (unsigned long*)&w[0];
-    for (int i = 0; i < 4; i++) {
-        z[1] = 0;
-        z[2] = 0;
-        z += 2;
-    }
-    float c = f28;
-    float s = f24;
-    float ns = -s;
-    float nf14 = -f14;
-    float nf18 = -f18;
-    w[1] = c;
-    w[2] = ns;
-    w[5] = s;
-    w[6] = c;
-    float p1 = ns * nf18;
-    w[4] = f14 + (c * nf14 + p1);
-    float p2 = c * nf18;
-    w[8] = f18 + (s * nf14 + p2);
-    MUL_MTX_42(out, &w[1], &w[9]);
+    float in[8];
+    in[0] = out[0]; in[1] = out[1]; in[2] = out[2]; in[3] = out[3];
+    in[4] = out[4]; in[5] = out[5]; in[6] = out[6]; in[7] = out[7];
+    float m[8] = {0};
+    m[0] = f28; m[1] = -f24;
+    m[3] = f14 + (f28 * -f14 + -f24 * -f18);
+    m[4] = f24; m[5] = f28;
+    m[7] = f18 + (f24 * -f14 + f28 * -f18);
+    MUL_MTX_42(out, m, in);
 }
 
 char* K3D_UVModifier_Rotation::spstr_GetClassName() {
@@ -190,23 +175,17 @@ const char* K3D_UVModifier_Rotation::pstr_GetClassName() const {
 }
 
 // Reinit (vtable slot +0x1C, fn_8022D580): angle = speed, sin/cos from the un-wrapped angle.
-// NONMATCHING: 93% constant load scheduled before the store of the angle
 extern "C" void fn_8022D580(K3D_UVModifier_Rotation* self) {
-    float a = self->f10;
-    float k = lbl_8054FBB8;
-    self->f20 = a;
-    float x = fn_800ECD38(k * a, lbl_8054F350);
-    OptCosSin_0_2pi(x, &self->f28, &self->f24);
+    self->f20 = self->f10;
+    OptCosSin_0_2pi(fn_800ECD38(0.017453292f * self->f20, 6.2831855f), &self->f28, &self->f24);
 }
 
-// NONMATCHING: 79% vptr load hoisted above the field stores (target loads it after them)
 void K3D_UVModifier_Rotation::Reset() {
-    float z = lbl_8054F060;
-    f10 = z;
-    f14 = z;
-    f18 = z;
+    f10 = 0.0f;
+    f14 = 0.0f;
+    f18 = 0.0f;
     flags = 0;
-    K3D_VCall(this, 0x1C);
+    ((K3D_UVVObj*)this)->v5();      // Reinit
 }
 
 K3D_UVModifier_Rotation* K3D_UVModifier_Rotation::po_Duplicate() const {
@@ -234,10 +213,9 @@ void K3D_UVModifier_Rotation::Copy(const K3D_UVModifier_Rotation* o) {
 
 // ---- Scale -------------------------------------------------------------------------------------
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 K3D_UVModifier_Scale::K3D_UVModifier_Scale() : K3D_UVModifier(2) {
     K3D_SetVptr(this, (char*)__vt__20K3D_UVModifier_Scale);
-    K3D_VCall(this, 0x20);
+    ((K3D_UVVObj*)this)->v6();
 }
 
 K3D_UVModifier_Scale::K3D_UVModifier_Scale(const K3D_UVModifier_Scale& o) : K3D_UVModifier(o) {
@@ -250,7 +228,6 @@ extern "C" void* __dt__20K3D_UVModifier_ScaleFv(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 96% vptr loaded into r4 instead of r12 before the virtual call
 unsigned long K3D_UVModifier_Scale::u32_Load(char* s) {
     char* p = s;
     unsigned long n = K3D_UVModifier::u32_Load(s);
@@ -262,26 +239,21 @@ unsigned long K3D_UVModifier_Scale::u32_Load(char* s) {
         f18 = fn_8002CE54(&p, 2, 0);
         f1C = fn_8002CE54(&p, 2, 0);
     }
-    K3D_VCall(this, 0x1C);
+    ((K3D_UVVObj*)this)->v5();      // Reinit
     return p - s;
 }
 
-// NONMATCHING: 85% matrix buffer sits 4 bytes higher in the frame and copy scheduling differs
+// 2x4 UV matrix: scale (sx, sy) around the pivot (f18, f1C), then out = m * out.
 void K3D_UVModifier_Scale::Apply(float dt, unsigned long ul, float* out) {
-    float w[17];
-    w[9] = out[0]; w[10] = out[1]; w[11] = out[2]; w[12] = out[3];
-    w[13] = out[4]; w[14] = out[5]; w[15] = out[6]; w[16] = out[7];
-    unsigned long* z = (unsigned long*)&w[0];
-    for (int i = 0; i < 4; i++) {
-        z[1] = 0;
-        z[2] = 0;
-        z += 2;
-    }
-    w[1] = sx;
-    w[4] = sx * -f18;
-    w[6] = sy;
-    w[8] = sy * -f1C;
-    MUL_MTX_42(out, &w[1], &w[9]);
+    float in[8];
+    in[0] = out[0]; in[1] = out[1]; in[2] = out[2]; in[3] = out[3];
+    in[4] = out[4]; in[5] = out[5]; in[6] = out[6]; in[7] = out[7];
+    float m[8] = {0};
+    m[0] = sx;
+    m[3] = sx * -f18;
+    m[5] = sy;
+    m[7] = sy * -f1C;
+    MUL_MTX_42(out, m, in);
 }
 
 extern "C" unsigned long fn_8022D784(const K3D_UVModifier_Scale* self) {
@@ -299,13 +271,10 @@ const char* K3D_UVModifier_Scale::pstr_GetClassName() const {
 extern "C" void fn_8022D92C(K3D_UVModifier_Scale* self) {
 }
 
-// NONMATCHING: 78% vptr load hoisted above the field stores and constant register order
 void K3D_UVModifier_Scale::Reset() {
-    float zero = lbl_8054F060;
-    float one = lbl_8054F078;
-    sx = one;
-    sy = one;
-    f18 = zero;
-    f1C = zero;
-    K3D_VCall(this, 0x1C);
+    sx = 1.0f;
+    sy = 1.0f;
+    f18 = 0.0f;
+    f1C = 0.0f;
+    ((K3D_UVVObj*)this)->v5();      // Reinit
 }

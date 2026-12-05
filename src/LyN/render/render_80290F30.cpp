@@ -29,21 +29,9 @@ extern "C" void fn_8028797C(void* buffers);                     // called before
 
 extern char lbl_804A807C[];
 extern char* lbl_8054E178;                                      // global render object (+0x870/+0x874 used)
-extern float lbl_8054F060;                                      // 0.0f
-extern float lbl_8054F078;                                      // 1.0f
-extern float lbl_8054F080;                                      // -1.0f
-extern float lbl_8054F0DC;                                      // 0.5f
-extern float lbl_8054F218;                                      // 4.0f
-extern float lbl_8054FDF0;                                      // 0.0015625f
-extern double lbl_805500A0;                                     // 0.0015625 (double)
-extern float lbl_805500A8;                                      // 0.085f
 extern char __vt__14AFX_S_External[];
 extern char __vt__15AFX_S_PerObject[];
-extern char __vt__13AFX_S_BigBlur[];
-extern char __vt__15AFX_S_DepthBlur[];
 extern char lbl_80471264[];                                     // vtable: ColorCorrection
-extern char lbl_80471240[];                                     // vtable: Remanence
-extern char lbl_8047121C[];                                     // vtable: GodRay
 extern char lbl_804711B0[];                                     // vtable: Glow
 
 extern "C" void fn_80290FCC(void* o);                           // AFX_S_PerObject ctor (defined below)
@@ -64,14 +52,26 @@ struct AFX_S_External {
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
-struct AFX_S {
-    char p00[4];
+// Effect base: real virtual class (vptr at 0, slot 0 = dtor, 1 = Apply, 2 = SetParamsFromVars). Its inline
+// ctor (buf = 0) is inlined into every derived ctor; the base vptr store is dead and elided.
+class AFX_S {
+public:
+    AFX_S() { buf = 0; }
+    virtual ~AFX_S() {}
+    virtual void Apply() = 0;
+    virtual void SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind) = 0;
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    long b_Init(AFX_S_Buffers* b);
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+
     unsigned long x04;                      // 0x04
     AFX_S_Buffers* buf;                     // 0x08
-    char p0c[4];
-    unsigned long x10;                      // 0x10
-    unsigned long x14;                      // 0x14
-    long b_Init(AFX_S_Buffers* b);
+    unsigned long w0c;                      // 0x0c shellnumber
+    unsigned long x10;                      // 0x10 (render root +0x870)
+    unsigned long x14;                      // 0x14 (render root +0x874)
 };
 
 // Per-object base (vtable, flags at 0x18, float defaults).
@@ -84,31 +84,23 @@ struct AFX_S_PerObject {
     float f20, f24, f28, f2c;               // 0x20..0x2f
 };
 
-struct AFX_S_BigBlur {
-    void* vt;                               // 0x00
-    char p04[4];
-    unsigned long x08;                      // 0x08
-    unsigned long w0c;                      // 0x0c
-    char p10[8];
-    float f18;                              // 0x18
+class AFX_S_BigBlur : public AFX_S {
+public:
     AFX_S_BigBlur();
     ~AFX_S_BigBlur();
+    void Apply();
     void SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind);
-    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+    float f18;                              // 0x18 BigBlurFactor
 };
 
-struct AFX_S_DepthBlur {
-    void* vt;                               // 0x00
-    char p04[4];
-    unsigned long x08;                      // 0x08
-    unsigned long w0c;                      // 0x0c
-    char p10[8];
-    float f18, f1c, f20;                    // 0x18, 0x1c, 0x20
-    unsigned long x24;                      // 0x24
+class AFX_S_DepthBlur : public AFX_S {
+public:
     AFX_S_DepthBlur();
     ~AFX_S_DepthBlur();
+    void Apply();
     void SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind);
-    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+    float f18, f1c, f20;                    // 0x18 ZEnd, 0x1c ZStart, 0x20 BigBlurFactor
+    unsigned long x24;                      // 0x24
 };
 
 struct AFX_S_ColorCorrection {
@@ -126,31 +118,23 @@ struct AFX_S_ColorCorrection {
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
-struct AFX_S_Remanence {
-    void* vt;                               // 0x00
-    char p04[4];
-    unsigned long x08;                      // 0x08
-    unsigned long w0c;                      // 0x0c
-    char p10[8];
-    float f18, f1c;                         // 0x18, 0x1c
+class AFX_S_Remanence : public AFX_S {
+public:
     AFX_S_Remanence();
     ~AFX_S_Remanence();
+    void Apply();
     void SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind);
-    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+    float f18, f1c;                         // 0x18 glowfactor, 0x1c bigblurfactor
 };
 
-struct AFX_S_GodRay {
-    void* vt;                               // 0x00
-    char p04[4];
-    unsigned long x08;                      // 0x08
-    unsigned long w0c;                      // 0x0c
-    char p10[8];
-    MTH_tt_Vector3 v18;                     // 0x18 light direction (default 0,-1,0)
-    float f24, f28, f2c, f30;               // 0x24..0x33
+class AFX_S_GodRay : public AFX_S {
+public:
     AFX_S_GodRay();
     ~AFX_S_GodRay();
+    void Apply();
     void SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind);
-    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+    MTH_tt_Vector3 v18;                     // 0x18 light direction (default 0,-1,0)
+    float f24, f28, f2c, f30;               // 0x24, 0x28 resizefactor, 0x2c blendfactor, 0x30 multiplicator
 };
 
 struct AFX_S_Glow {
@@ -202,24 +186,19 @@ AFX_S_External::~AFX_S_External() {
 
 // ---- AFX_S_BigBlur ----
 
-// NONMATCHING: 73% vptr/zero register choice and store order differ
 AFX_S_BigBlur::AFX_S_BigBlur() {
-    void* v = __vt__13AFX_S_BigBlur;
-    float z = lbl_8054F060;
-    unsigned long zero = 0;
-    vt = v;
-    x08 = zero;
-    f18 = z;
+    f18 = 0.0f;
 }
 
 AFX_S_BigBlur::~AFX_S_BigBlur() {
 }
 
-// NONMATCHING: 98.6% loop-invariant register allocation differs
 void AFX_S_BigBlur::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind) {
+    AFX_Param_* e;
+    unsigned long i;
     if (table) {
-        for (unsigned long i = 0; i < n; i++) {
-            AFX_Param_* e = (AFX_Param_*)((char*)table + i * 0x1c);
+        for (i = 0; i < n; i++) {
+            e = (AFX_Param_*)((char*)table + i * 0x1c);
             if (e->type == 4) {
                 if (fn_8003C4D4(e->name, "BigBlurFactor")) {
                     f18 = *(float*)e->src;
@@ -236,16 +215,10 @@ void AFX_S_BigBlur::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long
 
 // ---- AFX_S_DepthBlur ----
 
-// NONMATCHING: 86.7% constant load and store scheduling differ
 AFX_S_DepthBlur::AFX_S_DepthBlur() {
-    float z0 = lbl_8054F060;
-    void* v = __vt__15AFX_S_DepthBlur;
-    float z1 = lbl_8054F078;
-    x08 = 0;
-    vt = v;
-    f18 = z1;
-    f1c = z0;
-    f20 = z0;
+    f18 = 1.0f;
+    f1c = 0.0f;
+    f20 = 0.0f;
     w0c = 1;
     x24 = 4;
 }
@@ -253,11 +226,12 @@ AFX_S_DepthBlur::AFX_S_DepthBlur() {
 AFX_S_DepthBlur::~AFX_S_DepthBlur() {
 }
 
-// NONMATCHING: 82.8% clamp uses a branch (target uses fsel), constants not hoisted
 void AFX_S_DepthBlur::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind) {
+    AFX_Param_* e;
+    unsigned long i;
     if (table) {
-        for (unsigned long i = 0; i < n; i++) {
-            AFX_Param_* e = (AFX_Param_*)((char*)table + i * 0x1c);
+        for (i = 0; i < n; i++) {
+            e = (AFX_Param_*)((char*)table + i * 0x1c);
             if (e->type == 4) {
                 if (fn_8003C4D4(e->name, "ZEnd")) {
                     f18 = *(float*)e->src;
@@ -267,7 +241,7 @@ void AFX_S_DepthBlur::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned lo
                     if (bind) e->dst = (char*)this + 0x1c;
                 } else if (fn_8003C4D4(e->name, "BigBlurFactor")) {
                     float v = *(float*)e->src;
-                    f20 = (v - lbl_8054FDF0 >= 0.0f) ? v : lbl_805500A0;
+                    f20 = __fsel(v - 0.0015625f, v, 0.0015625f);  // max(v, 1/640)
                     if (bind) e->dst = (char*)this + 0x20;
                 }
             } else if (e->type == 3) {
@@ -281,33 +255,31 @@ void AFX_S_DepthBlur::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned lo
 
 // ---- AFX_S_ColorCorrection ----
 
-// NONMATCHING: 98.8% register allocation for constants differs
 AFX_S_ColorCorrection::AFX_S_ColorCorrection() {
-    float h = lbl_8054F0DC;
-    float o = lbl_8054F078;
     x08 = 0;
     vt = lbl_80471264;
-    f18 = h;
-    f1c = h;
-    f20 = h;
-    f24 = o;
-    f28 = o;
-    f2c = o;
+    f18 = 0.5f;
+    f1c = 0.5f;
+    f20 = 0.5f;
+    f24 = 1.0f;
+    f28 = 1.0f;
+    f2c = 1.0f;
     w0c = 1;
     memset_generic(&v30, 0, 0xc);
-    f3c = lbl_8054F060;
+    f3c = 0.0f;
 }
 
 AFX_S_ColorCorrection::~AFX_S_ColorCorrection() {
 }
 
 // Shared param-table walk for ColorCorrection (not inlined: called from elsewhere by address).
-// NONMATCHING: 98.5% struct copy is a bl to MTH_tt_Vector3::operator= (emitted locally); register choice differs
 extern "C" void fn_802914E0(AFX_S_ColorCorrection* self, K3D_HLSL_tt_StoreVar* table, unsigned long n,
                             unsigned long bind) {
+    AFX_Param_* e;
+    unsigned long i;
     if (table) {
-        for (unsigned long i = 0; i < n; i++) {
-            AFX_Param_* e = (AFX_Param_*)((char*)table + i * 0x1c);
+        for (i = 0; i < n; i++) {
+            e = (AFX_Param_*)((char*)table + i * 0x1c);
             if (e->type == 6) {
                 if (fn_8003C4D4(e->name, "vcoloradd")) {
                     self->v30 = *(MTH_tt_Vector3*)e->src;
@@ -343,25 +315,20 @@ extern "C" void fn_802914E0(AFX_S_ColorCorrection* self, K3D_HLSL_tt_StoreVar* t
 
 // ---- AFX_S_Remanence ----
 
-// NONMATCHING: 59% float register assignment and store order differ
 AFX_S_Remanence::AFX_S_Remanence() {
-    void* v = lbl_80471240;
-    float h = lbl_8054F0DC;
-    float m = lbl_805500A8;
-    x08 = 0;
-    vt = v;
-    f18 = h;
-    f1c = m;
+    f18 = 0.5f;
+    f1c = 0.085f;
 }
 
 AFX_S_Remanence::~AFX_S_Remanence() {
 }
 
-// NONMATCHING: 98.6% register allocation in the loop differs
 void AFX_S_Remanence::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind) {
+    AFX_Param_* e;
+    unsigned long i;
     if (table) {
-        for (unsigned long i = 0; i < n; i++) {
-            AFX_Param_* e = (AFX_Param_*)((char*)table + i * 0x1c);
+        for (i = 0; i < n; i++) {
+            e = (AFX_Param_*)((char*)table + i * 0x1c);
             if (e->type == 4) {
                 if (fn_8003C4D4(e->name, "glowfactor")) {
                     f18 = *(float*)e->src;
@@ -381,32 +348,25 @@ void AFX_S_Remanence::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned lo
 
 // ---- AFX_S_GodRay ----
 
-// NONMATCHING: 86.5% float register assignment and load order differ
 AFX_S_GodRay::AFX_S_GodRay() {
-    float four = lbl_8054F218;
-    float one = lbl_8054F078;
-    void* v = lbl_8047121C;
-    float m1 = lbl_8054F080;
-    float zero = lbl_8054F060;
-    x08 = 0;
-    vt = v;
-    v18.x = zero;
-    v18.y = m1;
-    v18.z = zero;
-    f24 = one;
-    f28 = four;
-    f2c = one;
-    f30 = one;
+    v18.x = 0.0f;
+    v18.y = -1.0f;
+    v18.z = 0.0f;
+    f24 = 1.0f;
+    f28 = 4.0f;
+    f2c = 1.0f;
+    f30 = 1.0f;
 }
 
 AFX_S_GodRay::~AFX_S_GodRay() {
 }
 
-// NONMATCHING: 97.9% register allocation in the loop differs
 void AFX_S_GodRay::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long n, unsigned long bind) {
+    AFX_Param_* e;
+    unsigned long i;
     if (table) {
-        for (unsigned long i = 0; i < n; i++) {
-            AFX_Param_* e = (AFX_Param_*)((char*)table + i * 0x1c);
+        for (i = 0; i < n; i++) {
+            e = (AFX_Param_*)((char*)table + i * 0x1c);
             if (e->type == 6) {
                 if (fn_8003C4D4(e->name, "lightdir")) {
                     v18 = *(MTH_tt_Vector3*)e->src;
@@ -434,14 +394,11 @@ void AFX_S_GodRay::SetParamsFromVars(K3D_HLSL_tt_StoreVar* table, unsigned long 
 
 // ---- AFX_S_Glow ----
 
-// NONMATCHING: 94.5% store order around memset differs
 AFX_S_Glow::AFX_S_Glow() {
     fn_80290FCC(this);
-    float z = lbl_8054F060;
-    void* v = lbl_804711B0;
-    vt = v;
-    f40 = z;
-    f44 = z;
+    vt = lbl_804711B0;
+    f40 = 0.0f;
+    f44 = 0.0f;
     memset_generic(m34, -1, 12);
 }
 
@@ -453,22 +410,18 @@ AFX_S_Glow::~AFX_S_Glow() {
 // but the originals call them with bl (fn_80290FCC from the Glow ctor, fn_80291010 from the Glow dtor).
 
 // 80290FCC AFX_S_PerObject ctor
-// NONMATCHING: 76% float register assignment and store scheduling differ
 extern "C" void fn_80290FCC(void* o) {
     AFX_S_PerObject* p = (AFX_S_PerObject*)o;
-    float c1;
-    float c0 = lbl_8054F060;
-    c1 = lbl_8054F078;
-    p->x08 = 0;
+    p->x08 = 0;                             // inlined AFX_S ctor: buf = 0
     p->vt = __vt__15AFX_S_PerObject;
     p->h18 = 0;
     p->h1a = 0;
     p->h1c = 1;
     p->h1e = 1;
-    p->f20 = c0;
-    p->f24 = c0;
-    p->f28 = c1;
-    p->f2c = c1;
+    p->f20 = 0.0f;
+    p->f24 = 0.0f;
+    p->f28 = 1.0f;
+    p->f2c = 1.0f;
 }
 
 // 80291010 AFX_S_PerObject dtor (deleting when flags > 0)

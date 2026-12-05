@@ -1,7 +1,10 @@
 // Stream / file layer of the TIME + DVD module (main.dol 0x8003CE48-0x8003D8B0).
 // Stream objects (0x68 bytes) own a data ring buffer and a request queue; reads and writes are split into
 // chunks that are queued with a completion callback. A one-second alarm (fn_8003CED4) drives the pending count.
-// Names are provisional: they describe what the code does, not the original identifiers.
+// Names are provisional: they describe what the code does, not the original identifiers. R4 (Rabbids: Travel in
+// Time) names this the STD IO layer over DVD: TIME_Stream = WiiFileInfo (a DVDFileInfo at +0x04, so f38 is the
+// file length), fn_8003D1B4 = STD_h_IOOpenReadFile, fn_8003D550 = STD_b_IOReadFile, lbl_8054DCE0 = idle callback
+// pumped while a DVD command is busy.
 #include "LyN/lyn.h"
 
 typedef long (*TIME_Cb)(void*, void*);
@@ -40,8 +43,7 @@ struct TIME_Node {                  // pending-request node
 
 struct TIME_Heap { char pad[0x24]; unsigned long id; };   // 0x24: heap id
 
-extern long lbl_8054DCE0_unused_guard;                    // (never used; keeps the header block readable)
-extern void (*lbl_8054DCE0)(long);                         // read-loop pump callback
+extern void (*lbl_8054DCE0)();                               // read-loop pump callback
 extern long lbl_8054DCE4;                                  // set by the alarm handler
 extern long lbl_8054DCE8;                                  // stream-queue enable flag
 extern long lbl_8054DCEC;                                  // pending alarm count
@@ -64,7 +66,7 @@ extern "C" long fn_80329BD0(const char* name);
 extern "C" long fn_80329EE0(long handle, void* queue);
 extern "C" void fn_8032A210(void* queue);
 extern "C" void fn_8032A410(void* queue, unsigned long a, unsigned long b, unsigned long c, TIME_Cb cb, unsigned long mode);
-extern "C" long fn_8032E730(void* queue);
+extern "C" long DVDGetCommandBlockStatus(void* block);
 extern "C" void* fn_800401B0(void* pool, unsigned long size, unsigned long align, unsigned long heap);
 extern "C" void* fn_80040610(void* pool, void* ptr, unsigned long size, unsigned long align);
 extern "C" void fn_800403C4(void* pool, void* ptr);
@@ -77,8 +79,23 @@ inline void* TIME_Alloc(unsigned long size) {
     return fn_800401B0(lbl_804A807C, size, 0x20, fn_80007368(lbl_804A807C)->id);
 }
 
-// 8003CE48 (variadic forwarder to fn_802B3BF8) is not written: it needs va_start, and this toolchain has
-// no stdarg.h and no __va_start builtin. See the report.
+// ---- 8003CE48: STD_snwprintf, forwards its variadic arguments to the wide vsnprintf (fn_802B3BF8) ----
+// CodeWarrior va_list (MSL stdarg.h layout) filled by the __builtin_va_info intrinsic.
+struct STD_va_list_struct {
+    char gpr;
+    char fpr;
+    char reserved[2];
+    char* input_arg_area;
+    char* reg_save_area;
+};
+typedef STD_va_list_struct STD_va_list[1];
+extern "C" int fn_802B3BF8(unsigned short* dst, unsigned long n, const unsigned short* fmt, STD_va_list_struct* ap);
+
+int STD_snwprintf(unsigned short* dst, unsigned long n, const unsigned short* fmt, ...) {
+    STD_va_list ap;
+    __builtin_va_info(&ap);
+    return fn_802B3BF8(dst, n, fmt, ap);
+}
 
 // ---- 8003CED4: alarm handler ----
 extern "C" void fn_8003CED4(void* alarm, void* ctx) {
@@ -111,18 +128,19 @@ extern "C" long fn_8003CF90(TIME_Stream* s, unsigned char mode) {
 }
 
 // ---- 8003CFAC: resize the ring buffer (realloc), reset the segment ----
-// NONMATCHING: 81% target re-reads s->bufSize from memory at the realloc call and places the li r0,0 later; logic verified
-extern "C" long fn_8003CFAC(TIME_Stream* s, unsigned long size) {
-    if (s == 0) {
+// The handle is an int (R4: STD_b_IOSetFileCacheSize(int, unsigned long)); casting it at every access makes
+// the compiler re-read bufSize after the store, as the target does.
+extern "C" long fn_8003CFAC(int h, unsigned long size) {
+    if (h == 0) {
         return 0;
     }
-    if (s->bufSize != size) {
-        s->bufSize = size;
-        s->buf = (char*)fn_80040610(lbl_804A807C, s->buf, s->bufSize, 0x20);
-        s->avail = 0;
-        s->segStart = 0;
-        s->segLen = 0;
-        s->pos = 0;
+    if (((TIME_Stream*)h)->bufSize != size) {
+        ((TIME_Stream*)h)->bufSize = size;
+        ((TIME_Stream*)h)->buf = (char*)fn_80040610(lbl_804A807C, ((TIME_Stream*)h)->buf, ((TIME_Stream*)h)->bufSize, 0x20);
+        ((TIME_Stream*)h)->avail = 0;
+        ((TIME_Stream*)h)->segStart = 0;
+        ((TIME_Stream*)h)->segLen = 0;
+        ((TIME_Stream*)h)->pos = 0;
     }
     return 1;
 }
@@ -153,10 +171,9 @@ extern "C" void fn_8003D04C(TIME_Stream* s) {
 extern "C" void fn_8003D0F0(TIME_Stream* s, unsigned long a, unsigned long b, unsigned long c, TIME_Cb w);
 
 // ---- 8003D088: place a segment at the ring tail and queue it ----
-// NONMATCHING: 99% register allocation only; logic verified
 extern "C" void fn_8003D088(TIME_Stream* s, unsigned long a, unsigned long b, TIME_Cb c) {
-    s->segLen = a;
     s->segStart = b;
+    s->segLen = a;
     unsigned long end = (unsigned long)s->buf + s->bufSize;
     unsigned long x = end - a;
     fn_8003D04C(s);
@@ -268,50 +285,44 @@ extern "C" void fn_8003D4C0(TIME_Stream* s, unsigned long* n, char** dst) {
 }
 
 // ---- 8003D550: read count bytes into dst (fast direct path when everything is 32-byte aligned) ----
-// NONMATCHING: 89% target count is signed (bgt loop test) and the fast-path return and drain-loop layout differ; 20 bytes too long
-extern "C" long fn_8003D550(TIME_Stream* s, unsigned long dst, unsigned long count) {
-    if ((dst & 0x1f) == 0 && (count & 0x1f) == 0 && (s->pos & 0x1f) == 0 && count > s->bufSize) {
-        fn_8003D0F0(s, dst, count, s->pos, 0);
-        s->pos += count;
-        fn_8003D04C(s);
-        long r = fn_8032E730(s->queue);
-        while (r) {
-            lbl_8054DCE0(r);
-            r = fn_8032E730(s->queue);
+// int handle (R4: STD_b_IOReadFile(int, void*, unsigned long)); the remaining count is signed (bgt tests).
+extern "C" long fn_8003D550(int h, void* buf, unsigned long size) {
+    if (((unsigned long)buf & 0x1f) == 0 && (size & 0x1f) == 0 && (((TIME_Stream*)h)->pos & 0x1f) == 0 &&
+        size > ((TIME_Stream*)h)->bufSize) {
+        fn_8003D0F0((TIME_Stream*)h, (unsigned long)buf, size, ((TIME_Stream*)h)->pos, 0);
+        ((TIME_Stream*)h)->pos += size;
+        fn_8003D04C((TIME_Stream*)h);
+        while (DVDGetCommandBlockStatus(((TIME_Stream*)h)->queue)) {
+            lbl_8054DCE0();
         }
-        return 1;
-    }
-    unsigned long cnt = count;
-    char* out = (char*)dst;
-    if (s->avail != 0) {
-        fn_8003D4C0(s, &cnt, &out);
-    }
-    if (cnt <= 0) {
-        return 1;
-    }
-    unsigned long chunk = (cnt + 0x201f) & ~0x1fUL;
-    if (chunk > s->bufSize) {
-        chunk = s->bufSize;
-    }
-    unsigned long skip;
-    if (s->f38 > chunk) {
-        skip = ((s->f38 - chunk) + 3) & ~3UL;
     } else {
-        chunk = (s->f38 + 0x1f) & ~0x1fUL;
-        skip = 0;
-    }
-    while (cnt > 0) {
-        unsigned long m = s->pos & ~3UL;
-        if (skip < m) {
-            m = skip;
+        char* out = (char*)buf;
+        long cnt = size;
+        if (((TIME_Stream*)h)->avail != 0) {
+            fn_8003D4C0((TIME_Stream*)h, (unsigned long*)&cnt, &out);
         }
-        fn_8003D088(s, chunk, m, 0);
-        long r = fn_8032E730(s->queue);
-        while (r) {
-            lbl_8054DCE0(r);
-            r = fn_8032E730(s->queue);
+        if (cnt <= 0) {
+            return 1;
         }
-        fn_8003D4C0(s, &cnt, &out);
+        size = (cnt + 0x201f) & ~0x1fUL;
+        if (size > ((TIME_Stream*)h)->bufSize) {
+            size = ((TIME_Stream*)h)->bufSize;
+        }
+        unsigned long skip;
+        if (((TIME_Stream*)h)->f38 > size) {
+            skip = ((((TIME_Stream*)h)->f38 - size) + 3) & ~3UL;
+        } else {
+            size = (((TIME_Stream*)h)->f38 + 0x1f) & ~0x1fUL;
+            skip = 0;
+        }
+        while (cnt > 0) {
+            unsigned long m = ((TIME_Stream*)h)->pos & ~3UL;
+            fn_8003D088((TIME_Stream*)h, size, (skip < m) ? skip : m, 0);
+            while (DVDGetCommandBlockStatus(((TIME_Stream*)h)->queue)) {
+                lbl_8054DCE0();
+            }
+            fn_8003D4C0((TIME_Stream*)h, (unsigned long*)&cnt, &out);
+        }
     }
     return 1;
 }
@@ -322,41 +333,39 @@ extern "C" long fn_8003D6D0(void* a, void* b) {
 }
 
 // ---- 8003D6D8: write-side variant of 8003D550, stores cookie in link and completes with fn_802CAE60 ----
-// NONMATCHING: 93% same count/out layout as fn_8003D550 (signed count), 4 bytes too long
-extern "C" long fn_8003D6D8(TIME_Stream* s, unsigned long dst, unsigned long count, void* cookie) {
-    s->link = cookie;
-    if ((dst & 0x1f) == 0 && (count & 0x1f) == 0 && (s->pos & 3) == 0 && count > s->bufSize) {
-        fn_8003D0F0(s, dst, count, s->pos, fn_8003D6D0);
+// int handle (R4: STD_b_IOReadFileAsyncWait(int, void*, unsigned long, void*)); same shape as fn_8003D550.
+extern "C" long fn_8003D6D8(int h, void* buf, unsigned long size, void* cookie) {
+    ((TIME_Stream*)h)->link = cookie;
+    if (((unsigned long)buf & 0x1f) == 0 && (size & 0x1f) == 0 && (((TIME_Stream*)h)->pos & 3) == 0 &&
+        size > ((TIME_Stream*)h)->bufSize) {
+        fn_8003D0F0((TIME_Stream*)h, (unsigned long)buf, size, ((TIME_Stream*)h)->pos, fn_8003D6D0);
         fn_802CAE60(cookie);
-        return 1;
-    }
-    unsigned long cnt = count;
-    char* out = (char*)dst;
-    if (s->avail != 0) {
-        fn_8003D4C0(s, &cnt, &out);
-    }
-    if (cnt <= 0) {
-        return 1;
-    }
-    unsigned long chunk = (cnt + 0x2000) & ~0x1fUL;
-    if (chunk > s->bufSize) {
-        chunk = s->bufSize;
-    }
-    unsigned long skip;
-    if (s->f38 > chunk) {
-        skip = ((s->f38 - chunk) + 3) & ~3UL;
     } else {
-        chunk = (s->f38 + 0x1f) & ~0x1fUL;
-        skip = 0;
-    }
-    while (cnt > 0) {
-        unsigned long m = s->pos & ~3UL;
-        if (skip < m) {
-            m = skip;
+        char* out = (char*)buf;
+        long cnt = size;
+        if (((TIME_Stream*)h)->avail != 0) {
+            fn_8003D4C0((TIME_Stream*)h, (unsigned long*)&cnt, &out);
         }
-        fn_8003D088(s, chunk, m, fn_8003D6D0);
-        fn_802CAE60(cookie);
-        fn_8003D4C0(s, &cnt, &out);
+        if (cnt <= 0) {
+            return 1;
+        }
+        size = (cnt + 0x2000) & ~0x1fUL;
+        if (size > ((TIME_Stream*)h)->bufSize) {
+            size = ((TIME_Stream*)h)->bufSize;
+        }
+        unsigned long skip;
+        if (((TIME_Stream*)h)->f38 > size) {
+            skip = ((((TIME_Stream*)h)->f38 - size) + 3) & ~3UL;
+        } else {
+            size = (((TIME_Stream*)h)->f38 + 0x1f) & ~0x1fUL;
+            skip = 0;
+        }
+        while (cnt > 0) {
+            unsigned long m = ((TIME_Stream*)h)->pos & ~3UL;
+            fn_8003D088((TIME_Stream*)h, size, (skip < m) ? skip : m, fn_8003D6D0);
+            fn_802CAE60(cookie);
+            fn_8003D4C0((TIME_Stream*)h, (unsigned long*)&cnt, &out);
+        }
     }
     return 1;
 }
@@ -364,18 +373,19 @@ extern "C" long fn_8003D6D8(TIME_Stream* s, unsigned long dst, unsigned long cou
 extern "C" void fn_8003D370(TIME_Stream* s);
 
 // ---- 8003D820: drop all pending requests of a stream, return whether s was one of them ----
-// NONMATCHING: 98% register allocation (next/found/stream assigned to other registers)
 extern "C" long fn_8003D820(TIME_Stream* s) {
+    TIME_Node* next;
     long found = 0;
+    TIME_Node* n;
     if (lbl_8054DCF0 == 0) {
         return 0;
     }
     long irq = OSDisableInterrupts();
-    TIME_Node* n = lbl_8054DCF0;
+    n = lbl_8054DCF0;
     lbl_8054DCF0 = 0;
     OSRestoreInterrupts(irq);
     while (n != 0) {
-        TIME_Node* next = n->next;
+        next = n->next;
         if (s == (TIME_Stream*)n) {
             found = 1;
         }

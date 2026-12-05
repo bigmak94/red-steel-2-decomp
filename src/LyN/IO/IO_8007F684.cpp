@@ -58,26 +58,32 @@ extern "C" char* fn_8007F778(char* pc) {
 
 // Perpendicular of the pad's second basis vector in the XY plane, normalised; (1, 0) when it is zero.
 // Pads that are not active (or have no sample) give the non-active vector from fn_80029114.
-// The square root is the inline one (frsqrte + one Newton step, 0 for a non-positive argument).
-// NONMATCHING: 81% block layout of the zero test and register allocation around the inline sqrt
+// The square root is the engine's inline one (frsqrte + one Newton step, 0 for a non-positive argument);
+// the Newton step is an asm block, its register variables declared in the order r, rr, half, three.
 extern "C" void fn_8007F7BC(long pad, MTH_tt_Vector3* out) {
     if (fn_80029D98(pad) != 0) {
         MTH_tt_Vector3 basis[3];
         fn_80029ED0(pad, basis);
-        float x = basis[1].x;
-        float y = basis[1].y;
-        if (x != 0.0f || y != 0.0f) {
-            float len2 = x * x + y * y;
-            float len = 0.0f;
+        if (basis[1].x != 0.0f || basis[1].y != 0.0f) {
+            register float len2 = basis[1].x * basis[1].x + basis[1].y * basis[1].y;
+            register float len = 0.0f;
             if (len2 > 0.0f) {
-                register float s = len2;
                 register float r;
-                asm { frsqrte r, s }
-                len = len2 * ((3.0f - r * r * len2) * (0.5f * r));
+                register float rr;
+                register float half = 0.5f;
+                register float three = 3.0f;
+                asm {
+                    frsqrte r, len2
+                    fmuls rr, r, r
+                    fmuls r, r, half
+                    fnmsubs rr, rr, len2, three
+                    fmuls r, rr, r
+                    fmuls len, len2, r
+                }
             }
             float inv = 1.0f / len;
-            out->x = y * inv;
-            out->y = -x * inv;
+            out->x = basis[1].y * inv;
+            out->y = -basis[1].x * inv;
         } else {
             out->x = 1.0f;
             out->y = 0.0f;

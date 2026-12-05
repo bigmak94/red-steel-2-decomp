@@ -98,11 +98,327 @@ void STR2_Update(float dt) {
     }
 }
 
-// STR2_Render (0x8027804C-0x80278730, 1764 bytes): not written yet (jump table, ps_* math, nested loops).
-
 extern "C" void* fn_800404E8(void* heap, void* old, unsigned long size);    // heap realloc (old table, new size)
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 #define STR2_D(T, off) (*(T*)((char*)lbl_8054E168 + (off)))
+#define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
+
+struct K3D_material;
+extern void* lbl_8054E178;                                                       // K3D render root (K3D_S)
+struct MTH_tt_TrMatrix {                                                         // 0x90 bytes
+    float m[4][4];                  // rotation rows (X 0x00, Y 0x10, Z 0x20)
+    float m2[4][4];
+    MTH_tt_Vector3 pos;             // 0x80 translation
+    unsigned long flags;
+};
+
+// table1 entry = a string (0x48 bytes)
+struct STR2_tt_String_ {
+    MTH_tt_Vector3 pos;      // 0x00  position (2D: 0..1 screen fractions, 3D: local to mat)
+    unsigned long fl;        // 0x0c  1 letters allocated, 2 in use, 4 hidden
+    unsigned short h10;      // 0x10  first letter in the letter buffer
+    unsigned short h12;      // 0x12  letter count
+    unsigned char b14;       // 0x14  mask bit index (tested against STR2 mask 0x40)
+    unsigned char b15;       // 0x15  viewport id (compared with K3D_S +0x5d8)
+    unsigned char b16;
+    unsigned char layer;     // 0x17  draw layer (ascending order; depth = 1 - layer/255)
+    float t;                 // 0x18  timer
+    char p1c[0x10];
+    float fx;                // 0x2c  "X" (int) / "x" (float, scaled by the STR2 width 0x48)
+    float fy;                // 0x30  "Y" (int) / "y" (float, scaled by the STR2 height 0x4c)
+    unsigned long bgc;       // 0x34  "bgc" (hex)
+    unsigned short bgs;      // 0x38  "bgs" ('c' quoted char or int)
+    unsigned char bgf;       // 0x3a  "bgf" (int)
+    char p3b[5];
+    MTH_tt_TrMatrix* mat;    // 0x40  3D strings: world matrix (0 = 2D string)
+    unsigned char b44;       // 0x44  1 face the camera, 2 store the camera dot in the renderer, 4 rotate pos by mat
+    char p45[3];
+};
+
+// table2 entry = a 2D segment (0x34 bytes)
+struct STR2_tt_Segment_ {
+    float x0; float y0; char p08[4]; float x1; float y1; char p14[4]; float w18;
+    unsigned long fl;                                              // 0x1c  2 in use, 4 hidden
+    unsigned char b20, b21, b22, layer;                            // 0x20 mask bit, viewport id, ?, layer
+    unsigned long w24; char p28[9]; unsigned char b31; unsigned short h32;
+};
+extern "C" void fn_80017540(MTH_tt_Vector3* out, float x, float y, float z);      // set vector
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // out = a - b
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+// K3D 2D renderer (K3D_S +0x19e74)
+struct K3D_2DRenderer {
+    char p000[0x160];
+    MTH_tt_Vector3 offset;          // 0x160 screen offset of the next geometry
+    float f16c;                     // 0x16c camera-facing dot (3D strings, flag 2)
+    char p170[4];
+    float depth;                    // 0x174 1 - layer/255
+    unsigned long flags;            // 0x178 1 2D pass, 2 3D pass, 4 3D pass flag argument
+    char p17c[0x20c8 - 0x17c];
+    MTH_tt_TrMatrix mat;            // 0x20c8 world matrix of the next geometry
+    void AddDirectQuad(MTH_tt_Vector3* p, float f1, float f2, float f3, float f4, float f5,
+                       unsigned long a, unsigned long b, unsigned long c, unsigned long d,
+                       K3D_material* mat, unsigned short s);
+};
+#define STR2_R (*(K3D_2DRenderer**)((char*)lbl_8054E178 + 0x19e74))
+
+struct K3D_S {
+    char p000[0x5c0];
+    unsigned long width;            // 0x5c0 render width
+    unsigned long height;           // 0x5c4 render height
+    char p5c8[0x85c - 0x5c8];
+    unsigned long aspectMode;       // 0x85c display aspect mode (0..7)
+};
+extern "C" unsigned long fn_802825D4(K3D_S* k3d);                               // K3D_S +0x5d8 (current viewport id)
+extern "C" MTH_tt_Matrix44* fn_802A2B1C(void* view);                            // view -> its matrix (returns view)
+extern "C" void fn_800BAF3C(MTH_tt_Vector3* v);                                 // v = -v
+extern "C" void fn_8027C320(K3D_2DRenderer* r);                                 // flush the built geometry
+extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+void MTH_Matrix44MakeRotUsingZ(MTH_tt_Matrix44* m, const MTH_tt_Vector3* y, const MTH_tt_Vector3* z);
+void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* t, const MTH_tt_Matrix44* m);
+void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+int STR2_BuildGeomForString(STR2_tt_String_* s);
+void STR2_ComputeFrameAndJustification(STR2_tt_String_* s);
+int STR2_BuildGeomForSegment(STR2_tt_Segment_* seg);
+
+// The shared 1.0f constant, read as a variable by the identity-matrix asm: the original reloads it there instead of
+// reusing the hoisted 1.0f literal (a literal is CSE'd and hoisted, which changes the float registers).
+extern float lbl_8054F078;                                                      // 1.0f
+
+// Draw the strings (and in the 2D pass the segments) layer by layer, ascending layer order.
+// mode != 0: 2D pass (strings without matrix, screen positions * render size); mode == 0: 3D pass (strings with a
+// world matrix; flag selects the strings whose mask bit is in STR2 mask 0x44, else those outside it).
+// Also refreshes the STR2 render size (0x48/0x4c = K3D render width/height, 0x50 = width/640,
+// 0x54 = height * display aspect / 640).
+// NONMATCHING: 98.2% register allocation only (GPR numbering of the loop variables vs the hoisted stack addresses,
+// zero/width/height float registers rotated); every instruction and block matches
+void STR2_Render(K3D_S* k3d, unsigned long mode, unsigned long flag) {
+    MTH_tt_TrMatrix T;
+    MTH_tt_Matrix44 M;
+    MTH_tt_Vector3 z;
+    MTH_tt_Vector3 y;
+    unsigned long mask;
+    STR2_tt_String_* e;
+    STR2_tt_String_* end;
+    STR2_tt_String_* first;
+    STR2_tt_String_* last;
+    unsigned char layer;
+    unsigned char next;
+    if (!(STR2_D(unsigned long, 0x00) & 1)) return;
+    mask = STR2_D(unsigned long, 0x40);
+    if (mode == 0) {
+        STR2_R->flags |= 2;
+        if (flag) {
+            STR2_R->flags |= 4;
+            mask &= STR2_D(unsigned long, 0x44);
+        } else {
+            mask &= ~STR2_D(unsigned long, 0x44);
+        }
+    } else {
+        STR2_R->flags |= 1;
+    }
+    if (STR2_D(K3D_material*, 0x1c) != 0) {
+        float w = (float)k3d->width;
+        STR2_D(float, 0x48) = w;
+        float h = (float)k3d->height;
+        STR2_D(float, 0x4c) = h;
+        STR2_D(float, 0x50) = STR2_D(float, 0x48) / 640.0f;
+        float aspect;
+        switch (k3d->aspectMode) {
+        case 6: aspect = 1.0f; break;
+        case 1: aspect = 1.3333334f; break;
+        case 2: aspect = 2.4f; break;
+        case 3: aspect = 1.7777778f; break;
+        case 4: aspect = 1.6f; break;
+        case 5: aspect = 1.25f; break;
+        case 7: aspect = 1.5f; break;
+        case 0: aspect = 0.0f; break;
+        default: aspect = 0.0f; break;
+        }
+        STR2_D(float, 0x54) = STR2_D(float, 0x4c) * aspect / 640.0f;
+
+        layer = 0;
+        e = STR2_D(STR2_tt_String_*, 0x10);
+        end = e + STR2_D(unsigned short, 0x0c);
+        do {
+            last = 0;
+            first = 0;
+            next = 0xff;
+            for (; e < end; e++) {
+                if (mode ? (unsigned long)e->mat : (e->mat == 0)) continue;
+                if (!(e->fl & 2)) continue;
+                if (e->fl & 4) continue;
+                if (!((1 << e->b14) & mask)) continue;
+                if (e->layer != layer) {
+                    if (e->layer > layer) {
+                        if (first == 0) first = e;
+                        last = e;
+                        if (e->layer < next) next = e->layer;
+                    }
+                    continue;
+                }
+                if (e->b15 != fn_802825D4(k3d)) continue;
+                if (mode) {
+                    fn_80017540(&STR2_R->offset, e->pos.x * w, e->pos.y * h, 0.0f);
+                    STR2_R->depth = 1.0f - (float)e->layer / 255.0f;
+                } else {
+                    if (e->b44 & 1) {
+                        // billboard: rotation built from the camera Z axis and the negated camera Y axis
+                        MTH_tt_Matrix44* cam = fn_802A2B1C((char*)lbl_8054E178 + 0x5dc);
+                        if (e->b44 & 2) {
+                            // dot(z, camera Z): z is only written just below, so this reads the previous
+                            // string's camera Z (uninitialised stack for the first one) - as in the original
+                            register MTH_tt_Vector3* _a = &z;
+                            register float* _b = cam->m[2];
+                            register float a0, a1, a2;
+                            asm {
+                                psq_l a1, 4(_a), 0, 0
+                                psq_l a0, 4(_b), 0, 0
+                                ps_mul a1, a1, a0
+                                psq_l a2, 0(_a), 0, 0
+                                psq_l a0, 0(_b), 0, 0
+                                ps_madd a0, a2, a0, a1
+                                ps_sum0 a0, a0, a1, a1
+                            }
+                            STR2_R->f16c = a0;
+                        }
+                        {
+                            register MTH_tt_Vector3* _d = &z;
+                            register float* _s = cam->m[2];
+                            register float c;
+                            asm {
+                                psq_l c, 0(_s), 0, 0
+                                psq_st c, 0(_d), 0, 0
+                                psq_l c, 8(_s), 1, 0
+                                psq_st c, 8(_d), 1, 0
+                            }
+                        }
+                        {
+                            register MTH_tt_Vector3* _d = &y;
+                            register float* _s = cam->m[1];
+                            register float xy;
+                            asm {
+                                psq_l xy, 0(_s), 0, 0
+                                ps_neg xy, xy
+                                psq_st xy, 0(_d), 0, 0
+                            }
+                            y.z = -cam->m[1][2];
+                        }
+                        {
+                            register MTH_tt_Matrix44* _m = &M;
+                            register float zero = 0.0f;
+                            register float c01;
+                            register float one = lbl_8054F078;
+                            asm {
+                                ps_merge00 c01, zero, one
+                                ps_merge00 one, one, zero
+                                psq_st one, 0x00(_m), 0, 0
+                                psq_st zero, 0x08(_m), 0, 0
+                                psq_st c01, 0x10(_m), 0, 0
+                                psq_st zero, 0x18(_m), 0, 0
+                                psq_st zero, 0x20(_m), 0, 0
+                                psq_st one, 0x28(_m), 0, 0
+                                psq_st zero, 0x30(_m), 0, 0
+                                psq_st c01, 0x38(_m), 0, 0
+                            }
+                        }
+                        MTH_Matrix44MakeRotUsingZ(&M, &y, &z);
+                        memset(&T, 0, 0x90);
+                        T.m2[3][3] = 1.0f;
+                        T.m2[2][2] = 1.0f;
+                        T.m2[1][1] = 1.0f;
+                        T.m2[0][0] = 1.0f;
+                        T.m[3][3] = 1.0f;
+                        T.m[2][2] = 1.0f;
+                        T.m[1][1] = 1.0f;
+                        T.m[0][0] = 1.0f;
+                        MTH_TrMatrixSetRotation(&T, &M);
+                    } else if (&T != e->mat) {
+                        memcpy(&T, e->mat, 0x90);
+                    }
+                    if (e->b44 & 4) {
+                        MTH_tt_TrMatrix* m = e->mat;
+                        register MTH_tt_Vector3* _in = &e->pos;
+                        register MTH_tt_Vector3* _out = &T.pos;
+                        register MTH_tt_TrMatrix* _a = m;
+                        register float a0, a1, a2, a3, a4;
+                        asm {
+                            psq_l a4, 0(_in), 0, 0
+                            psq_l a1, 0(_a), 0, 0
+                            psq_l a3, 8(_in), 1, 0
+                            ps_muls0 a0, a1, a4
+                            psq_l a1, 0x10(_a), 0, 0
+                            ps_madds1 a2, a1, a4, a0
+                            psq_l a1, 0x20(_a), 0, 0
+                            ps_madds0 a0, a1, a3, a2
+                            psq_st a0, 0(_out), 0, 0
+                            psq_l a2, 0x8(_a), 1, 0
+                            psq_l a0, 0x18(_a), 1, 0
+                            ps_merge00 a1, a2, a0
+                            psq_l a0, 0x28(_a), 1, 0
+                            ps_mul a2, a4, a1
+                            ps_mul a1, a3, a0
+                            ps_sum0 a0, a2, a0, a2
+                            ps_add a0, a1, a0
+                            psq_st a0, 8(_out), 1, 0
+                        }
+                        MTH_Vec3Add(&T.pos, &T.pos, &m->pos);
+                    } else {
+                        MTH_Vec3Add(&T.pos, &e->mat->pos, &e->pos);
+                    }
+                    // mirror X and Y (text is laid out in screen axes)
+                    fn_800BAF3C((MTH_tt_Vector3*)T.m[0]);
+                    fn_800BAF3C((MTH_tt_Vector3*)T.m[1]);
+                    memcpy(&STR2_R->mat, &T, 0x90);
+                }
+                if (STR2_BuildGeomForString(e)) {
+                    STR2_ComputeFrameAndJustification(e);
+                    fn_8027C320(STR2_R);
+                }
+            }
+            e = first;
+            layer = next;
+            end = last + 1;
+        } while (first != 0);
+
+        if (mode != 0 && STR2_D(void*, 0x18) != 0) {
+            fn_80017540(&STR2_R->offset, 0.0f, 0.0f, 0.0f);
+            unsigned char layer2 = 0;
+            STR2_tt_Segment_* s = STR2_D(STR2_tt_Segment_*, 0x18);
+            STR2_tt_Segment_* send = s + STR2_D(unsigned short, 0x14);
+            STR2_tt_Segment_* sfirst;
+            STR2_tt_Segment_* slast;
+            unsigned char snext;
+            do {
+                slast = 0;
+                sfirst = 0;
+                snext = 0xff;
+                for (; s < send; s++) {
+                    if (!(s->fl & 2)) continue;
+                    if (s->fl & 4) continue;
+                    if (!((1 << s->b20) & mask)) continue;
+                    if (s->layer != layer2) {
+                        if (s->layer > layer2) {
+                            if (sfirst == 0) sfirst = s;
+                            slast = s;
+                            if (s->layer < snext) snext = s->layer;
+                        }
+                        continue;
+                    }
+                    if (s->b21 != fn_802825D4(k3d)) continue;
+                    STR2_R->depth = 1.0f - (float)s->layer / 255.0f;
+                    if (STR2_BuildGeomForSegment(s)) fn_8027C320(STR2_R);
+                }
+                s = sfirst;
+                layer2 = snext;
+                send = slast + 1;
+            } while (sfirst != 0);
+        }
+    }
+    STR2_R->flags &= ~7ul;
+}
+
 
 // First free entry of table2 (flag 0x2 clear), else grow table2 by 0x20 entries (max 0x400).
 extern "C" long fn_80278730(void) {
@@ -150,59 +466,53 @@ extern "C" long fn_8027880C(long idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b, void
     return idx;
 }
 
-#define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
-
-struct K3D_2DRenderer;
-struct K3D_material;
-extern void* lbl_8054E178;                                                       // K3D render root
-struct STR2_tt_Segment_ {
-    float x0; float y0; char p08[4]; float x1; float y1; char p14[4]; float w18;
-    char p1c[8]; unsigned long w24; char p28[9]; unsigned char b31; unsigned short h32;
-};
-extern "C" void fn_80017540(MTH_tt_Vector3* out, float x, float y, float z);      // set vector
-extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // out = a - b
-extern "C" float PSVECMag(const MTH_tt_Vector3* v);
-void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-struct K3D_2DRenderer {
-    void AddDirectQuad(MTH_tt_Vector3* p, float f1, float f2, float f3, float f4, float f5,
-                       unsigned long a, unsigned long b, unsigned long c, unsigned long d,
-                       K3D_material* mat, unsigned short s);
-};
-
-// Build the two-sided quad of a 2D segment (0x2 rule) from the STR2 texture table and draw it.
-// NONMATCHING: 61% float locals kept in f30/f31 across the calls; the original reloads the render scale for the second quad
+// Build the quad of a 2D line segment (width w18, perpendicular offset) textured from the STR2 texture table, and draw it.
+// The direction vector takes a 0x10-byte stack slot in the original (vector + 4 bytes): modelled by STR2_Vec3Slot.
+struct STR2_Vec3Slot { MTH_tt_Vector3 v; float pad; };
 int STR2_BuildGeomForSegment(STR2_tt_Segment_* seg) {
-    MTH_tt_Vector3 p0, p1, dir, a, b;
-    char* d = (char*)lbl_8054E168;
-    if (FLD(unsigned long, d, 0x1c) == 0) return 0;
-    if (seg->b31 >= FLD(unsigned long, d, 0x28)) return 0;
-    void** entry = ((void***)FLD(void*, d, 0x20))[seg->b31];
+    MTH_tt_Vector3 q[4];                                // quad corners: p0+d, p0-d, p1-d, p1+d
+    float t;
+    STR2_Vec3Slot dir;
+    register MTH_tt_Vector3* pd;
+    if (STR2_D(unsigned long, 0x1c) == 0) return 0;
+    if (seg->b31 >= STR2_D(unsigned long, 0x28)) return 0;
+    void** entry = STR2_D(void***, 0x20)[seg->b31];
     if (entry == 0) return 0;
-    char* rec = (char*)*entry + seg->h32 * 0x20;
-    float W = FLD(float, d, 0x48);
-    float H = FLD(float, d, 0x4c);
-    fn_80017540(&p0, seg->x0 * W, (1.0f - seg->y0) * H, 0.0f);
-    fn_80017540(&p1, seg->x1 * W, (1.0f - seg->y1) * H, 0.0f);
-    fn_80010CE0(&dir, &p1, &p0);
-    float len = PSVECMag(&dir);
+    char* rec = (char*)*entry + seg->h32 * 0x20;      // texture record: u0 @0, v0 @4, u1 @8, v1 @0xc
+    // screen positions: x * width, (1 - y) * height
+    fn_80017540(&q[0], seg->x0 * STR2_D(float, 0x48), (1.0f - seg->y0) * STR2_D(float, 0x4c), 0.0f);
+    fn_80017540(&q[3], seg->x1 * STR2_D(float, 0x48), (1.0f - seg->y1) * STR2_D(float, 0x4c), 0.0f);
+    fn_80010CE0(&dir.v, &q[3], &q[0]);
+    float len = PSVECMag(&dir.v);
     if (len == 0.0f) return 0;
-    float inv = 1.0f / len;
-    float k = 0.5f * (seg->w18 * inv);
-    dir.x *= k;
-    dir.y *= k;
-    dir.z *= k;
-    float ox = -dir.y;
-    dir.y = dir.x;
-    dir.x = ox;
-    dir.z = 0.0f;
-    fn_80010CE0(&a, &p0, &dir);
-    MTH_Vec3AddEqual(&p0, &dir);
-    fn_80010CE0(&b, &p1, &dir);
-    MTH_Vec3AddEqual(&p1, &dir);
-    K3D_2DRenderer* r = *(K3D_2DRenderer**)((char*)lbl_8054E178 + 0x19e74);
-    r->AddDirectQuad(&p0, 1.0f, *(float*)(rec + 0x0), *(float*)(rec + 0x8), *(float*)(rec + 0x4),
-                     *(float*)(rec + 0xc), seg->w24, seg->w24, seg->w24, seg->w24,
-                     *(K3D_material**)(d + 0x1c), (unsigned short)seg->b31);
+    float inv = (len == 0.0f) ? 0.0f : __fres(len);    // estimate of 1/len
+    // dir *= half width / len
+    register float k = 0.5f * (seg->w18 * inv);
+    pd = &dir.v;
+    register float zo;
+    register float xy;
+    register float z;
+    asm {
+        psq_l xy, 0(pd), 0, 0
+        psq_l z, 8(pd), 1, 0
+        ps_muls0 xy, xy, k
+        ps_muls0 zo, z, k
+        psq_st xy, 0(pd), 0, 0
+        psq_st zo, 8(pd), 1, 0
+    }
+    // perpendicular in the screen plane: (-y, x, 0)
+    t = dir.v.y;
+    dir.v.y = dir.v.x;
+    dir.v.x = -t;
+    dir.v.z = 0.0f;
+    fn_80010CE0(&q[1], &q[0], pd);
+    MTH_Vec3AddEqual(&q[0], pd);
+    fn_80010CE0(&q[2], &q[3], pd);
+    MTH_Vec3AddEqual(&q[3], pd);
+    unsigned long c = seg->w24;
+    (*(K3D_2DRenderer**)((char*)lbl_8054E178 + 0x19e74))->AddDirectQuad(&q[0], 1.0f, *(float*)(rec + 0x0), *(float*)(rec + 0x8),
+                     *(float*)(rec + 0x4), *(float*)(rec + 0xc), c, c, c, c,
+                     STR2_D(K3D_material*, 0x1c), (unsigned short)seg->b31);
     return 1;
 }
 
@@ -359,24 +669,24 @@ extern "C" void fn_8006D598(const char* msg, ...);                              
 extern char lbl_8042CAB8[];                                                     // error message
 
 // Reserve n more letters in the STR2 letter buffer: grow capacity (+0x400 steps, max 0x10000) and realloc.
-// NONMATCHING: 87% the grow loop is emitted as a counted loop (target keeps the check-first form)
+// NONMATCHING: 92.3% block layout only: the target has the rotated while loop (b test; ...), but `while (c < need)`
+// becomes a ctr loop in our build; this check-at-top form keeps the logic and registers exact
 long STR2_BeforeAddLetters(int n) {
-    unsigned long c;
-    unsigned long need;
-    need = STR2_D(unsigned short, 0x06) + n;
+    unsigned long need = STR2_D(unsigned short, 0x06) + n;
+    unsigned long c = STR2_D(unsigned short, 0x04);
     if (need >= 0x10000) {
         fn_8006D598(lbl_8042CAB8);
         return 0;
     }
-    c = STR2_D(unsigned short, 0x04);
     if (need <= c) return 1;
-grow:
-    if (c >= need) goto store;
-    c += 0x400;
-    if (c < 0x10000) goto grow;
-    fn_8006D598(lbl_8042CAB8);
-    return 0;
-store:
+    for (;;) {
+        if (c >= need) break;
+        c += 0x400;
+        if (c >= 0x10000) {
+            fn_8006D598(lbl_8042CAB8);
+            return 0;
+        }
+    }
     STR2_D(unsigned short, 0x04) = (unsigned short)c;
     STR2_D(void*, 0x08) = fn_800404E8(lbl_804A807C, STR2_D(void*, 0x08), STR2_D(unsigned short, 0x04) * 2);
     return 1;
@@ -489,24 +799,24 @@ extern "C" int fn_802793DC(long idx, long mode) {
 }
 
 // Script string readers: wide-string scanning up to '/', NUL or end (see STR_i32_* in the script API).
-// NONMATCHING: 95% the '/' compare is unsigned (cmplwi), the target uses cmpwi
 int STR2_i32_ReadUnknow(unsigned short* p, unsigned short* end) {
+    int c;
     int n = 0;
-    while (*p != 0x2f && *p != 0 && p < end) {
+    while ((c = *p) != 0x2f && c != 0 && p < end) {
         p++;
         n++;
     }
     return n;
 }
 
-// NONMATCHING: 97.8% the '/' compare is unsigned (cmplwi), the target uses cmpwi
 int STR2_i32_Readi32(unsigned short* p, unsigned short* end, long* out) {
+    int c;
     int n = 0;
     int done = 0;
     *out = 0;
-    while (*p != 0x2f && *p != 0 && p < end) {
+    while ((c = *p) != 0x2f && c != 0 && p < end) {
         if (!done) {
-            unsigned long d = *p - 0x30;
+            unsigned long d = c - 0x30;
             if (d <= 9) *out = d + *out * 10;
             else done = 1;
         }
@@ -517,18 +827,20 @@ int STR2_i32_Readi32(unsigned short* p, unsigned short* end, long* out) {
 }
 
 // Read one decimal float (digits, then a '.' and fraction digits) up to '/', NUL or end.
-// NONMATCHING: 91% float register assignment (f4/f5 swapped)
 int STR_i32_Readf32(unsigned short* p, unsigned short* end, float* out) {
-    float first = 0.0f;
-    float scale = 0.0f;
-    int n = 0;
-    int done = 0;
+    int d;
+    int c;
+    int n;
+    int done;
+    float scale = 0.0f;                 // 0 = integer part, else weight of the next fraction digit
+    n = 0;
+    done = 0;
     *out = scale;
-    while (*p != 0x2f && *p != 0 && p < end) {
+    while ((c = *p) != 0x2f && c != 0 && p < end) {
         if (!done) {
-            int d = *p - 0x30;
+            d = c - 0x30;
             if ((unsigned long)d <= 9) {
-                if (first == scale) {
+                if (scale == 0.0f) {
                     *out = 10.0f * *out + (float)d;
                 } else {
                     float t = (float)d * scale + *out;
@@ -536,8 +848,8 @@ int STR_i32_Readf32(unsigned short* p, unsigned short* end, float* out) {
                     *out = t;
                 }
             } else {
-                if (*p == 0x2e) scale = 0.1f;
-                if (*p != 0x2e) done = 1;
+                if (c == 0x2e) scale = 0.1f;
+                if (c != 0x2e) done = 1;
             }
         }
         p++;
@@ -546,33 +858,36 @@ int STR_i32_Readf32(unsigned short* p, unsigned short* end, float* out) {
     return n;
 }
 
-// Two decimal floats separated by '/': the second one starts when a non-digit separator ends the first.
-// NONMATCHING: 86% same float register assignment as STR_i32_Readf32
+// Two decimal floats: any separator other than a digit or '.' ends the first one and starts the second
+// (a second such separator stops parsing); '/', NUL or end terminate.
 int STR_i32_Readf32f32(unsigned short* p, unsigned short* end, float* a, float* b) {
-    float first = 0.0f;
-    float scale = 0.0f;
-    float* outp = a;
-    int n = 0;
-    int done = 0;
+    int d;
+    int c;
+    int n;
+    int done;
+    float* out;
+    float scale = 0.0f;                 // 0 = integer part, else weight of the next fraction digit
+    out = a;
+    n = 0;
+    done = 0;
     *a = scale;
     *b = scale;
-    first = scale;
-    while (*p != 0x2f && *p != 0 && p < end) {
+    while ((c = *p) != 0x2f && c != 0 && p < end) {
         if (!done) {
-            int d = *p - 0x30;
+            d = c - 0x30;
             if ((unsigned long)d <= 9) {
-                if (first == scale) {
-                    *outp = 10.0f * *outp + (float)d;
+                if (scale == 0.0f) {
+                    *out = 10.0f * *out + (float)d;
                 } else {
-                    float t = (float)d * scale + *outp;
+                    float t = (float)d * scale + *out;
                     scale /= 10.0f;
-                    *outp = t;
+                    *out = t;
                 }
-            } else if (*p == 0x2e) {
+            } else if (c == 0x2e) {
                 scale = 0.1f;
-            } else if (outp == a) {
+            } else if (out == a) {
                 scale = 0.0f;
-                outp = b;
+                out = b;
             } else {
                 done = 1;
             }
@@ -584,19 +899,22 @@ int STR_i32_Readf32f32(unsigned short* p, unsigned short* end, float* a, float* 
 }
 
 // Read a hexadecimal number (0-9, a-f, A-F) up to '/', NUL or end.
-// NONMATCHING: 95% int-compare vs unsigned-compare for the '/' test and register order
 int STR_i32_Readu32hex(unsigned short* p, unsigned short* end, unsigned long* out) {
-    int done = 0;
-    int n = 0;
+    int c;
+    unsigned long d;
+    int n;
+    int done;
     *out = 0;
-    while (*p != 0x2f && *p != 0 && p < end) {
+    n = 0;
+    done = 0;
+    while ((c = *p) != 0x2f && c != 0 && p < end) {
         if (!done) {
-            unsigned long c = *p;
-            if (c - 0x30 <= 9) {
-                *out = (c - 0x30) + *out * 0x10;
-            } else if (c - 0x61 <= 5) {
+            d = c - 0x30;
+            if (d <= 9) {
+                *out = d + *out * 0x10;
+            } else if ((unsigned long)(c - 0x61) <= 5) {
                 *out = (c + *out * 0x10) - 0x57;
-            } else if (c - 0x41 <= 5) {
+            } else if ((unsigned long)(c - 0x41) <= 5) {
                 *out = (c + *out * 0x10) - 0x37;
             } else {
                 done = 1;
@@ -609,14 +927,6 @@ int STR_i32_Readu32hex(unsigned short* p, unsigned short* end, unsigned long* ou
 }
 
 // Script string parameters: the wide-string name selects the field, the value is parsed into it.
-struct STR2_tt_String_ {
-    char p00[0x2c];
-    float fx;                // 0x2c  "X" (int) / "x" (float, scaled by the STR2 width 0x48)
-    float fy;                // 0x30  "Y" (int) / "y" (float, scaled by the STR2 height 0x4c)
-    unsigned long bgc;       // 0x34  "bgc" (hex)
-    unsigned short bgs;      // 0x38  "bgs" ('c' quoted char or int)
-    unsigned char bgf;       // 0x3a  "bgf" (int)
-};
 
 int STD_wcscmp(const unsigned short* a, const char* b);                        // compare wide to narrow
 int STD_wcscmpi(const unsigned short* a, const char* b);                       // case-insensitive

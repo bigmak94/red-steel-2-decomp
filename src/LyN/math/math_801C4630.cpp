@@ -1,0 +1,712 @@
+// SLib_instance (sound instance) members and helpers, engine functions 0x801C4630-0x801C5DDC.
+// Note: fn_801C4630 is a two-output pan blend helper (not SLib_insert_filter::Load as the R4 hint suggests).
+// Layout (from the asm): vptr +0x00, flags +0x08 (0x20 / 0x40000 / 0x2000000 bits used), SLib_file* +0x0C,
+// play argument +0x10, state +0x14, rq state +0x18, pause flags +0x1C (low 9 bits), volume part +0x44,
+// volume sum +0x78, remaining time float +0x194, u16 counter +0x1E2, pan/vector blocks +0xAC..0x154,
+// records of 0xB8 bytes at +0x224 (count u32 at +0x220), queues: ptr[0..1] at +0x1FC, count[0..1] at +0x204.
+// Vtable slots: call offset 8 + 4*k is virtual number k in declaration order below.
+
+#include "LyN/lyn.h"                        // MTH_tt_Vector3, MTH_tt_Matrix44, MTH_M_VecCopy
+
+struct SLib;
+struct SLib_file;
+class SLib_instance;
+extern "C" void fn_801C4EA4(void* p, const void* snd);
+
+extern char lbl_804A807C[0x480];                       // engine heap (K3D heap manager)
+extern char lbl_8044F5F8[];                            // vtable of SLib_instance
+extern long lbl_8042AA20[];                            // SLib_Blend tables
+extern long lbl_8042A620[];
+extern long lbl_8042A220[];
+extern char* lbl_8054E004;                             // global SLib object pointer
+
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void* memset(void* d, int c, unsigned long n);
+extern "C" void fn_800403C4(void* heap, void* p);
+extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
+extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
+extern "C" char* fn_8006D108(void* p, long a, long b);
+extern "C" void fn_80036CC0(void* dst, const void* src);
+extern "C" void fn_80010CE0(void* out, const void* a, const void* b);
+extern "C" void fn_800865BC(void* v, float s);
+extern "C" void fn_801B7764(void* a, void* b);
+extern "C" void fn_801B76C4(void* a, void* b);
+extern "C" void fn_801C6FE8(void* self, long state);
+extern "C" void Free__15SLib_InstanceIdFP13SLib_instance(void* self);
+void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m);
+template <class T> T SLib_Blend(T a, T b, float f);
+
+#define SLI(T, off) (*(T*)((char*)this + (off)))
+#define SLP(T, p, off) (*(T*)((char*)(p) + (off)))
+
+struct SLib {
+    virtual void s00(); virtual void s01(); virtual void s02(); virtual void s03();
+    virtual void s04(); virtual void s05(); virtual void s06(); virtual void s07();
+    virtual void s08(); virtual void s09(); virtual void s10(); virtual void s11();
+    virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15();
+    virtual long s16() const;                           // 0x48: channel count
+};
+
+class SLib_instance {
+public:
+    struct tt_QueueItem { unsigned long w0; unsigned long w1; };
+    enum te_InstanceState { IS_0, IS_1, IS_2, IS_3, IS_4 };
+
+    virtual void v00(long);                             // 0x08
+    virtual long v01();                                 // 0x0C
+    virtual void v02();                                 // 0x10
+    virtual void v03(long);                             // 0x14
+    virtual void v04();                                 // 0x18
+    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08();
+    virtual void v09(); virtual void v10(); virtual void v11();
+    virtual void v12(const SLib* snd);                  // 0x38
+    virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16();
+    virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
+    virtual long v21(const SLib* snd);                  // 0x5C
+    virtual void v22();
+    virtual void v23(unsigned long);                    // 0x64
+    virtual void v24();                                 // 0x68
+    virtual long v25(SLib* slib, const SLib_file* f);   // 0x6C
+    virtual void v26();                                 // 0x70
+    virtual void v27();                                 // 0x74
+    virtual void v28();                                 // 0x78
+    virtual void v29();                                 // 0x7C
+    virtual void v30();                                 // 0x80
+    virtual void v31();                                 // 0x84
+    virtual void v32(long);                             // 0x88
+
+    long b_Create(SLib* slib, const SLib_file* file);
+    void Play(unsigned long n);
+    void Stop();
+    unsigned long u_GetPauseSensitivity(unsigned long p) const;
+    void Pause(unsigned long);
+    void Unpause(unsigned long p);
+    void Update(const SLib* snd);
+    void UpdateState(const SLib* snd);
+    void UpdateOutput(const SLib* snd);
+    float f_GetCurrPan() const;
+    float f_GetCurrSPan() const;
+    long i_GetCurrVolume() const;
+    void CalcOutput(long* out, const SLib* snd, float pan, float span);
+    void RqState(te_InstanceState s);
+    void ResolveRqState();
+    void QueueSet(unsigned long a, unsigned long b, tt_QueueItem* items);
+    void QueueReset(unsigned long a);
+    void QueueReplace(unsigned long a, tt_QueueItem* items, unsigned long flag);
+    void InitDynParams();
+    static void CalcPan(float* out, float a, float b, float c);
+};
+
+// ---------------------------------------------------------------------------------------------
+// Pan / volume blend of two table entries (2 outputs, table lbl_8042AA20)
+// NONMATCHING: 88% operand order and store scheduling in the two-output blend chain (logic verified)
+extern "C" void fn_801C4630(long* out0, long* out1, float t) {
+    float x = (1.0f + t) * 0.5f;
+    float y = 255.0f * x;
+    float z = 0.5f + y;
+    float w = 0.5f + z;
+    long a = (long)z;
+    long b = (long)w;
+    if (a >= b) {
+        a = a - 1;
+    }
+    if (a < 0) {
+        *out0 = 0;
+        *out1 = -10000;
+        return;
+    }
+    if (b >= 0x100) {
+        *out0 = -10000;
+        *out1 = 0;
+        return;
+    }
+    float f = y - (float)a;
+    if (f < 0.0f) {
+        f += 1.0f;
+    }
+    *out0 = SLib_Blend<long>(lbl_8042AA20[a], lbl_8042AA20[b], f);
+    float g = (255.0f - y) - (float)(255 - b);
+    if (g < 0.0f) {
+        g += 1.0f;
+    }
+    *out1 = SLib_Blend<long>(lbl_8042AA20[255 - b], lbl_8042AA20[255 - a], g);
+}
+
+// Same, 3 outputs (tables lbl_8042A620 / lbl_8042A220)
+// NONMATCHING: 88% operand order and store scheduling in the three-output blend chain (logic verified)
+extern "C" void fn_801C47AC(long* out0, long* out1, long* out2, float t) {
+    float x = (1.0f + t) * 0.5f;
+    float y = 255.0f * x;
+    float z = 0.5f + y;
+    float w = 0.5f + z;
+    long a = (long)z;
+    long b = (long)w;
+    if (a >= b) {
+        a = a - 1;
+    }
+    if (a < 0) {
+        *out0 = 0;
+        *out1 = -10000;
+        *out2 = -10000;
+        return;
+    }
+    if (b >= 0x100) {
+        *out0 = -10000;
+        *out1 = -10000;
+        *out2 = 0;
+        return;
+    }
+    float f = y - (float)a;
+    if (f < 0.0f) {
+        f += 1.0f;
+    }
+    *out0 = SLib_Blend<long>(lbl_8042A620[a], lbl_8042A620[b], f);
+    *out1 = SLib_Blend<long>(lbl_8042A220[a], lbl_8042A220[b], f);
+    float g = (255.0f - y) - (float)(255 - b);
+    if (g < 0.0f) {
+        g += 1.0f;
+    }
+    *out2 = SLib_Blend<long>(lbl_8042A620[255 - b], lbl_8042A620[255 - a], g);
+}
+
+// Constructor body: sets the vptr and every default field. Returns self.
+// NONMATCHING: 92% constructor store order and memset/loop scheduling (all fields verified)
+extern "C" void* fn_801C4968(void* p) {
+    char* self = (char*)p;
+    *(void**)self = (void*)lbl_8044F5F8;
+    SLP(long, self, 0x1c) = 0;
+    SLP(unsigned long, self, 0x1e4) = 0;
+    SLP(unsigned long, self, 0x1e8) = 0;
+    SLP(long, self, 0x7c) = 0;
+    SLP(long, self, 0x78) = 0;
+    SLP(float, self, 0xa4) = 1.0f;
+    SLP(float, self, 0xa8) = 0.0f;
+    SLP(float, self, 0xac) = 0.0f;
+    SLP(float, self, 0xb0) = 0.0f;
+    SLP(float, self, 0xb4) = 0.0f;
+    memset(self + 0x80, 0, 0x14);
+    memset(self + 0x94, 0, 0x10);
+    SLP(long, self, 0x14) = 0;
+    SLP(short, self, 0x1e0) = 0;
+    SLP(long, self, 0x18) = 0;
+    SLP(long, self, 0xc) = 0;
+    SLP(long, self, 0x10) = 0;
+    SLP(unsigned long, self, 0x8) = 0x10000000;
+    SLP(long, self, 0xd4) = 0;
+    memset(self + 0xd8, 0, 0xc);
+    MTH_Matrix44SetIdentity((MTH_tt_Matrix44*)(self + 0xe4));
+    memset(self + 0x124, 0, 0xc);
+    memset(self + 0x130, 0, 0xc);
+    SLP(long, self, 0x13c) = 0;
+    memset(self + 0x148, 0, 0xc);
+    SLP(long, self, 0x140) = 0;
+    SLP(long, self, 0x144) = 0;
+    MTH_Matrix44SetIdentity((MTH_tt_Matrix44*)(self + 0x154));
+    SLP(float, self, 0x194) = 0.0f;
+    SLP(long, self, 0x19c) = 0;
+    for (int i = 0; i < 7; i++) {
+        SLP(long, self, 0xb8 + 4 * i) = -10000;
+    }
+    SLP(short, self, 0x198) = 0x80;
+    SLP(short, self, 0x19a) = -1;
+    SLP(long, self, 0x44) = 0;
+    SLP(float, self, 0x6c) = 1.0f;
+    SLP(float, self, 0x70) = 0.0f;
+    SLP(float, self, 0x74) = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        SLP(long, self, 0x5c + 4 * i) = -10000;
+    }
+    SLP(unsigned long, self, 0x8) |= 0x278000;
+    for (int i = 0; i < 5; i++) {
+        SLP(long, self, 0x48 + 4 * i) = -10000;
+    }
+    SLP(long, self, 0x4) = 0;
+    memset(self + 0x1a0, 0, 0x40);
+    SLP(long, self, 0x214) = 1;
+    SLP(long, self, 0x218) = 0;
+    SLP(long, self, 0x1fc) = 0;
+    SLP(long, self, 0x200) = 0;
+    SLP(long, self, 0x204) = 0;
+    SLP(long, self, 0x208) = 0;
+    SLP(long, self, 0x20c) = 0;
+    SLP(long, self, 0x210) = 0;
+    SLP(long, self, 0x21c) = 0;
+    SLP(long, self, 0x220) = 0;
+    SLP(long, self, 0x224) = 0;
+    SLP(long, self, 0x1ec) = 0;
+    SLP(short, self, 0x1f0) = (short)0xffff;
+    SLP(short, self, 0x1f2) = (short)0xffff;
+    SLP(long, self, 0x1f8) = 0;
+    SLP(long, self, 0x1f4) = 0;
+    SLP(short, self, 0x1e2) = 0;
+    SLP(long, self, 0x228) = 0;
+    return self;
+}
+
+// Deleting-destructor body: frees the object when flag > 0.
+extern "C" void* fn_801C4B94(void* self, short flag) {
+    if (self != 0 && flag > 0) {
+        fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
+}
+
+// NONMATCHING: 99% register allocation of the file/slib locals
+long SLib_instance::b_Create(SLib* slib, const SLib_file* file) {
+    SLI(const SLib_file*, 0xc) = file;
+    if (file != 0) {
+        char* f8 = *(char**)((char*)file + 8);
+        if (f8 != 0) {
+            SLI(long, 0xd4) = *(long*)(f8 + 0x44);
+            SLI(short, 0x1e0) = *(short*)(*(char**)((char*)file + 8) + 0x42);
+        }
+    }
+    InitDynParams();
+    fn_801C6FE8(this, 0);
+    if (SLP(unsigned short, SLI(char*, 0xc), 0x6) & 0x8) {
+        SLI(unsigned long, 0x8) |= 0x1;
+    }
+    if (SLP(unsigned short, SLI(char*, 0xc), 0x6) & 0x10) {
+        SLI(unsigned long, 0x8) |= 0x100000;
+    }
+    long r = v25(slib, file);
+    if (r == 0 && this != 0) {
+        v00(1);
+    }
+    return r;
+}
+
+void SLib_instance::Play(unsigned long n) {
+    SLI(unsigned long, 0x10) = n;
+    fn_801C6FE8(this, 1);
+}
+
+void SLib_instance::Stop() {
+    SLI(float, 0x194) = 0.0f;
+    fn_801C6FE8(this, 2);
+    SLI(unsigned long, 0x1c) &= ~0x1ffUL;
+}
+
+unsigned long SLib_instance::u_GetPauseSensitivity(unsigned long p) const {
+    unsigned long f = SLI(unsigned long, 0x8);
+    if (f & 1) {
+        p &= ~4UL;
+    }
+    if (f & 0x100000) {
+        p &= ~8UL;
+    }
+    if (p == 2) {
+        if (SLI(unsigned long, 0x13c) == *(unsigned long*)((char*)lbl_8054E004 + 0x9a4)) {
+            p = 0;
+        }
+    }
+    return p;
+}
+
+void SLib_instance::Pause(unsigned long) {
+    long s = v01();
+    if (SLI(long, 0x1c) == 0 && s != 0) {
+        v23((unsigned long)s);
+    }
+    SLI(unsigned long, 0x1c) |= ((unsigned long)s & 0x1ff);
+}
+
+// NONMATCHING: 96% tail-call block layout
+void SLib_instance::Unpause(unsigned long p) {
+    unsigned long old = SLI(unsigned long, 0x1c);
+    unsigned long nw = old & ~(p & 0x1ff);
+    SLI(unsigned long, 0x1c) = nw;
+    if (old == 0) {
+        return;
+    }
+    if (nw != 0) {
+        return;
+    }
+    if (SLI(long, 0x14) == 1) {
+        v24();
+        return;
+    }
+    if (SLI(long, 0x14) == 3) {
+        v24();
+    }
+}
+
+void SLib_instance::Update(const SLib* snd) {
+    fn_801C4EA4(this, snd);
+    v12(snd);
+    UpdateState(snd);
+}
+
+// UpdatePosition: refreshes the position vectors from the bound objects and the record table.
+// NONMATCHING: 85% vector-copy scheduling and reloads of the bound object pointers
+extern "C" void fn_801C4EA4(void* p, const void* snd) {
+    char* self = (char*)p;
+    char* o140 = SLP(char*, self, 0x140);
+    if (o140 != 0 && (SLP(unsigned long, o140, 0x18) & 2)) {
+        fn_801B7764(lbl_8054E004, o140);
+    }
+    char* o144 = SLP(char*, self, 0x144);
+    if (o144 != 0 && (SLP(unsigned long, o144, 0x18) & 2)) {
+        fn_801B7764(lbl_8054E004, o144);
+    }
+    if (SLP(char*, self, 0x140) != 0) {
+        char* r = fn_8006D108(SLP(void*, self, 0x140), 1, 1);
+        fn_80036CC0(self + 0xe4, r + 0x40);
+    } else {
+        fn_80036CC0(self + 0xe4, self + 0x154);
+    }
+    if (SLP(char*, self, 0x144) != 0) {
+        char* r = fn_8006D108(SLP(void*, self, 0x144), 1, 1);
+        MTH_M_VecCopy((MTH_tt_Vector3*)(self + 0xd8), (MTH_tt_Vector3*)(r + 0x80));
+    } else {
+        MTH_M_VecCopy((MTH_tt_Vector3*)(self + 0xd8), (MTH_tt_Vector3*)(self + 0x148));
+    }
+    if (SLP(unsigned long, self, 0x8) & 0x2000000) {
+        fn_80010CE0(self + 0x130, self + 0xd8, self + 0x124);
+        float f = SLP(float, snd, 0x9d0);
+        if (f != 0.0f) {
+            fn_800865BC(self + 0x130, 1.0f / f);
+        }
+    } else {
+        SLP(float, self, 0x138) = 0.0f;
+        SLP(float, self, 0x130) = 0.0f;
+        SLP(float, self, 0x134) = 0.0f;
+        SLP(unsigned long, self, 0x8) |= 0x2000000;
+    }
+    MTH_M_VecCopy((MTH_tt_Vector3*)(self + 0x124), (MTH_tt_Vector3*)(self + 0xd8));
+    for (unsigned long j = 0, off = 0; j < SLP(unsigned long, self, 0x220); j++, off += 0xb8) {
+        char* rec = SLP(char*, self, 0x224) + off;
+        if (SLP(unsigned long, rec, 0x4) & 0x20) {
+            MTH_M_VecCopy((MTH_tt_Vector3*)(rec + 0x88), (MTH_tt_Vector3*)(rec + 0xa0));
+            fn_80010CE0(rec + 0xac, rec + 0x88, rec + 0x94);
+            float f0 = SLP(float, snd, 0x9d0);
+            if (f0 != 0.0f) {
+                fn_800865BC(rec + 0xac, 1.0f / f0);
+            }
+            MTH_M_VecCopy((MTH_tt_Vector3*)(rec + 0x94), (MTH_tt_Vector3*)(rec + 0x88));
+        }
+    }
+}
+
+// UpdateCurrData: accumulates the volume offsets into the record table (once per update).
+// NONMATCHING: 92% record-loop scheduling and register allocation
+extern "C" void fn_801C50C4(SLib_instance* self, const SLib* snd) {
+    unsigned long fl = SLP(unsigned long, self, 0x8);
+    if (fl & 0x200000) {
+        return;
+    }
+    if (fl & 0x4) {
+        SLP(long, self, 0x78) += SLP(long, snd, 0xa28);
+    }
+    if (SLP(unsigned long, self, 0x8) & 0x8) {
+        SLP(long, self, 0x78) += SLP(long, snd, 0xa2c);
+    }
+    if (SLP(unsigned long, self, 0x8) & 0x10) {
+        SLP(long, self, 0x78) += SLP(long, snd, 0xa30);
+    }
+    SLP(unsigned long, self, 0x8) |= 0x200000;
+    for (unsigned long i = 0, off = 0; i < SLP(unsigned long, self, 0x220); i++, off += 0xb8) {
+        char* rec = SLP(char*, self, 0x224) + off;
+        if (SLP(unsigned long, rec, 0x4) == 0) {
+            continue;
+        }
+        if (SLP(unsigned long, rec, 0x4) & 0x4) {
+            SLP(long, rec, 0x8) = SLP(long, self, 0x78) + SLP(long, self, 0x44);
+            SLP(long, rec, 0x8) = SLP(long, rec, 0x8) + SLP(long, rec, 0xc);
+        }
+        if (SLP(unsigned long, rec, 0x4) & 0x1) {
+            SLib_instance::CalcPan((float*)(rec + 0x10), SLP(float, rec, 0x1c), SLP(float, rec, 0x18), SLP(float, rec, 0x14));
+        }
+        if (SLP(unsigned long, rec, 0x4) & 0x2) {
+            SLib_instance::CalcPan((float*)(rec + 0x20), SLP(float, rec, 0x2c), SLP(float, rec, 0x28), SLP(float, rec, 0x24));
+        }
+    }
+    self->v28();
+}
+
+// NONMATCHING: 83% reload order of the flag word and the virtual-call result
+void SLib_instance::UpdateState(const SLib* snd) {
+    unsigned long m = SLI(unsigned long, 0x8) & 0x20;
+    long r3;
+    if (SLI(long, 0x1c) != 0) {
+        r3 = 4;
+    } else if (SLI(float, 0x194) != 0.0f) {
+        r3 = 1;
+    } else if ((unsigned long)SLI(long, 0x18) == 1) {
+        r3 = 1;
+    } else {
+        r3 = v21(snd);
+    }
+    unsigned long busy = SLP(unsigned long, snd, 0x9d8) & 0x40000000;
+    if (m != 0 && (r3 & 1) != 0 && SLI(unsigned short, 0x1e2) != 0 && busy == 0) {
+        SLI(unsigned short, 0x1e2) = (unsigned short)(SLI(unsigned short, 0x1e2) - 1);
+        if ((unsigned short)SLI(unsigned short, 0x1e2) == 0) {
+            v04();
+        }
+    }
+}
+
+// NONMATCHING: 84% record-loop scheduling and register allocation (all offsets verified)
+void SLib_instance::UpdateOutput(const SLib* snd) {
+    long n = snd->s16();
+    long r29 = 0;
+    if ((unsigned long)(n - 4) <= 1 || n == 2) {
+        r29 = 1;
+    }
+    if (SLI(unsigned long, 0x8) & 0x80000) {
+        for (int i = 0; i < 7; i++) {
+            SLI(long, 0xb8 + 4 * i) = -10000;
+        }
+    } else {
+        float span = f_GetCurrSPan();
+        float pan = f_GetCurrPan();
+        CalcOutput((long*)((char*)this + 0xb8), snd, pan, span);
+    }
+    long vol = i_GetCurrVolume();
+    for (int j = 0; j < 4; j++) {
+        SLI(long, 0x34 + 4 * j) = SLI(long, 0x94 + 4 * j) + SLI(long, 0x5c + 4 * j);
+        if ((SLI(unsigned long, 0x8) & (0x40000UL >> j)) == 0) {
+            SLI(long, 0x34 + 4 * j) += vol;
+        }
+    }
+    for (int k = 0; k < 5; k++) {
+        SLI(long, 0x20 + 4 * k) = SLI(long, 0x80 + 4 * k) + SLI(long, 0x48 + 4 * k);
+        SLI(long, 0x20 + 4 * k) += vol;
+    }
+    if (r29 == 0) {
+        SLI(long, 0x20) = -10000;
+    }
+    float pan = f_GetCurrPan();
+    float span = f_GetCurrSPan();
+    unsigned long off = 0;
+    for (unsigned long i = 0; i < SLI(unsigned long, 0x220); i++, off += 0xb8) {
+        char* rec = SLI(char*, 0x224) + off;
+        unsigned long fl = *(unsigned long*)(rec + 4);
+        if (fl == 0) {
+            continue;
+        }
+        if (fl & 0x10) {
+            for (int j = 0; j < 7; j++) {
+                *(long*)(rec + 0x6c + 4 * j) = -10000;
+            }
+        } else {
+            float f2 = (fl & 2) ? *(float*)(rec + 0x20) : span;
+            float f1 = (fl & 1) ? *(float*)(rec + 0x10) : pan;
+            CalcOutput((long*)(rec + 0x6c), snd, f1, f2);
+        }
+        if (fl & 8) {
+            for (int k = 0; k < 5; k++) {
+                *(long*)(rec + 0x58 + 4 * k) = *(long*)(rec + 0x44 + 4 * k) + *(long*)(rec + 0x30 + 4 * k);
+                *(long*)(rec + 0x58 + 4 * k) += (fl & 4) ? *(long*)(rec + 0x8) : vol;
+            }
+            if (r29 == 0) {
+                *(long*)(rec + 0x58) = -10000;
+            }
+        }
+    }
+}
+
+float SLib_instance::f_GetCurrPan() const {
+    float out;
+    CalcPan(&out, SLI(float, 0xac), SLI(float, 0xa8), SLI(float, 0x70));
+    return out;
+}
+
+float SLib_instance::f_GetCurrSPan() const {
+    float out;
+    CalcPan(&out, SLI(float, 0xb4), SLI(float, 0xb0), SLI(float, 0x74));
+    return out;
+}
+
+long SLib_instance::i_GetCurrVolume() const {
+    return SLI(long, 0x78) + SLI(long, 0x44);
+}
+
+// CalcOutput: writes the 7-entry output block from the channel count of snd.
+// NONMATCHING: 84% stack-slot order of the temporary outputs
+void SLib_instance::CalcOutput(long* out, const SLib* snd, float pan, float span) {
+    for (int i = 0; i < 7; i++) {
+        out[i] = -10000;
+    }
+    long n = snd->s16();
+    if (n == 0) {
+        out[0] = 0;
+    } else if (n == 3) {
+        long v1c, v18, v10, v14;
+        fn_801C4630(&v1c, &v18, pan);
+        fn_801C4630(&v10, &v14, span);
+        out[0] = v1c + v14;
+        out[1] = v18 + v14;
+        out[3] = v1c + v10;
+        out[4] = v18 + v10;
+    } else if (n == 4) {
+        long v1c, v18, v10, v14, vC;
+        fn_801C4630(&v1c, &v18, pan);
+        fn_801C4630(&v10, &v14, span);
+        out[3] = v1c + v10;
+        out[4] = v18 + v10;
+        fn_801C47AC(&v1c, &vC, &v18, pan);
+        out[0] = v1c + v14;
+        out[2] = vC + v14;
+        out[1] = v18 + v14;
+    } else if (n == 5) {
+        long v1c, v18, v10, v14, vC, v8;
+        fn_801C47AC(&v1c, &vC, &v18, pan);
+        fn_801C47AC(&v10, &v8, &v14, span);
+        out[0] = v1c + v14;
+        out[2] = vC + v14;
+        out[1] = v18 + v14;
+        fn_801C4630(&v1c, &v18, pan);
+        out[5] = v1c + v8;
+        out[6] = v18 + v8;
+        out[3] = v1c + v10;
+        out[4] = v18 + v10;
+    } else {
+        fn_801C4630(out, out + 1, pan);
+    }
+}
+
+void SLib_instance::RqState(te_InstanceState s) {
+    switch (s) {
+    case IS_2:
+        SLI(float, 0x194) = 0.0f;
+        break;
+    case IS_3:
+        SLI(float, 0x194) = 0.0f;
+        break;
+    case IS_4:
+        SLI(float, 0x194) = 0.0f;
+        break;
+    default:
+        break;
+    }
+    SLI(long, 0x18) = (long)s;
+    if (s == IS_4) {
+        v26();
+    }
+}
+
+extern "C" void fn_801C5938(void* p) {
+    SLib_instance* self = (SLib_instance*)p;
+    typedef void (*cb_t)(void*, void*);
+    cb_t cb = SLP(cb_t, p, 0x228);
+    if (cb != 0) {
+        cb(p, SLP(void*, p, 0x22c));
+    }
+    Free__15SLib_InstanceIdFP13SLib_instance(p);
+    self->QueueReset(0);
+    self->QueueReset(1);
+    if (SLP(void*, p, 0x224) != 0) {
+        fn_800403C4(lbl_804A807C, SLP(void*, p, 0x224));
+    }
+    void* q = SLP(void*, p, 0x1f8);
+    SLP(long, p, 0x224) = 0;
+    SLP(long, p, 0x220) = 0;
+    if (q != 0) {
+        fn_800403C4(lbl_804A807C, q);
+    }
+    SLP(long, p, 0x1f4) = 0;
+    SLP(long, p, 0x18) = 4;
+    fn_801B76C4(SLP(void*, p, 0x4), p);
+}
+
+// NONMATCHING: 90% register allocation
+void SLib_instance::ResolveRqState() {
+    unsigned long st = SLI(unsigned long, 0x18);
+    SLI(long, 0x18) = 0;
+    switch (st) {
+    case 1:
+        if (SLI(float, 0x194) != 0.0f) {
+            return;
+        }
+        if (SLI(long, 0x14) == 1) {
+            return;
+        }
+        v03(SLI(long, 0x10));
+        break;
+    case 2: {
+        long s14 = SLI(long, 0x14);
+        if (s14 == 2) {
+            return;
+        }
+        if (s14 == 3) {
+            return;
+        }
+        v04();
+        break;
+    }
+    case 4:
+        SLI(unsigned long, 0x8) |= 0x10000000;
+        v04();
+        break;
+    default:
+        break;
+    }
+}
+
+// NONMATCHING: 98% scheduling of the reallocation branch
+void SLib_instance::QueueSet(unsigned long a, unsigned long b, tt_QueueItem* items) {
+    v30();
+    unsigned long off = a * 4;
+    if (SLI(void*, 0x1fc + off) != 0) {
+        if (SLI(unsigned long, 0x204 + off) != b) {
+            SLI(void*, 0x1fc + off) = fn_800404E8(lbl_804A807C, SLI(void*, 0x1fc + off), b * 8);
+        }
+    } else {
+        SLI(void*, 0x1fc + off) = fn_8001CBD8(lbl_804A807C, b * 8);
+    }
+    memcpy(SLI(void*, 0x1fc + off), items, b * 8);
+    SLI(unsigned long, 0x204 + off) = b;
+    v31();
+    if (SLI(long, 0x210) == 0) {
+        SLI(long, 0x210) = 1;
+        SLI(long, 0x214) = 1;
+    }
+    if (SLI(long, 0x214) != 0) {
+        SLI(long, 0x214) = 0;
+        v32(1);
+    }
+}
+
+void SLib_instance::QueueReset(unsigned long a) {
+    v30();
+    unsigned long off = a * 4;
+    if (SLI(void*, 0x1fc + off) != 0) {
+        fn_800403C4(lbl_804A807C, SLI(void*, 0x1fc + off));
+    }
+    SLI(void*, 0x1fc + off) = 0;
+    SLI(unsigned long, 0x204 + off) = 0;
+    v31();
+    if (SLI(unsigned long, 0x204) + SLI(unsigned long, 0x208) == 0) {
+        SLI(long, 0x214) = 1;
+    }
+}
+
+// NONMATCHING: 85% reload order of the queue index and register allocation
+void SLib_instance::QueueReplace(unsigned long a, tt_QueueItem* items, unsigned long flag) {
+    if (SLI(long, 0x210) == 0) {
+        return;
+    }
+    v30();
+    if (flag != 0) {
+        SLI(void*, 0x1fc + 4 * SLI(unsigned long, 0x20c)) =
+            fn_800404E8(lbl_804A807C, SLI(void*, 0x1fc + 4 * SLI(unsigned long, 0x20c)),
+                        (a + SLI(unsigned long, 0x218) + 1) * 8);
+        memcpy(SLI(char*, 0x1fc + 4 * SLI(unsigned long, 0x20c)) + (SLI(unsigned long, 0x218) + 1) * 8,
+               items, a * 8);
+        SLI(unsigned long, 0x204 + 4 * SLI(unsigned long, 0x20c)) = a + SLI(unsigned long, 0x218) + 1;
+    } else {
+        SLI(long, 0x218) = 0;
+        SLI(long, 0x20c) = 0;
+        SLI(long, 0x21c) = 0;
+        SLI(void*, 0x1fc) = fn_800404E8(lbl_804A807C, SLI(void*, 0x1fc), a * 8);
+        memcpy(SLI(void*, 0x1fc + 4 * SLI(unsigned long, 0x20c)), items, a * 8);
+        SLI(unsigned long, 0x204 + 4 * SLI(unsigned long, 0x20c)) = a;
+    }
+    if (SLI(void*, 0x1fc + 4 * (unsigned long)(1 - SLI(long, 0x20c))) != 0) {
+        fn_800403C4(lbl_804A807C, SLI(void*, 0x1fc + 4 * (unsigned long)(1 - SLI(long, 0x20c))));
+    }
+    SLI(void*, 0x1fc + 4 * (unsigned long)(1 - SLI(long, 0x20c))) = 0;
+    SLI(unsigned long, 0x204 + 4 * (unsigned long)(1 - SLI(long, 0x20c))) = 0;
+    v31();
+}

@@ -71,7 +71,8 @@ struct K3D_SubTex_ {
 struct K3D_material_template_WiiBasicLevelDesc_ {
     char pad0[3];
     unsigned char b03;                      // 0x03
-    unsigned long w04;                      // 0x04 (bit 31 = flag from key 0x1A)
+    unsigned long f04_31 : 1;               // 0x04 bit 31 (MSB) = flag from key 0x1A
+    unsigned long f04_rest : 31;
     char uv08[0x3e];                        // 0x08 UVParams set
     unsigned char b46;                      // 0x46
     char tail[0x9];
@@ -142,14 +143,15 @@ extern "C" void fn_80227AAC(K3D_material_WiiMultiTex* self, unsigned long key, f
     self->SetSubTexFloat2(0, key, a, b, 1);
 }
 
-// NONMATCHING: 80% switch compiled as a compare tree in the target; rlwimi bit insert written as and/or
 // 0x80227AC8 (WiiBasicLevelDescSetU32): a level-description field setter keyed by 'key'.
+// Key 1 invalidates the colour adjustment and then sets like 0x10001.
 extern "C" void fn_80227AC8(K3D_material_template* self, K3D_material_template_WiiBasicLevelDesc_& desc,
-                            unsigned long key, unsigned long value) {
+                            long key, unsigned long value) {
     K3D_UVModifier* m;
     switch (key) {
     case 1:
         self->InvalidateColorAdjust();
+    case 0x10001:
         fn_80026924(&desc, value);
         break;
     case 2:
@@ -157,6 +159,9 @@ extern "C" void fn_80227AC8(K3D_material_template* self, K3D_material_template_W
         break;
     case 3:
         desc.b46 = (unsigned char)value;
+        break;
+    case 0x1a:
+        desc.f04_31 = (value != 0);
         break;
     case 5:
         m = K3D_SubFind(&desc, 4);
@@ -174,12 +179,6 @@ extern "C" void fn_80227AC8(K3D_material_template* self, K3D_material_template_W
     case 0x18:
         m = K3D_SubFind(&desc, 1);
         if (m != 0) *(unsigned long*)m = (value != 0);
-        break;
-    case 0x1a:
-        desc.w04 = (desc.w04 & 0x7fffffff) | ((unsigned long)(value != 0) << 31);
-        break;
-    case 0x10001:
-        fn_80026924(&desc, value);
         break;
     default:
         break;

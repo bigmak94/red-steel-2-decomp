@@ -6,12 +6,15 @@
 struct OSAlarm { char pad[0x30]; };
 struct OSContext;
 typedef long long OSTime;
+#define OS_BUS_CLOCK (*(unsigned long*)0x800000F8)
+#define OS_TIMER_CLOCK (OS_BUS_CLOCK / 4)
+#define OSNanosecondsToTicks(nsec) (((nsec) * (OS_TIMER_CLOCK / 125000)) / 8000)
 
 struct SpkInfo_ {
     char pad0[0x20];
-    long fCount;              // +0x20
+    volatile long fCount;     // +0x20 (volatile: re-read by the target, shared with the sound thread)
     long fPhase;              // +0x24
-    long fState;              // +0x28
+    volatile long fState;     // +0x28 (volatile: re-read by the target)
 };
 
 enum IO_SubSystem { IO_SubSystem_Any };
@@ -177,65 +180,57 @@ void Speaker_SignalUser(long i) {
     info[i].fCount = 8;
 }
 
-// Per-frame speaker stream pump (OSAlarm handler).
-// NONMATCHING: 83% register allocation and the state-3/4 flag layout differ; logic verified
+// Per-frame speaker stream pump (OSAlarm handler, every 6.67 ms): pulls 40 PCM samples per remote from
+// the AX remote mixer, ADPCM-encodes and streams them; mutes the speaker when the countdown expires.
+// NONMATCHING: 99.1% register allocation only (`half` gets r17 instead of r22); logic verified block by block
 void SpeakerUpdate(OSAlarm* alarm, OSContext* ctx) {
+    unsigned char enc[0x18];
+    long i;
     long played = 0;
-    long i = 0;
-    long bufOff = 0;
-    long infoOff = 0;
-    for (; i < 4; i++) {
-        unsigned char* buf = AudioBuffer + bufOff;
-        long n = AXRmtGetSamples(i, buf, 0x28);
+    long half;
+    long n;
+    for (i = 0; i < 4; i++) {
+        n = AXRmtGetSamples(i, AudioBuffer + i * 0x50, 0x28);
         if (n > 0) {
-            long half = (n + 1) / 2;
-            SpkInfo_* s = (SpkInfo_*)((char*)info + infoOff);
-            if (s->fState > 0) {
-                played = 1;
+            half = (n + 1) / 2;
+            played = 1;
+            if (info[i].fState > 0) {
                 long level = OSDisableInterrupts();
                 if (WPADCanSendStreamData(i)) {
-                    long st = s->fState;
                     long flag = 1;
-                    long send = 1;
-                    if (st == 3) {
-                        s->fState = 4;
-                        s->fPhase = 0;
+                    switch (info[i].fState) {
+                    case 3:
+                        info[i].fState = 4;
                         flag = 0;
-                    } else if (st != 4) {
-                        send = 0;
-                    }
-                    if (send) {
-                        unsigned char enc[0x18];
-                        WENCGetEncodeData(s, flag, buf, n, enc);
+                        info[i].fPhase = 0;
+                    case 4:
+                        WENCGetEncodeData(&info[i], flag, AudioBuffer + i * 0x50, n, enc);
                         WPADSendStreamData(i, enc, (unsigned short)half);
+                        break;
                     }
                 }
                 OSRestoreInterrupts(level);
             }
         }
-        SpkInfo_* s = (SpkInfo_*)((char*)info + infoOff);
-        if (s->fCount != 0) s->fCount--;
-        if (s->fState == 4) {
-            if (s->fPhase == 0) {
-                if (s->fCount == 0) {
-                    s->fPhase = 1;
+        if (info[i].fCount != 0) info[i].fCount--;
+        if (info[i].fState == 4) {
+            if (info[i].fPhase == 0) {
+                if (info[i].fCount == 0) {
+                    info[i].fPhase = 1;
                     WPADControlSpeaker(i, 2, SpeakerMuteOnCallback);
                 }
-            } else if (s->fPhase == 2) {
-                if (s->fCount != 0) {
-                    s->fPhase = 1;
+            } else if ((unsigned long)info[i].fPhase == 2) {
+                if (info[i].fCount != 0) {
+                    info[i].fPhase = 1;
                     WPADControlSpeaker(i, 3, SpeakerMuteOffCallback);
                 }
             }
         }
-        bufOff += 0x50;
-        infoOff += 0x2c;
     }
     if (played) AXRmtAdvancePtr(0x28);
 }
 
 // Starts the periodic speaker alarm (only when no channel is in the home-button state).
-// NONMATCHING: 84% register allocation of the alarm-period arithmetic; logic verified
 void SpeakerProcessStart() {
     if (lbl_8054DBE8 != 0) return;
     for (long i = 0; i < 4; i++) {
@@ -244,15 +239,11 @@ void SpeakerProcessStart() {
         info[i].fPhase = 0;
     }
     OSCreateAlarm(&SpeakerAlarm);
-    OSTime now = OSGetTime();
-    unsigned long bus = *(unsigned long*)0x800000F8;
-    unsigned long period = (((bus >> 2) / ((0x2 << 16) - 0x17B8)) * ((0x66 << 16) - 0x4655)) / 0x1F40;
-    OSSetPeriodicAlarm(&SpeakerAlarm, now, period, SpeakerUpdate);
+    OSSetPeriodicAlarm(&SpeakerAlarm, OSGetTime(), OSNanosecondsToTicks(6666667), SpeakerUpdate);
     lbl_8054DBE8 = 1;
 }
 
 // Cancels the speaker alarm when every channel is idle or muted.
-// NONMATCHING: 96% one instruction (state re-read in the loop) differs
 void SpeakerProcessStop() {
     if (lbl_8054DBE8 == 0) return;
     for (long i = 0; i < 4; i++) {

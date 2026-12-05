@@ -1,8 +1,5 @@
 // Script API: ViD (video / movie) sector natives. Each native pops its arguments from the script VM stack
 // (last argument first), calls into the ViD manager lbl_8054DD84 and returns pc + 4.
-// The unit was built with data pooling on: the two string literals of fn_8007E7AC / fn_8007E774 are pooled.
-#pragma pool_data on
-#pragma readonly_strings on
 #include "LyN/lyn.h"
 
 // the ViD manager (lbl_8054DD84) and its member functions (real C++ signatures)
@@ -36,6 +33,10 @@ extern long lbl_8054DE20;                               // vector pool counter (
 extern long lbl_8054DE24;                               // vector pointer stack index
 extern char* lbl_8054DE1C;                              // vector pointer stack base
 extern char lbl_804A1170[0x200];                        // output path buffer
+// two initialized 0x400-byte path buffers in .data (not literals): save file name ("save.sav") and
+// save directory (".")
+extern char lbl_80449C10[0x400];
+extern char lbl_8044A010[0x400];
 
 extern "C" char* fn_8007E4EC(char* pc) {
     fn_8006CC74(lbl_8054DD84);
@@ -88,14 +89,11 @@ extern "C" char* fn_8007E6A0(char* pc) {
 }
 
 // fn_8007E678 is defined after its callers (out of address order): the original calls it with bl.
-// NONMATCHING: 96% the two counters are loaded into the other registers (r3/r4 swapped)
+// pop a vector pointer from the script VM stack (each entry also owns 12 bytes of the vector pool)
 extern "C" MTH_tt_Vector3* fn_8007E678() {
-    long bytes = lbl_8054DE20;
-    long idx = lbl_8054DE24;
-    lbl_8054DE20 = bytes - 12;
-    idx = idx - 1;
-    lbl_8054DE24 = idx;
-    return ((MTH_tt_Vector3**)lbl_8054DE1C)[idx];
+    lbl_8054DE20 -= 12;
+    lbl_8054DE24--;
+    return ((MTH_tt_Vector3**)lbl_8054DE1C)[lbl_8054DE24];
 }
 
 void ViD_SectoSetPortalOpen_C(unsigned long a, long b) {
@@ -118,22 +116,26 @@ extern "C" char* fn_8007E740(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88% the literal "." is placed in .data (lis/addi) in the original; here it is small data (li/sda21)
 extern "C" char* fn_8007E774(char* pc) {
-    fn_8007E434((long)".");
+    fn_8007E434((long)lbl_8044A010);
     return pc + 4;
 }
 
-// NONMATCHING: 80% literal base register kept in r31 across the strrchr call in the original (here r30 is saved)
+// file name of the save path without directory and extension, in a static buffer
+static inline char* FileNameOf(char* path) {
+    char* sep = fn_8003C0F4(path, 0x5C);
+    return sep ? sep + 1 : path;
+}
+// file name of the save path (lbl_80449C10) without directory and extension, in a static buffer
 extern "C" char* fn_8007E7AC() {
-    const char* src = "save.sav";
-    char* sep = fn_8003C0F4(src, 0x5C);
-    const char* name = src;
-    if (sep != 0) {
-        name = sep + 1;
+    char* name = fn_8003C0F4(lbl_80449C10, 0x5C);    // strrchr(path, '\')
+    if (name == 0) {
+        name = lbl_80449C10;
+    } else {
+        name++;
     }
     fn_8003C134(lbl_804A1170, name);
-    char* dot = fn_8003C0F4(lbl_804A1170, 0x2E);
+    char* dot = fn_8003C0F4(lbl_804A1170, '.');
     if (dot != 0) {
         *dot = 0;
     }

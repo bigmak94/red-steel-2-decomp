@@ -1,13 +1,11 @@
 // K3D material templates at 0x8022B7DC-0x8022BC48: K3D_material_SimpleSprite (object 0x1a8, ctor
 // __ct__25K3D_material_SimpleSpriteFv in another unit), its base K3D_material_template (object 0x1c,
-// vtable __vt__21K3D_material_template), K3D_template_kind (feature flags "USE_*" at lbl_8042BEE0).
+// vtable __vt__21K3D_material_template), K3D_template_kind (feature flags "USE_*", pooled literals).
 // Virtual slots: a call through vtable offset 8+4*i is slot i (two header words before the first entry),
 // so template slot 13 (0x3c) is b_Copy, 14 (0x40) is the post-copy hook, 16/17 (0x48/0x4c) are sizes.
 #include "LyN/lyn.h"
 
 extern char lbl_804A807C[0x480];             // K3D heap manager (see render_80229E98.cpp)
-extern char lbl_8042BEE0[0x40];              // flag names: "USE_INSTANCING" +0x00, "USE_RLI1" +0x10,
-                                             // "USE_RLI2" +0x1c, "USE_GEOM0" +0x28, "USE_GEOM1" +0x34
 extern char __vt__21K3D_material_template[];
 extern char __vt__17K3D_template_kind[];
 extern float lbl_8054F060;                   // 0.0f (default for unknown ids)
@@ -26,7 +24,7 @@ extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
 void LOA_AddRefToAddress(void* p, long n);
 
 struct K3D_material_template_tt_MaskInfo { unsigned long w00; };
-struct F4Byte_ { unsigned char v; char pad[3]; };
+struct F4Byte_ { unsigned char v; char pad[3]; };   // flag default, passed by address in a 4-byte slot
 struct K3D_TexrefList_ { void* data; unsigned long elemSize; unsigned long res8; unsigned long count; unsigned long res10[2]; };
 
 // Base material template. Slots 0..12 are not used by this file (placeholders keep the indices).
@@ -111,23 +109,23 @@ void K3D_material_SimpleSprite::SetFloat(unsigned long id, float v) {
     if (id == 2 || id == 0x10006) f188 = v;
 }
 
-// NONMATCHING: 88.0% original keeps the name-table base in a register and gives each flag a 4-byte slot (addi folded here)
+// The feature-flag names are pooled string literals (one lis/addi base, then +0x10, +0x1c ...).
+#pragma pool_data on
 K3D_template_kind::K3D_template_kind() {
     b04 = 0xff;
-    const char* names = lbl_8042BEE0;
-    unsigned char def = 0xfe;
     F4Byte_ t0, t1, t2, t3, t4;
-    t0.v = def;
-    fn_8006A830(s08, &t0.v, names + 0x00);
-    t1.v = def;
-    fn_8006A830(s0c, &t1.v, names + 0x10);
-    t2.v = def;
-    fn_8006A830(s10, &t2.v, names + 0x1c);
-    t3.v = def;
-    fn_8006A830(s14, &t3.v, names + 0x28);
-    t4.v = def;
-    fn_8006A830(s18, &t4.v, names + 0x34);
+    t0.v = 0xfe;
+    fn_8006A830(s08, &t0.v, "USE_INSTANCING");
+    t1.v = 0xfe;
+    fn_8006A830(s0c, &t1.v, "USE_RLI1");
+    t2.v = 0xfe;
+    fn_8006A830(s10, &t2.v, "USE_RLI2");
+    t3.v = 0xfe;
+    fn_8006A830(s14, &t3.v, "USE_GEOM0");
+    t4.v = 0xfe;
+    fn_8006A830(s18, &t4.v, "USE_GEOM1");
 }
+#pragma pool_data reset
 
 // Deleting destructor: releases the shaders, then frees the object when flags > 0.
 extern "C" K3D_template_kind* __dt__17K3D_template_kindFv(K3D_template_kind* self, short flags) {
@@ -158,10 +156,9 @@ extern "C" void* fn_8022BA2C(void* self, short flags) {
 
 extern "C" long fn_8022BA7C(void* self) { return 1; }
 
-// NONMATCHING: 99.8% the size compare operands are ordered the other way round in the original
+// Both sizes are read through slot 16; the source object is queried first (right-to-left operand evaluation).
 extern "C" long fn_8022BA84(K3D_material_template* self, K3D_material_template* src, long flag) {
-    unsigned long srcSize = src->vf48();
-    if (self->vf48() != srcSize) return 0;
+    if (self->vf48() != src->vf48()) return 0;
     memcpy(self, src, self->vf4c());
     if (flag) self->vf40();
     return 1;

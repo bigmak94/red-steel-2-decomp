@@ -5,7 +5,7 @@
 
 struct K3D_texture;
 struct K3D_texturelist;
-struct BIG_S;
+struct BIG;
 struct _GXTexObj;
 struct _GXTlutObj;
 struct TPLPalette;
@@ -13,7 +13,7 @@ struct TPLPalette;
 struct _GXColor { unsigned char r, g, b, a; };
 
 extern char lbl_804A807C[0x480];
-extern BIG_S* lbl_8054E170;
+extern BIG* lbl_8054E170;
 extern unsigned long lbl_8054E180;
 extern float lbl_8054F060;
 
@@ -31,6 +31,15 @@ struct K3D_VidRoot_ {
 };
 extern K3D_VidRoot_* lbl_8054E178;
 
+// Disc load request built on the stack by the load pumps (0x78 bytes; data -> its own buffer).
+struct LOA_Request_ {
+    unsigned long u0;
+    unsigned long u4;
+    void* data;                 // 0x08 (non-zero once loaded)
+    unsigned long uC;
+    char buf[0x68];             // 0x10
+};
+
 // K3D texture (only the fields these functions touch).
 struct K3D_texture {
     unsigned long flags;        // 0x00 (0x80000 = skip, 0x8 = procedural, 0x1 = loaded)
@@ -45,7 +54,7 @@ struct K3D_texture {
     void* proc;                 // 0x30 procedural data
     unsigned long u34;          // 0x34
     unsigned long u38;          // 0x38 htex handle
-    void* u3C;                  // 0x3C load request
+    LOA_Request_* u3C;          // 0x3C load request
     void Destroy();
     void Reinit();
     void DestroyTexData();
@@ -128,12 +137,12 @@ extern "C" long fn_80031E0C(void* p);
 extern "C" void fn_800312A4(unsigned long a, void* b, void (*cb)(), void* c, unsigned long d);
 extern "C" void fn_8026EEA4();
 extern "C" float fn_800279B0();
-extern "C" unsigned long fn_8002CC1C(unsigned short** cur, unsigned long a, unsigned long b);
-extern "C" unsigned long fn_8002CCDC(long** cur, unsigned long a, unsigned long b, unsigned long c);
+extern "C" unsigned short fn_8002CC1C(char** cur, long kind, long a);   // stream read u16
+extern "C" unsigned long fn_8002CCDC(char** cur, long kind, long a, long b);   // stream read u32
 extern "C" void fn_8002C82C();
 extern "C" void fn_802702D8(void* p);
 extern "C" void fn_8027E180(K3D_texturelist* self);
-void LOA_Resolve(BIG_S* b, unsigned long flags);
+void LOA_Resolve(BIG* b, unsigned long flags);
 
 // ---- fn_8027D688: splash texture init (palette -> GX texture object) ----
 // NONMATCHING: 96.9%, 4-byte gap: owned14 is tested twice in the target and the second load is scheduled differently
@@ -168,8 +177,13 @@ extern "C" void fn_8027D718(K3D_SplashTex_* self) {
 // ---- fn_8027D788: draw the splash texture with alpha, then time out after 2000 ticks ----
 // NONMATCHING: 84.7%, the target calls ScreenDisplay(tex, color, ...) with only two ul args set (r7 untouched); ours zeroes r7 and orders the color byte stores differently
 extern "C" void fn_8027D788(K3D_SplashTex_* self, unsigned char alpha) {
-    _GXColor col = {alpha, alpha, alpha, 0xFF};
-    RVL_Screen::ScreenDisplay((_GXTexObj*)self->texobj, col, 0, 1, 0);
+    _GXColor col;
+    unsigned long unused;
+    col.b = alpha;
+    col.g = alpha;
+    col.r = alpha;
+    col.a = 0xFF;
+    RVL_Screen::ScreenDisplay((_GXTexObj*)self->texobj, col, 0, 1, unused);
     fn_8038DB5C(3, 0, 0);
     fn_8038D710(3, self->u154);
     unsigned long now = OSGetTick();
@@ -207,19 +221,12 @@ K3D_texturelist::~K3D_texturelist() {
 }
 
 // Init__15K3D_texturelistFv
-// NONMATCHING: 86.2%, owner-selection branch layout (target keeps one shared mulli/lwz tail)
 void K3D_texturelist::Init() {
     unsigned long size = (unsigned long)cap * 8;
-    void* p = fn_802CC540(0);
-    unsigned long owner;
-    if (p != 0) {
-        unsigned long n = *(unsigned long*)(lbl_804A807C + 0x388);
-        unsigned long m = *(unsigned long*)((char*)p + n * 4);
-        owner = *(unsigned long*)(lbl_804A807C + m * 0x2C + 0x3C);
-    } else {
-        owner = *(unsigned long*)(lbl_804A807C + 0x3C);
-    }
-    items = (TexEntry*)fn_800400DC(lbl_804A807C, size, owner);
+    unsigned long* info = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    items = (TexEntry*)fn_800400DC(heap, size,
+        *(unsigned long*)(heap + (info ? info[*(unsigned long*)(heap + 0x388)] : 0) * 0x2C + 0x3C));
 }
 
 // Close__15K3D_texturelistFv
@@ -275,17 +282,16 @@ void K3D_texturelist::DelTexFromIndex(short idx) {
 }
 
 // fn_8027DB04: texture load/pump with timing
-// NONMATCHING: 74.3%, loader pump reconstructed from the m2c draft: timer and request-object sequence is inferred, 24 bytes too large
-extern "C" unsigned short fn_8027DB04(K3D_texturelist* self, unsigned long big, unsigned long start,
+extern "C" long fn_8027DB04(K3D_texturelist* self, unsigned long big, unsigned long start,
                                       unsigned long budgetCount, long budgetLimit) {
     (void)budgetLimit;
-    unsigned long req[4] = {0, 0, 0, 0};
+    LOA_Request_ req;
     self->t20 = fn_800279B0();
-    self->t28 = lbl_8054F060;
-    self->t30 = lbl_8054F060;
-    self->t24 = lbl_8054F060;
-    self->t2C = lbl_8054F060;
-    BIG_S* b = (BIG_S*)big;
+    self->t28 = 0.0f;
+    self->t30 = 0.0f;
+    self->t24 = 0.0f;
+    self->t2C = 0.0f;
+    BIG* b = (BIG*)big;
     if (b != 0) {
         lbl_8054E170 = b;
     }
@@ -296,59 +302,52 @@ extern "C" unsigned short fn_8027DB04(K3D_texturelist* self, unsigned long big, 
     if (start == 0) {
         fn_8027E180(self);
     }
-    unsigned short idx = (unsigned short)start;
     self->t24 = fn_800279B0() - self->t24;
-    for (;;) {
-        if (idx >= self->count) {
-            self->dirty = 0;
-            self->t20 = fn_800279B0() - self->t20;
-            return 0;
+    req.data = req.buf;
+    for (unsigned short i = start; i < self->count; i++) {
+        K3D_texture* t = self->items[i].tex;
+        if (t == 0) continue;
+        if (t->flags & 0x80000) continue;
+        if (t->u4 != 0) continue;
+        if (t->u3C == 0 && t->u38 != 0) {
+            if (lbl_8054E180 == 0) {
+                self->t28 = fn_800279B0() - self->t28;
+                t->u3C = &req;
+                fn_800312A4(t->u38, &t->u3C, fn_8026EEA4, t, 0);
+                LOA_Resolve(b, 0);
+                self->t28 = fn_800279B0() - self->t28;
+            }
+            if (t->u3C == 0) continue;
+            if (t->u3C->data == 0) continue;
         }
-        K3D_texture* t = self->items[idx].tex;
-        if (t != 0 && (t->flags & 0x80000) == 0 && t->u4 == 0) {
-            if (t->u3C == 0 && t->u38 != 0) {
-                if (lbl_8054E180 == 0) {
-                    self->t28 = fn_800279B0() - self->t28;
-                    t->u3C = req;
-                    fn_800312A4(t->u38, (char*)t + 0x3C, fn_8026EEA4, t, 0);
-                    LOA_Resolve(b, 0);
-                    self->t28 = fn_800279B0() - self->t28;
-                }
-                void* r = t->u3C;
-                if (r != 0 && ((unsigned long*)r)[2] != 0) {
-                    goto load_ready;
-                }
-                goto next;
-            }
-        load_ready:
-            self->t30 = fn_800279B0() - self->t30;
-            lbl_8054E178->vf29(t);
-            self->t30 = fn_800279B0() - self->t30;
-            self->t2C = fn_800279B0() - self->t2C;
-            if (t->u3C == (void*)req) {
-                t->u3C = 0;
-                fn_80031E0C(req);
-            } else {
-                t->DestroyTexData();
-            }
-            self->t2C = fn_800279B0() - self->t2C;
-            if (budgetCount != 0) {
-                budgetCount -= 1;
-                if (budgetCount == 0) {
-                    return idx;
-                }
+        self->t30 = fn_800279B0() - self->t30;
+        lbl_8054E178->vf29(t);
+        self->t30 = fn_800279B0() - self->t30;
+        self->t2C = fn_800279B0() - self->t2C;
+        if (t->u3C == &req) {
+            t->u3C = 0;
+            fn_80031E0C(&req);
+        } else {
+            t->DestroyTexData();
+        }
+        self->t2C = fn_800279B0() - self->t2C;
+        if (budgetCount != 0) {
+            budgetCount--;
+            if (budgetCount == 0) {
+                return i;
             }
         }
-    next:
-        idx += 1;
     }
+    self->dirty = 0;
+    self->t20 = fn_800279B0() - self->t20;
+    return 0;
 }
 
 // fn_8027DD38: unload pass over resident textures
 // NONMATCHING: 94.3%, the target tests the u4 field with a subic/subfe sequence (r0 = u4 != 0); ours uses cmpwi
 extern "C" long fn_8027DD38(K3D_texturelist* self, unsigned long big) {
     if (big != 0) {
-        lbl_8054E170 = (BIG_S*)big;
+        lbl_8054E170 = (BIG*)big;
     }
     K3D_texture* t;
     for (unsigned short i = 0; i < self->count; i++) {
@@ -363,49 +362,48 @@ extern "C" long fn_8027DD38(K3D_texturelist* self, unsigned long big) {
     return 0;
 }
 
-// fn_8027DDF4: load pump over the texture list (BIG-driven)
-// NONMATCHING: 85.5%, reconstructed from the m2c draft: the fn_8002CC1C/fn_8002CCDC argument shapes and stack objects are guesses
+// fn_8027DDF4: load pump over the texture list (BIG-driven): reads a u16 count, then per entry a u32 htex
+// handle from the loader stream (fn_8002CC1C / fn_8002CCDC, mode 2), finds the matching texture and loads it.
 extern "C" long fn_8027DDF4(K3D_texturelist* self, unsigned long big) {
-    // Stack objects of the target: sp8 = search cursor (u16), sp18 = load request, spA = count, sp14 = handle.
-    unsigned long req[4] = {0, 0, 0, 0};
-    unsigned short sp8 = 0;
-    BIG_S* b = (BIG_S*)big;
+    unsigned short count;
+    unsigned short cursor = 0;
+    unsigned long h;
+    char* pCount;
+    char* pH;
+    LOA_Request_ req;
+    pCount = (char*)&count;
+    pH = (char*)&h;
+    BIG* b = (BIG*)big;
     if (big != 0) {
         lbl_8054E170 = b;
     }
     if (big == 0) {
         b = lbl_8054E170;
     }
-    unsigned short spA = (unsigned short)fn_8002CC1C(0, 2, 0);
-    unsigned short k = 0;
-    while (k < spA) {
-        if (lbl_8054E180 == 0) {
-            K3D_texture* t = self->FindTexFromHTexData(fn_8002CCDC(0, 2, 0, 0), sp8);
-            if (t != 0 && t->u4 == 0 && t->u3C == 0) {
-                t->u3C = req;
-                fn_800312A4(t->u38, (char*)t + 0x3C, fn_8026EEA4, t, 0);
-                LOA_Resolve(b, 0);
-                void* r = t->u3C;
-                if (r != 0 && ((unsigned long*)r)[2] != 0) {
-                    lbl_8054E178->vf29(t);
-                }
-            } else {
-                fn_8002CCDC(0, 2, 0, 0);
-                fn_8002CCDC(0, 2, 0, 0);
-                fn_8002C82C();
+    count = fn_8002CC1C(&pCount, 2, 0);
+    req.data = req.buf;
+    for (unsigned short k = 0; k < count; k++) {
+        if (lbl_8054E180 != 0) break;
+        K3D_texture* t = self->FindTexFromHTexData(fn_8002CCDC(&pH, 2, 0, 0), cursor);
+        if (t != 0 && t->u4 == 0 && t->u3C == 0) {
+            t->u3C = &req;
+            fn_800312A4(t->u38, &t->u3C, fn_8026EEA4, t, 0);
+            LOA_Resolve(b, 0);
+            if (t->u3C != 0 && t->u3C->data != 0) {
+                lbl_8054E178->vf29(t);
             }
-            if (t != 0) {
-                void* r = t->u3C;
-                if (r == (void*)req) {
-                    t->u3C = 0;
-                    fn_80031E0C(req);
-                } else if (r != 0) {
-                    t->DestroyTexData();
-                }
-            }
-            k += 1;
         } else {
-            break;
+            h = fn_8002CCDC(&pH, 2, 0, 0);
+            fn_8002CCDC(&pH, 2, 0, 0);
+            fn_8002C82C();
+        }
+        if (t != 0) {
+            if (t->u3C == &req) {
+                t->u3C = 0;
+                fn_80031E0C(&req);
+            } else if (t->u3C != 0) {
+                t->DestroyTexData();
+            }
         }
     }
     return 0;
@@ -551,8 +549,8 @@ extern "C" void fn_8027E3BC(K3D_2DRendererState* self, void* big, K3D_texture* t
     fn_8027D944(&self->texlist, big, tex);
 }
 
-extern "C" unsigned short fn_8027E3C4(K3D_2DRendererState* self, unsigned long a, unsigned long b,
-                                      unsigned long c, long d) {
+extern "C" long fn_8027E3C4(K3D_2DRendererState* self, unsigned long a, unsigned long b,
+                            unsigned long c, long d) {
     return fn_8027DB04(&self->texlist, a, b, c, d);
 }
 

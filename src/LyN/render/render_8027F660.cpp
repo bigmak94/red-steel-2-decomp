@@ -7,8 +7,6 @@ struct MTH_tt_TrMatrix;
 struct K3D_tt_WiiGlow { unsigned long f00; unsigned long f04; float f08; float f0c; };
 // GZone: an oriented box, centre at +0x1C and three half-axis end points at +0x28, +0x34, +0x40
 struct K3D_tt_GZone { char p00[0x1C]; MTH_tt_Vector3 center; MTH_tt_Vector3 e0; MTH_tt_Vector3 e1; MTH_tt_Vector3 e2; };
-struct GZ_TabA { float v[8][3]; };          // lbl_8042CC58: the 8 corner signs of the box
-struct GZ_TabB { unsigned long t[12][3]; }; // lbl_8042CCB8: the 12 triangles (corner indices)
 struct K3D_tt_WiiParams { unsigned long f00; };
 struct K3D_tt_CartoonParams { unsigned long a00[5]; float f14; char p18[0x18]; unsigned long f30; };
 class K3D_VisualInstance { public: void ForceUseFirstRLI(); char p00[0x14]; unsigned long flags14; };
@@ -64,10 +62,10 @@ class K3D {
     void* curMaterial;          // 0x454
     char p458[0x468 - 0x458];
     unsigned long colBack;      // 0x468
-    unsigned long colAmb;       // 0x46C
-    unsigned long colAmb2a;     // 0x470
-    unsigned long colAmb2b;     // 0x474
-    unsigned long colAmb2c;     // 0x478
+    unsigned long colAmb;       // 0x46C default ambient colour
+    unsigned long colAmb2;      // 0x470 default ambient colour 2
+    unsigned long colAmbCur;    // 0x474 (copy of 0x46C)
+    unsigned long colAmb2Cur;   // 0x478 (copy of 0x470)
     unsigned long colSHV;       // 0x47C
     unsigned long colObject;    // 0x480
     char p484[0x5C0 - 0x484];
@@ -82,17 +80,13 @@ extern unsigned long lbl_8054E0C8;      // VG flags
 extern float lbl_8054E0CC;              // VG factor size
 extern char mt_VGizmosRefMatrix[0x90];  // VG reference matrix
 extern char lbl_804A807C[0x480];        // heap of the render buffers
-extern char lbl_8042CC58[0x60];         // box corner signs
-extern char lbl_8042CCB8[0x90];         // box triangles
-extern float lbl_8054F158;              // FLT_MAX
-extern float lbl_8054F270;              // 0.001
 
 extern "C" void fn_802A26F0(void* o);
 extern "C" float fn_802A2B3C(void* o);
 extern "C" float fn_802A2B70(void* o);
-extern "C" void fn_80010CE0(void* dst, const void* a, const void* b);   // dst = a - b
+extern "C" void fn_80010CE0(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // dst = a - b
 extern "C" void fn_800BAEF0(void* dst, const void* m);                  // dst transformed by matrix m
-extern "C" float fn_8001B77C(const void* v);
+extern "C" float fn_8001B77C(const MTH_tt_Vector3* v);   // squared length
 extern "C" float PSVECMag(const void* v);
 extern "C" long fn_8003BD54(const void* a, const void* b, unsigned long n);   // compare, 0 when equal
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
@@ -106,113 +100,127 @@ void MTH_Vec3AddScaleEqual(MTH_tt_Vector3* v, const MTH_tt_Vector3* a, float s);
 void MTH_Vec3ProjSegmentOnSegment(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);                 // zero the vector
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);   // out = in * s
-extern "C" void fn_80033584(void* dst, const void* src);         // normalise src into dst
+extern "C" void fn_80033584(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src);   // dst = normalised src
 extern float f32_Sqrt(float x);
 
 // ---- K3D::GZone_IntersectBox ----
-// Segment start -> start+delta against an oriented box. Only a segment with exactly one end point inside the box
-// counts (both-in or both-out returns 0). The 8 box corners are tested against the 12 triangles with a ray from
-// start along delta; the closest hit nearer than the segment end wins. outHit = hit point pushed 0.001 along the
-// face normal, outNormal = cross of the two triangle edges (sign and fn_80033584 semantics not verified).
-// NONMATCHING: 77% logic decoded from asm; paired-single cross product sign and fn_80033584 semantics unverified, frame size differs
+// Paired-single helpers written with register variables (not fixed f-registers like lyn.h MTH_M_VecCopy, which
+// would keep f0 away from the allocator for the whole function). The register variables are allocated in
+// declaration order, so the declaration lists below reproduce the target registers.
+// d = s, two registers
+#define GZ_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); \
+    register float z, xy; \
+    asm { psq_l xy, 0(_s), 0, 0; psq_l z, 8(_s), 1, 0; psq_st xy, 0(_d), 0, 0; psq_st z, 8(_d), 1, 0 } }
+// d = s, one register
+#define GZ_M_VecCopy1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); \
+    register float t; \
+    asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 } }
+// d = a x b (the SDK PSVECCrossProduct sequence, inlined)
+#define GZ_M_VecCross(d, a, b) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a); \
+    register const MTH_tt_Vector3* _b = (b); \
+    register float az, b10, txy, bz, bxy, axy; \
+    asm { psq_l bxy, 0(_b), 0, 0; lfs az, 8(_a); psq_l axy, 0(_a), 0, 0; ps_merge10 b10, bxy, bxy; \
+          ps_mul txy, bxy, az; lfs bz, 8(_b); ps_muls0 az, bxy, axy; ps_msub txy, axy, bz, txy; \
+          ps_msub az, axy, b10, az; ps_merge11 bxy, txy, txy; ps_merge01 axy, txy, az; \
+          psq_st bxy, 0(_d), 1, 0; ps_neg axy, axy; psq_st axy, 4(_d), 0, 0 } }
+
+// Segment start -> start+delta against an oriented box (centre + three half-axis end points). Only a segment with
+// exactly one end point inside the box counts (both in or both out: 0; flags == 2 also rejects a segment that
+// ENDS inside, i.e. only exits count). The 8 corners are built from the half axes, then a ray from start along
+// delta is tested against the 12 face triangles; the closest hit nearer than the segment end (squared lengths,
+// 0.001 margin) wins. outHit = hit point pushed 0.001 along the face normal, outNormal = (v0-v1)n x (v2-v1)n
+// (unnormalised cross of the two normalised triangle edges; fn_80033584 normalises it only for the push).
+// NONMATCHING: 97.7% logic verified block by block; GPR allocation (asm pointer registers vs loop temps) and the
+// corner loop shares one induction variable for corner/sign offsets where the target keeps two
 int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Vector3* delta,
                             MTH_tt_Vector3* outHit, MTH_tt_Vector3* outNormal, unsigned long flags) {
-    GZ_TabA sA = *(const GZ_TabA*)lbl_8042CC58;
-    GZ_TabB sB = *(const GZ_TabB*)lbl_8042CCB8;
-    MTH_tt_Vector3 endp, axis0, axis1, axis2, tmp, proj, corner[8], dirv, hitp, e01, e21, normal, hitOut;
+    MTH_tt_Vector3 corner[8];
+    float sign[8][3] = {
+        {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, -1.0f}, {1.0f, -1.0f, 1.0f}, {1.0f, -1.0f, -1.0f},
+        {-1.0f, 1.0f, 1.0f}, {-1.0f, 1.0f, -1.0f}, {-1.0f, -1.0f, 1.0f}, {-1.0f, -1.0f, -1.0f},
+    };
+    unsigned long tri[12][3] = {
+        {4, 0, 2}, {4, 2, 6}, {5, 1, 3}, {5, 3, 7}, {3, 2, 0}, {3, 2, 1},
+        {7, 6, 2}, {7, 2, 3}, {5, 4, 6}, {5, 6, 7}, {1, 0, 4}, {1, 4, 5},
+    };
+    MTH_tt_Vector3 e01, q0, q1, q2, axis0, axis1, axis2, tmp, hitOut, normal, hitp, endp;
     float tval;
-    float deltaLen2 = fn_8001B77C(delta);
+    float deltaLen2;
+    unsigned long endIn, startIn, hit;
+    float best;
+    int i;
+
     MTH_Vec3Add(&endp, delta, start);
+    deltaLen2 = fn_8001B77C(delta);
     fn_80010CE0(&axis0, &zone->e0, &zone->center);
     fn_80010CE0(&axis1, &zone->e1, &zone->center);
     fn_80010CE0(&axis2, &zone->e2, &zone->center);
 
-    // inside test for the start point
-    unsigned long startIn = 0;
-    unsigned long endIn = 0;
+    // start point inside the box?
+    startIn = 0;
+    endIn = 0;
     fn_80010CE0(&tmp, start, &zone->center);
-    {
-        float a0 = fn_8001B77C(&axis0);
-        MTH_tt_Vector3 q0, q1, q2;
-        MTH_Vec3ProjSegmentOnSegment(&q0, &tmp, &axis0);
-        MTH_Vec3ProjSegmentOnSegment(&q1, &tmp, &axis1);
-        MTH_Vec3ProjSegmentOnSegment(&q2, &tmp, &axis2);
-        if (fn_8001B77C(&q0) < a0) {
-            float a1 = fn_8001B77C(&axis1);
-            if (fn_8001B77C(&q1) < a1) {
-                float a2 = fn_8001B77C(&axis2);
-                if (fn_8001B77C(&q2) < a2) {
-                    startIn = 1;
-                }
-            }
-        }
+    MTH_Vec3ProjSegmentOnSegment(&q0, &tmp, &axis0);
+    MTH_Vec3ProjSegmentOnSegment(&q1, &tmp, &axis1);
+    MTH_Vec3ProjSegmentOnSegment(&q2, &tmp, &axis2);
+    if (fn_8001B77C(&q0) < fn_8001B77C(&axis0) && fn_8001B77C(&q1) < fn_8001B77C(&axis1) &&
+        fn_8001B77C(&q2) < fn_8001B77C(&axis2)) {
+        startIn = 1;
     }
 
-    // inside test for the end point
+    // end point inside the box?
     fn_80010CE0(&tmp, &endp, &zone->center);
-    {
-        float a0 = fn_8001B77C(&axis0);
-        MTH_tt_Vector3 q0, q1, q2;
-        MTH_Vec3ProjSegmentOnSegment(&q0, &tmp, &axis0);
-        MTH_Vec3ProjSegmentOnSegment(&q1, &tmp, &axis1);
-        MTH_Vec3ProjSegmentOnSegment(&q2, &tmp, &axis2);
-        if (fn_8001B77C(&q0) < a0) {
-            float a1 = fn_8001B77C(&axis1);
-            if (fn_8001B77C(&q1) < a1) {
-                float a2 = fn_8001B77C(&axis2);
-                if (fn_8001B77C(&q2) < a2) {
-                    endIn = 1;
-                }
-            }
-        }
+    MTH_Vec3ProjSegmentOnSegment(&q0, &tmp, &axis0);
+    MTH_Vec3ProjSegmentOnSegment(&q1, &tmp, &axis1);
+    MTH_Vec3ProjSegmentOnSegment(&q2, &tmp, &axis2);
+    if (fn_8001B77C(&q0) < fn_8001B77C(&axis0) && fn_8001B77C(&q1) < fn_8001B77C(&axis1) &&
+        fn_8001B77C(&q2) < fn_8001B77C(&axis2)) {
+        endIn = 1;
     }
-    if (startIn == endIn) {
+
+    if (endIn == startIn) {
         return 0;
     }
     if (endIn != 0 && flags == 2) {
         return 0;
     }
 
-    // the 8 corners of the box, world space
-    for (int i = 0; i < 8; i++) {
-        fn_8001594C(&corner[i]);
-        MTH_Vec3AddScaleEqual(&corner[i], &axis0, sA.v[i][0]);
-        MTH_Vec3AddScaleEqual(&corner[i], &axis1, sA.v[i][1]);
-        MTH_Vec3AddScaleEqual(&corner[i], &axis2, sA.v[i][2]);
-        MTH_Vec3Add(&corner[i], &corner[i], &zone->center);
+    // the 8 corners of the box
+    for (i = 0; i < 8; i++) {
+        MTH_tt_Vector3* c = &corner[i];
+        fn_8001594C(c);
+        MTH_Vec3AddScaleEqual(c, &axis0, sign[i][0]);
+        MTH_Vec3AddScaleEqual(c, &axis1, sign[i][1]);
+        MTH_Vec3AddScaleEqual(c, &axis2, sign[i][2]);
+        MTH_Vec3Add(c, c, &zone->center);
     }
 
-    float best = lbl_8054F158;
-    float eps = lbl_8054F270;
-    unsigned long hit = 0;
-    for (int t = 0; t < 12; t++) {
-        fn_80010CE0(&dirv, &endp, start);
-        MTH_tt_Vector3* v0 = &corner[sB.t[t][0]];
-        MTH_tt_Vector3* v1 = &corner[sB.t[t][1]];
-        MTH_tt_Vector3* v2 = &corner[sB.t[t][2]];
-        if (INT_b_FullRayTriangle(start, &dirv, v0, v1, v2, &tval, &hitp) != 0) {
-            fn_80010CE0(&tmp, start, &hitp);
-            float d2 = fn_8001B77C(&tmp);
-            if (d2 < best && d2 < deltaLen2 - eps) {
+    best = 3.4028235e38f;
+    hit = 0;
+    for (i = 0; i < 12; i++) {
+        fn_80010CE0(&tmp, &endp, start);
+        if (INT_b_FullRayTriangle(start, &tmp, &corner[tri[i][0]], &corner[tri[i][1]], &corner[tri[i][2]], &tval,
+                                  &hitp)) {
+            fn_80010CE0(&e01, start, &hitp);
+            float d2 = fn_8001B77C(&e01);
+            if (d2 < best && d2 < deltaLen2 - 0.001f) {
                 best = d2;
+                GZ_M_VecCopy2(&hitOut, &hitp);
                 hit = 1;
-                MTH_M_VecCopy(&hitOut, &hitp);
-                fn_80010CE0(&e01, v0, v1);
-                fn_80010CE0(&e21, v2, v1);
+                fn_80010CE0(&e01, &corner[tri[i][0]], &corner[tri[i][1]]);
+                fn_80010CE0(&q0, &corner[tri[i][2]], &corner[tri[i][1]]);   // q0 reused as edge v2-v1
                 fn_80033584(&e01, &e01);
-                fn_80033584(&e21, &e21);
-                normal.x = e21.y * e01.z - e21.z * e01.y;
-                normal.y = e21.z * e01.x - e21.x * e01.z;
-                normal.z = e21.x * e01.y - e21.y * e01.x;
+                fn_80033584(&q0, &q0);
+                GZ_M_VecCross(&normal, &e01, &q0);
                 fn_80033584(&e01, &normal);
-                fn_80015FD4(&e01, &e01, eps);
+                fn_80015FD4(&e01, &e01, 0.001f);
                 MTH_Vec3Add(&hitOut, &hitOut, &e01);
             }
         }
     }
     if (hit != 0) {
-        MTH_M_VecCopy(outHit, &hitOut);
-        MTH_M_VecCopy(outNormal, &normal);
+        GZ_M_VecCopy1(outHit, &hitOut);
+        GZ_M_VecCopy1(outNormal, &normal);
         return 1;
     }
     return 0;
@@ -229,53 +237,49 @@ K3D_Camera::K3D_Camera() {
     projY = inv;
 }
 
-// NONMATCHING: 92% max() is a branch here, the target uses fsel on a double 0.0
 float K3D_Camera::f32_ComputeVisibilityDistance(MTH_tt_Vector3* a, MTH_tt_Vector3* b, const MTH_tt_TrMatrix* c) {
     MTH_tt_Vector3 t;
-    fn_80010CE0(&t, (const char*)c + 0x80, (const char*)this + 0xBC);
+    fn_80010CE0(&t, (const MTH_tt_Vector3*)((const char*)c + 0x80), (const MTH_tt_Vector3*)((const char*)this + 0xBC));
     float d0 = PSVECMag(&t);
     fn_80010CE0(&t, b, a);
     fn_800BAEF0(&t, c);
     float d1 = PSVECMag(&t);
     float sc = fn_802A2B3C(this);
     float diff = d0 - d1;
-    float m = diff > 0.0f ? diff : 0.0f;
+    float m = (float)__fsel(diff, diff, 0.0);
     return m * sc;
 }
 
 // fn_8027FC58: the same visibility distance measure as above, on the other (unnamed) owner
-// NONMATCHING: 87% max() is a branch here, the target uses fsel; the unnamed owner is not identified
+// (the owner is not identified; first argument is used as a point)
 extern "C" float fn_8027FC58(void* self, MTH_tt_Vector3* a1, const MTH_tt_TrMatrix* a2, const MTH_tt_Matrix44* a3, float s) {
     MTH_tt_Vector3 t;
-    fn_80010CE0(&t, (const char*)a2 + 0x80, (const char*)a3 + 0x30);
+    fn_80010CE0(&t, (const MTH_tt_Vector3*)((const char*)a2 + 0x80), (const MTH_tt_Vector3*)((const char*)a3 + 0x30));
     float d0 = PSVECMag(&t);
-    fn_80010CE0(&t, a1, self);
+    fn_80010CE0(&t, a1, (const MTH_tt_Vector3*)self);
     fn_800BAEF0(&t, a2);
     float d1 = PSVECMag(&t);
     float diff = d0 - d1;
-    float m = (float)(diff >= 0.0f ? (double)diff : 0.0);
+    float m = (float)__fsel(diff, diff, 0.0);
     return s * m;
 }
 
-// NONMATCHING: 89% register order of ratio/d0 and the final clamp (fsel) differ
 unsigned char K3D_Camera::u8_ComputeVisibilityLODVP(MTH_tt_Vector3* a, MTH_tt_Vector3* b, const MTH_tt_TrMatrix* c,
                                                     const MTH_tt_Matrix44* d, float s) {
     MTH_tt_Vector3 t;
     float ratio;
-    fn_80010CE0(&t, (const char*)b + 0x80, (const char*)c + 0x30);
-    float d0 = fn_8001B77C(&t);
+    float d0;
+    fn_80010CE0(&t, (const MTH_tt_Vector3*)((const char*)b + 0x80), (const MTH_tt_Vector3*)((const char*)c + 0x30));
+    d0 = fn_8001B77C(&t);
     if (d0 == 0.0f) {
         return 0xFF;
     }
-    fn_80010CE0(&t, a, this);
+    fn_80010CE0(&t, a, (const MTH_tt_Vector3*)this);
     fn_800BAEF0(&t, b);
-    ratio = 0.0f;
-    if (0.0f != d0) {
-        ratio = fn_8001B77C(&t) / d0;
-    }
+    ratio = (0.0f == d0) ? 0.0f : fn_8001B77C(&t) / d0;
     float tanv = (float)tan(0.5f * s);
     float x0 = (255.0f * f32_Sqrt(ratio)) / tanv;
-    float x = (float)(x0 - 255.0f >= 0.0f ? 255.0 : (double)x0);
+    float x = (float)__fsel(x0 - 255.0f, 255.0, x0);
     union { float f; unsigned long u; } cvt;
     cvt.f = 12533760.0f + x;
     unsigned char r = (unsigned char)cvt.u;
@@ -285,11 +289,12 @@ unsigned char K3D_Camera::u8_ComputeVisibilityLODVP(MTH_tt_Vector3* a, MTH_tt_Ve
     return r;
 }
 
-// NONMATCHING: 98% register allocation of the tan/scale products differs
 void K3D_Camera::UpdateParams() {
     if (((K3D_BasicCamera*)this)->b_IsPerspective()) {
-        projX = (float)lbl_8054E178->screenW / (2.0f * (float)tan(0.5f * fn_802A2B3C(this)));
-        projY = (float)lbl_8054E178->screenH / (2.0f * (float)tan(0.5f * fn_802A2B3C(this)));
+        float t = tan(0.5f * fn_802A2B3C(this));
+        projX = (float)lbl_8054E178->screenW / (2.0f * t);
+        t = tan(0.5f * fn_802A2B3C(this));
+        projY = (float)lbl_8054E178->screenH / (2.0f * t);
     } else {
         projX = (float)lbl_8054E178->screenW / (2.0f * fn_802A2B70(this));
         projY = (float)lbl_8054E178->screenH / (2.0f * fn_802A2B70(this));
@@ -322,13 +327,12 @@ void K3D_Camera::SetNearAndFarPlane(float nearP, float farP) {
 }
 
 // ---- K3D renderer setters ----
-// NONMATCHING: 93% the two rlwinm masks of the target are folded into one li/and
+// (two separate read-modify-writes keep the two rlwinm; one `t & ~0x84` folds into li/and)
 void K3D::DrawInitForSprites(K3D_VisualInstance* vi) {
     vi->ForceUseFirstRLI();
-    unsigned long t = f414;
-    t &= ~0x4u;
-    t &= ~0x80u;
-    vi->flags14 = t;
+    vi->flags14 = f414;
+    vi->flags14 &= ~0x4u;
+    vi->flags14 &= ~0x80u;
 }
 
 extern "C" void fn_80280030(void* unused, unsigned long v) { lbl_8054E0C8 = v; }
@@ -347,16 +351,14 @@ extern "C" void fn_80280074(K3D* k, unsigned long c) { k->colObject = c; }
 extern "C" void fn_80280094(K3D* k, unsigned long c) { k->colBack = c; }
 extern "C" void fn_8028009C(K3D* k, unsigned long c) { k->colSHV = c; }
 
-// NONMATCHING: 99% register allocation
 void K3D::SetDefaultColorAmbiant(unsigned long c) {
     colAmb = c;
-    colAmb2c = c;
+    colAmbCur = c;
 }
 
-// NONMATCHING: 99% register allocation
 void K3D::SetDefaultColorAmbiant2(unsigned long c) {
-    colAmb2a = c;
-    colAmb2b = c;
+    colAmb2 = c;
+    colAmb2Cur = c;
 }
 
 void K3D::SetWiiGlowParams(K3D_tt_WiiGlow* p) {

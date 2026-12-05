@@ -59,7 +59,6 @@ struct K3D_Sector_Link {
     ~K3D_Sector_Link();
     K3D_Sector* sector;           // +0
     K3D_Portal* portal;           // +4
-    K3D_Sector_Link& operator=(const K3D_Sector_Link& o) { sector = o.sector; portal = o.portal; return *this; }
 };
 
 // Vector with a delete-flag destructor: the element storage comes from the K3D heap.
@@ -83,7 +82,7 @@ struct K3D_RenderListPool {
 };
 
 struct K3D_Sub_Sector {
-    TOOvector<K3D_GraphicInstance*, unsigned long, 0> inst;   // +0x00 instances, sorted by key20 (descending)
+    TOOvector<K3D_GraphicInstance*, unsigned long, 0> inst;   // +0x00 instances, sorted by key20 (ascending)
     TOOvector<K3D_FastOccluder*, unsigned long, 0> occluders; // +0x0C
     TOOvector<K3D_Sector_Link, unsigned long, 0> links;       // +0x18
 
@@ -117,7 +116,7 @@ template <class T, class U, int N>
 int TOOvector<T, U, N>::SetMaxSize(U n) {
     if (n != maxSize) {
         if (count > n) count = n;
-        T* p = (T*)fn_800404E8(lbl_804A807C, data, n * 4);
+        T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
         if (n != 0 && p == 0) return 0;
         data = p;
         maxSize = n;
@@ -130,7 +129,7 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
 K3D_Sub_Sector::~K3D_Sub_Sector() {
 }
 
-// ---- sorted insertion of an instance (descending key20) ------------------------------------------------
+// ---- sorted insertion of an instance (ascending key20)  ------------------------------------------------
 
 extern "C" long fn_80216AEC(GI_Vec_* self, unsigned long index, K3D_GraphicInstance* const& v);
 
@@ -141,28 +140,28 @@ void K3D_Sub_Sector::AddObjectInstance(K3D_GraphicInstance* gi) {
         return;
     }
     K3D_GraphicInstance** d = inst.data;
-    if (gi->key20 > d[0]->key20) {
+    if (gi->key20 <= d[0]->key20) {
         fn_80216AEC(&inst, 0, gi);
         return;
     }
-    if (gi->key20 >= d[c - 1]->key20) {
-        unsigned long lo = 0;
-        unsigned long hi = c - 1;
-        while (lo + 1 < hi) {
-            unsigned long mid = (lo + hi) >> 1;
-            if (gi->key20 < d[mid]->key20) {
-                hi = mid;
-            } else if (gi->key20 > d[mid]->key20) {
-                lo = mid;
-            } else {
-                fn_80216AEC(&inst, mid, gi);
-                return;
-            }
-        }
-        fn_80216AEC(&inst, lo + 1, gi);
-    } else {
+    unsigned long hi = c - 1;
+    if (gi->key20 >= d[hi]->key20) {
         fn_80216AEC(&inst, c, gi);
+        return;
     }
+    unsigned long lo = 0;
+    while (lo + 1 < hi) {
+        unsigned long mid = (lo + hi) >> 1;
+        if (gi->key20 < d[mid]->key20) {
+            hi = mid;
+        } else if (gi->key20 > d[mid]->key20) {
+            lo = mid;
+        } else {
+            fn_80216AEC(&inst, mid, gi);
+            return;
+        }
+    }
+    fn_80216AEC(&inst, lo + 1, gi);
 }
 
 template <class T, class U, int N>
@@ -205,12 +204,15 @@ extern "C" long fn_80216AEC(GI_Vec_* self, unsigned long index, K3D_GraphicInsta
 // ---- instance removal / unlink -------------------------------------------------------------------------
 
 void K3D_Sub_Sector::RemoveObjectInstance(K3D_GraphicInstance* gi) {
-    unsigned long c = inst.count;
-    for (unsigned long i = 0; i < c; i++) {
-        if (inst.data[i] == gi) {
-            if (i < inst.count) {
-                fn_802AB9F8(&inst.data[i], &inst.data[i + 1], (inst.count - i - 1) * 4);
-                fn_80216AAC(&inst, inst.count - 1);
+    K3D_GraphicInstance** p;
+    unsigned long i;
+    for (i = 0; i < inst.count; i++) {
+        p = &inst.data[i];
+        if (*p == gi) {
+            GI_Vec_* v = &inst;
+            if (i < v->count) {
+                fn_802AB9F8(p, p + 1, (v->count - (i + 1)) * 4);
+                fn_80216AAC(v, v->count - 1);
             }
             return;
         }
@@ -233,10 +235,14 @@ void BAS_Swap(T& a, T& b) {
 }
 
 void K3D_Sub_Sector::UpdateInstanceSorting(K3D_GraphicInstance* gi) {
-    K3D_GraphicInstance* e = 0;
-    K3D_GraphicInstance** d = inst.data;
-    unsigned long c = inst.count;
-    unsigned long k = 0;
+    unsigned long c;
+    K3D_GraphicInstance* e;
+    unsigned long k;
+    K3D_GraphicInstance** d;
+    d = inst.data;
+    e = 0;
+    c = inst.count;
+    k = 0;
     for (; k < c; k++) {
         e = d[k];
         if (e == gi) break;
@@ -265,10 +271,11 @@ void K3D_Sub_Sector::SortInstances() {
 }
 
 void K3D_Sub_Sector::GetAllGraphicInstances(K3D_RenderListPool* pool) {
-    unsigned long stamp = lbl_8054E090->stampA;
+    unsigned long i;
     K3D_GraphicInstance** d = inst.data;
     unsigned long c = inst.count;
-    for (unsigned long i = 0; i < c; i++) {
+    unsigned long stamp = lbl_8054E090->stampA;
+    for (i = 0; i < c; i++) {
         K3D_GraphicInstance* g = d[i];
         if (g->stamp18 != stamp) {
             g->stamp18 = stamp;
@@ -280,19 +287,19 @@ void K3D_Sub_Sector::GetAllGraphicInstances(K3D_RenderListPool* pool) {
 // ---- threshold search ----------------------------------------------------------------------------------
 
 void K3D_Sub_Sector::SearchInstanceThresholdCull(float thr, K3D_GraphicInstance**& out, unsigned long& n) {
-    unsigned long c = inst.count;
     K3D_GraphicInstance** d = inst.data;
+    unsigned long c = inst.count;
     if (c == 0) {
         out = 0;
         n = 0;
         return;
     }
-    if (!(d[0]->key20 >= thr)) {
+    if (d[0]->key20 >= thr) {
         out = d;
         n = c;
         return;
     }
-    if (!(d[c - 1]->key20 >= thr)) {
+    if (d[c - 1]->key20 < thr) {
         out = 0;
         n = 0;
         return;
@@ -373,32 +380,29 @@ void K3D_Sub_Sector::ComputeOccluders(BV_GraphicRegion* r, K3D_FastOccluder** ou
             continue;
         }
         if (out[0]->score64 <= s) {
-            if (out[cnt - 1]->score64 > s) {
-                if (cnt < 0x19) {
-                    out[cnt] = occ;
-                    cnt++;
-                }
-            } else {
-                unsigned int lo = 0;
-                unsigned int hi = cnt - 1;
-                while (lo + 1 < hi) {
-                    unsigned int mid = (lo + hi) >> 1;
-                    if (s >= out[mid]->score64) {
-                        hi = mid;
-                    } else {
-                        lo = mid;
-                    }
-                }
-                if (cnt >= 0x19) cnt--;
-                K3D_FastOccluder** q = &out[hi];
-                fn_802AB9F8(q + 1, q, (cnt - hi) * 4);
-                *q = occ;
-                cnt++;
-            }
-        } else {
             if (cnt >= 0x19) cnt--;
             fn_802AB9F8(out + 1, out, cnt * 4);
             out[0] = occ;
+            cnt++;
+        } else if (out[cnt - 1]->score64 > s) {
+            if (cnt < 0x19) {
+                out[cnt++] = occ;
+            }
+        } else {
+            unsigned int lo = 0;
+            unsigned int hi = cnt - 1;
+            while (lo + 1 < hi) {
+                unsigned int mid = (lo + hi) >> 1;
+                if (s >= out[mid]->score64) {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            if (cnt >= 0x19) cnt--;
+            K3D_FastOccluder** q = &out[hi];
+            fn_802AB9F8(q + 1, q, (cnt - hi) * 4);
+            *q = occ;
             cnt++;
         }
     }
@@ -422,7 +426,9 @@ void K3D_Sub_Sector::AddSectorLink(K3D_Sector* sector, K3D_Portal* portal) {
         ok = 1;
     }
     if (ok) {
-        links.data[links.count] = tmp;
+        K3D_Sector_Link* d = &links.data[links.count];
+        d->sector = tmp.sector;
+        d->portal = tmp.portal;
         fn_80214148(&links, links.count + 1);
     }
 }

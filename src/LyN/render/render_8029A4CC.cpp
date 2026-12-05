@@ -4,9 +4,10 @@
 // entries*, next*} (0x10 bytes); entry = 8 bytes {K3D_texture* tex, word used (top byte = in-use flag)};
 // K3D_texture {+0 flags, +4 GX data/texobj word, +8 w, +0xA h, +0x11/+0x12 wrap bytes, +0x20 tlut}.
 // K3D_S offsets used here: +0x104 sector, +0x410/+0x420/+0x424 geometry state, +0x418 flags, +0x42C/+0x450
-// misc, +0x5BC fog-on, +0x8E0 state block, +0x8E4 draw-object list, +0x1ADDC/+0x1ADD8 cross-fade slot/counter,
-// +0x1ADF0 default texobj, +0x1AE0C fog colour, +0x1AE28..+0x1AE34 2D prepare state, +0x1AF58 matrix,
-// +0x1AF8C..+0x1AF9C vertex index slots, +0x1AFCC buffer table, +0x1AFE0 locked buffer, +0x1B050/+0x1B058 tev data.
+// misc, +0x5BC fog-on, +0x8E0 state block, +0x8E4 draw-object list, +0x1ADF0 default texobj, +0x1AE0C fog
+// colour, +0x1AE28..+0x1AE34 2D prepare state, +0x1AF58 matrix, +0x1AF8C..+0x1AFA0 index-buffer element per
+// attribute (POS, TEX0, TEX1, CLR0, CLR1, NRM), +0x1AFCC AFX_S_External* [3] / +0x1AFD8 count / +0x1AFDC global
+// cross-fade slot (-1 = none) / +0x1AFE0 locked EFB buffer, +0x1B050/+0x1B058 tev data.
 #include "LyN/lyn.h"
 
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
@@ -16,14 +17,41 @@ inline void* operator new(unsigned long, void* p) { return p; }
 
 struct K3D_tt_Fog_ { unsigned long f0; char p4[8]; unsigned long color; };      // color at +0xC
 struct K3D_tt_ViewPoint { char p0[0x114]; float f114; };
-struct K3D_VertexFormat;
-struct K3D_IndexBufferSet;
-struct K3D_VertexBuffer;
+class K3D_VertexFormat {
+public:
+    char p0[0x18];
+    unsigned long attrMap;       // +0x18 vertex-buffer slot per attribute group (nibbles, 0xF = absent)
+    char p1C[4];
+    unsigned long attrMask;      // +0x20 attribute mask
+};
+class K3D_IndexBufferSet {       // vptr at +0
+public:
+    virtual void vf08();
+    virtual void vf0C();
+    virtual void Bind();         // vtable +0x10
+};
+struct K3D_VertexBuffer {
+    unsigned long offset[5];     // +0x00 byte offset of TEX0 / TEX1 / CLR0 / CLR1 / NRM data (-1 = shared normal table)
+    char p14[0x24 - 0x14];
+    unsigned char flags;         // +0x24 bit0 = single value (stride 0), bit1 = compressed format
+    char p25[3];
+    char* data;                  // +0x28
+};
+class UniqueNormalArray {
+public:
+    static UniqueNormalArray* po_GetInstance();
+};
+extern "C" void* fn_802A39D4(UniqueNormalArray* a);      // returns the quantised normal table
 struct K3D_material_atomic;
 
 enum K3D_RS_AlphaBlend { K3D_RS_AB0, K3D_RS_AB1, K3D_RS_AB2, K3D_RS_AB3, K3D_RS_AB4, K3D_RS_AB5, K3D_RS_AB6 };
 enum _GXAttr { _GX_ATTR_NONE = 0 };
 enum _GXTexFmt { _GX_TEXFMT_NONE = 0 };
+enum _GXCITexFmt { _GX_TF_C4 = 8, _GX_TF_C8 = 9, _GX_TF_C14X2 = 10 };
+enum _GXTexWrapMode { _GX_CLAMP, _GX_REPEAT, _GX_MIRROR, _GX_MAX_TEXWRAPMODE };
+
+extern char lbl_804A807C[0x480];                 // K3D heap manager
+extern "C" void fn_800403C4(void* heap, void* p);  // K3D heap free
 
 class K3D_texture {
 public:
@@ -37,10 +65,14 @@ public:
     unsigned char b12;           // +0x12 (ucD)
     char p13[0x20 - 0x13];
     void* f20;                   // +0x20 tlut object
+    long HasObj() const { return f4 != 0; }
+    void* GetObj() const { return (void*)f4; }
 };
 
 class AFX_S_External {
 public:
+    virtual ~AFX_S_External();
+    virtual void vf0C();             // vtable +0xC (fn_8029254C for the base class)
     unsigned long u32_LockBuffer(unsigned long a, unsigned short w, unsigned short h, _GXTexFmt fmt);
     long b_IsBufferLocked(unsigned long lock);
     void UnlockBuffer(unsigned long lock);
@@ -62,6 +94,16 @@ public:
     void SetGeometry(K3D_VertexFormat* vf, K3D_IndexBufferSet* ibs, K3D_VertexBuffer** vbs, unsigned long flags);
     void VP_SetGlobalCrossFade(K3D_tt_ViewPoint* vp);
     void VP_GlobalCrossFadeApply();
+    char p0[0x1AE28];
+    unsigned long m_2dFlag;          // +0x1AE28 set to 1 by RSPrepare2D
+    unsigned long m_2d2C;            // +0x1AE2C
+    unsigned long m_2d30;            // +0x1AE30
+    unsigned long m_2dBlend;         // +0x1AE34 GX blend factor chosen from RSPrepare2D's 2nd argument
+    char p1AE38[0x1AFCC - 0x1AE38];
+    AFX_S_External* m_xfBuf[3];      // +0x1AFCC external buffers (AFX types)
+    unsigned long m_xfCount;         // +0x1AFD8 number of external buffers created
+    unsigned long m_xfSlot;          // +0x1AFDC global cross-fade buffer slot (-1 = none)
+    unsigned long m_xfLock;          // +0x1AFE0 locked buffer handle
 };
 
 class K3D_RenderTargetManager_S {
@@ -71,6 +113,7 @@ public:
     public:
         PixFmt_TargetList(unsigned char f);
         ~PixFmt_TargetList();
+        void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }   // K3D heap free
         void po_AddRenderTarget(K3D_texture* tex);
         PixFmt_Entry* po_FindUnusedRenderTarget(unsigned short w, unsigned short h, unsigned long flags);
         PixFmt_Entry* po_FindUsedRenderTarget(K3D_texture* tex);
@@ -89,11 +132,11 @@ public:
 
 struct K3D_RenderTargetManager_S::PixFmt_Entry { K3D_texture* tex; unsigned long used; };
 
-extern char lbl_804A807C[0x480];                 // K3D heap manager
 extern char* lbl_8054E1C8;                       // render-state block (WGL cache at +0x134 / +0x19C, dirty word +0)
 extern K3D_S* lbl_8054E178;                      // K3D video/render root
 extern void* lbl_8054E218;                       // last fog block
-extern unsigned char lbl_8054E21C;               // static texture initialised flag
+extern signed char lbl_8054E21C;                 // guard of the function-local static texture of SetSamplerBind
+extern "C" void __ct__11K3D_textureFv(K3D_texture*);
 extern K3D_texture lbl_804C1EA8;                 // static texture object used by SetSamplerBind
 
 void WGL_DrawLevel_Generic(unsigned long);
@@ -105,7 +148,6 @@ void WGL_SetArray(_GXAttr attr, void* p, unsigned char stride);
 
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long user);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
-extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_80007368(void* heap);
 extern "C" unsigned long fn_8033E750(void* data);
 extern "C" unsigned long fn_8033EAE0(void* tlut);
@@ -119,14 +161,14 @@ extern "C" void fn_8020A71C(unsigned long* p, unsigned long* q);
 
 extern "C" void GXLoadTlut(void* tlut, unsigned long name);
 extern "C" unsigned long GXGetTexObjTlut(void* obj);
-extern "C" void GXGetTexObjAll(void* obj, void** img, unsigned short* w, unsigned short* h, unsigned char* fmt,
-                               unsigned long* wrapS, unsigned long* wrapT, unsigned char* mip);
-extern "C" void GXInitTexObjCI(void* obj, void* img, unsigned long w, unsigned long h, unsigned long fmt,
-                               unsigned long wrapS, unsigned long wrapT, unsigned long mip, unsigned long tlut);
+extern "C" void GXGetTexObjAll(void* obj, void** img, unsigned short* w, unsigned short* h, _GXTexFmt* fmt,
+                               _GXTexWrapMode* wrapS, _GXTexWrapMode* wrapT, unsigned char* mip);
+extern "C" void GXInitTexObjCI(void* obj, void* img, unsigned short w, unsigned short h, _GXCITexFmt fmt,
+                               _GXTexWrapMode wrapS, _GXTexWrapMode wrapT, unsigned char mip, unsigned long tlut);
 extern "C" void GXLoadTexObj(void* obj, unsigned long slot);
-extern "C" unsigned long GXGetTexObjWrapS(void* obj);
-extern "C" unsigned long GXGetTexObjWrapT(void* obj);
-extern "C" void GXInitTexObjWrapMode(void* obj, unsigned long s, unsigned long t);
+extern "C" _GXTexWrapMode GXGetTexObjWrapS(void* obj);
+extern "C" _GXTexWrapMode GXGetTexObjWrapT(void* obj);
+extern "C" void GXInitTexObjWrapMode(void* obj, _GXTexWrapMode s, _GXTexWrapMode t);
 extern "C" void GXSetArray(unsigned long attr, void* p, unsigned long stride);
 extern "C" void GXSetVtxAttrFmt(unsigned long vtxfmt, unsigned long attr, unsigned long cnt, unsigned long fmt, unsigned long frac);
 extern "C" void GXLoadPosMtxImm(float* m, unsigned long id);
@@ -136,8 +178,6 @@ extern "C" void GXSetTevKColor(unsigned long id, void* color);
 extern "C" void PSMTXConcat(float* a, float* b, float* ab);
 extern "C" void PSMTXInvXpose(float* a, float* b);
 
-// virtual slot at byte offset 4*n of an object (vptr at +0)
-#define VCALL0(o, n) (((void (*)(void*))((*(void***)(o))[n]))(o))
 
 // ---------------------------------------------------------------------------------------------------------------
 // render target pool (K3D_RenderTargetManager_S)
@@ -178,12 +218,14 @@ K3D_RenderTargetManager_S::PixFmt_TargetList::PixFmt_TargetList(unsigned char f)
     next = 0;
 }
 
-// The deleting variant (free of this) is generated by the compiler from the hidden flag argument.
-// NONMATCHING: 89.8% the hidden delete flag (self free) is not expressible; chained delete is an explicit dtor+free
+// Deleting destructor (hidden flag > 0 frees this through the class operator delete = K3D heap).
 K3D_RenderTargetManager_S::PixFmt_TargetList::~PixFmt_TargetList() {
-    for (unsigned long i = 0; i < count; i++) {
-        K3D_texture* t = entries[i].tex;
-        unsigned long data = t->f4;
+    K3D_texture* t;
+    unsigned long data;
+    unsigned long i;
+    for (i = 0; i < count; i++) {
+        t = entries[i].tex;
+        data = t->f4;
         if (data) {
             fn_800403C4(lbl_804A807C, (void*)((unsigned long)fn_8033E750((void*)data) + 0x80000000UL));
             fn_800403C4(lbl_804A807C, (void*)data);
@@ -193,22 +235,16 @@ K3D_RenderTargetManager_S::PixFmt_TargetList::~PixFmt_TargetList() {
     }
     fn_800403C4(lbl_804A807C, entries);
     if (next) {
-        next->~PixFmt_TargetList();
-        fn_800403C4(lbl_804A807C, next);
+        delete next;
     }
 }
 
-// NONMATCHING: 88.1% count/cap load order and realloc argument scheduling differ
 void K3D_RenderTargetManager_S::PixFmt_TargetList::po_AddRenderTarget(K3D_texture* tex) {
-    unsigned short n0 = count;
-    unsigned short cp = cap;
-    if (n0 == cp) {
-        cap = (unsigned short)(cp + 1);
-        entries = (PixFmt_Entry*)fn_800404E8(lbl_804A807C, entries, (unsigned long)cap << 3);
+    if (count == cap) {
+        cap++;
+        entries = (PixFmt_Entry*)fn_800404E8(lbl_804A807C, entries, cap * sizeof(PixFmt_Entry));
     }
-    unsigned long idx = count;
-    count = (unsigned short)(idx + 1);
-    PixFmt_Entry* e = &entries[idx];
+    PixFmt_Entry* e = &entries[count++];
     e->tex = tex;
     *(unsigned char*)&e->used = 0;
 }
@@ -274,21 +310,28 @@ void WGL_SetFogColor(unsigned long c) {
 // texture sampler binding
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 49.5% logic follows the asm; GX out-parameter stack layout and register allocation differ
+// NONMATCHING: 99.7% the two parameter copies (mr r26,r4 / mr r27,r5) are emitted in the opposite order.
+// The wrap/mip copies before the fn_8033EAE0 call and the HasObj() accessor (keeps tex->f4 reloaded) are needed.
 void K3D_S::SetSampler(K3D_texture* tex, unsigned long slot) {
-    if (tex && tex->f4) {
-        void* texobj = (void*)tex->f4;
+    if (tex && tex->HasObj()) {
+        _GXTexWrapMode s, t;
+        unsigned char m;
         unsigned long tlut = (unsigned long)tex->f20;
+        void* texobj = (void*)tex->f4;
         if (tlut != 0xFFFFFFFF && tlut != 0) {
             GXLoadTlut((void*)tlut, slot);
             if (slot != GXGetTexObjTlut(texobj)) {
                 void* img;
+                _GXTexFmt fmt;
+                _GXTexWrapMode wrapS, wrapT;
                 unsigned short w, h;
-                unsigned char fmtL, mip;
-                unsigned long wrapS, wrapT;
-                GXGetTexObjAll(texobj, &img, &w, &h, &fmtL, &wrapS, &wrapT, &mip);
-                unsigned long f = (fn_8033EAE0(tex->f20) & 0xFFFF) <= 0x10 ? 8 : 9;
-                GXInitTexObjCI(texobj, img, w, h, f, wrapS, wrapT, mip, slot);
+                unsigned char mip;
+                GXGetTexObjAll(texobj, &img, &w, &h, &fmt, &wrapS, &wrapT, &mip);
+                m = mip;
+                t = wrapT;
+                s = wrapS;
+                GXInitTexObjCI(texobj, img, w, h, (fn_8033EAE0(tex->f20) & 0xFFFF) > 0x10 ? _GX_TF_C8 : _GX_TF_C4,
+                               s, t, m, slot);
             }
         }
         GXLoadTexObj(texobj, slot);
@@ -298,10 +341,13 @@ void K3D_S::SetSampler(K3D_texture* tex, unsigned long slot) {
     }
 }
 
-// NONMATCHING: 71.0% static texture init and local stack layout differ
+// lbl_804C1EA8 / lbl_8054E21C are a function-local 'static K3D_texture' and its guard byte (extsb test):
+// written out by hand so the labels stay the DOL's.
+// NONMATCHING: 92.7% logic verified; 'mr r3,obj' for GXGetTexObjAll is scheduled before the texture-address 'lis'
 void K3D_S::SetSamplerBind(unsigned long obj, unsigned long slot, unsigned char s, unsigned char t) {
+    _GXTexWrapMode ws, wt;
     if (lbl_8054E21C == 0) {
-        new (&lbl_804C1EA8) K3D_texture();
+        __ct__11K3D_textureFv(&lbl_804C1EA8);
         lbl_8054E21C = 1;
     }
     K3D_texture* tex = &lbl_804C1EA8;
@@ -309,32 +355,36 @@ void K3D_S::SetSamplerBind(unsigned long obj, unsigned long slot, unsigned char 
     tex->b12 = t;
     tex->f4 = obj;
     void* img;
+    _GXTexFmt fmt;
+    _GXTexWrapMode wrapS, wrapT;
     unsigned short w, h;
-    unsigned char fmt, mip;
-    unsigned long wrapS, wrapT;
+    unsigned char mip;
     GXGetTexObjAll((void*)obj, &img, &w, &h, &fmt, &wrapS, &wrapT, &mip);
     SetSamplerBindAddressing(obj, s, t);
     SetSampler(tex, slot);
-    if (wrapS != GXGetTexObjWrapS((void*)obj) || wrapT != GXGetTexObjWrapT((void*)obj)) {
-        GXInitTexObjWrapMode((void*)obj, wrapS, wrapT);
+    wt = wrapT;
+    ws = wrapS;
+    if (ws != GXGetTexObjWrapS((void*)obj) || wt != GXGetTexObjWrapT((void*)obj)) {
+        GXInitTexObjWrapMode((void*)obj, ws, wt);
     }
 }
 
-// NONMATCHING: 92.1% switch-to-wrap mapping scheduled differently
+// Out-of-range s/t (> 2) leave the wrap mode uninitialised in the original too (no default case).
 void K3D_S::SetSamplerBindAddressing(unsigned long obj, unsigned char s, unsigned char t) {
-    unsigned long wS = 0, wT = 0;
+    void* o = (void*)obj;
+    _GXTexWrapMode wS, wT;
     switch (s) {
-        case 0: wS = 0; break;
-        case 1: wS = 1; break;
-        case 2: wS = 2; break;
+        case 0: wS = _GX_CLAMP; break;
+        case 1: wS = _GX_REPEAT; break;
+        case 2: wS = _GX_MIRROR; break;
     }
     switch (t) {
-        case 0: wT = 0; break;
-        case 1: wT = 1; break;
-        case 2: wT = 2; break;
+        case 0: wT = _GX_CLAMP; break;
+        case 1: wT = _GX_REPEAT; break;
+        case 2: wT = _GX_MIRROR; break;
     }
-    if (GXGetTexObjWrapS((void*)obj) != wS || GXGetTexObjWrapT((void*)obj) != wT) {
-        GXInitTexObjWrapMode((void*)obj, wS, wT);
+    if (wS != GXGetTexObjWrapS(o) || wT != GXGetTexObjWrapT(o)) {
+        GXInitTexObjWrapMode(o, wS, wT);
     }
 }
 
@@ -342,24 +392,24 @@ void K3D_S::SetSamplerBindAddressing(unsigned long obj, unsigned char s, unsigne
 // 2D pass setup
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 91.1% switch tables and call scheduling differ
+// the blend selector is compared signed (cmpwi): probably an enum in the original
 void K3D_S::RSPrepare2D(unsigned long a, unsigned long b, unsigned long c) {
     fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
     fn_8020AD6C(0);
-    FLD(unsigned long, this, 0x1AE2C) = 0;
-    FLD(unsigned long, this, 0x1AE30) = 0;
-    FLD(unsigned long, this, 0x1AE28) = 1;
+    m_2d2C = 0;
+    m_2d30 = 0;
+    m_2dFlag = 1;
     fn_8020B190(7, 0, 1, 7, 0);
     fn_8020B248(1);
-    switch (b) {
-        case 0: FLD(unsigned long, this, 0x1AE34) = 7; break;
-        case 1: FLD(unsigned long, this, 0x1AE34) = 6; break;
-        case 2: FLD(unsigned long, this, 0x1AE34) = 3; break;
-        case 3: FLD(unsigned long, this, 0x1AE34) = 2; break;
-        case 4: FLD(unsigned long, this, 0x1AE34) = 4; break;
-        case 5: FLD(unsigned long, this, 0x1AE34) = 1; break;
+    switch ((long)b) {
+        case 0: m_2dBlend = 7; break;
+        case 1: m_2dBlend = 6; break;
+        case 2: m_2dBlend = 3; break;
+        case 3: m_2dBlend = 2; break;
+        case 4: m_2dBlend = 4; break;
+        case 5: m_2dBlend = 1; break;
     }
-    FLD(unsigned long, this, 0x1AE28) = 1;
+    m_2dFlag = 1;
     switch (c & 0x30) {
         case 0x10: WGL_SetColorUpdate(0); WGL_SetAlphaUpdate(1); break;
         case 0x20: WGL_SetColorUpdate(1); WGL_SetAlphaUpdate(0); break;
@@ -385,110 +435,103 @@ void K3D_S::RSPrepare2D(unsigned long a, unsigned long b, unsigned long c) {
 // vertex arrays
 // ---------------------------------------------------------------------------------------------------------------
 
-// index into the index-buffer set for attribute group 'sh' (value from the high nibble of ibs+0x1C)
-#define IBS_SLOT(ibs, sh, out)                                                           \
-    do {                                                                                 \
-        unsigned long r_ = (FLD(unsigned long, ibs, 0x1C) >> (sh)) & 0xF;               \
-        out = (r_ < FLD(unsigned short, ibs, 0x10)) ? ((unsigned long*)FLD(void*, ibs, 0xC))[r_] : 0; \
-    } while (0)
+// element 'sh' of the index-buffer set (slot from the nibble of ibs+0x1C, 0 when out of range)
+#define IBS_ELEM(ibs, sh)                                                                            ((((FLD(unsigned long, ibs, 0x1C) >> (sh)) & 0xF) < FLD(unsigned short, ibs, 0x10))                  ? ((unsigned long*)FLD(void*, ibs, 0xC))[(FLD(unsigned long, ibs, 0x1C) >> (sh)) & 0xF]          : 0)
 
-// NONMATCHING: 71.4% per-attribute-group code follows the asm; register allocation and scheduling differ
 void K3D_S::SetGeometry(K3D_VertexFormat* vf, K3D_IndexBufferSet* ibs, K3D_VertexBuffer** vbs, unsigned long) {
     void* o = FLD(void*, this, 0x8E0);
     FLD(unsigned long, o, 0xC) = FLD(unsigned long, o, 0x8);
-    unsigned long vfm = FLD(unsigned long, vf, 0x20);
-    unsigned long m = FLD(unsigned long, FLD(void*, this, 0x104), 0x40) & vfm;
-    FLD(unsigned long, this, 0x424) = m;
-    FLD(unsigned long, this, 0x410) = (unsigned long)ibs;
-    m = m | (vfm & 0x600);
-    FLD(unsigned long, this, 0x424) = m;
-    FLD(unsigned long, this, 0x420) = m;
-    VCALL0(ibs, 4);
+    FLD(unsigned long, this, 0x424) = FLD(unsigned long, FLD(void*, this, 0x104), 0x40) & vf->attrMask;
+    FLD(unsigned long, this, 0x424) |= vf->attrMask & 0x600;
+    FLD(K3D_IndexBufferSet*, this, 0x410) = ibs;
+    FLD(unsigned long, this, 0x420) = FLD(unsigned long, this, 0x424);
+    ibs->Bind();
 
-    const unsigned long w = FLD(unsigned long, vf, 0x18);
-    unsigned long idx;
+    // position
+    K3D_VertexBuffer* vb = vbs[vf->attrMap >> 28];
+    FLD(unsigned long, this, 0x1AF8C) = IBS_ELEM(ibs, 28);
+    WGL_SetArray((_GXAttr)9, vb->data, (vb->flags & 1) ? 0 : 0xC);
 
-    // attribute 9 (POS)
-    void* vb0 = vbs[w >> 28];
-    IBS_SLOT(ibs, 28, idx);
-    FLD(unsigned long, this, 0x1AF8C) = idx;
-    WGL_SetArray((_GXAttr)9, FLD(void*, vb0, 0x28), (FLD(unsigned char, vb0, 0x24) & 1) ? 0 : 0xC);
-
-    // attribute 0xD (TEX0 style)
-    unsigned long g1 = (w >> 24) & 0xF;
-    if (g1 != 0xF) {
-        void* vb1 = vbs[g1];
-        IBS_SLOT(ibs, 24, idx);
-        FLD(unsigned long, this, 0x1AF90) = idx;
-        unsigned long t6;
-        if (FLD(unsigned char, vb1, 0x24) & 2) {
+    // texture coordinates 0 / 1 (TEX1 only with TEX0)
+    if (((vf->attrMap >> 24) & 0xF) != 0xF) {
+        vb = vbs[(vf->attrMap >> 24) & 0xF];
+        FLD(unsigned long, this, 0x1AF90) = IBS_ELEM(ibs, 24);
+        unsigned char st;
+        if (vb->flags & 2) {
             GXSetVtxAttrFmt(6, 0xD, 1, 3, 0xA);
-            t6 = 4;
+            st = 4;
         } else {
             GXSetVtxAttrFmt(6, 0xD, 1, 4, 0);
-            t6 = 8;
+            st = 8;
         }
-        void* p1 = (void*)((unsigned long)FLD(void*, vb1, 0x0) + (unsigned long)FLD(void*, vb1, 0x28));
-        WGL_SetArray((_GXAttr)0xD, p1, (FLD(unsigned char, vb1, 0x24) & 1) ? 0 : t6);
+        WGL_SetArray((_GXAttr)0xD, vb->data + vb->offset[0], (vb->flags & 1) ? 0 : st);
+        if (((vf->attrMap >> 20) & 0xF) != 0xF) {
+            vb = vbs[(vf->attrMap >> 20) & 0xF];
+            FLD(unsigned long, this, 0x1AF94) = IBS_ELEM(ibs, 20);
+            if (vb->flags & 2) {
+                GXSetVtxAttrFmt(6, 0xE, 1, 3, 0xA);
+                st = 4;
+            } else {
+                GXSetVtxAttrFmt(6, 0xE, 1, 4, 0);
+                st = 8;
+            }
+            WGL_SetArray((_GXAttr)0xE, vb->data + vb->offset[1], (vb->flags & 1) ? 0 : st);
+        } else {
+            FLD(unsigned long, this, 0x1AF94) = 0;
+        }
     } else {
         FLD(unsigned long, this, 0x1AF90) = 0;
         FLD(unsigned long, this, 0x1AF94) = 0;
     }
 
-    // attribute 0xE (TEX1 style)
-    unsigned long g2 = (w >> 20) & 0xF;
-    if (g2 != 0xF) {
-        void* vb2 = vbs[g2];
-        IBS_SLOT(ibs, 20, idx);
-        FLD(unsigned long, this, 0x1AF94) = idx;
-        unsigned long t6;
-        if (FLD(unsigned char, vb2, 0x24) & 2) {
-            GXSetVtxAttrFmt(6, 0xE, 1, 3, 0xA);
-            t6 = 4;
-        } else {
-            GXSetVtxAttrFmt(6, 0xE, 1, 4, 0);
-            t6 = 8;
-        }
-        void* p2 = (void*)((unsigned long)FLD(void*, vb2, 0x4) + (unsigned long)FLD(void*, vb2, 0x28));
-        WGL_SetArray((_GXAttr)0xE, p2, (FLD(unsigned char, vb2, 0x24) & 1) ? 0 : t6);
-    } else {
-        FLD(unsigned long, this, 0x1AF94) = 0;
-    }
-
-    // attribute 0xB (CLR0)
-    unsigned long g3 = (w >> 12) & 0xF;
-    if (g3 != 0xF) {
-        void* vb3 = vbs[g3];
-        IBS_SLOT(ibs, 12, idx);
-        FLD(unsigned long, this, 0x1AF98) = idx;
-        void* p3 = (void*)((unsigned long)FLD(void*, vb3, 0x8) + (unsigned long)FLD(void*, vb3, 0x28));
-        WGL_SetArray((_GXAttr)0xB, p3, (FLD(unsigned char, vb3, 0x24) & 1) ? 0 : 4);
+    // colours: the second colour set goes to CLR0 when the first one is absent
+    _GXAttr clr = (_GXAttr)0xB;
+    if (((vf->attrMap >> 12) & 0xF) != 0xF) {
+        vb = vbs[(vf->attrMap >> 12) & 0xF];
+        FLD(unsigned long, this, 0x1AF98) = IBS_ELEM(ibs, 12);
+        WGL_SetArray(clr, vb->data + vb->offset[2], (vb->flags & 1) ? 0 : 4);
+        clr = (_GXAttr)(clr + 1);
     } else {
         FLD(unsigned long, this, 0x1AF98) = 0;
     }
-
-    // attribute 0xC (CLR1)
-    unsigned long g4 = (w >> 8) & 0xF;
-    if (g4 != 0xF) {
-        void* vb4 = vbs[g4];
-        IBS_SLOT(ibs, 8, idx);
-        FLD(unsigned long, this, 0x1AF9C) = idx;
-        void* p4 = (void*)((unsigned long)FLD(void*, vb4, 0xC) + (unsigned long)FLD(void*, vb4, 0x28));
-        WGL_SetArray((_GXAttr)0xC, p4, (FLD(unsigned char, vb4, 0x24) & 1) ? 0 : 4);
+    if (((vf->attrMap >> 8) & 0xF) != 0xF) {
+        vb = vbs[(vf->attrMap >> 8) & 0xF];
+        FLD(unsigned long, this, 0x1AF9C) = IBS_ELEM(ibs, 8);
+        WGL_SetArray(clr, vb->data + vb->offset[3], (vb->flags & 1) ? 0 : 4);
     } else {
         FLD(unsigned long, this, 0x1AF9C) = 0;
     }
 
-    // attributes 0x15 / 0x16 / 0x17 (NBT style)
-    unsigned long g5 = (w >> 4) & 0xF;
-    if (g5 != 0xF) {
-        void* vb5 = vbs[g5];
-        WGL_SetArray((_GXAttr)0x15, FLD(void*, vb5, 0x28), (FLD(unsigned char, vb5, 0x24) & 1) ? 0 : 0x30);
-        void* vb6 = vbs[w & 0xF];
-        WGL_SetArray((_GXAttr)0x16, FLD(void*, vb6, 0x28), (FLD(unsigned char, vb6, 0x24) & 1) ? 0 : 0x24);
-        void* vb7 = vbs[g5 + 2];
-        if (!vb7) vb7 = vbs[g5];
-        WGL_SetArray((_GXAttr)0x17, FLD(void*, vb7, 0x28), (FLD(unsigned char, vb7, 0x24) & 1) ? 0 : 0x30);
+    // normals (offset -1 = shared quantised normal table)
+    if (((vf->attrMap >> 16) & 0xF) != 0xF) {
+        vb = vbs[(vf->attrMap >> 16) & 0xF];
+        FLD(unsigned long, this, 0x1AFA0) = IBS_ELEM(ibs, 16);
+        unsigned char st;
+        if (vb->flags & 2) {
+            GXSetVtxAttrFmt(6, 0xA, 0, 1, 6);
+            st = 3;
+        } else {
+            GXSetVtxAttrFmt(6, 0xA, 0, 4, 0);
+            st = 0xC;
+        }
+        if (vb->offset[4] == 0xFFFFFFFF) {
+            WGL_SetArray((_GXAttr)0xA, fn_802A39D4(UniqueNormalArray::po_GetInstance()), (vb->flags & 1) ? 0 : st);
+        } else {
+            WGL_SetArray((_GXAttr)0xA, vb->data + vb->offset[4], (vb->flags & 1) ? 0 : st);
+        }
+    } else {
+        FLD(unsigned long, this, 0x1AFA0) = 0;
+    }
+
+    // normal / binormal / tangent
+    if (((vf->attrMap >> 4) & 0xF) != 0xF) {
+        vb = vbs[(vf->attrMap >> 4) & 0xF];
+        WGL_SetArray((_GXAttr)0x15, vb->data, (vb->flags & 1) ? 0 : 0x30);
+        vb = vbs[vf->attrMap & 0xF];
+        WGL_SetArray((_GXAttr)0x16, vb->data, (vb->flags & 1) ? 0 : 0x24);
+        vb = vbs[((vf->attrMap >> 4) & 0xF) + 2];
+        if (!vb) vb = vbs[(vf->attrMap >> 4) & 0xF];
+        WGL_SetArray((_GXAttr)0x17, vb->data, (vb->flags & 1) ? 0 : 0x30);
     }
 }
 
@@ -507,7 +550,6 @@ void WGL_SetArray(_GXAttr attr, void* p, unsigned char stride) {
 // draw-level dispatch and render-state helpers
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 93.0% loop-invariant reloads and matrix temporaries ordered differently
 extern "C" void fn_8029B41C(const K3D_S* self, unsigned long id) {
     void (*draw)(unsigned long) = WGL_DrawLevel_Generic;
     K3D_S* g = lbl_8054E178;
@@ -515,10 +557,10 @@ extern "C" void fn_8029B41C(const K3D_S* self, unsigned long id) {
     void* obj = FLD(void*, g, 0x8E4);
     if (FLD(unsigned long, obj, 0x18) != 0) {
         unsigned long count = FLD(unsigned long, FLD(void*, g, 0x42C), 0x38);
-        unsigned long lastFlag = (count - 1) >= 1;
+        unsigned long lastFlag = (count - 1) != 0;
         unsigned long kId = (unsigned long)(unsigned char)FLD(unsigned long, g, 0x1B050) - 12;
         char* ent = (char*)FLD(void*, obj, 0x28);
-        for (unsigned long i = 0; i < FLD(unsigned long, FLD(void*, lbl_8054E178, 0x8E4), 0x18); i++) {
+        for (unsigned long i = 0; i < FLD(unsigned long, FLD(void*, lbl_8054E178, 0x8E4), 0x18); i++, ent += 0x34) {
             float m1[12];
             float nm[12];
             PSMTXConcat((float*)((char*)self + 0x1AF58), (float*)ent, m1);
@@ -532,21 +574,23 @@ extern "C" void fn_8029B41C(const K3D_S* self, unsigned long id) {
             unsigned long tm = FLD(unsigned long, lbl_8054E178, 0x1B058);
             if (tm) GXLoadTexMtxImm(ent, tm * 3 + 0x1E, 0);
             draw(id);
-            ent += 0x34;
         }
     } else {
         draw(id);
     }
 }
 
-// NONMATCHING: 78.2% cull-mode test branch layout differs
+// NONMATCHING: 95.5% logic verified; the target symbol ends with an extra dead 'blr' after the three tail calls
+// (probably a separate empty function at 0x8029B5BC merged into this symbol, like fn_8029B5C0 after it)
 extern "C" void fn_8029B568(const K3D_S* self, const K3D_material_atomic* m) {
     unsigned long f = FLD(unsigned long, self, 0x418);
     if (!(f & 4) || (m && (*(const unsigned short*)m & 0x80))) {
-        return fn_8020AD6C(0);
+        fn_8020AD6C(0);
+    } else if (FLD(unsigned long, self, 0x450) ^ (f & 8)) {
+        fn_8020AD6C(2);
+    } else {
+        fn_8020AD6C(1);
     }
-    unsigned long x = FLD(unsigned long, self, 0x450) ^ (f & 8);
-    fn_8020AD6C(x == 0 ? 1 : 2);
 }
 
 extern "C" void fn_8029B5C0() {}
@@ -555,43 +599,33 @@ extern "C" void fn_8029B5C0() {}
 // global cross-fade buffer
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 78.5% slot store and buffer address computation ordered differently
 void K3D_S::VP_SetGlobalCrossFade(K3D_tt_ViewPoint* vp) {
-    FLD(unsigned long, this, 0x1ADDC) = AFX_u32_ExternalGetTypeIdx(0xB);
-    if (FLD(unsigned long, this, 0x1ADDC) == 0xFFFFFFFF) {
+    if ((m_xfSlot = AFX_u32_ExternalGetTypeIdx(0xB)) == 0xFFFFFFFF) {
         if (!AFX_b_ExternalInit(0xB)) return;
-        unsigned long c = FLD(unsigned long, this, 0x1ADD8);
-        FLD(unsigned long, this, 0x1ADDC) = c;
-        FLD(unsigned long, this, 0x1ADD8) = c + 1;
+        m_xfSlot = m_xfCount++;
     }
-    unsigned long idx = FLD(unsigned long, this, 0x1ADDC);
-    if (idx == 0xFFFFFFFF) return;
-    float v = FLD(float, vp, 0x114);
-    FLD(float, FLD(void*, this, 0x1AFCC + idx * 4), 0x38) = v;
+    if (m_xfSlot != 0xFFFFFFFF) {
+        FLD(float, m_xfBuf[m_xfSlot], 0x38) = vp->f114;
+    }
 }
 
-// NONMATCHING: 78.0% lock/render argument register order differs
+
 extern "C" void fn_8029B664(K3D_S* self) {
-    unsigned long idx = FLD(unsigned long, self, 0x1ADDC);
-    if (idx == 0xFFFFFFFF) return;
-    K3D_S* g = lbl_8054E178;
-    AFX_S_External* b = (AFX_S_External*)FLD(void*, self, 0x1AFCC + idx * 4);
-    unsigned short w = (unsigned short)FLD(unsigned long, g, 0x870);
-    unsigned short h = (unsigned short)FLD(unsigned long, g, 0x874);
-    unsigned long lockAddr = b->u32_LockBuffer(0, w, h, (_GXTexFmt)6);
-    FLD(unsigned long, self, 0x1AFE0) = lockAddr;
-    if (b->b_IsBufferLocked(lockAddr)) {
-        b->RetreiveEFB(lockAddr, 0, 0, (_GXTexFmt)6, 1, 0);
+    if (self->m_xfSlot != 0xFFFFFFFF) {
+        AFX_S_External* b = self->m_xfBuf[self->m_xfSlot];
+        self->m_xfLock = b->u32_LockBuffer(0, (unsigned short)FLD(unsigned long, lbl_8054E178, 0x870),
+                                           (unsigned short)FLD(unsigned long, lbl_8054E178, 0x874), (_GXTexFmt)6);
+        if (b->b_IsBufferLocked(self->m_xfLock)) {
+            b->RetreiveEFB(self->m_xfLock, 0, 0, (_GXTexFmt)6, 1, 0);
+        }
     }
 }
 
-// NONMATCHING: 87.6% vtable call and buffer address computation ordered differently
 void K3D_S::VP_GlobalCrossFadeApply() {
-    unsigned long idx = FLD(unsigned long, this, 0x1ADDC);
-    if (idx != 0xFFFFFFFF) {
-        AFX_S_External* b = (AFX_S_External*)FLD(void*, this, 0x1AFCC + idx * 4);
-        VCALL0(b, 3);
-        b->UnlockBuffer(FLD(unsigned long, this, 0x1AFE0));
+    if (m_xfSlot != 0xFFFFFFFF) {
+        AFX_S_External* b = m_xfBuf[m_xfSlot];
+        b->vf0C();
+        b->UnlockBuffer(m_xfLock);
     }
 }
 

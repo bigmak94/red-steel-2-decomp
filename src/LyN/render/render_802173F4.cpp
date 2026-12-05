@@ -433,12 +433,12 @@ void K3D_S::RSDepthFunc(long func) {
     u1AE28 = 1;
 }
 
-// NONMATCHING: 81.6% the compiler computes the (u1AE2C != 0) argument first, the target computes the bool args right to left
 void K3D_S::RSDepthApplyAlways() {
     if (u1AE2C == 0 && u1AE30 != 0) {
         fn_8020A740(1, 7, 1);
     } else {
-        fn_8020A740(u1AE2C != 0, u1AE34, u1AE30 != 0);
+        fn_8020A740(u1AE2C ? (unsigned char)1 : (unsigned char)0, u1AE34,
+                    u1AE30 ? (unsigned char)1 : (unsigned char)0);
     }
     u1AE28 = 0;
 }

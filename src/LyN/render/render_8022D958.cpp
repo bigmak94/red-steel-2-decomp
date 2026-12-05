@@ -19,9 +19,6 @@ extern "C" char __vt__35K3D_UVModifier_TileAnimationFixedDT[];
 void MUL_MTX_42(float* dst, const float* a, const float* b);
 
 extern float lbl_8054F060;         // 0.0f
-extern float lbl_8054F078;         // 1.0f
-extern float lbl_8054F0DC;         // 0.5f (TileAnimation default period)
-extern double lbl_8054F058;        // 2^52 (unsigned int -> float conversion magic)
 extern char lbl_804A807C[];        // K3D heap manager
 extern char lbl_8045F9F0[];        // TileAnimation vtable
 extern char lbl_8042BFA8[];        // "K3D_UVModifier_TileAnimation"
@@ -29,13 +26,13 @@ extern char lbl_8042BFC8[];        // "K3D_UVModifier_TileAnimationFixedDT"
 
 inline void* operator new(unsigned long, void* p) { return p; }   // placement new (no <new> in lyn.h)
 
-// Virtual dispatch through the object's vptr: the slot at vtable + off (slot i = 8 + 4*i).
-inline void K3D_VCall(void* self, unsigned long off) {
-    (*(void (**)(void*))(*(char* volatile*)((char*)self + 0xC) + off))(self);
-}
-inline void K3D_VCallPlain(void* self, unsigned long off) {
-    (*(void (**)(void*))(*(char**)((char*)self + 0xC) + off))(self);
-}
+// Virtual calls go through a real virtual class: CodeWarrior places the vptr after the 0xC bytes of data that
+// precede the first virtual, so the vptr is at +0xC and `this` is passed unchanged (slot i at 8 + 4*i).
+struct K3D_UVVObj {
+    char hdr[0xC];
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6();
+};
 
 class K3D_UVModifier {
 public:
@@ -114,10 +111,9 @@ void K3D_UVModifier_Scale::Copy(const K3D_UVModifier_Scale* o) {
 
 // ---- TileAnimation -----------------------------------------------------------------------------
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 K3D_UVModifier_TileAnimation::K3D_UVModifier_TileAnimation() : K3D_UVModifier(4) {
     vptr = lbl_8045F9F0;
-    K3D_VCall(this, 0x20);
+    ((K3D_UVVObj*)this)->v6();      // Reset
 }
 
 extern "C" void* __dt__28K3D_UVModifier_TileAnimationFv(void* self, short del) {
@@ -129,7 +125,6 @@ extern "C" unsigned long fn_8022DAD0(const K3D_UVModifier_TileAnimation* self) {
     return 2;
 }
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 unsigned long K3D_UVModifier_TileAnimation::u32_Load(char* s) {
     char* p = s;
     p += K3D_UVModifier::u32_Load(s);
@@ -137,7 +132,7 @@ unsigned long K3D_UVModifier_TileAnimation::u32_Load(char* s) {
     cntA = fn_8002CC1C(&p, 2, 0);
     cntB = fn_8002CC1C(&p, 2, 0);
     period = fn_8002CE54(&p, 2, 0);
-    K3D_VCall(this, 0x1C);
+    ((K3D_UVVObj*)this)->v5();      // Reinit
     return (unsigned long)(p - s);
 }
 
@@ -149,13 +144,11 @@ const char* K3D_UVModifier_TileAnimation::pstr_GetClassName() const {
     return lbl_8042BFA8;
 }
 
-// NONMATCHING: 54% store order (the two u16 stores come after the float) and vptr register
 void K3D_UVModifier_TileAnimation::Reset() {
-    float half = lbl_8054F0DC;
     cntA = 4;
     cntB = 4;
-    period = half;
-    K3D_VCallPlain(this, 0x1C);
+    period = 0.5f;
+    ((K3D_UVVObj*)this)->v5();      // Reinit
 }
 
 long K3D_UVModifier_TileAnimation::Update(float dt, unsigned long ul) {
@@ -170,22 +163,39 @@ long K3D_UVModifier_TileAnimation::Update(float dt, unsigned long ul) {
     return 0;
 }
 
-// NONMATCHING: 76% return-branch layout and float scheduling (+24 bytes: wrap blocks duplicated)
+// Reinit (vtable slot +0x1C): steps = 1/count, UV matrix = scale(stepU, stepV) with the tile offset at (0, 1),
+// timer restarted from |period|. Writing the steps first, then copying them into the matrix, gives the
+// target's register allocation (locals for 1/count only reach 98.8%). Float constants are literals: an
+// extern float label may alias the members and forces reloads.
+extern "C" void fn_8022DC54(K3D_UVModifier_TileAnimation* self) {
+    self->stepU = 1.0f / self->cntA;
+    self->stepV = 1.0f / self->cntB;
+    self->u = 0.0f;
+    self->v = 1.0f;
+    self->f20 = 0.0f;
+    self->f24 = 0.0f;
+    self->sx = self->stepU;
+    self->f2C = 0.0f;
+    self->f34 = 0.0f;
+    self->sy = self->stepV;
+    self->timer = fn_80016250(self->period);
+}
+
 void K3D_UVModifier_TileAnimation::Tick() {
-    if (period < lbl_8054F060) {
+    if (period < 0.0f) {
         u = u - stepU;
-        if (!(u <= lbl_8054F060)) return;
-        u = lbl_8054F078;
+        if (!(u <= 0.0f)) return;
+        u = 1.0f;
         v = v + stepV;
-        if (!(v >= lbl_8054F078)) return;
-        v = lbl_8054F060;
+        if (!(v >= 1.0f)) return;
+        v = 0.0f;
     } else {
         u = u + stepU;
-        if (!(u >= lbl_8054F078)) return;
-        u = lbl_8054F060;
+        if (!(u >= 1.0f)) return;
+        u = 0.0f;
         v = v - stepV;
-        if (!(v <= lbl_8054F060)) return;
-        v = lbl_8054F078;
+        if (!(v <= 0.0f)) return;
+        v = 1.0f;
     }
 }
 
@@ -203,13 +213,11 @@ void K3D_UVModifier_TileAnimation::Apply(float dt, unsigned long ul, float* out)
     MUL_MTX_42(out, &sx, b);
 }
 
-// NONMATCHING: 93% original has a redundant frsp after the period store
 void K3D_UVModifier_TileAnimation::SetSpeed(float s) {
     period = s;
-    timer = fn_80016250(s);
+    timer = fn_80016250(period);
 }
 
-// NONMATCHING: 86% store order of u around the unsigned-to-float conversion
 void K3D_UVModifier_TileAnimation::SetCurrent(unsigned long idx) {
     unsigned long total = (unsigned long)cntA * (unsigned long)cntB;
     unsigned long x, y;
@@ -220,10 +228,8 @@ void K3D_UVModifier_TileAnimation::SetCurrent(unsigned long idx) {
         y = idx / cntA;
         x = idx - y * cntA;
     }
-    float fx = x;
-    float fy = y;
-    u = fx * stepU;
-    v = lbl_8054F078 - fy * stepV;
+    u = (float)x * stepU;
+    v = 1.0f - (float)y * stepV;
     timer = fn_80016250(period);
 }
 
@@ -257,35 +263,11 @@ void K3D_UVModifier_TileAnimation::Copy(const K3D_UVModifier_TileAnimation* o) {
     stepV = o->stepV;
 }
 
-// Reinit: rebuild the matrix steps from the counts, restart the timer from |period|.
-// NONMATCHING: 42% unsigned-to-float uses the compiler's own 2^52 constant instead of lbl_8054F058, store order differs
-extern "C" void fn_8022DC54(K3D_UVModifier_TileAnimation* self) {
-    unsigned long a = self->cntA;
-    unsigned long b = self->cntB;
-    float fa = a;
-    float fb = b;
-    float inv;
-    self->u = lbl_8054F060;
-    self->v = lbl_8054F078;
-    self->f20 = lbl_8054F060;
-    self->f24 = lbl_8054F060;
-    inv = lbl_8054F078 / fa;
-    self->stepU = inv;
-    self->sx = inv;
-    self->f2C = lbl_8054F060;
-    self->f34 = lbl_8054F060;
-    inv = lbl_8054F078 / fb;
-    self->stepV = inv;
-    self->sy = inv;
-    self->timer = fn_80016250(self->period);
-}
-
 // ---- TileAnimationFixedDT ----------------------------------------------------------------------
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 K3D_UVModifier_TileAnimationFixedDT::K3D_UVModifier_TileAnimationFixedDT() : K3D_UVModifier(8) {
     vptr = __vt__35K3D_UVModifier_TileAnimationFixedDT;
-    K3D_VCall(this, 0x20);
+    ((K3D_UVVObj*)this)->v6();      // Reset
 }
 
 K3D_UVModifier_TileAnimationFixedDT::K3D_UVModifier_TileAnimationFixedDT(const K3D_UVModifier_TileAnimationFixedDT& o) {
@@ -302,7 +284,6 @@ extern "C" unsigned long fn_8022E0C0(const K3D_UVModifier_TileAnimationFixedDT* 
     return 2;
 }
 
-// NONMATCHING: 99% vptr loaded into r4 instead of r12 before the virtual call
 unsigned long K3D_UVModifier_TileAnimationFixedDT::u32_Load(char* s) {
     char* p = s;
     p += K3D_UVModifier::u32_Load(s);
@@ -310,7 +291,7 @@ unsigned long K3D_UVModifier_TileAnimationFixedDT::u32_Load(char* s) {
     cntA = fn_8002CC1C(&p, 2, 0);
     cntB = fn_8002CC1C(&p, 2, 0);
     step = fn_8002CCDC(&p, 2, 0, 0);
-    K3D_VCall(this, 0x1C);
+    ((K3D_UVVObj*)this)->v5();      // Reinit
     return (unsigned long)(p - s);
 }
 
