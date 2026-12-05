@@ -84,22 +84,20 @@ unsigned long MDF_MdfRefGet_C(MDF* m) {
 }
 
 // ---- 0x80123430  (VM native: register an MDF reference in the ref tables, returns pc + 4)
-// NONMATCHING: 82.3% register allocation and scheduling of the ref-table tail (logic verified)
+// NONMATCHING: 92.0% addis into r3 instead of r4 and operand scheduling of the index/type shifts (logic verified)
 extern "C" char* fn_80123430(char* pc) {
     unsigned long x = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
     if (x & 1) {
         if (x & 0x10000) {
-            x = fn_80076DE4(lbl_8054DD84, lbl_8054DD84->sub0C + 0x18, (x & 0xFFFF0000) >> 17, (x & 0xFFFF) >> 1);
+            x = fn_80076DE4(lbl_8054DD84, lbl_8054DD84->sub0C + 0x18, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
         } else {
-            x = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (x & 0xFFFF0000) >> 17, (x & 0xFFFF) >> 1);
+            x = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
         }
     }
     *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
     unsigned long ref = MDF_MdfRefGet_C((MDF*)x);
     *(unsigned long*)(lbl_8054DE18 + lbl_8054DE20) = ref;
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 = lbl_8054DE20 + 4;
     return pc + 4;
 }
@@ -368,14 +366,14 @@ extern "C" void fn_80123B60(MDF_Self* self) {
 }
 
 // ---- 0x80123D2C  (VM native: push the value at cur+0xE0, returns pc + 4)
-// NONMATCHING: 84.4% register allocation and reload order around the ref update (logic verified)
+// NONMATCHING: 90.5% operand scheduling of the index/type shifts and addis base register (logic verified)
 extern "C" char* fn_80123D2C(char* pc) {
     unsigned long x = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
     if (x & 1) {
         if (x & 0x10000) {
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, lbl_8054DD84->sub0C + 0x18, (x & 0xFFFF0000) >> 17, (x & 0xFFFF) >> 1);
+            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, lbl_8054DD84->sub0C + 0x18, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
         } else {
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (x & 0xFFFF0000) >> 17, (x & 0xFFFF) >> 1);
+            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
         }
     }
     unsigned long cur = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);

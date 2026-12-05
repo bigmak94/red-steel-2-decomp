@@ -503,14 +503,17 @@ extern "C" void fn_801E9864(void* a) {
 
 // Factory: builds the object for file->kind (1,2,5,3,7,6,8), checks it with the file, registers it.
 // Every kind carries its own copy of the check (one block per kind, in this if-chain order).
-// NONMATCHING: 83% the target reloads o->ft for each of fc/f8 on each kind; the compiler hoists it once
+// Factory: builds the object for file->kind (1,2,5,3,7,6,8), checks it with the file, registers it.
+// Every kind carries its own copy of the check (one block per kind, in this if-chain order).
+// NONMATCHING: 85% o->ft is hoisted into r5 before the argument moves (target loads it into r12 after them); register numbers of file/result/o differ
 extern "C" void* fn_801E98B0(void* fp) {
     SLib_file* file = (SLib_file*)fp;
     void* result = 0;
+    SLib_file* o;
     unsigned long kind = file->kind8;
     if (kind == 1) {
         void* mem = fn_80076B78(0x10);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(fn_801E039C(mem, 1));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -519,7 +522,7 @@ extern "C" void* fn_801E98B0(void* fp) {
         }
     } else if (kind == 2) {
         void* mem = fn_80076B78(0x10);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(fn_801E039C(mem, 2));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -528,7 +531,7 @@ extern "C" void* fn_801E98B0(void* fp) {
         }
     } else if (kind == 5) {
         void* mem = fn_80076B78(0x44);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(fn_801CF26C(mem));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -537,7 +540,7 @@ extern "C" void* fn_801E98B0(void* fp) {
         }
     } else if (kind == 3) {
         void* mem = fn_80076B78(0x144);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(fn_801CAF9C(mem));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -546,7 +549,7 @@ extern "C" void* fn_801E98B0(void* fp) {
         }
     } else if (kind == 7) {
         void* mem = fn_80076B78(0x38);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(fn_801DA710(mem));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -555,7 +558,7 @@ extern "C" void* fn_801E98B0(void* fp) {
         }
     } else if (kind == 6) {
         void* mem = fn_80076B78(0x24);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(__ct__8SLib_micFv(mem));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -564,7 +567,7 @@ extern "C" void* fn_801E98B0(void* fp) {
         }
     } else if (kind == 8) {
         void* mem = fn_80076B78(0x18);
-        SLib_file* o = (SLib_file*)mem;
+        o = (SLib_file*)mem;
         if (mem != 0) o = (SLib_file*)(fn_801EA2DC(mem));
         if (o->ft->fc(o, file) != 0) {
             result = o;
@@ -577,31 +580,30 @@ extern "C" void* fn_801E98B0(void* fp) {
     if (result != 0) {
         ((SLib*)lbl_8054E004)->RegisterOneFile((const SLib_file*)result);
     } else {
+        if (result != 0) ((SLib_file*)result)->ft->f8((SLib_file*)result, 1);
         result = 0;
     }
     return result;
 }
 
-// NONMATCHING: 87% list-selection branch layout and the o->ft reload for the final f8 call
+// NONMATCHING: 97.8% the final file->ft->f8 call reads ft into r5 before the argument moves (target: after them)
 extern "C" void fn_801E9C3C(void* self, void* fp) {
     if (fp == 0) return;
     SLib_file* file = (SLib_file*)fp;
     if (fn_80031E0C(file) == 0) return;
     ((SLib*)self)->UnregisterOneFile(file);
     fn_801B7610(self, 1);
+    unsigned long i;
     for (unsigned long r30 = 0; r30 < 3; r30++) {
         SLib_g* g = (SLib_g*)lbl_8054E004;
         SLib_list* list;
-        if (r30 == 1) {
-            list = (SLib_list*)&g->listB;
-        } else if (r30 == 2) {
-            list = (SLib_list*)&g->listC;
-        } else if (r30 == 0) {
-            list = (SLib_list*)&g->listA;
-        } else {
-            list = 0;
+        switch (r30) {
+        case 1: list = (SLib_list*)&g->listB; break;
+        case 2: list = (SLib_list*)&g->listC; break;
+        case 0: list = (SLib_list*)&g->listA; break;
+        default: list = 0; break;
         }
-        for (unsigned long i = 0; i < list->size(); i++) {
+        for (i = 0; i < list->size(); i++) {
             SLib_instance* o = list->get(i);
             if (o->file == (void*)file) {
                 if (o->flags & 2) {

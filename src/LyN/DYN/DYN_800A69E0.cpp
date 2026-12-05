@@ -141,28 +141,30 @@ extern float lbl_8054F158;                                     // FLT_MAX (initi
 
 // ---------------------------------------------------------------------------------------------
 
-// NONMATCHING: 42.7% target selects box/ellipse extents with fsel; not reproduced (logic verified)
+// NONMATCHING: 97.9% target keeps the shape type read as lbzx and re-derives the record pointer in each case; logic verified
 float DYN::f32_GetSize(long i) {
     if (i >= nShapes) return -1.0f;
-    DYN_Shape_* s = &shapes[i];
-    switch (s->type) {
+    float dflt = -1.0f;
+    unsigned char* base = (unsigned char*)shapes;
+    unsigned long off = i * 0x28;
+    switch (base[off]) {
     case 0:
-        return s->v[0];
+        return *(float*)(base + i * 0x28 + 0x10);
     case 1: {
+        DYN_Shape_* s = (DYN_Shape_*)(base + i * 0x28);
         float d0 = s->v[3] - s->v[0];
-        float d2 = s->v[5] - s->v[2];
         float d1 = s->v[4] - s->v[1];
-        float t = d0 - d1;
-        float m = (t >= 0.0f) ? d0 : d1;
-        float u = m - d2;
-        return (u >= 0.0f) ? m : d2;
+        float d2 = s->v[5] - s->v[2];
+        float m = (float)__fsel(d0 - d1, d0, d1);
+        return (float)__fsel(m - d2, m, d2);
     }
     case 2: {
-        float m = (s->v[0] - s->v[1] >= 0.0f) ? s->v[0] : s->v[1];
-        return (m - s->v[2] >= 0.0f) ? m : s->v[2];
+        DYN_Shape_* s = (DYN_Shape_*)(base + i * 0x28);
+        float m = (float)__fsel(s->v[0] - s->v[1], s->v[0], s->v[1]);
+        return (float)__fsel(m - s->v[2], m, s->v[2]);
     }
     }
-    return -1.0f;
+    return dflt;
 }
 
 void DYN::DirtyPos() {
@@ -292,39 +294,44 @@ extern "C" long fn_800A6D60(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_V
     return n != self->maxPush;
 }
 
-// NONMATCHING: 86.9% vector-copy registers (f0 vs f1) and saved-register set differ
+// NONMATCHING: 98.4% argument order of the pos pointer in the report distance call; logic verified
 extern "C" long fn_800A7014(DYN* self) {
     OBJ_Mat_* m = fn_8006D108(self->obj, 1, 1);
     MTH_tt_Vector3 pos;
-    MTH_M_VecCopy(&pos, &m->pos);
+    {
+        register char* _d = (char*)&pos;
+        register char* _s = (char*)&m->pos;
+        register float _q;
+        register float _p;
+        asm { psq_l _p, 0(_s), 0, 0; psq_st _p, 0(_d), 0, 0; psq_l _q, 8(_s), 1, 0; psq_st _q, 8(_d), 1, 0 }
+    }
     self->prevCount = self->reportCount;
     unsigned long flags = 0x10;
     fn_800A5568(self, 0, 0, &flags);
     long prev = self->prevCount;
     if ((unsigned long)self->reportCount == (unsigned long)prev) return 0;
+    long off;
     long best = -1;
     float bestD = lbl_8054F158;
     if (flags & 1) {
-        long off = prev * 0xe8;
-        for (long k = prev; k < self->reportCount; k++) {
-            DYN_tt_Report_* r = (DYN_tt_Report_*)((char*)self->reports + off);
-            if (r->flags & 0x80000000) {
+        off = prev * 0xe8;
+        for (long k = prev; k < self->reportCount; k++, off += 0xe8) {
+            if (((DYN_tt_Report_*)((char*)self->reports + off))->flags & 0x80000000) {
                 MTH_tt_Vector3 t;
-                fn_80010CE0(&t, &r->pos, &fn_8006D108(self->obj, 1, 1)->pos);
+                fn_80010CE0(&t, &((DYN_tt_Report_*)((char*)self->reports + off))->pos, &fn_8006D108(self->obj, 1, 1)->pos);
                 float mag = PSVECMag(&t);
                 if (mag < bestD) {
                     bestD = mag;
                     best = k;
                 }
             }
-            off += 0xe8;
         }
     }
     if (best == -1) return 0;
     DYN_tt_Report_* rep = self->reports + best;
     rep->took = 1;
     self->tookCount += 1;
-    if (self->head == -1) {
+    if ((unsigned long)self->head == 0xFFFFFFFF) {
         self->head = rep - self->reports;
         self->first = rep - self->reports;
         rep->next = -1;
@@ -356,7 +363,7 @@ void DYN::InitSnP() {
     if (RegisterToSnPIfApplyable()) ABBoxCoords();
 }
 
-// NONMATCHING: 84.0% size short by 56 bytes; compare chain and frame layout differ (logic verified)
+// NONMATCHING: 87.9% noFlag computed after the call and loop register set differ; logic verified
 void DYN::ABBoxCoords() {
     MTH_tt_Box acc;
     MTH_tt_Box t;
@@ -372,13 +379,13 @@ void DYN::ABBoxCoords() {
             unsigned long noFlag = (s->flags & 1) == 0;
             switch (s->type) {
             case 0:
-                MTH_ComputeAABoxSphere((MTH_tt_Sphere*)((char*)s + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
+                MTH_ComputeAABoxSphere((MTH_tt_Sphere*)((char*)&shapes[i] + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
                 break;
             case 2:
-                MTH_ComputeAABoxEllipse((MTH_tt_Ellipse*)((char*)s + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
+                MTH_ComputeAABoxEllipse((MTH_tt_Ellipse*)((char*)&shapes[i] + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
                 break;
             case 1:
-                MTH_ComputeAABoxBox((const MTH_tt_Box*)((char*)s + 4), &t, (const MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
+                MTH_ComputeAABoxBox((const MTH_tt_Box*)((char*)&shapes[i] + 4), &t, (const MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
                 break;
             default:
                 fn_80017540(&t.a, 0.0f, 0.0f, 0.0f);
@@ -462,12 +469,13 @@ void DYN::AddUncol(OBJ* o) {
     uncolCount += 1;
 }
 
-// NONMATCHING: 88.3% loop and null-check layout (CTR loop shape differs)
+// NONMATCHING: 96.5% null-list test emitted as beqlr (target bne + blr)
 void DYN::RemoveUncol(OBJ* o) {
     if (!o) return;
+    unsigned long n;
     OBJ** list = uncol;
-    unsigned long n = uncolCount;
     if (list != 0) {
+        n = uncolCount;
         for (unsigned long k = 0; k < n; k++) {
             if (list[k] == o) {
                 if (k != n - 1) list[k] = list[n - 1];
@@ -478,15 +486,14 @@ void DYN::RemoveUncol(OBJ* o) {
     }
 }
 
-// NONMATCHING: 89.8% loop bound check layout differs
+// NONMATCHING: 99.8% early-return block shared differently (o==0 jumps to the list-null block)
 extern "C" long fn_800A78B8(DYN* self, OBJ* o) {
     if (o != 0) {
         OBJ** list = self->uncol;
-        if (list != 0) {
-            unsigned long n = self->uncolCount;
-            for (unsigned long i = 0; i < n; i++) {
-                if (list[i] == o) return 1;
-            }
+        if (list == 0) return 0;
+        unsigned long n = self->uncolCount;
+        for (unsigned long i = 0; i < n; i++) {
+            if (list[i] == o) return 1;
         }
     }
     return 0;

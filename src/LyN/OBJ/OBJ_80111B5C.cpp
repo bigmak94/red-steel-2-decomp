@@ -6,6 +6,7 @@
 
 struct MTH_tt_TrMatrix { float f[36]; };        // 0x90 bytes: two 4x4 blocks + 4 floats
 struct OBJ;
+struct OBJ_tt_Hierarchy;
 struct MDF;
 struct ViD;
 struct BV_BoundingVolume;
@@ -21,7 +22,8 @@ struct OBJHie { OBJ* owner; OBJ* f4; unsigned long f8; MTH_tt_TrMatrix* local; }
 // Engine object, 0x9C bytes (pool element size).
 struct OBJ {
     MTH_tt_TrMatrix* cur;                       // 0x00 matrix array (count from flags 0x80 / 0x100)
-    char p04[4];
+    unsigned char b04;
+    char p05[3];
     OBJHie* hie;                                // 0x08
     char p0c[4];
     unsigned long f10;                          // 0x10 (zeroed by AllocMatrix)
@@ -75,7 +77,7 @@ struct OBJ {
     unsigned long u32_ModifierFindByType(unsigned short type, unsigned long start);
     void HieReinit();
     void HieChangeReference(OBJ* a, OBJ* b);
-    void HieDuplicate(OBJHie* h);
+    void HieDuplicate(OBJ_tt_Hierarchy* h);
     void RestoreMatrixFromInit();
     void UpdateDisplayMatrix();
     void UpdateBVChange(BV_BoundingVolume* bv);
@@ -217,8 +219,11 @@ extern "C" void fn_800B43B4(OBJ* o, TOOarray* list, unsigned long flag);
 extern "C" void fn_8011D2E8(void* p, OBJ* child);
 extern "C" void fn_80083024(const char* fmt, ...);
 extern "C" void* __ct__3OBJFv(void* mem);
+// NONMATCHING: 97.7% register/scheduling (carried from earlier pass)
 extern "C" void fn_80112968(OBJ* self, unsigned long a, unsigned long b);
+// NONMATCHING: 90.6% pool-alloc register numbering (p/i/align/dataOff) and ctr-loop/ok branch layout
 extern "C" OBJ* fn_801130B0(unsigned long size);
+// NONMATCHING: 98.8% register numbering (carried from earlier pass)
 extern "C" OBJ* fn_8011326C(OBJChunk* c);
 extern "C" LOA_tt_KeyAdr* LOA_pt_KeySearchAddress(unsigned long key, unsigned long x);
 extern "C" void LOA_AddAddress(unsigned long key, void* addr);
@@ -226,6 +231,7 @@ void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* s);
 void MTH_TrMatrixMul(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a, const MTH_tt_TrMatrix* b);
 
 // ---- Matrix re-allocation -------------------------------------------------------------------------------------
+// NONMATCHING: 98.7% register/scheduling (carried from earlier pass)
 void OBJ::AfterMatrixReAlloc() {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
@@ -234,6 +240,7 @@ void OBJ::AfterMatrixReAlloc() {
     }
 }
 
+// NONMATCHING: 93.3% register/scheduling (carried from earlier pass)
 void OBJ::AllocMatrix(MTH_tt_TrMatrix* init) {
     f10 = 0;
     unsigned long count = 1;
@@ -276,6 +283,7 @@ void OBJ::ResetRenderModifiers(unsigned long a) {
     }
 }
 
+// NONMATCHING: 99.0% register/scheduling (carried from earlier pass)
 void OBJ::ResetApplyRenderModifiers(unsigned long a) {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
@@ -293,6 +301,7 @@ void OBJ::ResetApplyRenderModifiers(unsigned long a) {
     }
 }
 
+// NONMATCHING: 99.0% register/scheduling (carried from earlier pass)
 void OBJ::ResetApplyRenderSameTypeModifiers(OBJ* src, unsigned long a) {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
@@ -311,6 +320,7 @@ void OBJ::ResetApplyRenderSameTypeModifiers(OBJ* src, unsigned long a) {
     }
 }
 
+// NONMATCHING: 93.4% 24-byte shortfall, block layout (carried from earlier pass)
 void OBJ::RestoreApplyRenderModifiers(unsigned long a) {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
@@ -342,18 +352,14 @@ void OBJ::RestoreApplyRenderModifiers(unsigned long a) {
 
 // Removes the entries of list[] whose filter test fails (swap-with-last); returns the new count.
 extern "C" unsigned long fn_80112198(OBJ** arr, unsigned long n) {
-    unsigned long i = 0;
-    while (n > i) {
+    for (unsigned long i = 0; n > i; i++) {
         OBJ* o = arr[i];
-        if (o != 0) {
-            if (lbl_8054DD84->b_TestFilterObject(o) != 0) {
-                i++;
-                continue;
-            }
+        if (o == 0 || lbl_8054DD84->b_TestFilterObject(o) == 0) {
+            OBJ* last = arr[n - 1];
+            n--;
+            arr[i] = last;
+            i--;
         }
-        OBJ* last = arr[n - 1];
-        n--;
-        arr[i] = last;
     }
     return n;
 }
@@ -398,6 +404,7 @@ void OBJ::ChangeRefPass() {
     fn_80025170(&lbl_8054DD84->listB);
 }
 
+// NONMATCHING: 91.8% 16-byte shortfall, register/scheduling (carried from earlier pass)
 void OBJ::Reinit() {
     unsigned long v = f14;
     f18 &= ~0x10ul;
@@ -462,6 +469,7 @@ void OBJ::UpdateSectoApply(unsigned long a) {
 }
 
 // ---- Inherit flags ----------------------------------------------------------------------------------------------
+// NONMATCHING: 94.8% register/scheduling (carried from earlier pass)
 void OBJ::UpdateInheritApplyFlag() {
     unsigned long ok = (f14 & 0x8) != 0;
     MDF* m5 = f8c;
@@ -491,6 +499,7 @@ void OBJ::UpdateInheritApplyFlag() {
     }
 }
 
+// NONMATCHING: 95.3% 4-byte shortfall, register/scheduling (carried from earlier pass)
 void OBJ::UpdateInheritRenderFlag() {
     unsigned long ok = (f14 & 0x20) != 0;
     MDF* m5 = f8c;
@@ -541,6 +550,7 @@ extern "C" void fn_80112968(OBJ* self, unsigned long a, unsigned long b) {
 
 extern "C" unsigned long fn_80112ABC() { return 0; }
 
+// NONMATCHING: 99.1% register/scheduling (carried from earlier pass)
 void OBJ::ChangeControlRender(unsigned long a) {
     if (a) UpdateDisplayMatrix();
     UpdateRenderState(0);
@@ -558,6 +568,7 @@ void OBJ::ChangeControlRender(unsigned long a) {
 }
 
 // ---- Duplicate ------------------------------------------------------------------------------------------------
+// NONMATCHING: 94.1% obj/c stack-slot and register numbering; ListC search loop keeps CTR counter and hoisted count (target re-reads count each pass); 28-byte shortfall
 OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, unsigned long key) {
     HeapStk* hs = fn_80007368(lbl_804A807C);
     hs->cur = 1;
@@ -596,13 +607,12 @@ OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, u
         hs->cur = hs->a[hs->top];
     }
 
-    OBJ* tmpObj = obj;
-    OBJ* tmpSrc = this;
-    fn_80025230(&lbl_8054DD84->listB, &tmpObj);
-    fn_80025230(&lbl_8054DD84->listB, &tmpSrc);
+    OBJ* src = this;
+    fn_80025230(&lbl_8054DD84->listB, &obj);
+    fn_80025230(&lbl_8054DD84->listB, &src);
 
-    obj->f10 = f10;
     obj->f14 = f14;
+    obj->f10 = f10;
     obj->f14 |= 0x800;
     obj->f18 = f18;
     obj->f18 &= ~0x20000000ul;
@@ -619,11 +629,11 @@ OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, u
     obj->b78 = b78;
     obj->b28 = b28;
     obj->b29 = b29;
-    obj->p2b = 0;
+    obj->b04 = b04;
     obj->b2a = b2a;
     obj->b75 = b75;
     obj->AllocMatrix(cur);
-    obj->HieDuplicate(hie);
+    obj->HieDuplicate((OBJ_tt_Hierarchy*)hie);
 
     if (mtx) {
         if (obj->hie && obj->hie->f4 && (obj->f14 & 0x80)) {
@@ -636,11 +646,13 @@ OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, u
         } else {
             fn_8010FB3C(obj, mtx);
         }
-        if (obj->pt_GetMatrixOld() != mtx) memcpy(obj->pt_GetMatrixOld(), mtx, 0x90);
+        MTH_tt_TrMatrix* old = obj->pt_GetMatrixOld();
+        if (old != mtx) memcpy(old, mtx, 0x90);
     } else {
         fn_8010FB3C(obj, pt_GetMatrixInit());
         MTH_tt_TrMatrix* g = fn_8006D108(this, 1, 1);
-        if (obj->pt_GetMatrixOld() != g) memcpy(obj->pt_GetMatrixOld(), g, 0x90);
+        MTH_tt_TrMatrix* old = obj->pt_GetMatrixOld();
+        if (old != g) memcpy(old, g, 0x90);
     }
 
     obj->f80 = (OBJ*)lbl_8054DD84->f0c;
@@ -681,7 +693,8 @@ extern "C" void* fn_801130A8() { return 0; }
 extern "C" OBJ* fn_801130B0(unsigned long size) {
     (void)size;
     OBJPool* p = lbl_8054DD94;
-    for (unsigned long i = 0; i < p->n; i++) {
+    unsigned long i;
+    for (i = 0; i < p->n; i++) {
         OBJ* e = fn_8011326C((OBJChunk*)p->chunks[i]);
         if (e) return e;
     }
@@ -699,34 +712,40 @@ extern "C" OBJ* fn_801130B0(unsigned long size) {
         if (base == 0) base = (char*)c + 0x10;
         c->base = base;
         unsigned long cnt = c->count;
-        for (unsigned long k = 0; k + 1 < cnt; k++) *(unsigned long*)(base + k * 0x9c) = k + 1;
+        for (unsigned long k = 0; k < cnt - 1; k++) *(unsigned long*)(base + k * 0x9c) = k + 1;
         *(unsigned long*)(base + (cnt - 1) * 0x9c) = 0xFFFFFFFF;
     }
-    long ok = 1;
+    long ok;
     if (p->chunks == 0 || p->n == p->cap) {
         unsigned long nc = (p->cap * 3) / 2 + 4;
         if (nc > p->cap * 2) nc = p->cap * 2;
         if (nc < 4) nc = 4;
         ok = fn_8006F374(p, nc);
+    } else {
+        ok = 1;
     }
     if (ok) {
         p->chunks[p->n] = c;
         fn_80111A7C(p, p->n + 1);
     }
-    return fn_8011326C(p->chunks[p->n - 1]);
+    unsigned long last = p->n - 1;
+    return fn_8011326C(p->chunks[last]);
 }
 
 // Pops the head of a pool chunk (free list of 0x9C elements); returns 0 when the chunk is full.
 extern "C" OBJ* fn_8011326C(OBJChunk* c) {
     unsigned long h = c->head;
     if (h == 0xFFFFFFFF) return 0;
-    char* e = c->base + h * 0x9c;
+    char* base = c->base;
     unsigned long used = c->used;
+    char* e = base + h * 0x9c;
+    unsigned long nu = used + 1;
     c->head = *(unsigned long*)e;
-    c->used = used + 1;
+    c->used = nu;
     return (OBJ*)e;
 }
 
+// NONMATCHING: 98.9% register/scheduling (carried from earlier pass)
 void OBJ::ChangeReference(OBJ* a, OBJ* b) {
     HieChangeReference(a, b);
     unsigned long n = mods.count;
@@ -736,6 +755,7 @@ void OBJ::ChangeReference(OBJ* a, OBJ* b) {
     }
 }
 
+// NONMATCHING: 98.8% register/scheduling (carried from earlier pass)
 void OBJ::MergeModifiers(OBJ* src, unsigned long flag) {
     unsigned long n = src->mods.count;
     unsigned long any = 0;

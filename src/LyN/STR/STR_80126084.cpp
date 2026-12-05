@@ -2,6 +2,7 @@
 #include "LyN/lyn.h"
 
 extern char lbl_804A807C[0x480];
+extern char lbl_80427558[];                // ZON debug strings (one .rodata block)
 extern char lbl_8044D578[];
 extern char lbl_8044D5B8[];
 extern float lbl_8054F078;
@@ -42,7 +43,7 @@ extern unsigned long lbl_8054DE24;       // pointer stack count
 extern void** lbl_8054DE1C;              // pointer stack
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long v);
-extern "C" void fn_8007F298(void* elem, void* base, unsigned long cur, float f);
+extern "C" void fn_8007F298(float v);
 extern "C" unsigned long fn_80076DE4(char* univ, unsigned long p, unsigned long hi, unsigned short lo);
 extern "C" long fn_80125680(unsigned long cur, long which, long s);
 extern "C" long fn_801256D4(unsigned long cur, long which, long x, long y);
@@ -51,56 +52,60 @@ extern "C" void fn_801D0D84(unsigned long a, unsigned long b, long c);
 
 #define STR_U32(p, off) (*(unsigned long*)((char*)(p) + (off)))
 // The "resolve" step of a layer handle: flag bit 0 set means a fresh handle is made from the description word.
-#define STR_RESOLVE_W(v_)     (((v_) & 0x10000) ? fn_80076DE4(lbl_8054DD84, STR_U32(lbl_8054DD84, 0xC) + 0x18, ((v_) & 0xFFFF0000) >> 17, (unsigned short)(((v_) & 0xFFFF) >> 1))                       : fn_80076DE4(lbl_8054DD84, STR_U32(lbl_8054DDF0, 0x23804) + 0x2c, ((v_) & 0xFFFF0000) >> 17, (unsigned short)(((v_) & 0xFFFF) >> 1)))
-#define STR_LAYER_ENSURE()     do {         unsigned long v_ = STR_U32(lbl_8054DDF0, 0x2380C);         if (v_ & 1) {             STR_U32(lbl_8054DDF0, 0x2380C) = STR_RESOLVE_W(v_);         }     } while (0)
+#define STR_LAYER_ENSURE()     do {         unsigned long v_ = STR_U32(lbl_8054DDF0, 0x2380C);         if (v_ & 1) {             unsigned short lo_;             unsigned long hi_;             unsigned long base_;             if (v_ & 0x10000) {                 unsigned long l0_ = v_ & 0xFFFF; unsigned long h0_ = v_ & 0xFFFF0000; unsigned long b0_ = STR_U32(lbl_8054DD84, 0xC); unsigned long l1_ = l0_ >> 1; unsigned long h1_ = h0_ >> 17; lo_ = (unsigned short)l1_; hi_ = h1_; base_ = b0_ + 0x18;                 STR_U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);             } else {                 unsigned long l0_ = v_ & 0xFFFF; unsigned long h0_ = v_ & 0xFFFF0000; unsigned long b0_ = STR_U32(lbl_8054DDF0, 0x23804); unsigned long l1_ = l0_ >> 1; unsigned long h1_ = h0_ >> 17; lo_ = (unsigned short)l1_; hi_ = h1_; base_ = b0_ + 0x2c;                 STR_U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);             }         }     } while (0)
 #define STR_LAYER_SWAP(cur_)     do {         cur_ = STR_U32(lbl_8054DDF0, 0x2380C);         STR_U32(lbl_8054DDF0, 0x2380C) = STR_U32(lbl_8054DDF0, 0x23810);     } while (0)
 
 // ---------------------------------------------------------------- STR layer natives (script API)
-// NONMATCHING: 79% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_80126084(char* pc) {
     long idx = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
     char* elem = (char*)cur + idx * 0x90;
-    fn_8007F298(elem, (char*)lbl_8054DDF0 + 0x20000, cur, *(float*)(elem + 0x38));
+    fn_8007F298(*(float*)(elem + 0x38));
     return pc + 4;
 }
 
-// NONMATCHING: 81% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012616C(char* pc) {
+    char* p_ = pc;
     long s = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
     fn_8007E434(fn_80125680(cur, 0, s));
-    return pc + 4;
+    return p_ + 4;
 }
 
-// NONMATCHING: 81% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012624C(char* pc) {
+    char* p_ = pc;
     long s = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
     fn_8007E434(fn_80125680(cur, 0, s));
-    return pc + 4;
+    return p_ + 4;
 }
 
-// NONMATCHING: 81% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012632C(char* pc) {
+    char* p_ = pc;
     long s = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
     fn_8007E434(fn_80125680(cur, 1, s));
-    return pc + 4;
+    return p_ + 4;
 }
 
-// NONMATCHING: 82% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012640C(char* pc) {
-    long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
+    long b;
+    long a;
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
@@ -108,10 +113,12 @@ extern "C" char* fn_8012640C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 82% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801264F4(char* pc) {
-    long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
+    long b;
+    long a;
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
@@ -119,10 +126,12 @@ extern "C" char* fn_801264F4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 82% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801265E0(char* pc) {
-    long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
+    long b;
+    long a;
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
@@ -130,10 +139,12 @@ extern "C" char* fn_801265E0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 82% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801266CC(char* pc) {
-    long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
+    long b;
+    long a;
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
@@ -141,7 +152,7 @@ extern "C" char* fn_801266CC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 83% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801267B8(char* pc) {
     long a = fn_8007E2C0();
     long b = fn_8007E2C0();
@@ -153,13 +164,16 @@ extern "C" char* fn_801267B8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 90% the ensure block and the register allocation differ (logic follows the asm)
 extern "C" char* fn_801268AC(char* pc) {
-    STR_LAYER_ENSURE();
+    char* p_ = pc;
+    long a;
     unsigned long cur;
+    long idx;
+    STR_LAYER_ENSURE();
     STR_LAYER_SWAP(cur);
-    long a = fn_8007E2C0();
-    long idx = fn_8007E2C0();
+    a = fn_8007E2C0();
+    idx = fn_8007E2C0();
     unsigned long top = lbl_8054DE20;
     lbl_8054DE20 = top - 4;
     unsigned long n = lbl_8054DE24 - 1;
@@ -167,14 +181,28 @@ extern "C" char* fn_801268AC(char* pc) {
     unsigned long w = *(unsigned long*)lbl_8054DE1C[n];
     unsigned long obj = w;
     if (w & 1) {
-        obj = STR_RESOLVE_W(w);
+        if (w & 0x10000) {
+            {
+            unsigned short lo_ = (unsigned short)((w & 0xFFFF) >> 1);
+            unsigned long hi_ = (w & 0xFFFF0000) >> 17;
+            unsigned long base_ = STR_U32(lbl_8054DD84, 0xC) + 0x18;
+            obj = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);
+        }
+        } else {
+            {
+            unsigned short lo_ = (unsigned short)((w & 0xFFFF) >> 1);
+            unsigned long hi_ = (w & 0xFFFF0000) >> 17;
+            unsigned long base_ = STR_U32(lbl_8054DDF0, 0x23804) + 0x2c;
+            obj = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);
+        }
+        }
     }
     char* elem = (char*)cur + idx * 0x90;
     fn_801D0D84(*(unsigned long*)(elem + 0x34), *(unsigned long*)((char*)obj + 0x24), a);
-    return pc + 4;
+    return p_ + 4;
 }
 
-// NONMATCHING: 81% the pop/ensure/return register allocation differs (logic follows the asm)
+// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_80126A38(char* pc) {
     STR_LAYER_ENSURE();
     unsigned long cur;
@@ -304,20 +332,19 @@ ZON_ASlot::ZON_ASlot() {
 ZON_ASlot::~ZON_ASlot() {
 }
 
-// NONMATCHING: 55% the base-pointer and size loads are scheduled differently
 ZON_ASlot* ZON_ASlot::po_Create(unsigned long type) {
-    void* r = 0;
+    void* r;
     if (type == 2) {
         unsigned long* t = fn_802CC540(0);
-        unsigned long idx = 0;
-        if (t != 0) {
-            idx = t[*(unsigned long*)(lbl_804A807C + 0x388)];
-        }
-        void* user = *(void**)(lbl_804A807C + idx * 0x2c + 0x3c);
-        r = fn_800400DC(lbl_804A807C, 0x64, user);
+        char* h = lbl_804A807C;
+        unsigned long idx = (t != 0) ? t[*(unsigned long*)(h + 0x388)] : 0;
+        void* user = *(void**)(h + idx * 0x2c + 0x3c);
+        r = fn_800400DC(h, 0x64, user);
         if (r != 0) {
             r = fn_80126EBC(r);
         }
+    } else {
+        r = 0;
     }
     return (ZON_ASlot*)r;
 }
@@ -392,13 +419,12 @@ extern "C" void fn_80126F48(ZON_ASlot_SNDFxBind* self) {
     }
 }
 
-// NONMATCHING: 75% the tag dispatch, the frame layout and the register allocation differ
+// NONMATCHING: 95% the tag dispatch, the frame layout and the register allocation differ
 extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* buf) {
     unsigned char* cur = buf;
     unsigned long hdr = fn_8002CCDC(&cur, 2, 0, 0);
     if (hdr > 7) {
-        fn_800068C0("[ZON]ERR0007: Impossible to load a bind : version unknown.
-");
+        fn_800068C0(lbl_80427558);
         return 0;
     }
     if (hdr < 6) {
@@ -408,44 +434,39 @@ extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* 
     do {
         tag = fn_8002C964(&cur, 2, 0);
         switch (tag & 0xff) {
-        case 1: {
-            void* obj = fn_8001CBD8(lbl_804A807C, 0x30);
-            if (obj != 0) {
-                obj = __ct__Q219ZON_ASlot_SNDFxBind3OK3Fv(obj);
-            }
-            self->p60 = obj;
-            cur = pu8_LoadFromBuffer__Q219ZON_ASlot_SNDFxBind3OK3FPUc(obj, cur);
-            break;
-        }
         case 2: {
             unsigned long cnt = fn_8002CCDC(&cur, 2, 0, 0);
+            unsigned long c2 = cnt * 2;
             self->n10 = cnt;
-            self->p14 = (char*)fn_8001CBD8(lbl_804A807C, (cnt * 2) * 0xc);
+            self->p14 = (char*)fn_8001CBD8(lbl_804A807C, c2 * 0xc);
             unsigned long off = 0;
-            for (unsigned long i = 0; i < cnt * 2; i++) {
+            for (unsigned long i = 0; i < self->n10 * 2; i++) {
                 fn_8002DB78(self->p14 + off, &cur, 1, 2, 0);
                 off += 0xc;
             }
             break;
         }
+        case 8:
+            self->m0c = fn_8002CCDC(&cur, 2, 0, 0);
+            break;
         case 3:
             self->m08 = fn_8002CCDC(&cur, 2, 0, 0);
             break;
         case 4: {
-            unsigned long cnt = fn_8002C964(&cur, 2, 0) & 0xff;
-            float* f = (float*)fn_8001CBD8(lbl_804A807C, cnt * 4);
-            self->p34 = f;
+            unsigned long cnt = fn_8002C964(&cur, 2, 0);
+            self->p34 = fn_8001CBD8(lbl_804A807C, (cnt & 0xff) * 4);
+            cnt &= 0xff;
             for (unsigned long i = 0; i < cnt; i++) {
-                f[i] = fn_8002CE54(&cur, 2, 0);
+                ((float*)self->p34)[i] = fn_8002CE54(&cur, 2, 0);
             }
             break;
         }
         case 5: {
-            unsigned long cnt = fn_8002C964(&cur, 2, 0) & 0xff;
-            float* f = (float*)fn_8001CBD8(lbl_804A807C, cnt * 4);
-            self->p38 = f;
+            unsigned long cnt = fn_8002C964(&cur, 2, 0);
+            self->p38 = fn_8001CBD8(lbl_804A807C, (cnt & 0xff) * 4);
+            cnt &= 0xff;
             for (unsigned long i = 0; i < cnt; i++) {
-                f[i] = fn_8002CE54(&cur, 2, 0);
+                ((float*)self->p38)[i] = fn_8002CE54(&cur, 2, 0);
             }
             break;
         }
@@ -462,9 +483,15 @@ extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* 
         case 7:
             cur = MTH_pu8_LoadBoxFromBuffer__FP10MTH_tt_BoxPUc((char*)self + 0x3c, cur);
             break;
-        case 8:
-            self->m0c = fn_8002CCDC(&cur, 2, 0, 0);
+        case 1: {
+            void* obj = fn_8001CBD8(lbl_804A807C, 0x30);
+            if (obj != 0) {
+                obj = __ct__Q219ZON_ASlot_SNDFxBind3OK3Fv(obj);
+            }
+            self->p60 = obj;
+            cur = pu8_LoadFromBuffer__Q219ZON_ASlot_SNDFxBind3OK3FPUc(obj, cur);
             break;
+        }
         default:
             break;
         }
@@ -478,6 +505,149 @@ extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* 
     return cur;
 }
 
+
+// NONMATCHING: 99% loop counter, tag and heap-base register allocation differ
+// ZON bind loader for the legacy versions (hdr < 6): the ZON_ASlot_SNDFxBind record layout
+// with the old per-curve, float and box blocks.
+extern "C" void fn_8006D598(const char* fmt, ...);
+
+extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned char* cur) {
+    unsigned long off;
+    unsigned long i;
+    ZON_ASlot_SNDFxBind* s = (ZON_ASlot_SNDFxBind*)self;
+    unsigned char* sp8 = cur;
+    unsigned long t;
+    char* strs = lbl_80427558;
+
+    s->m0c = 0;
+    if (hdr < 1) {
+        s->n10 = 1;
+    } else {
+        s->n10 = fn_8002CCDC(&sp8, 2, 0, 0);
+    }
+    s->p14 = (char*)fn_8001CBD8(lbl_804A807C, (s->n10 << 1) * 0xc);
+    off = 0;
+    for (i = 0; i < s->n10 * 2; i++) {
+        fn_8002DB78(s->p14 + off, &sp8, 1, 2, 0);
+        off += 0xc;
+    }
+    if (hdr < 2) {
+        return sp8;
+    }
+
+    t = fn_8002CCDC(&sp8, 2, 0, 0);
+    s->m08 = t;
+    if (t == 1) {
+        fn_800068C0(strs + 0x3C);
+        if (s->n10 != 2) {
+            s->n10 = 2;
+            s->p14 = (char*)fn_800404E8(lbl_804A807C, s->p14, s->n10 * 0x18);
+        }
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        s->m08 = 0;
+    } else if (t == 2) {
+        unsigned long v;
+        if (s->n10 != 2) {
+            s->n10 = 2;
+            s->p14 = (char*)fn_800404E8(lbl_804A807C, s->p14, s->n10 * 0x18);
+        }
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_8006D598(strs + 0x94);
+            fn_800312A4(v, (char*)s + 0x18, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_8006D598(strs + 0xEC);
+            fn_800312A4(v, (char*)s + 0x1C, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        s->p34 = fn_8001CBD8(lbl_804A807C, 0x10);
+        ((float*)s->p34)[0] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[1] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[2] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[3] = fn_8002CE54(&sp8, 2, 0);
+        s->p38 = fn_8001CBD8(lbl_804A807C, 0x10);
+        ((float*)s->p38)[0] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p38)[1] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p38)[2] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p38)[3] = fn_8002CE54(&sp8, 2, 0);
+    } else if (t == 3) {
+        unsigned long v;
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_800312A4(v, (char*)s + 0x18, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_800312A4(v, (char*)s + 0x20, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        s->p34 = fn_8001CBD8(lbl_804A807C, 0x10);
+        ((float*)s->p34)[0] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[1] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[2] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[3] = fn_8002CE54(&sp8, 2, 0);
+        s->p38 = fn_8001CBD8(lbl_804A807C, 0x10);
+        ((float*)s->p38)[0] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p38)[1] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p38)[2] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p38)[3] = fn_8002CE54(&sp8, 2, 0);
+    } else if (t == 4) {
+        unsigned long v;
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_8006D598(strs + 0x144);
+            fn_800312A4(v, (char*)s + 0x18, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_8006D598(strs + 0x1A0);
+            fn_800312A4(v, (char*)s + 0x1C, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        s->p34 = fn_8001CBD8(lbl_804A807C, 8);
+        ((float*)s->p34)[0] = fn_8002CE54(&sp8, 2, 0);
+        ((float*)s->p34)[1] = fn_8002CE54(&sp8, 2, 0);
+    } else if (t == 5) {
+        unsigned long v;
+        v = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (v != 0) {
+            fn_800312A4(v, (char*)s + 0x18, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
+        }
+        s->p34 = fn_8001CBD8(lbl_804A807C, 4);
+        ((float*)s->p34)[0] = fn_8002CE54(&sp8, 2, 0);
+    }
+
+    if (hdr < 3) {
+        fn_8006D598(strs + 0x1FC);
+        return sp8;
+    }
+    sp8 = MTH_pu8_LoadBoxFromBuffer__FP10MTH_tt_BoxPUc(s->box3c, sp8);
+    if (hdr < 4) {
+        fn_8006D598(strs + 0x1FC);
+        return sp8;
+    }
+    do {
+        t = fn_8002C964(&sp8, 2, 0);
+        if ((t & 0xff) == 1) {
+            void* obj = fn_8001CBD8(lbl_804A807C, 0x30);
+            if (obj != 0) {
+                obj = __ct__Q219ZON_ASlot_SNDFxBind3OK3Fv(obj);
+            }
+            s->p60 = obj;
+            sp8 = pu8_LoadFromBuffer__Q219ZON_ASlot_SNDFxBind3OK3FPUc(obj, sp8);
+        }
+    } while ((t & 0xff) != 0xff);
+    if (hdr < 5) {
+        return sp8;
+    }
+    fn_8002CCDC(&sp8, 2, 0, 0);
+    fn_8002CCDC(&sp8, 2, 0, 0);
+    fn_8002CCDC(&sp8, 2, 0, 0);
+    fn_8002CCDC(&sp8, 2, 0, 0);
+    fn_8002CCDC(&sp8, 2, 0, 0);
+    fn_8002CCDC(&sp8, 2, 0, 0);
+    return sp8;
+}
 
 // NONMATCHING: 95% scheduling differs (4 bytes longer)
 void ZON_ASlot_SNDFxBind::Copy(ZON_ASlot_SNDFxBind* src) {

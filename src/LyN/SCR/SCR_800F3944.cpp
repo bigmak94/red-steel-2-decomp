@@ -171,12 +171,12 @@ float SCR_DataSetFloatGet_C(SCR* ctx, long ds, char* name, long index, long& ok)
 }
 
 // VM native: float data-set read (pops ok-pointer, index, name, data set; pushes the float)
-// NONMATCHING: 88% register allocation of the pops and prologue (logic verified)
+// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F3C70(char* pc) {
-    SCR* cur;
-    long* ok;
-    long index;
     char* name;
+    long index;
+    long* ok;
+    SCR* cur;
     long ds;
     {
         unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
@@ -223,12 +223,12 @@ long SCR_DataSetIntGet_C(SCR* ctx, long ds, char* name, long index, long& ok) {
 }
 
 // VM native: integer data-set read
-// NONMATCHING: 88% register allocation of the pops and prologue (logic verified)
+// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F3E54(char* pc) {
-    SCR* cur;
-    long* ok;
-    long index;
     char* name;
+    long index;
+    long* ok;
+    SCR* cur;
     long ds;
     {
         unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
@@ -275,12 +275,12 @@ long SCR_DataSetCurveGet_C(SCR* ctx, long ds, char* name, long index, long& ok) 
 }
 
 // VM native: curve data-set read
-// NONMATCHING: 88% register allocation of the pops and prologue (logic verified)
+// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F4038(char* pc) {
-    SCR* cur;
-    long* ok;
-    long index;
     char* name;
+    long index;
+    long* ok;
+    SCR* cur;
     long ds;
     {
         unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
@@ -334,6 +334,9 @@ extern "C" void fn_800F4138(SCR* ctx, long ds, char* name, long index, long* ok,
 // VM native: vector data-set read (pushes the vector)
 // NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F4238(char* pc) {
+    char* name;
+    long index;
+    long* ok;
     SCR* cur;
     {
         unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
@@ -347,9 +350,9 @@ extern "C" char* fn_800F4238(char* pc) {
         cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);
         *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     }
-    long* ok = (long*)fn_8007E2EC();
-    long index = fn_8007E2C0();
-    char* name = (char*)fn_8007E2C0();
+    ok = (long*)fn_8007E2EC();
+    index = fn_8007E2C0();
+    name = (char*)fn_8007E2C0();
     long ds = fn_8007E2C0();
     MTH_tt_Vector3 out;
     fn_800F4138(cur, ds, name, index, ok, &out);
@@ -419,7 +422,7 @@ extern "C" char* fn_800F447C(char* pc) {
 }
 
 // VM native: resolve the record popped from the 4-byte pointer stack, then apply it to the current context
-// NONMATCHING: 88% prologue register allocation and reloads (logic verified)
+// NONMATCHING: 90% prologue register allocation and reloads (logic verified)
 extern "C" char* fn_800F44BC(char* pc) {
     lbl_8054DE20 -= 4;
     long n = lbl_8054DE24 - 1;
@@ -440,9 +443,10 @@ extern "C" char* fn_800F44BC(char* pc) {
             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (ctx & 0xFFFF0000) >> 17, (unsigned short)((ctx & 0xFFFF) >> 1));
         }
     }
-    SCR* cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    fn_800D19BC((long)cur, (long)var, (char*)lbl_8054DDF0 + 0x20000);
+    char* s = (char*)lbl_8054DDF0;
+    SCR* cur = *(SCR**)(s + 0x2380C);
+    *(unsigned long*)(s + 0x2380C) = *(unsigned long*)(s + 0x23810);
+    fn_800D19BC((long)cur, (long)var, s + 0x20000);
     return pc + 4;
 }
 

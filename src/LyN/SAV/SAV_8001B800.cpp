@@ -144,10 +144,10 @@ void BV_Sphere::ToOOBox(BV_OOBox& out) const {
     fn_80017540(&out.size, radius, radius, radius);
 }
 
-// NONMATCHING: 82% radius load and this-pointer moves scheduled differently
 void BV_Sphere::ToOOBox(MTH_tt_Box& out) const {
     MTH_tt_Vector3 h;
-    fn_80017540(&h, radius, radius, radius);
+    float r = radius;
+    fn_80017540(&h, r, r, r);
     out.Build(&center, &h);
 }
 
@@ -156,16 +156,24 @@ void BV_Sphere::ToOOBox(MTH_tt_HVecBox& out) const {
     fn_80017540(&out.h, radius, radius, radius);
 }
 
-// LZO1X decoder (no bounds checks). Block structure follows the asm; a stream ends with the M4 code whose
-// distance is zero, and then *outLen receives the decoded size.
-// NONMATCHING: 55% LZO1X decoder restructured from the asm blocks (goto labels), word copies and register use differ
+// Little-endian 16-bit read (lhz + sth + lhbrx in the target).
+static inline unsigned short lzo_le16(const unsigned char* p) {
+    unsigned short v = *(const unsigned short*)p;
+    return __lhbrx(&v, 0);
+}
+
+// LZO1X decoder (no bounds checks), written block by block from the asm: literal runs, M1-M4 matches,
+// the 4-byte word copies for literal runs and for long matches (when the distance is >= 4), and the
+// trailing literals (low 2 bits of the previous instruction byte). A zero M4 distance is the end marker,
+// then *outLen receives the decoded size.
+// NONMATCHING: 86% block logic verified; register allocation, the M4 end-check layout and the M2 shifts differ
 void LZO1X_Decompress(unsigned char* in, unsigned long inLen, unsigned char* out, unsigned long* outLen) {
     unsigned char* ip;
     unsigned char* op;
     unsigned char* m;
     unsigned long t;
     unsigned long n;
-    unsigned long d;
+    unsigned short d;
 
     if (in == 0 || inLen == 0 || out == 0) {
         if (outLen != 0) {
@@ -181,11 +189,7 @@ void LZO1X_Decompress(unsigned char* in, unsigned long inLen, unsigned char* out
         ip++;
         t -= 17;
         if (t < 4) {
-            do {
-                *op++ = *ip++;
-            } while (--t != 0);
-            t = *ip++;
-            goto L_match;
+            goto L_literal_run;
         }
         do {
             *op++ = *ip++;
@@ -203,24 +207,50 @@ L_top:
             t += 255;
             ip++;
         }
-        t += 15 + *ip++;
+        t += *ip++ + 15;
     }
-    n = t + 3;
+    // literal run of t + 3 bytes: first word copied unconditionally (t >= 1 so t + 3 >= 4)
+    n = t - 1;
+    *(unsigned long*)op = *(unsigned long*)ip;
+    op += 4;
+    ip += 4;
+    if (n == 0) {
+        goto L_after_literal;
+    }
+    if (n >= 4) {
+        do {
+            n -= 4;
+            *(unsigned long*)op = *(unsigned long*)ip;
+            op += 4;
+            ip += 4;
+        } while (n >= 4);
+    }
+    if (n == 0) {
+        goto L_after_literal;
+    }
     do {
+        n--;
         *op++ = *ip++;
-    } while (--n != 0);
+    } while (n != 0);
 
 L_after_literal:
     t = *ip++;
     if (t >= 16) {
         goto L_match;
     }
+    // M1 after a literal run: 3 bytes, distance without the 0x800 bias
     m = op - 0x801 - (t >> 2) - (*ip << 2);
     ip++;
-    *op++ = *m++;
-    *op++ = *m++;
-    *op++ = *m++;
+    op[0] = m[0];
+    op[1] = m[1];
+    op[2] = m[2];
+    op += 3;
     goto L_trailing;
+
+L_literal_run:
+    // n literal bytes, then the next byte is a match code
+    n = t;
+    goto L_copy_literals;
 
 L_match:
     if (t < 0x40) {
@@ -230,7 +260,7 @@ L_match:
     m = op - 1 - ((t >> 2) & 7) - (*ip << 3);
     n = (t >> 5) - 1;
     ip++;
-    goto L_copy;
+    goto L_copy2;
 
 L_lt40:
     if (t < 0x20) {
@@ -245,10 +275,10 @@ L_lt40:
         }
         n += *ip++ + 0x1F;
     }
-    d = ip[0] | ((unsigned long)ip[1] << 8);
+    d = lzo_le16(ip);
     ip += 2;
     m = op - 1 - (d >> 2);
-    goto L_copy;
+    goto L_copy_w;
 
 L_lt20:
     if (t < 0x10) {
@@ -263,37 +293,72 @@ L_lt20:
         }
         n += *ip++ + 7;
     }
-    d = ip[0] | ((unsigned long)ip[1] << 8);
+    d = lzo_le16(ip);
     ip += 2;
     {
-        unsigned long pos = (unsigned long)op - ((t & 8) << 11) - (d >> 2);
-        if (pos == (unsigned long)op) {
+        unsigned char* pos = op - ((t & 8) << 11) - (d >> 2);
+        if (pos == op) {
             *outLen = (unsigned long)(op - out);
             return;
         }
-        m = (unsigned char*)(pos - 0x4000);
+        m = pos - 0x4000;
     }
-    goto L_copy;
+    goto L_copy_w;
 
 L_m1_short:
     // M1 after a 1-3 literal run: 2 bytes, distance without the 0x800 bias
     m = op - 1 - (t >> 2) - (*ip << 2);
     ip++;
-    *op++ = *m++;
-    *op++ = *m++;
+    op[0] = m[0];
+    op[1] = m[1];
+    op += 2;
     goto L_trailing;
 
-L_copy:
-    n += 2;
+L_copy_w:
+    if (n < 6) {
+        goto L_copy2;
+    }
+    if ((long)(op - m) < 4) {
+        goto L_copy2;
+    }
+    *(unsigned long*)op = *(unsigned long*)m;
+    op += 4;
+    m += 4;
+    n -= 2;
     do {
+        n -= 4;
+        *(unsigned long*)op = *(unsigned long*)m;
+        op += 4;
+        m += 4;
+    } while (n >= 4);
+    if (n == 0) {
+        goto L_trailing;
+    }
+    do {
+        n--;
         *op++ = *m++;
-    } while (--n != 0);
+    } while (n != 0);
+    goto L_trailing;
+
+L_copy2:
+    // two bytes, then n more (length n + 2)
+    op[0] = m[0];
+    op[1] = m[1];
+    m += 2;
+    op += 2;
+    do {
+        n--;
+        *op++ = *m++;
+    } while (n != 0);
+    goto L_trailing;
 
 L_trailing:
     n = ip[-2] & 3;
     if (n == 0) {
         goto L_top;
     }
+L_copy_literals:
+    // n literal bytes, then t = next byte and the match code it starts
     do {
         *op++ = *ip++;
     } while (--n != 0);
@@ -309,14 +374,14 @@ void GDK_images_FreeDesc(GDK_tt_images_Desc* desc) {
     desc->f0 = 0;
 }
 
-// 1 byte -> 3 bytes (gray to RGB), one source byte per pixel.
-// NONMATCHING: 71% per-byte reloads and loop shape differ
+// 1 byte -> 3 bytes (gray to RGB), one source byte per pixel. The volatile source reads keep the
+// target's per-store reloads (without them the compiler CSEs the three loads).
 extern "C" void fn_8001C108(unsigned char* dst, const unsigned char* src, unsigned long w, unsigned long h) {
     unsigned long n = w * h;
     while (n != 0) {
-        dst[0] = *src;
-        dst[1] = *src;
-        dst[2] = *src;
+        dst[0] = *(volatile const unsigned char*)src;
+        dst[1] = *(volatile const unsigned char*)src;
+        dst[2] = *(volatile const unsigned char*)src;
         src++;
         dst += 3;
         n--;
@@ -338,14 +403,14 @@ extern "C" void fn_8001C140(unsigned char* src, unsigned char* dst, unsigned lon
 }
 
 // Vertical 2-row average of 24-bit pixels into one output row, stepping two source rows at a time.
-// NONMATCHING: 82% loop shape and register allocation differ
+// NONMATCHING: 95% register allocation differs, logic verified
 extern "C" void fn_8001C1D4(unsigned char* src, unsigned char* dst, unsigned long w, unsigned long h) {
     unsigned long pairs = h >> 1;
     unsigned long stride = w * 3;
     if (pairs == 0) {
         return;
     }
-    do {
+    while (pairs-- != 0) {
         unsigned char* row1 = src + stride;
         unsigned long k = stride;
         while (k != 0) {
@@ -355,8 +420,7 @@ extern "C" void fn_8001C1D4(unsigned char* src, unsigned char* dst, unsigned lon
             k--;
         }
         src += stride;
-        pairs--;
-    } while (pairs != 0);
+    }
 }
 
 // 24-bit -> 32-bit (alpha 0xFF), converted from the last pixel backwards.
@@ -376,27 +440,26 @@ void GDK_images_Convert24To32Bpp(unsigned char* dst, unsigned char* src, unsigne
 }
 
 // Vertical flip of two 24-bit images, swapping the first and last channel of each pixel.
-// NONMATCHING: 73% loop shape and register allocation differ
+// NONMATCHING: 95% register allocation differs, logic verified
 extern "C" void fn_8001C29C(unsigned char* top, unsigned char* bottomBase, unsigned long w, unsigned long h) {
+    unsigned long off;
+    unsigned long i;
     unsigned long stride = w * 3;
     unsigned char* bot = bottomBase + (h - 1) * stride;
     unsigned char* t = top;
-    while ((unsigned long)bot > (unsigned long)t) {
-        unsigned long off = 0;
-        unsigned long k = w;
-        if (w != 0) {
-            do {
-                unsigned char x = bot[off + 2];
-                bot[off + 2] = t[off + 0];
-                t[off + 0] = x;
-                x = bot[off + 1];
-                bot[off + 1] = t[off + 1];
-                t[off + 1] = x;
-                x = bot[off + 0];
-                bot[off + 0] = t[off + 2];
-                t[off + 2] = x;
-                off += 3;
-            } while (--k != 0);
+    while ((unsigned long)t < (unsigned long)bot) {
+        off = 0;
+        for (i = 0; i < w; i++) {
+            unsigned char x = bot[off + 2];
+            bot[off + 2] = t[off + 0];
+            t[off + 0] = x;
+            x = bot[off + 1];
+            bot[off + 1] = t[off + 1];
+            t[off + 1] = x;
+            x = bot[off + 0];
+            bot[off + 0] = t[off + 2];
+            t[off + 2] = x;
+            off += 3;
         }
         t += stride;
         bot -= stride;
@@ -404,27 +467,26 @@ extern "C" void fn_8001C29C(unsigned char* top, unsigned char* bottomBase, unsig
 }
 
 // Vertical flip of two 24-bit images (channels in place).
-// NONMATCHING: 73% loop shape and register allocation differ
+// NONMATCHING: 95% register allocation differs, logic verified
 void GDK_images_Invert24YAndRB(unsigned char* top, unsigned char* bottomBase, unsigned long w, unsigned long h) {
+    unsigned long off;
     unsigned long stride = w * 3;
     unsigned char* bot = bottomBase + (h - 1) * stride;
     unsigned char* t = top;
-    while ((unsigned long)bot > (unsigned long)t) {
-        unsigned long off = 0;
-        unsigned long k = w;
-        if (w != 0) {
-            do {
-                unsigned char x = bot[off + 2];
-                bot[off + 2] = t[off + 2];
-                t[off + 2] = x;
-                x = bot[off + 1];
-                bot[off + 1] = t[off + 1];
-                t[off + 1] = x;
-                x = bot[off + 0];
-                bot[off + 0] = t[off + 0];
-                t[off + 0] = x;
-                off += 3;
-            } while (--k != 0);
+    while ((unsigned long)t < (unsigned long)bot) {
+        unsigned long i;
+        off = 0;
+        for (i = 0; i < w; i++) {
+            unsigned char x = bot[off + 2];
+            bot[off + 2] = t[off + 2];
+            t[off + 2] = x;
+            x = bot[off + 1];
+            bot[off + 1] = t[off + 1];
+            t[off + 1] = x;
+            x = bot[off + 0];
+            bot[off + 0] = t[off + 0];
+            t[off + 0] = x;
+            off += 3;
         }
         t += stride;
         bot -= stride;
@@ -432,18 +494,21 @@ void GDK_images_Invert24YAndRB(unsigned char* top, unsigned char* bottomBase, un
 }
 
 // Horizontal flip between two 24-bit rows (swap pixels from the outside in), row by row.
-// NONMATCHING: 72% row loop shape and register allocation differ
+// Row base = a/b + row * stride, computed at the end of each row.
+// NONMATCHING: 77% register allocation and compare order differ, logic verified
 extern "C" void fn_8001C38C(unsigned char* a, unsigned char* b, unsigned long w, unsigned long h) {
-    unsigned long stride = w * 3;
     unsigned char* pa = a;
     unsigned char* pb = b;
+    unsigned long last = (w - 1) * 3;
+    unsigned long stride = w * 3;
+    unsigned long i = 0;
     unsigned long cnt = h;
     if (h == 0) {
         return;
     }
     do {
         unsigned char* p8 = pa;
-        unsigned char* p9 = pb + (w - 1) * 3;
+        unsigned char* p9 = pb + last;
         while ((unsigned long)p9 > (unsigned long)p8) {
             unsigned char x = p9[0];
             p9[0] = p8[0];
@@ -457,8 +522,9 @@ extern "C" void fn_8001C38C(unsigned char* a, unsigned char* b, unsigned long w,
             p9 -= 3;
             p8 += 3;
         }
-        pa += stride;
-        pb += stride;
+        pa = a + i * stride;
+        pb = b + i * stride;
+        i++;
     } while (--cnt != 0);
 }
 

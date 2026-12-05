@@ -205,10 +205,10 @@ extern "C" void fn_80021160() {
     }
 }
 
-// NONMATCHING: 78.9% address/cmp scheduling (branchless form is worse)
 extern "C" unsigned long fn_8002121C(unsigned long slot) {
-    if (lbl_804A0ED0[slot + 33] == 0) return 0;
-    return 0x2020;
+    unsigned long r = 0;
+    if (lbl_804A0ED0[slot + 33] != 0) r = 0x2020;
+    return r;
 }
 
 extern "C" void fn_80021244(unsigned long slot, unsigned long v) {
@@ -228,15 +228,13 @@ extern "C" unsigned long fn_8002129C(unsigned long slot) {
     return lbl_804A0ED0[slot + 19];
 }
 
-// NONMATCHING: 73.3% scheduling of the li/addi pair (goto and pointer variants tried)
+// NONMATCHING: 76.2% target has a block split (b to next insn) after the address calc; no source form found that reproduces it. Logic: 7 word stores, w1C untouched
 extern "C" void fn_800212B4() {
-    unsigned long* p = (unsigned long*)&lbl_804A0E98;
-    p[0] = 0;
-    p[1] = 0;
-    p[2] = 0;
-    p[3] = 0;
-    p[4] = 0;
-    p[5] = 0;
-    p[6] = 0;
-    p[7] = 0;
+    lbl_804A0E98.w00 = 0;
+    lbl_804A0E98.w04 = 0;
+    lbl_804A0E98.w08 = 0;
+    lbl_804A0E98.base = 0;
+    lbl_804A0E98.cap = 0;
+    lbl_804A0E98.used = 0;
+    lbl_804A0E98.flag = 0;
 }

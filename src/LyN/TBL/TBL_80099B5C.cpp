@@ -73,7 +73,7 @@ extern float lbl_8054F060;
 
 // Resolve the handle at the top of the stack (lbl_8054DDF0+0x380c), then pop it into obj_ and advance the head
 // to +0x3810. Bit 0 set = unresolved handle; bit 16 selects the base table.
-#define TBL_RESOLVE_TOP(obj_)                                                                          {                                                                                                        unsigned long x_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380c);                                      if (x_ & 1) {                                                                                            if (x_ & 0x10000) {                                                                                      char* u_ = lbl_8054DD84;                                                                             *(unsigned long*)(lbl_8054DDF0 + 0x2380c) =                                                              fn_80076DE4(u_, *(char**)(u_ + 0xc) + 0x18, (x_ & 0xffff0000) >> 17,                                             (unsigned short)((x_ & 0xffff) >> 1));                                           } else {                                                                                                 char* b_ = *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c;                                                 *(unsigned long*)(lbl_8054DDF0 + 0x2380c) =                                                              fn_80076DE4(lbl_8054DD84, b_, (x_ & 0xffff0000) >> 17,                                                           (unsigned short)((x_ & 0xffff) >> 1));                                           }                                                                                                }                                                                                                    obj_ = *(TBO**)(lbl_8054DDF0 + 0x2380c);                                                             *(unsigned long*)(lbl_8054DDF0 + 0x2380c) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);           }
+#define TBL_RESOLVE_TOP(obj_) { char* s_ = (char*)lbl_8054DDF0 + 0x20000; unsigned long x_ = *(unsigned long*)(s_ + 0x380c); if (x_ & 1) { if (x_ & 0x10000) { *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (x_ & 0xffff0000) >> 17, (unsigned short)((x_ & 0xffff) >> 1)); } else { *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (x_ & 0xffff0000) >> 17, (unsigned short)((x_ & 0xffff) >> 1)); } } obj_ = *(TBO**)((char*)lbl_8054DDF0 + 0x2380c); *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- TBO::Load (80099B5C)
 long TBO::Load(OBJ* obj, unsigned long ul, void** pp) {
@@ -137,9 +137,33 @@ extern "C" void fn_80099D9C(TBL_tt_ShapeModel* m) {
     memset(&r, 0, 12); r.fn = (void*)fn_8009A1EC; r.key = m->flags + 0x50000; fn_80025B18(lbl_804B2904, &r);
 }
 
-// fn_80099ECC (8009 9ECC, 364 bytes): not written. It pops a record from the pointer stack (lbl_8054DE1C/DE20/DE24) and calls fn_800992B8; not decoded.
+// ---- fn_80099ECC: resolve and pop the top handle; pop a pointer from the pointer stack, resolve the value it
+// points to the same way (bit 0 / bit 16), then fn_800992B8(obj, value); returns self + 4
+// NONMATCHING: 89.6% handle-resolve register allocation (base load in r6 vs r7 in the 0x10000 path)
+extern unsigned long lbl_8054DE20;
+extern unsigned long lbl_8054DE24;
+extern void* lbl_8054DE1C;
+extern "C" void fn_800992B8(TBO*, long);
+extern "C" void* fn_80099ECC(void* self) {
+    TBO* obj;
+    TBL_RESOLVE_TOP(obj);
+    lbl_8054DE20 -= 4;
+    unsigned long idx = lbl_8054DE24 - 1;
+    lbl_8054DE24 = idx;
+    unsigned long v = *(unsigned long*)(((void**)lbl_8054DE1C)[idx]);
+    if (v & 1) {
+        if (v & 0x10000) {
+            char* u = lbl_8054DD84;
+            v = fn_80076DE4(u, *(char**)(u + 0xc) + 0x18, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
+        } else {
+            v = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
+        }
+    }
+    fn_800992B8(obj, v);
+    return (char*)self + 4;
+}
 // ---- fn_8009A038: resolve top, then fn_80099558(obj, pop + 1); returns self + 4
-// NONMATCHING: 87% handle-resolve block scheduling (resolve path and pop)
+// NONMATCHING: 87% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A038(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
@@ -148,7 +172,7 @@ extern "C" void* fn_8009A038(void* self) {
 }
 
 // ---- fn_8009A114: resolve top, then fn_800996E4(obj, pop); returns self + 4
-// NONMATCHING: 87% handle-resolve block scheduling (resolve path and pop)
+// NONMATCHING: 87% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A114(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
@@ -157,15 +181,16 @@ extern "C" void* fn_8009A114(void* self) {
 }
 
 // ---- fn_8009A1EC: three pops; idx = fn_80099518(obj, b); if (idx != -1) fn_80099458(obj, (u16)c, idx, a)
-// NONMATCHING: 85% handle-resolve block scheduling and pop register allocation
+// NONMATCHING: 89.2% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A1EC(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
+    long b;
     long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
-    long c = fn_8007E2C0();
+    b = fn_8007E2C0();
+    unsigned short c = fn_8007E2C0();
     long idx = fn_80099518(obj, b);
-    if (idx != -1) fn_80099458(obj, (unsigned short)c, idx, a);
+    if (idx != -1) fn_80099458(obj, c, idx, a);
     return (char*)self + 4;
 }
 
@@ -175,14 +200,14 @@ void TBL_SetShapeOneBone_C(TBO* t, long a, long b, long c) {
 }
 
 // ---- fn_8009A2FC: three pops; fn_80099458(obj, (u16)c, b, a); returns self + 4
-// NONMATCHING: 83% handle-resolve block scheduling; one extra instruction in the pop sequence
+// NONMATCHING: 88.1% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A2FC(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
+    long b;
     long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
-    long c = fn_8007E2C0();
-    fn_80099458(obj, (unsigned short)c, b, a);
+    b = fn_8007E2C0();
+    fn_80099458(obj, (unsigned short)fn_8007E2C0(), b, a);
     return (char*)self + 4;
 }
 

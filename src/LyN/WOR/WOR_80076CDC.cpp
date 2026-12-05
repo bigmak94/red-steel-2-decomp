@@ -194,33 +194,52 @@ unsigned long ViD::u32_ModifierFind(TOOarray* arr, MDF* key, unsigned long* out)
 }
 
 // ---- 0x80077010: apply one modifier to object o (range test against the apply-pass objects).
-// NONMATCHING: 73.5% target computes the vector distance with paired-single ops (ps_sub/ps_madd/ps_sum0) and keeps the difference on the stack; scalar form used, logic verified by hand
+// NONMATCHING: 90% the squared distance is paired-single asm (ps_sub/ps_mul/ps_madd/ps_sum0, difference staged on
+// the stack); scheduling, register allocation and frame layout differ. Radii are SIGNED int products (w*w as int, the
+// target converts them with xoris + lbl_8054F068): a radius above 46340 wraps negative, as in the original.
 void ViD::ModifierApply(MDF* mdf, OBJ* o) {
     mdf->w10 = (unsigned short)(mdf->w10 & ~0x400);
     unsigned long ra = mdf->w10;
-    void* univ = lbl_8054DD84;
-    if (VID_U32(univ, 0x9C18) != 0 && ra != 0) {
+    if (VID_U32(lbl_8054DD84, 0x9C18) != 0 && ra != 0) {
         long found = 0;
-        for (unsigned long i = 0; i < VID_U32(univ, 0x9C18); i++) {
-            OBJ* other = (OBJ*)VID_PTR(univ, 0x9B18 + i * 4);
+        for (unsigned long i = 0; i < VID_U32(lbl_8054DD84, 0x9C18); i++) {
+            OBJ* other = (OBJ*)VID_PTR(lbl_8054DD84, 0x9B18 + i * 4);
             MTH_tt_Vector3* po = o->pt_GetTranslation(1);
             MTH_tt_Vector3* pt = other->pt_GetTranslation(1);
-            float dx = pt->x - po->x;
-            float dy = pt->y - po->y;
-            float dz = pt->z - po->z;
-            float dz2 = dz * dz;
-            float dist2 = (dz2 + dx * dx) + (dz2 + dy * dy);
-            float rB = (float)(unsigned long)(mdf->w12 * mdf->w12);
-            if (dist2 > rB) {
+            long b2 = mdf->w12 * mdf->w12;
+            MTH_tt_Vector3 d;
+            register const MTH_tt_Vector3* _p = pt;
+            register const MTH_tt_Vector3* _o = po;
+            register MTH_tt_Vector3* _d = &d;
+            register float xy, oxy, z, oz, dz, sq, sqz, dist2;
+            asm {
+                psq_l xy, 0(_p), 0, 0
+                psq_l oxy, 0(_o), 0, 0
+                psq_l z, 8(_p), 1, 0
+                psq_l oz, 8(_o), 1, 0
+                ps_sub xy, xy, oxy
+                ps_sub z, z, oz
+            }
+            asm {
+                ps_mul sq, xy, xy
+                psq_st xy, 0(_d), 0, 0
+                psq_st z, 8(_d), 1, 0
+            }
+            asm {
+                lfs dz, 8(_d)
+                ps_madd sqz, dz, dz, sq
+                ps_sum0 dist2, sqz, sq, sq
+            }
+            if (dist2 > (float)b2) {
                 mdf->flags |= 0x400;
                 continue;
             }
-            float rA = (float)(unsigned long)(ra * ra);
+            float rA = (float)(mdf->w10 * mdf->w10);
             if (dist2 < rA) {
                 found = 1;
                 break;
             }
-            if ((mdf->flags & 0x400) && dist2 < rB) {
+            if ((mdf->flags & 0x400) && dist2 < (float)b2) {
                 found = 1;
                 break;
             }

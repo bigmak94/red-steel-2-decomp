@@ -216,13 +216,14 @@ extern "C" char* fn_8011BAA4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 78.9% pool-table lookup register allocation and zero-store register; logic verified
+// NONMATCHING: 96.1% zero-store register (target keeps 0 in r6, plus one dead li r5,0); logic verified
 extern "C" void fn_8011BAD8(OBJ* obj, long flag) {
     if (obj->b28 == (unsigned char)flag) return;
     unsigned long* cur = fn_802CC540(0);
     char* heap = lbl_804A807C;
-    unsigned long idx = 0;
+    unsigned long idx;
     if (cur) idx = cur[*(unsigned long*)(heap + 0x388)];
+    else idx = 0;
     void* pool = *(void**)(heap + idx * 0x2C + 0x3C);
     ViD_tt_EngCallback_* cb = (ViD_tt_EngCallback_*)fn_800400DC(heap, 0x24, pool);
     cb->f20 = 0;

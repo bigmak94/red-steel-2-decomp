@@ -68,6 +68,15 @@ struct SLib_group {
 
 struct SLib_ginsert;
 
+// Virtual interface of SLib_ginsert (vtable slots: +0x8 dtor, +0xC Load, +0x10 po_Duplicate, +0x14 Copy, +0x18 u_GetRAMSize).
+struct SLib_ginsert_iface {
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void Copy(void* src);
+    virtual void f4();
+};
+
 struct SLib_ginsert_pan {
     void* vt;                     // 0x00
     long id;                      // 0x04
@@ -336,19 +345,21 @@ void SLib_ginsert_pan::Copy(SLib_ginsert* src) {
 }
 
 // ---- 0x801D3F64: SLib_ginsert_pan::po_Duplicate(): pool-allocates a pan, constructs it and copies this into it
-// NONMATCHING: 67.1% pool-table lookup register allocation differs; logic verified
 SLib_ginsert_pan* SLib_ginsert_pan::po_Duplicate() {
     unsigned long* cur = fn_802CC540(0);
-    unsigned long idx = 0;
+    unsigned long idx;
+    char* h = lbl_804A807C;
     if (cur) {
-        idx = cur[*(unsigned long*)(lbl_804A807C + 0x388)];
+        idx = cur[*(unsigned long*)(h + 0x388)];
+    } else {
+        idx = 0;
     }
-    void* pool = *(void**)(lbl_804A807C + idx * 0x2C + 0x3C);
+    void* pool = *(void**)(h + idx * 0x2C + 0x3C);
     void* p = fn_800400DC(lbl_804A807C, 0x24, pool);
     if (p) {
         p = fn_801D3D9C(p);
     }
-    ((void (*)(void*, void*))((void**)*(void**)p)[5])(p, this);
+    ((SLib_ginsert_iface*)p)->Copy(this);
     return (SLib_ginsert_pan*)p;
 }
 
@@ -388,19 +399,21 @@ extern "C" void fn_801D4120(void* self, void* src) {
 }
 
 // ---- 0x801D4134: SLib_ginsert_filter::po_Duplicate(): pool-allocates a filter, constructs it, copies this into it
-// NONMATCHING: 67.1% pool-table lookup register allocation differs; logic verified
 extern "C" void* fn_801D4134(void* self) {
     unsigned long* cur = fn_802CC540(0);
-    unsigned long idx = 0;
+    unsigned long idx;
+    char* h = lbl_804A807C;
     if (cur) {
-        idx = cur[*(unsigned long*)(lbl_804A807C + 0x388)];
+        idx = cur[*(unsigned long*)(h + 0x388)];
+    } else {
+        idx = 0;
     }
-    void* pool = *(void**)(lbl_804A807C + idx * 0x2C + 0x3C);
+    void* pool = *(void**)(h + idx * 0x2C + 0x3C);
     void* p = fn_800400DC(lbl_804A807C, 0x10, pool);
     if (p) {
         p = __ct__19SLib_ginsert_filterFv(p);
     }
-    ((void (*)(void*, void*))((void**)*(void**)p)[5])(p, self);
+    ((SLib_ginsert_iface*)p)->Copy(self);
     return p;
 }
 

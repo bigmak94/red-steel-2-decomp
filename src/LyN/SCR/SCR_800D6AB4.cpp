@@ -4,7 +4,20 @@
 struct SCR;
 struct SCR_tt_Function_;
 struct SCR_tt_Procedure_;
-struct SCR_tt_Signal_;
+struct SCR_Frame_;
+struct SCR_tt_Signal_ { unsigned long f0; char pad4[0x40]; unsigned long f44; unsigned long f48; SCR_Frame_* f4c; void* f50; };
+struct SCR_NameEnt_ { char pad0[0xA]; unsigned short flags; char* name; void* f10; };      // 0x14 bytes
+struct SCR_NameList_ { char pad0[4]; unsigned short count; char pad6[2]; SCR_NameEnt_* ents; unsigned long type; };
+struct SCR_NameTab_ { SCR_NameList_** tab; unsigned long count; };
+struct SCR_P18_ { unsigned long w0; char pad4[0x5C]; unsigned long w60; };
+struct TOOarray;
+struct MDF;
+class ViD { public: unsigned long u32_ModifierFind(TOOarray*, MDF*, unsigned long*); };
+extern ViD* lbl_8054DD84;
+extern SCR_NameTab_ lbl_8054DDE0;
+extern "C" void fn_8003C134(void* dst, void* name);
+unsigned long LOA_h_AddressSearchKey(const void* p, unsigned long* q);
+int STD_strcmp(const char* a, const char* b);
 
 extern "C" long fn_8007E2C0();                                     // VM pop (long)
 extern "C" void fn_8007E434(long v);                               // VM push (long)
@@ -44,7 +57,11 @@ struct SCR_CacheSlot_ {
 };
 
 struct SCR_tt_Model_ {
-    char pad[0x40];
+    SCR_tt_Model_* next;             // +0x00
+    char pad4[0x20 - 4];
+    SCR_NameList_** table;           // +0x20
+    unsigned long count;             // +0x24
+    char pad28[0x40 - 0x28];
     unsigned long f40;               // +0x40 (printed by the overflow diagnostic)
     char pad44[0x14C - 0x44];
     SCR_CacheSlot_ slots[0x3F];      // +0x14C
@@ -60,7 +77,14 @@ struct SCR_DynArr_ {
 };
 
 // Call frame at lbl_8054DDF0 + 0x2380C: +0x24 holds the model used by the cache.
-struct SCR_Frame_ { char pad[0x24]; SCR_tt_Model_* model; };
+struct SCR_Frame_ {
+    char pad0[4];
+    unsigned long flags4;            // +0x04
+    char pad8[0x10];
+    SCR_P18_* p18;                   // +0x18
+    char pad1c[8];
+    SCR_tt_Model_* model;            // +0x24
+};
 
 // ---- virtual-model caches ----
 void SCR_VirtualKillCache(SCR_tt_Model_* m) {
@@ -73,39 +97,42 @@ void SCR_VirtualKillCache(SCR_tt_Model_* m) {
     }
 }
 
-// NONMATCHING: 80% bucket is recomputed in the target and the callee-saved registers differ
+// NONMATCHING: 79.7% register allocation (target keeps m and p in r27/r28 across the grow call and recomputes the bucket)
 void SCR_VirtualSetCache(SCR_tt_Model_* m, unsigned long* p) {
-    unsigned long key = (unsigned long)p;
-    SCR_CacheSlot_* b = &m->slots[key % 0x3F];
+    unsigned long off = ((unsigned long)p % 0x3F) * 12;
+    SCR_CacheSlot_* b = (SCR_CacheSlot_*)((char*)m + off + 0x14C);
     unsigned long count = b->count;
     if (count >= b->cap) {
         b->cap += 0x20;
         b->arr = (unsigned long*)fn_800404E8(lbl_804A807C, b->arr, b->cap * 8);
     }
-    char* dst = (char*)b->arr + count * 4;
-    *(unsigned long*)dst = key;
+    char* dst = (char*)((SCR_CacheSlot_*)((char*)m + off + 0x14C))->arr + count * 4;
+    *(unsigned long*)dst = (unsigned long)p;
     *(unsigned long*)(dst + 4) = p[1];
     b->count = b->count + 2;
 }
 
-// NONMATCHING: 59% loop shape (target uses a ctr loop with the array loaded once)
+// NONMATCHING: 80.5% loop shape (target keeps the byte offset in r5 and tests count after mtctr)
 unsigned long SCR_VirtualGetCache(SCR_tt_Model_* m, unsigned long* p) {
+    unsigned long off = 0;
     unsigned long key = (unsigned long)p;
-    SCR_CacheSlot_* b = &m->slots[key % 0x3F];
+    unsigned long boff = (key % 0x3F) * 12;
+    SCR_CacheSlot_* b = (SCR_CacheSlot_*)((char*)m + boff);
     unsigned long count = b->count;
     unsigned long n = (count + 1) >> 1;
-    unsigned long off = 0;
     if (count > 0) {
-        char* a = (char*)b->arr;
-        do {
-            if (key == *(unsigned long*)(a + off)) return *(unsigned long*)(a + off + 4);
+        for (unsigned long i = 0; i < n; i++) {
+            if (key == *(unsigned long*)((char*)b->arr + off)) {
+                SCR_CacheSlot_* f = (SCR_CacheSlot_*)((char*)m + boff);
+                return *(unsigned long*)((char*)f->arr + off + 4);
+            }
             off += 8;
-        } while (--n != 0);
+        }
     }
     return (unsigned long)-1;
 }
 
-// NONMATCHING: 82% the target keeps bucket fields in other registers; logic verified
+// NONMATCHING: 85.4% register allocation (target keeps the byte size and the pool table pointer in callee-saved registers)
 void SCR_VirtualReallocCache(SCR_tt_Model_* m) {
     unsigned long tmp[0x40 * 2];
     for (unsigned long i = 0; i < 0x3F; i++) {
@@ -118,11 +145,12 @@ void SCR_VirtualReallocCache(SCR_tt_Model_* m) {
         memcpy(tmp, b->arr, b->count << 3);
         fn_800403C4(lbl_804A807C, b->arr);
         b->cap = b->count;
+        unsigned long bytes = b->cap << 3;
         unsigned long* t = (unsigned long*)fn_802CC540(0);
         unsigned long sel = 0;
         if (t != 0) sel = t[*(unsigned long*)(lbl_804A807C + 0x388)];
         void* pool = *(void**)(lbl_804A807C + sel * 0x2C + 0x3C);
-        b->arr = (unsigned long*)fn_800400DC(lbl_804A807C, b->cap << 3, pool);
+        b->arr = (unsigned long*)fn_800400DC(lbl_804A807C, bytes, pool);
         memcpy(b->arr, tmp, b->count << 3);
     }
 }
@@ -138,6 +166,90 @@ unsigned long* SCR_eval_KEYWORD_exectrack(unsigned long* pc) {
     if (r == 4) return (unsigned long*)4;
     if (r == 5) return (unsigned long*)5;
     return pc + 1;
+}
+
+// NONMATCHING: 98.7% register allocation of the loop indices (logic follows the target block by block)
+long SCR_ResolveProc(unsigned long* pc, SCR_tt_Signal_* sig, unsigned long a, unsigned long b, unsigned long c) {
+    SCR_Frame_* fr = *(SCR_Frame_**)((char*)lbl_8054DDF0 + 0x2380C);
+    if (fr != 0) {
+        unsigned long w = pc[2];
+        if ((w >> 16) != (lbl_8054D158 | ((((unsigned long)fr->model) & 0xFF0) << 4))) {
+            w = (w & 0xFFFF) | ((unsigned long)lbl_8054D158 << 16);
+            pc[2] = w;
+            unsigned long mk = ((unsigned long)fr->model) & 0xFF0;
+            pc[1] = 0xFFFFFFFF;
+            pc[2] = w | (mk << 20);
+        }
+    } else {
+        pc[1] = 0xFFFFFFFF;
+    }
+    if (pc[1] == 0xFFFFFFFF) {
+        if (fr != 0) {
+            pc[1] = 0xFFFFFFFF;
+            SCR_tt_Model_* m = fr->model;
+            while (m != 0 && pc[1] == 0xFFFFFFFF) {
+                if (a != 0 && a != m->f40) {
+                    m = m->next;
+                    continue;
+                }
+                a = 0;
+                if (b == 0) {
+                    for (unsigned long i = 0; i < m->count; i++) {
+                        SCR_NameList_* L = m->table[i];
+                        if (L == 0) continue;
+                        for (unsigned long j = 0; j < L->count; j++) {
+                            if (L->ents[j].flags & 0x80) break;
+                            if (STD_strcmp(L->ents[j].name, (const char*)pc + 0xC) == 0) {
+                                pc[1] = (unsigned long)&L->ents[j];
+                                goto third;
+                            }
+                        }
+                    }
+                }
+                for (unsigned long k = 0; k < m->count; k++) {
+                    SCR_NameList_* L = m->table[k];
+                    if (L == 0) continue;
+                    if (b != 0 && b != L->type) continue;
+                    for (unsigned long j = 0; j < L->count; j++) {
+                        if ((L->ents[j].flags & 0x80) == 0) break;
+                        if (STD_strcmp(L->ents[j].name, (const char*)pc + 0xC) == 0) {
+                            pc[1] = (unsigned long)&L->ents[j];
+                            goto third;
+                        }
+                    }
+                }
+                if (b != 0) break;
+                m = m->next;
+            }
+        }
+third:
+        for (unsigned long i = 0; pc[1] == 0xFFFFFFFF && i < lbl_8054DDE0.count; i++) {
+            SCR_NameList_* L = lbl_8054DDE0.tab[i];
+            if (L == 0) continue;
+            for (unsigned long j = 0; j < L->count; j++) {
+                if (STD_strcmp(L->ents[j].name, (const char*)pc + 0xC) == 0) {
+                    pc[1] = (unsigned long)&L->ents[j];
+                    break;
+                }
+            }
+        }
+        if (c != 0 && fr != 0) SCR_VirtualSetCache(fr->model, pc);
+    }
+    if (sig != 0 && pc[1] != 0xFFFFFFFF) {
+        sig->f4c = fr;
+        SCR_NameEnt_* ep = (SCR_NameEnt_*)pc[1];
+        sig->f50 = ep;
+        sig->f0 = LOA_h_AddressSearchKey(ep->f10, 0);
+        if (fr->flags4 & 0x40) {
+            sig->f44 = fr->p18->w0;
+            if (lbl_8054DD84->u32_ModifierFind((TOOarray*)((char*)fr->p18 + 0x18), (MDF*)fr, &sig->f48) == 0xFFFFFFFF) return 0;
+        } else {
+            sig->f44 = fr->p18->w60;
+            if (lbl_8054DD84->u32_ModifierFind((TOOarray*)((char*)fr->p18 + 0x2C), (MDF*)fr, &sig->f48) == 0xFFFFFFFF) return 0;
+        }
+        fn_8003C134((char*)sig + 4, ((SCR_NameEnt_*)sig->f50)->name);
+    }
+    return 1;
 }
 
 unsigned long* SCR_eval_KEYWORD_csignal(unsigned long* pc) {
@@ -321,4 +433,3 @@ unsigned long* SCR_eval_KEYWORD_pint_get(unsigned long* pc) {
     return pc + 1;
 }
 
-// SCR_ResolveProc (0x800D6DB8, 956 bytes, unnamed callees): not attempted in this packet.

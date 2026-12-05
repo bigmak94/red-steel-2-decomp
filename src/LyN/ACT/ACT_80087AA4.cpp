@@ -381,16 +381,21 @@ extern "C" void fn_80088398(char* self) {
 }
 
 // ---- 0x800883DC: find the matching record for slot idx (returns a pointer or 0)
-// NONMATCHING: 79% early-exit branch layout and register allocation
+// NONMATCHING: 86% early-exit branch polarity (target: bne to the zero exit) and register allocation
 extern "C" char* fn_800883DC(char* self, unsigned long idx, unsigned long c, unsigned long mask) {
     char* S;
     char* K;
     char* M;
     char* r;
-    r = 0;
-    if (mask & 4) goto END;
+    if (mask & 4) {
+        r = 0;
+        goto END;
+    }
     S = PTR(self, 0x30 + 4 * idx);
-    if (U16(S, 0x48) == 0xFFFF) goto END;
+    if (U16(S, 0x48) == 0xFFFF) {
+        r = 0;
+        goto END;
+    }
     K = ((char**)PTR(self, 0x20))[U16(S, 0x48)];
     M = PTR(S, 0x1B0);
     if (fn_800865D8(self)) {
@@ -398,17 +403,11 @@ extern "C" char* fn_800883DC(char* self, unsigned long idx, unsigned long c, uns
     }
     r = (char*)fn_800CA5F4(K, U8(S, 0x4A), (unsigned short)c);
     if (r != 0) goto END;
-    if (M != 0) {
-        if (U16(S, 0x1B4) == 0xFFFF) {
-            if ((U8(M, 5) & 0x10) == 0) goto END;
-        }
-    }
+    if (M != 0 && U16(S, 0x1B4) == 0xFFFF && (U8(M, 5) & 0x10) == 0) goto END;
     r = (char*)fn_800CA5F4(((char**)PTR(self, 0x20))[U16(S, 0x48)], U8(S, 0x4A), 0xFFFE);
     if (r != 0) goto END;
     r = (char*)fn_800CA5F4(((char**)PTR(self, 0x20))[(unsigned short)c], 0, 0xFFFF);
-    if (r != 0) {
-        if (r == M) r = 0;
-    }
+    if (r != 0 && r == M) r = 0;
     if (r != 0) goto END;
     r = 0;
     if (U8(self, 0xE0) != 0) r = self + 0xDC;
@@ -613,27 +612,28 @@ extern "C" void fn_80088B44(char* out, char* obj, unsigned long idx) {
 }
 
 // ---- 0x80088C54: write the matrix of record idx of obj into out (identity, then a quaternion conversion)
-// NONMATCHING: 78% identity init uses paired-single merges in the target
+// NONMATCHING: 98% the clrlwi of idx is scheduled before the identity block in the target
 extern "C" void fn_80088C54(char* out, char* obj, unsigned long idx) {
     char* r31;
     unsigned long m18;
-    float* m = (float*)out;
-    m[0] = 1.0f;
-    m[1] = 0.0f;
-    m[2] = 0.0f;
-    m[3] = 0.0f;
-    m[4] = 0.0f;
-    m[5] = 1.0f;
-    m[6] = 0.0f;
-    m[7] = 0.0f;
-    m[8] = 0.0f;
-    m[9] = 0.0f;
-    m[10] = 1.0f;
-    m[11] = 0.0f;
-    m[12] = 0.0f;
-    m[13] = 0.0f;
-    m[14] = 0.0f;
-    m[15] = 1.0f;
+    register float* _m = (float*)out;
+    register float _t;
+    register float _z;
+    register float _o;
+    _z = 0.0f;
+    _o = 1.0f;
+    asm {
+        psq_st _z, 0x8(_m), 0, 0
+        ps_merge00 _t, _z, _o
+        ps_merge00 _o, _o, _z
+        psq_st _z, 0x18(_m), 0, 0
+        psq_st _o, 0x0(_m), 0, 0
+        psq_st _t, 0x10(_m), 0, 0
+        psq_st _z, 0x20(_m), 0, 0
+        psq_st _o, 0x28(_m), 0, 0
+        psq_st _z, 0x30(_m), 0, 0
+        psq_st _t, 0x38(_m), 0, 0
+    }
     r31 = fn_80196688(obj, (unsigned short)idx);
     if (r31 != 0) {
         if (!(fn_80088C34(obj, r31) & 2)) {

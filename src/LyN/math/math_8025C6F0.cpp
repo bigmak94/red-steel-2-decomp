@@ -76,6 +76,9 @@ public:
     static K3D_visual* p_Callback_LoadVisual(LOA_tt_Ref* ref);
 };
 
+// Six-word block copied as a struct (inline pair loop in the target).
+struct Arr6 { unsigned long w[6]; };
+
 // TOO pool (BV_AABox items), as in TOO_80015C48.cpp.
 template <class T> struct TOOdynpool {
     struct PoolHeader {
@@ -122,33 +125,33 @@ public:
 extern "C" void fn_8025C830() {
 }
 
-// NONMATCHING: 65.3% frame size and FP register use differ (target keeps a double constant in f31), logic matches
+// NONMATCHING: 99.1% vtable slot loaded into r5 (target r12) and one fdivs result in f4 (target f5), logic matches
 void GOM_fur::Apply() {
     f24 = 0;
     R_U32(0x56C) = 0;
     float s = 1.0f;                              // f2: 1 - t when the distance is inside the range
-    if (f10 != 0.0f && f14 != f10) {
-        MTH_tt_Vector3 vA;
-        MTH_tt_Vector3 vB;
+    float hi = f14;                              // kept in f31 across the calls
+    if (f10 != 0.0f && hi != f10) {
         MTH_tt_Vector3 vC;
+        MTH_tt_Vector3 vB;
+        MTH_tt_Vector3 vA;
         char* cur = *(char**)(lbl_8054E178 + 0x42c);
         void* sub = *(void**)(cur + 0x14);
-        ((void (*)(void*, MTH_tt_Vector3*))VSlot(sub, 0x34))(sub, &vA);
+        ((void (*)(void*, MTH_tt_Vector3*))(*(void***)((char*)sub + 0x4))[0x34 / 4])(sub, &vA);
         float d = lbl_8054E194->f32_ComputeVisibilityDistance(
             &vB, &vC, (const MTH_tt_TrMatrix*)(*(char**)(lbl_8054E178 + 0x430) + 0x28));
-        float x = (d - f10) / (f14 - f10);
-        float y = (x >= 0.0f) ? x : 0.0f;
-        float t = (1.0f - y >= 0.0f) ? y : 1.0f;
+        float x = (d - f10) / (hi - f10);
+        float y = (float)__fsel(x, x, 0.0);
+        float t = (float)__fsel(1.0f - y, y, 1.0);
         s = 1.0f - t;
         if (s == 0.0f) {
             return;
         }
     }
-    unsigned long v = fn_802A61DC((float)f28 * s);
-    if (v == 0) {
-        v = 1;
+    f24 = fn_802A61DC((float)f28 * s);
+    if (f24 == 0) {
+        f24 = 1;
     }
-    f24 = v;
     R_U32(0x56C) = f24;
     R_F32(0x570) = f18 / 100.0f;
 }
@@ -351,7 +354,7 @@ unsigned long K3D_lod::CleanIfOld(unsigned long age) {
     return acc;
 }
 
-// NONMATCHING: 73.1% copies the fields one by one (target copies word pairs in loops) and saves r28-r31 with _savegpr, logic matches
+// NONMATCHING: 99.8% vtable load for the virtual call uses r4 (target r12), logic matches
 K3D_lod* K3D_lod::po_DuplicateGeometry() const {
     K3D_lod* d = (K3D_lod*)fn_80076B78(0x54);
     if (d != 0) {
@@ -365,17 +368,13 @@ K3D_lod* K3D_lod::po_DuplicateGeometry() const {
         d->bv = bv;
         d->f18 = f18;
         d->f1c = f1c;
-        d->cur = cur;
         d->vt = (void**)__vt__7K3D_lod;
-        for (int i = 0; i < 6; i++) {
-            d->thr[i] = thr[i];
-        }
-        for (int i = 0; i < 6; i++) {
-            d->geom[i] = geom[i];
-        }
-        for (int i = 0; i < 6; i++) {
+        d->cur = cur;
+        *(Arr6*)d->thr = *(const Arr6*)thr;
+        *(Arr6*)d->geom = *(const Arr6*)geom;
+        for (unsigned long i = 0; i < 6; i++) {
             if (geom[i] != 0) {
-                d->geom[i] = (K3D_geometric*)((void* (*)(void*))VSlot(geom[i], 0x64))(geom[i]);
+                d->geom[i] = (K3D_geometric*)((void* (*)(void*))(*(void***)geom[i])[0x64 / 4])(geom[i]);
             }
         }
     }
@@ -490,7 +489,7 @@ public:
     unsigned char b40;                           // = 1
 };
 
-// NONMATCHING: 71.6% pool-page allocation and free-list init order differ (target is 12 bytes larger), logic matches
+// NONMATCHING: 88.1% free-list loop is not a ctr loop and the pool-page register order differs, logic matches
 extern "C" K3D_MeshList* __ct__12K3D_MeshListFv(K3D_MeshList* self) {
     __ct__10K3D_visualFv(self);
     self->vt = (void**)__vt__12K3D_MeshList;
@@ -518,28 +517,29 @@ extern "C" K3D_MeshList* __ct__12K3D_MeshListFv(K3D_MeshList* self) {
         k++;
     }
     if (box == 0) {
-        unsigned long rem = 0x10 % pool->align;
-        unsigned long pad = (rem != 0) ? pool->align - rem : 0;
+        unsigned long align = pool->align;
+        unsigned long rem = 0x10 % align;
+        unsigned long pad = (rem != 0) ? align - rem : 0;
         unsigned long hdr = 0x10 + pad;
+        unsigned long size = hdr + pool->perPage * 0x28;
         char* heapHdr = (char*)fn_80007368(lbl_804A807C);
-        BVA_Page* blk = (BVA_Page*)fn_800401B0(lbl_804A807C, hdr + pool->perPage * 0x28, pool->align,
-                                              *(unsigned long*)(heapHdr + 0x24));
+        BVA_Page* blk = (BVA_Page*)fn_800401B0(lbl_804A807C, size, align, *(unsigned long*)(heapHdr + 0x24));
         if (blk != 0) {
             blk->freeHead = 0;
             blk->capacity = pool->perPage;
             blk->used = 0;
-            blk->items = (char*)blk + hdr;
+            char* first = (char*)blk + hdr;
+            blk->items = first ? first : (char*)blk + 0x10;
             char* it = blk->items;
-            for (unsigned long i = 0; i + 1 < pool->perPage; i++) {
+            unsigned long n = pool->perPage - 1;
+            for (unsigned long i = 0; i < n; i++) {
                 *(unsigned long*)it = i + 1;
                 it += 0x28;
             }
             *(long*)it = -1;
         }
         long ok;
-        if (pool->pages != 0 && pool->count != pool->capacity) {
-            ok = 1;
-        } else {
+        if (pool->pages == 0 || pool->count == pool->capacity) {
             unsigned long newcap = ((pool->capacity * 3) >> 1) + 4;
             if (newcap > pool->capacity * 2) {
                 newcap = pool->capacity * 2;
@@ -548,6 +548,8 @@ extern "C" K3D_MeshList* __ct__12K3D_MeshListFv(K3D_MeshList* self) {
                 newcap = 4;
             }
             ok = fn_80015C88(pool, newcap);
+        } else {
+            ok = 1;
         }
         if (ok != 0) {
             pool->pages[pool->count] = blk;
@@ -557,7 +559,8 @@ extern "C" K3D_MeshList* __ct__12K3D_MeshListFv(K3D_MeshList* self) {
             }
             pool->count = n;
         }
-        box = pool->pages[pool->count - 1]->po_AllocItem();
+        BVA_Page** pages = pool->pages;
+        box = pages[pool->count - 1]->po_AllocItem();
     }
     if (box != 0) {
         box = (BV_AABox*)__ct__8BV_AABoxFv(box);

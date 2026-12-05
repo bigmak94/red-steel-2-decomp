@@ -183,23 +183,21 @@ extern "C" char* fn_800EF154(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 51% target selects with fsel from a single-precision compare and schedules stores differently
+// NONMATCHING: 94% logic verified block by block (fsel select, stores, blend); register allocation of the loads and temporaries differs
 // MTH_AvgUpdate_C returns the new average (f1 at return); the caller pushes it.
 float MTH_AvgUpdate_C(MTH_tt_Vector3* v, float a, float b, float c) {
-    float x0 = v->x;
     float y0 = v->y;
     float z0 = v->z;
-    register double rd = c - a;
-    register double rc = c;
-    register double ra = a;
-    register double rm;
-    asm { fsel rm, rd, rc, ra }     // m = (c - a >= 0) ? c : a (fsel on doubles, then frsp)
-    float m = (float)rm;
+    float d = c - a;
+    float yb = y0 + b;
+    float x0 = v->x;
+    float m = (float)__fsel(d, c, a);         // m = (c - a >= 0) ? c : a
     v->y = b;
-    float ab = a * (y0 + b);
+    float ab = a * yb;
     v->z = a;
     float t = z0 * (y0 - x0) + ab;
-    float r = x0 * (m - a) + 0.5f * t;
+    float h = t * 0.5f;
+    float r = x0 * (m - a) + h;
     v->x = r / m;
     return v->x;
 }

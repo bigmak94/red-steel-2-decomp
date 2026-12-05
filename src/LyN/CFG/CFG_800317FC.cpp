@@ -215,48 +215,45 @@ extern "C" void fn_80031D28(LOA_HashPtr* self) {
 // ---- LOA_b_DeleteAddress(ptr): drop one reference to the address; at zero remove both table entries ------------
 // Returns 0 while references remain, 1 otherwise (also when the address is unknown). Removal uses backward-shift
 // deletion, so the probe chains stay intact.
-// NONMATCHING: 68% backward-shift deletion: branch layout and register allocation differ (logic verified)
+// NONMATCHING: 92% backward-shift deletion: branch layout of the move test and register allocation differ (logic verified)
 extern "C" long fn_80031E0C(void* ptr) {
     LOA_HashPtr::Element* pe = lbl_804A6604.getPtrValue(ptr);
     if (pe == 0) {
         return 1;
     }
-    unsigned long key = pe->value;
-    LOA_HashAdr::Element* ae = lbl_804A65DC.getPtrValue(key);
+    LOA_HashAdr::Element* ae = lbl_804A65DC.getPtrValue(pe->value);
     ae->value.refs--;
-    if (ae->value.refs != 0) {
-        return 0;
-    }
+    if (ae->value.refs == 0) {
 
     // remove key from lbl_804A65DC (backward-shift deletion: an entry moves into the hole when its home slot
     // is not cyclically inside (hole, j])
-    unsigned long emptyA = lbl_804A65DC.emptyKey;
+    unsigned long key = pe->value;
     unsigned long i = lbl_804A65DC.KeyToIndex(key);
+    unsigned long emptyA = lbl_804A65DC.emptyKey;
     LOA_HashAdr::Element* slot = &lbl_804A65DC.vec.data[i];
     while (key != slot->key && emptyA != slot->key) {
         i = (i + 1) & lbl_804A65DC.mask;
         slot = &lbl_804A65DC.vec.data[i];
     }
     if (slot->key != emptyA) {
-        slot->key = emptyA;
+        slot->key = lbl_804A65DC.emptyKey;
         unsigned long hole = i;
         LOA_HashAdr::Element* hp = slot;
         unsigned long j = (hole + 1) & lbl_804A65DC.mask;
         LOA_HashAdr::Element* sj = &lbl_804A65DC.vec.data[j];
-        while (sj->key != emptyA) {
+        while (sj->key != lbl_804A65DC.emptyKey) {
             unsigned long home = lbl_804A65DC.KeyToIndex(sj->key);
-            bool move;
-            if (hole <= j) {
-                move = (home <= hole) || (home > j);
-            } else {
-                move = (home <= hole) && (home > j);
-            }
-            if (home != j && move) {
-                hp->value = sj->value;
-                hp->key = sj->key;
-                hole = j;
-                hp = sj;
-                sj->key = emptyA;
+            if (home != j) {
+                int a = home <= j;
+                int b = hole <= j;
+                int c = home <= hole;
+                if ((b && (c || !a)) || (!b && c && !a)) {
+                    hp->value = sj->value;
+                    hp->key = sj->key;
+                    hole = j;
+                    hp = sj;
+                    sj->key = lbl_804A65DC.emptyKey;
+                }
             }
             j = (j + 1) & lbl_804A65DC.mask;
             sj = &lbl_804A65DC.vec.data[j];
@@ -265,45 +262,46 @@ extern "C" long fn_80031E0C(void* ptr) {
     }
 
     // remove ptr from lbl_804A6604
-    const void* emptyB = lbl_804A6604.emptyKey;
     i = lbl_804A6604.KeyToIndex((const void*)ptr);
     LOA_HashPtr::Element* bslot = &lbl_804A6604.vec.data[i];
+    const void* emptyB = lbl_804A6604.emptyKey;
     while ((const void*)ptr != bslot->key && emptyB != bslot->key) {
         i = (i + 1) & lbl_804A6604.mask;
         bslot = &lbl_804A6604.vec.data[i];
     }
     if (bslot->key != emptyB) {
-        bslot->key = emptyB;
+        bslot->key = lbl_804A6604.emptyKey;
         unsigned long hole = i;
         LOA_HashPtr::Element* hp = bslot;
         unsigned long j = (hole + 1) & lbl_804A6604.mask;
         LOA_HashPtr::Element* sj = &lbl_804A6604.vec.data[j];
-        while (sj->key != emptyB) {
+        while (sj->key != lbl_804A6604.emptyKey) {
             unsigned long home = lbl_804A6604.KeyToIndex(sj->key);
-            bool move;
-            if (hole <= j) {
-                move = (home <= hole) || (home > j);
-            } else {
-                move = (home <= hole) && (home > j);
-            }
-            if (home != j && move) {
-                hp->value = sj->value;
-                hp->key = sj->key;
-                hole = j;
-                hp = sj;
-                sj->key = emptyB;
+            if (home != j) {
+                int a = home <= j;
+                int b = hole <= j;
+                int c = home <= hole;
+                if ((b && (c || !a)) || (!b && c && !a)) {
+                    hp->value = sj->value;
+                    hp->key = sj->key;
+                    hole = j;
+                    hp = sj;
+                    sj->key = lbl_804A6604.emptyKey;
+                }
             }
             j = (j + 1) & lbl_804A6604.mask;
             sj = &lbl_804A6604.vec.data[j];
         }
         lbl_804A6604.count--;
     }
-    return 1;
+        return 1;
+    }
+    return 0;
 }
 
 // ---- TOOhash<const void*, Ul, 4>::getPtrValue(key): element for key, or 0 ------------------------------------
 template <class K, class V, int N>
-// NONMATCHING: 88% probe loop and return layout (logic verified)
+// NONMATCHING: 95% probe loop register allocation (logic verified)
 typename TOOhash<K, V, N>::Element* TOOhash<K, V, N>::getPtrValue(K key) {
     if (key != emptyKey) {
         unsigned long i = KeyToIndex(key);
@@ -312,8 +310,9 @@ typename TOOhash<K, V, N>::Element* TOOhash<K, V, N>::getPtrValue(K key) {
             i = (i + 1) & mask;
             e = &vec.data[i];
         }
-        if (e->key != emptyKey) {
-            return e;
+        Element* r = (e->key == emptyKey) ? 0 : e;
+        if (r != 0) {
+            return r;
         }
     }
     return 0;
@@ -359,15 +358,16 @@ void LOA_ResolveKey(BIG* file, unsigned long* pkey, unsigned long, char*) {
 }
 
 // ---- LOA_ReadSwapRef(file, key): read the swap-reference block of key and register its entries ----------------
-// NONMATCHING: 86% stack copy of the i64 position and loop register allocation (logic verified)
+// NONMATCHING: 99% stack slots of the i64 temporaries (logic verified)
 void LOA_ReadSwapRef(BIG* file, unsigned long key) {
     if (key == 0) {
         return;
     }
-    i64_ pos = fn_8002B628(file, key);
+    i64_ pos;
+    pos = fn_8002B628(file, key);
     fn_80025120(LOA_go_SwapRef, pos.lo);
     i64_ copy = pos;
-    unsigned long count = 0;
+    unsigned long count;
     unsigned long* ptr = (unsigned long*)fn_8002ACD8(file, &copy, &count, 0, 0);
     fn_800258C0(LOA_go_SwapRef, 4, count >> 3, 1);
     for (unsigned long i = 0; i < (count >> 2); i += 2) {

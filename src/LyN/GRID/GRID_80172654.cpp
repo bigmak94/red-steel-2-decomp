@@ -90,16 +90,15 @@ extern "C" GRI* fn_80172654(GRI* self) {
 }
 
 // NONMATCHING: 68% target lays out the pooled-allocation block as beq + b (not if-else); logic verified
+// NONMATCHING: 97% outer if laid out as beq+b (logic verified)
 // ---- 0x80172730: GRI factory: takes a pooled instance when g is 0, stores value in +0x18
 extern "C" GRI* fn_80172730(unsigned long value, GRI* g) {
     if (g == 0) {
         unsigned long* cur = fn_802CC540(0);
-        unsigned long k = 0;
-        if (cur != 0) {
-            k = cur[*(unsigned long*)(lbl_804A807C + 0x388)];
-        }
-        void* pool = *(void**)(lbl_804A807C + k * 0x2C + 0x3C);
-        g = (GRI*)fn_800400DC(lbl_804A807C, 0x60, pool);
+        char* hp = lbl_804A807C;
+        unsigned long k = cur != 0 ? cur[*(unsigned long*)(hp + 0x388)] : 0;
+        void* pool = *(void**)(hp + k * 0x2C + 0x3C);
+        g = (GRI*)fn_800400DC(hp, 0x60, pool);
         if (g != 0) {
             g = fn_80172654(g);
         }

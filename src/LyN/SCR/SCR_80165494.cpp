@@ -668,7 +668,6 @@ extern "C" void SCR2CPP_InitializeModels() {
 void SCR_Delete(void* p);
 extern "C" void SCR2CPP_DestroyModel(void* p) { SCR_Delete(p); }
 
-// NONMATCHING: 85% tail-call layout matches; compiler keeps a dead trailing blr after bctr
 extern "C" long fn_801657A4() {
     if (lbl_8054DF4C == 0) return 0;
     return ((long (*)())lbl_8054DF4C)();

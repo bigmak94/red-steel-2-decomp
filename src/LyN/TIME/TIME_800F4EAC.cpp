@@ -97,12 +97,12 @@ extern "C" char* fn_800F51C4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 95% extra `addis r0,r3,0` (the target folds v+0x10000 into the addis); logic verified (v == 0 || v == -1)
+// v == 0 || v == -1 (unsigned compare: the target's addis/cmplwi form)
 extern "C" char* fn_800F5204(char* pc) {
-    long v = fn_8007E2C0();
+    unsigned long v = fn_8007E2C0();
     long r = 0;
     if (v == 0) goto set;
-    if (v + 0x10000 != 0xffff) goto done;
+    if (v != -1) goto done;
 set:
     r = 1;
 done:

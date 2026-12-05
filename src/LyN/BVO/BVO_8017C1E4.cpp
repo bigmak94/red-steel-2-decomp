@@ -104,7 +104,6 @@ extern "C" void* fn_8017C20C(void* self) {
     return self;
 }
 
-// NONMATCHING: 87% register allocation of the table pointer and heap address differs (logic verified)
 extern "C" BVOSeq* fn_8017C260(void* arg0, BVOSeq* arg1) {
     BVOSeq* s;
     if (arg1 != 0) {
@@ -112,10 +111,7 @@ extern "C" BVOSeq* fn_8017C260(void* arg0, BVOSeq* arg1) {
     } else {
         unsigned long* tbl = fn_802CC540(0);
         char* heap = lbl_804A807C;
-        unsigned long k = 0;
-        if (tbl != 0) {
-            k = tbl[*(unsigned long*)(heap + 0x388)];
-        }
+        unsigned long k = tbl ? tbl[*(unsigned long*)(heap + 0x388)] : 0;
         void* user = *(void**)(heap + k * 0x2c + 0x3c);
         s = (BVOSeq*)fn_800400DC(heap, 0x4c, user);
         if (s != 0) {

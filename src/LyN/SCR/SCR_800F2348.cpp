@@ -113,7 +113,7 @@ extern "C" char* fn_800F2608(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 81% zero loop uses stwu in the target, branch/register layout differs (logic verified)
+// NONMATCHING: 82% CodeWarrior folds the two range tests into one unsigned compare (target keeps cmpwi pairs), zero loop uses stwu, register order differs (logic verified)
 // lowercases the ASCII letters of the first n characters of src (stops at the first other character),
 // packs the result into a long (first 4 bytes)
 extern "C" long fn_800F263C(const char* src, long n) {
@@ -122,14 +122,15 @@ extern "C" long fn_800F263C(const char* src, long n) {
     long* z = (long*)((char*)&sp8 + 4);
     for (long i = 8; i != 0; i--) {
         z[1] = 0;
-        *(z += 2) = 0;
+        z += 2;
+        *z = 0;
     }
     memset(sp10, 0, 0x40);
     fn_8003C164(sp10, src, n + 1);
-    char* out = (char*)&sp8;
+    unsigned char* out = (unsigned char*)&sp8;
     char* p = sp10;
     for (long i = n; i > 0; i--) {
-        int c = *p;
+        long c = *(unsigned char*)p;
         if (c >= 'A' && c <= 'Z') {
             *out++ = (unsigned char)(c + 0x20);
         } else if (c >= 'a' && c <= 'z') {

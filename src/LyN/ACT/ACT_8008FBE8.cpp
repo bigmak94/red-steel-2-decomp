@@ -91,7 +91,7 @@ extern "C" void fn_8008FF80(char* list, char* a, char* b, char* out);
 // Take the head of the queue: resolve it if it is a handle, advance the queue, cur = the ACT.
 #define ACT_TAKE_NEXT(cur) \
     { \
-        unsigned long h_ = U32(lbl_8054DDF0, 0x2380C); \
+        unsigned long h_ = (unsigned long)ACT_QUEUE_HEAD; \
         if (h_ & 1) { \
             ACT_RESOLVE_TO(ACT_QUEUE_HEAD, h_); \
         } \
@@ -125,16 +125,18 @@ extern "C" char* fn_8008FD78(char* pc) {
 
 // ---- 0x8008FCE0: zero the vector, look up owner ACT -> list entry -> record with (+0xE == 1, +0xC == 2)
 // and hand that record to fn_80088B44 (tail call). Defined after its caller fn_8008FD78 (out of address order).
-// NONMATCHING: 84% zeroing uses scalar stores (target: ps_merge00 + psq_st), loop registers
+// NONMATCHING: 95% zero vector = stfs z,8 + ps_merge00/psq_st (asm); loop registers differ by one li
 extern "C" void fn_8008FCE0(char* self, unsigned long owner, unsigned long entry, char* out) {
-    char* hdr;
-    char* rec = 0;
+    unsigned long found;
+    char* rec;
     unsigned long i;
     unsigned long off;
-    unsigned long found;
-    ((float*)out)[0] = lbl_8054F060;
-    ((float*)out)[1] = lbl_8054F060;
-    ((float*)out)[2] = lbl_8054F060;
+    char* hdr;
+    register float z = lbl_8054F060;
+    register char* o = out;
+    ((float*)o)[2] = z;
+    asm { ps_merge00 z, z, z
+          psq_st z, 0(o), 0, 0 }
     hdr = (char*)U32(((char**)PTR(self, 0x20))[owner], 0x14 * entry);
     if (hdr == 0) return;
     found = 0;
@@ -162,13 +164,14 @@ extern "C" char* fn_8008FEA4(char* pc) {
 
 // ---- 0x8008FE68: loop item of an ACT: owner table entry idx, its +0x141 byte, 0xFF = none.
 // Defined after its caller fn_8008FEA4 (out of address order) so that it is not inlined into it.
-// NONMATCHING: 83% register allocation of the table lookup
+// NONMATCHING: 84% register allocation of the table lookup (logic verified)
 long ACT_LoopItemGet_C(ACT* self, long idx) {
     char** tab = (char**)PTR(self, 0x20);
     unsigned char r = 0xFF;
-    long ret = -1;
+    long ret;
     unsigned char t = U8(tab[(unsigned short)idx], 0x141);
     if (t != 0xFF) r = t;
+    ret = -1;
     if (r != 0xFF) ret = r;
     return ret;
 }
@@ -176,32 +179,36 @@ long ACT_LoopItemGet_C(ACT* self, long idx) {
 // ---- 0x8008FF80: transform of a node from its owner list: records with +0xE == fn_800F9960(a, b) and
 // +0xC == 2 (rotation source via fn_80088B44 / fn_80088C54 or the object matrix at +0x40 / +0x80), then the
 // parent (b->+8) is handled recursively; out receives parent * local. Recursive, so not inlined.
-// NONMATCHING: 70% matrix copies (target: psq pairs), frame layout and register allocation
+// The 64-byte matrix copy from the object is a psq pair sequence (ACT_M_Mat44Copy40).
+// NONMATCHING: 99% register order of the loop locals
+#define ACT_M_Mat44Copy40(d, s) { register char* _d = (char*)(d); register const char* _s = (const char*)(s); asm { psq_l f1, 0x40(_s), 0, 0; psq_l f0, 0x48(_s), 0, 0; psq_st f0, 0x8(_d), 0, 0; psq_st f1, 0x0(_d), 0, 0; psq_l f1, 0x50(_s), 0, 0; psq_l f0, 0x58(_s), 0, 0; psq_st f0, 0x18(_d), 0, 0; psq_st f1, 0x10(_d), 0, 0; psq_l f1, 0x60(_s), 0, 0; psq_l f0, 0x68(_s), 0, 0; psq_st f0, 0x28(_d), 0, 0; psq_st f1, 0x20(_d), 0, 0; psq_l f1, 0x70(_s), 0, 0; psq_l f0, 0x78(_s), 0, 0; psq_st f0, 0x38(_d), 0, 0; psq_st f1, 0x30(_d), 0, 0 } }
+
 extern "C" void fn_8008FF80(char* list, char* a, char* b, char* out) {
     MTH_tt_Vector3 sp8;
     MTH_tt_Matrix44 sp18;
-    MTH_tt_TrMatrix sp58;
     MTH_tt_TrMatrix spE8;
-    char* rec2 = 0;
-    char* rec3 = 0;
+    MTH_tt_TrMatrix sp58;
     char* m;
-    unsigned long n;
-    unsigned long i = 0;
-    unsigned long off = 0;
-    unsigned long found = 0;
     unsigned short idx;
     if (PTR(a, 0x18) != b) {
         idx = fn_800F9960(a, b);
-        n = U32(list, 4);
-        while (i < n && found == 0) {
-            char* rec = PTR(list, 0) + off;
-            if (U8(rec, 0xE) == idx) {
-                if (U8(rec, 0xC) == 2) rec2 = rec;
-                if (U8(rec, 0xC) == 3) rec3 = rec;
-                if (rec2 != 0 && rec3 != 0) found = 1;
+        char* rec2 = 0;
+        char* rec3 = 0;
+        {
+            unsigned long n = U32(list, 4);
+            unsigned long i = 0;
+            unsigned long off = 0;
+            unsigned long found = 0;
+            while (i < n && found == 0) {
+                char* rec = PTR(list, 0) + off;
+                if (U8(rec, 0xE) == idx) {
+                    if (U8(rec, 0xC) == 2) rec2 = rec;
+                    if (U8(rec, 0xC) == 3) rec3 = rec;
+                    if (rec2 != 0 && rec3 != 0) found = 1;
+                }
+                i++;
+                off += 0x20;
             }
-            i++;
-            off += 0x20;
         }
         if (rec2 != 0 && U16(rec2, 8) != 0) {
             fn_80088B44((char*)&sp8, rec2, 0);
@@ -213,7 +220,7 @@ extern "C" void fn_8008FF80(char* list, char* a, char* b, char* out) {
             fn_80088C54((char*)&sp18, rec3, 0);
         } else {
             m = (char*)((OBJ*)b)->pt_GetMatrixInit();
-            sp18 = *(MTH_tt_Matrix44*)(m + 0x40);
+            ACT_M_Mat44Copy40(&sp18, m);
         }
         fn_80085184(&spE8);
         MTH_TrMatrixSetRotation(&spE8, &sp18);
@@ -346,18 +353,20 @@ extern "C" char* fn_8009051C(char* pc) {
 }
 
 // ---- 0x800904BC: does the ACT's first slot list hold a record with id (+0xE) == arg?
+// Slot object at +0x30, its header at +0 (data pointer +0, count +4), records of 0x20 bytes.
 // Defined after its caller fn_8009051C (out of address order).
-// NONMATCHING: 92% loop shape / register allocation
+// NONMATCHING: 98% register order of the loop locals
 extern "C" long fn_800904BC(char* self, unsigned char id) {
-    char* S = PTR(self, 0x30);
-    unsigned long n;
-    unsigned long i;
     unsigned long off;
-    if (S == 0) return 0;
-    n = U32(S, 4);
+    unsigned long n;
+    char* H;
+    unsigned long i;
+    H = PTR(PTR(self, 0x30), 0);
+    if (H == 0) return 0;
+    n = U32(H, 4);
     i = 0;
     off = 0;
-    while (i < n && id != U8(PTR(S, 0) + off, 0xE)) {
+    while (i < n && id != U8(PTR(H, 0) + off, 0xE)) {
         i++;
         off += 0x20;
     }
@@ -398,7 +407,7 @@ void ACT_KitMerge_C(ACT* a, ACT* b, long c) {
 }
 
 // ---- 0x80090870: script native: pop a long and a handle (resolved like the queue), merge into the ACT
-// NONMATCHING: 90% queue-prelude scheduling, register allocation
+// NONMATCHING: 90% queue-prelude scheduling, register allocation (the pool base is the 5th argument of the resolver)
 extern "C" char* fn_80090870(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -411,7 +420,13 @@ extern "C" char* fn_80090870(char* pc) {
     raw = *(unsigned long*)lbl_8054DE1C[raw];
     obj = (char*)raw;
     if (raw & 1) {
-        ACT_RESOLVE_TO(obj, raw);
+        if (raw & 0x10000) {
+            char* vid_ = PTR(lbl_8054DD84, 0xC);
+            obj = (char*)fn_80076DE4(lbl_8054DD84, vid_ + 0x18, (raw & 0xFFFF0000) >> 17, (unsigned short)((raw & 0xFFFF) >> 1), vid_);
+        } else {
+            char* pb_ = PTR(lbl_8054DDF0, 0x23804);
+            obj = (char*)fn_80076DE4(lbl_8054DD84, pb_ + 0x2C, (raw & 0xFFFF0000) >> 17, (unsigned short)((raw & 0xFFFF) >> 1), pb_);
+        }
     }
     fn_8008738C(cur, PTR(obj, 0x20), k);
     return pc + 4;
@@ -461,12 +476,12 @@ extern "C" char* fn_80090BE0(char* pc) {
 
 // ---- 0x80090CD0: morph context value lookup: value for id, or 0.0f
 // Defined after its caller fn_80090D14 (out of address order).
-// NONMATCHING: 61% loop shape (target reloads the count each pass, compiler emits bdnz)
+// NONMATCHING: 97% register order (the count is re-read each pass, volatile keeps it out of ctr)
 extern "C" float fn_80090CD0(char* self, unsigned long id) {
+    unsigned long off = 0;
     char* ctx = PTR(self, 0xE4);
     unsigned long i = 0;
-    unsigned long off = 0;
-    while (i < U32(ctx, 0x41C)) {
+    while (i < *(volatile unsigned long*)(ctx + 0x41C)) {
         if (id == U32(ctx, 0x420 + off)) return FLT(ctx, 0x620 + off);
         i++;
         off += 4;
@@ -485,12 +500,12 @@ extern "C" char* fn_80090D14(char* pc) {
 
 // ---- 0x80090DF0: second morph table lookup (count +0x10, ids +0x14, values +0x214): value or 0.0f
 // Defined after its caller fn_80090E34 (out of address order).
-// NONMATCHING: 61% loop shape (target reloads the count each pass, compiler emits bdnz)
+// NONMATCHING: 97% register order (the count is re-read each pass, volatile keeps it out of ctr)
 extern "C" float fn_80090DF0(char* self, unsigned long id) {
+    unsigned long off = 0;
     char* ctx = PTR(self, 0xE4);
     unsigned long i = 0;
-    unsigned long off = 0;
-    while (i < U32(ctx, 0x10)) {
+    while (i < *(volatile unsigned long*)(ctx + 0x10)) {
         if (id == U32(ctx, 0x14 + off)) return FLT(ctx, 0x214 + off);
         i++;
         off += 4;

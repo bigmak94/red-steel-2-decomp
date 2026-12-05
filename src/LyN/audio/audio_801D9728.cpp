@@ -46,6 +46,13 @@ extern "C" void fn_801CB754(void*);
 extern "C" void* fn_801DA984(void*, void*);
 extern "C" void fn_801DAB54(void*, void*);
 extern "C" unsigned long fn_801CD610(void*, unsigned long, unsigned long, unsigned long);
+extern "C" void fn_801CDBCC(void*, void*, unsigned long, unsigned long*, unsigned long);
+extern "C" void* fn_801D8D84(unsigned long);
+extern "C" void* __construct_new_array(void*, void*, void*, unsigned long, unsigned long);
+extern "C" void* fn_800400DC(void*, unsigned long, void*);
+extern "C" void* fn_802CC540(unsigned long);
+extern "C" void SetInstChance__17SLib_set_instanceCFUlf(void*, unsigned long, float);
+extern "C" void QueueReset__13SLib_instanceFUl(void*, unsigned long);
 
 class SLib_smp {
 public:
@@ -70,6 +77,195 @@ public:
     void SeqSorted_StopDeferred();
     void* po_PlayFileRq(unsigned long);
 };
+
+// ---- 0x801D9728: random-sequence start. po_PlayFileRq(0), then fill the index queues and flush them
+// through the handle's slot 0x7C (two queues when smp->0x28 == -1, one queue otherwise)
+// NONMATCHING: 94% register allocation of the loop counters and the placement of the sp8 zero store differ; calls and arguments verified
+extern "C" void fn_801D9728(void* self) {
+    PF(self, 0x230) = ((SLib_set_instance*)self)->po_PlayFileRq(0);
+    if (PF(self, 0x230) == 0) return;
+    U16F(self, 0x2D4) = 0;
+    U16F(self, 0x2D6) = 0xFFFF;
+    U32F(self, 0x2D8) = 0;
+    U32F(self, 0x2DC) = 0;
+    void* smp = PF(self, 0xC);
+    if (U16F(smp, 4) != 3) smp = 0;
+    unsigned long wave = 0;
+    for (unsigned long i = 0; i < U32F(smp, 0x14); i++) {
+        void* e = ((void**)PF(smp, 0x18))[i];
+        if (e) {
+            wave = U32F(e, 8);
+            break;
+        }
+    }
+    if (wave == 0) {
+        void* h = PF(self, 0x230);
+        if (h) ((void (*)(void*))VSLOT(*(void**)h, 0x18))(h);
+        return;
+    }
+    QueueReset__13SLib_instanceFUl(PF(self, 0x230), 0);
+    QueueReset__13SLib_instanceFUl(PF(self, 0x230), 1);
+    unsigned long sp8 = 0;
+    if (U32F(smp, 0x28) == 0xFFFFFFFF) {
+        long t = ((unsigned short)U32F(smp, 0x14)) << 1;
+        unsigned long v = (t > 0x14) ? (unsigned long)t : 0x14;
+        U16F(self, 0x2CA) = (unsigned short)v;
+        unsigned long n = (((unsigned long)(unsigned short)v) + 1) << 1;
+        void* arr = __construct_new_array(fn_801D8D84(n * 8 + 0x10), 0, 0, 8, n);
+        U32F(self, 0x20C) = 0;
+        unsigned long j = U32F(smp, 0x20);
+        for (unsigned long i = 0; i <= U32F(smp, 0x24); i++) {
+            if (sp8 >= U16F(self, 0x2CA)) break;
+            fn_801CDBCC(self, arr, i, &sp8, wave);
+        }
+        for (;;) {
+            if (sp8 >= U16F(self, 0x2CA)) {
+                void* h = PF(self, 0x230);
+                ((void (*)(void*, unsigned long, unsigned long, void*))VSLOT(*(void**)h, 0x7C))(h, U32F(self, 0x20C), sp8, arr);
+                U32F(self, 0x20C) = U32F(self, 0x20C) + 1;
+                sp8 = 0;
+                if (U32F(self, 0x20C) > 1) {
+                    if (arr) fn_800403C4(lbl_804A807C, (char*)arr - 0x10);
+                    U32F(self, 0x20C) = 0;
+                    return;
+                }
+            } else {
+                j = U32F(smp, 0x20);
+            }
+            while (j <= U32F(smp, 0x24)) {
+                fn_801CDBCC(self, arr, j, &sp8, wave);
+                j++;
+                if (sp8 >= U16F(self, 0x2CA)) break;
+            }
+        }
+    } else {
+        unsigned long n2 = (U32F(smp, 0x28) + 1) * (U32F(smp, 0x24) - U32F(smp, 0x20) + 1) + U32F(smp, 0x14);
+        unsigned long n = (((n2 << 1) + 1) << 1);
+        void* arr = __construct_new_array(fn_801D8D84(n * 8 + 0x10), 0, 0, 8, n);
+        unsigned long last;
+        if (U32F(smp, 0x28) != 0) {
+            for (unsigned long k = 0; k <= U32F(smp, 0x24); k++) fn_801CDBCC(self, arr, k, &sp8, wave);
+            for (unsigned long m = 0; m < U32F(smp, 0x28); m++) {
+                for (unsigned long q = U32F(smp, 0x20); q <= U32F(smp, 0x24); q++) fn_801CDBCC(self, arr, q, &sp8, wave);
+            }
+            last = U32F(smp, 0x24) + 1;
+            for (; last < U32F(smp, 0x14); last++) fn_801CDBCC(self, arr, last, &sp8, wave);
+        } else {
+            for (last = 0; last < U32F(smp, 0x14); last++) fn_801CDBCC(self, arr, last, &sp8, wave);
+        }
+        fn_801CDBCC(self, arr, last, &sp8, 0);
+        void* h = PF(self, 0x230);
+        ((void (*)(void*, unsigned long, unsigned long, void*))VSLOT(*(void**)h, 0x7C))(h, 0, sp8, arr);
+        if (arr) fn_800403C4(lbl_804A807C, (char*)arr - 0x10);
+    }
+}
+
+// ---- 0x801D9B08: random-sequence (re)init: allocate and copy the index table, pick the first entry
+// NONMATCHING: 97% register allocation and the null-guard branch layout differ; logic verified
+extern "C" void fn_801D9B08(void* self) {
+    void* smp = PF(self, 0xC);
+    if (U16F(smp, 4) != 3) smp = 0;
+    if (U32F(self, 0x2C0) == 0) {
+        unsigned long size = U32F(smp, 0x14) << 2;
+        void* t = fn_802CC540(0);
+        unsigned long idx = t ? ((unsigned long*)t)[U32F(lbl_804A807C, 0x388)] : 0;
+        void* ctx = *(void**)((char*)lbl_804A807C + idx * 0x2C + 0x3C);
+        PF(self, 0x2C0) = fn_800400DC(lbl_804A807C, size, ctx);
+    }
+    memcpy(PF(self, 0x2C0), PF(smp, 0x3C), U32F(smp, 0x14) << 2);
+    U32F(self, 0x2BC) = 0;
+    U32F(self, 0x2B8) = 0;
+    U16F(self, 0x2D4) = 0;
+    if (U32F(smp, 0x28) != 0) {
+        if (U32F(smp, 0x20) != 0) {
+            U32F(self, 0x2B8) = fn_801CD610(self, U32F(self, 0x2C0), 0, U32F(smp, 0x20));
+            U16F(self, 0x2D4) = 1;
+        } else {
+            U32F(self, 0x2B8) = fn_801CD610(self, U32F(self, 0x2C0), U32F(smp, 0x20), U32F(smp, 0x24) + 1);
+            U16F(self, 0x2D4) = 2;
+        }
+    } else {
+        U32F(self, 0x2BC) = 1;
+        U32F(self, 0x2B8) = fn_801CD610(self, U32F(self, 0x2C0), 0, U32F(smp, 0x14));
+    }
+    if (U32F(self, 0x2B8) != 0xFFFFFFFF) {
+        if (U32F(smp, 0x2C) & 6) SetInstChance__17SLib_set_instanceCFUlf(self, U32F(self, 0x2B8), 0.0f);
+        PF(self, 0x230) = ((SLib_set_instance*)self)->po_PlayFileRq(U32F(self, 0x2B8));
+    }
+}
+
+// ---- 0x801D9C8C: SeqRandom_Update, per-frame random-sequence state machine
+// NONMATCHING: 96% register allocation of the vtable loads and the state-switch layout differ; logic verified
+void SLib_set_instance::SeqRandom_Update() {
+    void* smp = PF(this, 0xC);
+    if (U16F(smp, 4) != 3) smp = 0;
+    unsigned long orig = U32F(this, 0x2B8);
+    void* h = PF(this, 0x230);
+    if (h) {
+        long r;
+        if (U32F(h, 0x1C) != 0) r = 4;
+        else if (*(float*)((char*)h + 0x194) != 0.0f) r = 1;
+        else if (U32F(h, 0x18) == 1) r = 1;
+        else r = ((long (*)(void*))VSLOT(*(void**)h, 0x5C))(h);
+        if (r != 0) return;
+    }
+    ((void (*)(void*, void*))VSLOT(*(void**)this, 0x3C))(this, PF(this, 0x230));
+    long mode = U32F(this, 0x14);
+    PF(this, 0x230) = 0;
+    if (mode == 3) {
+        SeqRandom_StopDeferred();
+        return;
+    }
+    if ((long)U32F(this, 0x14) != 1) return;
+    if (U32F(this, 0x2B8) == 0xFFFFFFFF) return;
+    switch (U16F(this, 0x2D4)) {
+    case 1:
+        U16F(this, 0x2D4) = 2;
+        U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), U32F(smp, 0x20), U32F(smp, 0x24) + 1);
+        break;
+    case 2:
+        if (U32F(smp, 0x28) == 0xFFFFFFFF) {
+            U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), U32F(smp, 0x20), U32F(smp, 0x24) + 1);
+            if (U32F(this, 0x2B8) == 0xFFFFFFFF) {
+                memcpy(PF(this, 0x2C0), PF(smp, 0x3C), U32F(smp, 0x14) << 2);
+                if (U32F(smp, 0x20) != U32F(smp, 0x24) && (U32F(smp, 0x2C) & 6)) SetInstChance__17SLib_set_instanceCFUlf(this, orig, 0.0f);
+                U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), U32F(smp, 0x20), U32F(smp, 0x24) + 1);
+            }
+        } else {
+            U32F(this, 0x2BC) = U32F(this, 0x2BC) + 1;
+            if (U32F(this, 0x2BC) >= U32F(smp, 0x28)) {
+                unsigned long a = U32F(smp, 0x24) + 1;
+                if (a == U32F(smp, 0x14)) {
+                    U32F(this, 0x2B8) = 0xFFFFFFFF;
+                } else {
+                    U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), a, U32F(smp, 0x14));
+                    U16F(this, 0x2D4) = 3;
+                }
+            } else {
+                U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), U32F(smp, 0x20), U32F(smp, 0x24) + 1);
+                if (U32F(this, 0x2B8) == 0xFFFFFFFF) {
+                    memcpy(PF(this, 0x2C0), PF(smp, 0x3C), U32F(smp, 0x14) << 2);
+                    if (U32F(smp, 0x20) != U32F(smp, 0x24) && (U32F(smp, 0x2C) & 6)) SetInstChance__17SLib_set_instanceCFUlf(this, orig, 0.0f);
+                    U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), U32F(smp, 0x20), U32F(smp, 0x24) + 1);
+                }
+            }
+        }
+        break;
+    case 3:
+        U32F(this, 0x2B8) = 0xFFFFFFFF;
+        break;
+    case 0:
+        U32F(this, 0x2BC) = U32F(this, 0x2BC) + 1;
+        U32F(this, 0x2B8) = fn_801CD610(this, U32F(this, 0x2C0), 0, U32F(smp, 0x14));
+        if (U32F(this, 0x2BC) > U32F(smp, 0x14)) U32F(this, 0x2B8) = 0xFFFFFFFF;
+        break;
+    }
+    if (U32F(this, 0x2B8) != 0xFFFFFFFF) {
+        if (U32F(smp, 0x2C) & 6) SetInstChance__17SLib_set_instanceCFUlf(this, U32F(this, 0x2B8), 0.0f);
+        PF(this, 0x230) = po_PlayFileRq(U32F(this, 0x2B8));
+        fn_801CB754(this);
+    }
+}
 
 // ---- 0x801D9FEC
 // NONMATCHING: 92% register allocation of this/handle differs; logic verified
@@ -133,6 +329,74 @@ void SLib_set_instance::SeqSorted_Initialize() {
     }
 }
 
+// ---- 0x801DA258: SeqSorted_Update, per-frame sorted-sequence state machine
+// NONMATCHING: 96% register allocation of the vtable loads and the null-guard layout differ; logic verified
+void SLib_set_instance::SeqSorted_Update() {
+    void* smp = PF(this, 0xC);
+    if (U16F(smp, 4) != 3) {
+        smp = 0;
+    }
+    void* h = PF(this, 0x230);
+    if (h) {
+        long r;
+        if (U32F(h, 0x1C) != 0) r = 4;
+        else if (*(float*)((char*)h + 0x194) != 0.0f) r = 1;
+        else if (U32F(h, 0x18) == 1) r = 1;
+        else r = ((long (*)(void*))(*(void**)(*(char**)h + 0x5C)))(h);
+        if (r != 0) return;
+    }
+    ((void (*)(void*, void*))VSLOT(*(void**)this, 0x3C))(this, PF(this, 0x230));
+    long mode = U32F(this, 0x14);
+    PF(this, 0x230) = 0;
+    if (mode == 3) {
+        SeqSorted_StopDeferred();
+        return;
+    }
+    if (U32F(this, 0x14) != 1) return;
+    if (U32F(smp, 0x28) == 0xFFFFFFFF) {
+        U32F(this, 0x2B8) = U32F(this, 0x2B8) + 1;
+        if (U32F(this, 0x2B8) > U32F(smp, 0x24)) U32F(this, 0x2B8) = U32F(smp, 0x20);
+        if (U32F(smp, 0x20) != 0 && U32F(this, 0x2B8) >= U32F(smp, 0x20)) U16F(this, 0x2D4) = 2;
+    } else if (U32F(smp, 0x28) != 0) {
+        switch (U16F(this, 0x2D4)) {
+        case 1:
+            U32F(this, 0x2B8) = U32F(this, 0x2B8) + 1;
+            if (U32F(this, 0x2B8) >= U32F(smp, 0x20)) U16F(this, 0x2D4) = 2;
+            break;
+        case 2:
+            U32F(this, 0x2B8) = U32F(this, 0x2B8) + 1;
+            if (U32F(this, 0x2B8) > U32F(smp, 0x24)) {
+                U32F(this, 0x2B8) = U32F(smp, 0x20);
+                U32F(this, 0x2BC) = U32F(this, 0x2BC) + 1;
+            }
+            if (U32F(this, 0x2BC) > U32F(smp, 0x28)) {
+                U32F(this, 0x2B8) = U32F(smp, 0x24) + 1;
+                U16F(this, 0x2D4) = 3;
+                if (U32F(this, 0x2B8) >= U32F(smp, 0x14)) {
+                    U32F(this, 0x2B8) = 0xFFFFFFFF;
+                    return;
+                }
+            }
+            break;
+        case 3:
+            U32F(this, 0x2B8) = U32F(this, 0x2B8) + 1;
+            if (U32F(this, 0x2B8) >= U32F(smp, 0x14)) {
+                U32F(this, 0x2B8) = 0xFFFFFFFF;
+                return;
+            }
+            break;
+        }
+    } else {
+        U32F(this, 0x2B8) = U32F(this, 0x2B8) + 1;
+        if (U32F(this, 0x2B8) >= U32F(smp, 0x14)) {
+            U32F(this, 0x2B8) = 0xFFFFFFFF;
+            return;
+        }
+    }
+    PF(this, 0x230) = po_PlayFileRq(U32F(this, 0x2B8));
+    fn_801CB754(this);
+}
+
 // ---- 0x801DA4B0
 // NONMATCHING: 92% register allocation of this/handle differs; logic verified
 void SLib_set_instance::SeqSorted_StopImmediate() {
@@ -147,20 +411,21 @@ void SLib_set_instance::SeqSorted_StopImmediate() {
 }
 
 // ---- 0x801DA524
-// NONMATCHING: 91% register allocation of this/index and switch layout differ; logic verified
+// NONMATCHING: 98% register allocation of this/index differs; logic verified
 void SLib_set_instance::SeqSorted_StopDeferred() {
     void* smp;
-    SLib_set_instance* self;
     unsigned long idx;
-    smp = PF(this, 0xC);
+    SLib_set_instance* self;
     self = this;
     idx = U32F(self, 0x2B8);
+    smp = PF(self, 0xC);
     if (U16F(smp, 4) != 3) smp = 0;
     fn_801C6FE8(self, 3);
     if (PF(self, 0x230) == 0 && U32F(self, 0x2B8) != 0xFFFFFFFF) {
         long st = U16F(self, 0x2D4);
         U32F(self, 0x2B8) = 0xFFFFFFFF;
-        if (st == 1) {
+        switch (st) {
+        case 1:
             if (U32F(smp, 0x2C) & 0x10) {
                 if (idx + 1 < U32F(smp, 0x20)) U32F(self, 0x2B8) = idx + 1;
             }
@@ -174,7 +439,8 @@ void SLib_set_instance::SeqSorted_StopDeferred() {
                 U16F(self, 0x2D4) = 3;
                 if (n >= U32F(smp, 0x14)) U32F(self, 0x2B8) = 0xFFFFFFFF;
             }
-        } else if (st == 2) {
+            break;
+        case 2:
             if ((U32F(smp, 0x2C) & 0x30) && idx + 1 <= U32F(smp, 0x24)) U32F(self, 0x2B8) = idx + 1;
             if (U32F(self, 0x2B8) == 0xFFFFFFFF && (U32F(smp, 0x2C) & 0x40)) {
                 unsigned long n = U32F(smp, 0x24) + 1;
@@ -182,8 +448,10 @@ void SLib_set_instance::SeqSorted_StopDeferred() {
                 U16F(self, 0x2D4) = 3;
                 if (n >= U32F(smp, 0x14)) U32F(self, 0x2B8) = 0xFFFFFFFF;
             }
-        } else if (st == 3) {
+            break;
+        case 3:
             if ((U32F(smp, 0x2C) & 0x50) && idx + 1 < U32F(smp, 0x14)) U32F(self, 0x2B8) = idx + 1;
+            break;
         }
         if (U32F(self, 0x2B8) != 0xFFFFFFFF) {
             PF(self, 0x230) = po_PlayFileRq(U32F(self, 0x2B8));
@@ -250,19 +518,20 @@ extern "C" void fn_801DA810(void* self) {
 }
 
 // ---- 0x801DA8C0
-// NONMATCHING: 89% register allocation and branch order differ; logic verified
 extern "C" long fn_801DA8C0(void* self, void* arg) {
     U32F(self, 0) = U32F(arg, 4);
-    unsigned long local;
-    void* r = fn_8003101C(*(void**)arg, &local, 0, 0, -1);
+    long local;
+    void* r = ((void* (*)(void*, void*, long*, long, long, long))fn_8003101C)(*(void**)arg, arg, &local, 0, 0, -1);
     if (r == 0 || local == 0) return 1;
-    if (fn_801DA984(self, r) == 0) return 0;
-    if (U32F(self, 0x10) != 0) {
-        PF(self, 0x14) = fn_8001CBD8(lbl_804A807C, U32F(self, 0x10) << 2);
-        memset(PF(self, 0x14), 0, U32F(self, 0x10) << 2);
-        fn_801DAB54(self, arg);
+    if (fn_801DA984(self, r) != 0) {
+        if (U32F(self, 0x10) != 0) {
+            PF(self, 0x14) = fn_8001CBD8(lbl_804A807C, U32F(self, 0x10) << 2);
+            memset(PF(self, 0x14), 0, U32F(self, 0x10) << 2);
+            fn_801DAB54(self, arg);
+        }
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // ---- 0x801DA984
@@ -350,7 +619,7 @@ extern "C" void fn_801DAC40(void* self) {
 }
 
 // ---- 0x801DACAC
-// NONMATCHING: 89% register allocation and store order differ; logic verified
+// NONMATCHING: 99% register assignment of the two header words differs; logic verified
 extern "C" void fn_801DACAC(void* self, void* src) {
     unsigned long k = U32F(src, 0x10);
     if (U32F(self, 0x10) != k) {
@@ -362,18 +631,20 @@ extern "C" void fn_801DACAC(void* self, void* src) {
                 }
             }
         }
-        PF(self, 0x14) = fn_800404E8(lbl_804A807C, PF(self, 0x14), U32F(src, 0x10) << 2);
+        void* np = fn_800404E8(lbl_804A807C, PF(self, 0x14), U32F(src, 0x10) << 2);
         unsigned long n2 = U32F(src, 0x10);
         unsigned long old = U32F(self, 0x10);
+        PF(self, 0x14) = np;
         if (n2 > old) {
             memset((char*)PF(self, 0x14) + (old << 2), 0, (n2 - old) << 2);
         }
     }
     long m = (long)U32F(src, 0x1C);
+    unsigned long t = U32F(src, 0x18);
     unsigned long c = U32F(src, 0x10);
     U32F(self, 0x10) = c;
     U32F(self, 0x1C) = m;
-    U32F(self, 0x18) = U32F(src, 0x18);
+    U32F(self, 0x18) = t;
     if (m == 1) {
         ((SLib_smp*)self)->RandomMode_Alloc();
         memcpy(PF(self, 0x20), PF(src, 0x20), U32F(src, 0x10) << 1);
@@ -382,19 +653,18 @@ extern "C" void fn_801DACAC(void* self, void* src) {
         ((SLib_smp*)self)->RandomMode_Free();
         ((SLib_smp*)self)->RandomHistoryFree();
     }
-    if (U32F(self, 0x1C) == 2) {
+    if ((long)U32F(self, 0x1C) == 2) {
         U16F(self, 0x2C) = U16F(src, 0x2C);
     } else {
         ((SLib_smp*)self)->SwitchMode_Free();
     }
     for (unsigned long i = 0; i < U32F(self, 0x10); i++) {
         void* a = ((void**)PF(self, 0x14))[i];
-        void* b = ((void**)PF(src, 0x14))[i];
-        if (a != b) {
+        if (a != ((void**)PF(src, 0x14))[i]) {
             fn_801E9C3C(lbl_8054E004, a);
-            ((void**)PF(self, 0x14))[i] = b;
-            if (b != 0) {
-                LOA_AddRefToAddress__FPvl(b, 1);
+            ((void**)PF(self, 0x14))[i] = ((void**)PF(src, 0x14))[i];
+            if (((void**)PF(self, 0x14))[i] != 0) {
+                LOA_AddRefToAddress__FPvl(((void**)PF(self, 0x14))[i], 1);
             }
         }
     }

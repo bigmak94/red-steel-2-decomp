@@ -34,6 +34,8 @@ extern "C" void fn_80024D24(void* m);
 extern "C" void fn_80024C10(void* t, long a);
 extern "C" void* fn_80024A9C(void* t, void* attr, void* stack, void* proc, const char* name, long a, long b, long c, long d);
 extern "C" void fn_802CAE00(void* sem, long count);
+extern "C" void fn_802CAE60(void* sem);
+extern "C" void fn_801BCDBC();
 extern "C" void fn_802CAED0(void* sem);
 extern "C" void fn_802C2A30(void* sem);
 extern "C" void fn_802AB9F8(void* dst, void* src, unsigned long n);
@@ -51,6 +53,7 @@ extern long lbl_8054E04C;
 extern void* lbl_8054E050;
 extern void* lbl_8054E054;
 extern long lbl_8054E058;
+extern long lbl_8054E05C;
 extern char lbl_804C1078[0x330];
 extern char lbl_804C13A8[0x10];
 extern char lbl_804C13B8[0x30];
@@ -180,16 +183,16 @@ void SLib_instance_S::Mono_UpdateChannel(tt_Resource* r, long v, unsigned long h
     Post_UpdateChannel(r, v, h, p, q);
 }
 
-// NONMATCHING: 80% channel block order and LPF/rmt branch layout differ
+// NONMATCHING: 98% one stack reload of the channel temp (register allocation)
 void SLib_instance_S::Post_UpdateChannel(tt_Resource* r, long v, unsigned long h, const long* p, const long* q) {
     char* rec = (char*)r;
-#define POST_CHANNEL(i, FN) { long v_ = q[i]; long t_; \
-        if (v_ > -10000) { t_ = v_ / 10; SLib_Clamp<long>(t_, -904, 60); \
-            ((SLib_aux_slot_S*)FLD<void*>(lbl_8054E004, 0xa54 + 4 * (i)))->RegisterSend(v_); \
-        } else { t_ = -904; } \
-        if (FLD<long>(rec, 0xc + 4 * (i)) != t_) { void* voice_ = FLD<void*>(rec, 0); \
-            FLD<long>(rec, 0xc + 4 * (i)) = t_; \
-            if (voice_) FN(voice_, 0); else FLD<unsigned long>(rec, 4) |= (2u << (i)); } }
+    long t;
+#define POST_CHANNEL(i, FN) { \
+        if (q[i] <= -10000) { t = -904; } else { t = q[i] / 10; SLib_Clamp<long>(t, -904, 60); \
+            ((SLib_aux_slot_S*)FLD<void*>(lbl_8054E004, 0xa54 + 4 * (i)))->RegisterSend(q[i]); } \
+        { long cur_ = FLD<long>(rec, 0xc + 4 * (i)); if (cur_ != t) { void* voice_ = FLD<void*>(rec, 0); \
+            FLD<long>(rec, 0xc + 4 * (i)) = t; \
+            if (voice_) FN(voice_, t); else FLD<unsigned long>(rec, 4) |= (2u << (i)); } } }
     POST_CHANNEL(0, fn_80371470);
     POST_CHANNEL(1, fn_803714C0);
     POST_CHANNEL(2, fn_80371510);
@@ -204,8 +207,9 @@ void SLib_instance_S::Post_UpdateChannel(tt_Resource* r, long v, unsigned long h
             FLD<unsigned long>(rec, 4) |= 0x100;
         }
     } else if (FLD<unsigned short>(rec, 0x40) != 0) {
+        unsigned long f = FLD<unsigned long>(rec, 4);
         FLD<unsigned short>(rec, 0x40) = 0;
-        FLD<unsigned long>(rec, 4) |= 0x100;
+        FLD<unsigned long>(rec, 4) = f | 0x100;
     }
     if (FLD<void*>(rec, 0x4c)) {
         SetRmtVolume(r, p + 1);
@@ -249,17 +253,15 @@ void SLib_instance_S::PrivUnpause(unsigned long a) {
     vf34(FLD<long>(this, 0x10));
 }
 
-// NONMATCHING: 89% zero-test codegen differs (subfic/subfe form)
 long SLib_instance_S::u_PrivIsRunning() const {
     void* vox = FLD<void*>(this, 0x230);
     unsigned long r5 = 0;
-    if (vox) {
-        if (FLD<unsigned long>(this, 8) & 0x20000000) {
-            r5 = FLD<unsigned long>(vox, 0x50);
-        } else {
-            void* v0 = FLD<void*>(vox, 0);
-            if (v0) r5 = FLD<unsigned short>(v0, 0x38);
-        }
+    if (!vox) return 0;
+    if (FLD<unsigned long>(this, 8) & 0x20000000) {
+        r5 = FLD<unsigned long>(vox, 0x50);
+    } else {
+        void* v0 = FLD<void*>(vox, 0);
+        if (v0) r5 = FLD<unsigned short>(v0, 0x38);
     }
     return r5 != 0 ? 3 : 0;
 }
@@ -275,59 +277,59 @@ long SLib_instance_S::u_PrivIsPlaying() {
 struct SLib_lpf_row { unsigned short s[5]; unsigned short pad; unsigned long key; };
 extern SLib_lpf_row lbl_8042B050[24];
 
-// NONMATCHING: 64% binary-search loop layout and final select differ
+// NONMATCHING: 95% final row address register and store order differ
 void SLib_instance_S::GetLpfBiquad(unsigned long key, unsigned short* out) {
-    unsigned long lo;
-    if (key < 15000) {
-        if (key <= 0x50) {
-            lo = 0;
-        } else {
-            unsigned long hi = 0x17;
-            lo = 0;
-            while (hi - lo > 1) {
-                unsigned long mid = (lo + hi) >> 1;
-                if (lbl_8042B050[mid].key < key) lo = mid;
-                else hi = mid;
-            }
-            if ((key - lbl_8042B050[lo].key) > (lbl_8042B050[hi].key - key)) {
-                lo = hi;
-            }
-        }
-    } else {
+    long lo = 0;
+    long hi = 0x17;
+    if (key >= 15000) {
         lo = 0x17;
+    } else if (key <= 0x50) {
+        lo = 0;
+    } else {
+        while (hi - lo > 1) {
+            long mid = (hi + lo) / 2;
+            if (lbl_8042B050[mid].key < key) lo = mid;
+            else hi = mid;
+        }
+        if ((key - lbl_8042B050[lo].key) > (lbl_8042B050[hi].key - key)) {
+            lo = hi;
+        }
     }
-    out[0] = lbl_8042B050[lo].s[0];
-    out[1] = lbl_8042B050[lo].s[1];
-    out[2] = lbl_8042B050[lo].s[2];
-    out[3] = lbl_8042B050[lo].s[3];
-    out[4] = lbl_8042B050[lo].s[4];
+    SLib_lpf_row* row = lbl_8042B050 + lo;
+    unsigned short a = lbl_8042B050[lo].s[0];
+    unsigned short b = row->s[1];
+    unsigned short c = row->s[2];
+    unsigned short d = row->s[3];
+    unsigned short e = row->s[4];
+    out[0] = a;
+    out[1] = b;
+    out[2] = c;
+    out[3] = d;
+    out[4] = e;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // po_GetWAV
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 68% two-call division and cluster lookup order differ
+// NONMATCHING: 83% early-return shape and r30 temp (register allocation) differ
 const void* SLib_instance_S::po_GetWAV() const {
+    const void* r = 0;
     if (FLD<long>(this, 0x210) != 0) {
         void* vox = FLD<void*>(this, 0x230);
-        if (!vox) return 0;
-        void* snd = FLD<void*>(vox, 0);
-        if (!snd) return 0;
-        unsigned long total = fn_801E0540(snd);
-        unsigned long unit = vf40();
-        unsigned long idx = total / unit;
-        unsigned long unit2 = vf40();
-        unsigned long rem = total - (total / unit2) * unit2;
-        SLib_buffer_history* hist = (SLib_buffer_history*)((char*)FLD<void*>(FLD<void*>(this, 0x234), 0x20) + idx * 8);
-        void* c = hist->pt_GetCluster(rem);
-        if (c) {
-            void* f = FLD<void*>(c, 0);
-            if (f) return FLD<void*>(f, 8);
+        if (vox && FLD<void*>(vox, 0)) {
+            unsigned long total = fn_801E0540(FLD<void*>(vox, 0));
+            unsigned long idx = total / vf40();
+            unsigned long unit2 = vf40();
+            unsigned long rem = total - (total / unit2) * unit2;
+            SLib_buffer_history* hist = (SLib_buffer_history*)((char*)FLD<void*>(FLD<void*>(this, 0x234), 0x20) + idx * 8);
+            void* c = hist->pt_GetCluster(rem);
+            if (c && FLD<void*>(c, 0)) r = FLD<void*>(FLD<void*>(c, 0), 8);
         }
-        return 0;
+    } else {
+        r = FLD<void*>(FLD<void*>(this, 0xc), 8);
     }
-    return FLD<void*>(FLD<void*>(this, 0xc), 8);
+    return r;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -597,25 +599,24 @@ void SLib_instance_S::SetLoop() const {
     }
 }
 
-// NONMATCHING: 34% loop body order and call-site arguments differ
+// NONMATCHING: 99% loop counter registers (i/off) swapped
 void SLib_instance_S::ShutDown() const {
     if (!FLD<void*>(this, 0x230)) return;
     unsigned long off = 0;
     for (unsigned long i = 0; i < FLD<unsigned short>(this, 0x1e0); i++) {
-        void* base = FLD<void*>(this, 0x230);
-        void* vox = FLD<void*>(base, off);
-        if (vox) {
-            fn_80371690(vox, -904);
-            fn_80371420(vox, -904);
-            fn_80371470(vox, -904);
-            fn_803714C0(vox, -904);
-            fn_80371510(vox, -904);
-            void* rmt = FLD<void*>(base, off + 0x4c);
+        char* rec = (char*)FLD<void*>(this, 0x230) + off;
+        if (FLD<void*>(rec, 0)) {
+            fn_80371690(FLD<void*>(rec, 0), -904);
+            fn_80371420(FLD<void*>(rec, 0), -904);
+            fn_80371470(FLD<void*>(rec, 0), -904);
+            fn_803714C0(FLD<void*>(rec, 0), -904);
+            fn_80371510(FLD<void*>(rec, 0), -904);
+            void* rmt = FLD<void*>(rec, 0x4c);
             if (rmt) {
-                MIXRmtSetVolumes(vox, FLD<long>(rmt, 0), -904, -904, -904, -904, -904, -904, -904, -904);
-                AXSetVoiceRmtOn(vox, 0);
+                MIXRmtSetVolumes(FLD<void*>(rec, 0), FLD<long>(rmt, 0), -904, -904, -904, -904, -904, -904, -904, -904);
+                AXSetVoiceRmtOn(FLD<void*>(rec, 0), 0);
             }
-            AXSetVoiceState(vox, 0);
+            AXSetVoiceState(FLD<void*>(rec, 0), 0);
         }
         off += 0x58;
     }
@@ -645,22 +646,26 @@ extern "C" void fn_801E7258(void* self) {
 // ---------------------------------------------------------------------------------------------------------------
 
 // NONMATCHING: 76% allocation sequence and thread-create branch layout differ
+// NONMATCHING: 89% size temp / heap reload ordering differs
 void SLib_stream_S::ModuleInit() {
     lbl_8054E038[0] = 0;
     lbl_8054E038[1] = 0;
     lbl_8054E058 = 0;
     char* base = lbl_804C1078;
-    OSCreateAlarm(lbl_804C13B8);
+    OSCreateAlarm(base + 0x340);
     fn_80024D18(base);
-    lbl_8054E044 = FLD<long>(lbl_8054E004, 0xa00) * 2;
-    void* heap = lbl_804A807C;
-    lbl_8054E038[0] = fn_800400DC(heap, lbl_8054E044 * 4, FLD<unsigned long>(fn_80007368(heap), 0x24));
-    memset(lbl_8054E038[0], 0, lbl_8054E044 * 4);
-    lbl_8054E038[1] = fn_800400DC(heap, lbl_8054E044 * 4, FLD<unsigned long>(fn_80007368(heap), 0x24));
-    memset(lbl_8054E038[1], 0, lbl_8054E044 * 4);
-    lbl_8054E054 = fn_800401B0(heap, 0xa000, 0x20, 0x11);
+    long n = FLD<long>(lbl_8054E004, 0xa00) * 2;
+    lbl_8054E044 = n;
+    unsigned long size = n * 4;
+    void* p0 = fn_800400DC(lbl_804A807C, size, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
+    lbl_8054E038[0] = p0;
+    memset(p0, 0, lbl_8054E044 * 4);
+    void* p1 = fn_800400DC(lbl_804A807C, lbl_8054E044 * 4, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
+    lbl_8054E038[1] = p1;
+    memset(p1, 0, lbl_8054E044 * 4);
+    lbl_8054E054 = fn_800401B0(lbl_804A807C, 0xa000, 0x20, 0x11);
     fn_802CAE00(base + 0x330, -1);
-    void* thr = fn_800400DC(heap, 0x64, FLD<unsigned long>(fn_80007368(heap), 0x24));
+    void* thr = fn_800400DC(lbl_804A807C, 0x64, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
     if (thr) {
         thr = fn_80024A9C(thr, base + 0x18, lbl_8054E054, (void*)fn_801E778C, lbl_8054FCC0, 0, 8, 0xa000, 0);
     }
@@ -668,14 +673,12 @@ void SLib_stream_S::ModuleInit() {
     lbl_8054E04C = 1;
 }
 
-// NONMATCHING: 90% register allocation differs
 void SLib_stream_S::ModuleReInit() {
     if (lbl_8054E04C == 0) return;
-    void* heap = lbl_804A807C;
     lbl_8054E044 = FLD<long>(lbl_8054E004, 0xa00) * 2;
-    lbl_8054E038[0] = fn_800404E8(heap, lbl_8054E038[0], lbl_8054E044 * 4);
+    lbl_8054E038[0] = fn_800404E8(lbl_804A807C, lbl_8054E038[0], lbl_8054E044 * 4);
     memset(lbl_8054E038[0], 0, lbl_8054E044 * 4);
-    lbl_8054E038[1] = fn_800404E8(heap, lbl_8054E038[1], lbl_8054E044 * 4);
+    lbl_8054E038[1] = fn_800404E8(lbl_804A807C, lbl_8054E038[1], lbl_8054E044 * 4);
     memset(lbl_8054E038[1], 0, lbl_8054E044 * 4);
 }
 
@@ -710,10 +713,10 @@ void** SLib_stream_S::apo_SwapRequestList(unsigned long* out) {
     return (void**)lbl_8054E038[1 - nw];
 }
 
-// NONMATCHING: 85% list scan loop layout differs
+// NONMATCHING: 86% list scan loop layout and register use differ
 void SLib_stream_S::RegisterRequest() {
     if (FLD<long>(this, 0x238) != 0) return;
-    if (lbl_8054E048 >= FLD<long>(lbl_8054E004, 0xa00)) return;
+    if ((unsigned long)lbl_8054E048 >= FLD<unsigned long>(lbl_8054E004, 0xa00)) return;
     fn_80024D20(lbl_804C1078);
     unsigned long cnt = lbl_8054E048;
     void** list = (void**)lbl_8054E038[lbl_8054E040];
@@ -729,17 +732,18 @@ void SLib_stream_S::RegisterRequest() {
     fn_80024D24(lbl_804C1078);
 }
 
-// NONMATCHING: 67% memmove argument order and count update differ
+// NONMATCHING: 99% loop counter/stack allocation differs
 void SLib_stream_S::UnregisterRequest() {
     fn_80024D20(lbl_804C1078);
-    void** list = (void**)lbl_8054E038[lbl_8054E040];
     unsigned long cnt = lbl_8054E048;
+    void** list = (void**)lbl_8054E038[lbl_8054E040];
     for (unsigned long i = 0; i < cnt; i++) {
         if (list[i] == this) {
             FLD<long>(this, 0x240) -= 1;
-            fn_802AB9F8(&list[i], &list[i + 1], (cnt - 1 - i) * 4);
-            lbl_8054E048 = cnt - 1;
-            list[cnt - 1] = 0;
+            void** l = (void**)lbl_8054E038[lbl_8054E040];
+            fn_802AB9F8(&l[i], &l[i + 1], (lbl_8054E048 - 1 - i) * 4);
+            lbl_8054E048 = lbl_8054E048 - 1;
+            ((void**)lbl_8054E038[lbl_8054E040])[lbl_8054E048] = 0;
             break;
         }
     }
@@ -750,8 +754,70 @@ void SLib_stream_S::TimeOutAlarmHandler(OSAlarm* a, OSContext* c) {
     fn_802CAED0(lbl_804C13A8);
 }
 
+// NONMATCHING: 92% loop shape and register allocation of the thread body differ
+extern "C" void fn_801E778C(void* arg) {
+    char* base = lbl_804C1078;
+    ((MEM_Manager_Concrete_WII*)lbl_804A807C)->RegisterThread();
+    {
+        register unsigned long q2 = 4;
+        q2 |= 0x00040000;
+        asm { mtspr GQR2, q2 }
+        register unsigned long q3 = 5;
+        q3 |= 0x00050000;
+        asm { mtspr GQR3, q3 }
+        register unsigned long q4 = 6;
+        q4 |= 0x00060000;
+        asm { mtspr GQR4, q4 }
+        register unsigned long q5 = 7;
+        q5 |= 0x00070000;
+        asm { mtspr GQR5, q5 }
+        register unsigned long q6 = 0x0F070F07;
+        asm { mtspr GQR6, q6 }
+    }
+    if (lbl_8054E05C == 0) fn_801BCDBC();
+    for (;;) {
+        do {
+            fn_802CAE60(base + 0x330);
+        } while (lbl_8054E04C == 0);
+        fn_802C2A30(base + 0x340);
+        unsigned long count = 0;
+        void** list = SLib_stream_S::apo_SwapRequestList(&count);
+        if (count != 0) {
+            if (lbl_8054E05C == 0) {
+                lbl_8054E05C = 1;
+                ((SLib_instance*)lbl_8054DD80)->vf26();
+                SLib_stream_S::b_HasValidAccess((SLib_stream_S*)list[0]);
+            }
+            for (unsigned long j = 0; j < count;) {
+                SLib_stream_S* s = (SLib_stream_S*)list[j];
+                if (s) {
+                    ((SLib_instance*)s)->vf37();
+                    fn_80024D20(base);
+                    FLD<long>(s, 0x240) -= 1;
+                    list[j] = 0;
+                    fn_80024D24(base);
+                }
+                j++;
+                if (lbl_8054E058 != 0) {
+                    lbl_8054E058 = 0;
+                    for (unsigned long k = j; k < count; k++) {
+                        SLib_stream_S* t = (SLib_stream_S*)list[k];
+                        if (FLD<long>(t, 0x238) != 0) {
+                            fn_80024D20(base);
+                            FLD<long>(t, 0x240) -= 1;
+                            list[k] = 0;
+                            fn_80024D24(base);
+                        }
+                    }
+                }
+            }
+        }
+        unsigned long ticks = ((*(unsigned long*)0x800000F8) >> 2) / 1000 * 100;
+        OSSetAlarm(base + 0x340, (unsigned long long)ticks, (void (*)(void*, void*))SLib_stream_S::TimeOutAlarmHandler);
+    }
+}
+
 // fn_801E7958: SLib_stream_S constructor body (inferred name SLib_stream_S::SLib_stream_S()).
-// fn_801E778C (DVD stream thread body, inferred DvdStreamThreadProc, 0x801E778C-0x801E7958): not written yet.
 // NONMATCHING: 93% store order around the vptr differs
 extern "C" void fn_801E7958(void* self) {
     __ct__15SLib_instance_SFv(self);

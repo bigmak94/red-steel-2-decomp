@@ -27,15 +27,20 @@ extern "C" char* fn_800F46B8(char* pc) {
 
 // Takes the current BVO of the slot pair at lbl_8054DDF0 + 0x2380C: a handle (bit 0) is resolved through one of two
 // pools (bit 16 selects the universe pool), then the pending slot (+0x23810) becomes current. Push 0 afterwards.
-// NONMATCHING: 86% register allocation of the slot-pair pointer and the pool-argument order (logic verified)
+// NONMATCHING: 86% register allocation (slot-pair base kept in a new register, pool loaded before the universe); logic verified block by block
 extern "C" char* fn_800F4700(char* pc) {
-    ENG_* e = lbl_8054DDF0;
-    unsigned long v = e->f2380c;
+
+    unsigned long v = lbl_8054DDF0->f2380c;
     if (v & 1) {
         if (v & 0x10000) {
-            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            char* pool = (char*)lbl_8054DD84->x0c;
+            unsigned short idx = (v & 0xFFFF) >> 1;
+            unsigned long type = (v & 0xFFFF0000) >> 17;
+            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, pool + 0x18, type, idx);
         } else {
-            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, (char*)e->f23804 + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            unsigned short idx = (v & 0xFFFF) >> 1;
+            unsigned long type = (v & 0xFFFF0000) >> 17;
+            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DDF0->f23804 + 0x2c, type, idx);
         }
     }
     lbl_8054DDF0->f2380c = lbl_8054DDF0->f23810;
@@ -45,15 +50,20 @@ extern "C" char* fn_800F4700(char* pc) {
 }
 
 // Same body as fn_800F4700 (identical code in the original).
-// NONMATCHING: 86% register allocation of the slot-pair pointer and the pool-argument order (logic verified)
+// NONMATCHING: 86% register allocation (slot-pair base kept in a new register, pool loaded before the universe); logic verified block by block
 extern "C" char* fn_800F47D0(char* pc) {
-    ENG_* e = lbl_8054DDF0;
-    unsigned long v = e->f2380c;
+
+    unsigned long v = lbl_8054DDF0->f2380c;
     if (v & 1) {
         if (v & 0x10000) {
-            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            char* pool = (char*)lbl_8054DD84->x0c;
+            unsigned short idx = (v & 0xFFFF) >> 1;
+            unsigned long type = (v & 0xFFFF0000) >> 17;
+            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, pool + 0x18, type, idx);
         } else {
-            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, (char*)e->f23804 + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            unsigned short idx = (v & 0xFFFF) >> 1;
+            unsigned long type = (v & 0xFFFF0000) >> 17;
+            lbl_8054DDF0->f2380c = (unsigned long)fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DDF0->f23804 + 0x2c, type, idx);
         }
     }
     lbl_8054DDF0->f2380c = lbl_8054DDF0->f23810;

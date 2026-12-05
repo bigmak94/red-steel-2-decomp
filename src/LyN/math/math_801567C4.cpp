@@ -200,10 +200,10 @@ extern "C" char* fn_80157098(char* pc) {
 }
 
 // Copy three indexed vectors out of the record and transform each by its matrix (+0x18 record).
-// NONMATCHING: 87% argument moves and register order of the three copy blocks
+// NONMATCHING: 99% register choice of the verts loads (r3/r6 swapped)
 extern "C" void fn_801570D4(MTH_Obj_* self, long A, long B, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, MTH_tt_Vector3* v3) {
     unsigned long i1, i2, i3;
-    fn_8015A248((COB*)self, (unsigned char)A, A >> 8, (unsigned char)B, B >> 8, &i1, &i2, &i3);
+    fn_8015A248((COB*)self, A & 0xff, A >> 8, B & 0xff, B >> 8, &i1, &i2, &i3);
     char* verts = self->p24->verts;
     MTH_M_VecCopy(v1, (MTH_tt_Vector3*)(verts + i1 * 12));
     MTH_M_VecCopy(v2, (MTH_tt_Vector3*)(verts + i2 * 12));
@@ -234,13 +234,14 @@ extern "C" char* fn_80157220(char* pc) {
 }
 
 // Same as fn_801570D4 without the transform: copies the three indexed vectors out.
-// NONMATCHING: 81% copy order and register allocation (no transform in this one)
+// NONMATCHING: 99% register choice of the verts loads (r3/r4 swapped)
 extern "C" void fn_80157328(MTH_Obj_* self, long A, long B, MTH_tt_Vector3* p6, MTH_tt_Vector3* p7, MTH_tt_Vector3* p8) {
     unsigned long i1, i2, i3;
-    fn_8015A248((COB*)self, (unsigned char)A, A >> 8, (unsigned char)B, B >> 8, &i1, &i2, &i3);
-    MTH_M_VecCopy(p7, (MTH_tt_Vector3*)(self->p24->verts + i1 * 12));
-    MTH_M_VecCopy(p6, (MTH_tt_Vector3*)(self->p24->verts + i2 * 12));
-    MTH_M_VecCopy(p8, (MTH_tt_Vector3*)(self->p24->verts + i3 * 12));
+    fn_8015A248((COB*)self, A & 0xff, A >> 8, B & 0xff, B >> 8, &i1, &i2, &i3);
+    char* verts = self->p24->verts;
+    MTH_M_VecCopy(p7, (MTH_tt_Vector3*)(verts + i1 * 12));
+    MTH_M_VecCopy(p6, (MTH_tt_Vector3*)(verts + i2 * 12));
+    MTH_M_VecCopy(p8, (MTH_tt_Vector3*)(verts + i3 * 12));
 }
 
 // NONMATCHING: 99% register allocation of the call setup
@@ -290,13 +291,12 @@ extern "C" char* fn_80157650(char* pc) {
 }
 
 // Inverse-transform v by the record matrix (translation fixed up), then remap through fn_8015A6B0.
-// NONMATCHING: 87% argument moves before fn_8015A6B0 (scheduling)
 extern "C" void fn_80157734(MTH_Obj_* self, long A, MTH_tt_Vector3* v, MTH_tt_Vector3* out) {
     MTH_TrInv_ inv;
     MTH_TrMatrixInvert((MTH_tt_TrMatrix*)&inv, (const MTH_tt_TrMatrix*)fn_8006D108(self->p18, 1, 1));
     MTH_Matrix44Vec3Transform(v, (const MTH_tt_Matrix44*)&inv, v);
     MTH_Vec3AddEqual(v, &inv.t);
-    fn_8015A6B0((COB*)self, (unsigned char)A, A >> 8, v, out);
+    fn_8015A6B0((COB*)self, A & 0xff, A >> 8, v, out);
     MTH_tt_Matrix44* m = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
     MTH_Matrix44Vec3Transform(out, m, out);
     MTH_Vec3AddEqual(out, (MTH_tt_Vector3*)((char*)m + 0x80));

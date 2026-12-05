@@ -24,11 +24,15 @@ extern "C" char* fn_8010EA98(long id);
 // Takes the current LIG of the slot pair at lbl_8054DDF0 + 0x2380C: a handle (bit 0) is resolved through one of two
 // pools (bit 16 selects the universe pool), then the pending slot (+0x3810) becomes current. Result in dst.
 #define LIG_SLOT_TAKE(dst) { \
+    unsigned long v; \
     char* ep = (char*)lbl_8054DDF0 + 0x20000; \
-    unsigned long v = *(unsigned long*)(ep + 0x380c); \
+    v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
+            unsigned short g_ = (unsigned short)((v & 0xFFFF) >> 1); \
+            unsigned long i_ = (v & 0xFFFF0000) >> 17; \
+            void* pool_ = (char*)lbl_8054DD84->x0c + 0x18; \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, pool_, i_, g_); \
         } else { \
             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } \
@@ -116,6 +120,11 @@ extern "C" void fn_801241FC(LIG* l) {
     ((LIG_Sub_*)l->f0)->f4c = 0;
 }
 
+// 0x801242FC: constant flag word (LIG::u32_GetAbleFlags in R4): li r3,0x20; blr
+extern "C" unsigned long fn_801242FC() {
+    return 0x20;
+}
+
 // ---------------------------------------------------------------- SNF (sound neighbourhood)
 
 struct ZON_tt_Area;
@@ -183,7 +192,7 @@ extern "C" long fn_801C828C(void* mgr, void* inst);                      // soun
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
 extern "C" void* memset(void* dst, int c, unsigned long n);
 extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
-extern "C" double sqrt(double x);
+extern "C" float fn_80032FAC(float x);                                   // 1/sqrt(x): frsqrte + one Newton step
 extern "C" unsigned long Global_u_GetActiveList__3SNFFPP3SNF(void* list);
 extern "C" void Global_UpdateZoneId__3SNFFPP3SNFUlP20SNF_tt_Global(void* list, unsigned long n, void* elem);
 extern "C" void Global_GetProximity__3SNFFUlP19ZON_ASlot_SNDFxBind(unsigned long i, void* bind, unsigned long* list, unsigned long n);
@@ -225,7 +234,7 @@ void SNF::Local_OneFrame() {
 }
 
 // ---- 0x801243B4: static per-frame update over the global active list.
-// NONMATCHING: 75% fixed-size lists instead of stack allocation of count*4 bytes (logic verified)
+// NONMATCHING: 75% the two lists are alloca-style (stwux, count*4 rounded to 8 each); fixed 0x20-entry arrays here, VLAs are rejected by mwcceppc in C++ (logic verified)
 void SNF::Global_OneFrame() {
     *(unsigned long*)(lbl_8054DE88 + 4) = 0;
     *(unsigned long*)lbl_8054DE88 = 0;
@@ -264,7 +273,7 @@ void SNF::Global_OneFrame() {
 }
 
 // ---- 0x8012455C: constructor.
-// NONMATCHING: 50% direction normalisation uses sqrt() where the original inlines frsqrte and a Newton step
+// NONMATCHING: 68% the original keeps a,b,len2 and the normalised pair in paired-single registers (ps_*) and reloads z from +0x158; the frsqrte Newton step is inlined as asm (logic verified)
 SNF::SNF() {
     fn_80120F20(this);
     *(void**)this = lbl_8044D480;
@@ -283,7 +292,21 @@ SNF::SNF() {
     float b = z * z + y * y;
     float len2 = a + b;
     if (lbl_8054F060 != len2) {
-        float inv = (float)(1.0 / sqrt((double)len2));
+        register float xr = len2;
+        register float ry;
+        register float rt;
+        register float rh;
+        register float rr;
+        register float c05 = 0.5f;
+        register float c3 = 3.0f;
+        asm {
+            frsqrte ry, xr
+            fmuls rt, ry, ry
+            fmuls rh, ry, c05
+            fnmsubs rt, rt, xr, c3
+            fmuls rr, rt, rh
+        }
+        float inv = rr;
         *(float*)((char*)this + 0x15c) = x * inv;
         *(float*)((char*)this + 0x160) = y * inv;
         *(float*)((char*)this + 0x164) = z * inv;

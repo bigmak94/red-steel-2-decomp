@@ -17,7 +17,7 @@ struct GRI {
 
 extern char* lbl_8054DD84;                                     // universe
 extern char* lbl_8054DDF0;                                     // grid context
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void fn_8007E434(long);                             // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3*);                  // push vector
 
@@ -27,24 +27,26 @@ void GRID_StartPosGet_C(GRI* g, MTH_tt_Vector3* out) {
 }
 
 // Resolves the pending lazy request in the context slot if any, then pops the slot into cur.
-#define GRI_POP_CURRENT(cur)                                                                          \
-    {                                                                                                 \
-        unsigned long s_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);                                 \
-        if (s_ & 1) {                                                                                 \
-            if (s_ & 0x10000) {                                                                       \
-                *(void**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,                         \
-                    *(char**)(lbl_8054DD84 + 0xC) + 0x18, (s_ & 0xFFFF0000) >> 17, (s_ & 0xFFFF) >> 1); \
-            } else {                                                                                  \
-                *(void**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,                         \
-                    *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (s_ & 0xFFFF0000) >> 17, (s_ & 0xFFFF) >> 1); \
-            }                                                                                         \
-        }                                                                                             \
-        cur = (GRI*)*(void**)(lbl_8054DDF0 + 0x2380C);                                                \
-        *(void**)(lbl_8054DDF0 + 0x2380C) = *(void**)(lbl_8054DDF0 + 0x23810);                        \
+#define GRI_POP_CURRENT(cur)                                                                              \
+    {                                                                                                     \
+        char* s_ = lbl_8054DDF0 + 0x20000;                                                                \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380C);                                                \
+        if (v_ & 1) {                                                                                     \
+            if (v_ & 0x10000) {                                                                           \
+                *(void**)(lbl_8054DDF0 + 0x2380C) = (void*)fn_80076DE4(lbl_8054DD84,                      \
+                    *(char**)(lbl_8054DD84 + 0xC) + 0x18, (v_ & 0xFFFF0000) >> 17,                        \
+                    (unsigned short)((v_ & 0xFFFF) >> 1));                                                \
+            } else {                                                                                      \
+                *(void**)(lbl_8054DDF0 + 0x2380C) = (void*)fn_80076DE4(lbl_8054DD84,                      \
+                    *(char**)(s_ + 0x3804) + 0x2C, (v_ & 0xFFFF0000) >> 17,                               \
+                    (unsigned short)((v_ & 0xFFFF) >> 1));                                                \
+            }                                                                                             \
+        }                                                                                                 \
+        cur = (GRI*)*(void**)(lbl_8054DDF0 + 0x2380C);                                                    \
+        *(void**)(lbl_8054DDF0 + 0x2380C) = *(void**)(lbl_8054DDF0 + 0x23810);                            \
     }
 
 // ---- 0x80171ED4: native, pops a grid and pushes its start position
-// NONMATCHING: 85% lazy-pop argument scheduling and register use differ (logic verified)
 extern "C" char* fn_80171ED4(char* self) {
     GRI* cur;
     GRI_POP_CURRENT(cur);
@@ -60,7 +62,6 @@ long GRID_WidthGet_C(GRI* g) {
 }
 
 // ---- 0x80171FBC: native, pops a grid and pushes its width
-// NONMATCHING: 85% lazy-pop argument scheduling and register use differ (logic verified)
 extern "C" char* fn_80171FBC(char* self) {
     GRI* cur;
     GRI_POP_CURRENT(cur);
@@ -74,7 +75,6 @@ long GRID_LengthGet_C(GRI* g) {
 }
 
 // ---- 0x801720A4: native, pops a grid and pushes its length
-// NONMATCHING: 85% lazy-pop argument scheduling and register use differ (logic verified)
 extern "C" char* fn_801720A4(char* self) {
     GRI* cur;
     GRI_POP_CURRENT(cur);

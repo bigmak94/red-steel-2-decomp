@@ -3,13 +3,20 @@
 // MSSG object (0x48 bytes): vtable (lbl_8044B540) at +0x00; virtual slot 0 (+0x08) is the deleting destructor;
 // +0x0A s16 kind (2); +0x18 owner OBJ*; +0x20 and +0x34 sub-objects of 0x14 bytes (fn_80025028 init, fn_80025044
 // free with flag, fn_80025120 release, fn_80025094 array init of 10 x 0x9c).
+//
+// The class has no C++ virtuals: with virtuals the constructor stores the vptr before the base call, but the target
+// stores it after fn_80120F20. The vptr is stored by hand (lbl_8044B540); the virtual calls go through the
+// MSSG_Slots dummy class (slot k at 8 + 4*k) or through an explicit vtable read.
 #include "LyN/lyn.h"
 
 struct OBJ;
 struct MDF;
 struct LOA_tt_Ref { char p0[4]; void* p4; OBJ* owner; };    // +0x04 data pointer, +0x08 owner
 
+class MSSG;
+
 extern char lbl_804A807C[0x480];                             // engine heap (fn_800403C4 = free)
+extern char lbl_8044B540[0xF8];                              // MSSG vtable
 extern void* lbl_8054DD80;                                   // loader data universe
 
 extern "C" void fn_80120F20(void* self);                     // base init
@@ -27,35 +34,42 @@ extern "C" void* fn_8003101C(void* universe, LOA_tt_Ref* ld, unsigned long* len,
 extern "C" void* fn_801216E8(void* o, void* rd, void* p4);
 extern "C" void fn_801217E8(void* o, void* p4);
 
+// Virtual slots of MSSG (slot k at vtable +8 + 4*k): slot 0 is the deleting destructor, slot 25 the clone factory.
+class MSSG_Slots {
+public:
+    virtual void vdel(long flag);                             // slot 0: deleting destructor
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void f16();
+    virtual void f17();
+    virtual void f18();
+    virtual void f19();
+    virtual void f20();
+    virtual void f21();
+    virtual void f22();
+    virtual void f23();
+    virtual void f24();
+    virtual MSSG* vf25(OBJ* b, MDF* d);                       // slot +0x6C (clone factory)
+};
+
 class MSSG {
 public:
     MSSG();
-    virtual ~MSSG();                                          // slot +0x08 (vf0): deleting destructor
-    virtual void vf1();
-    virtual void vf2();
-    virtual void vf3();
-    virtual void vf4();
-    virtual void vf5();
-    virtual void vf6();
-    virtual void vf7();
-    virtual void vf8();
-    virtual void vf9();
-    virtual void vf10();
-    virtual void vf11();
-    virtual void vf12();
-    virtual void vf13();
-    virtual void vf14();
-    virtual void vf15();
-    virtual void vf16();
-    virtual void vf17();
-    virtual void vf18();
-    virtual void vf19();
-    virtual void vf20();
-    virtual void vf21();
-    virtual void vf22();
-    virtual void vf23();
-    virtual void vf24();
-    virtual MSSG* vf25(OBJ* b, MDF* d);                       // slot +0x6C (clone factory)
+    ~MSSG();                                                  // deleting variant via operator delete
+    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 
     static MSSG* spo_GetNewMSSGInstance(OBJ* owner, MDF* mdf);
     MSSG* po_GetNewInstance(OBJ* owner, MDF* mdf);
@@ -64,8 +78,7 @@ public:
     static MSSG* p_Callback_LoadMessage(LOA_tt_Ref* ref);
     long Load(OBJ* obj, unsigned long ul, void** pp);
 
-    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
-
+    void* vptr;                                               // +0x00 (lbl_8044B540, stored by the ctor)
     char p04[0x0A - 4];
     short kind;                                               // +0x0A
     char p0C[0x18 - 0x0C];
@@ -75,10 +88,10 @@ public:
     char sub34[0x14];                                         // +0x34
 };
 
-// NONMATCHING: 70% the implicit vptr store is emitted before fn_80120F20 and against __vt__4MSSG (target stores lbl_8044B540 after the base init)
 // 0x800BB8E8: base init, vtable, two sub-objects, kind 2.
 MSSG::MSSG() {
     fn_80120F20(this);
+    *(void**)this = lbl_8044B540;
     fn_80025028(sub20);
     fn_80025028(sub34);
     kind = 2;
@@ -109,7 +122,7 @@ MSSG* MSSG::po_GetNewInstance(OBJ* owner, MDF* mdf) {
     return spo_GetNewMSSGInstance(owner, mdf);
 }
 
-// NONMATCHING: 93% one extra vptr reload in the delete-slot call (logic verified)
+// NONMATCHING: 99.8% first branch (bne) encoding differs (logic verified)
 // 0x800BBA08: release the sub-objects (when b == 0), base release, then delete through the virtual slot.
 void MSSG::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
@@ -118,13 +131,11 @@ void MSSG::Destroy(unsigned long a, unsigned long b) {
         fn_80120F5C(this, a, b);
     }
     if (a && this) {
-        void** vt = *(void***)this;
-        ((void (*)(MSSG*, long))vt[2])(this, 1);
+        ((MSSG_Slots*)this)->vdel(1);
     }
 }
 
-// NONMATCHING: 86% CodeWarrior resets the vptr in the destructor; the target does not (logic verified)
-// 0x800BBA88: destructor (virtual slot 0 is this deleting variant).
+// 0x800BBA88: destructor (the deleting variant takes the short flag; the target does not reset the vptr).
 MSSG::~MSSG() {
     fn_80025044(sub34, -1);
     fn_80025044(sub20, -1);
@@ -132,12 +143,11 @@ MSSG::~MSSG() {
 
 // 0x800BBAF4: clone through the virtual factory (slot 25), then fn_8012107C copies the base state.
 MSSG* MSSG::po_Duplicate(OBJ* owner, unsigned long flags, MDF* mdf) {
-    MSSG* dst = vf25(owner, mdf);
+    MSSG* dst = ((MSSG_Slots*)this)->vf25(owner, mdf);
     fn_8012107C(this, owner, dst, flags);
     return dst;
 }
 
-// NONMATCHING: 95% one extra vptr reload in the delete-slot call (logic verified)
 // 0x800BBB54: loader callback. Reads the record, creates the object for ref->owner, fills it via fn_801216E8.
 MSSG* MSSG::p_Callback_LoadMessage(LOA_tt_Ref* ref) {
     MSSG* o;
@@ -148,8 +158,7 @@ MSSG* MSSG::p_Callback_LoadMessage(LOA_tt_Ref* ref) {
     void* r = fn_801216E8(o, rd, ref->p4);
     if (r == 0) {
         if (o) {
-            void** vt = *(void***)o;
-            ((void (*)(MSSG*, long))vt[2])(o, 1);
+            ((MSSG_Slots*)o)->vdel(1);
         }
         return 0;
     }

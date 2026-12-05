@@ -23,8 +23,9 @@ extern "C" void* fn_801D41D8(void*, void*);
 
 class SLib_file_S {
 public:
-    virtual ~SLib_file_S();
+    ~SLib_file_S();
     static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+    void* vt;                              // 0x00 vptr (stored by fn_801D4360, not by the dtor)
     long x4;                               // 0x04 (10 after the ctor)
     char pad8[8];
     char sub10[0x1c];                      // 0x10: sub-object set up by fn_801D42B0
@@ -92,9 +93,11 @@ extern "C" void fn_801D4524(void* a, void* b) {
     fn_801B7E9C(a, b);
 }
 
-// NONMATCHING: 58.3% target builds the bool with a neg/or/srawi/nor/clrlwi sign-mask sequence, ours uses cntlzw; logic identical
+// x4 equality test: d = a->x4 - b->x4; result = (d == 0), built as (~((d | -d) >> 31)) & 1 (matches the target's neg/or/srawi/nor/clrlwi)
 extern "C" long fn_801D4528(void* a, void* b) {
-    return (((SLib_x4_*)a)->x4 - ((SLib_x4_*)b)->x4) == 0;
+    long d = ((SLib_x4_*)a)->x4 - ((SLib_x4_*)b)->x4;
+    long s = (d | -d) >> 31;
+    return (long)((~s) & 1);
 }
 
 extern "C" void fn_801D454C() {}
@@ -107,7 +110,7 @@ extern "C" long fn_801D455C() { return 0; }
 
 extern "C" void fn_801D4564() {}
 
-// NONMATCHING: 84.3% the target deleting dtor has no vptr store; the virtual dtor here emits one (dead store, no other difference)
+// dtor: non-virtual (the vptr is stored only by fn_801D4360); calls the base dtor with flag 0, then deletes when flag > 0
 SLib_file_S::~SLib_file_S() {
     fn_801B7D80(this, 0);
 }
@@ -154,9 +157,11 @@ extern "C" void fn_801D4774(void* a, void* b) {
 
 extern "C" void fn_801D4778() {}
 
-// NONMATCHING: 58.3% same as fn_801D4528 (identical bytes in the target)
+// x4 equality test (same bytes as fn_801D4528): d = a->x4 - b->x4; result = (d == 0), built as (~((d | -d) >> 31)) & 1
 extern "C" long fn_801D477C(void* a, void* b) {
-    return (((SLib_x4_*)a)->x4 - ((SLib_x4_*)b)->x4) == 0;
+    long d = ((SLib_x4_*)a)->x4 - ((SLib_x4_*)b)->x4;
+    long s = (d | -d) >> 31;
+    return (~s) & 1;
 }
 
 extern "C" long fn_801D47A0() { return 0; }

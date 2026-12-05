@@ -2,10 +2,8 @@
 // builders from an OBJ's child records, the TOOvector<Us,Ul,0> growth helpers, the GRP load/copy/bounds helpers.
 // This file does not include lyn.h: TOOarr, TOOvector and GRP_tt_Struct are declared locally with the layouts used here.
 
-// Not written yet (packet D0434): fn_800B3DCC (1432 bytes, bounding-box float code), fn_800B465C (364 bytes), fn_800B4364 (80 bytes, paired-single point transform).
-
-struct MTH_tt_Box;
 struct MTH_tt_Vector3 { float x, y, z; };
+struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; };   // 0x24
 
 // TOOarr {data, stride, x8, count}: 16 bytes
 struct TOOarr { void* data; unsigned long stride; unsigned long x8; unsigned long count; };
@@ -20,11 +18,13 @@ struct OBJ {
     void* f2C;                                // 0x2C: modifier list (TOOarray, see po_ModifierFindByID)
     char pad3[0x50];
     void* f80;                                // 0x80
+    char pad4[8];
     unsigned long f8C;                        // 0x8C parent
     void AfterLoading();
     void AfterLoadingPass2();
     void HieDestroy(unsigned long a, unsigned long b);
     void GetOOBox(MTH_tt_Box* box);
+    void GetAABox(MTH_tt_Box* box, unsigned long flag);
 };
 
 struct TOOarray;
@@ -38,7 +38,9 @@ struct POMod {
     TOOarr list;
 };
 
-// TOOarr {data, stride, x8, count}: 16 bytes
+// OBJ child list: TOOarr at 0x24 (data, stride, x8, count). Accessed through the owner pointer, no local.
+struct OBJ_CH { char pad[0x24]; TOOarr arr; };
+#define OBJ_CHILDREN(o) (((OBJ_CH*)(o))->arr)
 
 // TOOvector {data, count, maxSize}: 12 bytes
 template <class T, class U, int N>
@@ -90,11 +92,16 @@ extern "C" long fn_800B3684(TOOvector<unsigned short, unsigned long, 0>* v, unsi
 extern "C" long fn_800B45C0(OBJ* o);
 extern "C" void fn_800B43B4(OBJ* o, TOOarr* list, unsigned long flag);
 extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box);
+extern "C" void fn_800B4364(MTH_tt_Vector3* v, const float* m);
 extern "C" void fn_8011D314(void* p);
 extern "C" void fn_8011D2E8(void* p, OBJ* child);
 extern "C" void fn_800B48B0(OBJ* owner, OBJ* child);
 extern "C" void fn_800B47C8(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_800B44F0(POMod* m, TOOarr* list, unsigned long arg);
+extern "C" char* fn_8006D108(void* o, long a, long b);
+extern "C" void fn_80017540(void* v, float x, float y, float z);
+void MTH_ComputeMinMaxBox(MTH_tt_Box* acc, MTH_tt_Box* b);
+void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
 // Element search: index of the first element equal to key, or -1 (unsigned: the callers compare it with -1).
 // NONMATCHING: 99.4% register allocation of the search loop
@@ -375,16 +382,84 @@ extern "C" long fn_800B3D10(OBJ* o, MTH_tt_Box* box) {
     return 1;
 }
 
+struct MTH_tt_TrMatrix { char pad[0x90]; };
+extern "C" void MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(MTH_tt_TrMatrix* dst, const MTH_tt_TrMatrix* src);
+// Box of a child list in the frame of the first child: each non-first child box is transformed by its own matrix and by
+// the inverse of the first child's matrix (8 corners, paired-single point transform), the min/max of the corners is merged.
+// NONMATCHING: 34% logic verified (corners, transform order and merge); the target keeps a 0x260 frame and an unrolled min/max tree
+extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box) {
+    if (list->count == 0) {
+        return 0;
+    }
+    fn_80017540(&box->lo, 3.40282347e+38f, 3.40282347e+38f, 3.40282347e+38f);
+    fn_80017540(&box->hi, -3.40282347e+38f, -3.40282347e+38f, -3.40282347e+38f);
+    MTH_tt_TrMatrix inv;
+    OBJ* first = 0;
+    long found = 0;
+    for (unsigned long i = 0; i < list->count; i++) {
+        OBJ* o = *(OBJ**)((char*)list->data + i * list->stride);
+        if (o != 0) {
+            if (first == 0) {
+                first = o;
+                MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&inv, (const MTH_tt_TrMatrix*)fn_8006D108(o, 1, 1));
+            }
+            found = 1;
+            MTH_tt_Box cb;
+            fn_800B3D10(o, &cb);
+            if (o != first) {
+                MTH_tt_Vector3 c[8];
+                fn_80017540(&c[0], cb.lo.x, cb.lo.y, cb.lo.z);
+                fn_80017540(&c[1], cb.lo.x, cb.lo.y, cb.hi.z);
+                fn_80017540(&c[2], cb.lo.x, cb.hi.y, cb.lo.z);
+                fn_80017540(&c[3], cb.lo.x, cb.hi.y, cb.hi.z);
+                fn_80017540(&c[4], cb.hi.x, cb.lo.y, cb.lo.z);
+                fn_80017540(&c[5], cb.hi.x, cb.lo.y, cb.hi.z);
+                fn_80017540(&c[6], cb.hi.x, cb.hi.y, cb.lo.z);
+                fn_80017540(&c[7], cb.hi.x, cb.hi.y, cb.hi.z);
+                for (int k = 0; k < 8; k++) {
+                    fn_800B4364(&c[k], (const float*)fn_8006D108(o, 1, 1));
+                    fn_800B4364(&c[k], (const float*)&inv);
+                }
+                float lx = c[0].x, ly = c[0].y, lz = c[0].z;
+                float hx = c[0].x, hy = c[0].y, hz = c[0].z;
+                for (int k = 1; k < 8; k++) {
+                    lx = (lx - c[k].x >= 0.0f) ? c[k].x : lx;
+                    ly = (ly - c[k].y >= 0.0f) ? c[k].y : ly;
+                    lz = (lz - c[k].z >= 0.0f) ? c[k].z : lz;
+                    hx = (hx - c[k].x >= 0.0f) ? hx : c[k].x;
+                    hy = (hy - c[k].y >= 0.0f) ? hy : c[k].y;
+                    hz = (hz - c[k].z >= 0.0f) ? hz : c[k].z;
+                }
+                cb.lo.x = lx; cb.lo.y = ly; cb.lo.z = lz;
+                cb.hi.x = hx; cb.hi.y = hy; cb.hi.z = hz;
+            }
+            MTH_ComputeMinMaxBox(box, &cb);
+        }
+    }
+    return found;
+}
+
+// Point transform: v = v * M (3x4 rows of 0x10 bytes, the rows are indexed by v's components) + the vector at M+0x80.
+// Paired-single math: asm block with register operands, the tail call to MTH_Vec3AddEqual is a plain call.
+#define GRP_M_VecMulMat34(v, m) { register MTH_tt_Vector3* _v = (v); register const float* _m = (m); asm { psq_l f4, 0(_v), 0, 0; psq_l f1, 0(_m), 0, 0; psq_l f3, 8(_v), 1, 0; ps_muls0 f0, f1, f4; psq_l f1, 0x10(_m), 0, 0; ps_madds1 f2, f1, f4, f0; psq_l f1, 0x20(_m), 0, 0; ps_madds0 f0, f1, f3, f2; psq_st f0, 0(_v), 0, 0; psq_l f2, 0x8(_m), 1, 0; psq_l f0, 0x18(_m), 1, 0; ps_merge00 f1, f2, f0; psq_l f0, 0x28(_m), 1, 0; ps_mul f2, f4, f1; ps_mul f1, f3, f0; ps_sum0 f0, f2, f0, f2; ps_add f0, f1, f0; psq_st f0, 8(_v), 1, 0 } }
+// NONMATCHING: 90% the scheduler hoists the psq_l of the last matrix pair above the psq_st of the vector (logic verified)
+extern "C" void fn_800B4364(MTH_tt_Vector3* v, const float* m) {
+    GRP_M_VecMulMat34(v, m);
+    MTH_Vec3AddEqual(v, (const MTH_tt_Vector3*)(m + 0x20));
+}
+
 // Child list of the OBJ owner at 0x24 is a TOOarr of OBJ*. Pushes the modifier children of the OBJ list at 0x2C.
 static inline ViD* ViD_Get() { return (ViD*)lbl_8054DD84; }
 
 // Walks the modifiers of self (pool id 4) and appends their children to list (flags: 1 = mark 0x10, 2 = mark bit 31).
-// NONMATCHING: 88.4% modifier walk: branch layout of the flag tests (logic verified)
+// NONMATCHING: 97.5% modifier walk: the modifier record in r27 is set one instruction later (logic verified)
 extern "C" void fn_800B43B4(OBJ* self, TOOarr* list, unsigned long flags) {
+    OBJ* s = self;
+    long j;
     unsigned long i = 0;
-    POMod* m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)self + 0x2c), 4, 0);
+    POMod* m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)s + 0x2c), 4, 0);
     while (m != 0) {
-        for (unsigned long j = 0; j < m->list.count; j++) {
+        for (j = 0; j < (long)m->list.count; j++) {
             OBJ* e = *(OBJ**)((char*)m->list.data + j * m->list.stride);
             if (e != 0) {
                 if (flags & 1) {
@@ -404,7 +479,7 @@ extern "C" void fn_800B43B4(OBJ* self, TOOarr* list, unsigned long flags) {
             }
         }
         i++;
-        m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)self + 0x2c), 4, i);
+        m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)s + 0x2c), 4, i);
     }
 }
 
@@ -427,21 +502,58 @@ extern "C" void fn_800B44F0(POMod* m, TOOarr* list, unsigned long arg) {
 }
 
 // Non-zero when the OBJ has a parent, or one of its modifiers has children.
-// NONMATCHING: 82.4% modifier walk: loop layout and early exits (logic verified)
 extern "C" long fn_800B45C0(OBJ* self) {
     if (self->f8C != 0) {
         return 1;
     }
+    OBJ* s = self;
     unsigned long k = 0;
-    POMod* m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)self + 0x2c), 4, 0);
+    POMod* m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)s + 0x2c), 4, 0);
     while (m != 0) {
         if (m->f20 == 0 && m->list.count != 0) {
             return 1;
         }
         k++;
-        m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)self + 0x2c), 4, k);
+        m = (POMod*)ViD_Get()->po_ModifierFindByID((TOOarray*)((char*)s + 0x2c), 4, k);
     }
     return 0;
+}
+
+// NONMATCHING: 92.8% local register assignment in the child loop (logic verified)
+// Box of the non-empty children of a TOOarr of OBJ* (flag 0: all, else only elements with flag 0x20 at +0x14), each
+// child box is moved to the parent frame (+0x80 translation of its matrix block, relative to the first child) and merged.
+// Returns 1 when at least one child was used.
+extern "C" long fn_800B465C(TOOarr* list, MTH_tt_Box* box, unsigned long flag) {
+    if (list->count == 0) {
+        return 0;
+    }
+    fn_80017540(&box->lo, 3.40282347e+38f, 3.40282347e+38f, 3.40282347e+38f);
+    fn_80017540(&box->hi, -3.40282347e+38f, -3.40282347e+38f, -3.40282347e+38f);
+    unsigned long i;
+    OBJ* o;
+    OBJ* first;
+    long found;
+    found = 0;
+    first = 0;
+    for (i = 0; i < list->count; i++) {
+        o = *(OBJ**)((char*)list->data + i * list->stride);
+        if (o != 0 && (flag == 0 || (*(unsigned long*)((char*)o + 0x14) & 0x20) != 0)) {
+            if (first == 0) {
+                first = o;
+            }
+            found = 1;
+            MTH_tt_Box tmp;
+            o->GetAABox(&tmp, flag);
+            if (o != first) {
+                MTH_Vec3AddEqual(&tmp.lo, (const MTH_tt_Vector3*)(fn_8006D108(o, 1, 1) + 0x80));
+                MTH_Vec3AddEqual(&tmp.hi, (const MTH_tt_Vector3*)(fn_8006D108(o, 1, 1) + 0x80));
+                fn_800B47C8(&tmp.lo, (const MTH_tt_Vector3*)(fn_8006D108(first, 1, 1) + 0x80));
+                fn_800B47C8(&tmp.hi, (const MTH_tt_Vector3*)(fn_8006D108(first, 1, 1) + 0x80));
+            }
+            MTH_ComputeMinMaxBox(box, &tmp);
+        }
+    }
+    return found;
 }
 
 // a -= b (the paired-single subtraction of the min/max box corners).
@@ -451,20 +563,18 @@ extern "C" void fn_800B47C8(MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
 }
 
 // Attaches child to the owner: removes it from its old parent (fn_800B48B0), then pushes it on the owner's child list.
-// NONMATCHING: 73.7% parent-chain walk: frame/temp layout differs (logic verified in part)
+// NONMATCHING: 99.8% parent-chain walk: e is reloaded into r4 before the hook test (logic verified)
 extern "C" void fn_800B47EC(OBJ* owner, OBJ* child) {
     OBJ* e = child;
-    OBJ* p = e->f8C != 0 ? (OBJ*)e->f8C : 0;
-    while (p != 0) {
+    OBJ* p;
+    while ((p = (OBJ*)e->f8C) != 0) {
         if (p == owner) {
             return;
         }
         e = (OBJ*)p->f18;
-        p = (OBJ*)e->f8C;
     }
-    TOOarr* children = (TOOarr*)((char*)owner + 0x24);
-    for (unsigned long j = 0; j < children->count; j++) {
-        if (*(OBJ**)((char*)children->data + j * children->stride) == e) {
+    for (unsigned long j = 0; j < OBJ_CHILDREN(owner).count; j++) {
+        if (*(OBJ**)((char*)OBJ_CHILDREN(owner).data + j * OBJ_CHILDREN(owner).stride) == e) {
             return;
         }
     }
@@ -472,23 +582,22 @@ extern "C" void fn_800B47EC(OBJ* owner, OBJ* child) {
         fn_800B48B0(p, e);
     }
     e->f8C = 0;
-    fn_80025230(children, &e);
+    fn_80025230(&OBJ_CHILDREN(owner), &e);
     e->f8C = (unsigned long)owner;
     if (e->f80 != 0) {
         fn_8011D314(e->f80);
     }
 }
 
-// Removes child from owner's child list (at 0x24), clears its parent and tells the owner's f80 hook.
-// NONMATCHING: 81.6% child removal: loop layout (logic verified)
+// Removes child from owner's child list (at 0x24), clears its parent and calls the child's f80 hook (child->f80, child).
 extern "C" void fn_800B48B0(OBJ* owner, OBJ* child) {
-    TOOarr* children = (TOOarr*)((char*)owner + 0x24);
-    for (unsigned long j = 0; j < children->count; j++) {
-        if (*(OBJ**)((char*)children->data + j * children->stride) == child) {
-            fn_80025548(children, j);
+    for (unsigned long j = 0; j < OBJ_CHILDREN(owner).count; j++) {
+        if (*(OBJ**)((char*)OBJ_CHILDREN(owner).data + j * OBJ_CHILDREN(owner).stride) == child) {
+            fn_80025548((char*)owner + 0x24, j);
+            void* hook = child->f80;
             child->f8C = 0;
-            if (owner->f80 != 0) {
-                fn_8011D2E8(owner->f80, child);
+            if (hook != 0) {
+                fn_8011D2E8(hook, child);
             }
             return;
         }

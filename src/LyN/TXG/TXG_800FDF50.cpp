@@ -300,12 +300,12 @@ extern "C" long fn_800FE620(TXT_tt_TextLang_* g, unsigned long index) {
     return -1;
 }
 
-// NONMATCHING: 87.5% target re-derives the entry address each iteration (loop strength reduction differs)
+// NONMATCHING: 88.2% compiler strength-reduces the entry index into a second pointer induction (target indexes with slwi every iteration)
 long TXT::u32_SearchID(TXT_tt_TextLang_* lang, unsigned long id) {
     unsigned long i = lbl_8054DE64;
     if (i < lang->count && lang->entries[i].id == id) return (long)i;
-    i = 0;
     lbl_8054DE64 = 0;
+    i = 0;
     while (i < lang->count) {
         if (lang->entries[i].id == id) return (long)i;
         i++;
@@ -314,12 +314,12 @@ long TXT::u32_SearchID(TXT_tt_TextLang_* lang, unsigned long id) {
     return -1;
 }
 
-// NONMATCHING: 87.5% same loop shape difference as u32_SearchID
+// NONMATCHING: 88.2% compiler strength-reduces the entry index into a second pointer induction (target indexes with mulli every iteration)
 long TXT::u32_SearchIDSpec(const TXT_tt_Text_* t, unsigned long id) {
     unsigned long i = lbl_8054DE68;
     if (i < t->count && t->specs[i].id == id) return (long)i;
-    i = 0;
     lbl_8054DE68 = 0;
+    i = 0;
     while (i < t->count) {
         if (t->specs[i].id == id) return (long)i;
         i++;

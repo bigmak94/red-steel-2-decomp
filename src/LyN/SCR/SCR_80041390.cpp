@@ -16,6 +16,22 @@ struct MEM_FreeBlock {
     MEM_FreeBlock* next;                                                // +0x08
 };
 
+// Block header bitfields, first field = MSB: b0 = bit31 (free), b1 = bit30 (prev free), b2 = bits25..29, b3 = bits0..24.
+struct MEM_BlockHdr {
+    unsigned long b0 : 1;
+    unsigned long b1 : 1;
+    unsigned long b2 : 5;
+    unsigned long b3 : 25;
+};
+
+// Free block view: f = bit31 (free), sz = bits0..30 (size / 4), then prev and next links.
+struct MEM_FreeBlk {
+    unsigned long f : 1;
+    unsigned long sz : 31;
+    MEM_FreeBlock* prev;
+    MEM_FreeBlock* next;
+};
+
 struct MEM_Heap {
     unsigned long m_base;                                               // +0x00
     unsigned long m_top;                                                // +0x04
@@ -86,7 +102,6 @@ void* MEM_Heap::p_AllocTmp(unsigned long userSize) {
 }
 
 // MEM_Heap::FreeTmp: pools -> FreeInPools, below tmp top -> Free, else mark the tmp block and pop freed tops.
-// NONMATCHING: 66.6% tmp-chain loop is laid out differently (logic matches)
 void MEM_Heap::FreeTmp(void* p) {
     if (p == 0) {
         return;
@@ -99,17 +114,10 @@ void MEM_Heap::FreeTmp(void* p) {
         Free(p);
         return;
     }
-    unsigned long* hdr = (unsigned long*)((char*)p - 4);
-    *hdr |= 0x40000000;
+    ((MEM_BlockHdr*)((char*)p - 4))->b1 = 1;
     unsigned long cur = m_top;
-    for (;;) {
+    while (((MEM_BlockHdr*)cur)->b1 != 0 && cur != m_poolLo) {
         unsigned long h = *(unsigned long*)cur;
-        if ((h & 0x40000000) == 0) {
-            break;
-        }
-        if (cur == m_poolLo) {
-            break;
-        }
         cur = (unsigned long)pMoveTmpPointer((long)((h & 0x1FFFFFF) << 2));
     }
 }
@@ -145,39 +153,39 @@ extern "C" void fn_80041674(void* heap) {
 }
 
 // MEM_Heap::AddFreeBlock: header, link into the bin of its size, set bitmap bit, footer, mark the next block.
-// NONMATCHING: 47.9% bitmap and bin link logic match; header/footer store order and register use differ
 void MEM_Heap::AddFreeBlock(void* p, unsigned long size) {
     unsigned long idx = uSizeToIndex(size);
-    m_bitmap[idx >> 5] |= 1u << (31 - (idx & 31));
-    MEM_FreeBlock* blk = (MEM_FreeBlock*)p;
     MEM_FreeBlock* old = m_heads[idx];
-    blk->hdr = 0x80000000u | (size >> 2);
+    unsigned long w = idx >> 5;
+    unsigned long b = idx - (w << 5);
+    m_bitmap[w] |= 1u << (31 - b);
+    MEM_FreeBlk* blk = (MEM_FreeBlk*)p;
     blk->next = old;
+    blk->f = 1;
+    blk->sz = size >> 2;
     blk->prev = 0;
     if (old != 0) {
-        old->prev = blk;
+        old->prev = (MEM_FreeBlock*)blk;
     }
-    m_heads[idx] = blk;
-    *(MEM_FreeBlock**)((char*)p + size - 4) = blk;
-    unsigned long* nh = (unsigned long*)((char*)p + size);
-    *nh |= 0x40000000;
+    m_heads[idx] = (MEM_FreeBlock*)blk;
+    char* end = (char*)size + (unsigned long)p;
+    *(MEM_FreeBlock**)(end - 4) = (MEM_FreeBlock*)blk;
+    MEM_BlockHdr* nh = (MEM_BlockHdr*)end;
+    nh->b1 = 1;
 }
 
 // MEM_Heap::pAddAllocBlock: write an allocated header; optionally clear the prev-free bit of the next block.
-// NONMATCHING: 29.1% header is built in a different order (rlwimi sequence); the size, flag and next-block logic match
+// NONMATCHING: 98.3% register allocation of size-userSize and size>>2 swapped (logic matches)
 void* MEM_Heap::pAddAllocBlock(void* p, unsigned long size, unsigned long userSize, unsigned long a, unsigned long b) {
-    unsigned long* hp = (unsigned long*)p;
-    unsigned long h = ((size >> 2) & 0x1FFFFFF) | (((size - userSize) & 0x1F) << 25);
-    if (a != 0) {
-        h |= 0x40000000;
-    }
-    *hp = h;
+    MEM_BlockHdr* hp = (MEM_BlockHdr*)p;
+    hp->b0 = 0;
+    hp->b1 = (a != 0);
+    hp->b3 = size >> 2;
+    hp->b2 = size - userSize;
     if (b == 0) {
-        unsigned long sz = (h & 0x1FFFFFF) << 2;
-        unsigned long nh = *(unsigned long*)((char*)p + sz);
-        if ((nh & 0x80000000) == 0) {
-            nh &= ~0x40000000;
-            *(unsigned long*)((char*)p + sz) = nh;
+        MEM_BlockHdr* nh = (MEM_BlockHdr*)((char*)p + (hp->b3 << 2));
+        if (nh->b0 == 0) {
+            nh->b1 = 0;
         }
     }
     return (char*)p + 4;
@@ -235,13 +243,13 @@ extern "C" void fn_8004178C(void* heap, void* p) {
 }
 
 // MEM_Heap::pSearchFreeBlock: find a free block of at least size, from its bin or the next non-empty bin.
-// NONMATCHING: 69.5% bitmap scan logic matches; the bit mask / word scan is coded with different registers
+// NONMATCHING: 89.1% bitmap scan logic matches; register allocation of the word index and bit position differs
 MEM_FreeBlock* MEM_Heap::pSearchFreeBlock(unsigned long size) {
     unsigned long idx = uSizeToIndex(size);
     MEM_FreeBlock* blk = pGetBestBlockForSize(m_heads[idx], size);
     if (blk == 0) {
         unsigned long w = idx >> 5;
-        unsigned long bit = idx & 31;
+        unsigned long bit = idx - (w << 5);
         unsigned long mask = (bit == 31) ? 0 : (0xFFFFFFFFu >> (bit + 1));
         unsigned long bits = m_bitmap[w] & mask;
         unsigned long pos;
@@ -253,19 +261,21 @@ MEM_FreeBlock* MEM_Heap::pSearchFreeBlock(unsigned long size) {
             }
             pos = n;
         } else {
-            unsigned long w2 = w + 1;
-            while (w2 < 40 && m_bitmap[w2] == 0) {
-                w2++;
+            unsigned long w2;
+            for (w2 = w + 1; w2 < 40; w2++) {
+                register unsigned long a2 = m_bitmap[w2];
+                if (a2 != 0) {
+                    register unsigned long n2;
+                    asm {
+                        cntlzw n2, a2
+                    }
+                    pos = n2;
+                    break;
+                }
             }
             if (w2 >= 40) {
                 return 0;
             }
-            register unsigned long a2 = m_bitmap[w2];
-            register unsigned long n2;
-            asm {
-                cntlzw n2, a2
-            }
-            pos = n2;
             w = w2;
         }
         idx = (w << 5) + pos;
@@ -277,14 +287,16 @@ MEM_FreeBlock* MEM_Heap::pSearchFreeBlock(unsigned long size) {
 }
 
 // MEM_Heap::RemoveFreeBlock: unlink from its bin, clear the bitmap bit when the bin empties.
-// NONMATCHING: 89.5% bin/bitmap unlink logic matches; the head-slot address is recomputed differently
 void MEM_Heap::RemoveFreeBlock(MEM_FreeBlock* blk) {
     unsigned long size = (blk->hdr & 0x7FFFFFFF) << 2;
     unsigned long idx = uSizeToIndex(size);
-    if (m_heads[idx] == blk && blk->next == 0) {
-        m_bitmap[idx >> 5] &= ~(0x80000000u >> (idx & 31));
+    MEM_FreeBlock* head = m_heads[idx];
+    if (head == blk && blk->next == 0) {
+        unsigned long w = idx >> 5;
+        unsigned long mask = 1u << (31 - (idx - (w << 5)));
+        m_bitmap[w] &= ~mask;
     }
-    if (m_heads[idx] == blk) {
+    if (head == blk) {
         m_heads[idx] = blk->next;
         if (m_heads[idx] != 0) {
             m_heads[idx]->prev = 0;
@@ -298,16 +310,21 @@ void MEM_Heap::RemoveFreeBlock(MEM_FreeBlock* blk) {
 }
 
 // MEM_Heap::pMoveTmpPointer: move the tmp top by delta, taking the free block below it into account.
-// NONMATCHING: 87.6% short by 12 bytes: the prev-block and sentinel reads are compiled differently (logic matches)
+// NONMATCHING: 98.8% prev/avail register allocation swapped (logic matches)
 void* MEM_Heap::pMoveTmpPointer(long delta) {
     unsigned long top = m_top;
-    MEM_FreeBlock* prev = 0;
-    if (*(unsigned long*)(top - 4) & 0x40000000) {
+    MEM_BlockHdr* ph = (MEM_BlockHdr*)(top - 4);
+    MEM_FreeBlock* prev;
+    if (ph->b1 != 0) {
         prev = *(MEM_FreeBlock**)(top - 8);
+    } else {
+        prev = 0;
     }
-    long prevSize = 0;
+    long prevSize;
     if (prev != 0) {
         prevSize = (long)((prev->hdr & 0x7FFFFFFF) << 2);
+    } else {
+        prevSize = 0;
     }
     long avail = delta + prevSize;
     if (avail < 0x10) {
@@ -318,7 +335,7 @@ void* MEM_Heap::pMoveTmpPointer(long delta) {
         RemoveFreeBlock(prev);
         blk = prev;
     } else {
-        blk = (MEM_FreeBlock*)(top - 4);
+        blk = (MEM_FreeBlock*)ph;
     }
     m_top = m_top + delta;
     CreatePseudoAllocBlock();
@@ -343,7 +360,6 @@ unsigned long MEM_Heap::uSizeToIndex(unsigned long size) {
 }
 
 // MEM_Heap::uIndexToSize: inverse of uSizeToIndex (lower bound of the bin).
-// NONMATCHING: 87.2% register allocation of the bin size computation (logic matches)
 unsigned long MEM_Heap::uIndexToSize(unsigned long idx) {
     if (idx < 0x7C) {
         return (idx << 2) + 0x10;
@@ -351,24 +367,15 @@ unsigned long MEM_Heap::uIndexToSize(unsigned long idx) {
     unsigned long t = idx - 0x7C;
     unsigned long q = t >> 6;
     unsigned long pw = 1u << (q + 9);
-    unsigned long step = pw >> 6;
-    return pw + (t - (q << 6)) * step;
+    unsigned long rem = t - (q << 6);
+    return pw + rem * (pw >> 6);
 }
 
 // MEM_Heap::CreatePseudoAllocBlock: write the sentinel alloc block (size 4, prev free) below the tmp top.
-// NONMATCHING: 47.9% same size, but the target re-reads and stores the header through rlwimi steps with different scheduling
 void MEM_Heap::CreatePseudoAllocBlock() {
-    volatile unsigned long* hp = (volatile unsigned long*)(m_top - 4);
-    unsigned long h = *hp;
-    h &= ~0x80000000u;
-    *hp = h;
-    h = *hp;
-    h = (h & ~0x40000000u) | 0x40000000u;
-    *hp = h;
-    h = *hp;
-    h = (h & ~0x1FFFFFFu) | 1u;
-    *hp = h;
-    h = *hp;
-    h = (h & ~0x3E000000u) | (4u << 25);
-    *hp = h;
+    volatile MEM_BlockHdr* hp = (volatile MEM_BlockHdr*)(m_top - 4);
+    hp->b0 = 0;
+    hp->b1 = 1;
+    hp->b3 = 1;
+    hp->b2 = 4;
 }

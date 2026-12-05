@@ -5,10 +5,9 @@
 
 struct SCR;
 struct SCR_tt_StringID_;
-struct DBG_Universe_ { char pad[0x0c]; void* x0c; };
-extern DBG_Universe_* lbl_8054DD84;                                // universe (pool owner)
+extern void* lbl_8054DD84;                                         // universe (pool owner)
 extern void* lbl_8054DDF0;                                         // engine state pointer; slots at +0x20000
-extern "C" void* fn_80076DE4(DBG_Universe_* u, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* pool, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
 extern "C" long fn_8007E2C0();                                     // pop long
 extern "C" MTH_tt_Vector3* fn_8007E678();                          // pop vector
@@ -23,20 +22,8 @@ extern void** lbl_8054DE1C;                                        // record sta
 
 // Takes the current slot value (bit 0: resolve a handle through one of two pools, bit 16 selects the
 // universe pool), then the pending slot at +0x23810 becomes current.
-#define DBG_SLOT_TAKE() { \
-    char* ep = (char*)lbl_8054DDF0 + 0x20000; \
-    unsigned long v = *(unsigned long*)(ep + 0x380c); \
-    if (v & 1) { \
-        if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
-        } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
-        } \
-    } \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define DBG_SLOT_TAKE() {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
-// NONMATCHING: 86.5% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EB6A8(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -48,7 +35,6 @@ extern "C" char* fn_800EB6A8(char* pc) {
 
 extern "C" void* fn_800EB850();
 
-// NONMATCHING: 86.5% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EB77C(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -58,7 +44,6 @@ extern "C" char* fn_800EB77C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EB878(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -67,7 +52,6 @@ extern "C" char* fn_800EB878(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.0% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EB948(char* pc) {
     fn_8007E2C0();
     fn_8007E2C0();
@@ -117,7 +101,6 @@ extern "C" char* fn_800EBB2C(char* pc) {
 
 void DBG_RasterStart_C(SCR* self, char* name) {}
 
-// NONMATCHING: 85.7% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EBB64(char* pc) {
     fn_8007E2C0();
     DBG_SLOT_TAKE();
@@ -126,7 +109,6 @@ extern "C" char* fn_800EBB64(char* pc) {
 
 void DBG_RasterStop_C(SCR* self, char* name) {}
 
-// NONMATCHING: 85.7% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EBC30(char* pc) {
     fn_8007E2C0();
     DBG_SLOT_TAKE();
@@ -144,7 +126,6 @@ extern "C" char* fn_800EBD0C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.0% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EBD6C(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -156,7 +137,6 @@ extern "C" char* fn_800EBD6C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EBE48(char* pc) {
     fn_800EB850();
     fn_8007E2C0();
@@ -168,7 +148,6 @@ void DBG_TraceStringID_C(SCR* self, long id, SCR_tt_StringID_& sid) {}
 
 struct DBG_Id8_ { char b[8]; };
 
-// NONMATCHING: 88.5% take-block slot base in r3 instead of r4 and gen/index argument order (logic verified)
 extern "C" char* fn_800EBF18(char* pc) {
     DBG_Id8_ tmp;
     long sp = lbl_8054DE20 - 8;

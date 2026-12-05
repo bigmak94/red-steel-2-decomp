@@ -137,15 +137,17 @@ extern "C" unsigned long* fn_800D23EC(unsigned long* pc) {
 
 // Same resolution as fn_800D23EC applied to the context value 0x2380C; the result goes to 0x2380C (mdf)
 // and the popped word is replaced by the next context word (0x23810).
+// Global read: the value at (pc[1] + the object's table at +0xD4) goes to 0x2380C.
 // NONMATCHING: 87.2% register allocation of the context pointer and the universe arguments
 unsigned long* SCR_eval_KEYWORD_ultramdfglobal(unsigned long* pc) {
-    unsigned long r = SCR_CTX_W(0x2380C);
+    char* s = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long r = *(unsigned long*)(s + 0x380C);
     if (r & 1) {
         if (r & 0x10000) {
             char* u = (char*)lbl_8054DD84;
             SCR_CTX_W(0x2380C) = fn_80076DE4(u, (unsigned long)(*(char**)(u + 0xC) + 0x18), (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         } else {
-            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, *(unsigned long*)(s + 0x3804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         }
     }
     unsigned long old = SCR_CTX_W(0x2380C);
@@ -157,13 +159,14 @@ unsigned long* SCR_eval_KEYWORD_ultramdfglobal(unsigned long* pc) {
 // As ultramdfglobal, but the final value goes to 0x23804.
 // NONMATCHING: 87.2% register allocation of the context pointer and the universe arguments
 unsigned long* SCR_eval_KEYWORD_ultraobjglobal(unsigned long* pc) {
-    unsigned long r = SCR_CTX_W(0x2380C);
+    char* s = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long r = *(unsigned long*)(s + 0x380C);
     if (r & 1) {
         if (r & 0x10000) {
             char* u = (char*)lbl_8054DD84;
             SCR_CTX_W(0x2380C) = fn_80076DE4(u, (unsigned long)(*(char**)(u + 0xC) + 0x18), (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         } else {
-            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, *(unsigned long*)(s + 0x3804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         }
     }
     unsigned long old = SCR_CTX_W(0x2380C);

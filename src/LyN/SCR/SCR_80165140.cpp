@@ -84,9 +84,9 @@ struct SCR_SignalRec {                          // 0x54 bytes built on the stack
     long f50;                                   // 0x50 fourth argument
 };
 
-// NONMATCHING: 72.2% the target copies the 0x54-byte record with an unrolled 2-word loop and calls
-// no operator=; the third argument is read as the strncpy source and the uninitialised long in r6 is
-// stored at +0x50 (undefined in the source), so the copy shape and register use differ
+// NONMATCHING: 95.8% the 4th register (r6, never set by any caller) is stored at +0x50 of the record in the
+// target and is kept in r30 across the strncpy call; an uninitialised local cannot reproduce that register
+// liveness, so the saved-register set is one lower (stmw r29 vs r28). Copy loop and record layout match.
 void SCR_CreateSignal(SCR* scr, char* a, long (*fn)(void*, ViD_tt_Stock_&)) {
     SCR_SignalRec r;
     long lv;                                    // never set by the caller: the target stores an unused register here
@@ -96,9 +96,8 @@ void SCR_CreateSignal(SCR* scr, char* a, long (*fn)(void*, ViD_tt_Stock_&)) {
     r.w48 = 0;
     r.f4C = a;
     r.f50 = lv;
-    unsigned long* d = (unsigned long*)scr;
-    unsigned long* sp = (unsigned long*)&r;
-    for (unsigned long i = 0; i < 21; i++) d[i] = sp[i];
+    struct SCR_Blob_ { char b[0x54]; };
+    *(SCR_Blob_*)scr = *(SCR_Blob_*)&r;
 }
 
 // Meta-wait tracks: the current script context record (0x238 bytes per level, selected by the first word of

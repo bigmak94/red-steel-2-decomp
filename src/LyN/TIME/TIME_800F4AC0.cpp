@@ -67,12 +67,11 @@ extern "C" char* fn_800F4C40(char* pc) {
 }
 
 // x -= min(x, dt)  (fsel on dt - x)
-// NONMATCHING: 31% target uses fsel (no branch) for the min; logic verified
 void TIME_FloatDtDiminution_C(float& x) {
-    float v = x;
+    float v;
     float dt = lbl_8054DBB8;
-    float d = dt - v;
-    float m = (d < 0.0f) ? dt : v;
+    v = x;
+    float m = (float)__fsel(dt - v, v, dt);
     x = v - m;
 }
 
@@ -85,11 +84,12 @@ extern "C" void* fn_800F4C74() {
 }
 
 // x -= min(x, amount * dt)
-// NONMATCHING: 49% target uses fsel (no branch) for the min; logic verified
 extern "C" void fn_800F4C9C(float amount, float* x) {
-    float v = *x;
-    float p = amount * lbl_8054DBB8;
-    float m = ((amount * lbl_8054DBB8 - v) >= 0.0f) ? v : p;
+    float v;
+    float dt;
+    dt = lbl_8054DBB8;
+    v = *x;
+    float m = (float)__fsel(amount * dt - v, v, amount * dt);
     *x = v - m;
 }
 
@@ -124,7 +124,7 @@ extern "C" char* fn_800F4DA4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92% register allocation / load order differs; logic verified
+// NONMATCHING: 92% target rounds the factor argument with frsp (extra 4 bytes) and loads in another order; logic verified
 void TIME_SetFactor_C(float f) {
     if (f == lbl_8054D0D4) return;
     lbl_8054D0D4 = f;

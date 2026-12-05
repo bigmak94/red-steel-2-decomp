@@ -1,6 +1,6 @@
 // Wild Magic math (Wml::Math<float>): random, fast trig/inverse trig, gamma and Bessel functions, 8000FE10-800109BC.
-// Packet D0408. The static initializer __sinit_\WmlMath_cpp (800109BC) is not written: the compiler names it after
-// this file, and tools/sinit_map.json would need an entry for it (same situation as MTH_800110E4.cpp).
+// Packet D0408. The static initializer __sinit_\WmlMath_cpp (800109BC) is written at the end of this file; the compiler
+// names it after this file, and tools/sinit_map.json needs an entry (__8000FE10.cpp -> __sinit_\WmlMath_cpp) to score it.
 #include "LyN/lyn.h"
 
 extern "C" int fn_802AE468();                       // rand()
@@ -34,6 +34,7 @@ public:
     static float ModBessel1(float x);
     static float IncompleteGammaS(float a, float x);
     static float IncompleteGammaCF(float a, float x);
+    static const float PI, TWO_PI, HALF_PI, INV_PI, INV_TWO_PI, DEG_TO_RAD, RAD_TO_DEG;
 };
 }  // namespace Wml
 
@@ -380,4 +381,16 @@ template<> float Wml::Math<float>::IncompleteGammaCF(float a, float x) {
     return 3.40282205e38f;
 }
 
-// __sinit_\WmlMath_cpp (800109BC) is not written; see the header comment.
+// __sinit_\WmlMath_cpp (800109BC): the seven constants, each built once behind its own guard byte
+// (lbl_8054DB1C..DB22). Compiled as __sinit_\__8000FE10_cpp here; it is scored as __sinit_\WmlMath_cpp on a copy
+// named WmlMath.cpp (see tools/sinit_map.json).
+namespace std {
+float atan(float);
+}
+template<> const float Wml::Math<float>::PI = (float)(4.0 * std::atan(1.0f));
+template<> const float Wml::Math<float>::TWO_PI = 2.0f * Wml::Math<float>::PI;
+template<> const float Wml::Math<float>::HALF_PI = 0.5f * Wml::Math<float>::PI;
+template<> const float Wml::Math<float>::INV_PI = 1.0f / Wml::Math<float>::PI;
+template<> const float Wml::Math<float>::INV_TWO_PI = 1.0f / Wml::Math<float>::TWO_PI;
+template<> const float Wml::Math<float>::DEG_TO_RAD = Wml::Math<float>::PI / 180.0f;
+template<> const float Wml::Math<float>::RAD_TO_DEG = 180.0f / Wml::Math<float>::PI;

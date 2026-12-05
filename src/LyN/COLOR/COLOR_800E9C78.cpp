@@ -106,14 +106,14 @@ extern "C" char* fn_800E9F04(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 63% the target lays out the non-null path before the return-0 path (bne); not reproduced
 // 4-byte cell at rec + 0x12 + (x + y * width) * 4, width = u16 at +0x0C; 0 for a missing record
 extern "C" unsigned long fn_800E9F3C(char* rec, long x, long y) {
-    if (rec != 0) {
+    if (rec == 0) {
+        return 0;
+    } else {
         unsigned short w = *(unsigned short*)(rec + 0xc);
         return *(unsigned long*)(rec + 0x12 + ((x + y * w) << 2));
     }
-    return 0;
 }
 
 extern "C" char* fn_800E9F68(char* pc) {

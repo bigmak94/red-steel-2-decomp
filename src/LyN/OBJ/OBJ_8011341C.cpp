@@ -56,6 +56,7 @@ struct ViD {
     void AddObjectToRayCastOptim(OBJ* o);
     void RemoveObjectFromRayCastOptim(OBJ* o);
     long b_TestFilterModifier(void* m);
+    void OBJScriptListSet(OBJ* o, unsigned long v);
 };
 
 extern char* lbl_8054DD84;                                  // ViD universe
@@ -116,6 +117,8 @@ struct OBJ {
     void AfterLoadingPass2();
     void AfterReinitPass();
     long b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc, float f);
+    void AllocMatrix(MTH_tt_TrMatrix* m);
+    unsigned long* pu32_HieLoad(unsigned long* cur);
 };
 
 // NONMATCHING: 98.1% register allocation of the loop and result
@@ -337,7 +340,232 @@ void OBJ::UpdateWorld(WOR* w) {
     f80 = (void*)w;
 }
 
-// fn_80113E74 (1876 bytes, p_Callback_LoadObject) is not written in this packet.
+// Loader callback (R4: OBJ::p_Callback_LoadObject): reads one object record from the loader ref, takes a node
+// from the OBJ pool, fills the ability/flags words, the read cursor fields, the modifier list and the matrix.
+struct LOA_tt_Ref { char p0[4]; unsigned long size; OBJ* obj; };    // +4 size, +8 OBJ*
+struct OBJPool {                                        // lbl_8054DD94: block table of OBJ nodes
+    unsigned long** blocks;                             // +0x00
+    unsigned long count;                                // +0x04
+    unsigned long cap;                                  // +0x08
+    unsigned long perBlock;                             // +0x0C entries per block (0x9C bytes each)
+    unsigned long align;                                // +0x10
+};
+struct OBJHeapHdr { unsigned long slot[8]; long top; unsigned long pool; };   // heap header: +0x20 top, +0x24 pool id
+#define U8AT(p, o) (*(unsigned char*)((char*)(p) + (o)))
+#define U16AT(p, o) (*(unsigned short*)((char*)(p) + (o)))
+#define U32AT(p, o) (*(unsigned long*)((char*)(p) + (o)))
+#define PTRAT(p, o) (*(void**)((char*)(p) + (o)))
+
+extern char lbl_804A807C[0x480];                        // engine heap
+extern void* lbl_8054DD80;                              // loader
+extern void* lbl_8054DD94;                              // OBJ pool
+extern char ViD_go_Modifiers[];                         // modifier class registry
+extern "C" void* fn_80007368(void* heap);               // heap header (+0x24 = pool id)
+extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long pool);
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, unsigned long pool);
+extern "C" long fn_8006F374(void* pool, unsigned long newcap);   // pool grow
+extern "C" void* fn_8011326C(void* block);              // take a free entry of a block
+extern "C" void* fn_8003101C(void* loader, LOA_tt_Ref* ref, unsigned long* out, long a, long b, long c);
+extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long flags, long pad);
+extern "C" unsigned short fn_8002CC1C(void* cursor, long kind, long flags);
+extern "C" unsigned char fn_8002C964(void* cursor, long kind, long flags);
+extern "C" void fn_8002DD9C(void* dst, void* cursor, unsigned char mode, const char* name);
+extern "C" void fn_8002D1D0(void* out, void* cursor, unsigned char mode, const char* name);
+extern "C" void fn_8002D720(void* dst, void* cursor, unsigned long n, long mode, long name);
+extern "C" long fn_80025094(void* p, unsigned long elem, unsigned long count, long grow);
+extern "C" void* fn_80025A9C(void* reg, unsigned long key, unsigned long zero);
+extern "C" void Priv_ReadDOEu8__FPUcPPvUcPCc(unsigned char* dst, void* cursor, unsigned char mode, const char* name);
+extern "C" void Priv_ReadDOEf32__FPfPPvUcPCc(float* dst, void* cursor, unsigned char mode, const char* name);
+extern "C" short Priv_Readi16__FPPvUcPCc(void* cursor, unsigned char mode, const char* name);
+extern "C" int fn_8003C590(char* buf, const char* fmt, ...);   // sprintf
+extern "C" void fn_800068C0(const char* fmt, ...);             // debug print
+extern "C" void* memset(void* d, long c, unsigned long n);
+extern "C" void* __ct__3OBJFv(void* self);
+
+// NONMATCHING: 93.1% register allocation and branch layout of the pool find loop and free-list init; logic verified
+extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
+    unsigned long version;
+    OBJ* obj;
+    void* spC;                                          // read cursor
+    unsigned long sp8;                                  // modifier entry count (second fn_8003101C out)
+    MTH_tt_TrMatrix sp10;
+    char msg[0x200];
+    unsigned long i;
+    unsigned long k;
+
+    spC = fn_8003101C(lbl_8054DD80, ref, &sp8, 0, 0, -1);
+    if (!spC) return 0;
+    version = fn_8002CCDC(&spC, 2, 0, 0);
+    if (version > 9) {
+        fn_8003C590(msg, "[OBJ]ERR4009: Object with key $k%x has an invalid version number\n", ref->size);
+        fn_800068C0(msg);
+        return 0;
+    }
+    fn_8002CCDC(&spC, 2, 0, 0);
+
+    // Push pool id 1 on the heap's pool stack.
+    OBJHeapHdr* hh = (OBJHeapHdr*)fn_80007368(lbl_804A807C);
+    hh->pool = 1;
+    long top = hh->top + 1;
+    hh->top = top;
+    hh->slot[top] = 1;
+
+    // Find a free node in an existing block.
+    OBJPool* pool = (OBJPool*)lbl_8054DD94;
+    char* elem = 0;
+    for (k = 0; k < pool->count; k++) {
+        elem = (char*)fn_8011326C(pool->blocks[k]);
+        if (elem) break;
+    }
+    if (!elem) {
+        unsigned long align = pool->align;
+        unsigned long rem = 0x10 % align;
+        unsigned long pad = rem ? align - rem : 0;
+        unsigned long hdr = pad + 0x10;
+        unsigned long size = hdr + pool->perBlock * 0x9C;
+        char* block = (char*)fn_800401B0(lbl_804A807C, size, align, U32AT(fn_80007368(lbl_804A807C), 0x24));
+        if (block) {
+            U32AT(block, 0x0) = 0;
+            U32AT(block, 0x4) = pool->perBlock;
+            U32AT(block, 0x8) = 0;
+            char* data = block + hdr;
+            PTRAT(block, 0xC) = data ? data : block + 0x10;
+            char* d = (char*)PTRAT(block, 0xC);
+            unsigned long n = pool->perBlock;
+            unsigned long ctr = n - 1;
+            if (ctr > 0) {
+                unsigned long m = 0;
+                do {
+                    U32AT(d, 0) = m + 1;
+                    d += 0x9C;
+                    m++;
+                } while (--ctr != 0);
+            }
+            U32AT(d, 0) = (unsigned long)-1;
+        }
+        int ok;
+        if (pool->blocks == 0 || pool->count == pool->cap) {
+            unsigned long newcap = ((pool->cap * 3) >> 1) + 4;
+            if (newcap > pool->cap * 2) newcap = pool->cap * 2;
+            if (newcap < 4) newcap = 4;
+            ok = fn_8006F374(pool, newcap);
+        } else {
+            ok = 1;
+        }
+        if (ok) {
+            pool->blocks[pool->count] = (unsigned long*)block;
+            unsigned long nc = pool->count + 1;
+            if (nc > pool->cap) fn_8006F374(pool, nc);
+            pool->count = nc;
+        }
+        elem = (char*)fn_8011326C(pool->blocks[pool->count - 1]);
+    }
+    obj = (OBJ*)elem;
+    if (elem) obj = (OBJ*)__ct__3OBJFv(elem);
+
+    // Pop the pool id.
+    hh = (OBJHeapHdr*)fn_80007368(lbl_804A807C);
+    if (hh->top == 0) {
+        hh->pool = 0;
+        hh->top = -1;
+    } else {
+        long top = hh->top - 1;
+        hh->top = top;
+        hh->pool = hh->slot[top];
+    }
+
+    obj->f80 = ref->obj;
+    obj->flags = fn_8002CCDC(&spC, 2, 0, 0);
+    obj->flags |= 0x400;
+    obj->flags |= 0x40;
+    obj->flags |= 0x800;
+    obj->f18 = 0;
+    if (U32AT(lbl_8054DD84, 0x7140) != 0) obj->f18 &= 0xFEFFFFFF;
+    else obj->f18 |= 0x01000000;
+    if (U32AT(lbl_8054DD84, 0x7144) != 0) obj->f18 &= 0xFDFFFFFF;
+    else obj->f18 |= 0x02000000;
+
+    unsigned long v24 = fn_8002CCDC(&spC, 2, 0, 0);
+    U32AT(obj, 0x24) = v24;
+    U32AT(obj, 0x20) = v24;
+    fn_8002DD9C(0, &spC, 3, 0);
+    Priv_ReadDOEu8__FPUcPPvUcPCc(0, &spC, 3, 0);
+    if (version < 6) {
+        fn_8002CCDC(&spC, 2, 0, 0);
+        U8AT(obj, 0x75) = 0xFF;
+    } else {
+        U8AT(obj, 0x75) = fn_8002C964(&spC, 2, 0);
+    }
+    if (version >= 7) U8AT(obj, 0x78) = fn_8002C964(&spC, 2, 0);
+    if (version >= 8) {
+        U8AT(obj, 0x79) = fn_8002C964(&spC, 2, 0);
+        if (U8AT(obj, 0x79) != 0) {
+            PTRAT(obj, 0x98) = fn_800400DC(lbl_804A807C, U8AT(obj, 0x79) * 2, 1);
+            unsigned long j;
+            unsigned long off = 0;
+            for (j = 0; j < U8AT(obj, 0x79); j++) {
+                short v = Priv_Readi16__FPPvUcPCc(&spC, 2, 0);
+                *(short*)((char*)PTRAT(obj, 0x98) + off) = v;
+                off += 2;
+            }
+        } else {
+            PTRAT(obj, 0x98) = 0;
+        }
+    }
+    if (version >= 9) {
+        U16AT(obj, 0x7a) = fn_8002CC1C(&spC, 2, 0);
+        ((ViD*)lbl_8054DD84)->OBJScriptListSet(obj, (unsigned long)U16AT(obj, 0x7a));
+    }
+    fn_8002DD9C(0, &spC, 1, 0);
+    fn_8002DD9C(0, &spC, 1, 0);
+    if (version >= 1) fn_8002DD9C(0, &spC, 1, 0);
+    U8AT(obj, 0x28) = fn_8002C964(&spC, 2, 0);
+    U8AT(obj, 0x29) = fn_8002C964(&spC, 2, 0);
+    U8AT(obj, 0x4) = fn_8002C964(&spC, 2, 0);
+    U8AT(obj, 0x2a) = fn_8002C964(&spC, 2, 0);
+    if (version > 2) {
+        fn_8002DD9C(0, &spC, 1, 0);
+        fn_8002DD9C(0, &spC, 1, 0);
+    }
+    if (version > 3) Priv_ReadDOEf32__FPfPPvUcPCc(0, &spC, 1, 0);
+    if (version > 1) {
+        unsigned long c = 0;
+        unsigned long off = 0;
+        do {
+            unsigned short v = fn_8002CC1C(&spC, 2, 0);
+            U16AT(obj, 0x64 + off) = v;
+            c++;
+            off += 2;
+        } while (c < 8);
+    }
+    fn_8002D720(0, &spC, 0x40, 3, 0);
+    fn_8002D1D0(&sp10, &spC, 2, 0);
+    obj->AllocMatrix(&sp10);
+    spC = obj->pu32_HieLoad((unsigned long*)spC);
+    unsigned long cnt = fn_8002CCDC(&spC, 2, 0, 0);
+    if (!fn_80025094((char*)obj + 0x2c, 4, cnt, 1)) return 0;
+    memset(obj->mods.data, 0, cnt * 4);
+    obj->mods.count = cnt;
+
+    // Modifier list: every entry of the loader table (flags bit 28 clear) is handed to its class.
+    unsigned long accepted = 0;
+    char* ent = (char*)fn_8003101C(lbl_8054DD80, ref, &sp8, 1, 0, -1);
+    unsigned long off = 0;
+    for (i = 0; i < sp8; i++) {
+        if (!(U32AT(ent + off, 4) & 0x10000000)) {
+            void* reg = fn_80025A9C(ViD_go_Modifiers, (unsigned short)U32AT(ent + off, 8), 0);
+            if (!reg) reg = fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
+            void* h = PTRAT(reg, 0x18);
+            char* slot = (char*)obj->mods.data + accepted * obj->mods.stride;
+            if (((long (*)(void*, OBJ*, void*, char*))VSlot(h, 0xd4))(h, obj, PTRAT(ent + off, 0), slot)) accepted++;
+        }
+        off += 0xC;
+    }
+    obj->mods.count = accepted;
+    U32AT(obj, 0x60) = ref->size;
+    return obj;
+}
+
 extern "C" long fn_801145C8(OBJ*, unsigned long, void**) {
     return 1;
 }

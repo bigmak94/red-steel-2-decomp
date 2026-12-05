@@ -1,7 +1,7 @@
 // Script API / event (EVE) control-point, Bezier and camera-event helpers, packet D0423, 0x80189F50-0x8018B87C.
 #include "LyN/lyn.h"
 
-struct EVE_tt_CtrlPts { unsigned long numPts; MTH_tt_Vector3* pts; };
+struct EVE_tt_CtrlPts { unsigned long numPts; MTH_tt_Vector3* pts; unsigned long* timeKeys; };
 struct EVE_tt_ListTracks;
 struct EVE_tt_ListParams;
 struct EVE_tt_Param { float f0; unsigned short u4; unsigned short u6; char pad8[4]; void* c; char pad10[8]; float f18; };
@@ -26,6 +26,8 @@ struct EVE_tt_Track {
 // Camera-interpolation payload (EVE_tt_TrackItem::v8) and order payload.
 struct EVE_CamInterpPayload { char pad0[0x20]; void* curve20; };
 struct EVE_CamOrderPayload { char pad0[4]; void* obj4; };
+// Curve record (payload + 0x20, 0x14 bytes): flags, u4 (object/universe key), u8 (index / flags), uC (buffer), u10 (control points).
+struct EVE_CurveRec { unsigned long u0; unsigned long u4; unsigned long u8; void* uC; EVE_tt_CtrlPts* u10; };
 struct EVE_Virt { virtual void f0(long flags); virtual void f1(); virtual void f2(); virtual void* f3(unsigned long* cur); virtual void f4(long flags); };
 
 struct EVE {
@@ -44,6 +46,8 @@ struct EVE {
     static void CameraInterpEvent_DestroyExtended(EVE_tt_CameraEvent* e);
     static void CameraOrderEvent_Destroy(EVE_tt_CameraEvent* e);
     static void* pt_GetCurveTrl_camera(EVE_tt_CameraEvent* e);
+    static void* pt_LoadControlPoints(unsigned long** cur);
+    static unsigned long u32_GetNumTimeKeys(const EVE_tt_CtrlPts* c);
     static void DestroyControlPoints(EVE_tt_CtrlPts* c);
     static void CameraInterpEvent_Resolve(EVE_tt_Track* tr, EVE_tt_CameraEvent* e, unsigned long ul);
     static char* pt_GetNextEvent_camera(EVE_tt_Track* tr, EVE_tt_Param* p);
@@ -78,9 +82,14 @@ extern "C" void* fn_80076DE4(void* universe, char* name, long kind, long flags);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" char* fn_8018AF20(EVE_tt_ListTracks* lt, EVE_tt_CameraEvent* e, unsigned long* cur);
+extern "C" void fn_8002CE84(void* dst, unsigned long** cur, long type, long mode);
+extern "C" void fn_8002D0AC(void* dst, unsigned long** cur, long type, long mode);
+extern "C" void* MTH_CurveLoadBuffer__FPPUl(unsigned long** cur);
+extern float lbl_8054F19C;
+extern float lbl_8054F1A4;
 extern "C" void fn_80083024(const char* fmt, ...);
 extern "C" char* fn_80196688(EVE_tt_Track* tr, unsigned short idx);
-extern "C" long fn_8002CC1C(unsigned long** cur, long type, long mode);
+extern "C" unsigned short fn_8002CC1C(unsigned long** cur, long type, long mode);
 extern "C" long fn_8002C964(unsigned long** cur, long type, long mode);
 extern "C" unsigned long fn_8002CCDC(unsigned long** cur, long type, long a, long b);
 extern "C" void fn_800975E0(void* obj, unsigned short id, unsigned long v, long n);
@@ -92,7 +101,7 @@ extern "C" void fn_80083464(void* obj, unsigned short id, unsigned char a, unsig
 extern "C" void fn_80083370(void* obj, unsigned long k);
 extern "C" void fn_8002D9B8(void* dst, unsigned long** cur, long n, long type, long flags);
 extern "C" float fn_8002CE54(unsigned long** cur, long type, long mode);
-void* memset(void* p, int c, unsigned long n);
+extern "C" void* memset(void* p, int c, unsigned long n);
 struct EVE_LT { char pad0[0x14]; unsigned long u14; };
 extern char lbl_804A807C[];
 extern "C" void fn_80137B4C(void* universe, void* a, unsigned long* v, unsigned long b, long c);
@@ -359,22 +368,22 @@ call_75e0:
 
 // Reads the optional tail of a track entry (flag 8 on the param record and last index), returns the cursor.
 struct EVE_ParamHdr { char pad0[8]; unsigned long f8; char pad1[8]; unsigned long f14; };
-// NONMATCHING: 81.8% cursor and record write order in the create path
 extern "C" char* fn_8018A964(EVE_ParamHdr* p, EVE_tt_Track* tr, unsigned long idx, unsigned long* cur,
                              unsigned short* acc) {
+    unsigned long* c2 = cur;
     long flag = 0;
     if (p->f8 & 8) {
         if ((long)(unsigned short)idx == (long)tr->count8 - 1) {
             flag = 1;
         }
     }
-    char* ret = fn_8018A2FC(tr, idx, cur, acc);
+    char* ret = fn_8018A2FC(tr, (unsigned short)idx, c2, acc);
+    c2 = (unsigned long*)ret;
     if (flag != 0) {
         if (p->f14 >= 0xd) {
             return ret;
         }
     }
-    unsigned long* c2 = (unsigned long*)ret;
     EVE_tt_TrackItem* e = (EVE_tt_TrackItem*)(tr->items + (unsigned short)idx * 12);
     e->v4 = fn_8002CC1C(&c2, 2, 0);
     e->v6 = fn_8002CC1C(&c2, 2, 0);
@@ -532,22 +541,127 @@ char* EVE::CameraEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsign
     return (char*)cur;
 }
 
+// Camera interp event load: 0x24-byte curve payload {float f0,f4,f8,fC; vec3 v10; float f1C; curve20}, then the
+// optional control-point / time-key / buffer tails selected by the event flags.
+// The curve record is re-read through the payload at each use (the target keeps no local for it).
+// NONMATCHING: 90.4% logic verified block by block; register allocation of the cursor, count and loop index and the time-key store order differ
+inline EVE_CurveRec* EVE_CurveOfP(char* p) { return (EVE_CurveRec*)*(void**)(p + 0x20); }
+extern "C" char* fn_8018AF20(EVE_tt_ListTracks* lt, EVE_tt_CameraEvent* e, unsigned long* cur) {
+    char* p = (char*)fn_8001CBD8(lbl_804A807C, 0x24);
+    e->v8 = (unsigned long)p;
+    memset(p, 0, 0x24);
+    unsigned long spC = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long r28 = spC;
+    if (spC == 0xffffffff) {
+        r28 = fn_8002CCDC(&cur, 2, 0, 0);
+        if (r28 > 2) {
+            fn_80083024("[EVE]FAT5502: Can't load camera info for trl $k%x, too recent for this LyN version (data version : %d, max supported : %d). \n", 0, r28, 2);
+            return 0;
+        }
+        fn_8002D0AC(p, &cur, 2, 0);
+    } else {
+        *(float*)p = *(float*)&spC;
+        *(float*)(p + 4) = fn_8002CE54(&cur, 2, 0);
+        *(float*)(p + 8) = fn_8002CE54(&cur, 2, 0);
+        *(float*)(p + 0xc) = fn_8002CE54(&cur, 2, 0);
+    }
+    fn_8002CE84(p + 0x10, &cur, 2, 0);
+    *(float*)(p + 0x1c) = fn_8002CE54(&cur, 2, 0);
+    *(void**)(p + 0x20) = 0;
+    if (e->flags2 & 0x80a0) {
+        *(void**)(p + 0x20) = fn_8001CBD8(lbl_804A807C, 0x14);
+        memset(EVE_CurveOfP(p), 0, 0x14);
+        if (((EVE_LT*)lt)->u14 >= 5) {
+            EVE_CurveOfP(p)->u0 = fn_8002CCDC(&cur, 2, 0, 0);
+        }
+        if (e->flags2 & 0x20) {
+            if (((EVE_LT*)lt)->u14 >= 9) {
+                EVE_CurveOfP(p)->u10 = (EVE_tt_CtrlPts*)EVE::pt_LoadControlPoints(&cur);
+            } else {
+                EVE_CurveOfP(p)->u10 = (EVE_tt_CtrlPts*)fn_8001CBD8(lbl_804A807C, 0xc);
+                if (((EVE_LT*)lt)->u14 >= 5) {
+                    EVE_CurveOfP(p)->u10->numPts = fn_8002CCDC(&cur, 2, 0, 0);
+                } else {
+                    EVE_CurveOfP(p)->u0 = 0;
+                    if (e->flags2 & 0x60) {
+                        unsigned long n = 0;
+                        if (e->flags2 & 0x20) {
+                            EVE_CurveOfP(p)->u0 |= 1;
+                            n = 1;
+                        }
+                        if (e->flags2 & 0x40) {
+                            EVE_CurveOfP(p)->u0 |= 2;
+                            n += 1;
+                        }
+                        e->flags2 = (unsigned short)((unsigned long)(e->flags2 & 0xffffff9f) | 0x20);
+                        EVE_CurveOfP(p)->u10->numPts = n;
+                    }
+                }
+                EVE_CurveOfP(p)->u10->pts = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, EVE_CurveOfP(p)->u10->numPts * 0xc);
+                unsigned long idx = 0;
+                for (unsigned long off = 0; idx < EVE_CurveOfP(p)->u10->numPts; idx++, off += 0xc) {
+                    fn_8002CE84((char*)EVE_CurveOfP(p)->u10->pts + off, &cur, 2, 0);
+                }
+                EVE_CurveOfP(p)->u10->timeKeys = 0;
+                if (EVE::u32_GetNumTimeKeys((const EVE_tt_CtrlPts*)EVE_CurveOfP(p)->u10) != 0) {
+                    EVE_CurveOfP(p)->u10->timeKeys = (unsigned long*)fn_8001CBD8(lbl_804A807C, 8);
+                    *(float*)EVE_CurveOfP(p)->u10->timeKeys = lbl_8054F19C;
+                    *((float*)EVE_CurveOfP(p)->u10->timeKeys + 1) = lbl_8054F1A4;
+                }
+                if ((EVE_CurveOfP(p)->u0 & 3) == 3) {
+                    EVE_CurveOfP(p)->u0 = EVE_CurveOfP(p)->u0 & ~1;
+                }
+            }
+        }
+        if (e->flags2 & 0x8000) {
+            if (r28 >= 2) {
+                EVE_CurveOfP(p)->u4 = fn_8002CCDC(&cur, 2, 0, 0);
+                EVE_CurveOfP(p)->u8 = fn_8002CCDC(&cur, 2, 0, 0);
+            } else {
+                if (r28 == 1) {
+                    r28 = fn_8002CCDC(&cur, 2, 0, 0);
+                } else {
+                    r28 = 0;
+                }
+                EVE_CurveOfP(p)->u4 = fn_8002CCDC(&cur, 2, 0, 0);
+                if (r28 != 0) {
+                    EVE_CurveOfP(p)->u8 = (unsigned short)fn_8002CCDC(&cur, 2, 0, 0);
+                    EVE_CurveOfP(p)->u8 |= 0x80000000;
+                } else {
+                    EVE_CurveOfP(p)->u8 = 0;
+                }
+            }
+        }
+    }
+    if (e->flags2 & 0x100) {
+        void* buf = MTH_CurveLoadBuffer__FPPUl(&cur);
+        if (e->flags2 & 0x80a0) {
+            EVE_CurveOfP(p)->uC = buf;
+        } else {
+            *(void**)(p + 0x20) = buf;
+        }
+    }
+    return (char*)cur;
+}
+
 // Camera order load: payload of 2 words (kind, created object); the object loads its own data (vtable slot 3).
-// NONMATCHING: 86.8% payload store and virtual call ordering
+// NONMATCHING: 99.8% format-string literal is a local copy (target uses the shared lbl_80428288)
+// The cursor parameter itself is address-taken (it lives on the stack), so it is read through &cur.
 char* EVE::CameraOrderEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_CameraEvent* e, unsigned long* cur) {
     unsigned long* payload = (unsigned long*)fn_8001CBD8(lbl_804A807C, 8);
     e->v8 = (unsigned long)payload;
-    unsigned long* c = cur;
-    unsigned long v = fn_8002CCDC(&c, 2, 0, 0);
+    unsigned long v = fn_8002CCDC(&cur, 2, 0, 0);
     if (v == 0xffffffff) {
-        long v2 = fn_8002CCDC(&c, 2, 0, 0);
+        long v2 = fn_8002CCDC(&cur, 2, 0, 0);
         if ((unsigned long)v2 > 1) {
-            fn_80083024("[EVE]FAT5502: Can't load camera info for trl $k%x, too recent for this LyN version (data version : %d, max supported : %d). \n", 0, v2, 1);
+            fn_80083024("[EVE]FAT5502: Can't load camera info for trl $k%x, too recent for this LyN version (data version : %d, max supported : %d). 
+", 0, v2, 1);
             return 0;
         }
-        v = fn_8002CCDC(&c, 2, 0, 0);
+        payload[0] = fn_8002CCDC(&cur, 2, 0, 0);
+    } else {
+        payload[0] = v;
     }
-    payload[0] = v;
     payload[1] = (unsigned long)CameraOrderEvent_CreateOrder(payload[0]);
     if (payload[1] != 0) {
         cur = (unsigned long*)((EVE_Virt*)payload[1])->f3(cur);
@@ -585,45 +699,48 @@ void EVE::CameraInterpEvent_Resolve(EVE_tt_Track* tr, EVE_tt_CameraEvent* e, uns
     fn_80137B4C(lbl_8054DD84, lbl_8054DD80, (unsigned long*)((char*)p->curve20 + 4), ul, 0);
 }
 
+// Curve record of a camera interp payload (re-read from the event at each use, as the target does).
+inline char* EVE_CamCurve(EVE_tt_CameraEvent* e) { return (char*)((EVE_CamInterpPayload*)e->v8)->curve20; }
+
 // Object matrix of a camera event: the object's matrix when it has one, else the identity (fn_80085184).
-// NONMATCHING: 73% matrix copy and fallback branch layout differ
 void EVE::GetEventObjMatrix_camera(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p, EVE_tt_CameraEvent* e,
                                    MTH_tt_TrMatrix* out) {
     if (e->v4 != 1) {
         return;
     }
     if (e->flags2 & 0x8000) {
-        char* curve = (char*)((EVE_CamInterpPayload*)e->v8)->curve20;
         unsigned long r29 = 0;
-        if (*(unsigned long*)(curve + 8) & 0x80000000) {
-            char* rec = (char*)fn_80076DE4(lbl_8054DD84, (char*)*(unsigned long*)(curve + 4) + 0x2c, 6, 0);
+        if (*(unsigned long*)(EVE_CamCurve(e) + 8) & 0x80000000) {
+            char* rec = (char*)fn_80076DE4(lbl_8054DD84, (char*)*(unsigned long*)(EVE_CamCurve(e) + 4) + 0x2c, 6, 0);
             if (rec != 0) {
-                unsigned short index = *(unsigned short*)(curve + 0xa);
-                if (index < *(unsigned short*)(rec + 0x4c)) {
+                unsigned long index = (unsigned short)*(unsigned long*)(EVE_CamCurve(e) + 8);
+                if (index >= *(unsigned short*)(rec + 0x4c)) {
+                    r29 = 0;
+                } else {
                     r29 = ((unsigned long*)*(char**)(rec + 0x50))[index];
                 }
             }
         }
         if (r29 == 0) {
-            r29 = *(unsigned long*)(curve + 4);
+            r29 = *(unsigned long*)(EVE_CamCurve(e) + 4);
         }
-        if (r29 == 0) {
+        if (r29 != 0) {
+            void* m = fn_8006D108((void*)r29, 1, 1);
+            if ((void*)out != m) {
+                memcpy(out, m, 0x90);
+            }
+        } else {
             fn_80085184(out);
-            return;
         }
-        void* m = fn_8006D108((void*)r29, 1, 1);
+        return;
+    }
+    if (tr->flagsA & 0x8000) {
+        void* m = ((OBJ*)*(void**)lp)->pt_GetMatrixInit();
         if ((void*)out != m) {
             memcpy(out, m, 0x90);
         }
-        return;
-    }
-    if (!(tr->flagsA & 0x8000)) {
+    } else {
         fn_80085184(out);
-        return;
-    }
-    void* m = ((OBJ*)*(void**)lp)->pt_GetMatrixInit();
-    if ((void*)out != m) {
-        memcpy(out, m, 0x90);
     }
 }
 

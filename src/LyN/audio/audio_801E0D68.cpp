@@ -246,66 +246,66 @@ void SLib_aux_slot_S::SetFxType(long type) {
 }
 
 
-// NONMATCHING: 83% extra saved GPR for this/a/b and Clamp argument order
 template <> void SLib_aux_slot_S::Private_SetFx<SLib_aux_chorus>(const SLib_aux_chorus* a, const SLib_aux_chorus* b, float t) {
+    char* s = (char*)this;
     char tmp[0x40];
     fn_801D4E68(tmp);
     ((SLib_fx_vt*)tmp)->Mix(a, b, 1.0f - t, t);
-    F(0x150) = *(float*)(tmp + 0x38);
-    F(0x14C) = *(float*)(tmp + 0x34);
-    F(0x154) = *(float*)(tmp + 0x3C);
-    F(0x148) = *(float*)(tmp + 0x30);
-    SLib_Clamp<float>(F(0x150), 0.1f, 2.0f);
-    SLib_Clamp<float>(F(0x14C), 0.0f, 1.0f);
-    SLib_Clamp<float>(F(0x154), 0.0f, 0.99f);
-    SLib_Clamp<float>(F(0x148), 0.1f, 50.0f);
+    *(float*)(s + 0x150) = *(float*)(tmp + 0x38);
+    *(float*)(s + 0x14C) = *(float*)(tmp + 0x34);
+    *(float*)(s + 0x154) = *(float*)(tmp + 0x3C);
+    *(float*)(s + 0x148) = *(float*)(tmp + 0x30);
+    SLib_Clamp<float>(*(float*)(s + 0x150), 0.1f, 2.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x14C), 0.0f, 1.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x154), 0.0f, 0.99f);
+    SLib_Clamp<float>(*(float*)(s + 0x148), 0.1f, 50.0f);
     L(0x62C) |= 2;
     fn_801B7D80(tmp, 0);
 }
 
-// NONMATCHING: 88% temp register allocation and Clamp argument order
 template <> void SLib_aux_slot_S::Private_SetFx<SLib_aux_echo>(const SLib_aux_echo* a, const SLib_aux_echo* b, float t) {
-    char tmp[0x40];
+    char* s = (char*)this;
+    char tmp[0xE0];
     __ct__13SLib_aux_echoFv(tmp);
     ((SLib_fx_vt*)tmp)->Mix(a, b, 1.0f - t, t);
-    F(0x13C) = *(float*)(tmp + 0x30);
-    F(0x144) = *(float*)(tmp + 0x38);
-    F(0x140) = *(float*)(tmp + 0x34);
-    SLib_Clamp<float>(F(0x13C), 0.04f, 5000.0f);
-    SLib_Clamp<float>(F(0x144), 0.0f, 1.0f);
-    SLib_Clamp<float>(F(0x140), 0.0f, 0.99f);
-    SLib_Clamp<float>(F(0x138), 1.5f * F(0x13C), 3.0f * F(0x13C));
-    SLib_Clamp<float>(F(0x138), 0.04f, 5000.0f);
-    SLib_Clamp<float>(F(0x13C), 0.04f, 0.99f * F(0x138));
-    if (fn_80016250(F(0x450) - F(0x138)) > 0.001f) L(0x62C) |= 4;
+    *(float*)(s + 0x13C) = *(float*)(tmp + 0x30);
+    *(float*)(s + 0x144) = *(float*)(tmp + 0x38);
+    *(float*)(s + 0x140) = *(float*)(tmp + 0x34);
+    SLib_Clamp<float>(*(float*)(s + 0x13C), 0.04f, 5000.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x144), 0.0f, 1.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x140), 0.0f, 0.99f);
+    SLib_Clamp<float>(*(float*)(s + 0x138), 1.5f * *(float*)(s + 0x13C), 3.0f * *(float*)(s + 0x13C));
+    SLib_Clamp<float>(*(float*)(s + 0x138), 0.04f, 5000.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x13C), 0.04f, 0.99f * *(float*)(s + 0x138));
+    if (fn_80016250(*(float*)(s + 0x450) - *(float*)(s + 0x138)) > 0.001f) L(0x62C) |= 4;
     L(0x62C) |= 2;
     fn_801B7D80(tmp, 0);
 }
 
-// NONMATCHING: 78% temp block loads and Clamp ordering differ
 template <> void SLib_aux_slot_S::Private_SetFx<SLib_aux_reverb>(const SLib_aux_reverb* a, const SLib_aux_reverb* b, float t) {
-    char tmp[0xB8];
+    char* s = (char*)this;
+    char tmp[0x130];
     fn_801BA4E4(tmp);
     ((SLib_fx_vt*)tmp)->Mix(a, b, 1.0f - t, t);
-    F(0x118) = *(float*)(tmp + 0x90);
-    F(0x120) = *(float*)(tmp + 0x98);
-    F(0x128) = *(float*)(tmp + 0xA0);
-    F(0x130) = *(float*)(tmp + 0xA8);
-    F(0x134) = *(float*)(tmp + 0xAC);
-    F(0x12C) = *(float*)(tmp + 0xA4);
-    L(0x110) = *(long*)(tmp + 0x88);
-    L(0x11C) = *(long*)(tmp + 0x94);
-    F(0x124) = *(float*)(tmp + 0x9C);
-    SLib_Clamp<float>(F(0x120), 0.0f, 20.0f);
-    SLib_Clamp<float>(F(0x128), 0.0f, 1.0f);
-    SLib_Clamp<float>(F(0x130), 0.0f, 1.0f);
-    SLib_Clamp<float>(F(0x134), 0.0f, 1.0f);
-    SLib_Clamp<float>(F(0x12C), 0.0f, 1.0f);
-    SLib_Clamp<unsigned long>(UL(0x110), 0, 7);
-    SLib_Clamp<unsigned long>(UL(0x11C), 0, 5);
-    SLib_Clamp<float>(F(0x124), 0.0f, 1.0f);
-    SLib_Clamp<float>(F(0x118), 0.0f, F(0x114));
-    if (fn_80016250(F(0x26C) - F(0x114)) > 0.001f) L(0x62C) |= 4;
+    *(float*)(s + 0x118) = *(float*)(tmp + 0x90);
+    *(float*)(s + 0x120) = *(float*)(tmp + 0x98);
+    *(float*)(s + 0x128) = *(float*)(tmp + 0xA0);
+    *(float*)(s + 0x130) = *(float*)(tmp + 0xA8);
+    *(float*)(s + 0x134) = *(float*)(tmp + 0xAC);
+    *(float*)(s + 0x12C) = *(float*)(tmp + 0xA4);
+    *(long*)(s + 0x110) = *(long*)(tmp + 0x88);
+    *(long*)(s + 0x11C) = *(long*)(tmp + 0x94);
+    *(float*)(s + 0x124) = *(float*)(tmp + 0x9C);
+    SLib_Clamp<float>(*(float*)(s + 0x120), 0.0f, 20.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x128), 0.0f, 1.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x130), 0.0f, 1.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x134), 0.0f, 1.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x12C), 0.0f, 1.0f);
+    SLib_Clamp<unsigned long>(*(unsigned long*)(s + 0x110), 0, 7);
+    SLib_Clamp<unsigned long>(*(unsigned long*)(s + 0x11C), 0, 5);
+    SLib_Clamp<float>(*(float*)(s + 0x124), 0.0f, 1.0f);
+    SLib_Clamp<float>(*(float*)(s + 0x118), 0.0f, *(float*)(s + 0x114));
+    if (fn_80016250(*(float*)(s + 0x26C) - *(float*)(s + 0x114)) > 0.001f) L(0x62C) |= 4;
     L(0x62C) |= 2;
     fn_801B7D80(tmp, 0);
 }
@@ -455,19 +455,22 @@ SLib_buffer_S::~SLib_buffer_S() {
     if (*(void**)((char*)this + 0x234) != 0) DestroyStream();
 }
 
-// NONMATCHING: 83% voice-step loop register allocation; default voice branch unverified
+// NONMATCHING: 92% register allocation (target keeps this in r29, loop counters in r27/r28, base lis in r28); logic verified
 long SLib_buffer_S::b_CreateStream(SLib* s, const SLib_file* f) {
     void* info = fn_80007368(lbl_804A807C);
     FLD<void*>(this, 0x234) = fn_800400DC(lbl_804A807C, 0x24, FLD<unsigned long>(info, 0x24));
     memset(FLD<void*>(this, 0x234), 0, 0x24);
-    unsigned long n = FLD<unsigned short>(this, 0x1E0) * vf39();
+    unsigned long m = FLD<unsigned short>(this, 0x1E0);
+    unsigned long n = m * vf39();
     void* info2 = fn_80007368(lbl_804A807C);
-    FLD<void*>(SLib_StreamGet(this), 0x1C) = fn_800401B0(lbl_804A807C, n, 0x20, FLD<unsigned long>(info2, 0x24));
-    memset(FLD<void*>(SLib_StreamGet(this), 0x1C), 0, FLD<unsigned short>(this, 0x1E0) * vf39());
+    void* buf = fn_800401B0(lbl_804A807C, n, 0x20, FLD<unsigned long>(info2, 0x24));
+    FLD<void*>(SLib_StreamGet(this), 0x1C) = buf;
+    memset(FLD<void*>(SLib_StreamGet(this), 0x1C), 0, m * vf39());
     unsigned long cnt = u_GetStreamSegmentCount();
     void* info3 = fn_80007368(lbl_804A807C);
     void* arr = fn_800400DC(lbl_804A807C, cnt * 8 + 0x10, FLD<unsigned long>(info3, 0x24));
-    FLD<void*>(SLib_StreamGet(this), 0x20) = __construct_new_array(arr, (void*)__ct__19SLib_buffer_historyFv, 0, 8, cnt);
+    void* hist = __construct_new_array(arr, (void*)__ct__19SLib_buffer_historyFv, 0, 8, cnt);
+    FLD<void*>(SLib_StreamGet(this), 0x20) = hist;
     unsigned long i = 0;
     unsigned long off = 0;
     while (i < u_GetStreamSegmentCount()) {
@@ -480,14 +483,13 @@ long SLib_buffer_S::b_CreateStream(SLib* s, const SLib_file* f) {
     char* voices = FLD<char*>(this, 0x230);
     unsigned long r30 = 0;
     unsigned long r31 = 0;
-    unsigned long hi = (unsigned long)base + 0x80000000;
-    if (FLD<unsigned short>(voices, 0x2C) == 0xA) {
+    if (FLD<short>(voices, 0x2C) == 0xA) {
         sz = sz >> 1;
-        r30 = hi >> 1;
+        r30 = ((unsigned long)base + 0x80000000) >> 1;
         r31 = r30 + sz - 1;
-    } else if (FLD<unsigned short>(voices, 0x2C) == 0) {
+    } else if (FLD<short>(voices, 0x2C) == 0) {
         sz = sz << 1;
-        unsigned long t = hi << 1;
+        unsigned long t = ((unsigned long)base + 0x80000000) << 1;
         r31 = t + sz - 1;
         r30 = t + 2;
     }
@@ -534,10 +536,10 @@ void SLib_buffer_S::DestroyStream() {
     *(SLib_stream_**)((char*)this + 0x234) = 0;
 }
 
-// NONMATCHING: 71% decoder virtual call, 0x5050 path and frame size unverified
+// NONMATCHING: 78% register allocation and loop layout (target keeps filled in r27, obj in r26); logic checked block by block against the asm, 0x5050 path included
 extern "C" void fn_801E1C60(void* self) {
     char* t = (char*)self;
-    if (FLD<long>(t, 0x210) == 0 || FLD<char*>(t, 0x234) == 0) return;
+    if (FLD<long>(t, 0x210) != 0 && FLD<char*>(t, 0x234) != 0) {
     unsigned long filled = 0;
     unsigned short n = FLD<unsigned short>(t, 0x1E0);
     char* buf = (char*)fn_80040290(lbl_804A807C, ((SLib_buffer_S*)t)->vf39() * n);
@@ -569,13 +571,14 @@ extern "C" void fn_801E1C60(void* self) {
                     unsigned long nb = FLD<unsigned long>(t, 0x21C) * FLD<unsigned short>(t, 0x1E0);
                     ((void (*)(void*, void*, unsigned long, unsigned long))(*(void**)(vp + 0x24)))(dec, buf + filled * FLD<unsigned short>(t, 0x1E0), nb, fn_801D2068(0));
                 }
-                unsigned long per = ((SLib_buffer_S*)t)->vf40();
-                unsigned long q = filled / per;
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % ((SLib_buffer_S*)t)->vf40(), 0, obj, (filled / ((SLib_buffer_S*)t)->vf40()) * ((SLib_buffer_S*)t)->vf40());
+                unsigned long q = filled / ((SLib_buffer_S*)t)->vf40();
+                unsigned long per2 = ((SLib_buffer_S*)t)->vf40();
+                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % per2, 0, obj, (filled / per2) * per2);
                 filled += FLD<unsigned long>(t, 0x21C);
             } else if (FLD<unsigned long>(arr, i * 8 + 4) != 0) {
-                unsigned long per = ((SLib_buffer_S*)t)->vf40();
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + (filled / per) * 8, filled % per, 0, 0, (filled / per) * per);
+                unsigned long q = filled / ((SLib_buffer_S*)t)->vf40();
+                unsigned long per2 = ((SLib_buffer_S*)t)->vf40();
+                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % per2, 0, 0, (filled / per2) * per2);
                 unsigned long sz = FLD<unsigned long>(arr, i * 8 + 4) / FLD<unsigned short>(t, 0x1E0);
                 if (FLD<unsigned short>(FLD<char*>(FLD<char*>(t, 0xC), 0x8), 0x40) == 0x5050) {
                     sz = ((sz >> 1) * 8) / 14;
@@ -585,8 +588,9 @@ extern "C" void fn_801E1C60(void* self) {
                 FLD<unsigned long>(t, 0x21C) = room & 0xFFFFFFF8;
                 filled += FLD<unsigned long>(t, 0x21C);
             } else {
-                unsigned long per = ((SLib_buffer_S*)t)->vf40();
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + (filled / per) * 8, filled % per, 0, 0, (filled / per) * per);
+                unsigned long q = filled / ((SLib_buffer_S*)t)->vf40();
+                unsigned long per2 = ((SLib_buffer_S*)t)->vf40();
+                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % per2, 0, 0, (filled / per2) * per2);
                 FLD<unsigned long>(FLD<char*>(t, 0x234), 0x14) = filled;
                 FLD<unsigned long>(FLD<char*>(t, 0x234), 0x10) = 0x80000000;
                 filled = ((SLib_buffer_S*)t)->vf39();
@@ -628,6 +632,7 @@ extern "C" void fn_801E1C60(void* self) {
             v++;
             off += 0x58;
         }
+    }
     }
 }
 
@@ -764,7 +769,6 @@ extern "C" void fn_801E2488(void* self, unsigned long arg) {
     }
 }
 
-// NONMATCHING: 85% branch layout and divide scheduling
 extern "C" unsigned long fn_801E25A8(void* self) {
     if (FLD<char*>(self, 0x234) != 0) {
         return ((SLib_buffer_S*)self)->vf39();
@@ -773,13 +777,14 @@ extern "C" unsigned long fn_801E25A8(void* self) {
     if (w != 0) {
         char* wv = FLD<char*>(w, 0x8);
         if (wv != 0) {
-            return ((SLib_wave*)wv)->u32_GetDataBufferSize() / FLD<unsigned short>(self, 0x1E0);
+            unsigned long d = FLD<unsigned short>(self, 0x1E0);
+            return ((SLib_wave*)wv)->u32_GetDataBufferSize() / d;
         }
     }
     return 0;
 }
 
-// NONMATCHING: 89% float position math; the 2-argument fn_801E7214 callers pass 0.0f
+// NONMATCHING: 95% float conversion store order and hist reload in the fall-through path; logic verified
 extern "C" long fn_801E261C(void* self, long arg1) {
     unsigned long var = 0;
     if (FLD<long>(self, 0x210) == 0) {
@@ -789,7 +794,7 @@ extern "C" long fn_801E261C(void* self, long arg1) {
         } else if (FLD<unsigned long>(self, 0x8) & 0x20000000) {
             var = FLD<unsigned long>(st, 0x54);
         }
-        return fn_801E7214(self, var, 0.0f);
+        return ((long (*)(void*, unsigned long))fn_801E7214)(self, var);
     }
     if (arg1 != 0) {
         char* st = FLD<char*>(self, 0x230);
@@ -800,17 +805,17 @@ extern "C" long fn_801E261C(void* self, long arg1) {
         }
         char* hist = FLD<char*>(self, 0x234);
         float f1;
-        float f2;
         if (FLD<unsigned long>(hist, 0x4) <= var) {
-            f2 = 0.0f;
-            f1 = (float)var - (float)FLD<unsigned long>(hist, 0x4);
+            float fv = (float)var;
+            float fh = (float)FLD<unsigned long>(hist, 0x4);
+            f1 = fv - fh;
         } else {
-            f2 = (float)((SLib_buffer_S*)self)->vf39();
+            float f2 = (float)((SLib_buffer_S*)self)->vf39();
             f1 = (float)var + (f2 - (float)FLD<unsigned long>(hist, 0x4));
         }
         FLD<long>(hist, 0xC) = FLD<long>(hist, 0xC) + (long)((0.5f * f1) + 0.5f);
         FLD<unsigned long>(FLD<char*>(self, 0x234), 0x4) = var;
-        return fn_801E7214(self, FLD<long>(FLD<char*>(self, 0x234), 0xC) * 2, f2);
+        return ((long (*)(void*, unsigned long))fn_801E7214)(self, FLD<long>(FLD<char*>(self, 0x234), 0xC) * 2);
     }
     char* st = FLD<char*>(self, 0x230);
     if (FLD<unsigned long>(st, 0) != 0) {
@@ -818,13 +823,11 @@ extern "C" long fn_801E261C(void* self, long arg1) {
     } else if (FLD<unsigned long>(self, 0x8) & 0x20000000) {
         var = FLD<unsigned long>(st, 0x54);
     }
-    unsigned long per = ((SLib_buffer_S*)self)->vf40();
-    unsigned long idx = var / per;
-    unsigned long per2 = ((SLib_buffer_S*)self)->vf40();
-    unsigned long rem = var % per2;
+    unsigned long idx = var / ((SLib_buffer_S*)self)->vf40();
+    unsigned long rem = var % ((SLib_buffer_S*)self)->vf40();
     void* cl = pt_GetCluster__19SLib_buffer_historyFUl(FLD<char*>(FLD<char*>(self, 0x234), 0x20) + idx * 8, rem);
     if (cl != 0) {
-        return (long)FLD<unsigned long>(cl, 0x4) + fn_801E7214(self, rem - FLD<unsigned long>(cl, 0x8), 0.0f);
+        return (long)FLD<unsigned long>(cl, 0x4) + ((long (*)(void*, unsigned long))fn_801E7214)(self, rem - FLD<unsigned short>(cl, 0x8));
     }
     return -1;
 }

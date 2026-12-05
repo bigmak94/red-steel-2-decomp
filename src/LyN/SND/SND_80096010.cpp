@@ -235,34 +235,59 @@ extern "C" char* fn_80096514(char* pc) {
 }
 
 // Parameter setter by index. For a non-null instance only indices 0x6E..0x7D reach vtable slot 16 in the
-// target. The int/float field stores for 0x0A..0x64 sit behind a second null test on the same CR result, so
-// they are never executed (the target dispatches them to the same tail); kept here to match the code layout.
-// NONMATCHING: 83.7% the target range test uses cmpwi/blt/bgt pairs and loads the chain constants in another order
+// target. The int/float field stores for 0x0A..0x64 sit in the else branch of the same range test (p == 0),
+// so they are never executed; kept here to match the code layout.
+// NONMATCHING: 88.8% the compiler folds the 0x96..0xb5 and 0x46..0x64 range tests into subi/cmplwi (target keeps cmpwi/blt/bgt pairs)
 extern "C" long fn_80096554(long idx, SLib_instance* p, float v) {
-    if (idx >= 0x96 && idx <= 0xb5) {
-        lbl_804BF0D0[idx - 0x96] = v;
-        return 0;
+    if (idx < 0x96) {
+        goto not_store;
     }
+    if (idx > 0xb5) {
+        goto not_store;
+    }
+    lbl_804BF0D0[idx - 0x96] = v;
+    goto done;
+not_store:
     if (p == 0) {
         return 0x80000001;
     }
-    if (idx >= 0x6e && idx <= 0x7d) {
-        p->vf16(idx - 0x6e, v);
-    } else if (p == 0) {
-        if (idx >= 0x46 && idx <= 0x64) {
-            *(long*)((char*)p + idx * 4 - 0xbc) = (long)(100.0f * v + 0.5f);
-        } else if (idx == 0x0a) {
-            p->i44 = (long)(100.0f * v + 0.5f);
-        } else if (idx == 0x14) {
-            p->f6c = v;
-        } else if (idx == 0x1e) {
-            p->f70 = v;
-        } else if (idx == 0x28) {
-            p->f74 = v;
-        } else {
-            return 0x80000002;
-        }
+    if (idx < 0x6e) {
+        goto done;
     }
+    if (idx > 0x7d) {
+        goto done;
+    }
+    if (p != 0) {
+        p->vf16(idx - 0x6e, v);
+        goto done;
+    }
+    if (idx < 0x46) {
+        goto chain_0a;
+    }
+    if (idx > 0x64) {
+        goto chain_0a;
+    }
+    *(long*)((char*)p + idx * 4 - 0xbc) = (long)(100.0f * v + 0.5f);
+    goto done;
+chain_0a:
+    if (idx == 0x0a) {
+        p->i44 = (long)(100.0f * v + 0.5f);
+        goto done;
+    }
+    if (idx == 0x14) {
+        p->f6c = v;
+        goto done;
+    }
+    if (idx == 0x1e) {
+        p->f70 = v;
+        goto done;
+    }
+    if (idx == 0x28) {
+        p->f74 = v;
+        goto done;
+    }
+    return 0x80000002;
+done:
     return 0;
 }
 
@@ -277,7 +302,7 @@ extern "C" char* fn_80096690(char* pc) {
 }
 
 // Parameter getter by index (mirror of fn_80096554). Default and missing-instance value is 2^31.
-// NONMATCHING: 67.8% the target keeps a dead duplicate 0x2D test and a different binary search tree for the switch
+// NONMATCHING: 93.9% the 0x96..0xb5 range test is folded to subi/cmplwi, and the dead duplicate 0x2D case reuses cr1 instead of a fresh cmpwi
 extern "C" float fn_800966F8(long idx, SLib_instance* p) {
     if (idx == 0x2d) {
         return p->vf7();
@@ -289,6 +314,26 @@ extern "C" float fn_800966F8(long idx, SLib_instance* p) {
         return 2147483648.0f;
     }
     switch (idx) {
+    case 0x6e:
+    case 0x6f:
+    case 0x70:
+    case 0x71:
+    case 0x72:
+    case 0x73:
+    case 0x74:
+    case 0x75:
+    case 0x76:
+    case 0x77:
+    case 0x78:
+    case 0x79:
+    case 0x7a:
+    case 0x7b:
+    case 0x7c:
+    case 0x7d:
+    {
+        long k = idx - 0x6e;
+        return p->local[k];
+    }
     case 0x0a:
         return 0.01f * (float)p->i44;
     case 0x14:
@@ -297,15 +342,45 @@ extern "C" float fn_800966F8(long idx, SLib_instance* p) {
         return p->f70;
     case 0x28:
         return p->f74;
-    }
-    if (idx >= 0x6e && idx < 0x7e) {
-        long k = idx - 0x6e;
-        return p->local[k];
-    }
-    if (idx >= 0x46 && idx < 0x65) {
+    case 0x2d:
+        return p->vf7();
+    case 0x46:
+    case 0x47:
+    case 0x48:
+    case 0x49:
+    case 0x4a:
+    case 0x4b:
+    case 0x4c:
+    case 0x4d:
+    case 0x4e:
+    case 0x4f:
+    case 0x50:
+    case 0x51:
+    case 0x52:
+    case 0x53:
+    case 0x54:
+    case 0x55:
+    case 0x56:
+    case 0x57:
+    case 0x58:
+    case 0x59:
+    case 0x5a:
+    case 0x5b:
+    case 0x5c:
+    case 0x5d:
+    case 0x5e:
+    case 0x5f:
+    case 0x60:
+    case 0x61:
+    case 0x62:
+    case 0x63:
+    case 0x64:
+    {
         return 0.01f * (float)*(long*)((char*)p + idx * 4 - 0xbc);
     }
-    return 2147483648.0f;
+    default:
+        return 2147483648.0f;
+    }
 }
 
 extern "C" char* fn_80096878(char* pc) {
@@ -350,6 +425,12 @@ long SND_Setv(long type, SLib_instance* p, MTH_tt_Vector3* v) {
     return 0;
 }
 
+// Instance matrix reset: copies the matrix into the instance slot at 0x154 and clears the int at 0x140.
+extern "C" void fn_80096A00(SLib_instance* self, const MTH_tt_Matrix44* m) {
+    fn_80036CC0(&self->m154, m);
+    self->i140 = 0;
+}
+
 extern "C" long fn_80096A38(long type, long id, MTH_tt_Vector3* v) {
     SLib_instance* p = SLib_InstanceId::po_GetInstanceFromId(id);
     if (p == 0) {
@@ -371,12 +452,6 @@ extern "C" char* fn_80096AC0(char* pc) {
     type = fn_8007E2C0();
     fn_8007E434(fn_80096A38(type, id, v));
     return pc + 4;
-}
-
-// Instance matrix reset: copies the matrix into the instance slot at 0x154 and clears the int at 0x140.
-extern "C" void fn_80096A00(SLib_instance* self, const MTH_tt_Matrix44* m) {
-    fn_80036CC0(&self->m154, m);
-    self->i140 = 0;
 }
 
 // Vector getter by type (mirror of SND_Setv): 0x32 reads the vector at 0xD8, 0x3C/0x3D/0x3E read rows of the

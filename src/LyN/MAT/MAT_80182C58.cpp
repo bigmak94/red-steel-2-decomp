@@ -38,18 +38,12 @@ struct MAT_Flags_ { void* vt; unsigned long flags; };
 // Set returned by fn_8010922C: count at +2, item array at +0xc, field at +0x24.
 struct MAT_Set_ { char pad0[2]; unsigned short count; char pad1[8]; MAT_Node** items; char pad2[0x14]; long f24; };
 
-// NONMATCHING: 75.8% the three range checks are early returns; the target keeps each one as a separate blr block, and the register choice for the cell address differs
+// NONMATCHING: 77.6% logic verified (a<0 return, then 0<=a<n0, 0<=b<n1, 0<=c<n2 cell copy); the target branches each range test to an out-of-line body with its own blr, and the cell-index multiply order / register choice differ
 extern "C" void fn_80182C58(void* self, MAT_Grid_* g, long a, long b, long c, MTH_tt_Vector3* src) {
     if (a < 0) return;
-    if (a < g->n0) {
-        if (b < 0) return;
-        if (b < g->n1) {
-            if (c < 0) return;
-            if (c < g->n2) {
-                MTH_tt_Vector3* dst = g->cells + (a * g->n1 + b) * g->n2 + c;
-                MTH_M_VecCopy(dst, src);
-            }
-        }
+    if (a < g->n0 && b >= 0 && b < g->n1 && c >= 0 && c < g->n2) {
+        MTH_tt_Vector3* dst = g->cells + (a * g->n2 * g->n1 + b * g->n2 + c);
+        MTH_M_VecCopy(dst, src);
     }
 }
 

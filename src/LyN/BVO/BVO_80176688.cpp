@@ -17,7 +17,7 @@ typedef STD_va_list_struct STD_va_list[1];
 
 struct MTH_tt_TrMatrix { char m[0x80]; MTH_tt_Vector3 t; char pad[4]; };   // translation at +0x80
 struct ZON_tt_Area;
-struct ViD_tt_RayCast { MTH_tt_Vector3 hit; char pad0c[0x30 - 0x0c]; unsigned long a30; unsigned long a34; };
+struct ViD_tt_RayCast { MTH_tt_Vector3 hit; char pad0c[0x30 - 0x0c]; unsigned long a30; unsigned long a34; char pad38[0x5c - 0x38]; };
 struct K3D_geometric { unsigned short GMatID(unsigned long, unsigned long, unsigned long); };
 class SLib_instance { public: char p0[8]; unsigned long flags8; char p0c[0x44 - 0x0c]; long f44; char p48[0x78 - 0x48]; long f78; };
 class SLib_Mgr {
@@ -262,7 +262,7 @@ void SNF::SortBind() {
 }
 
 // ---- 0x80176C68 ----
-// NONMATCHING: 86% stack placement of the ray local and register allocation; logic follows the asm
+// NONMATCHING: 90% register allocation and loop-bound reload scheduling differ; frame size and ray layout match
 long SNF::UpdateZoneId(unsigned long* out) {
     ViD_tt_RayCast ray;
     unsigned long tmp1[2];
@@ -276,7 +276,7 @@ long SNF::UpdateZoneId(unsigned long* out) {
         b1bc[k] = 0;
         out[k] = 0;
         tmp1[k] = 0;
-        for (unsigned long i = 0; i < r->count; i++) {
+        for (unsigned long i = 0; i < data->rec[k].count; i++) {
             ZON_ASlot_SNDFxBind* bind = BindOfEntry(r->data, s->idx[i]);
             if (!b_PointInBind(bind)) continue;
             if (hit != 0) {
@@ -304,9 +304,8 @@ long SNF::UpdateZoneId(unsigned long* out) {
                 out[k] = 1;
             }
         } else if (hit != 0 && tmp1[k] == 0) {
-            K3D_geometric* geo = data->geo;
-            if (s->id4e != geo->GMatID(k, ray.a30, ray.a34)) {
-                s->id4e = geo->GMatID(k, ray.a30, ray.a34);
+            if (s->id4e != data->geo->GMatID(k, ray.a30, ray.a34)) {
+                s->id4e = data->geo->GMatID(k, ray.a30, ray.a34);
                 result = 1;
                 s->st4c = 1;
                 out[k] = 1;
@@ -364,44 +363,41 @@ long SNF_BorderCompareDistanceCallback(const void* a, const void* b) {
 }
 
 // ---- 0x801770A0 ----
-// NONMATCHING: 68% frame and register allocation (target keeps the record base in fewer registers); logic verified
+// NONMATCHING: 98% register numbering and frame size (0xB0 vs 0xA0) differ; logic verified against every branch
 void SNF::GetBestVector(MTH_tt_Vector3* p, MTH_tt_Vector3* outA, MTH_tt_Vector3* outB, ZON_ASlot_SNDFxBind* bind) {
-    unsigned long n = bind->n10;
-    MTH_tt_Vector3* pts = bind->pts14;
-    if (n > 1) {
-        unsigned long cnt = cnt1c4[cur1b8];
-        memset(f1cc[cur1b8], 0, cnt * 4);
-        memset(u1d4[cur1b8], 0, cnt * 4);
-        for (unsigned long i = 0; i < n; i++) {
+    float prog = 0.0f;
+    bool found = false;
+    if (bind->n10 > 1) {
+        memset(f1cc[cur1b8], 0, cnt1c4[cur1b8] * 4);
+        memset(u1d4[cur1b8], 0, cnt1c4[cur1b8] * 4);
+        for (unsigned long i = 0; i < bind->n10; i++) {
             MTH_tt_Vector3 mid;
             MTH_tt_Vector3 d;
-            MTH_Vec3Add(&mid, &pts[2 * i], &pts[2 * i + 1]);
+            MTH_Vec3Add(&mid, &bind->pts14[2 * i], &bind->pts14[2 * i + 1]);
             fn_80015FD4(&mid, &mid, 0.5f);
             fn_80010CE0(&d, p, &mid);
             f1cc[cur1b8][i] = fn_8001B77C(&d);
             u1d4[cur1b8][i] = i;
         }
         lbl_8054DF7C = f1cc[cur1b8];
-        fn_8003DF10(u1d4[cur1b8], cnt, 4, SNF_BorderCompareDistanceCallback);
+        fn_8003DF10(u1d4[cur1b8], cnt1c4[cur1b8], 4, SNF_BorderCompareDistanceCallback);
         lbl_8054DF7C = 0;
 
         unsigned long s0 = u1d4[cur1b8][0];
         MTH_tt_Vector3 dirA;
         MTH_tt_Vector3 m0;
-        fn_80010CE0(&dirA, &pts[2 * s0 + 1], &pts[2 * s0]);
-        MTH_Vec3Add(&m0, &pts[2 * s0], &pts[2 * s0 + 1]);
+        fn_80010CE0(&dirA, &bind->pts14[2 * s0 + 1], &bind->pts14[2 * s0]);
+        MTH_Vec3Add(&m0, &bind->pts14[2 * s0], &bind->pts14[2 * s0 + 1]);
         fn_80015FD4(&m0, &m0, 0.5f);
 
-        unsigned long sf = 0;
-        float prog = 0.0f;
-        bool found = false;
-        for (unsigned long i = 1; i < n; i++) {
+        long sf = -1;
+        for (unsigned long i = 1; i < bind->n10; i++) {
             sf = u1d4[cur1b8][i];
             MTH_tt_Vector3 dirI;
             MTH_tt_Vector3 midI;
-            fn_80010CE0(&dirI, &pts[2 * sf + 1], &pts[2 * sf]);
-            if (MTH_f32_Vec3DotProduct(&dirA, &dirI) < 0.0f) continue;
-            MTH_Vec3Add(&midI, &pts[2 * sf], &pts[2 * sf + 1]);
+            fn_80010CE0(&dirI, &bind->pts14[2 * sf + 1], &bind->pts14[2 * sf]);
+            if (!(MTH_f32_Vec3DotProduct(&dirA, &dirI) >= 0.0f)) continue;
+            MTH_Vec3Add(&midI, &bind->pts14[2 * sf], &bind->pts14[2 * sf + 1]);
             fn_80015FD4(&midI, &midI, 0.5f);
             prog = GetAxisProgression(p, &m0, &midI);
             if (prog >= 0.0f) {
@@ -409,22 +405,22 @@ void SNF::GetBestVector(MTH_tt_Vector3* p, MTH_tt_Vector3* outA, MTH_tt_Vector3*
                 break;
             }
         }
-        if (!found) {
-            MTH_M_VecCopy(outA, &pts[2 * s0]);
-            MTH_M_VecCopy(outB, &pts[2 * s0 + 1]);
+        if (found) {
+            fn_80015FD4(outA, &bind->pts14[2 * s0], 1.0f - prog);
+            MTH_Vec3AddScaleEqual(outA, &bind->pts14[2 * sf], prog);
+            fn_80015FD4(outB, &bind->pts14[2 * s0 + 1], 1.0f - prog);
+            MTH_Vec3AddScaleEqual(outB, &bind->pts14[2 * sf + 1], prog);
         } else {
-            fn_80015FD4(outA, &pts[2 * s0], 1.0f - prog);
-            MTH_Vec3AddScaleEqual(outA, &pts[2 * sf], prog);
-            fn_80015FD4(outB, &pts[2 * s0 + 1], 1.0f - prog);
-            MTH_Vec3AddScaleEqual(outB, &pts[2 * sf + 1], prog);
+            MTH_M_VecCopy(outA, &bind->pts14[2 * s0]);
+            MTH_M_VecCopy(outB, &bind->pts14[2 * s0 + 1]);
         }
-    } else if (n != 0) {
-        MTH_M_VecCopy(outA, &pts[0]);
-        MTH_M_VecCopy(outB, &pts[1]);
+    } else if (bind->n10 != 0) {
+        MTH_M_VecCopy(outA, &bind->pts14[0]);
+        MTH_M_VecCopy(outB, &bind->pts14[1]);
     }
 }
 
-// ---- 0x801732E0 ----
+// ---- 0x80177420 ----
 float SNF::GetAxisProgression(MTH_tt_Vector3* p, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     MTH_tt_Vector3 x;
     MTH_tt_Vector3 y;
@@ -439,7 +435,7 @@ float SNF::GetAxisProgression(MTH_tt_Vector3* p, MTH_tt_Vector3* a, MTH_tt_Vecto
     return MTH_f32_Vec3DotProduct(&d, &nrm) / len;
 }
 
-// ---- 0x80173394 ----
+// ---- 0x801774D4 ----
 extern "C" void fn_801774D4(SNF* self, ZON_ASlot_SNDFxBind* bind) {
     MTH_tt_Vector3 v1;
     MTH_tt_Vector3 v2;
@@ -450,34 +446,35 @@ extern "C" void fn_801774D4(SNF* self, ZON_ASlot_SNDFxBind* bind) {
     SNF_SLOT(self, self->cur1b8)->f38 = t;
 }
 
-// ---- 0x80173418 ----
-// NONMATCHING: 78% copy and zeroing order of the local vectors (register choice); logic verified against all branches
+// ---- 0x80177558 ----
+// NONMATCHING: 83% local vector stack layout and register allocation differ; logic verified against all branches
 float SNF::GetDoorAngle(MTH_tt_Vector3* a0, MTH_tt_Vector3* b0, MTH_tt_Vector3* c0, MTH_tt_Vector3* d0, float s) {
+    MTH_tt_TrMatrix inv;
     MTH_tt_Vector3 pos;
-    MTH_tt_Vector3 A;
-    MTH_tt_Vector3 B;
-    MTH_tt_Vector3 C;
-    MTH_tt_Vector3 D;
     MTH_M_VecCopy(&pos, &pos168);
-    MTH_M_VecCopy(&A, a0);
-    MTH_M_VecCopy(&B, b0);
-    MTH_M_VecCopy(&C, c0);
-    MTH_M_VecCopy(&D, d0);
     pos.z = 0.0f;
+    MTH_tt_Vector3 A;
+    MTH_M_VecCopy(&A, a0);
     A.z = 0.0f;
+    MTH_tt_Vector3 B;
+    MTH_M_VecCopy(&B, b0);
     B.z = 0.0f;
+    MTH_tt_Vector3 C;
+    MTH_M_VecCopy(&C, c0);
     C.z = 0.0f;
+    MTH_tt_Vector3 D;
+    MTH_M_VecCopy(&D, d0);
     D.z = 0.0f;
+    MTH_tt_Vector3 X;
+    MTH_tt_Vector3 Y;
+    MTH_tt_Vector3 V;
+    MTH_tt_Vector3 ref;
     MTH_tt_Vector3 vr;
     MTH_M_VecCopy(&vr, &pos184);
-    MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, fn_80128430(data));
-    MTH_tt_Vector3 ref;
     MTH_TrMatrixVec3Transform(&ref, &inv, &vr);
     ref.z = 0.0f;
 
-    MTH_tt_Vector3 X;
-    MTH_tt_Vector3 Y;
     if (s < 0.5f) {
         MTH_M_VecCopy(&X, &A);
         MTH_M_VecCopy(&Y, &B);
@@ -498,13 +495,12 @@ float SNF::GetDoorAngle(MTH_tt_Vector3* a0, MTH_tt_Vector3* b0, MTH_tt_Vector3* 
     }
     float t = GetAxisProgression(&pos, &X, &Y);
 
-    MTH_tt_Vector3 V;
-    if (t < 0.0f) {
+    if (t < 0.0) {
         MTH_tt_Vector3 xc;
         MTH_M_VecCopy(&xc, &X);
         fn_80010CE0(&V, &xc, &pos);
         if (s > 0.5f) fn_80010CE0(&V, &pos, &xc);
-    } else if (t > 1.0f) {
+    } else if (t > 1.0) {
         MTH_tt_Vector3 yc;
         MTH_M_VecCopy(&yc, &Y);
         fn_80010CE0(&V, &yc, &pos);

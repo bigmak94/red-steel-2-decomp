@@ -308,18 +308,16 @@ void SDP::AfterLoading() {
 }
 
 // ---- 801A6C74 ----
-// NONMATCHING: 87.6% early mr of the return value and error-path register reuse
+// NONMATCHING: 92.3% return-u block placed before the error path (ble layout), error arg reloaded from stack not r3
 unsigned long SDP::po_ResolveActivator(unsigned long u) const {
     unsigned long v = u;
-    if (u > 0xc7) {
-        if (u != 0xFFFFFFFF) {
-            fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &v, 0, 0);
-            if (v) return v;
-        }
-        fn_800068C0("[SDP]ERR0000: Modifier $k%x, uses a bad activator %d.\n", 0UL, v);
-        return 0;
+    if (u <= 0xc7) return u;
+    if (u != 0xFFFFFFFF) {
+        fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &v, 0, 0);
+        if (v) return v;
     }
-    return u;
+    fn_800068C0("[SDP]ERR0000: Modifier $k%x, uses a bad activator %d.\n", 0UL, v);
+    return 0;
 }
 
 // ---- 801A6CF0 ----
@@ -360,18 +358,17 @@ void SDP::Reinit() {
 }
 
 // ---- 801A6E00 ----
-// NONMATCHING: 67.8% pool-lookup block layout (tbl/heap register use and branch order)
 SDP* SDP::spo_GetNewSDPInstance(OBJ* obj, MDF* mdf) {
     SDP* p;
-    if (mdf == 0) {
-        void* tbl = fn_802CC540(0);
-        unsigned long k = 0;
-        if (tbl) k = ((unsigned long*)tbl)[*(unsigned long*)(lbl_804A807C + 0x388)];
-        void* pool = *(void**)(lbl_804A807C + k * 0x2c + 0x3c);
-        p = (SDP*)fn_800400DC(lbl_804A807C, 0x3c, pool);
-        if (p) p = __ct__3SDPFv(p);
-    } else {
+    if (mdf != 0) {
         p = (SDP*)mdf;
+    } else {
+        void* tbl = fn_802CC540(0);
+        char* heap = lbl_804A807C;
+        unsigned long k = tbl ? ((unsigned long*)tbl)[*(unsigned long*)(heap + 0x388)] : 0;
+        void* pool = *(void**)(heap + k * 0x2c + 0x3c);
+        p = (SDP*)fn_800400DC(heap, 0x3c, pool);
+        if (p) p = __ct__3SDPFv(p);
     }
     p->unk18 = obj;
     return p;

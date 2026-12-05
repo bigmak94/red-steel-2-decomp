@@ -337,20 +337,20 @@ void MorphContext::ApplyExpressions(float f) {
 }
 
 // ---- 801A78EC ----
-// NONMATCHING: 82.2% the target clamps the weight with fsel on double constants; no fsel form found
+// NONMATCHING: 99.2% clamp to [0,1] via two __fsel (logic verified); fsel/fsubs/frsp registers f2/f3/f4 differ
 void MorphContext::ApplyTargetBlend(float w) {
-    float t = (float)((1.0f - w >= 0.0f) ? (double)w : 1.0);
+    float a = (float)__fsel(w, w, 0.0);
+    float t = (float)__fsel(1.0f - w, a, 1.0);
     float s = 1.0f - t;
     unsigned long n = gCount;
     for (unsigned long i = 0; i < n; i++) gWeights[i] *= s;
     for (unsigned long i = 0; i < sCount; i++) {
-        unsigned long v = sValues[i];
         unsigned long j = 0;
-        while (j < n && gValues[j] != v) j++;
+        while (j < n && gValues[j] != sValues[i]) j++;
         if (j < n) {
             gWeights[j] = t * sWeights[i] + gWeights[j];
         } else {
-            b_AddTarget(v, t * sWeights[i]);
+            b_AddTarget(sValues[i], t * sWeights[i]);
         }
     }
 }

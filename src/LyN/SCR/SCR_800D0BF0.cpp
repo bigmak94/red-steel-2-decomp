@@ -385,7 +385,7 @@ extern "C" long fn_800D1550(SCR* self, unsigned long a, long flag) {
 }
 
 // Writes src (n bytes) at the element whose offset is off, searching the descriptor list of self for the handle h.
-// NONMATCHING: 85% element-search loop layout and register allocation
+// NONMATCHING: 87% element-search loop layout and register allocation (frame 0x50 vs 0x40: one extra saved register)
 extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsigned long n, char* src) {
     unsigned long foff = 0;
     char* base = 0;
@@ -405,9 +405,10 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
             continue;
         }
         SCR_DescElem_* found = 0;
+        SCR_DescElem_* elems = d->elems;
         unsigned long k = 0;
-        for (unsigned long i = 0; i < d->count && found == 0; i++, k += 0x2C) {
-            SCR_DescElem_* e = (SCR_DescElem_*)((char*)d->elems + k);
+        for (unsigned long i = 0; i < d->count; i++, k += 0x2C) {
+            SCR_DescElem_* e = (SCR_DescElem_*)((char*)elems + k);
             if (e->flags & 0x10) {
                 base = (char*)(d->f20 + off - d->fC);
             } else if (e->flags & 0x60) {
@@ -418,12 +419,13 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
             if (e->tag == 0x2F0000) {
                 SCR_Desc_* sub = e->sub;
                 unsigned long jo = 0;
-                for (unsigned long j = 0; j < sub->count && found == 0; j++, jo += 0x2C) {
+                for (unsigned long j = 0; j < sub->count; j++, jo += 0x2C) {
                     SCR_DescElem_* e2 = (SCR_DescElem_*)((char*)sub->elems + jo);
                     if (e->e10 == 0) {
                         if (off == e2->off + e->off) {
                             found = e2;
                             foff = e->off;
+                            break;
                         }
                     } else {
                         unsigned long cnt = e->size / sub->f10;
@@ -434,6 +436,9 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
                                 foff = o;
                                 break;
                             }
+                        }
+                        if (found) {
+                            break;
                         }
                     }
                 }
@@ -450,6 +455,9 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
                         break;
                     }
                 }
+            }
+            if (found) {
+                break;
             }
         }
         fn_800D1894(self, found, h, base, n, src, foff);
@@ -529,44 +537,64 @@ extern "C" void fn_800D1B40(SCR* self, SCR_Buf_* out, long id) {
 // Serialises one descriptor element into an SCR_Buf_ (the save-side counterpart of fn_800D0BF0). Tag 0x6A0000
 // writes 12-byte records (size word + payload pointer), 0x2F0000 recurses into the sub-descriptor, anything else
 // writes its raw bytes.
-// NONMATCHING: 83% record save loop layout and register allocation
+// NONMATCHING: 99% register allocation of the 0x2F sub-loop (j/jo registers swapped)
 extern "C" void fn_800D1BF0(SCR* self, SCR_Buf_* out, SCR_DescElem_* e, unsigned long base) {
     unsigned long p = e->off + base;
+    unsigned long ptr;
+    unsigned long off2 = 0;
+    unsigned long sz;
     if (e->tag == 0x640000) {
         return;
     }
     if (e->tag == 0x6A0000) {
-        for (unsigned long off2 = 0; off2 < e->size; off2 += 12) {
-            unsigned long* rec = (unsigned long*)(self->base2 + p + off2);
-            unsigned long sz = rec[2];
-            if (sz == 0) {
-                fn_800068C0(lbl_80426FD4);
-                return;
-            }
-            unsigned long ptr = rec[0];
-            fn_800D1A74(out, &sz, 4, 1);
-            if (ptr == 0) {
-                fn_800D1ADC(out, sz, 0);
-            } else {
-                fn_800D1A74(out, (const void*)ptr, sz, 0);
-            }
+        goto cond6A;
+    }
+    if (e->tag == 0x2F0000) {
+        goto sub2F;
+    }
+    goto raw;
+body6A:
+    {
+        unsigned long* rec = (unsigned long*)(self->base2 + p + off2);
+        sz = rec[2];
+        ptr = rec[0];
+        if (sz == 0) {
+            fn_800068C0(lbl_80426FD4);
+            return;
         }
-    } else if (e->tag == 0x2F0000) {
-        if (e->e10 == 0) {
-            for (unsigned long j = 0; j < e->sub->count; j++) {
-                fn_800D1BF0(self, out, (SCR_DescElem_*)((char*)e->sub->elems + j * 0x2C), e->off);
-            }
+        if (ptr == 0) {
+            fn_800D1A74(out, &sz, 4, 1);
+            fn_800D1ADC(out, sz, 0);
         } else {
-            unsigned long cnt = e->size / e->sub->f10;
-            for (unsigned long i = 0; i < cnt; i++) {
-                for (unsigned long j = 0; j < e->sub->count; j++) {
-                    fn_800D1BF0(self, out, (SCR_DescElem_*)((char*)e->sub->elems + j * 0x2C), e->off + i * e->sub->f10);
-                }
-            }
+            fn_800D1A74(out, &sz, 4, 1);
+            fn_800D1A74(out, (const void*)ptr, sz, 0);
+        }
+    }
+    off2 += 12;
+cond6A:
+    if (off2 < e->size) {
+        goto body6A;
+    }
+    return;
+sub2F:
+    if (e->e10 == 0) {
+        unsigned long jo = 0;
+        for (unsigned long j = 0; j < e->sub->count; j++, jo += 0x2C) {
+            fn_800D1BF0(self, out, (SCR_DescElem_*)((char*)e->sub->elems + jo), e->off);
         }
     } else {
-        fn_800D1A74(out, self->base2 + p, e->size, 1);
+        unsigned long cnt = e->size / e->sub->f10;
+        for (unsigned long i = 0; i < cnt; i++) {
+            unsigned long jo = 0;
+            for (unsigned long j = 0; j < e->sub->count; j++, jo += 0x2C) {
+                fn_800D1BF0(self, out, (SCR_DescElem_*)((char*)e->sub->elems + jo), e->off + i * e->sub->f10);
+            }
+        }
     }
+    return;
+raw:
+    sz = e->size;
+    fn_800D1A74(out, self->base2 + p, sz, 1);
 }
 
 extern "C" void fn_800D1A74(SCR_Buf_* b, const void* src, unsigned long n, unsigned long unused) {
@@ -612,62 +640,82 @@ extern "C" long fn_800D1DD4(SCR* self, char** cursor, long id, unsigned long add
 
 // Load side of one element: reads the element's bytes from the stream at *cursor (advancing it) into base + off.
 // Returns the destination (the sub-descriptor for the 0x2F lists, the last record for the 0x6A tables).
-// NONMATCHING: 77% record load loop layout and register allocation; logic verified
+// NONMATCHING: 92% register allocation and the 0x2F loop layout; on a size mismatch the original returns the r3 left by
+// the diagnostic call (we return the last matched record); logic otherwise verified
 extern "C" char* fn_800D1EB0(SCR* self, void* unused, SCR_DescElem_* e, char** cursor, unsigned long off) {
     char* ret = (char*)self;
     unsigned long p = e->off + off;
+    unsigned long off2 = 0;
+    unsigned long sz;
     if (e->tag == 0x640000) {
-        return ret;
+        goto done;
     }
     if (e->tag == 0x6A0000) {
-        for (unsigned long off2 = 0; off2 < e->size; off2 += 12) {
-            unsigned long* rec = (unsigned long*)(self->base2 + p + off2);
-            unsigned long sz;
-            memcpy(&sz, *cursor, 4);
-            *cursor += 4;
-            if (rec[2] == sz) {
-                if (rec[0] == 0) {
-                    rec[0] = (unsigned long)fn_800400DC(lbl_804A807C, rec[2], ((unsigned long*)fn_80007368(lbl_804A807C))[9]);
-                    rec[1] = rec[0];
-                }
-                if (rec[2] != 0) {
-                    memcpy((void*)rec[0], *cursor, rec[2]);
-                    *cursor += rec[2];
-                }
-                ret = (char*)rec[0];
-                rec[1] = rec[0] + rec[2];
-            } else {
-                fn_800068C0(lbl_80427008);
-                *cursor += sz;
+        goto cond6A;
+    }
+    if (e->tag == 0x2F0000) {
+        goto sub2F;
+    }
+    goto raw;
+body6A:
+    {
+        unsigned long* rec = (unsigned long*)(self->base2 + p + off2);
+        memcpy(&sz, *cursor, 4);
+        *cursor += 4;
+        unsigned long n = sz;
+        unsigned long rsz = rec[2];
+        if (rsz == n) {
+            if (rec[0] == 0) {
+                rec[0] = (unsigned long)fn_800400DC(lbl_804A807C, rsz, ((unsigned long*)fn_80007368(lbl_804A807C))[9]);
+                rec[1] = rec[0];
             }
-        }
-    } else if (e->tag == 0x2F0000) {
-        SCR_Desc_* sub = e->sub;
-        if (e->e10 == 0) {
-            unsigned long jo = 0;
-            for (unsigned long j = 0; j < sub->count; j++, jo += 0x2C) {
-                fn_800D1EB0(self, unused, (SCR_DescElem_*)((char*)sub->elems + jo), cursor, e->off);
+            if (rec[2] != 0) {
+                memcpy((void*)rec[0], *cursor, rec[2]);
+                *cursor += rec[2];
             }
-            ret = (char*)sub;
+            ret = (char*)rec[0];
+            rec[1] = rec[0] + rec[2];
         } else {
-            ret = (char*)sub;
-            unsigned long cnt = e->size / sub->f10;
-            for (unsigned long i = 0; i < cnt; i++) {
-                unsigned long jo = 0;
-                for (unsigned long j = 0; j < sub->count; j++, jo += 0x2C) {
-                    ret = fn_800D1EB0(self, unused, (SCR_DescElem_*)((char*)sub->elems + jo), cursor,
-                                      e->off + i * sub->f10);
-                }
-            }
-        }
-    } else {
-        char* dst = self->base2 + p;
-        ret = dst;
-        if (e->size != 0) {
-            memcpy(dst, *cursor, e->size);
-            *cursor += e->size;
+            fn_800068C0(lbl_80427008);
+            *cursor += n;
         }
     }
+    off2 += 12;
+cond6A:
+    if (off2 < e->size) {
+        goto body6A;
+    }
+    goto done;
+sub2F:
+    if (e->e10 == 0) {
+        unsigned long jo = 0;
+        for (unsigned long j = 0; j < e->sub->count; j++, jo += 0x2C) {
+            fn_800D1EB0(self, unused, (SCR_DescElem_*)((char*)e->sub->elems + jo), cursor, e->off);
+        }
+        ret = (char*)e->sub;
+    } else {
+        ret = (char*)e->sub;
+        unsigned long cnt = e->size / e->sub->f10;
+        for (unsigned long i = 0; i < cnt; i++) {
+            unsigned long jo = 0;
+            for (unsigned long j = 0; j < e->sub->count; j++, jo += 0x2C) {
+                ret = fn_800D1EB0(self, unused, (SCR_DescElem_*)((char*)e->sub->elems + jo), cursor,
+                                  e->off + i * e->sub->f10);
+            }
+        }
+    }
+    goto done;
+raw:
+    sz = e->size;
+    {
+        char* dst = self->base2 + p;
+        ret = dst;
+        if (sz != 0) {
+            memcpy(dst, *cursor, sz);
+            *cursor += sz;
+        }
+    }
+done:
     return ret;
 }
 

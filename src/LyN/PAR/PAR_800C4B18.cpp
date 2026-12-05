@@ -84,19 +84,17 @@ void MTH_SetDefaultBox(MTH_tt_Box* b);
 extern "C" void* __ct__3PARFv(void* self);                              // PAR::PAR()
 
 // ---- 0x800C4B18: PAR::Update()
-// NONMATCHING: 75% fsel select after PSVECMag not reproduced (compiled as a branch); logic verified
+// NONMATCHING: 99.8% stack frame 0x50 vs 0x60 (16 bytes of locals the target has and this does not); logic and fsel select verified
 void PAR::Update() {
     PAR_Axes ax;
     fn_8003A818(&ax, fn_8006D108(this->owner, 1, 1));
     this->f54 = PSVECMag(&ax.a);
     float b = PSVECMag(&ax.b);
     float m = PSVECMag(&ax.b);
-    float d1 = this->f54 - m;
-    this->f54 = (d1 >= 0) ? this->f54 : b;
+    this->f54 = (float)__fsel(this->f54 - m, this->f54, b);
     float c = PSVECMag(&ax.c);
     float n = PSVECMag(&ax.c);
-    float d2 = this->f54 - n;
-    this->f54 = (d2 >= 0) ? this->f54 : c;
+    this->f54 = (float)__fsel(this->f54 - n, this->f54, c);
 }
 
 // ---- 0x800C4BCC: PAR::Reinit()

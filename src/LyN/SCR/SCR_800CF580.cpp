@@ -491,7 +491,7 @@ extern "C" unsigned long fn_800D0284(unsigned long* pc) {
 }
 
 // ---- fn_800D028C (0x800D028C): SCR reinit (R4: SCR::Reinit, not renamed yet) ----
-// NONMATCHING: 88.8% this+0x28 is CSE-d into a saved register (target recomputes it per use); logic verified
+// NONMATCHING: 98.2% register allocation of the loop offsets (r3/r4/r5 vs ours); logic verified against the asm
 extern "C" void fn_800D028C(SCR* self) {
     fn_801210A4(self);
     ((ViD*)lbl_8054DD84)->DelCallback((MDF*)self);
@@ -503,21 +503,23 @@ extern "C" void fn_800D028C(SCR* self) {
     memset((char*)self + 0x8C, 0, 0x14);
     memset((char*)self + 0xA0, 0, 0x14);
     memset((char*)self + 0xB4, 0, 0x14);
-    unsigned long off = 0;
+    unsigned long off;
+    off = 0;
     for (unsigned long i = 0; i < 5; i++) {
-        if (*(void**)((char*)self + 0x28 + off)) {
-            *(unsigned long*)((char*)self + 0x3C + off) = ((unsigned long*)*(void**)((char*)self + 0x28 + off))[1];
+        char* q = (char*)self + off;
+        if (*(void**)(q + 0x28)) {
+            *(unsigned long*)(q + 0x3C) = ((unsigned long*)*(void**)(q + 0x28))[1];
         }
         off += 4;
     }
     fn_800D09A8(self, 0);
+    unsigned long i2 = 0;
     off = 0;
-    for (unsigned long i = 0; i < self->f_e4; i++) {
-        SCR_RefElem18_* e = (SCR_RefElem18_*)((char*)self->f_e0 + off);
-        e->w8 = e->p4->w1c;
-        e->f12 = 0.0f;
-        e->w0 = 0;
-        if (e->p4->h0a & 1) e->w0 |= 2;
+    for (; i2 < self->f_e4; i2++) {
+        ((SCR_RefElem18_*)((char*)self->f_e0 + off))->w8 = ((SCR_RefElem18_*)((char*)self->f_e0 + off))->p4->w1c;
+        ((SCR_RefElem18_*)((char*)self->f_e0 + off))->f12 = 0.0f;
+        ((SCR_RefElem18_*)((char*)self->f_e0 + off))->w0 = 0;
+        if (((SCR_RefElem18_*)((char*)self->f_e0 + off))->p4->h0a & 1) ((SCR_RefElem18_*)((char*)self->f_e0 + off))->w0 |= 2;
         off += 0x18;
     }
     off = 0;
@@ -564,40 +566,37 @@ struct SCR_tt_StrBlock_ {
     void* p;                         // +0x0C
 };
 
-// NONMATCHING: 84.0% block layout and register allocation of the per-element switch; logic follows the asm (copy, clear, sub-descriptor recursion)
+// NONMATCHING: 96.2% register allocation (saves 18 GPRs, target 16) and one extra pointer induction in the 0x64 loop; logic verified against the asm (copy, clear, sub-descriptor recursion)
 void SCR::ReinitByFlagBuf(unsigned long x, SCR_tt_Var_* var, void* a, void* b, unsigned long c, unsigned long d) {
     unsigned long sel = (unsigned char)d & 0x40;
     for (unsigned long m = 0; m < var->count; m++) {
-        SCR_tt_DescElem_* e = &var->elems[m];
-        unsigned char flags = (unsigned char)(d | e->b22);
+        unsigned char flags = (unsigned char)(d | var->elems[m].b22);
         if (flags & 0x10) continue;
-        unsigned long off = e->off;
         unsigned char* dst;
         unsigned char* src;
         if (flags & 0x20) {
-            dst = (unsigned char*)a + off;
+            dst = (unsigned char*)a + var->elems[m].off;
             src = dst;
         } else if (flags & 0x40) {
-            dst = (unsigned char*)(sel ? b : a) + off;
-            if (var->buf) src = (unsigned char*)((unsigned long)var->buf + off - var->f4);
+            dst = (unsigned char*)(sel ? b : a) + var->elems[m].off;
+            if (var->buf) src = (unsigned char*)((unsigned long)var->buf + var->elems[m].off - var->f4);
             else src = 0;
         } else {
-            src = (unsigned char*)((unsigned long)a + off + var->f4 - var->f8);
-            dst = (unsigned char*)b + off;
+            dst = (unsigned char*)b + var->elems[m].off;
+            src = (unsigned char*)((unsigned long)a + var->elems[m].off) + (var->f4 - var->f8);
         }
         if (src) {
-            if (e->tag == 0x2F0000) {
-                SCR_tt_Var_* sub = e->sub;
-                if (!sub || !sub->stride) continue;
-                for (unsigned long k = 0; k < e->size / sub->stride; k++) {
-                    ReinitByFlagBuf(x, sub, src + k * sub->stride, dst + k * sub->stride, e->size, flags);
+            if (var->elems[m].tag == 0x2F0000) {
+                if (!var->elems[m].sub || !var->elems[m].sub->stride) continue;
+                for (unsigned long k = 0; k < var->elems[m].size / var->elems[m].sub->stride; k++) {
+                    ReinitByFlagBuf(x, var->elems[m].sub, src + k * var->elems[m].sub->stride, dst + k * var->elems[m].sub->stride, var->elems[m].size, flags);
                 }
                 continue;
             }
-            if (e->tag == 0x640000) {
+            if (var->elems[m].tag == 0x640000) {
                 unsigned long o = 0;
-                for (unsigned long k = 0; k < e->size / 8; k++, o += 8) {
-                    if (x == 0 || (e->h20 & 0x200)) {
+                for (unsigned long k = 0; k < var->elems[m].size / 8; k++, o += 8) {
+                    if (x == 0 || (var->elems[m].h20 & 0x200)) {
                         void** slot = (void**)(dst + o);
                         if (*slot) {
                             fn_800403C4(lbl_804A807C, *slot);
@@ -609,10 +608,10 @@ void SCR::ReinitByFlagBuf(unsigned long x, SCR_tt_Var_* var, void* a, void* b, u
                 }
                 continue;
             }
-            if (e->tag == 0x6A0000) {
+            if (var->elems[m].tag == 0x6A0000) {
                 unsigned long o = 0;
-                for (unsigned long k = 0; k < e->size / 12; k++, o += 12) {
-                    if (x == 0 || (e->h20 & 0x200)) {
+                for (unsigned long k = 0; k < var->elems[m].size / 12; k++, o += 12) {
+                    if (x == 0 || (var->elems[m].h20 & 0x200)) {
                         void** slot = (void**)(dst + o);
                         if (slot[0]) {
                             fn_800403C4(lbl_804A807C, slot[0]);
@@ -625,11 +624,11 @@ void SCR::ReinitByFlagBuf(unsigned long x, SCR_tt_Var_* var, void* a, void* b, u
                 }
                 continue;
             }
-            if (e->tag == 0x4D0000) {
+            if (var->elems[m].tag == 0x4D0000) {
                 if (flags & 0x20) continue;
                 SCR_tt_StrBlock_* D = (SCR_tt_StrBlock_*)dst;
                 SCR_tt_StrBlock_* S = (SCR_tt_StrBlock_*)src;
-                if (x == 0 || (e->h20 & 0x200)) {
+                if (x == 0 || (var->elems[m].h20 & 0x200)) {
                     D->w4 = S->w4;
                     D->w0 = S->w0;
                     D->p = fn_800404E8(lbl_804A807C, D->p, S->size);
@@ -642,13 +641,13 @@ void SCR::ReinitByFlagBuf(unsigned long x, SCR_tt_Var_* var, void* a, void* b, u
                 }
                 continue;
             }
-            if (x && !(e->h20 & 0x200)) continue;
+            if (x && !(var->elems[m].h20 & 0x200)) continue;
             if (flags & 0x20) continue;
-            memcpy(dst, src, e->size);
+            memcpy(dst, src, var->elems[m].size);
         } else {
-            if (x && !(e->h20 & 0x200)) continue;
+            if (x && !(var->elems[m].h20 & 0x200)) continue;
             if (flags & 0x20) continue;
-            memset_generic(dst, 0, e->size);
+            memset_generic(dst, 0, var->elems[m].size);
         }
     }
 }

@@ -295,22 +295,26 @@ extern "C" void fn_8002D0AC(void* dst, unsigned long** s, unsigned long n, unsig
 extern "C" void fn_8002D55C(void* dst, unsigned long** s, unsigned long n, unsigned long b);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 
-// NONMATCHING: 70% logic transcribed from the asm; target keeps ev in r31 and re-reads ev->p4, and stores the
-// lbl_804BEB78 constants as paired singles (ps_merge00/psq_st, FPR prologue) which the C form does not reproduce
+// Interpolated-event sub-block accessors: the target re-reads ev->p4 (and ->p18) after every call.
+#define EVE_EXT(ev) ((EVE_tt_INText*)(ev)->p4)
+#define EVE_CTRL(ev) ((EVE_tt_CtrlLoad*)EVE_EXT(ev)->p18)
+// Four floats as two paired-single pairs (psq_l/psq_st f0, 0 and 8), the target's copy of the stack temporaries.
+#define EVE_M_Copy16(d, s) { register const float* _s = (const float*)(s); register float* _d = (float*)(d); asm { psq_l f0, 0(_s), 0, 0 ; psq_st f0, 0(_d), 0, 0 ; psq_l f0, 8(_s), 0, 0 ; psq_st f0, 8(_d), 0, 0 } }
+// NONMATCHING: 88% logic verified block by block; the ver<=6 kind 4 P[] stores (target pairs them with psq of 1.0/0.0
+// that are overwritten), the 0x2000 constant pair, the lbl pool addresses and the cnt/f register roles differ
 extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, unsigned long idx, unsigned long* cur,
                                       unsigned short* ps) {
-    unsigned short ui = (unsigned short)idx;
     unsigned long isFirst = 0;
     if (ctx->flags8 & 8) {
-        if ((int)ui == (int)tr->count8 - 1) {
+        if ((int)(unsigned short)idx == (int)tr->count8 - 1) {
             isFirst = 1;
         }
     }
-    cur = fn_8018A2FC(tr, ui, cur, ps);
+    cur = fn_8018A2FC(tr, (unsigned short)idx, cur, ps);
     if (tr->u18 & 0x80000000UL) {
         return cur;
     }
-    EVE_tt_INTevent* ev = (EVE_tt_INTevent*)fn_80196688(tr, ui);
+    EVE_tt_INTevent* ev = (EVE_tt_INTevent*)fn_80196688(tr, (unsigned short)idx);
     if (isFirst && ctx->ver14 >= 0xd) {
         ev->flags2 = 2;
         return cur;
@@ -324,8 +328,7 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
             sh[2] = (short)fn_8002CC1C(&cur, 2, 0);
             fn_8003A4CC(lbl_804BEB78, sh);
         } else if (f & 0x2000) {
-            lbl_804BEB78[0] = 1.0f;
-            lbl_804BEB78[1] = 1.0f;
+            lbl_804BEB78[0] = lbl_804BEB78[1] = 1.0f;
             lbl_804BEB78[2] = 1.0f;
             lbl_804BEB78[3] = 0.0f;
         } else {
@@ -338,102 +341,95 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
         }
     }
     ev->p4 = 0;
-    unsigned long alloc = ev->flags2 & 0x80a0;
-    if (!alloc && ctx->ver14 <= 6 && (ev->flags2 & 0x4200)) {
-        alloc = 1;
-    }
-    if (alloc) {
-        EVE_tt_INText* ext = (EVE_tt_INText*)fn_8001CBD8(lbl_804A807C, 0x20);
-        ev->p4 = ext;
-        memset(ext, 0, 0x20);
+    if ((ev->flags2 & 0x80a0) || (ctx->ver14 <= 6 && (ev->flags2 & 0x4200))) {
+        ev->p4 = fn_8001CBD8(lbl_804A807C, 0x20);
+        memset(ev->p4, 0, 0x20);
         if (ctx->ver14 >= 5) {
-            ext->u0 = fn_8002CCDC(&cur, 2, 0, 0);
+            EVE_EXT(ev)->u0 = fn_8002CCDC(&cur, 2, 0, 0);
         }
         if (ev->flags2 & 0x20) {
             if (ctx->ver14 >= 9) {
-                ext->p18 = EVE::pt_LoadControlPoints(&cur);
+                EVE_EXT(ev)->p18 = EVE::pt_LoadControlPoints(&cur);
             } else {
-                ext->p18 = fn_8001CBD8(lbl_804A807C, 0xc);
-                EVE_tt_CtrlLoad* ctrl = (EVE_tt_CtrlLoad*)ext->p18;
+                EVE_EXT(ev)->p18 = fn_8001CBD8(lbl_804A807C, 0xc);
                 if (ctx->ver14 >= 5) {
-                    ctrl->n = fn_8002CCDC(&cur, 2, 0, 0);
+                    EVE_CTRL(ev)->n = fn_8002CCDC(&cur, 2, 0, 0);
                 } else {
-                    ext->u0 = 0;
+                    EVE_EXT(ev)->u0 = 0;
                     unsigned long f = ev->flags2;
                     if (f & 0x60) {
                         unsigned long cnt = 0;
                         if (f & 0x20) {
-                            ext->u0 |= 1;
+                            EVE_EXT(ev)->u0 |= 1;
                             cnt = 1;
                         }
                         if (f & 0x40) {
-                            ext->u0 |= 2;
+                            EVE_EXT(ev)->u0 |= 2;
                             cnt++;
                         }
                         ev->flags2 = (unsigned short)((ev->flags2 & 0xff9f) | 0x20);
-                        ctrl->n = cnt;
+                        EVE_CTRL(ev)->n = cnt;
                     }
                 }
-                ctrl = (EVE_tt_CtrlLoad*)ext->p18;
-                ctrl->items = (char*)fn_8001CBD8(lbl_804A807C, ctrl->n * 0xc);
-                for (unsigned long i = 0, j = 0; i < ctrl->n; i++, j += 0xc) {
-                    fn_8002CE84(ctrl->items + j, &cur, 2, 0);
+                EVE_CTRL(ev)->items = (char*)fn_8001CBD8(lbl_804A807C, EVE_CTRL(ev)->n * 0xc);
+                unsigned long off;
+                unsigned long k;
+                k = 0;
+                off = 0;
+                for (; k < EVE_CTRL(ev)->n; k++, off += 0xc) {
+                    fn_8002CE84(EVE_CTRL(ev)->items + off, &cur, 2, 0);
                 }
-                ctrl->keys8 = 0;
-                if (EVE::u32_GetNumTimeKeys((EVE_tt_CtrlPts*)ctrl)) {
-                    ctrl->keys8 = (float*)fn_8001CBD8(lbl_804A807C, 8);
-                    ctrl->keys8[0] = 0.33333334f;
-                    ctrl->keys8[1] = 0.6666667f;
+                EVE_CTRL(ev)->keys8 = 0;
+                if (EVE::u32_GetNumTimeKeys((EVE_tt_CtrlPts*)EVE_CTRL(ev))) {
+                    EVE_CTRL(ev)->keys8 = (float*)fn_8001CBD8(lbl_804A807C, 8);
+                    EVE_CTRL(ev)->keys8[0] = 0.33333334f;
+                    EVE_CTRL(ev)->keys8[1] = 0.6666667f;
                 }
-                if ((ext->u0 & 3) == 3) {
-                    ext->u0 = ext->u0 & ~1UL;
+                if ((EVE_EXT(ev)->u0 & 3) == 3) {
+                    EVE_EXT(ev)->u0 = EVE_EXT(ev)->u0 & ~1UL;
                 }
             }
         }
         if (ev->flags2 & 0x80) {
             if (ctx->ver14 >= 8) {
-                if (tr->kindC == 2) {
-                    fn_8002CE84((char*)ext + 8, &cur, 2, 0);
-                } else if (tr->kindC == 3) {
-                    fn_8002D0AC((char*)ext + 8, &cur, 2, 0);
-                } else if (tr->kindC == 4) {
-                    ext->p8 = fn_800400DC(lbl_804A807C, 0x24, (void*)1);
-                    fn_8002D55C(ext->p8, &cur, 2, 0);
+                int kind = tr->kindC;
+                if (kind == 2) {
+                    fn_8002CE84((char*)EVE_EXT(ev) + 8, &cur, 2, 0);
+                } else if (kind == 3) {
+                    fn_8002D0AC((char*)EVE_EXT(ev) + 8, &cur, 2, 0);
+                } else if (kind == 4) {
+                    EVE_EXT(ev)->p8 = fn_800400DC(lbl_804A807C, 0x24, (void*)1);
+                    fn_8002D55C(EVE_EXT(ev)->p8, &cur, 2, 0);
                 }
             } else {
-                float t0 = fn_8002CE54(&cur, 2, 0);
-                float t1 = fn_8002CE54(&cur, 2, 0);
-                float t2 = fn_8002CE54(&cur, 2, 0);
-                float t3 = fn_8002CE54(&cur, 2, 0);
-                if (tr->kindC == 2) {
-                    float* v = (float*)((char*)ext + 8);
-                    v[0] = t0;
-                    v[1] = t1;
-                    v[2] = t2;
-                } else if (tr->kindC == 3) {
-                    float* v = (float*)((char*)ext + 8);
-                    v[0] = t0;
-                    v[1] = t1;
-                    v[2] = t2;
-                    v[3] = t3;
-                } else if (tr->kindC == 4) {
-                    ext->p8 = fn_800400DC(lbl_804A807C, 0x24, (void*)1);
-                    float* P = (float*)ext->p8;
-                    P[0] = t0;
+                float t[4];
+                t[0] = fn_8002CE54(&cur, 2, 0);
+                t[1] = fn_8002CE54(&cur, 2, 0);
+                t[2] = fn_8002CE54(&cur, 2, 0);
+                t[3] = fn_8002CE54(&cur, 2, 0);
+                int kind = tr->kindC;
+                if (kind == 2) {
+                    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)EVE_EXT(ev) + 8), (MTH_tt_Vector3*)t);
+                } else if (kind == 3) {
+                    EVE_M_Copy16((char*)EVE_EXT(ev) + 8, t);
+                } else if (kind == 4) {
+                    EVE_EXT(ev)->p8 = fn_800400DC(lbl_804A807C, 0x24, (void*)1);
+                    float* P = (float*)EVE_EXT(ev)->p8;
+                    P[0] = t[0];
                     P[1] = 0.0f;
                     P[2] = 0.0f;
                     P[3] = 0.0f;
-                    P[4] = t1;
+                    P[4] = t[1];
                     P[5] = 0.0f;
                     P[6] = 0.0f;
                     P[7] = 0.0f;
-                    P[8] = t2;
+                    P[8] = t[2];
                 }
             }
         }
     }
     if (ev->flags2 & 0x8000) {
-        ((EVE_tt_INText*)ev->p4)->u4 = fn_8002CCDC(&cur, 2, 0, 0);
+        EVE_EXT(ev)->u4 = fn_8002CCDC(&cur, 2, 0, 0);
     }
     if (ctx->ver14 <= 6 && (ev->flags2 & 0xc2a0) == 0x4200) {
         fn_800403C4(lbl_804A807C, ev->p4);
@@ -450,7 +446,9 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
 extern "C" void fn_80192E28(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Vector3* out);
 extern "C" float fn_80196B88(EVE_tt_ListTracks* lt, unsigned long idx);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
-// NONMATCHING: 71% vector sub/copy written as scalar floats; target uses ps_sub/psq paired singles and PSVECMag inline
+// Dolphin SDK PSVECSubtract (inline paired singles): d = a - b.
+#define EVE_PSVEC_SUB(a, b, d) { register const float* _pa = (const float*)(a); register const float* _pb = (const float*)(b); register float* _pd = (float*)(d); register float qd, qc, qb, qa; asm { psq_l qa, 0(_pa), 0, 0 ; psq_l qb, 0(_pb), 0, 0 ; psq_l qc, 8(_pa), 1, 0 ; ps_sub qb, qa, qb ; psq_l qd, 8(_pb), 1, 0 ; ps_sub qa, qc, qd ; psq_st qb, 0(_pd), 0, 0 ; psq_st qa, 8(_pd), 1, 0 } }
+// NONMATCHING: 92% paired-single register choice in the PSVECSubtract/copy (f1-f3 vs f0-f3 order), same logic
 extern "C" float fn_8018E354(EVE_tt_ListTracks* lt) {
     unsigned long skipped = 0;
     EVE_tt_Track* t = 0;
@@ -461,31 +459,26 @@ extern "C" float fn_8018E354(EVE_tt_ListTracks* lt) {
         }
         skipped++;
     }
-    if (skipped >= lt->count) {
-        return 0.0f;
+    if (skipped < lt->count) {
+        if (t->count8 >= 2) {
+            unsigned long last = (unsigned short)(t->count8 - 1);
+            float sum = 0.0f;
+            fn_80196688(t, 0);
+            MTH_tt_Vector3 prev;
+            fn_80192E28(t, 0, &prev);
+            for (unsigned long k = 1; k < last; k++) {
+                fn_80196688(t, (unsigned short)k);
+                MTH_tt_Vector3 cur;
+                fn_80192E28(t, (unsigned short)k, &cur);
+                MTH_tt_Vector3 d;
+                EVE_PSVEC_SUB(&prev, &cur, &d);
+                sum += PSVECMag(&d);
+                MTH_M_VecCopy(&prev, &cur);
+            }
+            return sum / fn_80196B88(lt, skipped);
+        }
     }
-    if (t->count8 < 2) {
-        return 0.0f;
-    }
-    unsigned long last = (unsigned short)(t->count8 - 1);
-    float sum = 0.0f;
-    fn_80196688(t, 0);
-    MTH_tt_Vector3 prev;
-    fn_80192E28(t, 0, &prev);
-    for (unsigned long k = 1; k < last; k++) {
-        fn_80196688(t, (unsigned short)k);
-        MTH_tt_Vector3 cur;
-        fn_80192E28(t, (unsigned short)k, &cur);
-        MTH_tt_Vector3 d;
-        d.x = prev.x - cur.x;
-        d.y = prev.y - cur.y;
-        d.z = prev.z - cur.z;
-        sum += PSVECMag(&d);
-        prev.x = cur.x;
-        prev.y = cur.y;
-        prev.z = cur.z;
-    }
-    return sum / fn_80196B88(lt, skipped);
+    return 0.0f;
 }
 
 // ---- 8018E4B8 ----
@@ -631,20 +624,21 @@ void EVE::InterpEvent_f32_EvaluateTime(EVE_tt_INTevent* ev, EVE_tt_Param* p) {
 }
 
 // ---- 8018E8E0 ----
-// NONMATCHING: 86% register allocation of the flag value (a kept in r31 in the target)
 long EVE::InterpEvent_b_ComputeIK(OBJ* obj, unsigned long a, unsigned long b) {
     if (obj == 0) return 1;
     if (fn_800858D8(obj) == 0) return 1;
     if (fn_800858D8(fn_800858D8(obj)) == 0) return 1;
     *(unsigned long*)((char*)obj + 0x18) |= 8;
     OBJ* x = fn_800858D8(obj);
+    void* y;
     if (!(*(unsigned long*)((char*)x + 0x18) & 8)) {
-        void* y = fn_800858D8(x);
-        unsigned long fl = (a != 0 ? 0x400000UL : 0UL);
-        void* z = fn_800858D8(obj);
-        return fn_800B5E30(y, z, obj, fl | 0xAA0000UL);
+        y = fn_800858D8(x);
+    } else {
+        return 1;
     }
-    return 1;
+    unsigned long fl = (a != 0 ? 0x400000UL : 0UL);
+    void* z = fn_800858D8(obj);
+    return fn_800B5E30(y, z, obj, fl | 0xAA0000UL);
 }
 
 // ---- 8018E9AC ----
@@ -698,17 +692,19 @@ unsigned long* EVE::MorphingEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track*
 }
 
 // ---- 8018EBB8 ----
-// NONMATCHING: 82% early-return layout and an extra register copy of the modifier pointer
+// NONMATCHING: 92% branch layout of the typeA/c==0 early returns and the object-pointer register (no addi r4,r3,0x20)
 void* EVE::MorphingEvent_po_GetModifier(EVE_tt_Param* p, EVE_tt_Track* tr) {
     if (p == 0 || tr == 0) return 0;
     EVE_tt_Modifier* c = p->c0c;
     if (c == 0) return 0;
     if (c->typeA != 3) return 0;
-    register char* sub = (char*)c + 0x20;
+    char* sub = (char*)c + 0x20;
     void* o = *(void**)(sub + 0xb8);
-    void* g = 0;
+    void* g;
     if (o) {
         g = ((EVE_tt_ObjBase*)o)->f3();
+    } else {
+        g = 0;
     }
     if (g == 0) return 0;
     return ((K3D_geometric*)g)->po_GetGOM(GOM_TYPE_3, tr->u14);

@@ -154,7 +154,7 @@ struct BVO {
 struct Universe_ { char pad[0x0c]; void* x0c; };
 extern Universe_* lbl_8054DD84;                                   // universe (pool owner)
 extern void* lbl_8054DDF0;                                        // engine state pointer; the BVO slots are at +0x20000
-extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned long index, unsigned long gen);   // resolves a handle
+extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned short type, unsigned long index);   // resolves a handle
 extern "C" long fn_80175E04(void* self);
 extern "C" long fn_80175E4C(void* self, long id);
 extern "C" long fn_80175F34(void* self);
@@ -175,9 +175,9 @@ extern "C" void fn_8007F298(float v);                             // push float
     unsigned long v = *(unsigned long*)(ep + 0x380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } \
     } \
     dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c); \
@@ -227,7 +227,6 @@ long BVO_IsRunning_C(BVO* self) {
 }
 
 // IsRunning script native (no arguments).
-// NONMATCHING: 85% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017E514(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -240,7 +239,6 @@ long BVO_Run_C(BVO* self, long l) {
 }
 
 // Run script native (pops the id).
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017E5F0(char* pc) {
     long id = fn_8007E2C0();
     void* old;
@@ -254,7 +252,6 @@ long BVO_Pause_C(BVO* self) {
 }
 
 // Pause script native (no arguments).
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017E6D0(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -267,7 +264,6 @@ long BVO_Stop_C(BVO* self, long l) {
 }
 
 // Stop script native (pops the id).
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017E7A4(char* pc) {
     long id = fn_8007E2C0();
     void* old;
@@ -281,7 +277,6 @@ long BVO_Preload_C(BVO* self, long l) {
 }
 
 // Preload script native (pops the id).
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017E884(char* pc) {
     long id = fn_8007E2C0();
     void* old;
@@ -291,7 +286,6 @@ extern "C" char* fn_8017E884(char* pc) {
 }
 
 // Query native (no arguments).
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017E960(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -300,7 +294,6 @@ extern "C" char* fn_8017E960(char* pc) {
 }
 
 // Query native (no arguments).
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017EA30(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -309,7 +302,6 @@ extern "C" char* fn_8017EA30(char* pc) {
 }
 
 // Pushes the current frame of the BVO.
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017EB00(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -318,7 +310,6 @@ extern "C" char* fn_8017EB00(char* pc) {
 }
 
 // Pushes the length of the BVO.
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017EBD0(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -327,7 +318,6 @@ extern "C" char* fn_8017EBD0(char* pc) {
 }
 
 // Native with two popped longs (discarded) and a float; sync call with flag 1.
-// NONMATCHING: 86% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017ECA0(char* pc) {
     float f = fn_8007F238();
     fn_8007E2C0();
@@ -343,7 +333,7 @@ void BVO_SyncWithEve_C(BVO* self, long a, float f) {
 }
 
 // SyncWithEve native: pops a float and a long flag.
-// NONMATCHING: 86% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
+// NONMATCHING: 99.6% pc and the popped flag swap r31/r30 (the target keeps pc in r31); logic verified
 extern "C" char* fn_8017ED98(char* pc) {
     float f = fn_8007F238();
     long a = fn_8007E2C0();
@@ -354,7 +344,6 @@ extern "C" char* fn_8017ED98(char* pc) {
 }
 
 // Native without arguments: sync call with flag 0 and a zero float.
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017EE88(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);
@@ -363,7 +352,6 @@ extern "C" char* fn_8017EE88(char* pc) {
 }
 
 // Pushes the 32-bit field at +0x58 of the BVO.
-// NONMATCHING: 84% register allocation and scheduling of the shared handle-resolve block (BVO_SLOT_TAKE)
 extern "C" char* fn_8017EF5C(char* pc) {
     void* old;
     BVO_SLOT_TAKE(old);

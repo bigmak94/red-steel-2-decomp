@@ -33,7 +33,7 @@ public:
 
 extern char lbl_804A807C[0x480];         // heap
 extern unsigned long lbl_8054DD80;       // loader manager
-extern char* lbl_8054DD84;               // universe
+extern void* lbl_8054DD84;               // universe
 extern char* lbl_8054DDF0;               // queue owner: head at +0x2380C, next at +0x23810, list pointer at +0x23804
 extern char lbl_804B2904[0x28];          // IO set for callback registration
 extern char lbl_80427528[];
@@ -63,7 +63,7 @@ extern "C" long fn_8017AF5C(char* pc);
 extern "C" unsigned long fn_8017AF4C(char* pc);
 extern "C" void fn_8017AF38(unsigned long v);
 extern "C" unsigned long fn_802A61DC(float v);     // float -> unsigned runtime helper
-extern "C" unsigned long fn_80076DE4(void* u, char* list, unsigned long hi, unsigned short lo);
+extern "C" unsigned long fn_80076DE4(void* u, char* list, unsigned short hi, unsigned long lo);
 
 // Packet natives (defined below).
 extern "C" char* fn_80125764(char* pc);
@@ -231,25 +231,25 @@ extern "C" void fn_80124F7C(char* self) {
 
 // ---------------------------------------------------------------- VM natives (queue of SNF cells)
 // Queue step shared by the natives below: a pending cell (bit 0) is resolved through fn_80076DE4 first.
-#define SNFQ_REFRESH()                                                                \
-    do {                                                                              \
-        char* gq_ = lbl_8054DDF0 + 0x20000;                                           \
-        unsigned long v_ = *(unsigned long*)(gq_ + 0x380c);                           \
-        if (v_ & 1) {                                                                 \
-            if (v_ & 0x10000) {                                                       \
-                unsigned long r_ = fn_80076DE4(lbl_8054DD84,                          \
-                                 *(char**)(lbl_8054DD84 + 0xc) + 0x18,                \
-                                 (v_ & 0xFFFF0000) >> 17,                             \
-                                 (unsigned short)((v_ & 0xFFFF) >> 1));               \
-                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = r_;                       \
-            } else {                                                                  \
-                unsigned long r_ = fn_80076DE4(lbl_8054DD84,                          \
-                                 *(char**)(gq_ + 0x3804) + 0x2c,                      \
-                                 (v_ & 0xFFFF0000) >> 17,                             \
-                                 (unsigned short)((v_ & 0xFFFF) >> 1));               \
-                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = r_;                       \
-            }                                                                         \
-        }                                                                             \
+#define SNFQ_REFRESH() \
+    do { \
+        char* gq_; \
+        unsigned long v_; \
+        gq_ = lbl_8054DDF0 + 0x20000; \
+        v_ = *(unsigned long*)(gq_ + 0x380c); \
+        if (v_ & 1) { \
+            if (v_ & 0x10000) { \
+                unsigned long lo_ = (v_ & 0xFFFF) >> 1; \
+                unsigned long hi_ = (v_ & 0xFFFF0000) >> 17; \
+                char* list_ = *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18; \
+                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, list_, hi_, (unsigned short)lo_); \
+            } else { \
+                unsigned long lo_ = (v_ & 0xFFFF) >> 1; \
+                unsigned long hi_ = (v_ & 0xFFFF0000) >> 17; \
+                char* list_ = *(char**)(gq_ + 0x3804) + 0x2c; \
+                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, list_, hi_, (unsigned short)lo_); \
+            } \
+        } \
     } while (0)
 
 #define SNFQ_POP(dst)                                                                                     \
@@ -343,7 +343,6 @@ extern "C" long fn_801256D4(char* self, unsigned long a, unsigned long b, long i
 }
 
 // Queue natives: no argument (or a popped index), refresh the head cell, pop it, push the lookup result.
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125764(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -352,7 +351,6 @@ extern "C" char* fn_80125764(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125838(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -361,7 +359,6 @@ extern "C" char* fn_80125838(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_8012590C(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -370,7 +367,6 @@ extern "C" char* fn_8012590C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_801259E0(char* pc) {
     long idx = fn_8007E2C0();
     SNFQ_REFRESH();
@@ -380,7 +376,6 @@ extern "C" char* fn_801259E0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125ABC(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -389,7 +384,6 @@ extern "C" char* fn_80125ABC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125B90(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -398,7 +392,6 @@ extern "C" char* fn_80125B90(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125C64(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -407,7 +400,6 @@ extern "C" char* fn_80125C64(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125D38(char* pc) {
     long idx = fn_8007E2C0();
     SNFQ_REFRESH();
@@ -418,7 +410,6 @@ extern "C" char* fn_80125D38(char* pc) {
 }
 
 // Float queue natives: refresh and pop the head cell, push one of its float fields.
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125E14(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -427,7 +418,6 @@ extern "C" char* fn_80125E14(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125EE4(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;
@@ -436,7 +426,6 @@ extern "C" char* fn_80125EE4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation in the queue refresh block (logic and size verified)
 extern "C" char* fn_80125FB4(char* pc) {
     SNFQ_REFRESH();
     unsigned long h;

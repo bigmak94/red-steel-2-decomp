@@ -98,7 +98,7 @@ extern "C" void fn_800979F4(long id, long a, long b) {
     if (p) p->vf15(a2, b2);
 }
 
-// NONMATCHING: 82.6% param range checks are folded into subi/cmplwi, the index is not kept in a temp
+// NONMATCHING: 90.0% first range check (0x6e..0x7d) folded into subi/cmplwi (target: cmpwi/blt + cmpwi/bgt)
 void SND_InstanceParamSet_C(long id, long param, float v) {
     if (param < 0x6e) goto second;
     if (param > 0x7d) goto second;
@@ -110,7 +110,10 @@ void SND_InstanceParamSet_C(long id, long param, float v) {
 second:
     if (param < 0x96) return;
     if (param > 0xb5) return;
-    lbl_804BF0D0[param - 0x96] = v;
+    {
+        long i = param - 0x96;
+        lbl_804BF0D0[i] = v;
+    }
 }
 
 extern "C" char* fn_80097B24(char* pc) {

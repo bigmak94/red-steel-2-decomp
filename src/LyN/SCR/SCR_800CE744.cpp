@@ -143,6 +143,9 @@ struct SCR_DS_ {
 // SCR base: the base constructor is still unnamed (fn_80120F20)
 struct SCR_Base_ { SCR_Base_() { fn_80120F20(this); } };
 
+// +0xF4 member: a 0x6C-byte object whose dtor is fn_80025044(this, flag)
+struct SCR_F4_ { char pad[0x6C]; };
+
 // Script API: SCR class (0x180 bytes). The vtable has 60 slots: slot 0 = virtual dtor, 4, 25 (po_Duplicate's factory)
 // and 52 are called from this file; the rest are unnamed fillers.
 struct SCR : SCR_Base_ {
@@ -191,7 +194,7 @@ struct SCR : SCR_Base_ {
     unsigned long u164;              // +0x164
     unsigned long u168;              // +0x168
     unsigned long u16C;              // +0x16C
-    TOOvector<void**, unsigned long, 0> vec170;   // +0x170
+    char vec170raw[0x0C];           // +0x170: TOOvector<void**,Ul,0> storage (cast in the ctor and the dtor)
     void* res17C;                    // +0x17C
 
     SCR();
@@ -284,9 +287,10 @@ void SCR_ReloadGlobalLibrary() {
 // ---- 800CE9BC: SCR::SCR() -----------------------------------------------------------------------------------
 SCR::SCR() {
     fn_80025884(aF4);
-    vec170.data = 0;
-    vec170.count = 0;
-    vec170.maxSize = 0;
+    TOOvector<void**, unsigned long, 0>* vv = (TOOvector<void**, unsigned long, 0>*)vec170raw;
+    vv->data = 0;
+    vv->count = 0;
+    vv->maxSize = 0;
     h0A = 0;
     ds = 0;
     uE8 = 0;
@@ -336,9 +340,11 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
 }
 
 // ---- 800CEB7C: SCR::~SCR() ----------------------------------------------------------------------------------
-// NONMATCHING: 79.9% member dtor order: the target calls fn_80025044 on the F4 member after TOOvector, and has no vptr store
+// NONMATCHING: 87.2% the target has no vptr store at the top (ours stores the SCR vtable pointer); the TOOvector dtor and the
+// guarded fn_80025044(aF4, 0) call are in the target order
 SCR::~SCR() {
-    fn_80025044(aF4, 0);
+    ((TOOvector<void**, unsigned long, 0>*)vec170raw)->~TOOvector();
+    if (aF4 != 0) fn_80025044(aF4, 0);
 }
 
 // ---- 800CEBF0: SCR::po_GetNewSCRInstance(OBJ*, MDF*) --------------------------------------------------------

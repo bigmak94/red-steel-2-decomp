@@ -88,7 +88,7 @@ extern void* lbl_8054DF60;
 extern void* lbl_8054DB40;
 extern void* lbl_8054E090;
 
-// NONMATCHING: 88% register allocation; loop layout and data[count-1] addressing differ
+// NONMATCHING: 88.1% register allocation; loop layout and data[count-1] addressing differ
 void VIF::MeshList_Create(VIF_tt_Visual_* vis, unsigned long n) {
     if (vis->list != 0) return;
     K3D_MeshList* list = (K3D_MeshList*)fn_800400DC(lbl_804A807C, 0x44, fn_80007368(lbl_804A807C)->pool);
@@ -224,7 +224,7 @@ void VIF::MeshList_Create(VIF_tt_Visual_* vis, unsigned long n) {
         fn_8021DCF0(*(void**)((char*)lbl_8054E090 + 0x10), vis->inst);
     }
     if (visible) {
-        RegisterInstanceVisibility__9K3D_SceneFP19K3D_GraphicInstancePCUsUs(*(void**)((char*)lbl_8054E090 + 0x10), vis->inst, (const unsigned short*)((char*)src18 + 0x64), (unsigned short)(unsigned char)*((char*)src18 + 0x74));
+        RegisterInstanceVisibility__9K3D_SceneFP19K3D_GraphicInstancePCUsUs(*(void**)((char*)lbl_8054E090 + 0x10), vis->inst, (const unsigned short*)((char*)src18 + 0x64), (unsigned short)*((unsigned char*)((char*)src18 + 0x74)));
     }
 }
 
@@ -341,7 +341,188 @@ extern "C" void* fn_801A5D38(void** p) {
     return p;
 }
 
-// 801A5DCC (1448 bytes, paired-single blend loop over edgeAnim jobs) is not attempted yet.
+// ---- 801A5DCC ----
+// edgeAnim pose blend: evaluates the blend tree of a skeleton, then rebuilds the world matrix of each joint's
+// object from the blended pose. The math is paired-single; the helpers below (defined after this function so they
+// stay out of line) return their result in f1, and EA_PST stores it the way the target does.
+// NONMATCHING: 78.7% register and stack-slot allocation, fast-path addressing (logic verified block by block)
+#define EA_PST(v, p) { register double _v = (v); register void* _p = (p); asm { psq_stx _v, 0, _p, 0, 0 } }
+#define EA_COPY(dst, src) { register double _c; register void* _s = (src); asm { psq_lx _c, 0, _s, 0, 0 } EA_PST(_c, dst) }
+
+extern "C" void fn_801A6374(void* d, const void* s);
+extern "C" double fn_801A638C(const void* a, const void* b);
+extern "C" double fn_801A639C(const void* a, const void* b);
+extern "C" double fn_801A63AC(const void* a, const void* b, const void* c);
+extern "C" float fn_801A63C0(const void* a, const void* b);
+extern "C" double fn_801A63D0(const void* a, const void* b);
+extern "C" double fn_801A63E0(const void* a, const void* b);
+extern "C" double fn_801A63F0(const void* a, const void* b);
+extern "C" double fn_801A6400(const void* a, const void* b);
+extern "C" void* fn_801201AC(void* list);
+extern "C" void fn_800FA860(void* skl);
+extern "C" float fn_80016250(float x);
+extern "C" void fn_80015FD4(void* out, const void* in, float s);
+extern "C" void AddToListObjectsMatrixChange__3ViDFP3OBJUl(void* vid, void* o);
+extern "C" void fn_80072608(void* vid, void* o);
+extern "C" void edgeAnimSpuInitialize(void* ctx, void* a, unsigned long z, void* b, unsigned long big, unsigned short c, unsigned short d, unsigned long e, unsigned long f);
+extern "C" void edgeAnimProcessBlendTree(void* ctx, unsigned short a, unsigned long b, unsigned long c, void* leaves, unsigned long n, void* blob, unsigned long e, unsigned long f, unsigned long g, unsigned long h);
+extern "C" void edgeAnimPoseStackGetPose(void* ctx, void** out, unsigned long idx);
+extern char* lbl_8054DD84;                  // ViD singleton
+extern long lbl_8054DE40;                   // enable flag
+extern float lbl_8054F060;
+extern float lbl_8054F078;
+extern float lbl_8054F238;
+extern char lbl_8054D098[16];               // constant pair
+
+struct EALList_ { char* base; unsigned long stride; };
+struct EASkl_ {                             // SKL fields used here
+    char p00[0x20];
+    EALList_* p20;                          // 0x20: joint record list (base +0, stride +4)
+    char* p24;                              // 0x24: OBJ slots
+    unsigned long u28;                      // 0x28: slot stride
+    char p2c[0x44];
+    unsigned long u70;                      // 0x70: skip threshold
+};
+struct EABlob_ { char p0[0xc]; unsigned short n0c; unsigned short n0e; };
+struct EABlendItem_ { void* leaf; unsigned short n; short z; float w; unsigned long zero; };
+struct EAOwner_ {                           // OBJ fields used here
+    void* p0;                               // 0x00 parent object (flags at 0x8C)
+    char p4[4];
+    void* p8;                               // 0x08 hie link: +0x0C = world matrix block (0x40..0x7F matrix, 0x80 pos, 0x8C flags)
+    char pc[4];
+    unsigned long f10;                      // 0x10
+    char p14[4];
+    unsigned long f18;                      // 0x18
+    char p1c[0x78];
+    void* p94;                              // 0x94
+};
+
+extern "C" void fn_801A5DCC(void* arg0, void* arg1, void* arg2, float farg0) {
+    EASkl_* skl = (EASkl_*)arg1;
+    EABlob_* blob;
+    char ctx[0xa0];
+    EABlendItem_ item;
+    void* pose;
+    char* pm;
+    long i;
+    double t18, t20, t28, t30, t38, t40, t48, t50, t58, t60, t68, t70, t78, t80, t88, t98, ta0;
+    double ve0[2], vf0[2], v100[2], v110[2];
+
+    blob = (EABlob_*)fn_801201AC(skl->p20);
+    item.leaf = arg2;
+    item.n = *(unsigned short*)((char*)arg2 + 0xc);
+    item.z = 0;
+    item.w = farg0;
+    item.zero = 0;
+    edgeAnimSpuInitialize(ctx, *(void**)arg0, 0, *(void**)((char*)arg0 + 8), 0x20000, blob->n0c, blob->n0e, 0x2000, 0);
+    edgeAnimProcessBlendTree(ctx, 0x8000, 0, 0, &item, 1, blob, 0, 0, 0, 0);
+    edgeAnimPoseStackGetPose(ctx, &pose, 0);
+    pm = (char*)pose + 0x30;
+    float c2 = lbl_8054F238;
+    float c1 = lbl_8054F078;
+    float c0 = lbl_8054F060;
+
+    for (i = 1; i < blob->n0c; i++, pm += 0x30) {
+        EALList_* list = skl->p20;
+        unsigned short rec6 = *(unsigned short*)(list->base + i * list->stride + 6);
+        if (lbl_8054DE40 == 0 || !((unsigned long)rec6 > skl->u70)) {
+            fn_801A6374(v110, pm + 0x10);
+            EA_PST(fn_801A638C(pm, pm), &t18);
+            EA_PST(fn_801A638C(pm + 8, pm + 8), &t20);
+            EA_COPY(&t28, lbl_8054D098);
+            EA_PST(fn_801A639C(&t28, &t28), &t30);
+            EA_PST(fn_801A63AC(&t18, pm, &t30), &t38);
+            EA_PST(fn_801A63C0(&t20, pm + 8), &t40);
+            EA_PST(fn_801A63D0(&t38, &t40), &t48);
+            EA_PST(fn_801A63C0(&t18, pm), &t50);
+            EA_PST(fn_801A63D0(&t38, &t50), &t38);
+            {
+                register double m = fn_801A63E0(pm, &t20);
+                register double s;
+                EA_PST(m, &t58);
+                asm { ps_sum1 s, m, m, m }
+                EA_PST(s, &t60);
+            }
+            EA_PST(fn_801A63F0(&t58, &t58), &t80);
+            EA_PST(fn_801A63D0(&t58, &t80), &t58);
+            EA_PST(fn_801A63F0(pm, pm + 8), &t88);
+            EA_PST(fn_801A63E0(&t18, &t88), &t68);
+            {
+                register double mg = fn_801A63F0(pm + 8, pm);
+                register double a0, a2, r;
+                register void* pa = &t20;
+                register void* pb = &t68;
+                register void* pc = &t78;
+                EA_PST(mg, &t70);
+                asm {
+                    psq_lx a0, 0, pa, 0, 0
+                    psq_lx a2, 0, pb, 0, 0
+                    ps_madd r, a0, mg, a2
+                    psq_stx r, 0, pc, 0, 0
+                }
+            }
+            EA_PST(fn_801A63AC(&t20, &t70, &t68), &t68);
+            EA_PST(fn_801A63F0(&t48, &t78), &ve0[0]);
+            EA_PST(fn_801A6400(&t58, &t28), &ve0[1]);
+            EA_PST(fn_801A6400(&t68, &t48), &vf0[0]);
+            EA_PST(fn_801A63F0(&t78, &t28), &vf0[1]);
+            EA_PST(fn_801A639C(&t60, &t68), &v100[0]);
+            EA_PST(fn_801A63F0(&t38, &t28), &v100[1]);
+            EA_COPY(&ta0, pm + 0x20);
+            EA_COPY(&t98, pm + 0x28);
+
+            EAOwner_* o = *(EAOwner_**)(skl->p24 + i * skl->u28);
+            char* n = o->p8 ? *(char**)((char*)o->p8 + 0xc) : 0;
+            char* r20 = n + 0x40;
+            fn_801A6374(n + 0x80, v110);
+            EA_COPY(r20, &ve0[0]);
+            EA_COPY(r20 + 8, &ve0[1]);
+            fn_801A6374(r20 + 0x10, vf0);
+            fn_801A6374(r20 + 0x20, v100);
+            *(float*)(r20 + 0xc) = c0;
+            *(float*)(r20 + 0x1c) = c0;
+            *(float*)(r20 + 0x2c) = c0;
+            *(float*)(r20 + 0x3c) = c1;
+            *(float*)(r20 + 0x38) = c0;
+            *(float*)(r20 + 0x34) = c0;
+            *(float*)(r20 + 0x30) = c0;
+
+            float f26 = *(float*)(pm + 0x20);
+            float f28 = *(float*)(pm + 0x28);
+            float f27 = *(float*)(pm + 0x24);
+            if (fn_80016250(f26 - c1) < c2 && fn_80016250(f27 - c1) < c2 && fn_80016250(f28 - c1) < c2) {
+                EA_COPY(n + 0x00, n + 0x40);
+                EA_COPY(n + 0x08, n + 0x48);
+                EA_COPY(n + 0x10, n + 0x50);
+                EA_COPY(n + 0x18, n + 0x58);
+                EA_COPY(n + 0x20, n + 0x60);
+                EA_COPY(n + 0x28, n + 0x68);
+                EA_COPY(n + 0x30, n + 0x70);
+                EA_COPY(n + 0x38, n + 0x78);
+                *(unsigned long*)(n + 0x8c) &= ~1UL;
+            } else {
+                fn_80015FD4(n, r20, f26);
+                fn_80015FD4(n + 0x10, r20 + 0x10, f27);
+                fn_80015FD4(n + 0x20, r20 + 0x20, f28);
+                *(unsigned long*)(n + 0x8c) |= 1UL;
+            }
+
+            o->f10 &= 0xFFFFFAAA;
+            o->f18 |= 0x08000000;
+            unsigned long v5 = (*(unsigned long*)(n + 0x8c) & 1) != 0;
+            if (v5 == 0) v5 = (*(unsigned long*)((char*)o->p0 + 0x8c) & 1) != 0;
+            if ((o->f18 & 0x400) == 0) {
+                AddToListObjectsMatrixChange__3ViDFP3OBJUl(lbl_8054DD84, o);
+            } else if (v5 != 0) {
+                o->f18 |= 0x200;
+            }
+            if (o->p94 != 0 && (o->f18 & 0x40) == 0) {
+                fn_80072608(lbl_8054DD84, o);
+            }
+        }
+    }
+    fn_800FA860(arg1);
+}
 
 // ---- 801A6374 (paired-single 16-byte copy: 4 floats) ----
 extern "C" void fn_801A6374(void* d, const void* s) {

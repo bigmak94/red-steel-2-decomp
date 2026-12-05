@@ -273,13 +273,12 @@ extern "C" void fn_801B8188(char* p) {
 }
 
 // Returns the bit pattern of 1.0f when |a - b| >= 1e-7f, else 0.0f.
-// NONMATCHING: 56% the 1.0/0.0 select compiles to a branch, not fsel
 extern "C" long fn_801B81AC(float a, float b) {
     float d = a - b;
     unsigned long u = *(unsigned long*)&d;
     u &= 0x7fffffff;
     float t = *(float*)&u;
-    double r = (t - lbl_8054F1F4 >= 0) ? lbl_8054F090 : lbl_8054F340;
+    double r = __fsel(t - lbl_8054F1F4, lbl_8054F090, lbl_8054F340);
     float rf = (float)r;
     return *(long*)&rf;
 }
@@ -397,15 +396,22 @@ void SLib_aux_type_supported<SLib_aux_echo_xaudio2>::Zero() {
 }
 
 // SLib_aux_echo constructor: base init, then zeroes the sub-blocks at +0x10, +0x28, +0x3C (0x9C bytes), +0xD8.
-// NONMATCHING: 89% sub-object address CSE uses r28-r31 (target keeps only r30)
 SLib_aux_echo::SLib_aux_echo() {
+    struct echo_layout {
+        char pad0[0x28];
+        SLib_aux_type_supported<SLib_aux_echo_wii> wii;
+        char pad1[0x3c - 0x29];
+        long w3c;
+        char pad2[0xd8 - 0x40];
+        SLib_aux_type_supported<SLib_aux_echo_xaudio2> xa;
+    };
     fn_801B7D5C((SLib_aux_base*)this);
     *(void**)this = lbl_8044F080;
     fn_801B8188((char*)this + 0x10);
-    ((SLib_aux_type_supported<SLib_aux_echo_wii>*)((char*)this + 0x28))->Zero();
+    ((echo_layout*)this)->wii.Zero();
     memset((char*)this + 0x3c, 0, 0x9c);
-    *(long*)((char*)this + 0x3c) = 0;
-    ((SLib_aux_type_supported<SLib_aux_echo_xaudio2>*)((char*)this + 0xd8))->Zero();
+    ((echo_layout*)this)->w3c = 0;
+    ((echo_layout*)this)->xa.Zero();
     ((SLib_aux_base*)this)->f4 = 0;
     ((SLib_aux_type_supported<SLib_aux_echo_wii>*)((char*)this + 0x28))->Zero();
 }

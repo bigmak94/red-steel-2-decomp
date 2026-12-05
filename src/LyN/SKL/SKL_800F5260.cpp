@@ -81,7 +81,7 @@ extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long flags
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long v);
 extern "C" float fn_8007F238();
@@ -98,7 +98,7 @@ void SCR_TaskDeleteAllChilds_priv(SCR* s, unsigned long task);
 
 // Pointer stack of the VM: the current entry at lbl_8054DDF0+0x2380C (bit 0 = live, bit 16 = universe pool),
 // the next free entry at +0x23810, the pool at +0x23804.
-#define SKL_RESOLVE() { unsigned long v_ = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);     if (v_ & 1) {         if (v_ & 0x10000) {             char* u_ = (char*)lbl_8054DD84;             *(void**)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(u_, *(char**)(u_ + 0xC) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         } else {             *(void**)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         }     } }
+#define SKL_RESOLVE() { char* s_ = (char*)lbl_8054DDF0 + 0x20000; unsigned long v_ = *(unsigned long*)(s_ + 0x380C); if (v_ & 1) { if (v_ & 0x10000) { char* u_ = (char*)lbl_8054DD84; *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(u_, *(char**)(u_ + 0xC) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); } else { *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); } } }
 #define SKL_TAKE(dst) { SKL_RESOLVE(); (dst) = *(void**)((char*)lbl_8054DDF0 + 0x2380C); *(void**)((char*)lbl_8054DDF0 + 0x2380C) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 #define SKL_ADVANCE() { SKL_RESOLVE(); *(void**)((char*)lbl_8054DDF0 + 0x2380C) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
@@ -245,20 +245,21 @@ long SCR_TaskToNote(SCR_tt_Task_* t) {
     return 0;
 }
 
-// NONMATCHING: 69.8% logic follows the asm; register/block layout differs
 void SCR_TaskChangeState(SCR_tt_Task_* t) {
     if (t == 0) return;
     if (t->flags & 0x40) return;
-    long r31 = 1;
+    unsigned long r31 = 1;
     for (SCR_tt_Task_* c = t->firstChild; c != 0; c = c->nextSib) {
         if (c->flags & 0x8) continue;
         if (c->flags & 0x40) continue;
-        long r27 = SCR_TaskToNote(c);
+        unsigned long n;
+        SCR_tt_Task_* x;
+        unsigned long r27 = SCR_TaskToNote(c);
         c->flags |= 0x8;
-        for (SCR_tt_Task_* x = c->ring; x != 0 && x != c; x = x->ring) {
+        for (x = c->ring; x != 0 && x != c; x = x->ring) {
             if (x->flags & 0x40) continue;
             x->flags |= 0x8;
-            long n = SCR_TaskToNote(x);
+            n = SCR_TaskToNote(x);
             if (n == 1) r27 = 1;
             if (n == 2 && r27 == 0) r27 = 2;
         }
@@ -271,29 +272,24 @@ void SCR_TaskChangeState(SCR_tt_Task_* t) {
     for (SCR_tt_Task_* c = t->firstChild; c != 0; c = c->nextSib) {
         c->flags &= ~0x8UL;
     }
-    unsigned long f = t->flags;
-    bool update;
-    if (r31 == 0) {
-        update = !(f & 0x1000);
-    } else if (r31 == 1) {
-        update = !(f & 0x2000);
-    } else if (r31 == 2) {
-        update = !(f & 0x4000);
-    } else {
-        update = false;
+    if (r31 == 0 && !(t->flags & 0x1000)) goto update;
+    if (r31 == 1 && !(t->flags & 0x2000)) goto update;
+    if (r31 != 2) return;
+    if (t->flags & 0x4000) return;
+update:
+    t->flags &= ~0x7000UL;
+    switch (r31) {
+    case 0:
+        t->flags |= 0x1000;
+        break;
+    case 1:
+        t->flags |= 0x2000;
+        break;
+    case 2:
+        t->flags |= 0x4000;
+        break;
     }
-    if (update) {
-        unsigned long nf = t->flags & ~0x7000UL;
-        if (r31 == 0) {
-            nf |= 0x1000;
-        } else if (r31 == 1) {
-            nf |= 0x2000;
-        } else if (r31 == 2) {
-            nf |= 0x4000;
-        }
-        t->flags = nf;
-        SCR_TaskChangeState(t->parent);
-    }
+    SCR_TaskChangeState(t->parent);
 }
 
 void SCR_TaskDeleteAllChilds_priv(SCR* s, unsigned long task) {
@@ -306,22 +302,22 @@ void SCR_TaskDeleteAllChilds_priv(SCR* s, unsigned long task) {
     }
 }
 
-// NONMATCHING: 87.0% logic follows the asm; register/block layout differs
 extern "C" char* fn_800F5A28(char* pc) {
+    long t;
     void* cur;
     SKL_TAKE(cur);
-    long t = fn_8007E2C0();
+    t = fn_8007E2C0();
     SCR_TaskDeleteAllChilds_priv((SCR*)cur, (unsigned long)t);
     SCR_TaskChangeState((SCR_tt_Task_*)t);
     return pc + 4;
 }
 
 // per-frame task update: runs the event callbacks, advances the timers and walks the top-level list
-// NONMATCHING: 85.0% logic follows the asm; register/block layout differs
+// NONMATCHING: 96.8% logic follows the asm; the t/flag/next locals take other registers and one instruction is missing
 extern "C" void fn_800F5B0C(SCR* s) {
     lbl_8054DE30 = 0;
-    long r26 = 0;
     SCR_tt_Task_* t;
+    long r26 = 0;
     // phase 1: fire the signal of every top-level task
     for (t = s->taskHead; t != 0; t = t->nextTop) {
         t->stock8 = 0;
@@ -361,6 +357,7 @@ extern "C" void fn_800F5B0C(SCR* s) {
             s->UpdatePound(t, t->f1c, 0.0f);
             s->TaskUnlink(t);
             s->TaskDestroyOne(t);
+            t = nxt;
             continue;
         }
         if (t->f100 != 0.0f) {
@@ -368,16 +365,17 @@ extern "C" void fn_800F5B0C(SCR* s) {
             if (t->f104 <= 0.0f) t->flags |= 2;
         }
         if (t->flags & 2) {
-            t->flags &= ~3UL;
+            t->flags &= ~2UL;
+            t->flags &= ~1UL;
             t->f104 = t->f100;
             t->flags &= ~0x10UL;
             if (s->pick == t) r26 = 1;
             t->stock8 = 1;
             t->stockC = t;
             t->stock10 = t->word0;
-            t->owner = s;
             float old1c = t->f1c;
             t->f1c = 0.0f;
+            t->owner = s;
             t->flags |= 0x20;
             ((MDF*)s)->CallCallback(0x3EA0000, (char*)t + 8);
             t->flags &= ~0x20UL;
@@ -386,29 +384,56 @@ extern "C" void fn_800F5B0C(SCR* s) {
                 return;
             }
             unsigned long st = t->stock8;
-            if (st == 0) {
+            switch (st) {
+            case 0:
                 s->UpdatePound(t, old1c, t->f1c);
-                if (t->firstChild == 0) t->flags = (t->flags & ~0x7000UL) | 0x1000;
-                if (old & 3) SCR_TaskChangeState(t->parent);
-            } else if (st == 1) {
+                if (t->firstChild == 0) {
+                    t->flags &= ~0x7000UL;
+                    t->flags |= 0x1000;
+                }
+                if (old & 1) {
+                    SCR_TaskChangeState(t->parent);
+                } else if (old & 2) {
+                    SCR_TaskChangeState(t->parent);
+                }
+                break;
+            case 1:
                 t->flags |= 1;
                 s->UpdatePound(t, old1c, t->f1c);
-                if (t->firstChild == 0) t->flags = (t->flags & ~0x7000UL) | 0x2000;
-                if (!(old & 1) || (old & 2)) SCR_TaskChangeState(t->parent);
-            } else if (st == 2) {
+                if (t->firstChild == 0) {
+                    t->flags &= ~0x7000UL;
+                    t->flags |= 0x2000;
+                }
+                if (!(old & 1)) {
+                    SCR_TaskChangeState(t->parent);
+                } else if (old & 2) {
+                    SCR_TaskChangeState(t->parent);
+                }
+                break;
+            case 2:
                 t->flags |= 0x11;
                 s->UpdatePound(t, old1c, t->f1c);
-                if (t->firstChild == 0) t->flags = (t->flags & ~0x7000UL) | 0x2000;
-                if (!(old & 1) || (old & 2)) SCR_TaskChangeState(t->parent);
-            } else if (st == 3) {
+                if (t->firstChild == 0) {
+                    t->flags &= ~0x7000UL;
+                    t->flags |= 0x2000;
+                }
+                if (!(old & 1)) {
+                    SCR_TaskChangeState(t->parent);
+                } else if (old & 2) {
+                    SCR_TaskChangeState(t->parent);
+                }
+                break;
+            case 3:
                 t->f1c = old1c;
                 t->f104 = 0.0f;
                 t->flags = old;
                 if (s->pick == t) r26 = 0;
-            } else if (st == 4) {
+                break;
+            case 4:
                 t->flags |= 0x40;
                 SCR_TaskDeleteAllChilds_priv(s, (unsigned long)t);
                 SCR_TaskChangeState(t->parent);
+                break;
             }
         }
     }
@@ -426,30 +451,27 @@ extern "C" void fn_800F5B0C(SCR* s) {
         if (old == 0) return;
     }
     r26 = 0;
-    SCR_tt_Task_* p;
     for (;;) {
-        p = s->pick;
-        p->flags |= 0x100;
-        p->stock8 = 0;
-        p->stockC = p;
-        p->stock10 = p->word0;
-        p->owner = s;
-        p->flags |= 0x20;
-        ((MDF*)s)->CallCallback(0x3EB0000, (char*)p + 8);
-        p->flags &= ~0x20UL;
+        s->pick->flags |= 0x100;
+        s->pick->stock8 = 0;
+        s->pick->stockC = s->pick;
+        s->pick->stock10 = s->pick->word0;
+        s->pick->owner = s;
+        s->pick->flags |= 0x20;
+        ((MDF*)s)->CallCallback(0x3EB0000, (char*)s->pick + 8);
+        s->pick->flags &= ~0x20UL;
         if (lbl_8054DE30 != 0) {
             lbl_8054DE30 = 0;
             return;
         }
-        p = s->pick;
-        if (p->stock8 == 1) {
-            p->flags |= 0x40;
-            SCR_TaskDeleteAllChilds_priv(s, (unsigned long)p);
-            SCR_TaskChangeState(p->parent);
+        if (s->pick->stock8 == 1) {
+            s->pick->flags |= 0x40;
+            SCR_TaskDeleteAllChilds_priv(s, (unsigned long)s->pick);
+            SCR_TaskChangeState(s->pick->parent);
             s->pick = 0;
             return;
         }
-        if (old != 0 && p->stock8 == 2) {
+        if (old != 0 && s->pick->stock8 == 2) {
             r26 = 1;
             SCR_tt_Task_* sel = 0;
             for (SCR_tt_Task_* q = s->taskHead; q != 0; q = q->nextTop) {
@@ -466,7 +488,7 @@ extern "C" void fn_800F5B0C(SCR* s) {
         }
         break;
     }
-    if (r26 != 0 && p != 0) p->flags |= 0x200;
+    if (r26 != 0 && s->pick != 0) s->pick->flags |= 0x200;
 }
 
 // NONMATCHING: 91.3% logic follows the asm; register/block layout differs
@@ -599,7 +621,7 @@ extern "C" long fn_800F61E4(SCR* self, SCR_tt_Task_* parent, float f, SCR_tt_Tas
     return (long)nt;
 }
 
-// NONMATCHING: 76.9% logic follows the asm; paired-single schedule and stack slots differ
+// tolerance test of two 3-vectors: true when every axis of |a - b| is <= eps (paired-single difference)
 extern "C" long fn_800F67A8(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float eps) {
     MTH_tt_Vector3 d;
     register MTH_tt_Vector3* _a = a;
@@ -615,25 +637,27 @@ extern "C" long fn_800F67A8(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float eps) {
         psq_st f2, 0(_d), 0, 0
         psq_st f0, 8(_d), 1, 0
     }
-    if (!(fn_80016250(d.x) <= eps)) return 0;
-    if (!(fn_80016250(d.y) <= eps)) return 0;
-    return fn_80016250(d.z) <= eps;
+    long r = fn_80016250(d.x) <= eps;
+    if (r) r = fn_80016250(d.y) <= eps;
+    if (r) r = fn_80016250(d.z) <= eps;
+    return r;
 }
 
-// NONMATCHING: 90.7% logic follows the asm; register/block layout differs
+// NONMATCHING: 99.3% logic follows the asm; the pop locals take other registers
 extern "C" char* fn_800F6858(char* pc) {
     void* cur;
     SKL_TAKE(cur);
     SCR* s = (SCR*)cur;
+    long a, b, c;
     long r27 = fn_8007E2C0();
     float f31 = fn_8007F238();
     long r25 = fn_800F0E20();
     lbl_8054DE20 = lbl_8054DE20 - 0x54;
     lbl_8054DE24 = lbl_8054DE24 - 1;
     void* r30 = lbl_8054DE1C[lbl_8054DE24];
-    long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
-    long c = fn_8007E2C0();
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
+    c = fn_8007E2C0();
     long res = fn_800F61E4(s, (SCR_tt_Task_*)c, f31, (SCR_tt_Task_*)b, (unsigned long)a, r30, (void*)r25, (unsigned long)r27);
     fn_8007E434(res);
     fn_800F53D0(s);
@@ -655,7 +679,6 @@ extern "C" long fn_800F6A10(void* self, SCR_tt_Task_* t) {
     return (t->flags & 0x2000) ? 1 : 2;
 }
 
-// NONMATCHING: 87.0% logic follows the asm; register/block layout differs
 extern "C" char* fn_800F6A3C(char* pc) {
     void* cur;
     SKL_TAKE(cur);
@@ -664,7 +687,6 @@ extern "C" char* fn_800F6A3C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.5% logic follows the asm; register/block layout differs
 extern "C" char* fn_800F6B18(char* pc) {
     void* cur;
     SKL_TAKE(cur);
@@ -673,7 +695,6 @@ extern "C" char* fn_800F6B18(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.5% logic follows the asm; register/block layout differs
 extern "C" char* fn_800F6BEC(char* pc) {
     long v = fn_8007E2C0();
     SKL_ADVANCE();
@@ -681,7 +702,6 @@ extern "C" char* fn_800F6BEC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.8% logic follows the asm; register/block layout differs
 extern "C" char* fn_800F6CC0(char* pc) {
     long a = fn_8007E2C0();
     long b = fn_8007E2C0();

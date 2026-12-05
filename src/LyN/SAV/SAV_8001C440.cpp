@@ -30,43 +30,51 @@ void GDK_images_CompressXo2(unsigned long* src, unsigned long* dst, unsigned lon
 }
 
 // 2x vertical downscale: each output word averages the word and the one a row below
-// NONMATCHING: 86% row loop and reload order differ (target keeps a dead counter)
+// NONMATCHING: 95% register allocation differs (target keeps the row counter in r30 and the stride in r10)
 void GDK_images_CompressYo2(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h) {
-    for (unsigned long row = h >> 1; row != 0; row--) {
-        unsigned long* q = src + w;
-        for (unsigned long c = w; c != 0; c--) {
-            unsigned long p = *src;
-            unsigned long r = *q;
-            src++;
-            q++;
-            unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((r & 0xFF00FF00) >> 1);
-            unsigned long lo = ((p & 0x00FF00FF) + (r & 0x00FF00FF)) >> 1;
-            *dst = hi & 0xFF00FF00;
-            *dst = *dst | (lo & 0x00FF00FF);
-            dst++;
+    unsigned long rows = h >> 1;
+    if (rows != 0) {
+        while (rows--) {
+            unsigned long c = w;
+            unsigned long* q = src + w;
+            while (c--) {
+                unsigned long p = *src;
+                unsigned long r = *q;
+                src++;
+                q++;
+                unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((r & 0xFF00FF00) >> 1);
+                unsigned long lo = ((p & 0x00FF00FF) + (r & 0x00FF00FF)) >> 1;
+                *dst = hi & 0xFF00FF00;
+                *dst = *dst | (lo & 0x00FF00FF);
+                dst++;
+            }
+            src += w;
         }
-        src += w;
     }
 }
 
 // vertical downscale, then the RGB bytes of each output word are inverted (alpha kept)
-// NONMATCHING: 87% row loop structure and register allocation differ
+// NONMATCHING: 95% register allocation differs (target keeps the row counter in r30 and the stride in r10)
 extern "C" void fn_8001C580(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h) {
-    for (unsigned long row = h >> 1; row != 0; row--) {
-        unsigned long* q = src + w;
-        for (unsigned long c = w; c != 0; c--) {
-            unsigned long p = *src;
-            unsigned long r = *q;
-            src++;
-            q++;
-            unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((r & 0xFF00FF00) >> 1);
-            unsigned long lo = ((p & 0x00FF00FF) + (r & 0x00FF00FF)) >> 1;
-            *dst = hi & 0xFF00FF00;
-            *dst = *dst | (lo & 0x00FF00FF);
-            *dst = (~*dst & 0x00FFFFFF) | (*dst & 0xFF000000);
-            dst++;
+    unsigned long rows = h >> 1;
+    if (rows != 0) {
+        while (rows--) {
+            unsigned long c = w;
+            unsigned long* q = src + w;
+            while (c--) {
+                unsigned long p = *src;
+                unsigned long r = *q;
+                src++;
+                q++;
+                unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((r & 0xFF00FF00) >> 1);
+                unsigned long lo = ((p & 0x00FF00FF) + (r & 0x00FF00FF)) >> 1;
+                *dst = hi & 0xFF00FF00;
+                *dst = *dst | (lo & 0x00FF00FF);
+                *dst = (~*dst & 0x00FFFFFF) | (*dst & 0xFF000000);
+                dst++;
+            }
+            src += w;
         }
-        src += w;
     }
 }
 
@@ -146,12 +154,14 @@ extern "C" void fn_8001C87C(unsigned long* src, unsigned long* dst, unsigned lon
     }
 }
 
-// NONMATCHING: 87% register allocation and operand order differ
+// NONMATCHING: 87% register allocation differs (target loads the word into r0, the count stays in r5)
 extern "C" void fn_8001C8B8(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c) {
     unsigned long cq = (c & 0x00FEFEFE) >> 1;
-    for (; count != 0; count--) {
+    while (count--) {
         unsigned long s = *src;
-        *dst = cq + (s & 0xFF000000) + ((s & 0x00FEFEFE) >> 1);
+        unsigned long alpha = s & 0xFF000000;
+        unsigned long half = (s & 0x00FEFEFE) >> 1;
+        *dst = (cq + alpha) + half;
         src++;
         dst++;
     }
@@ -243,17 +253,15 @@ extern "C" void fn_800403C4(char* heap, void* p);
 // weight table for one axis (macro: a helper function would be a separate symbol)
 #define GDK_CS_BUILD_TABLE(t, n, step, last) do {     unsigned long acc_ = 0;     for (unsigned long i_ = 0; i_ < (n); i_++) {         (t)[i_].start = acc_ >> 8;         unsigned long f_ = acc_ & 0xFF;         acc_ += (step);         (t)[i_].w0 = 0x100 - f_;         (t)[i_].end = acc_ >> 8;         if ((t)[i_].end == (t)[i_].start) {             (t)[i_].w0 = (t)[i_].w0 - (0x100 - (acc_ & 0xFF));         } else {             (t)[i_].wn = acc_ & 0xFF;         }     }     (t)[(n) - 1].end = (last) - 1;     (t)[(n) - 1].wn = 0xFF; } while (0)
 
-// NONMATCHING: 78% register allocation and loop layout in the accumulation (1092 of 1024 bytes); logic follows asm
+// NONMATCHING: 83% register allocation and loop layout differ (1080 of 1024 bytes); logic follows asm
 void GDK_images_ConvertSize32(void* dst_v, unsigned short dst_w, unsigned short dst_h, void* src_v, unsigned short src_w, unsigned short src_h) {
-    unsigned char* dst = (unsigned char*)dst_v;
-    unsigned char* src = (unsigned char*)src_v;
     if (dst_w == src_w && dst_h == src_h) {
         memcpy(dst_v, src_v, (unsigned long)dst_w * dst_h * 4);
         return;
     }
     CS_Wt* cols = (CS_Wt*)fn_8001CBD8(lbl_804A807C, dst_w * 0x10);
-    long sx = ((long)src_w << 8) / (long)dst_w;
     CS_Wt* rows = (CS_Wt*)fn_8001CBD8(lbl_804A807C, dst_h * 0x10);
+    long sx = ((long)src_w << 8) / (long)dst_w;
     if ((unsigned long)sx >= 0x10000) {
         unsigned long half = (unsigned long)(src_w >> 1);
         void* tmp = fn_80040290(lbl_804A807C, half * src_h * 4);
@@ -274,6 +282,8 @@ void GDK_images_ConvertSize32(void* dst_v, unsigned short dst_w, unsigned short 
     GDK_CS_BUILD_TABLE(cols, dst_w, sx, src_w);
     GDK_CS_BUILD_TABLE(rows, dst_h, sy, src_h);
     unsigned long div = (unsigned long)sx * (unsigned long)sy;
+    unsigned char* dst = (unsigned char*)dst_v;
+    unsigned char* src = (unsigned char*)src_v;
     for (unsigned long y = 0; y < dst_h; y++) {
         CS_Wt* ry = &rows[y];
         for (unsigned long x = 0; x < dst_w; x++) {
@@ -361,26 +371,32 @@ float f32_Limit(register float a, register float b, register float c) {
 
 // dispatch on the low byte of mode: 0, 1, 2 select a flag bit; flag != 0 adds 0x50
 extern "C" void fn_80011884(unsigned long a, unsigned long b, unsigned long c, unsigned long d, unsigned long flags);
-// NONMATCHING: 62% mode dispatch compiled differently (compare chain)
 extern "C" void fn_8001D158(unsigned long a, unsigned long b, unsigned long c, unsigned long d, unsigned char mode, unsigned long flag) {
     unsigned long f = (flag != 0) ? 0x50 : 0;
-    if (mode == 0) {
+    switch (mode) {
+    case 0:
         fn_80011884(a, (unsigned short)b, (unsigned short)c, d, f | 1);
-    } else if (mode == 1) {
+        break;
+    case 1:
         fn_80011884(a, (unsigned short)b, (unsigned short)c, d, f | 2);
-    } else if (mode == 2) {
+        break;
+    case 2:
         fn_80011884(a, (unsigned short)b, (unsigned short)c, d, f | 4);
+        break;
     }
 }
 
 extern "C" void fn_800119A4(unsigned long e, unsigned short b, unsigned short c, unsigned long a, unsigned long flags);
-// NONMATCHING: 67% mode dispatch compiled differently (tail-call setup)
 extern "C" void fn_8001D1B8(unsigned long a, unsigned char mode, unsigned long b, unsigned long c, unsigned long d) {
-    if (mode == 0) {
+    switch (mode) {
+    case 0:
         fn_800119A4(d, (unsigned short)b, (unsigned short)c, a, 1);
-    } else if (mode == 1) {
+        break;
+    case 1:
         fn_800119A4(d, (unsigned short)b, (unsigned short)c, a, 2);
-    } else if (mode == 2) {
+        break;
+    case 2:
         fn_800119A4(d, (unsigned short)b, (unsigned short)c, a, 4);
+        break;
     }
 }

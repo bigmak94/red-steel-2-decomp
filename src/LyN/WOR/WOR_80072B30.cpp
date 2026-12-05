@@ -136,6 +136,7 @@ public:
     virtual long v7(long);                 // +0x24
     virtual void v8(long);                 // +0x28
     unsigned long flags4;                  // +0x04
+    char pad08[4];
     WOR* p0C;                              // +0x0C current world
     unsigned long n10;                     // +0x10 world count
     unsigned long n14;                     // +0x14 saved world count
@@ -163,17 +164,20 @@ public:
     unsigned long f4070;
     char pad4074[0x4094 - 0x4074];
     WOR** p4094;
-    unsigned short* p4098;
+    short* p4098;
     unsigned long n409C;
     WOR** p40A0;
     unsigned long n40A4;
     unsigned long f40A8;
     char* p40AC;
     unsigned long f40B0;
+    char pad40B4[0x40BC - 0x40B4];
     ViD_List list40BC;                     // OBJ*
     char pad40CC[0x40E4 - 0x40CC];
     ViD_List list40E4;                     // OBJ*
+    char pad40F4[4];
     ViD_List list40F8;                     // OBJ*
+    char pad4108[4];
     unsigned long f410C;
     char pad4110[0x4124 - 0x4110];
     char pad4124[0x4174 - 0x4124];
@@ -323,7 +327,7 @@ extern "C" long fn_80072D20(void* self, unsigned long* a, float* b, unsigned lon
 }
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 96.1% extra instruction after the final virtual call
+// NONMATCHING: 96.3% extra instruction after the final virtual call
 void* ViD::b_LoadList_Preload(unsigned long id, WOL_Base** out) {
     WOL_Base* tmp = 0;
     fn_800312A4(id, &tmp, f2020, 0, 0);
@@ -334,20 +338,19 @@ void* ViD::b_LoadList_Preload(unsigned long id, WOL_Base** out) {
 }
 
 // unload pass: drop worlds of the current list that are not in the new one
-// NONMATCHING: 87.4% branch layout and register allocation in the flush passes
+// NONMATCHING: 91.1% pooled member-pointer constants (one lis per compare) and register allocation in the flush passes
 long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned long c, WOL_Base* d) {
-    bool r30 = (n202C == 0);
+    bool r30 = (n202C != 0);
     unsigned long r25 = 0;
     for (unsigned long i = 0; i < n10; i++) {
         bool remove = true;
-        WOR* w = arr18[i];
-        if (w != 0 && (a != 0 || cbA == &ViD::LoadList_ActionEnd)) {
+        if (arr18[i] != 0 && (a != 0 || cbA == &ViD::LoadList_ActionEnd)) {
             unsigned long local = 0;
-            long r18 = fn_801ABC0C((char*)this + 0x4074, *(unsigned long*)w, &local);
+            long r18 = fn_801ABC0C((char*)this + 0x4074, *(unsigned long*)arr18[i], &local);
             WOL_Base* it = (WOL_Base*)d->v3();
             while (it->v3() != 0) {
                 void* ret = it->v1();
-                if (*(unsigned long*)w == *(unsigned long*)ret) {
+                if (*(unsigned long*)arr18[i] == *(unsigned long*)ret) {
                     if (r18 == 0) {
                         remove = false;
                     } else if (b == 0) {
@@ -365,7 +368,7 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
                 WOL_Base* it2 = (WOL_Base*)p4064->v3();
                 while (it2->v3() != 0) {
                     void* ret2 = it2->v1();
-                    if (*(unsigned long*)w == *(unsigned long*)ret2) {
+                    if (*(unsigned long*)arr18[i] == *(unsigned long*)ret2) {
                         remove = true;
                         break;
                     }
@@ -375,7 +378,7 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
             }
         }
         if (remove) {
-            p40A0[r25] = w;
+            p40A0[r25] = arr18[i];
             r25++;
             arr18[i] = arr18[n10 - 1];
             arr18[n10 - 1] = 0;
@@ -391,10 +394,9 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
         while (i < n10) {
             bool r18 = true;
             WOL_Base* it = (WOL_Base*)p2030->v3();
-            WOR* w = arr18[i];
             while (it->v3() != 0) {
                 void* ret = it->v1();
-                if (*(unsigned long*)w == *(unsigned long*)ret) {
+                if (*(unsigned long*)arr18[i] == *(unsigned long*)ret) {
                     r18 = false;
                     break;
                 }
@@ -402,7 +404,7 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
             }
             if (it != 0) it->v0(1);
             if (r18) {
-                p4094[n409C] = w;
+                p4094[n409C] = arr18[i];
                 n409C++;
                 arr18[i] = arr18[n10 - 1];
                 arr18[n10 - 1] = 0;
@@ -436,11 +438,11 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
                 }
             }
             if (r8) {
-                if (o->f18 & 2) {
-                    o->owner80 = 0;
-                } else {
+                if (!(o->f18 & 2)) {
                     OBJ* tmp = o;
                     fn_80025230(&list40F8, &tmp);
+                } else {
+                    o->owner80 = 0;
                 }
             }
         }
@@ -465,12 +467,13 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
     unsigned long r18 = n409C;
     if (r18 != 0) {
         void* info = fn_80007368(lbl_804A807C);
-        p4098 = (unsigned short*)fn_800400DC(lbl_804A807C, r18 * 2, *(unsigned long*)((char*)info + 0x24));
-        for (unsigned long k = 0; k < r18; k++) p4098[k] = (unsigned short)-1;
+        p4098 = (short*)fn_800400DC(lbl_804A807C, r18 * 2, *(unsigned long*)((char*)info + 0x24));
+        for (unsigned long k = 0; k < r18; k++) p4098[k] = (short)-1;
     }
     return 1;
 }
 
+// NONMATCHING: 95.7% register allocation in the register loop
 long ViD::b_LoadList_RegisterWorlds(unsigned long a, unsigned long* b, unsigned long c, WOL_Base* d) {
     n14 = n10;
     cnt4060 = 0;
@@ -483,8 +486,11 @@ long ViD::b_LoadList_RegisterWorlds(unsigned long a, unsigned long* b, unsigned 
             long r3 = fn_801ABC0C((char*)this + 0x4074, *(unsigned long*)ret2, &local);
             bool flag = true;
             if (r3 != 0) {
-                if (b == 0) flag = (lbl_8054D120 != 0);
-                else if (local < c && b[local] == 0) flag = false;
+                if (b != 0) {
+                    if (local < c && b[local] == 0) flag = false;
+                } else {
+                    flag = (lbl_8054D120 != 0);
+                }
             }
             if (flag) {
                 unsigned long id = *(unsigned long*)it->v1();
@@ -494,14 +500,16 @@ long ViD::b_LoadList_RegisterWorlds(unsigned long a, unsigned long* b, unsigned 
                     stored = 0;
                     for (unsigned long k = 0; k < n409C; k++) {
                         if ((unsigned long)p4094[k] == *(unsigned long*)res) {
-                            p4098[k] = (unsigned short)cnt4060;
+                            short idx = (short)cnt4060;
+                            p4098[k] = idx;
                             break;
                         }
                     }
                 }
-                if (cnt4060 < 0x800) {
-                    idArr2060[cnt4060] = stored;
-                    cnt4060++;
+                unsigned long cnt = cnt4060;
+                if (cnt < 0x800) {
+                    idArr2060[cnt] = stored;
+                    cnt4060 = cnt + 1;
                 }
             }
         }
@@ -511,7 +519,6 @@ long ViD::b_LoadList_RegisterWorlds(unsigned long a, unsigned long* b, unsigned 
     return 1;
 }
 
-// NONMATCHING: 99.9% register allocation
 void ViD::LoadList_CancelWorlds() {
     for (unsigned long i = n10; i < n14; i++) {
         WOR* w = arr18[i];
@@ -524,15 +531,17 @@ void ViD::LoadList_CancelWorlds() {
     fn_80025120((char*)this + 0x4124);
 }
 
-// NONMATCHING: 81.8% extra instructions in the Flush/Register call sequence
 long ViD::b_LoadList_Prepare(unsigned long a, unsigned long* b, unsigned long c) {
     WOL_Base* d = (n202C != 0) ? p2028 : p4064;
     StopRayCastOptim();
-    if (!b_LoadList_FlushWorlds(a, b, c, d)) return 0;
-    return b_LoadList_RegisterWorlds(a, b, c, d) ? 1 : 0;
+    long ret = 0;
+    if (b_LoadList_FlushWorlds(a, b, c, d)) {
+        if (b_LoadList_RegisterWorlds(a, b, c, d)) ret = 1;
+    }
+    return ret;
 }
 
-// NONMATCHING: 90.7% loop block layout
+// NONMATCHING: 90.8% loop block layout
 void ViD::LoadList_Duplicated(unsigned long a, bool b) {
     if (!b) {
         for (unsigned long i = 0; i < list40F8.count; i++) {
@@ -567,7 +576,7 @@ void ViD::LoadList_Duplicated(unsigned long a, bool b) {
     }
 }
 
-// NONMATCHING: 90.8% loop register allocation
+// NONMATCHING: 90.9% loop register allocation
 void ViD::FlushAsyncDestroy() {
     for (unsigned long i = 0; i < list4174.count; i++) {
         OBJ* o = ViD_AtOBJ(list4174, i);
@@ -593,7 +602,7 @@ void ViD::FlushDynID() {
     fn_80025170(&lbl_8054DD84->list4188);
 }
 
-// NONMATCHING: 96.4% extra reloads of the global list head
+// NONMATCHING: 96.6% extra reloads of the global list head
 void ViD::LoadList_End(unsigned long a, unsigned long b) {
     unsigned long r8 = 0;
     for (unsigned long i = n10; i < n14; i++) {
@@ -652,13 +661,11 @@ void ViD::LoadList_End(unsigned long a, unsigned long b) {
     lbl_8054DD80->DestroyAllTmpBuf();
 }
 
-// NONMATCHING: 99.7% branch layout
 void ViD::LoadList_SwitchContext() {
     if (state2048 == 1) state2048 = 2;
     else state2048 = 1;
 }
 
-// NONMATCHING: 99.0% register allocation
 void ViD::LoadList_ActionPrepare() {
     f410C = 0x40E5;
     b_LoadList_Prepare(1, (unsigned long*)f4070, f406C);
@@ -703,7 +710,7 @@ void ViD::LoadList_ActionDestroy() {
     }
 }
 
-// NONMATCHING: 93.9% callback clear and flag handling
+// NONMATCHING: 94.1% callback clear and flag handling
 void ViD::LoadList_ActionEnd() {
     if (f203C == 0 && f2038 == 0) return;
     if (f40A8 != 0) lbl_8054E004->v8(5, 0);
@@ -742,7 +749,7 @@ void ViD::LoadList_ActionEnd() {
     state2048 = 2;
 }
 
-// NONMATCHING: 84.3% switch lowering and branch layout
+// NONMATCHING: 98.3% inner loop register allocation
 void ViD::LoadList_MemoryDefragmentation() {
     SnP_Manager::po_GetManager()->CleanAllInactiveRef();
     if (n202C != 0) {
@@ -750,14 +757,18 @@ void ViD::LoadList_MemoryDefragmentation() {
             OBJ* o = ViD_AtOBJ(list40BC, r26);
             o->CleanIfOld(1);
             if (o->f08 != 0) o->ReallocateHierarchy();
-            for (unsigned long r24 = 0; r24 < o->list2C.count; r24++) {
+            unsigned long r24, n2C = o->list2C.count;
+            for (r24 = 0; r24 < n2C; r24++) {
                 WOL_Base* elt = *(WOL_Base**)(o->list2C.data + r24 * o->list2C.stride);
-                unsigned short typ = *(unsigned short*)((char*)elt + 0xA);
-                if (typ == 0x15) {
+                long typ = *(unsigned short*)((char*)elt + 0xA);
+                switch (typ) {
+                case 0x15:
                     ((DYN*)elt)->DestroyReportList();
-                } else if (typ == 0xA) {
+                    break;
+                case 0xA:
                     elt->v4();
-                } else if (typ == 3) {
+                    break;
+                case 3: {
                     char* r28 = (char*)elt->v46(0);
                     if (r28 != 0) {
                         unsigned long r30 = 0;
@@ -772,6 +783,8 @@ void ViD::LoadList_MemoryDefragmentation() {
                             r30 += 4;
                         }
                     }
+                    break;
+                }
                 }
             }
         }
@@ -780,70 +793,74 @@ void ViD::LoadList_MemoryDefragmentation() {
     LoadList_SwitchContext();
 }
 
+#pragma dont_inline on
 // fn_80073898 (DYN pool): unlink a dyn element from its pool block; frees the block when empty
-// NONMATCHING: 82.3% free-list insert branch layout and register allocation
+// NONMATCHING: 92.1% out-of-line self call, free-list insert branch layout and register allocation
 extern "C" void* fn_80073898(void* self, short flag) {
-    if (self == 0) return self;
-    fn_80025044((char*)self + 0x2C, -1);
-    if (flag <= 0) return self;
-    TOOdynpool* pool = lbl_8054DD94;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        TOOdynblock* e = pool->data[i];
-        unsigned long k = (unsigned long)((char*)self - e->base) / 0x9C;
-        bool freed = false;
-        if (k < e->cap) {
-            unsigned long head = e->head;
-            if (head == 0xFFFFFFFFUL || head > k) {
-                *(unsigned long*)(e->base + k * 0x9C) = head;
-                e->head = k;
-            } else {
-                unsigned long prev = head;
-                unsigned long cur = *(unsigned long*)(e->base + head * 0x9C);
-                while (cur != 0xFFFFFFFFUL && cur < k) {
-                    prev = cur;
-                    cur = *(unsigned long*)(e->base + cur * 0x9C);
+    if (self != 0) {
+        fn_80025044((char*)self + 0x2C, -1);
+        if (flag > 0) {
+            TOOdynpool* pool = lbl_8054DD94;
+            for (unsigned long i = 0; i < pool->count; i++) {
+                TOOdynblock* e = pool->data[i];
+                unsigned long k = (unsigned long)((char*)self - e->base) / 0x9C;
+                bool freed = false;
+                if (k < e->cap) {
+                    unsigned long head = e->head;
+                    if (head == 0xFFFFFFFFUL || k < head) {
+                        *(unsigned long*)(e->base + k * 0x9C) = head;
+                        e->head = k;
+                    } else {
+                        unsigned long prev = head;
+                        unsigned long cur = *(unsigned long*)(e->base + head * 0x9C);
+                        while (cur != 0xFFFFFFFFUL && cur < k) {
+                            prev = cur;
+                            cur = *(unsigned long*)(e->base + cur * 0x9C);
+                        }
+                        *(unsigned long*)(e->base + prev * 0x9C) = k;
+                        *(unsigned long*)(e->base + k * 0x9C) = cur;
+                    }
+                    e->count--;
+                    freed = true;
                 }
-                *(unsigned long*)(e->base + prev * 0x9C) = k;
-                *(unsigned long*)(e->base + k * 0x9C) = cur;
-            }
-            e->count--;
-            freed = true;
-        }
-        if (!freed) continue;
-        if (e->count != 0) return self;
-        TOOdynblock* e2 = pool->data[i];
-        if (e2 != 0 && e2->count != 0) {
-            unsigned long r25 = e2->head;
-            unsigned long r27 = 0;
-            for (unsigned long r26 = 0; r26 < e2->cap; r26++, r27 += 0x9C) {
-                if (r25 != 0xFFFFFFFFUL && r26 >= r25) {
-                    r25 = *(unsigned long*)(e2->base + r25 * 0x9C);
-                } else {
-                    fn_80073898(e2->base + r27, -1);
+                if (!freed) continue;
+                if (e->count != 0) goto done;
+                TOOdynblock* e2 = pool->data[i];
+                if (e2 != 0 && e2->count != 0) {
+                    unsigned long r25 = e2->head;
+                    unsigned long r27 = 0;
+                    for (unsigned long r26 = 0; r26 < e2->cap; r26++, r27 += 0x9C) {
+                        if (r25 == 0xFFFFFFFFUL || r26 < r25) {
+                            fn_80073898(e2->base + r27, -1);
+                        } else {
+                            r25 = *(unsigned long*)(e2->base + r25 * 0x9C);
+                        }
+                    }
+                    e2->head = 0;
+                    e2->count = 0;
                 }
+                fn_800403C4(lbl_804A807C, pool->data[i]);
+                if (i != pool->count - 1) memcpy(&pool->data[i], &pool->data[pool->count - 1], 4);
+                unsigned long nc = pool->count - 1;
+                if (nc > pool->max) {
+                    pool->count = nc;
+                    void* p = fn_80040610(lbl_804A807C, pool->data, nc * 4, 0x10);
+                    if (!(nc != 0 && p == 0)) {
+                        pool->data = (TOOdynblock**)p;
+                        pool->max = nc;
+                    }
+                }
+                pool->count = nc;
+                goto done;
             }
-            e2->head = 0;
-            e2->count = 0;
+            fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
         }
-        fn_800403C4(lbl_804A807C, pool->data[i]);
-        if (i != pool->count - 1) memcpy(&pool->data[i], &pool->data[pool->count - 1], 4);
-        unsigned long nc = pool->count - 1;
-        if (nc > pool->max) {
-            pool->count = nc;
-            void* p = fn_80040610(lbl_804A807C, pool->data, nc * 4, 0x10);
-            if (!(nc != 0 && p == 0)) {
-                pool->data = (TOOdynblock**)p;
-                pool->max = nc;
-            }
-        }
-        pool->count = nc;
-        return self;
     }
-    fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
+done:
     return self;
 }
+#pragma dont_inline reset
 
-// fn_80073E84: lock-protected nesting counter (lbl_8054EAA8)
 // NONMATCHING: 96.1% lock counter codegen
 extern "C" void fn_80073E84(long on) {
     fn_80024D20(lbl_8052F9E8);

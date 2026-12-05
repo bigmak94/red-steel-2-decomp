@@ -205,12 +205,13 @@ extern "C" char* fn_800DCE68(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 66% li r0,1 hoisted above the stw of the value (store scheduling; logic verified)
+#pragma scheduling off
 extern "C" void fn_800DCE50(PHOTO_Rec_* r, long v) {
     if (r == 0) return;
     r->val = v;
     r->flag = 1;
 }
+#pragma scheduling reset
 
 extern "C" char* fn_800DCEC0(char* pc) {
     fn_800DCEA8((PHOTO_Rec_*)fn_8007E2C0());
@@ -230,12 +231,13 @@ extern "C" char* fn_800DCF10(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 70% li r0,1 hoisted above the sth, extsh done in place (store scheduling; logic verified)
+#pragma scheduling off
 extern "C" void fn_800DCEF4(PHOTO_Rec_* r, long v) {
     if (r == 0) return;
     r->sval = (short)v;
     r->flag2 = 1;
 }
+#pragma scheduling reset
 
 extern "C" long fn_800DCF50(PHOTO_Rec2_* r) {
     if (r != 0) return (long)r->sval;

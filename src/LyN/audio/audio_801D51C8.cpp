@@ -64,6 +64,7 @@ extern "C" void fn_8002DD9C(void* out, void** h, unsigned char c, const char* s)
 void Priv_ReadDOEi32(unsigned long* out, void** h, unsigned char c, const char* s);
 void Priv_ReadDOEf32(float* out, void** h, unsigned char c, const char* s);
 extern "C" void fn_800403C4(void* heap, void* p);
+extern "C" float __fabsf(float);
 extern "C" void fn_801B7D80(void* self, long flags);
 extern "C" void fn_801B7D5C(void* self);
 extern "C" void fn_801B7E9C(void* self, const void* o);
@@ -82,14 +83,14 @@ void SLib_aux_chorus::MixCopy(float a, const SLib_aux& x, float b, const SLib_au
                   reinterpret_cast<const SLib_aux_chorus_wii*>(reinterpret_cast<const char*>(&y) + 0x2c));
 }
 
-// NONMATCHING: 58.9% __fabs yields an frsp the target does not have (float fabs), and the load/store order of the fields differs
 // Converts the eax chorus block to the wii layout (field 4 scaled by 1000, field 10 is |f14|).
 void SLib_aux_chorus::Convert(SLib_aux_chorus_wii* out, const SLib_aux_chorus_eax* in) {
     if (out == 0) return;
+    float a = __fabsf(in->f14);
     out->w0 = in->w0;
-    out->f8 = in->f10;
     out->fC = in->fC;
-    out->f10 = __fabs(in->f14);
+    out->f8 = in->f10;
+    out->f10 = a;
     out->f4 = 1000.0f * in->f18;
 }
 
@@ -241,11 +242,14 @@ extern "C" void fn_801D5720(char* self) {}
 
 extern "C" void fn_801D5724(char* self, const void* o) { fn_801B7E9C(self, o); }
 
-// NONMATCHING: 58.3% the target computes the equality as a 9-instruction neg/or/srawi/nor sequence; the best boolean form found is cntlzw-based
+// NONMATCHING: 77.8% the target computes the equality as neg/or/srawi/nor/clrlwi; written as the same bit trick, but the bool return adds a subic/subfe normalisation the target does not have
 bool SLib_aux_distortion::b_IsEqual(const SLib_aux* o) const {
     long b = *(const long*)(reinterpret_cast<const char*>(o) + 4);
     long a = *(const long*)(reinterpret_cast<const char*>(this) + 4);
-    return (a - b) == 0;
+    long d = a - b;
+    long m = d | -d;
+    m >>= 31;
+    return (~m) & 1;
 }
 
 extern "C" void fn_801D574C(char* self, float a, const void* x, float b, const void* y) {}

@@ -61,7 +61,16 @@ struct VMgr_ { virtual void f0(); virtual void f1(); virtual void* f2(long, long
 struct BVO_Holder { char p0[4]; VMgr_* obj; char rest[0x14]; };
 extern BVO_Holder lbl_804C1950;
 
-struct BVO : VT_Base {
+// Polymorphic view of a BVO (same layout, vptr at 0): virtual slots f0..f9 from VT_Base, 10..25 unnamed.
+struct BVO_View : VT_Base {
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual struct BVO* v25(OBJ*, MDF*);
+};
+
+struct BVO {
+    void* vt;                                        // 0x00 vptr (stored by hand in the ctor)
     char p4[0x0a - 4];
     unsigned short s0a;                             // 0x0A
     char p0c[0x18 - 0x0c];
@@ -89,11 +98,6 @@ struct BVO : VT_Base {
     char p74[0x78 - 0x74];
     long l78;
     unsigned char b7c;
-    // virtual slots 10..24 unnamed, 25 = po_Duplicate's factory (byte offset 0x6C)
-    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
-    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
-    virtual BVO* v25(OBJ*, MDF*);
 
     BVO* po_GetNewInstance(OBJ* obj, MDF* mdf);
     ~BVO();
@@ -236,7 +240,7 @@ extern "C" void fn_801757B0(BVO* self, long a, long flag) {
         fn_80025120(&self->a4c);
         fn_80025120(&self->a64);
         fn_80120F5C(self, a, flag);
-        if (a && self) self->f0(1);
+        if (a && self) ((BVO_View*)self)->f0(1);
     }
 }
 
@@ -251,7 +255,8 @@ extern "C" void* fn_801758AC(void* p, short flag) {
 }
 
 // ---- 0x80175918: BVO::~BVO
-// NONMATCHING: 86.3% compiler emits a vptr store that the original destructor does not
+// BVO is not polymorphic in its declaration (vptr stored by hand in fn_801755C8, virtual calls via BVO_View),
+// so the dtor stores no vptr, as in the target.
 BVO::~BVO() {
     fn_80025044(&a64, -1);
     fn_80025044(&a4c, -1);
@@ -260,7 +265,7 @@ BVO::~BVO() {
 // ---- 0x80175984: BVO::po_Duplicate(OBJ*, unsigned long, MDF*)
 // NONMATCHING: 98.4% paired-single copy scheduling and player reload order
 extern "C" BVO* fn_80175984(BVO* self, OBJ* obj, unsigned long flag, MDF* mdf) {
-    BVO* n = self->v25(obj, mdf);
+    BVO* n = ((BVO_View*)self)->v25(obj, mdf);
     if (self->player && n->player) {
         fn_802725E4(n->player, fn_802726B4(self->player));
         BVOPl* src = self->player;
@@ -405,7 +410,7 @@ extern "C" long fn_80175F34(BVO* self) {
 }
 
 // ---- 0x80175F98
-// NONMATCHING: 89.2% register allocation of the player pointer and zero
+// NONMATCHING: 89.2% store order: the target stores p44, copies a, then stores f40 (the compiler puts f40 first)
 extern "C" long fn_80175F98(BVO* self, long a) {
     long zero = 0;
     BVOPl* pl = self->player;
@@ -509,7 +514,7 @@ void* BVO::p_Callback_LoadBVO(LOA_tt_Ref* arg0) {
     long t2 = fn_801216E8(temp_r31, sp10, arg0->u4);
     sp10 = t2;
     if (sp10 == 0) {
-        if (temp_r31) temp_r31->f0(1);
+        if (temp_r31) ((BVO_View*)temp_r31)->f0(1);
         return 0;
     }
     lp = temp_r31->player->f5();

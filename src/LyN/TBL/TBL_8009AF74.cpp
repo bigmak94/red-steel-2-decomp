@@ -272,7 +272,7 @@ long ANI::Load(OBJ* o, unsigned long u, void** pp) {
 }
 
 // ---- 0x8009B704: builds the bone-list tables of a skeleton entry (b = new record, out = previous record slot)
-// NONMATCHING: 88% bone-list loop scheduling and register allocation
+// NONMATCHING: 96% bone-list loop register allocation (k/i counters, cnt registers, bone-branch layout)
 extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
     if (*out != 0) fn_80193D5C(c, *out, 1);
     *out = b;
@@ -281,22 +281,22 @@ extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
     fn_801944E0(a, c, b, 1);
     if (b->flags8 & 0x10) return;
     unsigned long i;
-    TrkTbl* t = 0;
+    TrkTbl* t;
     if (d != 0 && lbl_8054DE40 != 0) {
         for (unsigned long k = 0; k < 5; k++) {
             if (d->s7c[k] == 0) {
                 unsigned long* ctx = fn_802CC540(0);
-                char* heap = lbl_804A807C;
-                unsigned long idx = 0;
-                if (ctx != 0) idx = ctx[*(unsigned long*)(heap + 0x388)];
-                void* sel = *(void**)(heap + 0x3c + idx * 0x2c);
-                d->s7c[k] = fn_800400DC(heap, 0x200, sel);
+                unsigned long idx = ctx ? ctx[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
+                void* sel = *(void**)(lbl_804A807C + 0x3c + idx * 0x2c);
+                d->s7c[k] = fn_800400DC(lbl_804A807C, 0x200, sel);
             }
             SlotHdr* h = (SlotHdr*)d->s7c[k];
             h->u4 &= 0x7fffffff;
             h->u0 = 0;
         }
         t = (TrkTbl*)((char*)d + 0x6c);
+    } else {
+        t = 0;
     }
     for (i = 0; i < b->count4; i++) {
         char* el = b->elems0 + i * 0x20;
@@ -328,7 +328,8 @@ extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
         }
     }
     b->f18 = fn_80196B88(b, 0);
-    if (d == 0 || t == 0) return;
+    if (d == 0) return;
+    if (t == 0) return;
     for (unsigned long k = 0; k < 5; k++) {
         if (d->s7c[k] != 0) {
             BoneList* l = *(BoneList**)((char*)t + 0x10 + k * 4);
@@ -359,7 +360,6 @@ extern "C" DST* __ct__3DSTFv(DST* self) {
 }
 
 // ---- 0x8009BA7C: DST::spo_GetNewDSTInstance(OBJ*, MDF*), static
-// NONMATCHING: 81% heap/size register setup and branch layout of the allocation
 DST* DST::spo_GetNewDSTInstance(OBJ* o, MDF* m) {
     DST* a;
     if (m != 0) {
@@ -367,8 +367,7 @@ DST* DST::spo_GetNewDSTInstance(OBJ* o, MDF* m) {
     } else {
         unsigned long* ctx = fn_802CC540(0);
         char* heap = lbl_804A807C;
-        unsigned long idx = 0;
-        if (ctx != 0) idx = ctx[*(unsigned long*)(heap + 0x388)];
+        unsigned long idx = ctx ? ctx[*(unsigned long*)(heap + 0x388)] : 0;
         void* sel = *(void**)(heap + 0x3c + idx * 0x2c);
         a = (DST*)fn_800400DC(heap, 0xac, sel);
         if (a != 0) a = __ct__3DSTFv(a);

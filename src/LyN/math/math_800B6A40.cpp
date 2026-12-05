@@ -18,6 +18,7 @@ extern "C" void* fn_802653E0(void* self, long flag);
 extern "C" void Duplicate__17K3D_LightInstanceFRC17K3D_LightInstance(void* dst, const void* src);
 extern "C" void fn_800B7A34(void* self);
 extern char lbl_804A807C[0x480];
+extern char lbl_8044D388[0xf8];          // LIG vtable
 extern "C" void* __ct__3LIGFv(void* self);
 
 struct K3D_GraphicInstance;
@@ -47,7 +48,6 @@ struct LIG {
     virtual void fv21(); virtual void fv22(); virtual void fv23(); virtual void fv24();
     virtual void* vf25(void* a, void* b);
 
-    LIG();
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 
     void IFVSetf(long id, float value);
@@ -80,16 +80,22 @@ struct LIG {
     void* sub;                            // 0xF0 per-kind parameter block
 };
 
-// NONMATCHING: 67% the vtable store comes before the base call fn_80120F20 (asm stores the vptr after it)
-LIG::LIG() {
-    fn_80120F20(this);
-    __ct__17K3D_LightInstanceFv(kinst);
-    u0a = 9;
+// LIG constructor: base ctor, vptr stored by hand after it (the implicit store would come first), K3D_LightInstance at +0x20, u16 9.
+extern "C" void* __ct__3LIGFv(void* self) {
+    fn_80120F20(self);
+    *(void**)self = lbl_8044D388;
+    __ct__17K3D_LightInstanceFv((char*)self + 0x20);
+    *(unsigned short*)((char*)self + 0xa) = 9;
+    return self;
 }
 
-// NONMATCHING: 85% the asm dtor body has no vtable store (CodeWarrior emits one here)
-LIG::~LIG() {
-    fn_802653E0(kinst, -1);
+// LIG deleting destructor: no vptr store; flag > 0 frees the block.
+extern "C" void* __dt__3LIGFv(void* self, short flag) {
+    if (self != 0) {
+        fn_802653E0((char*)self + 0x20, -1);
+        if (flag > 0) fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
 }
 
 // Light kind test table (kind byte, parameter offset): 0x1 e8; 0x64 kind 0 +0xC; 0x65 kind 0 +0x1C;

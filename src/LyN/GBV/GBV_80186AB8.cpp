@@ -37,8 +37,16 @@ extern "C" void fn_801871E4(char* self, long idx, MTH_tt_Vector3* v);
 
 // Resolve the pending handle packed in the state word: bit 0 = pending, bit 16 = pool select, bits 1-15 and 17-31 = indices.
 // Macros, not inline functions: CodeWarrior does not inline these (they contain branches), the target has them in place.
-#define GBV_RESOLVE_PENDING() {     unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);     if (v & 1) {         if (v & 0x10000) {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,                                                                   (v & 0xFFFF0000) >> 17, ((v & 0xFFFF) >> 1) & 0xFFFF);         } else {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c,                                                                   (v & 0xFFFF0000) >> 17, ((v & 0xFFFF) >> 1) & 0xFFFF);         }     } }
-
+#define GBV_RESOLVE_PENDING() { char* s_ = (char*)lbl_8054DDF0 + 0x20000; unsigned long v = *(unsigned long*)(s_ + 0x380c); \
+    if (v & 1) { \
+        if (v & 0x10000) { \
+            unsigned long lo_ = v & 0xFFFF; unsigned long hi_ = v & 0xFFFF0000; unsigned long ix_ = (lo_ >> 1) & 0xFFFF; \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, hi_ >> 17, ix_); \
+        } else { \
+            unsigned long lo_ = v & 0xFFFF; unsigned long hi_ = v & 0xFFFF0000; unsigned long ix_ = (lo_ >> 1) & 0xFFFF; \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, hi_ >> 17, ix_); \
+        } \
+    } }
 // Dequeue the current GBV (the next one moves into its place).
 #define GBV_DEQUEUE(item) char* item = (char*)U32(lbl_8054DDF0, 0x2380C);     U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);
 
@@ -72,10 +80,11 @@ extern "C" char* fn_80186B24(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88.9% vtable reload order and frame layout of the vector pair differ
+// NONMATCHING: 89.2% helper pointer reloaded into r3 late and vptr in another register
 extern "C" void fn_80186C00(char* self, MTH_tt_Vector3* v) {
-    MTH_tt_Vector3 a[2];
-    ((GBV_FnVec)VFN(PTR(self, 0x28), 4, 0x34))(PTR(self, 0x28), a);
+    MTH_tt_Vector3 a[3];
+    char* h = PTR(self, 0x28);
+    ((GBV_FnVec)VFN(h, 4, 0x34))(h, a);
     MTH_M_VecCopy(&a[1], v);
     ((GBV_FnVec)VFN(PTR(self, 0x28), 4, 0x10))(PTR(self, 0x28), a);
 }

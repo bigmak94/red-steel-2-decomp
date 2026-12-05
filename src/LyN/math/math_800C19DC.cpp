@@ -216,7 +216,7 @@ extern "C" char* fn_800C2228(char* pc) {
 
 // Rank of the usable neighbour of 'node' whose direction (from the node, normalized) has the largest dot
 // product with 'dir' (normalized); -1 if none is above -2.
-// NONMATCHING: 74.5% vector math written as scalar floats (target uses paired-single ps_sub/ps_madd/ps_sum0), frame and saved registers differ (logic verified)
+// NONMATCHING: 98.2% register numbering differs (r22/r23 roles swapped, dot result in f3 not f0); frame and paired-single sequences match (logic verified)
 extern "C" long fn_800C2304(NET* self, long node, MTH_tt_Vector3* dir) {
     MTH_tt_Vector3 v8;
     MTH_tt_Vector3 d;
@@ -241,11 +241,36 @@ extern "C" long fn_800C2304(NET* self, long node, MTH_tt_Vector3* dir) {
             NET_tt_Node_* t = self->Elem(l->rank);
             if (t->obj != 0) {
                 MTH_tt_Vector3* tp = t->obj->pt_GetTranslation(1);
-                d.x = tp->x - np->x;
-                d.y = tp->y - np->y;
-                d.z = tp->z - np->z;
+                {
+                    register float* _tp = (float*)tp;
+                    register float* _np = (float*)np;
+                    register float* _d = (float*)&d;
+                    asm {
+                        psq_l f1, 0x0(_tp), 0, 0
+                        psq_l f0, 0x0(_np), 0, 0
+                        ps_sub f0, f1, f0
+                        psq_st f0, 0x0(_d), 0, 0
+                        psq_l f1, 0x8(_tp), 1, 0
+                        psq_l f0, 0x8(_np), 1, 0
+                        ps_sub f0, f1, f0
+                        psq_st f0, 0x8(_d), 1, 0
+                    }
+                }
                 fn_80033584(&d, &d);
-                float dot = d.x * v8.x + d.y * v8.y + d.z * v8.z;
+                register float dot;
+                {
+                    register float* _d = (float*)&d;
+                    register float* _v = (float*)&v8;
+                    asm {
+                        psq_l f1, 0x4(_d), 0, 0
+                        psq_l f0, 0x4(_v), 0, 0
+                        psq_l f2, 0x0(_d), 0, 0
+                        ps_mul f1, f1, f0
+                        psq_l f0, 0x0(_v), 0, 0
+                        ps_madd f0, f2, f0, f1
+                        ps_sum0 dot, f0, f1, f1
+                    }
+                }
                 if (dot > best) {
                     best = dot;
                     r = (long)l->rank;

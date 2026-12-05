@@ -253,7 +253,9 @@ void SNF::Global_UnregisterMe() const {
     }
 }
 
-// NONMATCHING: 75% the target copies the 4x4 matrix with interleaved paired singles; register allocation differs
+#define SNF_VecCopy1(d, s) { register char* _d = (char*)(d); register char* _s = (char*)(s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
+// NONMATCHING: 97.5% vector copies use f2 (target f1) and x2c is loaded into f3 (target f0)
 // ---- 0x8017B194 ----
 void SNF::CalcActivatorPosition() {
     MTH_tt_Vector3 local;
@@ -265,21 +267,35 @@ void SNF::CalcActivatorPosition() {
     }
     x1b4 = local.z;
     float f2 = x2c;
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)this + 0x90), &local);
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)this + 0x9c), &local);
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)this + 0x120), &local);
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)this + 0x12c), &local);
+    SNF_VecCopy1((char*)this + 0x90, &local);
+    SNF_VecCopy1((char*)this + 0x9c, &local);
+    SNF_VecCopy1((char*)this + 0x120, &local);
+    SNF_VecCopy1((char*)this + 0x12c, &local);
     local.z = local.z + f2;
     GlobalToLocal((MTH_tt_Vector3*)((char*)this + 0x168), &local);
 
-    MTH_tt_Matrix44* m = (MTH_tt_Matrix44*)((char*)this + 0x174);
     MTH_tt_Matrix44* src = (MTH_tt_Matrix44*)fn_801D3080(x28, -1);
     if (src) {
-        register float* _d = (float*)m;
+        register char* _d = (char*)this;
         register const float* _s = (const float*)src;
-        asm { psq_l f1, 0x0(_s), 0, 0; psq_l f0, 0x8(_s), 0, 0; psq_st f0, 0x8(_d), 0, 0; psq_st f1, 0x0(_d), 0, 0; psq_l f1, 0x10(_s), 0, 0; psq_l f0, 0x18(_s), 0, 0; psq_st f0, 0x18(_d), 0, 0; psq_st f1, 0x10(_d), 0, 0; psq_l f1, 0x20(_s), 0, 0; psq_l f0, 0x28(_s), 0, 0; psq_st f0, 0x28(_d), 0, 0; psq_st f1, 0x20(_d), 0, 0; psq_l f1, 0x30(_s), 0, 0; psq_l f0, 0x38(_s), 0, 0; psq_st f0, 0x38(_d), 0, 0; psq_st f1, 0x30(_d), 0, 0 }
+        asm { psq_l f1, 0x0(_s), 0, 0; psq_l f0, 0x8(_s), 0, 0; psq_st f0, 0x17c(_d), 0, 0; psq_st f1, 0x174(_d), 0, 0; psq_l f1, 0x10(_s), 0, 0; psq_l f0, 0x18(_s), 0, 0; psq_st f0, 0x18c(_d), 0, 0; psq_st f1, 0x184(_d), 0, 0; psq_l f1, 0x20(_s), 0, 0; psq_l f0, 0x28(_s), 0, 0; psq_st f0, 0x19c(_d), 0, 0; psq_st f1, 0x194(_d), 0, 0; psq_l f1, 0x30(_s), 0, 0; psq_l f0, 0x38(_s), 0, 0; psq_st f0, 0x1ac(_d), 0, 0; psq_st f1, 0x1a4(_d), 0, 0 }
     } else {
-        for (int k = 0; k < 16; k++) m->m[k / 4][k % 4] = (k % 5 == 0) ? 1.0f : 0.0f;
+        register char* _d = (char*)this;
+        register float _z = 0.0f;
+        register float _o = 1.0f;
+        register float _t;
+        asm {
+            psq_st _z, 0x17c(_d), 0, 0
+            ps_merge00 _t, _z, _o
+            ps_merge00 _o, _o, _z
+            psq_st _z, 0x18c(_d), 0, 0
+            psq_st _o, 0x174(_d), 0, 0
+            psq_st _t, 0x184(_d), 0, 0
+            psq_st _z, 0x194(_d), 0, 0
+            psq_st _o, 0x19c(_d), 0, 0
+            psq_st _z, 0x1a4(_d), 0, 0
+            psq_st _t, 0x1ac(_d), 0, 0
+        }
     }
 }
 
@@ -356,7 +372,7 @@ extern "C" void fn_8017B314(SNF* self, unsigned long idx) {
     }
 }
 
-// NONMATCHING: 89% channel-volume block layout and register allocation differ
+// NONMATCHING: 91% kind==4 test is compared twice (target branches on kind-2<=1 straight to the 0/1 calls); register allocation differs
 // ---- 0x8017B534 ----
 typedef void (*SNF_VecFn)(void*, MTH_tt_Vector3*);
 
@@ -420,10 +436,10 @@ void SNF::ApplyCurrZoneSettings(unsigned long idx) {
             GetOccluderDoorProgression(slot27);
             break;
         default:
-            ClearCurrentResult(idx);
             slot27 = 0;
             slot29 = 0;
             slot28 = 0;
+            ClearCurrentResult(idx);
             break;
         }
     } else if (kind0 == 3) {
@@ -457,18 +473,18 @@ void SNF::ApplyCurrZoneSettings(unsigned long idx) {
     }
 
     for (unsigned long k = 0; k < 2; k++) {
-        SLib_instance* ch = *(SLib_instance**)(sub + 0x0c + k * 4);
-        if (ch == 0) continue;
-        ch->x78 += *(unsigned long*)(sub + 0x30 + k * 4);
+        SLib_instance** chp = (SLib_instance**)(sub + 0x0c + k * 4);
+        if (*chp == 0) continue;
+        (*chp)->x78 += *(unsigned long*)(sub + 0x30 + k * 4);
         if (slot29) {
-            unsigned short kind = ch->x1e0;
+            unsigned short kind = (*chp)->x1e0;
             if ((unsigned long)kind - 2 <= 1 || kind == 4) {
                 if (kind == 4) {
-                    ch->SetChannelVolume(2, *(long*)(sub + 0x48 + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
-                    ch->SetChannelVolume(3, *(long*)(sub + 0x4c + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
+                    (*chp)->SetChannelVolume(2, *(long*)(sub + 0x48 + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
+                    (*chp)->SetChannelVolume(3, *(long*)(sub + 0x4c + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
                 }
-                ch->SetChannelVolume(0, *(long*)(sub + 0x40 + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
-                ch->SetChannelVolume(1, *(long*)(sub + 0x44 + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
+                (*chp)->SetChannelVolume(0, *(long*)(sub + 0x40 + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
+                (*chp)->SetChannelVolume(1, *(long*)(sub + 0x44 + k * 0x10) + *(long*)(sub + 0x30 + k * 4));
             } else {
                 *(unsigned long*)(sub + 0x40 + k * 0x10) = 0;
                 *(unsigned long*)(sub + 0x44 + k * 0x10) = 0;
@@ -477,13 +493,13 @@ void SNF::ApplyCurrZoneSettings(unsigned long idx) {
             }
         } else {
             *(float*)(sub + 0x68 + k * 0xc) = x1b4;
-            SNF_VecFn vf = *(SNF_VecFn*)(*(char**)ch + 0x28);
-            vf(ch, (MTH_tt_Vector3*)(sub + 0x60 + k * 0xc));
+            SNF_VecFn vf = *(SNF_VecFn*)(*(char**)*chp + 0x28);
+            vf(*chp, (MTH_tt_Vector3*)(sub + 0x60 + k * 0xc));
         }
         if (slot28) {
-            unsigned long cur = ch->x7c;
+            unsigned long cur = (*chp)->x7c;
             unsigned long lim = *(unsigned long*)(sub + 0x38 + k * 4);
-            ch->x7c = (cur < lim) ? cur : lim;
+            (*chp)->x7c = (cur < lim) ? cur : lim;
         }
     }
 }
@@ -530,7 +546,7 @@ void SNF::Global_UpdateZoneId(SNF** list, unsigned long n, SNF_tt_GlobalRaycast*
     }
 }
 
-// NONMATCHING: 71% inner-loop block layout and register allocation; frame is 0x30 bytes larger in the target
+// NONMATCHING: 98% register allocation; the target frame is 0x30 bytes larger (unused stack space)
 // ---- 0x8017BBDC ----
 void SNF::Global_GetProximity(unsigned long a, ZON_ASlot_SNDFxBind* bind, SNF** list, unsigned long count) {
     SNF* tbl = (SNF*)lbl_8054DE88[a];
@@ -541,12 +557,13 @@ void SNF::Global_GetProximity(unsigned long a, ZON_ASlot_SNDFxBind* bind, SNF** 
     MTH_TrMatrixVec3Transform(&T[0], (const MTH_tt_TrMatrix*)m, &A[0]);
     MTH_Vec3Add(&T[0], &T[0], (MTH_tt_Vector3*)((char*)m + 0x80));
     tbl->LocalToGlobal(&T[1], &A[1]);
+    SNFProxEntry* ent = &lbl_804B2A28[a * 2];
     for (unsigned long j = 0; j < 2; j++) {
-        SNFProxEntry* e = &lbl_804B2A28[a * 2 + j];
+        SNFProxEntry* e = &ent[j];
         e->s = 0;
-        e->dist = 0.0f;
-        e->flag = 0;
         e->matid = 0xFFFF;
+        e->flag = 0;
+        e->dist = 0.0f;
         for (unsigned long k = 0; k < count; k++) {
             SNF* s = list[k];
             s->x1b8 = a;
@@ -565,47 +582,47 @@ void SNF::Global_GetProximity(unsigned long a, ZON_ASlot_SNDFxBind* bind, SNF** 
     }
 }
 
-// NONMATCHING: 81% zone-state branch layout (the target duplicates the non-match block)
+// NONMATCHING: 99% operand order of the record-address adds only
 // ---- 0x8017BD80 ----
+#define SNF_RecAt(p) ((SNFRec*)((char*)(p) + idx * 0x90))
 void SNF::Global_ApplyCurrZoneSettings(unsigned long idx, const SNF_tt_GlobalRaycast* rc, SNF** list, unsigned long count) {
     SNFProxEntry* ent = &lbl_804B2A28[idx * 2];
     for (unsigned long k = 0; k < count; k++) {
         SNF* s = list[k];
         unsigned long call = 0;
         s->x1b8 = idx;
-        SNFRec* rec = (SNFRec*)((char*)s + idx * 0x90);
         if (rc->s[0].x0 == s) {
-            if (rec->x4e != rc->s[0].xa) {
-                rec->x4e = rc->s[0].xa;
+            if (SNF_RecAt(s)->x4e != rc->s[0].xa) {
+                SNF_RecAt(s)->x4e = rc->s[0].xa;
                 call = 1;
-                rec->x4c = rc->s[0].x8;
+                SNF_RecAt(s)->x4c = rc->s[0].x8;
             }
         } else if (rc->s[0].x0 != 0) {
             if (rc->s[0].x8 == 2) {
-                if (ent[0].s == s || ent[1].s == s) {
-                    if (rec->x4c != 3 || rec->x4e != rc->s[0].xa) {
-                        rec->x4c = 3;
-                        rec->x4e = rc->s[0].xa;
+                if (ent[0].s != s && ent[1].s != s) {
+                    if (SNF_RecAt(s)->x4c != 0) {
+                        SNF_RecAt(s)->x4c = 0;
+                        SNF_RecAt(s)->x4e = 0xFFFF;
                         call = 1;
                     }
                 } else {
-                    if (rec->x4c != 0) {
-                        rec->x4c = 0;
-                        rec->x4e = 0xFFFF;
+                    if (SNF_RecAt(s)->x4c != 3 || SNF_RecAt(s)->x4e != rc->s[0].xa) {
+                        SNF_RecAt(s)->x4c = 3;
+                        SNF_RecAt(s)->x4e = rc->s[0].xa;
                         call = 1;
                     }
                 }
             } else {
-                if (rec->x4c != 0) {
-                    rec->x4c = 0;
-                    rec->x4e = 0xFFFF;
+                if (SNF_RecAt(s)->x4c != 0) {
+                    SNF_RecAt(s)->x4c = 0;
+                    SNF_RecAt(s)->x4e = 0xFFFF;
                     call = 1;
                 }
             }
         } else {
-            if (rec->x4c != 0) {
-                rec->x4c = 0;
-                rec->x4e = 0xFFFF;
+            if (SNF_RecAt(s)->x4c != 0) {
+                SNF_RecAt(s)->x4c = 0;
+                SNF_RecAt(s)->x4e = 0xFFFF;
                 call = 1;
             }
         }
@@ -613,6 +630,7 @@ void SNF::Global_ApplyCurrZoneSettings(unsigned long idx, const SNF_tt_GlobalRay
         s->ApplyCurrZoneSettings(idx);
     }
 }
+#undef SNF_RecAt
 
 // ---- 0x8017BF20 ----
 ZON_ASlot_SNDFxBind::OK3::OK3() {

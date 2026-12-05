@@ -108,7 +108,7 @@ extern "C" void fn_80025B18(void* table, long key, void* entry);
 extern "C" char* fn_800B95B0(char* pc);
 // NONMATCHING: 92.0% pop order of the two long arguments and the float
 extern "C" char* fn_800B969C(char* pc);
-// NONMATCHING: 89.0% VM push: count and top reloads are scheduled differently
+// NONMATCHING: 92.5% handle-prologue base kept in r3 (target r4); hi/lo arg scheduling
 extern "C" char* fn_800B9794(char* pc);
 extern "C" char* lbl_8054DE18;             // VM stack data
 extern "C" char** lbl_8054DE1C;            // VM stack: pointer per slot
@@ -407,15 +407,24 @@ extern "C" char* fn_800B969C(char* pc) {
 }
 
 // VM native: takes the current record out of the script context and pushes its +0x78 word (long).
-// NONMATCHING: 89.0% VM push: count and top reloads are scheduled differently
+// NONMATCHING: 92.5% handle-prologue base kept in r3 (target r4); hi/lo arg scheduling
 extern "C" char* fn_800B9794(char* pc) {
     LIP* rec;
-    LIP_TAKE_CUR(rec);
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380C);
+    if (v_ & 1) {
+        if (v_ & 0x10000) {
+            LIP_Uni* u_ = (LIP_Uni*)lbl_8054DD84;
+            ((LIP_Ctx*)lbl_8054DDF0)->cur = (unsigned long)fn_80076DE4(u_, u_->p0c + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
+        } else {
+            ((LIP_Ctx*)lbl_8054DDF0)->cur = (unsigned long)fn_80076DE4(lbl_8054DD84, ((LIP_Ctx*)lbl_8054DDF0)->p23804 + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
+        }
+    }
+    rec = (LIP*)((LIP_Ctx*)lbl_8054DDF0)->cur;
+    ((LIP_Ctx*)lbl_8054DDF0)->cur = ((LIP_Ctx*)lbl_8054DDF0)->next;
     long v = rec->f78;
     *(long*)(lbl_8054DE18 + lbl_8054DE20) = v;
-    long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return pc + 4;
 }

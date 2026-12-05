@@ -112,9 +112,28 @@ struct SNL_Link {
 
 // ---- Pump of the SCR handle queue (shared by fn_8015D890 / D984 / DA58 / DB48) -------------------------
 // Re-evaluates the current handle (bit 0 = busy), then pops it: cur = handle, handle = next.
-#define SNL_PUMP(cur)                                                                                           char* _b = (char*)lbl_8054DDF0; _b += 0x20000;                                                                   unsigned long _h = U32(_b, 0x380c);                                                                         if (_h & 1) {                                                                                                   if (_h & 0x10000) {                                                                                             char* _vid = lbl_8054DD84;                                                                                  unsigned long _lo = (_h & 0xffff) >> 1;                                                                     unsigned long _hi = (_h & 0xffff0000) >> 17;                                                                U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = (unsigned long)fn_80076DE4(_vid, PTR(_vid, 0xc) + 0x18, _hi, _lo);         } else {                                                                                                        char* _vid = lbl_8054DD84;                                                                                  unsigned long _lo = (_h & 0xffff) >> 1;                                                                     unsigned long _hi = (_h & 0xffff0000) >> 17;                                                                U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = (unsigned long)fn_80076DE4(_vid, PTR(_b, 0x3804) + 0x2c, _hi, _lo);         }                                                                                                       }                                                                                                           char* cur = (char*)U32((char*)lbl_8054DDF0 + 0x20000, 0x380c);                                              U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = U32((char*)lbl_8054DDF0 + 0x20000, 0x3810);
+#define SNL_PUMP(cur) \
+    char* _b = (char*)lbl_8054DDF0 + 0x20000; \
+    unsigned long _h = U32(_b, 0x380c); \
+    if (_h & 1) { \
+        if (_h & 0x10000) { \
+            char* _vid = lbl_8054DD84; \
+            unsigned long _hi = _h & 0xffff0000; \
+            unsigned long _lo = _h & 0xffff; \
+            char* _tab = PTR(_vid, 0xc) + 0x18; \
+            unsigned long _idx = (unsigned short)(_lo >> 1); \
+            U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = (unsigned long)fn_80076DE4(_vid, _tab, _hi >> 17, (unsigned short)_idx); \
+        } else { \
+            unsigned long _lo = _h & 0xffff; \
+            unsigned long _hi = _h & 0xffff0000; \
+            char* _tab = PTR(_b, 0x3804) + 0x2c; \
+            U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = (unsigned long)fn_80076DE4(lbl_8054DD84, _tab, _hi >> 17, (unsigned short)(_lo >> 1)); \
+        } \
+    } \
+    char* cur = (char*)U32((char*)lbl_8054DDF0 + 0x20000, 0x380c); \
+    U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = U32((char*)lbl_8054DDF0 + 0x20000, 0x3810);
 
-// NONMATCHING: 86.5% pump macro: base pointer register and argument order of the SCR handle update
+// NONMATCHING: 91.8% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015D890(char* self) {
     SNL_PUMP(cur)
     lbl_8054DE20 -= 12;
@@ -126,7 +145,7 @@ extern "C" char* fn_8015D890(char* self) {
 
 long SNL_StatusGet_C(SNL* s) { return s->i_GetStatus(); }
 
-// NONMATCHING: 84.4% pump macro: base pointer register and argument order of the SCR handle update
+// NONMATCHING: 90.5% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015D984(char* self) {
     SNL_PUMP(cur)
     fn_8007E434(((SNL*)cur)->i_GetStatus());
@@ -135,18 +154,16 @@ extern "C" char* fn_8015D984(char* self) {
 
 void SNL_Stop_C(SNL* s) { fn_80161048(s); }
 
-// NONMATCHING: 84.1% pump macro: base pointer register and argument order of the SCR handle update
+// NONMATCHING: 90.3% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015DA58(char* self) {
     SNL_PUMP(cur)
     fn_80161048(cur);
     return self + 4;
 }
 
-long SNL_Start_C(SNL* s, long id) {
-    return New__15SLib_InstanceIdFP13SLib_instance(fn_8015FF68(s, id));
-}
+long SNL_Start_C(SNL* s, long id);
 
-// NONMATCHING: 85.2% pump macro: base pointer register and argument order of the SCR handle update
+// NONMATCHING: 92.0% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015DB48(char* self) {
     SNL_PUMP(cur)
     lbl_8054DE20 -= 4;
@@ -155,6 +172,11 @@ extern "C" char* fn_8015DB48(char* self) {
     long id = *(long*)lbl_8054DE1C[n];
     fn_8007E434(SNL_Start_C((SNL*)cur, id));
     return self + 4;
+}
+
+// Defined after its caller: the target calls it out of line (bl), it is not inlined into fn_8015DB48.
+long SNL_Start_C(SNL* s, long id) {
+    return New__15SLib_InstanceIdFP13SLib_instance(fn_8015FF68(s, id));
 }
 
 // NONMATCHING: 99.9% one instruction differs (not analysed further)
@@ -446,17 +468,15 @@ extern "C" void fn_8015E94C(char* L) {
 }
 
 // Re-syncs the frame table of L with its child, then posts the prefetch requests of its entries.
-// NONMATCHING: 89.5% copy-loop layout of the grow path (field reloads, shared E94C call placement)
+// NONMATCHING: 96.7% copy-loop register allocation of the grow path (one spill less)
 extern "C" void fn_8015EC58(char* L) {
     if (U32(L, 0x34) != 0 && PTR(L, 0x30) != 0) {
-        unsigned long N = U32(L, 0x34);
-        unsigned long Cc = U32(PTR(L, 0x30), 0x4);
-        if (Cc == N) {
+        if (U32(PTR(L, 0x30), 0x4) == U32(L, 0x34)) {
             fn_8015E94C(L);
         } else {
-            if (Cc < N) {
+            if (U32(PTR(L, 0x30), 0x4) < U32(L, 0x34)) {
                 char* old38 = PTR(L, 0x38);
-                U32(L, 0x38) = (unsigned long)fn_8001CBD8(lbl_804A807C, Cc * U32(L, 0x4) * 4);
+                U32(L, 0x38) = (unsigned long)fn_8001CBD8(lbl_804A807C, U32(PTR(L, 0x30), 0x4) * U32(L, 0x4) * 4);
                 for (unsigned long k = 0; k < U32(L, 0x4); k++) {
                     for (unsigned long j = 0; j < U32(PTR(L, 0x30), 0x28); j++) {
                         ((unsigned long*)PTR(L, 0x38))[U32(PTR(L, 0x30), 0x4) * k + j] =
@@ -465,10 +485,10 @@ extern "C" void fn_8015EC58(char* L) {
                 }
                 fn_800403C4(lbl_804A807C, old38);
             } else {
-                U32(L, 0x3c) = (unsigned long)fn_800404E8(lbl_804A807C, PTR(L, 0x3c), Cc * U32(L, 0x4) * 4);
-                memset(PTR(L, 0x3c) + U32(L, 0x4) * N * 4, 0, U32(L, 0x4) * (Cc - N) * 4);
+                U32(L, 0x3c) = (unsigned long)fn_800404E8(lbl_804A807C, PTR(L, 0x3c), U32(PTR(L, 0x30), 0x4) * U32(L, 0x4) * 4);
+                memset(PTR(L, 0x3c) + U32(L, 0x4) * U32(L, 0x34) * 4, 0, U32(L, 0x4) * (U32(PTR(L, 0x30), 0x4) - U32(L, 0x34)) * 4);
                 char* old38 = PTR(L, 0x38);
-                U32(L, 0x38) = (unsigned long)fn_8001CBD8(lbl_804A807C, Cc * U32(L, 0x4) * 4);
+                U32(L, 0x38) = (unsigned long)fn_8001CBD8(lbl_804A807C, U32(PTR(L, 0x30), 0x4) * U32(L, 0x4) * 4);
                 for (unsigned long k = 0; k < U32(L, 0x4); k++) {
                     for (unsigned long j = 0; j < U32(L, 0x34); j++) {
                         ((unsigned long*)PTR(L, 0x38))[U32(PTR(L, 0x30), 0x4) * k + j] =
@@ -480,8 +500,8 @@ extern "C" void fn_8015EC58(char* L) {
             fn_8015E94C(L);
         }
     }
-    for (unsigned long q = 0; q < U32(L, 0x4); q++) {
-        char* e = ((char**)PTR(L, 0x8))[q];
+    for (unsigned long q = 0, off = 0; q < U32(L, 0x4); q++, off += 4) {
+        char* e = *(char**)(PTR(L, 0x8) + off);
         if (U32(e, 0x0)) {
             PostRequest__13SLib_prefetchFPC9SLib_fileUlUlUl((void*)PTR(lbl_8054E004, 0xa68), (void*)U32(e, 0x0), 0xff, 0, 0);
         }
@@ -489,12 +509,12 @@ extern "C" void fn_8015EC58(char* L) {
 }
 
 // SNL constructor body.
-// NONMATCHING: 86.9% constant scheduling of the constructor stores
+// NONMATCHING: 91.8% constant scheduling of the constructor stores (li/lis order)
 extern "C" char* fn_8015EE78(char* self) {
     fn_80120F20(self);
     float z = lbl_8054F060;
-    U16(self, 0xa) = 0x29;
     U32(self, 0x0) = (unsigned long)lbl_8044DA50;
+    U16(self, 0xa) = 0x29;
     U32(self, 0x20) = 0;
     U32(self, 0x24) = 0;
     U32(self, 0x50) = 0;

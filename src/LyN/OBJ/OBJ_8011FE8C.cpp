@@ -228,33 +228,34 @@ extern "C" long fn_80120084(OBJHieList* l, unsigned long key) {
 }
 
 // ---- 0x801200C8: index of the record whose u16 id equals key (low 16 bits), or -1.
-// NONMATCHING: 89.5% key mask and loop-index register order (logic verified)
+// NONMATCHING: 89.5% loop-index initialisation scheduled after the key mask (logic verified)
 extern "C" long fn_801200C8(OBJHieList* l, unsigned long key) {
     unsigned long k16 = key & 0xffff;
-    for (unsigned long i = 0; i < l->count; i++) {
+    unsigned long i = 0;
+    for (; i < l->count; i++) {
         if ((unsigned long)OBJ_RecAt(l, i)->id8 == k16) return (long)i;
     }
     return -1;
 }
 
 // ---- 0x80120114: record pointer whose u16 id equals key, or 0.
-// NONMATCHING: 88.9% key mask and loop-index register order (logic verified)
+// NONMATCHING: 89.5% loop-index initialisation scheduled after the key mask (logic verified)
 extern "C" OBJHieRec* fn_80120114(OBJHieList* l, unsigned long key) {
     unsigned long k16 = key & 0xffff;
     for (unsigned long i = 0; i < l->count; i++) {
         OBJHieRec* e = OBJ_RecAt(l, i);
-        if ((unsigned long)e->id8 == k16) return e;
+        if (k16 == (unsigned long)e->id8) return e;
     }
     return 0;
 }
 
 // ---- 0x80120160: u16 @4 of the record whose u16 id equals key, or 0.
-// NONMATCHING: 88.9% key mask and loop-index register order (logic verified)
+// NONMATCHING: 89.5% loop-index initialisation scheduled after the key mask (logic verified)
 extern "C" unsigned short fn_80120160(OBJHieList* l, unsigned long key) {
     unsigned long k16 = key & 0xffff;
     for (unsigned long i = 0; i < l->count; i++) {
         OBJHieRec* e = OBJ_RecAt(l, i);
-        if ((unsigned long)e->id8 == k16) return e->a4;
+        if (k16 == (unsigned long)e->id8) return e->a4;
     }
     return 0;
 }
@@ -449,38 +450,37 @@ extern "C" void fn_801208C0(OBJHieList* self) {
 }
 
 // ---- 0x801209EC: merge the records of src into dst, keeping the owner/child order.
-// NONMATCHING: 82.8% loop layout (goto advance) and register allocation of the merge (logic verified)
+// NONMATCHING: 99.0% register order of the loop index and record pointer (logic verified)
 extern "C" void fn_801209EC(OBJHieList* dst, OBJHieList* src) {
     fn_8011FE8C(dst);
     unsigned long i = 0;
-    while (dst->count != src->count) {
+    for (;;) {
+        if (dst->count == src->count) break;
         OBJHieRec* e = OBJ_RecAt(src, i);
-        long k = fn_80120084(dst, (unsigned long)e->obj);
-        if (k == -1) {
-            OBJ* obj = e->obj;
-            OBJHie* h = obj->hie8;
-            OBJ* owner = h ? h->owner : 0;
-            long pos = 0;
-            if (owner != 0) {
-                long k2 = fn_80120084(src, (unsigned long)owner);
-                if (k2 == -1) {
-                    fn_801117E4(obj, 0, 0);
+        unsigned long k = fn_80120084(dst, (unsigned long)e->obj);
+        if (k == 0xffffffff) {
+            unsigned long pos = 0;
+            if (e->obj->hie8 != 0 && e->obj->hie8->owner != 0) {
+                OBJ* owner = e->obj->hie8->owner;
+                unsigned long k2 = fn_80120084(src, (unsigned long)owner);
+                if (k2 == 0xffffffff) {
+                    fn_801117E4(e->obj, 0, 0);
                     fn_80025548(src, i);
                     i--;
                     goto advance;
                 }
                 if (e->id8 == 0) {
-                    obj->HieDestroy(1, 1);
+                    e->obj->HieDestroy(1, 1);
                     continue;
                 }
-                long k3 = fn_80120084(dst, (unsigned long)obj->hie8->owner);
-                if (k3 == -1) {
+                unsigned long k3 = fn_80120084(dst, (unsigned long)e->obj->hie8->owner);
+                if (k3 == 0xffffffff) {
                     i = (unsigned long)k2;
                     continue;
                 }
                 pos = k3;
             }
-            unsigned long p = (unsigned long)(pos + 1);
+            unsigned long p = pos + 1;
             unsigned long cnt = dst->count;
             for (; p < cnt; p++) {
                 if (OBJ_RecAt(dst, p)->id8 > e->id8) break;
@@ -491,6 +491,7 @@ extern "C" void fn_801209EC(OBJHieList* dst, OBJHieList* src) {
     advance:
         i++;
         if (i == src->count) i = 0;
+        if (dst->count == src->count) break;
     }
     fn_8002517C(dst);
 }

@@ -50,7 +50,7 @@ public:
 class SLib_aux_chorus {
 public:
     void Copy(const SLib_aux* o);
-    bool b_IsEqual(const SLib_aux* o) const;
+    long b_IsEqual(const SLib_aux* o) const;
     static void Convert(SLib_aux_chorus_wii* out, const SLib_aux_chorus_eax* in);
 };
 
@@ -326,12 +326,11 @@ template <> bool SLib_aux_type_supported<SLib_aux_chorus_wii>::b_IsEqual(const S
     return ~((r | -r) >> 31) & 1;
 }
 
-// True when the wii blocks match and the type ids (+4) are equal.
-// NONMATCHING: 88% the bool normalisation of the wii result (clrlwi) is missing
-bool SLib_aux_chorus::b_IsEqual(const SLib_aux* o) const {
+// True when the wii blocks match and the type ids (+4) are equal. Returns long (the target never normalises it as bool).
+long SLib_aux_chorus::b_IsEqual(const SLib_aux* o) const {
     long diff = *(const long*)((const char*)this + 4) - *(const long*)((const char*)o + 4);
     long eq = (long)(((const SLib_aux_type_supported<SLib_aux_chorus_wii>*)((const char*)this + 0x2c))
-        ->b_IsEqual((const SLib_aux_chorus_wii*)((const char*)o + 0x2c)) ? 1 : 0);
+        ->b_IsEqual((const SLib_aux_chorus_wii*)((const char*)o + 0x2c)) & 1);
     long m = (eq | -eq) >> 31;
     long r = diff | ~m;
     return ~((r | -r) >> 31) & 1;

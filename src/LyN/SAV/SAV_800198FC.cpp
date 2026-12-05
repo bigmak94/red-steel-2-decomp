@@ -329,23 +329,62 @@ void BV_Pyramid::GetDistFromAABox(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3
 }
 
 // 0x8001A5C4: distances of the cone's extent along an oriented box (o = rotation rows + translation, h)
-// NONMATCHING: 61% inverse OOBox matrix built in C; target builds it with ps_merge/ps_madds and fixed registers
+// NONMATCHING: 87.6% B (inverse OOBox) built by a paired-single asm block copying the target; tail register allocation and one stack slot differ
 void BV_Pyramid::GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44& o, const MTH_tt_Vector3& h,
                                   float& a, float& b) const {
     // Inverse of the OOBox frame: rows B[i] = column i of the rotation, translation row = -(axis_i . t).
     MTH_tt_Matrix44 B;
-    B.m[0][0] = o.m[0][0]; B.m[0][1] = o.m[1][0]; B.m[0][2] = o.m[2][0]; B.m[0][3] = 0.0f;
-    B.m[1][0] = o.m[0][1]; B.m[1][1] = o.m[1][1]; B.m[1][2] = o.m[2][1]; B.m[1][3] = 0.0f;
-    B.m[2][0] = o.m[0][2]; B.m[2][1] = o.m[1][2]; B.m[2][2] = o.m[2][2]; B.m[2][3] = 0.0f;
-    B.m[3][0] = -(o.m[0][0] * o.m[3][0] + o.m[0][1] * o.m[3][1] + o.m[0][2] * o.m[3][2]);
-    B.m[3][1] = -(o.m[1][0] * o.m[3][0] + o.m[1][1] * o.m[3][1] + o.m[1][2] * o.m[3][2]);
-    B.m[3][2] = -(o.m[2][0] * o.m[3][0] + o.m[2][1] * o.m[3][1] + o.m[2][2] * o.m[3][2]);
+    // Paired-single build of B (the target's ps_merge / ps_muls0 / ps_madds / ps_sum0 sequence).
+    register MTH_tt_Matrix44* _b = &B;
+    register const MTH_tt_Matrix44* _o = &o;
+    asm {
+        psq_l f3, 0x0(_o), 0, 0
+        psq_l f0, 0x10(_o), 0, 0
+        ps_merge00 f8, f3, f0
+        psq_l f2, 0x30(_o), 0, 0
+        ps_merge11 f9, f3, f0
+        lfs f0, 0x38(_o)
+        ps_neg f7, f2
+        psq_l f3, 0x20(_o), 0, 0
+        ps_mr f2, f8
+        psq_st f9, 0x10(_b), 0, 0
+        fneg f0, f0
+        psq_l f6, 0x18(_o), 0, 0
+        ps_merge11 f9, f3, f3
+        psq_st f8, 0x0(_b), 0, 0
+        ps_muls0 f5, f2, f7
+        psq_l f2, 0x10(_b), 0, 0
+        stfs f0, 0x38(_b)
+        psq_l f0, 0x8(_o), 0, 0
+        ps_merge00 f8, f0, f6
+        stfs f9, 0x18(_b)
+        ps_madds1 f4, f2, f7, f5
+        psq_l f6, 0x38(_b), 1, 0
+        psq_l f0, 0x28(_o), 0, 0
+        ps_madds0 f5, f8, f6, f4
+        stfs f3, 0x8(_b)
+        psq_l f2, 0x18(_b), 1, 0
+        psq_l f4, 0x8(_b), 1, 0
+        ps_merge00 f3, f4, f2
+        stfs f0, 0x28(_b)
+        psq_l f2, 0x28(_b), 1, 0
+        ps_mul f4, f7, f3
+        ps_mul f3, f6, f2
+        ps_sum0 f2, f4, f2, f4
+        ps_add f0, f3, f2
+        psq_st f8, 0x20(_b), 0, 0
+        psq_st f5, 0x30(_b), 0, 0
+        psq_st f0, 0x38(_b), 1, 0
+    }
+    B.m[0][3] = 0.0f;
+    B.m[1][3] = 0.0f;
+    B.m[2][3] = 0.0f;
     B.m[3][3] = 1.0f;
 
     MTH_tt_Matrix44 T;
     MTH_Matrix33MulTr(&T, (const MTH_tt_Matrix44*)&m, &m.t, &B);
 
-    MTH_tt_Vector3 v20, v14, v2c, v8, v60, v6c, v50, v44, v38;
+    MTH_tt_Vector3 v6c, v60, v50, v44, v38, v2c, v20, v14, v8;
     fn_80015FD4(&v20, (const MTH_tt_Vector3*)T.m[0], s1);
     fn_80015FD4(&v14, (const MTH_tt_Vector3*)T.m[2], s2);
     fn_80015FD4(&v2c, (const MTH_tt_Vector3*)T.m[1], s0);
@@ -354,14 +393,14 @@ void BV_Pyramid::GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix4
 
     float s;
     s = fn_80016250(v8.x);
-    s = fn_80016250(v20.x) + s;
-    v6c.x = fn_80016250(v14.x) + s;
+    s = s + fn_80016250(v20.x);
+    v6c.x = s + fn_80016250(v14.x);
     s = fn_80016250(v8.y);
-    s = fn_80016250(v20.y) + s;
-    v6c.y = fn_80016250(v14.y) + s;
+    s = s + fn_80016250(v20.y);
+    v6c.y = s + fn_80016250(v14.y);
     s = fn_80016250(v8.z);
-    s = fn_80016250(v20.z) + s;
-    v6c.z = fn_80016250(v14.z) + s;
+    s = s + fn_80016250(v20.z);
+    v6c.z = s + fn_80016250(v14.z);
 
     v50.x = fn_80016250(v60.x);
     v50.y = fn_80016250(v60.y);

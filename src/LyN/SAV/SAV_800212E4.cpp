@@ -125,12 +125,22 @@ extern "C" long fn_80021618(void) {
     return 1;
 }
 
-// NONMATCHING: 78.0% tail-call vtable load order differs
+// The report object has its vptr at +0x88 (after an 0x88-byte base); virtual slot 4 (0x18) is called as a tail call.
+struct SAV_ReportBase { char pad[0x88]; };
+struct SAV_Report : SAV_ReportBase {
+    virtual void vf0(void);
+    virtual void vf1(void);
+    virtual void vf2(void);
+    virtual void vf3(void);
+    virtual long vf4(long a);
+};
+
 extern "C" long fn_80021688(long a) {
-    if (lbl_8054DB70 == 0) {
-        return a;
+    SAV_Report* o = (SAV_Report*)lbl_8054DB70;
+    if (o) {
+        return o->vf4(a);
     }
-    return ((long (*)(void*, long))(*(void***)(lbl_8054DB70 + 0x88))[6])(lbl_8054DB70, a);
+    return a;
 }
 
 // NONMATCHING: 99.9% register allocation

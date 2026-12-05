@@ -145,13 +145,13 @@ extern "C" void* fn_801E9F34(void* p, long flag) {
     return v;
 }
 
-// NONMATCHING: 87.6% copy keeps the key in r0, target uses r5
+// NONMATCHING: 93.9% key/global stores in the other order (target stores the key first, after both loads)
 extern "C" void fn_801E9FA0(void* dst, void* src) {
     SLib_category_manager* s = (SLib_category_manager*)src;
     unsigned short k = s->key;
     SLib_category_manager* d = (SLib_category_manager*)dst;
-    d->key = k;
     d->global = s->global;
+    d->key = k;
     while (d->n8 != 0) fn_801EA224(d, 0);
     for (unsigned long i = 0; i < s->n8; i++) fn_801EA150(d, s->list[i]);
     d->n8 = s->n8;
@@ -313,13 +313,14 @@ extern "C" void fn_801EA700(void* vp, unsigned long idx) {
 }
 
 // Finds the record with this key (u16) in the list.
-// NONMATCHING: 85.9% loop index and base pointer swapped in registers
+// NONMATCHING: 96.8% key and byte offset swapped in registers, li placed after clrlwi
 extern "C" void* fn_801EA790(void* dp, unsigned long key) {
     SLib_tt_Category* defs = (SLib_tt_Category*)dp;
-    unsigned short k = (unsigned short)key;
+    unsigned long off = 0;
     for (unsigned long i = 0; i < defs->count; i++) {
-        SLib_category_manager* e = defs->items[i];
-        if (k == e->key) return e;
+        SLib_category_manager* e = *(SLib_category_manager**)((char*)defs->items + off);
+        if ((unsigned short)key == e->key) return e;
+        off += 4;
     }
     return 0;
 }

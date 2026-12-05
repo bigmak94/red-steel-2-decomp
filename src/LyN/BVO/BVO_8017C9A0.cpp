@@ -69,6 +69,14 @@ public:
     void* handle;
 };
 
+// Virtual slots used by the WOL list and iterator code: v0 is vtable +0x8, slot k is at +0x8 + 4k.
+struct BVOV {
+    virtual void v0(long flag);
+    virtual void* v1();
+    virtual void* v2();
+    virtual void* v3();
+};
+
 // WOL child list (0x14 bytes, vtable lbl_8044E200): a WOL whose children are loaded into arr.
 struct BVOList {
     void* vt;                        // 0x00
@@ -132,8 +140,7 @@ extern "C" BVOList* fn_8017CB14(void* ref) {
         if (e->kind >= 1 && e->kind <= 3) {
             cb = *(void**)(lbl_8044E1F0 + e->kind * 4);
         } else {
-            fn_800068C0("[ViD]ERR4025: Key $k%x in world list %x is a reference of an unkown kind.
-", e->key, obj->x4);
+            fn_800068C0("[ViD]ERR4025: Key $k%x in world list %x is a reference of an unkown kind.\n", e->key, obj->x4);
         }
         if (cb != 0) {
             fn_800312A4(e->key, &obj->arr[i], cb, 0, 0);
@@ -232,35 +239,35 @@ extern "C" void* fn_8017CD08(void* self, short flag) {
 }
 
 // Current item (slot 1): the sub-iterator's item, or the entry at idx.
-// NONMATCHING: 84% sub-iterator tail call loads differ (logic verified)
 extern "C" void* fn_8017CD9C(void* self) {
     BVOIter* it = (BVOIter*)self;
     BVOList* w = it->w;
     void* sub = it->sub;
     if (sub != 0) {
-        return ((void* (*)(void*))(*(void***)sub)[3])(sub);
+        return ((BVOV*)sub)->v1();
     }
     return (char*)w->handle + it->idx * 12;
 }
 
 // Update (slot 2): advances until a child key not yet visited is found, or the list ends.
-// NONMATCHING: 84% the visited-key search is an index loop (target: pointer loop with bdnz) and vtable reloads differ (logic verified)
+// NONMATCHING: 97% the found index is kept in a different register and the sub-iterator reload order differs (logic verified)
 extern "C" void* fn_8017CDD4(void* self) {
     BVOIter* it = (BVOIter*)self;
-    long r29 = 0;
     long r30;
+    long found = 0;
+    unsigned long zero = 0;
     do {
         long r28 = 1;
         if (it->sub != 0) {
-            void* a = ((void* (*)(void*))(*(void***)it->sub)[4])(it->sub);
-            void* b = ((void* (*)(void*))(*(void***)a)[5])(a);
+            void* a = ((BVOV*)it->sub)->v2();
+            void* b = ((BVOV*)a)->v3();
             if (b != 0) {
                 r28 = 0;
             } else {
                 if (it->sub != 0) {
-                    ((void (*)(void*, long))(*(void***)it->sub)[2])(it->sub, 1);
+                    ((BVOV*)it->sub)->v0(1);
                 }
-                it->sub = 0;
+                it->sub = (BVOIter*)zero;
             }
         }
         if (r28 != 0) {
@@ -270,18 +277,20 @@ extern "C" void* fn_8017CDD4(void* self) {
             r30 = 0;
         }
         if (r30 == 0) {
-            void* cur = ((void* (*)(void*))(*(void***)it)[3])(it);
+            void* cur = ((BVOV*)it)->v1();
             unsigned long key = *(unsigned long*)cur;
             unsigned long count = it->keys.count;
-            unsigned long* arr = it->keys.data;
-            r29 = 0;
-            for (unsigned long j = 0; j < count; j++) {
-                if (arr[j] == key) {
-                    r29 = 1;
+            unsigned long* data = it->keys.data;
+            unsigned long* end = data + count;
+            long idx = -1;
+            for (unsigned long* p = data; p < end; p++) {
+                if (*p == key) {
+                    idx = p - data;
                     break;
                 }
             }
-            if (r29 == 0) {
+            found = (idx != -1);
+            if (found == 0) {
                 long ok;
                 if (it->keys.data == 0 || it->keys.count == it->keys.maxSize) {
                     unsigned long cap = it->keys.maxSize;
@@ -306,12 +315,11 @@ extern "C" void* fn_8017CDD4(void* self) {
                 }
             }
         }
-    } while (r30 == 0 && r29 != 0);
+    } while (r30 == 0 && found != 0);
     return self;
 }
 
 // HasMore (slot 3): a sub-iterator is active, or idx is inside the list.
-// NONMATCHING: 98% register choice of the boolean result differs (logic verified)
 extern "C" long fn_8017CFB8(void* self) {
     BVOIter* it = (BVOIter*)self;
     BVOList* w = it->w;
@@ -324,33 +332,33 @@ extern "C" long fn_8017CFB8(void* self) {
 
 // Advances the iterator over the list entries (recursive). Returns 1 at the end of the list, 0 when a
 // child iterator is active.
-// NONMATCHING: 80% return accumulator register and vtable reloads differ (logic verified)
 extern "C" long fn_8017CFE8(void* self) {
     BVOIter* it = (BVOIter*)self;
     BVOList* w = it->w;
-    if (it->idx >= w->count) {
-        return 1;
-    }
-    BVOEntry* e = (BVOEntry*)((char*)w->handle + it->idx * 12);
-    unsigned long kind = e->kind;
-    if (kind == 2 || kind == 3) {
-        void* obj = w->arr[it->idx];
-        it->sub = (BVOIter*)((void* (*)(void*))(*(void***)obj)[5])(obj);
-        if (((long (*)(void*))(*(void***)it->sub)[5])(it->sub) != 0) {
-            return 0;
+    long ret;
+    if (it->idx < w->count) {
+        BVOEntry* e = (BVOEntry*)((char*)w->handle + it->idx * 12);
+        unsigned long kind = e->kind;
+        ret = 0;
+        if (kind == 2 || kind == 3) {
+            void* obj = w->arr[it->idx];
+            it->sub = (BVOIter*)((BVOV*)obj)->v3();
+            if (((BVOV*)it->sub)->v3() == 0) {
+                if (it->sub != 0) {
+                    ((BVOV*)it->sub)->v0(1);
+                }
+                it->sub = 0;
+                it->idx = it->idx + 1;
+                return fn_8017CFE8(self);
+            }
+        } else if (kind != 1) {
+            it->idx = it->idx + 1;
+            return fn_8017CFE8(self);
         }
-        if (it->sub != 0) {
-            ((void (*)(void*, long))(*(void***)it->sub)[2])(it->sub, 1);
-        }
-        it->sub = 0;
-        it->idx = it->idx + 1;
-        return fn_8017CFE8(self);
+    } else {
+        ret = 1;
     }
-    if (kind == 1) {
-        return 0;
-    }
-    it->idx = it->idx + 1;
-    return fn_8017CFE8(self);
+    return ret;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -441,7 +449,7 @@ void TRG::XMen_SetDefault() {
     xm->count = 0;
 }
 
-// NONMATCHING: 79% the (1.0, 0.0) pair of d14 is a paired-single store in the target and the constants are not kept in registers (logic verified)
+// NONMATCHING: 88% the store of the hoisted (1.0, 0.0) pair is an asm psq_st; the hdr3c store is scheduled after the pair setup and the saved register set differs (logic verified)
 void TRG::XMen_CreateTrail() {
     if (xm->hdr3c != 0) {
         fn_800403C4(lbl_804A807C, xm->hdr3c);
@@ -450,6 +458,10 @@ void TRG::XMen_CreateTrail() {
     xm->hdr3c = (TRG_tt_XMen_Trail_*)fn_8001CBD8(lbl_804A807C, xm->count << 6);
     float one = 1.0f;
     float zero = 0.0f;
+    register float fone = 1.0f;
+    register float fzero = 0.0f;
+    register double pr;
+    asm { ps_merge00 pr, fone, fzero }     // pr = (one, zero), hoisted out of the loop
     unsigned long i = 0;
     unsigned long off = 0;
     while (i < xm->count) {
@@ -457,9 +469,11 @@ void TRG::XMen_CreateTrail() {
         ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->w04 = one;
         ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->ring3c = 0;
         ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->state20 = 1;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->d14.x = one;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->d14.y = zero;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->d14.z = zero;
+        {
+            register char* dp = (char*)xm->hdr3c + off + 0x14;
+            asm { psq_st pr, 0(dp), 0, 0 }     // d14.x = one, d14.y = zero as one paired store
+            ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->d14.z = zero;
+        }
         fn_8001594C((MTH_tt_Vector3*)((char*)xm->hdr3c + off + 0x08));
         fn_8001594C((MTH_tt_Vector3*)((char*)xm->hdr3c + off + 0x24));
         fn_8001594C((MTH_tt_Vector3*)((char*)xm->hdr3c + off + 0x30));
@@ -606,7 +620,7 @@ void TRG::XMen_GetBonePosFromNum(TRG_tt_XMen_Trail_* h, MTH_tt_Vector3* out0, MT
     }
 }
 
-// NONMATCHING: 65% register allocation differs throughout and the target reloads xm on every access; the logic is transcribed from the asm (per-trail ring of 1<<shift entries, state machine 0-3, mode-3 three-pass normal pass)
+// NONMATCHING: 76% register allocation and scheduling differ; the three passes, the state machine and the fill loop were checked block by block against the asm (logic verified)
 void TRG::XMen_Render() {
     if (xm->count == 0) {
         return;
@@ -622,7 +636,8 @@ void TRG::XMen_Render() {
     xm->timer20 = xm->timer20 + lbl_8054DBB8;
     if (xm->timer20 < xm->thr1c) {
         unsigned long size = 1UL << xm->shift30;
-        xm->cur = (xm->cur + size - 1) & (size - 1);
+        xm->cur = xm->cur + size - 1;
+        xm->cur = xm->cur & (size - 1);
     } else {
         xm->timer20 = 0.0f;
     }
@@ -637,8 +652,9 @@ void TRG::XMen_Render() {
     MTH_tt_Vector3 out0;
     MTH_tt_Vector3 out1;
 
-    for (long i = (long)xm->count - 1; i >= 0; i--) {
-        TRG_tt_XMen_Trail_* h = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + i * 0x40);
+    TRG_tt_XMen_Trail_* h = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + (xm->count << 6));
+    do {
+        h = (TRG_tt_XMen_Trail_*)((char*)h - 0x40);
         r25 = r25 - size;
         r27 = r27 - size;
         if (h->state20 == 3) {
@@ -648,83 +664,103 @@ void TRG::XMen_Render() {
             }
             MTH_M_VecCopy(&r25->v0, &h->c24);
             MTH_M_VecCopy(&r25->v1, &h->c30);
-            continue;
-        }
-        if (xm->mode == 3) {
-            fn_800EC5CC(&tmp, &r27->v0, &r27->v1, 0.5f);
-            XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
-            MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.0f);
-            MTH_Vec3AddScale(&r25->v1, &out0, &out1, 0.0f);
-        } else if (xm->flags04 & 0x10) {
-            fn_800EC5CC(&tmp, &r27->v0, &r27->v1, 0.5f);
-            XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
-            MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.5f * -h->w04);
-            MTH_Vec3AddScale(&r25->v1, &out0, &out1, 0.5f * h->w04);
         } else {
-            MTH_M_VecCopy(&tmp, &r27->v0);
-            XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
-            MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.0f);
-            MTH_Vec3AddScale(&r25->v1, &out0, &out1, h->w04);
+            if (xm->mode == 3) {
+                fn_800EC5CC(&tmp, &r27->v0, &r27->v1, 0.5f);
+                XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
+                MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.0f);
+                MTH_Vec3AddScale(&r25->v1, &out0, &out1, 0.0f);
+            } else if (xm->flags04 & 0x10) {
+                fn_800EC5CC(&tmp, &r27->v0, &r27->v1, 0.5f);
+                XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
+                MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.5f * -h->w04);
+                MTH_Vec3AddScale(&r25->v1, &out0, &out1, 0.5f * h->w04);
+            } else {
+                MTH_M_VecCopy(&tmp, &r27->v0);
+                XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
+                MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.0f);
+                MTH_Vec3AddScale(&r25->v1, &out0, &out1, h->w04);
+            }
+            if (h->state20 == 2) {
+                MTH_M_VecCopy(&h->c24, &r25->v0);
+                MTH_M_VecCopy(&h->c30, &r25->v1);
+                h->ring3c = (xm->cur - 1) & (size - 1);
+                h->state20 = 3;
+            }
         }
-        if (h->state20 == 2) {
-            MTH_M_VecCopy(&h->c24, &r25->v0);
-            MTH_M_VecCopy(&h->c30, &r25->v1);
-            h->ring3c = (xm->cur - 1) & (size - 1);
-            h->state20 = 3;
-        }
-    }
+    } while (h > xm->hdr3c);
 
     xm->cur = (xm->cur + 1) & (size - 1);
     if (xm->last28 != xm->frame2c - 1) {
         xm->cur = 0;
         xm->timer20 = 1e13f;
+        TRG_tt_XMen_Trail_Memory_* fillEnd = xm->mem40 + ((xm->count << xm->shift30));
+        for (TRG_tt_XMen_Trail_Memory_* p = xm->mem40; p < fillEnd; p++) {
+            unsigned long* d = (unsigned long*)p;
+            unsigned long* s = (unsigned long*)xm->mem40;
+            d[0] = s[0];
+            d[1] = s[1];
+            d[2] = s[2];
+            d[3] = s[3];
+            d[4] = s[4];
+            d[5] = s[5];
+        }
     }
     xm->last28 = xm->frame2c;
 
     if (xm->mode == 3) {
-        for (long i = (long)xm->count - 1; i >= 0; i--) {
-            TRG_tt_XMen_Trail_* h = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + i * 0x40);
-            TRG_tt_XMen_Trail_Memory_* base = xm->mem40 + (i << xm->shift30);
+        unsigned long m = xm->count;
+        do {
+            m--;
+            TRG_tt_XMen_Trail_* hm = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + (m << 6));
+            TRG_tt_XMen_Trail_Memory_* base = xm->mem40 + (m << xm->shift30);
             TRG_tt_XMen_Trail_Memory_* head = base + xm->cur;
-            // pass A: average the two vectors of every entry of this trail
-            for (unsigned long k = 0; k < size; k++) {
-                TRG_tt_XMen_Trail_Memory_* ent = base + k;
+            // pass A: average the two vectors of every entry of this trail (flags 0x10)
+            unsigned long cnt = 1UL << xm->shift30;
+            TRG_tt_XMen_Trail_Memory_* e = base;
+            while (cnt != 0) {
+                cnt--;
                 if (xm->flags04 & 0x10) {
-                    fn_800EC5CC(&ent->v0, &ent->v0, &ent->v1, 0.5f);
+                    fn_800EC5CC(&e->v0, &e->v0, &e->v1, 0.5f);
                 }
+                e++;
             }
             char* cam = (char*)fn_802A2B1C(lbl_8054E194);
             MTH_tt_Vector3 t14;
-            t14.x = *(float*)(cam + 0x20);
-            t14.y = *(float*)(cam + 0x24);
-            t14.z = *(float*)(cam + 0x28);
+            MTH_M_VecCopy(&t14, (MTH_tt_Vector3*)(cam + 0x20));
             // pass B: second vector = normalised cross(camera axis, tangent)
-            TRG_tt_XMen_Trail_Memory_* prev = base + (size - 1);
-            for (unsigned long k = 0; k < size; k++) {
-                TRG_tt_XMen_Trail_Memory_* ent = base + k;
+            cnt = 1UL << xm->shift30;
+            TRG_tt_XMen_Trail_Memory_* prev = base + ((1UL << xm->shift30) - 1);
+            e = base;
+            while (cnt != 0) {
+                cnt--;
                 MTH_tt_Vector3 t2;
-                if (ent == head) {
-                    TRG_tt_XMen_Trail_Memory_* next = (k == size - 1) ? base : ent + 1;
-                    fn_80010CE0(&t2, &next->v0, &ent->v0);
+                if (e == head) {
+                    TRG_tt_XMen_Trail_Memory_* next = (cnt == 0) ? base : e + 1;
+                    fn_80010CE0(&t2, &next->v0, &e->v0);
                 } else {
-                    fn_80010CE0(&t2, &ent->v0, &prev->v0);
+                    fn_80010CE0(&t2, &e->v0, &prev->v0);
                 }
-                MTH_Vec3CrossProduct(&ent->v1, &t14, &t2);
-                fn_80033584(&ent->v1, &ent->v1);
-                prev = ent;
+                MTH_Vec3CrossProduct(&e->v1, &t14, &t2);
+                fn_80033584(&e->v1, &e->v1);
+                prev = e;
+                e++;
             }
             // pass C: offset the second vector to the trail sides
-            for (unsigned long k = 0; k < size; k++) {
-                TRG_tt_XMen_Trail_Memory_* ent = base + k;
+            cnt = 1UL << xm->shift30;
+            e = base;
+            while (cnt != 0) {
+                cnt--;
                 if (xm->flags04 & 0x10) {
                     MTH_tt_Vector3 t20;
-                    MTH_M_VecCopy(&t20, &ent->v0);
-                    MTH_Vec3AddScale(&ent->v0, &t20, &ent->v1, 0.5f * -h->w04);
-                    MTH_Vec3AddScale(&ent->v1, &t20, &ent->v1, 0.5f * h->w04);
+                    MTH_M_VecCopy(&t20, &e->v0);
+                    MTH_Vec3AddScale(&e->v0, &t20, &e->v1, 0.5f * -hm->w04);
+                    MTH_Vec3AddScale(&e->v1, &t20, &e->v1, 0.5f * hm->w04);
                 } else {
-                    MTH_Vec3AddScale(&ent->v1, &ent->v0, &ent->v1, h->w04);
+                    MTH_Vec3AddScale(&e->v1, &e->v0, &e->v1, hm->w04);
                 }
+                e++;
             }
-        }
+        } while (m != 0);
     }
 }

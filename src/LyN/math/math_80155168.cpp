@@ -269,8 +269,8 @@ extern "C" char* fn_80155D0C(char* pc) {
 // Copy the three vertices of a sub-object triangle (table entry, sub-index) into u1..u3.
 // NONMATCHING: 86.2% lhzx index load and table pointer scheduling
 extern "C" void fn_80155D58(MTH_Obj_* o, long idx, MTH_tt_Vector3* u1, MTH_tt_Vector3* u2, MTH_tt_Vector3* u3) {
+    MTH_Ent_* e = (MTH_Ent_*)(o->p24->table + (unsigned char)idx * 0x18);
     MTH_Sub_* s = o->p24;
-    MTH_Ent_* e = (MTH_Ent_*)(s->table + (unsigned char)idx * 0x18);
     unsigned short* ix = (unsigned short*)(e->p8 + (idx >> 8) * 0xC);
     MTH_M_VecCopy(u1, (MTH_tt_Vector3*)(s->verts + ix[0] * 0xC));
     MTH_M_VecCopy(u2, (MTH_tt_Vector3*)(s->verts + ix[1] * 0xC));

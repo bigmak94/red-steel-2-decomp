@@ -65,7 +65,7 @@ public:
     virtual void vslot7(long v);      // vtable +0x24
     void Copy(const SLib_aux* o);
     void MixCopy(float a, const SLib_aux& x, float b, const SLib_aux& y);
-    bool b_IsEqual(const SLib_aux* o) const;
+    long b_IsEqual(const SLib_aux* o) const;
     static void Convert(SLib_aux_reverb_wii* out, const SLib_aux_reverb_eax* in);
     static void Convert(SLib_aux_reverb_ps3* out, const SLib_aux_reverb_eax* in);
     static void Convert(SLib_aux_reverb_xaudio2* out, const SLib_aux_reverb_eax* in);
@@ -117,7 +117,8 @@ float MTH_f32_CurveInterpolate(const MTH_tt_Curve* c, float t);
 void MTH_p_Callback_CurveLoad(LOA_tt_Ref* r);
 
 // u32 -> float through the 2^52 + 2^31 magic double (lbl_8054F068): buf is a 2-word stack double with the hi word preset.
-#define U2F_BUF(buf, v) ((buf)[1] = (unsigned long)(v) ^ 0x80000000, (float)(*(double*)(buf) - 4503601774854144.0))
+#define U2F_BUF(buf, v) ((buf)[1] = (unsigned long)(v) ^ 0x80000000, U2F_CONV_((double*)(buf)))
+static inline float U2F_CONV_(double* p) { double k = 4503601774854144.0; return (float)(*p - k); }
 
 static inline SLib_aux_type_supported<SLib_aux_reverb_wii>* WiiSub(void* p) {
     return (SLib_aux_type_supported<SLib_aux_reverb_wii>*)((char*)p + 0x84);
@@ -318,14 +319,14 @@ void SLib_aux_reverb::MixCopy(float a, const SLib_aux& x, float b, const SLib_au
     fn_801B9464((char*)this + 0x84, a, b, (const char*)&x + 0x84, (const char*)&y + 0x84);
 }
 
-// NONMATCHING: 85% logic exact; the final ==0 compiles to cntlzw, the target uses neg/or/srawi/nor
-bool SLib_aux_reverb::b_IsEqual(const SLib_aux* o) const {
+long SLib_aux_reverb::b_IsEqual(const SLib_aux* o) const {
     long d = ((const SLib_aux*)this)->f4 - o->f4;
     long b = (long)((const SLib_aux_type_supported<SLib_aux_reverb_wii>*)((const char*)this + 0x84))
                  ->b_IsEqual((const SLib_aux_reverb_wii*)((const char*)o + 0x84)) & 1;
     long m = (b | -b) >> 31;
     long r = d | ~m;
-    return !r;
+    long t = (r | -r) >> 31;
+    return (~t) & 1;
 }
 
 // Converts the reverb record to the Wii layout (the 0x2C-byte output); the fGetfVol curves use 0.5 and 0.6 constants.
@@ -345,7 +346,7 @@ void SLib_aux_reverb::Convert(SLib_aux_reverb_wii* out, const SLib_aux_reverb_ea
     }
 }
 
-// NONMATCHING: 83% logic exact; target rounds the magic-double subtract with fsubs, this compiles fsub + frsp
+// NONMATCHING: 84% logic exact; target rounds the magic-double subtract with fsubs, this compiles fsub + frsp (4 conversions)
 void SLib_aux_reverb::Convert(SLib_aux_reverb_ps3* out, const SLib_aux_reverb_eax* in) {
     unsigned long a[2];
     unsigned long b[2];
@@ -374,7 +375,7 @@ void SLib_aux_reverb::Convert(SLib_aux_reverb_ps3* out, const SLib_aux_reverb_ea
     }
 }
 
-// NONMATCHING: 86% logic exact; fsubs vs fsub+frsp in the magic-double conversion (as ps3), and the buffer store order differs
+// NONMATCHING: 86% logic exact; fsubs vs fsub+frsp in the magic-double conversion (5 conversions, as ps3), and the float store order differs
 void SLib_aux_reverb::Convert(SLib_aux_reverb_xaudio2* out, const SLib_aux_reverb_eax* in) {
     unsigned long a[2];
     unsigned long b[2];

@@ -77,7 +77,7 @@ extern char** lbl_8054DE1C;                     // pointer stack base
 extern long lbl_8054DE20;                       // vector stack top (bytes)
 extern long lbl_8054DE24;                       // pointer stack count
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned long gen);
+extern "C" void* fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_80025028(void*);             // TOOarr ctor
@@ -114,27 +114,29 @@ long GRP_b_SkipElementDueToHierarchy(OBJ* child, GRP* grp);
 void GRP_UpdateElementMatrix(MTH_tt_TrMatrix* a, MTH_tt_TrMatrix* b, GRP* grp);
 
 // Takes the current BVO of the slot pair at lbl_8054DDF0 + 0x2380C: a handle (bit 0) is resolved through one of two
-// pools (bit 16 selects the universe pool), then the pending slot (+0x3810) becomes current. Result in dst.
-#define OBJ_SLOT_TAKE(dst) { \
+// pools (bit 16 selects the universe pool), then the pending slot (+0x3810) becomes current. Result in dst; ctx is
+// set to the state base (lbl + 0x20000) for the caller.
+#define OBJ_SLOT_TAKE(dst, ctx) { \
     char* ep = (char*)lbl_8054DDF0 + 0x20000; \
     unsigned long v = *(unsigned long*)(ep + 0x380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } \
     } \
-    dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
+    ctx = (char*)lbl_8054DDF0 + 0x20000; \
+    dst = *(void**)(ctx + 0x380c); \
+    *(unsigned long*)(ctx + 0x380c) = *(unsigned long*)(ctx + 0x3810); \
 }
 
 // Script native: take the BVO (GRP) and pass it to fn_800B22AC with the state base.
-// NONMATCHING: 80.2% OBJ slot-take prelude: ctx register and reload order differ
 extern "C" char* fn_800B23D0(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
-    fn_800B22AC(bvo, (char*)lbl_8054DDF0 + 0x20000);
+    OBJ_SLOT_TAKE(bvo, ctx);
+    fn_800B22AC(bvo, ctx);
     return pc + 4;
 }
 
@@ -171,10 +173,10 @@ extern "C" void fn_800B249C(void* grp_, MTH_tt_Vector3* pos) {
 }
 
 // Script native: pop a vector (inline from the vector stack) and move the GRP to it.
-// NONMATCHING: 87.5% OBJ slot-take prelude register allocation
 extern "C" char* fn_800B2610(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3 v;
     long top = lbl_8054DE20;
     long count = lbl_8054DE24;
@@ -187,11 +189,11 @@ extern "C" char* fn_800B2610(char* pc) {
 }
 
 // Script native: pop an OBJ* and move the GRP's matrix to match it, children follow.
-// NONMATCHING: 81.3% OBJ slot-take prelude register allocation
 extern "C" char* fn_800B2854(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
-    fn_800B2714(bvo, fn_80090490((char*)lbl_8054DDF0 + 0x20000));
+    OBJ_SLOT_TAKE(bvo, ctx);
+    fn_800B2714(bvo, fn_80090490(ctx));
     return pc + 4;
 }
 
@@ -222,30 +224,30 @@ extern "C" void fn_800B2714(void* grp_, OBJ* other) {
 }
 
 // Script native: OBJ_HorizonGet / SightGet / BankingGet of the GRP owner, pushed as a vector.
-// NONMATCHING: 85.3% OBJ slot-take prelude register allocation; 8 bytes short
 extern "C" char* fn_800B292C(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3 v;
     OBJ_HorizonGet_C(((GRP*)bvo)->obj, &v);
     fn_8007F080(&v);
     return pc + 4;
 }
 
-// NONMATCHING: 85.3% OBJ slot-take prelude register allocation; 8 bytes short
 extern "C" char* fn_800B2A08(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3 v;
     OBJ_SightGet_C(((GRP*)bvo)->obj, &v);
     fn_8007F080(&v);
     return pc + 4;
 }
 
-// NONMATCHING: 85.3% OBJ slot-take prelude register allocation; 8 bytes short
 extern "C" char* fn_800B2AE4(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3 v;
     OBJ_BankingGet_C(((GRP*)bvo)->obj, &v);
     fn_8007F080(&v);
@@ -267,10 +269,10 @@ extern "C" void fn_800B2BC0(void* grp_, const MTH_tt_Vector3* a, const MTH_tt_Ve
     GRP_UpdateElementMatrix(&inv, &now, grp);
 }
 
-// NONMATCHING: 85.8% OBJ slot-take prelude register allocation; 8 bytes short
 extern "C" char* fn_800B2C58(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3* second = (MTH_tt_Vector3*)fn_8007E678();
     MTH_tt_Vector3* first = (MTH_tt_Vector3*)fn_8007E678();
     fn_800B2BC0(bvo, first, second);
@@ -292,10 +294,10 @@ extern "C" void fn_800B2D3C(void* grp_, const MTH_tt_Vector3* a, const MTH_tt_Ve
     GRP_UpdateElementMatrix(&inv, &now, grp);
 }
 
-// NONMATCHING: 85.8% OBJ slot-take prelude register allocation; 8 bytes short
 extern "C" char* fn_800B2DD4(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3* second = (MTH_tt_Vector3*)fn_8007E678();
     MTH_tt_Vector3* first = (MTH_tt_Vector3*)fn_8007E678();
     fn_800B2D3C(bvo, first, second);
@@ -335,10 +337,10 @@ void GRP_UpdateElementMatrix(MTH_tt_TrMatrix* a, MTH_tt_TrMatrix* b, GRP* grp) {
     fn_80025044(&list, -1);
 }
 
-// NONMATCHING: 85.8% OBJ slot-take prelude register allocation; 8 bytes short
 extern "C" char* fn_800B30A4(char* pc) {
+    char* ctx;
     void* bvo;
-    OBJ_SLOT_TAKE(bvo);
+    OBJ_SLOT_TAKE(bvo, ctx);
     MTH_tt_Vector3* second = (MTH_tt_Vector3*)fn_8007E678();
     MTH_tt_Vector3* first = (MTH_tt_Vector3*)fn_8007E678();
     fn_800B300C(bvo, first, second);

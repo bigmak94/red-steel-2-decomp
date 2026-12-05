@@ -227,20 +227,21 @@ extern "C" long fn_8009AACC(AFX* self, const char* name) {
     return -1;
 }
 
-// NONMATCHING: 76% pool push/pop reorders the global reloads and the stack frame (logic verified)
+// NONMATCHING: 85% argument scheduling of the two fn_80076DE4 calls and the VM push tail registers (logic verified block by block)
 // ---- 0x8009AB68: pops a slot from the VM cache, looks it up and pushes it back; returns self + 4
 extern "C" void* fn_8009AB68(char* self) {
-    if (*(unsigned long*)(lbl_8054DDF0 + 0x2380c) & 1) {
-        if (*(unsigned long*)(lbl_8054DDF0 + 0x2380c) & 0x10000) {
+    unsigned long v = *(unsigned long*)(lbl_8054DDF0 + 0x2380c);
+    if (v & 1) {
+        if (v & 0x10000) {
             *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,
                 *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,
-                (*(unsigned long*)(lbl_8054DDF0 + 0x2380c) & 0xffff0000u) >> 17,
-                ((*(unsigned long*)(lbl_8054DDF0 + 0x2380c) & 0xffffu) >> 1) & 0xffffu);
+                (v & 0xffff0000u) >> 17,
+                ((v & 0xffffu) >> 1) & 0xffffu);
         } else {
             *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,
                 *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c,
-                (*(unsigned long*)(lbl_8054DDF0 + 0x2380c) & 0xffff0000u) >> 17,
-                ((*(unsigned long*)(lbl_8054DDF0 + 0x2380c) & 0xffffu) >> 1) & 0xffffu);
+                (v & 0xffff0000u) >> 17,
+                ((v & 0xffffu) >> 1) & 0xffffu);
         }
     }
     void* cur = *(void**)(lbl_8054DDF0 + 0x2380c);
@@ -251,10 +252,12 @@ extern "C" void* fn_8009AB68(char* self) {
     lbl_8054DE24 = n;
     char* name = *(char**)lbl_8054DE1C[n];
     long idx = fn_8009AACC((AFX*)cur, name);
-    *(long*)(lbl_8054DE18 + top) = idx;
-    lbl_8054DE1C[n] = lbl_8054DE18 + top;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = top + 4;
+    *(long*)(lbl_8054DE18 + lbl_8054DE20) = idx;
+    long k = lbl_8054DE24;
+    long k1 = k + 1;
+    lbl_8054DE1C[k] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE24 = k1;
+    lbl_8054DE20 = lbl_8054DE20 + 4;
     return self + 4;
 }
 
@@ -293,7 +296,6 @@ extern "C" ANI* __ct__3ANIFv(ANI* self) {
     return self;
 }
 
-// NONMATCHING: 81% heap pointer and size are set up before the context test in the target (scheduling)
 // ---- 0x8009ADB0: ANI::spo_GetNewANIInstance(OBJ*, MDF*), static
 ANI* ANI::spo_GetNewANIInstance(OBJ* o, MDF* m) {
     ANI* a;
@@ -302,8 +304,9 @@ ANI* ANI::spo_GetNewANIInstance(OBJ* o, MDF* m) {
     } else {
         unsigned long* ctx = fn_802CC540(0);
         char* heap = lbl_804A807C;
-        unsigned long idx = 0;
+        unsigned long idx;
         if (ctx != 0) idx = ctx[*(unsigned long*)(heap + 0x388)];
+        else idx = 0;
         void* heapsel = *(void**)(heap + 0x3c + idx * 0x2c);
         a = (ANI*)fn_800400DC(heap, 0x1d4, heapsel);
         if (a != 0) a = __ct__3ANIFv(a);

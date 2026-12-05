@@ -45,7 +45,7 @@ extern "C" char* fn_8011E72C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 89% the target re-reads the world entry in the match body (no CSE of the list read)
+// Volatile reads of the universe global and of the entry slot reproduce the target's reloads in the match block.
 void WOR_RenderParamWorldChange_C(long id) {
     if (id == 0) {
         *(void**)((char*)lbl_8054DD84 + 0x40B4) = 0;
@@ -55,9 +55,10 @@ void WOR_RenderParamWorldChange_C(long id) {
     for (unsigned long i = 0; i < n; i++) {
         char* e = *(char**)((char*)lbl_8054DD84 + 0x18 + i * 4);
         if (e != 0 && (unsigned long)id == *(unsigned long*)e) {
-            *(void**)((char*)lbl_8054DD84 + 0x40B4) = *(void**)(*(char**)((char*)lbl_8054DD84 + 0x18 + i * 4) + 0x40);
-            *(unsigned char*)((char*)lbl_8054DD84 + 0x40B9) = 0;
-            *(unsigned char*)((char*)lbl_8054DD84 + 0x40B8) = 0;
+            char* u = (char*)*(void* volatile*)&lbl_8054DD84;
+            *(void* volatile*)(u + 0x40B4) = *(void**)(*(char* volatile*)(u + 0x18 + i * 4) + 0x40);
+            *(unsigned char*)((char*)*(void* volatile*)&lbl_8054DD84 + 0x40B9) = 0;
+            *(unsigned char*)((char*)*(void* volatile*)&lbl_8054DD84 + 0x40B8) = 0;
             return;
         }
     }

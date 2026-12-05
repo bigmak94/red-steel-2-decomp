@@ -35,7 +35,7 @@ extern "C" float fn_80196B88(char*, long);
 extern "C" unsigned long fn_80196E1C(char*, char*, long);
 extern "C" void fn_8008B4A4(ACT*, long, long);
 extern "C" unsigned long fn_8008B5DC(ACT*, long);
-extern "C" unsigned short fn_8008BAB0(ACT*, long);
+extern "C" unsigned long fn_8008BAB0(ACT*, long);
 extern "C" long fn_8008BBA4(ACT*, long, long);
 long ACT_MixGet_C(ACT*, long);
 
@@ -43,20 +43,20 @@ long ACT_MixGet_C(ACT*, long);
 // functions: the helper is inlined as a statement block in every native of the original.
 #define ACT_MIX_RESOLVE_PENDING()                                                                 \
     {                                                                                             \
-        char* s_ = lbl_8054DDF0 + 0x20000;                                                                  \
-        unsigned long v_ = U32(s_, 0x380C);                                                      \
+        char* s_ = lbl_8054DDF0 + 0x20000;                                                        \
+        unsigned long v_ = U32(s_, 0x380C);                                                       \
         if (v_ & 1) {                                                                             \
-            void* r_;                                                                             \
             if (v_ & 0x10000) {                                                                   \
-                r_ = fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                     \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,             \
+                                 PTR(lbl_8054DD84, 0xc) + 0x18,                                   \
                                  (v_ & 0xFFFF0000) >> 17,                                         \
                                  (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));     \
             } else {                                                                              \
-                r_ = fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                           \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,             \
+                                 PTR(s_, 0x3804) + 0x2c,                                          \
                                  (v_ & 0xFFFF0000) >> 17,                                         \
                                  (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));     \
             }                                                                                     \
-            U32(lbl_8054DDF0, 0x2380C) = (unsigned long)r_;                                       \
         }                                                                                         \
     }
 
@@ -71,7 +71,7 @@ void ACT_MixChannelRemove_C(ACT* a, long x, long y) {
     fn_80083274(a, (unsigned char)x, (unsigned short)y, 0);
 }
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.6% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008AFD4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -86,7 +86,7 @@ void ACT_MixPlaySpeedSet_C(ACT* a, long id, float speed) {
     fn_800837F8(a, id, speed);
 }
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.6% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B0C4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -97,7 +97,7 @@ extern "C" char* fn_8008B0C4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 92.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B1B0(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -113,7 +113,7 @@ extern "C" char* fn_8008B1B0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 89% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 93.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B2A8(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -125,7 +125,7 @@ extern "C" char* fn_8008B2A8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.2% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B3C4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -137,7 +137,7 @@ extern "C" char* fn_8008B3C4(char* pc) {
 }
 
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.3% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B4F8(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -155,7 +155,7 @@ extern "C" void fn_8008B4A4(ACT* a, long idx, long value) {
 }
 
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.2% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B668(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -192,7 +192,7 @@ void ACT_ItemMixTimeRatioSet_C(ACT* a, long idx, float ratio) {
     FLT(PTR((char*)a + idx * 4, 0x30), 0x1c0) = lbl_8054DBB8;
 }
 
-// NONMATCHING: 89% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 93.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B798(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -204,7 +204,7 @@ extern "C" char* fn_8008B798(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 89% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 93.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B8B4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -221,7 +221,7 @@ long ACT_MixFinished_C(ACT* a, long idx) {
     return fn_800865D8(a, idx);
 }
 
-// NONMATCHING: 85% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008B9D4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -232,7 +232,7 @@ extern "C" char* fn_8008B9D4(char* pc) {
 }
 
 
-// NONMATCHING: 84% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008BAC8(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -243,12 +243,12 @@ extern "C" char* fn_8008BAC8(char* pc) {
 }
 
 // Defined after its caller (address order differs): the original calls it out of line (bl), so it must not inline.
-extern "C" unsigned short fn_8008BAB0(ACT* a, long idx) {
+extern "C" unsigned long fn_8008BAB0(ACT* a, long idx) {
     return U16(PTR(PTR((char*)a + idx * 4, 0x30), 0x44), 0xa);
 }
 
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.5% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008BBC0(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -268,7 +268,7 @@ void ACT_MixValueSet_C(ACT* a, long idx, float value) {
     fn_80083330(a, idx, value);
 }
 
-// NONMATCHING: 86% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.6% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008BCAC(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -279,7 +279,7 @@ extern "C" char* fn_8008BCAC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 92.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008BD98(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -296,7 +296,7 @@ extern "C" char* fn_8008BD98(char* pc) {
 }
 
 
-// NONMATCHING: 85% prologue/pending-request register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.0% pending-request prologue register choice (state pointer r3 vs r4); logic verified
 extern "C" char* fn_8008BECC(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;

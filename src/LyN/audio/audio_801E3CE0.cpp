@@ -224,7 +224,7 @@ extern "C" unsigned long fn_801E3EB4(char* dst, unsigned long step, unsigned lon
 }
 
 // Position update: mode 0 sets pos = lo, 1 adds lo, 2 sets pos = total + lo. Returns -1 when pos is past total.
-// NONMATCHING: 45.8% the 64-bit delta sign test of modes 1/2 is not reproduced (both branches store the same value)
+// NONMATCHING: 95.4% the 64-bit delta sign test of modes 1/2 is reproduced; the zero high word is re-materialised per arm (r4 not r8)
 extern "C" long fn_801E3FB8(char* self, unsigned long, long long delta, long mode) {
     unsigned long lo = (unsigned long)delta;
     switch (mode) {
@@ -232,15 +232,29 @@ extern "C" long fn_801E3FB8(char* self, unsigned long, long long delta, long mod
         *(unsigned long*)(self + 0x1C) = lo;
         break;
     case 1:
-        *(unsigned long*)(self + 0x1C) += lo;
+        if (delta < 0) {
+            unsigned long long t = *(unsigned long*)(self + 0x1C);
+            t += delta;
+            *(unsigned long*)(self + 0x1C) = (unsigned long)t;
+        } else {
+            *(unsigned long*)(self + 0x1C) += lo;
+        }
         break;
     case 2:
-        *(unsigned long*)(self + 0x1C) = *(unsigned long*)(self + 4) + lo;
+        if (delta < 0) {
+            unsigned long long t = *(unsigned long*)(self + 4);
+            t += delta;
+            *(unsigned long*)(self + 0x1C) = (unsigned long)t;
+        } else {
+            *(unsigned long*)(self + 0x1C) = *(unsigned long*)(self + 4) + lo;
+        }
         break;
     default:
         return -1;
     }
-    return (*(unsigned long*)(self + 4) < *(unsigned long*)(self + 0x1C)) ? -1 : 0;
+    unsigned long pos = *(unsigned long*)(self + 0x1C);
+    unsigned long total = *(unsigned long*)(self + 4);
+    return (pos > total) ? -1 : 0;
 }
 
 extern "C" unsigned long fn_801E4088(char* self) {
@@ -258,8 +272,10 @@ extern "C" long fn_801E4090(char* self) {
 // NONMATCHING: 66.5% compiler folds the two multiplies into one mulli (0x2E6)
 extern "C" unsigned long fn_801E40AC(char* self) {
     unsigned long n = *(unsigned long*)(self + 0x10);
-    unsigned long a = n * 0x28 + 0x48;
-    return a + n * 0x2BE;
+    long b = n * 0x2BE;
+    long a = n * 0x28;
+    a += 0x48;
+    return a + b;
 }
 
 extern "C" long fn_801E40C4(void*) {
@@ -292,7 +308,7 @@ unsigned long SLib_codec_pcm_S::u_GetDataBufferSize() {
 }
 
 // Reads one block of the wave into buf (decoded through the codec), with byte swap and cache flush.
-// NONMATCHING: 82.1% register allocation and loop layout of the demux path
+// NONMATCHING: 96.9% the n > 0 test is emitted as cmpwi/beq at the top (target: cmplwi/ble after the ctr setup)
 extern "C" unsigned long fn_801E4188(SLib_codec_* self, unsigned long off, char* buf, unsigned long size, long flag) {
     unsigned long n = off;
     if (VIGetDimmingCount() != 0) {
@@ -300,30 +316,34 @@ extern "C" unsigned long fn_801E4188(SLib_codec_* self, unsigned long off, char*
             n = fn_801D2788(self->wave, buf, off + self->wave->base, size);
         } else {
             unsigned long* tbl = fn_802CC540(0);
-            unsigned long k = 0;
+            unsigned long k;
+            char* heap = lbl_804A807C;
             if (tbl != 0) {
-                k = *(unsigned long*)((char*)tbl + *(unsigned long*)(lbl_804A807C + 0x388) * 4);
+                k = *(unsigned long*)((char*)tbl + *(unsigned long*)(heap + 0x388) * 4);
+            } else {
+                k = 0;
             }
-            void* owner = *(void**)(lbl_804A807C + k * 0x2c + 0x3c);
+            void* owner = *(void**)(heap + k * 0x2c + 0x3c);
             char* tmp = (char*)fn_800400DC(lbl_804A807C, size, owner);
             n = fn_801D2788(self->wave, tmp, off + self->wave->base, size);
             if (n != 0) {
-                for (unsigned long i = 0; i < self->wave->ch; i++) {
+                unsigned short i;
+                for (i = 0; i < self->wave->ch; i++) {
                     unsigned long per = size / self->wave->ch;
                     SLib_pcmDemuxChannel((short*)(buf + per), (short*)tmp, per, i, self->wave->ch);
                 }
             }
             fn_800403C4(lbl_804A807C, tmp);
         }
+        char* p = buf;
         unsigned long cnt = (n + 1) >> 1;
         if (n > 0) {
-            char* p = buf;
-            do {
+            for (; cnt != 0; cnt--) {
                 char t = p[0];
                 p[0] = p[1];
                 p[1] = t;
                 p += 2;
-            } while (--cnt != 0);
+            }
         }
         DCFlushRange(buf, n);
         if (flag == 0) {

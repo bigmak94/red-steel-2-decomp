@@ -7,7 +7,7 @@ extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_801944E0(void* owner, void* sub, void* ptr, long flag);
-extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" long fn_8007E2C0();                       // VM pop long
 extern "C" float fn_8007F238();                      // VM pop float
 extern "C" void fn_8007E434(long v);                 // VM push long
@@ -277,24 +277,18 @@ extern "C" void fn_800AEC6C(EVE* self) {
     }
 }
 
+// Pool take (POP variant): head at ctx+0x2380C, refilled from a modifier handle when bit 0 is set; next at +0x23810.
+#define EVE_TAKE_POP(CUR) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     CUR = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
+
 // ---- EVE_PlayAll_C / script native fn_800AF0E4 (shared slot-pair shuffle, then PlayAll) ---------
 void EVE_PlayAll_C(EVE* eve) {
     EVE_* e = (EVE_*)eve;
     for (unsigned long i = 0; i < e->data->trackCount; i++) e->tracks[i].flags |= 1;
 }
 
-// NONMATCHING: 86% register allocation (base pointer kept in r3 instead of r4, arg order of the 2nd call)
 extern "C" char* fn_800AF0E4(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     EVE_PlayAll_C(cur);
     return pc + 4;
 }
@@ -305,18 +299,9 @@ void EVE_StopAll_C(EVE* eve) {
     for (unsigned long i = 0; i < e->data->trackCount; i++) e->tracks[i].flags = (unsigned short)(e->tracks[i].flags & ~1);
 }
 
-// NONMATCHING: 86% register allocation (same as fn_800AF0E4)
 extern "C" char* fn_800AF1F0(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     EVE_StopAll_C(cur);
     return pc + 4;
 }
@@ -327,18 +312,9 @@ void EVE_ReinitAll_C(EVE* eve) {
 }
 
 // ---- fn_800AF2D4: native, shuffles the slot pair then ReinitAll (inlined in the original)
-// NONMATCHING: 87% base pointer register and arg order; ReinitAll inlined
 extern "C" char* fn_800AF2D4(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     fn_801944E0(cur->owner18, (char*)cur + 0x28, cur->f24, 1);
     return pc + 4;
 }
@@ -352,18 +328,9 @@ extern "C" void fn_800AF3B0(EVE* eve, long all) {
 }
 
 // ---- fn_800AF440: native, shuffles the slot pair, then SetEndAll with the popped long
-// NONMATCHING: 87% base pointer register and arg order; pop placement
 extern "C" char* fn_800AF440(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     fn_800AF3B0(cur, fn_8007E2C0());
     return pc + 4;
 }
@@ -380,18 +347,9 @@ void EVE_SetEndAll_C(EVE* eve, long all) {
 }
 
 // ---- fn_800AF5A8: native, shuffles the slot pair, then SetEndAll with the popped long
-// NONMATCHING: 87% base pointer register and arg order; pop placement
 extern "C" char* fn_800AF5A8(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     EVE_SetEndAll_C(cur, fn_8007E2C0());
     return pc + 4;
 }
@@ -409,18 +367,9 @@ extern "C" void fn_800AF680(EVE* eve, long all, float t) {
 }
 
 // ---- fn_800AF724: native, pops long then float, then fn_800AF680
-// NONMATCHING: 87% base pointer register and arg order; float pop kept in f1
 extern "C" char* fn_800AF724(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     long all = fn_8007E2C0();
     float t = fn_8007F238();
     fn_800AF680(cur, all, t);
@@ -441,18 +390,9 @@ extern "C" void fn_800AF804(EVE* eve, unsigned long label, long all) {
 }
 
 // ---- fn_800AF8C0: native, pops long (all) then long (label), then fn_800AF804
-// NONMATCHING: 87% base pointer register and arg order; two pops
 extern "C" char* fn_800AF8C0(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     long all = fn_8007E2C0();
     long label = fn_8007E2C0();
     fn_800AF804(cur, label, all);
@@ -460,18 +400,9 @@ extern "C" char* fn_800AF8C0(char* pc) {
 }
 
 // ---- fn_800AF9A4: native, pushes the label count (EVE+0x50)
-// NONMATCHING: 86% base pointer register and arg order
 extern "C" char* fn_800AF9A4(char* pc) {
-    unsigned long flags = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
-    if (flags & 1) {
-        if (flags & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (flags & 0xFFFF0000) >> 17, (unsigned short)((flags & 0xFFFF) >> 1));
-        }
-    }
-    EVE* cur = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    EVE* cur;
+    EVE_TAKE_POP(cur);
     fn_8007E434((long)cur->f50);
     return pc + 4;
 }
