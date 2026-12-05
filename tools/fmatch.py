@@ -98,6 +98,14 @@ def load_flags():
         return json.load(f)
 
 
+def fn_name(line):
+    """Name of a `.fn NAME, scope` line; quoted names may contain commas (template arguments)."""
+    rest = line[4:].strip()
+    if rest.startswith('"'):
+        return rest[1:rest.index('"', 1)]
+    return rest.rsplit(",", 1)[0].strip()
+
+
 def build_index():
     idx = {}
     for mod, d in MODULE_DIRS.items():
@@ -106,7 +114,7 @@ def build_index():
             with open(asm, encoding="utf-8", errors="replace") as f:
                 for line in f:
                     if line.startswith(".fn "):
-                        name = line[4:].split(",")[0].strip().strip('"')
+                        name = fn_name(line)
                         idx[name] = {"module": mod, "obj": str(obj.relative_to(ROOT)),
                                      "asm": str(asm.relative_to(ROOT))}
     with open(INDEX, "w", encoding="utf-8") as f:
@@ -130,7 +138,7 @@ def target_asm(sym, idx):
     out, on = [], False
     with open(ROOT / e["asm"], encoding="utf-8", errors="replace") as f:
         for line in f:
-            if line.startswith(".fn ") and line[4:].split(",")[0].strip().strip('"') == sym:
+            if line.startswith(".fn ") and fn_name(line) == sym:
                 on = True
             if on:
                 out.append(line.rstrip("\n"))

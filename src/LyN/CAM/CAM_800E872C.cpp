@@ -5,6 +5,7 @@
 
 struct CAM_View { char pad[0x9c]; unsigned long flags; };
 struct OBJ_ { char x0[4]; char pad[0x18 - 4]; unsigned long flags; };
+struct CAM_Basis { MTH_tt_Vector3 a; char pad0[4]; MTH_tt_Vector3 b; char pad1[4]; MTH_tt_Vector3 c; };
 
 extern void* lbl_8054DD84;                                   // universe
 extern "C" CAM_View* fn_800829C0(void* universe, long id);   // view by index
@@ -77,7 +78,41 @@ extern "C" char* fn_800E89D0(char* pc) {
     return pc + 4;
 }
 
-// fn_800E8A24 (view-space transform with paired-single asm, _savegpr_28): not attempted yet
+// view-space transform: out = in.x*A + in.y*B + in.z*C, where A = view position, B = view sight, C = banking basis
+// NONMATCHING: 98.8% stack frame 0x50 vs 0x60 and view/basis register swap (r30/r31); logic and all asm ops match
+extern "C" void fn_800E8A24(long id, MTH_tt_Vector3* in, MTH_tt_Vector3* out) {
+    register const MTH_tt_Vector3* _in = in;
+    register MTH_tt_Vector3* _out = out;
+    CAM_View* view = CAM_ViewGet(id);
+    CAM_Basis m;                                  // vectors at 0x0 / 0x10 / 0x20 (16-byte stride)
+    MTH_tt_Vector3* s0 = fn_802A2B28(view);
+    MTH_M_VecCopy(&m.a, s0);
+    MTH_tt_Vector3* s1 = fn_802A2B34(view);
+    MTH_M_VecCopy(&m.b, s1);
+    MTH_tt_Vector3* s2 = fn_802A2B2C(view);
+    fn_8003A7FC(&m.c, s2);
+    register const CAM_Basis* _a = &m;
+    asm {
+        psq_l f4, 0(_in), 0, 0
+        psq_l f1, 0(_a), 0, 0
+        psq_l f3, 8(_in), 1, 0
+        ps_muls0 f0, f1, f4
+        psq_l f1, 0x10(_a), 0, 0
+        ps_madds1 f2, f1, f4, f0
+        psq_l f1, 0x20(_a), 0, 0
+        ps_madds0 f0, f1, f3, f2
+        psq_st f0, 0(_out), 0, 0
+        psq_l f2, 0x8(_a), 1, 0
+        psq_l f0, 0x18(_a), 1, 0
+        ps_merge00 f1, f2, f0
+        psq_l f0, 0x28(_a), 1, 0
+        ps_mul f2, f4, f1
+        ps_mul f1, f3, f0
+        ps_sum0 f0, f2, f0, f2
+        ps_add f0, f1, f0
+        psq_st f0, 8(_out), 1, 0
+    }
+}
 
 extern "C" char* fn_800E8AFC(char* pc) {
     MTH_tt_Vector3 out;
