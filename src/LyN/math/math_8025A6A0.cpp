@@ -198,6 +198,7 @@ public:
 
 // ---- GOM_spring methods ----
 
+// NONMATCHING: 86.5% link-loop register allocation; target re-reads link fields after calls
 void GOM_spring::CheckCollision(GOM_tt_SpringInstance* inst) {
     GOM_Root_* R = (GOM_Root_*)lbl_8054E178;
     MTH_tt_Vector3 t10;
@@ -208,11 +209,11 @@ void GOM_spring::CheckCollision(GOM_tt_SpringInstance* inst) {
     K3D_tt_GZone zones[32];
     unsigned long nz;
     if (this->f04 & 0x80000) {
-        char* o = *(char**)((char*)R->o42c + 0x14);
+        char* o = *(char**)((char*)((GOM_Root_*)lbl_8054E178)->o42c + 0x14);
         void** tbl = *(void***)(o + 4);
         ((void (*)(void*, MTH_tt_Vector3*))tbl[13])(o, &sp28);
         nz = ((K3D*)lbl_8054E178)->GZone_GetForMatrixTransform(zones, this->zoneA, this->zoneB, this->zoneC,
-                                                               R->mtx, &sp34, &sp40, 0);
+                                                               ((GOM_Root_*)lbl_8054E178)->mtx, &sp34, &sp40, 0);
         for (unsigned long i = 0; i < nz; i++) {
             GZoneCollide(&zones[i], inst);
         }
@@ -248,6 +249,7 @@ void GOM_spring::CheckCollision(GOM_tt_SpringInstance* inst) {
     }
 }
 
+// NONMATCHING: 98.4% register allocation only (this/inst kept in other registers)
 void GOM_spring::Apply() {
     GOM_Root_* R = (GOM_Root_*)lbl_8054E178;
     float dt;
@@ -257,9 +259,11 @@ void GOM_spring::Apply() {
     } else {
         dt = lbl_8054F060;
     }
-    GOM_tt_SpringInstance* inst = 0;
-    if (R->cur != 0) {
-        inst = this->pt_SearchInstance(R->cur, 0);
+    GOM_tt_SpringInstance* inst;
+    if (((GOM_Root_*)lbl_8054E178)->cur != 0) {
+        inst = this->pt_SearchInstance(((GOM_Root_*)lbl_8054E178)->cur, 0);
+    } else {
+        inst = 0;
     }
     if (inst != 0) {
         if (this->f04 & 0x100000) {
@@ -270,26 +274,26 @@ void GOM_spring::Apply() {
             }
         } else {
             for (unsigned long i = 0; i < this->nSub; i++) {
-                float step = dt / (float)this->nSub;
-                ComputeForces(inst, step);
-                EulerIntegrate(inst, step);
+                ComputeForces(inst, dt / (float)this->nSub);
+                EulerIntegrate(inst, dt / (float)this->nSub);
                 CheckCollision(inst);
             }
         }
         MTH_tt_Vector3* normals = geo->pt_GetVertexNormals();
-        geo->ComputeVertexNormals(normals, R->ptrA);
+        geo->ComputeVertexNormals(normals, ((GOM_Root_*)lbl_8054E178)->ptrA);
         if (this->f04 & 0x20000) {
             unsigned long count = geo->nVerts;
             for (unsigned long j = 0; j < count; j++) {
                 MTH_M_VecCopy(&inst->parts[j].nrm, &normals[j]);
             }
         }
-        if (&inst->tm != R->mtx) {
-            memcpy(&inst->tm, R->mtx, 0x90);
+        if (&inst->tm != ((GOM_Root_*)lbl_8054E178)->mtx) {
+            memcpy(&inst->tm, ((GOM_Root_*)lbl_8054E178)->mtx, 0x90);
         }
     }
 }
 
+// NONMATCHING: 99.9% register of the new instance pointer (p in r31, target r29)
 GOM_spring* GOM_spring::po_CreateFromBuffer(unsigned long** cur) const {
     GOM_spring* p = new GOM_spring();
     unsigned long a = fn_8002CCDC(cur, 2, 0, 0);
@@ -346,15 +350,15 @@ GOM_tt_SpringInstance* GOM_spring::pt_SearchInstance(K3D_VisualInstance* vi, GOM
     return 0;
 }
 
+// NONMATCHING: 96.3% f-register choice and lfs placement for the one constant
 void GOM_spring::ReinitInstance(GOM_tt_SpringInstance* inst) {
-    float one = lbl_8054F078;
     for (unsigned long i = 0; i < geo->nVerts; i++) {
+        float one = lbl_8054F078;
         MTH_tt_Vector3* src = &geo->verts[i];
-        GOM_tt_SpringParticle* p = &inst->parts[i];
-        MTH_M_VecCopy(&p->pos, src);
-        MTH_M_VecCopy(&p->prev, src);
-        fn_8001594C(&p->vel);
-        fn_8001594C(&p->v3c);
+        MTH_M_VecCopy(&inst->parts[i].pos, src);
+        MTH_M_VecCopy(&inst->parts[i].prev, src);
+        fn_8001594C(&inst->parts[i].vel);
+        fn_8001594C(&inst->parts[i].v3c);
         MTH_M_VecCopy(&inst->v08, &v28);
         MTH_M_VecCopy(&inst->v14, &v34);
         memset(&inst->tm, 0, 0x90);
@@ -376,6 +380,7 @@ void GOM_spring::ReinitInstance(GOM_tt_SpringInstance* inst) {
     }
 }
 
+// NONMATCHING: 99.6% register allocation of the new/found instance
 void GOM_spring::UseIt(K3D_VisualInstance* vi, unsigned long on) {
     if (on != 0) {
         if (pt_SearchInstance(vi, 0) == 0) {
@@ -387,14 +392,16 @@ void GOM_spring::UseIt(K3D_VisualInstance* vi, unsigned long on) {
             ReinitInstance(s);
         }
     } else {
-        GOM_tt_SpringInstance* prev = 0;
-        GOM_tt_SpringInstance* s = pt_SearchInstance(vi, &prev);
+        GOM_tt_SpringInstance* s;
+        GOM_tt_SpringInstance* prev;
+        s = pt_SearchInstance(vi, &prev);
         if (s != 0) {
             fn_800403C4(lbl_804A807C, s->parts);
-            if (prev != 0) {
-                prev->next = s->next;
+            GOM_tt_SpringInstance* nx = s->next;
+            if (prev == 0) {
+                head = nx;
             } else {
-                head = s->next;
+                prev->next = nx;
             }
             fn_800403C4(lbl_804A807C, s);
         }
@@ -404,10 +411,13 @@ void GOM_spring::UseIt(K3D_VisualInstance* vi, unsigned long on) {
 void GOM_spring::IFVSetv(K3D_VisualInstance* vi, unsigned long which, MTH_tt_Vector3* v) {
     GOM_tt_SpringInstance* s = pt_SearchInstance(vi, 0);
     if (s != 0) {
-        if (which == 1) {
+        switch (which) {
+        case 1:
             MTH_M_VecCopy(&s->v08, v);
-        } else if (which == 2) {
+            break;
+        case 2:
             MTH_M_VecCopy(&s->v14, v);
+            break;
         }
     }
 }
@@ -417,16 +427,14 @@ extern "C" long fn_8025B094(void* self) { return 0x300000; }
 extern "C" long fn_8025B09C(void* self) { return 5; }
 
 // ---- GOM_vertices ----
-GOM_vertices::GOM_vertices() {}
+GOM_vertices::GOM_vertices() { list = 0; }
 
 void GOM_vertices::Destroy() {
     if (list != 0) {
         fn_800403C4(lbl_804A807C, list);
         list = 0;
     }
-    if (this != 0) {
-        delete this;
-    }
+    delete this;
 }
 
 GOM_vertices::~GOM_vertices() {}
@@ -434,6 +442,7 @@ GOM_vertices::~GOM_vertices() {}
 GOM_vertices* GOM_vertices::po_GetNewInstance(K3D_geometric* g) const {
     GOM_vertices* p = new GOM_vertices();
     p->geo = g;
+    p->list = 0;
     return p;
 }
 
@@ -457,17 +466,18 @@ GOM_vertices* GOM_vertices::po_Duplicate() const {
 extern "C" void fn_8025B2B4(void* self, void* vi) {}
 
 void GOM_vertices::Apply() {
-    GOM_Root_* R = (GOM_Root_*)lbl_8054E178;
-    GOM_tt_verticesInstance_* inst = 0;
-    if (R->cur != 0) {
-        inst = this->pt_SearchInstance(R->cur, 0);
+    GOM_tt_verticesInstance_* inst;
+    if (((GOM_Root_*)lbl_8054E178)->cur != 0) {
+        inst = this->pt_SearchInstance(((GOM_Root_*)lbl_8054E178)->cur, 0);
+    } else {
+        inst = 0;
     }
     if (inst != 0 && inst->vtx != 0 && inst->f0c == 0) {
-        R->ptrA = inst->vtx;
+        ((GOM_Root_*)lbl_8054E178)->ptrA = inst->vtx;
         if (inst->pcount != 0) {
             unsigned long n = *inst->pcount;
-            if (n < R->nA) {
-                R->nA = n;
+            if (n < ((GOM_Root_*)lbl_8054E178)->nA) {
+                ((GOM_Root_*)lbl_8054E178)->nA = n;
             }
         }
     }
@@ -507,13 +517,14 @@ void GOM_vertices::UseIt(K3D_VisualInstance* vi, unsigned long on) {
             list = s;
         }
     } else {
-        GOM_tt_verticesInstance_* prev = 0;
+        GOM_tt_verticesInstance_* prev;
         GOM_tt_verticesInstance_* s = pt_SearchInstance(vi, &prev);
         if (s != 0) {
-            if (prev != 0) {
-                prev->next = s->next;
+            GOM_tt_verticesInstance_* nx = s->next;
+            if (prev == 0) {
+                list = nx;
             } else {
-                list = s->next;
+                prev->next = nx;
             }
             fn_800403C4(lbl_804A807C, s);
         }
@@ -524,16 +535,14 @@ extern "C" long fn_8025B484(void* self) { return 0x100000; }
 extern "C" long fn_8025B48C(void* self) { return 8; }
 
 // ---- GOM_vgizmo ----
-GOM_vgizmo::GOM_vgizmo() {}
+GOM_vgizmo::GOM_vgizmo() { buf10 = 0; }
 
 void GOM_vgizmo::Destroy() {
     if (buf10 != 0) {
         fn_800403C4(lbl_804A807C, buf10);
         buf10 = 0;
     }
-    if (this != 0) {
-        delete this;
-    }
+    delete this;
 }
 
 GOM_vgizmo::~GOM_vgizmo() {}

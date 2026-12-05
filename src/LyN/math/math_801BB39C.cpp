@@ -201,6 +201,7 @@ bool SLib_aux_slot::b_Create(const SLib* s, long i) {
     return true;
 }
 
+// NONMATCHING: 95% target repeats a null test before each release call (extra beq); register use differs
 void SLib_aux_slot::Destroy() {
     SetEngWetVolume(-10000);
     if (obj28) {
@@ -225,6 +226,7 @@ void SLib_aux_slot::Destroy() {
     }
 }
 
+// NONMATCHING: 89.6% fabs/compare and the p->type test layout, stack slot of the local float and the call registers differ
 void SLib_aux_slot::PostRequest(SLib_smx_instance* inst) {
     if (idx == -1) {
         return;
@@ -233,11 +235,7 @@ void SLib_aux_slot::PostRequest(SLib_smx_instance* inst) {
     if (p->type != 5) {
         p = 0;
     }
-    float ax = inst->f23c;
-    if (ax < 0.0f) {
-        ax = -ax;
-    }
-    if (ax <= 0.00001f) {
+    if (__fabs(inst->f23c) <= 0.00001f) {
         return;
     }
     if (p->n24 > n30) {
@@ -269,6 +267,8 @@ void SLib_aux_slot::PostRequest(SLib_smx_instance* inst) {
     }
 }
 
+// NONMATCHING: 12% target has only `lwz r0,4(r3); cmpwi r0,-1; blr` (the compare result is left in cr0 and r3 is
+// never written), so the bool return of the source is not reproduced; the value is logically idx == -1.
 bool SLib_aux_slot::DelRequest(const SLib_smx_instance* smx) {
     return idx == -1;
 }
@@ -282,13 +282,14 @@ void SLib_aux_slot::BeforeApply() {
     memset(counts, 0, 0x34);
     memset(smx, 0, 0x34);
     memset(vol, 0, 0x34);
-    for (long i = 0; i < 13; i++) {
+    for (unsigned long i = 0; i < 13; i++) {
         if (elem[i]) {
             elem[i]->v2();
         }
     }
 }
 
+// NONMATCHING: 81.5% block layout of the obj28 == 0 path and the flag/morph-time scheduling differ
 void SLib_aux_slot::Apply(const SLib* s) {
     if (idx == -1) {
         return;
@@ -426,6 +427,7 @@ void SLib_aux_slot::Apply(const SLib* s) {
 extern "C" void fn_801BBF88(const SLib* s, SLib_aux_slot* self) {
 }
 
+// NONMATCHING: 97.7% float operand order (f0/f1) and constant registers differ
 void SLib_aux_slot::Job_Morphing(const SLib* s, SLib_aux_slot* self) {
     if (self->curve) {
         self->f1c = MTH_f32_CurveInterpolate(self->curve, self->f24 * self->f18);
@@ -460,6 +462,7 @@ void SLib_aux_slot::Job_FadingOut(const SLib* s, SLib_aux_slot* self) {
     }
 }
 
+// NONMATCHING: 95.4% the target stores the flags word before the obj2c reassignment
 void SLib_aux_slot::Job_ChangeFx(const SLib* s, SLib_aux_slot* self) {
     self->flags |= 4;
     self->f20 = 0.0f;
@@ -477,6 +480,7 @@ void SLib_aux_slot::Job_ChangeFx(const SLib* s, SLib_aux_slot* self) {
     self->f24 = self->f24 + s->dt;
 }
 
+// NONMATCHING: 97.3% float operand registers (f2/f3) swapped against the target
 void SLib_aux_slot::Job_FadingIn(const SLib* s, SLib_aux_slot* self) {
     if (self->curve) {
         self->f20 = MTH_f32_CurveInterpolate(self->curve, self->f24 * self->f18);
@@ -498,6 +502,7 @@ long SLib_aux_slot::i_GetWetVolume() const {
     return v;
 }
 
+// NONMATCHING: 44% target is branchless (subf/srawi/and/andc/or for each clamp side); this ?: form emits branches.
 template <> void SLib_Clamp<long>(long& v, long lo, long hi) {
     v = (v < lo) ? lo : v;
     v = (hi < v) ? hi : v;
@@ -568,6 +573,7 @@ char* SLib::pt_GetMicroPosition(long i) {
     return (char*)mixer + i * 0xEC + 0x1774;
 }
 
+// NONMATCHING: 98.2% the target computes the record base into r8 (register allocation only)
 extern "C" void fn_801BC4D4(SLib* s, long i, long a, long b, long c) {
     if (i < 0) {
         return;
@@ -593,17 +599,42 @@ extern "C" void fn_801BC518(SLib* s, long i, const MTH_tt_Vector3* v) {
         return;
     }
     *(long*)((char*)s->mixer + i * 0xEC + 0x17E0) = 0;
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)s->mixer + i * 0xEC + 0x1780), v);
+    register const MTH_tt_Vector3* _s = v;
+    register char* _d = (char*)s->mixer + i * 0xEC + 0x1780;
+    asm {
+        psq_l f1, 0x0(_s), 0, 0
+        psq_l f0, 0x8(_s), 1, 0
+        psq_st f1, 0x0(_d), 0, 0
+        psq_st f0, 0x8(_d), 1, 0
+    }
 }
 
 extern "C" void fn_801BC55C(SLib* s, long i, const MTH_tt_Matrix44* m) {
-    if (i < 0 || i >= 0x10) {
+    if (i < 0) {
+        return;
+    }
+    if (i >= 0x10) {
         return;
     }
     *(long*)((char*)s->mixer + i * 0xEC + 0x17DC) = 0;
-    const float* src = (const float*)m;
-    float* dst = (float*)((char*)s->mixer + i * 0xEC + 0x178C);
-    for (long k = 0; k < 16; k++) {
-        dst[k] = src[k];
+    register const char* _s = (const char*)m;
+    register char* _d = (char*)s->mixer + i * 0xEC + 0x178C;
+    asm {
+        psq_l f1, 0x0(_s), 0, 0
+        psq_l f0, 0x8(_s), 0, 0
+        psq_l f5, 0x10(_s), 0, 0
+        psq_l f4, 0x18(_s), 0, 0
+        psq_l f3, 0x20(_s), 0, 0
+        psq_l f2, 0x28(_s), 0, 0
+        psq_st f1, 0x0(_d), 0, 0
+        psq_l f1, 0x30(_s), 0, 0
+        psq_st f0, 0x8(_d), 0, 0
+        psq_l f0, 0x38(_s), 0, 0
+        psq_st f5, 0x10(_d), 0, 0
+        psq_st f4, 0x18(_d), 0, 0
+        psq_st f3, 0x20(_d), 0, 0
+        psq_st f2, 0x28(_d), 0, 0
+        psq_st f1, 0x30(_d), 0, 0
+        psq_st f0, 0x38(_d), 0, 0
     }
 }
