@@ -11,8 +11,10 @@ struct IO_Buf_ {
     void* data;                // +0x00
     long stride;               // +0x04
     long cap;                  // +0x08
-    long count;                // +0x0C
-    long allocCap;             // +0x10
+    unsigned long count;       // +0x0C
+    unsigned long allocCap;    // +0x10
+    // Element address. A const member: its stride load is not merged with other loads of the stride.
+    char* At(unsigned long i) const { return (char*)data + i * stride; }
 };
 
 struct IO_Set_ : IO_Buf_ {
@@ -30,11 +32,9 @@ extern "C" long fn_8003BD54(const void* a, const void* b, unsigned long n);     
 extern "C" void fn_80025028(IO_Buf_* o);
 extern "C" long fn_80025094(IO_Buf_* o, long stride, long cap, long dyn);
 extern "C" void fn_80025120(IO_Buf_* o);
-// NONMATCHING: 59% original reloads the stride for the size argument (extra load), not reproduced
-extern "C" void* fn_80025420(IO_Buf_* o, unsigned long idx, void* elem);
+extern "C" void fn_80025420(IO_Buf_* o, unsigned long idx, void* elem);
 
 // Appends one element (copied from elem when not null) and returns its index, or -1 when the grow fails.
-// NONMATCHING: 98% grow/copy order differs by one register
 extern "C" long fn_80025230(IO_Buf_* o, void* elem) {
     if (o->count == o->allocCap) {
         o->allocCap = o->allocCap + o->cap;
@@ -47,7 +47,6 @@ extern "C" long fn_80025230(IO_Buf_* o, void* elem) {
 }
 
 // Appends one 4-byte word and returns its index, or -1 when the grow fails.
-// NONMATCHING: 98% same shape as fn_80025230, store order differs
 extern "C" long fn_800252D8(IO_Buf_* o, long value) {
     if (o->count == o->allocCap) {
         o->allocCap = o->allocCap + o->cap;
@@ -60,14 +59,12 @@ extern "C" long fn_800252D8(IO_Buf_* o, long value) {
 }
 
 // Inserts elem at index idx (shifting the later elements up); returns idx, or -1 when the append fails.
-// NONMATCHING: 89% block layout of the memmove branch
 extern "C" long fn_80025368(IO_Buf_* o, unsigned long idx, void* elem) {
     if (o->count == 0) return fn_80025230(o, elem);
     unsigned long pos = fn_80025230(o, 0);
     if (pos == 0xffffffff) return -1;
     if (o->count - 1 != idx) {
-        fn_802AB9F8((char*)o->data + (idx + 1) * o->stride, (char*)o->data + idx * o->stride,
-                    o->stride * (o->count - idx - 1));
+        fn_802AB9F8(o->At(idx + 1), o->At(idx), o->stride * (o->count - idx - 1));
     }
     fn_80025420(o, idx, elem);
     return idx;
@@ -92,12 +89,10 @@ extern "C" void fn_800254C0(IO_Buf_* o) {
 }
 
 // Removes element idx by shifting the later elements down.
-// NONMATCHING: 94% register allocation of the memmove arguments
 extern "C" void fn_800254D8(IO_Buf_* o, unsigned long idx) {
     unsigned long last = o->count - 1;
-    if (idx != last) {
-        fn_802AB9F8((char*)o->data + idx * o->stride, (char*)o->data + (idx + 1) * o->stride,
-                    o->stride * (last - idx));
+    if (last != idx) {
+        fn_802AB9F8(o->At(idx), o->At(idx + 1), o->stride * (last - idx));
     }
     o->count--;
 }
@@ -114,39 +109,38 @@ extern "C" void fn_80025548(IO_Buf_* o, unsigned long idx) {
 }
 
 // Swaps elements a and b, using a freshly pushed slot as the temporary.
-// NONMATCHING: 89% swap: register allocation of the four calls
+// (data and stride are read once for the first two copies; the third re-reads them.)
 extern "C" void fn_800255A8(IO_Buf_* o, unsigned long a, unsigned long b) {
     fn_80025230(o, 0);
+    long s = o->stride;
+    char* d = (char*)o->data;
     unsigned long n = o->count - 1;
-    fn_80025420(o, n, (char*)o->data + b * o->stride);
-    fn_80025420(o, b, (char*)o->data + a * o->stride);
+    fn_80025420(o, n, d + b * s);
+    fn_80025420(o, b, d + a * s);
     o->count = n;
     fn_80025420(o, a, (char*)o->data + n * o->stride);
 }
 
 // Linear search for key (memcmp of stride bytes); returns the index or -1.
-// NONMATCHING: 96% loop rotation/register allocation
 extern "C" long fn_80025638(IO_Buf_* o, const void* key) {
     for (unsigned long i = 0; i < o->count; i++) {
-        if (fn_8003BD54((char*)o->data + i * o->stride, key, o->stride) == 0) return i;
+        if (fn_8003BD54(o->At(i), key, o->stride) == 0) return i;
     }
     return -1;
 }
 
-// Table-driven hash over len bytes: crc is a CRC-32 step (table lbl_804495F0), acc a multiplicative accumulator.
-// Returns the complement of the final crc.
-// NONMATCHING: 59% logic of the CRC step verified; the acc (mult/add) chain is kept by the original but dead in the return, shape not recovered
-extern "C" unsigned long fn_800256AC(const unsigned char* p, unsigned long len, unsigned long crc,
-                                     unsigned long acc, unsigned long mult, unsigned long add) {
-    for (unsigned long i = 0; i < len; i++) {
-        unsigned long b = *p++;
-        unsigned long x = (b ^ ((acc >> 8) & 0xff)) & 0xff;
-        unsigned long y = (crc ^ b) & 0xff;
-        unsigned long nacc = add + mult * (x + acc);
-        crc = (crc >> 8) ^ lbl_804495F0[y];
-        acc = nacc;
+// Table-driven CRC-32 over len bytes (table lbl_804495F0); returns the final crc ^ 0xFFFFFFFF.
+// key/mult/add drive a second, linear-congruential accumulator (key = add + mult * (c + key)); it is updated
+// every step but never returned (dead in the original too).
+extern "C" unsigned long fn_800256AC(const unsigned char* p, long len, unsigned long crc, unsigned long key,
+                                     long mult, long add) {
+    while (len--) {
+        unsigned char b = *p++;
+        unsigned char c = b ^ (unsigned char)(key >> 8);
+        key = add + mult * (c + key);
+        crc = (crc >> 8) ^ lbl_804495F0[(unsigned char)(crc ^ b)];
     }
-    return ~crc;
+    return crc ^ 0xFFFFFFFF;
 }
 
 // Zeroes the first two header words (data, stride).
@@ -176,34 +170,28 @@ extern "C" void fn_800257B8(IO_Buf_* o) {
 }
 
 // Sets bit idx.
-// NONMATCHING: 64% logic verified; scheduling of the word index and bit computation differs
+// (idx is reduced to the bit number in place: a separate bit local schedules differently.)
 extern "C" void fn_800257D8(IO_Buf_* o, unsigned long idx) {
-    unsigned long* d = (unsigned long*)o->data;
-    if (d == 0) return;
+    if (o->data == 0) return;
     unsigned long w = idx >> 5;
-    unsigned long bit = idx - (w << 5);
-    d[w] |= 1ul << bit;
+    idx -= w << 5;
+    ((unsigned long*)o->data)[w] |= 1 << idx;
 }
 
 // Clears bit idx.
-// NONMATCHING: 55% logic verified; mask built with nor/and in the original, andc here
 extern "C" void fn_8002580C(IO_Buf_* o, unsigned long idx) {
-    unsigned long* d = (unsigned long*)o->data;
-    if (d == 0) return;
+    if (o->data == 0) return;
     unsigned long w = idx >> 5;
-    unsigned long bit = idx - (w << 5);
-    unsigned long m = ~(1ul << bit);
-    d[w] = d[w] & m;
+    idx -= w << 5;
+    ((unsigned long*)o->data)[w] &= ~(1 << idx);
 }
 
 // Tests bit idx (0 or 1).
-// NONMATCHING: 98% register allocation of the bit mask
 extern "C" long fn_80025844(IO_Buf_* o, unsigned long idx) {
-    unsigned long* d = (unsigned long*)o->data;
-    if (d == 0) return 0;
+    if (o->data == 0) return 0;
     unsigned long w = idx >> 5;
-    unsigned long bit = idx - (w << 5);
-    return (d[w] & (1ul << bit)) != 0;
+    idx -= w << 5;
+    return (((unsigned long*)o->data)[w] & (1 << idx)) != 0;
 }
 
 // Resets a sorted set: clears the buffer and both header words (+0x14, +0x18 = integer keys).
@@ -221,79 +209,80 @@ extern "C" long fn_800258C0(IO_Buf_* o, long stride, long cap, long dyn) {
 
 // Binary search over the sorted set. Keys are float bits when isFloat, unsigned integers otherwise.
 // Returns 1 and *out = element when the key is found, else 0 and *out = insertion position.
-// NONMATCHING: 79% logic verified (float and integer searches); register allocation and float compare operand order differ
+// Same shape as the classic bsearch (half = num / 2; mid = lo + (num & 1 ? half : half - 1) * width). The
+// stride is read through a const view inside the loop: the original re-reads it there instead of reusing
+// the entry load (which the n == 1 tail still uses).
 extern "C" long fn_800258C8(IO_Set_* o, unsigned long key, void** out) {
-    long n = o->count;
-    char* lo = (char*)o->data;
-    char* hi = lo + (n - 1) * o->stride;
+    const IO_Set_* co = o;
+    char* mid; char* lo; unsigned long h; char* hi; unsigned long n;
+    n = o->count;
+    lo = (char*)o->data;
+    hi = lo + (n - 1) * o->stride;
     if (o->isFloat != 0) {
         float fk = *(float*)&key;
         while (lo <= hi) {
-            unsigned long h = n >> 1;
+            h = n / 2;
             if (h != 0) {
-                unsigned long m = (n & 1) ? h : h - 1;
-                char* mid = lo + m * o->stride;
-                float f = *(float*)mid;
-                if (f == fk) {
+                mid = lo + co->stride * ((n & 1) ? h : h - 1);
+                if (*(float*)mid == fk) {
                     *out = mid;
                     return 1;
                 }
-                if (f > fk) {
-                    hi = mid - o->stride;
-                    n = m;
+                if (*(float*)mid > fk) {
+                    hi = mid - co->stride;
+                    n = (n & 1) ? h : h - 1;
                 } else {
-                    lo = mid + o->stride;
+                    lo = mid + co->stride;
                     n = h;
                 }
-                continue;
-            }
-            if (n == 0) break;
-            float f = *(float*)lo;
-            if (f == fk) {
-                *out = lo;
-                return 1;
-            }
-            if (f < fk) {
-                *out = lo + o->stride;
+            } else if (n != 0) {
+                if (*(float*)lo == fk) {
+                    *out = lo;
+                    return 1;
+                }
+                if (*(float*)lo < fk) {
+                    *out = lo + o->stride;
+                } else {
+                    *out = lo;
+                }
+                return 0;
             } else {
                 *out = lo;
+                return 0;
             }
-            return 0;
         }
-        *out = lo;
-        return 0;
-    }
-    while (lo <= hi) {
-        unsigned long h = n >> 1;
-        if (h != 0) {
-            unsigned long m = (n & 1) ? h : h - 1;
-            char* mid = lo + m * o->stride;
-            unsigned long v = *(unsigned long*)mid;
-            if (v == key) {
-                *out = mid;
-                return 1;
-            }
-            if (v > key) {
-                hi = mid - o->stride;
-                n = m;
+    } else {
+        while (lo <= hi) {
+            h = n / 2;
+            if (h != 0) {
+                mid = lo + co->stride * ((n & 1) ? h : h - 1);
+                if (*(unsigned long*)mid == key) {
+                    *out = mid;
+                    return 1;
+                }
+                if (*(unsigned long*)mid > key) {
+                    hi = mid - co->stride;
+                    n = (n & 1) ? h : h - 1;
+                } else {
+                    lo = mid + co->stride;
+                    n = h;
+                }
+            } else if (n != 0) {
+                if (*(unsigned long*)lo == key) {
+                    *out = lo;
+                    return 1;
+                }
+                if (*(unsigned long*)lo < key) {
+                    *out = lo + o->stride;
+                } else {
+                    *out = lo;
+                }
+                return 0;
             } else {
-                lo = mid + o->stride;
-                n = h;
+                *out = lo;
+                return 0;
             }
-            continue;
         }
-        if (n == 0) break;
-        unsigned long v = *(unsigned long*)lo;
-        if (v == key) {
-            *out = lo;
-            return 1;
-        }
-        if (v < key) {
-            *out = lo + o->stride;
-        } else {
-            *out = lo;
-        }
-        return 0;
     }
     *out = lo;
     return 0;
@@ -312,31 +301,32 @@ extern "C" void* fn_80025A9C(IO_Set_* o, unsigned long key, long* idxOut) {
 
 // Insert or update: a set with flag 0 keeps keys sorted and overwrites an existing key; flag nonzero appends.
 // Returns the payload pointer (element + 4), or 0 when the append fails.
-// NONMATCHING: 72% logic verified; the original shares the element-write tail differently (layout)
+// The slot pointer lives on the stack (its address goes to the search), so every use reloads it; the
+// key/payload write is written out in both paths like the original.
 extern "C" void* fn_80025B18(IO_Set_* o, unsigned long key, void* payload) {
-    char* slot;
+    void* p;
     if (o->f14 != 0) {
         unsigned long idx = fn_80025230(o, 0);
         if (idx == 0xffffffff) return 0;
-        slot = (char*)o->data + idx * o->stride;
-    } else {
-        void* pos;
-        if (fn_800258C8(o, key, &pos) == 0) {
-            unsigned long off = (char*)pos - (char*)o->data;
-            if (fn_80025230(o, 0) == 0xffffffff) return 0;
-            slot = (char*)o->data + off;
-            if (o->count != 0) {
-                char* end = (char*)o->data + (o->count - 1) * o->stride;
-                if (slot != end) fn_802AB9F8(slot + o->stride, slot, end - slot);
-            }
-        } else {
-            slot = (char*)pos;
+        p = o->At(idx);
+        *(unsigned long*)p = key;
+        p = (char*)p + 4;
+        if (payload != 0) memcpy(p, payload, o->stride - 4);
+        return p;
+    }
+    if (fn_800258C8(o, key, &p) == 0) {
+        long off = (char*)p - (char*)o->data;
+        if (fn_80025230(o, 0) == 0xffffffff) return 0;
+        p = (char*)o->data + off;
+        if (o->count != 0) {
+            char* last = (char*)o->data + (o->count - 1) * o->stride;
+            if ((char*)p != last) fn_802AB9F8((char*)p + o->stride, p, last - (char*)p);
         }
     }
-    *(unsigned long*)slot = key;
-    slot += 4;
-    if (payload != 0) memcpy(slot, payload, o->stride - 4);
-    return slot;
+    *(unsigned long*)p = key;
+    p = (char*)p + 4;
+    if (payload != 0) memcpy(p, payload, o->stride - 4);
+    return p;
 }
 
 // Removes key from a sorted set when present (shifts the later elements down).
@@ -352,7 +342,7 @@ extern "C" void fn_80025C5C(IO_Set_* o, unsigned long key) {
 }
 
 // Copies one element over slot idx. Defined after its callers: the original calls it out of line (not inlined).
-extern "C" void* fn_80025420(IO_Buf_* o, unsigned long idx, void* elem) {
-    return memcpy((char*)o->data + idx * o->stride, elem, o->stride);
+extern "C" void fn_80025420(IO_Buf_* o, unsigned long idx, void* elem) {
+    memcpy(o->At(idx), elem, o->stride);
 }
 

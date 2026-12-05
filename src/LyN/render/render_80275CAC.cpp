@@ -1,5 +1,5 @@
 // Render object set (0x80275CAC-0x80276608, part of the render TU).
-// A 0x2c-byte object from the TOO dynpool (lbl_804A807C) with vtable lbl_80470C20 (slot 3 = init(n)).
+// A 0x2c-byte object from the TOO dynpool (lbl_804A807C) with vtable lbl_80470C20 (vtable +0xc = SetElementNb(n), fn_80275F3C).
 // Layout (verified from the asm):
 //   +0x00 vtable   +0x04 n4 (count of 0x10 entries and of 0x68 items)   +0x08 p8 (16-byte entries)
 //   +0x0c p12 (u32 handle array, count u16 @0x10)   +0x14 flags (byte0 set by init; byte1 = "use local value")
@@ -10,6 +10,7 @@
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
 
 typedef void (*RNDInitFn)(void*, unsigned long);
+
 
 extern char lbl_804A807C[0x480];          // TOO dynpool
 extern char lbl_80470C20[0x100];          // vtable of the render object set
@@ -27,6 +28,9 @@ extern "C" void* fn_80277574(void* item);                         // clone item
 
 struct RND_Ent16 { unsigned long a0; unsigned short a4; unsigned short a6; unsigned short a8; unsigned char a10; unsigned long a12; };
 
+struct RND_SetFlags { unsigned long b0 : 8; unsigned long b1 : 8; unsigned long rest : 16; };
+struct RND_SetVt { virtual void f0(); virtual void Init(unsigned long n); };
+
 static inline void* RND_Mgr() { return *(void**)((char*)lbl_8054E178 + 0x8e0); }
 
 extern "C" void fn_80276230(RND_Ent16* d, const RND_Ent16* s);
@@ -37,7 +41,6 @@ extern "C" void* fn_80276468(void* self);
 extern "C" void* fn_802764D0(void* self);
 extern "C" void* fn_80276538(void* self);
 extern "C" void* fn_802765A0(void* self);
-// NONMATCHING: 92% register choice for the flag word and the -1 store
 extern "C" void fn_80275F3C(void* self, unsigned long n);
 // NONMATCHING: 99% loop-counter register swap
 extern "C" void fn_802762D4(void* self);
@@ -55,12 +58,12 @@ extern "C" void fn_80275CAC(void* self, unsigned long a, unsigned long b, unsign
     FLD(unsigned long, self, 0x04) = d;
 }
 
-// NONMATCHING: 88% register choice for the zero/vtable constants; flag word masked with clrlwi instead of two rlwimi
-extern "C" void* fn_80275D18(void* self, long n, long m, unsigned short c) {
-    unsigned long w = FLD(unsigned long, self, 0x14) & 0x0000FFFF;
-    FLD(unsigned long, self, 0x18) = 0;
+
+extern "C" void* fn_80275D18(void* self, long n, long m, long c) {
     FLD(void*, self, 0x00) = lbl_80470C20;
-    FLD(unsigned long, self, 0x14) = w;
+    FLD(unsigned long, self, 0x18) = 0;
+    FLD(RND_SetFlags, self, 0x14).b0 = 0;
+    FLD(RND_SetFlags, self, 0x14).b1 = 0;
     FLD(unsigned short, self, 0x20) = 0;
     FLD(unsigned short, self, 0x22) = 0;
     FLD(unsigned short, self, 0x24) = 0;
@@ -74,9 +77,9 @@ extern "C" void* fn_80275D18(void* self, long n, long m, unsigned short c) {
     FLD(unsigned long, self, 0x0c) = 0;
     FLD(unsigned long, self, 0x08) = 0;
     FLD(unsigned long, self, 0x04) = 0;
-    if (n != 0) ((RNDInitFn*)(*(void* volatile*)self))[3](self, (unsigned long)n);
+    if (n != 0) ((RND_SetVt*)self)->Init((unsigned long)n);
     if (m != 0) fn_80276278(self, m);
-    FLD(unsigned short, self, 0x12) = c;
+    FLD(unsigned short, self, 0x12) = (unsigned short)c;
     return self;
 }
 
@@ -121,10 +124,8 @@ extern "C" void fn_80275F3C(void* self, unsigned long n) {
     void* items = fn_8001CBD8(lbl_804A807C, n * 0x68);
     FLD(void*, self, 0x18) = items;
     memset_generic(items, 0, n * 0x68);
-    unsigned long w = FLD(unsigned long, self, 0x14);
-    w = (w & 0x00FFFFFF) | 0x01000000;
-    FLD(unsigned long, self, 0x14) = w;
     FLD(long, self, 0x1c) = -1;
+    FLD(RND_SetFlags, self, 0x14).b0 = 1;
 }
 
 extern "C" void fn_80275FC8(void* self, unsigned long n) {

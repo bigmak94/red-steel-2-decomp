@@ -97,36 +97,45 @@ extern "C" void fn_8028311C(char* d, char* s) {
     }
 }
 
-// NONMATCHING: 85% register allocation: target keeps self in r30 and recomputes ctx+0x20000 for the return read; mine keeps the base in r31
+// Slot layout seen through the struct below: slots[10] at 0x19E80, top at 0x1AAB0, count at 0x1AAB4.
+struct RND_Slot {
+    char pad0[0x10];
+    char state[0x20];   // 0x10
+    char pad30[2];
+    unsigned short flags;   // 0x32
+    char pad34[0x138 - 0x34];
+};
+struct RND_Stack {
+    char pad[0x19E80];
+    RND_Slot slots[10];  // 0x19E80
+    RND_Slot* top;       // 0x1AAB0
+    unsigned long count; // 0x1AAB4
+};
+
 // Init: push a fresh zeroed record on top of the stack.
-extern "C" char* fn_80283130(char* self) {
-    char* slot;
-    unsigned long count = RND_COUNT(RND_BASE(self));
-    RND_COUNT(RND_BASE(self)) = count + 1;
-    slot = RND_BASE(self) + count * 0x138 - 0x6180;
-    RND_TOP(RND_BASE(self)) = slot;
+extern "C" RND_Slot* fn_80283130(RND_Stack* self) {
+    RND_Slot* slot = &self->slots[self->count++];
+    self->top = slot;
     memset(slot, 0, 0x138);
-    memset_generic(slot + 0x10, 0, 0x20);
-    *(unsigned short*)(slot + 0x32) = 4;
-    return RND_TOP(RND_BASE(self));
+    memset_generic(slot->state, 0, 0x20);
+    slot->flags = 4;
+    return self->top;
 }
 
-// NONMATCHING: 83% register allocation: target keeps self in r30 and rematerializes ctx+0x20000 after the call; mine keeps the base in r31
 // Push: new top record, copied from the previous top when the stack is not empty.
-extern "C" void fn_802831A8(char* self) {
-    unsigned long c = RND_COUNT(RND_BASE(self));
-    char* cur = (RND_BASE(self) + c * 0x138) - 0x6180;
-    RND_TOP(RND_BASE(self)) = cur;
-    if (c >= 1) {
-        fn_80283010(cur, (RND_BASE(self) + (c - 1) * 0x138) - 0x6180);
-        unsigned short* f = (unsigned short*)(RND_TOP(RND_BASE(self)) + 0x32);
-        *f = (unsigned short)(*f & ~0x8);
+extern "C" RND_Slot* fn_802831A8(RND_Stack* self) {
+    RND_Slot* cur = &self->slots[self->count];
+    self->top = cur;
+    if (self->count >= 1) {
+        fn_80283010((char*)cur, (char*)&self->slots[self->count - 1]);
+        self->top->flags = (unsigned short)(self->top->flags & ~0x8);
     } else {
         memset(cur, 0, 0x138);
-        memset_generic(cur + 0x10, 0, 0x20);
-        *(unsigned short*)(cur + 0x32) = 4;
+        memset_generic(cur->state, 0, 0x20);
+        cur->flags = 4;
     }
-    RND_COUNT(RND_BASE(self)) = RND_COUNT(RND_BASE(self)) + 1;
+    self->count++;
+    return self->top;
 }
 
 // Pop: drop the top record; top becomes the new last record (or NULL when empty).

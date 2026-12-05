@@ -77,12 +77,9 @@ extern "C" char* fn_801AA9F4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 67% branch layout of the null checks (logic verified)
 extern "C" long fn_801AAA38(RND_Ref_* r, long v) {
-    if (r == 0 || r->f8 == 0) return 4;
-    void* p = r->p0;
-    if (p != 0) return fn_801AA2C8(p, 0, v, 0, 1);
-    return 4;
+    if (r == 0 || r->f8 == 0 || r->p0 == 0) return 4;
+    return fn_801AA2C8(r->p0, 0, v, 0, 1);
 }
 
 extern "C" char* fn_801AAA78(char* pc) {
@@ -92,16 +89,16 @@ extern "C" char* fn_801AAA78(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85% branch layout of the shared return-4 blocks (logic verified)
+// NONMATCHING: 96.4% symbol split only: code identical; the dead trailing blr of this tail-calling function
+// (present in every tail-calling function, e.g. fn_801AAA38 size 0x40) was split off as "fn_801AAB2C".
 extern "C" long fn_801AAABC(RND_Ref_* a, RND_Ref_* b, long c) {
-    if (a != 0 && a->f8 != 0 && a->p0 != 0) {
-        if (b != 0 && (b->f8 == 0 || b->p0 == 0)) return 4;
-        long q = b ? (long)b->p0 : 0;
-        return fn_801AA2C8(a->p0, q, c, 0, 1);
-    }
-    return 4;
+    if (a == 0 || a->f8 == 0 || a->p0 == 0) return 4;
+    if (b != 0 && (b->f8 == 0 || b->p0 == 0)) return 4;
+    return fn_801AA2C8(a->p0, b != 0 ? (long)b->p0 : 0, c, 0, 1);
 }
 
+// Not a real function: the dead blr ending fn_801AAABC (symbols.txt split; no references). Delete once
+// fn_801AAABC is given size 0x74 in config/RD2E41/symbols.txt.
 extern "C" void fn_801AAB2C() {}
 
 extern "C" char* fn_801AAB30(char* pc) {
@@ -112,17 +109,14 @@ extern "C" char* fn_801AAB30(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 81% branch layout of the optional second argument (logic verified)
+// NONMATCHING: 93.8% symbol split only: code identical; the dead trailing blr was split off as "fn_801AABC0".
 extern "C" long fn_801AAB80(RND_Ref_* a, RND_Ref_* b, long c) {
-    if (a == 0) return 5;
-    if (a->p0 == 0) return 5;
-    char* p = (char*)a + 4;
-    long q;
-    if (b != 0) q = (long)((char*)b + 4);
-    else q = 0;
-    return fn_801AA2C8(p, q, c, 0, 1);
+    if (a == 0 || a->p0 == 0) return 5;
+    return fn_801AA2C8((char*)a + 4, b != 0 ? (long)((char*)b + 4) : 0, c, 0, 1);
 }
 
+// Not a real function: the dead blr ending fn_801AAB80 (symbols.txt split; no references). Delete once
+// fn_801AAB80 is given size 0x44 in config/RD2E41/symbols.txt.
 extern "C" void fn_801AABC0() {}
 
 extern "C" char* fn_801AABC4(char* pc) {

@@ -22,7 +22,7 @@ extern "C" long fn_802272C4(void* self, void* data);           // read block, re
 extern "C" long fn_8022C824(void* data, void* dst);            // read record, returns bytes consumed
 extern "C" unsigned long fn_80226EA4(unsigned long word);      // flag word transform
 extern "C" void fn_80227CE4(void* self);
-extern "C" void fn_80226C5C(void);
+extern "C" void fn_80226C5C(void* self);
 
 // FAT reader primitives: cursor is a pointer variable, 2 = read mode.
 extern "C" unsigned long fn_8002CCDC(void* cursor, long mode, long a, long b);   // u32
@@ -39,7 +39,8 @@ struct K3D_MatSub {                  // material state block, object +0x20
     char p0d[0x37];
     unsigned char b44;                  // 0x44
     char p45[0x0f];
-    unsigned long w54;                  // 0x54 bit 31 cleared by fn_80226530
+    unsigned long w54_31 : 1;           // 0x54 bit 31 cleared by fn_80226530
+    unsigned long w54_lo : 31;
     char p58[4];
     unsigned char b5c;                  // 0x5c
     char p5d[0x37];
@@ -62,7 +63,7 @@ struct K3D_Mat {                     // WiiSubsurface material object (0x44 byte
     char p24[8];
     long x2c;                           // 0x2c
     float x30;                          // 0x30
-    float v34[2];                       // 0x34
+    float v34[2];                       // 0x34 direction vector (x, y), z at 0x3c
     float x3c;                          // 0x3c
     float x40;                          // 0x40
     unsigned char b44, b45, b46;        // 0x44..0x46
@@ -90,62 +91,91 @@ extern "C" K3D_Mat* fn_802264D4(K3D_Mat* self, long del) {
     return self;
 }
 
-// NONMATCHING: 75% register/constant allocation (float constants and zero-pair store via ps_merge00/psq_st)
 // Default state of a WiiSubsurface material.
 extern "C" long fn_80226530(K3D_Mat* self) {
-    unsigned long clr = 0;
     self->sub->b94 = 0x0f;
     self->sub->b95 = 0;
     self->sub->b96 = 0;
     self->sub->b5c = 2;
-    self->sub->w54 = (self->sub->w54 & 0x7fffffff) | (clr << 31);
+    self->sub->w54_31 = 0;
     self->sub->be4 = 0x0e;
     self->sub->be5 = 0;
     self->sub->be6 = 0;
     self->sub->bac = 4;
     self->x2c = 0;
     self->x30 = 1.5f;
-    self->v34[0] = 0.0f;
-    self->v34[1] = 0.0f;
-    self->x3c = -1.0f;
+    // direction v34/x3c = (0, 0, -1): paired-single (0,0) store + z
+    register float zero = 0.0f;
+    register float z = -1.0f;
+    register float pair;
+    register float* v = self->v34;
+    asm {
+        ps_merge00 pair, zero, zero
+        psq_st pair, 0(v), 0, 0
+        stfs z, 8(v)
+    }
     self->x40 = 1.0f;
     return 1;
 }
 
-// NONMATCHING: 75% normalisation block laid out differently (asm uses ps_madd/ps_sum0 pairs); logic follows the asm
 // Reads a WiiSubsurface material record from the FAT data at data. Returns bytes consumed, 0 on error.
-extern "C" long fn_802265C4(K3D_Mat* self, void* data) {
-    void* cur = data;
+// v34/x3c form a direction vector, normalised in place (paired-single length + one Newton rsqrt step).
+extern "C" long fn_802265C4(K3D_Mat* self, char* cur) {
+    char* data = cur;
     unsigned long ver = fn_8002CCDC(&cur, 2, 0, 0);
     if (ver < 3) return 0;
     if (ver > 7) {
         fn_80083024(lbl_8042B9C0, lbl_8042BA30, ver, 7);
         return 0;
     }
-    cur = (char*)cur + fn_802272C4(self, cur);
-    if (ver >= 4) self->x2c = fn_8002CD98(&cur, 2, 0);
-    if (ver >= 5) self->x30 = fn_8002CE54(&cur, 2, 0);
-    if (ver >= 6) {
-        fn_8002CE84(self->v34, &cur, 2, 0);
-        float x = self->v34[0];
-        float y = self->v34[1];
-        float z = self->x3c;
-        // as in the asm: ps_madd/ps_sum0 over (z,z) and (x,y) gives (x*x + z*z) + (z*z + y*y)
-        float sum = (z * z + x * x) + (z * z + y * y);
-        if (sum == 0.0f) {
-            self->x3c = 0.0f;
-            self->v34[1] = 0.0f;
-            self->v34[0] = 0.0f;
-        } else {
-            register float s = sum;
-            register float r;
-            asm { frsqrte r, s }
-            float inv = (3.0f - r * r * sum) * (0.5f * r);
-            self->v34[0] = x * inv;
-            self->v34[1] = y * inv;
-            self->x3c = z * inv;
+    cur += fn_802272C4(self, cur);
+    if (ver >= 4) {
+        self->x2c = fn_8002CD98(&cur, 2, 0);
+        if (ver >= 5) {
+            self->x30 = fn_8002CE54(&cur, 2, 0);
+            if (ver >= 6) {
+                fn_8002CE84(self->v34, &cur, 2, 0);
+                register float* v = self->v34;
+                register float len2;
+                register float xy;
+                asm {
+                    psq_l xy, 0(v), 0, 0
+                    lfs len2, 8(v)
+                    ps_mul xy, xy, xy
+                    ps_madd len2, len2, len2, xy
+                    ps_sum0 len2, len2, xy, xy
+                }
+                if (0.0f != len2) {
+                    register float three = 3.0f;
+                    register float half = 0.5f;
+                    register float rr;
+                    register float r;
+                    register float inv;
+                    register float b;
+                    register float a;
+                    register float oa;
+                    register float ob;
+                    asm {
+                        frsqrte r, len2
+                        psq_l a, 0(v), 0, 0
+                        fmuls rr, r, r
+                        psq_l b, 8(v), 1, 0
+                        fmuls half, r, half
+                        fnmsubs rr, rr, len2, three
+                        fmuls inv, rr, half
+                        ps_muls0 oa, a, inv
+                        ps_muls0 ob, b, inv
+                        psq_st oa, 0(v), 0, 0
+                        psq_st ob, 8(v), 1, 0
+                    }
+                } else {
+                    self->x3c = 0.0f;
+                    self->v34[1] = 0.0f;
+                    self->v34[0] = 0.0f;
+                }
+                if (ver >= 7) self->x40 = fn_8002CE54(&cur, 2, 0);
+            }
         }
     }
-    if (ver >= 7) self->x40 = fn_8002CE54(&cur, 2, 0);
-    return (char*)cur - (char*)data;
+    return cur - data;
 }

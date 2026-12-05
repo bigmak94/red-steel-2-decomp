@@ -35,7 +35,7 @@ extern "C" void* fn_80277390(void* mgr, unsigned long a, unsigned long b, unsign
 extern "C" void fn_80277294(void* mgr, void* p);
 extern "C" void fn_802C38E0(void* a, void* b);
 extern "C" void* fn_802774B4(void* p, unsigned long a, unsigned long b, unsigned long c, long d);
-extern "C" void fn_802966F8(void* root, unsigned long v);
+extern "C" void fn_802966F8(void* root, unsigned long pos);   // draw-sync wait; pos unused
 extern "C" void fn_80276DE8(void* self, unsigned long idx, unsigned long bits);
 
 struct RND_Ent16 { unsigned long a0; unsigned short a4; unsigned short a6; unsigned short a8; unsigned char a10; unsigned long a12; };
@@ -180,15 +180,13 @@ extern "C" void* fn_80276B1C(void* self, unsigned long key0, unsigned long key1,
     return e;
 }
 
-// NONMATCHING: 80% branch layout and register choice (logic follows the asm)
 // Returns 1 when there are no entries or item i's owner key matches entry i's a6; else 0.
 extern "C" long fn_80276B70(void* self, unsigned long i) {
     char* item = (char*)FLD(void*, self, 0x18) + i * 0x68;
     RND_Ent16* ent = ((RND_Ent16*)FLD(void*, self, 0x08)) + i;
-    if (FLD(unsigned short, self, 0x10) != 0) {
-        if (FLD(unsigned long, item, 0x04) != ent->a6) return 0;
-    }
-    return 1;
+    long r = 0;
+    if (FLD(unsigned short, self, 0x10) == 0 || FLD(unsigned long, item, 0x04) == ent->a6) r = 1;
+    return r;
 }
 
 // NONMATCHING: 90% register allocation (target holds three zero constants in r28-r30); logic follows the asm
@@ -330,11 +328,19 @@ extern "C" void fn_80277034(void* unused, void* p) {
     fn_800403C4(lbl_804A807C, p);
 }
 
-// NONMATCHING: 77% two dead compares (cmplw with self+0x08/+0x14) after the branch are not reproduced; calls and stores follow the asm
+// Waits for the GPU (draw-sync token wait fn_802966F8) before the vertex ring buffer is overwritten, then
+// records the current write offset (+0x0c) as the last synced offset (+0x14) and bumps the frame counter (+0x00).
+// The position argument is ignored by the callee; the compares on +0x08 (end) / +0x14 (last) have no effect
+// (their branch collapses), but they must be written to reproduce the code.
 extern "C" void fn_80277040(void* self, unsigned long flag) {
-    unsigned long v = flag;
-    if (v == 0) v = FLD(unsigned long, self, 0x0c);
-    fn_802966F8(lbl_8054E178, v);
+    unsigned long pos = flag;
+    if (!flag) {
+        pos = FLD(unsigned long, self, 0x0c);
+        if (pos <= FLD(unsigned long, self, 0x08)) {
+            if (pos > FLD(unsigned long, self, 0x14)) pos = FLD(unsigned long, self, 0x0c);
+        }
+    }
+    fn_802966F8(lbl_8054E178, pos);
     FLD(unsigned long, self, 0x14) = FLD(unsigned long, self, 0x0c);
     FLD(unsigned long, self, 0x00) = FLD(unsigned long, self, 0x00) + 1;
 }

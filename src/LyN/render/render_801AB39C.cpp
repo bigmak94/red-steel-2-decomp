@@ -17,7 +17,6 @@ extern void* lbl_8054DD80;            // resource loader global
 extern float lbl_8054FA40;            // 1.2f
 
 typedef void (*RND_VFn)(void*, long);
-typedef void* (*RND_Vm3)(void*, void*, void*);
 
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
@@ -26,10 +25,10 @@ extern "C" void fn_80031C30(void* a, void* b);
 extern "C" void fn_80120F5C();
 extern "C" void fn_80120F20(void* o);
 extern "C" void fn_8012107C(void* a, void* b, void* c, void* d);
-extern "C" void fn_802A2B3C(void* p);
-extern "C" void fn_802A2B44(void* p, float v);
-extern "C" void fn_802A2B70(void* p);
-extern "C" void fn_802A2B78(void* p);
+extern "C" float fn_802A2B3C(void* p);          // view: get float at +0x84
+extern "C" void fn_802A2B44(void* p, float v);   // view: set +0x84 (clamped)
+extern "C" float fn_802A2B70(void* p);          // view: get float at +0x88
+extern "C" void fn_802A2B78(void* p, float v);   // view: set +0x88
 extern "C" void fn_802A2920(void* p, void* m);
 extern "C" void fn_802A4E98(void* p);
 extern "C" void fn_802A5A10(void* p);
@@ -46,7 +45,7 @@ extern "C" RND_Pair fn_8002B628(void* r, unsigned long key);
 extern "C" long fn_8002ACD8(void* r, void* pair, long* out, long a, long b);
 extern "C" unsigned long fn_8002CCDC(void* cur, long mode, long a, long b);
 
-extern "C" long fn_801AB670(RND_Tab* t, unsigned long bits, unsigned long val);
+extern "C" void fn_801AB670(RND_Tab* t, unsigned long bits, unsigned long val);
 extern "C" long fn_801AB70C(RND_Dat* d, unsigned long n);
 extern "C" long fn_801AB7D4(RND_Holder* o, void* r);
 extern "C" long fn_801AB900(RND_Tab* t, unsigned long key, unsigned long val);
@@ -71,18 +70,48 @@ extern "C" void fn_801AB39C(void* a, void* b, long flag) {
     }
 }
 
-inline void* RND_Sub20(void* p) { return &((char*)p)[0x20]; }
+// Camera object: view sub-object at +0x20, flags words at +0xA0 / +0xAC.
+struct RND_Cam { char pad0[0x20]; char view[0x80]; unsigned long fa0; char pad_a4[0x8]; unsigned long fac; };
 
-// NONMATCHING: 82.7% target keeps only 4 saved GPRs and recomputes the a+0x20 sub-object for each call (CSE differs)
-extern "C" void* fn_801AB3FC(void* a, void* b, void* c, void* d) {
-    void* x = ((RND_Vm3*)*(void**)a)[27](a, b, d);
-    fn_802A2B3C(RND_Sub20(a));
-    ((void (*)(void*))fn_802A2B44)(RND_Sub20(x));
-    *(unsigned long*)((char*)x + 0xa0) = *(unsigned long*)((char*)a + 0xa0);
-    fn_802A2B70(RND_Sub20(a));
-    fn_802A2B78(RND_Sub20(x));
-    *(unsigned long*)((char*)x + 0xac) = *(unsigned long*)((char*)a + 0xac);
-    fn_8012107C(a, b, x, c);
+// Dispatch view of the camera object: vtable slot 0x6C (= 8 + 4*25) creates the duplicate.
+struct RND_CamV {
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void f16();
+    virtual void f17();
+    virtual void f18();
+    virtual void f19();
+    virtual void f20();
+    virtual void f21();
+    virtual void f22();
+    virtual void f23();
+    virtual void f24();
+    virtual RND_Cam* Dup(void* obj, void* mdf);
+};
+
+// R4: CAM::po_Duplicate(OBJ*, unsigned long, MDF*): virtual slot 0x6C creates the copy, then the two view
+// floats (+0x84 clamped, +0x88) and the flag words are copied and fn_8012107C finishes the duplicate.
+extern "C" RND_Cam* fn_801AB3FC(RND_Cam* self, void* obj, void* flags, void* mdf) {
+    RND_Cam* x = ((RND_CamV*)self)->Dup(obj, mdf);
+    fn_802A2B44(x->view, fn_802A2B3C(self->view));
+    x->fa0 = self->fa0;
+    fn_802A2B78(x->view, fn_802A2B70(self->view));
+    x->fac = self->fac;
+    fn_8012107C(self, obj, x, flags);
     return x;
 }
 
@@ -112,7 +141,7 @@ extern "C" void fn_801AB48C(void* rp) {
         fn_8003A818(v20, fn_8006D108(*(OBJ**)(r + 0x18), 1, 1));
         float k = lbl_8054FA40;
         float s = k * *(float*)(v20 + 0x28);
-        ((void (*)(void*, float))fn_802A2B44)(r + 0x20, s);
+        fn_802A2B44(r + 0x20, s);
     }
     fn_802A2920(r + 0x20, fn_8006D108(*(OBJ**)(r + 0x18), 1, 1));
 }
@@ -121,28 +150,22 @@ extern "C" long fn_801AB644() { return 0x80; }
 
 extern "C" long fn_801AB64C(RND_Holder* o) {
     if (o->f0) return fn_801AB7D4(o, lbl_8054DD80);
-    return fn_801AB670(&o->tab, 1, 0);
+    return ((long (*)(RND_Tab*, unsigned long, unsigned long))fn_801AB670)(&o->tab, 1, 0);
 }
 
-// NONMATCHING: 81% stores/branch order around the grow call differs (compare kept live across the stores)
-extern "C" long fn_801AB670(RND_Tab* t, unsigned long bits, unsigned long val) {
+// R4: TOOhash<ulong, ulong, 4>::Create(bits, empty): capacity = 1 << max(bits, 3), every key = empty.
+// Returns nothing (r3 is left as the loop's byte offset); fn_801AB64C tail-calls it as if it returned a value.
+extern "C" void fn_801AB670(RND_Tab* t, unsigned long bits, unsigned long val) {
     unsigned long shift = 3;
     if (bits > 3) shift = bits;
-    unsigned long one = 1;
     t->shift = shift;
-    unsigned long cnt = one << shift;
-    bool grow = cnt > t->dat.count;
-    t->mask = cnt - 1;
+    unsigned long n = 1 << shift;
+    t->mask = n - 1;
     t->empty = val;
-    if (grow) fn_801AB70C(&t->dat, cnt);
-    t->dat.lim = cnt;
-    unsigned long i;
-    for (i = 0; i < cnt; i++) {
-        RND_Ent* e = (RND_Ent*)((char*)t->dat.data + i * 8);
-        e->key = t->empty;
-    }
+    if (n > t->dat.count) fn_801AB70C(&t->dat, n);
+    t->dat.lim = n;
+    for (unsigned long i = 0; i < n; i++) t->dat.data[i].key = t->empty;
     t->used = 0;
-    return (long)(i * 8);
 }
 
 extern "C" long fn_801AB70C(RND_Dat* d, unsigned long n) {

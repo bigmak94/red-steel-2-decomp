@@ -7,7 +7,7 @@ struct CTX_ { char pad0[0x23804]; char* p23804; unsigned long pad23808; unsigned
 
 extern void* lbl_8054DD84;                                     // universe
 extern void* lbl_8054DDF0;                                     // collision context (fields at +0x23804..+0x23810)
-extern "C" unsigned long fn_80076DE4(void* universe, char* base, unsigned long hi, unsigned long lo);
+extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index); // find modifier by (type, n-th)
 extern "C" long fn_8007E2C0();                                 // VM pop (long)
 
 void COB_SetRaycastSensitive_C(MDF* m, long a, long b) {
@@ -26,27 +26,23 @@ void COB_SetRaycastSensitive_C(MDF* m, long a, long b) {
     d->flags &= ~0x10000;
 }
 
-// NONMATCHING: 83% register allocation and load order in the else branch
+// Script native: pops (b, a) and applies COB_SetRaycastSensitive_C to the MDF named by the current
+// current object value. If bit0 is set it is an encoded handle, resolved through fn_80076DE4
+// (bit16 picks the universe table vs the context table; bits 17..31 = type, bits 1..15 = index).
 extern "C" char* fn_800827CC(char* pc) {
-    char* ret = pc;
-    unsigned long r;
-    long pop1, pop2;
-    CTX_* c = (CTX_*)lbl_8054DDF0;
-    r = c->cur;
+    unsigned long r = ((CTX_*)lbl_8054DDF0)->cur;
     if (r & 1) {
         if (r & 0x10000) {
-            UNI_* u = (UNI_*)lbl_8054DD84;
-            r = fn_80076DE4(u, u->p0c + 0x18, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            r = fn_80076DE4(lbl_8054DD84, ((UNI_*)lbl_8054DD84)->p0c + 0x18, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         } else {
-            char* base = c->p23804 + 0x2c;
-            r = fn_80076DE4(lbl_8054DD84, base, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            r = fn_80076DE4(lbl_8054DD84, ((CTX_*)lbl_8054DDF0)->p23804 + 0x2c, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         }
     }
-    c->cur = c->next;
-    pop1 = fn_8007E2C0();
-    pop2 = fn_8007E2C0();
+    ((CTX_*)lbl_8054DDF0)->cur = ((CTX_*)lbl_8054DDF0)->next;
+    long pop1 = fn_8007E2C0();
+    long pop2 = fn_8007E2C0();
     COB_SetRaycastSensitive_C((MDF*)r, pop2, pop1);
-    return ret + 4;
+    return pc + 4;
 }
 
 extern "C" void fn_8008059C(MTH_tt_Vector3* v);

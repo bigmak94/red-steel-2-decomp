@@ -172,22 +172,40 @@ extern "C" void* fn_80291EC4(void* o, short flags) {
 
 extern "C" void fn_80291F20() {}
 
-// NONMATCHING: 83.5% scheduling: float stores/loads of the scale/clamp block reordered (logic verified)
-extern "C" void fn_80291F24(R18_Obj_* o, float* a, unsigned long* b, long s0, long s1, long s2, long s3) {
+// Two words copied as one unit (2 loads, then 2 stores): an 8-byte struct of longs.
+struct R18_Pair_ { long w[2]; };
+// Water parameter block (AFX_S_Water::SetParams second argument, R4 FakeShininessParams_).
+struct R18_Shin_ { R18_Pair_ p; float z; float w; };
+struct R18_Water_ {
+    char pad[0x48];
+    long x48;
+    float f4c;
+    float f50;
+    R18_Pair_ p54;
+    float f5c;
+    float f60;
+};
+// Scaled copies through separate locals with `r = v; r *= k;`: gives fmuls (v, k) into a fresh register.
+extern "C" void fn_80291F24(R18_Water_* o, float* a, R18_Shin_* b, long s0, long s1, long s2, long s3) {
     o->f4c = a[0];
     o->f50 = a[1];
-    o->w54 = b[0];
-    o->w58 = b[1];
-    o->f5c = *(float*)&b[2];
-    float t = o->f54 * 0.01f;
-    o->f54 = t;
-    o->f60 = *(float*)&b[3] * 0.2f;
-    if (t > 1.0f) o->f54 = 1.0f;
+    o->p54 = b->p;
+    o->f5c = b->z;
+    float rx, ry;
+    float x = FL(o,0x54);
+    float y = b->w;
+    rx = x;
+    rx *= 0.01f;
+    ry = y;
+    ry *= 0.2f;
+    FL(o,0x54) = rx;
+    o->f60 = ry;
+    if (rx > 1.0f) FL(o,0x54) = 1.0f;
     if (o->f60 > 1.0f) o->f60 = 1.0f;
     if (o->f5c > 1.0f) o->f5c = 1.0f;
     if (o->f5c < -1.0f) o->f5c = -1.0f;
     o->x48 = 1;
-    if (o->f5c == 0.0f || o->f54 < 0.0015625f) o->x48 = 0;
+    if (o->f5c == 0.0f || FL(o,0x54) < 0.0015625f) o->x48 = 0;
     return fn_80290D20(o, (unsigned short)s0, (unsigned short)s1, (unsigned short)s2, (unsigned short)s3);
 }
 

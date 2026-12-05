@@ -3,6 +3,16 @@
 #include "LyN/lyn.h"
 
 struct CAM_Node_ { void* vtbl; char pad4[6]; short f0a; char pad0c[0x0c]; void* f18; char pad1c[4]; long f20; };
+// Virtual view of a node (vtable slots at 8 + 4*index): slot 0 = Destroy(flag), slot 25 = duplicate.
+struct CAM_VNode_ {
+    virtual void Destroy(long flag);
+    virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10();
+    virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
+    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
+    virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual CAM_Node_* Duplicate(long a, long c);
+};
 struct CAM_Spec_ { char pad0[4]; void* f4; void* f8; };
 
 extern char lbl_8044AE08[];                       // CAM node vtable
@@ -22,22 +32,21 @@ extern void* lbl_8054DD80;                        // resource loader global
 
 extern "C" CAM_Node_* fn_800B0494(CAM_Node_* self);   // defined below (callers are in address order, no inlining)
 
-// NONMATCHING: 79% block layout (target branches beq to the alloc block, then b to the end) and p in r5 vs r3
 extern "C" CAM_Node_* fn_800B04D8(void* value, CAM_Node_* node) {
-    if (node != 0) {
+    CAM_Node_* p;
+    if (node) {
+        p = node;
     } else {
-        unsigned long* p = fn_802CC540(0);
+        unsigned long* tab = fn_802CC540(0);
         char* heap = lbl_804A807C;
-        unsigned long size = 0x24;
-        unsigned long k = 0;
-        if (p != 0) k = p[*(unsigned long*)(heap + 0x388)];
-        void* user = *(void**)(heap + k * 0x2c + 0x3c);
-        node = (CAM_Node_*)fn_800400DC(heap, size, user);
-        if (node != 0) node = fn_800B0494(node);
+        unsigned long idx = tab ? tab[*(unsigned long*)(heap + 0x388)] : 0;
+        void* user = *(void**)(heap + idx * 0x2c + 0x3c);
+        p = (CAM_Node_*)fn_800400DC(heap, 0x24, user);
+        if (p) p = fn_800B0494(p);
     }
-    node->f18 = value;
-    node->f20 = -1;
-    return node;
+    p->f18 = value;
+    p->f20 = -1;
+    return p;
 }
 
 extern "C" CAM_Node_* fn_800B0494(CAM_Node_* self) {
@@ -51,12 +60,11 @@ extern "C" CAM_Node_* fn_800B0574(void* unused, void* value, CAM_Node_* node) {
     return fn_800B04D8(value, node);
 }
 
-// NONMATCHING: 91% vtable pointer loaded into r5 instead of r12 before the virtual call
 extern "C" void fn_800B0580(CAM_Node_* self, long on, long gate) {
     if (gate == 0) {
         fn_80120F5C(self);
         if (on != 0 && self != 0) {
-            ((void (*)(void*, long))(*(void***)self)[2])(self, 1);
+            ((CAM_VNode_*)self)->Destroy(1);
         }
     }
 }
@@ -66,10 +74,8 @@ extern "C" void* fn_800B05E0(void* p, short n) {
     return p;
 }
 
-// NONMATCHING: 99% vtable pointer loaded into r7 instead of r12 (same register-choice issue as fn_800B0580)
 extern "C" CAM_Node_* fn_800B0630(CAM_Node_* self, long a, long b, long c) {
-    void** vt = *(void***)self;
-    CAM_Node_* node = ((CAM_Node_* (*)(CAM_Node_*, long, long))vt[27])(self, a, c);
+    CAM_Node_* node = ((CAM_VNode_*)self)->Duplicate(a, c);
     fn_8012107C(self, a, node, b);
     node->f20 = self->f20;
     return node;
@@ -86,7 +92,6 @@ extern "C" long fn_800B06AC() {
     return 0x80;
 }
 
-// NONMATCHING: 96% vtable pointer loaded into r5 instead of r12 before the virtual call
 extern "C" CAM_Node_* fn_800B06B4(CAM_Spec_* src) {
     long c;
     long out;
@@ -95,7 +100,7 @@ extern "C" CAM_Node_* fn_800B06B4(CAM_Spec_* src) {
     CAM_Node_* node = fn_800B04D8(src->f8, 0);
     c = fn_801216E8(node, c, src->f4);
     if (c == 0) {
-        if (node != 0) ((void (*)(void*, long))(*(void***)node)[2])(node, 1);
+        if (node != 0) ((CAM_VNode_*)node)->Destroy(1);
         return 0;
     }
     node->f20 = fn_8002CCDC(&c, 2, 0, 0);

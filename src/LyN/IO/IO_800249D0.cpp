@@ -198,7 +198,7 @@ extern "C" void fn_80024D8C() {
 }
 
 // Per-frame counter: on the first enter it resets the timers and updates the elapsed time.
-// NONMATCHING: 97.9% register allocation of the 64-bit timestamp subtraction and FP constants (logic verified)
+// NONMATCHING: 99.3% order of the two argument moves (mr r3/r4) before fn_802A67C8 (logic verified)
 extern "C" void fn_80024DF4() {
     long c = lbl_8054DB88 + 1;
     lbl_8054DB88 = c;
@@ -214,58 +214,56 @@ extern "C" void fn_80024DF4() {
         lbl_8054DB90 = hi;
         lbl_8054DBB0 = 0.0f;
         lbl_8054DBC0 = 0.016666668f;
-        if (lbl_8054DBC4 != 0.0f) lbl_8054DBC0 = lbl_8054DBC4;
+        if (lbl_8054DBC4) lbl_8054DBC0 = lbl_8054DBC4;
     }
     lbl_8054DBB8 = lbl_8054DBC0;
     unsigned long long now = OSGetTime();
     unsigned long hi = (unsigned long)(now >> 32);
     unsigned long lo = (unsigned long)now;
-    unsigned long plo = lbl_8054DBA4;
-    unsigned long phi = lbl_8054DBA0;
-    unsigned long long prev = ((unsigned long long)phi << 32) | plo;
+    unsigned long long prev = lbl_8054DBA4 | ((unsigned long long)lbl_8054DBA0 << 32);
     lbl_8054DB9C = lo;
     lbl_8054DB98 = hi;
-    double dt = fn_802A67C8(now - prev);
+    float t = lbl_8054DBD0 * fn_802A67C8(now - prev);
     lbl_8054DBB0 = 0.0f;
     lbl_8054DBB4 = 0;
-    lbl_8054DBA8 = (float)(lbl_8054DBD0 * dt);
+    lbl_8054DBA8 = t;
 }
 
-// Per-frame counter exit: on the last leave, converts the elapsed time and clamps it.
-// NONMATCHING: 89.4% register order of the timestamp pairs and an extra frsp in the clamp compare (logic verified)
+// Per-frame counter exit: on the last leave, measures the frame time (seconds, minus the time already
+// accounted in lbl_8054DBB0), forces it to lbl_8054DBC4 when set, else clamps it to [0.001, lbl_8054D0DC]
+// (max only when non-zero); lbl_8054DBBC = raw frame dt, lbl_8054DBC0 = dt * time scale (lbl_8054D0D4).
+// Unless paused (lbl_8054DBC8), the scaled time is added to the game clock (DB90/DB94) and lbl_8054DBAC =
+// game clock - start time (DBA0/DBA4), in seconds.
+// The hi/lo pairs are 64-bit OSTime globals split into two labels by dtk; the volatile reads keep the
+// original load order (hi first) that a 64-bit read produces.
 extern "C" void fn_80024EBC() {
     long c = lbl_8054DB88;
     if (c == 0) return;
     c = c - 1;
     lbl_8054DB88 = c;
     if (c != 0) return;
-    unsigned long phi = lbl_8054DB98;
-    unsigned long plo = lbl_8054DB9C;
-    unsigned long long prev = ((unsigned long long)phi << 32) | plo;
-    unsigned long long now = OSGetTime();
-    double x = fn_802A67C8(now - prev);
-    float f2 = (float)(lbl_8054DBD0 * x) - lbl_8054DBB0;
+    unsigned long hi = *(volatile unsigned long*)&lbl_8054DB98;
+    unsigned long lo = *(volatile unsigned long*)&lbl_8054DB9C;
+    unsigned long long prev = lo | ((unsigned long long)hi << 32);
+    float t = lbl_8054DBD0 * fn_802A67C8(OSGetTime() - prev);
+    double dt = t - lbl_8054DBB0;
     lbl_8054DBB0 = 0.0f;
-    if (lbl_8054DBC4 != 0.0f) {
-        f2 = lbl_8054DBC4;
+    if (lbl_8054DBC4) {
+        dt = lbl_8054DBC4;
     } else {
-        if (f2 < 0.001f) f2 = 0.001f;
-        if (lbl_8054D0DC != 0.0f && f2 > lbl_8054D0DC) f2 = lbl_8054D0DC;
+        float mn = 0.001f;
+        if (dt < mn) dt = mn;
+        if (lbl_8054D0DC && (float)dt > lbl_8054D0DC) dt = lbl_8054D0DC;
     }
-    lbl_8054DBBC = f2;
-    float v = f2 * lbl_8054D0D4;
-    lbl_8054DBC0 = v;
+    lbl_8054DBBC = dt;
+    lbl_8054DBC0 = lbl_8054DBBC * lbl_8054D0D4;
     if (lbl_8054DBC8 == 0) {
-        unsigned long long t = fn_802A6878((double)v / lbl_8054DBD0);
-        unsigned long alo = lbl_8054DB94;
-        unsigned long ahi = lbl_8054DB90;
-        unsigned long long acc = (((unsigned long long)ahi << 32) | alo) + t;
-        unsigned long qlo = lbl_8054DBA4;
-        unsigned long qhi = lbl_8054DBA0;
-        unsigned long long p2 = ((unsigned long long)qhi << 32) | qlo;
+        unsigned long long d = fn_802A6878(lbl_8054DBC0 / lbl_8054DBD0);
+        unsigned long long acc = lbl_8054DB94 | ((unsigned long long)lbl_8054DB90 << 32);
+        acc += d;
         lbl_8054DB94 = (unsigned long)acc;
         lbl_8054DB90 = (unsigned long)(acc >> 32);
-        lbl_8054DBAC = (float)(lbl_8054DBD0 * fn_802A67C8(acc - p2));
+        lbl_8054DBAC = lbl_8054DBD0 * fn_802A67C8(acc - (lbl_8054DBA4 | ((unsigned long long)lbl_8054DBA0 << 32)));
     }
     lbl_8054DBB8 = 0.0f;
 }

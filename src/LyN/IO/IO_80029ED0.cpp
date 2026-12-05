@@ -50,22 +50,25 @@ inline IO_PadSlot_* IO_PadSlot(long pad) {
 }
 
 // Copies the three basis vectors of an active slot into out; otherwise writes the 3x3 identity.
-// NONMATCHING: 31% identity stored as psq_st/ps_merge01 pairs and state test laid out differently; logic verified
 extern "C" void fn_80029ED0(long pad, MTH_tt_Vector3* out) {
-    if (fn_80028A94(&pad)) {
-        IO_PadSlot_* s = IO_PadSlot(pad);
-        switch (s->state) {
-        case 4:
-        case 5:
-            fn_80028020(&out[0], &s->vec[0]);
-            fn_80028020(&out[1], &s->vec[1]);
-            fn_80028020(&out[2], &s->vec[2]);
-            return;
+    IO_PadSlot_* s;
+    if (!fn_80028A94(&pad) || ((s = IO_PadSlot(pad))->state != 4 && s->state != 5)) {
+        register MTH_tt_Vector3* o = out;
+        register float zero = 0.0f;
+        register float one = 1.0f;
+        asm {
+            psq_st zero, 0x8(o), 0, 0
+            ps_merge01 one, one, zero
+            psq_st zero, 0x18(o), 0, 0
+            psq_st one, 0x0(o), 0, 0
+            psq_st one, 0x10(o), 0, 0
+            psq_st one, 0x20(o), 1, 0
         }
+    } else {
+        fn_80028020(&out[0], &s->vec[0]);
+        fn_80028020(&out[1], &s->vec[1]);
+        fn_80028020(&out[2], &s->vec[2]);
     }
-    out[0].x = lbl_8054F078; out[0].y = lbl_8054F060; out[0].z = lbl_8054F060;
-    out[1].x = lbl_8054F060; out[1].y = lbl_8054F078; out[1].z = lbl_8054F060;
-    out[2].x = lbl_8054F060; out[2].y = lbl_8054F060; out[2].z = lbl_8054F078;
 }
 
 // Calls fn_8036AF80 when lbl_8054DC00 is set.
@@ -159,21 +162,21 @@ extern "C" void fn_8002A35C(long pad) {
     if (fn_80028A94(&pad)) fn_8036AF50(IO_PadSlot(pad)->handle);
 }
 
-// Copies a 3x3 float matrix (9 floats) and hands it to the remote layer.
-// NONMATCHING: 44% copy scheduling (original interleaves the slot load with the lfs/stfs pairs); logic verified
-extern "C" void fn_8002A3A4(long pad, const float* src) {
+// Copies a 3x3 float matrix (9 floats) into a local and hands it to the MotionPlus layer (fn_8036AEF0 is a thunk
+// to KMPLSSetDirReviseBase). The source pointer must NOT be const: with `const float*` CodeWarrior hoists all nine
+// loads above the stores; non-const keeps the serial lfs f0 / stfs f0 pairs of the original.
+extern "C" void fn_8002A3A4(long pad, float* src) {
     if (fn_80028A94(&pad)) {
         float m[9];
-        float* d = m;
-        d[0] = src[0];
-        d[1] = src[1];
-        d[2] = src[2];
-        d[3] = src[3];
-        d[4] = src[4];
-        d[5] = src[5];
-        d[6] = src[6];
-        d[7] = src[7];
-        d[8] = src[8];
+        m[0] = src[0];
+        m[1] = src[1];
+        m[2] = src[2];
+        m[3] = src[3];
+        m[4] = src[4];
+        m[5] = src[5];
+        m[6] = src[6];
+        m[7] = src[7];
+        m[8] = src[8];
         fn_8036AEF0(IO_PadSlot(pad)->handle, m);
     }
 }

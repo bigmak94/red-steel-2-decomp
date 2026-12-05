@@ -23,7 +23,7 @@ extern "C" void fn_80267E68();
 extern "C" float fn_8027FF98(void*);
 extern "C" float fn_8027FF90(void*);
 extern "C" void fn_80006778(long, float, float, float, float);
-extern "C" void fn_8033FC30(long, long, long);
+extern "C" void fn_8033FC30(long, long, unsigned long);
 extern "C" void fn_8020F3C8(void*, void*);
 extern "C" void fn_8020F354(void*, long);
 extern "C" void fn_800403C4(void*, void*);
@@ -52,12 +52,18 @@ extern "C" void fn_8020AD6C(long);
 extern "C" void fn_8020B190(long, unsigned char, long, long, unsigned char);
 extern "C" void fn_8020B248(unsigned char);
 
-// NONMATCHING: 95.1% loop index folds to a displacement; pointer-array form scored 78%
+// Generic engine object with virtuals (vtable slot k at 8 + 4*k).
+class K3D_VObj {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6();
+};
+
+// NONMATCHING: 95.5% original computes self + (4*i + 0x1ABCC) then lwz 0; ours folds 0x1ABCC into the displacement
 extern "C" void fn_8020AC94(char* self) {
     for (long i = 0; i < 16; i++) {
-        if (FLD(long, self, 0x1ABCC + 4 * i) != 0) {
-            void* o = FLD(void*, self, 0x19E54);
-            VCV(o, 7);
+        if (*(long*)(self + (0x1ABCC + 4 * i)) != 0) {
+            FLD(K3D_VObj*, self, 0x19E54)->v5();
         }
     }
 }
@@ -90,33 +96,46 @@ extern "C" void fn_8020AD6C(long v) {
     return fn_8033D240(v);
 }
 
-// NONMATCHING: 89.3% flag and ratio setup order differs; self-compare branches fold differently
+// GXSetZTexture state cache in the render state block (+0x1E8 op, +0x1EC fmt, +0x1F0 bias).
+// The original inlines a cached setter whose arguments are read back from the cache itself, which leaves
+// the self-compares (cmplw r31,r31 / cmpw r30,r30) unfolded; a plain local version gets them folded away.
+struct WGL_ZTexState { long op; long fmt; unsigned long bias; };
+struct WGL_RenderState { long force; char pad4[0x1e8 - 4]; WGL_ZTexState zt; };
+inline __attribute__((always_inline)) void WGL_SetZTextureCached(const WGL_ZTexState& z) {
+    WGL_RenderState* R = (WGL_RenderState*)lbl_8054E1C8;
+    if (R->zt.op != z.op || R->zt.bias != z.bias || R->zt.fmt != z.fmt || R->force != 0) {
+        fn_8033FC30(z.op, z.fmt, z.bias);
+        R->zt.op = z.op;
+        R->zt.fmt = z.fmt;
+        R->zt.bias = z.bias;
+    }
+}
+
+// fog (fn_80006778, probably a GXSetFog wrapper): type 2 (GX_FOG_PERSP_LIN) when end > start, else 0 (off);
+// the first agent had the type inverted. lbl_8054E218 = fog params (+4 start, +8 end).
+// NONMATCHING: 99.4% fog range pointer/mode get r30/r29 instead of r31/r30 (logic verified)
 extern "C" void fn_8020AD94() {
     long flag = 0;
     char* K = (char*)lbl_8054E178;
     if ((FLD(long, K, 0x418) & 0x10) != 0 && FLD(long, K, 0x5bc) != 0) flag = 1;
     if (flag) {
         float* P = lbl_8054E218;
-        long r30 = (P[2] - P[1] <= 0.0f) ? 2 : 0;
-        float f31 = fn_8027FF98(lbl_8054E194);
-        float f3 = fn_8027FF90(lbl_8054E194);
-        fn_80006778(r30, P[1], P[2], f3, f31);
+        long mode = 2;
+        if (P[2] - P[1] <= 0.0f) mode = 0;
+        fn_80006778(mode, P[1], P[2], fn_8027FF90(lbl_8054E194), fn_8027FF98(lbl_8054E194));
     } else {
         fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
     }
-    char* R = (char*)lbl_8054E1C8;
-    long e8 = FLD(long, R, 0x1e8);
-    long f0 = FLD(long, R, 0x1f0);
-    long ec = FLD(long, R, 0x1ec);
-    if (e8 != 0 || FLD(long, R, 0) != 0) {
-        fn_8033FC30(0, ec, f0);
-        FLD(long, R, 0x1e8) = 0;
-        FLD(long, R, 0x1ec) = ec;
-        FLD(long, R, 0x1f0) = f0;
+    {
+        WGL_RenderState* R = (WGL_RenderState*)lbl_8054E1C8;
+        WGL_ZTexState z;
+        z.bias = R->zt.bias;
+        z.fmt = R->zt.fmt;
+        z.op = 0;
+        WGL_SetZTextureCached(z);
     }
-    K = (char*)lbl_8054E178;
-    FLD(long, K, 0x4d8) = 0;
-    if (FLD(long, K, 0x430) != 0) fn_80267E68();
+    FLD(long, lbl_8054E178, 0x4d8) = 0;
+    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
 }
 
 extern "C" void fn_8020AEE8() {
@@ -132,7 +151,7 @@ extern "C" void fn_8020AEEC(char* a, char* b) {
     }
 }
 
-// NONMATCHING: 92.7% vtable call loads the vtable into r4, original keeps it in r12
+
 extern "C" void fn_8020AF38(char* a, char* b, char* c) {
     if (c == 0) return;
     char* K;
@@ -143,20 +162,19 @@ extern "C" void fn_8020AF38(char* a, char* b, char* c) {
         K = (char*)lbl_8054E178;
         FLD(long, K, 0x424) = FLD(long, K, 0x420);
         fn_8029B568(lbl_8054E178, c);
-        VCV(e, 7);
+        ((K3D_VObj*)e)->v5();
         fn_8029B41C(lbl_8054E178, b);
-        VCV(e, 8);
+        ((K3D_VObj*)e)->v6();
     }
 }
 
 extern "C" void fn_8020B018() {
 }
 
-// NONMATCHING: 94.5% original reloads the vtable from self after the store, compiler reuses the value
 extern "C" void* fn_8020B01C(char* self, long arg) {
     if (self != 0) {
         *(void**)self = (void*)lbl_8045ECD0;
-        VCV(self, 6);
+        ((K3D_VObj*)self)->v4();
         fn_8020F354(self, 0);
         if ((short)arg > 0) fn_800403C4(lbl_804A807C, self);
     }
@@ -172,19 +190,23 @@ extern "C" void fn_8020B098(char* self, float x) {
     FLD(unsigned char, self, 0x48) = c;
 }
 
-// NONMATCHING: 83.5% register allocation of the video-state base and call argument order
+// Pending Z mode in the video root (+0x1AE28 dirty, +0x1AE2C compare enable, +0x1AE30 update enable,
+// +0x1AE34 compare func), flushed through fn_8020A740 (cached GXSetZMode).
+struct K3D_PendingZMode { char pad[0x1AE28]; long dirty; long enable; long update; long func; };
+
 extern "C" void fn_8020B0D0() {
     fn_8020AD6C(0);
     fn_8020B190(7, 0, 1, 7, 0);
     fn_8020B248(1);
-    char* K = (char*)lbl_8054E178;
-    if (FLD(long, K, 0x1AE28) != 0) {
-        if (FLD(long, K, 0x1AE2C) == 0 && FLD(long, K, 0x1AE30) != 0) {
+    K3D_PendingZMode* K = (K3D_PendingZMode*)lbl_8054E178;
+    if (K->dirty != 0) {
+        if (K->enable == 0 && K->update != 0) {
             fn_8020A740(1, 7, 1);
         } else {
-            fn_8020A740(FLD(long, K, 0x1AE2C) != 0, FLD(long, K, 0x1AE34), FLD(long, K, 0x1AE30) != 0);
+            fn_8020A740(K->enable ? (unsigned char)1 : (unsigned char)0, K->func,
+                        K->update ? (unsigned char)1 : (unsigned char)0);
         }
-        FLD(long, K, 0x1AE28) = 0;
+        K->dirty = 0;
     }
 }
 
@@ -210,19 +232,17 @@ extern "C" void fn_8020B248(unsigned char v) {
     return fn_80340410((unsigned long)v);
 }
 
-// NONMATCHING: 93.9% register allocation of the render-state base pointer
+// NONMATCHING: 99.2% z-texture cache: base/fmt/bias registers rotated (r30/r29/r28 vs r27/r28/r29), logic verified
 extern "C" void fn_8020B278(char* self) {
-    char* R = (char*)lbl_8054E1C8;
-    long e8 = FLD(long, R, 0x1e8);
-    long f0 = FLD(long, R, 0x1f0);
-    long ec = FLD(long, R, 0x1ec);
-    if (e8 != 0 || FLD(long, R, 0) != 0) {
-        fn_8033FC30(0, ec, f0);
-        FLD(long, R, 0x1e8) = 0;
-        FLD(long, R, 0x1ec) = ec;
-        FLD(long, R, 0x1f0) = f0;
+    {
+        WGL_RenderState* RS = (WGL_RenderState*)lbl_8054E1C8;
+        WGL_ZTexState z;
+        z.bias = RS->zt.bias;
+        z.fmt = RS->zt.fmt;
+        z.op = 0;
+        WGL_SetZTextureCached(z);
     }
-    R = (char*)lbl_8054E1C8;
+    char* R = (char*)lbl_8054E1C8;
     if (!(FLD(unsigned char, R, 0x130) == 1 && FLD(long, R, 0) == 0)) {
         fn_80340370(1);
         FLD(unsigned char, R, 0x130) = 1;
@@ -233,19 +253,19 @@ extern "C" void fn_8020B278(char* self) {
         FLD(unsigned char, R, 0x131) = 1;
     }
     if (lbl_8054E080 != 0) {
-        for (long i = 0; i < 16; i++) {
+        for (unsigned long i = 0; i < 16; i++) {
             R = (char*)lbl_8054E1C8;
-            if (FLD(long, R, 0xb0 + 4 * i) != 0 || FLD(long, R, 0xf0 + 4 * i) != 0 || FLD(long, R, 0) != 0) {
-                FLD(long, R, 0xb0 + 4 * i) = 0;
-                FLD(long, R, 0xf0 + 4 * i) = 0;
-                fn_8033FB30(i, FLD(long, R, 0xb0 + 4 * i), FLD(long, R, 0xf0 + 4 * i));
+            if (((long*)(R + 0xb0))[i] != 0 || ((long*)(R + 0xf0))[i] != 0 || FLD(long, R, 0) != 0) {
+                ((long*)(R + 0xb0))[i] = 0;
+                ((long*)(R + 0xf0))[i] = 0;
+                fn_8033FB30(i, ((long*)(R + 0xb0))[i], ((long*)(R + 0xf0))[i]);
             }
         }
         lbl_8054E080 = 0;
     }
-    unsigned long t = *(unsigned long*)(self + 0x45);
     unsigned long z = 0;
     fn_8033DE70(4, &z);
+    unsigned long t = *(unsigned long*)(self + 0x45);
     fn_8033DF50(4, &t);
     R = (char*)lbl_8054E1C8;
     if (!(FLD(unsigned char, R, 0xa8) == 1 && FLD(long, R, 0) == 0)) {

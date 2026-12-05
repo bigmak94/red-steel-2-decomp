@@ -25,14 +25,14 @@ struct RFR_Rec_ {                     // record stored inline in the set: count,
     RFR_Ent_ e[4];                    // +0x04
 };
 
-struct RFR_Src_ {                     // 0x0c-byte header + u32 list (source of fn_80229588)
+struct RFR_Src_ {                     // 0x60-byte item infos: header + u32 list (source of fn_80229588)
     unsigned long w00;
     char pad04[2];
     unsigned char b06, b07, b08, b09;
     char pad0a[0x1e];
     unsigned char n28;
     char pad29[3];
-    unsigned long a2c[1];
+    unsigned long a2c[13];            // +0x2c: n28 entries (dst holds 13)
 };
 
 struct RFR_Flags_ {                   // IBM bits 0..2 = MSB first
@@ -236,28 +236,22 @@ extern "C" void* fn_8022952C(void* self, unsigned long key, unsigned long idx) {
 }
 
 // Fills the 0x4c-byte object d from the source record s (flags, a list of u32 values).
-// NONMATCHING: 88.5% original sets the flag bits from a register holding 1 (rlwimi) and orders the loads differently
-extern "C" void fn_80229588(void* unused, void* dst, void* src) {
+// The source record is a by-value const struct parameter (ABI: pointer to the caller's copy): that is what lets
+// the compiler load every field before the first store (a pointer parameter keeps loads and stores interleaved).
+extern "C" void fn_80229588(void* unused, void* dst, const RFR_Src_ s) {
     RFR_Dst_* d = (RFR_Dst_*)dst;
-    RFR_Src_* s = (RFR_Src_*)src;
     fn_80226EE0(dst);
-    unsigned long w = s->w00;
-    unsigned char b6 = s->b06;
-    unsigned char b7 = s->b07;
-    unsigned char b8 = s->b08;
-    unsigned char b9 = s->b09;
-    unsigned char n = s->n28;
-    d->w48 = w;
+    d->w48 = s.w00;
     d->b44 = 1;
     d->flags.a1 = 1;
     d->flags.a2 = 1;
-    d->b00 = b6;
-    d->b01 = b7;
-    d->b02 = b8;
-    d->b03 = b9;
+    d->b00 = s.b06;
+    d->b01 = s.b07;
+    d->b02 = s.b08;
+    d->b03 = s.b09;
     d->b0c = 0;
-    d->b0f = n;
-    for (unsigned char i = 0; i < s->n28; i++) d->a10[i] = s->a2c[i];
+    d->b0f = s.n28;
+    for (unsigned char i = 0; i < s.n28; i++) d->a10[i] = s.a2c[i];
 }
 
 // Allocates a 0x4c-byte refraction object, constructs it and calls its virtual slot 15 with (x, y).

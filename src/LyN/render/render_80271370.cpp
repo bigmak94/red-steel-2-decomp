@@ -11,9 +11,6 @@ extern char lbl_80470AB0[];                  // "Photo Displayer"
 extern char lbl_80470AC0[];                  // vtable of the 0xC-byte object (fn_80271A44)
 extern char lbl_80470AF0[];                  // "ViewPoint"
 extern char lbl_80470B20[];                  // vtable of the big object (fn_80271BA0)
-extern float lbl_8054F060;                   // 0.0f
-extern float lbl_8054F078;                   // 1.0f
-extern float lbl_8054F288;                   // 60.0f
 extern long lbl_8054E134;
 extern long lbl_8054E150;
 
@@ -235,13 +232,10 @@ extern "C" void* fn_802719AC(void* o, long flags) {
     return o;
 }
 
-// NONMATCHING: 81% register allocation of the table lookup (lbl base kept in r3 in the original)
 extern "C" void* fn_80271A44(long, long a, long b) {
     unsigned long* t = fn_802CC540(0);
     unsigned char* g = lbl_804A807C;
-    unsigned long idx = 0;
-    if (t != 0) idx = t[FLD(long, g, 0x388)];
-    void* o = fn_800400DC(g, 0xc, FLD(unsigned long, g + idx * 0x2c, 0x3c));
+    void* o = fn_800400DC(g, 0xc, FLD(unsigned long, g + (t ? t[FLD(long, g, 0x388)] : 0) * 0x2c, 0x3c));
     if (o != 0) o = fn_80271A08(o);
     fn_802702C4(o, a, b);
     return o;
@@ -273,42 +267,60 @@ extern "C" void* fn_80271B44(void* o, long flags) {
     return o;
 }
 
+struct K3D_ViewPointSub { long a; long b; long c; };
+struct K3D_ViewPoint {
+    void* vtbl;                 // 0x00
+    char pad04[0x08];
+    long f0c;                   // 0x0c
+    long f10;                   // 0x10
+    long f14;                   // 0x14
+    float f18;                  // 0x18
+    unsigned char f1c, f1d, f1e, f1f;
+    char pad20[0x18];
+    long f38, f3c, f40, f44, f48;
+    unsigned char f4c;          // 0x4c
+    char pad4d[3];
+    float f50, f54, f58, f5c;   // 0x50
+    long f60;                   // 0x60
+    char f64[0x240 - 0x64];     // 0x64
+    long f240;                  // 0x240
+    long f244;                  // 0x244
+    char pad248[4];
+    K3D_ViewPointSub sub;       // 0x24c
+};
+
 // Construct the big render object (vtable lbl_80470B20, 0x250+ bytes).
-// NONMATCHING: 82% register choice for the vtable address and the 0x24c sub-call argument (logic verified)
 extern "C" void* fn_80271BA0(void* o) {
     fn_80270264(o);
-    float f60 = lbl_8054F288;
-    FLD(void*, o, 0x00) = lbl_80470B20;
-    FLD(long, o, 0x24c) = 0;
-    FLD(long, o, 0x250) = 0;
-    FLD(long, o, 0x254) = 0;
-    FLD(long, o, 0x10) = 0;
-    FLD(long, o, 0x14) = 0x10000;
-    FLD(unsigned char, o, 0x1c) = 2;
-    FLD(unsigned char, o, 0x1d) = 0;
-    FLD(unsigned char, o, 0x1e) = 0;
-    FLD(unsigned char, o, 0x1f) = 0;
-    FLD(long, o, 0x0c) = 0;
-    FLD(long, o, 0x38) = 0;
-    FLD(long, o, 0x3c) = 0;
-    FLD(long, o, 0x40) = 0;
-    FLD(float, o, 0x18) = f60;
-    FLD(long, o, 0x44) = 0;
-    FLD(long, o, 0x48) = 0;
-    fn_8002C0E4((char*)o + 0x24c, 0);
-    FLD(unsigned char, o, 0x4c) = 0;
-    float f1 = lbl_8054F060;
-    FLD(long, o, 0x240) = 0;
-    float f0 = lbl_8054F078;
-    FLD(long, o, 0x244) = -1;
-    long c = lbl_8054E134;
+    K3D_ViewPoint* v = (K3D_ViewPoint*)o;
+    v->vtbl = lbl_80470B20;
+    v->sub.a = 0;
+    v->sub.b = 0;
+    v->sub.c = 0;
+    v->f10 = 0;
+    v->f14 = 0x10000;
+    v->f1c = 2;
+    v->f1d = 0;
+    v->f1e = 0;
+    v->f1f = 0;
+    v->f0c = 0;
+    v->f38 = 0;
+    v->f3c = 0;
+    v->f40 = 0;
+    v->f18 = 60.0f;
+    v->f44 = 0;
+    v->f48 = 0;
+    fn_8002C0E4(&v->sub, 0);
+    v->f4c = 0;
+    v->f240 = 0;
+    v->f244 = -1;
     lbl_8054E150 = 0;
-    lbl_8054E134 = c + 1;
-    FLD(float, o, 0x50) = f1;
-    FLD(float, o, 0x54) = f1;
-    FLD(float, o, 0x58) = f0;
-    FLD(float, o, 0x5c) = f0;
-    FLD(long, o, 0x60) = 0;
-    fn_802739A8((char*)o + 0x64);
+    lbl_8054E134++;
+    v->f50 = 0.0f;
+    v->f54 = 0.0f;
+    v->f58 = 1.0f;
+    v->f5c = 1.0f;
+    v->f60 = 0;
+    fn_802739A8(v->f64);
     return o;
 }
