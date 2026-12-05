@@ -1,0 +1,773 @@
+// LyN render TU, 0x801F9934-0x801FCFB8 (packet D0164). Written: 0x801F9934, 0x801F9998, 0x801FA780, 0x801FAB80,
+// 0x801FABE8, 0x801FAC10, 0x801FB044, 0x801FB058, 0x801FB500-0x801FBBE8, 0x801FBE7C, 0x801FBF04, 0x801FCF00, 0x801FCF80.
+// Ogg Vorbis decoder support (libvorbis 1.2): vorbisfile.c (fn_801F9934 .. fn_801FAC10: ov_pcm_total,
+// ov_info, ov_read, host_is_big_endian), block.c (fn_801FB568 vorbis_block_init, fn_801FB630
+// _vorbis_block_alloc, fn_801FB6E0 block arena reset, fn_801FB794 vorbis_block_clear), synthesis.c
+// (fn_801FBE7C vorbis_synthesis_restart, fn_801FBF04 vorbis_synthesis_init, fn_801FBF50 vorbis_synthesis_blockin,
+// fn_801FCF00 vorbis_synthesis_pcmout, fn_801FCF80 vorbis_synthesis_read), info.c/dsp (fn_801FB840
+// _vds_shared_init, fn_801FBBE8 vorbis_dsp_clear).
+#pragma optimize_for_size off
+#pragma dont_inline on
+#pragma function_align 4
+#include "LyN/lyn.h"
+
+extern void* lbl_8045E1E0[];                                            // vwin window tables (_vorbis_window_get)
+extern "C" void* fn_801E8BAC(unsigned long count, unsigned long size);  // _ogg_calloc
+extern "C" void* fn_801E8C00(unsigned long size);                       // _ogg_malloc
+extern "C" void* fn_801E8C54(void* p, unsigned long size);              // _ogg_realloc
+extern "C" void fn_801E8C68(void* p);                                   // _ogg_free
+extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
+extern "C" void fn_801ED1F4(void* ob);                                  // oggpack_writeinit
+extern "C" void fn_801ED3B8(void* ob);                                  // oggpack_writeclear
+extern "C" void fn_801F7E68(void* l);                                   // drft_clear
+extern "C" void fn_801FB500(void* p);                                   // memset(p, 0, 0x2C)
+
+// ---- structs (raw offsets, libvorbis layouts) ----
+struct vorbis_info_ {
+    long version;               // 0x00
+    long channels;              // 0x04
+    long rate;                  // 0x08
+    long bitrate_upper;         // 0x0C
+    long bitrate_nominal;       // 0x10
+    long bitrate_lower;         // 0x14
+    long bitrate_window;        // 0x18
+    void* codec_setup;          // 0x1C
+};
+
+struct vorbis_dsp_state_ {
+    long analysisp;             // 0x00
+    vorbis_info_* vi;           // 0x04
+    float** pcm;                // 0x08
+    float** pcmret;             // 0x0C
+    long pcm_storage;           // 0x10
+    long pcm_current;           // 0x14
+    long pcm_returned;          // 0x18
+    long preextrapolate;        // 0x1C
+    long eofflag;               // 0x20
+    long lW;                    // 0x24
+    long W;                     // 0x28
+    long nW;                    // 0x2C
+    long centerW;               // 0x30
+    long long granulepos;       // 0x34 (packed: 4-byte aligned)
+    long long sequence;         // 0x3C
+    long long sample_count;     // 0x44
+    char pad4C[0x18];           // 0x4C
+    void* backend_state;        // 0x64
+};
+
+struct vorbis_block_ {
+    float** pcm;                // 0x00
+    char opb[0x14];             // 0x04 oggpack_buffer
+    long lW;                    // 0x18
+    long W;                     // 0x1C
+    long nW;                    // 0x20
+    long pcmend;                // 0x24
+    long mode;                  // 0x28
+    long eofflag;               // 0x2C
+    long long granulepos;       // 0x30
+    long long sequence;         // 0x38
+    vorbis_dsp_state_* vd;      // 0x40
+    void* localstore;           // 0x44
+    long localtop;              // 0x48
+    long localalloc;            // 0x4C
+    long totaluse;              // 0x50
+    void* reap;                 // 0x54
+    char pad58[0x10];           // 0x58
+    void* internal;             // 0x68
+};
+
+struct vorbis_block_internal_ {
+    long a0;                    // 0x00
+    float ampmax;               // 0x04
+    long a8;                    // 0x08
+    void* packetblob[15];       // 0x0C
+};
+
+struct reap_ {
+    void* data;                 // 0x00
+    void* next;                 // 0x04
+};
+
+struct drft_lookup_ {
+    long n;                     // 0x00
+    float* trigcache;           // 0x04
+    long* splitcache;           // 0x08
+};
+
+struct OggVF_ {
+    void* datasource;           // 0x00
+    long seekable;              // 0x04
+    long long offset;           // 0x08
+    long long end;              // 0x10
+    char oy[0x1C];              // 0x18 ogg_sync_state
+    long links;                 // 0x34
+    long long* offsets;         // 0x38
+    long long* dataoffsets;     // 0x3C
+    long* serialnos;            // 0x40
+    long long* pcmlengths;      // 0x44
+    void* vi;                   // 0x48 vorbis_info[links] (0x20 each)
+    void* vc;                   // 0x4C vorbis_comment[links] (0x10 each)
+    long long pcm_offset;       // 0x50
+    long ready_state;           // 0x58
+    long current_serialno;      // 0x5C
+    long current_link;          // 0x60
+    double bittrack;            // 0x64
+    double samptrack;           // 0x6C
+    char os[0x166];             // 0x74 ogg_stream_state
+    char vd[0x68];              // 0x1DA vorbis_dsp_state
+    char vb[0x6C];              // 0x242 vorbis_block
+    long (*read_func)(void*, unsigned long, unsigned long, void*);   // 0x2AE
+    long (*seek_func)(void*, long long, long);                       // 0x2B2
+    long (*close_func)(void*);                                       // 0x2B6
+    long (*tell_func)(void*);                                        // 0x2BA
+};
+
+extern "C" long fn_801F8230(double x);                       // (long)(0.5 + x)
+extern "C" long fn_801F90DC(OggVF_* vf, void* op, long readp, long spanp);   // _fetch_and_process_packet
+// NONMATCHING: 88.7% pcmout loop register allocation and hoisting
+extern "C" long fn_801FCF00(vorbis_dsp_state_* v, float*** pcm);
+extern "C" long fn_801FCF80(vorbis_dsp_state_* v, long n);
+extern "C" vorbis_info_* fn_801FAB80(OggVF_* vf, long link);
+extern "C" int fn_801FABE8();
+extern float lbl_8054FD80;
+extern float lbl_8054F284;
+struct ogg_packet_ {
+    unsigned char* packet;      // 0x00
+    long bytes;                 // 0x04
+    long b_o_s;                 // 0x08
+    long e_o_s;                 // 0x0C
+    long long granulepos;       // 0x10
+    long long packetno;         // 0x18
+};
+struct ogg_page_ { unsigned char* header; long header_len; unsigned char* body; long body_len; };
+extern "C" long fn_801F9F98(OggVF_* vf, long pad, long long pos);       // _ov_pcm_seek_page
+extern "C" long fn_801F8E84(OggVF_* vf);                                 // _make_decode_ready
+extern "C" long fn_801ED1EC(void* os, ogg_packet_* op);                  // ogg_stream_packetout
+extern "C" long fn_801ED1E4(void* os, long unused);                      // ogg_stream_packetout(NULL) (discard)
+extern "C" long fn_801F818C(vorbis_info_* vi, ogg_packet_* op);         // vorbis_packet_blocksize
+extern "C" long fn_80200F18(vorbis_info_* vi, long flag);               // vorbis_info_blocksize
+extern "C" long fn_801F806C(void* vb, ogg_packet_* op);                 // vorbis_synthesis (header part)
+extern "C" long fn_801FBF50(void* vd, void* vb);                        // vorbis_synthesis_blockin
+extern "C" long fn_801F8368(OggVF_* vf, ogg_page_* og, long long n);    // _get_next_page
+extern "C" long fn_801EC354(ogg_page_* og);                             // ogg_page_serialno
+extern "C" void fn_801ECC78(void* os, ogg_page_* og);                   // ogg_stream_pagein
+extern "C" void fn_801ED050(void* os, long serialno);                   // ogg_stream_reset_serialno
+extern "C" void fn_801F909C(OggVF_* vf);                                // _decode_clear
+extern "C" long long fn_801F9998(OggVF_* vf, long i);
+extern "C" long fn_801F961C(void* vf, long b, long c, long d, long* t);   // _fetch_next
+extern "C" long fn_801F976C(long b);                                       // next link step
+
+// vorbisfile.c: copies a 4-word record and runs fn_801F961C on it; a zero result falls through to fn_801F976C
+// NONMATCHING: 98.6% argument copy and tail-call register order
+extern "C" long fn_801F9934(void* a, long b, long c, long d, long* s) {
+    long t[4];
+    long w0 = s[0];
+    long w1 = s[1];
+    long w2 = s[2];
+    long w3 = s[3];
+    t[0] = w0;
+    t[1] = w1;
+    t[2] = w2;
+    t[3] = w3;
+    long r = fn_801F961C(a, b, c, d, t);
+    if (r != 0) return r;
+    return fn_801F976C(b);
+}
+
+// ov_pcm_total(vf, i): total PCM samples of link i, or the sum over all links when i < 0
+extern "C" long long fn_801F9998(OggVF_* vf, long i) {
+    if (vf->ready_state < 2) return -131;
+    if (vf->seekable == 0 || i >= vf->links) return -131;
+    if (i < 0) {
+        unsigned long long acc = 0;
+        long link = 0;
+        while (link < vf->links) {
+            acc += (unsigned long long)fn_801F9998(vf, link);
+            link++;
+        }
+        return (long long)acc;
+    }
+    long idx = i * 2 + 1;
+    return vf->pcmlengths[idx];
+}
+
+// _ov_pcm_seek(vf, pos): seek to the page holding pos, discard leading packets, decode up to pos
+// NONMATCHING: 89.8% _ov_pcm_seek packet loop and discard loop differ from the asm (36 bytes short)
+extern "C" long fn_801FA780(OggVF_* vf, long pad, long long pos) {
+    ogg_packet_ op;
+    ogg_page_ og;
+    long thisblock;
+    long lastblock = 0;
+    long r;
+    long ret = fn_801F9F98(vf, pad, pos);
+    if (ret < 0) return ret;
+    ret = fn_801F8E84(vf);
+    if (ret != 0) return ret;
+    while (1) {
+        r = fn_801ED1EC(vf->os, &op);
+        if (r > 0) {
+            vorbis_info_* vi = (vorbis_info_*)((char*)vf->vi + vf->current_link * 0x20);
+            thisblock = fn_801F818C(vi, &op);
+            if (thisblock < 0) {
+                fn_801ED1E4(vf->os, 0);
+                continue;
+            }
+            if (lastblock != 0) {
+                vf->pcm_offset += (lastblock + thisblock) >> 2;
+            }
+            if (vf->pcm_offset + ((thisblock + fn_80200F18(vi, 1)) >> 2) >= pos) break;
+            fn_801ED1E4(vf->os, 0);
+            fn_801F806C(vf->vb, &op);
+            fn_801FBF50(vf->vd, vf->vb);
+            if (op.granulepos != -1) {
+                long long begin = vf->pcmlengths[vf->current_link * 2];
+                long long off = op.granulepos - begin;
+                long i;
+                if (off < 0) off = 0;
+                vf->pcm_offset = off;
+                for (i = 0; i < vf->current_link; i++) {
+                    vf->pcm_offset += vf->pcmlengths[i * 2 + 1];
+                }
+            }
+            lastblock = thisblock;
+        } else {
+            if (r < 0 && r != -3) break;
+            ret = fn_801F8368(vf, &og, -1);
+            if (ret < 0) break;
+            if (vf->current_serialno != fn_801EC354(&og)) {
+                fn_801F909C(vf);
+            }
+            if (vf->ready_state < 3) {
+                long i;
+                long link = 0;
+                vf->current_serialno = fn_801EC354(&og);
+                for (i = 0; i < vf->links; i++) {
+                    if (vf->current_serialno == vf->serialnos[i]) break;
+                    link++;
+                }
+                if (link == vf->links) return -137;
+                vf->current_link = link;
+                fn_801ED050(vf->os, vf->current_serialno);
+                vf->ready_state = 3;
+                ret = fn_801F8E84(vf);
+                if (ret != 0) return ret;
+                lastblock = 0;
+            }
+            fn_801ECC78(vf->os, &og);
+        }
+    }
+    vf->bittrack = 0.0;
+    vf->samptrack = 0.0;
+    while (vf->pcm_offset < pos) {
+        long long target = pos - vf->pcm_offset;
+        long samples = fn_801FCF00((vorbis_dsp_state_*)vf->vd, 0);
+        if (samples > target) samples = (long)target;
+        fn_801FCF80((vorbis_dsp_state_*)vf->vd, samples);
+        vf->pcm_offset += samples;
+        if (samples < target) {
+            if (fn_801F90DC(vf, 0, 1, 1) <= 0) {
+                vf->pcm_offset = fn_801F9998(vf, -1);
+            }
+        }
+    }
+    return 0;
+}
+
+// ov_info(vf, link): vorbis_info of link (or the current one when link < 0)
+extern "C" vorbis_info_* fn_801FAB80(OggVF_* vf, long link) {
+    if (vf->seekable != 0) {
+        if (link < 0) {
+            if (vf->ready_state >= 3) return (vorbis_info_*)((char*)vf->vi + vf->current_link * 0x20);
+            return (vorbis_info_*)vf->vi;
+        }
+        if (link >= vf->links) return 0;
+        return (vorbis_info_*)((char*)vf->vi + link * 0x20);
+    }
+    return (vorbis_info_*)vf->vi;
+}
+
+// host_is_big_endian: true when the first byte of 0xFEEDFACE in memory is 0xFE
+extern "C" int fn_801FABE8() {
+    unsigned long pattern = 0xFEEDFACE;
+    unsigned char* bytewise = (unsigned char*)&pattern;
+    return bytewise[0] == 0xFE;
+}
+
+// ov_read(vf, buffer, length, bigendianp, word, sgned, bitstream): decode and convert to 8/16-bit PCM
+// NONMATCHING: 76.2% ov_read conversion loop nest and register allocation (132 bytes short)
+extern "C" long fn_801FAC10(OggVF_* vf, char* buffer, long length, long bigendianp, long word, long sgned, long* bitstream) {
+    long host_endian = fn_801FABE8();
+    float** pcm = 0;
+    long samples = 0;
+    long ret;
+    long channels;
+    long blockbytes;
+    long off;
+    long i;
+    long k;
+    if (vf->ready_state < 2) return -131;
+    while (1) {
+        if (vf->ready_state == 4) {
+            samples = fn_801FCF00((vorbis_dsp_state_*)vf->vd, &pcm);
+            if (samples > 0) break;
+        }
+        ret = fn_801F90DC(vf, 0, 1, 1);
+        if (ret == -2) return 0;
+        if (ret <= 0) return ret;
+    }
+    channels = fn_801FAB80(vf, -1)->channels;
+    blockbytes = word * channels;
+    if (samples > length / blockbytes) samples = length / blockbytes;
+    if (samples <= 0) return -131;
+    if (word == 1) {
+        float scale = lbl_8054FD80;
+        off = 0x80 & ~((-sgned | sgned) >> 31);
+        for (k = 0; k < samples; k++) {
+            for (i = 0; i < channels; i++) {
+                long v = fn_801F8230(scale * pcm[i][k]);
+                if (v > 0x7F) v = 0x7F;
+                else if (v < -0x80) v = -0x80;
+                *buffer++ = (char)(v + off);
+            }
+        }
+    } else {
+        float scale = lbl_8054F284;
+        long mask = 0x8000 & ~((-sgned | sgned) >> 31);
+        if (host_endian == bigendianp) {
+            for (i = 0; i < channels; i++) {
+                char* p = buffer + i * 2;
+                for (k = 0; k < samples; k++) {
+                    long v = fn_801F8230(scale * pcm[i][k]);
+                    if (v > 0x7FFF) v = 0x7FFF;
+                    else if (v < -0x8000) v = -0x8000;
+                    if (sgned != 0) {
+                        *(short*)p = (short)v;
+                    } else {
+                        *(short*)p = (short)(v + mask);
+                    }
+                    p += channels * 2;
+                }
+            }
+        } else if (bigendianp != 0) {
+            for (k = 0; k < samples; k++) {
+                for (i = 0; i < channels; i++) {
+                    long v = fn_801F8230(scale * pcm[i][k]);
+                    if (v > 0x7FFF) v = 0x7FFF;
+                    else if (v < -0x8000) v = -0x8000;
+                    v += mask;
+                    buffer[0] = (char)(v >> 8);
+                    buffer[1] = (char)v;
+                    buffer += 2;
+                }
+            }
+        } else {
+            for (k = 0; k < samples; k++) {
+                for (i = 0; i < channels; i++) {
+                    long v = fn_801F8230(scale * pcm[i][k]);
+                    if (v > 0x7FFF) v = 0x7FFF;
+                    else if (v < -0x8000) v = -0x8000;
+                    v += mask;
+                    buffer[0] = (char)v;
+                    buffer[1] = (char)(v >> 8);
+                    buffer += 2;
+                }
+            }
+        }
+    }
+    fn_801FCF80((vorbis_dsp_state_*)vf->vd, samples);
+    vf->pcm_offset += samples;
+    if (bitstream != 0) *bitstream = vf->current_link;
+    return samples * blockbytes;
+}
+
+// fn_801FB044: entry i of the 32-bit pointer table lbl_8045E1E0
+extern "C" void* fn_801FB044(long i) { return lbl_8045E1E0[i]; }
+
+// _vorbis_apply_window(d, winno, blocksizes, lW, W, nW): window the block into d (left/right overlap halves)
+// NONMATCHING: 90.6% _vorbis_apply_window unrolled loop register allocation
+extern "C" void fn_801FB058(float* d, long* winno, long* blocksizes, long lW, long W, long nW) {
+    long n;
+    long ln;
+    long rn;
+    long leftbegin;
+    long leftend;
+    long rightbegin;
+    long rightend;
+    long i;
+    long p;
+    float* wl;
+    float* wr;
+    lW = lW & ((-W | W) >> 31);
+    nW = nW & ((-W | W) >> 31);
+    n = blocksizes[W];
+    ln = blocksizes[lW];
+    rn = blocksizes[nW];
+    leftbegin = n / 4 - ln / 4;
+    leftend = leftbegin + ln / 2;
+    rightbegin = n / 2 + n / 4 - rn / 4;
+    rightend = rightbegin + rn / 2;
+    wl = (float*)lbl_8045E1E0[winno[lW]];
+    wr = (float*)lbl_8045E1E0[winno[nW]];
+    for (i = 0; i < leftbegin; i++) d[i] = 0.0f;
+    for (p = 0; i < leftend; i++, p++) d[i] *= wl[p];
+    i = rightbegin;
+    for (p = rn / 2 - 1; i < rightend; i++, p--) d[i] *= wr[p];
+    for (; i < n; i++) d[i] = 0.0f;
+}
+
+// ---- 0x801FB500 onward: block/dsp helpers ----
+// fn_801FB500: clear a 0x2C-byte record (tail call to memset)
+extern "C" void fn_801FB500(void* p) { memset(p, 0, 0x2C); }
+
+// vb->vd->backend_state->(+0x4C) is non-null and points at a non-zero word
+// NONMATCHING: 99.9% register assignment of the backend pointer chain
+extern "C" long fn_801FB50C(vorbis_block_* vb) {
+    char* p = (char*)vb->vd->backend_state + 0x4C;
+    if (p != 0 && *(long*)p != 0) return 1;
+    return 0;
+}
+
+// ilog2(v): number of bits of (v - 1), 0 for v == 0
+extern "C" long fn_801FB53C(unsigned long v) {
+    long r = 0;
+    if (v != 0) v -= 1;
+    while (v != 0) {
+        r++;
+        v >>= 1;
+    }
+    return r;
+}
+
+// vorbis_block_init(vd, vb)
+// NONMATCHING: 94.5% vorbis_block_init register assignment and loop layout
+extern "C" long fn_801FB568(vorbis_dsp_state_* vd, vorbis_block_* vb) {
+    memset(vb, 0, 0x6C);
+    vb->vd = vd;
+    vb->reap = 0;
+    vb->localstore = 0;
+    if (vd->analysisp != 0) {
+        vorbis_block_internal_* vbi = (vorbis_block_internal_*)fn_801E8BAC(1, 0x48);
+        vb->internal = vbi;
+        vbi->ampmax = -9999.0f;
+        for (long i = 0; i < 15; i++) {
+            if (i == 7) {
+                vbi->packetblob[i] = (char*)vb + 4;
+            } else {
+                vbi->packetblob[i] = fn_801E8BAC(1, 0x14);
+            }
+            fn_801ED1F4(vbi->packetblob[i]);
+        }
+    }
+    return 0;
+}
+
+// _vorbis_block_alloc(vb, bytes): bump-allocate from the block's local store, 8-byte aligned
+// NONMATCHING: 99.0% _vorbis_block_alloc register assignment
+extern "C" void* fn_801FB630(vorbis_block_* vb, unsigned long bytes) {
+    long size = (bytes + 7) & ~7;
+    long pos;
+    if (vb->localtop + size > vb->localalloc) {
+        if (vb->localstore != 0) {
+            reap_* r = (reap_*)fn_801E8C00(8);
+            vb->totaluse += vb->localtop;
+            r->next = vb->reap;
+            r->data = vb->localstore;
+            vb->reap = r;
+        }
+        vb->localalloc = size;
+        vb->localstore = fn_801E8C00(size);
+        vb->localtop = 0;
+    }
+    pos = vb->localtop;
+    vb->localtop = pos + size;
+    return (char*)vb->localstore + pos;
+}
+
+// block arena reset: free the reap chain, shrink the store to the total use, clear the pointers
+extern "C" void fn_801FB6E0(vorbis_block_* vb) {
+    reap_* r = (reap_*)vb->reap;
+    while (r != 0) {
+        reap_* next = (reap_*)r->next;
+        fn_801E8C68(r->data);
+        memset(r, 0, 8);
+        fn_801E8C68(r);
+        r = next;
+    }
+    if (vb->totaluse != 0) {
+        vb->localstore = fn_801E8C54(vb->localstore, vb->totaluse + vb->localalloc);
+        vb->localalloc += vb->totaluse;
+        vb->totaluse = 0;
+    }
+    vb->localtop = 0;
+    vb->reap = 0;
+}
+
+// vorbis_block_clear(vb)
+extern "C" long fn_801FB794(vorbis_block_* vb) {
+    long i;
+    vorbis_block_internal_* vbi = (vorbis_block_internal_*)vb->internal;
+    fn_801FB6E0(vb);
+    if (vb->localstore != 0) fn_801E8C68(vb->localstore);
+    if (vbi != 0) {
+        for (i = 0; i < 15; i++) {
+            fn_801ED3B8(vbi->packetblob[i]);
+            if (i != 7) fn_801E8C68(vbi->packetblob[i]);
+        }
+        fn_801E8C68(vbi);
+    }
+    memset(vb, 0, 0x6C);
+    return 0;
+}
+
+// ---- libvorbis codec_setup_info (raw offsets) and the vorbis_func tables ----
+struct codec_setup_ {
+    long blocksizes[2];         // 0x00
+    long modes;                 // 0x08
+    long maps;                  // 0x0C
+    long floors;                // 0x10
+    long residues;              // 0x14
+    long books;                 // 0x18
+    long psys;                  // 0x1C
+    char pad20[0x300];          // 0x20 mode_param, map_type, map_param
+    long floor_type[64];        // 0x320
+    void* floor_param[64];      // 0x420
+    long residue_type[64];      // 0x520
+    void* residue_param[64];    // 0x620
+    void* book_param[64];       // 0x720
+    char pad820[0x300];         // 0x820
+    void* fullbooks;            // 0xB20
+    void* psy_param[4];         // 0xB24
+    char psy_g_param[0x10];     // 0xB34
+    char pad_b44[0xE44 - 0xB44]; // 0xB44
+    long halfrate_flag;         // 0xE44
+};
+
+struct vorbis_func_ {
+    char pad00[0x08];
+    void* (*look)(void*, void*, void*);     // 0x08
+    void* (*free_info)(void*);              // 0x0C
+    void (*free_look)(void*, void*);        // 0x10
+};
+
+struct private_state_ {
+    void* ve;                   // 0x00 envelope
+    long window[2];             // 0x04
+    void** transform[2];        // 0x0C
+    drft_lookup_ fft_look[2];   // 0x14
+    long modebits;              // 0x2C
+    void** flr;                 // 0x30
+    void** residue;             // 0x34
+    char* psy;                  // 0x38
+    void* psy_g_look;           // 0x3C
+    void* header;               // 0x40
+    void* header1;              // 0x44
+    void* header2;              // 0x48
+    char pad4C[0x18];           // 0x4C
+};
+extern void* lbl_8054D1C0[];    // floor function table (vorbis_func_floor*)
+extern void* lbl_804561E0[];    // residue function table (vorbis_func_residue*)
+extern "C" void fn_802030C8(void* mdct, long n);            // mdct_init
+extern "C" void fn_801F7DFC(drft_lookup_* l, long n);       // drft_init
+extern "C" void fn_801F452C(void* book, void* static_book); // vorbis_book_init_encode
+extern "C" void fn_801F4678(void* book, void* static_book); // vorbis_book_init_decode
+extern "C" void fn_801F4460(void* static_book);             // vorbis_staticbook_destroy
+extern "C" void fn_801EE550(void* psy, void* psy_param, void* psy_g, long n, long rate);   // _vp_psy_init
+extern "C" void fn_801EED84(void* psy);                     // _vp_psy_clear
+extern "C" void fn_801ED658(void* psy_g);                   // _vp_global_free
+extern "C" void fn_801FDB64(void* ve);                      // _ve_envelope_clear
+extern "C" void fn_80203DA8(void* mdct);                    // mdct_clear
+
+// _vds_shared_init(vd, vi, encp): backend state, MDCT/window tables, codebooks, pcm buffers
+// NONMATCHING: 96.5% _vds_shared_init register allocation across the codebook loops
+extern "C" long fn_801FB840(vorbis_dsp_state_* v, vorbis_info_* vi, long encp) {
+    codec_setup_* ci = (codec_setup_*)vi->codec_setup;
+    private_state_* b;
+    long hs;
+    long i;
+    if (ci == 0) return 1;
+    hs = ci->halfrate_flag;
+    memset(v, 0, 0x68);
+    b = (private_state_*)fn_801E8BAC(1, 0x80);
+    v->backend_state = b;
+    v->vi = vi;
+    b->modebits = fn_801FB53C(ci->modes);
+    b->transform[0] = (void**)fn_801E8BAC(1, 4);
+    b->transform[1] = (void**)fn_801E8BAC(1, 4);
+    b->transform[0][0] = fn_801E8BAC(1, 0x14);
+    b->transform[1][0] = fn_801E8BAC(1, 0x14);
+    fn_802030C8(b->transform[0][0], ci->blocksizes[0] >> hs);
+    fn_802030C8(b->transform[1][0], ci->blocksizes[1] >> hs);
+    b->window[0] = fn_801FB53C(ci->blocksizes[0]) - 6;
+    b->window[1] = fn_801FB53C(ci->blocksizes[1]) - 6;
+    if (encp != 0) {
+        fn_801F7DFC(&b->fft_look[0], ci->blocksizes[0]);
+        fn_801F7DFC(&b->fft_look[1], ci->blocksizes[1]);
+        if (ci->fullbooks == 0) {
+            ci->fullbooks = fn_801E8BAC(ci->books, 0x2C);
+            for (i = 0; i < ci->books; i++) {
+                fn_801F452C((char*)ci->fullbooks + i * 0x2C, ci->book_param[i]);
+            }
+        }
+        b->psy = (char*)fn_801E8BAC(ci->psys, 0x34);
+        for (i = 0; i < ci->psys; i++) {
+            long* bp = (long*)ci->psy_param[i];
+            long n = ci->blocksizes[bp[0]] / 2;
+            fn_801EE550(b->psy + i * 0x34, bp, ci->psy_g_param, n, vi->rate);
+        }
+        v->analysisp = 1;
+    } else if (ci->fullbooks == 0) {
+        ci->fullbooks = fn_801E8BAC(ci->books, 0x2C);
+        for (i = 0; i < ci->books; i++) {
+            fn_801F4678((char*)ci->fullbooks + i * 0x2C, ci->book_param[i]);
+            fn_801F4460(ci->book_param[i]);
+            ci->book_param[i] = 0;
+        }
+    }
+    v->pcm_storage = ci->blocksizes[1];
+    v->pcm = (float**)fn_801E8C00(vi->channels * 4);
+    v->pcmret = (float**)fn_801E8C00(vi->channels * 4);
+    for (i = 0; i < vi->channels; i++) {
+        v->pcm[i] = (float*)fn_801E8BAC(v->pcm_storage, 4);
+    }
+    v->lW = 0;
+    v->W = 0;
+    v->centerW = ci->blocksizes[1] / 2;
+    v->pcm_current = v->centerW;
+    b->flr = (void**)fn_801E8BAC(ci->floors, 4);
+    for (i = 0; i < ci->floors; i++) {
+        vorbis_func_* f = (vorbis_func_*)lbl_8054D1C0[ci->floor_type[i]];
+        b->flr[i] = f->look(v, ci->floor_param[i], f);
+    }
+    b->residue = (void**)fn_801E8BAC(ci->residues, 4);
+    for (i = 0; i < ci->residues; i++) {
+        vorbis_func_* f = (vorbis_func_*)lbl_804561E0[ci->residue_type[i]];
+        b->residue[i] = f->look(v, ci->residue_param[i], f);
+    }
+    return 0;
+}
+
+
+// vorbis_dsp_clear(v): free the backend state (envelope, transforms, floors, residues, psy, fft), the pcm buffers
+// NONMATCHING: 99.4% vorbis_dsp_clear register allocation
+extern "C" void fn_801FBBE8(vorbis_dsp_state_* v) {
+    if (v != 0) {
+        vorbis_info_* vi = v->vi;
+        codec_setup_* ci = vi ? (codec_setup_*)vi->codec_setup : 0;
+        private_state_* b = (private_state_*)v->backend_state;
+        long i;
+        if (b != 0) {
+            if (b->ve != 0) {
+                fn_801FDB64(b->ve);
+                fn_801E8C68(b->ve);
+            }
+            if (b->transform[0] != 0) {
+                fn_80203DA8(b->transform[0][0]);
+                fn_801E8C68(b->transform[0][0]);
+                fn_801E8C68(b->transform[0]);
+            }
+            if (b->transform[1] != 0) {
+                fn_80203DA8(b->transform[1][0]);
+                fn_801E8C68(b->transform[1][0]);
+                fn_801E8C68(b->transform[1]);
+            }
+            if (b->flr != 0) {
+                for (i = 0; i < ci->floors; i++) {
+                    vorbis_func_* f = (vorbis_func_*)lbl_8054D1C0[ci->floor_type[i]];
+                    f->free_look(b->flr[i], f);
+                }
+                fn_801E8C68(b->flr);
+            }
+            if (b->residue != 0) {
+                for (i = 0; i < ci->residues; i++) {
+                    vorbis_func_* f = (vorbis_func_*)lbl_804561E0[ci->residue_type[i]];
+                    f->free_look(b->residue[i], f);
+                }
+                fn_801E8C68(b->residue);
+            }
+            if (b->psy != 0) {
+                for (i = 0; i < ci->psys; i++) {
+                    fn_801EED84(b->psy + i * 0x34);
+                }
+                fn_801E8C68(b->psy);
+            }
+            if (b->psy_g_look != 0) fn_801ED658(b->psy_g_look);
+            fn_801FB500((char*)b + 0x4C);
+            fn_801F7E68(&b->fft_look[0]);
+            fn_801F7E68(&b->fft_look[1]);
+        }
+        if (v->pcm != 0) {
+            for (i = 0; i < vi->channels; i++) {
+                if (v->pcm[i] != 0) fn_801E8C68(v->pcm[i]);
+            }
+            fn_801E8C68(v->pcm);
+            if (v->pcmret != 0) fn_801E8C68(v->pcmret);
+        }
+        if (b != 0) {
+            if (b->header != 0) fn_801E8C68(b->header);
+            if (b->header1 != 0) fn_801E8C68(b->header1);
+            if (b->header2 != 0) fn_801E8C68(b->header2);
+            fn_801E8C68(b);
+        }
+        memset(v, 0, 0x68);
+    }
+}
+
+// vorbis_synthesis_restart(v): derive centerW / pcm_current from the block sizes, reset the stream counters
+// NONMATCHING: 98.1% vorbis_synthesis_restart register assignment of the -1 and 0 stores
+extern "C" long fn_801FBE7C(vorbis_dsp_state_* v) {
+    char* b = (char*)v->backend_state;
+    char* ci;
+    vorbis_info_* vi = v->vi;
+    long hs;
+    long centerW;
+    if (b == 0) return -1;
+    if (vi == 0) return -1;
+    ci = (char*)vi->codec_setup;
+    if (ci == 0) return -1;
+    hs = *(long*)(ci + 0xE44);
+    centerW = *(long*)(ci + 4) >> (hs + 1);
+    v->centerW = centerW;
+    v->pcm_current = centerW >> hs;
+    v->eofflag = 0;
+    v->pcm_returned = -1;
+    *(long long*)((char*)v + 0x34) = -1;
+    *(long long*)((char*)v + 0x3C) = -1;
+    *(long long*)(b + 0x78) = -1;
+    return 0;
+}
+
+// vorbis_synthesis_init(vd, vi): shared init, then restart; returns 1 on failure
+extern "C" long fn_801FBF04(vorbis_dsp_state_* vd, vorbis_info_* vi) {
+    if (fn_801FB840(vd, vi, 0) != 0) return 1;
+    fn_801FBE7C(vd);
+    return 0;
+}
+
+// Not written in this packet (logic not reconstructed reliably, see the report):
+//   fn_801F9A78 (vorbisfile page-seek tail, 1312 bytes), fn_801F9F98 (_ov_pcm_seek_page, 2024 bytes),
+//   fn_801FBF50 (vorbis_synthesis_blockin, 4016 bytes). They are called from the functions above as extern.
+
+// vorbis_synthesis_pcmout(v, pcm): pointers to the not-yet-returned samples of each channel
+extern "C" long fn_801FCF00(vorbis_dsp_state_* v, float*** pcm) {
+    vorbis_info_* vi = v->vi;
+    long pr = v->pcm_returned;
+    if (pr > -1 && pr < v->pcm_current) {
+        if (pcm != 0) {
+            long i;
+            for (i = 0; i < vi->channels; i++) {
+                v->pcmret[i] = v->pcm[i] + pr;
+            }
+            *pcm = v->pcmret;
+        }
+        return v->pcm_current - v->pcm_returned;
+    }
+    return 0;
+}
+
+// vorbis_synthesis_read(v, n): mark n samples as returned
+extern "C" long fn_801FCF80(vorbis_dsp_state_* v, long n) {
+    if (n != 0 && v->pcm_returned + n > v->pcm_current) return -131;
+    v->pcm_returned += n;
+    return 0;
+}
