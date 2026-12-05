@@ -213,3 +213,21 @@ be written with its exact C++ declaration so the compiler emits the same mangled
 `python tools/demangle.py <mangled>` prints it. Functions referenced from our source as `fn_...` were not
 renamed yet (472): rename them together with their declarations when their file is rewritten (a lead task:
 config/ must be edited by one owner while no agent runs). `packets_dol.py --show` prints R4 hints per function.
+
+## Patterns learned in wave 2 (40 packets)
+
+- Placement new is rejected by the check compiler (error 10248): call the ctor by its exact symbol
+  (`extern "C" void __ct__12K3D_rendererFUl(void*, unsigned long);`) and store vptr/fields by hand.
+- Templates mangle correctly: `template<class T,class U,int N> struct TOOvector {...}` used as
+  `TOOvector<K3D_Sector_Link,unsigned long,0>` gives `RemoveAt__33TOOvector<15K3D_Sector_Link,Ul,0>FUl`.
+- A class `operator delete` written inline as `{ fn_800403C4(lbl_804A807C, p); }` (K3D heap free) reproduces
+  deleting destructors exactly.
+- Switches: <= ~6 sparse cases compile to a compare chain; with a jump table the block layout follows the
+  order of the case BODIES in the source, not the labels.
+- Mangled parameter types must match exactly (`Ui` unsigned int vs `Ul` unsigned long; a missing `C` = non-const).
+- Bool-like arguments: `unsigned char` gives `clrlwi 24`, `bool` does not.
+- K3D render root `lbl_8054E178` (K3D_S): reload it after each call as the target does; cache it in a local only
+  across stores without calls.
+- Script-VM pop helpers: `fn_8007E2C0` = SCR_Pop_i32; pointer stack `lbl_8054DE1C`, count `lbl_8054DE24`.
+- Two pops into two locals: declaring the variable that receives the FIRST pop LAST gives the target registers.
+Raw notes: `build/tmp/lead/w2_notes.md`.
