@@ -5,11 +5,15 @@
 
 struct BIG_tt_FileHeader_;
 struct NANDCommandBlock;
-struct i64_ { unsigned long hi; unsigned long lo; };
+struct i64_ {
+    unsigned long hi;
+    unsigned long lo;
+    i64_& operator=(const i64_& o) { hi = o.hi; lo = o.lo; return *this; }   // __as__4i64_FRC4i64_ (0x8002B8E4)
+};
 
 class BIG {
 public:
-    static long RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* buf, unsigned long n, i64_ pos, void* cb);
+    long RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* buf, unsigned long n, i64_ pos, void* cb);
 };
 
 extern char lbl_804A807C[0x10];          // engine heap (fn_80007368 / fn_800400DC / fn_800403C4)
@@ -20,8 +24,8 @@ extern "C" char* fn_80007368(char* heap);
 extern "C" void* fn_800400DC(char* heap, unsigned long size, unsigned long align);
 extern "C" void fn_800403C4(char* heap, void* p);
 extern "C" void* fn_80065A20(void* rec);
-extern "C" void fn_80066EBC(void* self);
-extern "C" long long fn_8002B628(void* src, unsigned long key);
+extern "C" void fn_80066EBC(void* self, void* rec);   // queues rec (AskFor)
+extern "C" i64_ fn_8002B628(void* src, unsigned long key);
 extern "C" bool fn_800655B4(void* vec, unsigned long n);
 extern "C" void fn_800661E4(void* vec, unsigned long n);
 extern "C" int fn_8003C590(char* buf, const char* fmt, ...);
@@ -46,7 +50,7 @@ struct LOA_DataSource {
     virtual void v4();  virtual void v5();  virtual void v6();  virtual void v7();
     virtual void v8();  virtual void v9();  virtual void v10(); virtual void v11();
     virtual void v12(); virtual void v13(); virtual void v14();
-    virtual long v15(void* hdr, void* buf, void (*cb)());                                  // +0x44
+    virtual long v15(i64_ pos, void* buf, void (*cb)());                                  // +0x44
     virtual void v16(); virtual void v17();
     virtual long v18(void* p, unsigned long key, unsigned long zero, void* buf);            // +0x50
     virtual void v19(void* p);                                                              // +0x54
@@ -124,36 +128,26 @@ public:
 typedef LOA_NANDPreloading::LOA_PreloadFileInfo LOA_PreloadFileInfo;
 
 // 80065C64: reads the references of the preload bundle
-inline i64_ LOA_I64Make(unsigned long hi, unsigned long lo) {
-    i64_ r;
-    r.hi = hi;
-    r.lo = lo;
-    return r;
-}
-
-// NONMATCHING: 78% the i64_ pair argument (r6 = f20, r7 = &L) gets a stack copy in our build
 void LOA_NANDPreloading::Preloading_ReadFileRefs() {
-    i64_ L[3];
-    long long h = fn_8002B628(src, cur->key);
+    i64_ pos;
+    pos = fn_8002B628(src, cur->key);
     f30 = f2C;
-    L[0].hi = (unsigned long)(h >> 32);
-    L[0].lo = (unsigned long)h;
-    L[1].lo = L[0].lo;
-    L[1].hi = L[0].hi;
-    L[2].hi = L[0].hi;
-    L[2].lo = L[0].lo;
-    if (BIG::RefsReadFileHeaderAsync((BIG_tt_FileHeader_*)(void*)src, buf180, f2C, LOA_I64Make(f20, (unsigned long)L), (void*)Preloading_Callback_ReadReferences_End) == 0) {
+    if (((BIG*)src)->RefsReadFileHeaderAsync((BIG_tt_FileHeader_*)buf180, (void*)f2C, f20, pos, (void*)Preloading_Callback_ReadReferences_End) == 0) {
         fn_800403C4(lbl_804A807C, cur);
         cur = 0;
     }
 }
 
 // 80065CF8: walks the reference table, one record per entry
-// NONMATCHING: 91% record pointer stays in r3 (target copies the allocation to r4 before the test)
 void LOA_NANDPreloading::Preloading_PreloadRef() {
-    unsigned long n = total188 / 12;
-    char* tbl = (char*)f30;
-    for (unsigned long i = 0; tbl != 0 && i < n; i++) {
+    bool none;
+    unsigned long n;
+    unsigned long i;
+    char* tbl;
+    n = total188 / 12;
+    tbl = (char*)f30;
+    none = tbl == 0;
+    for (i = 0; !none && i < n; i++) {
         unsigned long key = *(unsigned long*)(tbl + i * 12);
         if (key == 0) {
             continue;
@@ -178,7 +172,7 @@ void LOA_NANDPreloading::Preloading_PreloadRef() {
             rec->state = 3;
             break;
         }
-        fn_80066EBC(this);
+        fn_80066EBC(this, rec);
     }
     fn_800403C4(lbl_804A807C, cur);
     cur = 0;
@@ -186,19 +180,11 @@ void LOA_NANDPreloading::Preloading_PreloadRef() {
 
 // 80065E28: starts the header read of the current file
 void LOA_NANDPreloading::Preloading_PreloadFile() {
-    i64_ L[3];
-    long long h = fn_8002B628(src, cur->key);
-    unsigned long hi = (unsigned long)(h >> 32);
-    unsigned long lo = (unsigned long)h;
-    L[1].lo = lo;
-    L[1].hi = hi;
-    L[2].hi = hi;
-    L[2].lo = lo;
+    i64_ pos;
+    pos = fn_8002B628(src, cur->key);
     long release = 1;
-    if (hi != 0xFFFFFFFF) {
-        L[0].hi = hi;
-        L[0].lo = lo;
-        if (src->v15(L, buf180, (void (*)())Preloading_Callback_ReadHeader_End) != 0) {
+    if (pos.hi != 0xFFFFFFFF) {
+        if (src->v15(pos, buf180, (void (*)())Preloading_Callback_ReadHeader_End) != 0) {
             release = 0;
         }
     }
@@ -375,7 +361,7 @@ extern "C" void fn_80066454(LOA_NANDPreloading* self, long k) {
         }
         rec->state = 4;
         rec->key = k;
-        fn_80066EBC(self);
+        fn_80066EBC(self, rec);
     }
 }
 
@@ -389,7 +375,6 @@ extern "C" void fn_800664DC(LOA_NANDPreloading* self) {
 }
 
 // 80066538: queues a state-1 record when a source is present
-// NONMATCHING: 93% record pointer register allocation (target copies the allocation to r4)
 extern "C" void fn_80066538(LOA_NANDPreloading* self) {
     if (self->src != 0) {
         char* heap = fn_80007368(lbl_804A807C);
@@ -399,7 +384,7 @@ extern "C" void fn_80066538(LOA_NANDPreloading* self) {
             rec = (LOA_NANDPreloading::LOA_PreloadFileInfo*)fn_80065A20(rec);
         }
         rec->state = 1;
-        fn_80066EBC(self);
+        fn_80066EBC(self, rec);
     }
 }
 
@@ -428,6 +413,6 @@ extern "C" void fn_8006663C(LOA_NANDPreloading* self, long k) {
         }
         rec->state = 3;
         rec->key = k;
-        fn_80066EBC(self);
+        fn_80066EBC(self, rec);
     }
 }

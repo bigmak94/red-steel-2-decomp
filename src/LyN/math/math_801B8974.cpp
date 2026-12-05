@@ -43,7 +43,7 @@ extern char lbl_8044F0B8[0x10];
 class SLib_aux_echo {
 public:
     void Copy(const SLib_aux* o);
-    bool b_IsEqual(const SLib_aux* o) const;
+    int b_IsEqual(const SLib_aux* o) const;
     void MixCopy(float a, const SLib_aux& x, float b, const SLib_aux& y);
     static void Convert(SLib_aux_echo_wii* out, const SLib_aux_echo_eax* in);
 };
@@ -53,12 +53,16 @@ void SLib_aux_echo::Copy(const SLib_aux* o) {
     ((SLib_aux_type_supported<SLib_aux_echo_wii>*)((char*)this + 0x28))->Copy((const SLib_aux_echo_wii*)((const char*)o + 0x28));
 }
 
-// NONMATCHING: 70% logic exact; the final x == 0 compiles to cntlzw, the target uses neg/or/srawi/nor
-bool SLib_aux_echo::b_IsEqual(const SLib_aux* o) const {
-    long d = ((const SLib_aux*)this)->f4 - o->f4;
-    bool t = ((const SLib_aux_type_supported<SLib_aux_echo_wii>*)((const char*)this + 0x28))
-                 ->b_IsEqual((const SLib_aux_echo_wii*)((const char*)o + 0x28));
-    return (d | ((int)t - 1)) == 0;
+// True when the type ids (+4) and the wii parameter blocks (+0x28) are equal. The engine's bool idiom
+// (x | -x) >> 31 sign mask gives the neg/or/srawi/nor sequence; the return type is int (not in the mangled name);
+// the sub-object result is masked with & 1 (clrlwi 31).
+int SLib_aux_echo::b_IsEqual(const SLib_aux* o) const {
+    long diff = ((const SLib_aux*)this)->f4 - o->f4;
+    long eq = ((const SLib_aux_type_supported<SLib_aux_echo_wii>*)((const char*)this + 0x28))
+                  ->b_IsEqual((const SLib_aux_echo_wii*)((const char*)o + 0x28)) & 1;
+    long m = (eq | -eq) >> 31;
+    long r = diff | ~m;
+    return ~((r | -r) >> 31) & 1;
 }
 
 void SLib_aux_echo::MixCopy(float a, const SLib_aux& x, float b, const SLib_aux& y) {
@@ -283,13 +287,14 @@ extern "C" char* fn_801B8F84(char* self) {
 
 class SLib_aux_equalizer {
 public:
-    bool b_IsEqual(const SLib_aux* o) const;
+    int b_IsEqual(const SLib_aux* o) const;
 };
 
-// NONMATCHING: 58% logic exact; the x == 0 compare compiles to cntlzw, the target uses neg/or/srawi/nor
-bool SLib_aux_equalizer::b_IsEqual(const SLib_aux* o) const {
+// True when the type ids (+4) are equal (same sign-mask bool idiom, int return).
+int SLib_aux_equalizer::b_IsEqual(const SLib_aux* o) const {
     long d = ((const SLib_aux*)this)->f4 - o->f4;
-    return d == 0;
+    long s = (d | -d) >> 31;
+    return ~s & 1;
 }
 
 extern "C" void fn_801B91A8() {}

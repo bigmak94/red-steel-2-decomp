@@ -13,10 +13,19 @@
 #define U8(p, off)  (*(unsigned char*)((char*)(p) + (off)))
 #define PTR(p, off) (*(char**)((char*)(p) + (off)))
 
-struct K3D_tt_RenderParams {                 // 0xE2 bytes, copied as a whole by SetCurrentRenderParam
-    unsigned char b0[4];
-    char mid[0xE0 - 4];
-    unsigned char e0, e1;
+struct K3D_tt_RenderParams {                 // 0xE2 bytes used (layout as in ViD_8006FAE4.cpp)
+    unsigned char b0, b1, b2, b3;            // +0x00
+    unsigned long bgColor;                   // +0x04
+    unsigned long ambient;                   // +0x08
+    unsigned long ambient2;                  // +0x0C
+    unsigned long color10;                   // +0x10
+    unsigned long culling[9];                // +0x14 K3D_tt_CullingParams
+    unsigned long fog[15];                   // +0x38 K3D_tt_Fog_
+    unsigned long glow[4];                   // +0x74 K3D_tt_WiiGlow
+    unsigned long cartoon[14];               // +0x84 K3D_tt_CartoonParams
+    unsigned long wii[1];                    // +0xBC K3D_tt_WiiParams
+    float layerAlpha[8];                     // +0xC0
+    unsigned char bE0, bE1;                  // +0xE0
 };
 
 struct K3D_VisualInstance;
@@ -101,7 +110,6 @@ public:
     K3D_tt_RenderParams* pt_Get(unsigned long i);
     void SetCurrentRenderParam(K3D_tt_RenderParams* p);
     K3D_tt_RenderParams cur;                                  // +0x00 (copied from the params)
-    char pE2[0xE4 - sizeof(K3D_tt_RenderParams)];
     TOOvector<K3D_tt_RenderParams*, unsigned long, 0> vec;    // +0xE4
 };
 
@@ -131,20 +139,20 @@ extern "C" void fn_8029B944(TOOvector<K3D_tt_RenderParams*, unsigned long, 0>* v
 }
 
 // Append a params pointer (grows the vector by 3/2 + 4, clamped to [4, 2*max])
-// NONMATCHING: 86% grow-path branch layout and register allocation
 extern "C" void fn_8029B984(K3D_RenderParamsManager* self, K3D_tt_RenderParams* p) {
-    int ok = 1;
+    int ok;
     if (self->vec.data == 0 || self->vec.count == self->vec.maxSize) {
         unsigned long n = (self->vec.maxSize * 3) >> 1;
         n = n + 4;
         if (n > self->vec.maxSize * 2) n = self->vec.maxSize * 2;
         if (n < 4) n = 4;
         ok = self->vec.SetMaxSize(n);
+    } else {
+        ok = 1;
     }
     if (ok) {
-        unsigned long idx = self->vec.count;
-        self->vec.data[idx] = p;
-        fn_8029B944(&self->vec, idx + 1);
+        self->vec.data[self->vec.count] = p;
+        fn_8029B944(&self->vec, self->vec.count + 1);
     }
 }
 
@@ -153,17 +161,27 @@ K3D_tt_RenderParams* K3D_RenderParamsManager::pt_Get(unsigned long i) {
     return 0;
 }
 
-// NONMATCHING: 29% byte/word copy of the 0xE2-byte block; target unrolls it with lwzu/stwu loops
+// Compiler-generated copy of K3D_tt_RenderParams: scalar members one by one, every sub-block as a block copy.
+template <int N> struct RP_Words { unsigned long w[N]; };
+#define RP_BLOCK(d, s, m, N) (*(RP_Words<N>*)&(d)->m = *(const RP_Words<N>*)&(s)->m)
+
 void K3D_RenderParamsManager::SetCurrentRenderParam(K3D_tt_RenderParams* p) {
-    unsigned char* d = (unsigned char*)this;
-    const unsigned char* s = (const unsigned char*)p;
-    d[0] = s[0];
-    d[1] = s[1];
-    d[2] = s[2];
-    d[3] = s[3];
-    for (unsigned long k = 4; k < 0xE0; k += 4) *(unsigned long*)(d + k) = *(const unsigned long*)(s + k);
-    d[0xE0] = s[0xE0];
-    d[0xE1] = s[0xE1];
+    cur.b0 = p->b0;
+    cur.b1 = p->b1;
+    cur.b2 = p->b2;
+    cur.b3 = p->b3;
+    cur.bgColor = p->bgColor;
+    cur.ambient = p->ambient;
+    cur.ambient2 = p->ambient2;
+    cur.color10 = p->color10;
+    RP_BLOCK(&cur, p, culling, 9);
+    RP_BLOCK(&cur, p, fog, 15);
+    RP_BLOCK(&cur, p, glow, 4);
+    RP_BLOCK(&cur, p, cartoon, 14);
+    RP_BLOCK(&cur, p, wii, 1);
+    RP_BLOCK(&cur, p, layerAlpha, 8);
+    cur.bE0 = p->bE0;
+    cur.bE1 = p->bE1;
 }
 
 void K3D_RenderParamsManager::Init() {
@@ -331,51 +349,58 @@ void K3D_PARticule_Elem::SetTexture(K3D_texture* t) {
 }
 
 // Fill the index buffer for the vertex-index table of the current type (quads of 4 vertices).
-// NONMATCHING: 87% switch/branch layout and register allocation
+// NONMATCHING: 95% register allocation only (logic and schedule verified)
 extern "C" void fn_8029BE4C(K3D_PARticule_Elem* self) {
-    char* f4 = ROOT_PTR(0xF4);
-    char* d = PTR(f4, 0xC);
-    char* desc = PTR(d, 0);
-    unsigned char* out = (unsigned char*)PTR(desc, 0x14);
-    unsigned long type = U32(desc, 0xC);
-    unsigned long i = 0;
-    unsigned long base = 0;
+    unsigned long base;
+    unsigned long i;
+    unsigned char* out;
+    char* desc;
+    i = 0;
+    base = 0;
+    desc = PTR(PTR(ROOT_PTR(0xF4), 0xC), 0);
+    out = (unsigned char*)PTR(desc, 0x14);
     while (i < U32(self->params2C, 0x244)) {
-        switch (type) {
-        case 1:
-            out[0] = (unsigned char)base;
-            out[1] = (unsigned char)(base + 1);
-            out[2] = (unsigned char)(base + 2);
-            out[3] = (unsigned char)(base + 2);
-            out[4] = (unsigned char)(base + 3);
-            out[5] = (unsigned char)base;
+        switch (U32(desc, 0xC)) {
+        case 1: {
+            unsigned char* o = out;
+            unsigned char v0 = (unsigned char)base, v1 = (unsigned char)(base + 1);
+            unsigned char v2 = (unsigned char)(base + 2), v3 = (unsigned char)(base + 3);
+            o[0] = v0; o[1] = v1; o[2] = v2; o[3] = v2; o[4] = v3; o[5] = v0;
             out += 6;
             break;
-        case 2:
-            *(unsigned short*)(out + 0) = (unsigned short)base;
-            *(unsigned short*)(out + 2) = (unsigned short)(base + 1);
-            *(unsigned short*)(out + 4) = (unsigned short)(base + 2);
-            *(unsigned short*)(out + 6) = (unsigned short)(base + 2);
-            *(unsigned short*)(out + 8) = (unsigned short)(base + 3);
-            *(unsigned short*)(out + 10) = (unsigned short)base;
+        }
+        case 2: {
+            unsigned short* o = (unsigned short*)out;
+            unsigned short v0 = (unsigned short)base, v1 = (unsigned short)(base + 1);
+            unsigned short v2 = (unsigned short)(base + 2), v3 = (unsigned short)(base + 3);
+            o[0] = v0; o[1] = v1; o[2] = v2; o[3] = v2; o[4] = v3; o[5] = v0;
             out += 0xC;
             break;
-        case 4:
-            *(unsigned long*)(out + 0) = base;
-            *(unsigned long*)(out + 4) = base + 1;
-            *(unsigned long*)(out + 8) = base + 2;
-            *(unsigned long*)(out + 0xC) = base + 2;
-            *(unsigned long*)(out + 0x10) = base + 3;
-            *(unsigned long*)(out + 0x14) = base;
+        }
+        case 4: {
+            unsigned long* o = (unsigned long*)out;
+            unsigned long v0 = base, v1 = base + 1, v2 = base + 2, v3 = base + 3;
+            o[0] = v0; o[1] = v1; o[2] = v2; o[3] = v2; o[4] = v3; o[5] = v0;
             out += 0x18;
             break;
+        }
         }
         i++;
         base += 4;
     }
 }
 
-// NONMATCHING: 76% size/mode/branch layout; rlwimi compiled as clrlwi
+struct K3D_IBufV {                                  // index buffer: vtable +0x08 delete, +0x14 create
+    virtual void Delete(unsigned long del);
+    virtual void v1();
+    virtual void v2();
+    virtual void Create(unsigned long a, unsigned long n, unsigned long mode, long c, unsigned long d);
+};
+struct K3D_IBuf { char p0[0x14]; unsigned long top : 8; unsigned long rest : 24; };   // index buffer flags word
+
+// Create the vertex buffer (dynamic or static by state24), regrow the shared index buffer (6 indices per
+// particle, 8-bit if < 256 else 16-bit), the per-element table and the optional extra index buffer.
+// NONMATCHING: 99.3% register allocation of the index-format temp (logic verified)
 int K3D_PARticule_Elem::CreateBuffers() {
     char* prm = params2C;
     if (prm == 0) return 0;
@@ -384,10 +409,10 @@ int K3D_PARticule_Elem::CreateBuffers() {
     unsigned long size = (n * 0x24) << 2;
     if (w74 == 0) {
         unsigned long f = U32(prm, 0x240);
-        int keepBig = 0;
-        if ((f & 0x200000) && U32(prm, 0x294) != 0) keepBig = 1;
-        if (!keepBig) {
-            if (!(f & 0x800000)) size = (n * 0x18) << 2;
+        if ((f & 0x200000) && U32(prm, 0x294) != 0) {
+            size = (n * 0x24) << 2;
+        } else if (!(f & 0x800000)) {
+            size = (n * 0x18) << 2;
         }
     }
     if (buf0 == 0) {
@@ -397,36 +422,29 @@ int K3D_PARticule_Elem::CreateBuffers() {
             buf0 = (K3D_VertexBuffer_S*)CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(ROOT_PTR(0x8E0), size, 0);
         }
     }
-    char* f4 = ROOT_PTR(0xF4);
-    if (U16(f4, 0x10) != 0) {
-        char* dd = PTR(f4, 0xC);
-        if (U32(PTR(dd, 0), 8) < n * 6) {
-            fn_802762D4(f4);
-            char* o = ROOT_PTR(0xF4);
-            if (o != 0) ((void (*)(void*, unsigned long))((*(void***)o)[2]))(o, 1);
-            char* mem = (char*)fn_8001CBD8(lbl_804A807C, 0x2C);
-            if (mem != 0) mem = (char*)fn_80275D18(mem, 0x14, 1, 0);
-            *(void**)(lbl_8054E178 + 0xF4) = mem;
-            unsigned long mode = 1 + ((n * 6) >= 0x100);
-            char* nw = ROOT_PTR(0xF4);
-            U32(nw, 0x14) &= 0x00FFFFFF;
-            ((void (*)(void*, unsigned long, unsigned long, unsigned long, long, unsigned long))((*(void***)nw)[5]))(
-                nw, 0, n * 6, mode, -1, 0);
-            fn_8029BE4C(this);
-        }
+    char* ib = ROOT_PTR(0xF4);
+    if (U16(ib, 0x10) != 0 && U32(PTR(PTR(ib, 0xC), 0), 8) < U32(params2C, 0x244) * 6) {
+        fn_802762D4(ib);
+        if (ROOT_PTR(0xF4) != 0) ((K3D_IBufV*)ROOT_PTR(0xF4))->Delete(1);
+        char* mem = (char*)fn_8001CBD8(lbl_804A807C, 0x2C);
+        if (mem != 0) mem = (char*)fn_80275D18(mem, 0x14, 1, 0);
+        ROOT_PTR(0xF4) = mem;
+        unsigned long cnt = U32(params2C, 0x244) * 6;
+        ((K3D_IBuf*)ROOT_PTR(0xF4))->top = 0;
+        ((K3D_IBufV*)ROOT_PTR(0xF4))->Create(0, cnt, cnt < 0x100 ? 1 : 2, -1, 0);
+        fn_8029BE4C(this);
     }
-    buf8 = fn_8001CBD8(lbl_804A807C, U32(prm, 0x248) << 2);
-    memset(buf8, 0, U32(prm, 0x248) << 2);
-    if (U32(prm, 0x14C) != 0) {
+    buf8 = fn_8001CBD8(lbl_804A807C, U32(params2C, 0x248) << 2);
+    memset(buf8, 0, U32(params2C, 0x248) << 2);
+    if (U32(params2C, 0x14C) != 0) {
         char* mem = (char*)fn_8001CBD8(lbl_804A807C, 0x2C);
         if (mem != 0) mem = (char*)fn_80275D18(mem, 1, 1, 0);
         vb4 = (K3D_VBObj*)mem;
-        U32(mem, 0x14) &= 0x00FFFFFF;
-        unsigned long val = n * U32(prm, 0x14C) * 6;
-        unsigned long mode = 1 + (val >= 0x100);
-        fn_802768A4(mem, 0, val, mode, -1, 0);
+        unsigned long cnt = U32(params2C, 0x244) * U32(params2C, 0x14C) * 6;
+        ((K3D_IBuf*)mem)->top = 0;
+        fn_802768A4(vb4, 0, cnt, cnt < 0x100 ? 1 : 2, -1, 0);
     }
-    w5C = n;
+    w5C = U32(params2C, 0x244);
     return 1;
 }
 
@@ -523,52 +541,65 @@ void K3D_PARticule_Elem::Render(K3D_VisualInstance* vi) {
     }
 }
 
-// NONMATCHING: 88% register allocation; generic-path branch layout
+struct PAR_SortMgr {                    // K3D root +0x19E74: vtable +0x0C = flush
+    virtual void v0();
+    virtual void Flush();
+};
+struct PAR_SpriteMatV {                 // K3D_material_SimpleSprite: vtable +0x1C = draw
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void Draw();
+};
+struct PAR_RendererV {                  // K3D_renderer: vtable +0x34 = draw one element
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10();
+    virtual void DrawElement(unsigned long idx, void* elem);
+};
+
+// Sprite path (mode 4): draw through the SimpleSprite material; otherwise one renderer call per material element.
 void K3D_PARticule_Elem::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rnd) {
     unsigned long idx = 0;
-    unsigned long off = 0;
-    char* prm = params2C;
-    if (!(mat != 0 && U16(mat, 2) != 0)) {
-        if ((long)U32(prm, 0x54) != 4) return;
+    unsigned long* p;
+    unsigned long* end;
+    unsigned long k;
+    if (mat == 0 || U16(mat, 2) == 0) {
+        if ((long)U32(params2C, 0x54) != 4) return;
     }
-    if ((long)U32(prm, 0x54) == 4) {
-        char* o = ROOT_PTR(0x19E74);
-        ((void (*)(void*))((*(void***)o)[3]))(o);
+    if ((long)U32(params2C, 0x54) == 4) {
+        ((PAR_SortMgr*)ROOT_PTR(0x19E74))->Flush();
         U32(mat20, 0x3C) = (unsigned long)-1;
         idx = U32(mat20, 0x16C);
-        U32(mat20, 0x16C) = U32(this, 0x10);
-        U32(mat20, 0x190) = U32(this, 0x14);
+        U32(mat20, 0x16C) = (unsigned long)tex10;
+        U32(mat20, 0x190) = (unsigned long)w14;
         U32(mat20, 0x170) = 0;
         U32(mat20, 0x178) = 0;
         U8(mat20, 0x194) = 0;
         U8(mat20, 0x195) = 0;
-        if (U32(prm, 0x294) != 0) {
+        if (U32(params2C, 0x294) != 0) {
             U32(mat20, 0x19C) = 1;
-            U32(mat20, 0x1A0) = U32(prm, 0x29C);
-            U32(mat20, 0x38) = (U32(prm, 0x240) & 0x200000) ? 1 : 0;
+            U32(mat20, 0x1A0) = U32(params2C, 0x29C);
+            if (U32(params2C, 0x240) & 0x200000) {
+                U32(mat20, 0x38) = 1;
+            } else {
+                U32(mat20, 0x38) = 0;
+            }
         } else {
             U32(mat20, 0x19C) = 0;
             U32(mat20, 0x38) = 0;
         }
-        ((void (*)(void*))((*(void***)mat20)[7]))(mat20);
-        for (unsigned long k = 0; k < w58; k++) fn_8029B41C(lbl_8054E178, k);
+        ((PAR_SpriteMatV*)mat20)->Draw();
+        for (k = 0; k < w58; k++) fn_8029B41C(lbl_8054E178, k);
         U32(mat20, 0x16C) = idx;
     } else {
         unsigned long n = w58;
-        unsigned long* p = (unsigned long*)buf8;
-        unsigned long* end = p + n;
-        while (p < end) {
-            unsigned short cnt = U16(p, 2);
-            char* ret = (char*)fn_8022AAD8(mat, idx, cnt, vi);
+        p = (unsigned long*)buf8;
+        end = p + n;
+        for (; p < end; p++) {
+            char* ret = (char*)fn_8022AAD8(mat, idx, U16(p, 2), vi);
             if (ret != 0 && (U32(ret, 0x18) & U32(rnd, 0x14)) != 0) {
-                char* q = PTR(ROOT_PTR(0x410), 8);
-                if (U16(q + off, 6) != 0) {
-                    ((void (*)(void*, unsigned long))((*(void***)rnd)[0x34 / 4]))(rnd, idx);
-                }
+                if (U16(PTR(ROOT_PTR(0x410), 8) + idx * 0x10, 6) != 0) ((PAR_RendererV*)rnd)->DrawElement(idx, ret);
             }
             idx++;
-            off += 0x10;
-            p++;
         }
     }
 }

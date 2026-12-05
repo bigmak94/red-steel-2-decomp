@@ -47,17 +47,19 @@ public:
     void SetSamplerBindAddressing(unsigned long handle, unsigned char a, unsigned char b);
 };
 
-// Virtual dispatch through the object's vptr at +0x0C (modifier objects): slot offset off.
-inline void K3D_VCall(void* self, unsigned long off) {
-    char* vt = *(char**)((char*)self + 0xC);
-    void (*fn)(void*) = *(void (**)(void*))(vt + off);
-    fn(self);
-}
-inline void K3D_VCallArg(void* self, unsigned long off, unsigned long arg) {
-    char* vt = *(char**)((char*)self + 0xC);
-    void (*fn)(void*, unsigned long) = *(void (**)(void*, unsigned long))(vt + off);
-    fn(self, arg);
-}
+
+// UV modifier object as seen through its vtable: 0xC bytes of data precede the vptr (slot i at 8 + 4*i).
+struct K3D_UVMod_ {
+    char hdr[0xC];
+    virtual void Delete(long del);          // 0x08
+    virtual unsigned long vf0c();
+    virtual unsigned long vf10();
+    virtual void vf14();
+    virtual const char* vf18();
+    virtual void Reinit();                  // 0x1C
+    float f10, f14, f18, f1c;               // 0x10..0x1C
+};
+
 inline float& FieldF(void* p, unsigned long off) { return *(float*)((char*)p + off); }
 inline char* K3D_SubFind(const void* base, unsigned long mode) {
     return (char*)K3D_UVParams_Find((const K3D_material_tt_UVParams*)((const char*)base + 8), mode, 1);
@@ -143,10 +145,17 @@ struct K3D_PaintItem_ {
     unsigned long w4c;                      // 0x4c
 };
 
+// Level block returned by the item array lookup: a word count followed by the item records.
+struct K3D_PaintBlock_ {
+    unsigned long n;
+    K3D_PaintItem_ items[1];
+};
+
 // State object reached from item +0x48: word +0x04 is a handle, bytes +0x11/+0x12 are flags.
 struct K3D_PaintState_ {
+    long HasTex() const { return w4 != 0; }  // inline test: keeps the handle reload of the target
     char p0[4];
-    unsigned long w4;
+    unsigned long w4;                       // 0x04 sampler handle
     char p8[9];
     unsigned char b11;
     unsigned char b12;
@@ -168,7 +177,6 @@ extern "C" void fn_80228BA8(K3D_PaintItem_* rec, unsigned long owner);          
 extern "C" void fn_80228B58(K3D_material_WiiPaint* self);                           // ResetLevelDesc
 
 // 0x80228218 (SetSubTexFloat2): sub -1 = every sub-texture; key 6 / 9 / 0x12 pick a modifier and set its two floats.
-// NONMATCHING: 99% vtable load register (r4 instead of r12) for the modifier call
 void K3D_material_WiiMultiTex::SetSubTexFloat2(unsigned long sub, unsigned long key, float a, float b, unsigned long flag) {
     if (sub == 0xffffffff) {
         for (unsigned long i = 0; i < this->count; i++) {
@@ -183,7 +191,7 @@ void K3D_material_WiiMultiTex::SetSubTexFloat2(unsigned long sub, unsigned long 
         if (m != 0) {
             FieldF(m, 0x10) = a;
             FieldF(m, 0x14) = b;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) ((K3D_UVMod_*)m)->Reinit();
         }
         break;
     }
@@ -193,7 +201,7 @@ void K3D_material_WiiMultiTex::SetSubTexFloat2(unsigned long sub, unsigned long 
         if (m != 0) {
             FieldF(m, 0x10) = a;
             FieldF(m, 0x14) = b;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) ((K3D_UVMod_*)m)->Reinit();
         }
         break;
     }
@@ -289,13 +297,13 @@ extern "C" void* __dt__21K3D_material_WiiPaintFv(K3D_material_WiiPaint* self, sh
 }
 
 // 0x802286FC (Destroy): release every item record, reset the level desc, then the base destroy.
-// NONMATCHING: 99% register order of the block loop counters
 extern "C" void Destroy__21K3D_material_WiiPaintFUl(K3D_material_WiiPaint* self, unsigned long flags) {
     if (lbl_8054E178 != 0) {
+        K3D_PaintBlock_* blk;
         for (unsigned long i = 0; i < self->items.count; i++) {
-            unsigned char* blk = (unsigned char*)self->items.data + i * self->items.stride + 4;
-            for (unsigned long j = 0; j < *(unsigned long*)blk; j++) {
-                fn_80228BA8((K3D_PaintItem_*)(blk + 4 + j * 0x50), flags);
+            blk = (K3D_PaintBlock_*)(self->items.data + i * self->items.stride + 4);
+            for (unsigned long j = 0; j < blk->n; j++) {
+                fn_80228BA8(&blk->items[j], flags);
             }
         }
         fn_80228B58(self);
@@ -319,29 +327,23 @@ extern "C" unsigned long u32_Load__21K3D_material_WiiPaintFPc(K3D_material_WiiPa
     return (unsigned long)(cur - p);
 }
 
+#define WP_STATE(i) ((K3D_PaintState_*)((K3D_PaintItem_*)self->records)[i].state)
+
 // 0x80228860 (StartLevelBasic): copy the items of the level block, set sampler addressing, then restore.
-// NONMATCHING: 74% register order in the copy and restore loops; logic verified
 extern "C" void StartLevelBasic__21K3D_material_WiiPaintFv(K3D_material_WiiPaint* self) {
-    unsigned char saveB[4];
     unsigned char saveA[4];
-    unsigned char* blk = (unsigned char*)fn_80025A9C(&self->items, *(unsigned long*)((char*)lbl_8054E178 + 0x430), 0);
+    unsigned char saveB[4];
+    K3D_PaintBlock_* blk = (K3D_PaintBlock_*)fn_80025A9C(&self->items, *(unsigned long*)((char*)lbl_8054E178 + 0x430), 0);
     if (blk != 0) {
-        self->count = *(unsigned long*)blk;
-        unsigned char* pa = saveA;
-        unsigned char* pb = saveB;
-        unsigned long off = 0;
+        self->count = blk->n;
         for (unsigned long i = 0; i < self->count; i++) {
-            unsigned char* src = blk + off + 4;
-            fn_80229588(self, self->records + off, src);
-            K3D_PaintState_* s = (K3D_PaintState_*)((K3D_PaintItem_*)(self->records + off))->state;
-            *pa = s->b11;
-            *pb = s->b12;
-            s->b11 = src[4];
-            s->b12 = src[5];
-            if (s->w4 != 0) ((K3D_S*)lbl_8054E178)->SetSamplerBindAddressing(s->w4, src[4], src[5]);
-            pa++;
-            pb++;
-            off += 0x50;
+            fn_80229588(self, &((K3D_PaintItem_*)self->records)[i], &blk->items[i]);
+            saveA[i] = WP_STATE(i)->b11;
+            saveB[i] = WP_STATE(i)->b12;
+            WP_STATE(i)->b11 = blk->items[i].b04;
+            WP_STATE(i)->b12 = blk->items[i].b05;
+            if (WP_STATE(i)->HasTex())
+                ((K3D_S*)lbl_8054E178)->SetSamplerBindAddressing(WP_STATE(i)->w4, blk->items[i].b04, blk->items[i].b05);
         }
     } else {
         self->count = 1;
@@ -354,17 +356,11 @@ extern "C" void StartLevelBasic__21K3D_material_WiiPaintFv(K3D_material_WiiPaint
     }
     StartLevelBasic__24K3D_material_WiiMultiTexFv(self);
     if (blk != 0) {
-        unsigned char* pa = saveA;
-        unsigned char* pb = saveB;
-        unsigned long off = 0;
         for (unsigned long i = 0; i < self->count; i++) {
-            K3D_PaintState_* s = (K3D_PaintState_*)((K3D_PaintItem_*)(self->records + off))->state;
-            s->b11 = *pa;
-            s->b12 = *pb;
-            if (s->w4 != 0) ((K3D_S*)lbl_8054E178)->SetSamplerBindAddressing(s->w4, *pa, *pb);
-            pa++;
-            pb++;
-            off += 0x50;
+            WP_STATE(i)->b11 = saveA[i];
+            WP_STATE(i)->b12 = saveB[i];
+            if (WP_STATE(i)->HasTex())
+                ((K3D_S*)lbl_8054E178)->SetSamplerBindAddressing(WP_STATE(i)->w4, saveA[i], saveB[i]);
         }
     }
 }
@@ -375,12 +371,12 @@ extern "C" const char* spstr_GetClassName__21K3D_material_WiiPaintFv(K3D_materia
 }
 
 // 0x80228A38 (GetTextureList): add every item record to the list.
-// NONMATCHING: 98% register order of the block loop counters
 extern "C" void GetTextureList__21K3D_material_WiiPaintFP8TOOarray(K3D_material_WiiPaint* self, TOOarray* out) {
+    K3D_PaintBlock_* blk;
     for (unsigned long i = 0; i < self->items.count; i++) {
-        unsigned char* blk = (unsigned char*)self->items.data + i * self->items.stride + 4;
-        for (unsigned long j = 0; j < *(unsigned long*)blk; j++) {
-            fn_80025230(out, blk + 4 + j * 0x50);
+        blk = (K3D_PaintBlock_*)(self->items.data + i * self->items.stride + 4);
+        for (unsigned long j = 0; j < blk->n; j++) {
+            fn_80025230(out, &blk->items[j]);
         }
     }
 }
@@ -416,22 +412,33 @@ extern "C" void fn_80228B58(K3D_material_WiiPaint* self) {
 }
 
 // 0x80228BA8 (item modifier reset): release the object if asked, free every modifier, clear the count.
-// NONMATCHING: 99% vtable load register (r5 instead of r12) for the modifier reset
 extern "C" void fn_80228BA8(K3D_PaintItem_* rec, unsigned long owner) {
     if (owner != 0) fn_8027DA78((char*)lbl_8054E178 + 0x498, rec->obj);
     for (unsigned char i = 0; i < rec->count; i++) {
         void* m = rec->mods[i];
-        if (m != 0) K3D_VCallArg(m, 0x8, 1);
+        if (m != 0) ((K3D_UVMod_*)m)->Delete(1);
         rec->mods[i] = 0;
     }
     rec->count = 0;
 }
 
+inline float WP_SafeInv(float v) { return v ? 1.0f / v : 1.0f; }
+
+// Constants of OptCosSin_0_2pi (paired-single sin/cos on [0, 2*pi)).
+static const float sCS_Lim[2] = {3.1415927f, 1.5707964f};       // pi, pi/2
+static const float sCS_Hi[2] = {0.00761f, 0.03705f};              // x^4 terms (sin, cos)
+static const float sCS_Lo[2] = {0.16605f, 0.4967f};               // x^2 terms (sin, cos), subtracted
+static const float sCS_One = 1.0f;
+static const float sCS_MOne = -1.0f;
+static const float sCS_Pi = 3.1415927f;
+static const float sCS_HalfPi = 1.5707964f;
+static const float sCS_3HalfPi[2] = {4.712389f, 0.0f};
+static const float sCS_SgnQ2[2] = {1.0f, -1.0f};
+static const float sCS_SgnQ4[2] = {-1.0f, 1.0f};
+
 // 0x80228C40 (item build): rotation, scale and translation modifiers for one item.
-// NONMATCHING: 62% the sin/cos is the paired-single minimax polynomial (ps_* asm); written here in plain float C
-// with the same range reduction, quadrant folding and coefficients. The translation is 0.5 - scale * (R(angle) uv).
 extern "C" void fn_80228C40(K3D_PaintItem_* rec, K3D_PaintSrc_* src, const float* uv, const float* scale,
-                            unsigned long arg4, unsigned long arg5, float angle) {
+                            unsigned long arg4, unsigned long arg5, register float angle) {
     LOA_AddRefToAddress(src, 1);
     rec->obj = src;
     rec->b04 = src->b11;
@@ -441,74 +448,112 @@ extern "C" void fn_80228C40(K3D_PaintItem_* rec, K3D_PaintSrc_* src, const float
     fn_80228BA8(rec, 0);
 
     // rotation modifier, angle stored negated
-    void* r = fn_8001CBD8(lbl_804A807C, 0x2c);
-    if (r != 0) r = __ct__23K3D_UVModifier_RotationFv(r);
-    FieldF(r, 0x10) = -angle;
-    FieldF(r, 0x14) = 0.0f;
-    FieldF(r, 0x18) = 0.0f;
-    K3D_VCall(r, 0x1c);
-    rec->mods[rec->count] = r;
-    rec->count = rec->count + 1;
+    K3D_UVMod_* r = (K3D_UVMod_*)fn_8001CBD8(lbl_804A807C, 0x2c);
+    if (r != 0) r = (K3D_UVMod_*)__ct__23K3D_UVModifier_RotationFv(r);
+    r->f10 = -angle;
+    r->f14 = 0.0f;
+    r->f18 = 0.0f;
+    r->Reinit();
+    rec->mods[rec->count++] = r;
 
     // scale modifier: reciprocal of the scale pair (1.0 when zero)
-    void* s = fn_8001CBD8(lbl_804A807C, 0x20);
-    if (s != 0) s = __ct__20K3D_UVModifier_ScaleFv(s);
-    FieldF(s, 0x10) = (scale[0] == 0.0f) ? 1.0f : 1.0f / scale[0];
-    FieldF(s, 0x14) = (scale[1] == 0.0f) ? 1.0f : 1.0f / scale[1];
-    FieldF(s, 0x18) = 0.0f;
-    FieldF(s, 0x1c) = 0.0f;
-    K3D_VCall(s, 0x1c);
-    rec->mods[rec->count] = s;
-    rec->count = rec->count + 1;
+    K3D_UVMod_* s = (K3D_UVMod_*)fn_8001CBD8(lbl_804A807C, 0x20);
+    if (s != 0) s = (K3D_UVMod_*)__ct__20K3D_UVModifier_ScaleFv(s);
+    s->f10 = WP_SafeInv(scale[0]);
+    s->f14 = WP_SafeInv(scale[1]);
+    s->f18 = 0.0f;
+    s->f1c = 0.0f;
+    s->Reinit();
+    rec->mods[rec->count++] = s;
 
-    // angle in radians, reduced to [0, 2*pi)
-    void* t = fn_8001CBD8(lbl_804A807C, 0x24);
-    if (t != 0) t = __ct__26K3D_UVModifier_TranslationFv(t);
-    const float two_pi = 6.2831855f;
-    float f4 = 0.017453292f * FieldF(r, 0x10);
-    long n = (long)(f4 / two_pi);
-    if (!(f4 >= 0.0f)) n -= 1;
-    float x = f4 - two_pi * (float)n;
-    if (x <= 0.0f || x >= two_pi) x = 0.0f;
+    // translation modifier: 0.5 - scale * (uv rotated by the angle)
+    K3D_UVMod_* t = (K3D_UVMod_*)fn_8001CBD8(lbl_804A807C, 0x24);
+    if (t != 0) t = (K3D_UVMod_*)__ct__26K3D_UVModifier_TranslationFv(t);
 
-    // sin and cos of x: quadrant folding onto [0, pi/2], then the minimax polynomials
-    const float half_pi = 1.5707964f;
-    const float pi = 3.1415927f;
-    float sn, cs, tq;
-    float fold_sign_s, fold_sign_c;
-    if (x > pi) {
-        if (x > 4.712389f) {
-            tq = half_pi - (x - 4.712389f);     // 2*pi - x
-            fold_sign_s = -1.0f;
-            fold_sign_c = 1.0f;
-        } else {
-            tq = x - pi;
-            fold_sign_s = -1.0f;
-            fold_sign_c = -1.0f;
-        }
-    } else if (x > half_pi) {
-        tq = half_pi - (x - half_pi);           // pi - x
-        fold_sign_s = 1.0f;
-        fold_sign_c = -1.0f;
-    } else {
-        tq = x;
-        fold_sign_s = 1.0f;
-        fold_sign_c = 1.0f;
+    // angle in radians wrapped into (0, 2*pi) (fn_800ECD38 inlined)
+    float a = 0.017453292f * r->f10;
+    long n = (long)(a / 6.2831855f);
+    n = (a >= 0.0f) ? n : n - 1;
+    register float x = a - 6.2831855f * (float)n;
+    if (x <= 0.0f || x >= 6.2831855f) x = 0.0f;
+
+    // OptCosSin_0_2pi (0x801335C0) inlined as paired-single asm: sc = (sin x, cos x), then xx = (cos x, sin x).
+    // Quadrant fold onto [0, pi/2] and the minimax polynomials sin ~ x(1 - 0.16605x^2 + 0.00761x^4),
+    // cos ~ 1 - 0.4967x^2 + 0.03705x^4, sign pairs per quadrant. The constant 1.0 is loaded into the register of
+    // the (dead) angle parameter: that reproduces the target's f31 (angle is declared `register` for this).
+    // Native port: replace the block with sinf/cosf (or this polynomial) of x.
+    register double k, c, sc, xx;
+    register const float *pa, *pb, *pc;
+    asm {
+        la pa, sCS_Lim
+        ps_merge00 xx, x, x
+        psq_l k, 0(pa), 0, 0
+        la pb, sCS_Hi
+        la pc, sCS_Lo
+        psq_l sc, 0(pb), 0, 0
+        ps_cmpu0 cr0, xx, k
+        psq_l c, 0(pc), 0, 0
+        lfs angle, sCS_One
+        bgt gt_pi
+        ps_cmpu1 cr1, xx, k
+        bgt cr1, gt_halfpi
+        ps_mul k, xx, xx
+        ps_msub sc, sc, k, c
+        ps_madd k, sc, k, angle
+        ps_mul sc, k, xx
+        ps_merge01 sc, sc, k
+        b done
+    gt_halfpi:
+        lfs k, sCS_HalfPi
+        la r7, sCS_SgnQ2
+        ps_sub xx, xx, k
+        ps_sub xx, k, xx
+        ps_mul k, xx, xx
+        ps_msub sc, sc, k, c
+        psq_l c, 0(r7), 0, 0
+        ps_madd k, sc, k, angle
+        ps_mul sc, k, xx
+        ps_merge01 sc, sc, k
+        ps_mul sc, sc, c
+        b done
+    gt_pi:
+        lfs k, sCS_3HalfPi
+        ps_cmpu0 cr0, xx, k
+        bgt gt_3halfpi
+        lfs k, sCS_Pi
+        ps_sub xx, xx, k
+        ps_mul k, xx, xx
+        ps_msub sc, sc, k, c
+        lfs c, sCS_MOne
+        ps_madd k, sc, k, angle
+        ps_mul sc, k, xx
+        ps_merge01 sc, sc, k
+        ps_mul sc, sc, c
+        b done
+    gt_3halfpi:
+        ps_sub xx, xx, k
+        lfs k, sCS_HalfPi
+        la r7, sCS_SgnQ4
+        ps_sub xx, k, xx
+        ps_mul k, xx, xx
+        ps_msub sc, sc, k, c
+        psq_l c, 0(r7), 0, 0
+        ps_madd k, sc, k, angle
+        ps_mul sc, k, xx
+        ps_merge01 sc, sc, k
+        ps_mul sc, sc, c
+    done:
+        ps_merge10 xx, sc, sc
     }
-    float tt = tq * tq;
-    sn = fold_sign_s * (tq * (1.0f + tt * (-0.16605f + tt * 0.00761f)));
-    cs = fold_sign_c * (1.0f + tt * (-0.4967f + tt * 0.03705f));
+    float sn = sc;
+    float co = xx;
 
-    // translation: 0.5 - scale * (uv rotated by the angle)
-    float A = ((const float*)uv)[0];
-    float B = ((const float*)uv)[1];
-    float sx = FieldF(s, 0x10);
-    float sy = FieldF(s, 0x14);
-    FieldF(t, 0x10) = 0.5f - sx * (A * cs - B * sn);
-    FieldF(t, 0x14) = 0.5f - sy * (A * sn + B * cs);
-    K3D_VCall(t, 0x1c);
-    rec->mods[rec->count] = t;
-    rec->count = rec->count + 1;
+    float A = uv[0];
+    float B = uv[1];
+    t->f10 = 0.5f - s->f10 * (A * co) + s->f10 * (B * sn);
+    t->f14 = 0.5f - s->f14 * (A * sn) - s->f14 * (B * co);
+    t->Reinit();
+    rec->mods[rec->count++] = t;
 
-    *(unsigned long*)((char*)rec + 0x4c) = arg5;
+    rec->w4c = arg5;
 }

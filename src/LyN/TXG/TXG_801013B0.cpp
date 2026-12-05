@@ -92,11 +92,11 @@ extern "C" char* fn_80101674(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85% extra register copy of the object pointer before the tail call; logic matches
-extern "C" void* fn_801016B0(char* a, char* b) {
-    char* x = *(char**)(a + 0x20);
-    if (!x) return a;
-    return fn_800FDE54(x, a, b);
+// the object is copied to a second local before the test: that makes the target hoist "mr r4,r3"
+extern "C" void fn_801016B0(char* a, char* b) {
+    void* x = *(char**)(a + 0x20);
+    void* self = a;
+    if (x) fn_800FDE54(x, self, b);
 }
 
 extern "C" char* fn_801016D0(char* pc) {
@@ -187,11 +187,11 @@ extern "C" char* fn_80101AFC(char* pc) {
 }
 
 struct TXG_A_ { char pad[0x20]; char* f20; };
-// NONMATCHING: 87% scheduling differs (object pointer copied to a scratch register before the branch); logic matches
 extern "C" long fn_80101B48(TXG_A_* a, long b, void* c, long d) {
-    char* x = a->f20;
-    if (!x) return 0;
-    return fn_800FCCA4(x, a, b, c, d);
+    void* x = a->f20;
+    void* self = a;
+    if (x) return fn_800FCCA4(x, self, b, c, d);
+    return 0;
 }
 
 extern "C" char* fn_80101B7C(char* pc) {

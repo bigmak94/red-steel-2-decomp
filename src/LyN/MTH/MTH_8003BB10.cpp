@@ -60,27 +60,25 @@ void STD_U32StringEndns(char* d, const char* s) {
     STD_U32StringEndns(d + 4, s + 4);
 }
 
-// NONMATCHING: 89.6% lwbrx address and load register chosen differently (byte-reverse via stack slot, logic verified)
+inline unsigned long STD_Endns32(unsigned long v) {
+    return __lwbrx(&v, 0);
+}
+
+inline unsigned short STD_Endns16(unsigned short v) {
+    return __lhbrx(&v, 0);
+}
+
+// Byte-swaps n 32-bit words in place.
 void STD_InvertU32BufferEndns(unsigned long* buf, unsigned long n) {
-    unsigned long tmp;
-    register unsigned long r;
-    register unsigned long* a = &tmp;
     for (unsigned long i = 0; i < n; i++) {
-        tmp = buf[i];
-        asm { lwbrx r, 0, a }
-        buf[i] = r;
+        buf[i] = STD_Endns32(buf[i]);
     }
 }
 
-// NONMATCHING: 89.7% lhbrx address and load register chosen differently (byte-reverse via stack slot, logic verified)
+// Byte-swaps n 16-bit words in place.
 void STD_InvertU16BufferEndns(unsigned short* buf, unsigned long n) {
-    unsigned short tmp;
-    register unsigned long r;
-    register unsigned short* a = &tmp;
     for (unsigned long i = 0; i < n; i++) {
-        tmp = buf[i];
-        asm { lhbrx r, 0, a }
-        buf[i] = (unsigned short)r;
+        buf[i] = STD_Endns16(buf[i]);
     }
 }
 
@@ -88,33 +86,35 @@ char* STD_GetConsolePath(const char* path, char* out) {
     return fn_8003C134(out, "./");
 }
 
-// NONMATCHING: 88.3% word and byte tail pointer reuse differs (register allocation, logic verified)
-// memcmp-like: 0 when the n bytes are equal, 1 otherwise
+// memcmp-like (R4: STD_memcmp): 0 when the n bytes are equal, 1 otherwise. Compares whole words first.
 extern "C" long fn_8003BD54(const void* a, const void* b, unsigned long n) {
+    const unsigned char* ca;
+    const unsigned char* cb;
+    const unsigned char* ae;
+    unsigned long aligned = n & ~3ul;
+    ae = (const unsigned char*)a + n;
+    cb = (const unsigned char*)b + aligned;
+    ca = (const unsigned char*)a + aligned;
     const unsigned long* pa = (const unsigned long*)a;
     const unsigned long* pb = (const unsigned long*)b;
-    const unsigned long* pae = (const unsigned long*)((const char*)a + (n & ~3ul));
-    while (pa != pae) {
+    while (pa != (const unsigned long*)ca) {
         if (*pa++ != *pb++) return 1;
     }
-    const unsigned char* ca = (const unsigned char*)pa;
-    const unsigned char* cb = (const unsigned char*)pb;
-    const unsigned char* ce = (const unsigned char*)a + n;
-    while (ca != ce) {
+    while (ca != ae) {
         if (*ca++ != *cb++) return 1;
     }
     return 0;
 }
 
-// NONMATCHING: 87.0% tail loop shape differs; 8 bytes larger (logic verified)
+// 1 when the n bytes at p are all zero. Tests whole words first.
 long STD_is_memallzero(void* p, unsigned long n) {
+    unsigned long aligned = n & ~3ul;
+    unsigned char* ce = (unsigned char*)p + n;
+    unsigned char* c = (unsigned char*)p + aligned;
     unsigned long* w = (unsigned long*)p;
-    unsigned long* we = (unsigned long*)((char*)p + (n & ~3ul));
-    while (w != we) {
+    while (w != (unsigned long*)c) {
         if (*w++ != 0) return 0;
     }
-    char* c = (char*)we;
-    char* ce = (char*)p + n;
     while (c != ce) {
         if (*c++ != 0) return 0;
     }

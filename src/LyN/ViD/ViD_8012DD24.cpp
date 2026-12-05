@@ -43,7 +43,6 @@ unsigned char* MTH_pu8_LoadBoxFromBuffer(MTH_tt_Box* b, unsigned char* buf);
 
 // K3D_TRG subobject at TRG+0x20 and the K3D_tt_DumObj_ at TRG+0x228: C++ names called as plain symbols.
 extern "C" void __ct__7K3D_TRGFv(void* self);
-extern "C" void __dt__7K3D_TRGFv(void* self, long flag);
 extern "C" void InitVisualInstance__7K3D_TRGFv(void* self);
 extern "C" void ReInit__7K3D_TRGFv(void* self);
 extern "C" void ReleaseContent__7K3D_TRGFv(void* self);
@@ -51,6 +50,10 @@ extern "C" void Duplicate__7K3D_TRGFP7K3D_TRG(void* self, void* other);
 extern "C" void DO_NeedGeom__3K3DFP14K3D_tt_DumObj_UlUlUl(void* k3d, void* d, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void DO_Destroy__3K3DFP14K3D_tt_DumObj_Ul(void* k3d, void* d, unsigned long a);
 extern "C" void RegisterInstanceVisibility__9K3D_SceneFP19K3D_GraphicInstancePCUsUs(void* scene, void* inst, const unsigned short* ids, unsigned short count);
+
+// K3D_TRG subobject: only its destructor is declared so ~TRG() gets the compiler-generated member
+// destruction (no vptr reset in the target, which a hand-written body call would add).
+struct K3D_TRG { char data[0x200]; ~K3D_TRG(); };
 
 struct OBJ_ { unsigned long w00; char pad04[0x14]; unsigned long flags18; };   // OBJ+0x18 flags
 
@@ -95,7 +98,7 @@ struct TRG {
     char pad0c[0x0C];
     OBJ* obj;                       // 0x18
     char pad1c[0x04];
-    char k3d[0x200];                // 0x20: K3D_TRG subobject (also 0x124..0x220 fields live inside it)
+    K3D_TRG k3d;                    // 0x20: K3D_TRG subobject (also 0x124..0x220 fields live inside it)
     void* p220;                     // 0x220
     unsigned long a224;             // 0x224
     char pad228[0x10];              // 0x228: K3D_tt_DumObj_ (geometry at 0x238, state at 0x23C)
@@ -229,11 +232,11 @@ extern "C" void* __ct__3TRGFv(void* p) {
     TRG* self = (TRG*)p;
     fn_80120F20(self);
     *(void**)self = (void*)lbl_8044D6C8;
-    __ct__7K3D_TRGFv(self->k3d);
+    __ct__7K3D_TRGFv(&self->k3d);
     AT(unsigned short, self, 0x0A) = 0x27;
     memset((char*)self + 0x228, 0, 0x14);
     MTH_SetDefaultBox((MTH_tt_Box*)((char*)self + 0x44));
-    if (*(unsigned long*)((char*)lbl_8054E178 + 0x19E58) != 0) InitVisualInstance__7K3D_TRGFv(self->k3d);
+    if (*(unsigned long*)((char*)lbl_8054E178 + 0x19E58) != 0) InitVisualInstance__7K3D_TRGFv(&self->k3d);
     self->mode = 0;
     self->f240 = 0;
     self->skid = 0;
@@ -250,7 +253,7 @@ TRG* TRG::spo_GetNewTRGInstance(OBJ* o, MDF* m) {
         if (t != 0) t = (TRG*)__ct__3TRGFv(t);
     }
     t->obj = o;
-    InitVisualInstance__7K3D_TRGFv(t->k3d);
+    InitVisualInstance__7K3D_TRGFv(&t->k3d);
     return t;
 }
 
@@ -270,14 +273,13 @@ void TRG::Destroy(unsigned long a, unsigned long b) {
         case 3: Profiler_Destroy(); break;
         case 4: XMen_Destroy(); break;
         }
-        ReleaseContent__7K3D_TRGFv(k3d);
+        ReleaseContent__7K3D_TRGFv(&k3d);
         if (a != 0) delete this;
     }
 }
 
-// NONMATCHING: 84% the target dtor has no vptr store; the class with virtual functions gets one here.
+// Empty body: the K3D_TRG member dtor is compiler-generated (called with -1), and CodeWarrior then omits the vptr reset.
 TRG::~TRG() {
-    __dt__7K3D_TRGFv(k3d, -1);
 }
 
 // ---- duplication / reinit ----
@@ -304,7 +306,7 @@ TRG* TRG::po_Duplicate(OBJ* o, unsigned long a, MDF* m) {
         t->XMen_Duplicate(this);
         break;
     }
-    Duplicate__7K3D_TRGFP7K3D_TRG(k3d, t->k3d);
+    Duplicate__7K3D_TRGFP7K3D_TRG(&k3d, &t->k3d);
     return t;
 }
 
@@ -327,7 +329,7 @@ void TRG::Reinit() {
         DO_NeedGeom__3K3DFP14K3D_tt_DumObj_UlUlUl(lbl_8054E178, (char*)this + 0x228, 0, 0, 0);
         AT(void*, this, 0x124) = geom238;
     }
-    ReInit__7K3D_TRGFv(k3d);
+    ReInit__7K3D_TRGFv(&k3d);
     if (a224 != 0) {
         char* tab = (char*)AT(void*, this, 0x12C);
         if (tab != 0) {
@@ -434,7 +436,7 @@ void TRG::AfterLoading() {
 
 // Out of address order on purpose: AfterLoading calls it out of line, so it must not be inlined into it.
 extern "C" void fn_8012E358(TRG* t) {
-    InitVisualInstance__7K3D_TRGFv(t->k3d);
+    InitVisualInstance__7K3D_TRGFv(&t->k3d);
 }
 
 // ---- Rectangles helpers ----

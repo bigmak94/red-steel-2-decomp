@@ -43,6 +43,11 @@ public:
     Vector3 UnitCross(const Vector3& rkV) const;
     static void Orthonormalize(Vector3& rkU, Vector3& rkV, Vector3& rkW);
     static void GenerateOrthonormalBasis(Vector3& rkU, Vector3& rkV, Vector3& rkW, bool bUnitLengthW);
+
+    static const Vector3 ZERO;
+    static const Vector3 UNIT_X;
+    static const Vector3 UNIT_Y;
+    static const Vector3 UNIT_Z;
 };
 
 }  // namespace Wml
@@ -120,33 +125,23 @@ template<class Real> void Wml::Vector3<Real>::SetV3(MTH_tt_Vector3* pkV) {
     memcpy(pkV, this, 12);
 }
 
-// 800111D4 (the target calls it out of line from Cross and UnitCross; here it is inlined into them)
-template<class Real> Wml::Vector3<Real>::Vector3(Real fX, Real fY, Real fZ) {
-    this->m_afTuple[0] = fX;
-    this->m_afTuple[1] = fY;
-    this->m_afTuple[2] = fZ;
-}
-
-// NONMATCHING: 67.3% the target calls Vector3(x,y,z) out of line (tail call b); here it is inlined, so the stores and FP register order differ
 // 80011328
 template<class Real> Wml::Vector3<Real> Wml::Vector3<Real>::Cross(const Vector3& rkV) const {
-    Real x = this->m_afTuple[1] * rkV.m_afTuple[2] - this->m_afTuple[2] * rkV.m_afTuple[1];
-    Real y = this->m_afTuple[2] * rkV.m_afTuple[0] - this->m_afTuple[0] * rkV.m_afTuple[2];
-    Real z = this->m_afTuple[0] * rkV.m_afTuple[1] - this->m_afTuple[1] * rkV.m_afTuple[0];
-    return Vector3(x, y, z);
+    return Vector3(
+        this->m_afTuple[1] * rkV.m_afTuple[2] - this->m_afTuple[2] * rkV.m_afTuple[1],
+        this->m_afTuple[2] * rkV.m_afTuple[0] - this->m_afTuple[0] * rkV.m_afTuple[2],
+        this->m_afTuple[0] * rkV.m_afTuple[1] - this->m_afTuple[1] * rkV.m_afTuple[0]);
 }
 
-// NONMATCHING: 37.0% the target inlines the Cross math but calls the ctor out of line (bl); here the ctor is inlined too
-// 8001135C (Cross is inlined into it in the target)
+// 8001135C
 template<class Real> Wml::Vector3<Real> Wml::Vector3<Real>::UnitCross(const Vector3& rkV) const {
-    Real x = this->m_afTuple[1] * rkV.m_afTuple[2] - this->m_afTuple[2] * rkV.m_afTuple[1];
-    Real y = this->m_afTuple[2] * rkV.m_afTuple[0] - this->m_afTuple[0] * rkV.m_afTuple[2];
-    Real z = this->m_afTuple[0] * rkV.m_afTuple[1] - this->m_afTuple[1] * rkV.m_afTuple[0];
-    Vector3 kR(x, y, z);
-    kR.Normalize();
-    return kR;
+    Vector3 kCross(
+        this->m_afTuple[1] * rkV.m_afTuple[2] - this->m_afTuple[2] * rkV.m_afTuple[1],
+        this->m_afTuple[2] * rkV.m_afTuple[0] - this->m_afTuple[0] * rkV.m_afTuple[2],
+        this->m_afTuple[0] * rkV.m_afTuple[1] - this->m_afTuple[1] * rkV.m_afTuple[0]);
+    kCross.Normalize();
+    return kCross;
 }
-
 
 // 800113C0
 template<class Real> void Wml::Vector3<Real>::Orthonormalize(Vector3& rkU, Vector3& rkV, Vector3& rkW) {
@@ -179,10 +174,27 @@ template<class Real> void Wml::Vector3<Real>::GenerateOrthonormalBasis(Vector3& 
     rkV = rkW.Cross(rkU);
 }
 
+// 800111D4: defined after its callers (Cross, UnitCross and the static initializer call it out of line).
+template<class Real> Wml::Vector3<Real>::Vector3(Real fX, Real fY, Real fZ) {
+    this->m_afTuple[0] = fX;
+    this->m_afTuple[1] = fY;
+    this->m_afTuple[2] = fZ;
+}
+
+// NONMATCHING: 98.1% (only scorable on a copy named WmlVector3.cpp; instruction-identical, the only difference is
+// the pooled .bss base symbol name vs lbl_804A0E68)
+// 800115A4 __sinit_\WmlVector3_cpp: constructs the four constants (lbl_804A0E68 +0/+0xC/+0x18/+0x24) once each,
+// one guard byte per specialized static member (lbl_8054DB28..2B). Explicit specializations (not a templated
+// definition, which is weak and not pooled) + pool_data on give the single base register r31 of the target.
+// The compiler names the initializer after the source file (__sinit_\MTH_800110E4_cpp here) until
+// tools/sinit_map.json maps this file to it.
+#pragma pool_data on  // the original unit pools its .bss: the initializer uses one base register
+template<> const Wml::Vector3<float> Wml::Vector3<float>::ZERO(0.0f, 0.0f, 0.0f);
+template<> const Wml::Vector3<float> Wml::Vector3<float>::UNIT_X(1.0f, 0.0f, 0.0f);
+template<> const Wml::Vector3<float> Wml::Vector3<float>::UNIT_Y(0.0f, 1.0f, 0.0f);
+template<> const Wml::Vector3<float> Wml::Vector3<float>::UNIT_Z(0.0f, 0.0f, 1.0f);
+
 // Explicit instantiation: the packet functions are only referenced from inside the file otherwise.
-// NOTE: __sinit_\WmlVector3_cpp (800115A4, static init of Vector3 ZERO/UNIT_X/UNIT_Y/UNIT_Z with guard bytes
-// lbl_8054DB28..2B at lbl_804A0E68) is not written: the compiler names it after this file, and
-// tools/sinit_map.json would need an entry for it.
 template class Wml::Vector<3, float>;
 template Wml::Vector<3, float> Wml::operator*<3, float>(float, const Wml::Vector<3, float>&);
 template class Wml::Vector3<float>;

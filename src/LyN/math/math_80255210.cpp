@@ -156,18 +156,17 @@ TOOvector<T, U, N>::~TOOvector() {
 
 template <class T, class U, int N>
 bool TOOvector<T, U, N>::SetMaxSize(U n) {
-    if (n == max) {
-        return true;
+    if (n != max) {
+        if (count > n) {
+            count = n;
+        }
+        T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
+        if (n != 0 && p == 0) {
+            return false;
+        }
+        data = p;
+        max = n;
     }
-    if (count > n) {
-        count = n;
-    }
-    T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
-    if (n != 0 && p == 0) {
-        return false;
-    }
-    data = p;
-    max = n;
     return true;
 }
 
@@ -331,6 +330,7 @@ done:
     Play();
 }
 
+// NONMATCHING: 96.7% register allocation only (asm block operands; logic verified)
 void GOM_morph::Play() {
     if (activeCount == 0) {
         return;

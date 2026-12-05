@@ -41,13 +41,15 @@ extern "C" char* fn_80102610(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% the n<<2 is sunk into both branches (target computes it before the pwz call); logic verified
+// size = n * 4 bytes, computed once before the lookup (sizeof(wchar_t) is 2 here, so the original
+// multiplies by a literal 4: a 4-byte-per-character buffer size)
 extern "C" void fn_8010264C(void* dst, TXT_tt_TextEval_* ev, long n) {
+    unsigned long size = n << 2;
     wchar_t* w = TXT::pwz_EvalToWString(ev);
     if (w != 0) {
-        fn_8003C1A4(dst, w, n << 2);
+        fn_8003C1A4(dst, w, size);
     } else {
-        fn_8003C164(dst, "INVALID TEXT\n", n << 2);
+        fn_8003C164(dst, "INVALID TEXT\n", size);
     }
 }
 

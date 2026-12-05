@@ -170,25 +170,30 @@ extern "C" char* fn_800ED35C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 42% branch layout and constant placement differ (all four ranges checked against the asm)
+// Engine fast cosine: angle wrapped to [0, 2pi), folded by quadrant onto a Taylor-style polynomial in x^2 on
+// [0, pi/2]. The original keeps the accumulator r in one register (no live-range splitting): opt_lifetimes off.
+// NONMATCHING: 98.0% FPR numbering of the k constants and x (logic verified block by block)
+#pragma push
+#pragma opt_lifetimes off
 float MTH_FloatCos_C(float a) {
-    float x = fn_800ECD38(a, 6.2831855f);
-    float ax = x;
-    if (x < 0.0f) ax = -x;
-    if (ax <= 3.1415927f) {
-        if (ax <= 1.5707964f) {
-            return (((((-0.0000002605f * (ax * ax) + 0.0000247609f) * (ax * ax) - 0.0013888397f) * (ax * ax) + 0.04166664f) * (ax * ax) - 0.5f) * (ax * ax) + 1.0f);
-        }
-        float t = 1.5707964f - (ax - 1.5707964f);
-        return -(((((-0.0000002605f * (t * t) + 0.0000247609f) * (t * t) - 0.0013888397f) * (t * t) + 0.04166664f) * (t * t) - 0.5f) * (t * t) + 1.0f);
+    float r, t, x, k1, k2, k5, k3, k4, u;
+    t = fn_800ECD38(a, 6.2831855f);
+    x = t; if (x < 0.0f) x = -x;
+    r = -0.0000002605f; k1 = 0.0000247609f; k2 = 0.0013888397f; k3 = 0.04166664f; k4 = 0.5f; k5 = 1.0f;
+    if (x <= 3.1415927f) {
+      if (x <= 1.5707964f) {
+        u = x * x; r = r * u + k1; r = r * u - k2; r = r * u + k3; r = r * u - k4; r = r * u + k5;
+      } else {
+        u = 1.5707964f - (x - 1.5707964f); u = u * u; r = r * u + k1; r = r * u - k2; r = r * u + k3; r = r * u - k4; r = r * u + k5; r = -r;
+      }
+    } else if (x < 4.712389f) {
+        u = x - 3.1415927f; u = u * u; r = r * u + k1; r = r * u - k2; r = r * u + k3; r = r * u - k4; r = r * u + k5; r = -r;
+    } else {
+        u = 1.5707964f - (x - 4.712389f); u = u * u; r = r * u + k1; r = r * u - k2; r = r * u + k3; r = r * u - k4; r = r * u + k5;
     }
-    if (ax < 4.712389f) {
-        float t = ax - 3.1415927f;
-        return -(((((-0.0000002605f * (t * t) + 0.0000247609f) * (t * t) - 0.0013888397f) * (t * t) + 0.04166664f) * (t * t) - 0.5f) * (t * t) + 1.0f);
-    }
-    float t = 1.5707964f - (ax - 4.712389f);
-    return (((((-0.0000002605f * (t * t) + 0.0000247609f) * (t * t) - 0.0013888397f) * (t * t) + 0.04166664f) * (t * t) - 0.5f) * (t * t) + 1.0f);
+    return r;
 }
+#pragma pop
 
 extern "C" char* fn_800ED49C(char* pc) {
     fn_8007F298(MTH_FloatCos_C(fn_8007F238()));

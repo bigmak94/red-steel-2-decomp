@@ -238,7 +238,7 @@ void K3D_Scene::SetNbrSectors(unsigned long n) {
 }
 
 // ---- TOOvector<P10K3D_Sector,Ul,0>::x_Add (8021C460) --------------------------------------------------
-// UNVERIFIED: logic traced against the asm (size 0xC0); fmatch cannot resolve this template name (index keys stop at ',')
+// Grow policy: min(max*3/2+4, max*2), at least 4; returns the new index or -1 when SetMaxSize fails. Byte-exact.
 template <>
 long TOOvector<K3D_Sector*, unsigned long, 0>::x_Add(K3D_Sector* const& v) {
     bool ok;

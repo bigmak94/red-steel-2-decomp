@@ -2,9 +2,13 @@
 // BIG_S_P4::b_ReadFilePriv / ReadFileHeader / Destroy, the DynAccess open/close/seek/priority functions,
 // the lazy DynAccess manager (fn_8003E6DC) and the shadow lookup helpers. The BIG_S_P4 vtable is modelled
 // with fillers so that every virtual call lands on the slot the asm uses (slot offset = 8 + 4*index).
+// i64_ is passed BY VALUE to the virtual Seek (slot 0x28) and ReadFileHeader (slot 0x40) and to the handle
+// functions fn_8003DD08 / fn_8003DA60: the caller copies it to a stack slot and passes its address.
+// `i64_ pos; pos = i64_64Add32(...);` (assignment, not initialisation) reproduces the target's three copies.
 #include "LyN/lyn.h"
 
 struct i64_ { unsigned long hi; unsigned long lo; };
+struct W2_ { unsigned long w[2]; };          // two-word unit: copied inline (2 loads, 2 stores)
 
 struct BIG_tt_FileHeader_ {
     unsigned long w0, w1, w2, w3, w4;     // +0x00 .. +0x10
@@ -13,16 +17,22 @@ struct BIG_tt_FileHeader_ {
 };
 
 struct BIG_tt_DynAccess {
-    unsigned long w0;                     // +0x00 (i64 hi with w4)
-    unsigned long w4;                     // +0x04
-    unsigned long w8;                     // +0x08 header flags word
-    long index;                           // +0x0C shadow slot, -1 = none
-    unsigned long w10;                    // +0x10
-    unsigned long w14;                    // +0x14
+    i64_ pos;                             // +0x00 data position (hi, lo)
+    unsigned long flags;                  // +0x08 header flags word (bit 0 = shortcut)
+    unsigned long index;                  // +0x0C shadow slot, 0xFFFFFFFF = none
+    unsigned long size;                   // +0x10 header w0 (stored size)
+    unsigned long w14;                    // +0x14 header w1 (unpacked size)
 };
 
-struct BIG_Ret_ { void* a; void* h; };   // vf28 result: handle at +4
-struct MEM_Mgr_ { char pad[0x388]; unsigned long tlsSlot; };
+struct BIG_Ret_ { void* a; void* h; };
+extern "C" void fn_800403C4(void* heap, void* p);   // vf28 result: handle at +4
+struct MEM_HeapInfo_ { unsigned long id; char pad[0x28]; };   // 0x2C bytes, one per thread
+struct MEM_Mgr_ {
+    char pad0[0x3c];
+    MEM_HeapInfo_ heap[19];               // +0x3C per-thread heap ids
+    char pad1[0x8];
+    unsigned long tlsSlot;                // +0x388 thread-local slot of the thread index
+};
 
 extern MEM_Mgr_ lbl_804A807C;             // heap manager
 extern void* lbl_8054DD08;                // DynAccess manager singleton
@@ -39,16 +49,16 @@ public:
     virtual long vf5(void* p, unsigned long n);         // 0x1C
     virtual void vf6();
     virtual void vf7();
-    virtual void vf8(i64_* pos, long mode);             // 0x28 seek
+    virtual void vf8(i64_ pos, long mode);              // 0x28 seek (i64_ by value)
     virtual void vf9();
     virtual void vf10();
     virtual void vf11();
     virtual void vf12();
     virtual void vf13();
-    virtual void vf14(i64_* pos, void* p);              // 0x40
+    virtual void vf14(i64_ pos, void* hdr);             // 0x40 ReadFileHeader (i64_ by value)
     virtual void vf15();
     virtual void vf16();
-    virtual void vf17(void* p, void* a, void* b);       // 0x4C
+    virtual long vf17(void* hdr, void* a, void* b);     // 0x4C read file from header
     virtual void vf18();
     virtual void vf19();
     virtual void vf20();
@@ -72,8 +82,14 @@ public:
     long b_ReadFileShortcutPathPriv(BIG_tt_FileHeader_* hdr, void* dst);
 };
 
-class BIG_S_P4 : public BIG_VT {
+class BIG_S : public BIG_VT {                           // base class: only its destructor is called here
 public:
+    ~BIG_S();
+};
+
+class BIG_S_P4 : public BIG_S {
+public:
+    static void operator delete(void* p) { fn_800403C4(&lbl_804A807C, p); }
     char path[0x1974];                                  // +0x04 .. +0x1978
     BIG_VT* shadow[50];                                 // +0x1978 open shadow archives
     unsigned long count;                                // +0x1A40
@@ -91,45 +107,41 @@ public:
     long Shadow_b_ReadFileHeader(const char* name, BIG_tt_FileHeader_* hdr, unsigned long c);
     unsigned long Shadow_h_GetKeyFromLink(const char* name);
     void Shadow_GetLink(unsigned long link, const char* a, const char* b, char* out);
-    long Shadow_u32_GetShadowBFIndex(const char* name, unsigned long);
+    unsigned long Shadow_u32_GetShadowBFIndex(const char* name, unsigned long);
     void Shadow_TranslateLink(unsigned long link, const char* name, char* out);
 };
 
 extern "C" void qsort(void* base, unsigned long n, unsigned long size, int (*cmp)(const void*, const void*));
 extern "C" void* fn_80040290(void* heap, unsigned long size);
-extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
+extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long heapId);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_80040488(void* heap, void* p);
 extern "C" void fn_8002E548();
 extern "C" unsigned long* fn_802CC540(long key);
 extern "C" void __construct_array(void* p, void* ctor, void* dtor, unsigned long size, unsigned long n);
-extern "C" int LZO1X_Decompress(void* src, unsigned long srclen, void* dst, unsigned long* dstlen);
+int LZO1X_Decompress(unsigned char* src, unsigned long srclen, unsigned char* dst, unsigned long* dstlen);
 extern "C" void fn_8003C590(char* out, const char* fmt, ...);
 extern "C" char* fn_8003C0F4(const char* s, int c);
 extern "C" char* fn_8003C0BC(const char* s, int c);
 extern "C" char* fn_8003C134(char* dst, const char* src);
-extern "C" unsigned long STD_atox(const char* s);
+unsigned long STD_atox(const char* s);
 extern "C" void fn_8003CF90(void* h, unsigned char prio);
 extern "C" void fn_8003DCA8(void* h);
-extern "C" void fn_8003DD08(void* h, void* p, unsigned long mode);
-extern "C" long fn_8003DA60(void* h, void* p, void* a, unsigned long c, unsigned long d, unsigned long e);
-extern "C" long fn_8003D6D8(void* h, void* buf, unsigned long size, void* cookie);
-extern "C" long fn_80066734(void* mgr, void* obj, void* a, unsigned long w4, unsigned long b, unsigned long c, unsigned long d);
-extern "C" long fn_80066990(void* mgr, BIG_tt_DynAccess* da, void* obj, void* a, unsigned long w4, unsigned long b, unsigned long c, unsigned long d, unsigned long e, unsigned long f);
-extern "C" long fn_800668C0(void* mgr, BIG_tt_DynAccess* da, void* obj, void* a, unsigned long w4, unsigned long b, unsigned long c, void* d, unsigned long e);
+extern "C" void fn_8003DD08(void* h, i64_ pos, unsigned long mode);
+extern "C" long fn_8003DA60(void* h, i64_ pos, void* dst, unsigned long n, void* cb, void* state);
+extern "C" long fn_8003D6D8(void* h, void* buf, unsigned long size, void* cb);
+extern "C" long fn_80066734(void* mgr, void* obj, void* dst, unsigned long lo, unsigned long off, unsigned long n, unsigned long skip);
+extern "C" long fn_80066990(void* mgr, BIG_tt_DynAccess* da, void* obj, void* dst, unsigned long lo, unsigned long off, unsigned long n, void* cb, void* state, unsigned long skip);
+extern "C" long fn_800668C0(void* mgr, BIG_tt_DynAccess* da, void* obj, void* dst, unsigned long lo, unsigned long off, unsigned long n, void* cb, unsigned long skip);
+extern "C" unsigned long fn_8002CCDC(void** cur, unsigned char mode, const char* name, const char* type);
+extern "C" void fn_8002D81C(unsigned char* dst, void** cur, long size, unsigned char mode, const char* name);
 extern "C" i64_ fn_8002B628(void* obj, unsigned long key);
-// NONMATCHING: 84.3% the TLS slot lookup and the constructor array are right; field-store order differs
 extern "C" void* fn_8003E6DC();
-// NONMATCHING: 85.4% the object choice and the manager call are right; the final vtable calls and frame differ
-extern "C" long fn_8003E5D8(BIG_S_P4* self, BIG_tt_DynAccess* da, void* a, unsigned long b, unsigned long c, unsigned long d);
 extern "C" void* fn_8003E804(void* p, short flag);
 extern "C" void fn_8003E7F0(void* p);
-// NONMATCHING: 78.8% the lookup logic matches; the return path differs
-extern "C" BIG_VT* fn_8003EC50(BIG_S_P4* self, BIG_tt_DynAccess* da);
 extern "C" void fn_8003EC70();
 extern "C" void* memset(void* p, int c, unsigned long n);
-extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 i64_ i64_64Add32(i64_ v, unsigned long n);
 long BIG_b_IsBinaryData();
 void BAS_SetLastError(...);
@@ -140,7 +152,6 @@ extern "C" void fn_8003DF10(void* base, unsigned long n, unsigned long size, int
 }
 
 // ---- BIG_S_P4::b_ReadFilePriv (0x8003DF14) ----
-// NONMATCHING: 92.9% the vtable-call sequence and LZO branch match; the local buffer size and register allocation differ
 long BIG_S_P4::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
     char buf[0x400];
     if (hdr->w3 & 1) {
@@ -153,7 +164,7 @@ long BIG_S_P4::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
         i64_ pos;
         pos.hi = 0;
         pos.lo = hdr->w0;
-        this->vf8(&pos, 4);
+        this->vf8(pos, 4);
     } else if (hdr->w0 < hdr->w1) {
         void* tmp = fn_80040290(&lbl_804A807C, hdr->w0);
         if (!tmp) {
@@ -163,8 +174,8 @@ long BIG_S_P4::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
             fn_80040488(&lbl_804A807C, tmp);
             return 0;
         }
-        unsigned long out = 0;
-        LZO1X_Decompress(tmp, hdr->w0, a, &out);
+        unsigned long out;
+        LZO1X_Decompress((unsigned char*)tmp, hdr->w0, (unsigned char*)a, &out);
         fn_80040488(&lbl_804A807C, tmp);
     } else {
         if (lbl_8054D0F8 != 0xFFFFFFFF && hdr->w0 > lbl_8054D0F8) {
@@ -181,98 +192,107 @@ long BIG_S_P4::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
 }
 
 // ---- BIG_S_P4::ReadFileHeader (0x8003E0D8) ----
-// NONMATCHING: 93.2% logic matches; frame layout and the local copy differ
+// A shortcut file takes its unpacked size (w1) from the target file, then the read position is moved past
+// the 0x20-byte header.
+// NONMATCHING: 99.5% logic verified; the frame is 0x10 smaller and the by-value i64_ copies store lo before hi
+// (same open issue as BIG::ReadFileHeader in IO_8002B8B0.cpp)
 void BIG_S_P4::ReadFileHeader(i64_ pos, BIG_tt_FileHeader_* hdr) {
-    i64_ base = pos;
-    ((BIG*)this)->ReadFileHeader(base, hdr);
+    ((BIG*)this)->ReadFileHeader(pos, hdr);
     if (hdr->w3 & 1) {
-        char name[0x20];
-        if (((BIG*)this)->b_ReadFileShortcutPathPriv(hdr, name)) {
-            i64_ got;
-            got.hi = 0;
-            got.lo = 0;
-            if (this->vf31(name, &got, 0) && got.lo != hdr->w1) {
-                hdr->w1 = got.lo;
-            }
+        char name[0x400];
+        i64_ size;
+        if (((BIG*)this)->b_ReadFileShortcutPathPriv(hdr, name) && this->vf31(name, &size, 0) && size.lo != hdr->w1) {
+            hdr->w1 = size.lo;
         }
-        i64_ p = i64_64Add32(pos, 0x20);
-        this->vf8(&p, 1);
+        this->vf8(i64_64Add32(pos, 0x20), 1);
     }
 }
 
 // ---- BIG_S_P4::Destroy (0x8003E1C4) ----
-// NONMATCHING: 99.9% register allocation differs
 void BIG_S_P4::Destroy() {
     fn_8002E548();
     for (unsigned long i = 0; i < count; i++) {
-        BIG_VT* s = shadow[i];
-        if (s) {
-            s->vf1();
-        }
-        s = shadow[i];
-        if (s) {
-            s->vf0(1);
+        if (shadow[i]) {
+            shadow[i]->vf1();                           // close
+            if (shadow[i]) {
+                shadow[i]->vf0(1);                      // delete (deleting destructor)
+            }
         }
     }
     count = 0;
 }
 
-// ---- BIG_S_P4::~BIG_S_P4 (0x8003E258): base dtor and delete flag are not modelled ----
-// NONMATCHING: 66.3% the base BIG_S destructor call and the deleting-flag branch are not expressed
+// ---- BIG_S_P4::~BIG_S_P4 (0x8003E258): empty body; the compiler emits the BIG_S base dtor call and the
+// class operator delete (K3D heap free) for the deleting flag, without a vptr store ----
 BIG_S_P4::~BIG_S_P4() {
-    fn_800403C4(&lbl_804A807C, this);
 }
 
 // ---- BIG_S_P4::b_OpenDynAccess (0x8003E2B4) ----
-// NONMATCHING: 55.1% the open path (binary check, shortcut, shadow lookup, index) is approximated; the header copy and the seek are missing
-long BIG_S_P4::b_OpenDynAccess(BIG_tt_DynAccess* da, unsigned long a, unsigned long b, BIG_tt_FileHeader_* hdr) {
-    memset(da, 0, 0x18);
-    da->index = -1;
-    if (b != 0 && BIG_b_IsBinaryData()) {
-        // binary data path: header comes from the caller
-    }
-    i64_ key = fn_8002B628(this, a);
-    if (key.hi == 0xFFFFFFFF) {
-        BAS_SetLastError("Unknown key");
-        return 0;
-    }
+// Opens a file of the archive (or of a shadow archive when the file is a shortcut) for direct access:
+// da->pos = data position (header + 0x20), flags/sizes from the header. In binary-data mode the
+// flags, size and shadow name come from the binary stream instead.
+long BIG_S_P4::b_OpenDynAccess(BIG_tt_DynAccess* da, unsigned long key, unsigned long binary, BIG_tt_FileHeader_* hdr) {
+    i64_ pos;
     BIG_tt_FileHeader_ h;
-    if (hdr) {
-        h.w0 = hdr->w0;
-        h.w1 = hdr->w1;
-        h.w2 = hdr->w2;
-        h.w3 = hdr->w3;
-        h.w4 = hdr->w4;
-        h.pos = hdr->pos;
-        h.w7 = hdr->w7;
-    } else {
-        this->vf14(&key, &h);
+    char path[0x400];
+    char link[0x400];
+    memset(da, 0, sizeof(BIG_tt_DynAccess));
+    da->index = 0xFFFFFFFF;
+    if (!binary || !BIG_b_IsBinaryData()) {
+        pos = fn_8002B628(this, key);
+        if (pos.hi == 0xFFFFFFFF) {
+            BAS_SetLastError("Unknown key");
+            return 0;
+        }
+        if (hdr) {
+            *(W2_*)&h.w0 = *(W2_*)&hdr->w0;
+            *(W2_*)&h.w2 = *(W2_*)&hdr->w2;
+            h.w4 = hdr->w4;
+            *(W2_*)&h.pos = *(W2_*)&hdr->pos;
+            h.w7 = hdr->w7;
+        } else {
+            this->vf14(pos, &h);
+        }
+        unsigned long flags = h.w3;
+        da->flags = flags;
+        da->size = h.w0;
+        da->w14 = h.w1;
+        if (flags & 1) {
+            if (!((BIG*)this)->b_ReadFileShortcutPathPriv(&h, path)) {
+                return 0;
+            }
+            Shadow_TranslateLink(key, path, link);
+            da->index = Shadow_u32_GetShadowBFIndex(link, 0);
+            if (da->index != 0xFFFFFFFF) {
+                pos = fn_8002B628(shadow[da->index], key);
+                if (pos.hi == 0xFFFFFFFF) {
+                    BAS_SetLastError("Unknown key");
+                    return 0;
+                }
+            } else {
+                return 0;
+            }
+        }
     }
-    da->w8 = h.w3;
-    da->w10 = h.w0;
-    da->w14 = h.w1;
-    if (h.w3 & 1) {
-        char path[0x20];
-        if (!((BIG*)this)->b_ReadFileShortcutPathPriv(&h, path)) {
-            return 0;
+    if (binary) {
+        if (BIG_b_IsBinaryData()) {
+            void* cur = 0;
+            char name[0x20];
+            da->flags = fn_8002CCDC(&cur, 2, 0, 0);
+            da->w14 = fn_8002CCDC(&cur, 2, 0, 0);
+            fn_8002D81C((unsigned char*)name, &cur, 0x20, 2, 0);
+            da->index = Shadow_u32_GetShadowBFIndex(name, 0);
+            pos = fn_8002B628(shadow[da->index], key);
         }
-        unsigned long link = 0;
-        this->Shadow_TranslateLink(a, path, (char*)&link);
-        long idx = this->Shadow_u32_GetShadowBFIndex((const char*)&link, 0);
-        da->index = idx;
-        if (idx == -1) {
-            return 0;
-        }
-        i64_ k2 = fn_8002B628(this->shadow[idx], a);
-        if (k2.hi == 0xFFFFFFFF) {
+        if (pos.hi == 0xFFFFFFFF) {
+            da->pos.hi = pos.hi;
+            da->pos.lo = pos.lo;
             BAS_SetLastError("Unknown key");
             return 0;
         }
     }
-    if (b != 0) {
-        i64_ off = i64_64Add32(key, 0);
-        da->w8 = off.hi;
-    }
+    pos = i64_64Add32(pos, 0x20);
+    da->pos = pos;
     return 1;
 }
 
@@ -282,35 +302,29 @@ void BIG_S_P4::CloseDynAccess(BIG_tt_DynAccess* da) {
     da->index = -1;
 }
 
-// ---- fn_8003E5D8: DynAccess read through the manager (free function, this in r3) ----
-// NONMATCHING: 85.4% the object choice and the manager call are right; the final vtable calls and frame differ
-extern "C" long fn_8003E5D8(BIG_S_P4* self, BIG_tt_DynAccess* da, void* a, unsigned long b, unsigned long c, unsigned long d) {
-    BIG_VT* obj = (da->index != -1) ? self->shadow[da->index] : (BIG_VT*)self;
+// ---- fn_8003E5D8: DynAccess synchronous read (BIG_S_P4 member, this in r3) ----
+// The DynAccess manager serves the read from its cache when it can; otherwise seek + direct read.
+extern "C" long fn_8003E5D8(BIG_S_P4* self, BIG_tt_DynAccess* da, void* dst, unsigned long off, unsigned long n, unsigned long skip) {
+    BIG_VT* obj = (da->index != 0xFFFFFFFF) ? self->shadow[da->index] : (BIG_VT*)self;
     void* mgr = fn_8003E6DC();
-    if (fn_80066734(mgr, obj, a, da->w4, b, c, d)) {
+    if (fn_80066734(mgr, obj, dst, da->pos.lo, off, n, skip)) {
         return 1;
     }
-    if (d != 0) {
-        a = (char*)a + d;
+    if (skip != 0) {
+        dst = (char*)dst + skip;
     }
-    i64_ pos = i64_64Add32(*(i64_*)&da->w0, b);
-    obj->vf8(&pos, 1);
-    obj->vf5(a, c);
-    return 0;
+    i64_ pos;
+    pos = i64_64Add32(da->pos, off);
+    obj->vf8(pos, 1);
+    return obj->vf5(dst, n);
 }
 
-// ---- fn_8003E6DC: lazy DynAccess manager singleton (0x368 bytes, per-thread heap slot) ----
-// NONMATCHING: 84.3% the TLS slot lookup and the constructor array are right; field-store order differs
+// ---- fn_8003E6DC: lazy DynAccess manager singleton (0x368 bytes, allocated in the calling thread's heap) ----
 extern "C" void* fn_8003E6DC() {
     if (lbl_8054DD08 == 0) {
-        unsigned long* t = fn_802CC540(0);
-        unsigned long k = 0;
-        if (t) {
-            k = t[lbl_804A807C.tlsSlot];
-        }
-        char* base = (char*)&lbl_804A807C;
-        void* user = *(void**)(base + k * 0x2c + 0x3c);
-        char* obj = (char*)fn_800400DC(&lbl_804A807C, 0x368, user);
+        unsigned long* tls = fn_802CC540(0);
+        unsigned long slot = tls ? tls[lbl_804A807C.tlsSlot] : 0;
+        char* obj = (char*)fn_800400DC(&lbl_804A807C, 0x368, lbl_804A807C.heap[slot].id);
         if (obj) {
             fn_8003E7F0(obj + 0x320);
             __construct_array(obj + 0x32c, (void*)fn_8003E7F0, (void*)fn_8003E804, 0xc, 3);
@@ -369,51 +383,45 @@ extern "C" void* fn_8003E804(void* p, short flag) {
 }
 
 // ---- BIG_S_P4::ChangePrioDynAccess (0x8003E8A0) ----
-// NONMATCHING: 92.9% the shadow choice and handle call match; the call site ordering differs
 void BIG_S_P4::ChangePrioDynAccess(unsigned long prio, BIG_tt_DynAccess* da) {
     BIG_VT* obj = (da->index != -1) ? shadow[da->index] : (BIG_VT*)this;
     BIG_Ret_* r = obj->vf28();
     fn_8003CF90(r->h, (unsigned char)prio);
 }
 
-// ---- fn_8003E900: DynAccess async read (free function) ----
-// NONMATCHING: 89.3% the manager call and the two handle calls are kept; the argument pack is simplified
-extern "C" long fn_8003E900(BIG_S_P4* self, BIG_tt_DynAccess* da, void* a, unsigned long b, unsigned long c, void* d, unsigned long e) {
-    BIG_VT* obj = (da->index != -1) ? self->shadow[da->index] : (BIG_VT*)self;
+// ---- fn_8003E900: DynAccess async read (BIG_S_P4 member, this in r3; R4: b_ReadDynAccessAsyncNoWait) ----
+extern "C" long fn_8003E900(BIG_S_P4* self, BIG_tt_DynAccess* da, void* dst, unsigned long off, unsigned long n, void* cb, unsigned long skip) {
+    BIG_VT* obj = (da->index != 0xFFFFFFFF) ? self->shadow[da->index] : (BIG_VT*)self;
     void* mgr = fn_8003E6DC();
-    if (fn_800668C0(mgr, da, obj, a, da->w4, b, c, d, e)) {
+    if (fn_800668C0(mgr, da, obj, dst, da->pos.lo, off, n, cb, skip)) {
         return 1;
     }
-    if (e != 0) {
-        a = (char*)a + e;
+    if (skip != 0) {
+        dst = (char*)dst + skip;
     }
-    i64_ pos = i64_64Add32(*(i64_*)&da->w0, b);
-    BIG_Ret_* r = obj->vf28();
-    fn_8003DD08(r->h, &pos, 1);
-    r = obj->vf28();
-    return fn_8003D6D8(r->h, a, c, d);
+    i64_ pos;
+    pos = i64_64Add32(da->pos, off);
+    fn_8003DD08(obj->vf28()->h, pos, 1);
+    return fn_8003D6D8(obj->vf28()->h, dst, n, cb);
 }
 
-// ---- fn_8003EA24: DynAccess read with an extra offset (free function) ----
-// NONMATCHING: 85.4% the manager call and the seek are kept; the final handle call is simplified
-extern "C" long fn_8003EA24(BIG_S_P4* self, BIG_tt_DynAccess* da, void* a, unsigned long b, unsigned long c, unsigned long d, unsigned long e, unsigned long f) {
-    BIG_VT* obj = (da->index != -1) ? self->shadow[da->index] : (BIG_VT*)self;
+// ---- fn_8003EA24: DynAccess async read at a position, with callback (BIG_S_P4 member, this in r3) ----
+extern "C" long fn_8003EA24(BIG_S_P4* self, BIG_tt_DynAccess* da, void* dst, unsigned long off, unsigned long n, void* cb, void* state, unsigned long skip) {
+    BIG_VT* obj = (da->index != 0xFFFFFFFF) ? self->shadow[da->index] : (BIG_VT*)self;
     void* mgr = fn_8003E6DC();
-    if (fn_80066990(mgr, da, obj, a, da->w4, b, c, d, e, f)) {
+    if (fn_80066990(mgr, da, obj, dst, da->pos.lo, off, n, cb, state, skip)) {
         return 1;
     }
-    if (f != 0) {
-        a = (char*)a + f;
+    if (skip != 0) {
+        dst = (char*)dst + skip;
     }
-    i64_ pos = i64_64Add32(*(i64_*)&da->w0, b);
-    BIG_Ret_* r = obj->vf28();
-    fn_8003DD08(r->h, &pos, 1);
-    r = obj->vf28();
-    return fn_8003DA60(r->h, &pos, a, c, d, e);
+    i64_ pos;
+    pos = i64_64Add32(da->pos, off);
+    fn_8003DD08(obj->vf28()->h, pos, 1);
+    return fn_8003DA60(obj->vf28()->h, pos, dst, n, cb, state);
 }
 
 // ---- BIG_S_P4::CancelDynAccessAsyncNoWait (0x8003EB68) ----
-// NONMATCHING: 91.5% the handle call matches; the frame is larger than the target
 void BIG_S_P4::CancelDynAccessAsyncNoWait(BIG_tt_DynAccess* da) {
     BIG_VT* obj = (da->index != -1) ? shadow[da->index] : (BIG_VT*)this;
     BIG_Ret_* r = obj->vf28();
@@ -421,17 +429,16 @@ void BIG_S_P4::CancelDynAccessAsyncNoWait(BIG_tt_DynAccess* da) {
 }
 
 // ---- BIG_S_P4::SeekDynAccess (0x8003EBB8) ----
-// NONMATCHING: 77.6% the shadow choice and vtable seek match; the 64-bit add is simplified
-void BIG_S_P4::SeekDynAccess(BIG_tt_DynAccess* da, unsigned long pos) {
-    BIG_VT* obj = (da->index != -1) ? shadow[da->index] : (BIG_VT*)this;
-    i64_ p = i64_64Add32(*(i64_*)&da->w0, pos);
-    obj->vf8(&p, 1);
+void BIG_S_P4::SeekDynAccess(BIG_tt_DynAccess* da, unsigned long off) {
+    BIG_VT* obj = (da->index != 0xFFFFFFFF) ? shadow[da->index] : (BIG_VT*)this;
+    i64_ pos;
+    pos = i64_64Add32(da->pos, off);
+    obj->vf8(pos, 1);
 }
 
-// ---- fn_8003EC50: DynAccess object lookup (free function) ----
-// NONMATCHING: 78.8% the lookup logic matches; the return path differs
+// ---- fn_8003EC50: object serving a DynAccess (this archive or its shadow archive) ----
 extern "C" BIG_VT* fn_8003EC50(BIG_S_P4* self, BIG_tt_DynAccess* da) {
-    if (da->index == -1) {
+    if (da->index == 0xFFFFFFFF) {
         return (BIG_VT*)self;
     }
     return self->shadow[da->index];
@@ -442,42 +449,40 @@ extern "C" void fn_8003EC70() {
 }
 
 // ---- BIG_S_P4::Shadow_b_ReadFile (0x8003EC74) ----
-// NONMATCHING: 90.3% the lookup and vtable calls match; the frame layout differs
 long BIG_S_P4::Shadow_b_ReadFile(const char* name, void* a, void* b, unsigned long c) {
     unsigned long link = this->vf32();
     if (!link) {
         return 0;
     }
-    char path[0x20];
-    long idx;
+    BIG_tt_FileHeader_ h;
+    char path[0x40];
+    unsigned long idx;
     if (c == 0) {
         this->Shadow_TranslateLink(link, name, path);
         idx = this->Shadow_u32_GetShadowBFIndex(path, 0);
     } else {
         idx = this->Shadow_u32_GetShadowBFIndex(name, 0);
     }
-    if (idx == -1) {
+    if (idx == 0xFFFFFFFF) {
         return 0;
     }
-    i64_ pos = fn_8002B628(shadow[idx], link);
+    i64_ pos;
+    pos = fn_8002B628(shadow[idx], link);
     if (pos.hi == 0xFFFFFFFF) {
         return 0;
     }
-    i64_ tmp;
-    shadow[idx]->vf14(&pos, &tmp);
-    shadow[idx]->vf17(&tmp, a, b);
-    return 1;
+    shadow[idx]->vf14(pos, &h);
+    return shadow[idx]->vf17(&h, a, b);
 }
 
 // ---- BIG_S_P4::Shadow_b_ReadFileHeader (0x8003EDA0) ----
-// NONMATCHING: 92.3% the name split and the header read match; the TranslateLink fallback is simplified
 long BIG_S_P4::Shadow_b_ReadFileHeader(const char* name, BIG_tt_FileHeader_* hdr, unsigned long c) {
-    char buf[0x20];
+    char tmp[0x40];
+    char path[0x40];
     char* p = fn_8003C0F4(name, '/');
     if (!p) {
         return 0;
     }
-    char tmp[0x20];
     fn_8003C134(tmp, p + 1);
     char* dot = fn_8003C0BC(tmp, '.');
     if (dot) {
@@ -487,32 +492,32 @@ long BIG_S_P4::Shadow_b_ReadFileHeader(const char* name, BIG_tt_FileHeader_* hdr
     if (!key) {
         return 0;
     }
-    long idx;
+    unsigned long idx;
     if (c == 0) {
-        this->Shadow_TranslateLink(key, name, buf);
-        idx = this->Shadow_u32_GetShadowBFIndex(buf, 0);
+        this->Shadow_TranslateLink(key, name, path);
+        idx = this->Shadow_u32_GetShadowBFIndex(path, 0);
     } else {
         idx = this->Shadow_u32_GetShadowBFIndex(name, 0);
     }
-    if (idx == -1) {
+    if (idx == 0xFFFFFFFF) {
         return 0;
     }
-    i64_ pos = fn_8002B628(shadow[idx], key);
+    i64_ pos;
+    pos = fn_8002B628(shadow[idx], key);
     if (pos.hi == 0xFFFFFFFF) {
         return 0;
     }
-    shadow[idx]->vf14(&pos, hdr);
+    shadow[idx]->vf14(pos, hdr);
     return 1;
 }
 
 // ---- BIG_S_P4::Shadow_h_GetKeyFromLink (0x8003EEEC) ----
-// NONMATCHING: 99.7% register allocation differs
 unsigned long BIG_S_P4::Shadow_h_GetKeyFromLink(const char* name) {
     char* p = fn_8003C0F4(name, '/');
     if (!p) {
         return 0;
     }
-    char tmp[0x20];
+    char tmp[0x40];
     fn_8003C134(tmp, p + 1);
     char* dot = fn_8003C0BC(tmp, '.');
     if (dot) {

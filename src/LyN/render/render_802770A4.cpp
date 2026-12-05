@@ -81,7 +81,7 @@ public:
     unsigned long off;        // +0x08 current offset
     char p0c[4];
     unsigned long f10;        // +0x10
-    unsigned long cap;        // +0x14 capacity
+    volatile unsigned long cap;   // +0x14 GPU fence: storage still in use by the GPU ends here
     unsigned long f18;        // +0x18
 
     void* pLockShared(unsigned long n);
@@ -117,31 +117,31 @@ inline void VFDelete(void* p) {
 }
 
 // Bump allocator with a 0x100000 limit (path taken when the request does not fit the current storage).
-// NONMATCHING: 87.3% branch layout matches; cur/cap/end register allocation and reloads differ (+4 bytes)
+// The +0x14 limit is re-read at every test (volatile member): it is the GPU fence of the ring storage.
 void* K3D_VertexBufferManager_WII::pLockShared(unsigned long n) {
+    void* r;
     unsigned long cur = off;
     if (cap <= cur) {
         if (n + cur > 0x100000) {
-            void* r = base;
             off = n;
+            r = base;
             if (n >= cap) fn_80277040(this, 0);
-            return r;
         } else {
             off = n + cur;
-            return (char*)base + cur;
+            r = (char*)base + cur;
         }
     } else {
         if (n + cur > 0x100000) {
             fn_80277040(this, n);
             off = n;
-            return base;
+            r = base;
         } else {
-            void* r = (char*)base + cur;
             off = n + cur;
+            r = (char*)base + cur;
             if (n + cur >= cap) fn_80277040(this, 0);
-            return r;
         }
     }
+    return r;
 }
 
 void K3D_VertexBufferManager_WII::LockStorage(unsigned long a, unsigned long b, K3D_VertexBuffer* vb,

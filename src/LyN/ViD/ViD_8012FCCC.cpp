@@ -1,6 +1,6 @@
 // Engine: TRG skidmark script natives (0x8012FCCC-0x801309F0). The natives pop a trail object from the
-// TRG manager queue (manager = lbl_8054DDF0 + 0x20000: head at +0x380C, next at +0x3810; a head with bit 0
-// set is an encoded handle, resolved through fn_80076DE4 first) and then update the trail state (TRG+0x244).
+// context handle stack (lbl_8054DDF0: cur at +0x2380C, next at +0x23810; a cur with bit 0 set is an encoded
+// handle, resolved through fn_80076DE4 first) and then update the trail state (TRG+0x244).
 // Natives take pc and return pc + 4. Records of 0x40 bytes live at TRG_tt_Skid_.p3c.
 #include "LyN/lyn.h"
 
@@ -49,14 +49,14 @@ struct TRG {
     void Rectangles_Create();
 };
 
-extern char* lbl_8054DDF0;  // trail manager base: the code adds 0x20000 to this value
+extern char* lbl_8054DDF0;  // context handle stack (TRG_Ctx_)
 extern char* lbl_8054DD84;  // universe
 extern char* lbl_8054DE1C;  // pointer stack base
 extern long lbl_8054DE20;   // pointer stack byte counter
 extern long lbl_8054DE24;   // pointer stack index
 
 extern "C" long fn_8007E2C0();                                              // SCR_Pop_i32
-extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned long hi, unsigned long lo);
+extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index);
 extern "C" void fn_8008059C(MTH_tt_Vector3* v);                             // zero a vector
 extern "C" void fn_8012EBD4(TRG* t, long v, long flag);
 extern "C" void fn_8013119C(TRG* t);
@@ -71,30 +71,27 @@ extern "C" void fn_80130794(TRG* t, unsigned long idx, float f);
 extern "C" void fn_801308E4(TRG* t, unsigned long idx);
 extern "C" void fn_801309F0(TRG* t, unsigned long idx);
 
-// Pops the head of the trail manager queue into T: resolves an encoded head first, then advances head to next.
-#define TRG_MGR_P ((char*)lbl_8054DDF0 + 0x20000)   /* the global is re-read after each call */
+// Pops the current trail from the context handle stack into T: resolves an encoded handle first, then cur = next.
+// Same macro shape as RPS_RESOLVE_POP in render_801AD198.cpp (u16 type parameter, universe local in the 0x10000 branch).
+struct TRG_Uni_ { char pad0[0xC]; char* p0c; };
+struct TRG_Ctx_ { char pad0[0x23804]; char* p23804; unsigned long pad23808; unsigned long cur; unsigned long next; };
 #define TRG_POP_HEAD(T)                                                                          \
-    {                                                                                            \
-        char* m_ = TRG_MGR_P;                                                                    \
-        unsigned long c_ = *(unsigned long*)(m_ + 0x380C);                                       \
-        if (c_ & 1) {                                                                            \
-            if (c_ & 0x10000) {                                                                  \
-                char* b_ = *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18;                          \
-                unsigned long lo_ = (c_ & 0xFFFF) >> 1;                                          \
-                unsigned long hi_ = (c_ & 0xFFFF0000) >> 17;                                     \
-                unsigned long r_ = fn_80076DE4(lbl_8054DD84, b_, hi_, lo_);                      \
-                *(unsigned long*)(TRG_MGR_P + 0x380C) = r_;                                      \
+    do {                                                                                         \
+        unsigned long v_ = ((TRG_Ctx_*)lbl_8054DDF0)->cur;                                       \
+        if (v_ & 1) {                                                                            \
+            if (v_ & 0x10000) {                                                                  \
+                TRG_Uni_* u_ = (TRG_Uni_*)lbl_8054DD84;                                          \
+                ((TRG_Ctx_*)lbl_8054DDF0)->cur = fn_80076DE4(u_, u_->p0c + 0x18,                 \
+                    (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));              \
             } else {                                                                             \
-                char* b_ = *(char**)(m_ + 0x3804) + 0x2C;                                        \
-                unsigned long lo_ = (c_ & 0xFFFF) >> 1;                                          \
-                unsigned long hi_ = (c_ & 0xFFFF0000) >> 17;                                     \
-                unsigned long r_ = fn_80076DE4(lbl_8054DD84, b_, hi_, lo_);                      \
-                *(unsigned long*)(TRG_MGR_P + 0x380C) = r_;                                      \
+                ((TRG_Ctx_*)lbl_8054DDF0)->cur = fn_80076DE4(lbl_8054DD84,                       \
+                    ((TRG_Ctx_*)lbl_8054DDF0)->p23804 + 0x2c,                                    \
+                    (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));              \
             }                                                                                    \
         }                                                                                        \
-        (T) = *(TRG**)(TRG_MGR_P + 0x380C);                                                      \
-        *(unsigned long*)(TRG_MGR_P + 0x380C) = *(unsigned long*)(TRG_MGR_P + 0x3810);          \
-    }
+        (T) = (TRG*)((TRG_Ctx_*)lbl_8054DDF0)->cur;                                              \
+        ((TRG_Ctx_*)lbl_8054DDF0)->cur = ((TRG_Ctx_*)lbl_8054DDF0)->next;                        \
+    } while (0)
 
 // Pops one pointer from the pointer stack (P receives it).
 #define TRG_POP_PTR(P)                                                \
@@ -104,7 +101,6 @@ extern "C" void fn_801309F0(TRG* t, unsigned long idx);
         (P) = ((void**)lbl_8054DE1C)[lbl_8054DE24];                   \
     }
 
-// NONMATCHING: 85.0% pop block: register allocation and scheduling of the handle decode
 extern "C" char* fn_8012FCCC(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -112,13 +108,15 @@ extern "C" char* fn_8012FCCC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.0% one register differs
+// EQUIVALENT: the target calls 0x80130DC8, a label inside fn_80130DB4 (no symbol of its own in
+// config/RD2E41/symbols.txt: fn_80130DB4 is two functions, the first tail-branching into the second).
 void TRG_Skid_ClearAllPos_C(TRG* t) {
     if (t->state != 2) return;
     fn_80130DC8(t);
 }
 
-// NONMATCHING: 84.9% pop block: register allocation and scheduling of the handle decode
+// EQUIVALENT: the target calls 0x80130DC8, a label inside fn_80130DB4 (no symbol of its own in
+// config/RD2E41/symbols.txt: fn_80130DB4 is two functions, the first tail-branching into the second).
 extern "C" char* fn_8012FDB8(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -126,7 +124,6 @@ extern "C" char* fn_8012FDB8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.0% pop block: register allocation and scheduling of the handle decode
 extern "C" char* fn_8012FE90(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -134,7 +131,6 @@ extern "C" char* fn_8012FE90(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.5% pop block: register allocation; prologue uses stmw
 extern "C" char* fn_8012FF68(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -143,7 +139,6 @@ extern "C" char* fn_8012FF68(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.5% pop block: register allocation; prologue uses stmw
 extern "C" char* fn_80130058(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -152,7 +147,6 @@ extern "C" char* fn_80130058(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.0% pop block: register allocation and scheduling of the handle decode
 extern "C" char* fn_80130184(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -171,7 +165,6 @@ extern "C" void fn_80130148(TRG* t, long v) {
     }
 }
 
-// NONMATCHING: 86.7% pop and pointer-stack block: register allocation
 extern "C" char* fn_80130274(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -187,7 +180,6 @@ extern "C" void fn_8013025C(TRG* t, long v) {
     t->skid->a60 = v;
 }
 
-// NONMATCHING: 84.1% pop block: register allocation and scheduling of the handle decode
 extern "C" char* fn_80130384(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -206,7 +198,6 @@ void TRG_Skid_StartStop_C(TRG* t, long v) {
     fn_80131BEC(t, v);
 }
 
-// NONMATCHING: 85.8% pop block: register allocation; prologue uses stmw
 extern "C" char* fn_80130464(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -215,7 +206,6 @@ extern "C" char* fn_80130464(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.8% pop block: register allocation; zeroed vector frame layout
 extern "C" char* fn_80130584(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -235,7 +225,6 @@ extern "C" void fn_80130548(TRG* t, unsigned long idx, MTH_tt_Vector3* v) {
     MTH_M_VecCopy(&r->v08, v);
 }
 
-// NONMATCHING: 85.8% pop block: register allocation; zeroed vector frame layout
 extern "C" char* fn_801306B0(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -255,7 +244,6 @@ extern "C" void fn_80130668(TRG* t, unsigned long idx, MTH_tt_Vector3* v) {
     MTH_M_VecCopy(&r->v14, v);
 }
 
-// NONMATCHING: 88.8% pop and float pointer-stack block: frame and register allocation
 extern "C" char* fn_801307C4(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);
@@ -276,7 +264,6 @@ extern "C" void fn_80130794(TRG* t, unsigned long idx, float f) {
     r->f04 = f;
 }
 
-// NONMATCHING: 85.0% pop block: register allocation and scheduling of the handle decode
 extern "C" char* fn_80130918(char* pc) {
     TRG* t;
     TRG_POP_HEAD(t);

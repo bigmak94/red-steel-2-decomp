@@ -76,32 +76,29 @@ void IO_JoystickMotionPlusRotationGetM44_C(long pad, MTH_tt_Matrix44* m) {
     fn_80080200(m, r);
 }
 
-// NONMATCHING: 67.6% paired-single load/store order differs (asm scheduling); same instructions, logic verified
-// 3x3 (9 floats from fn_80029ED0) -> 4x4 matrix; the psq loads are asm, so the function is never inlined
-extern "C" void fn_80080200(MTH_tt_Matrix44* m, float* s) {
-    register float* src = s;
-    register float* dst = (float*)m;
-    asm {
-        psq_l f1, 0x0(src), 0, 0
-        psq_l f3, 0xc(src), 0, 0
-        ps_sub f0, f1, f1
-        psq_l f2, 0x8(src), 1, 0
-        psq_l f4, 0x14(src), 1, 0
-        psq_l f6, 0x20(src), 1, 0
-        ps_merge00 f2, f2, f0
-        psq_st f1, 0x0(dst), 0, 0
-        ps_merge00 f1, f6, f0
-        psq_l f5, 0x18(src), 0, 0
-        ps_merge00 f4, f4, f0
-        psq_st f2, 0x8(dst), 0, 0
-        ps_merge01 f6, f0, f6
-        psq_st f3, 0x10(dst), 0, 0
-        psq_st f4, 0x18(dst), 0, 0
-        psq_st f5, 0x20(dst), 0, 0
-        psq_st f1, 0x28(dst), 0, 0
-        psq_st f0, 0x30(dst), 0, 0
-        psq_st f6, 0x38(dst), 0, 0
-    }
+// 3x3 (9 floats from fn_80029ED0) -> 4x4 matrix; hand-written paired-single asm function (never inlined)
+extern "C" asm void fn_80080200(MTH_tt_Matrix44* m, float* s) {
+    nofralloc
+    psq_l f1, 0x0(r4), 0, 0
+    psq_l f3, 0xc(r4), 0, 0
+    ps_sub f0, f1, f1
+    psq_l f2, 0x8(r4), 1, 0
+    psq_l f4, 0x14(r4), 1, 0
+    psq_l f6, 0x20(r4), 1, 0
+    ps_merge00 f2, f2, f0
+    psq_st f1, 0x0(r3), 0, 0
+    ps_merge00 f1, f6, f0
+    psq_l f5, 0x18(r4), 0, 0
+    ps_merge00 f4, f4, f0
+    psq_st f2, 0x8(r3), 0, 0
+    ps_merge01 f6, f0, f6
+    psq_st f3, 0x10(r3), 0, 0
+    psq_st f4, 0x18(r3), 0, 0
+    psq_st f5, 0x20(r3), 0, 0
+    psq_st f1, 0x28(r3), 0, 0
+    psq_st f0, 0x30(r3), 0, 0
+    psq_st f6, 0x38(r3), 0, 0
+    blr
 }
 
 extern "C" char* fn_80080250(char* pc) {
@@ -121,16 +118,10 @@ extern "C" char* fn_800802F0(char* pc) {
 }
 
 // Defined after its callers fn_80080250 / fn_800802F0 (bl in the target, not inlined there).
-// NONMATCHING: 88.8% load order / registers of the VM stack fields differ; same instructions, logic verified
 extern "C" void fn_80080290(MTH_tt_Matrix44* m) {
     fn_80036CC0(lbl_8054DE18 + lbl_8054DE20, m);
-    long n = lbl_8054DE24;
-    char* base = lbl_8054DE18;
-    long off = lbl_8054DE20;
-    char** slots = lbl_8054DE1C;
-    slots[n] = base + off;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 0x40;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 0x40;
 }
 
 extern "C" char* fn_8008033C(char* pc) {

@@ -1,6 +1,8 @@
 // Render node (K3D-side object), 0x801ABEE8-0x801AD198: delete/copy helpers, sub-object pools.
-// Not written (not attempted): fn_801AC500 (824 bytes).
-// Pool take/push macros (RND_TAKE, RND_PUSH_PTR): context head at +0x2380C, next at +0x23810.
+// Script natives (0x801AC838-0x801AD0B0) take the current object from the VM context (lbl_8054DDF0+0x2380C, next at
+// +0x23810). A head with bit 0 set is a packed modifier handle resolved by fn_80076DE4 = ViD::po_ModifierGetByType
+// (TOOarray*, unsigned short type, unsigned long index): the exact parameter types plus the (unsigned short) cast of the
+// index and the context+0x20000 local are what make the prologue match byte for byte.
 #include "LyN/lyn.h"
 
 #define FLD(T, p, off) (*(T*)((char*)(p) + (off)))
@@ -22,12 +24,11 @@ extern "C" void fn_801AD90C(void* p, long a);
 extern "C" void fn_802A511C(void* p, long a);
 extern "C" void fn_801AE370(void* p);
 extern "C" void fn_801ADA88(void* p);
-// NONMATCHING: 90.4% loop: zero registers and extra saved GPR differ
 extern "C" void fn_801ABFCC(void* self);
 extern "C" void fn_8012107C(void* self, void* a, void* dst, void* b);
 extern "C" void* fn_801ADF38(void* self, void* p, long flag);
-// NONMATCHING: 78.8% load/store register assignment for the 0x14-byte copy
-extern "C" void fn_801AC338(void* dst, void* src);
+struct RND_Rec14_ { unsigned long a, b, c, d; float e; };
+extern "C" void fn_801AC338(RND_Rec14_& dst, const RND_Rec14_& src);
 extern "C" long fn_8003101C(void* loader, void* src, long* out, long x, long y, long z);
 extern "C" void fn_800312A4(void* a, void* b, void* fn, void* c, long d);
 extern "C" long fn_801216E8(void* node, long h, void* cur);
@@ -36,7 +37,7 @@ extern "C" void fn_801ABE98(void* x);
 extern "C" void* fn_801ABE1C(void* a, long b);
 extern "C" void fn_801AD6D0(void* dst, void* src, long n);
 extern "C" void* fn_80090490();
-extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned long index, unsigned short type);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType(TOOarray*, Us, Ul) in R4
 extern "C" long fn_8007E2C0();
 extern "C" float fn_8007F238();
 extern "C" void fn_801ADC34(void* p, float* f);
@@ -47,20 +48,35 @@ extern "C" void fn_801ADD18(void* p, void* h, float* f);
 extern "C" void fn_801ADD8C(void* p, void* h, long* v);
 extern "C" void fn_801AE174(void* p, void* h);
 extern "C" void fn_801AF634(void* p);
-// NONMATCHING: 83.1% pointer-stack push register assignment
 extern "C" void fn_801ACEB0(void* v);
 extern "C" void fn_801109FC(void* self, long a, long b);
+extern char lbl_804B2904[0x28];                  // script native table
+extern "C" void fn_80025B18(void* table, unsigned long key, void* rec);   // register native
+extern "C" void* fn_801AC838(void* self);
+extern "C" void* fn_801AC950(void* self);
+extern "C" void* fn_801ACA2C(void* self);
+extern "C" void* fn_801ACB08(void* self);
+extern "C" void* fn_801ACC10(void* self);
+extern "C" void* fn_801ACD00(void* self);
+extern "C" void* fn_801ACDDC(void* self);
+extern "C" void* fn_801ACEF0(void* self);
+extern "C" void* fn_801ACFE0(void* self);
+extern "C" void* fn_801AD0B0(void* self);
+extern "C" char* fn_801AD198(char* self);         // render_801AD198.cpp
+extern "C" char* fn_801AD27C(char* self);
+extern "C" char* fn_801AD364(char* self);
+extern "C" char* fn_801AD4C0(char* self);
+extern "C" char* fn_801AD5E8(char* self);
 
 
 // Pool/context take (0x2380C head, 0x23810 next). Bit 0 set: refill the head from a universe table
 // (fn_80076DE4); the POP variant also advances the head to 0x23810.
-#define RND_TAKE_BODY(CUR)     {         unsigned long u_ = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);         if (u_ & 1) {             if (u_ & 0x10000) {                 char* tbl_ = *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18;                 *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, tbl_, (u_ & 0xffff0000) >> 17, (u_ & 0xffff) >> 1);             } else {                 char* tbl_ = *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c;                 *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, tbl_, (u_ & 0xffff0000) >> 17, (u_ & 0xffff) >> 1);             }         }         CUR = *(void**)((char*)lbl_8054DDF0 + 0x2380c);     }
-#define RND_TAKE(CUR) RND_TAKE_BODY(CUR)
+#define RND_TAKE_BODY(CUR) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     CUR = *(void**)((char*)lbl_8054DDF0 + 0x2380c); }
 #define RND_TAKE_POP(CUR) { RND_TAKE_BODY(CUR) *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 // Pointer stack push (lbl_8054DE18 data base, DE20 byte counter, DE1C pointer array, DE24 count)
-#define RND_PUSH_PTR(V)     {         *(void**)((char*)lbl_8054DE18 + lbl_8054DE20) = (void*)(V);         unsigned long c_ = lbl_8054DE24;         char* b_ = (char*)lbl_8054DE18;         unsigned long o_ = lbl_8054DE20;         void** a_ = (void**)lbl_8054DE1C;         a_[c_] = b_ + o_;         lbl_8054DE24 = c_ + 1;         lbl_8054DE20 = lbl_8054DE20 + 4;     }
-#define RND_PUSH_F(V)     {         *(float*)((char*)lbl_8054DE18 + lbl_8054DE20) = (V);         unsigned long c_ = lbl_8054DE24;         char* b_ = (char*)lbl_8054DE18;         unsigned long o_ = lbl_8054DE20;         void** a_ = (void**)lbl_8054DE1C;         a_[c_] = b_ + o_;         lbl_8054DE24 = c_ + 1;         lbl_8054DE20 = lbl_8054DE20 + 4;     }
+#define RND_PUSH_PTR(V) {     *(void**)((char*)lbl_8054DE18 + lbl_8054DE20) = (void*)(V);     ((void**)lbl_8054DE1C)[lbl_8054DE24++] = (char*)lbl_8054DE18 + lbl_8054DE20;     lbl_8054DE20 += 4; }
+#define RND_PUSH_F(V) {     *(float*)((char*)lbl_8054DE18 + lbl_8054DE20) = (V);     ((void**)lbl_8054DE1C)[lbl_8054DE24++] = (char*)lbl_8054DE18 + lbl_8054DE20;     lbl_8054DE20 += 4; }
 
 struct LOA_tt_Ref;
 class K3D_material {
@@ -68,19 +84,55 @@ public:
     static K3D_material* p_Callback_LoadMaterial(LOA_tt_Ref* ref);
 };
 
-// virtual slot call: byte offset of the slot in the vtable (offset 8 = first virtual)
-#define VSLOT(o, off) ((*(void***)(o))[(off) / 4])
-#define VCALL_L(o, off, a) ((void (*)(void*, long))VSLOT(o, off))((o), (a))
 
-// NONMATCHING: 87.7% vtable slot load scheduled differently, self+0x22c recomputed
-extern "C" void fn_801ABEE8(void* self, long flag, long b) {
+struct RND_Elem_ { char pad[0x20]; RND_Elem_* next; };
+struct RND_Track_ { char pad[0x14]; RND_Elem_* first; char pad2[0x20]; };
+struct RND_Slot_ { void* a; void* b; unsigned long n; };
+struct RND_Obj18_ { void* x0; char pad[0x14]; unsigned long flags; };
+struct RND_Sub20_ { virtual void f0(); virtual void Set(void*); };
+struct RND_Node3_ {
+    char pad0[0x18];
+    RND_Obj18_* p18;      // 0x18
+    char pad1c[4];
+    RND_Sub20_ sub20;     // 0x20
+    char pad24[0x6c - 0x24];
+    char x6c[0x124 - 0x6c];
+    void* p124;           // 0x124
+    char pad128[0x1f4 - 0x128];
+    RND_Rec14_ cur;       // 0x1f4
+    char pad208[4];
+    void* p20c;           // 0x20c
+    char pad210[0x224 - 0x210];
+    unsigned short s224;  // 0x224
+    char pad226[0x280 - 0x226];
+    RND_Track_ tracks[16];  // 0x280
+    long count600;        // 0x600
+    char pad604[0x61c - 0x604];
+    long x61c;            // 0x61c
+    char pad620[0x66c - 0x620];
+    unsigned short s66c;  // 0x66c
+    char pad66e[2];
+    RND_Slot_* slots;     // 0x670
+    unsigned long nslots; // 0x674
+    long x678;            // 0x678
+    long x67c;            // 0x67c
+    float x680;           // 0x680
+};
+
+// Node layout: vtable at +0x0 (slot 0 = deleting destructor), sub-object at +0x22c.
+struct RND_Sub_ { char x[4]; };
+struct RND_Node_ { char pad[0x22c]; RND_Sub_ sub; };
+struct RND_VObj_ { virtual void Delete(long); };
+
+extern "C" void fn_801ABEE8(void* selfv, long flag, long b) {
+    RND_Node_* self = (RND_Node_*)selfv;
     if (b == 0) {
         fn_80120F5C(self, flag, b);
         fn_801ABFCC(self);
         if (flag != 0) {
-            fn_801AE370((char*)self + 0x22c);
-            fn_801ADA88((char*)self + 0x22c);
-            if (self != 0) VCALL_L(self, 8, 1);
+            fn_801AE370(&self->sub);
+            fn_801ADA88(&self->sub);
+            if (self != 0) ((RND_VObj_*)self)->Delete(1);
         }
     }
 }
@@ -94,112 +146,111 @@ extern "C" char* fn_801ABF60(char* self, short flag) {
     return self;
 }
 
-extern "C" void fn_801ABFCC(void* self) {
-    if (FLD(void*, self, 0x670) != 0) {
-        unsigned long n = 0;
-        unsigned long off = 0;
-        for (; n < FLD(unsigned long, self, 0x674); n++, off += 12) {
-            fn_800403C4(lbl_804A807C, FLD(void*, FLD(void*, self, 0x670), off));
-            fn_800403C4(lbl_804A807C, FLD(void*, FLD(void*, self, 0x670), off + 4));
-            FLD(void*, FLD(void*, self, 0x670), off) = 0;
-            FLD(void*, FLD(void*, self, 0x670), off + 4) = 0;
+extern "C" void fn_801ABFCC(void* selfv) {
+    RND_Node3_* self = (RND_Node3_*)selfv;
+    if (self->slots != 0) {
+        for (unsigned long i = 0; i < self->nslots; i++) {
+            fn_800403C4(lbl_804A807C, self->slots[i].a);
+            fn_800403C4(lbl_804A807C, self->slots[i].b);
+            self->slots[i].a = 0;
+            self->slots[i].b = 0;
         }
-        fn_800403C4(lbl_804A807C, FLD(void*, self, 0x670));
-        FLD(void*, self, 0x670) = 0;
+        fn_800403C4(lbl_804A807C, self->slots);
+        self->slots = 0;
     }
-    FLD(unsigned long, self, 0x674) = 0;
-    FLD(unsigned long, self, 0x678) = 0;
+    self->nslots = 0;
+    self->x678 = 0;
 }
 
-// NONMATCHING: 96.3% copy block register allocation
-extern "C" void* fn_801AC088(void* self, void* a, void* b, void* c) {
-    void* n = ((void* (*)(void*, void*, void*))VSLOT(self, 0x6c))(self, a, c);
+// Clone: virtual Create (slot 0x6c), base copy fn_8012107C, then the render fields 0x630-0x66c.
+// The 8-byte field at 0x640 is copied as a struct with an array member (inline copy: loads +4 first).
+struct RND_Pair_ { unsigned long w[2]; };
+struct RND_Clone_ {
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
+    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual RND_Clone_* Create(void* a, void* c);   // slot 0x6c
+    char pad4[0x630 - 4];
+    float f630, f634; unsigned long x638; float f63c;
+    RND_Pair_ p640;
+    unsigned long x648, x64c, x650; float f654;
+    unsigned long x658, x65c, x660, x664, x668; unsigned short s66c;
+};
+extern "C" RND_Clone_* fn_801AC088(RND_Clone_* self, void* a, void* b, void* c) {
+    RND_Clone_* n = self->Create(a, c);
     fn_8012107C(self, a, n, b);
-    FLD(float, n, 0x630) = FLD(float, self, 0x630);
-    FLD(float, n, 0x634) = FLD(float, self, 0x634);
-    FLD(unsigned long, n, 0x638) = FLD(unsigned long, self, 0x638);
-    FLD(float, n, 0x63c) = FLD(float, self, 0x63c);
-    FLD(unsigned long, n, 0x640) = FLD(unsigned long, self, 0x640);
-    FLD(unsigned long, n, 0x644) = FLD(unsigned long, self, 0x644);
-    FLD(unsigned long, n, 0x648) = FLD(unsigned long, self, 0x648);
-    FLD(unsigned long, n, 0x64c) = FLD(unsigned long, self, 0x64c);
-    FLD(unsigned long, n, 0x650) = FLD(unsigned long, self, 0x650);
-    FLD(float, n, 0x654) = FLD(float, self, 0x654);
-    FLD(unsigned long, n, 0x658) = FLD(unsigned long, self, 0x658);
-    FLD(unsigned long, n, 0x65c) = FLD(unsigned long, self, 0x65c);
-    FLD(unsigned long, n, 0x660) = FLD(unsigned long, self, 0x660);
-    FLD(unsigned long, n, 0x664) = FLD(unsigned long, self, 0x664);
-    FLD(unsigned long, n, 0x668) = FLD(unsigned long, self, 0x668);
-    FLD(unsigned short, n, 0x66c) = FLD(unsigned short, self, 0x66c);
+    n->f630 = self->f630;
+    n->f634 = self->f634;
+    n->x638 = self->x638;
+    n->f63c = self->f63c;
+    n->p640 = self->p640;
+    n->x648 = self->x648;
+    n->x64c = self->x64c;
+    n->x650 = self->x650;
+    n->f654 = self->f654;
+    n->x658 = self->x658;
+    n->x65c = self->x65c;
+    n->x660 = self->x660;
+    n->x664 = self->x664;
+    n->x668 = self->x668;
+    n->s66c = self->s66c;
     return n;
 }
 
 extern "C" void fn_801AC170() {}
 
-// NONMATCHING: 51.2% per-record allocation loop: logic from asm, stack temp layout differs
-extern "C" void fn_801AC174(void* selfv) {
-    char* self = (char*)selfv;
+// Per-track slot setup: one 12-byte slot per track (track count = 0x600 - 1), each slot gets two arrays of
+// (element count * 12) bytes, element count = length of the track's linked list (+0x14 head, +0x20 next).
+extern "C" void fn_801AC174(RND_Node3_* self) {
     fn_801ABFCC(self);
-    long n = FLD(long, self, 0x600) - 1;
-    FLD(long, self, 0x674) = n;
-    FLD(long, self, 0x678) = FLD(long, self, 0x61c);
-    if (n == 0) return;
-    if (FLD(long, self, 0x61c) == 0) return;
-    FLD(float, self, 0x680) = 0.2f;
-    FLD(long, self, 0x67c) = -1;
-    void* arr = fn_8001CBD8(lbl_804A807C, n * 12);
-    FLD(void*, self, 0x670) = arr;
-    memset(arr, 0, n * 12);
-    unsigned long off28 = 0;
-    unsigned long off27 = 0;
-    for (unsigned long i = 0; i < FLD(unsigned long, self, 0x674); i++) {
-        unsigned long T[16];
-        char* src = self + 0x27c + off28;
-        for (int k = 1; k <= 14; k++) T[k] = *(unsigned long*)(src + 4 * k);
-        char* node = (char*)T[6];
-        unsigned long cnt = 0;
-        while (node != 0) {
-            cnt++;
-            node = FLD(char*, node, 0x20);
+    RND_Obj18_* o; long m; long n;
+    n = self->count600 - 1;
+    m = self->x61c;
+    self->nslots = n;
+    self->x678 = m;
+    if (n == 0 || m == 0) return;
+    {
+        self->x680 = 0.2f;
+        self->x67c = -1;
+        self->slots = (RND_Slot_*)fn_8001CBD8(lbl_804A807C, n * sizeof(RND_Slot_));
+        memset(self->slots, 0, self->nslots * sizeof(RND_Slot_));
+        unsigned long i;
+        for (i = 0; i < self->nslots; i++) {
+            RND_Track_ t = self->tracks[i];
+            unsigned long cnt = 0;
+            for (RND_Elem_* e = t.first; e != 0; e = e->next) cnt++;
+            unsigned long size; size = cnt * sizeof(RND_Slot_);
+            self->slots[i].n = cnt;
+            self->slots[i].a = fn_8001CBD8(lbl_804A807C, size);
+            memset(self->slots[i].a, 0, size);
+            self->slots[i].b = fn_8001CBD8(lbl_804A807C, size);
+            memset(self->slots[i].b, 0, size);
         }
-        void* base = FLD(void*, self, 0x670);
-        FLD(unsigned long, base, off27 + 8) = cnt;
-        FLD(void*, base, off27) = fn_8001CBD8(lbl_804A807C, cnt * 12);
-        memset(FLD(void*, base, off27), 0, cnt * 12);
-        FLD(void*, base, off27 + 4) = fn_8001CBD8(lbl_804A807C, cnt * 12);
-        memset(FLD(void*, base, off27 + 4), 0, cnt * 12);
-        off28 += 0x38;
-        off27 += 12;
+        fn_801AC338(self->cur, *(RND_Rec14_*)&self->slots);
+        self->p124 = &self->sub20;
+        o = self->p18;
+        if (o->flags & 0x08000000) fn_801109FC(o, 1, 1);
+        self->p20c = o->x0;
+        self->s224 = self->s66c;
+        self->sub20.Set(self->x6c);
     }
-    fn_801AC338(self + 0x1f4, self + 0x670);
-    FLD(void*, self, 0x124) = self + 0x20;
-    char* p = (char*)FLD(void*, self, 0x18);
-    if (FLD(unsigned long, p, 0x18) & 0x08000000) fn_801109FC(p, 1, 1);
-    FLD(void*, self, 0x20c) = FLD(void*, p, 0x0);
-    FLD(short, self, 0x224) = FLD(short, self, 0x66c);
-    ((void (*)(void*, void*))VSLOT(self + 0x20, 0xc))(self + 0x20, self + 0x6c);
 }
 
-extern "C" void fn_801AC338(void* dst, void* src) {
-    unsigned long a, b, c, d;
-    float e;
-    a = FLD(unsigned long, src, 0x0);
-    b = FLD(unsigned long, src, 0x4);
-    c = FLD(unsigned long, src, 0x8);
-    d = FLD(unsigned long, src, 0xc);
-    e = FLD(float, src, 0x10);
-    FLD(unsigned long, dst, 0x0) = a;
-    FLD(unsigned long, dst, 0x4) = b;
-    FLD(unsigned long, dst, 0x8) = c;
-    FLD(unsigned long, dst, 0xc) = d;
-    FLD(float, dst, 0x10) = e;
+// 0x14-byte record copy (references: all loads are scheduled before the stores)
+extern "C" void fn_801AC338(RND_Rec14_& dst, const RND_Rec14_& src) {
+    dst.a = src.a;
+    dst.b = src.b;
+    dst.c = src.c;
+    dst.d = src.d;
+    dst.e = src.e;
 }
 
-// NONMATCHING: 99.5% call sequence matches, scheduling differs by one instruction
 extern "C" void fn_801AC364(void* self) {
     fn_801ABFCC(self);
-    fn_801AC338((char*)self + 0x1f4, (char*)self + 0x670);
-    ((void (*)(void*, void*))VSLOT((char*)self + 0x20, 0xc))((char*)self + 0x20, (char*)self + 0x6c);
+    fn_801AC338(*(RND_Rec14_*)((char*)self + 0x1f4), *(RND_Rec14_*)((char*)self + 0x670));
+    ((RND_Node3_*)self)->sub20.Set(((RND_Node3_*)self)->x6c);
 }
 
 extern "C" void* fn_801AC3B4(void* self, long flag) {
@@ -207,15 +258,15 @@ extern "C" void* fn_801AC3B4(void* self, long flag) {
     return FLD(void*, self, 0x12c);
 }
 
-// NONMATCHING: 95.7% register allocation
 extern "C" void* fn_801AC3CC(void* self) {
     long out;
+    void* r31;
     long h = fn_8003101C(lbl_8054DD80, self, &out, 0, 0, -1);
     if (h == 0) return 0;
-    void* r31 = fn_801ABE1C(FLD(void*, self, 0x8), 0);
+    r31 = fn_801ABE1C(FLD(void*, self, 0x8), 0);
     long res = fn_801216E8(r31, h, FLD(void*, self, 0x4));
     if (res == 0) {
-        if (r31 != 0) VCALL_L(r31, 8, 1);
+        if (r31 != 0) ((RND_VObj_*)r31)->Delete(1);
         return 0;
     }
     fn_801AD6D0((char*)r31 + 0x630, (void*)res, 7);
@@ -233,15 +284,38 @@ extern "C" long fn_801AC4BC(void* a, void* b, void* c, void* d) {
 
 extern "C" void fn_801AC4FC() {}
 
-// NONMATCHING: 79.0% pool take prologue register allocation, push tail
-extern "C" void fn_801AC838(void* self) {
+// Native registration: 15 script natives keyed by (module id at +0xA) + (N << 16) in the native table lbl_804B2904.
+struct RND_Module_ { char pad[0xA]; unsigned short id; };
+typedef void* (*RND_NativeFn)(void*);
+struct RND_NativeRec_ { RND_NativeFn fn; unsigned long key; unsigned long zero; };   // 12-byte stack record
+#define RND_REG_NATIVE(F, N) {     RND_NativeRec_ r;     memset(&r, 0, 0xC);     r.fn = (RND_NativeFn)(F);     unsigned long v = (unsigned long)self->id + ((unsigned long)(N) << 16);     r.key = v;     fn_80025B18(lbl_804B2904, v, &r); }
+
+extern "C" void fn_801AC500(RND_Module_* self) {
+    RND_REG_NATIVE(fn_801AC838, 0x1);
+    RND_REG_NATIVE(fn_801AC950, 0x2);
+    RND_REG_NATIVE(fn_801ACA2C, 0x3);
+    RND_REG_NATIVE(fn_801ACD00, 0x4);
+    RND_REG_NATIVE(fn_801ACEF0, 0x5);
+    RND_REG_NATIVE(fn_801ACDDC, 0x6);
+    RND_REG_NATIVE(fn_801ACFE0, 0x7);
+    RND_REG_NATIVE(fn_801AD0B0, 0x8);
+    RND_REG_NATIVE(fn_801AD198, 0x9);
+    RND_REG_NATIVE(fn_801AD27C, 0xA);
+    RND_REG_NATIVE(fn_801AD364, 0xB);
+    RND_REG_NATIVE(fn_801AD4C0, 0xC);
+    RND_REG_NATIVE(fn_801AD5E8, 0xD);
+    RND_REG_NATIVE(fn_801ACC10, 0xE);
+    RND_REG_NATIVE(fn_801ACB08, 0xF);
+}
+
+extern "C" void* fn_801AC838(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
     void* p = fn_801ADF38((char*)cur + 0x22c, fn_80090490(), 0);
     RND_PUSH_PTR(p);
+    return (char*)self + 4;
 }
 
-// NONMATCHING: 87.0% pool take prologue register allocation
 extern "C" void* fn_801AC950(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
@@ -249,7 +323,6 @@ extern "C" void* fn_801AC950(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 87.0% pool take prologue register allocation
 extern "C" void* fn_801ACA2C(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
@@ -258,7 +331,6 @@ extern "C" void* fn_801ACA2C(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 85.1% pool take prologue, float push tail
 extern "C" void* fn_801ACB08(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
@@ -267,17 +339,16 @@ extern "C" void* fn_801ACB08(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 79.5% float temp kept in f31 and stack slot order
 extern "C" void* fn_801ACC10(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
     float f = fn_8007F238();
     void* p = fn_80090490();
-    fn_801ADC70((char*)cur + 0x22c, p, &f);
+    float t = f;
+    fn_801ADC70((char*)cur + 0x22c, p, &t);
     return (char*)self + 4;
 }
 
-// NONMATCHING: 87.0% pool take prologue register allocation
 extern "C" void* fn_801ACD00(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
@@ -286,7 +357,6 @@ extern "C" void* fn_801ACD00(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 86.5% pool take prologue register allocation
 extern "C" void* fn_801ACDDC(void* self) {
     void* cur;
     RND_TAKE_POP(cur);
@@ -298,30 +368,29 @@ extern "C" void fn_801ACEB0(void* v) {
     RND_PUSH_PTR(v);
 }
 
-// NONMATCHING: 76.2% no-pop take, float temp and call order
 extern "C" void* fn_801ACEF0(void* self) {
     void* cur;
-    RND_TAKE(cur);
+    RND_TAKE_POP(cur);
     float f = fn_8007F238();
     void* p = fn_80090490();
-    fn_801ADD18((char*)cur + 0x22c, p, &f);
+    float t = f;
+    fn_801ADD18((char*)cur + 0x22c, p, &t);
     return (char*)self + 4;
 }
 
-// NONMATCHING: 82.2% no-pop take prologue register allocation
 extern "C" void* fn_801ACFE0(void* self) {
     void* cur;
-    RND_TAKE(cur);
+    RND_TAKE_POP(cur);
     fn_801AF634((char*)cur + 0x22c);
     return (char*)self + 4;
 }
 
-// NONMATCHING: 81.1% no-pop take, integer temp and call order
 extern "C" void* fn_801AD0B0(void* self) {
     void* cur;
-    RND_TAKE(cur);
+    RND_TAKE_POP(cur);
     long v = fn_8007E2C0();
     void* p = fn_80090490();
-    fn_801ADD8C((char*)cur + 0x22c, p, &v);
+    long t = v;
+    fn_801ADD8C((char*)cur + 0x22c, p, &t);
     return (char*)self + 4;
 }

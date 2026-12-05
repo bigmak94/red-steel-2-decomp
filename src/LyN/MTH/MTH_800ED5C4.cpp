@@ -98,9 +98,14 @@ extern "C" char* fn_800ED854(char* pc) {
 }
 
 // Defined after its caller on purpose: the original calls it out of line (bl).
-// NONMATCHING: 0% target is fsel (branchless) with no frsp; the ternary compiles to a branch (logic verified)
-float MTH_FloatSign_C(float f) {
-    return f >= 0.0f ? 1.0f : -1.0f;
+// Returns f >= 0 ? 1.0f : -1.0f (fsel; -0.0f gives 1.0f, NaN gives -1.0f). Written as asm because
+// (float)__fsel adds a frsp the target does not have. Portable form: return f >= 0.0f ? 1.0f : -1.0f;
+float MTH_FloatSign_C(register float f) {
+    register float r, mone, one;
+    one = 1.0f;
+    mone = -1.0f;
+    asm { fsel r, f, one, mone }
+    return r;
 }
 
 extern "C" char* fn_800ED8D8(char* pc) {
@@ -126,11 +131,9 @@ extern "C" char* fn_800ED938(char* pc) {
 }
 
 // Defined after its caller on purpose: the original calls it out of line (bl).
-// NONMATCHING: 19% target uses fsel for the t>=1 and t>=0 tests and a frsp; ours uses branches (logic verified)
 float MTH_FloatBlend_C(float a, float b, float t) {
-    float r = (1.0f - t) * a + b * t;
-    float r1 = t >= 1.0f ? b : r;
-    return t >= 0.0f ? r1 : a;
+    float r = (float)__fsel(t - 1.0f, b, (1.0f - t) * a + b * t);
+    return (float)__fsel(t, r, a);
 }
 
 extern "C" char* fn_800EDA14(char* pc) {
@@ -159,12 +162,10 @@ extern "C" char* fn_800EDA64(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 0% target is fsel on (b-a) with a frsp; ours is a branch (logic verified)
 float MTH_FloatMin_C(float a, float b) {
-    return (b - a) >= 0.0f ? a : b;
+    return (float)__fsel(b - a, a, b);
 }
 
-// NONMATCHING: 77% the inlined Min is a branch here (see MTH_FloatMin_C), target uses fsel (logic verified)
 extern "C" char* fn_800EDAD4(char* pc) {
     float b = fn_8007F238();
     float a = fn_8007F238();
@@ -172,7 +173,6 @@ extern "C" char* fn_800EDAD4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 0% target is fsel on (a-b) with a frsp; ours is a branch (logic verified)
 float MTH_FloatMax_C(float a, float b) {
-    return (a - b) >= 0.0f ? a : b;
+    return (float)__fsel(a - b, a, b);
 }

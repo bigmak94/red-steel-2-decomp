@@ -8,6 +8,8 @@
 
 struct UNI_ { char pad0[0xc]; char* p0c; };
 struct CTX_ { char pad0[0x23804]; char* p23804; unsigned long pad23808; unsigned long cur; unsigned long next; };
+struct ENT24_ { char pad[0x14]; float f14; char pad2[0xc]; };   // 0x24-byte entries of the list at +0x50
+struct U3_ { unsigned long w[3]; };                              // 12-byte block copied as words
 
 extern void* lbl_8054DD84;                       // universe
 extern void* lbl_8054DDF0;                       // render context (handle stack)
@@ -101,7 +103,6 @@ extern "C" void fn_801AD448(char* self, void* key, MTH_tt_Vector3* out) {
 }
 
 // Pushes the vector of record (key) onto the VM vector stack and its address onto the pointer stack.
-// NONMATCHING: 99.4% register allocation of the VM stack push
 extern "C" char* fn_801AD4C0(char* self) {
     char* h;
     RPS_RESOLVE_POP(h);
@@ -110,9 +111,7 @@ extern "C" char* fn_801AD4C0(char* self) {
     fn_801AD448(h, key, &tmp);
     char* dst = lbl_8054DE18 + lbl_8054DE20;
     MTH_M_VecCopy((MTH_tt_Vector3*)dst, &tmp);
-    unsigned long n = lbl_8054DE24;
-    ((char**)lbl_8054DE1C)[n] = dst;
-    lbl_8054DE24 = n + 1;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = dst;
     lbl_8054DE20 = lbl_8054DE20 + 0xc;
     return self + 4;
 }
@@ -150,7 +149,6 @@ extern "C" void fn_801AD6D0(char* self, void* src, unsigned long n) {
 }
 
 // Constructor body: vptr-like owner pointer at +0, default render parameters, zeroed lists.
-// NONMATCHING: 95.6% register order of the constant loads and the zeroed fields
 extern "C" void fn_801AD868(char* self, void* owner) {
     unsigned long z = 0;
     unsigned long ten = 10;
@@ -176,11 +174,7 @@ extern "C" void fn_801AD868(char* self, void* owner) {
     FLD(unsigned long, self, 0x3d8) = z;
     FLD(unsigned long, self, 0x3dc) = z;
     FLD(unsigned long, self, 0x3f0) = z;
-    unsigned long t0 = lbl_8042DF28[0];
-    unsigned long t1 = lbl_8042DF28[1];
-    FLD(unsigned long, self, 0x3fc) = t1;
-    FLD(unsigned long, self, 0x3f8) = t0;
-    FLD(unsigned long, self, 0x400) = lbl_8042DF28[2];
+    FLD(U3_, self, 0x3f8) = *(U3_*)lbl_8042DF28;
     FLD(unsigned long, self, 0xc) = z;
 }
 
@@ -229,67 +223,40 @@ extern "C" void fn_801ADA88(char* self) {
     }
 }
 
-// Copies a 0x40-byte render record from src into self, derives the 0x44 gravity-scaled vector and fills the lists.
-// NONMATCHING: 59.1% load/store scheduling of the 0x40-byte record copy and the list fill (logic per asm)
-extern "C" void fn_801ADAF4(char* self, char* src) {
-    unsigned short a3c = FLD(unsigned short, src, 0x3c);
-    unsigned long a38 = FLD(unsigned long, src, 0x38);
-    unsigned long a34 = FLD(unsigned long, src, 0x34);
-    unsigned long a30 = FLD(unsigned long, src, 0x30);
-    unsigned long a2c = FLD(unsigned long, src, 0x2c);
-    unsigned long a28 = FLD(unsigned long, src, 0x28);
-    float a24 = FLD(float, src, 0x24);
-    unsigned long a20 = FLD(unsigned long, src, 0x20);
-    unsigned long a1c = FLD(unsigned long, src, 0x1c);
-    unsigned long a18 = FLD(unsigned long, src, 0x18);
-    unsigned long a14 = FLD(unsigned long, src, 0x14);
-    unsigned long a10 = FLD(unsigned long, src, 0x10);
-    float ac = FLD(float, src, 0xc);
-    unsigned long a8 = FLD(unsigned long, src, 0x8);
-    float a4 = FLD(float, src, 0x4);
-    float a0 = FLD(float, src, 0x0);
-    FLD(float, self, 0x4) = a0;
-    FLD(float, self, 0x8) = a4;
-    FLD(unsigned long, self, 0xc) = a8;
-    FLD(float, self, 0x10) = ac;
-    FLD(unsigned long, self, 0x14) = a10;
-    FLD(unsigned long, self, 0x18) = a14;
-    FLD(unsigned long, self, 0x1c) = a18;
-    FLD(unsigned long, self, 0x20) = a1c;
-    FLD(unsigned long, self, 0x24) = a20;
-    FLD(float, self, 0x28) = a24;
-    FLD(unsigned long, self, 0x2c) = a28;
-    FLD(unsigned long, self, 0x30) = a2c;
-    FLD(unsigned long, self, 0x34) = a30;
-    FLD(unsigned long, self, 0x38) = a34;
-    FLD(unsigned long, self, 0x3c) = a38;
-    FLD(unsigned short, self, 0x40) = a3c;
+// Render parameters at self+4 (0x3E bytes, defaults in fn_801AD868).
+struct RPARAMS_ {
+    float f00; float f04; unsigned long u08; float f0c; unsigned long u10; unsigned long u14; unsigned long u18;
+    unsigned long u1c; unsigned long u20; float f24; unsigned long u28; unsigned long u2c; unsigned long u30;
+    unsigned long u34; unsigned long u38; unsigned short u3c;
+};
+// Copies the parameter block (struct assignment = load all fields, then store all), sets self+0x44 to the constant
+// vector lbl_8042857C scaled by p->f00, resets the triple at +0x3F8 and, once the lists exist, refreshes the
+// per-entry float (+0x14) from p->f0c and rebuilds through fn_801AE498.
+extern "C" void fn_801ADAF4(char* self, const RPARAMS_* p) {
+    FLD(RPARAMS_, self, 0x4) = *p;
     MTH_tt_Vector3 tmp = lbl_8042857C;
-    fn_80015FD4((MTH_tt_Vector3*)(self + 0x44), &tmp, a0);
-    unsigned long t0 = lbl_8044EC50[0];
-    unsigned long t1 = lbl_8044EC50[1];
-    unsigned long t2 = lbl_8044EC50[2];
-    FLD(unsigned long, self, 0x3f8) = t0;
-    FLD(unsigned long, self, 0x3fc) = t1;
-    FLD(unsigned long, self, 0x400) = t2;
+    fn_80015FD4((MTH_tt_Vector3*)(self + 0x44), &tmp, p->f00);
+    FLD(U3_, self, 0x3f8) = *(U3_*)lbl_8044EC50;
     if (FLD(void*, self, 0x3dc) != 0) {
-        unsigned long off = 0;
         for (unsigned long i = 0; i < FLD(unsigned long, self, 0x3f0); i++) {
-            FLD(float, FLD(char*, self, 0x50) + off, 0x14) = FLD(float, self, 0x10);
-            off += 0x24;
+            FLD(ENT24_*, self, 0x50)[i].f14 = FLD(float, self, 0x10);
         }
         fn_801AE498(self);
     }
 }
 
+// The record copy above is the compiler-generated RPARAMS_::operator= inlined; MWCC compiles a function when it
+// parses the next top-level declaration, so always_inline must still be on at that point.
+#pragma push
+#pragma always_inline on
+extern "C" void fn_801AE498(void* self);
+#pragma pop
+
 // Sets the float at +0x10 from *src and writes it to every 0x24-byte entry of the array at +0x50.
-// NONMATCHING: 97.7% register allocation of the loop offset
 extern "C" void fn_801ADC34(char* self, float* src) {
     FLD(float, self, 0x10) = *src;
-    unsigned long off = 0;
     for (unsigned long i = 0; i < FLD(unsigned long, self, 0x3f0); i++) {
-        FLD(float, FLD(char*, self, 0x50) + off, 0x14) = FLD(float, self, 0x10);
-        off += 0x24;
+        FLD(ENT24_*, self, 0x50)[i].f14 = FLD(float, self, 0x10);
     }
 }
 
@@ -323,11 +290,11 @@ extern "C" long fn_801ADD10(char* self) {
 }
 
 // Stores 1/v (or v when zero) through the pointer at record(key)+0x84.
-// NONMATCHING: 99.3% operand order of the float compare
 extern "C" void fn_801ADD18(char* self, void* key, float* src) {
     long idx = fn_801ADCCC(self, key);
     float v = *src;
-    if (v != 0.0f) {
+    float z = 0.0f;                    // named zero: gives the target's fcmpu operand order (v, 0)
+    if (v != z) {
         *(float*)FLD(char*, self + idx * 0x38, 0x84) = 1.0f / v;
     } else {
         *(float*)FLD(char*, self + idx * 0x38, 0x84) = v;

@@ -203,16 +203,10 @@ extern "C" char* fn_80159468(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 69.7% table-pointer register allocation in the loop
 extern "C" long fn_801594C8(COB* self, long key) {
-    COB_tt_Tbl_* t = self->tbl;
-    if (t == 0) return -1;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < t->n; i++) {
-        if (key == *(unsigned short*)((char*)t->ents + off)) {
-            return *(unsigned short*)((char*)t->ents + off + 2);
-        }
-        off += 0xE4;
+    if (self->tbl == 0) return -1;
+    for (unsigned long i = 0; i < self->tbl->n; i++) {
+        if (key == self->tbl->ents[i].id) return self->tbl->ents[i].cnt;
     }
     return -1;
 }
@@ -224,14 +218,10 @@ extern "C" char* fn_8015951C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.0% register allocation
 extern "C" void fn_80159564(COB* self, long key, char* src) {
     if (self->tbl == 0) return;
-    unsigned long off = 0;
     for (unsigned long i = 0; i < self->tbl->n; i++) {
-        COB_tt_Ent_* e = (COB_tt_Ent_*)((char*)self->tbl->ents + off);
-        if (key == e->id) fn_8003C134(e->name, src);
-        off += 0xE4;
+        if (key == self->tbl->ents[i].id) fn_8003C134(self->tbl->ents[i].name, src);
     }
 }
 
@@ -244,15 +234,10 @@ extern "C" char* fn_801595E4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.1% register allocation
 extern "C" char* fn_80159634(COB* self, long key) {
-    COB_tt_Tbl_* t = self->tbl;
-    if (t == 0) return 0;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < t->n; i++) {
-        COB_tt_Ent_* e = (COB_tt_Ent_*)((char*)t->ents + off);
-        if (key == e->id) return e->name;
-        off += 0xE4;
+    if (self->tbl == 0) return 0;
+    for (unsigned long i = 0; i < self->tbl->n; i++) {
+        if (key == self->tbl->ents[i].id) return self->tbl->ents[i].name;
     }
     return 0;
 }
@@ -264,29 +249,20 @@ extern "C" char* fn_80159688(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.7% register allocation in the key==-1 and key loops
 extern "C" void fn_801596D0(COB* self, unsigned long bit, long key) {
     lbl_8054DF18 = bit;
     lbl_8054DF1C = 1UL << bit;
-    COB_tt_Tbl_* t = self->tbl;
-    if (t == 0) return;
+    if (self->tbl == 0) return;
     if (key == -1) {
-        unsigned long off = 0;
         for (unsigned long i = 0; i < self->tbl->n; i++) {
-            char* ents = (char*)self->tbl->ents;
-            *(unsigned long*)(ents + off + 4) |= lbl_8054DF1C;
-            off += 0xE4;
+            self->tbl->ents[i].flags |= lbl_8054DF1C;
         }
     } else {
-        unsigned short k = (unsigned short)key;
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < t->n; i++) {
-            if (k == *(unsigned short*)((char*)t->ents + off)) {
-                COB_tt_Ent_* e = (COB_tt_Ent_*)((char*)t->ents + off);
-                e->flags |= lbl_8054DF1C;
+        for (unsigned long i = 0; i < self->tbl->n; i++) {
+            if ((unsigned short)key == self->tbl->ents[i].id) {
+                self->tbl->ents[i].flags |= lbl_8054DF1C;
                 return;
             }
-            off += 0xE4;
         }
     }
 }
@@ -299,19 +275,13 @@ extern "C" char* fn_8015977C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 81.3% register allocation of mask and loop counters
 extern "C" unsigned long fn_801597CC(COB* self, unsigned long bit, long key) {
     lbl_8054DF18 = bit;
     unsigned long mask = 1UL << bit;
     lbl_8054DF1C = mask;
-    COB_tt_Tbl_* t = self->tbl;
-    if (t == 0) return 1;
-    unsigned long k = (unsigned short)key;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < t->n; i++) {
-        COB_tt_Ent_* e = (COB_tt_Ent_*)((char*)t->ents + off);
-        if (k == e->id) return mask & e->flags;
-        off += 0xE4;
+    if (self->tbl == 0) return 1;
+    for (unsigned long i = 0; i < self->tbl->n; i++) {
+        if ((unsigned short)key == self->tbl->ents[i].id) return mask & self->tbl->ents[i].flags;
     }
     return 1;
 }

@@ -9,6 +9,7 @@
 struct i64_ {
     unsigned long hi;                  // +0
     unsigned long lo;                  // +4
+    i64_& operator=(const i64_& o) { hi = o.hi; lo = o.lo; return *this; }   // __as__4i64_FRC4i64_ (0x8002B8E4)
 };
 
 struct BIG_tt_TmpBuffer_ {
@@ -60,11 +61,11 @@ extern "C" void* fn_8003D048(const char* path, unsigned long mode);
 extern "C" void* fn_8003D1B4(char* path);
 extern "C" void fn_8003D370(void* h);
 extern "C" long fn_8003D550(void* h, void* dst, unsigned long n);
-extern "C" long fn_8003DA60(void* h, i64_* pos, void* dst, unsigned long n, void* cb, void* st);
+extern "C" long fn_8003DA60(void* h, i64_ pos, void* dst, unsigned long n, void* cb, void* st);
 extern "C" long fn_8003DCE0(void* h, void* src, unsigned long n);
-extern "C" i64_ fn_8003DD08(void* h, i64_* pos, unsigned long mode);
-extern "C" void fn_8003DDC4(void* h, i64_* pos, unsigned long a, unsigned long b);
-extern "C" void fn_8003DDCC(void* h, i64_* pos, unsigned long a);
+extern "C" i64_ fn_8003DD08(void* h, i64_ pos, unsigned long mode);
+extern "C" void fn_8003DDC4(void* h, i64_ pos, unsigned long a, unsigned long b);
+extern "C" void fn_8003DDCC(void* h, i64_ pos, unsigned long a);
 extern "C" unsigned long fn_8003DDD4(unsigned long* p);
 extern "C" long fn_8003DDD8(unsigned long* a, unsigned long* b);
 extern "C" i64_ fn_8003DDA4(void* h);
@@ -81,7 +82,7 @@ public:
     virtual void vf3();
     virtual void vf4();
     virtual void vf5();
-    virtual long v6(void* dst, unsigned long n, i64_* pos, void (*cb)(long, void*), void* state);  // slot 0x20
+    virtual long v6(void* dst, unsigned long n, i64_ pos, void (*cb)(long, void*), void* state);  // slot 0x20
     virtual void vf7();
     virtual void vf8();
     virtual void vf9();
@@ -129,8 +130,37 @@ public:
     long b_ReadFileShortcutPriv(BIG_tt_FileHeader_* hdr, void* dst, void* unused);
 };
 
-// __ct__18TOOvector<Ul,Ul,0>Fv / __dt__18TOOvector<Ul,Ul,0>Fv (0x8002E0D0, 0x8002E0E4) are not written: CodeWarrior
-// emits a template member only when the TU uses it, and nothing in this packet does (the global is built in __sinit).
+// TOOvector<T, U, N>: dynamic array {data, count, max}; storage comes from the K3D heap lbl_804A807C.
+template <class T, class U, int N>
+struct TOOvector {
+    T* data;                           // +0x00
+    U count;                           // +0x04
+    U max;                             // +0x08
+    TOOvector();
+    ~TOOvector();
+    bool SetMaxSize(U n);              // 0x8002C124, another TU
+    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+};
+
+// ---- 0x8002E0D0 TOOvector<Ul,Ul,0>::TOOvector ----
+template <class T, class U, int N>
+TOOvector<T, U, N>::TOOvector() {
+    data = 0;
+    count = 0;
+    max = 0;
+}
+
+// ---- 0x8002E0E4 TOOvector<Ul,Ul,0>::~TOOvector (deleting when the flag is > 0) ----
+template <class T, class U, int N>
+TOOvector<T, U, N>::~TOOvector() {
+    SetMaxSize(0);
+    data = 0;
+}
+
+// explicit instantiations: nothing in this file uses the vector, the members are emitted here for their callers
+template TOOvector<unsigned long, unsigned long, 0>::TOOvector();
+template TOOvector<unsigned long, unsigned long, 0>::~TOOvector();
+
 
 // pt_RefsReadFileTmpWPos: reads the reference table (12-byte entries) and byte-swaps it. Returns the buffer.
 // NONMATCHING: 98% frame 8 bytes larger than the original; alloc-path table lookup scheduled differently
@@ -201,7 +231,10 @@ void RefsReadFileHeaderAsyncCB(long arg, void* st) {
     s->cb(arg, st);
 }
 
-// NONMATCHING: 81% by-value i64_ temporaries (x, y, pos copy) go through other stack slots
+// Starts the async read of a file's reference table: the table (hdr->w2 bytes, 12-byte entries) sits after the
+// 0x20-byte file header and the hdr->w0 data bytes; the callback byte-swaps it and calls d(arg, state).
+// NONMATCHING: 86.7% logic verified block by block; same stack slots, only the hi/lo store order of the by-value
+// i64_ copies and the scheduling around them differ (project-wide open issue, see time_8003DF10.cpp)
 long BIG::RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned long b, i64_ c, void* d) {
     if (hdr->w2 == 0) {
         return 0;
@@ -212,15 +245,12 @@ long BIG::RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned lon
     lbl_804A57C0.count = hdr->w2 / 12;
     lbl_804A57C0.entries = (unsigned long*)a;
     lbl_804A57C0.cb = (void (*)(long, void*))d;
-    i64_ x = i64_64Add32(c, 0x20);
-    c = x;
-    i64_ y = i64_64Add32(x, hdr->w0);
-    c = y;
-    if (a == 0) {
-        return 0;
+    c = i64_64Add32(c, 0x20);
+    c = i64_64Add32(c, hdr->w0);
+    if (a != 0) {
+        return v6(a, hdr->w2, c, RefsReadFileHeaderAsyncCB, &lbl_804A57C0);
     }
-    i64_ yy = y;
-    return v6(a, hdr->w2, &yy, RefsReadFileHeaderAsyncCB, &lbl_804A57C0);
+    return 0;
 }
 
 extern "C" void* __ct__5BIG_SFv(void* self) {
@@ -271,32 +301,28 @@ long BIG_S::b_IOReadBigFile(void* dst, unsigned long n) {
     return fn_8003D550(vf28()->handle, dst, n);
 }
 
-// NONMATCHING: 99.6% i64_ copy stores hi/lo in the other order
+// NONMATCHING: 99.6% by-value i64_ argument copy stores lo before hi (project-wide open issue)
 long BIG_S::b_IOReadBigFileAsync(void* dst, unsigned long n, i64_ pos, void* cb, void* state) {
-    i64_ p = pos;
-    return fn_8003DA60(vf28()->handle, &p, dst, n, cb, state);
+    return fn_8003DA60(vf28()->handle, pos, dst, n, cb, state);
 }
 
 long BIG_S::b_IOWriteBigFile(void* src, unsigned long n) {
     return fn_8003DCE0(vf28()->handle, src, n);
 }
 
-// NONMATCHING: 99.5% i64_ copy stores hi/lo in the other order
+// NONMATCHING: 99.5% by-value i64_ argument copy stores lo before hi (project-wide open issue)
 i64_ BIG_S::i64_IOSeekBigFile(i64_ pos, unsigned long mode) {
-    i64_ p = pos;
-    return fn_8003DD08(vf28()->handle, &p, mode);
+    return fn_8003DD08(vf28()->handle, pos, mode);
 }
 
-// NONMATCHING: 99.5% i64_ copy stores hi/lo in the other order
+// NONMATCHING: 99.5% by-value i64_ argument copy stores lo before hi (project-wide open issue)
 void BIG_S::b_IOLockBigFile(i64_ pos, unsigned long a, unsigned long b) {
-    i64_ p = pos;
-    fn_8003DDC4(vf28()->handle, &p, a, b);
+    fn_8003DDC4(vf28()->handle, pos, a, b);
 }
 
-// NONMATCHING: 99.5% i64_ copy stores hi/lo in the other order
+// NONMATCHING: 99.5% by-value i64_ argument copy stores lo before hi (project-wide open issue)
 void BIG_S::b_IOUnlockBigFile(i64_ pos, unsigned long a) {
-    i64_ p = pos;
-    fn_8003DDCC(vf28()->handle, &p, a);
+    fn_8003DDCC(vf28()->handle, pos, a);
 }
 
 extern "C" unsigned long fn_8002E8F0(void* self, unsigned long* p) {

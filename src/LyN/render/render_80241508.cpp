@@ -99,8 +99,116 @@ struct K3D_GraphicInstance {
 };
 struct K3D_material;
 
+struct BV_OOBox;
+struct MTH_tt_Box;
+template <class T> struct TOOdynpool {
+    struct PoolHeader {               // one pool page
+        unsigned long freeHead;       // 0x00
+        unsigned long cap;            // 0x04
+        unsigned long used;           // 0x08
+        char* items;                  // 0x0c
+        T* po_AllocItem();
+    };
+};
+typedef TOOdynpool<BV_OOBox>::PoolHeader EFPage;
+struct EFPool {                       // TOOvector of pool pages (BV_OOBox pool at lbl_8054DB48)
+    EFPage** pages;                   // 0x00
+    unsigned long count;              // 0x04
+    unsigned long max;                // 0x08
+    unsigned long perPage;            // 0x0c
+    unsigned long align;              // 0x10
+};
+extern EFPool* lbl_8054DB48;
+
+struct EFHeap { char p0[0x24]; void* w24; };
+struct EFTab {                        // 0x10c material table: h02 entries at arr, enable at +0xc
+    unsigned short h00;
+    unsigned short h02;
+    void** arr;
+    unsigned long w08;
+    unsigned long en0c;
+};
+struct EFMask { char p0[0x18]; unsigned long m18; };
+struct EFIdx { unsigned short hi; unsigned short idx; };
+struct EFStream {                     // index stream reached through the format object
+    char p0[0xc];
+    unsigned long fmt;                // 0x0c 1/2/4 bytes per index
+    char p10[4];
+    unsigned char* data;              // 0x14
+};
+class EFFmt_vt {                      // index-buffer object (0x2c bytes): virtual slot +0x14
+public:
+    virtual void f0(); virtual void f1(); virtual void f2();
+    virtual void f3(unsigned long a, unsigned long n, unsigned long fmt, long b, unsigned long c);
+};
+struct EFFmt {
+    char p0[0xc];
+    EFStream** streams;               // 0x0c
+    unsigned short h10;               // 0x10
+    char p12[2];
+    unsigned long b14 : 8;            // 0x14 top byte (cleared on creation)
+    unsigned long w14 : 24;
+};
+struct EFSeg {                        // 0x1d4 effect description
+    char p0[0xc];
+    union { unsigned long n0c; unsigned short h0c; };   // 0x0c count (mode 3) / two-sided flag (mode 6)
+    unsigned long n10;                // 0x10
+};
+
+class EFBV {                          // BV_BoundingVolume view: kind word at +0, vptr at +4, Clone at slot +8
+public:
+    unsigned long kind;
+    virtual EFBV* Clone();
+};
+class EFDel {                         // objects deleted through their virtual destructor (slot +0x08)
+public:
+    virtual ~EFDel();
+};
+class EFVis_vt {                      // K3D_EFFects vtable view: slot +0x4c = index 17
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16();
+    virtual long f17(unsigned long a, unsigned long b);
+};
+
 class K3D_EFFects {
 public:
+    void* vptr;                       // 0x00
+    char p04[0x10];
+    BV_BoundingVolume* bv14;          // 0x14
+    char p18[0x08];
+    void* vb20;                       // 0x20 vertex buffer
+    char box24[0x24];                 // 0x24 MTH_tt_Box
+    K3D_VertexFormat* fmt48;          // 0x48
+    char vi4c[0x14];                  // 0x4c K3D_VisualInstance
+    unsigned long w60;                // 0x60
+    char p64[0x104 - 0x64];
+    void* self104;                    // 0x104
+    char p108[4];
+    EFTab* tab10c;                    // 0x10c
+    char p110[0x119 - 0x110];
+    unsigned char b119;               // 0x119
+    unsigned char b11a;               // 0x11a
+    char p11b[3];
+    unsigned char b11e;               // 0x11e
+    char p11f[0x194 - 0x11f];
+    K3D_VertexFormat* fmt194;         // 0x194
+    char p198[0x1cc - 0x198];
+    EFFmt* ib1cc;                     // 0x1cc
+    EFIdx* idx1d0;                    // 0x1d0
+    EFSeg* seg1d4;                    // 0x1d4
+    unsigned char mode1d8;            // 0x1d8 1 = static, 2 = dynamic vertex buffer
+    char p1d9[3];
+    unsigned long n1dc;               // 0x1dc
+    unsigned long n1e0;               // 0x1e0 material index count
+    unsigned long n1e4;               // 0x1e4 vertex count
+    unsigned long n1e8;               // 0x1e8 index count
+    char p1ec[0x1f4 - 0x1ec];
+    unsigned short h1f4;              // 0x1f4 material index
+    unsigned short prim1f6;           // 0x1f6 primitive layout (2, 3, 4, 6)
+
     void Clear();
     void ReleaseContent();
     bool DestroyBuffers();
@@ -115,7 +223,7 @@ public:
 
 extern "C" void __dt__10K3D_visualFv(void* self, long flag);
 extern "C" void __dt__18K3D_VisualInstanceFv(void* self, long flag);
-extern "C" void fn_80241E54(void* self);
+extern "C" void fn_80241E54(K3D_EFFects* self);
 extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" void fn_800403C4(void* heap, void* p);
@@ -131,6 +239,12 @@ extern "C" void fn_802768A4(void* obj, unsigned long a, unsigned long b, unsigne
 extern "C" long fn_80031E0C(void* self);
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void __ct__10K3D_visualFv(void* self);
+extern "C" void __ct__18K3D_VisualInstanceFv(void* self);
+extern "C" void* __ct__8BV_OOBoxFv(void* self);
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* user);
+extern "C" long fn_800179D0(void* vec, unsigned long n);
+void MTH_SetDefaultBox(MTH_tt_Box* b);
 void LOA_AddRefToAddress(void* p, long n);
 
 static inline void VCallArg(void* o, unsigned long off, long a) {
@@ -220,38 +334,119 @@ void K3D_material_WiiSubsurface::ApplyStrengthToSubsurfaceLevel_End(unsigned cha
     *(ABGR_*)((char*)this->desc + 0xa0) = *saved;
 }
 
-// 0x802418A4 K3D_EFFects::K3D_EFFects(): not written (pool allocation loop with TOO dynpool calls, not verified).
+// 0x802418A4 K3D_EFFects::K3D_EFFects(): base ctors, zeroed state, default box, and a BV_OOBox from the
+// TOOdynpool at lbl_8054DB48 (inlined "new BV_OOBox": try every page, else allocate a page (header 0x10 rounded
+// to the pool alignment + perPage items of 0x28 bytes, free list 0,1,2..,-1), append it to the page vector
+// (grow x1.5+4, at most x2, at least 4) and allocate from the last page).
+// NONMATCHING: 98.8% self and the zero/page-offset temporary swap saved registers r29/r30 (logic verified)
+extern "C" K3D_EFFects* __ct__11K3D_EFFectsFv(K3D_EFFects* self) {
+    EFPool* h;
+    EFPage* pg;
+    void* q;
+    void* p;
+    unsigned long i;
+    unsigned long size;
+    unsigned long hdr;
+    unsigned long align;
+    __ct__10K3D_visualFv(self);
+    self->vptr = __vt__11K3D_EFFects;
+    self->vb20 = 0;
+    self->fmt48 = 0;
+    __ct__18K3D_VisualInstanceFv(self->vi4c);
+    self->ib1cc = 0;
+    self->idx1d0 = 0;
+    self->self104 = self;
+    self->tab10c = 0;
+    self->mode1d8 = 3;
+    memset(&self->n1dc, 0, 0x2c);
+    memset(self->box24, 0, 0x24);
+    MTH_SetDefaultBox((MTH_tt_Box*)self->box24);
 
-// 0x80241B24 K3D_EFFects::~K3D_EFFects(): NONMATCHING, deleting-dtor glue and vptr store not verified.
-// NONMATCHING: 96% vptr store and deleting-dtor glue differ from the original
-extern "C" K3D_EFFects* __dt__11K3D_EFFectsFv(K3D_EFFects* self, short flag) {
-    if (self == 0) return self;
-    *(void**)self = __vt__11K3D_EFFects;
-    self->ReleaseContent();
-    __dt__18K3D_VisualInstanceFv((char*)self + 0x4c, -1);
-    __dt__10K3D_visualFv(self, 0);
-    if (flag > 0) fn_800403C4(lbl_804A807C, self);
+    h = lbl_8054DB48;
+    for (i = 0; i < h->count; i++) {
+        p = h->pages[i]->po_AllocItem();
+        if (p) { q = p; goto found; }
+    }
+    {
+        align = h->align;
+        unsigned long rem = 0x10 % align;
+        hdr = (rem ? (align - rem) : 0) + 0x10;
+        size = hdr + h->perPage * 0x28;
+        pg = (EFPage*)fn_800401B0(lbl_804A807C, size, align, ((EFHeap*)fn_80007368(lbl_804A807C))->w24);
+        if (pg) {
+            char* items;
+            unsigned long pb = h->perPage;
+            pg->freeHead = 0;
+            pg->cap = pb;
+            pg->used = 0;
+            items = (char*)pg + hdr;
+            if (items) pg->items = items;
+            else pg->items = (char*)pg + 0x10;
+            char* it = pg->items;
+            for (unsigned long k = 0; k < pb - 1; k++) {
+                *(unsigned long*)it = k + 1;
+                it += 0x28;
+            }
+            *(long*)it = -1;
+        }
+        long ok;
+        if (h->pages == 0 || h->count == h->max) {
+            unsigned long cap = h->max;
+            unsigned long nc = cap * 3 / 2 + 4;
+            if (nc > cap * 2) nc = cap * 2;
+            if (nc < 4) nc = 4;
+            ok = fn_800179D0(h, nc);
+        } else {
+            ok = 1;
+        }
+        if (ok) {
+            h->pages[h->count] = pg;
+            size = h->count + 1;
+            if (size > h->max) fn_800179D0(h, size);
+            h->count = size;
+        }
+        unsigned long last = h->count - 1;
+        q = h->pages[last]->po_AllocItem();
+    }
+found:
+    BV_OOBox* obj = q ? (BV_OOBox*)__ct__8BV_OOBoxFv(q) : (BV_OOBox*)q;
+    self->bv14 = (BV_BoundingVolume*)obj;
+    ((K3D_GraphicInstance*)self->vi4c)->SetBV((BV_BoundingVolume*)obj);
+    self->w60 = 0xC42F5;
+    self->w60 &= ~4UL;
+    self->w60 &= ~0x80UL;
+    self->b11a = 1;
+    self->b119 = 3;
+    self->b11e = 0;
     return self;
 }
 
-// 0x80241BA0 DestroyBuffers
-// NONMATCHING: 95% scheduling of the NULL checks and the store of the buffer pointers
+// 0x80241B24 K3D_EFFects::~K3D_EFFects() (deleting when del > 0)
+extern "C" K3D_EFFects* __dt__11K3D_EFFectsFv(K3D_EFFects* self, short del) {
+    if (self) {
+        self->vptr = __vt__11K3D_EFFects;
+        self->ReleaseContent();
+        __dt__18K3D_VisualInstanceFv(self->vi4c, -1);
+        __dt__10K3D_visualFv(self, 0);
+        if (del > 0) fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
+}
+
+// 0x80241BA0 DestroyBuffers: index-buffer object (virtual delete), vertex buffer (released to the manager
+// when static/dynamic), material index table.
 bool K3D_EFFects::DestroyBuffers() {
-    void* o = EF_PTR(this, 0x1cc);
-    if (o) {
-        VCallArg(o, 8, 1);
-        EF_PTR(this, 0x1cc) = 0;
+    if (ib1cc) {
+        delete (EFDel*)ib1cc;
+        ib1cc = 0;
     }
-    void* p = EF_PTR(this, 0x20);
-    if (p) {
-        unsigned char t = (unsigned char)(EF_U8(this, 0x1d8) - 1);
-        if (t <= 1) fn_80275464(*(void**)((char*)lbl_8054E178 + 0x8e0), p);
-        EF_PTR(this, 0x20) = 0;
+    if (vb20) {
+        if (mode1d8 == 1 || mode1d8 == 2) fn_80275464(*(void**)((char*)lbl_8054E178 + 0x8e0), vb20);
+        vb20 = 0;
     }
-    void* q = EF_PTR(this, 0x1d0);
-    if (q) {
-        fn_800403C4(lbl_804A807C, q);
-        EF_PTR(this, 0x1d0) = 0;
+    if (idx1d0) {
+        fn_800403C4(lbl_804A807C, idx1d0);
+        idx1d0 = 0;
     }
     return true;
 }
@@ -277,30 +472,28 @@ void K3D_EFFects::ReleaseContent() {
 }
 
 // 0x80241CD8 Destroy
-// NONMATCHING: 91% call-site order and null checks around the virtual delete call
 void K3D_EFFects::Destroy() {
     if (fn_80031E0C(this)) {
         ReleaseContent();
-        if (this) VCallArg(this, 8, 1);
+        delete (EFDel*)this;
     }
 }
 
-// 0x80241D34 GetRenderMask (the two parameters are not read by the original)
-// NONMATCHING: 88% loop codegen (pool index selection), logic exact
+// 0x80241D34 GetRenderMask: OR of the render masks of the materials used (the parameters are not read).
+// 0x2002 when the material table or the index table is missing.
+// NONMATCHING: 99.4% table pointer / entry count registers r5/r6 swapped in the loop (logic verified)
 unsigned long K3D_EFFects::GetRenderMask(K3D_VisualInstance* vi, K3D_material* mat) {
+    EFTab* t = tab10c;
     unsigned long mask = 0;
-    void* p = EF_PTR(this, 0x10c);
-    if (p == 0 || EF_U16(p, 2) == 0) return 0x2002;
-    if (EF_PTR(this, 0x1d0) == 0) return 0x2002;
-    if (EF_PTR(p, 0xc)) fn_8022AC14(p);
-    unsigned long n = EF_U32(this, 0x1e0);
-    for (unsigned long i = 0; i < n; ++i) {
-        unsigned short ix = EF_U16((char*)EF_PTR(this, 0x1d0) + i * 4, 2);
-        unsigned short pc = EF_U16(p, 2);
-        void* obj;
-        if (ix < pc) obj = ((void**)EF_PTR(p, 4))[ix];
-        else obj = ((void**)EF_PTR(p, 4))[pc - 1];
-        if (obj) mask |= EF_U32(obj, 0x18);
+    if (t == 0 || t->h02 == 0) return 0x2002;
+    if (idx1d0 == 0) return 0x2002;
+    if (t->en0c) fn_8022AC14(t);
+    for (unsigned long i = 0; i < n1e0; i++) {
+        EFTab* t2 = tab10c;
+        EFMask* m;
+        if (idx1d0[i].idx >= t2->h02) m = (EFMask*)t2->arr[t2->h02 - 1];
+        else m = (EFMask*)t2->arr[idx1d0[i].idx];
+        if (m) mask |= m->m18;
     }
     return mask;
 }
@@ -312,100 +505,122 @@ unsigned long K3D_EFFects::UpdateVertexFormat() {
     return 0xb;
 }
 
-// 0x80241E54 FillIndexBuffer: index pattern 0,1,2,2,3,0 per quad; formats 1/2/4 bytes.
-#define EMIT6(fmt, data, v0, v1, v2, v3, v4, v5)                                                   \
-    if ((fmt) == 1) { data[0] = (v0); data[1] = (v1); data[2] = (v2); data[3] = (v3);             \
-                      data[4] = (v4); data[5] = (v5); data += 6; }                                    \
-    else if ((fmt) == 2) { unsigned short* h = (unsigned short*)data;                              \
-                      h[0] = (v0); h[1] = (v1); h[2] = (v2); h[3] = (v3); h[4] = (v4); h[5] = (v5); \
-                      data += 12; }                                                                 \
-    else if ((fmt) == 4) { unsigned long* w = (unsigned long*)data;                                 \
-                      w[0] = (v0); w[1] = (v1); w[2] = (v2); w[3] = (v3); w[4] = (v4); w[5] = (v5); \
-                      data += 24; }
-
-// NONMATCHING: 56% index-buffer fill loops: register allocation and loop shape differ
-extern "C" void fn_80241E54(void* self) {
-    void* ib = EF_PTR(self, 0x1cc);
-    void* y = *(void**)EF_PTR(ib, 0xc);
-    unsigned char* data = (unsigned char*)EF_PTR(y, 0x14);
-    unsigned short mode = EF_U16(self, 0x1f6);
-    if (mode == 2) {
-        unsigned long fmt = EF_U32(y, 0xc);
-        if (fmt == 1) {
+// 0x80241E54 FillIndexBuffer (R4 name inferred): writes the quad index pattern into the index stream
+// (1, 2 or 4 bytes per index). Layout 2: one quad 0,1,2,2,3,0. Layout 3: a strip of n0c+1 quads
+// b,b+1,b+3,b+3,b+2,b (b += 2). Layout 6: one or two (h0c == 1) strips of n10+1 quads b,b+2,b+3,b+3,b+1,b,
+// with b skipping one vertex pair between the strips.
+extern "C" void fn_80241E54(K3D_EFFects* self) {
+    EFStream* s = *self->ib1cc->streams;
+    unsigned char* data = s->data;
+    switch (self->prim1f6) {
+    case 2:
+        switch (s->fmt) {
+        case 1:
             data[0] = 0; data[1] = 1; data[2] = 2; data[3] = 2; data[4] = 3; data[5] = 0;
-        } else if (fmt == 2) {
-            unsigned short* h = (unsigned short*)data;
-            h[0] = 0; h[1] = 1; h[2] = 2; h[3] = 2; h[4] = 3; h[5] = 0;
-        } else if (fmt == 4) {
-            unsigned long* w = (unsigned long*)data;
-            w[0] = 0; w[1] = 1; w[2] = 2; w[3] = 2; w[4] = 3; w[5] = 0;
+            break;
+        case 2:
+            ((unsigned short*)data)[0] = 0; ((unsigned short*)data)[1] = 1; ((unsigned short*)data)[2] = 2;
+            ((unsigned short*)data)[3] = 2; ((unsigned short*)data)[4] = 3; ((unsigned short*)data)[5] = 0;
+            break;
+        case 4:
+            ((unsigned long*)data)[0] = 0; ((unsigned long*)data)[1] = 1; ((unsigned long*)data)[2] = 2;
+            ((unsigned long*)data)[3] = 2; ((unsigned long*)data)[4] = 3; ((unsigned long*)data)[5] = 0;
+            break;
         }
-        return;
-    }
-    if (mode == 3) {
-        unsigned long count = EF_U32(EF_PTR(self, 0x1d4), 0xc);
-        unsigned long base = 0;
-        for (unsigned long i = 0; i <= count; ++i) {
-            unsigned long fmt = EF_U32(y, 0xc);
-            unsigned long b = base;
-            EMIT6(fmt, data, (unsigned char)b, (unsigned char)(b + 1), (unsigned char)(b + 3),
-                  (unsigned char)(b + 3), (unsigned char)(b + 2), (unsigned char)b);
-            base += 2;
+        break;
+    case 3: {
+        for (unsigned long i = 0; i <= self->seg1d4->n0c; i++) {
+            switch (s->fmt) {
+            case 1:
+                data[0] = i * 2; data[1] = i * 2 + 1; data[2] = i * 2 + 3;
+                data[3] = i * 2 + 3; data[4] = i * 2 + 2; data[5] = i * 2;
+                data += 6;
+                break;
+            case 2:
+                ((unsigned short*)data)[0] = i * 2; ((unsigned short*)data)[1] = i * 2 + 1;
+                ((unsigned short*)data)[2] = i * 2 + 3; ((unsigned short*)data)[3] = i * 2 + 3;
+                ((unsigned short*)data)[4] = i * 2 + 2; ((unsigned short*)data)[5] = i * 2;
+                data += 0xc;
+                break;
+            case 4:
+                ((unsigned long*)data)[0] = i * 2; ((unsigned long*)data)[1] = i * 2 + 1;
+                ((unsigned long*)data)[2] = i * 2 + 3; ((unsigned long*)data)[3] = i * 2 + 3;
+                ((unsigned long*)data)[4] = i * 2 + 2; ((unsigned long*)data)[5] = i * 2;
+                data += 0x18;
+                break;
+            }
         }
-        return;
+        break;
     }
-    if (mode == 6) {
-        unsigned long outer = (EF_U16(EF_PTR(self, 0x1d4), 0xc) == 1) + 1;
+    case 6: {
         unsigned long base = 0;
-        for (unsigned long k = 0; k < outer; ++k) {
-            unsigned long count2 = EF_U32(EF_PTR(self, 0x1d4), 0x10);
-            for (unsigned long i = 0; i <= count2; ++i) {
-                unsigned long fmt = EF_U32(y, 0xc);
-                unsigned long b = base;
-                EMIT6(fmt, data, (unsigned char)b, (unsigned char)(b + 2), (unsigned char)(b + 3),
-                      (unsigned char)(b + 3), (unsigned char)(b + 1), (unsigned char)b);
+        unsigned long sides = (self->seg1d4->h0c == 1) + 1;
+        for (unsigned long k = 0; k < sides; k++) {
+            for (unsigned long i = 0; i <= self->seg1d4->n10; i++) {
+                switch (s->fmt) {
+                case 1:
+                    data[0] = base; data[1] = base + 2; data[2] = base + 3;
+                    data[3] = base + 3; data[4] = base + 1; data[5] = base;
+                    data += 6;
+                    break;
+                case 2:
+                    ((unsigned short*)data)[0] = base; ((unsigned short*)data)[1] = base + 2;
+                    ((unsigned short*)data)[2] = base + 3; ((unsigned short*)data)[3] = base + 3;
+                    ((unsigned short*)data)[4] = base + 1; ((unsigned short*)data)[5] = base;
+                    data += 0xc;
+                    break;
+                case 4:
+                    ((unsigned long*)data)[0] = base; ((unsigned long*)data)[1] = base + 2;
+                    ((unsigned long*)data)[2] = base + 3; ((unsigned long*)data)[3] = base + 3;
+                    ((unsigned long*)data)[4] = base + 1; ((unsigned long*)data)[5] = base;
+                    data += 0x18;
+                    break;
+                }
                 base += 2;
             }
             base += 2;
         }
+        break;
+    }
     }
 }
 
-// 0x80242124 CreateBuffers
-// NONMATCHING: 63% allocation order and vertex-buffer call sequence differ
+// 0x80242124 CreateBuffers: vertex buffer (dynamic or static, 0x18 bytes per vertex), a 4-byte material
+// index table and the index-buffer object (1- or 2-byte indices); layout 4 uses fn_802768A4, the others
+// are filled by fn_80241E54. Returns false when already created or empty.
 bool K3D_EFFects::CreateBuffers() {
-    unsigned long count = EF_U32(this, 0x1e4);
+    unsigned long count = n1e4;
     if (count == 0) return false;
-    if (EF_PTR(this, 0x1d0) != 0) return false;
-    if (EF_PTR(this, 0x1cc) != 0) return false;
-    if (EF_PTR(this, 0x20) == 0) {
-        void* mgr = *(void**)((char*)lbl_8054E178 + 0x8e0);
-        unsigned char t = EF_U8(this, 0x1d8);
-        if (t == 2) {
-            EF_PTR(this, 0x20) = fn_80276FD4(mgr);
-        } else if (t == 1) {
-            EF_PTR(this, 0x20) = ((K3D_VertexBufferManager_WII*)mgr)->CreateStatic(count * 0x18, 0);
+    if (idx1d0 != 0) return false;
+    if (ib1cc != 0) return false;
+    unsigned long size = count * 0x18;
+    if (vb20 == 0) {
+        unsigned char m = mode1d8;
+        if (m == 2) {
+            vb20 = fn_80276FD4(*(void**)((char*)lbl_8054E178 + 0x8e0));
+        } else if (m == 1) {
+            vb20 = ((K3D_VertexBufferManager_WII*)*(void**)((char*)lbl_8054E178 + 0x8e0))->CreateStatic(size, 0);
         }
     }
-    EF_PTR(this, 0x1d0) = fn_800400DC(lbl_804A807C, 4, EF_PTR(fn_80007368(lbl_804A807C), 0x24));
-    memset(EF_PTR(this, 0x1d0), 0, 4);
-    void* o = fn_800400DC(lbl_804A807C, 0x2c, EF_PTR(fn_80007368(lbl_804A807C), 0x24));
+    EFHeap* hp = (EFHeap*)fn_80007368(lbl_804A807C);
+    idx1d0 = (EFIdx*)fn_800400DC(lbl_804A807C, 4, hp->w24);
+    memset(idx1d0, 0, 4);
+    hp = (EFHeap*)fn_80007368(lbl_804A807C);
+    void* o = fn_800400DC(lbl_804A807C, 0x2c, hp->w24);
     if (o) o = fn_80275D18(o, 1, 1, 0);
-    EF_PTR(this, 0x1cc) = o;
-    EF_U32(o, 0x14) &= 0x00ffffffu;
-    unsigned long n = EF_U32(this, 0x1e8);
-    unsigned long idxSize = (n >= 0x100) ? 2 : 1;
-    if (EF_U16(this, 0x1f6) == 4) {
-        fn_802768A4(o, 0, n, idxSize, -1, 0);
+    ib1cc = (EFFmt*)o;
+    unsigned long fmt = (n1e8 < 0x100) ? 1 : 2;
+    ib1cc->b14 = 0;
+    if (prim1f6 == 4) {
+        fn_802768A4(ib1cc, 0, n1e8, fmt, -1, 0);
     } else {
-        (*(void (**)(void*, unsigned long, unsigned long, unsigned long, long, unsigned long))(*(char**)o + 0x14))(o, 0, n, idxSize, -1, 0);
+        ((EFFmt_vt*)ib1cc)->f3(0, n1e8, fmt, -1, 0);
         fn_80241E54(this);
     }
     return true;
 }
 
 // 0x802422B8 Duplicate
-// NONMATCHING: 99% register allocation
 void K3D_EFFects::Duplicate(K3D_EFFects* dst) {
     void* pool = EF_PTR(this, 0x10c);
     EF_PTR(dst, 0x10c) = pool;
@@ -417,8 +632,7 @@ void K3D_EFFects::Duplicate(K3D_EFFects* dst) {
         EF_PTR(dst, 0x14) = 0;
     }
     void* sbv = EF_PTR(this, 0x14);
-    void* (*clone)(void*) = *(void* (**)(void*))(*(char**)((char*)sbv + 4) + 8);
-    EF_PTR(dst, 0x14) = clone(sbv);
+    EF_PTR(dst, 0x14) = ((EFBV*)sbv)->Clone();
     dst->InitVisualInstance();
     EF_U8(dst, 0x119) = EF_U8(this, 0x119);
     EF_U8(dst, 0x11e) = EF_U8(this, 0x11e);
@@ -427,41 +641,35 @@ void K3D_EFFects::Duplicate(K3D_EFFects* dst) {
 }
 
 // 0x80242360 InitVisualInstance
-static inline K3D_GraphicInstance* EF_VisInst(const void* e) { return (K3D_GraphicInstance*)((char*)e + 0x4c); }
-// NONMATCHING: 81% the this+0x4c address is recomputed per call in the original
 void K3D_EFFects::InitVisualInstance() {
-    ((K3D_VisualInstance*)((char*)this + 0x4c))->ForceUseFirstRLI();
-    EF_VisInst(this)->SetMatrix(MTH_gt_TrMatrixIdentity);
-    EF_VisInst(this)->SetBV((BV_BoundingVolume*)EF_PTR(this, 0x14));
-    if (EF_PTR(this, 0x194) == 0) {
+    ((K3D_VisualInstance*)vi4c)->ForceUseFirstRLI();
+    ((K3D_GraphicInstance*)vi4c)->SetMatrix(MTH_gt_TrMatrixIdentity);
+    ((K3D_GraphicInstance*)vi4c)->SetBV(bv14);
+    if (fmt194 == 0) {
         K3D_VertexFormatManager* mgr = *(K3D_VertexFormatManager**)((char*)lbl_8054E178 + 0x19E58);
-        EF_PTR(this, 0x194) = mgr->GetVertexFormat(0xb);
+        fmt194 = mgr->GetVertexFormat(0xb);
     }
 }
 
-// 0x802423D0 Reinit
-// NONMATCHING: 95% register allocation and the vtable call sequence
+// 0x802423D0 Reinit: rebuild the buffers, then store the virtual (+0x4c) result in the visual instance.
 void K3D_EFFects::Reinit(K3D_VisualInstance* vi) {
-    void* a = EF_PTR(vi, 0xc0);
-    if (a) fn_8022ABB4(a);
+    if (*(void**)((char*)vi + 0xc0)) fn_8022ABB4(*(void**)((char*)vi + 0xc0));
     Clear();
     DestroyBuffers();
     fn_802448A4(this);
     CreateBuffers();
-    void* p = EF_PTR(this, 0x1d0);
-    if (p) EF_U16(p, 2) = EF_U16(this, 0x1f4);
-    EF_PTR(vi, 0x10) = VCall2(this, 0x4c, 0, 0);
+    if (idx1d0) idx1d0->idx = h1f4;
+    long r = ((EFVis_vt*)this)->f17(0, 0);
+    *(long*)((char*)vi + 0x10) = r;
 }
 
-// 0x80242464 Clear
-// NONMATCHING: 99% register allocation of the mask update
+// 0x80242464 Clear: reset the index object and the vertex-buffer write mask (keeps the top 2 bits).
 void K3D_EFFects::Clear() {
-    void* p = EF_PTR(this, 0x1cc);
-    if (p && EF_U16(p, 0x10) != 0) fn_802762D4(p);
-    unsigned char t = (unsigned char)(EF_U8(this, 0x1d8) - 1);
-    if (t <= 1) {
-        void* o = EF_PTR(this, 0x20);
-        if (o) EF_U32(o, 0x1c) = (EF_U32(o, 0x1c) & 0xfffffffcu) | 0x3fffffffu;
+    EFFmt* a = ib1cc;
+    if (a && a->h10) fn_802762D4(a);
+    if ((mode1d8 == 1 || mode1d8 == 2) && vb20) {
+        unsigned long* w = (unsigned long*)((char*)vb20 + 0x1c);
+        *w = (*w & 0xC0000000) | 0x3FFFFFFF;
     }
 }
 

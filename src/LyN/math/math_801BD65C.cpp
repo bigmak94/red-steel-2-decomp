@@ -7,12 +7,26 @@ class SLib_smp_instance;
 class SLib_smx_instance;
 class SLib_mic_instance;
 
+extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void fn_802A5A10(void* p);                 // global operator delete (not yet named)
+
+// Bytes per list slot: 0x10 in the sample list, 4 in the mixer / microphone lists.
+template <class T> struct SLib_ListSlot { enum { size = 4 }; };
+template <> struct SLib_ListSlot<SLib_smp_instance> { enum { size = 0x10 }; };
+
 class SLib {
 public:
+    // vptr, N slots, count (sizes 0x808 / 0x108 / 0x88)
     template <class T, int N> class InstanceList {
     public:
-        InstanceList() {}
+        InstanceList() {
+            count = 0;
+            memset(slots, 0, sizeof(slots));
+        }
         virtual ~InstanceList();
+        static void operator delete(void* p) { fn_802A5A10(p); }
+        char slots[N * SLib_ListSlot<T>::size];
+        unsigned long count;
     };
 };
 
@@ -69,8 +83,6 @@ extern "C" void Reinit__27SLib_sound_variable_managerFv(void* self);
 extern "C" void Destroy__12SLib_routingFP4SLib(void* self, void* slib);
 extern "C" void __dt__12SLib_routingFv(void* self, long flag);
 
-// Pool / user-visible placement: construct an object in place (its constructor stores the vptr).
-inline void* operator new(unsigned long, void* p) { return p; }
 
 // ---- 0x801BD65C: returns 0
 extern "C" long fn_801BD65C() { return 0; }
@@ -96,73 +108,82 @@ extern "C" void fn_801BD698() {}
 extern "C" void fn_801BD69C() {}
 extern "C" void fn_801BD6A0() {}
 
-// NONMATCHING: 62.7% placement new on the InstanceList members adds a null check per list (logic verified)
-// ---- 0x801BD6A4: SLib constructor (returns this)
-extern "C" char* fn_801BD6A4(char* self) {
-    *(void**)self = lbl_804501A0;
-    {
-        SLib::InstanceList<SLib_smp_instance, 128>& list = *(SLib::InstanceList<SLib_smp_instance, 128>*)(self + 0x08);
-        new (&list) SLib::InstanceList<SLib_smp_instance, 128>();
+// SLib constructor (SLib::SLib, still unnamed). Modelled as SLib_Body: the SLib vptr is stored first (base
+// SLib_VtHolder), then the three instance lists are constructed (vptr, count = 0, slots cleared), then the body.
+// Virtual slots of SLib used here (slot i at 8 + 4*i): 19 (+0x54) takes (index, -1).
+struct SLib_V {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18();
+    virtual void v19(unsigned long i, long v);
+};
+struct SLib_VtHolder {
+    void* vt;
+    SLib_VtHolder() { vt = lbl_804501A0; }
+};
+struct SLib_Body : SLib_VtHolder {
+    unsigned long x04;
+    SLib::InstanceList<SLib_smp_instance, 128> smp;   // +0x008
+    SLib::InstanceList<SLib_smx_instance, 64> smx;    // +0x810
+    SLib::InstanceList<SLib_mic_instance, 32> mic;    // +0x918
+    SLib_Body() {
+        char* self = (char*)this;
+        fn_80025884(self + 0x9AC);
+        *(unsigned long*)(self + 0x9F0) = 1;
+        *(float*)(self + 0x9DC) = 1.0f;
+        *(float*)(self + 0x9E0) = 1.0f;
+        *(float*)(self + 0x9E4) = 1.0f;
+        *(float*)(self + 0x9EC) = 10.0f;
+        *(unsigned long*)(self + 0x04) = 0;
+        *(unsigned long*)(self + 0x9F8) = 0;
+        *(unsigned long*)(self + 0x9D8) = 0;
+        *(unsigned long*)(self + 0x9A0) = 0;
+        *(unsigned long*)(self + 0x9A4) = 0;
+        *(unsigned long*)(self + 0x9E8) = 0;
+        lbl_8054E000 = 0;
+        lbl_8054E010 = 0;
+        lbl_8054E008 = 0;
+        *(unsigned long*)(self + 0xA3C) = 0;
+        memset(self + 0xA54, 0, 0x10);
+        *(unsigned long*)(self + 0xA68) = 0;
+        lbl_8054E004 = self;
+        *(float*)(self + 0x9D0) = 0.016666668f;
+        *(float*)(self + 0x9D4) = 0.016666668f;
+        *(unsigned long*)(self + 0x9A8) = 0;
+        for (unsigned long i = 0; i < 5; i++) {
+            ((SLib_V*)this)->v19(i, -1);
+        }
+        *(unsigned long*)(self + 0xA00) = 8;
+        *(unsigned long*)(self + 0x9FC) = 0;
+        *(unsigned long*)(self + 0xA64) = 0x00A00000;
+        *(unsigned long*)(self + 0xA34) = 0;
+        *(unsigned long*)(self + 0xA28) = 0;
+        *(unsigned long*)(self + 0xA2C) = 0;
+        memset(self + 0xA04, 0, 0x18);
+        *(float*)(self + 0xA1C) = 0.0f;
+        *(float*)(self + 0xA20) = 0.0f;
+        *(unsigned long*)(self + 0x9C8) = 0;
+        *(unsigned long*)(self + 0x9CC) = 0;
     }
-    *(unsigned long*)(self + 0x80C) = 0;
-    memset(self + 0x0C, 0, 0x800);
-    {
-        SLib::InstanceList<SLib_smx_instance, 64>& list = *(SLib::InstanceList<SLib_smx_instance, 64>*)(self + 0x810);
-        new (&list) SLib::InstanceList<SLib_smx_instance, 64>();
-    }
-    *(unsigned long*)(self + 0x914) = 0;
-    memset(self + 0x814, 0, 0x100);
-    {
-        SLib::InstanceList<SLib_mic_instance, 32>& list = *(SLib::InstanceList<SLib_mic_instance, 32>*)(self + 0x918);
-        new (&list) SLib::InstanceList<SLib_mic_instance, 32>();
-    }
-    *(unsigned long*)(self + 0x99C) = 0;
-    memset(self + 0x91C, 0, 0x80);
-    fn_80025884(self + 0x9AC);
-    *(unsigned long*)(self + 0x9F0) = 1;
-    *(float*)(self + 0x9DC) = 1.0f;
-    *(float*)(self + 0x9E0) = 1.0f;
-    *(float*)(self + 0x9E4) = 1.0f;
-    *(float*)(self + 0x9EC) = 10.0f;
-    *(unsigned long*)(self + 0x04) = 0;
-    *(unsigned long*)(self + 0x9F8) = 0;
-    *(unsigned long*)(self + 0x9D8) = 0;
-    *(unsigned long*)(self + 0x9A0) = 0;
-    *(unsigned long*)(self + 0x9A4) = 0;
-    *(unsigned long*)(self + 0x9E8) = 0;
-    lbl_8054E000 = 0;
-    lbl_8054E010 = 0;
-    lbl_8054E008 = 0;
-    *(unsigned long*)(self + 0xA3C) = 0;
-    memset(self + 0xA54, 0, 0x10);
-    *(unsigned long*)(self + 0xA68) = 0;
-    lbl_8054E004 = self;
-    *(float*)(self + 0x9D0) = 0.016666668f;
-    *(float*)(self + 0x9D4) = 0.016666668f;
-    *(unsigned long*)(self + 0x9A8) = 0;
-    for (unsigned long i = 0; i < 5; i++) {
-        void** vt = *(void***)self;
-        ((void (*)(void*, unsigned long, long))vt[0x54 / 4])(self, i, -1);
-    }
-    *(unsigned long*)(self + 0xA00) = 8;
-    *(unsigned long*)(self + 0x9FC) = 0;
-    memset(self + 0xA04, 0, 0x18);
-    *(unsigned long*)(self + 0xA64) = 0x00A00000;
-    *(unsigned long*)(self + 0xA34) = 0;
-    *(unsigned long*)(self + 0xA28) = 0;
-    *(unsigned long*)(self + 0xA2C) = 0;
-    *(float*)(self + 0xA1C) = 0.0f;
-    *(float*)(self + 0xA20) = 0.0f;
-    *(unsigned long*)(self + 0x9C8) = 0;
-    *(unsigned long*)(self + 0x9CC) = 0;
-    return self;
+};
+
+// ---- 0x801BD6A4: SLib constructor. The only caller (fn_801E4338, a derived constructor) passes the object in r3
+// and ignores the result. A placement new would add a null check on the object, which a real constructor does not
+// have; returning SLib_Body by value constructs it in place in the caller's r3 block with no check. The original
+// returns this (final mr r3,r29), which this form cannot produce.
+// NONMATCHING: 98.8% missing final mr r3,r29 (return this) - logic verified block by block
+#pragma always_inline on
+extern "C" SLib_Body fn_801BD6A4() {
+    return SLib_Body();
 }
 
+#pragma always_inline reset
 // ---- 0x801BD834: empty
 extern "C" void fn_801BD834() {}
 
 // 0x801BD838 / 0x801BD87C / 0x801BD8C0: InstanceList<smp,128> / <smx,64> / <mic,32> destructors, emitted from the
-// out-of-line template destructor above (the tool index cannot score names containing a comma).
+// out-of-line template destructor above (deleting form calls the class operator delete = fn_802A5A10).
 
 // ---- 0x801BD904: SLib destructor (returns this)
 extern "C" char* fn_801BD904(char* self, short flag) {
@@ -260,7 +281,18 @@ extern "C" char* __dt__15SLib_aux_slot_SFv(char* self, short flag) {
     return self;
 }
 
-// NONMATCHING: 99.8% virtual-call temporary in r6 instead of r12
+// Aux slot object: vptr at +0x00, slot 1 (+0x0C) = Init(SLib*, index).
+struct SLib_AuxV {
+    virtual void v0();
+    virtual void v1(char* slib, unsigned long index);
+};
+// Object with its vptr at +0x0C (vtable slot 7 = +0x24 used by AfterLoading).
+struct SLib_ObjVt0C {
+    char hdr[0xC];
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
+};
+
 // ---- 0x801BDC70: SLib::b_Create(unsigned long) (returns 1)
 extern "C" long fn_801BDC70(char* self) {
     Create__15SLib_InstanceIdFv(self);
@@ -288,7 +320,7 @@ extern "C" long fn_801BDC70(char* self) {
         char* a = (char*)fn_80076B78(0x634);
         if (a) a = (char*)__ct__15SLib_aux_slot_SFv(a);
         *(void**)(self + 0xA54 + i * 4) = a;
-        ((void (*)(void*, char*, unsigned long))(*(void***)*(char**)(self + 0xA54 + i * 4))[0x0C / 4])(*(char**)(self + 0xA54 + i * 4), self, i);
+        (*(SLib_AuxV**)(self + 0xA54 + i * 4))->v1(self, i);
     }
     char* s = (char*)fn_80076B78(0x20);
     if (s) s = (char*)__ct__27SLib_sound_variable_managerFv(s);
@@ -305,14 +337,13 @@ extern "C" void fn_801BDDA4(char* self) {
     Reinit__27SLib_sound_variable_managerFv(*(char**)(self + 0x9CC));
 }
 
-// NONMATCHING: 99.7% virtual-call temporary in r4 instead of r12
 // ---- 0x801BDDFC: SLib::AfterLoading()
 extern "C" void AfterLoading__4SLibFv(char* self) {
     for (unsigned long i = 0; i < *(unsigned long*)(self + 0x9B8); i++) {
         char* e = *(char**)(self + 0x9AC) + i * *(unsigned long*)(self + 0x9B0) + 4;
         char* obj = e ? *(char**)e : 0;
         if (!(*(unsigned short*)(obj + 0x06) & 1)) {
-            ((void (*)(void*))(*(void***)(obj + 0x0C))[0x24 / 4])(obj);
+            ((SLib_ObjVt0C*)obj)->v7();
         }
     }
 }

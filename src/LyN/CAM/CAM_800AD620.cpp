@@ -306,17 +306,24 @@ extern "C" void fn_800ADD3C(EFF* self) {
     fn_800ACCB8(self);
 }
 
-// NONMATCHING: 88% stack slots of out/a/b differ and field70 load is scheduled before the copies
+struct EFF_BBoxArg {                 // argument of the field70 virtual (slot +0x10): result + min/max
+    MTH_tt_Vector3 out;              // 0x00
+    MTH_tt_Vector3 a;                // 0x0C (copy of EFF+0x50)
+    MTH_tt_Vector3 b;                // 0x18 (copy of EFF+0x5C)
+};
+struct EFF_BoundBase { long x; };
+struct EFF_Bound : EFF_BoundBase {   // object at EFF+0x70: vptr at +4
+    virtual void fv0();
+    virtual void fv1();
+    virtual void Get(EFF_BBoxArg* arg);   // vtable +0x10
+};
+
 void EFF::ApplyAlways() {
-    MTH_tt_Vector3 out;
-    MTH_tt_Vector3 a;
-    MTH_tt_Vector3 b;
-    MTH_M_VecCopy(&a, &v50);
-    MTH_M_VecCopy(&b, &v5c);
-    void* o = field70;
-    if (o != 0) {
-        void** vt = *(void***)((char*)o + 4);
-        ((void (*)(void*, void*))vt[4])(o, &out);
+    EFF_BBoxArg arg;
+    MTH_M_VecCopy(&arg.a, &v50);
+    MTH_M_VecCopy(&arg.b, &v5c);
+    if (field70 != 0) {
+        ((EFF_Bound*)field70)->Get(&arg);
         ((K3D_GraphicInstance_*)((char*)this + 0x6c))->SetMatrix(0);
     }
     switch (type228) {

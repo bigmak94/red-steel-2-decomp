@@ -1,13 +1,13 @@
 // K3D material template tail, modifier list and instance factory at 0x8022BC48-0x8022C2D8.
 // Continues render_8022B7DC.cpp (K3D_material_template at 0x8022B7DC). Modifier list: head pointer at template +0x0c,
 // each modifier has its vtable at +0x0, next pointer at +0x08, owning template at +0x0c.
-// The __sinit_\K3D_material_template_instantiate_cpp at 0x8022C2D8 (fills lbl_804C1570 with the class names) is
-// generated from this file's name and is not written here.
+// The original unit is K3D_material_template_instantiate.cpp: its static initializer
+// __sinit_\K3D_material_template_instantiate_cpp (0x8022C2D8) fills the class-name table lbl_804C1570 (end of file).
 #include "LyN/lyn.h"
 
 extern char lbl_804A807C[0x480];                 // K3D heap manager
 extern float lbl_8054F080;                       // -1.0f
-extern const char* lbl_804C1570[14];            // class-name table filled by the static initializer (index 1..12)
+extern const char* lbl_804C1570[14];             // class-name table filled by the static initializer (index 1..12)
 
 extern "C" char* fn_80007368(void* heap);                                    // heap entry (+0x24 = user word)
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);    // heap allocation
@@ -233,3 +233,37 @@ extern "C" K3D_material_template* fn_8022C26C(const char* name) {
     }
     return 0;
 }
+
+// Class-name sources of the table (static members; the unnamed ones are the same getter of other material classes).
+class K3D_material_WiiMultiTex { public: static const char* spstr_GetClassName(); };
+class K3D_material_WiiPaint { public: static const char* spstr_GetClassName(); };
+class K3D_material_WiiBrush { public: static const char* spstr_GetClassName(); };
+class K3D_material_WiiRefraction { public: static const char* spstr_GetClassName(); };
+class K3D_material_WiiCartoon { public: static const char* spstr_GetClassName(); };
+class K3D_material_SimpleSprite { public: static const char* spstr_GetClassName(); };
+extern "C" const char* fn_80229E98();
+extern "C" const char* fn_802263C8();
+extern "C" const char* fn_80226A2C();
+extern "C" const char* fn_8022A6CC();
+extern "C" const char* fn_8022610C();
+extern "C" const char* fn_80226748();
+
+// Class names by K3D_material_template_Instansiate kind (0 and 13 stay NULL). Its dynamic initialization is the
+// unit's __sinit_\K3D_material_template_instantiate_cpp (scored on a copy of this file named
+// K3D_material_template_instantiate.cpp).
+const char* lbl_804C1570[14] = {
+    0,
+    K3D_material_WiiMultiTex::spstr_GetClassName(),
+    fn_80229E98(),
+    fn_802263C8(),
+    fn_80226A2C(),
+    K3D_material_WiiPaint::spstr_GetClassName(),
+    K3D_material_WiiBrush::spstr_GetClassName(),
+    K3D_material_WiiRefraction::spstr_GetClassName(),
+    fn_8022A6CC(),
+    K3D_material_WiiCartoon::spstr_GetClassName(),
+    fn_8022610C(),
+    fn_80226748(),
+    K3D_material_SimpleSprite::spstr_GetClassName(),
+    0,
+};
