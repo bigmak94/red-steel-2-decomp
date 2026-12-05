@@ -102,11 +102,11 @@ extern "C" char* fn_8007F030(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.7% the scheduler issues the two psq_l in the other order
 extern "C" char* lbl_8054DE18;      // VM stack data
 extern "C" char** lbl_8054DE1C;     // VM stack: pointer per slot
 extern "C" long lbl_8054DE20;       // VM stack: byte offset of the top
 extern "C" long lbl_8054DE24;       // VM stack: slot count
+// NONMATCHING: 98.7% the scheduler issues the two psq_l in the other order (offset 8 first)
 extern "C" void fn_8007F080(MTH_tt_Vector3* v) {
     register MTH_tt_Vector3* dst = (MTH_tt_Vector3*)(lbl_8054DE18 + lbl_8054DE20);
     register MTH_tt_Vector3* src = v;
