@@ -1,26 +1,25 @@
 // Render state and render list functions, 0x8028336C-0x8028443C (part of the render TU).
 // Render state record (K3D_RenderContext): color buffer pointers at +0x00 (index*4), buffer count at +0x11,
 // state count at +0x30, flags (u16) at +0x32, 0x10-byte records at +0x34, matrices at +0x74 / +0xB4 / +0xF4.
-// K3D (lbl_8054E178) is the global render object; its vtable slots are reached with K3D_VSLOT.
+// K3D (lbl_8054E178) is the global render object (K3D_S, virtual slots modelled as vfN fillers).
 // Render list (0x14 bytes): vtable at +0, TOOvector of GraphicInstance* at +4, index at +0x10.
 // Sorted list (0x394 bytes): float at +0x14, plane table of 0x2c-byte entries at +0 (index*0x2c), output base at +0x390.
 #include "LyN/lyn.h"
 
 extern char lbl_804A807C[0x480];              // K3D heap manager (see render_80229E98.cpp)
 extern long lbl_8054DD1C;                     // GX-side state word
-extern void* lbl_8054E178;                    // K3D render object
+struct K3D_S;
+extern K3D_S* lbl_8054E178;                   // K3D render object
 extern "C" void fn_800403C4(void* heap, void* p);                                  // free
 extern "C" void fn_80282494(void* dst, const void* src);                          // matrix copy
 extern "C" void fn_800679AC(long state, void* p, unsigned long mask);
-extern "C" void fn_80068264(void* base, unsigned long idx, unsigned long v);
+extern "C" void fn_80068264(void* base, unsigned long idx, unsigned long v, unsigned int a, unsigned int b);
 extern "C" void fn_800682B0(void* base, void* rect);                              // scissor rect
 extern "C" void* fn_80007368(void* heap);                                          // K3D heap stack
-extern "C" void fn_800400DC(void* heap, unsigned long size, unsigned long top);   // heap bookkeeping
+extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long top);  // heap alloc (size, current tag)
 extern "C" void fn_80216AAC(void* vec, unsigned long n);                           // GraphicInstance vector: set count
-float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
-// Virtual slot of an object: vtable pointer at +0, slot at byte offset `off` (0x94 -> entry 0x94/4).
-#define K3D_VSLOT(obj, off) (((void**)(*(void***)(obj)))[(off) / 4])
 
 struct K3D_GraphicInstance;
 struct K3D_VisualInstance;
@@ -43,7 +42,20 @@ struct K3D_RenderContext {
     void SetView(const MTH_tt_Matrix44& m);
 };
 
+// K3D render root (lbl_8054E178). Virtual slot at byte offset 8 + 4*index: 0x3C = vf13 (end of state setup),
+// 0x94 = vf35 (bind state record i), 0x98 = vf36 (enable mask of state records), 0xB0 = vf42 (bind color buffer).
 struct K3D_S {
+    virtual void vf0(); virtual void vf1(); virtual void vf2(); virtual void vf3(); virtual void vf4(); virtual void vf5(); virtual void vf6(); virtual void vf7(); virtual void vf8(); virtual void vf9(); virtual void vf10(); virtual void vf11(); virtual void vf12();
+    virtual void vf13();
+    virtual void vf14(); virtual void vf15(); virtual void vf16(); virtual void vf17(); virtual void vf18();
+    virtual void vf19(); virtual void vf20(); virtual void vf21(); virtual void vf22(); virtual void vf23();
+    virtual void vf24(); virtual void vf25(); virtual void vf26(); virtual void vf27(); virtual void vf28();
+    virtual void vf29(); virtual void vf30(); virtual void vf31(); virtual void vf32(); virtual void vf33();
+    virtual void vf34();
+    virtual void vf35(unsigned long i, void* rec);
+    virtual void vf36(unsigned long mask);
+    virtual void vf37(); virtual void vf38(); virtual void vf39(); virtual void vf40(); virtual void vf41();
+    virtual void vf42(unsigned long i, unsigned long a, void* buf);
     void SetProjMatrix(const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b);
     void SetViewMatrix(MTH_tt_Matrix44* m);
 };
@@ -52,15 +64,23 @@ struct K3D {
     void RLS_Alloc(unsigned char n, unsigned long flag);
 };
 
-struct K3D_RenderList {
-    virtual void vf04();
-    virtual void vf08();
-    virtual void vf0c();
+// Engine allocator base: array new/delete go through the K3D heap (lbl_804A807C) with the heap stack's current
+// tag (+0x24 of fn_80007368's record); operator delete[] is out of line (0x801C99D0).
+struct MEM_Allocator_S {
+    static void* operator new[](unsigned long size) {
+        return fn_800400DC(lbl_804A807C, size, *(unsigned long*)((char*)fn_80007368(lbl_804A807C) + 0x24));
+    }
+    static void operator delete[](void* p);
+};
+
+struct K3D_RenderList : MEM_Allocator_S {
+    virtual void vf04();                                      // slot 0x08: destructor
+    virtual int b_Create(unsigned long n);                    // slot 0x0C
+    virtual void vf0c();                                      // slot 0x10: Sort
     TOOvector<K3D_GraphicInstance*, unsigned long, 0> inst;   // +0x04
     long idx10;                                               // +0x10
     K3D_RenderList();
     ~K3D_RenderList();
-    int b_Create(unsigned long n);
     void Destroy();
     void Remove(K3D_GraphicInstance* gi);
     void AddSorted(K3D_VisualInstance* vi);
@@ -110,14 +130,16 @@ void K3D_RenderContext::SetScissor(unsigned int x0, unsigned int y0, unsigned in
 }
 
 // Stores a color buffer at slot idx of the context and updates the state at +0x10.
-// NONMATCHING: 46% the target keeps a subfic/subfe/andc mask chain that folds to a constant 0 argument; not reproduced
-extern "C" void fn_802833BC(char* self, unsigned long idx, void* tex) {
+// (R4: K3D_RenderContext::SetColorBuffer(idx, tex, a, b)). The state call receives a third argument that is
+// always 0 (`tex ? 0 : x*0`: the target computes it with a subfic/subfe/andc mask that the compiler only folds
+// late) and forwards a, b untouched in r6/r7; fn_80068264 itself only uses base and idx (count = max(idx+1)).
+extern "C" void fn_802833BC(char* self, unsigned long idx, void* tex, unsigned int a, unsigned int b) {
     *(void**)(self + idx * 4) = tex;
-    fn_80068264(self + 0x10, idx, 0);
+    fn_80068264(self + 0x10, idx, tex ? 0 : a * 0, a, b);
 }
 
 // Makes the render context active: copies its state to the K3D object and pushes its buffers and matrices.
-// NONMATCHING: 86% register use (target saves r27-r31) and the lbl_8054E178 reload order
+// Bit 2 of the state byte at +0x10 mirrors flag 0x10 of +0x32; flag != 0 passes mask 0x103 to the GX-side state.
 extern "C" void fn_802833DC(void* selfv, unsigned long flag) {
     char* self = (char*)selfv;
     unsigned short f = *(unsigned short*)(self + 0x32);
@@ -129,43 +151,38 @@ extern "C" void fn_802833DC(void* selfv, unsigned long flag) {
         *(unsigned long*)((char*)lbl_8054E178 + 0x88c) = *(unsigned short*)(*(char**)(self + 0x00) + 0xa);
     }
     unsigned long b = (*(unsigned short*)(self + 0x32) & 0x10) != 0;
-    unsigned long keep = 4 & (b - 1);                     // 4 when the 0x10 state bit is clear
-    unsigned long set = 4 & (0 - (unsigned long)(flag != 0));
-    unsigned char v = (unsigned char)(set | (*(unsigned char*)(self + 0x10) & ~keep));
-    *(unsigned char*)(self + 0x10) = v;
-    fn_800679AC(lbl_8054DD1C, self + 0x10, flag != 0 ? 0x103 : 0);
+    *(unsigned char*)(self + 0x10) = (unsigned char)((b ? 4 : 0) | (*(unsigned char*)(self + 0x10) & ~(b ? 0 : 4)));
+    fn_800679AC(lbl_8054DD1C, self + 0x10, flag ? 0x103 : 0);
     unsigned char n = *(unsigned char*)(self + 0x30);
-    ((void (*)(void*, unsigned long))K3D_VSLOT(lbl_8054E178, 0x98))(lbl_8054E178, (1u << n) - 1);
-    char* recs = self + 0x34;
+    lbl_8054E178->vf36((1u << n) - 1);
+    struct StateRec { char d[0x10]; };                     // 0x10-byte state records at +0x34
     unsigned long cnt = *(unsigned char*)(self + 0x30);
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < cnt; i++, off += 0x10) {
-        ((void (*)(void*, unsigned long, void*))K3D_VSLOT(lbl_8054E178, 0x94))(lbl_8054E178, i, recs + off);
+    StateRec* recs = (StateRec*)(self + 0x34);
+    for (unsigned long i = 0; i < cnt; i++) {
+        lbl_8054E178->vf35(i, &recs[i]);
     }
     if (*(unsigned short*)(self + 0x32) & 1) {
-        ((K3D_S*)lbl_8054E178)->SetProjMatrix((const MTH_tt_Matrix44*)(self + 0x74), (const MTH_tt_Matrix44*)(self + 0xB4));
+        lbl_8054E178->SetProjMatrix((const MTH_tt_Matrix44*)(self + 0x74), (const MTH_tt_Matrix44*)(self + 0xB4));
     }
     if (*(unsigned short*)(self + 0x32) & 2) {
-        ((K3D_S*)lbl_8054E178)->SetViewMatrix((MTH_tt_Matrix44*)(self + 0xF4));
+        lbl_8054E178->SetViewMatrix((MTH_tt_Matrix44*)(self + 0xF4));
     }
-    ((void (*)(void*))K3D_VSLOT(lbl_8054E178, 0x3c))(lbl_8054E178);
+    lbl_8054E178->vf13();
 }
 
 // Re-applies the matrices of a render context (flag 1 = projection, 2 = view) and runs the K3D end hook.
-// NONMATCHING: 99% register allocation of the lbl_8054E178 reload
 extern "C" void fn_80283554(void* selfv) {
     char* self = (char*)selfv;
     if (*(unsigned short*)(self + 0x32) & 1) {
-        ((K3D_S*)lbl_8054E178)->SetProjMatrix((const MTH_tt_Matrix44*)(self + 0x74), (const MTH_tt_Matrix44*)(self + 0xB4));
+        lbl_8054E178->SetProjMatrix((const MTH_tt_Matrix44*)(self + 0x74), (const MTH_tt_Matrix44*)(self + 0xB4));
     }
     if (*(unsigned short*)(self + 0x32) & 2) {
-        ((K3D_S*)lbl_8054E178)->SetViewMatrix((MTH_tt_Matrix44*)(self + 0xF4));
+        lbl_8054E178->SetViewMatrix((MTH_tt_Matrix44*)(self + 0xF4));
     }
-    ((void (*)(void*))K3D_VSLOT(lbl_8054E178, 0x3c))(lbl_8054E178);
+    lbl_8054E178->vf13();
 }
 
 // Clears the active bit (0x8) of a render context and unbinds its color buffers from the K3D object.
-// NONMATCHING: 99% register allocation of the loop counter
 extern "C" void fn_802835CC(void* selfv) {
     char* self = (char*)selfv;
     unsigned short f = *(unsigned short*)(self + 0x32);
@@ -173,8 +190,7 @@ extern "C" void fn_802835CC(void* selfv) {
         *(unsigned short*)(self + 0x32) = (unsigned short)(f & ~8);
         unsigned long n = *(unsigned char*)(self + 0x11);
         for (unsigned long i = 0; i < n; i++) {
-            ((void (*)(void*, unsigned long, unsigned long, void*))K3D_VSLOT(lbl_8054E178, 0xb0))(
-                lbl_8054E178, i, 0, *(void**)(self + i * 4));
+            lbl_8054E178->vf42(i, 0, *(void**)(self + i * 4));
         }
     }
 }
@@ -195,41 +211,35 @@ void K3D_RenderContext::SetView(const MTH_tt_Matrix44& m) {
 }
 
 // Renders the entries of a render list (count at +8, entry pointers at +4) through the object at +0x104.
-// NONMATCHING: 98% register allocation of the loop
-extern "C" void fn_802836B0(void* selfv, void* listv) {
-    char* list = (char*)listv;
-    unsigned long count = *(unsigned long*)(list + 0x8);
-    for (unsigned long i = 0; i < count; i++) {
-        char** data = *(char***)(list + 0x4);
-        char* e = data[i];
+// Filter at +0x104 (vf1 = slot 0xC: accept entry?) and per-entry visual at +0xBC (vf16 = slot 0x48: render).
+struct RLS_Filter { virtual void vf0(); virtual long vf1(void* e); };
+struct RLS_Visual {
+    virtual void vf0(); virtual void vf1(); virtual void vf2(); virtual void vf3(); virtual void vf4();
+    virtual void vf5(); virtual void vf6(); virtual void vf7(); virtual void vf8(); virtual void vf9();
+    virtual void vf10(); virtual void vf11(); virtual void vf12(); virtual void vf13(); virtual void vf14();
+    virtual void vf15(); virtual void vf16(void* e);
+};
+extern "C" void fn_802836B0(void* selfv, K3D_RenderList* list) {   // R4: K3D::RLS_Render(K3D_RenderList*)
+    unsigned long count = list->inst.count;
+    char* e;                                  // K3D_GraphicInstance (visual at +0xBC)
+    unsigned long i;
+    for (i = 0; i < count; i++) {
+        e = (char*)list->inst.data[i];
         if (*(void**)(e + 0xbc) != 0) {
-            char* o = *(char**)((char*)selfv + 0x104);
-            if (((void* (*)(void*, void*))K3D_VSLOT(o, 0xc))(o, e) != 0) {
-                char* q = *(char**)(e + 0xbc);
-                ((void (*)(void*, void*))K3D_VSLOT(q, 0x48))(q, e);
+            if ((*(RLS_Filter**)((char*)selfv + 0x104))->vf1(e) != 0) {
+                (*(RLS_Visual**)(e + 0xbc))->vf16(e);
             }
         }
     }
 }
 
 // Clears one entry of a render list array: its SetMaxSize(0) and data pointer.
-inline void RLS_ClearEntry(char* arr, unsigned long off) {
-    K3D_RenderList* e = (K3D_RenderList*)(arr + off);
+inline void RLS_ClearEntry(K3D_RenderList* e) {
     e->inst.SetMaxSize(0);
     e->inst.data = 0;
 }
 
-// Calls the entry's virtual slot 0xC with a size argument (entry init).
-inline void RLS_InitEntry(char* e, unsigned long arg) {
-    ((void (*)(void*, unsigned long))K3D_VSLOT(e, 0xc))(e, arg);
-}
-
-inline unsigned long RLS_HeapTop() {
-    return *(unsigned long*)((char*)fn_80007368(lbl_804A807C) + 0x24);
-}
-
 // Sets up the render list pools of the K3D object for n entries (flag: the second mode bit).
-// NONMATCHING: 76% the pool arrays use C++ new[]/delete[] (__nwa__ / __destroy_new_array) where the target calls fn_800400DC + __construct_new_array directly
 void K3D::RLS_Alloc(unsigned char n, unsigned long flag) {
     char* self = (char*)this;
     char* st = (char*)fn_80007368(lbl_804A807C);
@@ -239,19 +249,15 @@ void K3D::RLS_Alloc(unsigned char n, unsigned long flag) {
     *(unsigned long*)(st + c * 4) = 1;
 
     if (*(unsigned char*)(self + 0xd24) != 0) {
-        unsigned long off394 = 0;
-        unsigned long off14 = 0;
-        for (unsigned long i = 0; i < *(unsigned char*)(self + 0xd24); i++) {
-            RLS_ClearEntry(*(char**)(self + 0x8f4), off394);
-            RLS_ClearEntry(*(char**)(self + 0xc8c), off394);
-            RLS_ClearEntry(*(char**)(self + 0xcc8), off394);
-            RLS_ClearEntry(*(char**)(self + 0xcb0), off14);
-            RLS_ClearEntry(*(char**)(self + 0xcac), off14);
-            RLS_ClearEntry(*(char**)(self + 0xca8), off14);
-            RLS_ClearEntry(*(char**)(self + 0xca4), off14);
-            RLS_ClearEntry(*(char**)(self + 0xce0), off394);
-            off394 += 0x394;
-            off14 += 0x14;
+        for (int i = 0; i < *(unsigned char*)(self + 0xd24); i++) {
+            RLS_ClearEntry(&(*(K3D_RenderList_FrontToBack**)(self + 0x8f4))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList_BackToFront**)(self + 0xc8c))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList_BackToFront**)(self + 0xcc8))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList**)(self + 0xcb0))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList**)(self + 0xcac))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList**)(self + 0xca8))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList**)(self + 0xca4))[i]);
+            RLS_ClearEntry(&(*(K3D_RenderList_BackToFront**)(self + 0xce0))[i]);
         }
         delete[] *(K3D_RenderList_FrontToBack**)(self + 0x8f4);
         delete[] *(K3D_RenderList_BackToFront**)(self + 0xc8c);
@@ -264,36 +270,24 @@ void K3D::RLS_Alloc(unsigned char n, unsigned long flag) {
     }
     *(unsigned char*)(self + 0xd24) = n;
 
-    fn_800400DC(lbl_804A807C, n * 0x394 + 0x10, RLS_HeapTop());
     *(K3D_RenderList_FrontToBack**)(self + 0x8f4) = new K3D_RenderList_FrontToBack[n];
-    fn_800400DC(lbl_804A807C, n * 0x394 + 0x10, RLS_HeapTop());
     *(K3D_RenderList_BackToFront**)(self + 0xc8c) = new K3D_RenderList_BackToFront[n];
-    fn_800400DC(lbl_804A807C, n * 0x14 + 0x10, RLS_HeapTop());
     *(K3D_RenderList**)(self + 0xca4) = new K3D_RenderList[n];
-    fn_800400DC(lbl_804A807C, n * 0x14 + 0x10, RLS_HeapTop());
     *(K3D_RenderList**)(self + 0xcac) = new K3D_RenderList[n];
-    fn_800400DC(lbl_804A807C, n * 0x14 + 0x10, RLS_HeapTop());
     *(K3D_RenderList**)(self + 0xca8) = new K3D_RenderList[n];
-    fn_800400DC(lbl_804A807C, n * 0x14 + 0x10, RLS_HeapTop());
     *(K3D_RenderList**)(self + 0xcb0) = new K3D_RenderList[n];
-    fn_800400DC(lbl_804A807C, n * 0x394 + 0x10, RLS_HeapTop());
     *(K3D_RenderList_BackToFront**)(self + 0xcc8) = new K3D_RenderList_BackToFront[n];
-    fn_800400DC(lbl_804A807C, n * 0x394 + 0x10, RLS_HeapTop());
     *(K3D_RenderList_BackToFront**)(self + 0xce0) = new K3D_RenderList_BackToFront[n];
 
-    unsigned long off394b = 0;
-    unsigned long off14b = 0;
-    for (unsigned long i = 0; i < n; i++) {
-        RLS_InitEntry(*(char**)(self + 0x8f4) + off394b, 0xC8);
-        RLS_InitEntry(*(char**)(self + 0xc8c) + off394b, 0xC8);
-        RLS_InitEntry(*(char**)(self + 0xcc8) + off394b, 0xC8);
-        RLS_InitEntry(*(char**)(self + 0xca4) + off14b, 0x10);
-        RLS_InitEntry(*(char**)(self + 0xcac) + off14b, 0x1E);
-        RLS_InitEntry(*(char**)(self + 0xca8) + off14b, 0x1E);
-        RLS_InitEntry(*(char**)(self + 0xcb0) + off14b, 0x1E);
-        RLS_InitEntry(*(char**)(self + 0xce0) + off394b, 0x10);
-        off394b += 0x394;
-        off14b += 0x14;
+    for (int i = 0; i < n; i++) {
+        (*(K3D_RenderList_FrontToBack**)(self + 0x8f4))[i].b_Create(0xC8);
+        (*(K3D_RenderList_BackToFront**)(self + 0xc8c))[i].b_Create(0xC8);
+        (*(K3D_RenderList_BackToFront**)(self + 0xcc8))[i].b_Create(0xC8);
+        (*(K3D_RenderList**)(self + 0xca4))[i].b_Create(0x10);
+        (*(K3D_RenderList**)(self + 0xcac))[i].b_Create(0x1E);
+        (*(K3D_RenderList**)(self + 0xca8))[i].b_Create(0x1E);
+        (*(K3D_RenderList**)(self + 0xcb0))[i].b_Create(0x1E);
+        (*(K3D_RenderList_BackToFront**)(self + 0xce0))[i].b_Create(0x10);
     }
     *(unsigned char*)(self + 0xd20) = n;
     *(unsigned char*)(self + 0xd21) = (flag != 0);
@@ -355,20 +349,15 @@ void K3D_RenderList::Destroy() {
 }
 
 // Removes gi from the list: the last entry takes its slot, then the count drops by one.
-// NONMATCHING: 90% the counted loop is a plain loop, not bdnz
 void K3D_RenderList::Remove(K3D_GraphicInstance* gi) {
     if (inst.count == 0) return;
     K3D_GraphicInstance** last = inst.data + (inst.count - 1);
-    unsigned long n = ((unsigned long)((char*)last + 4 - (char*)inst.data)) >> 2;
-    K3D_GraphicInstance** p = inst.data;
-    if (p > last) return;
-    for (; n != 0; n--) {
+    for (K3D_GraphicInstance** p = inst.data; p <= last; p++) {
         if (*p == gi) {
             if (p < last) *p = *last;
             fn_80216AAC(&inst, inst.count - 1);
             return;
         }
-        p++;
     }
 }
 
@@ -378,8 +367,8 @@ void K3D_RenderList::AddSorted(K3D_VisualInstance* vi) {
     inst.x_Add(g);
 }
 
-// Partitions the entries lo..hi by key (descending) and returns the pivot position.
-// NONMATCHING: 94% the swap temporaries are placed differently by the compiler
+// Quicksort partition (Lomuto, pivot = hi): entries with key <= pivot go left, so the list is sorted by
+// ascending key. Returns the pivot position.
 K3D_RenderList_Sorted::ObjectInfo* K3D_RenderList_Sorted::po_PartitionInfos(ObjectInfo* lo, ObjectInfo* hi) {
     if (lo + 1 == hi) {
         if (lo->key > hi->key) {
@@ -393,7 +382,7 @@ K3D_RenderList_Sorted::ObjectInfo* K3D_RenderList_Sorted::po_PartitionInfos(Obje
     float pivot = hi->key;
     ObjectInfo* i = lo - 1;
     for (ObjectInfo* j = lo; j < hi; j++) {
-        if (j->key > pivot) {
+        if (j->key <= pivot) {
             i++;
             ObjectInfo t;
             t = *i;
@@ -401,12 +390,11 @@ K3D_RenderList_Sorted::ObjectInfo* K3D_RenderList_Sorted::po_PartitionInfos(Obje
             *j = t;
         }
     }
-    ObjectInfo* k = i + 1;
     ObjectInfo t;
-    t = *k;
-    *k = *hi;
+    t = *(i + 1);
+    *(i + 1) = *hi;
     *hi = t;
-    return k;
+    return i + 1;
 }
 
 // Copies the five words of an entry (pos, key, inst).
@@ -453,32 +441,26 @@ void K3D_RenderList_Sorted::AddSortingPlanes(unsigned short idx, K3D_GraphicInst
 }
 
 // Distributes the entries lo..hi over the planes of the tree (plane idx) and writes them to out.
-// NONMATCHING: 87% the count-loop of the leaf case and the float compare layout (cror) differ
+// Plane record (0x2C bytes at this + idx*0x2C): +0x28 side sign, +0x2C instance, +0x30/+0x32 child planes
+// (0xFFFF = none), +0x34 normal, +0x40 distance, +0x44 output index (u16).
 void K3D_RenderList_Sorted::SortInfosFromPlane(unsigned short idx, ObjectInfo* lo, ObjectInfo* hi, K3D_GraphicInstance**& out) {
     char* self = (char*)this;
     if (idx == 0xFFFF) {
+        // leaf: sort by key and append
         if (lo < hi) QuickSortInfos(lo, hi);
         K3D_GraphicInstance** cur = out;
-        unsigned long cnt = (unsigned long)((char*)(hi + 1) - (char*)lo) / 0x14;
-        if (lo <= hi) {
-            do {
-                ObjectInfo* p = lo;
-                lo++;
-                *cur = p->inst;
-                cur++;
-            } while (--cnt != 0);
+        while (lo <= hi) {
+            *cur++ = (lo++)->inst;
         }
         out = cur;
         return;
     }
     char* pl = self + (unsigned long)idx * 0x2c;
     float k = *(float*)(pl + 0x28);
+    // partition: entries on the positive side of the plane go to lo..left
     ObjectInfo* left = lo - 1;
     for (ObjectInfo* q = lo; q <= hi; q++) {
-        float dot = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3((const MTH_tt_Vector3*)(pl + 0x34), &q->pos);
-        float v = k * (*(float*)(pl + 0x40) + dot);
-        if (v >= 0.0f) continue;
-        {
+        if (k * (*(float*)(pl + 0x40) + MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)(pl + 0x34), &q->pos)) >= 0.0f) {
             left++;
             ObjectInfo t;
             t = *left;
@@ -489,31 +471,24 @@ void K3D_RenderList_Sorted::SortInfosFromPlane(unsigned short idx, ObjectInfo* l
     if (lo < left) {
         SortInfosFromPlane(*(unsigned short*)(pl + 0x30), lo, left, out);
     } else if (lo == left) {
-        if (*(unsigned short*)(pl + 0x30) == 0xFFFF) {
-            K3D_GraphicInstance** c = out;
-            *c = lo->inst;
-            out = c + 1;
-        } else {
+        if (*(unsigned short*)(pl + 0x30) != 0xFFFF) {
             SortInfosFromPlane(*(unsigned short*)(pl + 0x30), lo, lo, out);
+        } else {
+            *out++ = lo->inst;
         }
     } else {
         if (*(unsigned short*)(pl + 0x30) != 0xFFFF) AddSortingPlanes(*(unsigned short*)(pl + 0x30), out);
     }
 
-    K3D_GraphicInstance** base = *(K3D_GraphicInstance***)(self + 0x390);
-    *(unsigned short*)(pl + 0x44) = (unsigned short)(out - base);
-    K3D_GraphicInstance** c = out;
-    *c = *(K3D_GraphicInstance**)(pl + 0x2c);
-    out = c + 1;
+    *(unsigned short*)(pl + 0x44) = (unsigned short)(out - *(K3D_GraphicInstance***)(self + 0x390));
+    *out++ = *(K3D_GraphicInstance**)(pl + 0x2c);
     if (left + 1 < hi) {
         SortInfosFromPlane(*(unsigned short*)(pl + 0x32), left + 1, hi, out);
     } else if (left + 1 == hi) {
         if (*(unsigned short*)(pl + 0x32) != 0xFFFF) {
             SortInfosFromPlane(*(unsigned short*)(pl + 0x32), hi, hi, out);
         } else {
-            K3D_GraphicInstance** c2 = out;
-            *c2 = hi->inst;
-            out = c2 + 1;
+            *out++ = hi->inst;
         }
     } else {
         if (*(unsigned short*)(pl + 0x32) != 0xFFFF) AddSortingPlanes(*(unsigned short*)(pl + 0x32), out);

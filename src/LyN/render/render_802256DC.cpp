@@ -107,34 +107,31 @@ static inline float TexByte(unsigned long w, unsigned long sh) {
     return (float)(unsigned char)(w >> sh);
 }
 
-// NONMATCHING: 79.6% logic verified against the asm (all branches and table lookups); the target keeps this in r26
-// (savegpr_26) and computes the block address with 7 more register copies/reloads.
-// Four texels around (x, y): out[0] = (x, y) pair, out[1] = x+1 (or copy), out[2] = y+1 row, out[3] = both.
+// Texel pair p[0] / p[8] (the two 16-bit halves of a 4x4 block), shifts TXL_SHIFT[sel * 2 + 1] / [sel * 2].
+#define ITEM_TEXEL(c, p, sel)                                                                      (c).c3 = TexByte((p)[0], TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[(sel) * 2 + 1]);           (c).c0 = TexByte((p)[0], TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[(sel) * 2]);               (c).c1 = TexByte((p)[8], TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[(sel) * 2 + 1]);           (c).c2 = TexByte((p)[8], TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[(sel) * 2])
+
+// Four texels around (x, y) for bilinear interpolation: out[0] = (x, y), out[2] = next row (copy of out[0] when y is
+// outside [0, y limit)), out[1] / out[3] = next column of both rows (copies when x is outside [0, x limit)).
+// Texel words: 0x40-byte blocks of 4x4 texels, two texels per word; the parity of the column picks the shift pair.
+// The next row is +2 words inside a block, or +owner->w1C words when crossing to the next block row (y % 4 == 3);
+// the next column of an odd column is +1 word, or +15 words when crossing to the next block.
 void K3D_material_WiiBrush::Drawer::ItemTexelsForInterpo(ABGRf_* out, const long& x, const long& y) const {
     long px = (x > -1) ? x : x + 1;
     long py = (y > -1) ? y : y + 1;
-    WB_* t = (WB_*)owner;
-    long even = ((px % 2) == 0);
-    unsigned long* a = t->data18 + ((px >> 2) + (py >> 2) * t->bpr20) * 16 + (py % 4) * 2 + ((px % 4) >> 1);
-    unsigned long s0 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2];
-    unsigned long s1 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2 + 1];
-
-    out[0].c3 = TexByte(a[0], s1);
-    out[0].c0 = TexByte(a[0], s0);
-    out[0].c1 = TexByte(a[8], s1);
-    out[0].c2 = TexByte(a[8], s0);
-
-    unsigned long* b = a + ((y % 4) == 3 ? t->w1C : 2);
-    if (y > -1 && y < (long)t->yl24) {
-        out[2].c3 = TexByte(b[0], s1);
-        out[2].c0 = TexByte(b[0], s0);
-        out[2].c1 = TexByte(b[8], s1);
-        out[2].c2 = TexByte(b[8], s0);
+    long even = (px % 2) == 0;
+    long blk = ((px >> 2) + (py >> 2) * ((WB_*)owner)->bpr20) * 16;
+    long col = (px % 4) >> 1;
+    long row = (py % 4) * 2;
+    const unsigned long* a = ((WB_*)owner)->data18 + blk + col + row;
+    const unsigned long* b;
+    ITEM_TEXEL(out[0], a, even);
+    if (y > -1 && y < (long)((WB_*)owner)->yl24) {
+        b = a + ((y % 4) == 3 ? ((WB_*)owner)->w1C : 2);
+        ITEM_TEXEL(out[2], b, even);
     } else {
-        out[2] = out[0];
         b = a;
+        out[2] = out[0];
     }
-
     if (x > -1 && x < (long)((WB_*)owner)->xl22) {
         long odd = !even;
         if (odd) {
@@ -142,16 +139,8 @@ void K3D_material_WiiBrush::Drawer::ItemTexelsForInterpo(ABGRf_* out, const long
             a += k;
             b += k;
         }
-        unsigned long r0 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[odd * 2];
-        unsigned long r1 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[odd * 2 + 1];
-        out[1].c3 = TexByte(a[0], r1);
-        out[1].c0 = TexByte(a[0], r0);
-        out[1].c1 = TexByte(a[8], r1);
-        out[1].c2 = TexByte(a[8], r0);
-        out[3].c3 = TexByte(b[0], r1);
-        out[3].c0 = TexByte(b[0], r0);
-        out[3].c1 = TexByte(b[8], r1);
-        out[3].c2 = TexByte(b[8], r0);
+        ITEM_TEXEL(out[1], a, odd);
+        ITEM_TEXEL(out[3], b, odd);
     } else {
         out[1] = out[0];
         out[3] = out[2];
@@ -186,7 +175,8 @@ unsigned long K3D_material_WiiBrush::Drawer::BlendA(const float& a, const float&
 }
 
 // 0 for v <= 0, 255 for v >= 255, else round(v).
-// NONMATCHING: 98.8% only the float -> unsigned helper name differs (fn_802A61DC = __cvt_fp2unsigned); EQUIVALENT: only the float -> unsigned helper name differs (fn_802A61DC = __cvt_fp2unsigned, not yet named).
+// EQUIVALENT: runtime helper not yet named (98.8%: only `b fn_802A61DC` vs `b __cvt_fp2unsigned` differs; the float
+// constants differ only by label name).
 unsigned long K3D_material_WiiBrush::Drawer::RoundColor(const float& v) const {
     if (v <= 0.0f) {
         return 0;
@@ -212,34 +202,38 @@ void K3D_material_WiiBrush::DrawerR2L::DilateY(const unsigned short& a, const un
     DoDilateY(b, a, c, d);
 }
 
-// NONMATCHING: 89.1% logic verified; the target loads both bounds before the clamp compare and keeps this in r30.
+// Rows lo = min(a, b) .. hi: layer mode copies (row, c - d) pairs with columns c and c + d; no layer: CopyTexel(row, c + d,
+// row, c) where b_IsNewTexel. Note: lo <= b always holds, so hi is always b (when a > b only row b is processed);
+// the asm really compares lo, not a, with b.
 void K3D_material_WiiBrush::Drawer::DoDilateY(const unsigned short& a, const unsigned short& b,
                                               const unsigned short& c, const short& d) {
     WB_* o = (WB_*)owner;
     if (o->tex5C != 0) {
+        unsigned short hi = a;
+        unsigned short bv = b;
         unsigned short cmd = (unsigned short)(c - d);
         unsigned short cpd = (unsigned short)(c + d);
         if (cpd > o->h10) {
             return;
         }
-        unsigned short lo = (a <= b) ? a : b;
-        unsigned short hi = a;
-        if (lo <= b) {
-            hi = b;
+        unsigned short lo = (hi <= bv) ? hi : bv;
+        if (lo <= bv) {
+            hi = bv;
         }
         for (unsigned short yy = lo; yy <= hi; yy++) {
             CopyTexel(yy, c, yy, cmd);
             CopyTexel(yy, cpd, yy, cmd);
         }
     } else {
+        unsigned short hi = a;
+        unsigned short bv = b;
         unsigned short cpd = (unsigned short)(c + d);
         if (cpd > o->h10) {
             return;
         }
-        unsigned short lo = (a <= b) ? a : b;
-        unsigned short hi = a;
-        if (lo <= b) {
-            hi = b;
+        unsigned short lo = (hi <= bv) ? hi : bv;
+        if (lo <= bv) {
+            hi = bv;
         }
         for (unsigned short yy = lo; yy <= hi; yy++) {
             if (b_IsNewTexel((DrawUtils*)owner, yy, cpd)) {
@@ -335,7 +329,24 @@ unsigned long K3D_material_WiiCartoon::GetU32(unsigned long id) const {
 // Declared before po_Duplicate, defined after it (it is small and would be inlined into the caller).
 extern "C" void* fn_80225E20(void* self, unsigned long n);
 
-// NONMATCHING: 95.1% the vptr load is scheduled before the argument moves (logic identical).
+// Virtual slot 0x3C (index 13) of the material vtable: copy from another material.
+struct WC_VCopy_ {
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void CopyFrom(void* src, unsigned long flags);
+};
+
 K3D_material_WiiCartoon* K3D_material_WiiCartoon::po_Duplicate(unsigned long flags) {
     unsigned long* tab = fn_802CC540(0);
     char* heap = lbl_804A807C;
@@ -345,7 +356,7 @@ K3D_material_WiiCartoon* K3D_material_WiiCartoon::po_Duplicate(unsigned long fla
     if (p) {
         p = fn_80225E20(p, 1);
     }
-    ((void (*)(void*, void*, unsigned long))(*(void***)p)[15])(p, this, flags);
+    ((WC_VCopy_*)p)->CopyFrom(this, flags);
     return (K3D_material_WiiCartoon*)p;
 }
 

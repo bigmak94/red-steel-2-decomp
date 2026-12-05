@@ -6,9 +6,9 @@
 #include "LyN/lyn.h"
 
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 16 bytes: normal + distance
-struct WGL_tt_2DBV;
-struct WGL_tt_Viewport;
-struct WGL_HW_States { unsigned char w[0x208]; };
+struct WGL_tt_2DBV_ { float minX, minY, maxX, maxY; };
+struct WGL_tt_Viewport_ { unsigned short x, y, w, h; };
+struct WGL_HW_States { unsigned char w[0x200]; };   // 0x200: the EndObject frame leaves exactly 0x200 bytes
 struct K3D_material_atomic;
 struct K3D_RenderList;
 struct K3D_VisualInstance { char p0[0xc4]; unsigned long mask; };
@@ -31,7 +31,6 @@ extern K3D_S* lbl_8054E178;
 extern void* lbl_8054E1C8;
 extern char lbl_804A807C[0x480];
 extern char lbl_8045EE58[];
-extern char lbl_8042B678[];
 extern char __vt__32K3D_renderer_OcclusionSilhouette[];
 extern char __vt__30K3D_renderer_WiiRefractionOnce[];
 extern float lbl_8054F060;      // 0.0f
@@ -50,8 +49,9 @@ extern "C" void* __ct__21K3D_renderer_WiiWaterFv(void* self);
 extern "C" void* __ct__26K3D_renderer_WiiRefractionFv(void* self);
 extern "C" void* __ct__32K3D_renderer_OcclusionSilhouetteFv(void* self);
 extern "C" void* fn_80217728(void* self);
-extern "C" void fn_8006A830(void* sub, unsigned char* tag, void* table);
-extern "C" void fn_8020DD54(void* bv);
+extern "C" void fn_8006A830(void* sub, unsigned char* init, const char* name);   // feature flag init
+struct F4Byte_ { unsigned char v; char pad[3]; };   // flag default, passed by address in a 4-byte slot
+extern "C" void fn_8020DD54(WGL_tt_2DBV_* bv);
 extern "C" void fn_802920E4(void* obj, unsigned short x, unsigned short y, unsigned short w, unsigned short h);
 extern "C" void fn_802836B0(void* k3d, void* list);
 extern "C" void fn_8029B41C(void* k3d, unsigned long id);
@@ -63,21 +63,43 @@ extern "C" void GXSetProjection(void* mtx, unsigned long type);
 extern "C" void GXLoadPosMtxImm(void* mtx, unsigned long id);
 extern "C" void CameraLinearDepthBias__3K3DFf(void* k3d, float f);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
-void WGL_ComputeViewportFrom2DBV(WGL_tt_2DBV* bv, WGL_tt_Viewport* vp, float f);
+void WGL_ComputeViewportFrom2DBV(WGL_tt_2DBV_* bv, WGL_tt_Viewport_* vp, float f);
 void MTH_PlaneNormalyzeEqual(MTH_tt_Plane* p);
 extern "C" void* fn_8020F354(void* self, short del);
 extern "C" void fn_8020F3C8(void* self, void* list);
 
+// Virtual dispatch view of a renderer: slot i is at vtable offset 8 + 4*i.
+// 0 (0x08) deleting dtor, 4 (0x18) Destroy, 6 (0x20) render-list pass hook, 7 (0x24) post-pass hook,
+// 12 (0x38) per-material draw.
+struct K3D_rendererV {
+    virtual void Delete(long flags);    // deleting destructor
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void Destroy();
+    virtual void v5();
+    virtual void PassBegin(void* list);
+    virtual void PassEnd();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void DrawMaterial(K3D_material_atomic* mat, void* tmpl);
+};
+
 // ---------------------------------------------------------------------------------------------------------------
 extern "C" long fn_8020EC5C() { return 1; }        // b_InitHlsl (occlusion silhouette)
 extern "C" void fn_8020EC64() { }                  // PrepareObject
+
+inline AFX_S_OcclusionSilhouette* OS_AFX(unsigned long idx) {
+    return *(AFX_S_OcclusionSilhouette**)((char*)lbl_8054E178 + 0x1AFBC + idx * 4);
+}
 
 struct K3D_renderer_OcclusionSilhouette {
     void StartObject();
     void EndObject();
 };
 
-// NONMATCHING: 85% viewport clamp and stack-slot allocation differ
 void K3D_renderer_OcclusionSilhouette::StartObject() {
     StartObject__18K3D_renderer_BasicFv(this);
     if (*(long*)((char*)lbl_8054E178 + 0x1AFB4) == 0) return;
@@ -86,16 +108,15 @@ void K3D_renderer_OcclusionSilhouette::StartObject() {
         if (lbl_8054E178->AFX_b_PerObjectInit(12) == 0) return;
         idx = (*(unsigned long*)((char*)lbl_8054E178 + 0x1AFD4))++;
     }
-    AFX_S_OcclusionSilhouette* obj = *(AFX_S_OcclusionSilhouette**)((char*)lbl_8054E178 + 0x1AFBC + idx * 4);
-    unsigned short vp[4];
-    unsigned char bv[0x10];
-    obj->f10 = *(unsigned long*)((char*)lbl_8054E178 + 0x870);
-    obj->f14 = *(unsigned long*)((char*)lbl_8054E178 + 0x874);
-    fn_8020DD54(bv);
-    WGL_ComputeViewportFrom2DBV((WGL_tt_2DBV*)bv, (WGL_tt_Viewport*)vp, lbl_8054F060);
-    unsigned short x = vp[0] >= 2 ? vp[0] - 2 : 0;
-    unsigned short y = vp[1] >= 2 ? vp[1] - 2 : 0;
-    fn_802920E4(obj, x, y, vp[2] + 4, vp[3] + 4);
+    AFX_S_OcclusionSilhouette* o = OS_AFX(idx);
+    o->f10 = *(unsigned long*)((char*)lbl_8054E178 + 0x870);
+    o->f14 = *(unsigned long*)((char*)lbl_8054E178 + 0x874);
+    WGL_tt_2DBV_ bv;
+    WGL_tt_Viewport_ vp;
+    fn_8020DD54(&bv);
+    WGL_ComputeViewportFrom2DBV(&bv, &vp, 0.0f);
+    AFX_S_OcclusionSilhouette* obj = OS_AFX(idx);
+    fn_802920E4(obj, vp.x >= 2 ? vp.x - 2 : 0, vp.y >= 2 ? vp.y - 2 : 0, vp.w + 4, vp.h + 4);
     WGL_HW_States rs;
     AFX_SaveRS__FP13WGL_HW_States(&rs);
     obj->f34 = 0;
@@ -110,12 +131,11 @@ void K3D_renderer_OcclusionSilhouette::StartObject() {
     }
 }
 
-// NONMATCHING: 99.8% frame layout (one register fewer in target)
 void K3D_renderer_OcclusionSilhouette::EndObject() {
     EndObject__12K3D_rendererFv(this);
     unsigned long idx = lbl_8054E178->AFX_u32_PerObjectGetTypeIdx(12);
     if (idx == 0xffffffff) return;
-    AFX_S_OcclusionSilhouette* obj = *(AFX_S_OcclusionSilhouette**)((char*)lbl_8054E178 + 0x1AFBC + idx * 4);
+    AFX_S_OcclusionSilhouette* obj = OS_AFX(idx);
     WGL_HW_States rs;
     AFX_SaveRS__FP13WGL_HW_States(&rs);
     obj->f34 = 1;
@@ -125,12 +145,10 @@ void K3D_renderer_OcclusionSilhouette::EndObject() {
     AFX_RestoreRS__FP13WGL_HW_States(&rs);
 }
 
-// NONMATCHING: 94% vptr store scheduling (addi into r0 in target)
 extern "C" void* __dt__32K3D_renderer_OcclusionSilhouetteFv(void* self, short del) {
     if (self) {
         *(void***)self = (void**)__vt__32K3D_renderer_OcclusionSilhouette;
-        void** vt = *(void** volatile*)self;
-        ((void (*)(void*))vt[6])(self);
+        ((K3D_rendererV*)self)->Destroy();
         __dt__18K3D_renderer_BasicFv(self, 0);
         if (del > 0) fn_800403C4(lbl_804A807C, self);
     }
@@ -155,7 +173,7 @@ struct K3D {
     void Renderer_Destroy();
 };
 
-#define K3D_DeleteObj(p) (((void (*)(void*, long))((*(void***)(p))[2]))((p), 1))
+#define K3D_DeleteObj(p) (((K3D_rendererV*)(p))->Delete(1))
 
 long K3D::Renderer_b_Create() {
     void* p = fn_80076B78(0x50);
@@ -195,7 +213,6 @@ long K3D::Renderer_b_Create() {
     return 1;
 }
 
-// NONMATCHING: 97% register allocation of the delete chain
 void K3D::Renderer_Destroy() {
     void* p;
     if (r10c) K3D_DeleteObj(r10c);
@@ -242,7 +259,8 @@ struct K3D_renderer {
     void EndObject();
 };
 
-// NONMATCHING: 83% sub-object tag bytes and field store order
+// Feature flags USE_* (pooled string literals: one lis/addi base, then +0x10, +0x1c ...).
+#pragma pool_data on
 extern "C" void* __ct__12K3D_rendererFUl(void* self, unsigned long mask) {
     K3D_renderer* s = (K3D_renderer*)self;
     s->vptr = (void**)lbl_8045EE58;
@@ -255,27 +273,27 @@ extern "C" void* __ct__12K3D_rendererFUl(void* self, unsigned long mask) {
     s->f1c = 1;
     s->f20 = 0xff;
     s->f24 = 0;
-    unsigned char t0 = 0xfe;
-    fn_8006A830(&s->p28[0], &t0, lbl_8042B678 + 0x0);
-    unsigned char t1 = 0xfe;
-    fn_8006A830(&s->p28[4], &t1, lbl_8042B678 + 0x10);
-    unsigned char t2 = 0xfe;
-    fn_8006A830(&s->p28[8], &t2, lbl_8042B678 + 0x1c);
-    unsigned char t3 = 0xfe;
-    fn_8006A830(&s->p28[12], &t3, lbl_8042B678 + 0x28);
-    unsigned char t4 = 0xfe;
-    fn_8006A830(&s->p28[16], &t4, lbl_8042B678 + 0x34);
+    F4Byte_ t0, t1, t2, t3, t4;
+    t0.v = 0xfe;
+    fn_8006A830(&s->p28[0], &t0.v, "USE_INSTANCING");
+    t1.v = 0xfe;
+    fn_8006A830(&s->p28[4], &t1.v, "USE_RLI1");
+    t2.v = 0xfe;
+    fn_8006A830(&s->p28[8], &t2.v, "USE_RLI2");
+    t3.v = 0xfe;
+    fn_8006A830(&s->p28[12], &t3.v, "USE_GEOM0");
+    t4.v = 0xfe;
+    fn_8006A830(&s->p28[16], &t4.v, "USE_GEOM1");
     s->f40 = mask;
     s->f44 = 0;
     return self;
 }
+#pragma pool_data reset
 
-// NONMATCHING: 94% vptr store scheduling and return-value copy
 extern "C" void* fn_8020F354(void* self, short del) {
     if (self) {
         *(void***)self = (void**)lbl_8045EE58;
-        void** vt = *(void** volatile*)self;
-        ((void (*)(void*))vt[6])(self);
+        ((K3D_rendererV*)self)->Destroy();
         if (del > 0) fn_800403C4(lbl_804A807C, self);
     }
     return self;
@@ -283,12 +301,11 @@ extern "C" void* fn_8020F354(void* self, short del) {
 
 extern "C" void fn_8020F3C4() { }                  // K3D_renderer::Destroy (empty)
 
-// NONMATCHING: 91% vcall scheduling around the shadow hook
 extern "C" void fn_8020F3C8(void* self, void* list) {
     *(void**)((char*)lbl_8054E178 + 0x104) = self;
-    ((void (*)(void*, void*))((*(void***)self)[8]))(self, list);
+    ((K3D_rendererV*)self)->PassBegin(list);
     fn_802836B0(lbl_8054E178, list);
-    ((void (*)(void*))((*(void***)self)[9]))(self);
+    ((K3D_rendererV*)self)->PassEnd();
 }
 
 void K3D_renderer::StartGlobals() {
@@ -300,23 +317,18 @@ void K3D_renderer::StartGlobals() {
 extern "C" void fn_8020F46C() { }                  // RestoreGlobals (empty)
 extern "C" void fn_8020F470() { }                  // StartLevel (empty)
 
-// NONMATCHING: 87% branch layout of the flag tests (compiler emits extra compare)
 long K3D_renderer::b_CanRender(const K3D_VisualInstance* inst) const {
     unsigned long m = inst->mask;
-    if (f08 != (f08 & m)) return 0;
-    if ((m & f0c) != 0) {
-        if ((m & f10) == 0) return 1;
-    }
-    return 0;
+    if ((f08 & m) != f08 || (m & f0c) == 0 || (m & f10) != 0) return 0;
+    return 1;
 }
 
-// NONMATCHING: 99% register choice for the template pointer chain
 void K3D_renderer::DrawElement(unsigned long id, K3D_material_atomic* mat) {
     void* a = *(void**)((char*)mat + 0xc);
     void* b = *(void**)a;
     unsigned long fl = *(unsigned long*)((char*)b + 4);
     if (fl & 1) return;
-    ((void (*)(void*, void*, void*))((*(void***)this)[14]))(this, mat, b);
+    ((K3D_rendererV*)this)->DrawMaterial(mat, b);
     fn_8029B41C(lbl_8054E178, id);
 }
 

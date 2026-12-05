@@ -9,23 +9,35 @@ extern "C" long fn_8007E2C0();                                 // VM pop (long)
 extern "C" float fn_8007F238();                                // VM pop (float)
 extern "C" MTH_tt_Vector3* fn_8007E678();                      // VM pop (vector pointer)
 extern void* lbl_8054E178;                                     // K3D state object
-#define CAM_SLOT_REC(id, slot, off) ((char*)lbl_8054E178 + (id) * 0xC80 + (slot) * 0x64 + (off))
+struct CAM_Rec {                       // 0x64 bytes, first record of id at state + 0xD54 + id * 0xC80
+    long type;                         // +0x00 (state +0xD54): 0 = point, 1 = direction
+    float f04;                         // +0x04
+    float f08;                         // +0x08
+    long mark;                         // +0x0C (-1 when none)
+    MTH_tt_Vector3 dir;                // +0x10 normalized direction
+    MTH_tt_Vector3 pos;                // +0x1C position
+    char p28[0x30];
+    char payload[12];                  // +0x58
+};
+// Record (id, slot): the base is re-read for every access, as in the target.
+inline CAM_Rec* CAM_RecGet(void* base, unsigned long id, long slot) {
+    return (CAM_Rec*)((char*)base + id * 0xC80 + 0xD54) + slot;
+}
+#define CAM_REC(id, slot) CAM_RecGet(lbl_8054E178, id, slot)
 
 extern "C" long fn_800B5848(void* base, unsigned long id);
 extern "C" void fn_800B586C(void* base, unsigned long id, long slot, MTH_tt_Vector3* v);
-// NONMATCHING: 97% register allocation of the two address computations
 extern "C" void* fn_800B5894(void* base, unsigned long id, long slot, const void* src);
 extern "C" void fn_800B5950(unsigned long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long c, float f1, float f2);
 
-// NONMATCHING: 89% element address computed in a different order (base + slot*0x64 scheduling)
 extern "C" void fn_800B5770(unsigned long id, MTH_tt_Vector3* v, long mark, float f) {
     long slot = fn_800B5848(lbl_8054E178, id);
-    *(long*)CAM_SLOT_REC(id, slot, 0xD54) = 0;
-    *(float*)CAM_SLOT_REC(id, slot, 0xD58) = f;
+    CAM_REC(id, slot)->type = 0;
+    CAM_REC(id, slot)->f04 = f;
     if (mark == 0) {
         mark = -1;
     }
-    *(long*)CAM_SLOT_REC(id, slot, 0xD60) = mark;
+    CAM_REC(id, slot)->mark = mark;
     fn_800B586C(lbl_8054E178, id, slot, v);
     fn_800B5894(lbl_8054E178, id, slot, 0);
     *(long*)((char*)lbl_8054E178 + 0x19D54 + id * 4) += 1;
@@ -46,11 +58,9 @@ extern "C" void fn_800B586C(void* base, unsigned long id, long slot, MTH_tt_Vect
 
 extern "C" void* fn_800B5894(void* base, unsigned long id, long slot, const void* src) {
     if (src != 0) {
-        char* p = (char*)base + id * 0xC80;
-        return memcpy(p + slot * 0x64 + 0xDAC, src, 12);
+        return memcpy(CAM_RecGet(base, id, slot)->payload, src, 12);
     }
-    char* p = (char*)base + id * 0xC80;
-    return memset(p + slot * 0x64 + 0xDAC, 0, 12);
+    return memset(CAM_RecGet(base, id, slot)->payload, 0, 12);
 }
 
 // Script native: pops (id, vec, mark, f) and calls fn_800B5770, then returns pc + 4.
@@ -65,36 +75,53 @@ extern "C" char* fn_800B58DC(char* pc) {
 }
 
 // Fills the record of id as a normalized direction (b) with position (a) and two floats (f1, f2).
-// NONMATCHING: 65% target normalizes with paired-single ps_mul/ps_muls0 and orders the length sum differently; logic matches
 extern "C" void fn_800B5950(unsigned long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long c, float f1, float f2) {
     long slot = fn_800B5848(lbl_8054E178, id);
-    *(long*)CAM_SLOT_REC(id, slot, 0xD54) = 1;
-    *(float*)CAM_SLOT_REC(id, slot, 0xD58) = f1;
-    *(float*)CAM_SLOT_REC(id, slot, 0xD5C) = f2;
+    CAM_REC(id, slot)->type = 1;
+    CAM_REC(id, slot)->f04 = f1;
+    CAM_REC(id, slot)->f08 = f2;
     if (c == 0) {
         c = -1;
     }
-    *(long*)CAM_SLOT_REC(id, slot, 0xD60) = c;
+    CAM_REC(id, slot)->mark = c;
     fn_800B586C(lbl_8054E178, id, slot, a);
 
-    float len2 = (b->z * b->z + b->x * b->x) + b->y * b->y;
-    if (len2 != 0.0f) {
-        register float x = len2;
+    register MTH_tt_Vector3* d = &CAM_REC(id, slot)->dir;
+    register const MTH_tt_Vector3* _b = b;
+    register float l2;
+    register float sq;
+    asm {
+        psq_l sq, 0(_b), 0, 0
+        ps_mul sq, sq, sq
+        lfs l2, 8(_b)
+        ps_madd l2, l2, l2, sq
+        ps_sum0 l2, l2, sq, sq
+    }
+    if (0.0f != l2) {
+        register float inv;
+        register float c3 = 3.0f;
+        register float c05 = 0.5f;
+        register float t;
+        register float h;
         register float est;
+        register float va, ra, vb, rb;
         asm {
-            frsqrte est, x
+            frsqrte est, l2
+            fmuls t, est, est
+            fmuls h, est, c05
+            fnmsubs t, t, l2, c3
+            fmuls inv, t, h
+            psq_l va, 0(_b), 0, 0
+            ps_muls0 ra, va, inv
+            psq_st ra, 0(d), 0, 0
+            psq_l vb, 8(_b), 1, 0
+            ps_muls0 rb, vb, inv
+            psq_st rb, 8(d), 1, 0
         }
-        float t = est * est;
-        float u = 3.0f - len2 * t;
-        float h = est * 0.5f;
-        float inv = u * h;
-        *(float*)CAM_SLOT_REC(id, slot, 0xD64) = b->x * inv;
-        *(float*)CAM_SLOT_REC(id, slot, 0xD68) = b->y * inv;
-        *(float*)CAM_SLOT_REC(id, slot, 0xD6C) = b->z * inv;
     } else {
-        *(float*)CAM_SLOT_REC(id, slot, 0xD6C) = 0.0f;
-        *(float*)CAM_SLOT_REC(id, slot, 0xD68) = 0.0f;
-        *(float*)CAM_SLOT_REC(id, slot, 0xD64) = 0.0f;
+        d->z = 0.0f;
+        d->y = 0.0f;
+        d->x = 0.0f;
     }
     fn_800B5894(lbl_8054E178, id, slot, 0);
     *(long*)((char*)lbl_8054E178 + 0x19D54 + id * 4) += 1;

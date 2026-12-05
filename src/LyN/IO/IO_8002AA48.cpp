@@ -85,10 +85,10 @@ public:
     virtual void v11();
     virtual void v12();
     virtual void v13();
-    virtual long v14(i64_* pos, i64_* out);                             // slot 0x40
+    virtual void ReadFileHeader(i64_ pos, BIG_tt_FileHeader_* hdr);      // slot 0x40
     virtual void v15();
     virtual long v16(BIG_tt_FileHeader_* hdr, void* a, void* b);        // slot 0x48
-    virtual long v17(i64_* cnt, void* dst, unsigned long flags);        // slot 0x4C
+    virtual long b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b); // slot 0x4C
     virtual void v18();
     virtual void v19();
     virtual void v20();
@@ -113,7 +113,6 @@ public:
     void ReadHeader();
     void InitBigAccessStructs();
     long b_ReadFileShortcutPathPriv(BIG_tt_FileHeader_* hdr, void* dst);
-    long b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b);
 
     char pad004[0x400];
     unsigned long f404;
@@ -183,42 +182,39 @@ long BIG::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
     return 1;
 }
 
-// NONMATCHING: 88% register allocation of the locals and of the heap base; the stack slots of the two i64 temps are swapped
-extern "C" void* fn_8002ACD8(BIG* self, i64_ pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx) {
-    i64_ cnt;
-    i64_ in = pos;
+// BIG::p_ReadFileTmpWPos in Rabbids 4: reads the file header at pos, clamps the uncompressed size (w1) to
+// lbl_8054D0F8, reads the file into a heap block (useAlloc) or the shared read TmpBuffer, appends a 0 byte.
+extern "C" void* fn_8002ACD8(BIG* self, const i64_ pos, unsigned long* outSize, unsigned long useAlloc, unsigned long heapIdx) {
+    BIG_tt_FileHeader_ hdr;
     void* buf;
-    unsigned long n;
-    self->v14(&in, &cnt);
-    n = lbl_8054D0F8;
-    if (n > cnt.lo) n = cnt.lo;
-    cnt.lo = n;
-    if (outCount) *outCount = n;
+    self->ReadFileHeader(pos, &hdr);
+    unsigned long n = lbl_8054D0F8;
+    if (n > hdr.w1) n = hdr.w1;
+    hdr.w1 = n;
+    if (outSize) *outSize = hdr.w1;
     if (useAlloc) {
         if (heapIdx) {
-            buf = fn_80040290(lbl_804A807C, n + 1);
+            buf = fn_80040290(lbl_804A807C, hdr.w1 + 1);
         } else {
-            char* heap = lbl_804A807C;
+            unsigned long size = hdr.w1 + 1;
             unsigned long* tab = fn_802CC540(0);
+            char* heap = lbl_804A807C;
             unsigned long idx = tab ? tab[*(unsigned long*)(heap + 0x388)] : 0;
-            void* user = *(void**)(heap + idx * 0x2c + 0x3c);
-            buf = fn_800400DC(heap, n + 1, user);
+            buf = fn_800400DC(heap, size, *(void**)(heap + idx * 0x2c + 0x3c));
         }
         if (!buf) return 0;
     } else {
-        BIG_Access_* acc = self->GetAccess();
-        if (!self->b_RequestTmpBuf(acc->rd, n + 1)) return 0;
-        acc = self->GetAccess();
-        buf = acc->rd->data;
+        if (!self->b_RequestTmpBuf(self->GetAccess()->rd, hdr.w1 + 1)) return 0;
+        buf = self->GetAccess()->rd->data;
     }
-    if (!self->v17(&cnt, buf, 0)) {
+    if (!self->b_ReadFilePriv(&hdr, buf, 0)) {
         if (useAlloc) {
             if (heapIdx) fn_80040488(lbl_804A807C, buf);
             else fn_800403C4(lbl_804A807C, buf);
         }
         return 0;
     }
-    ((char*)buf)[n] = 0;
+    ((char*)buf)[hdr.w1] = 0;
     return buf;
 }
 

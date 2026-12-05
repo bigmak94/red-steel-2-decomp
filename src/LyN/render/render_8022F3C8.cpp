@@ -5,6 +5,7 @@
 // word cleared on change), +0x18 render mask (computed), +0x1C u32 mask input, +0x20/+0x24 u32 (version > 1).
 // Sub-template object: +0x04 u32 flags (bit 0 = disabled), +0x14 u32 render mask. Its vtable slot k is at +4k.
 #include "LyN/lyn.h"
+#pragma pool_data on
 
 extern char lbl_804A807C[0x480];            // K3D heap manager
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
@@ -14,7 +15,7 @@ extern "C" void* fn_8022F27C(void* self);
 extern "C" void* fn_8022AC90(void* buf);
 extern "C" void fn_8002D720(void*, char**, long, long, long);
 extern "C" unsigned long fn_8002CCDC(char**, long, long, long);
-extern "C" unsigned long fn_8002CC1C(char**, long, long);
+extern "C" unsigned short fn_8002CC1C(char**, long, long);
 extern "C" float fn_8002CE54(char**, long, long);
 extern "C" unsigned long fn_80026B40(unsigned long);
 extern "C" void* fn_8003101C(void*, void*, unsigned long*, long, long, long);
@@ -102,26 +103,23 @@ extern "C" void fn_8022F498(K3D_material_atomic* self) {
     }
 }
 
-// NONMATCHING: 97% render-mask loop: register allocation differs (logic verified)
 extern "C" unsigned long fn_8022F514(K3D_material_atomic* self) {
     if (self->count == 0) {
         self->w18 = self->w1c | 0x2002;
         return self->w18;
     }
     self->w18 = 0;
-    unsigned long i = 0;
-    unsigned long mask = self->w1c & 0x106;
     K3D_tmpl_base* s;
-    unsigned long off = 0;
-    for (; i < self->count; i++) {
-        s = *(K3D_tmpl_base**)((char*)self->items + off);
+    unsigned long mask = self->w1c & 0x106;
+    unsigned long i;
+    for (i = 0; i < self->count; i++) {
+        s = (K3D_tmpl_base*)self->items[i];
         if ((s->f04 & 1) == 0) {
             unsigned long a = s->v06();
             unsigned long b = s->v05();
             s->w14 = (mask | b) & ~a;
             self->w18 |= s->w14;
         }
-        off += 4;
     }
     if (self->h0 & 0x8000) {
         self->w18 = (self->w18 & ~0x2000UL) | 0x100;
@@ -129,7 +127,6 @@ extern "C" unsigned long fn_8022F514(K3D_material_atomic* self) {
     return self->w18;
 }
 
-// NONMATCHING: 96% grow loop: register allocation differs (logic verified)
 void K3D_material_atomic::AllocTemplate(unsigned short n) {
     if (n == count) return;
     while (count > n) {
@@ -139,9 +136,7 @@ void K3D_material_atomic::AllocTemplate(unsigned short n) {
     }
     items = (void**)fn_800404E8(lbl_804A807C, items, n * 4);
     while (count < n) {
-        unsigned short c = count;
-        items[c] = 0;
-        count = c + 1;
+        items[count++] = 0;
     }
 }
 
@@ -186,7 +181,6 @@ extern "C" float fn_8022F7BC(K3D_material_atomic* self, unsigned long a, unsigne
     return -1.0f;
 }
 
-// NONMATCHING: 99% special-key branch: one register/branch layout difference
 void K3D_material_atomic::SetVarInt(unsigned long a, unsigned long key, unsigned long value) {
     bool changed = false;
     if (a == 0xFFFFFFFF) {
@@ -204,16 +198,15 @@ void K3D_material_atomic::SetVarInt(unsigned long a, unsigned long key, unsigned
         }
     } else {
         K3D_tmpl_base* s = po_GetTemplateMin((unsigned short)a);
-        if (s) {
-            if (key == 0x10000001) {
-                unsigned long f;
-                if (value) f = s->f04 & ~1UL;
-                else f = s->f04 | 1;
-                s->f04 = f;
-                changed = true;
-            } else {
-                s->v25(key, value);
-            }
+        if (!s) return;
+        if (key == 0x10000001) {
+            unsigned long f;
+            if (value) f = s->f04 & ~1UL;
+            else f = s->f04 | 1;
+            s->f04 = f;
+            changed = true;
+        } else {
+            s->v25(key, value);
         }
     }
     if (changed) {
@@ -320,7 +313,6 @@ extern "C" void fn_8022FF2C(K3D_material_atomic* self, unsigned long a, unsigned
     }
 }
 
-// NONMATCHING: 98% pooled string literals per call (target uses one lbl base), register allocation
 unsigned long K3D_material_atomic::u32_LoadFromBufferBeforeInst(char* pc) {
     char* cur = pc;
     char buf[0x40];
@@ -328,10 +320,9 @@ unsigned long K3D_material_atomic::u32_LoadFromBufferBeforeInst(char* pc) {
     h0 = fn_8002CC1C(&cur, 2, 0);
     f08 = fn_8002CE54(&cur, 2, 0);
     w1c = fn_8002CCDC(&cur, 2, 0, 0);
-    unsigned long nn = fn_8002CC1C(&cur, 2, 0);
-    count = nn;
+    count = fn_8002CC1C(&cur, 2, 0);
     items = 0;
-    if ((unsigned short)nn != 0) {
+    if (count != 0) {
         items = (void**)fn_8001CBD8(lbl_804A807C, count * 4);
         memset(items, 0, count * 4);
         for (unsigned short i = 0; i < count; i++) {
@@ -356,10 +347,11 @@ unsigned long K3D_material_atomic::u32_LoadFromBufferBeforeInst(char* pc) {
     return (unsigned long)(cur - pc);
 }
 
-// NONMATCHING: 90% pooled string literals (target uses one lbl base for all messages), register allocation
 char* K3D_material_atomic::pc_LoadFromBuffer(char* pc) {
     char* cur = pc;
     char buf[0x40];
+    unsigned short n;
+    unsigned short i;
     unsigned long version = fn_8002CCDC(&cur, 2, 0, 0);
     if (version > 5) {
         fn_80083024("[K3D]FAT0014: Can't load %s info, too recent for this LyN version (data version : %d, max supported : %d). \n",
@@ -377,16 +369,12 @@ char* K3D_material_atomic::pc_LoadFromBuffer(char* pc) {
         h0 |= 0x2000;
     }
     if (version < 3) h0 |= 0x4000;
-    if (version < 4) h0 &= ~0x8000;
+    if (version < 4) h0 = h0 & ~0x8000;
     if (version < 5) h0 |= 0x100;
-    unsigned long n = fn_8002CC1C(&cur, 2, 0);
-    if ((unsigned short)n != 0) {
-        items = (void**)fn_800400DC(lbl_804A807C, (unsigned short)n * 4, 1);
-    } else {
-        items = 0;
-    }
+    n = fn_8002CC1C(&cur, 2, 0);
+    items = n ? (void**)fn_800400DC(lbl_804A807C, n * 4, 1) : 0;
     count = n;
-    for (unsigned short i = 0; i < count; i++) {
+    for (i = 0; i < count; i++) {
         fn_8002D720(buf, &cur, 0x40, 2, 0);
         items[i] = fn_8022AC90(buf);
         if (!items[i]) {
@@ -429,6 +417,18 @@ enum K3D_RS_AlphaBlend {
 };
 struct _GXColor { unsigned char r, g, b, a; };
 struct K3D_S {
+    char p0000[0x418];
+    unsigned long flags418;                   // +0x418 (0x80 fog on, 0x100 alternate fog colour, 0x4000 ...)
+    char p041C[0x5bc - 0x41c];
+    unsigned long fogMode;                    // +0x5BC (bit 0: fog enabled; 1/3/5 = fog colour kind)
+    char p05C0[0x1ae0c - 0x5c0];
+    _GXColor fogColor;                        // +0x1AE0C
+    char p1AE10[0x1ae28 - 0x1ae10];
+    unsigned long depthDirty;                 // +0x1AE28
+    unsigned long depthCompare;               // +0x1AE2C
+    unsigned long depthWrite;                 // +0x1AE30
+    void RSZWriteSet(unsigned long v) { depthWrite = v; depthDirty = 1; }
+    void RSZCompareSet(unsigned long v) { depthCompare = v; depthDirty = 1; }
     void RSDepthFunc(long f);
     void RSAlphaFuncSet(unsigned char a, unsigned char b);
     void RSBlend(K3D_RS_AlphaBlend m);
@@ -456,7 +456,8 @@ struct WGL_material_MultiLevelNfo {           // 0xC0 bytes
     unsigned long f14;
     unsigned long f18;
     unsigned long f1c;
-    char p20[0xc];
+    char p20[0x8];
+    _GXColor c28;                             // +0x28 colour (fog colour when root fog is on, else 0)
     unsigned long f2c;
     unsigned long f30;
     unsigned long f34;
@@ -490,10 +491,7 @@ void WGL_material_StartLevelRenderStates(const K3D_material_template_WiiBasicLev
 void WGL_SetFogColor(_GXColor c);
 extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long d);
 extern "C" void fn_80233668(const void* a, void* b);
-extern "C" void fn_8020A71C(void* obj, unsigned long* v);
-extern "C" void fn_80340080(unsigned long* v);
-extern "C" void fn_80340370(unsigned long v);
-extern "C" void fn_803403A0(unsigned long v);
+extern "C" void fn_8020A71C(_GXColor* dst, const _GXColor* src);      // colour copy
 
 void WGL_material_MultiLevelNfoInit(WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc_* desc) {
     memset(&nfo, 0, 0xc0);
@@ -507,96 +505,107 @@ void WGL_material_MultiLevelNfoInit(WGL_material_MultiLevelNfo& nfo, const K3D_m
     nfo.f48 = 2;
 }
 
-// NONMATCHING: 76% argument/register order around RSDepthFunc and the nfo setup
 void WGL_material_StartLevelRenderStates(const K3D_material_template* t, WGL_material_MultiLevelNfo& nfo) {
-    unsigned long tf = t->f04;
-    K3D_S* root = K3D_RootGet();
-    root->RSDepthFunc((tf & 4) ? 3 : 2);
-    unsigned long tmp = 0;
-    fn_8020A71C((char*)&nfo + 0x28, &tmp);
-    unsigned long flags = ROOT_U32(0x418);
-    if (flags & 0x80) {
-        if (flags & 0x100) {
+    K3D_RootGet()->RSDepthFunc((t->f04 & 4) ? 3 : 2);
+    _GXColor c = {0, 0, 0, 0};
+    fn_8020A71C(&nfo.c28, &c);
+    if (ROOT_U32(0x418) & 0x80) {
+        if (ROOT_U32(0x418) & 0x100) {
             unsigned long v = (ROOT_U32(0x478) & ~0xffUL) | 0xff;
-            fn_8020A71C((char*)&nfo + 0x28, &v);
+            fn_8020A71C(&nfo.c28, (_GXColor*)&v);
         } else {
             unsigned long v = (ROOT_U32(0x474) & ~0xffUL) | 0xff;
-            fn_8020A71C((char*)&nfo + 0x28, &v);
+            fn_8020A71C(&nfo.c28, (_GXColor*)&v);
         }
     }
 }
 
-// NONMATCHING: 83% jump-table case blocks: block order and register allocation differ
+// WGL render-state cache (lbl_8054E1C8): +0x00 force flag (when set, every cached setter re-sends its state),
+// +0x130 colour-update and +0x131 alpha-update enables, +0x1D4 fog colour.
+struct WGL_StateCache {
+    unsigned long force;                      // +0x000
+    char p004[0x12c];
+    unsigned char colorUpdate;                // +0x130 (GXSetColorUpdate)
+    unsigned char alphaUpdate;                // +0x131 (GXSetAlphaUpdate)
+    char p132[0x1d4 - 0x132];
+    _GXColor fogColor;                        // +0x1D4
+};
+#define WGL_STATE ((WGL_StateCache*)lbl_8054E1C8)
+extern "C" void fn_80340080(_GXColor c);                              // GXSetFogColor
+extern "C" void fn_80340370(unsigned char enable);                    // GXSetColorUpdate
+extern "C" void fn_803403A0(unsigned char enable);                    // GXSetAlphaUpdate
+
+// NONMATCHING: 98.9% register allocation (zc/blend/mode) and the case 5 / case 11 fog-colour stack slots swapped; logic verified
 void WGL_material_StartLevelRenderStates(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo) {
-    K3D_S* root = K3D_RootGet();
-    root->RSAlphaFuncSet(d.b45, d.b46);
-    root->RSBlend((K3D_RS_AlphaBlend)d.b44);
+    K3D_RootGet()->RSAlphaFuncSet(d.b45, d.b46);
+    K3D_RootGet()->RSBlend((K3D_RS_AlphaBlend)d.b44);
     unsigned long zw;
-    if (d.f04 & 0x100000) {
+    if ((d.f04 >> 20) & 1) {
         zw = 1;
-    } else if (d.f04 & 0x80000) {
+    } else if ((d.f04 >> 19) & 1) {
         zw = 0;
     } else {
         zw = K3D_material_template::BlendModeUsesZWriteByDefault((K3D_RS_AlphaBlend)d.b44);
     }
-    ROOT_U32(0x1AE30) = zw;
-    ROOT_U32(0x1AE28) = 1;
-    unsigned long r4 = 0;
-    if (d.f04 & 0x4000) {
-        if (ROOT_U32(0x418) & 0x4000) r4 = 1;
+    K3D_RootGet()->RSZWriteSet(zw);
+    unsigned long zc = 0;
+    if ((d.f04 >> 14) & 1) {
+        if (K3D_RootGet()->flags418 & 0x4000) zc = 1;
     }
-    ROOT_U32(0x1AE2C) = r4;
-    ROOT_U32(0x1AE28) = 1;
-    unsigned long old = ROOT_U32(0x5bc);
-    if ((old & 1) && d.b44 <= 0x11) {
-        switch (d.b44) {
+    K3D_RootGet()->RSZCompareSet(zc);
+    unsigned char blend = d.b44;
+    K3D_S* root = K3D_RootGet();
+    unsigned long mode = root->fogMode;
+    if (mode & 1) {
+        switch (blend) {
         case 0: case 1: case 2: case 3: case 4: case 7: case 8: case 9: case 10: case 14:
-            if (old != 1) {
-                ROOT_U32(0x5bc) = 1;
-                unsigned long fog = ROOT_U32(0x1AE0C);
-                char* g = (char*)lbl_8054E1C8;
-                unsigned long fog14 = fog;
-                if (*(unsigned long*)(g + 0x1d4) != fog14 || *(unsigned long*)g == 0) {
-                    unsigned long tmp10 = fog;
-                    fn_80340080(&tmp10);
-                    fn_8020A71C(g + 0x1d4, &fog14);
+            if (mode != 1) {
+                root->fogMode = 1;
+                // inlined WGL_SetFogColor (0x8020A7C8)
+                _GXColor c = root->fogColor;
+                WGL_StateCache* g = WGL_STATE;
+                if (*(unsigned long*)&g->fogColor != *(unsigned long*)&c || g->force) {
+                    fn_80340080(c);
+                    fn_8020A71C(&g->fogColor, &c);
                 }
             }
             break;
         case 5: case 6: case 16: case 17:
-            if (old != 3) {
-                ROOT_U32(0x5bc) = 3;
+            if (mode != 3) {
+                root->fogMode = 3;
                 _GXColor c = {0, 0, 0, 0};
                 WGL_SetFogColor(c);
             }
             break;
         case 11:
-            if (old != 5) {
-                ROOT_U32(0x5bc) = 5;
-                _GXColor c;
-                *(unsigned long*)&c = lbl_8054FE40;
+            if (mode != 5) {
+                root->fogMode = 5;
+                _GXColor c = *(_GXColor*)&lbl_8054FE40;
                 WGL_SetFogColor(c);
             }
             break;
-        default:
-            break;
         }
     }
-    root->RSDepthApplyAlways();
-    char* g = (char*)lbl_8054E1C8;
-    unsigned long v130 = (unsigned long)(unsigned char)(d.b44 - 0x16 != 0);
-    if (*(unsigned char*)(g + 0x130) != v130 || *(unsigned long*)g != 0) {
-        fn_80340370(v130);
-        *(unsigned char*)(g + 0x130) = (unsigned char)v130;
+    K3D_RootGet()->RSDepthApplyAlways();
+    {
+        unsigned char v = d.b44 != 0x16;
+        WGL_StateCache* g = WGL_STATE;
+        if (g->colorUpdate != v || g->force) {
+            fn_80340370(v);
+            g->colorUpdate = v;
+        }
     }
-    unsigned long v131 = (unsigned long)(unsigned char)(d.b44 - 0x15 != 0);
-    if (*(unsigned char*)(g + 0x131) != v131 || *(unsigned long*)g != 0) {
-        fn_803403A0(v131);
-        *(unsigned char*)(g + 0x131) = (unsigned char)v131;
+    {
+        WGL_StateCache* g;
+        unsigned char v = d.b44 != 0x15;
+        g = WGL_STATE;
+        if (g->alphaUpdate != v || g->force) {
+            fn_803403A0(v);
+            g->alphaUpdate = v;
+        }
     }
 }
 
-// NONMATCHING: 98% loop and nfo setup ordering (8 bytes)
 void K3D_material_WiiMultiTex::StartLevelBasic() {
     WGL_material_MultiLevelNfo& nfo = *(WGL_material_MultiLevelNfo*)((char*)lbl_8054E178 + 0x1B000);
     WGL_material_MultiLevelNfoInit(nfo, 0);
@@ -604,11 +613,12 @@ void K3D_material_WiiMultiTex::StartLevelBasic() {
     nfo.f14 = 1;
     nfo.f18 = 1;
     for (unsigned long i = 0; i < nLevels; i++) {
-        const K3D_material_template_WiiBasicLevelDesc_* d = (const K3D_material_template_WiiBasicLevelDesc_*)(levels + i * 0x50);
-        if (d->f04 >> 31) {
-            nfo.f14 &= (d->f04 >> 29) & 1;
-            nfo.f18 &= (d->f04 >> 28) & 1;
+#define LEVEL(i) ((const K3D_material_template_WiiBasicLevelDesc_*)(levels + (i) * 0x50))
+        if (LEVEL(i)->f04 >> 31) {
+            nfo.f14 &= (LEVEL(i)->f04 >> 29) & 1;
+            nfo.f18 &= (LEVEL(i)->f04 >> 28) & 1;
         }
+#undef LEVEL
     }
     K3D* root = (K3D*)lbl_8054E178;
     root->CameraLinearDepthBias(fl24);

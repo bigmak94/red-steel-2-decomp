@@ -281,11 +281,16 @@ void K3D::GZone_SetRadius(unsigned long bank, unsigned long zone, float r) {
     *(float*)(p + 0xd58) = r;
 }
 
-// NONMATCHING: 84.3% zero-length path is a branch plus a call instead of a tail call; paired-single register allocation
+// zone dir (+0xD64) = normalize(v) (one Newton step on frsqrte: y * 0.5 * (3 - y*y*l2)); zero vector if |v| == 0.
+// Register binding follows declaration order of the asm register variables (t first -> f0, then f3/f4/f5).
 void K3D::GZone_DirNormalize(unsigned long bank, unsigned long zone, MTH_tt_Vector3* v) {
-    MTH_tt_Vector3* d = (MTH_tt_Vector3*)((char*)this + bank * 0xc80 + zone * 0x64 + 0xd64);
-    register const MTH_tt_Vector3* _v = v;
-    register MTH_tt_Vector3* _d = d;
+    char* p = (char*)this + bank * 0xc80;
+    p += zone * 0x64;
+    register MTH_tt_Vector3* d = (MTH_tt_Vector3*)(p + 0xd64);
+    register MTH_tt_Vector3* _v = v;
+    register float t;
+    register float c05;
+    register float c3;
     register float l2;
     asm {
         psq_l f1, 0(_v), 0, 0
@@ -294,28 +299,24 @@ void K3D::GZone_DirNormalize(unsigned long bank, unsigned long zone, MTH_tt_Vect
         ps_madd f2, f2, f2, f1
         ps_sum0 l2, f2, f1, f1
     }
-    if (0.0f == l2) {
-        return fn_8001594C(d);
-    }
-    register float c05 = 0.5f;
-    register float c3 = 3.0f;
-    register float inv;
-    register float s2;
-    register float hh;
-    asm {
-        frsqrte inv, l2
-        fmuls s2, inv, inv
-        fmuls hh, inv, c05
-        fnmsubs s2, s2, l2, c3
-        fmuls hh, s2, hh
-    }
-    asm {
-        psq_l f0, 0(_v), 0, 0
-        ps_muls0 f0, f0, hh
-        psq_st f0, 0(_d), 0, 0
-        psq_l f0, 8(_v), 1, 0
-        ps_muls0 f0, f0, hh
-        psq_st f0, 8(_d), 1, 0
+    if (0.0f != l2) {
+        c05 = 0.5f;
+        c3 = 3.0f;
+        asm {
+            frsqrte f1, l2
+            fmuls f2, f1, f1
+            fmuls f1, f1, c05
+            fnmsubs f2, f2, l2, c3
+            fmuls f1, f2, f1
+            psq_l t, 0(_v), 0, 0
+            ps_muls0 t, t, f1
+            psq_st t, 0(d), 0, 0
+            psq_l t, 8(_v), 1, 0
+            ps_muls0 t, t, f1
+            psq_st t, 8(d), 1, 0
+        }
+    } else {
+        fn_8001594C(d);
     }
 }
 

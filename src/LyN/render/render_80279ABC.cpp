@@ -1,4 +1,3 @@
-// NOT WRITTEN (missing): STR2_BuildGeomForString (0x8027A238, 2312 bytes) and STR2_ComputeFrameAndJustification (0x8027ABA0, 1712 bytes): nested justification/geometry loops, not attempted in this packet.
 // Render string (STR2) script parsers and letter-table helpers, 0x80279ABC-0x8027B250: STR_i32_* / STR2_Read*
 // parameter readers, the letter-run lookups fn_80279C20/D0C/DFC, string insert fn_80279F00 (via fn_80279E58),
 // the material accessors and the flag words at STR2 block +0x40/+0x44.
@@ -13,13 +12,74 @@ extern void* lbl_8054E168;                        // STR2 data block
 #define STR2_B(T, off) (*(T*)((char*)lbl_8054E168 + (off)))
 
 struct STR2_E1 { char p0[0x0c]; unsigned long fl; unsigned short h10; unsigned short h12; char p14[4]; float t; char rest[0x2c]; };
-struct STR2_tt_String_ { char pad[0x3b]; unsigned char j3b; unsigned char j3c; };
+// String record (table1 entry, 0x48 bytes; see render_80277E20.cpp)
+struct STR2_tt_String_ {
+    MTH_tt_Vector3 pos;      // 0x00
+    unsigned long fl;        // 0x0c
+    unsigned short h10;      // 0x10 first letter
+    unsigned short h12;      // 0x12 letter count
+    unsigned char b14, b15, b16, layer;
+    float t;                 // 0x18
+    float f1c;               // 0x1c text width (after layout)
+    float f20;               // 0x20 text height
+    float f24;               // 0x24 wrap / box width (0 = none)
+    float f28;               // 0x28 box height (0 = text height)
+    float f2c;               // 0x2c frame margin x
+    float f30;               // 0x30 frame margin y
+    unsigned long bgc;       // 0x34 frame colour
+    unsigned short bgs;      // 0x38 frame sprite (0 = no frame)
+    unsigned char bgf;       // 0x3a
+    unsigned char j3b;       // 0x3b horizontal justification: 0 left, 1 centre, 2 right, 3 justified
+    unsigned char j3c;       // 0x3c vertical justification: 0 top, 1 centre, 2 bottom
+    char p3d[3];
+    void* mat;               // 0x40
+    unsigned char b44;
+    char p45[3];
+};
 
 static inline STR2_E1* STR2_Entry(long idx) { return (STR2_E1*)((char*)STR2_B(char*, 0x10) + idx * 0x48); }
 
+extern void* lbl_8054E178;                        // K3D state object
+struct K3D_VB2 { unsigned long ul0; char p4[4]; unsigned long ul8; char pc[8]; unsigned long ul14; char p18[4];
+    unsigned long ul1c; unsigned long ul20; char p24[4]; unsigned long ul28; unsigned long ul2c; unsigned long ul30; };
+// Render group (0x28 bytes): +0 used, +4 id, +0x14/+0x18 textures, +0x1C u32, +0x20/+0x22/+0x24 u16 keys.
+struct K3D_2DGroup { unsigned long used; long id; char p8[4]; unsigned long ulC; unsigned short h10; char p12[2];
+    unsigned long a14; unsigned long b18; unsigned long c1c; unsigned short d20; unsigned short e22; unsigned short f24; char p26[2]; };
+// Letter / sprite quad of the 2D renderer (0x34 bytes): x,y position, z kind (1.0 space, 2.0 frame quad), w,h size,
+// line index at +0x32 (set by the string layout).
+struct K3D_2DQuad { float x; float y; float z; char pc[8]; float w; float h; char p1c[0x16]; unsigned short line; };
+struct K3D_2DRenderer {
+    char pad[0x15c];
+    K3D_2DQuad* m_quads;          // 0x15c quad pool (freed in Clean)
+    char p160[0x10];
+    unsigned long m_nQuads;       // 0x170
+    char p174[4];
+    unsigned long m_flags;        // 0x178
+    unsigned long m_nGroups;      // 0x17c
+    K3D_2DGroup m_groups[200];    // 0x180
+    K3D_2DGroup* m_cur;           // 0x20c0
+    char p20c4[0x216c - 0x20c4];
+    K3D_VB2* m_vb[2];             // 0x216c
+    char p2174[8];
+    unsigned long m_base;         // 0x217c locked buffer base address
+    unsigned long m_2180;
+    unsigned long m_2184;
+    char p2188[0x10];
+    unsigned long m_locked[2];    // 0x2198
+    char p21a0[8];
+    unsigned long m_21a8;
+    void Release();
+    void Clean();
+    void Lock(unsigned short flags);
+    void AddSpriteToList(float x, float y, float w, float h, unsigned long color, float kind, struct MTH_tt_Vector4* uv,
+                         struct K3D_material* mat, unsigned short font, unsigned long* list, unsigned short line);
+};
+struct K3D_HW_ { char pad[0x178]; unsigned long flags; };
+#define K3D_HW() (*(K3D_HW_**)((char*)lbl_8054E178 + 0x19E74))
+#define STR2_R (*(K3D_2DRenderer**)((char*)lbl_8054E178 + 0x19E74))
+
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* memset(void* d, int c, unsigned long n);
-extern void* lbl_8054E178;                        // K3D state object
 extern "C" void* fn_802AB9F8(void* d, const void* s, unsigned long n);      // memmove
 extern "C" void fn_800403C4(void* heap, void* p);                           // heap free
 extern "C" unsigned short* fn_8001CBD8(void* heap, unsigned long n);        // heap alloc (u16 buffer)
@@ -70,12 +130,12 @@ int STR2_ReadAlpha(unsigned short* p, unsigned short* end, unsigned long* out) {
     return r;
 }
 
-// NONMATCHING: 82.8% *out load scheduled before the return value copy
 int STR2_ReadColor(unsigned short* p, unsigned short* end, unsigned long* out) {
+    unsigned long v;
     int r = STR_i32_Readu32hex(p, end, out);
-    unsigned long c = *out;
-    unsigned long v = fn_80026B40(c);
-    *out = v & ~0xffUL;
+    v = *out;
+    v = fn_80026B40(v);
+    *out = v & 0xffffff00;
     return r;
 }
 
@@ -203,7 +263,6 @@ struct STR2_tdst_Data_;
 struct K3D { void DO_NeedGeom(K3D_tt_DumObj_* d, unsigned long a, unsigned long b, unsigned long c);
              void DO_NeedElem(K3D_tt_DumObj_* d, unsigned long a, unsigned long b); };
 extern char STR2_gt_Data[0x58];
-extern char lbl_8042CAF8[];
 void STR2_Reinit(STR2_tdst_Data_* d);
 unsigned long STR2_pt_GetFontDesc(K3D_material* m, unsigned long i);
 extern "C" void* fn_800D196C(const char* fmt, ...);
@@ -229,24 +288,427 @@ int STR2_SetMaterial(K3D_material* m) {
     return nonzero;
 }
 
-// NONMATCHING: 83.3% compiler folds ~clr into andc (target keeps nor first)
-extern "C" unsigned long fn_8027AB40(unsigned long set, unsigned long clr) {
-    unsigned long nc = ~clr;
-    unsigned long v = STR2_B(unsigned long, 0x40) | set;
-    STR2_B(unsigned long, 0x40) = v;
-    v = STR2_B(unsigned long, 0x40) & nc;
-    STR2_B(unsigned long, 0x40) = v;
+// ---- STR2_BuildGeomForString ----
+// glyph record (0x20 bytes): u0 u1 v0 v1 (the sprite uv rectangle), x offset, y offset, advance
+struct STR2_Glyph { float u0, u1, v0, v1, offX, offY, adv; float f1c; };
+struct STR2_GlyphHash { unsigned short glyph; unsigned short key; };
+// font descriptor: glyph table, texture size, scale, character -> glyph hash (open addressing)
+struct STR2_Font {
+    STR2_Glyph* glyphs; unsigned short texW; unsigned short texH; float sx; float sy; char p10[4];
+    unsigned short emptyKey; char p16[2]; STR2_GlyphHash* buckets; char p1c[8]; long count; char p28[4]; unsigned long mask;
+};
+struct STR2_ListEnt { char p0[4]; unsigned short font; char p6[0x10]; unsigned short h16; };
+struct STR2_Lists { char p0[0x5c]; long next; STR2_ListEnt* ents; };
+struct K3D_material;
+struct MTH_tt_Vector4;
+extern "C" void* memset_generic(void* p, int c, unsigned long n);
+extern "C" float fn_80016250(float x);           // fabsf
+int STR_i32_Readf32(unsigned short* p, unsigned short* end, float* out);
+int STR_i32_Readf32f32(unsigned short* p, unsigned short* end, float* a, float* b);
+int STR_i32_ReadFrameParam(unsigned short* p, unsigned short* end, STR2_tt_String_* s);
+
+// Parses the string's letters and tags and adds one sprite per glyph to the 2D renderer (font sprite lists are
+// opened on first use). Tags: //  /&<n> char code, /a /A alpha (lower case = next glyph only, upper case =
+// persistent), /c /C colour, /f /F<n> font, /Fw /Fh /Fs box size (fractions of the screen), /Fd frame sprite,
+// /J /j justification, /n newline, /s /S scale; a line feed also starts a new line. Glyph: char -> glyph index through the font's
+// hash (one-at-a-time hash, linear probing; missing -> glyph 3); size = uv size * texture size * font scale *
+// tag scale * screen scale (STR2 +0x50/+0x54). Returns 0 when no material is bound.
+// NONMATCHING: 99.4% register allocation only: the target keeps (u16)c in a scratch register for the hash key
+// and the glyph copy
+int STR2_BuildGeomForString(STR2_tt_String_* s) {
+    float scale;
+    float scaleP;
+    unsigned long colorP;
+    unsigned long color;
+    unsigned long alphaP;
+    unsigned long alpha;
+    unsigned long font;
+    unsigned long fontP;
+    long tmp;
+    long list;
+    unsigned short key;
+    STR2_Font* fd;
+    STR2_Glyph* g;
+    unsigned short* p;
+    unsigned short* end;
+    unsigned short c;
+    unsigned short line;
+    unsigned short glyph;
+    float zero;
+    float curX, curY, maxY;
+    float w, ox, adv, hgt;
+    list = -1;
+    colorP = 0xffffff00;
+    color = 0xffffff00;
+    alphaP = 0xff;
+    alpha = 0xff;
+    fontP = 0;
+    font = 0;
+    scaleP = 1.0f;
+    scale = 1.0f;
+    curX = 0.0f;
+    maxY = curX;
+    curY = curX;
+    c = 0xffff;
+    line = 0;
+    if (STR2_B(K3D_material*, 0x1c) == 0) return 0;
+    memset_generic(STR2_B(void*, 0x24), -1, STR2_B(unsigned long, 0x28) << 2);
+    zero = 0.0f;
+    s->f20 = zero;
+    s->f1c = zero;
+    s->f28 = zero;
+    s->f24 = zero;
+    s->bgs = 0;
+    s->bgc = 0xffffffff;
+    s->j3b = 0;
+    s->j3c = 0;
+    p = (unsigned short*)(STR2_B(char*, 0x08) + s->h10 * 2);
+    end = p + s->h12;
+    while (*p != 0 && p < end) {
+        if (*p == '/') {
+            unsigned short tag = p[1];
+            p += 2;
+            switch (tag) {
+            case '/':
+                c = '/';
+                break;
+            case '&':
+                p += STR2_i32_Readi32(p, end, &tmp) + 1;
+                c = (unsigned short)tmp;
+                break;
+            case 'a':
+                p += STR2_ReadAlpha(p, end, &alpha) + 1;
+                break;
+            case 'A':
+                p += STR2_ReadAlpha(p, end, &alphaP) + 1;
+                alpha = alphaP;
+                break;
+            case 'c':
+                p += STR2_ReadColor(p, end, &color) + 1;
+                break;
+            case 'C':
+                p += STR2_ReadColor(p, end, &colorP) + 1;
+                color = colorP;
+                break;
+            case 'f':
+                p += STR2_i32_Readi32(p, end, (long*)&font) + 1;
+                break;
+            case 'F':
+                if (*p == 'w') {
+                    p++;
+                    p += STR_i32_Readf32(p, end, &s->f24) + 1;
+                    s->f24 *= STR2_B(float, 0x48);
+                } else if (*p == 'h') {
+                    p++;
+                    p += STR_i32_Readf32(p, end, &s->f28) + 1;
+                    s->f28 *= STR2_B(float, 0x4c);
+                } else if (*p == 's') {
+                    p++;
+                    p += STR_i32_Readf32f32(p, end, &s->f24, &s->f28) + 1;
+                    s->f24 *= STR2_B(float, 0x48);
+                    s->f28 *= STR2_B(float, 0x4c);
+                } else if (*p == 'd') {
+                    p++;
+                    p += STR_i32_ReadFrameParam(p, end, s) + 1;
+                    if (s->bgs != 0 && s->bgf < STR2_B(unsigned long, 0x28)) {
+                        STR2_Font* fd = STR2_B(STR2_Font**, 0x20)[s->bgf];
+                        if (fd != 0) {
+                            STR2_Glyph* g = fd->glyphs + s->bgs;
+                            if (STR2_B(long*, 0x24)[s->bgf] == -1) {
+                                long id = STR2_B(STR2_Lists*, 0x3c)->next;
+                                STR2_B(long*, 0x24)[s->bgf] = id;
+                                STR2_B(STR2_Lists*, 0x3c)->ents[id].font = s->bgf;
+                                STR2_B(STR2_Lists*, 0x3c)->ents[id].h16 = 0xffff;
+                            }
+                            STR2_R->AddSpriteToList(0.0f, 0.0f, 1.0f, 1.0f, s->bgc, 2.0f, (MTH_tt_Vector4*)g,
+                                                    STR2_B(K3D_material*, 0x1c), s->bgf, (unsigned long*)&list, 0xffff);
+                        }
+                    }
+                } else {
+                    p += STR2_i32_Readi32(p, end, (long*)&fontP) + 1;
+                    font = fontP;
+                }
+                break;
+            case 'J':
+            case 'j':
+                p += STR_i32_ReadJustificationParam(p, end, s) + 1;
+                break;
+            case 'n':
+                if (s->f1c < curX) s->f1c = curX;
+                curY = maxY;
+                curX = 0.0f;
+                line++;
+                break;
+            case 's':
+                p += STR_i32_Readf32(p, end, &scale) + 1;
+                break;
+            case 'S':
+                p += STR_i32_Readf32(p, end, &scaleP) + 1;
+                scale = scaleP;
+                break;
+            default:
+                p += STR2_i32_ReadUnknow(p, end) + 1;
+                break;
+            }
+            // Empty in the original (a dead assignment keeps the f24 test): no frame, no justification, wrap set.
+            if (s->bgs == 0 && s->j3c == 0 && s->j3b == 0 && s->f24 != zero) {
+                zero = zero;
+            }
+        } else if (*p == '\n') {
+            if (s->f1c < curX) s->f1c = curX;
+            curY = maxY;
+            curX = 0.0f;
+            p++;
+            line++;
+        } else {
+            c = *p++;
+        }
+        if (c != 0xffff) {
+            if (font < STR2_B(unsigned long, 0x28)) {
+                fd = STR2_B(STR2_Font**, 0x20)[font];
+                if (fd != 0) {
+                    if (fd->count != 0) {
+                        unsigned long h;
+                        unsigned char* kp;
+                        unsigned long i;
+                        STR2_GlyphHash* e;
+                        int ok;
+                        key = c;
+                        h = 0;
+                        kp = (unsigned char*)&key;
+                        for (i = 0; i < sizeof(key); i++) {
+                            h += kp[i];
+                            h += h << 10;
+                            h ^= h >> 6;
+                        }
+                        h += h << 3;
+                        h ^= h >> 11;
+                        h += h << 15;
+                        h = fd->mask & h;
+                        e = &fd->buckets[h];
+                        while (e->key != fd->emptyKey && e->key != c) {
+                            h = (h + 1) & fd->mask;
+                            e = &fd->buckets[h];
+                        }
+                        e = (e->key != fd->emptyKey) ? e : 0;
+                        if (e) { glyph = e->glyph; ok = 1; } else ok = 0;
+                        if (!ok) glyph = 3;
+                    } else {
+                        glyph = c;
+                    }
+                    g = &fd->glyphs[glyph];
+                    w = STR2_B(float, 0x50) * (scale * (fd->sx * ((float)fd->texW * fn_80016250(g->u1 - g->u0))));
+                    ox = STR2_B(float, 0x50) * (scale * (fd->sx * (g->offX * (float)fd->texW)));
+                    adv = STR2_B(float, 0x50) * (scale * (fd->sx * (g->adv * (float)fd->texW)));
+                    hgt = STR2_B(float, 0x54) * (scale * (fd->sy * ((float)fd->texH * fn_80016250(g->v1 - g->v0))));
+                    float oy = STR2_B(float, 0x54) * (scale * (fd->sy * (g->offY * (float)fd->texH)));
+                    if (STR2_B(long*, 0x24)[font] == -1) {
+                        long id = STR2_B(STR2_Lists*, 0x3c)->next;
+                        STR2_B(long*, 0x24)[font] = id;
+                        STR2_B(STR2_Lists*, 0x3c)->ents[id].font = font;
+                        STR2_B(STR2_Lists*, 0x3c)->ents[id].h16 = 0xffff;
+                    }
+                    STR2_R->AddSpriteToList(curX + ox, curY + oy, w, hgt, alpha | color, (c == ' ') ? 1.0f : 0.0f,
+                                            (MTH_tt_Vector4*)g, STR2_B(K3D_material*, 0x1c), font,
+                                            (unsigned long*)&list, line);
+                    float bottom = curY + hgt;
+                    curX += adv + (ox + w);
+                    if (bottom > maxY) maxY = bottom;
+                }
+            }
+            c = 0xffff;
+            alpha = alphaP;
+            color = colorP;
+            font = fontP;
+            scale = scaleP;
+        }
+    }
+    if (s->f1c < curX) s->f1c = curX;
+    s->f20 = maxY;
+    return 1;
+}
+
+// Flag word 0x40 of the STR2 block: sets bits `set`, then clears bits `clr`; returns the new value.
+extern "C" unsigned long fn_8027AB40(long set, long clr) {
+    unsigned long nc = (unsigned long)~clr;
+    STR2_B(unsigned long, 0x40) |= set;
+    STR2_B(unsigned long, 0x40) &= nc;
     return STR2_B(unsigned long, 0x40);
 }
 
-// NONMATCHING: 83.3% compiler folds ~clr into andc (target keeps nor first)
-extern "C" unsigned long fn_8027AB70(unsigned long set, unsigned long clr) {
-    unsigned long nc = ~clr;
-    unsigned long v = STR2_B(unsigned long, 0x44) | set;
-    STR2_B(unsigned long, 0x44) = v;
-    v = STR2_B(unsigned long, 0x44) & nc;
-    STR2_B(unsigned long, 0x44) = v;
+// Flag word 0x44 of the STR2 block: sets bits `set`, then clears bits `clr`; returns the new value.
+extern "C" unsigned long fn_8027AB70(long set, long clr) {
+    unsigned long nc = (unsigned long)~clr;
+    STR2_B(unsigned long, 0x44) |= set;
+    STR2_B(unsigned long, 0x44) &= nc;
     return STR2_B(unsigned long, 0x44);
+}
+
+// Layout of the string's quads (renderer quad pool): (1) word wrap at width f24: quads are grouped in lines by their
+// y; a line overflowing f24 is broken at the last space (z == 1.0) that fits, the break space is hidden
+// (x = -10000), the rest moves down by the line height, and for justified text (j3b == 3) the spaces of the
+// broken line are stretched; (2) horizontal justification per line index (+0x32); (3) vertical justification;
+// (4) the frame quad (z == 2.0) is mapped from 0..1 onto the text box plus the margins f2c/f30.
+// Note: the justified-space sum adds (p->x + p->w) - p->x of the BREAK quad for every space (engine code uses the
+// break pointer, not the loop pointer), and the "x += 0" in the stretch loop is in the original.
+// NONMATCHING: 97.9% register allocation only (one fewer saved GPR); every instruction and block matches
+void STR2_ComputeFrameAndJustification(STR2_tt_String_* s) {
+    K3D_2DQuad* p;
+    K3D_2DQuad* q;
+    K3D_2DQuad* lineStart;
+    K3D_2DRenderer* r;
+    K3D_2DQuad* lastBreak;
+    unsigned short line;
+    unsigned long n;
+    K3D_2DQuad* lim;
+    K3D_2DQuad* saved;
+    K3D_2DQuad* it;
+    lastBreak = 0;
+    line = 0;
+    r = STR2_R;
+    n = r->m_nQuads;
+    if (n == 0) return;
+    q = r->m_quads;
+    if (q == 0) return;
+    float wrapW = s->f24;
+    if (wrapW != 0.0f && s->f1c > wrapW) {
+        float lineY;
+        float off = 0.0f;
+        float shift = 0.0f;
+        p = q;
+        K3D_2DQuad* end = q + n;
+        if (q == 0) return;
+        while (p < end) {
+            if (p->z == 2.0f) { p++; continue; }
+            lineY = p->y;
+            lineStart = p;
+            lim = p + n;
+            while (p->y == lineY && lim > p) {
+                p->line = line;
+                it = p;
+                p++;
+                it->y += off;
+            }
+            lineY += off;
+            saved = p;
+            while (lineStart != p && p[-1].x + p[-1].w > s->f24) {
+                lim = p;
+                lastBreak = p;
+                for (p--; p > lineStart; p--) {
+                    if (p->z == 1.0f) {
+                        if (p->x > s->f24) lastBreak = p;
+                        else {
+                        do_break:
+                            if (s->j3b == 3) {
+                                float sum = 0.0f;
+                                for (it = lineStart; it < p; it++)
+                                    if (it->z == 1.0f) sum += (p->x + p->w) - p->x;
+                                float gap = s->f24 - p->x;
+                                if (gap > 0.0f) {
+                                    float k;
+                                    if (gap > sum) k = 1.0f; else k = gap / sum;
+                                    for (it = lineStart; it <= p; it++) {
+                                        float m;
+                                        if (it->z == 1.0f) m = k; else m = 0.0f;
+                                        it->x += shift;
+                                        it->w *= m;
+                                    }
+                                    if (s->f24 - p->x > 0.0f) {
+                                        float sc = s->f24 / p->x;
+                                        for (it = lineStart; it < p; it++) { it->x *= sc; it->w *= sc; }
+                                    }
+                                }
+                            }
+                            p->x = -10000.0f;
+                            p++;
+                            {
+                                float maxY = 0.0f;
+                                for (; lineStart < p; lineStart++)
+                                    if (lineStart->y + lineStart->h > maxY) maxY = lineStart->y + lineStart->h;
+                                float dy = maxY - lineY;
+                                float x0 = p->x;
+                                for (; p < lim; p++) { p->x -= x0; p->y += dy; }
+                                lineY = maxY;
+                                line++;
+                                off += dy;
+                                lastBreak = 0;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            if (lastBreak) {
+                float w = lastBreak[-1].x + lastBreak[-1].w;
+                if (w != 0.0f) {
+                    float sc = s->f24 / w;
+                    it = lineStart;
+                    while (it < lastBreak) { K3D_2DQuad* t = it; it++; t->x *= sc; }
+                }
+                if (lastBreak != lim) { p = lastBreak; goto do_break; }
+            }
+            p = saved;
+        }
+        s->f1c = s->f24;
+        s->f20 += off;
+    }
+    unsigned short lineNo = 0;
+    float dx = 0.0f;
+    if (s->j3b != 0 && s->j3b != 3) {
+        if (s->j3b == 1) dx = -s->f1c * 0.5f; else dx = -s->f1c;
+        p = q;
+        K3D_2DQuad* end = q + n;
+        while (p < end) {
+            if (p->x == -10000.0f || p->z == 2.0f) { p++; continue; }
+            float w = 0.0f;
+            it = p;
+            lim = p + n;
+            while (p->line == lineNo && lim > p) {
+                if (p->x + p->w > w) w = p->x + p->w;
+                p++;
+            }
+            if (s->j3b == 1) w *= 0.5f;
+            while (it < p) { K3D_2DQuad* t = it; it++; t->x -= w; }
+            lineNo++;
+        }
+    }
+    float dy = 0.0f;
+    if (s->j3c != 0) {
+        float oy = -s->f20;
+        if (s->j3c == 1) oy *= 0.5f;
+        p = q;
+        K3D_2DQuad* end = q + n;
+        while (p < end) {
+            if (p->z == 2.0f || p->x == -10000.0f) { p++; continue; }
+            it = p; p++;
+            it->y += oy;
+        }
+        dy = -s->f28;
+        if (s->j3c == 1) dy *= 0.5f;
+    }
+    if (s->bgs != 0) {
+        float x0 = dx - s->f2c;
+        K3D_2DQuad* end = q + n;
+        float bw = s->f24;
+        float x1 = s->f2c + (dx + (bw != 0.0f ? bw : s->f1c));
+        float y0 = dy - s->f30;
+        float bh = s->f28;
+        float y1 = s->f30 + (dy + (bh != 0.0f ? bh : s->f20));
+        for (p = q; p < end; p++) {
+            if (p->z == 2.0f) {
+                p->w = p->x + p->w;
+                p->h = p->y + p->h;
+                p->w = p->w * x1 + (1.0f - p->w) * x0;
+                p->h = p->h * y1 + (1.0f - p->h) * y0;
+                p->x = p->x * x1 + (1.0f - p->x) * x0;
+                p->y = p->y * y1 + (1.0f - p->y) * y0;
+                p->z = 0.0f;
+                p->w -= p->x;
+                p->h -= p->y;
+                return;
+            }
+        }
+    }
 }
 
 // ---- K3D_2DRenderer (0x8027B250-0x8027B8F8) -------------------------------------------------------------
@@ -258,11 +720,6 @@ extern "C" unsigned long fn_8027AB70(unsigned long set, unsigned long clr) {
 struct K3D_VertexFormat;
 struct K3D_VertexFormatManager { void ReleaseVertexFormat(K3D_VertexFormat* f); };
 struct K3D_VertexBufferManager_WII { void* CreateStatic(unsigned long size, unsigned long kind); };
-struct K3D_2DRenderer {
-    void Release();
-    void Clean();
-    void Lock(unsigned short flags);
-};
 extern "C" char __vt__14K3D_2DRenderer[];
 extern "C" void __ct__7RVL_TplFv(void* p);
 extern "C" void* __ct__25K3D_material_SimpleSpriteFv(void* p);
@@ -388,36 +845,36 @@ void K3D_2DRenderer::Clean() {
     }
 }
 
-// Locks vertex buffer (flags bit 0x10 selects buffer 1) and publishes its base addresses.
-// NONMATCHING: 80.9% buffer-index branch shape (24 bytes short)
+// Locks vertex buffer idx (flags bit 0x10 selects buffer 1) and publishes its base addresses.
 void K3D_2DRenderer::Lock(unsigned short flags) {
-    char* s = (char*)this;
-    unsigned long idx = (flags & 0x10) ? 1 : 0;
-    if (*(unsigned long*)(s + 0x2198 + idx * 4) != 0) return;
-    char* o = (char*)*(void**)(s + 0x216c + idx * 4);
-    char* sub = (char*)*(void**)((char*)lbl_8054E178 + 0x8e0);
-    *(unsigned long*)(s + 0x217c) = *(unsigned long*)(o + 0x28);
-    *(unsigned long*)(o + 0x2c) = 0;
-    *(unsigned long*)(o + 0x30) = *(unsigned long*)(o + 0x14);
-    *(unsigned long*)(o + 0x1c) = (*(unsigned long*)(o + 0x1c) & ~3UL) | (*(unsigned long*)sub & 0xff);
-    *(unsigned long*)(o + 0x20) = 0;
-    *(unsigned long*)(o + 0x8) = 0x12000;
-    *(unsigned long*)(o + 0x0) = *(unsigned long*)(o + 0x8) + 0x6000;
-    *(unsigned long*)(s + 0x2184) = *(unsigned long*)(s + 0x217c) + *(unsigned long*)(o + 0x8);
-    *(unsigned long*)(s + 0x2180) = *(unsigned long*)(s + 0x217c) + *(unsigned long*)(o + 0x0);
-    *(unsigned long*)(s + 0x2198 + idx * 4) = 1;
+    long idx = 0;
+    if (flags & 0x10) idx = 1;
+    if (m_locked[idx] != 0) return;
+    unsigned long* sub = *(unsigned long**)((char*)lbl_8054E178 + 0x8e0);
+    K3D_VB2* o = m_vb[idx];
+    m_base = o->ul28;
+    o->ul2c = 0;
+    o->ul30 = o->ul14;
+    o->ul1c = (o->ul1c & 0xc0000000) | (*sub & 0x00ffffff);
+    o->ul20 = 0;
+    m_vb[idx]->ul8 = 0x12000;
+    m_vb[idx]->ul0 = m_vb[idx]->ul8 + 0x6000;
+    unsigned long base = m_base;
+    m_2184 = base + m_vb[idx]->ul8;
+    m_2180 = base + m_vb[idx]->ul0;
+    m_locked[idx] = 1;
 }
 
-// NONMATCHING: 90.0% flush-branch layout (8 bytes short)
-extern "C" void fn_8027B684(void* self, unsigned short flags) {
-    char* s = (char*)self;
-    unsigned long idx = (flags & 0x10) ? 1 : 0;
-    if (*(unsigned long*)(s + 0x2198 + idx * 4) != 0) {
-        char* o = (char*)*(void**)(s + 0x216c + idx * 4);
+// Unlocks vertex buffer idx (flags bit 0x10 selects buffer 1): flags the manager dirty and flushes the written range.
+extern "C" void fn_8027B684(K3D_2DRenderer* self, unsigned short flags) {
+    long idx = 0;
+    if (flags & 0x10) idx = 1;
+    if (self->m_locked[idx] != 0) {
+        K3D_VB2* o = self->m_vb[idx];
         *(unsigned long*)((char*)*(void**)((char*)lbl_8054E178 + 0x8e0) + 0x1c) = 1;
-        DCFlushRangeNoSync((char*)*(void**)(o + 0x28) + *(unsigned long*)(o + 0x2c), *(unsigned long*)(o + 0x30));
-        *(unsigned long*)(o + 0x30) = 0;
-        *(unsigned long*)(s + 0x2198 + idx * 4) = 0;
+        DCFlushRangeNoSync((void*)(o->ul28 + o->ul2c), o->ul30);
+        o->ul30 = 0;
+        self->m_locked[idx] = 0;
     }
 }
 
@@ -438,48 +895,42 @@ extern "C" void fn_8027B708(void* self) {
     }
 }
 
-// Render-state cache lookup: returns the entry index of a matching state, a new entry, or -1 when full.
-// NONMATCHING: 86.8% cache-match condition shape (36 bytes short)
-extern "C" long fn_8027B768(void* self, unsigned long a, unsigned long b, unsigned long c,
+// Render-group lookup (R4: K3D_2DRenderer::GetAvailablePoolTex): returns the id of the current group when its keys
+// match, else opens a new group (max 200; -1 and an error print when full). The mode bits come from the K3D
+// hardware state at K3D_S+0x19E74 (+0x178 bit0 -> 1 and renderer flag 0x100, else 2 | 4 when bit2, flag 0x200)
+// plus 0x10 when +0x21A8 is set, plus f.
+// NONMATCHING: 99.0% one extra clrlwi after `fl |= 4` (u16 range tracking); logic verified
+extern "C" long fn_8027B768(K3D_2DRenderer* self, unsigned long a, unsigned long b, unsigned long c,
                             unsigned short d, unsigned short e, unsigned short f) {
-    char* s = (char*)self;
-    unsigned long r0 = 0;
-    unsigned long* hw = (unsigned long*)*(void**)((char*)lbl_8054E178 + 0x19E74);
-    if (*(unsigned long*)((char*)hw + 0x178) & 1) {
-        r0 |= 1;
-        *(unsigned long*)(s + 0x178) |= 0x100;
+    unsigned short fl = 0;
+    if (K3D_HW()->flags & 1) {
+        fl |= 1;
+        self->m_flags |= 0x100;
     } else {
-        *(unsigned long*)(s + 0x178) |= 0x200;
-        if (*(unsigned long*)((char*)hw + 0x178) & 4) r0 |= 4;
+        fl |= 2;
+        self->m_flags |= 0x200;
+        if (K3D_HW()->flags & 4) fl |= 4;
     }
-    if (*(unsigned long*)(s + 0x21a8) != 0) {
-        r0 |= 0x10;
-        r0 = (unsigned short)r0;
-    }
-    r0 |= f;
-    char* cur = (char*)*(void**)(s + 0x20c0);
-    if (cur && *(unsigned long*)(cur + 0xc) == 0 && *(unsigned short*)(cur + 0x10) == 0 &&
-        *(unsigned long*)(cur + 0x14) == a && *(unsigned long*)(cur + 0x18) == b &&
-        *(unsigned long*)(cur + 0x1c) == c && *(unsigned short*)(cur + 0x20) == d &&
-        *(unsigned short*)(cur + 0x22) == e && *(unsigned short*)(cur + 0x24) == (unsigned short)r0 &&
-        *(unsigned long*)cur != 0) {
-        return *(long*)(cur + 4);
-    }
-    unsigned long n = *(unsigned long*)(s + 0x17c);
-    if (n >= 0xc8) {
-        fn_800D196C(lbl_8042CAF8);
+    if (self->m_21a8 != 0) fl |= 0x10;
+    fl |= f;
+    K3D_2DGroup* cur = self->m_cur;
+    if (cur && cur->ulC == 0 && cur->h10 == 0 && cur->a14 == a && cur->b18 == b && cur->c1c == c &&
+        cur->d20 == d && cur->e22 == e && cur->f24 == fl && cur->used != 0)
+        return cur->id;
+    if (self->m_nGroups >= 200) {
+        fn_800D196C("[K3D]ERR0602: Max group reached in 2DRender ! Extra group won't be displayed. Add More groups !\n");
         return -1;
     }
-    char* ent = s + 0x180 + n * 0x28;
-    *(char**)(s + 0x20c0) = ent;
-    *(unsigned long*)ent = 1;
-    *(unsigned long*)(ent + 4) = *(unsigned long*)(s + 0x17c);
-    *(unsigned long*)(ent + 0x14) = a;
-    *(unsigned long*)(ent + 0x18) = b;
-    *(unsigned short*)(ent + 0x20) = d;
-    *(unsigned short*)(ent + 0x22) = e;
-    *(unsigned long*)(ent + 0x1c) = c;
-    *(unsigned short*)(ent + 0x24) = (unsigned short)r0;
-    *(unsigned long*)(s + 0x17c) = *(unsigned long*)(s + 0x17c) + 1;
-    return *(long*)(((char*)*(void**)(s + 0x20c0)) + 4);
+    K3D_2DGroup* g = &self->m_groups[self->m_nGroups];
+    self->m_cur = g;
+    g->used = 1;
+    self->m_cur->id = self->m_nGroups;
+    self->m_cur->a14 = a;
+    self->m_cur->b18 = b;
+    self->m_cur->d20 = d;
+    self->m_cur->e22 = e;
+    self->m_cur->c1c = c;
+    self->m_cur->f24 = fl;
+    self->m_nGroups++;
+    return self->m_cur->id;
 }

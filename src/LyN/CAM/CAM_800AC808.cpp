@@ -18,7 +18,6 @@ extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long flags, long p
 extern "C" float fn_8002CE54(void* cursor, long kind, long flags);
 extern "C" void fn_8002CE84(MTH_tt_Vector3* dst, void* cursor, long kind, long flags);
 extern "C" float f32_RandInter__Fff(float lo, float hi);
-extern "C" void __ct__3EFFFv(void* self);
 extern char lbl_804A807C[0x480];
 extern float lbl_8054DBB8;
 
@@ -56,10 +55,15 @@ struct EFF_LightImpl {                    // EFF+0x234 for type 3 (Lightning), 0
 
 typedef MTH_tt_Vector3 LightPt;
 
-class EFF {
+// Base MDF (modifier) constructor is still unnamed (fn_80120F20): model it as an empty base whose
+// inline constructor calls it, so it runs before EFF's vtable store.
+struct MDF_Base { MDF_Base() { fn_80120F20(this); } };
+
+class EFF : public MDF_Base {
 public:
     EFF();
     virtual ~EFF();
+    void* operator new(unsigned long size) { return fn_8001CBD8(lbl_804A807C, size); }
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 
     virtual void vf1();  virtual void vf2();  virtual void vf3();  virtual void vf4();  virtual void vf5();
@@ -110,9 +114,7 @@ public:
     void* impl234;                        // 0x234 (per-type implementation block)
 };
 
-// NONMATCHING: 76% base constructor fn_80120F20 is called after the vtable store (asm calls it first)
 EFF::EFF() {
-    fn_80120F20(this);
     u0a = 0x12;
     type228 = 0;
     idx22a = 0;
@@ -123,14 +125,12 @@ EFF::EFF() {
 EFF::~EFF() {
 }
 
-// NONMATCHING: 90% instance allocation/constructor call ordering differs slightly (100 of 108 bytes)
 EFF* EFF::spo_GetNewEFFInstance(OBJ* obj, MDF* mdf) {
-    EFF* inst = (EFF*)obj;
-    if (obj == 0) {
-        inst = (EFF*)fn_8001CBD8(lbl_804A807C, 0x238);
-        if (inst != 0) {
-            __ct__3EFFFv(inst);
-        }
+    EFF* inst;
+    if (obj != 0) {
+        inst = (EFF*)obj;
+    } else {
+        inst = new EFF;
     }
     inst->desc = (void*)this;
     inst->sub20.InitVisualInstance();
@@ -141,7 +141,6 @@ EFF* EFF::po_GetNewInstance(OBJ* a, MDF* b) {
     return ((EFF*)a)->spo_GetNewEFFInstance((OBJ*)b, b);
 }
 
-// NONMATCHING: 98% switch compare chain has one extra compare
 void EFF::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) {
         return;
@@ -163,7 +162,7 @@ void EFF::Destroy(unsigned long a, unsigned long b) {
         break;
     }
     sub20.ReleaseContent();
-    if (a != 0 && this != 0) {
+    if (a != 0) {
         delete this;
     }
 }
@@ -268,8 +267,24 @@ void EFF::Lightning_Apply() {
     Lightning_SampleFractal();
 }
 
-// NONMATCHING: 65% int-to-float conversions use plain casts, not the 2^52 trick; one extra saved GPR and different float scheduling
+// NONMATCHING: 99.6% logic verified; only segs and the M*12 temp swap r27/r28
 void EFF::Lightning_SampleFractal() {
+    long segs;
+    long L;
+    long j;
+    long M;
+    long step;
+    long levels;
+    float s;
+    float bx;
+    float by;
+    float bz;
+    float xm;
+    float ym;
+    float a;
+    float ax;
+    float ay;
+    float az;
     EFF_LightImpl* imp = (EFF_LightImpl*)impl234;
     if (imp->count == 0) {
         return;
@@ -277,47 +292,39 @@ void EFF::Lightning_SampleFractal() {
     if (imp->count != imp->cap) {
         Lightning_AllocPattern();
     }
-    imp = (EFF_LightImpl*)impl234;
-    unsigned long levels = 0;
-    for (unsigned long c = imp->cap; c != 0; c >>= 1) {
+    // Midpoint displacement: level L refines 2^L segments; each midpoint is the average of its
+    // neighbours plus a random offset (x: +-2pi/segs, y: 0..f18/segs), blended with its old value.
+    levels = 0;
+    for (long c = ((EFF_LightImpl*)impl234)->cap; c != 0; c >>= 1) {
         levels++;
     }
-    for (unsigned long L = 0; L < levels; L++) {
-        long step = 1L << (levels - 1 - L);
-        long segs = 1L << L;
-        float s = 1.0f / (float)step;
-        float a = 1.0f - s;
-        float segInv = 1.0f / (float)segs;
-        float ax = 0.0f, ay = 0.0f, az = 0.0f;
-        long M = -1;
-        for (long j = 0; j < segs; j++) {
+    for (L = 0; L < levels; L++) {
+        step = 1 << (levels - 1 - L);
+        segs = 1 << L;
+        ax = 0.0f;
+        ay = ax;
+        az = ax;
+        s = 1.0f / (float)step;
+        a = 1.0f - s;
+        M = -1;
+        for (j = 0; j < segs; j++) {
             M += step;
-            long mIdx = M;
-            long bIdx = M + step;
-            LightPt* pts = (LightPt*)imp->items;
-            float bx, by, bz;
-            if ((long)imp->cap != bIdx) {
-                bx = pts[bIdx].x;
-                by = pts[bIdx].y;
-                bz = pts[bIdx].z;
-            } else {
+            if ((long)((EFF_LightImpl*)impl234)->cap == M + step) {
                 bx = 0.0f;
-                by = 0.0f;
+                by = bx;
                 bz = 1.0f;
+            } else {
+                bx = ((LightPt*)((EFF_LightImpl*)impl234)->items)[M + step].x;
+                by = ((LightPt*)((EFF_LightImpl*)impl234)->items)[M + step].y;
+                bz = ((LightPt*)((EFF_LightImpl*)impl234)->items)[M + step].z;
             }
-            float sx = ax + bx;
-            float sy = ay + by;
-            float sz = az + bz;
-            pts[mIdx].z = sz * 0.5f;
-            float xm = sx * 0.5f;
-            float ym = sy * 0.5f;
-            xm = xm + f32_RandInter__Fff(-6.2831855f * segInv, 6.2831855f * s);
-            float amp = imp->f18;
-            ym = ym + f32_RandInter__Fff(0.0f, amp * segInv);
-            float nx = s * xm;
-            float ny = s * ym;
-            pts[mIdx].x = a * pts[mIdx].x + nx;
-            pts[mIdx].y = a * pts[mIdx].y + ny;
+            xm = (ax + bx) / 2.0f;
+            ym = (ay + by) / 2.0f;
+            ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].z = (az + bz) / 2.0f;
+            xm += f32_RandInter__Fff(-6.2831855f * (1.0f / (float)segs), 6.2831855f * (1.0f / (float)segs));
+            ym += f32_RandInter__Fff(0.0f, ((EFF_LightImpl*)impl234)->f18 * (1.0f / (float)segs));
+            ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].x = a * ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].x + s * xm;
+            ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].y = a * ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].y + s * ym;
             ax = bx;
             ay = by;
             az = bz;
@@ -326,85 +333,84 @@ void EFF::Lightning_SampleFractal() {
     }
 }
 
-// NONMATCHING: 76% impl reloads and the psq/stfsx store scheduling differ (logic matches)
+#define LIMP ((EFF_LightImpl*)impl234)
+// Same paired-single copy as MTH_M_VecCopy, with a compiler-allocated register instead of a named f0.
+#define EFF_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+#define LPTS ((LightPt*)LIMP->items)
+
 void EFF::Lightning_SampleZero() {
-    EFF_LightImpl* imp = (EFF_LightImpl*)impl234;
+    EFF_LightImpl* imp = LIMP;
     if (imp->count == 0) {
         return;
     }
     if (imp->count != imp->cap) {
         Lightning_AllocPattern();
     }
-    for (unsigned long i = 0; i < ((EFF_LightImpl*)impl234)->cap; i++) {
-        imp = (EFF_LightImpl*)impl234;
-        LightPt* p = (LightPt*)((char*)imp->items + i * 12);
-        p->x = 0.0f;
-        p->y = 0.0f;
-        p->z = (float)(i + 1) / (float)(imp->cap + 1);
+    for (unsigned long i = 0; i < LIMP->cap; i++) {
+        LPTS[i].x = 0.0f;
+        LPTS[i].y = 0.0f;
+        LPTS[i].z = (float)(i + 1) / (float)(LIMP->cap + 1);
     }
 }
 
-// NONMATCHING: 66% resample and realloc logic matches; branch layout and saved-register set differ
+// NONMATCHING: 98.6% logic verified; this/size swap r30/r31 and volatile register numbering differ
 void EFF::Lightning_AllocPattern() {
-    EFF_LightImpl* imp = (EFF_LightImpl*)impl234;
-    if (imp->cap == 0) {
+    EFF_LightImpl* imp = LIMP;
+    unsigned long c = imp->cap;
+    if (c == 0) {
         imp->count = 0;
-        fn_800403C4(lbl_804A807C, imp->items);
-        imp->items = 0;
+        fn_800403C4(lbl_804A807C, LIMP->items);
+        LIMP->items = 0;
         return;
     }
-    unsigned long c = imp->cap;
+    // Round the point count to the nearest 2^n - 1 (a full binary subdivision).
     unsigned long n = 0;
     while (c != 0) {
         c >>= 1;
         n++;
     }
-    unsigned long hi = (1UL << n) - 1;
-    unsigned long lo = (1UL << (n - 1)) - 1;
-    unsigned long cap = imp->cap;
-    if (hi - cap <= cap - lo) {
-        imp->cap = hi;
+    unsigned long hi = (1 << n) - 1;
+    unsigned long lo = (1 << (n - 1)) - 1;
+    if (hi - LIMP->cap > LIMP->cap - lo) {
+        LIMP->cap = lo;
     } else {
-        imp->cap = lo;
+        LIMP->cap = hi;
     }
-    cap = imp->cap;
-    unsigned long count = imp->count;
-    if (count != 0) {
-        if (cap < count) {
-            unsigned long ratio = (count + 1) / (cap + 1);
+    unsigned long size = LIMP->cap * 12;
+    if (LIMP->count != 0) {
+        if (LIMP->cap < LIMP->count) {
+            // Fewer points: keep every ratio-th point, then shrink the buffer.
+            unsigned long ratio = (LIMP->count + 1) / (LIMP->cap + 1);
             unsigned long src = ratio - 1;
-            LightPt* pts = (LightPt*)imp->items;
-            for (unsigned long i = 0; i < cap; i++) {
-                MTH_M_VecCopy(&pts[i], &pts[src]);
+            for (unsigned long i = 0; i < LIMP->cap; i++) {
+                MTH_M_VecCopy(&LPTS[i], &LPTS[src]);
                 src += ratio;
             }
-            imp = (EFF_LightImpl*)impl234;
-            imp->items = fn_800404E8(lbl_804A807C, imp->items, cap * 12);
+            LIMP->items = fn_800404E8(lbl_804A807C, LIMP->items, size);
         } else {
-            imp->items = fn_800404E8(lbl_804A807C, imp->items, cap * 12);
-            memset(imp->items, 0, cap * 12);
-            unsigned long ratio = (cap + 1) / (count + 1);
+            // More points: grow the buffer, clear it and spread the old points out.
+            LIMP->items = fn_800404E8(lbl_804A807C, LIMP->items, size);
+            memset(LIMP->items, 0, size);
+            unsigned long ratio = (LIMP->cap + 1) / (LIMP->count + 1);
             unsigned long dst = ratio - 1;
-            LightPt* pts = (LightPt*)imp->items;
-            for (unsigned long i = 0; i < count; i++) {
-                MTH_M_VecCopy(&pts[dst], &pts[i]);
+            for (unsigned long i = 0; i < LIMP->count; i++) {
+                MTH_M_VecCopy(&LPTS[dst], &LPTS[i]);
                 dst += ratio;
             }
         }
-        imp = (EFF_LightImpl*)impl234;
-        imp->count = imp->cap;
-        return;
+        LIMP->count = LIMP->cap;
+    } else {
+        unsigned long* t = fn_802CC540(0);
+        unsigned long idx;
+        if (t != 0) {
+            idx = t[*(unsigned long*)(lbl_804A807C + 0x388)];
+        } else {
+            idx = 0;
+        }
+        LIMP->items = fn_800400DC(lbl_804A807C, size, *(void**)(lbl_804A807C + 0x3c + idx * 0x2c));
+        LIMP->count = LIMP->cap;
+        Lightning_SampleZero();
     }
-    unsigned long* t = fn_802CC540(0);
-    unsigned long idx = 0;
-    if (t != 0) {
-        idx = t[*(unsigned long*)(lbl_804A807C + 0x388)];
-    }
-    void* user = *(void**)(lbl_804A807C + idx * 0x2c + 0x3c);
-    imp->items = fn_800400DC(lbl_804A807C, cap * 12, user);
-    imp = (EFF_LightImpl*)impl234;
-    imp->count = imp->cap;
-    Lightning_SampleZero();
 }
 
 void EFF::Lightning_Destroy() {
@@ -418,30 +424,43 @@ void EFF::Lightning_Destroy() {
     impl234 = 0;
 }
 
-// NONMATCHING: 53% paired-single ps_madds0 accumulate and a held 5.0f register are not reproduced (logic matches)
 void EFF::Lightning_FirstInit() {
-    EFF_LightImpl* imp = (EFF_LightImpl*)impl234;
-    if ((f22c & 1) != 0) {
-        fn_80017540(&imp->v20, 0.0f, 0.0f, 0.0f);
-        fn_80017540(&imp->v2c, 5.0f, 0.0f, 0.0f);
+    if (f22c & 1) {
+        fn_80017540(&LIMP->v20, 0.0f, 0.0f, 0.0f);
+        fn_80017540(&LIMP->v2c, 5.0f, 0.0f, 0.0f);
     } else {
-        MTH_M_VecCopy(&((EFF_LightImpl*)impl234)->v20, (MTH_tt_Vector3*)(fn_8006D108(desc, 1, 1) + 0x80));
-        MTH_M_VecCopy(&((EFF_LightImpl*)impl234)->v2c, (MTH_tt_Vector3*)(fn_8006D108(desc, 1, 1) + 0x80));
-        MTH_tt_Vector3* o = (MTH_tt_Vector3*)(fn_8006D108(desc, 1, 1) + 0x40);
-        imp = (EFF_LightImpl*)impl234;
-        imp->v2c.x = imp->v2c.x + o->x * 5.0f;
-        imp->v2c.y = imp->v2c.y + o->y * 5.0f;
-        imp->v2c.z = imp->v2c.z + o->z * 5.0f;
+        // Start at the owner's position, end 5 units along its X axis (matrix row at +0x40).
+        register float s;
+        char* d = fn_8006D108(desc, 1, 1);
+        EFF_M_VecCopyR(&LIMP->v20, (MTH_tt_Vector3*)(d + 0x80));
+        d = fn_8006D108(desc, 1, 1);
+        EFF_M_VecCopyR(&LIMP->v2c, (MTH_tt_Vector3*)(d + 0x80));
+        s = 5.0f;
+        d = fn_8006D108(desc, 1, 1);
+        {
+            register MTH_tt_Vector3* src = (MTH_tt_Vector3*)(d + 0x40);
+            register MTH_tt_Vector3* dst = &LIMP->v2c;
+            register float sz, dz, sxy, dxy;
+            asm {
+                psq_l sxy, 0(src), 0, 0
+                psq_l dxy, 0(dst), 0, 0
+                lfs dz, 8(dst)
+                lfs sz, 8(src)
+                ps_madds0 dxy, sxy, s, dxy
+                psq_st dxy, 0(dst), 0, 0
+                fmadds dz, sz, s, dz
+                stfs dz, 8(dst)
+            }
+        }
     }
-    imp = (EFF_LightImpl*)impl234;
-    fn_80017540(&imp->v38, 0.0f, 0.0f, 1.0f);
-    imp->f1c = 0.1f;
-    imp->f18 = 2.0f;
-    imp->cap = 0xf;
-    imp->count = 0;
-    imp->u10 = (unsigned long)-1;
-    imp->time = 0.0f;
-    imp->items = 0;
+    fn_80017540(&LIMP->v38, 0.0f, 0.0f, 1.0f);
+    LIMP->f1c = 0.1f;
+    LIMP->f18 = 2.0f;
+    LIMP->cap = 0xf;
+    LIMP->count = 0;
+    LIMP->u10 = (unsigned long)-1;
+    LIMP->time = 0.0f;
+    LIMP->items = 0;
 }
 
 void EFF::Lightning_Duplicate(EFF* src) {

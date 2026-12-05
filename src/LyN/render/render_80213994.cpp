@@ -139,6 +139,7 @@ struct K3D_SectorBSP_Node {
     };
     void* p8;                     // +8 inner: back child (pointer slot), leaf: sector list buffer
     MTH_tt_Plane plane;           // +0xC inner: split plane
+    static void* operator new(unsigned long size) { return K3D_Alloc(size); }
     K3D_SectorBSP_Node();
     ~K3D_SectorBSP_Node();
 };
@@ -187,26 +188,60 @@ K3D_Sector::~K3D_Sector() {
     if (bv) delete bv;
 }
 
-// NONMATCHING: 74.9% frame layout and register allocation (matrix copy and row normalise order)
+// NONMATCHING: 91.6% scheduling only: the target finishes the h *= scale stores before the paired-single
+// matrix copy loads (and so reuses f0/f2-f4 for it); logic verified block by block
 void K3D_Sector::SetSectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Vector3& mn, const MTH_tt_Vector3& mx) {
     MEM_M_PushExt(1);
     if (bv) delete bv;
-    float mag[3];
-    MTH_tt_Vector3 h;
     MTH_tt_Vector3 c;
+    MTH_tt_Vector3 h;
+    MTH_tt_Vector3 scale;
+    MTH_tt_Matrix44 mm;
     MTH_Vec3Add(&c, &mn, &mx);
     fn_80015FD4(&c, &c, 0.5f);
     fn_80010CE0(&h, &mx, &c);
-    mag[0] = PSVECMag((const MTH_tt_Vector3*)m.m[0]);
-    mag[1] = PSVECMag((const MTH_tt_Vector3*)m.m[1]);
-    mag[2] = PSVECMag((const MTH_tt_Vector3*)m.m[2]);
-    h.x = h.x * mag[0];
-    h.y = h.y * mag[1];
-    h.z = h.z * mag[2];
-    MTH_tt_Matrix44 mm = m;
-    fn_80015FD4((MTH_tt_Vector3*)mm.m[0], (MTH_tt_Vector3*)mm.m[0], fn_800D65D8(mag[0]));
-    fn_80015FD4((MTH_tt_Vector3*)mm.m[1], (MTH_tt_Vector3*)mm.m[1], fn_800D65D8(mag[1]));
-    fn_80015FD4((MTH_tt_Vector3*)mm.m[2], (MTH_tt_Vector3*)mm.m[2], fn_800D65D8(mag[2]));
+    scale.x = PSVECMag((const MTH_tt_Vector3*)m.m[0]);
+    scale.y = PSVECMag((const MTH_tt_Vector3*)m.m[1]);
+    scale.z = PSVECMag((const MTH_tt_Vector3*)m.m[2]);
+    {   // h *= scale (paired singles for x/y)
+        register const MTH_tt_Vector3* _b = &scale;
+        register MTH_tt_Vector3* _d = &h;
+        register float t1;
+        register float t0;
+        asm {
+            psq_l t0, 0(_d), 0, 0
+            psq_l t1, 0(_b), 0, 0
+            ps_mul t0, t0, t1
+            psq_st t0, 0(_d), 0, 0
+        }
+        _d->z = _d->z * _b->z;
+    }
+    {   // mm = m (paired-single matrix copy)
+        register MTH_tt_Matrix44* _d = &mm;
+        register const MTH_tt_Matrix44* _s = &m;
+        register float a7, a6, a5, a4, a3, a2, a1, a0;
+        asm {
+            psq_l a0, 0x00(_s), 0, 0
+            psq_l a1, 0x08(_s), 0, 0
+            psq_l a2, 0x10(_s), 0, 0
+            psq_l a3, 0x18(_s), 0, 0
+            psq_l a4, 0x20(_s), 0, 0
+            psq_l a5, 0x28(_s), 0, 0
+            psq_l a6, 0x30(_s), 0, 0
+            psq_l a7, 0x38(_s), 0, 0
+            psq_st a7, 0x38(_d), 0, 0
+            psq_st a0, 0x00(_d), 0, 0
+            psq_st a1, 0x08(_d), 0, 0
+            psq_st a2, 0x10(_d), 0, 0
+            psq_st a3, 0x18(_d), 0, 0
+            psq_st a4, 0x20(_d), 0, 0
+            psq_st a5, 0x28(_d), 0, 0
+            psq_st a6, 0x30(_d), 0, 0
+        }
+    }
+    fn_80015FD4((MTH_tt_Vector3*)mm.m[0], (MTH_tt_Vector3*)mm.m[0], fn_800D65D8(scale.x));
+    fn_80015FD4((MTH_tt_Vector3*)mm.m[1], (MTH_tt_Vector3*)mm.m[1], fn_800D65D8(scale.y));
+    fn_80015FD4((MTH_tt_Vector3*)mm.m[2], (MTH_tt_Vector3*)mm.m[2], fn_800D65D8(scale.z));
     void* mem = K3D_Alloc(0x84);
     if (mem) mem = __ct__18K3D_SectorBV_OOBoxFRC15MTH_tt_Matrix44RC14MTH_tt_Vector3RC14MTH_tt_Vector3(mem, &mm, &c, &h);
     bv = (K3D_SectorBV*)mem;
@@ -238,26 +273,35 @@ void K3D_Sector::SetSectorBV_Convex(unsigned short n, const MTH_tt_Vector3* pts)
 
 // ---- region optimisation ------------------------------------------------------------------------------
 
-// NONMATCHING: 94.2% register allocation (this/region/loop counters)
+// Drops the region planes the sector's bounding volume lies fully inside; returns 0 when the volume is fully
+// outside one plane (sector invisible), the region itself when nothing changes, else a new region on the
+// visibility stack.
+// NONMATCHING: 99.7% register swap: this/i in the first loop (target r24/r23)
 BV_GraphicRegion* K3D_Sector::pt_OptimizeGraphRegionForSector(BV_GraphicRegion* r) {
+    unsigned long mask;
+    unsigned long cnt;
+    unsigned long nonneg;
+    MTH_tt_Plane* planes;
+    BV_GraphicRegion* nr;
+    MTH_tt_Plane* np;
+    unsigned long i;
+    unsigned long k;
     if (bv == 0) return r;
-    unsigned char cnt = r->count;
-    MTH_tt_Plane* planes = r->planes;
-    unsigned long mask = 0;
-    unsigned long nonneg = 0;
-    for (unsigned long i = 0; i < cnt; i++) {
+    cnt = r->count;
+    mask = 0;
+    planes = r->planes;
+    nonneg = 0;
+    for (i = 0; i < cnt; i++) {
         float lo;
         float hi;
         bv->vf01(&planes[i], &lo, &hi);
         if (hi > 0.0f) return 0;
-        if (lo < 0.0f) {
-            mask |= 1 << i;
-        } else {
-            nonneg++;
-        }
+        int in = lo < 0.0f;
+        if (in) mask |= 1 << i;
+        if (!in) nonneg++;
     }
     if (mask == 0) return r;
-    BV_GraphicRegion* nr = (BV_GraphicRegion*)lbl_8054E090->p_PushVisiStack(12);
+    nr = (BV_GraphicRegion*)lbl_8054E090->p_PushVisiStack(12);
     nr->count = (unsigned char)nonneg;
     nr->first = 0;
     nr->n2 = r->n2;
@@ -265,28 +309,29 @@ BV_GraphicRegion* K3D_Sector::pt_OptimizeGraphRegionForSector(BV_GraphicRegion* 
     for (unsigned long j = 0; j < r->first; j++) {
         if (!(mask & (1 << j))) nr->first++;
     }
-    nr->planes = (MTH_tt_Plane*)lbl_8054E090->p_PushVisiStack(nonneg << 4);
-    unsigned long k = 0;
-    for (unsigned long i = 0; i < cnt; i++) {
-        if (!(mask & (1 << i))) {
-            __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&nr->planes[k], &planes[i]);
-            k++;
+    np = (MTH_tt_Plane*)lbl_8054E090->p_PushVisiStack(nonneg << 4);
+    nr->planes = np;
+    k = 0;
+    for (unsigned long m = 0; m < cnt; m++) {
+        if (!(mask & (1 << m))) {
+            __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&np[k++], &planes[m]);
         }
     }
     return nr;
 }
 
-// NONMATCHING: 89.0% register allocation; reference branch layout differs
 void K3D_Sector::ProcessDirectSectorLinks(BV_GraphicRegion* region) {
     for (unsigned long i = 0; i < links.count; i++) {
-        if (links.data[i].sector->bF != 0) continue;
-        BV_GraphicRegion* r;
-        if (links.data[i].sector->bE != 0) {
-            r = region;
-        } else {
-            r = links.data[i].sector->pt_OptimizeGraphRegionForSector(region);
+        K3D_Sector_Link* d = links.data;
+        if (d[i].sector->bF == 0) {
+            BV_GraphicRegion* r;
+            if (d[i].sector->bE != 0) {
+                r = region;
+            } else {
+                r = d[i].sector->pt_OptimizeGraphRegionForSector(region);
+            }
+            if (r) d[i].sector->ProcessRegion(r, 0);
         }
-        if (r) links.data[i].sector->ProcessRegion(r, 0);
     }
 }
 
@@ -299,30 +344,34 @@ extern "C" void fn_80214148(TOOvector<K3D_Sector_Link, unsigned long, 0>* v, uns
 
 struct K3D_Link_Pod { K3D_Sector* sector; void* portal; };   // same 8-byte layout as K3D_Sector_Link, no ctor
 
-// NONMATCHING: 69.7% the target keeps the link on the stack (struct temp) and holds the result in r3
 void K3D_Sector::AddDirectSectorLink(K3D_Sector* s) {
     K3D_Link_Pod tmp;
     tmp.sector = s;
     tmp.portal = 0;
-    int ok = 1;
+    const K3D_Link_Pod& e = tmp;
+    int ok;
     if (links.data == 0 || links.count == links.maxSize) {
         unsigned long n = (links.maxSize * 3 >> 1) + 4;
         if (n > links.maxSize * 2) n = links.maxSize * 2;
         if (n < 4) n = 4;
         ok = links.SetMaxSize(n);
+    } else {
+        ok = 1;
     }
     if (ok) {
-        links.data[links.count].sector = tmp.sector;
-        links.data[links.count].portal = tmp.portal;
+        K3D_Sector_Link* d = &links.data[links.count];
+        d->sector = e.sector;
+        d->portal = e.portal;
         fn_80214148(&links, links.count + 1);
     }
 }
 
-// NONMATCHING: 97.0% one instruction short (loop tail layout)
+// NONMATCHING: 97.0% the target re-reads links.count in the hit branch; this build reuses the loop-test load
 void K3D_Sector::RemoveDirectSectorLink(K3D_Sector* s) {
     unsigned long i = 0;
     while (i < links.count) {
         if (links.data[i].sector == s) {
+            // swap-with-last removal (order not preserved), then shrink by one
             if (i != links.count - 1) memcpy(&links.data[i], &links.data[links.count - 1], 8);
             fn_80214148(&links, links.count - 1);
         } else {
@@ -359,35 +408,31 @@ K3D_SectorBSP_Node::~K3D_SectorBSP_Node() {
 // ---- sort and best plane --------------------------------------------------------------------------------
 
 int BestDirSortSecDist(const void* a, const void* b) {
-    float fa = *(const float*)a;
-    float fb = *(const float*)b;
-    if (fa > fb) return 1;
-    return -(fa < fb);
+    if (*(const float*)a > *(const float*)b) return 1;
+    return -(*(const float*)a < *(const float*)b);
 }
 
-// NONMATCHING: 89.7% qsort result and median block layout (20 bytes short)
 void K3D_VisibilityManager::ComputeBestBSPDirPlane(MTH_tt_Vector3& dir, unsigned long n, K3D_Sector** sectors, MTH_tt_Plane& plane, float& outF) {
+    float hi;
+    float lo;
     float* a = (float*)K3D_Alloc(n * 4);
     float* b = (float*)K3D_Alloc(n * 4);
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&plane.n, &dir);
     plane.d = 0.0f;
     for (unsigned long i = 0; i < n; i++) {
-        float tA;
-        float tB;
-        sectors[i]->bv->vf01(&plane, &tB, &tA);
-        a[i] = tA;
-        b[i] = tB;
+        sectors[i]->bv->vf01(&plane, &hi, &lo);
+        a[i] = lo;
+        b[i] = hi;
     }
     qsort(a, n, 4, BestDirSortSecDist);
     qsort(b, n, 4, BestDirSortSecDist);
-    float lo;
-    float hi;
+    unsigned long half = n >> 1;
     if (n & 1) {
-        lo = a[n >> 1];
-        hi = b[n >> 1];
+        lo = a[half];
+        hi = b[half];
     } else {
-        lo = 0.5f * (a[n >> 1] + a[(n >> 1) + 1]);
-        hi = 0.5f * (b[n >> 1] + b[(n >> 1) + 1]);
+        lo = 0.5f * (a[half] + a[half + 1]);
+        hi = 0.5f * (b[half] + b[half + 1]);
     }
     float mid = 0.5f * (lo + hi);
     plane.d = -mid;
@@ -395,12 +440,12 @@ void K3D_VisibilityManager::ComputeBestBSPDirPlane(MTH_tt_Vector3& dir, unsigned
     for (; k >= 0; k--) {
         if (b[k] < mid) break;
     }
-    unsigned long cnt = 0;
-    for (unsigned long i = 0; i < n; i++) {
+    int cnt = 0;
+    for (int i = 0; i < (int)n; i++) {
         if (a[i] > mid) break;
         cnt++;
     }
-    int v = (int)(n - cnt) + k + 1;
+    int v = (int)n - cnt; v += k + 1;
     outF = 0.5f * (float)v;
     fn_800403C4(lbl_804A807C, a);
     fn_800403C4(lbl_804A807C, b);
@@ -408,60 +453,66 @@ void K3D_VisibilityManager::ComputeBestBSPDirPlane(MTH_tt_Vector3& dir, unsigned
 
 // ---- BSP build (K3D_VisibilityManager) ----------------------------------------------------------------
 
-// NONMATCHING: 74.5% frsqrte normalise written as asm approximation; node ctor done by field init (target calls __ct__18K3D_SectorBSP_NodeFv)
+// NONMATCHING: 97.5% register allocation only (target keeps &nd / list in r31, params in r27-r30, len2 in f2,
+// 3.0f in f29); logic verified block by block
 void K3D_VisibilityManager::ComputeSectorBSP(K3D_SectorBSP_Node*& node, unsigned long n, K3D_Sector** sectors) {
+    MTH_tt_Vector3* _n;
+    K3D_Sector** list;
     MEM_M_PushExt(1);
-    MTH_tt_Vector3 dirs[5];
-    for (unsigned long d = 0; d < 5; d++) {
-        dirs[d] = lbl_8042B780[d];
-    }
-    float best = 0.0f;
+    // candidate split directions: X, Y, the two XY diagonals and Z
+    MTH_tt_Vector3 dirs[5] = {
+        { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 0.0f }, { -1.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }
+    };
+    MTH_tt_Vector3 nd;
+    MTH_tt_Plane tp;
+    MTH_tt_Plane bestPlane = { { 0.0f, 0.0f, 0.0f }, 0.0f };
     float outF = 0.0f;
-    MTH_tt_Plane bestPlane;
-    bestPlane.n.x = 0.0f;
-    bestPlane.n.y = 0.0f;
-    bestPlane.n.z = 0.0f;
-    bestPlane.d = 0.0f;
+    float best = 0.0f;
     for (unsigned long d = 0; d < 5; d++) {
-        MTH_tt_Vector3 nd;
-        float len2 = MTH_f32_Vec3DotProduct(&dirs[d], &dirs[d]);
-        if (len2 == 0.0f) {
-            fn_8001594C(&nd);
-        } else {
-            register float x = len2;
-            register float y;
-            asm { frsqrte y, x }
-            float inv = (y * 0.5f) * (3.0f - (y * y) * x);
-            fn_80015FD4(&nd, &dirs[d], inv);
+        // nd = normalise(dirs[d]) (paired-single dot product, frsqrte + one Newton step)
+        _n = &nd;
+        register MTH_tt_Vector3* _v = &dirs[d];
+        register float xy;
+        register float z;
+        register float len2;
+        asm {
+            psq_l xy, 0(_v), 0, 0
+            lfs z, 8(_v)
+            ps_mul xy, xy, xy
+            ps_madd z, z, z, xy
+            ps_sum0 len2, z, xy, xy
         }
-        MTH_tt_Plane tp;
+        if (0.0f != len2) {
+            register float y;
+            asm { frsqrte y, len2 }
+            fn_80015FD4(_n, _v, (3.0f - y * y * len2) * (y * 0.5f));
+        } else {
+            fn_8001594C(_n);
+        }
         ComputeBestBSPDirPlane(nd, n, sectors, tp, outF);
         if (outF > best) {
             best = outF;
             bestPlane = tp;
         }
     }
-    K3D_SectorBSP_Node* made = (K3D_SectorBSP_Node*)K3D_Alloc(0x1c);
-    node = made;
+    node = new K3D_SectorBSP_Node;
     if (best < 4.0f) {
+        // too few sectors split cleanly: make a leaf holding a copy of the list
         node->kind = 1;
         node->count4 = n;
         node->p8 = K3D_Alloc(n * 4);
         memcpy(node->p8, sectors, n * 4);
     } else {
         node->kind = 0;
-        node->child4 = 0;
-        node->p8 = 0;
         __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&node->plane, &bestPlane);
-        K3D_Sector** list = (K3D_Sector**)K3D_Alloc(n * 4);
+        list = (K3D_Sector**)K3D_Alloc(n * 4);
+        float tB;
+        float tA;
         unsigned long k = 0;
         for (unsigned long i = 0; i < n; i++) {
-            float tA;
-            float tB;
-            sectors[i]->bv->vf01(&bestPlane, &tB, &tA);
-            if (tB > 0.0f) {
-                list[k++] = sectors[i];
-            }
+            K3D_Sector* sec = sectors[i];
+            sec->bv->vf01(&bestPlane, &tB, &tA);
+            if (tB > 0.0f) list[k++] = sec;
         }
         if (k != 0) {
             MEM_M_PopExt();
@@ -470,12 +521,9 @@ void K3D_VisibilityManager::ComputeSectorBSP(K3D_SectorBSP_Node*& node, unsigned
         }
         k = 0;
         for (unsigned long i = 0; i < n; i++) {
-            float tA;
-            float tB;
-            sectors[i]->bv->vf01(&bestPlane, &tB, &tA);
-            if (tA < 0.0f) {
-                list[k++] = sectors[i];
-            }
+            K3D_Sector* sec = sectors[i];
+            sec->bv->vf01(&bestPlane, &tB, &tA);
+            if (tA < 0.0f) list[k++] = sec;
         }
         if (k != 0) {
             MEM_M_PopExt();
@@ -489,103 +537,129 @@ void K3D_VisibilityManager::ComputeSectorBSP(K3D_SectorBSP_Node*& node, unsigned
 
 // ---- polygon construction (K3D_Sector) ----------------------------------------------------------------
 
-// NONMATCHING: 66.9% stack layout of the 66-vertex buffer and register allocation
 void K3D_Sector::ComputeRegionPolygon(MTH_tt_Vector3* out, unsigned int& n, BV_GraphicRegion* r) {
     unsigned short nOut;
-    MTH_tt_Vector3 tmpC;
-    MTH_tt_Vector3 tmp18;
-    MTH_tt_Vector3 buf[66];
-    unsigned long n2 = r->n2;
+    MTH_tt_Vector3 tmp;
+    MTH_tt_Vector3 shift;
+    MTH_tt_Vector3 buf[64];
+    MTH_tt_Vector3* far;
+    K3D_CullSettings* cs;
+    unsigned long n2;
+    unsigned long i;
+    MTH_tt_Vector3* dir;
+    n2 = r->n2;
+    cs = &lbl_804C1A18;
+    dir = &cs->vD4;
     memcpy(buf, r->verts, n2 * 12);
-    if (lbl_804C1A18.flagA0 == 0) {
-        for (unsigned long i = 0; i < n2; i++) {
-            fn_80010CE0(&tmp18, &buf[i], &lbl_804C1A18.vE4);
-            float d = MTH_f32_Vec3DotProduct(&tmp18, &lbl_804C1A18.vD4);
-            fn_80015FD4(&tmp18, &tmp18, lbl_804C1A18.fA8 / d);
-            MTH_Vec3Add(&buf[n2 + i], &tmp18, &lbl_804C1A18.vE4);
+    if (cs->flagA0 == 0) {
+        // perspective: push every vertex along its ray from the eye to the far distance
+        far = &buf[n2];
+        for (i = 0; i < n2; i++) {
+            fn_80010CE0(&tmp, &buf[i], &cs->vE4);
+            float d = MTH_f32_Vec3DotProduct(&tmp, dir);
+            fn_80015FD4(&tmp, &tmp, cs->fA8 / d);
+            MTH_Vec3Add(&far[i], &tmp, &cs->vE4);
         }
     } else {
-        fn_80015FD4(&tmpC, &lbl_804C1A18.vD4, lbl_804C1A18.fA8 - lbl_804C1A18.fA4);
-        for (unsigned long i = 0; i < n2; i++) {
-            MTH_Vec3Add(&buf[n2 + i], &buf[i], &tmpC);
+        // orthographic: translate every vertex along the view direction
+        fn_80015FD4(&shift, dir, cs->fA8 - cs->fA4);
+        far = &buf[n2];
+        for (i = 0; i < n2; i++) {
+            MTH_Vec3Add(&far[i], &buf[i], &shift);
         }
     }
-    unsigned long cnt2 = n2 * 2;
-    for (unsigned long j = 0; j < cnt2; j++) {
-        buf[j].z = 0.0f;
+    n2 *= 2;
+    for (i = 0; i < n2; i++) {
+        buf[i].z = 0.0f;
     }
-    MTH_ConvertPointListToPolygon(out, &nOut, buf, (unsigned short)cnt2, 0.25f);
+    MTH_ConvertPointListToPolygon(out, &nOut, buf, (unsigned short)n2, 0.25f);
     n = nOut;
 }
 
-// NONMATCHING: 85.4% negation of the plane written as four scalar stores (target uses ps_neg)
 void K3D_Sector::ComputePolygonPlanes(MTH_tt_Plane* planes, MTH_tt_Vector3* pts, unsigned int n) {
-    MTH_tt_Vector3 up;
     MTH_tt_Vector3 c;
+    MTH_tt_Vector3 up;
+    unsigned long i;
     fn_8001594C(&c);
-    for (unsigned long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         MTH_Vec3Add(&c, &c, &pts[i]);
     }
     fn_80015FD4(&c, &c, 1.0f / (float)n);
-    up.x = 0.0f;
-    up.y = 0.0f;
-    up.z = 1.0f;
-    for (unsigned long i = 0; i < n; i++) {
+    {   // up = (0, 0, 1): x/y merged into one paired single
+        register MTH_tt_Vector3* _v = &up;
+        register float _x = 0.0f;
+        register float _y = 0.0f;
+        register float t;
+        asm {
+            ps_merge00 t, _x, _y
+            psq_st t, 0(_v), 0, 0
+        }
+        _v->z = 1.0f;
+    }
+    for (i = 0; i < n; i++) {
         unsigned long j = (i + 1) % n;
         MTH_PlaneSetFrom2PointsAndAxis(&planes[i], &pts[i], &pts[j], &up);
         float s = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)&planes[i], &c) + planes[i].d;
         if (s > 0.0f) {
-            planes[i].n.x = -planes[i].n.x;
-            planes[i].n.y = -planes[i].n.y;
-            planes[i].n.z = -planes[i].n.z;
-            planes[i].d = -planes[i].d;
+            // the plane faces the polygon centre: flip it (normal x/y with ps_neg)
+            register MTH_tt_Plane* _p = &planes[i];
+            register float t;
+            asm {
+                psq_l t, 0(_p), 0, 0
+                ps_neg t, t
+                psq_st t, 0(_p), 0, 0
+            }
+            _p->n.z = -_p->n.z;
+            _p->d = -_p->d;
         }
     }
 }
 
-// NONMATCHING: 74.1% register allocation and extra-plane stack layout
 BV_GraphicRegion* K3D_Sector::pt_ApplyOccluders(BV_GraphicRegion* region, MTH_tt_HVecBox& box, K3D_FastOccluder** occs, unsigned int nocc, unsigned int& outN) {
     unsigned short nOut;
     MTH_tt_Plane extra[25];
     MTH_tt_Vector3 poly[100];
-    unsigned long mask = 0;
-    unsigned long nExtra = 0;
-    for (unsigned long i = 0; i < nocc; i++) {
-        K3D_FastOccluder* occ = occs[i];
-        if (!b_IsInsidePlane(occ->p24, box)) {
-            if (i < 2) mask |= 1 << i;
-            continue;
-        }
-        if (occ->b06 == 1) return 0;
-        int in34 = b_IsInsidePlane(occ->p34, box);
-        int in44 = b_IsInsidePlane(occ->p44, box);
-        int in54 = b_IsInsidePlane(occ->p54, box);
-        if (in34 && in44) {
-            if (in54) return 0;
-            MTH_PlaneInvert(&extra[nExtra], &occ->p54);
-            nExtra++;
-        } else if (in54) {
-            if (in44) {
-                MTH_PlaneInvert(&extra[nExtra], &occ->p34);
-                nExtra++;
-            } else if (in34) {
-                MTH_PlaneInvert(&extra[nExtra], &occ->p44);
-                nExtra++;
-            } else {
-                if (i < 2) mask |= 1 << i;
+    unsigned long nExtra;
+    unsigned long i;
+    K3D_FastOccluder* occ;
+    unsigned long mask;
+    mask = 0;
+    nExtra = 0;
+    for (i = 0; i < nocc; i++) {
+        occ = occs[i];
+        if (b_IsInsidePlane(occ->p24, box)) {
+            if (occ->b06 == 1) return 0;
+            int in34 = b_IsInsidePlane(occ->p34, box);
+            int in44 = b_IsInsidePlane(occ->p44, box);
+            int in54 = b_IsInsidePlane(occ->p54, box);
+            int both = in34 && in44;
+            if (both && in54) return 0;
+            if (both) {
+                MTH_PlaneInvert(&extra[nExtra++], &occ->p54);
+            } else if (in54) {
+                if (in44) {
+                    MTH_PlaneInvert(&extra[nExtra++], &occ->p34);
+                } else if (in34) {
+                    MTH_PlaneInvert(&extra[nExtra++], &occ->p44);
+                } else if (i < 2) {
+                    mask |= 1 << i;
+                }
+            } else if (i < 2) {
+                mask |= 1 << i;
             }
-        } else {
-            if (i < 2) mask |= 1 << i;
+        } else if (i < 2) {
+            mask |= 1 << i;
         }
     }
     outN = mask;
-    if (nExtra == 0) return region;
-    MTH_ClipPolyWithConvexVolum(region->verts, region->n2, extra, (unsigned short)nExtra, poly, &nOut);
-    if (nOut < 3) return 0;
-    if (nOut == region->n2) {
-        if (fn_8003BD54(region->verts, poly, nOut * 12) == 0) return region;
+    if (nExtra != 0) {
+        MTH_ClipPolyWithConvexVolum(region->verts, region->n2, extra, (unsigned short)nExtra, poly, &nOut);
+        if (nOut < 3) return 0;
+        if (nOut != region->n2 || fn_8003BD54(region->verts, poly, nOut * 12) != 0) {
+            region = lbl_8054E090->pt_ComputePolygonGraphRegion(poly, nOut, 0);
+        }
     }
-    return lbl_8054E090->pt_ComputePolygonGraphRegion(poly, nOut, 0);
+    return region;
 }
 
 int K3D_Sector::b_IsInsidePlane(MTH_tt_Plane& pl, MTH_tt_HVecBox& box) {
@@ -594,26 +668,33 @@ int K3D_Sector::b_IsInsidePlane(MTH_tt_Plane& pl, MTH_tt_HVecBox& box) {
     return e < 0.0f;
 }
 
-// NONMATCHING: 92.0% register allocation
+// Same as pt_OptimizeGraphRegionForSector, for an oriented sub-box given as centre + half size.
+// NONMATCHING: 97.0% plane pointer copy (mr r4) before the pl->d load and k/i registers in the copy loop
 BV_GraphicRegion* K3D_Sector::pt_OptimizeGraphRegionForSubSector(BV_GraphicRegion* r, MTH_tt_HVecBox& box) {
-    unsigned char cnt = r->count;
-    MTH_tt_Plane* planes = r->planes;
-    unsigned long mask = 0;
-    unsigned long nonneg = 0;
-    for (unsigned long i = 0; i < cnt; i++) {
-        float d = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)&planes[i], &box.c) + planes[i].d;
-        float s = MTH_f32_PlaneDistFromBoxSize(&planes[i], &box.h);
-        float lo = d - s;
+    unsigned long mask;
+    unsigned long cnt;
+    unsigned long nonneg;
+    MTH_tt_Plane* planes;
+    BV_GraphicRegion* nr;
+    MTH_tt_Plane* np;
+    unsigned long i;
+    cnt = r->count;
+    planes = r->planes;
+    mask = 0;
+    nonneg = 0;
+    for (i = 0; i < cnt; i++) {
+        MTH_tt_Plane* pl = &planes[i];
+        float d = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)pl, &box.c) + planes[i].d;
+        float s = MTH_f32_PlaneDistFromBoxSize(pl, &box.h);
         float hi = d + s;
+        float lo = d - s;
         if (lo > 0.0f) return 0;
-        if (hi < 0.0f) {
-            mask |= 1 << i;
-        } else {
-            nonneg++;
-        }
+        int in = hi < 0.0f;
+        if (in) mask |= 1 << i;
+        if (!in) nonneg++;
     }
     if (mask == 0) return r;
-    BV_GraphicRegion* nr = (BV_GraphicRegion*)lbl_8054E090->p_PushVisiStack(12);
+    nr = (BV_GraphicRegion*)lbl_8054E090->p_PushVisiStack(12);
     nr->count = (unsigned char)nonneg;
     nr->first = 0;
     nr->n2 = r->n2;
@@ -621,12 +702,12 @@ BV_GraphicRegion* K3D_Sector::pt_OptimizeGraphRegionForSubSector(BV_GraphicRegio
     for (unsigned long j = 0; j < r->first; j++) {
         if (!(mask & (1 << j))) nr->first++;
     }
-    nr->planes = (MTH_tt_Plane*)lbl_8054E090->p_PushVisiStack(nonneg << 4);
+    np = (MTH_tt_Plane*)lbl_8054E090->p_PushVisiStack(nonneg << 4);
+    nr->planes = np;
     unsigned long k = 0;
-    for (unsigned long i = 0; i < cnt; i++) {
-        if (!(mask & (1 << i))) {
-            __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&nr->planes[k], &planes[i]);
-            k++;
+    for (unsigned long m = 0; m < cnt; m++) {
+        if (!(mask & (1 << m))) {
+            __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&np[k++], &planes[m]);
         }
     }
     return nr;

@@ -22,7 +22,8 @@ extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* __ct__21K3D_material_WiiBrushFv(void* self);
 
 extern "C" void* fn_80226F68(void* self, unsigned long arg);                        // K3D_material_WiiMultiTex ctor
-extern "C" void fn_80226FE4(void* self, unsigned long flags);                       // K3D_material_WiiMultiTex dtor
+extern "C" void fn_80226FE4(void* self, short flags);                               // K3D_material_WiiMultiTex dtor
+extern "C" void fn_802A5A10(void* p);                                               // operator delete
 extern "C" void StartLevelBasic__24K3D_material_WiiMultiTexFv(void* self);
 extern "C" long fn_802272C4(void* self, char* pc);                                  // sub-block load, returns bytes
 extern "C" unsigned long fn_8002CCDC(char** pp, unsigned long n, unsigned long a, unsigned long b);  // read value
@@ -99,6 +100,8 @@ struct K3D_Layer {
     void* bits54;                                // +0x54 buffer (allocated by fn_8021F91C)
     unsigned long f58;                           // +0x58
     void* p5C;                                   // +0x5C
+
+    K3D_Layer() : bits54(0), p5C(0) {}
 };
 
 // Sub-object at this+0x20: its texture is at +0x48.
@@ -107,7 +110,15 @@ struct K3D_BrushSub {
     K3D_texture* tex48;                          // +0x48
 };
 
-class K3D_material_WiiBrush {
+// Base class K3D_material_WiiMultiTex: its ctor (fn_80226F68) and dtor (fn_80226FE4) are not renamed yet, so this
+// stand-in base calls them from inline ctor/dtor. It has no data and no virtuals: the vptr of the derived class sits
+// at +0x00 and is stored after the base ctor call, as in the target.
+struct K3D_WiiMultiTexBase {
+    K3D_WiiMultiTexBase(unsigned long n) { fn_80226F68(this, n); }
+    ~K3D_WiiMultiTexBase() { fn_80226FE4(this, 0); }
+};
+
+class K3D_material_WiiBrush : public K3D_WiiMultiTexBase {
 public:
     K3D_material_WiiBrush();
     virtual ~K3D_material_WiiBrush();
@@ -116,17 +127,25 @@ public:
     virtual void vf28(); virtual void vf2c(); virtual void vf30(); virtual void vf34();
     virtual long b_Copy(K3D_material_WiiBrush* src, unsigned long flags);   // slot 0x3C
 
-    class DrawerL2R {
+    // Span drawers over the layer (direction +1 left to right, -1 right to left).
+    class Drawer {
     public:
-        virtual ~DrawerL2R();
-        void* owner;
-        short mode;
+        Drawer(K3D_Layer* o, short m) : owner(o), mode(m) {}
+        virtual ~Drawer() {}
+        K3D_Layer* owner;                        // +0x04
+        short mode;                              // +0x08
     };
-    class DrawerR2L {
+    class DrawerL2R : public Drawer {
     public:
+        DrawerL2R(K3D_Layer* o) : Drawer(o, 1) {}
+        virtual ~DrawerL2R();
+        static void operator delete(void* p) { fn_802A5A10(p); }
+    };
+    class DrawerR2L : public Drawer {
+    public:
+        DrawerR2L(K3D_Layer* o) : Drawer(o, -1) {}
         virtual ~DrawerR2L();
-        void* owner;
-        short mode;
+        static void operator delete(void* p) { fn_802A5A10(p); }
     };
 
     long u32_Load(char* data);
@@ -193,40 +212,31 @@ extern "C" void fn_8021F018(MTH_tt_Vector3* dst, const MTH_tt_Vector3* v) {
     MTH_Vec3AddScaleEqual(dst, v, p1);
 }
 
-// Constructor: base ctor, vtable, then the zeroed fields and the two drawers (owner = layer).
-// NONMATCHING: 50% no base class, so the vtable store comes before the base ctor call and the stores are reordered
-K3D_material_WiiBrush::K3D_material_WiiBrush() {
-    fn_80226F68(this, 4);
-    w2C = 0;
-    w30 = 0;
-    w34 = 0;
-    w38 = 0;
-    w4C = 0;
-    layer.bits54 = 0;
-    layer.p5C = 0;
-    drawerL2R.owner = &layer;
-    drawerL2R.mode = 1;
-    drawerR2L.owner = &layer;
-    drawerR2L.mode = -1;
-    w16C = 0;
-    w170 = 0;
-    w174 = 0;
+// Constructor: base ctor (kind 4), vtable, then the zeroed fields and the two drawers (owner = layer).
+// always_inline: without it the member ctors (K3D_Layer, the drawers) are called out of line; the target inlines them.
+#pragma always_inline on
+K3D_material_WiiBrush::K3D_material_WiiBrush()
+    : K3D_WiiMultiTexBase(4), w2C(0), w30(0), w34(0), w38(0), w4C(0), drawerL2R(&layer), drawerR2L(&layer),
+      w16C(0), w170(0), w174(0) {
     w50 = 0;
     w54 = 0;
 }
 
-// NONMATCHING: 99% operator delete is called as __dl__FPv instead of fn_802A5A10 (same logic)
+#pragma always_inline reset
+
+// Destructor: the drawers, then the base dtor; frees through the K3D heap when deleting.
+// NONMATCHING: 93.3% the inlined stand-in base dtor adds a redundant this != 0 test before fn_80226FE4 (logic
+// verified). Exact once fn_80226F68/fn_80226FE4 carry their real K3D_material_WiiMultiTex ctor/dtor names and
+// K3D_WiiMultiTexBase is replaced by the real base class (the target calls the base dtor out of line).
+K3D_material_WiiBrush::~K3D_material_WiiBrush() {
+}
+
+// Drawer destructors (0x8021F0E4, 0x8021F128): defined after ~K3D_material_WiiBrush, out of address order on purpose
+// (defined earlier they are inlined into it, the target calls them).
 K3D_material_WiiBrush::DrawerL2R::~DrawerL2R() {
 }
 
-// NONMATCHING: 99% operator delete is called as __dl__FPv instead of fn_802A5A10 (same logic)
 K3D_material_WiiBrush::DrawerR2L::~DrawerR2L() {
-}
-
-// Destructor: base dtor (members are destroyed after this body).
-// NONMATCHING: 74% member drawer dtors are not called explicitly and the base dtor is not called with flag 0
-K3D_material_WiiBrush::~K3D_material_WiiBrush() {
-    fn_80226FE4(this, 0);
 }
 
 // Loads a sub-block: version (2 bytes), optional second word; returns bytes consumed.
@@ -366,47 +376,44 @@ extern "C" void fn_8021F6BC(K3D_View* v, void* root) {
     v->data = 0;
 }
 
-// Samples the view at float coordinates (x, y) in [0, 1); returns the packed texel.
-// NONMATCHING: 67% shift selection and float constant order differ (texel fetch logic verified)
+// Samples the RGBA8 texture of the view at the wrapped UV (pf[0], pf[1]) (fractional part, negative wrapped to [0, 1)).
+// RGBA8 tiles are 4x4 texels of 64 bytes: AR words at +0x00, GB words at +0x20, two texels per word (even x = high half).
+// Returns the texel packed as R | G << 8 | B << 16 | A << 24.
+// NONMATCHING: 96.3% register allocation of the two (even ? 16 : 0) shifts and the final or (logic verified);
+// fn_802A61DC = __cvt_fp2unsigned (runtime helper not yet named)
 extern "C" unsigned long fn_8021F714(K3D_material_WiiBrush* self, float* pf) {
     K3D_View v;
     unsigned long result = 0;
     fn_8021F5F0(&v, self->sub20->tex48);
     if (fn_8021F620(&v, lbl_8054E178, 1)) {
-        float fx = pf[0];
-        float fy = pf[1];
-        int ix = (int)fx;
-        int iy = (int)fy;
-        float fracx = fx - (float)ix;
-        if (fracx < lbl_8054F060) {
-            fracx += lbl_8054F078;
+        float fracx = pf[0] - (float)(int)pf[0];
+        float fracy = pf[1] - (float)(int)pf[1];
+        if (fracx < 0.0f) {
+            fracx = 1.0f + fracx;
         }
-        float fracy = fy - (float)iy;
-        if (fracy < lbl_8054F060) {
-            fracy += lbl_8054F078;
+        if (fracy < 0.0f) {
+            fracy = 1.0f + fracy;
         }
         unsigned long yt = (unsigned long)(fracy * (float)v.h1);
         unsigned long xt = (unsigned long)(fracx * (float)v.w1);
-        unsigned long bi = (xt >> 2) + (yt >> 2) * v.blocks;
-        unsigned long even = (xt & 1) == 0;
-        unsigned long sa = 8;
-        unsigned long sb = 8;
-        if (even) {
-            sa = 0x18;
-        }
-        if (even) {
-            sb = 0x18;
-        }
-        unsigned long m = even ? 0x10 : 0;
-        unsigned char* addr = (unsigned char*)v.data + bi * 64 + (yt & 3) * 8 + ((xt & 3) >> 1) * 4;
-        unsigned long w8 = *(unsigned long*)addr;
-        unsigned long w9 = *(unsigned long*)(addr + 0x20);
-        result = ((w8 >> m) & 0xFF) | (((w9 >> sa) & 0xFF) << 8) | (((w8 >> sb) & 0xFF) << 24) |
-                 (((w9 >> m) & 0xFF) << 16);
+        bool even = (xt & 1) == 0;
+        unsigned long* p = (unsigned long*)v.data + (((xt >> 2) + (yt >> 2) * v.blocks) << 4) + ((xt & 3) >> 1) + ((yt & 3) << 1);
+        unsigned long sb = even ? 16 : 0;
+        unsigned long sa = even ? 24 : 8;
+        unsigned long sg = even ? 24 : 8;
+        unsigned long sr = even ? 16 : 0;
+        unsigned long gb = p[8];
+        unsigned long ar = p[0];
+        unsigned char b = gb >> sb;
+        unsigned char a = ar >> sa;
+        unsigned char g = gb >> sg;
+        unsigned char r = ar >> sr;
+        result = (r | (g << 8)) | ((a << 24) | (b << 16));
     }
     fn_8021F6BC(&v, lbl_8054E178);
     return result;
 }
+
 
 // NONMATCHING: 99% register allocation of the width and height loads (logic verified)
 extern "C" long fn_8021F91C(K3D_Layer* x) {

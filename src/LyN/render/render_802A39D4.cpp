@@ -26,8 +26,8 @@ extern "C" void* fn_802A3A94(void* p, short del);
 extern "C" void SetWorldMatrix__5K3D_SFPC15MTH_tt_TrMatrix(void* k3d, const void* m);
 extern "C" void fn_802A3A74(void* self);
 extern "C" void fn_802A3B50(void* hash);
-extern "C" void fn_802A4570(char* self, char* obj, char* list, struct IRenderSink_* sink);
 extern "C" void* __ct__33K3D_material_modifier_coloradjustFv(void* p);     // the coloradjust ctor (below)
+extern "C" void fn_802A4570(char* self, char* obj, char* list, struct IRenderSink_* sink);
 
 // ---- ABGR colour (4 bytes); assignment is an out-of-line operator --------------------------------
 struct ABGR_ {
@@ -109,8 +109,18 @@ struct TOOhash {
     unsigned long GetNextIterator(unsigned long i) const;
 };
 
+// ---- modifier base (0x10 bytes): its ctor fn_802A3A74 and dtor fn_802A3A94 are unnamed, so the base
+// is a plain struct whose inline ctor calls fn_802A3A74 out of line (the vptr is an explicit member;
+// the deleting dtor below calls fn_802A3A94 by hand).
+extern char __vt__33K3D_material_modifier_coloradjust[];
+struct K3D_material_modifier_base_ {
+    void* vptr;                             // +0x00
+    unsigned long base04, base08;           // +0x04, +0x08
+    K3D_material_modifier_base_() { fn_802A3A74(this); }
+};
+
 // ---- the coloradjust modifier -------------------------------------------------------------------------
-class K3D_material_modifier_coloradjust {
+class K3D_material_modifier_coloradjust : public K3D_material_modifier_base_ {
 public:
     struct tt_OneTemplateColors {       // 16 bytes: four colours as raw words
         unsigned long w[4];
@@ -118,16 +128,14 @@ public:
     typedef TOOhash<K3D_VisualInstance*, tt_OneTemplateColors, 4> ColorHash;
 
     K3D_material_modifier_coloradjust();
-    ~K3D_material_modifier_coloradjust();
     static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
-    virtual void Destroy();
+    void Destroy();
     void Apply();
     void Unapply();
     void AddColor(K3D_VisualInstance* inst, ABGR_* colors, unsigned long mode);
     void InvalidateAll();
     K3D_material_modifier_coloradjust* po_Duplicate();
 
-    unsigned long base04, base08;           // +0x04, +0x08 base-class words (vptr at +0x00)
     ColorSource_* src;                      // +0x0C
     ColorHash hash;                         // +0x10
     unsigned long applied;                  // +0x2C
@@ -156,22 +164,9 @@ unsigned long UniqueNormalArray::GetBestNormalsApproximationIndex(const MTH_tt_V
     return best;
 }
 
-// ---- 3. base-class constructor: vptr + three zero words -----------------------------------------------
-extern "C" void fn_802A3A74(void* self) {
-    *(void**)self = lbl_80471590;
-    ((unsigned long*)self)[1] = 0;
-    ((unsigned long*)self)[2] = 0;
-    ((unsigned long*)self)[3] = 0;
-}
-
-// ---- 5. coloradjust constructor ---------------------------------------------------------------------
-// The target runs fn_802A3A74 (base words) before the vptr store; a C++ ctor stores the vptr first, so the
-// base words are written here directly (the final vptr is the same either way).
-// NONMATCHING: 62% no base class, so the vptr store comes before the body; fn_802A3A74 is not called, zeros inline
+// ---- 5. coloradjust constructor (base ctor fn_802A3A74 first, then the vptr) ---------------------------
 K3D_material_modifier_coloradjust::K3D_material_modifier_coloradjust() {
-    base04 = 0;
-    base08 = 0;
-    src = 0;
+    vptr = __vt__33K3D_material_modifier_coloradjust;
     fn_802A3B50(&hash);
     applied = 0;
     hash.Create(4, 0);
@@ -253,35 +248,36 @@ extern "C" void fn_802A3DA8(K3D_material_modifier_coloradjust* self) {
 }
 
 // ---- 14. Apply: take the colours of the table entry for the current instance ------------------------
-// NONMATCHING: 84% probe-loop and temporary-copy register allocation (logic verified)
+// NONMATCHING: 97.5% target reloads vec.data inside the probe loop and e->key after it (logic verified)
 void K3D_material_modifier_coloradjust::Apply() {
     applied = 1;
     K3D_VisualInstance* key = *(K3D_VisualInstance**)((char*)lbl_8054E178 + 0x430);
     unsigned long i = hash.KeyToIndex(key);
-    K3D_VisualInstance* empty = hash.emptyKey;
+    ColorHash::Element* found;
     ColorHash::Element* e = &hash.vec.data[i];
+    K3D_VisualInstance* empty = hash.emptyKey;
     while (e->key != empty && e->key != key) {
         i = (i + 1) & hash.mask;
         e = &hash.vec.data[i];
     }
-    ColorHash::Element* found = 0;
-    if (e->key != empty) found = e;
+    if (e->key != empty) found = e; else found = 0;
     tt_OneTemplateColors tmp;
-    unsigned long ok = 0;
+    int ok;
     if (found) {
         tmp = found->value;
         ok = 1;
+    } else {
+        ok = 0;
     }
     if (!ok) {
         applied = 0;
         return;
     }
-    ABGR_* tc = (ABGR_*)&tmp;
     for (unsigned long k = 0; k < 4; k++) {
         ABGR_* r = src->GetColor(k, 0xA0001);
         if (r) {
             colors[k] = *r;
-            *r = tc[k];
+            *r = ((ABGR_*)&tmp)[k];
         }
     }
 }
@@ -395,18 +391,16 @@ unsigned long TOOhash<K, V, N>::GetNextIterator(unsigned long i) const {
     return 0xFFFFFFFF;
 }
 
-// ---- 21. po_Duplicate: allocate a fresh modifier from the pool of the current heap slot ---------------
-// NONMATCHING: 79% register allocation of the table pointer and heap base around fn_802CC540
+// ---- 21. po_Duplicate: a fresh modifier allocated from the pool of the current heap slot -------------
+// (= new K3D_material_modifier_coloradjust with a class operator new; the ctor is called by its symbol
+// because an operator new with a branch is not inlined)
 K3D_material_modifier_coloradjust* K3D_material_modifier_coloradjust::po_Duplicate() {
     unsigned long* tab = fn_802CC540(0);
-    char* heap = (char*)lbl_804A807C;
-    unsigned long idx = 0;
-    if (tab) {
-        idx = tab[*(unsigned long*)(heap + 0x388)];
-    }
-    void* pool = *(void**)(heap + idx * 0x2c + 0x3c);
-    K3D_material_modifier_coloradjust* p = (K3D_material_modifier_coloradjust*)fn_800400DC(heap, 0x40, pool);
-    if (p) p = (K3D_material_modifier_coloradjust*)__ct__33K3D_material_modifier_coloradjustFv(p);
+    char* heap = lbl_804A807C;
+    void* mem = fn_800400DC(heap, 0x40,
+        *(void**)(heap + (tab ? tab[*(unsigned long*)(heap + 0x388)] : 0) * 0x2c + 0x3c));
+    K3D_material_modifier_coloradjust* p = (K3D_material_modifier_coloradjust*)mem;
+    if (mem != 0) p = (K3D_material_modifier_coloradjust*)__ct__33K3D_material_modifier_coloradjustFv(mem);
     p->hash.Empty();
     return p;
 }
@@ -416,13 +410,27 @@ extern "C" unsigned long fn_802A4384() {
     return 1;
 }
 
-// ---- 23. coloradjust destructor (deleting when del > 0) ----------------------------------------------
-// NONMATCHING: 78% member order: the target runs the hash destructor before fn_802A3A94
-K3D_material_modifier_coloradjust::~K3D_material_modifier_coloradjust() {
-    fn_802A3A94(this, 0);   // target runs the hash destructor first; the compiler runs it after this body
+// ---- 23. coloradjust destructor (deleting when del > 0): member hash, then the base dtor fn_802A3A94 ---
+// Written as the raw deleting-dtor symbol: the base dtor fn_802A3A94 is unnamed and must run after the
+// member hash; an inline base dtor would add a second this != 0 test.
+extern "C" void* __dt__33K3D_material_modifier_coloradjustFv(K3D_material_modifier_coloradjust* self, short del) {
+    if (self != 0) {
+        self->hash.~TOOhash();
+        fn_802A3A94(self, 0);
+        if (del > 0) K3D_material_modifier_coloradjust::operator delete(self);
+    }
+    return self;
 }
 
-// ---- 4. base-class deleting helper (defined after its caller so the destructor calls it): ----------
+// ---- 3. base-class constructor: vptr + three zero words (after its caller: called out of line) -------
+extern "C" void fn_802A3A74(void* self) {
+    *(void**)self = lbl_80471590;
+    ((unsigned long*)self)[1] = 0;
+    ((unsigned long*)self)[2] = 0;
+    ((unsigned long*)self)[3] = 0;
+}
+
+// ---- 4. base-class destructor (after its caller: called out of line) ----------------------------------
 extern "C" void* fn_802A3A94(void* p, short del) {
     if (p && del > 0) fn_800403C4(lbl_804A807C, p);
     return p;

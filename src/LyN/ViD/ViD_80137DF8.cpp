@@ -115,48 +115,55 @@ void EFF::Lasso_SampleZero() {
 
 // Resize the sample buffer to the nearest 2^n-1 capacity and resample the old pattern into it.
 extern "C" void* memset(void* p, int c, unsigned long n);
-// NONMATCHING: 0% this/zero register swap (r30/r31) and one extra instruction; logic and branch layout verified
+struct MEM_HeapSlot_ { void* owner; char pad[0x28]; };   // heap table lbl_804A807C+0x3C, stride 0x2C
+// NONMATCHING: 98.6% register allocation only: this/size swapped (r31/r30) and the first copy loop's volatile
+// registers rotated; logic, block layout and every instruction otherwise verified
 void EFF::Lasso_AllocPattern() {
-    EFF_LS_* s = st;
-    if (s->cap == 0) {
-        s->count = 0;
+    unsigned long size;
+    if (st->cap == 0) {
+        st->count = 0;
         fn_800403C4(lbl_804A807C, st->data);
         st->data = 0;
         return;
     }
     unsigned long bits = 0;
-    for (unsigned long t = s->cap; t != 0; t >>= 1) bits++;
+    unsigned long n = st->cap;
+    while (n != 0) {
+        n >>= 1;
+        bits++;
+    }
     unsigned long full = (1ul << bits) - 1;
     unsigned long lowm = (1ul << (bits - 1)) - 1;
-    s->cap = (full - s->cap <= s->cap - lowm) ? full : lowm;
-    unsigned long size = st->cap * 12;
-    if (st->count == 0) {
+    if (full - st->cap > st->cap - lowm) st->cap = lowm;
+    else st->cap = full;
+    size = st->cap * 12;
+    if (st->count != 0) {
+        if (st->cap < st->count) {
+            unsigned long step = (st->count + 1) / (st->cap + 1);
+            unsigned long src = step - 1;
+            for (unsigned long i = 0; i < st->cap; i++) {
+                MTH_M_VecCopy((MTH_tt_Vector3*)((char*)st->data + i * 12), (MTH_tt_Vector3*)((char*)st->data + src * 12));
+                src += step;
+            }
+            st->data = fn_800404E8(lbl_804A807C, st->data, size);
+        } else {
+            st->data = fn_800404E8(lbl_804A807C, st->data, size);
+            memset(st->data, 0, size);
+            unsigned long step = (st->cap + 1) / (st->count + 1);
+            unsigned long dst = step - 1;
+            for (unsigned long i = 0; i < st->count; i++) {
+                MTH_M_VecCopy((MTH_tt_Vector3*)((char*)st->data + dst * 12), (MTH_tt_Vector3*)((char*)st->data + i * 12));
+                dst += step;
+            }
+        }
+        st->count = st->cap;
+    } else {
         unsigned long* tab = fn_802CC540(0);
-        unsigned long idx = tab ? *(unsigned long*)((char*)tab + *(unsigned long*)(lbl_804A807C + 0x388) * 4) : 0;
-        st->data = fn_800400DC(lbl_804A807C, size, *(void**)(lbl_804A807C + idx * 0x2C + 0x3C));
+        unsigned long idx = tab ? tab[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
+        st->data = fn_800400DC(lbl_804A807C, size, ((MEM_HeapSlot_*)(lbl_804A807C + 0x3C))[idx].owner);
         st->count = st->cap;
         Lasso_SampleZero();
-        return;
     }
-    if (st->cap < st->count) {
-        unsigned long step = (st->count + 1) / (st->cap + 1);
-        unsigned long src = step - 1;
-        for (unsigned long i = 0; i < st->cap; i++) {
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)st->data + i * 12), (MTH_tt_Vector3*)((char*)st->data + src * 12));
-            src += step;
-        }
-        st->data = fn_800404E8(lbl_804A807C, st->data, size);
-    } else {
-        st->data = fn_800404E8(lbl_804A807C, st->data, size);
-        memset(st->data, 0, size);
-        unsigned long step = (st->cap + 1) / (st->count + 1);
-        unsigned long dst = step - 1;
-        for (unsigned long i = 0; i < st->count; i++) {
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)st->data + dst * 12), (MTH_tt_Vector3*)((char*)st->data + i * 12));
-            dst += step;
-        }
-    }
-    st->count = st->cap;
 }
 
 void EFF::Lasso_Destroy() {
@@ -171,28 +178,36 @@ void EFF::Lasso_Destroy() {
     st = 0;
 }
 
-// NONMATCHING: 88% the target keeps 5.0f in f31 and reloads the lasso pointer (20 bytes longer); ps_madds0 block written as asm
+// Vector copy with a compiler-allocated temporary: a hard-coded f0 in the asm (MTH_M_VecCopy) keeps the allocator
+// off f0 for the whole function, the target uses f0 for later float constants.
+#define LASSO_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+// Base point and end point from the object matrix (translation row 0x80), end += 5 * X axis (row 0x40).
 void EFF::Lasso_FirstInit() {
     if (flags22c & 1) {
         fn_80017540(&st->v2c, 0.0f, 0.0f, 0.0f);
         fn_80017540(&st->v38, 5.0f, 0.0f, 0.0f);
     } else {
         void* m1 = fn_8006D108(obj18, 1, 1);
-        MTH_M_VecCopy(&st->v2c, (MTH_tt_Vector3*)((char*)m1 + 0x80));
+        LASSO_VecCopyR(&st->v2c, (MTH_tt_Vector3*)((char*)m1 + 0x80));
         void* m2 = fn_8006D108(obj18, 1, 1);
-        MTH_M_VecCopy(&st->v38, (MTH_tt_Vector3*)((char*)m2 + 0x80));
-        void* m3 = fn_8006D108(obj18, 1, 1);
-        MTH_tt_Vector3* a = (MTH_tt_Vector3*)((char*)m3 + 0x40);
+        LASSO_VecCopyR(&st->v38, (MTH_tt_Vector3*)((char*)m2 + 0x80));
         register float k = 5.0f;
-        register const MTH_tt_Vector3* _a = a;
-        register MTH_tt_Vector3* _v = &st->v38;
-        asm {
-            psq_l f2, 0(_a), 0, 0
-            psq_l f3, 0(_v), 0, 0
-            ps_madds0 f3, f2, k, f3
-            psq_st f3, 0(_v), 0, 0
+        void* m3 = fn_8006D108(obj18, 1, 1);
+        {
+            register const MTH_tt_Vector3* _a = (MTH_tt_Vector3*)((char*)m3 + 0x40);
+            register MTH_tt_Vector3* _v = &st->v38;
+            register float az, vz, axy, vxy;
+            asm {
+                psq_l axy, 0(_a), 0, 0
+                psq_l vxy, 0(_v), 0, 0
+                lfs vz, 8(_v)
+                lfs az, 8(_a)
+                ps_madds0 vxy, axy, k, vxy
+                psq_st vxy, 0(_v), 0, 0
+                fmadds vz, az, k, vz
+                stfs vz, 8(_v)
+            }
         }
-        st->v38.z = st->v38.z + a->z * k;
     }
     fn_80017540(&st->v44, 0.0f, 1.0f, 0.0f);
     fn_80017540(&st->v50, 0.0f, 0.0f, 1.0f);

@@ -47,6 +47,29 @@ extern "C" void fn_802927A0(void* self, long arg);
 void MTH_Vec4Scale(MTH_tt_Vector4* d, const MTH_tt_Vector4* s, float k);
 void MTH_Vec4AddScaleEqual(MTH_tt_Vector4* d, const MTH_tt_Vector4* s, float k);
 void MTH_Matrix43Copy(MTH_tt_Matrix43* d, const MTH_tt_Matrix44* s);
+void MTH_Matrix43Scale(MTH_tt_Matrix43* d, const MTH_tt_Matrix43* s, float k);
+void MTH_Matrix43AddScaleEqual(MTH_tt_Matrix43* d, const MTH_tt_Matrix43* s, float k);
+void MTH_Matrix44InvertReal(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* s);
+void MEM_M_clearmemDC(void* p, unsigned long n);
+extern "C" void DCStoreRangeNoSync(void* p, unsigned long n);
+extern "C" void PPCSync();
+
+// Stitched-skin pieces used by fn_802927A0 (layouts as in math_802572BC.cpp).
+struct K3D_VertexBuffer;
+struct K3D_GizmosArray { void Compute(unsigned short n); };
+struct K3D_VertexBufferManager_WII {
+    void LockStorage(unsigned long size, unsigned long b, K3D_VertexBuffer* vb, void** out, bool c);
+};
+extern "C" K3D_VertexBuffer* fn_80276FD4(K3D_VertexBufferManager_WII* mgr);        // new vertex buffer
+extern "C" void fn_80277034(K3D_VertexBufferManager_WII* mgr, K3D_VertexBuffer* vb); // free it
+struct SKIN_stitch_ { float w[4]; unsigned char b[4]; };   // 0x14: four weights, four bone indices
+class GOM_skin {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8();
+    virtual bool b_Applyable() const;                      // vtable +0x2C
+    void ComputeBonesMatrices(MTH_tt_Matrix43* out) const;
+};
 
 // ---- AFX_S_OldMovie::SetParamsFromVars(K3D_HLSL_tt_StoreVar*, unsigned long, unsigned long) ----
 // Each entry is matched by name (a chain of compares); a matched entry stores its value into the effect
@@ -100,12 +123,10 @@ void AFX_S_OldMovie::SetParamsFromVars(K3D_HLSL_tt_StoreVar* arr, unsigned long 
 }
 
 // ---- AFX_S_CrossFade: ctor, deleting dtor ----
-// NONMATCHING: 76% vptr store and return-value register order
 extern "C" void* __ct__15AFX_S_CrossFadeFv(void* self) {
     __ct__14AFX_S_ExternalFv(self);
-    float z = lbl_8054F060;
     FLD(void*, self, 0x00) = __vt__15AFX_S_CrossFade;
-    FLD(float, self, 0x38) = z;
+    FLD(float, self, 0x38) = 0.0f;
     return self;
 }
 
@@ -213,6 +234,242 @@ void MTH_Matrix43AddScaleEqual(MTH_tt_Matrix43* d, const MTH_tt_Matrix43* s, flo
     MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(d->f + 8), (const MTH_tt_Vector4*)(s->f + 8), k);
 }
 
-// fn_802927A0 (0x802927A0-0x80292FCC, 2092 bytes): not written. GOM_skin bone-matrix blend into the write-gather
-// vertex buffers (locks two K3D_VertexBufferManager storages, builds per-bone Matrix43s with the 0x30 stride,
-// blends up to 0x10 / 0x20 vertices per pass with paired-single math and DCStoreRange flushes).
+// ---- 0x802927A0: GOM_skin stitch update for the GPU path ----
+// Bone matrices are computed into the locked L2 cache (0xE0000000). For each stitch entry the weighted blend of
+// its bone matrices (Matrix43) is multiplied by the view matrix and written transposed into a GX 3x4 position
+// matrix (rows 1 and 2 negated) in a write-gather vertex buffer (blk+0x160 normals 3x3 / blk+0x15C positions),
+// batches of 16 (with normals) or 32 (without) flushed with DCStoreRangeNoSync.
+#define LC_BONES ((const MTH_tt_Matrix43*)0xE0000000)
+#define MTH_M_Min(a, b) ((a) < (b) ? (a) : (b))
+struct GX_Mtx34 { float m[12]; };
+struct GX_Mtx33 { float m[9]; };
+
+// 0x30-byte Matrix43 copy into self+0x34 (paired singles).
+#define SKIN_M_Copy43To34(d, s) {                                                               \
+    register char* _d = (char*)(d); register const float* _s = (s);                             \
+    asm {                                                                                       \
+        psq_l f0, 0x0(_s), 0, 0; psq_l f1, 0x8(_s), 0, 0; psq_st f1, 0x3c(_d), 0, 0; psq_st f0, 0x34(_d), 0, 0; \
+        psq_l f0, 0x10(_s), 0, 0; psq_l f1, 0x18(_s), 0, 0; psq_st f1, 0x4c(_d), 0, 0; psq_st f0, 0x44(_d), 0, 0; \
+        psq_l f0, 0x20(_s), 0, 0; psq_l f1, 0x28(_s), 0, 0; psq_st f1, 0x5c(_d), 0, 0; psq_st f0, 0x54(_d), 0, 0  \
+    } }
+
+// 4x4 transpose (paired singles).
+#define MTH_M_Matrix44Transpose(d, s) {                                                         \
+    register float* _d = (float*)(d); register const float* _s = (const float*)(s);              \
+    asm {                                                                                       \
+        psq_l f5, 0x0(_s), 0, 0; psq_l f4, 0x10(_s), 0, 0; psq_l f3, 0x8(_s), 0, 0;              \
+        ps_merge00 f1, f5, f4; psq_l f2, 0x18(_s), 0, 0; ps_merge11 f0, f5, f4;                  \
+        psq_l f5, 0x20(_s), 0, 0; psq_st f1, 0x0(_d), 0, 0; ps_merge00 f1, f3, f2;              \
+        psq_st f0, 0x10(_d), 0, 0; ps_merge11 f0, f3, f2; psq_l f4, 0x30(_s), 0, 0;              \
+        psq_st f1, 0x20(_d), 0, 0; ps_merge00 f1, f5, f4; psq_l f3, 0x28(_s), 0, 0;              \
+        psq_st f0, 0x30(_d), 0, 0; ps_merge11 f0, f5, f4; psq_l f2, 0x38(_s), 0, 0;              \
+        psq_st f1, 0x8(_d), 0, 0; ps_merge00 f1, f3, f2; psq_st f0, 0x18(_d), 0, 0;              \
+        ps_merge11 f0, f3, f2; psq_st f1, 0x28(_d), 0, 0; psq_st f0, 0x38(_d), 0, 0              \
+    } }
+
+// o (GX 3x4) = transpose(a * v) with rows 1 and 2 negated; n (3x3) = transpose(a33 * c33), rows 1, 2 negated.
+#define SKIN_M_PosNrm(o, n, a, v, c) {                                                          \
+    register float* _n = (n); register float* _o = (o);                                         \
+    register const float* _a = (a); register const float* _v = (v); register const float* _c = (c); \
+    asm {                                                                                       \
+        psq_l f1, 0x0(_a), 0, 0; psq_l f2, 0x8(_a), 0, 0; psq_l f3, 0x10(_a), 0, 0;              \
+        ps_merge01 f0, f1, f2; psq_l f6, 0x0(_v), 0, 0; psq_l f12, 0x0(_c), 0, 0;                \
+        ps_merge10 f1, f1, f3; ps_merge01 f2, f2, f3; psq_l f7, 0x8(_v), 0, 0;                   \
+        ps_muls0 f3, f0, f6; psq_l f13, 0x8(_c), 0, 0; ps_muls0 f4, f0, f12;                     \
+        psq_l f9, 0x18(_v), 0, 0; psq_l f8, 0x10(_v), 0, 0; ps_madds1 f3, f1, f7, f3;            \
+        psq_l f10, 0x20(_v), 0, 0; ps_madds1 f4, f1, f13, f4; psq_l f29, 0x18(_c), 0, 0;         \
+        psq_l f11, 0x28(_v), 0, 0; ps_madds0 f3, f2, f9, f3; psq_l f30, 0x10(_c), 0, 0;          \
+        psq_l f28, 0x20(_c), 0, 0; ps_madds0 f4, f2, f29, f4;                                    \
+        psq_st f3, 0x0(_o), 0, 0; ps_muls1 f3, f0, f6; psq_st f4, 0x0(_n), 0, 0;                 \
+        ps_muls1 f4, f0, f12; ps_madds0 f3, f1, f8, f3; ps_madds0 f4, f1, f30, f4;               \
+        ps_madds1 f3, f2, f9, f3; ps_madds1 f4, f2, f29, f4; ps_neg f3, f3;                      \
+        psq_st f3, 0x10(_o), 0, 0; ps_neg f4, f4; ps_muls0 f3, f0, f7;                           \
+        psq_st f4, 0xc(_n), 0, 0; ps_muls0 f4, f0, f13; ps_madds1 f3, f1, f8, f3;                \
+        ps_madds1 f4, f1, f30, f4; ps_madds0 f3, f2, f10, f3; ps_madds0 f4, f2, f28, f4;         \
+        ps_neg f3, f3; ps_neg f4, f4; psq_st f3, 0x20(_o), 0, 0; psq_st f4, 0x18(_n), 0, 0;      \
+        psq_l f1, 0x18(_a), 0, 0; psq_l f2, 0x20(_a), 0, 0; psq_l f3, 0x28(_a), 0, 0;            \
+        ps_merge01 f0, f1, f2; ps_merge10 f1, f1, f3; ps_merge01 f2, f2, f3;                     \
+        ps_muls0 f3, f0, f6; ps_muls0 f4, f0, f12; ps_madds1 f3, f1, f7, f3;                     \
+        ps_madds1 f4, f1, f13, f4; ps_madds0 f3, f2, f9, f3; ps_madds0 f4, f2, f29, f4;          \
+        ps_add f5, f3, f10; ps_merge01 f3, f3, f5; psq_st f3, 0x8(_o), 0, 0;                     \
+        ps_muls1 f3, f0, f6; psq_st f4, 0x8(_n), 1, 0; ps_muls1 f4, f0, f12;                     \
+        ps_madds0 f3, f1, f8, f3; ps_madds0 f4, f1, f30, f4; ps_madds1 f3, f2, f9, f3;           \
+        ps_madds1 f4, f2, f29, f4; ps_sum1 f3, f11, f3, f3; ps_neg f4, f4; ps_neg f3, f3;        \
+        psq_st f3, 0x18(_o), 0, 0; ps_muls0 f3, f0, f7; psq_st f4, 0x14(_n), 1, 0;               \
+        ps_muls0 f4, f0, f13; ps_madds1 f3, f1, f8, f3; ps_madds1 f4, f1, f30, f4;               \
+        ps_madds0 f3, f2, f10, f3; ps_madds0 f4, f2, f28, f4; ps_add f5, f3, f11;                \
+        ps_neg f4, f4; ps_merge01 f3, f3, f5; ps_neg f3, f3;                                     \
+        psq_st f3, 0x28(_o), 0, 0; psq_st f4, 0x20(_n), 1, 0                                     \
+    } }
+
+// o (GX 3x4) = transpose(a * v) with rows 1 and 2 negated.
+#define SKIN_M_Pos(o, a, v) {                                                                   \
+    register float* _o = (o); register const float* _a = (a); register const float* _v = (v);   \
+    asm {                                                                                       \
+        psq_l f1, 0x0(_a), 0, 0; psq_l f2, 0x8(_a), 0, 0; psq_l f3, 0x10(_a), 0, 0;              \
+        ps_merge01 f0, f1, f2; psq_l f5, 0x0(_v), 0, 0; ps_merge10 f1, f1, f3;                   \
+        psq_l f6, 0x8(_v), 0, 0; ps_merge01 f2, f2, f3; psq_l f8, 0x18(_v), 0, 0;                \
+        ps_muls0 f3, f0, f5; psq_l f7, 0x10(_v), 0, 0; psq_l f9, 0x20(_v), 0, 0;                 \
+        psq_l f10, 0x28(_v), 0, 0; ps_madds1 f3, f1, f6, f3; ps_madds0 f3, f2, f8, f3;           \
+        psq_st f3, 0x0(_o), 0, 0; ps_muls1 f3, f0, f5; ps_madds0 f3, f1, f7, f3;                 \
+        ps_madds1 f3, f2, f8, f3; ps_neg f3, f3; psq_st f3, 0x10(_o), 0, 0;                      \
+        ps_muls0 f3, f0, f6; ps_madds1 f3, f1, f7, f3; ps_madds0 f3, f2, f9, f3;                 \
+        ps_neg f3, f3; psq_st f3, 0x20(_o), 0, 0;                                                \
+        psq_l f1, 0x18(_a), 0, 0; psq_l f2, 0x20(_a), 0, 0; psq_l f3, 0x28(_a), 0, 0;            \
+        ps_merge01 f0, f1, f2; ps_merge10 f1, f1, f3; ps_merge01 f2, f2, f3;                     \
+        ps_muls0 f3, f0, f5; ps_madds1 f3, f1, f6, f3; ps_madds0 f3, f2, f8, f3;                 \
+        ps_add f4, f3, f9; ps_merge01 f3, f3, f4; psq_st f3, 0x8(_o), 0, 0;                      \
+        ps_muls1 f3, f0, f5; ps_madds0 f3, f1, f7, f3; ps_madds1 f3, f2, f8, f3;                 \
+        ps_sum1 f3, f10, f3, f3; ps_neg f3, f3; psq_st f3, 0x18(_o), 0, 0;                       \
+        ps_muls0 f3, f0, f6; ps_madds1 f3, f1, f7, f3; ps_madds0 f3, f2, f9, f3;                 \
+        ps_add f4, f3, f10; ps_merge01 f3, f3, f4; ps_neg f3, f3; psq_st f3, 0x28(_o), 0, 0      \
+    } }
+
+// GX 3x4 copy with row 1 negated, translation column left at the cleared 0.
+#define SKIN_M_CopyNegRow1(d, s) {                                                              \
+    register float* _d = (d); register const float* _s = (s);                                   \
+    asm {                                                                                       \
+        psq_l f2, 0x10(_s), 0, 0; psq_l f3, 0x18(_s), 1, 0; psq_l f1, 0x8(_s), 1, 0;             \
+        ps_neg f2, f2; psq_l f4, 0x20(_s), 0, 0; ps_neg f3, f3; psq_l f5, 0x28(_s), 1, 0;        \
+        psq_l f0, 0x0(_s), 0, 0;                                                                 \
+        psq_st f0, 0x0(_d), 0, 0; psq_st f1, 0x8(_d), 1, 0; psq_st f2, 0x10(_d), 0, 0;           \
+        psq_st f3, 0x18(_d), 1, 0; psq_st f4, 0x20(_d), 0, 0; psq_st f5, 0x28(_d), 1, 0          \
+    } }
+
+// NONMATCHING: 97.5% logic verified block by block (every call, offset, loop bound and paired-single op); the
+// remaining diffs are GPR coloring of the loop variables/hoisted stack addresses and the fcmpu operand order.
+extern "C" void fn_802927A0(void* self, long) {
+    GOM_skin* skin = (GOM_skin*)self;
+    char* blk = FLD(char*, lbl_8054E178, 0x430);
+    MTH_tt_Matrix43 view;
+    MTH_tt_Matrix43 nrmM;
+    MTH_tt_Matrix44 inv;
+    MTH_tt_Matrix44 invT;
+    MTH_tt_Matrix43 tmpA;
+    MTH_tt_Matrix43 tmpB;
+    void* matBuf;
+    void* nrmBuf;
+    void* buf08;
+    unsigned long hasNrm;
+    char* mats;
+
+    if (!skin->b_Applyable()) return;
+    hasNrm = (FLD(unsigned long, blk, 0x10) & 0x100000) != 0;
+    if (FLD(K3D_GizmosArray*, blk, 0xF0) != 0) FLD(K3D_GizmosArray*, blk, 0xF0)->Compute(1);
+    skin->ComputeBonesMatrices((MTH_tt_Matrix43*)LC_BONES);
+    if (FLD(K3D_VertexBuffer*, blk, 0x15C) == 0) {
+        FLD(K3D_VertexBuffer*, blk, 0x15C) = fn_80276FD4(FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0));
+        FLD(K3D_VertexBuffer*, blk, 0x160) = fn_80276FD4(FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0));
+    }
+    unsigned long nsz = 0x24;
+    if (FLD(unsigned long, self, 0x04) & 0x10000) nsz *= FLD(unsigned short, self, 0x2C);
+    FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0)->LockStorage(
+        nsz, FLD(unsigned long, lbl_8054E178, 0x428), FLD(K3D_VertexBuffer*, blk, 0x160), &nrmBuf, 0);
+    FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0)->LockStorage(
+        FLD(unsigned short, self, 0x2C) * 0x30, FLD(unsigned long, lbl_8054E178, 0x428),
+        FLD(K3D_VertexBuffer*, blk, 0x15C), &matBuf, 0);
+    mats = (char*)matBuf;
+    FLD(void*, lbl_8054E178, 0x440) = FLD(char*, blk, 0xF0) + 8;
+    FLD(unsigned long, lbl_8054E178, 0x1AFA4) = FLD(unsigned long, self, 0x30);
+    lbl_8054E178->SetWorldMatrix((const MTH_tt_TrMatrix*)(FLD(char*, blk, 0xF0) + 8));
+    MTH_Matrix43Copy(&view, (const MTH_tt_Matrix44*)((char*)lbl_8054E178 + 0x350));
+    SKIN_M_Copy43To34(self, view.f);
+    MTH_Matrix44InvertReal(&inv, (const MTH_tt_Matrix44*)((char*)lbl_8054E178 + 0x350));
+    MTH_M_Matrix44Transpose(&invT, &inv);
+    MTH_Matrix43Copy(&nrmM, &invT);
+
+    if (FLD(unsigned long, self, 0x04) & 0x10000) {
+        unsigned char nInf = FLD(unsigned char, self, 0x26);
+        unsigned short n = FLD(unsigned short, self, 0x2C);
+        SKIN_stitch_* e = FLD(SKIN_stitch_*, self, 0x28);
+        GX_Mtx34* mOut = (GX_Mtx34*)mats;
+        char* mBatch = mats;
+        GX_Mtx33* nOut = (GX_Mtx33*)nrmBuf;
+        char* nBatch = (char*)nrmBuf;
+        unsigned long i = 0;
+        FLD(unsigned long, lbl_8054E178, 0x41C) |= 0x08000000;
+        while (i < n) {
+            unsigned long k = 0x10;
+            if (n - i < 0x10) k = n - i;
+            MEM_M_clearmemDC(mBatch, k * 0x30);
+            MEM_M_clearmemDC(nBatch, k * 0x24);
+            for (k = 0; k < 0x10 && i < n; k++, i++, e++) {
+                unsigned long j;
+                unsigned char* b = &e->b[1];
+                float* w = &e->w[1];
+                MTH_Matrix43Scale(&tmpA, LC_BONES + e->b[0], e->w[0]);
+                for (j = 1; j < nInf; j++, b++, w++) {
+                    if (0.0f != *w) MTH_Matrix43AddScaleEqual(&tmpA, LC_BONES + *b, *w);
+                }
+                SKIN_M_PosNrm((float*)mOut++, (float*)nOut++, tmpA.f, view.f, nrmM.f);
+            }
+            DCStoreRangeNoSync(mBatch, k * 0x30);
+            DCStoreRangeNoSync(nBatch, k * 0x24);
+            mBatch += 0x300;
+            nBatch += 0x240;
+        }
+    } else {
+        float* nm = (float*)nrmBuf;
+        nm[0] = nrmM.f[0];
+        nm[3] = -nrmM.f[1];
+        nm[6] = -nrmM.f[2];
+        nm[1] = nrmM.f[3];
+        nm[4] = -nrmM.f[4];
+        nm[7] = -nrmM.f[5];
+        nm[2] = nrmM.f[6];
+        nm[5] = -nrmM.f[7];
+        nm[8] = -nrmM.f[8];
+        DCStoreRangeNoSync(nrmBuf, 0x24);
+        unsigned char nInf = FLD(unsigned char, self, 0x26);
+        unsigned short n = FLD(unsigned short, self, 0x2C);
+        SKIN_stitch_* e = FLD(SKIN_stitch_*, self, 0x28);
+        GX_Mtx34* mOut = (GX_Mtx34*)mats;
+        char* mBatch = mats;
+        unsigned long i = 0;
+        while (i < n) {
+            unsigned long k;
+            MEM_M_clearmemDC(mBatch, MTH_M_Min(n - i, 0x20) * 0x30);
+            for (k = 0; k < 0x20 && i < n; k++, i++, e++) {
+                unsigned long j;
+                unsigned char* b = &e->b[1];
+                float* w = &e->w[1];
+                MTH_Matrix43Scale(&tmpB, LC_BONES + e->b[0], e->w[0]);
+                for (j = 1; j < nInf; j++, b++, w++) {
+                    if (0.0f != *w) MTH_Matrix43AddScaleEqual(&tmpB, LC_BONES + *b, *w);
+                }
+                SKIN_M_Pos((float*)mOut++, tmpB.f, view.f);
+            }
+            DCStoreRangeNoSync(mBatch, k * 0x30);
+            mBatch += 0x600;
+        }
+    }
+
+    if (hasNrm) {
+        PPCSync();
+        if (FLD(K3D_VertexBuffer*, blk, 0x164) == 0) {
+            FLD(K3D_VertexBuffer*, blk, 0x164) = fn_80276FD4(FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0));
+        }
+        FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0)->LockStorage(
+            FLD(unsigned short, self, 0x2C) * 0x30, FLD(unsigned long, lbl_8054E178, 0x428),
+            FLD(K3D_VertexBuffer*, blk, 0x164), &buf08, 0);
+        unsigned short n = FLD(unsigned short, self, 0x2C);
+        unsigned long i = 0;
+        char* dst = (char*)buf08;
+        while (i < n) {
+            MEM_M_clearmemDC(dst, MTH_M_Min(n - i, 0x20) * 0x30);
+            GX_Mtx34* d = (GX_Mtx34*)dst;
+            unsigned long k;
+            for (k = 0; k < 0x20 && i < n; k++, i++) {
+                SKIN_M_CopyNegRow1((float*)d, (const float*)mats);
+                mats += 0x30;
+                d++;
+            }
+            DCStoreRangeNoSync(dst, k * 0x30);
+            dst += 0x600;
+        }
+    } else if (FLD(K3D_VertexBuffer*, blk, 0x164) != 0) {
+        fn_80277034(FLD(K3D_VertexBufferManager_WII*, lbl_8054E178, 0x8E0), FLD(K3D_VertexBuffer*, blk, 0x164));
+        FLD(K3D_VertexBuffer*, blk, 0x164) = 0;
+    }
+    FLD(unsigned long, FLD(char*, lbl_8054E178, 0x8E0), 0x1C) = 1;
+}

@@ -85,13 +85,11 @@ extern "C" void fn_8027226C(TexproBink_* self);
 extern "C" void fn_802724B8(TexproBink_* self, unsigned long num, unsigned long den);
 extern "C" long fn_80272450(void* o);
 extern "C" long fn_80272478(TexproBink_* self);
-// NONMATCHING: 36% float expression scheduling and register choice (logic traced against the asm; not byte-exact)
+// NONMATCHING: 98% u0 lands in f4 instead of f7 and case-0 temporaries rotated (logic verified block by block)
 extern "C" void fn_802730BC(void* self, unsigned char mode, float* a, float* b);
-// NONMATCHING: 88% 64-bit tick product (hi word register) and state-loop register allocation
-extern "C" void fn_80272B90(long ms, long doWork);
+extern "C" void fn_80272B90(unsigned long ms, long doWork);
 extern "C" void fn_80272CA0(TexproBink_* self, unsigned long n, unsigned long flag, const char* fmt, unsigned long x);
 extern "C" void fn_80272D0C(void* o, unsigned long id);
-// NONMATCHING: 86% vcall error path laid out differently; register allocation
 extern "C" void fn_8027295C(TexproBink_* self);
 extern "C" void* fn_8027368C(long a, unsigned long b, unsigned long c, unsigned long d);
 // NONMATCHING: 99% register allocation (record pointer in r6 instead of r5)
@@ -121,7 +119,17 @@ void STD_InvertU32BufferEndns(unsigned long* p, unsigned long n);
 
 // Virtual calls through the object at lbl_8054E120 (vtable slot = byte offset of the function pointer).
 typedef void (*TexproVCall1_)(void* self, void* a);
-typedef long (*TexproVCall6_)(void* self, void* a, void* b, unsigned long z, void* c, void* d);
+
+// The stream IO object at lbl_8054E120 (only the slots used here; slot = 8 + 4 * index).
+struct TexproIO_ {
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
+    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22();
+    virtual long Preload(void* req, void* buf, unsigned long z, void* user, void* cb, unsigned long id,
+                         unsigned long z2);   // +0x64
+};
 
 // ---- frame ratio ------------------------------------------------------------------------------------
 extern "C" float fn_80272908(TexproBink_* self) {
@@ -131,13 +139,10 @@ extern "C" float fn_80272908(TexproBink_* self) {
 
 // ---- stream ring pump -------------------------------------------------------------------------------
 extern "C" void fn_8027295C(TexproBink_* self) {
-    if (lbl_8054D238 != -1) return;
-    if (lbl_8054E148 != 0) return;
+    if (lbl_8054D238 != -1 || lbl_8054E148 != 0) return;
     if (lbl_8054E140 != 0 && lbl_8054E150 != 0) {
-        void** vt = *(void***)lbl_8054E120;
-        long ok = ((TexproVCall6_)vt[0x64 / 4])(lbl_8054E120, lbl_804C1968, lbl_8054E144, 0, lbl_8054E154,
-                                                (void*)fn_80272D0C);
-        if (!ok) {
+        if (((TexproIO_*)lbl_8054E120)->Preload(lbl_804C1968, lbl_8054E144, 0, lbl_8054E154,
+                                                (void*)fn_80272D0C, lbl_8054E140, 0) == 0) {
             fn_8006D598("[Bink]WAR0010: Couldn' preload from file %0x\n", lbl_8054E140);
             lbl_8054E148 = 0;
             lbl_8054E154 = 0;
@@ -148,11 +153,11 @@ extern "C" void fn_8027295C(TexproBink_* self) {
         }
     }
     if (lbl_8054E138 != self) return;
-    unsigned long f244 = self->f244;
-    if (self->f240 > ((f244 + 1) << 18) || (self->f240 < 0x40000 && f244 == 1)) {
-        unsigned long t = (self->f244 + 1) & 1;
-        self->f244 = t;
-        fn_8026F420(self, (t + 1) & 1, 1);
+    unsigned long half = self->f244;
+    if (self->f240 > ((half + 1) << 18) || (self->f240 < 0x40000 && half == 1)) {
+        // the target re-reads +0x244 here
+        self->f244 = (*(volatile unsigned long*)&self->f244 + 1) & 1;
+        fn_8026F420(self, (self->f244 + 1) & 1, 1);
     }
 }
 
@@ -178,22 +183,22 @@ extern "C" unsigned long fn_80272A88(unsigned char* dst, unsigned long n) {
 }
 
 // Waits for the Bink handle to come ready: polls up to 3 states, sleeping `ms` between polls.
-extern "C" void fn_80272B90(long ms, long doWork) {
-    TexproBink_* self = lbl_8054E128;
+extern "C" void fn_80272B90(unsigned long ms, long doWork) {
     long state = 0;
-    unsigned long hi = 0;
+    TexproBink_* self = lbl_8054E128;
     while (state != 3) {
         if (state == 0) {
             if (doWork) fn_80272138(self);
             state = 1;
         } else if (state == 1) {
             if (lbl_8054D238 == -1) {
-                if (!doWork) {
+                if (doWork) {
+                    if (fn_80272184(self)) self->f1d = (unsigned char)(self->f1d & ~0x8);
+                    state = 2;
+                } else {
                     state = 3;
                     continue;
                 }
-                if (fn_80272184(self)) self->f1d = (unsigned char)(self->f1d & ~0x8);
-                state = 2;
             }
         } else if (state == 2) {
             if (!fn_80376BF0(self->f38)) {
@@ -202,10 +207,7 @@ extern "C" void fn_80272B90(long ms, long doWork) {
             }
         }
         if (fn_800224C8()) fn_80021618();
-        unsigned long busClock = *(unsigned long*)0x800000F8;
-        unsigned long long msTicks = ((unsigned long long)hi << 32) | (unsigned long)ms;
-        unsigned long long perMs = ((unsigned long long)hi << 32) | ((busClock >> 2) / 1000);
-        OSSleepTicks(msTicks * perMs);
+        OSSleepTicks((long long)ms * ((*(unsigned long*)0x800000F8 >> 2) / 1000));   // OSMillisecondsToTicks((OSTime)ms)
     }
 }
 
@@ -303,69 +305,65 @@ extern "C" long fn_80272E18(TexproBink_* self) {
     return 1;
 }
 
-// Per-frame texture coordinate update (switch on K3D +0x85C, ratio of K3D +0x880 to the handle words).
+// Per-frame texture coordinate update: fits the Bink frame (width h[0], height h[1]) into the screen
+// (K3D +0x880 = screen width, +0x85C = aspect-ratio mode) and writes the UV rectangle at +0x50..+0x5C.
+// mode 1 = width scaled by rh/rw, 0 = height scaled by rw/rh, 2 = pick (rw < rh -> 0), other = full [0,1].
+// a = scale (x, y), b = offset (x, y; y subtracted). Aspect modes: 0 -> 0.0, 1 4:3, 2 2.4, 3 16:9, 4 16:10,
+// 5 5:4, 6 1:1, 7 3:2, default 0.0.
+// NONMATCHING: 98% u0 lands in f4 instead of f7 and case-0 temporaries rotated (logic verified block by block)
 extern "C" void fn_802730BC(void* self, unsigned char mode, float* a, float* b) {
+    float aspect, du, rw, u0, rh, my, dv, v0, mx;
     unsigned long* h = *(unsigned long**)((char*)self + 0x38);
     if (!h) return;
-    float t = (float)*(unsigned long*)((char*)lbl_8054E178 + 0x880);
-    float w0 = (float)h[0];
-    float f6 = t / w0;
-    unsigned long sw = *(unsigned long*)((char*)lbl_8054E178 + 0x85c);
-    float w1 = (float)h[1];
-    float tab;
-    switch (sw) {
-    case 0: tab = 0.0f; break;
-    case 1: tab = 1.3333334f; break;
-    case 2: tab = 2.4f; break;
-    case 3: tab = 1.7777778f; break;
-    case 4: tab = 1.6f; break;
-    case 5: tab = 1.25f; break;
-    case 6: tab = 1.0f; break;
-    case 7: tab = 1.5f; break;
-    default: tab = 0.0f; break;
+    char* k3d = (char*)lbl_8054E178;
+    unsigned long W880 = *(unsigned long*)(k3d + 0x880);
+    long m = mode;
+    rw = (float)W880 / (float)h[0];
+    k3d = *(char**)(k3d + 0x85c);              // aspect-ratio mode (reusing the pointer local gives the target registers)
+    switch ((unsigned long)k3d) {
+    case 6: aspect = 1.0f; break;
+    case 1: aspect = 1.3333334f; break;
+    case 2: aspect = 2.4f; break;
+    case 3: aspect = 1.7777778f; break;
+    case 4: aspect = 1.6f; break;
+    case 5: aspect = 1.25f; break;
+    case 7: aspect = 1.5f; break;
+    case 0: aspect = 0.0f; break;
+    default: aspect = 0.0f; break;
     }
-    float f0 = t / (w1 * tab);
-    unsigned long k = mode;
-    if (mode == 2) {
-        if (f6 >= f0) k = 1;
-        else k = 0;
+    rh = (float)W880 / ((float)h[1] * aspect);
+    mx = 0.5f - 0.5f * a[0];
+    my = 0.5f - 0.5f * a[1];
+    if (m == 2) {
+        if (rw < rh) {
+            m = 0;
+            rw = rw;                            // dead self-assignment: keeps the plain branch layout
+        } else {
+            m = 1;
+        }
     }
-    float f7;
-    float f8;
-    float f5;
-    float f6o;
-    if (k == 1) {
-        float q = f0 / f6;
-        float x = a[0] * q;
-        f7 = 0.5f - 0.5f * a[1];
-        f6o = 1.0f - 2.0f * f7;
-        f8 = f7 - b[1];
-        float d = 1.0f - x;
-        f7 = 0.5f * d + b[0];
-        f5 = x;
-        *(float*)((char*)self + 0x50) = f7;
-        *(float*)((char*)self + 0x54) = f8;
-        *(float*)((char*)self + 0x58) = f7 + f5;
-        *(float*)((char*)self + 0x5c) = f8 + f6o;
-    } else if (k == 0) {
-        float q = f6 / f0;
-        float y = a[1] * q;
-        float o8 = 0.5f - 0.5f * a[0];
-        f5 = 1.0f - 2.0f * o8;
-        f7 = o8 + b[0];
-        float d = 1.0f - y;
-        f8 = 0.5f * d - b[1];
-        f6o = y;
-        *(float*)((char*)self + 0x50) = f7;
-        *(float*)((char*)self + 0x54) = f8;
-        *(float*)((char*)self + 0x58) = f7 + f5;
-        *(float*)((char*)self + 0x5c) = f8 + f6o;
-    } else {
-        *(float*)((char*)self + 0x50) = 0.0f;
-        *(float*)((char*)self + 0x54) = 0.0f;
-        *(float*)((char*)self + 0x58) = 1.0f;
-        *(float*)((char*)self + 0x5c) = 1.0f;
+    switch (m) {
+    case 1:
+        du = a[0] * (rh / rw);
+        u0 = 0.5f * (1.0f - du) + b[0];
+        v0 = my - b[1];
+        dv = 1.0f - 2.0f * my;
+        break;
+    case 0:
+        dv = a[1] * (rw / rh);
+        du = 1.0f - 2.0f * mx;
+        v0 = 0.5f * (1.0f - dv) - b[1];
+        u0 = mx + b[0];
+        break;
+    default:
+        u0 = v0 = 0.0f;
+        du = dv = 1.0f;
+        break;
     }
+    *(float*)((char*)self + 0x50) = u0;
+    *(float*)((char*)self + 0x54) = v0;
+    *(float*)((char*)self + 0x58) = u0 + du;
+    *(float*)((char*)self + 0x5c) = v0 + dv;
 }
 
 // Starts a sub-stream: ring setup, then the stream request id.

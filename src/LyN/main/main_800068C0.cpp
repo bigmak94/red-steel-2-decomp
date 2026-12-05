@@ -500,3 +500,17 @@ extern "C" void fn_800073C0(const char* msg) {
     unsigned long bg = 0;
     OSFatal(&fg, &bg, msg);
 }
+
+// Global memory bootstrap object of this unit (R4: class INIT_MEM, in LyNmainWii.cpp). Its constructor
+// (0x80007488, fn_80007488 = R4 __ct__8INIT_MEMFv) sets up the MEM_Manager_Concrete_WII heap lbl_804A807C
+// and its destructor (0x80007510, fn_80007510 = R4 __dt__8INIT_MEMFv) destroys it; both are weak inline
+// instances in packet D0357 and are only declared here. Defining the object makes the compiler emit the
+// unit's static initializer __sinit_\LyNmainWii_cpp (0x8000744C): ctor call + __register_global_object(dtor).
+// NOTE: the initializer is named after the source file (here __sinit_\main_800068C0_cpp) and the ctor/dtor
+// carry their R4 names, so `check` cannot score it under this file; a copy named LyNmainWii.cpp gives the
+// target code with only the two callee names differing (fn_80007488/fn_80007510 until they are renamed).
+struct INIT_MEM {
+    INIT_MEM();
+    ~INIT_MEM();
+};
+INIT_MEM lbl_8054DAFC;

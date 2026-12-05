@@ -99,13 +99,13 @@ extern "C" void fn_801A8EA8(RND_Buf_* a, const unsigned short* s) {
     memcpy(a->data + a->size - n, s, n);
 }
 
-// NONMATCHING: 77% base of the VM pointer stack is reloaded after the call (target keeps it before); frame saves r31 only
 extern "C" char* fn_801A8FC0(char* pc) {
     lbl_8054DE20 -= 0x40;
     unsigned long idx = lbl_8054DE24 - 1;
     lbl_8054DE24 = idx;
     void* m = ((void**)lbl_8054DE1C)[idx];
-    fn_801A8F5C((RND_Buf_*)fn_801A8848(), m);
+    RND_Buf_* a = (RND_Buf_*)fn_801A8848();
+    fn_801A8F5C(a, m);
     return pc + 4;
 }
 

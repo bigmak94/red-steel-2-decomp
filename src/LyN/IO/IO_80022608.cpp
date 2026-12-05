@@ -22,6 +22,9 @@ struct SnP_AxisNode {
 
 struct SnP_AxisPair { SnP_AxisNode* lo; SnP_AxisNode* hi; };
 
+extern "C" void fn_800403C4(void* heap, void* p);   // heap free
+extern char lbl_804A807C[0x480];
+
 template <class T, class U, int N>
 class TOOvector {
 public:
@@ -30,6 +33,7 @@ public:
     unsigned long max;             // +0x08
     ~TOOvector();
     bool SetMaxSize(U n);
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
     void SetSize(U n);
 };
 
@@ -105,33 +109,31 @@ public:
 extern "C" void fn_802AB9F8(void* dst, void* src, unsigned long n);       // memmove
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_80022EB4(SnP_Reference* a, SnP_Reference* b);
-extern "C" void fn_800403C4(void* heap, void* p);
-extern char lbl_804A807C[0x480];
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long flags);   // alloc
 extern "C" void* fn_802CC540(unsigned long a);
 extern "C" void* __ct__13SnP_ReferenceFUsUs(void* self, unsigned short a, unsigned short b);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);   // realloc
 
 
+
 // AttachRef: the reference gets a low node at index count and a high node at count+1 (two new nodes).
-// NONMATCHING: 92% scheduling of the flag re-store and the high-node slot address
 void SnP_AxisTable::AttachRef(SnP_Reference* ref) {
     SnP_AxisNode* lo = nodes + snp->nodeCount;
     lo->bits.flags = 0;
     lo->bits.axis = axis;
     lo->slot = &ref->minv[axis];
     lo->bits.flags |= 1;
-    ((volatile SnP_NodeBits*)&lo->bits)->flags = ((volatile SnP_NodeBits*)&lo->bits)->flags;
+    lo->bits.flags &= 0x3FFFFFFF;   // no-op re-store of the flags (kept for the match)
     lo->ref = ref;
     lo->key = 0x7FFFFFFD;
     ref->ax[axis].lo = lo;
 
-    SnP_AxisNode* hi = nodes + snp->nodeCount + 1;
+    SnP_AxisNode* hi = nodes + (unsigned short)(snp->nodeCount + 1);
     hi->bits.flags = 0;
     hi->bits.axis = axis;
     hi->slot = &ref->maxv[axis];
     hi->bits.flags |= 2;
-    ((volatile SnP_NodeBits*)&hi->bits)->flags = ((volatile SnP_NodeBits*)&hi->bits)->flags;
+    hi->bits.flags &= 0x3FFFFFFF;
     hi->ref = ref;
     hi->key = 0x7FFFFFFE;
     ref->ax[axis].hi = hi;
@@ -139,16 +141,15 @@ void SnP_AxisTable::AttachRef(SnP_Reference* ref) {
 
 // DetachRef: removes the low node (index i) and the high node of the reference from this axis, shifting the
 // nodes above them down; the references whose nodes moved get their lo/hi node pointers moved down by one node.
-// NONMATCHING: 88% register allocation of the loop locals (the node pointers take r27-r31 in another order)
 void SnP_AxisTable::DetachRef(SnP_Reference* ref) {
-    SnP_AxisNode* last;
+    SnP_AxisNode* p;
     unsigned long count = snp->nodeCount;
-    last = nodes + count - 1;
-    long i = ref->ax[axis].lo - nodes;
-    if ((unsigned long)i <= count - 1) {
-        SnP_AxisNode* cur = nodes + i;
-        fn_802AB9F8(cur, cur + 1, (count - i - 1) * 16);
-        for (SnP_AxisNode* p = cur; p < last; p++) {
+    SnP_AxisNode* last = nodes + count - 1;
+    unsigned long i = ref->ax[axis].lo - nodes;
+    if (i <= count - 1) {
+        p = nodes + i;
+        fn_802AB9F8(p, p + 1, (count - i - 1) * 16);
+        for (; p < last; p++) {
             if (p->bits.flags & 1) {
                 p->ref->ax[axis].lo = p->ref->ax[axis].lo - 1;
             } else {
@@ -156,12 +157,13 @@ void SnP_AxisTable::DetachRef(SnP_Reference* ref) {
             }
         }
     }
-    long j = ref->ax[axis].hi - nodes;
-    if (j != (long)count - 2) {
-        SnP_AxisNode* cur = nodes + j;
-        fn_802AB9F8(cur, cur + 1, (count - 2 - j) * 16);
-        last = nodes + count - 2;
-        for (SnP_AxisNode* p = cur; p < last; p++) {
+    count = count - 1;
+    last = nodes + count - 1;
+    i = ref->ax[axis].hi - nodes;
+    if (i != count - 1) {
+        p = nodes + i;
+        fn_802AB9F8(p, p + 1, (count - i - 1) * 16);
+        for (; p < last; p++) {
             if (p->bits.flags & 1) {
                 p->ref->ax[axis].lo = p->ref->ax[axis].lo - 1;
             } else {
@@ -171,7 +173,6 @@ void SnP_AxisTable::DetachRef(SnP_Reference* ref) {
     }
 }
 
-// NONMATCHING: 89% register allocation and the order of the heap-table loads
 SnP_Reference* SnP::po_GetFreeReference() {
     if (freeCount != 0) {
         SnP_Reference* r = freeData[0];
@@ -188,13 +189,10 @@ SnP_Reference* SnP::po_GetFreeReference() {
     while (*p != 0 && p < end) {
         p++;
     }
-    void* t = fn_802CC540(0);
-    unsigned long k = 0;
-    if (t != 0) {
-        k = ((unsigned long*)t)[*(unsigned long*)(lbl_804A807C + 0x388)];
-    }
-    unsigned long flags = *(unsigned long*)(lbl_804A807C + k * 0x2C + 0x3C);
-    void* mem = fn_800400DC(lbl_804A807C, 0x88, flags);
+    unsigned long* t = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;
+    void* mem = fn_800400DC(heap, 0x88, *(unsigned long*)(heap + k * 0x2C + 0x3C));
     if (mem != 0) {
         mem = __ct__13SnP_ReferenceFUsUs(mem, (unsigned short)(p - refs), capHi);
     }
@@ -213,19 +211,16 @@ SnP_Reference* SnP::po_GetFreeReference() {
     return *p;
 }
 
-// NONMATCHING: 86% register allocation and the stack slot of the second SetFlag output
+// Ends every overlap of ref with the other live references (SetFlag clears their pair flags; a pair that was
+// overlapping on all active axes, out == capLo, is removed from both overlap lists).
 void SnP::RemoveRefFromAllDetectionLists(SnP_Reference* ref) {
-    unsigned short i;
-    for (i = 0; (short)i < ((short)capHi >> 1); i++) {
-        if (ref->listIndex != i) {
-            SnP_Reference* other = refs[i];
-            if (other != 0) {
-                unsigned short out;
-                SetFlag(ref, other, 0, axisTab[0] != 0, axisTab[1] != 0, axisTab[2] != 0, &out, 0);
-                if (out == capLo) {
-                    fn_80022EB4(other, ref);
-                    fn_80022EB4(ref, other);
-                }
+    for (unsigned short i = 0; i < (capHi >> 1); i++) {
+        if (ref->listIndex != i && refs[i] != 0) {
+            unsigned short out;
+            SetFlag(ref, refs[i], 0, axisTab[0] != 0, axisTab[1] != 0, axisTab[2] != 0, &out, 0);
+            if (out == capLo) {
+                fn_80022EB4(refs[i], ref);
+                fn_80022EB4(ref, refs[i]);
             }
         }
     }
@@ -268,7 +263,6 @@ void SnP::DestroyRef(SnP_Reference* ref, unsigned long flag) {
 }
 
 // TOOvector<SnP_Reference*,Ul,0>: dynamic array; the free-function pool is lbl_804A807C
-// UNVERIFIED: template instantiation, the checker has no target symbol for it (logic read from the asm)
 template <class T, class U, int N>
 TOOvector<T, U, N>::~TOOvector() {
     if (max != 0) {
@@ -303,25 +297,22 @@ void SnP_Reference::AddOverlap(SnP_Reference* other) {
     }
 }
 
-// UNVERIFIED: template instantiation, the checker has no target symbol for it (logic read from the asm)
 template <class T, class U, int N>
 bool TOOvector<T, U, N>::SetMaxSize(U n) {
-    if (n == max) {
-        return true;
+    if (n != max) {
+        if (count > n) {
+            count = n;
+        }
+        T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
+        if (n != 0 && p == 0) {
+            return false;
+        }
+        data = p;
+        max = n;
     }
-    if (count > n) {
-        count = n;
-    }
-    T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
-    if (n != 0 && p == 0) {
-        return false;
-    }
-    data = p;
-    max = n;
     return true;
 }
 
-// UNVERIFIED: template instantiation, the checker has no target symbol for it (logic read from the asm)
 template <class T, class U, int N>
 void TOOvector<T, U, N>::SetSize(U n) {
     if (n > max) {
@@ -331,18 +322,12 @@ void TOOvector<T, U, N>::SetSize(U n) {
 }
 
 // removes 'other' from this overlap list (swap with last)
-// NONMATCHING: 86% loop layout of the pointer-count scan
 extern "C" void fn_80022EB4(SnP_Reference* self, SnP_Reference* other) {
     if (self->overlaps.count == 0) {
         return;
     }
-    SnP_Reference** p = self->overlaps.data;
-    SnP_Reference** last = p + (self->overlaps.count - 1);
-    if (p > last) {
-        return;
-    }
-    unsigned long n = ((char*)(last + 1) - (char*)p) >> 2;
-    for (; n != 0; n--) {
+    SnP_Reference** last = self->overlaps.data + (self->overlaps.count - 1);
+    for (SnP_Reference** p = self->overlaps.data; p <= last; p++) {
         if (*p == other) {
             if (p < last) {
                 *p = *last;
@@ -350,17 +335,18 @@ extern "C" void fn_80022EB4(SnP_Reference* self, SnP_Reference* other) {
             self->overlaps.SetSize(self->overlaps.count - 1);
             return;
         }
-        p++;
     }
 }
 
-// ComputeOverlapDown: node a (moving down) passes node b; toggles the overlap of the two references.
-// NONMATCHING: 88% the SetFlag argument setup and the branch order of the two overlap cases
+// ComputeOverlapDown: node a (moving down) passes node b; a low end passing a high end starts an overlap of
+// the two references, a high end passing a low end ends it. Then a's node pointer moves up one node.
 void SnP_AxisTable::ComputeOverlapDown(SnP_AxisNode* a, SnP_AxisNode* b) {
+    unsigned long aHigh;
     SnP_Reference* ar;
     SnP_Reference* br;
-    bool bHigh = (b->bits.flags & 1) == 0;
-    bool aHigh = (a->bits.flags & 1) == 0;
+    unsigned long bHigh;
+    aHigh = (a->bits.flags & 1) == 0;
+    bHigh = (b->bits.flags & 1) == 0;
     ar = a->ref;
     br = b->ref;
     if (!bHigh && aHigh) {
@@ -378,20 +364,18 @@ void SnP_AxisTable::ComputeOverlapDown(SnP_AxisNode* a, SnP_AxisNode* b) {
             fn_80022EB4(br, ar);
         }
     }
-    if (aHigh) {
-        ar->ax[axis].hi = ar->ax[axis].hi + 1;
-    } else {
-        ar->ax[axis].lo = ar->ax[axis].lo + 1;
-    }
+    SnP_AxisNode** s = &ar->ax[axis].lo + aHigh;
+    *s = *s + 1;
 }
 
-// ComputeOverlapUp: node a (moving up) and node b (which it passes).
-// NONMATCHING: 87% same as ComputeOverlapDown (register allocation of the SetFlag arguments)
+// ComputeOverlapUp: same overlap toggling; then b's node pointer moves down one node.
 void SnP_AxisTable::ComputeOverlapUp(SnP_AxisNode* a, SnP_AxisNode* b) {
+    unsigned long bHigh;
     SnP_Reference* ar;
     SnP_Reference* br;
-    bool bHigh = (b->bits.flags & 1) == 0;
-    bool aHigh = (a->bits.flags & 1) == 0;
+    unsigned long aHigh;
+    aHigh = (a->bits.flags & 1) == 0;
+    bHigh = (b->bits.flags & 1) == 0;
     ar = a->ref;
     br = b->ref;
     if (!bHigh && aHigh) {
@@ -409,15 +393,11 @@ void SnP_AxisTable::ComputeOverlapUp(SnP_AxisNode* a, SnP_AxisNode* b) {
             fn_80022EB4(br, ar);
         }
     }
-    if (bHigh) {
-        br->ax[axis].hi = br->ax[axis].hi - 1;
-    } else {
-        br->ax[axis].lo = br->ax[axis].lo - 1;
-    }
+    SnP_AxisNode** s = &br->ax[axis].lo + bHigh;
+    *s = *s - 1;
 }
 
 // Sorting helpers: the key of a node is its axis value scaled by 100 (clamped to +-2e7).
-// NONMATCHING: 99% float-compare branch layout
 void SnP_AxisNode::UpdateInternalValue() {
     float v;
     if ((bits.flags & 8) != 0) {
@@ -430,7 +410,8 @@ void SnP_AxisNode::UpdateInternalValue() {
     } else if (v < -20000000.0) {
         key = 0x80000000;
     } else {
-        key = (long)(v * 100.0f);
+        v *= 100.0f;
+        key = (long)v;
     }
 }
 
@@ -475,19 +456,18 @@ void SnP_AxisTable::ShiftMemUp(SnP_AxisNode* n, SnP_AxisNode* p) {
     *s = (SnP_AxisNode*)((char*)*s + k * 16);
 }
 
-// NONMATCHING: 97% register allocation of the node locals
 void SnP_AxisTable::SortRef(SnP_Reference* ref) {
     bool moved = false;
     SnP_AxisNode* n = ref->ax[axis].lo;
     n->UpdateInternalValue();
-    SnP_AxisNode* prev = (n == nodes) ? 0 : n - 1;
+    SnP_AxisNode* prev = (n != nodes) ? n - 1 : 0;
     if (prev != 0 && prev->key > n->key) {
         SortNodeDown(n);
         moved = true;
     }
     n = ref->ax[axis].hi;
     n->UpdateInternalValue();
-    SnP_AxisNode* next = (n == nodes + snp->nodeCount - 1) ? 0 : n + 1;
+    SnP_AxisNode* next = (n != nodes + snp->nodeCount - 1) ? n + 1 : 0;
     if ((n - 1)->key > n->key) {
         SortNodeDown(n);
     } else if (next != 0 && next->key < n->key) {
@@ -502,14 +482,14 @@ void SnP_AxisTable::SortRef(SnP_Reference* ref) {
 }
 
 // AxisTable insertion sort: nodes are kept ordered by key; refs without the sorted flag get their key refreshed.
-// NONMATCHING: 98% register allocation of the insertion-sort locals
 void SnP_AxisTable::Sort() {
     unsigned long count = snp->nodeCount;
     if (count == 0) {
         return;
     }
+    SnP_AxisNode* last;
     SnP_AxisNode* p = nodes;
-    SnP_AxisNode* last = nodes + count - 1;
+    last = nodes + count - 1;
     if ((p->ref->flags68 & 4) == 0) {
         p->UpdateInternalValue();
     }

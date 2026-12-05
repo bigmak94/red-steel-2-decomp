@@ -14,6 +14,7 @@ struct MTH_tt_Vector2 {
     MTH_tt_Vector2& operator=(const MTH_tt_Vector2& v);   // out of line (__as__14MTH_tt_Vector2FRC14MTH_tt_Vector2)
 };
 struct MTH_tt_HVecBox { MTH_tt_Vector3 c; MTH_tt_Vector3 h; };
+void MTH_Vec2Add(MTH_tt_Vector2* out, const MTH_tt_Vector2* a, const MTH_tt_Vector2* b);   // defined below (called, not inlined)
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 16 bytes
 template <class V> struct TOOkdAABB { V min; V max; };
 extern "C" MTH_tt_Vector3* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
@@ -29,18 +30,16 @@ struct K3D_FastOccluder;
 struct K3D_RenderListPool;
 
 struct K3D_Portal {
-    void GoToSectorThroughPortal(BV_GraphicRegion* r, K3D_Sector* s, K3D_FastOccluder** occs, unsigned int n);
+    void GoToSectorThroughPortal(const BV_GraphicRegion* r, K3D_Sector* s, K3D_FastOccluder** occs, unsigned int n);
 };
 
 extern char lbl_804A807C[0x480];                 // K3D heap manager
-extern char lbl_804C1A18[0xF8];                  // occluder cull settings (byte at +0xA1 enables occluders)
+extern unsigned char lbl_804C1A18[0xF8];                  // occluder cull settings (byte at +0xA1 enables occluders)
 extern char lbl_8045F0C8[0x10];                  // K3D_Scene vtable
 extern char __vt__21K3D_RenderList_Sorted[];
 extern char __vt__26K3D_RenderList_BackToFront[];
 extern float lbl_8054F0DC;                       // 0.5f
 extern float lbl_8054F060;                       // 0.0f
-extern float lbl_8054F078;                       // 1.0f  (K3D_RenderList_Sorted key)
-extern float lbl_8054F080;                       // -1.0f (K3D_RenderList_BackToFront key)
 extern "C" void fn_800403C4(void* heap, void* p);                                   // heap free
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);              // realloc
 extern "C" void* fn_80007368(void* heap);
@@ -176,10 +175,19 @@ struct K3D_VisibilityManager {
 };
 extern K3D_VisibilityManager* lbl_8054E090;
 
-// K3D_GraphicInstance: +4 object pointer (its vtable pointer sits at +4 of the object), +0x28 matrix, +0xA8 position.
+// Graphic object of an instance: one data word, then its vptr (+4).
+struct K3D_GfxObject_ {
+    long w0;
+    virtual void vf00(); virtual void vf01(); virtual void vf02(); virtual void vf03(); virtual void vf04();
+    virtual void vf05(); virtual void vf06(); virtual void vf07(); virtual void vf08(); virtual void vf09();
+    virtual void vf10(); virtual void vf11(); virtual void vf12(); virtual void vf13(); virtual void vf14();
+    virtual void GetWorldBox(const char* matrix, MTH_tt_HVecBox* out);   // slot 15: world bounding box
+};
+
+// K3D_GraphicInstance: +4 graphic object, +0x28 matrix, +0xA8 position.
 struct K3D_GraphicInstance {
     char pad00[4];
-    char* obj4;
+    K3D_GfxObject_* obj;
     char pad08[0x20];
     char mat28[0x80];
     MTH_tt_Vector3 pos;           // +0xA8
@@ -227,20 +235,43 @@ public:
 typedef TOOkdLeaf<K3D_Object_Link_Surface, 4> KdLeaf_;
 typedef TOOvector<KdLeaf_*, unsigned long, 0> KdLeafPtrVec_;
 
+// K3D render lists: vptr +0, +0x14 sort key, +0x18 flag, +0x38C/+0x38E ushort range; 0x394 bytes.
 struct K3D_RenderList {
-    virtual ~K3D_RenderList();
-    virtual void vf04();
-    virtual void vf08();
-    virtual void vf0c();
+    virtual ~K3D_RenderList();                     // slot 0 (+0x08)
+    virtual void SetMaxEntries(unsigned long n);   // slot 1 (+0x0C)
 };
 struct K3D_RenderList_Sorted : K3D_RenderList {
     virtual ~K3D_RenderList_Sorted();
 };
+struct K3D_RenderList_ {          // field view of a K3D_RenderList_Sorted / _BackToFront
+    void* vptr;
+    char pad04[0x10];
+    float key;                    // +0x14 (1.0f sorted front to back, -1.0f back to front)
+    unsigned long w18;            // +0x18
+    char pad1C[0x38C - 0x1C];
+    unsigned short s38C;          // +0x38C
+    unsigned short s38E;          // +0x38E
+    char pad390[4];
+};
+
+// TOOvector storage {data, count, maxSize} as the K3D_Scene constructor sees it: the original inlines the
+// TOOvector<K3D_Sector*>, <K3D_Portal*>, <K3D_FastOccluder*> and <K3D_SectorMesh*> constructors (all fields 0),
+// which our compiler never inlines, so the members are declared by layout here.
+struct K3D_SceneVec_ {
+    void* data;
+    unsigned long count;
+    unsigned long maxSize;
+};
 
 struct K3D_Scene {
-    void* vptr;
-    unsigned long w[14];          // +0x04 .. +0x38 (zeroed by the constructor)
-    K3D_RenderList_Sorted* list;  // +0x3C
+    void* vptr;                   // +0x00 (lbl_8045F0C8)
+    K3D_SceneVec_ sectors;        // +0x04 TOOvector<K3D_Sector*>
+    unsigned long w10;            // +0x10
+    K3D_SceneVec_ portals;        // +0x14 TOOvector<K3D_Portal*>
+    K3D_SceneVec_ occluders;      // +0x20 TOOvector<K3D_FastOccluder*>
+    unsigned long w2C;            // +0x2C
+    K3D_SceneVec_ meshes;         // +0x30 TOOvector<K3D_SectorMesh*>
+    K3D_RenderList* list;         // +0x3C
     K3D_Scene();
     void SetNbrSectors(unsigned long n);
 };
@@ -264,21 +295,20 @@ void K3D_Sector_KDTree::RemoveObjectInstance(K3D_GraphicInstance* gi, K3D_Object
 }
 
 // ---- TOOkdtree<K3D_Object_Link_Surface,Vector2,4>::RemoveFromTree (8021AD4C) ---------------------------
-// NONMATCHING: 89.9% leaf-data loop and branch layout of the inner-node tests
 template <>
 void TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>::RemoveFromTree(TOOkdNode* node, K3D_Object_Link_Surface* surf,
                                                                           const MTH_tt_Vector2* mn, const MTH_tt_Vector2* mx,
                                                                           KdLeafPtrVec_& leaves) {
     unsigned long axis = node->w0 & 3;
     if (axis == 3) {
-        KdLeaf_* leaf = (KdLeaf_*)(node->w0 & ~3UL);
-        if (leaf->count != 0) {
-            K3D_Object_Link_Surface** p = leaf->data;
-            K3D_Object_Link_Surface** last = leaf->data + (leaf->count - 1);
-            for (unsigned long i = 0; i < leaf->count; i++, p++) {
+        KdLeaf_* lp = (KdLeaf_*)(node->w0 & ~3UL);
+        KdLeaf_* leaf = lp;
+        if (lp->count != 0) {
+            K3D_Object_Link_Surface** last = lp->data + (lp->count - 1);
+            for (K3D_Object_Link_Surface** p = lp->data; p <= last; p++) {
                 if (*p == surf) {
                     if (p < last) *p = *last;
-                    fn_8021A080(leaf, leaf->count - 1);
+                    fn_8021A080(lp, lp->count - 1);
                     break;
                 }
             }
@@ -287,10 +317,10 @@ void TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>::RemoveFromTree(TOOkd
         return;
     }
     float split = *(float*)&node->w0;
-    float lo = ((const float*)mn)[axis];
-    float hi = ((const float*)mx)[axis];
-    bool goLeft = split > lo;
-    bool goRight = split < hi;
+    bool goRight;
+    bool goLeft;
+    goLeft = split > ((const float*)mn)[axis];
+    goRight = split < ((const float*)mx)[axis];
     TOOkdNode* c0;
     TOOkdNode* c1;
     ComputeChildPointers(node, &c0, &c1);
@@ -299,45 +329,48 @@ void TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>::RemoveFromTree(TOOkd
 }
 
 // ---- K3D_Sector_KDTree::UpdateHierarchicalVisibility (8021AE98) ----------------------------------------
-// NONMATCHING: 84.9% register and stack allocation; the 0x20/0x38 box copy and the leaf-list loops are as in the asm
 void K3D_Sector_KDTree::UpdateHierarchicalVisibility(K3D_GraphicInstance* gi, K3D_Object_Link_Surface* surf) {
     KdLeafPtrVec_ oldLeaves;
     KdLeafPtrVec_ newLeaves;
     if (bv == 0) return;
     oldLeaves.SetSize(0);
     tree.RemoveFromTree(tree.root, surf, &surf->min, &surf->max, oldLeaves);
-    if (gi->obj4 != 0) {
-        char* obj = gi->obj4;
-        void* vt = *(void**)(obj + 4);
-        typedef void (*BoxFn)(void* self, void* mat, MTH_tt_HVecBox* out);
-        MTH_tt_HVecBox b;
-        ((BoxFn)(*(void**)((char*)vt + 0x44)))(obj, gi->mat28, &b);
-        MTH_tt_HVecBox copy = b;
-        ConvertBox3DToMinMax2D(copy, surf->min, surf->max);
+    MTH_tt_HVecBox b;
+    if (gi->obj) {
+        gi->obj->GetWorldBox(gi->mat28, &b);
+        ConvertBox3DToMinMax2D(b, surf->min, surf->max);
     } else {
-        MTH_tt_Vector3 tp;
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&tp, &gi->pos);
-        surf->min.x = tp.x;
-        surf->min.y = tp.y;
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&b.c, &gi->pos);
+        surf->min.x = b.c.x;
+        surf->min.y = b.c.y;
         surf->max = surf->min;
     }
     newLeaves.SetSize(0);
     tree.AddToTree(tree.root, surf, &surf->min, &surf->max, newLeaves);
-    // leaves that are in both lists are dropped from both
+    // leaves present in both lists are dropped from both: only the differences are relinked
     unsigned long i = 0;
     while (i < newLeaves.count) {
-        bool found = false;
-        for (unsigned long j = 0; j < oldLeaves.count; j++) {
-            if (oldLeaves.data[j] == newLeaves.data[i]) {
-                if (j < oldLeaves.count - 1) oldLeaves.data[j] = oldLeaves.data[oldLeaves.count - 1];
-                oldLeaves.SetSize(oldLeaves.count - 1);
-                found = true;
-                break;
+        bool found;
+        KdLeaf_* const& v = newLeaves.data[i];
+        if (oldLeaves.count != 0) {
+            KdLeaf_** last = oldLeaves.data + (oldLeaves.count - 1);
+            for (KdLeaf_** p = oldLeaves.data; p <= last; p++) {
+                if (*p == v) {
+                    if (p < last) *p = *last;
+                    oldLeaves.SetSize(oldLeaves.count - 1);
+                    found = true;
+                    goto removed;
+                }
             }
         }
+        found = false;
+    removed:
         if (found) {
-            fn_802AB9F8(&newLeaves.data[i], &newLeaves.data[i + 1], (newLeaves.count - i - 1) * 4);
-            newLeaves.SetSize(newLeaves.count - 1);
+            if (i < newLeaves.count) {
+                KdLeaf_** d = &newLeaves.data[i];
+                fn_802AB9F8(d, d + 1, (newLeaves.count - (i + 1)) * 4);
+                newLeaves.SetSize(newLeaves.count - 1);
+            }
         } else {
             i++;
         }
@@ -376,12 +409,13 @@ void K3D_Sector_KDTree::UpdateInstanceSorting(K3D_GraphicInstance* gi, K3D_Objec
 }
 
 // ---- K3D_Sector_KDTree::ConvertBox3DToMinMax2D (8021B27C) ----------------------------------------------
-// NONMATCHING: 95.3% register allocation of the four sums (target keeps the 0.99 products in f4/f5)
+// NONMATCHING: 97.2% FPR numbering of the centre loads (target cx f3, cy f0); logic verified
 void K3D_Sector_KDTree::ConvertBox3DToMinMax2D(MTH_tt_HVecBox box, MTH_tt_Vector2& mn, MTH_tt_Vector2& mx) {
-    float ex = 0.99f * box.h.x;
-    float ey = 0.99f * box.h.y;
-    float cx = box.c.x;
-    float cy = box.c.y;
+    float cx, cy, ex, ey;
+    ex = 0.99f * box.h.x;
+    ey = 0.99f * box.h.y;
+    cx = box.c.x;
+    cy = box.c.y;
     mn.x = cx - ex;
     mn.y = cy - ey;
     mx.x = cx + ex;
@@ -469,82 +503,92 @@ void K3D_Sector_KDTree::SortInstances() {
 }
 
 // ---- K3D_Sector_KDTree::ProcessVisibility (8021B6C0) ---------------------------------------------------
-// NONMATCHING: 69.8% frame layout (928 vs 884 bytes), occluder/portal array allocation and the link-dedupe loop
 void K3D_Sector_KDTree::ProcessVisibility(BV_GraphicRegion* r, unsigned long flag) {
-    KdLeafPtrVec_ hit;
+    unsigned int nVerts;
     unsigned int nOcc = 0;
+    unsigned int occFlag;
+    KdLeafPtrVec_ hit;
+    register MTH_tt_Vector2* _c;
+    register MTH_tt_Vector2* _h;
+    unsigned long i;
+    K3D_Sub_Sector* sub;
+    unsigned long nP = 0;
     if (objCounter > 10000) OptimizeTree();
     K3D_VisibilityManager* vis = lbl_8054E090;
-    if (++vis->stampB == 0) vis->stampB = 1;
+    vis->stampB++;
+    if (vis->stampB == 0) vis->stampB = 1;
 
     MTH_tt_Vector3 verts[64];
     MTH_tt_Plane planes[32];
     K3D_FastOccluder* occs[26];
-    unsigned int nVerts;
+    K3D_Portal* portals[32];
+    K3D_Sector* sectors[32];
+    MTH_tt_HVecBox b3;
+    TOOkdAABB<MTH_tt_Vector2> aabb;
+
+    // region polygon -> clip planes; collect the KD-tree leaves the polygon touches
     ComputeRegionPolygon(verts, nVerts, r);
     if (nVerts < 2) return;
-
     ComputePolygonPlanes(planes, verts, nVerts);
-    MTH_tt_Vector2 bmin;
-    MTH_tt_Vector2 bmax;
-    bmin = treeMin;
-    bmax = treeMax;
-    TOOkdAABB<MTH_tt_Vector2> aabb;
-    aabb.min = bmin;
-    aabb.max = bmax;
+    unsigned int nPlanes = nVerts;
+    aabb.min = treeMin;
+    aabb.max = treeMax;
     hit.SetSize(0);
-    tree.ComputePolyIntersectionNode(tree.root, hit, planes, nVerts, aabb);
+    tree.ComputePolyIntersectionNode(tree.root, hit, planes, nPlanes, aabb);
 
     if (lbl_804C1A18[0xA1] != 0) {
         for (unsigned long i = 0; i < hit.count; i++) {
             hit.data[i]->ref->sub->ComputeOccluders(r, occs, nOcc);
         }
-        vis->PostProcessOccluders(occs, nOcc);
+        lbl_8054E090->PostProcessOccluders(occs, nOcc);
     }
 
-    K3D_Portal* portals[32];
-    K3D_Sector* sectors[32];
-    unsigned long nP = 0;
-    for (unsigned long i = 0; i < hit.count; i++) {
-        KdLeaf_* leaf = hit.data[i];
-        K3D_Sector_KDTree_Leave* ref = leaf->ref;
-        MTH_tt_Vector2 center;
-        MTH_tt_Vector2 half;
-        center.x = (ref->min.x + ref->max.x) * 0.5f;
-        center.y = (ref->min.y + ref->max.y) * 0.5f;
-        half.x = ref->max.x - center.x;
-        half.y = ref->max.y - center.y;
-        MTH_tt_HVecBox b3;
-        b3.c.x = center.x;
-        b3.c.y = center.y;
+    for (i = 0; i < hit.count; i++) {
+        K3D_Sector_KDTree_Leave* ref = hit.data[i]->ref;
+        // 3D box of the leaf: 2D rectangle of the leaf, height of the sector box
+        MTH_Vec2Add((MTH_tt_Vector2*)&b3.c, &ref->min, &ref->max);
+        {
+            _c = (MTH_tt_Vector2*)&b3.c;
+            _h = (MTH_tt_Vector2*)&b3.h;
+            register const MTH_tt_Vector2* _mx = &ref->max;
+            register float half = 0.5f;
+            register float a, b;
+            asm {
+                psq_l a, 0(_c), 0, 0
+                ps_muls0 a, a, half
+                psq_st a, 0(_c), 0, 0
+                psq_l b, 0(_mx), 0, 0
+                ps_sub b, b, a
+                psq_st b, 0(_h), 0, 0
+            }
+        }
         b3.c.z = box.c.z;
-        b3.h.x = half.x;
-        b3.h.y = half.y;
         b3.h.z = box.h.z;
 
         BV_GraphicRegion* reg;
-        unsigned int local8;
         if (nOcc != 0) {
-            reg = pt_ApplyOccluders(r, b3, occs, nOcc, local8);
+            reg = pt_ApplyOccluders(r, b3, occs, nOcc, occFlag);
         } else {
-            local8 = 0;
+            occFlag = 0;
             reg = r;
         }
         if (reg == 0) continue;
-        K3D_Sub_Sector* sub = ref->sub;
-        BV_GraphicRegion* reg2 = pt_OptimizeGraphRegionForSubSector(reg, b3);
-        if (reg2 == 0) continue;
-        vis->AddVisibleSubSector(sub, reg2);
-        if (bC != 0 && local8 != 0) {
-            vis->AddObjectOccluders(sub->s28, occs, local8);
+        reg = pt_OptimizeGraphRegionForSubSector(reg, b3);
+        if (reg == 0) continue;
+        sub = ref->sub;
+        lbl_8054E090->AddVisibleSubSector(sub, reg);
+        if (bC != 0 && occFlag != 0) {
+            lbl_8054E090->AddObjectOccluders(sub->s28, occs, occFlag);
         }
+        // portals leading out of this sub-sector (each portal once)
+        K3D_Sector* s;
         for (unsigned long k = 0; k < sub->links.count; k++) {
-            K3D_Sector_Link link = sub->links.data[k];
-            K3D_Sector* s = link.sector;
+            K3D_Sector_Link* link = &sub->links.data[k];
+            s = link->sector;
             if (s->bF == 0) {
-                K3D_Portal* portal = (K3D_Portal*)link.portal;
-                unsigned long m = 0;
-                for (; m < nP; m++) {
+                K3D_Portal* portal = (K3D_Portal*)link->portal;
+                unsigned long m;
+                for (m = 0; m < nP; m++) {
                     if (portals[m] == portal) break;
                 }
                 if (m == nP) {
@@ -578,30 +622,39 @@ void MTH_Vec2Add(MTH_tt_Vector2* out, const MTH_tt_Vector2* a, const MTH_tt_Vect
 }
 
 // ---- TOOkdtree<K3D_Object_Link_Surface,Vector2,4>::ComputePolyIntersectionNode (8021BAC8) --------------
-// NONMATCHING: 76.2% box-child copies done through the struct (asm copies words) and the plane test order
 template <>
 void TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>::ComputePolyIntersectionNode(
         const TOOkdNode* node, KdLeafPtrVec_& leaves, const MTH_tt_Plane* planes, unsigned int n,
         TOOkdAABB<MTH_tt_Vector2>& box) {
     unsigned long w = node->w0;
     unsigned long axis = w & 3;
-    MTH_tt_Vector2 sum;
-    MTH_Vec2Add(&sum, &box.min, &box.max);
     MTH_tt_Vector2 c;
-    c.x = sum.x * lbl_8054F0DC;
-    c.y = sum.y * lbl_8054F0DC;
     MTH_tt_Vector2 h;
-    h.x = c.x - box.min.x;
-    h.y = c.y - box.min.y;
+    MTH_Vec2Add(&c, &box.min, &box.max);
+    {   // c *= 0.5 (box centre), h = c - min (half extents), paired-single
+        register MTH_tt_Vector2* _c = &c;
+        register MTH_tt_Vector2* _h = &h;
+        register const MTH_tt_Vector2* _mn = &box.min;
+        register float half = 0.5f;
+        register float a, b;
+        asm {
+            psq_l a, 0(_c), 0, 0
+            ps_muls0 a, a, half
+            psq_st a, 0(_c), 0, 0
+            psq_l b, 0(_mn), 0, 0
+            ps_sub b, a, b
+            psq_st b, 0(_h), 0, 0
+        }
+    }
 
+    // the node is rejected as soon as its box lies entirely in front of one plane
     const MTH_tt_Plane* p = planes;
     const MTH_tt_Plane* end = planes + n;
     for (; p < end; p++) {
         float s = p->d + (p->n.x * c.x + p->n.y * c.y);
-        if (s <= lbl_8054F060) continue;
-        float r = fn_80016250(h.y * p->n.y);
-        float rr = fn_80016250(h.x * p->n.x) + r;
-        if (s > rr) break;
+        if (s > 0.0f) {
+            if (s > fn_80016250(h.x * p->n.x) + fn_80016250(h.y * p->n.y)) break;
+        }
     }
     if (p < end) return;
 
@@ -614,37 +667,48 @@ void TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>::ComputePolyIntersect
     TOOkdNode* c1;
     ComputeChildPointers(node, &c0, &c1);
     float split = *(const float*)node;
-    TOOkdAABB<MTH_tt_Vector2> bA = box;   // child 1: min[axis] = split
-    TOOkdAABB<MTH_tt_Vector2> bB = box;   // child 0: max[axis] = split
-    ((float*)&bB.max)[axis] = split;
-    ((float*)&bA.min)[axis] = split;
-    ComputePolyIntersectionNode((const TOOkdNode*)c0, leaves, planes, n, bB);
-    ComputePolyIntersectionNode((const TOOkdNode*)c1, leaves, planes, n, bA);
+    TOOkdAABB<MTH_tt_Vector2> box0 = box;   // child 0: max[axis] = split
+    TOOkdAABB<MTH_tt_Vector2> box1 = box;   // child 1: min[axis] = split
+    ((float*)&box0.max)[axis] = split;
+    ((float*)&box1.min)[axis] = split;
+    ComputePolyIntersectionNode((const TOOkdNode*)c0, leaves, planes, n, box0);
+    ComputePolyIntersectionNode((const TOOkdNode*)c1, leaves, planes, n, box1);
 }
 
 // ---- K3D_Scene::K3D_Scene (8021BCDC) -------------------------------------------------------------------
-// NONMATCHING: 56.2% render-list allocation sequence and the zeroing loop (asm stores each field)
 K3D_Scene::K3D_Scene() {
     vptr = (void*)lbl_8045F0C8;
-    for (int i = 0; i < 14; i++) w[i] = 0;
+    sectors.data = 0;
+    sectors.count = 0;
+    sectors.maxSize = 0;
+    portals.data = 0;
+    portals.count = 0;
+    portals.maxSize = 0;
+    occluders.data = 0;
+    occluders.count = 0;
+    occluders.maxSize = 0;
+    meshes.data = 0;
+    meshes.count = 0;
+    meshes.maxSize = 0;
+    w2C = 0;
+    w10 = 0;
     SetNbrSectors(0);
     MEM_M_PushExt(1);
-    void* hp = fn_80007368(lbl_804A807C);
-    unsigned long fl = *(unsigned long*)((char*)hp + 0x24);
-    K3D_RenderList_Sorted* rl = (K3D_RenderList_Sorted*)fn_800400DC(lbl_804A807C, 0x394, fl);
+    // new K3D_RenderList_BackToFront (K3D heap, flags from the current heap context)
+    K3D_RenderList_* rl =
+        (K3D_RenderList_*)fn_800400DC(lbl_804A807C, 0x394, *(unsigned long*)((char*)fn_80007368(lbl_804A807C) + 0x24));
     if (rl != 0) {
         __ct__14K3D_RenderListFv(rl);
-        *(void**)rl = (void*)__vt__21K3D_RenderList_Sorted;
-        *(float*)((char*)rl + 0x14) = lbl_8054F078;
-        *(unsigned long*)((char*)rl + 0x18) = 1;
-        *(unsigned short*)((char*)rl + 0x38C) = 0xFFFF;
-        *(unsigned short*)((char*)rl + 0x38E) = 0;
-        *(void**)rl = (void*)__vt__26K3D_RenderList_BackToFront;
-        *(float*)((char*)rl + 0x14) = lbl_8054F080;
+        rl->vptr = (void*)__vt__21K3D_RenderList_Sorted;
+        rl->key = 1.0f;
+        rl->w18 = 1;
+        rl->s38C = 0xFFFF;
+        rl->s38E = 0;
+        rl->vptr = (void*)__vt__26K3D_RenderList_BackToFront;
+        rl->key = -1.0f;
     }
-    list = rl;
-    void** vt = *(void***)rl;
-    ((void (*)(K3D_RenderList_Sorted*, unsigned long))vt[3])(rl, 0x10);
+    list = (K3D_RenderList*)rl;
+    list->SetMaxEntries(0x10);
     MEM_M_PopExt();
 }
 

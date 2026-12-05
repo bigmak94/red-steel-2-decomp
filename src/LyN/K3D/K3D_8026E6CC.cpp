@@ -223,45 +223,55 @@ extern "C" K3D_texture* fn_8026EA58(LOA_tt_Ref* ref) {
 // buffer. Returns 1 on success, 0 when the data version is too recent.
 struct TexEnt_ { unsigned short w; unsigned short h; unsigned long f4; };
 extern "C" void fn_80083024(const char* fmt, ...);
-extern "C" void Priv_ReadDOEu8(unsigned char* dst, void** cursor, unsigned char n, const char* name);
+void Priv_ReadDOEu8(unsigned char* dst, void** cursor, unsigned char n, const char* name);
 extern "C" void fn_8002D720(void* dst, void* cursor, unsigned long size, long kind, long flags);
 extern "C" unsigned long GXGetTexBufferSize(unsigned long w, unsigned long h, unsigned long fmt, unsigned long mip, unsigned long lod);
-// NONMATCHING: 87.8% per-mip loop and switch block layout (register allocation of the entry and out loops)
+inline void* K3D_HeapAlloc_(unsigned long size) {
+    return fn_800400DC(lbl_804A807C, size, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
+}
+inline void* K3D_HeapAllocAlign_(unsigned long size, unsigned long align) {
+    return fn_800401B0(lbl_804A807C, size, align, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
+}
+// R4 (inferred): K3D_texture::LoadTexDataFromBuffer(K3D_texture_tt_texdata*, unsigned long*, unsigned long, unsigned short).
+// Mips below the requested first level are skipped (offset 0); the rest go into one 32-byte aligned GX buffer.
 extern "C" long fn_8026EB14(TexData_* T, long stream, unsigned long n, unsigned long mip) {
-    unsigned long n1 = fn_8002CCDC(&stream, 2, 0, 0);
-    if (n1 > 1) {
-        fn_80083024("[K3D]FAT0218: Can't load Texture Data, too recent for this LyN version (data version : %d, max supported : %d). \n", n1, 1);
+    unsigned long count;
+    unsigned long version;
+    unsigned long fmt;
+    unsigned long mult;
+    TexEnt_* e;
+    version = fn_8002CCDC(&stream, 2, 0, 0);
+    if (version > 1) {
+        fn_80083024("[K3D]FAT0218: Can't load Texture Data, too recent for this LyN version (data version : %d, max supported : %d). \n", version, 1);
         return 0;
     }
     T->b0 = fn_8002C964(&stream, 2, 0);
     T->b1 = fn_8002C964(&stream, 2, 0);
     T->b2 = fn_8002C964(&stream, 2, 0);
-    unsigned long r28 = (T->b2 & 1) ? 6 : 1;
+    mult = (T->b2 & 1) ? 6 : 1;
     T->b3 = fn_8002C964(&stream, 2, 0);
     Priv_ReadDOEu8((unsigned char*)0, (void**)&stream, 1, (const char*)0);
     if (T->f8 == 0) {
-        char* ent = fn_80007368(lbl_804A807C);
-        T->f8 = fn_800400DC(lbl_804A807C, (r28 * T->b1) << 3, *(void**)(ent + 0x24));
+        T->f8 = K3D_HeapAlloc_((mult * T->b1) << 3);
     }
-    memset(T->f8, 0, (r28 * T->b1) << 3);
-    unsigned long m31 = T->b1;
-    unsigned long mm = (unsigned char)mip;
-    if (mm < m31) m31 = mm;
-    unsigned short i = 0;
-    while (i < m31) {
-        TexEnt_* e = (TexEnt_*)((char*)T->f8 + i * 8);
+    memset(T->f8, 0, (mult * T->b1) << 3);
+    count = T->b1;
+    if ((unsigned char)mip < count) count = (unsigned char)mip;
+    unsigned short i;
+    for (i = 0; i < count; i++) {
+        e = (TexEnt_*)((char*)T->f8 + i * 8);
         e->w = fn_8002CC1C(&stream, 2, 0);
         e->h = fn_8002CC1C(&stream, 2, 0);
-        unsigned long sz = K3D_texture::u32_GetMemNeeded(e->w, e->h, T->b0, n1 >= 1 ? 1 : 0);
+        unsigned long sz;
+        if (version >= 1) {
+            sz = K3D_texture::u32_GetMemNeeded(e->w, e->h, T->b0, 1);
+        } else {
+            sz = K3D_texture::u32_GetMemNeeded(e->w, e->h, T->b0, 0);
+        }
         e->f4 = 0;
         fn_8002D720(0, &stream, sz, 2, 0);
-        i++;
     }
-    unsigned long fmt;
     switch (T->b0) {
-    case 0:
-        fmt = 6;
-        break;
     case 1:
     case 17:
     case 18:
@@ -277,33 +287,33 @@ extern "C" long fn_8026EB14(TexData_* T, long stream, unsigned long n, unsigned 
     case 21:
         fmt = 2;
         break;
+    case 0:
+        fmt = 6;
+        break;
     default:
-        fn_8006D598("Unimplimented texture format type %d for Wii.");
+        fn_8006D598("Unimplimented texture format type %d for Wii.", T->b0);
         fmt = 6;
         break;
     }
-    unsigned short k = (unsigned short)m31;
     unsigned long base = 0;
-    while (k < T->b1) {
-        TexEnt_* e = (TexEnt_*)((char*)T->f8 + k * 8);
+    for (unsigned short k = (unsigned short)count; k < T->b1; k++) {
+        e = (TexEnt_*)((char*)T->f8 + k * 8);
         e->w = fn_8002CC1C(&stream, 2, 0);
         e->h = fn_8002CC1C(&stream, 2, 0);
         if (base == 0) {
-            unsigned long rem = (unsigned char)(T->b1 - m31);
-            base = GXGetTexBufferSize(e->w, e->h, fmt, (1 - rem) >> 31, rem);
-            char* ent = fn_80007368(lbl_804A807C);
-            base = (unsigned long)fn_800401B0(lbl_804A807C, base, 0x20, *(void**)(ent + 0x24));
+            unsigned char rem = T->b1 - count;
+            base = (unsigned long)K3D_HeapAllocAlign_(GXGetTexBufferSize(e->w, e->h, fmt, rem > 1, rem), 0x20);
         }
         unsigned long sz2 = K3D_texture::u32_GetMemNeeded(e->w, e->h, T->b0, 1);
+        unsigned long step = GXGetTexBufferSize(e->w, e->h, fmt, 0, 0);
         e->f4 = base;
-        base += GXGetTexBufferSize(e->w, e->h, fmt, 0, 0);
+        base += step;
         T->b2 |= 2;
-        if (n1 < 1) {
+        if (version < 1) {
             memset((void*)e->f4, 0, sz2);
             sz2 = K3D_texture::u32_GetMemNeeded(e->w, e->h, T->b0, 0);
         }
         fn_8002D720((void*)e->f4, &stream, sz2, 2, 0);
-        k++;
     }
     return 1;
 }
@@ -541,8 +551,29 @@ extern "C" void fn_80272D6C(long a, long b);
 extern "C" void fn_80272D0C(long a, unsigned long b);
 extern "C" long fn_802735F4(void* hdr, unsigned long key);
 extern "C" void* fn_8003DDE0(void* f);
-// NONMATCHING: 85.2% block layout of the preload branches and register allocation
+// Bink file reader object (lbl_8054E120): vtable +0x5C = synchronous read, +0x64 = async
+// read with a completion callback.
+class BinkFile_ {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20();
+    virtual long Read(void* acc, void* dst, unsigned long pos, unsigned long size, long z);
+    virtual void v22();
+    virtual long ReadAsync(void* acc, void* dst, unsigned long pos, unsigned long size, void* cb, void* user, long z);
+};
+// Bink preload of file key a (lbl_804C1968 = preload access block, lbl_8054E144 = preload buffer).
+// flag != 0: asynchronous (deferred when a read is pending, lbl_8054D238 != -1); 0: synchronous read.
+// NONMATCHING: 99.8% code identical; only the pooled-string offsets differ (0x70 vs 0x1B0): the original Bink TU
+// pool starts at lbl_8042C688, here the texture strings of the same file come first.
+#pragma pool_data on
 extern "C" long fn_8026F590(void* a, long flag) {
+    void* fnp;
+    unsigned long size;
+    void* h;
+    long ok;
     if (a == 0) {
         fn_800068C0("[Bink]ERR0003: Invalid key given for preload: %0x\n", a);
         return 0;
@@ -551,53 +582,51 @@ extern "C" long fn_8026F590(void* a, long flag) {
     if (lbl_8054E148 != 0) {
         fn_8006D598("[Bink]WAR0007: A preload is already being done. Waiting that it's finished to proceed a new one(current:%0x, new one:%0x)\n", lbl_8054E140, a);
     }
-    if (lbl_8054E120 == 0) return 1;
-    void* fnp = (void*)fn_80272D0C;
-    void* h = fn_8003DDE0((void*)fn_8026F1B8);
-    fn_80272D6C(1, 1);
-    lbl_8054E140 = (unsigned long)a;
-    lbl_8054D23C = 0;
-    lbl_8054E14C = 1;
-    if (fn_802735F4(lbl_804C1968, (unsigned long)a) != 0) {
-        ((BIG_S_P4*)lbl_8054E120)->ChangePrioDynAccess(1, (BIG_tt_DynAccess*)lbl_804C1968);
-    } else {
-        lbl_8054E14C = 0;
-        fn_80373DD0("Problem while preloading file.");
-        fn_80272D6C(0, 1);
-        return 0;
-    }
-    fn_8003DDE0(h);
-    unsigned long size = *(unsigned long*)(lbl_804C1968 + 0x14);
-    if (lbl_8054FF50 < size) size = lbl_8054FF50;
-    long r26 = 1;
-    if (flag != 0) {
-        if (lbl_8054D238 == -1) {
-            lbl_8054E148 = 1;
-            void* obj = lbl_8054E120;
-            void** vt = *(void***)obj;
-            r26 = ((long (*)(void*, void*, void*, long, unsigned long, void*, void*, long))vt[25])(obj, lbl_804C1968, lbl_8054E144, 0, size, fnp, a, 0);
+    fnp = (void*)fn_80272D0C;
+    if (lbl_8054E120 != 0) {
+        h = fn_8003DDE0((void*)fn_8026F1B8);
+        fn_80272D6C(1, 1);
+        lbl_8054E140 = (unsigned long)a;
+        lbl_8054D23C = 0;
+        lbl_8054E14C = 1;
+        if (fn_802735F4(lbl_804C1968, (unsigned long)a) != 0) {
+            ((BIG_S_P4*)lbl_8054E120)->ChangePrioDynAccess(1, (BIG_tt_DynAccess*)lbl_804C1968);
         } else {
-            lbl_8054E154 = size;
-            lbl_8054E150 = 1;
+            lbl_8054E14C = 0;
+            fn_80373DD0("Problem while preloading file.");
+            fn_80272D6C(0, 1);
+            return 0;
         }
-    } else {
-        void* h2 = fn_8003DDE0((void*)fn_8026F1B8);
-        lbl_8054E13C = h2;
-        void* obj = lbl_8054E120;
-        void** vt = *(void***)obj;
-        r26 = ((long (*)(void*, void*, void*, long, unsigned long, long))vt[23])(obj, lbl_804C1968, lbl_8054E144, 0, size, 0);
-        fn_80272D0C(0, (unsigned long)a);
-        fn_8003DDE0(lbl_8054E13C);
+        fn_8003DDE0(h);
+        size = *(unsigned long*)(lbl_804C1968 + 0x14);
+        if (lbl_8054FF50 < size) size = lbl_8054FF50;
+        ok = 1;
+        if (flag != 0) {
+            if (lbl_8054D238 == -1) {
+                lbl_8054E148 = 1;
+                ok = ((BinkFile_*)lbl_8054E120)->ReadAsync(lbl_804C1968, lbl_8054E144, 0, size, fnp, a, 0);
+            } else {
+                lbl_8054E154 = size;
+                lbl_8054E150 = 1;
+            }
+        } else {
+            lbl_8054E13C = fn_8003DDE0((void*)fn_8026F1B8);
+            ok = ((BinkFile_*)lbl_8054E120)->Read(lbl_804C1968, lbl_8054E144, 0, size, 0);
+            fn_80272D0C(0, (unsigned long)a);
+            fn_8003DDE0(lbl_8054E13C);
+        }
+        if (ok == 0) {
+            fn_8006D598("[Bink]WAR0010: Couldn' preload from file %0x\n", a);
+            lbl_8054E148 = 0;
+            lbl_8054E154 = 0;
+            return 0;
+        }
+        lbl_8054E154 = size;
     }
-    if (r26 == 0) {
-        fn_8006D598("[Bink]WAR0010: Couldn' preload from file %0x\n", a);
-        lbl_8054E148 = 0;
-        lbl_8054E154 = 0;
-        return 0;
-    }
-    lbl_8054E154 = size;
     return 1;
 }
+
+#pragma pool_data reset
 
 // Bink block load: reads the file block of this player (f34 bytes) into the buffer at f60 and byte-swaps it.
 extern "C" void fn_800401B0_decl_unused();
@@ -774,9 +803,9 @@ extern "C" void fn_8026FAF8(K3D_BinkPlayer_* p) {
 }
 
 extern void* lbl_8054EAB8;
-// NONMATCHING: 68.8% the target uses the subic/subfe boolean idiom; no source form found that reproduces it
+// Returns 1 when lbl_8054EAB8 is set (subic/subfe = "!= 0").
 extern "C" long fn_8026FCB8() {
-    return !lbl_8054EAB8;
+    return lbl_8054EAB8 != 0;
 }
 
 // Bink open/play request: returns 1 when the request is already there, otherwise queues it on the player (lbl_8054E120).

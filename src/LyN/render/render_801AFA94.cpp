@@ -105,70 +105,45 @@ public:
     static void AFXEvent_Destroy(EVE_tt_Track* tr, unsigned short idx);
 };
 
-// Duplicate: a new instance from the virtual factory, then the field-by-field copy of the sub-object and the scalars.
-// NONMATCHING: 69.7% copy loops: lwzu/stwu shape and register allocation differ; logic follows asm
+// Layout of the K3D_tt_RenderParams block at LRP+0x24 as seen by the duplicate copy: the copy is memberwise and
+// the word blocks are copied as whole sub-structures (CW block-copy loops lwz/lwzu + stw/stwu, pointer = member - 4).
+// Known fields (from Apply/Init/Blend): +0x04/+0x08/+0x0C/+0x10 ABGR colours, +0x14/+0x20 floats, +0x38 mode word,
+// +0x3C/+0x40/+0x48 floats, +0x44 ABGR colour, +0x78 mode word, +0x7C/+0x80 floats, +0xC0 8 channel floats,
+// +0xE0/+0xE1 flag bytes (OR-ed when blending).
+struct LRP_RPBlock8 { unsigned long v[2]; };
+struct LRP_RPBlock24 { unsigned long v[9]; };
+struct LRP_RPBlock3C { unsigned long v[15]; };
+struct LRP_RPBlock38 { unsigned long v[14]; };
+struct LRP_RPBlock20 { float v[8]; };
+struct LRP_RenderParams {
+    unsigned char b0, b1, b2, b3;       // 0x00
+    unsigned long c4, c8, cC, c10;      // 0x04 colours
+    LRP_RPBlock24 blk14;                // 0x14
+    LRP_RPBlock3C blk38;                // 0x38
+    LRP_RPBlock8 blk74;                 // 0x74
+    LRP_RPBlock8 blk7C;                 // 0x7C
+    LRP_RPBlock38 blk84;                // 0x84
+    unsigned long wBC;                  // 0xBC
+    LRP_RPBlock20 channels;             // 0xC0
+    unsigned char e0, e1;               // 0xE0
+};
+
+// Duplicate: a new instance from the virtual factory, then the memberwise copy of the render params and the scalars.
 LRP* LRP::po_Duplicate(OBJ* owner, unsigned long u, MDF* mdf) {
     LRP* nw = this->vf25(owner, mdf);
     fn_8012107C(this, owner, nw, u);
-    char* d = (char*)FLD(void*, nw, 0x24);
-    char* s = (char*)FLD(void*, this, 0x24);
-    FLD(unsigned char, d, 0) = FLD(unsigned char, s, 0);
-    FLD(unsigned char, d, 1) = FLD(unsigned char, s, 1);
-    FLD(unsigned char, d, 2) = FLD(unsigned char, s, 2);
-    FLD(unsigned char, d, 3) = FLD(unsigned char, s, 3);
-    FLD(unsigned long, d, 4) = FLD(unsigned long, s, 4);
-    FLD(unsigned long, d, 8) = FLD(unsigned long, s, 8);
-    FLD(unsigned long, d, 0xC) = FLD(unsigned long, s, 0xC);
-    FLD(unsigned long, d, 0x10) = FLD(unsigned long, s, 0x10);
-    {
-        unsigned long* ps = (unsigned long*)(s + 0x10);
-        unsigned long* pd = (unsigned long*)(d + 0x10);
-        for (int i = 0; i < 4; i++) {
-            unsigned long x = ps[1];
-            unsigned long y = *(ps += 2);
-            pd[1] = x;
-            *(pd += 2) = y;
-        }
-        pd[1] = ps[1];
-    }
-    {
-        unsigned long* ps = (unsigned long*)(s + 0x34);
-        unsigned long* pd = (unsigned long*)(d + 0x34);
-        for (int i = 0; i < 7; i++) {
-            unsigned long x = ps[1];
-            unsigned long y = *(ps += 2);
-            pd[1] = x;
-            *(pd += 2) = y;
-        }
-        pd[1] = ps[1];
-    }
-    FLD(unsigned long, d, 0x74) = FLD(unsigned long, s, 0x74);
-    FLD(unsigned long, d, 0x78) = FLD(unsigned long, s, 0x78);
-    FLD(unsigned long, d, 0x7C) = FLD(unsigned long, s, 0x7C);
-    FLD(unsigned long, d, 0x80) = FLD(unsigned long, s, 0x80);
-    {
-        unsigned long* ps = (unsigned long*)(s + 0x80);
-        unsigned long* pd = (unsigned long*)(d + 0x80);
-        for (int i = 0; i < 7; i++) {
-            unsigned long x = ps[1];
-            unsigned long y = *(ps += 2);
-            pd[1] = x;
-            *(pd += 2) = y;
-        }
-    }
-    FLD(unsigned long, d, 0xBC) = FLD(unsigned long, s, 0xBC);
-    {
-        unsigned long* ps = (unsigned long*)(s + 0xBC);
-        unsigned long* pd = (unsigned long*)(d + 0xBC);
-        for (int i = 0; i < 4; i++) {
-            unsigned long x = ps[1];
-            unsigned long y = *(ps += 2);
-            pd[1] = x;
-            *(pd += 2) = y;
-        }
-    }
-    FLD(unsigned char, d, 0xE0) = FLD(unsigned char, s, 0xE0);
-    FLD(unsigned char, d, 0xE1) = FLD(unsigned char, s, 0xE1);
+    LRP_RenderParams* d = FLD(LRP_RenderParams*, nw, 0x24);
+    LRP_RenderParams* s = FLD(LRP_RenderParams*, this, 0x24);
+    d->b0 = s->b0; d->b1 = s->b1; d->b2 = s->b2; d->b3 = s->b3;
+    d->c4 = s->c4; d->c8 = s->c8; d->cC = s->cC; d->c10 = s->c10;
+    d->blk14 = s->blk14;
+    d->blk38 = s->blk38;
+    d->blk74 = s->blk74;
+    d->blk7C = s->blk7C;
+    d->blk84 = s->blk84;
+    d->wBC = s->wBC;
+    d->channels = s->channels;
+    d->e0 = s->e0; d->e1 = s->e1;
     FLD(float, nw, 0x28) = FLD(float, this, 0x28);
     memcpy((char*)nw + 0x2C, (char*)this + 0x2C, 0x10);
     FLD(unsigned char, nw, 0x3C) = FLD(unsigned char, this, 0x3C);
@@ -389,13 +364,16 @@ long LRP::Load(OBJ* owner, unsigned long id, void** ref) {
 extern "C" void fn_801B0500(LRP* self) { self->Register(0); }
 
 // Bone lookup: idx 0xFF gives the owner itself; otherwise entry idx of the table at +0x2C (0 when missing).
-// NONMATCHING: 84.4% branch layout around the table lookup
 extern "C" OBJ* fn_801B0508(OBJ* ob, unsigned short idx) {
     OBJ* r = ob;
     if (idx != 0xFF) {
         void* t = fn_80076DE4(lbl_8054DD84, (char*)r + 0x2C, 6, 0);
-        r = 0;
-        if (t != 0 && idx < FLD(unsigned short, t, 0x4C)) r = (OBJ*)FLD(void**, t, 0x50)[idx];
+        if (t != 0) {
+            if (idx >= FLD(unsigned short, t, 0x4C)) r = 0;
+            else r = (OBJ*)FLD(void**, t, 0x50)[idx];
+        } else {
+            r = 0;
+        }
     }
     return r;
 }

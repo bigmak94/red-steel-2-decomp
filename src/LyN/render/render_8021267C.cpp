@@ -7,7 +7,26 @@
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 16 bytes: normal + distance
 struct MTH_tt_HVecBox { MTH_tt_Vector3 c; MTH_tt_Vector3 h; };   // center + half extents
 struct MTH_tt_TrMatrix;
-struct BV_BoundingVolume;
+
+// Bounding volume of an object: kind word at +0, vptr at +4 (CodeWarrior puts the vptr after the data of the
+// class that introduces it). Slots 6/7/8 (vtable +0x20/+0x24/+0x28) measure the volume against a sector
+// box / oriented box / convex.
+class BV_BoundingVolume {
+public:
+    unsigned long kind;                 // +0x00
+    virtual void vf00() const; virtual void vf01() const; virtual void vf02() const;
+    virtual void vf03() const; virtual void vf04() const; virtual void vf05() const;
+    virtual void GetDistFromAABox(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3& c, const MTH_tt_Vector3& h,
+                                  float& a, float& b) const;
+    virtual void GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44& o, const MTH_tt_Vector3& h,
+                                  float& a, float& b) const;
+    virtual void GetDistFromConvex(const MTH_tt_TrMatrix& m, unsigned long nPlanes, const MTH_tt_Plane* planes,
+                                   unsigned long nVerts, const MTH_tt_Vector3* verts, float& a, float& b) const;
+};
+
+// Branch-free min/max (fsel + frsp). Macros: an inline function using __fsel is not inlined.
+#define MTH_M_f32_Max(a, b) ((float)__fsel((a) - (b), (a), (b)))
+#define MTH_M_f32_Min(a, b) ((float)__fsel((a) - (b), (b), (a)))
 
 extern char lbl_804A807C[];             // K3D heap manager
 extern char lbl_804C1A18[];             // global plane block (far plane at +0x40, float at +0xA4)
@@ -39,6 +58,21 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 float MTH_f32_PlaneDistFromBoxSize(const MTH_tt_Plane* pl, const MTH_tt_Vector3* h);
 void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3Abs(MTH_tt_Vector3* out, const MTH_tt_Vector3* a);
+void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outVerts, unsigned short* nOutVerts, unsigned short* faceIdx,
+                                      unsigned short* nFaceIdx, unsigned short* faceCount, unsigned short* nFaces,
+                                      const MTH_tt_Vector3* pts, unsigned short nPts, unsigned short maxFaces);
+void MEM_M_PushExt(unsigned long);
+void MEM_M_PopExt();
+
+// Signed distance of a point to a plane (n.p + d), through the out-of-line dot product.
+inline float MTH_f32_PlaneDist(const MTH_tt_Plane* pl, const MTH_tt_Vector3& p) { return pl->d + MTH_f32_Vec3DotProduct(&pl->n, &p); }
+
+// K3D heap temporary allocation (freed with fn_80040488).
+inline void* K3D_TmpAlloc(unsigned long size) { return fn_80040290(lbl_804A807C, size); }
+// K3D heap allocation in the current memory context (heap query +0x24).
+inline void* K3D_Alloc(unsigned long size) {
+    return fn_800400DC(lbl_804A807C, size, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
+}
 
 
 struct BV_GraphicRegion {
@@ -92,9 +126,17 @@ class K3D_SectorBV {
 public:
     void* vptr;                         // +0x00
     MTH_tt_Vector3 v4;                  // +0x04
-    long type;                          // +0x10
+    unsigned long type;                 // +0x10
     float f_GetDistFromPoint(const MTH_tt_Vector3& p);
     void GetDistFromBV(const BV_BoundingVolume* bv, const MTH_tt_TrMatrix& m, float& a, float& b);
+};
+
+// Virtual view of a sector volume (vtable: +0x08 destructor, +0x0C GetDistFromPlane, +0x10 ToAABox).
+class K3D_SectorBV_VT {
+public:
+    virtual void Destroy();
+    virtual void GetDistFromPlane(const MTH_tt_Plane& pl, float& a, float& b);
+    virtual void ToAABox(MTH_tt_HVecBox& out) const;
 };
 
 class K3D_SectorBV_AABox : public K3D_SectorBV {
@@ -111,15 +153,9 @@ public:
     MTH_tt_Vector3 v14;                 // +0x14 scaled axis 0 (half extent * axis)
     MTH_tt_Vector3 v20;                 // +0x20 scaled axis 1
     MTH_tt_Vector3 v2c;                 // +0x2c scaled axis 2
-    MTH_tt_Vector3 v38;                 // +0x38 unit axis 0
-    char pad44[0x4];
-    MTH_tt_Vector3 v48;                 // +0x48 unit axis 1
-    char pad54[0x4];
-    MTH_tt_Vector3 v58;                 // +0x58 unit axis 2
-    char pad64[0x4];
-    MTH_tt_Vector3 v68;                 // +0x68
-    char pad74[0x4];
+    MTH_tt_Matrix44 mat;                // +0x38 orientation (rows 0-2 = unit axes, row 3 = translation)
     MTH_tt_Vector3 v78;                 // +0x78 half extents
+    K3D_SectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Vector3& center, const MTH_tt_Vector3& ext);
     float f_GetDistFromPoint(const MTH_tt_Vector3& p);
     void GetDistFromPlane(const MTH_tt_Plane& pl, float& a, float& b);
     void ToAABox(MTH_tt_HVecBox& out) const;
@@ -163,44 +199,44 @@ K3D_Portal::~K3D_Portal() {
     fn_800403C4(lbl_804A807C, pts);
 }
 
-// NONMATCHING: 98% constant pool (lbl_8054F060 vs literal 0.0f) and register order of the flag/counter
+// Portal visible through a graphic region: rejected when its bounding sphere is fully outside one region plane
+// or beyond the far plane; when the sphere center is outside but within the radius, rejected only if every sample
+// point is outside too.
 int K3D_Portal::b_InGraphRegion(const BV_GraphicRegion* r) {
     const MTH_tt_Plane* p = r->planes;
     const MTH_tt_Plane* end = (const MTH_tt_Plane*)((char*)r->planes + r->count * 16);
     for (; p < end; p++) {
         float d = MTH_f32_PlaneDistFromPoint(p, &center);
         if (d > radius) return 0;
-        if (d >= 0.0f) continue;
-        {
+        if (d >= 0.0f) {
+            int out = 1;
             unsigned short i;
-            int none = 1;
             for (i = 0; i < count; i++) {
                 if (MTH_f32_PlaneDistFromPoint(p, &pts[i]) < 0.0f) {
-                    none = 0;
+                    out = 0;
                     break;
                 }
             }
-            if (none) return 0;
+            if (out) return 0;
         }
     }
-    const MTH_tt_Plane* e = (const MTH_tt_Plane*)(lbl_804C1A18 + 0x40);
-    float t = -MTH_f32_PlaneDistFromPoint(e, &center);
-    float f2 = t - lbl_8054E18C;
+    p = (const MTH_tt_Plane*)(lbl_804C1A18 + 0x40);
+    float f2 = -MTH_f32_PlaneDistFromPoint(p, &center);
+    f2 -= lbl_8054E18C;
     if (f2 > radius) return 0;
-    if (f2 < 0.0f) {
+    if (f2 >= 0.0f) {
+        int out = 1;
         unsigned short i;
-        int inside = 1;
         for (i = 0; i < count; i++) {
-            if (MTH_f32_PlaneDistFromPoint(e, &pts[i]) < 0.0f) {
-                inside = 0;
+            if (MTH_f32_PlaneDistFromPoint(p, &pts[i]) < 0.0f) {
+                out = 0;
                 break;
             }
         }
-        if (inside) return 0;
+        if (out) return 0;
     }
     return 1;
 }
-
 
 // Paired-single dot product (ps_mul / ps_madd / ps_sum0) written as asm, returns d + n.p.
 float MTH_f32_PlaneDistFromPoint(const MTH_tt_Plane* pl, const MTH_tt_Vector3* p) {
@@ -219,14 +255,14 @@ float MTH_f32_PlaneDistFromPoint(const MTH_tt_Plane* pl, const MTH_tt_Vector3* p
     }
 }
 
-// NONMATCHING: 91% branch polarity of the d <= -radius test (cror vs ble)
+// Portal on the inner side of a plane: bounding sphere test, then every sample point when the sphere straddles it.
 int K3D_Portal::b_IsInsidePlane(const MTH_tt_Plane& pl) {
     float d = MTH_f32_PlaneDistFromPoint(&pl, &center);
     if (d > 0.0f) return 0;
-    if (!(d > -radius)) return 1;
-    if (!(d < 0.0f)) return 1;
-    for (unsigned short i = 0; i < count; i++) {
-        if (MTH_f32_PlaneDistFromPoint(&pl, &pts[i]) > 0.0f) return 0;
+    if (d > -radius && d < 0.0f) {
+        for (unsigned short i = 0; i < count; i++) {
+            if (MTH_f32_PlaneDistFromPoint(&pl, &pts[i]) > 0.0f) return 0;
+        }
     }
     return 1;
 }
@@ -278,17 +314,19 @@ void MTH_PlaneInvert(MTH_tt_Plane* dst, const MTH_tt_Plane* src) {
     }
 }
 
-// NONMATCHING: 94% block layout of the flag setup and register allocation
+// Recurse into the sector behind the portal: decide from the viewer's side of the portal plane whether the portal
+// is crossed (viewer within 0.1 of the polygon) or very close, clip the portal polygon by the current region and the
+// occluders, build the new region (vertex order reversed when the portal's own sector is not `sec`) and let the
+// sector process it.
+// NONMATCHING: 98.8% register allocation only (the side flag gets r26 instead of r31, parameters shifted by one)
 void K3D_Portal::GoToSectorThroughPortal(const BV_GraphicRegion* region, K3D_Sector* sec,
                                          K3D_FastOccluder** occ, unsigned int nocc) {
+    unsigned int diff;
     int in25 = 0;
     int in24 = 0;
-    if (b02 == 0) return;
-    if (b03 != 0) return;
-    unsigned int diff;
-    float d = MTH_f32_PlaneDistFromPoint(&plane10, &lbl_8054E090->pos228);
+    if (b02 == 0 || b03 != 0) return;    float d = MTH_f32_PlaneDistFromPoint(&plane10, &lbl_8054E090->pos228);
     if (sector == sec) {
-        if (d < 0.0f) {
+        if (d >= 0.0f) {
             if (INT_f_PointDistFromPolygon(&lbl_8054E090->pos228, count, pts) > 0.1f) return;
             in24 = 1;
             in25 = 1;
@@ -300,7 +338,7 @@ void K3D_Portal::GoToSectorThroughPortal(const BV_GraphicRegion* region, K3D_Sec
         }
         diff = 0;
     } else {
-        if (d > 0.0f) {
+        if (d <= 0.0f) {
             if (INT_f_PointDistFromPolygon(&lbl_8054E090->pos228, count, pts) > 0.1f) return;
             in24 = 1;
             in25 = 1;
@@ -316,7 +354,7 @@ void K3D_Portal::GoToSectorThroughPortal(const BV_GraphicRegion* region, K3D_Sec
         if (!b_InGraphRegion(region)) return;
     }
     unsigned short cnt;
-    unsigned int nplanes = 0;
+    unsigned int nplanes;
     MTH_tt_Plane planes[25];
     MTH_tt_Vector3 polyA[100];
     MTH_tt_Vector3 polyB[100];
@@ -327,11 +365,12 @@ void K3D_Portal::GoToSectorThroughPortal(const BV_GraphicRegion* region, K3D_Sec
         unsigned char first = region->first;
         MTH_ClipPolyWithConvexVolum(pts, count, region->planes + first, region->count - first, polyA, &cnt);
     }
+    MTH_tt_Vector3* cur = polyA;
     if (cnt < 3) return;
+    nplanes = 0;
     for (unsigned int i = 0; i < nocc; i++) {
         if (b_ComputeOccluderPlanes(occ[i], planes, nplanes)) return;
     }
-    MTH_tt_Vector3* cur = polyA;
     if (nplanes != 0) {
         MTH_ClipPolyWithConvexVolum(polyA, cnt, planes, (unsigned short)nplanes, polyB, &cnt);
         cur = polyB;
@@ -344,34 +383,36 @@ void K3D_Portal::GoToSectorThroughPortal(const BV_GraphicRegion* region, K3D_Sec
 }
 
 
-// NONMATCHING: 91% register allocation of the plane and vertex loops
+// NONMATCHING: 98.9% register allocation only (byte count / vertex cursor in r30/r31 swapped)
 BV_GraphicRegion* K3D_VisibilityManager::pt_ComputePolygonGraphRegion(const MTH_tt_Vector3* poly, unsigned long n,
                                                                      unsigned long flag) {
-    BV_GraphicRegion* region = (BV_GraphicRegion*)p_PushVisiStack(0xc);
+    unsigned long bytes;
+    MTH_tt_Vector3* cur;
+    BV_GraphicRegion* region;
+    MTH_tt_Plane* pl;
+    const MTH_tt_Vector3* prev;
+    region = (BV_GraphicRegion*)p_PushVisiStack(0xc);
     region->count = (unsigned char)n;
     region->first = 0;
     region->planes = (MTH_tt_Plane*)p_PushVisiStack(n << 4);
-    unsigned long bytes = n * 12;
+    bytes = n * 12;
     region->n2 = (unsigned char)n;
     region->verts = (MTH_tt_Vector3*)p_PushVisiStack(bytes);
     if (flag != 0) {
-        MTH_tt_Vector3* dst = region->verts;
+        cur = region->verts;
         const MTH_tt_Vector3* src = (const MTH_tt_Vector3*)((char*)poly + bytes - 12);
-        for (unsigned long k = n; k != 0; k--) {
-            MTH_tt_Vector3* d = dst;
-            const MTH_tt_Vector3* s = src;
-            dst++;
-            src--;
-            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(d, s);
+        unsigned long k = n;
+        while (k-- != 0) {
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(cur++, src--);
         }
     } else {
         memcpy(region->verts, poly, bytes);
     }
-    const MTH_tt_Vector3* cur = region->verts;
-    MTH_tt_Plane* pl = region->planes;
-    const MTH_tt_Vector3* prev = (const MTH_tt_Vector3*)((char*)region->verts + bytes - 12);
+    cur = region->verts;
+    pl = region->planes;
+    prev = (const MTH_tt_Vector3*)((char*)cur + bytes - 12);
     if (*(unsigned char*)(lbl_804C1A18 + 0xA0) == 0) {
-        for (unsigned long k = n; k != 0; k--) {
+        while (n-- != 0) {
             MTH_PlaneSetFrom3Points(pl, prev, &pos228, cur);
             prev = cur;
             pl++;
@@ -379,7 +420,7 @@ BV_GraphicRegion* K3D_VisibilityManager::pt_ComputePolygonGraphRegion(const MTH_
         }
     } else {
         const MTH_tt_Vector3* axis = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xD4);
-        for (unsigned long k = n; k != 0; k--) {
+        while (n-- != 0) {
             MTH_PlaneSetFrom2PointsAndAxis(pl, prev, cur, axis);
             prev = cur;
             pl++;
@@ -390,58 +431,99 @@ BV_GraphicRegion* K3D_VisibilityManager::pt_ComputePolygonGraphRegion(const MTH_
 }
 
 
-// NONMATCHING: 43% dispatch layout (target uses a bare b trampoline per branch)
+// Dispatch on the volume type; each case is a tail call.
 float K3D_SectorBV::f_GetDistFromPoint(const MTH_tt_Vector3& p) {
-    if (type == 0) return ((K3D_SectorBV_AABox*)this)->f_GetDistFromPoint(p);
-    if (type == 1) return ((K3D_SectorBV_OOBox*)this)->f_GetDistFromPoint(p);
-    return ((K3D_SectorBV_Convex*)this)->f_GetDistFromPoint(p);
-}
-
-// NONMATCHING: 64% argument register layout of the virtual dispatch
-void K3D_SectorBV::GetDistFromBV(const BV_BoundingVolume* bv, const MTH_tt_TrMatrix& m, float& a, float& b) {
-    typedef void (*VfBox)(const void* self, const void* m, const void* p, const void* q, float* r);
-    typedef void (*VfConvex)(const void* self, const void* m, unsigned short n1, const void* p1,
-                             unsigned short n2, const void* p2, float* r, float* s);
-    void** vt = *(void***)((char*)bv + 4);
-    if (type == 0) {
-        ((VfBox)vt[8])(bv, &m, &v4, &((K3D_SectorBV_AABox*)this)->v14, &a);
-    } else if (type == 1) {
-        ((VfBox)vt[9])(bv, &m, &((K3D_SectorBV_OOBox*)this)->v38, &((K3D_SectorBV_OOBox*)this)->v78, &a);
-    } else {
-        K3D_SectorBV_Convex* c = (K3D_SectorBV_Convex*)this;
-        ((VfConvex)vt[10])(bv, &m, c->nPlanes, c->planes, c->nVerts, c->verts, &a, &b);
+    switch (type) {
+    case 0: return ((K3D_SectorBV_AABox*)this)->f_GetDistFromPoint(p);
+    case 1: return ((K3D_SectorBV_OOBox*)this)->f_GetDistFromPoint(p);
+    default: return ((K3D_SectorBV_Convex*)this)->f_GetDistFromPoint(p);
     }
 }
 
-// OOBox ctor (0x80212F4C, 288 bytes of paired-single matrix code): not attempted, missing.
-
-// NONMATCHING: 95% fabs/add ordering
-void K3D_SectorBV_OOBox::GetDistFromPlane(const MTH_tt_Plane& pl, float& a, float& b) {
-    const MTH_tt_Vector3* n = &pl.n;
-    float c = MTH_f32_Vec3DotProduct(n, &v4);
-    float f30 = pl.d + c;
-    float f31 = MTH_f32_Vec3DotProduct(n, &v14);
-    f31 = fn_80016250(f31);
-    f31 = f31 + fn_80016250(MTH_f32_Vec3DotProduct(n, &v20));
-    f31 = f31 + fn_80016250(MTH_f32_Vec3DotProduct(n, &v2c));
-    a = f30 + f31;
-    b = f30 - f31;
+// Distance range [a, b] of an object volume to this sector volume (virtual call on the object volume).
+void K3D_SectorBV::GetDistFromBV(const BV_BoundingVolume* bv, const MTH_tt_TrMatrix& m, float& a, float& b) {
+    switch (type) {
+    case 0:
+        bv->GetDistFromAABox(m, v4, ((K3D_SectorBV_AABox*)this)->v14, a, b);
+        return;
+    case 1:
+        bv->GetDistFromOOBox(m, ((K3D_SectorBV_OOBox*)this)->mat, ((K3D_SectorBV_OOBox*)this)->v78, a, b);
+        return;
+    default: {
+        K3D_SectorBV_Convex* c = (K3D_SectorBV_Convex*)this;
+        bv->GetDistFromConvex(m, c->nPlanes, c->planes, c->nVerts, c->verts, a, b);
+        return;
+    }
+    }
 }
 
-// NONMATCHING: 81% max over three components compiled with branches
+// out = (v, 1) * m: point transform by a row-major 4x4 matrix (rows 0-2 rotation, row 3 translation).
+// Hand-written paired-single asm with fixed registers.
+#define MTH_M_Matrix44Vec3MulPoint(o, m, v) {                                                              \
+    register MTH_tt_Vector3* _o = (o); register const MTH_tt_Matrix44* _m = (m);                            \
+    register const MTH_tt_Vector3* _v = (v);                                                                \
+    asm {                                                                                                   \
+        psq_l f7, 0(_v), 0, 0; psq_l f6, 8(_v), 1, 0;                                                       \
+        psq_l f3, 0(_m), 0, 0; psq_l f5, 0x20(_m), 0, 0; ps_muls0 f2, f3, f7;                               \
+        psq_l f3, 0x10(_m), 0, 0; psq_l f0, 0x30(_m), 0, 0;                                                 \
+        ps_madds1 f4, f3, f7, f2; ps_madds0 f2, f5, f6, f4; ps_add f4, f2, f0; psq_st f4, 0(_o), 0, 0;     \
+        psq_l f4, 8(_m), 1, 0; psq_l f2, 0x18(_m), 1, 0; psq_l f0, 0x38(_m), 1, 0;                         \
+        ps_merge00 f3, f4, f2; psq_l f2, 0x28(_m), 1, 0; ps_mul f4, f7, f3; ps_mul f3, f6, f2;             \
+        ps_sum0 f2, f4, f2, f4; ps_add f2, f3, f2; ps_add f0, f2, f0; psq_st f0, 8(_o), 1, 0                \
+    } }
+
+// 4x4 matrix copy, two paired-single loads/stores per row.
+#define MTH_M_Matrix44Copy(d, s) {                                                                          \
+    register MTH_tt_Matrix44* _d = (d); register const MTH_tt_Matrix44* _s = (s);                          \
+    asm {                                                                                                   \
+        psq_l f1, 0x00(_s), 0, 0; psq_l f0, 0x08(_s), 0, 0; psq_st f0, 0x08(_d), 0, 0; psq_st f1, 0x00(_d), 0, 0; \
+        psq_l f1, 0x10(_s), 0, 0; psq_l f0, 0x18(_s), 0, 0; psq_st f0, 0x18(_d), 0, 0; psq_st f1, 0x10(_d), 0, 0; \
+        psq_l f1, 0x20(_s), 0, 0; psq_l f0, 0x28(_s), 0, 0; psq_st f0, 0x28(_d), 0, 0; psq_st f1, 0x20(_d), 0, 0; \
+        psq_l f1, 0x30(_s), 0, 0; psq_l f0, 0x38(_s), 0, 0; psq_st f0, 0x38(_d), 0, 0; psq_st f1, 0x30(_d), 0, 0  \
+    } }
+
+// NONMATCHING: 80.5% logic and every asm instruction match; the target interleaves the vptr/type stores, the
+// saved-register moves and the ext.x load into the asm sequence (asm kept in order, C scheduled around it), which
+// neither optimizewithasm on (asm reordered) nor off (C not interleaved) reproduces.
+#pragma optimizewithasm off
+// Oriented box from a placement matrix, a local center and half extents: world center, scaled axes, matrix copy.
+K3D_SectorBV_OOBox::K3D_SectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Vector3& center,
+                                       const MTH_tt_Vector3& ext) {
+    vptr = (void*)__vt__18K3D_SectorBV_OOBox;
+    type = 1;
+    MTH_M_Matrix44Vec3MulPoint(&v4, &m, &center);
+    fn_80015FD4(&v14, (const MTH_tt_Vector3*)m.m[0], ext.x);
+    fn_80015FD4(&v20, (const MTH_tt_Vector3*)m.m[1], ext.y);
+    fn_80015FD4(&v2c, (const MTH_tt_Vector3*)m.m[2], ext.z);
+    MTH_M_Matrix44Copy(&mat, &m);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v78, &ext);
+}
+#pragma optimizewithasm reset
+
+// Distance range of the oriented box to a plane: center distance +- projected half extents.
+void K3D_SectorBV_OOBox::GetDistFromPlane(const MTH_tt_Plane& pl, float& a, float& b) {
+    float d = MTH_f32_PlaneDist(&pl, v4);
+    float s = fn_80016250(MTH_f32_Vec3DotProduct(&pl.n, &v14));
+    s += fn_80016250(MTH_f32_Vec3DotProduct(&pl.n, &v20));
+    s += fn_80016250(MTH_f32_Vec3DotProduct(&pl.n, &v2c));
+    a = d + s;
+    b = d - s;
+}
+
+// Distance from a point to the box: largest per-axis excess over the half extents (negative inside).
 float K3D_SectorBV_OOBox::f_GetDistFromPoint(const MTH_tt_Vector3& p) {
     MTH_tt_Vector3 tmp;
     MTH_tt_Vector3 t;
     fn_80010CE0(&tmp, &v4, &p);
-    t.x = MTH_f32_Vec3DotProduct(&tmp, &v38);
-    t.y = MTH_f32_Vec3DotProduct(&tmp, &v48);
-    t.z = MTH_f32_Vec3DotProduct(&tmp, &v58);
+    t.x = MTH_f32_Vec3DotProduct(&tmp, (const MTH_tt_Vector3*)mat.m[0]);
+    t.y = MTH_f32_Vec3DotProduct(&tmp, (const MTH_tt_Vector3*)mat.m[1]);
+    t.z = MTH_f32_Vec3DotProduct(&tmp, (const MTH_tt_Vector3*)mat.m[2]);
     t.x = fn_80016250(t.x);
     t.y = fn_80016250(t.y);
     t.z = fn_80016250(t.z);
     fn_80010CE0(&t, &t, &v78);
-    float f2 = (t.x >= t.y) ? t.x : t.y;
-    return (f2 >= t.z) ? f2 : t.z;
+    float m = MTH_M_f32_Max(t.x, t.y);
+    return MTH_M_f32_Max(m, t.z);
 }
 
 K3D_SectorBV_AABox::K3D_SectorBV_AABox(const MTH_tt_Vector3& a, const MTH_tt_Vector3& b) {
@@ -459,7 +541,7 @@ void K3D_SectorBV_AABox::GetDistFromPlane(const MTH_tt_Plane& pl, float& a, floa
     b = f31 - size;
 }
 
-// NONMATCHING: 75% max over three components compiled with branches
+// Distance from a point to the box: largest per-axis excess over the half extents (negative inside).
 float K3D_SectorBV_AABox::f_GetDistFromPoint(const MTH_tt_Vector3& p) {
     MTH_tt_Vector3 t;
     fn_80010CE0(&t, &v4, &p);
@@ -467,8 +549,35 @@ float K3D_SectorBV_AABox::f_GetDistFromPoint(const MTH_tt_Vector3& p) {
     t.y = fn_80016250(t.y);
     t.z = fn_80016250(t.z);
     fn_80010CE0(&t, &t, &v14);
-    float f2 = (t.x >= t.y) ? t.x : t.y;
-    return (f2 >= t.z) ? f2 : t.z;
+    float m = MTH_M_f32_Max(t.x, t.y);
+    return MTH_M_f32_Max(m, t.z);
+}
+
+// Convex hull of a point list: hull vertices + one plane per face (from 3 face vertices), center from the bounds.
+K3D_SectorBV_Convex::K3D_SectorBV_Convex(unsigned short n, const MTH_tt_Vector3* pts) {
+    vptr = (void*)__vt__19K3D_SectorBV_Convex;
+    type = 2;
+    MTH_tt_Vector3* hull = (MTH_tt_Vector3*)K3D_TmpAlloc(n * 12);
+    unsigned short* faceIdx = (unsigned short*)K3D_TmpAlloc(2000);
+    unsigned short* faceCount = (unsigned short*)K3D_TmpAlloc(0x40);
+    unsigned short nFaceIdx;
+    MTH_ConvertPointListToPolyhedron(hull, &nVerts, faceIdx, &nFaceIdx, faceCount, &nPlanes, pts, n, 0x20);
+    MEM_M_PushExt(1);
+    verts = (MTH_tt_Vector3*)K3D_Alloc(nVerts * 12);
+    memcpy(verts, hull, nVerts * 12);
+    planes = (MTH_tt_Plane*)K3D_Alloc(nPlanes * 16);
+    unsigned short* f = faceIdx;
+    for (unsigned long i = 0; i < nPlanes; i++) {
+        MTH_PlaneSetFrom3Points(&planes[i], &verts[f[0]], &verts[f[2]], &verts[f[1]]);
+        f += faceCount[i];
+    }
+    MTH_tt_HVecBox box;
+    ((K3D_SectorBV_VT*)this)->ToAABox(box);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v4, &box.c);
+    MEM_M_PopExt();
+    fn_80040488(lbl_804A807C, hull);
+    fn_80040488(lbl_804A807C, faceIdx);
+    fn_80040488(lbl_804A807C, faceCount);
 }
 
 K3D_SectorBV_Convex::~K3D_SectorBV_Convex() {
@@ -477,27 +586,28 @@ K3D_SectorBV_Convex::~K3D_SectorBV_Convex() {
     if (verts != 0) fn_800403C4(lbl_804A807C, verts);
 }
 
-// NONMATCHING: 64% min/max uses branches, target uses fsel
+// Signed distance range of the convex hull vertices to a plane: a = max, b = min.
 void K3D_SectorBV_Convex::GetDistFromPlane(const MTH_tt_Plane& pl, float& a, float& b) {
-    float f30 = pl.d + MTH_f32_Vec3DotProduct(&pl.n, &verts[0]);
-    float f31 = f30;
+    float mn, mx;
+    mx = pl.d + MTH_f32_Vec3DotProduct(&pl.n, &verts[0]);
+    mn = mx;
     for (unsigned long i = 1; i < nVerts; i++) {
         float v = pl.d + MTH_f32_Vec3DotProduct(&pl.n, &verts[i]);
-        f31 = (f31 - v >= 0.0f) ? v : f31;
-        f30 = (v - f30 >= 0.0f) ? v : f30;
+        mn = MTH_M_f32_Min(mn, v);
+        mx = MTH_M_f32_Max(v, mx);
     }
-    a = f30;
-    b = f31;
+    a = mx;
+    b = mn;
 }
 
-// NONMATCHING: 63% plane max uses branches, target uses fsel
+// Distance from a point to the convex volume: largest signed distance to its face planes.
 float K3D_SectorBV_Convex::f_GetDistFromPoint(const MTH_tt_Vector3& p) {
-    float f31 = planes[0].d + MTH_f32_Vec3DotProduct(&planes[0].n, &p);
+    float d = MTH_f32_PlaneDist(planes, p);
     for (unsigned long i = 1; i < nPlanes; i++) {
-        float v = planes[i].d + MTH_f32_Vec3DotProduct(&planes[i].n, &p);
-        f31 = (v - f31 >= 0.0f) ? v : f31;
+        float v = MTH_f32_PlaneDist(&planes[i], p);
+        d = MTH_M_f32_Max(v, d);
     }
-    return f31;
+    return d;
 }
 
 void K3D_SectorBV_AABox::ToAABox(MTH_tt_HVecBox& out) const {
@@ -521,39 +631,50 @@ void MTH_Vec3Abs(MTH_tt_Vector3* out, const MTH_tt_Vector3* a) {
     out->z = fn_80016250(a->z);
 }
 
-// NONMATCHING: 0% target min/max is paired-single (ps_sel) on the vertex loop, not reproduced
+// Component-wise min / max of two vectors: paired-single asm (ps_sub + ps_sel) with fixed registers.
+#define MTH_M_Vec3Min(d, a, b) {                                                                            \
+    register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a);                             \
+    register const MTH_tt_Vector3* _b = (b);                                                                \
+    asm {                                                                                                   \
+        psq_l f5, 0(_a), 0, 0; psq_l f2, 8(_a), 1, 0; psq_l f4, 0(_b), 0, 0; psq_l f1, 8(_b), 1, 0;       \
+        ps_sub f3, f5, f4; ps_sub f0, f2, f1; ps_sel f3, f3, f4, f5; ps_sel f0, f0, f1, f2;                \
+        psq_st f3, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0                                                      \
+    } }
+#define MTH_M_Vec3Max(d, a, b) {                                                                            \
+    register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a);                             \
+    register const MTH_tt_Vector3* _b = (b);                                                                \
+    asm {                                                                                                   \
+        psq_l f7, 0(_a), 0, 0; psq_l f6, 8(_a), 1, 0; psq_l f3, 0(_b), 0, 0; psq_l f1, 8(_b), 1, 0;       \
+        ps_sub f2, f7, f3; ps_sub f0, f6, f1; ps_sel f2, f2, f7, f3; ps_sel f0, f0, f6, f1;                \
+        psq_st f2, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0                                                      \
+    } }
+
+// Axis-aligned bounds of the hull vertices, as center + half extents.
 void K3D_SectorBV_Convex::ToAABox(MTH_tt_HVecBox& out) const {
-    if (verts == 0) return;
-    MTH_tt_Vector3 mn, mx;
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mn, verts);
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mx, &mn);
-    for (unsigned long i = 1; i < nVerts; i++) {
-        const MTH_tt_Vector3* v = &verts[i];
-        mn.x = (mn.x - v->x >= 0.0f) ? v->x : mn.x;
-        mn.y = (mn.y - v->y >= 0.0f) ? v->y : mn.y;
-        mn.z = (mn.z - v->z >= 0.0f) ? v->z : mn.z;
-        mx.x = (mx.x - v->x >= 0.0f) ? mx.x : v->x;
-        mx.y = (mx.y - v->y >= 0.0f) ? mx.y : v->y;
-        mx.z = (mx.z - v->z >= 0.0f) ? mx.z : v->z;
+    if (verts != 0) {
+        MTH_tt_Vector3 mn, mx;
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mx, __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mn, verts));
+        for (unsigned long i = 1; i < nVerts; i++) {
+            MTH_M_Vec3Min(&mn, &mn, &verts[i]);
+            MTH_M_Vec3Max(&mx, &mx, &verts[i]);
+        }
+        MTH_Vec3Add(&out.c, &mn, &mx);
+        fn_80015FD4(&out.c, &out.c, 0.5f);
+        fn_80010CE0(&out.h, &mx, &out.c);
     }
-    MTH_Vec3Add((MTH_tt_Vector3*)&out, &mn, &mx);
-    fn_80015FD4((MTH_tt_Vector3*)&out, (MTH_tt_Vector3*)&out, 0.5f);
-    fn_80010CE0(&out.h, &mx, (MTH_tt_Vector3*)&out);
 }
 
-// Convex ctor (0x80213358, 456 bytes: plane list from MTH_ConvertPointListToPolyhedron): not attempted, missing.
 
-// NONMATCHING: 41% store order and register of the zero constant
 K3D_Sector::K3D_Sector(unsigned short id) {
-    w04 = 0;
-    id08 = id;
-    b0A = 1;
-    b0B = 0;
-    b0C = 0;
-    b0D = 0;
-    b0F = 0;
-    w10 = 0;
     w14 = 0;
     w18 = 0;
     w1C = 0;
+    b0B = 0;
+    w04 = 0;
+    id08 = id;
+    w10 = 0;
+    b0A = 1;
+    b0C = 0;
+    b0D = 0;
+    b0F = 0;
 }

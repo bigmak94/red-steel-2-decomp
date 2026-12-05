@@ -196,6 +196,10 @@ struct K3D_Sector_Grid : K3D_Sector {
     void ComputeSubSectorBV(MTH_tt_HVecBox& out, int ix, int iy);
 };
 
+// Branch-free min/max (fsel + frsp). Macros: an inline function using __fsel is not inlined.
+#define MTH_M_f32_Max(a, b) ((float)__fsel((a) - (b), (a), (b)))
+#define MTH_M_f32_Min(a, b) ((float)__fsel((a) - (b), (b), (a)))
+
 // ---- destructors ---------------------------------------------------------------------------------------
 
 inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }   // K3D heap free (delete flag in dtors)
@@ -203,14 +207,16 @@ inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }   // K3D 
 K3D_SectorBV_AABox::~K3D_SectorBV_AABox() {
 }
 
-// NONMATCHING: 36.7% cell-size select: CodeWarrior emits branches, target uses fsel; store order differs
+// NONMATCHING: 98.9% f3/f4 swapped for the two loaded cell sizes; logic verified
 K3D_Sector_Grid::K3D_Sector_Grid(unsigned short id, const K3D_Sector_Grid_Desc& d) : K3D_Sector(id) {
-    fixedCell = d.fixedCell;
-    cellW0 = (d.cellW > 1.0f) ? d.cellW : 1.0f;
-    cellH0 = (d.cellH > 1.0f) ? d.cellH : 1.0f;
+    float w = d.cellW;
+    float h = d.cellH;
     b0B = 1;
-    subs = 0;
+    fixedCell = d.fixedCell;
     count = 0;
+    subs = 0;
+    cellW0 = (float)__fsel(w - 1.0f, w, 1.0);    // max(cellW, 1), branch-free
+    cellH0 = (float)__fsel(h - 1.0f, h, 1.0);
 }
 
 void K3D_Sector_Grid::ReleaseSubSectors() {
@@ -274,12 +280,12 @@ void K3D_Sector_Grid::DoSectoPreprocess() {
 
 // ---- world <-> cell helpers ----------------------------------------------------------------------------
 
-// NONMATCHING: 71.4% target spills the y product to a stack temp across the first call; extra FPR save here
 void K3D_Sector_Grid::ConvertWorldToSec(const MTH_tt_Vector2& p, int* out) {
-    float fx = (p.x - minX) * invW;
-    float fy = (p.y - minY) * invH;
-    out[0] = (int)i32_Limit__Flll((long)fx, 0, nx - 1);
-    out[1] = (int)i32_Limit__Flll((long)fy, 0, ny - 1);
+    MTH_tt_Vector2 v;
+    v.x = invW * (p.x - minX);
+    v.y = invH * (p.y - minY);
+    out[0] = (int)i32_Limit__Flll((long)v.x, 0, nx - 1);
+    out[1] = (int)i32_Limit__Flll((long)v.y, 0, ny - 1);
 }
 
 // NONMATCHING: 95.6% store scheduling of the four 2D bounds
@@ -478,7 +484,6 @@ void K3D_Sector_Grid::SortInstances() {
 
 // ---- polygon bounds ------------------------------------------------------------------------------------
 
-// NONMATCHING: 44.9% target selects min/max with fsel, CodeWarrior emits branches
 void K3D_Sector_Grid::ComputeMinMaxPolygon(int* lo, int* hi, MTH_tt_Vector3* pts, unsigned int n) {
     MTH_tt_Vector2 mn;
     MTH_tt_Vector2 mx;
@@ -488,10 +493,10 @@ void K3D_Sector_Grid::ComputeMinMaxPolygon(int* lo, int* hi, MTH_tt_Vector3* pts
     mx.y = pts[0].y;
     for (unsigned int i = 1; i < n; i++) {
         MTH_tt_Vector3& p = pts[i];
-        mn.x = (p.x - mn.x >= 0.0f) ? mn.x : p.x;
-        mx.x = (mx.x - p.x >= 0.0f) ? mx.x : p.x;
-        mn.y = (p.y - mn.y >= 0.0f) ? mn.y : p.y;
-        mx.y = (mx.y - p.y >= 0.0f) ? mx.y : p.y;
+        mn.x = MTH_M_f32_Min(p.x, mn.x);
+        mn.y = MTH_M_f32_Min(p.y, mn.y);
+        mx.x = MTH_M_f32_Max(mx.x, p.x);
+        mx.y = MTH_M_f32_Max(mx.y, p.y);
     }
     ConvertWorldToSec(mn, lo);
     ConvertWorldToSec(mx, hi);
@@ -499,130 +504,139 @@ void K3D_Sector_Grid::ComputeMinMaxPolygon(int* lo, int* hi, MTH_tt_Vector3* pts
 
 // ---- visibility ----------------------------------------------------------------------------------------
 
-// NONMATCHING: 80.9% local frame 16 bytes larger, register allocation and plane-loop branch sense; logic verified. The target frees selSubs/boxes before reading them (use-after-free kept as-is)
+// Grid visibility: clips the view region to a polygon, then walks the rows of cells it covers. For each plane
+// of the polygon, the signed distance of the row's first cell centre (cArr, minus the cell's half extent along
+// the normal) and its x step (aArr = 1/(-nx*cellW)) give the first/last cell column inside that plane.
+// Non-empty cells are collected, culled by occluders, registered as visible sub-sectors and their portals
+// are followed once each.
+// NONMATCHING: 99.5% f5/f6 swapped for the cell-origin sums and one plane-normal y reload missing; logic verified
 void K3D_Sector_Grid::ProcessVisibility(BV_GraphicRegion* r, unsigned long flag) {
+    MTH_tt_Vector3 poly[64];
+    MTH_tt_Plane planes[32];
+    float cArr[32];                     // plane offset at the current row (positive = cell centre outside)
+    float aArr[32];                     // 1 / (-nx * cellW), or 0 for planes parallel to x
+    float bArr[32];                     // -ny * cellH: offset step per row
+    K3D_FastOccluder* occs[26];
+    K3D_Portal* portals[32];
+    K3D_Sector* sectors[32];
+    int lo[2];
+    int hi[2];
+    MTH_tt_Vector2 start;
+    unsigned int n;
     unsigned int nocc = 0;
+    unsigned int outN;
+    unsigned long j;
+    int xe;
+    int xs;
+    int y;
+    unsigned long k = 0;
+    unsigned long nPortal = 0;
+    K3D_Sub_Sector** selSubs;
+    MTH_tt_HVecBox* boxes;
+
     K3D_VisibilityManager* vis = lbl_8054E090;
-    vis->stamp20 = vis->stamp20 + 1;
+    vis->stamp20++;
     if (vis->stamp20 == 0) {
         vis->stamp20 = 1;
     }
-    unsigned int n;
-    MTH_tt_Vector3 poly[64];
     ComputeRegionPolygon(poly, n, r);
-    if (n >= 2) {
-        int lo[2];
-        int hi[2];
-        ComputeMinMaxPolygon(lo, hi, poly, n);
-        MTH_tt_Plane planes[32];
-        ComputePolygonPlanes(planes, poly, n);
-        float sx = (float)lo[0] * cellW + (minX + halfW);
-        float sy = (float)lo[1] * cellH + (minY + halfH);
-        float aArr[32];   // 1 / (-nx * cellW) or 0
-        float bArr[32];   // -ny * cellH
-        float cArr[32];   // plane offset at the current row
+    if (n < 2) return;
+    ComputeMinMaxPolygon(lo, hi, poly, n);
+    ComputePolygonPlanes(planes, poly, n);
+    float oy = minY + halfH;
+    float ox = minX + halfW;            // centre of cell (0, 0)
+    start.x = (float)lo[0] * cellW + ox;
+    start.y = (float)lo[1] * cellH + oy;
+    for (unsigned int i = 0; i < n; i++) {
+        if (!(fn_80016250(planes[i].n.x) < 1e-7f)) {
+            aArr[i] = fn_800D65D8(cellW * -planes[i].n.x);
+        } else {
+            aArr[i] = 0.0f;
+        }
+        bArr[i] = cellH * -planes[i].n.y;
+        cArr[i] = -(planes[i].d + (start.x * planes[i].n.x + start.y * planes[i].n.y))
+                + (fn_80016250(halfW * planes[i].n.x) + fn_80016250(halfH * planes[i].n.y));
+    }
+    selSubs = (K3D_Sub_Sector**)fn_8001CBD8(lbl_804A807C, lbl_8054D208 * 4);
+    boxes = (MTH_tt_HVecBox*)fn_8001CBD8(lbl_804A807C, lbl_8054D208 * 24);
+    for (y = lo[1]; y <= hi[1]; y++) {
+        int x0 = lo[0];
+        xs = x0;
+        xe = hi[0];
         for (unsigned int i = 0; i < n; i++) {
-            MTH_tt_Plane& pl = planes[i];
-            if (fn_80016250(pl.n.x) >= 1e-7f) {
-                aArr[i] = fn_800D65D8(cellW * (-pl.n.x));
-            } else {
-                aArr[i] = 0.0f;
-            }
-            bArr[i] = cellH * (-pl.n.y);
-            float fy = fn_80016250(halfH * pl.n.y);
-            float fx = fn_80016250(halfW * pl.n.x);
-            float radius = fx + fy;
-            cArr[i] = radius - (pl.d + (sx * pl.n.x + sy * pl.n.y));
-        }
-        K3D_Sub_Sector** selSubs = (K3D_Sub_Sector**)fn_8001CBD8(lbl_804A807C, lbl_8054D208 * 4);
-        MTH_tt_HVecBox* boxes = (MTH_tt_HVecBox*)fn_8001CBD8(lbl_804A807C, lbl_8054D208 * 24);
-        unsigned long k = 0;
-        for (int y = lo[1]; y <= hi[1]; y++) {
-            int xs = lo[0];
-            int xe = hi[0];
-            for (unsigned int i = 0; i < n; i++) {
-                float c = cArr[i];
-                if (c < 0.0f) {
-                    if (aArr[i] <= 0.0f) {
-                        xs = xe + 1;
-                        break;
-                    }
-                    long t = (long)(0.9999f - c * aArr[i]);
-                    if (xs < lo[0] + t) {
-                        xs = lo[0] + t;
-                    }
-                } else if (aArr[i] < 0.0f) {
-                    long t = (long)(-c * aArr[i]);
-                    if (xe > lo[0] + t) {
-                        xe = lo[0] + t;
-                    }
+            float c = cArr[i];
+            if (c < 0.0f) {
+                if (aArr[i] > 0.0f) {
+                    int v = x0 + (int)(0.9999f - c * aArr[i]);
+                    xs = (xs >= v) ? xs : v;
+                } else {
+                    xs = xe + 1;        // the row is entirely outside this plane
+                    break;
                 }
+            } else if (aArr[i] < 0.0f) {
+                int v = x0 + (int)(-c * aArr[i]);
+                xe = (xe <= v) ? xe : v;
             }
-            for (int x = xs; x <= xe; x++) {
-                K3D_Sub_Sector* s = subs[y * nx + x];
-                if (s->inst.count != 0) {
-                    selSubs[k] = s;
-                    ComputeSubSectorBV(boxes[k], x, y);
-                    k++;
+        }
+        for (; xs <= xe; xs++) {
+            K3D_Sub_Sector* s = subs[y * nx + xs];
+            if (s->inst.count != 0) {
+                selSubs[k] = s;
+                ComputeSubSectorBV(boxes[k], xs, y);
+                k++;
+            }
+        }
+        for (unsigned int i = 0; i < n; i++) {
+            cArr[i] += bArr[i];
+        }
+    }
+    // the target frees both work arrays here and keeps reading them below (use after free, kept as-is)
+    fn_800403C4(lbl_804A807C, selSubs);
+    fn_800403C4(lbl_804A807C, boxes);
+    if (lbl_804C1A18[0xA1] != 0) {
+        for (unsigned long i = 0; i < k; i++) {
+            selSubs[i]->ComputeOccluders(r, occs, nocc);
+        }
+        lbl_8054E090->PostProcessOccluders(occs, nocc);
+    }
+    for (j = 0; j < k; j++) {
+        MTH_tt_HVecBox& box = boxes[j];
+        BV_GraphicRegion* rr;
+        if (nocc != 0) {
+            rr = pt_ApplyOccluders(r, box, occs, nocc, outN);
+        } else {
+            outN = 0;
+            rr = r;
+        }
+        if (rr == 0) continue;
+        rr = pt_OptimizeGraphRegionForSubSector(rr, box);
+        if (rr == 0) continue;
+        K3D_Sub_Sector* s = selSubs[j];
+        lbl_8054E090->AddVisibleSubSector(s, rr);
+        if (b0C != 0 && outN != 0) {
+            lbl_8054E090->AddObjectOccluders(s->s28, occs, outN);
+        }
+        for (unsigned long m = 0; m < s->links.count; m++) {
+            K3D_Sector_Link& link = ((K3D_Sector_Link*)s->links.data)[m];
+            if (link.sector->bF == 0) {
+                K3D_Portal* portal = link.portal;
+                unsigned long q;
+                for (q = 0; q < nPortal; q++) {
+                    if (portals[q] == portal) break;
                 }
-            }
-            for (unsigned int i = 0; i < n; i++) {
-                cArr[i] = cArr[i] + bArr[i];
-            }
-        }
-        fn_800403C4(lbl_804A807C, selSubs);
-        fn_800403C4(lbl_804A807C, boxes);
-        K3D_FastOccluder* occs[26];
-        if (lbl_804C1A18[0xA1] != 0) {
-            for (unsigned long i = 0; i < k; i++) {
-                selSubs[i]->ComputeOccluders(r, occs, nocc);
-            }
-            vis->PostProcessOccluders(occs, nocc);
-        }
-        unsigned long nPortal = 0;
-        K3D_Sector* sectors[32];
-        K3D_Portal* portals[32];
-        for (unsigned long j = 0; j < k; j++) {
-            unsigned int outN;
-            BV_GraphicRegion* rr;
-            if (nocc != 0) {
-                rr = pt_ApplyOccluders(r, boxes[j], occs, nocc, outN);
-            } else {
-                outN = 0;
-                rr = r;
-            }
-            if (rr != 0) {
-                BV_GraphicRegion* rr2 = pt_OptimizeGraphRegionForSubSector(rr, boxes[j]);
-                if (rr2 != 0) {
-                    K3D_Sub_Sector* s = selSubs[j];
-                    vis->AddVisibleSubSector(s, rr2);
-                    if (b0C != 0 && outN != 0) {
-                        vis->AddObjectOccluders(s->s28, occs, outN);
-                    }
-                    for (unsigned long m = 0; m < s->links.count; m++) {
-                        K3D_Sector_Link* link = &((K3D_Sector_Link*)s->links.data)[m];
-                        K3D_Sector* sec = link->sector;
-                        if (sec->bF == 0) {
-                            unsigned long q = 0;
-                            while (q < nPortal && portals[q] != link->portal) {
-                                q++;
-                            }
-                            if (q == nPortal) {
-                                portals[nPortal] = link->portal;
-                                sectors[nPortal] = sec;
-                                nPortal++;
-                            }
-                        }
-                    }
+                if (q == nPortal) {
+                    portals[nPortal] = portal;
+                    sectors[nPortal] = link.sector;
+                    nPortal++;
                 }
             }
         }
-        for (unsigned long i = 0; i < nPortal; i++) {
-            portals[i]->GoToSectorThroughPortal(r, sectors[i], occs, nocc);
-        }
-        if (flag != 0) {
-            ProcessDirectSectorLinks(r);
-        }
+    }
+    for (unsigned long i = 0; i < nPortal; i++) {
+        portals[i]->GoToSectorThroughPortal(r, sectors[i], occs, nocc);
+    }
+    if (flag != 0) {
+        ProcessDirectSectorLinks(r);
     }
 }
 

@@ -586,12 +586,18 @@ extern "C" void* fn_802873EC(AFX_S_Buffers* self, short flag) {
 }
 
 // Allocates the 0x2D0000-byte pool (aligned 0x20, size from the heap table) and splits it into two 0x168000 halves.
-// NONMATCHING: 79% pool init; heap-table lookup register allocation and the store/reload order differ (184 vs 180 bytes)
 extern "C" long fn_80287458(AFX_S_Buffers* self) {
-    unsigned long* m = fn_802CC540(0);
-    unsigned long k = m ? m[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
-    unsigned long size = *(unsigned long*)(lbl_804A807C + 0x3C + k * 0x2C);
-    FLD(void*, self, 0x150) = fn_800401B0(lbl_804A807C, 0x2D0000, 0x20, size);
+    unsigned long* tbl = fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    unsigned long k;
+    if (tbl != 0) {
+        k = *(unsigned long*)((char*)tbl + *(unsigned long*)(heap + 0x388) * 4);
+    } else {
+        k = 0;
+    }
+    unsigned long owner = *(unsigned long*)(heap + k * 0x2c + 0x3c);
+    void* p = fn_800401B0(heap, 0x2D0000, 0x20, owner);
+    FLD(void*, self, 0x150) = p;
     for (unsigned long i = 0; i < 2; i++) {
         FLD(void*, self, 8 * i) = (char*)FLD(void*, self, 0x150) + i * 0x168000;
         DCInvalidateRange(FLD(void*, self, 8 * i), 0x168000);

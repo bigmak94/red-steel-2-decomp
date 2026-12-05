@@ -3,7 +3,7 @@
 //   +0x00 vptr, +0x08 long 1, +0x0C long 1, +0x10 flags (0x64801002 + class bits), +0x14 pass/size word,
 //   +0x45..+0x47 byte flags (Basic).
 // lbl_8054E178 = K3D_S (render root), lbl_804A807C = K3D heap, lbl_8054E078 = current shadow stack node,
-// lbl_8054E07C = shadow stack owner.
+// lbl_8054E07C = shadow serial counter.
 #include "LyN/lyn.h"
 
 extern char __vt__24K3D_renderer_ApplyShadow[];
@@ -14,12 +14,12 @@ extern char lbl_8045ECD0[];                 // vtable of K3D_renderer_BasicTrans
 extern char lbl_804A807C[0x480];            // K3D heap manager
 extern void* lbl_8054E178;                  // K3D_S render root
 extern void* lbl_8054E078;                  // shadow stack node
-extern void* lbl_8054E07C;                  // shadow stack owner
+extern unsigned long lbl_8054E07C;          // shadow serial counter (reset by ReleaseShadowStack)
 extern float lbl_8054F0DC;                  // 0.5f
 extern float lbl_8054F238;                  // 0.0001f
 extern unsigned long ABGR_gau32_LinearTable[256];
 extern void* lbl_8054DBD8;
-extern "C" void fn_80010CE0(float* out, void* a, void* b);
+extern "C" void fn_80010CE0(float* out, const void* a, const void* b);
 extern "C" long b_Contains__18K3D_ShadowInstanceFP18K3D_VisualInstance(void* self, void* inst);
 extern "C" void ABGR_U32_MulComp__FPUlfUc(unsigned long* p, float f, unsigned char shift);
 
@@ -89,6 +89,34 @@ struct K3D_ShadowNode_ {
     char p00[4];
     unsigned long w04;          // 0x04: cleared by ClearShadowStack
     void* p08;                  // 0x08: heap block freed with the node
+};
+
+struct K3D_SdwObj_ {
+    char p00[0xd0];
+    unsigned long flags;        // 0xD0
+    char pd4[0x14c - 0xd4];
+    unsigned char b14c;         // 0x14C
+};
+// Shadow stack entry (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_, 0x78 bytes).
+// The implicit copy assignment copies it member by member: +4 block of 9 words, four vectors, five floats,
+// then +0x6C word, +0x70 byte (priority), +0x74 serial.
+struct K3D_SdwBlock_ { float f[9]; };
+struct K3D_SdwVec_ { float f[3]; };
+struct K3D_SdwNode_ {
+    K3D_SdwObj_* obj;           // 0x00 shadow object (flags +0xD0, byte +0x14C)
+    K3D_SdwBlock_ b04;          // 0x04 position 0x04, box 0x10..0x24
+    K3D_SdwVec_ v28;            // 0x28
+    K3D_SdwVec_ v34;            // 0x34 direction
+    K3D_SdwVec_ v40;            // 0x40 projection axis U
+    K3D_SdwVec_ v4c;            // 0x4C projection axis V
+    float f58;                  // 0x58 U scale
+    float f5c;                  // 0x5C V scale
+    float f60;                  // 0x60 depth scale
+    float f64;                  // 0x64 intensity
+    float f68;                  // 0x68
+    unsigned long w6c;          // 0x6C colour
+    unsigned char b70;          // 0x70 priority
+    unsigned long w74;          // 0x74 serial
 };
 
 // NONMATCHING: 99.3% vptr/IO-buffer register allocation
@@ -319,88 +347,183 @@ extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ
     return 2;
 }
 
-// NONMATCHING: 51.0% paired-single matrix copy and ps ops written as scalar float code; frsqrte inline asm; schedule differs
-extern "C" void fn_802054B8(void* self, void* inst, void* ent, unsigned long mode, void* trm, void* Aptr, void* Bptr, unsigned long* out) {
-    char rec[0x3c];                                   // sp+0x14..0x50
-    float* tmp = (float*)out;                         // sp+0x8 (the out word is also the scratch vector)
-    float* A = (float*)Aptr;
-    float* B = (float*)Bptr;
-    void* obj = OFF(void*, ent, 0);
-    *(void**)(rec + 0x00) = ent;
-    if (OFF(unsigned long, obj, 0xd0) & 0x8) {
-        *(unsigned long*)(rec + 0x04) = *(unsigned long*)((char*)lbl_8054E178 + 0x1abcc + OFF(unsigned long, ent, 0x74) * 4);
+// AddShadowToDisplay (R4 name, position-inferred): builds the projection record of one shadow for this
+// instance and appends it to the renderer's record buffer (+0x48).
+//  * First call for the instance (*built == 0): A = instance matrix (trm+0 when trm->flags & 1, else trm+0x40)
+//    with the translation from trm+0x80; B = its inverse rotation (3x3 transpose, w column 0, w row = -T
+//    rotated by the transpose, then the w column replaced by its safe reciprocal = 0); *built = 1.
+//  * rec.u = U' (B * ent.U * ent.uscale), rec.u0 = ent.uscale * dot(U, A.T - ent.pos) + 0.5; same for V;
+//    W (depth) only when the shadow object has flag 0x04000000: scale -ent.f60, w0 = 1 - f60 * dot(W, d).
+//  * self+0x6C = normalised shadow direction (negated unless the instance has flag 0x8 at +0xC4).
+// Shadow record pushed to the IO buffer: 0x3C bytes.
+struct K3D_SdwRec_ {
+    K3D_SdwNode_* ent;          // 0x00
+    unsigned long tex;          // 0x04 texture (per-serial table in K3D_S for flag-8 shadows, else obj+0x11C)
+    MTH_tt_Vector3 u;           // 0x08
+    float u0;                   // 0x14
+    MTH_tt_Vector3 v;           // 0x18
+    float v0;                   // 0x24
+    MTH_tt_Vector3 w;           // 0x28
+    float w0;                   // 0x34
+    unsigned long mode;         // 0x38
+};
+struct MTH_tt_TrMatrix_ {
+    float m[16];                // 0x00
+    float m2[16];               // 0x40
+    MTH_tt_Vector3 t;           // 0x80
+    unsigned long flags;        // 0x8C
+};
+// NONMATCHING: 95.2% logic verified; only the scheduling/FPR choice of the asm matrix copy (A = TrMatrix) and the
+// src select (mr r6,r7 hoisted) differ
+extern "C" void fn_802054B8(void* pself, void* inst, void* pent, unsigned long mode, void* ptrm, void* pA, void* pB, unsigned long* built) {
+    K3D_SdwNode_* ent = (K3D_SdwNode_*)pent;
+    MTH_tt_TrMatrix_* trm = (MTH_tt_TrMatrix_*)ptrm;
+    float* A = (float*)pA;
+    float* B = (float*)pB;
+    MTH_tt_Vector3 d;
+    K3D_SdwRec_ rec;
+    rec.ent = ent;
+    rec.mode = mode;
+    if (ent->obj->flags & 0x8) {
+        rec.tex = *(unsigned long*)((char*)lbl_8054E178 + 0x1abcc + ent->w74 * 4);
     } else {
-        *(unsigned long*)(rec + 0x04) = OFF(unsigned long, obj, 0x11c);
+        rec.tex = OFF(unsigned long, ent->obj, 0x11c);
     }
-    if (*out == 0) {
-        float* src = (OFF(unsigned long, trm, 0x8c) & 1) ? (float*)trm : (float*)((char*)trm + 0x40);
-        for (int i = 0; i < 16; i++) A[i] = src[i];
-        A[12] = OFF(float, trm, 0x80);
-        A[13] = OFF(float, trm, 0x84);
-        A[14] = OFF(float, trm, 0x88);
-        B[0] = A[0];  B[1] = A[4];  B[2] = A[8];  B[3] = 0.0f;
-        B[4] = A[1];  B[5] = A[5];  B[6] = A[9];  B[7] = 0.0f;
-        B[8] = A[2];  B[9] = A[6];  B[10] = A[10]; B[11] = 0.0f;
-        B[12] = -A[12]; B[13] = -A[13]; B[14] = -A[14]; B[15] = 1.0f;
-        MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(&B[12], B, &B[12]);
+    if (*built == 0) {
+        register const float* src;
+        if (trm->flags & 1) {
+            src = trm->m;
+        } else {
+            src = trm->m2;
+        }
+        register float* a = A;
+        register float* b = B;
+        register float* bt = &B[12];
+        register const MTH_tt_TrMatrix_* t = trm;
+        register float m0, m6, m7, ty, tx, m1, m2, m3, m4, m5;
+        asm {
+            psq_l m6, 0x30(src), 0, 0
+            psq_l m7, 0x38(src), 0, 0
+            psq_st m6, 0x30(a), 0, 0
+            psq_l m0, 0x00(src), 0, 0
+            psq_l m1, 0x08(src), 0, 0
+            psq_l m2, 0x10(src), 0, 0
+            psq_l m3, 0x18(src), 0, 0
+            psq_l m4, 0x20(src), 0, 0
+            psq_l m5, 0x28(src), 0, 0
+            lfs tx, 0x80(t)
+            lfs ty, 0x84(t)
+            psq_st m7, 0x38(a), 0, 0
+            lfs m7, 0x88(t)
+            psq_st m0, 0x00(a), 0, 0
+            psq_st m1, 0x08(a), 0, 0
+            psq_st m2, 0x10(a), 0, 0
+            psq_st m3, 0x18(a), 0, 0
+            psq_st m4, 0x20(a), 0, 0
+            psq_st m5, 0x28(a), 0, 0
+            stfs tx, 0x30(a)
+            stfs ty, 0x34(a)
+            stfs m7, 0x38(a)
+        }
+        B[3] = 0.0f;
+        B[7] = 0.0f;
+        B[11] = 0.0f;
+        B[15] = 1.0f;
+        // B rotation = transpose of A's 3x3; B translation = -A.T (rotated by the call below).
+        register float x0, x1, x2, x3;
+        asm {
+            psq_l x0, 0x00(a), 0, 0
+            psq_l x1, 0x10(a), 0, 0
+            psq_l x2, 0x08(a), 0, 0
+            ps_merge00 x3, x0, x1
+            ps_merge11 x1, x0, x1
+            psq_st x3, 0x00(b), 0, 0
+            psq_l x0, 0x18(a), 0, 0
+            psq_st x1, 0x10(b), 0, 0
+            ps_merge00 x3, x2, x0
+            psq_l x0, 0x20(a), 0, 0
+            psq_st x3, 0x20(b), 0, 0
+            ps_merge11 x1, x0, x0
+            psq_l x2, 0x28(a), 0, 0
+            stfs x2, 0x28(b)
+            stfs x0, 0x08(b)
+            stfs x1, 0x18(b)
+            psq_l x0, 0x30(a), 0, 0
+            ps_neg x0, x0
+            psq_st x0, 0(bt), 0, 0
+            lfs x0, 0x38(a)
+            fneg x0, x0
+            stfs x0, 0x38(b)
+        }
+        MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(bt, B, bt);
         B[3] = fn_800D65D8(B[3]);
         B[7] = fn_800D65D8(B[7]);
         B[11] = fn_800D65D8(B[11]);
-        *out = 1;
+        *built = 1;
     }
-    fn_80010CE0(tmp, &A[12], (char*)ent + 0x4);
-    float dA = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3((char*)ent + 0x40, tmp);
-    *(float*)(rec + 0x14) = OFF(float, ent, 0x58) * dA + 0.5f;
-    float dB = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3((char*)ent + 0x4c, tmp);
-    *(float*)(rec + 0x24) = OFF(float, ent, 0x5c) * dB + 0.5f;
-    if (OFF(unsigned long, obj, 0xd0) & 0x04000000) {
-        float dC = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3((char*)ent + 0x28, tmp);
-        *(float*)(rec + 0x34) = (-OFF(float, ent, 0x60)) * dC + 1.0f;
-        MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(tmp, B, (char*)ent + 0x28);
-        fn_80015FD4(tmp, tmp, -OFF(float, ent, 0x60));
-        *(float*)(rec + 0x28) = tmp[0];
-        *(float*)(rec + 0x2c) = tmp[1];
-        *(float*)(rec + 0x30) = tmp[2];
+    fn_80010CE0(&d.x, &A[12], &ent->b04);
+    rec.u0 = ent->f58 * MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&ent->v40, &d) + 0.5f;
+    rec.v0 = ent->f5c * MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&ent->v4c, &d) + 0.5f;
+    if (ent->obj->flags & 0x04000000) {
+        rec.w0 = -ent->f60 * MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&ent->v28, &d) + 1.0f;
+        MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(&d, B, &ent->v28);
+        fn_80015FD4(&d.x, &d.x, -ent->f60);
+        rec.w.x = d.x;
+        rec.w.y = d.y;
+        rec.w.z = d.z;
     }
-    MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(tmp, B, (char*)ent + 0x40);
-    fn_80015FD4(tmp, tmp, OFF(float, ent, 0x58));
-    *(float*)(rec + 0x08) = tmp[0];
-    *(float*)(rec + 0x0c) = tmp[1];
-    *(float*)(rec + 0x10) = tmp[2];
-    MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(tmp, B, (char*)ent + 0x4c);
-    fn_80015FD4(tmp, tmp, OFF(float, ent, 0x5c));
-    *(float*)(rec + 0x18) = tmp[0];
-    *(float*)(rec + 0x1c) = tmp[1];
-    *(float*)(rec + 0x20) = tmp[2];
-    // tmp = (ent34, ent38, ent3c); normalized by the length from the paired-single sum.
-    tmp[0] = OFF(float, ent, 0x34);
-    tmp[1] = OFF(float, ent, 0x38);
-    tmp[2] = OFF(float, ent, 0x3c);
-    float x = tmp[0], y = tmp[1], z = tmp[2];
-    float l2 = (z * z + x * x) + (z * z + y * y);
-    if (0.0f == l2) {
-        tmp[0] = 0.0f;
-        tmp[1] = 0.0f;
-        tmp[2] = 0.0f;
-    } else {
-        register float rin = l2;
-        register float rr;
-        asm { frsqrte rr, rin }
-        float r = rr;
-        float inv = (r * 0.5f) * (3.0f - (r * r) * l2);
-        fn_80015FD4(tmp, tmp, inv);
+    MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(&d, B, &ent->v40);
+    fn_80015FD4(&d.x, &d.x, ent->f58);
+    rec.u.x = d.x;
+    rec.u.y = d.y;
+    rec.u.z = d.z;
+    MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(&d, B, &ent->v4c);
+    fn_80015FD4(&d.x, &d.x, ent->f5c);
+    rec.v.x = d.x;
+    rec.v.y = d.y;
+    rec.v.z = d.z;
+    {
+        register MTH_tt_Vector3* pd = &d;
+        register const K3D_SdwVec_* ps = &ent->v34;
+        register float n2, sq;
+        asm {
+            psq_l n2, 0(ps), 0, 0
+            psq_st n2, 0(pd), 0, 0
+            ps_mul sq, n2, n2
+            psq_l n2, 8(ps), 1, 0
+            psq_st n2, 8(pd), 1, 0
+            lfs n2, 8(pd)
+            ps_madd n2, n2, n2, sq
+            ps_sum0 n2, n2, sq, sq
+        }
+        if (0.0f != n2) {
+            register float three = 3.0f;
+            register float half = 0.5f;
+            register float rr, r, inv;
+            asm {
+                frsqrte r, n2
+                fmuls rr, r, r
+                fmuls half, r, half
+                fnmsubs rr, rr, n2, three
+                fmuls inv, rr, half
+            }
+            fn_80015FD4(&d.x, &d.x, inv);
+        } else {
+            d.z = 0.0f;
+            d.y = 0.0f;
+            d.x = 0.0f;
+        }
     }
     if (OFF(unsigned long, inst, 0xc4) & 0x8) {
-        OFF(float, self, 0x6c) = tmp[0];
-        OFF(float, self, 0x70) = tmp[1];
-        OFF(float, self, 0x74) = tmp[2];
+        OFF(float, pself, 0x6c) = d.x;
+        OFF(float, pself, 0x70) = d.y;
+        OFF(float, pself, 0x74) = d.z;
     } else {
-        OFF(float, self, 0x6c) = -tmp[0];
-        OFF(float, self, 0x70) = -tmp[1];
-        OFF(float, self, 0x74) = -tmp[2];
+        OFF(float, pself, 0x6c) = -d.x;
+        OFF(float, pself, 0x70) = -d.y;
+        OFF(float, pself, 0x74) = -d.z;
     }
-    *(unsigned long*)(rec + 0x38) = mode;
-    fn_80025230((char*)self + 0x48, rec);
+    fn_80025230((char*)pself + 0x48, &rec);
 }
 
 extern "C" void* __ct__18K3D_renderer_BasicFv(void* self) {
@@ -471,73 +594,43 @@ extern "C" void fn_80205A30() {
     n->w04 = 0;
 }
 
-// NONMATCHING: 78.9% first-allocation branch layout
+// Grows the shadow stack by 10 entries (0x78 bytes each) when full; first call allocates it.
+// Note: the first allocation only clears cap*4 bytes of the cap*0x78 entry array (engine quirk).
+#define SDW_STACK ((K3D_SdwStack_*)lbl_8054E078)
 extern "C" void CheckShadowStack__24K3D_renderer_BasicShadowFv() {
-    K3D_SdwStack_* st = (K3D_SdwStack_*)lbl_8054E078;
-    if (st == 0) {
-        st = (K3D_SdwStack_*)fn_8001CBD8(lbl_804A807C, 0xc);
-        lbl_8054E078 = st;
-        st->cap = 10;
-        st->count = 0;
-        st->entries = fn_8001CBD8(lbl_804A807C, st->cap * 0x78);
-        memset_generic(st->entries, 0, st->cap * 4);
-    } else {
-        if (st->count == st->cap) {
-            st->cap += 10;
-            st->entries = fn_800404E8(lbl_804A807C, st->entries, st->cap * 0x78);
-            memset_generic((char*)st->entries + st->count * 0x78, 0, 0x4b0);
-        }
+    if (lbl_8054E078 == 0) {
+        lbl_8054E078 = fn_8001CBD8(lbl_804A807C, 0xc);
+        SDW_STACK->cap = 10;
+        SDW_STACK->count = 0;
+        SDW_STACK->entries = fn_8001CBD8(lbl_804A807C, SDW_STACK->cap * 0x78);
+        memset_generic(SDW_STACK->entries, 0, SDW_STACK->cap * 4);
+    } else if (SDW_STACK->count == SDW_STACK->cap) {
+        SDW_STACK->cap += 10;
+        SDW_STACK->entries = fn_800404E8(lbl_804A807C, SDW_STACK->entries, SDW_STACK->cap * 0x78);
+        memset_generic((char*)SDW_STACK->entries + SDW_STACK->count * 0x78, 0, 0x4b0);
     }
 }
 
 // Comparator for the shadow sort: 0 or 1 (or a flag word) by the object flags, then the 0x14C byte,
 // then flag bits, then the float fields 0x34/0x38/0x3c, then the 0x6C word and the 0xD0 flags.
-// NONMATCHING: 89.6% float compare result (fcmpo/mfcr) and branch layout
-extern "C" long ShadowBefore__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_PQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* a, void* b) {
-    char* oa = (char*)OFF(void*, a, 0);
-    char* ob = (char*)OFF(void*, b, 0);
-    unsigned long da = OFF(unsigned long, oa, 0xd0);
-    unsigned long db = OFF(unsigned long, ob, 0xd0);
-    unsigned long fa = da & 0x80000;
-    unsigned long fb = db & 0x80000;
-    if (fa != fb) return fa;
-    unsigned char na = OFF(unsigned char, oa, 0x14c);
-    unsigned char nb = OFF(unsigned char, ob, 0x14c);
-    if (na != nb) return (unsigned long)((int)(na - nb)) >> 31;
-    unsigned long ga = da & 0x08000000;
-    unsigned long gb = db & 0x08000000;
-    if (ga != gb) return ga;
-    ga = da & 0x40000000;
-    gb = db & 0x40000000;
-    if (ga != gb) return ga;
-    signed char pa = OFF(signed char, a, 0x70);
-    signed char pb = OFF(signed char, b, 0x70);
-    if (pa != pb) {
-        int x = (int)pb ^ (int)pa;
-        int t = x >> 1;
-        return (unsigned long)(t - (x & pb)) >> 31;
-    }
-    float d = fn_80016250(OFF(float, a, 0x34) - OFF(float, b, 0x34));
-    if (d > lbl_8054F238) {
-        return OFF(float, a, 0x34) < OFF(float, b, 0x34);
-    }
-    d = fn_80016250(OFF(float, a, 0x38) - OFF(float, b, 0x38));
-    if (d > lbl_8054F238) {
-        return OFF(float, a, 0x38) < OFF(float, b, 0x38);
-    }
-    d = fn_80016250(OFF(float, a, 0x3c) - OFF(float, b, 0x3c));
-    if (d > lbl_8054F238) {
-        return OFF(float, a, 0x3c) < OFF(float, b, 0x3c);
-    }
-    unsigned long wa = OFF(unsigned long, a, 0x6c);
-    unsigned long wb = OFF(unsigned long, b, 0x6c);
-    if (wa != wb) return wa < wb;
-    return db >= da;
+extern "C" long ShadowBefore__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_PQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* pa, void* pb) {
+    K3D_SdwNode_* a = (K3D_SdwNode_*)pa;
+    K3D_SdwNode_* b = (K3D_SdwNode_*)pb;
+    if ((a->obj->flags & 0x80000) != (b->obj->flags & 0x80000)) return a->obj->flags & 0x80000;
+    if (a->obj->b14c != b->obj->b14c) return a->obj->b14c < b->obj->b14c;
+    if ((a->obj->flags & 0x08000000) != (b->obj->flags & 0x08000000)) return a->obj->flags & 0x08000000;
+    if ((a->obj->flags & 0x40000000) != (b->obj->flags & 0x40000000)) return a->obj->flags & 0x40000000;
+    if ((signed char)a->b70 != (signed char)b->b70) return (signed char)a->b70 < (signed char)b->b70;
+    if (fn_80016250(a->v34.f[0] - b->v34.f[0]) > lbl_8054F238) return a->v34.f[0] < b->v34.f[0];
+    if (fn_80016250(a->v34.f[1] - b->v34.f[1]) > lbl_8054F238) return a->v34.f[1] < b->v34.f[1];
+    if (fn_80016250(a->v34.f[2] - b->v34.f[2]) > lbl_8054F238) return a->v34.f[2] < b->v34.f[2];
+    if (a->w6c != b->w6c) return a->w6c < b->w6c;
+    return a->obj->flags <= b->obj->flags;
 }
 
 // Index of the first entry that ShadowBefore says sorts after ent (count if none).
 // NONMATCHING: 90.2% loop layout
-extern "C" long SortShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* ent) {
+extern "C" unsigned long SortShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* ent) {
     unsigned long i = 0;
     unsigned long off = 0;
     while (i < ((K3D_SdwStack_*)lbl_8054E078)->count) {
@@ -552,49 +645,33 @@ extern "C" long SortShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_Bas
 }
 
 // Sorted insert of a shadow entry (ent->+0 = its object; flag 0x8 in the object flags gives it a serial).
-// NONMATCHING: 72.9% entry field copy scheduling (target copies field by field with reloads)
 extern "C" void AddShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* ent) {
     CheckShadowStack__24K3D_renderer_BasicShadowFv();
-    void* obj = OFF(void*, ent, 0);
-    if (OFF(unsigned long, obj, 0xd0) & 0x8) {
-        OFF(unsigned long, ent, 0x74) = (unsigned long)lbl_8054E07C;
-        lbl_8054E07C = (void*)((unsigned long)lbl_8054E07C + 1);
+    if (OFF(unsigned long, OFF(void*, ent, 0), 0xd0) & 0x8) {
+        OFF(unsigned long, ent, 0x74) = lbl_8054E07C++;
     }
-    long idx = SortShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(ent);
-    K3D_SdwStack_* st = (K3D_SdwStack_*)lbl_8054E078;
-    if ((unsigned long)idx != st->count) {
-        char* base = (char*)st->entries;
-        fn_802AB9F8(base + (idx + 1) * 0x78, base + idx * 0x78, (st->count - idx) * 0x78);
+    unsigned long idx = SortShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(ent);
+    if (idx != SDW_STACK->count) {
+        K3D_SdwNode_* base = (K3D_SdwNode_*)SDW_STACK->entries;
+        fn_802AB9F8(&base[idx + 1], &base[idx], (SDW_STACK->count - idx) * sizeof(K3D_SdwNode_));
     }
-    char* dst = (char*)((K3D_SdwStack_*)lbl_8054E078)->entries + idx * 0x78;
-    OFF(void*, dst, 0) = obj;
-    for (int k = 0; k < 4; k++) {
-        OFF(unsigned long, dst, 8 * k + 4) = OFF(unsigned long, ent, 8 * k + 4);
-        OFF(unsigned long, dst, 8 * k + 8) = OFF(unsigned long, ent, 8 * k + 8);
-    }
-    OFF(unsigned long, dst, 0x24) = OFF(unsigned long, ent, 0x24);
-    OFF(unsigned long, dst, 0x28) = OFF(unsigned long, ent, 0x28);
-    OFF(unsigned long, dst, 0x2c) = OFF(unsigned long, ent, 0x2c);
-    OFF(unsigned long, dst, 0x30) = OFF(unsigned long, ent, 0x30);
-    OFF(unsigned long, dst, 0x34) = OFF(unsigned long, ent, 0x34);
-    OFF(unsigned long, dst, 0x38) = OFF(unsigned long, ent, 0x38);
-    OFF(unsigned long, dst, 0x3c) = OFF(unsigned long, ent, 0x3c);
-    OFF(unsigned long, dst, 0x40) = OFF(unsigned long, ent, 0x40);
-    OFF(unsigned long, dst, 0x44) = OFF(unsigned long, ent, 0x44);
-    OFF(unsigned long, dst, 0x48) = OFF(unsigned long, ent, 0x48);
-    OFF(unsigned long, dst, 0x4c) = OFF(unsigned long, ent, 0x4c);
-    OFF(unsigned long, dst, 0x50) = OFF(unsigned long, ent, 0x50);
-    OFF(unsigned long, dst, 0x54) = OFF(unsigned long, ent, 0x54);
-    OFF(unsigned long, dst, 0x6c) = OFF(unsigned long, ent, 0x6c);
-    OFF(unsigned long, dst, 0x74) = OFF(unsigned long, ent, 0x74);
-    OFF(float, dst, 0x58) = OFF(float, ent, 0x58);
-    OFF(float, dst, 0x5c) = OFF(float, ent, 0x5c);
-    OFF(float, dst, 0x60) = OFF(float, ent, 0x60);
-    OFF(float, dst, 0x64) = OFF(float, ent, 0x64);
-    OFF(float, dst, 0x68) = OFF(float, ent, 0x68);
-    OFF(unsigned char, dst, 0x70) = OFF(unsigned char, ent, 0x70);
-    st = (K3D_SdwStack_*)lbl_8054E078;
-    st->count += 1;
+    K3D_SdwNode_* d = &((K3D_SdwNode_*)SDW_STACK->entries)[idx];
+    K3D_SdwNode_* e = (K3D_SdwNode_*)ent;
+    d->obj = e->obj;
+    d->b04 = e->b04;
+    d->v28 = e->v28;
+    d->v34 = e->v34;
+    d->v40 = e->v40;
+    d->v4c = e->v4c;
+    d->f58 = e->f58;
+    d->f5c = e->f5c;
+    d->f60 = e->f60;
+    d->f64 = e->f64;
+    d->f68 = e->f68;
+    d->w6c = e->w6c;
+    d->b70 = e->b70;
+    d->w74 = e->w74;
+    SDW_STACK->count++;
 }
 
 extern "C" void* __ct__30K3D_renderer_BasicTransparencyFv(void* self) {

@@ -25,7 +25,6 @@ extern char lbl_804A807C[0x480];       // TOO dynpool / heap
 extern char lbl_804715E0[];            // vtable of the render object
 extern signed char lbl_8054E230;       // "pool initialised" flag
 extern void* lbl_8054DB48;             // pool holder (pointer loaded from the sda word)
-extern char lbl_804C1FD0[0x34];        // static stream state (RBuf)
 
 // Writable views of the globals above.
 struct RBuf;
@@ -41,6 +40,8 @@ struct RBuf {
     char* p28;                         // 0x28
     unsigned long w2c, w30;            // 0x2c, 0x30
 };
+
+extern RBuf lbl_804C1FD0;               // static stream state (function-local static of fn_802A4CD4)
 
 struct RDev {                          // K3D vertex buffer manager state (root + 0x8e0)
     unsigned long w00;
@@ -68,7 +69,8 @@ struct RA {                            // vertex format object (0x1cc)
     RB** pc;                           // 0x0c
     unsigned short h10;                // 0x10
     char p12[2];
-    unsigned long w14;                 // 0x14
+    unsigned long b14 : 8;             // 0x14: top byte (cleared on creation)
+    unsigned long w14 : 24;
 };
 
 struct RIdx {                          // index table entry (4 bytes)
@@ -98,9 +100,19 @@ struct RHold {                         // pool holder
     unsigned long align;               // 0x10
 };
 
-struct RItem {                         // pool item (0x28 bytes): free-list link first
-    long next;
-    char pad[0x24];
+struct RFlags {                        // graphic-instance flag word (0x60), bit 0 = MSB
+    unsigned long b0_23 : 24;
+    unsigned long b24 : 1;             // 0x80
+    unsigned long b25_28 : 4;
+    unsigned long b29 : 1;             // 0x04
+    unsigned long b30_31 : 2;
+};
+
+struct RPage {                         // pool page header (TOOdynpool<BV_OOBox>::PoolHeader)
+    unsigned long freeHead;            // 0x00
+    unsigned long cap;                 // 0x04
+    unsigned long used;                // 0x08
+    char* items;                       // 0x0c
 };
 
 struct RHeap {
@@ -157,7 +169,7 @@ extern "C" void __ct__10K3D_visualFv(void* self);
 extern "C" void __dt__10K3D_visualFv(void* self, int del);
 extern "C" void __ct__18K3D_VisualInstanceFv(void* self);
 extern "C" void __dt__18K3D_VisualInstanceFv(void* self, int del);
-extern "C" void __ct__8BV_OOBoxFv(void* self);
+extern "C" void* __ct__8BV_OOBoxFv(void* self);
 extern "C" void SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(void* gi, BV_BoundingVolume* bv);
 extern "C" void Release__17BV_BoundingVolumeFv(BV_BoundingVolume* bv);
 extern "C" void DrawCurrentMaskOr__3K3DFUl(void* k3d, unsigned long mask);
@@ -185,10 +197,10 @@ extern "C" void fn_8022AC14(void* p);
 extern "C" void fn_8022ABB4(void* p);
 extern "C" long fn_80031E0C(void* p);
 extern "C" void fn_802762D4(void* p);
-extern "C" void* fn_80275464(void* dev);
+extern "C" void fn_80275464(void* dev, void* vb);   // release a vertex buffer
 extern "C" void* fn_80276FD4(void* dev);
 extern "C" void* fn_80275D18(void* obj, unsigned long a, unsigned long b, unsigned long c);
-extern "C" void fn_802A4650(RVis* self, unsigned short v);
+extern "C" void fn_802A4650(RVis* self, unsigned long v);
 extern "C" long fn_802A4684(RVis* self, RBuf* p2, unsigned long* out);
 extern "C" void fn_802A484C(RVis* self, RBuf* p2);
 extern "C" long fn_802A4910(RVis* self, void** out);
@@ -202,26 +214,59 @@ extern "C" long fn_802A5198(RVis* self);
 extern "C" void fn_802A544C(RVis* self);
 extern "C" long fn_802A5540(RVis* self);
 
-// Virtual slot read: slot offset as in the asm (8 + 4 * index).
-inline void* VSlot(void* obj, unsigned long off) { return *(void**)((char*)*(void**)obj + off); }
+// Vtable view of the vertex format object (RA): slot +0x14 = index 3 (8 + 4 * index).
+class RA_vt {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2();
+    virtual void f3(unsigned long a, unsigned long n, unsigned long fmt, long b, unsigned long c);
+};
+
+// Objects deleted through their virtual destructor (slot +0x08, called with 1 = delete).
+class RDel {
+public:
+    virtual ~RDel();
+};
+
+// Vtable view of the render object: slot +0x4c = index 17 (returns the vertex count).
+class RVis_vt {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16();
+    virtual long f17(unsigned long a, unsigned long b);
+};
+
+// Vtable view of the K3D root: slot +0xd4 = index 51 (draw with a vertex-buffer list).
+class K3D_vt {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29();
+    virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34();
+    virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39();
+    virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44();
+    virtual void f45(); virtual void f46(); virtual void f47(); virtual void f48(); virtual void f49();
+    virtual void f50();
+    virtual void f51(unsigned long a, RA* fmt, RBuf** vbs, unsigned long n);
+};
 
 inline RDev* RootDev() { return *(RDev**)(lbl_8054E178 + 0x8e0); }
 
 // ---- 0x802A4650: store the id (u16 at +4) and the low 16 bits of field 0x1f8 (u16 at +6) into the format record,
 //      then store field 0x1f4 through the buffer pointer.
-// NONMATCHING: 90% register order of the two stores (logic exact)
-extern "C" void fn_802A4650(RVis* self, unsigned short v) {
-    RA* a = self->p1cc;
-    unsigned short lo = v;
-    unsigned short hi = (unsigned short)self->n1f8;
-    RP* p = a->p8;
-    p->h6 = hi;
-    p->h4 = lo;
+extern "C" void fn_802A4650(RVis* self, unsigned long v) {
+    RP* p = self->p1cc->p8;
+    p->h6 = self->n1f8;
+    p->h4 = v;
     (*self->p1cc->pc)->w00 = self->n1f4;
 }
 
 // ---- 0x802A4684: lock the vertex stream for mode 1/2/3 and fill the three segment offsets (returns 1 on success).
-// NONMATCHING: 91% register allocation of the mode branches
+// NONMATCHING: 99.5% volatile registers of the busy test (mode/pointer/frame permuted; logic verified)
 extern "C" long fn_802A4684(RVis* self, RBuf* p2, unsigned long* out) {
     unsigned long n = 0;
     RBuf* r30;
@@ -229,11 +274,16 @@ extern "C" long fn_802A4684(RVis* self, RBuf* p2, unsigned long* out) {
         RBuf* p = self->p20;
         if (p == 0) return 0;
         RDev* dev = RootDev();
-        unsigned long c = 0;
-        if (p->p20 == 0) c = ((dev->w00 & 0xFFFFFF) - (p->w1c & 0x3FFFFFFF)) == 0;
-        if (c) return 0;
+        long busy;
+        if (p == 0) {
+            busy = 0;
+        } else {
+            unsigned long cur = dev->w00;
+            busy = p->p20 != 0 ? 0 : (p->w1c & 0x3FFFFFFF) == (cur & 0xFFFFFF);
+        }
+        if (busy) return 0;
     }
-    if ((unsigned char)(self->mode - 2) <= 1) n = self->n1f4 * 0x24;
+    if (self->mode == 2 || self->mode == 3) n = self->n1f4 * 0x24;
     if (self->mode == 2) {
         r30 = self->p20;
         LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(RootDev(), n, 0, r30, (void**)out, false);
@@ -290,28 +340,30 @@ extern "C" void fn_802A484C(RVis* self, RBuf* p2) {
 }
 
 // ---- 0x802A4910: build the strip geometry for every segment of the object and write it through out[0..3].
-// NONMATCHING: 90% stack slots of the locals, loop-carried pointers and one extra branch
+inline void RV_VecCopy(register MTH_tt_Vector3* _d, register const MTH_tt_Vector3* _s) {
+    register float _xy, _z;
+    asm { psq_l _xy, 0(_s), 0, 0; psq_st _xy, 0(_d), 0, 0; psq_l _z, 8(_s), 1, 0; psq_st _z, 8(_d), 1, 0 }
+}
 extern "C" long fn_802A4910(RVis* self, void** out) {
     MTH_tt_Vector3 q[4];
     MTH_tt_Vector3 rt[4];
-    float uv[8];
+    K3D_geometric_tt_UV_ uv[4];
     MTH_tt_Vector3 up38, d2c, rt20, prev, t8;
+    MTH_tt_Vector3* A;
+    MTH_tt_Vector3* B;
     unsigned long k, j;
     // 4 UV pairs: (0,0), (0,1), (1,1), (1,0)
-    uv[0] = 0.0f; uv[1] = 0.0f; uv[2] = 0.0f; uv[3] = 1.0f;
-    uv[4] = 1.0f; uv[5] = 1.0f; uv[6] = 1.0f; uv[7] = 0.0f;
+    uv[0].u = 0.0f; uv[0].v = 0.0f; uv[1].u = 0.0f; uv[1].v = 1.0f;
+    uv[2].u = 1.0f; uv[2].v = 1.0f; uv[3].u = 1.0f; uv[3].v = 0.0f;
     for (k = 0; k < self->n1d8; k++) {
         up38.x = 0.0f;
         up38.y = 0.0f;
         up38.z = self->f1e4;
-        if (((RIEnt*)((char*)self->p1d4 + k * 12))->count == 0) continue;
-        for (j = 0; j < ((RIEnt*)((char*)self->p1d4 + k * 12))->count; j++) {
-            RIEnt* e = (RIEnt*)((char*)self->p1d4 + k * 12);
-            MTH_tt_Vector3* A = (MTH_tt_Vector3*)(e->A + j * 12);
-            MTH_tt_Vector3* B = (MTH_tt_Vector3*)(e->B + j * 12);
+        for (j = 0; j < self->p1d4[k].count; j++) {
+            A = (MTH_tt_Vector3*)self->p1d4[k].A + j;
+            B = (MTH_tt_Vector3*)self->p1d4[k].B + j;
             fn_80010CE0(&t8, A, B);
-            float len = fn_8001B77C(&t8);
-            if (len > 0.01f) {
+            if (fn_8001B77C(&t8) > 0.01f) {
                 up38.x = 0.0f;
                 up38.y = 0.0f;
                 up38.z = 1.0f;
@@ -322,100 +374,79 @@ extern "C" long fn_802A4910(RVis* self, void** out) {
                 MTH_Vec3CrossProduct(&up38, &d2c, &rt20);
                 MTH_Vec3NormalizeEqual(&up38);
                 fn_80015FD4(&up38, &up38, -self->f1e4);
-                {
-                    register const MTH_tt_Vector3* _s = &rt20;
-                    register MTH_tt_Vector3* _d0 = &rt[0];
-                    register MTH_tt_Vector3* _d1 = &rt[1];
-                    register MTH_tt_Vector3* _d2 = &rt[2];
-                    register MTH_tt_Vector3* _d3 = &rt[3];
-                    asm {
-                        psq_l f1, 0(_s), 0, 0
-                        psq_l f0, 8(_s), 1, 0
-                        psq_st f1, 0(_d0), 0, 0
-                        psq_st f0, 8(_d0), 1, 0
-                        psq_st f1, 0(_d1), 0, 0
-                        psq_st f0, 8(_d1), 1, 0
-                        psq_st f1, 0(_d2), 0, 0
-                        psq_st f0, 8(_d2), 1, 0
-                        psq_st f1, 0(_d3), 0, 0
-                        psq_st f0, 8(_d3), 1, 0
-                    }
-                }
+                RV_VecCopy(&rt[0], &rt20);
+                RV_VecCopy(&rt[1], &rt20);
+                RV_VecCopy(&rt[2], &rt20);
+                RV_VecCopy(&rt[3], &rt20);
             }
-            MTH_M_VecCopy(&q[0], A);
+            RV_VecCopy(&q[0], A);
             MTH_Vec3Add(&q[1], A, &up38);
             MTH_Vec3Add(&q[2], B, &up38);
-            MTH_M_VecCopy(&q[3], B);
-            unsigned long w1e0 = (unsigned long)self->w1e0;
-            MTH_M_VecCopy((MTH_tt_Vector3*)out[0], &q[0]);
-            MTH_M_VecCopy((MTH_tt_Vector3*)out[1], &rt[0]);
-            ((K3D_geometric_tt_UV_*)out[2])->operator=(*(K3D_geometric_tt_UV_*)&uv[0]);
-            ((unsigned long*)out[3])[0] = w1e0;
+            RV_VecCopy(&q[3], B);
+            unsigned long col = (unsigned long)self->w1e0;
+            RV_VecCopy((MTH_tt_Vector3*)out[0], &q[0]);
+            RV_VecCopy((MTH_tt_Vector3*)out[1], &rt[0]);
+            ((K3D_geometric_tt_UV_*)out[2])[0] = uv[0];
+            ((unsigned long*)out[3])[0] = col;
             if (j == 0) {
-                MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[0] + 0x0c), &q[1]);
+                RV_VecCopy((MTH_tt_Vector3*)out[0] + 1, &q[1]);
             } else {
-                MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[0] + 0x0c), &prev);
+                RV_VecCopy((MTH_tt_Vector3*)out[0] + 1, &prev);
             }
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[1] + 0x0c), &rt[1]);
-            ((K3D_geometric_tt_UV_*)((char*)out[2] + 0x08))->operator=(*(K3D_geometric_tt_UV_*)&uv[2]);
-            ((unsigned long*)out[3])[1] = w1e0;
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[0] + 0x18), &q[2]);
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[1] + 0x18), &rt[2]);
-            ((K3D_geometric_tt_UV_*)((char*)out[2] + 0x10))->operator=(*(K3D_geometric_tt_UV_*)&uv[4]);
-            ((unsigned long*)out[3])[2] = w1e0;
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[0] + 0x24), &q[3]);
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)out[1] + 0x24), &rt[3]);
-            ((K3D_geometric_tt_UV_*)((char*)out[2] + 0x18))->operator=(*(K3D_geometric_tt_UV_*)&uv[6]);
-            ((unsigned long*)out[3])[3] = w1e0;
-            out[0] = (char*)out[0] + 0x30;
-            out[1] = (char*)out[1] + 0x30;
-            out[2] = (char*)out[2] + 0x20;
-            out[3] = (char*)out[3] + 0x10;
-            MTH_M_VecCopy(&prev, &q[2]);
+            RV_VecCopy((MTH_tt_Vector3*)out[1] + 1, &rt[1]);
+            ((K3D_geometric_tt_UV_*)out[2])[1] = uv[1];
+            ((unsigned long*)out[3])[1] = col;
+            RV_VecCopy((MTH_tt_Vector3*)out[0] + 2, &q[2]);
+            RV_VecCopy((MTH_tt_Vector3*)out[1] + 2, &rt[2]);
+            ((K3D_geometric_tt_UV_*)out[2])[2] = uv[2];
+            ((unsigned long*)out[3])[2] = col;
+            RV_VecCopy((MTH_tt_Vector3*)out[0] + 3, &q[3]);
+            RV_VecCopy((MTH_tt_Vector3*)out[1] + 3, &rt[3]);
+            ((K3D_geometric_tt_UV_*)out[2])[3] = uv[3];
+            ((unsigned long*)out[3])[3] = col;
+            out[0] = (MTH_tt_Vector3*)out[0] + 4;
+            out[1] = (MTH_tt_Vector3*)out[1] + 4;
+            out[2] = (K3D_geometric_tt_UV_*)out[2] + 4;
+            out[3] = (unsigned long*)out[3] + 4;
+            RV_VecCopy(&prev, &q[2]);
         }
     }
     return 1;
 }
 
 // ---- 0x802A4CA4: derive the stream sizes from the count at 0x1dc.
-// NONMATCHING: 81% register allocation of the stream sizes
 extern "C" void fn_802A4CA4(RVis* self) {
-    unsigned long n = self->n1dc;
     self->n1f0 = 1;
     self->w208 = 0;
-    self->n1f4 = n * 4;
-    self->n1f8 = n * 6;
-    self->n1fc = n * 2;
+    self->n1f4 = self->n1dc * 4;
+    self->n1f8 = self->n1dc * 6;
+    self->n1fc = self->n1dc * 2;
 }
 
-// ---- 0x802A4CD4: one-time init of the static stream state, then the per-frame fill. Returns the fill result.
-// NONMATCHING: 94% register allocation of the static pool init
+// ---- 0x802A4CD4: one-time init of the static stream state (function-local static guarded by lbl_8054E230),
+//      then the per-frame fill. Returns the fill result.
 extern "C" long fn_802A4CD4(RVis* self) {
     if (!lbl_8054E230) {
-        RBuf* b = (RBuf*)lbl_804C1FD0;
-        unsigned long z = 0;
-        b->w00 = z; b->w04 = z; b->w08 = z; b->w0c = z;
-        b->w10 = z; b->w14 = z; b->w18 = z; b->w1c = z;
-        b->p20 = (void*)z;
-        b->b24 = (unsigned char)z;
-        b->p28 = (char*)z;
-        b->w2c = z;
-        b->w30 = z;
+        lbl_804C1FD0.w00 = 0; lbl_804C1FD0.w04 = 0; lbl_804C1FD0.w08 = 0; lbl_804C1FD0.w0c = 0;
+        lbl_804C1FD0.w10 = 0; lbl_804C1FD0.w14 = 0; lbl_804C1FD0.w18 = 0; lbl_804C1FD0.w1c = 0;
+        lbl_804C1FD0.p20 = 0;
+        lbl_804C1FD0.b24 = 0;
+        lbl_804C1FD0.p28 = 0;
+        lbl_804C1FD0.w2c = 0;
+        lbl_804C1FD0.w30 = 0;
         lbl_8054E230 = 1;
     }
     if (self->n1f4 == 0) return 0;
     self->p1d0->idx = self->h204;
     fn_802A4650(self, 0);
-    RBuf* pool = (RBuf*)lbl_804C1FD0;
     unsigned long local[4];
-    if (!fn_802A4684(self, pool, local)) return 0;
-    long r30 = fn_802A4910(self, (void**)local);
-    fn_802A484C(self, pool);
-    return r30;
+    if (!fn_802A4684(self, &lbl_804C1FD0, local)) return 0;
+    long r = fn_802A4910(self, (void**)local);
+    fn_802A484C(self, &lbl_804C1FD0);
+    return r;
 }
 
 // ---- 0x802A4DC4: clear the draw state, draw the mask, run the fill and hand the result to the video root.
-// NONMATCHING: 96% virtual call and root store register allocation
 extern "C" long fn_802A4DC4(RVis* self, void* unused, unsigned long p3) {
     *(unsigned long*)(lbl_8054E178 + 0x434) = 0;
     *(unsigned long*)(lbl_8054E178 + 0x444) = 0;
@@ -428,17 +459,26 @@ extern "C" long fn_802A4DC4(RVis* self, void* unused, unsigned long p3) {
     *(unsigned long*)(lbl_8054E178 + 0x464) = 0;
     DrawCurrentMaskOr__3K3DFUl(lbl_8054E178, 0x800);
     long r = fn_802A4CD4(self);
-    if (self->p20 == 0) return 0;
-    if (r == 0) return 0;
-    unsigned long local = (unsigned long)self->p20;
-    ((void (*)(void*, unsigned long, void*, void*, unsigned long))VSlot(lbl_8054E178, 0xd4))(
-        lbl_8054E178, p3, self->p1cc, &local, 1);
+    if (self->p20 == 0 || r == 0) return 0;
+    RBuf* local = self->p20;
+    ((K3D_vt*)lbl_8054E178)->f51(p3, self->p1cc, &local, 1);
     return 1;
 }
 
 // ---- 0x802A4E98: constructor of the render object (base ctor, sub-objects, pool-backed bounding box).
-// NONMATCHING: 80% pool growth registers; flag word 0xC42F5 folded to a constant instead of rlwinm
+//      The BV_OOBox comes from the TOOdynpool at lbl_8054DB48 (inlined "new BV_OOBox"): try every page, else
+//      allocate a new page (header 0x10 rounded to the pool alignment + perBlock items of 0x28 bytes, free list
+//      0,1,2..,-1), append it to the page vector (grow x1.5+4, at most x2, at least 4) and allocate from it.
+// NONMATCHING: 98.7% self and the zero/offset/page temporary swap saved registers r29/r30 (logic verified)
 extern "C" RVis* fn_802A4E98(RVis* self) {
+    RHold* h;
+    RPage* pg;
+    void* q;
+    void* p;
+    unsigned long i;
+    unsigned long size;
+    unsigned long hdr;
+    unsigned long align;
     __ct__10K3D_visualFv(self);
     self->vptr = lbl_804715E0;
     self->p20 = 0;
@@ -454,70 +494,61 @@ extern "C" RVis* fn_802A4E98(RVis* self) {
     memset(self->p24, 0, 0x24);
     MTH_SetDefaultBox((MTH_tt_Box*)self->p24);
 
-    RHold* h = (RHold*)lbl_8054DB48;
-    unsigned long i;
-    BV_OOBox* obj = 0;
+    h = (RHold*)lbl_8054DB48;
     for (i = 0; i < h->count; i++) {
-        obj = (BV_OOBox*)h->pools[i]->po_AllocItem();
-        if (obj) goto found;
+        p = h->pools[i]->po_AllocItem();
+        if (p) { q = p; goto found; }
     }
     {
-        unsigned long r26 = h->align;
-        unsigned long pb = h->perBlock;
-        unsigned long rem = 0x10 - (0x10 / r26) * r26;
-        unsigned long r27 = 0x10 + (rem ? (r26 - rem) : 0);
-        unsigned long size = r27 + pb * 0x28;
-        RHeap* hp = fn_80007368(lbl_804A807C);
-        RItem* nb = (RItem*)fn_800401B0(lbl_804A807C, size, r26, hp->w24);
-        if (nb) {
-            unsigned long* hw = (unsigned long*)nb;
-            hw[0] = 0;
-            hw[1] = h->perBlock;
-            hw[2] = 0;
-            char* q = (char*)nb + r27;
-            RItem* it = (RItem*)(q ? q : (char*)nb + 0x10);
-            hw[3] = (unsigned long)it;
-            RItem* cur = it;
-            unsigned long m1 = h->perBlock - 1;
-            for (unsigned long n = 0; n < m1; n++) {
-                cur->next = (long)(n + 1);
-                cur = (RItem*)((char*)cur + 0x28);
+        align = h->align;
+        unsigned long rem = 0x10 % align;
+        hdr = (rem ? (align - rem) : 0) + 0x10;
+        size = hdr + h->perBlock * 0x28;
+        pg = (RPage*)fn_800401B0(lbl_804A807C, size, align, fn_80007368(lbl_804A807C)->w24);
+        if (pg) {
+            char* items;
+            unsigned long pb = h->perBlock;
+            pg->freeHead = 0;
+            pg->cap = pb;
+            pg->used = 0;
+            items = (char*)pg + hdr;
+            if (items) pg->items = items;
+            else pg->items = (char*)pg + 0x10;
+            char* it = pg->items;
+            for (unsigned long k = 0; k < pb - 1; k++) {
+                *(unsigned long*)it = k + 1;
+                it += 0x28;
             }
-            cur->next = -1;
+            *(long*)it = -1;
         }
         long ok;
-        if (h->pools != 0 && h->count != h->cap) {
-            ok = 1;
-        } else {
+        if (h->pools == 0 || h->count == h->cap) {
             unsigned long cap = h->cap;
             unsigned long nc = cap * 3 / 2 + 4;
-            unsigned long mx = cap * 2;
-            if (nc > mx) nc = mx;
+            if (nc > cap * 2) nc = cap * 2;
             if (nc < 4) nc = 4;
             ok = fn_800179D0(h, nc);
+        } else {
+            ok = 1;
         }
         if (ok) {
-            RPoolHdr** pl = h->pools;
-            unsigned long cnt = h->count;
-            pl[cnt] = (RPoolHdr*)nb;
-            unsigned long nc2 = h->count + 1;
-            if (nc2 > h->cap) fn_800179D0(h, nc2);
-            h->count = nc2;
+            h->pools[h->count] = (RPoolHdr*)pg;
+            size = h->count + 1;
+            if (size > h->cap) fn_800179D0(h, size);
+            h->count = size;
         }
-        RPoolHdr** pl2 = h->pools;
-        unsigned long cnt2 = h->count;
-        obj = (BV_OOBox*)pl2[cnt2 - 1]->po_AllocItem();
+        unsigned long last = h->count - 1;
+        q = h->pools[last]->po_AllocItem();
     }
 found:
-    if (obj) __ct__8BV_OOBoxFv(obj);
+    BV_OOBox* obj = q ? (BV_OOBox*)__ct__8BV_OOBoxFv(q) : (BV_OOBox*)q;
     self->bv14 = (BV_BoundingVolume*)obj;
     SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(&self->gi4c, (BV_BoundingVolume*)obj);
-    unsigned long flags = 0xC42F5;
-    flags &= ~4UL;
-    flags &= ~0x80UL;
+    self->w60 = 0xC42F5;
+    self->w60 &= ~4UL;
+    self->w60 &= ~0x80UL;
     self->b11a = 1;
     self->b119 = 3;
-    self->w60 = flags;
     self->b11e = 0;
     return self;
 }
@@ -535,16 +566,13 @@ extern "C" RVis* fn_802A511C(RVis* self, short del) {
 }
 
 // ---- 0x802A5198: drop the format object and the stream pointer.
-// NONMATCHING: 95.5% vptr reloaded through r0 instead of r3
 extern "C" long fn_802A5198(RVis* self) {
-    RA* a = self->p1cc;
-    if (a) {
-        ((void (*)(void*, unsigned long))VSlot(a, 8))(a, 1);
+    if (self->p1cc) {
+        delete (RDel*)self->p1cc;
         self->p1cc = 0;
     }
     if (self->p20) {
-        unsigned char m = self->mode;
-        if ((unsigned char)(m - 1) <= 1) fn_80275464(RootDev());
+        if (self->mode == 1 || self->mode == 2) fn_80275464(RootDev(), self->p20);
         self->p20 = 0;
     }
     if (self->p1d0) {
@@ -573,33 +601,27 @@ extern "C" void fn_802A5248(RVis* self) {
 }
 
 // ---- 0x802A52D0: release, then the virtual delete when the check passes.
-// NONMATCHING: 91% vptr reloaded early
 extern "C" void fn_802A52D0(RVis* self) {
     if (fn_80031E0C(self)) {
         fn_802A5248(self);
-        if (self) ((void (*)(void*, unsigned long))VSlot(self, 8))(self, 1);
+        delete (RDel*)self;
     }
 }
 
 // ---- 0x802A532C: OR the masks of the table entries; 0x2002 on a missing table.
-// NONMATCHING: 95% register allocation of the mask loop
+// NONMATCHING: 99.4% table pointer / count registers swapped in the loop (logic verified)
 extern "C" unsigned long fn_802A532C(RVis* self) {
     RTab* t = self->p10c;
     unsigned long mask = 0;
     if (t == 0 || t->h02 == 0) return 0x2002;
     if (self->p1d0 == 0) return 0x2002;
     if (t->en0c) fn_8022AC14(t);
-    unsigned long cnt = self->n1f0;
-    if (cnt != 0) {
+    for (unsigned long i = 0; i < (unsigned long)self->n1f0; i++) {
         RTab* t2 = self->p10c;
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < cnt; i++, off += 4) {
-            RIdx* e = (RIdx*)((char*)self->p1d0 + off);
-            RMask* m;
-            if (e->idx >= t2->h02) m = (RMask*)t2->arr[t2->h02 - 1];
-            else m = (RMask*)t2->arr[e->idx];
-            if (m) mask |= m->m18;
-        }
+        RMask* m;
+        if (self->p1d0[i].idx >= t2->h02) m = (RMask*)t2->arr[t2->h02 - 1];
+        else m = (RMask*)t2->arr[self->p1d0[i].idx];
+        if (m) mask |= m->m18;
     }
     return mask;
 }
@@ -611,57 +633,44 @@ extern "C" long fn_802A5414(RVis* self) {
     return 0x1b;
 }
 
-// ---- 0x802A544C: fill the index stream (types 1, 2, 4 = byte, half, word; 6 entries per vertex).
-// NONMATCHING: 87% register allocation of the per-case index values (logic verified).
+// ---- 0x802A544C: fill the index stream (types 1, 2, 4 = byte, half, word; 6 entries per quad).
 extern "C" void fn_802A544C(RVis* self) {
     RB* b = *(self->p1cc->pc);
-    unsigned long i;
-    unsigned long base = 0;
     unsigned char* p8 = b->p14;
-    for (i = 0; i < self->n1dc; i++) {
+    for (unsigned long i = 0; i < self->n1dc; i++) {
         switch (b->w0c) {
-        case 1: {
-            unsigned char* d = (unsigned char*)p8;
-            d[0] = (unsigned char)base;
-            d[1] = (unsigned char)(base + 1);
-            d[2] = (unsigned char)(base + 2);
-            d[3] = (unsigned char)(base + 2);
-            d[4] = (unsigned char)(base + 3);
-            d[5] = (unsigned char)base;
+        case 1:
+            p8[0] = i * 4;
+            p8[1] = i * 4 + 1;
+            p8[2] = i * 4 + 2;
+            p8[3] = i * 4 + 2;
+            p8[4] = i * 4 + 3;
+            p8[5] = i * 4;
             p8 += 6;
             break;
-        }
-        case 2: {
-            unsigned short* d = (unsigned short*)p8;
-            d[0] = (unsigned short)base;
-            d[1] = (unsigned short)(base + 1);
-            d[2] = (unsigned short)(base + 2);
-            d[3] = (unsigned short)(base + 2);
-            d[4] = (unsigned short)(base + 3);
-            d[5] = (unsigned short)base;
+        case 2:
+            ((unsigned short*)p8)[0] = i * 4;
+            ((unsigned short*)p8)[1] = i * 4 + 1;
+            ((unsigned short*)p8)[2] = i * 4 + 2;
+            ((unsigned short*)p8)[3] = i * 4 + 2;
+            ((unsigned short*)p8)[4] = i * 4 + 3;
+            ((unsigned short*)p8)[5] = i * 4;
             p8 += 12;
             break;
-        }
-        case 4: {
-            unsigned long* d = (unsigned long*)p8;
-            d[0] = base;
-            d[1] = base + 1;
-            d[2] = base + 2;
-            d[3] = base + 2;
-            d[4] = base + 3;
-            d[5] = base;
+        case 4:
+            ((unsigned long*)p8)[0] = i * 4;
+            ((unsigned long*)p8)[1] = i * 4 + 1;
+            ((unsigned long*)p8)[2] = i * 4 + 2;
+            ((unsigned long*)p8)[3] = i * 4 + 2;
+            ((unsigned long*)p8)[4] = i * 4 + 3;
+            ((unsigned long*)p8)[5] = i * 4;
             p8 += 0x18;
             break;
         }
-        default:
-            break;
-        }
-        base += 4;
     }
 }
 
 // ---- 0x802A5540: create the stream objects and the vertex-format state; returns 1 on success.
-// NONMATCHING: 84% carry-based format select and register allocation
 extern "C" long fn_802A5540(RVis* self) {
     if (self->n1d8 == 0 || self->n1dc == 0) return 0;
     if (self->n1f4 == 0) return 0;
@@ -683,16 +692,14 @@ extern "C" long fn_802A5540(RVis* self) {
     void* o = fn_800400DC(lbl_804A807C, 0x2c, hp->w24);
     if (o) o = fn_80275D18(o, 1, 1, 0);
     self->p1cc = (RA*)o;
-    self->p1cc->w14 &= 0x00FFFFFF;
-    unsigned long fmt = (self->n1f8 >= 0x100) ? 2 : 1;
-    ((void (*)(void*, unsigned long, unsigned long, unsigned long, long, unsigned long))VSlot(self->p1cc, 0x14))(
-        self->p1cc, 0, self->n1f8, fmt, -1, 0);
+    unsigned long fmt = ((unsigned long)self->n1f8 < 0x100) ? 1 : 2;
+    self->p1cc->b14 = 0;
+    ((RA_vt*)self->p1cc)->f3(0, self->n1f8, fmt, -1, 0);
     fn_802A544C(self);
     return 1;
 }
 
 // ---- 0x802A56CC: finish the object (format, index, table) and record the vertex count from the virtual at 0x4c.
-// NONMATCHING: 95% vptr reloaded early
 extern "C" void fn_802A56CC(RVis* self, void* p4) {
     if (*(void**)((char*)p4 + 0xc0)) fn_8022ABB4(*(void**)((char*)p4 + 0xc0));
     fn_802A5760(self);
@@ -700,17 +707,15 @@ extern "C" void fn_802A56CC(RVis* self, void* p4) {
     fn_802A4CA4(self);
     fn_802A5540(self);
     if (self->p1d0) self->p1d0->idx = self->h204;
-    long r = ((long (*)(void*, unsigned long, unsigned long))VSlot(self, 0x4c))(self, 0, 0);
+    long r = ((RVis_vt*)self)->f17(0, 0);
     *(long*)((char*)p4 + 0x10) = r;
 }
 
 // ---- 0x802A5760: release the stream and reset the write mask bits.
-// NONMATCHING: 99.8% register allocation of the reset
 extern "C" void fn_802A5760(RVis* self) {
     RA* a = self->p1cc;
     if (a && a->h10) fn_802762D4(a);
-    unsigned char m = self->mode;
-    if ((unsigned char)(m - 1) <= 1 && self->p20) {
+    if ((self->mode == 1 || self->mode == 2) && self->p20) {
         RBuf* p = self->p20;
         p->w1c = (p->w1c & 0xC0000000) | 0x3FFFFFFF;
     }

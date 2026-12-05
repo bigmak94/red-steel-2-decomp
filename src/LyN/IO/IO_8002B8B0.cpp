@@ -1,6 +1,9 @@
 // IO (BIG file archive / stream engine) functions, 0x8002B8B0-0x8002CC1C: big-endian header and
 // key helpers (STD_Endns, BIG_Endns), BIG::ReadFileHeader and its async variant, the BIG stream
 // position and throttle globals, the TOOvector<Ul> table loader, and the buffered Priv_Read* helpers.
+// BIG::ReadFatFiles walks the FAT blocks (12-byte BIG_tt_FatDesc_ at BIG +0x18EC) and converts the 0xC8-byte
+// disc file records into 0x54-byte BIG_tt_File_ entries (BIG +0x18E4), 0x200 records per read.
+// fn_8002C1A4 is the packed-stream (LZO1X) block loader used by the buffered reader (fn_8002C4E8/C710/C82C).
 // Streams: lbl_8054DC34 = reader mode (0 = read the cursor memory directly, non-zero = fn_8002CA14
 // copies from the live buffer). lbl_8054DC54 = cursor, lbl_8054DC50 = buffer base, lbl_8054DC80 = position.
 #include "LyN/lyn.h"
@@ -21,6 +24,34 @@ struct BIG_tt_FileHeader_ {
     unsigned long w0, w1, w2, w3, w4;  // +0x00 .. +0x10, big-endian words
     i64_ pos;                          // +0x14
     unsigned long w7;                  // +0x1C
+};
+
+struct BIG_tt_FatDesc_ {               // 12 bytes, one per FAT block (big-endian on disc)
+    unsigned long n;                   // +0 files in this block
+    i64_ next;                         // +4 position of the next block
+};
+
+struct BIG_tt_File_ {                  // 0x54 bytes, in-memory file entry (BIG +0x18E4)
+    char name[0x40];                   // +0x00
+    unsigned long f40;                 // +0x40
+    unsigned long key;                 // +0x44
+    i64_ pos;                          // +0x48 (hi == 0xFFFFFFFF: no data)
+    unsigned short f50;                // +0x50
+};
+
+struct BIG_tt_DiskFile_ {              // 0xC8 bytes, file entry as stored in the FAT (big-endian)
+    char name[0x58];                   // +0x00 (0x40 used)
+    unsigned long f58;                 // +0x58
+    char pad5C[0x64 - 0x5C];
+    unsigned long key;                 // +0x64
+    i64_ pos;                          // +0x68
+    unsigned short f70;                // +0x70
+    char pad72[0xC8 - 0x72];
+};
+
+class TOOsarray {
+public:
+    void SetFastMode(unsigned long mode);
 };
 
 struct BIG_AsyncCB_ {
@@ -54,15 +85,29 @@ public:
     virtual void v20();
     virtual void v21(void* tbl, unsigned char* dst, unsigned long off,
                      unsigned long avail, unsigned long len);          // slot 0x5C
+    void ReadFatFiles();
     void ReadFileHeader(i64_ pos, BIG_tt_FileHeader_* hdr);
     void b_ReadFileHeaderAsync(i64_ pos, BIG_tt_FileHeader_* hdr, void* cb);
+
+    char pad004[0x408 - 0x4];
+    TOOsarray* f408;                   // +0x408 key -> file index set
+    char pad40C[0x418 - 0x40C];
+    unsigned long f418;                // +0x418 number of FAT blocks
+    char pad41C[0x420 - 0x41C];
+    i64_ f420;                         // +0x420 position of the first FAT block
+    char pad428[0x438 - 0x428];
+    unsigned long f438;                // +0x438 number of files
+    char pad43C[0x18E4 - 0x43C];
+    BIG_tt_File_* f18E4;               // +0x18E4 file entries
+    char pad18E8[0x18EC - 0x18E8];
+    BIG_tt_FatDesc_* f18EC;            // +0x18EC FAT block descriptors
 };
 
 template <class T, class U, int N>
 class TOOvector {
 public:
     bool SetMaxSize(unsigned long n);
-    void* data;                        // +0x00
+    T* data;                           // +0x00
     unsigned long count;               // +0x04
     unsigned long max;                 // +0x08
 };
@@ -78,6 +123,7 @@ extern unsigned long lbl_8054DC4C;
 extern unsigned long lbl_8054DC5C;
 extern unsigned long lbl_8054DC70;
 extern unsigned long lbl_8054DC74;
+extern unsigned long lbl_8054DC78;
 extern unsigned long lbl_8054DC7C;
 extern unsigned long lbl_8054DC80;     // stream position
 extern unsigned long lbl_8054D0E8;     // buffer size
@@ -94,24 +140,114 @@ extern char lbl_804A5790[0x100];       // BIG stream context
 extern TOOvector<unsigned long, unsigned long, 0> lbl_804A57B4;   // table of big-endian words
 extern char lbl_804A807C[0x480];       // heap manager
 
+extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long user);
+extern "C" void fn_800403C4(void* heap, void* p);
+extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" char* fn_8003C164(char* d, const char* s, unsigned long n);   // strncpy
+extern "C" void fn_8002B620(BIG* self, unsigned long key, i64_* pos);
 extern "C" void fn_802AB9F8(void* dst, void* src, unsigned long n);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_8002C0E4(TOOvector<unsigned long, unsigned long, 0>* v, unsigned long n);
 extern "C" i64_ fn_8002B628(BIG* self, unsigned long v);
 extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, unsigned long a);
-extern "C" void fn_8002C1A4(unsigned long a, unsigned long b, unsigned long c);
+extern "C" void fn_8002C1A4(unsigned long dst, unsigned long skip, unsigned long init);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+void LZO1X_Decompress(unsigned char* src, unsigned long srcLen, unsigned char* dst, unsigned long* outLen);
 extern "C" void fn_8002C710(unsigned long n);
 extern "C" void fn_8002CA14(void* dst, unsigned long size);
 
-// NONMATCHING: 76% argument copy and word order differ
+
+inline unsigned long STD_Endns32(unsigned long v) {
+    return __lwbrx(&v, 0);
+}
+
 i64_ STD_Endns(i64_ v) {
-    unsigned long hi = v.hi;
-    i64_ r;
-    r.hi = __lwbrx(&hi, 0);
-    unsigned long lo = v.lo;
-    r.lo = __lwbrx(&lo, 0);
+    i64_ r = v;
+    r.hi = STD_Endns32(r.hi);
+    r.lo = STD_Endns32(r.lo);
     return r;
+}
+
+inline unsigned short STD_Endns16(unsigned short v) {
+    return __lhbrx(&v, 0);
+}
+
+// The nested helper and the by-value i64_ wrapper only reproduce the target's stack-slot order.
+inline unsigned long STD_Endns32b(unsigned long v) {
+    return STD_Endns32(v);
+}
+
+inline void STD_EndnsTo64(i64_& d, i64_ s) {
+    d = STD_Endns(s);
+}
+
+// Locals are declared up front in this order to get the target's register allocation.
+void BIG::ReadFatFiles() {
+    unsigned long n;
+    BIG_tt_File_* dst;
+    BIG_tt_DiskFile_* src;
+    unsigned long fat;
+    unsigned long first;
+    unsigned long done;
+    unsigned long total;
+    unsigned long remaining;
+    BIG_tt_DiskFile_* buf;
+    BIG_tt_File_* e;
+    unsigned long i;
+    unsigned long chunk;
+    i64_ pos;
+
+    buf = (BIG_tt_DiskFile_*)fn_800400DC(lbl_804A807C, 0x200 * sizeof(BIG_tt_DiskFile_), 1);
+    memset(buf, 0, 0x200 * sizeof(BIG_tt_DiskFile_));
+    f408->SetFastMode(1);
+    first = 0;
+    fat = 0;
+    pos = f420;
+    remaining = f438;
+    total = 0;
+    while (fat < f418) {
+        i64_ p = pos;
+        Seek(&p, 1);
+        v5(&f18EC[fat], sizeof(BIG_tt_FatDesc_));
+        BIG_tt_FatDesc_* d = &f18EC[fat];
+        d->n = STD_Endns32(d->n);
+        STD_EndnsTo64(d->next, d->next);
+        n = f18EC[fat].n;
+        if (remaining < n) {
+            n = remaining;
+        }
+        for (done = 0; done < n; done += chunk) {
+            chunk = n - done > 0x200 ? 0x200 : n - done;
+            v5(buf, chunk * sizeof(BIG_tt_DiskFile_));
+            e = &f18E4[first + done];
+            for (i = 0; i < chunk; i++) {
+                src = &buf[i];
+                dst = &e[i];
+                fn_8003C164(dst->name, src->name, 0x40);
+                dst->name[0x3F] = 0;
+                dst->f40 = STD_Endns32b(src->f58);
+                dst->key = STD_Endns32(src->key);
+                STD_EndnsTo64(dst->pos, src->pos);
+                dst->f50 = STD_Endns16(src->f70);
+            }
+        }
+        total += f18EC[fat].n;
+        remaining -= f18EC[fat].n;
+        if (total > f438) {
+            total = f438;
+        }
+        for (unsigned long j = first; j < total; j++) {
+            if (f18E4[j].pos.hi != 0xFFFFFFFF) {
+                i64_ q = f18E4[j].pos;
+                fn_8002B620(this, f18E4[j].key, &q);
+            }
+        }
+        first += f18EC[fat].n;
+        pos = f18EC[fat++].next;
+    }
+    f408->SetFastMode(0);
+    fn_800403C4(lbl_804A807C, buf);
 }
 
 void BIG_Endns(BIG_tt_FileHeader_& h);
@@ -124,22 +260,21 @@ void BIG::ReadFileHeader(i64_ pos, BIG_tt_FileHeader_* hdr) {
     BIG_Endns(*hdr);
 }
 
-// NONMATCHING: 84% field temporaries and frame layout differ (stmw vs stw r31)
+// Four explicit temporaries declared in reverse order give the target's stack slots; the last two
+// fields use the inline helper.
 void BIG_Endns(BIG_tt_FileHeader_& h) {
-    unsigned long t;
-    t = h.w0;
-    h.w0 = __lwbrx(&t, 0);
-    t = h.w1;
-    h.w1 = __lwbrx(&t, 0);
-    t = h.w2;
-    h.w2 = __lwbrx(&t, 0);
-    t = h.w3;
-    h.w3 = __lwbrx(&t, 0);
-    t = h.w4;
-    h.w4 = __lwbrx(&t, 0);
+    unsigned long t3, t2, t1, t0;
+    t0 = h.w0;
+    h.w0 = __lwbrx(&t0, 0);
+    t1 = h.w1;
+    h.w1 = __lwbrx(&t1, 0);
+    t2 = h.w2;
+    h.w2 = __lwbrx(&t2, 0);
+    t3 = h.w3;
+    h.w3 = __lwbrx(&t3, 0);
+    h.w4 = STD_Endns32(h.w4);
     h.pos = STD_Endns(h.pos);
-    t = h.w7;
-    h.w7 = __lwbrx(&t, 0);
+    h.w7 = STD_Endns32(h.w7);
 }
 
 void ReadFileHeaderAsyncCB(long, void* p) {
@@ -148,11 +283,11 @@ void ReadFileHeaderAsyncCB(long, void* p) {
     ((void (*)())s->cb)();
 }
 
-// NONMATCHING: 81% argument copies scheduled differently
+// NONMATCHING: 95% position copies: target stores the high word first (scheduling/registers)
 void BIG::b_ReadFileHeaderAsync(i64_ pos, BIG_tt_FileHeader_* hdr, void* cb) {
+    i64_ p = pos;
     lbl_8054DC28.hdr = hdr;
     lbl_8054DC28.cb = cb;
-    i64_ p = pos;
     Seek(&p, 1);
     i64_ q = pos;
     v6(hdr, 0x20, &q, ReadFileHeaderAsyncCB, &lbl_8054DC28);
@@ -166,7 +301,6 @@ extern "C" unsigned long fn_8002BE14() {
     return lbl_8054DC80;
 }
 
-// NONMATCHING: 91% mode/sub switch lowered differently; mask ops match
 extern "C" unsigned long fn_8002BE1C(unsigned long v, unsigned long sub, unsigned long mode) {
     switch (mode) {
     case 5:
@@ -175,21 +309,21 @@ extern "C" unsigned long fn_8002BE1C(unsigned long v, unsigned long sub, unsigne
         case 1: return (v | 0xFFF00000) & 0xFBEFFFFF;
         case 3: return (v | 0xFFF00000) & 0xFBFFFFFF;
         }
-        return 0;
+        break;
     case 7:
         switch (sub) {
         case 2: return (v | 0xFFF00000) & 0xFADFFFFF;
         case 1: return (v | 0xFFF00000) & 0xFAEFFFFF;
         case 3: return (v | 0xFFF00000) & 0xFAFFFFFF;
         }
-        return 0;
+        break;
     case 4:
         switch (sub) {
         case 2: return (v | 0xFFF00000) & 0xFCDFFFFF;
         case 1: return (v | 0xFFF00000) & 0xFCEFFFFF;
         case 3: return (v | 0xFFF00000) & 0xFCFFFFFF;
         }
-        return 0;
+        break;
     case 6:
         return v;
     case 3:
@@ -198,36 +332,33 @@ extern "C" unsigned long fn_8002BE1C(unsigned long v, unsigned long sub, unsigne
         case 1: return (v | 0xFFF00000) & 0xFDEFFFFF;
         case 3: return (v | 0xFFF00000) & 0xFDFFFFFF;
         }
-        return 0;
+        break;
     case 2:
         switch (sub) {
         case 2: return (v | 0xFFF00000) & 0xFEDFFFFF;
         case 1: return (v | 0xFFF00000) & 0xFEEFFFFF;
         case 3: return (v | 0xFFF00000) & 0xFEFFFFFF;
         }
-        return 0;
+        break;
     case 1:
         switch (sub) {
         case 2: return (v | 0xFFF00000) & 0xFFDFFFFF;
         case 1: return (v | 0xFFF00000) & 0xFFEFFFFF;
         case 3: return v | 0xFFF00000;
         }
-        return 0;
+        break;
     }
     return 0;
 }
 
-// NONMATCHING: 94% loop induction (byte offset vs index) differs
+// Reads the block table from the staging buffer: [0] = count, then one packed size per block.
 extern "C" void fn_8002C038() {
     unsigned long tmp = lbl_8054DC64[0];
     unsigned long n = __lwbrx(&tmp, 0);
     unsigned long bytes = (n + 1) << 2;
     fn_8002C0E4(&lbl_804A57B4, n);
-    unsigned long off = 0;
     for (unsigned long i = 0; i < n; i++) {
-        unsigned long t = lbl_8054DC64[i + 1];
-        *(unsigned long*)((char*)lbl_804A57B4.data + off) = __lwbrx(&t, 0);
-        off += 4;
+        lbl_804A57B4.data[i] = STD_Endns32(*(unsigned long*)((char*)lbl_8054DC64 + (i + 1) * 4));
     }
     lbl_8054DC70 -= bytes;
     lbl_8054DC74 += bytes;
@@ -241,24 +372,97 @@ extern "C" void fn_8002C0E4(TOOvector<unsigned long, unsigned long, 0>* v, unsig
 }
 
 template <class T, class U, int N>
-// UNVERIFIED: template member; the checker has no target symbol for it
 bool TOOvector<T, U, N>::SetMaxSize(unsigned long n) {
-    if (n == max) {
-        return true;
+    if (n != max) {
+        if (count > n) {
+            count = n;
+        }
+        T* p = (T*)fn_800404E8(&lbl_804A807C, data, n * 4);
+        if (n != 0 && p == 0) {
+            return false;
+        }
+        data = p;
+        max = n;
     }
-    if (count > n) {
-        count = n;
-    }
-    void* p = fn_800404E8(&lbl_804A807C, data, n * 4);
-    if (n != 0 && p == 0) {
-        return false;
-    }
-    data = p;
-    max = n;
     return true;
 }
 
-// NONMATCHING: 99% register swap in one branch
+// NONMATCHING: 99.8% registers r3/r6 swapped in the whole-block skip branch
+// Packed-stream block loader. The stream is a list of blocks of at most 0x3FFFC bytes whose packed sizes
+// are in lbl_804A57B4 (0 = stored block). lbl_8054DC64 = staging buffer of packed data (lbl_8054D0E8 bytes),
+// lbl_8054DC74 = read offset in it, lbl_8054DC70 = bytes left in it, lbl_8054DC78 = bytes fetched from the
+// source (total lbl_8054DC44), lbl_8054DC68 = current block. Unpacks the current block to
+// lbl_8054DC50 + dst, dropping its first `skip` bytes; init = start of stream (reads the block table first).
+extern "C" void fn_8002C1A4(unsigned long dst, unsigned long skip, unsigned long init) {
+    unsigned long outLen = 0;
+    long packed = 1;
+    if (init) {
+        lbl_8054DC78 = 0;
+        lbl_8054DC70 = 0;
+        lbl_8054DC74 = 0;
+        lbl_804A57B4.SetMaxSize(0x20);
+        fn_8002C0E4(&lbl_804A57B4, 1);
+        lbl_804A57B4.data[0] = lbl_8054DC44 > 0x3FFFC ? 0x3FFFC : lbl_8054DC44;
+        if (lbl_8054DC64 == 0) {
+            unsigned long size = lbl_8054D0E8;
+            unsigned long* h = (unsigned long*)fn_80007368(lbl_804A807C);
+            lbl_8054DC64 = (unsigned long*)fn_800401B0(lbl_804A807C, size, 0x20, h[9]);
+        }
+    } else {
+        if (lbl_804A57B4.data[lbl_8054DC68] == 0) {
+            packed = 0;
+            unsigned long left = lbl_8054DC44 - lbl_8054DC78;
+            lbl_804A57B4.data[lbl_8054DC68] = left < 0x3FFFC ? left : 0x3FFFC;
+        }
+        if (skip >= 0x3FFFC) {
+            if (lbl_804A57B4.data[lbl_8054DC68] > lbl_8054DC70) {
+                lbl_8054DC78 += lbl_804A57B4.data[lbl_8054DC68] - lbl_8054DC70;
+                lbl_8054DC70 = 0;
+                lbl_8054DC74 = 0;
+            } else {
+                lbl_8054DC70 -= lbl_804A57B4.data[lbl_8054DC68];
+                lbl_8054DC74 += lbl_804A57B4.data[lbl_8054DC68];
+            }
+            lbl_8054DC68++;
+            fn_8002C1A4(dst, skip - 0x3FFFC, 0);
+            return;
+        }
+    }
+    if (lbl_8054DC70 < lbl_804A57B4.data[lbl_8054DC68]) {
+        if (lbl_8054DC70 != 0) {
+            fn_802AB9F8(lbl_8054DC64, (unsigned char*)lbl_8054DC64 + lbl_8054DC74, lbl_8054DC70);
+        }
+        unsigned long n = 0x3FFFC - lbl_8054DC70;
+        lbl_8054DC74 = 0;
+        if (lbl_8054DC44 - lbl_8054DC78 < n) {
+            n = lbl_8054DC44 - lbl_8054DC78;
+        }
+        lbl_8054DC3C->v21(lbl_804A5790, (unsigned char*)lbl_8054DC64, lbl_8054DC78, n, lbl_8054DC70);
+        lbl_8054DC78 += n;
+        lbl_8054DC70 += n;
+    }
+    if (init) {
+        fn_8002C038();
+        fn_8002C1A4(dst, skip, 0);
+        return;
+    }
+    if (packed) {
+        LZO1X_Decompress((unsigned char*)lbl_8054DC64 + lbl_8054DC74, lbl_804A57B4.data[lbl_8054DC68],
+                         lbl_8054DC50 + dst, &outLen);
+    } else {
+        outLen = lbl_804A57B4.data[lbl_8054DC68];
+        memcpy(lbl_8054DC50 + dst, (unsigned char*)lbl_8054DC64 + lbl_8054DC74, lbl_804A57B4.data[lbl_8054DC68]);
+    }
+    lbl_8054DC70 -= lbl_804A57B4.data[lbl_8054DC68];
+    lbl_8054DC74 += lbl_804A57B4.data[lbl_8054DC68];
+    if (skip != 0) {
+        fn_802AB9F8(lbl_8054DC50, lbl_8054DC50 + skip, outLen - skip);
+    }
+    lbl_8054DC6C = outLen + dst - skip;
+    lbl_8054DC40 += outLen - skip;
+    lbl_8054DC68++;
+}
+
 extern "C" unsigned long fn_8002C4E8(BIG* self, unsigned long x, unsigned long mode) {
     unsigned long v1 = 0;
     lbl_8054DC38 = x;
@@ -287,9 +491,9 @@ extern "C" unsigned long fn_8002C4E8(BIG* self, unsigned long x, unsigned long m
             if (lbl_8054DC60 != 0) {
                 fn_8002C1A4(0, 0, 1);
             } else {
-                unsigned long m = lbl_8054D0E8 > lbl_8054DC44 ? lbl_8054DC44 : lbl_8054D0E8;
+                unsigned long m = lbl_8054D0E8 <= lbl_8054DC44 ? lbl_8054D0E8 : lbl_8054DC44;
                 self->v21(lbl_804A5790, lbl_8054DC50, 0, m, 0);
-                lbl_8054DC40 = lbl_8054D0E8 > lbl_8054DC44 ? lbl_8054DC44 : lbl_8054D0E8;
+                lbl_8054DC40 = lbl_8054D0E8 <= lbl_8054DC44 ? lbl_8054D0E8 : lbl_8054DC44;
             }
             lbl_8054DC54 = lbl_8054DC50;
             lbl_8054DC34 = lbl_8054DC30;
@@ -323,13 +527,15 @@ void BIG_Throttle() {
     }
 }
 
-// NONMATCHING: 99% register allocation (r30/r31)
+// NONMATCHING: 99.4% register allocation (r7/r8 for the buffer base and offset)
 extern "C" void fn_8002C710(unsigned long n) {
     unsigned long limit = (lbl_8054DC60 != 0) ? lbl_8054DC6C : lbl_8054D0E8;
     unsigned long off = (unsigned long)(lbl_8054DC54 - lbl_8054DC50);
     if (n + off > limit) {
-        unsigned long len = limit - off;
-        unsigned long avail = lbl_8054DC7C - lbl_8054DC40;
+        unsigned long avail;
+        unsigned long len;
+        len = limit - off;
+        avail = lbl_8054DC7C - lbl_8054DC40;
         unsigned long m = lbl_8054D0E8 - len;
         if (m < avail) {
             avail = m;
@@ -353,7 +559,7 @@ extern "C" void fn_8002C710(unsigned long n) {
     }
 }
 
-// NONMATCHING: 97% register allocation (r30/r31), CR save
+// NONMATCHING: 98.6% register allocation (the asm trap makes CW keep temporaries in r29-r31)
 extern "C" void fn_8002C82C(long n) {
     if (n == 0) {
         return;
@@ -377,13 +583,11 @@ extern "C" void fn_8002C82C(long n) {
     lbl_8054DC40 += rem;
     if (lbl_8054DC60 != 0) {
         if (lbl_8054DC40 < lbl_8054DC7C) {
-            fn_8002C1A4(rem, 0, 0);
+            fn_8002C1A4(0, rem, 0);
         }
     } else {
         unsigned long rest = lbl_8054DC44 - lbl_8054DC40;
-        if (rest >= lbl_8054D0E8) {
-            rest = lbl_8054D0E8;
-        }
+        rest = rest < lbl_8054D0E8 ? rest : lbl_8054D0E8;
         if (rest != 0) {
             lbl_8054DC3C->v21(lbl_804A5790, lbl_8054DC50, lbl_8054DC40, rest, 0);
             lbl_8054DC40 += rest;
@@ -440,10 +644,8 @@ unsigned char Priv_Readi8(void** cur, unsigned char mode, const char* name) {
     return v;
 }
 
-// NONMATCHING: 97% stack slot / register allocation of the 16-bit temporary
 short Priv_Readi16(void** cur, unsigned char mode, const char* name) {
-    unsigned short v = 0;
-    unsigned short tmp;
+    short v = 0;
     if (mode == 1) {
         long f = 0;
         if (lbl_8054DC34 > 1) {
@@ -459,12 +661,11 @@ short Priv_Readi16(void** cur, unsigned char mode, const char* name) {
     if (lbl_8054DC34 != 0) {
         fn_8002CA14(&v, 2);
     } else if (cur != 0) {
-        unsigned short* p = (unsigned short*)*cur;
+        short* p = (short*)*cur;
         v = *p;
         *cur = (char*)p + 2;
     }
-    tmp = v;
-    return (short)__lhbrx(&tmp, 0);
+    return STD_Endns16(v);
 }
 
 // Defined after its callers (fn_8002C964, Priv_Readi8, Priv_Readi16): they call it out of line.
