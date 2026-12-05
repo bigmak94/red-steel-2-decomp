@@ -38,7 +38,7 @@ extern "C" void MTH_CurveDestroyFile__FP12MTH_tt_Curve(void* curve);
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
 extern "C" float MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(const void* curve, float f);
 extern "C" unsigned long fn_801D3548(void* curve, long n);
-extern "C" double PSVECMag(const void* v);
+extern "C" float PSVECMag(const void* v);
 extern "C" void fn_80010CE0(void* out, const void* in, const void* m);
 extern "C" float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(const void* a, const void* b);
 extern "C" void SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(void* micro, float& f);
@@ -47,7 +47,7 @@ extern "C" unsigned long GetOutputFromRouting__4SLibFUl(void* slib, unsigned lon
 extern "C" void* pt_GetMicroOrientation__4SLibFl(void* slib, long ch);
 extern "C" void* pt_GetMicroPosition__4SLibFl(void* slib, long ch);
 extern "C" void* GetGroupInsert__4SLibFUll(void* slib, unsigned long n, long k);
-extern "C" long iGetiVolFromfVol__4SLibFf(void* self, float f);
+extern "C" long iGetiVolFromfVol__4SLibFf(float f);   // static SLib::iGetiVolFromfVol(float)
 extern "C" void fn_801BDF08(void* self);
 extern "C" void* __ct__19SLib_insert_dopplerFv(void* self);
 extern "C" float fn_80016250(float x);           // fabs
@@ -130,8 +130,8 @@ public:
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
     unsigned long flags;                          // +0x04
     SLib_insert* ins;                             // +0x08
-    unsigned long state;                          // +0x0C
-    unsigned long value;                          // +0x10
+    long state;                                   // +0x0C
+    long value;                                   // +0x10
     float f14;                                    // +0x14
 };
 
@@ -169,16 +169,18 @@ struct SLib_ginsert_ {
 
 // ---------------------------------------------------------------- SLib_insert_instance_3dVolume
 
-// NONMATCHING: 87% branch layout of the tail (cror/bge forms, this->ins reloads); logic follows the asm
+#define INS3 ((SLib_3dVol_ins_*)ins)
+
+// NONMATCHING: 99.2% the crv[axis] test loads as addi+lwzx in the target (add+lwz here); logic verified block by block
+
 long SLib_insert_instance_3dVolume::i_AxisComputing(SLib_instance* inst, const MTH_tt_Vector3* v1, const MTH_tt_Vector3* v2, long axis) {
-    SLib_3dVol_ins_* ins3 = (SLib_3dVol_ins_*)ins;
     float f28 = 1.0f;
-    float f31 = ins3->rng[axis][0];
-    float f30 = ins3->rng[axis][1];
-    float f29 = ins3->rng[axis][2];
+    float f31 = INS3->rng[axis][0];
+    float f30 = INS3->rng[axis][1];
+    float f29 = INS3->rng[axis][2];
     float tmp[3];
-    fn_80010CE0(tmp, v2, v1);
     float val;
+    fn_80010CE0(tmp, v2, v1);
     switch (axis) {
     case 0:
         val = fn_80016250(MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(tmp, (char*)inst + 0xE4));
@@ -192,34 +194,32 @@ long SLib_insert_instance_3dVolume::i_AxisComputing(SLib_instance* inst, const M
     default:
         return 0;
     }
-    if (!ins3->crv[axis]) {
-        void* g = GetGroupInsert__4SLibFUll(PFL(void*, inst, 0x4), PFL(unsigned long, inst, 0x19C), 2);
+    if (!INS3->crv[axis]) {
+        SLib_ginsert_* g = (SLib_ginsert_*)GetGroupInsert__4SLibFUll(PFL(void*, inst, 0x4), PFL(unsigned long, inst, 0x19C), 2);
         if (g) {
-            SLib_ginsert_* gi = (SLib_ginsert_*)g;
-            f31 = SLib_Blend<float>(f31, gi->fc * ((SLib_3dVol_ins_*)ins)->rng[axis][0], gi->f8);
-            f30 = SLib_Blend<float>(f30, gi->f10 * ((SLib_3dVol_ins_*)ins)->rng[axis][1], gi->f8);
-            f29 = SLib_Blend<float>(f29, gi->f14 * ((SLib_3dVol_ins_*)ins)->rng[axis][2], gi->f8);
-            f28 = gi->f18;
+            f31 = SLib_Blend<float>(INS3->rng[axis][0], g->fc * INS3->rng[axis][0], g->f8);
+            f30 = SLib_Blend<float>(INS3->rng[axis][1], g->f10 * INS3->rng[axis][1], g->f8);
+            f29 = SLib_Blend<float>(INS3->rng[axis][2], g->f14 * INS3->rng[axis][2], g->f8);
             if (f30 < f31 || f29 < f30) {
-                f31 = ((SLib_3dVol_ins_*)ins)->rng[axis][0];
-                f30 = ((SLib_3dVol_ins_*)ins)->rng[axis][1];
-                f29 = ((SLib_3dVol_ins_*)ins)->rng[axis][2];
+                f31 = INS3->rng[axis][0];
+                f30 = INS3->rng[axis][1];
+                f29 = INS3->rng[axis][2];
             }
+            f28 = g->f18;
         }
-        if (val > f31) return 0;
-        if (val > f30) {
-            float x = fn_801BC674(f31 / val);
-            float t = 1000.0f * x;
-            t = t * PFL(float, PFL(void*, inst, 0x4), 0x9DC);
-            t = t * ins3->k44[axis];
-            t = t * f28;
+        if (val <= f31) return 0;
+        if (val <= f30) {
+            float t = 1000.0f * fn_801BC674(f31 / val);
+            t *= PFL(float, PFL(void*, inst, 0x4), 0x9DC);
+            t *= INS3->k44[axis];
+            t *= f28;
             return (long)(0.5f + t);
         }
         if (f29 > 0.0f) {
             f28 = f28 * PFL(float, PFL(void*, inst, 0x4), 0x9DC);
-            float t1 = fn_80016250(f28 - 1.0f);
-            if (t1 >= 0.0000001f) {
-                f28 = f28 * ins3->k44[axis];
+            float v;
+            if (!(fn_80016250(f28 - 1.0f) < 0.0000001f)) {
+                f28 = f28 * INS3->k44[axis];
                 if (!(fn_80016250(f18 - f28) < 0.0000001f
                     && fn_80016250(a[0][axis] - f31) < 0.0000001f
                     && fn_80016250(a[2][axis] - f30) < 0.0000001f
@@ -232,17 +232,16 @@ long SLib_insert_instance_3dVolume::i_AxisComputing(SLib_instance* inst, const M
                     a[3][axis] = r / (f29 - f30);
                     a[4][axis] = r;
                 }
-                return iGetiVolFromfVol__4SLibFf((char*)this + axis * 4, a[3][axis] * (f30 - val) + a[4][axis]);
+                v = a[3][axis] * (f30 - val) + a[4][axis];
+            } else {
+                v = INS3->k50[axis] * (f30 - val) + INS3->k5c[axis];
             }
-            return iGetiVolFromfVol__4SLibFf((char*)ins + axis * 4, ins3->k50[axis] * (f30 - val) + ins3->k5c[axis]);
+            return iGetiVolFromfVol__4SLibFf(v);
         }
-        return iGetiVolFromfVol__4SLibFf((char*)ins + axis * 4, ins3->k5c[axis]);
-    } else {
-        float* lim = (float*)ins3->crv[axis];
-        SLib_Clamp<float>(val, lim[0], lim[1]);
-        float r = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(ins3->crv[axis], val);
-        return (long)(100.0f * r + 0.5f);
+        return iGetiVolFromfVol__4SLibFf(INS3->k5c[axis]);
     }
+    SLib_Clamp<float>(val, ((float*)INS3->crv[axis])[0], ((float*)INS3->crv[axis])[1]);
+    return (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(INS3->crv[axis], val) + 0.5f);
 }
 
 extern "C" void fn_801BF9E0() {}
@@ -325,48 +324,55 @@ SLib_insert_instance_doppler::SLib_insert_instance_doppler(SLib_insert* src) {
     flags |= 2;
 }
 
-// NONMATCHING: 86% block layout / float op scheduling differs; logic follows the asm
 void SLib_insert_instance_doppler::Notify(SLib_insert_instance::te_Notification n, void* data, unsigned long ul) {
-    if (n == 0) {
-        gain = 1.0f;
-        return;
-    }
-    if (n != 1) return;
+    SLib_instance* inst = (SLib_instance*)data;
+    long idx;
+    float o1;
     float o2 = 0.0f;
-    long idx = 0;
-    float f28 = 0.0f;
-    float f27 = 0.0f;
-    long r27 = 0;
-    unsigned long mask = GetOutputFromRouting__4SLibFUl((void*)ul, PFL(unsigned long, data, 0x19C));
-    void* micro = GetNextActiveMicro__4SLibFRl((void*)ul, &idx);
-    while (micro) {
-        long chan = PFL(long, micro, 0x4);
-        if (mask & (1UL << chan)) {
-            float o1;
-            float f29 = ProcessDopplerFactor((SLib_instance*)data, chan, &o1, &o2);
-            SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, o1);
-            f28 = f29 * o1 + f28;
-            f27 = f27 + o1;
-            MTH_tt_Curve* c = ((SLib_insert_doppler*)ins)->c18;
-            if (c) {
-                float r = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(c, o2);
-                r27 += (long)(100.0f * r + 0.5f);
+    float sum;
+    float sumW = 0.0f;
+    void* slib;
+    unsigned long mask;
+    void* micro;
+    long vol = 0;
+    switch (n) {
+    case 0:
+        gain = 1.0f;
+        break;
+    case 1: {
+        idx = 0;
+        sum = 0.0f;
+        slib = (void*)ul;
+        mask = GetOutputFromRouting__4SLibFUl(slib, PFL(unsigned long, inst, 0x19C));
+        micro = GetNextActiveMicro__4SLibFRl(slib, &idx);
+        while (micro) {
+            long chan = PFL(long, micro, 0x4);
+            if (mask & (1 << chan)) {
+                float f = ProcessDopplerFactor(inst, chan, &o1, &o2);
+                SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, o1);
+                sum = f * o1 + sum;
+                sumW = sumW + o1;
+                MTH_tt_Curve* c = ((SLib_insert_doppler*)ins)->c18;
+                if (c) {
+                    vol += (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(c, o2) + 0.5f);
+                }
             }
+            micro = GetNextActiveMicro__4SLibFRl(slib, &idx);
         }
-        micro = GetNextActiveMicro__4SLibFRl((void*)ul, &idx);
+        if (sumW) {
+            float v = sum / sumW;
+            gain = v;
+            float& g = PFL(float, inst, 0xA4);
+            g = g * v;
+            if (g < 0.0f) g = 0.0f;
+            else if (g > 10.0f) g = 10.0f;
+        }
+        PFL(unsigned long, inst, 0x78) += vol;
+        break;
     }
-    if (f27 != 0.0f) {
-        float v = f28 / f27;
-        gain = v;
-        float g = PFL(float, data, 0xA4) * v;
-        if (g < 0.0f) g = 0.0f;
-        else if (g > 10.0f) g = 10.0f;
-        PFL(float, data, 0xA4) = g;
     }
-    PFL(unsigned long, data, 0x78) += r27;
 }
 
-// NONMATCHING: 87% block layout and float op scheduling differ; logic follows the asm
 float SLib_insert_instance_doppler::ProcessDopplerFactor(SLib_instance* inst, long idx, float* o1, float* o2) {
     *o1 = 0.0f;
     void* orient = pt_GetMicroOrientation__4SLibFl(PFL(void*, inst, 0x4), idx);
@@ -375,35 +381,32 @@ float SLib_insert_instance_doppler::ProcessDopplerFactor(SLib_instance* inst, lo
     if (!pos) return 1.0f;
     float tmp1[3];
     fn_80010CE0(tmp1, (char*)inst + 0xD8, orient);
-    double lenD = PSVECMag(tmp1);
-    float len = (float)lenD;
+    float len = PSVECMag(tmp1);
     *o1 = len;
-    if (len < 0.00001f) {
+    if (*o1 < 0.00001f) {
         *o1 = 100000.0f;
         return 1.0f;
     }
-    *o1 = 1.0f / len;
+    *o1 = 1.0f / *o1;
     float tmp2[3];
     fn_80010CE0(tmp2, pos, (char*)inst + 0x130);
     *o2 = PSVECMag(tmp2);
     float dot = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(tmp2, tmp1);
     if (dot < 0.0f) *o2 = -*o2;
+    if (((SLib_insert_doppler*)ins)->c1C) {
+        return MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(((SLib_insert_doppler*)ins)->c1C, dot / len);
+    }
+    float num = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(tmp2, tmp1);
+    float den = 300.0f * len - MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(pos, tmp1);
+    float g = den ? num / den : 1.0f;
     SLib_insert_doppler* ds = (SLib_insert_doppler*)ins;
-    if (ds->c1C) {
-        return MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(ds->c1C, dot / len);
-    }
-    float f31 = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(tmp2, tmp1);
-    float d3 = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(pos, tmp1);
-    float den = 300.0f * len - d3;
-    float r = (den == 0.0f) ? 1.0f : f31 / den;
-    float g = r * ds->f0C;
-    g = g * PFL(float, PFL(void*, inst, 0x4), 0x9E0);
-    g = g + 1.0f;
-    if (g >= ds->f10) {
-        if (g > ds->f14) g = ds->f14;
-    } else {
-        g = ds->f10;
-    }
+    g *= ds->f0C;
+    g *= PFL(float, PFL(void*, inst, 0x4), 0x9E0);
+    g += 1.0f;
+    float lo = ds->f10;
+    float hi = ds->f14;
+    if (g < lo) g = lo;
+    else if (g > hi) g = hi;
     return g;
 }
 
@@ -432,8 +435,7 @@ extern "C" void* fn_801C01D0(void* self) {
     return self;
 }
 
-// NONMATCHING: 90% register/stack allocation differs (120 vs 124 bytes); logic follows the asm
-extern "C" void* fn_801C022C(void* self, long flags) {
+extern "C" void* fn_801C022C(void* self, short flags) {
     if (self) {
         SLib_ins_8044F48C_* s = (SLib_ins_8044F48C_*)self;
         void* c = s->curve;
@@ -483,77 +485,77 @@ void SLib_insert_fadein::Load(unsigned char** pp, unsigned long ul) {
     if (ul >= 1) f10 = fn_8002CE54(pp, 2, 0);
 }
 
-// NONMATCHING: 97% scheduling of the curve-init block differs; logic follows the asm
+// NONMATCHING: 98.6% zero-constant register (r6 vs r0) around the vptr store; logic follows the asm
 SLib_insert_instance_fadein::SLib_insert_instance_fadein(SLib_insert* src) {
     flags = 0;
     ins = src;
     state = 0;
     f14 = 0.0f;
     value = 0;
-    MTH_tt_Curve* c = ((SLib_insert_fadein*)src)->curve;
-    if (c) {
-        float lim0 = *(float*)c;
-        f14 = lim0;
-        value = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(c, lim0) + 0.5f);
+    SLib_insert_fadein* in = (SLib_insert_fadein*)src;
+    if (in->curve) {
+        f14 = *(float*)in->curve;
+        value = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(in->curve, f14) + 0.5f);
     }
     flags = 1;
     flags |= 2;
 }
 
-// NONMATCHING: 73% mode-dispatch block layout differs (504 vs 532 bytes); logic follows the asm
+#define FADEIN_CURVE(self) (((SLib_insert_fadein*)(self)->ins)->curve)
+
 void SLib_insert_instance_fadein::Notify(SLib_insert_instance::te_Notification n, void* data, unsigned long ul) {
     SLib_insert_fadein* in = (SLib_insert_fadein*)ins;
-    MTH_tt_Curve* curve = in->curve;
-    if (!curve) return;
-    float* lim = (float*)curve;
-    if ((int)n == 0) {
+    if (!in->curve) return;
+    switch (n) {
+    case 0: {
         state = 0;
-        f14 = lim[0];
-        long v = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(curve, f14) + 0.5f);
+        f14 = *(float*)in->curve;
+        long v = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(in->curve, f14) + 0.5f);
         value = v;
         PFL(unsigned long, data, 0x78) += v;
-        return;
+        break;
     }
-    if ((int)n != 1) return;
-    unsigned long mode = PFL(unsigned long, data, 0x14);
-    if (mode - 2 <= 1) {
-        state = 0;
-        PFL(unsigned long, data, 0x78) += value;
-        return;
-    }
-    if (mode == 0) {
-        state = 0;
-        PFL(unsigned long, data, 0x78) += value;
-        return;
-    }
-    if (mode == 1) {
-        if (state == 0) {
-            state = 1;
-            f14 = lim[0];
-            long v = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(curve, f14) + 0.5f);
-            value = v;
-            PFL(unsigned long, data, 0x78) += v;
-            return;
+    case 1:
+        switch (PFL(long, data, 0x14)) {
+        case 0:
+            state = 0;
+            PFL(unsigned long, data, 0x78) += value;
+            break;
+        case 1:
+            if (state == 0) {
+                state = 1;
+                f14 = *(float*)in->curve;
+                long v = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(in->curve, f14) + 0.5f);
+                value = v;
+                PFL(unsigned long, data, 0x78) += v;
+            } else if (state == 1) {
+                float delta;
+                float dur = in->f10;
+                if (dur) {
+                    delta = PFL(float, PFL(void*, data, 0x4), 0x9D0) * ((((float*)in->curve)[1] - ((float*)in->curve)[0]) / dur);
+                } else {
+                    delta = PFL(float, PFL(void*, data, 0x4), 0x9D0);
+                }
+                f14 = f14 + delta;
+                if (f14 >= ((float*)FADEIN_CURVE(this))[1]) {
+                    f14 = ((float*)FADEIN_CURVE(this))[1];
+                    state = 2;
+                }
+                long v = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADEIN_CURVE(this), f14) + 0.5f);
+                value = v;
+                PFL(unsigned long, data, 0x78) += v;
+            }
+            break;
+        case 4:
+            PFL(unsigned long, data, 0x78) += value;
+            break;
+        case 2:
+        case 3:
+            state = 0;
+            PFL(unsigned long, data, 0x78) += value;
+            break;
         }
-        if (state != 1) return;
-        float delta;
-        if (in->f10 != 0.0f) {
-            delta = PFL(float, PFL(void*, data, 0x4), 0x9D0) * ((lim[1] - lim[0]) / in->f10);
-        } else {
-            delta = PFL(float, PFL(void*, data, 0x4), 0x9D0);
-        }
-        f14 = f14 + delta;
-        if (!(f14 >= lim[1])) {
-            f14 = lim[1];
-            state = 2;
-        }
-        long v = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(curve, f14) + 0.5f);
-        value = v;
-        PFL(unsigned long, data, 0x78) += v;
-        return;
-    }
-    if (mode == 4) {
-        PFL(unsigned long, data, 0x78) += value;
+        break;
     }
 }
 

@@ -366,14 +366,17 @@ extern "C" unsigned long fn_80035308(MTH_tt_Curve* c, float x) {
 // defined after MTH_f32_CurveInterpolateTime (its only caller) so the call stays out of line
 float MTH_f32_CurveP3Get(float x, float* p);
 
-// 0x80035474: value of the key table at time x (with interpolation type of the segment before the key)
-// NONMATCHING: 44% the clamps compile to compare+branch (target uses fsel), and the type-3 sine branch layout differs; logic traced from the asm
+// 0x80035474: value (0..1) of the key table at time x (0..1): find the first key after x, interpolate from the key before
+// it by its type: 1 linear, 2 quadratic ease-in, 3 sine ease (polynomial sine of a 2pi-wrapped phase, a = frequency),
+// 4 square wave (a = frequency), 5 cubic Hermite (MTH_f32_CurveP3Get); the result is clamped to 0..1 with fsel.
+// NONMATCHING: 98.1% register allocation only (sine-polynomial accumulator and the case-1 load order); logic verified block by block
+#define MTH_M_Clamp01(x) ((float)__fsel(1.0f - (x), (float)__fsel((x), (x), 0.0), 1.0))
+#define MTH_M_SinArg(u, a) ((u) * (6.2831855f * (a) + 3.1415927f) + 4.712389f)
 float MTH_f32_CurveInterpolateTime(unsigned long count, float* table, float x) {
     if (table == 0) {
         return 0.0f;
     }
-    float t = (x >= 0.0f) ? x : 0.0f;
-    t = (1.0f - x >= 0.0f) ? t : 1.0f;
+    float t = MTH_M_Clamp01(x);
     MTH_CurveKey* first = (MTH_CurveKey*)table;
     MTH_CurveKey* k = first;
     while ((unsigned short)k->type != 0) {
@@ -385,68 +388,84 @@ float MTH_f32_CurveInterpolateTime(unsigned long count, float* table, float x) {
     if (k == first) {
         return 0.0f;
     }
-    MTH_CurveKey* prev = k - 1;
-    unsigned short type = (unsigned short)prev->type;
-    float d0 = t - prev->t;
+    unsigned long type = (unsigned short)k[-1].type;
     float res = 0.0f;
-    if (type == 1) {
-        res = d0 * ((k->v - prev->v) / (k->t - prev->t));
-    } else if (type == 5) {
-        float u = d0 / (k->t - prev->t);
-        float r = MTH_f32_CurveP3Get(u, (float*)prev);
-        float c = (r >= 0.0f) ? r : 0.0f;
-        return (1.0f - r >= 0.0f) ? c : 1.0f;
-    } else if (type == 2) {
-        float dt = k->t - prev->t;
-        float dv = k->v - prev->v;
-        float u = d0 / dt;
-        res = u * u * dv;
-    } else if (type == 3) {
-        float dt = k->t - prev->t;
-        float u = d0 / dt;
-        float A = 6.2831855f * prev->a + 3.1415927f;
-        float B = u * A + 4.712389f;
-        long n = (long)(B / 6.2831855f);
-        if (B < 0.0f) {
-            n -= 1;
+    float a = k[-1].a;
+    t -= k[-1].t;
+    switch (type) {
+    case 1:
+        res = t * ((k->v - k[-1].v) / (k->t - k[-1].t));
+        break;
+    case 5: {
+        t /= k->t - k[-1].t;
+        float r = MTH_f32_CurveP3Get(t, (float*)&k[-1]);
+        return MTH_M_Clamp01(r);
+    }
+    case 2: {
+        float dt = k->t - k[-1].t;
+        float dv = k->v - k[-1].v;
+        t /= dt;
+        res = t * t;
+        res *= dv;
+        break;
+    }
+    case 3: {
+        float dt = k->t - k[-1].t;
+        t /= dt;
+        long n = (long)(MTH_M_SinArg(t, a) / 6.2831855f);
+        n = (MTH_M_SinArg(t, a) >= 0.0f) ? n : n - 1;
+        float r = MTH_M_SinArg(t, a) - 6.2831855f * (float)n;
+        if (r <= 0.0f || r >= 6.2831855f) {
+            r = 0.0f;
         }
-        float r = B - 6.2831855f * (float)n;
-        r = (r > 0.0f && r < 6.2831855f) ? r : 0.0f;
-        float s;
+        float c1 = 0.16605f;
+        float c2 = 1.0f;
+        float s = 0.00761f;
         if (r <= 3.1415927f) {
             if (r <= 1.5707964f) {
                 float vv = r * r;
-                s = ((0.00761f * vv - 0.16605f) * vv + 1.0f) * r;
+                s = s * vv - c1;
+                s = s * vv + c2;
+                s *= r;
             } else {
                 float v = 1.5707964f - (r - 1.5707964f);
                 float vv = v * v;
-                s = ((0.00761f * vv - 0.16605f) * vv + 1.0f) * v;
+                s = s * vv - c1;
+                s = s * vv + c2;
+                s *= v;
             }
         } else {
             if (r < 4.712389f) {
                 float v = r - 3.1415927f;
                 float vv = v * v;
-                s = -(((0.00761f * vv - 0.16605f) * vv + 1.0f) * v);
+                s = s * vv - c1;
+                s = s * vv + c2;
+                s *= v;
+                s = -s;
             } else {
                 float v = 1.5707964f - (r - 4.712389f);
                 float vv = v * v;
-                s = -(((0.00761f * vv - 0.16605f) * vv + 1.0f) * v);
+                s = s * vv - c1;
+                s = s * vv + c2;
+                s *= v;
+                s = -s;
             }
         }
-        float dv = k->v - prev->v;
-        res = (0.5f * s + 0.5f) * dv;
-    } else if (type == 4) {
-        float dt = k->t - prev->t;
-        float u = d0 / dt;
-        float w = u * (2.0f * prev->a + 1.0f);
-        w = 0.5f + w;
-        long n = (long)w;
-        float f4 = ((n & 1) != 0) ? 1.0f : 0.0f;
-        res = f4 * (k->v - prev->v);
+        res = 0.5f * s + 0.5f;
+        res *= k->v - k[-1].v;
+        break;
     }
-    float v = prev->v + res;
-    float c = (v >= 0.0f) ? v : 0.0f;
-    return (1.0f - v >= 0.0f) ? c : 1.0f;
+    case 4: {
+        t /= k->t - k[-1].t;
+        t *= 2.0f * a + 1.0f;
+        long n = (long)(0.5f + t);
+        float f4 = ((n & 1) != 0) ? 1.0f : 0.0f;
+        res = f4 * (k->v - k[-1].v);
+        break;
+    }
+    }
+    float v = res + k[-1].v;
+    return MTH_M_Clamp01(v);
 }
 
 // 0x8003541C: cubic Hermite evaluation (x in 0..1) from the key pair stored at p (time at p[5], value at p[6])

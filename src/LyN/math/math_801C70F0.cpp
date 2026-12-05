@@ -190,65 +190,83 @@ extern "C" unsigned long fn_801C7974() {
 
 
 // Copy of src into self: the records (stride 0x20, flag bit 0 at +0x18 owns a 0x10-byte block at +0x1C whose four
-// pointers are shared with AddRef) and the two curves; the old contents are released first.
-// NONMATCHING: 79.2% register allocation (this/src in other registers); logic exact
-extern "C" void fn_801C797C(char* self, char* src) {
-    fn_801C7260(self);
-    char* list = *(char**)(self + 0x14);
-    if (list) fn_800403C4(lbl_804A807C, list - 0x10);
-    long count = *(long*)(src + 0x10);
-    *(unsigned long*)(self + 0x14) = 0;
-    *(long*)(self + 0x10) = count;
+// curve pointers are shared with AddRef) and the two curves; the old contents are released first.
+// src is a pointer to CONST: CodeWarrior then lets loads through it move above stores through self and keeps
+// src->list in a register across the record stores (with a non-const src every field is reloaded, 79%).
+struct MTH_tt_Curve;
+struct SLib_micRec {
+    unsigned long a;               // 0x00
+    unsigned long b;               // 0x04
+    float c;                       // 0x08
+    float d;                       // 0x0C
+    float e;                       // 0x10
+    float f;                       // 0x14
+    unsigned long flags;           // 0x18 bit 0: owns blk
+    MTH_tt_Curve** blk;            // 0x1C four curve pointers (0x10 bytes)
+};
+struct SLib_mic_ {
+    char pad0[6];
+    unsigned short flags6;         // 0x06
+    char pad8[8];
+    long count;                    // 0x10
+    SLib_micRec* list;             // 0x14 (array new: 0x10-byte header before it)
+    unsigned long x18;             // 0x18
+    MTH_tt_Curve* c1c;             // 0x1C
+    MTH_tt_Curve* c20;             // 0x20
+};
+extern "C" void fn_801C797C(SLib_mic_* self, const SLib_mic_* src) {
+    fn_801C7260((char*)self);
+    if (self->list) fn_800403C4(lbl_804A807C, (char*)self->list - 0x10);
+    long count = src->count;
+    self->list = 0;
+    self->count = count;
     if (count) {
-        void* alloc = fn_8001CBD8(lbl_804A807C, count * 0x20 + 0x10);
-        *(void**)(self + 0x14) = __construct_new_array(alloc, 0, 0, 0x20, count);
-        memset(*(void**)(self + 0x14), 0, count * 0x20);
-        for (long i = 0, off = 0; i < *(long*)(self + 0x10); i++, off += 0x20) {
-            char* sr = *(char**)(src + 0x14) + off;
-            *(unsigned long*)(*(char**)(self + 0x14) + off + 0x00) = *(unsigned long*)(sr + 0x00);
-            *(unsigned long*)(*(char**)(self + 0x14) + off + 0x04) = *(unsigned long*)(sr + 0x04);
-            *(float*)(*(char**)(self + 0x14) + off + 0x08) = *(float*)(sr + 0x08);
-            *(float*)(*(char**)(self + 0x14) + off + 0x10) = *(float*)(sr + 0x10);
-            *(float*)(*(char**)(self + 0x14) + off + 0x0C) = *(float*)(sr + 0x0C);
-            *(float*)(*(char**)(self + 0x14) + off + 0x14) = *(float*)(sr + 0x14);
-            *(unsigned long*)(*(char**)(self + 0x14) + off + 0x18) = *(unsigned long*)(sr + 0x18);
-            if (*(unsigned long*)(sr + 0x18) & 1) {
-                *(void**)(*(char**)(self + 0x14) + off + 0x1C) = fn_8001CBD8(lbl_804A807C, 0x10);
-                memset(*(void**)(*(char**)(self + 0x14) + off + 0x1C), 0, 0x10);
-                char* sb = *(char**)(sr + 0x1C);
-                if (*(void**)(sb + 0x00)) {
-                    LOA_AddRefToAddress__FPvl(*(void**)(sb + 0x00), 1);
-                    *(unsigned long*)(*(char**)(*(char**)(self + 0x14) + off + 0x1C) + 0x00) = *(unsigned long*)(sb + 0x00);
+        self->list = (SLib_micRec*)__construct_new_array(fn_8001CBD8(lbl_804A807C, count * 0x20 + 0x10), 0, 0, 0x20, count);
+        memset(self->list, 0, self->count * 0x20);
+        for (long i = 0; i < self->count; i++) {
+            self->list[i].a = src->list[i].a;
+            self->list[i].b = src->list[i].b;
+            self->list[i].c = src->list[i].c;
+            self->list[i].e = src->list[i].e;
+            self->list[i].d = src->list[i].d;
+            self->list[i].f = src->list[i].f;
+            self->list[i].flags = src->list[i].flags;
+            if (src->list[i].flags & 1) {
+                self->list[i].blk = (MTH_tt_Curve**)fn_8001CBD8(lbl_804A807C, 0x10);
+                memset(self->list[i].blk, 0, 0x10);
+                if (src->list[i].blk[0]) {
+                    LOA_AddRefToAddress__FPvl(src->list[i].blk[0], 1);
+                    self->list[i].blk[0] = src->list[i].blk[0];
                 }
-                if (*(void**)(sb + 0x04)) {
-                    LOA_AddRefToAddress__FPvl(*(void**)(sb + 0x04), 1);
-                    *(unsigned long*)(*(char**)(*(char**)(self + 0x14) + off + 0x1C) + 0x04) = *(unsigned long*)(sb + 0x04);
+                if (src->list[i].blk[1]) {
+                    LOA_AddRefToAddress__FPvl(src->list[i].blk[1], 1);
+                    self->list[i].blk[1] = src->list[i].blk[1];
                 }
-                if (*(void**)(sb + 0x08)) {
-                    LOA_AddRefToAddress__FPvl(*(void**)(sb + 0x08), 1);
-                    *(unsigned long*)(*(char**)(*(char**)(self + 0x14) + off + 0x1C) + 0x08) = *(unsigned long*)(sb + 0x08);
+                if (src->list[i].blk[2]) {
+                    LOA_AddRefToAddress__FPvl(src->list[i].blk[2], 1);
+                    self->list[i].blk[2] = src->list[i].blk[2];
                 }
-                if (*(void**)(sb + 0x0C)) {
-                    LOA_AddRefToAddress__FPvl(*(void**)(sb + 0x0C), 1);
-                    *(unsigned long*)(*(char**)(*(char**)(self + 0x14) + off + 0x1C) + 0x0C) = *(unsigned long*)(sb + 0x0C);
+                if (src->list[i].blk[3]) {
+                    LOA_AddRefToAddress__FPvl(src->list[i].blk[3], 1);
+                    self->list[i].blk[3] = src->list[i].blk[3];
                 }
             }
         }
     }
-    if (*(void**)(self + 0x1C)) MTH_CurveDestroyFile__FP12MTH_tt_Curve(*(void**)(self + 0x1C));
-    *(unsigned long*)(self + 0x1C) = 0;
-    if (*(void**)(self + 0x20)) MTH_CurveDestroyFile__FP12MTH_tt_Curve(*(void**)(self + 0x20));
-    *(unsigned long*)(self + 0x20) = 0;
-    if (*(void**)(src + 0x1C)) {
-        LOA_AddRefToAddress__FPvl(*(void**)(src + 0x1C), 1);
-        *(unsigned long*)(self + 0x1C) = *(unsigned long*)(src + 0x1C);
+    if (self->c1c) MTH_CurveDestroyFile__FP12MTH_tt_Curve(self->c1c);
+    self->c1c = 0;
+    if (self->c20) MTH_CurveDestroyFile__FP12MTH_tt_Curve(self->c20);
+    self->c20 = 0;
+    if (src->c1c) {
+        LOA_AddRefToAddress__FPvl(src->c1c, 1);
+        self->c1c = src->c1c;
     }
-    if (*(void**)(src + 0x20)) {
-        LOA_AddRefToAddress__FPvl(*(void**)(src + 0x20), 1);
-        *(unsigned long*)(self + 0x20) = *(unsigned long*)(src + 0x20);
+    if (src->c20) {
+        LOA_AddRefToAddress__FPvl(src->c20, 1);
+        self->c20 = src->c20;
     }
-    *(unsigned long*)(self + 0x18) = *(unsigned long*)(src + 0x18);
-    *(unsigned short*)(self + 0x06) = *(unsigned short*)(src + 0x06);
+    self->x18 = src->x18;
+    self->flags6 = src->flags6;
 }
 
 // Copies into a freshly allocated SLib_mic (0x24 bytes); the copy is passed to the object's virtual slot 0x18.
@@ -300,18 +318,19 @@ extern "C" char* __dt__17SLib_mic_instanceFv(char* self, short flag) {
     return self;
 }
 
-// Clamps the sample value of the mic's type-6 object (short at +0x18) to 0..256 into +0x198; -1 into +0x19A.
-// NONMATCHING: 83.7% bit-clamp sequence order differs; logic exact
+// Clamps the sample value of the mic's type-6 object (+0x18, read as a short) to 0..256 into +0x198 with two
+// branchless sign-mask steps; -1 into +0x19A, state +0x230 = 0. Returns 1.
 extern "C" long fn_801C7E20(char* self) {
     char* m = *(char**)(self + 0x0C);
     char* p = (*(unsigned short*)(m + 0x04) == 6) ? m : 0;
-    long v = (short)*(long*)(p + 0x18);
+    short v = *(long*)(p + 0x18);
     *(short*)(self + 0x19A) = -1;
-    *(long*)(self + 0x230) = 0;
-    long c = (short)(v & ~((v >> 16) & 0xFFFF));
-    long d = (short)(0x100 - c);
-    long m2 = (d >> 16) & 0xFFFF;
+    unsigned short m1 = (unsigned short)(v >> 16);
+    short c = v & ~m1;
+    short d = 0x100 - c;
+    unsigned short m2 = (unsigned short)(d >> 16);
     *(short*)(self + 0x198) = (short)((m2 & 0x100) | (c & ~m2));
+    *(long*)(self + 0x230) = 0;
     return 1;
 }
 

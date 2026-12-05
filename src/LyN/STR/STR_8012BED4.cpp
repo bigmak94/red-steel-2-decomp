@@ -319,10 +319,9 @@ extern "C" long fn_8012CC1C(void* obj, long arg1, long arg2) {
     return 0;
 }
 
-// NONMATCHING: 89% the result variable is kept in r31 by the compiler (target keeps it in r0); logic identical
 extern "C" long fn_8012CCB8(void* obj, long arg1) {
-    long var = 0;
     void* t = fn_8012CD10(obj, K3D_material_WiiBrush::spstr_GetClassName());
+    long var = 0;
     if (t != 0) {
         var = fn_8021F714(t, arg1);
     }

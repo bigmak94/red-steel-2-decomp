@@ -2,8 +2,8 @@
 // SLib_prefetch object: vptr +0x00, pending word +0x0C, pointer +0x10 (virtual call arg), record container +0x14
 // (data pointer +0x14, element size +0x18, count +0x20). Container records: entry pointer at +0x04.
 // Prefetch entry: u16 flags at +0x06 (bit 0 = queued), +0x08 / +0x0C words, +0x10 io pointer.
-// SLib_routing object: group array (SLib_group, stride 0x2C) at +0x1100, identifier table +0x2608 (u8, count +0x2604),
-// descriptor pointers +0x2648 / +0x264C, handles +0x2650 / +0x2654, per-group chains +0x1000 / +0x1104 / +0x1404 / +0xB00.
+// SLib_routing object: group array (SLib_group, stride 0x2C) at +0x1100, active channel ids +0x2608 (words holding a u8,
+// count +0x2604), descriptor pointers +0x2648 / +0x264C, handles +0x2650 / +0x2654; full layout in SLib_routing_x_ below.
 #include "LyN/lyn.h"
 
 #define RD(T, p, o) (*(T*)((char*)(p) + (o)))
@@ -55,70 +55,85 @@ extern "C" long iGetiVolFromfVol__4SLibFf(float v);
 extern "C" long fn_801D3BB8(void* group, void* arg);
 
 // ---- 0x801C9374: prefetch descriptor validity check (recursive over child descriptors)
-// NONMATCHING: 83.8% dead r31 branch and operand order in the type-3 loop
 extern "C" long fn_801C9374(void* self, char* d) {
-    if (!pt_GetEntry__13SLib_prefetchCFUl(self, RD(unsigned long, d, 0))) return 0;
-    unsigned short t = RD(unsigned short, d, 4);
-    if (t == 2) {
-        char* n = RD(char*, d, 8);
-        if (n && RD(long, n, 0x14)) return 1;
-        return 0;
-    }
-    if (t == 3) {
-        unsigned long i;
-        for (i = 0; i < RD(unsigned long, d, 0x14); i++) {
-            char** list = RD(char**, d, 0x18);
-            char* recs = RD(char*, d, 0x1C);
-            if (list && list[i] && (RD(unsigned long, recs, i * 0x18 + 0x14) & 0xC)) {
-                if (!fn_801C9374(self, list[i])) return 0;
+    if (pt_GetEntry__13SLib_prefetchCFUl(self, RD(unsigned long, d, 0))) {
+        unsigned short t = RD(unsigned short, d, 4);
+        if (t == 2) {
+            char* n = RD(char*, d, 8);
+            if (n && RD(long, n, 0x14)) return 1;
+            return 0;
+        } else if (t == 3) {
+            // downcast to the type-3 descriptor (children list +0x18, records +0x1C stride 0x18, count +0x14)
+            char* d3 = (unsigned long)t == 3 ? d : 0;
+            unsigned long i;
+            for (i = 0; i < RD(unsigned long, d3, 0x14); i++) {
+                bool used;
+                if (RD(char**, d3, 0x18) && RD(char**, d3, 0x18)[i])
+                    used = (RD(unsigned long, RD(char*, d3, 0x1C) + i * 0x18, 0x14) & 0xC) != 0;
+                else
+                    used = false;
+                if (used) {
+                    if (!fn_801C9374(self, RD(char**, d3, 0x18)[i])) return 0;
+                }
             }
-        }
-        return 1;
-    }
-    if (t == 7) {
-        unsigned long i;
-        for (i = 0; i < RD(unsigned long, d, 0x10); i++) {
-            char* e = RD(char**, d, 0x14)[i];
-            unsigned short et = RD(unsigned short, e, 4);
-            if ((unsigned long)(et - 2) <= 1) {
-                if (!fn_801C9374(self, e)) return 0;
+            return 1;
+        } else if (t == 7) {
+            // downcast to the type-7 descriptor (entries +0x14, count +0x10); only types 2 and 3 are checked
+            char* d7 = (unsigned long)t == 7 ? d : 0;
+            unsigned long i;
+            for (i = 0; i < RD(unsigned long, d7, 0x10); i++) {
+                char* e = RD(char**, d7, 0x14)[i];
+                if ((unsigned long)(RD(unsigned short, e, 4) - 2) <= 1) {
+                    if (!fn_801C9374(self, e)) return 0;
+                }
             }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }
 
 // ---- 0x801C94F4: SLib_prefetch::Reinit
-// NONMATCHING: 95.5% register allocation of the record loop
-extern "C" void Reinit__13SLib_prefetchFv(void* self) {
-    void** vt = *(void***)self;
-    ((void (*)(void*, void*))vt[0x10 / 4])(self, RD(void*, self, 0x10));
-    unsigned long n = RD(unsigned long, self, 0x20);
-    void** arr = (void**)fn_80040290(lbl_804A807C, n << 2);
-    unsigned long i, off;
-    for (i = 0; i < n; i++) arr[i] = (void*)RD(unsigned long, RD(char*, self, 0x14) + i * RD(unsigned long, self, 0x18), 4);
-    fn_80025170((char*)self + 0x14);
+struct SLib_prefetch_ {
+    virtual void f0(); virtual void f1();
+    virtual void Flush(void* p);  // vtable +0x10, called with the +0x10 pointer
+    char pad04[8];
+    unsigned long pending;        // +0x0C bytes queued
+    void* current;                // +0x10
+    struct {                      // +0x14 record container
+        char* data;               // +0x14
+        unsigned long stride;     // +0x18
+        char pad[4];
+        unsigned long count;      // +0x20
+    } recs;
+};
+// NONMATCHING: 97.3% the record walk uses a pointer induction instead of base + offset; logic verified
+extern "C" void Reinit__13SLib_prefetchFv(SLib_prefetch_* self) {
+    self->Flush(self->current);
+    unsigned long n = self->recs.count;
+    char** arr = (char**)fn_80040290(lbl_804A807C, n << 2);
+    unsigned long i;
+    for (i = 0; i < n; i++) arr[i] = RD(char*, self->recs.data + i * self->recs.stride, 4);
+    fn_80025170(&self->recs);
+    unsigned long off;
     for (i = 0, off = 0; i < n; i++, off += 4) {
-        char* e = (char*)RD(void*, arr, off);
+        char** slot = (char**)((char*)arr + off);
+        char* e = *slot;
         if (!e) continue;
         if (RD(unsigned short, e, 6) & 1) {
-            void* io = RD(void*, e, 0x10);
-            if (io) {
-                fn_80025B18((char*)self + 0x14, *(void**)io);
+            if (RD(void*, e, 0x10)) {
+                fn_80025B18(&self->recs, *RD(void**, e, 0x10));
             } else {
                 FreeStorage__21SLib_prefetch_tt_DescFv(e);
                 fn_800403C4(lbl_804A807C, e);
             }
+        } else if (RD(unsigned long, e, 0xC)) {
+            self->pending -= RD(unsigned long, e, 8);
+            if (RD(void*, *slot, 0x10) && RD(void*, RD(void*, *slot, 0x10), 8))
+                PrefetchDestroy__12SLib_io_fileFv(RD(void*, RD(void*, *slot, 0x10), 8));
         } else {
-            if (RD(unsigned long, e, 0xC)) {
-                RD(unsigned long, self, 0xC) -= RD(unsigned long, e, 8);
-                void* io = RD(void*, RD(void*, arr, off), 0x10);
-                if (io && RD(void*, io, 8)) PrefetchDestroy__12SLib_io_fileFv(RD(void*, io, 8));
-            } else {
-                FreeStorage__21SLib_prefetch_tt_DescFv(e);
-                fn_800403C4(lbl_804A807C, e);
-            }
+            FreeStorage__21SLib_prefetch_tt_DescFv(e);
+            fn_800403C4(lbl_804A807C, e);
         }
     }
     fn_80040488(lbl_804A807C, arr);
@@ -137,48 +152,62 @@ extern "C" void Destroy__13SLib_prefetchFv(void* self) {
 }
 
 // ---- 0x801C96C8: SLib_prefetch::u_GetStorageSize (const): min(d->u16_42 * 0x6000, d->+0x58)
-// NONMATCHING: 67.7% limit kept in the result register, layout differs
 extern "C" unsigned long u_GetStorageSize__13SLib_prefetchCFPC9SLib_file(const void* self, char* file) {
-    (void)self;
-    file = RD(char*, file, 8);
-    if (file == 0) return 0;
-    unsigned long v = (unsigned long)RD(unsigned short, file, 0x42) * 0x6000;
-    unsigned long lim = RD(unsigned long, file, 0x58);
-    if (v >= lim) return lim;
-    return v;
+    char* d = RD(char*, file, 8);
+    unsigned long r = 0;
+    if (d) {
+        unsigned long v = (unsigned long)RD(unsigned short, d, 0x42) * 0x6000;
+        r = RD(unsigned long, d, 0x58);
+        if (v < r) r = v;
+    }
+    return r;
 }
 
 // ---- 0x801C96F4: SLib_prefetch::u_GetPendingRequestCount (const)
-// NONMATCHING: 85.5% loop scheduling
 extern "C" unsigned long u_GetPendingRequestCount__13SLib_prefetchCFv(const void* self) {
     unsigned long cnt = 0;
     unsigned long i;
-    char* data = RD(char*, self, 0x14);
-    unsigned long stride = RD(unsigned long, self, 0x18);
     for (i = 0; i < RD(unsigned long, self, 0x20); i++) {
-        char* e = RD(char*, data + i * stride, 4);
+        char* e = RD(char*, RD(char*, self, 0x14) + i * RD(unsigned long, self, 0x18), 4);
         if (e && RD(unsigned long, e, 0xC) == 0 && !(RD(unsigned short, e, 6) & 1)) cnt++;
     }
     if (RD(void*, self, 0x10)) cnt++;
     return cnt;
 }
 
-// ---- 0x801C9768: SLib_routing init (groups, identity matrices, tables). Returns self.
-// NONMATCHING: 85.9% identity matrix init (target uses paired-single stores)
-extern "C" void* fn_801C9768(void* self) {
-    char* s = (char*)self;
+// ---- 0x801C9768: SLib_routing init (groups, send slots, identity matrices, tables). Returns self.
+struct SLib_aux_send_ { unsigned long flags; long amount; long x8; };     // SLib_aux_send, 0xC bytes (flags bit 0 / bit 1)
+struct SLib_child_ {                                                      // polymorphic group child (vptr at +0)
+    virtual void f0(); virtual void f1();
+    virtual SLib_child_* Duplicate();                                     // vtable +0x10
+    virtual void Copy(SLib_child_* src);                                  // vtable +0x14
+    long kind;                                                            // +0x04: per-group key slot (0..2)
+};
+struct SLib_group_ {                                                      // SLib_group, 0x2C bytes
+    unsigned long id;            // +0x00
+    long parent;                 // +0x04 (== id for a root group)
+    long amount;                 // +0x08 (volume, -10000..600)
+    long count;                  // +0x0C children
+    unsigned long flags;         // +0x10 (bit 0: keyed by fn_801C9DFC)
+    void* send[4];               // +0x14 SLib_aux_send*
+    SLib_child_** children;      // +0x24
+    char pad28[4];
+};
+// NONMATCHING: 98.4% register allocation only (self in r26 instead of r31, the other five rotated)
+extern "C" void* fn_801C9768(char* s) {
     RD(long, s, 0x2650) = 0;
     RD(long, s, 0x2654) = 0;
     memset(s + 0x100, 0, 0x700);
     RD(long, s, 0x2648) = 0;
     RD(void*, s, 0x1100) = __construct_new_array(fn_8001CBD8(lbl_804A807C, 0xB10), (void*)__ct__10SLib_groupFv,
                                                  (void*)__dt__10SLib_groupFv, 0x2C, 0x40);
-    unsigned long g, k;
-    for (g = 0; g < 0x40; g++) {
+    long k, g;
+    for (g = 0;
+ g < 0x40; g++) {
         for (k = 0; k < 4; k++) {
             void* p = fn_8001CBD8(lbl_804A807C, 0xC);
             if (p) p = __ct__13SLib_aux_sendFv(p);
-            RD(void*, RD(char*, s, 0x1100) + g * 0x2C, 0x14 + k * 4) = p;
+            RD(SLib_group_*, s, 0x1100)[g].send[k] = p;
         }
     }
     memset(s, 0, 0x80);
@@ -191,17 +220,28 @@ extern "C" void* fn_801C9768(void* self) {
     memset(s + 0x800, 0, 0x100);
     RD(long, s, 0x264C) = 0;
     memset(s + 0x1704, 0, 0xEC0);
-    for (k = 0; k < 16; k++) {
-        float* m = (float*)(s + 0x1734 + k * 0xEC);
-        m[0] = 1.0f;  m[1] = 0.0f;  m[2] = 0.0f;  m[3] = 0.0f;
-        m[4] = 0.0f;  m[5] = 1.0f;  m[6] = 0.0f;  m[7] = 0.0f;
-        m[8] = 0.0f;  m[9] = 0.0f;  m[10] = 1.0f; m[11] = 0.0f;
-        m[12] = 0.0f; m[13] = 0.0f; m[14] = 0.0f; m[15] = 1.0f;
+    unsigned long i;
+    for (i = 0; i < 16; i++) {
+        // 4x4 identity matrix of channel record i (+0x30 in the 0xEC record at +0x1704), paired-single stores
+        register float _t; register float _z = 0.0f; register float _o = 1.0f;
+        register float* _m = (float*)(s + i * 0xEC + 0x1734);
+        asm {
+            ps_merge00 _t, _z, _o
+            ps_merge00 _o, _o, _z
+            psq_st _o, 0x0(_m), 0, 0
+            psq_st _z, 0x8(_m), 0, 0
+            psq_st _t, 0x10(_m), 0, 0
+            psq_st _z, 0x18(_m), 0, 0
+            psq_st _z, 0x20(_m), 0, 0
+            psq_st _o, 0x28(_m), 0, 0
+            psq_st _z, 0x30(_m), 0, 0
+            psq_st _t, 0x38(_m), 0, 0
+        }
     }
     memset(s + 0x2608, 0, 0x10);
     RD(long, s, 0x2604) = 0;
     memset(s + 0x1404, 0, 0x300);
-    return self;
+    return s;
 }
 
 // ---- 0x801C9950: SLib_routing destructor (frees the object when flag > 0)
@@ -221,29 +261,36 @@ extern "C" void __dla__15MEM_Allocator_SFPv(void* p) {
 }
 
 // ---- 0x801C99E0: SLib_routing::b_Create(SLib*)
-// NONMATCHING: 88.9% register choice around the vtable calls
-extern "C" long b_Create__12SLib_routingFP4SLib(void* self, void* slib) {
-    if (RD(void*, self, 0x2648) || RD(void*, self, 0x264C)) {
-        void* b = RD(void*, self, 0x2654);
-        void* a = RD(void*, self, 0x2650);
+// Routing descriptors (+0x2648 / +0x264C): resource objects whose vtable pointer sits at +0x0C.
+struct SLib_routing_desc_ {
+    char pad[0xC];
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5();
+    virtual void f6(); virtual void v24();   // vtable slot +0x24 (called after LOA_Resolve)
+};
+struct SLib_routing_ {
+    char pad[0x2648];
+    SLib_routing_desc_* desc0;   // +0x2648
+    SLib_routing_desc_* desc1;   // +0x264C
+    void* handle0;               // +0x2650
+    void* handle1;               // +0x2654
+};
+extern "C" long b_Create__12SLib_routingFP4SLib(SLib_routing_* self, void* slib) {
+    if (self->desc0 || self->desc1) {
+        void* a = self->handle0;
+        void* b = self->handle1;
         Destroy__12SLib_routingFP4SLib(self, slib);
-        RD(void*, self, 0x2650) = a;
-        RD(void*, self, 0x2654) = b;
+        self->handle0 = a;
+        self->handle1 = b;
     }
-    fn_800312A4(RD(void*, self, 0x2650), (char*)self + 0x2648, (void*)fn_801E98B0, 5, 0);
-    fn_800312A4(RD(void*, self, 0x2654), (char*)self + 0x264C, (void*)fn_801E98B0, 6, 0);
+    fn_800312A4(self->handle0, &self->desc0, (void*)fn_801E98B0, 5, 0);
+    fn_800312A4(self->handle1, &self->desc1, (void*)fn_801E98B0, 6, 0);
     LOA_Resolve__FP3BIGUl(lbl_8054DD80, 0);
-    if (RD(void*, self, 0x2648)) {
-        void* o = RD(void*, self, 0x2648);
-        ((void (*)(void*))(*(void***)((char*)o + 0xC))[0x24 / 4])(o);
-    }
-    if (RD(void*, self, 0x264C)) {
-        void* o = RD(void*, self, 0x264C);
-        ((void (*)(void*))(*(void***)((char*)o + 0xC))[0x24 / 4])(o);
-    }
+    if (self->desc0) self->desc0->v24();
+    if (self->desc1) self->desc1->v24();
     BuildGroupConfigLookupTable__12SLib_routingFv(self);
     return 1;
 }
+
 
 // ---- 0x801C9ABC: SLib_routing::Destroy(SLib*)
 extern "C" void Destroy__12SLib_routingFP4SLib(void* self, void* slib) {
@@ -259,74 +306,69 @@ extern "C" void Destroy__12SLib_routingFP4SLib(void* self, void* slib) {
 }
 
 // ---- 0x801C9B34: apply pending group / channel configuration
-// NONMATCHING: 82.3% float constant scheduling and loop layout
-extern "C" void fn_801C9B34(void* self, void* slib) {
-    unsigned long i;
-    for (i = 0; i < 4; i++) BeforeApply__13SLib_aux_slotFv(RD(void*, slib, 0xA54 + i * 4));
-    memset((char*)self + 0x2608, 0, 0x10);
+// NONMATCHING: 96.4% register allocation only (logic and block layout verified)
+extern "C" void fn_801C9B34(char* self, char* slib) {
+    long i;
+    for (i = 0; i < 4; i++) BeforeApply__13SLib_aux_slotFv(RD(void*, slib + i * 4, 0xA54));
+    memset(self + 0x2608, 0, 0x10);
     RD(long, self, 0x2604) = 0;
     if (RD(void*, self, 0x264C)) {
-        long k = 0;
+        long k;
         unsigned long off = 0;
-        for (; k < RD(long, RD(void*, self, 0x264C), 0x10); k++) {
-            char* list = RD(char*, RD(void*, self, 0x264C), 0x14);
-            unsigned long id = RD(unsigned long, list, off);
-            char* p = (char*)self + id * 0xEC;
+        for (k = 0; k < RD(long, RD(void*, self, 0x264C), 0x10); k++) {
+            char* rec = RD(char*, RD(void*, self, 0x264C), 0x14) + off;
+            unsigned long id = RD(unsigned long, rec, 0);
+            char* p = self + id * 0xEC;
             RD(long, p, 0x1704) = 0;
             RD(unsigned long, p, 0x1708) = id;
             RD(long, p, 0x170C) = -10000;
-            RD(float, p, 0x1710) = lbl_8054FC88;
-            RD(float, p, 0x1718) = lbl_8054FC8C;
-            RD(float, p, 0x1714) = lbl_8054FC88;
-            RD(float, p, 0x171C) = lbl_8054FC8C;
-            RD(float, self, 0x25C4 + id * 4) = lbl_8054F060;
+            RD(float, p, 0x1710) = 0.04362f;
+            RD(float, p, 0x1718) = 0.9962f;
+            RD(float, p, 0x1714) = 0.04362f;
+            RD(float, p, 0x171C) = 0.9962f;
+            RD(float, self + id * 4, 0x25C4) = 0.0f;
             unsigned long n = RD(unsigned long, self, 0x2604);
-            RD(unsigned long, self, 0x2608 + n * 4) = (unsigned char)id;
+            RD(unsigned long, self + n * 4, 0x2608) = (unsigned char)id;
             RD(unsigned long, self, 0x2604) = n + 1;
-            char* r9 = list + off;
-            RD(long, p, 0x170C) = RD(long, r9, 4);
-            RD(float, p, 0x1710) = RD(float, r9, 8);
-            RD(float, p, 0x1718) = RD(float, r9, 0x10);
-            RD(float, p, 0x1714) = RD(float, r9, 0xC);
-            RD(float, p, 0x171C) = RD(float, r9, 0x14);
-            RD(long, p, 0x1720) = RD(long, r9, 0x18);
-            RD(long, p, 0x1724) = RD(long, r9, 0x1C);
+            RD(long, p, 0x170C) = RD(long, rec, 4);
+            RD(float, p, 0x1710) = RD(float, rec, 8);
+            RD(float, p, 0x1718) = RD(float, rec, 0x10);
+            RD(float, p, 0x1714) = RD(float, rec, 0xC);
+            RD(float, p, 0x171C) = RD(float, rec, 0x14);
+            RD(long, p, 0x1720) = RD(long, rec, 0x18);
+            RD(long, p, 0x1724) = RD(long, rec, 0x1C);
             off += 0x20;
         }
     }
     if (RD(void*, self, 0x2648)) {
         void* p24 = RD(void*, RD(void*, self, 0x2648), 0x24);
-        unsigned long i2;
+        long k;
         unsigned long off = 0;
-        for (i2 = 0; i2 < RD(unsigned long, RD(void*, self, 0x2648), 0x10); i2++) {
-            char* list = RD(char*, RD(void*, self, 0x2648), 0x14);
-            char* elem = RD(char*, list, off);
+        for (k = 0; k < RD(long, RD(void*, self, 0x2648), 0x10); k++) {
+            char* elem = RD(char*, RD(char*, RD(void*, self, 0x2648), 0x14), off);
             unsigned long id = RD(unsigned long, elem, 0);
             Copy__10SLib_groupFPC10SLib_group(RD(char*, self, 0x1100) + id * 0x2C, elem);
-            char* base = (char*)self + id * 16;
-            unsigned long j;
-            for (j = 0; j < 4; j++) RD(void*, base, 0xB00 + j * 4) = p24;
-            char* c5 = (char*)self + id * 12;
+            long j;
+            for (j = 0; j < 4; j++) RD(void*, self + id * 16 + j * 4, 0xB00) = p24;
             for (j = 0; j < 3; j++) {
-                RD(long, c5, 0x1404 + j * 4) = 0;
-                RD(void*, c5, 0x1104 + j * 4) = p24;
+                RD(long, self + id * 12 + j * 4, 0x1404) = 0;
+                RD(void*, self + id * 12 + j * 4, 0x1104) = p24;
                 char* grp = RD(char*, self, 0x1100) + id * 0x2C;
-                if ((long)j < RD(long, grp, 0xC)) RD(float, RD(char**, grp, 0x24)[j], 8) = lbl_8054F078;
+                if (j < RD(long, grp, 0xC)) RD(float, RD(char**, grp, 0x24)[j], 8) = 1.0f;
             }
             off += 4;
         }
-        memset((char*)self + 0x100, 0, 0x700);
+        memset(self + 0x100, 0, 0x700);
     }
 }
 
 // ---- 0x801C9D64: group chain membership test (recursive)
-// NONMATCHING: 94.2% tail call layout
+// NONMATCHING: 94.7% one extra blr after the tail call (logic verified)
 extern "C" long fn_801C9D64(void* self, long id, long target) {
     if (target & 0x80000000) return 0;
-    char* g = RD(char*, self, 0x1100) + id * 0x2C;
-    if (RD(long, g, 4) == target) return 1;
-    if (RD(long, g, 4) & 0x80000000) return 0;
-    return fn_801C9D64(self, RD(long, g, 4), target);
+    if (target == RD(SLib_group_*, self, 0x1100)[id].parent) return 1;
+    if (RD(SLib_group_*, self, 0x1100)[id].parent & 0x80000000) return 0;
+    return fn_801C9D64(self, RD(SLib_group_*, self, 0x1100)[id].parent, target);
 }
 
 // ---- 0x801C9DB0: empty function (1 instruction)
@@ -363,95 +405,79 @@ extern "C" void fn_801C9DFC(void* self, long* info, unsigned long key, long val,
     RD(long*, g, 0x114) = info;
 }
 
-// ---- 0x801C9E50: apply one control change (group amount, per-group key table, child lists and send slots)
+// ---- 0x801C9E50: apply one control change (group amount, keyed child list and send slots of group info->id)
 extern "C" void* po_Duplicate__13SLib_aux_sendCFv(const void* self);
-// NONMATCHING: 68.1% branch layout and register allocation (logic follows the asm)
-extern "C" void fn_801C9E50(void* self, char* info, float f, unsigned long key, long val) {
-    if (RD(unsigned long, info, 0) > 0x3F) return;
-    char tmp[0xC];
-    __ct__13SLib_aux_sendFv(tmp);
-    char* group = RD(char*, self, 0x1100) + RD(unsigned long, info, 0) * 0x2C;
-    if (RD(unsigned long, info, 0x10) & 1) {
+extern "C" void fn_801C9E50(char* self, SLib_group_* info, float f, unsigned long key, long val) {
+    if (info->id > 0x3F) return;
+    SLib_aux_send_ tmp;
+    __ct__13SLib_aux_sendFv(&tmp);
+    SLib_group_* group = &RD(SLib_group_*, self, 0x1100)[info->id];
+    if (info->flags & 1) {
         fn_801C9DFC(self, (long*)info, key, val, f);
     } else {
-        long amt = (long)(f * (float)RD(unsigned long, info, 8) + 0.5f);
+        long amt = f * (float)info->amount + 0.5f;
         SLib_Clamp<long>(amt, -10000, 600);
-        RD(long, group, 8) += amt;
+        group->amount += amt;
     }
-    unsigned long k = 0;
-    unsigned long off = 0;
-    for (; (long)k < RD(long, info, 0xC); k++, off += 4) {
-        long gcount = RD(long, group, 0xC);
-        long j = 0;
-        for (; j < gcount; j++) {
-            char* a = RD(char*, RD(void*, group, 0x24), j * 4);
-            char* b = RD(char*, RD(void*, info, 0x24), off);
-            if (RD(long, b, 4) == RD(long, a, 4)) {
-                unsigned long gid = RD(unsigned long, group, 0);
-                unsigned long idA = RD(unsigned long, a, 4);
-                if (RD(unsigned long, (char*)self + gid * 12 + idA * 4, 0x1104) < key) {
-                    RD(unsigned long, (char*)self + gid * 12 + idA * 4, 0x1104) = key;
-                    void** vt = *(void***)a;
-                    ((void (*)(void*, void*))vt[0x14 / 4])(a, b);
+    long k;
+    for (k = 0; k < info->count; k++) {
+        long j;
+        for (j = 0; j < group->count; j++) {
+            if (info->children[k]->kind == group->children[j]->kind) {
+                unsigned long* last = &RD(unsigned long, self + group->id * 12, 0x1104 + group->children[j]->kind * 4);
+                if (*last < key) {
+                    *last = key;
+                    group->children[j]->Copy(info->children[k]);
                 }
                 break;
             }
         }
-        if (j >= gcount) {
-            if (gcount == 0) RD(void*, group, 0x24) = fn_8001CBD8(lbl_804A807C, 4);
-            else RD(void*, group, 0x24) = fn_800404E8(lbl_804A807C, RD(void*, group, 0x24), (gcount + 1) << 2);
-            char* b = RD(char*, RD(void*, info, 0x24), off);
-            unsigned long gid = RD(unsigned long, group, 0);
-            RD(unsigned long, (char*)self + gid * 12 + RD(unsigned long, b, 4) * 4, 0x1104) = key;
-            void** vt = *(void***)b;
-            void* r = ((void* (*)(void*, unsigned long))vt[0x10 / 4])(b, gid * 12);
-            RD(void*, RD(void*, group, 0x24), gcount << 2) = r;
-            RD(unsigned long, group, 0xC) = gcount + 1;
-        }
+        if (j < group->count) continue;
+        if (group->count != 0)
+            group->children = (SLib_child_**)fn_800404E8(lbl_804A807C, group->children, (group->count + 1) << 2);
+        else
+            group->children = (SLib_child_**)fn_8001CBD8(lbl_804A807C, 4);
+        RD(unsigned long, self + group->id * 12 + info->children[k]->kind * 4, 0x1104) = key;
+        group->children[group->count] = info->children[k]->Duplicate();
+        group->count++;
     }
-    for (k = 0, off = 0; k < 4; k++, off += 4) {
-        char* isl = RD(char*, info, 0x14 + off);
-        if (!isl) continue;
-        char* gsl = RD(char*, group, 0x14 + off);
-        if (gsl) {
-            if (RD(unsigned long, gsl, 0) & 1) {
-                if (RD(unsigned long, isl, 0) & 1) {
-                    unsigned long gid = RD(unsigned long, info, 0);
-                    if (RD(unsigned long, (char*)self + gid * 16 + off, 0xB00) < key) {
-                        RD(unsigned long, (char*)self + gid * 16 + off, 0xB00) = key;
-                        Copy__13SLib_aux_sendFPC13SLib_aux_send(gsl, tmp);
+    for (k = 0; k < 4; k++) {
+        if (!info->send[k]) continue;
+        if (group->send[k]) {
+            Copy__13SLib_aux_sendFPC13SLib_aux_send(&tmp, info->send[k]);
+            if (!(tmp.flags & 2)) tmp.amount += info->amount;
+            tmp.amount = f * (float)tmp.amount + 0.5f;
+            if (((SLib_aux_send_*)group->send[k])->flags & 1) {
+                if (((SLib_aux_send_*)info->send[k])->flags & 1) {
+                    unsigned long* last = &((unsigned long(*)[4])(self + 0xB00))[info->id][k];
+
+                    if (*last < key) {
+                        *last = key;
+                        Copy__13SLib_aux_sendFPC13SLib_aux_send(group->send[k], &tmp);
                     }
                 }
+            } else if (((SLib_aux_send_*)info->send[k])->flags & 1) {
+                RD(unsigned long, self + info->id * 16 + k * 4, 0xB00) = key;
+                Copy__13SLib_aux_sendFPC13SLib_aux_send(group->send[k], &tmp);
             } else {
-                Copy__13SLib_aux_sendFPC13SLib_aux_send(tmp, isl);
-                if (!(RD(unsigned long, tmp, 0) & 2)) RD(long, tmp, 4) += RD(long, info, 8);
-                long amt = (long)(f * (float)(unsigned long)RD(long, tmp, 4) + 0.5f);
-                RD(long, tmp, 4) = amt;
-                if (RD(unsigned long, isl, 0) & 1) {
-                    unsigned long gid = RD(unsigned long, info, 0);
-                    RD(unsigned long, (char*)self + gid * 16 + off, 0xB00) = key;
-                    Copy__13SLib_aux_sendFPC13SLib_aux_send(gsl, tmp);
-                } else {
-                    RD(long, gsl, 4) += amt;
-                    RD(unsigned long, gsl, 0) = 0;
-                }
+                ((SLib_aux_send_*)group->send[k])->amount += tmp.amount;
+                ((SLib_aux_send_*)group->send[k])->flags = 0;
             }
         } else {
-            unsigned long gid = RD(unsigned long, info, 0);
-            RD(void*, group, 0x14 + off) = po_Duplicate__13SLib_aux_sendCFv(isl);
-            RD(unsigned long, (char*)self + gid * 16 + off, 0xB00) = key;
+            group->send[k] = po_Duplicate__13SLib_aux_sendCFv(info->send[k]);
+            RD(unsigned long, self + info->id * 16 + k * 4, 0xB00) = key;
         }
     }
-    __dt__13SLib_aux_sendFv(tmp, -1);
+    __dt__13SLib_aux_sendFv(&tmp, -1);
 }
 
 // ---- 0x801CA230: refresh the per-channel vectors / matrix of the active group list
-// NONMATCHING: 90.4% copy scheduling
+// NONMATCHING: 99.7% register swap of the loop counter and the record offset
 extern "C" void fn_801CA230(void* self) {
-    unsigned long k = 0;
-    unsigned long off = 0;
     if (RD(void*, self, 0x264C)) {
-        for (; (long)k < RD(long, RD(void*, self, 0x264C), 0x10); k++) {
+        long k;
+        unsigned long off = 0;
+        for (k = 0; k < RD(long, RD(void*, self, 0x264C), 0x10); k++) {
             char* list = RD(char*, RD(void*, self, 0x264C), 0x14);
             unsigned long id = RD(unsigned long, list, off);
             char* p = (char*)self + id * 0xEC;
@@ -470,141 +496,177 @@ extern signed char lbl_8054E018;                    // one-time init flag for lb
 extern "C" void __construct_array(void* block, void* ctor, void* dtor, unsigned long size, unsigned long count);
 extern "C" void __register_global_object(void* obj, void* dtor, void* reg);
 extern "C" void Clear__13SLib_aux_sendFv(void* self);
-extern "C" unsigned short u_GetGroupUsage__12SLib_routingCFl(const void* self, long gid);
+extern "C" unsigned long u_GetGroupUsage__12SLib_routingCFl(const void* self, long gid);
 template <class T> long SLib_Blend(T a, T b, float t);   // SLib_Blend<long>(long, long, float) -> long
-extern "C" long fn_801CA984(void* self, long id);
+extern "C" long fn_801CA984(char* self, long id);
 extern "C" long fn_801CA8D8(void* self, long id, void* arg);
 extern "C" long i_GetGroupSend__12SLib_routingCFllP13SLib_aux_sendRUl(const void* self, long id, long slot, void* out, unsigned long* flags);
-// NONMATCHING: 73.9% float scheduling of the vector blend and clamp sequence
-extern "C" void fn_801CA2DC(void* self, void* slib) {
+// SLib_routing layout as used by the per-frame update (offsets from the routing object)
+struct SLib_chan_ {                       // 0xEC bytes, 16 of them at +0x1704
+    long x0;                              // +0x00
+    unsigned long id;                     // +0x04
+    long vol;                             // +0x08
+    float gain[4];                        // +0x0C .. +0x18 (defaults 0.04362, 0.04362, 0.9962, 0.9962; scaled once by 1 / gainScale)
+    long x1C, x20;                        // +0x1C, +0x20
+    MTH_tt_Vector3 lastPos;               // +0x24
+    float mtx[16];                        // +0x30 (identity at init)
+    MTH_tt_Vector3 lastVel;               // +0x70
+    MTH_tt_Vector3 pos;                   // +0x7C
+    float srcMtxCopy[16];                 // +0x88
+    MTH_tt_Vector3 vel;                   // +0xC8
+    long xD4;                             // +0xD4
+    void* srcMtx;                         // +0xD8 (copied into +0x88 by fn_80036CC0)
+    MTH_tt_Vector3* srcPos;               // +0xDC
+    MTH_tt_Vector3 oldPos;                // +0xE0
+};
+struct SLib_keyed_ {                      // 0x1C bytes, 0x40 of them at +0x100 (written by fn_801C9DFC)
+    unsigned long key;                    // +0x00
+    char* cur;                            // +0x04 (fade object, type at +0x14)
+    SLib_group_* info;                    // +0x08
+    float t;                              // +0x0C
+    unsigned long key2;                   // +0x10
+    SLib_group_* info2;                   // +0x14
+    float t2;                             // +0x18
+};
+struct SLib_routing_x_ {
+    unsigned short usage[0x40];           // +0x0000
+    char x80[0x80];                       // +0x0080
+    SLib_keyed_ keyed[0x40];              // +0x0100
+    char* cur[0x40];                      // +0x0800
+    long from[0x40];                      // +0x0900
+    long prevAmount[0x40];                // +0x0A00
+    unsigned long sendKey[0x40][4];       // +0x0B00
+    char xF00[0x100];                     // +0x0F00
+    long user[0x40];                      // +0x1000
+    SLib_group_* groups;                  // +0x1100
+    unsigned long childKey[0x40][3];      // +0x1104
+    long childOut[0x40][3];               // +0x1404
+    SLib_chan_ chan[16];                  // +0x1704
+    float gainScale[16];                  // +0x25C4
+    unsigned long nActive;                // +0x2604
+    unsigned long active[16];             // +0x2608
+    void* desc0;                          // +0x2648 (group list: count +0x10, SLib_group** +0x14)
+    void* desc1;                          // +0x264C (channel list: count +0x10, 0x20-byte records +0x14)
+};
+// d = a - b (paired singles)
+#define SLIB_M_VecSub(d, a, b) { register float* _d = (float*)(d); register float* _a = (float*)(a); register float* _b = (float*)(b); \
+    register float b0, a0, d0, b1, a1, d1; \
+    asm { psq_l b0, 0(_b), 0, 0; psq_l a0, 0(_a), 0, 0; ps_sub d0, a0, b0; psq_st d0, 0(_d), 0, 0; \
+          psq_l a1, 8(_a), 1, 0; psq_l b1, 8(_b), 1, 0; ps_sub d1, a1, b1; psq_st d1, 8(_d), 1, 0 } }
+// d = s (paired singles, two register temporaries)
+#define SLIB_M_VecCopy2(d, s) { register float* _d = (float*)(d); register float* _s = (float*)(s); register float c0, c1; \
+    asm { psq_l c0, 0(_s), 0, 0; psq_l c1, 8(_s), 1, 0; psq_st c0, 0(_d), 0, 0; psq_st c1, 8(_d), 1, 0 } }
+// v *= k (paired singles)
+#define SLIB_M_VecScale(v, k) { register float* _v = (float*)(v); register float _k = (k); register float s0, s1, t0, t1; \
+    asm { psq_l s0, 0(_v), 0, 0; ps_muls0 t0, s0, _k; psq_st t0, 0(_v), 0, 0; \
+          psq_l s1, 8(_v), 1, 0; ps_muls0 t1, s1, _k; psq_st t1, 8(_v), 1, 0 } }
+struct SLib_aux_slot_ { virtual void f0(); virtual void f1(); virtual void f2(); virtual void Update(char* slib); };  // vtable +0x14
+// NONMATCHING: 97.1% the first loop gets a zero-trip guard (the asm vector copy into the stack temp hoists its
+// address) and the paired-single temporaries are colored differently; every block, call and offset verified
+extern "C" void fn_801CA2DC(SLib_routing_x_* self, char* slib) {
     if (lbl_8054E018 == 0) {
         __construct_array(lbl_804BF160, (void*)__ct__13SLib_aux_sendFv, (void*)__dt__13SLib_aux_sendFv, 0xC, 0x100);
         __register_global_object(0, (void*)fn_801CA8BC, lbl_804BF150);
         lbl_8054E018 = 1;
     }
-    // (1) channel records of the first descriptor: target = B - A, scaled by 1 / slib->9D0, clamped; A = B
-    if (RD(void*, self, 0x264C)) {
-        long k = 0;
+    // (1) channel records of the first descriptor: vel = (pos - oldPos) / slib->9D0, clamped per axis against the
+    //     previous vel by slib->9D0 * slib->9EC; oldPos = pos; a pending gain scale is inverted and applied once
+    if (self->desc1) {
+        long k;
         unsigned long off = 0;
-        for (; k < RD(long, RD(void*, self, 0x264C), 0x10); k++, off += 0x20) {
-            char* list = RD(char*, RD(void*, self, 0x264C), 0x14);
-            unsigned long id = RD(unsigned long, list, off);
-            char* p = (char*)self + id * 0xEC;
-            if (RD(void*, p, 0x17DC)) fn_80036CC0(p + 0x178C, RD(void*, p, 0x17DC));
-            if (RD(void*, p, 0x17E0)) MTH_M_VecCopy((MTH_tt_Vector3*)(p + 0x1780), (MTH_tt_Vector3*)RD(void*, p, 0x17E0));
-            float* A = (float*)(p + 0x17E4);
-            float* B = (float*)(p + 0x1780);
-            float* C = (float*)(p + 0x17CC);
-            float old0 = C[0], old1 = C[1], old2 = C[2];
-            C[0] = B[0] - A[0];
-            C[1] = B[1] - A[1];
-            C[2] = B[2] - A[2];
-            float inv = 1.0f / RD(float, slib, 0x9D0);
-            C[0] = C[0] * inv;
-            C[1] = C[1] * inv;
-            C[2] = C[2] * inv;
+        for (k = 0; k < RD(long, self->desc1, 0x10); k++) {
+            unsigned long id = RD(unsigned long, RD(char*, self->desc1, 0x14), off);
+            if (self->chan[id].srcMtx) fn_80036CC0(self->chan[id].srcMtxCopy, self->chan[id].srcMtx);
+            if (self->chan[id].srcPos) MTH_M_VecCopy(&self->chan[id].pos, self->chan[id].srcPos);
+            MTH_tt_Vector3 prev;
+            MTH_tt_Vector3* pos = &self->chan[id].pos;
+            SLIB_M_VecCopy2(&prev, &self->chan[id].vel);
+            SLIB_M_VecSub(&self->chan[id].vel, pos, &self->chan[id].oldPos);
+            SLIB_M_VecScale(&self->chan[id].vel, 1.0f / RD(float, slib, 0x9D0));
             float span = RD(float, slib, 0x9D0) * RD(float, slib, 0x9EC);
-            SLib_Clamp<float>(C[0], old0 - span, old0 + span);
-            SLib_Clamp<float>(C[1], old1 - span, old1 + span);
-            SLib_Clamp<float>(C[2], old2 - span, old2 + span);
-            MTH_M_VecCopy((MTH_tt_Vector3*)A, (MTH_tt_Vector3*)B);
-            float w = RD(float, self, 0x25C4 + id * 4);
-            if (w != lbl_8054F060) {
-                w = 1.0f / w;
-                RD(float, self, 0x25C4 + id * 4) = w;
-                RD(float, p, 0x1710) = RD(float, p, 0x1710) * w;
-                RD(float, p, 0x1718) = RD(float, p, 0x1718) * w;
-                RD(float, p, 0x1714) = RD(float, p, 0x1714) * w;
-                RD(float, p, 0x171C) = RD(float, p, 0x171C) * w;
+            SLib_Clamp<float>(self->chan[id].vel.x, prev.x - span, prev.x + span);
+            SLib_Clamp<float>(self->chan[id].vel.y, prev.y - span, prev.y + span);
+            SLib_Clamp<float>(self->chan[id].vel.z, prev.z - span, prev.z + span);
+            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)self + id * 0xEC + 0x17E4), pos);   // &chan[id].oldPos, recomputed
+            if (self->gainScale[id] != 0.0f) {
+                self->gainScale[id] = 1.0f / self->gainScale[id];
+                self->chan[id].gain[0] = self->chan[id].gain[0] * self->gainScale[id];
+                self->chan[id].gain[2] = self->chan[id].gain[2] * self->gainScale[id];
+                self->chan[id].gain[1] = self->chan[id].gain[1] * self->gainScale[id];
+                self->chan[id].gain[3] = self->chan[id].gain[3] * self->gainScale[id];
             }
+            off += 0x20;
         }
     }
-    // (2) per-group records of the second descriptor
-    if (RD(void*, self, 0x2648)) {
+    if (self->desc0) {
+        // (2) keyed records: blend each group amount from the previous one towards the keyed info amount
+        unsigned long best;
         long k;
         for (k = 0; k < 0x40; k++) {
-            char* r5 = (char*)self + 0x1C * k;
-            if (!RD(void*, r5, 0x108)) continue;
-            void* p104 = RD(void*, r5, 0x104);
-            if (RD(unsigned long, self, 0x800 + k * 4) != (unsigned long)p104) {
-                RD(void*, self, 0x800 + k * 4) = p104;
-                RD(long, self, 0x900 + k * 4) = RD(long, self, 0xA00 + k * 4);
+            if (!self->keyed[k].info) continue;
+            char* cur = self->keyed[k].cur;
+            float t = self->keyed[k].t;
+            if (self->cur[k] != cur) {
+                self->cur[k] = cur;
+                self->from[k] = self->prevAmount[k];
             }
-            float f29 = RD(float, r5, 0x10C);
-            void* r26 = RD(void*, r5, 0x108);
-            long tmp;
-            long typ = RD(long, p104, 0x14);
-            if (typ == 3 || typ == 2) {
-                void* r4 = RD(void*, r5, 0x114);
-                long b;
-                if (r4) {
-                    b = SLib_Blend<long>(RD(long, self, 0x900 + k * 4), RD(long, r4, 8), RD(float, r5, 0x118));
-                } else {
-                    b = RD(long, RD(char*, self, 0x1100) + k * 0x2C, 8);
-                }
-                tmp = SLib_Blend<long>(b, RD(long, r26, 8), f29);
+            SLib_group_* info = self->keyed[k].info;
+            long v;
+            if (RD(volatile long, cur, 0x14) == 3 || RD(volatile long, cur, 0x14) == 2) {   // fade type re-read for each test
+                long from;
+                if (self->keyed[k].info2)
+                    from = SLib_Blend<long>(self->from[k], self->keyed[k].info2->amount, self->keyed[k].t2);
+                else
+                    from = self->groups[k].amount;
+                v = SLib_Blend<long>(from, info->amount, t);
             } else {
-                tmp = SLib_Blend<long>(RD(long, self, 0x900 + k * 4), RD(long, r26, 8), f29);
+                v = SLib_Blend<long>(self->from[k], info->amount, t);
             }
-            SLib_Clamp<long>(tmp, -10000, 600);
-            RD(long, RD(char*, self, 0x1100) + k * 0x2C, 8) = tmp;
+            SLib_Clamp<long>(v, -10000, 600);
+            self->groups[k].amount = v;
         }
-    }
-    // (3) group usage and send tables; (4) the group sends of the second descriptor; (5) virtual update
-    if (RD(void*, self, 0x2648)) {
-        long tmpv[0x40];
-        memset(tmpv, 0, 0x100);
-        long k;
-        unsigned long off = 0;
-        for (k = 0; k < RD(long, RD(void*, self, 0x2648), 0x10); k++, off += 4) {
-            char* elem = RD(char*, RD(void*, self, 0x2648), 0x14) + 0;
-            unsigned long gid = RD(unsigned long, RD(void**, RD(void*, self, 0x2648), 0x14)[k], 0);
-            (void)elem;
-            tmpv[gid] = fn_801CA984(self, gid);
-            SLib_Clamp<long>(tmpv[gid], -10000, 600);
-            RD(unsigned short, self, gid * 2) = u_GetGroupUsage__12SLib_routingCFl(self, gid);
-            char* base = (char*)lbl_804BF160 + 0x30 * gid;
+        // (3) per group of the second descriptor: chained volume, usage, the four aux sends, the three child outputs
+        long vol[0x40];
+        memset(vol, 0, 0x100);
+        for (k = 0; k < RD(long, self->desc0, 0x10); k++) {
+            unsigned long gid = RD(SLib_group_**, self->desc0, 0x14)[k]->id;
+            vol[gid] = fn_801CA984((char*)self, gid);
+            SLib_Clamp<long>(vol[gid], -10000, 600);
+            self->usage[gid] = (unsigned short)u_GetGroupUsage__12SLib_routingCFl(self, gid);
             long j;
             for (j = 0; j < 4; j++) {
-                char* send = base + 0xC * j;
+                SLib_aux_send_* send = (SLib_aux_send_*)(lbl_804BF160 + gid * 0x30) + j;
                 Clear__13SLib_aux_sendFv(send);
-                RD(long, send, 0) = 16;
-                unsigned long flags = 0;
-                i_GetGroupSend__12SLib_routingCFllP13SLib_aux_sendRUl(self, gid, j, send, &flags);
-                SLib_Clamp<long>(RD(long, send, 4), -10000, 600);
+                send->flags = 0x10;
+                best = 0;
+                i_GetGroupSend__12SLib_routingCFllP13SLib_aux_sendRUl(self, gid, j, send, &best);
+                SLib_Clamp<long>(send->amount, -10000, 600);
             }
-            for (j = 0; j < 3; j++) {
-                RD(long, self, 0x1404 + gid * 12 + j * 4) = fn_801CA8D8(self, gid, (void*)j);
-            }
+            for (j = 0; j < 3; j++) self->childOut[gid][j] = fn_801CA8D8(self, gid, (void*)j);
         }
-        // (4) rebuild the group send slots from the table
-        for (k = 0, off = 0; k < RD(long, RD(void*, self, 0x2648), 0x10); k++, off += 4) {
-            unsigned long gid = RD(unsigned long, RD(void**, RD(void*, self, 0x2648), 0x14)[k], 0);
-            RD(long, RD(char*, self, 0x1100) + gid * 0x2C, 8) = tmpv[gid];
-            char* base = (char*)lbl_804BF160 + 0x30 * gid;
+        // (4) publish: previous amount, new amount and the group send slots
+        for (k = 0; k < RD(long, self->desc0, 0x10); k++) {
+            unsigned long gid = RD(SLib_group_**, self->desc0, 0x14)[k]->id;
+            self->prevAmount[gid] = self->groups[gid].amount;
+            self->groups[gid].amount = vol[gid];
             long j;
             for (j = 0; j < 4; j++) {
-                char* send = base + 0xC * j;
-                char* grp = RD(char*, self, 0x1100) + gid * 0x2C;
-                if (RD(unsigned long, send, 0) & 0x10) {
-                    char* slot = RD(char*, grp, 0x14 + j * 4);
-                    if (slot) __dt__13SLib_aux_sendFv(slot, 1);
-                    RD(void*, grp, 0x14 + j * 4) = 0;
+                SLib_aux_send_* send = (SLib_aux_send_*)(lbl_804BF160 + gid * 0x30) + j;
+                if (send->flags & 0x10) {
+                    if (self->groups[gid].send[j]) __dt__13SLib_aux_sendFv(self->groups[gid].send[j], 1);
+                    self->groups[gid].send[j] = 0;
+                } else if (self->groups[gid].send[j]) {
+                    Copy__13SLib_aux_sendFPC13SLib_aux_send(self->groups[gid].send[j], send);
                 } else {
-                    char* slot = RD(char*, grp, 0x14 + j * 4);
-                    if (slot) Copy__13SLib_aux_sendFPC13SLib_aux_send(slot, send);
-                    else RD(void*, grp, 0x14 + j * 4) = po_Duplicate__13SLib_aux_sendCFv(send);
+                    self->groups[gid].send[j] = po_Duplicate__13SLib_aux_sendCFv(send);
                 }
             }
         }
-        memset((char*)self + 0x80, 0, 0x80);
+        memset(self->x80, 0, 0x80);
     }
-    // (5) virtual update of the four aux slots of the SLib
-    for (long i = 0; i < 4; i++) {
-        void* o = RD(void*, slib, 0xA54 + i * 4);
-        void** vt = *(void***)o;
-        ((void (*)(void*, void*))vt[0x14 / 4])(o, slib);
-    }
+    // (5) update the four aux slots of the SLib (vtable +0x14)
+    long i;
+    for (i = 0; i < 4; i++) RD(SLib_aux_slot_*, slib + i * 4, 0xA54)->Update(slib);
 }
 
 // ---- 0x801CA8BC: destroy the SLib_aux_send table
@@ -625,44 +687,41 @@ extern "C" long fn_801CA8D8(void* self, long id, void* arg) {
 }
 
 // ---- 0x801CA984: volume accumulation (negative id: average over the table) / group chain sum (recursive)
-// NONMATCHING: 78.3% float accumulator registers (sum / count)
-extern "C" long fn_801CA984(void* self, long id) {
+// NONMATCHING: 99.8% operand order of one add (fn result + amount); logic verified
+extern "C" long fn_801CA984(char* self, long id) {
     if (id & 0x80000000) {
-        void* d = RD(void*, self, 0x264C);
-        if (!d) return 0;
-        float sum = lbl_8054F060;
-        float cnt = lbl_8054F060;
+        if (!RD(void*, self, 0x264C)) return 0;
+        float sum;
+        float count = 0.0f;
+        sum = count;
         long k;
-        char* list = RD(char*, d, 0x14);
-        for (k = 0; k < RD(long, d, 0x10); k++) {
-            char* e = list + k * 0x20;
+        for (k = 0; k < RD(long, RD(void*, self, 0x264C), 0x10); k++) {
+            char* e = RD(char*, RD(void*, self, 0x264C), 0x14) + k * 0x20;
             if (id & (1 << RD(unsigned long, e, 0))) {
                 sum += fGetfVolFromiVol__4SLibFl(RD(long, e, 4));
-                cnt += lbl_8054F078;
+                count += 1.0f;
             }
         }
-        if (cnt != lbl_8054F060) return iGetiVolFromfVol__4SLibFf(sum / cnt);
-        return -10000;
+        if (count == lbl_8054F060) return -10000;
+        return iGetiVolFromfVol__4SLibFf(sum / count);
     }
+    if (id < 0) return 0;
     if (id >= 0x40) return 0;
-    char* g = RD(char*, self, 0x1100) + id * 0x2C;
-    if (id == RD(long, g, 4)) return RD(long, g, 8) + RD(long, (char*)self + 0x1000, id * 4);
-    long r = fn_801CA984(self, RD(long, g, 4));
-    return RD(long, (char*)self + 0x1000, id * 4) + r + RD(long, g, 8);
+    if (id == RD(SLib_group_*, self, 0x1100)[id].parent) return RD(SLib_group_*, self, 0x1100)[id].amount + RD(long, self + id * 4, 0x1000);
+    return RD(long, self + id * 4, 0x1000) + (fn_801CA984(self, RD(SLib_group_*, self, 0x1100)[id].parent) + RD(SLib_group_*, self, 0x1100)[id].amount);
 }
 
 // ---- 0x801CAB0C: SLib_routing::i_GetGroupOutput (const, recursive)
-// NONMATCHING: 91.6% branch layout
 extern "C" long i_GetGroupOutput__12SLib_routingCFl(const void* self, long id) {
-    if (id & 0x80000000) return id;
-    if (id >= 0x40) return id;
-    char* g = RD(char*, self, 0x1100) + id * 0x2C;
-    if (id == RD(long, g, 4)) return id;
-    return i_GetGroupOutput__12SLib_routingCFl(self, RD(long, g, 4));
+    long r;
+    if (id & 0x80000000) r = id;
+    else if (id >= 0x40) r = id;
+    else if (id == RD(SLib_group_*, self, 0x1100)[id].parent) r = id;
+    else r = i_GetGroupOutput__12SLib_routingCFl(self, RD(SLib_group_*, self, 0x1100)[id].parent);
+    return r;
 }
 
 // ---- 0x801CAB70: SLib_routing::i_GetGroupSend (const, recursive, accumulates send values)
-// NONMATCHING: 94.7% branch layout
 extern "C" long i_GetGroupSend__12SLib_routingCFllP13SLib_aux_sendRUl(const void* self, long id, long slot,
                                                                       void* out, unsigned long* flags) {
     if (id & 0x80000000) return 0;
@@ -673,7 +732,8 @@ extern "C" long i_GetGroupSend__12SLib_routingCFllP13SLib_aux_sendRUl(const void
             unsigned long v = RD(unsigned long, (char*)self + id * 16, 0xB00 + slot * 4);
             if (v > *flags) {
                 *flags = v;
-                Copy__13SLib_aux_sendFPC13SLib_aux_send(out, snd);
+                Copy__13SLib_aux_sendFPC13SLib_aux_send(out, RD(SLib_group_*, self, 0x1100)[id].send[slot]);
+
             }
         } else {
             if (!(RD(unsigned long, out, 0) & 1)) {

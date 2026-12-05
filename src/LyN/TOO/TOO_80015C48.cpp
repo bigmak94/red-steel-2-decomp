@@ -54,6 +54,15 @@ struct BV_AABox {
     bool b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegion& vr, float f, const MTH_tt_Plane& pl, float g) const;
 };
 
+// Virtual view of a bounding volume: kind word at 0x00, vptr at 0x04 (slot 0x34 = ToOOBox, r5 is not an argument).
+struct BV_Kind { char kind[4]; };
+struct BV_Virt : BV_Kind {
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03();
+    virtual void v04(); virtual void v05(); virtual void v06(); virtual void v07();
+    virtual void v08(); virtual void v09(); virtual void v10();
+    virtual void ToOOBox(MTH_tt_Box& box) const;                       // 0x34
+};
+
 extern void* lbl_8054DB38;                    // BV_AABox pool root pointer
 extern char lbl_804A807C[0x480];              // TOO heap manager table (0x2C-byte records)
 extern "C" unsigned long* fn_802CC540(long key);
@@ -313,23 +322,19 @@ unsigned long BV_AABox::u32_Load(char* p) {
     return cursor - (unsigned long)p;
 }
 
-// NONMATCHING: 80.9% vtable call loads through r6 instead of r12, and early-exit branch layout (logic verified)
 bool BV_AABox::b_Intersect(const MTH_tt_TrMatrix&, const MTH_tt_Box& box) const {
     MTH_tt_Box tmp;
-    ((void (*)(const void*, MTH_tt_Box*, const void*))(*(void***)((char*)this + 4))[13])(this, &tmp, &box);
-    if (tmp.mx.x < box.mn.x) return false;
-    if (tmp.mn.x > box.mx.x) return false;
-    if (tmp.mx.y < box.mn.y) return false;
-    if (tmp.mn.y > box.mx.y) return false;
-    if (tmp.mx.z < box.mn.z) return false;
-    if (tmp.mn.z > box.mx.z) return false;
+    ((const BV_Virt*)this)->ToOOBox(tmp);
+    if (tmp.mx.x < box.mn.x || tmp.mn.x > box.mx.x) return false;
+    if (tmp.mx.y < box.mn.y || tmp.mn.y > box.mx.y) return false;
+    if (tmp.mx.z < box.mn.z || tmp.mn.z > box.mx.z) return false;
     return true;
 }
 
 // NONMATCHING: 99.4% vtable call loads through r6 instead of r12 (logic verified)
 bool BV_AABox::b_Intersect(const MTH_tt_TrMatrix&, const MTH_tt_Sphere& s) const {
     MTH_tt_Box tmp;
-    ((void (*)(const void*, MTH_tt_Box*, const void*))(*(void***)((char*)this + 4))[13])(this, &tmp, &s);
+    ((const BV_Virt*)this)->ToOOBox(tmp);
     float d = 0.0f;
     float t = tmp.mn.x - s.center.x;
     if (t > 0.0f) d = t * t;

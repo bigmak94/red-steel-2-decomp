@@ -16,7 +16,6 @@ extern void* lbl_8054DD1C;               // second pointer, cleared by fn_80067E
 extern void* lbl_8054DD20;               // manager pointer (small data)
 extern unsigned long lbl_804AAEB4[6];    // two-slot record of the file layer (fn_80067E34)
 extern unsigned long lbl_804AAECC[3];    // second record of the file layer
-extern char lbl_804261E8[];              // "fxlist_PC.fxl"
 extern float lbl_8054F4D8;               // 1.8f
 extern float lbl_8054F078;               // 1.0f
 
@@ -171,10 +170,9 @@ extern "C" long fn_80067604(LOA_NANDPreloading* self, unsigned long key);
 extern "C" void fn_8006A04C(char* p);
 extern "C" void fn_8006A098(char* p, unsigned long a, unsigned long b);
 extern "C" void fn_8006A0D4(char* p);
-extern "C" void fn_8006A188(void* p, LOA_NANDPreloading* self, unsigned long a, unsigned long b,
-                            unsigned long c, unsigned long d, unsigned long e, unsigned long f,
-                            unsigned long g);
-extern "C" void fn_8006A1C4(LOA_NANDPreloading* self, long r);
+struct LOA_PreloaderInit;
+extern "C" void fn_8006A188(void* p, LOA_PreloaderInit* init);
+extern "C" void fn_8006A1C4(void* self, long r);
 extern "C" void fn_8006A230(void* p);
 extern "C" long fn_8006A228(void* p);
 extern "C" void* fn_8006A40C(void* p);
@@ -503,112 +501,146 @@ extern "C" void fn_800679C0(LOA_NANDPreloading* self, unsigned long* init) {
     *(unsigned long*)((char*)self + 0x2538) = 0;
 }
 
+// Members released by the two destructors below. The +0x255C block is a ref-counted node whose inline
+// destructor frees its +8 buffer and, unless flag bit 1 is set, hands its +4 handle back to the manager;
+// the +0x2574 block is a ref-counted node with an empty destructor. Both use the engine heap.
+struct LOA_RefNode255C {
+    unsigned short ref;                   // +0x00
+    unsigned short flags;                 // +0x02 bit 1: the +4 handle is not owned
+    void* handle;                         // +0x04 released through fn_8006A65C
+    void* buf;                            // +0x08 heap block
+    ~LOA_RefNode255C() {
+        if (this != 0) {
+            if (buf != 0) {
+                fn_800403C4(lbl_804A807C, buf);
+            }
+            if (((flags >> 1) & 1) == 0) {
+                fn_8006A65C(lbl_8054DD20, handle);
+            }
+        }
+    }
+    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+};
+
+struct LOA_RefNode2574 {
+    unsigned short ref;                   // +0x00
+    ~LOA_RefNode2574() {}
+    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+};
+
+// an object with a virtual destructor (deleting destructor at vtable slot +8)
+struct LOA_VirtDel {
+    virtual ~LOA_VirtDel();
+};
+
+// the 0x2590-byte object of fn_800679C0 / fn_80067F50 (only the fields the destructors and the factory use)
+struct LOA_Preloader {
+    void* vtbl;                           // +0x0000
+    char pad_0004[0x2518 - 0x0004];
+    unsigned long f2518;                  // +0x2518 bit 2 of the init flags word
+    unsigned long f251C;                  // +0x251C init word 6
+    unsigned long f2520;                  // +0x2520 init word 5
+    char* name2524;                       // +0x2524 heap copy of init word 0
+    char* name2528;                       // +0x2528 heap copy of init word 1
+    char* buf252C;                        // +0x252C freed, not cleared
+    char pad_2530[0x2534 - 0x2530];
+    char* name2534;                       // +0x2534 heap copy of init word 2 (default "fxlist_PC.fxl")
+    char pad_2538[0x253C - 0x2538];
+    void* obj253C;                        // +0x253C released through fn_800687E0
+    char pad_2540[0x2558 - 0x2540];
+    LOA_VirtDel* obj2558;                 // +0x2558
+    LOA_RefNode255C* node255C;            // +0x255C
+    char pad_2560[0x2574 - 0x2560];
+    LOA_RefNode2574* node2574;            // +0x2574
+    char pad_2578[0x2588 - 0x2578];
+    bool f2588;                           // +0x2588
+    char pad_2589[0x2590 - 0x2589];
+};
+
+// The destructors and the factory were built without size optimisation (separate stw saves of r29-r31).
+#pragma push
+#pragma optimize_for_size off
+
 // 80067AE8: deleting destructor of the preloader: frees its blocks and sub-objects, then self when flagged
-// NONMATCHING: 87% null-check layout and register use of the list-node release
-extern "C" LOA_NANDPreloading* fn_80067AE8(LOA_NANDPreloading* self, long flags) {
+extern "C" LOA_Preloader* fn_80067AE8(LOA_Preloader* self, short flags) {
     if (self != 0) {
-        *(void**)self = &lbl_80449BE0;
-        if (*(void**)((char*)self + 0x252C) != 0) {
-            fn_800403C4(lbl_804A807C, *(void**)((char*)self + 0x252C));
+        self->vtbl = &lbl_80449BE0;
+        if (self->buf252C != 0) {
+            fn_800403C4(lbl_804A807C, self->buf252C);
         }
-        if (*(void**)((char*)self + 0x2528) != 0) {
-            fn_800403C4(lbl_804A807C, *(void**)((char*)self + 0x2528));
-            *(void**)((char*)self + 0x2528) = 0;
+        if (self->name2528 != 0) {
+            fn_800403C4(lbl_804A807C, self->name2528);
+            self->name2528 = 0;
         }
-        if (*(void**)((char*)self + 0x2524) != 0) {
-            fn_800403C4(lbl_804A807C, *(void**)((char*)self + 0x2524));
-            *(void**)((char*)self + 0x2524) = 0;
+        if (self->name2524 != 0) {
+            fn_800403C4(lbl_804A807C, self->name2524);
+            self->name2524 = 0;
         }
-        if (*(void**)((char*)self + 0x2534) != 0) {
-            fn_800403C4(lbl_804A807C, *(void**)((char*)self + 0x2534));
-            *(void**)((char*)self + 0x2534) = 0;
+        if (self->name2534 != 0) {
+            fn_800403C4(lbl_804A807C, self->name2534);
+            self->name2534 = 0;
         }
-        LOA_VirtObj* obj = *(LOA_VirtObj**)((char*)self + 0x2558);
-        if (obj != 0) {
-            obj->v0(1);
-            *(void**)((char*)self + 0x2558) = 0;
+        if (self->obj2558 != 0) {
+            delete self->obj2558;
+            self->obj2558 = 0;
         }
-        void* node = *(void**)((char*)self + 0x255C);
-        if (node != 0) {
-            unsigned short* n = (unsigned short*)node;
-            unsigned short c = n[0] - 1;
-            n[0] = c;
-            if (c == 0 && node != 0) {
-                if (*(void**)((char*)node + 8) != 0) {
-                    fn_800403C4(lbl_804A807C, *(void**)((char*)node + 8));
-                }
-                if (((n[1] >> 1) & 1) == 0) {
-                    fn_8006A65C(lbl_8054DD20, *(void**)((char*)node + 4));
-                }
-                fn_800403C4(lbl_804A807C, node);
+        LOA_RefNode255C* a = self->node255C;
+        if (a != 0) {
+            if (--a->ref == 0) {
+                delete a;
             }
-            *(void**)((char*)self + 0x255C) = 0;
+            self->node255C = 0;
         }
-        node = *(void**)((char*)self + 0x2574);
-        if (node != 0) {
-            unsigned short* n = (unsigned short*)node;
-            unsigned short c = n[0] - 1;
-            n[0] = c;
-            if (c == 0) {
-                fn_800403C4(lbl_804A807C, node);
+        LOA_RefNode2574* b = self->node2574;
+        if (b != 0) {
+            if (--b->ref == 0) {
+                delete b;
             }
-            *(void**)((char*)self + 0x2574) = 0;
+            self->node2574 = 0;
         }
         fn_80068EE0((char*)self + 0x24, -1);
-        if ((short)flags > 0) {
+        if (flags > 0) {
             fn_800403C4(lbl_804A807C, self);
         }
     }
     return self;
 }
 
-// 80067CBC: deleting destructor of the preloader variant (vtable lbl_80449BF0)
-// NONMATCHING: 84% same node-release layout as fn_80067AE8; register use
-extern "C" LOA_NANDPreloading* fn_80067CBC(LOA_NANDPreloading* self, long flags) {
+// 80067CBC: deleting destructor of the preloader variant (vtable lbl_80449BF0); fn_8006A1C4 = base destructor
+extern "C" LOA_Preloader* fn_80067CBC(LOA_Preloader* self, short flags) {
     if (self != 0) {
-        *(void**)self = &lbl_80449BF0;
-        LOA_VirtObj* obj = *(LOA_VirtObj**)((char*)self + 0x2558);
-        if (obj != 0) {
-            obj->v0(1);
-            *(void**)((char*)self + 0x2558) = 0;
+        self->vtbl = &lbl_80449BF0;
+        if (self->obj2558 != 0) {
+            delete self->obj2558;
+            self->obj2558 = 0;
         }
-        void* node = *(void**)((char*)self + 0x255C);
-        if (node != 0) {
-            unsigned short* n = (unsigned short*)node;
-            unsigned short c = n[0] - 1;
-            n[0] = c;
-            if (c == 0 && node != 0) {
-                if (*(void**)((char*)node + 8) != 0) {
-                    fn_800403C4(lbl_804A807C, *(void**)((char*)node + 8));
-                }
-                if (((n[1] >> 1) & 1) == 0) {
-                    fn_8006A65C(lbl_8054DD20, *(void**)((char*)node + 4));
-                }
-                fn_800403C4(lbl_804A807C, node);
+        LOA_RefNode255C* a = self->node255C;
+        if (a != 0) {
+            if (--a->ref == 0) {
+                delete a;
             }
-            *(void**)((char*)self + 0x255C) = 0;
+            self->node255C = 0;
         }
-        node = *(void**)((char*)self + 0x2574);
-        if (node != 0) {
-            unsigned short* n = (unsigned short*)node;
-            unsigned short c = n[0] - 1;
-            n[0] = c;
-            if (c == 0) {
-                fn_800403C4(lbl_804A807C, node);
+        LOA_RefNode2574* b = self->node2574;
+        if (b != 0) {
+            if (--b->ref == 0) {
+                delete b;
             }
-            *(void**)((char*)self + 0x2574) = 0;
+            self->node2574 = 0;
         }
-        if (*(void**)((char*)self + 0x253C) != 0) {
-            fn_800687E0(*(void**)((char*)self + 0x253C));
-            *(void**)((char*)self + 0x253C) = 0;
+        if (self->obj253C != 0) {
+            fn_800687E0(self->obj253C);
+            self->obj253C = 0;
         }
         fn_8006A1C4(self, 0);
-        if ((short)flags > 0) {
+        if (flags > 0) {
             fn_800403C4(lbl_804A807C, self);
         }
     }
     return self;
 }
+
+#pragma pop
 
 // 80067E34: releases the two record arrays of the file layer and the manager / object globals
 // NONMATCHING: 98% register allocation of the record globals
@@ -639,92 +671,106 @@ extern "C" void fn_80067E34(void) {
     }
 }
 
-// 80067F50: factory of the preloader variant: allocates its 0x2590-byte object (alignment from the heap table),
-// runs the init from the 7-word block, then copies the name strings of the block into the object
-// NONMATCHING: 66% the 7-word init copy and the fn_8006A188 argument order are not matched; string and flag steps reconstructed
-extern "C" void fn_80067F50(LOA_NANDPreloading* self, unsigned long* init) {
-    void* sel = fn_802CC540(0);
-    unsigned long idx = 0;
-    if (sel != 0) {
-        idx = ((unsigned long*)sel)[*(unsigned long*)(lbl_804A807C + 0x388)];
+// the 7-word descriptor of the variant (copied to a local by its constructor: the array member makes that a
+// word-by-word copy kept in memory)
+struct LOA_PreloaderDesc {
+    const char* names[3];                 // +0x00 -> +0x2524, +0x04 -> +0x2528, +0x08 -> +0x2534 (default "fxlist_PC.fxl")
+    unsigned long w3;                     // +0x0C
+    unsigned long w4;                     // +0x10
+    unsigned long w5;                     // +0x14 -> +0x2520
+    unsigned long w6;                     // +0x18 -> +0x251C
+};
+
+// the 0x20-byte init block of the preloader (copied to +4 by fn_800679C0)
+struct LOA_PreloaderInit {
+    char pad_00[0x18];
+    unsigned long f18;                    // +0x18 bit 29 -> +0x2518
+};
+
+// engine-heap allocation with the alignment of the current heap slot (inline operator new of the file layer)
+inline void* LOA_HeapAlloc(unsigned long n) {
+    unsigned long* t = (unsigned long*)fn_802CC540(0);
+    char* h = lbl_804A807C;
+    return fn_800400DC(h, n, *(unsigned long*)(h + (t ? t[*(unsigned long*)(h + 0x388)] : 0) * 0x2C + 0x3C));
+}
+
+// replaces a heap string member with a heap copy of src (nothing when src is null)
+inline void LOA_SetString(char*& dst, const char* src) {
+    const char* s = src;
+    if (dst != 0) {
+        fn_800403C4(lbl_804A807C, dst);
+        dst = 0;
     }
-    unsigned long align = *(unsigned long*)(lbl_804A807C + idx * 0x2C + 0x3C);
-    char* p = (char*)fn_800400DC(lbl_804A807C, 0x2590, align);
-    if (p == 0) {
-        return;
-    }
-    unsigned long w0 = init[0];
-    unsigned long w1 = init[1];
-    unsigned long w2 = init[2];
-    unsigned long w3 = init[3];
-    unsigned long w4 = init[4];
-    unsigned long w5 = init[5];
-    unsigned long w6 = init[6];
-    fn_8006A188(p, self, w0, w1, w2, w3, w4, w5, w6);
-    *(void**)p = &lbl_80449BF0;
-    *(unsigned char*)(p + 0x2588) = 0;
-    if (*(void**)(p + 0x2524) != 0) {
-        fn_800403C4(lbl_804A807C, *(void**)(p + 0x2524));
-        *(void**)(p + 0x2524) = 0;
-    }
-    if (w0 != 0) {
-        unsigned long len = fn_8003C0FC((const char*)w0);
-        *(void**)(p + 0x2524) = fn_800404E8(lbl_804A807C, *(void**)(p + 0x2524), len);
-        fn_8003C134(*(char**)(p + 0x2524), (const char*)w0);
-    }
-    if (*(void**)(p + 0x2528) != 0) {
-        fn_800403C4(lbl_804A807C, *(void**)(p + 0x2528));
-        *(void**)(p + 0x2528) = 0;
-    }
-    if (w1 != 0) {
-        unsigned long len = fn_8003C0FC((const char*)w1);
-        *(void**)(p + 0x2528) = fn_800404E8(lbl_804A807C, *(void**)(p + 0x2528), len);
-        fn_8003C134(*(char**)(p + 0x2528), (const char*)w1);
-    }
-    *(unsigned long*)(p + 0x251C) = w6;
-    *(unsigned long*)(p + 0x2520) = w5;
-    *(unsigned long*)(p + 0x2518) = (*(unsigned long*)((char*)self + 0x18) >> 29) & 1;
-    if (*(void**)(p + 0x2534) != 0) {
-        fn_800403C4(lbl_804A807C, *(void**)(p + 0x2534));
-        *(void**)(p + 0x2534) = 0;
-    }
-    const char* name = (w2 != 0) ? (const char*)w2 : (const char*)lbl_804261E8;
-    if (name != 0) {
-        unsigned long len = fn_8003C0FC(name);
-        *(void**)(p + 0x2534) = fn_800404E8(lbl_804A807C, *(void**)(p + 0x2534), len);
-        fn_8003C134(*(char**)(p + 0x2534), name);
-    }
-    lbl_8054DD18 = p;
-    lbl_8054DD1C = p;
-    sel = fn_802CC540(0);
-    idx = 0;
-    if (sel != 0) {
-        idx = ((unsigned long*)sel)[*(unsigned long*)(lbl_804A807C + 0x388)];
-    }
-    align = *(unsigned long*)(lbl_804A807C + idx * 0x2C + 0x3C);
-    char* q = (char*)fn_800400DC(lbl_804A807C, 0x1C, align);
-    if (q != 0) {
-        q = (char*)fn_8006A40C(q);
-    }
-    lbl_8054DD20 = q;
-    char* pp = (char*)lbl_8054DD18;
-    unsigned long bit = (unsigned long)(fn_8006A228(pp) & 1);
-    *(unsigned char*)(pp + 0x2588) = (unsigned char)(bit == 1);
-    if (bit != 0) {
-        unsigned long a = *(unsigned long*)(pp + 0x494);
-        unsigned long b = *(unsigned long*)(pp + 0x49C);
-        unsigned long c = *(unsigned long*)(pp + 0x4A4);
-        unsigned long d = *(unsigned long*)(pp + 0x4AC);
-        unsigned long e = *(unsigned long*)(pp + 0x4B4);
-        fn_800683C4(pp + 0x90);
-        *(unsigned long*)(pp + 0x494) = a;
-        *(unsigned long*)(pp + 0x49C) = b;
-        *(unsigned long*)(pp + 0x4A4) = c;
-        *(unsigned long*)(pp + 0x4AC) = d;
-        *(unsigned long*)(pp + 0x4B4) = e;
-        fn_8006A230(pp);
+    if (s != 0) {
+        dst = (char*)fn_800404E8(lbl_804A807C, dst, fn_8003C0FC(s));
+        fn_8003C134(dst, s);
     }
 }
+
+// the variant built by the factory: base constructor fn_8006A188, then its own vtable and the descriptor
+struct LOA_PreloaderVariant : LOA_Preloader {
+    static void* operator new(unsigned long n) { return LOA_HeapAlloc(n); }
+    LOA_PreloaderVariant(LOA_PreloaderInit* init, const LOA_PreloaderDesc& src) {
+        LOA_PreloaderDesc d;
+        d = src;
+        const char** nm = d.names;        // the names are read through a pointer (keeps them in registers)
+        fn_8006A188(this, init);
+        vtbl = &lbl_80449BF0;
+        f2588 = 0;
+        LOA_SetString(name2524, nm[0]);
+        LOA_SetString(name2528, nm[1]);
+        f251C = d.w6;
+        if (nm[2] == 0) {
+            LOA_SetString(name2534, "fxlist_PC.fxl");
+        } else {
+            LOA_SetString(name2534, nm[2]);
+        }
+        unsigned long fl = init->f18;
+        unsigned long w5 = d.w5;
+        f2520 = w5;
+        f2518 = (fl >> 29) & 1;
+    }
+};
+
+#pragma push
+#pragma always_inline on
+// 80067F50: creates the preloader variant (0x2590 bytes) from the init block and the descriptor, publishes it in
+// lbl_8054DD18 / lbl_8054DD1C, creates the manager lbl_8054DD20, then (fn_8006A228 = always 1 here) resets the
+// +0x90 sub-object keeping five of its words, and starts the preloader (fn_8006A230). The 0x1C-byte manager is
+// allocated like a class operator new and built by fn_8006A40C.
+// NONMATCHING: 99.5% register allocation only (names[1] / names[2] / default name get r28/r27 instead of r29/r28;
+// the w5 / init loads are swapped); logic verified block by block
+extern "C" void fn_80067F50(LOA_PreloaderInit* init, LOA_PreloaderDesc* desc) {
+    LOA_Preloader* p = new LOA_PreloaderVariant(init, *desc);
+    lbl_8054DD18 = p;
+    lbl_8054DD1C = p;
+    void* m = LOA_HeapAlloc(0x1C);
+    if (m != 0) {
+        m = fn_8006A40C(m);
+    }
+    lbl_8054DD20 = m;
+    LOA_Preloader* o;
+    o = (LOA_Preloader*)lbl_8054DD18;
+    unsigned long bit = fn_8006A228(o) & 1;
+    o->f2588 = (bit == 1);
+    if (bit != 0) {
+        char* b = (char*)o;
+        unsigned long sv[5];
+        sv[0] = *(unsigned long*)(b + 0x494);
+        sv[1] = *(unsigned long*)(b + 0x49C);
+        sv[2] = *(unsigned long*)(b + 0x4A4);
+        sv[3] = *(unsigned long*)(b + 0x4AC);
+        sv[4] = *(unsigned long*)(b + 0x4B4);
+        fn_800683C4(b + 0x90);
+        *(unsigned long*)(b + 0x494) = sv[0];
+        *(unsigned long*)(b + 0x49C) = sv[1];
+        *(unsigned long*)(b + 0x4A4) = sv[2];
+        *(unsigned long*)(b + 0x4AC) = sv[3];
+        *(unsigned long*)(b + 0x4B4) = sv[4];
+        fn_8006A230(o);
+    }
+}
+#pragma pop
 
 // 80068264: raises the byte at +1 of p to v + 1 when that is larger
 extern "C" void fn_80068264(unsigned char* p, unsigned long v) {
@@ -763,7 +809,9 @@ extern "C" void fn_800682B0(unsigned char* p, unsigned long* src) {
 }
 
 // 800682D0: resets the sub-object at p (its tables, its 0x100 and 0xDE0 buffers) and runs fn_800683C4
-// NONMATCHING: 91% callee-saves use stmw instead of individual stw; register use of the loop bounds
+// (built without size optimisation, like the destructors: separate stw saves of r29-r31)
+#pragma push
+#pragma optimize_for_size off
 extern "C" void* fn_800682D0(char* p) {
     fn_8006A04C(p + 0x74);
     fn_8006A098(p + 0x7C, 0, 0);
@@ -791,6 +839,7 @@ extern "C" void* fn_800682D0(char* p) {
     fn_800683C4(p);
     return p;
 }
+#pragma pop
 
 // TOOvector::RemoveAt, instantiated for the preloader's lists (defined after its callers, as in the target)
 template <class T, class U, int N>

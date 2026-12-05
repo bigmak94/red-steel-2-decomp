@@ -306,92 +306,106 @@ extern "C" void fn_801CB29C(char* self) {
     RD(void*, self, 0x1C) = 0;
 }
 
-// NONMATCHING: 81.8% load scheduling and register allocation in the copy
+// Object with its vptr at +0x0C (vtable slot 3 = +0x14 resets it, slot 6 = +0x20 returns a long).
+struct SLib_ObjVt0C {
+    char hdr[0x6];
+    unsigned short type;            // +0x06
+    void* owned;                    // +0x08
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual long v6();
+};
+
+// Insert object (vptr +0x00, slot 1 = +0x0C duplicates it).
+struct SLib_InsertVt {
+    virtual void* v0(); virtual SLib_InsertVt* Duplicate();
+};
+// The 0x144-byte SLib object (vptr at +0x0C).
+struct SLib_Obj144 : SLib_ObjVt0C {
+    unsigned long kind;             // +0x10
+    unsigned long count;            // +0x14
+    void** ids;                     // +0x18
+    char* recs;                     // +0x1C (stride 0x18, float at +4)
+    unsigned long w20, w24, w28, w2C, w30, w34;
+    float sum;                      // +0x38
+    float* weights;                 // +0x3C
+    unsigned long w40, w44, w48;
+    SLib_InsertVt* inserts[0x20];   // +0x4C
+    void* aux[4];                   // +0xCC
+    float fDC;                      // +0xDC
+    short sE0, sE2, sE4, sE6;       // +0xE0
+    unsigned long wE8, wEC, wF0;    // +0xE8
+    void* ref;                      // +0xF4
+};
+
 // 0x801CB3DC: copies the 0x144-byte SLib object src into dst (dst is first reset by its virtual slot 0x14).
-extern "C" void fn_801CB3DC(char* dst, char* src) {
-    ((void (*)(void*))VSLOT(dst, 0x0C, 0x14))(dst);
-    RD(unsigned long, dst, 0x10) = RD(unsigned long, src, 0x10);
-    RD(unsigned long, dst, 0x14) = RD(unsigned long, src, 0x14);
-    unsigned long count = RD(unsigned long, src, 0x14);
-    if (count != 0) {
-        RD(void*, dst, 0x18) = fn_8001CBD8(lbl_804A807C, count * 4);
-        for (unsigned long i = 0; i < count; i++) {
-            ((void**)RD(void*, dst, 0x18))[i] = ((void**)RD(void*, src, 0x18))[i];
-            void* c = ((void**)RD(void*, dst, 0x18))[i];
-            if (c) {
-                LOA_AddRefToAddress__FPvl(c, 1);
+// src is a const reference: CodeWarrior then schedules every block of field copies as all loads before all stores
+// (likely the original is a member `Copy(const T&)` / operator=-like function; the C symbol ignores parameter types).
+extern "C" void fn_801CB3DC(SLib_Obj144* dst, const SLib_Obj144& src) {
+    unsigned long i;
+    dst->v3();
+    dst->kind = src.kind;
+    dst->count = src.count;
+    if (dst->count != 0) {
+        dst->ids = (void**)fn_8001CBD8(lbl_804A807C, dst->count * 4);
+        for (i = 0; i < dst->count; i++) {
+            dst->ids[i] = src.ids[i];
+            if (dst->ids[i]) {
+                LOA_AddRefToAddress__FPvl(dst->ids[i], 1);
             }
         }
-        RD(void*, dst, 0x1C) = fn_8001CBD8(lbl_804A807C, RD(unsigned long, dst, 0x14) * 0x18);
-        memcpy(RD(void*, dst, 0x1C), RD(void*, src, 0x1C), RD(unsigned long, dst, 0x14) * 0x18);
-        unsigned long kind = RD(unsigned long, src, 0x10);
-        if (kind == 1 || kind == 3 || kind == 6 || kind == 4) {
-            RD(void*, dst, 0x3C) = fn_8001CBD8(lbl_804A807C, RD(unsigned long, dst, 0x14) * 4);
-            memset(RD(void*, dst, 0x3C), 0, RD(unsigned long, dst, 0x14) * 4);
+        dst->recs = (char*)fn_8001CBD8(lbl_804A807C, dst->count * 0x18);
+        memcpy(dst->recs, src.recs, dst->count * 0x18);
+        if (src.kind == 1 || src.kind == 3 || src.kind == 6 || src.kind == 4) {
+            dst->weights = (float*)fn_8001CBD8(lbl_804A807C, dst->count * 4);
+            memset(dst->weights, 0, dst->count * 4);
         }
-        if (RD(void*, dst, 0x3C)) {
-            RD(float, dst, 0x38) = lbl_8054F060;
-            for (unsigned long i = 0; i < RD(unsigned long, dst, 0x14); i++) {
-                char* r = (char*)RD(void*, dst, 0x1C) + i * 0x18;
-                RD(float, dst, 0x38) = RD(float, dst, 0x38) + RD(float, r, 4);
-                ((float*)RD(void*, dst, 0x3C))[i] = RD(float, r, 4);
+        if (dst->weights) {
+            dst->sum = lbl_8054F060;
+            for (i = 0; i < dst->count; i++) {
+                dst->sum = dst->sum + RD(float, dst->recs + i * 0x18, 4);
+                dst->weights[i] = RD(float, dst->recs + i * 0x18, 4);
             }
         }
     }
-    unsigned long w20 = RD(unsigned long, src, 0x20);
-    unsigned long w24 = RD(unsigned long, src, 0x24);
-    unsigned long w28 = RD(unsigned long, src, 0x28);
-    unsigned long w2C = RD(unsigned long, src, 0x2C);
-    unsigned long w30 = RD(unsigned long, src, 0x30);
-    unsigned long w34 = RD(unsigned long, src, 0x34);
-    float f38 = RD(float, src, 0x38);
-    unsigned long w40 = RD(unsigned long, src, 0x40);
-    unsigned long w44 = RD(unsigned long, src, 0x44);
-    unsigned long w48 = RD(unsigned long, src, 0x48);
-    RD(unsigned long, dst, 0x20) = w20;
-    RD(unsigned long, dst, 0x24) = w24;
-    RD(unsigned long, dst, 0x28) = w28;
-    RD(unsigned long, dst, 0x2C) = w2C;
-    RD(unsigned long, dst, 0x30) = w30;
-    RD(unsigned long, dst, 0x34) = w34;
-    RD(float, dst, 0x38) = f38;
-    RD(unsigned long, dst, 0x40) = w40;
-    RD(unsigned long, dst, 0x44) = w44;
-    RD(unsigned long, dst, 0x48) = w48;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < 0x20; i++, off += 4) {
-        void* o = RD(void*, src + off, 0x4C);
-        if (o) {
-            RD(void*, dst + off, 0x4C) = ((void* (*)(void*))VSLOT(o, 0x00, 0x0C))(o);
+    dst->w20 = src.w20;
+    dst->w24 = src.w24;
+    dst->w28 = src.w28;
+    dst->w2C = src.w2C;
+    dst->w30 = src.w30;
+    dst->w34 = src.w34;
+    dst->sum = src.sum;
+    dst->w40 = src.w40;
+    dst->w44 = src.w44;
+    dst->w48 = src.w48;
+    for (i = 0; i < 0x20; i++) {
+        if (src.inserts[i]) {
+            dst->inserts[i] = src.inserts[i]->Duplicate();
         } else {
-            RD(void*, dst + off, 0x4C) = 0;
+            dst->inserts[i] = 0;
         }
     }
-    off = 0;
-    for (unsigned long i = 0; i < 4; i++, off += 4) {
-        void* a = RD(void*, src + off, 0xCC);
-        if (a) {
-            RD(void*, dst + off, 0xCC) = po_Duplicate__13SLib_aux_sendCFv(a);
+    for (i = 0; i < 4; i++) {
+        if (src.aux[i]) {
+            dst->aux[i] = po_Duplicate__13SLib_aux_sendCFv(src.aux[i]);
         } else {
-            RD(void*, dst + off, 0xCC) = 0;
+            dst->aux[i] = 0;
         }
     }
-    void* old = RD(void*, dst, 0xF4);
-    RD(float, dst, 0xDC) = RD(float, src, 0xDC);
-    RD(short, dst, 0xE0) = RD(short, src, 0xE0);
-    RD(short, dst, 0xE2) = RD(short, src, 0xE2);
-    RD(short, dst, 0xE4) = RD(short, src, 0xE4);
-    RD(short, dst, 0xE6) = RD(short, src, 0xE6);
-    RD(unsigned long, dst, 0xE8) = RD(unsigned long, src, 0xE8);
-    RD(unsigned long, dst, 0xEC) = RD(unsigned long, src, 0xEC);
-    RD(unsigned long, dst, 0xF0) = RD(unsigned long, src, 0xF0);
-    RD(unsigned short, dst, 0x6) = RD(unsigned short, src, 0x6);
-    if (old) {
-        fn_801E9C3C(lbl_8054E004, old);
+    dst->fDC = src.fDC;
+    dst->sE0 = src.sE0;
+    dst->sE2 = src.sE2;
+    dst->sE4 = src.sE4;
+    dst->sE6 = src.sE6;
+    dst->wE8 = src.wE8;
+    dst->wEC = src.wEC;
+    dst->wF0 = src.wF0;
+    dst->type = src.type;
+    if (dst->ref) {
+        fn_801E9C3C(lbl_8054E004, dst->ref);
     }
-    RD(void*, dst, 0xF4) = RD(void*, src, 0xF4);
-    if (RD(void*, dst, 0xF4)) {
-        LOA_AddRefToAddress__FPvl(RD(void*, dst, 0xF4), 1);
+    dst->ref = src.ref;
+    if (dst->ref) {
+        LOA_AddRefToAddress__FPvl(dst->ref, 1);
     }
     fn_801DC434(dst);
 }
@@ -408,14 +422,13 @@ extern "C" void* fn_801CB6C4(char* self, long key) {
     return 0;
 }
 
-// NONMATCHING: 87.7% register allocation of the tail virtual call
 // 0x801CB704: returns the result of virtual slot 0x20 of the first non-NULL child (0 if none).
 extern "C" long fn_801CB704(char* self) {
     unsigned long n = RD(unsigned long, self, 0x14);
     for (unsigned long i = 0; i < n; i++) {
-        void* c = ((void**)RD(void*, self, 0x18))[i];
+        SLib_ObjVt0C* c = ((SLib_ObjVt0C**)RD(void*, self, 0x18))[i];
         if (c) {
-            return ((long (*)(void*))VSLOT(c, 0x0C, 0x20))(c);
+            return c->v6();
         }
     }
     return 0;
@@ -426,24 +439,40 @@ extern "C" long fn_801CB74C() {
     return lbl_8054FCA0;
 }
 
-// NONMATCHING: 86.3% reload order and register allocation in the child loop
+// SLib instance with its vptr at +0x00 (vtable slot 0x38 = virtual 12, takes the owner data pointer).
+struct SLib_InstVt {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
+    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(void* p);
+};
+struct SLib_set_instance_ {
+    char pad0[0x4];
+    void* data;                 // +0x04
+    char pad8[0x8];
+    unsigned long state;        // +0x10
+    char pad14[0x230 - 0x14];
+    SLib_InstVt* child;         // +0x230
+    SLib_InstVt** children;     // +0x234
+    char pad238[0x2B8 - 0x238];
+    long childIndex;            // +0x2B8
+};
+
 // 0x801CB754: propagates the children's state (child / children array at the SLib_set_instance +0x230 / +0x234).
-extern "C" void fn_801CB754(char* self) {
-    if (RD(void*, self, 0x230)) {
-        void* c = RD(void*, self, 0x230);
-        fn_801CCDFC(self, c);
-        ((void (*)(void*, void*))VSLOT(c, 0x00, 0x38))(c, RD(void*, self, 0x04));
-        ResolveRqState__13SLib_instanceFv(RD(void*, self, 0x230));
-    } else if (RD(void*, self, 0x234)) {
-        RD(long, self, 0x10) = 0;
-        for (unsigned long i = 0, off = 0; i < fn_801CF12C(self); i++, off += 4) {
-            void* c = RD(void*, RD(void*, self, 0x234), off);
-            if (c) {
-                RD(long, self, 0x2B8) = (long)i;
-                fn_801CCDFC(self, c);
-                ((void (*)(void*, void*))VSLOT(c, 0x00, 0x38))(c, RD(void*, self, 0x04));
-                ResolveRqState__13SLib_instanceFv(RD(void*, RD(void*, self, 0x234), off));
-                RD(unsigned long, self, 0x10) |= RD(unsigned long, RD(void*, RD(void*, self, 0x234), off), 0x10);
+extern "C" void fn_801CB754(SLib_set_instance_* self) {
+    if (self->child) {
+        fn_801CCDFC(self, self->child);
+        self->child->v12(self->data);
+        ResolveRqState__13SLib_instanceFv(self->child);
+    } else if (self->children) {
+        self->state = 0;
+        for (unsigned long i = 0; i < fn_801CF12C(self); i++) {
+            if (self->children[i]) {
+                self->childIndex = (long)i;
+                fn_801CCDFC(self, self->children[i]);
+                self->children[i]->v12(self->data);
+                ResolveRqState__13SLib_instanceFv(self->children[i]);
+                self->state |= RD(unsigned long, self->children[i], 0x10);
             }
         }
     }

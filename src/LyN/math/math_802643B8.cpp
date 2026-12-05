@@ -1,7 +1,8 @@
 // K3D visual / graphic instance / symmetry / light instance functions (main.dol 0x802643B8-0x80265660).
 #include "LyN/lyn.h"
 
-struct MTH_tt_TrMatrix { char pad[0x90]; };
+// MTH_tt_TrMatrix: matrix at 0x00 (applied), source matrix at 0x40, flags at 0x8C (bit 0 = not identity).
+struct MTH_tt_TrMatrix { MTH_tt_Matrix44 m; MTH_tt_Matrix44 src; char pad[0xC]; unsigned long flags; };
 struct MTH_tt_Box { char pad[0x20]; };
 struct K3D_material;
 struct K3D_geometric_tt_SortingPlane_;
@@ -12,6 +13,7 @@ struct K3D_LightInstance;
 struct BV_BoundingVolume;
 
 extern char lbl_804A807C[0x480];                 // K3D heap
+struct MEM_Sub_ { void* owner; char pad[0x28]; }; // per-thread sub-heap records (0x2C) at heap+0x3C, index table via fn_802CC540
 extern MTH_tt_TrMatrix gt_TrSymMatrix;
 extern "C" void* memcpy(void*, const void*, unsigned long);
 extern "C" void* memset(void*, int, unsigned long);
@@ -200,7 +202,6 @@ unsigned long* K3D_geometric::LoadGrpSel(unsigned long* p) {
     return stream;
 }
 
-// NONMATCHING: 85% field store order and register use of the vtable address (lis/addi)
 // 0x80264780 (K3D_GraphicInstance constructor, symbol kept as fn_)
 struct BV_BoundingVolume {
     virtual void fv0();
@@ -238,17 +239,15 @@ extern "C" float lbl_8054F8AC;
 extern "C" float lbl_8054DBAC;
 extern void* __vt__19K3D_GraphicInstance[8];
 extern "C" K3D_GraphicInstance* fn_80264780(K3D_GraphicInstance* self, unsigned long x) {
-    float f = lbl_8054F8AC;
-    unsigned long z = 0;
     self->p10 = x;
     *(void**)self = (void*)__vt__19K3D_GraphicInstance;
-    self->bv = (BV_BoundingVolume*)z;
-    self->p0C = z;
-    self->p14 = z;
-    self->p18 = z;
-    self->visIdx = z;
-    self->f20 = f;
-    self->flags = z;
+    self->bv = 0;
+    self->p0C = 0;
+    self->p14 = 0;
+    self->p18 = 0;
+    self->visIdx = 0;
+    self->f20 = 10000.0f;
+    self->flags = 0;
     memset(&self->matrix, 0, 0x90);
     self->f24 = lbl_8054DBAC;
     return self;
@@ -361,8 +360,14 @@ extern "C" void fn_80267570(K3D_VisualInstance* vi);
 extern "C" void fn_80265088(K3D_SymArr_* v, unsigned long n);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long n, void* p);
 extern "C" void* __ct__18K3D_VisualInstanceFv(void* self);
-struct K3D_Pool_;
-extern K3D_Pool_* lbl_8054DF60;
+// TOOdynpool of K3D_VisualInstance pages (items of 0x180 bytes): vector of pages + items per page + alignment.
+struct K3D_VIPool_ { void** data; unsigned long count; unsigned long max; unsigned long perPage; unsigned long align; };
+struct K3D_VIPage_ { unsigned long freeHead; unsigned long n; unsigned long used; char* items; };
+extern K3D_VIPool_* lbl_8054DF60;
+extern "C" void* fn_80168918(void* page);                       // PoolHeader::po_AllocItem (0x180 items)
+extern "C" long fn_80168958(K3D_VIPool_* pool, unsigned long n); // page vector SetMaxSize
+extern "C" unsigned long* fn_802CC540(long);
+extern "C" void fn_802864F8(void* dst, const void* src);         // __as__ of the 0x24-byte block at +0x11C
 extern "C" float lbl_8054F078;
 extern "C" float lbl_8054F080;
 extern "C" float lbl_8054F238;
@@ -376,26 +381,189 @@ K3D_SymmetryData::K3D_SymmetryData() {
 // 0x80264AC0
 K3D_SymmetryData::~K3D_SymmetryData() {}
 
-// NONMATCHING: 10% only the reuse path (used < count) and the copy of the source fields are transcribed;
-// the pool search / block growth (fn_80168918, fn_80168958, fn_802CC540, lbl_8054DF60 blocks of 0x180) is not
-// reproduced, and the allocation fallback below is an approximation, not the original logic.
-// 0x80264B04
-extern "C" void* fn_80264B04(K3D_SymmetryData* self, const char* src) {
-    K3D_SymArr_* arr = K3D_SymArr();
-    char* r30 = 0;
+// Field layout of K3D_VisualInstance used by its (inlined) assignment operator.
+struct K3D_Pair_ { unsigned long v[2]; };
+struct K3D_Blk24_ { char pad[0x24]; };
+struct K3D_VI_ {
+    void* vptr;
+    unsigned long w04, w08, w0C, w10, w14, w18, w1C;
+    float f20, f24;
+    MTH_tt_TrMatrix matrix;                      // +0x28
+    unsigned long wB8, wBC, wC0, wC4, wC8;
+    unsigned char bCC, bCD, bCE, bCF, bD0, bD1, bD2, bD3;
+    unsigned short hD4, hD6;
+    float fD8, fDC;
+    unsigned long wE0;
+    float fE4, fE8, fEC;
+    unsigned long wF0, wF4, wF8;
+    K3D_Pair_ pFC, p104, p10C;
+    unsigned long w114;
+    float f118;
+    K3D_Blk24_ b11C;
+    unsigned long w140;
+    float f144;
+    unsigned long w148, w14C, w150, w154, w158, w15C, w160, w164, w168, w16C, w170, w174, w178, w17C;
+};
+
+// NONMATCHING: 97.2% logic verified block by block; nonvolatile register assignment differs (d/pool/src/self
+// shifted by one register: the target keeps d and the pool pointer in different registers)
+// 0x80264B04 (R4: K3D_SymmetryData::po_RetrieveSymmetryInstance): reuse the next cached mirror instance or
+// allocate a new one from the K3D_VisualInstance pool, copy src into it and mirror its matrix through
+// gt_TrSymMatrix (scaled by 2 * f4), flipping the culling flags.
+extern "C" K3D_VisualInstance* fn_80264B04(K3D_SymmetryData* self, K3D_VisualInstance* src) {
+    K3D_VI_* d;
     unsigned long used = *(unsigned long*)((char*)lbl_8054E178 + 0x1ABBC);
-    if (used < arr->count) {
+    if (used < K3D_SymArr()->count) {
         *(unsigned long*)((char*)lbl_8054E178 + 0x1ABBC) = used + 1;
-        r30 = (char*)arr->data[used];
+        d = (K3D_VI_*)K3D_SymArr()->data[used];
     } else {
-        r30 = (char*)fn_800401B0(lbl_804A807C, 0xE0, 1, 0);
-        if (r30 != 0) {
-            __ct__18K3D_VisualInstanceFv(r30);
+        K3D_VIPool_* pool = lbl_8054DF60;
+        void* item;
+        for (unsigned long i = 0; i < pool->count; i++) {
+            void* p = fn_80168918(pool->data[i]);
+            if (p != 0) {
+                item = p;
+                goto have_item;
+            }
+        }
+        {
+            unsigned long align = pool->align;
+            unsigned long rem = 0x10 % align;
+            unsigned long hdr = (rem != 0 ? align - rem : 0) + 0x10;
+            unsigned long size = hdr + pool->perPage * 0x180;
+            unsigned long* tbl = fn_802CC540(0);
+            unsigned long hi = tbl != 0 ? tbl[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
+            K3D_VIPage_* page = (K3D_VIPage_*)fn_800401B0(lbl_804A807C, size, align, ((MEM_Sub_*)(lbl_804A807C + 0x3C))[hi].owner);
+            if (page != 0) {
+                unsigned long n = pool->perPage;
+                page->freeHead = 0;
+                page->n = n;
+                page->used = 0;
+                char* it = (char*)page + hdr;
+                if (it != 0) {
+                    page->items = it;
+                } else {
+                    page->items = (char*)page + 0x10;
+                }
+                char* q = page->items;
+                for (unsigned long k = 0; k < n - 1; k++) {
+                    *(unsigned long*)q = k + 1;
+                    q += 0x180;
+                }
+                *(long*)q = -1;
+            }
+            long ok;
+            if (pool->data == 0 || pool->count == pool->max) {
+                unsigned long mx = pool->max;
+                unsigned long nc = ((mx * 3) >> 1) + 4;
+                if (nc > mx * 2) {
+                    nc = mx * 2;
+                }
+                if (nc < 4) {
+                    nc = 4;
+                }
+                ok = fn_80168958(pool, nc);
+            } else {
+                ok = 1;
+            }
+            if (ok != 0) {
+                pool->data[pool->count] = page;
+                unsigned long c = pool->count + 1;
+                if (c > pool->max) {
+                    fn_80168958(pool, c);
+                }
+                pool->count = c;
+            }
+            unsigned long last = pool->count - 1;
+            item = fn_80168918(pool->data[last]);
+        }
+    have_item:
+        d = (K3D_VI_*)item;
+        if (item != 0) {
+            d = (K3D_VI_*)__ct__18K3D_VisualInstanceFv(item);
+        }
+        K3D_SymArr_* v = K3D_SymArr();
+        bool ok2;
+        if (v->data == 0 || v->count == v->max) {
+            unsigned long mx = v->max;
+            unsigned long nc = ((mx * 3) >> 1) + 4;
+            if (nc > mx * 2) {
+                nc = mx * 2;
+            }
+            if (nc < 4) {
+                nc = 4;
+            }
+            ok2 = v->SetMaxSize(nc);
+        } else {
+            ok2 = true;
+        }
+        if (ok2) {
+            v->data[v->count] = (K3D_VisualInstance*)d;
+            fn_80265088(v, v->count + 1);
         }
     }
-    *(unsigned long*)(r30 + 4) = *(const unsigned long*)(src + 4);
-    memcpy(r30 + 0x28, src + 0x28, 0x90);
-    return r30;
+    const K3D_VI_* s = (const K3D_VI_*)src;
+    d->w04 = s->w04;
+    d->w08 = s->w08;
+    d->w0C = s->w0C;
+    d->w10 = s->w10;
+    d->w14 = s->w14;
+    d->w18 = s->w18;
+    d->w1C = s->w1C;
+    d->f20 = s->f20;
+    d->f24 = s->f24;
+    memcpy(&d->matrix, &s->matrix, 0x90);
+    d->wB8 = s->wB8;
+    d->wBC = s->wBC;
+    d->wC0 = s->wC0;
+    d->wC4 = s->wC4;
+    d->wC8 = s->wC8;
+    d->bCC = s->bCC;
+    d->bCD = s->bCD;
+    d->bCE = s->bCE;
+    d->bCF = s->bCF;
+    d->bD0 = s->bD0;
+    d->bD1 = s->bD1;
+    d->bD2 = s->bD2;
+    d->bD3 = s->bD3;
+    d->hD4 = s->hD4;
+    d->hD6 = s->hD6;
+    d->fD8 = s->fD8;
+    d->fDC = s->fDC;
+    d->wE0 = s->wE0;
+    d->fE4 = s->fE4;
+    d->fE8 = s->fE8;
+    d->fEC = s->fEC;
+    d->wF0 = s->wF0;
+    d->wF4 = s->wF4;
+    d->wF8 = s->wF8;
+    d->pFC = s->pFC;
+    d->p104 = s->p104;
+    d->p10C = s->p10C;
+    d->w114 = s->w114;
+    d->f118 = s->f118;
+    fn_802864F8(&d->b11C, &s->b11C);
+    d->w140 = s->w140;
+    d->f144 = s->f144;
+    d->w148 = s->w148;
+    d->w14C = s->w14C;
+    d->w150 = s->w150;
+    d->w154 = s->w154;
+    d->w158 = s->w158;
+    d->w15C = s->w15C;
+    d->w160 = s->w160;
+    d->w164 = s->w164;
+    d->w168 = s->w168;
+    d->w16C = s->w16C;
+    d->w170 = s->w170;
+    d->w174 = s->w174;
+    d->w178 = s->w178;
+    d->w17C = s->w17C;
+    *(float*)((char*)&gt_TrSymMatrix + 0x88) = 2.0f * self->f4;
+    MTH_TrMatrixMul__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&d->matrix, &s->matrix, &gt_TrSymMatrix);
+    d->w14 ^= 8;
+    d->wC4 ^= 8;
+    return (K3D_VisualInstance*)d;
 }
 
 // 0x80265008
@@ -423,45 +591,72 @@ extern "C" void fn_80265088(K3D_SymArr_* v, unsigned long n) {
     v->count = n;
 }
 
-// NONMATCHING: 31% the paired-single setup of the 4x4 temp matrix (ps_merge00 / psq_st) is not reproduced;
-// the nine identity checks (fn_80016250 = fabs, eps lbl_8054F238) and the copy/multiply split follow the asm.
+
 // 0x802650C8
 void K3D_SymmetryData::InitSymmetryInstances() {
     *(unsigned long*)((char*)lbl_8054E178 + 0x1ABBC) = 0;
     memset(&gt_TrSymMatrix, 0, 0x90);
-    float* g = (float*)&gt_TrSymMatrix;
-    g[0] = 1.0f;
-    g[5] = 1.0f;
-    g[10] = 1.0f;
-    g[15] = 1.0f;
-    g[16] = 1.0f;
-    g[21] = 1.0f;
-    g[26] = 1.0f;
-    g[31] = 1.0f;
-    float tmp[16];
-    for (int i = 0; i < 16; i++) {
-        tmp[i] = 0.0f;
+    MTH_tt_TrMatrix* g = &gt_TrSymMatrix;
+    MTH_tt_Matrix44 sym;
+    MTH_tt_Matrix44* p = &sym;
+    gt_TrSymMatrix.src.m[3][3] = 1.0f;
+    gt_TrSymMatrix.src.m[2][2] = 1.0f;
+    gt_TrSymMatrix.src.m[1][1] = 1.0f;
+    gt_TrSymMatrix.src.m[0][0] = 1.0f;
+    gt_TrSymMatrix.m.m[3][3] = 1.0f;
+    gt_TrSymMatrix.m.m[2][2] = 1.0f;
+    gt_TrSymMatrix.m.m[1][1] = 1.0f;
+    gt_TrSymMatrix.m.m[0][0] = 1.0f;
+    {
+        register MTH_tt_Matrix44* q = p;
+        register float a, b;
+        register float zero = 0.0f;
+        register float one = 1.0f;
+        asm {
+            ps_merge00 a, one, zero
+            ps_merge00 b, zero, one
+            psq_st a, 0x0(q), 0, 0
+            psq_st zero, 0x8(q), 0, 0
+            psq_st b, 0x10(q), 0, 0
+            psq_st zero, 0x18(q), 0, 0
+            psq_st zero, 0x20(q), 0, 0
+            psq_st a, 0x28(q), 0, 0
+            psq_st zero, 0x30(q), 0, 0
+            psq_st b, 0x38(q), 0, 0
+        }
     }
-    tmp[0] = 1.0f;
-    tmp[5] = 1.0f;
-    tmp[10] = lbl_8054F080;
-    tmp[15] = 1.0f;
-    const float eps = lbl_8054F238;
-    if (fn_80016250(tmp[0] - lbl_8054F078) >= eps) goto multiply;
-    if (fn_80016250(tmp[5] - lbl_8054F078) >= eps) goto multiply;
-    if (fn_80016250(tmp[10] - lbl_8054F078) >= eps) goto multiply;
-    if (fn_80016250(tmp[1]) >= eps) goto multiply;
-    if (fn_80016250(tmp[2]) >= eps) goto multiply;
-    if (fn_80016250(tmp[4]) >= eps) goto multiply;
-    if (fn_80016250(tmp[6]) >= eps) goto multiply;
-    if (fn_80016250(tmp[8]) >= eps) goto multiply;
-    if (fn_80016250(tmp[9]) >= eps) goto multiply;
-    memcpy(g, g + 16, 0x40);
-    *(unsigned long*)((char*)g + 0x8C) &= ~1UL;
-    return;
-multiply:
-    MTH_Matrix44Mul33__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(g, tmp, g + 16);
-    *(unsigned long*)((char*)g + 0x8C) |= 1UL;
+    p->m[2][2] = -1.0f;
+    if (fn_80016250(p->m[0][0] - 1.0f) < 0.0001f && fn_80016250(p->m[1][1] - 1.0f) < 0.0001f &&
+        fn_80016250(p->m[2][2] - 1.0f) < 0.0001f && fn_80016250(p->m[0][1]) < 0.0001f &&
+        fn_80016250(p->m[0][2]) < 0.0001f && fn_80016250(p->m[1][0]) < 0.0001f &&
+        fn_80016250(p->m[1][2]) < 0.0001f && fn_80016250(p->m[2][0]) < 0.0001f &&
+        fn_80016250(p->m[2][1]) < 0.0001f) {
+        register MTH_tt_Matrix44* d = &g->m;
+        register MTH_tt_Matrix44* s = &g->src;
+        register float c0, c1, c2, c3, c4, c5, c6, c7;
+        asm {
+            psq_l c0, 0x0(s), 0, 0
+            psq_l c1, 0x8(s), 0, 0
+            psq_l c2, 0x10(s), 0, 0
+            psq_l c3, 0x18(s), 0, 0
+            psq_l c4, 0x20(s), 0, 0
+            psq_l c5, 0x28(s), 0, 0
+            psq_l c6, 0x30(s), 0, 0
+            psq_l c7, 0x38(s), 0, 0
+            psq_st c0, 0x0(d), 0, 0
+            psq_st c1, 0x8(d), 0, 0
+            psq_st c2, 0x10(d), 0, 0
+            psq_st c3, 0x18(d), 0, 0
+            psq_st c4, 0x20(d), 0, 0
+            psq_st c5, 0x28(d), 0, 0
+            psq_st c6, 0x30(d), 0, 0
+            psq_st c7, 0x38(d), 0, 0
+        }
+        g->flags &= ~1UL;
+    } else {
+        MTH_Matrix44Mul33__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&g->m, p, &g->src);
+        g->flags |= 1UL;
+    }
 }
 
 // NONMATCHING: 92% loop body schedule (the root pointer is reloaded per access, extra register copy)
@@ -496,83 +691,92 @@ extern "C" void* __ct__17K3D_LightInstanceFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 83% free-list block code is logic-faithful; 8 bytes of extra code in the swap-remove tail
-// 0x802653E0 (deleting destructor of K3D_LightInstance: removes the instance from its 0xE0-entry free-list block)
-struct K3D_Block_ { unsigned long head; unsigned long cap; unsigned long used; char* base; };
+// NONMATCHING: 99.2% logic verified; volatile register choice in the inlined block Free (r5/r6/r8 permuted)
+// 0x802653E0 (deleting destructor of K3D_LightInstance: operator delete returns the instance to its TOOdynpool
+// page (0xE0-byte items, sorted free list); an emptied page is destroyed, freed and swap-removed from the page vector)
+struct K3D_Block_ { unsigned long head; unsigned long cap; long used; char* base; };
 struct K3D_Pool_ { K3D_Block_** list; unsigned long count; unsigned long max; };
 extern K3D_Pool_* lbl_8054E0F0;
 extern "C" void fn_800068C0(const char* fmt, ...);
 extern const char lbl_80470750[0x2C];
 extern "C" void* fn_80040610(void* heap, void* p, unsigned long size, unsigned long align);
 
-extern "C" void* fn_802653E0(void* self, long flag) {
-    if (self == 0) {
-        return 0;
-    }
-    *(void**)self = (void*)__vt__17K3D_LightInstance;
-    SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(self, 0);
-    __dt__9K3D_lightFv((char*)self + 0xB8, -1);
-    __dt__19K3D_GraphicInstanceFv(self, 0);
-    if ((short)flag > 0) {
-        K3D_Pool_* P = lbl_8054E0F0;
-        for (unsigned long i = 0; i < P->count; i++) {
-            K3D_Block_* Q = P->list[i];
-            unsigned long idx = (unsigned long)((char*)self - Q->base) / 0xE0;
-            if (idx >= Q->cap) {
-                continue;
-            }
-            unsigned long head = Q->head;
-            if (head == 0xFFFFFFFF || idx < head) {
-                *(unsigned long*)(Q->base + idx * 0xE0) = head;
-                Q->head = idx;
-            } else {
-                unsigned long prev = head;
-                unsigned long cur = *(unsigned long*)(Q->base + head * 0xE0);
-                while (cur != 0xFFFFFFFF && cur < idx) {
-                    prev = cur;
-                    cur = *(unsigned long*)(Q->base + cur * 0xE0);
-                }
-                *(unsigned long*)(Q->base + prev * 0xE0) = idx;
-                *(unsigned long*)(Q->base + idx * 0xE0) = cur;
-            }
-            Q->used = Q->used - 1;
-            if (Q->used != 0) {
-                return self;
-            }
-            K3D_Block_* X = P->list[i];
-            if (X != 0 && X->used != 0) {
-                unsigned long fh = X->head;
-                for (unsigned long k = 0; k < X->cap; k++) {
-                    if (fh == 0xFFFFFFFF || k < fh) {
-                        ((K3D_VisualInstance*)(X->base + k * 0xE0))->fv0(-1);
+extern "C" void* fn_802653E0(void* self, short flag) {
+    if (self != 0) {
+        *(void**)self = (void*)__vt__17K3D_LightInstance;
+        SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(self, 0);
+        __dt__9K3D_lightFv((char*)self + 0xB8, -1);
+        __dt__19K3D_GraphicInstanceFv(self, 0);
+        if (flag > 0) {
+            unsigned long i;
+            K3D_Pool_* P = lbl_8054E0F0;
+            for (i = 0; i < P->count; i++) {
+                K3D_Block_* Q = P->list[i];
+                unsigned long idx = (unsigned long)((char*)self - Q->base) / 0xE0;
+                int ok;
+                if (idx < Q->cap) {
+                    unsigned long head = Q->head;
+                    if (head == 0xFFFFFFFF || idx < head) {
+                        *(unsigned long*)(Q->base + idx * 0xE0) = head;
+                        Q->head = idx;
                     } else {
-                        fh = *(unsigned long*)(X->base + fh * 0xE0);
+                        unsigned long prev = head;
+                        unsigned long cur = *(unsigned long*)(Q->base + head * 0xE0);
+                        while (cur != 0xFFFFFFFF && cur < idx) {
+                            prev = cur;
+                            cur = *(unsigned long*)(Q->base + cur * 0xE0);
+                        }
+                        *(unsigned long*)(Q->base + prev * 0xE0) = idx;
+                        *(unsigned long*)(Q->base + idx * 0xE0) = cur;
                     }
+                    Q->used--;
+                    ok = 1;
+                } else {
+                    ok = 0;
                 }
-                X->head = 0;
-                X->used = 0;
-            }
-            fn_800403C4(lbl_804A807C, X);
-            if (i != P->count - 1) {
-                memcpy(&P->list[i], &P->list[P->count - 1], 4);
-            }
-            unsigned long nc = P->count - 1;
-            if (nc > P->max) {
-                if (P->count > nc) {
-                    P->count = nc;
+                if (ok) {
+                    if (Q->used == 0) {
+                        unsigned long nc;
+                        unsigned long k;
+                        unsigned long fh;
+                        K3D_Block_* X = P->list[i];
+                        if (X != 0 && X->used != 0) {
+                            fh = X->head;
+                            for (k = 0; k < X->cap; k++) {
+                                if (fh == 0xFFFFFFFF || k < fh) {
+                                    ((K3D_VisualInstance*)(X->base + k * 0xE0))->fv0(-1);
+                                } else {
+                                    fh = *(unsigned long*)(X->base + fh * 0xE0);
+                                }
+                            }
+                            X->head = 0;
+                            X->used = 0;
+                        }
+                        fn_800403C4(lbl_804A807C, P->list[i]);
+                        if (i != P->count - 1) {
+                            memcpy(&P->list[i], &P->list[P->count - 1], 4);
+                        }
+                        nc = P->count - 1;
+                        if (nc > P->max) {
+                            if (nc != P->max) {
+                                if (P->count > nc) {
+                                    P->count = nc;
+                                }
+                                void* p = fn_80040610(lbl_804A807C, P->list, nc * 4, 0x10);
+                                if (nc == 0 || p != 0) {
+                                    P->list = (K3D_Block_**)p;
+                                    P->max = nc;
+                                }
+                            }
+                        }
+                        P->count = nc;
+                    }
+                    goto done;
                 }
-                void* p = fn_80040610(lbl_804A807C, P->list, nc * 4, 0x10);
-                if (nc != 0 && p == 0) {
-                    P->count = nc;
-                    return self;
-                }
-                P->list = (K3D_Block_**)p;
-                P->max = nc;
             }
-            P->count = nc;
-            return self;
+            fn_800068C0(lbl_80470750);
         }
-        fn_800068C0(lbl_80470750);
     }
+done:
     return self;
 }

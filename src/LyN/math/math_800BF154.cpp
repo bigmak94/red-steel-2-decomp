@@ -2,10 +2,10 @@
 // bookkeeping (add/delete/search, rank decrease, alone-object cleanup).
 // Layout (verified from the asm):
 //   0x00 vptr, 0x0A u16 (5 after ctor), 0x18 owner OBJ*
-//   0x20 nodes  : NET_Vec_ of NET_tt_Node_ (stride 0x34)
-//   0x34 objs   : NET_Vec_ of u32 (stride 4), destroyed in Destroy/Reinit
+//   0x20 nodes  : TOOarray of NET_tt_Node_ (stride 0x34)
+//   0x34 objs   : TOOarray of u32 (stride 4), destroyed in Destroy/Reinit
 //   0x48 u32
-//   0x4C refs   : NET_RefVec_ of {OBJ* key; u32 index} (stride 8), flag at 0x60
+//   0x4C refs   : TOOsarray of {OBJ* key; u32 index} (stride 8), flag at 0x60
 //   0x68..0x7C  six u32
 // NET_tt_Node_ (0x34): OBJ* obj; NET_Vec_ links (NET_Link_ stride 0x34); float at 0x30.
 // NET_Link_ (0x34): u32 rank (index into nodes); u32 a4, a8 (link tag); u32 flags; two vec3.
@@ -38,7 +38,7 @@ extern "C" unsigned long* fn_802CC540(long key);
 extern "C" void fn_800BF864(void* self, OBJ* a, OBJ* b, unsigned long flag);
 extern "C" void fn_800BFB14(void* self);
 
-struct NET_Vec_ {                  // generic vector: data, stride, cap, count, extra
+struct NET_Vec_ {                  // TOOarray layout without the destructor: data, stride, cap, count, extra
     void* data;
     unsigned long stride;
     unsigned long cap;
@@ -46,8 +46,23 @@ struct NET_Vec_ {                  // generic vector: data, stride, cap, count, 
     unsigned long extra;
 };
 
-struct NET_RefVec_ {               // keyed vector with a flag word
-    NET_Vec_ vec;
+// TOOarray / TOOsarray (R4 names): fn_80025028 = TOOarray::TOOarray(), fn_80025044 = TOOarray::~TOOarray(),
+// fn_80025884 = TOOsarray::TOOsarray(). NET's destructor destroys these members implicitly, so they are real
+// classes here (an explicit body would add a vptr reset the target does not have).
+class TOOarray {
+public:
+    ~TOOarray();                   // fn_80025044 (not renamed yet)
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+
+    void* data;
+    unsigned long stride;
+    unsigned long cap;
+    unsigned long count;
+    unsigned long extra;
+};
+
+class TOOsarray : public TOOarray {   // sorted/keyed array: TOOarray + fast-mode flag at +0x14
+public:
     unsigned long flag;
 };
 
@@ -115,10 +130,10 @@ public:
     char pad0c[0xc];               // 0x0C..0x17
     void* desc;                    // 0x18 (owner OBJ, set by spo_GetNewNETInstance)
     char pad1c[4];                 // 0x1C..0x1F
-    NET_Vec_ nodes;                // 0x20
-    NET_Vec_ objs;                 // 0x34
+    TOOarray nodes;                // 0x20
+    TOOarray objs;                 // 0x34
     unsigned long m48;             // 0x48
-    NET_RefVec_ refs;              // 0x4C
+    TOOsarray refs;                // 0x4C
     char pad64[4];                 // 0x64..0x67
     unsigned long m68, m6c, m70, m74, m78, m7c;
 };
@@ -189,13 +204,10 @@ void NET::Destroy(unsigned long a, unsigned long b) {
     }
 }
 
-// NONMATCHING: 87% vtable store and member null check differ (original dtor has no vptr store)
+// The members are destroyed implicitly: refs (TOOsarray, inline dtor -> TOOarray::~TOOarray(this, 0)),
+// then objs and nodes (TOOarray::~TOOarray(this, -1)).
+// NONMATCHING: 99.5% only the callee name: TOOarray::~TOOarray is still fn_80025044 in symbols.txt
 NET::~NET() {
-    if (&refs != 0) {
-        fn_80025044(&refs, 0);
-    }
-    fn_80025044(&objs, -1);
-    fn_80025044(&nodes, -1);
 }
 
 // NONMATCHING: 98% loop counter registers swapped; the 0.0f constant is an anonymous lbl (value equal)
@@ -314,8 +326,8 @@ void fn_800BF864(void* self_, OBJ* a, OBJ* b, unsigned long flag) {
         fn_80025120(&self->Elem(x)->links);
         fn_800254D8(&self->nodes, x);
         fn_80025C5C(&self->refs, a);
-        for (unsigned long j = 0; j < self->refs.vec.count; j++) {
-            unsigned long* ix = (unsigned long*)((char*)self->refs.vec.data + j * self->refs.vec.stride + 4);
+        for (unsigned long j = 0; j < self->refs.count; j++) {
+            unsigned long* ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
             if (*ix > x) {
                 *ix = *ix - 1;
             }
@@ -327,8 +339,8 @@ void fn_800BF864(void* self_, OBJ* a, OBJ* b, unsigned long flag) {
         fn_80025120(&self->Elem(y)->links);
         fn_800254D8(&self->nodes, y);
         fn_80025C5C(&self->refs, b);
-        for (unsigned long j = 0; j < self->refs.vec.count; j++) {
-            unsigned long* ix = (unsigned long*)((char*)self->refs.vec.data + j * self->refs.vec.stride + 4);
+        for (unsigned long j = 0; j < self->refs.count; j++) {
+            unsigned long* ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
             if (*ix > y) {
                 *ix = *ix - 1;
             }
@@ -376,8 +388,8 @@ void fn_800BFB14(void* self_) {
             fn_80025120(&e->links);
             fn_800254D8(&self->nodes, i);
             fn_80025C5C(&self->refs, e->obj);
-            for (unsigned long j = 0; j < self->refs.vec.count; j++) {
-                unsigned long* ix = (unsigned long*)((char*)self->refs.vec.data + j * self->refs.vec.stride + 4);
+            for (unsigned long j = 0; j < self->refs.count; j++) {
+                unsigned long* ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
                 if (*ix > i) {
                     *ix = *ix - 1;
                 }

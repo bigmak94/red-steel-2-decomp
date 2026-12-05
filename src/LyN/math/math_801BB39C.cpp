@@ -16,34 +16,28 @@ class SLib_group_obj;
 
 extern char lbl_804A807C[0x480];                 // engine heap (K3D heap manager)
 extern char lbl_8044F180[0x28];                  // vtable of SLib_aux_slot
+extern const float lbl_8054F060;                 // 0.0f (shared engine constant)
+extern const float lbl_8054F078;                 // 1.0f
+extern const float lbl_8054F320;                 // 0.1f
 
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* fn_801B7AF0(long type);         // creates an aux element for a type id
 extern "C" void fn_801BBF88(const SLib* s, SLib_aux_slot* self);   // Job_Idle (empty)
 
-// Aux element (virtual dispatch: v0 = deleting dtor, v2 = dtor body, v3 = attach settings, v4 = update,
-// v5/v6 = queries).
+// Aux element (virtual dispatch: slot 0 = virtual dtor (`delete p` = null test + call with 1), v2 = reset,
+// v3 = copy settings from another element, v4 = mix (this, a, b, wa, wb), v5 = differs-from test,
+// v6 = wet volume (long, mB)).
 class SLib_aux {
 public:
-    virtual void v0(long deleting);
+    virtual ~SLib_aux();
     virtual void v1();
     virtual void v2();
     virtual void v3(SLib_aux* a);
     virtual void v4(void* a, void* b, float f1, float f2);
     virtual long v5(SLib_aux* a);
     virtual long v6();
-    long type;                                   // +0x04
-};
-
-// Same vtable layout as SLib_aux, used for the three-argument v4 call (a, f1, f2).
-class SLib_aux_m3 {
-public:
-    virtual void v0(long deleting);
-    virtual void v1();
-    virtual void v2();
-    virtual void v3(void* a);
-    virtual void v4(void* a, float f1, float f2);
+    unsigned long type;                          // +0x04
 };
 
 // Smx data object: type +0x04, curve +0x20, n24 +0x24.
@@ -111,7 +105,7 @@ public:
     bool b_Create(const SLib* s, long i);
     void Destroy();
     void PostRequest(SLib_smx_instance* inst);
-    bool DelRequest(const SLib_smx_instance* smx);
+    void DelRequest(const SLib_smx_instance* smx);
     void BeforeApply();
     void Apply(const SLib* s);
     static void Job_Morphing(const SLib* s, SLib_aux_slot* self);
@@ -134,8 +128,8 @@ public:
     SLib_aux* obj28;                             // +0x28
     SLib_aux* obj2c;                             // +0x2C
     unsigned long n30;                           // +0x30
-    long k34;                                    // +0x34
-    long counts[13];                             // +0x38
+    unsigned long k34;                           // +0x34
+    unsigned long counts[13];                    // +0x38
     float vol[13];                               // +0x6C
     SLib_smx* smx[13];                           // +0xA0
     SLib_aux* elem[13];                          // +0xD4
@@ -201,17 +195,16 @@ bool SLib_aux_slot::b_Create(const SLib* s, long i) {
     return true;
 }
 
-// NONMATCHING: 95% target repeats a null test before each release call (extra beq); register use differs
 void SLib_aux_slot::Destroy() {
     SetEngWetVolume(-10000);
     if (obj28) {
-        obj28->v0(1);
+        delete obj28;
     }
     SLib_aux* o = obj2c;
     obj28 = 0;
     flags |= 1;
     if (o) {
-        o->v0(1);
+        delete o;
     }
     obj2c = 0;
     if (curve) {
@@ -220,46 +213,45 @@ void SLib_aux_slot::Destroy() {
     curve = 0;
     for (long k = 0; k < 13; k++) {
         if (elem[k]) {
-            elem[k]->v0(1);
+            delete elem[k];
         }
         elem[k] = 0;
     }
 }
 
-// NONMATCHING: 89.6% fabs/compare and the p->type test layout, stack slot of the local float and the call registers differ
+// Inline mix helper: its float arguments are evaluated into temporaries first (last argument loaded before a
+// constant first argument), which the direct call does not reproduce.
+inline void AuxMix(SLib_aux* e, SLib_aux* a, float w, float t) { e->v4(e, a, w, t); }
+
 void SLib_aux_slot::PostRequest(SLib_smx_instance* inst) {
+    float t;
     if (idx == -1) {
         return;
     }
     SLib_smx* p = inst->smp;
-    if (p->type != 5) {
-        p = 0;
-    }
-    if (__fabs(inst->f23c) <= 0.00001f) {
+    p = (p->type == 5) ? p : 0;
+    if (__fabsf(inst->f23c) <= 0.00001f) {
         return;
     }
     if (p->n24 > n30) {
         n30 = p->n24;
         SLib_aux* aux = inst->po_GetAuxSettings(idx);
         k34 = aux->type;
-        float t = inst->f23c;
+        t = inst->f23c;
         SLib_Clamp<float>(t, 0.00001f, 1.0f);
         counts[aux->type] = 1;
-        if (p->curve == 0) {
-            p = 0;
-        }
+        p = p->curve ? p : 0;
         this->smx[aux->type] = p;
         vol[aux->type] = t;
         elem[aux->type]->v3(aux);
     } else if (n30 == p->n24) {
         SLib_aux* aux = inst->po_GetAuxSettings(idx);
-        float t = inst->f23c;
+        t = inst->f23c;
         SLib_Clamp<float>(t, 0.00001f, 1.0f);
-        SLib_aux* e = elem[aux->type];
         if (counts[aux->type] == 1) {
-            e->v4(e, aux, vol[aux->type], t);
+            elem[aux->type]->v4(elem[aux->type], aux, vol[aux->type], t);
         } else {
-            e->v4(e, aux, 1.0f, t);
+            AuxMix(elem[aux->type], aux, 1.0f, t);
         }
         vol[aux->type] += t;
         counts[aux->type] += 1;
@@ -267,10 +259,11 @@ void SLib_aux_slot::PostRequest(SLib_smx_instance* inst) {
     }
 }
 
-// NONMATCHING: 12% target has only `lwz r0,4(r3); cmpwi r0,-1; blr` (the compare result is left in cr0 and r3 is
-// never written), so the bool return of the source is not reproduced; the value is logically idx == -1.
-bool SLib_aux_slot::DelRequest(const SLib_smx_instance* smx) {
-    return idx == -1;
+// Empty in this build: only the idx == -1 guard of the original body survives (lwz/cmpwi/blr).
+void SLib_aux_slot::DelRequest(const SLib_smx_instance* smx) {
+    if (idx == -1) {
+        return;
+    }
 }
 
 void SLib_aux_slot::BeforeApply() {
@@ -289,48 +282,56 @@ void SLib_aux_slot::BeforeApply() {
     }
 }
 
-// NONMATCHING: 81.5% block layout of the obj28 == 0 path and the flag/morph-time scheduling differ
 void SLib_aux_slot::Apply(const SLib* s) {
     if (idx == -1) {
         return;
     }
     flags = 0;
-    SLib_aux* a29 = 0;
-    SLib_smx* a30 = 0;
-    SLib_smx* grp = s->po_GetGroupRouting();
+    SLib_smx* grp;
+    SLib_smx* a30;
+    SLib_aux* a29;
+    MTH_tt_Curve* c;
+    a29 = 0;
+    a30 = 0;
+    grp = s->po_GetGroupRouting();
     if (k34 == -1) {
         if (grp) {
             a29 = *(SLib_aux**)((char*)grp + idx * 4 + 0x34);
         }
     } else {
-        if ((unsigned long)counts[k34] > 1) {
+        if (counts[k34] > 1) {
             SLib_aux* o = elem[k34];
             o->v4(o, o, 0.0f, 1.0f / vol[k34]);
         }
-        a30 = smx[k34];
+        SLib_smx* m = smx[k34];
         a29 = elem[k34];
+        if (m) {
+            a30 = m;
+        }
     }
 
     if (a29) {
         if (obj28 == 0) {
             obj28 = (SLib_aux*)fn_801B7AF0(a29->type);
             obj28->v3(a29);
+            flags |= 1;
             job = Job_FadingIn;
-            flags |= 7;
-            if (a30 && a30->pt_GetMorphInCurveRq() != curve) {
-                if (curve) {
-                    MTH_CurveDestroy(curve);
+            flags |= 2;
+            flags |= 4;
+            if (a30 && (c = curve, a30->pt_GetMorphInCurveRq() != c)) {
+                if (c) {
+                    MTH_CurveDestroy(c);
                 }
                 curve = MTH_pt_CurveDuplicate(a30->pt_GetMorphInCurveRq());
                 f18 = a30->f_GetMorphInTimeRq();
-            } else if (grp && grp->pt_GetMorphInCurveRq() != curve) {
-                if (curve) {
-                    MTH_CurveDestroy(curve);
+            } else if (grp && (c = curve, grp->pt_GetMorphInCurveRq() != c)) {
+                if (c) {
+                    MTH_CurveDestroy(c);
                 }
                 curve = MTH_pt_CurveDuplicate(grp->pt_GetMorphInCurveRq());
                 f18 = grp->f_GetMorphInTimeRq();
             }
-            if (f18 != 0.0f && curve) {
+            if (f18 != lbl_8054F060 && curve) {
                 f18 = *(float*)((char*)curve + 4) / f18;
             } else {
                 f18 = 1.0f;
@@ -338,71 +339,70 @@ void SLib_aux_slot::Apply(const SLib* s) {
             f1c = 0.0f;
             f20 = 0.0f;
             f24 = 0.0f;
-        } else if (obj28->v5(a29) == 0 && (obj2c == 0 || obj2c->v5(a29) == 0)) {
-            if (obj2c) {
-                if (job == Job_Morphing) {
-                    ((SLib_aux_m3*)obj28)->v4(obj28, 1.0f - f1c, f1c);
-                } else {
-                    obj28->v4(obj28, obj28, 0.0f, f1c);
-                }
-                flags |= 2;
-                if (obj2c->type != a29->type) {
-                    if (obj2c) {
-                        obj2c->v0(1);
-                    }
-                    obj2c = 0;
-                }
-            }
+        } else if (obj28->v5(a29) == 0) {
+            bool b = false;
             if (obj2c == 0) {
-                obj2c = (SLib_aux*)fn_801B7AF0(a29->type);
+                b = true;
+            } else if (obj2c->v5(a29) == 0) {
+                b = true;
             }
-            obj2c->v3(a29);
-            f24 = 0.0f;
-            f1c = 0.0f;
-            f20 = 1.0f;
-            if (obj2c->type == obj28->type) {
-                job = Job_Morphing;
-            } else {
-                job = Job_FadingOut;
-            }
-            if (a30 && a30->pt_GetMorphInCurveRq() != curve) {
-                if (curve) {
-                    MTH_CurveDestroy(curve);
+            if (b) {
+                if (obj2c) {
+                    if (job == Job_Morphing) {
+                        obj28->v4(obj28, obj2c, 1.0f - f1c, f1c);
+                        flags |= 2;
+                    } else {
+                        AuxMix(obj28, obj28, 0.0f, f1c);
+                        flags |= 2;
+                    }
+                    if (obj2c->type != a29->type) {
+                        delete obj2c;
+                        obj2c = 0;
+                    }
                 }
-                curve = MTH_pt_CurveDuplicate(a30->pt_GetMorphInCurveRq());
-                f18 = a30->f_GetMorphInTimeRq();
-            } else if (grp && grp->pt_GetMorphInCurveRq() != curve) {
-                if (curve) {
-                    MTH_CurveDestroy(curve);
+                if (obj2c == 0) {
+                    obj2c = (SLib_aux*)fn_801B7AF0(a29->type);
                 }
-                curve = MTH_pt_CurveDuplicate(grp->pt_GetMorphInCurveRq());
-                f18 = grp->f_GetMorphInTimeRq();
-            }
-            if (f18 != 0.0f && curve) {
-                f18 = *(float*)((char*)curve + 4) / f18;
-            } else {
-                f18 = 1.0f;
+                obj2c->v3(a29);
+                f24 = 0.0f;
+                f1c = 0.0f;
+                f20 = 1.0f;
+                if (obj2c->type == obj28->type) {
+                    job = Job_Morphing;
+                } else {
+                    job = Job_FadingOut;
+                }
+                if (a30 && (c = curve, a30->pt_GetMorphInCurveRq() != c)) {
+                    if (c) {
+                        MTH_CurveDestroy(c);
+                    }
+                    curve = MTH_pt_CurveDuplicate(a30->pt_GetMorphInCurveRq());
+                    f18 = a30->f_GetMorphInTimeRq();
+                } else if (grp && (c = curve, grp->pt_GetMorphInCurveRq() != c)) {
+                    if (c) {
+                        MTH_CurveDestroy(c);
+                    }
+                    curve = MTH_pt_CurveDuplicate(grp->pt_GetMorphInCurveRq());
+                    f18 = grp->f_GetMorphInTimeRq();
+                }
+                if (f18 != lbl_8054F060 && curve) {
+                    f18 = *(float*)((char*)curve + 4) / f18;
+                } else {
+                    f18 = 1.0f;
+                }
             }
         }
     }
 
     job(s, this);
 
-    if (obj28 == 0) {
-        SetUserWetVolume(-10000);
-        SetEngWetVolume(-10000);
-        if (flags & 4) {
-            s4(i_GetWetVolume());
-        }
-    } else {
+    if (obj28) {
         long u;
         if (obj2c && job == Job_Morphing) {
             float t = f1c;
             long ra = obj2c->v6();
             long rb = obj28->v6();
-            float fa = (float)ra;
-            float fb = (float)rb;
-            u = (long)(0.5f + (fb + t * (fa - fb)));
+            u = (long)(0.5f + ((float)rb + t * ((float)ra - (float)rb)));
         } else {
             u = obj28->v6();
         }
@@ -414,12 +414,18 @@ void SLib_aux_slot::Apply(const SLib* s) {
         if (flags & 1) {
             s5(obj28->type);
         }
-        if (flags & 2) {
+        if (flags & 3) {
             if (job == Job_Morphing) {
                 s6(obj28, obj2c, f1c);
             } else {
                 s6(obj28, obj28, 0.0f);
             }
+        }
+    } else {
+        SetUserWetVolume(-10000);
+        SetEngWetVolume(-10000);
+        if (flags & 4) {
+            s4(i_GetWetVolume());
         }
     }
 }
@@ -427,20 +433,17 @@ void SLib_aux_slot::Apply(const SLib* s) {
 extern "C" void fn_801BBF88(const SLib* s, SLib_aux_slot* self) {
 }
 
-// NONMATCHING: 97.7% float operand order (f0/f1) and constant registers differ
 void SLib_aux_slot::Job_Morphing(const SLib* s, SLib_aux_slot* self) {
     if (self->curve) {
         self->f1c = MTH_f32_CurveInterpolate(self->curve, self->f24 * self->f18);
     } else {
-        self->f1c = self->f1c + 0.1f;
+        self->f1c = self->f1c + lbl_8054F320;
     }
     self->f24 = self->f24 + s->dt;
     self->flags |= 2;
     if (self->f1c >= 1.0f) {
         self->f1c = 0.0f;
-        if (self->obj28) {
-            self->obj28->v0(1);
-        }
+        delete self->obj28;
         self->obj28 = self->obj2c;
         self->obj2c = 0;
         self->job = fn_801BBF88;
@@ -462,31 +465,27 @@ void SLib_aux_slot::Job_FadingOut(const SLib* s, SLib_aux_slot* self) {
     }
 }
 
-// NONMATCHING: 95.4% the target stores the flags word before the obj2c reassignment
 void SLib_aux_slot::Job_ChangeFx(const SLib* s, SLib_aux_slot* self) {
+    self->f20 = lbl_8054F060;
     self->flags |= 4;
-    self->f20 = 0.0f;
     if (self->f24 < 0.0000001f) {
-        if (self->obj28) {
-            self->obj28->v0(1);
-        }
+        delete self->obj28;
         self->obj28 = self->obj2c;
         self->obj2c = 0;
         self->flags |= 1;
     } else {
         self->job = Job_FadingIn;
-        self->f24 = 0.0f;
+        self->f24 = lbl_8054F060;
     }
     self->f24 = self->f24 + s->dt;
 }
 
-// NONMATCHING: 97.3% float operand registers (f2/f3) swapped against the target
 void SLib_aux_slot::Job_FadingIn(const SLib* s, SLib_aux_slot* self) {
     if (self->curve) {
         self->f20 = MTH_f32_CurveInterpolate(self->curve, self->f24 * self->f18);
         self->f24 = self->f24 + s->dt;
     } else {
-        self->f20 = self->f20 + 0.1f;
+        self->f20 = self->f20 + lbl_8054F320;
         self->f24 = self->f24 + s->dt;
     }
     self->flags |= 4;
@@ -502,10 +501,12 @@ long SLib_aux_slot::i_GetWetVolume() const {
     return v;
 }
 
-// NONMATCHING: 44% target is branchless (subf/srawi/and/andc/or for each clamp side); this ?: form emits branches.
 template <> void SLib_Clamp<long>(long& v, long lo, long hi) {
-    v = (v < lo) ? lo : v;
-    v = (hi < v) ? hi : v;
+    long t = v;
+    long m = (t - lo) >> 31;
+    t = (m & lo) | (t & ~m);
+    m = (hi - t) >> 31;
+    v = (m & hi) | (t & ~m);
 }
 
 void SLib_aux_slot::SetEngWetVolume(long v) {
@@ -573,7 +574,19 @@ char* SLib::pt_GetMicroPosition(long i) {
     return (char*)mixer + i * 0xEC + 0x1774;
 }
 
-// NONMATCHING: 98.2% the target computes the record base into r8 (register allocation only)
+// Micro record of the mixer (0xEC bytes, 16 of them at mixer + 0x1728).
+struct SLib_mic {
+    char p0[0xB0];
+    long src;                                    // +0xB0 (mixer +0x17D8)
+    long oriSrc;                                 // +0xB4 (mixer +0x17DC), cleared by fn_801BC55C (matrix set)
+    long posSrc;                                 // +0xB8 (mixer +0x17E0), cleared by fn_801BC518 (position set)
+    char p1[0xEC - 0xBC];
+};
+struct SLib_mixer_ {
+    char p0[0x1728];
+    SLib_mic mic[16];
+};
+
 extern "C" void fn_801BC4D4(SLib* s, long i, long a, long b, long c) {
     if (i < 0) {
         return;
@@ -581,13 +594,13 @@ extern "C" void fn_801BC4D4(SLib* s, long i, long a, long b, long c) {
     if (i >= 0x10) {
         return;
     }
-    char* rec = (char*)s->mixer + i * 0xEC;
-    *(long*)(rec + 0x17D8) = a;
+    SLib_mic* m = &((SLib_mixer_*)s->mixer)->mic[i];
+    m->src = a;
     if (b) {
-        *(long*)(rec + 0x17E0) = b;
+        m->posSrc = b;
     }
     if (c) {
-        *(long*)((char*)s->mixer + i * 0xEC + 0x17DC) = c;
+        ((SLib_mixer_*)s->mixer)->mic[i].oriSrc = c;
     }
 }
 

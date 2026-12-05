@@ -5,7 +5,7 @@
 // FlexRec (0x94): +0x00 matrix (0x90 bytes), +0x90 OBJ*.
 #include "LyN/lyn.h"
 
-struct MTH_tt_TrMatrix { char m[0x90]; };
+struct MTH_tt_TrMatrix { float m[32]; MTH_tt_Vector3 T; float w; };
 struct OBJ;
 struct OBJLink { char p0[4]; OBJ* p4; };
 struct OBJ {
@@ -37,7 +37,7 @@ void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* s);
 void MTH_TrMatrixMul(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a, const MTH_tt_TrMatrix* b);
 void MTH_TrMatrixVec3GlobalToLocal(MTH_tt_Vector3* d, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
 
-#define MAT_T(m) ((MTH_tt_Vector3*)((char*)(m) + 0x80))
+#define MAT_T(m) (&((MTH_tt_TrMatrix*)(m))->T)
 
 extern char lbl_804A807C[0x480];                         // heap
 extern float lbl_8054DBB8;                               // global scale factor (sbss)
@@ -104,35 +104,49 @@ extern "C" void fn_80174BA4(FlexHolder* self) {
     }
 }
 
-// NONMATCHING: 74% frame size 0x690 vs 0x680 and register/schedule differences in the ps normalize and fsel select; logic follows the asm but the paired-single clamp/normalize semantics are not fully verified
+inline void Vec3AddEq(MTH_tt_Vector3* d, const MTH_tt_Vector3* v) { MTH_Vec3Add(d, d, v); }
+inline void Vec3SubEq(MTH_tt_Vector3* d, const MTH_tt_Vector3* v) { fn_80010CE0(d, d, v); }
+
+// Flexi (lazy spring) update: for each element whose object has a father P, the object's init position (in P's
+// space) is pulled toward the previous frame position by per-axis stiffness scl[1..3] * 60 * dt, offset by the
+// global gravity-like vector arr->vec * dt, its length lerped (clamped factor scl[0] * 60 * dt) between the init
+// length and the new length, then optionally clamped per axis (flags 0x10..0x200, limits lim[0..5]) relative to a
+// constraint parent (parent index < i, or the root when < 0). Flag 1 = element frozen (just copies the matrix).
+// dt = lbl_8054DBB8; nothing happens below 1e-7. Frame-rate dependent (60 = reference fps).
 extern "C" void fn_80174C54(FlexHolder* self) {
-    MTH_tt_TrMatrix sp530, sp1D0, sp140, sp2F0, sp260, sp4A0, sp410, sp380, spB0, sp20;
-    MTH_tt_Vector3 sp5B0, sp14, sp8;
-    OBJ* root = self->root;
+    MTH_tt_TrMatrix sp530, sp4A0, sp410, sp380, sp2F0, sp260, sp1D0, sp140, spB0, sp20;
+    MTH_tt_Vector3 sp14, sp8;
+    register MTH_tt_Vector3* p14;
+    register MTH_tt_Vector3* pT;
+    FlexElem* e;
+    register float c3, c05;
     fn_80085184(&sp530);
-    if (lbl_8054DBB8 < 1e-7f) return;
-    MTH_TrMatrixInvert(&sp1D0, root->pt_GetGlobalMatrixInit(&sp2F0));
-    MTH_TrMatrixInvert(&sp140, (const MTH_tt_TrMatrix*)fn_8006D108(root, 1, 1));
+    register float s = lbl_8054DBB8;
+    if (s < 1e-7f) return;
+    MTH_TrMatrixInvert(&sp1D0, self->root->pt_GetGlobalMatrixInit(&sp2F0));
+    MTH_TrMatrixInvert(&sp140, (const MTH_tt_TrMatrix*)fn_8006D108(self->root, 1, 1));
     for (unsigned long i = 0; i < self->arr->count; i++) {
-        FlexRec* rec = &self->recs[i];
-        FlexElem* e = &self->arr->data[i];
-        OBJ* O = rec->obj;
-        OBJ* P = (O && O->link8) ? O->link8->p4 : 0;
-        if (!O || !P) continue;
+        OBJ* O = self->recs[i].obj;
+        if (!O) continue;
+        OBJ* P = O->link8 ? O->link8->p4 : 0;
+        if (!P) continue;
+        e = &self->arr->data[i];
         if (e->flags & 1) {
             void* m = fn_8006D108(O, 1, 1);
-            if ((void*)rec != m) memcpy(rec, m, 0x90);
+            if ((void*)&self->recs[i] != m) memcpy(&self->recs[i], m, 0x90);
             continue;
         }
-        OBJ* PB = 0;
-        long pidx = e->parent;
-        if ((e->flags & 0x3F0) && pidx < (long)self->arr->count && pidx < (long)i) {
-            PB = (pidx < 0) ? root : self->recs[pidx].obj;
+        OBJ* PB;
+        if ((e->flags & 0x3F0) && e->parent < (long)self->arr->count && e->parent < (long)i) {
+            if (e->parent < 0) PB = self->root;
+            else PB = self->recs[e->parent].obj;
+        } else {
+            PB = 0;
         }
         if (PB) {
             MTH_tt_TrMatrix* G = O->pt_GetGlobalMatrixInit(&sp260);
             MTH_tt_TrMatrix* inv;
-            if (PB == root) {
+            if (PB == self->root) {
                 inv = &sp1D0;
             } else {
                 MTH_TrMatrixInvert(&sp410, PB->pt_GetGlobalMatrixInit(&sp4A0));
@@ -142,92 +156,123 @@ extern "C" void fn_80174C54(FlexHolder* self) {
         } else {
             fn_80085184(&spB0);
         }
-        if ((void*)&sp530 != (void*)rec) memcpy(&sp530, rec, 0x90);
+        if ((void*)&sp530 != (void*)&self->recs[i]) memcpy(&sp530, &self->recs[i], 0x90);
 
         MTH_tt_Vector3* T = MAT_T(O->pt_GetMatrixInit());
-        MTH_Matrix44Vec3Transform(&sp5B0, (const MTH_tt_Matrix44*)fn_8006D108(P, 1, 1), T);
-        MTH_Vec3Add(&sp5B0, &sp5B0, MAT_T(fn_8006D108(P, 1, 1)));
-        fn_80010CE0(&sp14, &sp5B0, (char*)rec + 0x80);
+        MTH_Matrix44Vec3Transform(&sp530.T, (const MTH_tt_Matrix44*)fn_8006D108(P, 1, 1), T);
+        Vec3AddEq(&sp530.T, MAT_T(fn_8006D108(P, 1, 1)));
+        fn_80010CE0(&sp14, &sp530.T, MAT_T(&self->recs[i]));
         MTH_TrMatrixVec3GlobalToLocal(&sp8, (const MTH_tt_TrMatrix*)fn_8006D108(P, 1, 1), &sp14);
-        sp8.x *= 60.0f * (lbl_8054DBB8 * e->scl[1]);
-        sp8.y *= 60.0f * (lbl_8054DBB8 * e->scl[2]);
-        sp8.z *= 60.0f * (lbl_8054DBB8 * e->scl[3]);
+        FlexArr* a = self->arr;
+        sp8.x *= 60.0f * (s * a->data[i].scl[1]);
+        sp8.y *= 60.0f * (s * a->data[i].scl[2]);
+        sp8.z *= 60.0f * (s * a->data[i].scl[3]);
         MTH_Matrix44Vec3Transform(&sp14, (const MTH_tt_Matrix44*)fn_8006D108(P, 1, 1), &sp8);
-        sp14.x += self->arr->vec[0] * lbl_8054DBB8;
-        sp14.y += self->arr->vec[1] * lbl_8054DBB8;
-        sp14.z += self->arr->vec[2] * lbl_8054DBB8;
-        MTH_Vec3Add(&sp5B0, &sp14, (MTH_tt_Vector3*)((char*)rec + 0x80));
-        fn_80010CE0(&sp5B0, &sp5B0, MAT_T(fn_8006D108(P, 1, 1)));
-
-        float f23 = 60.0f * (lbl_8054DBB8 * e->scl[0]);
-        float f24 = PSVECMag(MAT_T(O->pt_GetMatrixInit()));
-        float f1n = PSVECMag(&sp5B0);
-        float zz = sp5B0.z * sp5B0.z;
-        float l0 = zz + sp5B0.x * sp5B0.x;
-        float l1 = zz + sp5B0.y * sp5B0.y;
-        float lsq = l0 + l1;
-        float alt = (1.0f - f23) * f1n + f24 * f23;
-        float V0 = ((f23 - 1.0f) >= 0.0f) ? f24 : alt;
-        float V = (f23 >= 0.0f) ? V0 : f1n;
-        if (lsq != 0.0f) {
-            float r0 = (float)__frsqrte(lsq);
-            float s = (3.0f - (r0 * r0) * lsq) * (r0 * 0.5f);
-            fn_80015FD4(&sp14, &sp5B0, s);
-        } else {
-            fn_8001594C(&sp14);
+        {
+            p14 = &sp14;
+            register float* av = self->arr->vec;
+            register float zb, za, vb, va;
+            asm {
+                psq_l va, 0(p14), 0, 0
+                psq_l vb, 0(av), 0, 0
+                lfs za, 8(p14)
+                lfs zb, 8(av)
+                ps_madds0 va, vb, s, va
+                fmadds za, zb, s, za
+                psq_st va, 0(p14), 0, 0
+                stfs za, 8(p14)
+            }
         }
-        fn_80015FD4(&sp14, &sp14, V);
+        MTH_Vec3Add(&sp530.T, &sp14, MAT_T(&self->recs[i]));
+        Vec3SubEq(&sp530.T, MAT_T(fn_8006D108(P, 1, 1)));
+
+        float k = 60.0f * (s * self->arr->data[i].scl[0]);
+        float m0 = PSVECMag(MAT_T(O->pt_GetMatrixInit()));
+        float m1 = PSVECMag(&sp530.T);
+        register float sq;
+        p14 = &sp14;
+        pT = &sp530.T;
+        {
+            register float z, xy;
+            asm {
+                psq_l xy, 0(pT), 0, 0
+                ps_mul xy, xy, xy
+                lfs z, 8(pT)
+                ps_madd sq, z, z, xy
+                ps_sum0 sq, sq, xy, xy
+            }
+        }
+        float r = (float)__fsel(k - 1.0f, m0, (1.0f - k) * m1 + m0 * k);
+        float V = (float)__fsel(k, r, m1);
+        if (0.0f != sq) {
+            register float y, t;
+            c05 = 0.5f; c3 = 3.0f;
+            asm {
+                frsqrte y, sq
+                fmuls t, y, y
+                fmuls y, y, c05
+                fnmsubs t, t, sq, c3
+                fmuls t, t, y
+            }
+            fn_80015FD4(p14, pT, t);
+        } else {
+            fn_8001594C(p14);
+        }
+        fn_80015FD4(p14, p14, V);
 
         void* init = O->pt_GetMatrixInit();
         if ((void*)&sp530 != init) memcpy(&sp530, init, 0x90);
-        MTH_TrMatrixVec3GlobalToLocal(&sp5B0, (const MTH_tt_TrMatrix*)fn_8006D108(P, 1, 1), &sp14);
-        O->SetLocalMatrix(&sp530);
+        MTH_TrMatrixVec3GlobalToLocal(&sp530.T, (const MTH_tt_TrMatrix*)fn_8006D108(P, 1, 1), &sp14);
+        self->recs[i].obj->SetLocalMatrix(&sp530);
 
         if (PB) {
-            MTH_tt_TrMatrix* inv20;
-            if (PB != root) {
+            MTH_tt_TrMatrix* inv;
+            if (PB != self->root) {
                 MTH_TrMatrixInvert(&sp380, (const MTH_tt_TrMatrix*)fn_8006D108(PB, 1, 1));
-                inv20 = &sp380;
+                inv = &sp380;
             } else {
-                inv20 = &sp140;
+                inv = &sp140;
             }
-            MTH_TrMatrixMul(&sp20, (const MTH_tt_TrMatrix*)fn_8006D108(O, 1, 1), inv20);
-            unsigned long fl = e->flags;
-            MTH_tt_Vector3* t20 = MAT_T(&sp20);
-            MTH_tt_Vector3* tB = MAT_T(&spB0);
-            float* lim = e->lim;
-            if (fl & 0x20) {
-                float up = tB->x + lim[1];
-                if (t20->x > 1e-7f + up) t20->x = up;
+            MTH_TrMatrixMul(&sp20, (const MTH_tt_TrMatrix*)fn_8006D108(O, 1, 1), inv);
+            if (e->flags & 0x20) {
+                float up = spB0.T.x + e->lim[1];
+                float cur = sp20.T.x;
+                if (cur > 1e-7f + up) sp20.T.x = up;
             }
-            if (fl & 0x10) {
-                float lo = tB->x - lim[0];
-                if (t20->x < lo - 1e-7f) t20->x = lo;
+            if (e->flags & 0x10) {
+                float lo = spB0.T.x - e->lim[0];
+                float cur = sp20.T.x;
+                if (cur < lo - 1e-7f) sp20.T.x = lo;
             }
-            if (fl & 0x80) {
-                float up = tB->y + lim[3];
-                if (t20->y > 1e-7f + up) t20->y = up;
+            if (e->flags & 0x80) {
+                float up = spB0.T.y + e->lim[3];
+                float cur = sp20.T.y;
+                if (cur > 1e-7f + up) sp20.T.y = up;
             }
-            if (fl & 0x40) {
-                float lo = tB->y - lim[2];
-                if (t20->y < lo - 1e-7f) t20->y = lo;
+            if (e->flags & 0x40) {
+                float lo = spB0.T.y - e->lim[2];
+                float cur = sp20.T.y;
+                if (cur < lo - 1e-7f) sp20.T.y = lo;
             }
-            if (fl & 0x200) {
-                float up = tB->z + lim[5];
-                if (t20->z > 1e-7f + up) t20->z = up;
+            if (e->flags & 0x200) {
+                float up = spB0.T.z + e->lim[5];
+                float cur = sp20.T.z;
+                if (cur > 1e-7f + up) sp20.T.z = up;
             }
-            if (fl & 0x100) {
-                float lo = tB->z - lim[4];
-                if (t20->z < lo - 1e-7f) t20->z = lo;
+            if (e->flags & 0x100) {
+                float lo = spB0.T.z - e->lim[4];
+                float cur = sp20.T.z;
+                if (cur < lo - 1e-7f) sp20.T.z = lo;
             }
-            MTH_Matrix44Vec3Transform(&sp14, (const MTH_tt_Matrix44*)fn_8006D108(PB, 1, 1), t20);
-            MTH_Vec3Add(&sp14, &sp14, MAT_T(fn_8006D108(PB, 1, 1)));
-            fn_80010CE0(&sp14, &sp14, MAT_T(fn_8006D108(P, 1, 1)));
-            MTH_TrMatrixVec3GlobalToLocal(&sp5B0, (const MTH_tt_TrMatrix*)fn_8006D108(P, 1, 1), &sp14);
+            MTH_tt_TrMatrix* M = (MTH_tt_TrMatrix*)fn_8006D108(PB, 1, 1);
+            MTH_Matrix44Vec3Transform(&sp14, (const MTH_tt_Matrix44*)M, &sp20.T);
+            Vec3AddEq(&sp14, MAT_T(M));
+            Vec3SubEq(&sp14, MAT_T(fn_8006D108(P, 1, 1)));
+            MTH_TrMatrixVec3GlobalToLocal(&sp530.T, (const MTH_tt_TrMatrix*)fn_8006D108(P, 1, 1), &sp14);
             O->SetLocalMatrix(&sp530);
         }
-        O->SetLocalMatrix(&sp530);
-        void* m2 = fn_8006D108(O, 1, 1);
-        if ((void*)rec != m2) memcpy(rec, m2, 0x90);
+        self->recs[i].obj->SetLocalMatrix(&sp530);
+        void* m2 = fn_8006D108(self->recs[i].obj, 1, 1);
+        if ((void*)&self->recs[i] != m2) memcpy(&self->recs[i], m2, 0x90);
     }
 }

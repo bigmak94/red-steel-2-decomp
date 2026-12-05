@@ -198,50 +198,59 @@ public:
 
 // ---- GOM_spring methods ----
 
-// NONMATCHING: 86.5% link-loop register allocation; target re-reads link fields after calls
+// Object at K3D_S+0x42C -> +0x14: vptr at +0x04 (after one base word), slot 11 (0x34) fills a vector.
+struct GOM_VObjBase_ { unsigned long w0; };
+class GOM_VObj_ : public GOM_VObjBase_ {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10();
+    virtual void GetVec(MTH_tt_Vector3* out);              // slot 11
+};
+
 void GOM_spring::CheckCollision(GOM_tt_SpringInstance* inst) {
-    GOM_Root_* R = (GOM_Root_*)lbl_8054E178;
-    MTH_tt_Vector3 t10;
-    MTH_tt_Vector3 d1c;
-    MTH_tt_Vector3 sp28;
-    MTH_tt_Vector3 sp34;
     MTH_tt_Vector3 sp40;
+    MTH_tt_Vector3 sp34;
+    MTH_tt_Vector3 sp28;
+    MTH_tt_Vector3 d;
+    MTH_tt_Vector3 t;
     K3D_tt_GZone zones[32];
-    unsigned long nz;
     if (this->f04 & 0x80000) {
-        char* o = *(char**)((char*)((GOM_Root_*)lbl_8054E178)->o42c + 0x14);
-        void** tbl = *(void***)(o + 4);
-        ((void (*)(void*, MTH_tt_Vector3*))tbl[13])(o, &sp28);
-        nz = ((K3D*)lbl_8054E178)->GZone_GetForMatrixTransform(zones, this->zoneA, this->zoneB, this->zoneC,
+        ((GOM_VObj_*)*(void**)((char*)((GOM_Root_*)lbl_8054E178)->o42c + 0x14))->GetVec(&sp28);
+        unsigned long nz = ((K3D*)lbl_8054E178)->GZone_GetForMatrixTransform(zones, this->zoneA, this->zoneB, this->zoneC,
                                                                ((GOM_Root_*)lbl_8054E178)->mtx, &sp34, &sp40, 0);
         for (unsigned long i = 0; i < nz; i++) {
             GZoneCollide(&zones[i], inst);
         }
     }
     if (this->f04 & 0x100000) {
-        float thr = lbl_8054F1F4;
-        float half = lbl_8054F0DC;
-        float minlen = lbl_8054F238;
-        GOM_tt_SpringParticle* parts = inst->parts;
-        for (unsigned long i = 0; i < this->nLinks; i++) {
-            unsigned long a = links[i].a;
-            unsigned long b = links[i].b;
-            float rest = links[i].rest;
-            GOM_tt_SpringParticle* pa = &parts[a];
-            GOM_tt_SpringParticle* pb = &parts[b];
-            if (invmass[a] > thr || invmass[b] > thr) {
-                MTH_tt_Vector3 d;
+        unsigned long i;
+        GOM_tt_SpringParticle* parts;
+        GOM_tt_SpringLink* l;
+        float half;
+        float minlen;
+        float thr;
+        parts = inst->parts;
+        i = 0;
+        l = this->links;
+        thr = lbl_8054F1F4;
+        half = lbl_8054F0DC;
+        minlen = lbl_8054F238;
+        for (; i < this->nLinks; i++, l++) {
+            float rest = l->rest;
+            GOM_tt_SpringParticle* pa = &parts[l->a];
+            GOM_tt_SpringParticle* pb = &parts[l->b];
+            if (invmass[l->a] > thr || invmass[l->b] > thr) {
                 fn_80010CE0(&d, &pb->pos, &pa->pos);
                 float len = PSVECMag(&d);
                 if (len > minlen) {
-                    float diff = len - rest;
-                    float wa = invmass[a];
-                    float lambda = diff / (len * (wa + invmass[b]));
-                    MTH_tt_Vector3 t;
+                    float wa;
+                    float diff;
+                    diff = len - rest;
+                    wa = invmass[l->a];
+                    float lambda = diff / (len * (wa + invmass[l->b]));
                     fn_80015FD4(&t, &d, half * (lambda * wa));
                     MTH_Vec3Add(&pa->pos, &pa->pos, &t);
-                    float wb = invmass[b];
-                    fn_80015FD4(&t, &d, half * (lambda * wb));
+                    fn_80015FD4(&t, &d, half * (lambda * invmass[l->b]));
                     fn_80010CE0(&pb->pos, &pb->pos, &t);
                 }
             }

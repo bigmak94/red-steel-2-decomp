@@ -15,9 +15,9 @@ extern "C" void fn_801C4EA4(void* p, const void* snd);
 
 extern char lbl_804A807C[0x480];                       // engine heap (K3D heap manager)
 extern char lbl_8044F5F8[];                            // vtable of SLib_instance
-extern long lbl_8042AA20[];                            // SLib_Blend tables
-extern long lbl_8042A620[];
-extern long lbl_8042A220[];
+extern const long lbl_8042AA20[];                            // SLib_Blend tables
+extern const long lbl_8042A620[];
+extern const long lbl_8042A220[];
 extern char* lbl_8054E004;                             // global SLib object pointer
 
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
@@ -38,6 +38,11 @@ template <class T> T SLib_Blend(T a, T b, float f);
 
 #define SLI(T, off) (*(T*)((char*)this + (off)))
 #define SLP(T, p, off) (*(T*)((char*)(p) + (off)))
+
+// Vector copies with register-variable asm (MTH_M_VecCopy names f0 physically, which keeps the compiler off f0
+// for the whole function; these let it allocate f0/f1 as the original did). Copy2: xy and z in two registers.
+#define SLI_VecCopy2(d, s) { register char* _d = (d); register char* _s = (s); register float _b; register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+#define SLI_VecCopy1(d, s) { register char* _d = (char*)(d); register char* _s = (char*)(s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 
 struct SLib {
     virtual void s00(); virtual void s01(); virtual void s02(); virtual void s03();
@@ -87,7 +92,7 @@ public:
     float f_GetCurrPan() const;
     float f_GetCurrSPan() const;
     long i_GetCurrVolume() const;
-    void CalcOutput(long* out, const SLib* snd, float pan, float span);
+    static void CalcOutput(long* out, const SLib* snd, float pan, float span);
     void RqState(te_InstanceState s);
     void ResolveRqState();
     void QueueSet(unsigned long a, unsigned long b, tt_QueueItem* items);
@@ -95,18 +100,55 @@ public:
     void QueueReplace(unsigned long a, tt_QueueItem* items, unsigned long flag);
     void InitDynParams();
     static void CalcPan(float* out, float a, float b, float c);
+
+    // Output record (0xB8 bytes) of the array at +0x224 (count at +0x220).
+    struct tt_Rec {
+        char pad00[0x4];
+        unsigned long flags;                            // 0x04: 1 own pan, 2 own span, 4 own volume, 8 sends, 0x10 mute
+        long vol;                                       // 0x08
+        long volOfs;                                    // 0x0C
+        float pan;                                      // 0x10: result of CalcPan(panC, panB, panA)
+        float panA, panB, panC;                         // 0x14
+        float span;                                     // 0x20: result of CalcPan(spanC, spanB, spanA)
+        float spanA, spanB, spanC;                      // 0x24
+        long a30[5];                                    // 0x30
+        long a44[5];                                    // 0x44
+        long sends[5];                                  // 0x58
+        long out[7];                                    // 0x6C
+        char pad88[0x30];
+    };
+
+    char pad04[0x1c];
+    long m_sends[5];                                    // 0x20
+    long m_out34[4];                                    // 0x34
+    long m_vol44;                                       // 0x44
+    long m_a48[5];                                      // 0x48
+    long m_a5c[4];                                      // 0x5C
+    char pad6c[0x14];
+    long m_a80[5];                                      // 0x80
+    long m_a94[4];                                      // 0x94
+    char padA4[0x14];
+    long m_out[7];                                      // 0xB8
+    char padD4[0x1fc - 0xd4];
+    tt_QueueItem* m_queue[2];                           // 0x1FC: double-buffered queues
+    unsigned long m_queueLen[2];                        // 0x204
+    unsigned long m_queueCur;                           // 0x20C: active queue index (0/1)
+    long m_queueOn;                                     // 0x210
+    long m_queueDirty;                                  // 0x214
+    unsigned long m_queuePos;                           // 0x218
+    long m_21c;                                         // 0x21C
+    unsigned long m_nRec;                               // 0x220
+    tt_Rec* m_recs;                                     // 0x224
 };
 
 // ---------------------------------------------------------------------------------------------
 // Pan / volume blend of two table entries (2 outputs, table lbl_8042AA20)
-// NONMATCHING: 88% operand order and store scheduling in the two-output blend chain (logic verified)
+// t in [-1, 1] -> table index 255*(t+1)/2; out0 = left (tab[a..b]), out1 = right (mirrored tab[255-b..255-a]).
 extern "C" void fn_801C4630(long* out0, long* out1, float t) {
-    float x = (1.0f + t) * 0.5f;
-    float y = 255.0f * x;
+    float y = 255.0f * ((t + 1.0f) / 2.0f);
     float z = 0.5f + y;
-    float w = 0.5f + z;
     long a = (long)z;
-    long b = (long)w;
+    long b = (long)(0.5f + z);
     if (a >= b) {
         a = a - 1;
     }
@@ -125,22 +167,22 @@ extern "C" void fn_801C4630(long* out0, long* out1, float t) {
         f += 1.0f;
     }
     *out0 = SLib_Blend<long>(lbl_8042AA20[a], lbl_8042AA20[b], f);
-    float g = (255.0f - y) - (float)(255 - b);
+    long ia = 255 - a;
+    long ib = 255 - b;
+    float g = (255.0f - y) - (float)ib;
     if (g < 0.0f) {
         g += 1.0f;
     }
-    *out1 = SLib_Blend<long>(lbl_8042AA20[255 - b], lbl_8042AA20[255 - a], g);
+    *out1 = SLib_Blend<long>(lbl_8042AA20[ib], lbl_8042AA20[ia], g);
 }
 
 // Same, 3 outputs (tables lbl_8042A620 / lbl_8042A220)
-// NONMATCHING: 88% operand order and store scheduling in the three-output blend chain (logic verified)
+// out0/out2 mirror each other through lbl_8042A620, out1 (centre) uses lbl_8042A220.
 extern "C" void fn_801C47AC(long* out0, long* out1, long* out2, float t) {
-    float x = (1.0f + t) * 0.5f;
-    float y = 255.0f * x;
+    float y = 255.0f * ((t + 1.0f) / 2.0f);
     float z = 0.5f + y;
-    float w = 0.5f + z;
     long a = (long)z;
-    long b = (long)w;
+    long b = (long)(0.5f + z);
     if (a >= b) {
         a = a - 1;
     }
@@ -160,17 +202,20 @@ extern "C" void fn_801C47AC(long* out0, long* out1, long* out2, float t) {
     if (f < 0.0f) {
         f += 1.0f;
     }
-    *out0 = SLib_Blend<long>(lbl_8042A620[a], lbl_8042A620[b], f);
+    long v0 = SLib_Blend<long>(lbl_8042A620[a], lbl_8042A620[b], f);
+    *out0 = v0;
     *out1 = SLib_Blend<long>(lbl_8042A220[a], lbl_8042A220[b], f);
-    float g = (255.0f - y) - (float)(255 - b);
+    long ia = 255 - a;
+    long ib = 255 - b;
+    float g = (255.0f - y) - (float)ib;
     if (g < 0.0f) {
         g += 1.0f;
     }
-    *out2 = SLib_Blend<long>(lbl_8042A620[255 - b], lbl_8042A620[255 - a], g);
+    *out2 = SLib_Blend<long>(lbl_8042A620[ib], lbl_8042A620[ia], g);
 }
 
 // Constructor body: sets the vptr and every default field. Returns self.
-// NONMATCHING: 92% constructor store order and memset/loop scheduling (all fields verified)
+// NONMATCHING: 98% scheduling of the flags init (oris placed one store later); all fields verified
 extern "C" void* fn_801C4968(void* p) {
     char* self = (char*)p;
     *(void**)self = (void*)lbl_8044F5F8;
@@ -191,21 +236,22 @@ extern "C" void* fn_801C4968(void* p) {
     SLP(long, self, 0x18) = 0;
     SLP(long, self, 0xc) = 0;
     SLP(long, self, 0x10) = 0;
-    SLP(unsigned long, self, 0x8) = 0x10000000;
+    SLP(unsigned long, self, 0x8) = 0;
+    SLP(unsigned long, self, 0x8) |= 0x10000000;
     SLP(long, self, 0xd4) = 0;
     memset(self + 0xd8, 0, 0xc);
     MTH_Matrix44SetIdentity((MTH_tt_Matrix44*)(self + 0xe4));
     memset(self + 0x124, 0, 0xc);
     memset(self + 0x130, 0, 0xc);
     SLP(long, self, 0x13c) = 0;
-    memset(self + 0x148, 0, 0xc);
     SLP(long, self, 0x140) = 0;
     SLP(long, self, 0x144) = 0;
+    memset(self + 0x148, 0, 0xc);
     MTH_Matrix44SetIdentity((MTH_tt_Matrix44*)(self + 0x154));
     SLP(float, self, 0x194) = 0.0f;
     SLP(long, self, 0x19c) = 0;
     for (int i = 0; i < 7; i++) {
-        SLP(long, self, 0xb8 + 4 * i) = -10000;
+        ((SLib_instance*)self)->m_out[i] = -10000;
     }
     SLP(short, self, 0x198) = 0x80;
     SLP(short, self, 0x19a) = -1;
@@ -214,11 +260,15 @@ extern "C" void* fn_801C4968(void* p) {
     SLP(float, self, 0x70) = 0.0f;
     SLP(float, self, 0x74) = 0.0f;
     for (int i = 0; i < 4; i++) {
-        SLP(long, self, 0x5c + 4 * i) = -10000;
+        ((SLib_instance*)self)->m_a5c[i] = -10000;
     }
-    SLP(unsigned long, self, 0x8) |= 0x278000;
+    SLP(unsigned long, self, 0x8) |= 0x40000;
+    SLP(unsigned long, self, 0x8) |= 0x20000;
+    SLP(unsigned long, self, 0x8) |= 0x10000;
+    SLP(unsigned long, self, 0x8) |= 0x8000;
+    SLP(unsigned long, self, 0x8) |= 0x200000;
     for (int i = 0; i < 5; i++) {
-        SLP(long, self, 0x48 + 4 * i) = -10000;
+        ((SLib_instance*)self)->m_a48[i] = -10000;
     }
     SLP(long, self, 0x4) = 0;
     memset(self + 0x1a0, 0, 0x40);
@@ -234,8 +284,8 @@ extern "C" void* fn_801C4968(void* p) {
     SLP(long, self, 0x220) = 0;
     SLP(long, self, 0x224) = 0;
     SLP(long, self, 0x1ec) = 0;
-    SLP(short, self, 0x1f0) = (short)0xffff;
-    SLP(short, self, 0x1f2) = (short)0xffff;
+    SLP(unsigned short, self, 0x1f0) = 0xffff;
+    SLP(unsigned short, self, 0x1f2) = 0xffff;
     SLP(long, self, 0x1f8) = 0;
     SLP(long, self, 0x1f4) = 0;
     SLP(short, self, 0x1e2) = 0;
@@ -251,14 +301,13 @@ extern "C" void* fn_801C4B94(void* self, short flag) {
     return self;
 }
 
-// NONMATCHING: 99% register allocation of the file/slib locals
 long SLib_instance::b_Create(SLib* slib, const SLib_file* file) {
     SLI(const SLib_file*, 0xc) = file;
     if (file != 0) {
         char* f8 = *(char**)((char*)file + 8);
         if (f8 != 0) {
             SLI(long, 0xd4) = *(long*)(f8 + 0x44);
-            SLI(short, 0x1e0) = *(short*)(*(char**)((char*)file + 8) + 0x42);
+            SLI(unsigned short, 0x1e0) = *(unsigned short*)(*(char**)((char*)file + 8) + 0x42);
         }
     }
     InitDynParams();
@@ -311,7 +360,6 @@ void SLib_instance::Pause(unsigned long) {
     SLI(unsigned long, 0x1c) |= ((unsigned long)s & 0x1ff);
 }
 
-// NONMATCHING: 96% tail-call block layout
 void SLib_instance::Unpause(unsigned long p) {
     unsigned long old = SLI(unsigned long, 0x1c);
     unsigned long nw = old & ~(p & 0x1ff);
@@ -326,7 +374,7 @@ void SLib_instance::Unpause(unsigned long p) {
         v24();
         return;
     }
-    if (SLI(long, 0x14) == 3) {
+    if (SLI(volatile long, 0x14) == 3) {
         v24();
     }
 }
@@ -338,7 +386,10 @@ void SLib_instance::Update(const SLib* snd) {
 }
 
 // UpdatePosition: refreshes the position vectors from the bound objects and the record table.
-// NONMATCHING: 85% vector-copy scheduling and reloads of the bound object pointers
+// +0xD8 position, +0x124 previous position, +0x130 velocity = (pos - prev) / snd->dt (+0x9D0), zeroed on the first
+// update (flag 0x2000000). The flag word is reloaded before the |= in the target: a volatile access reproduces it.
+inline char* SLib_ObjMatrix(void* o) { return fn_8006D108(o, 1, 1) + 0x40; }
+
 extern "C" void fn_801C4EA4(void* p, const void* snd) {
     char* self = (char*)p;
     char* o140 = SLP(char*, self, 0x140);
@@ -350,46 +401,44 @@ extern "C" void fn_801C4EA4(void* p, const void* snd) {
         fn_801B7764(lbl_8054E004, o144);
     }
     if (SLP(char*, self, 0x140) != 0) {
-        char* r = fn_8006D108(SLP(void*, self, 0x140), 1, 1);
-        fn_80036CC0(self + 0xe4, r + 0x40);
+        fn_80036CC0(self + 0xe4, SLib_ObjMatrix(SLP(void*, self, 0x140)));
     } else {
         fn_80036CC0(self + 0xe4, self + 0x154);
     }
     if (SLP(char*, self, 0x144) != 0) {
         char* r = fn_8006D108(SLP(void*, self, 0x144), 1, 1);
-        MTH_M_VecCopy((MTH_tt_Vector3*)(self + 0xd8), (MTH_tt_Vector3*)(r + 0x80));
+        SLI_VecCopy1(self + 0xd8, r + 0x80);
     } else {
-        MTH_M_VecCopy((MTH_tt_Vector3*)(self + 0xd8), (MTH_tt_Vector3*)(self + 0x148));
+        SLI_VecCopy2(self + 0xd8, self + 0x148);
     }
     if (SLP(unsigned long, self, 0x8) & 0x2000000) {
         fn_80010CE0(self + 0x130, self + 0xd8, self + 0x124);
-        float f = SLP(float, snd, 0x9d0);
-        if (f != 0.0f) {
-            fn_800865BC(self + 0x130, 1.0f / f);
+        if (SLP(float, snd, 0x9d0)) {
+            fn_800865BC(self + 0x130, 1.0f / SLP(float, snd, 0x9d0));
         }
     } else {
-        SLP(float, self, 0x138) = 0.0f;
-        SLP(float, self, 0x130) = 0.0f;
-        SLP(float, self, 0x134) = 0.0f;
-        SLP(unsigned long, self, 0x8) |= 0x2000000;
+        { register char* _d = self + 0x130; register float _z = 0.0f; register float _p;
+          asm { ps_merge00 _p, _z, _z; stfs _z, 8(_d) }
+          SLP(volatile unsigned long, self, 0x8) |= 0x2000000;
+          asm { psq_st _p, 0(_d), 0, 0 } }
     }
-    MTH_M_VecCopy((MTH_tt_Vector3*)(self + 0x124), (MTH_tt_Vector3*)(self + 0xd8));
-    for (unsigned long j = 0, off = 0; j < SLP(unsigned long, self, 0x220); j++, off += 0xb8) {
+    SLI_VecCopy2(self + 0x124, self + 0xd8);
+    unsigned long off, j;
+    for (j = 0, off = 0; j < SLP(unsigned long, self, 0x220); j++, off += 0xb8) {
         char* rec = SLP(char*, self, 0x224) + off;
         if (SLP(unsigned long, rec, 0x4) & 0x20) {
-            MTH_M_VecCopy((MTH_tt_Vector3*)(rec + 0x88), (MTH_tt_Vector3*)(rec + 0xa0));
+            SLI_VecCopy1(rec + 0x88, rec + 0xa0);
             fn_80010CE0(rec + 0xac, rec + 0x88, rec + 0x94);
-            float f0 = SLP(float, snd, 0x9d0);
-            if (f0 != 0.0f) {
-                fn_800865BC(rec + 0xac, 1.0f / f0);
+            if (SLP(float, snd, 0x9d0)) {
+                fn_800865BC(SLP(char*, self, 0x224) + off + 0xac, 1.0f / SLP(float, snd, 0x9d0));
             }
-            MTH_M_VecCopy((MTH_tt_Vector3*)(rec + 0x94), (MTH_tt_Vector3*)(rec + 0x88));
+            rec = SLP(char*, self, 0x224) + off;
+            SLI_VecCopy1(rec + 0x94, rec + 0x88);
         }
     }
 }
 
 // UpdateCurrData: accumulates the volume offsets into the record table (once per update).
-// NONMATCHING: 92% record-loop scheduling and register allocation
 extern "C" void fn_801C50C4(SLib_instance* self, const SLib* snd) {
     unsigned long fl = SLP(unsigned long, self, 0x8);
     if (fl & 0x200000) {
@@ -405,32 +454,30 @@ extern "C" void fn_801C50C4(SLib_instance* self, const SLib* snd) {
         SLP(long, self, 0x78) += SLP(long, snd, 0xa30);
     }
     SLP(unsigned long, self, 0x8) |= 0x200000;
-    for (unsigned long i = 0, off = 0; i < SLP(unsigned long, self, 0x220); i++, off += 0xb8) {
-        char* rec = SLP(char*, self, 0x224) + off;
-        if (SLP(unsigned long, rec, 0x4) == 0) {
+    for (unsigned long i = 0; i < self->m_nRec; i++) {
+        if (self->m_recs[i].flags == 0) {
             continue;
         }
-        if (SLP(unsigned long, rec, 0x4) & 0x4) {
-            SLP(long, rec, 0x8) = SLP(long, self, 0x78) + SLP(long, self, 0x44);
-            SLP(long, rec, 0x8) = SLP(long, rec, 0x8) + SLP(long, rec, 0xc);
+        if (self->m_recs[i].flags & 0x4) {
+            self->m_recs[i].vol = SLP(long, self, 0x78) + self->m_vol44;
+            self->m_recs[i].vol = self->m_recs[i].vol + self->m_recs[i].volOfs;
         }
-        if (SLP(unsigned long, rec, 0x4) & 0x1) {
-            SLib_instance::CalcPan((float*)(rec + 0x10), SLP(float, rec, 0x1c), SLP(float, rec, 0x18), SLP(float, rec, 0x14));
+        if (self->m_recs[i].flags & 0x1) {
+            SLib_instance::CalcPan(&self->m_recs[i].pan, self->m_recs[i].panC, self->m_recs[i].panB, self->m_recs[i].panA);
         }
-        if (SLP(unsigned long, rec, 0x4) & 0x2) {
-            SLib_instance::CalcPan((float*)(rec + 0x20), SLP(float, rec, 0x2c), SLP(float, rec, 0x28), SLP(float, rec, 0x24));
+        if (self->m_recs[i].flags & 0x2) {
+            SLib_instance::CalcPan(&self->m_recs[i].span, self->m_recs[i].spanC, self->m_recs[i].spanB, self->m_recs[i].spanA);
         }
     }
     self->v28();
 }
 
-// NONMATCHING: 83% reload order of the flag word and the virtual-call result
 void SLib_instance::UpdateState(const SLib* snd) {
     unsigned long m = SLI(unsigned long, 0x8) & 0x20;
     long r3;
     if (SLI(long, 0x1c) != 0) {
         r3 = 4;
-    } else if (SLI(float, 0x194) != 0.0f) {
+    } else if (SLI(float, 0x194)) {
         r3 = 1;
     } else if ((unsigned long)SLI(long, 0x18) == 1) {
         r3 = 1;
@@ -438,69 +485,66 @@ void SLib_instance::UpdateState(const SLib* snd) {
         r3 = v21(snd);
     }
     unsigned long busy = SLP(unsigned long, snd, 0x9d8) & 0x40000000;
-    if (m != 0 && (r3 & 1) != 0 && SLI(unsigned short, 0x1e2) != 0 && busy == 0) {
-        SLI(unsigned short, 0x1e2) = (unsigned short)(SLI(unsigned short, 0x1e2) - 1);
-        if ((unsigned short)SLI(unsigned short, 0x1e2) == 0) {
+    unsigned long bit = r3 & 1;
+    long ok = (m != 0 && bit != 0 && SLI(unsigned short, 0x1e2) != 0 && busy == 0);
+    if (ok) {
+        if (--SLI(unsigned short, 0x1e2) == 0) {
             v04();
         }
     }
 }
 
-// NONMATCHING: 84% record-loop scheduling and register allocation (all offsets verified)
 void SLib_instance::UpdateOutput(const SLib* snd) {
     long n = snd->s16();
-    long r29 = 0;
-    if ((unsigned long)(n - 4) <= 1 || n == 2) {
-        r29 = 1;
+    unsigned long i;
+    long lfe;
+    if ((unsigned long)(n - 4) > 1 && n != 2) {
+        lfe = 0;
+    } else {
+        lfe = 1;
     }
     if (SLI(unsigned long, 0x8) & 0x80000) {
         for (int i = 0; i < 7; i++) {
-            SLI(long, 0xb8 + 4 * i) = -10000;
+            m_out[i] = -10000;
         }
     } else {
-        float span = f_GetCurrSPan();
-        float pan = f_GetCurrPan();
-        CalcOutput((long*)((char*)this + 0xb8), snd, pan, span);
+        CalcOutput(m_out, snd, f_GetCurrPan(), f_GetCurrSPan());
     }
     long vol = i_GetCurrVolume();
     for (int j = 0; j < 4; j++) {
-        SLI(long, 0x34 + 4 * j) = SLI(long, 0x94 + 4 * j) + SLI(long, 0x5c + 4 * j);
-        if ((SLI(unsigned long, 0x8) & (0x40000UL >> j)) == 0) {
-            SLI(long, 0x34 + 4 * j) += vol;
+        m_out34[j] = m_a94[j] + m_a5c[j];
+        if ((SLI(unsigned long, 0x8) & (0x40000 >> j)) == 0) {
+            m_out34[j] += vol;
         }
     }
     for (int k = 0; k < 5; k++) {
-        SLI(long, 0x20 + 4 * k) = SLI(long, 0x80 + 4 * k) + SLI(long, 0x48 + 4 * k);
-        SLI(long, 0x20 + 4 * k) += vol;
+        m_sends[k] = m_a80[k] + m_a48[k];
+        m_sends[k] += vol;
     }
-    if (r29 == 0) {
-        SLI(long, 0x20) = -10000;
+    if (lfe == 0) {
+        m_sends[0] = -10000;
     }
     float pan = f_GetCurrPan();
     float span = f_GetCurrSPan();
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < SLI(unsigned long, 0x220); i++, off += 0xb8) {
-        char* rec = SLI(char*, 0x224) + off;
-        unsigned long fl = *(unsigned long*)(rec + 4);
-        if (fl == 0) {
+    for (i = 0; i < m_nRec; i++) {
+        if (m_recs[i].flags == 0) {
             continue;
         }
-        if (fl & 0x10) {
+        if (m_recs[i].flags & 0x10) {
             for (int j = 0; j < 7; j++) {
-                *(long*)(rec + 0x6c + 4 * j) = -10000;
+                m_recs[i].out[j] = -10000;
             }
         } else {
-            float f2 = (fl & 2) ? *(float*)(rec + 0x20) : span;
-            float f1 = (fl & 1) ? *(float*)(rec + 0x10) : pan;
-            CalcOutput((long*)(rec + 0x6c), snd, f1, f2);
+            CalcOutput(m_recs[i].out, snd, (m_recs[i].flags & 1) ? m_recs[i].pan : pan,
+                       (m_recs[i].flags & 2) ? m_recs[i].span : span);
         }
-        if (fl & 8) {
+        if (m_recs[i].flags & 8) {
             for (int k = 0; k < 5; k++) {
-                *(long*)(rec + 0x58 + 4 * k) = *(long*)(rec + 0x44 + 4 * k) + *(long*)(rec + 0x30 + 4 * k);
-                *(long*)(rec + 0x58 + 4 * k) += (fl & 4) ? *(long*)(rec + 0x8) : vol;
+                m_recs[i].sends[k] = m_recs[i].a44[k] + m_recs[i].a30[k];
+                m_recs[i].sends[k] += (m_recs[i].flags & 4) ? m_recs[i].vol : vol;
             }
-            if (r29 == 0) {
-                *(long*)(rec + 0x58) = -10000;
+            if (lfe == 0) {
+                m_recs[i].sends[0] = -10000;
             }
         }
     }
@@ -522,47 +566,49 @@ long SLib_instance::i_GetCurrVolume() const {
     return SLI(long, 0x78) + SLI(long, 0x44);
 }
 
-// CalcOutput: writes the 7-entry output block from the channel count of snd.
-// NONMATCHING: 84% stack-slot order of the temporary outputs
+// Static: out[0..6] = per-speaker volumes (mB, -10000 = silent) for the channel count of snd (0 / 3 / 4 / 5 / other).
 void SLib_instance::CalcOutput(long* out, const SLib* snd, float pan, float span) {
+    long l, r, front, back, c, mid;
     for (int i = 0; i < 7; i++) {
         out[i] = -10000;
     }
-    long n = snd->s16();
-    if (n == 0) {
+    switch (snd->s16()) {
+    case 0:
         out[0] = 0;
-    } else if (n == 3) {
-        long v1c, v18, v10, v14;
-        fn_801C4630(&v1c, &v18, pan);
-        fn_801C4630(&v10, &v14, span);
-        out[0] = v1c + v14;
-        out[1] = v18 + v14;
-        out[3] = v1c + v10;
-        out[4] = v18 + v10;
-    } else if (n == 4) {
-        long v1c, v18, v10, v14, vC;
-        fn_801C4630(&v1c, &v18, pan);
-        fn_801C4630(&v10, &v14, span);
-        out[3] = v1c + v10;
-        out[4] = v18 + v10;
-        fn_801C47AC(&v1c, &vC, &v18, pan);
-        out[0] = v1c + v14;
-        out[2] = vC + v14;
-        out[1] = v18 + v14;
-    } else if (n == 5) {
-        long v1c, v18, v10, v14, vC, v8;
-        fn_801C47AC(&v1c, &vC, &v18, pan);
-        fn_801C47AC(&v10, &v8, &v14, span);
-        out[0] = v1c + v14;
-        out[2] = vC + v14;
-        out[1] = v18 + v14;
-        fn_801C4630(&v1c, &v18, pan);
-        out[5] = v1c + v8;
-        out[6] = v18 + v8;
-        out[3] = v1c + v10;
-        out[4] = v18 + v10;
-    } else {
+        break;
+    default:
         fn_801C4630(out, out + 1, pan);
+        break;
+    case 3:
+        fn_801C4630(&l, &r, pan);
+        fn_801C4630(&back, &front, span);
+        out[0] = l + front;
+        out[1] = r + front;
+        out[3] = l + back;
+        out[4] = r + back;
+        break;
+    case 4:
+        fn_801C4630(&l, &r, pan);
+        fn_801C4630(&back, &front, span);
+        out[3] = l + back;
+        out[4] = r + back;
+        fn_801C47AC(&l, &c, &r, pan);
+        out[0] = l + front;
+        out[2] = c + front;
+        out[1] = r + front;
+        break;
+    case 5:
+        fn_801C47AC(&l, &c, &r, pan);
+        fn_801C47AC(&back, &mid, &front, span);
+        out[0] = l + front;
+        out[2] = c + front;
+        out[1] = r + front;
+        fn_801C4630(&l, &r, pan);
+        out[5] = l + mid;
+        out[6] = r + mid;
+        out[3] = l + back;
+        out[4] = r + back;
+        break;
     }
 }
 
@@ -610,13 +656,12 @@ extern "C" void fn_801C5938(void* p) {
     fn_801B76C4(SLP(void*, p, 0x4), p);
 }
 
-// NONMATCHING: 90% register allocation
 void SLib_instance::ResolveRqState() {
-    unsigned long st = SLI(unsigned long, 0x18);
+    long st = SLI(long, 0x18);
     SLI(long, 0x18) = 0;
     switch (st) {
     case 1:
-        if (SLI(float, 0x194) != 0.0f) {
+        if (SLI(float, 0x194)) {
             return;
         }
         if (SLI(long, 0x14) == 1) {
@@ -624,89 +669,79 @@ void SLib_instance::ResolveRqState() {
         }
         v03(SLI(long, 0x10));
         break;
-    case 2: {
-        long s14 = SLI(long, 0x14);
-        if (s14 == 2) {
+    case 2:
+        if (SLI(long, 0x14) == 2) {
             return;
         }
-        if (s14 == 3) {
+        if (SLI(volatile long, 0x14) == 3) {
             return;
         }
         v04();
         break;
-    }
     case 4:
         SLI(unsigned long, 0x8) |= 0x10000000;
         v04();
         break;
-    default:
-        break;
     }
 }
 
-// NONMATCHING: 98% scheduling of the reallocation branch
 void SLib_instance::QueueSet(unsigned long a, unsigned long b, tt_QueueItem* items) {
     v30();
-    unsigned long off = a * 4;
-    if (SLI(void*, 0x1fc + off) != 0) {
-        if (SLI(unsigned long, 0x204 + off) != b) {
-            SLI(void*, 0x1fc + off) = fn_800404E8(lbl_804A807C, SLI(void*, 0x1fc + off), b * 8);
+    if (m_queue[a] != 0) {
+        if (m_queueLen[a] != b) {
+            m_queue[a] = (tt_QueueItem*)fn_800404E8(lbl_804A807C, m_queue[a], b * 8);
         }
     } else {
-        SLI(void*, 0x1fc + off) = fn_8001CBD8(lbl_804A807C, b * 8);
+        m_queue[a] = (tt_QueueItem*)fn_8001CBD8(lbl_804A807C, b * 8);
     }
-    memcpy(SLI(void*, 0x1fc + off), items, b * 8);
-    SLI(unsigned long, 0x204 + off) = b;
+    memcpy(m_queue[a], items, b * 8);
+    m_queueLen[a] = b;
     v31();
-    if (SLI(long, 0x210) == 0) {
-        SLI(long, 0x210) = 1;
-        SLI(long, 0x214) = 1;
+    if (m_queueOn == 0) {
+        m_queueOn = 1;
+        m_queueDirty = 1;
     }
-    if (SLI(long, 0x214) != 0) {
-        SLI(long, 0x214) = 0;
+    if (m_queueDirty != 0) {
+        m_queueDirty = 0;
         v32(1);
     }
 }
 
 void SLib_instance::QueueReset(unsigned long a) {
     v30();
-    unsigned long off = a * 4;
-    if (SLI(void*, 0x1fc + off) != 0) {
-        fn_800403C4(lbl_804A807C, SLI(void*, 0x1fc + off));
+    if (m_queue[a] != 0) {
+        fn_800403C4(lbl_804A807C, m_queue[a]);
     }
-    SLI(void*, 0x1fc + off) = 0;
-    SLI(unsigned long, 0x204 + off) = 0;
+    m_queue[a] = 0;
+    m_queueLen[a] = 0;
     v31();
-    if (SLI(unsigned long, 0x204) + SLI(unsigned long, 0x208) == 0) {
-        SLI(long, 0x214) = 1;
+    if (m_queueLen[0] + m_queueLen[1] == 0) {
+        m_queueDirty = 1;
     }
 }
 
-// NONMATCHING: 85% reload order of the queue index and register allocation
+// NONMATCHING: 96% load order of m_queuePos / m_queueCur in the realloc arguments (logic verified)
 void SLib_instance::QueueReplace(unsigned long a, tt_QueueItem* items, unsigned long flag) {
-    if (SLI(long, 0x210) == 0) {
+    if (m_queueOn == 0) {
         return;
     }
     v30();
     if (flag != 0) {
-        SLI(void*, 0x1fc + 4 * SLI(unsigned long, 0x20c)) =
-            fn_800404E8(lbl_804A807C, SLI(void*, 0x1fc + 4 * SLI(unsigned long, 0x20c)),
-                        (a + SLI(unsigned long, 0x218) + 1) * 8);
-        memcpy(SLI(char*, 0x1fc + 4 * SLI(unsigned long, 0x20c)) + (SLI(unsigned long, 0x218) + 1) * 8,
-               items, a * 8);
-        SLI(unsigned long, 0x204 + 4 * SLI(unsigned long, 0x20c)) = a + SLI(unsigned long, 0x218) + 1;
+        m_queue[m_queueCur] = (tt_QueueItem*)fn_800404E8(lbl_804A807C, m_queue[m_queueCur], (a + m_queuePos + 1) * 8);
+        memcpy(m_queue[m_queueCur] + (m_queuePos + 1), items, a * 8);
+        m_queueLen[m_queueCur] = a + m_queuePos + 1;
     } else {
-        SLI(long, 0x218) = 0;
-        SLI(long, 0x20c) = 0;
-        SLI(long, 0x21c) = 0;
-        SLI(void*, 0x1fc) = fn_800404E8(lbl_804A807C, SLI(void*, 0x1fc), a * 8);
-        memcpy(SLI(void*, 0x1fc + 4 * SLI(unsigned long, 0x20c)), items, a * 8);
-        SLI(unsigned long, 0x204 + 4 * SLI(unsigned long, 0x20c)) = a;
+        m_queuePos = 0;
+        m_queueCur = 0;
+        m_21c = 0;
+        m_queue[m_queueCur] = (tt_QueueItem*)fn_800404E8(lbl_804A807C, m_queue[m_queueCur], a * 8);
+        memcpy(m_queue[m_queueCur], items, a * 8);
+        m_queueLen[m_queueCur] = a;
     }
-    if (SLI(void*, 0x1fc + 4 * (unsigned long)(1 - SLI(long, 0x20c))) != 0) {
-        fn_800403C4(lbl_804A807C, SLI(void*, 0x1fc + 4 * (unsigned long)(1 - SLI(long, 0x20c))));
+    if (m_queue[1 - m_queueCur] != 0) {
+        fn_800403C4(lbl_804A807C, m_queue[1 - m_queueCur]);
     }
-    SLI(void*, 0x1fc + 4 * (unsigned long)(1 - SLI(long, 0x20c))) = 0;
-    SLI(unsigned long, 0x204 + 4 * (unsigned long)(1 - SLI(long, 0x20c))) = 0;
+    m_queue[1 - m_queueCur] = 0;
+    m_queueLen[1 - m_queueCur] = 0;
     v31();
 }

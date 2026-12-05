@@ -11,6 +11,8 @@
 
 struct COB_tt_Layer { char p0[0x84]; char* p84; char p88[0x98 - 0x88]; char* p98; };
 struct COB_tt_Tbl_ { unsigned short n; char p2[2]; char* ents; };
+// Entry of COB+0x78 table (stride 0xE4): u16 id, layer-bit flags word, one float per layer bit.
+struct COB_Ent_ { unsigned short id; char p2[2]; unsigned long flags; float f[55]; };
 struct MTH_tt_TrMatrix { char p[0x30]; };
 struct INT_tt_RayCast;
 struct ViD_tt_RayCast;
@@ -109,29 +111,19 @@ extern char lbl_804B2AF0[0x4E4];
         }                                                                                             \
     }
 
-// NONMATCHING: 87% register allocation of the key == -1 loop (target keeps the entry index in r6)
 extern "C" void fn_8015988C(COB* self, long bit, long key, float f) {
     lbl_8054DF18 = bit;
     lbl_8054DF1C = 1UL << bit;
     COB_tt_Tbl_* t = self->tbl;
     if (t == 0) return;
     if (key == -1) {
-        unsigned long off = 0;
-        unsigned long i = 0;
-        for (; i < self->tbl->n; i++) {
-            *(float*)(self->tbl->ents + off + (lbl_8054DF18 << 2) + 8) = f;
-            off += 0xE4;
+        for (unsigned long i = 0; i < self->tbl->n; i++) {
+            ((COB_Ent_*)self->tbl->ents)[i].f[lbl_8054DF18] = f;
         }
     } else {
-        unsigned long off = 0;
-        unsigned short k = (unsigned short)key;
         for (unsigned long i = 0; i < t->n; i++) {
-            char* base = t->ents;
-            if (k == *(unsigned short*)(base + off)) {
-                *(float*)(base + off + ((unsigned long)bit << 2) + 8) = f;
-                return;
-            }
-            off += 0xE4;
+            COB_Ent_* e = (COB_Ent_*)t->ents;
+            if (e[i].id == (unsigned short)key) { e[i].f[bit] = f; return; }
         }
     }
 }
@@ -145,16 +137,12 @@ extern "C" char* fn_80159938(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 79% register allocation of the loop (target keeps the entry offset in r3 and reloads the table base each pass)
 extern "C" float fn_8015999C(COB* self, long bit, long key) {
     COB_tt_Tbl_* t = self->tbl;
     if (t == 0) return -1.0f;
-    unsigned long n = t->n;
-    unsigned long off = 0;
-    unsigned short k = (unsigned short)key;
-    for (unsigned long i = 0; i < n; i++) {
-        if (k == *(unsigned short*)(t->ents + off)) return *(float*)(t->ents + off + ((unsigned long)bit << 2) + 8);
-        off += 0xE4;
+    for (unsigned long i = 0; i < t->n; i++) {
+        COB_Ent_* e = (COB_Ent_*)t->ents;
+        if (e[i].id == (unsigned short)key) return e[i].f[bit];
     }
     return -1.0f;
 }
@@ -167,30 +155,19 @@ extern "C" char* fn_801599FC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% register allocation of the mask (target keeps it in r0) and the key == -1 loop
 extern "C" void fn_80159A50(COB* self, long bit, long key) {
     lbl_8054DF18 = bit;
     lbl_8054DF1C = 1UL << bit;
     COB_tt_Tbl_* t = self->tbl;
     if (t == 0) return;
     if (key == -1) {
-        unsigned long off = 0;
         for (unsigned long i = 0; i < self->tbl->n; i++) {
-            char* base = self->tbl->ents;
-            *(unsigned long*)(base + off + 4) &= ~lbl_8054DF1C;
-            off += 0xE4;
+            ((COB_Ent_*)self->tbl->ents)[i].flags &= ~lbl_8054DF1C;
         }
     } else {
-        unsigned short k = (unsigned short)key;
-        unsigned long mask = lbl_8054DF1C;
-        unsigned long off = 0;
         for (unsigned long i = 0; i < t->n; i++) {
-            char* base = t->ents;
-            if (k == *(unsigned short*)(base + off)) {
-                *(unsigned long*)(base + off + 4) &= ~mask;
-                return;
-            }
-            off += 0xE4;
+            COB_Ent_* e = (COB_Ent_*)t->ents;
+            if (e[i].id == (unsigned short)key) { e[i].flags &= ~lbl_8054DF1C; return; }
         }
     }
 }

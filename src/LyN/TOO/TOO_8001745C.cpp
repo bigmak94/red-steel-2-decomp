@@ -176,12 +176,25 @@ void BV_Infinite::ToAASphere(const MTH_tt_TrMatrix&, MTH_tt_Sphere& s) const {
     s.radius = 3.4028234663852886e38f;
 }
 
+// Dummy polymorphic view (vptr at +0x04 after the kind word, slot at 8 + 4*index): real virtual calls
+// keep the vtable load in r12 like the target. Slot 0x10 = ToAABox/Build from a box, slot 0x40 = this
+// volume's ToAABox(const MTH_tt_TrMatrix&, MTH_tt_Box&).
+struct BVI_VCall {
+    unsigned long kind;
+    virtual void f0();
+    virtual void f1();
+    virtual void FromBox(const MTH_tt_Box& b);                                              // 0x10
+    virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6();
+    virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10();
+    virtual void f11(); virtual void f12(); virtual void f13();
+    virtual void ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_Box& out) const;                // 0x40
+};
+
 // Calls the virtual slot 0x40 of this (tr -> box), then the virtual slot 0x10 of out (box -> out).
-// NONMATCHING: 89.8% the vptr loads are scheduled into other registers (same calls, same order).
 void BV_Infinite::ToAABox(const MTH_tt_TrMatrix& tr, BV_AABox& out) const {
     MTH_tt_Box t;
-    ((BVI_Fn3)BVI_EntryV(this, 0x40))(this, &tr, &t);
-    ((BVI_Fn2)BVI_EntryV(&out, 0x10))(&out, &t);
+    ((const BVI_VCall*)this)->ToAABox(tr, t);
+    ((BVI_VCall*)&out)->FromBox(t);
 }
 
 // NONMATCHING: 99.5% float constants in separate pool slots (logic matches).

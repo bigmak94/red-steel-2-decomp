@@ -396,40 +396,35 @@ long LOA_NANDPreloading::b_CheckSpace(unsigned long n) {
     return 0;
 }
 
-// NONMATCHING: 87% candidate scan keeps the best index in a different register; block layout differs
-// 80066FA4: frees one item of the lists 0..idx (the one closest to n) by deleting its NAND file
+// 80066FA4: frees one item of the lists 0..idx (the one whose f14 is closest to n) by deleting its NAND file
 long LOA_NANDPreloading::b_MakeSpace(unsigned long n, unsigned char idx) {
-    if (idx >= 3) {
-        return 0;
-    }
-    for (unsigned long k = 0; k < 3; k++) {
-        if (idx < k) {
-            continue;
-        }
-        while (vec[k].count != 0) {
-            unsigned long cnt = vec[k].count;
-            LOA_PreloadFileInfo* best = vec[k].data[0];
-            unsigned long bi = 0;
-            for (unsigned long i = 1; i < cnt; i++) {
-                LOA_PreloadFileInfo* cand = vec[k].data[i];
-                unsigned long A = best->f14;
-                unsigned long B = cand->f14;
-                if (A > n) {
-                    if (B > n && B < A) {
-                        best = cand;
-                        bi = i;
-                    }
-                } else if (A < n && B > A) {
-                    best = cand;
-                    bi = i;
-                }
+    unsigned long bi;
+    unsigned long k;
+    LOA_PreloadFileInfo* best;
+    LOA_PreloadFileInfo* cand;
+    unsigned long i;
+    if (idx < 3) {
+        for (k = 0; k < 3; k++) {
+            if (idx < k) {
+                continue;
             }
-            char buf[0x10];
-            fn_8003C590(buf, &lbl_8054F4C8, best->key);
-            if (fn_802BE500(buf, Preloading_Callback_NANDMakeSpace_End, pad_C4) == 0) {
-                vec[k].RemoveAt(bi);
-                fn_800403C4(lbl_804A807C, best);
-                return 1;
+            while (vec[k].count != 0) {
+                best = vec[k].data[0];
+                bi = 0;
+                for (i = 1; i < vec[k].count; i++) {
+                    cand = vec[k].data[i];
+                    if ((best->f14 > n && cand->f14 > n && cand->f14 < best->f14) || (best->f14 < n && cand->f14 > best->f14)) {
+                        bi = i;
+                        best = cand;
+                    }
+                }
+                char buf[0x10];
+                fn_8003C590(buf, &lbl_8054F4C8, best->key);
+                if (fn_802BE500(buf, Preloading_Callback_NANDMakeSpace_End, pad_C4) == 0) {
+                    vec[k].RemoveAt(bi);
+                    fn_800403C4(lbl_804A807C, best);
+                    return 1;
+                }
             }
         }
     }

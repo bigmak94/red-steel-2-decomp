@@ -12,27 +12,61 @@ extern "C" void* fn_8001CBD8(char* heap, unsigned long size);
 extern "C" void* fn_800404E8(char* heap, void* p, unsigned long size);
 extern "C" void fn_800403C4(char* heap, void* p);
 extern "C" void* memcpy(void*, const void*, unsigned long);
-extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
+extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);   // vector set
 extern "C" void* fn_80076B78(unsigned long size);
 extern "C" unsigned long fn_8002CCDC(unsigned long** cur, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void fn_8002CE84(void* dst, unsigned long** cur, unsigned long a, unsigned long b);
-extern "C" double fn_802B845C(float base, float exponent);
-extern "C" void* __ct__10GOM_vgizmoFv(void* self);
-extern "C" void __ct__3GOMFv(void* self);
-extern "C" void __dt__3GOMFv(void* self, long flags);
-extern "C" void* __vt__7GOM_ffd[];
-extern "C" void* __vt__7GOM_fur[];
+extern "C" double fn_802B845C(float base, float exponent);                  // pow
+
+// K3D heap free for every delete (the deleting destructors call this).
+inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+
+// Bounding box of a geometry part: min at [3..5], max at [6..8].
+struct K3D_tt_Bounds_ { float f[9]; };
+
+// Geometry part at K3D_geometric+0x14: vptr at +0x04 (after one data word), slot 11 (byte 0x34) fills the bounds.
+struct K3D_PartBase_ { unsigned long f0; };
+class K3D_Part_ : public K3D_PartBase_ {
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void GetBounds(K3D_tt_Bounds_* out);
+};
 
 class K3D_geometric {
 public:
-    char pad0[0x2c];
+    char pad0[0x14];
+    K3D_Part_* part;                             // 0x14
+    char pad18[0x2c - 0x18];
     unsigned long f2c;                           // 0x2C: non-zero when the geometry has vertex normals
     MTH_tt_Vector3* pt_GetVertexNormals();
     void ComputeVertexNormals(MTH_tt_Vector3* normals, MTH_tt_Vector3* verts);
 };
 
+// Engine GOM base class (same layout as math_80255210.cpp).
 class GOM {
 public:
+    GOM();
+    virtual ~GOM();                                         // slot 0
+    virtual GOM* po_CreateFromBuffer(unsigned long**) const;  // slot 1
+    virtual GOM* po_GetNewInstance(K3D_geometric* g) const;   // slot 2
+    virtual GOM* po_Duplicate() const;                      // slot 3
+    virtual void vf4();                                     // slot 4
+    virtual void Reinit(K3D_VisualInstance* vi);            // slot 5
+    virtual void Destroy();                                 // slot 6
+    virtual void vf7();                                     // slot 7
+    virtual void vf8();                                     // slot 8
+    virtual bool b_Applyable() const;                       // slot 9
+    unsigned long f04;                                      // +0x04 flags
     void UseCBVertex();
 };
 
@@ -62,14 +96,17 @@ struct GOM_tt_vgizmoInstance_ {
     GOM_tt_vgizmoInstance_* next;                // 0xA8
 };
 
-class GOM_vgizmo {
+class GOM_vgizmo : public GOM {
 public:
-    void** vt;                                   // 0x00
-    unsigned long f4;                            // 0x04
+    GOM_vgizmo();
+    virtual ~GOM_vgizmo();
     char pad8[4];
     K3D_geometric* geom;                         // 0x0C
     GOM_tt_vgizmoInstance_* head;                // 0x10 instance list
 
+    void* operator new(unsigned long n) { return fn_8001CBD8(lbl_804A807C, n); }
+
+    GOM_vgizmo* po_GetNewInstance(K3D_geometric* g) const;
     GOM_vgizmo* po_Duplicate() const;
     void Apply();
     void GetCurrentBuffer(K3D_VisualInstance* vi, MTH_tt_TrMatrix* m, MTH_tt_Vector3** a, MTH_tt_Vector3** b,
@@ -79,13 +116,10 @@ public:
     void UseIt(K3D_VisualInstance* vi, unsigned long add);
 };
 
-// NONMATCHING: 99.5% instruction order differs, logic matches
-// vgizmo copy: virtual slot 2 (byte 0x10) makes the new object for the same geometry, then the header fields
-// are copied.
+// vgizmo copy: virtual slot 2 makes the new object for the same geometry, then the header fields are copied.
 GOM_vgizmo* GOM_vgizmo::po_Duplicate() const {
-    typedef void* (*NewFn)(const GOM_vgizmo*, K3D_geometric*);
-    GOM_vgizmo* n = (GOM_vgizmo*)((NewFn)vt[4])(this, geom);
-    n->f4 = f4;
+    GOM_vgizmo* n = (GOM_vgizmo*)po_GetNewInstance(geom);
+    n->f04 = f04;
     n->geom = geom;
     return n;
 }
@@ -155,11 +189,7 @@ void GOM_vgizmo::GetCurrentBuffer(K3D_VisualInstance* vi, MTH_tt_TrMatrix* m, MT
 }
 
 GOM_vgizmo* GOM_vgizmo::po_CreateFromBuffer(unsigned long** cur) const {
-    GOM_vgizmo* o = (GOM_vgizmo*)fn_8001CBD8(lbl_804A807C, 0x14);
-    if (o != 0) {
-        o = (GOM_vgizmo*)__ct__10GOM_vgizmoFv(o);
-    }
-    return o;
+    return new GOM_vgizmo();
 }
 
 extern "C" long fn_8025B9F0(void* self) {
@@ -174,10 +204,10 @@ extern "C" long fn_8025B9F8(void* self) {
 // GOM_ffd: free-form deformation box. Layout: vptr 0x00, geometry 0x0C, counts 0x10-0x12 (2..16),
 // max corner 0x14, min corner 0x20, control-point buffer 0x2C (count * 12 bytes). Object size 0x30.
 // ---------------------------------------------------------------------------------------------
-class GOM_ffd {
+class GOM_ffd : public GOM {
 public:
-    void** vt;                                   // 0x00
-    unsigned long f4;                            // 0x04
+    GOM_ffd();
+    virtual ~GOM_ffd();
     char pad8[4];
     K3D_geometric* geom;                         // 0x0C
     unsigned char nx;                            // 0x10
@@ -187,6 +217,8 @@ public:
     MTH_tt_Vector3 max;                          // 0x14
     MTH_tt_Vector3 min;                          // 0x20
     MTH_tt_Vector3* buf;                         // 0x2C
+
+    void* operator new(unsigned long n) { return fn_8001CBD8(lbl_804A807C, n); }
 
     GOM_ffd* po_GetNewInstance(K3D_geometric* g) const;
     GOM_ffd* po_Duplicate() const;
@@ -198,43 +230,30 @@ public:
     GOM_ffd* po_CreateFromBuffer(unsigned long** cur) const;
 };
 
-// NONMATCHING: 92.3% instruction order differs, logic matches
-extern "C" GOM_ffd* __ct__7GOM_ffdFv(GOM_ffd* self) {
-    __ct__3GOMFv(self);
-    self->nx = 3;
-    *(void***)self = __vt__7GOM_ffd;
-    self->ny = 3;
-    self->nz = 3;
-    fn_80017540(&self->max, 5.0f, 5.0f, 5.0f);
-    fn_80017540(&self->min, 0.0f, 0.0f, 0.0f);
-    self->buf = 0;
-    return self;
+GOM_ffd::GOM_ffd() {
+    nx = 3;
+    ny = 3;
+    nz = 3;
+    fn_80017540(&max, 5.0f, 5.0f, 5.0f);
+    fn_80017540(&min, 0.0f, 0.0f, 0.0f);
+    buf = 0;
 }
 
-// NONMATCHING: 99.8% instruction order differs, logic matches
+// New box around the geometry's bounds.
 GOM_ffd* GOM_ffd::po_GetNewInstance(K3D_geometric* g) const {
-    GOM_ffd* n = (GOM_ffd*)fn_8001CBD8(lbl_804A807C, 0x30);
-    if (n != 0) {
-        n = __ct__7GOM_ffdFv(n);
-    }
+    K3D_tt_Bounds_ b;
+    GOM_ffd* n = new GOM_ffd();
     n->geom = g;
-    // Bounds come from the sub-object at geometry+0x14 through its vtable slot 0x34.
-    float tmp[9];
-    char* sub = *(char**)((char*)g + 0x14);
-    void** svt = *(void***)(sub + 4);
-    typedef void (*BoundsFn)(void*, float*);
-    ((BoundsFn)svt[0x34 / 4])(sub, tmp);
-    fn_80017540(&n->max, tmp[6], tmp[7], tmp[8]);
-    fn_80017540(&n->min, tmp[3], tmp[4], tmp[5]);
+    g->part->GetBounds(&b);
+    fn_80017540(&n->max, b.f[6], b.f[7], b.f[8]);
+    fn_80017540(&n->min, b.f[3], b.f[4], b.f[5]);
     n->ComputeCP();
     return n;
 }
 
-// NONMATCHING: 93.3% instruction order differs, logic matches
 GOM_ffd* GOM_ffd::po_Duplicate() const {
-    typedef void* (*NewFn)(const GOM_ffd*, K3D_geometric*);
-    GOM_ffd* n = (GOM_ffd*)((NewFn)vt[4])(this, geom);
-    n->f4 = f4;
+    GOM_ffd* n = (GOM_ffd*)po_GetNewInstance(geom);
+    n->f04 = f04;
     n->geom = geom;
     MTH_M_VecCopy(&n->min, &min);
     MTH_M_VecCopy(&n->max, &max);
@@ -274,7 +293,6 @@ void GOM_ffd::ComputeCP() {
 }
 
 // Bernstein basis of degree n-1 at t, written to out[0..n-1].
-// NONMATCHING: 92.2% float operation order differs, logic matches
 void GOM_ffd::GetCurve(unsigned long n, float t, float* out) {
     if (n <= 2) {
         out[1] = t;
@@ -282,128 +300,135 @@ void GOM_ffd::GetCurve(unsigned long n, float t, float* out) {
         return;
     }
     if (n == 3) {
-        out[2] = t * t;
         out[0] = (1.0f - t) * (1.0f - t);
         out[1] = (2.0f * t) * (1.0f - t);
+        out[2] = t * t;
         return;
     }
     if (n == 4) {
-        out[3] = t * (t * t);
         out[0] = (1.0f - t) * ((1.0f - t) * (1.0f - t));
         out[1] = (1.0f - t) * ((3.0f * t) * (1.0f - t));
         out[2] = (1.0f - t) * ((3.0f * t) * t);
+        out[3] = t * (t * t);
         return;
     }
     if (n == 5) {
-        float t7 = 1.0f - t;
-        float t4 = 4.0f * t;
-        out[0] = t7 * (t7 * (t7 * t7));
-        out[1] = t7 * (t7 * (t4 * t7));
-        out[2] = t7 * (t7 * ((6.0f * t) * t));
-        out[3] = t7 * (t * ((t4) * t));
+        out[0] = (1.0f - t) * ((1.0f - t) * ((1.0f - t) * (1.0f - t)));
+        out[1] = (1.0f - t) * ((1.0f - t) * ((4.0f * t) * (1.0f - t)));
+        out[2] = (1.0f - t) * ((1.0f - t) * ((6.0f * t) * t));
+        out[3] = (1.0f - t) * (t * ((4.0f * t) * t));
         out[4] = t * (t * (t * t));
         return;
     }
     float fm = 1.0f;
-    unsigned long m = n - 1;
-    for (unsigned long i = 0; i < m; i++) {
-        fm *= (float)(m - i);
+    for (unsigned long i = 0; i < n - 1; i++) {
+        fm *= (float)(n - 1 - i);
     }
     for (unsigned long k = 0; k < n; k++) {
-        float f2 = 1.0f;
+        float fk;
+        float fa = 1.0f;
         unsigned long a = n - k - 1;
-        for (unsigned long i = 0; i < a; i++) {
-            f2 *= (float)(a - i);
+        for (unsigned long i2 = 0; i2 < a; i2++) {
+            fa *= (float)(a - i2);
         }
-        float f1 = 1.0f;
-        for (unsigned long i = 0; i < k; i++) {
-            f1 *= (float)(k - i);
+        fk = 1.0f;
+        for (unsigned long i3 = 0; i3 < k; i3++) {
+            fk *= (float)(k - i3);
         }
-        float binom = fm / (f2 * f1);
-        float pw1 = (float)fn_802B845C(1.0f - t, (float)(n - k) - 1.0f);
-        float pw2 = (float)fn_802B845C(t, (float)k);
-        out[k] = binom * (pw2 * pw1);
+        float p1;
+        float binom = fm / (fa * fk);
+        p1 = (float)fn_802B845C(1.0f - t, (float)n - (float)k - 1.0f);
+        float p2 = (float)fn_802B845C(t, (float)k);
+        out[k] = binom * (p2 * p1);
     }
 }
 
-// NONMATCHING: 62.5% target uses paired-single ps_madds0 for x/y, not reproduced in plain C
+// out = sum over the control points of B_i(s) B_j(t) B_k(u) * P_ijk.
+// NONMATCHING: 99.2% loop-invariant GPR numbering (array bases / ny / nz), logic and ps asm verified
 void GOM_ffd::EvalVolume(float s, float t, float u, MTH_tt_Vector3* out) {
     if (s < 0.0f || t < 0.0f || u < 0.0f) return;
     if (s > 1.0f || t > 1.0f || u > 1.0f) return;
-    float bz[64];
-    float by[64];
     float bx[64];
+    float by[64];
+    float bz[64];
     GetCurve(nx, s, bx);
     GetCurve(ny, t, by);
     GetCurve(nz, u, bz);
-    out->x = 0.0f;
-    out->y = 0.0f;
-    out->z = 0.0f;
     MTH_tt_Vector3* p = buf;
-    for (unsigned long i = 0; i < nx; i++) {
-        for (unsigned long j = 0; j < ny; j++) {
-            for (unsigned long k = 0; k < nz; k++) {
-                float w = bz[k] * (bx[i] * by[j]);
-                out->x += p->x * w;
-                out->y += p->y * w;
-                out->z += p->z * w;
-                p++;
+    out->x = out->y = out->z = 0.0f;
+    for (long i = 0; i < nx; i++) {
+        for (long j = 0; j < ny; j++) {
+            for (long k = 0; k < nz; k++) {
+                register MTH_tt_Vector3* q = p++;
+                register float w = bz[k] * (bx[i] * by[j]);
+                register MTH_tt_Vector3* o = out;
+                register float oz, qxy, qz, oxy;
+                asm {
+                    psq_l oxy, 0(o), 0, 0
+                    lfs oz, 8(o)
+                    psq_l qxy, 0(q), 0, 0
+                    lfs qz, 8(q)
+                    ps_madds0 oxy, qxy, w, oxy
+                    fmadds oz, qz, w, oz
+                    psq_st oxy, 0(o), 0, 0
+                    stfs oz, 8(o)
+                }
             }
         }
     }
 }
 
-// NONMATCHING: 61.6% target uses paired-single copies for the local offset vector, not reproduced in plain C
+// Deform the current vertex buffer: each vertex is mapped into the box (0..1 per axis) and evaluated.
+// NONMATCHING: 99.8% one FPR (vertex xy in the ps_sub asm is f0, target f2), logic verified
 void GOM_ffd::Apply() {
-    ((GOM*)this)->UseCBVertex();
-    GOM_Root_* root = lbl_8054E178;
-    MTH_tt_Vector3* p = root->ptrA;
-    MTH_tt_Vector3* end = p + root->nA;
+    UseCBVertex();
+    MTH_tt_Vector3 uvw;
+    MTH_tt_Vector3 d;
+    register MTH_tt_Vector3* rd;
+    MTH_tt_Vector3* p = lbl_8054E178->ptrA;
+    MTH_tt_Vector3* end = p + lbl_8054E178->nA;
     for (; p < end; p++) {
-        float dx = p->x - min.x;
-        float dy = p->y - min.y;
-        float dz = p->z - min.z;
-        float s = dx / (max.x - min.x);
-        float t = dy / (max.y - min.y);
-        float u = dz / (max.z - min.z);
-        EvalVolume(s, t, u, p);
+        rd = &d;
+        {
+            register MTH_tt_Vector3* ra = p;
+            register MTH_tt_Vector3* rb = &min;
+            register float axy, bxy, az, bz, r;
+            asm {
+                psq_l axy, 0(ra), 0, 0
+                psq_l bxy, 0(rb), 0, 0
+                psq_l az, 8(ra), 1, 0
+                ps_sub r, axy, bxy
+                psq_l bz, 8(rb), 1, 0
+                psq_st r, 0(rd), 0, 0
+                ps_sub r, az, bz
+                psq_st r, 8(rd), 1, 0
+            }
+        }
+        uvw.x = d.x / (max.x - min.x);
+        uvw.y = d.y / (max.y - min.y);
+        uvw.z = d.z / (max.z - min.z);
+        EvalVolume(uvw.x, uvw.y, uvw.z, p);
     }
 }
 
 extern "C" void fn_8025C370(void* self, void* vi) {
 }
 
-// NONMATCHING: 92.1% instruction order differs, logic matches
 void GOM_ffd::Destroy() {
     if (buf != 0) {
         fn_800403C4(lbl_804A807C, buf);
         buf = 0;
     }
-    if (this != 0) {
-        typedef void (*DelFn)(void*, long);
-        ((DelFn)(*(void***)this)[2])(this, 1);
-    }
+    delete this;
 }
 
 // Deleting destructor: flags > 0 frees the object back to the K3D heap.
-extern "C" GOM_ffd* __dt__7GOM_ffdFv(GOM_ffd* self, short flags) {
-    if (self != 0) {
-        __dt__3GOMFv(self, 0);
-        if (flags > 0) {
-            fn_800403C4(lbl_804A807C, self);
-        }
-    }
-    return self;
-}
+GOM_ffd::~GOM_ffd() {}
 
-// NONMATCHING: 89.3% instruction order differs, logic matches
 GOM_ffd* GOM_ffd::po_CreateFromBuffer(unsigned long** cur) const {
-    GOM_ffd* o = (GOM_ffd*)fn_8001CBD8(lbl_804A807C, 0x30);
-    if (o != 0) {
-        o = __ct__7GOM_ffdFv(o);
-    }
+    GOM_ffd* o = new GOM_ffd();
     unsigned long flag = fn_8002CCDC(cur, 2, 0, 0);
-    o->f4 = fn_8002CCDC(cur, 2, 0, 0);
+    o->f04 = fn_8002CCDC(cur, 2, 0, 0);
     if (flag == 0) {
         o->ComputeCP();
         return o;
@@ -414,8 +439,7 @@ GOM_ffd* GOM_ffd::po_CreateFromBuffer(unsigned long** cur) const {
     fn_8002CE84(&o->max, cur, 2, 0);
     fn_8002CE84(&o->min, cur, 2, 0);
     o->buf = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, (unsigned long)(o->nx * o->ny * o->nz) * 12);
-    unsigned long count = (unsigned long)(o->nx * o->ny * o->nz);
-    for (unsigned long i = 0; i < count; i++) {
+    for (unsigned long i = 0; i < (unsigned long)(o->nx * o->ny * o->nz); i++) {
         fn_8002CE84(&o->buf[i], cur, 2, 0);
     }
     return o;
@@ -432,51 +456,45 @@ extern "C" long fn_8025C5C4(void* self) {
 // ---------------------------------------------------------------------------------------------
 // GOM_fur: fur modifier. Layout: vptr 0x00, geometry 0x0C, floats 0x10-0x20, long 0x28. Object size 0x2C.
 // ---------------------------------------------------------------------------------------------
-class GOM_fur {
+class GOM_fur : public GOM {
 public:
-    void** vt;                                   // 0x00
-    unsigned long f4;                            // 0x04
+    GOM_fur();
+    virtual ~GOM_fur();
     char pad8[4];
     K3D_geometric* geom;                         // 0x0C
     float f10;
     float f14;
-    float f18;
+    float f18;                                   // 3.5 by default
     float f1c;
     float f20;
-    unsigned long f28;
+    char pad24[4];
+    unsigned long f28;                           // 10 by default
+
+    void* operator new(unsigned long n) { return fn_80076B78(n); }
 
     GOM_fur* po_GetNewInstance(K3D_geometric* g) const;
     GOM_fur* po_Duplicate() const;
 };
 
-// NONMATCHING: 99.5% instruction order differs, logic matches
-extern "C" GOM_fur* __ct__7GOM_furFv(GOM_fur* self) {
-    __ct__3GOMFv(self);
-    self->vt = __vt__7GOM_fur;
-    self->f28 = 10;
-    self->f18 = 3.5f;
-    self->f1c = 0.0f;
-    self->f20 = 0.0f;
-    self->f10 = 0.0f;
-    self->f14 = 0.0f;
-    return self;
+GOM_fur::GOM_fur() {
+    f28 = 10;
+    f18 = 3.5f;
+    f1c = 0.0f;
+    f20 = 0.0f;
+    f10 = 0.0f;
+    f14 = 0.0f;
 }
 
 GOM_fur* GOM_fur::po_GetNewInstance(K3D_geometric* g) const {
-    GOM_fur* n = (GOM_fur*)fn_80076B78(0x2C);
-    if (n != 0) {
-        n = __ct__7GOM_furFv(n);
-    }
+    GOM_fur* n = new GOM_fur();
     n->geom = g;
     return n;
 }
 
-// NONMATCHING: 96.6% instruction order differs, logic matches
 GOM_fur* GOM_fur::po_Duplicate() const {
-    typedef void* (*NewFn)(const GOM_fur*, K3D_geometric*);
-    GOM_fur* n = (GOM_fur*)((NewFn)vt[4])(this, geom);
+    GOM_fur* n = (GOM_fur*)po_GetNewInstance(geom);
     n->geom = geom;
-    n->f4 = f4;
+    n->f04 = f04;
     n->f28 = f28;
     n->f18 = f18;
     n->f1c = f1c;
@@ -504,7 +522,7 @@ GOM_tt_vgizmoInstance_* GOM_vgizmo::pt_SearchInstance(K3D_VisualInstance* vi, GO
     return 0;
 }
 
-// NONMATCHING: 94.4% instruction order differs, logic matches
+// Attach (add != 0) or detach a visual instance: detaching unlinks its record and frees its buffers.
 void GOM_vgizmo::UseIt(K3D_VisualInstance* vi, unsigned long add) {
     if (add != 0) {
         if (pt_SearchInstance(vi, 0) == 0) {
@@ -522,10 +540,11 @@ void GOM_vgizmo::UseIt(K3D_VisualInstance* vi, unsigned long add) {
         GOM_tt_vgizmoInstance_* prev;
         GOM_tt_vgizmoInstance_* found = pt_SearchInstance(vi, &prev);
         if (found != 0) {
-            if (prev != 0) {
-                prev->next = found->next;
+            GOM_tt_vgizmoInstance_* next = found->next;
+            if (prev == 0) {
+                head = next;
             } else {
-                head = found->next;
+                prev->next = next;
             }
             fn_800403C4(lbl_804A807C, found->pA);
             fn_800403C4(lbl_804A807C, found->pNrm);

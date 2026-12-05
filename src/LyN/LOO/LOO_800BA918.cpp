@@ -96,10 +96,8 @@ void MTH_Matrix44MakeRotUsingX(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, cons
 void MTH_Matrix44MakeRotUsingZ(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
 // The class's own constructor: base init, vtable, default fields.
-// NONMATCHING: 82% register allocation and store order in the constructor (logic verified)
 extern "C" LOO_Obj* fn_800BA918(LOO_Obj* self) {
     fn_80120F20(self);
-    float zero = lbl_8054F060;
     *(char**)self = lbl_8044B448;
     self->kind = 0x10;
     self->b20 = 1;
@@ -109,33 +107,35 @@ extern "C" LOO_Obj* fn_800BA918(LOO_Obj* self) {
     self->p24 = 0;
     self->w28 = 1;
     self->b2C = 0;
-    self->f30 = zero;
-    self->f34 = zero;
-    self->f38 = zero;
-    float one = lbl_8054F078;
-    self->f3C = one;
+    self->f30 = 0.0f;
+    self->f34 = 0.0f;
+    self->f38 = 0.0f;
+    self->f3C = 1.0f;
     fn_8001594C(&self->v40);
-    self->v4C.x = lbl_8054F078;
-    self->v4C.y = lbl_8054F078;
-    self->v4C.z = lbl_8054F078;
+    self->v4C.x = 1.0f;
+    self->v4C.y = 1.0f;
+    self->v4C.z = 1.0f;
     fn_8001594C(&self->v58);
     self->w70 = 0;
     return self;
 }
 
-// Returns obj, creating it from the K3D heap when obj is null; stores owner in obj->owner.
-// NONMATCHING: 67% block layout of the allocation branch and saved registers (logic verified)
+// Returns obj, creating it from the K3D heap when obj is null; stores owner in obj->owner
+// (same shape as GZ::spo_GetNewGZInstance).
 extern "C" LOO_Obj* fn_800BA9C4(OBJ* owner, LOO_Obj* obj) {
-    if (obj == 0) {
+    LOO_Obj* p;
+    if (obj != 0) {
+        p = obj;
+    } else {
+        unsigned long* tab = fn_802CC540(0);
         char* heap = lbl_804A807C;
-        unsigned long* t = fn_802CC540(0);
-        unsigned long idx = t ? t[*(unsigned long*)(heap + 0x388)] : 0;
-        void* pool = *(void**)(heap + idx * 0x2c + 0x3c);
-        obj = (LOO_Obj*)fn_800400DC(heap, 0x74, pool);
-        if (obj) obj = fn_800BA918(obj);
+        unsigned long idx = tab ? tab[*(unsigned long*)(heap + 0x388)] : 0;
+        void* user = *(void**)(heap + idx * 0x2c + 0x3c);
+        p = (LOO_Obj*)fn_800400DC(heap, 0x74, user);
+        if (p) p = fn_800BA918(p);
     }
-    obj->owner = owner;
-    return obj;
+    p->owner = owner;
+    return p;
 }
 
 extern "C" LOO_Obj* fn_800BAA58(void* x, OBJ* owner, LOO_Obj* obj) {
@@ -185,59 +185,84 @@ extern "C" void fn_800BAC0C(LOO_Obj* self, void* expected, void* val) {
 extern "C" void fn_800BAEF0(MTH_tt_Vector3* v, const MTH_tt_Matrix44* m);
 extern "C" void fn_800BAF3C(MTH_tt_Vector3* v);
 
-// Attaches the local matrix of obj from its owner/parent chain and axis mode (best-effort: logic follows the asm,
-// register and stack allocation differ).
-// NONMATCHING: 64% logic follows the asm; paired-single and stack layout not matched (best effort)
+// Orients the owner towards the target object p24: builds a rotation from the owner->target direction
+// (b22 = aimed axis 0/1/2 = X/Y/Z, 3..5 = same axis negated) and either re-orthonormalises the current
+// rotation (b21 == 0) or rebuilds it with the target's Z row as reference (b21 == 1). With a parent node
+// (owner+8) the direction and reference are brought into the parent space first.
+inline MTH_tt_Vector3* LOO_WorldPos(void* o) { return &fn_8006D108(o, 1, 1)->pos; }
+
+// Row i of a MTH_tt_Matrix44 as a vector (rows 0/1/2 = X/Y/Z axes); a macro, a local pointer changes the code.
+#define LOO_M_Row(mat, i) ((MTH_tt_Vector3*)(mat).m[i])
+
 extern "C" void fn_800BAC20(LOO_Obj* self) {
     if (self->w28 == 0) return;
-    OBJ* owner = self->owner;
-    char* node = *(char**)((char*)owner + 8);
-    bool hasNode = node != 0;
+    char* node = *(char**)((char*)self->owner + 8);
+    long hasNode = node != 0;
     MTH_tt_TrMatrix inv;
-    MTH_tt_Matrix44 m20;
-    MTH_tt_Vector3 v8, v14, v30, v40;
-    MTH_tt_TrMatrix* parent;
+    MTH_tt_Matrix44 m;
+    MTH_tt_Vector3 dir, up;
+    MTH_tt_TrMatrix* mat;
     if (hasNode) {
-        parent = *(MTH_tt_TrMatrix**)(node + 0xc);
+        mat = *(MTH_tt_TrMatrix**)(node + 0xc);
         MTH_TrMatrixInvert(&inv, fn_8006D108(*(void**)(node + 4), 1, 1));
     } else {
-        parent = fn_8006D108(owner, 1, 1);
+        mat = fn_8006D108(self->owner, 1, 1);
     }
-    fn_80036CC0(&m20, (char*)parent + 0x40);
-    MTH_tt_TrMatrix* ownerM = fn_8006D108(owner, 1, 1);
-    if (self->b20 > 1) return;
-    void* p24 = self->p24;
-    if (p24 == 0 || p24 == (void*)owner) return;
-    MTH_tt_TrMatrix* tgt = fn_8006D108(p24, 1, 1);
-    v8 = *(MTH_tt_Vector3*)((char*)tgt + 0x60);
-    fn_80010CE0(&v14, (MTH_tt_Vector3*)((char*)fn_8006D108(p24, 1, 1) + 0x80), (MTH_tt_Vector3*)((char*)ownerM + 0x80));
-    if (hasNode) {
-        fn_800BAEF0(&v14, (const MTH_tt_Matrix44*)&inv);
-        fn_800BAEF0((MTH_tt_Vector3*)ownerM, (const MTH_tt_Matrix44*)&inv);
-    }
-    unsigned char k = self->b22;
-    if (k - 3 <= 2u) fn_800BAF3C(&v14);
-    if (self->b21 == 0) {
-        if (k == 0 || k == 3) {
-            MTH_Vec3CrossProduct(&v30, &v40, &v14);
-            fn_80033584(&v30, &v30);
-            MTH_Vec3CrossProduct((MTH_tt_Vector3*)&m20, &v30, &v40);
-        } else if (k == 1 || k == 4) {
-            MTH_Vec3CrossProduct((MTH_tt_Vector3*)&m20, &v14, &v40);
-            fn_80033584((MTH_tt_Vector3*)&m20, (MTH_tt_Vector3*)&m20);
-            MTH_Vec3CrossProduct(&v30, &v40, (MTH_tt_Vector3*)&m20);
-        } else if (k == 2 || k == 5) {
-            MTH_Vec3CrossProduct((MTH_tt_Vector3*)&m20, &v30, &v14);
-            fn_80033584((MTH_tt_Vector3*)&m20, (MTH_tt_Vector3*)&m20);
-            MTH_Vec3CrossProduct(&v40, (MTH_tt_Vector3*)&m20, &v30);
+    fn_80036CC0(&m, mat->m2);
+    mat = fn_8006D108(self->owner, 1, 1);
+    // (nested if/else-returns reproduce the target's dead "b end" blocks)
+    if (self->b20 <= 1) {
+        if (self->p24 == 0 || self->p24 == (void*)self->owner) {
+            return;
+        } else {
+            MTH_tt_TrMatrix* tgt = fn_8006D108(self->p24, 1, 1);
+            fn_80010CE0(&dir, LOO_WorldPos(self->p24), &mat->pos);  // owner -> target
+            MTH_M_VecCopy(&up, (MTH_tt_Vector3*)tgt->m2[2]);        // target's Z row
         }
-    } else if (self->b21 == 1) {
-        if (k == 0 || k == 3) MTH_Matrix44MakeRotUsingX(&m20, &v14, &v8);
-        else if (k == 1 || k == 4) fn_80038654(&m20, &v14, &v8);
-        else if (k == 2 || k == 5) MTH_Matrix44MakeRotUsingZ(&m20, &v14, &v8);
+    } else {
+        return;
     }
-    if (hasNode) owner->SetLocalMatrixRotation(&m20);
-    else fn_8010FF28(owner, &m20, 1, 1);
+    if (hasNode) {
+        fn_800BAEF0(&dir, (const MTH_tt_Matrix44*)&inv);
+        fn_800BAEF0(&up, (const MTH_tt_Matrix44*)&inv);
+    }
+    if ((unsigned long)(self->b22 - 3) <= 2) fn_800BAF3C(&dir);
+    switch (self->b21) {
+    case 0:
+        switch (self->b22) {
+        case 0: case 3:
+            MTH_Vec3CrossProduct(LOO_M_Row(m, 1), LOO_M_Row(m, 2), &dir);
+            fn_80033584(LOO_M_Row(m, 1), LOO_M_Row(m, 1));
+            MTH_Vec3CrossProduct(LOO_M_Row(m, 0), LOO_M_Row(m, 1), LOO_M_Row(m, 2));
+            break;
+        case 1: case 4:
+            MTH_Vec3CrossProduct(LOO_M_Row(m, 0), &dir, LOO_M_Row(m, 2));
+            fn_80033584(LOO_M_Row(m, 0), LOO_M_Row(m, 0));
+            MTH_Vec3CrossProduct(LOO_M_Row(m, 1), LOO_M_Row(m, 2), LOO_M_Row(m, 0));
+            break;
+        case 2: case 5:
+            MTH_Vec3CrossProduct(LOO_M_Row(m, 0), LOO_M_Row(m, 1), &dir);
+            fn_80033584(LOO_M_Row(m, 0), LOO_M_Row(m, 0));
+            MTH_Vec3CrossProduct(LOO_M_Row(m, 2), LOO_M_Row(m, 0), LOO_M_Row(m, 1));
+            break;
+        }
+        break;
+    case 1:
+        switch (self->b22) {
+        case 0: case 3:
+            MTH_Matrix44MakeRotUsingX(&m, &dir, &up);
+            break;
+        case 1: case 4:
+            fn_80038654(&m, &dir, &up);
+            break;
+        case 2: case 5:
+            MTH_Matrix44MakeRotUsingZ(&m, &dir, &up);
+            break;
+        }
+        break;
+    }
+    if (hasNode) self->owner->SetLocalMatrixRotation(&m);
+    else fn_8010FF28(self->owner, &m, 1, 1);
 }
 
 // Row-vector times 3x3 part of a matrix, in place: out.c = v.x*m[0][c] + v.y*m[1][c] + v.z*m[2][c].
@@ -282,7 +307,182 @@ extern "C" void fn_800BAF3C(MTH_tt_Vector3* v) {
     }
 }
 
-// fn_800BAF58 (0x71C bytes) not attempted in this packet.
+// Vector helpers of the smooth look-at below (paired-single copies/adds in the target).
+inline void LOO_VecCopy(register MTH_tt_Vector3* d, register const MTH_tt_Vector3* s) {
+    register float xy, z;
+    asm {
+        psq_l xy, 0(s), 0, 0
+        psq_l z, 8(s), 1, 0
+        psq_st xy, 0(d), 0, 0
+        psq_st z, 8(d), 1, 0
+    }
+}
+// Asm operands must be register variables: an explicit f0/f1 in an asm block reserves that register for the
+// whole function and moves every compiler float temporary to f2/f3. Declaration order picks f0/f1.
+#define LOO_M_VecAdd(d, a, b) {                                                                                    \
+    register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a);                                    \
+    register const MTH_tt_Vector3* _b = (b); register float _y, _x;                                                \
+    asm { psq_l _x, 0(_a), 0, 0; psq_l _y, 0(_b), 0, 0; ps_add _y, _x, _y; psq_st _y, 0(_d), 0, 0;                \
+          psq_l _x, 8(_a), 1, 0; psq_l _y, 8(_b), 1, 0; ps_add _y, _x, _y; psq_st _y, 8(_d), 1, 0 } }
+#define LOO_M_VecCopy(d, s) {                                                                                      \
+    register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _v;                 \
+    asm { psq_l _v, 0(_s), 0, 0; psq_st _v, 0(_d), 0, 0; psq_l _v, 8(_s), 1, 0; psq_st _v, 8(_d), 1, 0 } }
+
+extern const MTH_tt_Vector3 lbl_804241E8;                   // (1, 0, 0)
+extern const MTH_tt_Vector3 lbl_804241F4;                   // (0, 1, 0)
+extern const MTH_tt_Vector3 lbl_80424200;                   // (0, 0, 1)
+extern "C" void fn_8003A7FC(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);     // out = -in
+unsigned long MTH_b_Vec3Null(const MTH_tt_Vector3* v);
+long MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3Rotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float angle, const MTH_tt_Vector3* axis);
+void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float t);
+
+// Smooth look-at (mode w28 == 0): aims axis b22 of the owner at target p24 (+ offset v40). v4C.x/y/z = fn_80038438
+// (presumably cos) of the angles f30/f34/f38 (loader). With a parent node and f30 or f38 set, the aim is measured
+// against the parent axis b2C (0..2 = -X/-Y/-Z, 3..5 = +X/+Y/+Z): f30 = cone (outside: stop tracking this frame),
+// f34 = max angle (the aim is rotated back by f34 towards the axis), f38 = lock angle (w70: keep the last direction
+// v58 while the aim stays within it). f3C in ]0,1[ blends from the last direction towards the new one
+// (MTH_Vec3BlendRotate); without a target it keeps easing until the change is < 0.01. v64 = target's Z row,
+// the up reference for b21 == 1; v58 = last applied direction.
+extern "C" void fn_800BAF58(LOO_Obj* self) {
+    if (self->w28 != 0) return;
+    if (self->p24 == 0 && MTH_b_Vec3Null(&self->v58)) return;
+    long hasTarget = self->p24 != 0;
+    MTH_tt_TrMatrix* mat = fn_8006D108(self->owner, 1, 1);
+    char* node = *(char**)((char*)self->owner + 8);
+    long hasNode = node != 0;
+    MTH_tt_TrMatrix inv;
+    MTH_tt_Matrix44 m;
+    MTH_tt_Vector3 dir, cur, sum, ref, ndir, diff, nlock, side, from;
+    if (hasNode) {
+        mat = node ? *(MTH_tt_TrMatrix**)(node + 0xc) : 0;
+        MTH_TrMatrixInvert(&inv, fn_8006D108(*(void**)(node + 4), 1, 1));
+    }
+    fn_80036CC0(&m, mat->m2);
+    switch (self->b22) {
+    case 0: case 3:
+        LOO_VecCopy(&cur, LOO_M_Row(m, 0));
+        break;
+    case 1: case 4:
+        LOO_VecCopy(&cur, LOO_M_Row(m, 1));
+        break;
+    case 2: case 5:
+        LOO_VecCopy(&cur, LOO_M_Row(m, 2));
+        break;
+    }
+    if (!hasTarget) {
+        fn_8001594C(&dir);
+    } else {
+        MTH_tt_TrMatrix* tgt = fn_8006D108(self->p24, 1, 1);
+        LOO_M_VecAdd(&sum, &self->v40, &tgt->pos);
+        fn_80010CE0(&dir, &sum, &fn_8006D108(self->owner, 1, 1)->pos);
+        LOO_M_VecCopy(&self->v64, (MTH_tt_Vector3*)fn_8006D108(self->p24, 1, 1)->m2[2]);
+        if (hasNode) {
+            fn_800BAEF0(&dir, (const MTH_tt_Matrix44*)&inv);
+            fn_800BAEF0(&self->v64, (const MTH_tt_Matrix44*)&inv);
+        }
+        if ((unsigned long)(self->b22 - 3) <= 2) fn_800BAF3C(&dir);
+        float dot = 1.0f;
+        if (hasNode && (self->f30 != 0.0f || self->f38 != 0.0f)) {
+            switch (self->b2C) {
+            case 0: fn_8003A7FC(&ref, &lbl_804241E8); break;
+            case 3: LOO_VecCopy(&ref, &lbl_804241E8); break;
+            case 1: fn_8003A7FC(&ref, &lbl_804241F4); break;
+            case 4: LOO_VecCopy(&ref, &lbl_804241F4); break;
+            case 2: fn_8003A7FC(&ref, &lbl_80424200); break;
+            case 5: LOO_VecCopy(&ref, &lbl_80424200); break;
+            }
+            fn_80033584(&ndir, &dir);
+            dot = MTH_f32_Vec3DotProduct(&ref, &ndir);
+            if (self->f30 != 0.0f && dot < self->v4C.x) hasTarget = 0;
+        }
+        if (hasTarget && self->f38 != 0.0f) {
+            long test;
+            if (MTH_b_Vec3Null(&self->v58) == 1) {
+                test = 1;
+                if (hasNode) {
+                    LOO_M_VecCopy(&self->v58, &ref);
+                } else {
+                    LOO_M_VecCopy(&self->v58, &cur);
+                }
+            } else if (self->w70 != 0) {
+                test = 1;
+            } else {
+                fn_80010CE0(&diff, &dir, &self->v58);
+                test = MTH_b_Vec3NullEpsilon(&diff, 0.05f) == 1;
+            }
+            if (test) {
+                fn_80033584(&nlock, &self->v58);
+                self->w70 = MTH_f32_Vec3DotProduct(&nlock, &ndir) >= self->v4C.z;
+            }
+            if (self->w70) {
+                LOO_M_VecCopy(&dir, &self->v58);
+            } else if (self->f34 != 0.0f && dot < self->v4C.y) {
+                MTH_Vec3CrossProduct(&side, &ref, &dir);
+                MTH_Vec3Rotate(&dir, &ref, -self->f34, &side);
+            }
+        }
+    }
+    if (self->f3C > 0.0f && self->f3C < 1.0f) {
+        if (!hasTarget || MTH_b_Vec3Null(&dir)) {
+            LOO_VecCopy(&from, &cur);
+        } else {
+            LOO_VecCopy(&from, &dir);
+        }
+        if (!MTH_b_Vec3Null(&self->v58)) LOO_M_VecCopy(&cur, &self->v58);
+        MTH_Vec3BlendRotate(&dir, &cur, &from, self->f3C);
+        if (!hasTarget) {
+            fn_80010CE0(&cur, &dir, &from);
+            if (MTH_b_Vec3NullEpsilon(&cur, 0.01f) == 0) {
+                hasTarget = 1;
+            } else {
+                fn_8001594C(&self->v58);
+            }
+        }
+    }
+    if (hasTarget) {
+        switch (self->b21) {
+        case 0:
+            switch (self->b22) {
+            case 0: case 3:
+                MTH_Vec3CrossProduct(LOO_M_Row(m, 1), LOO_M_Row(m, 2), &dir);
+                fn_80033584(LOO_M_Row(m, 1), LOO_M_Row(m, 1));
+                MTH_Vec3CrossProduct(LOO_M_Row(m, 0), LOO_M_Row(m, 1), LOO_M_Row(m, 2));
+                break;
+            case 1: case 4:
+                MTH_Vec3CrossProduct(LOO_M_Row(m, 0), &dir, LOO_M_Row(m, 2));
+                fn_80033584(LOO_M_Row(m, 0), LOO_M_Row(m, 0));
+                MTH_Vec3CrossProduct(LOO_M_Row(m, 1), LOO_M_Row(m, 2), LOO_M_Row(m, 0));
+                break;
+            case 2: case 5:
+                MTH_Vec3CrossProduct(LOO_M_Row(m, 0), LOO_M_Row(m, 1), &dir);
+                fn_80033584(LOO_M_Row(m, 0), LOO_M_Row(m, 0));
+                MTH_Vec3CrossProduct(LOO_M_Row(m, 2), LOO_M_Row(m, 0), LOO_M_Row(m, 1));
+                break;
+            }
+            break;
+        case 1:
+            switch (self->b22) {
+            case 0: case 3:
+                MTH_Matrix44MakeRotUsingX(&m, &dir, &self->v64);
+                break;
+            case 1: case 4:
+                fn_80038654(&m, &dir, &self->v64);
+                break;
+            case 2: case 5:
+                MTH_Matrix44MakeRotUsingZ(&m, &dir, &self->v64);
+                break;
+            }
+            break;
+        }
+        if (hasNode) self->owner->SetLocalMatrixRotation(&m);
+        else fn_8010FF28(self->owner, &m, 1, 1);
+        fn_8006D108(self->owner, 1, 1);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&self->v58, &dir);
+    }
+}
+
 extern "C" long fn_800BB674() { return 0x90; }
 
 // Loads a LOO object from the stream of a loader (data pointer ld->p4, owner ld->owner).

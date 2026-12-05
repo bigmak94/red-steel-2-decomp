@@ -377,21 +377,19 @@ extern "C" long fn_8012A788(MDF* arg0, MTH_tt_Vector3* arg1, STR_Args* arg2) {
 }
 
 // v *= (s != 0 ? 1/s : 0): reciprocal estimate (fres) of s, then the 3-vector scaled in paired singles.
-// NONMATCHING: 75.7% the reciprocal lands in f3 (target f0) and the zero test is laid out with extra branches; logic verified
+// The zero test appears twice in the target (nested inline reciprocal helper inside a zero-guarded ternary).
+inline float STR_InvNoZero(float s) { return (0.0f == s) ? 0.0f : __fres(s); }
 extern "C" void fn_8012AB60(MTH_tt_Vector3* v, float s) {
-    register MTH_tt_Vector3* _v = v;
-    register float _s = s;
-    register float inv;
-    inv = 0.0f;
-    if (inv != _s) {
-        asm { fres inv, _s }
-    }
+    float inv = (0.0f == s) ? 0.0f : STR_InvNoZero(s);
+    register MTH_tt_Vector3* _p = v;
+    register float _s = inv;
+    register float _a, _b, _c, _d;
     asm {
-        psq_l f1, 0(_v), 0, 0
-        psq_l f2, 8(_v), 1, 0
-        ps_muls0 f1, f1, inv
-        ps_muls0 f0, f2, inv
-        psq_st f1, 0(_v), 0, 0
-        psq_st f0, 8(_v), 1, 0
+        psq_l _a, 0(_p), 0, 0
+        psq_l _b, 8(_p), 1, 0
+        ps_muls0 _c, _a, _s
+        ps_muls0 _d, _b, _s
+        psq_st _c, 0(_p), 0, 0
+        psq_st _d, 8(_p), 1, 0
     }
 }

@@ -59,7 +59,8 @@ struct RLI_key_ { long key; char p4[0x10]; };
 struct RLI_set_ { char p0[0x44]; unsigned long count; RLI_key_* entries; };
 
 struct BV_Sphere {
-    char p0[0x1C];
+    char p0[0x10];
+    MTH_tt_Vector3 center;                                      // +0x10
     float radius;                                               // +0x1C
     BV_Sphere();
     ~BV_Sphere();
@@ -174,6 +175,8 @@ struct K3D_VisualInstance {
     void GetSortInfo(MTH_tt_Vector3& pos, float& outDist, K3D_geometric_tt_SortingPlane_*& outPlane) const;
     void CreateSortingPlane(K3D_geometric_tt_SortingPlane_* plane);
     void ComputeCullDistanceFromFactor();
+    void CalculateSubsurfaceTexgenMatrix(float scale, float falloff, unsigned long useCenter, const MTH_tt_Vector3* dir,
+                                         unsigned char* outAlpha) const;
     void CleanIfOld(unsigned long frame);
     void DestroyAllDynamicVB();
     void InvalidateAllColorVertexBuffer();
@@ -228,40 +231,59 @@ extern "C" void fn_80266CB8(K3D_VisualInstance* self) {
           psq_l a3, 0x20(_s), 0, 0; psq_l a2, 0x28(_s), 0, 0; psq_l a1, 0x30(_s), 0, 0; psq_l a0, 0x38(_s), 0, 0; \
           psq_st a0, 0x38(_d), 0, 0; psq_st a7, 0(_d), 0, 0; psq_st a6, 8(_d), 0, 0; psq_st a5, 0x10(_d), 0, 0; \
           psq_st a4, 0x18(_d), 0, 0; psq_st a3, 0x20(_d), 0, 0; psq_st a2, 0x28(_d), 0, 0; psq_st a1, 0x30(_d), 0, 0 } }
-#define MTH_R0(m) ((MTH_tt_Vector3*)(&(m)))
-#define MTH_R1(m) ((MTH_tt_Vector3*)((char*)&(m) + 0x10))
-#define MTH_R2(m) ((MTH_tt_Vector3*)((char*)&(m) + 0x20))
+#define MTH_R0(M_) ((MTH_tt_Vector3*)(M_).m[0])
+#define MTH_R1(M_) ((MTH_tt_Vector3*)(M_).m[1])
+#define MTH_R2(M_) ((MTH_tt_Vector3*)(M_).m[2])
 
-// NONMATCHING: 80.8% paired-single register assignment and the extra row address kept live (logic verified)
 // 0x80266D40
 void K3D_VisualInstance::MatrixPreprocess() {
     MTH_tt_Vector3 v14;
     MTH_tt_Vector3 v8;
     MTH_tt_Matrix44 m20;
     if (flags & 0x10) {
-        fn_80010CE0(&v14, (char*)lbl_8054E194 + 0xBC, &vA8);
-        MTH_M_VecCopy(&v8, (MTH_tt_Vector3*)((char*)lbl_8054E194 + 0x9C));
+        char* cam = lbl_8054E194;
+        fn_80010CE0(&v14, cam + 0xBC, &vA8);
+        MTH_M_VecCopy(&v8, (MTH_tt_Vector3*)(cam + 0x9C));
         if (flags & 0x200) {
             fn_800BAF3C(&v14);
         }
         if (flags & 0x20) {
-            MTH_M_Mat44Copy(&m20, (char*)this + 0x68);
+            register char* s = (char*)this + 0x68;
+            register MTH_tt_Vector3* d = (MTH_tt_Vector3*)&m20;
+            asm {
+                psq_l f7, 0x0(s), 0, 0
+                psq_l f6, 0x8(s), 0, 0
+                psq_l f5, 0x10(s), 0, 0
+                psq_l f4, 0x18(s), 0, 0
+                psq_l f3, 0x20(s), 0, 0
+                psq_l f2, 0x28(s), 0, 0
+                psq_l f1, 0x30(s), 0, 0
+                psq_l f0, 0x38(s), 0, 0
+                psq_st f0, 0x38(d), 0, 0
+                psq_st f7, 0x0(d), 0, 0
+                psq_st f6, 0x8(d), 0, 0
+                psq_st f5, 0x10(d), 0, 0
+                psq_st f4, 0x18(d), 0, 0
+                psq_st f3, 0x20(d), 0, 0
+                psq_st f2, 0x28(d), 0, 0
+                psq_st f1, 0x30(d), 0, 0
+            }
             if (flags & 0x80) {
                 if (flags & 0x400) {
-                    MTH_Vec3CrossProduct(MTH_R2(m20), MTH_R0(m20), &v14);
+                    MTH_Vec3CrossProduct(MTH_R2(m20), d, &v14);
                     fn_80033584(MTH_R2(m20), MTH_R2(m20));
                 } else {
-                    MTH_Vec3CrossProduct(MTH_R0(m20), &v14, MTH_R2(m20));
-                    fn_80033584(MTH_R0(m20), MTH_R0(m20));
+                    MTH_Vec3CrossProduct(d, &v14, MTH_R2(m20));
+                    fn_80033584(d, d);
                 }
                 MTH_Vec3CrossProduct(MTH_R1(m20), MTH_R2(m20), MTH_R0(m20));
             } else if (flags & 0x100) {
                 if (flags & 0x400) {
-                    MTH_Vec3CrossProduct(MTH_R1(m20), &v14, MTH_R0(m20));
+                    MTH_Vec3CrossProduct(MTH_R1(m20), &v14, d);
                     fn_80033584(MTH_R1(m20), MTH_R1(m20));
                 } else {
-                    MTH_Vec3CrossProduct(MTH_R0(m20), MTH_R1(m20), &v14);
-                    fn_80033584(MTH_R0(m20), MTH_R0(m20));
+                    MTH_Vec3CrossProduct(d, MTH_R1(m20), &v14);
+                    fn_80033584(d, d);
                 }
                 MTH_Vec3CrossProduct(MTH_R2(m20), MTH_R0(m20), MTH_R1(m20));
             } else {
@@ -364,7 +386,6 @@ extern "C" void fn_80267198(K3D_VisualInstance* self) {
     }
 }
 
-// NONMATCHING: 84% prologue/register assignment in the RLI search loop (logic verified)
 // 0x80267258
 void K3D_VisualInstance::UpdateRLI() {
     RLI_set_* set = visual->GetRLISet(this);
@@ -377,39 +398,41 @@ void K3D_VisualInstance::UpdateRLI() {
         return;
     }
     flag114 = 1;
+    long i;
     long n = 0;
-    for (long i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         long v = rliSel[i];
-        if (v == 0) {
-            rliSel[i] = -1;
-        } else if (v == -1) {
-            // nothing
-        } else if (v == -2) {
-            if ((((d3 & 1) != 0 && i == 0) || ((d3 & 0x10) != 0 && i == 1)) && rliFrac[i] != 0.0f) {
-                flag114 = (i == n);
-                rliIdx[n] = -2;
-                n++;
-            }
-        } else {
-            long found = 0;
-            for (long k = 0; k < (long)set->count; k++) {
-                if (set->entries[k].key == v) {
-                    found = 1;
+        if (v != 0) {
+            if (v != -1) {
+                if (v == -2) {
                     if ((((d3 & 1) != 0 && i == 0) || ((d3 & 0x10) != 0 && i == 1)) && rliFrac[i] != 0.0f) {
-                        flag114 = (i == n);
-                        rliIdx[n] = k;
-                        n++;
+                        flag114 = (n == i);
+                        rliIdx[n++] = -2;
                     }
-                    break;
+                } else {
+                    long k;
+                    long found = 0;
+                    for (k = 0; k < (long)set->count; k++) {
+                        if (set->entries[k].key == rliSel[i]) {
+                            found = 1;
+                            if ((((d3 & 1) != 0 && i == 0) || ((d3 & 0x10) != 0 && i == 1)) && rliFrac[i] != 0.0f) {
+                                flag114 = (n == i);
+                                rliIdx[n++] = k;
+                            }
+                            break;
+                        }
+                    }
+                    if (found == 0) {
+                        rliSel[i] = -1;
+                    }
                 }
             }
-            if (found == 0) {
-                rliSel[i] = -1;
-            }
+        } else {
+            rliSel[i] = -1;
         }
     }
-    for (long k = n; k < 2; k++) {
-        rliIdx[k] = -1;
+    while (n < 2) {
+        rliIdx[n++] = -1;
     }
 }
 
@@ -546,7 +569,6 @@ void K3D_VisualInstance::UpdateBVChange(BV_BoundingVolume* bv_) {
     }
 }
 
-// Not attempted: CalculateSubsurfaceTexgenMatrix (0x802678F4, 1024 bytes, paired-single ps math)
 // NONMATCHING: 92% register order of the dot-product terms and the constant load schedule (logic verified)
 // 0x8026780C
 void K3D_VisualInstance::GetSortInfo(MTH_tt_Vector3& pos, float& outDist, K3D_geometric_tt_SortingPlane_*& outPlane) const {
@@ -563,6 +585,142 @@ void K3D_VisualInstance::GetSortInfo(MTH_tt_Vector3& pos, float& outDist, K3D_ge
     float cd = (float)a_cd;
     outDist = lbl_8054FC4C * (lbl_8054F1D8 - cd) + d;
     outPlane = sortPlane;
+}
+
+extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
+void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+extern MTH_tt_Matrix44 lbl_804C1530;     // subsurface texgen matrix (read by render_8020CA78)
+extern float lbl_8054D228;               // .sdata tunables: 0.5, 0.5, 1.0, 0.37
+extern float lbl_8054D22C;
+extern float lbl_8054D230;
+extern float lbl_8054D234;
+
+// NONMATCHING: 84.6% GPR/FPR allocation order (dir/m/out, scale/falloff) and tail scheduling of the
+// paired-single point transform; every call, argument, constant and branch verified against the asm
+// 0x802678F4
+void K3D_VisualInstance::CalculateSubsurfaceTexgenMatrix(float scale, float falloff, unsigned long useCenter,
+                                                         const MTH_tt_Vector3* dir, unsigned char* outAlpha) const {
+    MTH_tt_Matrix44* m = &lbl_804C1530;
+    BV_Sphere sphere;
+    MTH_tt_Vector3 v68;
+    MTH_tt_Vector3 v5c;
+    MTH_tt_Vector3 v50;
+    MTH_tt_Vector3 v44;
+    MTH_tt_Vector3 v38;
+    MTH_tt_Vector3 v2c;
+    MTH_tt_Vector3 v20;
+    MTH_tt_Vector3 v14;
+    MTH_tt_Vector3 v8;
+    if (bv == 0) {
+        return;
+    }
+    bv->GetSphere((void*)tr28, &sphere);
+    if (sphere.radius <= 0.0f) {
+        return;
+    }
+    {
+        register MTH_tt_Matrix44* _d = m;
+        register const char* _s = (const char*)lbl_8054E178 + 0x350;
+        asm {
+            psq_l f1, 0x00(_s), 0, 0; psq_l f0, 0x08(_s), 0, 0; psq_st f0, 0x08(_d), 0, 0; psq_st f1, 0x00(_d), 0, 0
+            psq_l f1, 0x10(_s), 0, 0; psq_l f0, 0x18(_s), 0, 0; psq_st f0, 0x18(_d), 0, 0; psq_st f1, 0x10(_d), 0, 0
+            psq_l f1, 0x20(_s), 0, 0; psq_l f0, 0x28(_s), 0, 0; psq_st f0, 0x28(_d), 0, 0; psq_st f1, 0x20(_d), 0, 0
+            psq_l f1, 0x30(_s), 0, 0; psq_l f0, 0x38(_s), 0, 0; psq_st f0, 0x38(_d), 0, 0; psq_st f1, 0x30(_d), 0, 0
+        }
+    }
+    if (useCenter != 0) {
+        register MTH_tt_Vector3* _d = &v68;
+        register const MTH_tt_Vector3* _s = &sphere.center;
+        asm {
+            psq_l f1, 0(_s), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f1, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0
+        }
+        *outAlpha = 0xFF;
+    } else {
+        MTH_tt_Vector3* camPos = (MTH_tt_Vector3*)((char*)lbl_8054E178 + 0x280);
+        fn_80010CE0(&v38, &sphere.center, camPos);
+        fn_80015FD4(&v20, dir, -lbl_8054D234 * sphere.radius);
+        MTH_Vec3Add(&v14, &v38, &v20);
+        if (MTH_f32_Vec3DotProduct(&v14, dir) >= 0.0f) {
+            *outAlpha = 0;
+            register MTH_tt_Matrix44* _d = m;
+            register float b;
+            register float zero = 0.0f;
+            register float one = 1.0f;
+            register float a;
+            asm {
+                ps_merge00 b, zero, one
+                ps_merge00 a, one, zero
+                psq_st zero, 0x8(_d), 0, 0
+                psq_st a, 0x0(_d), 0, 0
+                psq_st b, 0x10(_d), 0, 0
+                psq_st zero, 0x18(_d), 0, 0
+                psq_st zero, 0x20(_d), 0, 0
+                psq_st a, 0x28(_d), 0, 0
+                psq_st zero, 0x30(_d), 0, 0
+                psq_st b, 0x38(_d), 0, 0
+            }
+            return;
+        }
+        fn_80033584(&v8, &v14);
+        *outAlpha = -255.0f * MTH_f32_Vec3DotProduct(&v8, dir);
+        fn_80015FD4(&v2c, dir, MTH_f32_Vec3DotProduct(&v38, dir));
+        MTH_Vec3Add(&v68, camPos, &v2c);
+        if (1.0f != falloff) {
+            fn_80010CE0(&v50, &sphere.center, &v68);
+            PSVECMag(&v50);
+            float t = 1.0f - (1.0f + MTH_f32_Vec3DotProduct(&v8, dir));
+            t = 1.0f - t * t;
+            fn_80015FD4(&v44, &v50, (t * (lbl_8054D230 - lbl_8054D22C) + lbl_8054D22C) * (1.0f - falloff));
+            MTH_Vec3Add(&v68, &v68, &v44);
+        }
+        fn_80015FD4(&v44, dir, -lbl_8054D228 * sphere.radius);
+        MTH_Vec3Add(&v68, &v68, &v44);
+    }
+    float inv = 1.0f / (sphere.radius * scale);
+    {
+        register MTH_tt_Vector3* _o = &v5c;
+        register const char* _m = (const char*)lbl_8054E178 + 0x210;
+        register const MTH_tt_Vector3* _v = &v68;
+        register float vz, acc, vxy, w0, w1, w2, w3, c0, c1, c2, c3, t, p, q, sm, u, w;
+        asm {
+            psq_l vxy, 0(_v), 0, 0
+            psq_l w0, 0(_m), 0, 0
+            psq_l w2, 0x20(_m), 0, 0
+            psq_l vz, 8(_v), 1, 0
+            ps_muls0 acc, w0, vxy
+            psq_l w1, 0x10(_m), 0, 0
+            psq_l w3, 0x30(_m), 0, 0
+            psq_l c1, 0x18(_m), 1, 0
+            ps_madds1 acc, w1, vxy, acc
+            ps_madds0 acc, w2, vz, acc
+            ps_add acc, acc, w3
+            psq_l c3, 0x38(_m), 1, 0
+            psq_st acc, 0(_o), 0, 0
+            psq_l c0, 8(_m), 1, 0
+            ps_merge00 t, c0, c1
+            psq_l c2, 0x28(_m), 1, 0
+            ps_mul p, vxy, t
+            ps_mul q, vz, c2
+            ps_sum0 sm, p, c2, p
+            ps_add u, q, sm
+            ps_add w, u, c3
+            psq_st w, 8(_o), 1, 0
+        }
+    }
+    m->m[3][0] -= v5c.x;
+    m->m[3][1] -= v5c.y;
+    m->m[0][0] *= inv;
+    m->m[0][1] *= inv;
+    m->m[1][0] *= inv;
+    m->m[1][1] *= inv;
+    m->m[2][0] *= inv;
+    m->m[2][1] *= inv;
+    m->m[3][0] *= inv;
+    m->m[3][1] *= inv;
+    m->m[3][0] += 0.5f;
+    m->m[3][1] += 0.5f;
 }
 
 // NONMATCHING: 98.7% compiler-generated static guard (target uses lbl_8054E0F8)

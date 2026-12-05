@@ -12,17 +12,31 @@ class SLib_instance;
 struct SLib_aux_send { unsigned long w0; long w4; };
 struct SLib_tt_Micro { char p0[4]; long id; };      // id at +4
 
+// Sound-file data object (the children of a set's data): 0xC bytes of header, then the vptr (vptr at +0xC).
+class SLib_wave;
+struct SLib_file_obj_hdr {
+    char p0[4];
+    unsigned short type;                 // +0x04
+    char p6[6];
+};
+class SLib_file_obj : public SLib_file_obj_hdr {
+public:
+    virtual void vf0(); virtual void vf1(); virtual void vf2(); virtual void vf3(); virtual void vf4();
+    virtual void vf5();
+    virtual SLib_wave* po_GetWave();     // vtable +0x20
+};
+
 struct SLib_set_data {
     char p0[4];
     unsigned short type;                 // +0x04
     char p6[0xA];
     long kind;                           // +0x10
     unsigned long count;                 // +0x14
-    SLib_instance** children;            // +0x18
+    SLib_file_obj** children;            // +0x18
     char* records;                       // +0x1C, stride 0x18
     long n20;                            // +0x20
     long n24;                            // +0x24
-    long mode28;                         // +0x28
+    unsigned long mode28;                // +0x28 (loop count, 0xFFFFFFFF = infinite)
     char p2C[8];
     long index34;                        // +0x34
     char p38[0x14];
@@ -63,7 +77,7 @@ public:
     virtual void vf0(); virtual void vf1(); virtual void vf2(); virtual void vf3(); virtual void vf4();
     virtual void vf5(); virtual void vf6(); virtual void vf7(); virtual void vf8(); virtual void vf9();
     virtual void vf10(); virtual void vf11(); virtual void vf12();
-    virtual void vf13();                             // +0x3C: child-removed callback
+    virtual void vf13(SLib_instance* c);             // +0x3C: child-removed callback (gets the child)
 
     void UpdateChainSection();
     void SetCalcOffsetFunction(void (*fn)(MTH_tt_Vector3*, SLib_instance*, unsigned long, long, void*), void* user);
@@ -74,7 +88,7 @@ public:
     void SetTimeSeek(float t);
     void ActivateInsert(unsigned long id, unsigned long p);
     void DeleteTimeStamp(tt_TimeStamp* ts);
-    void DestroyChildCallback(const SLib_instance* parent, unsigned long unused);
+    static void DestroyChildCallback(const SLib_instance* child, unsigned long user);
     void SetInstChance(unsigned long idx, float v) const;
 
     void* sl;                                        // +0x04
@@ -88,7 +102,7 @@ public:
     SLib_instance* child;                            // +0x230
     SLib_instance** children;                        // +0x234
     void* users[0x20];                               // +0x238
-    long childIndex;                                 // +0x2B8
+    unsigned long childIndex;                        // +0x2B8 (0xFFFFFFFF = none)
     char p2BC[4];
     float* chance;                                   // +0x2C0
     float* chance2;                                  // +0x2C4
@@ -208,31 +222,63 @@ long SLib_set_instance::i_GetAuxSend(long idx, const SLib_aux_send* ov) {
 }
 
 // 0x801CE1F4: level of the active micro sources, weighted by distance (routing mask at +0x19C).
-// NONMATCHING: 67% paired-single vector math of the asm is written as scalar float code; weights and order follow the asm
+// NONMATCHING: 98.4% logic verified block by block; callee-saved register allocation differs
+// (micro / hoisted vector addresses and sumW, sumLW / hoisted float constants are rotated)
 long SLib_set_instance::i_CalcDynAuxSend(const SLib_aux_send* aux) {
-    float sumW = 0.0f;
-    float sumLW = 0.0f;
-    unsigned long mask = GetOutputFromRouting__4SLibFUl(sl, routing);
-    long cursor = 0;
-    SLib_tt_Micro* micro = (SLib_tt_Micro*)GetNextActiveMicro__4SLibFRl(sl, &cursor);
+    MTH_tt_Vector3 pos;
+    MTH_tt_Vector3 p1;
+    MTH_tt_Vector3 dv;
+    float w;
+    long cursor;
+    float sumW;
+    float sumLW;
+    unsigned long mask;
+    SLib_tt_Micro* micro;
+    sumW = 0.0f;
+    cursor = 0;
+    sumLW = sumW;
+    mask = GetOutputFromRouting__4SLibFUl(sl, routing);
+    micro = (SLib_tt_Micro*)GetNextActiveMicro__4SLibFRl(sl, &cursor);
     while (micro) {
         if (mask & (1 << micro->id)) {
-            float w = 0.0f;
-            MTH_tt_Vector3 pos;
+            w = 0.0f;
             CalcOffset(&pos, micro->id, 0xFFFFFFFF);
-            MTH_tt_Vector3 p1;
-            p1.x = pos.x + vec.x;
-            p1.y = pos.y + vec.y;
-            p1.z = pos.z + vec.z;
-            MTH_tt_Vector3* o = pt_GetMicroOrientation__4SLibFl(sl, micro->id);
-            MTH_tt_Vector3 dv;
-            dv.x = p1.x - o->x;
-            dv.y = p1.y - o->y;
-            dv.z = p1.z - o->z;
+            {
+                register MTH_tt_Vector3* _d = &p1;
+                register MTH_tt_Vector3* _a = &pos;
+                register MTH_tt_Vector3* _b = &vec;
+                register double b1, b0, a1, a0;
+                asm {
+                    psq_l a0, 0(_a), 0, 0
+                    psq_l b0, 0(_b), 0, 0
+                    psq_l a1, 8(_a), 1, 0
+                    psq_l b1, 8(_b), 1, 0
+                    ps_add b0, a0, b0
+                    ps_add b1, a1, b1
+                    psq_st b0, 0(_d), 0, 0
+                    psq_st b1, 8(_d), 1, 0
+                }
+            }
+            {
+                register MTH_tt_Vector3* _d = &dv;
+                register MTH_tt_Vector3* _a = &p1;
+                register MTH_tt_Vector3* _b = pt_GetMicroOrientation__4SLibFl(sl, micro->id);
+                register double a0, a1, b0, b1;
+                asm {
+                    psq_l a0, 0(_a), 0, 0
+                    psq_l b0, 0(_b), 0, 0
+                    psq_l a1, 8(_a), 1, 0
+                    ps_sub a0, a0, b0
+                    psq_st a0, 0(_d), 0, 0
+                    psq_l b1, 8(_b), 1, 0
+                    ps_sub b1, a1, b1
+                    psq_st b1, 8(_d), 1, 0
+                }
+            }
             float mag = PSVECMag(&dv);
-            w = (mag >= 0.00001f) ? 1.0f / mag : 100000.0f;
-            long level = i_GetLevel__13SLib_aux_sendCFf(aux, mag);
-            float lv = (float)level;
+            if (mag < 0.00001f) w = 100000.0f;
+            else w = 1.0f / mag;
+            float lv = (float)i_GetLevel__13SLib_aux_sendCFf(aux, mag);
             SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, &w);
             sumLW = lv * w + sumLW;
             sumW = sumW + w;
@@ -266,14 +312,21 @@ extern "C" void fn_801CE420(SLib_set_instance* self, SLib_set_instance* src) {
 extern "C" unsigned long fn_801CF12C(SLib_set_instance* self);
 extern "C" float fn_80016250(float x);
 
-// 0x801CE4F4: wave object of the active child (vcall slot 17), or 0.
-// NONMATCHING: 65% the kind switch is written as one block; the asm has one block per kind group
+// 0x801CE4F4: wave object of the active child (vcall slot 17), or 0 (R4: SLib_set_instance::po_GetWAV).
 extern "C" void* fn_801CE4F4(SLib_set_instance* self) {
     SLib_set_data* d = (self->data->type == 3) ? self->data : 0;
     switch (d->kind) {
+    case 0: case 1: case 7:
+        if (self->child) return self->child->vf17();
+        return 0;
+    case 2: case 3: case 8:
+        if (self->child) return self->child->vf17();
+        return 0;
     case 4:
         if (self->children) {
-            unsigned long i = 0, off = 0;
+            unsigned long off, i;
+            i = 0;
+            off = 0;
             while (i < fn_801CF12C(self)) {
                 SLib_instance* c = *(SLib_instance**)((char*)self->children + off);
                 if (c) return c->vf17();
@@ -282,7 +335,7 @@ extern "C" void* fn_801CE4F4(SLib_set_instance* self) {
             }
         }
         return 0;
-    case 0: case 1: case 2: case 3: case 5: case 6: case 7: case 8:
+    case 5: case 6:
         if (self->child) return self->child->vf17();
         return 0;
     default:
@@ -291,13 +344,27 @@ extern "C" void* fn_801CE4F4(SLib_set_instance* self) {
 }
 
 // 0x801CE648: sample position seek query.
-// NONMATCHING: 6% logic checked against the asm; the case blocks and register layout differ
 unsigned long SLib_set_instance::u_GetSampleSeek(unsigned long p) {
     SLib_set_data* d = (data->type == 3) ? data : 0;
     switch (d->kind) {
+    case 0: case 1: case 7:
+        if (child) {
+            unsigned long r = child->vf6(p);
+            if (child->kind10 != 0 && p == 0) {
+                SLib_wave* w = (SLib_wave*)child->vf17();
+                r = r % w->f64;
+            }
+            return r;
+        }
+        return 0;
+    case 2: case 3: case 8:
+        if (child) return child->vf6(p);
+        return 0;
     case 4:
         if (children) {
-            unsigned long i = 0, off = 0;
+            unsigned long off, i;
+            i = 0;
+            off = 0;
             while (i < fn_801CF12C(this)) {
                 SLib_instance* c = *(SLib_instance**)((char*)children + off);
                 if (c) return c->vf6(1);
@@ -306,34 +373,33 @@ unsigned long SLib_set_instance::u_GetSampleSeek(unsigned long p) {
             }
         }
         return 0;
-    case 2: case 3: case 8:
-        if (child) return child->vf6(p);
-        return 0;
     case 5: case 6:
         if (child) return child->vf6(1);
         return 0;
-    case 0: case 1: case 7: {
-        SLib_instance* c = child;
-        if (!c) return 0;
-        unsigned long r = c->vf6(p);
-        if (c->kind10 == 0 || p != 0) return r;
-        SLib_wave* w = (SLib_wave*)c->vf17();
-        return r % w->f64;
-    }
     default:
         return 0;
     }
 }
 
 // 0x801CE7F4: time seek on the active child (or on every child for kind 4).
-// NONMATCHING: 60% logic follows the asm; the case blocks are merged where the asm has one call per block
 void SLib_set_instance::SetTimeSeek(float t) {
     SLib_set_data* d = (data->type == 3) ? data : 0;
     switch (d->kind) {
+    case 0: case 1:
+        if (child) child->vf5(t);
+        break;
+    case 7:
+        if (child) child->vf5(t);
+        break;
+    case 2: case 3: case 8:
+        if (child) child->vf5(t);
+        break;
     case 4:
         if (children) {
-            unsigned long i = 0, off = 0;
-            while (i < (unsigned long)fn_801CF12C(this)) {
+            unsigned long off, i;
+            i = 0;
+            off = 0;
+            while (i < fn_801CF12C(this)) {
                 SLib_instance* c = *(SLib_instance**)((char*)children + off);
                 if (c) c->vf5(t);
                 i++;
@@ -341,10 +407,8 @@ void SLib_set_instance::SetTimeSeek(float t) {
             }
         }
         break;
-    case 0: case 1: case 2: case 3: case 5: case 6: case 7: case 8:
+    case 5: case 6:
         if (child) child->vf5(t);
-        break;
-    default:
         break;
     }
 }
@@ -367,83 +431,99 @@ void SLib_set_instance::ActivateInsert(unsigned long id, unsigned long p) {
     }
 }
 
-// Calls the object at child+0xC through its slot 6 with the child as this (the asm reads the vtable of
-// the object at +0xC and calls it with r3 = child). Returns the wave object.
-static void* SLib_child_wave(SLib_instance* c) {
-    typedef void* (*GetWaveFn)(SLib_instance*);
-    void* obj = *(void**)((char*)c + 0xC);
-    GetWaveFn f = *(GetWaveFn*)(*(char**)obj + 0x20);
-    return f(c);
-}
-
-// Length of one child (wave) or the stored record float when the child slot is empty.
-static float SLib_child_len(SLib_instance* c) {
-    return ((SLib_wave*)SLib_child_wave(c))->f32_GetTimeLength();
-}
-
-// 0x801CEA04: total time of the set. Logic follows every switch case of the asm; the block layout does not.
-// Total time of the set: by kind, the active child's time, or a sum over the children and their records.
-// NONMATCHING: 41% the wave access is a raw vtable call emulated through SLib_child_wave; blocks and registers differ
+// 0x801CEA04: total time of the set (R4: SLib_set_instance::f_GetTotalTime). Kinds 0/1/7: the active child's
+// time, else the wave length of the selected (or default) data child; kinds 3/6 and 2/5/8: sum of the children's
+// wave lengths (or their record length when the slot is empty), the loop section [n20, n24) repeated mode28
+// (kinds 3/6) or mode28 + 1 (kinds 2/5/8) times, -1 = infinite; kind 4: longest child time, -1 if any is infinite.
 extern "C" float fn_801CEA04(SLib_set_instance* self) {
     SLib_set_data* d = (self->data->type == 3) ? self->data : 0;
+    float acc;
+    unsigned long i, j;
     if (!d) return 0.0f;
     switch (d->kind) {
-    case 0: case 1: case 7: {
-        SLib_instance* c = self->child;
-        if (c) return c->vf7();
-        long idx = self->childIndex;
-        if (idx == -1) idx = d->index34;
-        c = d->children[idx];
-        void* w = SLib_child_wave(c);
-        if (w) return ((SLib_wave*)w)->f32_GetTimeLength();
+    case 0: case 7: {
+        if (self->child) return self->child->vf7();
+        SLib_wave* w;
+        if (self->childIndex != 0xFFFFFFFF) w = d->children[self->childIndex]->po_GetWave();
+        else w = d->children[d->index34]->po_GetWave();
+        if (w) return w->f32_GetTimeLength();
         return 0.0f;
     }
-    case 4: {
-        if (!self->children) return 0.0f;
-        float acc = 0.0f;
-        unsigned long i = 0, off = 0;
-        while (i < fn_801CF12C(self)) {
-            SLib_instance* c = *(SLib_instance**)((char*)self->children + off);
-            if (c) {
-                float t = c->vf7();
-                if (fn_80016250(t - (-1.0f)) < 0.0000001f) return -1.0f;
-                acc = (acc - t >= 0.0f) ? acc : t;
-            }
-            i++;
-            off += 4;
-        }
-        return acc;
+    case 1: {
+        if (self->child) return self->child->vf7();
+        SLib_wave* w;
+        if (self->childIndex != 0xFFFFFFFF) w = d->children[self->childIndex]->po_GetWave();
+        else w = d->children[d->index34]->po_GetWave();
+        if (w) return w->f32_GetTimeLength();
+        return 0.0f;
     }
-    case 2: case 3: case 5: case 6: case 8: {
-        long m = d->mode28;
-        float acc = 0.0f;
-        unsigned long i = 0, off = 0;
-        if (m == 0) {
-            while (i < d->count) {
-                SLib_instance* c = d->children[i];
-                if (c) acc = acc + SLib_child_len(c);
-                else acc = acc + *(float*)(d->records + i * 0x18);
-                i++;
+    case 3: case 6: {
+        acc = 0.0f;
+        if (d->mode28 == 0) {
+            for (i = 0; i < d->count; i++) {
+                SLib_file_obj* c = d->children[i];
+                if (c) acc += c->po_GetWave()->f32_GetTimeLength();
+                else acc += *(float*)(d->records + i * 0x18);
             }
             return acc;
         }
-        if (m == -1) return -1.0f;
-        long plus = (d->kind == 2 || d->kind == 5 || d->kind == 8) ? 1 : 0;
-        float mult = (float)(unsigned long)(m + plus);
+        if (d->mode28 == 0xFFFFFFFF) return -1.0f;
+        for (j = 0; j < d->n20; j++) {
+            SLib_file_obj* c = d->children[j];
+            if (c) acc += c->po_GetWave()->f32_GetTimeLength();
+            else acc += *(float*)(d->records + j * 0x18);
+        }
+        for (i = d->n20; i < d->n24; i++) {
+            SLib_file_obj* c = d->children[i];
+            if (c) acc += (float)d->mode28 * c->po_GetWave()->f32_GetTimeLength();
+            else acc += (float)d->mode28 * *(float*)(d->records + i * 0x18);
+        }
+        for (; i < d->count; i++) {
+            SLib_file_obj* c = d->children[i];
+            if (c) acc += c->po_GetWave()->f32_GetTimeLength();
+            else acc += *(float*)(d->records + i * 0x18);
+        }
+        return acc;
+    }
+    case 2: case 5: case 8: {
+        acc = 0.0f;
+        if (d->mode28 == 0) {
+            for (i = 0; i < d->count; i++) {
+                SLib_file_obj* c = d->children[i];
+                if (c) acc += c->po_GetWave()->f32_GetTimeLength();
+                else acc += *(float*)(d->records + i * 0x18);
+            }
+            return acc;
+        }
+        if (d->mode28 == 0xFFFFFFFF) return -1.0f;
         for (i = 0; i < d->n20; i++) {
-            SLib_instance* c = d->children[i];
-            if (c) acc = acc + SLib_child_len(c);
-            else acc = acc + *(float*)(d->records + i * 0x18);
+            SLib_file_obj* c = d->children[i];
+            if (c) acc += c->po_GetWave()->f32_GetTimeLength();
+            else acc += *(float*)(d->records + i * 0x18);
         }
-        for (i = d->n20; i < (unsigned long)d->n24; i++) {
-            SLib_instance* c = d->children[i];
-            if (c) acc = acc + mult * SLib_child_len(c);
-            else acc = acc + mult * *(float*)(d->records + i * 0x18);
+        for (j = d->n20; j < d->n24; j++) {
+            SLib_file_obj* c = d->children[j];
+            if (c) acc += (float)(d->mode28 + 1) * c->po_GetWave()->f32_GetTimeLength();
+            else acc += (float)(d->mode28 + 1) * *(float*)(d->records + j * 0x18);
         }
-        for (i = d->n24; i < d->count; i++) {
-            SLib_instance* c = d->children[i];
-            if (c) acc = acc + SLib_child_len(c);
-            else acc = acc + *(float*)(d->records + i * 0x18);
+        for (; j < d->count; j++) {
+            SLib_file_obj* c = d->children[j];
+            if (c) acc += c->po_GetWave()->f32_GetTimeLength();
+            else acc += *(float*)(d->records + j * 0x18);
+        }
+        return acc;
+    }
+    case 4: {
+        acc = 0.0f;
+        if (self->children) {
+            for (i = 0; i < fn_801CF12C(self); i++) {
+                SLib_instance* c = self->children[i];
+                if (c) {
+                    float t = c->vf7();
+                    if (fn_80016250(t - -1.0f) < 0.0000001f) return -1.0f;
+                    acc = (float)__fsel(acc - t, acc, t);
+                }
+            }
         }
         return acc;
     }
@@ -458,20 +538,15 @@ float SLib_wave::f32_GetTimeLength() const {
     return (float)f64 / (float)f44;
 }
 
-// 0x801CF070: a child is being destroyed. Clears the parent slot (parent is the set that holds 'this') and
-// calls the parent's removed-callback (vslot 13).
-// NONMATCHING: 96% block layout differs from the asm (logic checked)
-void SLib_set_instance::DestroyChildCallback(const SLib_instance* parent, unsigned long unused) {
-    SLib_set_instance* p = (SLib_set_instance*)parent;
-    unsigned long i = 0, off = 0;
-    while (i < fn_801CF12C(p)) {
-        SLib_instance* c = *(SLib_instance**)((char*)p->children + off);
-        if (c && c == (SLib_instance*)this) {
-            p->vf13();
-            *(SLib_instance**)((char*)p->children + off) = 0;
+// 0x801CF070: static destroy callback of a child (user = the set that holds it): calls the set's
+// child-removed virtual (slot 13) with the child and clears the slot.
+void SLib_set_instance::DestroyChildCallback(const SLib_instance* child, unsigned long user) {
+    SLib_set_instance* p = (SLib_set_instance*)user;
+    for (unsigned long i = 0; i < fn_801CF12C(p); i++) {
+        if (p->children[i] && p->children[i] == child) {
+            p->vf13(p->children[i]);
+            p->children[i] = 0;
         }
-        i++;
-        off += 4;
     }
 }
 
@@ -501,7 +576,7 @@ extern "C" unsigned long fn_801CF14C(SLib_set_instance* self, unsigned long sens
             unsigned long n = d->count;
             unsigned long i = 0;
             while (i < n) {
-                SLib_instance* c = d->children[i];
+                SLib_file_obj* c = d->children[i];
                 if (c && c->type == 2) {
                     found = 0;
                     break;

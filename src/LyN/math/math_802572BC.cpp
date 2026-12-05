@@ -95,7 +95,8 @@ extern ViD* lbl_8054DD84;
 // K3D_VisualInstance (the current block at K3D_S+0x430): +0x28 TrMatrix, +0xF0 bone set, +0x104/+0x108 indices.
 struct K3D_VisualInstance {
     char p000[0x28];
-    char p028[0xF0 - 0x28];
+    MTH_tt_TrMatrix mat28;                                    // +0x28 world matrix
+    char p0b8[0xF0 - 0xB8];
     K3D_GizmosArray* bones;                                   // +0xF0
     char p0f4[0x104 - 0xF4];
     unsigned long n104;                                       // +0x104
@@ -224,28 +225,29 @@ GOM_wrap* GOM_wrap::po_Duplicate() const {
 }
 
 // ---- 0x8025739C: GOM_wrap::Apply ----
-// NONMATCHING: 84% stack frame layout of the ray locals and hoisted float constants (logic verified)
+// Wrap modifier tuning values (.sdata floats of this TU): ray start height above the vertex, ray length.
+extern float lbl_8054D220;                                    // 1.0f
+extern float lbl_8054D224;                                    // -200.0f
 void GOM_wrap::Apply() {
+    MTH_tt_Vector3 dir = {0.0f, 0.0f, 0.0f};
+    MTH_tt_Vector3 p14;
+    MTH_tt_Vector3 p08;
     ViD_tt_RayCast ray;
-    MTH_tt_Vector3 dir;
-    MTH_tt_Vector3 p14, p08, p2c;
     MTH_tt_TrMatrix inv;
     K3D_S* root;
-    unsigned long* alpha = 0;
     MTH_tt_Vector3* v;
     MTH_tt_Vector3* end;
+    unsigned long* alpha;
     K3D_VisualInstance* blk;
 
-    dir.x = 0.0f;
-    dir.y = 0.0f;
-    dir.z = 0.0f;
     memset(&ray, 0, 0x5c);
     if (~f04 & 4) {
         UseCBVertex();
     }
     root = lbl_8054E178;
+    alpha = 0;
     v = root->vtx444;
-    end = (MTH_tt_Vector3*)((char*)v + root->n434 * 0xc);
+    end = v + root->n434;
     if (f04 & 0x100000) {
         switch (f10) {
         case 0:
@@ -256,41 +258,45 @@ void GOM_wrap::Apply() {
             alpha = root->alpha460;
             break;
         case 1:
-            if (root->blk430->n104 < geo->n44) {
-                K3D_geo_entry* e = (K3D_geo_entry*)(geo->p48 + root->blk430->n104 * 0x14);
-                alpha = e->alpha;
+            {
+                unsigned long i = root->blk430->n104;
+                if (i < geo->n44) {
+                    alpha = ((K3D_geo_entry*)(geo->p48 + i * 0x14))->alpha;
+                }
             }
             break;
         case 2:
-            if (root->blk430->n108 < geo->n44) {
-                K3D_geo_entry* e = (K3D_geo_entry*)(geo->p48 + root->blk430->n108 * 0x14);
-                alpha = e->alpha;
+            {
+                unsigned long i = root->blk430->n108;
+                if (i < geo->n44) {
+                    alpha = ((K3D_geo_entry*)(geo->p48 + i * 0x14))->alpha;
+                }
             }
             break;
         }
     }
     blk = root->blk430;
-    dir.z = -200.0f;
+    dir.z = lbl_8054D224;
     for (; v < end; v++) {
-        MTH_TrMatrixVertex3Transform(&p14, (MTH_tt_TrMatrix*)((char*)blk + 0x28), v);
-        MTH_TrMatrixInvert(&inv, (MTH_tt_TrMatrix*)((char*)blk + 0x28));
-        p14.z = p14.z + 1.0f;
+        MTH_TrMatrixVertex3Transform(&p14, &blk->mat28, v);
+        MTH_TrMatrixInvert(&inv, &blk->mat28);
+        p14.z += lbl_8054D220;
         lbl_8054DD84->InitRayCast(&ray, 3, &dir, 0);
-        fn_80077744(lbl_8054DD84, &p14, &dir, &p2c);
-        MTH_TrMatrixVertex3Transform(&p08, &inv, &p2c);
+        // casts the ray straight down; the hit position is written at the start of the ray record
+        fn_80077744(lbl_8054DD84, &p14, &dir, (MTH_tt_Vector3*)&ray);
+        MTH_TrMatrixVertex3Transform(&p08, &inv, (MTH_tt_Vector3*)&ray);
         if (alpha != 0) {
-            unsigned long b = (unsigned char)*alpha;
+            long b = (unsigned char)*alpha;
             if (f04 & 0x200000) {
                 b = 0xff - b;
             }
-            float k = (float)b * (1.0f / 255.0f);
             alpha++;
-            p08.z = p08.z * k;
+            p08.z *= (1.0f / 255.0f) * b;
         }
-        v->z = v->z + p08.z;
+        v->z += p08.z;
     }
     if (f04 & 4) {
-        f04 = f04 | 1;
+        f04 |= 1;
     }
 }
 
@@ -472,27 +478,49 @@ void MTH_Matrix43SetIdentity(MTH_tt_Matrix43* m) {
 }
 
 // Paired-single add of a matrix translation (m+0x24..0x2c) onto a Vec3 (o): ps_add over (x,y) and (z,1).
-#define SKIN_ADD_TRANS(o, m) {                                                      register MTH_tt_Vector3* _o = (o);                                          register const float* _m = (m);                                             register float _a, _b;                                                      asm {                                                                           psq_l _a, 0(_o), 0, 0;                                                      psq_l _b, 0x24(_m), 0, 0;                                                   ps_add _a, _a, _b;                                                          psq_st _a, 0(_o), 0, 0;                                                     psq_l _a, 8(_o), 1, 0;                                                      psq_l _b, 0x2c(_m), 1, 0;                                                   ps_add _a, _a, _b;                                                          psq_st _a, 8(_o), 1, 0;                                                 }                                                                       }
+#define SKIN_ADD_TRANS(o, m) {                                                  \
+    register MTH_tt_Vector3* _o = (o);                                          \
+    register const float* _m = (m);                                             \
+    register float _b, _a;                                                      \
+    asm {                                                                       \
+        psq_l _a, 0(_o), 0, 0;                                                  \
+        psq_l _b, 0x24(_m), 0, 0;                                               \
+        ps_add _b, _a, _b;                                                      \
+        psq_st _b, 0(_o), 0, 0;                                                 \
+        psq_l _a, 8(_o), 1, 0;                                                  \
+        psq_l _b, 0x2c(_m), 1, 0;                                               \
+        ps_add _b, _a, _b;                                                      \
+        psq_st _b, 8(_o), 1, 0;                                                 \
+    }                                                                           \
+}
 
 // ---- 0x80257C38: GOM_skin::ApplyStitchSoftware ----
-// NONMATCHING: 84% stack layout and register allocation in the stitch loops (logic verified)
+// Software skinning of the stitch vertices: blends the bone matrices of each stitch entry (up to n26 weighted
+// bones), transforms the source positions into the deform buffer, then (flag 0x10000) the normals, either all
+// of them (vertex count == normal count) or through the (stitch index, normal index) pairs at K3D_S+0x44C.
+// NONMATCHING: 97.7% register allocation only (the inner bone counter j takes r19 instead of r30, which shifts
+// every saved register by one); every call, argument, offset and branch verified against the asm
 void GOM_skin::ApplyStitchSoftware() {
-    K3D_S* root = lbl_8054E178;
-    unsigned long mode = 0;
     MTH_tt_Vector3* src;
-    MTH_tt_Vector3* dst;
-    K3D_VisualInstance* blk;
-    K3D_GizmosArray* bones;
-    char* matBuf;
-    char* bonesMat;
-    char* stitchMat;
-    char* sp;
     unsigned long k;
+    unsigned long j;
+    MTH_tt_Vector3* dst;
+    char* sp;
+    K3D_VisualInstance* blk;
+    unsigned long mode;
+    char* matBuf;
+    char* stitchMat;
+    SKIN_stitch_* e;
+    K3D_S* root;
+    float w;
+    MTH_tt_Vector3 tmp;
 
+    root = lbl_8054E178;
+    mode = 0;
+    blk = root->blk430;
     if (n2c == 0) {
         return;
     }
-    blk = root->blk430;
     if (root->f41c & 4) {
         src = root->buf8ac;
         dst = root->buf8a4;
@@ -506,39 +534,37 @@ void GOM_skin::ApplyStitchSoftware() {
         mode = 1;
         dst = root->buf8a4;
     }
-    bones = blk->bones;
-    if (bones != 0) {
-        bones->Compute(1);
+    if (blk->bones != 0) {
+        blk->bones->Compute(1);
     }
     matBuf = (char*)fn_80040290(lbl_804A807C, (n24 + n2c) * 0x30);
-    bonesMat = matBuf;
     stitchMat = matBuf + n24 * 0x30;
-    ComputeBonesMatrices((MTH_tt_Matrix43*)bonesMat);
+    ComputeBonesMatrices((MTH_tt_Matrix43*)matBuf);
     sp = stitchMat;
     for (k = 0; k < n2c; k++) {
-        SKIN_stitch_* e = &stitch28[k];
-        unsigned long j;
-        MTH_Vec4Scale((MTH_tt_Vector4*)sp, (const MTH_tt_Vector4*)(bonesMat + e->b[0] * 0x30), e->w[0]);
-        MTH_Vec4Scale((MTH_tt_Vector4*)(sp + 0x10), (const MTH_tt_Vector4*)(bonesMat + e->b[0] * 0x30 + 0x10), e->w[0]);
-        MTH_Vec4Scale((MTH_tt_Vector4*)(sp + 0x20), (const MTH_tt_Vector4*)(bonesMat + e->b[0] * 0x30 + 0x20), e->w[0]);
+        const char* bm;
+        e = &stitch28[k];
+        w = e->w[0];
+        bm = matBuf + e->b[0] * 0x30;
+        MTH_Vec4Scale((MTH_tt_Vector4*)sp, (const MTH_tt_Vector4*)bm, w);
+        MTH_Vec4Scale((MTH_tt_Vector4*)(sp + 0x10), (const MTH_tt_Vector4*)(bm + 0x10), w);
+        MTH_Vec4Scale((MTH_tt_Vector4*)(sp + 0x20), (const MTH_tt_Vector4*)(bm + 0x20), w);
         for (j = 1; j < n26; j++) {
-            if (e->w[j] != 0.0f) {
-                MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)sp, (const MTH_tt_Vector4*)(bonesMat + e->b[j] * 0x30), e->w[j]);
-                MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(sp + 0x10), (const MTH_tt_Vector4*)(bonesMat + e->b[j] * 0x30 + 0x10), e->w[j]);
-                MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(sp + 0x20), (const MTH_tt_Vector4*)(bonesMat + e->b[j] * 0x30 + 0x20), e->w[j]);
+            w = e->w[j];
+            if (w) {
+                const char* bj = matBuf + e->b[j] * 0x30;
+                MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)sp, (const MTH_tt_Vector4*)bj, w);
+                MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(sp + 0x10), (const MTH_tt_Vector4*)(bj + 0x10), w);
+                MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(sp + 0x20), (const MTH_tt_Vector4*)(bj + 0x20), w);
             }
         }
         sp += 0x30;
     }
     MEM_M_clearmemDC(dst, n20 * 0xc);
     for (k = 0; k < n20; k++) {
-        MTH_tt_Vector3* out = dst;
-        MTH_tt_Vector3* in = src;
-        char* m;
-        dst++;
-        src++;
-        m = stitchMat + idx30[k] * 0x30;
-        MTH_Matrix43Vec3Transform(out, (const MTH_tt_Matrix43*)m, in);
+        MTH_tt_Vector3* out = dst++;
+        const char* m = stitchMat + idx30[k] * 0x30;
+        MTH_Matrix43Vec3Transform(out, (const MTH_tt_Matrix43*)m, src++);
         SKIN_ADD_TRANS(out, (const float*)m);
     }
     if (f04 & 0x10000) {
@@ -550,45 +576,38 @@ void GOM_skin::ApplyStitchSoftware() {
             if (lbl_8054E178->n434 == lbl_8054E178->n438) {
                 lbl_8054E178->f41c = fl | 0x01000000;
                 lbl_8054E178->out448 = o;
-                lbl_8054E178->f41c = lbl_8054E178->f41c & ~0x04000000;
+                lbl_8054E178->f41c &= ~0x04000000;
                 MEM_M_clearmemDC(o, lbl_8054E178->n438 * 0xc);
                 if (useFlag) {
                     for (k = 0; k < n20; k++) {
-                        MTH_tt_Vector3 tmp;
-                        K3D_UncompressNormalWii(tmp, *(MTH_tt_Vector3i8*)stream);
-                        stream += 3;
-                        MTH_Matrix43Vec3Transform(o, (const MTH_tt_Matrix43*)(stitchMat + idx30[k] * 0x30), &tmp);
-                        o++;
+                        K3D_UncompressNormalWii(tmp, *((MTH_tt_Vector3i8*&)stream)++);
+                        MTH_Matrix43Vec3Transform(o++, (const MTH_tt_Matrix43*)(stitchMat + idx30[k] * 0x30), &tmp);
                     }
                 } else {
                     for (k = 0; k < n20; k++) {
-                        MTH_Matrix43Vec3Transform(o, (const MTH_tt_Matrix43*)(stitchMat + idx30[k] * 0x30), (MTH_tt_Vector3*)stream);
-                        stream += 0xc;
-                        o++;
+                        MTH_Matrix43Vec3Transform(o++, (const MTH_tt_Matrix43*)(stitchMat + idx30[k] * 0x30), ((MTH_tt_Vector3*&)stream)++);
                     }
                 }
             } else if (lbl_8054E178->p44c != 0 && lbl_8054E178->n43c != 0) {
-                unsigned short* rec = (unsigned short*)lbl_8054E178->p44c;
-                unsigned short* recEnd = rec + lbl_8054E178->n43c * 2;
+                unsigned short* rec;
+                unsigned short* recEnd;
                 lbl_8054E178->f41c = fl | 0x01000000;
                 lbl_8054E178->out448 = o;
-                lbl_8054E178->f41c = lbl_8054E178->f41c & ~0x04000000;
+                lbl_8054E178->f41c &= ~0x04000000;
                 MEM_M_clearmemDC(o, lbl_8054E178->n438 * 0xc);
+                rec = (unsigned short*)lbl_8054E178->p44c;
+                recEnd = rec + lbl_8054E178->n43c * 2;
                 if (useFlag) {
                     while (rec < recEnd) {
                         unsigned long b = rec[1];
-                        MTH_tt_Vector3 tmp;
                         K3D_UncompressNormalWii(tmp, *(MTH_tt_Vector3i8*)(stream + b * 3));
-                        MTH_Matrix43Vec3Transform((MTH_tt_Vector3*)((char*)o + b * 0xc),
-                                                  (const MTH_tt_Matrix43*)(stitchMat + idx30[rec[0]] * 0x30), &tmp);
+                        MTH_Matrix43Vec3Transform(o + b, (const MTH_tt_Matrix43*)(stitchMat + idx30[rec[0]] * 0x30), &tmp);
                         rec += 2;
                     }
                 } else {
                     while (rec < recEnd) {
-                        unsigned long b = rec[1];
-                        MTH_Matrix43Vec3Transform((MTH_tt_Vector3*)((char*)o + b * 0xc),
-                                                  (const MTH_tt_Matrix43*)(stitchMat + idx30[rec[0]] * 0x30),
-                                                  (MTH_tt_Vector3*)(stream + b * 0xc));
+                        MTH_Matrix43Vec3Transform(o + rec[1], (const MTH_tt_Matrix43*)(stitchMat + idx30[rec[0]] * 0x30),
+                                                  (MTH_tt_Vector3*)stream + rec[1]);
                         rec += 2;
                     }
                 }
@@ -600,7 +619,7 @@ void GOM_skin::ApplyStitchSoftware() {
         MEM_M_clearmemDC(lbl_8054E178->buf8a4, lbl_8054E178->n434 * 0xc);
         memcpy(lbl_8054E178->buf8a4, lbl_8054E178->buf8b0, lbl_8054E178->n434 * 0xc);
     }
-    lbl_8054E178->f41c = lbl_8054E178->f41c | 0x00800000;
+    lbl_8054E178->f41c |= 0x00800000;
     lbl_8054E178->vtx444 = lbl_8054E178->buf8a4;
     lbl_8054E178->SetWorldMatrix((const MTH_tt_TrMatrix*)((char*)blk->bones + 8));
     lbl_8054E178->world440 = (MTH_tt_TrMatrix*)((char*)blk->bones + 8);

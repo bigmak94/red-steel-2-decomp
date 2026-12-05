@@ -2,7 +2,7 @@
 // Common layout: +0x00 vptr, +0x04 u32 flags (bit0 active, bit1, bit2), +0x06 u16 type, +0x08 owner SLib_instance*.
 // fadein: +0x0C MTH_tt_Curve* (curve), +0x10 float fade time. fadeout: same, the curve at +0x0C, the float at +0x10.
 // filter: +0x0C u32 freq, +0x10 u32 Q, +0x14 MTH_tt_Curve*. gain: +0x0C u32 level.
-// po_Duplicate builds a fresh object of the same type, then calls its vtable slot 4 (+0x10) with (new, source).
+// po_Duplicate builds a fresh object of the same type, then calls its virtual Copy (vtable +0x10) with (new, source).
 #include "LyN/lyn.h"
 
 extern char lbl_804A807C[0x480];                         // SLib heap (type table at +0x388, 0x2C records)
@@ -32,7 +32,7 @@ extern "C" float MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(void* curve, float
 extern "C" unsigned long LPF_ConvertGainToFc__4SLibFl(long gain);
 extern "C" void* __ct__18SLib_insert_fadeinFv(void* self);
 extern "C" unsigned long fn_801CF12C(void* self);
-extern "C" void fn_801CD898(void* self, float t);
+extern "C" void fn_801CD898(void* self);
 
 class SLib_instance {
 public:
@@ -40,18 +40,30 @@ public:
     void RqState(te_InstanceState s);
 };
 
+// instance objects (fade / filter): +0x00 vptr, +0x04 flags, +0x08 owner insert, +0x0C state, +0x10 value, +0x14 pos.
+struct SLib_fade_inst_ {
+    void* vptr;
+    unsigned long flags;
+    char* ins;
+    long state;
+    long value;
+    float pos;
+};
+
 typedef void (*SLib_DupFn)(void* self, void* src);
 typedef long (*FilterCb)(char* pv);
 
-// vtable view of the insert objects: slot 4 (+0x10) is the copy-from-source virtual.
+// vtable view of the insert objects: the third virtual (+0x10, after the 2 header words) is Copy(SLib_insert*).
 class SLib_insert_dup_base {
 public:
     virtual void Slot0();
     virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
     virtual void CopyFrom(void* src);
 };
+
+// SLib heap allocation: per-thread heap slot from the table at heap+0x388 (records of 0x2C, user info at +0x3C).
+// (a macro: an inline with ?: is not inlined at -O4,s)
+#define SLib_HeapAlloc(heap, size, t)     fn_800400DC(heap, size, *(void**)(heap + ((t) ? (t)[*(unsigned long*)(heap + 0x388)] : 0) * 0x2C + 0x3C))
 
 extern void* lbl_8054E004;                               // sound object (callback table at +0xA34)
 extern float lbl_8054F430;                               // minimum distance (1e-5f)
@@ -65,7 +77,9 @@ extern "C" void SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(void* micro, float& 
 extern "C" float PSVECMag(const float* v);
 template <class T> void SLib_Clamp(T& v, T lo, T hi);
 template <> void SLib_Clamp<unsigned long>(unsigned long& v, unsigned long lo, unsigned long hi);
-// NONMATCHING: 78% logic verified; paired-single vector math scheduled differently, stack frame size differs
+// paired-single vector add / sub (the compiler schedules the two blocks together)
+#define SLIB_VEC_ADD(d, a, b) { register float* _d = (float*)(d); register const float* _a = (const float*)(a); register const float* _b = (const float*)(b);     register float b0, a0, b1, a1, s0, s1;     asm { psq_l a0, 0(_a), 0, 0; psq_l b0, 0(_b), 0, 0; ps_add s0, a0, b0; psq_st s0, 0(_d), 0, 0;           psq_l a1, 8(_a), 1, 0; psq_l b1, 8(_b), 1, 0; ps_add s1, a1, b1; psq_st s1, 8(_d), 1, 0 } }
+#define SLIB_VEC_SUB(d, a, b) { register float* _d = (float*)(d); register const float* _a = (const float*)(a); register const float* _b = (const float*)(b);     register float a0, b0, s0, a1, b1, s1;     asm { psq_l a0, 0(_a), 0, 0; psq_l b0, 0(_b), 0, 0; ps_sub s0, a0, b0; psq_st s0, 0(_d), 0, 0;           psq_l a1, 8(_a), 1, 0; psq_l b1, 8(_b), 1, 0; ps_sub s1, a1, b1; psq_st s1, 8(_d), 1, 0 } }
 extern "C" float ProcessFilter__27SLib_insert_instance_filterFP13SLib_instancelPf(char* self, char* inst, long idx, float* out);
 
 // ---- 0x801C083C: SLib_insert_fadein::u_GetRAMSize(unsigned long) const
@@ -79,16 +93,10 @@ extern "C" unsigned long u_GetRAMSize__18SLib_insert_fadeinCFUl(char* self, unsi
 }
 
 // ---- 0x801C0880: SLib_insert_fadein::po_Duplicate()
-// NONMATCHING: 68% logic verified; register/block layout of the type-table lookup and the vtable call differ
 extern "C" void* po_Duplicate__18SLib_insert_fadeinFv(char* self) {
-    void* info;
-    unsigned long k = 0;
-    void* p = fn_802CC540(0);
-    if (p != 0) {
-        k = *(unsigned long*)((char*)p + *(unsigned long*)((char*)lbl_804A807C + 0x388) * 4);
-    }
-    info = *(void**)((char*)lbl_804A807C + k * 0x2C + 0x3C);
-    void* obj = fn_800400DC(lbl_804A807C, 0x14, info);
+    unsigned long* t = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    void* obj = SLib_HeapAlloc(heap, 0x14, t);
     if (obj != 0) {
         obj = __ct__18SLib_insert_fadeinFv(obj);
     }
@@ -119,125 +127,111 @@ extern "C" void Load__19SLib_insert_fadeoutFPPUcUl(char* self, unsigned char** p
     }
 }
 
-// ---- 0x801C09FC: curve-driven helper object (vtable lbl_8044F4A8)
-// NONMATCHING: 77% logic verified; frame size and the float-to-long conversion order differ
+// ---- 0x801C09FC: SLib_insert_instance_fadeout ctor (vtable lbl_8044F4A8): state 0, level = curve(lim[0]), flags 1|2|4
 extern "C" void* fn_801C09FC(char* self, char* src) {
-    *(unsigned long*)(self + 0x04) = 0;
-    *(void**)self = (void*)lbl_8044F4A8;
-    *(void**)(self + 0x08) = src;
-    *(unsigned long*)(self + 0x0C) = 0;
-    *(float*)(self + 0x14) = lbl_8054F060;
-    *(unsigned long*)(self + 0x10) = 0;
+    SLib_fade_inst_* o = (SLib_fade_inst_*)self;
+    o->flags = 0;
+    o->vptr = lbl_8044F4A8;
+    o->ins = src;
+    o->state = 0;
+    o->pos = 0.0f;
+    o->value = 0;
     void* curve = *(void**)(src + 0x0C);
     if (curve != 0) {
-        float f = *(float*)curve;
-        *(float*)(self + 0x14) = f;
-        f = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(curve, f);
-        *(long*)(self + 0x10) = (long)(lbl_8054F258 * f + lbl_8054F0DC);
+        float lim0 = *(float*)curve;
+        o->pos = lim0;
+        o->value = (long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(void**)(src + 0x0C), lim0) + 0.5f);
     }
-    *(unsigned long*)(self + 0x04) = 0x1 | 0x2 | 0x4;
+    o->flags = 1;
+    o->flags |= 2;
+    o->flags |= 4;
     return self;
 }
 
-// ---- 0x801C0A98: per-tick fade update. kind 0 = set level, 2 = start fade (children to state 3),
-// 1 = tick by owner rate, state machine on ctx+0x14 (ctx = SLib_instance, +0x78 accumulator).
-#define FADE_CURVE (*(void**)(owner + 0x0C))
-// NONMATCHING: 76% logic verified; branch layout of the kind switch and the state-3 path differ
+// ---- 0x801C0A98: SLib_insert_instance_fadeout::Notify (probable). kind 0 = reset level, 2 = start fade-out (parent/children
+// get RqState(3)), 1 = per-frame tick on the instance state ctx+0x14: in state 3 the curve position advances by
+// frame time (SLib+0x9D0) * (lim[1]-lim[0]) / fade time; at the end state 2 and fn_801CD898 stops the instance.
+// The level (0..100) is added to the instance accumulator ctx+0x78.
+// insert fadeout: +0x0C MTH_tt_Curve* (lim[0] start, lim[1] end), +0x10 float fade time.
+struct SLib_fade_ins_ {
+    char pad[0x0C];
+    float* curve;
+    float time;
+};
+#define FADE_INS ((SLib_fade_ins_*)o->ins)
+#define FADE_LEVEL(c, t) ((long)(100.0f * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(c, t) + 0.5f))
+// parent instance (+0x230) or every child (+0x234, count fn_801CF12C) gets state 3 (stop request)
+#define FADE_STOP_ALL(ctx)                                                                  if (*(SLib_instance**)(ctx + 0x230) != 0) {                                                 (*(SLib_instance**)(ctx + 0x230))->RqState(SLib_instance::IS_3);                    } else if (*(SLib_instance***)(ctx + 0x234) != 0) {                                         for (unsigned long i = 0; i < fn_801CF12C(ctx); i++) {                                      SLib_instance* e = (*(SLib_instance***)(ctx + 0x234))[i];                               if (e != 0) e->RqState(SLib_instance::IS_3);                                        }                                                                                   }
 extern "C" void fn_801C0A98(char* self, long kind, char* ctx) {
-    char* owner = *(char**)(self + 0x08);
-    if (FADE_CURVE == 0) {
+    SLib_fade_inst_* o = (SLib_fade_inst_*)self;
+    if (FADE_INS->curve == 0) {
         return;
     }
-    if (kind == 0) {
-        *(unsigned long*)(self + 0x0C) = 0;
-        *(float*)(self + 0x14) = *(float*)FADE_CURVE;
-        *(long*)(self + 0x10) = (long)(lbl_8054F258 * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADE_CURVE, *(float*)FADE_CURVE) + lbl_8054F0DC);
-        *(unsigned long*)(ctx + 0x78) = *(unsigned long*)(ctx + 0x78) + *(unsigned long*)(self + 0x10);
-    } else if (kind == 2) {
-        if (*(unsigned long*)(self + 0x0C) != 0) {
-            return;
+    switch (kind) {
+    case 0:
+        o->state = 0;
+        o->pos = FADE_INS->curve[0];
+        o->value = FADE_LEVEL(FADE_INS->curve, o->pos);
+        *(long*)(ctx + 0x78) += o->value;
+        break;
+    case 2:
+        if (o->state != 0) {
+            break;
         }
-        *(unsigned long*)(self + 0x0C) = 1;
-        *(float*)(self + 0x14) = *(float*)FADE_CURVE;
-        *(long*)(self + 0x10) = (long)(lbl_8054F258 * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADE_CURVE, *(float*)FADE_CURVE) + lbl_8054F0DC);
-        if (*(void**)(ctx + 0x230) != 0) {
-            ((SLib_instance*)*(void**)(ctx + 0x230))->RqState(SLib_instance::IS_3);
-            return;
-        }
-        if (*(void**)(ctx + 0x234) != 0) {
-            for (unsigned long i = 0; i < fn_801CF12C(ctx); i++) {
-                void* e = ((void**)*(void**)(ctx + 0x234))[i];
-                if (e != 0) {
-                    ((SLib_instance*)e)->RqState(SLib_instance::IS_3);
-                }
-            }
-        }
-    } else if (kind == 1) {
-        unsigned long st = *(unsigned long*)(ctx + 0x14);
-        if (st - 1 <= 1 || st == 0) {
-            *(unsigned long*)(self + 0x0C) = 0;
-            *(unsigned long*)(ctx + 0x78) = *(unsigned long*)(ctx + 0x78) + *(unsigned long*)(self + 0x10);
-        } else if (st == 3) {
-            unsigned long c = *(unsigned long*)(self + 0x0C);
-            if (c == 0) {
-                *(unsigned long*)(self + 0x0C) = 1;
-                *(float*)(self + 0x14) = *(float*)FADE_CURVE;
-                *(long*)(self + 0x10) = (long)(lbl_8054F258 * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADE_CURVE, *(float*)FADE_CURVE) + lbl_8054F0DC);
-                *(unsigned long*)(ctx + 0x78) = *(unsigned long*)(ctx + 0x78) + *(unsigned long*)(self + 0x10);
-                if (*(void**)(ctx + 0x230) != 0) {
-                    ((SLib_instance*)*(void**)(ctx + 0x230))->RqState(SLib_instance::IS_3);
-                    return;
-                }
-                if (*(void**)(ctx + 0x234) != 0) {
-                    for (unsigned long i = 0; i < fn_801CF12C(ctx); i++) {
-                        void* e = ((void**)*(void**)(ctx + 0x234))[i];
-                        if (e != 0) {
-                            ((SLib_instance*)e)->RqState(SLib_instance::IS_3);
-                        }
-                    }
-                }
-            } else if (c == 1) {
+        o->state = 1;
+        o->pos = FADE_INS->curve[0];
+        o->value = FADE_LEVEL(FADE_INS->curve, o->pos);
+        FADE_STOP_ALL(ctx)
+        break;
+    case 1:
+        switch (*(long*)(ctx + 0x14)) {
+        case 0:
+            o->state = 0;
+            *(long*)(ctx + 0x78) += o->value;
+            break;
+        case 3:
+            if (o->state == 0) {
+                o->state = 1;
+                o->pos = FADE_INS->curve[0];
+                o->value = FADE_LEVEL(FADE_INS->curve, o->pos);
+                *(long*)(ctx + 0x78) += o->value;
+                FADE_STOP_ALL(ctx)
+            } else if (o->state == 1) {
                 float delta;
-                if (*(float*)(owner + 0x10) != lbl_8054F060) {
-                    delta = *(float*)(*(char**)(ctx + 0x04) + 0x9D0) * ((*(float*)((char*)FADE_CURVE + 0x04) - *(float*)FADE_CURVE) / *(float*)(owner + 0x10));
+                float time = FADE_INS->time;
+                if (time) {
+                    delta = *(float*)(*(char**)(ctx + 0x04) + 0x9D0) * ((FADE_INS->curve[1] - FADE_INS->curve[0]) / time);
                 } else {
                     delta = *(float*)(*(char**)(ctx + 0x04) + 0x9D0);
                 }
-                *(float*)(self + 0x14) = *(float*)(self + 0x14) + delta;
-                *(long*)(self + 0x10) = (long)(lbl_8054F258 * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADE_CURVE, *(float*)(self + 0x14)) + lbl_8054F0DC);
-                bool playing = false;
-                if (*(float*)(self + 0x14) < *(float*)((char*)FADE_CURVE + 0x04)) {
-                    long v = (long)(lbl_8054F258 * MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADE_CURVE, *(float*)((char*)FADE_CURVE + 0x04)) + lbl_8054F0DC);
-                    if (*(long*)(self + 0x10) > v) {
-                        playing = true;
-                    }
-                }
-                if (playing) {
-                    if (*(void**)(ctx + 0x230) != 0) {
-                        ((SLib_instance*)*(void**)(ctx + 0x230))->RqState(SLib_instance::IS_3);
-                    } else if (*(void**)(ctx + 0x234) != 0) {
-                        for (unsigned long i = 0; i < fn_801CF12C(ctx); i++) {
-                            void* e = ((void**)*(void**)(ctx + 0x234))[i];
-                            if (e != 0) {
-                                ((SLib_instance*)e)->RqState(SLib_instance::IS_3);
-                            }
-                        }
-                    }
+                o->pos = o->pos + delta;
+                o->value = FADE_LEVEL(FADE_INS->curve, o->pos);
+                if (o->pos >= FADE_INS->curve[1] || o->value <= FADE_LEVEL(FADE_INS->curve, FADE_INS->curve[1])) {
+                    o->pos = FADE_INS->curve[1];
+                    o->value = FADE_LEVEL(FADE_INS->curve, o->pos);
+                    o->state = 2;
+                    fn_801CD898(ctx);
                 } else {
-                    *(float*)(self + 0x14) = *(float*)((char*)FADE_CURVE + 0x04);
-                    *(unsigned long*)(self + 0x0C) = 2;
-                    float ip = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(FADE_CURVE, *(float*)((char*)FADE_CURVE + 0x04));
-                    *(long*)(self + 0x10) = (long)(lbl_8054F258 * ip + lbl_8054F0DC);
-                    fn_801CD898(ctx, ip);
+                    FADE_STOP_ALL(ctx)
                 }
-                *(unsigned long*)(ctx + 0x78) = *(unsigned long*)(ctx + 0x78) + *(unsigned long*)(self + 0x10);
+                *(long*)(ctx + 0x78) += o->value;
             }
-        } else if (st == 4) {
-            *(unsigned long*)(ctx + 0x78) = *(unsigned long*)(ctx + 0x78) + *(unsigned long*)(self + 0x10);
+            break;
+        case 4:
+            *(long*)(ctx + 0x78) += o->value;
+            break;
+        case 1:
+        case 2:
+            o->state = 0;
+            *(long*)(ctx + 0x78) += o->value;
+            break;
         }
+        break;
     }
 }
-#undef FADE_CURVE
+#undef FADE_STOP_ALL
+#undef FADE_LEVEL
+#undef FADE_INS
 
 // ---- 0x801C0E84: deleting-style free (flag > 0 frees the object)
 extern "C" void* fn_801C0E84(char* self, short flag) {
@@ -302,16 +296,10 @@ extern "C" void fn_801C0FF8(char* self, unsigned char** pp, unsigned long n) {
 }
 
 // ---- 0x801C10B4: SLib_insert_filter::po_Duplicate()
-// NONMATCHING: 68% logic verified; register/block layout of the type-table lookup and the vtable call differ
 extern "C" void* po_Duplicate__18SLib_insert_filterFv(char* self) {
-    void* info;
-    unsigned long k = 0;
-    void* p = fn_802CC540(0);
-    if (p != 0) {
-        k = *(unsigned long*)((char*)p + *(unsigned long*)((char*)lbl_804A807C + 0x388) * 4);
-    }
-    info = *(void**)((char*)lbl_804A807C + k * 0x2C + 0x3C);
-    void* obj = fn_800400DC(lbl_804A807C, 0x18, info);
+    unsigned long* t = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    void* obj = SLib_HeapAlloc(heap, 0x18, t);
     if (obj != 0) {
         obj = fn_801C0ED4((char*)obj);
     }
@@ -336,83 +324,80 @@ extern "C" void Copy__18SLib_insert_filterFP11SLib_insert(char* self, char* src)
 }
 
 // ---- 0x801C11C0: SLib_insert_instance_filter::SLib_insert_instance_filter(SLib_insert*)
-// NONMATCHING: 87% stores match; one extra stack/register temporary in the ctor layout
 extern "C" void* __ct__27SLib_insert_instance_filterFP11SLib_insert(char* self, char* owner) {
-    *(void**)self = (void*)lbl_8044F4D8;
-    *(void**)(self + 0x08) = owner;
-    *(unsigned long*)(self + 0x04) = 0x2 | 0x1;
+    SLib_fade_inst_* o = (SLib_fade_inst_*)self;
+    o->vptr = lbl_8044F4D8;
+    o->ins = owner;
+    o->flags = 2;
+    o->flags |= 1;
     return self;
 }
 
 // ---- 0x801C11E0: SLib_insert_instance_filter::Notify(te_Notification, void*, unsigned long)
 // notification 0 sets bit 0x100 of the notified object; notification 1 recomputes the filter's level.
-// NONMATCHING: 89% logic verified; register allocation and clamp block order differ
-extern "C" void Notify__27SLib_insert_instance_filterFQ220SLib_insert_instance15te_NotificationPvUl(char* self, long notif, char* pv, unsigned long sl) {
-    if (notif == 0) {
-        *(unsigned long*)(pv + 0x08) = *(unsigned long*)(pv + 0x08) | 0x100;
-        return;
-    }
-    if (notif != 1) {
-        return;
-    }
-    char* ins = *(char**)(self + 0x08);
-    unsigned long localC;
-    long localRef;
-    if (*(unsigned long*)(ins + 0x14) != 0) {
-        float f29 = lbl_8054F060;
-        float f30 = f29;
-        localRef = 0;
-        unsigned long mask = GetOutputFromRouting__4SLibFUl((void*)sl, *(unsigned long*)(pv + 0x19C));
-        char* micro = (char*)GetNextActiveMicro__4SLibFRl((void*)sl, &localRef);
-        while (micro != 0) {
-            if ((mask & (1UL << *(unsigned long*)(micro + 0x04))) != 0) {
-                float tmp;
-                float r = ProcessFilter__27SLib_insert_instance_filterFP13SLib_instancelPf(self, pv, *(long*)(micro + 0x04), &tmp);
-                SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, tmp);
-                f30 = r * tmp + f30;
-                f29 = f29 + tmp;
+extern "C" void Notify__27SLib_insert_instance_filterFQ220SLib_insert_instance15te_NotificationPvUl(char* self, long notif, void* data, unsigned long sl) {
+    char* pv = (char*)data;
+    switch (notif) {
+    case 0:
+        *(unsigned long*)(pv + 0x08) |= 0x100;
+        break;
+    case 1: {
+        long it;
+        float bal;
+        unsigned long fc;
+        unsigned long cbFc;
+        void* lib = (void*)sl;
+        if (*(void**)(*(char**)(self + 0x08) + 0x14) != 0) {
+            float fsum;
+            float wsum = 0.0f;
+            it = 0;
+            fsum = wsum;
+            unsigned long mask = GetOutputFromRouting__4SLibFUl(lib, *(unsigned long*)(pv + 0x19C));
+            for (char* micro = (char*)GetNextActiveMicro__4SLibFRl(lib, &it); micro != 0;
+                 micro = (char*)GetNextActiveMicro__4SLibFRl(lib, &it)) {
+                if (mask & (1 << *(long*)(micro + 0x04))) {
+                    float r = ProcessFilter__27SLib_insert_instance_filterFP13SLib_instancelPf(self, pv, *(long*)(micro + 0x04), &bal);
+                    SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, bal);
+                    fsum = r * bal + fsum;
+                    wsum = wsum + bal;
+                }
             }
-            micro = (char*)GetNextActiveMicro__4SLibFRl((void*)sl, &localRef);
-        }
-        if (f29 != lbl_8054F060) {
-            localC = (unsigned long)(long)(lbl_8054F0DC + f30 / f29);
-            SLib_Clamp<unsigned long>(localC, 50UL, 20000UL);
+            if (wsum) {
+                fc = (long)(0.5f + fsum / wsum);
+                SLib_Clamp<unsigned long>(fc, 50, 20000);
+            } else {
+                fc = *(unsigned long*)(*(char**)(self + 0x08) + 0x0C);
+            }
         } else {
-            localC = *(unsigned long*)(ins + 0x0C);
+            fc = *(unsigned long*)(*(char**)(self + 0x08) + 0x0C);
         }
-    } else {
-        localC = *(unsigned long*)(ins + 0x0C);
-    }
-    if ((*(unsigned long*)(ins + 0x08) & 0x80000000UL) != 0) {
-        char* obj = (char*)lbl_8054E004;
-        FilterCb cb = *(FilterCb*)(obj + 0xA34);
-        unsigned long local8 = 0;
-        if (cb != 0) {
-            local8 = (unsigned long)cb(pv);
+        if (*(unsigned long*)(*(char**)(self + 0x08) + 0x08) & 0x80000000) {
+            FilterCb cb = *(FilterCb*)((char*)lbl_8054E004 + 0xA34);
+            cbFc = cb ? cb(pv) : 0;
+            if (cbFc != 0) {
+                SLib_Clamp<unsigned long>(cbFc, *(unsigned long*)(*(char**)(self + 0x08) + 0x10), 20000);
+            }
+            if (*(unsigned long*)(pv + 0x7C) != 0) {
+                *(unsigned long*)(pv + 0x7C) = *(unsigned long*)(pv + 0x7C) < cbFc ? *(unsigned long*)(pv + 0x7C) : cbFc;
+            } else {
+                *(unsigned long*)(pv + 0x7C) = cbFc;
+            }
         }
-        if (local8 != 0) {
-            SLib_Clamp<unsigned long>(local8, *(unsigned long*)(ins + 0x10), 20000UL);
-        }
-        unsigned long cur = *(unsigned long*)(pv + 0x7C);
-        if (cur != 0) {
-            *(unsigned long*)(pv + 0x7C) = (cur < local8) ? cur : local8;
+        if (*(unsigned long*)(pv + 0x7C) != 0) {
+            *(unsigned long*)(pv + 0x7C) = *(unsigned long*)(pv + 0x7C) < fc ? *(unsigned long*)(pv + 0x7C) : fc;
         } else {
-            *(unsigned long*)(pv + 0x7C) = local8;
+            *(unsigned long*)(pv + 0x7C) = fc;
         }
+        char* grp = (char*)GetGroupInsert__4SLibFUll(lib, *(unsigned long*)(pv + 0x19C), 1);
+        if (grp != 0) {
+            unsigned long v = *(unsigned long*)(pv + 0x7C);
+            float g8 = *(float*)(grp + 0x08);
+            unsigned long g0c = *(unsigned long*)(grp + 0x0C);
+            float lerp = g8 * ((float)g0c - (float)v) + (float)v;
+            *(unsigned long*)(pv + 0x7C) = (long)(0.5f + lerp);
+        }
+        break;
     }
-    unsigned long cur2 = *(unsigned long*)(pv + 0x7C);
-    if (cur2 != 0) {
-        *(unsigned long*)(pv + 0x7C) = (cur2 < localC) ? cur2 : localC;
-    } else {
-        *(unsigned long*)(pv + 0x7C) = localC;
-    }
-    char* grp = (char*)GetGroupInsert__4SLibFUll((void*)sl, *(unsigned long*)(pv + 0x19C), 1L);
-    if (grp != 0) {
-        unsigned long v = *(unsigned long*)(pv + 0x7C);
-        float g8 = *(float*)(grp + 0x08);
-        unsigned long g0c = *(unsigned long*)(grp + 0x0C);
-        float lerp = g8 * ((float)g0c - (float)v) + (float)v;
-        *(unsigned long*)(pv + 0x7C) = (unsigned long)(long)(lbl_8054F0DC + lerp);
     }
 }
 
@@ -420,31 +405,26 @@ extern "C" void Notify__27SLib_insert_instance_filterFQ220SLib_insert_instance15
 // Returns the filter level for one micro: distance from the set-instance offset to the orientation point,
 // clamped to the curve range and interpolated; *out receives 1/distance.
 extern "C" float ProcessFilter__27SLib_insert_instance_filterFP13SLib_instancelPf(char* self, char* inst, long idx, float* out) {
-    *out = lbl_8054F060;
-    char* ins = *(char**)(self + 0x08);
-    if (*(unsigned long*)(ins + 0x14) == 0) {
-        return (float)*(unsigned long*)(ins + 0x0C);
+    *out = 0.0f;
+    if (*(float**)(*(char**)(self + 0x08) + 0x14) == 0) {
+        return (float)*(unsigned long*)(*(char**)(self + 0x08) + 0x0C);
     }
     float* ori = (float*)pt_GetMicroOrientation__4SLibFl(*(void**)(inst + 0x04), idx);
     if (ori == 0) {
-        return lbl_8054F060;
+        return 0.0f;
     }
     float pos[3];
     CalcOffset__17SLib_set_instanceFP14MTH_tt_Vector3lUl(inst, pos, idx, 0xFFFFFFFFUL);
     float p[3];
-    p[0] = pos[0] + *(float*)(inst + 0xD8);
-    p[1] = pos[1] + *(float*)(inst + 0xDC);
-    p[2] = pos[2] + *(float*)(inst + 0xE0);
     float d[3];
-    d[0] = p[0] - ori[0];
-    d[1] = p[1] - ori[1];
-    d[2] = p[2] - ori[2];
+    SLIB_VEC_ADD(p, pos, inst + 0xD8);       // p = pos + inst->position
+    SLIB_VEC_SUB(d, p, ori);                 // d = p - micro position
     float mag = PSVECMag(d);
-    if (mag < lbl_8054F430) {
-        mag = lbl_8054F430;
+    if (mag < 1e-5f) {
+        mag = 1e-5f;
     }
-    *out = lbl_8054F078 / mag;
-    float* curve = *(float**)(ins + 0x14);
+    *out = 1.0f / mag;
+    float* curve = *(float**)(*(char**)(self + 0x08) + 0x14);
     if (mag < curve[0]) {
         mag = curve[0];
     } else if (mag > curve[1]) {
@@ -484,16 +464,10 @@ extern "C" unsigned long fn_801C16C0(char* self, unsigned long n) {
 }
 
 // ---- 0x801C16C8: SLib_insert_gain::po_Duplicate()
-// NONMATCHING: 68% logic verified; register/block layout of the type-table lookup and the vtable call differ
 extern "C" void* po_Duplicate__16SLib_insert_gainFv(char* self) {
-    void* info;
-    unsigned long k = 0;
-    void* p = fn_802CC540(0);
-    if (p != 0) {
-        k = *(unsigned long*)((char*)p + *(unsigned long*)((char*)lbl_804A807C + 0x388) * 4);
-    }
-    info = *(void**)((char*)lbl_804A807C + k * 0x2C + 0x3C);
-    void* obj = fn_800400DC(lbl_804A807C, 0x10, info);
+    unsigned long* t = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    void* obj = SLib_HeapAlloc(heap, 0x10, t);
     if (obj != 0) {
         obj = __ct__16SLib_insert_gainFv((char*)obj);
     }

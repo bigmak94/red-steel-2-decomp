@@ -153,7 +153,6 @@ void BV_AABox::GetDistFromPlane(const MTH_tt_TrMatrix&, const MTH_tt_Plane& pl, 
     b = base - sz;
 }
 
-// GetDistFromOOBox (0x800167D4, 131 instructions of paired-single matrix math) is not written yet.
 void BV_AABox::GetDistFromAABox(const MTH_tt_TrMatrix&, const MTH_tt_Vector3& v1, const MTH_tt_Vector3& v2,
                                 float& a, float& b) const {
     MTH_tt_Vector3 tmp;
@@ -185,6 +184,142 @@ void MTH_Vec3AbsEqual(MTH_tt_Vector3* v) {
     v->y = fn_80016250(v->y);
     v->z = fn_80016250(v->z);
 }
+
+// out = |inverse-orthonormal(m) applied to center| (the paired-single bodies of the inlined ortho inverse and
+// vertex transform are in asm; the compiler forwards the stack stores into the later loads).
+// dont_inline: the target calls MTH_Vec3AbsEqual (defined just above) out of line.
+#pragma push
+#pragma dont_inline on
+// NONMATCHING: 73% register allocation/scheduling of the inlined paired-single code (logic verified). The target
+// forwards the stored transposed rows 0/1 into the two transforms through ps_mr copies; this source reproduces
+// the load set (0x18, 0x08, 0x28, 0x08 of T) and the shared row-1 copy but not the vertex row-0 copy.
+// T = orthonormal inverse of the OOBox frame m (rows = transposed 3x3, translation row = -t * R^T, column 3 =
+// 0,0,0,1), then out = |center * T| (box center in the OOBox frame), minus the OOBox half size v; dots = |R*size|
+// (this box's half extents projected on the OOBox axes). b = max(out - dots), a = max(out + dots).
+void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m, const MTH_tt_Vector3& v,
+                                float& a, float& b) const {
+    MTH_tt_Matrix44 T;
+    MTH_tt_Vector3 out;
+    MTH_tt_Vector3 dots;
+    MTH_tt_Vector3 t14;
+    MTH_tt_Vector3 t8;
+    {
+        register float* _d = &T.m[0][0];
+        register const float* _s = &m.m[0][0];
+        register float a0, a1, a2, a3, a4, a5, c0, c1, nt, ntz;
+        // transpose the 3x3 (F reuses D's variable, m21 reuses C's: needed for the ps_mr row copies)
+        asm {
+            psq_l a0, 0x00(_s), 0, 0
+            psq_l a1, 0x10(_s), 0, 0
+            psq_l a2, 0x08(_s), 0, 0
+            ps_merge00 c0, a0, a1
+            ps_merge11 c1, a0, a1
+            psq_st c0, 0x00(_d), 0, 0
+            psq_l a3, 0x18(_s), 0, 0
+            psq_st c1, 0x10(_d), 0, 0
+            ps_merge00 c1, a2, a3
+            psq_l a4, 0x20(_s), 0, 0
+            psq_st c1, 0x20(_d), 0, 0
+            ps_merge11 c0, a4, a4
+            psq_l a5, 0x28(_s), 0, 0
+            stfs a5, 0x28(_d)
+            stfs a4, 0x08(_d)
+            stfs c0, 0x18(_d)
+            psq_l nt, 0x30(_s), 0, 0
+            ps_neg nt, nt
+            psq_st nt, 0x30(_d), 0, 0
+            lfs ntz, 0x38(_s)
+            fneg ntz, ntz
+            stfs ntz, 0x38(_d)
+        }
+        // translation row = -t, then transformed in place by the transposed rotation
+        _d[3] = 0.0f;
+        _d[7] = 0.0f;
+        _d[11] = 0.0f;
+        _d[15] = 1.0f;
+        {
+            register float* _o = _d + 12;
+            register const float* _m = _d;
+            register const float* _v = _d + 12;
+            register float p0, p1, p2, p3, p4, p5, p6;
+            asm {
+                psq_l p0, 0(_v), 0, 0
+                psq_l p2, 0(_m), 0, 0
+                psq_l p1, 8(_v), 1, 0
+                ps_muls0 p3, p2, p0
+                psq_l p6, 0x10(_m), 0, 0
+                psq_l p5, 0x18(_m), 1, 0
+                ps_madds1 p4, p6, p0, p3
+                psq_l p2, 0x20(_m), 0, 0
+                ps_madds0 p3, p2, p1, p4
+                psq_l p4, 0x8(_m), 1, 0
+                ps_merge00 p2, p4, p5
+                psq_l p5, 0x28(_m), 1, 0
+                psq_st p3, 0(_o), 0, 0
+                ps_mul p4, p0, p2
+                ps_mul p2, p1, p5
+                ps_sum0 p0, p4, p5, p4
+                ps_add p0, p2, p0
+                psq_st p0, 8(_o), 1, 0
+            }
+        }
+    }
+    // out = center * T (vertex transform with the translation row)
+    {
+        register MTH_tt_Vector3* _o = &out;
+        register const float* _m = &T.m[0][0];
+        register const MTH_tt_Vector3* _v = &center;
+        register float g0, g1, q2, q3, q4, q5, t0, t1;
+        asm {
+            psq_l g0, 0(_v), 0, 0
+            psq_l q2, 0(_m), 0, 0
+            psq_l q5, 0x20(_m), 0, 0
+            ps_muls0 q4, q2, g0
+            psq_l q2, 0x10(_m), 0, 0
+            psq_l g1, 8(_v), 1, 0
+            psq_l t1, 0x30(_m), 0, 0
+            ps_madds1 q4, q2, g0, q4
+            psq_l q3, 0x18(_m), 1, 0
+            psq_l t0, 0x38(_m), 1, 0
+            ps_madds0 q4, q5, g1, q4
+            ps_add q4, q4, t1
+            psq_st q4, 0(_o), 0, 0
+            psq_l q4, 8(_m), 1, 0
+            ps_merge00 q2, q4, q3
+            psq_l q3, 0x28(_m), 1, 0
+            ps_mul q4, g0, q2
+            ps_mul q2, g1, q3
+            ps_sum0 t1, q4, q3, q4
+            ps_add t1, q2, t1
+            ps_add t0, t1, t0
+            psq_st t0, 8(_o), 1, 0
+        }
+    }
+    MTH_Vec3AbsEqual(&out);
+    dots.x = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)m.m[0]);
+    dots.y = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)m.m[1]);
+    dots.z = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)m.m[2]);
+    MTH_Vec3AbsEqual(&dots);
+    fn_80010CE0(&out, &out, &v);
+    fn_80010CE0(&t14, &out, &dots);
+    MTH_Vec3Add(&t8, &out, &dots);
+    // b = max(t14.x, t14.y, t14.z), a = max(t8.x, t8.y, t8.z) as fsub + fsel
+    register float dd, x1, x2, x0;
+    x0 = t14.x; x1 = t14.y;
+    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
+    b = x0;
+    x2 = t14.z;
+    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
+    b = dd;
+    x0 = t8.x; x1 = t8.y;
+    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
+    a = x0;
+    x2 = t8.z;
+    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
+    a = dd;
+}
+#pragma pop
+
 
 // NONMATCHING: 98.8% register allocation of the plane pointer and the two output references (logic verified)
 void BV_AABox::GetDistFromConvex(const MTH_tt_TrMatrix&, unsigned long count, const MTH_tt_Plane* planes,

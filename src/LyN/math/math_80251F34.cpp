@@ -10,6 +10,8 @@ struct K3D_geometric_Octree;
 struct BV_BoundingVolume;
 struct UniqueNormalArray {
     static UniqueNormalArray* po_GetInstance();
+    unsigned long f00;
+    unsigned long enabled;                        // +0x04 shared normal arrays in use
 };
 
 extern char lbl_804A807C[0x480];                  // K3D heap manager
@@ -202,12 +204,39 @@ public:
     void SetVertexFormat(K3D_VertexFormat** slot, K3D_VertexFormat* vf);
 };
 
-// GOM list node (K3D_geometric +0x64): vptr, flags, next (+0x08), owning geometric (+0x0C)
-struct GOM_node_ {
-    void* vptr;
+struct K3D_geometric;
+
+// GOM geometry modifier (K3D_geometric +0x64 list): vptr, flags, next (+0x08), owning geometric (+0x0C).
+// Vtable slots at 8 + 4 * index.
+class GOM {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual GOM* po_Duplicate();                                        // +0x14
+    virtual void v4();
+    virtual void Reinit(K3D_VisualInstance* vi);                        // +0x1C
+    virtual void Destroy();                                             // +0x20
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void UseIt(K3D_VisualInstance* vi, unsigned long n);       // +0x40
+
     unsigned long f04;
-    GOM_node_* next;
-    void* owner;
+    GOM* next;
+    K3D_geometric* owner;
+};
+typedef GOM GOM_node_;
+
+// Bounding volume seen through its vtable (vptr at +0x04, slot 0 = duplicate).
+struct BV_Head_ { unsigned long f00; };
+class BV_Virt_ : public BV_Head_ {
+public:
+    virtual BV_BoundingVolume* po_Duplicate();
 };
 
 // +0x94 sub-object (0x34 bytes), copied by po_Duplicate
@@ -271,7 +300,7 @@ public:
     unsigned long n54;                                  // +0x54
     void* p58;                                          // +0x58 (4 or 8 bytes each)
     unsigned long n5C;                                  // +0x5C element count (0x18 bytes each)
-    void* p60;                                          // +0x60 element table
+    K3D_geometric_tt_Element<char>* p60;                // +0x60 element table
     GOM_node_* list64;                                  // +0x64 geometry modifier list
     K3D_geometric_Octree* octree68;                     // +0x68
     unsigned long f6C, f70, f74, f78, f7C;
@@ -321,7 +350,7 @@ bool K3D_geometric::b_Create(unsigned long a24, unsigned long a30, unsigned long
         p58 = fn_8001CBD8(lbl_804A807C, n54 * ((f20 & 0x2000) ? 4 : 8));
     }
     if (n5C != 0) {
-        p60 = fn_8001CBD8(lbl_804A807C, n5C * 0x18);
+        p60 = (K3D_geometric_tt_Element<char>*)fn_8001CBD8(lbl_804A807C, n5C * 0x18);
         memset(p60, 0, n5C * 0x18);
     }
     if (n44 != 0) {
@@ -364,23 +393,30 @@ void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MT
 void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3NormalizeEqual(MTH_tt_Vector3* v);
 
-// NONMATCHING: 80% register and stack-slot placement in the table build and the triangle walk (call sequence matches)
+// NONMATCHING: 98.3% saved-register assignment only (the target colours outEnd/e/eEnd/tri/triEnd before the
+// parameters out/in/this); instruction sequence and stack slots match
 void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3* out) {
-    MEM_M_clearmemDC(out, n30 * 12);
+    MTH_tt_Vector3 nrm;
+    MTH_tt_Vector3 t1;
+    MTH_tt_Vector3 t2;
     MTH_tt_Vector3* outEnd = (MTH_tt_Vector3*)((char*)out + n30 * 12);
-    K3D_geometric_tt_Element<char>* els = (K3D_geometric_tt_Element<char>*)p60;
-    K3D_geometric_tt_Element<char>* elsEnd = (K3D_geometric_tt_Element<char>*)((char*)p60 + n5C * 0x18);
+    K3D_geometric_tt_Element<char>* e = p60;
+    K3D_geometric_tt_Element<char>* eEnd = e + n5C;
+    MEM_M_clearmemDC(out, n30 * 12);
 
     if (n3C != 0 && p38 == 0) {
-        TOOvectorC<VIN, unsigned long, 0> tmp;
-        tmp.data = 0;
-        tmp.count = 0;
-        tmp.max = 0;
-        unsigned long nv = n24;
-        if (nv > 0) {
-            tmp.SetMaxSize(nv);
+        TOOvectorC<VIN, unsigned long, 0> tmp;          // per-vertex neighbour lists (inlined sized constructor)
+        {
+            TOOvectorC<VIN, unsigned long, 0>* tp = &tmp;
+            unsigned long nv = n24;
+            tp->data = 0;
+            tp->count = 0;
+            tp->max = 0;
+            if (nv > tp->max) {
+                tp->SetMaxSize(nv);
+            }
+            tp->PrivateSetSize(nv);
         }
-        tmp.PrivateSetSize(nv);
 
         // per vertex: the list of neighbouring vertex indices (entry = two u16: vertex, neighbour)
         unsigned long i = 0;
@@ -426,29 +462,26 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
         p38 = info;
 
         // every triangle of every element: gather the neighbour lists of its three vertices (at most 7 entries,
-        // the first three in a3, the rest in a4) and append one record to each of the three tables
-        for (K3D_geometric_tt_Element<char>* e = els; e < elsEnd; e = (K3D_geometric_tt_Element<char>*)((char*)e + 0x18)) {
-            unsigned long cnt = e->count;
+        // the first three in mand, the next four in add) and append one record to each of the three tables
+        K3D_computeBasicNormalInfo::TriAdditionalNormals add;
+        K3D_computeBasicNormalInfo::TriMandatoryNormals mand;
+        for (; e < eEnd; e++) {
             unsigned short* tri = (unsigned short*)e->p08;
-            unsigned short* triEnd = (unsigned short*)((char*)e->p08 + cnt * 12);
-            while (tri < triEnd) {
+            unsigned short* triEnd = (unsigned short*)((char*)tri + e->count * 12);
+            for (; tri < triEnd; tri = (unsigned short*)((char*)tri + 12)) {
                 K3D_computeBasicNormalInfo* inf = (K3D_computeBasicNormalInfo*)p38;
+                unsigned short cnt16 = 0;
                 unsigned short ea = tri[0];
                 unsigned short eb = tri[1];
                 unsigned short ec = tri[2];
-                unsigned short cnt16 = 0;
-                unsigned short a3[4];
-                unsigned short a4[4];
-                for (unsigned long k = 0; k < 3; k++) {
+                for (int k = 0; k < 3; k++) {
                     VIN* vin = &tmp.data[tri[k]];
-                    unsigned long vc = vin->count;
-                    for (unsigned long q = 0; q < vc; q++) {
-                        unsigned short v = vin->data[q];
+                    for (long q = 0; q < (long)vin->count; q++) {
                         if (cnt16 < 3) {
-                            a3[cnt16] = v;
+                            mand.v[cnt16] = vin->data[q];
                             cnt16++;
                         } else if (cnt16 < 7) {
-                            a4[cnt16 - 3] = v;
+                            add.v[cnt16 - 3] = vin->data[q];
                             cnt16++;
                         }
                     }
@@ -477,7 +510,7 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
                         inf->pos.count = nc;
                     }
                 }
-                // TriMandatoryNormals record = a3[0..2]
+                // TriMandatoryNormals record
                 {
                     bool ok;
                     if (inf->mand.data == 0 || inf->mand.count == inf->mand.max) {
@@ -488,9 +521,7 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
                         ok = true;
                     }
                     if (ok) {
-                        K3D_computeBasicNormalInfo::TriMandatoryNormals* m = &inf->mand.data[inf->mand.count];
-                        *(unsigned long*)m = *(unsigned long*)a3;
-                        m->v[2] = a3[2];
+                        inf->mand.data[inf->mand.count] = mand;
                         unsigned long nc = inf->mand.count + 1;
                         if (nc > inf->mand.max) {
                             inf->mand.SetMaxSize(nc);
@@ -498,7 +529,7 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
                         inf->mand.count = nc;
                     }
                 }
-                // TriAdditionalNormals record = a4[0..3]
+                // TriAdditionalNormals record
                 {
                     bool ok;
                     if (inf->add.data == 0 || inf->add.count == inf->add.max) {
@@ -509,9 +540,7 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
                         ok = true;
                     }
                     if (ok) {
-                        K3D_computeBasicNormalInfo::TriAdditionalNormals* ad = &inf->add.data[inf->add.count];
-                        *(unsigned long*)ad = *(unsigned long*)a4;
-                        *(unsigned long*)((char*)ad + 4) = *(unsigned long*)(a4 + 2);
+                        inf->add.data[inf->add.count] = add;
                         unsigned long nc = inf->add.count + 1;
                         if (nc > inf->add.max) {
                             inf->add.SetMaxSize(nc);
@@ -519,7 +548,6 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
                         inf->add.count = nc;
                     }
                 }
-                tri = (unsigned short*)((char*)tri + 12);
             }
         }
 
@@ -528,60 +556,59 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
         fin->pos.SetMaxSize(pc);
         fin->mand.SetMaxSize(pc);
         fin->add.SetMaxSize(pc);
+        e = p60;
     }
 
     K3D_computeBasicNormalInfo* info2 = (K3D_computeBasicNormalInfo*)p38;
     if (info2 != 0) {
         K3D_computeBasicNormalInfo::TriPos* pp = info2->pos.data;
-        K3D_computeBasicNormalInfo::TriPos* ppEnd = (K3D_computeBasicNormalInfo::TriPos*)((char*)pp + info2->pos.count * 8);
+        K3D_computeBasicNormalInfo::TriPos* ppEnd = pp + info2->pos.count;
         K3D_computeBasicNormalInfo::TriMandatoryNormals* mp = info2->mand.data;
         K3D_computeBasicNormalInfo::TriAdditionalNormals* ap = info2->add.data;
         while (pp < ppEnd) {
-            unsigned short a = pp->a;
-            unsigned short b = pp->b;
-            unsigned short c = pp->c;
-            long extra = (long)pp->n - 4;
-            MTH_tt_Vector3 t1;
-            MTH_tt_Vector3 t2;
-            MTH_tt_Vector3 t3;
-            fn_80010CE0(&t1, &in[a], &in[b]);
-            fn_80010CE0(&t2, &in[a], &in[c]);
-            MTH_Vec3CrossProduct(&t3, &t1, &t2);
-            for (long k = extra; k >= 0; k--) {
-                MTH_Vec3AddEqual(&out[ap->v[k]], &t3);
-            }
-            MTH_Vec3AddEqual(&out[mp->v[0]], &t3);
-            MTH_Vec3AddEqual(&out[mp->v[1]], &t3);
-            MTH_Vec3AddEqual(&out[mp->v[2]], &t3);
+            MTH_tt_Vector3 t2b;
+            MTH_tt_Vector3 t1b;
+            MTH_tt_Vector3 nrmb;
+            const MTH_tt_Vector3* pa = &in[pp->a];
+            const MTH_tt_Vector3* pb = &in[pp->b];
+            const MTH_tt_Vector3* pc = &in[pp->c];
+            MTH_tt_Vector3* o0 = &out[mp->v[0]];
+            MTH_tt_Vector3* o1 = &out[mp->v[1]];
+            MTH_tt_Vector3* o2 = &out[mp->v[2]];
+            long k = (long)pp->n - 4;
             pp++;
             mp++;
+            fn_80010CE0(&t1b, pa, pb);
+            fn_80010CE0(&t2b, pa, pc);
+            MTH_Vec3CrossProduct(&nrmb, &t1b, &t2b);
+            for (; k >= 0; k--) {
+                MTH_Vec3AddEqual(&out[ap->v[k]], &nrmb);
+            }
             ap++;
+            MTH_Vec3AddEqual(o0, &nrmb);
+            MTH_Vec3AddEqual(o1, &nrmb);
+            MTH_Vec3AddEqual(o2, &nrmb);
         }
     } else {
-        for (K3D_geometric_tt_Element<char>* e = els; e < elsEnd; e = (K3D_geometric_tt_Element<char>*)((char*)e + 0x18)) {
-            unsigned long cnt = e->count;
+        for (; e < eEnd; e++) {
             unsigned short* tri = (unsigned short*)e->p08;
-            unsigned short* triEnd = (unsigned short*)((char*)e->p08 + cnt * 12);
-            while (tri < triEnd) {
-                unsigned short a = tri[0];
-                unsigned short b = tri[1];
-                unsigned short c = tri[2];
-                MTH_tt_Vector3 t1;
-                MTH_tt_Vector3 t2;
-                MTH_tt_Vector3 t3;
-                fn_80010CE0(&t1, &in[a], &in[b]);
-                fn_80010CE0(&t2, &in[a], &in[c]);
-                MTH_Vec3CrossProduct(&t3, &t1, &t2);
-                MTH_Vec3AddEqual(&out[a], &t3);
-                MTH_Vec3AddEqual(&out[b], &t3);
-                MTH_Vec3AddEqual(&out[c], &t3);
-                tri = (unsigned short*)((char*)tri + 12);
+            unsigned short* triEnd = (unsigned short*)((char*)tri + e->count * 12);
+            for (; tri < triEnd; tri = (unsigned short*)((char*)tri + 12)) {
+                const MTH_tt_Vector3* pa = &in[tri[0]];
+                const MTH_tt_Vector3* pb = &in[tri[1]];
+                const MTH_tt_Vector3* pc = &in[tri[2]];
+                fn_80010CE0(&t1, pa, pb);
+                fn_80010CE0(&t2, pa, pc);
+                MTH_Vec3CrossProduct(&nrm, &t1, &t2);
+                MTH_Vec3AddEqual(&out[tri[0]], &nrm);
+                MTH_Vec3AddEqual(&out[tri[1]], &nrm);
+                MTH_Vec3AddEqual(&out[tri[2]], &nrm);
             }
         }
     }
 
-    for (MTH_tt_Vector3* o = out; o < outEnd; o++) {
-        MTH_Vec3NormalizeEqual(o);
+    for (; out < outEnd; out++) {
+        MTH_Vec3NormalizeEqual(out);
     }
 }
 
@@ -655,11 +682,20 @@ K3D_geometric::K3D_geometric() {
     DefaultInit();
 }
 
-// NONMATCHING: 86% the target has no vtable store before the sub-object dtor (member dtor and base dtor match)
-K3D_geometric::~K3D_geometric() {
-    if ((char*)&p84 != 0) {
-        fn_8022ACD8(&p84, -1);
+// Destructor: the original has no vptr store (compiler-generated destructor of the +0x84 member and the K3D_visual
+// base), so it is written by its symbol: member dtor, base dtor, then flag > 0 frees the block.
+extern "C" void __dt__10K3D_visualFv(void* self, short flag);
+extern "C" K3D_geometric* __dt__13K3D_geometricFv(K3D_geometric* self, short flag) {
+    if (self != 0) {
+        if ((char*)&self->p84 != 0) {
+            fn_8022ACD8(&self->p84, -1);
+        }
+        __dt__10K3D_visualFv(self, 0);
+        if (flag > 0) {
+            fn_800403C4(lbl_804A807C, self);
+        }
     }
+    return self;
 }
 
 K3D_geometric::K3D_geometric(BV_BoundingVolume* bv) {
@@ -671,14 +707,17 @@ K3D_geometric::K3D_geometric(BV_BoundingVolume* bv) {
 extern "C" void* __ct__13K3D_geometricFP17BV_BoundingVolume(void* self, BV_BoundingVolume* bv);
 
 // ---- K3D_geometric::po_Duplicate (0x80252D90, 1232 bytes): static, returns a copy of orig ----
-// NONMATCHING: 85% register allocation and scheduling of the element and node copies (logic matches)
+// Aligned K3D heap allocation: the size argument is evaluated before the heap-info call.
+inline void* K3D_AllocAligned(unsigned long size, unsigned long align) {
+    return fn_800401B0(lbl_804A807C, size, align, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
+}
+
 K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
-    // virtual call on the bounding volume (slot 0 at vtable + 8, vptr at +4)
-    void* bvObj = orig->bv14;
-    void* bvNew = ((void* (*)(void*))(*(void**)((char*)*(void**)((char*)bvObj + 4) + 8)))(bvObj);
+    K3D_geo_sub94* src;
+    BV_BoundingVolume* bvNew = ((BV_Virt_*)orig->bv14)->po_Duplicate();
     K3D_geometric* dup = (K3D_geometric*)K3D_AllocEx(0xBC);
     if (dup != 0) {
-        dup = (K3D_geometric*)__ct__13K3D_geometricFP17BV_BoundingVolume(dup, (BV_BoundingVolume*)bvNew);
+        dup = (K3D_geometric*)__ct__13K3D_geometricFP17BV_BoundingVolume(dup, bvNew);
     }
     dup->b_Create(orig->n24, orig->n30, orig->n3C, orig->n4C, orig->n5C, orig->n44, orig->n54, orig->f20, 0);
     dup->f90 = orig->f90;
@@ -688,8 +727,8 @@ K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
     vfm->SetVertexFormat(&dup->p9C, orig->p9C);
     dup->p98 = fn_80276030(orig->p98);
 
+    src = (K3D_geo_sub94*)orig->p94;
     K3D_geo_sub94* sub = (K3D_geo_sub94*)K3D_AllocEx(0x34);
-    K3D_geo_sub94* src = (K3D_geo_sub94*)orig->p94;
     if (sub != 0) {
         sub->w00 = src->w00;
         sub->w04 = src->w04;
@@ -705,7 +744,7 @@ K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
         sub->w2C = src->w2C;
         sub->w30 = src->w30;
     }
-    sub->w28 = (unsigned long)fn_800401B0(lbl_804A807C, sub->w14, 0x20, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
+    sub->w28 = (unsigned long)K3D_AllocAligned(sub->w14, 0x20);
     memcpy((void*)sub->w28, (void*)src->w28, sub->w14);
     dup->p94 = sub;
 
@@ -713,69 +752,55 @@ K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
         memcpy(dup->vtx28, orig->vtx28, dup->n24 * 12);
     }
     if (dup->n30 != 0) {
-        UniqueNormalArray* ua = UniqueNormalArray::po_GetInstance();
-        unsigned long sharedFlag = 0;
-        if (((unsigned long*)ua)[1] != 0) {
-            sharedFlag = orig->f20 & 0x40000;
-        }
-        if (sharedFlag != 0) {
+        if (UniqueNormalArray::po_GetInstance()->enabled ? (orig->f20 & 0x40000) : 0) {
             dup->p34 = orig->p34;
         } else {
-            unsigned long sz = (dup->f20 & 0x800) ? 3 : 12;
-            memcpy(dup->p34, orig->p34, dup->n30 * sz);
+            memcpy(dup->p34, orig->p34, dup->n30 * ((dup->f20 & 0x800) ? 3 : 12));
         }
     }
     if (dup->n3C != 0) {
         memcpy(dup->p40, orig->p40, dup->n3C << 2);
     }
     if (dup->n4C != 0) {
-        unsigned long sz = (dup->f20 & 0x1000) ? 4 : 8;
-        memcpy(dup->p50, orig->p50, dup->n4C * sz);
+        memcpy(dup->p50, orig->p50, dup->n4C * ((dup->f20 & 0x1000) ? 4 : 8));
     }
     if (dup->n54 != 0) {
-        unsigned long sz = (dup->f20 & 0x2000) ? 4 : 8;
-        memcpy(dup->p58, orig->p58, dup->n54 * sz);
+        memcpy(dup->p58, orig->p58, dup->n54 * ((dup->f20 & 0x2000) ? 4 : 8));
     }
     if (dup->n5C != 0) {
         memcpy(dup->p60, orig->p60, dup->n5C * 0x18);
-        unsigned long off = 0;
         for (unsigned long i = 0; i < dup->n5C; i++) {
-            K3D_geometric_tt_Element<char>* de = (K3D_geometric_tt_Element<char>*)((char*)dup->p60 + off);
-            K3D_geometric_tt_Element<char>* oe = (K3D_geometric_tt_Element<char>*)((char*)orig->p60 + off);
-            b_CreateElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_Ul(dup, de, 0);
-            de->u04 = oe->u04;
-            memcpy(de->p08, oe->p08, de->count * 12);
-            if (de->p0C != 0) {
-                memcpy(de->p0C, oe->p0C, de->count * 12);
+            b_CreateElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_Ul(dup, &dup->p60[i], 0);
+            dup->p60[i].u04 = orig->p60[i].u04;
+            memcpy(dup->p60[i].p08, orig->p60[i].p08, dup->p60[i].count * 12);
+            if (dup->p60[i].p0C != 0) {
+                memcpy(dup->p60[i].p0C, orig->p60[i].p0C, dup->p60[i].count * 12);
             }
-            if (de->p10 != 0) {
-                memcpy(de->p10, oe->p10, de->count * 6);
+            if (dup->p60[i].p10 != 0) {
+                memcpy(dup->p60[i].p10, orig->p60[i].p10, dup->p60[i].count * 6);
             }
-            off += 0x18;
         }
     }
     if (orig->f80 != 0) {
         fn_80251854(dup);
     }
     if (dup->n44 != 0) {
-        unsigned long off = 0;
         for (unsigned long i = 0; i < dup->n44; i++) {
-            GeoRec* sr = (GeoRec*)((char*)orig->recs48 + off);
+            const GeoRec* sr = &orig->recs48[i];
             if (sr->a04 != 0) {
-                ((GeoRec*)((char*)dup->recs48 + off))->a00 = sr->a00;
-                ((GeoRec*)((char*)dup->recs48 + off))->a08 = sr->a08;
-                ((GeoRec*)((char*)dup->recs48 + off))->a04 = sr->a04;
-                ((GeoRec*)((char*)dup->recs48 + off))->a0C = (unsigned long*)K3D_AllocEx(((GeoRec*)((char*)dup->recs48 + off))->a04 << 2);
-                memcpy(((GeoRec*)((char*)dup->recs48 + off))->a0C, sr->a0C, ((GeoRec*)((char*)dup->recs48 + off))->a04 << 2);
+                dup->recs48[i].a00 = sr->a00;
+                dup->recs48[i].a08 = sr->a08;
+                dup->recs48[i].a04 = sr->a04;
+                dup->recs48[i].a0C = (unsigned long*)K3D_AllocEx(dup->recs48[i].a04 << 2);
+                memcpy(dup->recs48[i].a0C, orig->recs48[i].a0C, dup->recs48[i].a04 << 2);
             }
-            off += 0x14;
         }
     }
-    dup->list64 = 0;
-    GOM_node_* prev = 0;
-    GOM_node_* node = orig->list64;
-    while (node != 0) {
-        GOM_node_* nn = ((GOM_node_* (*)(void*))(*(void**)((char*)*(void**)node + 0x14)))(node);
+    GOM* node;
+    GOM* prev;
+    dup->list64 = prev = 0;
+    for (node = orig->list64; node != 0; node = node->next) {
+        GOM* nn = node->po_Duplicate();
         if (prev == 0) {
             dup->list64 = nn;
         } else {
@@ -783,7 +808,6 @@ K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
         }
         nn->owner = dup;
         prev = nn;
-        node = node->next;
     }
     return dup;
 }
@@ -833,7 +857,7 @@ void K3D_geometric::FreeMesh() {
 }
 
 // ---- K3D_geometric::DestroyContent (0x802533A0, 200 bytes): static, releases everything but the sub-object ----
-// NONMATCHING: 91% register allocation around the list walk and the release calls
+// NONMATCHING: 91.6% the target keeps the 0 stored to +0x64/+0x68 in a saved register across the octree calls
 void K3D_geometric::DestroyContent(K3D_geometric* g) {
     g->ProximityDestroy();
     g->GMatDestroy();
@@ -842,7 +866,7 @@ void K3D_geometric::DestroyContent(K3D_geometric* g) {
     GOM_node_* node = g->list64;
     while (node != 0) {
         GOM_node_* nx = node->next;
-        ((void (*)(void*))(*(void**)((char*)*(void**)node + 0x20)))(node);
+        node->Destroy();
         node = nx;
     }
     g->list64 = 0;
@@ -868,27 +892,22 @@ void K3D_geometric::Destroy() {
     }
 }
 
-// virtual slot lookup: slot byte offset (8 + 4 * index) from the vptr at +0 of the object
-inline void* VSlot(void* obj, unsigned long off) { return *(void**)((char*)*(void**)obj + off); }
-
 // ---- K3D_geometric::Reinit (0x802534C4, 100 bytes): resets every geometry modifier of the list (slot 5) ----
-// NONMATCHING: 92% the vptr load is hoisted before the argument moves of the virtual call
 void K3D_geometric::Reinit(K3D_VisualInstance* vi) {
     fn_80264408(this);
     ProximityNavNodeDestroy();
     GOM_node_* node = list64;
     while (node != 0) {
-        ((void (*)(void*, void*))VSlot(node, 0x1c))(node, vi);
+        node->Reinit(vi);
         node = node->next;
     }
 }
 
 // ---- K3D_geometric::UseIt (0x80253528, 92 bytes): calls UseIt (slot 14) on every geometry modifier ----
-// NONMATCHING: 91% the vptr load is hoisted before the argument moves of the virtual call
 void K3D_geometric::UseIt(K3D_VisualInstance* vi, unsigned long n) {
     GOM_node_* node = list64;
     while (node != 0) {
-        ((void (*)(void*, void*, unsigned long))VSlot(node, 0x40))(node, vi, n);
+        node->UseIt(vi, n);
         node = node->next;
     }
 }

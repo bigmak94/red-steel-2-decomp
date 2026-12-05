@@ -76,11 +76,9 @@ int STD_strncmp(const char* a, const char* b, int n) {
     return *a - *b;
 }
 
-// NONMATCHING: 96% loop-exit compare order and register allocation differ (logic verified)
 int STD_strncmpi(const char* a, const char* b, int n) {
     if (n == 0) return 0;
-    char cb;
-    while (--n != 0 && *a != 0 && (cb = STD_toupper(*b), STD_toupper(*a) == cb)) {
+    while (--n != 0 && *a != 0 && STD_toupper(*a) == STD_toupper(*b)) {
         a++;
         b++;
     }
@@ -112,23 +110,18 @@ int STD_wcscmp(const unsigned short* a, const char* b) {
 }
 
 // Case-insensitive substring search: returns the first match of sub in s, or 0.
-// NONMATCHING: 62% outer/inner loop layout and register assignment differ (logic verified)
 extern "C" char* fn_8003C4D4(const char* s, const char* sub) {
     const char* p = s;
     const char* q = sub;
-    const char* a = s;
-    const char* b = sub;
     while (*p != 0) {
-        a = p;
-        b = q;
-        for (;;) {
-            char hc = STD_toupper(*a);
-            char nc = STD_toupper(*b);
-            if (*b == 0) return (char*)p;
-            if (nc != hc) break;
-            a++;
-            b++;
+        s = p;
+        sub = q;
+        while (STD_toupper(*sub) == STD_toupper(*s)) {
+            if (*sub == 0) return (char*)p;
+            sub++;
+            s++;
         }
+        if (*sub == 0) return (char*)p;
         p++;
     }
     return 0;
@@ -184,198 +177,166 @@ char* STD_wcstostr(const unsigned short* s) {
 }
 
 // CRC-32 (reflected, poly 0xEDB88320, init and final xor 0xFFFFFFFF). The table is built on first use.
-// NONMATCHING: 94% table-init and CRC loop register allocation differ (logic verified)
 unsigned long STD_HashString(char* s) {
     if (s == 0) return 0;
     if (lbl_8054D100 != 0) {
         lbl_8054D100 = 0;
-        for (int i = 0; i < 256; i++) {
-            unsigned long c = i;
+        unsigned long c;
+        int i;
+        for (i = 0; i < 256; i++) {
+            c = i;
             for (int k = 0; k < 8; k++) {
-                unsigned long bit = c & 1;
-                c >>= 1;
-                if (bit) c ^= 0xEDB88320;
+                if (c & 1) c = (c >> 1) ^ 0xEDB88320;
+                else c >>= 1;
             }
             lbl_804A7B40[i] = c;
         }
     }
     unsigned long crc = 0xFFFFFFFF;
-    char c;
+    int c;
     while ((c = *s++) != 0) {
         crc = (crc >> 8) ^ lbl_804A7B40[(crc ^ c) & 0xFF];
     }
     return crc ^ 0xFFFFFFFF;
 }
 
-// Reads the next variadic word/double from a CodeWarrior va_list: GPRs come from the register save area
-// (4 bytes each), FPRs from the save area at offset 32 (8 bytes each); both spill to the overflow area.
-static unsigned long STD_va_word(STD_va_list_struct* ap) {
-    unsigned long v;
-    if (ap->gpr < 8) {
-        v = *(unsigned long*)(ap->reg_save_area + ap->gpr * 4);
-        ap->gpr++;
-    } else {
-        v = *(unsigned long*)ap->input_arg_area;
-        ap->input_arg_area += 4;
-    }
-    return v;
-}
-
-static double STD_va_double(STD_va_list_struct* ap) {
-    double v;
-    if (ap->fpr < 8) {
-        v = *(double*)(ap->reg_save_area + 32 + ap->fpr * 8);
-        ap->fpr++;
-    } else {
-        v = *(double*)ap->input_arg_area;
-        ap->input_arg_area += 8;
-    }
-    return v;
-}
-
+extern "C" void* __va_arg(STD_va_list_struct* ap, int type);       // MSL: 1 = integer/pointer, 3 = double
 extern "C" void fn_802AB9F8(char* d, const char* s, unsigned long n);   // memmove
-extern "C" void fn_8003C164(char* d, const char* s, unsigned long n);
+extern "C" void fn_8003C164(char* d, const char* s, unsigned long n);   // bounded strncpy, always terminated
+extern "C" unsigned long fn_8003C0FC(const char* s);                   // strlen wrapper
 extern "C" int sprintf(char* s, const char* fmt, ...);
 long STD_atoi(const char* s);
 void STD_itoa(char* buf, long v, unsigned long base);
 void STD_uitoa(char* buf, unsigned long v, unsigned long base);
 
-// snprintf-like formatter (flags: width, leading 0, .precision for %f; %c %s %d %i %x %X %f; others copied).
-// NONMATCHING: 73% custom va_list reads and format loop layout differ; logic follows the asm
+// snprintf-like formatter: optional width (leading 0 = zero padding, %x/%X/%d/%i only), .precision for %f;
+// %c %s %d %i %x %X %f; anything else is copied verbatim. Returns -1 when the buffer filled before the
+// end of the format. Note: %c reads the FIRST byte of the int slot (va_arg(ap, char) on big-endian),
+// i.e. the high byte, so it nearly always prints '.' (engine bug kept as is).
 extern "C" int fn_8003C908(char* buf, unsigned long n, const char* fmt, ...) {
     STD_va_list ap;
+    char tmp[64];
+    char fmtbuf[64];
+    const char* spec;
+    long width;
+    long zero;
+    char* end;
+    char* start;
     __builtin_va_info(&ap);
-    char* start = buf;
-    char* out = buf;
-    char* end = buf + n;
-    char sp78[64];
-    char spB8[64];
+    start = buf;
+    end = buf + n;
     while (*fmt != 0) {
         char c = *fmt++;
         if (c != '%') {
-            *out++ = c;
-            if (out < end) continue;
-            break;
+            *buf++ = c;
+            if (buf >= end) goto done;
+            continue;
         }
-        const char* spec = fmt;
-        long width = 0;
-        int zero = 0;
-        if ((unsigned char)(*fmt - 0x30) <= 9) {
+        spec = fmt;
+        width = 0;
+        zero = 0;
+        if ((unsigned char)(*fmt - '0') <= 9) {
             if (*fmt == '0') zero = 1;
             width = STD_atoi(fmt);
-            while ((unsigned char)(*fmt - 0x30) <= 9) fmt++;
+            while (*fmt >= '0' && *fmt <= '9') fmt++;
         }
-        char conv = *fmt++;
-        switch (conv) {
+        switch (*fmt++) {
         case 'c':
-            *out = (char)STD_va_word(ap);
-            if ((signed char)*out < 0x20) *out = '.';
-            out++;
-            if (out < end) continue;
-            break;
+            *buf = *(char*)__va_arg(ap, 1);
+            if (*buf < 0x20) *buf = '.';
+            buf++;
+            if (buf >= end) goto done;
+            continue;
         case 's': {
-            const char* s = (const char*)STD_va_word(ap);
-            while (s != 0 && *s != 0 && out < end) {
-                *out++ = *s++;
+            char* s = *(char**)__va_arg(ap, 1);
+            while (s != 0 && *s != 0 && buf < end) {
+                *buf++ = *s++;
             }
-            if (out < end) continue;
-            break;
+            if (buf >= end) goto done;
+            continue;
         }
         case 'x':
         case 'X': {
-            STD_uitoa(out, STD_va_word(ap), 16);
-            long len = strlen(out);
+            STD_uitoa(buf, *(unsigned long*)__va_arg(ap, 1), 16);
+            long len = fn_8003C0FC(buf);
             long vlen = len;
             if (width != 0) width -= len;
             if (width > 0) {
-                long room = (end - out) - width;
+                long room = (end - buf) - width;
                 if (len > room) vlen = room;
-                if (room > 0) fn_802AB9F8(out + width, out, room);
-                for (;;) {
-                    int last = (width == 0);
-                    width -= 1;
-                    if (last || !(out < end)) break;
-                    *out++ = zero ? '0' : ' ';
+                if (room > 0) fn_802AB9F8(buf + width, buf, room);
+                while (width-- != 0 && buf < end) {
+                    *buf++ = zero ? '0' : ' ';
                 }
-                if (out < end) out += vlen;
-            } else {
-                out += vlen;
+                if (buf >= end) goto done;
             }
-            if (out < end) continue;
-            break;
+            buf += vlen;
+            if (buf >= end) goto done;
+            continue;
         }
         case 'i':
         case 'd': {
-            STD_itoa(spB8, (long)STD_va_word(ap), 10);
-            long len = strlen(spB8);
+            STD_itoa(tmp, *(long*)__va_arg(ap, 1), 10);
+            long len = fn_8003C0FC(tmp);
             if (width != 0) width -= len;
             if (width > 0) {
-                for (;;) {
-                    int last = (width == 0);
-                    width -= 1;
-                    if (last || !(out < end)) break;
-                    *out++ = zero ? '0' : ' ';
+                while (width-- != 0 && buf < end) {
+                    *buf++ = zero ? '0' : ' ';
                 }
             }
-            fn_8003C164(out, spB8, end - out);
-            out += len;
-            if (out < end) continue;
-            break;
+            fn_8003C164(buf, tmp, end - buf);
+            buf += len;
+            if (buf >= end) goto done;
+            continue;
         }
         case 'f': {
-            sprintf(spB8, "%f", (double)(float)STD_va_double(ap));
-            long len = strlen(spB8);
+            float f = *(double*)__va_arg(ap, 3);
+            sprintf(tmp, "%f", f);
+            long len = fn_8003C0FC(tmp);
             if (width != 0) width -= len;
             if (width > 0) {
-                for (;;) {
-                    int last = (width == 0);
-                    width -= 1;
-                    if (last || !(out < end)) break;
-                    *out++ = ' ';
+                while (width-- != 0 && buf < end) {
+                    *buf++ = ' ';
                 }
             }
-            fn_8003C164(out, spB8, end - out);
-            out += len;
-            if (out < end) continue;
-            break;
+            fn_8003C164(buf, tmp, end - buf);
+            buf += len;
+            if (buf >= end) goto done;
+            continue;
         }
         case '.': {
             long prec = 0;
-            for (;;) {
-                char d = *fmt;
-                if ((unsigned char)(d - 0x30) > 9) break;
-                fmt++;
-                prec = (d + prec * 10) - 0x30;
+            while ((unsigned char)(*fmt - '0') <= 9) {
+                long d = *fmt++ + prec * 10;
+                prec = d - '0';
             }
             if (*fmt != 'f') continue;
             fmt++;
-            sprintf(sp78, "%%.%df", (int)prec);
-            sprintf(spB8, sp78, (double)(float)STD_va_double(ap));
-            long len = strlen(spB8);
+            float f = *(double*)__va_arg(ap, 3);
+            sprintf(fmtbuf, "%%.%df", prec);
+            sprintf(tmp, fmtbuf, f);
+            long len = fn_8003C0FC(tmp);
             if (width != 0) width -= len;
             if (width > 0) {
-                for (;;) {
-                    int last = (width == 0);
-                    width -= 1;
-                    if (last || !(out < end)) break;
-                    *out++ = ' ';
+                while (width-- != 0 && buf < end) {
+                    *buf++ = ' ';
                 }
             }
-            fn_8003C164(out, spB8, end - out);
-            out += len;
-            if (out < end) continue;
-            break;
+            fn_8003C164(buf, tmp, end - buf);
+            buf += len;
+            if (buf >= end) goto done;
+            continue;
         }
         default:
-            while (spec != fmt && out < end) {
-                *out++ = *spec++;
+            while (spec != fmt && buf < end) {
+                *buf++ = *spec++;
             }
-            if (out < end) continue;
-            break;
+            if (buf >= end) goto done;
+            continue;
         }
-        break;
     }
+done:
     if (*fmt != 0) return -1;
-    if (end != out) *out = 0;
-    return (int)(out - start);
+    if (end != buf) *buf = 0;
+    return buf - start;
 }

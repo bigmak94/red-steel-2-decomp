@@ -5,7 +5,6 @@
 
 struct K3D_geometric;
 struct K3D_VisualInstance;
-struct BV_OOBox;
 struct MTH_tt_TrMatrix;
 
 extern char lbl_804A807C[0x480];                            // K3D heap
@@ -36,16 +35,63 @@ struct K3D_S_ {
 extern K3D_S_* lbl_8054E178;
 extern float lbl_8054F060;                                  // 0.0f
 
-// BV pool (lbl_8054DB48): a TOOvector of pool headers plus the sizes of new pools.
-struct BVPoolHeader_ { unsigned long freeHead; unsigned long n; unsigned long used; char* items; };
-struct BVPool_ {
-    BVPoolHeader_** data;                                   // +0x00
+// Oriented bounding box (0x28 bytes, vptr at +0x04). Virtual slot 24 (+0x68) fits the box to a point set.
+class BV_OOBox {
+public:
+    unsigned long f00;                                      // +0x00
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void vf11();
+    virtual void vf12();
+    virtual void vf13();
+    virtual void vf14();
+    virtual void vf15();
+    virtual void vf16();
+    virtual void vf17();
+    virtual void vf18();
+    virtual void vf19();
+    virtual void vf20();
+    virtual void vf21();
+    virtual void vf22();
+    virtual void vf23();
+    virtual void Fit(MTH_tt_Vector3* pts, unsigned long n);  // slot 24 (+0x68)
+    char p08[0x28 - 0x08];
+    BV_OOBox();
+    static void* operator new(unsigned long size, void* p) { (void)size; return p; }
+};
+
+extern "C" long fn_800179D0(void* vec, unsigned long n);  // TOOvector<PoolHeader*>::SetMaxSize
+
+// Pool of fixed-size items (lbl_8054DB48 = TOOdynpool<BV_OOBox>): a TOOvector of pages plus the number of
+// items and the alignment of a new page. A page header (0x10 bytes, padded to the alignment) precedes its
+// items; free items are chained by index in their first word (-1 ends the list).
+template <class T>
+class TOOdynpool {
+public:
+    class PoolHeader {
+    public:
+        unsigned long freeHead;                             // +0x00
+        unsigned long n;                                    // +0x04
+        unsigned long used;                                 // +0x08
+        T* items;                                           // +0x0C
+        T* po_AllocItem();
+    };
+    PoolHeader** data;                                      // +0x00
     unsigned long count;                                    // +0x04
     unsigned long max;                                      // +0x08
-    unsigned long n;                                        // +0x0C items per pool (0x28 bytes each)
+    unsigned long n;                                        // +0x0C items per page
     unsigned long align;                                    // +0x10
 };
-extern BVPool_* lbl_8054DB48;
+extern TOOdynpool<BV_OOBox>* lbl_8054DB48;
 
 // Redirect table at +0x94 (fn_80245AD0 / fn_80245BF4 read the same table).
 struct GeoMap_ {
@@ -69,6 +115,9 @@ struct K3D_geoElem_ {
 // GMat table entry (0x08 bytes).
 struct K3D_geoGMat_ { unsigned long count; unsigned char* data; };
 
+// Skin GOM (type 2): four 0x24-byte records (float at +0x68 + i*0x24, flags at +0x6C + i*0x24).
+struct K3D_skinRec_ { float w; unsigned long flags; char p08[0x24 - 8]; };
+struct K3D_skinGOM_ { char p0[0x68]; K3D_skinRec_ recs[4]; };
 // Template lookup result (fn_8022AAD8): u16 count at +2, pointer array at +0x0C.
 struct K3D_tplList_ { char p0[2]; unsigned short n2; char p4[8]; void** arr; };
 
@@ -106,14 +155,11 @@ extern "C" void fn_80276D9C(void* aux);
 extern "C" void fn_80276D50(void* aux);
 extern "C" void fn_80276978(void* aux);
 extern "C" K3D_tplList_* fn_8022AAD8(void* t454, unsigned long i, unsigned long id, K3D_VisualInstance* vi);
-extern "C" void __ct__8BV_OOBoxFv(void* p);
 extern "C" void __ct__20K3D_geometric_OctreeFv(void* p);
 extern "C" void __dt__20K3D_geometric_OctreeFv(void* p, int flag);
 // Build__20K3D_geometric_OctreeFUlUl... (member template; alias until its declaration is written)
 extern "C" void fn_802A0FAC(void* oct, unsigned long mode, unsigned long nVerts, MTH_tt_Vector3* verts,
                             unsigned long nElems, K3D_geoElem_* elems);
-// po_AllocItem__Q221TOOdynpool<8BV_OOBox>10PoolHeaderFv (alias until its declaration is written)
-extern "C" BV_OOBox* fn_80017C4C(BVPoolHeader_* ph);
 
 // Template vector (data, count, max): the element type and the dtor/SetMaxSize follow the asm.
 template <class T, class U, int N>
@@ -326,24 +372,22 @@ extern "C" long fn_80251254(K3D_geometric* self, void* g) {
     return 0;
 }
 
-// 0x80251280: the skin GOM (type 2) has four 0x24-byte records; the test fails on a record flag or on a
-// zero float between records.
-// NONMATCHING: 85% register allocation and branch layout (logic verified against the asm)
+// 0x80251280: the skin GOM (type 2) has four 0x24-byte influence records; global normals are refused when a
+// record before the first zero weight (record 0 always counts) has flag 0x10000. No skin GOM: allowed.
 bool K3D_geometric::b_AreGlobalNormalsAllowed4Skin() {
-    char* g = (char*)po_GetGOM((GOM_Type)2, 0);
-    if (g == 0) {
-        return true;
-    }
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < 4; i++) {
-        if (i != 0 && *(float*)(g + off + 0x68) == lbl_8054F060) {
-            return true;
+    K3D_skinGOM_* g = (K3D_skinGOM_*)po_GetGOM((GOM_Type)2, 0);
+    if (g != 0) {
+        for (unsigned long i = 0; i < 4; i++) {
+            if (i != 0) {
+                float w = g->recs[i].w;
+                if (w == lbl_8054F060) {
+                    break;
+                }
+            }
+            if (g->recs[i].flags & 0x10000) {
+                return false;
+            }
         }
-        if (*(unsigned long*)(g + off + 0x6C) & 0x10000) {
-            return false;
-        }
-        off += 0x24;
     }
     return true;
 }
@@ -405,69 +449,83 @@ void K3D_geometric::SynchroniseITindex() {
 }
 
 // 0x80251480: bounding box of the geometry (created from the BV pool on first use).
-// NONMATCHING: 74% pool growth block scheduled differently (logic verified, 8 bytes larger)
+// NONMATCHING: 99.4% register allocation only (this in r30 instead of r29; logic and block layout match)
 void K3D_geometric::ComputeBV(MTH_tt_Vector3* a, MTH_tt_TrMatrix* b) {
     (void)a;
     (void)b;
     if (bv14 == 0) {
-        BVPool_* pool = lbl_8054DB48;
-        BV_OOBox* item = 0;
+        // new BV_OOBox from the BV_OOBox pool (TOOdynpool<BV_OOBox>::po_AllocItem, inlined).
+        TOOdynpool<BV_OOBox>* pool = lbl_8054DB48;
+        BV_OOBox* item;
         for (unsigned long i = 0; i < pool->count; i++) {
-            item = fn_80017C4C(pool->data[i]);
-            if (item != 0) {
-                break;
+            BV_OOBox* p = pool->data[i]->po_AllocItem();
+            if (p != 0) {
+                item = p;
+                goto got;
             }
         }
-        if (item == 0) {
-            // No free item: grow the pool by one block of n items.
-            unsigned long align = pool->align;
-            unsigned long pad = (16 % align) != 0 ? align - (16 % align) : 0;
-            unsigned long hdr = pad + 0x10;
-            unsigned long size = hdr + pool->n * 0x28;
-            void* heap = fn_80007368(lbl_804A807C);
-            BVPoolHeader_* ph = (BVPoolHeader_*)fn_800401B0(lbl_804A807C, size, align,
-                                                           *(void**)((char*)heap + 0x24));
+        {
+            // No free item: add a page of n items (header padded to the alignment).
+            unsigned long c;
+            unsigned long size;
+            unsigned long hdr;
+            unsigned long align;
+            align = pool->align;
+            unsigned long rem = 0x10 % align;
+            hdr = ((rem != 0) ? align - rem : 0) + 0x10;
+            size = hdr + pool->n * sizeof(BV_OOBox);
+            TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)fn_800401B0(
+                lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
             if (ph != 0) {
+                // PoolHeader ctor: free list chained by index, -1 at the end.
+                BV_OOBox* mem = (BV_OOBox*)((char*)ph + hdr);
+                unsigned long n = pool->n;
                 ph->freeHead = 0;
-                ph->n = pool->n;
+                ph->n = n;
                 ph->used = 0;
-                ph->items = (char*)ph + hdr;
-                unsigned long k;
-                for (k = 0; k + 1 < pool->n; k++) {
-                    *(unsigned long*)(ph->items + k * 0x28) = k + 1;
+                if (mem != 0) {
+                    ph->items = mem;
+                } else {
+                    ph->items = (BV_OOBox*)(ph + 1);
                 }
-                *(long*)(ph->items + k * 0x28) = -1;
+                BV_OOBox* it = ph->items;
+                unsigned long k;
+                for (k = 0; k < n - 1; k++) {
+                    *(unsigned long*)it = k + 1;
+                    it++;
+                }
+                *(long*)it = -1;
             }
-            long ok = 1;
+            // TOOvector<PoolHeader*>::Add
+            long ok;
             if (pool->data == 0 || pool->count == pool->max) {
-                unsigned long cap = pool->max;
-                unsigned long want = (cap * 3) / 2 + 4;
-                if (want > cap * 2) {
-                    want = cap * 2;
+                unsigned long want = (pool->max * 3) / 2 + 4;
+                if (want > pool->max * 2) {
+                    want = pool->max * 2;
                 }
                 if (want < 4) {
                     want = 4;
                 }
                 ok = fn_800179D0(pool, want);
+            } else {
+                ok = 1;
             }
             if (ok != 0) {
                 pool->data[pool->count] = ph;
-                unsigned long cnt = pool->count + 1;
-                if (cnt > pool->max) {
-                    fn_800179D0(pool, cnt);
+                c = pool->count + 1;
+                if (c > pool->max) {
+                    fn_800179D0(pool, c);
                 }
-                pool->count = cnt;
+                pool->count = c;
             }
-            item = fn_80017C4C(pool->data[pool->count - 1]);
+            unsigned long last = pool->count - 1;
+            item = pool->data[last]->po_AllocItem();
         }
-        if (item != 0) {
-            __ct__8BV_OOBoxFv(item);
-        }
-        bv14 = item;
+    got:
+        bv14 = new (item) BV_OOBox;
     }
     if ((f0a & 1) == 0) {
-        void** vt = *(void***)((char*)bv14 + 4);
-        ((void (*)(void*, MTH_tt_Vector3*, unsigned long))vt[0x68 / 4])(bv14, verts, nVerts);
+        bv14->Fit(verts, nVerts);
     }
 }
 
@@ -541,7 +599,6 @@ void K3D_geometric::GMatDestroy() {
 }
 
 // 0x802518DC: entry idx of element elem (mode 0 = first ushort of a pair, mode 1 = second).
-// NONMATCHING: 85% branch layout of the two modes
 unsigned short K3D_geometric::GMatID(unsigned long mode, unsigned long elem, unsigned long idx) {
     K3D_geoGMat_* t = gmat80;
     if (t == 0) {
@@ -553,10 +610,10 @@ unsigned short K3D_geometric::GMatID(unsigned long mode, unsigned long elem, uns
     if (idx >= t[elem].count) {
         return 0;
     }
-    if (mode == 0) {
+    switch (mode) {
+    case 0:
         return *(unsigned short*)(t[elem].data + idx * 4);
-    }
-    if (mode == 1) {
+    case 1:
         return *(unsigned short*)(t[elem].data + idx * 4 + 2);
     }
     return 0;

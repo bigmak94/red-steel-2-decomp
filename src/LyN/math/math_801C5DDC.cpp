@@ -14,8 +14,7 @@ extern float lbl_8054F258;                          // 100.0f
 extern float lbl_8054F270;                          // 0.001f
 extern float lbl_8054F360;                          // 1/1024 (average data rate scale)
 extern double lbl_8054DBD0;                         // seconds per time-base tick
-extern unsigned long lbl_8054DBA0;                  // time base stamp (hi / lo words)
-extern unsigned long lbl_8054DBA4;
+extern unsigned long long lbl_8054DBA0;             // time base stamp (OSGetTime ticks)
 extern long lbl_8054E010;                           // set to 1 by SetPriority
 
 extern "C" void* memset(void* d, int c, unsigned long n);
@@ -29,13 +28,6 @@ extern "C" void fn_80036CC0(void* dst, void* src);
 extern "C" void fn_801C6FE8(void* self, long state);
 
 template <class T> void SLib_Clamp(T& v, T lo, T hi);   // SLib_Clamp<float>(float&, float, float)
-
-// Virtual slot: vptr read at obj+0, entry at byte offset so (volatile vptr so a stored vptr is reloaded).
-inline void* VSLOT(void* obj, unsigned long so) {
-    void** volatile* vp = (void** volatile*)obj;
-    void** vt = *vp;
-    return vt[so / 4];
-}
 
 // Marker container returned by the virtual getter at slot 0x4C of SLib_instance.
 struct SLib_marker_table_ {
@@ -54,37 +46,71 @@ struct SLib_marker_entry_ {
     char pad00[0x04];
     unsigned long time;                   // 0x04
     char pad08[0x04];
-    long start;                           // 0x0C
-    long end;                             // 0x10
+    unsigned long start;                  // 0x0C
+    unsigned long end;                    // 0x10
 };
 
-#define SLF(T, o) (*(T*)((char*)this + (o)))
-
-// Marker container: virtual getter at slot 0x4C of the instance (may be null).
-inline SLib_marker_table_* MarkerTable(void* self) {
-    return (SLib_marker_table_*)((void* (*)(void*))VSLOT(self, 0x4C))(self);
+// Paired-single vector copy with a compiler-allocated temporary (MTH_M_VecCopy pins f0).
+#define SLIB_VEC_COPY(d, s) {                                                                   \
+    register MTH_tt_Vector3* _d = (d);                                                     \
+    register const MTH_tt_Vector3* _s = (s);                                               \
+    register float _t;                                                                     \
+    asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } \
 }
+
+// Append marker index idx to the marker list of self (grown by one item); also records it as current marker.
+// A macro: the target inlines it in all three loops (an inline function with if/else stays out of line).
+#define SLIB_APPEND_MARKER(self, idx) {                                                          \
+    (self)->m_CurMarker = (idx);                                                           \
+    if ((self)->m_MarkerList != 0) {                                                       \
+        (self)->m_MarkerList = (unsigned long*)fn_800404E8(lbl_804A807C, (self)->m_MarkerList, \
+                                                           ((self)->m_MarkerCount + 1) * 4); \
+    } else {                                                                               \
+        (self)->m_MarkerList = (unsigned long*)fn_8001CBD8(lbl_804A807C, ((self)->m_MarkerCount + 1) * 4); \
+    }                                                                                      \
+    (self)->m_MarkerList[(self)->m_MarkerCount] = (idx);                                   \
+    (self)->m_MarkerCount++;                                                               \
+}
+
+#define SLF(T, o) (*(T*)((char*)this + (o)))
 
 inline SLib_marker_entry_* MarkerEntry(SLib_marker_table_* m, unsigned long i) {
     return (SLib_marker_entry_*)(m->entries + i * 0x14);
 }
 
-// Append marker index idx to the instance list (+0x1F8, count +0x1F4); also records it as current (+0x1F0).
-inline void AppendMarker(char* self, unsigned long idx) {
-    *(unsigned short*)(self + 0x1F0) = (unsigned short)idx;
-    unsigned long n = *(unsigned long*)(self + 0x1F4);
-    unsigned long* list = *(unsigned long**)(self + 0x1F8);
-    if (list != 0) {
-        list = (unsigned long*)fn_800404E8(lbl_804A807C, list, (n + 1) * 4);
-    } else {
-        list = (unsigned long*)fn_8001CBD8(lbl_804A807C, (n + 1) * 4);
-    }
-    *(unsigned long**)(self + 0x1F8) = list;
-    list[n] = idx;
-    *(unsigned long*)(self + 0x1F4) = n + 1;
-}
+// Virtual interface of the sound instances: slot k sits at vtable offset 8 + 4k (0x18 = f4 ... 0x70 = f26).
+class SLib_vbase {
+public:
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();                                            // 0x18 (DetachOneChild: called first)
+    virtual void f5();
+    virtual unsigned long f6(unsigned long mode);                 // 0x20 playback position (0xFFFFFFFF = none)
+    virtual void f7();
+    virtual void f8(const MTH_tt_Vector3* pos);                   // 0x28 position (virtual-path instances)
+    virtual void f9();
+    virtual void f10(const void* owner, unsigned long a, unsigned long b);   // 0x30 attach to owner
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void f16();
+    virtual SLib_marker_table_* f17();                            // 0x4C marker container (may be null)
+    virtual void f18();
+    virtual void f19();
+    virtual void f20();
+    virtual void f21();
+    virtual void f22();
+    virtual void f23();
+    virtual void f24();
+    virtual void f25();
+    virtual void f26();                                           // 0x70 destroy (I_Destroy)
+};
 
-class SLib_instance {
+class SLib_instance : public SLib_vbase {
 public:
     enum te_InstanceState { te_Idle = 0, te_Playing = 1 };
 
@@ -102,12 +128,25 @@ public:
         float f28;                        // 0x28 (zeroed by InitDynParams)
         float f2c;                        // 0x2C (zeroed by InitDynParams)
         long tbl30[5];                    // 0x30
-        char pad44[0x28];
+        long tbl44[5];                    // 0x44 (zeroed by InitDynParams)
+        char pad58[0x14];
         long tbl6c[7];                    // 0x6C
         char pad88[0x18];
         MTH_tt_Vector3 pos;               // 0xA0
         char padAC[0x0C];
     };
+
+    char pad004[0x1E8];
+    unsigned long m_LastMarkerTime;       // 0x1EC
+    unsigned short m_CurMarker;           // 0x1F0
+    unsigned short m_PrioMarker;          // 0x1F2
+    unsigned long m_MarkerCount;          // 0x1F4
+    unsigned long* m_MarkerList;          // 0x1F8 (indices into the marker container)
+    void* m_Lists[2];                     // 0x1FC (8-byte items, copied by Copy)
+    unsigned long m_ListCounts[2];        // 0x204
+    char pad20C[0x14];
+    unsigned long m_ChannelCount;         // 0x220
+    tt_ChannelItem* m_ChannelTable;       // 0x224
 
     static void CalcPan(float* out, float pan, float a, float b);
     static void CalcVolume(long* out, long a, long b);
@@ -135,42 +174,37 @@ public:
     void RqState(te_InstanceState s);
 };
 
-// NONMATCHING: 71% operand order of the fmadds and the 1.0 constant reload (logic verified)
 void SLib_instance::CalcPan(float* out, float pan, float a, float b) {
-    float hi = lbl_8054F078;
-    *out = b * (hi - pan) + pan * a;
-    SLib_Clamp<float>(*out, lbl_8054F080, hi);
+    *out = (1.0f - pan) * b + pan * a;
+    SLib_Clamp<float>(*out, -1.0f, 1.0f);
 }
 
 void SLib_instance::CalcVolume(long* out, long a, long b) {
     *out = a + b;
 }
 
-// NONMATCHING: 56% loop and frame layout differ; logic verified
 void SLib_instance::InitDynParams() {
     if (SLF(unsigned long, 0x08) & 0x200000) {
         SLF(long, 0x1E4) = i_GetCurrVolume();
         SLF(long, 0x1E8) = u_GetCurrFreq();
     }
     SLF(unsigned long, 0x08) &= ~0x200000UL;
-    SLF(long, 0x78) = 0;
     SLF(long, 0x7C) = 0;
-    SLF(float, 0xA4) = lbl_8054F078;
-    SLF(float, 0xA8) = lbl_8054F060;
-    SLF(float, 0xAC) = lbl_8054F060;
-    SLF(float, 0xB0) = lbl_8054F060;
-    SLF(float, 0xB4) = lbl_8054F060;
+    SLF(long, 0x78) = 0;
+    SLF(float, 0xA4) = 1.0f;
+    SLF(float, 0xA8) = 0.0f;
+    SLF(float, 0xAC) = 0.0f;
+    SLF(float, 0xB0) = 0.0f;
+    SLF(float, 0xB4) = 0.0f;
     memset((char*)this + 0x80, 0, 0x14);
     memset((char*)this + 0x94, 0, 0x10);
-    unsigned long n = SLF(unsigned long, 0x220);
-    for (unsigned long i = 0; i < n; i++) {
-        tt_ChannelItem* it = (tt_ChannelItem*)((char*)SLF(void*, 0x224) + i * 0xB8);
-        it->acc0c = 0;
-        it->f18 = lbl_8054F060;
-        it->f1c = lbl_8054F060;
-        it->f28 = lbl_8054F060;
-        it->f2c = lbl_8054F060;
-        memset((char*)it + 0x44, 0, 0x14);
+    for (unsigned long i = 0; i < SLF(unsigned long, 0x220); i++) {
+        ((tt_ChannelItem*)SLF(void*, 0x224))[i].f18 = 0.0f;
+        ((tt_ChannelItem*)SLF(void*, 0x224))[i].f1c = 0.0f;
+        ((tt_ChannelItem*)SLF(void*, 0x224))[i].f28 = 0.0f;
+        ((tt_ChannelItem*)SLF(void*, 0x224))[i].f2c = 0.0f;
+        ((tt_ChannelItem*)SLF(void*, 0x224))[i].acc0c = 0;
+        memset(((tt_ChannelItem*)SLF(void*, 0x224))[i].tbl44, 0, 0x14);
     }
 }
 
@@ -182,68 +216,61 @@ long SLib_instance::u_GetCurrFreq() const {
 }
 
 // Find the channel with this id; when missing, append one (table grows by one item).
-// NONMATCHING: 56% search/append loop layout and register choice (logic verified)
 SLib_instance::tt_ChannelItem* SLib_instance::pt_GetChannelItem(unsigned long id) {
-    unsigned long n = SLF(unsigned long, 0x220);
-    tt_ChannelItem* table = (tt_ChannelItem*)SLF(void*, 0x224);
-    for (unsigned long i = 0; i < n; i++) {
-        if (table[i].id == id) {
-            return &table[i];
+    unsigned long n = m_ChannelCount;
+    if (n != 0) {
+        for (unsigned long i = 0; i < n; i++) {
+            tt_ChannelItem* it = &m_ChannelTable[i];
+            if (id == it->id) {
+                return it;
+            }
         }
-    }
-    if (n == 0) {
-        SLF(void*, 0x224) = fn_8001CBD8(lbl_804A807C, 0xB8);
+        m_ChannelTable = (tt_ChannelItem*)fn_800404E8(lbl_804A807C, m_ChannelTable, (n + 1) * sizeof(tt_ChannelItem));
     } else {
-        SLF(void*, 0x224) = fn_800404E8(lbl_804A807C, table, (n + 1) * 0xB8);
+        m_ChannelTable = (tt_ChannelItem*)fn_8001CBD8(lbl_804A807C, sizeof(tt_ChannelItem));
     }
-    table = (tt_ChannelItem*)SLF(void*, 0x224);
-    memset((char*)table + n * 0xB8, 0, 0xB8);
-    tt_ChannelItem* it = (tt_ChannelItem*)((char*)table + n * 0xB8);
+    memset(&m_ChannelTable[m_ChannelCount], 0, sizeof(tt_ChannelItem));
     for (int k = 0; k < 7; k++) {
-        it->tbl6c[k] = -10000;
+        m_ChannelTable[m_ChannelCount].tbl6c[k] = -10000;
     }
     for (int k = 0; k < 5; k++) {
-        it->tbl30[k] = -10000;
+        m_ChannelTable[m_ChannelCount].tbl30[k] = -10000;
     }
-    it->id = id;
-    SLF(unsigned long, 0x220) = n + 1;
-    return it;
+    m_ChannelTable[m_ChannelCount].id = id;
+    m_ChannelCount++;
+    return &m_ChannelTable[m_ChannelCount - 1];
 }
 
-// Resize the table to count items; new items get their index as id and the default -10000 values.
-// NONMATCHING: 67% loop structure and register choice (logic verified)
+// Resize the table to count items (only when the count changes): every item is reset, gets its index as id
+// and the default -10000 values.
 void SLib_instance::AllocateChannelTable(unsigned long count) {
-    if (SLF(unsigned long, 0x220) < count) {
-        SLF(void*, 0x224) = fn_800404E8(lbl_804A807C, SLF(void*, 0x224), count * 0xB8);
-    }
-    SLF(unsigned long, 0x220) = count;
-    tt_ChannelItem* table = (tt_ChannelItem*)SLF(void*, 0x224);
-    memset(table, 0, count * 0xB8);
-    for (unsigned long i = 0; i < count; i++) {
-        tt_ChannelItem* it = &table[i];
-        for (int k = 0; k < 7; k++) {
-            it->tbl6c[k] = -10000;
+    if (m_ChannelCount != count) {
+        m_ChannelCount = count;
+        m_ChannelTable = (tt_ChannelItem*)fn_800404E8(lbl_804A807C, m_ChannelTable, count * sizeof(tt_ChannelItem));
+        memset(m_ChannelTable, 0, m_ChannelCount * sizeof(tt_ChannelItem));
+        for (unsigned long i = 0; i < m_ChannelCount; i++) {
+            for (int k = 0; k < 7; k++) {
+                m_ChannelTable[i].tbl6c[k] = -10000;
+            }
+            for (int k = 0; k < 5; k++) {
+                m_ChannelTable[i].tbl30[k] = -10000;
+            }
+            m_ChannelTable[i].id = i;
         }
-        for (int k = 0; k < 5; k++) {
-            it->tbl30[k] = -10000;
-        }
-        it->id = i;
     }
 }
 
-// NONMATCHING: 96% register allocation around memcpy (logic verified)
 void SLib_instance::CopyChannelTable(const tt_ChannelItem* src, unsigned long count) {
-    if (SLF(unsigned long, 0x220) < count) {
-        SLF(void*, 0x224) = fn_8001CBD8(lbl_804A807C, count * 0xB8);
+    if (m_ChannelCount < count) {
+        m_ChannelTable = (tt_ChannelItem*)fn_800404E8(lbl_804A807C, m_ChannelTable, count * sizeof(tt_ChannelItem));
     }
-    SLF(unsigned long, 0x220) = count;
-    memcpy(SLF(void*, 0x224), src, count * 0xB8);
+    m_ChannelCount = count;
+    memcpy(m_ChannelTable, src, count * sizeof(tt_ChannelItem));
 }
 
-// NONMATCHING: 99% register allocation in the position copy (logic verified)
 void SLib_instance::SetChannelPosition(unsigned long id, const MTH_tt_Vector3* pos) {
     if (SLF(unsigned short, 0x1E0) == 1) {
-        ((void (*)(void*, const MTH_tt_Vector3*))VSLOT(this, 0x28))(this, pos);
+        f8(pos);
     } else {
         tt_ChannelItem* it = pt_GetChannelItem(id);
         MTH_M_VecCopy(&it->pos, pos);
@@ -289,7 +316,6 @@ void SLib_instance::SetChannelSPan(unsigned long id, float span) {
 }
 
 // Copy every field of src into this instance: scalars, sub-objects, channel table and marker lists.
-// NONMATCHING: 79% field copy order and register use; sub-objects copied via fn_80036CC0 and 12/24-byte memcpy instead of paired-single moves
 void SLib_instance::Copy(SLib_instance* src) {
     char* d = (char*)this;
     char* s = (char*)src;
@@ -321,13 +347,14 @@ void SLib_instance::Copy(SLib_instance* src) {
     *(float*)(d + 0xB4) = *(float*)(s + 0xB4);
     memcpy(d + 0xB8, s + 0xB8, 0x1C);
     *(unsigned long*)(d + 0xD4) = *(unsigned long*)(s + 0xD4);
-    memcpy(d + 0xD8, s + 0xD8, 0x0C);
+    SLIB_VEC_COPY((MTH_tt_Vector3*)(d + 0xD8), (MTH_tt_Vector3*)(s + 0xD8));
     fn_80036CC0(d + 0xE4, s + 0xE4);
-    memcpy(d + 0x124, s + 0x124, 0x18);
+    SLIB_VEC_COPY((MTH_tt_Vector3*)(d + 0x124), (MTH_tt_Vector3*)(s + 0x124));
+    SLIB_VEC_COPY((MTH_tt_Vector3*)(d + 0x130), (MTH_tt_Vector3*)(s + 0x130));
     *(unsigned long*)(d + 0x13C) = *(unsigned long*)(s + 0x13C);
     *(unsigned long*)(d + 0x140) = *(unsigned long*)(s + 0x140);
     *(unsigned long*)(d + 0x144) = *(unsigned long*)(s + 0x144);
-    memcpy(d + 0x148, s + 0x148, 0x0C);
+    SLIB_VEC_COPY((MTH_tt_Vector3*)(d + 0x148), (MTH_tt_Vector3*)(s + 0x148));
     fn_80036CC0(d + 0x154, s + 0x154);
     *(float*)(d + 0x194) = *(float*)(s + 0x194);
     *(short*)(d + 0x198) = *(short*)(s + 0x198);
@@ -335,174 +362,177 @@ void SLib_instance::Copy(SLib_instance* src) {
     *(unsigned long*)(d + 0x19C) = *(unsigned long*)(s + 0x19C);
     memcpy(d + 0x1A0, s + 0x1A0, 0x40);
     for (int i = 0; i < 2; i++) {
-        void** dl = (void**)(d + 0x1FC + i * 4);
-        unsigned long* dc = (unsigned long*)(d + 0x204 + i * 4);
-        unsigned long n = *(unsigned long*)(s + 0x204 + i * 4);
-        if (*dl != 0) {
-            fn_800403C4(lbl_804A807C, *dl);
+        if (m_Lists[i] != 0) {
+            fn_800403C4(lbl_804A807C, m_Lists[i]);
         }
-        *dl = 0;
-        if (n != 0) {
-            *dl = fn_8001CBD8(lbl_804A807C, n << 3);
-            memcpy(*dl, *(void**)(s + 0x1FC + i * 4), n << 3);
+        m_Lists[i] = 0;
+        if (src->m_ListCounts[i] != 0) {
+            m_Lists[i] = fn_8001CBD8(lbl_804A807C, src->m_ListCounts[i] << 3);
+            memcpy(m_Lists[i], src->m_Lists[i], src->m_ListCounts[i] << 3);
         }
-        *dc = n;
+        m_ListCounts[i] = src->m_ListCounts[i];
     }
     *(unsigned long*)(d + 0x20C) = *(unsigned long*)(s + 0x20C);
     CopyChannelTable((const tt_ChannelItem*)*(void**)(s + 0x224), *(unsigned long*)(s + 0x220));
 }
 
-// NONMATCHING: 90% register allocation (logic verified)
 void SLib_instance::AttachOneChild(SLib_instance* child) const {
     if (child != 0) {
         *(unsigned long*)((char*)child + 0x08) |= 0x04000002UL;
-        ((void (*)(void*, const void*, long, long))VSLOT(child, 0x30))(child, this, 0, 0);
+        child->f10(this, 0, 0);
         *(unsigned long*)((char*)child + 0x1C) = *(unsigned long*)((char*)this + 0x1C);
     }
 }
 
-// NONMATCHING: 90% register allocation (logic verified)
 void SLib_instance::DetachOneChild(SLib_instance* child) {
     if (child != 0) {
-        ((void (*)(void*))VSLOT(child, 0x18))(child);
+        child->f4();
         *(unsigned long*)((char*)child + 0x08) = (*(unsigned long*)((char*)child + 0x08) & 0xFBFFFFFDUL) | 0x10000000UL;
-        ((void (*)(void*, void*, long, long))VSLOT(child, 0x30))(child, SLF(void*, 0x13C), 0, 0);
+        child->f10(SLF(void*, 0x13C), 0, 0);
         *(unsigned long*)((char*)child + 0x228) = 0;
         *(unsigned long*)((char*)child + 0x22C) = 0;
     }
 }
 
 // Count the markers of the instance that start at *a / end at *b; fills whichever of *a / *b is -1 (returns count).
-// NONMATCHING: 59% duplicated loop bodies of the target not reproduced; logic verified
-extern "C" long fn_801C67A8(char* self, long* a, long* b) {
-    if ((*(unsigned long*)(self + 0x08) & 0xC0) == 0) return 0;
-    if (*(unsigned long*)(self + 0x1F4) == 0) return 0;
-    SLib_marker_table_* m = MarkerTable(self);
-    if (m == 0) return 0;
-    unsigned long n = *(unsigned long*)(self + 0x1F4);
-    unsigned long* list = *(unsigned long**)(self + 0x1F8);
+// NONMATCHING: 98% the target re-reads *a / *b inside the last (both -1) loop; logic verified
+extern "C" long fn_801C67A8(SLib_instance* self, long* a, long* b) {
     long cnt = 0;
+    if ((*(unsigned long*)((char*)self + 0x08) & 0xC0) == 0) return 0;
+    if (self->m_MarkerCount == 0) return 0;
+    SLib_marker_table_* m = self->f17();
+    if (m == 0) return 0;
     if (*a == -1 && *b == -1) {
-        SLib_marker_entry_* e = MarkerEntry(m, list[0]);
-        *a = e->start;
-        *b = e->end;
-        return (long)n;
-    }
-    if (*a != -1) {
-        for (unsigned long i = 0; i < n; i++) {
-            SLib_marker_entry_* e = MarkerEntry(m, list[i]);
-            if (e->start == *a) {
+        cnt = self->m_MarkerCount;
+        *a = MarkerEntry(m, self->m_MarkerList[0])->start;
+        *b = MarkerEntry(m, self->m_MarkerList[0])->end;
+    } else if (*a != -1) {
+        for (unsigned long i = 0; i < self->m_MarkerCount; i++) {
+            SLib_marker_entry_* e = MarkerEntry(m, self->m_MarkerList[i]);
+            if (*a == e->start) {
                 cnt++;
                 if (*b == -1) *b = e->end;
             }
         }
-    } else {
-        for (unsigned long i = 0; i < n; i++) {
-            SLib_marker_entry_* e = MarkerEntry(m, list[i]);
-            if (e->end == *b) {
+    } else if (*b != -1) {
+        for (unsigned long i = 0; i < self->m_MarkerCount; i++) {
+            SLib_marker_entry_* e = MarkerEntry(m, self->m_MarkerList[i]);
+            if (*b == e->end) {
                 cnt++;
                 if (*a == -1) *a = e->start;
+            }
+        }
+    } else {
+        for (unsigned long i = 0; i < self->m_MarkerCount; i++) {
+            SLib_marker_entry_* e = MarkerEntry(m, self->m_MarkerList[i]);
+            if (*b == e->end && *a == e->start) {
+                cnt++;
             }
         }
     }
     return cnt;
 }
 
-// NONMATCHING: 71% register allocation and branch layout (logic verified)
+// Enables (b != 0) or disables marker scanning for one direction bit (a != 0: 0x80, else 0x40). Disabling frees
+// the marker list but does not clear the pointer at +0x1F8 (UpdateMarkers / AppendMarker later reuse it).
 void SLib_instance::ScanMarkers(unsigned long a, unsigned long b) {
-    unsigned long bit = (a != 0) ? 0x80UL : 0x40UL;
+    unsigned long bit = 0x40;
+    if (a != 0) bit = 0x80;
     if ((SLF(unsigned long, 0x08) & 0xC0) == 0) {
-        SLF(unsigned long, 0x1EC) = ((unsigned long (*)(void*, long))VSLOT(this, 0x20))(this, 1);
+        m_LastMarkerTime = f6(1);
     }
     if (b != 0) {
         SLF(unsigned long, 0x08) |= bit;
     } else {
-        if (SLF(void*, 0x1F8) != 0) {
-            fn_800403C4(lbl_804A807C, SLF(void*, 0x1F8));
-        }
         SLF(unsigned long, 0x08) &= ~bit;
-        SLF(unsigned long, 0x1F4) = 0;
+        if (m_MarkerList != 0) {
+            fn_800403C4(lbl_804A807C, m_MarkerList);
+        }
+        m_MarkerCount = 0;
     }
     if ((SLF(unsigned long, 0x08) & 0xC0) == 0) {
-        SLF(unsigned short, 0x1F0) = 0xFFFF;
-        SLF(unsigned short, 0x1F2) = 0xFFFF;
+        m_CurMarker = 0xFFFF;
+        m_PrioMarker = 0xFFFF;
     }
 }
 
 // Rebuild the list of markers passed since the last update (cur = playback position, prev = +0x1EC).
-// NONMATCHING: 54% target inlines the marker append in four loop copies; written as one helper (logic verified)
 void SLib_instance::UpdateMarkers() {
     if ((SLF(unsigned long, 0x08) & 0xC0) == 0) return;
-    SLF(unsigned short, 0x1F0) = 0xFFFF;
-    SLF(unsigned short, 0x1F2) = 0xFFFF;
-    SLib_marker_table_* m = MarkerTable(this);
-    if (m == 0 || m->count == 0) return;
-    unsigned long cur = ((unsigned long (*)(void*, long))VSLOT(this, 0x20))(this, 0);
+    m_CurMarker = 0xFFFF;
+    m_PrioMarker = 0xFFFF;
+    SLib_marker_table_* m = f17();
+    if (m == 0) return;
+    if (m->count == 0) return;
+    unsigned long cur = f6(0);
     if (cur == 0xFFFFFFFFUL) return;
-    if (SLF(void*, 0x1F8) != 0) {
-        fn_800403C4(lbl_804A807C, SLF(void*, 0x1F8));
+    if (m_MarkerList != 0) {
+        fn_800403C4(lbl_804A807C, m_MarkerList);
     }
-    unsigned long prev = SLF(unsigned long, 0x1EC);
-    SLF(void*, 0x1F8) = 0;
-    SLF(unsigned long, 0x1F4) = 0;
-    if (cur >= prev) {
-        for (unsigned long i = 0; i < m->count; i++) {
-            if (MarkerEntry(m, m->indices[i])->time >= prev) {
-                for (unsigned long j = i; j < m->count; j++) {
-                    if (MarkerEntry(m, m->indices[j])->time > cur) break;
-                    AppendMarker((char*)this, m->indices[j]);
+    m_MarkerList = 0;
+    m_MarkerCount = 0;
+    unsigned long i;
+    unsigned short idx;
+    if (cur >= m_LastMarkerTime) {
+        // markers in ]prev, cur]: skip to the first one at or after prev, then take them up to cur
+        for (i = 0; i < m->count; i++) {
+            if (MarkerEntry(m, m->indices[i])->time >= m_LastMarkerTime) {
+                for (; i < m->count; i++) {
+                    idx = m->indices[i];
+                    if (MarkerEntry(m, idx)->time > cur) break;
+                    SLIB_APPEND_MARKER(this, idx);
                 }
                 break;
             }
         }
     } else {
-        unsigned long k = 0;
-        while (k < m->count && MarkerEntry(m, m->indices[k])->time <= cur) {
-            AppendMarker((char*)this, m->indices[k]);
-            k++;
+        // playback wrapped: markers up to cur, then every marker from prev to the end
+        for (i = 0; i < m->count; i++) {
+            idx = m->indices[i];
+            if (MarkerEntry(m, idx)->time > cur) break;
+            SLIB_APPEND_MARKER(this, idx);
         }
-        for (unsigned long j = k; j < m->count; j++) {
-            if (MarkerEntry(m, m->indices[j])->time >= prev) {
-                for (; j < m->count; j++) {
-                    AppendMarker((char*)this, m->indices[j]);
+        for (; i < m->count; i++) {
+            if (MarkerEntry(m, m->indices[i])->time >= m_LastMarkerTime) {
+                for (; i < m->count; i++) {
+                    idx = m->indices[i];
+                    SLIB_APPEND_MARKER(this, idx);
                 }
                 break;
             }
         }
     }
-    SLF(unsigned long, 0x1EC) = cur;
+    m_LastMarkerTime = cur;
 }
 
 // Playback position / length of the marker container (0 when there is none).
-// NONMATCHING: 94% register allocation in the float division (logic verified)
 float SLib_instance::f_GetTimeSeek() {
-    SLib_marker_table_* m = MarkerTable(this);
+    SLib_marker_table_* m = f17();
     if (m == 0 || m->length == 0) return lbl_8054F060;
-    unsigned long pos = ((unsigned long (*)(void*, long))VSLOT(this, 0x20))(this, 1);
-    return (float)pos / (float)m->length;
+    float pos = f6(1);
+    return pos / (float)m->length;
 }
 
-// NONMATCHING: 94% register allocation in the float division (logic verified)
 float SLib_instance::f_GetTotalTime() {
     if (SLF(unsigned long, 0x10) != 0) return lbl_8054F080;
-    if (MarkerTable(this) == 0) return lbl_8054F060;
-    SLib_marker_table_* m = MarkerTable(this);
-    return (float)m->endTime / (float)m->length;
+    if (f17() == 0) return lbl_8054F060;
+    SLib_marker_table_* m = f17();
+    float t = m->endTime;
+    return t / (float)m->length;
 }
 
-// NONMATCHING: 81% branch layout of the flag test (logic verified)
 long SLib_instance::u_GetLfeRank() const {
     char* c = *(char**)((char*)this + 0x0C);
     char* o = *(char**)(c + 0x08);
     if (o == 0) return -1;
     if (*(unsigned short*)(o + 0x42) < 3) return -1;
     unsigned long f = *(unsigned long*)(o + 0x48);
-    if ((f & 0x08) == 0) return -1;
-    return 2 + ((f & 0x04) != 0);
+    if (f & 0x08) return 2 + ((f & 0x04) != 0);
+    return -1;
 }
 
 // Sets the play delay: 0.0 clears it (leaving the RqState(1) path), otherwise delay + time since the time base stamp.
-// NONMATCHING: 82% register allocation around the time-base subtraction (logic verified)
+// NONMATCHING: 99.9% byte-identical; only the relocation name differs (lbl_8054DBA4 vs lbl_8054DBA0+4 of the u64 stamp)
 extern "C" void fn_801C6F48(char* self, float delay) {
     if (delay == lbl_8054F060) {
         if (*(float*)(self + 0x194) != lbl_8054F060) {
@@ -510,10 +540,8 @@ extern "C" void fn_801C6F48(char* self, float delay) {
         }
         *(float*)(self + 0x194) = lbl_8054F060;
     } else {
-        unsigned long long now = OSGetTime();
-        unsigned long long base = ((unsigned long long)lbl_8054DBA0 << 32) | lbl_8054DBA4;
-        double t = fn_802A67C8(now - base);
-        *(float*)(self + 0x194) = delay + (float)(lbl_8054DBD0 * t);
+        unsigned long long base = lbl_8054DBA0;
+        *(float*)(self + 0x194) = delay + (float)(lbl_8054DBD0 * fn_802A67C8(OSGetTime() - base));
     }
 }
 
@@ -527,17 +555,21 @@ void SLib_instance::SetPriority(unsigned short p) {
     lbl_8054E010 = 1;
 }
 
-// NONMATCHING: 97% tail call register allocation (logic verified)
 void SLib_instance::I_Destroy() {
-    ((void (*)(void*))VSLOT(this, 0x70))(this);
+    f26();
 }
 
-// NONMATCHING: 49% stack layout and float conversions via unsigned bias (logic verified)
+// Average data rate of the stream: channels (+0x1E0) * current frequency * (data size / length) / 1024, rounded.
 long SLib_instance::u_GetAverageDataRate() const {
-    unsigned long prod = (unsigned long)*(unsigned short*)((char*)this + 0x1E0) * (unsigned long)u_GetCurrFreq();
-    SLib_marker_table_* m = MarkerTable((void*)this);
-    if (m == 0) return 0;
-    float rate = (float)prod;
-    float v = lbl_8054F0DC + rate * ((float)m->field58 / (float)m->endTime) * lbl_8054F360;
-    return (long)v;
+    long rate = 0;
+    unsigned long n = SLF(unsigned short, 0x1E0);
+    unsigned long fr = u_GetCurrFreq();
+    float f = (float)(fr * n);
+    SLib_marker_table_* m = ((SLib_instance*)this)->f17();
+    if (m != 0) {
+        float a = m->field58;
+        float r = f * (a / (float)m->endTime) / 1024.0f;
+        rate = (long)(0.5f + r);
+    }
+    return rate;
 }

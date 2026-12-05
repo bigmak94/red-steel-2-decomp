@@ -68,7 +68,7 @@ extern "C" void fn_800FED64(TXT_tt_TextEval_* eval, long* wstr, long* ok);
 extern "C" long fn_801B5988(SUB* s, float f);
 extern "C" long fn_801B5990(SUB* s, TXT_tt_TextEval_* eval);
 extern "C" void fn_801B6388(SUB* s, unsigned long flag);
-extern "C" void fn_801B63B4(SUB* s, double f);
+extern "C" void fn_801B63B4(SUB* s, float f);
 extern "C" void* fn_801B653C(SUB* s, long line);
 extern "C" long fn_801B6698(SUB* s);
 extern "C" void fn_801B66C8(SUB* s, float f);
@@ -98,15 +98,15 @@ extern "C" void fn_801B6388(SUB* s, unsigned long flag) {
     else s->state = 1;
 }
 
-// NONMATCHING: 82% frsp of the double argument is emitted before the time store (target stores first)
 // SetTime: negative time is an error; otherwise store it and look up the current message block.
-extern "C" void fn_801B63B4(SUB* s, double f) {
+// The lookup takes the stored field (re-read as s->time): passing f directly schedules the frsp before the store.
+extern "C" void fn_801B63B4(SUB* s, float f) {
     if (f < lbl_8054F060) {
         fn_800068C0("[SUB]ERR0002: SetTime : you can't set a negative value for the elapsed time...\n");
         return;
     }
     s->time = f;
-    s->curIdx = s->u32_GetMessageBlockIndexFromTime(f, (unsigned long)-1);
+    s->curIdx = s->u32_GetMessageBlockIndexFromTime(s->time, (unsigned long)-1);
 }
 
 SUB::MessageBlock* SUB::p_GetCurrentMessageBlock() {
@@ -114,23 +114,24 @@ SUB::MessageBlock* SUB::p_GetCurrentMessageBlock() {
     return 0;
 }
 
-// NONMATCHING: 92% register scheduling of the best-index and sentinel loads in the loop
 // Index of the message block that is playing at time t, searching from cur (or from 0 when cur is -1).
 unsigned long SUB::u32_GetMessageBlockIndexFromTime(float t, unsigned long cur) {
     unsigned long count = msgs.count;
     if (count == 0) return (unsigned long)-1;
+    unsigned long i;
     unsigned long best = (unsigned long)-1;
-    unsigned long i = (cur + 1) ? cur : 0;
-    float none = lbl_8054F080;
+    i = (cur + 1) ? cur : 0;
     for (; i < count; i++) {
         if (t >= GetLineStartingTime(i)) {
-            if (none == GetLineDuration(i)) {
-                best = i;
-            } else {
+            if (-1.0f != GetLineDuration(i)) {
                 float d = GetLineDuration(i);
-                if (t > d + GetLineStartingTime(i)) best = (unsigned long)-1;
-                else best = i;
+                float st = GetLineStartingTime(i);
+                if (t > st + d) {
+                    best = (unsigned long)-1;
+                    continue;
+                }
             }
+            best = i;
         } else {
             break;
         }
@@ -182,91 +183,139 @@ extern "C" void fn_801B66C8(SUB* s, float f) {
     s->scale = f;
 }
 
-// NONMATCHING: 87% each key is built as lis/addis/subi in the target, folded to two instructions here
-// Script-VM registry: 16 natives, each stored as {fn, key, 0} and registered under key 0x0960FFFF + i * 0x10000.
+// Script native registration: 16 natives into the registry lbl_804B2904, type 0x0960 + i, object id 0xFFFF (any).
+// The key is built in two steps in the record (type << 16, then += id): written in one expression the
+// compiler folds the constant (lis 0x961; subi) instead of the target's lis 0x960; addis 1; subi 1.
 extern "C" void fn_801B66D0(void) {
-    SUB_tt_ScriptReg r0;
-    SUB_tt_ScriptReg r1;
-    SUB_tt_ScriptReg r2;
-    SUB_tt_ScriptReg r3;
-    SUB_tt_ScriptReg r4;
-    SUB_tt_ScriptReg r5;
-    SUB_tt_ScriptReg r6;
-    SUB_tt_ScriptReg r7;
-    SUB_tt_ScriptReg r8;
-    SUB_tt_ScriptReg r9;
-    SUB_tt_ScriptReg r10;
-    SUB_tt_ScriptReg r11;
-    SUB_tt_ScriptReg r12;
-    SUB_tt_ScriptReg r13;
-    SUB_tt_ScriptReg r14;
-    SUB_tt_ScriptReg r15;
-    memset(&r0, 0, 12);
-    r0.fn = (void*)fn_801B6A78;
-    r0.key = (0x0960 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r0.key, &r0);
-    memset(&r1, 0, 12);
-    r1.fn = (void*)fn_801B6AB8;
-    r1.key = (0x0961 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r1.key, &r1);
-    memset(&r2, 0, 12);
-    r2.fn = (void*)fn_801B6B4C;
-    r2.key = (0x0962 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r2.key, &r2);
-    memset(&r3, 0, 12);
-    r3.fn = (void*)fn_801B6BF0;
-    r3.key = (0x0963 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r3.key, &r3);
-    memset(&r4, 0, 12);
-    r4.fn = (void*)fn_801B6C48;
-    r4.key = (0x0964 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r4.key, &r4);
-    memset(&r5, 0, 12);
-    r5.fn = (void*)COM_Callback_Validate;
-    r5.key = (0x0965 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r5.key, &r5);
-    memset(&r6, 0, 12);
-    r6.fn = (void*)fn_801B6D08;
-    r6.key = (0x0966 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r6.key, &r6);
-    memset(&r7, 0, 12);
-    r7.fn = (void*)fn_801B6CC8;
-    r7.key = (0x0967 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r7.key, &r7);
-    memset(&r8, 0, 12);
-    r8.fn = (void*)fn_801B6D44;
-    r8.key = (0x0968 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r8.key, &r8);
-    memset(&r9, 0, 12);
-    r9.fn = (void*)fn_801B6DE4;
-    r9.key = (0x0969 << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r9.key, &r9);
-    memset(&r10, 0, 12);
-    r10.fn = (void*)fn_801B6E18;
-    r10.key = (0x096A << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r10.key, &r10);
-    memset(&r11, 0, 12);
-    r11.fn = (void*)fn_801B6E6C;
-    r11.key = (0x096B << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r11.key, &r11);
-    memset(&r12, 0, 12);
-    r12.fn = (void*)fn_801B6F10;
-    r12.key = (0x096C << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r12.key, &r12);
-    memset(&r13, 0, 12);
-    r13.fn = (void*)fn_801B6EB4;
-    r13.key = (0x096D << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r13.key, &r13);
-    memset(&r14, 0, 12);
-    r14.fn = (void*)fn_801B6F68;
-    r14.key = (0x096E << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r14.key, &r14);
-    memset(&r15, 0, 12);
-    r15.fn = (void*)fn_801B6FC0;
-    r15.key = (0x096F << 16) + 0x10000 - 1;
-    fn_80025B18(lbl_804B2904, r15.key, &r15);
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6A78;
+        r.key = 0x0960 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6AB8;
+        r.key = 0x0961 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6B4C;
+        r.key = 0x0962 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6BF0;
+        r.key = 0x0963 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6C48;
+        r.key = 0x0964 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)COM_Callback_Validate;
+        r.key = 0x0965 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6D08;
+        r.key = 0x0966 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6CC8;
+        r.key = 0x0967 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6D44;
+        r.key = 0x0968 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6DE4;
+        r.key = 0x0969 << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6E18;
+        r.key = 0x096A << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6E6C;
+        r.key = 0x096B << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6F10;
+        r.key = 0x096C << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6EB4;
+        r.key = 0x096D << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6F68;
+        r.key = 0x096E << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
+    {
+        SUB_tt_ScriptReg r;
+        memset(&r, 0, 12);
+        r.fn = (void*)fn_801B6FC0;
+        r.key = 0x096F << 16;
+        r.key += 0xFFFF;
+        fn_80025B18(lbl_804B2904, r.key, &r);
+    }
 }
-
 
 extern "C" char* fn_801B6A78(char* pc) {
     fn_8007E434(SUB_Instance()->Play());

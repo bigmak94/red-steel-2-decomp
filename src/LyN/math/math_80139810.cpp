@@ -7,7 +7,13 @@
 #include "LyN/lyn.h"
 
 struct MTH_tt_Box { float v[9]; };             // 0x24 bytes: three vectors
-struct MTH_tt_TrMatrix;
+// TrMatrix: current matrix (0x00), base rotation (0x40), position (0x80), flags (0x8C).
+struct MTH_tt_TrMatrix {
+    MTH_tt_Matrix44 m;
+    MTH_tt_Matrix44 base;
+    MTH_tt_Vector3 pos;
+    unsigned long flags;
+};
 struct SnP_Reference;
 struct K3D_geometric;
 struct K3D_Scene;
@@ -203,20 +209,17 @@ extern "C" COB* __ct__3COBFv(COB* self) {
     return self;
 }
 
-// NONMATCHING: 82% heap/size register allocation around fn_802CC540 result
 COB* COB::spo_GetNewCOBInstance(OBJ* o, MDF* m) {
     COB* c;
     if (m) {
         c = (COB*)m;
     } else {
-        void* t = fn_802CC540(0);
+        unsigned long* tab = (unsigned long*)fn_802CC540(0);
         char* heap = lbl_804A807C;
-        unsigned long k = 0;
-        if (t) k = ((unsigned long*)t)[*(unsigned long*)(heap + 0x388)];
-        unsigned long flags = *(unsigned long*)(heap + k * 0x2c + 0x3c);
-        void* p = fn_800400DC(heap, 0x98, flags);
-        c = (COB*)p;
-        if (p) c = __ct__3COBFv((COB*)p);
+        unsigned long idx = tab ? tab[*(unsigned long*)(heap + 0x388)] : 0;
+        void* user = *(void**)(heap + idx * 0x2c + 0x3c);
+        c = (COB*)fn_800400DC(heap, 0x98, (unsigned long)user);
+        if (c) c = __ct__3COBFv(c);
     }
     c->obj = o;
     c->ref = 0;
@@ -298,14 +301,11 @@ extern "C" void fn_80139D84(COB* self) {
 }
 
 // fn_80139D8C: copies the 0x8C-byte record of the sub-table into out; returns 1 when a record exists.
-// NONMATCHING: 89% out-of-line memcpy block placement
 extern "C" long fn_80139D8C(COB* self, unsigned long a, void* out) {
     void* src = fn_80025A9C(&self->sub7c, a, 0);
-    if (src) {
-        memcpy(out, src, 0x8c);
-        return 1;
-    }
-    return 0;
+    if (!src) return 0;
+    memcpy(out, src, 0x8c);
+    return 1;
 }
 
 // NONMATCHING: 99.6% vtable pointer load scheduled earlier than the target
@@ -507,4 +507,46 @@ long COB_ComputeAlphaBeta(
     return 1;
 }
 
-// COB_Mesh_BarycentricData (0x8013A614, 428 bytes, D0235): not attempted (3x4 transform built from the cross product, needs the TrMatrix layout).
+void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* s);
+void MTH_TrMatrixVec3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
+extern "C" void* memset(void* d, int c, unsigned long n);
+
+// Builds the frame (axes u, v = w x u, w; origin o), inverts it and expresses the three triangle points
+// (*pa, *pb, *pc) and two more points (q0, q1, without the translation) in that local frame.
+// Paired-single copies with compiler-allocated registers (the target renames and forwards them).
+#define COB_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _b, _a;     asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _b, 8(_d), 1, 0 } }
+#define COB_Mat44CopyR(d, s) { register MTH_tt_Matrix44* _d = (d); register const MTH_tt_Matrix44* _s = (s);     register float c7, c6, c5, c4, c3, c2, c1, c0;     asm { psq_l c0, 0x0(_s), 0, 0; psq_l c1, 0x8(_s), 0, 0; psq_l c2, 0x10(_s), 0, 0; psq_l c3, 0x18(_s), 0, 0;           psq_l c4, 0x20(_s), 0, 0; psq_l c5, 0x28(_s), 0, 0; psq_l c6, 0x30(_s), 0, 0; psq_l c7, 0x38(_s), 0, 0;           psq_st c0, 0x0(_d), 0, 0; psq_st c1, 0x8(_d), 0, 0; psq_st c2, 0x10(_d), 0, 0; psq_st c3, 0x18(_d), 0, 0;           psq_st c4, 0x20(_d), 0, 0; psq_st c5, 0x28(_d), 0, 0; psq_st c6, 0x30(_d), 0, 0; psq_st c7, 0x38(_d), 0, 0 } }
+
+void COB_Mesh_BarycentricData(
+        const MTH_tt_Vector3* o, MTH_tt_Vector3* u, MTH_tt_Vector3* v, MTH_tt_Vector3* w,
+        MTH_tt_Vector3* la, MTH_tt_Vector3* lb, MTH_tt_Vector3* lc,
+        MTH_tt_Vector3** pa, MTH_tt_Vector3** pb, MTH_tt_Vector3** pc,
+        MTH_tt_Vector3* lq0, MTH_tt_Vector3* lq1, const MTH_tt_Vector3* q0, const MTH_tt_Vector3* q1) {
+    MTH_tt_TrMatrix m;
+    MTH_tt_TrMatrix inv;
+    MTH_Vec3CrossProduct(v, w, u);
+    memset(&m, 0, sizeof(m));
+    m.base.m[3][3] = 1.0f;
+    m.base.m[2][2] = 1.0f;
+    m.base.m[1][1] = 1.0f;
+    m.base.m[0][0] = 1.0f;
+    m.m.m[3][3] = 1.0f;
+    m.m.m[2][2] = 1.0f;
+    m.m.m[1][1] = 1.0f;
+    m.m.m[0][0] = 1.0f;
+    COB_VecCopyR(&m.pos, o);
+    COB_VecCopyR((MTH_tt_Vector3*)m.base.m[0], u);
+    COB_VecCopyR((MTH_tt_Vector3*)m.base.m[1], v);
+    COB_VecCopyR((MTH_tt_Vector3*)m.base.m[2], w);
+    COB_Mat44CopyR(&m.m, &m.base);
+    MTH_TrMatrixInvert(&inv, &m);
+    MTH_TrMatrixVec3Transform(la, &inv, *pa);
+    MTH_Vec3AddEqual(la, &inv.pos);
+    MTH_TrMatrixVec3Transform(lb, &inv, *pb);
+    MTH_Vec3AddEqual(lb, &inv.pos);
+    MTH_TrMatrixVec3Transform(lc, &inv, *pc);
+    MTH_Vec3AddEqual(lc, &inv.pos);
+    MTH_TrMatrixVec3Transform(lq0, &inv, q0);
+    MTH_TrMatrixVec3Transform(lq1, &inv, q1);
+}

@@ -6,9 +6,10 @@
 struct CFG_Target;
 struct BIG_S;
 
-struct i64_ {
+struct i64_ {                          // 64-bit file position (BIG); has an inline operator= (__as__4i64_FRC4i64_)
     unsigned long hi;
     unsigned long lo;
+    i64_& operator=(const i64_& o) { hi = o.hi; lo = o.lo; return *this; }
 };
 
 struct CFG_LinkedName {                // 8 bytes, allocated from lbl_804A807C
@@ -49,7 +50,7 @@ extern "C" int sprintf(char* dst, const char* fmt, ...);
 extern "C" void fn_80040488(void* heap, void* p);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_800068C0(const char* fmt, ...);
-extern "C" void* fn_8002ACD8(void* self, i64_* pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
+extern "C" void* fn_8002ACD8(void* self, i64_ pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
 extern "C" i64_ fn_8002B628(void* self, unsigned long key);
 int STD_strncmp(const char* a, const char* b, int n);
 void CFG_Destroy(unsigned long keepUser);
@@ -222,25 +223,29 @@ long CFG_b_KeywordIsReserved(char* s) {
     return 0;
 }
 
-// NONMATCHING: 83% three i64 temporaries on the stack (target frame 0x40) and string literals pooled at their own addresses
-void CFG_Load(BIG_S* file, unsigned long flag) {
+// loads the CFG text of BIG key `key` (BIG::i64_KeySearchPos + BIG::p_ReadFileTmpWPos), warns about #define/#undef
+// of reserved platform keywords, defines the platform name (WII) and builds the variable / shadow tables
+void CFG_Load(BIG_S* file, unsigned long key) {
+    char* name;
+    char* p;
+    char* buf;
     CFG_Destroy(1);
-    i64_ pos = fn_8002B628(file, flag);
+    i64_ pos;
+    pos = fn_8002B628(file, key);
     unsigned long size;
-    char* buf = (char*)fn_8002ACD8(file, &pos, &size, 0, 0);
+    buf = (char*)fn_8002ACD8(file, pos, &size, 0, 0);
     lbl_8054DC88 = (char*)fn_8001CBD8(lbl_804A807C, size + 1);
     memcpy(lbl_8054DC88, buf, size + 1);
+    p = lbl_8054DC88;
     lbl_8054DC98 = 0;
-    char* p = lbl_8054DC88;
     if (p != 0) {
         long state = 0;
         while (*p != 0) {
             if (state != 0) {
-                while (*p != 0) {
-                    if (*p == '\n') {
-                        p++;
-                        break;
-                    }
+                while (*p != 0 && *p != '\n') {
+                    p++;
+                }
+                if (*p == '\n') {
                     p++;
                 }
                 state = 0;
@@ -250,18 +255,23 @@ void CFG_Load(BIG_S* file, unsigned long flag) {
                 }
                 if (*p == '#') {
                     if (STD_strncmp(p + 1, "define", 6) == 0) {
-                        char* name = CFG_GetDefineName(p + 7);
+                        name = CFG_GetDefineName(p + 7);
                         if (CFG_b_KeywordIsReserved(name) != 0) {
                             fn_800068C0("[ConFiG]ERR0000: Users can not use #define/#undef with reserved keyword \"%s\".\n", name);
                         }
+                        state = 1;
                     } else if (STD_strncmp(p + 1, "undef", 5) == 0) {
-                        char* name = CFG_GetDefineName(p + 6);
+                        name = CFG_GetDefineName(p + 6);
                         if (CFG_b_KeywordIsReserved(name) != 0) {
                             fn_800068C0("[ConFiG]ERR0000: Users can not use #define/#undef with reserved keyword \"%s\".\n", name);
                         }
+                        state = 1;
+                    } else {
+                        state = 1;
                     }
+                } else {
+                    state = 1;
                 }
-                state = 1;
             }
         }
     }
@@ -270,26 +280,27 @@ void CFG_Load(BIG_S* file, unsigned long flag) {
     CFG_GenerateShadowTable();
 }
 
-// NONMATCHING: 99% register allocation of the two loop counters
 void CFG_Destroy(unsigned long keepUser) {
+    CFG_Target* t;
+    unsigned long j;
+    unsigned long i;
     if (lbl_8054DC88 != 0) {
         fn_800403C4(lbl_804A807C, lbl_8054DC88);
     }
     lbl_8054DC88 = 0;
-    unsigned long i = 0;
-    for (; i < lbl_8054DC8C; i++) {
+    for (i = 0; i < lbl_8054DC8C; i++) {
         __dt__14CFG_LinkedNameFv(CFG_apst_Define[i], 1);
         CFG_apst_Define[i] = 0;
     }
     lbl_8054DC8C = 0;
-    for (i = 0; i < lbl_8054DC9C; i++) {
-        CFG_Target* t = CFG_apst_Target[i];
+    for (j = 0; j < lbl_8054DC9C; j++) {
+        t = CFG_apst_Target[j];
         if (t != 0) {
             fn_800403C4(lbl_804A807C, t->full);
             __dt__14CFG_LinkedNameFv((CFG_LinkedName*)t, 0);
             fn_800403C4(lbl_804A807C, t);
         }
-        CFG_apst_Target[i] = 0;
+        CFG_apst_Target[j] = 0;
     }
     lbl_8054DC9C = 0;
     lbl_8054DC98 = 0;
@@ -302,6 +313,7 @@ void CFG_Destroy(unsigned long keepUser) {
         lbl_8054DC94 = 0;
     }
 }
+
 
 // the identifier after "#define " / "#undef ": copied (alnum or '_') into CFG_sz_String
 char* CFG_GetDefineName(char* p) {
@@ -323,7 +335,6 @@ char* CFG_GetDefineName(char* p) {
 
 // scans the loaded CFG text: applies #define/#undef/#ifdef/#else/#endif/#begintarget/#endtarget on the way and
 // returns the value after the first "key=value" line of the text (NULL when absent)
-// NONMATCHING: 90% branch layout of the directive chain (same logic; literal strings pooled at their own addresses)
 char* CFG_pz_FindKeywordParam(const char* key, unsigned long* flag, char** a, char** b) {
     if (flag != 0) {
         *flag = 0;
@@ -341,10 +352,14 @@ char* CFG_pz_FindKeywordParam(const char* key, unsigned long* flag, char** a, ch
     if (len == 0) {
         return 0;
     }
-    long skip = 0;
-    long depth = 0;
-    long ok = 1;
-    long state = 0;
+    long depth;
+    long skip;
+    long ok;
+    long state;
+    state = 0;
+    skip = 0;
+    ok = 1;
+    depth = 0;
     while (*text != 0) {
         if (state != 0) {
             while (*text != 0 && *text != '\n') {
@@ -359,7 +374,6 @@ char* CFG_pz_FindKeywordParam(const char* key, unsigned long* flag, char** a, ch
         while (*text == ' ' || *text == '\t') {
             text++;
         }
-        state = 1;
         if (*text == '#') {
             if (STD_strncmp(text + 1, "define", 6) == 0) {
                 CFG_Define(CFG_GetDefineName(text + 7));
@@ -377,16 +391,20 @@ char* CFG_pz_FindKeywordParam(const char* key, unsigned long* flag, char** a, ch
                 if (skip != 0) {
                     skip++;
                 } else {
-                    long found = 0;
+                    long found;
                     char* name = CFG_GetDefineName(text + 6);
-                    if (name != 0) {
+                    if (name == 0) {
+                        found = 0;
+                    } else {
                         for (unsigned long i = 0; i < lbl_8054DC8C; i++) {
                             if (STD_strcmp(CFG_apst_Define[i]->name, name) == 0) {
                                 found = 1;
-                                break;
+                                goto done;
                             }
                         }
+                        found = 0;
                     }
+                done:
                     if (found == 0) {
                         skip = 1;
                     }
@@ -404,46 +422,43 @@ char* CFG_pz_FindKeywordParam(const char* key, unsigned long* flag, char** a, ch
                 ok = CFG_EndTarget();
                 text += 10;
             }
-        } else {
-            char c = *text;
-            if (skip == 0 && ok != 0 && !(c == '/' && text[1] == '/')) {
-                if ((unsigned char)(c - 'a') <= 25 || (unsigned char)(c - 'A') <= 25 || c == '<') {
-                    if (STD_strncmp(text, key, (int)len) == 0) {
-                        if (a != 0) {
-                            *a = text;
-                        }
-                        lbl_8054DC90 = text;
-                        text += len;
-                        long eq = 0;
-                        for (;;) {
-                            if (*text == '=') {
-                                eq = 1;
-                                break;
-                            }
-                            if (*text == '\n' || *text == 0) {
-                                break;
-                            }
-                            text++;
-                        }
-                        if (eq != 0) {
-                            text++;
-                            while (*text == ' ' || *text == '\t') {
-                                text++;
-                            }
-                            if (b != 0) {
-                                *b = text;
-                            }
-                            if (*text == '\n' || *text == 0) {
-                                return 0;
-                            }
-                            if (flag != 0) {
-                                *flag = (depth != 0);
-                            }
-                            return text;
-                        }
+            state = 1;
+        } else if (skip != 0) {
+            state = 1;
+        } else if (ok == 0) {
+            state = 1;
+        } else if (*text == '/' && text[1] == '/') {
+            state = 1;
+        } else if ((unsigned char)(*text - 'a') <= 25 || (unsigned char)(*text - 'A') <= 25 || *text == '<') {
+            if (STD_strncmp(text, key, (int)len) == 0) {
+                if (a != 0) {
+                    *a = text;
+                }
+                lbl_8054DC90 = text;
+                text += len;
+                while (*text != '\n' && *text != '=' && *text != 0) {
+                    text++;
+                }
+                if (*text == '=') {
+                    text++;
+                    while (*text == ' ' || *text == '\t') {
+                        text++;
                     }
+                    if (b != 0) {
+                        *b = text;
+                    }
+                    if (*text == '\n' || *text == 0) {
+                        return 0;
+                    }
+                    if (flag != 0) {
+                        *flag = (depth != 0);
+                    }
+                    return text;
                 }
             }
+            state = 1;
+        } else {
+            state = 1;
         }
     }
     if (a != 0) {
@@ -452,12 +467,11 @@ char* CFG_pz_FindKeywordParam(const char* key, unsigned long* flag, char** a, ch
     return 0;
 }
 
-// NONMATCHING: 97% register allocation of v and the hex pointer
 // CFG_GetKey: "0x..." hex value (up to 8 digits) of the keyword parameter, *out = 1 when the key exists
 long CFG_GetKey(const char* key, unsigned long* out) {
-    char* p;
+    char* q;
     unsigned long v = 0;
-    p = CFG_pz_FindKeywordParam(key, 0, 0, 0);
+    char* p = CFG_pz_FindKeywordParam(key, 0, 0, 0);
     if (out != 0) {
         *out = 0;
     }
@@ -468,17 +482,18 @@ long CFG_GetKey(const char* key, unsigned long* out) {
         if (*p != '0') {
             return 0;
         }
-        char* q = p + 2;
+        q = p + 2;
         if (p[1] != 'x') {
             return 0;
         }
+        v = 0;
         long k = 7;
         do {
             char c = STD_toupper(*q++);
             if ((unsigned long)(c - '0') <= 9) {
-                v = (v << 4) + c - 0x30;
+                v = c + (v << 4) - '0';
             } else if ((unsigned long)(c - 'A') <= 5) {
-                v = (v << 4) + c - 0x37;
+                v = c + (v << 4) - 0x37;
             } else {
                 break;
             }
@@ -487,7 +502,7 @@ long CFG_GetKey(const char* key, unsigned long* out) {
     return v;
 }
 
-// NONMATCHING: 99% register allocation of the digit loop
+// integer value of a keyword (R4: CFG_GetVal): decimal digits; *out = 1 when the key exists
 extern "C" long fn_8002F8E4(const char* key, unsigned long* out) {
     unsigned long v = 0;
     if (out != 0) {
@@ -501,8 +516,7 @@ extern "C" long fn_8002F8E4(const char* key, unsigned long* out) {
         *out = 1;
     }
     while ((unsigned char)(*p - '0') <= 9) {
-        char c = *p++;
-        v = (unsigned long)(c + v * 10 - 0x30);
+        v = (*p++ - '0') + v * 10;
     }
     return v;
 }
@@ -518,8 +532,8 @@ char* CFG_GetVariable(const char* name) {
     return s;
 }
 
-// float value of a keyword: optional '-', integer digits, optional '.' fraction digits
-// NONMATCHING: 88% float loop layout and constant scheduling (the fraction scale is kept in a register differently)
+// float value of a keyword (R4: CFG_f32_GetVal): optional '-', integer digits, optional '.' fraction digits;
+// *out = 1 when the key exists. Note: the char after the integer part is always skipped (even when it is not '.').
 extern "C" float fn_8002FA0C(const char* key, unsigned long* out) {
     float scale = 0.1f;
     unsigned long v = 0;
@@ -538,19 +552,14 @@ extern "C" float fn_8002FA0C(const char* key, unsigned long* out) {
         p++;
         neg = 1;
     }
-    char c = *p;
-    while ((unsigned char)(c - 0x30) <= 9) {
-        p++;
-        v = (unsigned long)(c + v * 10 - 0x30);
-        c = *p;
+    while ((unsigned char)(*p - '0') <= 9) {
+        v = (*p++ - '0') + v * 10;
     }
     float f = (float)v;
-    char* q = p + 1;
-    if (c == 0x2E) {
-        while (*q >= 0x30 && *q <= 0x39) {
-            f += (float)(*q - 0x30) * scale;
+    if (*p++ == '.') {
+        while (*p >= '0' && *p <= '9') {
+            f += (float)(*p++ - '0') * scale;
             scale *= 0.1f;
-            q++;
         }
     }
     if (neg != 0) {
@@ -559,7 +568,7 @@ extern "C" float fn_8002FA0C(const char* key, unsigned long* out) {
     return f;
 }
 
-// NONMATCHING: 91% copy-loop layout (the target tests the terminators at the loop bottom) and literal pooling
+// value string of a keyword copied into CFG_sz_String up to end of line / "//" comment; *len = length + 1
 char* CFG_GetStringTmp(const char* key, unsigned long* len) {
     CFG_sz_String[0] = 0;
     char* p = CFG_pz_FindKeywordParam(key, 0, 0, 0);
@@ -567,15 +576,11 @@ char* CFG_GetStringTmp(const char* key, unsigned long* len) {
         return 0;
     }
     unsigned long n = 0;
-    char c = *p;
-    while (c != 0 && c != '\n' && c != '\r') {
-        if (c == '/' && p[1] == '/') {
+    while (*p != 0 && *p != '\n' && *p != '\r') {
+        if (*p == '/' && p[1] == '/') {
             break;
         }
-        CFG_sz_String[n] = c;
-        n++;
-        p++;
-        c = *p;
+        CFG_sz_String[n++] = *p++;
     }
     CFG_sz_String[n++] = 0;
     if (len != 0) {
@@ -585,34 +590,30 @@ char* CFG_GetStringTmp(const char* key, unsigned long* len) {
 }
 
 // next "<...>" token of the cursor lbl_8054DCA0, copied with its brackets into CFG_sz_String2
-// NONMATCHING: 96% loop layout and register allocation of the copy loop
 char* CFG_FindNextVariable() {
     char* p = lbl_8054DCA0;
     char* out = CFG_sz_String2;
+    char c;
     if (p == 0 || *p == 0) {
         return 0;
     }
-    char c = *p;
-    while (c != '<') {
-        if (c == 0) {
+    while (*p != '<') {
+        if (*p == 0) {
             return 0;
         }
         p++;
         lbl_8054DCA0 = p;
-        c = *p;
     }
     unsigned long n = 0x100;
     p = lbl_8054DCA0;
     do {
-        *out = *p;
-        p++;
-        out++;
+        *out++ = *p++;
+        n--;
         lbl_8054DCA0 = p;
         c = *p;
         if (c == 0) {
             return 0;
         }
-        n--;
         if (n == 0) {
             return 0;
         }

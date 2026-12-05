@@ -352,10 +352,10 @@ extern "C" void fn_801B7764(SLib* self, void* id) {
     }
 }
 
-// NONMATCHING: 89% extra trailing blr after the tail-call vf22 (CodeWarrior keeps a dead blr)
+// NONMATCHING: 94.8% logic verified; only a dead trailing blr after the vf22 tail call (same as fn_801657A4)
 extern "C" long fn_801B7A9C(SLib_instance* p) {
-    if (p->x1c != 0) return 4;
-    if (0.0f != p->x194) return 1;
-    if (p->x18 == 1) return 1;
-    return p->vf22();
+    if (p->x1c) return 4;
+    else if (p->x194) return 1;
+    else if (p->x18 == 1) return 1;
+    else return p->vf22();
 }

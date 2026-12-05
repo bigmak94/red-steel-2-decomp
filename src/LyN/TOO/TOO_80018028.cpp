@@ -13,8 +13,20 @@ struct MTH_tt_Sphere { MTH_tt_Vector3 center; float radius; };  // center 0x00, 
 struct MTH_tt_Box { MTH_tt_Vector3 c; MTH_tt_Vector3 mn; MTH_tt_Vector3 mx; };
 struct MTH_tt_HVecBox { MTH_tt_Vector3 a; MTH_tt_Vector3 b; };
 
-struct BV_OOBox {
-    char base[0x10];
+// Virtual slots used here: 2 (vptr+0x10) set from an AA box, 14 (+0x40) ToAABox(tr, Box&), 15 (+0x44) ToAABox(tr, HVecBox&).
+class BV_OOBox {
+public:
+    unsigned long kind;      // 0x00 (vptr follows at 0x04)
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2_SetFromBox(const MTH_tt_Box& box);
+    virtual void vf3();  virtual void vf4();  virtual void vf5();  virtual void vf6();  virtual void vf7();
+    virtual void vf8();  virtual void vf9();  virtual void vf10(); virtual void vf11(); virtual void vf12();
+    virtual void vf13();
+    virtual void vf14_ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_Box& box) const;
+    virtual void vf15_ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_HVecBox& hb) const;
+    unsigned long flags;     // 0x08
+    unsigned long refs;      // 0x0C
     MTH_tt_Vector3 center;   // 0x10
     MTH_tt_Vector3 size;     // 0x1C
     void GetWorldCenter(MTH_tt_Vector3& out, const MTH_tt_TrMatrix& tr) const;
@@ -103,26 +115,35 @@ bool BV_OOBox::b_ComputeAlmostSphere() const {
     return r1 < 0.2f && r2 < 0.2f;
 }
 
-// NONMATCHING: 80% register allocation and branch layout of the min/max loop
 void BV_OOBox::ComputeFromPoints(const MTH_tt_Vector3* pts, unsigned int n) {
     MTH_tt_Box box;
     if (n == 0) {
         fn_80017540(&box.mn, 0.0f, 0.0f, 0.0f);
         fn_80017540(&box.mx, 0.0f, 0.0f, 0.0f);
     } else {
-        box.mn = pts[0];
-        box.mx = pts[0];
+        register const MTH_tt_Vector3* _s = pts;
+        register MTH_tt_Vector3* _mn = &box.mn;
+        register MTH_tt_Vector3* _mx = &box.mx;
+        register float z, xy;
+        asm {
+            psq_l xy, 0(_s), 0, 0
+            psq_l z, 8(_s), 1, 0
+            psq_st xy, 0(_mn), 0, 0
+            psq_st z, 8(_mn), 1, 0
+            psq_st xy, 0(_mx), 0, 0
+            psq_st z, 8(_mx), 1, 0
+        }
         for (unsigned int i = 1; i < n; i++) {
             const MTH_tt_Vector3& p = pts[i];
             if (p.x < box.mn.x) box.mn.x = p.x;
-            if (p.y < box.mn.y) box.mn.y = p.y;
-            if (p.z < box.mn.z) box.mn.z = p.z;
             if (p.x > box.mx.x) box.mx.x = p.x;
+            if (p.y < box.mn.y) box.mn.y = p.y;
             if (p.y > box.mx.y) box.mx.y = p.y;
+            if (p.z < box.mn.z) box.mn.z = p.z;
             if (p.z > box.mx.z) box.mx.z = p.z;
         }
     }
-    ((BVOO_Fn2)BVOO_Entry(this, 0x10))(this, &box);
+    vf2_SetFromBox(box);
 }
 
 unsigned long BV_OOBox::u32_Load(char* p) {
@@ -138,16 +159,12 @@ unsigned long BV_OOBox::u32_Load(char* p) {
     return cursor - (unsigned long)p;
 }
 
-// NONMATCHING: 81% early-return chain laid out with bge skips, target uses blt to a shared li 0
 bool BV_OOBox::b_Intersect(const MTH_tt_TrMatrix& tr, const MTH_tt_Box& box) const {
     MTH_tt_Box t;
-    ((BVOO_Fn3)BVOO_Entry(this, 0x40))(this, &tr, &t);
-    if (t.mx.x < box.mn.x) return false;
-    if (t.mn.x > box.mx.x) return false;
-    if (t.mx.y < box.mn.y) return false;
-    if (t.mn.y > box.mx.y) return false;
-    if (t.mx.z < box.mn.z) return false;
-    if (t.mn.z > box.mx.z) return false;
+    vf14_ToAABox(tr, t);
+    if (t.mx.x < box.mn.x || t.mn.x > box.mx.x) return false;
+    if (t.mx.y < box.mn.y || t.mn.y > box.mx.y) return false;
+    if (t.mx.z < box.mn.z || t.mn.z > box.mx.z) return false;
     return true;
 }
 
@@ -260,39 +277,96 @@ void BV_OOBox::ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_HVecBox& hb) const {
     MTH_Vec3Add(&hb.b, &hb.b, &e2);
 }
 
-// NONMATCHING: 0% target is paired-single matrix code (psq_l/ps_madd), not reproduced; logic follows the asm, MulTr treated as opaque
+// M = orthonormal inverse of obb, T = MulTr(tr, tr.pos, M) = this box's frame expressed in obb's frame; then the
+// box centre in that frame (inlined MTH_Matrix44Vertex3Transform), folded into the first octant, minus obb's
+// half extents p.
 void BV_OOBox::GetDistFromOOBox(const MTH_tt_TrMatrix& tr, const MTH_tt_Matrix44& obb, const MTH_tt_Vector3& p,
                                 float& a, float& b) const {
-    // M: transpose of the 3x3 of obb, row 3 = -(translation) rotated; T = MulTr(tr, tr.pos, M).
-    MTH_tt_Matrix44 M, T;
-    M.m[0][0] = obb.m[0][0]; M.m[0][1] = obb.m[1][0]; M.m[0][2] = obb.m[2][0]; M.m[0][3] = 0.0f;
-    M.m[1][0] = obb.m[0][1]; M.m[1][1] = obb.m[1][1]; M.m[1][2] = obb.m[2][1]; M.m[1][3] = 0.0f;
-    M.m[2][0] = obb.m[0][2]; M.m[2][1] = obb.m[1][2]; M.m[2][2] = obb.m[2][2]; M.m[2][3] = 0.0f;
-    M.m[3][0] = -obb.m[3][0];
-    M.m[3][1] = -obb.m[3][1];
-    M.m[3][2] = -obb.m[3][2];
-    M.m[3][3] = 1.0f;
-    MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)M.m[3], &M, (const MTH_tt_Vector3*)M.m[3]);
-    MTH_Matrix33MulTr(&T, &tr.m, &tr.pos, &M);
-
     MTH_tt_Vector3 c, e, lo, hi;
-    c.x = T.m[0][0] * center.x + T.m[1][0] * center.y + T.m[2][0] * center.z + T.m[3][0];
-    c.y = T.m[0][1] * center.x + T.m[1][1] * center.y + T.m[2][1] * center.z + T.m[3][1];
-    c.z = T.m[0][2] * center.x + T.m[1][2] * center.y + T.m[2][2] * center.z + T.m[3][2];
+    MTH_tt_Matrix44 M, T;
+    {   // inlined MTH_Matrix44InvertOrtho(&M, &obb): rows of the 3x3 transposed, column 3 = (0,0,0,1),
+        // row 3 = -translation, then rotated by the transposed 3x3. CW schedules asm with register variables:
+        // the order of the instructions, the reuse of vA/vD/vF/vJ and the declaration order fix the registers.
+        register float* o = (float*)&M;
+        register const float* i = (const float*)&obb;
+        register float* t = (float*)&M + 12;
+        register float vE;
+        register float one = 1.0f;
+        register float z = 0.0f;
+        register float vC, vB, vH, vA, vJ, vK, vD, vF;
+        asm {
+            psq_l vA, 0x0(i), 0, 0
+            psq_l vB, 0x10(i), 0, 0
+            psq_l vC, 0x30(i), 0, 0
+            ps_merge00 vD, vA, vB
+            lfs vE, 0x38(i)
+            ps_merge11 vF, vA, vB
+            psq_l vA, 0x20(i), 0, 0
+            ps_neg vH, vC
+            psq_st vF, 0x10(o), 0, 0
+            ps_merge11 vF, vA, vA
+            fneg vE, vE
+            psq_l vJ, 0x8(i), 0, 0
+            psq_l vK, 0x18(i), 0, 0
+            psq_st vD, 0x0(o), 0, 0
+            ps_merge00 vD, vJ, vK
+            psq_l vJ, 0x28(i), 0, 0
+            stfs z, 0xc(o)
+            stfs z, 0x1c(o)
+            stfs z, 0x2c(o)
+            stfs one, 0x3c(o)
+            psq_st vD, 0x20(o), 0, 0
+            stfs vA, 0x8(o)
+            stfs vF, 0x18(o)
+            stfs vJ, 0x28(o)
+            psq_st vH, 0x0(t), 0, 0
+            stfs vE, 0x38(o)
+        }
+        MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)t, &M, (MTH_tt_Vector3*)t);
+    }
+    MTH_Matrix33MulTr(&T, &tr.m, &tr.pos, &M);
+    {   // inlined MTH_Matrix44Vertex3Transform(&c, &T, &center): c = center * T (3x3) + T row 3
+        register float* o = (float*)&c;
+        register const float* m = (const float*)&T;
+        register const float* vin = (const float*)&center;
+        register float x0, x1, x2, x3, x4, x5, x6, x7;
+        asm {
+            psq_l x7, 0x0(vin), 0, 0
+            psq_l x2, 0x0(m), 0, 0
+            psq_l x5, 0x20(m), 0, 0
+            ps_muls0 x4, x2, x7
+            psq_l x2, 0x10(m), 0, 0
+            psq_l x6, 0x8(vin), 1, 0
+            psq_l x1, 0x30(m), 0, 0
+            ps_madds1 x4, x2, x7, x4
+            psq_l x3, 0x18(m), 1, 0
+            psq_l x0, 0x38(m), 1, 0
+            ps_madds0 x4, x5, x6, x4
+            ps_add x4, x4, x1
+            psq_st x4, 0x0(o), 0, 0
+            psq_l x4, 0x8(m), 1, 0
+            ps_merge00 x2, x4, x3
+            psq_l x3, 0x28(m), 1, 0
+            ps_mul x4, x7, x2
+            ps_mul x2, x6, x3
+            ps_sum0 x1, x4, x3, x4
+            ps_add x1, x2, x1
+            ps_add x0, x1, x0
+            psq_st x0, 0x8(o), 1, 0
+        }
+    }
     MTH_Vec3AbsEqual(&c);
-    fn_80010CE0(&c, &c, &p);
     e.x = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)T.m[0]);
     e.y = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)T.m[1]);
     e.z = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)T.m[2]);
     MTH_Vec3AbsEqual(&e);
+    fn_80010CE0(&c, &c, &p);
     fn_80010CE0(&lo, &c, &e);
     MTH_Vec3Add(&hi, &c, &e);
-    float m = lo.x - lo.y >= 0.0f ? lo.x : lo.y;
-    m = m - lo.z >= 0.0f ? m : lo.z;
-    b = m;
-    m = hi.x - hi.y >= 0.0f ? hi.x : hi.y;
-    m = m - hi.z >= 0.0f ? m : hi.z;
-    a = m;
+    b = (float)__fsel(lo.x - lo.y, lo.x, lo.y);
+    b = (float)__fsel(b - lo.z, b, lo.z);
+    a = (float)__fsel(hi.x - hi.y, hi.x, hi.y);
+    a = (float)__fsel(a - hi.z, a, hi.z);
 }
 
 // NONMATCHING: 92% register allocation; target never reads nVerts/verts
