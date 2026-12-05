@@ -1,0 +1,545 @@
+// SLib instance lists, instance create/destroy and the SLib_prefetch request queue, engine 0x801C8288-0x801C9374, packet D0263.
+// SLib object (char* self): three SLib_instance* lists, each a list object with a vptr at +0 (unused slot), elements
+// 1-based at +4*n (stored at list+4*(count+1) then count++), count at list+0x104:
+//   list A at self+0x8   (count +0x80C, cap 0x200, v01 = count)
+//   list B at self+0x810 (count +0x914, cap 0x40)
+//   list C at self+0x918 (count +0x99C, cap 0x20)
+// SLib_instance: +0x04 owner SLib*, +0x08 flags, +0x0C SLib_file*, +0x10 flag, +0x1C state, +0x228 / +0x22C words.
+// SLib_file: +0x00 id, +0x04 u16 type (2 leaf, 3 group: child array +0x18 count +0x14, 5/6 SLib instance list, 7 group:
+// child array +0x14 count +0x10), +0x08 SLib_io_file*, +0x10 / +0x14 child counts (see PostRequest).
+// SLib_prefetch: vptr +0x00, budget +0x08, pending bytes +0x0C, current entry +0x10, container +0x14 (data +0x14,
+// stride +0x18, count +0x20). Entry (SLib_prefetch_tt_Desc, 0x14 bytes): +0x00 id, +0x04 u16 priority, +0x06 u16 flags
+// (bit 0 = queued), +0x08 size, +0x0C storage block, +0x10 SLib_file*.
+
+#include "LyN/lyn.h"
+
+#define RD(T, p, o) (*(T*)((char*)(p) + (o)))
+
+struct SLib;
+struct SLib_file;
+class SLib_instance;
+class SLib_prefetch;
+
+extern char lbl_804A807C[0x480];                 // engine heap (K3D heap manager)
+extern long lbl_8054E00C;                        // busy flag set around the instance-list teardown
+extern long lbl_8054E010;                        // flag set by the instance-list insert
+extern char* lbl_8054E004;                       // global SLib object pointer
+extern char __vt__13SLib_prefetch[];             // vtable of SLib_prefetch
+
+extern "C" void* fn_8001CBD8(void* heap, unsigned long size);          // alloc
+extern "C" void fn_800403C4(void* heap, void* p);                      // free
+extern "C" void fn_802AB9F8(void* dst, const void* src, unsigned long n);   // memmove
+extern "C" void fn_801B7610(void* self, long flag);
+extern "C" void fn_801C6FE8(void* self, long state);
+extern "C" void fn_801D2788(void* io, void* storage, unsigned long a, unsigned long size);
+extern "C" SLib_instance* fn_801EBAD8(unsigned short type);
+extern "C" void fn_80025884(void* c);
+extern "C" void fn_80025170(void* c);
+extern "C" void fn_80025C5C(void* c, unsigned long key);
+extern "C" void* fn_80025A9C(void* c, unsigned long key, long flag);
+extern "C" void fn_80025B18(void* c, unsigned long key, void* valp);
+
+struct SLib;
+struct SLib_file;
+class SLib_instance;
+class SLib_prefetch;
+
+class SLib_list {
+public:
+    virtual void v00();
+    virtual unsigned long v01();                 // 0x0C: list count
+};
+
+class SLib_io_file {
+public:
+    void PrefetchDestroy();
+};
+
+class SLib_ssi_file {
+public:
+    void Copy(const SLib_file* f);
+};
+
+class SLib_instance {
+public:
+    enum te_InstanceState { IS_0, IS_1, IS_2, IS_3, IS_4 };
+
+    virtual void v00(long);                      // 0x08
+    virtual long v01();                          // 0x0C
+    virtual void v02();                          // 0x10
+    virtual void v03(long);                      // 0x14
+    virtual void v04();                          // 0x18
+    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08();
+    virtual void v09(); virtual void v10(); virtual void v11();
+    virtual void v12(const SLib* snd);           // 0x38
+    virtual void v13();
+    virtual void v14();                          // 0x40
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18();
+    virtual void v19(void* c);                   // 0x54
+
+    void I_Destroy();
+    void Pause(unsigned long);
+    void RqState(te_InstanceState);
+    void ResolveRqState();
+    long b_Create(SLib* slib, const SLib_file* file);
+};
+
+class SLib_prefetch_tt_Desc {
+public:
+    void Destroy();
+    void FreeStorage();
+};
+
+class SLib_prefetch {
+public:
+    virtual void v00();
+    virtual void v01();
+    virtual void v02(void* e);                   // 0x10
+
+    void DestroyAll();
+    void Update();
+    long b_LoadStaticPrefetch(const SLib_file* f);
+    void CancelRequest(const SLib_prefetch_tt_Desc* e);
+    void PostRequest(const SLib_file* f, unsigned long a, unsigned long b, unsigned long c);
+    void PostRequest(unsigned long id, unsigned long a, unsigned long b, unsigned long c);
+    void SetRequest(SLib_prefetch_tt_Desc* e, unsigned long prio, unsigned long clr, unsigned long set) const;
+    SLib_prefetch_tt_Desc* pt_GetEntry(unsigned long id) const;
+    void SignalRequestDone(SLib_prefetch_tt_Desc* e, unsigned long flag);
+    unsigned long u_GetStorageSize(const SLib_file* f) const;
+};
+
+extern "C" void fn_801C8288() {}
+
+// Is p in one of the three lists?
+// NONMATCHING: 70% loop and early-return block layout differs
+extern "C" long fn_801C828C(char* self, void* p) {
+    unsigned long i, n;
+    if (p == 0) return 0;
+    n = RD(unsigned long, self, 0x80C);
+    for (i = 0; i < n; i++) if (RD(void*, self, 0xC + 4 * i) == p) return 1;
+    n = RD(unsigned long, self, 0x914);
+    for (i = 0; i < n; i++) if (RD(void*, self, 0x814 + 4 * i) == p) return 1;
+    n = RD(unsigned long, self, 0x99C);
+    for (i = 0; i < n; i++) if (RD(void*, self, 0x91C + 4 * i) == p) return 1;
+    return 0;
+}
+
+// Remove an instance from its list (by file type) and release it.
+// NONMATCHING: 74% register allocation and loop layout differ
+extern "C" void fn_801C837C(char* self, SLib_instance* p) {
+    unsigned long i, n;
+    if (p == 0) return;
+    if (RD(unsigned short, RD(void*, p, 0xC), 4) == 5) {
+        n = RD(unsigned long, self, 0x914);
+        for (i = 0; i < n; i++) {
+            if (RD(void*, self, 0x814 + 4 * i) == p) {
+                fn_802AB9F8(self + 0x814 + 4 * i, self + 0x814 + 4 * (i + 1), 4 * (n - i - 1));
+                RD(unsigned long, self, 0x914) = n - 1;
+                RD(void*, self, 0x814 + 4 * (n - 1)) = 0;
+                fn_801C6FE8(p, 4);
+                p->v00(1);
+                return;
+            }
+        }
+    } else if (RD(unsigned short, RD(void*, p, 0xC), 4) == 6) {
+        n = RD(unsigned long, self, 0x99C);
+        for (i = 0; i < n; i++) {
+            if (RD(void*, self, 0x91C + 4 * i) == p) {
+                fn_802AB9F8(self + 0x91C + 4 * i, self + 0x91C + 4 * (i + 1), 4 * (n - i - 1));
+                RD(unsigned long, self, 0x99C) = n - 1;
+                RD(void*, self, 0x91C + 4 * (n - 1)) = 0;
+                fn_801C6FE8(p, 4);
+                p->v00(1);
+                return;
+            }
+        }
+    } else {
+        n = RD(unsigned long, self, 0x80C);
+        for (i = 0; i < n; i++) {
+            if (RD(void*, self, 0xC + 4 * i) == p) {
+                fn_802AB9F8(self + 0xC + 4 * i, self + 0xC + 4 * (i + 1), 4 * (n - i - 1));
+                RD(unsigned long, self, 0x80C) = n - 1;
+                RD(void*, self, 0xC + 4 * (n - 1)) = 0;
+                fn_801C6FE8(p, 4);
+                p->v00(1);
+                return;
+            }
+        }
+    }
+}
+
+// Append to a list object (count at +0x104, 1-based slots from +4, cap 0x40).
+extern "C" void fn_801C85C4(char* list, void* p) {
+    unsigned long n = RD(unsigned long, list, 0x104) + 1;
+    RD(unsigned long, list, 0x104) = n;
+    if (n <= 0x40) {
+        RD(void*, list, 4 * n) = p;
+    } else {
+        RD(unsigned long, list, 0x104) = n - 1;
+    }
+}
+
+// Append to a list object (count at +0x84, cap 0x20).
+extern "C" void fn_801C85F0(char* list, void* p) {
+    unsigned long n = RD(unsigned long, list, 0x84) + 1;
+    RD(unsigned long, list, 0x84) = n;
+    if (n <= 0x20) {
+        RD(void*, list, 4 * n) = p;
+    } else {
+        RD(unsigned long, list, 0x84) = n - 1;
+    }
+}
+
+// Append to a list object (count at +0x804, cap 0x200).
+extern "C" void fn_801C861C(char* list, void* p) {
+    unsigned long n = RD(unsigned long, list, 0x804) + 1;
+    RD(unsigned long, list, 0x804) = n;
+    if (n <= 0x200) {
+        RD(void*, list, 4 * n) = p;
+    } else {
+        RD(unsigned long, list, 0x804) = n - 1;
+    }
+}
+
+// Register an instance in the list chosen by its file type.
+// NONMATCHING: 84% list-select branch layout differs
+extern "C" long fn_801C8648(char* self, SLib_instance* p) {
+    char* file = (char*)RD(void*, p, 0xC);
+    unsigned short t = RD(unsigned short, file, 4);
+    char* r0 = (t == 6) ? file : 0;
+    if (r0) {
+        fn_801C85F0(self + 0x918, p);
+    } else {
+        unsigned long r5 = (t == 5) ? 1 : 0;
+        if (r5) fn_801C85C4(self + 0x810, p);
+        else fn_801C861C(self + 8, p);
+    }
+    lbl_8054E010 = 1;
+    return 0;
+}
+
+// Tear down all instances: notify, release and empty the three lists.
+// NONMATCHING: 89% loop and count reset layout differs
+extern "C" void fn_801C86CC(char* self) {
+    unsigned long i, n;
+    fn_801B7610(self, 1);
+    lbl_8054E00C = 1;
+    n = RD(unsigned long, self, 0x80C);
+    for (i = 0; i < n; i++) ((SLib_instance*)RD(void*, self, 0xC + 4 * i))->v14();
+    n = RD(unsigned long, self, 0x80C);
+    for (i = 0; i < n; i++) {
+        SLib_instance* e = (SLib_instance*)RD(void*, self, 0xC + 4 * i);
+        e->I_Destroy();
+        fn_801C6FE8(RD(void*, self, 0xC + 4 * i), 4);
+        if (RD(void*, self, 0xC + 4 * i)) ((SLib_instance*)RD(void*, self, 0xC + 4 * i))->v00(1);
+        RD(void*, self, 0xC + 4 * i) = 0;
+    }
+    RD(unsigned long, self, 0x80C) = 0;
+    n = RD(unsigned long, self, 0x99C);
+    for (i = 0; i < n; i++) ((SLib_instance*)RD(void*, self, 0x91C + 4 * i))->v14();
+    n = RD(unsigned long, self, 0x99C);
+    for (i = 0; i < n; i++) {
+        SLib_instance* e = (SLib_instance*)RD(void*, self, 0x91C + 4 * i);
+        e->I_Destroy();
+        fn_801C6FE8(RD(void*, self, 0x91C + 4 * i), 4);
+        if (RD(void*, self, 0x91C + 4 * i)) ((SLib_instance*)RD(void*, self, 0x91C + 4 * i))->v00(1);
+        RD(void*, self, 0x91C + 4 * i) = 0;
+    }
+    RD(unsigned long, self, 0x99C) = 0;
+    n = RD(unsigned long, self, 0x914);
+    for (i = 0; i < n; i++) ((SLib_instance*)RD(void*, self, 0x814 + 4 * i))->v14();
+    n = RD(unsigned long, self, 0x914);
+    for (i = 0; i < n; i++) {
+        SLib_instance* e = (SLib_instance*)RD(void*, self, 0x814 + 4 * i);
+        e->I_Destroy();
+        fn_801C6FE8(RD(void*, self, 0x814 + 4 * i), 4);
+        if (RD(void*, self, 0x814 + 4 * i)) ((SLib_instance*)RD(void*, self, 0x814 + 4 * i))->v00(1);
+        RD(void*, self, 0x814 + 4 * i) = 0;
+    }
+    RD(unsigned long, self, 0x914) = 0;
+    lbl_8054E00C = 0;
+}
+
+// Create an instance for a file: allocate, bind, register, set flags, then queue it.
+// NONMATCHING: 84% flag block and stack layout differ
+extern "C" SLib_instance* fn_801C88E8(char* self, const SLib_file* f, unsigned long flags, unsigned long a,
+                                      unsigned long b, void* c) {
+    SLib_instance* obj;
+    long ok;
+    if (f == 0) return 0;
+    if (RD(unsigned short, f, 4) == 5) {
+        ok = ((SLib_list*)(self + 0x810))->v01() < 0x40;
+    } else if (RD(unsigned short, f, 4) == 6) {
+        ok = ((SLib_list*)(self + 0x918))->v01() < 0x20;
+    } else {
+        ok = ((SLib_list*)(self + 8))->v01() < 0x200;
+    }
+    if (!ok) return 0;
+    obj = fn_801EBAD8(RD(unsigned short, f, 4));
+    if (obj == 0) return 0;
+    RD(void*, obj, 4) = self;
+    if (!obj->b_Create((SLib*)self, f)) return 0;
+    if (fn_801C8648(self, obj) < 0) {
+        if (obj) obj->v00(1);
+        return 0;
+    }
+    if (flags & 1) RD(long, obj, 0x10) = 1;
+    if (flags & 2) RD(unsigned long, obj, 8) &= ~0x10000000u;
+    if (flags & 8) RD(unsigned long, obj, 8) |= 0x01000000u;
+    RD(unsigned long, obj, 0x228) = a;
+    RD(unsigned long, obj, 0x22C) = b;
+    obj->v19(c);
+    if (!(flags & 0x40)) {
+        unsigned long st = RD(unsigned long, self, 0x9A0);
+        if (c && !(RD(unsigned long, c, 4) & 0x40) && RD(void*, c, 0x18) &&
+            RD(void*, c, 0x18) == RD(void*, self, 0x9A4)) {
+            st &= ~2u;
+        }
+        if (st) obj->Pause(st);
+    }
+    obj->RqState(SLib_instance::IS_1);
+    if (RD(long, obj, 0x1C) == 0 && !(flags & 0x20)) obj->ResolveRqState();
+    return obj;
+}
+
+// SLib_ssi_file::Copy: forward to the instance state change.
+void SLib_ssi_file::Copy(const SLib_file* f) {
+    ((SLib_instance*)f)->RqState(SLib_instance::IS_2);
+}
+
+extern "C" void fn_801C8B1C() {}
+
+// SLib_prefetch constructor body: vptr, container init, then the two header words.
+extern "C" char* fn_801C8B20(char* self, unsigned long a, unsigned long b) {
+    RD(void*, self, 0) = __vt__13SLib_prefetch;
+    fn_80025884(self + 0x14);
+    RD(unsigned long, self, 4) = b;
+    RD(unsigned long, self, 8) = a;
+    RD(unsigned long, self, 0xC) = 0;
+    RD(unsigned long, self, 0x10) = 0;
+    return self;
+}
+
+// Find the queue entry for an id, or create it.
+// NONMATCHING: 71% container insert temp and branch layout differ
+extern "C" char* fn_801C8B7C(SLib_prefetch* self, unsigned long id) {
+    void** slot = (void**)fn_80025A9C((char*)self + 0x14, id, 0);
+    char* ent;
+    if (slot) return (char*)*slot;
+    ent = (char*)fn_8001CBD8(lbl_804A807C, 0x14);
+    RD(unsigned long, ent, 0) = id;
+    RD(unsigned long, ent, 8) = 0;
+    RD(unsigned long, ent, 0xC) = 0;
+    RD(unsigned long, ent, 0x10) = 0;
+    RD(unsigned short, ent, 4) = 0;
+    RD(unsigned short, ent, 6) = 0;
+    {
+        void* tmp = ent;
+        fn_80025B18((char*)self + 0x14, id, &tmp);
+        return (char*)tmp;
+    }
+}
+
+// Release a queued request (recursive over group entries).
+// NONMATCHING: 79% recursion and branch layout differ
+extern "C" void fn_801C8C1C(SLib_prefetch* self, char* arg) {
+    unsigned short t = RD(unsigned short, arg, 4);
+    if (t == 2) {
+        void** slot = (void**)fn_80025A9C((char*)self + 0x14, RD(unsigned long, arg, 0), 0);
+        char* entry;
+        char* io;
+        if (slot == 0) return;
+        entry = (char*)*slot;
+        self->v02(entry);
+        RD(unsigned long, self, 0xC) -= RD(unsigned long, entry, 8);
+        io = RD(char*, arg, 8);
+        if (io && RD(void*, io, 0x14)) {
+            ((SLib_io_file*)io)->PrefetchDestroy();
+        } else {
+            entry = (char*)*slot;
+            ((SLib_prefetch_tt_Desc*)entry)->FreeStorage();
+            fn_800403C4(lbl_804A807C, entry);
+        }
+        fn_80025C5C((char*)self + 0x14, RD(unsigned long, arg, 0));
+    } else if (t == 3) {
+        unsigned long i, n = RD(unsigned long, arg, 0x14);
+        for (i = 0; i < n; i++) {
+            void* c = RD(void*, arg, 0x18 + 4 * i);
+            if (c) fn_801C8C1C(self, (char*)c);
+        }
+    } else if (t == 7) {
+        unsigned long i, n = RD(unsigned long, arg, 0x10);
+        for (i = 0; i < n; i++) {
+            void* c = RD(void*, arg, 0x14 + 4 * i);
+            if (c) fn_801C8C1C(self, (char*)c);
+        }
+    }
+}
+
+void SLib_prefetch_tt_Desc::Destroy() {
+    FreeStorage();
+    fn_800403C4(lbl_804A807C, this);
+}
+
+void SLib_prefetch_tt_Desc::FreeStorage() {
+    void* s = RD(void*, this, 0xC);
+    if (s) fn_800403C4(lbl_804A807C, s);
+    RD(void*, this, 0xC) = 0;
+}
+
+// Destroy every container entry and empty the container.
+// NONMATCHING: 91% register allocation differs
+void SLib_prefetch::DestroyAll() {
+    unsigned long i, n;
+    v02(RD(void*, this, 0x10));
+    n = RD(unsigned long, this, 0x20);
+    for (i = 0; i < n; i++) {
+        char* entry = RD(char*, this, 0x14) + i * RD(unsigned long, this, 0x18);
+        char* desc = RD(char*, entry, 4);
+        RD(unsigned long, this, 0xC) -= RD(unsigned long, desc, 8);
+        {
+            char* file = RD(char*, desc, 0x10);
+            if (file && RD(void*, file, 8)) ((SLib_io_file*)RD(void*, file, 8))->PrefetchDestroy();
+        }
+    }
+    fn_80025170((char*)this + 0x14);
+}
+
+// Pick the highest-priority idle entry and give it storage if the budget allows.
+// NONMATCHING: 88% register allocation and selection branch layout differ
+void SLib_prefetch::Update() {
+    char* self = (char*)this;
+    char* best = 0;
+    unsigned long i, n;
+    if (RD(void*, self, 8) == 0) return;
+    if (RD(void*, self, 0x10) != 0) return;
+    n = RD(unsigned long, self, 0x20);
+    for (i = 0; i < n; i++) {
+        char* e = RD(char*, self, 0x14) + i * RD(unsigned long, self, 0x18);
+        char* d = RD(char*, e, 4);
+        if (d && RD(void*, d, 0xC) == 0 && !(RD(unsigned short, d, 6) & 1)) {
+            if (best == 0 || RD(unsigned short, best, 4) < RD(unsigned short, d, 4)) best = d;
+        }
+    }
+    if (best == 0) return;
+    {
+        void** slot = (void**)fn_80025A9C(lbl_8054E004 + 0x9AC, RD(unsigned long, best, 0), 0);
+        char* file = 0;
+        if (slot) file = (char*)*slot;
+        if (file && RD(void*, file, 8)) {
+            unsigned long sz;
+            RD(unsigned long, best, 8) = u_GetStorageSize((const SLib_file*)file);
+            RD(void*, best, 0x10) = file;
+            sz = RD(unsigned long, best, 8);
+            if (RD(unsigned long, self, 0xC) + sz <= RD(unsigned long, self, 8)) {
+                RD(unsigned long, self, 0xC) += sz;
+                RD(void*, best, 0xC) = fn_8001CBD8(lbl_804A807C, sz);
+                RD(void*, self, 0x10) = best;
+            } else {
+                RD(unsigned long, best, 8) = 0;
+                RD(void*, self, 0x10) = 0;
+            }
+        }
+    }
+}
+
+// Queue a static prefetch for a file that already has a queued entry.
+// NONMATCHING: 82% early-return and fail-path layout differ
+long SLib_prefetch::b_LoadStaticPrefetch(const SLib_file* f) {
+    long ok = 0;
+    if (f == 0) return 0;
+    if (RD(void*, f, 8) == 0) return 0;
+    {
+        SLib_prefetch_tt_Desc* e = pt_GetEntry(RD(unsigned long, f, 0));
+        char* ent = (char*)e;
+        if (ent == 0) return 0;
+        if (RD(void*, ent, 0x10) != 0) return 0;
+        if (!(RD(unsigned short, ent, 6) & 1)) return 0;
+        RD(void*, ent, 0x10) = (void*)f;
+        RD(unsigned long, ent, 8) = u_GetStorageSize(f);
+        if (RD(unsigned long, this, 0xC) + RD(unsigned long, ent, 8) <= RD(unsigned long, this, 8)) {
+            RD(unsigned long, this, 0xC) += RD(unsigned long, ent, 8);
+            RD(void*, ent, 0xC) = fn_8001CBD8(lbl_804A807C, RD(unsigned long, ent, 8));
+            {
+                void* io = RD(void*, f, 8);
+                fn_801D2788(io, RD(void*, ent, 0xC), RD(unsigned long, io, 0x5C), RD(unsigned long, ent, 8));
+                RD(void*, RD(void*, f, 8), 0x14) = ent;
+            }
+            ok = 1;
+        } else {
+            RD(unsigned long, ent, 8) = 0;
+        }
+    }
+    return ok;
+}
+
+void SLib_prefetch::CancelRequest(const SLib_prefetch_tt_Desc* e) {
+    if (RD(void*, this, 0x10) == (void*)e) RD(void*, this, 0x10) = 0;
+}
+
+// Post a request for a file, recursing through group entries.
+// NONMATCHING: 84% child loop and branch layout differ
+void SLib_prefetch::PostRequest(const SLib_file* f, unsigned long a, unsigned long b, unsigned long c) {
+    unsigned short t;
+    if (RD(void*, this, 8) == 0) return;
+    t = RD(unsigned short, f, 4);
+    if (t == 2) {
+        SLib_prefetch_tt_Desc* e = pt_GetEntry(RD(unsigned long, f, 0));
+        if (e == 0) e = (SLib_prefetch_tt_Desc*)fn_801C8B7C(this, RD(unsigned long, f, 0));
+        SetRequest(e, a, b, c);
+    } else if (t == 3) {
+        unsigned long i, n = RD(unsigned long, f, 0x14);
+        for (i = 0; i < n; i++) {
+            void* child = RD(void*, f, 0x18 + 4 * i);
+            if (child) PostRequest((const SLib_file*)child, a, b, c);
+        }
+    } else if (t == 7) {
+        unsigned long i, n = RD(unsigned long, f, 0x10);
+        for (i = 0; i < n; i++) {
+            void* child = RD(void*, f, 0x14 + 4 * i);
+            if (child) PostRequest((const SLib_file*)child, a, b, c);
+        }
+    }
+}
+
+// Post a request by id.
+void SLib_prefetch::PostRequest(unsigned long id, unsigned long a, unsigned long b, unsigned long c) {
+    SLib_prefetch_tt_Desc* e = pt_GetEntry(id);
+    if (RD(void*, this, 8) != 0) {
+        if (e == 0) e = (SLib_prefetch_tt_Desc*)fn_801C8B7C(this, id);
+        SetRequest(e, a, b, c);
+    }
+}
+
+// Raise an entry's priority and update its flag word.
+// NONMATCHING: 81% flag word update order differs
+void SLib_prefetch::SetRequest(SLib_prefetch_tt_Desc* e, unsigned long prio, unsigned long clr, unsigned long set) const {
+    char* ent = (char*)e;
+    if (ent == 0) return;
+    if (RD(unsigned short, ent, 4) >= prio) return;
+    RD(unsigned short, ent, 4) = (unsigned short)prio;
+    RD(unsigned short, ent, 6) = (unsigned short)((RD(unsigned short, ent, 6) | set) & ~clr);
+}
+
+// Container lookup by id.
+// NONMATCHING: 82% shared return block differs
+SLib_prefetch_tt_Desc* SLib_prefetch::pt_GetEntry(unsigned long id) const {
+    void** slot = (void**)fn_80025A9C((char*)this + 0x14, id, 0);
+    void* r = 0;
+    if (slot) r = *slot;
+    return (SLib_prefetch_tt_Desc*)r;
+}
+
+// Mark the current entry done and hand it back to its file.
+// NONMATCHING: 87% io load order differs
+void SLib_prefetch::SignalRequestDone(SLib_prefetch_tt_Desc* e, unsigned long flag) {
+    char* file;
+    if (e == 0) return;
+    if (RD(void*, this, 0x10) != (void*)e) return;
+    file = RD(char*, RD(void*, this, 0x10), 0x10);
+    if (flag) {
+        char* io = RD(char*, file, 8);
+        if (io) RD(void*, io, 0x14) = RD(void*, this, 0x10);
+    }
+    RD(void*, this, 0x10) = 0;
+}
