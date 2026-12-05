@@ -1,0 +1,384 @@
+// K3D renderer base, occlusion silhouette renderer and visibility-manager frustum planes at 0x8020EC5C-0x8020F728
+// (part of the renderer TU).
+// K3D_S (render root) = lbl_8054E178: +0x41C render flags, +0x870/+0x874 viewport words, +0x1AF18 projection matrix,
+// +0x1AF58 position matrix, +0x1AFB4 init flag, +0x1AFBC per-object slot table, +0x1AFD4 slot counter.
+// lbl_8054E1C8 = render-state block (WGL_HW_States layout).
+#include "LyN/lyn.h"
+
+struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 16 bytes: normal + distance
+struct WGL_tt_2DBV;
+struct WGL_tt_Viewport;
+struct WGL_HW_States { unsigned char w[0x208]; };
+struct K3D_material_atomic;
+struct K3D_RenderList;
+struct K3D_VisualInstance { char p0[0xc4]; unsigned long mask; };
+
+struct K3D_S {
+    unsigned long AFX_u32_PerObjectGetTypeIdx(unsigned long slot);
+    long AFX_b_PerObjectInit(unsigned long slot);
+};
+
+struct AFX_S_OcclusionSilhouette {
+    char p00[0x10];
+    unsigned long f10;
+    unsigned long f14;
+    char p18[0x1c];
+    long f34;
+    void Apply();
+};
+
+extern K3D_S* lbl_8054E178;
+extern void* lbl_8054E1C8;
+extern char lbl_804A807C[0x480];
+extern char lbl_8045EE58[];
+extern char lbl_8042B678[];
+extern char __vt__32K3D_renderer_OcclusionSilhouette[];
+extern char __vt__30K3D_renderer_WiiRefractionOnce[];
+extern float lbl_8054F060;      // 0.0f
+
+extern "C" void* fn_80076B78(unsigned long size);
+extern "C" void fn_800403C4(void* heap, void* p);
+extern "C" void* __ct__18K3D_renderer_BasicFv(void* self);
+extern "C" void* __dt__18K3D_renderer_BasicFv(void* self, short del);
+extern "C" void StartObject__18K3D_renderer_BasicFv(void* self);
+extern "C" void EndObject__12K3D_rendererFv(void* self);
+extern "C" void* __ct__30K3D_renderer_BasicTransparencyFv(void* self);
+extern "C" void* __ct__23K3D_renderer_FillShadowFv(void* self);
+extern "C" void* __ct__24K3D_renderer_ApplyShadowFv(void* self);
+extern "C" void* __ct__20K3D_renderer_WiiGlowFv(void* self);
+extern "C" void* __ct__21K3D_renderer_WiiWaterFv(void* self);
+extern "C" void* __ct__26K3D_renderer_WiiRefractionFv(void* self);
+extern "C" void* __ct__32K3D_renderer_OcclusionSilhouetteFv(void* self);
+extern "C" void* fn_80217728(void* self);
+extern "C" void fn_8006A830(void* sub, unsigned char* tag, void* table);
+extern "C" void fn_8020DD54(void* bv);
+extern "C" void fn_802920E4(void* obj, unsigned short x, unsigned short y, unsigned short w, unsigned short h);
+extern "C" void fn_802836B0(void* k3d, void* list);
+extern "C" void fn_8029B41C(void* k3d, unsigned long id);
+extern "C" void fn_803403A0(long v);
+extern "C" void fn_800865BC(MTH_tt_Vector3* v, float s);
+extern "C" void AFX_SaveRS__FP13WGL_HW_States(void* rs);
+extern "C" void AFX_RestoreRS__FP13WGL_HW_States(void* rs);
+extern "C" void GXSetProjection(void* mtx, unsigned long type);
+extern "C" void GXLoadPosMtxImm(void* mtx, unsigned long id);
+extern "C" void CameraLinearDepthBias__3K3DFf(void* k3d, float f);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+void WGL_ComputeViewportFrom2DBV(WGL_tt_2DBV* bv, WGL_tt_Viewport* vp, float f);
+void MTH_PlaneNormalyzeEqual(MTH_tt_Plane* p);
+extern "C" void* fn_8020F354(void* self, short del);
+extern "C" void fn_8020F3C8(void* self, void* list);
+
+// ---------------------------------------------------------------------------------------------------------------
+extern "C" long fn_8020EC5C() { return 1; }        // b_InitHlsl (occlusion silhouette)
+extern "C" void fn_8020EC64() { }                  // PrepareObject
+
+struct K3D_renderer_OcclusionSilhouette {
+    void StartObject();
+    void EndObject();
+};
+
+// NONMATCHING: 85% viewport clamp and stack-slot allocation differ
+void K3D_renderer_OcclusionSilhouette::StartObject() {
+    StartObject__18K3D_renderer_BasicFv(this);
+    if (*(long*)((char*)lbl_8054E178 + 0x1AFB4) == 0) return;
+    unsigned long idx = lbl_8054E178->AFX_u32_PerObjectGetTypeIdx(12);
+    if (idx == 0xffffffff) {
+        if (lbl_8054E178->AFX_b_PerObjectInit(12) == 0) return;
+        idx = (*(unsigned long*)((char*)lbl_8054E178 + 0x1AFD4))++;
+    }
+    AFX_S_OcclusionSilhouette* obj = *(AFX_S_OcclusionSilhouette**)((char*)lbl_8054E178 + 0x1AFBC + idx * 4);
+    unsigned short vp[4];
+    unsigned char bv[0x10];
+    obj->f10 = *(unsigned long*)((char*)lbl_8054E178 + 0x870);
+    obj->f14 = *(unsigned long*)((char*)lbl_8054E178 + 0x874);
+    fn_8020DD54(bv);
+    WGL_ComputeViewportFrom2DBV((WGL_tt_2DBV*)bv, (WGL_tt_Viewport*)vp, lbl_8054F060);
+    unsigned short x = vp[0] >= 2 ? vp[0] - 2 : 0;
+    unsigned short y = vp[1] >= 2 ? vp[1] - 2 : 0;
+    fn_802920E4(obj, x, y, vp[2] + 4, vp[3] + 4);
+    WGL_HW_States rs;
+    AFX_SaveRS__FP13WGL_HW_States(&rs);
+    obj->f34 = 0;
+    obj->Apply();
+    GXSetProjection((char*)lbl_8054E178 + 0x1AF18, 0);
+    GXLoadPosMtxImm((char*)lbl_8054E178 + 0x1AF58, 0);
+    AFX_RestoreRS__FP13WGL_HW_States(&rs);
+    unsigned char* st = (unsigned char*)lbl_8054E1C8;
+    if (!(st[0x131] == 1 && *(long*)st == 0)) {
+        fn_803403A0(1);
+        st[0x131] = 1;
+    }
+}
+
+// NONMATCHING: 99.8% frame layout (one register fewer in target)
+void K3D_renderer_OcclusionSilhouette::EndObject() {
+    EndObject__12K3D_rendererFv(this);
+    unsigned long idx = lbl_8054E178->AFX_u32_PerObjectGetTypeIdx(12);
+    if (idx == 0xffffffff) return;
+    AFX_S_OcclusionSilhouette* obj = *(AFX_S_OcclusionSilhouette**)((char*)lbl_8054E178 + 0x1AFBC + idx * 4);
+    WGL_HW_States rs;
+    AFX_SaveRS__FP13WGL_HW_States(&rs);
+    obj->f34 = 1;
+    obj->Apply();
+    GXSetProjection((char*)lbl_8054E178 + 0x1AF18, 0);
+    GXLoadPosMtxImm((char*)lbl_8054E178 + 0x1AF58, 0);
+    AFX_RestoreRS__FP13WGL_HW_States(&rs);
+}
+
+// NONMATCHING: 94% vptr store scheduling (addi into r0 in target)
+extern "C" void* __dt__32K3D_renderer_OcclusionSilhouetteFv(void* self, short del) {
+    if (self) {
+        *(void***)self = (void**)__vt__32K3D_renderer_OcclusionSilhouette;
+        void** vt = *(void** volatile*)self;
+        ((void (*)(void*))vt[6])(self);
+        __dt__18K3D_renderer_BasicFv(self, 0);
+        if (del > 0) fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+struct K3D {
+    char p0[0x104];
+    void* r104;
+    void* r108;
+    void* r10c;
+    void* r110;
+    void* r114;
+    void* r118;
+    void* r11c;
+    void* r120;
+    void* r124;
+    void* r128;
+    void* r12c;
+    long Renderer_b_Create();
+    void Renderer_Destroy();
+};
+
+#define K3D_DeleteObj(p) (((void (*)(void*, long))((*(void***)(p))[2]))((p), 1))
+
+long K3D::Renderer_b_Create() {
+    void* p = fn_80076B78(0x50);
+    if (p) p = __ct__18K3D_renderer_BasicFv(p);
+    r108 = p;
+    p = fn_80076B78(0x74);
+    if (p) p = __ct__30K3D_renderer_BasicTransparencyFv(p);
+    r10c = p;
+    p = fn_80076B78(0x4c);
+    if (p) p = __ct__23K3D_renderer_FillShadowFv(p);
+    r110 = p;
+    p = fn_80076B78(0x78);
+    if (p) p = __ct__24K3D_renderer_ApplyShadowFv(p);
+    r114 = p;
+    p = fn_80076B78(0xb8);
+    if (p) p = __ct__20K3D_renderer_WiiGlowFv(p);
+    r118 = p;
+    p = fn_80076B78(0x6c);
+    if (p) p = __ct__21K3D_renderer_WiiWaterFv(p);
+    r11c = p;
+    p = fn_80076B78(0x54);
+    if (p) p = __ct__26K3D_renderer_WiiRefractionFv(p);
+    r120 = p;
+    p = fn_80076B78(0x58);
+    if (p) {
+        __ct__26K3D_renderer_WiiRefractionFv(p);
+        *(void***)p = (void**)__vt__30K3D_renderer_WiiRefractionOnce;
+    }
+    r124 = p;
+    p = fn_80076B78(0x54);
+    if (p) p = __ct__32K3D_renderer_OcclusionSilhouetteFv(p);
+    r128 = p;
+    p = fn_80076B78(0x68);
+    if (p) p = fn_80217728(p);
+    r12c = p;
+    r104 = r108;
+    return 1;
+}
+
+// NONMATCHING: 97% register allocation of the delete chain
+void K3D::Renderer_Destroy() {
+    void* p;
+    if (r10c) K3D_DeleteObj(r10c);
+    p = r110; r10c = 0; if (p) K3D_DeleteObj(p);
+    p = r114; r110 = 0; if (p) K3D_DeleteObj(p);
+    p = r118; r114 = 0; if (p) K3D_DeleteObj(p);
+    p = r11c; r118 = 0; if (p) K3D_DeleteObj(p);
+    p = r120; r11c = 0; if (p) K3D_DeleteObj(p);
+    p = r124; r120 = 0; if (p) K3D_DeleteObj(p);
+    p = r128; r124 = 0; if (p) K3D_DeleteObj(p);
+    p = r12c; r128 = 0; if (p) K3D_DeleteObj(p);
+    p = r108; r12c = 0; if (p) K3D_DeleteObj(p);
+    r108 = 0;
+}
+
+extern "C" void* fn_8020F354(void* self, short del);
+
+extern "C" void* fn_8020F210(void* self, short del) {
+    if (self) {
+        fn_8020F354(self, 0);
+        if (del > 0) fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+struct K3D_renderer {
+    void* vptr;
+    unsigned long f04;
+    unsigned long f08;
+    unsigned long f0c;
+    unsigned long f10;
+    long f14;
+    unsigned long f18;
+    unsigned long f1c;
+    unsigned char f20;
+    unsigned long f24;
+    char p28[0x18];
+    unsigned long f40;
+    unsigned char f44;
+    void StartGlobals();
+    long b_CanRender(const K3D_VisualInstance* inst) const;
+    void DrawElement(unsigned long id, K3D_material_atomic* mat);
+    void EndObject();
+};
+
+// NONMATCHING: 83% sub-object tag bytes and field store order
+extern "C" void* __ct__12K3D_rendererFUl(void* self, unsigned long mask) {
+    K3D_renderer* s = (K3D_renderer*)self;
+    s->vptr = (void**)lbl_8045EE58;
+    s->f04 = 0;
+    s->f08 = 1;
+    s->f0c = 1;
+    s->f10 = 0;
+    s->f14 = -1;
+    s->f18 = 0;
+    s->f1c = 1;
+    s->f20 = 0xff;
+    s->f24 = 0;
+    unsigned char t0 = 0xfe;
+    fn_8006A830(&s->p28[0], &t0, lbl_8042B678 + 0x0);
+    unsigned char t1 = 0xfe;
+    fn_8006A830(&s->p28[4], &t1, lbl_8042B678 + 0x10);
+    unsigned char t2 = 0xfe;
+    fn_8006A830(&s->p28[8], &t2, lbl_8042B678 + 0x1c);
+    unsigned char t3 = 0xfe;
+    fn_8006A830(&s->p28[12], &t3, lbl_8042B678 + 0x28);
+    unsigned char t4 = 0xfe;
+    fn_8006A830(&s->p28[16], &t4, lbl_8042B678 + 0x34);
+    s->f40 = mask;
+    s->f44 = 0;
+    return self;
+}
+
+// NONMATCHING: 94% vptr store scheduling and return-value copy
+extern "C" void* fn_8020F354(void* self, short del) {
+    if (self) {
+        *(void***)self = (void**)lbl_8045EE58;
+        void** vt = *(void** volatile*)self;
+        ((void (*)(void*))vt[6])(self);
+        if (del > 0) fn_800403C4(lbl_804A807C, self);
+    }
+    return self;
+}
+
+extern "C" void fn_8020F3C4() { }                  // K3D_renderer::Destroy (empty)
+
+// NONMATCHING: 91% vcall scheduling around the shadow hook
+extern "C" void fn_8020F3C8(void* self, void* list) {
+    *(void**)((char*)lbl_8054E178 + 0x104) = self;
+    ((void (*)(void*, void*))((*(void***)self)[8]))(self, list);
+    fn_802836B0(lbl_8054E178, list);
+    ((void (*)(void*))((*(void***)self)[9]))(self);
+}
+
+void K3D_renderer::StartGlobals() {
+    if (*(unsigned long*)((char*)lbl_8054E178 + 0x41c) & 0x100000) f08 |= 0x80000;
+    else f08 &= ~0x80000u;
+    f10 &= ~2u;
+}
+
+extern "C" void fn_8020F46C() { }                  // RestoreGlobals (empty)
+extern "C" void fn_8020F470() { }                  // StartLevel (empty)
+
+// NONMATCHING: 87% branch layout of the flag tests (compiler emits extra compare)
+long K3D_renderer::b_CanRender(const K3D_VisualInstance* inst) const {
+    unsigned long m = inst->mask;
+    if (f08 != (f08 & m)) return 0;
+    if ((m & f0c) != 0) {
+        if ((m & f10) == 0) return 1;
+    }
+    return 0;
+}
+
+// NONMATCHING: 99% register choice for the template pointer chain
+void K3D_renderer::DrawElement(unsigned long id, K3D_material_atomic* mat) {
+    void* a = *(void**)((char*)mat + 0xc);
+    void* b = *(void**)a;
+    unsigned long fl = *(unsigned long*)((char*)b + 4);
+    if (fl & 1) return;
+    ((void (*)(void*, void*, void*))((*(void***)this)[14]))(this, mat, b);
+    fn_8029B41C(lbl_8054E178, id);
+}
+
+void K3D_renderer::EndObject() {
+    CameraLinearDepthBias__3K3DFf(lbl_8054E178, lbl_8054F060);
+}
+
+extern "C" long fn_8020F528() { return 1; }        // b_Init (empty, returns 1)
+
+// ---------------------------------------------------------------------------------------------------------------
+struct K3D_VisibilityManager {
+    void GetFrustumPlaneLeft(const MTH_tt_Matrix44* m, MTH_tt_Plane* out);
+    void GetFrustumPlaneRight(const MTH_tt_Matrix44* m, MTH_tt_Plane* out);
+    void GetFrustumPlaneTop(const MTH_tt_Matrix44* m, MTH_tt_Plane* out);
+    void GetFrustumPlaneBottom(const MTH_tt_Matrix44* m, MTH_tt_Plane* out);
+    void GetFrustumPlaneNear(const MTH_tt_Matrix44* m, MTH_tt_Plane* out);
+};
+
+#define MF(m, off) (*(const float*)((const char*)(m) + (off)))
+
+void K3D_VisibilityManager::GetFrustumPlaneLeft(const MTH_tt_Matrix44* m, MTH_tt_Plane* out) {
+    out->n.x = -(MF(m, 0xc) + MF(m, 0x0));
+    out->n.y = -(MF(m, 0x1c) + MF(m, 0x10));
+    out->n.z = -(MF(m, 0x2c) + MF(m, 0x20));
+    out->d = -(MF(m, 0x3c) + MF(m, 0x30));
+    MTH_PlaneNormalyzeEqual(out);
+}
+
+void MTH_PlaneNormalyzeEqual(MTH_tt_Plane* p) {
+    float inv = 1.0f / PSVECMag(&p->n);
+    fn_800865BC(&p->n, inv);
+    p->d *= inv;
+}
+
+void K3D_VisibilityManager::GetFrustumPlaneRight(const MTH_tt_Matrix44* m, MTH_tt_Plane* out) {
+    out->n.x = -(MF(m, 0xc) - MF(m, 0x0));
+    out->n.y = -(MF(m, 0x1c) - MF(m, 0x10));
+    out->n.z = -(MF(m, 0x2c) - MF(m, 0x20));
+    out->d = -(MF(m, 0x3c) - MF(m, 0x30));
+    MTH_PlaneNormalyzeEqual(out);
+}
+
+void K3D_VisibilityManager::GetFrustumPlaneTop(const MTH_tt_Matrix44* m, MTH_tt_Plane* out) {
+    out->n.x = -(MF(m, 0xc) - MF(m, 0x4));
+    out->n.y = -(MF(m, 0x1c) - MF(m, 0x14));
+    out->n.z = -(MF(m, 0x2c) - MF(m, 0x24));
+    out->d = -(MF(m, 0x3c) - MF(m, 0x34));
+    MTH_PlaneNormalyzeEqual(out);
+}
+
+void K3D_VisibilityManager::GetFrustumPlaneBottom(const MTH_tt_Matrix44* m, MTH_tt_Plane* out) {
+    out->n.x = -(MF(m, 0xc) + MF(m, 0x4));
+    out->n.y = -(MF(m, 0x1c) + MF(m, 0x14));
+    out->n.z = -(MF(m, 0x2c) + MF(m, 0x24));
+    out->d = -(MF(m, 0x3c) + MF(m, 0x34));
+    MTH_PlaneNormalyzeEqual(out);
+}
+
+void K3D_VisibilityManager::GetFrustumPlaneNear(const MTH_tt_Matrix44* m, MTH_tt_Plane* out) {
+    out->n.x = -MF(m, 0x8);
+    out->n.y = -MF(m, 0x18);
+    out->n.z = -MF(m, 0x28);
+    out->d = -MF(m, 0x38);
+    MTH_PlaneNormalyzeEqual(out);
+}
