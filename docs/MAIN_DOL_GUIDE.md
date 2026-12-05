@@ -231,3 +231,25 @@ config/ must be edited by one owner while no agent runs). `packets_dol.py --show
 - Script-VM pop helpers: `fn_8007E2C0` = SCR_Pop_i32; pointer stack `lbl_8054DE1C`, count `lbl_8054DE24`.
 - Two pops into two locals: declaring the variable that receives the FIRST pop LAST gives the target registers.
 Raw notes: `build/tmp/lead/w2_notes.md`.
+
+## Patterns learned in the Opus follow-ups (waves 3-4)
+
+- Script-VM handle prologue (`lbl_8054DDF0+0x2380C`, about 15 files were stuck at 84-88% on it):
+  `fn_80076DE4` is R4's ViD::po_ModifierGetByType. Declare it as
+  `unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index)` (older files have
+  the last two swapped) and call it with `(v & 0xffff0000) >> 17` as type and `(unsigned short)((v & 0xffff) >> 1)`
+  as index. Keep a local `char* s_ = ctx + 0x20000`, read v and the +0x3804 table base through `s_`, and write the
+  result back through the global in each branch. Full example: `src/LyN/render/render_801ABEE8.cpp`.
+- Pointer-stack push in natural form: `*(T*)(DE18 + DE20) = v; ((void**)DE1C)[DE24++] = DE18 + DE20; DE20 += 4;`.
+- Float min/max: `(float)__fsel(a - b, b, a)` (fsel + frsp).
+- `psq_l f1,0(r3)` copies: use a `register float* m = src;` pointer; f-register order follows the declaration
+  order of the `register float` locals.
+- No-op bitfield re-store (`lwz; srwi; rlwimi; stw` right after a `|=`): `n->bits.flags &= 0x3FFFFFFF;` through a
+  local node pointer. A no-op `clrrwi r0,r0,0` on a plain word = inline `f |= set; f &= ~clr;` with clr = 0.
+- Size computed before the heap entry call (`fn_80007368`): write the allocation as an inline wrapper.
+- TOOvector::bFindRemove = `for (p = data; p <= last; p++)` with p declared before last (ctr loop).
+- `x += 0.01f` and `x = x + 0.01f` give different fadds operand order; `e[++e[8]] = v` avoids a reload.
+- Struct copies: only-scalar structs get an out-of-line `__as__`; a struct with an array member copies inline.
+- Virtual calls need a real class with virtual methods (a cast function pointer schedules the vtable load
+  differently). `&self->sub` passed to several calls is recomputed (`addi`) each time, not kept in a register.
+Raw notes: `build/tmp/lead/f2_notes.md`, `build/tmp/lead/f4_notes.md`.
