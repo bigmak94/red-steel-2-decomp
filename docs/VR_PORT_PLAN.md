@@ -42,6 +42,20 @@ Details: `docs/MAIN_DOL_ENGINE_MAP.md`, `docs/MAIN_DOL_LIBS_MAP.md` (written by 
    layer (`RS2_Input_Wiimote_libs`, slash recognition) or replacing it with 1:1 sword tracking; world-space HUD;
    comfort options; frame timing at 72-120 Hz.
 
+## Engine facts found while decompiling (VR-relevant)
+
+- Main loop (`main`, src/LyN/main/main_800068C0.cpp): never-returning `for(;;)`: universe step `fn_8006CD08`,
+  `RVL_Home::ProcessHomeMenu`, `fn_80385F80`, input-state poll `fn_80006C7C`, K3D callback flush `fn_80006D0C`;
+  K3D frame calls `Render_BeginNonEngineScene`, `BeforeNonEngineFrame`, vtable slot 6 (frame).
+- Timing (src/LyN/time/time_800065A0.cpp): TIME tick = timebase/4 per 1000 ms (60.75 MHz). `fn_800065A0` gates
+  a frame step on elapsed OSGetTick (66.8 ms threshold, first call forced); `fn_800066B8` is a 250 ms stall
+  watchdog. A VR build must drive frames from the OpenXR frame loop (72-120 Hz) instead.
+- Render context: `K3D_RenderContext::SetProj(Matrix44, Matrix44)` / `SetView(Matrix44)` / `SetScissor` are where
+  per-eye projection and view matrices get injected; 22 GXSetProjection callers at 0x8020BC80-0x8021E3C0.
+- Disc I/O: `STD_b_IOReadFile` spin-waits on DVDGetCommandBlockStatus calling an idle callback (lbl_8054DCE0);
+  64 KB ring cache; the platform layer needs a non-blocking host equivalent.
+- Fog: K3D fog mode = 2 unless end - start <= 0 (then 0).
+
 ## Matching workarounds the native build must undo
 
 Some functions only byte-match through constructs that are wrong or fragile on another compiler / 64-bit target:
