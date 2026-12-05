@@ -1,0 +1,542 @@
+// MTH TrMatrix composition, inversion, rotation setters and global-to-local (main.dol 0x8003A620-0x8003BB10).
+// MTH_tt_TrMatrix: cur matrix (0x00), base matrix (0x40), position (0x80), flags (0x8C, bit 0 = cur is stale).
+#include "LyN/lyn.h"
+
+struct MTH_tt_TrMatrix {
+    MTH_tt_Matrix44 m;
+    MTH_tt_Matrix44 base;
+    MTH_tt_Vector3 pos;
+    unsigned long flags;
+};
+
+struct MTH_tt_Vector2 { float x, y; };
+float MTH_Vec2CrossProductPts(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b, const MTH_tt_Vector2* c, const MTH_tt_Vector2* d);
+
+void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Matrix44Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* v);
+void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c);
+void MTH_Matrix44Transp33(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* s);
+void MTH_Matrix44Invert33(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* s);
+void MTH_Matrix44MulTransp33(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b);
+void MTH_Matrix44SetExtra(MTH_tt_Matrix44* m);
+void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m);
+void MTH_Matrix44MakeRotUsingX(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Matrix44MakeRotUsingZ(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" void fn_80038654(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" void fn_8001594C(MTH_tt_Vector3* v);                                  // zero vector
+extern "C" float fn_80016250(float x);                                           // fabsf
+extern "C" void fn_80036CC0(MTH_tt_Matrix44* dst, const MTH_tt_Matrix44* src);   // matrix copy
+extern "C" void fn_8003A7FC(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);      // out = -in
+extern "C" void fn_8003A818(MTH_tt_Matrix44* out, MTH_tt_TrMatrix* in);    // scale matrix of a TrMatrix
+extern "C" float fn_8001B77C(MTH_tt_Vector3* v);                                 // squared length
+extern "C" float fn_80032FAC(float x);
+extern "C" void fn_80033584(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);      // normalise
+extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);  // out = in * s
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+float MTH_f32_Vec3Angle(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* ref);
+extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);       // v = (x, y, z)
+extern "C" void fn_800381D8(MTH_tt_Matrix44* m, const MTH_tt_Vector3* axis, float angle);  // rotation matrix about axis
+int MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps);
+void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // out = a - b
+void MTH_Vec3AddScale(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
+
+// out = b * a (position: b's 3x3 applied to a.pos, then + b.pos; base and cur from the Matrix33MulTr chain)
+void MTH_TrMatrixMul(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a, const MTH_tt_TrMatrix* b) {
+    MTH_Matrix44Vec3Transform(&d->pos, &b->m, &a->pos);
+    MTH_Vec3Add(&d->pos, &d->pos, &b->pos);
+    MTH_Matrix33MulTr(&d->base, &a->base, (const MTH_tt_Vector3*)a->base.m[3], &b->base);
+    unsigned long f = a->flags | b->flags;
+    d->flags = f;
+    if (f & 1) {
+        MTH_Matrix33MulTr(&d->m, &a->m, (const MTH_tt_Vector3*)a->m.m[3], &b->m);
+    } else {
+        fn_80036CC0(&d->m, &d->base);
+    }
+}
+
+// Same chain as MTH_TrMatrixMul but the positions add without a transform.
+extern "C" void fn_8003A6C4(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a, const MTH_tt_TrMatrix* b) {
+    MTH_Vec3Add(&d->pos, &a->pos, &b->pos);
+    MTH_Matrix33MulTr(&d->base, &a->base, (const MTH_tt_Vector3*)a->base.m[3], &b->base);
+    unsigned long f = a->flags | b->flags;
+    d->flags = f;
+    if (f & 1) {
+        MTH_Matrix33MulTr(&d->m, &a->m, (const MTH_tt_Vector3*)a->m.m[3], &b->m);
+    } else {
+        fn_80036CC0(&d->m, &d->base);
+    }
+}
+
+void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* s) {
+    MTH_Matrix44Transp33(&d->base, &s->base);
+    MTH_Matrix44SetExtra(&d->base);
+    fn_8001594C((MTH_tt_Vector3*)d->base.m[3]);
+    if (s->flags) {
+        MTH_Matrix44Invert33(&d->m, &s->m);
+        MTH_Matrix44SetExtra(&d->m);
+        fn_8001594C((MTH_tt_Vector3*)d->m.m[3]);
+    } else {
+        fn_80036CC0(&d->m, &d->base);
+    }
+    fn_8003A7FC(&d->pos, &s->pos);
+    MTH_Matrix44Vec3Transform(&d->pos, &d->m, &d->pos);
+    d->flags = s->flags;
+}
+
+// Negated copy of a vector (the engine's Vec3 negate).
+extern "C" void fn_8003A7FC(MTH_tt_Vector3* out, const MTH_tt_Vector3* in) {
+    register float z;
+    register float xy;
+    register const MTH_tt_Vector3* s = in;
+    register MTH_tt_Vector3* d = out;
+    asm { psq_l xy, 0(s), 0, 0; lfs z, 8(s); ps_neg xy, xy; fneg z, z; psq_st xy, 0(d), 0, 0; stfs z, 8(d) }
+}
+
+// Scale of a transform: identity when the cur matrix is stale and its 3x3 is already close to identity
+// (the flag is cleared then), the 3x3 of cur * base^T otherwise.
+extern "C" void fn_8003A818(MTH_tt_Matrix44* out, MTH_tt_TrMatrix* in) {
+    if (in->flags & 1) {
+        MTH_Matrix44MulTransp33(out, &in->m, &in->base);
+        MTH_Matrix44SetExtra(out);
+        if (!(fn_80016250(out->m[0][0] - 1.0f) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[1][1] - 1.0f) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[2][2] - 1.0f) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[0][1]) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[0][2]) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[1][0]) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[1][2]) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[2][0]) < 0.0001f)) return;
+        if (!(fn_80016250(out->m[2][1]) < 0.0001f)) return;
+        MTH_Matrix44SetIdentity(out);
+        fn_80036CC0(&in->m, &in->base);
+        in->flags &= ~1UL;
+    } else {
+        MTH_Matrix44SetIdentity(out);
+    }
+}
+
+void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* d, const MTH_tt_Matrix44* r) {
+    if (d->flags & 1) {
+        MTH_tt_Matrix44 tmp;
+        fn_8003A818(&tmp, d);
+        MTH_Matrix33MulTr(&d->m, &tmp, (const MTH_tt_Vector3*)tmp.m[3], r);
+        fn_80036CC0(&d->base, r);
+    } else {
+        fn_80036CC0(&d->base, r);
+        fn_80036CC0(&d->m, r);
+    }
+}
+
+void MTH_TrMatrixResetRotation(MTH_tt_TrMatrix* d) {
+    if (d->flags & 1) {
+        MTH_tt_Matrix44 tmp;
+        fn_8003A818(&tmp, d);
+        fn_80036CC0(&d->m, &tmp);
+        MTH_Matrix44SetIdentity(&d->base);
+    } else {
+        MTH_Matrix44SetIdentity(&d->base);
+        fn_80036CC0(&d->m, &d->base);
+    }
+}
+
+void MTH_TrMatrixMakeRotUsingX(MTH_tt_TrMatrix* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+    MTH_tt_Matrix44 tmp;
+    MTH_Matrix44MakeRotUsingX(&tmp, a, b);
+    MTH_TrMatrixSetRotation(d, &tmp);
+}
+
+void MTH_TrMatrixMakeRotUsingY(MTH_tt_TrMatrix* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+    MTH_tt_Matrix44 tmp;
+    fn_80038654(&tmp, a, b);
+    MTH_TrMatrixSetRotation(d, &tmp);
+}
+
+void MTH_TrMatrixMakeRotUsingZ(MTH_tt_TrMatrix* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+    MTH_tt_Matrix44 tmp;
+    MTH_Matrix44MakeRotUsingZ(&tmp, a, b);
+    MTH_TrMatrixSetRotation(d, &tmp);
+}
+
+// out = point v expressed in the local frame of tr (inverse of cur, or the transposed base with the
+// translation row rewritten in place as -R^T t before the transform)
+void MTH_TrMatrixVec3GlobalToLocal(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* tr, const MTH_tt_Vector3* v) {
+    if (tr->flags & 1) {
+        MTH_tt_Matrix44 inv;
+        MTH_Matrix44Invert33(&inv, &tr->m);
+        MTH_Matrix44Vec3Transform(out, &inv, v);
+    } else {
+        MTH_tt_Matrix44 t;
+        MTH_Matrix44SetExtra(&t);
+        MTH_Matrix44Transp33(&t, &tr->base);
+        fn_8003A7FC((MTH_tt_Vector3*)t.m[3], (const MTH_tt_Vector3*)tr->base.m[3]);
+        MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)t.m[3], &t, (MTH_tt_Vector3*)t.m[3]);
+        MTH_Matrix44Vec3Transform(out, &t, v);
+    }
+}
+
+// Orients the cur matrix so that one of its rows follows dir = v - pos (mode picks the row: 0 = x, 1 = y, 2 = z);
+// the other rows are built from the base matrix when dir is nearly parallel to it, else by cross products.
+// NONMATCHING: 99.5% the constant 0.9999 is loaded into f3 instead of f0 (register choice only)
+void MTH_TrMatrixOrientTo(MTH_tt_TrMatrix* d, const MTH_tt_Vector3* v, unsigned long mode) {
+    MTH_tt_Vector3 dir;
+    MTH_tt_Matrix44 m;
+    register const MTH_tt_Vector3* sv = v;
+    register const MTH_tt_Vector3* pp = &d->pos;
+    register MTH_tt_Vector3* dd = &dir;
+    asm {
+        psq_l f2, 0(sv), 0, 0
+        psq_l f0, 0(pp), 0, 0
+        ps_sub f0, f2, f0
+        psq_st f0, 0(dd), 0, 0
+        psq_l f1, 8(sv), 1, 0
+        psq_l f0, 8(pp), 1, 0
+        ps_sub f0, f1, f0
+        psq_st f0, 8(dd), 1, 0
+    }
+    if (0.0f == PSVECMag(&dir)) return;
+#define TR_ROW(i) ((MTH_tt_Vector3*)m.m[i])
+#define TR_BASE(i) ((const MTH_tt_Vector3*)d->base.m[i])
+    switch (mode) {
+    case 0:
+        fn_80033584(TR_ROW(0), &dir);
+        if (fn_80016250(MTH_f32_Vec3DotProduct(TR_BASE(2), TR_ROW(0))) > 0.9999f) {
+            MTH_M_VecCopy(TR_ROW(1), TR_BASE(1));
+        } else {
+            MTH_Vec3CrossProduct(TR_ROW(1), TR_BASE(2), TR_ROW(0));
+        }
+        fn_80033584(TR_ROW(1), TR_ROW(1));
+        MTH_Vec3CrossProduct(TR_ROW(2), TR_ROW(0), TR_ROW(1));
+        fn_80033584(TR_ROW(2), TR_ROW(2));
+        break;
+    case 1:
+        fn_80033584(TR_ROW(1), &dir);
+        if (fn_80016250(MTH_f32_Vec3DotProduct(TR_ROW(1), TR_BASE(2))) > 0.9999f) {
+            MTH_M_VecCopy(TR_ROW(0), TR_BASE(0));
+        } else {
+            MTH_Vec3CrossProduct(TR_ROW(0), TR_ROW(1), TR_BASE(2));
+        }
+        fn_80033584(TR_ROW(0), TR_ROW(0));
+        MTH_Vec3CrossProduct(TR_ROW(2), TR_ROW(0), TR_ROW(1));
+        fn_80033584(TR_ROW(2), TR_ROW(2));
+        break;
+    case 2:
+        fn_80033584(TR_ROW(2), &dir);
+        if (fn_80016250(MTH_f32_Vec3DotProduct(TR_BASE(1), TR_ROW(2))) > 0.9999f) {
+            MTH_M_VecCopy(TR_ROW(0), TR_BASE(0));
+        } else {
+            MTH_Vec3CrossProduct(TR_ROW(0), TR_BASE(1), TR_ROW(2));
+        }
+        fn_80033584(TR_ROW(0), TR_ROW(0));
+        MTH_Vec3CrossProduct(TR_ROW(1), TR_ROW(2), TR_ROW(0));
+        fn_80033584(TR_ROW(1), TR_ROW(1));
+        break;
+    }
+#undef TR_ROW
+#undef TR_BASE
+    MTH_Matrix44SetExtra(&m);
+    MTH_TrMatrixSetRotation(d, &m);
+}
+
+extern "C" float fn_8003834C(float x);                                           // sin (odd, used for h >= 0 and -h)
+
+// Scale from the three row squared lengths of cur: max * sqrt(max), or 0 when max <= 0; 1 when cur is not stale.
+float MTH_f32_TrMatrixGetMaxScaleDiag(const MTH_tt_TrMatrix* t) {
+    if (t->flags & 1) {
+        float s0 = fn_8001B77C((MTH_tt_Vector3*)t->m.m[0]);
+        float s1 = fn_8001B77C((MTH_tt_Vector3*)t->m.m[1]);
+        float mx = (float)__fsel(s0 - fn_8001B77C((MTH_tt_Vector3*)t->m.m[1]), s0, s1);
+        float s2 = fn_8001B77C((MTH_tt_Vector3*)t->m.m[2]);
+        mx = (float)__fsel(mx - fn_8001B77C((MTH_tt_Vector3*)t->m.m[2]), mx, s2);
+        if (mx > 0.0f) {
+            return mx * fn_80032FAC(mx);
+        }
+        return 0.0f;
+    }
+    return 1.0f;
+}
+
+// cos(sqrt(x)) series: 1 - x/2 + x^2/24 - x^3/720 + ... (as the engine evaluates it)
+#define MTH_SLIDE_COS(x) ((((((-0.0000002605f * (x) + 0.0000247609f) * (x) - 0.0013888397f) * (x) + 0.04166664f) * (x) - 0.5f) * (x)) + 1.0f)
+
+// 2D slide test: rotates R - Q by the angle h (cos from the series, sin from fn_8003834C) and compares the two
+// cross products with P - Q, the sign s of the angle range deciding the result.
+// NONMATCHING: 38.0% the sqrt, the trig pair and the cos/sin branches are scalar C; target uses ps_sel and ps_mul paths (logic verified against the asm)
+extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vector2* q, const MTH_tt_Vector2* r,
+                                     float w, float h) {
+    if (w <= 0.0000001f) return 0;
+    float dx = p->x - q->x;
+    float dy = p->y - q->y;
+    float d2 = dx * dx + dy * dy;
+    float dist = 0.0f;
+    if (d2 > 0.0f) {
+        register float rs;
+        register float rr;
+        register float half = 0.5f;
+        register float three = 3.0f;
+        register float len2 = d2;
+        register float out;
+        asm {
+            frsqrte rs, len2
+            fmuls rr, rs, rs
+            fmuls rs, rs, half
+            fnmsubs rr, rr, len2, three
+            fmuls rs, rr, rs
+            fmuls out, len2, rs
+        }
+        dist = out;
+    }
+    if (dist > w) return 0;
+    float s;
+    unsigned long in;
+    if (h > 3.1415927f) {
+        s = -1.0f;
+        in = 0;
+    } else if (h >= -3.1415927f) {
+        s = 1.0f;
+        in = 1;
+    } else {
+        s = -1.0f;
+        in = 0;
+    }
+    float ah = (h >= 0.0f) ? h : -h;
+    float g = (h >= 0.0f) ? fn_8003834C(h) : -fn_8003834C(-h);
+    float c;
+    if (ah <= 1.5707964f) {
+        c = MTH_SLIDE_COS(ah * ah);
+    } else if (ah <= 3.1415927f) {
+        float t = 3.1415927f - ah;
+        c = -MTH_SLIDE_COS(t * t);
+    } else if (ah < 4.712389f) {
+        float t = ah - 3.1415927f;
+        c = -MTH_SLIDE_COS(t * t);
+    } else {
+        float t = 6.2831855f - ah;
+        c = MTH_SLIDE_COS(t * t);
+    }
+    float tx = r->x - q->x;
+    float ty = r->y - q->y;
+    float ux = tx * c - ty * g;
+    float uy = tx * g + ty * c;
+    float ax, ay, bx, by, carrier;
+    if (h >= 0.0f) {
+        ax = ux; ay = uy; bx = tx; by = ty; carrier = ty;
+    } else {
+        ax = tx; ay = ty; bx = ux; by = uy; carrier = uy;
+    }
+    float vx = p->x - q->x;
+    float vy = p->y - q->y;
+    float cross1 = s * (bx * vy - carrier * vx);
+    float cross2 = s * (ay * vx - ax * vy);
+    if (cross1 < -0.0000001f || cross2 < -0.0000001f) return 1 - in;
+    return in;
+}
+
+// True when the point a lies on one side of the four edges of the quad (b, c, d, e): all four cross products share a sign.
+// NONMATCHING: 97.3% the final result tests are laid out as a single block (branch order)
+unsigned long MTH_u32_InsideQuad2D(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b, const MTH_tt_Vector2* c,
+                                   const MTH_tt_Vector2* d, const MTH_tt_Vector2* e) {
+    float c1 = MTH_Vec2CrossProductPts(a, b, a, c);
+    float c2 = MTH_Vec2CrossProductPts(a, c, a, d);
+    float c3 = MTH_Vec2CrossProductPts(a, d, a, e);
+    float c4 = MTH_Vec2CrossProductPts(a, e, a, b);
+    if (c1 >= -0.0000001f && c2 >= -0.0000001f && c3 >= -0.0000001f && c4 >= -0.0000001f) return 1;
+    if (c1 <= 0.0000001f && c2 <= 0.0000001f && c3 <= 0.0000001f && c4 <= 0.0000001f) return 1;
+    return 0;
+}
+
+// z component of the cross product of (a - b) and (c - d), paired-single math
+float MTH_Vec2CrossProductPts(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b, const MTH_tt_Vector2* c,
+                              const MTH_tt_Vector2* d) {
+    register float p, q, ab, cd, r;
+    register const MTH_tt_Vector2* pa = a;
+    register const MTH_tt_Vector2* pb = b;
+    register const MTH_tt_Vector2* pc = c;
+    register const MTH_tt_Vector2* pd = d;
+    asm {
+        psq_l p, 0(pa), 0, 0
+        psq_l q, 0(pb), 0, 0
+        ps_sub ab, p, q
+        psq_l p, 0(pc), 0, 0
+        psq_l q, 0(pd), 0, 0
+        ps_sub cd, p, q
+        ps_muls1 p, ab, cd
+        ps_muls1 q, cd, ab
+        fsubs r, p, q
+    }
+    return r;
+}
+
+// Angle between the sine and the cosine of the two directions' cross product, signed by ref.
+extern "C" float fn_80038438(float f);                                           // cos
+extern "C" float fn_80038310(float f);                                           // sin
+extern "C" double fn_802B8440(double x);                                         // acos
+
+// Blend of the directions a and b by t (clamped to [0, 1]): the direction turns by t of the angle between them and
+// the length interpolates between |a| and |b|. Null inputs pass the other one through.
+// NONMATCHING: 75.3% paired-single copies and the output rotation are scalar; the length and clamp follow the asm (logic verified)
+void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float t) {
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    int done = 0;
+    if (MTH_b_Vec3NullEpsilon(a, 0.0000001f)) {
+        MTH_M_VecCopy(out, b);
+        done = 1;
+    }
+    if (MTH_b_Vec3NullEpsilon(b, 0.0000001f)) {
+        MTH_M_VecCopy(out, a);
+        done = 1;
+    }
+    if (!done) {
+        MTH_tt_Vector3 tmp;
+        MTH_Vec3CrossProduct(&tmp, a, b);
+        if (MTH_b_Vec3NullEpsilon(&tmp, 0.00001f)) {
+            if (MTH_f32_Vec3DotProduct(a, b) > 0.0f) {
+                MTH_M_VecCopy(out, a);
+                done = 1;
+            } else {
+                fn_80017540(&tmp, 0.0f, a->z, -a->y);
+                if (MTH_b_Vec3NullEpsilon(&tmp, 0.001f)) {
+                    fn_80017540(&tmp, -a->z, 0.0f, a->x);
+                }
+            }
+        }
+        if (!done) {
+            fn_80033584(&tmp, &tmp);
+            float ang = t * MTH_f32_Vec3Angle(a, b, &tmp);
+            MTH_tt_Matrix44 m;
+            fn_800381D8(&m, &tmp, ang);
+            out->x = m.m[2][0] * a->z + (m.m[1][0] * a->y + m.m[0][0] * a->x);
+            out->y = m.m[2][1] * a->z + (m.m[1][1] * a->y + m.m[0][1] * a->x);
+            out->z = m.m[2][2] * a->z + (m.m[1][2] * a->y + m.m[0][2] * a->x);
+        }
+    }
+    float lb;
+    float la = PSVECMag(a);
+    lb = PSVECMag(b);
+    if (!MTH_b_Vec3NullEpsilon(out, 0.0000001f)) {
+        float len = (t - 1.0f >= 0.0f) ? lb : ((1.0f - t) * la + lb * t);
+        fn_80033584(out, out);
+        fn_80015FD4(out, out, len);
+    } else {
+        fn_80017540(out, 0.0f, 0.0f, 0.0f);
+    }
+}
+
+// Rotates v around axis by angle: the parallel part stays, the perpendicular part turns by the angle.
+// NONMATCHING: 99.8% register allocation differs (logic matches the asm)
+void MTH_Vec3Rotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float angle, const MTH_tt_Vector3* axis) {
+    MTH_tt_Vector3 proj, perp, t, n, w;
+    float d = MTH_f32_Vec3DotProduct(axis, v);
+    float k = d / fn_8001B77C((MTH_tt_Vector3*)axis);
+    fn_80015FD4(&proj, axis, k);
+    fn_80010CE0(&perp, v, &proj);
+    fn_80015FD4(&t, &perp, fn_80038438(angle));
+    fn_80033584(&n, axis);
+    MTH_Vec3CrossProduct(&w, &perp, &n);
+    MTH_Vec3AddScale(&t, &t, &w, fn_80038310(angle));
+    MTH_Vec3Add(out, &t, &proj);
+}
+
+// Paired-single pair as the engine passes it to fn_80037CE0 (f1 = ps0/ps1).
+union MTH_PSPair { double d; float f[2]; };
+extern "C" double fn_80037CE0(double pair);                                      // trig pair of the angle (ps0/ps1)
+
+// Rotates v about axis by the angle s (the clamped trig pair gives the cos and sin parts), out = v-part + cross-part.
+// The pair is the paired-single math of the engine; the clamp to [-1, 1] is ps_sel.
+// NONMATCHING: 62.0% the trig pair is a union around fn_80037CE0 and the clamp is scalar fsel; target uses ps_abs/ps_sel/ps_merge (logic verified)
+extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float s, const MTH_tt_Vector3* axis) {
+    MTH_PSPair in, cp;
+    in.f[0] = (s >= 0.0f) ? s : -s;
+    in.f[1] = in.f[0];
+    cp.d = fn_80037CE0(in.d);
+    float e0 = (float)__fsel(cp.f[0] + 1.0f, cp.f[0], -1.0f);
+    float e1 = (float)__fsel(cp.f[1] + 1.0f, cp.f[1], -1.0f);
+    float h0 = (float)__fsel(e0 - 1.0f, 1.0f, e0);
+    float h1 = (float)__fsel(e1 - 1.0f, 1.0f, e1);
+    if (s < 0.0f) h0 = -h0;
+    MTH_tt_Vector3 t14, t8;
+    fn_80015FD4(&t14, v, h1);
+    float len2 = fn_8001B77C((MTH_tt_Vector3*)axis);
+    float q = MTH_f32_Vec3DotProduct(axis, v) / len2;
+    MTH_Vec3AddScale(&t14, &t14, axis, (1.0f - h1) * q);
+    MTH_Vec3CrossProduct(&t8, v, axis);
+    float len = fn_80032FAC(len2);
+    MTH_Vec3AddScale(out, &t14, &t8, h0 * len);
+}
+
+// Angle cosine: dot of the normalised vectors
+float MTH_f32_Vec3Cos(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+    MTH_tt_Vector3 na, nb;
+    fn_80033584(&na, a);
+    fn_80033584(&nb, b);
+    return MTH_f32_Vec3DotProduct(&na, &nb);
+}
+
+// Sine of the angle from a to b (|a x b| of the normalised directions), negated when ref is given and points against
+// the cross product.
+float MTH_f32_Vec3Sin(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* ref) {
+    MTH_tt_Vector3 c, na, nb;
+    fn_80033584(&na, a);
+    fn_80033584(&nb, b);
+    MTH_Vec3CrossProduct(&c, &na, &nb);
+    float m = PSVECMag(&c);
+    if (ref != 0) {
+        if (MTH_f32_Vec3DotProduct(&c, ref) < 0.0f) {
+            m = -m;
+        }
+    }
+    return m;
+}
+
+// Signed angle from a to b (acos of the dot product), the sign taken from MTH_f32_Vec3Sin.
+float MTH_f32_Vec3Angle(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* ref) {
+    MTH_tt_Vector3 nb, na;
+    fn_80033584(&na, a);
+    fn_80033584(&nb, b);
+    float d = MTH_f32_Vec3DotProduct(&na, &nb);
+    if (d >= 1.0f) return 0.0f;
+    float ang;
+    if (d <= -1.0f) {
+        ang = 3.1415927f;
+    } else {
+        ang = (float)fn_802B8440(d);
+    }
+    if (MTH_f32_Vec3Sin(a, b, ref) < 0.0f) {
+        ang = -ang;
+    }
+    return ang;
+}
+
+// Clamps v into the cone of half-angle angle around axis (axis is normalised in place); inside the cone v is copied.
+// NONMATCHING: 92.2% register allocation of the quotient and the length (logic verified)
+void MTH_Vec3InCone(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, MTH_tt_Vector3* axis, float angle) {
+    MTH_tt_Vector3 t2, t1;
+    fn_80033584(axis, axis);
+    float d = MTH_f32_Vec3DotProduct(axis, v);
+    float len = PSVECMag(v);
+    float dl = d / len;
+    float cs = fn_80038438(angle);
+    if (dl > cs) {
+        MTH_M_VecCopy(out, v);
+        return;
+    }
+    MTH_Vec3CrossProduct(&t1, axis, v);
+    MTH_Vec3CrossProduct(&t2, &t1, axis);
+    fn_80033584(&t2, &t2);
+    fn_80015FD4(&t2, &t2, fn_80038310(angle));
+    MTH_Vec3AddScale(&t2, &t2, axis, cs);
+    fn_80015FD4(&t2, &t2, len);
+    MTH_M_VecCopy(out, &t2);
+}
+
+// Projection of p on the direction dir: out = n * dot(p, n) with n = normalize(dir)
+void MTH_Vec3ProjSegmentOnSegment(MTH_tt_Vector3* out, const MTH_tt_Vector3* p, const MTH_tt_Vector3* dir) {
+    MTH_tt_Vector3 n;
+    fn_80033584(&n, dir);
+    float d = MTH_f32_Vec3DotProduct(p, &n);
+    fn_80015FD4(out, &n, d);
+}
+
+
