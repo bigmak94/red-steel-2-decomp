@@ -1,0 +1,565 @@
+// Engine: BV_Pyramid::GetDistFromConvex (0x8001A84C), BV_Sphere ctors/dtor and the TOOdynpool<BV_Sphere> pool
+// (0x8001AA5C-0x8001ADF4, 0x8001AFEC), BV_Sphere Build/ComputeFromPoints/queries (0x8001B02C-0x8001B800). Packet D0514.
+// BV_Sphere: kind word at +0, vptr at +4 (lbl_80449550), center +0x10, radius +0x1C, size 0x20 (also the pool item:
+// the free-list link is the first word). BV_Pyramid: three axis scales at +0x10/+0x14/+0x18.
+// MTH_tt_TrMatrix (as read here): rows 0x00/0x10/0x20 (x,y,z), second 3x3 at 0x40/0x50/0x60, translation 0x80,
+// flags word 0x8C (bit 0: the second matrix scales the radius).
+#include "LyN/lyn.h"
+
+// Every function of this file is a real call in the original (no inlining across the helpers below).
+#pragma dont_inline on
+
+struct MTH_tt_TrMatrix { char pad[0x90]; };
+#define TRM_V(m, off) ((const MTH_tt_Vector3*)((const char*)&(m) + (off)))
+
+struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };          // normal 0x00, d 0x0C
+struct MTH_tt_Sphere { MTH_tt_Vector3 c; float r; };          // center 0x00, radius 0x0C
+struct MTH_tt_Box { char pad[0xC]; MTH_tt_Vector3 min; MTH_tt_Vector3 max; };   // min 0x0C, max 0x18
+struct BV_OOBox { char pad[0x10]; MTH_tt_Vector3 center; MTH_tt_Vector3 size; };   // size at 0x1C
+struct BV_VisPlaneSet { unsigned char count; char pad[3]; MTH_tt_Plane* planes; };  // +0 count, +4 planes
+struct BV_VisEntry { unsigned char count; char pad[3]; MTH_tt_Plane* planes; char tail[4]; };   // stride 0xC
+struct BV_VisibilityRegion { BV_VisPlaneSet* set; BV_VisEntry* entries; unsigned char nEntries; };
+
+class BV_Sphere;
+
+template<class T> class TOOdynpool {
+public:
+    class PoolHeader {
+    public:
+        unsigned long head;      // +0 first free item index, 0xFFFFFFFF = none
+        unsigned long cap;       // +4 items in this block
+        unsigned long used;      // +8 live items
+        char* items;             // +0xC, stride 0x20
+        T* po_AllocItem();
+    };
+    PoolHeader** headers;        // +0
+    unsigned long count;         // +4
+    unsigned long capacity;      // +8
+    unsigned long itemsPerHeader;// +0xC
+    unsigned long align;         // +0x10
+};
+
+class BV_Sphere {
+public:
+    char base[0x10];                 // kind word and vptr (see render_8021267C.cpp BV_BoundingVolume)
+    MTH_tt_Vector3 center;           // +0x10
+    float radius;                    // +0x1C
+    float f32_GetVolume() const;
+    void GetWorldCenter(MTH_tt_Vector3& out, const MTH_tt_TrMatrix& m) const;
+    bool b_IsPointInside(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3& p) const;
+    bool b_Intersect(const MTH_tt_TrMatrix& m, const MTH_tt_Box& b) const;
+    bool b_Intersect(const MTH_tt_TrMatrix& m, const MTH_tt_Sphere& s) const;
+    bool b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegion& vr, float f1,
+                        const MTH_tt_Plane& pl, float f2) const;
+    void Build(const MTH_tt_Vector3& c, float r);
+    void Build(const MTH_tt_Box& b);
+    void ComputeFromPoints(const MTH_tt_Vector3* pts, unsigned int n);
+    unsigned long u32_Load(char* p);
+};
+
+class BV_Pyramid {
+public:
+    char base[0x10];
+    float s10;                       // +0x10
+    float s14;                       // +0x14
+    float s18;                       // +0x18
+    void GetDistFromConvex(const MTH_tt_TrMatrix& m, unsigned long nPlanes, const MTH_tt_Plane* planes,
+                           unsigned long nVerts, const MTH_tt_Vector3* verts, float& a, float& b) const;
+};
+
+extern TOOdynpool<BV_Sphere>* lbl_8054DB58;          // the BV_Sphere pool
+extern unsigned char lbl_804A807C[];                 // engine heap
+extern char lbl_80449550[];                          // BV_Sphere vtable
+extern char lbl_804495C0[];                          // "[TOOdynpool]ERR1002" (string)
+extern char lbl_8054F224;                            // "Sphere" (string)
+
+extern "C" void __ct__17BV_BoundingVolumeFUl(void* self, unsigned long kind);
+extern "C" void __dt__17BV_BoundingVolumeFv(void* self, short flag);
+extern "C" void AfterBuild__17BV_BoundingVolumeFv(void* self);
+extern "C" unsigned long u32_Load__17BV_BoundingVolumeFPc(void* self, char* p);
+extern "C" void __ct__8BV_OOBoxFRC10MTH_tt_Box(void* self, const MTH_tt_Box* b);
+extern "C" void __dt__8BV_OOBoxFv(void* self, short flag);
+extern "C" MTH_tt_Vector3* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
+extern "C" MTH_tt_Vector3* fn_80017540(void* v, float x, float y, float z);                          // v = (x, y, z)
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // out = a - b
+extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);                 // out = in * s
+extern "C" float fn_80016250(float x);                                                               // fabsf
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+extern "C" void fn_800403C4(void* heap, void* p);                                                    // heap free
+extern "C" void* fn_80040610(void* heap, void* p, unsigned long size, unsigned long align);         // realloc
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* handle);    // alloc
+extern "C" void* fn_802CC540();                                                                      // heap table
+extern "C" void fn_800068C0(const char* msg, ...);
+extern "C" void fn_8002CCDC(unsigned long* p, long a, long b, long c);
+extern "C" float fn_8002CE54(unsigned long* p, long a, long b);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void fn_8001AD30(TOOdynpool<BV_Sphere>* v, unsigned long n);
+extern "C" float fn_8001B77C(const MTH_tt_Vector3* v);
+void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
+
+// Max over planes of the box extent along each plane normal. Per plane: dist = d + n.T; the signed axis AY
+// shifts hi (s >= 0) or lo (s < 0); AX and AZ add |n.AX| + |n.AZ| to both sides. a = max hi, b = max lo.
+// NONMATCHING: 89.6% register allocation and the block layout of the sign test differ, logic verified
+void BV_Pyramid::GetDistFromConvex(const MTH_tt_TrMatrix& m, unsigned long nPlanes, const MTH_tt_Plane* planes,
+                                   unsigned long nVerts, const MTH_tt_Vector3* verts, float& a, float& b) const {
+    MTH_tt_Vector3 t, ax, az, ay;
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&t, TRM_V(m, 0x80));
+    fn_80015FD4(&ax, TRM_V(m, 0x0), s14);
+    fn_80015FD4(&az, TRM_V(m, 0x20), s18);
+    fn_80015FD4(&ay, TRM_V(m, 0x10), s10);
+
+    const MTH_tt_Plane* p = planes;
+    float dist = p->d + MTH_f32_Vec3DotProduct(&p->n, &t);
+    float hi = dist;
+    float lo = dist;
+    float s = MTH_f32_Vec3DotProduct(&ay, &p->n);
+    if (s > 0.0f || s == 0.0f) {
+        hi = hi + s;
+    } else {
+        lo = hi + s;
+    }
+    float azn = fn_80016250(MTH_f32_Vec3DotProduct(&az, &p->n));
+    float axn = fn_80016250(MTH_f32_Vec3DotProduct(&ax, &p->n));
+    float ext = axn + azn;
+    hi = hi + ext;
+    lo = lo - ext;
+
+    for (unsigned long i = 1; i < nPlanes; i++) {
+        p++;
+        float d = p->d + MTH_f32_Vec3DotProduct(&p->n, &t);
+        float hi2 = d;
+        float lo2 = d;
+        float s2 = MTH_f32_Vec3DotProduct(&ay, &p->n);
+        if (s2 > 0.0f || s2 == 0.0f) {
+            hi2 = hi2 + s2;
+        } else {
+            lo2 = hi2 + s2;
+        }
+        float azn2 = fn_80016250(MTH_f32_Vec3DotProduct(&az, &p->n));
+        float axn2 = fn_80016250(MTH_f32_Vec3DotProduct(&ax, &p->n));
+        float ext2 = axn2 + azn2;
+        float loc = lo2 - ext2;
+        float hic = hi2 + ext2;
+        if (loc > lo) {
+            lo = loc;
+        }
+        if (hic > hi) {
+            hi = hic;
+        }
+    }
+    a = hi;
+    b = lo;
+}
+
+// Constructor: base, vptr, zero center and radius, kind = 1.
+extern "C" BV_Sphere* __ct__9BV_SphereFv(BV_Sphere* self) {
+    __ct__17BV_BoundingVolumeFUl(self, 0);
+    *(void**)((char*)self + 4) = (void*)lbl_80449550;
+    self->center.z = 0.0f;
+    self->center.y = 0.0f;
+    self->center.x = 0.0f;
+    self->radius = 0.0f;
+    *(unsigned long*)((char*)self + 8) = 1;
+    return self;
+}
+
+// Copy constructor.
+extern "C" BV_Sphere* __ct__9BV_SphereFRC9BV_Sphere(BV_Sphere* self, const BV_Sphere* o) {
+    __ct__17BV_BoundingVolumeFUl(self, 0);
+    *(void**)((char*)self + 4) = (void*)lbl_80449550;
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&self->center, &o->center);
+    self->radius = o->radius;
+    *(unsigned long*)((char*)self + 8) = 1;
+    return self;
+}
+
+// Destructor with the deleting flag: flag > 0 releases the item to its pool (free-list insert, the header is freed
+// when its last item goes). The original's dead "destroy live items" loop (only reached with used != 0, which
+// already returned) is not reproduced.
+// NONMATCHING: 57.7% the original destroys the live items in a loop that is unreachable at this point (kept out); pool free path logic verified
+extern "C" BV_Sphere* __dt__9BV_SphereFv(BV_Sphere* self, short flag) {
+    if (self == 0) {
+        return 0;
+    }
+    __dt__17BV_BoundingVolumeFv(self, 0);
+    if (flag <= 0) {
+        return self;
+    }
+    TOOdynpool<BV_Sphere>* P = lbl_8054DB58;
+    for (unsigned long i = 0; i < P->count; i++) {
+        TOOdynpool<BV_Sphere>::PoolHeader* H = P->headers[i];
+        unsigned long idx = (unsigned long)((char*)self - H->items) >> 5;
+        if (idx < H->cap) {
+            char* items = H->items;
+            if (H->head == 0xFFFFFFFFul || idx < H->head) {
+                *(unsigned long*)(items + idx * 0x20) = H->head;
+                H->head = idx;
+            } else {
+                unsigned long prev = H->head;
+                unsigned long cur = *(unsigned long*)(items + prev * 0x20);
+                while (cur != 0xFFFFFFFFul && cur < idx) {
+                    prev = cur;
+                    cur = *(unsigned long*)(items + prev * 0x20);
+                }
+                *(unsigned long*)(items + prev * 0x20) = idx;
+                *(unsigned long*)(items + idx * 0x20) = cur;
+            }
+            H->used = H->used - 1;
+            if (H->used != 0) {
+                return self;
+            }
+            fn_800403C4(lbl_804A807C, H);
+            unsigned long last = P->count - 1;
+            if (i != last) {
+                memcpy(&P->headers[i], &P->headers[last], 4);
+            }
+            fn_8001AD30(P, P->count - 1);
+            return self;
+        }
+    }
+    fn_800068C0(lbl_804495C0);
+    return self;
+}
+
+// TOOvector-style size helpers on the pool's header list (data +0, count +4, capacity +8).
+// fn_8001AD70: set capacity n (shrinks count to n first); returns 0 when the reallocation fails.
+extern "C" long fn_8001AD70(TOOdynpool<BV_Sphere>* v, unsigned long n);
+
+// fn_8001AD30: set count n, growing the capacity first when needed.
+extern "C" void fn_8001AD30(TOOdynpool<BV_Sphere>* v, unsigned long n) {
+    if (n > v->capacity) {
+        fn_8001AD70(v, n);
+    }
+    v->count = n;
+}
+
+extern "C" long fn_8001AD70(TOOdynpool<BV_Sphere>* v, unsigned long n) {
+    if (n != v->capacity) {
+        if (v->count > n) {
+            v->count = n;
+        }
+        void* p = fn_80040610(lbl_804A807C, v->headers, n * 4, 16);
+        if (n != 0 && p == 0) {
+            return 0;
+        }
+        v->headers = (TOOdynpool<BV_Sphere>::PoolHeader**)p;
+        v->capacity = n;
+    }
+    return 1;
+}
+
+// BV_Sphere::po_Duplicate: take an item from the first pool block with a free one, else open a new block (its items
+// start after a 16-byte header, padded to the pool alignment) and take from it; then copy-construct from self.
+// NONMATCHING: 68.2% logic verified (new-block setup, free-list init, grow); register allocation and block order differ
+extern "C" BV_Sphere* fn_8001ADF4(const BV_Sphere* self) {
+    TOOdynpool<BV_Sphere>* P = lbl_8054DB58;
+    BV_Sphere* item = 0;
+    for (unsigned long i = 0; i < P->count; i++) {
+        item = P->headers[i]->po_AllocItem();
+        if (item != 0) {
+            return __ct__9BV_SphereFRC9BV_Sphere(item, self);
+        }
+    }
+    unsigned long align = P->align;
+    unsigned long rem = 16 - (16 / align) * align;
+    unsigned long pad = rem != 0 ? align - rem : 0;
+    unsigned long off = pad + 16;
+    unsigned long total = off + (P->itemsPerHeader << 5);
+    void* tbl = fn_802CC540();
+    unsigned long h = 0;
+    if (tbl != 0) {
+        h = ((unsigned long*)tbl)[*(unsigned long*)(lbl_804A807C + 0x388)];
+    }
+    void* handle = *(void**)(lbl_804A807C + h * 0x2C + 0x3C);
+    TOOdynpool<BV_Sphere>::PoolHeader* H = (TOOdynpool<BV_Sphere>::PoolHeader*)fn_800401B0(lbl_804A807C, total, align, handle);
+    if (H != 0) {
+        H->head = 0;
+        H->cap = P->itemsPerHeader;
+        H->used = 0;
+        char* it = (char*)H + off;
+        if (it == 0) {
+            it = (char*)H + 0x10;
+        }
+        H->items = it;
+        for (unsigned long k = 0; k + 1 < H->cap; k++, it += 0x20) {
+            *(unsigned long*)it = k + 1;
+        }
+        *(unsigned long*)it = 0xFFFFFFFFul;
+    }
+    bool ok;
+    if (P->headers == 0 || P->count == P->capacity) {
+        unsigned long c = P->capacity;
+        unsigned long nc = ((c * 3) >> 1) + 4;
+        if (nc > c * 2) {
+            nc = c * 2;
+        }
+        if (nc < 4) {
+            nc = 4;
+        }
+        ok = fn_8001AD70(P, nc) != 0;
+    } else {
+        ok = true;
+    }
+    if (ok) {
+        P->headers[P->count] = H;
+        fn_8001AD30(P, P->count + 1);
+    }
+    item = P->headers[P->count - 1]->po_AllocItem();
+    if (item != 0) {
+        return __ct__9BV_SphereFRC9BV_Sphere(item, self);
+    }
+    return 0;
+}
+
+template<class T> T* TOOdynpool<T>::PoolHeader::po_AllocItem() {
+    if (head == 0xFFFFFFFFul) {
+        return 0;
+    }
+    T* item = (T*)(items + head * 0x20);
+    head = *(unsigned long*)item;
+    used = used + 1;
+    return item;
+}
+
+// Build from a center and radius.
+void BV_Sphere::Build(const MTH_tt_Vector3& c, float r) {
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&center, &c);
+    radius = r;
+    AfterBuild__17BV_BoundingVolumeFv(this);
+}
+
+// Bounding sphere of an oriented box: center = box center, radius = |size| / sqrt(3).
+// NONMATCHING: 99.1% register allocation differs, logic verified
+void BV_Sphere::Build(const MTH_tt_Box& b) {
+    BV_OOBox o;
+    __ct__8BV_OOBoxFRC10MTH_tt_Box(&o, &b);
+    MTH_M_VecCopy(&center, &o.center);
+    radius = 0.57735026f * PSVECMag(&o.size);
+    AfterBuild__17BV_BoundingVolumeFv(this);
+    __dt__8BV_OOBoxFv(&o, -1);
+}
+
+// Sphere against a visibility region: the scaled radius (second matrix diagonal, max) gates the region's
+// first plane list and the box plane; each entry of the list needs one plane that keeps the center within radius.
+// NONMATCHING: 89.4% the diagonal/fsel ordering and temporaries differ, logic verified
+#define TRM_F(off) (*(const float*)((const char*)&m + (off)))
+bool BV_Sphere::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegion& vr, float f1,
+                               const MTH_tt_Plane& pl, float f2) const {
+    float rad = radius;
+    MTH_tt_Vector3 c;
+    MTH_TrMatrixVertex3Transform(&c, &m, &center);
+    if ((*(const unsigned long*)((const char*)&m + 0x8C) & 1) != 0) {
+        float t6 = TRM_F(0x8) * TRM_F(0x48) + (TRM_F(0x0) * TRM_F(0x40) + TRM_F(0x4) * TRM_F(0x44));
+        float t5 = TRM_F(0x18) * TRM_F(0x58) + (TRM_F(0x10) * TRM_F(0x50) + TRM_F(0x14) * TRM_F(0x54));
+        float t2 = TRM_F(0x28) * TRM_F(0x68) + (TRM_F(0x20) * TRM_F(0x60) + TRM_F(0x24) * TRM_F(0x64));
+        float mx = (t6 - t5 >= 0.0f) ? t6 : t5;
+        float mx2 = (mx - t2 >= 0.0f) ? mx : t2;
+        rad = rad * mx2;
+    }
+    const BV_VisPlaneSet* set = vr.set;
+    const MTH_tt_Plane* p = set->planes;
+    const MTH_tt_Plane* pe = p + set->count;
+    for (; p < pe; p++) {
+        if (p->d + MTH_f32_Vec3DotProduct(&p->n, &c) > f2 * radius) {
+            return false;
+        }
+    }
+    if (pl.d + MTH_f32_Vec3DotProduct(&pl.n, &c) + f1 < -rad) {
+        return false;
+    }
+    const BV_VisEntry* e = vr.entries;
+    const BV_VisEntry* ee = e + vr.nEntries;
+    for (; e < ee; e++) {
+        bool any = false;
+        const MTH_tt_Plane* q = e->planes;
+        const MTH_tt_Plane* qe = q + e->count;
+        for (; q < qe; q++) {
+            if (q->d + MTH_f32_Vec3DotProduct(&q->n, &c) > -radius) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// out = m * v (rotation rows at +0x00/+0x10/+0x20), then out += translation (+0x80). The original is paired-single
+// asm with the add as a tail call.
+// NONMATCHING: 27.2% paired-single asm is scheduled by the compiler in a different order (logic verified)
+void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v) {
+    register MTH_tt_Vector3* _o = out;
+    register const MTH_tt_TrMatrix* _m = m;
+    register const MTH_tt_Vector3* _v = v;
+    register float vxy, vz, m0, m1, m2, a, b1, b2, b3, c4;
+    asm {
+        psq_l vxy, 0(_v), 0, 0
+        psq_l m0, 0(_m), 0, 0
+        psq_l vz, 8(_v), 1, 0
+        ps_muls0 a, m0, vxy
+        psq_l m1, 0x10(_m), 0, 0
+        ps_madds1 a, m1, vxy, a
+        psq_l m2, 0x20(_m), 0, 0
+        ps_madds0 a, m2, vz, a
+        psq_st a, 0(_o), 0, 0
+        psq_l b1, 0x8(_m), 1, 0
+        psq_l b2, 0x18(_m), 1, 0
+        ps_merge00 c4, b1, b2
+        psq_l b3, 0x28(_m), 1, 0
+        ps_mul b1, vxy, c4
+        ps_mul b2, vz, b3
+        ps_sum0 vxy, b1, b1, b3
+        ps_add vxy, b2, vxy
+        psq_st vxy, 0x8(_o), 1, 0
+    }
+    MTH_Vec3Add(out, out, TRM_V(*m, 0x80));
+}
+
+void BV_Sphere::GetWorldCenter(MTH_tt_Vector3& out, const MTH_tt_TrMatrix& m) const {
+    MTH_TrMatrixVertex3Transform(&out, &m, &center);
+}
+
+// 4/3 pi r^3, evaluated as r * ((K r) r).
+float BV_Sphere::f32_GetVolume() const {
+    float r = radius;
+    float t = 4.1887903f * r * r;
+    return r * t;
+}
+
+// The name string of the sphere type.
+extern "C" const char* fn_8001B380(const BV_Sphere* self) {
+    return &lbl_8054F224;
+}
+
+// The sphere always counts as an almost-sphere.
+extern "C" long fn_8001B3A0(const BV_Sphere* self) {
+    return 1;
+}
+
+// Bounding sphere of a point cloud: center = (min + max) / 2 over the axis extremes, radius = max distance.
+// NONMATCHING: 85.7% min/max loop and radius loop scheduling differ, logic verified
+void BV_Sphere::ComputeFromPoints(const MTH_tt_Vector3* pts, unsigned int n) {
+    MTH_tt_Vector3 mn, mx, sum, tmp;
+    if (n == 0) {
+        fn_80017540(&mn, 0.0f, 0.0f, 0.0f);
+        fn_80017540(&mx, 0.0f, 0.0f, 0.0f);
+    } else {
+        MTH_M_VecCopy(&mn, &pts[0]);
+        MTH_M_VecCopy(&mx, &pts[0]);
+        for (unsigned int i = 1; i < n; i++) {
+            const MTH_tt_Vector3* p = &pts[i];
+            if (p->x < mn.x) {
+                mn.x = p->x;
+            }
+            if (p->x > mx.x) {
+                mx.x = p->x;
+            }
+            if (p->y < mn.y) {
+                mn.y = p->y;
+            }
+            if (p->y > mx.y) {
+                mx.y = p->y;
+            }
+            if (p->z < mn.z) {
+                mn.z = p->z;
+            }
+            if (p->z > mx.z) {
+                mx.z = p->z;
+            }
+        }
+    }
+    MTH_Vec3Add(&sum, &mn, &mx);
+    center.x = sum.x * 0.5f;
+    center.y = sum.y * 0.5f;
+    center.z = sum.z * 0.5f;
+    float r = 0.0f;
+    for (unsigned int i = 0; i < n; i++) {
+        fn_80010CE0(&tmp, &center, &pts[i]);
+        float len = PSVECMag(&tmp);
+        if (len > r) {
+            r = len;
+        }
+    }
+    radius = r;
+}
+
+// Load: base record, then the center (3 floats) and the radius through the stream reader.
+unsigned long BV_Sphere::u32_Load(char* p) {
+    unsigned long s = (unsigned long)p;
+    s += u32_Load__17BV_BoundingVolumeFPc(this, p);
+    fn_8002CCDC(&s, 2, 0, 0);
+    center.x = fn_8002CE54(&s, 2, 0);
+    center.y = fn_8002CE54(&s, 2, 0);
+    center.z = fn_8002CE54(&s, 2, 0);
+    radius = fn_8002CE54(&s, 2, 0);
+    return s - (unsigned long)p;
+}
+
+// Sphere against a box: squared distance from the transformed center to the box, accumulated per axis. The
+// x-max term is assigned, not accumulated (as in the original), so it replaces the sum built so far.
+bool BV_Sphere::b_Intersect(const MTH_tt_TrMatrix& m, const MTH_tt_Box& b) const {
+    MTH_tt_Vector3 c;
+    MTH_TrMatrixVertex3Transform(&c, &m, &center);
+    float s = 0.0f;
+    float e = b.min.x - c.x;
+    if (e > 0.0f) {
+        s = e * e;
+    }
+    e = b.min.y - c.y;
+    if (e > 0.0f) {
+        s = e * e + s;
+    }
+    e = b.min.z - c.z;
+    if (e > 0.0f) {
+        s = e * e + s;
+    }
+    e = c.x - b.max.x;
+    if (e > 0.0f) {
+        s = e * e;
+    }
+    e = c.y - b.max.y;
+    if (e > 0.0f) {
+        s = e * e + s;
+    }
+    e = c.z - b.max.z;
+    if (e > 0.0f) {
+        s = e * e + s;
+    }
+    return s < radius * radius;
+}
+
+// Sphere against a sphere: |center - other center| < radius + other radius.
+bool BV_Sphere::b_Intersect(const MTH_tt_TrMatrix& m, const MTH_tt_Sphere& s) const {
+    MTH_tt_Vector3 t;
+    MTH_TrMatrixVertex3Transform(&t, &m, &center);
+    fn_80010CE0(&t, &t, &s.c);
+    float sq = fn_8001B77C(&t);
+    float r = radius + s.r;
+    return sq < r * r;
+}
+
+// Squared length of a vector: (z*z + x*x) + y*y.
+extern "C" float fn_8001B77C(const MTH_tt_Vector3* v) {
+    register const MTH_tt_Vector3* _v = v;
+    register float xy, z;
+    asm {
+        psq_l xy, 0(_v), 0, 0
+        lfs z, 8(_v)
+        ps_mul xy, xy, xy
+        ps_madd z, z, z, xy
+        ps_sum0 z, z, xy, xy
+    }
+    return z;
+}
+
+// Point inside the sphere: squared distance to the transformed center below radius squared.
+bool BV_Sphere::b_IsPointInside(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3& p) const {
+    MTH_tt_Vector3 t, d;
+    MTH_TrMatrixVertex3Transform(&t, &m, &center);
+    fn_80010CE0(&d, &t, &p);
+    return fn_8001B77C(&d) < radius * radius;
+}
