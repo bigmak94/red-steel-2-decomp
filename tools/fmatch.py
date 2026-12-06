@@ -61,7 +61,22 @@ MODULE_DIRS = {
 
 # Source directories (first path component under src/) whose files belong to main.dol. Used to pick the
 # compiler flags when `check` is given no symbol and no --module (RSO files keep the old default).
-MAIN_SRC_DIRS = ("LyN",)
+MAIN_SRC_DIRS = ("LyN", "sdk", "Magma")
+
+
+def profile_for_path(src, flagsdb):
+    """Flag profile for a main.dol source outside the engine: src/sdk/<lib>/... uses "sdk_<lib>" (or "sdk"),
+    src/Magma/... uses "magma", when that key exists in fmatch_flags.json. None = use the module's flags."""
+    try:
+        parts = Path(src).resolve().relative_to(ROOT / "src").parts
+    except ValueError:
+        return None
+    cands = []
+    if len(parts) > 2 and parts[0] == "sdk":
+        cands += ["sdk_" + parts[1], "sdk"]
+    elif parts and parts[0] == "Magma":
+        cands.append("magma")
+    return next((c for c in cands if c in flagsdb), None)
 
 
 def module_for_path(src):
@@ -397,8 +412,10 @@ def cmd_check(args):
             e = idx.get(args.symbols[0])
             mod_hint = e["module"] if e else None
         mod = args.module or mod_hint or module_for_path(src) or "Ai2CppWiiFinal"
-        cc = args.cc or flagsdb[mod]["cc"]
-        flags = flagsdb["common"] + flagsdb[mod]["flags"] + ["-i", os.environ.get("FMATCH_INCLUDE", str(ROOT / "include")), "-i", str(src.parent)]
+        prof = flagsdb[(not args.module and profile_for_path(src, flagsdb)) or mod]
+        cc = args.cc or prof["cc"]
+        inc = [str(ROOT / i) for i in prof.get("include", [])] or [os.environ.get("FMATCH_INCLUDE", str(ROOT / "include"))]
+        flags = prof.get("common", flagsdb["common"]) + prof["flags"] + [x for i in inc for x in ("-i", i)] + ["-i", str(src.parent)]
         if args.flags:
             flags += args.flags.split()
         if os.environ.get("FMATCH_EXTRA_FLAGS"):
