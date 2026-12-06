@@ -509,6 +509,8 @@ extern "C" void fn_800073C0(const char* msg) {
 // NOTE: the initializer is named after the source file (here __sinit_\main_800068C0_cpp) and the ctor/dtor
 // carry their R4 names, so `check` cannot score it under this file; a copy named LyNmainWii.cpp gives the
 // target code with only the two callee names differing (fn_80007488/fn_80007510 until they are renamed).
+// NONMATCHING: 98.3% (sinit, scored via a copy named LyNmainWii.cpp) ctor/dtor callee symbol names and the
+// dso handle reloc only; logic verified: ctor(&obj), register dtor, handle.
 struct INIT_MEM {
     INIT_MEM();
     ~INIT_MEM();

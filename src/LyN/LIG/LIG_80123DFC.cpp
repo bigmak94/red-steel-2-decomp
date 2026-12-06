@@ -535,3 +535,4 @@ void SNF::ChangeReference(OBJ* oldo, OBJ* newo) {
 // unit SNF_init.cpp). It is named after this file here (__sinit_\LIG_80123DFC_cpp), so it is scored with a copy of
 // this file named SNF_init.cpp: 97.4%, identical code; only the names of the out-of-line TOOarray ctor/dtor and
 // TOOsarray ctor differ (fn_80025028 / fn_80025044 / fn_80025884 in the target, not renamed yet).
+// NONMATCHING: 97.4% call targets only (TOOarray/TOOsarray ctor/dtor are fn_ names in the target); logic verified block by block

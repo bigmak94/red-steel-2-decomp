@@ -324,10 +324,9 @@ template<> float Wml::Math<float>::ModBessel1(float x) {
     return r * (float)sign;
 }
 
-// NONMATCHING: 94.0% register allocation and the loop-exit block layout
+// NONMATCHING: 96.8% register allocation (eps and 1.0f loaded into different fprs) and the final x != 0 branch layout
 // 8001075C
 template<> float Wml::Math<float>::IncompleteGammaS(float a, float x) {
-    float eps = 3.00000011e-07f;
     if (x > 0.0f) {
         float f5 = a;
         float f30 = 1.0f / a;
@@ -336,7 +335,7 @@ template<> float Wml::Math<float>::IncompleteGammaS(float a, float x) {
             f5 = f5 + 1.0f;
             f6 = f6 * (x / f5);
             f30 = f30 + f6;
-            if ((float)__fabs(f6) < eps * (float)__fabs(f30)) {
+            if ((float)__fabs(f6) < 3.00000011e-07f * (float)__fabs(f30)) {
                 float lx = (float)fn_802B8454(x);
                 float lg = LogGamma(a);
                 float e = (a * lx) + (-x);
@@ -344,7 +343,8 @@ template<> float Wml::Math<float>::IncompleteGammaS(float a, float x) {
             }
         }
     }
-    return (0.0f != x) ? 3.40282205e38f : 0.0f;
+    if (0.0f != x) return 3.40282205e38f;
+    return 0.0f;
 }
 
 // NONMATCHING: 90.7% register allocation in the continued-fraction recurrence (logic matches)

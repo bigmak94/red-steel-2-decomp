@@ -47,6 +47,9 @@ extern char lbl_804A807C[0x480];
 extern char lbl_8044FB80[0x38];
 extern char lbl_8044FBB8[0x38];
 
+// SLib_aux_nofx::SetDefault: empty (blr) in the target.
+extern "C" void fn_801D5E6C(void* self) {}
+
 // SLib_aux_nofx deleting destructor: base dtor, then heap free when flag > 0.
 extern "C" char* __dt__13SLib_aux_nofxFv(char* self, short flag) {
     if (self) {

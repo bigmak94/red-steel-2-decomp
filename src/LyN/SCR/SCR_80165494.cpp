@@ -668,11 +668,12 @@ extern "C" void SCR2CPP_InitializeModels() {
 void SCR_Delete(void* p);
 extern "C" void SCR2CPP_DestroyModel(void* p) { SCR_Delete(p); }
 
-// The four SCR2CPP module-slot wrappers below (fn_801657A4, fn_801657C4, fn_801657E4, fn_80165808) are
-// byte-identical to the target: the dead trailing blr after the bctr tail call was split off by symbols.txt as
-// the 4-byte "functions" fn_801657C0 / fn_801657E0 / fn_80165804 / fn_80165824 (no references). Same case as
-// fn_801AAB80 / fn_801AABC0. Delete the empty functions once the wrappers get sizes 0x20/0x20/0x24/0x20.
-// NONMATCHING: 85.7% symbol split only: code identical, dead trailing blr split off as fn_801657C0
+// The four SCR2CPP module-slot wrappers below (fn_801657A4, fn_801657C4, fn_801657E4, fn_80165808) have the
+// same logic as the target (null-slot test, tail call through the slot with bctr). The target has no blr after
+// the bctr (its 28/32-byte size), ours emits an extra blr there, so each is 4 bytes longer. Four attempts with
+// other layouts (ternary, local pointer, inverted test, void prototype) did not remove it.
+// The target's dead blr words are the 4-byte fn_801657C0 / fn_801657E0 / fn_80165804 / fn_80165824 (no references).
+// NONMATCHING: 85.7% tail call through module slot: extra blr after bctr (target has none)
 extern "C" long fn_801657A4() {
     if (lbl_8054DF4C == 0) return 0;
     return ((long (*)())lbl_8054DF4C)();
@@ -681,7 +682,7 @@ extern "C" long fn_801657A4() {
 // Not a real function: the dead blr ending fn_801657A4 (symbols.txt split).
 extern "C" void fn_801657C0() {}
 
-// NONMATCHING: 85.7% symbol split only: code identical, dead trailing blr split off as fn_801657E0
+// NONMATCHING: 85.7% tail call through module slot: extra blr after bctr (target has none)
 extern "C" long fn_801657C4() {
     if (lbl_8054DF50 == 0) return 0;
     return ((long (*)())lbl_8054DF50)();
@@ -690,7 +691,7 @@ extern "C" long fn_801657C4() {
 // Not a real function: the dead blr ending fn_801657C4 (symbols.txt split).
 extern "C" void fn_801657E0() {}
 
-// NONMATCHING: 87.5% symbol split only: code identical, dead trailing blr split off as fn_80165804
+// NONMATCHING: 87.5% tail call through module slot with arg truncation: extra blr after bctr (target has none)
 extern "C" long fn_801657E4(long a, unsigned long b) {
     if (lbl_8054DF54 == 0) return 0;
     return ((long (*)(long, unsigned short))lbl_8054DF54)(a, (unsigned short)b);
@@ -699,7 +700,7 @@ extern "C" long fn_801657E4(long a, unsigned long b) {
 // Not a real function: the dead blr ending fn_801657E4 (symbols.txt split).
 extern "C" void fn_80165804() {}
 
-// NONMATCHING: 85.7% symbol split only: code identical, dead trailing blr split off as fn_80165824
+// NONMATCHING: 85.7% tail call through module slot: extra blr after bctr (target has none)
 extern "C" long fn_80165808() {
     if (lbl_8054DF58 == 0) return 0;
     return ((long (*)())lbl_8054DF58)();

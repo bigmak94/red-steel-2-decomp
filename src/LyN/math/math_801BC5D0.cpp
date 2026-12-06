@@ -78,7 +78,7 @@ long SLib::GetGroupInsert(unsigned long n, long k) {
 }
 
 // Engine functions 0x801BC674 (inverse of mai table): log10 of x by binary search on maf_InvLog10.
-// NONMATCHING: 89% logic exact; one unexplained extra blr/b pair in the target and register order of the table loads
+// NONMATCHING: 90% logic exact; the target has an extra dead `b` + `blr` pair before the tail and different table-base register order
 extern "C" float fn_801BC674(float x) {
     long lo = 0;
     long hi = 0x1FF;
@@ -89,31 +89,29 @@ extern "C" float fn_801BC674(float x) {
         if (maf_InvLog10__4SLib[mid] < x) hi = mid;
         else lo = mid;
     }
-    float dLog = maf_Log10__4SLib[lo] - maf_Log10__4SLib[hi];
     float dInv = maf_InvLog10__4SLib[lo] - maf_InvLog10__4SLib[hi];
+    float dLog = maf_Log10__4SLib[lo] - maf_Log10__4SLib[hi];
     float d = x - maf_InvLog10__4SLib[lo];
     return d * (dLog / dInv) + maf_Log10__4SLib[lo];
 }
 
 // Percent to decibel-index conversion: binary search on mai_Percent, interpolation with the decibel table.
-// NONMATCHING: 87% logic exact; register allocation of the search bounds and float temporaries differs
+// NONMATCHING: 96% logic exact; slope/float temporary scheduling differs (dHi and x-pLo order)
 long SLib::iGetiVolFromfVol(float x) {
+    long lo = 0;
+    long hi = 255;
+    long mid;
     long v = (long)(100000.0f * x + 0.5f);
     if (mai_Percent__4SLib[255] <= v) return 600;
     if (v <= mai_Percent__4SLib[0]) return -10000;
-    long hi = 255;
-    long lo = 0;
-    long mid;
-    long m;
     do {
         mid = (hi + lo) >> 1;
-        m = (mai_Percent__4SLib[mid] - v) >> 31;
-        long nlo = (mid & m) | (lo & ~m);
+        long m = (mai_Percent__4SLib[mid] - v) >> 31;
+        lo = (mid & m) | (lo & ~m);
         hi = (hi & m) | (mid & ~m);
-        lo = nlo;
     } while (hi - lo > 1);
-    float pHi = 0.00001f * (float)mai_Percent__4SLib[hi];
     float pLo = 0.00001f * (float)mai_Percent__4SLib[lo];
+    float pHi = 0.00001f * (float)mai_Percent__4SLib[hi];
     float dLo = 0.001f * (float)mai_decibel__4SLib[lo];
     float dHi = 0.001f * (float)mai_decibel__4SLib[hi];
     float slope = (dLo - dHi) / (pLo - pHi);

@@ -463,13 +463,13 @@ void K3D_texturelist::ReinitProcedural() {
 }
 
 // fn_8027E180: budget pass (computes memory use and steps mip levels down)
-// NONMATCHING: 83.1%, budget pass reconstructed from the m2c draft: branch layout of the mip-step loop differs
+// NONMATCHING: 97.8% budget pass; logic verified block by block, remaining diff is register allocation and one folded memLeft reload
 extern "C" void fn_8027E180(K3D_texturelist* self) {
     self->memTotal = 0;
     self->memUsed = 0;
-    unsigned short var28 = 0;
-    long var27 = -1;
     long var26 = 0;
+    long var27 = -1;
+    unsigned short var28 = 0;
     for (unsigned short i = 0; i < self->count; i++) {
         K3D_texture* t = self->items[i].tex;
         if (t != 0) {
@@ -478,55 +478,49 @@ extern "C" void fn_8027E180(K3D_texturelist* self) {
         }
     }
     self->memLeft = (long)(self->budget - self->memUsed);
-    for (;;) {
-        long v4 = self->memLeft;
-        if (v4 >= 0) {
-            return;
-        }
-        unsigned long v29 = 0;
+    long v4 = self->memLeft;
+    while (self->memLeft < 0) {
+        unsigned short v29 = 0;
         while (v29 <= var28) {
             for (unsigned short v31 = 0; v31 < self->count; v31++) {
                 K3D_texture* t = self->items[v31].tex;
                 if (t != 0 && t->proc == 0 && t->u34 == 0 && t->u13 == v29) {
                     if (t->u4 != 0) {
-                        if (var26 != 0) {
-                            lbl_8054E178->vf30(t);
-                        } else {
+                        if (var26 == 0) {
                             continue;
                         }
+                        lbl_8054E178->vf30(t);
                     }
                     self->memUsed -= t->u32_GetMemNeeded(1, 1);
-                    unsigned short next = t->u24 + 1;
                     unsigned short cap = (unsigned short)(t->u8_GetNumMipMapLevel() - 1);
+                    unsigned short next = t->u24 + 1;
                     if (next < cap) {
                         cap = next;
                     }
-                    t->u24 = cap;
+                    t->u24 = (unsigned short)cap;
                     self->memUsed += t->u32_GetMemNeeded(1, 1);
                     self->memLeft = (long)(self->budget - self->memUsed);
+                    v4 = self->memLeft;
+                    if (v4 > 0) {
+                        break;
+                    }
                 }
             }
-            v4 = self->memLeft;
-            if (v4 <= 0) {
-                v29 += 1;
-                continue;
+            if (v4 > 0) {
+                break;
             }
-            break;
+            v29++;
         }
-        var28 += 1;
+        var28++;
         if (var28 == 5) {
             if (var27 == v4) {
-                if (var26 == 0) {
-                    var26 = 1;
-                    var28 = 0;
-                    var27 = v4;
-                    continue;
+                if (var26 != 0) {
+                    return;
                 }
-                return;
+                var26 = 1;
             }
             var28 = 0;
             var27 = v4;
-            continue;
         }
     }
 }

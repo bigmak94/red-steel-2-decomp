@@ -190,9 +190,9 @@ void MTH_Vec3AbsEqual(MTH_tt_Vector3* v) {
 // dont_inline: the target calls MTH_Vec3AbsEqual (defined just above) out of line.
 #pragma push
 #pragma dont_inline on
-// NONMATCHING: 73% register allocation/scheduling of the inlined paired-single code (logic verified). The target
-// forwards the stored transposed rows 0/1 into the two transforms through ps_mr copies; this source reproduces
-// the load set (0x18, 0x08, 0x28, 0x08 of T) and the shared row-1 copy but not the vertex row-0 copy.
+// NONMATCHING: 88% scheduling of the inlined paired-single code (logic verified; register declaration order found by
+// search). The target fuses the row-3 translation transform (-t * R^T) and the box-center transform into one scheduled
+// block (the center is loaded from this+0x10 in that block); this source keeps them as separate asm blocks.
 // T = orthonormal inverse of the OOBox frame m (rows = transposed 3x3, translation row = -t * R^T, column 3 =
 // 0,0,0,1), then out = |center * T| (box center in the OOBox frame), minus the OOBox half size v; dots = |R*size|
 // (this box's half extents projected on the OOBox axes). b = max(out - dots), a = max(out + dots).
@@ -206,7 +206,7 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
     {
         register float* _d = &T.m[0][0];
         register const float* _s = &m.m[0][0];
-        register float a0, a1, a2, a3, a4, a5, c0, c1, nt, ntz;
+        register float c0, c1, nt, a1, ntz, a3, a5, a4, a0, a2;
         // transpose the 3x3 (F reuses D's variable, m21 reuses C's: needed for the ps_mr row copies)
         asm {
             psq_l a0, 0x00(_s), 0, 0
@@ -241,7 +241,7 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
             register float* _o = _d + 12;
             register const float* _m = _d;
             register const float* _v = _d + 12;
-            register float p0, p1, p2, p3, p4, p5, p6;
+            register float p3, p0, p2, p5, p4, p1, p6;
             asm {
                 psq_l p0, 0(_v), 0, 0
                 psq_l p2, 0(_m), 0, 0
@@ -269,7 +269,7 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
         register MTH_tt_Vector3* _o = &out;
         register const float* _m = &T.m[0][0];
         register const MTH_tt_Vector3* _v = &center;
-        register float g0, g1, q2, q3, q4, q5, t0, t1;
+        register float t1, q2, g0, q3, t0, q4, q5, g1;
         asm {
             psq_l g0, 0(_v), 0, 0
             psq_l q2, 0(_m), 0, 0
@@ -304,7 +304,7 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
     fn_80010CE0(&t14, &out, &dots);
     MTH_Vec3Add(&t8, &out, &dots);
     // b = max(t14.x, t14.y, t14.z), a = max(t8.x, t8.y, t8.z) as fsub + fsel
-    register float dd, x1, x2, x0;
+    register float dd, x2, x0, x1;
     x0 = t14.x; x1 = t14.y;
     asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
     b = x0;
