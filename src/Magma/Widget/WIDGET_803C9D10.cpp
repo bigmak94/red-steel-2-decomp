@@ -1,3 +1,4 @@
+#pragma use_lmw_stmw off
 // Magma widget container TU at 0x803C9D10 (packet D0665): child list search/notify, flag bit,
 // rect accessors, a deleting destructor shape, and four record factories (12/16-byte records with a
 // vtable chain and a reference count). Speed mode = the default "magma" profile (no extra header).
@@ -172,10 +173,9 @@ extern "C" void fn_803CA0DC(Obj* self, short* in) {
     self->rect[3] = in[3];
 }
 
-// 0x803CA100: set the flag bit; if the second argument is nonzero, pass the bit to every item
-// NONMATCHING: 85.3% the original has a size-mode prologue (_savegpr_27, 5 saved registers) and a different
-// register set; core/wii flag headers scored lower on the rest of this file, so only this function is off
-extern "C" void fn_803CA100(Obj* self, long bit, long recurse) {
+// 0x803CA100: set the flag bit; if the third argument is nonzero, pass the bit to every item
+// NONMATCHING: 97.3% the original passes the bit register unchanged to fn_803D93E0 (no clrlwi of the unsigned char copy)
+extern "C" void fn_803CA100(Obj* self, unsigned char bit, long recurse) {
     self->fl.top = bit;
     if (recurse) {
         long n = self->count;
@@ -201,11 +201,11 @@ extern "C" void fn_803CA184(Obj* self, short v) {
 }
 
 // 0x803CA1E4: release the owned object at +0x50
-// NONMATCHING: 89.7% the original has three redundant conditional branches on the same flag (not reproduced)
+// NONMATCHING: 99.8% one conditional branch target differs (the original's redundant test chain is reproduced by nesting)
 extern "C" void fn_803CA1E4(Obj* self) {
     void* f = self->f50;
     if (f) {
-        fn_803CAC54(f, 0);
+        if (f) { if (f) { if (f) fn_803CAC54(f, 0); } }
         if (f) lbl_8054DA1C(f);
         self->f50 = 0;
     }

@@ -149,20 +149,22 @@ extern "C" void* fn_803CF020(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 71.7% the target keeps the flag tests after a merge (no jump threading in the original shape not reproduced)
+// NONMATCHING: 96.0% the target loads the epsilon before the arg loads of the last compare (load order not reproduced)
 // 0x803CF088: are the (x,y) and (z) components of a Box8 and a Vec4 within epsilon? (AND chain)
 extern "C" long fn_803CF088(Box8* arg0, Vec4* arg1) {
     long var_r0 = 0;
     long var_r5 = 0;
     long var_r6 = 0;
-    if (((float)__fabs(arg0->a - arg1->x) < lbl_8055114C) && ((float)__fabs(arg0->b - arg1->y) < lbl_8055114C)) {
-        var_r6 = 1;
+    float eps = lbl_8055114C;
+    if (((float)__fabs(arg0->a - arg1->x) < eps)) {
+        if (((float)__fabs(arg0->b - arg1->y) < eps)) var_r6 = 1;
     }
-    if (var_r6 != 0 && ((float)__fabs(arg0->c - arg1->z) < lbl_8055114C)) {
-        var_r5 = 1;
+    if (var_r6 != 0) {
+        if (((float)__fabs(arg0->c - arg1->z) < eps)) var_r5 = 1;
     }
-    if (var_r5 != 0 && ((float)__fabs(arg0->d - arg1->w) < lbl_8055114C)) {
-        var_r0 = 1;
+    if (var_r5 != 0) {
+        float e2 = lbl_8055114C;
+        if (((float)__fabs(arg0->d - arg1->w) < e2)) var_r0 = 1;
     }
     return var_r0;
 }
@@ -210,27 +212,31 @@ extern "C" void fn_803CF198(RefObj** out, Box8* arg1) {
 }
 
 // 0x803CF268: is the Box8 returned by a virtual call (slot 0x14) within epsilon of self? (AND chain)
-// NONMATCHING: 79.8% the target keeps the result in r0 and the flags in r4/r5 (register order not reproduced)
+// NONMATCHING: 97.3% the target orders the flag zeroing as r0 then r5 and the epsilon load after the compares (register order not reproduced)
+// 0x803CF268: is the Box8 returned by a virtual call (slot 0x14) within epsilon of self? (AND chain)
 extern "C" long fn_803CF268(Box8* self, Virt* arg) {
     long var_r0;
     long var_r4;
     long var_r5;
-    Box8* box = 0;
+    Box8* box;
     if (arg) box = (Box8*)arg->v3(lbl_80551144);
+    else box = 0;
     if (box == 0) {
         var_r0 = 0;
     } else {
-        var_r0 = 0;
-        var_r4 = 0;
         var_r5 = 0;
-        if (((float)__fabs(box->a - self->a) < lbl_8055114C) && ((float)__fabs(box->b - self->b) < lbl_8055114C)) {
-            var_r5 = 1;
+        var_r4 = 0;
+        var_r0 = 0;
+        float eps = lbl_8055114C;
+        if (((float)__fabs(box->a - self->a) < eps)) {
+            if (((float)__fabs(box->b - self->b) < eps)) var_r5 = 1;
         }
-        if (var_r5 != 0 && ((float)__fabs(box->c - self->c) < lbl_8055114C)) {
-            var_r4 = 1;
+        if (var_r5 != 0) {
+            if (((float)__fabs(box->c - self->c) < eps)) var_r4 = 1;
         }
-        if (var_r4 != 0 && ((float)__fabs(box->d - self->d) < lbl_8055114C)) {
-            var_r0 = 1;
+        if (var_r4 != 0) {
+            float e2 = lbl_8055114C;
+            if (((float)__fabs(box->d - self->d) < e2)) var_r0 = 1;
         }
     }
     return var_r0;

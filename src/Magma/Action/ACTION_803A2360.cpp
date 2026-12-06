@@ -1,8 +1,13 @@
 // Magma action TU (packet D0600, 0x803A2360-0x803A3324): byte/id vectors of an owner object
 // (per-slot byte vectors with reference counts), in the speed mode of the default "magma" profile.
+// The target saves its 5 registers with _savegpr (lmw off), like ACTION_8039FF94.cpp.
+#pragma use_lmw_stmw off
 
-// std::vector-like buffer {data, size, capacity} (4-byte elements in fn_803A283C, bytes elsewhere)
+// std::vector-like buffer {data, size, capacity} (bytes)
 struct Vec { unsigned char* data; unsigned long size; unsigned long cap; };
+
+// vector of 4-byte elements {data, size, capacity} (fn_803A283C)
+struct Vec4 { unsigned long* data; unsigned long size; unsigned long cap; };
 
 // id list {data, count}
 struct IdList { unsigned long* data; unsigned long count; };
@@ -35,7 +40,7 @@ extern "C" {
 void fn_803A0A6C(Owner* self);
 void fn_803A0B10(Owner* self, unsigned long id);
 void fn_803A0B74(Owner* self, unsigned long a, unsigned long b);
-void fn_803A1278(Vec* tmp, unsigned long n, unsigned char* flag);
+void fn_803A1278(void* tmp, unsigned long n, unsigned char* flag);
 void fn_803A1B4C(void* self, short del);
 unsigned char* fn_803A2A6C(Vec* v, unsigned char* pos, unsigned char* out);
 unsigned char* fn_803A2C94(Vec* v, unsigned char* old, unsigned long off, long n, unsigned long cap);
@@ -70,20 +75,21 @@ extern "C" void fn_803A2360(Owner* self, long idx, long delta) {
 }
 
 // 0x803A23A0: remove an id from the id list, shift the counters of the entries, drop it from the list
-// NONMATCHING: 79.9% loop/register allocation differs; prologue uses stmw (5+ saved regs)
+// NONMATCHING: 96.5% register choice of the loop counters and two nops from the goto label (logic verified)
 extern "C" void fn_803A23A0(Owner* self, unsigned long id, IdList* list) {
-    long found = -1;
+    long found;
     fn_803A0A6C(self);
     unsigned char cnt = (unsigned char)self->count;
     for (unsigned char i = 0; i < cnt; i++) {
-        if (self->ids[i] == id) { found = i; break; }
+        if (self->ids[i] == id) { found = i; goto have_found; }
     }
+    found = -1;
+have_found:
     unsigned long n = self->v16();
     for (unsigned long e = 0; e < n; e++) {
         long k = self->v17(e);
-        unsigned char* b = self->slots[e]->data;
         for (long j = 0; j < k; j++) {
-            if ((long)b[j] >= found) b[j]++;
+            if ((long)self->slots[e]->data[j] >= found) self->slots[e]->data[j]++;
         }
     }
     if (list != 0) {
@@ -94,13 +100,15 @@ extern "C" void fn_803A23A0(Owner* self, unsigned long id, IdList* list) {
 }
 
 // 0x803A24E8: remove an id: decrement the counters that are above it
-// NONMATCHING: 83.2% loop structure and 5+ saved regs (stmw)
+// NONMATCHING: 98.0% register choice of the loop counters and two nops from the goto label (logic verified)
 extern "C" void fn_803A24E8(Owner* self, unsigned long id, IdList* list) {
-    long found = -1;
+    long found;
     unsigned char cnt = (unsigned char)self->count;
     for (unsigned char i = 0; i < cnt; i++) {
-        if (self->ids[i] == id) { found = i; break; }
+        if (self->ids[i] == id) { found = i; goto have_found; }
     }
+    found = -1;
+have_found:
     unsigned long n = self->v16();
     for (unsigned long e = 0; e < n; e++) {
         long r = self->v17(e) - 1;
@@ -111,30 +119,33 @@ extern "C" void fn_803A24E8(Owner* self, unsigned long id, IdList* list) {
     fn_803A0B10(self, id);
     for (unsigned long e = 0; e < n; e++) {
         long k = self->v17(e);
-        unsigned char* b = self->slots[e]->data;
         for (long j = 0; j < k; j++) {
-            if ((long)b[j] > found) b[j]--;
+            if ((long)self->slots[e]->data[j] > found) self->slots[e]->data[j]--;
         }
     }
     (void)list;
 }
 
 // 0x803A266C: swap the entries of two ids in every slot
-// NONMATCHING: 87.3% 5+ saved regs (stmw instead of _savegpr); loop layout
+// NONMATCHING: 98.5% register choice; the goto labels cost two nops (logic verified)
 extern "C" void fn_803A266C(Owner* self, unsigned long a, unsigned long b) {
-    long sa = -1, sb = -1;
+    long sa, sb;
     unsigned char cnt = (unsigned char)self->count;
     for (unsigned char i = 0; i < cnt; i++) {
-        if (self->ids[i] == a) { sa = i; break; }
+        if (self->ids[i] == a) { sa = i; goto have_a; }
     }
+    sa = -1;
+have_a:
     for (unsigned char i = 0; i < cnt; i++) {
-        if (self->ids[i] == b) { sb = i; break; }
+        if (self->ids[i] == b) { sb = i; goto have_b; }
     }
+    sb = -1;
+have_b:
     unsigned long n = self->v16();
     for (unsigned long e = 0; e < n; e++) {
         long ka = -1, kb = -1;
-        long m = self->v17(e);
-        for (long j = 0; j < m; j++) {
+        unsigned long m = self->v17(e);
+        for (unsigned long j = 0; j < m; j++) {
             if (sa == self->v18(j, e)) ka = j;
             else if (sb == self->v18(j, e)) kb = j;
         }
@@ -145,26 +156,27 @@ extern "C" void fn_803A266C(Owner* self, unsigned long a, unsigned long b) {
 }
 
 // 0x803A283C: rebuild a 4-byte-element vector through a temporary buffer (n = new capacity request)
-// NONMATCHING: 82.9% frame/temp layout of the tmp vector and 5 saved regs
-extern "C" void fn_803A283C(Vec* v, unsigned long n) {
-    Vec tmp = {0, 0, 0};
+// NONMATCHING: 96.2% the target keeps the pointer difference end-data (add/subf) that the optimizer folds to the size; register choice
+extern "C" void fn_803A283C(Vec4* v, unsigned long n) {
+    Vec4 tmp = {0, 0, 0};
     unsigned char flag = 0;
     fn_803A1278(&tmp, n, &flag);
-    unsigned char* old = v->data;
-    unsigned long cnt = v->size;
-    memcpy(tmp.data + tmp.size * 4, old, cnt * 4);
+    unsigned long* old = v->data;
+    unsigned long* end = old + v->size;
+    unsigned long cnt = end - old;
+    memcpy(tmp.data + tmp.size, old, cnt * 4);
     memset(old, 0, cnt * 4);
     tmp.size = tmp.size + cnt;
     v->size = 0;
     unsigned long oc = v->cap;
     v->cap = tmp.cap;
     tmp.cap = oc;
-    unsigned char* od = v->data;
+    unsigned long* od = v->data;
     v->data = tmp.data;
     tmp.data = od;
     v->size = tmp.size;
     tmp.size = 0;
-    if (tmp.data != 0) lbl_8054DA1C(tmp.data);
+    if (tmp.data != 0) { tmp.size = 0; lbl_8054DA1C(tmp.data); }
 }
 
 // 0x803A2930: push_back of one value (the value is passed by pointer)
@@ -174,7 +186,7 @@ extern "C" void fn_803A2930(Vec* self, unsigned char* value) {
 }
 
 // 0x803A297C: same rebuild for a byte vector (n = new capacity request)
-// NONMATCHING: 94.4% 5 saved regs (stmw instead of _savegpr)
+// NONMATCHING: 94.4% the pointer difference end-data is folded by the optimizer (target keeps add/subf); register choice
 extern "C" void fn_803A297C(Vec* v, unsigned long n) {
     Vec tmp = {0, 0, 0};
     unsigned char flag = 0;
@@ -205,18 +217,19 @@ extern "C" unsigned char* fn_803A2A6C(Vec* v, unsigned char* pos, unsigned char*
 }
 
 // 0x803A2AD0: insert the byte *val at pos (grows through fn_803A2C94 when the vector is full)
-// NONMATCHING: 81.9% block layout of the grow/insert paths; 5 saved regs
+// NONMATCHING: 91.5% extsb of the else-path byte copy missing, end-pos folded; the else path returns the memmove result as in the asm (logic verified)
 extern "C" unsigned char* fn_803A2AD0(Vec* v, unsigned char* pos, unsigned char* val) {
     if (v->size >= v->cap) {
         fn_803A2F08(v, 1);
     } else {
         unsigned char* end = v->data + v->size;
-        unsigned char* vp = val;
+        signed char* vp = (signed char*)val;
         if (pos <= val && val < end) vp += 1;
         v->size = v->size + 1;
-        memmove((end + 1) - (end - pos), pos, end - pos);
-        *pos = (signed char)*vp;
-        return pos;
+        unsigned long cnt = end - pos;
+        unsigned char* ret = (unsigned char*)memmove((end + 1) - cnt, pos, cnt);
+        { char c = *(char*)vp; *pos = c; }
+        return ret;
     }
     unsigned char* data = v->data;
     unsigned long cap = v->cap;
@@ -224,8 +237,10 @@ extern "C" unsigned char* fn_803A2AD0(Vec* v, unsigned char* pos, unsigned char*
     unsigned long newcap = fn_803A2F08(v, 1);
     unsigned char sp8 = 0;
     fn_803A2FD4(v, newcap, &sp8);
-    ((signed char*)v->data)[off] = *(signed char*)val;
-    return fn_803A2C94(v, data, off, 1, cap);
+    signed char* sv = (signed char*)val;
+    { char c2 = *(char*)val; ((signed char*)v->data)[off] = c2; }
+    unsigned char* res = fn_803A2C94(v, data, off, 1, cap);
+    return res;
 }
 
 // 0x803A2BD0: scalar deleting destructor of the byte vector
@@ -258,13 +273,16 @@ extern "C" void* fn_803A2C74(void* self, unsigned long id) {
 }
 
 // 0x803A2C94: grow path of fn_803A2AD0: copy the head, leave a gap of n bytes, copy the tail, free the old buffer
-// NONMATCHING: 87.8% 5 saved regs (stmw) and temporaries
+// NONMATCHING: 98.9% register choice of the memmove arguments (logic verified)
 extern "C" unsigned char* fn_803A2C94(Vec* v, unsigned char* old, unsigned long off, long n, unsigned long cap) {
     (void)cap;
     if (old != 0) {
         unsigned char* nd = v->data;
         memmove(nd, old, off);
-        memmove(nd + off + n, old + off, (old + v->size) - (old + off));
+        unsigned char* dst = nd + off + n;
+        unsigned char* src = old + off;
+        unsigned char* end = old + v->size;
+        memmove(dst, src, end - src);
         lbl_8054DA1C(old);
     }
     v->size = v->size + n;
@@ -272,38 +290,33 @@ extern "C" unsigned char* fn_803A2C94(Vec* v, unsigned char* old, unsigned long 
 }
 
 // 0x803A2D24: append n copies of *value at the end (reallocates through a temporary vector)
-// NONMATCHING: 84.0% temporary vector layout (address of self->cap kept on stack)
+// NONMATCHING: 92.5% two extra stack words of the target (&self->cap, 0) and register choice (logic verified)
 extern "C" void fn_803A2D24(Vec* self, unsigned long n, unsigned char* value) {
     Vec tmp = {0, 0, 0};
-    unsigned long need = (self->size + n) - self->cap;
-    unsigned long sneed = need;
+    unsigned long cap = self->cap;
+    unsigned long need = (self->size + n) - cap;
     unsigned long newcap;
-    if (need > (unsigned long)(-1 - self->cap)) {
+    if (need > (unsigned long)(-1 - cap)) {
         fn_803A12E0();
     }
-    if (self->cap < 0x55555555U) {
-        unsigned long t = ((self->cap + 1) * 4 - (self->cap + 1)) / 5;
-        unsigned long st = t;
-        unsigned long* p = &st;
-        if (t < sneed) p = &sneed;
-        newcap = self->cap + *p;
-    } else if (self->cap < 0xAAAAAAAAU) {
-        unsigned long t = (self->cap + 1) >> 1;
-        unsigned long st = t;
-        unsigned long* p = &st;
-        if (t < sneed) p = &sneed;
-        newcap = self->cap + *p;
+    if (cap < 0x55555555U) {
+        unsigned long t = ((cap + 1) * 4 - (cap + 1)) / 5;
+        unsigned long* p = (t < need) ? &need : &t;
+        newcap = cap + *p;
+    } else if (cap < 0xAAAAAAAAU) {
+        unsigned long t = (cap + 1) >> 1;
+        unsigned long* p = (t < need) ? &need : &t;
+        newcap = cap + *p;
     } else {
         newcap = (unsigned long)-1;
     }
     unsigned char flag = 0;
     fn_803A30A8(&tmp, newcap, &flag);
-    unsigned long oldsize = self->size;
-    memset(tmp.data + tmp.size + oldsize, *value, n);
+    memset(tmp.data + tmp.size + self->size, *value, n);
     tmp.size = tmp.size + n;
     unsigned char* od = self->data;
-    unsigned long cnt = self->size;
-    memcpy(tmp.data, od, cnt);
+    unsigned long cnt = (od + self->size) - od;
+    memcpy(tmp.data + (self->size - cnt), od, cnt);
     memset(od, 0, cnt);
     tmp.size = tmp.size + cnt;
     self->size = 0;
@@ -319,25 +332,21 @@ extern "C" void fn_803A2D24(Vec* self, unsigned long n, unsigned char* value) {
 }
 
 // 0x803A2F08: capacity growth policy: returns cap + max(grow, n) (the new capacity for n more elements)
-// NONMATCHING: 87.7% stack slot allocation of the temporaries
+// NONMATCHING: 99.8% stack slot assignment of the temporaries (logic verified)
 extern "C" unsigned long fn_803A2F08(Vec* v, unsigned long n) {
-    unsigned long cap = v->cap;
     unsigned long sn = n;
+    unsigned long cap = v->cap;
     if (n > (unsigned long)(-1 - cap)) {
         fn_803A12E0();
     }
     if (cap < 0x55555555U) {
         unsigned long t = ((cap + 1) * 4 - (cap + 1)) / 5;
-        unsigned long st = t;
-        unsigned long* p = &st;
-        if (t < sn) p = &sn;
+        unsigned long* p = (t < sn) ? &sn : &t;
         return cap + *p;
     }
     if (cap < 0xAAAAAAAAU) {
         unsigned long t = (cap + 1) >> 1;
-        unsigned long st = t;
-        unsigned long* p = &st;
-        if (t < sn) p = &sn;
+        unsigned long* p = (t < sn) ? &sn : &t;
         return cap + *p;
     }
     return (unsigned long)-1;
@@ -376,29 +385,31 @@ extern "C" void fn_803A30A8(Vec* v, unsigned long n, unsigned char* out) {
 extern "C" void* fn_803A324C(void* self, short del);
 extern "C" void* fn_803A32B8(void* self, short del);
 extern ClassDesc lbl_8053F780;
-extern char lbl_804982A0[], lbl_8054D800[], lbl_8054EBE0[], lbl_80498120[], lbl_804981FC[];
+extern char lbl_804982A0[], lbl_80498120[], lbl_804981FC[];
+extern char lbl_8054D800, lbl_8054EBE0;                    // small labels (sda21 addressing)
 extern char lbl_8053F798[], lbl_8053F7A4[], lbl_8053F7CC[], lbl_80498290[], lbl_80498284[];
 extern void* lbl_8054EBE4;                                  // registrar object (vptr only)
-extern void* lbl_8053F7B0;                                  // array object
-extern void* lbl_8053F7D8;                                  // array object
+struct Obj1C { void* vptr; char rest[0x18]; };
+struct Obj0C { void* vptr; char rest[0x8]; };
+extern Obj1C lbl_8053F7B0;                                  // array object (0x1C bytes)
+extern Obj0C lbl_8053F7D8;                                  // array object (0xC bytes)
 extern unsigned char lbl_8054EBE8;                          // initialised flag
-// NONMATCHING: 86.5% static initialiser: literal/label addressing order
 extern "C" void fn_803A30FC() {
     lbl_8053F780.name = lbl_804982A0 + 0x14;
-    lbl_8053F780.idptr = lbl_8054D800;
+    lbl_8053F780.idptr = &lbl_8054D800;
     lbl_8053F780.p8 = 0;
-    lbl_8053F780.pC = lbl_8054EBE0;
+    lbl_8053F780.pC = &lbl_8054EBE0;
     lbl_8053F780.b10 = 1; lbl_8053F780.b11 = 0; lbl_8053F780.b12 = 0; lbl_8053F780.b13 = 0; lbl_8053F780.b14 = 0;
     fn_804012AC(&lbl_8054EBE4, &lbl_8053F780);
     lbl_8054EBE4 = lbl_80498120; fn_80402030(&lbl_8054EBE4);
     lbl_8054EBE4 = lbl_804981FC; fn_80402030(&lbl_8054EBE4);
     __register_global_object(&lbl_8054EBE4, (void*)fn_803A1B4C, lbl_8053F798);
     fn_8040085C(&lbl_8053F7B0, 0x1C, 1, 0, 0);
-    lbl_8053F7B0 = lbl_80498290;
+    lbl_8053F7B0.vptr = lbl_80498290;
     __register_global_object(&lbl_8053F7B0, (void*)fn_803A32B8, lbl_8053F7A4);
     if ((signed char)lbl_8054EBE8 == 0) {
         fn_8040085C(&lbl_8053F7D8, 0xC, 1, 0, 0);
-        lbl_8053F7D8 = lbl_80498284;
+        lbl_8053F7D8.vptr = lbl_80498284;
         __register_global_object(&lbl_8053F7D8, (void*)fn_803A324C, lbl_8053F7CC);
         lbl_8054EBE8 = 1;
     }

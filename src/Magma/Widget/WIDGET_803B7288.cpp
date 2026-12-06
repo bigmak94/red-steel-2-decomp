@@ -189,12 +189,12 @@ extern "C" void fn_803B7608(W* self, unsigned char* k, long base, long* p) {
 }
 
 // 0x803B7660: walks the list at +0x6c and maps each entry into the map at +0x68; returns 0 on a failed lookup
-// NONMATCHING: 87.5% 8 saved registers: lmw/stmw prologue instead of _savegpr_24 (magma profile); register allocation
+// NONMATCHING: 87.5% 8 saved registers: stmw prologue/epilogue instead of _savegpr_24/_restgpr_24 (flags); register numbering permuted (r27 self, r30 result, r29 p2c, r31 lbl in the original); logic verified block by block
 extern "C" long fn_803B7660(W* self) {
     long r30 = 1;
     void* p2c = fn_803B780C(self);
     if (p2c) {
-        char it[0x18];
+        char it[8];
         fn_803B7EB8(it, self->m6c);
         unsigned long r31 = lbl_80551190;
         while (!fn_803B7E8C(it)) {
@@ -316,21 +316,23 @@ extern "C" long fn_803B7A84(void* owner, unsigned long* key) {
 }
 
 // 0x803B7B5C: map store with flags (4 args: map, key, value, flag)
-// NONMATCHING: 89.5% 7 saved registers: stmw prologue instead of _savegpr_25; branch layout
+// NONMATCHING: 96.6% 7 saved registers: stmw prologue/epilogue instead of _savegpr_25/_restgpr_25 (flags); logic verified
 extern "C" void fn_803B7B5C(void* self, unsigned long* key, void* p5, long flag) {
     unsigned long n = *key;
-    unsigned char c;
-    if (n >= 0x28) c = 0xff;
-    else c = (unsigned char)(n / 5);
+    unsigned long t;
+    if (n >= 0x28) t = 0xff;
+    else t = n / 5;
+    unsigned char c = t;
     long none = (c == 0xff);
     long ra = 0, rb = 0;
-    if (p5) rb = 1;
-    else if (none) ra = 1;
-    else {
-        unsigned char byte = 0xff;
-        if (fn_803B85DC(self, &byte, n % 5, 0)) rb = 1;
-        else ra = 1;
-    }
+    if (p5 == 0) {
+        if (none) ra = 1;
+        else {
+            unsigned char byte = 0xff;
+            if (fn_803B85DC(self, &byte, n % 5, 0)) rb = 1;
+            else ra = 1;
+        }
+    } else rb = 1;
     if (rb) fn_803B83B0(self, key, p5);
     else if (ra) fn_803B8280(self, key);
     if (none) {

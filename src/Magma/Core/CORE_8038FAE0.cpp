@@ -35,7 +35,6 @@ extern "C" void* fn_8038FB20(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 89% register allocation of the flag chain (logic verified)
 // 0x8038FB80: switch on kind (compare chain), key compared with *v
 extern "C" long fn_8038FB80(void* self, long kind, long* v) {
     switch (kind) {
@@ -44,23 +43,21 @@ extern "C" long fn_8038FB80(void* self, long kind, long* v) {
     case 2: return *v == 0x25;
     case 3: return *v == 0x27;
     case 4: {
-        long k = *v;
         long ret = 1;
         long d = 1, c = 1, b = 1, a = 1;
-        a = (k == 0x100 || k == 0x200) ? 1 : 0;
-        b = (a || k == 0x300) ? 1 : 0;
-        c = (b || k == 0x600) ? 1 : 0;
-        d = (c || k == 0x500) ? 1 : 0;
-        if (d) return ret;
-        if (k == 0xd) return ret;
-        return 0;
+        long k = *v;
+        if (k != 0x100 && k != 0x200) a = 0;
+        if (a == 0 && k != 0x300) b = 0;
+        if (b == 0 && k != 0x600) c = 0;
+        if (c == 0 && k != 0x500) d = 0;
+        if (d == 0 && k != 0xd) ret = 0;
+        return ret;
     }
     case 5: return *v == 0x1b;
     default: return 0;
     }
 }
 
-// NONMATCHING: 81% register allocation of the flag chains and the jump-table label (logic verified)
 // 0x8038FCA0: switch on kind (jump table), key compared with *v
 extern "C" long fn_8038FCA0(void* self, unsigned long kind, long* v) {
     switch (kind) {
@@ -71,30 +68,28 @@ extern "C" long fn_8038FCA0(void* self, unsigned long kind, long* v) {
     case 4: return *v == 0x24;
     case 5: return *v == 0x23;
     case 6: {
-        long k = *v;
         long ret = 1;
         long d = 1, c = 1, b = 1, a = 1;
-        a = (k == 0x100 || k == 0x200) ? 1 : 0;
-        b = (a || k == 0x300) ? 1 : 0;
-        c = (b || k == 0x600) ? 1 : 0;
-        d = (c || k == 0x500) ? 1 : 0;
-        if (d) return ret;
-        if (k == 0xd) return ret;
-        return 0;
+        long k = *v;
+        if (k != 0x100 && k != 0x200) a = 0;
+        if (a == 0 && k != 0x300) b = 0;
+        if (b == 0 && k != 0x600) c = 0;
+        if (c == 0 && k != 0x500) d = 0;
+        if (d == 0 && k != 0xd) ret = 0;
+        return ret;
     }
     case 7: {
-        long k = *v;
         long ret = 1;
-        long g = 1, f = 1, e = 1, d = 1, c = 1, b = 1, a = 1;
-        a = (k == 0x10a || k == 0x101) ? 1 : 0;
-        b = (a || k == 0x20a) ? 1 : 0;
-        c = (b || k == 0x201) ? 1 : 0;
-        d = (c || k == 0x302) ? 1 : 0;
-        e = (d || k == 0x601) ? 1 : 0;
-        f = (e || k == 0x501) ? 1 : 0;
-        if (f) return ret;
-        if (k == 0x1b) return ret;
-        return 0;
+        long f = 1, e = 1, d = 1, c = 1, b = 1, a = 1;
+        long k = *v;
+        if (k != 0x10a && k != 0x101) a = 0;
+        if (a == 0 && k != 0x20a) b = 0;
+        if (b == 0 && k != 0x201) c = 0;
+        if (c == 0 && k != 0x302) d = 0;
+        if (d == 0 && k != 0x601) e = 0;
+        if (e == 0 && k != 0x501) f = 0;
+        if (f == 0 && k != 0x1b) ret = 0;
+        return ret;
     }
     default: return 0;
     }

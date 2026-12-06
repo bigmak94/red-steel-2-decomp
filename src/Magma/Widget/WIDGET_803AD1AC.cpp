@@ -52,7 +52,7 @@ void abort();
 void fn_803A12E0();
 void fn_8039E114(void* self, long a);
 void fn_8039E1FC(void* vec, long del);
-void fn_803AD1F8(MgmPVec* v, unsigned long n, void** value);
+void fn_803AD1F8(MgmPVec* v, long n, void** value);
 void fn_803AD458(MgmPVec* v, unsigned long n, unsigned char* flag);
 void fn_8040593C(void* self);
 void fn_803A1D40(void* p);
@@ -80,8 +80,8 @@ extern "C" void fn_803AD1AC(void* self, void** value) {
 }
 
 // 0x803AD1F8: insert n copies of *value at the end of the pointer vector (always reallocates, see notes)
-// NONMATCHING: 87.0% loop/temporary layout (the original keeps the copy counter and the new-size local on the stack)
-extern "C" void fn_803AD1F8(MgmPVec* v, unsigned long n, void** value) {
+// NONMATCHING: 90.8% copy-down counter is a plain register (original uses mtctr/bdnz) and the dead stack slots at 0x24/0x28 are not reproduced; `s` is volatile to get the original's stack spill; logic verified
+extern "C" void fn_803AD1F8(MgmPVec* v, long n, void** value) {
     MgmPVec tmp;
     tmp.data = 0;
     tmp.size = 0;
@@ -89,14 +89,17 @@ extern "C" void fn_803AD1F8(MgmPVec* v, unsigned long n, void** value) {
     unsigned long cap = v->cap;
     unsigned long extra = v->size + n - cap;
     if (extra > 0x3FFFFFFF - cap) fn_803A12E0();
+    unsigned long g2, g;
     unsigned long newcap;
     if (cap < 0x15555555) {
-        unsigned long g = (cap + 1) * 3 / 5;
-        unsigned long* pm = (g >= extra) ? &g : &extra;
+        g = (cap + 1) * 3 / 5;
+        unsigned long* pm = &g;
+        if (g < extra) pm = &extra;
         newcap = cap + *pm;
     } else if (cap < 0x2AAAAAAA) {
-        unsigned long g2 = (cap + 1) / 2;
-        unsigned long* pm = (g2 >= extra) ? &g2 : &extra;
+        g2 = (cap + 1) / 2;
+        unsigned long* pm = &g2;
+        if (g2 < extra) pm = &extra;
         newcap = cap + *pm;
     } else {
         newcap = 0x3FFFFFFF;
@@ -104,9 +107,9 @@ extern "C" void fn_803AD1F8(MgmPVec* v, unsigned long n, void** value) {
     unsigned char flag = 0;
     fn_803AD458(&tmp, newcap, &flag);
 
-    unsigned long s = v->size;
+    volatile unsigned long s = v->size;
     void** p = tmp.data + s + tmp.size;
-    for (unsigned long i = 0; i < n; i++) {
+    for (long i = 0; i != n; i++) {
         if (p) {
             *p = *value;
             if (*p) ((unsigned long*)*p)[1]++;
@@ -117,8 +120,10 @@ extern "C" void fn_803AD1F8(MgmPVec* v, unsigned long n, void** value) {
 
     void** src = v->data + s;
     void** dst = tmp.data + s;
+    unsigned long cnt = ((unsigned long)(src + 0) + 3 - (unsigned long)v->data) >> 2;
     if (src > v->data) {
-        for (unsigned long c = s; c != 0; c--) {
+        unsigned long c = cnt;
+        do {
             src--;
             dst--;
             if (dst) {
@@ -127,7 +132,7 @@ extern "C" void fn_803AD1F8(MgmPVec* v, unsigned long n, void** value) {
             }
             s--;
             tmp.size++;
-        }
+        } while (--c != 0);
     }
 
     unsigned long tc = v->cap; v->cap = tmp.cap; tmp.cap = tc;

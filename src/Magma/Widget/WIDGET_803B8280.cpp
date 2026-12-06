@@ -171,7 +171,7 @@ extern "C" long fn_803B85DC(MgmTree** h, unsigned char* typ, long base, long* ou
         }
     }
     if (y == (MgmNode*)&t->root || k < y->key) y = (MgmNode*)&t->root;
-    if (y != (MgmNode*)&t->root) {
+    if (y != (MgmNode*)&(*h)->root) {
         if (out) *out = (long)y->value;
         return 1;
     }
@@ -285,26 +285,17 @@ extern "C" void fn_803B8978(MgmCursor* c, MgmNode* node) {
     if (node != 0) c->aux = node->up;
 }
 
-// 0x803B8990: destroy the subtrees below n (children first, each child deleted after its own subtree); n itself is kept
-// NONMATCHING: 3.1% the original is a recursion unrolled ~3 levels by the compiler with out-of-line hook calls and
-// two extra hook calls (915C/9158) at some levels; the tree-clear logic here is the same but the code shape is not
+// 0x803B8990: post-order delete of the subtree rooted at n (left, right, then n through the delete hook)
+// NONMATCHING: 75.2% the original is the same recursion unrolled ~4 levels along the left spine by the compiler; the
+// node deletes use mixed forms (915C/9158 + hook at the tail, 917C/9178/9170/9160 wrapper at inner levels)
 extern "C" void fn_803B8990(MgmTree* self, MgmNode* n) {
     MgmNode* c = n->l;
-    if (c != 0) {
-        fn_803B8990(self, c);
-        fn_803B917C(self);
-        fn_803B9178(&c->key);
-        fn_803B9170((char*)self);
-        fn_803B9160(self, c, 1);
-    }
+    if (c != 0) fn_803B8990(self, c);
     c = n->r;
-    if (c != 0) {
-        fn_803B8990(self, c);
-        fn_803B917C(self);
-        fn_803B9178(&c->key);
-        fn_803B9170((char*)self);
-        fn_803B9160(self, c, 1);
-    }
+    if (c != 0) fn_803B8990(self, c);
+    fn_803B915C(self);
+    fn_803B9158((char*)self + 4);
+    lbl_8054DA1C(n);
 }
 
 // 0x803B9158 / 0x803B915C / 0x803B9178 / 0x803B917C: empty hooks (blr)

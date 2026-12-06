@@ -159,10 +159,10 @@ extern "C" void* fn_803D80E8(void* self, short del) {
 }
 
 // 0x803D817C: delete helper on a non-null self
-// NONMATCHING: 76.7% original has 7 dead beq re-tests of the same CR (not reproduced); logic exact
+// (the seven nested re-tests of self reproduce the original's seven dead beq instructions)
 extern "C" void* fn_803D817C(void* self, short del) {
     if (self) {
-        fn_804012E8(self, 0);
+        if (self) if (self) if (self) if (self) if (self) if (self) if (self) fn_804012E8(self, 0);
         if (del > 0) fn_802A5A10(self);
     }
     return self;

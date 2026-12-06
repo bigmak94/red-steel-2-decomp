@@ -112,11 +112,11 @@ extern "C" Rep* fn_803E1284(Rep* self, const Rep* src, unsigned long pos, unsign
 }
 
 // 0x803E128C: pointer to the text after the last character found by fn_803E1514 (or a default)
-// NONMATCHING: 86.8% branch layout of the default-string return
 extern "C" const char* fn_803E128C(Rep* self) {
     unsigned long i = fn_803E1514(self, lbl_8049BC98 + 0x10, -1);
     if (i == 0xFFFFFFFF) return lbl_8049BC98 + 0x12;
-    char* data = (self->w0 >> 31) ? (char*)self->w2 : (char*)self + 1;
+    char* data;
+    if ((self->w0 >> 31) == 0) { data = (char*)self + 1; } else { data = (char*)self->w2; }
     return data + i + 1;
 }
 
@@ -196,21 +196,22 @@ extern "C" void fn_803E1570(Rep* self, unsigned long pos, unsigned long cnt, con
 }
 
 // 0x803E15EC: assign(src, pos, n) of a narrow string (substring copy)
-// NONMATCHING: 88.7% register allocation of the count copy and the empty-string test
 extern "C" Rep* fn_803E15EC(Rep* self, const Rep* src, unsigned long pos, unsigned long n, const void* extra) {
     self->w0 = 0;
     self->w1 = 0;
     self->w2 = 0;
     unsigned long len;
-    if (!(src->w0 >> 31)) {
+    if ((src->w0 >> 31) == 0) {
         len = src->sf.size;
     } else {
         len = src->w1;
     }
-    unsigned long count = 0;
+    unsigned long count;
     if (pos <= len) {
         unsigned long rem = len - pos;
         count = __min_ref(n, rem);
+    } else {
+        count = 0;
     }
     fn_8039A55C(self, count);
     fn_803E1D50(self, 0, 0, src, pos, n);
@@ -218,7 +219,7 @@ extern "C" Rep* fn_803E15EC(Rep* self, const Rep* src, unsigned long pos, unsign
 }
 
 // 0x803E16B8: MSL basic_string<wchar_t>::replace(pos, n1, n2 copies of c) on the 16-bit Rep (do_replace)
-// NONMATCHING: 51.9% the original unrolls its copy loops 8x; plain loops here (the logic is the same)
+// NONMATCHING: 59.0% the original's 8x-unrolled copy loops keep a mr/addi pointer temporary per copy (~400 bytes more code); pointer-folded loops here (same logic)
 // (same logic: range checks, grow to the next 8-aligned capacity with the allocator lbl_8054DA18, prefix/fill/tail
 // copies, free the old block through lbl_8054DA1C, in-place memmove fn_803B3364 otherwise)
 extern "C" void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsigned long n2, unsigned short c) {
@@ -236,13 +237,15 @@ extern "C" void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsi
         cap = self->w0 & 0x7FFFFFFF;
     }
     if (pos > len) {
-        fprintf((void*)(__files + 0xa0), lbl_8049BC98 + 0x1C);
+        const char* fmt = lbl_8049BC98 + 0x1C;
+        fprintf((void*)(__files + 0xa0), fmt);
         abort();
     }
     unsigned long rlen = len - pos;
     unsigned long m1 = (rlen < n1) ? rlen : n1;
     if (n2 > 0x7FFFFFFE || (len - m1) > 0x7FFFFFFE - n2) {
-        fprintf((void*)(__files + 0xa0), lbl_8049BC98 + 0x37);
+        const char* fmt2 = lbl_8049BC98 + 0x37;
+        fprintf((void*)(__files + 0xa0), fmt2);
         abort();
     }
     unsigned long newlen = len - m1 + n2;
@@ -251,9 +254,12 @@ extern "C" void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsi
         unsigned long newcap = (cap + 7) & ~7UL;
         while (newcap < newlen + 1) newcap = (newcap * 2 + 7) & ~7UL;
         unsigned short* nd = (unsigned short*)lbl_8054DA18(newcap * 2, lbl_80544948);
-        for (unsigned long i = 0; i < pos; i++) nd[i] = data[i];
-        for (unsigned long i = 0; i < n2; i++) nd[pos + i] = c;
-        for (unsigned long i = 0; i < tail; i++) nd[pos + n2 + i] = data[pos + m1 + i];
+        unsigned short* d = nd;
+        unsigned short* sp = data;
+        for (unsigned long i = 0; i < pos; i++) *d++ = *sp++;
+        for (unsigned long i = 0; i < n2; i++) *d++ = c;
+        sp = data + pos + m1;
+        for (unsigned long i = 0; i < tail; i++) *d++ = *sp++;
         nd[newlen] = lbl_8054D992;
         if (isLong) {
             lbl_8054DA1C(data);
@@ -444,16 +450,11 @@ extern "C" void fn_803E224C(void* a, void* b) {
 }
 
 // 0x803E2250: copy the key of the name held by self into dst+8
-// NONMATCHING: 85.4% branch layout of the name selection
 extern "C" void fn_803E2250(Rep* self, void* dst, unsigned long a, unsigned long b) {
     fn_803E32F4(self, dst, b, a);
     unsigned long key;
     const char* name;
-    if (self->w0 >> 31) {
-        name = (const char*)self->w2;
-    } else {
-        name = (const char*)self + 1;
-    }
+    if ((self->w0 >> 31) == 0) { name = (const char*)self + 1; } else { name = (const char*)self->w2; }
     fn_80404504(&key, name);
     *(unsigned long*)((char*)dst + 8) = key;
 }

@@ -136,15 +136,15 @@ extern "C" void fn_803B3304(void* self, long a, long b, unsigned char* s) {
 }
 
 // 0x803B3364: 16-bit memmove (forward when dst < src, else backward)
-// NONMATCHING: 51% the original is unrolled 8x with a different loop shape; the copy logic is the same
+// NONMATCHING: 55% logic verified (forward copy, backward copy from the end, same as the asm); the original's 8x unrolled copies use per-copy pointer increments that the plain loops here do not reproduce
 extern "C" unsigned short* fn_803B3364(unsigned short* dst, const unsigned short* src, unsigned long n) {
     unsigned short* d0 = dst;
     if (dst < src) {
-        for (unsigned long i = 0; i < n; i++) *dst++ = *src++;
+        while (n--) *dst++ = *src++;
     } else if (src < dst) {
         unsigned short* de = dst + n;
         const unsigned short* se = src + n;
-        for (unsigned long i = 0; i < n; i++) *--de = *--se;
+        while (n--) *--de = *--se;
     }
     return d0;
 }
@@ -161,7 +161,7 @@ static inline void Cp3(void* d, const void* src) {
     o[0] = a; o[1] = b; o[2] = s[2];
 }
 
-// NONMATCHING: 86% register allocation of the table fill (base registers r3/r4 vs r30) and word-copy order
+// NONMATCHING: 89% register allocation of the table fill (base registers r3/r4 vs r30) and the zero loop (bne instead of bdnz)
 extern "C" void fn_803B3534() {
     lbl_805406F8.vp = (char*)lbl_80499520 + 0x87;
     lbl_805406F8.p4 = &lbl_8054D8A8;
@@ -218,12 +218,13 @@ extern "C" void fn_803B3534() {
     *(unsigned long*)(obj + 0xc) = 0;
     *(void**)obj = lbl_8049CAC8;
     {
-        char* r = obj + 0xc;
-        for (unsigned long i = 0; i < 0x3a; i++) {
-            *(unsigned long*)(r + 4) = 0;
-            r += 8;
-            *(unsigned long*)r = 0;
-        }
+        unsigned long* r = (unsigned long*)(obj + 0xc);
+        unsigned long i = 0x3a;
+        do {
+            r[1] = 0;
+            r += 2;
+            *r = 0;
+        } while (--i);
     }
     obj[0x1e0] = 0; obj[0x1e1] = 0; obj[0x1e2] = 0;
     {

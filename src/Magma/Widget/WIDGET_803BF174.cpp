@@ -68,48 +68,38 @@ extern "C" void fn_803BF188(void* self) {
     fn_803BCE34(self);
 }
 
-// NONMATCHING: 78% region-scheduling and stack layout differ; logic follows the asm
+// NONMATCHING: 81.5% the max-of-four-widths chains use a different branch layout (empty then-block kept as `b` in the original); register and stack layout differ; logic follows the asm
 // 0x803BF1BC: layout of the four item rectangles (+0x5C, +0x78, +0x94, +0xB0 objects) in the widget's own rects
-extern "C" void fn_803C9A00(short*, long);
+extern "C" void fn_803C9A00(long obj, short* bounds, long c);
 extern "C" float fn_803C1CC0(short*, short*, ...);
 extern double lbl_80551098;
 extern "C" void fn_803BF1BC(void* self) {
     short A[4], B[4], C[4], D[4], P[2];
-    short* pA = A;
-    short* pB = B;
-    short* pC = C;
-    short* pD = D;
     A[0] = 0; A[1] = 0; A[2] = 0; A[3] = 0;
     B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0;
     C[0] = 0; C[1] = 0; C[2] = 0; C[3] = 0;
     D[0] = 0; D[1] = 0; D[2] = 0; D[3] = 0;
-    P[0] = 0;
-    P[1] = 0;
-    if (W_P(self, 0x5C) != 0) fn_803C9A00(pA, 0);
-    else { A[0] = 0; A[1] = 0; A[2] = 0; A[3] = 0; }
-    if (W_P(self, 0xB0) != 0) fn_803C9A00(pB, 0);
-    else { B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0; }
-    if (W_P(self, 0x78) != 0) fn_803C9A00(pC, 0);
-    else { C[0] = 0; C[1] = 0; C[2] = 0; C[3] = 0; }
-    if (W_P(self, 0x94) != 0) fn_803C9A00(pD, 0);
-    else { D[0] = 0; D[1] = 0; D[2] = 0; D[3] = 0; }
+    { long oA = (long)W_P(self, 0x5C); if (oA != 0) fn_803C9A00(oA, A, 0); else { A[0] = 0; A[1] = 0; A[2] = 0; A[3] = 0; } }
+    { long oB = (long)W_P(self, 0xB0); if (oB != 0) fn_803C9A00(oB, B, 0); else { B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0; } }
+    { long oC = (long)W_P(self, 0x78); if (oC != 0) fn_803C9A00(oC, C, 0); else { C[0] = 0; C[1] = 0; C[2] = 0; C[3] = 0; } }
+    { long oD = (long)W_P(self, 0x94); if (oD != 0) fn_803C9A00(oD, D, 0); else { D[0] = 0; D[1] = 0; D[2] = 0; D[3] = 0; } }
     void* o = W_P(self, 0x8);
     long span = W_L(self, 0xD4) - W_L(self, 0xD0);
     P[0] = 0;
     P[1] = 0;
     if (W_L(self, 0x10C) == 0) {
-        short e7 = (short)(B[3] - B[2]);
-        short e6 = (short)(D[3] - D[2]);
+        short e7 = B[3] - B[2];
+        short e6 = D[3] - D[2];
         short var_r4 = e7;
         if (e6 > var_r4) var_r4 = e6;
-        short e8 = (short)(C[3] - C[2]);
+        short e8 = C[3] - C[2];
         short var_r5 = e8;
         if (var_r5 > var_r4) {
         } else {
             var_r5 = e7;
             if (e6 > var_r5) var_r5 = e6;
         }
-        short e9 = (short)(A[3] - A[2]);
+        short e9 = A[3] - A[2];
         short var_r3 = e9;
         if (var_r3 > var_r5) {
         } else {
@@ -234,10 +224,9 @@ extern "C" void fn_803BF1BC(void* self) {
         }
     }
 }
-// NONMATCHING: 83%: packing and branch layout of the rectangle tests differ
+// NONMATCHING: 90%: rectangle-test branch layout and register choice of the flags differ
 // 0x803BFA84: hit test returning the point relative to the rectangle centre (packed x:y word), or (-1,-1)
 extern "C" unsigned long fn_803BFA84(void* self, short* pt) {
-    short t[2];
     if (((W_UC(self, 0x130) >> 6) & 1) != 0) {
         VPt* o = (VPt*)W_P(self, 0x8);
         short p[2];
@@ -249,51 +238,61 @@ extern "C" unsigned long fn_803BFA84(void* self, short* pt) {
         z[1] = 0;
         o->v18(z);
         short x = (short)(p[0] + z[0]);
-        short y = (short)(p[1] + z[1]);
+        p[0] = x;
+        p[1] = (short)(p[1] + z[1]);
         long r5 = 0, r6 = 0, r4 = 0;
         if (x >= W_S(self, 0x110) && x <= W_S(self, 0x112)) r4 = 1;
-        if (r4 != 0 && y >= W_S(self, 0x114)) r6 = 1;
-        if (r6 != 0 && y <= W_S(self, 0x116)) r5 = 1;
+        if (r4 != 0) {
+            if (p[1] >= W_S(self, 0x114)) r6 = 1;
+        }
+        if (r6 != 0) {
+            if (p[1] <= W_S(self, 0x116)) r5 = 1;
+        }
         if (r5 != 0) {
+            short t[2];
             long s = W_S(self, 0x110) + W_S(self, 0x112);
             long u = W_S(self, 0x114) + W_S(self, 0x116);
             t[0] = (short)(x - (short)(s / 2));
-            t[1] = (short)(y - (short)(u / 2));
+            t[1] = (short)(p[1] - (short)(u / 2));
             return *(unsigned long*)t;
         }
         long r5b = 0;
-        if (x >= W_S(self, 0x118) && x <= W_S(self, 0x11A) && y >= W_S(self, 0x11C) && y <= W_S(self, 0x11E)) r5b = 1;
+        if (x >= W_S(self, 0x118) && x <= W_S(self, 0x11A) && p[1] >= W_S(self, 0x11C) && p[1] <= W_S(self, 0x11E)) r5b = 1;
         if (r5b != 0) {
+            short q1[2];
             long s = W_S(self, 0x118) + W_S(self, 0x11A);
             long u = W_S(self, 0x11C) + W_S(self, 0x11E);
-            t[0] = (short)(x - (short)(s / 2));
-            t[1] = (short)(y - (short)(u / 2));
-            return *(unsigned long*)t;
+            q1[0] = (short)(x - (short)(s / 2));
+            q1[1] = (short)(p[1] - (short)(u / 2));
+            return *(unsigned long*)q1;
         }
         long r5c = 0;
-        if (x >= W_S(self, 0x120) && x <= W_S(self, 0x122) && y >= W_S(self, 0x124) && y <= W_S(self, 0x126)) r5c = 1;
+        if (x >= W_S(self, 0x120) && x <= W_S(self, 0x122) && p[1] >= W_S(self, 0x124) && p[1] <= W_S(self, 0x126)) r5c = 1;
         if (r5c != 0) {
+            short q2[2];
             long s = W_S(self, 0x120) + W_S(self, 0x122);
             long u = W_S(self, 0x124) + W_S(self, 0x126);
-            t[0] = (short)(x - (short)(s / 2));
-            t[1] = (short)(y - (short)(u / 2));
-            return *(unsigned long*)t;
+            q2[0] = (short)(x - (short)(s / 2));
+            q2[1] = (short)(p[1] - (short)(u / 2));
+            return *(unsigned long*)q2;
         }
         long r5d = 0;
-        if (x >= W_S(self, 0x128) && x <= W_S(self, 0x12A) && y >= W_S(self, 0x12C) && y <= W_S(self, 0x12E)) r5d = 1;
+        if (x >= W_S(self, 0x128) && x <= W_S(self, 0x12A) && p[1] >= W_S(self, 0x12C) && p[1] <= W_S(self, 0x12E)) r5d = 1;
         if (r5d != 0) {
+            short q3[2];
             long s = W_S(self, 0x128) + W_S(self, 0x12A);
             long u = W_S(self, 0x12C) + W_S(self, 0x12E);
-            t[0] = (short)(x - (short)(s / 2));
-            t[1] = (short)(y - (short)(u / 2));
-            return *(unsigned long*)t;
+            q3[0] = (short)(x - (short)(s / 2));
+            q3[1] = (short)(p[1] - (short)(u / 2));
+            return *(unsigned long*)q3;
         }
     }
-    t[0] = -1;
-    t[1] = -1;
-    return *(unsigned long*)t;
+    short q4[2];
+    q4[0] = -1;
+    q4[1] = -1;
+    return *(unsigned long*)q4;
 }
-// NONMATCHING: 89%: rectangle test branch layout and y reloads differ
+// NONMATCHING: 95.3%: first rectangle's flag branch layout and y reload from p[1] differ (logic verified)
 // 0x803BFDF0: hit test of a point (two shorts) against the four rectangles at +0x110..+0x12E (returns 1..4, or 0)
 extern "C" long fn_803BFDF0(void* self, short* pt) {
     if (((W_UC(self, 0x130) >> 6) & 1) != 0) {
@@ -306,41 +305,34 @@ extern "C" long fn_803BFDF0(void* self, short* pt) {
         z[0] = 0;
         z[1] = 0;
         o->v18(z);
-        p[0] = (short)(p[0] + z[0]);
+        short x = (short)(p[0] + z[0]);
+        p[0] = x;
         p[1] = (short)(p[1] + z[1]);
-        short x = p[0];
-        long r4, r6, r3;
-        r4 = 0;
-        r6 = 0;
-        r3 = 0;
-        if (x >= W_S(self, 0x110) && x <= W_S(self, 0x112)) r3 = 1;
-        if (r3 != 0) {
-            if (p[1] >= W_S(self, 0x114)) r6 = 1;
-        }
-        if (r6 != 0) {
-            if (p[1] <= W_S(self, 0x116)) r4 = 1;
+        long r4 = 0, r6 = 0, r3 = 0;
+        if (x >= W_S(self, 0x110) && x <= W_S(self, 0x112)) {
+            r3 = 1;
+            if (r3 != 0) {
+                if (p[1] >= W_S(self, 0x114)) r6 = 1;
+            }
+            if (r6 != 0) {
+                if (p[1] <= W_S(self, 0x116)) r4 = 1;
+            }
         }
         if (r4 != 0) return 1;
         r4 = 0;
-        if (x >= W_S(self, 0x118) && x <= W_S(self, 0x11A)) {
-            if (p[1] >= W_S(self, 0x11C) && p[1] <= W_S(self, 0x11E)) r4 = 1;
-        }
+        if (x >= W_S(self, 0x118) && x <= W_S(self, 0x11A) && p[1] >= W_S(self, 0x11C) && p[1] <= W_S(self, 0x11E)) r4 = 1;
         if (r4 != 0) return 2;
         r4 = 0;
-        if (x >= W_S(self, 0x120) && x <= W_S(self, 0x122)) {
-            if (p[1] >= W_S(self, 0x124) && p[1] <= W_S(self, 0x126)) r4 = 1;
-        }
+        if (x >= W_S(self, 0x120) && x <= W_S(self, 0x122) && p[1] >= W_S(self, 0x124) && p[1] <= W_S(self, 0x126)) r4 = 1;
         if (r4 != 0) return 3;
         r4 = 0;
-        if (x >= W_S(self, 0x128) && x <= W_S(self, 0x12A)) {
-            if (p[1] >= W_S(self, 0x12C) && p[1] <= W_S(self, 0x12E)) r4 = 1;
-        }
+        if (x >= W_S(self, 0x128) && x <= W_S(self, 0x12A) && p[1] >= W_S(self, 0x12C) && p[1] <= W_S(self, 0x12E)) r4 = 1;
         if (r4 != 0) return 4;
     }
     return 0;
 }
 
-// NONMATCHING: 98%: last clamp value kept in a different register
+// NONMATCHING: 98.5%: last clamp value kept in a different register
 // 0x803C0000: copy the rectangle at +0x110..+0x116 to out, clamp it to the bounds at +0x118..+0x12E, move it by -(obj+0x24, obj+0x26)
 extern "C" void* fn_803C0000(void* self, short* out) {
     fn_803BF1BC(self);
@@ -435,7 +427,7 @@ extern "C" void fn_803C0228(void* self, long arg1) {
         W_UC(self, 0x2C) = r->f4C;
     }
 }
-// NONMATCHING: 98%: same frame and constant-label differences as fn_803C0228
+// NONMATCHING: 98.3%: same frame and constant-label differences as fn_803C0228
 // 0x803C0450: side-B layout update (object at 0x78, kind 2, results to +0x30..+0x38)
 extern "C" void fn_803C0450(void* self, long arg1) {
     VObj* o = (VObj*)W_P(self, 0x78);
@@ -466,7 +458,7 @@ extern "C" void fn_803C0450(void* self, long arg1) {
     }
 }
 
-// NONMATCHING: 97%: branch layout of the bit-7 path
+// NONMATCHING: 97.3%: branch layout of the bit-7 path
 // 0x803C0678: side-C layout update (object at 0x94, kind 3, results to +0x3C..+0x44)
 extern "C" void fn_803C0678(void* self, long arg1) {
     VObj* o = (VObj*)W_P(self, 0x94);

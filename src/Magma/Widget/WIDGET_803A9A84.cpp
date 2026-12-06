@@ -31,7 +31,7 @@ void fn_803F0E08();
 }
 
 // 0x803A9A84: depth-first search of the sibling chain (v8() = next): unrolled 8 times by the inliner
-// NONMATCHING: 87% same unrolled search as fn_803A9DAC (register assignment of self/arg is swapped, branch layout)
+// NONMATCHING: 87% logic verified; original keeps self in r31 and arg in r30 and returns found nodes early (mr r3,r31; b epilogue) per step, our join is shared
 extern "C" void* fn_803A9A84(void* self, void* arg) {
     void* n = self;
     void* a = arg;
@@ -168,7 +168,7 @@ extern "C" void* fn_803AA0C4(void* self, unsigned long id) {
 }
 
 // 0x803AA0E4: static initialiser of this TU (static object, registrar, a 0x1d0-byte zeroing loop)
-// NONMATCHING: 88% registration order is exact; register choice for the lbl_8053FB68 base and the loop unrolling differ
+// NONMATCHING: 88% logic verified; registration order is exact; the compiler unrolls the zeroing loop 2x (original does not), lbl_8053FB68 base register differs
 struct Tri { unsigned long w0, w1, w2; };
 extern "C" void fn_803AA0E4() {
     lbl_8053FB40.vptr = lbl_80498E20 + 0x14;

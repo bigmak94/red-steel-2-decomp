@@ -1,6 +1,8 @@
 // Magma widget packet D0646 (0x803B917C-0x803BA7B4), speed mode (default "magma" profile, no extra header).
 // Small class-kit members, std::map (red-black tree) insert/erase/copy/swap helpers, and the TU static initialiser.
 // Functions are in address order, except where a callee must be defined after its caller (see the comments).
+// The original saves 5+ callee-saved registers with _savegpr_N (not stmw): the file uses the separate-stw/_savegpr form.
+#pragma use_lmw_stmw off
 
 struct ClassDesc { const char* name; void* idptr; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14; };
 extern void (*lbl_8054DA1C)(void*);               // operator delete hook of Magma (called through a pointer)
@@ -8,8 +10,10 @@ extern void* (*lbl_8054DA18)(unsigned long, long);
 extern unsigned long lbl_80544948[12];
 extern unsigned char __files[];
 extern char lbl_80499BC8[];
+extern "C" {
 int fprintf(void* stream, const char* fmt, ...);
 void abort(void);
+}
 
 // 0x803B9180 / 0x803B9C24: red-black tree node insert (same logic as the tree insert of WIDGET_803A7E58.cpp);
 // the two copies differ only in the header layout (leftmost at +8 / +0xc) and the stack temporaries.
@@ -51,14 +55,14 @@ extern "C" void fn_803B917C() {}
 // get other registers (r27 = value, r31 = lm)
 extern "C" MgmTreeNode* fn_803B9180(MgmTree* t, MgmTreeNode* parent, unsigned long left, unsigned long lm, MgmPair* value) {
     if (t->count == 0xFFFFFFFF) {
-        const char* msg = lbl_80499BC8;
-        fprintf((void*)(__files + 0xA0), msg);
+        fprintf((void*)(__files + 0xA0), lbl_80499BC8);
         abort();
     }
     MgmNodeGuard guard(&t->root, (MgmTreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
-    if (guard.p) {
-        guard.p->v0 = value->a;
-        guard.p->v1 = value->b;
+    unsigned long* slot = &guard.p->v0;
+    if (slot) {
+        slot[0] = value->a;
+        slot[1] = value->b;
     }
     MgmTreeNode* node = guard.release();
     node->left = 0;
@@ -93,21 +97,19 @@ extern "C" void fn_803B92A8(MgmTreeNode** out, MgmTree* t, MgmTreeNode** it) {
     t->count = t->count - 1;
 }
 
-// 0x803B9374
-// NONMATCHING: 26% placeholder: the original inlines the recursion three levels deep and destroys each node with
-// one of two helper sequences; only the plain post-order recursion is written here
-extern "C" void fn_803B9C00(void*);
-extern "C" void fn_803B9BFC(void*);
+// 0x803B9374: erase the subtree of x (left, right, then the node; the value destructor with del = -1 does nothing)
+// NONMATCHING: 74% the original inlines the recursion three levels deep and uses two destroy sequences (empty hooks
+// with the delete hook at the end) that do the same work; this form gives one of them
+extern "C" void fn_803B9C20(void*);
+extern "C" void fn_803B9C1C(void*, void*);
+extern "C" void* fn_803B9C14(void*);
+extern "C" void fn_803B9C04(void*, void*, long);
 extern "C" void fn_803B9374(MgmTree2* self, MgmTreeNode* x) {
-    while (x != 0) {
-        fn_803B9374(self, x->right);
-        MgmTreeNode* y = x->left;
-        fn_803B9C00(self);
-        fn_803B8904(&x->v0, -1);
-        fn_803B9BFC((char*)self + 4);
-        lbl_8054DA1C(x);
-        x = y;
-    }
+    if (x->left) fn_803B9374(self, x->left);
+    if (x->right) fn_803B9374(self, x->right);
+    fn_803B9C20(self);
+    fn_803B9C1C(self, &x->v0);
+    fn_803B9C04(fn_803B9C14(self), x, 1);
 }
 
 // 0x803B9BFC: empty
@@ -117,13 +119,13 @@ extern "C" void fn_803B9BFC(void*) {}
 extern "C" void fn_803B9C00(void*) {}
 
 // 0x803B9C04: tail call of the delete hook with the second argument
-extern "C" void fn_803B9C04(void*, void* p) { lbl_8054DA1C(p); }
+extern "C" void fn_803B9C04(void*, void* p, long) { lbl_8054DA1C(p); }
 
 // 0x803B9C14: address of the member at offset 4
 extern "C" void* fn_803B9C14(void* self) { return (char*)self + 0x4; }
 
 // 0x803B9C1C: empty
-extern "C" void fn_803B9C1C(void*) {}
+extern "C" void fn_803B9C1C(void*, void*) {}
 
 // 0x803B9C20: empty
 extern "C" void fn_803B9C20(void*) {}
@@ -133,14 +135,14 @@ extern "C" void fn_803B9C20(void*) {}
 // 0x803B9C24: the same insert for the header whose leftmost pointer is at +0xc
 extern "C" MgmTreeNode* fn_803B9C24(MgmTree2* t, MgmTreeNode* parent, unsigned long left, unsigned long lm, MgmPair* value) {
     if (t->count == 0xFFFFFFFF) {
-        const char* msg = lbl_80499BC8;
-        fprintf((void*)(__files + 0xA0), msg);
+        fprintf((void*)(__files + 0xA0), lbl_80499BC8);
         abort();
     }
     MgmNodeGuard guard(&t->root, (MgmTreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
-    if (guard.p) {
-        guard.p->v0 = value->a;
-        guard.p->v1 = value->b;
+    unsigned long* slot = &guard.p->v0;
+    if (slot) {
+        slot[0] = value->a;
+        slot[1] = value->b;
     }
     MgmTreeNode* node = guard.release();
     node->left = 0;
@@ -260,37 +262,31 @@ extern "C" void fn_803B9F60(MgmTree2* dst, MgmTree2* src) {
     }
 }
 
-// NONMATCHING: 78.1% branch layout and stack slot of the guard (as fn_803B9180)
+// NONMATCHING: 91.9% register allocation of the child pointer and the zero register (the original keeps the child in r31)
 // 0x803BA0E0: copy the subtree of `src` on one side (which != 0: left child, else right child) under `parent`
 extern "C" void fn_803BA0E0(MgmTree2* t, MgmTreeNode* parent, MgmTreeNode* src, long which) {
     MgmNodeGuard guard(&t->root, (MgmTreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
     MgmTreeNode* child;
-    MgmTreeNode* node;
+    MgmTreeNode* node = guard.p;
+    node->right = 0;
+    node->left = 0;
+    node->parent = (unsigned long)parent | (node->parent & 1);
     if (which != 0) {
         child = src->left;
-        if (guard.p) {
-            guard.p->v0 = child->v0;
-            guard.p->v1 = child->v1;
-        }
+        unsigned long* slot = &node->v0;
+        if (slot) { slot[0] = child->v0; slot[1] = child->v1; }
         node = guard.release();
-        node->right = 0;
-        node->left = 0;
-        node->parent = (unsigned long)parent | (node->parent & 1);
         t->leftmost = node;
         parent->left = node;
     } else {
         child = src->right;
-        if (guard.p) {
-            guard.p->v0 = child->v0;
-            guard.p->v1 = child->v1;
-        }
+        unsigned long* slot = &node->v0;
+        if (slot) { slot[0] = child->v0; slot[1] = child->v1; }
         node = guard.release();
-        node->right = 0;
-        node->left = 0;
-        node->parent = (unsigned long)parent | (node->parent & 1);
         parent->right = node;
     }
-    if (child->parent & 1) node->parent |= 1;
+    bool f = (child->parent & 1) != 0;
+    if (f) node->parent |= 1;
     else node->parent &= ~1ul;
     t->count = t->count + 1;
     if (child->right != 0) fn_803BA0E0(t, node, child, 0);
@@ -459,14 +455,13 @@ extern "C" unsigned char fn_803BA740(void* self) { return *((unsigned char*)self
 // calls the runtime's pointer-to-member stub (fn_802A61B4 / __ptmf_scall); the C++ form below is the closest expression.
 struct MgmPmfHost;
 typedef void (MgmPmfHost::*MgmPmf3)(void*, void*);
-// NONMATCHING: 52% the stub call needs r12 = member-pointer address (no C form); the wrapper calls through the pointer
-extern "C" void fn_803BA748(char* self, MgmPmfHost* obj, void* a, void* b) {
-    MgmPmf3 p = *(MgmPmf3*)(self + 0xc);
-    (obj->*p)(a, b);
+// fn_803BA748: the member pointer lives in obj at +0xc; the runtime stub fn_802A61B4 (entry of __ptmf_scall) makes the call
+// NONMATCHING: 99.6% the original calls the stub at fn_802A61B4 (the second entry of __ptmf_scall), this form calls __ptmf_scall
+extern "C" void fn_803BA748(MgmPmfHost* host, char* obj, void* a, void* b) {
+    (host->*(*(MgmPmf3*)(obj + 0xc)))(a, b);
 }
-// NONMATCHING: 59% same as fn_803BA748 (r12 = self+0x18)
-extern "C" void fn_803BA77C(char* self, MgmPmfHost* obj, void* a, void* b) {
-    MgmPmf3 p = *(MgmPmf3*)(self + 0x18);
-    (obj->*p)(a, b);
+// 0x803BA77C: same with the member pointer at obj+0x18 (the first argument is the object)
+extern "C" void fn_803BA77C(char* obj, MgmPmfHost* host, void* a, void* b) {
+    (host->*(*(MgmPmf3*)(obj + 0x18)))(a, b);
 }
 

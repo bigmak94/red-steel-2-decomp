@@ -62,11 +62,12 @@ struct Ev {
     unsigned long w24[7];      // 0x18..0x33
 };
 
+struct RIt { void** e; void** c; };
 struct RefB { void* vptr; unsigned long w4; unsigned char b8; };
 struct RefW { void* vptr; unsigned long w4; unsigned long w8; };
 
 // 0x803DC0F0: child dispatch with event 8 (loop slot 0x78, final slot 0x8C)
-// NONMATCHING: 89.4% stack frame and event-record layout (original keeps iterator temporaries on the stack)
+// NONMATCHING: 95.7% stack frame (original has one more dead iterator copy) and vtable register choice
 extern "C" long fn_803DC0F0(Widget* self, Arg2* a2, void* a3) {
     Ev ev;
     ev.w0 = 0;
@@ -85,19 +86,28 @@ extern "C" long fn_803DC0F0(Widget* self, Arg2* a2, void* a3) {
     long hit = 0;
     if (!fn_803A00FC(self, 8, &ev)) {
         if (self->vec30) {
-            void** volatile it = self->vec30->begin + self->vec30->count;
-            for (; it != self->vec30->begin; it--) {
-                void* p = it[-1];
+            RIt a;
+            a.c = self->vec30->begin + self->vec30->count;
+            RIt it = a;
+            RIt bg;
+            bg.c = self->vec30->begin;
+            RIt bg2 = bg;
+            while (it.c != bg2.c) {
+                it.e = it.c - 1;
+                void* p = *it.e;
                 hit = 0;
                 if (((unsigned char*)p)[0xc]) {
-                    if (((long (*)(void*, void*, void*))VFN(p, 0x78))(p, self, a2)) hit = 1;
+                    if (((long (**)(void*, void*, void*))(*(void**)p))[0x78 / 4](p, self, a2)) hit = 1;
                 }
                 if (hit) break;
+                it.c = it.c - 1;
+                bg.c = self->vec30->begin;
+                bg2 = bg;
             }
         }
     }
     hit = 0;
-    if (((unsigned char*)self->o14)[0x10] & 0x80) {
+    if ((((unsigned char*)self->o14)[0x10] >> 7) & 1) {
         unsigned char t = a2->b8;
         if (fn_803D7C98(self, &t)) hit = 1;
     }
@@ -106,7 +116,7 @@ extern "C" long fn_803DC0F0(Widget* self, Arg2* a2, void* a3) {
 }
 
 // 0x803DC2CC: child dispatch with event 9 (loop slot 0x7C, final slot 0x90)
-// NONMATCHING: 89.4% stack frame and event-record layout (original keeps iterator temporaries on the stack)
+// NONMATCHING: 95.7% stack frame (original has one more dead iterator copy) and vtable register choice
 extern "C" long fn_803DC2CC(Widget* self, Arg2* a2, void* a3) {
     Ev ev;
     ev.w0 = 0;
@@ -125,19 +135,28 @@ extern "C" long fn_803DC2CC(Widget* self, Arg2* a2, void* a3) {
     long hit = 0;
     if (!fn_803A00FC(self, 9, &ev)) {
         if (self->vec30) {
-            void** volatile it = self->vec30->begin + self->vec30->count;
-            for (; it != self->vec30->begin; it--) {
-                void* p = it[-1];
+            RIt a;
+            a.c = self->vec30->begin + self->vec30->count;
+            RIt it = a;
+            RIt bg;
+            bg.c = self->vec30->begin;
+            RIt bg2 = bg;
+            while (it.c != bg2.c) {
+                it.e = it.c - 1;
+                void* p = *it.e;
                 hit = 0;
                 if (((unsigned char*)p)[0xc]) {
-                    if (((long (*)(void*, void*, void*))VFN(p, 0x7c))(p, self, a2)) hit = 1;
+                    if (((long (**)(void*, void*, void*))(*(void**)p))[0x7c / 4](p, self, a2)) hit = 1;
                 }
                 if (hit) break;
+                it.c = it.c - 1;
+                bg.c = self->vec30->begin;
+                bg2 = bg;
             }
         }
     }
     hit = 0;
-    if (((unsigned char*)self->o14)[0x10] & 0x80) {
+    if ((((unsigned char*)self->o14)[0x10] >> 7) & 1) {
         unsigned char t = a2->b8;
         if (fn_803D7C98(self, &t)) hit = 1;
     }
@@ -146,7 +165,7 @@ extern "C" long fn_803DC2CC(Widget* self, Arg2* a2, void* a3) {
 }
 
 // 0x803DC4A8: child dispatch with event 10 (loop slot 0x80, final slot 0x94)
-// NONMATCHING: 89.4% stack frame and event-record layout (original keeps iterator temporaries on the stack)
+// NONMATCHING: 95.7% stack frame (original has one more dead iterator copy) and vtable register choice
 extern "C" long fn_803DC4A8(Widget* self, Arg2* a2, void* a3) {
     Ev ev;
     ev.w0 = 0;
@@ -165,19 +184,28 @@ extern "C" long fn_803DC4A8(Widget* self, Arg2* a2, void* a3) {
     long hit = 0;
     if (!fn_803A00FC(self, 10, &ev)) {
         if (self->vec30) {
-            void** volatile it = self->vec30->begin + self->vec30->count;
-            for (; it != self->vec30->begin; it--) {
-                void* p = it[-1];
+            RIt a;
+            a.c = self->vec30->begin + self->vec30->count;
+            RIt it = a;
+            RIt bg;
+            bg.c = self->vec30->begin;
+            RIt bg2 = bg;
+            while (it.c != bg2.c) {
+                it.e = it.c - 1;
+                void* p = *it.e;
                 hit = 0;
                 if (((unsigned char*)p)[0xc]) {
-                    if (((long (*)(void*, void*, void*))VFN(p, 0x80))(p, self, a2)) hit = 1;
+                    if (((long (**)(void*, void*, void*))(*(void**)p))[0x80 / 4](p, self, a2)) hit = 1;
                 }
                 if (hit) break;
+                it.c = it.c - 1;
+                bg.c = self->vec30->begin;
+                bg2 = bg;
             }
         }
     }
     hit = 0;
-    if (((unsigned char*)self->o14)[0x10] & 0x80) {
+    if ((((unsigned char*)self->o14)[0x10] >> 7) & 1) {
         unsigned char t = a2->b8;
         if (fn_803D7C98(self, &t)) hit = 1;
     }
@@ -276,7 +304,7 @@ extern "C" long fn_803DC940(void* self, unsigned char* flags, unsigned char* idx
 }
 
 // 0x803DC980: set bit idx (or the byte as a bool) and notify the child object
-// NONMATCHING: 83.0% argument register allocation of the index and flags
+// NONMATCHING: 89.9% argument register allocation; original reloads *flags in each branch
 extern "C" void fn_803DC980(Widget* self, unsigned char* flags, unsigned char* idxp, unsigned long v) {
     unsigned char i = *idxp;
     if (i == 0xff) {
@@ -287,8 +315,8 @@ extern "C" void fn_803DC980(Widget* self, unsigned char* flags, unsigned char* i
     }
     unsigned long mask = 1 << i;
     if (v == ((*flags & mask) != 0)) return;
-    if (v) *flags = (unsigned char)(*flags | mask);
-    else *flags = (unsigned char)(*flags & ~mask);
+    if (v) *flags |= mask;
+    else *flags &= ~mask;
     ((void (*)(void*, void*))VFN(self->o14, 0x9c))(self->o14, self);
 }
 

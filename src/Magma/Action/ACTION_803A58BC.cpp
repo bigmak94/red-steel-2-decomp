@@ -144,20 +144,22 @@ extern "C" void* fn_803A5C10() {
 }
 
 // 0x803A5C68: append a {key, callback} node (key copied from a MgmString built from name)
-// NONMATCHING: 89.2% the spill of the node pointer and the zero-store order around the registry test differ
+// NONMATCHING: 97.6% the node is built in a temp (the zeroing is the allocation's null test) and p is stored after it;
+// the index is the old count (stored count = n+1) but the original keeps a subi of the new count, which we fold
 extern "C" void fn_803A5C68(MgmOwner* self, const char* name, void* fn) {
     MgmKey key;
     fn_80404504(&key, name);
-    MgmNode* p;
-    if (((unsigned char*)lbl_8053FA84)[8]) p = (MgmNode*)fn_80400B98(lbl_8053FA84);
-    else p = (MgmNode*)lbl_8054DA18(8, 0);
-    if (p) p->key = 0;
+    MgmNode* t;
+    if (((unsigned char*)lbl_8053FA84)[8]) t = (MgmNode*)fn_80400B98(lbl_8053FA84);
+    else t = (MgmNode*)lbl_8054DA18(8, 0);
+    if (t) t->key = 0;
+    MgmNode* p = t;
     p->key = key.w0;
     p->fn = fn;
     if (self->arr.count < self->arr.cap) {
-        unsigned long n = self->arr.count + 1;
-        self->arr.count = n;
-        self->arr.data[n - 1] = p;
+        unsigned long n = self->arr.count;
+        self->arr.count = n + 1;
+        self->arr.data[n] = p;
     } else {
         unsigned char z = 0;
         fn_803A0C0C(&self->arr, (void**)&p, &z);
@@ -187,7 +189,7 @@ found:
 }
 
 // 0x803A5DEC: static initialiser of the registry (pool object, name string, global chain)
-// NONMATCHING: 82.7% the registry address is materialised before the name string in the original (member-style argument order)
+// NONMATCHING: 82.7% the original materialises the name string (lis/addi/addi r7) before the registry address (lis r31); we do the reverse, the rest is identical
 extern "C" void fn_803A5DEC() {
     char* name = lbl_80498A54 + 0x4f;
     fn_8040085C((void*)lbl_8053FA84, 8, 0, 0x20, (long)name);

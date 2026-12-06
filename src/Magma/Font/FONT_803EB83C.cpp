@@ -75,9 +75,10 @@ extern "C" void fn_803EB8EC() {
     if (p) fn_803BC62C(p);
 }
 
+#pragma use_lmw_stmw off
 // ---- 0x803EB944: work-list dispatch over five class ids; unknown ids are handed to fn_803E2984
-// NONMATCHING: 89% register allocation of the cached class ids and the count reload (r3 vs r0); the original keeps
-// the ids in r26-r31 and uses _savegpr_25 (speed mode with separate stw), our build emits stmw under the magma profile
+// NONMATCHING: 93% register allocation of the cached class ids (a in r31 instead of r26, the others shifted) and the
+// count reload (r3 instead of addi r0,r3,1: the original keeps a live zero in r3); prologue matches with the pragma below
 struct FontWork {
     unsigned long a8;                 // 0x08 (passed to fn_803E2984)
     unsigned long aC;                 // 0x0C
@@ -117,6 +118,7 @@ extern "C" long fn_803EB944(void* self, unsigned long arg) {
     return 0;
 }
 
+#pragma use_lmw_stmw on
 // ---- 0x803EBA80: flagged instance, else allocate 0x54
 extern "C" void fn_803EBA80() {
     void* obj = lbl_80542588;

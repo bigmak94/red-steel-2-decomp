@@ -1,3 +1,5 @@
+// The packet's "magma" profile has -use_lmw_stmw on; the targets here save 5 registers with _savegpr (lmw off).
+#pragma use_lmw_stmw off
 // Magma widget container helpers (packet D0627, speed mode = default "magma" profile, no extra header).
 // MgmW: vectors {data, n, cap} at +0x10 (V10), +0x1c (V1C), +0x34 (V34), +0x5c (V5C); short pairs at +0x44/+0x48;
 // pointer at +0x50; refresh result (min of the +0x18 keys) at +0x68; embedded subobject at +0x6c.
@@ -81,7 +83,6 @@ void fn_802A5A10(void* p);                                  // operator delete
 extern "C" void fn_803AE0CC(MgmW* self);
 
 // 0x803ADCA0: creates a named element (alloc 0x10, name, value at +0xc) and pushes it into V34
-// NONMATCHING: 89.3% vector push index order; target saves r27-r31 with _savegpr_27, profile emits stmw
 extern "C" void fn_803ADCA0(MgmW* self, const char* name, long val) {
     MgmString s;
     unsigned char flag;
@@ -95,8 +96,10 @@ extern "C" void fn_803ADCA0(MgmW* self, const char* name, long val) {
     }
     void* o = e;
     if (self->v34.n < self->v34.cap) {
-        self->v34.n++;
-        self->v34.data[self->v34.n - 1] = o;
+        unsigned long idx = self->v34.n + 1;
+        self->v34.n = idx;
+        void** slot = self->v34.data + (idx - 1);
+        *slot = o;
     } else {
         flag = 0;
         fn_803A0C0C(&self->v34, &o, &flag);
@@ -105,14 +108,14 @@ extern "C" void fn_803ADCA0(MgmW* self, const char* name, long val) {
 }
 
 // 0x803ADD7C: finds the V34 element whose name matches; returns its value or 0
-// NONMATCHING: 79.7% 5 saved registers (_savegpr_27 in target, stmw here) and the name-buffer pointer register
+// NONMATCHING: 99.0% register assignment of the vector pointer and the string pointer (logic identical)
 extern "C" long fn_803ADD7C(MgmW* self, const char* name) {
     MgmString s;
-    MgmString* sp = &s;
     void** p = self->v34.data;
+    MgmString* sp = &s;
     while (p != self->v34.data + self->v34.n) {
-        fn_8039FB8C(sp, name);
-        long found = fn_8039ADDC(*p, sp);
+        fn_8039FB8C(&s, name);
+        long found = fn_8039ADDC(*p, &s);
         fn_8038F8CC(sp, 0);
         if (found) return ((E34*)*p)->val;
         p++;
@@ -160,19 +163,19 @@ extern "C" void fn_803ADF44(MgmW* self, MgmObj* v) {
 }
 
 // 0x803ADFFC: removes key from V10 (if present), calls key->v9(0), unregisters, refreshes; returns key or 0
-// NONMATCHING: 89.2% loop register assignment and the return-path layout after the erase
 extern "C" MgmObj* fn_803ADFFC(MgmW* self, MgmObj* key) {
     void** p = self->v10.data;
     void** end = p + self->v10.n;
-    for (; p != end; p++)
-        if (*p == key) break;
-    if (p == end) return 0;
-    unsigned char flag = 0;
-    fn_803A0C58(&self->v10, p, &flag);
-    key->v9(0);
-    fn_80402514(self->sub6c, key->v0(), 1);
-    fn_803AE0CC(self);
-    return key;
+    while (p != end && *p != key) p++;
+    if (p != end) {
+        unsigned char flag = 0;
+        fn_803A0C58(&self->v10, p, &flag);
+        key->v9(0);
+        fn_80402514(self->sub6c, key->v0(), 1);
+        fn_803AE0CC(self);
+        return key;
+    }
+    return 0;
 }
 
 // 0x803AE0CC: refreshes +0x68 with the smallest u16 key of the V10 elements (-1 when empty)

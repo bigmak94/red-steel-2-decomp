@@ -196,15 +196,17 @@ extern "C" void* fn_803E086C(void* self, unsigned long id) {
 
 extern "C" void* fn_803E0BC8(void* self, short del);
 
-// NONMATCHING: 86.3% initialiser: the entry table and the Tri copies get different base registers, the zero loop is a
-// bdnz loop in the original (a do-while keeps subi/bne; a for-loop is unrolled), and the vtable value is held in r7
+// NONMATCHING: 91.9% initialiser (logic verified): the entry table and the Tri copies get different base registers,
+// the zero loop is a bdnz loop in the original (every loop form tried keeps a subi/bne or unrolls), the vtable value is
+// held in r7, and the name argument of the second object is evaluated after the other arguments
 // ---- 0x803E08A4: static initialiser of the widget TU (descriptor, registrar, objects, table, guards)
 static inline void copy_tri_ptr(Tri* d, const Tri* s) {
-    unsigned long a = s->a;
-    unsigned long b = s->b;
+    const unsigned long* w = (const unsigned long*)s;
+    unsigned long a = w[0];
+    unsigned long b = w[1];
     d->a = a;
     d->b = b;
-    unsigned long c = s->c;
+    unsigned long c = w[2];
     d->c = c;
 }
 
@@ -257,16 +259,16 @@ extern "C" void fn_803E08A4() {
     bp->vt = lbl_8049CAC8;
     {
         char* p = (char*)bp + 0xC;
-        long n = 0x3A;
+        char* end = p + 0x3A * 8;
         do {
             *(unsigned long*)(p + 4) = 0;
             p += 8;
             *(unsigned long*)p = 0;
-        } while (--n != 0);
+        } while (p != end);
     }
-    bp->b1E0 = 0;
-    bp->b1E1 = 0;
-    bp->b1E2 = 0;
+    lbl_80544720.b1E0 = 0;
+    lbl_80544720.b1E1 = 0;
+    lbl_80544720.b1E2 = 0;
     {
         unsigned long i = 0;
         Ent28* a = lbl_805446D0;
@@ -279,7 +281,8 @@ extern "C" void fn_803E08A4() {
         } while (i < 2);
     }
     if (lbl_8054EB8D == 0) {
-        fn_8040085C(&lbl_8053F284, 0x14, 0, 0x20, lbl_8049BB50 + 0x82);
+        void* nm = lbl_8049BB50 + 0x82;
+        fn_8040085C(&lbl_8053F284, 0x14, 0, 0x20, nm);
         lbl_8053F284.vt = lbl_804974C0;
         __register_global_object(&lbl_8053F284, (void*)fn_8039BD0C, lbl_80544904);
         lbl_8054EB8D = 1;

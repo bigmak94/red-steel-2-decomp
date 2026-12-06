@@ -157,8 +157,9 @@ extern "C" void fn_803BB5B0(void* self, long kind, unsigned long* p, float f1, f
 extern "C" void fn_803BB890(WGT* self, unsigned long* p, float w, float a, float b, float c, float d);
 extern "C" unsigned long fn_803BBA48(void* unused, void* col);
 
-// NONMATCHING: 87.7% (0x803BB0D0 draw one widget item: frame, background, borders via GX and 2D interfaces; the
-// float temporaries and the 4-entry colour loop differ in register allocation and frame size)
+// NONMATCHING: 91.8% (0x803BB0D0 draw one widget item: frame, background, borders via GX and 2D interfaces; logic
+// verified block by block. Left: the (float)short conversions use the anonymous literal @NNN instead of lbl_80551078 /
+// lbl_80551080, float args materialised after the pointer args, and the frame layout of the temporaries)
 extern "C" void fn_803BB0D0(WGT* self) {
     ITM* item;
     if (self->kid) item = (ITM*)((KidIf*)self->kid)->v1(lbl_805513C0);
@@ -204,12 +205,14 @@ extern "C" void fn_803BB0D0(WGT* self) {
             var_f25 = x1;
             var_f24 = y1;
         }
-        unsigned long sp[4];
+        long sp[4];
+        sp[0] = -1; sp[1] = -1; sp[2] = -1; sp[3] = -1;
         for (int i = 0; i < 4; i++) {
             long t = *(long*)((char*)item + 0x38 + i * 4);
             sp[i] = fn_803BBA48(self, &t);
         }
-        fn_803BB5F4(self, (long)self->k18, (unsigned char*)&sp[0], (unsigned char*)&sp[1], (unsigned char*)&sp[2], (unsigned char*)&sp[3], var_f27, var_f25, var_f26, var_f24);
+        long rv[4] = {sp[3], sp[2], sp[1], sp[0]};
+        fn_803BB5F4(self, (long)self->k18, (unsigned char*)&rv[3], (unsigned char*)&rv[2], (unsigned char*)&rv[1], (unsigned char*)&rv[0], var_f27, var_f25, var_f26, var_f24);
     }
     if (self->a7) {
         long t = item->l34;
@@ -260,23 +263,29 @@ extern "C" void fn_803BB5F4(void* unused, long kind, unsigned char* p0, unsigned
 }
 
 // 0x803BB890: four border quads around a rectangle of width w (each with the same colour word)
-// NONMATCHING: 69.8% float argument scheduling and the colour arrays' frame layout
+// NONMATCHING: 78% float argument scheduling (the float args are copied before the pointer args in the target)
 extern "C" void fn_803BB890(WGT* self, unsigned long* p, float w, float a, float b, float c, float d) {
     unsigned long aq[4], bq[4], cq[4], dq[4];
     float cw = c + w;
     unsigned long v = *p;
     long kind = self->k18;
-    aq[0] = v; aq[1] = v; aq[2] = v; aq[3] = v;
+    aq[3] = v; aq[2] = v; aq[1] = v; aq[0] = v;
     fn_803BB5F4(self, kind, (unsigned char*)&aq[0], (unsigned char*)&aq[1], (unsigned char*)&aq[2], (unsigned char*)&aq[3], a, b, c, cw);
+    float x0 = b - w;
+    float y1 = c + w;
+    float y0 = d - w;
     v = *p;
-    bq[0] = v; bq[1] = v; bq[2] = v; bq[3] = v;
-    fn_803BB5F4(self, (long)self->k18, (unsigned char*)&bq[0], (unsigned char*)&bq[1], (unsigned char*)&bq[2], (unsigned char*)&bq[3], b - w, b, c + w, d - w);
+    kind = self->k18;
+    bq[3] = v; bq[2] = v; bq[1] = v; bq[0] = v;
+    fn_803BB5F4(self, kind, (unsigned char*)&bq[0], (unsigned char*)&bq[1], (unsigned char*)&bq[2], (unsigned char*)&bq[3], x0, b, y1, y0);
     v = *p;
-    cq[0] = v; cq[1] = v; cq[2] = v; cq[3] = v;
-    fn_803BB5F4(self, (long)self->k18, (unsigned char*)&cq[0], (unsigned char*)&cq[1], (unsigned char*)&cq[2], (unsigned char*)&cq[3], a, b, d - w, d);
+    kind = self->k18;
+    cq[3] = v; cq[2] = v; cq[1] = v; cq[0] = v;
+    fn_803BB5F4(self, kind, (unsigned char*)&cq[0], (unsigned char*)&cq[1], (unsigned char*)&cq[2], (unsigned char*)&cq[3], a, b, d - w, d);
     v = *p;
-    dq[0] = v; dq[1] = v; dq[2] = v; dq[3] = v;
-    fn_803BB5F4(self, (long)self->k18, (unsigned char*)&dq[0], (unsigned char*)&dq[1], (unsigned char*)&dq[2], (unsigned char*)&dq[3], a, a + w, d - w, c + w);
+    kind = self->k18;
+    dq[3] = v; dq[2] = v; dq[1] = v; dq[0] = v;
+    fn_803BB5F4(self, kind, (unsigned char*)&dq[0], (unsigned char*)&dq[1], (unsigned char*)&dq[2], (unsigned char*)&dq[3], a, a + w, d - w, c + w);
 }
 
 // 0x803BBA48: push a colour: duplicate the top entry, modulate it by the colour (per byte, /255), pop it and return it

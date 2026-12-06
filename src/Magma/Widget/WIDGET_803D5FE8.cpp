@@ -114,23 +114,27 @@ extern "C" long fn_803D6158(void* x, Key* a, Key* b) {
 
 // 0x803D6198: walks the vector at +0x50 from the back; each element's v1(lbl_805512C0) result gets the pointer-to-member
 // call with arg; stops at the first nonzero call result
-// NONMATCHING: 59% the 12-byte pointer-to-member copy and the iterator copies into locals are not reproduced
+// NONMATCHING: 82.7% the iterator temporaries (one unused copy, a junk word read from the stack) and the register order differ
+struct It6198 { void** junk; void** p; };
 extern "C" void fn_803D6198(W* self, PmfBlock* src, void* arg) {
     PmfBlock pm = *src;
     PtrVec* v = self->vec50;
     if (!v) return;
-    void** cur = v->data + v->size;
+    It6198 w;
+    w.p = v->data + v->size;
+    It6198 x = w;
+    It6198 y = w;
+    It6198 bg, bg2;
     void* a4 = lbl_805512C0;
-    while (cur != v->data) {
-        void** p = cur - 1;
-        Slots1* o = (Slots1*)*p;
+    while ((bg.p = v->data, bg2 = bg, y.p != bg.p)) {
+        y.junk = y.p - 1;
+        Slots1* o = (Slots1*)*y.junk;
         long r = 0;
         if (o) r = (long)o->v1(a4);
         if (r) {
-            PmfOne f = *(PmfOne*)&pm;
-            if ((((Slots*)r)->*f)(arg)) return;
+            if ((((Slots*)r)->*(*(PmfOne*)&pm))(arg)) return;
         }
-        cur = cur - 1;
+        y.p = y.p - 1;
     }
 }
 
@@ -281,7 +285,7 @@ extern "C" void* fn_803D689C(void* self, void* src) {
 }
 
 // 0x803D68CC: copy-assign a {data,size,cap} pointer vector from another (length check, alloc, memmove)
-// NONMATCHING: 78.3% the live byte count and the register assignment of the copy loop differ
+// NONMATCHING: 78.3% the original keeps the byte count live across the memmove (r27) and recomputes n/size differently
 extern "C" PtrVec* fn_803D68CC(PtrVec* dst, PtrVec* src) {
     dst->data = 0; dst->size = 0; dst->cap = 0;
     void** e;
@@ -294,7 +298,7 @@ extern "C" PtrVec* fn_803D68CC(PtrVec* dst, PtrVec* src) {
         dst->data = (void**)lbl_8054DA18((unsigned long)n * 4, lbl_80544948[0]);
         dst->cap = n;
         memmove(dst->data + dst->size, b, (e - b) * 4);
-        dst->size += ((char*)e - (char*)b) / 4;
+        dst->size += bytes / 4;
     }
     return dst;
 }

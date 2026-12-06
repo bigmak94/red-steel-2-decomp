@@ -83,12 +83,13 @@ extern "C" void* fn_803A0E7C(Vec4* v, unsigned long* old, unsigned long index, u
 
 // 0x803A0F38: append `n` copies of *value; the buffer is always reallocated (MSL growth), the old elements
 // are moved to the new buffer and the old buffer is released through the split buffer destructor.
-// NONMATCHING: 80.9% stack/register layout of the split buffer and the 8x unrolled fill loop register use
+// NONMATCHING: 91.7% loop shape of the 8x unrolled fill (no bdnz/mtctr), count/register order of the copy
 extern "C" void fn_803A0F38(Vec4* v, unsigned long n, unsigned long* value) {
     Split s;
     unsigned long need;
     unsigned long b;
     unsigned long a;
+    unsigned long cap;
     unsigned char flag;
     unsigned long* fill;
     unsigned long* old;
@@ -102,40 +103,41 @@ extern "C" void fn_803A0F38(Vec4* v, unsigned long n, unsigned long* value) {
     s.ref = &v->cap;
     s.oldsize = 0;
 
-    need = v->size + n - v->cap;
-    if (need > 0x3FFFFFFF - v->cap) fn_803A12E0();
-    if (v->cap < 0x15555555) {
-        a = ((v->cap + 1) * 4 - (v->cap + 1)) / 5;
-        p = &a;
-        if (a < need) p = &need;
-        newcap = v->cap + *p;
-    } else if (v->cap < 0x2AAAAAAA) {
-        b = (v->cap + 1) >> 1;
-        p = &b;
-        if (b < need) p = &need;
-        newcap = v->cap + *p;
+    cap = v->cap;
+    need = v->size + n - cap;
+    if (need > 0x3FFFFFFF - cap) fn_803A12E0();
+    if (cap < 0x15555555) {
+        a = ((cap + 1) * 4 - (cap + 1)) / 5;
+        p = (a < need) ? &need : &a;
+        newcap = cap + *p;
+    } else if (cap < 0x2AAAAAAA) {
+        b = (cap + 1) >> 1;
+        p = (b < need) ? &need : &b;
+        newcap = cap + *p;
     } else {
         newcap = 0x3FFFFFFF;
     }
     flag = 0;
     fn_803A139C(&s, newcap, &flag);
     s.oldsize = v->size;
-    fill = s.data + s.size + s.oldsize;
+    fill = s.data + s.oldsize + s.size;
     if (n != 0) {
         unsigned long k = n >> 3;
         unsigned long t;
-        unsigned long* p = fill;
+        unsigned long* q = fill;
         if (k != 0) {
             do {
-                p[0] = *value; p[1] = *value; p[2] = *value; p[3] = *value;
-                p[4] = *value; p[5] = *value; p[6] = *value; p[7] = *value;
-                p += 8;
+                unsigned long x = *value;
+                q[0] = x; q[1] = x; q[2] = x; q[3] = x;
+                q[4] = x; q[5] = x; q[6] = x; q[7] = x;
+                q += 8;
             } while (--k != 0);
         }
         t = n & 7;
         if (t != 0) {
             do {
-                *p++ = *value;
+                unsigned long x = *value;
+                *q++ = x;
             } while (--t != 0);
         }
     }

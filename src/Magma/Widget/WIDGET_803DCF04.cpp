@@ -36,7 +36,8 @@ extern unsigned long lbl_8049B7C8[3], lbl_8049B7E0[3], lbl_8049B7F8[3], lbl_8049
 extern char lbl_8049B810[], lbl_8049B820[], lbl_8049CAC8[], lbl_80497488[], lbl_8049C9E0[], lbl_80497400[];
 extern char lbl_80497EA0[], lbl_80498DE8[], lbl_8049B1A8[], lbl_80497E88[], lbl_80497F70[], lbl_8049B600[], lbl_8049B780[];
 extern char lbl_8049752C[], lbl_80499158[], lbl_80497690[], lbl_80497468[], lbl_804977A0[], lbl_80499168[], lbl_804976A0[];
-extern char lbl_8054D968[], lbl_8054EDB0[], lbl_80544260[], lbl_8054426C[], lbl_80544594[], lbl_805445A0[], lbl_805445AC[];
+extern char lbl_8054D968, lbl_8054EDB0;
+extern char lbl_80544260[], lbl_8054426C[], lbl_80544594[], lbl_805445A0[], lbl_805445AC[];
 extern char lbl_805445B8[], lbl_805445C4[], lbl_805445D0[];
 
 // Class descriptor of the widget class (0x15 bytes: name, id, 0, id2, flags)
@@ -293,7 +294,9 @@ extern "C" void fn_803DDD64(PmfAt18* holder, MgmObj* self, long a, long b) {
 }
 
 // 0x803DD5DC: static initialiser of the widget TU
-// NONMATCHING: 72% prologue saves r28 and spills a 3-word temporary; the 3-word constant copies are scheduled differently
+// NONMATCHING: 90% the zeroing loop is not unrolled in the original (bdnz with the count 0x3a left in r0); register allocation of the entry walk and a 3-word temporary that the original keeps in r3-r5 across the table
+struct Tri { unsigned long v[3]; };
+
 extern "C" void fn_803DD5DC() {
     lbl_80544248.name = (const char*)lbl_8049B840 + 0x2e;
     lbl_80544248.idptr = (void*)&lbl_8054D968;
@@ -329,87 +332,60 @@ extern "C" void fn_803DD5DC() {
     lbl_80544298[0].vptr = (void*)lbl_8049B820;
     lbl_80544298[0].count = 0;
     lbl_80544298[0].zero = 0;
-    lbl_80544298[0].a[0] = lbl_8042DF28[0];
-    lbl_80544298[0].a[1] = lbl_8042DF28[1];
-    lbl_80544298[0].a[2] = lbl_8042DF28[2];
-    lbl_80544298[0].b[0] = lbl_8042DF28[0];
-    lbl_80544298[0].b[1] = lbl_8042DF28[1];
-    lbl_80544298[0].b[2] = lbl_8042DF28[2];
+    *(Tri*)lbl_80544298[0].a = *(Tri*)lbl_8042DF28;
+    *(Tri*)lbl_80544298[0].b = *(Tri*)lbl_8042DF28;
     lbl_80544298[0].flag = 0;
 
     lbl_80544298[1].vptr = (void*)lbl_8049B820;
     lbl_80544298[1].count = 0x37;
     lbl_80544298[1].zero = 0;
-    lbl_80544298[1].a[0] = lbl_8049B7A4[0];
-    lbl_80544298[1].a[1] = lbl_8049B7A4[1];
-    lbl_80544298[1].a[2] = lbl_8049B7A4[2];
-    lbl_80544298[1].b[0] = lbl_8049B798[0];
-    lbl_80544298[1].b[1] = lbl_8049B798[1];
-    lbl_80544298[1].b[2] = lbl_8049B798[2];
+    *(Tri*)lbl_80544298[1].a = *(Tri*)lbl_8049B7A4;
+    *(Tri*)lbl_80544298[1].b = *(Tri*)lbl_8049B798;
     lbl_80544298[1].flag = 0;
 
     lbl_80544298[2].vptr = (void*)lbl_8049B820;
     lbl_80544298[2].count = 0x38;
     lbl_80544298[2].zero = 0;
-    lbl_80544298[2].a[0] = lbl_8049B7BC[0];
-    lbl_80544298[2].a[1] = lbl_8049B7BC[1];
-    lbl_80544298[2].a[2] = lbl_8049B7BC[2];
-    lbl_80544298[2].b[0] = lbl_8049B7B0[0];
-    lbl_80544298[2].b[1] = lbl_8049B7B0[1];
-    lbl_80544298[2].b[2] = lbl_8049B7B0[2];
+    *(Tri*)lbl_80544298[2].a = *(Tri*)lbl_8049B7BC;
+    *(Tri*)lbl_80544298[2].b = *(Tri*)lbl_8049B7B0;
     lbl_80544298[2].flag = 0;
 
     lbl_80544298[3].vptr = (void*)lbl_8049B820;
     lbl_80544298[3].count = 0x39;
     lbl_80544298[3].zero = 0;
-    lbl_80544298[3].a[0] = lbl_8049B7D4[0];
-    lbl_80544298[3].a[1] = lbl_8049B7D4[1];
-    lbl_80544298[3].a[2] = lbl_8049B7D4[2];
-    lbl_80544298[3].b[0] = lbl_8049B7C8[0];
-    lbl_80544298[3].b[1] = lbl_8049B7C8[1];
-    lbl_80544298[3].b[2] = lbl_8049B7C8[2];
+    *(Tri*)lbl_80544298[3].a = *(Tri*)lbl_8049B7D4;
+    *(Tri*)lbl_80544298[3].b = *(Tri*)lbl_8049B7C8;
     lbl_80544298[3].flag = 0;
 
     lbl_80544298[4].vptr = (void*)lbl_8049B820;
     lbl_80544298[4].count = 0x3a;
     lbl_80544298[4].zero = 0;
-    lbl_80544298[4].a[0] = lbl_8049B7E0[0];
-    lbl_80544298[4].a[1] = lbl_8049B7E0[1];
-    lbl_80544298[4].a[2] = lbl_8049B7E0[2];
-    lbl_80544298[4].b[0] = lbl_8042DF28[0];
-    lbl_80544298[4].b[1] = lbl_8042DF28[1];
-    lbl_80544298[4].b[2] = lbl_8042DF28[2];
+    *(Tri*)lbl_80544298[4].a = *(Tri*)lbl_8049B7E0;
+    *(Tri*)lbl_80544298[4].b = *(Tri*)lbl_8042DF28;
     lbl_80544298[4].flag = 0;
 
     lbl_80544298[5].vptr = (void*)lbl_8049B820;
     lbl_80544298[5].count = 0x3b;
     lbl_80544298[5].zero = 0;
-    lbl_80544298[5].a[0] = lbl_8049B7F8[0];
-    lbl_80544298[5].a[1] = lbl_8049B7F8[1];
-    lbl_80544298[5].a[2] = lbl_8049B7F8[2];
-    lbl_80544298[5].b[0] = lbl_8049B7EC[0];
-    lbl_80544298[5].b[1] = lbl_8049B7EC[1];
-    lbl_80544298[5].b[2] = lbl_8049B7EC[2];
+    *(Tri*)lbl_80544298[5].a = *(Tri*)lbl_8049B7F8;
+    *(Tri*)lbl_80544298[5].b = *(Tri*)lbl_8049B7EC;
     lbl_80544298[5].flag = 0;
 
     lbl_80544298[6].vptr = (void*)lbl_8049B820;
     lbl_80544298[6].count = 0x3c;
     lbl_80544298[6].zero = 0;
-    lbl_80544298[6].a[0] = lbl_8049B804[0];
-    lbl_80544298[6].a[1] = lbl_8049B804[1];
-    lbl_80544298[6].a[2] = lbl_8049B804[2];
-    lbl_80544298[6].b[0] = lbl_8042DF28[0];
-    lbl_80544298[6].b[1] = lbl_8042DF28[1];
-    lbl_80544298[6].b[2] = lbl_8042DF28[2];
+    *(Tri*)lbl_80544298[6].a = *(Tri*)lbl_8049B804;
+    *(Tri*)lbl_80544298[6].b = *(Tri*)lbl_8042DF28;
     lbl_80544298[6].flag = 0;
 
-    lbl_805443B0.vptr = (void*)lbl_8049CAC8;
     lbl_805443B0.w4 = 0;
     lbl_805443B0.w8 = 0;
     lbl_805443B0.wc = 0;
+    lbl_805443B0.vptr = (void*)lbl_8049CAC8;
     {
         unsigned long* w = (unsigned long*)((char*)&lbl_805443B0 + 0xc);
-        for (long i = 0; i < 0x3a; i++) {
+        unsigned long n = 0x3a;
+        while (n--) {
             w[1] = 0;
             w += 2;
             w[0] = 0;
@@ -419,8 +395,14 @@ extern "C" void fn_803DD5DC() {
     *((unsigned char*)&lbl_805443B0 + 0x1e1) = 0;
     *((unsigned char*)&lbl_805443B0 + 0x1e2) = 0;
 
-    for (long i = 0; i < 7; i++) {
-        if (lbl_80544298[i].count) fn_803F0E08(&lbl_805443B0, &lbl_80544298[i]);
+    {
+        Entry28* p = lbl_80544298;
+        Entry28* q = lbl_80544298;
+        for (unsigned long i = 0; i < 7; i++) {
+            if (p->count) fn_803F0E08(&lbl_805443B0, q);
+            p++;
+            q++;
+        }
     }
 
     if (!lbl_8054EB9C) {

@@ -151,7 +151,7 @@ extern "C" void* fn_8039F474(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 82.2% register allocation only (the original keeps self in r30 and the sub-message address in r31; p14 is reloaded from the stack)
+// NONMATCHING: 88.3% register allocation only (the original keeps the sub-message address in r31 across the calls and self/p14 in r30; ours rematerialises the address)
 // 0x8039F4D4: same record as fn_8039F228 with type 7, then a sub-message sent to the object returned by the
 // lookup (virtual slot 0x34) when the callback reported a non-zero result
 extern "C" long fn_8039F4D4(void** self) {
@@ -161,7 +161,7 @@ extern "C" long fn_8039F4D4(void** self) {
     long msg[0x8c / 4];
     long l10;
     unsigned char b8;
-    void* pC = 0;
+    void* pC;
     char sa70[0xc], s64[0xc], s58[0xc], s4c[0xc], s40[0xc];
     char s30[0x10], s20[0x10];
 
@@ -187,17 +187,19 @@ extern "C" long fn_8039F4D4(void** self) {
     fn_8038F8CC(sa70, 0);
     CallCallback__3ViDFUlPv(lbl_8054DD84, 0x19FFFF, msg);
     if (p14 != 0 && msg[0] != 0) {
+        char* q = s30;
         b8 = msg[0] > 0;
         fn_803F3404(&pC, 0x39, lbl_8054EE20);
-        fn_803962D8(s30, &pC);
+        fn_803962D8(q, &pC);
         fn_803961F8(&pC, -1);
-        *(long*)(s30 + 4) = 0x39;
-        *(long*)(s30 + 8) = -1;
-        s30[0xc] = 1;
+        *(long*)(q + 4) = 0x39;
+        *(long*)(q + 8) = -1;
+        q[0xc] = 1;
+        void** obj = p14;
         fn_80397010(s20, &b8);
-        ((MgmV*)p14)->v11(s30, s20, 0);
+        ((MgmV*)obj)->v11(q, s20, 0);
         fn_803EFF80(s20, 0);
-        fn_803961F8(s30, -1);
+        fn_803961F8(q, -1);
     }
     return 1;
 }

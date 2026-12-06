@@ -152,13 +152,12 @@ extern "C" void* fn_803D8AA0(void* a, void* obj) {
     return ((Iface*)obj)->v25(a);
 }
 
-// NONMATCHING: 78% loop and register allocation of the range search; the float block is right
+// NONMATCHING: 85.1% register allocation of the float block and the saved registers (r31 kept)
 // 0x803D8ABC: range lookup: finds the element index for key and calls child->v23 with a 20-byte block
 extern "C" long fn_803D8ABC(Wdg* self, unsigned long key, unsigned short mult, unsigned char* out) {
     long oldIdx = self->b2c.idx;
     long idx = -1;
-    long n = (long)self->vec.count;
-    for (long i = 0; i < n; i++) {
+    for (long i = 0; i < (long)self->vec.count; i++) {
         if ((unsigned long)(mult * ((Elem*)self->vec.data[i])->h18) > key) {
             idx = i - 1;
             break;
@@ -166,7 +165,7 @@ extern "C" long fn_803D8ABC(Wdg* self, unsigned long key, unsigned short mult, u
         idx = i;
     }
     self->b2c.idx = idx;
-    if (idx == -1) {
+    if (self->b2c.idx == -1) {
         unsigned long x = (unsigned long)((-1 - oldIdx) | (oldIdx + 1));
         *out = (unsigned char)(x >> 31);
         return 0;
@@ -176,43 +175,43 @@ extern "C" long fn_803D8ABC(Wdg* self, unsigned long key, unsigned short mult, u
     loc.b = 0;
     loc.c = 0;
     loc.d = 0;
-    loc.b = ((Elem*)self->vec.data[idx])->f14;
+    loc.b = ((Elem*)self->vec.data[self->b2c.idx])->f14;
     loc.d = 0;
-    if (idx < n - 1) {
-        unsigned long m = mult * ((Elem*)self->vec.data[idx])->h18;
+    if (self->b2c.idx < (long)self->vec.count - 1) {
+        unsigned long m = mult * ((Elem*)self->vec.data[self->b2c.idx])->h18;
         float f1 = (float)(key - m);
-        Elem* nxt = (Elem*)self->vec.data[idx + 1];
+        Elem* nxt = (Elem*)self->vec.data[self->b2c.idx + 1];
         unsigned long w2 = mult * nxt->h18 - m;
         loc.s = f1 / (float)w2;
         loc.c = nxt->f14;
         loc.a = nxt->f1c;
-        if (!(oldIdx == idx && loc.a == 0)) *out = 1;
+        if (!(oldIdx == self->b2c.idx && loc.a == 0)) *out = 1;
     } else {
         loc.s = lbl_80551188;
-        loc.c = ((Elem*)self->vec.data[idx])->f14;
+        loc.c = ((Elem*)self->vec.data[self->b2c.idx])->f14;
         loc.a = 0;
-        unsigned long x = (unsigned long)((idx - oldIdx) | (oldIdx - idx));
+        unsigned long x = (unsigned long)((self->b2c.idx - oldIdx) | (oldIdx - self->b2c.idx));
         *out = (unsigned char)(x >> 31);
     }
     ((Iface*)self->child)->v23(&loc);
     return 1;
 }
 
-// NONMATCHING: 71% register allocation of the index range (r28-r31 order)
+// NONMATCHING: 81.6% register allocation of the loop counters and the zero constant (same instructions otherwise)
+#pragma use_lmw_stmw off
 // 0x803D8CA0: range update: for each element of the index range call fn_803A00B0 with a 0x34-byte block
 extern "C" void fn_803D8CA0(Wdg* self, unsigned long key, unsigned long b, unsigned long mult) {
     long cur = self->b2c.idx;
     long r30 = -1;
     long r29 = -1;
     unsigned long lo = key - b;
-    unsigned short mu = (unsigned short)mult;
     long n = (long)self->vec.count;
     for (long i = 0; i < n; i++) {
         Elem* e = (Elem*)self->vec.data[i];
-        unsigned long v = mu * e->h18;
+        unsigned long v = (unsigned short)mult * e->h18;
         if (b == 0) {
             if (v > key) continue;
-            if (key >= v + mu) continue;
+            if (key >= v + (unsigned short)mult) continue;
             r30 = i;
             r29 = i;
             break;
@@ -235,12 +234,13 @@ extern "C" void fn_803D8CA0(Wdg* self, unsigned long key, unsigned long b, unsig
         blk.w3 = (unsigned long)-1;
         for (int j = 0; j < 7; j++) blk.w4[j] = 0;
         Elem* e = (Elem*)self->vec.data[k];
-        blk.w3 = mu * e->h18;
-        fn_803A00B0(self->vec.data[k], (long)&blk);
+        blk.w3 = (unsigned short)mult * e->h18;
+        fn_803A00B0(e, (long)&blk);
         if (self->b2c.idx != cur) return;
     }
 }
 
+#pragma use_lmw_stmw on
 // NONMATCHING: 94.7% register order of the saved registers (target keeps self in r26)
 // 0x803D8DF8: flagged update (key, mult, doRange, c)
 extern "C" long fn_803D8DF8(Wdg* self, unsigned long key, unsigned long mult, long doRange, long c) {
@@ -285,7 +285,9 @@ extern "C" long fn_803D8EEC(Wdg* self, unsigned long key, unsigned long b, unsig
     return res;
 }
 
-// NONMATCHING: 65.9% the original keeps dead iterator copies in its frame (uninitialised slot 0x20 read); loop logic is the same
+// Iterator object of the original (8 bytes: an unused word, then the element pointer).
+struct Itr { unsigned long pad; void** p; };
+// NONMATCHING: 85.6% the original keeps the iterator copies in its frame (extra copies of begin/end, 0x60 frame); logic is the same
 // 0x803D8FE0: flush: two passes over the owned vector calling element virtuals, then the child
 extern "C" void fn_803D8FE0(Wdg* self) {
     if (!self->f2d.b0) return;
@@ -293,36 +295,38 @@ extern "C" void fn_803D8FE0(Wdg* self) {
     fn_803E3E2C(lbl_8054EB28, self->b2c.mid);
     fn_803A00FC(self, 1, 0);
     if (self->p24) {
-        void** end = ((void***)self->p24)[0] + ((unsigned long*)self->p24)[1];
-        void** it = end;
-        void** begin = ((void***)self->p24)[0];
+        Itr e0;
+        e0.p = ((void***)self->p24)[0] + ((unsigned long*)self->p24)[1];
+        Itr it = e0;
         long found = 0;
-        while (it != begin) {
-            void** nit = it - 1;
-            Iface* e = (Iface*)*nit;
+        while (it.p != ((void***)self->p24)[0]) {
+            Itr nit = it;
+            nit.p = nit.p - 1;
+            Iface* e = (Iface*)*nit.p;
             found = 0;
             if (*((unsigned char*)e + 0xc)) {
                 if (e->v18(self)) found = 1;
             }
             if (found) break;
-            it = nit;
+            it.p = it.p - 1;
         }
     }
     self->child->v15();
     fn_803A00FC(self, 2, 0);
     if (self->p24) {
-        void** end = ((void***)self->p24)[0] + ((unsigned long*)self->p24)[1];
-        void** it = end;
-        void** begin = ((void***)self->p24)[0];
-        while (it != begin) {
-            void** nit = it - 1;
-            Iface* e = (Iface*)*nit;
+        Itr e0;
+        e0.p = ((void***)self->p24)[0] + ((unsigned long*)self->p24)[1];
+        Itr it = e0;
+        while (it.p != ((void***)self->p24)[0]) {
+            Itr nit = it;
+            nit.p = nit.p - 1;
+            Iface* e = (Iface*)*nit.p;
             long found = 0;
             if (*((unsigned char*)e + 0xc)) {
                 if (e->v19(self)) found = 1;
             }
             if (found) break;
-            it = nit;
+            it.p = it.p - 1;
         }
     }
 }
@@ -367,12 +371,13 @@ extern "C" void* fn_803D9310(Wdg* self, unsigned long* key) {
     return 0;
 }
 
-// NONMATCHING: 85.9% key temporary is kept in a different register
+// NONMATCHING: 96.3% one extra nop before the loop (loop alignment)
 // 0x803D9354: same search with the key produced by fn_804044E4
 extern "C" void* fn_803D9354(Wdg* self) {
     unsigned long key;
     fn_804044E4(&key);
-    for (unsigned long i = 0; i < self->vec.count; i++) {
+    long n = (long)self->vec.count;
+    for (long i = 0; i < n; i++) {
         Elem* e = (Elem*)self->vec.data[i];
         if (*(unsigned long*)((char*)e + 8) == key) return e;
     }

@@ -2,6 +2,8 @@
 // Registry class with a refcounted item list (A14 = Reg), the glyph table class (FontMgr, vtable lbl_8049C838
 // with a secondary base at +0xC), the 0x20-byte glyph element (fn_803ED094), and the static initialiser of the
 // "GlyphFont" class descriptor with its registrar object.
+// use_lmw_stmw off: the speed functions of this file save their registers with separate stw / _savegpr_N (not stmw).
+#pragma use_lmw_stmw off
 struct MgmString { char buf[12]; };
 
 // Virtual interface of the Dispatch objects used here (slot n at offset 8 + 4n).
@@ -32,7 +34,7 @@ struct Sub { void* vt; long ref; };
 struct Ent { void* vt; long pad4; unsigned long key; Sub sub; };
 
 // Vector {data, size, capacity} (MSL layout).
-struct Buf { Ent** data; long size; long cap; };
+struct Buf { Ent** data; unsigned long size; unsigned long cap; };
 
 // Registry with a vector of items at +4 and a lazily created Dispatch object at +0x10.
 struct Reg { void* vt; Buf items; Dsp* f10; };
@@ -133,17 +135,8 @@ extern "C" void fn_803EC994(Reg* self, unsigned long* arg) {
     ((Dsp*)self->f10)->v1(key);
 }
 
-// NONMATCHING: 72.6% prologue is stmw (original _savegpr_26) and one null check on the stored item is folded
-// 0x803ECA20: finds (or creates) the item for the key, stores it in *a with a reference, releases the temporary
-extern "C" void fn_803ECA20(Ent** a, Reg* b, void* c, void* d, unsigned long e, unsigned long f) {
-    Ent* t;
-    fn_803ECB34(&t, b, c);
-    if (t) {
-        *a = t;
-        if (t) t->sub.ref++;
-    } else {
-        fn_803ECBE0(a, b, c, d, e, f);
-    }
+// Release of the temporary item of fn_803ECA20 (inlined at both exits): drop the reference, delete at 1.
+static inline void fn_803ECA20_release(Ent* t) {
     if (t) {
         Sub* s = &t->sub;
         long r = s->ref;
@@ -155,7 +148,21 @@ extern "C" void fn_803ECA20(Ent** a, Reg* b, void* c, void* d, unsigned long e, 
     }
 }
 
-// NONMATCHING: 86.3% register allocation of the search loop (the original keeps the data pointer in r6)
+// 0x803ECA20: finds (or creates) the item for the key, stores it in *a with a reference, releases the temporary
+extern "C" void fn_803ECA20(Ent** a, Reg* b, void* c, void* d, unsigned long e, unsigned long f) {
+    Ent* t;
+    fn_803ECB34(&t, b, c);
+    if (t) {
+        *a = t;
+        if (*a) (*a)->sub.ref++;
+        fn_803ECA20_release(t);
+    } else {
+        fn_803ECBE0(a, b, c, d, e, f);
+        fn_803ECA20_release(t);
+    }
+}
+
+// NONMATCHING: 98.1% (not exact) register allocation of the search loop (the original keeps the data pointer in r6)
 // 0x803ECB34: finds the item with hash key (refcount +1) in the vector; *out = 0 when none
 extern "C" void fn_803ECB34(Ent** out, Reg* r, void* key) {
     unsigned long h;
@@ -165,50 +172,63 @@ extern "C" void fn_803ECB34(Ent** out, Reg* r, void* key) {
         Ent* e = *p;
         if (e->key == h) {
             *out = e;
-            if (e) e->sub.ref++;
+            if (*out) (*out)->sub.ref++;
             return;
         }
     }
     *out = 0;
+    if (*out) (*out)->sub.ref++;
 }
 
-// NONMATCHING: 59.8% the not-found path keeps a shared release tail in the original (same logic, other layout)
 // 0x803ECBE0: looks the entry up, calls its virtual slot 18 with the Dispatch object, pushes it into the vector
+static inline void fn_803ECBE0_release(Ent* o) {
+    if (o) {
+        Sub* s = &o->sub;
+        long rc = s->ref;
+        if (rc <= 1) {
+            if (s) ((Dsp*)s)->v0(1);
+        } else {
+            s->ref = rc - 1;
+        }
+    }
+}
+
 extern "C" void fn_803ECBE0(Ent** out, Reg* r, void* c, void* d, unsigned long e, unsigned long f) {
     Ent* o = fn_803EC1E0(fn_803EA0CC(), e);
     if (o) o->sub.ref++;
     if (!o) {
-        *out = 0;
+        Ent* z = 0;
+        *out = z;
+        if (*out) (*out)->sub.ref++;
+        fn_803ECBE0_release(o);
         return;
     }
     Dsp* s = (Dsp*)((Dsp*)fn_803EA0CC())->v11(3);
-    ((Dsp*)s)->v2(r->f10, d);
+    s->v2(r->f10, d);
     void* ret = ((Dsp*)o)->v18(s, c, f);
-    if (s) s->v0(1);
     if (ret == 0) {
-        *out = 0;
+        if (s) s->v0(1);
+        Ent* z = 0;
+        *out = z;
+        if (*out) (*out)->sub.ref++;
+        fn_803ECBE0_release(o);
+        return;
+    }
+    if (s) s->v0(1);
+    if (r->items.size < r->items.cap) {
+        Ent** slot = r->items.data + r->items.size;
+        if (slot) {
+            *slot = o;
+            if (*slot) (*slot)->sub.ref++;
+        }
+        r->items.size = r->items.size + 1;
     } else {
-        if (r->items.size < r->items.cap) {
-            Ent** slot = r->items.data + r->items.size;
-            if (slot) {
-                *slot = o;
-                if (*slot) (*slot)->sub.ref++;
-            }
-            r->items.size = r->items.size + 1;
-        } else {
-            unsigned char flag = 0;
-            fn_803AE8EC(&r->items, &o, &flag);
-        }
-        *out = o;
-        if (o) o->sub.ref++;
+        unsigned char flag = 0;
+        fn_803AE8EC(&r->items, &o, &flag);
     }
-    if (o) {
-        if (o->sub.ref > 1) {
-            o->sub.ref = o->sub.ref - 1;
-        } else {
-            if ((char*)o + 0xc) ((Dsp*)((char*)o + 0xc))->v0(1);
-        }
-    }
+    *out = o;
+    if (*out) (*out)->sub.ref++;
+    fn_803ECBE0_release(o);
 }
 
 // 0x803ECE84: removes the items whose refcount is 1 or less from the vector
@@ -360,18 +380,19 @@ extern "C" void* fn_803ED2E8(void* self, short del) {
 extern "C" void* fn_803ED354() { return &lbl_805475C8; }
 extern "C" void* fn_803ED360() { return &lbl_805475C8; }
 
-// NONMATCHING: 13.2% the original loops over 32-word blocks; here the eight blocks are unrolled
+// NONMATCHING: 83.4% the original counts the 8 blocks with bdnz and keeps the pointer in r5; here a pointer end test
 // 0x803ED374: zeroes 0x400 bytes at p, then the short at p + 0x400
 extern "C" void fn_803ED374(void* p) {
     unsigned long* w = (unsigned long*)p;
     *(short*)((char*)p + 0x400) = 0;
-    for (int i = 8; i > 0; i--) {
-        w[0] = 0; w[1] = 0; w[2] = 0; w[3] = 0; w[4] = 0; w[5] = 0; w[6] = 0; w[7] = 0;
-        w[8] = 0; w[9] = 0; w[10] = 0; w[11] = 0; w[12] = 0; w[13] = 0; w[14] = 0; w[15] = 0;
-        w[16] = 0; w[17] = 0; w[18] = 0; w[19] = 0; w[20] = 0; w[21] = 0; w[22] = 0; w[23] = 0;
-        w[24] = 0; w[25] = 0; w[26] = 0; w[27] = 0; w[28] = 0; w[29] = 0; w[30] = 0; w[31] = 0;
+    unsigned long* end = w + 0x100;
+    do {
+        w[0] = 0;         w[1] = 0;         w[2] = 0;         w[3] = 0;         w[4] = 0;         w[5] = 0;         w[6] = 0;         w[7] = 0;
+        w[8] = 0;         w[9] = 0;         w[10] = 0;         w[11] = 0;         w[12] = 0;         w[13] = 0;         w[14] = 0;         w[15] = 0;
+        w[16] = 0;         w[17] = 0;         w[18] = 0;         w[19] = 0;         w[20] = 0;         w[21] = 0;         w[22] = 0;         w[23] = 0;
+        w[24] = 0;         w[25] = 0;         w[26] = 0;         w[27] = 0;         w[28] = 0;         w[29] = 0;         w[30] = 0;         w[31] = 0;
         w += 32;
-    }
+    } while (w != end);
 }
 
 // 0x803ED414: scalar deleting destructor of the 256-entry table (base destructor, then delete when del > 0)

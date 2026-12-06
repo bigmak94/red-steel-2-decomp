@@ -30,6 +30,10 @@ struct VI {
 
 struct PtrVec { void** data; unsigned long size; unsigned long cap; };
 struct PtrVecH { void* hdr; void** data; unsigned long size; unsigned long cap; };
+// Iterator view of a vector end: {pad, ptr}; by-value helpers keep the copies on the stack like the original.
+struct It { unsigned long pad; void** p; };
+static inline It mk(void** x) { It r; r.p = x; return r; }
+static inline It dec(It i) { i.p = i.p - 1; return i; }
 
 extern char lbl_80498BC0[];                 // vtable of the 8-byte class (0x803A61FC)
 extern char lbl_80498BE0[];                 // vtable of the class at 0x803A6344
@@ -220,14 +224,22 @@ extern "C" void fn_803A6710(PtrVecH* self, void* arg) {
 }
 
 // 0x803A6798: copies the three words of the last element of the vector (or zeros when empty)
-// NONMATCHING: 20% original keeps dead iterator copies on the stack and reads uninitialised frame slots; logic of the three outputs is exact
+// NONMATCHING: 72% the original's dead iterator copies (begin/end and one copy chain per output, frame 0xb0) are only
+// approximated with by-value iterator helpers; logic of the three outputs is exact
 extern "C" void fn_803A6798(void* p, void** a, void** b, void** c) {
     PtrVecH* v = (PtrVecH*)p;
-    if (v->size) {
-        void** e = (void**)v->data[v->size - 1];
-        *a = e[0];
-        *b = e[1];
-        *c = e[2];
+    It bg = mk(v->data);
+    It en = mk(v->data + v->size);
+    if (bg.p != en.p) {
+        It e = mk(v->data + v->size);
+        void** el = (void**)dec(e).p[0];
+        *a = el[0];
+        It f = mk(v->data + v->size);
+        el = (void**)dec(f).p[0];
+        *b = el[1];
+        It g = mk(v->data + v->size);
+        el = (void**)dec(g).p[0];
+        *c = el[2];
     } else {
         *a = 0;
         *b = 0;
@@ -236,11 +248,12 @@ extern "C" void fn_803A6798(void* p, void** a, void** b, void** c) {
 }
 
 // 0x803A68C0: returns word 3 of the last element of the vector
-// NONMATCHING: 38.8% same dead iterator copies as fn_803A6798 (original frame 0x30); returned value is the same
+// NONMATCHING: 77% the original's dead iterator copies (frame 0x30) are only approximated by by-value iterator helpers; returned value is exact
 extern "C" void* fn_803A68C0(void* p) {
     PtrVecH* v = (PtrVecH*)p;
-    void** e = (void**)v->data[v->size - 1];
-    return e[3];
+    It e = mk(v->data + v->size);
+    It d = dec(e);
+    return ((void***)d.p)[0][3];
 }
 
 // 0x803A6908: pushes a 16-byte node (a, b, c, d) onto the vector of self

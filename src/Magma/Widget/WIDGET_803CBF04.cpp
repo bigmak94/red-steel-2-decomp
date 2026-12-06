@@ -26,10 +26,11 @@ extern unsigned long lbl_80551278, lbl_80551290;                       // fallba
 extern unsigned long lbl_80551100, lbl_805510E8, lbl_80550F28, lbl_80551370, lbl_80551150, lbl_80550FC0, lbl_80550FA8;
 extern void (*lbl_8054DA1C)(void*);                                    // Magma delete hook
 extern char lbl_80542950[], lbl_80542920[], lbl_805429C0[], lbl_80542970[], lbl_80542938[], lbl_80542944[];
+extern char lbl_8054D920, lbl_8054ED48;
 extern char lbl_80542BA4[], lbl_80542BB0[], lbl_8053F444[];
 extern char lbl_8049AB88[], lbl_8049AB58[], lbl_8049AB68[], lbl_8049AB4C[], lbl_8049AB40[], lbl_8049CAC8[];
 extern char lbl_80497EA0[], lbl_80498DE8[], lbl_8049B1A8[], lbl_80497E88[], lbl_80497F70[], lbl_8049A988[], lbl_8049AB28[];
-extern char lbl_80497538[], lbl_80497468[], lbl_804977C0[], lbl_8054D920[], lbl_8054ED48[];
+extern char lbl_80497538[], lbl_80497468[], lbl_804977C0[];
 extern Tri lbl_8042DF28;
 extern void* lbl_8054ED4C;                                             // registrar objects (vptr-only)
 extern void* lbl_8054EB88;
@@ -69,13 +70,12 @@ extern "C" void fn_803CBF04(WIDGET_Obj* self, W68Iface* a, W68Iface* c) {
 }
 
 // 0x803CBF9C: deleting destructor of the vector class (clears data, base dtor, delete via pool or hook)
-// NONMATCHING: 97.0% the size clear is emitted as lwz + subf (x - x) in the original; speed mode folds it to li 0
 extern "C" void* fn_803CBF9C(WIDGET_Obj* self, short del) {
     if (self) {
         WIDGET_Vec* v = &self->vec;
         if (v) if (v) if (v) if (v) if (v) {
             if (v->data) {
-                v->size -= v->size;
+                v->size = v->size - ((WIDGET_Vec*)v)->size;
                 lbl_8054DA1C(v->data);
             }
         }
@@ -100,9 +100,9 @@ extern "C" void* fn_803CC074(void* self, short del) {
 }
 
 // 0x803CC0E8: clears a vector (size, data freed through the Magma hook, cap) then calls the helper with a flag byte
-// NONMATCHING: 83.5% the size clear is emitted as lwz + subf (x - x) in the original; speed mode folds it to li 0 and keeps one more register
+// (the size clear is written with two different AST operands: the same-expression form folds to li 0 in speed mode)
 extern "C" void fn_803CC0E8(WIDGET_Vec* self, void* unused, void* buf) {
-    self->size -= self->size;
+    self->size = self->size - ((WIDGET_Vec*)self)->size;
     if (self->data) {
         lbl_8054DA1C(self->data);
         self->data = 0;
@@ -142,14 +142,15 @@ extern "C" void* fn_803CC1E0(void* self, unsigned long id) {
 }
 
 // ---- 0x803CC23C: static initialiser of the TU (0x18 object, registrars, 2 x 0x28 entries, a 0x1D0 zeroed object)
-// NONMATCHING: 82.3% the zero loop is a bdnz loop (58 iterations, two stores each) in the original; the do-while here
-// does not use ctr, and the struct copies and the r3/r4 pairing of the object addresses differ
+// NONMATCHING: 90.7% the zero loop is a bdnz loop (58 iterations, two stores each) in the original; the do-while here
+// does not use ctr (a counted for loop is unrolled by speed mode), and the register assignment of the entry loop differs
 extern "C" void fn_803CC23C() {
+    *(void**)lbl_80542920 = lbl_8049AB88 + 0x14;
+    void* p4v = (void*)&lbl_8054D920;
     Obj18* o = (Obj18*)lbl_80542920;
-    o->vt = lbl_8049AB88 + 0x14;
-    o->p4 = lbl_8054D920;
+    o->p4 = p4v;
     o->w8 = 0;
-    o->p12 = lbl_8054ED48;
+    o->p12 = (void*)&lbl_8054ED48;
     o->b10 = 1; o->b11 = 0; o->b12 = 0; o->b13 = 0; o->b14 = 0;
     fn_804012AC(&lbl_8054ED4C);
     lbl_8054ED4C = lbl_80497EA0; fn_80402030(&lbl_8054ED4C);
@@ -165,16 +166,17 @@ extern "C" void fn_803CC23C() {
     *(void**)lbl_80542950 = lbl_8049AB58;
     __register_global_object(lbl_80542950, (void*)fn_803CC598, lbl_80542944);
 
+    *(void**)lbl_80542970 = lbl_8049AB68;
     Ent28* e = (Ent28*)lbl_80542970;
-    e->vt = lbl_8049AB68;
     e->w4 = 0;
     e->w8 = 0;
     {
-        unsigned long a = lbl_8042DF28.a;
-        unsigned long b = lbl_8042DF28.b;
+        Tri* s = &lbl_8042DF28;
+        unsigned long a = s->a;
+        unsigned long b = s->b;
         e->ta.a = a;
         e->ta.b = b;
-        unsigned long c = lbl_8042DF28.c;
+        unsigned long c = s->c;
         e->ta.c = c;
         e->tb.a = a;
         e->tb.b = b;
@@ -205,21 +207,26 @@ extern "C" void fn_803CC23C() {
     e[1].b24 = 0;
 
     // the 0x1D0-byte zeroed object at lbl_805429C0 (vptr, three words, then 58 double-word stores)
-    void** z = (void**)lbl_805429C0;
-    z[0] = lbl_8049CAC8;
-    ((unsigned long*)lbl_805429C0)[1] = 0;
-    ((unsigned long*)lbl_805429C0)[2] = 0;
-    ((unsigned long*)lbl_805429C0)[3] = 0;
+    unsigned long* z = (unsigned long*)lbl_805429C0;
+    z[1] = 0;
+    z[2] = 0;
+    z[3] = 0;
+    *(void**)lbl_805429C0 = lbl_8049CAC8;
     {
-        unsigned long* w = (unsigned long*)(lbl_805429C0 + 0x10);
-        long n = 0x74;
-        do { *w++ = 0; } while (--n);
+        unsigned long* w = (unsigned long*)((char*)z + 0xc);
+        unsigned long n = 0x3a;
+        do { w[1] = 0; w += 2; w[0] = 0; } while (--n);
     }
     lbl_805429C0[0x1e0] = 0;
     lbl_805429C0[0x1e1] = 0;
     lbl_805429C0[0x1e2] = 0;
-    for (long i = 0; i < 2; i++) {
-        if (e[i].w4) fn_803F0E08(lbl_805429C0, &e[i]);
+    {
+        Ent28* p = (Ent28*)lbl_80542970;
+        Ent28* q = (Ent28*)lbl_80542970;
+        for (unsigned long i = 0; i < 2; i++) {
+            if (p->w4) fn_803F0E08(z, q);
+            p++; q++;
+        }
     }
 
     if (!lbl_8054EB9D) {

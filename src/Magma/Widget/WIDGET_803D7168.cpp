@@ -271,8 +271,8 @@ static inline void copy_tri_split(Tri* d, const Tri* s) {
     d->c = c;
 }
 
-// NONMATCHING: 85.3% the original uses a CTR loop for the zero fill (bdnz), a shared base register for the class
-// descriptor and the table, and a different register order for the 12-byte table copies
+// NONMATCHING: 86.6% register allocation of the 12-byte table copies (the original keeps the source
+// base in a separate register) and the CTR zero loop (bdnz; a pointer loop is not turned into CTR here)
 // 0x803D761C: static initialiser of the TU (class descriptor, registrars, the 0x3A-pair object, the 3-entry table,
 // flag-guarded registrations)
 extern "C" void fn_803D761C() {
@@ -330,17 +330,16 @@ extern "C" void fn_803D761C() {
     bp->wC = 0;
     bp->vt = lbl_8049CAC8;
     {
-        char* p = (char*)bp + 0xC;
-        unsigned long n = 0x3A;
-        do {
-            *(unsigned long*)(p + 4) = 0;
-            p += 8;
-            *(unsigned long*)p = 0;
-        } while (--n != 0);
+        unsigned long* q = &bp->wC;
+        unsigned long* end = q + 0x3A * 2;
+        while (q != end) {
+            q[1] = 0;
+            *(q += 2) = 0;
+        }
     }
-    bp->b1E0 = 0;
-    bp->b1E1 = 0;
-    bp->b1E2 = 0;
+    lbl_80543AB0.b1E0 = 0;
+    lbl_80543AB0.b1E1 = 0;
+    lbl_80543AB0.b1E2 = 0;
     {
         unsigned long i = 0;
         Ent28* a2 = lbl_80543A38;
@@ -353,15 +352,19 @@ extern "C" void fn_803D761C() {
         } while (i < 3);
     }
     if (lbl_8054EC9C == 0) {
-        fn_8040085C(lbl_80540388, 0xC, 0, 0x20, lbl_8049B3E0 + 0x33);
-        *(void**)lbl_80540388 = lbl_80499158;
-        __register_global_object(lbl_80540388, (void*)fn_803AFC68, lbl_80543C94);
+        char* msg = lbl_8049B3E0 + 0x33;
+        char* o = lbl_80540388;
+        fn_8040085C(o, 0xC, 0, 0x20, msg);
+        *(void**)o = lbl_80499158;
+        __register_global_object(o, (void*)fn_803AFC68, lbl_80543C94);
         lbl_8054EC9C = 1;
     }
     if (lbl_8054EB9C == 0) {
-        fn_8040085C(&lbl_8053F428, 0xC, 0, 0x20, lbl_8049B3E0 + 0x33);
-        lbl_8053F428.vt = lbl_8049752C;
-        __register_global_object(&lbl_8053F428, (void*)fn_8039C75C, lbl_80543CA0);
+        char* msg = lbl_8049B3E0 + 0x33;
+        StaticObj12* o = &lbl_8053F428;
+        fn_8040085C(o, 0xC, 0, 0x20, msg);
+        o->vt = lbl_8049752C;
+        __register_global_object(o, (void*)fn_8039C75C, lbl_80543CA0);
         lbl_8054EB9C = 1;
     }
     if (lbl_8054EC9E == 0) {

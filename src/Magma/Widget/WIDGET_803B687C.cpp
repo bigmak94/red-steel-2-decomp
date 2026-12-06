@@ -115,8 +115,8 @@ static inline void cp3(Vec3w* d, const void* src) {
     d->z = c;
 }
 
-// NONMATCHING: 89% the 0x3A-iteration zero loop (stwu/bdnz in the original) is unrolled 8x in speed mode, and the
-// vtable pointer of the table entries is kept in a different register
+// NONMATCHING: 92.8% register allocation of the table copies (the original loads the 12-byte constants with
+// other register pairs) and the order of the registrar argument evaluation; the zero loop is a while loop, not unrolled
 // 0x803B6934: static initialiser of the TU (class object, registrars, table, flags)
 extern "C" void fn_803B6934() {
     lbl_80540B58.vt = lbl_80499A38;
@@ -191,15 +191,16 @@ extern "C" void fn_803B6934() {
     *(void**)o = lbl_8049CAC8;
     {
         char* p = o + 0xC;
-        for (long n = 0x3A; n > 0; n--) {
+        char* end = p + 0x3A * 8;
+        while (p != end) {
             *(unsigned long*)(p + 4) = 0;
             p += 8;
             *(unsigned long*)p = 0;
         }
     }
-    o[0x1E0] = 0;
-    o[0x1E1] = 0;
-    o[0x1E2] = 0;
+    lbl_80540C98[0x1E0] = 0;
+    lbl_80540C98[0x1E1] = 0;
+    lbl_80540C98[0x1E2] = 0;
 
     {
         unsigned long i = 0;
@@ -216,28 +217,28 @@ extern "C" void fn_803B6934() {
     }
 
     if (lbl_8054EB9C == 0) {
-        char* q = lbl_80499A38 + 6;
+                char* q = lbl_80499A38 + 6;
         fn_8040085C(lbl_8053F428, 0xC, 0, 0x20, q);
         *(void**)lbl_8053F428 = lbl_8049752C;
         __register_global_object(lbl_8053F428, (void*)fn_8039C75C, lbl_80540E7C);
         lbl_8054EB9C = 1;
     }
     if (lbl_8054EB8F == 0) {
-        char* q = lbl_80499A38 + 6;
+                char* q = lbl_80499A38 + 6;
         fn_8040085C(lbl_8053F2BC, 0xC, 0, 0x20, q);
         *(void**)lbl_8053F2BC = lbl_80497544;
         __register_global_object(lbl_8053F2BC, (void*)fn_8039BE6C, lbl_80540E88);
         lbl_8054EB8F = 1;
     }
     if (lbl_8054EB90 == 0) {
-        char* q = lbl_80499A38 + 6;
+                char* q = lbl_80499A38 + 6;
         fn_8040085C(lbl_8053F2D8, 0xC, 0, 0x20, q);
         *(void**)lbl_8053F2D8 = lbl_80497570;
         __register_global_object(lbl_8053F2D8, (void*)fn_8039BF1C, lbl_80540E94);
         lbl_8054EB90 = 1;
     }
     if (lbl_8054EC9C == 0) {
-        char* q = lbl_80499A38 + 6;
+                char* q = lbl_80499A38 + 6;
         fn_8040085C(lbl_80540388, 0xC, 0, 0x20, q);
         *(void**)lbl_80540388 = lbl_80499158;
         __register_global_object(lbl_80540388, (void*)fn_803AFC68, lbl_80540EA0);

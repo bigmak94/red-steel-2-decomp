@@ -178,7 +178,7 @@ extern "C" void* fn_803CDFDC(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 77% register allocation and load/store order of the setup-table copies and the zeroing loop (logic checked against the asm; size 748 vs 736 with the mtctr-free loop)
+// NONMATCHING: 86% register allocation and argument order differ in the setup table, zero-fill loop (no stwu/bdnz form found) and the lazy-object call
 // 0x803CE014: static initialiser of the TU (class descriptor, registrar, setup table, zeroed object, two lazy objects)
 extern "C" void fn_803CE014() {
     ClassDesc* d = &lbl_80543100;
@@ -195,52 +195,49 @@ extern "C" void fn_803CE014() {
     lbl_8054ED64 = lbl_8049AE40; fn_80402030(&lbl_8054ED64);
     __register_global_object(&lbl_8054ED64, (void*)fn_803CDF24, lbl_80543118);
 
-    SetupEnt* e = lbl_80543128;
-    e[0].vp = lbl_8049AE80;
-    e[0].f4 = 0;
-    e[0].f8 = 0;
+    lbl_80543128[0].vp = lbl_8049AE80;
+    lbl_80543128[0].f4 = 0;
+    lbl_80543128[0].f8 = 0;
     {
         unsigned long* src = lbl_8042DF28;
         unsigned long w0 = src[0];
         unsigned long w1 = src[1];
         unsigned long w2 = src[2];
-        e[0].c[0] = w0; e[0].c[1] = w1; e[0].c[2] = w2;
-        e[0].d[0] = w0; e[0].d[1] = w1; e[0].d[2] = w2;
+        lbl_80543128[0].c[0] = w0; lbl_80543128[0].c[1] = w1; lbl_80543128[0].c[2] = w2;
+        lbl_80543128[0].d[0] = w0; lbl_80543128[0].d[1] = w1; lbl_80543128[0].d[2] = w2;
     }
-    e[0].b24 = 0;
-    e[1].vp = lbl_8049AE80;
-    e[1].f4 = 0x54;
-    e[1].f8 = 2;
+    lbl_80543128[0].b24 = 0;
+    lbl_80543128[1].vp = lbl_8049AE80;
+    lbl_80543128[1].f4 = 0x54;
+    lbl_80543128[1].f8 = 2;
     {
         unsigned long* s1 = lbl_8049AE70;
         unsigned long* s2 = lbl_8049AE64;
-        e[1].c[0] = s1[0]; e[1].c[1] = s1[1]; e[1].c[2] = s1[2];
-        e[1].d[0] = s2[0]; e[1].d[1] = s2[1]; e[1].d[2] = s2[2];
+        lbl_80543128[1].c[0] = s1[0]; lbl_80543128[1].c[1] = s1[1]; lbl_80543128[1].c[2] = s1[2];
+        lbl_80543128[1].d[0] = s2[0]; lbl_80543128[1].d[1] = s2[1]; lbl_80543128[1].d[2] = s2[2];
     }
-    e[1].b24 = 0;
+    lbl_80543128[1].b24 = 0;
+
+    char* h = lbl_80543178;
+    *(unsigned long*)(h + 4) = 0;
+    *(unsigned long*)(h + 8) = 0;
+    *(unsigned long*)(h + 0xc) = 0;
+    *(void**)h = lbl_8049CAC8;
+    {
+        char* p = h + 0xc;
+        char* end = p + 0x3a * 8;
+        while (p != end) { *(unsigned long*)(p + 4) = 0; p += 8; *(unsigned long*)p = 0; }
+    }
+    h[0x1e0] = 0;
+    h[0x1e1] = 0;
+    h[0x1e2] = 0;
 
     {
-        char* p = lbl_80543178 + 0xc;
-        unsigned long n = 0x3a;
-        do {
-            *(unsigned long*)(p + 4) = 0;
-            p += 8;
-            *(unsigned long*)p = 0;
-        } while (--n);
-    }
-    *(unsigned long*)(lbl_80543178 + 4) = 0;
-    *(unsigned long*)(lbl_80543178 + 8) = 0;
-    *(unsigned long*)(lbl_80543178 + 0xc) = 0;
-    *(void**)lbl_80543178 = lbl_8049CAC8;
-    lbl_80543178[0x1e0] = 0;
-    lbl_80543178[0x1e1] = 0;
-    lbl_80543178[0x1e2] = 0;
-
-    {
+        unsigned long i = 0;
         SetupEnt* p = lbl_80543128;
         SetupEnt* q = lbl_80543128;
-        for (unsigned long i = 0; i < 2; i++) {
-            if (p->f4 != 0) fn_803F0E08(lbl_80543178, q);
+        for (; i < 2; i++) {
+            if (p->f4 != 0) fn_803F0E08(h, q);
             p++;
             q++;
         }

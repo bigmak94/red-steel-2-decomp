@@ -224,8 +224,8 @@ extern "C" void* fn_803CCD0C(void* self, unsigned long id) {
 }
 
 // 0x803CCD74: static initialiser (class descriptor, two registrar objects, the zeroed table, two dtors)
-// NONMATCHING: 88.8% speed mode unrolls the 58-iteration zeroing loop (the original keeps a bdnz loop with stwu);
-// register order of the copied tables differs
+// NONMATCHING: 89.1% speed mode unrolls the 58-iteration zeroing loop (the original keeps a bdnz loop with stwu);
+// register allocation and argument scheduling of the copied tables differ (logic verified block by block)
 struct Blob10 {
     void* vptr; unsigned long f04, f08, f0c, f10, f14, f18, f1c, f20;
     unsigned char b24; void* f28; unsigned long f2c, f30, f34, f38, f3c, f40, f44, f48;
@@ -288,9 +288,10 @@ extern "C" void fn_803CCD74() {
     }
     o->b1e0 = 0; o->b1e1 = 0; o->b1e2 = 0;
 
+    unsigned long i;
     Blob10* r = (Blob10*)lbl_80542C10;
     Blob10* r2 = r;
-    for (unsigned long i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         if (r->f04) fn_803F0E08(o, r2);
         r = (Blob10*)((char*)r + 0x28);
         r2 = (Blob10*)((char*)r2 + 0x28);

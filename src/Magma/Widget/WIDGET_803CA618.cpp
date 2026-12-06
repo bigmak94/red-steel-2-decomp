@@ -351,12 +351,14 @@ extern void fn_8039D30C(void*, long);
 extern void fn_803AFB3C(void*, long);
 extern void fn_803C8DB4(void*, long);
 extern void fn_803C8E14(void*, long);
-extern void fn_804012AC(void*);
-extern void fn_80402030(void*);
-extern void fn_804012E8(void*, long);
-extern void fn_8040085C(void*, long, long, long, void*);
-extern void fn_803F0E08(void*, void*);
-extern void __register_global_object(void*, void*, void*);
+extern "C" void fn_804012AC(void*);
+extern "C" {
+void fn_80402030(void*);
+void fn_804012E8(void*, long);
+void fn_8040085C(void*, long, long, long, void*);
+void fn_803F0E08(void*, void*);
+void __register_global_object(void*, void*, void*);
+}
 
 extern "C" void fn_803CAE58() {
     const char* nm = lbl_8049AA78 + 0x14;
@@ -383,8 +385,9 @@ extern "C" void fn_803CAE58() {
     __register_global_object(lbl_80542588, (void*)fn_803CB58C, lbl_8054257C);
     Rec28* R = lbl_805425A8;
     R[0].vt = lbl_8049AA58; R[0].id = 0; R[0].a = 0;
-    R[0].v1.x = lbl_8042DF28.x; R[0].v1.y = lbl_8042DF28.y; R[0].v1.z = lbl_8042DF28.z;
-    R[0].v2.x = lbl_8042DF28.x; R[0].v2.y = lbl_8042DF28.y; R[0].v2.z = lbl_8042DF28.z;
+    Vec3w dv = lbl_8042DF28;
+    R[0].v1 = dv;
+    R[0].v2 = dv;
     R[0].f = 0;
     R[1].vt = lbl_8049AA58; R[1].id = 0x48; R[1].a = 2;
     R[1].v1 = lbl_8049A9B8;
@@ -396,7 +399,7 @@ extern "C" void fn_803CAE58() {
     R[2].f = 0;
     R[3].vt = lbl_8049AA58; R[3].id = 0x4A; R[3].a = 0;
     R[3].v1 = lbl_8049A9DC;
-    R[3].v2.x = lbl_8042DF28.x; R[3].v2.y = lbl_8042DF28.y; R[3].v2.z = lbl_8042DF28.z;
+    R[3].v2 = dv;
     R[3].f = 0;
     R[4].vt = lbl_8049AA58; R[4].id = 0x4B; R[4].a = 2;
     R[4].v1 = lbl_8049A9F4;
@@ -499,13 +502,12 @@ extern "C" void* fn_803CB58C(void* self, short del) {
 // 0x803CB5F8: field at +4
 extern "C" long fn_803CB5F8(void* self) { return ((long*)self)[1]; }
 
-// NONMATCHING: 73.0% the first pointer-to-member test is kept in a register across the second call (the original computes its bit at once)
+// NONMATCHING: 92% the word at +8 is loaded before the second pointer-to-member test (the original loads it after); logic verified
 // 0x803CB600: bit flags of the two pointer-to-member fields at +0xC and +0x18, OR the word at +8
 extern "C" long fn_803CB600(void* self) {
-    long t18 = __ptmf_test((char*)self + 0x18);
-    long m10 = ((-t18 | t18) >> 31) & 0x10;
+    long m10 = -(__ptmf_test((char*)self + 0x18) != 0) & 0x10;
     long t0c = __ptmf_test((char*)self + 0xC);
-    long bits = ((((-t0c | t0c) >> 31) & 8) | m10);
+    long bits = (-(t0c != 0) & 8) | m10;
     return ((long*)self)[2] | bits;
 }
 

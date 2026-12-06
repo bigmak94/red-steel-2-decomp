@@ -27,7 +27,7 @@ struct MgmObj {                                    // Magma object: vtable + mem
     virtual void v15(long a, long b);              // slot 0x44
 };
 struct MgmSizeObj { char pad[0x14]; long unk14; };
-struct MgmElem { char pad[0x14]; unsigned short unk18; };
+struct MgmElem { char pad[0x18]; unsigned short unk18; };
 
 extern "C" {
 void* fn_8039F97C(void* self);                     // base-class constructor
@@ -64,8 +64,8 @@ extern "C" void* fn_803A494C(void* self, short del) {
 }
 
 // 0x803A49B8: name lookups, virtual call chain, 16-bit element size
-// NONMATCHING: 89.1% the original builds the two MgmString names with a real constructor (this evaluated last), which
-// the out-of-line extern "C" form cannot reproduce; register allocation of elem/var31 and one extra zero load differ
+// NONMATCHING: 89.8% logic verified; the target evaluates the literal argument before &name1 (out-of-line string
+// constructor, this evaluated last) and saves r27-r31 with _savegpr_27 where this form emits stmw
 extern "C" void* fn_803A49B8(MgmObj* self, MgmSizeObj* arg, unsigned char* out) {
     MgmString name1;
     *out = 0;
@@ -73,11 +73,12 @@ extern "C" void* fn_803A49B8(MgmObj* self, MgmSizeObj* arg, unsigned char* out) 
     fn_8039FB8C(&name1, lbl_80498710);
     fn_80405E6C(self, &name1, &spC);
     fn_8038F8CC(&name1, 0);
+    long var31;
     MgmObj* elem = 0;
     if (spC) {
         elem = (MgmObj*)fn_803AA90C(spC);
     }
-    long var31 = 0;
+    var31 = 0;
     long sp8 = var31;
     MgmString name2;
     fn_8039FB8C(&name2, lbl_80498710 + 5);

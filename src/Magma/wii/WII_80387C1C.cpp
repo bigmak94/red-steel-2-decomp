@@ -35,12 +35,13 @@ char* RVL_GameName::pszGetGameNandBannerComment() {
     return lbl_8052FB80;
 }
 
-// NONMATCHING: 70.5% stack frame 0x60 (target 0x50) and table pointers computed above the call sequence in the original
+// NONMATCHING: 70.9% stack frame 0x60 (target 0x50, the extra 16 bytes are not explained) and the table/buffer pointers are computed after ENCInitContext in ours (before it in the original); register allocation differs
 // Converts the three game strings of the current language into the NAND buffers (Shift-JIS, ISO-8859-1, Chinese, Korean).
 void RVL_GameName::Init() {
     char ctx[0x1c];
     ENCInitContext(ctx);
     unsigned long lang = SCGetLanguage();
+    const char** tbl = lbl_80495B48;
     switch (lang) {
     case 1: case 2: case 3: case 4: case 5: case 6:
         ENCSetExternalEncoding(ctx, "iso88591");
@@ -55,11 +56,10 @@ void RVL_GameName::Init() {
         ENCSetExternalEncoding(ctx, "korean");
         break;
     }
-    long ln[6];                                   // ln[4..5] = call 0 (0x18/0x1c), ln[2..3] = call 1, ln[0..1] = call 2
-    ln[4] = 0x40; ln[5] = -1;
-    ENCConvertToInternalEncoding(ctx, lbl_8052FB00, &ln[4], lbl_80495B48[lang], &ln[5]);
-    ln[2] = 0x40; ln[3] = -1;
-    ENCConvertToInternalEncoding(ctx, lbl_8052FB00 + 0x40, &ln[2], lbl_80495B48[10 + lang], &ln[3]);
-    ln[0] = 0x40; ln[1] = -1;
-    ENCConvertToInternalEncoding(ctx, lbl_8052FB00 + 0x80, &ln[0], lbl_80495B48[20 + lang], &ln[1]);
+    long dl0 = 0x40, sl0 = -1;
+    ENCConvertToInternalEncoding(ctx, lbl_8052FB00, &dl0, tbl[lang], &sl0);
+    long dl1 = 0x40, sl1 = -1;
+    ENCConvertToInternalEncoding(ctx, lbl_8052FB00 + 0x40, &dl1, tbl[10 + lang], &sl1);
+    long dl2 = 0x40, sl2 = -1;
+    ENCConvertToInternalEncoding(ctx, lbl_8052FB00 + 0x80, &dl2, tbl[20 + lang], &sl2);
 }

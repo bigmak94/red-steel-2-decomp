@@ -164,6 +164,7 @@ static inline void Put3(unsigned long* d, const unsigned long* s) {
     d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
 }
 
+// NONMATCHING: 80.3% same operations and values as the original (table copies, registrations, object zeroing); register allocation and argument evaluation order differ
 extern "C" void fn_803C71B4() {
     // class descriptor
     lbl_80541E48.name = lbl_8049A698 + 0x73;
@@ -187,68 +188,67 @@ extern "C" void fn_803C71B4() {
 
     // 9 rows of 0x28 bytes: p0 = lbl_8049A678, words, then two triples copied from the lbl_ tables
     Blk28* t = lbl_80541E98;
-    const unsigned long* s;
     t[0].p0 = lbl_8049A678;
-    t[0].w4 = 0;
+    t[0].w4 = 0x0;
     t[0].w8 = 0;
-    s = lbl_8042DF28; t[0].a[0] = s[0]; t[0].a[1] = s[1]; t[0].a[2] = s[2];
-    s = lbl_8042DF28; t[0].a[3] = s[0]; t[0].a[4] = s[1]; t[0].a[5] = s[2];
+    Put3(t[0].a, lbl_8042DF28);
+    Put3(t[0].a + 3, lbl_8042DF28);
     t[0].b24 = 0;
 
     t[1].p0 = lbl_8049A678;
     t[1].w4 = 0x15;
     t[1].w8 = 2;
-    s = lbl_8049A5B8; t[1].a[0] = s[0]; t[1].a[1] = s[1]; t[1].a[2] = s[2];
-    s = lbl_8049A5AC; t[1].a[3] = s[0]; t[1].a[4] = s[1]; t[1].a[5] = s[2];
+    Put3(t[1].a, lbl_8049A5B8);
+    Put3(t[1].a + 3, lbl_8049A5AC);
     t[1].b24 = 0;
 
     t[2].p0 = lbl_8049A678;
     t[2].w4 = 0x16;
     t[2].w8 = 0;
-    s = lbl_8049A5D0; t[2].a[0] = s[0]; t[2].a[1] = s[1]; t[2].a[2] = s[2];
-    s = lbl_8049A5C4; t[2].a[3] = s[0]; t[2].a[4] = s[1]; t[2].a[5] = s[2];
+    Put3(t[2].a, lbl_8049A5D0);
+    Put3(t[2].a + 3, lbl_8049A5C4);
     t[2].b24 = 0;
 
     t[3].p0 = lbl_8049A678;
     t[3].w4 = 0x31;
     t[3].w8 = 2;
-    s = lbl_8049A5E8; t[3].a[0] = s[0]; t[3].a[1] = s[1]; t[3].a[2] = s[2];
-    s = lbl_8049A5DC; t[3].a[3] = s[0]; t[3].a[4] = s[1]; t[3].a[5] = s[2];
+    Put3(t[3].a, lbl_8049A5E8);
+    Put3(t[3].a + 3, lbl_8049A5DC);
     t[3].b24 = 0;
 
     t[4].p0 = lbl_8049A678;
     t[4].w4 = 0x30;
     t[4].w8 = 2;
-    s = lbl_8049A600; t[4].a[0] = s[0]; t[4].a[1] = s[1]; t[4].a[2] = s[2];
-    s = lbl_8049A5F4; t[4].a[3] = s[0]; t[4].a[4] = s[1]; t[4].a[5] = s[2];
+    Put3(t[4].a, lbl_8049A600);
+    Put3(t[4].a + 3, lbl_8049A5F4);
     t[4].b24 = 0;
 
     t[5].p0 = lbl_8049A678;
     t[5].w4 = 0x2c;
     t[5].w8 = 0;
-    s = lbl_8049A618; t[5].a[0] = s[0]; t[5].a[1] = s[1]; t[5].a[2] = s[2];
-    s = lbl_8049A60C; t[5].a[3] = s[0]; t[5].a[4] = s[1]; t[5].a[5] = s[2];
+    Put3(t[5].a, lbl_8049A618);
+    Put3(t[5].a + 3, lbl_8049A60C);
     t[5].b24 = 0;
 
     t[6].p0 = lbl_8049A678;
     t[6].w4 = 0x2d;
     t[6].w8 = 0;
-    s = lbl_8049A630; t[6].a[0] = s[0]; t[6].a[1] = s[1]; t[6].a[2] = s[2];
-    s = lbl_8049A624; t[6].a[3] = s[0]; t[6].a[4] = s[1]; t[6].a[5] = s[2];
+    Put3(t[6].a, lbl_8049A630);
+    Put3(t[6].a + 3, lbl_8049A624);
     t[6].b24 = 0;
 
     t[7].p0 = lbl_8049A678;
     t[7].w4 = 0x2e;
     t[7].w8 = 0;
-    s = lbl_8049A648; t[7].a[0] = s[0]; t[7].a[1] = s[1]; t[7].a[2] = s[2];
-    s = lbl_8049A63C; t[7].a[3] = s[0]; t[7].a[4] = s[1]; t[7].a[5] = s[2];
+    Put3(t[7].a, lbl_8049A648);
+    Put3(t[7].a + 3, lbl_8049A63C);
     t[7].b24 = 0;
 
     t[8].p0 = lbl_8049A678;
     t[8].w4 = 0x2f;
     t[8].w8 = 0;
-    s = lbl_8049A660; t[8].a[0] = s[0]; t[8].a[1] = s[1]; t[8].a[2] = s[2];
-    s = lbl_8049A654; t[8].a[3] = s[0]; t[8].a[4] = s[1]; t[8].a[5] = s[2];
+    Put3(t[8].a, lbl_8049A660);
+    Put3(t[8].a + 3, lbl_8049A654);
     t[8].b24 = 0;
 
     // object lbl_80542000: vptr, three words, zeroed words 0x10..0x1e0, three flag bytes
@@ -277,31 +277,31 @@ extern "C" void fn_803C71B4() {
     } while (idx < 9U);
 
     if (lbl_8054EB9C == 0) {
-        { char* e = (char*)lbl_8049A698 + 0x7c; fn_8040085C(lbl_8053F428, 0xc, 0, 0x20, e); }
+        fn_8040085C(lbl_8053F428, 0xc, 0, 0x20, (char*)lbl_8049A698 + 0x7c); 
         lbl_8053F428[0] = lbl_8049752C;
         __register_global_object(lbl_8053F428, (void*)fn_8039C75C, lbl_805421E4);
         lbl_8054EB9C = 1;
     }
     if (lbl_8054EB95 == 0) {
-        { char* e = (char*)lbl_8049A698 + 0x7c; fn_8040085C(lbl_8053F364, 0xc, 0, 0x20, e); }
+        fn_8040085C(lbl_8053F364, 0xc, 0, 0x20, (char*)lbl_8049A698 + 0x7c); 
         lbl_8053F364[0] = lbl_80497660;
         __register_global_object(lbl_8053F364, (void*)fn_8039C28C, lbl_805421F0);
         lbl_8054EB95 = 1;
     }
     if (lbl_8054EB94 == 0) {
-        { char* e = (char*)lbl_8049A698 + 0x7c; fn_8040085C(lbl_8053F348, 0xc, 0, 0x20, e); }
+        fn_8040085C(lbl_8053F348, 0xc, 0, 0x20, (char*)lbl_8049A698 + 0x7c); 
         lbl_8053F348[0] = lbl_80497630;
         __register_global_object(lbl_8053F348, (void*)fn_8039C1DC, lbl_805421FC);
         lbl_8054EB94 = 1;
     }
     if (lbl_8054EC9C == 0) {
-        { char* e = (char*)lbl_8049A698 + 0x7c; fn_8040085C(lbl_80540388, 0xc, 0, 0x20, e); }
+        fn_8040085C(lbl_80540388, 0xc, 0, 0x20, (char*)lbl_8049A698 + 0x7c); 
         lbl_80540388[0] = lbl_80499158;
         __register_global_object(lbl_80540388, (void*)fn_803AFC68, lbl_80542208);
         lbl_8054EC9C = 1;
     }
     if (lbl_8054EB8D == 0) {
-        { char* e = (char*)lbl_8049A698 + 0x7c; fn_8040085C(lbl_8053F284, 0x14, 0, 0x20, e); }
+        fn_8040085C(lbl_8053F284, 0x14, 0, 0x20, (char*)lbl_8049A698 + 0x7c); 
         lbl_8053F284[0] = lbl_804974C0;
         __register_global_object(lbl_8053F284, (void*)fn_8039BD0C, lbl_80542214);
         lbl_8054EB8D = 1;

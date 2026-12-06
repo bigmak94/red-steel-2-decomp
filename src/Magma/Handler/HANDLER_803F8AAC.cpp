@@ -90,8 +90,8 @@ extern "C" void* fn_803F8AAC(void* self, long flag) {
 
 // 0x803F8D70 (out of address order: defined before its callee fn_803F8AF0, which would otherwise be inlined into it)
 // 0x803F8D70: deleting destructor thunk for the secondary base (this - 4)
-// NONMATCHING: 50% the original forwards r4 unchanged; the short parameter of fn_803F8AF0 makes an extsh here
-extern "C" void* fn_803F8D70(void* self, short del) { return fn_803F8AF0((char*)self - 4, del); }
+// The original forwards r4 unchanged (no extsh): the call goes through a long-typed cast of fn_803F8AF0 (tail b).
+extern "C" void* fn_803F8D70(void* self, long del) { return ((void* (*)(void*, long))fn_803F8AF0)((char*)self - 4, del); }
 
 // 0x803F8AF0: scalar deleting destructor
 extern "C" void* fn_803F8AF0(void* self, short del) {

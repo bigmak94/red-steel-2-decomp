@@ -168,32 +168,27 @@ extern "C" long fn_8038B4E8() {
     return lbl_8054D7C8 == 10;
 }
 
-// NONMATCHING: 89.5% store to *out scheduled after the compare
-extern "C" long fn_8038B4FC(long* out, long a, long b, unsigned long n, long c) {
+extern "C" bool fn_8038B4FC(long* out, long a, long b, unsigned long n, long c) {
     return (*out = fn_803886E4(a, b, (n + 0x1f) & ~0x1fUL, c)) == 0;
 }
 
-// NONMATCHING: 89.5% store to *out scheduled after the compare
-extern "C" long fn_8038B548(long* out, long a, long b, unsigned long n, long c) {
+extern "C" bool fn_8038B548(long* out, long a, long b, unsigned long n, long c) {
     long r = fn_80388720(a, b, (n + 0x1f) & ~0x1fUL, c);
     *out = r;
     return r == 0;
 }
 
-// NONMATCHING: 85.7% store to *out scheduled after the compare
-extern "C" long fn_8038B594(long* out) {
+extern "C" bool fn_8038B594(long* out) {
     return (*out = fn_8038874C(out)) == 0;
 }
 
-// NONMATCHING: 88.9% store to *out scheduled after the compare
-extern "C" long fn_8038B5CC(long* out, long a, long b, long c, long d) {
+extern "C" bool fn_8038B5CC(long* out, long a, long b, long c, long d) {
     long r = fn_80388C2C(a, b, c, d);
     *out = r;
     return r == 0;
 }
 
-// NONMATCHING: 86.7% store to *out scheduled after the compare
-extern "C" long fn_8038B614(long* out, long a) {
+extern "C" bool fn_8038B614(long* out, long a) {
     long r = fn_80388FA4(a);
     *out = r;
     return r == 0;

@@ -190,16 +190,17 @@ extern "C" void fn_803947E4(Mgr* m, unsigned long idx, long v) {
     }
 }
 
-// NONMATCHING: 74.6% __fsel operands are promoted to double (frsp after each fsel); the target keeps single precision
+// NONMATCHING: 97.3% the two products are fmul (double operand) where the original has fmuls: the clamped values are kept
+// as double (fsel), the rounding to single precision of the product is missing
 // 0x80394900: viewport clamp of slot idx from the current viewport record (x, y in shorts at +0x9c / +0x9e)
 extern float lbl_8054F078;
 extern float lbl_8054F060;
 extern "C" void fn_80394900(Mgr* m, unsigned long idx, float a, float b) {
     if (idx > 7) { fn_80175DB4(lbl_80447DA4, lbl_80447DD4, idx); return; }
-    float fa = (float)__fsel(lbl_8054F078 - a, a, lbl_8054F078);
-    fa = (float)__fsel(fa, fa, lbl_8054F060);
-    float fb = (float)__fsel(lbl_8054F078 - b, b, lbl_8054F078);
-    fb = (float)__fsel(fb, fb, lbl_8054F060);
+    double fa = __fsel(lbl_8054F078 - a, a, lbl_8054F078);
+    fa = __fsel(fa, fa, lbl_8054F060);
+    double fb = __fsel(lbl_8054F078 - b, b, lbl_8054F078);
+    fb = __fsel(fb, fb, lbl_8054F060);
     short x = *(short*)((char*)lbl_8054EB28 + 0x9c);
     m->xy[idx * 2] = (short)(fa * (float)x);
     short y = *(short*)((char*)lbl_8054EB28 + 0x9e);
@@ -264,10 +265,9 @@ extern "C" void fn_80394B54(Mgr* m, long idx, long v) {
     }
 }
 
-// NONMATCHING: 84.3% a single shared exit with the flag word in a register (register allocation of the saves differs)
+// NONMATCHING: 90.9% register roles of the flag word and the slot pointer are swapped (bits in r4, address in r3; original: bits in r3, address in r4)
 // 0x80394BD0: activates slot idx with flag v (0x2000 or 0x1000 depending on fn_80028B98 / fn_80028B1C)
 extern "C" long fn_80394BD0(Mgr* m, long idx, long v, long flags) {
-    long r = 0;
     if (v != 0) {
         if (m->a0f4[idx] == 0 || (m->a0d4[idx] & 0xfff) == 0) {
             if (fn_80028B98(idx, v, 1)) {
@@ -276,18 +276,18 @@ extern "C" long fn_80394BD0(Mgr* m, long idx, long v, long flags) {
                 bits |= flags;
                 m->a0d4[idx] = bits;
                 m->a0f4[idx] = 1;
-                r = 1;
+                return 1;
             } else if (fn_80028B1C(idx, v, 1)) {
                 long bits = 0;
                 bits |= 0x1000;
                 bits |= flags;
                 m->a0d4[idx] = bits;
                 m->a0f4[idx] = 1;
-                r = 1;
+                return 1;
             }
         }
     }
-    return r;
+    return 0;
 }
 
 // 0x80394CA8: activates the three slot words of idx

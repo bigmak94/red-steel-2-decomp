@@ -153,7 +153,7 @@ extern "C" void* fn_8039FAAC(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 87.3% the original keeps b in r6 for a dead copy and reuses the flag bool in r7 (register allocation)
+// NONMATCHING: 91.2% the original keeps b in r6 for a dead copy and holds the flag bool in r7 with b0 in r5 (register allocation; same size 104)
 // 0x8039FB20: copies the 12-byte value b into a when neither has the flag bit; otherwise tail-calls fn_8039FC20
 extern "C" void fn_8039FB20(Rec12* a, Rec12* b) {
     unsigned long fl = a->w0 >> 31;
@@ -161,7 +161,10 @@ extern "C" void fn_8039FB20(Rec12* a, Rec12* b) {
     if (!fa) {
         unsigned long b0 = b->w0;
         if (!((b0 >> 31) != 0)) {
-            *a = *b;
+            unsigned long b1 = b->w1;
+            a->w0 = b0;
+            a->w1 = b1;
+            a->w2 = b->w2;
             return;
         }
     }

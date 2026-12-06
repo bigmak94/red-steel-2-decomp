@@ -148,11 +148,12 @@ extern "C" void* fn_803F7E40(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 83.5% the original keeps `size - size` as a runtime subf (this build folds it to 0) and saves two registers only
+// The original keeps `size - size` as a runtime subf: the front end folds it only for the identical expression, so the
+// size is read through a second (cast) pointer expression.
 // 0x803F7E78: vector reset: size = 0, frees the buffer through the delete hook (data = cap = 0), then allocates
 // `cap` elements through fn_803F7EF4
 extern "C" void fn_803F7E78(Vec4* v, long n, unsigned long cap) {
-    v->size -= v->size;
+    v->size -= ((Vec4*)v)->size;
     if (v->data) {
         lbl_8054DA1C(v->data);
         v->data = 0;

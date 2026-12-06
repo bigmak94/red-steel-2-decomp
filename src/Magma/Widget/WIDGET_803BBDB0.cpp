@@ -44,38 +44,35 @@ extern char lbl_80499F50[], lbl_80497EA0[], lbl_80498DE8[], lbl_8049A838[],
             lbl_80497580[],             lbl_8054151C[], lbl_80541528[], lbl_80541534[], lbl_80541540[];
 
 // ---- 0x803BBDB0: byte 0x18 top byte = (arg->v8() ? *(u32*)r : lbl_80551254) low byte
-// NONMATCHING: 88% the value/branch layout differs (rlwimi folded into clrlwi/slwi/or)
 struct IFlagged { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
     virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(); };
+struct Top8 { unsigned long top:8; unsigned long rest:24; };
+struct Bit7 { unsigned char b7:1; unsigned char rest:7; };
+struct Bit6 { unsigned char b7:1; unsigned char b6:1; unsigned char rest:6; };
 extern "C" void fn_803BBDB0(void* self, void* arg) {
     unsigned long v;
     void* r = ((IFlagged*)arg)->v8();
     if (r == 0) v = lbl_80551254;
     else v = *(unsigned long*)r;
-    unsigned long* f = (unsigned long*)((unsigned char*)self + 0x18);
-    *f = ((v << 24) & 0xFF000000) | (*f & 0x00FFFFFF);
+    ((Top8*)((unsigned char*)self + 0x18))->top = v;
 }
 
 // ---- 0x803BBE0C: bit 0x80 of byte 0x19 = arg->v8() ? *(u8*)r : lbl_8055128C
-// NONMATCHING: 84% bit insert folded into clrlwi/slwi/or (no rlwimi)
 extern "C" void fn_803BBE0C(void* self, void* arg) {
     unsigned char v;
     void* r = ((IFlagged*)arg)->v8();
     if (r == 0) v = lbl_8055128C;
     else v = *(unsigned char*)r;
-    unsigned char* b = (unsigned char*)self + 0x19;
-    *b = (*b & 0x7F) | (v << 7);
+    ((Bit7*)((unsigned char*)self + 0x19))->b7 = v;
 }
 
 // ---- 0x803BBE68: bit 0x40 of byte 0x19 = arg->v8() ? *(u8*)r : lbl_8055128C
-// NONMATCHING: 84% bit insert folded into clrlwi/slwi/or (no rlwimi)
 extern "C" void fn_803BBE68(void* self, void* arg) {
     unsigned char v;
     void* r = ((IFlagged*)arg)->v8();
     if (r == 0) v = lbl_8055128C;
     else v = *(unsigned char*)r;
-    unsigned char* b = (unsigned char*)self + 0x19;
-    *b = (*b & 0xBF) | (v << 6);
+    ((Bit6*)((unsigned char*)self + 0x19))->b6 = v;
 }
 
 // ---- 0x803BBEC4: deleting destructor; registry check (fn_80400FC8 / fn_80400E64) before the delete hook
@@ -164,9 +161,9 @@ extern "C" long fn_803BC5C0(PmfTarget* a, PmfHolderC* obj, long b, long c) { ret
 extern "C" long fn_803BC5F4(PmfHolder18* self, PmfTarget* a, long b, long c) { return (a->*(self->pmf))(b, c); }
 
 // ---- 0x803BC050: static initialiser. Registers the widget kits and fills the 4-entry table.
-// NONMATCHING: 89% register allocation of the struct copies and the lis/addi bases
+// NONMATCHING: 89.9% register allocation (original keeps the table base in r4 with lis/@l stores, r28 loop pointer, bdnz loop not unrolled); logic verified block by block
 struct Ent28 { void* vptr; unsigned long id; unsigned long n; unsigned long c1[3]; unsigned long c2[3]; unsigned char flag; };
-#define COPY3(dst, src) do { unsigned long a_ = ((unsigned long*)(src))[0]; unsigned long b_ = ((unsigned long*)(src))[1];     (dst)[0] = a_; (dst)[1] = b_; (dst)[2] = ((unsigned long*)(src))[2]; } while (0)
+#define COPY3(dst, src) do { unsigned long* s_ = (unsigned long*)(src); unsigned long a_ = s_[0]; unsigned long b_ = s_[1]; (dst)[0] = a_; (dst)[1] = b_; (dst)[2] = s_[2]; } while (0)
 extern "C" void fn_803BC050() {
     // registrar object lbl_80541248 (class kit 1)
     *(void**)(lbl_80541248 + 0) = (void*)lbl_80499F50;
@@ -223,13 +220,13 @@ extern "C" void fn_803BC050() {
     t[2] = 0;
     t[3] = 0;
     t[0] = (unsigned long)lbl_8049CAC8;
-    unsigned char* p = (unsigned char*)lbl_80541338 + 0xC;
+    unsigned char* p = (unsigned char*)t + 0xC;
     unsigned long ctr = 0x3A;
-    do {
+    while (ctr--) {
         *(unsigned long*)(p + 4) = 0;
         p += 8;
         *(unsigned long*)p = 0;
-    } while (--ctr != 0);
+    }
     lbl_80541338[0x1E0] = 0;
     lbl_80541338[0x1E1] = 0;
     lbl_80541338[0x1E2] = 0;

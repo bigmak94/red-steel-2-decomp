@@ -110,7 +110,7 @@ extern "C" void* fn_803D0A34(void* self, unsigned long id) {
 }
 
 // 0x803D0A60: static initialiser of the TU (two static blocks, two registrars, a table, the pool class)
-// NONMATCHING: 84% the 58-iteration zeroing loop is unrolled 2x (the original is a plain bdnz loop), and the table copy order and the pool argument order differ
+// NONMATCHING: 86% the 58-iteration zeroing loop is unrolled 2x (the original is a plain bdnz loop; every loop form tried unrolls), the table entry's Tri spill to the stack and the register order of the table pointers differ, and the pool argument is computed last
 extern "C" void fn_803D0A60() {
     lbl_80543740.vt = lbl_8049B218;
     lbl_80543740.p4 = lbl_8054D948;
@@ -125,15 +125,15 @@ extern "C" void fn_803D0A60() {
     __register_global_object(&lbl_8054ED8C, (void*)fn_8039FDCC, lbl_80543758);
 
     Ent28* e = lbl_80543768;
-    Ent28* g = e;
     e->vt = lbl_8049B1F8;
     e->w4 = 0;
     e->w8 = 0;
-    unsigned long a = lbl_8042DF28.a;
-    unsigned long b = lbl_8042DF28.b;
+    Tri t = lbl_8042DF28;
+    unsigned long a = t.a;
+    unsigned long b = t.b;
     e->ta.a = a;
     e->ta.b = b;
-    unsigned long c = lbl_8042DF28.c;
+    unsigned long c = t.c;
     e->ta.c = c;
     e->tb.a = a;
     e->tb.b = b;
@@ -160,10 +160,12 @@ extern "C" void fn_803D0A60() {
         p += 8;
         *(unsigned long*)p = 0;
     }
-    blk[0x1e0] = 0; blk[0x1e1] = 0; blk[0x1e2] = 0;
-    for (int i = 0; i < 2; i++) {
-        if (e->w4) fn_803F0E08(blk, g);
-        e++; g++;
+    lbl_805437B8[0x1e0] = 0; lbl_805437B8[0x1e1] = 0; lbl_805437B8[0x1e2] = 0;
+    Ent28* e2 = lbl_80543768;
+    Ent28* g = e2;
+    for (unsigned long i = 0; i < 2; i++) {
+        if (e2->w4) fn_803F0E08(blk, g);
+        e2++; g++;
     }
 
     if (!lbl_8054ED94) {

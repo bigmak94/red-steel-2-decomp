@@ -130,13 +130,11 @@ extern "C" void* fn_80398E58(void* self, void* id) {
     return fn_80398B1C(self, id);
 }
 
-// NONMATCHING: 86% branch layout of the null/compare result (target: bne to the call block, li 0 fall-through)
 // 0x80398E70: compare the strings at +8 of self and of the object of class id 0x80550E8C from src
 extern "C" int fn_80398E70(void* self, void* src) {
     void* o = src ? ((MgmVt*)src)->v3(lbl_80550E8C) : 0;
-    int r = 0;
-    if (o) r = fn_8039ACD0((char*)o + 8, (char*)self + 8);
-    return r;
+    if (!o) return 0;
+    return fn_8039ACD0((char*)o + 8, (char*)self + 8);
 }
 
 // 0x80398EDC: attach a new 0x14-byte child built from item+8 (second child class)
@@ -212,13 +210,11 @@ extern "C" void* fn_803990B8(void* self, void* id) {
     return fn_80398B1C(self, id);
 }
 
-// NONMATCHING: 89.9% branch layout of the null/compare result
 // 0x803990D0: float field of self equals the float field of the object of class id 0x80550E90 from src
 extern "C" int fn_803990D0(MgmF8* self, void* src) {
     void* o = src ? ((MgmVt*)src)->v3(lbl_80550E90) : 0;
-    int r = 0;
-    if (o) r = ((MgmF8*)o)->f8 == self->f8;
-    return r;
+    if (!o) return 0;
+    return ((MgmF8*)o)->f8 == self->f8;
 }
 
 // 0x80399144: attach a new 0xC-byte child built from item+8

@@ -39,7 +39,9 @@ extern unsigned long lbl_8042DF28[3];
 extern char lbl_8049A8C0[], lbl_8049A8A0[], lbl_8049A85C[], lbl_8049A850[], lbl_8049A868[];
 extern char lbl_8049CAC8[], lbl_8049A874[], lbl_8049A880[], lbl_8049752C[];
 extern char lbl_80497EA0[], lbl_80498DE8[], lbl_8049A838[], lbl_80497488[], lbl_8049C9E0[], lbl_8049A758[];
-extern char lbl_80497468[], lbl_804977A0[], lbl_80499198[], lbl_8054D910[], lbl_8054ED28[];
+extern char lbl_80497468[], lbl_804977A0[], lbl_80499198[];
+extern char lbl_8054ED28;
+extern char lbl_8054D910;
 extern short lbl_8054EE68[4];
 extern void* (*lbl_8054DA18)(unsigned long, long); // operator new hook
 extern void (*lbl_8054DA1C)(void*);                // operator delete hook
@@ -114,13 +116,13 @@ extern "C" Rect4 fn_803C890C(Rect4* r, short* off) {
     return t;
 }
 
-// NONMATCHING: 80.7% load order of the lbl_8042DF28 words and entry-table register allocation; target frame is 0x30 (saves r28)
+// NONMATCHING: 85.7% register allocation of the entry-table copies (r7/r6/r5 spill to 0x8-0x10(r1) in the original, frame 0x30); 3-word copy and counted loop (ctr form) differ in order
 // 0x803C8968: static initialiser of the TU (class descriptors, three class kits registered, flags)
 extern "C" void fn_803C8968() {
     lbl_80542260.name = lbl_8049A8C0;
-    lbl_80542260.idptr = lbl_8054D910;
+    lbl_80542260.idptr = &lbl_8054D910;
     lbl_80542260.p8 = 0;
-    lbl_80542260.pC = lbl_8054ED28;
+    lbl_80542260.pC = &lbl_8054ED28;
     lbl_80542260.b10 = 1; lbl_80542260.b11 = 0; lbl_80542260.b12 = 0; lbl_80542260.b13 = 0; lbl_80542260.b14 = 0;
     fn_804012AC(&lbl_8054ED2C);
     lbl_8054ED2C = lbl_80497EA0; fn_80402030(&lbl_8054ED2C);
@@ -153,12 +155,13 @@ extern "C" void fn_803C8968() {
     e->w[0] = sp8; e->w[1] = spC; e->w[2] = sp10;
     e->f = 0;
 
+    char* base = lbl_80542300;
+    ((void**)base)[1] = (void*)fn_803C83EC;
+    ((void**)base)[2] = (void*)fn_803C83F4;
+    ((void**)base)[3] = (void*)fn_803C8484;
     ((void**)lbl_80542300)[0] = lbl_8049CAC8;
-    ((void**)lbl_80542300)[1] = (void*)fn_803C83EC;
-    ((void**)lbl_80542300)[2] = (void*)fn_803C83F4;
-    ((void**)lbl_80542300)[3] = (void*)fn_803C8484;
     {
-        char* p = lbl_80542300 + 0xC;
+        char* p = base + 0xC;
         long n = 0x3A;
         do {
             *(void**)(p + 4) = 0;
@@ -169,20 +172,24 @@ extern "C" void fn_803C8968() {
     lbl_80542300[0x1E0] = 0;
     lbl_80542300[0x1E1] = 0;
     lbl_80542300[0x1E2] = 0;
+    Entry28* p = &lbl_80542288[0];
     Entry28* q = &lbl_80542288[0];
     for (unsigned long i = 0; i < 3; i++) {
-        if (q->a != 0) fn_803F0E08(lbl_80542300, q);
+        if (p->a != 0) fn_803F0E08(base, q);
+        p++;
         q++;
     }
 
     if (!lbl_8054ED34) {
-        fn_8040085C(lbl_805424F0, 0x10, 0, 0x20, lbl_8049A8C0 + 7);
+        char* nm = lbl_8049A8C0 + 7;
+        fn_8040085C(lbl_805424F0, 0x10, 0, 0x20, nm);
         *(void**)lbl_805424F0 = lbl_8049A874;
         __register_global_object(lbl_805424F0, (void*)fn_803C8E14, lbl_805424E4);
         lbl_8054ED34 = 1;
     }
     if (!lbl_8054EB9C) {
-        fn_8040085C(lbl_8053F428, 0xC, 0, 0x20, lbl_8049A8C0 + 7);
+        char* nm = lbl_8049A8C0 + 7;
+        fn_8040085C(lbl_8053F428, 0xC, 0, 0x20, nm);
         *(void**)lbl_8053F428 = lbl_8049752C;
         __register_global_object(lbl_8053F428, (void*)fn_8039C75C, lbl_8054250C);
         lbl_8054EB9C = 1;

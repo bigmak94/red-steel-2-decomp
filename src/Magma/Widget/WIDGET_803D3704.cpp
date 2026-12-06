@@ -99,7 +99,7 @@ extern "C" {
 long fn_803C9DA0();
 void fn_803A0DE0(void* self, long del);                  // base destructor (5-level chain inlined by the callers)
 void fn_802A5A10(void* p);                               // operator delete
-void fn_803A1278(void* v, unsigned char* al);
+void fn_803A1278(void* v, long n, unsigned char* al);
 long fn_803A11A0(long n);
 void fn_803CC0E8(void* v, long n, long extra);
 void* memmove(void* dst, const void* src, unsigned long n);
@@ -123,9 +123,9 @@ void fn_803D3944(Owner* self, long key);
 void* fn_803D3DC4(void* dst, void* src);
 void fn_803D3EFC(void* list, void* src);
 void fn_803D3E70(struct Slot16Vec* list, void* src);
-void fn_803D3F28(void* dst, void* src);
+void fn_803D3F28(void* cap, void* dst, void* src);
 void* fn_803D3F7C(void* dst, void* src);
-void fn_803D3FDC(void* v, void** b, void** e);
+void fn_803D3FDC(void* v, void** b, void** e, unsigned char* flag);
 void fn_803D4084(void* dst, void* src);
 void* fn_803D4090(void* v);
 void* fn_803D40A4(void* v);
@@ -142,16 +142,23 @@ struct ElemBase2 { int pad; };
 struct Elem { virtual void v0(); virtual void* v1(long); virtual long pm(long, long); };
 struct ElemMI : Elem, ElemBase2 { };
 typedef long (ElemMI::*ElemFn)(long, long);
-// NONMATCHING: 65% the walk's iterator copies (stack temporaries of the original) and its loop layout differ
+// NONMATCHING: 89.7% the original keeps uninitialised words of its iterator copies on the stack (stack layout and
+// the extra copy of the begin/end temporaries differ); loop logic verified
+struct RIt { void** e; void** cur; };
+static inline RIt rb(PtrVec* v) { RIt r; r.cur = v->data + v->count; return r; }
+static inline RIt re(PtrVec* v) { RIt r; r.cur = v->data; return r; }
 extern "C" void fn_803D3704(Owner* self, ElemFn pmf0, long a, long b) {
     ElemFn pmf = pmf0;
     PtrVec* v = self->list;
     if (v) {
-        void** it = v->data + v->count;
-        while (it != v->data) {
-            --it;
-            void* obj = (*(Elem**)it)->v1(lbl_805512C0);
+        RIt end = rb(v);
+        RIt it = end;
+        long key = lbl_805512C0;
+        while (it.cur != re(v).cur) {
+            it.e = it.cur - 1;
+            void* obj = (*(Elem**)it.e)->v1(key);
             if (obj && (((ElemMI*)obj)->*pmf)(a, b)) break;
+            it.cur = it.cur - 1;
         }
     }
 }
@@ -307,16 +314,16 @@ extern "C" void* fn_803D3D4C(void* self, short del) {
 }
 
 // 0x803D3DC4: assigns a pointer vector (copy)
-// NONMATCHING: 82% n is recomputed from the pointers in the original (CSE differs) and dst stays in a register
+// NONMATCHING: 98.7% register allocation (the original keeps the source begin in r29 and the count in r31)
 extern "C" void* fn_803D3DC4(void* dst, void* src) {
     if (dst != src) {
         void** b = ((PtrVec*)src)->data;
         void** e = b + ((PtrVec*)src)->count;
-        unsigned long n = e - b;
-        if (n > (unsigned long)((PtrVec*)dst)->cap) {
+        long n = e - b;
+        if ((unsigned long)n > (unsigned long)((PtrVec*)dst)->cap) {
             fn_803CC0E8(dst, n, fn_803A11A0(n - ((PtrVec*)dst)->cap));
         }
-        memmove(((PtrVec*)dst)->data, b, (e - b) * 4);
+        memmove(((PtrVec*)dst)->data, b, ((char*)e - (char*)b) / 4 * 4);
         ((PtrVec*)dst)->count = n;
     }
     return dst;
@@ -327,8 +334,7 @@ extern "C" void* fn_803D3DC4(void* dst, void* src) {
 extern "C" void fn_803D3E70(Slot16Vec* list, void* src) {
     if (list->count < *(long*)fn_803D40AC(list)) {
         Slot16* dst = (Slot16*)fn_803D4090(list);
-        fn_803D40A4(list);
-        fn_803D3F28(dst, src);
+        fn_803D3F28(fn_803D40A4(list), dst, src);
         list->count = list->count + 1;
         return;
     }
@@ -341,9 +347,9 @@ extern "C" void fn_803D3EFC(void* list, void* src) {
     fn_803D6810(list, src, &al);
 }
 
-// 0x803D3F28: copy-constructs a slot element at dst from src
-// NONMATCHING: 90% the destructor/copy order of the slot element
-extern "C" void fn_803D3F28(void* dst, void* src) {
+// 0x803D3F28: copy-constructs a slot element at dst from src (the first argument, the capacity word address
+// returned by fn_803D40A4, is only passed through: the original never reads it)
+extern "C" void fn_803D3F28(void* cap, void* dst, void* src) {
     if (dst) {
         fn_803D4084(dst, src);
         fn_803D3F7C((char*)dst + 4, (char*)src + 4);
@@ -351,7 +357,7 @@ extern "C" void fn_803D3F28(void* dst, void* src) {
 }
 
 // 0x803D3F7C: copy-constructs a pointer vector (dst is empty, then receives src)
-// NONMATCHING: 87% the uninitialised allocator byte copy and the range argument registers
+// NONMATCHING: 87% the uninitialised flag byte is copied through a temporary (the original passes it as a fourth argument)
 extern "C" void* fn_803D3F7C(void* dst, void* src) {
     PtrVec* d = (PtrVec*)dst;
     PtrVec* s = (PtrVec*)src;
@@ -360,23 +366,22 @@ extern "C" void* fn_803D3F7C(void* dst, void* src) {
     d->cap = 0;
     unsigned char al;
     unsigned char al2 = al;
-    fn_803D3FDC(d, s->data, s->data + s->count);
-    (void)al2;
+    fn_803D3FDC(d, s->data, s->data + s->count, &al2);
     return dst;
 }
 
-// 0x803D3FDC: appends the range [b, e) to the pointer vector v
-// NONMATCHING: 79% register allocation of the range and the count update
-extern "C" void fn_803D3FDC(void* vv, void** b0, void** e0) {
+// 0x803D3FDC: appends the range [b, e) to the pointer vector v (the fourth argument, a flag, is not read)
+// NONMATCHING: 87% register allocation of the range and the count update
+extern "C" void fn_803D3FDC(void* vv, void** b0, void** e0, unsigned char* flag) {
     PtrVec* v = (PtrVec*)vv;
     void** b = b0;
     void** e = e0;
     long n = e - b;
     if (n != 0) {
         unsigned char al = 0;
-        fn_803A1278(v, &al);
-        memmove(v->data + v->count, b, n * 4);
-        v->count = v->count + n;
+        fn_803A1278(v, n, &al);
+        memmove(v->data + v->count, b, ((char*)e - (char*)b) / 4 * 4);
+        v->count = v->count + (e - b);
     }
 }
 

@@ -103,7 +103,7 @@ extern "C" void* fn_803CD75C(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 83% register allocation and load/store order of the table copies (logic checked against the asm)
+// NONMATCHING: 83% target keeps the 58-pair zeroing loop as bdnz (not unrolled), register allocation of the table copies differs (logic checked against the asm)
 // 0x803CD7B8: static initialiser of the TU (class descriptor, registrar, two lazily registered objects)
 extern "C" void fn_803CD7B8() {
     ClassDesc* d = &lbl_80542E60;
@@ -127,19 +127,21 @@ extern "C" void fn_803CD7B8() {
     __register_global_object(lbl_80542E90, (void*)fn_803CDB14, lbl_80542E84);
 
     SetupEnt* e = lbl_80542EB0;
-    e[0].vp = lbl_8049AD88;
+    void* vp = lbl_8049AD88;
+    e[0].vp = vp;
     e[0].f4 = 0;
     e[0].f8 = 0;
     {
         unsigned long* src = lbl_8042DF28;
         unsigned long w0 = src[0];
         unsigned long w1 = src[1];
+        e[0].c[0] = w0; e[0].c[1] = w1;
         unsigned long w2 = src[2];
-        e[0].c[0] = w0; e[0].c[1] = w1; e[0].c[2] = w2;
+        e[0].c[2] = w2;
         e[0].d[0] = w0; e[0].d[1] = w1; e[0].d[2] = w2;
     }
     e[0].b24 = 0;
-    e[1].vp = lbl_8049AD88;
+    e[1].vp = vp;
     e[1].f4 = 0x66;
     e[1].f8 = 2;
     {
@@ -151,12 +153,13 @@ extern "C" void fn_803CD7B8() {
     e[1].b24 = 0;
 
     {
-        char* p = lbl_80542F00 + 0xc;
+        struct Pair { unsigned long x, y; };
+        Pair* p = (Pair*)(lbl_80542F00 + 0xc);
         unsigned long n = 0x3a;
         do {
-            *(unsigned long*)(p + 4) = 0;
-            p += 8;
-            *(unsigned long*)p = 0;
+            p->y = 0;
+            p++;
+            p->x = 0;
         } while (--n);
     }
     *(unsigned long*)(lbl_80542F00 + 4) = 0;
@@ -178,7 +181,8 @@ extern "C" void fn_803CD7B8() {
     }
 
     if (lbl_8054EC9D == 0) {
-        fn_8040085C(lbl_805403B0, 0xc, 0, 0x20, lbl_8049ADA8 + 7);
+        char* nm = (char*)lbl_8049ADA8 + 7;
+        fn_8040085C(lbl_805403B0, 0xc, 0, 0x20, nm);
         *(void**)lbl_805403B0 = lbl_80499188;
         __register_global_object(lbl_805403B0, (void*)fn_803AFBFC, lbl_805430E4);
         lbl_8054EC9D = 1;

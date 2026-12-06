@@ -173,34 +173,36 @@ void SetAdjustValue(HBMDataInfo* p) {
 }
 
 // ---- 0x80386AEC ----
+// NONMATCHING: 97.9% float constants are anonymous pool entries (lfs @55 vs lbl_80550D30), case 0 suffix add
 // NONMATCHING: 82.0% codegen differs (language strcat chain as a switch; the compare-chain form was worse, 63%)
 void RVL_Home::InitHomeButtonInfo(HBMDataInfo* d) {
-    char buf[0x20];
+    char buf[0x40];
+    const char* sfx = lbl_804461C0;
     strcpy(buf, lbl_80495A38);
     unsigned char lang = SCGetLanguage();
     d->lang1C = lang;
     switch (lang) {
-    case 0: strcat(buf, lbl_804461C0 + 0x0); break;
-    case 1: strcat(buf, lbl_804461C0 + 0x10); break;
-    case 2: strcat(buf, lbl_804461C0 + 0x24); break;
-    case 3: strcat(buf, lbl_804461C0 + 0x38); break;
-    case 4: strcat(buf, lbl_804461C0 + 0x4c); break;
-    case 5: strcat(buf, lbl_804461C0 + 0x60); break;
-    case 6: strcat(buf, lbl_804461C0 + 0x74); break;
+    case 0: strcat(buf, sfx + 0x0); break;
+    case 1: strcat(buf, sfx + 0x10); break;
+    case 2: strcat(buf, sfx + 0x24); break;
+    case 3: strcat(buf, sfx + 0x38); break;
+    case 4: strcat(buf, sfx + 0x4c); break;
+    case 5: strcat(buf, sfx + 0x60); break;
+    case 6: strcat(buf, sfx + 0x74); break;
     default:
         d->lang1C = 0;
-        strcat(buf, lbl_804461C0 + 0x0);
+        strcat(buf, sfx + 0x0);
         break;
     }
     d->file0 = ReadFile(buf, 0);
     strcpy(buf, lbl_80495A38);
-    strcat(buf, lbl_804461C0 + 0x88);
+    strcat(buf, sfx + 0x88);
     d->file4 = ReadFile(buf, 0);
     strcpy(buf, lbl_80495A38);
-    strcat(buf, lbl_804461C0 + 0x98);
+    strcat(buf, sfx + 0x98);
     d->fileC = ReadFile(buf, &d->len28);
     strcpy(buf, lbl_80495A38);
-    strcat(buf, lbl_804461C0 + 0xa4);
+    strcat(buf, sfx + 0xa4);
     d->file8 = ReadFile(buf, 0);
     d->p14 = 0;
     d->p18 = 1;
@@ -230,27 +232,39 @@ void RVL_Home::InitSound(void* p) {
 }
 
 // ---- 0x80386FA4 (inferred: RVL_Home::HomeMenuUpdatePad()) ----
-// NONMATCHING: pad sampling; struct copies are word-wise here, the original copies field by field
-// NONMATCHING: 41.6% logic reconstructed approximately: pad sampling and the KPAD struct copy are not the original field-by-field copies
+// NONMATCHING: 85.0% KPAD record copy (struct assign, tail split 20/14/2 words matches the loops); register allocation and
+// the position of the conData[i].a store differ, the frame is 0x40 bytes smaller
+struct KPADRec {
+    unsigned long w00, w04, w08, w0c, w10, w14;
+    float f18, f1c;
+    unsigned long w20, w24, w28, w2c;
+    float f30;
+    unsigned long w34, w38, w3c, w40;
+    float f44, f48, f4c, f50;
+    unsigned long w54, w58;
+    unsigned char b5c, b5d, b5e, b5f;
+    unsigned long t1[20];
+    unsigned long t2[14];
+    unsigned long t3[2];
+};
 extern "C" void fn_80386FA4() {
     unsigned long probe = 0;
-    unsigned long kp[0x18];
-    unsigned long i;
+    KPADRec kp[16];
+    long i;
     unsigned long sub = 0;
     for (i = 0; i < 4; i++) {
         long r3 = WPADProbe(i, &probe);
         if (r3 == 0 || r3 == -2) {
-            long n = KPADRead(i, kp, 0x10);
+            long n = KPADRead(i, (unsigned long*)kp, 0x10);
             if (n != 0) {
                 if (probe <= 1 || (probe - 5) <= 1) {
                     conData[i].d = probe;
                 } else {
                     conData[i].d = 0xfd;
                 }
-                unsigned long* dst = (unsigned long*)(sKpads + sub);
-                for (unsigned long w = 0; w < 0x18; w++) dst[w] = kp[w];
-            } else {
-                conData[i].d = 0xfd;
+                KPADRec* dst = (KPADRec*)(sKpads + sub);
+                conData[i].a = (unsigned long)dst;
+                *dst = kp[0];
             }
         } else {
             conData[i].a = 0;
@@ -386,6 +400,145 @@ extern "C" long fn_80387354(unsigned long p) {
     return lbl_8054EA98;
 }
 
+// ---- 0x80387408 (inferred: RVL_Home::HomeMenuRender()) ----
+// NONMATCHING: draft from the asm: the GX/render call sequence and the flag ladder are reconstructed; register allocation and
+// the float constant pool differ
+extern "C" {
+void GXGetProjectionv(float* p);
+void GXSetProjectionv(float* p);
+void PSMTXIdentity(float m[3][4]);
+void GXLoadPosMtxImm(float m[3][4], unsigned long id);
+void GXInvalidateVtxCache();
+void GXInvalidateTexAll();
+void WGL_SetColorUpdate__FUc(unsigned char);
+void WGL_SetAlphaUpdate__FUc(unsigned char);
+void GXSetCopyClear(void* color, unsigned long z);
+void GXSetViewport(float x, float y, float w, float h, float nearz, float farz);
+void GXSetScissor(unsigned long x, unsigned long y, unsigned long w, unsigned long h);
+void C_MTXOrtho(float m[4][4], float t, float b, float l, float r, float n, float f);
+void GXSetProjection(float m[4][4], unsigned long type);
+void fn_803452F0(long);
+void fn_8033D240(long);
+void fn_80340410(long);
+void fn_8033FC30(long, long, long);
+void fn_8033FE50(long, void*, float, float, float, float);
+void fn_803452C0();
+void GXClearVtxDesc();
+void GXSetVtxAttrFmt(long vtxfmt, long attr, long cnt, long type, long frac);
+void WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(long, long);
+void* memset(void*, int, unsigned long);
+void fn_8020A71C(void* dst, void* src);
+void fn_802969A8(void* k3d);
+void fn_80296C2C(void* k3d);
+}
+extern "C" void fn_80387408() {
+    float proj[8];
+    float mtx[3][4];
+    float m78[4][4];
+    float m38[4][4];
+    unsigned long c8, c10, c14, cC;
+    GXGetProjectionv(proj);
+    WGL_HW_States_Init__Fv();
+    PSMTXIdentity(mtx);
+    GXLoadPosMtxImm(mtx, 3);
+    lbl_8054E178->Render_BeginNonEngineScene();
+    lbl_8054E178->v7(0x80, 0);
+    lbl_8054E178->BeforeNonEngineFrame();
+    *(unsigned long*)((char*)lbl_8054E178 + 0x874) = *(unsigned long*)((char*)lbl_8054E178 + 0x884);
+    *(unsigned long*)((char*)lbl_8054E178 + 0x878) = 0;
+    *(unsigned long*)((char*)lbl_8054E178 + 0x87c) = 0;
+    GXInvalidateVtxCache();
+    GXInvalidateTexAll();
+    WGL_SetColorUpdate__FUc(1);
+    WGL_SetAlphaUpdate__FUc(1);
+    unsigned long zero = 0;
+    c10 = 0;
+    if (*(unsigned long*)(lbl_8054E1C8 + 0x1f4) == 0 && *(unsigned long*)(lbl_8054E1C8 + 0x1f8) == 0xffffff) {
+    } else {
+        unsigned long one = 0x1000000;
+        c14 = 0;
+        GXSetCopyClear(&c14, one - 1);
+        fn_8020A71C(lbl_8054E1C8 + 0x1f4, &c10);
+        *(unsigned long*)(lbl_8054E1C8 + 0x1f8) = one - 1;
+    }
+    unsigned short wA = *(unsigned short*)((char*)lbl_8054E178 + 0x1AE44);
+    unsigned short wB = *(unsigned short*)((char*)lbl_8054E178 + 0x1AE46);
+    GXSetViewport(0.0f, 0.0f, (float)wA, (float)wB, 0.0f, 1.0f);
+    GXSetScissor(0, 0, wA, wB);
+    SetAdjustValue(&hbmInfo);
+    if ((unsigned char)SCGetAspectRatio() == 1) {
+        C_MTXOrtho(m78, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+        GXSetProjection(m78, 1);
+        fn_803452F0(1);
+    } else {
+        C_MTXOrtho(m38, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+        GXSetProjection(m38, 1);
+        fn_803452F0(0);
+    }
+    WGL_SetColorUpdate__FUc(1);
+    WGL_SetAlphaUpdate__FUc(0);
+    if (*(unsigned long*)(lbl_8054E1C8 + 0xac) != 0 || *(unsigned long*)lbl_8054E1C8 != 0) {
+        *(unsigned long*)(lbl_8054E1C8 + 0xac) = 0;
+        fn_8033D240(0);
+    }
+    fn_8020A740(0, *(long*)(lbl_8054E1C8 + 8), 0);
+    if (*(unsigned char*)(lbl_8054E1C8 + 0x95) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
+        *(unsigned char*)(lbl_8054E1C8 + 0x95) = 1;
+        fn_80340410(1);
+    }
+    if (*(unsigned long*)(lbl_8054E1C8 + 0x1e8) != 0 || *(unsigned long*)lbl_8054E1C8 != 0) {
+        fn_8033FC30(0, *(long*)(lbl_8054E1C8 + 0x1ec), *(long*)(lbl_8054E1C8 + 0x1f0));
+        *(unsigned long*)(lbl_8054E1C8 + 0x1e8) = 0;
+        *(unsigned long*)(lbl_8054E1C8 + 0x1ec) = *(unsigned long*)(lbl_8054E1C8 + 0x1ec);
+        *(unsigned long*)(lbl_8054E1C8 + 0x1f0) = *(unsigned long*)(lbl_8054E1C8 + 0x1f0);
+    }
+    memset(lbl_8054E1C8 + 0x34, 0, 0x50);
+    GXClearVtxDesc();
+    GXSetVtxAttrFmt(4, 9, 0, 4, 0);
+    GXSetVtxAttrFmt(4, 0xb, 0, 1, 0);
+    WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(9, 1);
+    WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(0xb, 1);
+    if (*(unsigned char*)(lbl_8054E1C8 + 0xa8) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
+        *(unsigned char*)(lbl_8054E1C8 + 0xa8) = 1;
+        fn_8033E030(1);
+    }
+    *(unsigned char*)(lbl_8054E1C8 + 0xa9) = 0;
+    fn_8033C280(0, lbl_8054E1C8);
+    if (*(unsigned char*)(lbl_8054E1C8 + 0xaa) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
+        *(unsigned char*)(lbl_8054E1C8 + 0xaa) = 1;
+        fn_8033FE20(1);
+    }
+    fn_8033FCC0(0, 0xff, 0xff, 4);
+    GXSetTevOp(0, 4);
+    WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 0, 0, 0);
+    fn_8020A740(1, 3, 1);
+    WGL_SetCurrentMtx__FUl(3);
+    c8 = 0xffffffff;
+    cC = 0xffffffff;
+    if (*(unsigned long*)(lbl_8054E1C8 + 0x1d0) == 0 && *(float*)(lbl_8054E1C8 + 0x1d8) == 0.0f &&
+        *(float*)(lbl_8054E1C8 + 0x1dc) == 1.0f && *(float*)(lbl_8054E1C8 + 0x1e0) == 0.0f &&
+        *(float*)(lbl_8054E1C8 + 0x1e4) == 1.0f && *(unsigned long*)(lbl_8054E1C8 + 0x1d4) == 0xffffffff &&
+        *(unsigned long*)lbl_8054E1C8 == 0) {
+    } else {
+        fn_8033FE50(0, &cC, 0.0f, 1.0f, 0.0f, 1.0f);
+        *(unsigned long*)(lbl_8054E1C8 + 0x1d0) = 0;
+        *(float*)(lbl_8054E1C8 + 0x1d8) = 0.0f;
+        *(float*)(lbl_8054E1C8 + 0x1dc) = 1.0f;
+        *(float*)(lbl_8054E1C8 + 0x1e0) = 0.0f;
+        *(float*)(lbl_8054E1C8 + 0x1e4) = 1.0f;
+        fn_8020A71C(lbl_8054E1C8 + 0x1d4, &c8);
+    }
+    WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 0, 0, 0);
+    fn_8020A740(1, 3, 1);
+    WGL_SetCurrentMtx__FUl(3);
+    fn_803452C0();
+    fn_802969A8(lbl_8054E178);
+    lbl_8054E178->v6();
+    fn_80296C2C(lbl_8054E178);
+    WGL_HW_States_Init__Fv();
+    GXSetProjectionv(proj);
+}
+
 // ---- 0x803878F8 (inferred: RVL_Home::HomeMenuLoop(unsigned long)) ----
 // NONMATCHING: 94.9% codegen differs (not analysed)
 extern "C" void fn_803878F8(unsigned long p) {
@@ -420,10 +573,8 @@ void RVL_Home::ProcessHomeMenu() {
 }
 
 // ---- 0x80387A08 ----
-// NONMATCHING: 85.9% codegen differs (not analysed)
 unsigned long RVL_Home::HomeMenu(unsigned long p) {
-    unsigned long per = (*(unsigned long*)0x800000F8 >> 2) / 1000;
-    unsigned long start = OSGetTick() / per;
+    unsigned long start = OSGetTick() / ((*(unsigned long*)0x800000F8 >> 2) / 1000);
     fn_8038DC54();
     fn_8038DBC8(1);
     HomeMenuOpen();
@@ -435,14 +586,10 @@ unsigned long RVL_Home::HomeMenu(unsigned long p) {
 // NONMATCHING: 53.2% codegen differs in the prohibited-state condition chain (not analysed)
 extern "C" void fn_80387A7C() {
     if (lbl_8054EA98 != 0) return;
-    bool pass;
-    if (lbl_8054EAA8 != 0 && RVL_Home::bIsAnyHomeJustPressed() != 0) {
-        pass = true;
-    } else {
-        pass = fn_8038D728(0) != 0;
+    if (lbl_8054EAA8 == 0 || RVL_Home::bIsAnyHomeJustPressed() == 0) {
+        if (fn_8038D728(0) == 0) return;
     }
-    if (!pass) return;
-    long open = 0;
+    unsigned long open = 0;
     unsigned long* u = lbl_8054EB00;
     if (u == 0 || u[0x104 / 4] >= 1) open = 1;
     if (open == 1) {

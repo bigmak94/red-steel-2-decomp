@@ -102,7 +102,7 @@ extern "C" unsigned long fn_803A1EE4(void* a, void* b) {
 }
 
 // 0x803A1F00: fills the pointer vector at +0x10 with n new 12-byte objects (n = virtual slot 0x48 of self)
-// NONMATCHING: 89% register allocation of the loop, push path order
+// NONMATCHING: 89% prologue (target saves r27-r31 with _savegpr_27, this uses stmw r26) and the stack slot order of p; the allocator address is recomputed instead of kept in a register
 extern "C" void fn_803A1F00(char* self) {
     unsigned long n = ((unsigned long (*)(void*))VFN(self, 0x48))(self);
     if (n > *(unsigned long*)(self + 0x18)) fn_803A283C(self + 0x10, n);
@@ -186,15 +186,14 @@ extern "C" unsigned long fn_803A216C(void*, void* obj, unsigned long kind) {
 }
 
 // 0x803A21CC: index of target in the pointer array (count byte at +8), tail call of virtual slot 0x3C
-// NONMATCHING: 89% loop register allocation (the counter and the byte index swap registers)
+// NONMATCHING: 99.5% operand order of the compare (cmplw r0,r5 in the original) and r12 as the vtable temp
 extern "C" unsigned long fn_803A21CC(char* self, unsigned long r4, unsigned long target) {
     unsigned long n = *(unsigned long*)(self + 8) & 0xff;
     int idx;
-    unsigned char i;
     unsigned long j;
     for (j = 0; j < n; j++) {
-        i = (unsigned char)j;
-        if (((unsigned long*)*(char**)(self + 4))[i] == target) { idx = i; goto done; }
+        unsigned long v = ((unsigned long*)*(char**)(self + 4))[(unsigned char)j];
+        if (v == target) { idx = (unsigned char)j; goto done; }
     }
     idx = -1;
 done:
@@ -202,10 +201,10 @@ done:
 }
 
 // 0x803A2220: insert byte c into the byte vector of element k (sorted position n), grow when full
-// NONMATCHING: 40% loop shape, branch order and frame layout (logic written from the asm)
+// NONMATCHING: 41% loop shape (the original reloads begin/size in the loop condition, this hoists them), frame 0x10 vs 0x20, register order; logic verified block by block
 extern "C" void fn_803A2220(char* self, unsigned long k, unsigned long c) {
-    char* e = ((char**)*(char**)(self + 0x10))[k];
     unsigned long n = 0;
+    char* e = ((char**)*(char**)(self + 0x10))[k];
     unsigned char* p = *(unsigned char**)e;
     while (p != *(unsigned char**)e + *(unsigned long*)(e + 4)) {
         if (*p > c) break;
@@ -232,15 +231,14 @@ extern "C" void fn_803A2220(char* self, unsigned long k, unsigned long c) {
 }
 
 // 0x803A230C: index of target in the pointer array (count byte at +8), tail call of virtual slot 0x44
-// NONMATCHING: 89% loop register allocation (the counter and the byte index swap registers)
+// NONMATCHING: 99.5% operand order of the compare (cmplw r0,r5 in the original) and r12 as the vtable temp
 extern "C" unsigned long fn_803A230C(char* self, unsigned long r4, unsigned long target) {
     unsigned long n = *(unsigned long*)(self + 8) & 0xff;
     int idx;
-    unsigned char i;
     unsigned long j;
     for (j = 0; j < n; j++) {
-        i = (unsigned char)j;
-        if (((unsigned long*)*(char**)(self + 4))[i] == target) { idx = i; goto done; }
+        unsigned long v = ((unsigned long*)*(char**)(self + 4))[(unsigned char)j];
+        if (v == target) { idx = (unsigned char)j; goto done; }
     }
     idx = -1;
 done:

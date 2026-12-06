@@ -262,10 +262,12 @@ extern char lbl_8054EC9C, lbl_8054EC9D, lbl_8054EC9E, lbl_8054EC9F;
 extern void* lbl_8054EC8C;
 extern void* lbl_8054EC94;
 extern void* lbl_8054EC98;
-extern void* lbl_80540388;
-extern void* lbl_805403B0;
+extern char lbl_80540388[0xC];
+extern char lbl_805403B0[0xC];
 
-// NONMATCHING: 64.9% the zeroing loop is unrolled 8x (the original keeps a 58-iteration loop); table fill register order
+struct V3 { long a, b, c; };
+
+// NONMATCHING: 86.7% static init of the class tables: the 58-pair zeroing loop is a do/while (subi/bne, the original is a mtctr/bdnz loop); name pointer kept in r6 not r0 in the table copies; fprintf-free string argument order
 extern "C" void fn_803AF6C8() {
     ClassDesc* d = &lbl_805400D0;
     d->name = lbl_804991D8 + 0x87;
@@ -283,29 +285,27 @@ extern "C" void fn_803AF6C8() {
     __register_global_object(&lbl_8054EC8C, (void*)fn_803AE87C, lbl_805400E8);
 
     Ent* e = lbl_805400F8;
-    long a0, a1, a2;
-    a0 = lbl_8042DF28[0]; a1 = lbl_8042DF28[1]; a2 = lbl_8042DF28[2];
     e[0].name = lbl_804991B8; e[0].cnt = 0; e[0].x = 0;
-    e[0].v[0] = a0; e[0].v[1] = a1; e[0].v[2] = a2;
-    e[0].w[0] = a0; e[0].w[1] = a1; e[0].w[2] = a2;
+    {
+        const V3* s = (const V3*)lbl_8042DF28;
+        long t0 = s->a, t1 = s->b;
+        e[0].v[0] = t0; e[0].v[1] = t1;
+        long t2 = s->c;
+        e[0].v[2] = t2;
+        e[0].w[0] = t0; e[0].w[1] = t1; e[0].w[2] = t2;
+    }
     e[0].z = 0;
-    a0 = lbl_8049911C[0]; a1 = lbl_8049911C[1]; a2 = lbl_8049911C[2];
     e[1].name = lbl_804991B8; e[1].cnt = 0x21; e[1].x = 2;
-    e[1].v[0] = a0; e[1].v[1] = a1; e[1].v[2] = a2;
-    a0 = lbl_80499110[0]; a1 = lbl_80499110[1]; a2 = lbl_80499110[2];
-    e[1].w[0] = a0; e[1].w[1] = a1; e[1].w[2] = a2;
+    { const V3* s = (const V3*)lbl_8049911C; *(V3*)e[1].v = *s; }
+    { const V3* s = (const V3*)lbl_80499110; *(V3*)e[1].w = *s; }
     e[1].z = 0;
-    a0 = lbl_80499134[0]; a1 = lbl_80499134[1]; a2 = lbl_80499134[2];
     e[2].name = lbl_804991B8; e[2].cnt = 0x24; e[2].x = 2;
-    e[2].v[0] = a0; e[2].v[1] = a1; e[2].v[2] = a2;
-    a0 = lbl_80499128[0]; a1 = lbl_80499128[1]; a2 = lbl_80499128[2];
-    e[2].w[0] = a0; e[2].w[1] = a1; e[2].w[2] = a2;
+    { const V3* s = (const V3*)lbl_80499134; *(V3*)e[2].v = *s; }
+    { const V3* s = (const V3*)lbl_80499128; *(V3*)e[2].w = *s; }
     e[2].z = 0;
-    a0 = lbl_8049914C[0]; a1 = lbl_8049914C[1]; a2 = lbl_8049914C[2];
     e[3].name = lbl_804991B8; e[3].cnt = 0x6A; e[3].x = 0;
-    e[3].v[0] = a0; e[3].v[1] = a1; e[3].v[2] = a2;
-    a0 = lbl_80499140[0]; a1 = lbl_80499140[1]; a2 = lbl_80499140[2];
-    e[3].w[0] = a0; e[3].w[1] = a1; e[3].w[2] = a2;
+    { const V3* s = (const V3*)lbl_8049914C; *(V3*)e[3].v = *s; }
+    { const V3* s = (const V3*)lbl_80499140; *(V3*)e[3].w = *s; }
     e[3].z = 0;
 
     *(void**)lbl_80540198 = lbl_8049CAC8;
@@ -317,25 +317,28 @@ extern "C" void fn_803AF6C8() {
     do {
         *(long*)(p + 4) = 0;
         p += 8;
-        *(long*)(p + 8) = 0;
-        k -= 1;
-    } while (k != 0);
+        *(long*)p = 0;
+    } while (--k);
     lbl_80540198[0x1E0] = 0;
     lbl_80540198[0x1E1] = 0;
     lbl_80540198[0x1E2] = 0;
-    for (long i = 0; i < 4; i++) {
-        if (e[i].cnt != 0) fn_803F0E08(lbl_80540198, &e[i]);
+    unsigned long i = 0;
+    Ent* w = lbl_805400F8;
+    Ent* q = lbl_805400F8;
+    for (; i < 4; i++) {
+        if (w->cnt != 0) fn_803F0E08(lbl_80540198, q);
+        w++; q++;
     }
     if (lbl_8054EC9C == 0) {
-        fn_8040085C(&lbl_80540388, 0xC, 0, 0x20, lbl_804991D8 + 0x8F);
-        lbl_80540388 = lbl_80499158;
-        __register_global_object(&lbl_80540388, (void*)fn_803AFC68, lbl_8054037C);
+        fn_8040085C(lbl_80540388, 0xC, 0, 0x20, lbl_804991D8 + 0x8F);
+        *(void**)lbl_80540388 = lbl_80499158;
+        __register_global_object(lbl_80540388, (void*)fn_803AFC68, lbl_8054037C);
         lbl_8054EC9C = 1;
     }
     if (lbl_8054EC9D == 0) {
-        fn_8040085C(&lbl_805403B0, 0xC, 0, 0x20, lbl_804991D8 + 0x8F);
-        lbl_805403B0 = lbl_80499188;
-        __register_global_object(&lbl_805403B0, (void*)fn_803AFBFC, lbl_805403A4);
+        fn_8040085C(lbl_805403B0, 0xC, 0, 0x20, lbl_804991D8 + 0x8F);
+        *(void**)lbl_805403B0 = lbl_80499188;
+        __register_global_object(lbl_805403B0, (void*)fn_803AFBFC, lbl_805403A4);
         lbl_8054EC9D = 1;
     }
     if (lbl_8054EC9E == 0) {

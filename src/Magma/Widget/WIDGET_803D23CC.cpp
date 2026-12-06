@@ -31,21 +31,7 @@ typedef long (PMObj::*PMFL)(void*, void*);
 static inline void* vslot(void* o, unsigned long off) { return *(void**)(*(char**)o + off); }
 
 // child walk (see the header comment): pm_ is a PMFL lvalue, A_ and B_ the two arguments of the member call
-#define CHILD_WALK(self_, pm_, A_, B_)                                                              \
-    do {                                                                                              \
-        PV* cv_ = *(PV**)((char*)(self_) + 0x50);                                                     \
-        if (cv_) {                                                                                    \
-            void** e_ = cv_->data + cv_->size;                                                        \
-            void** b_ = cv_->data;                                                                    \
-            void* gl_ = lbl_805512C0;                                                                 \
-            while (e_ != b_) {                                                                        \
-                e_ = e_ - 1;                                                                          \
-                void* el_ = *e_;                                                                      \
-                void* ow_ = el_ ? (void*)((void*)(((V1*)(el_))->s1(gl_))) : 0; \
-                if (ow_ && (((PMObj*)ow_)->*(pm_))(A_, B_)) break;                                    \
-            }                                                                                         \
-        }                                                                                             \
-    } while (0)
+#define CHILD_WALK(self_, pm_, A_, B_)                                                                  do {                                                                                                      PV* cv_ = *(PV**)((char*)(self_) + 0x50);                                                             if (cv_) {                                                                                                void** e_ = cv_->data + cv_->size;                                                                    void* gl_ = lbl_805512C0;                                                                             while (e_ != cv_->data) {                                                                                 void* el_ = *(e_ - 1);                                                                                void* ow_ = el_ ? (void*)((void*)(((V1*)(el_))->s1(gl_))) : 0;                                        if (ow_ && (((PMObj*)ow_)->*(pm_))(A_, B_)) break;                                                    e_ = e_ - 1;                                                                                      }                                                                                                 }                                                                                                 } while (0)
 
 extern "C" {
 long fn_803A00FC(void* self, long a, void* b);
@@ -79,7 +65,7 @@ extern float lbl_80551168;
 // 0x803D23CC: updates the 0x3C slot of entry src->b8 (flag at +0x94): the source is copied into local records,
 // fn_803D5D88 and fn_803D4FA4/fn_803D4E00 are called, the child walk (lbl_8049B2A4) runs when a3 is set, then the
 // owner object's vslot 0xA0 is called with the record; a non-zero result calls fn_803D5020 for the owner.
-// NONMATCHING: 81.4% the list walk keeps its iterator in a larger frame (spills), and the save shape follows the profile (stmw for 7 registers)
+// NONMATCHING: 81.6% the list walk keeps its iterator in a larger frame (spills), and the save shape follows the profile (stmw for 7 registers)
 extern "C" long fn_803D23CC(char* self, Src* src, void* a2, long a3) {
     char* r30 = self + src->b8 * 0x3c;
     if (r30[0x94] != 0) return 0;
@@ -159,7 +145,7 @@ extern "C" long fn_803D2724(char* self) {
 }
 
 // 0x803D2778: a 0x34-byte record from src (kind 9) goes to fn_803A00FC, then the child walk (lbl_8049B2B0)
-// NONMATCHING: 75.2% the walk's iterator spills and the 0x34 record layout differ; save shape follows the profile
+// NONMATCHING: 75.9% the walk's iterator spills and the 0x34 record layout differ; save shape follows the profile
 extern "C" long fn_803D2778(char* self, Src* src) {
     Rec r;
     r.a = 0;
@@ -191,7 +177,7 @@ extern "C" long fn_803D2910(char* self) {
 
 // 0x803D2964: a 0x34-byte record from src (kind 10) goes to fn_803A00FC, the child walk (lbl_8049B2BC), then
 // fn_803D5D88(self, {-0x8000,-0x8000}, src->b8, src->wc)
-// NONMATCHING: 72.4% the walk's iterator spills and the record layout differ; save shape follows the profile
+// NONMATCHING: 73.0% the walk's iterator spills and the record layout differ; save shape follows the profile
 extern "C" long fn_803D2964(char* self, Src* src) {
     Rec r;
     r.a = 0;
@@ -229,31 +215,29 @@ extern "C" long fn_803D2B2C(char* self) {
 
 // 0x803D2B80: fn_803C9874(item, 0, 1, 0), item vslot 0x44 (a3, 0), then push item on the vector at +0x244
 // (grows through fn_803A0C0C when size == cap)
-// NONMATCHING: 88.0% register choice for the vtable load and the vector push index order
 extern "C" void fn_803D2B80(char* self, void* item, void* a3) {
     fn_803C9874(item, 0, 1, 0);
     (((V2*)(item))->s15(a3, 0));
-    PV* v = (PV*)(self + 0x244);
-    if (v->size < v->cap) {
-        unsigned long n = v->size + 1;
-        v->size = n;
-        v->data[n - 1] = item;
+    if (FLD(self, 0x248, unsigned long) < FLD(self, 0x24c, unsigned long)) {
+        unsigned long n = FLD(self, 0x248, unsigned long) + 1;
+        FLD(self, 0x248, unsigned long) = n;
+        unsigned long i = n - 1;
+        FLD(self, 0x244, void**)[i] = item;
     } else {
+        PV* v = (PV*)(self + 0x244);
         unsigned char flag = 0;
         fn_803A0C0C(v, &item, &flag);
     }
 }
 
 // 0x803D2C30: pops the last item of the vector at +0x244 (0 when empty)
-// NONMATCHING: 71.2% the size test and the data load are in the other order (register allocation)
+// NONMATCHING: 72.1% the reloaded size (a second load of 0x248 after the data load) and the result register (r5 in the original)
 extern "C" void* fn_803D2C30(char* self) {
     void* r = 0;
     PV* v = (PV*)(self + 0x244);
     if (v->size != 0) {
         void** d = v->data;
-        unsigned long n = v->size - 1;
-        r = d[n];
-        v->size = n;
+        r = d[--v->size];
     }
     return r;
 }
@@ -311,26 +295,25 @@ extern "C" long fn_803D2E40(char* self) {
 // 0x803D2E94: for each entry index 0..7 whose manager query fn_803E812C is true: fn_803D5D88 and fn_803D5FE8 on
 // the entry, then (when flag 0x80 is set and the entry has an object) the object's vslot 0x7C with the kind byte;
 // fn_803A00FC(self, 12, 0) and fn_803D6198 with lbl_8049B2D4 close it
-// NONMATCHING: 88.6% entry loop register allocation; save shape follows the profile
+// NONMATCHING: 95.0% stack layout of the locals (one 8-byte slot offset) and the save shape (_savegpr_27 vs stmw)
 extern "C" void fn_803D2E94(char* self) {
     void* mgr = ((void*)(((V0*)(lbl_8054EB10))->s9()));
     for (unsigned long idx = 0; idx < 8; idx++) {
         unsigned char ib = (unsigned char)idx;
         if (fn_803E812C(mgr, &ib) == 0) continue;
         char* ent = self + 0x5c + idx * 0x3c;
-        unsigned char kb = (unsigned char)ent[0];
+        unsigned char b10 = (unsigned char)ent[0];
         short s[2];
         s[0] = -0x8000;
         s[1] = -0x8000;
         long w1c = *(long*)s;
-        unsigned char b10 = kb;
         fn_803D5D88(self, &w1c, &b10, 0);
-        unsigned char bc = kb;
+        unsigned char bc = (unsigned char)ent[0];
         fn_803D5FE8(self, &bc, 1, 1);
         if (FLD(self, 0x250, unsigned char) & 0x80) {
             void* obj = *(void**)(ent + 4);
             if (obj) {
-                unsigned char b8 = kb;
+                unsigned char b8 = (unsigned char)ent[0];
                 (((V1*)(obj))->s29(&b8));
             }
         }
@@ -392,10 +375,20 @@ extern "C" void fn_803D3028(char* self, void* a) {
 }
 
 // 0x803D31C0: child walk with the member pointer copied from pm: owner->*pm(a, b) for the first owner that answers
-// NONMATCHING: 64.4% the original walk keeps its loop state in a larger frame (spilled iterator)
+// NONMATCHING: 65.1% the original walk keeps its loop state in a larger frame (spilled iterator)
 extern "C" void fn_803D31C0(char* self, void* pmp, void* a, void* b) {
     PMFL pm = *(PMFL*)pmp;
-    CHILD_WALK(self, pm, a, b);
+    PV* cv = *(PV**)(self + 0x50);
+    if (cv) {
+        void** e = cv->data + cv->size;
+        void* gl = lbl_805512C0;
+        while (e != cv->data) {
+            void* el = *(e - 1);
+            void* ow = el ? (void*)(((V1*)(el))->s1(gl)) : 0;
+            if (ow && (((PMObj*)ow)->*pm)(a, b)) break;
+            e = e - 1;
+        }
+    }
 }
 
 // 0x803D32DC: virtual slot 0x60 of self when the flag byte +0x0C is set
@@ -409,7 +402,7 @@ extern "C" long fn_803D32DC(char* self) {
 
 // 0x803D3330: clears flag 0x80, fn_803A00FC(self, 14, rec with src at h[0]), the child walk (lbl_8049B2EC) with
 // (self, src), then the 8-entry pass (object vslot 0x7C with the kind byte)
-// NONMATCHING: 77.2% the walk's iterator spills and the frame differ; save shape follows the profile
+// NONMATCHING: 77.8% the walk's iterator spills and the frame differ; save shape follows the profile
 extern "C" void fn_803D3330(char* self, Src* src) {
     FLD(self, 0x250, unsigned char) &= ~0x80;
     Rec r;

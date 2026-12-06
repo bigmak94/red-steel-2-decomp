@@ -17,6 +17,7 @@ struct Rep {
     };
     unsigned long w1;
     void* w2;
+    bool is_long() const { return (w0 >> 31) != 0; }
 };
 static inline const unsigned long& __min_ref(const unsigned long& a, const unsigned long& b) {
     return (b < a) ? b : a;
@@ -52,9 +53,7 @@ extern "C" void* fn_802B19F8(void* d, const void* s, unsigned long n);
 extern "C" void* fn_802B1A00(void* d, const void* s, unsigned long n);
 extern "C" void fn_803933D8(void* s);
 extern "C" Rep* fn_80393778(Rep* self, unsigned long pos, unsigned long n1, const char* j1, const char* j2, Tag tag);
-// NONMATCHING: 85.4% data pointer kept in r6 instead of r0
 extern "C" void fn_8039A6DC(const Rep* s, char** data, unsigned long* size);
-// NONMATCHING: 85.4% data pointer kept in r6 instead of r0
 extern "C" void fn_8039A9B8(const Rep* s, unsigned short** data, unsigned long* size);
 // NONMATCHING: 96.5% argument order of the error call; stack slot placement
 extern "C" void fn_8039A55C(Rep* self, unsigned long res);
@@ -64,9 +63,7 @@ extern "C" void fn_8039A828(Rep* self, unsigned long res);
 extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, const unsigned short* j1, const unsigned short* j2, Tag tag);
 extern "C" void fn_8039A7A4(Rep* s);
 extern "C" Rep* fn_8039A7C4(Rep* self, int del);
-// NONMATCHING: 48.8% branch layout of the size getter (bne vs beq)
 extern "C" unsigned long fn_8039B060(const Rep* s);
-// NONMATCHING: 48.8% branch layout of the size getter (bne vs beq)
 extern "C" unsigned long fn_8039B080(const Rep* s);
 
 // ---- char ----
@@ -153,6 +150,7 @@ extern "C" void fn_8039A55C(Rep* self, unsigned long res_arg) {
     }
 }
 
+#pragma scheduling off
 extern "C" void fn_8039A6DC(const Rep* s, char** data, unsigned long* size) {
     if (!s->f.isLong) {
         *data = (char*)s + 1;
@@ -162,6 +160,7 @@ extern "C" void fn_8039A6DC(const Rep* s, char** data, unsigned long* size) {
         *size = s->w1;
     }
 }
+#pragma scheduling on
 
 // NONMATCHING: 96.2% stack slot placement of the operands
 extern "C" Rep* fn_8039AEE8(Rep* self, const Rep* a, const Rep* b) {
@@ -182,7 +181,7 @@ extern "C" Rep* fn_8039AEE8(Rep* self, const Rep* a, const Rep* b) {
     return fn_80393778(self, sa2, 0, db2, db2 + sb2, t2);
 }
 
-// NONMATCHING: 87.8% min() temporaries and stack slot placement
+// NONMATCHING: 88.7% min() temporaries and stack slot placement
 extern "C" int fn_8039ADDC(const Rep* a, const Rep* b) {
     unsigned long nb = fn_8039B080(b);
     unsigned long na = fn_8039B080(a);
@@ -201,7 +200,11 @@ extern "C" int fn_8039ADDC(const Rep* a, const Rep* b) {
         unsigned long nt = n;
         int c = memcmp(da, db, __min_ref(sbt, nt));
         if (c == 0) {
-            c = (nt < sbt) ? -1 : (nt != sbt);
+            if (nt < sbt) {
+                c = -1;
+            } else if (nt != sbt) {
+                c = 1;
+            }
         }
         r = (c == 0);
     }
@@ -221,17 +224,11 @@ extern "C" Rep* fn_8039A7C4(Rep* self, int del) {
 }
 
 extern "C" unsigned long fn_8039B060(const Rep* s) {
-    if (s->f.isLong) {
-        return s->w1;
-    }
-    return s->sf.size;
+    return !s->is_long() ? (s->sf.size) : s->w1;
 }
 
 extern "C" unsigned long fn_8039B080(const Rep* s) {
-    if (s->f.isLong) {
-        return s->w1;
-    }
-    return s->sf.size;
+    return !s->is_long() ? (s->sf.size) : s->w1;
 }
 
 // ---- 16-bit (wchar_t) ----
@@ -313,6 +310,7 @@ extern "C" void fn_8039A828(Rep* self, unsigned long res_arg) {
     }
 }
 
+#pragma scheduling off
 extern "C" void fn_8039A9B8(const Rep* s, unsigned short** data, unsigned long* size) {
     if (!s->f.isLong) {
         *data = (unsigned short*)((char*)s + 2);
@@ -322,6 +320,7 @@ extern "C" void fn_8039A9B8(const Rep* s, unsigned short** data, unsigned long* 
         *size = s->w1;
     }
 }
+#pragma scheduling on
 
 extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, const unsigned short* j1, const unsigned short* j2, Tag tag) {
     unsigned long was_long = self->f.isLong;
@@ -400,7 +399,7 @@ extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, cons
     return self;
 }
 
-// NONMATCHING: 87.8% min() temporaries and stack slot placement
+// NONMATCHING: 88.7% min() temporaries and stack slot placement
 extern "C" int fn_8039ACD0(const Rep* a, const Rep* b) {
     unsigned long nb = fn_8039B060(b);
     unsigned long na = fn_8039B060(a);
@@ -419,7 +418,11 @@ extern "C" int fn_8039ACD0(const Rep* a, const Rep* b) {
         unsigned long nt = n;
         int c = fn_802B1A30(da, db, __min_ref(sbt, nt));
         if (c == 0) {
-            c = (nt < sbt) ? -1 : (nt != sbt);
+            if (nt < sbt) {
+                c = -1;
+            } else if (nt != sbt) {
+                c = 1;
+            }
         }
         r = (c == 0);
     }

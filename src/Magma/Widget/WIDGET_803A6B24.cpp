@@ -180,16 +180,17 @@ extern "C" void* fn_803A6EF4(void* m, unsigned long* key, void** out1, u8* f6, u
 }
 
 // 0x803A6F54: erase by key
-// NONMATCHING: 89.4% not analysed further
+// NONMATCHING: 99.8% one register/stack detail (iter copy `it` gives the original frame)
 extern "C" void fn_803A6F54(char* self, unsigned long key) {
     unsigned long local8 = key;
     void* iter;
     void* local0c;
     void* local10;
     fn_803A6FDC(&iter, self + 0x10, &local8);
-    if (iter != self + 0x14) {
-        fn_803A7154(self, ((void**)iter)[4], 0);
-        local0c = iter;
+    void* it = iter;
+    if (it != self + 0x14) {
+        fn_803A7154(self, ((void**)it)[4], 0);
+        local0c = it;
         fn_803A7FA8(&local10, self + 0x10, &local0c);
     }
     fn_803A7090(self, local8, 0);
@@ -258,15 +259,15 @@ extern "C" void fn_803A7154(void* selfv, void* bodyv, long delv) {
 
 // 0x803A7248: collect the items of q (data +0x24, count +0x28) that do not have bit 0x80 of +0x2E into a temp vector,
 // call q's virtual slot 20 on each, then q's delete (slot 3, del 1)
-// NONMATCHING: 78.7% original saves r26-r31 with _savegpr_26 and orders the flag store differently
+// NONMATCHING: 91.6% original saves r26-r31 with _savegpr_26 (here stmw) and keeps x-x for the size store
 extern "C" void fn_803A7248(void* selfv, void* p, void* qv) {
     char* q = (char*)qv;
     VB local10;
     void* local0c;
-    u8 local8 = 0;
+    u8 local8;
     fn_803A1D40(&local10);
-    unsigned long count = ((unsigned long*)q)[0x28 / 4];
-    for (unsigned long k = 0; k < count; k++) {
+    long count = ((long*)q)[0x28 / 4];
+    for (long k = 0; k < count; k++) {
         local0c = ((void**)*(void***)(q + 0x24))[k];
         if (!((((u8*)local0c)[0x2e] >> 7) & 1)) {
             if (local10.size < local10.cap) {
@@ -283,8 +284,9 @@ extern "C" void fn_803A7248(void* selfv, void* p, void* qv) {
     }
     fn_803ADFFC(p, q);
     if (q) ((WObj*)q)->v3(1);
-    local10.size = 0;
-    if (&local10) { if (&local10) { if (&local10) { if (&local10) fn_803A0DE0(&local10, 0); } } }
+    { unsigned long t = local10.size; local10.size = t - t; }
+    VB* pl = &local10;
+    if (pl) { if (pl) { if (pl) { if (pl) fn_803A0DE0(pl, 0); } } }
 }
 
 // 0x803A7398: push_back of the pair (a, b) into the 8-byte entry vector at +0x28 (grow through fn_803A7474)
@@ -369,7 +371,7 @@ extern "C" void* fn_803A75C0(void* selfv, short del) {
 }
 
 // 0x803A763C: tree iterator increment (in-order successor, the parent bit is in the low bit of +8)
-// NONMATCHING: 71.2% loop shape of the tree-successor walk (extra nop after the entry branch)
+// NONMATCHING: 90.5% extra nop after each entry branch (loop spelling not found)
 extern "C" void fn_803A763C(void** it) {
     void* n = *it;
     void* r = ((void**)n)[1];
@@ -377,14 +379,10 @@ extern "C" void fn_803A763C(void** it) {
         n = r;
         while (((void**)n)[0]) n = ((void**)n)[0];
         *it = n;
-        return;
-    }
-    for (;;) {
-        n = *it;
-        void* p = (void*)(((unsigned long)((void**)n)[2]) & ~1ul);
-        if (n == ((void**)p)[0]) {
+    } else {
+        void* p;
+        while (*it != ((void**)(p = (void*)(((unsigned long)((void**)*it)[2]) & ~1ul)))[0]) {
             *it = p;
-            return;
         }
         *it = p;
     }

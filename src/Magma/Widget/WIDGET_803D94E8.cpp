@@ -185,8 +185,9 @@ static inline void copy_tri_split(Tri* d, const Tri* s) {
     d->c = c;
 }
 
-// NONMATCHING: 87% register allocation and statement order in the table and Tri copies (the original keeps the
-// table address in r4 and copies lbl_8042DF28 through one pointer register; the zero loop is a do-while here)
+// NONMATCHING: 88% register allocation and statement order in the table and Tri copies (the original keeps the
+// table address in r4 and copies lbl_8042DF28 through one pointer register); the zero loop is a do-while with
+// cmpwi/bne here (the original uses mtctr/bdnz, a counted loop that speed mode would unroll)
 // 0x803D9880: static initialiser of the widget TU (the Obj18 object, the registrar objects, the 0x78-byte
 // table of three Ent28, the 0x1E4-byte Big object, flag-guarded pool and registrar objects)
 extern "C" void fn_803D9880() {
@@ -249,9 +250,9 @@ extern "C" void fn_803D9880() {
             *(unsigned long*)p = 0;
         } while (--n != 0);
     }
-    bp->b1E0 = 0;
-    bp->b1E1 = 0;
-    bp->b1E2 = 0;
+    lbl_80544030.b1E0 = 0;
+    lbl_80544030.b1E1 = 0;
+    lbl_80544030.b1E2 = 0;
     {
         unsigned long i = 0;
         Ent28* a2 = lbl_80543FB8;

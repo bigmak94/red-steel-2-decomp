@@ -10,7 +10,7 @@ struct Virt {                                      // virtual slots v0..v7, slot
 };
 
 extern "C" {
-void fn_80404F70(void* rec, short* pos, long arg2, short width, long one, long r8, short* counter, short count, float f1, float f2);
+long fn_80404F70(void* rec, short* pos, long arg2, short width, long one, short r8, short* counter, short count, float f1, float f2);
 void* fn_80400B98(void* pool);                     // pool allocator
 void fn_802A5A10(void* p);                         // operator delete
 void fn_803C5BD0(void* self, long a, long b);
@@ -25,46 +25,46 @@ extern unsigned long lbl_80551280, lbl_80551254;
 extern unsigned char lbl_8055128C;
 
 // 0x803C3F04: counts the entries of a record whose running width stays below the limit (returns the count)
-// NONMATCHING: 67% register allocation; the record-flag bool dance (srwi/neg/or/srwi) and the frame differ
+// NONMATCHING: 77% logic verified (sixth argument of fn_80404F70 is the running counter); register allocation and the ternary layout differ
 extern "C" long fn_803C3F04(void* self, WRec* rec, long arg2, float f1, float f2) {
     char* lay = (char*)((void**)self)[2];
     WBlk blk;
     short sp8;
     long n;
-    long flag;
     blk.x = -1; blk.y = -1; blk.c = 0; blk.z = 0; blk.d = 0;
     sp8 = 0;
     n = 0;
-    while ((flag = ((unsigned long)rec->w0 >> 31) != 0, sp8 < (short)(flag ? rec->w4 : (*(unsigned char*)rec & 0x7F)))) {
-        fn_80404F70(rec, &blk.x, arg2, (short)(*(short*)(lay + 0x26) - *(short*)(lay + 0x24)), 1, 0, &sp8, (short)(flag ? rec->w4 : (*(unsigned char*)rec & 0x7F)), f1, f2);
+    bool flag;
+    while ((flag = (unsigned long)rec->w0 >> 31, sp8 < (short)(!flag ? (*(unsigned char*)rec & 0x7F) : rec->w4))) {
+        fn_80404F70(rec, &blk.x, arg2, (short)(*(short*)(lay + 0x26) - *(short*)(lay + 0x24)), 1, sp8, &sp8,
+                    (short)(!flag ? (*(unsigned char*)rec & 0x7F) : rec->w4), f1, f2);
         n += 1;
     }
     return n;
 }
 
 // 0x803C401C: word-wraps a character record into the line box o[0..3] (x0, line x, cursor x, end x)
-// NONMATCHING: 65% logic from the asm; register allocation, the int/float scheduling and the loop shape differ
-extern "C" void fn_803C401C(void* self, WRec* in, short* o, void* cur_arg) {
+// NONMATCHING: 72% logic verified block by block (metric calls, newline/advance paths, end-of-record box); register allocation, stack temporaries and the layout of the re-evaluated font/cursor fields differ; r6 is an unused argument
+extern "C" void fn_803C401C(void* self, WRec* in, short* o, long unused6, void* cur_arg) {
     char* S = (char*)self;
+    void* cur = cur_arg;
+    if (!cur) cur = *(void**)(S + 8);
     void* holder = *(void**)(S + 0x40);
     void* font = holder ? *(void**)((char*)holder + 0x10) : 0;
-    void* cur = cur_arg ? cur_arg : *(void**)(S + 8);
     if (!font) {
         o[1] = o[0];
         o[3] = o[2];
         return;
     }
     long r30 = 1, r29 = 0, r28 = 0, r26 = 0, r21 = 0;
-    float f29 = fn_80404684(font, *(float*)((char*)cur + 0x40));
-    float f30 = fn_8040479C(font, *(short*)((char*)cur + 0x3E), *(float*)((char*)cur + 0x40));
-    long flag;
-    while ((flag = ((unsigned long)in->w0 >> 31) != 0, r26 < (flag ? (long)in->w4 : (*(unsigned char*)in & 0x7F)))) {
-        char* p = flag ? in->w8 : (char*)in + 2;
+    float f29 = fn_80404684(holder ? *(void**)((char*)holder + 0x10) : 0, *(float*)((char*)cur + 0x40));
+    float f30 = fn_8040479C(holder ? *(void**)((char*)holder + 0x10) : 0, *(short*)((char*)cur + 0x3E), *(float*)((char*)cur + 0x40));
+    bool flag;
+    while ((flag = (unsigned long)in->w0 >> 31, r26 < (flag ? (long)in->w4 : (*(unsigned char*)in & 0x7F)))) {
+        char* p = flag ? (char*)in->w8 : (char*)in + 2;
         unsigned short c = *(unsigned short*)(p + r21);
         if (c == 0xA) {
-            long s = o[0] + (short)(int)((float)r29 * f29 + (float)r28 * f30);
-            long v = o[1] > s ? o[1] : s;
-            o[1] = (short)v;
+            o[1] = (short)(o[1] > o[0] + (short)(int)((float)r29 * f29 + (float)r28 * f30) ? o[1] : o[0] + (short)(int)((float)r29 * f29 + (float)r28 * f30));
             r30 += 1;
             r29 = 0;
             r28 = 0;
@@ -77,37 +77,35 @@ extern "C" void fn_803C401C(void* self, WRec* in, short* o, void* cur_arg) {
         r21 += 2;
         r28 += 1;
     }
-    // the end-of-line test recomputes font and cur and calls the metric functions again (twice in the original)
-    void* font2 = holder ? *(void**)((char*)holder + 0x10) : 0;
-    void* cur2 = cur_arg ? cur_arg : *(void**)(S + 8);
-    float g29 = fn_80404684(font2, *(float*)((char*)cur2 + 0x40));
-    float g30 = fn_8040479C(font2, *(short*)((char*)cur2 + 0x3E), *(float*)((char*)cur2 + 0x40));
+    // end of the record: the metrics are re-evaluated from the fields (as in the original)
+    float g29 = fn_80404684(*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0, *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
+    float g30 = fn_8040479C((*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0), *(short*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x3E), *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
+    long v;
     if (o[1] > o[0] + (short)(int)((float)r29 * g29 + (float)r28 * g30)) {
+        v = o[1];
     } else {
-        void* font3 = holder ? *(void**)((char*)holder + 0x10) : 0;
-        void* cur3 = cur_arg ? cur_arg : *(void**)(S + 8);
-        float h29 = fn_80404684(font3, *(float*)((char*)cur3 + 0x40));
-        float h30 = fn_8040479C(font3, *(short*)((char*)cur3 + 0x3E), *(float*)((char*)cur3 + 0x40));
-        o[1] = (short)(o[0] + (short)(int)((float)r29 * h29 + (float)r28 * h30));
+        float h29 = fn_80404684((*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0), *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
+        float h30 = fn_8040479C((*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0), *(short*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x3E), *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
+        v = o[0] + (short)(int)((float)r29 * h29 + (float)r28 * h30);
     }
+    o[1] = (short)v;
     o[3] = (short)(o[2] + (short)(r30 * *(short*)((char*)cur + 0x3C)));
 }
 
 // 0x803C4404: scans a 16-bit character list (inline or by pointer) and reports whether the width fits
-// NONMATCHING: 62% loop shape and register allocation differ (logic follows the asm)
+// NONMATCHING: 91% pointer/char register allocation swapped (r7 vs r4); logic verified block by block
 extern "C" long fn_803C4404(void* self, WRec* rec) {
     char* lay = (char*)((void**)self)[2];
-    short limit = (short)(*(short*)(lay + 0x2A) - *(short*)(lay + 0x28));
     long acc = 0;
-    char* p;
-    if (rec->w0 >> 31) p = rec->w8;
-    else p = (char*)rec + 2;
+    short limit = (short)(*(short*)(lay + 0x2A) - *(short*)(lay + 0x28));
+    char* p = (rec->w0 >> 31) == 0 ? (char*)rec + 2 : (char*)rec->w8;
     for (;;) {
         unsigned short c = *(unsigned short*)p;
-        if (c >= 0x20) { p += 2; continue; }
-        acc += *(short*)(lay + 0x3C);
-        if (acc > limit) return 1;
-        if (c == 0) return 0;
+        if (c < 0x20) {
+            acc += *(short*)(lay + 0x3C);
+            if (acc > limit) return 1;
+            if (c == 0) return 0;
+        }
         p += 2;
     }
 }
@@ -233,11 +231,11 @@ extern "C" void fn_803C487C(void** self, WSrc* src) {
 }
 
 // 0x803C4938: copies a word from other->v8() (or a default) into self+0x40 and resets three shorts
-// NONMATCHING: 87% register allocation of the default-value branch
 extern "C" void fn_803C4938(void* self, Virt* other) {
     void* q = other->v8();
-    unsigned long v = lbl_80551280;
-    if (q) v = *(unsigned long*)q;
+    unsigned long v;
+    if (q == 0) v = lbl_80551280;
+    else v = *(unsigned long*)q;
     *(unsigned long*)((char*)self + 0x40) = v;
     *(short*)((char*)self + 0x3A) = -1;
     *(short*)((char*)self + 0x3C) = -1;
@@ -245,32 +243,33 @@ extern "C" void fn_803C4938(void* self, Virt* other) {
     fn_803C5BD0(self, 0, 1);
 }
 
+struct WBits50 { unsigned long top : 8; unsigned long rest : 24; };   // bitfield store = rlwimi
+struct WBit7 { unsigned char b7 : 1; unsigned char rest : 7; };        // bit 7 of a byte
+
 // 0x803C49AC: sets the top byte of self+0x50 from other->v8() (or a default)
-// NONMATCHING: 78% rlwimi bit insert compiled as clrlwi/slwi/or; branch layout of the default value
 extern "C" void fn_803C49AC(void* self, Virt* other) {
     void* q = other->v8();
-    unsigned long v = lbl_80551254;
-    if (q) v = *(unsigned long*)q;
-    unsigned long* w = (unsigned long*)((char*)self + 0x50);
-    *w = (*w & 0x00FFFFFF) | ((v << 24) & 0xFF000000);
+    unsigned long v;
+    if (q == 0) v = lbl_80551254;
+    else v = *(unsigned long*)q;
+    ((WBits50*)((char*)self + 0x50))->top = v;
 }
 
 // 0x803C4A08: sets bit 7 of byte self+0x51 from other->v8() (or a default)
-// NONMATCHING: 74% rlwimi bit insert compiled as clrlwi/slwi/or; branch layout of the default value
 extern "C" void fn_803C4A08(void* self, Virt* other) {
     void* q = other->v8();
-    unsigned char v = lbl_8055128C;
-    if (q) v = *(unsigned char*)q;
-    unsigned char* b = (unsigned char*)self + 0x51;
-    *b = (*b & 0x7F) | ((v << 7) & 0x80);
+    unsigned char v;
+    if (q == 0) v = lbl_8055128C;
+    else v = *(unsigned char*)q;
+    ((WBit7*)((char*)self + 0x51))->b7 = v;
 }
 
 // 0x803C4A64: sets bit 7 of byte self+0x48 from other->v8() (or a default)
-// NONMATCHING: 74% rlwimi bit insert compiled as clrlwi/slwi/or; branch layout of the default value
 extern "C" void fn_803C4A64(void* self, Virt* other) {
     void* q = other->v8();
-    unsigned char v = lbl_8055128C;
-    if (q) v = *(unsigned char*)q;
-    unsigned char* b = (unsigned char*)self + 0x48;
-    *b = (*b & 0x7F) | ((v << 7) & 0x80);
+    unsigned char v;
+    if (q == 0) v = lbl_8055128C;
+    else v = *(unsigned char*)q;
+    ((WBit7*)((char*)self + 0x48))->b7 = v;
 }
+

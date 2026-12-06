@@ -197,11 +197,12 @@ extern "C" void* fn_803CE8E0() { return lbl_80543468; }
 struct WSrc { char pad[0xc]; char sub; char pad2[0x18 - 0xd]; float f18; float f1c; };
 
 // 0x803CE8EC: create or refresh a refcounted object for the widget src (pool or new hook)
-// NONMATCHING: 74% register allocation: the original keeps src in r28 and recomputes &src->sub (addi) at each call; the goto is the branch layout of the original
+// NONMATCHING: 99.8% stack frame 0x40 vs 0x30 and the int->float bias constant is pooled locally (@162) instead of lbl_80551138
 extern "C" void fn_803CE8EC(RcObj** out, void* src) {
     RcObj* o;
-    if (fn_80403578(&((WSrc*)src)->sub) != 0) {
-        if (((VT*)fn_80403578(&((WSrc*)src)->sub))->s18() != 0) goto second;
+    WSrc* s = (WSrc*)src;
+    if (fn_80403578(&s->sub) != 0) {
+        if (((VT*)fn_80403578(&s->sub))->s18() != 0) goto second;
     }
     if (((unsigned char*)lbl_805403B0)[8]) o = (RcObj*)fn_80400B98(lbl_805403B0);
     else o = (RcObj*)(*lbl_8054DA18)(12, 0);
@@ -220,20 +221,19 @@ second:
     if (((unsigned char*)lbl_805403B0)[8]) o = (RcObj*)fn_80400B98(lbl_805403B0);
     else o = (RcObj*)(*lbl_8054DA18)(12, 0);
     if (o) {
-        short sa, sb;
-        long t1, t2;
-        if (fn_80403578(&((WSrc*)src)->sub) == 0) t1 = 0;
-        else t1 = ((VT*)fn_80403578(&((WSrc*)src)->sub))->s17();
-        if (fn_80403578(&((WSrc*)src)->sub) == 0) t2 = 0;
-        else t2 = ((VT*)fn_80403578(&((WSrc*)src)->sub))->s16();
-        sb = (short)(int)((float)(short)t1 * ((WSrc*)src)->f1c);
-        sa = (short)(int)((float)(short)t2 * ((WSrc*)src)->f18);
+        long sa, sb, t1, t2;
+        if (fn_80403578(&s->sub) == 0) t1 = 0;
+        else t1 = ((VT*)fn_80403578(&s->sub))->s17();
+        sb = (int)(s->f1c * (float)(short)t1);
+        if (fn_80403578(&s->sub) == 0) t2 = 0;
+        else t2 = ((VT*)fn_80403578(&s->sub))->s16();
+        sa = (int)(s->f18 * (float)(short)t2);
         o->vptr = lbl_80497488;
         o->refs = 0;
         o->vptr = lbl_8049C9E0;
         o->vptr = lbl_80499054;
-        o->a = sa;
-        o->b = sb;
+        o->a = (short)sa;
+        o->b = (short)sb;
     }
     *out = o;
     if (o) o->refs = o->refs + 1;

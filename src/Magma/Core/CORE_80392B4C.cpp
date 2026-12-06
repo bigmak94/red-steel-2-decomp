@@ -5,7 +5,7 @@ extern char lbl_804A807C[];                  // engine heap
 extern void (*lbl_8054DA1C)(void*);          // Magma delete hook
 extern void* lbl_8054DD84;                   // universe / callback object
 extern char* lbl_8054DD80;                   // pointer to the record table holder
-extern char lbl_80550E78[];                  // "No FAT"
+extern char lbl_80550E78[7];                   // "No FAT"
 extern char lbl_80447728[];                  // ERR1124 format
 extern char lbl_80447768[];                  // CheckGo class strings
 extern void* lbl_80551178;                   // class-name pointer for the virtual lookup
@@ -79,7 +79,7 @@ extern "C" void fn_80392B78(char* self, long idx, float a, float b) {
 
 extern "C" void fn_80392B94() {}
 
-// NONMATCHING: 65% scheduling of the stores and the -1 compare (size-mode layout not reproduced)
+// NONMATCHING: 99.6% register choice of the table base and n*0x54 temporaries (r5/r6 swapped)
 // 0x80392B98: constructor of the named-resource record (0x5C bytes): vptr, index, name copied from the
 // record table lbl_8054DD80 -> +0x18E4 (stride 0x54), "No FAT" when the table is empty
 extern "C" char* fn_80392B98(char* self, long n) {
@@ -88,12 +88,17 @@ extern "C" char* fn_80392B98(char* self, long n) {
     *(long*)(self + 0x58) = 1;
     *(long*)(self + 0x4c) = 0;
     *(long*)(self + 0x48) = 0;
-    if (n != -1) {
+    if ((unsigned long)n == 0xffffffff) {
+        *(long*)(self + 0x54) = 0;
+        self[4] = 0;
+    } else {
         char* recs = *(char**)(lbl_8054DD80 + 0x18e4);
         *(long*)(self + 0x54) = *(long*)(recs + n * 0x54 + 0x44);
         char* recs2 = *(char**)(lbl_8054DD80 + 0x18e4);
         char* name = recs2 ? recs2 + n * 0x54 : lbl_80550E78;
-        if (fn_8003C0FC(name)) {
+        if (!fn_8003C0FC(name)) {
+            self[4] = 0;
+        } else {
             fn_8003C164(self + 4, name, 0x40);
             char* dot = fn_8003C0F4(self + 4, 0x2e);
             if (dot) {
@@ -101,12 +106,7 @@ extern "C" char* fn_80392B98(char* self, long n) {
             } else {
                 self[4 + strlen(name)] = 0;
             }
-        } else {
-            self[4] = 0;
         }
-    } else {
-        *(long*)(self + 0x54) = 0;
-        self[4] = 0;
     }
     return self;
 }

@@ -61,7 +61,7 @@ extern long lbl_8054DCE4;
 extern long lbl_8054EA98;
 extern long lbl_8054EA8C;
 extern unsigned long lbl_8054EAC0;
-extern unsigned char lbl_8054EAC4;
+extern signed char lbl_8054EAC4;
 extern void* lbl_8054E128;
 extern void* lbl_8054EB00;
 extern char ncdMutex[0x10];
@@ -180,19 +180,18 @@ void RVL_DvdError::InitDvdError() {
     OSSetAlarm(lbl_8052FBD0, (long long)(ms * 200), RVL_DvdError::TimeOutAlarmHandler);
 }
 
-// NONMATCHING: 50.8% DVD error state machine reconstructed from the asm (drive status, timed message rotation, switch on status+1); block order, frame size (1428 vs 1212 bytes) and registers differ
+// NONMATCHING: 92.7% same frame and call sequence; register allocation of the status, r19/r21 and table pointers differs (block order and branches verified)
 // DVD error screen: runs while the drive is not ready and the error flag is set.
+extern float lbl_8054F060;
 extern "C" void fn_80387F30() {
-    const char* r18 = 0;
     if (fn_800224C8() != 0) return;
     if (lbl_8054EA98 != 0) return;
     long status = DVDGetDriveStatus();
-    long r15 = 3;
-    for (;;) {
-        if ((unsigned long)status <= 2) {
-            if (lbl_8054DCE4 == 0) break;
-            if (status == 0) break;
-        }
+    float zero = lbl_8054F060;
+    void* r19 = 0;
+    void* r21 = 0;
+    const char* r18 = 0;
+    while ((unsigned long)status > 2 || (lbl_8054DCE4 != 0 && status != 0)) {
         lbl_8054EAB8 = 1;
         fn_8038DC54();
         fn_8038DBC8(1);
@@ -203,18 +202,19 @@ extern "C" void fn_80387F30() {
         WPADControlMotor(2, 0);
         WPADControlMotor(3, 0);
         lbl_8054E004->s8(8, 0);
-        void* r21 = lbl_8054E128;
-        if (r21 == 0) r21 = *(void**)((char*)lbl_8054E178 + 0x19E50);
-        void* r19 = 0;
+        if (lbl_8054E128 != 0) r21 = lbl_8054E128;
+        else r21 = *(void**)((char*)lbl_8054E178 + 0x19E50);
         if (r21 != 0 && (fn_80272450(r21) != 0 || fn_802724AC(r21) != 0)) r19 = fn_80272138(r21);
+        else r19 = 0;
         if (lbl_8054EB00 != 0) fn_8038CDBC(1);
         r18 = 0;
         if (lbl_8054EAC4 == 0) {
             unsigned long t = OSGetTick();
             lbl_8054EAC4 = 1;
-            lbl_8054EAC0 = t - ((*(unsigned long*)0x800000F8 >> 2) / 1000) * 301;
+            unsigned long ms = (*(unsigned long*)0x800000F8 >> 2) / 1000;
+            lbl_8054EAC0 = t - ms * 301;
         }
-        r15 = 3;
+        unsigned long r15 = 3;
         fn_802D7700(0);
         fn_802D7570();
         lbl_8054E178->Render_BeginNonEngineScene();
@@ -233,9 +233,8 @@ extern "C" void fn_80387F30() {
                 if (r15 >= 4) r15 = 0;
             }
             lbl_8054E178->LockDisplay();
-            RVL_Screen::PaintScreen(false, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0, 0, 0xff, true);
+            RVL_Screen::PaintScreen(false, zero, zero, zero, zero, 0, 0, 0, 0xff, true);
             lbl_8054E178->UnlockDisplay();
-            _GXColor c;
             switch (status) {
             case -1:
                 if (lbl_8054EA8C == 0) {
@@ -245,40 +244,31 @@ extern "C" void fn_80387F30() {
                 }
                 fn_8038DC10();
                 r18 = lbl_80495AB0[RVL_Messages::eGetLanguage()];
-                c = *(_GXColor*)&lbl_80550D88;
-                RVL_Screen::DrawMessage(c, (char*)r18, ms_szGameName__12RVL_Messages);
-                break;
-            case 1:
-                r18 = lbl_80495B04[RVL_Messages::eGetLanguage()];
-                c = *(_GXColor*)&lbl_80550D98;
-                RVL_Screen::DrawMessage(c, (char*)r18, lbl_80495BC0[r15]);
-                break;
-            case 2:
-                if (r18 != 0) {
-                    c = *(_GXColor*)&lbl_80550D9C;
-                    RVL_Screen::DrawMessage(c, (char*)r18, ms_szGameName__12RVL_Messages);
-                }
+                RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550D88, (char*)r18, ms_szGameName__12RVL_Messages);
                 break;
             case 4:
                 r18 = lbl_80495A94[RVL_Messages::eGetLanguage()];
-                c = *(_GXColor*)&lbl_80550D8C;
-                RVL_Screen::DrawMessage(c, (char*)r18, ms_szGameName__12RVL_Messages);
+                RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550D8C, (char*)r18, ms_szGameName__12RVL_Messages);
                 break;
             case 6:
                 r18 = lbl_80495A78[RVL_Messages::eGetLanguage()];
-                c = *(_GXColor*)&lbl_80550D90;
-                RVL_Screen::DrawMessage(c, (char*)r18, ms_szGameName__12RVL_Messages);
+                RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550D90, (char*)r18, ms_szGameName__12RVL_Messages);
+                break;
+            case 11:
+                r18 = lbl_80495ACC[RVL_Messages::eGetLanguage()];
+                RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550D94, (char*)r18, ms_szGameName__12RVL_Messages);
+                break;
+            case 1:
+                r18 = lbl_80495B04[RVL_Messages::eGetLanguage()];
+                RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550D98, (char*)r18, lbl_80495BC0[r15]);
+                break;
+            case 2:
+                if (r18 != 0) RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550D9C, (char*)r18, ms_szGameName__12RVL_Messages);
                 break;
             case 7:
             case 12:
                 r18 = lbl_80495AE8[RVL_Messages::eGetLanguage()];
-                c = *(_GXColor*)&lbl_80550DA0;
-                RVL_Screen::DrawMessage(c, (char*)r18, ms_szGameName__12RVL_Messages);
-                break;
-            case 11:
-                r18 = lbl_80495ACC[RVL_Messages::eGetLanguage()];
-                c = *(_GXColor*)&lbl_80550D94;
-                RVL_Screen::DrawMessage(c, (char*)r18, ms_szGameName__12RVL_Messages);
+                RVL_Screen::DrawMessage(*(_GXColor*)&lbl_80550DA0, (char*)r18, ms_szGameName__12RVL_Messages);
                 break;
             default:
                 break;

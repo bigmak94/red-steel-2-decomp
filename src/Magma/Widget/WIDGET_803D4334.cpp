@@ -1,6 +1,7 @@
 // Magma widget group, packet D0682 (0x803D4334-0x803D5FE8), speed mode (default "magma" profile).
 // Part of a larger TU: the file starts at the first packet function; earlier functions are in other packets.
 
+#pragma dont_inline on
 extern long lbl_80551190;
 extern void* lbl_8054EB10;
 extern long lbl_80551058;
@@ -118,9 +119,9 @@ extern "C" long fn_803D5CDC(void*, unsigned long);
 }
 
 // 0x803D4334: first pass over the 8 records (fn_803E812C test, key byte at +0, fn_803D7CE8 on +4), a range of
-// objects built from the last entry of arg3 (fn_803D4084/3F7C), virtual slot 8 on each, then fn_803D3C6C per match.
+// objects built from the last entry of arg3 (fn_803D4084/3F7C), virtual slot 0x28 on each, then fn_803D3C6C per match.
 // Returns 1 when every match was handled, 0 when fn_803D3C6C refused.
-// NONMATCHING: 80.6% reconstruction, layout differs (logic from m2c, frame and branch layout not checked)
+// NONMATCHING: 90.9% frame layout of the temporaries (logic verified block by block against the asm; the range is {begin, count})
 extern "C" long fn_803D4334(void* arg0v, unsigned char* arg1, long arg2, unsigned long* arg3) {
     char* self = (char*)arg0v;
     signed char sp8 = 0;
@@ -132,7 +133,7 @@ extern "C" long fn_803D4334(void* arg0v, unsigned char* arg1, long arg2, unsigne
     if (var_r24 != 0) return 0;
     char* temp = (char*)arg3[0] + (arg3[1] - 1) * 0x10;
     unsigned char sp20 = 0;
-    struct Rng { char* b; char* e; } rng;
+    struct Rng { long* b; unsigned long n; } rng;
     fn_803D4084(&sp20, (long)temp);
     fn_803D3F7C(&rng, (long)(temp + 4));
     void* obj = lbl_8054EB10;
@@ -143,22 +144,22 @@ extern "C" long fn_803D4334(void* arg0v, unsigned char* arg1, long arg2, unsigne
         unsigned char sp10 = r29;
         if (fn_803E812C(r30, &sp10) != 0 && *(unsigned char*)rec != *arg1 && fn_803D7CE8(*(void**)(rec + 4)) != 0) {
             long var_r22 = 0;
-            char* it = rng.b;
-            while (it != rng.e) {
-                void* tmp = *(void**)it;
+            long* it = rng.b;
+            while (it != rng.b + rng.n) {
+                void* tmp = (void*)*it;
                 ((void (*)(void*))VFN(tmp, 0x28))(tmp);
                 if (fn_803D614C() != 0) {
                     if (fn_803D7CE8(tmp) != 0) var_r22 = 1;
                     break;
                 }
-                if (*(void**)(rec + 4) == tmp) { it += 4; continue; }
+                if (*(void**)(rec + 4) == tmp) { it++; continue; }
                 break;
             }
             if (var_r22 != 0) {
                 sp18 = 0;
                 unsigned char spC = *(unsigned char*)rec;
                 if (fn_803D3C6C(arg0v, arg3, &spC, &sp20, arg2, &sp18) == 0) {
-                    fn_803A0DE0(&rng, 0);
+                    if (&rng != 0) if (&rng != 0) if (&rng != 0) if (&rng != 0) if (&rng != 0) fn_803A0DE0(&rng, 0);
                     return 0;
                 }
                 if (sp18 != 0) fn_803D4588(arg3);
@@ -167,14 +168,13 @@ extern "C" long fn_803D4334(void* arg0v, unsigned char* arg1, long arg2, unsigne
         rec += 0x3C;
         r29 += 1;
         if (r29 >= 8) {
-            fn_803A0DE0(&rng, 0);
+            if (&rng != 0) if (&rng != 0) if (&rng != 0) if (&rng != 0) if (&rng != 0) fn_803A0DE0(&rng, 0);
             return 1;
         }
     }
 }
 
 // 0x803D4588: pop the last 16-byte entry of a {base, count} array and tail-call fn_803A0DE0(entry+4, 0)
-// NONMATCHING: 77.8% reconstruction, layout differs (lone tail call shape)
 extern "C" void fn_803D4588(unsigned long* self) {
     char* base = (char*)self[0];
     unsigned long count = self[1] - 1;
@@ -182,6 +182,10 @@ extern "C" void fn_803D4588(unsigned long* self) {
     char* p = base + count * 16;
     if (!p) return;
     p += 4;
+    if (!p) return;
+    if (!p) return;
+    if (!p) return;
+    if (!p) return;
     if (!p) return;
     fn_803A0DE0(p, 0);
 }
@@ -208,23 +212,33 @@ extern "C" void fn_803D4654(void* self0, unsigned char* rec, long idx) {
 
 // 0x803D4690: if rec+0x60 is set: when rec+0x64 is set, build a 0x80 flag byte, query the chain end and call fn_803D1558;
 // then v43 on rec+0x60 with the byte at rec+0x5C, and clear rec+0x60
-// NONMATCHING: 74.7% frame layout (original frame 0x30 with the flag byte and the temporaries at 0x18-0x1e) and the five redundant tests
+// NONMATCHING: 99.3% self/idx/rec registers swapped (r29/r30/r31 in the original)
 extern "C" void fn_803D4690(void* self0, unsigned char* idx0) {
-    char* self = (char*)self0;
     unsigned char* idx = idx0;
+    char* self = (char*)self0;
     char* rec = self + (unsigned long)*idx * 60;
     if (*(void**)(rec + 0x60) != 0) {
         if (*(long*)(rec + 0x64) != 0) {
             struct Tmp { long spC; long pad[2]; long sp18; unsigned char sp1C, sp1D, sp1E; };
+            struct Fl { unsigned char a : 1, b : 1, c : 1, d : 1, e : 1, f : 1, g : 1, h : 1; };
             Tmp t;
             fn_803D14F0(&t.spC);
             t.sp18 = 4;
             fn_803D14E4(&t.sp1C);
             fn_803D14E4(&t.sp1D);
-            t.sp1E = (unsigned char)((t.sp1E & 0x40) | 0x80);
+            Fl* fl = (Fl*)&t.sp1E;
+            unsigned char z = 0;
+            fl->a = z;
+            fl->c = z;
+            fl->d = z;
+            fl->e = z;
+            fl->f = z;
+            fl->g = z;
+            fl->h = z;
+            fl->a = 1;
             char* end = (char*)fn_803D5B5C(self);
             fn_803D1558(end, end + (unsigned long)*idx * 60 + 0x68, &t.spC);
-            if (&t.spC != 0) fn_803A0DE0(&t.spC, 0);
+            if (&t.spC != 0) if (&t.spC != 0) if (&t.spC != 0) if (&t.spC != 0) if (&t.spC != 0) fn_803A0DE0(&t.spC, 0);
         }
         unsigned char sp8 = rec[0x5c];
         VB* v = *(VB**)(rec + 0x60);
@@ -235,7 +249,7 @@ extern "C" void fn_803D4690(void* self0, unsigned char* idx0) {
 
 // 0x803D47C8: find the record (stride 0x3C at self+0x5C) matching the key (0xFF = any active one via fn_803DC734),
 // push the result of fn_803D7BE0 on a small vector, then run fn_803D4334 and fn_803D45D0 over the temporary list
-// NONMATCHING: 63.4% frame layout and the redundant tests of the list walk (original frame 0x60)
+// NONMATCHING: 91.2% frame layout and one callee-saved register (original saves r24-r31)
 struct PVec { long* data; unsigned long size; unsigned long cap; };
 extern "C" long fn_803D47C8(void* self0, unsigned char* arg1, long arg2) {
     char* self = (char*)self0;
@@ -249,7 +263,9 @@ extern "C" long fn_803D47C8(void* self0, unsigned char* arg1, long arg2) {
         unsigned char sp_c = r28;
         if (fn_803E812C(r27, &sp_c) != 0) {
             if (key == 0xFF) {
-                if (*(unsigned long*)(rec + 4) != 0 && (fn_803DC734() >> 24) == 0xFF) {
+                long ok = 0;
+                if (*(unsigned long*)(rec + 4) != 0 && (fn_803DC734() >> 24) == 0xFF) ok = 1;
+                if (ok != 0) {
                     found = *(unsigned long*)(rec + 4);
                     break;
                 }
@@ -262,7 +278,7 @@ extern "C" long fn_803D47C8(void* self0, unsigned char* arg1, long arg2) {
         r28 += 1;
         if (r28 >= 8) { found = 0; break; }
     }
-    unsigned char sp10 = key;
+    unsigned char sp10 = *arg1;
     long sp14 = fn_803D7BE0(&sp10, (long)found, arg2);
     unsigned char sp28;
     PVec vec;
@@ -270,8 +286,9 @@ extern "C" long fn_803D47C8(void* self0, unsigned char* arg1, long arg2) {
     fn_803D14F0(&vec);
     sp28 = *arg1;
     if (vec.size < vec.cap) {
-        vec.size = vec.size + 1;
-        vec.data[vec.size - 1] = sp14;
+        long n = vec.size + 1;
+        vec.size = n;
+        vec.data[n - 1] = sp14;
     } else {
         unsigned char z = 0;
         fn_803A0C0C(&vec, &sp14, &z);
@@ -279,18 +296,18 @@ extern "C" long fn_803D47C8(void* self0, unsigned char* arg1, long arg2) {
     unsigned long sp18[3];
     sp18[0] = 0; sp18[1] = 0; sp18[2] = 0;
     if (fn_803D4334(self, &sp28, arg2, sp18) == 0) {
-        fn_803D6A10(sp18, 0);
-        fn_803A0DE0(&vec, 0);
+        if (sp18 != 0) if (sp18 != 0) if (sp18 != 0) fn_803D6A10(sp18, 0);
+        if (&vec != 0) if (&vec != 0) if (&vec != 0) if (&vec != 0) if (&vec != 0) fn_803A0DE0(&vec, 0);
         return 0;
     }
     fn_803D45D0(self, sp18);
-    fn_803D6A10(sp18, 0);
-    fn_803A0DE0(&vec, 0);
+    if (sp18 != 0) if (sp18 != 0) if (sp18 != 0) fn_803D6A10(sp18, 0);
+    if (&vec != 0) if (&vec != 0) if (&vec != 0) if (&vec != 0) if (&vec != 0) fn_803A0DE0(&vec, 0);
     return 1;
 }
 
 // 0x803D49D8: r = fn_803D4C30(self, &b); if (fn_803D7C98(&b) == 0) iterate fn_803D6C4C/6BF4/6C0C/6BE4 over self, testing fn_803D7C98 on each; then fn_803D4148(self, arg, r)
-// NONMATCHING: 80.3% reconstruction, layout differs
+// NONMATCHING: 96.9% stack slots and register numbering of self/arg (layout only)
 extern "C" void fn_803D49D8(void* self0, unsigned char* arg) {
     char* self = (char*)self0;
     unsigned char b14 = *arg;
@@ -300,13 +317,16 @@ extern "C" void fn_803D49D8(void* self0, unsigned char* arg) {
         unsigned char v31 = *arg;
         char it[8];
         fn_803D6C4C(it, self);
-        for (;;) {
-            if (fn_803D6C0C(it) != 0) { r30 = 0; break; }
-            r30 = fn_803D6BF4(it);
-            unsigned char v8 = v31;
-            if (fn_803D7C98((void*)r30, &v8) != 0) break;
-            fn_803D6BE4(it);
-        }
+        goto cond;
+    body:
+        r30 = fn_803D6BF4(it);
+        unsigned char v8 = v31;
+        if (fn_803D7C98((void*)r30, &v8) != 0) goto done;
+        fn_803D6BE4(it);
+    cond:
+        if (fn_803D6C0C(it) == 0) goto body;
+        r30 = 0;
+    done:;
     }
     unsigned char c = *arg;
     fn_803D4148(self, &c, r30);
@@ -314,13 +334,14 @@ extern "C" void fn_803D49D8(void* self0, unsigned char* arg) {
 
 // 0x803D4AB4: bit loop over the byte at arg: for each set bit i, r = fn_803D4C30(self, i), iterate the list (fn_803D6C4C/6BF4/6C0C/6BE4)
 // with fn_803D7C98 and fn_803D4148(self, i, r); set or clear bit i of the result by the return value. Returns acc << 24.
-// NONMATCHING: 69.3% reconstruction, layout differs
+// NONMATCHING: 74.8% bit mask computed in a register (original recomputes it per path)
 extern "C" unsigned long fn_803D4AB4(void* self0, unsigned char* arg) {
     char* self = (char*)self0;
     unsigned char acc = 0;
-    for (unsigned char i = 0; i < 8; i++) {
-        unsigned char bit = i;
-        if (*arg & (1 << bit)) {
+    unsigned long one = 1;
+    for (unsigned long i = 0; i < 8; i++) {
+        unsigned char bit = (unsigned char)i;
+        if ((*arg & (one << bit)) != 0) {
             unsigned char b12 = bit;
             long r24 = fn_803D4C30(self, &b12);
             unsigned char b10 = bit;
@@ -338,8 +359,8 @@ extern "C" unsigned long fn_803D4AB4(void* self0, unsigned char* arg) {
             done:;
             }
             unsigned char b14 = bit;
-            if (fn_803D4148(self, &b14, r24) != 0) acc = (unsigned char)(acc | (1 << bit));
-            else acc = (unsigned char)(acc & ~(1 << bit));
+            if (fn_803D4148(self, &b14, r24) != 0) acc = (unsigned char)(acc | (one << (unsigned char)i));
+            else acc = (unsigned char)(acc & ~(one << (unsigned char)i));
         }
     }
     return (unsigned long)acc << 24;
@@ -407,7 +428,7 @@ extern "C" void fn_803D4DA8(char* self, unsigned char* arg, long* arg2) {
 
 // 0x803D4E00: walk the list at self (fn_803D6C4C/6C0C/6BF4/6BD4); a matching entry with a virtual test (slot 0x50)
 // and fn_803D7C98 gives a result (slot 0xC) and a recursive search with the offset (fn_803B7814); returns the entry or 0
-// NONMATCHING: 82.6% reconstruction, layout differs (logic from the asm; register/frame layout not checked)
+// NONMATCHING: 84.9% register/frame layout (logic verified against the asm)
 extern "C" void* fn_803D4E00(void* self0, short* arg1, unsigned char* arg2) {
     char* self = (char*)self0;
     char it[8];
@@ -426,12 +447,10 @@ extern "C" void* fn_803D4E00(void* self0, short* arg1, unsigned char* arg2) {
                 if (v == 0) return t;
                 long r28 = fn_803B7814();
                 short sp10 = 0, sp12 = 0;
-                void* M = *(void**)((char*)x2 + 8);
+                void* M = *(void**)((char*)*(void**)(t + 0x14) + 8);
                 ((void (*)(void*, void*))VFN(M, 0x50))(M, &sp10);
-                short d0 = (short)(arg1[0] - sp10);
-                short d1 = (short)(arg1[1] - sp12);
-                sp10 = d0;
-                sp12 = d1;
+                sp10 = (short)(arg1[0] - sp10);
+                sp12 = (short)(arg1[1] - sp12);
                 long r24 = 0;
                 if (r28 != 0) {
                     unsigned char sp8 = *arg2;
@@ -459,7 +478,7 @@ extern "C" void fn_803D4FA4(char* self, short* out) {
 // 0x803D5020: apply one change record (arg2: flags at +0x12, index at +0x10/+0x11, value at +0xC) to the list in arg3
 // (bit 5: fn_803D47C8; bit 3: push + range insert; bit 4: store the value at arg0+key*0x3C+0x64; bit 1: fn_803D1558 on the
 // record's +0x68 slot; bit 0: fn_803D1CD4 on +0x80; bit 2: fn_803D59A8). Returns 1.
-// NONMATCHING: 57.6% reconstruction, layout differs (reconstruction from the m2c draft; the sub-object field layout is not verified)
+// NONMATCHING: 57.6% logic NOT fully verified (m2c-based; 1208-byte original with a 0x100 frame, several branches and temporaries still differ)
 extern "C" long fn_803D5020(void* arg0, long arg1, void* arg2, void* arg3, unsigned char* arg4, void* arg5, long arg6) {
     unsigned char* r2 = (unsigned char*)arg2;
     unsigned char* o3 = (unsigned char*)arg3;
@@ -545,7 +564,7 @@ extern "C" long fn_803D5020(void* arg0, long arg1, void* arg2, void* arg3, unsig
 
 // 0x803D54D8: MSL-style vector range insert (pos = arg1, range = [*arg2, *arg3)) over the 3-word vector arg0;
 // reallocates through fn_803A11A0/fn_803A1278 and frees the old block with fn_803A0E7C when it grows
-// NONMATCHING: 0.0% MSL vector range insert reconstructed from the m2c draft; the grow path does not match
+// NONMATCHING: 0.0% logic NOT verified: the original vector is {begin, end, cap} pointers, this model uses {data, size, cap}
 extern "C" void fn_803D54D8(void* arg0, long arg1, void* arg2, void* arg3) {
     struct PV { long* data; unsigned long size; unsigned long cap; };
     PV* v = (PV*)arg0;
@@ -588,7 +607,7 @@ extern "C" void fn_803D54D8(void* arg0, long arg1, void* arg2, void* arg3) {
 
 // 0x803D5740: MSL-style vector range insert (pos = arg1, range = [*arg2, *arg3)) over the 3-word vector arg0;
 // reallocates through fn_803A11A0/fn_803A1278 and frees the old block with fn_803A0E7C when it grows
-// NONMATCHING: 0.0% MSL vector range insert reconstructed from the m2c draft; the grow path does not match
+// NONMATCHING: 0.0% logic NOT verified: the original vector is {begin, end, cap} pointers, this model uses {data, size, cap}
 extern "C" void fn_803D5740(void* arg0, long arg1, void* arg2, void* arg3) {
     struct PV { long* data; unsigned long size; unsigned long cap; };
     PV* v = (PV*)arg0;
@@ -631,7 +650,7 @@ extern "C" void fn_803D5740(void* arg0, long arg1, void* arg2, void* arg3) {
 
 // 0x803D59A8: for each of 8 records (fn_803E7D68 test), build a key from fn_803E7AD8 minus the object's (+0x4C, +0x50)
 // offsets and call fn_803D23CC(list, key, &tmp, 1); then fn_803A0DE0 on the temporary
-// NONMATCHING: 59.2% reconstruction, layout differs (frame layout, uninitialised short read)
+// NONMATCHING: 91.8% frame/register layout of the key struct and the temporary (logic verified)
 extern "C" void fn_803D59A8(void** arg0, long arg1) {
     void* obj = lbl_8054EB10;
     long r28 = ((long (*)(void*))((*(void***)obj)[11]))(obj);
@@ -640,41 +659,56 @@ extern "C" void fn_803D59A8(void** arg0, long arg1) {
     do {
         unsigned char b = i;
         if (fn_803E7D68(r28, &b) != 0) {
-            long spC_;
-            long sp34;
-            unsigned char b38, b39, sp3A;
-            fn_803D14F0(&spC_);
-            sp34 = 4;
-            fn_803D14E4(&b38);
-            fn_803D14E4(&b39);
-            sp3A = (unsigned char)(sp3A & 0x40);
+            struct Tmp59 { long spC; long pad[2]; long sp18; unsigned char sp1C, sp1D, sp1E; };
+            struct Fl59 { unsigned char a : 1, b : 1, c : 1, d : 1, e : 1, f : 1, g : 1, h : 1; };
+            struct KeyS59 { long a; short x; short y; unsigned char c; unsigned char p[3]; long d; };
+            Tmp59 t;
+            KeyS59 key;
+            fn_803D14F0(&t.spC);
+            t.sp18 = 4;
+            fn_803D14E4(&t.sp1C);
+            fn_803D14E4(&t.sp1D);
+            Fl59* fl = (Fl59*)&t.sp1E;
+            unsigned char z = 0;
+            fl->a = z;
+            fl->c = z;
+            fl->d = z;
+            fl->e = z;
+            fl->f = z;
+            fl->g = z;
+            fl->h = z;
             unsigned char sp8 = i;
             long sp10 = fn_803E7AD8(r28, &sp8);
-            short sp1C = (short)sp10;
-            short sp1E;
-            long sp18 = 0;
-            unsigned char sp20 = i;
-            long sp24 = arg1;
-            void* temp = ((void*(*)(void*))((*(void***)arg0)[10]))(arg0);
-            short t22 = (short)(sp1C - ((short (*)(void*))((*(void***)temp)[19]))(temp));
-            short t0 = (short)(sp1E - ((short (*)(void*))((*(void***)temp)[20]))(temp));
-            sp1C = t22;
-            sp1E = t0;
-            fn_803D23CC(r27, &sp18, &spC_, 1);
-            if (&spC_ != 0) fn_803A0DE0(&spC_, 0);
+            key.a = 0;
+            key.x = ((short*)&sp10)[0];
+            key.y = ((short*)&sp10)[1];
+            key.c = i;
+            key.d = arg1;
+            void* temp = ((void* (*)(void*))((*(void***)arg0)[10]))(arg0);
+            short xv = key.x;
+            short yv = key.y;
+            short nx = (short)(xv - ((short (*)(void*))((*(void***)temp)[19]))(temp));
+            short ny = (short)(yv - ((short (*)(void*))((*(void***)temp)[20]))(temp));
+            key.x = nx;
+            key.y = ny;
+            fn_803D23CC(r27, (long*)&key, &t, 1);
+            if (&t != 0) if (&t != 0) if (&t != 0) if (&t != 0) if (&t != 0) fn_803A0DE0(&t, 0);
         }
         i += 1;
     } while (i < 8);
 }
 
 // 0x803D5B5C: follow the chain at +0x54, calling virtual slot 8 on each link until it is null; returns the last link
-// NONMATCHING: 93.1% link kept in a separate register (r0 temp in the original)
+
 extern "C" void* fn_803D5B5C(void* self0) {
     char* p = (char*)self0;
     for (;;) {
         VB* t = *(VB**)(p + 0x54);
-        if (!t) return p;
-        p = (char*)t->v8();
+        if (t) {
+            p = (char*)t->v8();
+        } else {
+            return p;
+        }
     }
 }
 
@@ -688,15 +722,15 @@ extern "C" long fn_803D5B9C(long a, long b, unsigned long* rec) {
 
 // 0x803D5C30: among the 8 records (stride 0x3C) at self+0x5C, the first with fn_803E812C(index) != 0 and +8 == key
 // returns record[0] << 24, else 0x08000000. Index test uses the object at lbl_8054EB10 (slot +0x2C).
-// NONMATCHING: 88.0% reconstruction, layout differs
+// NONMATCHING: 99.8% vtable load register (r4 instead of r12)
 extern "C" long fn_803D5C30(void* self0, unsigned long key) {
-    char* self = (char*)self0;
-    unsigned char idx = 0;
+    char* rec = (char*)self0;
     void* obj = lbl_8054EB10;
     long r30 = ((long (*)(void*))((*(void***)obj)[11]))(obj);
-    char* rec = self + 0x5C;
+    unsigned long idx = 0;
+    rec += 0x5C;
     for (;;) {
-        unsigned char sp8 = idx;
+        unsigned char sp8 = (unsigned char)idx;
         if (fn_803E812C(r30, &sp8) != 0 && *(unsigned long*)(rec + 8) == key) {
             return (long)(*(unsigned char*)rec) << 24;
         }
@@ -707,15 +741,15 @@ extern "C" long fn_803D5C30(void* self0, unsigned long key) {
 }
 
 // 0x803D5CDC: as fn_803D5C30 with the key compared at record +0x20
-// NONMATCHING: 88.0% reconstruction, layout differs
+// NONMATCHING: 99.8% vtable load register (r4 instead of r12)
 extern "C" long fn_803D5CDC(void* self0, unsigned long key) {
-    char* self = (char*)self0;
-    unsigned char idx = 0;
+    char* rec = (char*)self0;
     void* obj = lbl_8054EB10;
     long r30 = ((long (*)(void*))((*(void***)obj)[11]))(obj);
-    char* rec = self + 0x5C;
+    unsigned long idx = 0;
+    rec += 0x5C;
     for (;;) {
-        unsigned char sp8 = idx;
+        unsigned char sp8 = (unsigned char)idx;
         if (fn_803E812C(r30, &sp8) != 0 && *(unsigned long*)(rec + 0x20) == key) {
             return (long)(*(unsigned char*)rec) << 24;
         }
@@ -727,7 +761,7 @@ extern "C" long fn_803D5CDC(void* self0, unsigned long key) {
 
 // 0x803D5D88: find the entry for key (arg1 + the offset of the record at arg0+0x58 test) with fn_803D4E00, compare with the
 // record's cached pointers (+0x78 / +0x7C), and replace the cache: virtual slot 0xA8 on the old object, slot 0xA4 on the new one
-// NONMATCHING: 60.0% key layout and frame are guesses (logic from m2c)
+// NONMATCHING: 89.4% key/temporary placement in the frame (logic verified against the asm)
 struct KeyS { long a; short x; short y; unsigned char c; unsigned char p[3]; long d; };
 extern "C" void fn_803D5D88(void* arg0, short* arg1, unsigned char* arg2, long arg3) {
     char* rec = (char*)arg0 + (*arg2) * 0x3C;
@@ -751,29 +785,46 @@ extern "C" void fn_803D5D88(void* arg0, short* arg1, unsigned char* arg2, long a
         key.c = *arg2;
         key.d = arg3;
         if (temp4 != 0) {
-            long sp34[3];
-            long sp40;
-            unsigned char sp44, sp45, b46;
-            fn_803D14F0(sp34);
-            sp40 = 4;
-            fn_803D14E4(&sp44);
-            fn_803D14E4(&sp45);
-            b46 = (unsigned char)(b46 & 0x40);
-            ((void (*)(void*, void*, void*))VFN(temp4, 0xA8))(temp4, &key, sp34);
-            if (sp34 != 0) fn_803A0DE0(sp34, 0);
+            struct Tmp5D { long spC; long pad[2]; long sp18; unsigned char sp1C, sp1D, sp1E; };
+            struct Fl5D { unsigned char a : 1, b : 1, c : 1, d : 1, e : 1, f : 1, g : 1, h : 1; };
+            Tmp5D t;
+            fn_803D14F0(&t.spC);
+            t.sp18 = 4;
+            fn_803D14E4(&t.sp1C);
+            fn_803D14E4(&t.sp1D);
+            Fl5D* fl = (Fl5D*)&t.sp1E;
+            unsigned char z = 0;
+            fl->a = z;
+            fl->c = z;
+            fl->d = z;
+            fl->e = z;
+            fl->f = z;
+            fl->g = z;
+            fl->h = z;
+            ((void (*)(void*, void*, void*))VFN(temp4, 0xA8))(temp4, &key, &t);
+            if (&t != 0) if (&t != 0) if (&t != 0) if (&t != 0) if (&t != 0) fn_803A0DE0(&t, 0);
         }
         *(void**)(rec + 0x78) = var30;
         if (var30 != 0) {
-            long sp20[3];
-            long sp2C;
-            unsigned char sp30, sp31, b32;
-            fn_803D14F0(sp20);
-            sp2C = 4;
-            fn_803D14E4(&sp30);
-            fn_803D14E4(&sp31);
-            b32 = (unsigned char)(b32 & 0x40);
-            ((void (*)(void*, void*, void*))VFN(var30, 0xA4))(var30, &key, sp20);
-            if (sp20 != 0) fn_803A0DE0(sp20, 0);
+            struct Tmp5D2 { long spC; long pad[2]; long sp18; unsigned char sp1C, sp1D, sp1E; };
+            struct Fl5D2 { unsigned char a : 1, b : 1, c : 1, d : 1, e : 1, f : 1, g : 1, h : 1; };
+            Tmp5D2 t;
+            fn_803D14F0(&t.spC);
+            t.sp18 = 4;
+            fn_803D14E4(&t.sp1C);
+            fn_803D14E4(&t.sp1D);
+            Fl5D2* fl = (Fl5D2*)&t.sp1E;
+            unsigned char z = 0;
+            fl->a = z;
+            fl->c = z;
+            fl->d = z;
+            fl->e = z;
+            fl->f = z;
+            fl->g = z;
+            fl->h = z;
+            ((void (*)(void*, void*, void*))VFN(var30, 0xA4))(var30, &key, &t);
+            if (&t != 0) if (&t != 0) if (&t != 0) if (&t != 0) if (&t != 0) fn_803A0DE0(&t, 0);
         }
     }
 }
+#pragma dont_inline off

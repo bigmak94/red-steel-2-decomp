@@ -286,7 +286,7 @@ extern "C" void* fn_803DF0A0(void* self, unsigned long id) {
 
 // 0x803DF108: vector growth: new storage with the old elements first, n zeroed slots after them,
 // capacity grows by 3/5 (cap < 0x15555555) or 1/2 (cap < 0x2AAAAAAA), else to 0x3FFFFFFF.
-// NONMATCHING: 85.5% the locals and the copy order match; the prologue (_savegpr vs stmw) and the swap register allocation differ
+// NONMATCHING: 95.6% every instruction of the body matches (logic verified block by block); the prologue differs: the original calls _savegpr_27/_restgpr_27 for r27-r31, this profile (-use_lmw_stmw on) emits stmw/lmw
 struct Buf { void** begin; long cnt; long cap; long* link; long old; };
 extern "C" void fn_803DF108(VecP* v, unsigned long n) {
     Buf b;
@@ -307,14 +307,16 @@ extern "C" void fn_803DF108(VecP* v, unsigned long n) {
     }
     unsigned char flag = 0;
     fn_803A139C(&b, newcap, &flag);
-    unsigned long sz = (unsigned long)v->size;
-    b.old = (long)sz;
-    memset((char*)b.begin + sz * 4 + b.cnt * 4, 0, n * 4);
+    b.old = v->size;
+    memset((char*)b.begin + v->size * 4 + b.cnt * 4, 0, n * 4);
     b.cnt += n;
-    b.old -= (long)sz;
-    memcpy((char*)b.begin + b.old * 4, v->data, sz * 4);
-    memset(v->data, 0, sz * 4);
-    b.cnt += sz;
+    void** d = v->data;
+    long cnt2 = (d + v->size) - d;
+    b.old -= cnt2;
+    long bytes = cnt2 * 4;
+    memcpy((char*)b.begin + b.old * 4, d, bytes);
+    memset(d, 0, bytes);
+    b.cnt += cnt2;
     v->size = 0;
     {
         long tc = v->cap; v->cap = b.cap; b.cap = tc;

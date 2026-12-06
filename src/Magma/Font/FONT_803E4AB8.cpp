@@ -190,6 +190,7 @@ extern "C" void* fn_803E5568(void* self) { return 0; }
 extern "C" void* fn_803E5570(void* self) { return 0; }
 
 // 0x803E5578: Entry constructor (obj, count, extra = *key, name copied from src)
+#pragma dont_inline on
 extern "C" Entry* fn_803E5578(Entry* self, unsigned long* key, MgmString* src, void* obj, long count) {
     self->obj = obj;
     self->count = count;
@@ -197,6 +198,7 @@ extern "C" Entry* fn_803E5578(Entry* self, unsigned long* key, MgmString* src, v
     fn_8039A4D0(&self->name, src);
     return self;
 }
+#pragma dont_inline off
 
 // 0x803E55C0: vtable store, then the base part at +4
 extern "C" void* fn_803E55C0(void** self) {
@@ -217,7 +219,7 @@ extern "C" void* fn_803E5600(void* self, short del) {
 }
 
 // 0x803E568C: looks up (or creates) the registry entry for the object returned by r29->v3(); returns its object
-// NONMATCHING: 83.9% stack layout (0x50 frame, _savegpr_24) and the branch order of the key and the found/create paths differ
+// NONMATCHING: 85.1% logic verified block by block; the original saves r24-r31 with _savegpr_24 (0x50 frame) where speed mode emits stmw, and the argument registers are allocated in a different order (r28/r29/r30 in the original)
 extern "C" void* fn_803E568C(Reg* r28, IV* r29, unsigned long r30) {
     void* r31 = 0;
     long found = 0;
@@ -240,7 +242,7 @@ extern "C" void* fn_803E568C(Reg* r28, IV* r29, unsigned long r30) {
         IV* sg = (IV*)fn_803EA0CC();
         r31 = sg->v1();
     }
-    if ((r30 & 0xf) != 0 || !found) ((IV*)r31)->v15(r29, r30 & 0xf);
+    if ((r30 & 0xf) != 0 || found) ((IV*)r31)->v15(r29, r30 & 0xf);
     if (!found) {
         unsigned long* x3 = (unsigned long*)r29->v3();
         void* key2 = (*x3 >> 31) ? (void*)((void**)x3)[2] : (void*)((char*)x3 + 1);
@@ -254,7 +256,7 @@ extern "C" void* fn_803E568C(Reg* r28, IV* r29, unsigned long r30) {
             e = fn_803E5578(e, &k, &name, r31, 0);
         }
         Entry* stored = e;
-        if (r28->n < r28->cap) {
+        if ((unsigned long)r28->n < (unsigned long)r28->cap) {
             r28->n = r28->n + 1;
             r28->items[r28->n - 1] = stored;
         } else {

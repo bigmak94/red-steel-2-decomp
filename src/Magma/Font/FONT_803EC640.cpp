@@ -65,9 +65,10 @@ extern "C" void* fn_803EC640(void* self) {
 
 // 0x803EC8BC: thunk to the primary deleting destructor (secondary base at +0xC). Written before 0x803EC6A0 (out of
 // address order) so the destructor is not inlined into it.
-// NONMATCHING: 50% compiler-generated this-adjust thunk; the short argument is extended with an extsh that the target lacks
+// The caller's second argument (r4) passes through untouched: the thunk takes it as unsigned long and calls the
+// destructor through a function-pointer cast (the compiler still emits a direct `b`); no extsh.
 extern "C" void* fn_803EC6A0(void* self, short del);
-extern "C" void* fn_803EC8BC(char* self, short del) { return fn_803EC6A0(self - 0xc, del); }
+extern "C" void* fn_803EC8BC(char* self, unsigned long del) { return ((void* (*)(void*, unsigned long))fn_803EC6A0)(self - 0xc, del); }
 
 // 0x803EC6A0: scalar deleting destructor
 extern "C" void* fn_803EC6A0(void* self, short del) {

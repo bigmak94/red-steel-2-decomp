@@ -128,19 +128,24 @@ extern "C" void fn_803B6030(MgmW* self, short* out) {
 struct ColStk { char p0[0xa4]; unsigned char n; char p1[3]; unsigned long e[64]; };
 
 // 0x803B6080: pushes a copy of the top colour, modulated by the 4 bytes of col (c*k/255); returns the pushed entry
-// NONMATCHING: 86.3% register allocation (the state pointer lands in r5, the original in r6)
+// NONMATCHING: 94.0% register allocation of the stack copy (n lands in r7, the original in r3; src address computed after the load)
 extern "C" long fn_803B6080(void* self, unsigned char* col) {
     ColStk* g = (ColStk*)lbl_8054EB28;
-    g->n = g->n + 1;
-    g->e[g->n] = g->e[g->n - 1];
-    unsigned char* b = (unsigned char*)&g->e[g->n];
+    g->n++;
+    unsigned char n = g->n;
+    unsigned long* src = &g->e[n - 1];
+    unsigned long* dst = &g->e[n];
+    *dst = *src;
+    ColStk* h = (ColStk*)lbl_8054EB28;
+    unsigned char* b = (unsigned char*)&h->e[h->n];
     b[3] = (unsigned char)(((unsigned long)b[3] * col[3]) / 255);
     b[2] = (unsigned char)(((unsigned long)b[2] * col[2]) / 255);
     b[1] = (unsigned char)(((unsigned long)b[1] * col[1]) / 255);
     b[0] = (unsigned char)(((unsigned long)b[0] * col[0]) / 255);
-    unsigned long n = g->n;
-    long r = (long)g->e[n];
-    g->n = n - 1;
+    ColStk* k = (ColStk*)lbl_8054EB28;
+    n = k->n;
+    long r = (long)k->e[n];
+    k->n = n - 1;
     return r;
 }
 
@@ -299,14 +304,13 @@ extern "C" void* fn_803B67BC(void* self, short del) {
 }
 
 // 0x803B6824: rectangle helper: keeps the sizes of the rectangle (x1-x0, y1-y0) and moves it to (a, b)
-// NONMATCHING: 88.9% the original re-extends the short argument before each add (extsh), the stores come first
 extern "C" void fn_803B6824(short* out, short a, short b) {
     short w = (short)(out[1] - out[0]);
     short h = (short)(out[3] - out[2]);
     out[0] = a;
     out[2] = b;
-    out[1] = (short)(a + w);
-    out[3] = (short)(b + h);
+    out[1] = (short)(out[0] + w);
+    out[3] = (short)(out[2] + h);
 }
 
 // 0x803B6870: address of static data

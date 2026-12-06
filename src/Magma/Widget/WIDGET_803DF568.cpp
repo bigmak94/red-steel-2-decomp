@@ -94,9 +94,56 @@ extern "C" void fn_803DF65C(void* self, void* arg) {
     fn_803D7ECC(self, arg);
 }
 
+// 0x803DFEC4 is written before its caller 0x803DF6B8 (out of address order) and declared inline: the caller inlines it
+// (CodeWarrior inlines only a callee whose body is known and declared inline; its out-of-line copy is still emitted)
+// 0x803DFEC4: linked-list search for id in the node chain (node->obj, node->next). Nine compare steps per loop
+// pass (the compiler's unrolling), each exit to its own `return 0` block after the loop; the last step ends with an
+// explicit back-branch to the top.
+// NONMATCHING: 99.6% block order of the exit returns: the last step's back-branch is kept as an unconditional `b`
+extern "C" inline long fn_803DFEC4(Node* n, void* id) {
+top:
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r0;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r1;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r2;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r3;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r4;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r5;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r6;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r7;
+    if (id == n->obj) return 1;
+    n = n->next;
+    if (n == 0) goto r8;
+    goto top;
+r0: return 0;
+r1: return 0;
+r2: return 0;
+r3: return 0;
+r4: return 0;
+r5: return 0;
+r6: return 0;
+r7: return 0;
+r8: return 0;
+}
+
 // 0x803DF6B8: recursive walk over the child list (+0x34) of self: every child that exposes class lbl_805511A0
 // and is not on the ancestor chain is entered and walked in turn.
-// NONMATCHING: 51% the original is this recursion with the body unrolled 7 levels deep by the inliner (1912 bytes); written as a plain recursive loop
+// NONMATCHING: 58.9% the original inlines the recursion ~4 levels deep with 15 saved registers (1912 bytes); the logic (child walk, chain check, frame node {parent, chain}) is the same, the register/block layout of the inlined levels is not
 extern "C" void fn_803DF6B8(void* self, Node* chain) {
     char it[0x18];
     fn_803D7168(it, (char*)self + 0x34);
@@ -134,17 +181,6 @@ extern "C" void* fn_803DFE60(void* it, void* obj) {
 extern "C" void* fn_803DFE94(void* it, void* list) {
     fn_803D7168(it, list);
     return it;
-}
-
-// 0x803DFEC4: linked-list search for id in the node chain (node->obj, node->next); unrolled 8x by the compiler
-// NONMATCHING: 63% the 9 unrolled steps lay out the return-0 blocks differently (inline vs out of line)
-#define MGM_FIND_STEP if (id == n->obj) return 1; n = n->next; if (n == 0) { } else return 0;
-extern "C" long fn_803DFEC4(Node* n, void* id) {
-    for (;;) {
-        MGM_FIND_STEP MGM_FIND_STEP MGM_FIND_STEP MGM_FIND_STEP
-        MGM_FIND_STEP MGM_FIND_STEP MGM_FIND_STEP MGM_FIND_STEP
-        MGM_FIND_STEP
-    }
 }
 
 // 0x803E0030: deleting destructor of the class registered in lbl_80544660 (remove from the container, else delete)

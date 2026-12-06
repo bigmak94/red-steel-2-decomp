@@ -70,6 +70,7 @@ const char* fn_803E11DC(const char* fmt, ...);
 void fn_804044E4(void* out, void* self);
 long __ptmf_test(void* p);
 long __ptmf_cmpr(void* a, void* b);
+void* __ptmf_scall(void* a, void* b, void* c, void* d);
 unsigned long strlen(const char* s);
 int atoi(const char* s);
 extern char lbl_80549568[];
@@ -137,19 +138,23 @@ extern "C" void fn_803E32F4(void* out, void* a, MgmS* s, void* c, Arr* d) {
 
 // 0x803E2474 (defined after its caller fn_803E32F4: the original calls it out of line): when self->v8() is set, the pmf chosen by fn_803E2590 is called on the v8 object with (a1, 0);
 // otherwise on a2 (the same call on the argument)
-// NONMATCHING: 87.9% pointer-to-member call: the v8 branch and the second call are merged differently
+// NONMATCHING: 88.4% __ptmf_scall call form: original passes the pointer-to-member in r12 and a return buffer; record layout differs
 extern "C" long fn_803E2474(Itf* self, void* a1, Itf* a2) {
-    long r;
+    unsigned long r;
     if (self->v8()) {
         Itf* obj = (Itf*)self->v8();
         Pmf12 tmp = *fn_803E2590(fn_803E3224(), self);
         if (__ptmf_test(&tmp)) {
-            r = (((PTarget*)obj)->*tmp.pmf)(a1, 0);
+            unsigned long obj8;
+            __ptmf_scall(&obj8, obj, a1, 0);
+            r = obj8;
         }
     } else {
         Pmf12 tmp = *fn_803E2590(fn_803E3224(), self);
         if (__ptmf_test(&tmp)) {
-            r = (((PTarget*)a2)->*tmp.pmf)(a1, 0);
+            unsigned long obj8;
+            __ptmf_scall(&obj8, a2, a1, 0);
+            r = obj8;
         }
     }
     return r;
@@ -343,9 +348,9 @@ extern "C" unsigned char fn_803E31A0(void* obj) {
 }
 
 // 0x803E31D0: top entry (count - 1) of the list or 0
-// NONMATCHING: 88.9% top-of-list load: the count is read into a different register
 extern "C" void* fn_803E31D0(List* self) {
-    if (self->count != 0) return self->e[self->count - 1];
+    long n = self->count;
+    if (n != 0) { long i = n - 1; return self->e[i]; }
     return 0;
 }
 
@@ -362,20 +367,14 @@ extern "C" void fn_803E31F8(List* self, void* a, void* b, unsigned long c, long 
 }
 
 // 0x803E3224: returns the static table lbl_80546978 (filled once: six 0x10-byte entries and one 12-byte header)
-// NONMATCHING: 77.9% table copy loop and the six pointer overrides are scheduled differently
+// NONMATCHING: 79.6% table copy: original uses a CTR loop with lwzu/stwu; ctype locals and fn_803E3780 argument registers differ
 extern "C" void* fn_803E3224() {
     struct Ent16 { void* w0; unsigned long w4; unsigned long w8; unsigned long wC; };
     unsigned long buf[25];
     Ent16* ents = (Ent16*)(buf + 1);
     unsigned long* sp = (unsigned long*)(lbl_80448F40 - 4);
     unsigned long* dp = buf;
-    long cnt = 12;
-    do {
-        dp[1] = sp[1];
-        sp += 2;
-        dp += 2;
-        dp[0] = sp[0];
-    } while (--cnt != 0);
+    unsigned long* ee = dp + 24; while (dp != ee) { dp[1] = sp[1]; sp += 2; dp += 2; dp[0] = sp[0]; }
     ents[0].w0 = lbl_805510E8;
     ents[1].w0 = lbl_80551178;
     ents[2].w0 = lbl_80551130;
@@ -391,14 +390,14 @@ extern "C" void* fn_803E3224() {
 }
 
 // 0x803E3584: parses the decimal number at the end of s into *num and pushes the text before it into self
-// NONMATCHING: 73.2% ctype lookup and string temporaries (r1+0x14 byte copies) differ
+// NONMATCHING: 82.7% ctype table lookup bool form and locale pointer hoisting differ; loop uses CTR here
 extern "C" void fn_803E3584(void* self, long* num, MgmS* s) {
     unsigned long isShort = (s->w0 >> 31) == 0;
     long size = isShort ? (long)(((unsigned char*)s)[0] & 0x7f) : (long)s->w4;
-    char* data = isShort ? (char*)s + 1 : s->w8;
     long i = size - 1;
-    while (i >= 0) {
-        signed char c = data[i];
+    for (;;) {
+        if (i < 0) break;
+        signed char c = isShort ? ((signed char*)s + 1)[i] : ((signed char*)s->w8)[i];
         long r0 = 0;
         if (!((unsigned long)(long)c > 0xff)) {
             unsigned short* ct = *(unsigned short**)(*(char**)((char*)_current_locale + 0x38) + 8);
@@ -407,7 +406,7 @@ extern "C" void fn_803E3584(void* self, long* num, MgmS* s) {
         if (r0 == 0) break;
         i--;
     }
-    *num = atoi(data + i + 1);
+    *num = atoi((isShort ? (char*)s + 1 : s->w8) + i + 1);
     MgmS t14;
     fn_803E1284(&t14, s, 0, i + 1);
     MgmS t8;
@@ -418,18 +417,18 @@ extern "C" void fn_803E3584(void* self, long* num, MgmS* s) {
 }
 
 // 0x803E34B8: out = s + cs (out is cleared first)
-// NONMATCHING: 74.3% byte locals of the two fn_80393778 calls (r1+0x10 / r1+8) are not reproduced
+// NONMATCHING: 85.8% register allocation (6 saved registers instead of 5) and byte locals of the two fn_80393778 calls differ
 extern "C" void fn_803E34B8(MgmS* out, MgmS* s, const char* cs) {
     out->w0 = 0; out->w4 = 0; out->w8 = 0;
     unsigned long n = strlen(cs);
     unsigned long len;
     char* first;
-    if (s->w0 >> 31) {
-        first = s->w8;
-        len = s->w4;
-    } else {
+    if (!(s->w0 >> 31)) {
         first = (char*)s + 1;
         len = ((unsigned char*)s)[0] & 0x7f;
+    } else {
+        first = s->w8;
+        len = s->w4;
     }
     fn_8039A55C(out, len + n);
     unsigned char c1 = 0;
@@ -479,14 +478,15 @@ extern "C" void fn_803E3968(void* self, void* obj, void* rec) {
 }
 
 // 0x803E38B4: copies rec into every 12-byte slot from self+0xC whose compare with self is equal, then into self
-// NONMATCHING: 80.3% pointer-to-member compare loop: register use and count handling differ
+// NONMATCHING: 86.4% bool result of the pointer-to-member compare and the struct copy (first word in r3) differ; decrement placed before the test
 extern "C" void fn_803E38B4(void* self, void* rec) {
     Tri* r = (Tri*)rec;
     Tri* e = (Tri*)((char*)self + 0xc);
-    unsigned char k = (unsigned char)fn_80402010(self);
-    while (k != 0) {
+    long k = fn_80402010(self);
+    while ((unsigned char)k != 0) {
         k--;
-        if (__ptmf_cmpr(e, self) == 0) {
+        long eq = (__ptmf_cmpr(e, self) == 0);
+        if (eq) {
             *e = *r;
         }
         e++;
@@ -495,12 +495,13 @@ extern "C" void fn_803E38B4(void* self, void* rec) {
 }
 
 // 0x803E36D0: the child object (element w8, with w30 == *key) of the container at self+0x14, or 0
-// NONMATCHING: 89.5% loop body: the original calls size() once more per iteration
 extern "C" void* fn_803E36D0(Itf* self, unsigned long* key) {
     Itf* c = *(Itf**)((char*)self + 0x14);
-    for (long i = 0; i < c->v24(); i++) {
+    for (unsigned long i = 0; i < c->v24(); i++) {
         Itf* o = (Itf*)((Node*)c->v25(i))->w8;
-        if (o != 0 && *(unsigned long*)((char*)o + 0x30) == *key) return o;
+        long found = 0;
+        if (o != 0 && *(unsigned long*)((char*)o + 0x30) == *key) found = 1;
+        if (found) return o;
     }
     return 0;
 }

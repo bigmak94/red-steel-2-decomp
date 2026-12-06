@@ -282,42 +282,55 @@ extern "C" void* fn_8039E9BC(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 75.4% the original keeps the string in r31 and saves ten registers (stmw r22); the logic
-// (MSL basic_string growth, short/long form, insert of the literal, then the virtual call) follows the asm
+// NONMATCHING: 88.6% the original keeps the string address and the source pointer in registers across the whole
+// function and has a 0x20-byte local area (this has 0x10); the logic (MSL basic_string growth, short/long form,
+// insert of the literal, then the virtual call) is verified block by block against the asm
 // 0x8039EA1C: builds a basic_string from the literal "Enable" (MSL short/long form, flag bit in byte 0),
 // passes it with the flag byte to the object lookup of self, and sends the flag through the manager's virtual
 // slot 0x30. The tag byte is read from a stack slot the original never writes here (uninitialised, as in the asm).
+// basic_string object as laid out on the stack at 0x14 (short form: flag byte + inline chars; long form: capacity/flag
+// word, size, data pointer); its fields stay in memory because the object is passed by address
+struct MgmStr {
+    unsigned long w0;             // 0x00: flag bit 31 (long form) + capacity, or flag + size (short form)
+    unsigned long wsize;          // 0x04: size (long form)
+    void* wptr;                   // 0x08: data pointer (long form)
+};
+
 extern "C" long fn_8039EA1C(void* self) {
-    unsigned long w0;             // 0x14: flag bit + capacity (long) or flag + size (short)
-    unsigned long wsize;          // 0x18: size (long form)
-    void* wptr;                   // 0x1c: data pointer (long form)
-    unsigned char tag;
-    unsigned char flag;
-    unsigned long len;
-    unsigned long size;
-    unsigned long cap;
-    unsigned long newcap;
-    unsigned long isLong;
-    unsigned long newLong = 0;
+    unsigned char t8;             // 0x08: never written here (uninitialised, as in the asm)
+    unsigned char tag;            // 0x0c: copy of t8, passed to fn_80393778
+    unsigned char flag;           // 0x10
+    MgmStr s;                     // 0x14
+    MgmStr* ps = &s;
+    unsigned long slen;           // r28: strlen of the literal (used for the end pointer)
+    unsigned long len;            // r24: max(length, size)
+    unsigned long size;           // r29
+    unsigned long cap;            // r3
+    unsigned long newcap;         // r26
+    unsigned long isLong;         // r25
+    unsigned long newLong;        // r24 (reuses the len register)
     char* src = lbl_80550EE0;
     char* dst;
     char* old;
     unsigned char* b0;
 
     flag = 1;
-    fn_803933D8(&w0);
-    len = strlen(src);
-    if (len > 0x7FFFFFFE) {
+    fn_803933D8(ps);
+    slen = strlen(src);
+    if (slen > 0x7FFFFFFE) {
         fprintf(__files + 0xA0, lbl_80448890);
         abort();
     }
-    b0 = (unsigned char*)&w0;
-    isLong = w0 >> 31;
+    b0 = (unsigned char*)ps;
+    isLong = ps->w0 >> 31;
     if (isLong == 0) {
         size = b0[0] & 0x7F;
+        cap = 0xB;
     } else {
-        size = wsize;
+        size = ps->wsize;
+        cap = ps->w0 & 0x7FFFFFFF;
     }
+    len = slen;
     if (len < size) {
         len = size;
     }
@@ -326,15 +339,10 @@ extern "C" long fn_8039EA1C(void* self) {
     } else {
         newcap = 0xB;
     }
-    if (isLong == 0) {
-        cap = 0xB;
-    } else {
-        cap = w0 & 0x7FFFFFFF;
-    }
     if (newcap != cap) {
         if (newcap == 0xB) {
-            old = (char*)wptr;
-            dst = (char*)&w0 + 1;
+            old = (char*)ps->wptr;
+            dst = (char*)ps + 1;
             newLong = 0;
             goto copy;
         }
@@ -348,9 +356,9 @@ extern "C" long fn_8039EA1C(void* self) {
         }
         newLong = 1;
         if (isLong != 0) {
-            old = (char*)wptr;
+            old = (char*)ps->wptr;
         } else {
-            old = (char*)&w0 + 1;
+            old = (char*)ps + 1;
         }
 copy:
         memmove(dst, old, size);
@@ -358,19 +366,20 @@ copy:
         if (isLong != 0) {
             lbl_8054DA1C(old);
         }
-        w0 = (w0 & 0x7FFFFFFF) | (newLong << 31);
+        ps->w0 = (ps->w0 & 0x7FFFFFFF) | (newLong << 31);
         if (newLong == 0) {
             b0[0] = (unsigned char)((b0[0] & ~0x7F) | (size & 0x7F));
         } else {
-            wptr = dst;
-            wsize = size;
-            w0 = (w0 & 0x80000000) | (newcap & 0x7FFFFFFF);
+            ps->wptr = dst;
+            ps->wsize = size;
+            ps->w0 = (ps->w0 & 0x80000000) | (newcap & 0x7FFFFFFF);
         }
     }
 done:
-    fn_80393778(&w0, 0, 0, src, src + strlen(src), &tag);
-    fn_80406088(self, &w0, &flag);
-    fn_8038F8CC(&w0, 0);
+    tag = t8;
+    fn_80393778(ps, 0, 0, src, src + slen, &tag);
+    fn_80406088(self, ps, &flag);
+    fn_8038F8CC(ps, 0);
     ((MgmV*)fn_8038FAE0())->v10(flag);
     return 0;
 }
@@ -440,7 +449,7 @@ extern "C" void* fn_8039EE38(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 84% register and stack layout of the wide-string branch (the original reloads the lookup object after the record stores)
+// NONMATCHING: 91.3% register and stack layout of the locals and initialisers (the logic of every branch is verified)
 // 0x8039EE98: sends the "Target / Command / Int Param / Float Param" record to the ViD callback; when the
 // callback reports a wide-string value (not 0 or 1) it is copied into a string, and a 0x10-byte record
 // {string, 0x15, -1, 1} is passed with the object of the lookup to its virtual slot 0x34. Returns 1.
@@ -477,27 +486,30 @@ extern "C" long fn_8039EE98(void** self) {
     fn_8038F8CC(s74, 0);
     CallCallback__3ViDFUlPv(lbl_8054DD84, 0x19FFFF, msg);
     if (p18 != 0) {
-        unsigned long r31 = (unsigned long)msg[0];
+        long r31 = msg[0];
         if (r31 != 1 && r31 != 0) {
             char s68[0xc], s80[0xc], s10[0x10];
             unsigned long len;
-            unsigned char b8;
+            volatile unsigned char b8;   // uninitialised read (the asm loads a stack byte that is never written)
             unsigned char tag;
+            void* obj;
+            MgmRec34* pr = &rec;
             fn_8039A7A4(s68);
             len = wcslen((const wchar_t*)r31);
             fn_8039A828(s68, len);
             tag = b8;
-            fn_8039A9F0(s68, 0, 0, (void*)r31, (void*)(r31 + len * 2), &tag);
+            fn_8039A9F0(s68, 0, 0, (void*)r31, (void*)((char*)r31 + len * 2), &tag);
             fn_803F3404(s10, 0x15, lbl_8054EE20);
-            fn_803962D8(&rec, s10);
+            fn_803962D8(pr, s10);
             fn_803961F8(s10, -1);
-            rec.b = 0x15;
-            rec.c = -1;
-            rec.d = 1;
+            pr->b = 0x15;
+            pr->c = -1;
+            pr->d = 1;
+            obj = p18;
             fn_803978C0(s80, s68);
-            ((MgmV*)p18)->v11(&rec, s80, 0);
+            ((MgmV*)obj)->v11(pr, s80, 0);
             fn_8039790C(s80, -1);
-            fn_803961F8(&rec, -1);
+            fn_803961F8(pr, -1);
             fn_8039A7C4(s68, 0);
         }
     }

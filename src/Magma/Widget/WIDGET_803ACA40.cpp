@@ -155,17 +155,8 @@ extern "C" void fn_803AD174(void* self, PMF_Target* obj, long a, long b) {
     (obj->*(*(PMF*)((char*)self + 0x18)))(a, b);
 }
 
-// NONMATCHING: 86.0% the zero loop over 0x1D0 bytes is a bdnz loop in the original (not reproduced: speed mode unrolls counted for-loops and a do-while keeps subi/bne), and the entry copies differ in register choice
+// NONMATCHING: 87.5% logic verified block by block; the zero loop is a bdnz in the original but speed mode unrolls it 2x here; the table copies (0x803ACBF8 entries from lbl_8042DF28/F7C/F70/F94/F88) and the first vt / call-argument evaluation order differ in register choice
 // ---- 0x803ACBF8: static initialiser of the widget TU (class descriptor, registrar object, objects, chains)
-static inline void copy_tri_split(Tri* d, const Tri* s) {
-    unsigned long a = s->a;
-    unsigned long b = s->b;
-    d->a = a;
-    d->b = b;
-    unsigned long c = s->c;
-    d->c = c;
-}
-
 extern "C" void fn_803ACBF8() {
     lbl_8053FDF0.name = lbl_80498FD0;
     lbl_8053FDF0.idptr = &lbl_8054D890;
@@ -184,17 +175,18 @@ extern "C" void fn_803ACBF8() {
     lbl_8053FE20.vt = lbl_80498FA0;
     __register_global_object(&lbl_8053FE20, (void*)fn_803AD058, lbl_8053FE14);
 
-    void* vt = lbl_80498FB0;
     Ent28* e = lbl_8053FE40;
+    void* vt = lbl_80498FB0;
     e->vt = vt;
     e->w4 = 0;
     e->w8 = 0;
     {
-        unsigned long a = lbl_8042DF28.a;
-        unsigned long b = lbl_8042DF28.b;
+        Tri* s0 = &lbl_8042DF28;
+        unsigned long a = s0->a;
+        unsigned long b = s0->b;
         e->ta.a = a;
         e->ta.b = b;
-        unsigned long c = lbl_8042DF28.c;
+        unsigned long c = s0->c;
         e->ta.c = c;
         e->tb.a = a;
         e->tb.b = b;
@@ -204,14 +196,14 @@ extern "C" void fn_803ACBF8() {
     e[1].vt = vt;
     e[1].w4 = 0x28;
     e[1].w8 = 0;
-    copy_tri_split(&e[1].ta, &lbl_80498F7C);
-    copy_tri_split(&e[1].tb, &lbl_80498F70);
+    e[1].ta = lbl_80498F7C;
+    e[1].tb = lbl_80498F70;
     e[1].b24 = 0;
     e[2].vt = vt;
     e[2].w4 = 0x27;
     e[2].w8 = 0;
-    copy_tri_split(&e[2].ta, &lbl_80498F94);
-    copy_tri_split(&e[2].tb, &lbl_80498F88);
+    e[2].ta = lbl_80498F94;
+    e[2].tb = lbl_80498F88;
     e[2].b24 = 0;
 
     Big* bp = &lbl_8053FEB8;
@@ -222,21 +214,22 @@ extern "C" void fn_803ACBF8() {
     {
         char* p = (char*)bp + 0xC;
         long n = 0x3A;
-        do {
+        while (n-- != 0) {
             *(unsigned long*)(p + 4) = 0;
             p += 8;
             *(unsigned long*)p = 0;
-        } while (--n != 0);
+        }
     }
-    lbl_8053FEB8.b1E0 = 0;
-    lbl_8053FEB8.b1E1 = 0;
-    lbl_8053FEB8.b1E2 = 0;
+    Big* g = &lbl_8053FEB8;
+    g->b1E0 = 0;
+    g->b1E1 = 0;
+    g->b1E2 = 0;
     {
         unsigned long i = 0;
         Ent28* a = lbl_8053FE40;
         Ent28* b = lbl_8053FE40;
         do {
-            if (a->w4 != 0) fn_803F0E08(&lbl_8053FEB8, b);
+            if (a->w4 != 0) fn_803F0E08(bp, b);
             a++;
             b++;
             i++;

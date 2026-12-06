@@ -68,7 +68,7 @@ extern "C" long fn_803DA7D4(void* self) {
 }
 
 // 0x803DA824: event 0xB; then the walk asks each entry's s18(self)
-// NONMATCHING: 88.5% MSL-style iterator copies: stack slots and frame size differ (0x20 vs 0x30-0x40 range)
+// NONMATCHING: 88.7% MSL-style iterator copies: the original keeps a separate rend() temp and copy (frame 0x40), not reproduced
 extern "C" long fn_803DA824(void* self) {
     if (fn_803A00FC(self, 11, 0)) return 1;
     Vec* list = *(Vec**)((char*)self + 0x30);
@@ -78,8 +78,9 @@ extern "C" long fn_803DA824(void* self) {
         It C = E;
         It D = C;
         while (D.p != (*(Vec**)((char*)self + 0x30))->data) {
-            D.g = D.p - 1;
-            void* it = *D.g;
+            It Q = D;
+            Q.g = Q.p - 1;
+            void* it = *Q.g;
             long handled = 0;
             if (BYTE(it, 0xc) && ((V1*)it)->s18(self)) handled = 1;
             if (handled) return 1;
@@ -90,7 +91,7 @@ extern "C" long fn_803DA824(void* self) {
 }
 
 // 0x803DA92C: event 0xC; then the walk asks each entry's s19(self)
-// NONMATCHING: 88.5% MSL-style iterator copies: stack slots and frame size differ (0x20 vs 0x30-0x40 range)
+// NONMATCHING: 88.7% MSL-style iterator copies: the original keeps a separate rend() temp and copy (frame 0x40), not reproduced
 extern "C" long fn_803DA92C(void* self) {
     if (fn_803A00FC(self, 12, 0)) return 1;
     Vec* list = *(Vec**)((char*)self + 0x30);
@@ -100,8 +101,9 @@ extern "C" long fn_803DA92C(void* self) {
         It C = E;
         It D = C;
         while (D.p != (*(Vec**)((char*)self + 0x30))->data) {
-            D.g = D.p - 1;
-            void* it = *D.g;
+            It Q = D;
+            Q.g = Q.p - 1;
+            void* it = *Q.g;
             long handled = 0;
             if (BYTE(it, 0xc) && ((V1*)it)->s19(self)) handled = 1;
             if (handled) return 1;
@@ -112,7 +114,7 @@ extern "C" long fn_803DA92C(void* self) {
 }
 
 // 0x803DAA34: event 0xD; then the walk asks each entry's s20(self)
-// NONMATCHING: 88.5% MSL-style iterator copies: stack slots and frame size differ (0x20 vs 0x30-0x40 range)
+// NONMATCHING: 88.7% MSL-style iterator copies: the original keeps a separate rend() temp and copy (frame 0x40), not reproduced
 extern "C" long fn_803DAA34(void* self) {
     if (fn_803A00FC(self, 13, 0)) return 1;
     Vec* list = *(Vec**)((char*)self + 0x30);
@@ -122,8 +124,9 @@ extern "C" long fn_803DAA34(void* self) {
         It C = E;
         It D = C;
         while (D.p != (*(Vec**)((char*)self + 0x30))->data) {
-            D.g = D.p - 1;
-            void* it = *D.g;
+            It Q = D;
+            Q.g = Q.p - 1;
+            void* it = *Q.g;
             long handled = 0;
             if (BYTE(it, 0xc) && ((V1*)it)->s20(self)) handled = 1;
             if (handled) return 1;
@@ -134,7 +137,7 @@ extern "C" long fn_803DAA34(void* self) {
 }
 
 // 0x803DAB3C: event 0xE; then the walk asks each entry's s21(self)
-// NONMATCHING: 88.5% MSL-style iterator copies: stack slots and frame size differ (0x20 vs 0x30-0x40 range)
+// NONMATCHING: 88.7% MSL-style iterator copies: the original keeps a separate rend() temp and copy (frame 0x40), not reproduced
 extern "C" long fn_803DAB3C(void* self) {
     if (fn_803A00FC(self, 14, 0)) return 1;
     Vec* list = *(Vec**)((char*)self + 0x30);
@@ -144,8 +147,9 @@ extern "C" long fn_803DAB3C(void* self) {
         It C = E;
         It D = C;
         while (D.p != (*(Vec**)((char*)self + 0x30))->data) {
-            D.g = D.p - 1;
-            void* it = *D.g;
+            It Q = D;
+            Q.g = Q.p - 1;
+            void* it = *Q.g;
             long handled = 0;
             if (BYTE(it, 0xc) && ((V1*)it)->s21(self)) handled = 1;
             if (handled) return 1;

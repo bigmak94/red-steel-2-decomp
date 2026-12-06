@@ -29,7 +29,8 @@ extern char lbl_80497260[], lbl_8049722C[], lbl_804971F8[], lbl_804971C4[], lbl_
 extern char lbl_8049715C[], lbl_80497434[], lbl_80497400[], lbl_804973CC[], lbl_80497128[];
 extern char lbl_8053F348[], lbl_8053F32C[], lbl_8053F310[], lbl_8053F2F4[], lbl_8053F2D8[];
 extern char lbl_8053F2BC[], lbl_8053F444[], lbl_8053F428[], lbl_8053F40C[], lbl_8053F2A0[];
-extern char lbl_804484C4[], lbl_80448058[], lbl_8054EE20[];
+extern char lbl_804484C4[], lbl_80448058[];
+extern unsigned char lbl_8054EE20;
 extern void (*lbl_8054DA1C)(void*);            // Magma delete hook
 
 typedef void* (*VFn4)(void*, void*, void*, long);
@@ -38,8 +39,7 @@ typedef void* (*VFn2)(void*, void*);
 
 // ---- class kit ctor: base ctor, vptr, one word copied from *src into +8 (72 bytes)
 // 0x80396A60
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396A60(void* self, unsigned long* src) {
+extern "C" void* fn_80396A60(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_80497260;
@@ -58,8 +58,7 @@ extern "C" void* fn_80396AA8(void* self, short del) {
     return self;
 }
 // 0x80396B30
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396B30(void* self, unsigned long* src) {
+extern "C" void* fn_80396B30(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_8049722C;
@@ -78,8 +77,7 @@ extern "C" void* fn_80396B78(void* self, short del) {
     return self;
 }
 // 0x80396C00
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396C00(void* self, unsigned long* src) {
+extern "C" void* fn_80396C00(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_804971F8;
@@ -98,8 +96,7 @@ extern "C" void* fn_80396C48(void* self, short del) {
     return self;
 }
 // 0x80396CD0
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396CD0(void* self, unsigned long* src) {
+extern "C" void* fn_80396CD0(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_804971C4;
@@ -118,8 +115,7 @@ extern "C" void* fn_80396D18(void* self, short del) {
     return self;
 }
 // 0x80396DA0
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396DA0(void* self, unsigned long* src) {
+extern "C" void* fn_80396DA0(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_80497190;
@@ -138,8 +134,7 @@ extern "C" void* fn_80396DE8(void* self, short del) {
     return self;
 }
 // 0x80396E70
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396E70(void* self, unsigned long* src) {
+extern "C" void* fn_80396E70(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_8049715C;
@@ -158,8 +153,7 @@ extern "C" void* fn_80396EB8(void* self, short del) {
     return self;
 }
 // 0x80396F40
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_80396F40(void* self, unsigned long* src) {
+extern "C" void* fn_80396F40(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_80497434;
@@ -178,8 +172,7 @@ extern "C" void* fn_80396F88(void* self, short del) {
     return self;
 }
 // 0x80397010: byte field at +8 (72 bytes)
-// NONMATCHING: 76.9% vtable address in r4 and the vptr store scheduled after the byte store
-extern "C" void* fn_80397010(void* self, unsigned char* src) {
+extern "C" void* fn_80397010(void* self, const unsigned char* src) {
     fn_803965B0(self);
     unsigned char v = *src;
     *(void**)self = lbl_80497400;
@@ -198,8 +191,7 @@ extern "C" void* fn_80397058(void* self, short del) {
     return self;
 }
 // 0x803970E0
-// NONMATCHING: 98.5% vtable address in r4 (original r3); the vptr/field store order differs
-extern "C" void* fn_803970E0(void* self, unsigned long* src) {
+extern "C" void* fn_803970E0(void* self, const unsigned long* src) {
     fn_803965B0(self);
     unsigned long v = *src;
     *(void**)self = lbl_804973CC;
@@ -218,16 +210,29 @@ extern "C" void* fn_80397128(void* self, short del) {
     return self;
 }
 // ---- 0x803971B0: dispatch on the element kind (switch with fall-through, 1028 bytes)
+// NONMATCHING: 99.8% stack slot order of the temporaries only (same size and instructions)
 struct Temp16 { unsigned char b[0x10]; };
-extern "C" void fn_803971B0(long arg1, long arg2, long arg3, long arg4, float farg0) {
+// Virtual slots by byte offset: slot = (offset - 8) / 4 (CodeWarrior vtable has two header words).
+struct MgmVObj {
+    virtual void* v0(); virtual void* v1(); virtual void* v2(); virtual void* v3(); virtual void* v4();
+    virtual void* v5(); virtual void* v6(); virtual void* v7(); virtual void* v8(); virtual void* v9();
+    virtual void* v10();
+    virtual void* v11(void* a, void* b, long c);   // offset 0x34
+    virtual void* v12(); virtual void* v13();
+    virtual void* v14(void* a);                    // offset 0x40
+};
+struct Buf80 { unsigned char b[0x80]; };
+extern "C" void fn_803971B0(long a0, long arg1, long arg2, long arg3, long arg4, float farg0) {
     float sp8 = farg0;
+    char* base = lbl_80448058;
     void* obj = fn_803953B0();
-    Temp16 t1, t2, t3, t4, t5, t6, t7, t8, t9, t10;
-    unsigned char f1[8], f2[8], f3[8], f4[8];
+    Buf80 s1, s2, s3;
+    unsigned char f1[0x10], f2[0x10], f3[0x10], f4[0x10];
+    Temp16 t1, t2, t3, t4, t5, t6, t7, t9, t10;
     if (obj != 0) {
         switch (arg2) {
         case 0x1F:
-            fn_80396190(&t1, arg2, -1, lbl_8054EE20, 0);
+            fn_80396190(&t1, arg2, -1, &lbl_8054EE20, 0);
             fn_803975B4(obj, &t1, &sp8);
             fn_803961F8(&t1, -1);
             return;
@@ -235,84 +240,83 @@ extern "C" void fn_803971B0(long arg1, long arg2, long arg3, long arg4, float fa
         case 0x32:
         case 0x35:
             if (arg4 == 1) {
-                fn_80396190(&t2, arg2, -1, lbl_8054EE20, 0);
+                fn_80396190(&t2, arg2, -1, &lbl_8054EE20, 0);
                 fn_80397620(f1, &sp8);
-                ((VFn4)VSLOT(obj, 13))(obj, &t2, f1, 1);
+                ((MgmVObj*)obj)->v11(&t2, f1, 1);
                 fn_803EFF80(f1, 0);
                 fn_803961F8(&t2, -1);
                 return;
             }
             if (arg4 == 2) {
-                fn_80396190(&t3, arg2, -1, lbl_8054EE20, 0);
-                ((VFn2)VSLOT(obj, 16))(obj, &t3);
+                fn_80396190(&t3, arg2, -1, &lbl_8054EE20, 0);
+                ((MgmVObj*)obj)->v14(&t3);
                 fn_803961F8(&t3, -1);
                 return;
             }
-            fn_80396190(&t4, arg2, -1, lbl_8054EE20, 0);
+            fn_80396190(&t4, arg2, -1, &lbl_8054EE20, 0);
             fn_803975B4(obj, &t4, &sp8);
             fn_803961F8(&t4, -1);
             return;
         case 0xC:
             if ((unsigned long)(arg3 - 0xB) <= 5UL) {
                 if (arg4 == 1) {
-                    fn_80396190(&t5, arg2, arg3, lbl_8054EE20, 0);
+                    fn_80396190(&t5, arg2, arg3, &lbl_8054EE20, 0);
                     fn_80397620(f2, &sp8);
-                    ((VFn4)VSLOT(obj, 13))(obj, &t5, f2, 1);
+                    ((MgmVObj*)obj)->v11(&t5, f2, 1);
                     fn_803EFF80(f2, 0);
                     fn_803961F8(&t5, -1);
                 } else if (arg4 == 2) {
-                    fn_80396190(&t6, arg2, arg3, lbl_8054EE20, 0);
-                    ((VFn2)VSLOT(obj, 16))(obj, &t6);
+                    fn_80396190(&t6, arg2, arg3, &lbl_8054EE20, 0);
+                    ((MgmVObj*)obj)->v14(&t6);
                     fn_803961F8(&t6, -1);
                 } else {
-                    fn_80396190(&t7, arg2, arg3, lbl_8054EE20, 0);
+                    fn_80396190(&t7, arg2, arg3, &lbl_8054EE20, 0);
                     fn_803975B4(obj, &t7, &sp8);
                     fn_803961F8(&t7, -1);
                 }
             } else {
-                fn_8003C590(&t8, lbl_80448058 + 0x2FC, arg1, arg2, arg3);
-                fn_800D196C(&t8);
+                fn_8003C590(&s1, base + 0x2FC, arg1, arg2, arg3);
+                fn_800D196C(&s1);
             }
             /* fall through */
         case 0x22:
             if ((unsigned long)(arg3 - 0xB) <= 1UL) {
                 if (arg4 == 1) {
-                    fn_80396190(&t9, arg2, arg3, lbl_8054EE20, 0);
+                    fn_80396190(&t9, arg2, arg3, &lbl_8054EE20, 0);
                     fn_80397620(f3, &sp8);
-                    ((VFn4)VSLOT(obj, 13))(obj, &t9, f3, 1);
+                    ((MgmVObj*)obj)->v11(&t9, f3, 1);
                     fn_803EFF80(f3, 0);
                     fn_803961F8(&t9, -1);
                     return;
                 }
                 if (arg4 == 2) {
-                    fn_80396190(&t10, arg2, arg3, lbl_8054EE20, 0);
-                    ((VFn2)VSLOT(obj, 16))(obj, &t10);
+                    fn_80396190(&t10, arg2, arg3, &lbl_8054EE20, 0);
+                    ((MgmVObj*)obj)->v14(&t10);
                     fn_803961F8(&t10, -1);
                     return;
                 }
-                fn_80396190(&t1, arg2, arg3, lbl_8054EE20, 0);
+                fn_80396190(&t1, arg2, arg3, &lbl_8054EE20, 0);
                 fn_803975B4(obj, &t1, &sp8);
                 fn_803961F8(&t1, -1);
                 return;
             }
-            fn_8003C590(&t2, lbl_80448058 + 0x378, arg1, arg2, arg3);
-            fn_800D196C(&t2);
+            fn_8003C590(&s2, base + 0x378, arg1, arg2, arg3);
+            fn_800D196C(&s2);
             return;
         default:
-            fn_8003C590(&t3, lbl_80448058 + 0x400, arg1, arg2);
-            fn_800D196C(&t3);
+            fn_8003C590(&s3, base + 0x400, arg1, arg2);
+            fn_800D196C(&s3);
             break;
         }
     }
 }
 
-// NONMATCHING: 99.6% register allocation only
 // 0x803975B4: build a float temp, virtual call slot 0x34 with (a, temp, 0), drop the temp
 extern "C" void* fn_803975B4(void* self, void* a, const float* f) {
     void* tmp[2];
     void* r;
     fn_80397620(tmp, f);
-    r = ((VFn4)VSLOT(self, 13))(self, a, tmp, 0);
+    r = ((MgmVObj*)self)->v11(a, tmp, 0);
     fn_803EFF80(tmp, 0);
     return r;
 }
@@ -336,13 +340,12 @@ extern "C" void* fn_80397670(void* self, short del) {
     return self;
 }
 // 0x803976F8: wide-string argument (252 bytes)
-// NONMATCHING: 95.7% stack layout of the temporaries; the byte copy from the uninitialised local is kept as is
 extern "C" void fn_803976F8(long a0, long arg1, long arg2, long a3, const unsigned short* s) {
-    unsigned char sp8;
-    unsigned char spC;
-    unsigned char sp10[0x10];
+    unsigned char sp30[0x80];
     unsigned char sp20[0x10];
-    unsigned char sp30[0x10];
+    unsigned char sp10[0x10];
+    unsigned long spCw;
+    volatile unsigned char sp8;
     unsigned long len;
     void* obj = fn_803953B0();
     if (obj != 0) {
@@ -350,9 +353,9 @@ extern "C" void fn_803976F8(long a0, long arg1, long arg2, long a3, const unsign
             fn_8039A7A4(sp20);
             len = wcslen(s);
             fn_8039A828(sp20, len);
-            spC = sp8;
-            fn_8039A9F0(sp20, 0, 0, s, (const unsigned short*)((const char*)s + len * 2), &spC);
-            fn_80396190(sp10, arg2, -1, lbl_8054EE20, 0);
+            *(unsigned char*)&spCw = sp8;
+            fn_8039A9F0(sp20, 0, 0, s, (const unsigned short*)((const char*)s + len * 2), (unsigned char*)&spCw);
+            fn_80396190(sp10, arg2, -1, &lbl_8054EE20, 0);
             fn_80397854(obj, sp10, sp20);
             fn_803961F8(sp10, -1);
             fn_8039A7C4(sp20, 0);
@@ -370,13 +373,12 @@ extern "C" void* fn_803977F4(void* self, short del) {
     }
     return self;
 }
-// NONMATCHING: 99.4% register allocation only
 // 0x80397854: temp built by fn_803978C0 from b, virtual call slot 0x34 with (a, temp, 0), temp dtor with -1
 extern "C" void* fn_80397854(void* self, void* a, void* b) {
-    void* tmp[2];
+    unsigned char tmp[0x20];
     void* r;
     fn_803978C0(tmp, b);
-    r = ((VFn4)VSLOT(self, 13))(self, a, tmp, 0);
+    r = ((MgmVObj*)self)->v11(a, tmp, 0);
     fn_8039790C(tmp, -1);
     return r;
 }

@@ -159,7 +159,7 @@ extern "C" void* fn_803CF66C(void* self, F4* a, Iface* other) {
 }
 
 // 0x803CF724: static initialiser of the widget TU (class descriptors, registrars, element table, flags)
-// NONMATCHING: 81.4% the zero loop is a do-while (unrolling avoided), the element table keeps its copies in other registers, the name+9 argument is evaluated after the object address
+// NONMATCHING: 84.8% the zero loop lacks the CTR form (bdnz), the element table's first-element base address and the dead Trio copy are in other registers/order, the name+9 argument is computed after the object address (this-last member call in the original); logic verified block by block
 extern "C" void fn_803CF724() {
     lbl_80543378.name = (const char*)lbl_8049B0DC;
     lbl_80543378.idptr = lbl_8054D940;
@@ -178,13 +178,14 @@ extern "C" void fn_803CF724() {
     __register_global_object(lbl_805433A8, (void*)fn_803CFEC4, lbl_8054339C);
 
     void* v9 = lbl_8049B088;
-    Trio T = lbl_8042DF28;
     lbl_805433C8[0].vt = v9;
     lbl_805433C8[0].a4 = 0;
     lbl_805433C8[0].a8 = 0;
+    Trio T = lbl_8042DF28;
     lbl_805433C8[0].v = T;
     lbl_805433C8[0].w = T;
     lbl_805433C8[0].b24 = 0;
+    { Trio dead = T; (void)dead; }
     lbl_805433C8[1].vt = v9;
     lbl_805433C8[1].a4 = 0x21;
     lbl_805433C8[1].a8 = 0;
@@ -210,30 +211,34 @@ extern "C" void fn_803CF724() {
     big->n0c = 0;
     lbl_80543468.vt = lbl_8049CAC8;
     long* q = &big->n0c;
-    int cnt = 0x3a;
+    unsigned long cnt = 0x3a;
     do { q[1] = 0; q += 2; *q = 0; } while (--cnt);
     lbl_80543468.body[0x1d0] = 0;
     lbl_80543468.body[0x1d1] = 0;
     lbl_80543468.body[0x1d2] = 0;
     Entry28* e = lbl_805433C8;
-    for (int i = 0; i < 4; i++, e++) {
-        if (e->a4) fn_803F0E08(big, e);
+    Entry28* a = lbl_805433C8;
+    for (int i = 0; i < 4; i++, e++, a++) {
+        if (e->a4) fn_803F0E08(big, a);
     }
 
     if (!lbl_8054ED80) {
-        fn_8040085C(lbl_80543658, 0xc, 0, 0x20, (const char*)lbl_8049B0DC + 9);
+        const char* nm = (const char*)lbl_8049B0DC + 9;
+        fn_8040085C(lbl_80543658, 0xc, 0, 0x20, nm);
         *(void**)lbl_80543658 = lbl_8049B018;
         __register_global_object(lbl_80543658, (void*)fn_803CFE58, lbl_8054364C);
         lbl_8054ED80 = 1;
     }
     if (!lbl_8054ED81) {
-        fn_8040085C(lbl_80543680, 0x18, 0, 0x20, (const char*)lbl_8049B0DC + 9);
+        const char* nm = (const char*)lbl_8049B0DC + 9;
+        fn_8040085C(lbl_80543680, 0x18, 0, 0x20, nm);
         *(void**)lbl_80543680 = lbl_8049B048;
         __register_global_object(lbl_80543680, (void*)fn_803CFDEC, lbl_80543674);
         lbl_8054ED81 = 1;
     }
     if (!lbl_8054EC9D) {
-        fn_8040085C(lbl_805403B0, 0xc, 0, 0x20, (const char*)lbl_8049B0DC + 9);
+        const char* nm = (const char*)lbl_8049B0DC + 9;
+        fn_8040085C(lbl_805403B0, 0xc, 0, 0x20, nm);
         *(void**)lbl_805403B0 = lbl_80499188;
         __register_global_object(lbl_805403B0, (void*)fn_803AFBFC, lbl_8054369C);
         lbl_8054EC9D = 1;

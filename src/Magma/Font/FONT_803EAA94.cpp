@@ -1,3 +1,4 @@
+#pragma use_lmw_stmw off
 // Magma font objects (packet D0706): allocate-or-construct factories over the Magma allocator
 // (a gate byte at +8 of a static object selects fn_80400B98 or the Magma allocation hook lbl_8054DA18),
 // the class vptr stores of each font class, and two token dispatchers. Speed mode (default "magma" profile).
@@ -86,18 +87,20 @@ extern "C" void fn_803EAB9C() { fn_803A5D40(lbl_8054EB30); }
 
 // 0x803EABA4: token dispatch over a stack {tok, a, v[15], n, 1, -1}: the top token v[n-1] selects virtual slot
 // 0x8C..0xAC of self; no match refills the stack with fn_803E2984 and loops. Returns 0 when the stack is empty.
-// NONMATCHING: 89% register assignment (the original keeps self in r30 and the token base in r21)
+// NONMATCHING: 96.5% register assignment of the keys and a constant placement (logic verified block by block)
 extern "C" void* fn_803EABA4(void* self, unsigned long arg) {
     struct Stk { unsigned long tok; unsigned long a; unsigned long v[15]; long n; long k1; long km1; };
+    Disp1* d = (Disp1*)self;
     Stk s;
-    s.tok = lbl_80550F38;
+    unsigned long k0 = lbl_80550F38;
+    s.tok = k0;
     s.a = arg;
-    s.v[0] = arg;
     s.k1 = 1;
     s.km1 = -1;
-    s.n = 1;
+    s.v[0] = arg;
+    long i = 0; i++;
+    s.n = s.n = i;;
     unsigned long* v = s.v;
-    unsigned long k0 = lbl_80550F38;
     unsigned long k1 = lbl_80550F48;
     unsigned long k2 = lbl_80550F58;
     unsigned long k3 = lbl_80550F50;
@@ -106,10 +109,9 @@ extern "C" void* fn_803EABA4(void* self, unsigned long arg) {
     unsigned long k6 = lbl_80550F60;
     unsigned long k7 = lbl_80550F40;
     unsigned long k8 = lbl_80550F78;
-    Disp1* d = (Disp1*)self;
     long n = s.n;
     while (n != 0) {
-        unsigned long t = v[n - 1];
+        unsigned long t = *(unsigned long*)((char*)v + (n - 1) * 4);
         if (t == k0) return d->v33();
         if (t == k1) return d->v34();
         if (t == k2) return d->v35();
@@ -243,7 +245,7 @@ extern "C" void* fn_803EB188() {
 
 // 0x803EB21C: token dispatch like fn_803EABA4 over 12 slots (0xBC..0xE8) of self; the result r gets a sub-object at
 // +8 (fn_803EA1BC of self and the sub-object of r slot 0), then its slot 0x2C is called with r
-// NONMATCHING: 92.7% register assignment of the stack machine (self in r30, result in r31 in the original)
+// NONMATCHING: 94.9% register assignment of the stack machine (self in r30, result in r31 in the original)
 extern "C" void* fn_803EB21C(void* self, unsigned long arg) {
     struct Stk { unsigned long tok; unsigned long a; unsigned long v[15]; long n; long k1; long km1; };
     void* r = 0;

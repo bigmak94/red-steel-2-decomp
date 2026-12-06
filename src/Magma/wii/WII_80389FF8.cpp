@@ -396,17 +396,18 @@ extern "C" void fn_8038AA24(void* s) {
 }
 
 // Size table pass: sums and maxima of the six table rows into the object; allocates the 16 KB-unit buffer.
-// NONMATCHING: 84% register allocation and the flag byte (subic/subfe form); row sums are right
+// NONMATCHING: 88.8% register allocation of the loop counters, the mulli 6*0xe0 folded to 0x540 (target keeps two mulli), clrlwi on the flag byte; all branch layouts and the row sums match the asm
 extern "C" void fn_8038AA64(void* s, void* p) {
     unsigned long off;
     if (p != 0) {
-        WL(s, 0x60) = 0;
+        off = 0;
         unsigned long flag = TBL(0);
-        WB(s, 0x68) = (flag != 0);
+        WL(s, 0x60) = off;
+        WB(s, 0x68) = flag ? 1 : 0;
         for (off = 0; off < 24; off += 4) {
             unsigned long v;
-            if (TBL(0x4c + off) == 0) v = TBL(4 + off);
-            else v = 1;
+            if (TBL(0x4c + off) != 0) v = 1;
+            else v = TBL(4 + off);
             WL(s, 0x60) += v;
         }
         WL(s, 0x58) = 0;
@@ -427,7 +428,8 @@ extern "C" void fn_8038AA64(void* s, void* p) {
         }
         if (WL(s, 0x4c) == 0) {
             unsigned long t = WL(s, 0x5c) * 6;
-            WL(s, 0x64) = (t * 0xe0 + 31) & ~31UL;
+            unsigned long u = t * 0xe0;
+            WL(s, 0x64) = (u + 31) & ~31UL;
             WL(s, 0x4c) = (unsigned long)fn_800401B0(lbl_804A807C, WL(s, 0x64), 32, 2);
             memset_generic((void*)WL(s, 0x4c), 0, WL(s, 0x64));
         }

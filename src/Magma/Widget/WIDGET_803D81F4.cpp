@@ -123,7 +123,7 @@ extern "C" void* fn_803D8360(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 84.6% the element stores and the zeroing loop are scheduled differently (stwu/bdnz, register order)
+// NONMATCHING: 86.2% the original keeps 4 callee-saved registers (r28 = call pointer, r29 = test pointer) and zeroes the 0x3A pairs with a CTR loop (bdnz); the do-while gives subi/bne, and a for loop is unrolled
 // ---- 0x803D83C8: static initialiser of the TU (class descriptor, two registrar objects, the member-table
 // objects, the zeroed table and two guarded registrations)
 extern "C" void fn_803D83C8() {
@@ -152,21 +152,22 @@ extern "C" void fn_803D83C8() {
     __register_global_object(lbl_80543CF8, (void*)fn_803D8734, lbl_80543CEC);
 
     // two 0x28-byte member-table entries
-    lbl_80543D18[0].vptr = lbl_8049B548;
-    lbl_80543D18[0].f4 = 0;
-    lbl_80543D18[0].f8 = 0;
+    Elem28* e = lbl_80543D18;
+    e->vptr = lbl_8049B548;
+    e->f4 = 0;
+    e->f8 = 0;
     {
-        unsigned long a = lbl_8042DF28[0], b = lbl_8042DF28[1], c = lbl_8042DF28[2];
-        lbl_80543D18[0].pm1[0] = a; lbl_80543D18[0].pm1[1] = b; lbl_80543D18[0].pm1[2] = c;
-        lbl_80543D18[0].pm2[0] = a; lbl_80543D18[0].pm2[1] = b; lbl_80543D18[0].pm2[2] = c;
+        unsigned long a = lbl_8042DF28[0], b = lbl_8042DF28[1];
+        e->pm1[0] = a; e->pm1[1] = b; e->pm1[2] = lbl_8042DF28[2];
+        e->pm2[0] = a; e->pm2[1] = b; e->pm2[2] = lbl_8042DF28[2];
     }
-    lbl_80543D18[0].flag = 0;
-    lbl_80543D18[1].vptr = lbl_8049B548;
-    lbl_80543D18[1].f4 = 0x3D;
-    lbl_80543D18[1].f8 = 0;
-    for (int i = 0; i < 3; i++) lbl_80543D18[1].pm1[i] = lbl_8049B52C[i];
-    for (int i = 0; i < 3; i++) lbl_80543D18[1].pm2[i] = lbl_8049B520[i];
-    lbl_80543D18[1].flag = 0;
+    e->flag = 0;
+    e[1].vptr = lbl_8049B548;
+    e[1].f4 = 0x3D;
+    e[1].f8 = 0;
+    for (int i = 0; i < 3; i++) e[1].pm1[i] = lbl_8049B52C[i];
+    for (int i = 0; i < 3; i++) e[1].pm2[i] = lbl_8049B520[i];
+    e[1].flag = 0;
 
     // the object at lbl_80543D68: zeroed words from +0x10 (0x3A pairs), flag bytes, then the member-table entries
     lbl_80543D68.f4 = 0;
@@ -175,7 +176,7 @@ extern "C" void fn_803D83C8() {
     lbl_80543D68.vptr = lbl_8049CAC8;
     {
         unsigned long* w = (unsigned long*)((char*)&lbl_80543D68 + 0xC);
-        int n = 0x3A;
+        unsigned long n = 0x3A;
         do {
             w[1] = 0;
             w += 2;
@@ -236,13 +237,11 @@ extern "C" unsigned char fn_803D8814(void* self) { return *((unsigned char*)self
 // calls the runtime's pointer-to-member stub (fn_802A61B4 / __ptmf_scall); the C++ form below is the closest expression.
 struct MgmPmfHost;
 typedef void (MgmPmfHost::*MgmPmf3)(void*, void*);
-// NONMATCHING: 44% the original calls the runtime stub fn_802A61B4 (this in r4, r12 = self+0xc); a C member call puts this in r3
-extern "C" void fn_803D881C(void* a1, char* self, MgmPmfHost* obj, void* a4) {
-    MgmPmf3 p = *(MgmPmf3*)(self + 0xc);
-    (obj->*p)(a1, a4);
+// NONMATCHING: 99.6% same shape as fn_803BA748 (pmf at holder+0xc, the original calls the stub fn_802A61B4, this build __ptmf_scall)
+extern "C" void fn_803D881C(MgmPmfHost* host, char* holder, void* a, void* b) {
+    (host->*(*(MgmPmf3*)(holder + 0xc)))(a, b);
 }
-// NONMATCHING: 59% calls __ptmf_scall (this in r3, r12 = self+0x18); the C member call is the closest form (as fn_803BA77C)
-extern "C" void fn_803D8850(char* self, MgmPmfHost* obj, void* a, void* b) {
-    MgmPmf3 p = *(MgmPmf3*)(self + 0x18);
-    (obj->*p)(a, b);
+// 0x803D8850: pmf at obj+0x18 called on host with (a, b); same form as fn_803BA77C
+extern "C" void fn_803D8850(char* obj, MgmPmfHost* host, void* a, void* b) {
+    (host->*(*(MgmPmf3*)(obj + 0x18)))(a, b);
 }
