@@ -22,6 +22,8 @@ struct Ctx {                                       // argument block of fn_8040A
 };
 
 extern unsigned long lbl_805513D0;                 // class id of the class
+extern double lbl_805513B0;                        // 2^52 + 2^31 (signed int->double magic)
+extern double lbl_805513B8;                        // 2^52 (unsigned->double magic)
 extern char lbl_8049EAC8[], lbl_8049EB40[];        // vtables stored by the constructor
 extern short lbl_8054EF70[4];                      // two shorts copied into a24/a26
 extern void (*lbl_8054DA1C)(void*);                // operator delete hook of Magma (called through a pointer)
@@ -129,7 +131,6 @@ extern "C" void fn_8040A010(Hnd* self, Ctx* b) {
 }
 
 // 0x8040A0D4: interpolates between a and b by the Ctx mode (0: a, 1: linear, else: table of obj)
-// NONMATCHING: 82% register allocation and float operand order in the table branch
 extern "C" short fn_8040A0D4(void* obj, short a, short b, Ctx* c) {
     if (c->mode == 0) return a;
     int d = b - a;
@@ -141,7 +142,8 @@ extern "C" short fn_8040A0D4(void* obj, short a, short b, Ctx* c) {
     float s = c->scale * (float)(o[1] - 1);
     int idx = fn_802A61DC(s);
     float* tbl = *(float**)((char*)obj + c->mode * 4 + 8);
-    float v = (float)d * tbl[idx];
+    float t = tbl[idx];
+    float v = (float)d * t;
     return (short)(a + (int)v);
 }
 

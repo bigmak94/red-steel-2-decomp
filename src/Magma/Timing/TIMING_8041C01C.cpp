@@ -253,41 +253,37 @@ extern "C" void* fn_8041C720(Timing* self, unsigned long i) {
 }
 
 // 0x8041C790: bounding box of the nine sub-objects into out
-// NONMATCHING: 70% max-select via Pt pointers; pointer init placement and r30/r31 use differ
 extern "C" void fn_8041C790(Timing* self, Ctx* out) {
     Pt p30, p60, p48, p78, pAC, pC8, p90, pE4;
     fn_8041CA30(self, SUB(self, 0x30), out);
-    p30 = fn_8041D9E8(self, SUB(self, 0x30), out);
+    p30 = fn_8041D9E8(self, (Sub*)((char*)self + 0x30), out);
     fn_8041CA30(self, SUB(self, 0x60), out);
-    p60 = fn_8041D9E8(self, SUB(self, 0x60), out);
+    p60 = fn_8041D9E8(self, (Sub*)((char*)self + 0x60), out);
     fn_8041CA30(self, SUB(self, 0x48), out);
-    p48 = fn_8041D9E8(self, SUB(self, 0x48), out);
+    p48 = fn_8041D9E8(self, (Sub*)((char*)self + 0x48), out);
     fn_8041CA30(self, SUB(self, 0x78), out);
-    p78 = fn_8041D9E8(self, SUB(self, 0x78), out);
+    p78 = fn_8041D9E8(self, (Sub*)((char*)self + 0x78), out);
     fn_8041CA30(self, SUB(self, 0xAC), out);
-    pAC = fn_8041D9E8(self, SUB(self, 0xAC), out);
+    pAC = fn_8041D9E8(self, (Sub*)((char*)self + 0xAC), out);
     fn_8041CA30(self, SUB(self, 0xC8), out);
-    pC8 = fn_8041D9E8(self, SUB(self, 0xC8), out);
+    pC8 = fn_8041D9E8(self, (Sub*)((char*)self + 0xC8), out);
     fn_8041CA30(self, SUB(self, 0x90), out);
-    p90 = fn_8041D9E8(self, SUB(self, 0x90), out);
+    p90 = fn_8041D9E8(self, (Sub*)((char*)self + 0x90), out);
     fn_8041CA30(self, SUB(self, 0xE4), out);
-    pE4 = fn_8041D9E8(self, SUB(self, 0xE4), out);
+    pE4 = fn_8041D9E8(self, (Sub*)((char*)self + 0xE4), out);
 
-    short* m = &p30.x;
-    if (*m < p60.x) m = &p60.x;
-    if (*m < pAC.x) m = &pAC.x;
+    short* m;
+    m = p30.x < p60.x ? &p60.x : &p30.x;
+    m = *m < pAC.x ? &pAC.x : m;
     out->x0 = *m;
-    m = &p48.x;
-    if (*m < p78.x) m = &p78.x;
-    if (*m < pC8.x) m = &pC8.x;
-    out->x1 = *m;
-    m = &p30.y;
-    if (*m < p48.y) m = &p48.y;
-    if (*m < p90.y) m = &p90.y;
+    m = p30.y < p48.y ? &p48.y : &p30.y;
+    m = *m < p90.y ? &p90.y : m;
     out->y0 = *m;
-    m = &p60.y;
-    if (*m < p78.y) m = &p78.y;
-    if (*m < pE4.y) m = &pE4.y;
+    m = p48.x < p78.x ? &p78.x : &p48.x;
+    m = *m < pC8.x ? &pC8.x : m;
+    out->x1 = *m;
+    m = p60.y < p78.y ? &p78.y : &p60.y;
+    m = *m < pE4.y ? &pE4.y : m;
     out->y1 = *m;
 }
 
@@ -315,37 +311,38 @@ extern "C" void fn_8041CA30(Timing* self, Sub* sub, Ctx* out) {
 }
 
 // 0x8041CBB8: draw a sub-object with its left/top offset from the node
-// NONMATCHING: 68% Rect L copy and argument register order (self/sub/node in r28-r30 in target)
+// NONMATCHING: 94.4% register assignment of self/sub/node (target: self r28, sub r29, node r30)
 extern "C" void fn_8041CBB8(Timing* self, Sub* sub, Node* node, Ctx* out) {
     if (fn_8041B0D8(sub) == 0) return;
     Pt p = fn_8041D9E8(self, sub, out);
     Rect L;
-    L.x0 = 0; L.x1 = p.x; L.y0 = 0; L.y1 = p.y;
-    short w = (short)(node->rc.x1 - node->rc.x0);
-    short h = (short)(node->rc.y1 - node->rc.y0);
+    L.x0 = 0; L.y0 = 0; L.x1 = p.x; L.y1 = p.y;
     switch (sub->w14) {
     case 1: fn_803B6824(&L, 0, 0); break;
-    case 2: fn_803B6824(&L, (short)(w - p.x), 0); break;
-    case 3: fn_803B6824(&L, 0, (short)(h - p.y)); break;
-    case 4: fn_803B6824(&L, (short)(w - p.x), (short)(h - p.y)); break;
+    case 2: fn_803B6824(&L, (short)((short)(node->rc.x1 - node->rc.x0) - p.x), 0); break;
+    case 3: fn_803B6824(&L, 0, (short)((short)(node->rc.y1 - node->rc.y0) - p.y)); break;
+    case 4: fn_803B6824(&L, (short)((short)(node->rc.x1 - node->rc.x0) - p.x), (short)((short)(node->rc.y1 - node->rc.y0) - p.y)); break;
     }
     fn_8041D164(self, sub, &L, 0, out);
 }
 
 // 0x8041CD30: draw a sub-object (mode 1 or tiled)
-// NONMATCHING: 88% Rect init stores and the Rect field load order
+// NONMATCHING: 99.6% register assignment of w and p.y only
 extern "C" void fn_8041CD30(Timing* self, Sub* sub, Node* node, Ctx* out) {
     if (fn_8041B0D8(sub) == 0) return;
     Pt p = fn_8041D9E8(self, sub, out);
+    short py = p.y;
     Rect L;
+    L.x0 = 0; L.x1 = 0; L.y0 = 0; L.y1 = 0;
     short w = (short)(node->rc.x1 - node->rc.x0);
+    L.x1 = w;
     short h = (short)(node->rc.y1 - node->rc.y0);
-    L.x0 = 0; L.x1 = w; L.y0 = 0; L.y1 = h;
+    L.y1 = h;
     switch (sub->w14) {
-    case 5: L.y1 = p.y; L.x0 = out->x0; L.x1 = (short)(w - out->x1); break;
+    case 5: L.y1 = py; L.x0 = out->x0; L.x1 = (short)(w - out->x1); break;
     case 6: L.x1 = p.x; L.y0 = out->y0; L.y1 = (short)(h - out->y1); break;
     case 7: L.x0 = (short)(w - p.x); L.y0 = out->y0; L.y1 = (short)(h - out->y1); break;
-    case 8: L.y0 = (short)(h - p.y); L.x0 = out->x0; L.x1 = (short)(w - out->x1); break;
+    case 8: L.y0 = (short)(h - py); L.x0 = out->x0; L.x1 = (short)(w - out->x1); break;
     }
     if (fn_8041A908(sub) == 0) fn_8041D164(self, sub, &L, 1, out);
     else fn_8041CFE4(self, sub, &L, out);
@@ -368,11 +365,11 @@ extern "C" void fn_8041CEDC(Timing* self, Sub* sub, Node* node, Ctx* out) {
 }
 
 // 0x8041CFE4: tile a rectangle with a sub-object
-// NONMATCHING: 79% register allocation and the w/h subtraction order
+// NONMATCHING: 85% target has extra self-copies of L.x0/L.x1 after the quad draw; h extended in the inner block
 extern "C" void fn_8041CFE4(Timing* self, Sub* sub, Rect* rect, Ctx* out) {
-    Pt p = fn_8041D9E8(self, sub, out);
     short x0 = rect->x0;
     short y0 = rect->y0;
+    Pt p = fn_8041D9E8(self, sub, out);
     short x1 = (short)(x0 + p.x);
     if (x1 > rect->x1) x1 = rect->x1;
     short y1 = (short)(y0 + p.y);
@@ -381,15 +378,16 @@ extern "C" void fn_8041CFE4(Timing* self, Sub* sub, Rect* rect, Ctx* out) {
     L.x0 = x0; L.x1 = x1; L.y0 = y0; L.y1 = y1;
     if (x0 >= rect->x1) return;
     short w = (short)(x1 - x0);
-    short h = (short)(y1 - y0);
+    long h = y1 - y0;
     while (L.x0 < rect->x1) {
         if (L.x1 > rect->x1) L.x1 = rect->x1;
         if (L.y0 < rect->y1) {
+            short hs = (short)h;
             while (L.y0 < rect->y1) {
                 if (L.y1 > rect->y1) L.y1 = rect->y1;
                 fn_8041D164(self, sub, &L, 0, out);
-                L.y0 = (short)(L.y0 + h);
-                L.y1 = (short)(L.y1 + h);
+                L.y0 = (short)(L.y0 + hs);
+                L.y1 = (short)(L.y1 + hs);
             }
         }
         L.x0 = (short)(L.x0 + w);

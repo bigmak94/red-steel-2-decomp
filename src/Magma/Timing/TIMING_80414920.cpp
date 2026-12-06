@@ -1,4 +1,5 @@
 // Magma timing class helpers (packet D0774, speed mode = default "magma" profile, no extra header).
+#pragma use_lmw_stmw off
 
 // timing object: 0x1c result pointer, 0x24 sub-object, 0x28 embedded member
 struct Node {
@@ -109,7 +110,7 @@ struct VS {
 extern "C" void fn_80414B5C(Node* self, void* ctx, Seq* seq);
 extern "C" void fn_80414BF8(Node* self, void* ctx, Seq* seq);
 
-// NONMATCHING: 89% prologue (_savegpr_26 in the original, stmw here) and register order of res/e
+// NONMATCHING: 95.5% register order of res/e (the original keeps res in r28 and e in r30)
 // 0x80414920: build the result object, then walk the sequence
 extern "C" void fn_80414920(Node* self, Seq* x) {
     unsigned long tmp = x->n;
@@ -150,7 +151,6 @@ extern "C" void* fn_80414B2C(void* a) { return ((VZ*)a)->v61(); }
 extern "C" void* fn_80414B3C(void* a) { return ((VZ*)a)->v61(); }
 extern "C" void* fn_80414B4C(void* a) { return ((VZ*)a)->v61(); }
 
-// NONMATCHING: 92% prologue only (_savegpr_25 in the original, stmw here)
 // 0x80414B5C: for each element of seq: element->v5(self), then ctx->v7(self->f1c, 0, -1)
 extern "C" void fn_80414B5C(Node* self, void* ctx, Seq* seq) {
     unsigned long n = seq->n;
@@ -161,7 +161,7 @@ extern "C" void fn_80414B5C(Node* self, void* ctx, Seq* seq) {
     }
 }
 
-// NONMATCHING: 89% prologue (_savegpr_25 in the original, stmw here)
+// NONMATCHING: 98.4% one extra nop after the search-loop branch (goto form); counter registers differ
 // 0x80414BF8: two sequence passes plus a search of the element table per (i, j)
 extern "C" void fn_80414BF8(Node* self, void* ctx, Seq* seq) {
     unsigned long n = seq->n;
@@ -175,14 +175,16 @@ extern "C" void fn_80414BF8(Node* self, void* ctx, Seq* seq) {
         unsigned long c3 = (unsigned long)((VS*)seq)->v17(i);
         for (unsigned long j = 0; j < c3; j++) {
             unsigned long key = (unsigned long)((VS*)seq)->v19(j, i);
-            long idx = -1;
             unsigned char cnt = (unsigned char)seq->n;
+            long idx;
             for (unsigned char k = 0; k < cnt; k++) {
                 if ((unsigned long)seq->arr[k] == key) {
                     idx = k;
-                    break;
+                    goto found;
                 }
             }
+            idx = -1;
+found:
             ((VC*)ctx)->v13(i, idx);
         }
     }
@@ -206,7 +208,7 @@ extern "C" void* fn_80414D80(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 88% prologue (_savegpr_27 in the original) and loop counter/offset increment order
+// NONMATCHING: 99.2% loop increment order (the original bumps the counter before the byte offset)
 // 0x80414DD0: for each element of ctx (0x10 array, 0x14 count): element->v4(self)
 extern "C" void fn_80414DD0(void* self, CtxA* ctx) {
     long n = ctx->n;
@@ -216,7 +218,7 @@ extern "C" void fn_80414DD0(void* self, CtxA* ctx) {
     }
 }
 
-// NONMATCHING: 88% prologue (_savegpr_27 in the original) and loop counter/offset increment order
+// NONMATCHING: 99.2% loop increment order (the original bumps the counter before the byte offset)
 // 0x80414E40: same over the 0x24 array / 0x28 count
 extern "C" void fn_80414E40(void* self, CtxB* ctx) {
     long n = ctx->n;

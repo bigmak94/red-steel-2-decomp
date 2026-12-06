@@ -67,23 +67,23 @@ EdgeAnimCommand* _edgeAnimRecursiveProcessBlendTree(
     return out;
 }
 
-// NONMATCHING: 54.1% dynamic stack buffer. The original alloca()s (2n+2) commands on the stack (MWCC has no alloca here);
-// a fixed 256-command buffer stands in, so counts above 255 are not handled.
+// NONMATCHING: 92.6% stack buffer is __alloca (MWCC builtin, sized (2n+2) commands like the original); leaf
+// record store order and the constant register differ (scheduling)
 extern "C" void edgeAnimProcessBlendTree(void* ctx, unsigned long root, const EdgeAnimBlendBranch* branches,
                                          unsigned long nBranches, const EdgeAnimBlendLeaf* leaves,
                                          unsigned long nLeaves, unsigned long a6, unsigned long a7,
                                          unsigned long a8, unsigned long a9, unsigned long a10) {
-    unsigned long count = nBranches + nLeaves;
-    EdgeAnimCommand bufStore[256];
-    EdgeAnimCommand* buf = bufStore;
-    EdgeAnimCommand* end = buf + (count * 2 + 2);
+    unsigned long count = nLeaves + nBranches;
+    unsigned long n = count * 2 + 2;
+    EdgeAnimCommand* buf = (EdgeAnimCommand*)__alloca(n * 8);
+    EdgeAnimCommand* end = buf + n;
     EdgeAnimCommand* cur = buf;
+    unsigned short idx = (unsigned short)(root & 0x3FFF);
     if (root & 0x4000) {
-        cur = _edgeAnimRecursiveProcessBlendTree(
-            buf, end, root & 0x3FFF, branches, leaves);
+        cur = _edgeAnimRecursiveProcessBlendTree(buf, end, idx, branches, leaves);
     } else if (root & 0x8000) {
-        const EdgeAnimBlendLeaf* lf = leaves + (root & 0x3FFF);
         cur->type = 2;
+        const EdgeAnimBlendLeaf* lf = leaves + idx;
         cur->ptr = (void*)lf;
         cur++;
         if (lf->flags & 1) {
@@ -120,32 +120,80 @@ extern "C" void fn_80421F14(void) {
     p[7] = v1;
 }
 
-// NONMATCHING: 0.0% Quaternion slerp (paired singles). Logic: a is negated when dot < 0;
-// linear blend when t[1] < |dot| (lerp with t[0]); otherwise a slerp. The original slerp branch evaluates
-// acos/sin with the polynomial table at lbl_804A08B0 and rsqrte; here libm is used instead (not reproduced).
-extern "C" float sinf(float x);
-extern "C" float acosf(float x);
+// NONMATCHING: 0.0% paired-single codegen (original uses ps_madd/ps_sel and rsqrte/ps_res estimates; the C
+// version compiles to ~2x the size). Logic verified: the slerp branch matches a reference slerp to ~6e-8 over 20000
+// random pairs (decoded from the asm: sign-flip to dot>=0, acos = sqrt(1-x)*P(x), sin via sinc polynomials).
 extern "C" float sqrtf(float x);
+extern float lbl_804A08B0[40];
 
 extern "C" void fn_80421F54(float* out, const float* a, const float* b, const float* t) {
     float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-    float s = dot < 0.0f ? -1.0f : 1.0f;
-    float ax = a[0] * s, ay = a[1] * s, az = a[2] * s, aw = a[3] * s;
+    float a0 = dot >= 0.0f ? a[0] : -a[0];
+    float a1 = dot >= 0.0f ? a[1] : -a[1];
+    float a2 = dot >= 0.0f ? a[2] : -a[2];
+    float a3 = dot >= 0.0f ? a[3] : -a[3];
     float ad = dot < 0.0f ? -dot : dot;
     float t0 = t[0];
     if (t[1] < ad) {
-        out[0] = ax + (b[0] - ax) * t0;
-        out[1] = ay + (b[1] - ay) * t0;
-        out[2] = az + (b[2] - az) * t0;
-        out[3] = aw + (b[3] - aw) * t0;
+        out[0] = a0 + (b[0] - a0) * t0;
+        out[1] = a1 + (b[1] - a1) * t0;
+        out[2] = a2 + (b[2] - a2) * t0;
+        out[3] = a3 + (b[3] - a3) * t0;
         return;
     }
-    float theta = acosf(ad);
-    float sn = sinf(theta);
-    float w1 = sinf((1.0f - t0) * theta) / sn;
-    float w2 = sinf(t0 * theta) / sn;
-    out[0] = w1 * ax + w2 * b[0];
-    out[1] = w1 * ay + w2 * b[1];
-    out[2] = w1 * az + w2 * b[2];
-    out[3] = w1 * aw + w2 * b[3];
+    // theta = acos(ad) = sqrt(1 - ad) * P(ad), P = degree-7 minimax polynomial (table 0x50..0x6c)
+    float x = ad;
+    float x4 = (x * x) * (x * x);
+    float pa = lbl_804A08B0[20];
+    pa = pa * x + lbl_804A08B0[21];
+    pa = pa * x + lbl_804A08B0[22];
+    pa = pa * x + lbl_804A08B0[23];
+    float pb = lbl_804A08B0[24];
+    pb = pb * x + lbl_804A08B0[25];
+    pb = pb * x + lbl_804A08B0[26];
+    pb = pb * x + lbl_804A08B0[27];
+    float theta = sqrtf(1.0f - x) * (pa * x4 + pb);
+    // sin(theta) with the pi-fold (sin(pi - u) = sin(u) for u > pi/2), then sinc polynomial (table 0x10..0x24)
+    float tr = (theta - lbl_804A08B0[1] >= 0.0f) ? (lbl_804A08B0[0] - theta) : theta;
+    float tr2 = tr * tr;
+    float ps = lbl_804A08B0[4];
+    ps = ps * tr2 + lbl_804A08B0[5];
+    ps = ps * tr2 + lbl_804A08B0[6];
+    ps = ps * tr2 + lbl_804A08B0[7];
+    ps = ps * tr2 + lbl_804A08B0[8];
+    ps = ps * tr2 + lbl_804A08B0[9];
+    float sinTheta = ps * tr;
+    float inv = 1.0f / sinTheta;
+    // sin((1 - t0) * theta) and sin(t0 * theta), signed through the pi-fold
+    float s0, s1;
+    {
+        float u = (1.0f - t0) * theta;
+        float au = u < 0.0f ? -u : u;
+        float r = (au - lbl_804A08B0[1] >= 0.0f) ? (lbl_804A08B0[0] - au) : au;
+        float r2 = r * r;
+        float p = lbl_804A08B0[4];
+        p = p * r2 + lbl_804A08B0[5];
+        p = p * r2 + lbl_804A08B0[6];
+        p = p * r2 + lbl_804A08B0[7];
+        p = p * r2 + lbl_804A08B0[8];
+        p = p * r2 + lbl_804A08B0[9];
+        s0 = u >= 0.0f ? p * r : -(p * r);
+    }
+    {
+        float u = t0 * theta;
+        float au = u < 0.0f ? -u : u;
+        float r = (au - lbl_804A08B0[1] >= 0.0f) ? (lbl_804A08B0[0] - au) : au;
+        float r2 = r * r;
+        float p = lbl_804A08B0[4];
+        p = p * r2 + lbl_804A08B0[5];
+        p = p * r2 + lbl_804A08B0[6];
+        p = p * r2 + lbl_804A08B0[7];
+        p = p * r2 + lbl_804A08B0[8];
+        p = p * r2 + lbl_804A08B0[9];
+        s1 = u >= 0.0f ? p * r : -(p * r);
+    }
+    out[0] = (a0 * s0 + b[0] * s1) * inv;
+    out[1] = (a1 * s0 + b[1] * s1) * inv;
+    out[2] = (a2 * s0 + b[2] * s1) * inv;
+    out[3] = (a3 * s0 + b[3] * s1) * inv;
 }

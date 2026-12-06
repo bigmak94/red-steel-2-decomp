@@ -165,42 +165,10 @@ extern "C" void* fn_80397B70(void* self, long del) {
 }
 
 // Helpers for fn_80397C0C (the jump-table getter): the block shapes shared by its cases
-static long MGM_QueryWord(void* temp, long key, long dflt) {
-    void* tmp[4];
-    void* out = 0;
-    fn_80396190(tmp, key, -1, lbl_8054EE20, 0);
-    ((void (*)(void*, void*, void*))(*(void***)temp)[14])(&out, temp, tmp);
-    long v;
-    if (out != 0) {
-        void* p = ((void* (*)(void*))(*(void***)out)[10])(out);
-        v = (p == 0) ? dflt : *(long*)p;
-    } else {
-        v = dflt;
-    }
-    fn_803961F8(&out, -1);
-    fn_803961F8(tmp, -1);
-    return v;
-}
 
-static unsigned long MGM_QueryByte(void* temp, long key, unsigned char dflt) {
-    void* tmp[4];
-    void* out = 0;
-    fn_80396190(tmp, key, -1, lbl_8054EE20, 0);
-    ((void (*)(void*, void*, void*))(*(void***)temp)[14])(&out, temp, tmp);
-    unsigned long v;
-    if (out != 0) {
-        unsigned char* p = (unsigned char*)((void* (*)(void*))(*(void***)out)[10])(out);
-        v = (p == 0) ? dflt : *p;
-    } else {
-        v = dflt;
-    }
-    fn_803961F8(&out, -1);
-    fn_803961F8(tmp, -1);
-    return v & 0xFF;
-}
 
 // 0x55-keyed string object looked up on temp
-static void* MGM_Key55(void* temp) {
+static inline void* MGM_Key55(void* temp) {
     void* tmp[4];
     fn_803962F8(tmp, 0x55, 1, lbl_8054EE20);
     void* v = fn_803964D0(temp, tmp);
@@ -209,7 +177,7 @@ static void* MGM_Key55(void* temp) {
 }
 
 // tmp = MGM string (key, a3 or -1, "", 0); r = fn_80396360(obj, &tmp); free; r
-static long MGM_Convert(void* obj, long key, long a3, long useA3) {
+static inline long MGM_Convert(void* obj, long key, long a3, long useA3) {
     void* tmp[4];
     fn_80396190(tmp, key, useA3 ? a3 : -1, lbl_8054EE20, 0);
     long r = fn_80396360(obj, tmp);
@@ -218,7 +186,7 @@ static long MGM_Convert(void* obj, long key, long a3, long useA3) {
 }
 
 // tmp = MGM string (key, -1, "", 0); r = fn_80398754(obj, &tmp); free; r
-static long MGM_Convert2(void* obj, long key, long unused) {
+static inline long MGM_Convert2(void* obj, long key, long unused) {
     void* tmp[4];
     fn_80396190(tmp, key, -1, lbl_8054EE20, 0);
     long r = fn_80398754(obj, tmp);
@@ -227,175 +195,61 @@ static long MGM_Convert2(void* obj, long key, long unused) {
 }
 
 
-// NONMATCHING: 31.8% logic written with shared helpers; the original inlines all ~22 case blocks (2888 bytes, this compiles to 1416)
+// The query blocks of fn_80397C0C: the default global is read inside the branch that needs it
+#define MGM_QUERY_WORD(G) {     void* tmp[4];     void* out;     fn_80396190(tmp, a2, -1, lbl_8054EE20, 0);     ((void (*)(void*, void*, void*))(*(void***)temp)[14])(&out, temp, tmp);     long v;     if (out != 0) {         void* p = ((void* (*)(void*))(*(void***)out)[10])(out);         v = (p != 0) ? *(long*)p : G;         fn_803961F8(&out, -1);     } else {         fn_803961F8(&out, -1);         v = G;     }     fn_803961F8(tmp, -1);     return v; }
+#define MGM_QUERY_BYTE(G) {     void* tmp[4];     void* out;     fn_80396190(tmp, a2, -1, lbl_8054EE20, 0);     ((void (*)(void*, void*, void*))(*(void***)temp)[14])(&out, temp, tmp);     unsigned long v;     if (out != 0) {         unsigned char* p = (unsigned char*)((void* (*)(void*))(*(void***)out)[10])(out);         v = (p != 0) ? *p : G;         fn_803961F8(&out, -1);     } else {         fn_803961F8(&out, -1);         v = G;     }     fn_803961F8(tmp, -1);     return v & 0xFF; }
+// NONMATCHING: 92.2% case blocks in the original order and the jump-table grouping; register numbers of the query blocks and the reload of the out-pointer compare differ
 extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
-    char s188[0x80];
-    char s208[0x80];
-    char s288[0x80];
-    char s308[0x80];
     char s388[0x80];
+    char s308[0x80];
+    char s288[0x80];
+    char s208[0x80];
+    char s188[0x80];
     char* base = lbl_80448058;
     void* temp = fn_803953B0();
     if (temp == 0) {
         return 0;
     }
-    if ((unsigned long)a2 > 0xFB) {
-        fn_8003C590(s188, base + 0x700, a1, a2);
-        fn_800D196C(s188);
-        return 0;
-    }
     switch ((unsigned long)a2) {
-    case 0x0:
-    case 0x1:
-    case 0xC:
-    case 0x15:
-    case 0x18:
-    case 0x1F:
-    case 0x22:
-    case 0x23:
-    case 0x32:
-    case 0x35:
-    case 0x47:
-    case 0x50:
-    case 0x5B:
-    case 0x6F:
-    case 0x74:
-    case 0x75:
-    case 0x76:
-    case 0x77:
-    case 0x78:
-    case 0x79:
-    case 0x7A:
-    case 0x7B:
-    case 0x7C:
-    case 0x7D:
-    case 0x7E:
-    case 0x7F:
-    case 0x80:
-    case 0x81:
-    case 0x82:
-    case 0x83:
-    case 0x84:
-    case 0x85:
-    case 0x86:
-    case 0x87:
-    case 0x88:
-    case 0x89:
-    case 0x8A:
-    case 0x8B:
-    case 0x8C:
-    case 0x8D:
-    case 0x8E:
-    case 0x8F:
-    case 0x90:
-    case 0x91:
-    case 0x92:
-    case 0x93:
-    case 0x94:
-    case 0x95:
-    case 0x96:
-    case 0x97:
-    case 0x98:
-    case 0x99:
-    case 0x9A:
-    case 0x9B:
-    case 0x9C:
-    case 0x9D:
-    case 0x9E:
-    case 0x9F:
-    case 0xA0:
-    case 0xA1:
-    case 0xA2:
-    case 0xA3:
-    case 0xA4:
-    case 0xA5:
-    case 0xA6:
-    case 0xA7:
-    case 0xA8:
-    case 0xA9:
-    case 0xAA:
-    case 0xAB:
-    case 0xAC:
-    case 0xAD:
-    case 0xAE:
-    case 0xAF:
-    case 0xB0:
-    case 0xB1:
-    case 0xB2:
-    case 0xB3:
-    case 0xB4:
-    case 0xB5:
-    case 0xB6:
-    case 0xB7:
-    case 0xB8:
-    case 0xB9:
-    case 0xBA:
-    case 0xBB:
-    case 0xBC:
-    case 0xBD:
-    case 0xBE:
-    case 0xBF:
-    case 0xC0:
-    case 0xC1:
-    case 0xC2:
-    case 0xC3:
-    case 0xC4:
-    case 0xC5:
-    case 0xC6:
-    case 0xC7:
-    case 0xC8:
-    case 0xC9:
-    case 0xCA:
-    case 0xCB:
-    case 0xCC:
-    case 0xCD:
-    case 0xCE:
-    case 0xCF:
-    case 0xD0:
-    case 0xD1:
-    case 0xD2:
-    case 0xD3:
-    case 0xD4:
-    case 0xD5:
-    case 0xD6:
-    case 0xD7:
-    case 0xD8:
-    case 0xD9:
-    case 0xDA:
-    case 0xDB:
-    case 0xDC:
-    case 0xDD:
-    case 0xDE:
-    case 0xDF:
-    case 0xE0:
-    case 0xE1:
-    case 0xE2:
-    case 0xE3:
-    case 0xE4:
-    case 0xE5:
-    case 0xE6:
-    case 0xE7:
-    case 0xE8:
-    case 0xE9:
-    case 0xEA:
-    case 0xEB:
-    case 0xEC:
-    case 0xED:
-    case 0xEE:
-    case 0xEF:
-    case 0xF0:
-    case 0xF1:
-    case 0xF2:
-    case 0xF3:
-    case 0xF4:
-    case 0xF5:
-    case 0xF6:
-    case 0xF7:
-    case 0xF8:
-    case 0xF9:
-        fn_8003C590(s188, base + 0x700, a1, a2);
-        fn_800D196C(s188);
-        return 0;
+    case 0x3:
+    case 0x4:
+        MGM_QUERY_WORD(lbl_8055126C)
+    case 0x6:
+        MGM_QUERY_WORD(lbl_80551254)
+    case 0x19:
+        MGM_QUERY_WORD(lbl_80551258)
+    case 0x1A:
+        MGM_QUERY_WORD(lbl_80551260)
+    case 0x27:
+        MGM_QUERY_WORD(lbl_8055125C)
+    case 0x31:
+        MGM_QUERY_WORD(lbl_80551264)
+    case 0x30:
+        MGM_QUERY_WORD(lbl_80551268)
+    case 0x37:
+        MGM_QUERY_BYTE(lbl_8054EE90)
+    case 0x42:
+        MGM_QUERY_WORD(lbl_80551270)
+    case 0x56:
+    case 0x58:
+    case 0x5A:
+    case 0x5C:
+    case 0x5E:
+    case 0x60:
+    case 0x62:
+    case 0x64:
+        MGM_QUERY_WORD(lbl_80551284)
+    case 0x6E:
+        MGM_QUERY_WORD(lbl_8055127C)
+    case 0x72:
+        MGM_QUERY_WORD(lbl_80551288)
+    case 0x4D:
+        {
+            void* v = MGM_Key55(temp);
+            if (v != lbl_80551280) {
+                return MGM_Convert(v, 0x4D, -1, 0);
+            }
+        }
     case 0x2:
     case 0x17:
     case 0x1B:
@@ -417,9 +271,45 @@ extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
     case 0x6B:
     case 0x6C:
         return MGM_Convert(temp, a2, -1, 0);
-    case 0x3:
-    case 0x4:
-        return MGM_QueryWord(temp, a2, lbl_8055126C);
+    case 0x16:
+    case 0x38:
+    case 0x51:
+    case 0x52:
+    case 0x53:
+    case 0x54:
+    case 0x55:
+    case 0x57:
+    case 0x59:
+    case 0x5D:
+    case 0x5F:
+    case 0x61:
+    case 0x63:
+    case 0x68:
+    case 0x6A:
+    case 0x6D:
+        fn_8003C590(s388, base + 0xDC, a1, a2);
+        fn_800D196C(s388);
+        return 0;
+    case 0xFA:
+    case 0xFB:
+        {
+            void* o1 = fn_803AA960((char*)temp + 0xC);
+            void* v = fn_803AA90C((char*)temp + 0xC);
+            if (v == 0 || o1 == 0) {
+                fn_800D196C(base + 0x548);
+                return 0;
+            }
+            if (a2 == 0xFA) return fn_8039512C(a0, v, o1);
+            if (a2 == 0xFB) return fn_80395078(a0, v, o1);
+            return 0;
+        }
+    case 0x4E:
+        {
+            void* v = MGM_Key55(temp);
+            if (v != lbl_80551280) {
+                return MGM_Convert2(v, 0x4E, 0);
+            }
+        }
     case 0x5:
     case 0x7:
     case 0x8:
@@ -450,8 +340,6 @@ extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
     case 0x71:
     case 0x73:
         return MGM_Convert2(temp, a2, 0);
-    case 0x6:
-        return MGM_QueryWord(temp, a2, lbl_80551254);
     case 0xD:
     case 0x14:
     case 0x20:
@@ -477,39 +365,6 @@ extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
         fn_8003C590(s288, base + 0x608, a1, a2, a3);
         fn_800D196C(s288);
         return 0;
-    case 0x16:
-    case 0x38:
-    case 0x51:
-    case 0x52:
-    case 0x53:
-    case 0x54:
-    case 0x55:
-    case 0x57:
-    case 0x59:
-    case 0x5D:
-    case 0x5F:
-    case 0x61:
-    case 0x63:
-    case 0x68:
-    case 0x6A:
-    case 0x6D:
-        fn_8003C590(s388, base + 0xDC, a1, a2);
-        fn_800D196C(s388);
-        return 0;
-    case 0x19:
-        return MGM_QueryWord(temp, a2, lbl_80551258);
-    case 0x1A:
-        return MGM_QueryWord(temp, a2, lbl_80551260);
-    case 0x27:
-        return MGM_QueryWord(temp, a2, lbl_8055125C);
-    case 0x30:
-        return MGM_QueryWord(temp, a2, lbl_80551268);
-    case 0x31:
-        return MGM_QueryWord(temp, a2, lbl_80551264);
-    case 0x37:
-        return MGM_QueryByte(temp, a2, lbl_8054EE90);
-    case 0x42:
-        return MGM_QueryWord(temp, a2, lbl_80551270);
     case 0x49:
     case 0x4A:
         if ((unsigned long)a3 <= 5 || (unsigned long)(a3 - 0xB) <= 1) {
@@ -518,49 +373,9 @@ extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
         fn_8003C590(s208, base + 0x688, a1, a2, a3);
         fn_800D196C(s208);
         return 0;
-    case 0x4D:
-        {
-            void* v = MGM_Key55(temp);
-            if (v == lbl_80551280) {
-                return MGM_Convert(temp, a2, -1, 0);
-            }
-            return MGM_Convert(v, 0x4D, -1, 0);
-        }
-    case 0x4E:
-        {
-            void* v = MGM_Key55(temp);
-            if (v == lbl_80551280) {
-                return MGM_Convert2(temp, a2, 0);
-            }
-            return MGM_Convert2(v, 0x4E, 0);
-        }
-    case 0x56:
-    case 0x58:
-    case 0x5A:
-    case 0x5C:
-    case 0x5E:
-    case 0x60:
-    case 0x62:
-    case 0x64:
-        return MGM_QueryWord(temp, a2, lbl_80551284);
-    case 0x6E:
-        return MGM_QueryWord(temp, a2, lbl_8055127C);
-    case 0x72:
-        return MGM_QueryWord(temp, a2, lbl_80551288);
-    case 0xFA:
-    case 0xFB:
-        {
-            void* o1 = fn_803AA960((char*)temp + 0xC);
-            void* v = fn_803AA90C((char*)temp + 0xC);
-            if (v == 0 || o1 == 0) {
-                fn_800D196C(base + 0x548);
-                return 0;
-            }
-            if (a2 == 0xFA) return fn_8039512C(a0, v, o1);
-            if (a2 == 0xFB) return fn_80395078(a0, v, o1);
-            return 0;
-        }
     default:
+        fn_8003C590(s188, base + 0x700, a1, a2);
+        fn_800D196C(s188);
         return 0;
     }
 }

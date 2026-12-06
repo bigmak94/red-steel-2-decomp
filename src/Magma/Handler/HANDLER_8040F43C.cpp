@@ -168,7 +168,7 @@ extern "C" void* fn_8040F770(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 88.1% register allocation of the element copies and the 0x3a zeroing loop (unrolled or counted differently)
+// NONMATCHING: 89.8% the 0x3a zeroing loop is a while(n--) that the build unrolls 2x (original: mtctr/bdnz, not unrolled); register allocation of the element copies and the 0xc..0x1e0 block differs
 // 0x8040F79C: module initialiser of this TU (object lbl_8054BE40, the registrar lbl_8054EFC4, the two-element table
 // lbl_8054BE68, the big object lbl_8054BEB8 with a zeroed block, then two guarded registrations)
 extern "C" void fn_8040F79C() {
@@ -192,41 +192,40 @@ extern "C" void fn_8040F79C() {
     __register_global_object(&lbl_8054EFC4, (void*)fn_804091B0, lbl_8054BE58);
     lbl_8054EFC8 = -1;
 
-    {
-        void* vt = lbl_8049F1F0;
-        Elem28* e = lbl_8054BE68;
-        e[0].vptr = vt;
-        e[0].f4 = 0;
-        e[0].f8 = 0;
-        unsigned long* s = (unsigned long*)lbl_8042DF28;
-        unsigned long x = s[0], y = s[1];
-        e[0].t0c.x = x; e[0].t0c.y = y;
-        unsigned long z = s[2];
-        e[0].t0c.z = z;
-        e[0].t18.x = x; e[0].t18.y = y; e[0].t18.z = z;
-        e[0].c = 0;
-        e[1].vptr = vt;
-        e[1].f4 = 0xe;
-        e[1].f8 = 6;
-        unsigned long* s1 = (unsigned long*)lbl_8049F1E0;
-        e[1].t0c.x = s1[0]; e[1].t0c.y = s1[1]; e[1].t0c.z = s1[2];
-        unsigned long* s2 = (unsigned long*)lbl_8049F1D4;
-        e[1].t18.x = s2[0]; e[1].t18.y = s2[1]; e[1].t18.z = s2[2];
-        e[1].c = 0;
-    }
+    Elem28* e = lbl_8054BE68;
+    void* vt = lbl_8049F1F0;
+    e[0].vptr = vt;
+    e[0].f4 = 0;
+    e[0].f8 = 0;
+    unsigned long* s = (unsigned long*)lbl_8042DF28;
+    unsigned long x = s[0], y = s[1];
+    e[0].t0c.x = x; e[0].t0c.y = y;
+    unsigned long z = s[2];
+    e[0].t0c.z = z;
+    e[0].t18.x = x; e[0].t18.y = y; e[0].t18.z = z;
+    e[0].c = 0;
+    e[1].vptr = vt;
+    e[1].f4 = 0xe;
+    e[1].f8 = 6;
+    unsigned long* s1 = (unsigned long*)lbl_8049F1E0;
+    e[1].t0c.x = s1[0]; e[1].t0c.y = s1[1]; e[1].t0c.z = s1[2];
+    unsigned long* s2 = (unsigned long*)lbl_8049F1D4;
+    e[1].t18.x = s2[0]; e[1].t18.y = s2[1]; e[1].t18.z = s2[2];
+    e[1].c = 0;
 
-    *(unsigned long*)(lbl_8054BEB8 + 4) = 0;
-    *(unsigned long*)(lbl_8054BEB8 + 8) = 0;
-    *(unsigned long*)(lbl_8054BEB8 + 0xc) = 0;
-    *(void**)lbl_8054BEB8 = lbl_8049CAC8;
+    char* obj = lbl_8054BEB8;
+    *(unsigned long*)(obj + 4) = 0;
+    *(unsigned long*)(obj + 8) = 0;
+    *(unsigned long*)(obj + 0xc) = 0;
+    *(void**)obj = lbl_8049CAC8;
     {
-        unsigned long* p = (unsigned long*)(lbl_8054BEB8 + 0xc);
+        unsigned long* p = (unsigned long*)(obj + 0xc);
+        p[1] = 0;
         unsigned long n = 0x3a;
-        do {
-            p[1] = 0;
+        while (n--) {
             p += 2;
             p[0] = 0;
-        } while (--n);
+        }
     }
     lbl_8054BEB8[0x1e0] = 0;
     lbl_8054BEB8[0x1e1] = 0;
@@ -235,13 +234,14 @@ extern "C" void fn_8040F79C() {
     Elem28* a = lbl_8054BE68;
     Elem28* b = lbl_8054BE68;
     for (unsigned long i = 0; i < 2; i++) {
-        if (a->f4) fn_803F0E08(lbl_8054BEB8, b);
+        if (a->f4) fn_803F0E08(obj, b);
         a++;
         b++;
     }
 
     if (!lbl_8054EB9B) {
-        fn_8040085C(lbl_8053F40C, 0xc, 0, 0x20, lbl_8049F210 + 6);
+        char* tag = lbl_8049F210 + 6;
+        fn_8040085C(lbl_8053F40C, 0xc, 0, 0x20, tag);
         *(void**)lbl_8053F40C = lbl_80497520;
         __register_global_object(lbl_8053F40C, (void*)fn_8039C6AC, lbl_8054C09C);
         lbl_8054EB9B = 1;

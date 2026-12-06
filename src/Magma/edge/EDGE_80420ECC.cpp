@@ -90,20 +90,38 @@ extern "C" void edgeAnimBlendUserLinear(float* out, unsigned char* outFlags, flo
 extern "C" void edgeAnimBlendUserRelative(float* out, unsigned char* outFlags, float* a, unsigned char* flagsA,
                                           float* ref, unsigned char* flagsR, unsigned char* flagsC,
                                           unsigned long mode, float t, unsigned long count);
+// Inline copy of edgeAnimPoseStackGetPose for the blend (the original blend has the three lookups inlined).
+static inline void edgeAnimPoseAt(EdgeAnimPoseStack* s, volatile EdgeAnimPose* out, unsigned long depth) {
+    unsigned long cur = s->cur;
+    unsigned long idx;
+    if (cur >= depth) idx = cur - depth;
+    else idx = s->cap + cur - depth;
+    unsigned char* base = s->data + s->stride * idx;
+    out->p[0] = base;
+    unsigned char* a = base + s->off0;
+    unsigned char* b = a + s->off1;
+    unsigned char* c = b + s->off3;
+    out->p[2] = a;
+    out->p[1] = c;
+    out->p[3] = c + s->off2;
+    out->p[4] = b;
+}
 // Blends the poses at depths da (result), db and dc (inputs) of the pose stack. The blend mode selects linear
-// (0x0, 0x10 and 0x11 are relative variants) or relative blending; the flag word of each pose gates the
-// per-component flag arrays. Result flags get bits 0-1 set.
-// NONMATCHING: 41.9% pose pointers, flag gating and mode table transcribed from the asm; scheduling and branch layout differ
+// (0x100) or relative blending (0x0, 0x10, 0x11); the flag word of each pose gates the per-component flag arrays.
+// Result flags get bits 0-1 set.
+// NONMATCHING: 81% stack layout of the three pose structs and register allocation of the flag bits; the logic is verified against the asm
 extern "C" void edgeAnimBlendPose(EdgeAnimPoseStack* s, unsigned long da, unsigned long db, unsigned long dc,
                                   long mode, EdgeAnimBlendState* st, float t) {
-    EdgeAnimPose A, B, C;
-    edgeAnimPoseStackGetPose(s, &A, da);
-    edgeAnimPoseStackGetPose(s, &B, db);
-    edgeAnimPoseStackGetPose(s, &C, dc);
+    volatile EdgeAnimPose A, B, C;
+    edgeAnimPoseAt(s, &A, da);
+    edgeAnimPoseAt(s, (EdgeAnimPose*)&B, db);
+    edgeAnimPoseAt(s, (EdgeAnimPose*)&C, dc);
     unsigned char* userC = st->userOff != 0 ? (unsigned char*)st + st->userOff + 0x28 : 0;
-    unsigned long fB = *(unsigned long*)B.p[4];
     unsigned long fC = *(unsigned long*)C.p[4];
-    unsigned long m;
+    unsigned long fB = *(unsigned long*)B.p[4];
+    unsigned long cB0 = fB & 1, cB1 = (fB >> 1) & 1;
+    unsigned long cC0 = fC & 1, cC1 = (fC >> 1) & 1;
+    long m;
     if (mode < 5) {
         if (mode < 3) {
             if (mode < 1) m = 0x100;
@@ -117,18 +135,18 @@ extern "C" void edgeAnimBlendPose(EdgeAnimPoseStack* s, unsigned long da, unsign
         m = 0x100;
     }
     if (m == 0x100) {
-        edgeAnimBlendJointsLinear(A.p[0], A.p[1], B.p[0], (fB & 1) ? B.p[1] : 0,
-                                  C.p[0], (fC & 1) ? C.p[1] : 0, st->jointCount, t);
+        edgeAnimBlendJointsLinear(A.p[0], A.p[1], B.p[0], cB0 ? B.p[1] : 0,
+                                  C.p[0], cC0 ? C.p[1] : 0, st->jointCount, t);
         if (st->userCount != 0) {
-            edgeAnimBlendUserLinear((float*)A.p[2], A.p[3], (float*)B.p[2], ((fB >> 1) & 1) ? B.p[3] : 0,
-                                    (float*)C.p[2], ((fC >> 1) & 1) ? C.p[3] : 0, userC, st->userCount, t);
+            edgeAnimBlendUserLinear((float*)A.p[2], A.p[3], (float*)B.p[2], cB1 ? B.p[3] : 0,
+                                    (float*)C.p[2], cC1 ? C.p[3] : 0, userC, st->userCount, t);
         }
     } else {
-        edgeAnimBlendJointsRelative(A.p[0], A.p[1], B.p[0], (fB & 1) ? B.p[1] : 0,
-                                    C.p[0], (fC & 1) ? C.p[1] : 0, m, st->jointCount, t);
+        edgeAnimBlendJointsRelative(A.p[0], A.p[1], B.p[0], cB0 ? B.p[1] : 0,
+                                    C.p[0], cC0 ? C.p[1] : 0, m, st->jointCount, t);
         if (st->userCount != 0) {
-            edgeAnimBlendUserRelative((float*)A.p[2], A.p[3], (float*)B.p[2], ((fB >> 1) & 1) ? B.p[3] : 0,
-                                      (float*)C.p[2], ((fC >> 1) & 1) ? C.p[3] : 0, userC, m, t, st->userCount);
+            edgeAnimBlendUserRelative((float*)A.p[2], A.p[3], (float*)B.p[2], cB1 ? B.p[3] : 0,
+                                      (float*)C.p[2], cC1 ? C.p[3] : 0, userC, m, t, st->userCount);
         }
     }
     *(unsigned long*)A.p[4] |= 3;

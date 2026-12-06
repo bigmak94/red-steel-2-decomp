@@ -47,7 +47,7 @@ extern "C" void _edgeAnimMirrorJoints(EdgeAnimJoint* joints, void* unused, EdgeA
 }
 
 // Blends two float vectors of user data (count entries) with the blend flags.
-// NONMATCHING: 61% register allocation / branch layout; logic verified
+// NONMATCHING: 75% register allocation (target keeps six callee-saved regs live, FP fusion differs); logic verified
 extern "C" void edgeAnimBlendUserLinear(float* out, unsigned char* outFlags, float* a, unsigned char* flagsA,
                                         float* b, unsigned char* flagsB, unsigned char* flagsC,
                                         unsigned long count, float t) {
@@ -57,7 +57,9 @@ extern "C" void edgeAnimBlendUserLinear(float* out, unsigned char* outFlags, flo
         unsigned long fc = flagsC ? flagsC[i] : 0;
         float v = lbl_8054F060;
         unsigned long fo = 0;
-        if (fa != 0 && fb != 0) {
+        bool na = fa != 0;
+        bool nb = fb != 0;
+        if (na && nb) {
             float wa = lbl_80551498 * (float)fa;
             float wb = lbl_80551498 * (float)fb;
             float r;
@@ -71,10 +73,10 @@ extern "C" void edgeAnimBlendUserLinear(float* out, unsigned char* outFlags, flo
                 if (iq <= 0xFF) fo = iq;
             }
             v = a[i] + r * (b[i] - a[i]);
-        } else if (fa != 0) {
+        } else if (na) {
             v = a[i];
             fo = fa;
-        } else if (fb != 0) {
+        } else if (nb) {
             v = b[i];
             fo = fb;
         }
@@ -88,22 +90,26 @@ extern "C" void edgeAnimBlendUserLinear(float* out, unsigned char* outFlags, flo
 }
 
 // Relative blend of user data: bit 1 of flagsC takes min/max with the reference, mode 0x11 subtracts it.
-// NONMATCHING: 61% branch layout of the min/max and clamp paths; logic verified
+// NONMATCHING: 76% register allocation and branch layout of the min/max and clamp paths; logic verified
 extern "C" void edgeAnimBlendUserRelative(float* out, unsigned char* outFlags, float* a, unsigned char* flagsA,
                                           float* ref, unsigned char* flagsR, unsigned char* flagsC,
                                           unsigned long mode, float t, unsigned long count) {
-    bool m10 = (mode == 0x10) || (mode == 0x11);
     bool m11 = (mode == 0x11);
+    bool m10 = (mode == 0x10) || m11;
     for (unsigned long i = 0; i < count; i++) {
         unsigned long fa = flagsA ? flagsA[i] : 0xFF;
         unsigned long fb = flagsR ? flagsR[i] : 0xFF;
         unsigned long fc = flagsC ? flagsC[i] : 0;
+        bool clampOut = (fc & 1) != 0;
+        bool clampIn = (fc & 2) != 0;
         float v = lbl_8054F060;
         unsigned long fo = 0;
-        if (fa != 0 && fb != 0) {
+        bool na = fa != 0;
+        bool nb = fb != 0;
+        if (na && nb) {
             float x = a[i];
             float r = ref[i];
-            if (fc & 2) {
+            if (clampIn) {
                 if (m11) {
                     if (!(x < r)) x = r;
                 } else {
@@ -114,19 +120,20 @@ extern "C" void edgeAnimBlendUserRelative(float* out, unsigned char* outFlags, f
                 if (!m10) w = w * t;
                 else w = lbl_8054F078;
                 if (m11) r = -r;
-                x = x + w * r;
+                float dr = w * r;
+                x = x + dr;
             }
             v = x;
             unsigned long s = fa + fb;
-            fo = (s > 0xFF) ? 0xFF : s;
-        } else if (fa != 0 && !m11) {
+            fo = (s > 0xFF) ? 0xFF : (unsigned char)s;
+        } else if (na && !m11) {
             v = a[i];
             fo = fa;
-        } else if (fb != 0 && m10 && !m11) {
+        } else if (nb && m10 && !m11) {
             v = ref[i];
             fo = fb;
         }
-        if (fc & 1) {
+        if (clampOut) {
             if (v > lbl_8054F078) v = lbl_8054F078;
             else v = (v >= 0.0f) ? v : lbl_8054F060;
         }

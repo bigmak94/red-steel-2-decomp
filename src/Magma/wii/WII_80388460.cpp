@@ -725,7 +725,6 @@ extern "C" void fn_803893E4(long result) {
 }
 
 // NCD request state machine step: writes the command block for `code` and calls the consumer (r31 == 1)
-// NONMATCHING: 60.5% block order of the jump-table cases
 extern "C" void fn_803893F4(NcdReq* p, long code) {
     long call;
     p->unkA8 = p->unkAC;
@@ -736,49 +735,6 @@ extern "C" void fn_803893F4(NcdReq* p, long code) {
     }
     call = 1;
     switch (p->unkAC) {
-    case 6:
-        lbl_8053EE40.type = 8;
-        lbl_8053EE40.f4 = 2;
-        lbl_8053EE40.f8 = 6;
-        lbl_8053EE40.fC = 5;
-        break;
-    case 8:
-        lbl_8053EE40.type = 0xC;
-        lbl_8053EE40.f4 = 0;
-        break;
-    case 9:
-        call = 0;
-        break;
-    case 11:
-        lbl_8053EE40.type = 0xA;
-        lbl_8053EE40.f4 = 1;
-        lbl_8053EE40.f8 = 0;
-        break;
-    case 12:
-        lbl_8053EE40.type = 9;
-        lbl_8053EE40.f4 = 1;
-        lbl_8053EE40.f8 = 0;
-        break;
-    case 18:
-        lbl_8053EE40.type = 1;
-        lbl_8053EE40.f4 = 2;
-        lbl_8053EE40.f8 = 1;
-        lbl_8053EE40.fC = 3;
-        lbl_8053EE40.f10 = p->unk90;
-        break;
-    case 19:
-        lbl_8053EE40.type = 3;
-        lbl_8053EE40.f4 = 2;
-        lbl_8053EE40.f8 = 2;
-        lbl_8053EE40.fC = 4;
-        break;
-    case 20:
-        fn_80389658();
-        fn_80073E84(0);
-        p->unkC1 = 0;
-        lbl_8053EE40.type = 4;
-        lbl_8053EE40.f4 = 0;
-        break;
     case 21:
         fn_80024D20(ncdMutex);
         lbl_8054EA8C = lbl_8054EA8C + 1;
@@ -787,6 +743,31 @@ extern "C" void fn_803893F4(NcdReq* p, long code) {
         p->unkC1 = 1;
         lbl_8053EE40.type = 5;
         lbl_8053EE40.f4 = 0;
+        break;
+    case 20:
+        fn_80389658();
+        fn_80073E84(0);
+        p->unkC1 = 0;
+        lbl_8053EE40.type = 4;
+        lbl_8053EE40.f4 = 0;
+        break;
+    case 18:
+        lbl_8053EE40.type = 1;
+        lbl_8053EE40.f4 = 2;
+        lbl_8053EE40.f8 = 1;
+        lbl_8053EE40.fC = 3;
+        lbl_8053EE40.f10 = p->unk90;
+        break;
+    case 24:
+        lbl_8053EE40.type = 2;
+        lbl_8053EE40.f4 = 1;
+        lbl_8053EE40.f8 = 1;
+        break;
+    case 19:
+        lbl_8053EE40.type = 3;
+        lbl_8053EE40.f4 = 2;
+        lbl_8053EE40.f8 = 2;
+        lbl_8053EE40.fC = 4;
         break;
     case 22:
         lbl_8053EE40.type = 6;
@@ -799,10 +780,28 @@ extern "C" void fn_803893F4(NcdReq* p, long code) {
         lbl_8053EE40.f4 = 1;
         lbl_8053EE40.f8 = 1;
         break;
-    case 24:
-        lbl_8053EE40.type = 2;
+    case 6:
+        lbl_8053EE40.type = 8;
+        lbl_8053EE40.f4 = 2;
+        lbl_8053EE40.f8 = 6;
+        lbl_8053EE40.fC = 5;
+        break;
+    case 9:
+        call = 0;
+        break;
+    case 12:
+        lbl_8053EE40.type = 9;
         lbl_8053EE40.f4 = 1;
-        lbl_8053EE40.f8 = 1;
+        lbl_8053EE40.f8 = 0;
+        break;
+    case 11:
+        lbl_8053EE40.type = 0xA;
+        lbl_8053EE40.f4 = 1;
+        lbl_8053EE40.f8 = 0;
+        break;
+    case 8:
+        lbl_8053EE40.type = 0xC;
+        lbl_8053EE40.f4 = 0;
         break;
     default:
         break;
@@ -957,12 +956,13 @@ extern "C" void fn_80389AB0(NcdReq* p) {
 }
 
 // NCD request command processor: runs the step of p->unkB4 (0..6) and returns 1 while busy, 0 when done or failed
-// NONMATCHING: 87.3% case body layout (frame 104 bytes larger than the target)
+// NONMATCHING: 92.4% shared "return 1" block and the buffer register (r29 for r28 of the target)
 extern "C" long fn_80389AC4(NcdReq* p) {
+    const char* fmt = lbl_80446D08;
     switch (p->unkB4) {
     case 0:
         memset(lbl_8053EE60, 0, 0x40);
-        sprintf(lbl_8053EE60, lbl_80446D08, p);
+        sprintf(lbl_8053EE60, fmt, p);
         fn_8038B614(lbl_8054EAFC, lbl_8053EE60);
         if (fn_803896A0(p) == 0) {
             p->unkB4 = 7;
@@ -976,7 +976,7 @@ extern "C" long fn_80389AC4(NcdReq* p) {
             memset((void*)fn_8038AFD0(lbl_8054EAFC), 0, sz);
         }
         memset(lbl_8053EE60, 0, 0x40);
-        sprintf(lbl_8053EE60, lbl_80446D08 + 0x10, p);
+        sprintf(lbl_8053EE60, fmt + 0x10, p);
         {
             long sz2 = fn_8038AFC8(lbl_8054EAFC);
             long ptr = fn_8038AFD0(lbl_8054EAFC);
@@ -1006,7 +1006,7 @@ extern "C" long fn_80389AC4(NcdReq* p) {
         return 1;
     case 3:
         memset(lbl_8053EE60, 0, 0x40);
-        sprintf(lbl_8053EE60, lbl_80446D08 + 0x20, p);
+        sprintf(lbl_8053EE60, fmt + 0x20, p);
         fn_8038B650(lbl_8054EAFC, lbl_8053EE60);
         if (fn_803896A0(p) == 0) {
             p->unkB4 = 7;
@@ -1027,7 +1027,7 @@ extern "C" long fn_80389AC4(NcdReq* p) {
                 if (fn_8038B6D8(lbl_8054EAFC, p->unkB8) != 0) {
                     STD_strcat__FPcPCc(lbl_8053EE60, lbl_80550DAC);
                 }
-                sprintf(lbl_8053EE60, lbl_80446D08 + 0x2C, lbl_8053EE60, p->unkB8);
+                sprintf(lbl_8053EE60, fmt + 0x2C, lbl_8053EE60, p->unkB8);
                 fn_8038B548(lbl_8054EAFC, lbl_8053EE60, fn_8038ADE4(lbl_8054EAFC), sz, 0);
                 if (fn_803896A0(p) == 0) {
                     p->unkB4 = 7;
@@ -1043,7 +1043,7 @@ extern "C" long fn_80389AC4(NcdReq* p) {
                 if (fn_8038B6D8(lbl_8054EAFC, p->unkB8) != 0) {
                     STD_strcat__FPcPCc(lbl_8053EE60, lbl_80550DAC);
                 }
-                sprintf(lbl_8053EE60, lbl_80446D08 + 0x40, lbl_8053EE60, p->unkBC, p->unkB8);
+                sprintf(lbl_8053EE60, fmt + 0x40, lbl_8053EE60, p->unkBC, p->unkB8);
                 fn_8038B548(lbl_8054EAFC, lbl_8053EE60, fn_8038ADE4(lbl_8054EAFC), (lbl_804A0ED0.f1C[p->unkB8] + 0x1F) & 0xFFFFFFE0, 0);
                 if (fn_803896A0(p) == 0) {
                     p->unkB4 = 7;

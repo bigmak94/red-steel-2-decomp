@@ -73,7 +73,7 @@ extern MgmTrip lbl_8042DF28, lbl_8049F0A0, lbl_8049F094, lbl_8049F0B8, lbl_8049F
 extern signed char lbl_8054EC9D, lbl_8054EFB8, lbl_8054EC9F, lbl_8054ED84, lbl_8054EBA0;
 
 // 0x8040E7DC: two keyed lookups (id 0x4a) through a virtual call; stores two derived floats into self
-// NONMATCHING: 97.4% stack slot placement and the vtable slot load (r6 instead of r12 from r4)
+// NONMATCHING: 97.5% stack slot placement and the vtable slot load (r6 instead of r12 from r4)
 extern "C" void fn_8040E7DC(void* self, VObj* arg) {
     MgmPair* p = (MgmPair*)arg->v8();
     if (!p) p = &lbl_8054EE74;
@@ -81,6 +81,7 @@ extern "C" void fn_8040E7DC(void* self, VObj* arg) {
     short s30 = p->b;
     VObj* r29 = (VObj*)fn_8040EBE8(self);
 
+    VObj* r14;
     VObj* t1;
     fn_803F3404(&t1, 0x4a, lbl_8054EE20);
     MgmKey k1;
@@ -90,7 +91,6 @@ extern "C" void fn_8040E7DC(void* self, VObj* arg) {
     k1.id = 0x4a;
     k1.n = 4;
     k1.flag = 0;
-    VObj* r14;
     (*(MgmCall3*)((char*)*(void**)r29 + 0x38))(&r14, r29, &k1);
     long* q1 = (long*)r14->v8();
     long var1;
@@ -186,7 +186,7 @@ extern "C" void* fn_8040ED70(void* self, unsigned long id) {
 }
 
 // 0x8040EDC0: static initialiser of the TU (registry objects, tables, registrations, guarded registrars)
-// NONMATCHING: 81.8% the 12-byte table copies, the registrar register use and the unrolled zero loop differ
+// NONMATCHING: 87.8% register allocation of the 12-byte table copies and the lis/store order of the BBA8 table; the zero fill is a bdnz loop (do-while form)
 extern "C" void fn_8040EDC0() {
     lbl_8054BB58.vptr = lbl_8049F100;
     lbl_8054BB58.p4 = &lbl_8054DA70;
@@ -215,9 +215,10 @@ extern "C" void fn_8040EDC0() {
     PUT_LONG(lbl_8054BBA8, 4, 0);
     PUT_LONG(lbl_8054BBA8, 8, 0);
     {
-        MgmTrip* src = (MgmTrip*)&lbl_8042DF28;
-        *(MgmTrip*)(lbl_8054BBA8 + 0xc) = *src;
-        *(MgmTrip*)(lbl_8054BBA8 + 0x18) = *src;
+        long* src = (long*)&lbl_8042DF28;
+        long c0 = src[0], c1 = src[1], c2 = src[2];
+        PUT_LONG(lbl_8054BBA8, 0xc, c0); PUT_LONG(lbl_8054BBA8, 0x10, c1); PUT_LONG(lbl_8054BBA8, 0x14, c2);
+        PUT_LONG(lbl_8054BBA8, 0x18, c0); PUT_LONG(lbl_8054BBA8, 0x1c, c1); PUT_LONG(lbl_8054BBA8, 0x20, c2);
     }
     PUT_BYTE(lbl_8054BBA8, 0x24, 0);
     PUT_PTR(lbl_8054BBA8, 0x28, lbl_8049F0E0);
@@ -247,11 +248,12 @@ extern "C" void fn_8040EDC0() {
     PUT_PTR(lbl_8054BC20, 0, lbl_8049CAC8);
     {
         char* w = lbl_8054BC20 + 0xc;
-        for (long i = 0x3a; i > 0; i--) {
-            PUT_LONG(w, 4, 0);
+        PUT_LONG(w, 4, 0);
+        long n = 0x3a;
+        do {
             w += 8;
             PUT_LONG(w, 0, 0);
-        }
+        } while (--n);
     }
     PUT_BYTE(lbl_8054BC20, 0x1e0, 0);
     PUT_BYTE(lbl_8054BC20, 0x1e1, 0);
@@ -328,14 +330,21 @@ extern "C" unsigned long fn_8040F35C(char* self) {
 // 0x8040F3C8: unsigned byte field 0x24
 extern "C" unsigned char fn_8040F3C8(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// 0x8040F3D0: pointer-to-member call thunk (member pointer at holder+0xc)
-// NONMATCHING: 39.9% the member-pointer call (r12 = holder+0xc into the runtime helper) is written as a plain call through the member pointer
-extern "C" void fn_8040F3D0(void* self, void* holder, void* a, void* b) {
-    ((void (*)(void*, void*, void*))(*(void**)((char*)holder + 0xc)))(self, a, b);
+// NONMATCHING: 99.6% the bl goes to __ptmf_scall4 (the 4-byte-this helper) where the original names fn_802A61B4
+// 0x8040F3D0: member-pointer call of the ptmf stored at +0xC of arg1, this = arg2, one arg (arg3).
+// The member function returns a 12-byte struct: r3 (the hidden result pointer) is passed through.
+// The helper fn_802A61B4 takes this from r4, so the struct return pointer really is r3.
+struct Cls4;
+typedef MgmTrip (Cls4::*PmfV4)(void*);
+struct HolderV4 { char pad[0xc]; PmfV4 pmf; };
+extern "C" MgmTrip fn_8040F3D0(HolderV4* holder, Cls4* obj, void* b) {
+    return (obj->*holder->pmf)(b);
 }
 
-// 0x8040F404: pointer-to-member call thunk (member pointer at holder+0x18)
-// NONMATCHING: 44.2% the member-pointer call (r12 = holder+0x18 into the runtime helper) is written as a plain call through the member pointer
-extern "C" void* fn_8040F404(void* holder, void* obj, void* b, void* c) {
-    return ((void* (*)(void*, void*, void*))(*(void**)((char*)holder + 0x18)))(obj, b, c);
+// 0x8040F404: member-pointer call of the ptmf stored at +0x18 of arg1, this = arg2, args (arg3, arg4)
+struct Cls5;
+typedef void* (Cls5::*PmfV5)(void*, void*);
+struct HolderV5 { char pad[0x18]; PmfV5 pmf; };
+extern "C" void* fn_8040F404(HolderV5* holder, Cls5* obj, void* b, void* c) {
+    return (obj->*holder->pmf)(b, c);
 }

@@ -1,6 +1,6 @@
 // Magma "MGM:Font" packet D0714 (0x803F042C-0x803F33EC). Speed mode = default "magma" profile.
 // Object layout: vptr at +0, fn ptrs at +4/+8/+0xC, handle words at +0x10.., flag bytes at +0x1E0..+0x1E2.
-// Not written: fn_803F071C, fn_803F0BE0, fn_803F0EC8, fn_803F1058 (8808 bytes), see the report.
+// Not written: fn_803F1058 (8808 bytes, a 116-record string/widget table init), see the report.
 
 #define VT(o, off) ((*(void***)(o))[(off) / 4])
 
@@ -12,6 +12,7 @@ struct SF { virtual void v0(); virtual void v1(); virtual void v2(); virtual voi
 struct SG { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void* v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void* v10(long, void*); };
 struct SH { virtual void v0(); virtual long v1(); virtual long v2(); };
 struct SI { virtual void v0(long); };
+struct SVirt3 { virtual void v0(); virtual void v1(); virtual void v2(); virtual long v3(void*); };
 
 extern void* lbl_8055122C;
 extern void* lbl_80551228;
@@ -25,13 +26,10 @@ extern "C" void fn_803F33EC();
 extern "C" void __destroy_new_array3(void* p, void* dtor, void* dtor2, long n);
 
 // 0x803F042C: (tag object) nonzero if the virtual test on obj returns nonzero
-// NONMATCHING: 75.8% operand copy of obj before the virtual call (target calls on r3 after mr)
 extern "C" long fn_803F042C(void* unused, void* obj) {
-    long r = 0;
-    if (obj) {
-        void* o = obj;
-        r = ((long (*)(void*, void*))((*(void***)o)[5]))(o, lbl_8055122C);
-    }
+    long r;
+    if (obj) r = ((SVirt3*)obj)->v3(lbl_8055122C);
+    else r = 0;
     return r != 0;
 }
 
@@ -119,15 +117,58 @@ extern "C" long fn_803F0630(char* self, long arg1, long* arg2, void* arg3) {
     return 0;
 }
 
+#pragma use_lmw_stmw off
+struct SV8 { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(); };
+struct SV6 { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void* v6(); };
+struct SV4 { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void* v4(void*, void*, void*, void*); };
+struct SV3 { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(void*, void*, void*); };
+// 0x803F071C: lookup-and-dispatch: c = a->v(0x28)(); if c == 0 use the factory at +4 and a->v(0x20)/v(0x18) chain,
+// else call c->v(0x18) with a temp out and release it. Returns 0, 1 or the object from the chain.
+extern "C" void fn_803F3AA8(void* a, void* b, void* c);
+// NONMATCHING: 96.1% vptr load of the sret call uses r5/r6 not r12 (VT macro form)
+extern "C" long fn_803F071C(char* a, char* b, void* cc, void* d, void* e) {
+    void* c = ((SV8*)a)->v8();
+    if (c == 0) {
+        void* (*fac)(void*) = *(void* (**)(void*))(a + 4);
+        void* r = fac ? fac(e) : 0;
+        if (r != 0) {
+            void* t = ((SV6*)r)->v6();
+            void* r2 = ((SV4*)t)->v4(b, cc, d, r);
+            if (r2 != 0) {
+                void (*f)(void*, void*, void*) = *(void (**)(void*, void*, void*))(a + 8);
+                if (f) f(e, b, d);
+            }
+            return (long)r2;
+        }
+        return 0;
+    }
+    if (*(long*)(b + 8) != -1) {
+        void* tmp;
+        ((void (*)(void*, void*, void*, void*))VT(c, 0x18))(&tmp, c, e, *(void**)b);
+        fn_803F3AA8(tmp, *(void**)(b + 8), cc);
+        ((SV3*)c)->v3(e, tmp, *(void**)b);
+        if (tmp) {
+            long* rc = (long*)((char*)tmp + 4);
+            if (*rc <= 1) {
+                if (tmp) ((SI*)tmp)->v0(1);
+            } else *rc -= 1;
+        }
+    } else {
+        ((SV3*)c)->v3(e, cc, *(void**)b);
+    }
+    return 1;
+}
+
+#pragma use_lmw_stmw on
+
 // 0x803F08D0: reference-counted handle assignment: *self = a->v10(b) handle, through the virtual calls
-// (sret = self). NONMATCHING: 74% handle release sequence (cr1 use) and register order
+// (sret = self). NONMATCHING: 80.7% vptr loads use r5/r6 not r12, handle-null path register order
 extern "C" void fn_803F47C4(void** dst, void* src, long n);
 extern "C" void fn_803F08D0(void** self, char* a, char* b, void* d) {
     void* c = ((void* (*)(void*, void*))VT(a, 0x28))(a, b);
     if (c == 0) {
         void* (*fac)(void*) = *(void* (**)(void*))(a + 4);
-        void* x = 0;
-        if (fac) x = fac(d);
+        void* x = fac ? fac(d) : 0;
         if (x != 0) {
             ((void (*)(void*, void*, void*))VT(x, 0x38))(self, x, b);
             return;
@@ -140,7 +181,7 @@ extern "C" void fn_803F08D0(void** self, char* a, char* b, void* d) {
         if (tmp) {
             long* rc = (long*)((char*)tmp + 4);
             if (*rc > 1) *rc -= 1;
-            else ((SI*)tmp)->v0(1);
+            else if (tmp) ((SI*)tmp)->v0(1);
         }
     } else {
         ((void (*)(void*, void*, void*, void*))VT(c, 0x18))(self, c, d, *(void**)b);
@@ -188,6 +229,55 @@ extern "C" void* fn_803F0B20(char* self, long arg1, void* arg2) {
     return 0;
 }
 
+// NONMATCHING: 86.4% state kept in a stack slot in the target (ours in a register); constant hoisting differs
+// 0x803F0BE0: state loop over b: state = b->v38(0); while ((unsigned)(state-1) <= 0x72) { s = {tmp, state, -1, 0};
+// tmp = fn_803F3404(state, lbl); s.h = tmp (ref++); release tmp; res = b->v28(&s); release s.h;
+// if (!fn_803F0DB4(a, res)) fn_803F0E08(a, res); state = b->v38(state); }
+#pragma use_lmw_stmw off
+extern char lbl_8054EE20;
+extern "C" long fn_803F0DB4(char* self, void* obj);
+extern "C" void fn_803F0E08(char* self, SH* obj);
+extern "C" void fn_803F3404(void* out, long state, void* lbl);
+struct SBM { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(void*); virtual void v9(); virtual void v10(); virtual void v11(); virtual long v12(long); };
+struct BSRec { void* h; long state; long last; unsigned char flag; };
+extern "C" void fn_803F0BE0(char* a, char* b) {
+    void* tmp;
+    BSRec s;
+    long state = ((SBM*)b)->v12(0);
+    long m1 = -1;
+    unsigned char zf = 0;
+    s.last = m1;
+    s.flag = zf;
+    while ((unsigned long)(state - 1) <= 0x72) {
+        fn_803F3404(&tmp, state, &lbl_8054EE20);
+        s.h = tmp;
+        if (tmp) ((long*)tmp)[1] += 1;
+        if (tmp) {
+            long* rc = (long*)((char*)tmp + 4);
+            if (*rc <= 1) {
+                if (tmp) ((SI*)tmp)->v0(1);
+            } else *rc -= 1;
+        }
+        s.state = state;
+        s.last = m1;
+        s.flag = zf;
+        void* res = ((SBM*)b)->v8(&s);
+        BSRec* p = &s;
+        if (p != 0) {
+            void* h2 = s.h;
+            if (h2) {
+                long* rc = (long*)((char*)h2 + 4);
+                if (*rc <= 1) {
+                    if (h2) ((SI*)h2)->v0(1);
+                } else *rc -= 1;
+            }
+        }
+        if (!fn_803F0DB4(a, res)) fn_803F0E08(a, (SH*)res);
+        state = ((SBM*)b)->v12(state);
+    }
+}
+
+#pragma use_lmw_stmw on
 // NONMATCHING: 92.8% the search pointer is set up as self + 4*i (target adds 0x10 to the loaded pointer)
 // 0x803F0D70: index of the first nonzero word at self[0x10 + 4 * i] for i in (idx, 0x74), else 0x74
 extern "C" unsigned long fn_803F0D70(char* self, unsigned long idx) {
@@ -216,6 +306,51 @@ extern "C" void fn_803F0E08(char* self, SH* obj) {
     *(unsigned char*)(self + 0x1e2) += b2;
 }
 
+// NONMATCHING: 90.0% local array / register order of sent vs arr pointer
+// 0x803F0EC8: one-time init (lbl_8054EE38 flag): a local stack object lb (sentinel words, count at +0x44, -1 at +0x4C)
+// is drained with fn_803E2984(lb, 1); each step compares b->v3()/a->v3() and copies nonzero fields of b's result into a's.
+extern "C" void fn_803F1058();
+extern "C" void fn_803E2984(void* lb, long k);
+extern unsigned char lbl_8054EE38;
+extern void* lbl_80550FC0;
+struct SQ { virtual void v0(); virtual void v1(); virtual void v2(); virtual void* v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(void*); };
+#pragma use_lmw_stmw off
+extern "C" void fn_803F0EC8() {
+    fn_803F1058();
+    if (lbl_8054EE38 != 0) return;
+    char lb[0x50];
+    void* sent = lbl_80550FC0;
+    *(void**)(lb + 0) = sent;
+    *(void**)(lb + 4) = sent;
+    void** arr = (void**)(lb + 8);
+    arr[0] = sent;
+    *(long*)(lb + 0x48) = 0;
+    *(long*)(lb + 0x4c) = -1;
+    *(long*)(lb + 0x44) = 0 + 1;
+    while (*(long*)(lb + 0x44) != 0) {
+        long n = *(long*)(lb + 0x44);
+        void* b;
+        void* a = arr[n - 1];
+        if (a != sent) {
+            b = arr[n - 2];
+            if (n == 0) a = 0;
+            void* z1 = ((SQ*)b)->v3();
+            if (((SQ*)a)->v3() != z1) {
+                void* z2 = ((SQ*)b)->v3();
+                ((SQ*)((SQ*)a)->v3())->v11(z2);
+                void* z3 = ((SQ*)b)->v3();
+                void* y = ((SQ*)a)->v3();
+                if (((long*)z3)[1]) ((long*)y)[1] = ((long*)z3)[1];
+                if (((long*)z3)[2]) ((long*)y)[2] = ((long*)z3)[2];
+                if (((long*)z3)[3]) ((long*)y)[3] = ((long*)z3)[3];
+            }
+        }
+        fn_803E2984(lb, 1);
+    }
+    lbl_8054EE38 = 1;
+}
+
+#pragma use_lmw_stmw on
 // 0x803F1054: tail call to the array destructor 0x803F33AC
 extern "C" void fn_803F1054() { fn_803F33AC(); }
 

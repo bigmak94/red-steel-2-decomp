@@ -41,7 +41,7 @@ extern "C" unsigned long fn_8003C0FC(const char* s);
 extern "C" char* fn_8003C0BC(char* s, long c);
 extern "C" void fn_8006D598(const char* fmt, ...);
 extern "C" void fn_8003C590(char* d, const char* fmt, ...);
-extern "C" void fn_800068C0(char* s);
+extern "C" void fn_800068C0(char* s, ...);
 extern "C" void fn_8027D944(void* a, void* b, void* c);
 extern "C" void fn_8027DA78(void* a, void* b);
 extern "C" void* fn_8038FAE0(void);
@@ -144,30 +144,31 @@ extern "C" Buf* fn_8038DE54(void* self) {
     return o;
 }
 
-// NONMATCHING: 80.4% sub-object addresses recomputed per call in target; ours hoisted
+// NONMATCHING: 97.9% param/local register assignment (self r31 vs r29 in target)
 extern "C" void* fn_8038DF58(void* self, long a2, long a3) {
-    AT(void*, self, 0) = lbl_80495F88;
-    fn_80025028(SUB(self, 0x10));
-    fn_80025028(SUB(self, 0x24));
-    fn_80025028(SUB(self, 0x3c));
-    fn_80025028(SUB(self, 0x50));
-    fn_80025028(SUB(self, 0x64));
-    fn_80025028(SUB(self, 0x78));
-    fn_80025094(SUB(self, 0x10), 0x18, a3, 1);
-    fn_80025094(SUB(self, 0x24), 0x18, a2, 1);
-    fn_80025094(SUB(self, 0x3c), 0x50, 1, 1);
-    fn_80025094(SUB(self, 0x50), 0x50, 1, 1);
-    fn_80025094(SUB(self, 0x64), 0x50, 1, 1);
-    fn_80025094(SUB(self, 0x78), 0x50, 1, 1);
-    AT(long, self, 0x90) = 0;
-    AT(long, self, 0x8c) = -1;
-    AT(long, self, 0x94) = 0;
-    AT(long, self, 0x38) = 0;
-    AT(long, self, 4) = 0;
-    AT(long, self, 0xd8) = 0;
-    AT(char, self, 0x98) = 0;
-    fn_8038E150(self, a2, a3);
-    return self;
+    char* s = (char*)self;
+    AT(void*, s, 0) = lbl_80495F88;
+    fn_80025028((s + 0x10));
+    fn_80025028((s + 0x24));
+    fn_80025028((s + 0x3c));
+    fn_80025028((s + 0x50));
+    fn_80025028((s + 0x64));
+    fn_80025028((s + 0x78));
+    fn_80025094((s + 0x10), 0x18, a3, 1);
+    fn_80025094((s + 0x24), 0x18, a2, 1);
+    fn_80025094((s + 0x3c), 0x50, 1, 1);
+    fn_80025094((s + 0x50), 0x50, 1, 1);
+    fn_80025094((s + 0x64), 0x50, 1, 1);
+    fn_80025094((s + 0x78), 0x50, 1, 1);
+    AT(long, s, 0x90) = 0;
+    AT(long, s, 0x8c) = -1;
+    AT(long, s, 0x94) = 0;
+    AT(long, s, 0x38) = 0;
+    AT(long, s, 4) = 0;
+    AT(long, s, 0xd8) = 0;
+    AT(char, s, 0x98) = 0;
+    fn_8038E150(s, a2, a3);
+    return s;
 }
 
 extern "C" void fn_8038E150(void* self, long a4, long a5) {
@@ -193,23 +194,23 @@ extern "C" void fn_8038E208(void* self) {
     }
 }
 
-// NONMATCHING: 75.8% sub-object addresses recomputed per call in target; frame size differs
 extern "C" void* fn_8038E074(void* self, long del) {
     if (self) {
+        char* s = (char*)self;
         AT(void*, self, 0) = lbl_80495F88;
-        fn_80025120(SUB(self, 0x10));
-        fn_80025120(SUB(self, 0x24));
-        fn_80025120(SUB(self, 0x50));
-        fn_80025120(SUB(self, 0x3c));
-        fn_80025120(SUB(self, 0x64));
-        fn_80025120(SUB(self, 0x78));
-        fn_8038E208(self);
-        fn_80025044(SUB(self, 0x78), -1);
-        fn_80025044(SUB(self, 0x64), -1);
-        fn_80025044(SUB(self, 0x50), -1);
-        fn_80025044(SUB(self, 0x3c), -1);
-        fn_80025044(SUB(self, 0x24), -1);
-        fn_80025044(SUB(self, 0x10), -1);
+        fn_80025120((s + 0x10));
+        fn_80025120((s + 0x24));
+        fn_80025120((s + 0x50));
+        fn_80025120((s + 0x3c));
+        fn_80025120((s + 0x64));
+        fn_80025120((s + 0x78));
+        fn_8038E208(s);
+        fn_80025044((s + 0x78), -1);
+        fn_80025044((s + 0x64), -1);
+        fn_80025044((s + 0x50), -1);
+        fn_80025044((s + 0x3c), -1);
+        fn_80025044((s + 0x24), -1);
+        fn_80025044((s + 0x10), -1);
         if (del > 0) fn_800403C4(lbl_804A807C, self);
     }
     return self;
@@ -222,7 +223,7 @@ extern "C" void fn_8038E288(void) {
     ((void (*)(void*, long))VSLOT(o, 0x24))(o, 0);
 }
 
-// NONMATCHING: 88.9% loop bodies: virtual call argument order
+// NONMATCHING: 93.7% loop bound caching and register assignment in the 4 loops
 extern "C" void fn_8038E2A0(void* self) {
     if (!fn_80031E0C()) return;
     void* o = fn_8038FAE0();
@@ -239,15 +240,18 @@ extern "C" void fn_8038E2A0(void* self) {
     o = fn_8038FAE0();
     ((void (*)(void*, void*))VSLOT(o, 0x20))(o, r28);
     if (b_LoadList_HasAsync__3ViDFv(lbl_8054DD84)) AT(void*, lbl_8054EB10, 0x9c) = 0;
-    for (long i = 0; i < AT(long, self, 0x70); i++) {
+    long n70 = AT(long, self, 0x70);
+    for (long i = 0; i < n70; i++) {
         void* p = AT(void*, AT(char*, self, 0x64) + i * AT(long, self, 0x68), 4);
         ((void (*)(void*))VSLOT(p, 0xc))(p);
     }
-    for (long i = 0; i < AT(long, self, 0x84); i++) {
+    long n84 = AT(long, self, 0x84);
+    for (long i = 0; i < n84; i++) {
         void* p = AT(void*, AT(char*, self, 0x78) + i * AT(long, self, 0x7c), 4);
         if (p) fn_8038DDF0((Buf*)p);
     }
-    for (long i = 0; i < AT(long, self, 0x5c); i++) {
+    long n5c = AT(long, self, 0x5c);
+    for (long i = 0; i < n5c; i++) {
         char* el = AT(char*, self, 0x50) + i * AT(long, self, 0x54);
         void* p = AT(void*, el, 4);
         long key = AT(long, el, 0);
@@ -259,7 +263,8 @@ extern "C" void fn_8038E2A0(void* self) {
             }
         }
     }
-    for (long i = 0; i < AT(long, self, 0x48); i++) {
+    long n48 = AT(long, self, 0x48);
+    for (long i = 0; i < n48; i++) {
         char* el = AT(char*, self, 0x3c) + i * AT(long, self, 0x40);
         void* p = AT(void*, el, 4);
         long key = AT(long, el, 0);
@@ -275,6 +280,7 @@ extern "C" void fn_8038E2A0(void* self) {
 // NONMATCHING: 88.7% loader: stream read order and locals (size 1712 vs 1684); logic from asm
 extern "C" void* fn_8038E500(void* self) {
     unsigned long hu;
+    char buf[0x40];
     long h = fn_8003101C(lbl_8054DD80, self, &hu, 0, 0, -1);
     if (!h) return 0;
     unsigned long ver = fn_8002CC1C(&h, 2, 0);
@@ -319,7 +325,6 @@ extern "C" void* fn_8038E500(void* self) {
         AT(long, n, 0x48) = AT(long, n, 0x48) + 1;
         char* el = AT(char*, n, 0x3c) + i * AT(long, n, 0x40);
         unsigned long r29b = fn_8002CCDC(&h, 2, 0, 0);
-        char buf[0x40];
         fn_8002D720(buf, &h, 0x40, 2, 0);
         if (el) fn_8038EC20(el);
         AT(unsigned long, el, 0) = r29b;
@@ -339,7 +344,6 @@ extern "C" void* fn_8038E500(void* self) {
         AT(long, n, 0x84) = AT(long, n, 0x84) + 1;
         char* el = AT(char*, n, 0x78) + i * AT(long, n, 0x7c);
         unsigned long r25 = fn_8002CCDC(&h, 2, 0, 0);
-        char buf[0x40];
         fn_8002D720(buf, &h, 0x40, 2, 0);
         if (el) fn_8038EC44(el, r25, buf);
     }
@@ -350,7 +354,6 @@ extern "C" void* fn_8038E500(void* self) {
         AT(long, n, 0x70) = AT(long, n, 0x70) + 1;
         char* el = AT(char*, n, 0x64) + i * AT(long, n, 0x68);
         unsigned long r25 = fn_8002CCDC(&h, 2, 0, 0);
-        char buf[0x40];
         fn_8002D720(buf, &h, 0x40, 2, 0);
         if (el) fn_8038EC44(el, r25, buf);
         fn_800312A4((void*)r25, el + 4, (void*)fn_8038E500, 0, 0);
@@ -363,8 +366,7 @@ extern "C" void* fn_8038E500(void* self) {
             AT(long, n, 0x5c) = AT(long, n, 0x5c) + 1;
             char* el = AT(char*, n, 0x50) + i * AT(long, n, 0x54);
             unsigned long r25 = fn_8002CCDC(&h, 2, 0, 0);
-            char buf[0x40];
-            fn_8002D720(buf, &h, 0x40, 2, 0);
+                fn_8002D720(buf, &h, 0x40, 2, 0);
             if (el) fn_8038EC20(el);
             AT(unsigned long, el, 0) = r25;
             fn_8003C164(AT(char*, el, 8), buf, 0x40);
@@ -556,8 +558,9 @@ extern "C" void fn_8038ECD0(void* self) {
     }
 }
 
-// NONMATCHING: 63.5% loader state machine: error and retry path simplified
+// NONMATCHING: 94.5% loader state machine: frame 0xb0 vs 0x130 and regalloc of loop temporaries
 extern "C" void fn_8038EEA4(void* self) {
+    char* fmt = (char*)lbl_80446FF8;
     if (AT(long, self, 0x94) != 0) return;
     AT(long, self, 0x94) = 1;
     long n70 = AT(long, self, 0x70);
@@ -574,8 +577,8 @@ extern "C" void fn_8038EEA4(void* self) {
         long r24 = fn_8038F25C(self, 1, r29);
         if (r24 == 0) {
             char buf[0x80];
-            fn_8003C590(buf, (const char*)lbl_80446FF8, (char*)self + 0x98, AT(long, self, 0xd8), 1,
-                        lbl_8044CCE0[r29]);
+            char spare[0x80];
+            fn_8003C590(buf, fmt, (char*)self + 0x98, AT(long, self, 0xd8), 1, lbl_8044CCE0[r29]);
             fn_800068C0(buf);
             break;
         }
@@ -587,31 +590,32 @@ extern "C" void fn_8038EEA4(void* self) {
             o = fn_8038FAE0();
             ((void (*)(void*, void*, char*))VSLOT(o, 0x68))(o, AT(void*, el, 0), el + 8);
         }
-        fn_800312A4((void*)r24, (char*)self + 4, (void*)fn_8038DE54, 1, 0);
+        fn_800312A4((void*)r24, AT(char*, self, 4), (void*)fn_8038DE54, 1, 0);
         LOA_Resolve__FP3BIGUl(lbl_8054DD80, 0);
         fn_8002C690(lbl_8054DD80);
         void* r25 = AT(void*, self, 4);
-        if (r25) {
-            o = fn_8038FAE0();
-            ((void (*)(void*, long, void*))VSLOT(o, 0x44))(o, r24, r25);
-            o = fn_8038FAE0();
-            ((void (*)(void*, void*, char*))VSLOT(o, 0x48))(o, AT(void*, AT(void*, self, 4), 0), (char*)self + 0x98);
-            o = fn_8038FAE0();
-            ((void (*)(void*, void*))VSLOT(o, 0x40))(o, AT(void*, AT(void*, self, 4), 0));
-            fn_8038DDA0((Buf*)AT(void*, self, 4));
-            break;
+        if (r25 == 0) {
+            for (long j = 0; j < AT(long, self, 0x84); j++) {
+                char* el = AT(char*, self, 0x78) + j * AT(long, self, 0x7c);
+                fn_8038DDF0((Buf*)AT(void*, el, 4));
+                AT(long, el, 4) = 0;
+            }
+            if (r29 == 1) {
+                fn_8006D598(fmt + 0x16c, (char*)self + 0x98, r29);
+                break;
+            }
+            fn_8006D598(fmt + 0xe0, (char*)self + 0x98, r29, 1);
+            r29 = 1;
+            continue;
         }
-        for (long j = 0; j < AT(long, self, 0x84); j++) {
-            char* el = AT(char*, self, 0x78) + j * AT(long, self, 0x7c);
-            fn_8038DDF0((Buf*)AT(void*, el, 4));
-            AT(long, el, 4) = 0;
-        }
-        if (r29 == 1) {
-            fn_8006D598((const char*)lbl_80446FF8 + 0x16c, (char*)self + 0x98, r29);
-            break;
-        }
-        fn_8006D598((const char*)lbl_80446FF8 + 0xe0, (char*)self + 0x98, r29, 1);
-        r29 = 1;
+        o = fn_8038FAE0();
+        ((void (*)(void*, long, void*))VSLOT(o, 0x44))(o, r24, r25);
+        o = fn_8038FAE0();
+        ((void (*)(void*, void*, char*))VSLOT(o, 0x48))(o, AT(void*, AT(void*, self, 4), 0), (char*)self + 0x98);
+        o = fn_8038FAE0();
+        ((void (*)(void*, void*))VSLOT(o, 0x40))(o, AT(void*, AT(void*, self, 4), 0));
+        fn_8038DDA0((Buf*)AT(void*, self, 4));
+        break;
     }
     for (long j = 0; j < AT(long, self, 0x84); j++) {
         fn_8038DDA0((Buf*)AT(void*, AT(char*, self, 0x78) + j * AT(long, self, 0x7c), 4));

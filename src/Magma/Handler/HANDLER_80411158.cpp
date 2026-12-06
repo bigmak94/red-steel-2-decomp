@@ -194,8 +194,9 @@ extern "C" void* fn_8041144C(void* self, unsigned long id) {
 // 0x804114A8: static initialiser of this TU (class descriptor lbl_8054C398, registrar lbl_8054EFDC with seven
 // levels, object lbl_8054C3C8 with its registrar-like dtor, the entry table lbl_8054C3E8, the manager lbl_8054C4D8
 // and eight init-once singletons, each with a __register_global_object destructor chain)
-// NONMATCHING: 82.1% register choice of the Vec3 struct copies (the original keeps a pointer register per copy) and
-// 8 bytes of extra code; the logic and the order of all stores match
+// NONMATCHING: 82.2% register choice of the Vec3 struct copies (the original keeps the source address in r7 with
+// lis/addi and loads x,y,z from it; these forms fold the address or spill a temporary) and 16 bytes of extra code;
+// the logic, the order of all stores and the 0x3a-step loop (bdnz) match
 extern "C" void fn_804114A8() {
     lbl_8054C398.name = lbl_8049F4C0;
     lbl_8054C398.idptr = &lbl_8054DA88;
@@ -221,37 +222,37 @@ extern "C" void fn_804114A8() {
     e->vptr = (void*)lbl_8049F4A0;
     e->f4 = 0;
     e->f8 = 0;
-    { const Vec3* s = &lbl_8042DF28; e->a = *s; e->b = *s; }
+    { Vec3 t = lbl_8042DF28; e->a = t; e->b = t; }
     e->f24 = 0;
     e[1].vptr = (void*)lbl_8049F4A0;
     e[1].f4 = 0x33;
     e[1].f8 = 6;
-    { const Vec3* s = &lbl_8049F428; e[1].a = *s; }
-    { const Vec3* s = &lbl_8049F41C; e[1].b = *s; }
+    e[1].a = lbl_8049F428;
+    e[1].b = lbl_8049F41C;
     e[1].f24 = 0;
     e[2].vptr = (void*)lbl_8049F4A0;
     e[2].f4 = 0x34;
     e[2].f8 = 6;
-    { const Vec3* s = &lbl_8049F440; e[2].a = *s; }
-    { const Vec3* s = &lbl_8049F434; e[2].b = *s; }
+    e[2].a = lbl_8049F440;
+    e[2].b = lbl_8049F434;
     e[2].f24 = 0;
     e[3].vptr = (void*)lbl_8049F4A0;
     e[3].f4 = 0x32;
     e[3].f8 = 6;
-    { const Vec3* s = &lbl_8049F458; e[3].a = *s; }
-    { const Vec3* s = &lbl_8049F44C; e[3].b = *s; }
+    e[3].a = lbl_8049F458;
+    e[3].b = lbl_8049F44C;
     e[3].f24 = 0;
     e[4].vptr = (void*)lbl_8049F4A0;
     e[4].f4 = 0x13;
     e[4].f8 = 6;
-    { const Vec3* s = &lbl_8049F470; e[4].a = *s; }
-    { const Vec3* s = &lbl_8049F464; e[4].b = *s; }
+    e[4].a = lbl_8049F470;
+    e[4].b = lbl_8049F464;
     e[4].f24 = 0;
     e[5].vptr = (void*)lbl_8049F4A0;
     e[5].f4 = 0x14;
     e[5].f8 = 6;
-    { const Vec3* s = &lbl_8049F488; e[5].a = *s; }
-    { const Vec3* s = &lbl_8049F47C; e[5].b = *s; }
+    e[5].a = lbl_8049F488;
+    e[5].b = lbl_8049F47C;
     e[5].f24 = 0;
 
     *(long*)(lbl_8054C4D8 + 4) = 0;
@@ -261,11 +262,11 @@ extern "C" void fn_804114A8() {
     {
         unsigned long* p = (unsigned long*)(lbl_8054C4D8 + 0xc);
         unsigned long n = 0x3a;
-        do {
+        while (n--) {
             p[1] = 0;
             p += 2;
             p[0] = 0;
-        } while (--n);
+        }
     }
     lbl_8054C4D8[0x1e0] = 0;
     lbl_8054C4D8[0x1e1] = 0;

@@ -73,7 +73,7 @@ extern "C" void fn_80400974(PoolNode* self) {
 }
 #pragma dont_inline off
 
-// NONMATCHING: 85% register allocation and the order of the chunk field stores
+// NONMATCHING: 86% register allocation and the order of the chunk field stores
 // 0x804009EC: appends a chunk of n elements (n * elem bytes), threads its free list and pushes it
 extern "C" void fn_804009EC(PoolNode* self, unsigned long n, unsigned long extra) {
     if (n == 0) return;
@@ -91,7 +91,8 @@ extern "C" void fn_804009EC(PoolNode* self, unsigned long n, unsigned long extra
         self->vec->data[self->vec->count - 1] = (void*)c;
     } else {
         unsigned char flag = 0;
-        fn_803A0C0C(self->vec, (void**)&c, &flag);
+        Chunk* cc = c;
+        fn_803A0C0C(self->vec, (void**)&cc, &flag);
     }
     unsigned long stride = self->elem & ~3UL;
     unsigned char* p = base;
@@ -194,17 +195,17 @@ extern "C" long fn_80400FC8(PoolNode* self, void* p) {
     return 0;
 }
 
-// NONMATCHING: 24% register allocation (self kept in r28, flag hoisted); logic verified
+// NONMATCHING: 96% the flag constant is stored in the prologue (original sinks it to the call); logic verified
 // 0x80401088: deletes the chunks of the pool that have no element in use
 #pragma dont_inline on
 extern "C" void fn_80401088(PoolNode* self) {
     void** cur = self->vec->data;
-    unsigned char flag = 0;
     while (cur != self->vec->data + self->vec->count) {
         Chunk* c = (Chunk*)*cur;
         if (c->used == 0) {
             if (c->base) lbl_8054DA1C(c->base);
             if (c) lbl_8054DA1C(c);
+            unsigned char flag = 0;
             cur = fn_803A0C58(self->vec, cur, &flag);
         } else {
             cur++;
@@ -338,17 +339,18 @@ extern "C" long fn_8040132C(Itf* self, Itf* other) {
     return 0;
 }
 
-// NONMATCHING: 78% stack copies of key and flag and loop register allocation; logic verified
+// NONMATCHING: 83% stack copies of key and flag and loop register allocation; logic verified
 // 0x80402098: fills the registration table (first call), creates the key vector and assigns the table indices
 extern "C" void fn_80402098() {
     unsigned char n = lbl_8054DA20;
+    Itf** tbl = lbl_8054958C;
     if (lbl_8054EF28 == 0) {
         for (unsigned char i = 0; i < n; i++) {
-            Rec* x = (Rec*)lbl_8054958C[i]->v2();
+            Rec* x = (Rec*)tbl[i]->v2();
             x->b14 = i;
         }
-        for (unsigned char i = 0; i < n; i++) fn_80401B00(lbl_8054958C[i]);
-        for (unsigned char i = 0; i < n; i++) fn_80401BD0(lbl_8054958C[i]);
+        for (unsigned char i = 0; i < n; i++) fn_80401B00(tbl[i]);
+        for (unsigned char i = 0; i < n; i++) fn_80401BD0(tbl[i]);
     }
     lbl_8054EF28 = 1;
     KeyVec* kv = (KeyVec*)lbl_8054DA18(12, 0);

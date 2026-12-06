@@ -136,7 +136,7 @@ extern "C" FontObj* fn_803E3BD4(FontObj* self, short del) {
 }
 
 // 0x803E3C24: FontObj reset of the per-state tables
-// NONMATCHING: 84% register use of the table zeroing and the byte-buffer temporary
+// NONMATCHING: 86% the packed-word load is scheduled before the index address (target) and the zero register differs
 extern "C" void fn_803E3C24(FontObj* self) {
     self->a08[self->b04] = 0;
     self->a38[self->b04] = 0;
@@ -144,8 +144,9 @@ extern "C" void fn_803E3C24(FontObj* self) {
     unsigned char c[4];
     c[3] = 0xff; c[2] = 0xff; c[1] = 0xff; c[0] = 0xff;
     self->aA8[self->bA4] = *(int*)c;
-    self->f13C = K(0);
-    self->f140 = K(0);
+    float k = K(0);
+    self->f13C = k;
+    self->f140 = k;
     self->f144 = K(1);
     self->aDC[self->bD8] = 0;
     self->a10C[self->bD8] = 0;
@@ -157,14 +158,16 @@ extern "C" void fn_803E3C24(FontObj* self) {
 }
 
 // 0x803E3CE0: FontObj step (scale + push the current value into the table)
-// NONMATCHING: 78% branch layout of the value test (target compares signed, twice) and the index reload
+// NONMATCHING: 81% the target re-derives the table index (bD8) in both store blocks; the value test is two signed compares in the target
 extern "C" void fn_803E3CE0(FontObj* self) {
     self->f144 = self->f144 * K(2);
     long v = self->aDC[self->bD8];
-    if (v < 2) {
-        if (v == 0) { self->a148[self->bD8] = self->f13C; }
-    } else if (v <= 3) { self->a148[self->bD8] = self->f13C;
-        self->f13C = self->f140; }
+    if (v < 2 || v > 3) {
+        if (v == 0) self->a148[self->bD8] = self->f13C;
+    } else {
+        self->a148[self->bD8] = self->f13C;
+        self->f13C = self->f140;
+    }
     self->aDC[self->bD8 + 1] = self->aDC[self->bD8];
     self->a10C[self->bD8 + 1] = self->a10C[self->bD8];
     int nb = self->bD8 + 1;
@@ -174,15 +177,15 @@ extern "C" void fn_803E3CE0(FontObj* self) {
 }
 
 // 0x803E3DBC: FontObj step back (undo one push)
-// NONMATCHING: 78% same branch layout as fn_803E3CE0; the index truncation is placed differently
+// NONMATCHING: 92% the target compares v twice (signed) and keeps it in r0; here the range test folds to subi/cmplwi
 extern "C" void fn_803E3DBC(FontObj* self) {
-    self->bD8 = self->bD8 - 1;
+    self->bD8--;
     self->f144 = self->f144 / K(2);
     int b = self->bD8;
     long v = self->aDC[b];
-    if (v < 2) {
+    if (v < 2 || v > 3) {
         if (v == 0) self->f140 = self->f13C;
-    } else if (v <= 3) {
+    } else {
         self->f140 = self->f13C;
         self->f13C = self->a148[b];
     }

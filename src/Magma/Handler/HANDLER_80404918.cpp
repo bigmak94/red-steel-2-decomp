@@ -10,9 +10,9 @@ extern char lbl_8049E660[];                   // literal table ("..." at +0, " "
 extern char lbl_8049E6C0[];                   // vtable of the class built by fn_8040593C / fn_80405980
 extern char lbl_8054A7D8[];                   // subobject of the global object (fn_80400FC8 / fn_80400E64)
 
-#define WS_HEAP(s) (((unsigned char*)(s))[0] & 0x80)
-#define WS_LEN(s) (WS_HEAP(s) ? *(long*)((unsigned char*)(s) + 4) : (((unsigned char*)(s))[0] & 0x7f))
-#define WS_DATA(s) (WS_HEAP(s) ? *(unsigned short**)((unsigned char*)(s) + 8) : (unsigned short*)((unsigned char*)(s) + 2))
+#define WS_HEAP(s) ((*(unsigned long*)(s)) >> 31)
+#define WS_LEN(s) (!WS_HEAP(s) ? (((unsigned char*)(s))[0] & 0x7f) : *(long*)((unsigned char*)(s) + 4))
+#define WS_DATA(s) (!WS_HEAP(s) ? (unsigned short*)((unsigned char*)(s) + 2) : *(unsigned short**)((unsigned char*)(s) + 8))
 #define VFN(obj, off) (*(void**)((char*)*(void**)(obj) + (off)))
 
 // break-candidate record of the word wrap (fn_80404F70)
@@ -65,16 +65,15 @@ extern "C" void fn_80404918(unsigned char* c) {
 }
 
 // 0x804049E4: draws one glyph run through the object's virtual slot 0x54 (up to two calls)
-// NONMATCHING: 63.1% argument order of the two draw calls not confirmed
+// NONMATCHING: 79.7% argument/data reload order of the two draw calls differs
 extern "C" void fn_804049E4(unsigned char* self, void* obj, unsigned char* st, long a6, long a7, long a8,
                             long a9, short a10, short s0, short s1, short s2, short s3) {
     typedef void (*Draw)(void* o, unsigned short* p, long a, long b, long c, long d, long e, long f, float g);
-    unsigned short* data = WS_DATA(self);
     if (st[0x10] || st[0x11]) {
-        ((Draw)VFN(obj, 0x54))(obj, data + s2, (long)a10 + (signed char)st[0x10], s0 - (signed char)st[0x11],
-                               a7, a8, a9, (long)(s3 - s2), (float)s1);
+        ((Draw)VFN(obj, 0x54))(obj, WS_DATA(self) + s2, (long)a10 + (signed char)st[0x10],
+                               s0 - (signed char)st[0x11], a7, a8, a9, (long)(s3 - s2), (float)s1);
     }
-    ((Draw)VFN(obj, 0x54))(obj, data + s2, a10, s0, a6, a8, a9, (long)(s3 - s2), (float)s1);
+    ((Draw)VFN(obj, 0x54))(obj, WS_DATA(self) + s2, a10, s0, a6, a8, a9, (long)(s3 - s2), (float)s1);
 }
 
 // 0x80404B4C: mode 0 -> 0, mode 1 -> (b - a) / 2, else b - a
@@ -92,7 +91,7 @@ extern "C" short fn_80404B90(void* self, short a, short b, long c) {
 }
 
 // 0x80404BE8: clip test of a string run against the viewport; writes *out (1 = visible)
-// NONMATCHING: 54.7% clip branch layout differs
+// NONMATCHING: 69.2% clip branch layout and register use differ
 extern "C" long fn_80404BE8(unsigned char* s, short a, long b, long c, short d, short e, short f, short h,
                             unsigned char* out) {
     short len = (short)WS_LEN(s);
@@ -121,32 +120,34 @@ extern "C" long fn_80404BE8(unsigned char* s, short a, long b, long c, short d, 
 
 // 0x80404CF0: scan a run of glyphs: accumulates the object's width callback (slot 0x58) and stops at a
 // wrap point (writes a marker through fn_803B32AC); returns 1
-// NONMATCHING: 81.3% loop and float expressions transcribed, register allocation differs
+// NONMATCHING: 99.3% vtable load and constant placement differ (logic exact)
 extern "C" long fn_80404CF0(unsigned char* self, void* obj, float f1, float f2, long a5, short* cursor, short limit) {
     typedef long (*Meas)(void* o, void* p);
-    unsigned char tmp14[12], tmp20[12];
+    unsigned char tmp20[12], tmp14[12];
     long acc = 0;
     long x0;
     long m;
     fn_803E1308(tmp20, lbl_8049E660);
     fn_803B311C(tmp14, WS_DATA(tmp20));
-    m = ((Meas)VFN(obj, 0x5c))(obj, tmp14);
+    m = ((Meas)(*(void***)obj)[0x5c / 4])(obj, tmp14);
     x0 = a5 - (long)(f1 * (float)m);
     fn_8039A7C4(tmp14, 0);
     fn_8039A7C4(tmp20, 0);
+    long len;
+    short c;
     while (*cursor < limit) {
-        long len;
-        short c;
-        acc += ((Meas)VFN(obj, 0x58))(obj, self);
+        acc += ((Meas)(*(void***)obj)[0x58 / 4])(obj, self);
         len = WS_LEN(self);
         c = *cursor;
         if (c == len - 1) x0 = a5;
         {
-            float x = (float)acc * f1 + (float)(c + 3) * f2;
-            if (x > (float)x0 || WS_DATA(self)[c] == 0x0a) {
+            float p = (float)acc * f1;
+            float q = (float)(c + 3) * f2;
+            float x = p + q;
+            if (x > (float)x0 || (short)WS_DATA(self)[c] == 0x0a) {
                 unsigned char tmp8[12];
                 fn_803E1308(tmp8, lbl_8049E660);
-                fn_803B32AC(self, c, len, WS_DATA(tmp8));
+                fn_803B32AC(self, *cursor, WS_LEN(self), WS_DATA(tmp8));
                 fn_8039A7C4(tmp8, 0);
                 return 1;
             }
@@ -158,12 +159,13 @@ extern "C" long fn_80404CF0(unsigned char* self, void* obj, float f1, float f2, 
 
 // 0x80404F70: word wrap of one run. Break candidates are kept in rec (s0 = start, s2/s6 = positions, b4 = last
 // flag); writes the soft-break marker 1 into the string; returns 0 on a newline, else 1
-// NONMATCHING: 44.2% word-wrap loop transcribed from asm; branch layout differs
+// NONMATCHING: 60.8% word-wrap loop: register allocation and data-read layout differ (logic checked block by block)
 extern "C" long fn_80404F70(unsigned char* self, Brk* rec, void* obj, long a6, long a7, short a8, short* cursor,
                             short a10, float f1, float f2) {
     typedef long (*Meas)(void* o, unsigned char* s);
     short start = *cursor;
     short limit = a10;
+    long acc = 0;
     if (a7 == 0) {
         if (rec->b4) {
             rec->s2 = rec->s6;
@@ -172,24 +174,22 @@ extern "C" long fn_80404F70(unsigned char* self, Brk* rec, void* obj, long a6, l
     }
     while (*cursor < limit) {
         short idx = *cursor;
-        unsigned short* data = WS_DATA(self);
-        long acc = 0;
         float x;
-        if (data[idx] == 0x0a) {
+        if ((long)WS_DATA(self)[idx] == 0x0a) {
             (*cursor)++;
             return 0;
         }
-        if (data[idx] == 0x0d) {
+        if ((long)WS_DATA(self)[idx] == 0x0d) {
             (*cursor)++;
             continue;
         }
-        acc = ((Meas)VFN(obj, 0x58))(obj, self);
-        x = (float)acc * f1 + (float)(idx - start) * f2;
+        acc += ((Meas)(*(void***)obj)[0x58 / 4])(obj, self);
+        x = (float)acc * f1 + (float)(*cursor - start) * f2;
         if (!(x > (float)a6)) {
-            if (fn_80404648(data[idx])) {
+            if (fn_80404648(WS_DATA(self)[idx])) {
                 rec->s0 = *cursor;
                 rec->s2 = rec->s6;
-                rec->b4 = ((short)(limit - 1) - idx) == 0;
+                rec->b4 = ((short)(limit - 1) - *cursor) == 0;
             }
             (*cursor)++;
             continue;
@@ -202,7 +202,7 @@ extern "C" long fn_80404F70(unsigned char* self, Brk* rec, void* obj, long a6, l
             long r24 = -1;
             long r0 = 1;
             long r25 = 0;
-            if (data[idx] == 0x20) {
+            if ((long)WS_DATA(self)[idx] == 0x20) {
                 r24 = idx;
                 r25 = ((short)(a10 - idx)) == 0;
                 if (a7 == 0) {
@@ -215,7 +215,7 @@ extern "C" long fn_80404F70(unsigned char* self, Brk* rec, void* obj, long a6, l
                     r24 = s0;
                     r25 = rec->b4;
                     rec->s6 = rec->s2;
-                    if (data[s0] == 0x20 && a7 != 0) {
+                    if ((long)WS_DATA(self)[s0] == 0x20 && a7 != 0) {
                         // r0 stays 1
                     } else {
                         r0 = 0;
@@ -227,22 +227,21 @@ extern "C" long fn_80404F70(unsigned char* self, Brk* rec, void* obj, long a6, l
                     r25 = ((short)(a10 - idx)) == 0;
                 }
             }
-            (void)r25;
             if (r0 == 0) {
                 fn_803E16B8(self, (short)r24, 0, 1, 1);
                 rec->b8 = 1;
             } else {
-                data = WS_DATA(self);
-                data[(short)r24] = 1;
+                WS_DATA(self)[(short)r24] = 1;
             }
             *cursor = (short)(r24 + 1);
+            return r25;
         }
     }
     return 1;
 }
 
 // 0x804052F8: draws the characters of a run; 0x0a / 0x01 end the run (CASE), other glyphs advance the pen
-// NONMATCHING: 63.1% draw loop transcribed from asm; tail and float order differ
+// NONMATCHING: 71.2% draw loop: float accumulators and tail layout differ (not fully decoded)
 extern "C" long fn_804052F8(unsigned char* self, void* obj, float f1, float f2, long a5, short a6, short* a7,
                             short* a8, short* a9, short a10, short start, short end) {
     typedef long (*Ext)(void* o, unsigned char* s, long i);
@@ -293,10 +292,11 @@ extern "C" long fn_804052F8(unsigned char* self, void* obj, float f1, float f2, 
 }
 
 // 0x804056B0: length of the run of printable characters (>= 0x20) starting at start
-// NONMATCHING: 61.1% run-length loop: loop shape differs
+// NONMATCHING: 75.6% run-length loop index form differs
 extern "C" short fn_804056B0(unsigned char* self, short start) {
-    short i = start;
-    while (WS_DATA(self)[i] >= 0x20) i++;
+    short i;
+    for (i = start; WS_DATA(self)[i] >= 0x20; i++) {
+    }
     return (short)(i - start);
 }
 
@@ -309,17 +309,16 @@ extern "C" long fn_80405708(unsigned char* self, long def) {
 }
 
 // 0x80405760: fraction of a span over the count of spaces in a window (the window is cut at 0x0a)
-// NONMATCHING: 63.4% span/space-count divide: loop shape differs
+// NONMATCHING: 85.9% window loop register allocation and early return layout differ
 extern "C" long fn_80405760(unsigned char* self, long a4, long a5, short a6, short a7) {
-    unsigned short* d = WS_DATA(self);
     long count = 0;
     long run = 0;
     float span;
     short i;
-    if (d[a6] == 0x0a) return 0;
+    if ((long)WS_DATA(self)[a6] == 0x0a) return 0;
     span = (float)(a4 - a5);
     for (i = a6; i < a7; i++) {
-        if (d[i] == 0x20) {
+        if ((long)WS_DATA(self)[i] == 0x20) {
             count++;
             run++;
         } else {
@@ -331,13 +330,11 @@ extern "C" long fn_80405760(unsigned char* self, long a4, long a5, short a6, sho
 }
 
 // 0x8040586C: number of spaces (0x20) found backwards from a5 down to a4
-// NONMATCHING: 33.0% backward space scan: loop shape differs
+// NONMATCHING: 69.5% backward space scan loop shape differs
 extern "C" long fn_8040586C(unsigned char* self, long a4, long a5) {
     short i = (short)a5;
     long count = 0;
-    while (i >= (short)a4) {
-        unsigned short* data = WS_DATA(self);
-        if (data[i] != 0x20) break;
+    while (i >= (short)a4 && WS_DATA(self)[i] == 0x20) {
         count++;
         i--;
     }
@@ -345,15 +342,16 @@ extern "C" long fn_8040586C(unsigned char* self, long a4, long a5) {
 }
 
 // 0x804058C8: 1 + number of line-break markers (0x0a) in a zero-terminated run
-// NONMATCHING: 39.1% marker count loop: loop shape differs
+// NONMATCHING: 96.6% marker count loop: one extra nop from loop layout
 extern "C" short fn_804058C8(unsigned char* self) {
     short n = 1;
     unsigned short* p;
-    if (WS_LEN(self) == 0) return n;
-    p = WS_DATA(self);
-    while (*p != 0) {
-        if (*p == 0x0a) n = (short)(n + 1);
-        p++;
+    if (WS_LEN(self) != 0) {
+        p = WS_DATA(self);
+        while (*p != 0) {
+            if ((long)*p == 0x0a) n = (short)(n + 1);
+            p++;
+        }
     }
     return n;
 }
@@ -414,10 +412,9 @@ extern "C" long fn_80405A98(void* self) {
 }
 
 // 0x80405A9C: converts the byte string at s (SSO data at +1, heap at +8) and looks it up (fn_80405B04)
-// NONMATCHING: 79.6% string temporary construction differs
 extern "C" long fn_80405A9C(void* self, unsigned char* s, long* out) {
     unsigned char tmp[12];
-    fn_80404504(tmp, (s[0] & 0x80) ? *(void**)(s + 8) : (void*)(s + 1));
+    fn_80404504(tmp, !WS_HEAP(s) ? (void*)(s + 1) : *(void**)(s + 8));
     return fn_80405B04(self, tmp, out);
 }
 
@@ -437,9 +434,8 @@ extern "C" long fn_80405B04(void* self, void* key, long* out) {
 }
 
 // 0x80405B9C: as fn_80405A9C, forwarding the converted key to fn_80405C04
-// NONMATCHING: 79.6% string temporary construction differs
 extern "C" long fn_80405B9C(void* self, unsigned char* s, long* out) {
     unsigned char tmp[12];
-    fn_80404504(tmp, (s[0] & 0x80) ? *(void**)(s + 8) : (void*)(s + 1));
+    fn_80404504(tmp, !WS_HEAP(s) ? (void*)(s + 1) : *(void**)(s + 8));
     return fn_80405C04(self, tmp, out);
 }

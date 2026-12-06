@@ -49,7 +49,7 @@ extern "C" {
 void fn_8040D0EC(void* self);
 void fn_8040D374(void* self);
 void fn_8040D110(void* self, void* pos);
-long fn_8040A0D4(long g, long a, long b, Obj* arg);
+short fn_8040A0D4(void* obj, short a, short b, Obj* arg);
 void fn_802A5A10(void* p);                          // operator delete
 void fn_803C1CC0(void* dst, void* src);
 void* fn_80400B98();                                // alternative allocator (flag set in lbl_805403B0)
@@ -68,7 +68,7 @@ void* fn_8040CECC(void* self, short del);
 
 extern void* (*lbl_8054DA18)(unsigned long size, long flags);   // Magma allocation hook
 extern void (*lbl_8054DA1C)(void*);                             // Magma operator delete hook
-extern long lbl_8054EDE0;                                       // value passed to fn_8040A0D4
+extern void* lbl_8054EDE0;                                       // value passed to fn_8040A0D4
 extern unsigned long lbl_805513C8, lbl_805513D0, lbl_80551420, lbl_80550FC0, lbl_80550FA8;
 extern unsigned char lbl_805403B0[];                            // object: vptr at 0, allocation flag at 8
 extern char lbl_8054B678[0x1E4];                                // handler object (vptr at 0)
@@ -102,7 +102,7 @@ extern "C" void fn_8040C5F4(Obj* self, Pt* pos) {
     fn_8040D110(self, pos);
 }
 
-// NONMATCHING: 89% register allocation and block order of the four blend blocks (original keeps r27/r28 for self/arg)
+// NONMATCHING: 95% register assignment of b/bf (original keeps b in r29, bf in r30) and the _savegpr_27 prologue (we emit stmw)
 // 0x8040C620: per-field blend of two child nodes; each field 0x24/0x26/0x28/0x2a is taken from
 // child A, or blended (fn_8040A0D4) when child B has its bit set; the outer flag bit of arg skips a field
 extern "C" void fn_8040C620(Obj* self, Obj* arg) {
@@ -111,27 +111,27 @@ extern "C" void fn_8040C620(Obj* self, Obj* arg) {
     Obj* b = (Obj*)arg->wC;
     unsigned long bf = b->w8;
     short av, bv;
-    long v;
+    short v;
     if (~arg->w10 & 0x100) {
-        av = a->s24; bv = b->s24;
+        bv = b->s24; av = a->s24;
         if (bf & 0x100) v = fn_8040A0D4(lbl_8054EDE0, av, bv, arg);
         else v = av;
         self->s24 = v;
     }
     if (~arg->w10 & 0x200) {
-        av = a->s26; bv = b->s26;
+        bv = b->s26; av = a->s26;
         if (bf & 0x200) v = fn_8040A0D4(lbl_8054EDE0, av, bv, arg);
         else v = av;
         self->s26 = v;
     }
     if (~arg->w10 & 0x400) {
-        av = a->s28; bv = b->s28;
+        bv = b->s28; av = a->s28;
         if (bf & 0x400) v = fn_8040A0D4(lbl_8054EDE0, av, bv, arg);
         else v = av;
         self->s28 = v;
     }
     if (~arg->w10 & 0x800) {
-        av = a->s2a; bv = b->s2a;
+        bv = b->s2a; av = a->s2a;
         if (bf & 0x800) v = fn_8040A0D4(lbl_8054EDE0, av, bv, arg);
         else v = av;
         self->s2a = v;
@@ -239,8 +239,8 @@ extern "C" void* fn_8040CAE8(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 73% static initialiser: register allocation for the table copies and the handler object stores
-// 0x8040CB2C: static initialiser of the TU (class descriptor, registrar objects, handler block, handler object)
+// NONMATCHING: 88% register allocation in the table copies and the block/zero-loop prologue (logic checked block by block)
+// 0x8040CB2C: static initialiser of the handler TU (class descriptor, registration chains, the 0x78-byte handler block at lbl_8054B600, the handler object at lbl_8054B678)
 extern "C" void fn_8040CB2C() {
     lbl_8054B5B0.name = (const char*)lbl_8049EE88;
     lbl_8054B5B0.idptr = &lbl_8054DA60;
@@ -266,8 +266,8 @@ extern "C" void fn_8040CB2C() {
     *(void**)lbl_8054B5E0 = lbl_8049EE5C;
     __register_global_object(lbl_8054B5E0, (void*)fn_8040CECC, lbl_8054B5D4);
 
+    *(void**)lbl_8054B600 = lbl_8049EE68;
     Blk* blk = (Blk*)lbl_8054B600;
-    blk->vptr = lbl_8049EE68;
     blk->w4 = 0;
     blk->w8 = 0;
     unsigned long* tab = (unsigned long*)lbl_8042DF28;
@@ -278,35 +278,25 @@ extern "C" void fn_8040CB2C() {
     blk->p28 = lbl_8049EE68;
     blk->w2c = 0x20;
     blk->w30 = 6;
-    blk->c[0] = ((unsigned long*)lbl_8049EE38)[0];
-    blk->c[1] = ((unsigned long*)lbl_8049EE38)[1];
-    blk->c[2] = ((unsigned long*)lbl_8049EE38)[2];
-    blk->d[0] = ((unsigned long*)lbl_8049EE2C)[0];
-    blk->d[1] = ((unsigned long*)lbl_8049EE2C)[1];
-    blk->d[2] = ((unsigned long*)lbl_8049EE2C)[2];
+    { unsigned long* p = (unsigned long*)lbl_8049EE38; unsigned long v0 = p[0]; unsigned long v1 = p[1]; blk->c[0] = v0; blk->c[1] = v1; blk->c[2] = p[2]; }
+    { unsigned long* p = (unsigned long*)lbl_8049EE2C; unsigned long v0 = p[0]; unsigned long v1 = p[1]; blk->d[0] = v0; blk->d[1] = v1; blk->d[2] = p[2]; }
     blk->f4c = 0;
     blk->p50 = lbl_8049EE68;
     blk->w54 = 0x21;
     blk->w58 = 6;
-    blk->e[0] = ((unsigned long*)lbl_8049EE50)[0];
-    blk->e[1] = ((unsigned long*)lbl_8049EE50)[1];
-    blk->e[2] = ((unsigned long*)lbl_8049EE50)[2];
-    blk->g[0] = ((unsigned long*)lbl_8049EE44)[0];
-    blk->g[1] = ((unsigned long*)lbl_8049EE44)[1];
-    blk->g[2] = ((unsigned long*)lbl_8049EE44)[2];
+    { unsigned long* p = (unsigned long*)lbl_8049EE50; unsigned long v0 = p[0]; unsigned long v1 = p[1]; blk->e[0] = v0; blk->e[1] = v1; blk->e[2] = p[2]; }
+    { unsigned long* p = (unsigned long*)lbl_8049EE44; unsigned long v0 = p[0]; unsigned long v1 = p[1]; blk->g[0] = v0; blk->g[1] = v1; blk->g[2] = p[2]; }
     blk->f74 = 0;
 
     char* h = lbl_8054B678;
-    *(void**)h = lbl_8049CAC8;
     *(unsigned long*)(h + 4) = 0;
     *(unsigned long*)(h + 8) = 0;
     *(unsigned long*)(h + 0xC) = 0;
+    *(void**)h = lbl_8049CAC8;
     unsigned long* q = (unsigned long*)(h + 0xC);
-    for (int i = 0; i < 58; i++) {
-        q[1] = 0;
-        q += 2;
-        q[0] = 0;
-    }
+    q[1] = 0;
+    unsigned long n = 58;
+    while (n--) { q += 2; q[0] = 0; }
     h[0x1E0] = 0;
     h[0x1E1] = 0;
     h[0x1E2] = 0;
@@ -347,13 +337,10 @@ extern "C" void* fn_8040CECC(void* self, short del) {
 // 0x8040CF38: returns the word at +4
 extern "C" unsigned long fn_8040CF38(Obj* self) { return self->w4; }
 
-// NONMATCHING: 72% the two ptmf tests are merged differently (the mask arithmetic order)
-// 0x8040CF40: the word at +8 with bits 0x10 (ptmf at +0x18 is set) and 0x8 (ptmf at +0xC is set)
+// 0x8040CF40: the word at +8 with bit 0x10 (ptmf at +0x18 is set) and bit 0x8 (ptmf at +0xC is set)
 extern "C" unsigned long fn_8040CF40(Obj* self) {
-    long t = __ptmf_test((char*)self + 0x18);
-    unsigned long m = (unsigned long)((-t | t) >> 31) & 0x10;
-    long u = __ptmf_test((char*)self + 0xc);
-    unsigned long n = (unsigned long)((-u | u) >> 31) & 0x8;
+    unsigned long m = (__ptmf_test((char*)self + 0x18) != 0) ? 0x10 : 0;
+    unsigned long n = (__ptmf_test((char*)self + 0xc) != 0) ? 0x8 : 0;
     return self->w8 | (n | m);
 }
 

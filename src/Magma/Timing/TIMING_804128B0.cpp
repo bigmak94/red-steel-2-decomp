@@ -68,23 +68,31 @@ extern "C" void* fn_804128C0(void* self, short del) {
 // 0x80412910: empty
 extern "C" void fn_80412910() {}
 
-// NONMATCHING: 58% compare chain: original places the four bodies after the chain (switch-like layout), not reproduced
+// NONMATCHING: 93% compare chain: original emits "bne next; b body" per id (bodies after the chain); same logic
 // 0x80412914: class-id getter; each id returns the address of its lazily initialised static pointer
 extern "C" void* fn_80412914(void* self, unsigned long id) {
-    if (id == lbl_80551450) {
-        if (!lbl_8054F008) { lbl_8054F00C = lbl_8049F590; lbl_8054F008 = 1; }
-        return &lbl_8054F00C;
-    } else if (id == lbl_80551460) {
-        if (!lbl_8054F010) { lbl_8054F014 = lbl_8049F650; lbl_8054F010 = 1; }
-        return &lbl_8054F014;
-    } else if (id == lbl_80551458) {
-        if (!lbl_8054F018) { lbl_8054F01C = lbl_8049F5F0; lbl_8054F018 = 1; }
-        return &lbl_8054F01C;
-    } else if (id == lbl_80551448) {
-        if (!lbl_8054F020) { lbl_8054F024 = lbl_8049F510; lbl_8054F020 = 1; }
-        return &lbl_8054F024;
+    if (id != lbl_80551450) {
+        if (id != lbl_80551460) {
+            if (id != lbl_80551458) {
+                if (id != lbl_80551448) return 0;
+                goto c3;
+            }
+            goto c2;
+        }
+        goto c1;
     }
-    return 0;
+c0:
+    if (!lbl_8054F008) { lbl_8054F00C = lbl_8049F590; lbl_8054F008 = 1; }
+    return &lbl_8054F00C;
+c1:
+    if (!lbl_8054F010) { lbl_8054F014 = lbl_8049F650; lbl_8054F010 = 1; }
+    return &lbl_8054F014;
+c2:
+    if (!lbl_8054F018) { lbl_8054F01C = lbl_8049F5F0; lbl_8054F018 = 1; }
+    return &lbl_8054F01C;
+c3:
+    if (!lbl_8054F020) { lbl_8054F024 = lbl_8049F510; lbl_8054F020 = 1; }
+    return &lbl_8054F024;
 }
 
 // 0x80412A0C: vptr = lbl_8049F6D0, word +4 = value

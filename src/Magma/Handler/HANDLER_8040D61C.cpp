@@ -153,8 +153,8 @@ extern "C" void* fn_8040D7EC(void* self, unsigned long id) {
 
 // 0x8040D824: static initialiser of the TU. Fills the class descriptor, registers the registrar objects of three
 // lazily constructed singletons (guard bytes), the 0x20 object, the 3-record table and its singleton table.
-// NONMATCHING: 88.9% the 58-iteration zero fill is unrolled 8x (the original keeps a bdnz loop with stwu) and the register
-// allocation of the record copies differs; logic is the same
+// NONMATCHING: 91.5% the 58-iteration zero fill is unrolled 2x (the original is a plain bdnz loop with stwu), the
+// record copies and singleton blocks differ in register allocation / lis-addi order; logic is the same
 extern "C" void fn_8040D824() {
     unsigned long i;
     Rec* p29;
@@ -179,41 +179,45 @@ extern "C" void fn_8040D824() {
     *(void**)lbl_8054B8A8 = lbl_8049EF8C;
     __register_global_object(lbl_8054B8A8, (void*)fn_8040DC64, lbl_8054B89C);
 
-    void* vp = lbl_8049EF98;
     unsigned long a, b, c;
-    lbl_8054B8C8[0].vptr = vp;
-    lbl_8054B8C8[0].f4 = 0;
-    lbl_8054B8C8[0].f8 = 0;
-    a = lbl_8042DF28[0]; b = lbl_8042DF28[1];
-    lbl_8054B8C8[0].t1[0] = a; lbl_8054B8C8[0].t1[1] = b;
-    c = lbl_8042DF28[2];
-    lbl_8054B8C8[0].t1[2] = c;
-    lbl_8054B8C8[0].t2[0] = a; lbl_8054B8C8[0].t2[1] = b; lbl_8054B8C8[0].t2[2] = c;
-    lbl_8054B8C8[0].b24 = 0;
+    Rec* q;
+    lbl_8054B8C8[0].vptr = lbl_8049EF98;
+    q = &lbl_8054B8C8[0];
+    q->f4 = 0;
+    q->f8 = 0;
+    unsigned long* s = lbl_8042DF28;
+    a = s[0]; b = s[1];
+    q->t1[0] = a; q->t1[1] = b;
+    c = s[2];
+    q->t1[2] = c;
+    q->t2[0] = a; q->t2[1] = b; q->t2[2] = c;
+    q->b24 = 0;
 
-    lbl_8054B8C8[1].vptr = vp;
-    lbl_8054B8C8[1].f4 = 0x23;
-    lbl_8054B8C8[1].f8 = 6;
+    q = &lbl_8054B8C8[1];
+    q->vptr = lbl_8049EF98;
+    q->f4 = 0x23;
+    q->f8 = 6;
     a = lbl_8049EF68[0]; b = lbl_8049EF68[1];
-    lbl_8054B8C8[1].t1[0] = a; lbl_8054B8C8[1].t1[1] = b;
+    q->t1[0] = a; q->t1[1] = b;
     c = lbl_8049EF68[2];
-    lbl_8054B8C8[1].t1[2] = c;
+    q->t1[2] = c;
     a = lbl_8049EF5C[0]; b = lbl_8049EF5C[1];
-    lbl_8054B8C8[1].t2[0] = a; lbl_8054B8C8[1].t2[1] = b;
-    lbl_8054B8C8[1].t2[2] = lbl_8049EF5C[2];
-    lbl_8054B8C8[1].b24 = 0;
+    q->t2[0] = a; q->t2[1] = b;
+    q->t2[2] = lbl_8049EF5C[2];
+    q->b24 = 0;
 
-    lbl_8054B8C8[2].vptr = vp;
-    lbl_8054B8C8[2].f4 = 0x24;
-    lbl_8054B8C8[2].f8 = 6;
+    q = &lbl_8054B8C8[2];
+    q->vptr = lbl_8049EF98;
+    q->f4 = 0x24;
+    q->f8 = 6;
     a = lbl_8049EF80[0]; b = lbl_8049EF80[1];
-    lbl_8054B8C8[2].t1[0] = a; lbl_8054B8C8[2].t1[1] = b;
+    q->t1[0] = a; q->t1[1] = b;
     c = lbl_8049EF80[2];
-    lbl_8054B8C8[2].t1[2] = c;
+    q->t1[2] = c;
     a = lbl_8049EF74[0]; b = lbl_8049EF74[1];
-    lbl_8054B8C8[2].t2[0] = a; lbl_8054B8C8[2].t2[1] = b;
-    lbl_8054B8C8[2].t2[2] = lbl_8049EF74[2];
-    lbl_8054B8C8[2].b24 = 0;
+    q->t2[0] = a; q->t2[1] = b;
+    q->t2[2] = lbl_8049EF74[2];
+    q->b24 = 0;
 
     *(unsigned long*)(lbl_8054B940 + 4) = 0;
     *(unsigned long*)(lbl_8054B940 + 8) = 0;
@@ -221,11 +225,11 @@ extern "C" void fn_8040D824() {
     *(void**)lbl_8054B940 = lbl_8049CAC8;
     char* zp = lbl_8054B940 + 0xc;
     long zn = 0x3a;
-    do {
+    while (zn--) {
         *(unsigned long*)(zp + 4) = 0;
         zp += 8;
         *(unsigned long*)zp = 0;
-    } while (--zn != 0);
+    }
     lbl_8054B940[0x1e0] = 0;
     lbl_8054B940[0x1e1] = 0;
     lbl_8054B940[0x1e2] = 0;

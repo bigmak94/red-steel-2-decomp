@@ -127,7 +127,7 @@ extern "C" void fn_8041AC70() {}
 
 // 0x8041AC74: static initialiser (class descriptor, registrar object with five steps, two static records, the
 // large static object with its zeroed body, the flag-guarded static objects)
-// NONMATCHING: 85.7% the record and flag-object register allocation differs and the function is 12 bytes longer (764 vs 752)
+// NONMATCHING: 87.3% register allocation and the record/flag-object address materialisation differ; the zeroing loop is unrolled 2x by the compiler (the original is a plain bdnz loop); same memory writes
 extern "C" void fn_8041AC74() {
     ClassDesc* d = &lbl_8054C7E8;
     d->name = lbl_804A04B8;
@@ -148,14 +148,23 @@ extern "C" void fn_8041AC74() {
     e->vptr = vt;
     e->w4 = 0;
     e->w8 = 0;
-    e->t0c = lbl_8042DF28;
-    e->t18 = lbl_8042DF28;
+    {
+        const Triple* s0 = &lbl_8042DF28;
+        e->t0c = *s0;
+        e->t18 = *s0;
+    }
     e->b24 = 0;
     e[1].vptr = vt;
     e[1].w4 = 0x72;
     e[1].w8 = 0;
-    e[1].t0c = lbl_804A048C;
-    e[1].t18 = lbl_804A0480;
+    {
+        Triple* s1 = (Triple*)&lbl_804A048C;
+        e[1].t0c = *s1;
+    }
+    {
+        Triple* s2 = (Triple*)&lbl_804A0480;
+        e[1].t18 = *s2;
+    }
     e[1].b24 = 0;
 
     char* o = lbl_8054C860;
@@ -163,22 +172,22 @@ extern "C" void fn_8041AC74() {
     *(unsigned long*)(o + 8) = 0;
     *(unsigned long*)(o + 0xc) = 0;
     *(void**)o = lbl_8049CAC8;
-    char* p = o + 0xc;
+    unsigned long* q = (unsigned long*)(o + 0xc);
     long n = 0x3a;
     while (n--) {
-        *(unsigned long*)(p + 4) = 0;
-        p += 8;
-        *(unsigned long*)p = 0;
+        q[1] = 0;
+        q = (unsigned long*)((char*)q + 8);
+        *q = 0;
     }
-    *(unsigned char*)(lbl_8054C860 + 0x1e0) = 0;
-    *(unsigned char*)(lbl_8054C860 + 0x1e1) = 0;
-    *(unsigned char*)(lbl_8054C860 + 0x1e2) = 0;
+    *(unsigned char*)(o + 0x1e0) = 0;
+    *(unsigned char*)(o + 0x1e1) = 0;
+    *(unsigned char*)(o + 0x1e2) = 0;
 
     unsigned long i = 0;
     Rec* r29 = lbl_8054C810;
     Rec* r28 = r29;
     do {
-        if (r29->w4) fn_803F0E08(lbl_8054C860, r28);
+        if (r29->w4) fn_803F0E08(o, r28);
         r29++;
         r28++;
         i++;

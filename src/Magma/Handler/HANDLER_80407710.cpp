@@ -51,6 +51,7 @@ extern void* lbl_805513C8;                 // class id of the handler (sda21)
 extern char lbl_8049E8D8[0x10];            // vtable of the handler (primary base)
 extern char lbl_8049E950[0x10];            // vtable of the second base
 extern float lbl_80551398;                 // 0.0f (sda21)
+extern double lbl_80551388;                // 2^52 conversion constant (sda21, used by fn_80408330 and the float blend)
 extern float lbl_8054AAE8[4];              // default floats of the handler
 extern unsigned long lbl_8054EF60;         // default word (sda21)
 extern unsigned long lbl_8054EF64;         // default word (sda21)
@@ -66,7 +67,7 @@ extern char lbl_80497488[0x10], lbl_8049C9E0[0x10], lbl_8049AF24[0x10];   // nod
 extern "C" void* fn_80407710(void) { return lbl_805513C8; }
 
 // ---- 0x80407718: constructor of the handler ------------------------------------------------------------------
-// NONMATCHING: 88.5% fill loop of w[1..3] (original is a counted ctr loop, mine is a do/while)
+// NONMATCHING: 88.5% fill loop of w[1..3]: the original is a non-unrolled CTR loop; every counted form (for, while, byte pointer) is unrolled 8x by speed mode
 extern "C" HdlObj* fn_80407718(HdlObj* self) {
     fn_8040C460(self);
     self->vt = (void*)lbl_8049E8D8;
@@ -162,16 +163,50 @@ extern "C" void fn_80407A5C(HdlObj* self) {
 }
 
 // ---- 0x80407B00 / 0x80407B1C: thunks: b->virtual slot 0x90 (a) with the arguments swapped -----------------------
-// NONMATCHING: 98.6% vtable load goes through r5 instead of r12
+// Magma virtual-call shape: 35 slots (the used slot is v34 = vtable offset 0x90)
+struct MgmVt34 {
+    virtual void v0(void);
+    virtual void v1(void);
+    virtual void v2(void);
+    virtual void v3(void);
+    virtual void v4(void);
+    virtual void v5(void);
+    virtual void v6(void);
+    virtual void v7(void);
+    virtual void v8(void);
+    virtual void v9(void);
+    virtual void v10(void);
+    virtual void v11(void);
+    virtual void v12(void);
+    virtual void v13(void);
+    virtual void v14(void);
+    virtual void v15(void);
+    virtual void v16(void);
+    virtual void v17(void);
+    virtual void v18(void);
+    virtual void v19(void);
+    virtual void v20(void);
+    virtual void v21(void);
+    virtual void v22(void);
+    virtual void v23(void);
+    virtual void v24(void);
+    virtual void v25(void);
+    virtual void v26(void);
+    virtual void v27(void);
+    virtual void v28(void);
+    virtual void v29(void);
+    virtual void v30(void);
+    virtual void v31(void);
+    virtual void v32(void);
+    virtual void v33(void);
+    virtual void v34(void* a);
+};
+
 extern "C" void fn_80407B00(void* a, void* b) {
-    void** vt = *(void***)b;
-    void (*f)(void*, void*) = (void (*)(void*, void*))vt[0x90 / 4];
-    f(b, a);
+    ((MgmVt34*)b)->v34(a);
 }
-// NONMATCHING: 98.6% vtable load goes through r5 instead of r12
 extern "C" void fn_80407B1C(void* a, void* b) {
-    void (*f)(void*, void*) = *(void (**)(void*, void*))((char*)*(void**)b + 0x90);
-    f(b, a);
+    ((MgmVt34*)b)->v34(a);
 }
 
 // ---- 0x80407B38: copy of the handler (base copy first) ---------------------------------------------------------
@@ -204,14 +239,16 @@ extern "C" void fn_80407B38(HdlObj* self, HdlObj* src) {
         float bv_ = B->f[IDX];                                                    \
         float fa_ = A->f[IDX];                                                    \
         if (bflags & (M)) {                                                       \
+            EaseTbl* tb_ = (EaseTbl*)lbl_8054EDE0;                                \
             if (d->mode != 0) {                                                   \
                 float t_ = bv_ - fa_;                                             \
                 if (d->mode == 1) {                                               \
-                    { float p_ = t_ * d->factor; fa_ = fa_ + p_; }                                        \
+                    float p_ = t_ * d->factor;                                    \
+                    fa_ = fa_ + p_;                                               \
                 } else {                                                          \
-                    EaseTbl* tb_ = (EaseTbl*)lbl_8054EDE0;                        \
                     unsigned long k_ = fn_802A61DC(d->factor * (float)(tb_->count - 1)); \
-                    { float p_ = t_ * TAB(tb_, d->mode)[k_]; fa_ = fa_ + p_; }                            \
+                    float p_ = t_ * TAB(tb_, d->mode)[k_];                        \
+                    fa_ = fa_ + p_;                                               \
                 }                                                                 \
             }                                                                     \
         }                                                                         \
@@ -220,7 +257,7 @@ extern "C" void fn_80407B38(HdlObj* self, HdlObj* src) {
 
 #define BL_WORD(FIELD, M)                                                         \
     if (~d->mask & (M)) {                                                       \
-        Word4 wb, wa, wr;                                                         \
+        Word4 wa, wb, wr;                                                         \
         wb.w = B->FIELD;                                                          \
         wa.w = A->FIELD;                                                          \
         wr.w = wa.w;                                                              \
@@ -246,12 +283,12 @@ extern "C" void fn_80407B38(HdlObj* self, HdlObj* src) {
         dst->FIELD = sr_;                                                         \
     }
 
-// NONMATCHING: 92.0% register order of the B object and its flags; the 2^52 conversion constants are literals (lbl_80551388/90 are named in the original)
+// NONMATCHING: 94.6% word blocks: stack slot order of wb/wa/wr differs; float blocks: 'bne body; b end' layout and B/flags register order; the 2^52 constant is a literal (lbl_80551388 is named in the original, a union-based conversion costs more)
 extern "C" void fn_80407C0C(HdlObj* dst, BlendDesc* d) {
     fn_8040C620(dst, d);
+    HdlObj* A = d->a;
     HdlObj* B = d->b;
     unsigned long bflags = B->flags;
-    HdlObj* A = d->a;
     BL_FLOAT(2, 0x1000)
     BL_FLOAT(3, 0x2000)
     BL_FLOAT(0, 0x4000)

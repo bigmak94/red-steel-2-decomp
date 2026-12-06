@@ -10,6 +10,7 @@ extern void* (*lbl_8054DA18)(unsigned long, void*); // allocator hook
 extern void (*lbl_8054DA1C)(void*);                 // operator delete hook of Magma
 extern char lbl_8049FBB0[0x200];                    // vtable of the element class
 extern char lbl_8049FCE0[0x400];                    // vtable of the statistics class
+extern char lbl_8049FB98[];                         // "vector length error" literal
 
 extern "C" void fn_802A5A10(void*);                 // runtime delete (free)
 extern "C" void fn_80415548(void*, long);           // element destructor (deleting, flag -1)
@@ -46,25 +47,29 @@ struct TStats {
     unsigned long c[65];
 };
 
-// NONMATCHING: 88.3% stack slots of the two local selections and the fprintf argument order
+// NONMATCHING: 95% fprintf literal/stream argument order (the original loads the literal first)
 // 0x80415E88: capacity growth helper (returns the new capacity needed for n more elements)
 extern "C" unsigned long fn_80415E88(Vec16* v, unsigned long n) {
+    unsigned long sp10;
+    unsigned long spC;
     unsigned long sp8 = n;
     unsigned long cap = v->capacity;
     if (n > 0x0FFFFFFFUL - cap) {
-        fprintf((char*)__files + 0xa0, "vector length error");
+        fprintf((char*)__files + 0xa0, lbl_8049FB98);
         abort();
     }
     if (cap < 0x05555555UL) {
-        unsigned long sp10 = ((cap + 1) * 4 - (cap + 1)) / 5;
-        unsigned long* p = &sp10;
-        if (sp10 < sp8) p = &sp8;
+        sp10 = ((cap + 1) * 4 - (cap + 1)) / 5;
+        unsigned long* p;
+        if (sp10 >= sp8) p = &sp10;
+        else p = &sp8;
         return cap + *p;
     }
     if (cap < 0x0AAAAAAAUL) {
-        unsigned long spC = (cap + 1) >> 1;
-        unsigned long* p = &spC;
-        if (spC < sp8) p = &sp8;
+        spC = (cap + 1) >> 1;
+        unsigned long* p;
+        if (spC >= sp8) p = &spC;
+        else p = &sp8;
         return cap + *p;
     }
     return 0x0FFFFFFFUL;
@@ -94,7 +99,7 @@ extern "C" void* fn_80415F7C(Vec16* v, short del) {
 // 0x80416058: allocate n elements (16 bytes each) and set the capacity
 extern "C" void fn_80416058(Vec16* v, unsigned long n) {
     if (n > 0x0FFFFFFFUL) {
-        fprintf((char*)__files + 0xa0, "vector length error");
+        fprintf((char*)__files + 0xa0, lbl_8049FB98);
         abort();
     }
     v->data = (char*)lbl_8054DA18(n * 16, *(void**)lbl_80544948);

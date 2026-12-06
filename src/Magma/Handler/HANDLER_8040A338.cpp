@@ -110,8 +110,9 @@ extern "C" void fn_8040A54C(char* self, short* src) {
 }
 
 // ---- 0x8040A560: static initialiser of the handler TU (objects, registrar, global destructors) ------------
-// NONMATCHING: 89.7% the zeroing loop is a bdnz loop in the original (not unrolled); here it is an end-pointer
-// loop, and the register allocation of the table pointers differs
+// NONMATCHING: 89.7% the zeroing loop is a bdnz loop (0x3a, not unrolled) in the original; counted for/do loops
+// are unrolled 8x in speed mode, so this is an end-pointer loop; the register allocation of the table pointers
+// (lis/addi placement of lbl_8054AF78, lbl_8042DF28, lbl_805403B0) also differs
 extern "C" void fn_8040A560() {
     char* A = lbl_8054AF28;
     *(unsigned long*)(A + 0x00) = (unsigned long)lbl_8049EB90;
@@ -150,7 +151,7 @@ extern "C" void fn_8040A560() {
     // two-element table at lbl_8054AF78
     char* E = lbl_8054AF78;
     unsigned long vt = (unsigned long)lbl_8049EB70;
-    *(unsigned long*)(E + 0x00) = vt;
+    *(unsigned long*)E = vt;
     *(unsigned long*)(E + 0x04) = 0;
     *(unsigned long*)(E + 0x08) = 0;
     unsigned long* s0 = lbl_8042DF28;

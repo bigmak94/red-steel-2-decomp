@@ -97,16 +97,20 @@ extern "C" Elem16* fn_8041574C(Buf* v, unsigned long* key) {
 }
 
 // 0x80415788: calls virtual 4 of every object of the table with self
-// NONMATCHING: 80% the original saves five registers with _savegpr_27 (speed); the magma profile emits stmw/lmw here
+// The original saves five registers with `bl _savegpr_27`; the magma profile emits stmw/lmw for that, so the
+// pragma turns use_lmw_stmw off for this function only (scoped; restored below).
+#pragma use_lmw_stmw off
 extern "C" void fn_80415788(Obj* self, Table* t) {
-    long i = 0;
+    unsigned long off;
     long count = t->count;
-    unsigned long off = 0;
+    long i = 0;
+    off = 0;
     for (; i < count; i++, off += 4) {
         Obj* e = *(Obj**)((char*)t->items + off);
         e->v4(self);
     }
 }
+#pragma use_lmw_stmw on
 
 // 0x804157F8 / 0x80415808 / 0x80415818 / 0x80415828: tail calls of virtual 19
 extern "C" void fn_804157F8(Obj* o) { o->v19(); }

@@ -168,8 +168,8 @@ extern "C" void fn_804169CC(unsigned char* self, unsigned char* other) {
 
 // 0x80416A50: walk the local stack of objects starting at arg; returns the position of the first byte that
 // differs from *self, or self when the stack empties
-// NONMATCHING: 86% the logic matches; the element address is folded differently (the original keeps the array base
-// in a register and reloads the count at the loop bottom)
+// NONMATCHING: 89% the logic matches; the original keeps the zero index in r3 and the constant 1 in r0 (the compiler
+// folds both into r3 and folds the -4 element offset into the load)
 extern "C" unsigned char* fn_80416A50(unsigned char* self, void* arg) {
     struct Walk {
         void* ref;                                 // 0x08: copy of lbl_805510E8, passed to fn_803E2984
@@ -183,8 +183,9 @@ extern "C" unsigned char* fn_80416A50(unsigned char* self, void* arg) {
     w.cur = arg;
     w.a = 1;
     w.b = -1;
-    w.arr[0] = arg;
-    w.count = 1;
+    long n = 0;
+    w.arr[n++] = arg;
+    w.count = n;
     void** arr = w.arr;
     long c;
     for (c = w.count; c != 0; c = w.count) {

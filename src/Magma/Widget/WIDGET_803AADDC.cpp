@@ -8,6 +8,7 @@ struct Tree {
     long unk0;
     void** unk4;
     unsigned long unk8;
+    void* unkC;
     void* unk10;
     unsigned char unk14;
 };
@@ -22,7 +23,7 @@ struct Vec {
 extern "C" {
 void fn_803A12E0();                                        // length_error path (fprintf + abort)
 void* fn_803F3404(void** out, long kind, void* type);      // makes a handle into *out
-long fn_803A98B8(void* obj, void** handle);
+long fn_803A98B8(void* obj, void* key);
 long fn_803D9310(void* obj, void** handle);
 long fn_803C9F28(void* obj, void** handle);
 void* fn_803E36D0(void* obj, void** handle);
@@ -35,7 +36,7 @@ long fn_803AB458(Tree* self, unsigned long* a1, unsigned long* a2);
 long fn_803ABB94(Tree* self);
 unsigned long fn_803AC158(Vec* self, unsigned long n);
 void* fn_803AC230(Vec* self, short del);
-void fn_803AC2B0(Vec* self, unsigned long n);
+void fn_803AC2B0(Vec* self, unsigned long n, unsigned char* flag);
 void fn_803ABEE4(Vec* self, unsigned long n, void** val);
 void* fn_804008CC(void* self, long del);
 void fn_8040085C(void* self, long size, long count, long a, long b);
@@ -70,13 +71,24 @@ struct RefObj {
     long refs;
 };
 
+// lookup key: ref-counted pointer, then kind (2), id (-1), flag (0) words
+struct Key {
+    RefObj* p;
+    long kind;
+    long id;
+    unsigned char flag;
+};
+
 #define REF_ACQ(p) do { if (p) (p)->refs = (p)->refs + 1; } while (0)
 #define REF_REL(p) do { \
         if (p) { \
-            if ((p)->refs > 1) (p)->refs = (p)->refs - 1; \
-            else if ((p)->refs != 1) ((void (*)(void*, long))((p)->vt[2]))((p), 1); \
+            if ((p)->refs <= 1) ((void (*)(void*, long))((p)->vt[2]))((p), 1); \
+            else (p)->refs = (p)->refs - 1; \
         } \
     } while (0)
+
+// destructor of a local Key object (the this-check is kept as in the asm)
+#define KEY_DTOR(k) do { if (&(k) != 0) REF_REL((k).p); } while (0)
 
 // virtual call through an object pointer: VCALL(obj, 0x38) = object->vt[0x38]
 #define VPTR(o) (*(void***)(o))
@@ -96,7 +108,7 @@ extern "C" void fn_803AADDC(Tree* t, unsigned long idx, void** val) {
     t->unk4[idx] = *val;
 }
 
-// 0x803AADF0: NONMATCHING: 61% (slot search and insert follow the asm; handle temporaries and the fn_803AA4A8 key path are approximated)
+// 0x803AADF0: NONMATCHING: 86% (slot search and insert follow the asm with key objects; the stack layout of the handle temporaries and the value registers differ)
 extern "C" long fn_803AADF0(Tree* t, void** arg1) {
     if (t->unk8 == 0) {
         t->unk14 = 1;
@@ -104,36 +116,40 @@ extern "C" long fn_803AADF0(Tree* t, void** arg1) {
     }
     void* v28;
     if (t->unk14 != 0) {
-        long r29 = 0;
+        long held = 0;
+        Key k1;
         long r28 = t->unk4[0] != 0;
         if (r28) {
-            void* sp50 = 0;
-            void* spC = 0;
-            fn_803F3404((void**)&spC, 2, lbl_8054EE20);
-            sp50 = spC;
-            REF_ACQ((RefObj*)spC);
+            void* spC;
+            fn_803F3404(&spC, 2, lbl_8054EE20);
+            k1.p = (RefObj*)spC;
+            REF_ACQ(k1.p);
             REF_REL((RefObj*)spC);
-            r29 = 1;
-            r28 = fn_803A98B8(t->unk4[0], (void**)&sp50) & 1;
-            if (r29) REF_REL((RefObj*)sp50);
-            if (r28) {
-                void* sp60 = 0;
-                void* sp10 = 0;
-                fn_803F3404((void**)&sp10, 2, lbl_8054EE20);
-                sp60 = sp10;
-                REF_ACQ((RefObj*)sp10);
-                REF_REL((RefObj*)sp10);
-                void* obj = t->unk4[0];
-                void* sp1C = 0;
-                ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp1C, obj, &sp60);
-                long* p = (long*)((void* (*)(void*))VPTR(sp1C)[0x28 / 4])(sp1C);
-                if (p == 0) p = &lbl_8054EE70;
-                v28 = (void*)*p;
-                REF_REL((RefObj*)sp1C);
-                REF_REL((RefObj*)sp60);
-            } else {
-                v28 = 0;
-            }
+            held = 1;
+            k1.kind = 2;
+            k1.id = -1;
+            k1.flag = 0;
+            r28 = fn_803A98B8(t->unk4[0], &k1) & 1;
+        }
+        if (held) KEY_DTOR(k1);
+        if (r28) {
+            void* sp8;
+            fn_803F3404(&sp8, 2, lbl_8054EE20);
+            Key k2;
+            k2.p = (RefObj*)sp8;
+            REF_ACQ(k2.p);
+            REF_REL((RefObj*)sp8);
+            k2.kind = 2;
+            k2.id = -1;
+            k2.flag = 0;
+            void* obj = t->unk4[0];
+            void* sp1C;
+            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp1C, obj, &k2);
+            long* p = (long*)((void* (*)(void*))VPTR(sp1C)[0x28 / 4])(sp1C);
+            if (p == 0) p = &lbl_8054EE70;
+            v28 = (void*)*p;
+            REF_REL((RefObj*)sp1C);
+            KEY_DTOR(k2);
         } else {
             v28 = 0;
         }
@@ -152,34 +168,40 @@ extern "C" long fn_803AADF0(Tree* t, void** arg1) {
             unsigned long sp28 = 0;
             void* v4;
             if (t->unk14 != 0) {
-                long r29b = 0;
+                long held = 0;
                 long r28b = t->unk4[1] != 0;
-                void* sp30 = 0;
+                Key k3;
                 if (r28b) {
-                    void* spC2 = 0;
-                    fn_803F3404((void**)&spC2, 2, lbl_8054EE20);
-                    sp30 = spC2;
-                    REF_ACQ((RefObj*)spC2);
+                    void* spC2;
+                    fn_803F3404(&spC2, 2, lbl_8054EE20);
+                    k3.p = (RefObj*)spC2;
+                    REF_ACQ(k3.p);
                     REF_REL((RefObj*)spC2);
-                    r29b = 1;
-                    r28b = fn_803A98B8(t->unk4[1], (void**)&sp30) & 1;
+                    held = 1;
+                    k3.kind = 2;
+                    k3.id = -1;
+                    k3.flag = 0;
+                    r28b = fn_803A98B8(t->unk4[1], &k3) & 1;
                 }
-                if (r29b) REF_REL((RefObj*)sp30);
+                if (held) KEY_DTOR(k3);
                 if (r28b) {
-                    void* sp40 = 0;
-                    void* sp8 = 0;
-                    fn_803F3404((void**)&sp8, 2, lbl_8054EE20);
-                    sp40 = sp8;
-                    REF_ACQ((RefObj*)sp8);
-                    REF_REL((RefObj*)sp8);
+                    void* sp8b;
+                    fn_803F3404(&sp8b, 2, lbl_8054EE20);
+                    Key k4;
+                    k4.p = (RefObj*)sp8b;
+                    REF_ACQ(k4.p);
+                    REF_REL((RefObj*)sp8b);
+                    k4.kind = 2;
+                    k4.id = -1;
+                    k4.flag = 0;
                     void* obj = t->unk4[1];
-                    void* sp18 = 0;
-                    ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp18, obj, &sp40);
+                    void* sp18;
+                    ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp18, obj, &k4);
                     long* p = (long*)((void* (*)(void*))VPTR(sp18)[0x28 / 4])(sp18);
                     if (p == 0) p = &lbl_8054EE70;
                     v4 = (void*)*p;
                     REF_REL((RefObj*)sp18);
-                    REF_REL((RefObj*)sp40);
+                    KEY_DTOR(k4);
                 } else {
                     v4 = 0;
                 }
@@ -215,39 +237,46 @@ extern "C" void fn_803AB42C(Tree* t, unsigned long from) {
     }
 }
 
-// 0x803AB458: NONMATCHING: 65% (handle temporaries and the virtual calls are approximated; logic follows the asm)
+// 0x803AB458: NONMATCHING: 85% (handle temporaries follow the asm with key objects; stack slot and value register order differ)
 extern "C" long fn_803AB458(Tree* t, unsigned long* a1, unsigned long* a2) {
     unsigned long idx = (*a1 * 2) + 1;
-    long r25;
+    long r26 = 0;
     void* v;
     if (t->unk14 != 0) {
-        long r26 = 0;
-        void* sp18 = 0;
-        r25 = t->unk4[idx] != 0;
-        if (r25) {
-            void* spC = 0;
-            fn_803F3404((void**)&spC, 2, lbl_8054EE20);
-            sp18 = spC;
-            REF_ACQ((RefObj*)spC);
+        Key key1;
+        long held = 0;
+        r26 = t->unk4[idx] != 0;
+        if (r26) {
+            void* spC;
+            fn_803F3404(&spC, 2, lbl_8054EE20);
+            key1.p = (RefObj*)spC;
+            REF_ACQ(key1.p);
             REF_REL((RefObj*)spC);
-            r26 = 1;
-            r25 = fn_803A98B8(t->unk4[idx], (void**)&sp18) & 1;
+            held = 1;
+            key1.kind = 2;
+            key1.id = -1;
+            key1.flag = 0;
+            r26 = fn_803A98B8(t->unk4[idx], &key1) & 1;
         }
-        if (r26) REF_REL((RefObj*)sp18);
-        if (r25) {
-            void* sp8 = 0;
-            fn_803F3404((void**)&sp8, 2, lbl_8054EE20);
-            void* sp28 = sp8;
-            REF_ACQ((RefObj*)sp8);
+        if (held) KEY_DTOR(key1);
+        if (r26) {
+            void* sp8;
+            fn_803F3404(&sp8, 2, lbl_8054EE20);
+            Key key2;
+            key2.p = (RefObj*)sp8;
+            REF_ACQ(key2.p);
             REF_REL((RefObj*)sp8);
+            key2.kind = 2;
+            key2.id = -1;
+            key2.flag = 0;
             void* obj = t->unk4[idx];
-            void* sp10 = 0;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &sp28);
+            void* sp10;
+            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &key2);
             long* p = (long*)((void* (*)(void*))VPTR(sp10)[0x28 / 4])(sp10);
             if (p == 0) p = &lbl_8054EE70;
             v = (void*)*p;
             REF_REL((RefObj*)sp10);
-            REF_REL((RefObj*)sp28);
+            KEY_DTOR(key2);
         } else {
             v = 0;
         }
@@ -275,37 +304,46 @@ extern "C" long fn_803AB458(Tree* t, unsigned long* a1, unsigned long* a2) {
     return 0;
 }
 
-// 0x803AB7DC: NONMATCHING: 66% (mirror of fn_803AB458 with the other child slot)
+// 0x803AB7DC: NONMATCHING: 85% (mirror of fn_803AB458 with the other child slot; same key objects and stack-slot differences)
 extern "C" long fn_803AB7DC(Tree* t, unsigned long* a1, unsigned long* a2) {
     unsigned long idx = (*a2 * 2) + 2;
     long r29 = 0;
     void* v;
     if (t->unk14 != 0) {
+        Key key1;
+        long held = 0;
         long r24 = t->unk4[idx] != 0;
-        void* sp18 = 0;
         if (r24) {
-            void* spC = 0;
-            fn_803F3404((void**)&spC, 2, lbl_8054EE20);
-            sp18 = spC;
-            REF_ACQ((RefObj*)spC);
+            void* spC;
+            fn_803F3404(&spC, 2, lbl_8054EE20);
+            key1.p = (RefObj*)spC;
+            REF_ACQ(key1.p);
             REF_REL((RefObj*)spC);
-            r24 = fn_803A98B8(t->unk4[idx], (void**)&sp18) & 1;
+            held = 1;
+            key1.kind = 2;
+            key1.id = -1;
+            key1.flag = 0;
+            r24 = fn_803A98B8(t->unk4[idx], &key1) & 1;
         }
-        if (r24) REF_REL((RefObj*)sp18);
+        if (held) KEY_DTOR(key1);
         if (r24) {
-            void* sp8 = 0;
-            fn_803F3404((void**)&sp8, 2, lbl_8054EE20);
-            void* sp28 = sp8;
-            REF_ACQ((RefObj*)sp8);
+            void* sp8;
+            fn_803F3404(&sp8, 2, lbl_8054EE20);
+            Key key2;
+            key2.p = (RefObj*)sp8;
+            REF_ACQ(key2.p);
             REF_REL((RefObj*)sp8);
+            key2.kind = 2;
+            key2.id = -1;
+            key2.flag = 0;
             void* obj = t->unk4[idx];
-            void* sp10 = 0;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &sp28);
+            void* sp10;
+            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &key2);
             long* p = (long*)((void* (*)(void*))VPTR(sp10)[0x28 / 4])(sp10);
             if (p == 0) p = &lbl_8054EE70;
             v = (void*)*p;
             REF_REL((RefObj*)sp10);
-            REF_REL((RefObj*)sp28);
+            KEY_DTOR(key2);
         } else {
             v = 0;
         }
@@ -335,47 +373,54 @@ extern "C" long fn_803AB7DC(Tree* t, unsigned long* a1, unsigned long* a2) {
     return 0;
 }
 
-// 0x803ABB94: NONMATCHING: 58% (last-slot variant of the same handle pattern, uses fn_803D9310)
+// 0x803ABB94: NONMATCHING: 81% (flag path matches block by block with key objects; the original keeps six callee-saved registers and orders the stack slots differently)
 extern "C" long fn_803ABB94(Tree* t) {
     long r30 = 0;
     unsigned long last = t->unk8 - 1;
-    void* v;
+    long r26;
     if (t->unk14 != 0) {
         long r27 = 0;
-        long r26 = t->unk4[last] != 0;
-        void* sp18 = 0;
+        Key key1;
+        r26 = t->unk4[last] != 0;
         if (r26) {
-            void* spC = 0;
-            fn_803F3404((void**)&spC, 2, lbl_8054EE20);
-            sp18 = spC;
-            REF_ACQ((RefObj*)spC);
+            void* spC;
+            fn_803F3404(&spC, 2, lbl_8054EE20);
+            key1.p = (RefObj*)spC;
+            REF_ACQ(key1.p);
             REF_REL((RefObj*)spC);
             r27 = 1;
-            r26 = fn_803A98B8(t->unk4[last], (void**)&sp18) & 1;
+            key1.kind = 2;
+            key1.id = -1;
+            key1.flag = 0;
+            r26 = fn_803A98B8(t->unk4[last], &key1) & 1;
         }
-        if (r27) REF_REL((RefObj*)sp18);
+        if (r27) KEY_DTOR(key1);
         if (r26) {
-            void* sp8 = 0;
-            fn_803F3404((void**)&sp8, 2, lbl_8054EE20);
-            void* sp28 = sp8;
-            REF_ACQ((RefObj*)sp8);
+            void* sp8;
+            fn_803F3404(&sp8, 2, lbl_8054EE20);
+            Key key2;
+            key2.p = (RefObj*)sp8;
+            REF_ACQ(key2.p);
             REF_REL((RefObj*)sp8);
+            key2.kind = 2;
+            key2.id = -1;
+            key2.flag = 0;
             void* obj = t->unk4[last];
-            void* sp10 = 0;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &sp28);
+            void* sp10;
+            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &key2);
             long* p = (long*)((void* (*)(void*))VPTR(sp10)[0x28 / 4])(sp10);
             if (p == 0) p = &lbl_8054EE70;
-            v = (void*)*p;
+            r26 = *p;
             REF_REL((RefObj*)sp10);
-            REF_REL((RefObj*)sp28);
+            KEY_DTOR(key2);
         } else {
-            v = 0;
+            r26 = 0;
         }
     } else {
-        v = t->unk4[last];
+        r26 = (long)t->unk4[last];
     }
-    if (v != 0) {
-        void* sp14 = v;
+    if (r26 != 0) {
+        void* sp14 = (void*)r26;
         r30 = fn_803D9310(t->unk4[last - 1], (void**)&sp14);
     }
     t->unk4[last] = (void*)r30;
@@ -389,18 +434,17 @@ extern "C" void fn_803ABE98(Vec* self, void** val) {
 }
 
 // 0x803ABEE4: realloc + append n copies of *val (old elements copied backward, then swap and destroy the old buffer)
-// NONMATCHING: 67% (the original keeps a fourth temporary word and unrolls the fill differently)
+// NONMATCHING: 74% (the original keeps the vector temporaries and a dead aux word on the stack, and the copy loop uses a counter)
 extern "C" void fn_803ABEE4(Vec* self, unsigned long n, void** val) {
     Vec tmp;
-    void* aux = &self->cap;
     tmp.data = 0;
     tmp.count = 0;
     tmp.cap = 0;
-    unsigned long extra = self->count + n - self->cap;
-    if (extra > 0x3FFFFFFFUL - self->cap) {
+    unsigned long cap = self->cap;
+    unsigned long extra = self->count + n - cap;
+    if (extra > 0x3FFFFFFFUL - cap) {
         fn_803A12E0();
     }
-    unsigned long cap = self->cap;
     unsigned long newcap;
     if (cap < 0x15555555UL) {
         unsigned long t = (3 * (cap + 1)) / 5;
@@ -413,22 +457,25 @@ extern "C" void fn_803ABEE4(Vec* self, unsigned long n, void** val) {
     } else {
         newcap = 0x3FFFFFFFUL;
     }
-    fn_803AC2B0(&tmp, newcap);
+    unsigned char flag = 0;
+    fn_803AC2B0(&tmp, newcap, &flag);
     unsigned long old = self->count;
-    void** dst = tmp.data + old;
+    void** dst = tmp.data + (tmp.count + old);
     for (unsigned long i = 0; i < n; i++) {
         dst[i] = *val;
     }
-    tmp.count = n;
-    void** src = self->data + old;
+    tmp.count += n;
+    void** first = self->data;
+    void** last = first + self->count;
     dst = tmp.data + old;
-    for (unsigned long k = old; k != 0; k--) {
-        src--;
+    while (last != first) {
+        last--;
         dst--;
         if (dst != 0) {
-            *dst = *src;
+            *dst = *last;
         }
         tmp.count++;
+        old--;
     }
     self->count = 0;
     unsigned long ocap = self->cap;
@@ -440,7 +487,6 @@ extern "C" void fn_803ABEE4(Vec* self, unsigned long n, void** val) {
     self->count = tmp.count;
     tmp.count = 0;
     fn_803AC230(&tmp, -1);
-    (void)aux;
 }
 
 // 0x803AC158: growth helper (returns the new element count, or throws length_error)
@@ -482,7 +528,7 @@ extern "C" void* fn_803AC230(Vec* self, short del) {
 
 // 0x803AC2B0: allocate n element slots through the new hook; sets data and capacity
 // NONMATCHING: 91% (the original loads the allocator object before the stderr address for fprintf)
-extern "C" void fn_803AC2B0(Vec* self, unsigned long n) {
+extern "C" void fn_803AC2B0(Vec* self, unsigned long n, unsigned char* flag) {
     if (n > 0x3FFFFFFFUL) {
         fprintf((void*)(__files + 0xa0), (const char*)lbl_80498EF0);
         abort();

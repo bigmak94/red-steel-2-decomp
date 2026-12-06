@@ -2,7 +2,7 @@
 // Small class (vptr lbl_8049E5A8, ref-counted member at 0x14), the table initialiser of 0x8054EF30,
 // the vector<8-byte> assign and the class copy-assign. Plain C-style logic over raw offsets.
 
-extern unsigned char lbl_8054EF30;                 // table initialised flag (lbz/stb, @sda21)
+extern signed char lbl_8054EF30;                   // table initialised flag (lbz/extsb/stb, @sda21)
 extern char lbl_80549988[0x7e8];                   // lookup table (words), built by fn_8040326C
 extern int lbl_80449050[];                        // static init data: 0x23 entries of {idx, sub, value}
 extern char lbl_8049E5A8[];                        // vtable of the small class (slot 0 = deleting dtor)
@@ -30,15 +30,15 @@ void fn_802A5A10(void* p);                         // runtime delete
 }
 
 // ---- 0x8040326C: lookup-table initialiser (flag at 0x8054EF30) ----------------------------------------------
-// NONMATCHING: 56.7% table fill: the same stores, but the loops are laid out and register-allocated differently
+// NONMATCHING: 62% the same stores and logic; the loops are not turned into bdnz/ctr loops and the registers differ
 extern "C" long fn_8040326C(long arg0, long arg1) {
-    int* t = (int*)lbl_80549988;
     if (!lbl_8054EF30) {
+        int* t = (int*)lbl_80549988;
         t[0] = 0;
         t[1] = -1;
         int* p = t + 2;
         int* end = (int*)(lbl_80549988 + 0x3a0);
-        if (p <= end) {
+        if (p < end) {
             int* seg = (int*)(lbl_80549988 + 0x360);
             unsigned long ctr = ((unsigned long)((char*)seg + 0x3f) - (unsigned long)p) >> 6;
             if (p < seg) {
@@ -64,7 +64,7 @@ extern "C" long fn_8040326C(long arg0, long arg1) {
         do {
             q[1] = 0;
             q += 2;
-            q[2] = 0;
+            q[0] = 0;
         } while (--n != 0);
         t[0x7e0 / 4] = 0;
         int* src = lbl_80449050;
@@ -84,6 +84,7 @@ extern "C" long fn_8040326C(long arg0, long arg1) {
         } while (--m != 0);
         lbl_8054EF30 = 1;
     }
+    int* t = (int*)lbl_80549988;
     int* e = t + arg0 * 2;
     if (arg1 == -1) return e[0];
     return t[(e[1] + arg1) + 0x3a0 / 4];
@@ -153,7 +154,7 @@ extern "C" void* fn_804037B4(void* self, short del) {
 }
 
 // ---- 0x80403868: copy-assign of the large class ----------------------------------------------------------------
-// NONMATCHING: 73.4% register order of the copy loop (and the tmp slots) differ; logic as in the asm
+// NONMATCHING: 89.6% the copy loop is not a bdnz loop (the original counts with ctr) and the registers differ; logic as in the asm
 extern "C" void fn_80403868(void* self, void* other) {
     char* d = (char*)self;
     char* s = (char*)other;
@@ -162,8 +163,9 @@ extern "C" void fn_80403868(void* self, void* other) {
     if (d + 0x10 != s + 0x10) {
         int* begin = *(int**)(s + 0x10);
         int count = *(int*)(s + 0x14);
+        int* end = begin + count;
         *(unsigned char*)&tmp1 = 0;
-        fn_803CBA48(d + 0x10, begin, begin + count, &tmp1);
+        fn_803CBA48(d + 0x10, begin, end, &tmp1);
     }
     *(int*)(d + 0x20) = *(int*)(s + 0x20);
     *(int*)(d + 0x24) = *(int*)(s + 0x24);
@@ -172,10 +174,10 @@ extern "C" void fn_80403868(void* self, void* other) {
     int* sp = (int*)(s + 0x28);
     unsigned long n = 0x3a;
     do {
-        dp[1] = sp[1];
-        sp += 2;
-        dp += 2;
-        dp[0] = sp[0];
+        int a = sp[1];
+        int b = (sp += 2)[0];
+        dp[1] = a;
+        (dp += 2)[0] = b;
     } while (--n != 0);
     d[0x1fc] = s[0x1fc];
     d[0x1fd] = s[0x1fd];
@@ -183,14 +185,15 @@ extern "C" void fn_80403868(void* self, void* other) {
     if (d + 0x200 != s + 0x200) {
         Pair8_* begin = *(Pair8_**)(s + 0x200);
         int count = *(int*)(s + 0x204);
+        Pair8_* end = begin + count;
         *(unsigned char*)&tmp2 = 0;
-        fn_80403954(d + 0x200, begin, begin + count, (long*)&tmp2);
+        fn_80403954(d + 0x200, begin, end, (long*)&tmp2);
     }
 }
 
 // ---- 0x80403954: vector<8-byte> assign (first, last); vec = {begin 0x0, size 0x4, capacity 0x8} --------------
 // NONMATCHING: 35% logic as the MSL assign (grow path, assign of the common part, copy-construct of the rest);
-// the original's unrolled 64-byte copy blocks and tail loops are not reproduced yet
+// the original's unrolled 64-byte copy blocks and tail loops are not reproduced yet; tmp is not used by the original
 struct Vec8_ { Pair8_* begin; long size; unsigned long cap; };
 extern "C" void fn_80403954(void* vec, void* first_, void* last_, long* tmp) {
     Vec8_* v = (Vec8_*)vec;
@@ -225,7 +228,7 @@ extern "C" void fn_80403954(void* vec, void* first_, void* last_, long* tmp) {
 }
 
 // ---- 0x80403BE4: sum of item->v11(a,b,c) over the items that pass fn_803A98B8 -------------------------------
-// NONMATCHING: 92.9% prologue and register assignment (the original saves r25-r31 with _savegpr)
+// NONMATCHING: 92.9% prologue (the original saves r25-r31 with _savegpr_25, this build with stmw)
 struct VI_ {
     virtual void v0(long del);
     virtual void v1(); virtual void v2(); virtual void v3();

@@ -1,3 +1,4 @@
+#pragma use_lmw_stmw off
 // MGM:Timing (packet D0781): virtual-dispatch thunks, ref-counted handle loops, small ctor/dtor.
 // Speed mode = the default "magma" profile (no include).
 
@@ -115,10 +116,9 @@ extern void* lbl_8054EE20;                          // 4-byte global (@sda21), p
 #define MGM_RELEASE(p) do { Obj* r_ = (p); if (r_) { if (r_->refs <= 1) { if (r_) r_->v0(1); } else r_->refs--; } } while (0)
 
 // 0x80417604: for each item of the list, item->v4(self)
-// NONMATCHING: 87.5% prologue (_savegpr_27 in the original, stmw here: 5 saved registers); the rest is identical
 extern "C" void fn_80417604(Obj* self, Coll* arg) {
-    unsigned long i;
     unsigned long n = arg->count;
+    unsigned long i;
     for (i = 0; i < n; i++) arg->items[i]->v4(self);
 }
 
@@ -224,19 +224,17 @@ extern "C" void* fn_80417A84(void* self) {
 }
 
 // 0x80417AA4: scalar deleting destructor of the subobject at +4
-// NONMATCHING: 87.5% the original keeps three compares of self+4 (empty nested subobject checks) that the compiler drops
 extern "C" void* fn_80417AA4(void* self, short del) {
     if (self) {
         char* sub = (char*)self + 4;
-        if (sub && sub && sub) { }
-        fn_80419ED4((char*)self + 4, 0);
+        if (sub && sub && sub) fn_80419ED4(sub, 0);
         if (del > 0 && self) lbl_8054DA1C(self);
     }
     return self;
 }
 
 // 0x80417B24: for each item of arg: v73(item, &pair) with pair = {ref copy, 0, -1, 0}
-// NONMATCHING: 94% prologue (_savegpr_25 in the original, stmw here: 7 saved registers) and the order of the first loads
+// NONMATCHING: 98.4% register allocation of the first loads (same instructions)
 extern "C" void fn_80417B24(Obj* self, void* arg) {
     Pair p;
     Pair* pp;
@@ -261,69 +259,36 @@ extern "C" void fn_80417B24(Obj* self, void* arg) {
     }
 }
 
-// 0x80417C64: six loops over lists of arg, each with v73(item, &pair) (pattern of 0x80417B24) and ref handling
-#define PAIR_CALL(item_expr) do {         item = (item_expr);         Obj* tmp;         fn_803F3404((void**)&tmp, 0, &lbl_8054EE20);         pp->obj = tmp;         MGM_ADDREF(tmp);         MGM_RELEASE(tmp);         pp->a = zero; pp->b = neg; pp->c = (unsigned char)zero;         self->v73(item, &p);         if (pp) MGM_RELEASE(pp->obj);     } while (0)
+#define PAIR_CALL(P, item_expr) do { item = (item_expr); Obj* tmp; fn_803F3404((void**)&tmp, 0, &lbl_8054EE20); pp = &(P); pp->obj = tmp; MGM_ADDREF(tmp); MGM_RELEASE(tmp); pp->a = zero; pp->b = neg; pp->c = (unsigned char)zero; self->v73(item, pp); if (pp) MGM_RELEASE(pp->obj); } while (0)
 
-// NONMATCHING: 81.7% stack layout (frame 0xB0 vs 0xC0) and register allocation of the six pair/temp locals
+// 0x80417C64: six loops over lists of arg, each with v73(item, &pair) (pattern of 0x80417B24) and ref handling; seventh pair at +0x58
+// (loop F at +0x54 and G at +0x58 are single items). Seven separate pair slots at function scope (the original keeps them apart).
 extern "C" void fn_80417C64(Obj* self, char* arg) {
+    Pair pA, pB, pC, pD, pE, pF, pG;
+    Pair* pp; long i, zero, neg; Obj* item;
     self->v3();
-    {   // loop A: items arg+0x1c, count arg+0x20
-        Pair p; Pair* pp; long i; Obj* item; long zero; long neg;
-        pp = &p; zero = 0; neg = -1; i = 0;
-        if (*(long*)(arg + 0x20) > 0) {
-            do { PAIR_CALL((*(Obj***)(arg + 0x1c))[i]); i++; } while (i < *(long*)(arg + 0x20));
+    zero = 0; neg = -1;
+    for (i = 0; i < *(long*)(arg + 0x20); i++) PAIR_CALL(pA, (*(Obj***)(arg + 0x1c))[i]);
+    for (i = 0; i < *(long*)(arg + 0x38); i++) PAIR_CALL(pB, *(Obj**)((char*)(*(Obj***)(arg + 0x34))[i] + 0xc));
+    for (i = 0; i < *(long*)(arg + 0x2c); i++) {
+        Obj* out;
+        fn_803ADB0C((void**)&out, arg, i);
+        Obj* h = out;
+        if (out) {
+            if (*(long*)((char*)out + 0x10) <= 1) { Obj* s_ = (Obj*)((char*)out + 0xc); if (s_) s_->v0(1); }
+            else (*(long*)((char*)out + 0x10))--;
         }
+        PAIR_CALL(pC, h);
     }
-    {   // loop B: item = arg+0x34[i]->+0xc, count arg+0x38
-        Pair p; Pair* pp; long i; Obj* item; long zero; long neg;
-        pp = &p; zero = 0; neg = -1; i = 0;
-        if (*(long*)(arg + 0x38) > 0) {
-            do { PAIR_CALL(*(Obj**)((char*)(*(Obj***)(arg + 0x34))[i] + 0xc)); i++; } while (i < *(long*)(arg + 0x38));
-        }
-    }
-    {   // loop C: handle = fn_803ADB0C(arg, i) released as a temporary, item = handle, count arg+0x2c
-        Pair p; Pair* pp; long i; Obj* item; long zero; long neg;
-        pp = &p; zero = 0; neg = -1; i = 0;
-        if (*(long*)(arg + 0x2c) > 0) {
-            do {
-                Obj* out = 0;
-                fn_803ADB0C((void**)&out, arg, i);
-                Obj* h = out;
-                if (out) {                              // handle: refs at +0x10, object at +0xc
-                    if (*(long*)((char*)out + 0x10) > 1) (*(long*)((char*)out + 0x10))--;
-                    else { Obj* s_ = (Obj*)((char*)out + 0xc); if (s_) s_->v0(1); }
-                }
-                PAIR_CALL(h);
-                i++;
-            } while (i < *(long*)(arg + 0x2c));
-        }
-    }
-    {   // loop D: item = fn_803ADA44(arg, i), count fn_803ADA3C(arg) (computed once)
-        Pair p; Pair* pp; long i; Obj* item; long zero; long neg;
-        int n = fn_803ADA3C(arg);
-        pp = &p; zero = 0; neg = -1; i = 0;
-        if (n > 0) {
-            do { PAIR_CALL((Obj*)fn_803ADA44(arg, (int)i)); i++; } while (i < n);
-        }
-    }
-    {   // loop E: item = arg+0x10[i], count arg+0x14
-        Pair p; Pair* pp; long i; Obj* item; long zero; long neg;
-        pp = &p; zero = 0; neg = -1; i = 0;
-        if (*(long*)(arg + 0x14) > 0) {
-            do { PAIR_CALL((*(Obj***)(arg + 0x10))[i]); i++; } while (i < *(long*)(arg + 0x14));
-        }
-    }
-    {   // loop F: single item arg+0x54
-        Pair p; Pair* pp; Obj* item; long zero; long neg;
-        pp = &p; zero = 0; neg = -1;
-        if (*(Obj**)(arg + 0x54)) {
-            PAIR_CALL(*(Obj**)(arg + 0x54));
-        }
-    }
+    { int n = fn_803ADA3C(arg);
+      for (i = 0; i < n; i++) PAIR_CALL(pD, (Obj*)fn_803ADA44(arg, (int)i)); }
+    for (i = 0; i < *(long*)(arg + 0x14); i++) PAIR_CALL(pE, (*(Obj***)(arg + 0x10))[i]);
+    if (*(Obj**)(arg + 0x54)) PAIR_CALL(pF, *(Obj**)(arg + 0x54));
+    if (*(Obj**)(arg + 0x58)) PAIR_CALL(pG, *(Obj**)(arg + 0x58));
 }
 
 // 0x80418434: v56 on self, then for each item of arg+0x24 (count arg+0x28): v73(item, &pair)
-// NONMATCHING: 91% prologue (_savegpr_23 in the original, stmw here) and the loop layout (precheck + bottom test)
+// NONMATCHING: 94.3% loop layout (the original enters the loop with a jump to the bottom test) and register allocation
 extern "C" void fn_80418434(Obj* self, void* arg) {
     Pair p;
     Pair* pp;

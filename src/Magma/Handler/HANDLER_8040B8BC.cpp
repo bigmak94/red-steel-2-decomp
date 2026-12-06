@@ -52,6 +52,7 @@ extern void* lbl_8054EC98, *lbl_8054EB80, *lbl_8054EB88;
 extern void* lbl_8053F40C[3], *lbl_8053F444[3], *lbl_805403B0[3];
 extern signed char lbl_8054EC9D, lbl_8054EB9B, lbl_8054EB9D, lbl_8054EC9F, lbl_8054EBAD, lbl_8054EBAF;
 extern HEntry lbl_8054B218[9];
+static inline void v3cp(Vec3* d, const Vec3* s) { const long* sl = (const long*)s; long* dl = (long*)d; long y = sl[1]; long x = sl[0]; dl[0] = x; dl[1] = y; dl[2] = sl[2]; }
 extern Obj380 lbl_8054B380;
 extern Vec3 lbl_8042DF28, lbl_8049EC70, lbl_8049EC64, lbl_8049EC88, lbl_8049EC7C, lbl_8049ECA0;
 extern Vec3 lbl_8049EC94, lbl_8049ECB8, lbl_8049ECAC, lbl_8049ECD0, lbl_8049ECC4, lbl_8049ECE8;
@@ -179,7 +180,7 @@ extern "C" void* fn_8040BB98(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 78.5% the Vec3 copies of the 9-entry table are emitted per word (the original copies 8 then 4 bytes through one pointer) and the second loop pointer is not kept in r28
+// NONMATCHING: 93.9% Vec3 copies load the x/y words in the other register order (r5/r6), the 0x3a zeroing loop is unrolled 2x (original is a CTR loop), the 3 string-argument setups of the later calls are scheduled differently
 // 0x8040BBE8: static initialiser of the TU (class descriptor, registrars, the 9-entry table, byte-flagged registrations)
 extern "C" void fn_8040BBE8() {
     lbl_8054B1C8.name = lbl_8049ED50;
@@ -209,119 +210,85 @@ extern "C" void fn_8040BBE8() {
     lbl_8054B1F8[0] = lbl_8049ED24;
     __register_global_object(&lbl_8054B1F8[0], (void*)fn_8040C30C, lbl_8054B1EC);
 
-    lbl_8054B218[0].name = lbl_8049ED30;
-    lbl_8054B218[0].id = 0x0;
-    lbl_8054B218[0].n = 0;
-    {
-        const Vec3* s = &lbl_8042DF28;
-        lbl_8054B218[0].a = *s;
-        s = &lbl_8042DF28;
-        lbl_8054B218[0].b = *s;
-    }
-    lbl_8054B218[0].flag = 0;
+    HEntry* e = &lbl_8054B218[0];
+    e->name = lbl_8049ED30;
+    e->id = 0x0;
+    e->n = 0;
+    v3cp(&e->a, &lbl_8042DF28);
+    v3cp(&e->b, &lbl_8042DF28);
+    e->flag = 0;
     lbl_8054B218[1].name = lbl_8049ED30;
     lbl_8054B218[1].id = 0x25;
     lbl_8054B218[1].n = 6;
-    {
-        const Vec3* s = &lbl_8049EC70;
-        lbl_8054B218[1].a = *s;
-        s = &lbl_8049EC64;
-        lbl_8054B218[1].b = *s;
-    }
+            v3cp(&lbl_8054B218[1].a, &lbl_8049EC70);
+        v3cp(&lbl_8054B218[1].b, &lbl_8049EC64);
     lbl_8054B218[1].flag = 0;
     lbl_8054B218[2].name = lbl_8049ED30;
     lbl_8054B218[2].id = 0x26;
     lbl_8054B218[2].n = 6;
-    {
-        const Vec3* s = &lbl_8049EC88;
-        lbl_8054B218[2].a = *s;
-        s = &lbl_8049EC7C;
-        lbl_8054B218[2].b = *s;
-    }
+            v3cp(&lbl_8054B218[2].a, &lbl_8049EC88);
+        v3cp(&lbl_8054B218[2].b, &lbl_8049EC7C);
     lbl_8054B218[2].flag = 0;
     lbl_8054B218[3].name = lbl_8049ED30;
     lbl_8054B218[3].id = 0xf;
     lbl_8054B218[3].n = 6;
-    {
-        const Vec3* s = &lbl_8049ECA0;
-        lbl_8054B218[3].a = *s;
-        s = &lbl_8049EC94;
-        lbl_8054B218[3].b = *s;
-    }
+            v3cp(&lbl_8054B218[3].a, &lbl_8049ECA0);
+        v3cp(&lbl_8054B218[3].b, &lbl_8049EC94);
     lbl_8054B218[3].flag = 0;
     lbl_8054B218[4].name = lbl_8049ED30;
     lbl_8054B218[4].id = 0x10;
     lbl_8054B218[4].n = 6;
-    {
-        const Vec3* s = &lbl_8049ECB8;
-        lbl_8054B218[4].a = *s;
-        s = &lbl_8049ECAC;
-        lbl_8054B218[4].b = *s;
-    }
+            v3cp(&lbl_8054B218[4].a, &lbl_8049ECB8);
+        v3cp(&lbl_8054B218[4].b, &lbl_8049ECAC);
     lbl_8054B218[4].flag = 0;
     lbl_8054B218[5].name = lbl_8049ED30;
     lbl_8054B218[5].id = 0x11;
     lbl_8054B218[5].n = 6;
-    {
-        const Vec3* s = &lbl_8049ECD0;
-        lbl_8054B218[5].a = *s;
-        s = &lbl_8049ECC4;
-        lbl_8054B218[5].b = *s;
-    }
+            v3cp(&lbl_8054B218[5].a, &lbl_8049ECD0);
+        v3cp(&lbl_8054B218[5].b, &lbl_8049ECC4);
     lbl_8054B218[5].flag = 0;
     lbl_8054B218[6].name = lbl_8049ED30;
     lbl_8054B218[6].id = 0x12;
     lbl_8054B218[6].n = 6;
-    {
-        const Vec3* s = &lbl_8049ECE8;
-        lbl_8054B218[6].a = *s;
-        s = &lbl_8049ECDC;
-        lbl_8054B218[6].b = *s;
-    }
+            v3cp(&lbl_8054B218[6].a, &lbl_8049ECE8);
+        v3cp(&lbl_8054B218[6].b, &lbl_8049ECDC);
     lbl_8054B218[6].flag = 0;
     lbl_8054B218[7].name = lbl_8049ED30;
     lbl_8054B218[7].id = 0x13;
     lbl_8054B218[7].n = 6;
-    {
-        const Vec3* s = &lbl_8049ED00;
-        lbl_8054B218[7].a = *s;
-        s = &lbl_8049ECF4;
-        lbl_8054B218[7].b = *s;
-    }
+            v3cp(&lbl_8054B218[7].a, &lbl_8049ED00);
+        v3cp(&lbl_8054B218[7].b, &lbl_8049ECF4);
     lbl_8054B218[7].flag = 0;
     lbl_8054B218[8].name = lbl_8049ED30;
     lbl_8054B218[8].id = 0x14;
     lbl_8054B218[8].n = 6;
-    {
-        const Vec3* s = &lbl_8049ED18;
-        lbl_8054B218[8].a = *s;
-        s = &lbl_8049ED0C;
-        lbl_8054B218[8].b = *s;
-    }
+            v3cp(&lbl_8054B218[8].a, &lbl_8049ED18);
+        v3cp(&lbl_8054B218[8].b, &lbl_8049ED0C);
     lbl_8054B218[8].flag = 0;
 
-    lbl_8054B380.f4 = 0;
-    lbl_8054B380.f8 = 0;
-    lbl_8054B380.fc = 0;
-    lbl_8054B380.vptr = lbl_8049CAC8;
+    Obj380* o = &lbl_8054B380;
+    o->f4 = 0;
+    o->f8 = 0;
+    o->fc = 0;
+    o->vptr = lbl_8049CAC8;
     {
-        unsigned char* p = (unsigned char*)&lbl_8054B380 + 0xC;
+        unsigned char* p = (unsigned char*)o + 0xC;
+        *(long*)(p + 4) = 0;
         long n = 0x3A;
-        do {
-            *(long*)(p + 4) = 0;
+        while (n-- > 0) {
             p += 8;
             *(long*)p = 0;
-        } while (--n != 0);
+        }
     }
-    lbl_8054B380.b1e0 = 0;
-    lbl_8054B380.b1e1 = 0;
-    lbl_8054B380.b1e2 = 0;
+    o->b1e0 = 0;
+    o->b1e1 = 0;
+    o->b1e2 = 0;
 
     {
         HEntry* q = lbl_8054B218;
         HEntry* r = lbl_8054B218;
         for (unsigned long i = 0; i < 9; i++) {
-            if (q->id != 0) fn_803F0E08(&lbl_8054B380, r);
+            if (q->id != 0) fn_803F0E08(o, r);
             q++;
             r++;
         }

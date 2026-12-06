@@ -351,6 +351,7 @@ extern "C" void* fn_80396838(char* self, long del) {
     return self;
 }
 
+#pragma dont_inline on
 // 0x803968C0: byte value object from *v, vptr lbl_804972C8
 // NONMATCHING: 76.9% byte value object: store order and vptr register
 extern "C" void* fn_803968C0(char* self, unsigned char* v) {
@@ -360,6 +361,7 @@ extern "C" void* fn_803968C0(char* self, unsigned char* v) {
     *(unsigned char*)(self + 8) = t;
     return self;
 }
+#pragma dont_inline off
 
 // 0x80396908: pool-allocated deleting destructor (pool lbl_8053F380)
 extern "C" void* fn_80396908(char* self, long del) {
@@ -406,118 +408,131 @@ extern "C" void* fn_803969D8(char* self, long del) {
 // fn_80396190 (code, a2, lbl_8054EE20, 0), converts the value (word or byte) into an argument object B and calls the
 // found object's slot 11 (or slot 14 for mode 2), then destroys B and releases A. Blocks shared by several codes are
 // written out per code (the original tail blocks are reused by fall-through).
-// NONMATCHING: 68.0% switch dispatch and case logic written out, register allocation and frame size differ (saves r26-r30 not r25-r31, frame 0x5b0 vs 0x540)
+// NONMATCHING: 76.7% case logic written out; the frame is 0x70 bytes larger (0x5b0 vs 0x540), code/mode/message-base registers differ (r29/r30/r28 vs r30/r28/r29), 4-byte value temps placed differently
 extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, unsigned long kind,
                             unsigned long value, unsigned long mode) {
+    const char* sb = lbl_80448058;                 // hoisted address of the message table (r29 in the original)
     MgmVirtObj* found = (MgmVirtObj*)fn_803953B0(self, key);
     if (found == 0) return;
     switch (code) {
     case 0x3:
     case 0x4: {                                    // 0x803954A4
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396E70(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396E70(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x6: {                                    // 0x8039550C
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396DA0(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396DA0(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x19: {                                   // 0x80395574
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396CD0(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396CD0(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x1a: {                                   // 0x803955DC
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396C00(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396C00(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x27: {                                   // 0x80395644
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396B30(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396B30(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x31: {                                   // 0x803956AC
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396A60(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396A60(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x30: {                                   // 0x80395714
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396990(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396990(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x37: {                                   // 0x8039577C (byte value)
-        char A[16]; char B[16]; unsigned char v = (unsigned char)value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_803968C0(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned char v = (unsigned char)value;
+        fn_803968C0((char*)&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x42: {                                   // 0x803957E4
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_803967F0(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_803967F0(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x56: case 0x58: case 0x5a: case 0x5c: case 0x5e: case 0x60: case 0x62: case 0x64: {   // 0x8039584C
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396720(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396720(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x6e: {                                   // 0x803958B4
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396650(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396650(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
     case 0x72: {                                   // 0x8039591C
-        char A[16]; char B[16]; unsigned long v = value;
+        char A[16]; MgmValObj B;
         fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-        fn_80396568(B, &v);
-        found->v11((long)A, B, 0);
-        fn_803EFF80(B, 0);
+        unsigned long v = value;
+        fn_80396568(&B, &v);
+        found->v11((long)A, &B, 0);
+        fn_803EFF80(&B, 0);
         fn_803961F8(A, -1);
         break;
     }
@@ -546,12 +561,12 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
         break;
     }
     case 0x25: case 0x33: case 0x34: case 0x36: {  // 0x80395A30 (mode dispatch)
-        char A[16]; char B[16];
+        char A[16]; MgmValObj B;
         if (mode == 1) {
             fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-            fn_80396F40(B, &value);
-            found->v11((long)A, B, 1);
-            fn_803EFF80(B, 0);
+            fn_80396F40(&B, &value);
+            found->v11((long)A, &B, 1);
+            fn_803EFF80(&B, 0);
             fn_803961F8(A, -1);
         } else if (mode == 2) {
             fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
@@ -567,7 +582,7 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
     case 0x16: case 0x38: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55: case 0x57:
     case 0x59: case 0x5d: case 0x5f: case 0x61: case 0x63: case 0x6a: case 0x6d: {   // 0x80395B18
         char buf[0x80];
-        fn_8003C590(buf, (const char*)lbl_80448058 + 0xdc, key, code);
+        fn_8003C590(buf, sb + 0xdc, key, code);
         fn_800D196C(buf);
         break;
     }
@@ -581,7 +596,7 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
                 fn_80394F3C(self, r4, r28, value);
             }
         } else {
-            fn_800D196C((const char*)lbl_80448058 + 0x140);
+            fn_800D196C(sb + 0x140);
         }
         break;
     }
@@ -615,12 +630,12 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
         break;
     }
     case 0x9: case 0xa: {                          // 0x80395C78 (byte flag from value)
-        char A[16]; char B[16]; unsigned char flag = (unsigned char)(value != 0);
+        char A[16]; MgmValObj B; unsigned char flag = (unsigned char)(value != 0);
         if (mode == 1) {
             fn_803962F8(A, code, 1, (unsigned long)&lbl_8054EE20);
-            fn_80397010(B, &flag);
-            found->v11((long)A, B, 1);
-            fn_803EFF80(B, 0);
+            fn_80397010(&B, &flag);
+            found->v11((long)A, &B, 1);
+            fn_803EFF80(&B, 0);
             fn_803961F8(A, -1);
         } else if (mode == 2) {
             fn_803962F8(A, code, 1, (unsigned long)&lbl_8054EE20);
@@ -634,10 +649,10 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
         break;
     }
     case 0x14: case 0x20: case 0x21: case 0x24: case 0x66: {   // 0x80395D74
-        char A[16]; char B[16];
+        char A[16]; MgmValObj B;
         if (kind - 0xb > 1) {                      // 0x80395EA8
             char buf[0x80];
-            fn_8003C590(buf, (const char*)lbl_80448058 + 0x190, key, code, kind);
+            fn_8003C590(buf, sb + 0x190, key, code, kind);
             fn_800D196C(buf);
             break;
         }
@@ -649,9 +664,9 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
         }
         if (mode == 1) {
             fn_80396190(A, code, kind, (unsigned long)&lbl_8054EE20, 0);
-            fn_80396F40(B, &value);
-            found->v11((long)A, B, 1);
-            fn_803EFF80(B, 0);
+            fn_80396F40(&B, &value);
+            found->v11((long)A, &B, 1);
+            fn_803EFF80(&B, 0);
             fn_803961F8(A, -1);
         } else if (mode == 2) {
             fn_80396190(A, code, kind, (unsigned long)&lbl_8054EE20, 0);
@@ -676,7 +691,7 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
         break;
     }
     case 0xe: case 0xf: case 0x10: case 0x11: case 0x12: case 0x13: case 0x26: {   // 0x80395F78
-        char A[16]; char B[16]; long res;
+        char A[16]; MgmValObj B; long res;
         res = -1;
         fn_80396190(A, code, 0xa, (unsigned long)&lbl_8054EE20, 0);
         res = fn_80396360((char*)found, (long)A);
@@ -693,15 +708,15 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
             res = (long)value;
         } else {
             char buf[0x80];
-            fn_8003C590(buf, (const char*)lbl_80448058 + 0x208, key, code, kind);
+            fn_8003C590(buf, sb + 0x208, key, code, kind);
             fn_800D196C(buf);
             break;
         }
         if (mode == 1) {
             fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-            fn_803970E0(B, &res);
-            found->v11((long)A, B, 1);
-            fn_803EFF80(B, 0);
+            fn_803970E0(&B, &res);
+            found->v11((long)A, &B, 1);
+            fn_803EFF80(&B, 0);
             fn_803961F8(A, -1);
         } else if (mode == 2) {
             fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
@@ -709,16 +724,16 @@ extern "C" void fn_80395440(char* self, unsigned long key, unsigned long code, u
             fn_803961F8(A, -1);
         } else {
             fn_80396190(A, code, -1, (unsigned long)&lbl_8054EE20, 0);
-            fn_803970E0(B, &res);
-            found->v11((long)A, B, 0);
-            fn_803EFF80(B, 0);
+            fn_803970E0(&B, &res);
+            found->v11((long)A, &B, 0);
+            fn_803EFF80(&B, 0);
             fn_803961F8(A, -1);
         }
         break;
     }
     default: {                                     // 0x80396158
         char buf[0x80];
-        fn_8003C590(buf, (const char*)lbl_80448058 + 0x288, key, code);
+        fn_8003C590(buf, sb + 0x288, key, code);
         fn_800D196C(buf);
         break;
     }

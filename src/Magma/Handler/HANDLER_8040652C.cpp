@@ -273,19 +273,18 @@ extern "C" void* fn_80406998(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 86.3% register choice in the table copies and the first vptr store (r4 vs r3 base)
+// NONMATCHING: 90.6% register/base choice for the 0x8054A848 object (the target stores the vptr through lis+lo before computing the value), the counted loop is a do/while (target bdnz), arg 5 of fn_8040085C
 // 0x804069C4: static initialiser of the TU (class descriptors, registrar objects, three table copies)
 extern "C" void fn_804069C4() {
-    char* o = (char*)lbl_8054A7F8;
-    P(o, 0) = (char*)lbl_8049E810 + 0x14;
-    P(o, 4) = lbl_8054DA40;
-    W(o, 8) = 0;
-    P(o, 0xc) = lbl_8054EF50;
-    B(o, 0x10) = 1;
-    B(o, 0x11) = 0;
-    B(o, 0x12) = 0;
-    B(o, 0x13) = 0;
-    B(o, 0x14) = 0;
+    P(lbl_8054A7F8, 0) = (char*)lbl_8049E810 + 0x14;
+    P(lbl_8054A7F8, 4) = lbl_8054DA40;
+    W(lbl_8054A7F8, 8) = 0;
+    P(lbl_8054A7F8, 0xc) = lbl_8054EF50;
+    B(lbl_8054A7F8, 0x10) = 1;
+    B(lbl_8054A7F8, 0x11) = 0;
+    B(lbl_8054A7F8, 0x12) = 0;
+    B(lbl_8054A7F8, 0x13) = 0;
+    B(lbl_8054A7F8, 0x14) = 0;
 
     fn_804012AC(&lbl_8054EF54);
     lbl_8054EF54 = lbl_80497EA0; fn_80402030(&lbl_8054EF54);
@@ -297,9 +296,8 @@ extern "C" void fn_804069C4() {
     P(lbl_8054A828, 0) = lbl_8049E7E0;
     __register_global_object(lbl_8054A828, (void*)fn_80406CD0, lbl_8054A81C);
 
-    o = (char*)lbl_8054A848;
-    void* v = lbl_8049E7F0;
-    P(o, 0) = v;
+    P(lbl_8054A848, 0) = lbl_8049E7F0;
+    char* o = (char*)lbl_8054A848;
     W(o, 4) = 0;
     W(o, 8) = 0;
     {
@@ -315,7 +313,7 @@ extern "C" void fn_804069C4() {
         W(o, 0x20) = c;
     }
     B(o, 0x24) = 0;
-    P(o, 0x28) = v;
+    P(o, 0x28) = lbl_8049E7F0;
     W(o, 0x2c) = 0x16;
     W(o, 0x30) = 0;
     {
@@ -338,13 +336,13 @@ extern "C" void fn_804069C4() {
     }
     B(o, 0x4c) = 0;
 
-    o = (char*)lbl_8054A898;
-    W(o, 4) = 0;
-    W(o, 8) = 0;
-    W(o, 0xc) = 0;
-    P(o, 0) = lbl_8049CAC8;
+    char* q = (char*)lbl_8054A898;
+    W(q, 4) = 0;
+    W(q, 8) = 0;
+    W(q, 0xc) = 0;
+    P(lbl_8054A898, 0) = lbl_8049CAC8;
     {
-        char* r = o + 0xc;
+        char* r = q + 0xc;
         long n = 0x3a;
         do {
             W(r, 4) = 0;
@@ -356,16 +354,17 @@ extern "C" void fn_804069C4() {
     B(lbl_8054A898, 0x1e1) = 0;
     B(lbl_8054A898, 0x1e2) = 0;
 
+    unsigned long i;
     char* p29 = (char*)lbl_8054A848;
     char* p28 = p29;
-    for (unsigned long i = 0; i < 2; i++) {
-        if (W(p29, 4)) fn_803F0E08(lbl_8054A898, p28);
+    for (i = 0; i < 2; i++) {
+        if (W(p29, 4)) fn_803F0E08(q, p28);
         p29 += 0x28;
         p28 += 0x28;
     }
 
     if (lbl_8054EC9C == 0) {
-        fn_8040085C(lbl_80540388, 0xc, 0, 0x20, lbl_8049E810 + 0x21);
+        fn_8040085C(lbl_80540388, 0xc, 0, 0x20, (char*)lbl_8049E810 + 0x21);
         P(lbl_80540388, 0) = lbl_80499158;
         __register_global_object(lbl_80540388, (void*)fn_803AFC68, lbl_8054AA7C);
         lbl_8054EC9C = 1;
@@ -401,14 +400,19 @@ extern "C" unsigned long fn_80406D44(void* self) {
 // 0x80406DB0: byte flag at +0x24
 extern "C" unsigned long fn_80406DB0(void* self) { return B(self, 0x24); }
 
-// NONMATCHING: 13.1% the ptmf thunk call (__ptmf_scall) is emitted as a tail call (b) instead of bl + nop
+// NONMATCHING: 99.6% the original calls the helper fn_802A61B4 (the 4-byte pmf thunk), this build calls __ptmf_scall
 // 0x80406DB8: member-pointer call of the ptmf stored at +0xC of arg2, this = arg1, args (arg3, arg4)
+struct Cls0;
+typedef void* (Cls0::*PmfV0)(void*, void*);
+struct HolderV0 { char pad[0xc]; PmfV0 pmf; };
 extern "C" void* fn_80406DB8(void* self, void* obj, void* a, void* b) {
-    return __ptmf_scall((char*)obj + 0xc, self, a, b);
+    return (((Cls0*)self)->*((HolderV0*)obj)->pmf)(a, b);
 }
 
-// NONMATCHING: 13.2% the ptmf thunk call (__ptmf_scall) is emitted as a tail call (b) instead of bl + nop
 // 0x80406DEC: member-pointer call of the ptmf stored at +0x18 of arg1, this = arg2, args (arg3, arg4)
+struct Cls1;
+typedef void* (Cls1::*PmfV1)(void*, void*);
+struct HolderV1 { char pad[0x18]; PmfV1 pmf; };
 extern "C" void* fn_80406DEC(void* self, void* obj, void* a, void* b) {
-    return __ptmf_scall((char*)self + 0x18, obj, a, b);
+    return (((Cls1*)obj)->*((HolderV1*)self)->pmf)(a, b);
 }

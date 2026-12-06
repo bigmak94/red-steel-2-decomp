@@ -125,7 +125,7 @@ extern "C" void* fn_8041018C(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 84.8% register choice of the table/object base pointers (the original keeps one lis base for the first store and a separate addi pointer), the copies and the zero loop (bdnz in the original) differ
+// NONMATCHING: 89.2% logic verified block by block; the zero loop is a non-CTR loop (the original uses mtctr/bdnz with stwu, no unroll), the fifth argument of the two fn_8040085C calls is computed late, and the r3/r4/r5 register choice differs in the entry-table copies
 // ---- 0x8041022C: static initialiser of this TU (object lbl_8054C0B8, registrar lbl_8054EFD4, the entry table
 // lbl_8054C108, the manager lbl_8054C180 and four init-once singletons)
 extern "C" void fn_8041022C() {
@@ -149,29 +149,31 @@ extern "C" void fn_8041022C() {
 
     Ent28* e = &lbl_8054C108[0];
     e->vptr = (void*)lbl_8049F320;
+    void* vp = e->vptr;
     e->f4 = 0;
     e->f8 = 0;
-    { const Vec3* s = &lbl_8042DF28; e->a = *s; e->b = *s; }
+    { const unsigned long* s = (const unsigned long*)&lbl_8042DF28; unsigned long* d = (unsigned long*)((char*)e + 0xc); d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d = (unsigned long*)((char*)e + 0x18); d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
     e->f24 = 0;
-    e[1].vptr = (void*)lbl_8049F320;
+    e[1].vptr = vp;
     e[1].f4 = 0x35;
     e[1].f8 = 6;
-    { const Vec3* s = &lbl_8049F2F0; e[1].a = *s; }
-    { const Vec3* s = &lbl_8049F2E4; e[1].b = *s; }
+    { const unsigned long* s = (const unsigned long*)&lbl_8049F2F0; unsigned long* d = (unsigned long*)((char*)e + 0x34); d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
+    { const unsigned long* s = (const unsigned long*)&lbl_8049F2E4; unsigned long* d = (unsigned long*)((char*)e + 0x40); d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
     e[1].f24 = 0;
-    e[2].vptr = (void*)lbl_8049F320;
+    e[2].vptr = vp;
     e[2].f4 = 0x36;
     e[2].f8 = 6;
-    { const Vec3* s = &lbl_8049F308; e[2].a = *s; }
-    { const Vec3* s = &lbl_8049F2FC; e[2].b = *s; }
+    { const unsigned long* s = (const unsigned long*)&lbl_8049F308; unsigned long* d = (unsigned long*)((char*)e + 0x5c); d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
+    { const unsigned long* s = (const unsigned long*)&lbl_8049F2FC; unsigned long* d = (unsigned long*)((char*)e + 0x68); d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
     e[2].f24 = 0;
 
-    *(long*)(lbl_8054C180 + 4) = 0;
-    *(long*)(lbl_8054C180 + 8) = 0;
-    *(long*)(lbl_8054C180 + 0xc) = 0;
-    *(void**)lbl_8054C180 = (void*)lbl_8049CAC8;
+    char* m = lbl_8054C180;
+    *(long*)(m + 4) = 0;
+    *(long*)(m + 8) = 0;
+    *(long*)(m + 0xc) = 0;
+    *(void**)m = (void*)lbl_8049CAC8;
     {
-        unsigned long* p = (unsigned long*)(lbl_8054C180 + 0xc);
+        unsigned long* p = (unsigned long*)(m + 0xc);
         unsigned long n = 0x3a;
         do {
             p[1] = 0;
@@ -184,23 +186,26 @@ extern "C" void fn_8041022C() {
     lbl_8054C180[0x1e2] = 0;
 
     {
+        unsigned long i = 0;
         Ent28* p = &lbl_8054C108[0];
         Ent28* q = &lbl_8054C108[0];
-        for (unsigned long i = 0; i < 3; i++) {
-            if (p->f4 != 0) fn_803F0E08(lbl_8054C180, q);
+        for (; i < 3; i++) {
+            if (p->f4 != 0) fn_803F0E08(m, q);
             p++;
             q++;
         }
     }
 
     if (!lbl_8054EB9D) {
-        fn_8040085C(lbl_8053F444, 0xc, 0, 0x20, (char*)lbl_8049F340 + 0xe);
+        char* s = (char*)lbl_8049F340 + 0xe;
+        fn_8040085C(lbl_8053F444, 0xc, 0, 0x20, s);
         *(void**)lbl_8053F444 = (void*)lbl_80497538;
         __register_global_object(lbl_8053F444, (void*)fn_8039C80C, lbl_8054C364);
         lbl_8054EB9D = 1;
     }
     if (!lbl_8054EB8E) {
-        fn_8040085C(lbl_8053F2A0, 0xc, 0, 0x20, (char*)lbl_8049F340 + 0xe);
+        char* s = (char*)lbl_8049F340 + 0xe;
+        fn_8040085C(lbl_8053F2A0, 0xc, 0, 0x20, s);
         *(void**)lbl_8053F2A0 = (void*)lbl_804974F0;
         __register_global_object(lbl_8053F2A0, (void*)fn_8039BDBC, lbl_8054C370);
         lbl_8054EB8E = 1;

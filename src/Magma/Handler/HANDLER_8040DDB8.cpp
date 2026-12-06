@@ -18,7 +18,7 @@ extern float lbl_8054EE80[2];                            // default position pai
 extern unsigned long lbl_805513A8;
 extern unsigned long lbl_80551178;
 extern long lbl_80551290;
-extern char lbl_8054EE20[];                              // key table for fn_803F3404
+extern char lbl_8054EE20[8];                              // key table for fn_803F3404
 extern char lbl_8054BC20[];                              // static object address
 extern unsigned char lbl_80543720[];                              // flag byte at +8 selects the allocator
 extern unsigned char lbl_805403B0[];                              // flag byte at +8 selects the allocator
@@ -27,7 +27,7 @@ extern void (*lbl_8054DA1C)(void*);                      // operator delete hook
 extern void* (*lbl_8054DA18)(long, long);                // operator new hook
 
 #define VFN(obj, off) (*(void**)((char*)*(void**)(obj) + (off)))
-#define REL(p) do { if (p) { if ((p)->rc > 1) (p)->rc--; else if (p) ((void (*)(void*, long))VFN(p, 8))(p, 1); } } while (0)
+#define REL(p) do { if (p) { if ((p)->rc <= 1) { if (p) ((void (*)(void*, long))VFN(p, 8))(p, 1); } else (p)->rc--; } } while (0)
 
 extern "C" {
 void fn_80409E38(HObj*);
@@ -201,44 +201,46 @@ extern "C" void fn_8040E2C8(Ref** out, HObj* src) {
 }
 
 // 0x8040E390: build a 12-byte handle with a position from src (two virtual lookups through the key tables)
-// NONMATCHING: 73% handle temporaries and release order (inline release shape, lbl_80551290 path, key construction)
+// NONMATCHING: 97% vtable register (r5/r6 instead of r12/r4), Key dtor this-check dropped, x/y register swap, lbl_80551408 as a literal
 extern "C" void fn_8040E390(Ref** dst, HObj* src) {
     void* p1 = fn_8040E77C(src);
-    Ref* t0;
-    fn_803F3404(&t0, 0x4a, lbl_8054EE20);
     Key k1;
+    Key k2;
+    Ref* out1;
+    Ref* out2;
+    Ref* t0;
+    Ref* t2;
+    fn_803F3404(&t0, 0x4a, lbl_8054EE20);
     k1.p = t0;
     if (t0) t0->rc++;
     REL(t0);
     k1.id = 0x4a;
     k1.n = 4;
     k1.flag = 0;
-    void* out1 = 0;
     ((void (*)(void*, void*, Key*))VFN(p1, 0x38))(&out1, p1, &k1);
     void* r1 = ((void* (*)(void*))VFN(out1, 0x28))(out1);
-    long v1 = r1 ? *(long*)r1 : lbl_80551290;
+    long v1 = r1 == 0 ? lbl_80551290 : *(long*)r1;
     float f31 = (float)v1;
+    REL(out1);
     REL(k1.p);
 
-    Ref* t2;
     fn_803F3404(&t2, 0x4a, lbl_8054EE20);
-    Key k2;
     k2.p = t2;
     if (t2) t2->rc++;
     REL(t2);
     k2.id = 0x4a;
     k2.n = 5;
     k2.flag = 0;
-    void* out2 = 0;
     ((void (*)(void*, void*, Key*))VFN(p1, 0x38))(&out2, p1, &k2);
     void* r2 = ((void* (*)(void*))VFN(out2, 0x28))(out2);
-    long v2 = r2 ? *(long*)r2 : lbl_80551290;
+    long v2 = r2 == 0 ? lbl_80551290 : *(long*)r2;
     float f30 = (float)v2;
+    REL(out2);
     REL(k2.p);
 
     Ref* p;
-    if (lbl_805403B0[8] == 0) p = (Ref*)lbl_8054DA18(12, 0);
-    else p = (Ref*)fn_80400B98();
+    if (lbl_805403B0[8] != 0) p = (Ref*)fn_80400B98();
+    else p = (Ref*)lbl_8054DA18(12, 0);
     if (p) {
         long y = (long)(src->fy * f30);
         long x = (long)(src->fx * f31);

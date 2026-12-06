@@ -36,8 +36,8 @@ long STD_strcmp(const char*, const char*);
 char* STD_strcat(char*, const char*);
 extern char lbl_804A807C[];                      // engine heap
 extern char lbl_80446E70[];                      // string/float table of this TU (required_, %s_%d.tpl ...)
-extern char* lbl_80495EF8[];                     // 3 name pointers per slot i
-extern char* lbl_80495EE8[];                     // 4 suffix pointers
+extern char* lbl_80495EF8[4][3];                 // 3 name pointers per slot i
+extern char* lbl_80495EE8[4];                     // 4 suffix pointers
 extern unsigned long lbl_80495F78[4];
 extern unsigned long lbl_8053F080[4];
 extern unsigned long lbl_8054DCE8;
@@ -97,28 +97,32 @@ extern "C" void fn_8038DB5C(long idx, unsigned long a, unsigned long b);
 extern "C" void fn_8038D75C(long kind, unsigned long alpha);
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 82.3% register allocation and loop strength reduction (switch on language, strcat chain)
+// NONMATCHING: 88.4% register allocation and loop strength reduction (original keeps the loop induction variables and table pointers in other registers); logic verified against the asm
 extern "C" void fn_8038CED0(RVL_Anim* self) {
     char* base = lbl_80446E70;
     lbl_8054DCE8 = 0;
     unsigned long lang = SCGetLanguage();
     unsigned long sum = 0;
+    unsigned long* t_c8 = (unsigned long*)(base + 0xc8);
+    unsigned long* t_d8 = (unsigned long*)(base + 0xd8);
     for (unsigned long i = 0; i < 4; i++) {
         char buf[0x100];
         char tmp[0x100];
         fn_8003C134(buf, "/logos/");
         unsigned long idx;
-        if (VIGetTvFormat() != 0) {
-            idx = 1;
-        } else if (lang == 0 || (unsigned long)(lang - 7) <= 2) {
-            idx = 2;
+        if (VIGetTvFormat() == 0) {
+            if (lang == 0 || (unsigned long)(lang - 7) <= 2) {
+                idx = 2;
+            } else {
+                idx = 0;
+            }
         } else {
-            idx = 0;
+            idx = 1;
         }
-        char* s = ((char**)lbl_80495EF8)[i * 3 + idx];
+        char* s = lbl_80495EF8[i][idx];
         self->u_ec[i] = STD_strcmp(s, "NO");
         if (self->u_ec[i] == 0) {
-            sum += ((unsigned long*)(base + 0xd8))[i];
+            sum += t_d8[i];
             continue;
         }
         STD_strcat(buf, s);
@@ -159,14 +163,14 @@ extern "C" void fn_8038CED0(RVL_Anim* self) {
             break;
         }
         STD_strcat(buf, "_MP");
-        if (((unsigned long*)(base + 0xc8))[i] != 0) {
+        if (t_c8[i] != 0) {
             if (SCGetAspectRatio() & 0xff) {
                 STD_strcat(buf, "_169");
             } else {
                 STD_strcat(buf, "_43");
             }
         }
-        unsigned long count = ((unsigned long*)(base + 0xd8))[i];
+        unsigned long count = t_d8[i];
         for (unsigned long j = 0; j < count; j++) {
             fn_8003C590(tmp, base + 0x128, buf, j);
             if (self->tpl[sum].Init(tmp, false) < 0) {
@@ -206,15 +210,16 @@ extern "C" void fn_8038D210(RVL_Anim* self) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 75% register allocation of the fade/loop code; one ScreenDisplay call without the 5th argument in the original
+// NONMATCHING: 80.1% register allocation of the table base and fade loop (original keeps six callee-saved registers); logic verified block by block
 extern "C" void fn_8038D258(RVL_Anim* self) {
+    char* base = lbl_80446E70;
     if (self->u108 != 0) {
         return;
     }
     unsigned long idx = self->u104;
-    float f31 = *(float*)(lbl_80446E70 + 0xf8 + idx * 4);
-    float f30 = *(float*)(lbl_80446E70 + 0x108 + idx * 4);
-    float f29 = *(float*)(lbl_80446E70 + 0x118 + idx * 4);
+    float f31 = ((float*)(base + 0xf8))[idx];
+    float f30 = ((float*)(base + 0x108))[idx];
+    float f29 = ((float*)(base + 0x118))[idx];
     unsigned long long now = OSGetTime();
     float dt = (float)(lbl_8054DBD0 * fn_802A67C8(now - self->tm));
     self->tm = now;
@@ -230,11 +235,11 @@ extern "C" void fn_8038D258(RVL_Anim* self) {
             self->f18 = 0.0f;
         }
     }
-    unsigned long cnt = ((unsigned long*)(lbl_80446E70 + 0xd8))[self->u104];
+    unsigned long cnt = ((unsigned long*)(base + 0xd8))[self->u104];
     if (cnt > 1) {
         if (self->u1c == 0 && self->f14 > f31) {
             self->f14 = 0.0f;
-            unsigned long nfc = ((unsigned long*)(lbl_80446E70 + 0xe8))[self->u_ec[4]];
+            unsigned long nfc = ((unsigned long*)(base + 0xe8))[self->u_ec[4]];
             self->u_ec[4] = nfc;
             self->p_e8 = (_GXTexObj*)(((char*)self) + (nfc << 5) + 0x48);
         }
@@ -243,14 +248,14 @@ extern "C" void fn_8038D258(RVL_Anim* self) {
         unsigned long n = self->u104;
         while (self->u_ec[n + 1] == 0 && n + 1 < 4) {
             self->u104 = n + 1;
-            self->u100 += ((unsigned long*)(lbl_80446E70 + 0xd8))[n];
+            self->u100 += ((unsigned long*)(base + 0xd8))[n];
             n = self->u104;
         }
         if (n + 1 >= 4) {
             fn_8038D210(self);
             return;
         }
-        unsigned long c = ((unsigned long*)(lbl_80446E70 + 0xd8))[n];
+        unsigned long c = ((unsigned long*)(base + 0xd8))[n];
         unsigned long e = self->u100;
         self->u100 = e + c;
         unsigned long n2 = self->u104 + 1;
@@ -321,10 +326,10 @@ extern "C" void fn_8038D5F4(long idx, unsigned long a, unsigned long b) {
     s->u3c = b;
 }
 
-// NONMATCHING: 85.9% register allocation of the RVL_Tpl temporary
+// NONMATCHING: 98.9% off/slot pointer registers swapped (r30/r31); logic verified
 extern "C" void fn_8038D63C(long idx, char* name) {
     unsigned long off = idx << 6;
-    RVL_Slot* s = (RVL_Slot*)((char*)lbl_8053EF80 + off);
+    RVL_Slot* s = &lbl_8053EF80[idx];
     if (s->pal == 0) {
         RVL_Tpl t;
         t.Init(name, false);
@@ -384,7 +389,7 @@ extern "C" void fn_8038D75C(long kind, unsigned long alpha) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 88.6% state machine register layout (original keeps six callee-saved registers)
+// NONMATCHING: 88.9% register allocation (original keeps six callee-saved registers and re-materialises the table base); logic verified block by block
 extern "C" void fn_8038D920(long idx) {
     char* base = (char*)lbl_8053EF80;
     unsigned long off = idx << 6;
@@ -403,7 +408,7 @@ extern "C" void fn_8038D920(long idx) {
         s->u04 = s->u00;
         s->u08 = 1;
     }
-    RVL_Slot* s2 = (RVL_Slot*)((char*)lbl_8053EF80 + off);
+    RVL_Slot* s2 = &lbl_8053EF80[idx];
     unsigned long tpm = (*(unsigned long*)0x800000F8 >> 2) / 1000;
     unsigned long el = (s2->u04 / tpm) - (s2->u00 / tpm);
     float f31 = 1.0f;

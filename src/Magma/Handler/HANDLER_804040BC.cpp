@@ -113,7 +113,7 @@ extern "C" void* fn_80404214(void* self, unsigned long id) {
 }
 
 // 0x80404258: static initialiser of the handler TU (class descriptor, registrar, static objects, zeroing loop)
-// NONMATCHING: 87.9% the zeroing loop is unrolled 2x (original: plain bdnz loop, 58 iterations); object base register order
+// NONMATCHING: 90.8% the Obj198 base register and the zeroing loop (end-pointer compare, not bdnz) are allocated differently
 extern "C" void fn_80404258() {
     ClassDesc* d = &lbl_8054A170;
     d->name = lbl_8049E638 + 0x14;
@@ -133,20 +133,26 @@ extern "C" void fn_80404258() {
     o->vptr = lbl_8049E618;
     o->f4 = 0;
     o->f8 = 0;
-    o->v1 = lbl_8042DF28;
-    o->v2 = lbl_8042DF28;
+    long a = lbl_8042DF28.x;
+    long b = lbl_8042DF28.y;
+    o->v1.x = a;
+    o->v1.y = b;
+    long c = lbl_8042DF28.z;
+    o->v1.z = c;
+    o->v2.x = a;
+    o->v2.y = b;
+    o->v2.z = c;
     o->f24 = 0;
 
     lbl_8054A1C0.f4 = 0;
     lbl_8054A1C0.f8 = 0;
     lbl_8054A1C0.fc = 0;
     lbl_8054A1C0.vptr = lbl_8049CAC8;
-    unsigned long n = 58;
     unsigned long* p = (unsigned long*)((char*)&lbl_8054A1C0 + 0xc);
-    while (n--) {
+    unsigned long* end = p + 116;
+    for (; p != end; p += 2) {
         p[1] = 0;
         p[2] = 0;
-        p += 2;
     }
     lbl_8054A1C0.b1e0 = 0;
     lbl_8054A1C0.b1e1 = 0;

@@ -108,6 +108,7 @@ extern "C" void fn_8041512C(Timing* self, unsigned char v) { self->b15 = v; }
 
 extern "C" unsigned char fn_80415134(Timing* self) { return self->b15; }
 
+#pragma dont_inline on
 extern "C" void fn_8041513C(Timing* self, void* p) {
     *(char**)self = lbl_8049FA60;
     self->nodes.data = 0;
@@ -117,38 +118,55 @@ extern "C" void fn_8041513C(Timing* self, void* p) {
     self->b14 = 0;
     self->b15 = 0;
 }
+#pragma dont_inline off
 
-// NONMATCHING: 84.8% the four extra `beq` after the member-dtor guard are not reproduced
 extern "C" Timing* fn_80415168(Timing* self, short del) {
     if (self) {
-        fn_80415AD4(&self->nodes, 0);
+        if (&self->nodes) {
+            if (&self->nodes) {
+                if (&self->nodes) {
+                    if (&self->nodes) fn_80415AD4(&self->nodes, 0);
+                }
+            }
+        }
         if (del > 0 && self) lbl_8054DA1C(self);
     }
     return self;
 }
 
-// NONMATCHING: 69.0% saves use stmw r27 (target: _savegpr_27), a/b/c/res register order differs, member-dtor guard `beq`s not reproduced
+#pragma use_lmw_stmw off
+// NONMATCHING: 97.4% the 0x16-byte tbuf sits at r1+0xc (target r1+0x10, so tbuf+4 is r1+0x14 in the target)
 extern "C" void fn_804151EC(Timing* self, void* a, void* b, void* c) {
+    unsigned long sz = self->nodes.size;
     unsigned char flag = 0;
-    fn_80415A6C(&self->nodes, self->nodes.size, &flag);
+    fn_80415A6C(&self->nodes, sz, &flag);
     void* res = ((Timing*)self->f10)->v1(a, b, c);
     self->b14 = 0;
     ((Timing*)b)->v4(self);
     self->b14 = 1;
     ((Timing*)res)->v4(self);
     self->b14 = 0;
-    for (Node16* it = self->nodes.data; it != self->nodes.data + self->nodes.size; it++) {
-        unsigned char tbuf[0x16];
+    unsigned char tbuf[0x16];
+    Node16* it = self->nodes.data;
+    unsigned char* t4 = &tbuf[4];
+    for (; it != self->nodes.data + self->nodes.size; it++) {
         fn_8041513C((Timing*)tbuf, self->f10);
         void* e = it->list.data[0];
         void* x = *(void**)((char*)e + 0xc);
-        fn_804151EC(self, x, (void*)it->w0, &it->list);
-        if (&tbuf[4]) fn_80415AD4(&tbuf[4], 0);
+        fn_804151EC((Timing*)tbuf, x, (void*)it->w0, &it->list);
+        if (t4) {
+            if (t4) {
+                if (t4) {
+                    if (t4) fn_80415AD4(t4, 0);
+                }
+            }
+        }
     }
     ((Timing*)self->f10)->v2();
 }
+#pragma use_lmw_stmw on
 
-// NONMATCHING: 80.1% register allocation of the item copy differs; member-dtor guard `beq`s not reproduced
+// NONMATCHING: 88.2% stack slots of the address-taken locals (it, key, f, the else-branch temporaries) and the t40/t50 guards (folded to register tests) differ
 extern "C" void fn_80415328(Timing* self, TimingItem* item) {
     TimingItem* it = item;
     void* key = it->p8;
@@ -205,10 +223,17 @@ extern "C" void fn_80415328(Timing* self, TimingItem* item) {
 
 extern "C" Node16* fn_80415530(NodeVec* v) { return (Node16*)((char*)v->data + ((v->size - 1) << 4)); }
 
-// NONMATCHING: 86.7% the four extra `beq` after the member-dtor guard (cmpwi on &list) are not reproduced
 extern "C" Node16* fn_80415548(Node16* self, short del) {
     if (self) {
-        if (&self->list) fn_803A0DE0(&self->list, 0);
+        if (&self->list) {
+            if (&self->list) {
+                if (&self->list) {
+                    if (&self->list) {
+                        if (&self->list) fn_803A0DE0(&self->list, 0);
+                    }
+                }
+            }
+        }
         if (del > 0) fn_802A5A10(self);
     }
     return self;

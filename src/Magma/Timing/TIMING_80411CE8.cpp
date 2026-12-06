@@ -59,9 +59,10 @@ extern "C" unsigned long fn_80411CE8() { return lbl_80551468; }
 extern "C" long fn_80411CF0(void* x, Timed* obj, long arg) { return obj->v15(arg, 0); }
 
 // 0x80411D0C: tail call of fn_803C9874 when the fourth argument is set, else 0
-// NONMATCHING: 71% the original sets r3 = 0 before the test (li above cmpwi); the return-0 path is laid out differently
 extern "C" long fn_80411D0C(void* x, long a, long b, long c, long d) {
-    return d ? fn_803C9874(a, b, c, d) : 0;
+    long r = 0;
+    if (d != 0) r = fn_803C9874(a, b, c, d);
+    return r;
 }
 
 // 0x80411D30: tail call of virtual 16 on the second argument

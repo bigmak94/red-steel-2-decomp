@@ -110,38 +110,45 @@ extern "C" void fn_803F9D38(Ser* self, void* buf, long n) {
     self->st->v4(buf, n);
 }
 
-// NONMATCHING: 89% (register allocation/frame size)
-// 0x803F9D58: n times, this->v4(p, n) with p advanced by 2
-extern "C" void fn_803F9D58(Stream* self, unsigned char* p, unsigned long n) {
+// NONMATCHING: 98.8% the two loop registers (index r30, pointer r31) are swapped in the original
+// 0x803F9D58: n times, this->v4(p) with p advanced by 2 (slot 4 takes one argument here)
+struct Vb4 {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(void* buf);
+};
+extern "C" void fn_803F9D58(Vb4* self, unsigned char* p, unsigned long n) {
     if (n != 0) {
-        for (unsigned long i = 0; i < n; i++) {
-            self->v4(p, n);
-            p += 2;
+        unsigned long i;
+        unsigned char* q;
+        for (i = 0, q = p; i < n; i++) {
+            self->v4(q);
+            q += 2;
         }
     }
 }
 
-// NONMATCHING: 82% the original clears with a bdnz loop that the speed-mode unroller does not reproduce
+// NONMATCHING: 82% the original clears with a store-with-update (stwu) bdnz loop; the C loop compiles to mtctr with a different register assignment
 // 0x803F9DD8: constructor (base ctor, vtable, cleared fields, flag at +0x2C)
 extern "C" void* fn_803F9DD8(void* self) {
     fn_803F96C8(self);
     *(void**)self = lbl_8049E130;
     char* b = (char*)self;
-    *(unsigned long*)(b + 0x18) = 0;
-    *(unsigned long*)(b + 0x1C) = 0;
-    *(unsigned long*)(b + 0x20) = 0;
-    *(unsigned long*)(b + 0x24) = 0;
-    *(unsigned long*)(b + 0x28) = 0;
+    unsigned long z = 0;
+    *(unsigned long*)(b + 0x18) = z;
+    *(unsigned long*)(b + 0x1C) = z;
+    *(unsigned long*)(b + 0x20) = z;
+    *(unsigned long*)(b + 0x24) = z;
+    *(unsigned long*)(b + 0x28) = z;
     *(unsigned char*)(b + 0x2C) = 1;
-    *(unsigned long*)(b + 0x30) = 0;
+    *(unsigned long*)(b + 0x30) = z;
     char* p = b + 0x30;
     unsigned long cnt = 0x1f;
     while (cnt--) {
-        *(unsigned long*)(p + 4) = 0;
+        *(unsigned long*)(p + 4) = z;
         p += 8;
-        *(unsigned long*)(p) = 0;
+        *(unsigned long*)(p) = z;
     }
-    *(unsigned long*)(p + 4) = 0;
+    *(unsigned long*)(p + 4) = z;
     *(unsigned short*)(p + 8) = 0;
     *(unsigned char*)(p + 0xa) = 0;
     return self;
@@ -236,41 +243,51 @@ extern "C" {
 int strcmp(const char*, const char*);
 unsigned char fn_80402354(void* p);                // reads one byte from the stream object
 }
-extern char lbl_805512E0[];                        // "MAGMA"
+extern char lbl_805512E0;                         // "MAGMA" (small data)
 
-// NONMATCHING: 78% frame layout (extra flag local, return value kept in a register)
+// NONMATCHING: 97.8% self/index registers swapped (original self r29, index r30) and vtable loads use r12
 // 0x803FA130: file header reader ("MAGMA" magic, 0xAB tag, 0x1EAC58 word, count-prefixed table of bytes)
 extern "C" long fn_803FA130(void* self) {
     char* b = (char*)self;
-    long r31 = 0;
-    char magic[5];
+    char magic[6];
+    long r31;
+    magic[5] = 0;
+    r31 = 0;
     VCALLBUF(*(void**)(b + 0x20), 0x2C, magic, 5);
-    if (strcmp(magic, lbl_805512E0) != 0) return 4;
-    unsigned long hdr;
-    VCALLPV(*(void**)(b + 0x20), 0x10, &hdr);
-    unsigned char t = (unsigned char)(hdr >> 24);
-    if (t != 0xAB) {
-        if (*(void**)(b + 0x20)) VCALL1(*(void**)(b + 0x20), 0x8, 1);
-        void* nobj = VCALLR(fn_803EA0CC(), 0x3C);
-        *(void**)(b + 0x20) = nobj;
-        if (!nobj) return 1;
-        ((void**)nobj)[1] = *(void**)(b + 0x1C);
-        t = (unsigned char)hdr;
-    }
-    if (t != 0xAB) return 6;
-    unsigned long w14;
-    VCALLPV(*(void**)(b + 0x20), 0x10, &w14);
-    if (w14 - 0x1E0000UL != 0xAC58UL) return 5;
-    unsigned char n9, count;
-    VCALLPV(*(void**)(b + 0x20), 0x28, &n9);
-    VCALLPV(*(void**)(b + 0x20), 0x20, &count);
-    for (unsigned char i = 1; i < count; i++) {
-        unsigned long w10;
-        VCALLPV(*(void**)(b + 0x20), 0x10, &w10);
-        if (w10 != 0) {
-            unsigned long wc = w10;
-            b[0x34 + i] = (char)fn_80402354(&wc);
+    if (strcmp(magic, &lbl_805512E0) == 0) {
+        unsigned long hdr;
+        VCALLPV(*(void**)(b + 0x20), 0x10, &hdr);
+        if (((hdr & 0xFF000000UL) >> 24) != 0xAB) {
+            if (*(void**)(b + 0x20)) VCALL1(*(void**)(b + 0x20), 0x8, 1);
+            void* f = fn_803EA0CC();
+            void* nobj = ((void* (*)(void*))(*(void***)f)[0x3C / 4])(f);
+            *(void**)(b + 0x20) = nobj;
+            if (!nobj) return 1;
+            ((void**)nobj)[1] = *(void**)(b + 0x1C);
         }
+        if ((hdr & 0xFFUL) == 0xAB) {
+            unsigned long w14;
+            VCALLPV(*(void**)(b + 0x20), 0x10, &w14);
+            if (w14 - 0x1E0000UL == 0xAC58UL) {
+                unsigned char n9, count;
+                VCALLPV(*(void**)(b + 0x20), 0x28, &n9);
+                VCALLPV(*(void**)(b + 0x20), 0x20, &count);
+                for (unsigned char i = 1; i < count; i++) {
+                    unsigned long w10;
+                    VCALLPV(*(void**)(b + 0x20), 0x10, &w10);
+                    if (w10 != 0) {
+                        unsigned long wc = w10;
+                        *(unsigned char*)(b + 0x34 + i) = fn_80402354(&wc);
+                    }
+                }
+            } else {
+                r31 = 5;
+            }
+        } else {
+            r31 = 6;
+        }
+    } else {
+        r31 = 4;
     }
     return r31;
 }
@@ -293,3 +310,162 @@ extern "C" void fn_803FBD98(unsigned char c) { fn_80402018(c); }
 extern "C" void fn_803FBDA0(unsigned char c) { fn_80402018(c); }
 
 // Not written in this packet: 0x803FA348 (1400 bytes, jump-table command parser) and 0x803FA8C0 (5336 bytes).
+
+// 0x803FA348 (1400 bytes): command-stream loader; per entry reads a key and an op, builds a 12-byte Value (vptr, tag, val) and hands it to fn_804061EC
+extern "C" {
+void fn_804061EC(void* arg2, unsigned long* key, void* v);
+void fn_80406288(void* arg2, unsigned long n);
+void fn_804071E8(void* v);
+void fn_80407154(void* v, unsigned long* src);
+void* fn_80400B98(void* pool);
+void fn_8039FB8C(void* obj, void* s);
+void fn_8039FB20(void* val, void* obj);
+void fn_8039A4D0(void* obj, void* src);
+void* fn_8038F8CC(void* obj, long del);
+}
+extern char lbl_80497E64[];                        // Value vtable
+extern char lbl_8049E39C[];                        // default string
+extern char lbl_8053FDD0[];                        // pooled object (flag byte at +8)
+extern char lbl_80498D10[];                        // object vtables
+extern char lbl_80498DA0[];
+extern char lbl_8049DC20[];
+
+struct MgmValue {
+    void* vptr;                                    // +0x0
+    unsigned long tag;                             // +0x4
+    unsigned long val;                             // +0x8
+};
+
+// NONMATCHING: 0.0% (byte match not reached: frame 0xb0 and the hoisted constant addresses differ); logic transcribed block by block from the asm, not yet verified
+extern "C" void fn_803FA348(void* self, void* arg2) {
+    char* s = (char*)self;
+    unsigned long cnt;
+    unsigned char obj30[12];
+    unsigned char obj3c[12];
+    VCALL0(self, 0x10);
+    cnt = 0;
+    VCALLPV(*(void**)(s + 0x20), 0x10, &cnt);
+    fn_80406288(arg2, cnt);
+    for (unsigned long i = 0; i < cnt; i++) {
+        MgmValue v;
+        unsigned long key;
+        unsigned long op;
+        unsigned long k;
+        v.vptr = lbl_80497E64;
+        v.tag = 0;
+        v.val = 0;
+        VCALLPV(*(void**)(s + 0x20), 0x10, &k);
+        key = k;
+        VCALLPV(*(void**)(s + 0x20), 0x10, &op);
+        switch (op) {
+        case 2: {
+            unsigned long x;
+            VCALLPV(*(void**)(s + 0x20), 0xc, &x);
+            fn_804071E8(&v);
+            v.tag = 2;
+            v.val = x;
+            break;
+        }
+        case 7: {
+            float f;
+            VCALLPV(*(void**)(s + 0x20), 0x24, &f);
+            float fv = f;
+            fn_804071E8(&v);
+            v.tag = 7;
+            *(float*)&v.val = fv;
+            break;
+        }
+        case 12: {
+            char x8;
+            VCALLPV(*(void**)(s + 0x20), 0x28, &x8);
+            unsigned long bflag = (x8 != 0);
+            fn_804071E8(&v);
+            v.tag = 0xc;
+            *(unsigned char*)&v.val = (unsigned char)bflag;
+            break;
+        }
+        case 16: {
+            unsigned long count;
+            VCALLPV(*(void**)(s + 0x20), 0x10, &count);
+            if (count != 0) {
+                long n = (long)count + 1;
+                if (n < 0x400) n = 0x400;
+                if (n > *(long*)(s + 0x28)) {
+                    if (*(void**)(s + 0x24)) lbl_8054DA1C(*(void**)(s + 0x24));
+                    *(void**)(s + 0x24) = lbl_8054DA18(n, 0);
+                    *(long*)(s + 0x28) = n;
+                }
+                *(unsigned char*)(s + 0x2c) = 0;
+                unsigned char* buf = *(unsigned char**)(s + 0x24);
+                buf[count] = 0;
+                VCALLBUF(*(void**)(s + 0x20), 0x2c, buf, count);
+                fn_8039FB8C(obj3c, buf);
+                if (v.tag == 0x10) {
+                    fn_8039FB20((void*)v.val, obj3c);
+                } else {
+                    fn_804071E8(&v);
+                    void* nw = lbl_8054DA18(0xc, 0);
+                    if (nw) fn_8039A4D0(nw, obj3c);
+                    v.val = (unsigned long)nw;
+                }
+                v.tag = 0x10;
+                fn_8038F8CC(obj3c, 0);
+                *(unsigned char*)(s + 0x2c) = 1;
+            } else {
+                fn_8039FB8C(obj30, lbl_8049E39C);
+                if (v.tag == 0x10) {
+                    fn_8039FB20((void*)v.val, obj30);
+                } else {
+                    fn_804071E8(&v);
+                    void* nw = lbl_8054DA18(0xc, 0);
+                    if (nw) fn_8039A4D0(nw, obj30);
+                    v.val = (unsigned long)nw;
+                }
+                v.tag = 0x10;
+                fn_8038F8CC(obj30, 0);
+            }
+            break;
+        }
+        case 17:
+        case 18:
+        case 21: {
+            void* nw;
+            if (*(unsigned char*)(lbl_8053FDD0 + 8)) nw = fn_80400B98(lbl_8053FDD0);
+            else nw = lbl_8054DA18(0x18, 0);
+            if (nw) {
+                *(void**)nw = lbl_80498D10;
+                *(void**)nw = lbl_80498DA0;
+                *(void**)nw = lbl_8049DC20;
+                ((unsigned long*)nw)[1] = 0;
+                ((unsigned long*)nw)[2] = 0;
+                ((unsigned long*)nw)[3] = 0;
+                ((unsigned long*)nw)[4] = 0;
+                *((unsigned char*)nw + 0x14) = 0;
+            }
+            VCALLPV(self, 0xac, nw);
+            fn_804071E8(&v);
+            v.tag = (op == 17) ? 0x11 : (op == 18) ? 0x12 : 0x15;
+            v.val = (unsigned long)nw;
+            break;
+        }
+        case 19: {
+            unsigned long l28[2];
+            l28[0] = 0;
+            l28[1] = 0;
+            VCALLPV(self, 0xe0, l28);
+            fn_80407154(&v, l28);
+            break;
+        }
+        case 20:
+            fn_804071E8(&v);
+            v.tag = 0x14;
+            v.val = 0;
+            break;
+        default:
+            break;
+        }
+        fn_804061EC(arg2, &key, &v);
+        v.vptr = lbl_80497E64;
+        fn_804071E8(&v);
+    }
+}

@@ -92,47 +92,58 @@ long fn_803EEA10(FTFont* self, void* reader, void* name, short* ver);
 
 // 0x803ED4E8: glyph index of a 16-bit character code (page table in the first argument); never inlined
 #pragma dont_inline on
-// NONMATCHING: 83.8% rotate of the page index not reproduced (rlwinm), extra shifts
+// NONMATCHING: 98.1% operand order of the two shift temporaries (srwi/slwi swapped); rotate via __rlwinm (logic verified)
 extern "C" unsigned short fn_803ED4E8(void* map, unsigned short c0) {
     unsigned long c = c0;
     unsigned short** pages = (unsigned short**)map;
     unsigned short* page = pages[c >> 8];
     if (page == 0) return 0;
-    unsigned long sgn = c >> 31;
-    unsigned long t = (c << 24) - sgn;
-    t = ((t >> 24) | (t << 8)) + sgn;
+    unsigned long t = (c << 24) - (c >> 31);
+    t = __rlwinm(t, 8, 0, 31);
+    t += (c >> 31);
     return *(unsigned short*)((char*)page + t * 2);
 }
 #pragma dont_inline off
 
 // 0x803ED528: builds the character map pages of a font (map = font+0x2C). n <= 0x6E: ASCII page 0 (c-0x20);
 // otherwise each page is queried from the source (virtual slot 0x1C: page valid, 0x18: glyph value).
-// NONMATCHING: 38.7% page fill loops and branch layout differ
+// NONMATCHING: 86.9% register allocation of the loops (base/lo/0x10 counters, v kept in a register) and a zero-constant temp
 extern "C" void fn_803ED528(void* mapp, void* src, short n) {
     FTMap* m = (FTMap*)mapp;
     if (n > 0x6e) {
-        for (unsigned long hi = 0; hi < 0x100; hi++) {
+        unsigned long base = 0;
+        for (long hi = 0; hi < 0x100; hi++) {
             unsigned char flag = 0;
             ((void (*)(void*, void*))FT_VSLOT(src, 0x1c))(src, &flag);
             if ((signed char)flag == 0) continue;
-            for (unsigned long lo = 0; lo < 0x100; lo++) {
-                unsigned short v = 0;
+            for (long lo = 0; lo < 0x100; lo++) {
+                unsigned short v;
                 ((void (*)(void*, void*))FT_VSLOT(src, 0x18))(src, &v);
-                if (m->pages[hi] == 0) {
-                    unsigned short* page = (unsigned short*)lbl_8054DA18(0x200, 0);
-                    m->pages[hi] = page;
-                    for (unsigned long j = 0; j < 0x100; j++) page[j] = m->dflt;
+                unsigned long c = base + lo;
+                unsigned long p = (unsigned char)((unsigned short)c >> 8);
+                if (m->pages[p] == 0) {
+                    m->pages[p] = (unsigned short*)lbl_8054DA18(0x200, 0);
+                    for (long j = 0; j < 0x100; j++) m->pages[p][j] = m->dflt;
                 }
-                m->pages[hi][lo] = v;
+                unsigned long cs = (unsigned short)c;
+                unsigned long t = (cs << 24) - (cs >> 31);
+                t = __rlwinm(t, 8, 0, 31);
+                t += (cs >> 31);
+                m->pages[p][t] = v;
             }
+            base += 0x100;
         }
     } else {
-        if (m->pages[0] == 0) {
-            unsigned short* page = (unsigned short*)lbl_8054DA18(0x200, 0);
-            m->pages[0] = page;
-            for (unsigned long j = 0; j < 0x100; j++) page[j] = m->dflt;
+        for (unsigned long c = 0x20; c < 0x100; c++) {
+            if (m->pages[c >> 8] == 0) {
+                m->pages[c >> 8] = (unsigned short*)lbl_8054DA18(0x200, 0);
+                for (long j = 0; j < 0x100; j++) m->pages[c >> 8][j] = m->dflt;
+            }
+            unsigned long t = (c << 24) - (c >> 31);
+            t = __rlwinm(t, 8, 0, 31);
+            t += (c >> 31);
+            m->pages[c >> 8][t] = (unsigned short)(c - 0x20);
         }
-        for (unsigned long c = 0x20; c < 0x100; c++) m->pages[0][c] = (unsigned short)(c - 0x20);
     }
 }
 
@@ -152,31 +163,31 @@ extern "C" FTFont* fn_803ED8DC(FTFont* self) {
 }
 
 // 0x803ED93C: font destructor (self, del): deletes the items, the base and the object when del > 0
-// NONMATCHING: 76.1% inlined member-destructor checks (5 redundant tests) not reproduced
+// NONMATCHING: 97.9% the original's `self == 0` exit branch is laid out differently; the reloaded zero of nItems is folded
 extern "C" FTFont* fn_803ED93C(FTFont* self, short del) {
-    if (self == 0) return self;
-    self->vptr = lbl_8049C8C8;
-    self->vptrB = lbl_8049C8C8 + 0x44;
-    for (unsigned long i = 0; i < self->nItems; i++) {
-        FTPair* p = self->items[i];
-        if (p) {
-            if (p->a) ((void (*)(void*, long))FT_VSLOT(p->a, 0x8))(p->a, 1);
-            if (p->b) ((void (*)(void*, long))FT_VSLOT(p->b, 0x14))(p->b, 1);
+    if (self) {
+        self->vptr = lbl_8049C8C8;
+        self->vptrB = lbl_8049C8C8 + 0x44;
+        for (unsigned long i = 0; i < self->nItems; i++) {
+            if (self->items[i]->a) ((void (*)(void*, long))FT_VSLOT(self->items[i]->a, 0x8))(self->items[i]->a, 1);
+            if (self->items[i]->b) ((void (*)(void*, long))FT_VSLOT(self->items[i]->b, 0x14))(self->items[i]->b, 1);
             if (self->items[i]) lbl_8054DA1C(self->items[i]);
         }
+        self->nItems = self->nItems - self->nItems;
+        void* vp = &self->items;
+        if (vp) if (vp) if (vp) if (vp) if (vp) fn_803A0DE0(vp, 0);
+        fn_803ECFCC(self, 0);
+        if (del > 0 && self) lbl_8054DA1C(self);
     }
-    self->nItems = self->nItems - self->nItems;
-    fn_803A0DE0(&self->items, 0);
-    fn_803ECFCC(self, 0);
-    if (del > 0 && self) lbl_8054DA1C(self);
     return self;
 }
 
 // 0x803EDA8C: advance of the character at index i of a wide string; the glyph of the character is looked up
 // through the font's map and the advance is read from its glyph record
-// NONMATCHING: 84.2% register allocation of the string branch
 extern "C" short fn_803EDA8C(FTFont* self, FTWStr* s, unsigned long i) {
-    unsigned short ch = FT_wdata(s)[i];
+    const unsigned short* d = (*(const unsigned long*)s->raw >> 31) == 0 ? (const unsigned short*)(s->raw + 2)
+                                                                        : *(const unsigned short* const*)(s->raw + 8);
+    unsigned short ch = d[i];
     unsigned short g = fn_803ED4E8((char*)self + 0x2c, ch);
     return self->glyphs[g].adv0A;
 }
@@ -296,39 +307,46 @@ extern "C" void fn_803EE5C8(void* h) {
 
 // 0x803EE5E0: for each of the n440 items, creates a new object (resource manager slot 0x44), looks up the item's
 // name in the font name table (fn_803E11DC) and stores the object in the item's second word. Returns 1.
-// NONMATCHING: 73.9% helper argument order and temporaries differ
+// NONMATCHING: 84.0% register allocation: the original keeps the two temporary addresses in registers and sets up a 9-register frame
 extern "C" long fn_803EE5E0(FTFont* self, void* unused, long a3) {
     (void)unused;
-    if ((signed char)self->n440 <= 0) return 1;
-    for (unsigned long k = 0; k < (unsigned long)(signed char)self->n440; k++) {
-        void* g = fn_803EA0CC();
-        void* obj = ((void* (*)(void*))FT_VSLOT(g, 0x44))(g);
-        char tmpA[12];
-        char tmpB[12];
-        fn_8039FB8C(tmpB, fn_803E11DC(lbl_8049C948, (unsigned long)self->unk8, (long)k));
-        fn_803E2250(tmpA, obj, a3, tmpB, 0);
-        fn_8038F8CC(tmpA, 0);
-        void* cur = ((FTPair**)self->items)[k]->a;
-        void* tex = fn_803CE564(cur, lbl_8049C948 + 0x13, 2);
-        fn_803CE884(obj, tex);
-        ((FTPair**)self->items)[k]->b = obj;
-        fn_8038F8CC(tmpB, 0);
+    long k = 0;
+    unsigned long off = 0;
+    char tmpA[12];
+    char tmpB[12];
+    char* pB = tmpB;
+    char* pA = tmpA;
+    if (self->n440 > 0) {
+        for (; k < self->n440; k++) {
+            void* g = fn_803EA0CC();
+            void* obj = ((void* (*)(void*))FT_VSLOT(g, 0x44))(g);
+            fn_8039FB8C(pB, fn_803E11DC(lbl_8049C948, (unsigned long)self->unk8, k));
+            fn_803E2250(pA, obj, a3, tmpB, 0);
+            fn_8038F8CC(pA, 0);
+            void* cur = (*(FTPair**)((char*)self->items + off))->a;
+            void* tex = fn_803CE564(cur, lbl_8049C948 + 0x13, 2);
+            fn_803CE884(obj, tex);
+            (*(FTPair**)((char*)self->items + off))->b = obj;
+            fn_8038F8CC(pB, 0);
+            off += 4;
+        }
     }
     return 1;
 }
 
-// 0x803EE6EC: width of a wide string in font units (sum of advances of the glyphs that exist)
-// NONMATCHING: 73.2% loop shape and register allocation differ
+// 0x803EE6EC: width of a wide string in font units (sum of advances of the glyphs that exist); stops at a control character (< 0x20)
+// NONMATCHING: 79.0% register allocation (self+0x2c and s+2 hoisted, the original recomputes them) (logic verified)
 extern "C" long fn_803EE6EC(FTFont* self, FTWStr* s) {
     long width = 0;
-    unsigned long i = 0;
+    long i = 0;
     unsigned long off = 0;
-    while (i < FT_wlen(s)) {
-        unsigned short ch = *(unsigned short*)((char*)FT_wdata(s) + off);
-        if (ch >= 0x20) {
-            unsigned short g = fn_803ED4E8((char*)self + 0x2c, ch);
-            if (g <= self->u24) width += self->glyphs[g].adv0A;
-        }
+    while (i < (long)FT_wlen(s)) {
+        const unsigned short* data = ((*(const unsigned long*)s->raw >> 31) == 0)
+            ? (const unsigned short*)(s->raw + 2) : *(const unsigned short* const*)(s->raw + 8);
+        unsigned short ch = *(unsigned short*)((char*)data + off);
+        if (ch < 0x20) break;
+        unsigned short g = fn_803ED4E8((char*)self + 0x2c, ch);
+        if (g <= self->u24) width += self->glyphs[g].adv0A;
         i++;
         off += 2;
     }
@@ -532,28 +550,24 @@ extern "C" long fn_803EEA10(FTFont* self, void* reader, void* name, short* ver) 
 }
 
 // 0x803EF378: sets the byte count (n440) and resizes the item vector; each item is a new 8-byte pair
-// NONMATCHING: 85.3% item loop and register allocation differ
+// NONMATCHING: 97.9% register of the first loop counter (r30 instead of r28; the zero for the pair stores is r30 in the original)
 extern "C" void fn_803EF378(FTFont* self, long n) {
     self->n440 = (unsigned char)n;
     for (unsigned long i = 0; i < self->nItems; i++) {
-        FTPair* p = self->items[i];
-        if (p) {
-            if (p->a) ((void (*)(void*, long))FT_VSLOT(p->a, 0x8))(p->a, 1);
-            if (p->b) ((void (*)(void*, long))FT_VSLOT(p->b, 0x14))(p->b, 1);
-            if (self->items[i]) lbl_8054DA1C(self->items[i]);
-        }
+        if (self->items[i]->a) ((void (*)(void*, long))FT_VSLOT(self->items[i]->a, 0x8))(self->items[i]->a, 1);
+        if (self->items[i]->b) ((void (*)(void*, long))FT_VSLOT(self->items[i]->b, 0x14))(self->items[i]->b, 1);
+        if (self->items[i]) lbl_8054DA1C(self->items[i]);
     }
     if (self->n440 > self->nItems) {
         unsigned char zero = 0;
         fn_803DEF94(&self->items, self->n440 - self->nItems, &zero);
     } else if (self->n440 < self->nItems) {
-        self->nItems = self->n440;
+        self->nItems -= self->nItems - self->n440;
     }
     for (unsigned long i = 0; i < self->n440; i++) {
-        FTPair* p = (FTPair*)lbl_8054DA18(8, 0);
-        self->items[i] = p;
-        p->a = 0;
-        p->b = 0;
+        self->items[i] = (FTPair*)lbl_8054DA18(8, 0);
+        self->items[i]->a = 0;
+        self->items[i]->b = 0;
     }
 }
 

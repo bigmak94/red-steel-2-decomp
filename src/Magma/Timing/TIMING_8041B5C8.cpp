@@ -163,8 +163,8 @@ void fn_803AFB9C(void*);
 void fn_8041AB5C(void*);
 }
 
-// NONMATCHING: 86.3% table copies: the original keeps the Triple source addresses in a register (addi per record) and
-// uses one more saved register for the loop; logic is the same
+// NONMATCHING: 89.0% register allocation of the Triple copies (original keeps the source base in r6, this build in r5)
+// and the 0x3A zero loop is unrolled 2x (original is a plain bdnz loop); every store, call and branch is the same as the asm
 extern "C" void fn_8041B934(void) {
     unsigned long ta, tb, tc;
     lbl_8054CA60.name = lbl_804A0628;
@@ -179,8 +179,7 @@ extern "C" void fn_8041B934(void) {
     lbl_8054F034 = lbl_804A0560; fn_80402030(&lbl_8054F034);
     __register_global_object(&lbl_8054F034, (void*)fn_8041AB5C, lbl_8054CA78);
     lbl_8054CA88[0].a = lbl_804A0608; lbl_8054CA88[0].b = 0; lbl_8054CA88[0].c = 0;
-    { Triple* s = &lbl_8042DF28; ta = s->a; tb = s->b; lbl_8054CA88[0].d[0] = ta; lbl_8054CA88[0].d[1] = tb; tc = s->c; lbl_8054CA88[0].d[2] = tc; }
-    { Triple* s = &lbl_8042DF28; ta = s->a; tb = s->b; lbl_8054CA88[0].e[0] = ta; lbl_8054CA88[0].e[1] = tb; tc = s->c; lbl_8054CA88[0].e[2] = tc; }
+    { Triple* s = &lbl_8042DF28; ta = s->a; tb = s->b; lbl_8054CA88[0].d[0] = ta; lbl_8054CA88[0].d[1] = tb; tc = s->c; lbl_8054CA88[0].d[2] = tc; lbl_8054CA88[0].e[0] = ta; lbl_8054CA88[0].e[1] = tb; lbl_8054CA88[0].e[2] = tc; }
     lbl_8054CA88[0].f = 0;
     lbl_8054CA88[1].a = lbl_804A0608; lbl_8054CA88[1].b = 0x52; lbl_8054CA88[1].c = 0;
     { Triple* s = &lbl_804A0584; ta = s->a; tb = s->b; lbl_8054CA88[1].d[0] = ta; lbl_8054CA88[1].d[1] = tb; tc = s->c; lbl_8054CA88[1].d[2] = tc; }
@@ -207,42 +206,52 @@ extern "C" void fn_8041B934(void) {
     { Triple* s = &lbl_804A05F0; ta = s->a; tb = s->b; lbl_8054CA88[6].e[0] = ta; lbl_8054CA88[6].e[1] = tb; tc = s->c; lbl_8054CA88[6].e[2] = tc; }
     lbl_8054CA88[6].f = 0;
 
-
-    *(void**)lbl_8054CBA0 = lbl_8049CAC8;
-    *(unsigned long*)(lbl_8054CBA0 + 4) = 0;
-    *(unsigned long*)(lbl_8054CBA0 + 8) = 0;
-    *(unsigned long*)(lbl_8054CBA0 + 0xC) = 0;
     {
-        char* p = lbl_8054CBA0 + 0xC;
+        char* obj = lbl_8054CBA0;
+        *(unsigned long*)(obj + 4) = 0;
+        *(unsigned long*)(obj + 8) = 0;
+        *(unsigned long*)(obj + 0xC) = 0;
+        *(void**)obj = lbl_8049CAC8;
+        char* p = obj + 0xC;
         unsigned long n = 0x3A;
-        do {
+        while (n-- != 0) {
             *(unsigned long*)(p + 4) = 0;
-            p += 8;
-            *(unsigned long*)p = 0;
-        } while (--n != 0);
+            *(unsigned long*)(p += 8) = 0;
+        }
     }
     *(unsigned char*)(lbl_8054CBA0 + 0x1E0) = 0;
     *(unsigned char*)(lbl_8054CBA0 + 0x1E1) = 0;
     *(unsigned char*)(lbl_8054CBA0 + 0x1E2) = 0;
-    for (unsigned long i = 0; i < 7; i++) {
-        if (lbl_8054CA88[i].b != 0) fn_803F0E08(lbl_8054CBA0, &lbl_8054CA88[i]);
+    {
+        Ent* e = lbl_8054CA88;
+        Ent* f = lbl_8054CA88;
+        for (unsigned long i = 0; i < 7; i++) {
+            if (e->b != 0) fn_803F0E08(lbl_8054CBA0, f);
+            e++; f++;
+        }
     }
     if ((signed char)lbl_8054EB9C == 0) {
-        fn_8040085C(lbl_8053F428, 0xC, 0, 0x20, lbl_804A0628 + 0xE);
-        *(void**)lbl_8053F428 = lbl_8049752C;
-        __register_global_object(lbl_8053F428, (void*)fn_8039C75C, lbl_8054CD84);
+        char* name = lbl_804A0628;
+        char* obj = lbl_8053F428;
+        fn_8040085C(obj, 0xC, 0, 0x20, name + 0xE);
+        *(void**)obj = lbl_8049752C;
+        __register_global_object(obj, (void*)fn_8039C75C, lbl_8054CD84);
         lbl_8054EB9C = 1;
     }
     if ((signed char)lbl_8054EB90 == 0) {
-        fn_8040085C(lbl_8053F2D8, 0xC, 0, 0x20, lbl_804A0628 + 0xE);
-        *(void**)lbl_8053F2D8 = lbl_80497570;
-        __register_global_object(lbl_8053F2D8, (void*)fn_8039BF1C, lbl_8054CD90);
+        char* name = lbl_804A0628;
+        char* obj = lbl_8053F2D8;
+        fn_8040085C(obj, 0xC, 0, 0x20, name + 0xE);
+        *(void**)obj = lbl_80497570;
+        __register_global_object(obj, (void*)fn_8039BF1C, lbl_8054CD90);
         lbl_8054EB90 = 1;
     }
     if ((signed char)lbl_8054EC9C == 0) {
-        fn_8040085C(lbl_80540388, 0xC, 0, 0x20, lbl_804A0628 + 0xE);
-        *(void**)lbl_80540388 = lbl_80499158;
-        __register_global_object(lbl_80540388, (void*)fn_803AFC68, lbl_8054CD9C);
+        char* name = lbl_804A0628;
+        char* obj = lbl_80540388;
+        fn_8040085C(obj, 0xC, 0, 0x20, name + 0xE);
+        *(void**)obj = lbl_80499158;
+        __register_global_object(obj, (void*)fn_803AFC68, lbl_8054CD9C);
         lbl_8054EC9C = 1;
     }
     if ((signed char)lbl_8054EBAE == 0) {
