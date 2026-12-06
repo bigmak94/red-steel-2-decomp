@@ -45,9 +45,9 @@ extern "C" void fn_80099A0C(void);
 extern "C" void fn_800B38E8(TBL_Map*, long);
 extern "C" void fn_800B3878(TBL_Map*, long);
 extern "C" long fn_80137B4C(char*, char*, unsigned long*, long, long);
-extern "C" unsigned long fn_80076DE4(char*, char*, unsigned long, unsigned short);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
 extern "C" long fn_8007E2C0();
-extern "C" void fn_80025B18(void*, TBL_Reg*);
+extern "C" void fn_80025B18(void* table, unsigned long key, TBL_Reg* rec);   // register native
 extern "C" void* memset(void*, int, unsigned long);
 extern "C" void fn_80099458(TBO*, unsigned short, long, long);
 extern "C" long fn_80099518(TBO*, long);
@@ -82,25 +82,27 @@ long TBO::Load(OBJ* obj, unsigned long ul, void** pp) {
 }
 
 // ---- TBO::AfterLoadingShape (80099B9C)
-// NONMATCHING: 93% loop shape of the two search/update loops (counter loop vs compare-and-branch)
 void TBO::AfterLoadingShape(TBL_tt_ShapeModel* m) {
+    TBL_Group* g;
+    TBL_Item* it;
     if (m == 0) return;
     if (m->flags & 1) return;
     m->flags = m->flags | 1;
     for (unsigned long i = 0; i < m->groupCount; i++) {
-        TBL_Group* g = (TBL_Group*)((char*)m->groups + i * 12);
+        g = (TBL_Group*)((char*)m->groups + i * 12);
         for (unsigned long j = 0; j < g->count; j++) {
-            TBL_Item* it = (TBL_Item*)((char*)g->items + j * 12);
+            it = (TBL_Item*)((char*)g->items + j * 12);
             if (m->type <= 1) {
-                long v = it->value;
+                void* v = (void*)it->value;
                 it->value = -1;
                 if (v) {
                     fn_80137B4C(lbl_8054DD84, lbl_8054DD80, (unsigned long*)&v, 0, 0);
-                    unsigned long k;
-                    for (k = 0; k < this->map->count; k++) {
-                        if (*(unsigned long*)(this->map->base + k * this->map->stride) == (unsigned long)v) break;
-                    }
-                    if (k < this->map->count) it->value = this->map->table[k];
+                    TBL_Map* map = this->map;
+                    unsigned long n;
+                    unsigned long k = 0;
+                    n = map->count;
+                    while (k < n && *(void**)(map->base + k * map->stride) != v) k++;
+                    if (k < n) it->value = map->table[k];
                 }
             } else if (m->type == 2) {
                 if ((unsigned long)it->value + 0x10000 != 0xffff) it->value = this->map->table[it->value];
@@ -127,19 +129,17 @@ extern "C" void fn_80099D84(TBO* self) {
 }
 
 // ---- fn_80099D9C: registers five callbacks keyed by the flags word of m
-// NONMATCHING: 97% register allocation of the five TBL_Reg temporaries
 extern "C" void fn_80099D9C(TBL_tt_ShapeModel* m) {
-    TBL_Reg r;
-    memset(&r, 0, 12); r.fn = (void*)fn_8009A038; r.key = m->flags + 0x10000; fn_80025B18(lbl_804B2904, &r);
-    memset(&r, 0, 12); r.fn = (void*)fn_8009A114; r.key = m->flags + 0x20000; fn_80025B18(lbl_804B2904, &r);
-    memset(&r, 0, 12); r.fn = (void*)fn_8009A2FC; r.key = m->flags + 0x30000; fn_80025B18(lbl_804B2904, &r);
-    memset(&r, 0, 12); r.fn = (void*)fn_80099ECC; r.key = m->flags + 0x40000; fn_80025B18(lbl_804B2904, &r);
-    memset(&r, 0, 12); r.fn = (void*)fn_8009A1EC; r.key = m->flags + 0x50000; fn_80025B18(lbl_804B2904, &r);
+    TBL_Reg r1, r2, r3, r4, r5;
+    memset(&r1, 0, 12); r1.fn = (void*)fn_8009A038; r1.key = m->flags + 0x10000; fn_80025B18(lbl_804B2904, r1.key, &r1);
+    memset(&r2, 0, 12); r2.fn = (void*)fn_8009A114; r2.key = m->flags + 0x20000; fn_80025B18(lbl_804B2904, r2.key, &r2);
+    memset(&r3, 0, 12); r3.fn = (void*)fn_8009A2FC; r3.key = m->flags + 0x30000; fn_80025B18(lbl_804B2904, r3.key, &r3);
+    memset(&r4, 0, 12); r4.fn = (void*)fn_80099ECC; r4.key = m->flags + 0x40000; fn_80025B18(lbl_804B2904, r4.key, &r4);
+    memset(&r5, 0, 12); r5.fn = (void*)fn_8009A1EC; r5.key = m->flags + 0x50000; fn_80025B18(lbl_804B2904, r5.key, &r5);
 }
 
 // ---- fn_80099ECC: resolve and pop the top handle; pop a pointer from the pointer stack, resolve the value it
 // points to the same way (bit 0 / bit 16), then fn_800992B8(obj, value); returns self + 4
-// NONMATCHING: 89.6% handle-resolve register allocation (base load in r6 vs r7 in the 0x10000 path)
 extern unsigned long lbl_8054DE20;
 extern unsigned long lbl_8054DE24;
 extern void* lbl_8054DE1C;
@@ -163,7 +163,6 @@ extern "C" void* fn_80099ECC(void* self) {
     return (char*)self + 4;
 }
 // ---- fn_8009A038: resolve top, then fn_80099558(obj, pop + 1); returns self + 4
-// NONMATCHING: 87% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A038(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
@@ -172,7 +171,6 @@ extern "C" void* fn_8009A038(void* self) {
 }
 
 // ---- fn_8009A114: resolve top, then fn_800996E4(obj, pop); returns self + 4
-// NONMATCHING: 87% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A114(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
@@ -181,7 +179,6 @@ extern "C" void* fn_8009A114(void* self) {
 }
 
 // ---- fn_8009A1EC: three pops; idx = fn_80099518(obj, b); if (idx != -1) fn_80099458(obj, (u16)c, idx, a)
-// NONMATCHING: 89.2% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A1EC(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
@@ -200,7 +197,6 @@ void TBL_SetShapeOneBone_C(TBO* t, long a, long b, long c) {
 }
 
 // ---- fn_8009A2FC: three pops; fn_80099458(obj, (u16)c, b, a); returns self + 4
-// NONMATCHING: 88.1% handle-resolve register allocation (addis/base temporaries)
 extern "C" void* fn_8009A2FC(void* self) {
     TBO* obj;
     TBL_RESOLVE_TOP(obj);
@@ -226,11 +222,10 @@ extern "C" long fn_8009A3F8(void) {
 }
 
 // ---- AFX::IFVSeti (8009A400)
-// NONMATCHING: 99% branch layout of the value test
 void AFX::IFVSeti(long id, long v) {
     if (id != 0) return;
-    if (v != 0) flag24 = 1;
-    else flag24 = 0;
+    if (v == 0) flag24 = 0;
+    else flag24 = 1;
 }
 
 // ---- AFX::IFVGeti (8009A428)
@@ -253,7 +248,6 @@ extern "C" void fn_8009A448(AFX* self, long i, float v) {
 }
 
 // ---- fn_8009A494: IFVGetf - load a float from the data slot of entry i (0.0f when absent)
-// NONMATCHING: 95% the target leaves f1 untouched on its early returns (beqlr); 0.0f is returned here
 extern "C" float fn_8009A494(AFX* self, long i) {
     AFX_IFVTable* t = self->ifv20;
     if (!t) return lbl_8054F060;
@@ -261,8 +255,8 @@ extern "C" float fn_8009A494(AFX* self, long i) {
     if (!e) return lbl_8054F060;
     if ((unsigned long)i >= t->count) return lbl_8054F060;
     void* d = ((AFX_IFVEntry*)((char*)e + i * 0x1c))->data;
-    if (!d || d == (void*)-1) return lbl_8054F060;
-    return *(float*)d;
+    if (d && d != (void*)-1) return *(float*)d;
+    return lbl_8054F060;
 }
 
 // ---- fn_8009A500: IFVSetv - copy a vector into the data slot of entry i
@@ -291,19 +285,21 @@ extern "C" void* fn_8009A558(AFX* self, long i) {
 }
 
 // ---- AFX::spo_GetNewAFXInstance (8009A610): reuse mdf, or allocate a new AFX from the table at lbl_804A807C
-// NONMATCHING: 91% branch layout of the mdf==0 allocation path and table address scheduling
 MDF* AFX::spo_GetNewAFXInstance(OBJ* obj, MDF* mdf) {
-    AFX* a = (AFX*)mdf;
-    if (mdf == 0) {
-        unsigned long idx = fn_802CC540(0);
-        unsigned long e;
-        if (idx) {
-            e = *(unsigned long*)(idx + (*(unsigned long*)(lbl_804A807C + 0x388) << 2));
+    AFX* a;
+    if (mdf != 0) {
+        a = (AFX*)mdf;
+    } else {
+        unsigned long* cur = (unsigned long*)fn_802CC540(0);
+        unsigned long idx;
+        char* h = lbl_804A807C;
+        if (cur) {
+            idx = cur[*(unsigned long*)(h + 0x388)];
         } else {
-            e = 0;
+            idx = 0;
         }
-        void* p = *(void**)(lbl_804A807C + e * 0x2c + 0x3c);
-        a = (AFX*)fn_800400DC(lbl_804A807C, 0x28, p);
+        void* pool = *(void**)(h + idx * 0x2c + 0x3c);
+        a = (AFX*)fn_800400DC(lbl_804A807C, 0x28, pool);
         if (a) a = (AFX*)__ct__3AFXFv(a);
     }
     a->owner18 = obj;

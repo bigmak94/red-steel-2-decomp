@@ -14,18 +14,19 @@ extern char lbl_804A807C[0x480];                   // engine heap
 #define GDK_AVG2(p, q) ((((((p) & 0xFF00FF00) >> 1) + (((q) & 0xFF00FF00) >> 1)) & 0xFF00FF00) |     ((((p) & 0x00FF00FF) + ((q) & 0x00FF00FF)) >> 1 & 0x00FF00FF))
 
 // 2x horizontal downscale: each output word averages src[2i] and src[2i+1]
-// NONMATCHING: 91% loop guard emitted as a duplicate beqlr
 void GDK_images_CompressXo2(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h) {
-    long n = (long)((w * h) >> 1);
-    for (long i = 0; i < n; i++) {
-        unsigned long p = src[0];
-        unsigned long q = src[1];
-        src += 2;
-        unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((q & 0xFF00FF00) >> 1);
-        unsigned long lo = ((p & 0x00FF00FF) + (q & 0x00FF00FF)) >> 1;
-        *dst = hi & 0xFF00FF00;
-        *dst = *dst | (lo & 0x00FF00FF);
-        dst++;
+    unsigned long n = (w * h) >> 1;
+    if (n != 0) {
+        for (; n != 0; n--) {
+            unsigned long p = src[0];
+            unsigned long q = src[1];
+            src += 2;
+            unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((q & 0xFF00FF00) >> 1);
+            unsigned long lo = ((p & 0x00FF00FF) + (q & 0x00FF00FF)) >> 1;
+            *dst = hi & 0xFF00FF00;
+            *dst = *dst | (lo & 0x00FF00FF);
+            dst++;
+        }
     }
 }
 
@@ -79,34 +80,25 @@ extern "C" void fn_8001C580(unsigned long* src, unsigned long* dst, unsigned lon
 }
 
 // lerp each source word towards colour c with factor t
-// NONMATCHING: 92% loop shape (while-count form) differs
 extern "C" void fn_8001C654(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c, float t) {
     while (count--) {
-        *dst = ABGR_u32_Interpol2ColorsLerp(*src, c, t);
-        src++;
-        dst++;
+        *dst++ = ABGR_u32_Interpol2ColorsLerp(*src++, c, t);
     }
 }
 
 // lerp, keep the lerp alpha and take the RGB of the following source word
-// NONMATCHING: 91% register allocation differs
 extern "C" void fn_8001C6C0(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c, float t) {
     while (count--) {
-        unsigned long a = ABGR_u32_Interpol2ColorsLerp(*src, c, t);
-        src++;
-        *dst = (a & 0xFF000000) | (*src & 0x00FFFFFF);
-        dst++;
+        unsigned long a = ABGR_u32_Interpol2ColorsLerp(*src++, c, t) & 0xFF000000;
+        *dst++ = (*src & 0x00FFFFFF) | a;
     }
 }
 
 // lerp, keep the lerp RGB and take the alpha of the following source word
-// NONMATCHING: 91% register allocation differs
 extern "C" void fn_8001C73C(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c, float t) {
     while (count--) {
-        unsigned long a = ABGR_u32_Interpol2ColorsLerp(*src, c, t);
-        src++;
-        *dst = (*src & 0xFF000000) | (a & 0x00FFFFFF);
-        dst++;
+        unsigned long a = ABGR_u32_Interpol2ColorsLerp(*src++, c, t) & 0x00FFFFFF;
+        *dst++ = (*src & 0xFF000000) | a;
     }
 }
 
@@ -132,49 +124,43 @@ extern "C" void fn_8001C7F8(unsigned long* src, unsigned long* dst, unsigned lon
     }
 }
 
-// NONMATCHING: 96% register allocation differs
+// alpha = (src alpha + c alpha) / 2, RGB kept
 extern "C" void fn_8001C83C(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c) {
-    unsigned long cq = (c & 0xFFFFFF80) >> 1;
+    unsigned long m = 0xFE000000;
+    unsigned long cq = (c & m) >> 1;
     for (; count != 0; count--) {
-        unsigned long s = *src;
-        *dst = cq + (s & 0x00FFFFFF) + ((s & 0xFFFFFF80) >> 1);
-        src++;
-        dst++;
+        unsigned long s = *src++;
+        *dst++ = cq + (s & 0x00FFFFFF) + ((s & m) >> 1);
     }
 }
 
-// NONMATCHING: 99% register allocation differs
+// alpha = 3/4 src alpha + 1/4 c alpha, RGB kept
 extern "C" void fn_8001C87C(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c) {
-    unsigned long cq = (c & 0xFFFFFFC0) >> 2;
+    unsigned long m = 0xFC000000;
+    unsigned long cq = (c & m) >> 2;
     for (; count != 0; count--) {
-        unsigned long s = *src;
-        *dst = cq + (s - ((s & 0xFFFFFFC0) >> 2));
-        src++;
-        dst++;
+        unsigned long s = *src++;
+        *dst++ = cq + (s - ((s & m) >> 2));
     }
 }
 
-// NONMATCHING: 87% register allocation differs (target loads the word into r0, the count stays in r5)
+// RGB = (src + c) / 2 per byte lane, alpha kept
 extern "C" void fn_8001C8B8(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c) {
-    unsigned long cq = (c & 0x00FEFEFE) >> 1;
-    while (count--) {
-        unsigned long s = *src;
-        unsigned long alpha = s & 0xFF000000;
-        unsigned long half = (s & 0x00FEFEFE) >> 1;
-        *dst = (cq + alpha) + half;
-        src++;
-        dst++;
+    unsigned long m = 0x00FEFEFE;
+    unsigned long cq = (c & m) >> 1;
+    for (; count != 0; count--) {
+        unsigned long s = *src++;
+        *dst++ = cq + (s & 0xFF000000) + ((s & m) >> 1);
     }
 }
 
-// NONMATCHING: 99.9% register allocation differs
+// RGB = 3/4 src + 1/4 c per byte lane, alpha kept
 extern "C" void fn_8001C900(unsigned long* src, unsigned long* dst, unsigned long count, unsigned long c) {
-    unsigned long cq = (c & 0x00FDFCFC) >> 2;
+    unsigned long m = 0x00FCFCFC;
+    unsigned long cq = (c & m) >> 2;
     for (; count != 0; count--) {
-        unsigned long s = *src;
-        *dst = cq + (s - ((s & 0x00FDFCFC) >> 2));
-        src++;
-        dst++;
+        unsigned long s = *src++;
+        *dst++ = cq + (s - ((s & m) >> 2));
     }
 }
 
@@ -250,62 +236,79 @@ struct CS_Wt {
 
 extern "C" void fn_800403C4(char* heap, void* p);
 
-// weight table for one axis (macro: a helper function would be a separate symbol)
-#define GDK_CS_BUILD_TABLE(t, n, step, last) do {     unsigned long acc_ = 0;     for (unsigned long i_ = 0; i_ < (n); i_++) {         (t)[i_].start = acc_ >> 8;         unsigned long f_ = acc_ & 0xFF;         acc_ += (step);         (t)[i_].w0 = 0x100 - f_;         (t)[i_].end = acc_ >> 8;         if ((t)[i_].end == (t)[i_].start) {             (t)[i_].w0 = (t)[i_].w0 - (0x100 - (acc_ & 0xFF));         } else {             (t)[i_].wn = acc_ & 0xFF;         }     }     (t)[(n) - 1].end = (last) - 1;     (t)[(n) - 1].wn = 0xFF; } while (0)
+//// weight table for one axis (macro: a helper function would be a separate symbol)
+#define GDK_CS_BUILD_TABLE(t, n, step, acc, last) do {     CS_Wt* p_ = (t);     for (unsigned long i_ = 0; i_ < (n); i_++) {         p_->start = acc >> 8;         p_->w0 = 0x100 - (acc & 0xFF);         acc += (step);         p_->end = acc >> 8;         if (p_->end == p_->start) {             p_->w0 = p_->w0 - (0x100 - (acc & 0xFF));         } else {             p_->wn = acc & 0xFF;         }         p_++;     }     p_[-1].end = (last) - 1;     p_[-1].wn = 0xFF; } while (0)
 
-// NONMATCHING: 83% register allocation and loop layout differ (1080 of 1024 bytes); logic follows asm
-void GDK_images_ConvertSize32(void* dst_v, unsigned short dst_w, unsigned short dst_h, void* src_v, unsigned short src_w, unsigned short src_h) {
-    if (dst_w == src_w && dst_h == src_h) {
-        memcpy(dst_v, src_v, (unsigned long)dst_w * dst_h * 4);
+// The accumulator must be a local array (acc[4]): the compiler keeps it in r6-r9 ahead of its own temporaries.
+// Note: cols/rows are allocated before the 2x pre-shrink checks and never freed on those recursive paths (engine leak).
+void GDK_images_ConvertSize32(void* dst, unsigned short dst_w, unsigned short dst_h, void* src, unsigned short src_w, unsigned short src_h) {
+    unsigned long acc[4];
+    unsigned long xk;
+    unsigned long yk;
+    CS_Wt* cx;
+    unsigned long x;
+    CS_Wt* ry;
+    unsigned long y;
+    unsigned long div;
+    unsigned char* p;
+    unsigned long wy;
+    unsigned long w;
+    unsigned long wx;
+    if (dst_w == src_w && src_h == dst_h) {
+        memcpy(dst, src, dst_w * dst_h * 4);
         return;
     }
-    CS_Wt* cols = (CS_Wt*)fn_8001CBD8(lbl_804A807C, dst_w * 0x10);
-    CS_Wt* rows = (CS_Wt*)fn_8001CBD8(lbl_804A807C, dst_h * 0x10);
-    long sx = ((long)src_w << 8) / (long)dst_w;
-    if ((unsigned long)sx >= 0x10000) {
-        unsigned long half = (unsigned long)(src_w >> 1);
+    CS_Wt* cols = (CS_Wt*)fn_8001CBD8(lbl_804A807C, dst_w << 4);
+    CS_Wt* rows = (CS_Wt*)fn_8001CBD8(lbl_804A807C, dst_h << 4);
+    unsigned long accx = 0;
+    unsigned long sx = (src_w << 8) / dst_w;
+    if (sx >= 0x10000) {
+        int half = src_w >> 1;
         void* tmp = fn_80040290(lbl_804A807C, half * src_h * 4);
-        GDK_images_CompressXo2((unsigned long*)src_v, (unsigned long*)tmp, src_w, src_h);
-        GDK_images_ConvertSize32(dst_v, dst_w, dst_h, tmp, (unsigned short)half, src_h);
+        GDK_images_CompressXo2((unsigned long*)src, (unsigned long*)tmp, src_w, src_h);
+        GDK_images_ConvertSize32(dst, dst_w, dst_h, tmp, half, src_h);
         fn_80040488(lbl_804A807C, tmp);
         return;
     }
-    long sy = ((long)src_h << 8) / (long)dst_h;
-    if ((unsigned long)sy >= 0x10000) {
-        unsigned long half = (unsigned long)(src_h >> 1);
+    unsigned long accy = 0;
+    unsigned long sy = (src_h << 8) / dst_h;
+    if (sy >= 0x10000) {
+        int half = src_h >> 1;
         void* tmp = fn_80040290(lbl_804A807C, src_w * half * 4);
-        GDK_images_CompressYo2((unsigned long*)src_v, (unsigned long*)tmp, src_w, src_h);
-        GDK_images_ConvertSize32(dst_v, dst_w, dst_h, tmp, src_w, (unsigned short)half);
+        GDK_images_CompressYo2((unsigned long*)src, (unsigned long*)tmp, src_w, src_h);
+        GDK_images_ConvertSize32(dst, dst_w, dst_h, tmp, src_w, half);
         fn_80040488(lbl_804A807C, tmp);
         return;
     }
-    GDK_CS_BUILD_TABLE(cols, dst_w, sx, src_w);
-    GDK_CS_BUILD_TABLE(rows, dst_h, sy, src_h);
-    unsigned long div = (unsigned long)sx * (unsigned long)sy;
-    unsigned char* dst = (unsigned char*)dst_v;
-    unsigned char* src = (unsigned char*)src_v;
-    for (unsigned long y = 0; y < dst_h; y++) {
-        CS_Wt* ry = &rows[y];
-        for (unsigned long x = 0; x < dst_w; x++) {
-            CS_Wt* cx = &cols[x];
-            unsigned long a0 = 0, a1 = 0, a2 = 0, a3 = 0;
-            for (unsigned long yk = ry->start; yk <= ry->end; yk++) {
-                unsigned long wy = (yk == ry->start) ? ry->w0 : ((yk == ry->end) ? ry->wn : 0x100);
-                for (unsigned long xk = cx->start; xk <= cx->end; xk++) {
-                    unsigned long wx = (xk == cx->start) ? cx->w0 : ((xk == cx->end) ? cx->wn : 0x100);
-                    unsigned char* p = src + (xk + yk * src_w) * 4;
-                    unsigned long w = wx * wy;
-                    a0 += p[0] * w;
-                    a1 += p[1] * w;
-                    a2 += p[2] * w;
-                    a3 += p[3] * w;
+    GDK_CS_BUILD_TABLE(cols, dst_w, sx, accx, src_w);
+    GDK_CS_BUILD_TABLE(rows, dst_h, sy, accy, src_h);
+    div = sx * sy;
+    ry = rows;
+    for (y = 0; y < dst_h; y++, ry++) {
+        cx = cols;
+        for (x = 0; x < dst_w; x++, cx++) {
+            acc[3] = 0; acc[2] = 0; acc[1] = 0; acc[0] = 0;
+            for (yk = ry->start; yk <= ry->end; yk++) {
+                if (yk == ry->start) wy = ry->w0;
+                else if (yk == ry->end) wy = ry->wn;
+                else wy = 0x100;
+                for (xk = cx->start; xk <= cx->end; xk++) {
+                    if (xk == cx->start) wx = cx->w0;
+                    else if (xk == cx->end) wx = cx->wn;
+                    else wx = 0x100;
+                    p = (unsigned char*)src + (xk + yk * src_w) * 4;
+                    w = wx * wy;
+                    acc[0] += p[0] * w;
+                    acc[1] += p[1] * w;
+                    acc[2] += p[2] * w;
+                    acc[3] += p[3] * w;
                 }
             }
-            dst[0] = (unsigned char)(a0 / div);
-            dst[1] = (unsigned char)(a1 / div);
-            dst[2] = (unsigned char)(a2 / div);
-            dst[3] = (unsigned char)(a3 / div);
-            dst += 4;
+            ((unsigned char*)dst)[0] = acc[0] / div;
+            ((unsigned char*)dst)[1] = acc[1] / div;
+            ((unsigned char*)dst)[2] = acc[2] / div;
+            ((unsigned char*)dst)[3] = acc[3] / div;
+            dst = (unsigned char*)dst + 4;
         }
     }
     fn_800403C4(lbl_804A807C, cols);
@@ -313,10 +316,8 @@ void GDK_images_ConvertSize32(void* dst_v, unsigned short dst_w, unsigned short 
 }
 
 // 32-bit pixels (ABGR bytes) to 24-bit, colour bytes in reverse order
-// NONMATCHING: 95% register allocation differs
 void GDK_images_Convert32To24BppInvertRB(unsigned char* dst, unsigned char* src, unsigned long w, unsigned long h) {
-    unsigned long n = w * h;
-    for (unsigned long i = 0; i < n; i++) {
+    for (unsigned long n = w * h; n != 0; n--) {
         dst[0] = src[2];
         dst[1] = src[1];
         dst[2] = src[0];

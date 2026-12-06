@@ -56,7 +56,6 @@ extern "C" void __ct__3GOMFv(void* self);
 extern "C" void __dt__3GOMFv(void* self, long flags);
 extern "C" void __ct__10K3D_visualFv(void* p);
 extern "C" void __dt__10K3D_visualFv(void* p, short del);
-extern "C" void* __ct__8BV_AABoxFv(void* p);
 extern "C" void* __ct__7GOM_furFv(void* self);
 
 class BV_BoundingVolume {
@@ -88,15 +87,66 @@ template <class T> struct TOOdynpool {
         char* items;              // 0x0C
         T* po_AllocItem();
     };
-};
-typedef TOOdynpool<BV_AABox>::PoolHeader BVA_Page;
-struct BVA_PoolRoot {
-    BVA_Page** pages;         // 0x00
+    PoolHeader** pages;       // 0x00
     unsigned long count;      // 0x04
     unsigned long capacity;   // 0x08
     unsigned long perPage;    // 0x0C
     unsigned long align;      // 0x10
+    inline __attribute__((always_inline)) T* po_AllocItem() {
+    TOOdynpool<T>* pool = this;
+    unsigned long k;
+    for (k = 0; k < pool->count; k++) {
+        T* box = pool->pages[k]->po_AllocItem();
+        if (box) return box;
+    }
+    unsigned long align = pool->align;
+    unsigned long rem = 0x10 % align;
+    unsigned long pad = rem ? align - rem : 0;
+    unsigned long hdr = 0x10 + pad;
+    unsigned long size = hdr + pool->perPage * 0x28;
+    char* rec = (char*)fn_80007368(lbl_804A807C);
+    BVA_Page* blk = (BVA_Page*)fn_800401B0(lbl_804A807C, size, align, *(unsigned long*)(rec + 0x24));
+    if (blk) {
+        unsigned long perPage = pool->perPage;
+        blk->freeHead = 0;
+        blk->capacity = perPage;
+        blk->used = 0;
+        char* first = (char*)blk + hdr;
+        if (first) {
+            blk->items = first;
+        } else {
+            blk->items = (char*)blk + 0x10;
+        }
+        unsigned long i;
+        char* it = blk->items;
+        for (i = 0; i < perPage - 1; i++) {
+            *(unsigned long*)it = i + 1;
+            it += 0x28;
+        }
+        *(long*)it = -1;
+    }
+    long ok;
+    if (pool->pages == 0 || pool->count == pool->capacity) {
+        unsigned long cap = pool->capacity;
+        unsigned long newcap = (cap * 3) / 2 + 4;
+        if (newcap > cap * 2) newcap = cap * 2;
+        if (newcap < 4) newcap = 4;
+        ok = fn_80015C88(pool, newcap);
+    } else {
+        ok = 1;
+    }
+    if (ok) {
+        pool->pages[pool->count] = blk;
+        unsigned long n = pool->count + 1;
+        if (n > pool->capacity) fn_80015C88(pool, n);
+        pool->count = n;
+    }
+    unsigned long last = pool->count - 1;
+    return pool->pages[last]->po_AllocItem();
+}
 };
+typedef TOOdynpool<BV_AABox>::PoolHeader BVA_Page;
+typedef TOOdynpool<BV_AABox> BVA_PoolRoot;
 extern BVA_PoolRoot* lbl_8054DB38;
 
 // ---------------------------------------------------------------------------------------------
@@ -487,84 +537,31 @@ public:
     unsigned long f38;                           // = 1
     unsigned long f3c;
     unsigned char b40;                           // = 1
+    K3D_MeshList();
 };
 
-// NONMATCHING: 88.1% free-list loop is not a ctr loop and the pool-page register order differs, logic matches
-extern "C" K3D_MeshList* __ct__12K3D_MeshListFv(K3D_MeshList* self) {
-    __ct__10K3D_visualFv(self);
-    self->vt = (void**)__vt__12K3D_MeshList;
-    self->f20 = 0;
-    self->f24 = 0;
-    self->f28 = 0;
-    self->f2c = 0;
-    self->f30 = 0;
-    self->f34 = 0;
-    self->f38 = 1;
-    self->f3c = 0;
-    self->b40 = 1;
-    self->b08 = 5;
+// BV_AABox comes from its TOOdynpool (class operator new = the inlined pool allocation above).
+struct BV_AABox {
+    BV_AABox();
+    static inline __attribute__((always_inline)) void* operator new(unsigned long) {
+        return lbl_8054DB38->po_AllocItem();
+    }
+};
 
-    BVA_PoolRoot* pool = lbl_8054DB38;
-    BVA_Page* page = 0;
-    BV_AABox* box = 0;
-    unsigned long k = 0;
-    while (k < pool->count) {
-        page = pool->pages[k];
-        box = (BV_AABox*)page->po_AllocItem();
-        if (box != 0) {
-            break;
-        }
-        k++;
-    }
-    if (box == 0) {
-        unsigned long align = pool->align;
-        unsigned long rem = 0x10 % align;
-        unsigned long pad = (rem != 0) ? align - rem : 0;
-        unsigned long hdr = 0x10 + pad;
-        unsigned long size = hdr + pool->perPage * 0x28;
-        char* heapHdr = (char*)fn_80007368(lbl_804A807C);
-        BVA_Page* blk = (BVA_Page*)fn_800401B0(lbl_804A807C, size, align, *(unsigned long*)(heapHdr + 0x24));
-        if (blk != 0) {
-            blk->freeHead = 0;
-            blk->capacity = pool->perPage;
-            blk->used = 0;
-            char* first = (char*)blk + hdr;
-            blk->items = first ? first : (char*)blk + 0x10;
-            char* it = blk->items;
-            unsigned long n = pool->perPage - 1;
-            for (unsigned long i = 0; i < n; i++) {
-                *(unsigned long*)it = i + 1;
-                it += 0x28;
-            }
-            *(long*)it = -1;
-        }
-        long ok;
-        if (pool->pages == 0 || pool->count == pool->capacity) {
-            unsigned long newcap = ((pool->capacity * 3) >> 1) + 4;
-            if (newcap > pool->capacity * 2) {
-                newcap = pool->capacity * 2;
-            }
-            if (newcap < 4) {
-                newcap = 4;
-            }
-            ok = fn_80015C88(pool, newcap);
-        } else {
-            ok = 1;
-        }
-        if (ok != 0) {
-            pool->pages[pool->count] = blk;
-            unsigned long n = pool->count + 1;
-            if (n > pool->capacity) {
-                fn_80015C88(pool, n);
-            }
-            pool->count = n;
-        }
-        BVA_Page** pages = pool->pages;
-        box = pages[pool->count - 1]->po_AllocItem();
-    }
-    if (box != 0) {
-        box = (BV_AABox*)__ct__8BV_AABoxFv(box);
-    }
-    self->bv = (BV_BoundingVolume*)box;
-    return self;
+// NONMATCHING: 98.6% register permutation only (this/page swapped, align/count swapped), logic verified
+K3D_MeshList::K3D_MeshList() {
+    __ct__10K3D_visualFv(this);
+    vt = (void**)__vt__12K3D_MeshList;
+    f20 = 0;
+    f24 = 0;
+    f28 = 0;
+    f2c = 0;
+    f30 = 0;
+    f34 = 0;
+    f38 = 1;
+    f3c = 0;
+    b40 = 1;
+    b08 = 5;
+
+    bv = (BV_BoundingVolume*)new BV_AABox;
 }

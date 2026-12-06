@@ -11,7 +11,7 @@ extern long lbl_8054DE20;                                      // pointer-stack 
 extern long lbl_8054DE24;                                      // pointer-stack count
 extern float** lbl_8054DE1C;                                   // pointer-stack base (float* entries)
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 unsigned long ABGR_u32_Interpol2Colors(unsigned long c1, unsigned long c2, float t);
 
 // colour channels of an ABGR word (red in the low byte)
@@ -48,17 +48,11 @@ extern "C" char* fn_800E9D48(char* pc) {
 extern "C" unsigned long fn_800E9D84(unsigned long c1, unsigned long c2, float t);
 
 // interpolation between two colours: pops t (float) then the two colours
-// NONMATCHING: 99% pointer-stack pop: the count-1 index is kept in another register
 extern "C" char* fn_800E9DA8(char* pc) {
     float t;
     long a, b;
-    long sp = lbl_8054DE20;
-    long n = lbl_8054DE24;
-    lbl_8054DE20 = sp - 4;
-    float** base = lbl_8054DE1C;
-    n = n - 1;
-    lbl_8054DE24 = n;
-    t = *base[n];
+    lbl_8054DE20 -= 4;
+    t = *lbl_8054DE1C[--lbl_8054DE24];
     b = fn_8007E2C0();
     a = fn_8007E2C0();
     fn_8007E434(fn_800E9D84(a, b, t));
@@ -142,17 +136,16 @@ extern "C" char* fn_800E9FDC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85% ep and the universe pool pointer are in other registers
 // BVO slot take: the current slot at lbl_8054DDF0 + 0x2380C (a handle, bit 0) is resolved through one of two
 // pools (bit 16 selects the universe pool), then the pending slot (+0x23810) becomes current.
 extern "C" char* fn_800EA034(char* pc) {
-    char* ep = (char*)lbl_8054DDF0 + 0x20000;
-    unsigned long v = *(unsigned long*)(ep + 0x380c);
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v = *(unsigned long*)(s_ + 0x380c);
     if (v & 1) {
         if (v & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
         } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
         }
     }
     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);

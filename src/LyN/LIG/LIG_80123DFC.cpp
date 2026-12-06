@@ -1,4 +1,5 @@
 // LIG (light) natives and the SNF (sound neighbourhood) class. Packet D0435: 80123DFC..80124B78.
+#pragma pool_data on
 #include "LyN/lyn.h"
 
 // LIG object (raw offsets): 0xD8 type byte, 0xE0 colour long, 0xE4 flag byte, 0xF0 pointer to a LIG_Sub_.
@@ -16,36 +17,19 @@ struct LIG_Sub_ { char p0[0x44]; long f44; char p48[4]; long f4c; };
 struct Universe_ { char pad[0x0c]; void* x0c; };
 extern Universe_* lbl_8054DD84;                                   // universe (pool owner)
 extern void* lbl_8054DDF0;                                        // engine state pointer; the LIG slots are at +0x20000
-extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned long index, unsigned short gen);   // resolves a handle
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();                                    // pop long
 extern "C" void fn_8007E434(long v);                              // push long
 extern "C" char* fn_8010EA98(long id);
 
 // Takes the current LIG of the slot pair at lbl_8054DDF0 + 0x2380C: a handle (bit 0) is resolved through one of two
 // pools (bit 16 selects the universe pool), then the pending slot (+0x3810) becomes current. Result in dst.
-#define LIG_SLOT_TAKE(dst) { \
-    unsigned long v; \
-    char* ep = (char*)lbl_8054DDF0 + 0x20000; \
-    v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
-    if (v & 1) { \
-        if (v & 0x10000) { \
-            unsigned short g_ = (unsigned short)((v & 0xFFFF) >> 1); \
-            unsigned long i_ = (v & 0xFFFF0000) >> 17; \
-            void* pool_ = (char*)lbl_8054DD84->x0c + 0x18; \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, pool_, i_, g_); \
-        } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
-        } \
-    } \
-    dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define LIG_SLOT_TAKE(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c);     *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 void LIG_ColorSet_C(LIG* l, long c) {
     l->color = c;
 }
 
-// NONMATCHING: 86% slot-take macro: register allocation of ep and the universe pointer differs (logic verified)
 extern "C" char* fn_80123E04(char* pc) {
     void* t;
     LIG_SLOT_TAKE(t);
@@ -54,7 +38,6 @@ extern "C" char* fn_80123E04(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% slot-take macro: register allocation of ep and the universe pointer differs (logic verified)
 extern "C" char* fn_80123ED4(char* pc) {
     void* t;
     LIG_SLOT_TAKE(t);
@@ -62,7 +45,6 @@ extern "C" char* fn_80123ED4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86% slot-take macro: register allocation of ep and the universe pointer differs (logic verified)
 extern "C" char* fn_80123FA4(char* pc) {
     void* t;
     LIG_SLOT_TAKE(t);
@@ -72,7 +54,6 @@ extern "C" char* fn_80123FA4(char* pc) {
 
 extern "C" void fn_80124074(LIG* l, long a, long b);
 
-// NONMATCHING: 87% slot-take macro: register allocation differs (logic verified)
 extern "C" char* fn_80124098(char* pc) {
     void* t;
     LIG_SLOT_TAKE(t);
@@ -96,7 +77,6 @@ extern "C" char* fn_801241C0(char* pc) {
 
 extern "C" void fn_801241FC(LIG* l);
 
-// NONMATCHING: 86% slot-take macro: register allocation differs (logic verified)
 extern "C" char* fn_80124230(char* pc) {
     void* t;
     LIG_SLOT_TAKE(t);
@@ -105,9 +85,8 @@ extern "C" char* fn_80124230(char* pc) {
 }
 
 // fn_80124074 and fn_801241FC are defined after their callers: the target calls them out of line.
-// NONMATCHING: 99% operand order of the and/or pair differs in scheduling (logic verified)
 extern "C" void fn_80124074(LIG* l, long a, long b) {
-    unsigned char v = (unsigned char)(((unsigned char)a) | l->flags);
+    unsigned char v = (unsigned char)(l->flags | (unsigned char)a);
     l->flags = (unsigned char)(v & ~(unsigned char)b);
 }
 
@@ -143,6 +122,10 @@ public:
 // 0x168 zero vector, 0x184 vector, 0x1B8 current index, 0x1BC[2], 0x1C4[2] counts, 0x1CC[2], 0x1D4[2].
 // Records of 0x90 bytes at +0x90*i (i = 0, 1): 0x30, 0x34 SoundBank*, 0x3C/0x40 instances, 0x4C/0x4E u16, 0x58 table.
 // Not declared virtual: the vtable is written by hand (vptr = lbl_8044D480) and virtual calls go through the slots.
+// Per-frame element of Global_OneFrame: 12 bytes, pointer to the SNF, type at +8, key at +0xA.
+class SNF;
+struct SNF_tt_GlobalRaycast { SNF* snf; unsigned long pad4; unsigned short type8; unsigned short key10; };
+struct ZON_ASlot_SNDFxBind;
 class SNF {
 public:
     SNF();
@@ -164,14 +147,48 @@ public:
     void ApplyCurrZoneSettings(unsigned long i);
     void ComputeBuffer_Free();
     long UpdateZoneId(unsigned long* out);
+    static unsigned long Global_u_GetActiveList(SNF** list);
+    static void Global_UpdateZoneId(SNF** list, unsigned long n, SNF_tt_GlobalRaycast* elem);
+    static void Global_GetProximity(unsigned long i, ZON_ASlot_SNDFxBind* bind, SNF** list, unsigned long n);
+    static void Global_ApplyCurrZoneSettings(unsigned long i, const SNF_tt_GlobalRaycast* elem, SNF** list, unsigned long n);
 };
 
 extern char lbl_804A807C[0x480];              // engine heap
 extern char lbl_8044D480[];                   // SNF vtable (the vptr is its address)
 extern char lbl_8044D260[];                   // MDF vtable (set by the MDF base constructor)
 extern char lbl_8054DE88[8];                  // two counters, cleared each frame
-extern char lbl_804B2A28[0x3c];               // per-frame scratch table
-extern char lbl_804B2A64[0x20];               // active-list header, count at +0x0C
+// TOOarray (0x14 bytes: data, stride, ?, count +0x0C, ?). Its constructor / destructor are the out-of-line
+// fn_80025028 / fn_80025044 in the target (not renamed yet). TOOsarray (0x1C) = TOOarray + fastMode +0x14,
+// isFloat +0x18; constructor fn_80025884, destructor __dt__9TOOsarrayFv.
+class TOOarray {
+public:
+    TOOarray();
+    ~TOOarray();
+    void* data;                 // +0x00
+    unsigned long stride;       // +0x04
+    unsigned long x08;
+    unsigned long count;        // +0x0C
+    unsigned long x10;
+};
+class TOOsarray {
+public:
+    TOOsarray();
+    ~TOOsarray();
+    void* data;                 // +0x00
+    unsigned long stride;       // +0x04
+    unsigned long x08;
+    unsigned long count;        // +0x0C
+    unsigned long x10;
+    unsigned long fastMode;     // +0x14
+    long isFloat;               // +0x18
+};
+
+// The unit's globals (pooled .bss at 0x804B2A28; the compiler puts a 12-byte destructor-chain record before each
+// object with a destructor). They are constructed and registered by __sinit_\SNF_init_cpp at the end of the file.
+char lbl_804B2A28[0x30];                      // per-frame proximity results (2 slots x 2 entries of 0x0C)
+TOOarray lbl_804B2A64;                        // global SNF list (SNF* per element), count at +0x0C
+TOOsarray lbl_804B2A84;                       // occluder registration pool
+TOOsarray lbl_804B2AAC;                       // occluder entries
 extern void* lbl_8054E004;                    // sound manager
 extern float lbl_8054F060;                    // 0.0f
 extern float lbl_8054F078;                    // 1.0f
@@ -193,10 +210,6 @@ extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
 extern "C" void* memset(void* dst, int c, unsigned long n);
 extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
 extern "C" float fn_80032FAC(float x);                                   // 1/sqrt(x): frsqrte + one Newton step
-extern "C" unsigned long Global_u_GetActiveList__3SNFFPP3SNF(void* list);
-extern "C" void Global_UpdateZoneId__3SNFFPP3SNFUlP20SNF_tt_Global(void* list, unsigned long n, void* elem);
-extern "C" void Global_GetProximity__3SNFFUlP19ZON_ASlot_SNDFxBind(unsigned long i, void* bind, unsigned long* list, unsigned long n);
-extern "C" void Global_ApplyCurrZoneSettings__3SNFFUlPC20SNF_tt_Gl(unsigned long i, const void* elem, unsigned long* list, unsigned long n);
 
 // Virtual slot at byte offset `off` of the vtable of obj (slot N is at vptr + 8 + 4N, so off = 8 + 4N).
 #define SNF_VSLOT(obj, off) (((void**)(*(void**)(obj)))[(off) / 4])
@@ -204,8 +217,6 @@ extern "C" void Global_ApplyCurrZoneSettings__3SNFFUlPC20SNF_tt_Gl(unsigned long
 // Record i of an SNF object (records are 0x90 bytes apart).
 #define SNF_REC(self, i) ((char*)(self) + 0x90 * (i))
 
-// Per-frame element of Global_OneFrame: 12 bytes, pointer to the SNF, type at +8, key at +0xA.
-struct SNF_tt_Gl_ { SNF* snf; unsigned long pad4; unsigned short type8; unsigned short key10; };
 
 // Placement new, so that the constructor runs on the heap block exactly like the original does.
 inline void* operator new(unsigned long, void* p) { return p; }
@@ -233,112 +244,142 @@ void SNF::Local_OneFrame() {
     }
 }
 
-// ---- 0x801243B4: static per-frame update over the global active list.
-// NONMATCHING: 75% the two lists are alloca-style (stwux, count*4 rounded to 8 each); fixed 0x20-entry arrays here, VLAs are rejected by mwcceppc in C++ (logic verified)
+// NONMATCHING: 99.4% register allocation (s and the &lists base swap r26/r27; r4/r5 for the counter address); logic verified
+// ---- 0x801243B4: static per-frame update over the global active list. The two SNF* lists are stack
+// allocations of count*4 bytes (alloca); list 1 is a copy of list 0 taken before the zone update.
 void SNF::Global_OneFrame() {
+    SNF** lists[2];
+    SNF_tt_GlobalRaycast elem[2];
+    SNF* s;
+    unsigned long active;
+    unsigned long i;
     *(unsigned long*)(lbl_8054DE88 + 4) = 0;
     *(unsigned long*)lbl_8054DE88 = 0;
     memset(lbl_804B2A28, 0, 0x30);
-    unsigned long n = *(unsigned long*)(lbl_804B2A64 + 0x0c);
+    unsigned long n = lbl_804B2A64.count;
     if (n == 0) return;
-    unsigned long bytes = n * 4;
-    unsigned long lists0[0x20];
-    unsigned long lists1[0x20];
-    unsigned long* lists[2] = { lists0, lists1 };
-    SNF_tt_Gl_ elem[2];
-    memset(lists[0], 0, bytes);
-    unsigned long active = Global_u_GetActiveList__3SNFFPP3SNF(lists[0]);
-    memcpy(lists[1], lists[0], bytes);
+    lists[0] = (SNF**)__alloca(n * sizeof(SNF*));
+    lists[1] = (SNF**)__alloca(n * sizeof(SNF*));
+    memset(lists[0], 0, n * sizeof(SNF*));
+    active = Global_u_GetActiveList(lists[0]);
+    memcpy(lists[1], lists[0], n * sizeof(SNF*));
     if (active == 0) return;
-    Global_UpdateZoneId__3SNFFPP3SNFUlP20SNF_tt_Global(lists[0], active, elem);
-    for (unsigned long i = 0; i < 2; i++) {
-        SNF_tt_Gl_* e = &elem[i];
-        SNF* s = e->snf;
-        if (s != 0 && e->type8 == 2) {
+    Global_UpdateZoneId(lists[0], active, elem);
+    for (i = 0; i < 2; i++) {
+        s = elem[i].snf;
+        if (s != 0 && elem[i].type8 == 2) {
             s->Global_RegisterActiveBind(i);
-            unsigned long* list = lists[i];
             for (unsigned long k = 0; k < active; k++) {
-                if (list[k] == (unsigned long)s) {
-                    list[k] = list[0];
-                    list[0] = (unsigned long)s;
+                if (lists[i][k] == s) {
+                    lists[i][k] = lists[i][0];
+                    lists[i][0] = s;
                     break;
                 }
             }
-            ZON_tt_Area* area = ((ZON_Zon*)*(void**)((char*)s + 0x24))->pt_GetBind(e->key10, i);
-            void* bind = *(void**)(*(char**)((char*)area + 0x08));
-            Global_GetProximity__3SNFFUlP19ZON_ASlot_SNDFxBind(i, bind, lists[i], active);
+            ZON_tt_Area* area = ((ZON_Zon*)*(void**)((char*)s + 0x24))->pt_GetBind(elem[i].key10, i);
+            Global_GetProximity(i, *(ZON_ASlot_SNDFxBind**)(*(char**)((char*)area + 0x08)), lists[i], active);
         }
-        Global_ApplyCurrZoneSettings__3SNFFUlPC20SNF_tt_Gl(i, e, lists[i], active);
+        Global_ApplyCurrZoneSettings(i, &elem[i], lists[i], active);
     }
 }
 
+// Per-slot record (0x90 bytes) at SNF + 0x30 + 0x90*i, i = 0, 1. Accessed in three different shapes on purpose
+// (struct view, char offset, record pointer): one shared form is CSE'd into a saved register, the original re-adds
+// this + i*0x90 after every call.
+struct SNF_Rec_ {
+    unsigned long f00;            // 0x30
+    unsigned long f04;            // 0x34 SoundBank*
+    char p08[4];
+    unsigned long f0c;            // 0x3C
+    unsigned long f10;            // 0x40
+    unsigned long f14;
+    unsigned long f18;
+    unsigned short f1c;
+    unsigned short f1e;
+    unsigned long f20;
+    unsigned long f24;
+    unsigned long f28;            // 0x58
+    char p2c[0x60 - 0x2c];
+    MTH_tt_Vector3 v60;           // 0x90
+    MTH_tt_Vector3 v6c;           // 0x9C
+    char p78[0x90 - 0x78];
+};
+struct SNF_Data_ { char p0[0x30]; SNF_Rec_ rec[2]; };
+
 // ---- 0x8012455C: constructor.
-// NONMATCHING: 68% the original keeps a,b,len2 and the normalised pair in paired-single registers (ps_*) and reloads z from +0x158; the frsqrte Newton step is inlined as asm (logic verified)
+// NONMATCHING: 98.2% float register allocation: the squared length lands in f4 (target f6), so the Newton-step
+// registers shift (logic verified; the set + normalise is paired-single asm, z reloaded from +0x158)
 SNF::SNF() {
     fn_80120F20(this);
     *(void**)this = lbl_8044D480;
     *(unsigned short*)((char*)this + 0x0a) = 0x17;
     *(void**)((char*)this + 0x24) = 0;
     *(unsigned long*)((char*)this + 0x28) = 0;
-    *(float*)((char*)this + 0x2c) = lbl_8054F078;
-
-    float x = lbl_8054F060;
-    float y = lbl_8054F060;
-    float z = lbl_8054FA50;
-    *(float*)((char*)this + 0x150) = x;
-    *(float*)((char*)this + 0x154) = y;
-    *(float*)((char*)this + 0x158) = z;
-    float a = z * z + x * x;
-    float b = z * z + y * y;
-    float len2 = a + b;
-    if (lbl_8054F060 != len2) {
-        register float xr = len2;
-        register float ry;
-        register float rt;
-        register float rh;
-        register float rr;
-        register float c05 = 0.5f;
-        register float c3 = 3.0f;
+    *(float*)((char*)this + 0x2c) = 1.0f;
+    {
+        register SNF* d = this;
+        register float x = 0.0f;
+        register float z = -500.0f;
+        register float xy;
+        register float sq;
+        register float s;
+        register float l2;
         asm {
-            frsqrte ry, xr
-            fmuls rt, ry, ry
-            fmuls rh, ry, c05
-            fnmsubs rt, rt, xr, c3
-            fmuls rr, rt, rh
+            ps_merge00 xy, x, x
+            psq_st xy, 0x150(d), 0, 0
+            stfs z, 0x158(d)
+            ps_mul sq, xy, xy
+            ps_madd s, z, z, sq
+            ps_sum0 l2, s, sq, sq
         }
-        float inv = rr;
-        *(float*)((char*)this + 0x15c) = x * inv;
-        *(float*)((char*)this + 0x160) = y * inv;
-        *(float*)((char*)this + 0x164) = z * inv;
-    } else {
-        fn_8001594C((MTH_tt_Vector3*)((char*)this + 0x15c));
+        register MTH_tt_Vector3* n = (MTH_tt_Vector3*)((char*)d + 0x15c);
+        if (0.0f != l2) {
+            register float c05 = 0.5f;
+            register float c3 = 3.0f;
+            register float t;
+            register float e;
+            register float q;
+            asm {
+                frsqrte e, l2
+                fmuls q, e, e
+                fmuls e, e, c05
+                fnmsubs q, q, l2, c3
+                fmuls q, q, e
+                psq_l t, 0x158(d), 1, 0
+                ps_muls0 e, xy, q
+                ps_muls0 t, t, q
+                psq_st e, 0(n), 0, 0
+                psq_st t, 8(n), 1, 0
+            }
+        } else {
+            fn_8001594C(n);
+        }
     }
     fn_8001594C((MTH_tt_Vector3*)((char*)this + 0x168));
     *(unsigned long*)((char*)this + 0x20) = 0;
     for (unsigned long i = 0; i < 2; i++) {
-        char* rec = SNF_REC(this, i);
         *(unsigned long*)((char*)this + 0x1c4 + 4 * i) = 0;
         *(unsigned long*)((char*)this + 0x1cc + 4 * i) = 0;
         *(unsigned long*)((char*)this + 0x1d4 + 4 * i) = 0;
-        *(unsigned long*)(rec + 0x30) = 0;
-        *(unsigned long*)(rec + 0x34) = 0;
+        ((SNF_Data_*)this)->rec[i].f00 = 0;
+        ((SNF_Data_*)this)->rec[i].f04 = 0;
         ClearCurrentResult(i);
-        fn_8001594C((MTH_tt_Vector3*)(rec + 0x90));
-        fn_8001594C((MTH_tt_Vector3*)(rec + 0x9c));
-        *(unsigned long*)(rec + 0x3c) = 0;
-        *(unsigned long*)(rec + 0x40) = 0;
-        *(unsigned long*)(rec + 0x44) = 0;
-        *(unsigned long*)(rec + 0x48) = 0;
-        *(unsigned short*)(rec + 0x4c) = 0;
-        *(unsigned short*)(rec + 0x4e) = 0xffff;
-        *(unsigned long*)(rec + 0x50) = 0;
-        *(unsigned long*)(rec + 0x54) = 0;
-        *(unsigned long*)(rec + 0x58) = 0;
+        fn_8001594C(&((SNF_Data_*)this)->rec[i].v60);
+        fn_8001594C((MTH_tt_Vector3*)((char*)this + 0x9c + 0x90 * i));
+        SNF_Rec_* r = (SNF_Rec_*)((char*)this + 0x90 * i + 0x30);
+        r->f0c = 0;
+        r->f10 = 0;
+        r->f14 = 0;
+        r->f18 = 0;
+        r->f1c = 0;
+        r->f1e = 0xffff;
+        r->f20 = 0;
+        r->f24 = 0;
+        r->f28 = 0;
     }
 }
 
 // ---- 0x801246C0: reinitialise to the default state.
-// NONMATCHING: 92% register allocation of the record base (logic verified)
 void SNF::Reinit() {
     fn_801210A4(this);
     Global_UnregisterMe();
@@ -347,27 +388,28 @@ void SNF::Reinit() {
     if (*(void**)((char*)this + 0x24) != 0) fn_80127F68(*(void**)((char*)this + 0x24));
     ComputeBuffer_Free();
     for (unsigned long i = 0; i < 2; i++) {
-        char* rec = SNF_REC(this, i);
         ClearCurrentResult(i);
-        fn_8001594C((MTH_tt_Vector3*)(rec + 0x90));
-        fn_8001594C((MTH_tt_Vector3*)(rec + 0x9c));
-        *(unsigned long*)(rec + 0x3c) = 0;
-        *(unsigned long*)(rec + 0x40) = 0;
-        *(unsigned long*)(rec + 0x44) = 0;
-        *(unsigned long*)(rec + 0x48) = 0;
-        *(unsigned short*)(rec + 0x4c) = 0;
-        *(unsigned short*)(rec + 0x4e) = 0xffff;
-        *(unsigned long*)(rec + 0x50) = 0;
-        *(unsigned long*)(rec + 0x54) = 0;
-        if (*(void**)(rec + 0x34) != 0) ((SLib_tt_SoundBank*)*(void**)(rec + 0x34))->Reinit();
+        fn_8001594C(&((SNF_Data_*)this)->rec[i].v60);
+        fn_8001594C((MTH_tt_Vector3*)((char*)this + 0x9c + 0x90 * i));
+        SNF_Rec_* r = (SNF_Rec_*)((char*)this + 0x90 * i + 0x30);
+        r->f0c = 0;
+        r->f10 = 0;
+        r->f14 = 0;
+        r->f18 = 0;
+        r->f1c = 0;
+        r->f1e = 0xffff;
+        r->f20 = 0;
+        r->f24 = 0;
+        if (r->f04 != 0) ((SLib_tt_SoundBank*)r->f04)->Reinit();
     }
 }
 
 // ---- 0x801247B8: allocate (or reuse m) an SNF, attach its owner and its ZON.
-// NONMATCHING: 96% placement-new block layout differs by one instruction (logic verified)
 SNF* SNF::spo_GetNewSNFInstance(OBJ* o, MDF* m) {
-    SNF* self = (SNF*)m;
-    if (m == 0) {
+    SNF* self;
+    if (m != 0) {
+        self = (SNF*)m;
+    } else {
         self = new (fn_8001CBD8(lbl_804A807C, 0x1dc)) SNF();
     }
     *(OBJ**)((char*)self + 0x18) = o;
@@ -384,8 +426,27 @@ SNF* SNF::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewSNFInstance(o, m);
 }
 
+// Virtual-call view of an SNF (the class above is not declared virtual): slot 25 (+0x6C) = po_GetNewInstance.
+class SNF_VT_ {
+public:
+    virtual void* Delete(short flag); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual SNF* po_GetNewInstance(OBJ* o, MDF* m);
+};
+
+// Sound manager (lbl_8054E004) virtual view: slot 4 (+0x18) releases an instance, slot 7 (+0x24) a sound bank.
+class SNF_SndMgr_ {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void ReleaseInstance(void* inst);
+    virtual void v5(); virtual void v6();
+    virtual void ReleaseBank(void* bank);
+};
+
 // ---- 0x80124858: tear the object down; the last step deletes it through vtable slot 0 when a is set.
-// NONMATCHING: 97% register allocation in the record loop (logic verified)
 void SNF::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) return;
     Global_UnregisterMe();
@@ -393,18 +454,19 @@ void SNF::Destroy(unsigned long a, unsigned long b) {
         ((ZON_Zon*)*(void**)((char*)this + 0x24))->Destroy();
     }
     *(void**)((char*)this + 0x24) = 0;
+    char* rec;
     for (unsigned long i = 0; i < 2; i++) {
-        char* rec = SNF_REC(this, i);
+        rec = SNF_REC(this, i);
         if (fn_801C828C(lbl_8054E004, *(void**)(rec + 0x3c)) != 0) {
-            ((void (*)(void*, void*))SNF_VSLOT(lbl_8054E004, 0x18))(lbl_8054E004, *(void**)(rec + 0x3c));
+            ((SNF_SndMgr_*)lbl_8054E004)->ReleaseInstance(*(void**)(rec + 0x3c));
         }
         *(void**)(rec + 0x3c) = 0;
         if (fn_801C828C(lbl_8054E004, *(void**)(rec + 0x40)) != 0) {
-            ((void (*)(void*, void*))SNF_VSLOT(lbl_8054E004, 0x18))(lbl_8054E004, *(void**)(rec + 0x40));
+            ((SNF_SndMgr_*)lbl_8054E004)->ReleaseInstance(*(void**)(rec + 0x40));
         }
         *(void**)(rec + 0x40) = 0;
         if (*(void**)(rec + 0x34) != 0) {
-            ((void (*)(void*, void*))SNF_VSLOT(lbl_8054E004, 0x24))(lbl_8054E004, *(void**)(rec + 0x34));
+            ((SNF_SndMgr_*)lbl_8054E004)->ReleaseBank(*(void**)(rec + 0x34));
         }
         *(void**)(rec + 0x34) = 0;
         if (*(void**)(rec + 0x58) != 0) {
@@ -417,7 +479,7 @@ void SNF::Destroy(unsigned long a, unsigned long b) {
     fn_80120F5C(this, a, b);
     if (a != 0) {
         Occluder_UnregisterMe();
-        if (this != 0) ((void* (*)(void*, short))SNF_VSLOT(this, 0x08))(this, 1);
+        if (this != 0) ((SNF_VT_*)this)->Delete(1);
     }
 }
 
@@ -430,29 +492,33 @@ extern "C" void* __dt__3SNFFv(void* self, short flag) {
 }
 
 // ---- 0x80124A0C: duplicate one SNF (through its virtual factory, slot 25) into a new instance.
-// NONMATCHING: 93% register allocation and the 0x20-byte list copy schedule differ (logic verified)
+// Vector copy through a register variable (the lyn.h macro names f0 explicitly, which keeps the compiler off f0
+// for the rest of the function).
+#define SNF_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
+
 SNF* SNF::po_Duplicate(OBJ* o, unsigned long key, MDF* m) {
-    SNF* src = this;
-    SNF* dst = ((SNF* (*)(void*, void*, void*))SNF_VSLOT(this, 0x6c))(this, o, m);
-    fn_8012107C(src, o, dst, key);
-    if (*(void**)((char*)src + 0x24) != 0) {
-        *(void**)((char*)dst + 0x24) = po_Duplicate__7ZON_ZonFUlP3OBJPv(*(void**)((char*)src + 0x24), key, o, dst);
+    SNF* dst = ((SNF_VT_*)this)->po_GetNewInstance(o, m);
+    fn_8012107C(this, o, dst, key);
+    if (*(void**)((char*)this + 0x24) != 0) {
+        *(void**)((char*)dst + 0x24) = po_Duplicate__7ZON_ZonFUlP3OBJPv(*(void**)((char*)this + 0x24), key, o, dst);
     }
-    *(unsigned long*)((char*)dst + 0x28) = *(unsigned long*)((char*)src + 0x28);
-    *(float*)((char*)dst + 0x2c) = *(float*)((char*)src + 0x2c);
-    *(unsigned long*)((char*)dst + 0x20) = *(unsigned long*)((char*)src + 0x20);
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)dst + 0x150), (MTH_tt_Vector3*)((char*)src + 0x150));
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)dst + 0x15c), (MTH_tt_Vector3*)((char*)src + 0x15c));
+    *(unsigned long*)((char*)dst + 0x28) = *(unsigned long*)((char*)this + 0x28);
+    *(float*)((char*)dst + 0x2c) = *(float*)((char*)this + 0x2c);
+    *(unsigned long*)((char*)dst + 0x20) = *(unsigned long*)((char*)this + 0x20);
+    SNF_VecCopy((MTH_tt_Vector3*)((char*)dst + 0x150), (MTH_tt_Vector3*)((char*)this + 0x150));
+    SNF_VecCopy((MTH_tt_Vector3*)((char*)dst + 0x15c), (MTH_tt_Vector3*)((char*)this + 0x15c));
     for (unsigned long i = 0; i < 2; i++) {
-        char* rs = SNF_REC(src, i);
-        char* rd = SNF_REC(dst, i);
-        *(unsigned long*)(rd + 0x30) = *(unsigned long*)(rs + 0x30);
-        *(void**)(rd + 0x34) = *(void**)(rs + 0x34);
-        if (*(void**)(rs + 0x34) != 0) LOA_AddRefToAddress__FPvl(*(void**)(rs + 0x34), 1);
-        if (*(void**)(rs + 0x58) != 0) {
-            char* zon = *(char**)((char*)src + 0x24);
-            *(void**)(rd + 0x58) = fn_8001CBD8(lbl_804A807C, *(unsigned long*)(zon + 0x14 * i + 0x08) * 4);
-            memcpy(*(void**)(rd + 0x58), *(void**)(rs + 0x58), *(unsigned long*)(zon + 0x14 * i + 0x08) * 4);
+        SNF_Rec_* rs = &((SNF_Data_*)this)->rec[i];
+        SNF_Rec_* rd = &((SNF_Data_*)dst)->rec[i];
+        rd->f00 = rs->f00;
+        rd->f04 = rs->f04;
+        if (rs->f04 != 0) LOA_AddRefToAddress__FPvl((void*)rs->f04, 1);
+        if (rs->f28 != 0) {
+            *(void**)((char*)dst + 0x90 * i + 0x58) =
+                fn_8001CBD8(lbl_804A807C, *(unsigned long*)(*(char**)((char*)this + 0x24) + 0x14 * i + 0x08) * 4);
+            memcpy(*(void**)((char*)dst + 0x90 * i + 0x58), (void*)rs->f28,
+                   *(unsigned long*)(*(char**)((char*)this + 0x24) + 0x14 * i + 0x08) * 4);
         }
     }
     return dst;
@@ -464,3 +530,8 @@ void SNF::ChangeReference(OBJ* oldo, OBJ* newo) {
         *(unsigned long*)((char*)this + 0x28) = (unsigned long)newo;
     }
 }
+
+// ---- 0x80124B78 __sinit_\SNF_init_cpp: generated by the compiler from the four globals defined above (original
+// unit SNF_init.cpp). It is named after this file here (__sinit_\LIG_80123DFC_cpp), so it is scored with a copy of
+// this file named SNF_init.cpp: 97.4%, identical code; only the names of the out-of-line TOOarray ctor/dtor and
+// TOOsarray ctor differ (fn_80025028 / fn_80025044 / fn_80025884 in the target, not renamed yet).

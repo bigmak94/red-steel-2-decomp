@@ -63,11 +63,12 @@ struct TXG_REC_ {                                        // record returned by f
 
 
 // Helper (called out of line by fn_80101BF8 / fn_80101F18).
-// NONMATCHING: 85% register copies of self/a around the tail call to fn_800FD6C4 (logic matches)
-extern "C" void* fn_80101BD8(char* self, void* a) {
-    void* p = *(void**)(self + 0x20);
-    if (!p) return self;
-    return fn_800FD6C4(p, self, a);
+// the context is copied to a second local before the test: that makes the target hoist "mr r4,r3"
+// (same shape as fn_801016B0 in TXG_801013B0.cpp)
+extern "C" void fn_80101BD8(char* a, void* b) {
+    void* p = *(void**)(a + 0x20);
+    void* self = a;
+    if (p) fn_800FD6C4(p, (char*)self, b);
 }
 
 extern "C" char* fn_80101BF8(char* pc) {

@@ -340,8 +340,11 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
 }
 
 // ---- 800CEB7C: SCR::~SCR() ----------------------------------------------------------------------------------
-// NONMATCHING: 87.2% the target has no vptr store at the top (ours stores the SCR vtable pointer); the TOOvector dtor and the
-// guarded fn_80025044(aF4, 0) call are in the target order
+// NONMATCHING: 87.2% logic exact; only the vptr store at the top is extra. Diagnosis: CW omits the dtor vptr store only
+// when the dtor body is EMPTY (verified: real TOOvector member + empty body drops it). The target's guarded
+// fn_80025044(this+0xF4, 0) (null check + flag 0, member dtors get -1 and no check) is the compiler-generated call of a
+// BASE-class dtor at offset 0xF4 (SCR : <polymorphic base 0..0xF4>, <array class 0x6C>). It can only match once
+// fn_80025044 carries its real C++ dtor name (a lead rename); until then the explicit calls below keep the exact logic.
 SCR::~SCR() {
     ((TOOvector<void**, unsigned long, 0>*)vec170raw)->~TOOvector();
     if (aF4 != 0) fn_80025044(aF4, 0);

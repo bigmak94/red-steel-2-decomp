@@ -506,9 +506,9 @@ long SLib_stream_S::b_HasValidAccess(SLib_stream_S* s) {
     return ((BIG_S_P4*)FLD<void*>(snd, 0))->ChangePrioDynAccess(1, (BIG_tt_DynAccess*)((char*)snd + 0x20));
 }
 
-// NONMATCHING: 68.0% target uses a rlwnm bit-trick for the test; written as the plain zero test
+// true when the signed field at 0x240 is <= 0 (CW emits cntlzw + rlwnm for a signed "<= 0" test)
 long SLib_stream_S::b_ReadyToBeDeleted() const {
-    return FLD<long>(this, 0x240) == 0;
+    return FLD<long>(this, 0x240) <= 0;
 }
 
 extern "C" unsigned long fn_801E8964(void* self) {

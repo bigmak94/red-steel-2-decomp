@@ -228,7 +228,14 @@ extern "C" unsigned long fn_8002129C(unsigned long slot) {
     return lbl_804A0ED0[slot + 19];
 }
 
-// NONMATCHING: 76.2% target has a block split (b to next insn) after the address calc; no source form found that reproduces it. Logic: 7 word stores, w1C untouched
+// NONMATCHING: 76.2% not a plain function: 0x800212B4 is this unit's static initializer (it is in .ctors).
+// Its 12 bytes `lis/addi r3,&lbl_804A0E98; b 0x800212C0` tail-call the out-of-line inline ctor
+// SAV_Stream::SAV_Stream() (36 bytes at 0x800212C0, no symbol of its own, so dtk merged it into this one).
+// Real source form (verified in scratch: the sinit compiles to exactly `lis; addi; b __ct__10SAV_StreamFv`):
+//   struct SAV_Stream { ...; SAV_Stream() { w00 = 0; w04 = 0; w08 = 0; base = 0; cap = 0; used = 0; flag = 0; } };
+//   SAV_Stream lbl_804A0E98;     // defined in this unit
+// Using that form needs a tools/sinit_map.json entry and the object defined here (a lead task), and fmatch would
+// still split the symbol at 0x800212C0. Logic: 7 word stores, w1C untouched.
 extern "C" void fn_800212B4() {
     lbl_804A0E98.w00 = 0;
     lbl_804A0E98.w04 = 0;

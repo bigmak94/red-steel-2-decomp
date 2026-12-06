@@ -81,6 +81,9 @@ struct SCR {
     char** arrDC;                   // +0xDC
     char padE0[0x160 - 0xE0];
     void* handle160;                // +0x160 (engine handle passed to fn_8002xxxx)
+    char pad164[0x190 - 0x164];
+    SCR();
+    ~SCR();
     void ChangeReference(OBJ* oldo, OBJ* newo);
     unsigned long u32_GetAbleFlags();
     static void ResolveSignal(SCR_tt_Signal_* s, unsigned long a, char* name);
@@ -385,82 +388,91 @@ extern "C" long fn_800D1550(SCR* self, unsigned long a, long flag) {
 }
 
 // Writes src (n bytes) at the element whose offset is off, searching the descriptor list of self for the handle h.
-// NONMATCHING: 87% element-search loop layout and register allocation (frame 0x50 vs 0x40: one extra saved register)
+// The descriptor's element count is re-read every iteration (the !found test in the loop condition keeps CW from
+// hoisting it, as in the target); each branch still breaks out explicitly once an element is found.
+// NONMATCHING: 94.6% logic verified block by block; the element address (elems + k) stays CSE'd across the base
+// if-chain (target recomputes it and reloads e->off for foff) and the !found loop test adds one cmpwi/bne
 extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsigned long n, char* src) {
+    SCR_RefNode_* node;
     unsigned long foff = 0;
-    char* base = 0;
     if (h != (unsigned long)self->handle160) {
         return;
     }
-    SCR_RefNode_* node = self->refs;
+    node = self->refs;
     if (node == 0) {
         return;
     }
-    if (h == 0 && off == 0 && n == 0) {
-        return;
-    }
-    for (; node; node = node->next) {
-        SCR_Desc_* d = node->desc;
-        if (d == 0) {
-            continue;
-        }
-        SCR_DescElem_* found = 0;
-        SCR_DescElem_* elems = d->elems;
-        unsigned long k = 0;
-        for (unsigned long i = 0; i < d->count; i++, k += 0x2C) {
-            SCR_DescElem_* e = (SCR_DescElem_*)((char*)elems + k);
-            if (e->flags & 0x10) {
-                base = (char*)(d->f20 + off - d->fC);
-            } else if (e->flags & 0x60) {
-                base = self->base1 + off;
-            } else {
-                base = self->base2 + off;
+    if (h || off || n) {
+        char* base = 0;
+        for (; node; node = node->next) {
+            SCR_DescElem_* found = 0;
+            SCR_Desc_* d = node->desc;
+            if (d == 0) {
+                continue;
             }
-            if (e->tag == 0x2F0000) {
-                SCR_Desc_* sub = e->sub;
-                unsigned long jo = 0;
-                for (unsigned long j = 0; j < sub->count; j++, jo += 0x2C) {
-                    SCR_DescElem_* e2 = (SCR_DescElem_*)((char*)sub->elems + jo);
-                    if (e->e10 == 0) {
-                        if (off == e2->off + e->off) {
-                            found = e2;
-                            foff = e->off;
-                            break;
-                        }
-                    } else {
-                        unsigned long cnt = e->size / sub->f10;
-                        for (unsigned long i2 = 0; i2 < cnt; i2++) {
-                            unsigned long o = e->off + i2 * sub->f10;
-                            if (off == e2->off + o) {
+            if (d == 0) {
+                continue;
+            }
+            SCR_DescElem_* elems = d->elems;
+            for (unsigned long i = 0; !found && i < d->count; i++) {
+                if (elems[i].flags & 0x10) {
+                    base = (char*)(d->f20 + off - d->fC);
+                } else if (elems[i].flags & 0x60) {
+                    base = self->base1 + off;
+                } else {
+                    base = self->base2 + off;
+                }
+                if (elems[i].tag == 0x2F0000) {
+                    SCR_Desc_* sub = elems[i].sub;
+                    unsigned long cnt = sub->count;
+                    for (unsigned long j = 0; j < cnt; j++) {
+                        SCR_DescElem_* e2 = &sub->elems[j];
+                        if (elems[i].e10 == 0) {
+                            if (off == e2->off + elems[i].off) {
                                 found = e2;
-                                foff = o;
+                                foff = elems[i].off;
+                                break;
+                            }
+                        } else {
+                            unsigned long stride = sub->f10;
+                            unsigned long c2 = elems[i].size / stride;
+                            for (unsigned long i2 = 0; i2 < c2; i2++) {
+                                unsigned long o = elems[i].off + i2 * stride;
+                                if (off == e2->off + o) {
+                                    found = e2;
+                                    foff = o;
+                                    break;
+                                }
+                            }
+                            if (found) {
                                 break;
                             }
                         }
-                        if (found) {
+                    }
+                    if (found) {
+                        break;
+                    }
+                } else if (elems[i].e10 == 0) {
+                    if (off == elems[i].off) {
+                        found = &elems[i];
+                        break;
+                    }
+                } else if (elems[i].tag == 0x6A0000) {
+                    unsigned long c3 = elems[i].size / 12;
+                    for (unsigned long k2 = 0; k2 < c3; k2++) {
+                        if (off == elems[i].off + k2 * 12) {
+                            found = &elems[i];
+                            foff = k2;
                             break;
                         }
                     }
-                }
-            } else if (e->e10 == 0) {
-                if (off == e->off) {
-                    found = e;
-                }
-            } else if (e->tag == 0x6A0000) {
-                unsigned long cnt = e->size / 12;
-                for (unsigned long k2 = 0; k2 < cnt; k2++) {
-                    if (off == e->off + k2 * 12) {
-                        found = e;
-                        foff = k2;
+                    if (found) {
                         break;
                     }
                 }
             }
-            if (found) {
-                break;
-            }
+            fn_800D1894(self, found, h, base, n, src, foff);
         }
-        fn_800D1894(self, found, h, base, n, src, foff);
     }
 }
 
@@ -727,5 +739,41 @@ unsigned long SCR::u32_GetAbleFlags() {
     return 0x10;
 }
 
-// __sinit_\SCR_init_cpp (0x800D2108, 128 bytes) is not written: the compiler names the static initializer after
-// its own source file, so it is not part of this unit and cannot be written here.
+// ---- The unit's globals (original unit SCR_init.cpp). Their construction is the static initializer
+// __sinit_\SCR_init_cpp (0x800D2108): SCR::SCR() on the script manager, TOOsarray::TOOsarray() (still unnamed
+// fn_80025884 in the target) on the sarray and the TOOvector<SCR_tt_Model_*> ctor, each registered with its
+// destructor. The original pools the unit's .bss (one base: 3 destructor chains + the 3 objects, lbl_804B2758).
+// NOTE: the compiler names the initializer after the source file (__sinit_\SCR_800D0BF0_cpp here), so it is scored
+// on a copy of this file named SCR_init.cpp (build/tmp/D0420/SCR_init.cpp).
+struct SCR_tt_Model_;
+
+// TOOsarray (0x1C bytes): data +0, stride +4, count +0xC, fastMode +0x14, isFloat +0x18
+class TOOsarray {
+public:
+    TOOsarray();
+    ~TOOsarray();
+    void* data;                 // +0x00
+    unsigned long stride;       // +0x04
+    char pad08[4];
+    unsigned long count;        // +0x0C
+    char pad10[4];
+    unsigned long fastMode;     // +0x14
+    long isFloat;               // +0x18
+};
+
+// TOOvector (0xC bytes): data, count, max
+template <class T, class U, int N> class TOOvector {
+public:
+    TOOvector();
+    ~TOOvector();
+    T* data;                    // +0x00
+    U count;                    // +0x04
+    U max;                      // +0x08
+};
+
+// NONMATCHING: 98.1% (__sinit_\SCR_init_cpp, scored via copy) code identical; only the TOOsarray ctor symbol differs
+// (__ct__9TOOsarrayFv here, the not-yet-renamed fn_80025884 in the target)
+#pragma pool_data on
+SCR lbl_804B2768;                                        // the script manager
+TOOsarray lbl_804B2904;                                  // native table (keys registered by the *_init functions)
+TOOvector<SCR_tt_Model_*, unsigned long, 0> lbl_804B292C; // script models

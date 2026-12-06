@@ -10,10 +10,10 @@ class SLib_instance_S;
 
 struct SLib_strm_ {                       // SLib_instance_S+0x234: stream state
     long state;                           // 0x00
-    unsigned long u4;                     // 0x04
+    volatile unsigned long u4;            // 0x04
     char p8[4];
     long unkC;                            // 0x0C
-    long unk10;                           // 0x10
+    volatile union { unsigned long all; struct { unsigned long flag : 1; unsigned long val : 31; } bits; } unk10;   // 0x10 (bit 31 = armed, low 31 = position)
     long unk14;                           // 0x14
     char p18[4];
     unsigned long unk1C;                  // 0x1C
@@ -102,7 +102,7 @@ extern "C" void* fn_8001CBD8(void*, long);
 extern "C" void* __construct_new_array(void* base, void* ctor, void* dtor, unsigned long size, unsigned long count);
 extern "C" void fn_802CAED0(void*);
 extern "C" void fn_801E7498();
-extern "C" unsigned long fn_801E0540();
+extern "C" unsigned long fn_801E0540(void*);
 extern "C" long fn_802733E8();
 extern "C" long fn_801D2068(void*, unsigned long*);
 extern "C" void* memset(void*, int, unsigned long);
@@ -170,8 +170,8 @@ public:
     virtual void v_A8(); virtual void v_AC(); virtual unsigned long v_B0(); virtual void v_B4();
 
     void UpdateOutput(const SLib*);
-    void CalcVolume(long*, long, long);
-    void CalcPan(float*, float, float, float);
+    static void CalcVolume(long*, long, long);
+    static void CalcPan(float*, float, float, float);
     unsigned long u_GetAverageDataRate() const;
 };
 
@@ -264,7 +264,7 @@ public:
     long unk210;
     char p214[0xC];
     unsigned long unk220;
-    char* unk224;
+    SLib_entry_* unk224;
     char p228[8];
     tt_Resource* unk230;
     SLib_strm_* unk234;
@@ -782,153 +782,139 @@ void SLib_instance_S::SetFrequency(long arg1) const {
 }
 
 // ---- 0x801E59C4
-// NONMATCHING: 89.8% register and stack-slot allocation in the entry loops (logic follows the asm)
+// NONMATCHING: 99.7% register allocation only (dop/baseVol/att/resource offset get r22/r21/r24/r23 instead of r24/r23/r22/r21; one r3/r4 swap in the stream countdown)
 void SLib_instance_S::UpdateCurrData(const SLib* arg1) {
     fn_801C50C4();
     UpdateOutput(arg1);
     ((SLib*)arg1)->v_48();
     if (unk230 != 0) {
-        unsigned long f8 = unk8;
-        long var24 = (f8 & 0x100) ? unk7C : 0;
-        long var23;
-        if ((f8 & 0x80000) != 0) {
-            var23 = -0x2710;
-        } else {
-            long sp10;
-            CalcVolume(&sp10, unk78, unk44);
-            var23 = sp10;
-        }
-        float spC;
-        float sp8;
-        CalcPan(&spC, unkAC, unkA8, unk70);
-        CalcPan(&sp8, unkB4, unkB0, unk74);
-        float pL = spC;
-        float pR = sp8;
-        long temp22 = fn_802733E8() ? -0x4E20 : 0;
+        long dop;
+        long baseVol;
+        unsigned long j;
+        unsigned long c;
+        unsigned long i;
+        long att;
+        long idx;
+        long vol;
+        long tmp;
+        float panL;
+        float panR;
         long used[7];
+        long sp28[5];
+        long sp18[4];
+        dop = (unk8 & 0x100) ? unk7C : 0;
+        if ((unk8 & 0x80000) != 0) {
+            baseVol = -0x2710;
+        } else {
+            CalcVolume(&tmp, unk78, unk44);
+            baseVol = tmp;
+        }
+        CalcPan(&panL, unkAC, unkA8, unk70);
+        float pL = panL;
+        CalcPan(&panR, unkB4, unkB0, unk74);
+        float pR = panR;
+        att = fn_802733E8() ? -0x4E20 : 0;
         memset(used, 0, 0x1c);
-        unsigned long var19 = 0;
-        long var16 = 0;
-        while (var19 < unk220) {
-            if (((SLib_entry_*)(unk224 + var16))->unk4 != 0) {
-                long temp20 = ((SLib_entry_*)(unk224 + var16))->unk0;
-                used[temp20] = 1;
-                long sp28[5];
-                long var21 = temp20 * 0x58;
-                if ((((SLib_entry_*)(unk224 + var16))->unk4 & 8) != 0) {
-                    memcpy(sp28, (char*)(unk224 + var16) + 0x58, 0x14);
-                    if (((tt_Resource*)((char*)unk230 + var21))->unk4C == 0) {
-                        NewRmtResource((tt_Resource*)((char*)unk230 + var21));
+        for (i = 0; i < unk220; i++) {
+            if (unk224[i].unk4 != 0) {
+                idx = unk224[i].unk0;
+                used[idx] = 1;
+                if ((unk224[i].unk4 & 8) != 0) {
+                    memcpy(sp28, unk224[i].unk58, 0x14);
+                    if (unk230[idx].unk4C == 0) {
+                        NewRmtResource(&unk230[idx]);
                     }
                 } else {
                     for (int k = 0; k < 5; k++) sp28[k] = -0x388;
-                    if (((tt_Resource*)((char*)unk230 + var21))->unk4C != 0) {
-                        DeleteRmtResource((tt_Resource*)((char*)unk230 + var21));
+                    if (unk230[idx].unk4C != 0) {
+                        DeleteRmtResource(&unk230[idx]);
                     }
-                    ((tt_Resource*)((char*)unk230 + var21))->unk4C = 0;
+                    unk230[idx].unk4C = 0;
                 }
-                long sp18[3];
-                if ((((SLib_entry_*)(unk224 + var16))->unk4 & 4) != 0) {
-                    unsigned long c = 0;
-                    long sp14;
-                    do {
-                        CalcVolume(&sp14, unk94[c], unk5C[c]);
+                if ((unk224[i].unk4 & 4) != 0) {
+                    for (c = 0; c < 3; c++) {
+                        CalcVolume(&vol, unk94[c], unk5C[c]);
                         if ((unk8 & (0x40000 >> c)) == 0) {
-                            CalcVolume(&sp14, sp14, ((SLib_entry_*)(unk224 + var16))->unk8);
+                            CalcVolume(&vol, vol, unk224[i].unk8);
                         }
-                        sp18[c] = sp14;
-                        c += 1;
-                    } while (c < 3U);
+                        sp18[c] = vol;
+                    }
                 } else {
                     memcpy(sp18, unk34, 0xC);
                 }
-                long var4 = ((((SLib_entry_*)(unk224 + var16))->unk4 & 4) != 0) ? ((SLib_entry_*)(unk224 + var16))->unk8 : var23;
-                float var1 = ((((SLib_entry_*)(unk224 + var16))->unk4 & 1) != 0) ? ((SLib_entry_*)(unk224 + var16))->unk10 : pL;
-                float var2 = ((((SLib_entry_*)(unk224 + var16))->unk4 & 2) != 0) ? ((SLib_entry_*)(unk224 + var16))->unk20 : pR;
-                (*lbl_8054E030)((char*)unk230 + var21, var4 + temp22, var24, sp28, sp18, var1, var2);
-                SLib_instance_S::SendParametersToHW((tt_Resource*)((char*)unk230 + var21));
+                long v = (unk224[i].unk4 & 4) ? unk224[i].unk8 : baseVol;
+                float l = (unk224[i].unk4 & 1) ? unk224[i].unk10 : pL;
+                float r = (unk224[i].unk4 & 2) ? unk224[i].unk20 : pR;
+                (*lbl_8054E030)(&unk230[idx], v + att, dop, sp28, sp18, l, r);
+                SendParametersToHW(&unk230[idx]);
             }
-            var19 += 1;
-            var16 += 0xB8;
         }
-        unsigned long var20 = 0;
-        unsigned long var17 = 0;
-        while (var20 < (unsigned short)unk1E0) {
-            if (used[var17] == 0) {
-                long var19b = var20 * 0x58;
+        for (j = 0; j < unk1E0; j++) {
+            if (used[j] == 0) {
                 if ((unk8 & 0x2000) != 0) {
-                    if (((tt_Resource*)((char*)unk230 + var19b))->unk4C == 0) {
-                        NewRmtResource((tt_Resource*)((char*)unk230 + var19b));
+                    if (unk230[j].unk4C == 0) {
+                        NewRmtResource(&unk230[j]);
                     }
                 } else {
-                    if (((tt_Resource*)((char*)unk230 + var19b))->unk4C != 0) {
-                        DeleteRmtResource((tt_Resource*)((char*)unk230 + var19b));
+                    if (unk230[j].unk4C != 0) {
+                        DeleteRmtResource(&unk230[j]);
                     }
                 }
-                (*lbl_8054E030)((char*)unk230 + var19b, var23 + temp22, var24, (long*)((char*)this + 0x20), unk34, pL, pR);
-                SLib_instance_S::SendParametersToHW((tt_Resource*)((char*)unk230 + var19b));
+                (*lbl_8054E030)(&unk230[j], baseVol + att, dop, (long*)((char*)this + 0x20), unk34, pL, pR);
+                SendParametersToHW(&unk230[j]);
             }
-            var20 += 1;
-            var17 += 1;
         }
-        float var3 = unk6C * unkA4;
-        if (var3 < lbl_8054F270) {
-            var3 = lbl_8054F270;
-        } else if (var3 > lbl_8054F258) {
-            var3 = lbl_8054F258;
+        float pitch = unk6C * unkA4;
+        if (pitch < lbl_8054F270) {
+            pitch = lbl_8054F270;
+        } else if (pitch > lbl_8054F258) {
+            pitch = lbl_8054F258;
         }
-        float temp1 = (float)unkD4;
-        SetFrequency((long)((temp1 * var3) + lbl_8054F0DC));
+        SetFrequency((long)((float)unkD4 * pitch + lbl_8054F0DC));
         if ((unk8 & 0x20000000) != 0) {
-            tt_Resource* r0 = unk230;
-            unsigned long t15 = v_B0();
-            if (r0->unk50 == 1U) {
-                unsigned long ta = (unsigned long)(lbl_8054FCB4 * r0->unk28);
-                r0->unk54 = r0->unk54 + (unsigned long)((float)ta * unk4->f9D4);
-                if (r0->unk54 >= t15) {
+            unsigned long len = v_B0();
+            tt_Resource* res = unk230;
+            if (res->unk50 == 1) {
+                unsigned long ta = (unsigned long)(lbl_8054FCB4 * res->unk28);
+                res->unk54 += (unsigned long)((float)ta * unk4->f9D4);
+                if (unk230->unk54 >= len) {
                     if (unk10 != 0) {
-                        r0->unk54 = r0->unk54 % t15;
+                        unk230->unk54 = unk230->unk54 % len;
                     } else {
-                        r0->unk50 = 0U;
-                        r0->unk54 = t15 - 1;
+                        unk230->unk50 = 0;
+                        unk230->unk54 = len - 1;
                     }
                 }
             }
         }
-        tt_Resource* r1 = unk230;
-        unsigned long var15_2 = 0;
-        if (r1->unk0 != 0) {
-            var15_2 = ((SLib_voice_*)r1->unk0)->unk38;
+        unsigned long state = 0;
+        if (unk230->unk0 != 0) {
+            state = ((SLib_voice_*)unk230->unk0)->unk38;
         } else if ((unk8 & 0x20000000) != 0) {
-            var15_2 = r1->unk50;
+            state = unk230->unk50;
         }
-        if (var15_2 == 1 && v_A0() != 0) {
+        if (state == 1 && v_A0() != 0) {
             u_GetAverageDataRate();
         }
         if (unk234 != 0) {
-            tt_Resource* r2 = unk230;
-            unsigned long var19_3 = 0;
-            if (r2->unk0 != 0) {
-                var19_3 = fn_801E0540();
+            unsigned long pos = 0;
+            if (unk230->unk0 != 0) {
+                pos = fn_801E0540(unk230->unk0);
             } else if ((unk8 & 0x20000000) != 0) {
-                var19_3 = r2->unk54;
+                pos = unk230->unk54;
             }
-            if (var15_2 == 1) {
-                unsigned long var3_2;
-                if (unk234->u4 <= var19_3) {
-                    var3_2 = (var19_3 - unk234->u4) >> 1;
-                } else {
-                    var3_2 = (var19_3 + (v_A4() - unk234->u4)) >> 1;
-                }
-                unk234->unkC = unk234->unkC + var3_2;
-                unk234->u4 = var19_3;
-                if (unk234->unk10 != 0) {
-                    unsigned long temp16 = unk234->unk10 & 0x7FFFFFFF;
-                    unk234->unk10 = (long)(var19_3 | 0x80000000);
-                    if (temp16 <= var19_3) {
-                        unk234->unk14 = unk234->unk14 - (long)(var19_3 - temp16);
+            if (state == 1) {
+                SLib_strm_* st = unk234;
+                st->unkC += (st->u4 <= pos) ? (pos - st->u4) >> 1 : (pos + (v_A4() - st->u4)) >> 1;
+                unk234->u4 = pos;
+                if (unk234->unk10.all != 0) {
+                    unsigned long t = unk234->unk10.bits.val;
+                    unk234->unk10.all = pos | 0x80000000;
+                    if (t <= pos) {
+                        unk234->unk14 -= (long)(pos - t);
                     } else {
-                        unk234->unk14 = unk234->unk14 - (long)(v_A4() - (temp16 - var19_3));
+                        st = unk234;
+                        st->unk14 -= (long)(v_A4() - (t - pos));
                     }
                     if (unk234->unk14 < 0) {
                         v_18();

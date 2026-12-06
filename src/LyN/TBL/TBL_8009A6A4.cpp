@@ -52,6 +52,17 @@ struct ANI {
     static void ToolsDestroyAll(unsigned long n, EVE_tt_ListTracks** t, EVE_tt_ListParams* p, unsigned long b);
 };
 
+// Virtual (deleting) destructor in the first vtable slot (vtable + 8) of AFX/ANI objects.
+struct TBL_VDtor_ {
+    virtual void Dtor(long flag);                                    // vtable + 0x08
+    virtual void v0c(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1c();
+    virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2c(); virtual void v30();
+    virtual void v34(); virtual void v38(); virtual void v3c(); virtual void v40(); virtual void v44();
+    virtual void v48(); virtual void v4c(); virtual void v50(); virtual void v54(); virtual void v58();
+    virtual void v5c(); virtual void v60(); virtual void v64(); virtual void v68();
+    virtual AFX* po_GetNewInstance(OBJ* o, MDF* m);                  // vtable + 0x6C
+};
+
 // HLSL instance table: entries are 0x1C bytes, name pointer first.
 struct HLSL_Table { char p0[0x14]; char* entries14; unsigned long count18; };
 
@@ -78,7 +89,7 @@ extern "C" void fn_800312A4(unsigned long, void**, AFX* (*)(LOA_tt_Ref*), OBJ*, 
 extern "C" unsigned short fn_8002CC1C(void* cur, long kind, long flags);
 extern "C" unsigned char fn_8002C964(void* cur, long kind, long flags);
 extern "C" long fn_80282558(void* k3d);
-extern "C" void* fn_80076DE4(void* universe, void* p, unsigned long a, unsigned long b);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* sel);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" unsigned long* fn_802CC540(long which);
@@ -95,7 +106,6 @@ AFX* AFX::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewAFXInstance(o, m);
 }
 
-// NONMATCHING: 94% vptr is reloaded into r5 before the virtual call (target reloads it from r3)
 // ---- 0x8009A6B0: AFX::Destroy(unsigned long, unsigned long)
 void AFX::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) return;
@@ -106,7 +116,7 @@ void AFX::Destroy(unsigned long a, unsigned long b) {
     this->hlsl20 = 0;
     fn_80120F5C(this, a, b);
     if (a != 0 && this != 0) {
-        ((void (*)(void*, long))(((void**)*(void**)this)[2]))(this, 1);
+        ((TBL_VDtor_*)this)->Dtor(1);
     }
 }
 
@@ -116,11 +126,9 @@ extern "C" void* __dt__3AFXFv(void* self, short flag) {
     return self;
 }
 
-// NONMATCHING: 99% virtual slot call keeps the object pointer in r3 across the call (scheduling only)
 // ---- 0x8009A794: AFX::po_Duplicate(OBJ*, unsigned long, MDF*)
 AFX* AFX::po_Duplicate(OBJ* o, unsigned long u, MDF* m) {
-    void* vt = *(void**)this;
-    AFX* n = ((AFX* (*)(void*, OBJ*, MDF*))(*(void**)((char*)vt + 0x6c)))(this, o, m);
+    AFX* n = ((TBL_VDtor_*)this)->po_GetNewInstance(o, m);
     n->mode24 = this->mode24;
     n->b26 = this->b26;
     fn_8012107C(this, o, n, u);
@@ -154,19 +162,17 @@ extern "C" unsigned long fn_8009A8C0(void) {
     return 0x80;
 }
 
-// NONMATCHING: 97% register allocation of the info/buf locals and the failure-path call order
 // ---- 0x8009A8C8: AFX::p_Callback_LoadAFX(LOA_tt_Ref*), static
 AFX* AFX::p_Callback_LoadAFX(LOA_tt_Ref* ref) {
-    unsigned long info;
     char* buf;
+    unsigned long info;
     buf = (char*)fn_8003101C(lbl_8054DD80, ref, &info, 0, 0, -1);
     if (buf == 0) return 0;
     AFX* inst = spo_GetNewAFXInstance(ref->f8, 0);
     buf = (char*)fn_801216E8(inst, buf, ref->f4);
     if (buf == 0) {
         if (inst != 0) {
-            void* vt = *(void**)inst;
-            ((void (*)(void*, long))(((void**)vt)[2]))(inst, 1);
+            ((TBL_VDtor_*)inst)->Dtor(1);
         }
         return 0;
     }
@@ -227,37 +233,32 @@ extern "C" long fn_8009AACC(AFX* self, const char* name) {
     return -1;
 }
 
-// NONMATCHING: 85% argument scheduling of the two fn_80076DE4 calls and the VM push tail registers (logic verified block by block)
-// ---- 0x8009AB68: pops a slot from the VM cache, looks it up and pushes it back; returns self + 4
+// ---- 0x8009AB68: script native: takes the current AFX from the VM context (resolving a packed modifier
+// handle), pops a name, pushes the index of the HLSL table entry with that name (-1 if none); returns self + 4
 extern "C" void* fn_8009AB68(char* self) {
-    unsigned long v = *(unsigned long*)(lbl_8054DDF0 + 0x2380c);
-    if (v & 1) {
-        if (v & 0x10000) {
-            *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,
-                *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,
-                (v & 0xffff0000u) >> 17,
-                ((v & 0xffffu) >> 1) & 0xffffu);
-        } else {
-            *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,
-                *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c,
-                (v & 0xffff0000u) >> 17,
-                ((v & 0xffffu) >> 1) & 0xffffu);
+    void* cur;
+    {
+        char* s_ = lbl_8054DDF0 + 0x20000;
+        unsigned long v = *(unsigned long*)(s_ + 0x380c);
+        if (v & 1) {
+            if (v & 0x10000) {
+                *(unsigned long*)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,
+                    *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,
+                    (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
+            } else {
+                *(unsigned long*)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,
+                    *(char**)(s_ + 0x3804) + 0x2c,
+                    (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
+            }
         }
+        cur = *(void**)(lbl_8054DDF0 + 0x2380c);
     }
-    void* cur = *(void**)(lbl_8054DDF0 + 0x2380c);
     *(void**)(lbl_8054DDF0 + 0x2380c) = *(void**)(lbl_8054DDF0 + 0x23810);
-    long top = lbl_8054DE20 - 4;
-    lbl_8054DE20 = top;
-    long n = lbl_8054DE24 - 1;
-    lbl_8054DE24 = n;
-    char* name = *(char**)lbl_8054DE1C[n];
-    long idx = fn_8009AACC((AFX*)cur, name);
-    *(long*)(lbl_8054DE18 + lbl_8054DE20) = idx;
-    long k = lbl_8054DE24;
-    long k1 = k + 1;
-    lbl_8054DE1C[k] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = k1;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    lbl_8054DE20 -= 4;
+    char* name = *(char**)lbl_8054DE1C[--lbl_8054DE24];
+    *(long*)(lbl_8054DE18 + lbl_8054DE20) = fn_8009AACC((AFX*)cur, name);
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return self + 4;
 }
 
@@ -320,7 +321,6 @@ ANI* ANI::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewANIInstance(o, m);
 }
 
-// NONMATCHING: 94% virtual dtor call reloads the vptr into r5 (same as AFX::Destroy)
 // ---- 0x8009AE50: ANI::Destroy(unsigned long, unsigned long, unsigned long)
 void ANI::Destroy(unsigned long a, unsigned long b, unsigned long c) {
     if (c != 0) return;
@@ -328,7 +328,7 @@ void ANI::Destroy(unsigned long a, unsigned long b, unsigned long c) {
     ToolsDestroyAll(3, (EVE_tt_ListTracks**)this->a20, (EVE_tt_ListParams*)this->b2c, b);
     ToolsDestroyAll(3, (EVE_tt_ListTracks**)this->a98, (EVE_tt_ListParams*)this->ba4, b);
     if (a != 0 && this != 0) {
-        ((void (*)(void*, long))(((void**)*(void**)this)[2]))(this, 1);
+        ((TBL_VDtor_*)this)->Dtor(1);
     }
 }
 
@@ -340,5 +340,5 @@ extern "C" void* fn_8009AEE0(void* self, short flag) {
 
 // ---- 0x8009AF30: allocates the per-ANI block from the universe (size 6)
 extern "C" void fn_8009AF30(char* self) {
-    *(void**)(self + 0x110) = fn_80076DE4(lbl_8054DD84, *(char**)(self + 0x18) + 0x2c, 6, *(unsigned long*)(self + 0x114));
+    *(void**)(self + 0x110) = (void*)fn_80076DE4(lbl_8054DD84, *(char**)(self + 0x18) + 0x2c, 6, *(unsigned long*)(self + 0x114));
 }

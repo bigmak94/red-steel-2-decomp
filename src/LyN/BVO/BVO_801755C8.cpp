@@ -290,15 +290,11 @@ extern "C" BVO* fn_80175984(BVO* self, OBJ* obj, unsigned long flag, MDF* mdf) {
 }
 
 // ---- 0x80175A94: reinitialise the player for a new loop
-// NONMATCHING: 94.1% register allocation of the flag/zero locals; a store is placed differently
 extern "C" void fn_80175A94(BVO* self) {
-    float zf = lbl_8054F060;
-    long zero = 0;
-    unsigned char fl = self->b60;
-    self->p44 = (void*)zero;
-    self->f40 = zf;
-    self->l78 = zero;
-    if (fl) {
+    self->p44 = 0;
+    self->f40 = 0.0f;
+    self->l78 = 0;
+    if (self->b60) {
         self->player->b1c |= 2;
         if (self->a4c.count != 0) {
             void* first = *(void**)self->a4c.data;
@@ -311,14 +307,14 @@ extern "C" void fn_80175A94(BVO* self) {
         }
     } else {
         fn_801766E4(self, 0, 0);
-        self->player->b1c = self->player->b1c & 0xfd;
+        self->player->b1c = (unsigned char)(self->player->b1c & ~2);
     }
     fn_801210A4(self);
     self->player->f9();
 }
 
 // ---- 0x80175B98: per-frame apply (background video placement / subtitles)
-// NONMATCHING: 94.1% argument load order before fn_802730BC (register allocation)
+// NONMATCHING: 96.0% argument load order before fn_802730BC (scheduling)
 extern "C" void fn_80175B98(BVO* self) {
     if (fn_80282558(lbl_8054E178) == 0) {
         if (self->player && self->player->p38 && (self->player->b1d & 1) && fn_802726B4(self->player) != 0) {
@@ -337,7 +333,7 @@ extern "C" void fn_80175B98(BVO* self) {
                         fn_80196F4C(*(void**)((char*)m + 0x24), (char*)m + 0x28, i, 1, 0, self->f40 + fn_802728C0(self->player));
                 } else {
                     self->p44 = 0;
-                    self->f40 = lbl_8054F060;
+                    self->f40 = 0.0f;
                 }
             }
         }
@@ -410,14 +406,11 @@ extern "C" long fn_80175F34(BVO* self) {
 }
 
 // ---- 0x80175F98
-// NONMATCHING: 89.2% store order: the target stores p44, copies a, then stores f40 (the compiler puts f40 first)
+// 0.0f must be a literal: a load of the global lbl_8054F060 is ordered against the p44 store
 extern "C" long fn_80175F98(BVO* self, long a) {
-    long zero = 0;
-    BVOPl* pl = self->player;
-    float zf = lbl_8054F060;
-    self->p44 = (void*)zero;
-    self->f40 = zf;
-    if (pl) {
+    self->p44 = 0;
+    self->f40 = 0.0f;
+    if (self->player) {
         if (self->l78) {
             lbl_8054DD84->x9cc0->Stop();
             lbl_8054DD84->x9cc0->Clear();

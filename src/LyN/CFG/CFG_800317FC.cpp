@@ -3,8 +3,12 @@
 // (address -> key), plus the swap-reference readers (LOA_go_SwapRef). The TOOhash/TOOvector templates are the
 // ones of the other units (same layout: emptyKey +0, vec +4 {data, count = slots, maxSize}, count +0x10,
 // bits +0x14, mask +0x18). Open addressing, linear probing, grow when count * 4 > slots * 3.
-// The static initializer (__sinit_\LOAding_cpp, 0x8003241C) is not written: the compiler names it after this
-// file, and it passes the destructors of the two tables and of LOA_go_SwapRef to __register_global_object.
+// The static initializer (__sinit_\LOAding_cpp, 0x8003241C) is generated from the three global definitions
+// below (original unit LOAding.cpp, pooled .bss lbl_804A65D0: dtor chain, table, chain, table, chain, sarray).
+// The compiler names it after this file (__sinit_\CFG_800317FC_cpp), so it is scored with a copy of this file
+// named LOAding.cpp: 97.8%, identical code; the only difference is the names of the three constructors it calls,
+// which are the out-of-line constructors fn_80031B4C, fn_80031D28 and fn_80025884 (see the ctor note below).
+#pragma pool_data on
 #include "LyN/lyn.h"
 
 struct BIG;
@@ -16,12 +20,26 @@ struct i64_ {
 extern char lbl_804A807C[0x480];                                        // K3D heap manager
 extern "C" void fn_800403C4(void* heap, void* p);                       // heap free
 extern "C" i64_ fn_8002B628(void* self, unsigned long key);
-extern "C" void* fn_8002ACD8(void* self, i64_* pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
+extern "C" void* fn_8002ACD8(void* self, i64_ pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
 extern "C" void fn_80025120(void* go, unsigned long lo);
 extern "C" void fn_800258C0(void* go, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void fn_80025B18(void* go, unsigned long key, unsigned long* ref);
 extern "C" unsigned long* fn_80025A9C(void* go, unsigned long key, unsigned long create);
-extern "C" char LOA_go_SwapRef[0x1C];                                   // swap-reference table
+extern "C" void fn_80025884(void* self);                                // TOOsarray ctor
+
+// TOOsarray (0x1C bytes): data +0, stride +4, count +0xC, fastMode +0x14, isFloat +0x18
+class TOOsarray {
+public:
+    TOOsarray();
+    ~TOOsarray();
+    void* data;                 // +0x00
+    unsigned long stride;       // +0x04
+    char pad08[4];
+    unsigned long count;        // +0x0C
+    char pad10[4];
+    unsigned long fastMode;     // +0x14
+    long isFloat;               // +0x18
+};
 
 // 8-byte record stored in the key -> address table: +0 address, +4 reference count
 struct LOA_tt_KeyAdr {
@@ -52,6 +70,7 @@ struct TOOhash {
     unsigned long count;                            // +0x10 used elements
     unsigned long bits;                             // +0x14
     unsigned long mask;                             // +0x18
+    TOOhash();
     ~TOOhash();
     static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
     void Create(unsigned long bitCount, K key);
@@ -63,72 +82,85 @@ struct TOOhash {
 typedef TOOhash<unsigned long, LOA_tt_KeyAdr, 4> LOA_HashAdr;     // lbl_804A65DC: key -> {address, refs}
 typedef TOOhash<const void*, unsigned long, 4> LOA_HashPtr;       // lbl_804A6604: address -> key
 
-extern "C" LOA_HashAdr lbl_804A65DC;
-extern "C" LOA_HashPtr lbl_804A6604;
-
 extern "C" void fn_80031B4C(LOA_HashAdr* self);                   // TOOhash ctor (zeroes +4..+0x18)
 extern "C" void fn_80031D28(LOA_HashPtr* self);
+
+// The TOOhash constructors are out of line: fn_80031B4C / fn_80031D28 below ARE their bodies (R4:
+// TOOhash<...>::TOOhash(), confirmed by the sinit and by the temporaries of LOA_AddAddress). They keep their fn_
+// names until renamed, so these specializations are declared only (calls go to __ct__..., same code).
+// Likewise fn_80025884 is TOOsarray::TOOsarray().
+template <>
+TOOhash<unsigned long, LOA_tt_KeyAdr, 4>::TOOhash();
+template <>
+TOOhash<const void*, unsigned long, 4>::TOOhash();
+
+// The unit's globals, constructed and registered for destruction by __sinit_\LOAding_cpp
+LOA_HashAdr lbl_804A65DC;
+LOA_HashPtr lbl_804A6604;
+TOOsarray LOA_go_SwapRef;
 extern "C" void fn_80031C30(unsigned long* a, unsigned long* b);  // swap two words
 unsigned long LOA_h_SwapRef(unsigned long key);
 LOA_tt_KeyAdr* LOA_pt_KeySearchAddress(unsigned long key, unsigned long);
 
 // ---- LOA_AddAddress(key, addr): store {addr, 1} under key, and addr -> key in the reverse table --------------
-// NONMATCHING: 99% register allocation in the two grow loops (logic verified)
+// NONMATCHING: 99.9% only the names of the temporaries' constructor calls differ (__ct__... here, the same
+// out-of-line ctors fn_80031B4C / fn_80031D28 in the target); code identical
 void LOA_AddAddress(unsigned long key, void* addr) {
     LOA_tt_KeyAdr value;
     value.addr = (unsigned long)addr;
     value.refs = 1;
-    unsigned long idx;
 
     if (lbl_804A65DC.vec.count * 3 < lbl_804A65DC.count * 4) {
         LOA_HashAdr tmp;
-        fn_80031B4C(&tmp);
         tmp.Create(lbl_804A65DC.bits + 1, lbl_804A65DC.emptyKey);
         unsigned long cap = lbl_804A65DC.vec.count;
         for (unsigned long i = 0; i < cap; i++) {
             LOA_HashAdr::Element* e = &lbl_804A65DC.vec.data[i];
             if (e->key != lbl_804A65DC.emptyKey) {
                 LOA_tt_KeyAdr v = e->value;
+                unsigned long idx;
                 tmp.bAddElement(e->key, v, idx);
                 tmp.count++;
             }
         }
-        LOA_HashAdr::Element* td = tmp.vec.data;
-        tmp.vec.data = lbl_804A65DC.vec.data;
-        lbl_804A65DC.vec.data = td;
+        LOA_HashAdr::Element* td = lbl_804A65DC.vec.data;
+        lbl_804A65DC.vec.data = tmp.vec.data;
+        tmp.vec.data = td;
         fn_80031C30(&lbl_804A65DC.vec.count, &tmp.vec.count);
         fn_80031C30(&lbl_804A65DC.vec.maxSize, &tmp.vec.maxSize);
         fn_80031C30(&lbl_804A65DC.count, &tmp.count);
         fn_80031C30(&lbl_804A65DC.bits, &tmp.bits);
         fn_80031C30(&lbl_804A65DC.mask, &tmp.mask);
     }
+    unsigned long idx;
     if (lbl_804A65DC.bAddElement(key, value, idx)) {
         lbl_804A65DC.count++;
     }
 
     if (lbl_804A6604.vec.count * 3 < lbl_804A6604.count * 4) {
         LOA_HashPtr tmp;
-        fn_80031D28(&tmp);
         tmp.Create(lbl_804A6604.bits + 1, lbl_804A6604.emptyKey);
         unsigned long cap = lbl_804A6604.vec.count;
         for (unsigned long i = 0; i < cap; i++) {
             LOA_HashPtr::Element* e = &lbl_804A6604.vec.data[i];
             if (e->key != lbl_804A6604.emptyKey) {
                 unsigned long v = e->value;
+                unsigned long idx;
                 tmp.bAddElement(e->key, v, idx);
                 tmp.count++;
             }
         }
-        LOA_HashPtr::Element* td = tmp.vec.data;
-        tmp.vec.data = lbl_804A6604.vec.data;
-        lbl_804A6604.vec.data = td;
+        LOA_HashPtr::Element* td = lbl_804A6604.vec.data;
+        lbl_804A6604.vec.data = tmp.vec.data;
+        tmp.vec.data = td;
         fn_80031C30(&lbl_804A6604.vec.count, &tmp.vec.count);
         fn_80031C30(&lbl_804A6604.vec.maxSize, &tmp.vec.maxSize);
         fn_80031C30(&lbl_804A6604.count, &tmp.count);
         fn_80031C30(&lbl_804A6604.bits, &tmp.bits);
         fn_80031C30(&lbl_804A6604.mask, &tmp.mask);
     }
-    if (lbl_804A6604.bAddElement((const void*)addr, key, idx)) {
+    unsigned long idx2;
+    if (lbl_804A6604.bAddElement((const void*)addr, key, idx2)) {
         lbl_804A6604.count++;
     }
 }
@@ -186,20 +218,18 @@ extern "C" void fn_80031C30(unsigned long* a, unsigned long* b) {
 }
 
 // ---- TOOhash::KeyToIndex: pointer/word hash, masked with the table mask ----------------------------------------
-// NONMATCHING: 94% register allocation in the hash mix (logic verified)
+// (Thomas Wang 32-bit integer hash; "h * 2057" written as the shifts the original has)
 template <class K, class V, int N>
 template <class KK>
 unsigned long TOOhash<K, V, N>::KeyToIndex(KK key) const {
-    unsigned long h = ~(unsigned long)key + ((unsigned long)key << 15);
+    unsigned long h = (unsigned long)key;
+    h = ~h + (h << 15);
     h ^= h >> 12;
     h += h << 2;
     h ^= h >> 4;
-    unsigned long a = h << 11;
-    unsigned long b = h << 3;
-    a += h;
-    b += a;
-    b ^= b >> 16;
-    return mask & b;
+    h = h + (h << 3) + (h << 11);
+    h ^= h >> 16;
+    return mask & h;
 }
 
 // ---- TOOhash<const void*, Ul, 4> constructor (fn_80031D28) ---------------------------------------------------
@@ -215,7 +245,9 @@ extern "C" void fn_80031D28(LOA_HashPtr* self) {
 // ---- LOA_b_DeleteAddress(ptr): drop one reference to the address; at zero remove both table entries ------------
 // Returns 0 while references remain, 1 otherwise (also when the address is unknown). Removal uses backward-shift
 // deletion, so the probe chains stay intact.
-// NONMATCHING: 92% backward-shift deletion: branch layout of the move test and register allocation differ (logic verified)
+// The move test is (a && b && c) || (!a && b) || (!a && !b && c) with a = home <= j, b = hole <= j,
+// c = home <= hole (the original's branch chain), and the entry is moved as a whole element.
+// NONMATCHING: 98.7% register allocation only (hole/j/hole-pointer registers rotated; logic verified)
 extern "C" long fn_80031E0C(void* ptr) {
     LOA_HashPtr::Element* pe = lbl_804A6604.getPtrValue(ptr);
     if (pe == 0) {
@@ -244,12 +276,11 @@ extern "C" long fn_80031E0C(void* ptr) {
         while (sj->key != lbl_804A65DC.emptyKey) {
             unsigned long home = lbl_804A65DC.KeyToIndex(sj->key);
             if (home != j) {
-                int a = home <= j;
                 int b = hole <= j;
+                int a = home <= j;
                 int c = home <= hole;
-                if ((b && (c || !a)) || (!b && c && !a)) {
-                    hp->value = sj->value;
-                    hp->key = sj->key;
+                if ((a && b && c) || (!a && b) || (!a && !b && c)) {
+                    *hp = *sj;
                     hole = j;
                     hp = sj;
                     sj->key = lbl_804A65DC.emptyKey;
@@ -264,12 +295,11 @@ extern "C" long fn_80031E0C(void* ptr) {
     // remove ptr from lbl_804A6604
     i = lbl_804A6604.KeyToIndex((const void*)ptr);
     LOA_HashPtr::Element* bslot = &lbl_804A6604.vec.data[i];
-    const void* emptyB = lbl_804A6604.emptyKey;
-    while ((const void*)ptr != bslot->key && emptyB != bslot->key) {
+    while ((const void*)ptr != bslot->key && lbl_804A6604.emptyKey != bslot->key) {
         i = (i + 1) & lbl_804A6604.mask;
         bslot = &lbl_804A6604.vec.data[i];
     }
-    if (bslot->key != emptyB) {
+    if (bslot->key != lbl_804A6604.emptyKey) {
         bslot->key = lbl_804A6604.emptyKey;
         unsigned long hole = i;
         LOA_HashPtr::Element* hp = bslot;
@@ -278,12 +308,11 @@ extern "C" long fn_80031E0C(void* ptr) {
         while (sj->key != lbl_804A6604.emptyKey) {
             unsigned long home = lbl_804A6604.KeyToIndex(sj->key);
             if (home != j) {
-                int a = home <= j;
                 int b = hole <= j;
+                int a = home <= j;
                 int c = home <= hole;
-                if ((b && (c || !a)) || (!b && c && !a)) {
-                    hp->value = sj->value;
-                    hp->key = sj->key;
+                if ((a && b && c) || (!a && b) || (!a && !b && c)) {
+                    *hp = *sj;
                     hole = j;
                     hp = sj;
                     sj->key = lbl_804A6604.emptyKey;
@@ -301,16 +330,20 @@ extern "C" long fn_80031E0C(void* ptr) {
 
 // ---- TOOhash<const void*, Ul, 4>::getPtrValue(key): element for key, or 0 ------------------------------------
 template <class K, class V, int N>
-// NONMATCHING: 95% probe loop register allocation (logic verified)
 typename TOOhash<K, V, N>::Element* TOOhash<K, V, N>::getPtrValue(K key) {
     if (key != emptyKey) {
+        Element* e;
+        Element* d;
+        K empty;
         unsigned long i = KeyToIndex(key);
-        Element* e = &vec.data[i];
-        while (e->key != emptyKey && e->key != key) {
+        empty = emptyKey;
+        d = vec.data;
+        e = &d[i];
+        while (e->key != empty && e->key != key) {
             i = (i + 1) & mask;
-            e = &vec.data[i];
+            e = &d[i];
         }
-        Element* r = (e->key == emptyKey) ? 0 : e;
+        Element* r = (e->key != empty) ? e : 0;
         if (r != 0) {
             return r;
         }
@@ -358,31 +391,29 @@ void LOA_ResolveKey(BIG* file, unsigned long* pkey, unsigned long, char*) {
 }
 
 // ---- LOA_ReadSwapRef(file, key): read the swap-reference block of key and register its entries ----------------
-// NONMATCHING: 99% stack slots of the i64 temporaries (logic verified)
 void LOA_ReadSwapRef(BIG* file, unsigned long key) {
     if (key == 0) {
         return;
     }
     i64_ pos;
     pos = fn_8002B628(file, key);
-    fn_80025120(LOA_go_SwapRef, pos.lo);
-    i64_ copy = pos;
+    fn_80025120(&LOA_go_SwapRef, pos.lo);
     unsigned long count;
-    unsigned long* ptr = (unsigned long*)fn_8002ACD8(file, &copy, &count, 0, 0);
-    fn_800258C0(LOA_go_SwapRef, 4, count >> 3, 1);
+    unsigned long* ptr = (unsigned long*)fn_8002ACD8(file, pos, &count, 0, 0);
+    fn_800258C0(&LOA_go_SwapRef, 4, count >> 3, 1);
     for (unsigned long i = 0; i < (count >> 2); i += 2) {
-        fn_80025B18(LOA_go_SwapRef, ptr[i], &ptr[i + 1]);
+        fn_80025B18(&LOA_go_SwapRef, ptr[i], &ptr[i + 1]);
     }
 }
 
 // ---- LOA_h_SwapRef(key): the swapped address of key while the swap table is active, else key -------------------
-// NONMATCHING: 91% branch layout of the swap-table test (logic verified)
 unsigned long LOA_h_SwapRef(unsigned long key) {
-    if (*(unsigned long*)(LOA_go_SwapRef + 0xC) != 0) {
-        unsigned long* p = fn_80025A9C(LOA_go_SwapRef, key, 0);
-        if (p != 0) {
-            return *p;
-        }
+    if (LOA_go_SwapRef.count == 0) {
+        return key;
+    }
+    unsigned long* p = fn_80025A9C(&LOA_go_SwapRef, key, 0);
+    if (p != 0) {
+        return *p;
     }
     return key;
 }

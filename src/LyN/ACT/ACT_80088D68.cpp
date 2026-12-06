@@ -14,7 +14,7 @@ struct MDF {
     virtual void vf10(); virtual void vf11(); virtual void vf12(); virtual void vf13(); virtual void vf14();
     virtual void vf15(); virtual void vf16(); virtual void vf17(); virtual void vf18(); virtual void vf19();
     virtual void vf20();
-    virtual void vf21(unsigned char);
+    virtual void vf21();             // 0x5C: no-arg virtual (same slot EFF::UpdateRenderState calls)
     void UpdateRenderState(unsigned char c);
 };
 
@@ -42,7 +42,7 @@ extern "C" void fn_80088DDC(unsigned short*, unsigned char) {}
 extern "C" long fn_80088DE0(unsigned long, unsigned long) { return 0; }
 extern "C" long fn_80088DE8(BV_BoundingVolume*) { return 0; }
 
-// NONMATCHING: 75% extra clrlwi r4,r4,24 (the target passes the char through without clearing it)
-void MDF::UpdateRenderState(unsigned char c) { this->vf21(c); }
+// The argument is unused: the tail call leaves r4 untouched.
+void MDF::UpdateRenderState(unsigned char) { this->vf21(); }
 
 extern "C" void fn_80088E00(K3D_GizmosArray*) {}

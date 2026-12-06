@@ -449,36 +449,31 @@ void TRG::XMen_SetDefault() {
     xm->count = 0;
 }
 
-// NONMATCHING: 88% the store of the hoisted (1.0, 0.0) pair is an asm psq_st; the hdr3c store is scheduled after the pair setup and the saved register set differs (logic verified)
+///// Allocates count trail headers: width 1, direction (1,0,0), state fresh, zeroed vectors. The direction is set
+// by an asm pair store (ps_merge00 + psq_st, hoisted by the compiler) then a C store of z, as an MTH vector-set macro.
 void TRG::XMen_CreateTrail() {
     if (xm->hdr3c != 0) {
         fn_800403C4(lbl_804A807C, xm->hdr3c);
         xm->hdr3c = 0;
     }
     xm->hdr3c = (TRG_tt_XMen_Trail_*)fn_8001CBD8(lbl_804A807C, xm->count << 6);
-    float one = 1.0f;
-    float zero = 0.0f;
-    register float fone = 1.0f;
-    register float fzero = 0.0f;
-    register double pr;
-    asm { ps_merge00 pr, fone, fzero }     // pr = (one, zero), hoisted out of the loop
-    unsigned long i = 0;
-    unsigned long off = 0;
-    while (i < xm->count) {
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->a00 = 0;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->w04 = one;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->ring3c = 0;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->state20 = 1;
+    for (unsigned long i = 0; i < xm->count; i++) {
+        xm->hdr3c[i].a00 = 0;
+        xm->hdr3c[i].w04 = 1.0f;
+        xm->hdr3c[i].ring3c = 0;
+        xm->hdr3c[i].state20 = 1;
         {
-            register char* dp = (char*)xm->hdr3c + off + 0x14;
-            asm { psq_st pr, 0(dp), 0, 0 }     // d14.x = one, d14.y = zero as one paired store
-            ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->d14.z = zero;
+            register MTH_tt_Vector3* dp = &xm->hdr3c[i].d14;
+            register float fx = 1.0f;
+            register float fy = 0.0f;
+            register double pr;
+            asm { ps_merge00 pr, fx, fy
+                  psq_st pr, 0(dp), 0, 0 }
+            dp->z = 0.0f;
         }
-        fn_8001594C((MTH_tt_Vector3*)((char*)xm->hdr3c + off + 0x08));
-        fn_8001594C((MTH_tt_Vector3*)((char*)xm->hdr3c + off + 0x24));
-        fn_8001594C((MTH_tt_Vector3*)((char*)xm->hdr3c + off + 0x30));
-        i++;
-        off += 0x40;
+        fn_8001594C(&xm->hdr3c[i].p08);
+        fn_8001594C(&xm->hdr3c[i].c24);
+        fn_8001594C(&xm->hdr3c[i].c30);
     }
 }
 
@@ -620,12 +615,48 @@ void TRG::XMen_GetBonePosFromNum(TRG_tt_XMen_Trail_* h, MTH_tt_Vector3* out0, MT
     }
 }
 
-// NONMATCHING: 76% register allocation and scheduling differ; the three passes, the state machine and the fill loop were checked block by block against the asm (logic verified)
+// Paired-single 12-byte copy through an allocated register (the target uses f0 as a normal scratch register
+// elsewhere, which the fixed-f0 MTH_M_VecCopy prevents).
+#define XMEN_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register double _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
+// 12-byte block with an array member: its assignment is copied inline (lwz/lwz/stw/stw/lwz/stw), unlike
+// MTH_tt_Vector3 whose operator= is out of line. Used for the 24-byte trail entry copy as two halves.
+struct XMenVecCopy { float f[3]; };
+
+// Samples every trail once per frame into its ring (state machine per trail: 1/2 follow the bone, 2 records the
+// point, 3 freezes until the ring wraps back to it), resets the rings after a skipped frame, then in camera-facing
+// mode (mode 3) rebuilds each ring as a ribbon: average the two points, side vector = normalised
+// cross(camera axis, tangent), offset by +-width/2.
+// NONMATCHING: 98.6% register allocation only (the ring pointer is r25 everywhere in the target; locals declared
+// in the best order found); every instruction otherwise matches (logic verified)
 void TRG::XMen_Render() {
+    MTH_tt_Vector3 st_Dir;
+    MTH_tt_Vector3 st_Pos;
+    MTH_tt_Vector3 st_Cam;
+    MTH_tt_Vector3 st_Mid;
+    TRG_tt_XMen_Trail_Memory_* eC;
+    TRG_tt_XMen_Trail_Memory_* eB;
+    TRG_tt_XMen_Trail_Memory_* head;
+    XMenVecCopy* src;
+    unsigned long m;
+    TRG_tt_XMen_Trail_Memory_* pB;
+    TRG_tt_XMen_Trail_Memory_* cur;
+    TRG_tt_XMen_Trail_Memory_* p;
+    unsigned long cA;
+    TRG_tt_XMen_Trail_* hm;
+    TRG_tt_XMen_Trail_Memory_* next;
+    TRG_tt_XMen_Trail_Memory_* prev;
+    TRG_tt_XMen_Trail_Memory_* eA;
+    unsigned long cB;
+    TRG_tt_XMen_Trail_* h;
+    TRG_tt_XMen_Trail_Memory_* end;
+    unsigned long ul_Cur;
+    unsigned long cC;
+
     if (xm->count == 0) {
         return;
     }
-    xm->frame2c = xm->frame2c + 1;
+    xm->frame2c++;
     if (xm->last28 != xm->frame2c - 1) {
         xm->cur = 0;
         xm->timer20 = 1e13f;
@@ -633,134 +664,121 @@ void TRG::XMen_Render() {
     if (xm->thr1c < 0.0005f) {
         xm->thr1c = 0.0005f;
     }
-    xm->timer20 = xm->timer20 + lbl_8054DBB8;
+    xm->timer20 += lbl_8054DBB8;
     if (xm->timer20 < xm->thr1c) {
-        unsigned long size = 1UL << xm->shift30;
-        xm->cur = xm->cur + size - 1;
-        xm->cur = xm->cur & (size - 1);
+        xm->cur = (1 << xm->shift30) - 1 + xm->cur;
+        xm->cur &= (1 << xm->shift30) - 1;
     } else {
         xm->timer20 = 0.0f;
     }
 
-    unsigned long size = 1UL << xm->shift30;
-    TRG_tt_XMen_Trail_Memory_* r25 = xm->mem40 + ((xm->count << xm->shift30) + xm->cur);
-    TRG_tt_XMen_Trail_Memory_* r27 = r25 - 1;
+    h = &xm->hdr3c[xm->count];
+    cur = xm->mem40 + (xm->count << xm->shift30) + xm->cur;
+    prev = cur - 1;
     if (xm->cur == 0) {
-        r27 = r27 + size;
+        prev += 1 << xm->shift30;
     }
-    MTH_tt_Vector3 tmp;
-    MTH_tt_Vector3 out0;
-    MTH_tt_Vector3 out1;
-
-    TRG_tt_XMen_Trail_* h = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + (xm->count << 6));
-    do {
-        h = (TRG_tt_XMen_Trail_*)((char*)h - 0x40);
-        r25 = r25 - size;
-        r27 = r27 - size;
+    while (h > xm->hdr3c) {
+        h--;
+        cur -= 1 << xm->shift30;
+        prev -= 1 << xm->shift30;
         if (h->state20 == 3) {
-            TRG_tt_XMen_Trail_Memory_* e = xm->mem40 + h->ring3c;
-            if (h->c24.x == e->v0.x && h->c24.y == e->v0.y && h->c24.z == e->v0.z) {
+            TRG_tt_XMen_Trail_Memory_* last = &xm->mem40[h->ring3c];
+            if (h->c24.x == last->v0.x && h->c24.y == last->v0.y && h->c24.z == last->v0.z) {
                 h->state20 = 0;
             }
-            MTH_M_VecCopy(&r25->v0, &h->c24);
-            MTH_M_VecCopy(&r25->v1, &h->c30);
+            XMEN_VecCopy(&cur->v0, &h->c24);
+            XMEN_VecCopy(&cur->v1, &h->c30);
         } else {
             if (xm->mode == 3) {
-                fn_800EC5CC(&tmp, &r27->v0, &r27->v1, 0.5f);
-                XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
-                MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.0f);
-                MTH_Vec3AddScale(&r25->v1, &out0, &out1, 0.0f);
+                fn_800EC5CC(&st_Mid, &prev->v0, &prev->v1, 0.5f);
+                XMen_GetBonePosFromNum(h, &st_Pos, &st_Dir, &st_Mid);
+                MTH_Vec3AddScale(&cur->v0, &st_Pos, &st_Dir, 0.0f);
+                MTH_Vec3AddScale(&cur->v1, &st_Pos, &st_Dir, 0.0f);
             } else if (xm->flags04 & 0x10) {
-                fn_800EC5CC(&tmp, &r27->v0, &r27->v1, 0.5f);
-                XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
-                MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.5f * -h->w04);
-                MTH_Vec3AddScale(&r25->v1, &out0, &out1, 0.5f * h->w04);
+                fn_800EC5CC(&st_Mid, &prev->v0, &prev->v1, 0.5f);
+                XMen_GetBonePosFromNum(h, &st_Pos, &st_Dir, &st_Mid);
+                MTH_Vec3AddScale(&cur->v0, &st_Pos, &st_Dir, 0.5f * -h->w04);
+                MTH_Vec3AddScale(&cur->v1, &st_Pos, &st_Dir, 0.5f * h->w04);
             } else {
-                MTH_M_VecCopy(&tmp, &r27->v0);
-                XMen_GetBonePosFromNum(h, &out0, &out1, &tmp);
-                MTH_Vec3AddScale(&r25->v0, &out0, &out1, 0.0f);
-                MTH_Vec3AddScale(&r25->v1, &out0, &out1, h->w04);
+                XMEN_VecCopy(&st_Mid, &prev->v0);
+                XMen_GetBonePosFromNum(h, &st_Pos, &st_Dir, &st_Mid);
+                MTH_Vec3AddScale(&cur->v0, &st_Pos, &st_Dir, 0.0f);
+                MTH_Vec3AddScale(&cur->v1, &st_Pos, &st_Dir, h->w04);
             }
             if (h->state20 == 2) {
-                MTH_M_VecCopy(&h->c24, &r25->v0);
-                MTH_M_VecCopy(&h->c30, &r25->v1);
-                h->ring3c = (xm->cur - 1) & (size - 1);
+                XMEN_VecCopy(&h->c24, &cur->v0);
+                XMEN_VecCopy(&h->c30, &cur->v1);
+                h->ring3c = (xm->cur - 1) & ((1 << xm->shift30) - 1);
                 h->state20 = 3;
             }
         }
-    } while (h > xm->hdr3c);
+    }
 
-    xm->cur = (xm->cur + 1) & (size - 1);
+    xm->cur++;
+    xm->cur &= (1 << xm->shift30) - 1;
     if (xm->last28 != xm->frame2c - 1) {
         xm->cur = 0;
         xm->timer20 = 1e13f;
-        TRG_tt_XMen_Trail_Memory_* fillEnd = xm->mem40 + ((xm->count << xm->shift30));
-        for (TRG_tt_XMen_Trail_Memory_* p = xm->mem40; p < fillEnd; p++) {
-            unsigned long* d = (unsigned long*)p;
-            unsigned long* s = (unsigned long*)xm->mem40;
-            d[0] = s[0];
-            d[1] = s[1];
-            d[2] = s[2];
-            d[3] = s[3];
-            d[4] = s[4];
-            d[5] = s[5];
+        end = xm->mem40 + (xm->count << xm->shift30);
+        for (p = xm->mem40; p < end; p++) {
+            src = (XMenVecCopy*)xm->mem40;
+            ((XMenVecCopy*)p)[0] = src[0];
+            ((XMenVecCopy*)p)[1] = src[1];
         }
     }
     xm->last28 = xm->frame2c;
 
     if (xm->mode == 3) {
-        unsigned long m = xm->count;
-        do {
-            m--;
-            TRG_tt_XMen_Trail_* hm = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + (m << 6));
-            TRG_tt_XMen_Trail_Memory_* base = xm->mem40 + (m << xm->shift30);
-            TRG_tt_XMen_Trail_Memory_* head = base + xm->cur;
-            // pass A: average the two vectors of every entry of this trail (flags 0x10)
-            unsigned long cnt = 1UL << xm->shift30;
-            TRG_tt_XMen_Trail_Memory_* e = base;
-            while (cnt != 0) {
-                cnt--;
+        ul_Cur = xm->cur;
+        m = xm->count;
+        while (m-- != 0) {
+            hm = &xm->hdr3c[m];
+            eA = &xm->mem40[m << xm->shift30];
+            head = eA + ul_Cur;
+            cA = 1 << xm->shift30;
+            while (cA-- != 0) {
                 if (xm->flags04 & 0x10) {
-                    fn_800EC5CC(&e->v0, &e->v0, &e->v1, 0.5f);
+                    fn_800EC5CC(&eA->v0, &eA->v0, &eA->v1, 0.5f);
                 }
-                e++;
+                eA++;
             }
-            char* cam = (char*)fn_802A2B1C(lbl_8054E194);
-            MTH_tt_Vector3 t14;
-            MTH_M_VecCopy(&t14, (MTH_tt_Vector3*)(cam + 0x20));
-            // pass B: second vector = normalised cross(camera axis, tangent)
-            cnt = 1UL << xm->shift30;
-            TRG_tt_XMen_Trail_Memory_* prev = base + ((1UL << xm->shift30) - 1);
-            e = base;
-            while (cnt != 0) {
-                cnt--;
-                MTH_tt_Vector3 t2;
-                if (e == head) {
-                    TRG_tt_XMen_Trail_Memory_* next = (cnt == 0) ? base : e + 1;
-                    fn_80010CE0(&t2, &next->v0, &e->v0);
+
+            eB = &xm->mem40[m << xm->shift30];
+            pB = &xm->mem40[(m + 1) << xm->shift30] - 1;
+            cB = 1 << xm->shift30;
+            XMEN_VecCopy(&st_Cam, (MTH_tt_Vector3*)((char*)fn_802A2B1C(lbl_8054E194) + 0x20));
+            while (cB-- != 0) {
+                if (head == eB) {
+                    if (cB != 0) {
+                        next = eB + 1;
+                    } else {
+                        next = &xm->mem40[m << xm->shift30];
+                    }
+                    fn_80010CE0(&st_Dir, &next->v0, &eB->v0);
+                    MTH_Vec3CrossProduct(&eB->v1, &st_Cam, &st_Dir);
+                    fn_80033584(&eB->v1, &eB->v1);
                 } else {
-                    fn_80010CE0(&t2, &e->v0, &prev->v0);
+                    fn_80010CE0(&st_Dir, &eB->v0, &pB->v0);
+                    MTH_Vec3CrossProduct(&eB->v1, &st_Cam, &st_Dir);
+                    fn_80033584(&eB->v1, &eB->v1);
                 }
-                MTH_Vec3CrossProduct(&e->v1, &t14, &t2);
-                fn_80033584(&e->v1, &e->v1);
-                prev = e;
-                e++;
+                pB = eB;
+                eB++;
             }
-            // pass C: offset the second vector to the trail sides
-            cnt = 1UL << xm->shift30;
-            e = base;
-            while (cnt != 0) {
-                cnt--;
+
+            eC = &xm->mem40[m << xm->shift30];
+            cC = 1 << xm->shift30;
+            while (cC-- != 0) {
                 if (xm->flags04 & 0x10) {
-                    MTH_tt_Vector3 t20;
-                    MTH_M_VecCopy(&t20, &e->v0);
-                    MTH_Vec3AddScale(&e->v0, &t20, &e->v1, 0.5f * -hm->w04);
-                    MTH_Vec3AddScale(&e->v1, &t20, &e->v1, 0.5f * hm->w04);
+                    XMEN_VecCopy(&st_Pos, &eC->v0);
+                    MTH_Vec3AddScale(&eC->v0, &st_Pos, &eC->v1, 0.5f * -hm->w04);
+                    MTH_Vec3AddScale(&eC->v1, &st_Pos, &eC->v1, 0.5f * hm->w04);
                 } else {
-                    MTH_Vec3AddScale(&e->v1, &e->v0, &e->v1, hm->w04);
+                    MTH_Vec3AddScale(&eC->v1, &eC->v0, &eC->v1, hm->w04);
                 }
-                e++;
+                eC++;
             }
-        } while (m != 0);
+        }
     }
 }

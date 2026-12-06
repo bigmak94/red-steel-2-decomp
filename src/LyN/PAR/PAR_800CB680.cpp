@@ -64,7 +64,7 @@ struct SCR_tt_ComChannel_ {
 struct SCR_tt_ComSortEntry_ { unsigned long key; SCR_tt_ComPair_* pair; };
 
 struct SCR_ComCbInfo_ {
-    unsigned long result;          // +0x00
+    long result;                   // +0x00
     unsigned long value;           // +0x04
     unsigned long chan;            // +0x08
     char pad0C[8];
@@ -91,7 +91,7 @@ extern "C" void fn_80025170(void* p);
 extern "C" void fn_80025B18(void* table, long key, void* entry);
 extern "C" long fn_8007E2C0();
 extern "C" float fn_8007F238();
-extern "C" unsigned long fn_80076DE4(void* universe, void* list, unsigned long v, unsigned short n);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern void* lbl_8054DDF0;
 extern void* lbl_8054DD84;
 extern unsigned long lbl_8054DE20;
@@ -110,6 +110,10 @@ extern "C" SCR_tt_ComLink_* fn_800CBAFC(float timer, void* owner, SCR_tt_ComChan
                                         unsigned long chan, unsigned long limit, unsigned long value);
 extern "C" void* fn_800CC538(long n);
 
+// Script-VM pointer-cursor take: resolve a packed modifier handle (bit 0 set) through fn_80076DE4, then read the
+// cursor at +0x2380C and advance it to +0x23810.
+#define SCR_TAKE_POP(CUR) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,                 *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,                 *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     CUR = *(void**)((char*)lbl_8054DDF0 + 0x2380c);     *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
+
 // ---- 0x800CB680: SCR_ComFirstInit()
 void SCR_ComFirstInit() {
     memset(lbl_804AEF48, 0, 0x1C00);
@@ -118,14 +122,15 @@ void SCR_ComFirstInit() {
 }
 
 // ---- 0x800CB6C8: SCR_ComReinit()
-// NONMATCHING: 90.0% register allocation of the loop counters and base pointers (control flow and calls match)
 void SCR_ComReinit() {
-    for (unsigned long i = 0; i < 0x80; i++) {
-        SCR_tt_ComChannel_* b = &lbl_804B0B58[i];
-        for (unsigned long k = 0; k < b->count; k++) {
-            fn_800403C4(lbl_804A807C, b->links[k].pair);
+    unsigned long i;
+    unsigned long k;
+    TOOsarray* s;
+    for (i = 0; i < 0x80; i++) {
+        for (k = 0; k < lbl_804B0B58[i].count; k++) {
+            fn_800403C4(lbl_804A807C, lbl_804B0B58[i].links[k].pair);
         }
-        for (unsigned long k = 0; k < lbl_804AEF48[i].count; k++) {
+        for (k = 0; k < lbl_804AEF48[i].count; k++) {
             SCR_tt_ComPair_* p = lbl_804AEF48[i].links[k].sub;
             while (p != 0) {
                 SCR_tt_ComPair_* nx = p->next;
@@ -133,23 +138,22 @@ void SCR_ComReinit() {
                 p = nx;
             }
         }
-        SCR_tt_ComChannel_* a = &lbl_804AEF48[i];
-        fn_800403C4(lbl_804A807C, a->links);
-        fn_800403C4(lbl_804A807C, b->links);
-        TOOsarray* s = &a->sarr;
+        fn_800403C4(lbl_804A807C, lbl_804AEF48[i].links);
+        fn_800403C4(lbl_804A807C, lbl_804B0B58[i].links);
+        s = &lbl_804AEF48[i].sarr;
         fn_80025120(s);
-        memset(a, 0, 0x38);
-        memset(b, 0, 0x38);
+        memset(&lbl_804AEF48[i], 0, 0x38);
+        memset(&lbl_804B0B58[i], 0, 0x38);
         fn_800258C0(s, 4, 0x64, 0);
         s->SetFastMode(1);
-        a->sarr.isFloat = 1;
-        a->grow = 200;
-        b->grow = 200;
+        lbl_804AEF48[i].sarr.isFloat = 1;
+        lbl_804AEF48[i].grow = 200;
+        lbl_804B0B58[i].grow = 200;
     }
 }
 
 // ---- 0x800CB81C: SCR_ComLinkIDIsValid(id, checkChannel)
-// NONMATCHING: 98.5% the first table's stamp test is laid out as a shared-tail branch (one extra b)
+// NONMATCHING: 98.5% logic verified; the target keeps a dead "b" after the first table's stamp-mismatch return
 long SCR_ComLinkIDIsValid(SCR_tt_ComLinkID_* id, unsigned long checkChannel) {
     if (id == 0) return 0;
     if (id->head == 0) return 0;
@@ -205,7 +209,6 @@ void SCR_InitLinkID(SCR_tt_ComLink_* l, SCR_tt_ComLinkID_* id) {
 }
 
 // ---- 0x800CBAFC: append or reuse a link in a channel (returns the link)
-// NONMATCHING: 92.0% the target keeps a dead l = 0 init and orders the free-list load differently; logic matches
 extern "C" SCR_tt_ComLink_* fn_800CBAFC(float timer, void* owner, SCR_tt_ComChannel_* table, SCR_tt_ComLinkID_* id,
                                         unsigned long chan, unsigned long limit, unsigned long value) {
     if (SCR_ComLinkIDIsValid(id, 1)) {
@@ -219,19 +222,17 @@ extern "C" SCR_tt_ComLink_* fn_800CBAFC(float timer, void* owner, SCR_tt_ComChan
     if (ch->freeList != 0) {
         l = ch->freeList;
         ch->freeList = l->next;
-    } else if (ch->count == ch->cap && ch->count == 0) {
-        ch->cap = (unsigned short)(ch->cap + ch->grow);
-        ch->links = (SCR_tt_ComLink_*)fn_800404E8(lbl_804A807C, ch->links, ch->cap * 0x2C);
-        memset(&ch->links[ch->count], 0, (ch->cap - ch->count) * 0x2C);
-        // the target repeats the append tail after the realloc (tail duplicated by the compiler)
-        unsigned short old = ch->count;
-        ch->count = (unsigned short)(old + 1);
-        l = &ch->links[old];
-        l->id.index = (unsigned short)(ch->count - 1);
+    } else if (ch->count == ch->cap) {
+        // only an empty channel grows: a full non-empty channel leaves l = 0 (engine bug, see report)
+        if (ch->count == 0) {
+            ch->cap = (unsigned short)(ch->cap + ch->grow);
+            ch->links = (SCR_tt_ComLink_*)fn_800404E8(lbl_804A807C, ch->links, ch->cap * 0x2C);
+            memset(&ch->links[ch->count], 0, (ch->cap - ch->count) * 0x2C);
+            l = &ch->links[ch->count++];
+            l->id.index = (unsigned short)(ch->count - 1);
+        }
     } else {
-        unsigned short old = ch->count;
-        ch->count = (unsigned short)(old + 1);
-        l = &ch->links[old];
+        l = &ch->links[ch->count++];
         l->id.index = (unsigned short)(ch->count - 1);
     }
     unsigned long st = ch->stamp;
@@ -265,175 +266,172 @@ void SCR_ComKillLink(SCR_tt_ComLink_* l) {
 }
 
 // ---- 0x800CBD30: SCR_ComUpdateDecide(chan)
-// NONMATCHING: 87.9% kill blocks and pair update order match; register allocation and tail layout differ
 void SCR_ComUpdateDecide(unsigned long chan) {
-    SCR_tt_ComChannel_* a = &lbl_804AEF48[chan];
-    if (a->sarr.count == 0) return;
+    SCR_tt_ComChannel_* a;
+    TOOsarray* s;
+    SCR_tt_ComPair_* pr;
+    SCR_tt_ComLink_* lb;
+    SCR_tt_ComLink_* la;
+    long i;
+    if (lbl_804AEF48[chan].sarr.count == 0) return;
+    a = &lbl_804AEF48[chan];
     a->sarr.SetFastMode(0);
-    long i = (long)a->sarr.count - 1;
-    for (; i >= 0; i--) {
-        SCR_tt_ComSortEntry_* e = (SCR_tt_ComSortEntry_*)((char*)a->sarr.data + i * a->sarr.stride);
-        SCR_tt_ComPair_* pr = e->pair;
+    for (i = (long)a->sarr.count - 1; i >= 0; i--) {
+        pr = ((SCR_tt_ComSortEntry_*)((char*)a->sarr.data + i * a->sarr.stride))->pair;
         if ((pr->idB.head & 0xFF00) != 0) {
             fn_800403C4(lbl_804A807C, pr);
             continue;
         }
-        SCR_tt_ComLink_* la = SCR_GetComLinkP(&pr->idA);
+        la = SCR_GetComLinkP(&pr->idA);
         if (la == 0 || la->sub == 0) {
             fn_800403C4(lbl_804A807C, pr);
             continue;
         }
-        SCR_tt_ComLink_* lb = SCR_GetComLinkP(&pr->idB);
+        lb = SCR_GetComLinkP(&pr->idB);
         if (lb == 0) {
             fn_800403C4(lbl_804A807C, pr);
             continue;
         }
-        if (SCR_b_LinkIsValid(lb) || SCR_b_LinkIsValid(la)) {
-            fn_800403C4(lbl_804A807C, pr);
-            continue;
-        }
-        SCR_tt_ComPair_* keep = pr;
-        if (la->pair != 0 && SCR_GetComLinkP((SCR_tt_ComLinkID_*)((char*)la->pair + 8)) == lb) {
-            keep = la->pair;
+        if (!SCR_b_LinkIsValid(lb) && !SCR_b_LinkIsValid(la)) {
+            if (la->pair != 0 && lb == SCR_GetComLinkP((SCR_tt_ComLinkID_*)((char*)la->pair + 8))) {
+                pr = la->pair;
+            } else {
+                SCR_ComKillLink(la);
+                SCR_ComKillLink(lb);
+                la->pair = pr;
+                lb->pair = pr;
+            }
+            la->pair->f14 = lb->timer;
+            la->pair->f18 = pr->f18;
         } else {
-            SCR_ComKillLink(la);
-            SCR_ComKillLink(lb);
-            la->pair = pr;
-            lb->pair = pr;
+            fn_800403C4(lbl_804A807C, pr);
         }
-        la->pair->f14 = lb->timer;
-        la->pair->f18 = keep->f18;
     }
     for (SCR_tt_ComLink_* l = lbl_804AEF48[chan].active; l != 0; l = l->next) {
         l->sub = 0;
     }
-    fn_80025170(&lbl_804AEF48[chan].sarr);
-    lbl_804AEF48[chan].sarr.SetFastMode(1);
+    s = &a->sarr;
+    fn_80025170(s);
+    s->SetFastMode(1);
 }
 
 // ---- 0x800CBEE8: SCR_ComUpdate()
-// NONMATCHING: 86.3% control flow and all calls match the asm; register allocation, one extra block layout and the reload of dz differ
 void SCR_ComUpdate() {
+    MTH_tt_Vector3 diff;
+    register MTH_tt_Vector3* _d;
+    SCR_tt_ComChannel_* a;
+    unsigned long chan;
+    SCR_tt_ComChannel_* b;
+    SCR_tt_ComLink_* link;
+    SCR_tt_ComLink_* prev;
+    SCR_tt_ComLink_* next;
+    SCR_tt_ComLink_* aLink;
+    int found;
+    unsigned long counter;
+    SCR_tt_ComPair_* node;
     memset(&lbl_804AEEB0, 0, 0x8C);
-    for (unsigned long chan = 0; chan < 0x80; chan++) {
-        SCR_tt_ComChannel_* b = &lbl_804B0B58[chan];
-        SCR_tt_ComChannel_* a = &lbl_804AEF48[chan];
-        SCR_tt_ComLink_* prev = 0;
-        SCR_tt_ComLink_* link = b->active;
-        while (link != 0) {
-            SCR_tt_ComLink_* next = link->next;
-            if (link->flags & 1) {
-                SCR_ComKillLink(link);
-                if (prev != 0) {
-                    prev->next = link->next;
-                } else {
-                    b->active = link->next;
-                }
-                link->next = b->freeList;
-                link->flags = (unsigned short)(link->flags | 2);
-                b->freeList = link;
-                link = next;
-                continue;
-            }
-            link->flags = (unsigned short)(link->flags | 1);
-            prev = link;
-            SCR_tt_ComPair_* pair = link->pair;
-            int skip = 0;
-            if (pair != 0) {
-                if (link->timer <= 0.0f) {
-                    skip = 1;
-                } else if (pair->f14 > 0.0f) {
-                    pair->f14 = pair->f14 - lbl_8054DBB8;
-                    if (pair->f14 > 0.0f) skip = 1;
-                }
-            }
-            if (!skip) {
-                SCR_tt_ComLink_* aLink = a->active;
-                unsigned long counter = 0;
-                while (aLink != 0) {
-                    SCR_tt_ComLink_* nextA = aLink->next;
-                    if (link->tag != 0 && (unsigned long)aLink->p8 != link->tag) {
-                        aLink = nextA;
-                        continue;
-                    }
-                    if (aLink->pair != 0 && SCR_b_LinkIsValid(
-                            SCR_GetComLinkP((SCR_tt_ComLinkID_*)aLink->pair))) {
-                        link->p10 = (unsigned long)SCR_GetComLinkP(
-                            (SCR_tt_ComLinkID_*)aLink->pair)->p8;
-                        aLink = nextA;
-                        continue;
-                    }
-                    SCR_tt_ComPair_* node = aLink->sub;
-                    int found = 0;
-                    while (node != 0) {
-                        if (SCR_GetComLinkP_nochannel((SCR_tt_ComLinkID_*)node) == link) {
-                            found = 1;
-                            break;
-                        }
-                        node = node->next;
-                    }
-                    int go = 1;
-                    if (found) {
-                        if (*(unsigned long*)&node->f18 != 0xFFFFFFFF) go = 0;
+    for (chan = 0; chan < 0x80; chan++) {
+        b = &lbl_804B0B58[chan];
+        link = b->active;
+        if (link != 0) {
+            a = &lbl_804AEF48[chan];
+            prev = 0;
+            for (; link != 0; link = next) {
+                next = link->next;
+                if (link->flags & 1) {
+                    SCR_ComKillLink(link);
+                    if (prev != 0) {
+                        prev->next = link->next;
                     } else {
-                        unsigned long* t = fn_802CC540(0);
-                        unsigned long idx = 0;
-                        if (t != 0) idx = t[*(unsigned long*)(lbl_804A807C + 0x388)];
-                        void* user = *(void**)(lbl_804A807C + idx * 0x2C + 0x3C);
-                        node = (SCR_tt_ComPair_*)fn_800400DC(lbl_804A807C, 0x1C, user);
-                        SCR_InitLinkID(aLink, (SCR_tt_ComLinkID_*)((char*)node + 8));
-                        SCR_InitLinkID(link, (SCR_tt_ComLinkID_*)node);
+                        b->active = link->next;
                     }
-                    if (go) {
+                    link->next = b->freeList;
+                    link->flags = (unsigned short)(link->flags | 2);
+                    b->freeList = link;
+                    continue;
+                }
+                link->flags = (unsigned short)(link->flags | 1);
+                prev = link;
+                if (link->pair != 0) {
+                    if (!(link->timer > 0.0f)) continue;
+                    if (link->pair->f14 > 0.0f) {
+                        link->pair->f14 = link->pair->f14 - lbl_8054DBB8;
+                        if (link->pair->f14 > 0.0f) continue;
+                    }
+                }
+                aLink = a->active;
+                if (aLink != 0) {
+                    counter = 0;
+                    for (; aLink != 0; aLink = aLink->next) {
+                        if (link->tag != 0 && (unsigned long)aLink->p8 != link->tag) continue;
+                        if (aLink->pair != 0 &&
+                            SCR_b_LinkIsValid(SCR_GetComLinkP((SCR_tt_ComLinkID_*)aLink->pair))) {
+                            link->p10 = (unsigned long)SCR_GetComLinkP((SCR_tt_ComLinkID_*)aLink->pair)->p8;
+                            continue;
+                        }
+                        found = 0;
+                        for (node = aLink->sub; node != 0; node = node->next) {
+                            if (SCR_GetComLinkP_nochannel((SCR_tt_ComLinkID_*)node) == link) {
+                                found = 1;
+                                break;
+                            }
+                        }
+                        if (found) {
+                            if (*(unsigned long*)&node->f18 != 0xFFFFFFFF) continue;
+                        } else {
+                            unsigned long* t = fn_802CC540(0);
+                            node = (SCR_tt_ComPair_*)fn_800400DC(lbl_804A807C, 0x1C,
+                                ((void**)(lbl_804A807C + 0x3C))[(t != 0 ? t[*(unsigned long*)(lbl_804A807C + 0x388)] : 0) * 11]);
+                            SCR_InitLinkID(aLink, (SCR_tt_ComLinkID_*)((char*)node + 8));
+                            SCR_InitLinkID(link, (SCR_tt_ComLinkID_*)node);
+                        }
                         counter++;
                         node->f14 = link->timer;
                         MTH_tt_Vector3* v1 = ((OBJ*)*(void**)((char*)aLink->p8 + 0x18))->pt_GetTranslation(1);
                         MTH_tt_Vector3* v2 = ((OBJ*)*(void**)((char*)link->p8 + 0x18))->pt_GetTranslation(1);
-                        MTH_tt_Vector3 diff;
-                        register const MTH_tt_Vector3* _v1 = v1;
-                        register const MTH_tt_Vector3* _v2 = v2;
-                        register MTH_tt_Vector3* _d = &diff;
-                        register float p0;
-                        register float p1;
-                        register float p2;
-                        register float sq;
-                        asm {
-                            psq_l p0, 0(_v2), 0, 0
-                            psq_l p1, 0(_v1), 0, 0
-                            ps_sub p0, p0, p1
-                            psq_st p0, 0(_d), 0, 0
-                            psq_l p2, 8(_v2), 1, 0
-                            psq_l p1, 8(_v1), 1, 0
-                            ps_sub p2, p2, p1
-                            psq_st p2, 8(_d), 1, 0
-                            ps_mul sq, p0, p0
-                            ps_madd p2, p2, p2, sq
-                            ps_sum0 sq, p2, sq, sq
+                        {
+                            register const MTH_tt_Vector3* _v1 = v1;
+                            register const MTH_tt_Vector3* _v2 = v2;
+                            _d = &diff;
+                            register float t1; register float z; register float xy;
+                            asm {
+                                psq_l xy, 0(_v2), 0, 0
+                                psq_l t1, 0(_v1), 0, 0
+                                psq_l z, 8(_v2), 1, 0
+                                ps_sub xy, xy, t1
+                                psq_l t1, 8(_v1), 1, 0
+                                ps_sub t1, z, t1
+                                psq_st xy, 0(_d), 0, 0
+                                ps_mul z, xy, xy
+                                psq_st t1, 8(_d), 1, 0
+                                lfs t1, 8(_d)
+                                ps_madd t1, t1, t1, z
+                                ps_sum0 t1, t1, z, z
+                            }
+                            node->f18 = 1.0f / (0.01f + t1);
                         }
-                        node->f18 = 1.0f / (0.01f + sq);
-                        SCR_ComCbInfo_* info = &lbl_804AEEB0;
-                        info->f14 = node->f18;
-                        info->result = 1;
-                        info->value = aLink->value;
-                        info->chan = aLink->id.head & 0xFF;
-                        info->owner = (unsigned long)link->p8;
-                        ((MDF*)aLink->p8)->CallCallback(0x3E80000, info);
-                        if (info->result == 0) {
+                        lbl_804AEEB0.f14 = node->f18;
+                        lbl_804AEEB0.result = 1;
+                        lbl_804AEEB0.value = aLink->value;
+                        lbl_804AEEB0.chan = aLink->id.head & 0xFF;
+                        lbl_804AEEB0.owner = (unsigned long)link->p8;
+                        ((MDF*)aLink->p8)->CallCallback(0x3E80000, &lbl_804AEEB0);
+                        if (lbl_804AEEB0.result == 0) {
                             node->idB.head = (unsigned short)(node->idB.head | 0xFF00);
                         } else {
-                            info->result = 1;
-                            info->value = link->value;
-                            info->chan = link->id.head & 0xFF;
-                            info->owner = (unsigned long)aLink->p8;
-                            ((MDF*)link->p8)->CallCallback(0x3E90000, info);
-                            if (info->result == 0) {
+                            lbl_804AEEB0.result = 1;
+                            lbl_804AEEB0.value = link->value;
+                            lbl_804AEEB0.chan = link->id.head & 0xFF;
+                            lbl_804AEEB0.owner = (unsigned long)aLink->p8;
+                            ((MDF*)link->p8)->CallCallback(0x3E90000, &lbl_804AEEB0);
+                            if (lbl_804AEEB0.result == 0) {
                                 node->idB.head = (unsigned short)(node->idB.head | 0xFF00);
                             }
                         }
-                        if (info->result == 2) {
+                        if (lbl_804AEEB0.result == 2) {
                             *(unsigned long*)&node->f18 = 0xFFFFFFFF;
                         } else {
-                            node->f18 = info->f14;
+                            node->f18 = lbl_804AEEB0.f14;
                         }
                         a->flags = a->flags & ~1;
                         if (!found) {
@@ -447,62 +445,50 @@ void SCR_ComUpdate() {
                         }
                         if (counter >= link->limit) break;
                     }
-                    aLink = nextA;
                 }
             }
-            link = next;
         }
         // second pass: the A channel's active links
-        SCR_tt_ComLink_* cur = a->active;
-        SCR_tt_ComLink_* prevA = 0;
-        while (cur != 0) {
-            SCR_tt_ComLink_* nx = cur->next;
-            if (cur->flags & 1) {
-                SCR_ComKillLink(cur);
-                if (prevA != 0) {
-                    prevA->next = cur->next;
+        SCR_tt_ComLink_* prevA;
+        SCR_tt_ComLink_* nx;
+        SCR_tt_ComLink_* cur;
+        SCR_tt_ComChannel_* a2 = &lbl_804AEF48[chan];
+        cur = a2->active;
+        if (cur != 0) {
+            prevA = 0;
+            for (; cur != 0; cur = nx) {
+                nx = cur->next;
+                if (cur->flags & 1) {
+                    SCR_ComKillLink(cur);
+                    if (prevA != 0) {
+                        prevA->next = cur->next;
+                    } else {
+                        a2->active = cur->next;
+                    }
+                    cur->next = a2->freeList;
+                    cur->flags = (unsigned short)(cur->flags | 2);
+                    a2->freeList = cur;
+                    for (SCR_tt_ComPair_* p = cur->sub; p != 0; p = p->next) {
+                        p->idB.head = (unsigned short)(p->idB.head | 0xFF00);
+                    }
+                    cur->sub = 0;
                 } else {
-                    a->active = cur->next;
+                    cur->flags = (unsigned short)(cur->flags | 1);
+                    prevA = cur;
                 }
-                cur->next = a->freeList;
-                cur->flags = (unsigned short)(cur->flags | 2);
-                a->freeList = cur;
-                for (SCR_tt_ComPair_* p = cur->sub; p != 0; p = p->next) {
-                    p->idB.head = (unsigned short)(p->idB.head | 0xFF00);
-                }
-                cur->sub = 0;
-            } else {
-                cur->flags = (unsigned short)(cur->flags | 1);
-                prevA = cur;
             }
-            cur = nx;
         }
-        if ((a->flags & 1) != 0 || (a->sarr.limit != 0 && a->sarr.count >= a->sarr.limit)) {
+        if ((a2->flags & 1) != 0 || (a2->sarr.limit != 0 && a2->sarr.count >= a2->sarr.limit)) {
             SCR_ComUpdateDecide(chan);
         }
-        a->flags = (unsigned short)(a->flags | 1);
+        a2->flags = (unsigned short)(a2->flags | 1);
     }
 }
 
-// ---- 0x800CC42C: script native (pops tag, value, chan; appends a link to table A)
-// NONMATCHING: 89.3% register allocation of the pops/NET cursor loads
+// ---- 0x800CC42C: script native (owner from the pointer cursor; pops value, chan, ID; appends/reuses a link in table A)
 extern "C" char* fn_800CC42C(char* pc) {
-    char* ctx = (char*)lbl_8054DDF0;
-    unsigned long v = *(unsigned long*)(ctx + 0x2380C);
-    if (v & 1) {
-        if (v & 0x10000) {
-            char* u = (char*)lbl_8054DD84;
-            unsigned long c = fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (v & 0xFFFF0000) >> 17,
-                                          (unsigned short)((v & 0xFFFF) >> 1));
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = c;
-        } else {
-            unsigned long c = fn_80076DE4(lbl_8054DD84, *(char**)(ctx + 0x23804) + 0x2C,
-                                          (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = c;
-        }
-    }
-    void* rec = (void*)*(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
+    void* rec;
+    SCR_TAKE_POP(rec);
     long value = fn_8007E2C0();
     long chan = fn_8007E2C0();
     void* id = fn_800CC538(8);
@@ -519,28 +505,14 @@ extern "C" void* fn_800CC538(long n) {
 }
 
 // ---- 0x800CC560: script native (as fn_800CC42C but with a float timer, table B)
-// NONMATCHING: 89.6% register allocation of the pops/NET cursor loads
 extern "C" char* fn_800CC560(char* pc) {
-    char* ctx = (char*)lbl_8054DDF0;
-    unsigned long v = *(unsigned long*)(ctx + 0x2380C);
-    if (v & 1) {
-        if (v & 0x10000) {
-            char* u = (char*)lbl_8054DD84;
-            unsigned long c = fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (v & 0xFFFF0000) >> 17,
-                                          (unsigned short)((v & 0xFFFF) >> 1));
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = c;
-        } else {
-            unsigned long c = fn_80076DE4(lbl_8054DD84, *(char**)(ctx + 0x23804) + 0x2C,
-                                          (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = c;
-        }
-    }
-    void* rec = (void*)*(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    long a = fn_8007E2C0();
+    void* rec;
+    SCR_TAKE_POP(rec);
+    long c, b, a;
+    a = fn_8007E2C0();
     float timer = fn_8007F238();
-    long b = fn_8007E2C0();
-    long c = fn_8007E2C0();
+    b = fn_8007E2C0();
+    c = fn_8007E2C0();
     void* id = fn_800CC538(8);
     fn_800CBAFC(timer, rec, lbl_804B0B58, (SCR_tt_ComLinkID_*)id, c, b, a);
     return pc + 4;

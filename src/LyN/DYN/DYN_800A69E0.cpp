@@ -363,7 +363,6 @@ void DYN::InitSnP() {
     if (RegisterToSnPIfApplyable()) ABBoxCoords();
 }
 
-// NONMATCHING: 87.9% noFlag computed after the call and loop register set differ; logic verified
 void DYN::ABBoxCoords() {
     MTH_tt_Box acc;
     MTH_tt_Box t;
@@ -375,17 +374,15 @@ void DYN::ABBoxCoords() {
         fn_80017540(&acc.min, 100.0f, 100.0f, 100.0f);
         fn_80017540(&acc.max, -100.0f, -100.0f, -100.0f);
         for (unsigned long i = 0; i < (unsigned long)nShapes; i++) {
-            DYN_Shape_* s = &shapes[i];
-            unsigned long noFlag = (s->flags & 1) == 0;
-            switch (s->type) {
+            switch (shapes[i].type) {
             case 0:
-                MTH_ComputeAABoxSphere((MTH_tt_Sphere*)((char*)&shapes[i] + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
+                MTH_ComputeAABoxSphere((MTH_tt_Sphere*)((char*)&shapes[i] + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), (shapes[i].flags & 1) ? 0 : 1);
                 break;
             case 2:
-                MTH_ComputeAABoxEllipse((MTH_tt_Ellipse*)((char*)&shapes[i] + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
+                MTH_ComputeAABoxEllipse((MTH_tt_Ellipse*)((char*)&shapes[i] + 4), &t, (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), (shapes[i].flags & 1) ? 0 : 1);
                 break;
             case 1:
-                MTH_ComputeAABoxBox((const MTH_tt_Box*)((char*)&shapes[i] + 4), &t, (const MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), noFlag);
+                MTH_ComputeAABoxBox((const MTH_tt_Box*)((char*)&shapes[i] + 4), &t, (const MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), (shapes[i].flags & 1) ? 0 : 1);
                 break;
             default:
                 fn_80017540(&t.a, 0.0f, 0.0f, 0.0f);

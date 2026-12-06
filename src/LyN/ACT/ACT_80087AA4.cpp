@@ -38,7 +38,7 @@ extern "C" void fn_80087920(char*);
 extern "C" void fn_800886E0(char*, unsigned long);
 extern "C" void fn_80088604(char*, char*, unsigned long);
 extern "C" void fn_800886B4(char*, unsigned long);
-extern "C" void fn_8008851C(char*, char*, unsigned long, unsigned long);
+extern "C" void fn_8008851C(char*, char*, unsigned long, unsigned short);
 extern "C" void fn_801210A4(char*);
 extern "C" void fn_80088398(char*);
 extern "C" void fn_80083A44(char*, unsigned long, unsigned long, unsigned long);
@@ -47,7 +47,7 @@ extern "C" void fn_8012107C(char*, char*, char*, unsigned long);
 extern "C" void fn_80087DB8(char*);
 extern "C" long fn_80087E78(char*, unsigned long);
 extern "C" long fn_80031E0C(char*);
-extern "C" long fn_800865D8(char*);
+extern "C" long fn_800865D8(char*, long);
 extern "C" void* fn_800CA5F4(char*, unsigned short, unsigned short);
 extern "C" char* fn_80196688(char*, unsigned long);
 extern "C" float fn_80196C68(char*, char*, unsigned long);
@@ -381,56 +381,45 @@ extern "C" void fn_80088398(char* self) {
 }
 
 // ---- 0x800883DC: find the matching record for slot idx (returns a pointer or 0)
-// NONMATCHING: 86% early-exit branch polarity (target: bne to the zero exit) and register allocation
 extern "C" char* fn_800883DC(char* self, unsigned long idx, unsigned long c, unsigned long mask) {
-    char* S;
+    char* S = ((char**)(self + 0x30))[idx];
     char* K;
     char* M;
     char* r;
-    if (mask & 4) {
-        r = 0;
-        goto END;
-    }
-    S = PTR(self, 0x30 + 4 * idx);
-    if (U16(S, 0x48) == 0xFFFF) {
-        r = 0;
-        goto END;
-    }
+    if ((mask & 4) || U16(S, 0x48) == 0xFFFF) return 0;
     K = ((char**)PTR(self, 0x20))[U16(S, 0x48)];
     M = PTR(S, 0x1B0);
-    if (fn_800865D8(self)) {
+    if (fn_800865D8(self, idx)) {
         U8(S, 0x4A) = (unsigned char)(U8(K, 0x140) - 1);
     }
     r = (char*)fn_800CA5F4(K, U8(S, 0x4A), (unsigned short)c);
-    if (r != 0) goto END;
-    if (M != 0 && U16(S, 0x1B4) == 0xFFFF && (U8(M, 5) & 0x10) == 0) goto END;
-    r = (char*)fn_800CA5F4(((char**)PTR(self, 0x20))[U16(S, 0x48)], U8(S, 0x4A), 0xFFFE);
-    if (r != 0) goto END;
-    r = (char*)fn_800CA5F4(((char**)PTR(self, 0x20))[(unsigned short)c], 0, 0xFFFF);
-    if (r != 0 && r == M) r = 0;
-    if (r != 0) goto END;
-    r = 0;
-    if (U8(self, 0xE0) != 0) r = self + 0xDC;
-END:
+    if (r == 0 && (M == 0 || U16(S, 0x1B4) != 0xFFFF || (U8(M, 5) & 0x10) != 0)) {
+        r = (char*)fn_800CA5F4(((char**)PTR(self, 0x20))[U16(S, 0x48)], U8(S, 0x4A), 0xFFFE);
+        if (r == 0) {
+            r = (char*)fn_800CA5F4(((char**)PTR(self, 0x20))[(unsigned short)c], 0, 0xFFFF);
+            if (r != 0 && r == M) r = 0;
+            if (r == 0 && U8(self, 0xE0) != 0) r = self + 0xDC;
+        }
+    }
     return r;
 }
 
 // ---- 0x8008851C: append (b, c, d) to the entry list of slot c (grows by 5 entries)
-// NONMATCHING: 82% register allocation of the append path
-extern "C" void fn_8008851C(char* a, char* b, unsigned long c, unsigned long d) {
-    char* S;
+struct ACT_Entry_ { unsigned short kind; unsigned short index; char* owner; };
+struct ACT_Slot_ { char pad[0x34]; ACT_Entry_* entries; unsigned long count; };
+extern "C" void fn_8008851C(char* a, char* b, unsigned long c, unsigned short d) {
+    ACT_Slot_* S;
     if (b == 0) return;
-    S = PTR(a, 0x30 + 4 * c);
-    if (U32(S, 0x34) == 0) {
-        U32(S, 0x34) = (unsigned long)fn_8001CBD8(lbl_804A807C, 0x28);
-        U32(S, 0x38) = 0;
-    } else if (U32(S, 0x38) % 5 == 0) {
-        U32(S, 0x34) = (unsigned long)fn_800404E8(lbl_804A807C, (void*)U32(S, 0x34), (U32(S, 0x38) + 5) << 3);
+    S = ((ACT_Slot_**)(a + 0x30))[c];
+    if (S->entries == 0) {
+        S->entries = (ACT_Entry_*)fn_8001CBD8(lbl_804A807C, 0x28);
+        S->count = 0;
+    } else if (S->count % 5 == 0) {
+        S->entries = (ACT_Entry_*)fn_800404E8(lbl_804A807C, S->entries, (S->count + 5) << 3);
     }
-    U32(ACT_ENDE(S), 4) = (unsigned long)b;
-    U16(ACT_ENDE(S), 2) = (unsigned short)c;
-    U16(ACT_ENDE(S), 0) = (unsigned short)d;
-    U32(S, 0x38) = U32(S, 0x38) + 1;
+    S->entries[S->count].owner = b;
+    S->entries[S->count].index = c;
+    S->entries[S->count++].kind = d;
 }
 
 // ---- 0x80088604: remove the first entry of slot idx of owner whose pointer is key (swap-with-last)

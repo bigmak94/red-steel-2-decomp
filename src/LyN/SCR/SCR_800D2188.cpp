@@ -10,7 +10,7 @@ extern "C" float fn_8007F238();                      // VM pop (float)
 extern "C" void fn_8007E434(long v);                 // VM push (long)
 extern "C" void fn_8007F298(float v);                // VM push (float)
 extern "C" void* fn_800CC538(unsigned long n);       // resolves a pointer for popproc-style handlers
-extern "C" unsigned long fn_80076DE4(void* universe, unsigned long a, unsigned long b, unsigned short c);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void fn_800403C4(void* heap, void* p);
 
 void SCR_Push(const void* p, unsigned long n);
@@ -80,7 +80,7 @@ template TOOvector<SCR_tt_Model_*, unsigned long, 0>::~TOOvector();
 // ---- ultras family: pop a value into the context, call the universe helper with mode N ----
 unsigned long* SCR_eval_KEYWORD_ultras(unsigned long* pc) {
     SCR_CTX_W(0x23804) = fn_8007E2C0();
-    unsigned long r = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, 0, 0);
+    unsigned long r = fn_80076DE4(lbl_8054DD84, (void*)(SCR_CTX_W(0x23804) + 0x2C), 0, 0);
     pc[1] = r;
     SCR_CTX_W(0x2380C) = r;
     return pc + 2;
@@ -88,7 +88,7 @@ unsigned long* SCR_eval_KEYWORD_ultras(unsigned long* pc) {
 
 unsigned long* SCR_eval_KEYWORD_ultras1(unsigned long* pc) {
     SCR_CTX_W(0x23804) = fn_8007E2C0();
-    unsigned long r = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, 0, 1);
+    unsigned long r = fn_80076DE4(lbl_8054DD84, (void*)(SCR_CTX_W(0x23804) + 0x2C), 0, 1);
     pc[1] = r;
     SCR_CTX_W(0x2380C) = r;
     return pc + 2;
@@ -96,7 +96,7 @@ unsigned long* SCR_eval_KEYWORD_ultras1(unsigned long* pc) {
 
 unsigned long* SCR_eval_KEYWORD_ultras2(unsigned long* pc) {
     SCR_CTX_W(0x23804) = fn_8007E2C0();
-    unsigned long r = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, 0, 2);
+    unsigned long r = fn_80076DE4(lbl_8054DD84, (void*)(SCR_CTX_W(0x23804) + 0x2C), 0, 2);
     pc[1] = r;
     SCR_CTX_W(0x2380C) = r;
     return pc + 2;
@@ -104,7 +104,7 @@ unsigned long* SCR_eval_KEYWORD_ultras2(unsigned long* pc) {
 
 unsigned long* SCR_eval_KEYWORD_ultras3(unsigned long* pc) {
     SCR_CTX_W(0x23804) = fn_8007E2C0();
-    unsigned long r = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, 0, 3);
+    unsigned long r = fn_80076DE4(lbl_8054DD84, (void*)(SCR_CTX_W(0x23804) + 0x2C), 0, 3);
     pc[1] = r;
     SCR_CTX_W(0x2380C) = r;
     return pc + 2;
@@ -117,7 +117,6 @@ extern "C" unsigned long* fn_800D23B0(unsigned long* pc) {
 
 // Pops a value word-pointer from the VM stack; a flagged word (bit 0) is resolved through the universe
 // (bit 16 set: via the universe's table at +0xC) or the context (bit 16 clear), then stored to 0x2380C.
-// NONMATCHING: 95.6% register allocation / evaluation order of the universe-path arguments
 extern "C" unsigned long* fn_800D23EC(unsigned long* pc) {
     lbl_8054DE20 = lbl_8054DE20 - 4;
     lbl_8054DE24 = lbl_8054DE24 - 1;
@@ -126,28 +125,26 @@ extern "C" unsigned long* fn_800D23EC(unsigned long* pc) {
     if (r & 1) {
         if (r & 0x10000) {
             char* u = (char*)lbl_8054DD84;
-            r = fn_80076DE4(u, (unsigned long)(*(char**)(u + 0xC) + 0x18), (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            r = fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         } else {
-            r = fn_80076DE4(lbl_8054DD84, SCR_CTX_W(0x23804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            r = fn_80076DE4(lbl_8054DD84, (void*)(SCR_CTX_W(0x23804) + 0x2C), (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         }
     }
     SCR_CTX_W(0x2380C) = r;
     return pc + 1;
 }
 
-// Same resolution as fn_800D23EC applied to the context value 0x2380C; the result goes to 0x2380C (mdf)
-// and the popped word is replaced by the next context word (0x23810).
-// Global read: the value at (pc[1] + the object's table at +0xD4) goes to 0x2380C.
-// NONMATCHING: 87.2% register allocation of the context pointer and the universe arguments
+// Same resolution as fn_800D23EC applied to the context value 0x2380C (fn_80076DE4 = ViD::po_ModifierGetByType),
+// then 0x23810 becomes the current word. Global read: the value at (pc[1] + the object's table at +0xD4) goes to 0x2380C.
 unsigned long* SCR_eval_KEYWORD_ultramdfglobal(unsigned long* pc) {
     char* s = (char*)lbl_8054DDF0 + 0x20000;
     unsigned long r = *(unsigned long*)(s + 0x380C);
     if (r & 1) {
         if (r & 0x10000) {
             char* u = (char*)lbl_8054DD84;
-            SCR_CTX_W(0x2380C) = fn_80076DE4(u, (unsigned long)(*(char**)(u + 0xC) + 0x18), (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            SCR_CTX_W(0x2380C) = fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         } else {
-            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, *(unsigned long*)(s + 0x3804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s + 0x3804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         }
     }
     unsigned long old = SCR_CTX_W(0x2380C);
@@ -157,16 +154,15 @@ unsigned long* SCR_eval_KEYWORD_ultramdfglobal(unsigned long* pc) {
 }
 
 // As ultramdfglobal, but the final value goes to 0x23804.
-// NONMATCHING: 87.2% register allocation of the context pointer and the universe arguments
 unsigned long* SCR_eval_KEYWORD_ultraobjglobal(unsigned long* pc) {
     char* s = (char*)lbl_8054DDF0 + 0x20000;
     unsigned long r = *(unsigned long*)(s + 0x380C);
     if (r & 1) {
         if (r & 0x10000) {
             char* u = (char*)lbl_8054DD84;
-            SCR_CTX_W(0x2380C) = fn_80076DE4(u, (unsigned long)(*(char**)(u + 0xC) + 0x18), (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            SCR_CTX_W(0x2380C) = fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         } else {
-            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, *(unsigned long*)(s + 0x3804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
+            SCR_CTX_W(0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s + 0x3804) + 0x2C, (r & 0xFFFF0000) >> 17, (unsigned short)((r & 0xFFFF) >> 1));
         }
     }
     unsigned long old = SCR_CTX_W(0x2380C);
@@ -177,7 +173,6 @@ unsigned long* SCR_eval_KEYWORD_ultraobjglobal(unsigned long* pc) {
 
 // Local variable read: the record's object (first non-null of +8, +0x10, +0xC) gives an element of 0x2C bytes
 // indexed by pc[1]; bit 13 of its flags selects an indirect read through the record's base at +0x20.
-// NONMATCHING: 99.5% operand order of the add for the indirect offset (add r0,r7,r0)
 unsigned long* SCR_eval_KEYWORD_ultramdflocal(unsigned long* pc) {
     SCR_Rec* rec = SCR_CurRec();
     unsigned long idx = pc[1];
@@ -189,17 +184,16 @@ unsigned long* SCR_eval_KEYWORD_ultramdflocal(unsigned long* pc) {
     unsigned long off = *(unsigned long*)(*(char**)(obj + 0x24) + idx * 0x2C + 0x8);
     unsigned long val;
     if (flags & 0x2000) {
-        char* p = *(char**)(rec->base20 + off + lbl_8054DE10);
+        char* p = *(char**)(rec->base20 + lbl_8054DE10 + off);
         val = *(unsigned long*)p;
     } else {
-        val = *(unsigned long*)(rec->base20 + off + lbl_8054DE10);
+        val = *(unsigned long*)(rec->base20 + lbl_8054DE10 + off);
     }
     SCR_CTX_W(0x2380C) = val;
     return pc + 2;
 }
 
 // As ultramdflocal, storing into 0x23804.
-// NONMATCHING: 99.5% operand order of the add for the indirect offset (add r0,r7,r0)
 unsigned long* SCR_eval_KEYWORD_ultraobjlocal(unsigned long* pc) {
     SCR_Rec* rec = SCR_CurRec();
     unsigned long idx = pc[1];
@@ -211,10 +205,10 @@ unsigned long* SCR_eval_KEYWORD_ultraobjlocal(unsigned long* pc) {
     unsigned long off = *(unsigned long*)(*(char**)(obj + 0x24) + idx * 0x2C + 0x8);
     unsigned long val;
     if (flags & 0x2000) {
-        char* p = *(char**)(rec->base20 + off + lbl_8054DE10);
+        char* p = *(char**)(rec->base20 + lbl_8054DE10 + off);
         val = *(unsigned long*)p;
     } else {
-        val = *(unsigned long*)(rec->base20 + off + lbl_8054DE10);
+        val = *(unsigned long*)(rec->base20 + lbl_8054DE10 + off);
     }
     SCR_CTX_W(0x23804) = val;
     return pc + 2;
@@ -226,18 +220,26 @@ unsigned long* SCR_eval_KEYWORD_ultrauniv(unsigned long* pc) {
     return pc + 1;
 }
 
+// Proc-stack save area of a context record (record array based at lbl_8054DDF0 + 4, stride 0x238).
+struct SCR_PS_ {
+    char pad[0x2C];
+    unsigned long sp;            // +0x2C saved VM stack top
+    unsigned long cnt;           // +0x30 saved VM slot count
+    unsigned long a[64];         // +0x34 stack of saved tops
+    unsigned long b[64];         // +0x134 stack of saved counts
+    unsigned long n;             // +0x234 depth
+};
+
 // Saves the VM stack top/count into the next context record (nested proc call).
-// NONMATCHING: 99.6% register choice for the destination pointer (add r4,r5,r0)
 unsigned long* SCR_eval_KEYWORD_inprocstack(unsigned long* pc) {
-    char* nxt = (char*)lbl_8054DDF0 + (*lbl_8054DDF0 + 1) * 0x238;
-    char* p = nxt + 4;
-    if (pc == 0) *(unsigned long*)(p + 0x234) = 0;
-    unsigned long n = *(unsigned long*)(p + 0x234);
-    *(unsigned long*)(p + 0x34 + n * 4) = *(unsigned long*)(p + 0x2C);
-    *(unsigned long*)(p + 0x134 + n * 4) = *(unsigned long*)(p + 0x30);
-    *(unsigned long*)(p + 0x234) = *(unsigned long*)(p + 0x234) + 1;
-    *(long*)(p + 0x2C) = lbl_8054DE20;
-    *(long*)(p + 0x30) = lbl_8054DE24;
+    SCR_PS_* p = (SCR_PS_*)((char*)lbl_8054DDF0 + 4) + (*lbl_8054DDF0 + 1);
+    if (pc == 0) p->n = 0;
+    unsigned long n = p->n;
+    p->a[n] = p->sp;
+    p->b[n] = p->cnt;
+    p->n++;
+    p->sp = lbl_8054DE20;
+    p->cnt = lbl_8054DE24;
     return pc + 1;
 }
 
@@ -312,7 +314,8 @@ unsigned long* SCR_eval_KEYWORD_duringinit(unsigned long* pc) {
     return pc + 1;
 }
 
-// during: a float slot is tested against 0 (>= 0 pushes 1, else the slot is cleared and 0 is pushed).
+// during: the slot holds -duration (set by duringinit) counting up; once it reaches >= 0 it is clamped to 0 and 0
+// is pushed (block finished), otherwise 1 is pushed (still running).
 unsigned long* SCR_eval_KEYWORD_during(unsigned long* pc) {
     SCR_Rec* rec = SCR_CurRec();
     float* p;
@@ -323,7 +326,7 @@ unsigned long* SCR_eval_KEYWORD_during(unsigned long* pc) {
         p = (float*)(rec->obj + rec->c24 * 4 + 0x50);
     }
     long v;
-    if (!(*p >= lbl_8054F060)) {
+    if (*p >= lbl_8054F060) {
         *p = lbl_8054F060;
         v = 0;
     } else {

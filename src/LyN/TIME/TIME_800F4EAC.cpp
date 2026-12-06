@@ -54,8 +54,14 @@ extern "C" char* fn_800F5078(char* pc) {
     return pc + 4;
 }
 
-// SAV_Dst: the save-data destination record at lbl_8054DE08 (same layout as in SAV_800EF254.cpp)
-struct SAV_Dst { char* base; unsigned long cap; };
+// SAV_Dst: the script special-flag bitfield at lbl_8054DE08 (same layout as in SAV_800EF254.cpp; R4: TOObitfield,
+// {data, stride}). fn_8002570C is its out-of-line constructor (R4 __ct__11TOObitfieldFv: zeroes both words),
+// declared here as a C++ constructor so the global definition below generates the unit's static initializer.
+struct SAV_Dst {
+    char* base;
+    unsigned long cap;
+    SAV_Dst();
+};
 extern SAV_Dst lbl_8054DE08;
 
 extern "C" void fn_8002571C(SAV_Dst* d, long cap);
@@ -110,5 +116,10 @@ done:
     return pc + 4;
 }
 
-// NOTE: the static initializer __sinit_\SCR_specflag_cpp (0x800F5258: li r3,lbl_8054DE08; b fn_8002570C) is not
-// written: the compiler names it after the source file, so it cannot match from this TU.
+// The unit's global (original unit SCR_specflag.cpp). Its construction is the static initializer
+// __sinit_\SCR_specflag_cpp (0x800F5258: li r3,lbl_8054DE08; b fn_8002570C, no destructor registered).
+// NOTE: the compiler names the initializer after the source file (__sinit_\TIME_800F4EAC_cpp here), so check cannot
+// score it under this file name. A copy named SCR_specflag.cpp scores 97.5% with identical code: the only difference
+// is the callee name (__ct__7SAV_DstFv vs fn_8002570C, the not-yet-renamed TOObitfield::TOObitfield()).
+// NONMATCHING: 97.5% (sinit, scored via copy) ctor symbol name only
+SAV_Dst lbl_8054DE08;

@@ -269,13 +269,13 @@ extern "C" long fn_801E4090(char* self) {
     return 0;
 }
 
-// NONMATCHING: 66.5% compiler folds the two multiplies into one mulli (0x2E6)
+// Size of the buffer block: 0x48 header + per channel a 0x28 record and 0x2BE of data.
+// (Accumulating into a local with the field read twice keeps the two mulli; a single read folds them.)
 extern "C" unsigned long fn_801E40AC(char* self) {
-    unsigned long n = *(unsigned long*)(self + 0x10);
-    long b = n * 0x2BE;
-    long a = n * 0x28;
-    a += 0x48;
-    return a + b;
+    unsigned long size = 0x48;
+    size += *(unsigned long*)(self + 0x10) * 0x28;
+    size += *(unsigned long*)(self + 0x10) * 0x2BE;
+    return size;
 }
 
 extern "C" long fn_801E40C4(void*) {

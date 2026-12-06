@@ -262,22 +262,22 @@ void SNF::SortBind() {
 }
 
 // ---- 0x80176C68 ----
-// NONMATCHING: 90% register allocation and loop-bound reload scheduling differ; frame size and ray layout match
 long SNF::UpdateZoneId(unsigned long* out) {
     ViD_tt_RayCast ray;
     unsigned long tmp1[2];
     unsigned long tmp2[2];
-    long hit = b_GeometryHitTest(&pos168, &ray);
+    SNF_Slot_* s;
     long result = 0;
+    long hit = b_GeometryHitTest(&pos168, &ray);
     for (unsigned long k = 0; k < 2; k++) {
-        SNF_Slot_* s = SNF_SLOT(this, k);
-        SNF_Rec_* r = &data->rec[k];
+        s = SNF_SLOT(this, k);
         cur1b8 = k;
         b1bc[k] = 0;
         out[k] = 0;
         tmp1[k] = 0;
         for (unsigned long i = 0; i < data->rec[k].count; i++) {
-            ZON_ASlot_SNDFxBind* bind = BindOfEntry(r->data, s->idx[i]);
+            unsigned long off = s->idx[i];
+            ZON_ASlot_SNDFxBind* bind = **(ZON_ASlot_SNDFxBind***)(data->rec[k].data + off * 0x18 + 8);
             if (!b_PointInBind(bind)) continue;
             if (hit != 0) {
                 MTH_tt_TrMatrix* m = fn_80128430(data);
@@ -287,7 +287,7 @@ long SNF::UpdateZoneId(unsigned long* out) {
                 if (ray.hit.z >= v.z) break;
             }
             tmp1[k] = 1;
-            tmp2[k] = *(unsigned long*)(r->data + s->idx[i] * 0x18);
+            tmp2[k] = *(unsigned long*)(data->rec[k].data + off * 0x18);
             if (s->id4e != tmp2[k]) {
                 s->id4e = (unsigned short)tmp2[k];
                 result = 1;
@@ -447,71 +447,76 @@ extern "C" void fn_801774D4(SNF* self, ZON_ASlot_SNDFxBind* bind) {
 }
 
 // ---- 0x80177558 ----
-// NONMATCHING: 83% local vector stack layout and register allocation differ; logic verified against all branches
+// Vector copies through compiler-allocated float registers (scheduled with the surrounding code):
+// R = one temp, load/store/load/store; 2 = two temps, both loads then both stores; 2b = two temps,
+// load/store/load/store (each half gets its own register).
+#define SNF_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+#define SNF_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b; register float _a;     asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+#define SNF_M_VecCopy2b(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _a, _b;     asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _b, 8(_d), 1, 0 } }
 float SNF::GetDoorAngle(MTH_tt_Vector3* a0, MTH_tt_Vector3* b0, MTH_tt_Vector3* c0, MTH_tt_Vector3* d0, float s) {
     MTH_tt_TrMatrix inv;
+    MTH_tt_Vector3 dyx;
     MTH_tt_Vector3 pos;
-    MTH_M_VecCopy(&pos, &pos168);
-    pos.z = 0.0f;
     MTH_tt_Vector3 A;
-    MTH_M_VecCopy(&A, a0);
-    A.z = 0.0f;
     MTH_tt_Vector3 B;
-    MTH_M_VecCopy(&B, b0);
-    B.z = 0.0f;
     MTH_tt_Vector3 C;
-    MTH_M_VecCopy(&C, c0);
-    C.z = 0.0f;
     MTH_tt_Vector3 D;
-    MTH_M_VecCopy(&D, d0);
-    D.z = 0.0f;
     MTH_tt_Vector3 X;
     MTH_tt_Vector3 Y;
     MTH_tt_Vector3 V;
+    MTH_tt_Vector3 P;
     MTH_tt_Vector3 ref;
     MTH_tt_Vector3 vr;
-    MTH_M_VecCopy(&vr, &pos184);
+    float t;
+
+    SNF_M_VecCopy2b(&pos, &pos168);
+    pos.z = 0.0f;
+    SNF_M_VecCopyR(&A, a0);
+    A.z = 0.0f;
+    SNF_M_VecCopyR(&B, b0);
+    B.z = 0.0f;
+    SNF_M_VecCopyR(&C, c0);
+    C.z = 0.0f;
+    SNF_M_VecCopyR(&D, d0);
+    D.z = 0.0f;
+    SNF_M_VecCopyR(&vr, &pos184);
     MTH_TrMatrixInvert(&inv, fn_80128430(data));
     MTH_TrMatrixVec3Transform(&ref, &inv, &vr);
     ref.z = 0.0f;
 
     if (s < 0.5f) {
-        MTH_M_VecCopy(&X, &A);
-        MTH_M_VecCopy(&Y, &B);
+        SNF_M_VecCopy2(&X, &A);
+        SNF_M_VecCopy2(&Y, &B);
     } else if (s > 0.5f) {
-        MTH_M_VecCopy(&X, &C);
-        MTH_M_VecCopy(&Y, &D);
+        SNF_M_VecCopy2(&X, &C);
+        SNF_M_VecCopy2(&Y, &D);
     } else {
         MTH_Vec3Add(&X, &A, &B);
         fn_80015FD4(&X, &X, 0.5f);
         MTH_Vec3Add(&Y, &C, &D);
         fn_80015FD4(&Y, &Y, 0.5f);
-        float tf = GetAxisProgression(&pos, &X, &Y);
-        SLib_Clamp<float>(tf, 0.0f, 1.0f);
-        fn_80015FD4(&X, &A, 1.0f - tf);
-        MTH_Vec3AddScaleEqual(&X, &C, tf);
-        fn_80015FD4(&Y, &B, 1.0f - tf);
-        MTH_Vec3AddScaleEqual(&Y, &D, tf);
+        t = GetAxisProgression(&pos, &X, &Y);
+        SLib_Clamp<float>(t, 0.0f, 1.0f);
+        fn_80015FD4(&X, &A, 1.0f - t);
+        MTH_Vec3AddScaleEqual(&X, &C, t);
+        fn_80015FD4(&Y, &B, 1.0f - t);
+        MTH_Vec3AddScaleEqual(&Y, &D, t);
     }
-    float t = GetAxisProgression(&pos, &X, &Y);
+    t = GetAxisProgression(&pos, &X, &Y);
 
     if (t < 0.0) {
-        MTH_tt_Vector3 xc;
-        MTH_M_VecCopy(&xc, &X);
-        fn_80010CE0(&V, &xc, &pos);
-        if (s > 0.5f) fn_80010CE0(&V, &pos, &xc);
+        SNF_M_VecCopy2(&P, &X);
+        fn_80010CE0(&V, &P, &pos);
+        if (s > 0.5f) fn_80010CE0(&V, &pos, &P);
     } else if (t > 1.0) {
-        MTH_tt_Vector3 yc;
-        MTH_M_VecCopy(&yc, &Y);
-        fn_80010CE0(&V, &yc, &pos);
-        if (s > 0.5f) fn_80010CE0(&V, &pos, &yc);
+        SNF_M_VecCopy2(&P, &Y);
+        fn_80010CE0(&V, &P, &pos);
+        if (s > 0.5f) fn_80010CE0(&V, &pos, &P);
     } else {
-        MTH_tt_Vector3 dyx;
         fn_80010CE0(&dyx, &Y, &X);
         MTH_Vec3CrossProduct(&V, &dyx, &lbl_80424200);
         fn_80033584(&V, &V);
-        MTH_tt_Vector3 dead;
-        MTH_Vec3Add(&dead, &pos, &V);
+        MTH_Vec3Add(&P, &pos, &V);      // computed but unused
     }
     float ang = MTH_f32_Vec3Angle(&ref, &V, &lbl_80424200);
     return ang * 57.29578f;

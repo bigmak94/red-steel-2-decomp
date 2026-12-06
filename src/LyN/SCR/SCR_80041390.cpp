@@ -67,22 +67,20 @@ struct MEM_Heap {
 };
 
 // MEM_Heap::p_ReallocAlign: in-place realloc for pool-side blocks, else alloc + copy + free.
-// NONMATCHING: 91.9% register allocation of the realloc result and sizes (logic and length match)
 void* MEM_Heap::p_ReallocAlign(void* p, unsigned long size, unsigned long align) {
+    unsigned long oldsz;
+    void* np;
     if (p != 0 && (unsigned long)p < m_poolLo && size != 0 && ((unsigned long)p & (align - 1)) == 0) {
         void* r = p_ReallocInPlace(p, size);
         if (r != 0) {
             return r;
         }
     }
-    void* np = p_AllocAlign(size, align);
+    np = p_AllocAlign(size, align);
     if (p != 0 && np != 0) {
-        unsigned long oldsz = uGetUserSizeFromUserAddress(p);
+        oldsz = uGetUserSizeFromUserAddress(p);
         unsigned long n = uGetUserSizeFromUserAddress(np);
-        if (oldsz < n) {
-            n = oldsz;
-        }
-        memcpy(np, p, n);
+        memcpy(np, p, (oldsz < n) ? oldsz : n);
         Free(p);
     }
     return np;
@@ -191,22 +189,27 @@ void* MEM_Heap::pAddAllocBlock(void* p, unsigned long size, unsigned long userSi
     return (char*)p + 4;
 }
 
+// MEM_Heap::RemoveAllocBlock per R4 hint (empty body in the target)
+extern "C" void fn_8004178C(void* heap, void* p) {
+}
+
 // MEM_Heap::pGetBestBlockForSize: best fit in one bin (exact match first, then the smallest close enough).
-// NONMATCHING: 90.9% best-fit loops match; the second pass block is laid out with extra copies
 MEM_FreeBlock* MEM_Heap::pGetBestBlockForSize(MEM_FreeBlock* list, unsigned long size) {
     if (list == 0) {
         return 0;
     }
-    if (((list->hdr & 0x7FFFFFFF) << 2) == size) {
+    if (size == ((list->hdr & 0x7FFFFFFF) << 2)) {
         return list;
     }
+    unsigned long s;
     MEM_FreeBlock* best = 0;
-    for (MEM_FreeBlock* cur = list; cur != 0; cur = cur->next) {
-        unsigned long s = (cur->hdr & 0x7FFFFFFF) << 2;
+    MEM_FreeBlock* first = list;
+    for (; list != 0; list = list->next) {
+        s = (list->hdr & 0x7FFFFFFF) << 2;
         if (size != s && s < size + 0x58) {
             continue;
         }
-        if (best != 0 && cur < best) {
+        if (best != 0 && list < best) {
             if (s <= ((best->hdr & 0x7FFFFFFF) << 2) + 0x64) {
                 best = 0;
             }
@@ -214,7 +217,7 @@ MEM_FreeBlock* MEM_Heap::pGetBestBlockForSize(MEM_FreeBlock* list, unsigned long
         if (best != 0 && s >= ((best->hdr & 0x7FFFFFFF) << 2)) {
             continue;
         }
-        best = cur;
+        best = list;
         if (size == s) {
             return best;
         }
@@ -222,15 +225,15 @@ MEM_FreeBlock* MEM_Heap::pGetBestBlockForSize(MEM_FreeBlock* list, unsigned long
     if (best != 0) {
         return best;
     }
-    for (MEM_FreeBlock* cur = list; cur != 0; cur = cur->next) {
-        unsigned long s = (cur->hdr & 0x7FFFFFFF) << 2;
+    for (list = first; list != 0; list = list->next) {
+        s = (list->hdr & 0x7FFFFFFF) << 2;
         if (s < size) {
             continue;
         }
         if (best != 0 && s >= ((best->hdr & 0x7FFFFFFF) << 2)) {
             continue;
         }
-        best = cur;
+        best = list;
         if (size == s) {
             return best;
         }
@@ -238,49 +241,29 @@ MEM_FreeBlock* MEM_Heap::pGetBestBlockForSize(MEM_FreeBlock* list, unsigned long
     return best;
 }
 
-// MEM_Heap::RemoveAllocBlock per R4 hint (empty body in the target)
-extern "C" void fn_8004178C(void* heap, void* p) {
-}
-
 // MEM_Heap::pSearchFreeBlock: find a free block of at least size, from its bin or the next non-empty bin.
-// NONMATCHING: 89.1% bitmap scan logic matches; register allocation of the word index and bit position differs
 MEM_FreeBlock* MEM_Heap::pSearchFreeBlock(unsigned long size) {
     unsigned long idx = uSizeToIndex(size);
     MEM_FreeBlock* blk = pGetBestBlockForSize(m_heads[idx], size);
     if (blk == 0) {
         unsigned long w = idx >> 5;
         unsigned long bit = idx - (w << 5);
-        unsigned long mask = (bit == 31) ? 0 : (0xFFFFFFFFu >> (bit + 1));
-        unsigned long bits = m_bitmap[w] & mask;
-        unsigned long pos;
+        unsigned long bits = m_bitmap[w] & ((bit == 31) ? 0 : (0xFFFFFFFFu >> (bit + 1)));
         if (bits != 0) {
-            register unsigned long a = bits;
-            register unsigned long n;
-            asm {
-                cntlzw n, a
-            }
-            pos = n;
+            bit = __cntlzw(bits);
         } else {
-            unsigned long w2;
-            for (w2 = w + 1; w2 < 40; w2++) {
-                register unsigned long a2 = m_bitmap[w2];
-                if (a2 != 0) {
-                    register unsigned long n2;
-                    asm {
-                        cntlzw n2, a2
-                    }
-                    pos = n2;
+            for (w = w + 1; w < 40; w++) {
+                if (m_bitmap[w] != 0) {
+                    bit = __cntlzw(m_bitmap[w]);
                     break;
                 }
             }
-            if (w2 >= 40) {
+            if (w >= 40) {
                 return 0;
             }
-            w = w2;
         }
-        idx = (w << 5) + pos;
-        unsigned long size2 = uIndexToSize(idx);
-        blk = pGetBestBlockForSize(m_heads[idx], size2);
+        idx = bit + (w << 5);
+        blk = pGetBestBlockForSize(m_heads[idx], uIndexToSize(idx));
     }
     RemoveFreeBlock(blk);
     return blk;
@@ -310,13 +293,11 @@ void MEM_Heap::RemoveFreeBlock(MEM_FreeBlock* blk) {
 }
 
 // MEM_Heap::pMoveTmpPointer: move the tmp top by delta, taking the free block below it into account.
-// NONMATCHING: 98.8% prev/avail register allocation swapped (logic matches)
 void* MEM_Heap::pMoveTmpPointer(long delta) {
-    unsigned long top = m_top;
-    MEM_BlockHdr* ph = (MEM_BlockHdr*)(top - 4);
+    MEM_BlockHdr* ph = (MEM_BlockHdr*)(m_top - 4);
     MEM_FreeBlock* prev;
     if (ph->b1 != 0) {
-        prev = *(MEM_FreeBlock**)(top - 8);
+        prev = ((MEM_FreeBlock**)ph)[-1];
     } else {
         prev = 0;
     }
@@ -330,16 +311,14 @@ void* MEM_Heap::pMoveTmpPointer(long delta) {
     if (avail < 0x10) {
         return 0;
     }
-    MEM_FreeBlock* blk;
     if (prev != 0) {
         RemoveFreeBlock(prev);
-        blk = prev;
     } else {
-        blk = (MEM_FreeBlock*)ph;
+        prev = (MEM_FreeBlock*)ph;
     }
     m_top = m_top + delta;
     CreatePseudoAllocBlock();
-    AddFreeBlock(blk, (unsigned long)avail);
+    AddFreeBlock(prev, (unsigned long)avail);
     return (void*)m_top;
 }
 

@@ -28,7 +28,7 @@ extern "C" long fn_801E3CE0(void*, void*, unsigned long);
 extern "C" unsigned long fn_801E0540(void*);
 extern "C" void fn_801E2488(void*, unsigned long);
 extern "C" void fn_801E7258(void*, long);
-extern "C" void fn_801F97F8();
+extern "C" void fn_801F97F8(void*);
 extern "C" unsigned long long fn_801F9998(void*, long);
 extern "C" unsigned long fn_801F9934(void*, void*, unsigned long, unsigned long, void*);
 extern "C" unsigned long fn_801D2788(void*, void*, unsigned long, unsigned long);
@@ -58,17 +58,17 @@ extern "C" void SLib_Mux__FPUcUlPUcUlUlUl(unsigned char*, unsigned long, unsigne
 extern "C" unsigned long fn_802A61DC(float);
 extern "C" void* fn_80040290(void*, unsigned long);
 extern "C" void fn_80040488(void*, void*);
-extern "C" void* fn_801D2068(unsigned long);
+extern "C" char* fn_801D2068(void* wave, unsigned long* outSize);   // returns the wave data address
 extern "C" void AXSetVoiceAdpcmLoop(void*, void*);
-extern "C" void AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(void*, unsigned long, unsigned long, void*);
-extern "C" void Reset__19SLib_buffer_historyFv(void*, unsigned long);
 extern "C" void* fn_801E36DC(void* self, void* wave);
 extern "C" long fn_801E39FC(void* self);
 extern "C" unsigned long fn_801E3C48(void* self);
 extern "C" void fn_801E3C98(void* self, unsigned long arg);
 
 struct SLib_wave_ {
-    char p0[0x42];
+    char p0[0x3C];
+    void* reader;               // 0x3C stream reader object (vtable slot 0x24 = read)
+    unsigned short format;      // 0x40 0x5050 = GameCube DSP-ADPCM
     unsigned short ch;          // 0x42
     char p44[0x58 - 0x44];
     unsigned long size;         // 0x58
@@ -86,65 +86,119 @@ extern "C" void fn_801E3148(void* self, unsigned long a, unsigned long b, void* 
     QueueSet__13SLib_instanceFUlUlPQ213SLib_instance12tt_QueueItem(self, a, b, c);
 }
 
+// 0x58-byte voice resource record (SLib_instance_S::tt_Resource) of a stream instance
+struct SLibVoiceRes_ {
+    void* voice;                // 0x00 AX voice
+    char p04[0x2C - 0x04];
+    unsigned short loopSet;     // 0x2C
+    unsigned short any;         // 0x2E
+    unsigned long addr;         // 0x30
+    char p34[0x50 - 0x34];
+    unsigned long state;        // 0x50
+    unsigned long pos;          // 0x54
+};
+// SLib_buffer_history (8 bytes): one per ring block, records where the block's data came from
+struct SLib_file;
+struct SLib_buffer_history {
+    char p0[8];
+    void Reset();
+    void AddCluster(unsigned long, unsigned long, const SLib_file*);
+};
+// stream file (SLib_file view): +8 = wave
+struct SLibFile_ {
+    char p0[8];
+    SLib_wave_* wave;           // 0x08
+};
+// one cluster of a stream play list: a file part, or silence (file 0, size != 0), or the end (both 0)
+struct SLibCluster_ {
+    SLibFile_* file;            // 0x00
+    unsigned long size;         // 0x04 bytes, all channels
+};
+// ring buffer of a stream instance (DSP side)
+struct SLibRing_ {
+    unsigned long alloc;        // 0x00 != 0 once allocated
+    char p04[0x08 - 0x04];
+    volatile unsigned long wpos; // 0x08 write position (samples per channel)
+    char p0c[0x10 - 0x0C];
+    volatile unsigned long end; // 0x10 != 0: end of stream reached (bit 31 = end position set)
+    long remain;                // 0x14 samples still to play after the end
+    char p18[0x1C - 0x18];
+    unsigned long base;         // 0x1C buffer address of channel 0
+    SLib_buffer_history* hist;  // 0x20 one entry per block
+};
+// stream instance (SLib_instance_S / SLib_buffer_S view)
+struct SLibStream_ {
+    void* vt;                   // 0x00
+    char p04[0x08 - 0x04];
+    unsigned long flags;        // 0x08 bit 0x20000000 = voices paused
+    SLibFile_* file;            // 0x0C
+    unsigned long count;        // 0x10
+    char p14[0x1E0 - 0x14];
+    unsigned short nch;         // 0x1E0
+    char p1e2[0x1FC - 0x1E2];
+    SLibCluster_* lists[2];     // 0x1FC two play lists (double-buffered)
+    unsigned long nclusters[2]; // 0x204
+    unsigned long cur;          // 0x20C current play list
+    void* stream;               // 0x210
+    char p214[0x218 - 0x214];
+    volatile unsigned long cluster; // 0x218 current cluster of the list
+    volatile unsigned long cpos; // 0x21C position in the cluster (samples per channel)
+    char p220[0x230 - 0x220];
+    SLibVoiceRes_* voices;      // 0x230
+    SLibRing_* ring;            // 0x234
+};
+
 // vtable view for fn_801E31A8: slot 0x14 is index 3 (slot of index i is at 8 + 4*i)
 struct SLibVtInit_ { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(unsigned long a); };
 
-// 0x801E31A8: switch the voices of a codec on (arg != 0) or off, bit 0x20000000 of flags = active.
-// NONMATCHING: 89.5% logic checked against the asm; field reloads around the on/off loops and register use differ
-extern "C" void fn_801E31A8(void* self, long on) {
-    if (on != 0) {
-        if ((FLD<unsigned long>(self, 8) & 0x20000000) != 0) {
-            return;
-        }
-    } else {
-        if ((FLD<unsigned long>(self, 8) & 0x20000000) == 0) {
-            return;
-        }
-    }
-    if (on != 0) {
-        char* arr = FLD<char*>(self, 0x230);
-        if (FLD<void*>(arr, 0) != 0) {
-            FLD<unsigned long>(arr, 0x50) = FLD<unsigned short>(FLD<void*>(arr, 0), 0x38);
-        } else {
-            FLD<unsigned long>(arr, 0x50) = 0;
-        }
-        unsigned long i = 0;
-        long off = 0;
-        for (; i < FLD<unsigned short>(self, 0x1E0); i++, off += 0x58) {
-            void* voice = FLD<void*>(FLD<char*>(self, 0x230), off);
-            if (voice != 0) {
-                AXSetVoiceState(voice, 0);
-                GetParametersFromHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(FLD<char*>(self, 0x230) + off);
-            }
-        }
-        FLD<unsigned long>(FLD<char*>(self, 0x230), 0x54) = 0;
-        if (FLD<void*>(FLD<char*>(self, 0x230), 0) != 0) {
-            FLD<unsigned long>(FLD<char*>(self, 0x230), 0x54) = fn_801E0540(FLD<void*>(FLD<char*>(self, 0x230), 0));
-        }
-        i = 0;
-        off = 0;
-        for (; i < FLD<unsigned short>(self, 0x1E0); i++, off += 0x58) {
-            SLib_Ax_ReleaseVoice__FPQ215SLib_instance_S11tt_Resource(FLD<char*>(self, 0x230) + off);
-        }
-        FLD<unsigned long>(self, 8) = FLD<unsigned long>(self, 8) | 0x20000000;
+// 0x801E31A8: pause (on != 0: read back HW params, release the AX voices, set flag 0x20000000) or resume
+// (clear the flag, re-sync the play position, re-assign the voices and send the params) a stream instance.
+// NONMATCHING: 99.7% logic verified block by block; only the counter of the two pause loops gets r29 instead of r28
+extern "C" void fn_801E31A8(void* self_, long on) {
+    SLibStream_* self = (SLibStream_*)self_;
+    if (on != 0 && (self->flags & 0x20000000) != 0) {
         return;
     }
-    FLD<unsigned long>(self, 8) = FLD<unsigned long>(self, 8) & ~0x20000000;
-    fn_801E2488(self, FLD<unsigned long>(FLD<char*>(self, 0x230), 0x54));
-    unsigned short any = FLD<unsigned long>(self, 0x10) != 0;
-    unsigned long i = 0;
-    long off = 0;
-    for (; i < FLD<unsigned short>(self, 0x1E0); i++, off += 0x58) {
-        FLD<unsigned short>(FLD<char*>(self, 0x230), off + 0x2E) = any;
-        SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(FLD<char*>(self, 0x230) + off);
-        if (FLD<void*>(FLD<char*>(self, 0x230), off) == 0) {
-            fn_801E7258(self, 2);
-            return;
-        }
-        SendParametersToHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(FLD<char*>(self, 0x230) + off);
+    if (on == 0 && (self->flags & 0x20000000) == 0) {
+        return;
     }
-    if (FLD<unsigned long>(FLD<char*>(self, 0x230), 0x50) == 1) {
-        ((SLibVtInit_*)self)->s3(FLD<unsigned long>(self, 0x10));
+    if (on != 0) {
+        SLibVoiceRes_* v = self->voices;
+        if (v->voice != 0) {
+            v->state = FLD<unsigned short>(v->voice, 0x38);
+        } else {
+            v->state = 0;
+        }
+        for (unsigned long i = 0; i < self->nch; i++) {
+            if (self->voices[i].voice != 0) {
+                AXSetVoiceState(self->voices[i].voice, 0);
+                GetParametersFromHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(&self->voices[i]);
+            }
+        }
+        self->voices->pos = 0;
+        if (self->voices->voice != 0) {
+            self->voices->pos = fn_801E0540(self->voices->voice);
+        }
+        for (unsigned long j = 0; j < self->nch; j++) {
+            SLib_Ax_ReleaseVoice__FPQ215SLib_instance_S11tt_Resource(&self->voices[j]);
+        }
+        self->flags |= 0x20000000;
+    } else {
+        self->flags &= ~0x20000000;
+        fn_801E2488(self, self->voices->pos);
+        unsigned short any = self->count != 0 ? 1 : 0;
+        for (unsigned long i = 0; i < self->nch; i++) {
+            self->voices[i].any = any;
+            SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(&self->voices[i]);
+            if (self->voices[i].voice == 0) {
+                fn_801E7258(self, 2);
+                return;
+            }
+            SendParametersToHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(&self->voices[i]);
+        }
+        if (self->voices->state == 1) {
+            ((SLibVtInit_*)self)->s3(self->count);
+        }
     }
 }
 
@@ -364,9 +418,7 @@ extern "C" unsigned long fn_801E38B8(void* self) {
 }
 
 // 0x801E392C: fill the channel records and run the decoder; zero output when the dimming count is set.
-// NONMATCHING: 97.0% constant/temp ordering in the size computation differs
 extern "C" long fn_801E392C(void* self, unsigned long arg1, void* arg2, unsigned long arg3) {
-    unsigned long var = arg3;
     if (arg2 == 0 || arg3 == 0) {
         return 0;
     }
@@ -374,81 +426,96 @@ extern "C" long fn_801E392C(void* self, unsigned long arg1, void* arg2, unsigned
         if ((FLD<unsigned long>(self, 8) & 1) != 0) {
             fn_80024D20((char*)self + 0x2C);
         }
-        fn_801E3C98(self, (arg1 >> 1) / FLD<SLib_wave_*>(self, 4)->ch);
-        var = fn_801E3CE0(self, arg2, var);
+        arg1 >>= 1;
+        arg1 /= FLD<SLib_wave_*>(self, 4)->ch;
+        fn_801E3C98(self, arg1);
+        arg3 = fn_801E3CE0(self, arg2, arg3);
         if ((FLD<unsigned long>(self, 8) & 1) != 0) {
             fn_80024D24((char*)self + 0x2C);
         }
     } else {
-        memset(arg2, 0, var);
+        memset(arg2, 0, arg3);
     }
-    return var;
+    return arg3;
 }
 
 struct FnTab_ { void* f[4]; };
+// 0x28-byte channel record of the DSP-ADPCM stream codec
+struct SLibChanRec_ {
+    unsigned long data;         // 0x00 address of the channel's ADPCM header
+    unsigned long size;         // 0x04 read from the stream (byte-swapped)
+    void* buf;                  // 0x08 0x2BE-byte decoder state
+    char p0c[0x10 - 0x0C];
+    unsigned long long pos;     // 0x10
+    unsigned long dirty;        // 0x18
+    char p1c[0x24 - 0x1C];
+    void* owner;                // 0x24
+};
+struct SLibCodecDsp_ {
+    void* vt;                   // 0x00
+    SLib_wave_* wave;           // 0x04
+    unsigned long flags;        // 0x08
+    unsigned long stride;       // 0x0C
+    unsigned long count;        // 0x10
+    SLibChanRec_* chans;        // 0x14
+};
+inline unsigned long SLibSwap32(unsigned long v) { return __lwbrx(&v, 0); }
 
 // 0x801E39FC: reads the channel table of a stream (byte-swapped words) and allocates the 0x2BE-byte
 // channel buffers; on failure frees what was made and returns 0.
-// NONMATCHING: 83.0% logic verified; register allocation, frame size (0x70 vs 0x60) and scheduling differ
-extern "C" long fn_801E39FC(void* self) {
-    void* wave = FLD<void*>(self, 4);
+extern "C" long fn_801E39FC(void* self_) {
+    SLibCodecDsp_* self = (SLibCodecDsp_*)self_;
+    unsigned long i;
+    long ok;
+    unsigned long pos;
+    unsigned long tab;
+    SLib_wave_* wave = self->wave;
     FnTab_ src;
     src.f[0] = (void*)fn_801E3EB4;
     src.f[1] = (void*)fn_801E3FB8;
     src.f[2] = (void*)fn_801E4090;
     src.f[3] = (void*)fn_801E4088;
-    unsigned long base = FLD<unsigned long>(wave, 0x5C);
-    unsigned long r = fn_801D2788(wave, (char*)self + 0xC, base, 4);
-    {
-        unsigned long t = FLD<unsigned long>(self, 0xC);
-        FLD<unsigned long>(self, 0xC) = __lwbrx(&t, 0);
-    }
+    unsigned long base = wave->base;
+    unsigned long r = fn_801D2788(wave, &self->stride, base, 4);
+    self->stride = SLibSwap32(self->stride);
     if (r != 4) {
         return 0;
     }
-    unsigned long pos = base + r;
-    unsigned long tab = FLD<unsigned long>(FLD<void*>(self, 4), 0x5C) + 4 + FLD<unsigned long>(self, 0x10) * 4;
-    unsigned long i = 0;
-    long off = 0;
-    long ok;
-    while (i < FLD<unsigned long>(self, 0x10)) {
-        FLD<void*>(FLD<char*>(self, 0x14) + off, 0x24) = self;
-        unsigned long n = fn_801D2788(FLD<void*>(self, 4), FLD<char*>(self, 0x14) + off + 4, pos, 4);
-        {
-            unsigned long t = FLD<unsigned long>(FLD<char*>(self, 0x14) + off, 4);
-            FLD<unsigned long>(FLD<char*>(self, 0x14) + off, 4) = __lwbrx(&t, 0);
-        }
+    pos = base + r;
+    i = 0;
+    tab = self->wave->base;
+    tab += 4;
+    tab += self->count * 4;
+    while (i < self->count) {
+        self->chans[i].owner = self;
+        unsigned long n = fn_801D2788(self->wave, &self->chans[i].size, pos, 4);
+        self->chans[i].size = SLibSwap32(self->chans[i].size);
         if (n != 4) {
             ok = 0;
             break;
         }
         pos += n;
-        FLD<unsigned long>(FLD<char*>(self, 0x14) + off, 0) = tab + FLD<unsigned long>(self, 0xC) * i;
-        FLD<void*>(FLD<char*>(self, 0x14) + off, 8) = fn_8001CBD8(lbl_804A807C, 0x2BE);
-        memset(FLD<void*>(FLD<char*>(self, 0x14) + off, 8), 0, 0x2BE);
+        self->chans[i].data = tab + self->stride * i;
+        self->chans[i].buf = fn_8001CBD8(lbl_804A807C, 0x2BE);
+        memset(self->chans[i].buf, 0, 0x2BE);
         FnTab_ tbl = src;
-        if (fn_801F9934(FLD<char*>(self, 0x14) + off, FLD<void*>(FLD<char*>(self, 0x14) + off, 8), 0, 0, &tbl) != 0) {
+        if (fn_801F9934(&self->chans[i], self->chans[i].buf, 0, 0, &tbl) != 0) {
             ok = 0;
-            fn_800403C4(lbl_804A807C, FLD<void*>(FLD<char*>(self, 0x14) + off, 8));
-            FLD<void*>(FLD<char*>(self, 0x14) + off, 8) = 0;
+            fn_800403C4(lbl_804A807C, self->chans[i].buf);
+            self->chans[i].buf = 0;
             break;
         }
         i++;
-        off += 0x28;
         ok = 1;
     }
     if (ok == 0) {
-        unsigned long k = i;
-        long o = (long)(k * 0x28);
         do {
-            char* rec = FLD<char*>(self, 0x14) + o;
-            if (FLD<void*>(rec, 8) != 0) {
-                fn_801F97F8();
-                fn_800403C4(lbl_804A807C, FLD<void*>(rec, 8));
+            if (self->chans[i].buf != 0) {
+                fn_801F97F8(self->chans[i].buf);
+                fn_800403C4(lbl_804A807C, self->chans[i].buf);
             }
-            FLD<void*>(rec, 8) = 0;
-            o -= 0x28;
-        } while (k-- != 0);
+            self->chans[i].buf = 0;
+        } while (i-- != 0);
     }
     return ok != 0;
 }
@@ -464,221 +531,214 @@ extern "C" unsigned long fn_801E3C48(void* self) {
     return u.w[1];
 }
 
-// 0x801E3C98: set the 0x28-byte channel records (arg, state 0, dirty 1).
-// NONMATCHING: 85.2% record fill loop: logic verified; register allocation of offset/counter/state differs
+// 0x801E3C98: set the 0x28-byte channel records: 64-bit position = arg, dirty = 1.
+struct SLibChan_ { char p0[0x10]; unsigned long long pos; unsigned long dirty; char p1c[0x28 - 0x1C]; };
 extern "C" void fn_801E3C98(void* self, unsigned long arg) {
-    long off = 0;
-    unsigned long i = 0;
-    unsigned long state = 0;
-    while (i < FLD<unsigned long>(self, 0x10)) {
-        char* rec = FLD<char*>(self, 0x14) + off;
-        i++;
-        FLD<unsigned long>(rec, 0x14) = arg;
-        FLD<unsigned long>(rec, 0x10) = state;
-        FLD<unsigned long>(FLD<char*>(self, 0x14) + off, 0x18) = 1;
-        off += 0x28;
+    for (unsigned long i = 0; i < FLD<unsigned long>(self, 0x10); i++) {
+        FLD<SLibChan_*>(self, 0x14)[i].pos = arg;
+        FLD<SLibChan_*>(self, 0x14)[i].dirty = 1;
     }
 }
 
-// 0x801E291C: stream refill. Works out the write position from the play cursor, zero-fills or decodes
-// the next block of every channel into a temp buffer, demuxes it into the ring buffer and advances it.
-// Vtable slots used on the codec: +0xA4 = ring length (1 or 2 args), +0xA8 = block size, +0x24 (on the
-// stream object at +8 of the cluster file) = read callback.
+// 0x801E291C: stream refill (called from the audio frame). Measures how far the DSP play cursor is ahead of
+// the ring write position; when at least one block (vtable +0xA8) is free it fills the next block: zeroes
+// it after the end of the stream, else gathers the data of the play-list clusters (memory copy for resident
+// waves, reader vtable +0x24 for streamed ones, silence clusters, end marker) into a temp buffer, demuxes
+// it per channel into the ring (split in two at the ring end, ring length = vtable +0xA4) and re-arms the
+// ADPCM loop context of every voice. Ring fields read by the DSP callback are volatile.
 struct AdpcmLoop_ { short pred; short yn1; short yn2; };
 
 // vtable views of the codec: the vtable slot of virtual index i is at 8 + 4*i (0xA4 = index 39, 0xA8 = 40, 0x24 = 7)
 struct SLibVtRing_ { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18(); virtual void s19(); virtual void s20(); virtual void s21(); virtual void s22(); virtual void s23(); virtual void s24(); virtual void s25(); virtual void s26(); virtual void s27(); virtual void s28(); virtual void s29(); virtual void s30(); virtual void s31(); virtual void s32(); virtual void s33(); virtual void s34(); virtual void s35(); virtual void s36(); virtual void s37(); virtual void s38(); virtual unsigned long s39(); virtual unsigned long s40(); };
-struct SLibVtRingArg_ { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18(); virtual void s19(); virtual void s20(); virtual void s21(); virtual void s22(); virtual void s23(); virtual void s24(); virtual void s25(); virtual void s26(); virtual void s27(); virtual void s28(); virtual void s29(); virtual void s30(); virtual void s31(); virtual void s32(); virtual void s33(); virtual void s34(); virtual void s35(); virtual void s36(); virtual void s37(); virtual void s38(); virtual unsigned long s39(unsigned long a); };
 struct SLibVtRead_ { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6(); virtual void s7(void* a, unsigned long b, void* c); };
 
 static inline unsigned long VRing(void* o) { return ((SLibVtRing_*)o)->s39(); }
 static inline unsigned long VBlk(void* o) { return ((SLibVtRing_*)o)->s40(); }
-static inline unsigned long VRingAt(void* o, unsigned long a) { return ((SLibVtRingArg_*)o)->s39(a); }
 
-// NONMATCHING: 83.2% logic checked block by block against the asm; register allocation (self kept in r31, not r23) and float op order differ
-extern "C" void fn_801E291C(void* self) {
-    if (FLD<void*>(self, 0x210) == 0 || FLD<unsigned long>(FLD<void*>(self, 0x234), 0) == 0) {
+// NONMATCHING: 97.5% logic verified block by block (every call, argument, field, branch); only the register
+// coloring differs (target keeps self in r23 and the block length in r31, we get r31/r26) plus one scheduled cmplwi
+extern "C" void fn_801E291C(void* self_) {
+    unsigned long len;
+    unsigned long dst1;
+    unsigned long dst2;
+    unsigned long len1;
+    unsigned long len2;
+    unsigned long done;
+    unsigned char* tmp;
+    unsigned long pass;
+    SLibStream_* self = (SLibStream_*)self_;
+    if (self->stream == 0) {
         return;
     }
-    unsigned long v17;
-    unsigned long t0 = FLD<unsigned long>(FLD<void*>(self, 0x230), 0);
-    if (t0 != 0) {
-        v17 = fn_801E0540((void*)t0);
-    } else {
-        if ((FLD<unsigned long>(self, 8) & 0x20000000) == 0) {
-            return;
-        }
-        v17 = FLD<unsigned long>(FLD<void*>(self, 0x230), 0x54);
-    }
-    unsigned long o8 = FLD<unsigned long>(FLD<void*>(self, 0x234), 8);
-    float f1;
-    if (o8 <= v17) {
-        f1 = (float)v17 - (float)o8;
-    } else {
-        float ring = (float)VRing(self);
-        f1 = (float)v17 + (ring - (float)o8);
-    }
-    unsigned long pos = fn_802A61DC(f1);
-    if (pos < VBlk(self)) {
+    if (self->ring->alloc == 0) {
         return;
     }
-    unsigned long var31 = VBlk(self);
-    void* o = FLD<void*>(self, 0x234);
-    unsigned long idx19 = (FLD<unsigned long>(o, 8) / VBlk(self)) * 8;
-    Reset__19SLib_buffer_historyFv((char*)FLD<void*>(self, 0x234) + 0x20 + idx19, FLD<unsigned long>(o, 8));
-    o = FLD<void*>(self, 0x234);
-    unsigned long var30, var29, var28, var27;
-    if ((unsigned long)(FLD<unsigned long>(o, 8) + var31) > VRing(self)) {
-        unsigned long p1c = FLD<unsigned long>(o, 0x1C);
-        var30 = p1c + FLD<unsigned long>(o, 8);
-        var29 = p1c;
-        var28 = (VRingAt(self, p1c) - FLD<unsigned long>(o, 8)) & 0xFFFFFFF8;
-        var27 = (var31 - var28) & 0xFFFFFFF8;
-        var31 = var28 + var27;
+    unsigned long play;
+    if (self->voices->voice != 0) {
+        play = fn_801E0540(self->voices->voice);
+    } else if ((self->flags & 0x20000000) != 0) {
+        play = self->voices->pos;
     } else {
-        var28 = var31;
-        var29 = 0;
-        var27 = 0;
-        var30 = FLD<unsigned long>(o, 0x1C) + FLD<unsigned long>(o, 8);
+        return;
     }
-    if (FLD<unsigned long>(o, 0x10) != 0) {
-        for (unsigned long i = 0; i < FLD<unsigned short>(self, 0x1E0); i++) {
-            memset((void*)var30, 0, var28);
-            if (var27 != 0) {
-                memset((void*)var29, 0, var27);
+    float diff;
+    SLibRing_* r = self->ring;
+    if (r->wpos <= play) {
+        diff = (float)play - (float)r->wpos;
+    } else {
+        float wrap = (float)VRing(self) - (float)self->ring->wpos;
+        diff = (float)play + wrap;
+    }
+    unsigned long avail = diff;
+    if (avail < VBlk(self)) {
+        return;
+    }
+    len = VBlk(self);
+    r = self->ring;
+    unsigned long blk = r->wpos / VBlk(self);
+    r->hist[blk].Reset();
+    r = self->ring;
+    if (r->wpos + len > VRing(self)) {
+        SLibRing_* r2 = self->ring;
+        dst1 = r2->base + r->wpos;
+        r = r2;
+        len1 = (VRing(self) - r2->wpos) & ~7;
+        dst2 = r2->base;
+        len2 = (len - len1) & ~7;
+        len = len1 + len2;
+    } else {
+        len1 = len;
+        dst2 = 0;
+        len2 = 0;
+        dst1 = self->ring->base + r->wpos;
+    }
+    unsigned long i;
+    if (r->end != 0) {
+        for (i = 0; i < self->nch; i++) {
+            memset((void*)dst1, 0, len1);
+            if (len2 != 0) {
+                memset((void*)dst2, 0, len2);
             }
-            var30 += VRing(self);
-            var29 += VRing(self);
+            dst1 += VRing(self);
+            dst2 += VRing(self);
         }
-        if (FLD<unsigned short>(FLD<void*>(self, 0x230), 0x2C) == 0) {
-            unsigned long i = 0;
-            long rec = 0;
-            for (; i < FLD<unsigned short>(self, 0x1E0); i++, rec += 0x58) {
-                char* r = (char*)FLD<void*>(self, 0x230) + rec;
+        if (self->voices->loopSet == 0) {
+            for (i = 0; i < self->nch; i++) {
                 AdpcmLoop_ L;
-                L.pred = (short)*(unsigned char*)(0x80000000UL + ((FLD<unsigned long>(r, 0x30) - 2) >> 1));
+                L.pred = *(unsigned char*)(0x80000000UL + ((self->voices[i].addr - 2) >> 1));
                 L.yn1 = 0;
                 L.yn2 = 0;
-                if (FLD<void*>(r, 0) != 0) {
-                    AXSetVoiceAdpcmLoop(FLD<void*>(r, 0), &L);
+                if (self->voices[i].voice != 0) {
+                    AXSetVoiceAdpcmLoop(self->voices[i].voice, &L);
                 }
             }
         }
-        AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<void*>(self, 0x234), 0x20) + idx19, 0, 0, 0);
-        o = FLD<void*>(self, 0x234);
-        FLD<unsigned long>(o, 8) = (FLD<unsigned long>(o, 8) + var31) % VRing(self);
+        self->ring->hist[blk].AddCluster(0, 0, 0);
+        r = self->ring;
+        r->wpos = (r->wpos + len) % VRing(self);
         return;
     }
-    void* tmp = fn_80040290(lbl_804A807C, var31 * FLD<unsigned short>(self, 0x1E0));
-    memset(tmp, 0, var31 * FLD<unsigned short>(self, 0x1E0));
-    unsigned long var26 = 0;
-    unsigned long var24 = 0;
-loop_52:
-    if (FLD<unsigned long>(self, 0x218) < FLD<unsigned long>(self, FLD<unsigned long>(self, 0x20C) * 4 + 0x204)) {
-        char* slot = (char*)FLD<void*>(self, FLD<unsigned long>(self, 0x20C) * 4 + 0x1FC);
-        char* entry = slot + FLD<unsigned long>(self, 0x218) * 8;
-        if (FLD<void*>(entry, 0) != 0) {
-            unsigned long temp5 = FLD<unsigned long>(entry, 4) / FLD<unsigned short>(self, 0x1E0);
-            if (FLD<unsigned long>(self, 0x21C) < temp5) {
-                unsigned long v21 = var31 - var26;
-                unsigned long t03 = temp5 - FLD<unsigned long>(self, 0x21C);
-                void* f = FLD<void*>(entry, 0);
-                if (t03 < v21) {
-                    v21 = t03;
+    tmp = (unsigned char*)fn_80040290(lbl_804A807C, len * self->nch);
+    memset(tmp, 0, len * self->nch);
+    done = 0;
+    pass = 0;
+    do {
+        while (self->cluster < self->nclusters[self->cur]) {
+            SLibCluster_* list = self->lists[self->cur];
+            if (list[self->cluster].file != 0) {
+                unsigned long nch = self->nch;
+                unsigned long n = list[self->cluster].size / nch;
+                if (self->cpos < n) {
+                    unsigned long cnt = len - done;
+                    SLibFile_* f = list[self->cluster].file;
+                    unsigned long rest = n - self->cpos;
+                    if (rest < cnt) {
+                        cnt = rest;
+                    }
+                    if ((f->wave->flags & 2) != 0) {
+                        char* src = fn_801D2068(f->wave, 0) + self->cpos * nch;
+                        memcpy(tmp + done * self->nch, src, cnt * self->nch);
+                    } else {
+                        char* src = fn_801D2068(f->wave, 0) + self->cpos;
+                        ((SLibVtRead_*)f->wave->reader)->s7(tmp + done * self->nch, cnt * self->nch, src);
+                    }
+                    self->ring->hist[blk].AddCluster(done, self->cpos >> 1, (const SLib_file*)f);
+                    done += cnt;
+                    self->cpos += cnt;
                 }
-                if ((FLD<unsigned long>(FLD<void*>(f, 8), 0x60) & 2) != 0) {
-                    memcpy((char*)tmp + var26 * FLD<unsigned short>(self, 0x1E0),
-                           (char*)fn_801D2068(0) + FLD<unsigned long>(self, 0x21C) * FLD<unsigned short>(self, 0x1E0),
-                           v21 * FLD<unsigned short>(self, 0x1E0));
+            } else if (list[self->cluster].size != 0) {
+                unsigned long n = list[self->cluster].size / self->nch;
+                if (self->file->wave->format == 0x5050) {
+                    n = ((n >> 1) * 8) / 14;
+                }
+                n &= ~7;
+                if (self->cpos < n) {
+                    unsigned long cnt = len - done;
+                    unsigned long rest = n - self->cpos;
+                    if (rest < cnt) {
+                        cnt = rest;
+                    }
+                    self->cpos += cnt;
+                    self->ring->hist[blk].AddCluster(done, 0, 0);
+                    done += cnt;
+                }
+            } else {
+                unsigned long pp;
+                if ((self->flags & 0x20000000) != 0) {
+                    pp = self->voices->pos;
                 } else {
-                    void* o3c = FLD<void*>(FLD<void*>(f, 8), 0x3C);
-                    ((SLibVtRead_*)o3c)->s7((char*)tmp + var26 * FLD<unsigned short>(self, 0x1E0),
-                        v21 * FLD<unsigned short>(self, 0x1E0), (char*)fn_801D2068(0) + FLD<unsigned long>(self, 0x21C));
+                    pp = fn_801E0540(self->voices->voice);
                 }
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<void*>(self, 0x234), 0x20) + idx19,
-                    var26, FLD<unsigned long>(self, 0x21C) >> 1, f);
-                var26 += v21;
-                FLD<unsigned long>(self, 0x21C) = FLD<unsigned long>(self, 0x21C) + v21;
-            }
-        } else if (FLD<unsigned long>(entry, 4) != 0) {
-            unsigned long var3 = FLD<unsigned long>(entry, 4) / FLD<unsigned short>(self, 0x1E0);
-            if (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xC), 8), 0x40) == 0x5050) {
-                var3 = ((var3 >> 1) * 8) / 14;
-            }
-            unsigned long t3 = var3 & 0xFFFFFFF8;
-            if (FLD<unsigned long>(self, 0x21C) < t3) {
-                unsigned long v18 = var31 - var26;
-                unsigned long t0b = t3 - FLD<unsigned long>(self, 0x21C);
-                if (t0b < v18) {
-                    v18 = t0b;
+                self->ring->end = done + self->ring->wpos;
+                SLibRing_* r3 = self->ring;
+                float left;
+                if (pp < r3->end) {
+                    left = (float)r3->end - (float)pp;
+                } else {
+                    left = (float)VRing(self) - ((float)pp - (float)r3->end);
                 }
-                FLD<unsigned long>(self, 0x21C) = FLD<unsigned long>(self, 0x21C) + v18;
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<void*>(self, 0x234), 0x20) + idx19, var26, 0, 0);
-                var26 += v18;
+                r3->remain = left;
+                self->ring->end = pp | 0x80000000;
+                self->ring->hist[blk].AddCluster(done, 0, 0);
+                done = len;
             }
-        } else {
-            unsigned long v21b;
-            if ((FLD<unsigned long>(self, 8) & 0x20000000) != 0) {
-                v21b = FLD<unsigned long>(FLD<void*>(self, 0x230), 0x54);
-            } else {
-                v21b = fn_801E0540(FLD<void*>(FLD<void*>(self, 0x230), 0));
+            if (done >= len) {
+                break;
             }
-            void* o2 = FLD<void*>(self, 0x234);
-            FLD<unsigned long>(o2, 0x10) = var26 + FLD<unsigned long>(o2, 8);
-            float v0;
-            if (v21b < FLD<unsigned long>(o2, 0x10)) {
-                v0 = (float)FLD<unsigned long>(o2, 0x10) - (float)v21b;
-            } else {
-                v0 = (float)VRing(self) - ((float)v21b - (float)FLD<unsigned long>(o2, 0x10));
-            }
-            FLD<long>(o2, 0x14) = (long)v0;
-            FLD<unsigned long>(FLD<void*>(self, 0x234), 0x10) = v21b | 0x80000000;
-            AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<void*>(self, 0x234), 0x20) + idx19, var26, 0, 0);
-            var26 = var31;
+            self->cluster++;
+            self->cpos = 0;
         }
-        if (var26 < var31) {
-            FLD<unsigned long>(self, 0x218) = FLD<unsigned long>(self, 0x218) + 1;
-            FLD<unsigned long>(self, 0x21C) = 0;
-            goto loop_52;
+        if (done >= len) {
+            break;
         }
-    }
-    if (var26 < var31) {
-        var24 += 1;
-        FLD<unsigned long>(self, 0x218) = 0;
-        FLD<long>(self, 0x20C) = 1 - FLD<long>(self, 0x20C);
-        if (var24 < 2) {
-            goto loop_52;
-        }
-    }
-    for (unsigned long i = 0; i < FLD<unsigned short>(self, 0x1E0); i++) {
-        if (var28 != 0) {
-            unsigned long w = (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xC), 8), 0x40) == 0x5050) ? 8 : 2;
-            SLib_DemuxChannel__FPUcPUcUlUlUlUl((unsigned char*)var30, (unsigned char*)tmp, var28, i, FLD<unsigned short>(self, 0x1E0), w);
-            DCFlushRange((void*)var30, var28);
-            if (var27 != 0) {
-                unsigned long w2 = (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xC), 8), 0x40) == 0x5050) ? 8 : 2;
-                SLib_DemuxChannel__FPUcPUcUlUlUlUl((unsigned char*)var29, (unsigned char*)tmp + var28 * FLD<unsigned short>(self, 0x1E0), var27, i, FLD<unsigned short>(self, 0x1E0), w2);
-                DCFlushRange((void*)var29, var27);
+        pass++;
+        self->cluster = 0;
+        self->cur = 1 - self->cur;
+    } while (pass < 2);
+    for (i = 0; i < self->nch; i++) {
+        if (len1 != 0) {
+            SLib_DemuxChannel__FPUcPUcUlUlUlUl((unsigned char*)dst1, tmp, len1, i, self->nch, self->file->wave->format == 0x5050 ? 8 : 2);
+            DCFlushRange((void*)dst1, len1);
+            if (len2 != 0) {
+                SLib_DemuxChannel__FPUcPUcUlUlUlUl((unsigned char*)dst2, tmp + len1 * self->nch, len2, i, self->nch, self->file->wave->format == 0x5050 ? 8 : 2);
+                DCFlushRange((void*)dst2, len2);
             }
         }
-        var30 += VRing(self);
-        var29 += VRing(self);
+        dst1 += VRing(self);
+        dst2 += VRing(self);
     }
     fn_80040488(lbl_804A807C, tmp);
-    if (FLD<unsigned short>(FLD<void*>(self, 0x230), 0x2C) == 0) {
-        unsigned long i = 0;
-        long rec = 0;
-        for (; i < FLD<unsigned short>(self, 0x1E0); i++, rec += 0x58) {
-            char* r = (char*)FLD<void*>(self, 0x230) + rec;
+    if (self->voices->loopSet == 0) {
+        for (i = 0; i < self->nch; i++) {
             AdpcmLoop_ L;
-            L.pred = (short)*(unsigned char*)(0x80000000UL + ((FLD<unsigned long>(r, 0x30) - 2) >> 1));
+            L.pred = *(unsigned char*)(0x80000000UL + ((self->voices[i].addr - 2) >> 1));
             L.yn1 = 0;
             L.yn2 = 0;
-            if (FLD<void*>(r, 0) != 0) {
-                AXSetVoiceAdpcmLoop(FLD<void*>(r, 0), &L);
+            if (self->voices[i].voice != 0) {
+                AXSetVoiceAdpcmLoop(self->voices[i].voice, &L);
             }
         }
     }
-    o = FLD<void*>(self, 0x234);
-    FLD<unsigned long>(o, 8) = (FLD<unsigned long>(o, 8) + var31) % VRing(self);
+    r = self->ring;
+    r->wpos = (r->wpos + len) % VRing(self);
 }

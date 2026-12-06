@@ -267,14 +267,16 @@ extern "C" char* fn_80155D0C(char* pc) {
 }
 
 // Copy the three vertices of a sub-object triangle (table entry, sub-index) into u1..u3.
-// NONMATCHING: 86.2% lhzx index load and table pointer scheduling
+// Triangle record: three vertex indices (stride 0xC); table entry (stride 0x18) holds the triangle array at +8.
+struct MTH_Tri_ { unsigned short a, b, c; unsigned short pad[3]; };
+struct MTH_TriEnt_ { char pad0[8]; MTH_Tri_* tris; char pad1[0x18 - 0xc]; };
 extern "C" void fn_80155D58(MTH_Obj_* o, long idx, MTH_tt_Vector3* u1, MTH_tt_Vector3* u2, MTH_tt_Vector3* u3) {
-    MTH_Ent_* e = (MTH_Ent_*)(o->p24->table + (unsigned char)idx * 0x18);
-    MTH_Sub_* s = o->p24;
-    unsigned short* ix = (unsigned short*)(e->p8 + (idx >> 8) * 0xC);
-    MTH_M_VecCopy(u1, (MTH_tt_Vector3*)(s->verts + ix[0] * 0xC));
-    MTH_M_VecCopy(u2, (MTH_tt_Vector3*)(s->verts + ix[1] * 0xC));
-    MTH_M_VecCopy(u3, (MTH_tt_Vector3*)(s->verts + ix[2] * 0xC));
+    MTH_TriEnt_* e = &((MTH_TriEnt_*)o->p24->table)[(unsigned char)idx];
+    MTH_tt_Vector3* v = (MTH_tt_Vector3*)o->p24->verts;
+    long i = idx >> 8;
+    MTH_M_VecCopy(u1, &v[e->tris[i].a]);
+    MTH_M_VecCopy(u2, &v[e->tris[i].b]);
+    MTH_M_VecCopy(u3, &v[e->tris[i].c]);
 }
 
 extern "C" char* fn_80155DD8(char* pc) {

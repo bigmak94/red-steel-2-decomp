@@ -54,7 +54,7 @@ public:
 
 class SLib_aux_distortion {
 public:
-    bool b_IsEqual(const SLib_aux* o) const;
+    int b_IsEqual(const SLib_aux* o) const;
 };
 
 extern "C" long fn_8002CCDC(void** h, long a, long b, long c);
@@ -242,14 +242,12 @@ extern "C" void fn_801D5720(char* self) {}
 
 extern "C" void fn_801D5724(char* self, const void* o) { fn_801B7E9C(self, o); }
 
-// NONMATCHING: 77.8% the target computes the equality as neg/or/srawi/nor/clrlwi; written as the same bit trick, but the bool return adds a subic/subfe normalisation the target does not have
-bool SLib_aux_distortion::b_IsEqual(const SLib_aux* o) const {
-    long b = *(const long*)(reinterpret_cast<const char*>(o) + 4);
-    long a = *(const long*)(reinterpret_cast<const char*>(this) + 4);
-    long d = a - b;
-    long m = d | -d;
-    m >>= 31;
-    return (~m) & 1;
+// Type id is the only field compared. Returns int (same r3 ABI as bool; the bool form adds subic/subfe),
+// as in the flanger/pitchshifter versions; the mangled name does not carry the return type.
+int SLib_aux_distortion::b_IsEqual(const SLib_aux* o) const {
+    long d = *(const long*)(reinterpret_cast<const char*>(this) + 4) - *(const long*)(reinterpret_cast<const char*>(o) + 4);
+    long s = (d | -d) >> 31;
+    return ~s & 1;
 }
 
 extern "C" void fn_801D574C(char* self, float a, const void* x, float b, const void* y) {}

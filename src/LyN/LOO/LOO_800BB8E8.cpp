@@ -122,16 +122,15 @@ MSSG* MSSG::po_GetNewInstance(OBJ* owner, MDF* mdf) {
     return spo_GetNewMSSGInstance(owner, mdf);
 }
 
-// NONMATCHING: 99.8% first branch (bne) encoding differs (logic verified)
-// 0x800BBA08: release the sub-objects (when b == 0), base release, then delete through the virtual slot.
+// 0x800BBA08: when b == 0, release the sub-objects, base release, then delete through the virtual slot.
 void MSSG::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         fn_80025120(sub20);
         fn_80025120(sub34);
         fn_80120F5C(this, a, b);
-    }
-    if (a && this) {
-        ((MSSG_Slots*)this)->vdel(1);
+        if (a && this) {
+            ((MSSG_Slots*)this)->vdel(1);
+        }
     }
 }
 

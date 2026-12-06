@@ -4,7 +4,7 @@
 
 extern "C" long fn_8007E2C0();                                     // VM pop (long)
 extern "C" void fn_8007E434(long v);                               // VM push (long)
-extern "C" long fn_80076DE4(void* universe, char* table, unsigned long type, unsigned short index, char* gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index); // ViD::po_ModifierGetByType in R4
 
 extern "C" void fn_80271864(void* obj, long v);
 extern "C" void fn_8027186C(void* obj);
@@ -32,14 +32,20 @@ struct PHOTO_Rec2_ { char p0[0x10]; short sval; };
 struct PHOTO_Elem_ { char p0[2]; unsigned short n; char p1[8]; void** arr; };
 struct K3D_material { char p0[2]; unsigned short n; PHOTO_Elem_** arr; };
 struct PHOTO_Lock_ { void* data; unsigned long stride; char p1[4]; long count; };
-typedef void (*PHOTO_VFn)(void* self, void* lock);
+// Texture object: the lock call is vtable slot 0x44 (15th virtual after RTTI/offset words).
+struct PHOTO_Tex_ {
+    virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18();
+    virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C();
+    virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C(); virtual void v40();
+    virtual void Lock(PHOTO_Lock_* lk);
+};
 
 long PHOTO_GetTexture(K3D_material* m, long i, long j, long k);
 extern "C" void fn_800DCE50(PHOTO_Rec_* r, long v);
 extern "C" void fn_800DCEA8(PHOTO_Rec_* r);
 extern "C" void fn_800DCEF4(PHOTO_Rec_* r, long v);
 
-// NONMATCHING: 96% argument-register scheduling in the fn_80076DE4 calls (logic verified)
+// Pops a handle pointer; a handle with bit 0 set is resolved through the universe pool (bit 16) or the slot pool.
 extern "C" char* fn_800DC854(char* pc) {
     lbl_8054DE20 -= 4;
     long n = lbl_8054DE24 - 1;
@@ -47,11 +53,9 @@ extern "C" char* fn_800DC854(char* pc) {
     unsigned long v = *(unsigned long*)lbl_8054DE1C[n];
     if (v & 1) {
         if (v & 0x10000) {
-            char* u7 = *(char**)((char*)lbl_8054DD84 + 0xC);
-            v = (unsigned long)fn_80076DE4(lbl_8054DD84, u7 + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1), u7);
+            v = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         } else {
-            char* t = *(char**)((char*)lbl_8054DDF0 + 0x23804);
-            v = (unsigned long)fn_80076DE4(lbl_8054DD84, t + 0x2C, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1), t);
+            v = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         }
     }
     fn_80271864(lbl_8054DDE8, (long)(v + 0x20));
@@ -129,9 +133,9 @@ extern "C" char* fn_800DCBA4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 93% subic/subfe register choice (logic verified)
+// NONMATCHING: 98% and-operand order (mask in r3, address in r0); logic verified
 extern "C" void* fn_800DCB90(long x) {
-    return (void*)((unsigned long)&lbl_8054DDE8 & (unsigned long)(-(x == 0)));
+    return (void*)((unsigned long)(-(x == 0)) & (unsigned long)&lbl_8054DDE8);
 }
 
 extern "C" char* fn_800DCBDC(char* pc) {
@@ -145,7 +149,7 @@ extern "C" char* fn_800DCC1C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 97% element pointer kept in r31 instead of r3 (register allocation; logic verified)
+// m->arr[i] is re-read (no local) and the lock call is a real virtual call (vtable slot 0x44).
 long PHOTO_GetTexture(K3D_material* m, long i, long j, long k) {
     PHOTO_Lock_ lk;
     fn_80025028(&lk);
@@ -157,18 +161,16 @@ long PHOTO_GetTexture(K3D_material* m, long i, long j, long k) {
         fn_80025044(&lk, -1);
         return 0;
     }
-    PHOTO_Elem_* e = (PHOTO_Elem_*)m->arr[i];
-    if (e == 0) {
+    if (m->arr[i] == 0) {
         fn_80025044(&lk, -1);
         return 0;
     }
-    if (j >= (long)e->n) {
+    if (j >= (long)m->arr[i]->n) {
         fn_80025044(&lk, -1);
         return 0;
     }
     fn_80025094(&lk, 0x20, 0xA, 0);
-    void* obj = e->arr[j];
-    (*(PHOTO_VFn*)((char*)*(void**)obj + 0x44))(obj, &lk);
+    ((PHOTO_Tex_*)m->arr[i]->arr[j])->Lock(&lk);
     if (k >= lk.count) {
         fn_80025044(&lk, -1);
         return 0;

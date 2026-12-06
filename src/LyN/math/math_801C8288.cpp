@@ -108,24 +108,43 @@ public:
     unsigned long u_GetStorageSize(const SLib_file* f) const;
 };
 
+// fn_801C828C view of the SLib object: the three instance lists (vptr, element array, count).
+template<int N> struct SLib_ilist_ { void* vt; void* data[N]; unsigned long count; };
+struct SLib_lists_ { char p0[8]; SLib_ilist_<0x200> a; SLib_ilist_<0x40> b; SLib_ilist_<0x20> c; };
+
+// SLib_prefetch fields: +0x10 current entry (volatile: the request-done signal comes from the async loader; every
+// access reloads it), +0x14 id -> entry container.
+struct SLib_prefetch_ { char p0[0x10]; SLib_prefetch_tt_Desc* volatile cur; char map[0x10]; };
+
+// Group views of SLib_file: type 3 (count +0x14, children +0x18) and type 7 (count +0x10, children +0x14).
+// The checked casts are member inlines; their re-test of the type stays as a dead branch in the target.
+struct SLib_file_g3_ { char p0[0x14]; unsigned long count; void** child; };
+struct SLib_file_g7_ { char p0[0x10]; unsigned long count; void** child; };
+struct SLib_file_ {
+    unsigned long id;
+    unsigned short type;
+    SLib_file_g3_* AsG3() { return type == 3 ? (SLib_file_g3_*)this : 0; }
+    SLib_file_g7_* AsG7() { return type == 7 ? (SLib_file_g7_*)this : 0; }
+};
+
 extern "C" void fn_801C8288() {}
 
 // Is p in one of the three lists?
-// NONMATCHING: 86% found flag lives in r7 (target r0) and loop-exit block layout differs
-extern "C" long fn_801C828C(char* self, void* p) {
+extern "C" long fn_801C828C(SLib_lists_* self, void* p) {
     long found;
-    unsigned long i, n;
+    unsigned long i;
     if (p == 0) return 0;
+    // three inlined "contains" loops (found = 1 on a hit, 0 when the loop ends)
+    for (i = 0; i < self->a.count; i++) if (self->a.data[i] == p) { found = 1; goto d1; }
     found = 0;
-    n = RD(unsigned long, self, 0x80C);
-    for (i = 0; i < n; i++) if (RD(void*, self + 4 * i, 0xC) == p) { found = 1; break; }
-    if (found) return 1;
-    n = RD(unsigned long, self, 0x914);
-    for (i = 0; i < n; i++) if (RD(void*, self + 4 * i, 0x814) == p) { found = 1; break; }
-    if (found) return 1;
-    n = RD(unsigned long, self, 0x99C);
-    for (i = 0; i < n; i++) if (RD(void*, self + 4 * i, 0x91C) == p) { found = 1; break; }
-    return found ? 1 : 0;
+d1: if (found) return 1;
+    for (i = 0; i < self->b.count; i++) if (self->b.data[i] == p) { found = 1; goto d2; }
+    found = 0;
+d2: if (found) return 1;
+    for (i = 0; i < self->c.count; i++) if (self->c.data[i] == p) { found = 1; goto d3; }
+    found = 0;
+d3: if (found) return 1;
+    return 0;
 }
 
 // Remove an instance from its list (by file type) and release it.
@@ -327,9 +346,8 @@ extern "C" char* fn_801C8B20(char* self, unsigned long a, unsigned long b) {
 }
 
 // Find the queue entry for an id, or create it.
-// NONMATCHING: 93% entry temp kept in the stack slot passed to the insert (reload order differs)
 extern "C" char* fn_801C8B7C(SLib_prefetch* self, unsigned long id) {
-    void** slot = (void**)fn_80025A9C((char*)self + 0x14, id, 0);
+    void** slot = (void**)fn_80025A9C(((SLib_prefetch_*)self)->map, id, 0);
     void* tmp;
     if (slot) return (char*)*slot;
     tmp = fn_8001CBD8(lbl_804A807C, 0x14);
@@ -344,11 +362,11 @@ extern "C" char* fn_801C8B7C(SLib_prefetch* self, unsigned long id) {
 }
 
 // Release a queued request (recursive over group entries).
-// NONMATCHING: 89% loop index and child-array register allocation differ
 extern "C" void fn_801C8C1C(SLib_prefetch* self, char* arg) {
     unsigned short t = RD(unsigned short, arg, 4);
     if (t == 2) {
-        void** slot = (void**)fn_80025A9C((char*)self + 0x14, RD(unsigned long, arg, 0), 0);
+        // the lookup goes through the member, the remove through the raw address (keeps the target's addi per call)
+        void** slot = (void**)fn_80025A9C(((SLib_prefetch_*)self)->map, RD(unsigned long, arg, 0), 0);
         char* entry;
         char* io;
         if (slot == 0) return;
@@ -365,14 +383,16 @@ extern "C" void fn_801C8C1C(SLib_prefetch* self, char* arg) {
         fn_80025C5C((char*)self + 0x14, RD(unsigned long, arg, 0));
     } else if (t == 3) {
         unsigned long i;
-        for (i = 0; i < RD(unsigned long, arg, 0x14); i++) {
-            void* c = ((void**)RD(void*, arg, 0x18))[i];
+        SLib_file_g3_* g = ((SLib_file_*)arg)->AsG3();
+        for (i = 0; i < g->count; i++) {
+            void* c = g->child[i];
             if (c) fn_801C8C1C(self, (char*)c);
         }
     } else if (t == 7) {
         unsigned long i;
-        for (i = 0; i < RD(unsigned long, arg, 0x10); i++) {
-            void* c = ((void**)RD(void*, arg, 0x14))[i];
+        SLib_file_g7_* g = ((SLib_file_*)arg)->AsG7();
+        for (i = 0; i < g->count; i++) {
+            void* c = g->child[i];
             if (c) fn_801C8C1C(self, (char*)c);
         }
     }
@@ -390,17 +410,14 @@ void SLib_prefetch_tt_Desc::FreeStorage() {
 }
 
 // Destroy every container entry and empty the container.
-// NONMATCHING: 91% register allocation differs
 void SLib_prefetch::DestroyAll() {
-    unsigned long i, n;
+    unsigned long i;
     v02(RD(void*, this, 0x10));
-    n = RD(unsigned long, this, 0x20);
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < RD(unsigned long, this, 0x20); i++) {
         char* entry = RD(char*, this, 0x14) + i * RD(unsigned long, this, 0x18);
-        char* desc = RD(char*, entry, 4);
-        RD(unsigned long, this, 0xC) -= RD(unsigned long, desc, 8);
+        RD(unsigned long, this, 0xC) -= RD(unsigned long, RD(char*, entry, 4), 8);
         {
-            char* file = RD(char*, desc, 0x10);
+            char* file = RD(char*, RD(char*, entry, 4), 0x10);
             if (file && RD(void*, file, 8)) ((SLib_io_file*)RD(void*, file, 8))->PrefetchDestroy();
         }
     }
@@ -408,19 +425,21 @@ void SLib_prefetch::DestroyAll() {
 }
 
 // Pick the highest-priority idle entry and give it storage if the budget allows.
-// NONMATCHING: 95% register allocation and size reload order differ
 void SLib_prefetch::Update() {
     char* self = (char*)this;
-    char* best = 0;
+    char* best;
     unsigned long i, n;
     if (RD(void*, self, 8) == 0) return;
     if (RD(void*, self, 0x10) != 0) return;
+    best = 0;
     n = RD(unsigned long, self, 0x20);
     for (i = 0; i < n; i++) {
         char* e = RD(char*, self, 0x14) + i * RD(unsigned long, self, 0x18);
         char* d = RD(char*, e, 4);
         if (d && RD(void*, d, 0xC) == 0 && !(RD(unsigned short, d, 6) & 1)) {
-            if (best == 0 || RD(unsigned short, best, 4) < RD(unsigned short, d, 4)) best = d;
+            if (best != 0) {
+                if (RD(unsigned short, best, 4) < RD(unsigned short, d, 4)) best = d;
+            } else best = d;
         }
     }
     if (best == 0) return;
@@ -473,7 +492,6 @@ void SLib_prefetch::CancelRequest(const SLib_prefetch_tt_Desc* e) {
 }
 
 // Post a request for a file, recursing through group entries.
-// NONMATCHING: 92% saved-register allocation differs
 void SLib_prefetch::PostRequest(const SLib_file* f, unsigned long a, unsigned long b, unsigned long c) {
     unsigned short t;
     if (RD(void*, this, 8) == 0) return;
@@ -484,14 +502,16 @@ void SLib_prefetch::PostRequest(const SLib_file* f, unsigned long a, unsigned lo
         SetRequest(e, a, b, c);
     } else if (t == 3) {
         unsigned long i;
-        for (i = 0; i < RD(unsigned long, f, 0x14); i++) {
-            void* child = ((void**)RD(void*, f, 0x18))[i];
+        SLib_file_g3_* g = ((SLib_file_*)f)->AsG3();
+        for (i = 0; i < g->count; i++) {
+            void* child = g->child[i];
             if (child) PostRequest((const SLib_file*)child, a, b, c);
         }
     } else if (t == 7) {
         unsigned long i;
-        for (i = 0; i < RD(unsigned long, f, 0x10); i++) {
-            void* child = ((void**)RD(void*, f, 0x14))[i];
+        SLib_file_g7_* g = ((SLib_file_*)f)->AsG7();
+        for (i = 0; i < g->count; i++) {
+            void* child = g->child[i];
             if (child) PostRequest((const SLib_file*)child, a, b, c);
         }
     }
@@ -507,16 +527,12 @@ void SLib_prefetch::PostRequest(unsigned long id, unsigned long a, unsigned long
 }
 
 // Raise an entry's priority and update its flag word.
-// NONMATCHING: 82% flag word temporaries order differs
 void SLib_prefetch::SetRequest(SLib_prefetch_tt_Desc* e, unsigned long prio, unsigned long clr, unsigned long set) const {
     char* ent = (char*)e;
-    unsigned long fl, nc;
     if (ent == 0) return;
     if (RD(unsigned short, ent, 4) >= prio) return;
-    fl = RD(unsigned short, ent, 6);
-    nc = ~clr;
-    RD(unsigned short, ent, 4) = (unsigned short)prio;
-    RD(unsigned short, ent, 6) = (unsigned short)((fl | set) & nc);
+    RD(unsigned short, ent, 4) = prio;
+    RD(unsigned short, ent, 6) = (RD(unsigned short, ent, 6) | set) & ~clr & 0xFFFF;
 }
 
 // Container lookup by id.
@@ -526,15 +542,13 @@ SLib_prefetch_tt_Desc* SLib_prefetch::pt_GetEntry(unsigned long id) const {
 }
 
 // Mark the current entry done and hand it back to its file.
-// NONMATCHING: 87% io load order and reload of the current entry differ
 void SLib_prefetch::SignalRequestDone(SLib_prefetch_tt_Desc* e, unsigned long flag) {
-    char* file;
+    SLib_prefetch_* self = (SLib_prefetch_*)this;
     if (e == 0) return;
-    if ((void*)e != RD(void*, this, 0x10)) return;
-    file = RD(char*, RD(void*, this, 0x10), 0x10);
-    if (flag) {
-        char* io = RD(char*, file, 8);
-        if (io) RD(void*, io, 0x14) = RD(void*, this, 0x10);
+    if (e != self->cur) return;
+    {
+        char* file = RD(char*, self->cur, 0x10);
+        if (flag && RD(char*, file, 8)) RD(void*, RD(char*, file, 8), 0x14) = self->cur;
     }
-    RD(void*, this, 0x10) = 0;
+    self->cur = 0;
 }

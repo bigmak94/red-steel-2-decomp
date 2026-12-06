@@ -25,8 +25,8 @@ extern "C" float fn_8007F238();             // pop float
 extern "C" void fn_8007E434(long v);        // push long
 extern "C" void fn_8007F298(float f);       // push float
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
-// The resolver takes a fifth word (the ViD pool base) in the branch that uses it; the other branch leaves it unset.
-extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned long index, unsigned short gen, char* vid);
+// ViD::po_ModifierGetByType(TOOarray*, unsigned short type, unsigned long index) in R4.
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_80083A08(char* self, unsigned long id, unsigned char v);
 extern "C" void fn_80083A1C(char* self, unsigned long id, float f);
 extern "C" void fn_80088B44(char* out, char* obj, unsigned long idx);
@@ -36,7 +36,7 @@ extern "C" void fn_8008FCE0(char* self, unsigned long owner, unsigned long entry
 extern "C" void fn_80090AF4(char* self);
 extern "C" void fn_80090174(char* self, unsigned long owner, unsigned long entry, OBJ* obj, long flag);
 extern "C" OBJ* fn_80090490();
-extern "C" long fn_800904BC(char* self, unsigned char id);
+extern "C" long fn_800904BC(char* self, long id);
 extern "C" float fn_80090CD0(char* self, unsigned long id);
 extern "C" float fn_80090DF0(char* self, unsigned long id);
 extern "C" void SetBlend__12MorphContextFUlUl(char* ctx, unsigned long a, unsigned long b);
@@ -72,46 +72,23 @@ extern "C" char* fn_8006D108(void* desc, long a, long b);
 extern "C" void fn_80088C54(char* out, char* obj, unsigned long idx);
 extern "C" void fn_8008FF80(char* list, char* a, char* b, char* out);
 
-// Resolve a queue handle h (bit 0 set) into dst: bit 16 set -> pool at ViD+0xC (+0x18), otherwise the ACT
-// pool at lbl_8054DDF0+0x23804 (+0x2C). The index is bits 17..31, the generation bits 1..15.
-#define ACT_RESOLVE_TO(dst, h) \
-    { \
-        if ((h) & 0x10000) { \
-            char* vid_ = PTR(lbl_8054DD84, 0xC); \
-            (dst) = (char*)fn_80076DE4(lbl_8054DD84, vid_ + 0x18, ((h) & 0xFFFF0000) >> 17, (unsigned short)((((unsigned long)(h)) & 0xFFFF) >> 1), vid_); \
-        } else { \
-            char* unset_; \
-            (dst) = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DDF0, 0x23804) + 0x2C, ((h) & 0xFFFF0000) >> 17, (unsigned short)((((unsigned long)(h)) & 0xFFFF) >> 1), unset_); \
-        } \
-    }
-
-// The queue head word (lbl_8054DDF0+0x2380C) as an lvalue; the next head is at +0x23810.
-#define ACT_QUEUE_HEAD (*(char**)((char*)lbl_8054DDF0 + 0x2380C))
-
-// Take the head of the queue: resolve it if it is a handle, advance the queue, cur = the ACT.
-#define ACT_TAKE_NEXT(cur) \
-    { \
-        unsigned long h_ = (unsigned long)ACT_QUEUE_HEAD; \
-        if (h_ & 1) { \
-            ACT_RESOLVE_TO(ACT_QUEUE_HEAD, h_); \
-        } \
-        (cur) = ACT_QUEUE_HEAD; \
-        U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810); \
-    }
+// Take the head of the queue (lbl_8054DDF0+0x2380C): a head with bit 0 set is a packed handle
+// (type = bits 17..31, index = bits 1..15) resolved by fn_80076DE4 in the ViD pool (bit 16 set, ViD+0xC +0x18)
+// or in the ACT pool (lbl_8054DDF0+0x23804, +0x2C) and written back; then cur = head, head = next (+0x23810).
+// The context+0x20000 local and the (unsigned short) index cast reproduce the prologue byte for byte.
+#define ACT_TAKE_NEXT(CUR)     {         char* s_ = (char*)lbl_8054DDF0 + 0x20000;         unsigned long v_ = *(unsigned long*)(s_ + 0x380c);         if (v_ & 1) {             if (v_ & 0x10000) {                 *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));             } else {                 *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));             }         }         CUR = *(char**)((char*)lbl_8054DDF0 + 0x2380c);         *(char**)((char*)lbl_8054DDF0 + 0x2380c) = *(char**)((char*)lbl_8054DDF0 + 0x23810);     }
 
 // ---- 0x8008FBE8: script native: pop a byte, set it on the ACT's id-0 entry, with 0.0f
-// NONMATCHING: 84% queue-prelude scheduling, pop/cur register order
 extern "C" char* fn_8008FBE8(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
-    unsigned char v = (unsigned char)fn_8007E2C0();
-    fn_80083A08(cur, 0, v);
+    long v = fn_8007E2C0();
+    fn_80083A08(cur, 0, (unsigned char)v);
     fn_80083A1C(cur, 0, lbl_8054F060);
     return pc + 4;
 }
 
 // ---- 0x8008FD78: script native: two pops (entry, owner), push the vector from fn_8008FCE0
-// NONMATCHING: 88% queue-prelude scheduling
 extern "C" char* fn_8008FD78(char* pc) {
     MTH_tt_Vector3 v;
     char* cur;
@@ -153,7 +130,6 @@ extern "C" void fn_8008FCE0(char* self, unsigned long owner, unsigned long entry
 }
 
 // ---- 0x8008FEA4: script native: push the loop item of the ACT (or -1)
-// NONMATCHING: 88% queue-prelude scheduling
 extern "C" char* fn_8008FEA4(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -164,16 +140,11 @@ extern "C" char* fn_8008FEA4(char* pc) {
 
 // ---- 0x8008FE68: loop item of an ACT: owner table entry idx, its +0x141 byte, 0xFF = none.
 // Defined after its caller fn_8008FEA4 (out of address order) so that it is not inlined into it.
-// NONMATCHING: 84% register allocation of the table lookup (logic verified)
 long ACT_LoopItemGet_C(ACT* self, long idx) {
     char** tab = (char**)PTR(self, 0x20);
-    unsigned char r = 0xFF;
-    long ret;
     unsigned char t = U8(tab[(unsigned short)idx], 0x141);
-    if (t != 0xFF) r = t;
-    ret = -1;
-    if (r != 0xFF) ret = r;
-    return ret;
+    unsigned char r = (t != 0xFF) ? t : 0xFF;
+    return (r == 0xFF) ? -1 : r;
 }
 
 // ---- 0x8008FF80: transform of a node from its owner list: records with +0xE == fn_800F9960(a, b) and
@@ -236,14 +207,17 @@ extern "C" void fn_8008FF80(char* list, char* a, char* b, char* out) {
 
 // ---- 0x80090394: script native: four pops (OBJ, two longs, one long), calls fn_80090174
 // (defined after this function, out of address order).
-// NONMATCHING: 89% queue-prelude scheduling
 extern "C" char* fn_80090394(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
-    long a = fn_8007E2C0();
-    OBJ* o = fn_80090490();
-    long b = fn_8007E2C0();
-    long c = fn_8007E2C0();
+    long b;
+    OBJ* o;
+    long a;
+    long c;
+    a = fn_8007E2C0();
+    o = fn_80090490();
+    b = fn_8007E2C0();
+    c = fn_8007E2C0();
     fn_80090174(cur, c, b, o, a);
     return pc + 4;
 }
@@ -343,7 +317,6 @@ extern "C" OBJ* fn_80090490() {
 }
 
 // ---- 0x8009051C: script native: pop, test the owner list (fn_800904BC), push the flag
-// NONMATCHING: 87% queue-prelude scheduling
 extern "C" char* fn_8009051C(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -356,7 +329,7 @@ extern "C" char* fn_8009051C(char* pc) {
 // Slot object at +0x30, its header at +0 (data pointer +0, count +4), records of 0x20 bytes.
 // Defined after its caller fn_8009051C (out of address order).
 // NONMATCHING: 98% register order of the loop locals
-extern "C" long fn_800904BC(char* self, unsigned char id) {
+extern "C" long fn_800904BC(char* self, long id) {
     unsigned long off;
     unsigned long n;
     char* H;
@@ -366,7 +339,7 @@ extern "C" long fn_800904BC(char* self, unsigned char id) {
     n = U32(H, 4);
     i = 0;
     off = 0;
-    while (i < n && id != U8(PTR(H, 0) + off, 0xE)) {
+    while (i < n && (unsigned char)id != U8(PTR(H, 0) + off, 0xE)) {
         i++;
         off += 0x20;
     }
@@ -374,7 +347,6 @@ extern "C" long fn_800904BC(char* self, unsigned char id) {
 }
 
 // ---- 0x800905F8: script native: fn_8008929C on the ACT
-// NONMATCHING: 87% queue-prelude scheduling
 extern "C" char* fn_800905F8(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -383,7 +355,6 @@ extern "C" char* fn_800905F8(char* pc) {
 }
 
 // ---- 0x800906C4: script native: FlashMorph on the ACT
-// NONMATCHING: 87% queue-prelude scheduling
 extern "C" char* fn_800906C4(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -392,7 +363,6 @@ extern "C" char* fn_800906C4(char* pc) {
 }
 
 // ---- 0x80090790: script native: fn_8008929C, then FlashMorph
-// NONMATCHING: 87% queue-prelude scheduling
 extern "C" char* fn_80090790(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -407,7 +377,6 @@ void ACT_KitMerge_C(ACT* a, ACT* b, long c) {
 }
 
 // ---- 0x80090870: script native: pop a long and a handle (resolved like the queue), merge into the ACT
-// NONMATCHING: 90% queue-prelude scheduling, register allocation (the pool base is the 5th argument of the resolver)
 extern "C" char* fn_80090870(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -421,11 +390,9 @@ extern "C" char* fn_80090870(char* pc) {
     obj = (char*)raw;
     if (raw & 1) {
         if (raw & 0x10000) {
-            char* vid_ = PTR(lbl_8054DD84, 0xC);
-            obj = (char*)fn_80076DE4(lbl_8054DD84, vid_ + 0x18, (raw & 0xFFFF0000) >> 17, (unsigned short)((raw & 0xFFFF) >> 1), vid_);
+            obj = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xC) + 0x18, (raw & 0xFFFF0000) >> 17, (unsigned short)((raw & 0xFFFF) >> 1));
         } else {
-            char* pb_ = PTR(lbl_8054DDF0, 0x23804);
-            obj = (char*)fn_80076DE4(lbl_8054DD84, pb_ + 0x2C, (raw & 0xFFFF0000) >> 17, (unsigned short)((raw & 0xFFFF) >> 1), pb_);
+            obj = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DDF0, 0x23804) + 0x2C, (raw & 0xFFFF0000) >> 17, (unsigned short)((raw & 0xFFFF) >> 1));
         }
     }
     fn_8008738C(cur, PTR(obj, 0x20), k);
@@ -433,20 +400,19 @@ extern "C" char* fn_80090870(char* pc) {
 }
 
 // ---- 0x800909EC: script native: two u16 pops, pool lookup on the popped OBJ, merge
-// NONMATCHING: 84% queue-prelude scheduling
 extern "C" char* fn_800909EC(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
-    unsigned short a = (unsigned short)fn_8007E2C0();
-    unsigned short b = (unsigned short)fn_8007E2C0();
-    char* unset;
-    char* p = (char*)fn_80076DE4(lbl_8054DD84, (char*)fn_80090490() + 0x2C, 0xF, b, unset);
+    long b;
+    long a;
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
+    char* p = (char*)fn_80076DE4(lbl_8054DD84, (char*)fn_80090490() + 0x2C, 0xF, b);
     fn_8008738C(cur, PTR(p, 0x20), a);
     return pc + 4;
 }
 
 // ---- 0x80090B14: script native: AF4 on the ACT
-// NONMATCHING: 87% queue-prelude scheduling
 extern "C" char* fn_80090B14(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -464,7 +430,6 @@ extern "C" void fn_80090AF4(char* self) {
 }
 
 // ---- 0x80090BE0: script native: pop a float, pop a long, MorphContext::b_AddExpression(1, long, float)
-// NONMATCHING: 89% queue-prelude scheduling
 extern "C" char* fn_80090BE0(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -490,7 +455,6 @@ extern "C" float fn_80090CD0(char* self, unsigned long id) {
 }
 
 // ---- 0x80090D14: script native: push the morph value (fn_80090CD0)
-// NONMATCHING: 88% queue-prelude scheduling
 extern "C" char* fn_80090D14(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -514,7 +478,6 @@ extern "C" float fn_80090DF0(char* self, unsigned long id) {
 }
 
 // ---- 0x80090E34: script native: push the second morph value (fn_80090DF0)
-// NONMATCHING: 88% queue-prelude scheduling
 extern "C" char* fn_80090E34(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);
@@ -523,7 +486,6 @@ extern "C" char* fn_80090E34(char* pc) {
 }
 
 // ---- 0x80090F10: script native: SetBlend(ctx, 1, pop)
-// NONMATCHING: 88% queue-prelude scheduling
 extern "C" char* fn_80090F10(char* pc) {
     char* cur;
     ACT_TAKE_NEXT(cur);

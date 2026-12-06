@@ -54,16 +54,14 @@ void SCR_TriggerGetStock_C(SCR_tt_Trigger_* t, ViD_tt_Stock_* s) {
     memcpy(s, &t->stock, 0x8C);
 }
 
-// NONMATCHING: 92% register allocation of the stock-stack pointer/count (logic verified)
+// pushes a copy of the popped trigger's stock (0x8C bytes) onto the VM stock stack
 extern "C" char* fn_800F23EC(char* pc) {
     SCR_tt_Trigger_* t = SCR_Pop_triggerptr();
     ViD_tt_Stock_ tmp;
     memcpy(&tmp, &t->stock, 0x8C);
     memcpy(lbl_8054DE18 + lbl_8054DE20, &tmp, 0x8C);
-    long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 0x8C;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 0x8C;
     return pc + 4;
 }
 
@@ -113,34 +111,32 @@ extern "C" char* fn_800F2608(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 82% CodeWarrior folds the two range tests into one unsigned compare (target keeps cmpwi pairs), zero loop uses stwu, register order differs (logic verified)
-// lowercases the ASCII letters of the first n characters of src (stops at the first other character),
-// packs the result into a long (first 4 bytes)
+// lowercases the leading run of ASCII letters of src (at most n characters, stops at the first non-letter)
+// and returns the first 4 result bytes packed into a long (the rest of the long is uninitialised stack)
+// note: the (unsigned char) casts in the range tests keep CodeWarrior from merging each pair of signed
+// compares into one subi+cmplwi
 extern "C" long fn_800F263C(const char* src, long n) {
-    long sp8;
-    char sp10[0x40];
-    long* z = (long*)((char*)&sp8 + 4);
-    for (long i = 8; i != 0; i--) {
-        z[1] = 0;
-        z += 2;
-        *z = 0;
-    }
-    memset(sp10, 0, 0x40);
-    fn_8003C164(sp10, src, n + 1);
-    unsigned char* out = (unsigned char*)&sp8;
-    char* p = sp10;
+    long result;
+    unsigned char buf[0x40] = {0};
+    unsigned char* p;
+    long c;
+    unsigned char* out;
+    memset(buf, 0, 0x40);
+    fn_8003C164((char*)buf, src, n + 1);
+    out = (unsigned char*)&result;
+    p = buf;
     for (long i = n; i > 0; i--) {
-        long c = *(unsigned char*)p;
-        if (c >= 'A' && c <= 'Z') {
+        c = *p;
+        if ((unsigned char)c >= 'A' && (unsigned char)c <= 'Z') {
             *out++ = (unsigned char)(c + 0x20);
-        } else if (c >= 'a' && c <= 'z') {
+        } else if ((unsigned char)c >= 'a' && (unsigned char)c <= 'z') {
             *out++ = c;
         } else {
             break;
         }
         p++;
     }
-    return sp8;
+    return result;
 }
 
 extern "C" char* fn_800F2704(char* pc) {

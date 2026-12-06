@@ -16,7 +16,7 @@ extern "C" void fn_8007F298(float v);                                   // VM pu
 extern "C" void fn_800403C4(void* heap, void* p);                       // heap free
 extern "C" void fn_80031C30(unsigned long* a, unsigned long* b);        // swap two words
 extern "C" void* fn_800F375C(void* self);                               // TOOhash ctor (zeroes +4..+0x18)
-extern "C" long fn_80076DE4(void* universe, unsigned long base, unsigned long hi, unsigned short lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" void* fn_8007E2EC();                                         // VM pop (pointer)
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);                         // VM push (vector)
 extern "C" void fn_800D19BC(long cur, long var, void* state);
@@ -28,6 +28,10 @@ extern long lbl_8054DE24;                                               // VM st
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long);    // loader key -> address
 
 struct ViD { OBJ* RegRefGetObj(unsigned long id); };                    // universe member (this = universe)
+
+// Script context take (0x2380C head, 0x23810 next). Bit 0 set: the head is a packed modifier handle, resolved by
+// ViD::po_ModifierGetByType (fn_80076DE4) from the universe table (bit 16) or the script table; then pop the head.
+#define SCR_TAKE_POP(CUR) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380C);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         }     }     CUR = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- TOOvector / TOOhash templates (same layout as the other units) -----------------------------------------------
 template <class T, class U, int N>
@@ -147,7 +151,6 @@ long SCR_DataSetIdGet_C(SCR* ctx, char* name);
 long SCR_DataSetFindVar(SCR_tt_DataSet_* ds, char* name);
 
 // ---- SCR_DataSetFloatGet_C(ctx, ds, name, index, &ok): float variable value, 0.0 and ok = 1 when missing ----------
-// NONMATCHING: 91% prologue register allocation (logic verified)
 float SCR_DataSetFloatGet_C(SCR* ctx, long ds, char* name, long index, long& ok) {
     SCR_tt_DataSet_* cur = (SCR_tt_DataSet_*)ds;
     ok = 1;
@@ -155,14 +158,14 @@ float SCR_DataSetFloatGet_C(SCR* ctx, long ds, char* name, long index, long& ok)
         if (cur->vars != 0) {
             long v = SCR_DataSetFindVar((SCR_tt_DataSet_*)cur, name);
             if ((unsigned long)(v + 0x10000) != 0xFFFF) {
-                SCR_DS_VarList_* vl = cur->vars;
-                unsigned long recOff = (unsigned long)v * 0x2C;
-                SCR_DS_Var_* var = (SCR_DS_Var_*)((char*)vl->vars + recOff);
                 unsigned long byteOff = (unsigned long)index * 4;
-                if (byteOff > var->count - 4) return lbl_8054F060;
-                if (*(unsigned long*)((char*)vl->vars + recOff) != 0x150000) return lbl_8054F060;
+                SCR_DS_VarList_* vl = cur->vars;
+                if (byteOff > vl->vars[v].count - 4) return lbl_8054F060;
+                if (vl->vars[v].type != 0x150000) return lbl_8054F060;
+                char* p = vl->data;
+                p += vl->vars[v].off;
                 ok = 0;
-                return *(float*)(vl->data + var->off + byteOff);
+                return *(float*)(p + byteOff);
             }
         }
         cur = (SCR_tt_DataSet_*)SCR_DataSetIdGet_C(ctx, (char*)cur->next);
@@ -171,25 +174,13 @@ float SCR_DataSetFloatGet_C(SCR* ctx, long ds, char* name, long index, long& ok)
 }
 
 // VM native: float data-set read (pops ok-pointer, index, name, data set; pushes the float)
-// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F3C70(char* pc) {
     char* name;
     long index;
     long* ok;
     SCR* cur;
     long ds;
-    {
-        unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-        if (v & 1) {
-            if (v & 0x10000) {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            } else {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            }
-        }
-        cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);
-        *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    }
+    SCR_TAKE_POP(cur);
     ok = (long*)fn_8007E2EC();
     index = fn_8007E2C0();
     name = (char*)fn_8007E2C0();
@@ -199,7 +190,6 @@ extern "C" char* fn_800F3C70(char* pc) {
 }
 
 // ---- SCR_DataSetIntGet_C(ctx, ds, name, index, &ok): integer variable value, 0 and ok = 1 when missing ----------
-// NONMATCHING: 91% prologue register allocation (logic verified)
 long SCR_DataSetIntGet_C(SCR* ctx, long ds, char* name, long index, long& ok) {
     SCR_tt_DataSet_* cur = (SCR_tt_DataSet_*)ds;
     ok = 1;
@@ -207,14 +197,14 @@ long SCR_DataSetIntGet_C(SCR* ctx, long ds, char* name, long index, long& ok) {
         if (cur->vars != 0) {
             long v = SCR_DataSetFindVar((SCR_tt_DataSet_*)cur, name);
             if ((unsigned long)(v + 0x10000) != 0xFFFF) {
-                SCR_DS_VarList_* vl = cur->vars;
-                unsigned long recOff = (unsigned long)v * 0x2C;
-                SCR_DS_Var_* var = (SCR_DS_Var_*)((char*)vl->vars + recOff);
                 unsigned long byteOff = (unsigned long)index * 4;
-                if (byteOff > var->count - 4) return 0;
-                if (*(unsigned long*)((char*)vl->vars + recOff) != 0x140000) return 0;
+                SCR_DS_VarList_* vl = cur->vars;
+                if (byteOff > vl->vars[v].count - 4) return 0;
+                if (vl->vars[v].type != 0x140000) return 0;
+                char* p = vl->data;
+                p += vl->vars[v].off;
                 ok = 0;
-                return *(long*)(vl->data + var->off + byteOff);
+                return *(long*)(p + byteOff);
             }
         }
         cur = (SCR_tt_DataSet_*)SCR_DataSetIdGet_C(ctx, (char*)cur->next);
@@ -223,25 +213,13 @@ long SCR_DataSetIntGet_C(SCR* ctx, long ds, char* name, long index, long& ok) {
 }
 
 // VM native: integer data-set read
-// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F3E54(char* pc) {
     char* name;
     long index;
     long* ok;
     SCR* cur;
     long ds;
-    {
-        unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-        if (v & 1) {
-            if (v & 0x10000) {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            } else {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            }
-        }
-        cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);
-        *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    }
+    SCR_TAKE_POP(cur);
     ok = (long*)fn_8007E2EC();
     index = fn_8007E2C0();
     name = (char*)fn_8007E2C0();
@@ -251,7 +229,6 @@ extern "C" char* fn_800F3E54(char* pc) {
 }
 
 // ---- SCR_DataSetCurveGet_C(ctx, ds, name, index, &ok): curve variable value (same walk, tag 0x210000) ---------------
-// NONMATCHING: 91% prologue register allocation (logic verified)
 long SCR_DataSetCurveGet_C(SCR* ctx, long ds, char* name, long index, long& ok) {
     SCR_tt_DataSet_* cur = (SCR_tt_DataSet_*)ds;
     ok = 1;
@@ -259,14 +236,14 @@ long SCR_DataSetCurveGet_C(SCR* ctx, long ds, char* name, long index, long& ok) 
         if (cur->vars != 0) {
             long v = SCR_DataSetFindVar((SCR_tt_DataSet_*)cur, name);
             if ((unsigned long)(v + 0x10000) != 0xFFFF) {
-                SCR_DS_VarList_* vl = cur->vars;
-                unsigned long recOff = (unsigned long)v * 0x2C;
-                SCR_DS_Var_* var = (SCR_DS_Var_*)((char*)vl->vars + recOff);
                 unsigned long byteOff = (unsigned long)index * 4;
-                if (byteOff > var->count - 4) return 0;
-                if (*(unsigned long*)((char*)vl->vars + recOff) != 0x210000) return 0;
+                SCR_DS_VarList_* vl = cur->vars;
+                if (byteOff > vl->vars[v].count - 4) return 0;
+                if (vl->vars[v].type != 0x210000) return 0;
+                char* p = vl->data;
+                p += vl->vars[v].off;
                 ok = 0;
-                return *(long*)(vl->data + var->off + byteOff);
+                return *(long*)(p + byteOff);
             }
         }
         cur = (SCR_tt_DataSet_*)SCR_DataSetIdGet_C(ctx, (char*)cur->next);
@@ -275,25 +252,13 @@ long SCR_DataSetCurveGet_C(SCR* ctx, long ds, char* name, long index, long& ok) 
 }
 
 // VM native: curve data-set read
-// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F4038(char* pc) {
     char* name;
     long index;
-    long* ok;
     SCR* cur;
+    long* ok;
     long ds;
-    {
-        unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-        if (v & 1) {
-            if (v & 0x10000) {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            } else {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            }
-        }
-        cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);
-        *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    }
+    SCR_TAKE_POP(cur);
     ok = (long*)fn_8007E2EC();
     index = fn_8007E2C0();
     name = (char*)fn_8007E2C0();
@@ -303,7 +268,8 @@ extern "C" char* fn_800F4038(char* pc) {
 }
 
 // ---- fn_800F4138(ctx, ds, name, index, &ok, out): vector data-set read (3 floats, tag 0x160000) --------------------
-// NONMATCHING: 95% register allocation of the zero-fill (logic verified)
+// The bound check uses index * 12 but the element address uses index * 4 (float stride): for index > 0 the original
+// reads overlapping floats. Kept as in the binary; a port should decide whether to fix it (index * 12).
 extern "C" void fn_800F4138(SCR* ctx, long ds, char* name, long index, long* ok, MTH_tt_Vector3* out) {
     SCR_tt_DataSet_* cur = (SCR_tt_DataSet_*)ds;
     *ok = 1;
@@ -311,12 +277,18 @@ extern "C" void fn_800F4138(SCR* ctx, long ds, char* name, long index, long* ok,
         if (cur->vars != 0) {
             long v = SCR_DataSetFindVar((SCR_tt_DataSet_*)cur, name);
             if ((unsigned long)(v + 0x10000) != 0xFFFF) {
-                SCR_DS_VarList_* vl = cur->vars;
-                unsigned long recOff = (unsigned long)v * 0x2C;
-                SCR_DS_Var_* var = (SCR_DS_Var_*)((char*)vl->vars + recOff);
                 unsigned long byteOff = (unsigned long)index * 12;
-                if (byteOff <= var->count - 12 && *(unsigned long*)((char*)vl->vars + recOff) == 0x160000) {
-                    MTH_M_VecCopy(out, (MTH_tt_Vector3*)(vl->data + var->off + byteOff));
+                SCR_DS_VarList_* vl = cur->vars;
+                if (byteOff <= vl->vars[v].count - 12 && vl->vars[v].type == 0x160000) {
+                    char* p = vl->data;
+                    p += vl->vars[v].off;
+                    p += index * 4;                                     // ENGINE BUG: float stride, not 12 (see header)
+                    {
+                        register MTH_tt_Vector3* _d = out;
+                        register MTH_tt_Vector3* _s = (MTH_tt_Vector3*)p;
+                        register float _f;
+                        asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 }
+                    }
                     *ok = 0;
                     return;
                 }
@@ -325,31 +297,16 @@ extern "C" void fn_800F4138(SCR* ctx, long ds, char* name, long index, long* ok,
         }
         cur = (SCR_tt_DataSet_*)SCR_DataSetIdGet_C(ctx, (char*)cur->next);
     }
-    float zero = lbl_8054F060;
-    out->z = zero;
-    out->y = zero;
-    out->x = zero;
+    out->x = out->y = out->z = lbl_8054F060;
 }
 
 // VM native: vector data-set read (pushes the vector)
-// NONMATCHING: 89% register allocation of the pops and prologue (logic verified)
 extern "C" char* fn_800F4238(char* pc) {
     char* name;
     long index;
     long* ok;
     SCR* cur;
-    {
-        unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-        if (v & 1) {
-            if (v & 0x10000) {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            } else {
-                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
-            }
-        }
-        cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);
-        *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    }
+    SCR_TAKE_POP(cur);
     ok = (long*)fn_8007E2EC();
     index = fn_8007E2C0();
     name = (char*)fn_8007E2C0();
@@ -422,7 +379,6 @@ extern "C" char* fn_800F447C(char* pc) {
 }
 
 // VM native: resolve the record popped from the 4-byte pointer stack, then apply it to the current context
-// NONMATCHING: 90% prologue register allocation and reloads (logic verified)
 extern "C" char* fn_800F44BC(char* pc) {
     lbl_8054DE20 -= 4;
     long n = lbl_8054DE24 - 1;
@@ -430,23 +386,26 @@ extern "C" char* fn_800F44BC(char* pc) {
     unsigned long var = *(unsigned long*)lbl_8054DE1C[n];
     if (var & 1) {
         if (var & 0x10000) {
-            var = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (var & 0xFFFF0000) >> 17, (unsigned short)((var & 0xFFFF) >> 1));
+            var = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, (var & 0xFFFF0000) >> 17, (unsigned short)((var & 0xFFFF) >> 1));
         } else {
-            var = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (var & 0xFFFF0000) >> 17, (unsigned short)((var & 0xFFFF) >> 1));
+            var = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C, (var & 0xFFFF0000) >> 17, (unsigned short)((var & 0xFFFF) >> 1));
         }
     }
-    unsigned long ctx = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
-    if (ctx & 1) {
-        if (ctx & 0x10000) {
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (ctx & 0xFFFF0000) >> 17, (unsigned short)((ctx & 0xFFFF) >> 1));
-        } else {
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (ctx & 0xFFFF0000) >> 17, (unsigned short)((ctx & 0xFFFF) >> 1));
+    {
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380C);
+        if (v_ & 1) {
+            if (v_ & 0x10000) {
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
+            } else {
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
+            }
         }
     }
-    char* s = (char*)lbl_8054DDF0;
-    SCR* cur = *(SCR**)(s + 0x2380C);
-    *(unsigned long*)(s + 0x2380C) = *(unsigned long*)(s + 0x23810);
-    fn_800D19BC((long)cur, (long)var, s + 0x20000);
+    char* s = (char*)lbl_8054DDF0 + 0x20000;
+    SCR* cur = *(SCR**)(s + 0x380C);
+    *(unsigned long*)(s + 0x380C) = *(unsigned long*)(s + 0x3810);
+    fn_800D19BC((long)cur, (long)var, s);
     return pc + 4;
 }
 

@@ -37,14 +37,15 @@ public:
     void SetDefault();
     void Copy(const T* o);
     void MixCopy(float a, const T* x, float b, const T* y);
-    bool b_IsEqual(const T* o) const;
+    long b_IsEqual(const T* o) const;
     void* b_Load(SLib_bridge::LOA::tt_File& f);
 };
 
 // xaudio2 variant: b_Load returns a long and reads the mix coefficients from f1/f2 (defined with the echo effect).
+// Static here (same mangled name) so MixCopy can call it through a cast with its real float/pointer arguments.
 template <> class SLib_aux_type_supported<SLib_aux_echo_xaudio2> {
 public:
-    long b_Load(SLib_bridge::LOA::tt_File& f);
+    static long b_Load(SLib_bridge::LOA::tt_File& f);
 };
 
 class SLib_aux_chorus {
@@ -103,15 +104,17 @@ extern "C" void fn_801D48C4(void* self) {
 }
 
 // Loads an insert block from the cursor (token loop, ends on cursor value -1).
-// NONMATCHING: 99.9% stack frame (0x40 in target): the two discarded float reads need one more slot
 extern "C" void* fn_801D4930(SLib_aux_base* self, void* cur) {
     unsigned long t;
     do {
         t = fn_8002CCDC((void**)&cur, 2, 0, 0);
         if (t == 0xEA51) {
             fn_8002CD98((void**)&cur, 2, 0);
-            volatile float a = fn_8002CE54((void**)&cur, 2, 0);
-            volatile float b = fn_8002CE54((void**)&cur, 2, 0);
+            // Discarded reads land in an unused 0x24-byte local (only the frame layout depends on it).
+            volatile struct { char p[8]; float b; char q[0xC]; float a; char r[8]; } l;
+            l.a = fn_8002CE54((void**)&cur, 2, 0);
+            l.b = fn_8002CE54((void**)&cur, 2, 0);
+
             fn_8002CD98((void**)&cur, 2, 0);
             fn_8002CD98((void**)&cur, 2, 0);
         } else if (t == 0xEA52) {
@@ -180,23 +183,17 @@ extern "C" void* fn_801D4BF4(void* self, void* cur) {
     return cur;
 }
 
-// Chorus-wii MixCopy: four fn_801B80F4 mixes, then the w0 from the echo xaudio2 loader.
-// NONMATCHING: 95% the f1/f2 reload before the b_Load call is dropped by the compiler
+// Chorus-wii MixCopy: four fn_801B80F4 float mixes, then w0 mixed by the routine carrying the
+// (mis-transferred) symbol b_Load<echo_xaudio2>: it really takes (float a, const long* x, float b, const long* y).
+// Declared static so its address casts to a plain function pointer; CW folds the call into a direct bl.
 template <> void SLib_aux_type_supported<SLib_aux_chorus_wii>::MixCopy(float a, const SLib_aux_chorus_wii* x, float b, const SLib_aux_chorus_wii* y) {
     SLib_aux_chorus_wii* self = (SLib_aux_chorus_wii*)this;
-    register float rb;
-    register float ra;
-    ra = a;
-    rb = b;
-    self->f4 = fn_801B80F4(ra, rb, &x->f4, &y->f4);
-    asm { fmr f1, ra; fmr f2, rb }
-    self->f8 = fn_801B80F4(ra, rb, &x->f8, &y->f8);
-    asm { fmr f1, ra; fmr f2, rb }
-    self->fC = fn_801B80F4(ra, rb, &x->fC, &y->fC);
-    asm { fmr f1, ra; fmr f2, rb }
-    self->f10 = fn_801B80F4(ra, rb, &x->f10, &y->f10);
-    asm { fmr f1, ra; fmr f2, rb }
-    self->w0 = ((SLib_aux_type_supported<SLib_aux_echo_xaudio2>*)x)->b_Load(*(SLib_bridge::LOA::tt_File*)y);
+    self->f4 = fn_801B80F4(a, b, &x->f4, &y->f4);
+    self->f8 = fn_801B80F4(a, b, &x->f8, &y->f8);
+    self->fC = fn_801B80F4(a, b, &x->fC, &y->fC);
+    self->f10 = fn_801B80F4(a, b, &x->f10, &y->f10);
+    self->w0 = ((long (*)(float, const long*, float, const long*))
+        &SLib_aux_type_supported<SLib_aux_echo_xaudio2>::b_Load)(a, &x->w0, b, &y->w0);
 }
 
 template <> void SLib_aux_type_supported<SLib_aux_chorus_wii>::SetDefault() {
@@ -287,16 +284,14 @@ template <> void SLib_aux_type_supported<SLib_aux_chorus_wii>::Zero() {
 }
 
 // Zeroes the eax block. Defined after its caller fn_801D4E68.
-// NONMATCHING: 80% the float store to +0xC is scheduled before the integer stores
 extern "C" void fn_801D4BCC(void* self) {
     SLib_aux_chorus_eax* s = (SLib_aux_chorus_eax*)self;
-    float z = lbl_8054F060;
     s->w4 = 0;
     s->w8 = 0;
-    s->fC = z;
-    s->f10 = z;
-    s->f14 = z;
-    s->f18 = z;
+    s->fC = 0.0f;
+    s->f10 = 0.0f;
+    s->f14 = 0.0f;
+    s->f18 = 0.0f;
     s->w0 = 0;
 }
 
@@ -315,8 +310,8 @@ void SLib_aux_chorus::Copy(const SLib_aux* o) {
         ->Copy((const SLib_aux_chorus_wii*)((const char*)o + 0x2c));
 }
 
-// NONMATCHING: 94% bool return adds subic/subfe after the final clrlwi
-template <> bool SLib_aux_type_supported<SLib_aux_chorus_wii>::b_IsEqual(const SLib_aux_chorus_wii* o) const {
+// Returns long (0/1): a bool return would add a subic/subfe normalisation the target lacks.
+template <> long SLib_aux_type_supported<SLib_aux_chorus_wii>::b_IsEqual(const SLib_aux_chorus_wii* o) const {
     const SLib_aux_chorus_wii* s = (const SLib_aux_chorus_wii*)this;
     long r = fn_801B81AC(s->f4, o->f4);
     r |= fn_801B81AC(s->f8, o->f8);

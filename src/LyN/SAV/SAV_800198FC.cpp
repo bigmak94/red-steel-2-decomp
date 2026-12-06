@@ -26,7 +26,7 @@ extern "C" void fn_8002CE84(MTH_tt_Vector3* v, void* cursor, long kind, long fla
 extern "C" float fn_8002CE54(void* cursor, long kind, long flags);
 extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long flags, long pad);
 extern "C" unsigned long u32_Load__17BV_BoundingVolumeFPc(void* self, char* p);
-extern "C" void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c);
+void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c);
 void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3Min(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3Max(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -329,85 +329,106 @@ void BV_Pyramid::GetDistFromAABox(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3
 }
 
 // 0x8001A5C4: distances of the cone's extent along an oriented box (o = rotation rows + translation, h)
-// NONMATCHING: 87.6% B (inverse OOBox) built by a paired-single asm block copying the target; tail register allocation and one stack slot differ
-void BV_Pyramid::GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44& o, const MTH_tt_Vector3& h,
+// Matched: inlined MTH_Matrix44InvertOrtho + Vec3Transform as one asm block of register variables; CW schedules and
+// allocates it, the declaration order of the register variables fixes the registers (found by search).
+void BV_Pyramid::GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44& o_, const MTH_tt_Vector3& h,
                                   float& a, float& b) const {
-    // Inverse of the OOBox frame: rows B[i] = column i of the rotation, translation row = -(axis_i . t).
+    // Inverse of the OOBox frame: rows B[i] = column i of the rotation, column 3 = (0,0,0,1),
+    // translation row = -t rotated by the transposed 3x3 (inlined MTH_Matrix44InvertOrtho + Vec3Transform).
     MTH_tt_Matrix44 B;
-    // Paired-single build of B (the target's ps_merge / ps_muls0 / ps_madds / ps_sum0 sequence).
-    register MTH_tt_Matrix44* _b = &B;
-    register const MTH_tt_Matrix44* _o = &o;
-    asm {
-        psq_l f3, 0x0(_o), 0, 0
-        psq_l f0, 0x10(_o), 0, 0
-        ps_merge00 f8, f3, f0
-        psq_l f2, 0x30(_o), 0, 0
-        ps_merge11 f9, f3, f0
-        lfs f0, 0x38(_o)
-        ps_neg f7, f2
-        psq_l f3, 0x20(_o), 0, 0
-        ps_mr f2, f8
-        psq_st f9, 0x10(_b), 0, 0
-        fneg f0, f0
-        psq_l f6, 0x18(_o), 0, 0
-        ps_merge11 f9, f3, f3
-        psq_st f8, 0x0(_b), 0, 0
-        ps_muls0 f5, f2, f7
-        psq_l f2, 0x10(_b), 0, 0
-        stfs f0, 0x38(_b)
-        psq_l f0, 0x8(_o), 0, 0
-        ps_merge00 f8, f0, f6
-        stfs f9, 0x18(_b)
-        ps_madds1 f4, f2, f7, f5
-        psq_l f6, 0x38(_b), 1, 0
-        psq_l f0, 0x28(_o), 0, 0
-        ps_madds0 f5, f8, f6, f4
-        stfs f3, 0x8(_b)
-        psq_l f2, 0x18(_b), 1, 0
-        psq_l f4, 0x8(_b), 1, 0
-        ps_merge00 f3, f4, f2
-        stfs f0, 0x28(_b)
-        psq_l f2, 0x28(_b), 1, 0
-        ps_mul f4, f7, f3
-        ps_mul f3, f6, f2
-        ps_sum0 f2, f4, f2, f4
-        ps_add f0, f3, f2
-        psq_st f8, 0x20(_b), 0, 0
-        psq_st f5, 0x30(_b), 0, 0
-        psq_st f0, 0x38(_b), 1, 0
+    {
+        register const float* i = (const float*)&o_;
+        register float* o = (float*)&B;
+        register float* t = (float*)&B + 12;
+        register float one = 1.0f;
+        register float z = 0.0f;
+        register float vJ;
+        register float p2;
+        register float p5;
+        register float vA;
+        register float vB;
+        register float p4;
+        register float p3;
+        register float vK;
+        register float q2;
+        register float w0;
+        register float vH;
+        register float p0;
+        register float p1;
+        register float vE;
+        register float vC;
+        register float vD;
+        register float vF;
+        asm {
+            psq_l vA, 0x0(i), 0, 0
+            psq_l vB, 0x10(i), 0, 0
+            psq_l vC, 0x30(i), 0, 0
+            ps_merge00 vD, vA, vB
+            lfs vE, 0x38(i)
+            ps_merge11 vF, vA, vB
+            psq_l vA, 0x20(i), 0, 0
+            ps_neg vH, vC
+            psq_st vF, 0x10(o), 0, 0
+            ps_merge11 vF, vA, vA
+            fneg vE, vE
+            psq_l vJ, 0x8(i), 0, 0
+            psq_l vK, 0x18(i), 0, 0
+            psq_st vD, 0x0(o), 0, 0
+            ps_merge00 vD, vJ, vK
+            psq_l vJ, 0x28(i), 0, 0
+            stfs one, 0x3c(o)
+            stfs z, 0xc(o)
+            stfs z, 0x1c(o)
+            stfs z, 0x2c(o)
+            psq_st vD, 0x20(o), 0, 0
+            stfs vA, 0x8(o)
+            stfs vF, 0x18(o)
+            stfs vJ, 0x28(o)
+            psq_st vH, 0x0(t), 0, 0
+            stfs vE, 0x38(o)
+            psq_l p0, 0(t), 0, 0
+            psq_l p2, 0(o), 0, 0
+            psq_l p1, 8(t), 1, 0
+            ps_muls0 p3, p2, p0
+            psq_l p2, 0x10(o), 0, 0
+            psq_l p5, 0x18(o), 1, 0
+            ps_madds1 p4, p2, p0, p3
+            psq_l p2, 0x20(o), 0, 0
+            ps_madds0 p3, p2, p1, p4
+            psq_l p4, 0x8(o), 1, 0
+            ps_merge00 q2, p4, p5
+            psq_l p5, 0x28(o), 1, 0
+            psq_st p3, 0(t), 0, 0
+            ps_mul p4, p0, q2
+            ps_mul q2, p1, p5
+            ps_sum0 p5, p4, p5, p4
+            ps_add w0, q2, p5
+            psq_st w0, 8(t), 1, 0
+        }
     }
-    B.m[0][3] = 0.0f;
-    B.m[1][3] = 0.0f;
-    B.m[2][3] = 0.0f;
-    B.m[3][3] = 1.0f;
 
     MTH_tt_Matrix44 T;
     MTH_Matrix33MulTr(&T, (const MTH_tt_Matrix44*)&m, &m.t, &B);
 
-    MTH_tt_Vector3 v6c, v60, v50, v44, v38, v2c, v20, v14, v8;
+    MTH_tt_Vector3 v6c, v60;
+    union { MTH_tt_Vector3 v; float w[4]; } d;            // 16-byte slot (HVec-style) for |centre|
+    MTH_tt_Vector3 v44, v38, v2c, v20, v14, v8;
     fn_80015FD4(&v20, (const MTH_tt_Vector3*)T.m[0], s1);
     fn_80015FD4(&v14, (const MTH_tt_Vector3*)T.m[2], s2);
     fn_80015FD4(&v2c, (const MTH_tt_Vector3*)T.m[1], s0);
     fn_80015FD4(&v8, &v2c, 0.5f);
     MTH_Vec3Add(&v60, (const MTH_tt_Vector3*)T.m[3], &v8);
 
-    float s;
-    s = fn_80016250(v8.x);
-    s = s + fn_80016250(v20.x);
-    v6c.x = s + fn_80016250(v14.x);
-    s = fn_80016250(v8.y);
-    s = s + fn_80016250(v20.y);
-    v6c.y = s + fn_80016250(v14.y);
-    s = fn_80016250(v8.z);
-    s = s + fn_80016250(v20.z);
-    v6c.z = s + fn_80016250(v14.z);
+    v6c.x = fn_80016250(v20.x) + fn_80016250(v8.x) + fn_80016250(v14.x);
+    v6c.y = fn_80016250(v20.y) + fn_80016250(v8.y) + fn_80016250(v14.y);
+    v6c.z = fn_80016250(v20.z) + fn_80016250(v8.z) + fn_80016250(v14.z);
 
-    v50.x = fn_80016250(v60.x);
-    v50.y = fn_80016250(v60.y);
-    v50.z = fn_80016250(v60.z);
-    fn_80010CE0(&v50, &v50, &h);
-    fn_80010CE0(&v44, &v50, &v6c);
-    MTH_Vec3Add(&v38, &v50, &v6c);
+    d.v.x = fn_80016250(v60.x);
+    d.v.y = fn_80016250(v60.y);
+    d.v.z = fn_80016250(v60.z);
+    fn_80010CE0(&d.v, &d.v, &h);
+    fn_80010CE0(&v44, &d.v, &v6c);
+    MTH_Vec3Add(&v38, &d.v, &v6c);
 
     b = MTH_M_f32_Max(v44.x, v44.y);
     b = MTH_M_f32_Max(b, v44.z);

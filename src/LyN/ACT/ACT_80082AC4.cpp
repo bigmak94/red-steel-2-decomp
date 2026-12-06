@@ -16,7 +16,7 @@ struct MDF {
 };
 
 struct K3D_Camera {
-    unsigned char u8_ComputeVisibilityLODVP(MTH_tt_Vector3*, MTH_tt_Vector3*, const MTH_tt_TrMatrix*,
+    static unsigned char u8_ComputeVisibilityLODVP(MTH_tt_Vector3*, MTH_tt_Vector3*, const MTH_tt_TrMatrix*,
                                             const MTH_tt_Matrix44*, float);
 };
 
@@ -88,20 +88,42 @@ static inline void* VCallSlot(void* obj, unsigned long off) {
 
 extern "C" long fn_80082AC4(void* self, long id, float* f, void** p, unsigned long flag);
 // ---- 0x80082B1C: visibility test for entry id
-// NONMATCHING: 85.5% vcall/stack-slot ordering; 4th arg of the LODVP call (Matrix44*) is not set in the target
-extern "C" long fn_80082B1C(void* u, long id, char* self, char* inner, unsigned char* outB, float* outF) {
-    MTH_tt_Vector3 v28, v1C;
-    MTH_tt_Vector3 v10;
+// Object queried through its vtable (slot 0xC4 returns a record whose +0x14 is the visibility helper).
+struct ACT_VisObj {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29();
+    virtual void f30(); virtual void f31(); virtual void f32(); virtual void f33(); virtual void f34();
+    virtual void f35(); virtual void f36(); virtual void f37(); virtual void f38(); virtual void f39();
+    virtual void f40(); virtual void f41(); virtual void f42(); virtual void f43(); virtual void f44();
+    virtual void f45(); virtual void f46();
+    virtual char* GetVisRecord();                                   // vtable +0xC4
+};
+struct ACT_VisHelperBase { long pad0; };
+// Visibility helper: its vptr is at +4.
+struct ACT_VisHelper : ACT_VisHelperBase {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8();
+    virtual long IsVisible(void* head, unsigned long hook, void* data, float a, float b);   // vtable +0x2C
+    virtual void f10();
+    virtual void GetFrustum(void* out);                                                   // vtable +0x34
+};
+struct ACT_VisFrustum { MTH_tt_Vector3 a, b, c; };
+
+extern "C" long fn_80082B1C(void* u, long id, ACT_VisObj* self, ACT_VisHelper* inner, unsigned char* outB, float* outF) {
     void* pC;
     float f8;
+    ACT_VisFrustum fr;
     if (outB) *outB = 0;
     if (outF) *outF = lbl_8054F158;
     if (!self) return 0;
     if (id < 0) return 0;
     if (!inner) {
-        if (!VCallSlot(self, 0xC4)) return 0;
-        char* r = (char*)VCallSlot(self, 0xC4);
-        inner = *(char**)(r + 0x14);
+        if (!self->GetVisRecord()) return 0;
+        inner = *(ACT_VisHelper**)(self->GetVisRecord() + 0x14);
         if (!inner) return 0;
     }
     unsigned long flag;
@@ -112,19 +134,15 @@ extern "C" long fn_80082B1C(void* u, long id, char* self, char* inner, unsigned 
         flag = 0;
     }
     if (!fn_80082AC4(lbl_8054DD84, id, &f8, &pC, flag)) return 0;
-    unsigned char* ent = *(unsigned char**)(self + 0x18);
+    unsigned char* ent = *(unsigned char**)((char*)self + 0x18);
     if (*(unsigned long*)(ent + 0x18) & 0x08000000) fn_801109FC(ent, 1, 1);
     unsigned char* head = *(unsigned char**)ent;
     if (lbl_8054E190) {
-        char* root = lbl_8054E178;
-        float f2 = *(float*)(root + 0x1BC8);
-        void** vt = *(void***)((char*)inner + 4);
-        if (!((VFn6)vt[0x2C / 4])(inner, head, lbl_8054E190, lbl_804C1A18 + 0x40, lbl_8054E18C, f2)) return 1;
+        if (!inner->IsVisible(head, lbl_8054E190, lbl_804C1A18 + 0x40, lbl_8054E18C, *(float*)(lbl_8054E178 + 0x1ABC8))) return 1;
     }
-    void** vt2 = *(void***)((char*)inner + 4);
-    ((VFnV)vt2[0x34 / 4])(inner, &v10);
-    if (outB) *outB = ((K3D_Camera*)&v1C)->u8_ComputeVisibilityLODVP(&v28, (MTH_tt_Vector3*)head, (const MTH_tt_TrMatrix*)pC, 0, f8);
-    if (outF) *outF = fn_8027FC58(&v1C, &v28, head, pC, f8);
+    inner->GetFrustum(&fr);
+    if (outB) *outB = K3D_Camera::u8_ComputeVisibilityLODVP(&fr.b, &fr.c, (const MTH_tt_TrMatrix*)head, (const MTH_tt_Matrix44*)pC, f8);
+    if (outF) *outF = fn_8027FC58(&fr.b, &fr.c, head, pC, f8);
     return 1;
 }
 
@@ -142,16 +160,15 @@ extern "C" long fn_80082AC4(void* self, long id, float* f, void** p, unsigned lo
 extern "C" void* fn_80082D08() { return 0; }
 
 // ---- 0x80082D10: ViD::u8_GetBoxRenderMaxRatio(TrMatrix*, Box*)
-// NONMATCHING: 97.6% loop result compare: extra clrlwi
 unsigned char ViD::u8_GetBoxRenderMaxRatio(MTH_tt_TrMatrix* tr, MTH_tt_Box* box) {
     unsigned char best = 0;
     for (unsigned long i = 0; i < 5; i++) {
         char* self = (char*)this + i * 0xA4;
         if (!(*(unsigned long*)(self + 0x7850) & 0x80)) {
-            float f8;
             void* pC;
+            float f8;
             fn_80082AC4(this, i, &f8, &pC, 0);
-            unsigned char r = ((K3D_Camera*)((char*)box + 0xC))->u8_ComputeVisibilityLODVP((MTH_tt_Vector3*)((char*)box + 0x18), (MTH_tt_Vector3*)tr, (const MTH_tt_TrMatrix*)pC, 0, f8);
+            unsigned char r = K3D_Camera::u8_ComputeVisibilityLODVP((MTH_tt_Vector3*)((char*)box + 0xC), (MTH_tt_Vector3*)((char*)box + 0x18), (const MTH_tt_TrMatrix*)tr, (const MTH_tt_Matrix44*)pC, f8);
             if (r > best) best = r;
         }
     }
@@ -301,7 +318,7 @@ extern "C" void fn_80083370(char* self, unsigned long id, void* p5) {
 }
 
 // ---- 0x80083464: find/validate a slot and call 8356C
-// NONMATCHING: 83.6% slot search loop uses a counter (bdnz) where the target tests idx at the bottom
+// The slot search is written with gotos: a for loop becomes a bdnz counter loop, the target tests idx at the top.
 extern "C" long fn_80083464(char* self, unsigned long id, float f, unsigned long a5, unsigned long a6,
                             unsigned long a7, unsigned long idx, unsigned long a9) {
     if (!*(void**)(self + 0x20)) return -1;
@@ -310,17 +327,20 @@ extern "C" long fn_80083464(char* self, unsigned long id, float f, unsigned long
     else if (f > lbl_8054F078) f = lbl_8054F078;
     if (idx == 0) {
         idx = 1;
-        while (idx < 5) {
+        goto test;
+    next:
+        idx++;
+    test:
+        if (idx >= 5) goto done;
+        {
             unsigned char* e = ACT_Ent(self, idx);
-            if (!(e[0x17E] & 1)) break;
-            if ((unsigned short)id == *(unsigned short*)(e + 0x48)) break;
-            idx++;
+            if ((e[0x17E] & 1) && (unsigned short)id != *(unsigned short*)(e + 0x48)) goto next;
         }
+    done:
         if (idx == 5) return -1;
     } else {
-        if (idx - 1 > 3) return -1;
-        unsigned char* e = ACT_Ent(self, idx);
-        if ((e[0x17E] & 1) && (unsigned short)id != *(unsigned short*)(e + 0x48)) return -1;
+        unsigned char* e;
+        if (idx - 1 > 3 || ((e = ACT_Ent(self, idx))[0x17E] & 1) && (unsigned short)id != *(unsigned short*)(e + 0x48)) return -1;
     }
     return fn_8008356C(self, (unsigned short)id, (unsigned char)a5, (unsigned char)a6, (unsigned char)a7, idx, 0, a9, f);
 }

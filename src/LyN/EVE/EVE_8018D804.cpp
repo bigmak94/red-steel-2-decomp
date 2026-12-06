@@ -299,9 +299,18 @@ extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 #define EVE_EXT(ev) ((EVE_tt_INText*)(ev)->p4)
 #define EVE_CTRL(ev) ((EVE_tt_CtrlLoad*)EVE_EXT(ev)->p18)
 // Four floats as two paired-single pairs (psq_l/psq_st f0, 0 and 8), the target's copy of the stack temporaries.
-#define EVE_M_Copy16(d, s) { register const float* _s = (const float*)(s); register float* _d = (float*)(d); asm { psq_l f0, 0(_s), 0, 0 ; psq_st f0, 0(_d), 0, 0 ; psq_l f0, 8(_s), 0, 0 ; psq_st f0, 8(_d), 0, 0 } }
-// NONMATCHING: 88% logic verified block by block; the ver<=6 kind 4 P[] stores (target pairs them with psq of 1.0/0.0
-// that are overwritten), the 0x2000 constant pair, the lbl pool addresses and the cnt/f register roles differ
+#define EVE_M_Copy16(d, s) { register const float* _s = (const float*)(s); register float* _d = (float*)(d); register float _t; asm { psq_l _t, 0(_s), 0, 0 ; psq_st _t, 0(_d), 0, 0 ; psq_l _t, 8(_s), 0, 0 ; psq_st _t, 8(_d), 0, 0 } }
+// Vector copy (x/y pair + z) through an allocated register (MTH_M_VecCopy names f0, which reserves it for the whole function).
+#define EVE_M_VecCopy(d, s) { register const float* _s = (const float*)(s); register float* _d = (float*)(d); register float _t; asm { psq_l _t, 0(_s), 0, 0 ; psq_st _t, 0(_d), 0, 0 ; psq_l _t, 8(_s), 1, 0 ; psq_st _t, 8(_d), 1, 0 } }
+// (1,1,1) into a vector: z by a float store, x/y as one paired-single store.
+#define EVE_M_SetOne3(v) { register float* _v = (float*)(v); register float _o = 1.0f; register float _p; _v[2] = _o; asm { ps_merge00 _p, _o, _o ; psq_st _p, 0(_v), 0, 0 } }
+// 3x3 identity as paired singles (1 0 / 0 0 / 1 0 / 0 0 / 1).
+#define EVE_M_Mat33Identity(m) { register float* _m = (float*)(m); register float _z; register float _o; _o = 1.0f; _z = 0.0f; asm { ps_merge01 _o, _o, _z ; psq_st _o, 0(_m), 0, 0 ; psq_st _z, 8(_m), 0, 0 ; psq_st _o, 16(_m), 0, 0 ; psq_st _z, 24(_m), 0, 0 ; psq_st _o, 32(_m), 1, 0 } }
+inline EVE_tt_INTevent* EVE_GetINTevent(EVE_tt_Track* tr, unsigned short idx) {
+    return (EVE_tt_INTevent*)fn_80196688(tr, idx);
+}
+// Loads one interpolated event of a track: base event, legacy (ver <= 6) rotation/scale prefix into lbl_804BEB78,
+// the extended side block (flags 0x80a0; control points 0x20, per-kind value 0x80, object index 0x8000) and the curve (0x100).
 extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, unsigned long idx, unsigned long* cur,
                                       unsigned short* ps) {
     unsigned long isFirst = 0;
@@ -314,7 +323,7 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
     if (tr->u18 & 0x80000000UL) {
         return cur;
     }
-    EVE_tt_INTevent* ev = (EVE_tt_INTevent*)fn_80196688(tr, (unsigned short)idx);
+    EVE_tt_INTevent* ev = EVE_GetINTevent(tr, (unsigned short)idx);
     if (isFirst && ctx->ver14 >= 0xd) {
         ev->flags2 = 2;
         return cur;
@@ -328,8 +337,7 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
             sh[2] = (short)fn_8002CC1C(&cur, 2, 0);
             fn_8003A4CC(lbl_804BEB78, sh);
         } else if (f & 0x2000) {
-            lbl_804BEB78[0] = lbl_804BEB78[1] = 1.0f;
-            lbl_804BEB78[2] = 1.0f;
+            EVE_M_SetOne3(lbl_804BEB78);
             lbl_804BEB78[3] = 0.0f;
         } else {
             fn_8002CE84(lbl_804BEB78, &cur, 2, 0);
@@ -356,18 +364,20 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
                     EVE_CTRL(ev)->n = fn_8002CCDC(&cur, 2, 0, 0);
                 } else {
                     EVE_EXT(ev)->u0 = 0;
-                    unsigned long f = ev->flags2;
-                    if (f & 0x60) {
+                    if (ev->flags2 & 0x60) {
                         unsigned long cnt = 0;
-                        if (f & 0x20) {
+                        if (ev->flags2 & 0x20) {
                             EVE_EXT(ev)->u0 |= 1;
                             cnt = 1;
                         }
-                        if (f & 0x40) {
+                        if (ev->flags2 & 0x40) {
                             EVE_EXT(ev)->u0 |= 2;
                             cnt++;
                         }
-                        ev->flags2 = (unsigned short)((ev->flags2 & 0xff9f) | 0x20);
+                        unsigned long nf = ev->flags2;
+                        nf &= 0xffffff9f;
+                        ev->flags2 = (unsigned short)nf;
+                        ev->flags2 |= 0x20;
                         EVE_CTRL(ev)->n = cnt;
                     }
                 }
@@ -392,14 +402,17 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
         }
         if (ev->flags2 & 0x80) {
             if (ctx->ver14 >= 8) {
-                int kind = tr->kindC;
-                if (kind == 2) {
+                switch (tr->kindC) {
+                case 2:
                     fn_8002CE84((char*)EVE_EXT(ev) + 8, &cur, 2, 0);
-                } else if (kind == 3) {
+                    break;
+                case 3:
                     fn_8002D0AC((char*)EVE_EXT(ev) + 8, &cur, 2, 0);
-                } else if (kind == 4) {
+                    break;
+                case 4:
                     EVE_EXT(ev)->p8 = fn_800400DC(lbl_804A807C, 0x24, (void*)1);
                     fn_8002D55C(EVE_EXT(ev)->p8, &cur, 2, 0);
+                    break;
                 }
             } else {
                 float t[4];
@@ -407,33 +420,32 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
                 t[1] = fn_8002CE54(&cur, 2, 0);
                 t[2] = fn_8002CE54(&cur, 2, 0);
                 t[3] = fn_8002CE54(&cur, 2, 0);
-                int kind = tr->kindC;
-                if (kind == 2) {
-                    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)EVE_EXT(ev) + 8), (MTH_tt_Vector3*)t);
-                } else if (kind == 3) {
+                switch (tr->kindC) {
+                case 2:
+                    EVE_M_VecCopy((char*)EVE_EXT(ev) + 8, t);
+                    break;
+                case 3:
                     EVE_M_Copy16((char*)EVE_EXT(ev) + 8, t);
-                } else if (kind == 4) {
+                    break;
+                case 4:
+                    // old format: a scale matrix (3x3 identity, then the diagonal from t[0..2])
                     EVE_EXT(ev)->p8 = fn_800400DC(lbl_804A807C, 0x24, (void*)1);
-                    float* P = (float*)EVE_EXT(ev)->p8;
-                    P[0] = t[0];
-                    P[1] = 0.0f;
-                    P[2] = 0.0f;
-                    P[3] = 0.0f;
-                    P[4] = t[1];
-                    P[5] = 0.0f;
-                    P[6] = 0.0f;
-                    P[7] = 0.0f;
-                    P[8] = t[2];
+                    EVE_M_Mat33Identity(EVE_EXT(ev)->p8);
+                    ((float*)EVE_EXT(ev)->p8)[0] = t[0];
+                    ((float*)EVE_EXT(ev)->p8)[4] = t[1];
+                    ((float*)EVE_EXT(ev)->p8)[8] = t[2];
+                    break;
                 }
             }
         }
-    }
-    if (ev->flags2 & 0x8000) {
-        EVE_EXT(ev)->u4 = fn_8002CCDC(&cur, 2, 0, 0);
-    }
-    if (ctx->ver14 <= 6 && (ev->flags2 & 0xc2a0) == 0x4200) {
-        fn_800403C4(lbl_804A807C, ev->p4);
-        ev->p4 = 0;
+        if (ev->flags2 & 0x8000) {
+            EVE_EXT(ev)->u4 = fn_8002CCDC(&cur, 2, 0, 0);
+        }
+        // old formats: a block allocated only for the 0x4200 flags (no 0x80a0 data) is released again
+        if (ctx->ver14 <= 6 && (ev->flags2 & 0xc2a0) == 0x4200) {
+            fn_800403C4(lbl_804A807C, ev->p4);
+            ev->p4 = 0;
+        }
     }
     if (ev->flags2 & 0x100) {
         MTH_tt_Curve* curve = MTH_CurveLoadBuffer(&cur);

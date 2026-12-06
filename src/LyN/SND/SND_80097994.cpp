@@ -98,10 +98,9 @@ extern "C" void fn_800979F4(long id, long a, long b) {
     if (p) p->vf15(a2, b2);
 }
 
-// NONMATCHING: 90.0% first range check (0x6e..0x7d) folded into subi/cmplwi (target: cmpwi/blt + cmpwi/bgt)
 void SND_InstanceParamSet_C(long id, long param, float v) {
     if (param < 0x6e) goto second;
-    if (param > 0x7d) goto second;
+    if (0x7d < param) goto second;
     {
         SND_Inst* p = SLib_InstanceId::po_GetInstanceFromId(id);
         if (p) p->vf16(param - 0x6e, v);
@@ -123,7 +122,7 @@ extern "C" char* fn_80097B24(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.2% range checks folded into cmplwi, element offset folded into the lfs displacement
+// "0x7d < param" (constant first) keeps the two signed compares; "param > 0x7d" gets range-merged into subi+cmplwi
 extern "C" float fn_80097B78(long id, long param) {
     SND_Inst* p;
     if (param == 0x2d) {
@@ -132,13 +131,16 @@ extern "C" float fn_80097B78(long id, long param) {
         return p->vf7();
     }
     if (param < 0x6e) goto t96;
-    if (param > 0x7d) goto t96;
+    if (0x7d < param) goto t96;
     p = SLib_InstanceId::po_GetInstanceFromId(id);
     if (!p) goto zero;
-    return p->fl1a0[param - 0x6e];
+    {
+        long i = param - 0x6e;
+        return p->fl1a0[i];
+    }
 t96:
     if (param < 0x96) goto zero;
-    if (param > 0xb5) goto zero;
+    if (0xb5 < param) goto zero;
     return lbl_804BF0D0[param - 0x96];
 zero:
     return 0.0f;

@@ -77,6 +77,7 @@ class MEM_Manager_Concrete_WII { public: void RegisterThread(); };
 
 class SLib_buffer_history {
 public:
+    char pad_[8];
     void Reset();
     void AddCluster(unsigned long a, unsigned long b, const SLib_file* f);
     void* pt_GetCluster(unsigned long n);
@@ -312,24 +313,20 @@ void SLib_instance_S::GetLpfBiquad(unsigned long key, unsigned short* out) {
 // po_GetWAV
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 83% early-return shape and r30 temp (register allocation) differ
 const void* SLib_instance_S::po_GetWAV() const {
-    const void* r = 0;
     if (FLD<long>(this, 0x210) != 0) {
         void* vox = FLD<void*>(this, 0x230);
         if (vox && FLD<void*>(vox, 0)) {
             unsigned long total = fn_801E0540(FLD<void*>(vox, 0));
             unsigned long idx = total / vf40();
-            unsigned long unit2 = vf40();
-            unsigned long rem = total - (total / unit2) * unit2;
-            SLib_buffer_history* hist = (SLib_buffer_history*)((char*)FLD<void*>(FLD<void*>(this, 0x234), 0x20) + idx * 8);
-            void* c = hist->pt_GetCluster(rem);
-            if (c && FLD<void*>(c, 0)) r = FLD<void*>(FLD<void*>(c, 0), 8);
+            unsigned long rem = total % vf40();
+            void* c = FLD<SLib_buffer_history*>(FLD<void*>(this, 0x234), 0x20)[idx].pt_GetCluster(rem);
+            if (c && FLD<void*>(c, 0)) return FLD<void*>(FLD<void*>(c, 0), 8);
         }
     } else {
-        r = FLD<void*>(FLD<void*>(this, 0xc), 8);
+        return FLD<void*>(FLD<void*>(this, 0xc), 8);
     }
-    return r;
+    return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -367,235 +364,211 @@ void SLib_instance_S::StreamKick() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// b_StreamWriteNextSegment: fills dst with n bytes of stream data from the cluster history. Transcribed from the
-// asm control flow with labels named after the asm (logic follows the asm; not compiler-matched).
-#define HIST_AT(b) ((SLib_buffer_history*)((char*)FLD<void*>((b), 0x20) + r31))
+// b_StreamWriteNextSegment: fills dst with the next n frames of stream data and records, in the buffer history
+// slot of the current write position, which file/offset each part of the segment came from.
+// Streamed instances (+0x210) walk two alternating cluster lists (+0x1FC/+0x204, selector +0x20C); plain wave
+// instances read the wave file directly and wrap around when looping (+0x10).
+struct SLib_streamCluster { void* file; unsigned long size; };
+struct SLib_streamBuf {
+    char pad0[8];
+    unsigned long pos;              // 0x08 write position (frames), wraps at vf39()
+    char pad1[4];
+    volatile unsigned long endPos;  // 0x10 end-of-data position, | 0x80000000 once the end has been reached
+    long endDelta;                  // 0x14 frames between the play cursor and the end of data
+    unsigned long srcPos;           // 0x18 read position in the wave file
+    char pad2[4];
+    SLib_buffer_history* hist;      // 0x20 one history per segment
+};
 
-// NONMATCHING: 85% goto transcription of the asm flow; register allocation and the float conversions differ
+// NONMATCHING: 97.7% logic verified block by block (every call, branch and store matches); only register numbers
+// differ: the target gives the state locals r25-r31 and the parameters r21-r24, ours the reverse
 long SLib_instance_S::b_StreamWriteNextSegment(unsigned char* dst, unsigned long n, unsigned long flag, unsigned long unused) {
-    char* self = (char*)this;
-    char* buf;
-    char* r16 = 0;
-    char* r17 = 0;
-    char* ent;
-    unsigned long r15, r18 = 0, r19 = 0, r20 = 0, r25, r26, r27, r28, r29, r30 = 0, r31;
-    unsigned long pos, cnt, len, fr, rem, off, res, total, ps, f3;
-    float f;
-    unsigned long b10;
+    unsigned long seg;
+    unsigned long pass;
+    unsigned long written;
+    unsigned long cluster;
+    unsigned long clusterPos;
+    unsigned long list;
+    unsigned long srcPos;
+    SLib_streamBuf* buf;
 
-    if (FLD<long>(self, 0x238) != 0) return 0;
-    r29 = 0;
-    buf = (char*)FLD<void*>(self, 0x234);
-    r31 = (FLD<unsigned long>(buf, 8) / vf40()) << 3;
-    r28 = FLD<unsigned long>(self, 0x218);
-    r27 = FLD<unsigned long>(self, 0x21c);
-    r26 = FLD<unsigned long>(self, 0x20c);
-    r25 = FLD<unsigned long>(buf, 0x18);
-    HIST_AT(buf)->Reset();
-    memset(dst, 0, n * FLD<unsigned short>(self, 0x1e0));
-    buf = (char*)FLD<void*>(self, 0x234);
-    if (FLD<unsigned long>(buf, 0x10) != 0) {
-        HIST_AT(buf)->AddCluster(0, 0, 0);
-        ps = vf39();
-        buf = (char*)FLD<void*>(self, 0x234);
-        FLD<unsigned long>(buf, 8) = (FLD<unsigned long>(buf, 8) + n) % ps;
+    if (FLD<long>(this, 0x238) == 0) {
+    written = 0;
+    buf = FLD<SLib_streamBuf*>(this, 0x234);
+    seg = buf->pos / vf40();
+    cluster = FLD<unsigned long>(this, 0x218);
+    clusterPos = FLD<unsigned long>(this, 0x21c);
+    list = FLD<unsigned long>(this, 0x20c);
+    srcPos = buf->srcPos;
+    buf->hist[seg].Reset();
+    memset(dst, 0, n * FLD<unsigned short>(this, 0x1e0));
+    if (FLD<SLib_streamBuf*>(this, 0x234)->endPos != 0) {
+        FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(0, 0, 0);
+        buf = FLD<SLib_streamBuf*>(this, 0x234);
+        buf->pos = (buf->pos + n) % vf39();
         return 1;
     }
-    if (FLD<long>(self, 0x210) == 0) goto L_6D24;
-    r30 = 0;
-    r18 = 0xe;
-L_6A60:
-    r17 = self + r26 * 4;
-    r20 = r28 * 8;
-    goto L_6CC8;
 
-L_6A70:
-    if (FLD<long>(self, 0x238) != 0) return 0;
-    ent = (char*)FLD<void*>(r17, 0x1fc) + r20;
-    r16 = (char*)FLD<void*>(ent, 0);
-    if (r16 == 0) goto L_6B50;
-    cnt = FLD<unsigned short>(self, 0x1e0);
-    fr = FLD<unsigned long>(ent, 4) / cnt;
-    if (r27 >= fr) goto L_6CA0;
-    r15 = n - r29;
-    rem = fr - r27;
-    if (rem < r15) r15 = rem;
-    off = r29 * cnt;
-    r19 = fn_801BD22C(r16, dst + off, r27, r15, 1, flag);
-    if (flag != 0 && r19 < r15) {
-        memset(dst, 0, n);
-        buf = (char*)FLD<void*>(self, 0x234);
-        HIST_AT(buf)->Reset();
-        return 0;
-    }
-    res = fn_801E7214(self, r27);
-    buf = (char*)FLD<void*>(self, 0x234);
-    HIST_AT(buf)->AddCluster(r29, res, (const SLib_file*)r16);
-    r27 += r19;
-    r29 += r19;
-    goto L_6CA0;
-
-L_6B50:
-    len = FLD<unsigned long>(ent, 4);
-    if (len == 0) goto L_6BCC;
-    cnt = FLD<unsigned short>(self, 0x1e0);
-    fr = len / cnt;
-    if (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xc), 8), 0x40) == 0x5050) {
-        fr = ((fr >> 1) / 0xe) << 3;
-    }
-    fr &= ~7ul;
-    if (r27 >= fr) goto L_6CA0;
-    r15 = n - r29;
-    rem = fr - r27;
-    if (rem < r15) r15 = rem;
-    buf = (char*)FLD<void*>(self, 0x234);
-    HIST_AT(buf)->AddCluster(r29, 0, 0);
-    r27 += r15;
-    r29 += r15;
-    goto L_6CA0;
-
-L_6BCC:
-    r19 = fn_801E0540(FLD<void*>(FLD<void*>(self, 0x230), 0));
-    buf = (char*)FLD<void*>(self, 0x234);
-    FLD<unsigned long>(buf, 0x10) = FLD<unsigned long>(buf, 8) + r29;
-    b10 = FLD<unsigned long>(buf, 0x10);
-    if (r19 < b10) {
-        f = (float)b10 - (float)r19;
+    if (FLD<long>(this, 0x210) != 0) {
+        for (pass = 0; pass < 2; pass++) {
+            char* l = (char*)this + list * 4;
+            for (; cluster < FLD<unsigned long>(l, 0x204); cluster++, clusterPos = 0) {
+                SLib_streamCluster* c;
+                void* file;
+                if (FLD<long>(this, 0x238) != 0) return 0;
+                c = &FLD<SLib_streamCluster*>(l, 0x1fc)[cluster];
+                file = c->file;
+                if (file) {
+                    unsigned long cnt = FLD<unsigned short>(this, 0x1e0);
+                    unsigned long frames = c->size / cnt;
+                    if (clusterPos < frames) {
+                        unsigned long len = n - written;
+                        unsigned long got;
+                        if (frames - clusterPos < len) len = frames - clusterPos;
+                        got = fn_801BD22C(file, dst + written * cnt, clusterPos, len, 1, flag);
+                        if (flag != 0 && got < len) {
+                            memset(dst, 0, n);
+                            FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].Reset();
+                            return 0;
+                        }
+                        FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(written, fn_801E7214(this, clusterPos),
+                                                                                (const SLib_file*)file);
+                        clusterPos += got;
+                        written += got;
+                    }
+                } else if (c->size != 0) {
+                    unsigned long frames = c->size / FLD<unsigned short>(this, 0x1e0);
+                    if (FLD<unsigned short>(FLD<void*>(FLD<void*>(this, 0xc), 8), 0x40) == 0x5050) {
+                        frames = frames / 2 / 14 * 8;
+                    }
+                    frames &= ~7ul;
+                    if (clusterPos < frames) {
+                        unsigned long len = n - written;
+                        if (frames - clusterPos < len) len = frames - clusterPos;
+                        FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(written, 0, 0);
+                        clusterPos += len;
+                        written += len;
+                    }
+                } else {
+                    unsigned long play = fn_801E0540(FLD<void*>(FLD<void*>(this, 0x230), 0));
+                    SLib_streamBuf* b;
+                    float f;
+                    FLD<SLib_streamBuf*>(this, 0x234)->endPos = written + FLD<SLib_streamBuf*>(this, 0x234)->pos;
+                    b = FLD<SLib_streamBuf*>(this, 0x234);
+                    if (play < b->endPos) {
+                        f = (float)b->endPos - (float)play;
+                    } else {
+                        f = (float)vf39() - ((float)play - (float)b->endPos);
+                    }
+                    b->endDelta = (long)f;
+                    FLD<SLib_streamBuf*>(this, 0x234)->endPos = play | 0x80000000;
+                    FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(written, 0, 0);
+                    written = n;
+                }
+                if (FLD<long>(this, 0x238) != 0) return 0;
+                if (written >= n) break;
+            }
+            if (written >= n) break;
+            list = 1 - list;
+            cluster = 0;
+        }
+        buf = FLD<SLib_streamBuf*>(this, 0x234);
+        buf->pos = (buf->pos + n) % vf39();
     } else {
-        f = (float)vf39() - ((float)r19 - (float)b10);
-    }
-    FLD<long>(buf, 0x14) = (long)f;
-    FLD<unsigned long>(buf, 0x10) = r19 | 0x80000000ul;
-    HIST_AT(buf)->AddCluster(r29, 0, 0);
-    r29 = n;
-
-L_6CA0:
-    if (FLD<long>(self, 0x238) != 0) return 0;
-    if (r29 < n) {
-        r28++;
-        r20 += 8;
-        r27 = 0;
-    } else {
-        goto L_6CD4;
-    }
-L_6CC8:
-    if (r28 < FLD<unsigned long>(r17, 0x204)) goto L_6A70;
-L_6CD4:
-    if (r29 < n) {
-        r26 = 1 - r26;
-        r30++;
-        r28 = 0;
-        if (r30 < 2) goto L_6A60;
-    }
-L_6CF0:
-    goto L_7004;
-
-L_6D24:
-    if (FLD<long>(self, 0x238) != 0) return 0;
-    r17 = 0;
-    cnt = FLD<unsigned short>(self, 0x1e0);
-    r19 = 0;
-    total = ((SLib_wave*)FLD<void*>(FLD<void*>(self, 0xc), 8))->u32_GetDataBufferSize() / cnt;
-    if (r25 + n < total) goto L_6EDC;
-    pos = r25;
-    r18 = total - r25;
-    if (FLD<unsigned long>(self, 0x10) != 0) {
-        r19 = n - r18;
-        r25 = r19;
-        res = fn_801E7214(self, pos);
-        buf = (char*)FLD<void*>(self, 0x234);
-        HIST_AT(buf)->AddCluster(0, res, (const SLib_file*)FLD<void*>(self, 0xc));
-        res = fn_801E7214(self, 0);
-        buf = (char*)FLD<void*>(self, 0x234);
-        HIST_AT(buf)->AddCluster(r18, res, (const SLib_file*)FLD<void*>(self, 0xc));
-        goto L_6F10;
-    }
-    r25 += r18;
-    r20 = fn_801E0540(FLD<void*>(FLD<void*>(self, 0x230), 0));
-    buf = (char*)FLD<void*>(self, 0x234);
-    FLD<unsigned long>(buf, 0x10) = r18 + FLD<unsigned long>(buf, 8);
-    b10 = FLD<unsigned long>(buf, 0x10);
-    if (r20 > b10) {
-        f = (float)vf39() - ((float)r20 - (float)b10);
-    } else {
-        f = (float)b10 - (float)r20;
-    }
-    FLD<long>(buf, 0x14) = (long)f;
-    FLD<unsigned long>(buf, 0x10) = r20 | 0x80000000ul;
-    res = fn_801E7214(self, pos);
-    buf = (char*)FLD<void*>(self, 0x234);
-    HIST_AT(buf)->AddCluster(0, res, (const SLib_file*)FLD<void*>(self, 0xc));
-    buf = (char*)FLD<void*>(self, 0x234);
-    HIST_AT(buf)->AddCluster(r18, 0, 0);
-    goto L_6F10;
-
-L_6EDC:
-    pos = r25;
-    r18 = n;
-    r25 += n;
-    res = fn_801E7214(self, pos);
-    buf = (char*)FLD<void*>(self, 0x234);
-    HIST_AT(buf)->AddCluster(0, res, (const SLib_file*)FLD<void*>(self, 0xc));
-
-L_6F10:
-    if (FLD<long>(self, 0x238) != 0) return 0;
-    f3 = fn_801BD22C(FLD<void*>(self, 0xc), dst, pos, r18, 1, flag);
-    if (flag != 0 && f3 < r18) {
-        memset(dst, 0, n);
-        buf = (char*)FLD<void*>(self, 0x234);
-        HIST_AT(buf)->Reset();
-        buf = (char*)FLD<void*>(self, 0x234);
-        FLD<unsigned long>(buf, 0x14) = 0;
-        buf = (char*)FLD<void*>(self, 0x234);
-        FLD<unsigned long>(buf, 0x10) = 0;
-        return 0;
-    }
-    if (r19 != 0) {
-        if (FLD<long>(self, 0x238) != 0) return 0;
-        cnt = FLD<unsigned short>(self, 0x1e0);
-        f3 = fn_801BD22C(FLD<void*>(self, 0xc), dst + r18 * cnt, 0, r19, 1, flag);
-        if (flag != 0 && f3 < r19) {
+        unsigned long pos;
+        unsigned long len;
+        unsigned long pos2;
+        unsigned long len2;
+        unsigned long total;
+        unsigned long got;
+        unsigned long cnt;
+        if (FLD<long>(this, 0x238) != 0) return 0;
+        pos2 = 0;
+        cnt = FLD<unsigned short>(this, 0x1e0);
+        len2 = 0;
+        total = ((SLib_wave*)FLD<void*>(FLD<void*>(this, 0xc), 8))->u32_GetDataBufferSize() / cnt;
+        if (srcPos + n >= total) {
+            pos = srcPos;
+            len = total - srcPos;
+            if (FLD<long>(this, 0x10) != 0) {
+                len2 = n - len;
+                srcPos = len2;
+                pos2 = 0;
+                FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(0, fn_801E7214(this, pos), (const SLib_file*)FLD<void*>(this, 0xc));
+                FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(len, fn_801E7214(this, 0), (const SLib_file*)FLD<void*>(this, 0xc));
+            } else {
+                unsigned long play;
+                SLib_streamBuf* b;
+                float f;
+                srcPos += len;
+                play = fn_801E0540(FLD<void*>(FLD<void*>(this, 0x230), 0));
+                FLD<SLib_streamBuf*>(this, 0x234)->endPos = len + FLD<SLib_streamBuf*>(this, 0x234)->pos;
+                b = FLD<SLib_streamBuf*>(this, 0x234);
+                if (play <= b->endPos) {
+                    f = (float)b->endPos - (float)play;
+                } else {
+                    f = (float)vf39() - ((float)play - (float)b->endPos);
+                }
+                b->endDelta = (long)f;
+                FLD<SLib_streamBuf*>(this, 0x234)->endPos = play | 0x80000000;
+                FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(0, fn_801E7214(this, pos), (const SLib_file*)FLD<void*>(this, 0xc));
+                FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(len, 0, 0);
+            }
+        } else {
+            pos = srcPos;
+            len = n;
+            srcPos += n;
+            FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].AddCluster(0, fn_801E7214(this, pos), (const SLib_file*)FLD<void*>(this, 0xc));
+        }
+        if (FLD<long>(this, 0x238) != 0) return 0;
+        got = fn_801BD22C(FLD<void*>(this, 0xc), dst, pos, len, 1, flag);
+        if (flag != 0 && got < len) {
             memset(dst, 0, n);
-            buf = (char*)FLD<void*>(self, 0x234);
-            HIST_AT(buf)->Reset();
+            FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].Reset();
+            FLD<SLib_streamBuf*>(this, 0x234)->endDelta = 0;
+            FLD<SLib_streamBuf*>(this, 0x234)->endPos = 0;
             return 0;
         }
+        if (len2 != 0) {
+            if (FLD<long>(this, 0x238) != 0) return 0;
+            got = fn_801BD22C(FLD<void*>(this, 0xc), dst + len * FLD<unsigned short>(this, 0x1e0), pos2, len2, 1, flag);
+            if (flag != 0 && got < len2) {
+                memset(dst, 0, n);
+                FLD<SLib_streamBuf*>(this, 0x234)->hist[seg].Reset();
+                return 0;
+            }
+        }
+        buf = FLD<SLib_streamBuf*>(this, 0x234);
+        buf->pos = (buf->pos + n) % vf39();
     }
-
-L_7004:
-    buf = (char*)FLD<void*>(self, 0x234);
-    ps = vf39();
-    buf = (char*)FLD<void*>(self, 0x234);
-    FLD<unsigned long>(buf, 8) = (FLD<unsigned long>(buf, 8) + n) % ps;
-
-    FLD<unsigned long>(self, 0x218) = r28;
-    buf = (char*)FLD<void*>(self, 0x234);
-    FLD<unsigned long>(self, 0x21c) = r27;
-    FLD<unsigned long>(self, 0x20c) = r26;
-    FLD<unsigned long>(buf, 0x18) = r25;
+    FLD<unsigned long>(this, 0x218) = cluster;
+    FLD<unsigned long>(this, 0x21c) = clusterPos;
+    FLD<unsigned long>(this, 0x20c) = list;
+    FLD<SLib_streamBuf*>(this, 0x234)->srcPos = srcPos;
     return 1;
+    }
+    return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // SetLoop / ShutDown
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 94% register allocation of the loop differs
+struct SLib_voiceRes { void* voice; char pad0[0x2c]; unsigned long end; char pad1[0x24]; };
+struct SLib_AdpcmLoop { unsigned short ps; short yn1; short yn2; };
+
+// NONMATCHING: 98% the voice-pointer load reuses base+i*0x58 (lwz 0) where the target uses lwzx base,off
 void SLib_instance_S::SetLoop() const {
     void* base = FLD<void*>(this, 0x230);
     if (FLD<long>(base, 0) == 0) return;
     if (FLD<unsigned short>(base, 0x2c) != 0) return;
-    unsigned long off = 0;
     for (unsigned long i = 0; i < FLD<unsigned short>(this, 0x1e0); i++) {
-        unsigned long end = FLD<unsigned long>(FLD<void*>(this, 0x230), off + 0x30);
-        unsigned long addr = ((end - 2) >> 1) + 0x80000000u;
-        unsigned short loop[3];
-        loop[0] = *(unsigned char*)addr;
-        loop[1] = 0;
-        loop[2] = 0;
-        void* vox = FLD<void*>(FLD<void*>(this, 0x230), off);
-        if (vox) AXSetVoiceAdpcmLoop(vox, loop);
-        off += 0x58;
+        SLib_voiceRes* v = FLD<SLib_voiceRes*>(this, 0x230);
+        SLib_AdpcmLoop loop;
+        loop.ps = *(unsigned char*)(((v[i].end - 2) >> 1) + 0x80000000u);
+        loop.yn1 = 0;
+        loop.yn2 = 0;
+        if (v[i].voice) AXSetVoiceAdpcmLoop(v[i].voice, &loop);
     }
 }
 
@@ -645,24 +618,26 @@ extern "C" void fn_801E7258(void* self) {
 // SLib_stream_S module init / reinit / request list
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 76% allocation sequence and thread-create branch layout differ
-// NONMATCHING: 89% size temp / heap reload ordering differs
+struct SLib_streamCtx { char mutex[0x18]; char thread[0x318]; char sem[0x10]; char alarm[0x30]; };
+
+inline void* SLib_StreamAlloc(unsigned long size) {
+    return fn_800400DC(lbl_804A807C, size, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
+}
+
+// NONMATCHING: 98.8% logic verified; target addresses the TU statics 0x804C1078/13A8/13B8 from one base
+// (addi r28,0), which extern declarations cannot reproduce: base/size temp registers swapped
 void SLib_stream_S::ModuleInit() {
+    char* base = lbl_804C1078;
     lbl_8054E038[0] = 0;
     lbl_8054E038[1] = 0;
     lbl_8054E058 = 0;
-    char* base = lbl_804C1078;
     OSCreateAlarm(base + 0x340);
     fn_80024D18(base);
-    long n = FLD<long>(lbl_8054E004, 0xa00) * 2;
-    lbl_8054E044 = n;
-    unsigned long size = n * 4;
-    void* p0 = fn_800400DC(lbl_804A807C, size, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
-    lbl_8054E038[0] = p0;
-    memset(p0, 0, lbl_8054E044 * 4);
-    void* p1 = fn_800400DC(lbl_804A807C, lbl_8054E044 * 4, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
-    lbl_8054E038[1] = p1;
-    memset(p1, 0, lbl_8054E044 * 4);
+    lbl_8054E044 = FLD<long>(lbl_8054E004, 0xa00) * 2;
+    lbl_8054E038[0] = SLib_StreamAlloc(lbl_8054E044 * 4);
+    memset(lbl_8054E038[0], 0, lbl_8054E044 * 4);
+    lbl_8054E038[1] = SLib_StreamAlloc(lbl_8054E044 * 4);
+    memset(lbl_8054E038[1], 0, lbl_8054E044 * 4);
     lbl_8054E054 = fn_800401B0(lbl_804A807C, 0xa000, 0x20, 0x11);
     fn_802CAE00(base + 0x330, -1);
     void* thr = fn_800400DC(lbl_804A807C, 0x64, FLD<unsigned long>(fn_80007368(lbl_804A807C), 0x24));
@@ -701,46 +676,38 @@ extern "C" void fn_801E7498() {
     lbl_8054E04C = 0;
 }
 
-// NONMATCHING: 96% register allocation differs
 void** SLib_stream_S::apo_SwapRequestList(unsigned long* out) {
     fn_80024D20(lbl_804C1078);
     *out = lbl_8054E048;
-    long nw = 1 - lbl_8054E040;
-    lbl_8054E040 = nw;
+    lbl_8054E040 = 1 - lbl_8054E040;
     lbl_8054E048 = 0;
-    memset(lbl_8054E038[nw], 0, lbl_8054E044 * 4);
+    memset(lbl_8054E038[lbl_8054E040], 0, lbl_8054E044 * 4);
     fn_80024D24(lbl_804C1078);
-    return (void**)lbl_8054E038[1 - nw];
+    return (void**)lbl_8054E038[1 - lbl_8054E040];
 }
 
-// NONMATCHING: 86% list scan loop layout and register use differ
 void SLib_stream_S::RegisterRequest() {
     if (FLD<long>(this, 0x238) != 0) return;
     if ((unsigned long)lbl_8054E048 >= FLD<unsigned long>(lbl_8054E004, 0xa00)) return;
     fn_80024D20(lbl_804C1078);
-    unsigned long cnt = lbl_8054E048;
-    void** list = (void**)lbl_8054E038[lbl_8054E040];
-    for (unsigned long i = 0; i < cnt; i++) {
-        if (list[i] == this) {
+    for (unsigned long i = 0; i < (unsigned long)lbl_8054E048; i++) {
+        if (((void**)lbl_8054E038[lbl_8054E040])[i] == this) {
             fn_80024D24(lbl_804C1078);
             return;
         }
     }
-    list[cnt] = this;
-    lbl_8054E048 = cnt + 1;
+    ((void**)lbl_8054E038[lbl_8054E040])[lbl_8054E048++] = this;
     FLD<long>(this, 0x240) += 1;
     fn_80024D24(lbl_804C1078);
 }
 
-// NONMATCHING: 99% loop counter/stack allocation differs
 void SLib_stream_S::UnregisterRequest() {
     fn_80024D20(lbl_804C1078);
-    unsigned long cnt = lbl_8054E048;
-    void** list = (void**)lbl_8054E038[lbl_8054E040];
-    for (unsigned long i = 0; i < cnt; i++) {
-        if (list[i] == this) {
+    void** l;
+    for (unsigned long i = 0; i < (unsigned long)lbl_8054E048; i++) {
+        if (((void**)lbl_8054E038[lbl_8054E040])[i] == this) {
             FLD<long>(this, 0x240) -= 1;
-            void** l = (void**)lbl_8054E038[lbl_8054E040];
+            l = (void**)lbl_8054E038[lbl_8054E040];
             fn_802AB9F8(&l[i], &l[i + 1], (lbl_8054E048 - 1 - i) * 4);
             lbl_8054E048 = lbl_8054E048 - 1;
             ((void**)lbl_8054E038[lbl_8054E040])[lbl_8054E048] = 0;
@@ -818,12 +785,13 @@ extern "C" void fn_801E778C(void* arg) {
 }
 
 // fn_801E7958: SLib_stream_S constructor body (inferred name SLib_stream_S::SLib_stream_S()).
-// NONMATCHING: 93% store order around the vptr differs
-extern "C" void fn_801E7958(void* self) {
+// NONMATCHING: 99% zero/vptr temp registers swapped (vptr store scheduled earlier); returns this like a ctor
+extern "C" void* fn_801E7958(void* self) {
     __ct__15SLib_instance_SFv(self);
+    *(void**)self = (void*)lbl_80450088;
     FLD<void*>(self, 0x23c) = 0;
     FLD<void*>(self, 0x240) = 0;
     FLD<void*>(self, 0x244) = 0;
-    *(void**)self = (void*)lbl_80450088;
     FLD<void*>(self, 0x248) = 0;
+    return self;
 }

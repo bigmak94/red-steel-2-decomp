@@ -44,7 +44,7 @@ extern void** lbl_8054DE1C;              // pointer stack
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long v);
 extern "C" void fn_8007F298(float v);
-extern "C" unsigned long fn_80076DE4(char* univ, unsigned long p, unsigned long hi, unsigned short lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" long fn_80125680(unsigned long cur, long which, long s);
 extern "C" long fn_801256D4(unsigned long cur, long which, long x, long y);
 extern "C" void fn_801D0F34(void* p);
@@ -52,11 +52,10 @@ extern "C" void fn_801D0D84(unsigned long a, unsigned long b, long c);
 
 #define STR_U32(p, off) (*(unsigned long*)((char*)(p) + (off)))
 // The "resolve" step of a layer handle: flag bit 0 set means a fresh handle is made from the description word.
-#define STR_LAYER_ENSURE()     do {         unsigned long v_ = STR_U32(lbl_8054DDF0, 0x2380C);         if (v_ & 1) {             unsigned short lo_;             unsigned long hi_;             unsigned long base_;             if (v_ & 0x10000) {                 unsigned long l0_ = v_ & 0xFFFF; unsigned long h0_ = v_ & 0xFFFF0000; unsigned long b0_ = STR_U32(lbl_8054DD84, 0xC); unsigned long l1_ = l0_ >> 1; unsigned long h1_ = h0_ >> 17; lo_ = (unsigned short)l1_; hi_ = h1_; base_ = b0_ + 0x18;                 STR_U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);             } else {                 unsigned long l0_ = v_ & 0xFFFF; unsigned long h0_ = v_ & 0xFFFF0000; unsigned long b0_ = STR_U32(lbl_8054DDF0, 0x23804); unsigned long l1_ = l0_ >> 1; unsigned long h1_ = h0_ >> 17; lo_ = (unsigned short)l1_; hi_ = h1_; base_ = b0_ + 0x2c;                 STR_U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);             }         }     } while (0)
+#define STR_LAYER_ENSURE() {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             STR_U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             STR_U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     } }
 #define STR_LAYER_SWAP(cur_)     do {         cur_ = STR_U32(lbl_8054DDF0, 0x2380C);         STR_U32(lbl_8054DDF0, 0x2380C) = STR_U32(lbl_8054DDF0, 0x23810);     } while (0)
 
 // ---------------------------------------------------------------- STR layer natives (script API)
-// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_80126084(char* pc) {
     long idx = fn_8007E2C0();
     STR_LAYER_ENSURE();
@@ -67,7 +66,6 @@ extern "C" char* fn_80126084(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012616C(char* pc) {
     char* p_ = pc;
     long s = fn_8007E2C0();
@@ -78,7 +76,6 @@ extern "C" char* fn_8012616C(char* pc) {
     return p_ + 4;
 }
 
-// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012624C(char* pc) {
     char* p_ = pc;
     long s = fn_8007E2C0();
@@ -89,7 +86,6 @@ extern "C" char* fn_8012624C(char* pc) {
     return p_ + 4;
 }
 
-// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012632C(char* pc) {
     char* p_ = pc;
     long s = fn_8007E2C0();
@@ -100,7 +96,6 @@ extern "C" char* fn_8012632C(char* pc) {
     return p_ + 4;
 }
 
-// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_8012640C(char* pc) {
     long b;
     long a;
@@ -113,7 +108,6 @@ extern "C" char* fn_8012640C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801264F4(char* pc) {
     long b;
     long a;
@@ -126,7 +120,6 @@ extern "C" char* fn_801264F4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801265E0(char* pc) {
     long b;
     long a;
@@ -139,7 +132,6 @@ extern "C" char* fn_801265E0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801266CC(char* pc) {
     long b;
     long a;
@@ -152,11 +144,13 @@ extern "C" char* fn_801266CC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_801267B8(char* pc) {
-    long a = fn_8007E2C0();
-    long b = fn_8007E2C0();
-    long c = fn_8007E2C0();
+    long c;
+    long b;
+    long a;
+    a = fn_8007E2C0();
+    b = fn_8007E2C0();
+    c = fn_8007E2C0();
     STR_LAYER_ENSURE();
     unsigned long cur;
     STR_LAYER_SWAP(cur);
@@ -164,11 +158,10 @@ extern "C" char* fn_801267B8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90% the ensure block and the register allocation differ (logic follows the asm)
 extern "C" char* fn_801268AC(char* pc) {
     char* p_ = pc;
-    long a;
     unsigned long cur;
+    long a;
     long idx;
     STR_LAYER_ENSURE();
     STR_LAYER_SWAP(cur);
@@ -186,14 +179,14 @@ extern "C" char* fn_801268AC(char* pc) {
             unsigned short lo_ = (unsigned short)((w & 0xFFFF) >> 1);
             unsigned long hi_ = (w & 0xFFFF0000) >> 17;
             unsigned long base_ = STR_U32(lbl_8054DD84, 0xC) + 0x18;
-            obj = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);
+            obj = fn_80076DE4(lbl_8054DD84, (void*)base_, hi_, lo_);
         }
         } else {
             {
             unsigned short lo_ = (unsigned short)((w & 0xFFFF) >> 1);
             unsigned long hi_ = (w & 0xFFFF0000) >> 17;
             unsigned long base_ = STR_U32(lbl_8054DDF0, 0x23804) + 0x2c;
-            obj = fn_80076DE4(lbl_8054DD84, base_, hi_, lo_);
+            obj = fn_80076DE4(lbl_8054DD84, (void*)base_, hi_, lo_);
         }
         }
     }
@@ -202,7 +195,6 @@ extern "C" char* fn_801268AC(char* pc) {
     return p_ + 4;
 }
 
-// NONMATCHING: 87% the pop/ensure/return register allocation differs (logic follows the asm)
 extern "C" char* fn_80126A38(char* pc) {
     STR_LAYER_ENSURE();
     unsigned long cur;
@@ -264,6 +256,7 @@ public:
     unsigned long f28;                   // 0x28
     unsigned long f2c;                   // 0x2C
     ZON_Sub* sub30;                      // 0x30
+    float m34[0x24];                     // 0x34..0xC3 (two 4x4 matrices at 0x34/0x74 + 0x10 bytes)
 };
 
 void ZON_Zon::Delete(ZON_tt_Area* a) {
@@ -705,7 +698,6 @@ ZON_ASlot_SNDFxBind* ZON_ASlot_SNDFxBind::po_Duplicate(unsigned long a) {
     return dst;
 }
 
-// NONMATCHING: 91% store order and register allocation differ
 ZON_Zon::ZON_Zon(unsigned long a, unsigned long b, OBJ* o, void* p) {
     f2c = a;
     f28 = b;
@@ -717,14 +709,14 @@ ZON_Zon::ZON_Zon(unsigned long a, unsigned long b, OBJ* o, void* p) {
         recs[i].B = 0;
         recs[i].bound = 0;
     }
-    memset((char*)this + 0x34, 0, 0x90);
+    memset(m34, 0, 0x90);
     float one = lbl_8054F078;
-    *(float*)((char*)this + 0xB0) = one;
-    *(float*)((char*)this + 0x9C) = one;
-    *(float*)((char*)this + 0x88) = one;
-    *(float*)((char*)this + 0x74) = one;
-    *(float*)((char*)this + 0x70) = one;
-    *(float*)((char*)this + 0x5C) = one;
-    *(float*)((char*)this + 0x48) = one;
-    *(float*)((char*)this + 0x34) = one;
+    m34[0x1F] = one;
+    m34[0x1A] = one;
+    m34[0x15] = one;
+    m34[0x10] = one;
+    m34[0x0F] = one;
+    m34[0x0A] = one;
+    m34[0x05] = one;
+    m34[0x00] = one;
 }

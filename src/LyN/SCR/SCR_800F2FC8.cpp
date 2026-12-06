@@ -15,7 +15,7 @@ extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long user);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
-extern "C" unsigned long fn_80076DE4(void* universe, unsigned long base, unsigned long hi, unsigned short lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 int STD_strcmp(const char* a, const char* b);
 unsigned short* STD_strtowcs(const char* s);
 char* STD_wcstostr(const unsigned short* s);
@@ -252,15 +252,15 @@ long SCR_DataSetIdGet_C(SCR* ctx, char* name) {
     return 0;
 }
 
-// NONMATCHING: 87% register allocation and scheduling of the fn_80076DE4 argument setup (logic verified)
 // VM native: pops the current data-set context slot, then looks the name up in it
 extern "C" char* fn_800F34E8(char* pc) {
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v = *(unsigned long*)(s_ + 0x380C);
     if (v & 1) {
         if (v & 0x10000) {
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DD84 + 0xC) + 0x18), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         } else {
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, (unsigned long)(*(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C), (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         }
     }
     SCR* cur = *(SCR**)((char*)lbl_8054DDF0 + 0x2380C);

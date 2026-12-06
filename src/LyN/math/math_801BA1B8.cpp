@@ -27,16 +27,16 @@ struct SLib_aux_reverb_xaudio2 {
     float f10; float f14; float f18; float f1C; float f20; float f24; float f28; float f2C; float f30; float f34; float f38;
 };
 
-// Reverb record as read from the stream (0x74 bytes); unsigned fields are converted with U2F_BUF in the ps3/xaudio2 converters.
+// Reverb record as read from the stream (0x74 bytes); the long fields are signed volumes (converted with (float) in the ps3/xaudio2 converters).
 struct SLib_aux_reverb_eax {
     long f00;
     long f04;
     float f08; float f0C;
-    unsigned long f10; unsigned long f14; unsigned long f18;
+    long f10; long f14; long f18;
     float f1C; float f20; float f24;
-    unsigned long f28;
+    long f28;
     float f2C; float f30; float f34; float f38;
-    unsigned long f3C;
+    long f3C;
     float f40; float f44; float f48; float f4C; float f50; float f54; float f58; float f5C; float f60; float f64; float f68; float f6C;
     unsigned long f70;
 };
@@ -116,9 +116,6 @@ void MTH_CurveDestroyFile(MTH_tt_Curve* c);
 float MTH_f32_CurveInterpolate(const MTH_tt_Curve* c, float t);
 void MTH_p_Callback_CurveLoad(LOA_tt_Ref* r);
 
-// u32 -> float through the 2^52 + 2^31 magic double (lbl_8054F068): buf is a 2-word stack double with the hi word preset.
-#define U2F_BUF(buf, v) ((buf)[1] = (unsigned long)(v) ^ 0x80000000, U2F_CONV_((double*)(buf)))
-static inline float U2F_CONV_(double* p) { double k = 4503601774854144.0; return (float)(*p - k); }
 
 static inline SLib_aux_type_supported<SLib_aux_reverb_wii>* WiiSub(void* p) {
     return (SLib_aux_type_supported<SLib_aux_reverb_wii>*)((char*)p + 0x84);
@@ -346,21 +343,17 @@ void SLib_aux_reverb::Convert(SLib_aux_reverb_wii* out, const SLib_aux_reverb_ea
     }
 }
 
-// NONMATCHING: 84% logic exact; target rounds the magic-double subtract with fsubs, this compiles fsub + frsp (4 conversions)
+// Converts the reverb record to the PS3 layout; the iVol (signed long) fields become plain floats.
 void SLib_aux_reverb::Convert(SLib_aux_reverb_ps3* out, const SLib_aux_reverb_eax* in) {
-    unsigned long a[2];
-    unsigned long b[2];
-    a[0] = 0x43300000;
-    b[0] = 0x43300000;
     if (out) {
         out->w00 = in->f00;
-        out->f04 = U2F_BUF(a, in->f10);
-        out->f08 = U2F_BUF(b, in->f14);
+        out->f04 = in->f10;
+        out->f08 = in->f14;
         out->f0C = in->f1C;
         out->f10 = in->f20;
-        out->f14 = U2F_BUF(a, in->f28);
+        out->f14 = in->f28;
         out->f18 = in->f2C;
-        out->f1C = U2F_BUF(b, in->f3C);
+        out->f1C = in->f3C;
         out->f20 = in->f40;
         out->f24 = in->f0C;
         out->f28 = SLib::fGetfVolFromiVol(in->f14);
@@ -371,25 +364,21 @@ void SLib_aux_reverb::Convert(SLib_aux_reverb_ps3* out, const SLib_aux_reverb_ea
         out->w3C = 0;
         out->f40 = 0.05f;
         out->f44 = in->f68;
-        out->f48 = U2F_BUF(a, in->f18);
+        out->f48 = in->f18;
     }
 }
 
-// NONMATCHING: 86% logic exact; fsubs vs fsub+frsp in the magic-double conversion (5 conversions, as ps3), and the float store order differs
+// Converts the reverb record to the XAudio2 layout (same conversions as ps3, plus fixed byte parameters).
 void SLib_aux_reverb::Convert(SLib_aux_reverb_xaudio2* out, const SLib_aux_reverb_eax* in) {
-    unsigned long a[2];
-    unsigned long b[2];
-    a[0] = 0x43300000;
-    b[0] = 0x43300000;
     if (out) {
         out->w00 = in->f00;
-        out->f10 = U2F_BUF(a, in->f10);
-        out->f14 = U2F_BUF(b, in->f14);
+        out->f10 = in->f10;
+        out->f14 = in->f14;
         out->f18 = in->f1C;
         out->f1C = in->f20;
-        out->f20 = U2F_BUF(a, in->f28);
+        out->f20 = in->f28;
         out->f24 = in->f2C;
-        out->f28 = U2F_BUF(b, in->f3C);
+        out->f28 = in->f3C;
         out->f2C = in->f40;
         out->f30 = in->f0C;
         out->f34 = SLib::fGetfVolFromiVol(in->f14);

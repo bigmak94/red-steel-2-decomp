@@ -383,21 +383,29 @@ extern "C" long fn_800B3D10(OBJ* o, MTH_tt_Box* box) {
 }
 
 struct MTH_tt_TrMatrix { char pad[0x90]; };
+// fsel min/max (macros: an inline function holding __fsel is not inlined in this large function)
+#define GRP_fMin(a, b) ((float)__fsel((b) - (a), (a), (b)))
+#define GRP_fMax(a, b) ((float)__fsel((a) - (b), (a), (b)))
 extern "C" void MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(MTH_tt_TrMatrix* dst, const MTH_tt_TrMatrix* src);
 // Box of a child list in the frame of the first child: each non-first child box is transformed by its own matrix and by
 // the inverse of the first child's matrix (8 corners, paired-single point transform), the min/max of the corners is merged.
-// NONMATCHING: 34% logic verified (corners, transform order and merge); the target keeps a 0x260 frame and an unrolled min/max tree
+// The corner min/max is a fixed fsel tree: min/max of corners 0-3 and 4-7 into four stack vectors, then combined.
 extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box) {
     if (list->count == 0) {
         return 0;
     }
-    fn_80017540(&box->lo, 3.40282347e+38f, 3.40282347e+38f, 3.40282347e+38f);
-    fn_80017540(&box->hi, -3.40282347e+38f, -3.40282347e+38f, -3.40282347e+38f);
+    fn_80017540(&box->lo, 3.40282205e+38f, 3.40282205e+38f, 3.40282205e+38f);
+    fn_80017540(&box->hi, -3.40282205e+38f, -3.40282205e+38f, -3.40282205e+38f);
+    unsigned long i;
+    unsigned long k;
+    OBJ* o;
+    OBJ* first;
+    long found;
     MTH_tt_TrMatrix inv;
-    OBJ* first = 0;
-    long found = 0;
-    for (unsigned long i = 0; i < list->count; i++) {
-        OBJ* o = *(OBJ**)((char*)list->data + i * list->stride);
+    found = 0;
+    first = 0;
+    for (i = 0; i < list->count; i++) {
+        o = *(OBJ**)((char*)list->data + i * list->stride);
         if (o != 0) {
             if (first == 0) {
                 first = o;
@@ -416,22 +424,29 @@ extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box) {
                 fn_80017540(&c[5], cb.hi.x, cb.lo.y, cb.hi.z);
                 fn_80017540(&c[6], cb.hi.x, cb.hi.y, cb.lo.z);
                 fn_80017540(&c[7], cb.hi.x, cb.hi.y, cb.hi.z);
-                for (int k = 0; k < 8; k++) {
+                for (k = 0; k < 8; k++) {
                     fn_800B4364(&c[k], (const float*)fn_8006D108(o, 1, 1));
                     fn_800B4364(&c[k], (const float*)&inv);
                 }
-                float lx = c[0].x, ly = c[0].y, lz = c[0].z;
-                float hx = c[0].x, hy = c[0].y, hz = c[0].z;
-                for (int k = 1; k < 8; k++) {
-                    lx = (lx - c[k].x >= 0.0f) ? c[k].x : lx;
-                    ly = (ly - c[k].y >= 0.0f) ? c[k].y : ly;
-                    lz = (lz - c[k].z >= 0.0f) ? c[k].z : lz;
-                    hx = (hx - c[k].x >= 0.0f) ? hx : c[k].x;
-                    hy = (hy - c[k].y >= 0.0f) ? hy : c[k].y;
-                    hz = (hz - c[k].z >= 0.0f) ? hz : c[k].z;
-                }
-                cb.lo.x = lx; cb.lo.y = ly; cb.lo.z = lz;
-                cb.hi.x = hx; cb.hi.y = hy; cb.hi.z = hz;
+                MTH_tt_Vector3 mn0, mx0, mn1, mx1;
+                mn0.x = GRP_fMin(GRP_fMin(c[0].x, c[1].x), GRP_fMin(c[2].x, c[3].x));
+                mn0.y = GRP_fMin(GRP_fMin(c[0].y, c[1].y), GRP_fMin(c[2].y, c[3].y));
+                mn0.z = GRP_fMin(GRP_fMin(c[0].z, c[1].z), GRP_fMin(c[2].z, c[3].z));
+                mx0.x = GRP_fMax(GRP_fMax(c[0].x, c[1].x), GRP_fMax(c[2].x, c[3].x));
+                mx0.y = GRP_fMax(GRP_fMax(c[0].y, c[1].y), GRP_fMax(c[2].y, c[3].y));
+                mx0.z = GRP_fMax(GRP_fMax(c[0].z, c[1].z), GRP_fMax(c[2].z, c[3].z));
+                mn1.x = GRP_fMin(GRP_fMin(c[4].x, c[5].x), GRP_fMin(c[6].x, c[7].x));
+                mn1.y = GRP_fMin(GRP_fMin(c[4].y, c[5].y), GRP_fMin(c[6].y, c[7].y));
+                mn1.z = GRP_fMin(GRP_fMin(c[4].z, c[5].z), GRP_fMin(c[6].z, c[7].z));
+                mx1.x = GRP_fMax(GRP_fMax(c[4].x, c[5].x), GRP_fMax(c[6].x, c[7].x));
+                mx1.y = GRP_fMax(GRP_fMax(c[4].y, c[5].y), GRP_fMax(c[6].y, c[7].y));
+                mx1.z = GRP_fMax(GRP_fMax(c[4].z, c[5].z), GRP_fMax(c[6].z, c[7].z));
+                cb.lo.x = GRP_fMin(mn0.x, mn1.x);
+                cb.lo.y = GRP_fMin(mn0.y, mn1.y);
+                cb.lo.z = GRP_fMin(mn0.z, mn1.z);
+                cb.hi.x = GRP_fMax(mx0.x, mx1.x);
+                cb.hi.y = GRP_fMax(mx0.y, mx1.y);
+                cb.hi.z = GRP_fMax(mx0.z, mx1.z);
             }
             MTH_ComputeMinMaxBox(box, &cb);
         }
@@ -527,8 +542,8 @@ extern "C" long fn_800B465C(TOOarr* list, MTH_tt_Box* box, unsigned long flag) {
     if (list->count == 0) {
         return 0;
     }
-    fn_80017540(&box->lo, 3.40282347e+38f, 3.40282347e+38f, 3.40282347e+38f);
-    fn_80017540(&box->hi, -3.40282347e+38f, -3.40282347e+38f, -3.40282347e+38f);
+    fn_80017540(&box->lo, 3.40282205e+38f, 3.40282205e+38f, 3.40282205e+38f);
+    fn_80017540(&box->hi, -3.40282205e+38f, -3.40282205e+38f, -3.40282205e+38f);
     unsigned long i;
     OBJ* o;
     OBJ* first;

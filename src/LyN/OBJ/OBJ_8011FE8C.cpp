@@ -227,35 +227,30 @@ extern "C" long fn_80120084(OBJHieList* l, unsigned long key) {
     return -1;
 }
 
-// ---- 0x801200C8: index of the record whose u16 id equals key (low 16 bits), or -1.
-// NONMATCHING: 89.5% loop-index initialisation scheduled after the key mask (logic verified)
-extern "C" long fn_801200C8(OBJHieList* l, unsigned long key) {
-    unsigned long k16 = key & 0xffff;
-    unsigned long i = 0;
-    for (; i < l->count; i++) {
-        if ((unsigned long)OBJ_RecAt(l, i)->id8 == k16) return (long)i;
+// ---- 0x801200C8: index of the record whose u16 id equals key, or -1.
+extern "C" long fn_801200C8(OBJHieList* l, unsigned short key) {
+    for (unsigned long i = 0; i < l->count; i++) {
+        if (OBJ_RecAt(l, i)->id8 == key) return (long)i;
     }
     return -1;
 }
 
 // ---- 0x80120114: record pointer whose u16 id equals key, or 0.
-// NONMATCHING: 89.5% loop-index initialisation scheduled after the key mask (logic verified)
-extern "C" OBJHieRec* fn_80120114(OBJHieList* l, unsigned long key) {
-    unsigned long k16 = key & 0xffff;
+// NONMATCHING: 98.2% key/element register swap (r4/r5) only (logic verified)
+extern "C" OBJHieRec* fn_80120114(OBJHieList* l, unsigned short key) {
     for (unsigned long i = 0; i < l->count; i++) {
         OBJHieRec* e = OBJ_RecAt(l, i);
-        if (k16 == (unsigned long)e->id8) return e;
+        if (key == e->id8) return e;
     }
     return 0;
 }
 
 // ---- 0x80120160: u16 @4 of the record whose u16 id equals key, or 0.
-// NONMATCHING: 89.5% loop-index initialisation scheduled after the key mask (logic verified)
-extern "C" unsigned short fn_80120160(OBJHieList* l, unsigned long key) {
-    unsigned long k16 = key & 0xffff;
+// NONMATCHING: 98.2% key/element register swap (r4/r5) only (logic verified)
+extern "C" unsigned short fn_80120160(OBJHieList* l, unsigned short key) {
     for (unsigned long i = 0; i < l->count; i++) {
         OBJHieRec* e = OBJ_RecAt(l, i);
-        if (k16 == (unsigned long)e->id8) return e->a4;
+        if (key == e->id8) return e->a4;
     }
     return 0;
 }

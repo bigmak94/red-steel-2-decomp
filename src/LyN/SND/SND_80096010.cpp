@@ -4,7 +4,9 @@
 // Packet D0335.
 #include "LyN/lyn.h"
 
-struct MTH_tt_TrMatrix { char pad[0x40]; };
+// Transform matrix, 0x90 bytes (fn_80085184 clears it and sets both 4x4 diagonals to 1): two 4x4 matrices at
+// +0x00 and +0x40, then 0x10 bytes. The owner-rotation functions below hand the +0x40 matrix to fn_801BC55C.
+struct MTH_tt_TrMatrix { MTH_tt_Matrix44 m00; MTH_tt_Matrix44 m40; char pad[0x10]; };
 
 struct SLib {
     void* pt_GetMicroOwner(long i);
@@ -93,9 +95,7 @@ extern long lbl_8054DE20;
 extern long lbl_8054DE24;
 extern float lbl_804BF0D0[32];
 
-// NONMATCHING: 99.8% stack frame of the three local matrices is 0x10 smaller than the target
 extern "C" void fn_80096010(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
-    MTH_tt_TrMatrix c;
     MTH_tt_TrMatrix t;
     MTH_tt_Matrix44 m;
     MTH_Matrix44SetIdentity(&m);
@@ -106,7 +106,7 @@ extern "C" void fn_80096010(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     fn_80085184(&t);
     MTH_TrMatrixSetRotation(&t, &m);
     MTH_TrMatrixMakeRotUsingY(&t, a, b);
-    fn_801BC55C(lbl_8054E004, id, &c);
+    fn_801BC55C(lbl_8054E004, id, &t.m40);
 }
 
 extern "C" char* fn_8009609C(char* pc) {
@@ -118,9 +118,7 @@ extern "C" char* fn_8009609C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.8% same stack frame difference as fn_80096010
 extern "C" void fn_800960E8(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
-    MTH_tt_TrMatrix c;
     MTH_tt_TrMatrix t;
     MTH_tt_Matrix44 m;
     MTH_Matrix44SetIdentity(&m);
@@ -131,7 +129,7 @@ extern "C" void fn_800960E8(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     fn_80085184(&t);
     MTH_TrMatrixSetRotation(&t, &m);
     MTH_TrMatrixMakeRotUsingZ(&t, a, b);
-    fn_801BC55C(lbl_8054E004, id, &c);
+    fn_801BC55C(lbl_8054E004, id, &t.m40);
 }
 
 extern "C" char* fn_80096174(char* pc) {
@@ -234,60 +232,35 @@ extern "C" char* fn_80096514(char* pc) {
     return pc + 4;
 }
 
-// Parameter setter by index. For a non-null instance only indices 0x6E..0x7D reach vtable slot 16 in the
-// target. The int/float field stores for 0x0A..0x64 sit in the else branch of the same range test (p == 0),
-// so they are never executed; kept here to match the code layout.
-// NONMATCHING: 88.8% the compiler folds the 0x96..0xb5 and 0x46..0x64 range tests into subi/cmplwi (target keeps cmpwi/blt/bgt pairs)
+// Parameter setter by index: 0x96..0xb5 global float table, 0x6e..0x7d instance locals (vtable slot 16).
+// The int/float field stores for 0x0A..0x64 sit in the dead p == 0 branch of the 0x6e..0x7d test (p was
+// already checked), so they are never executed; kept to match the code. The upper bounds are written
+// `K >= idx`: CodeWarrior folds `idx >= a && idx <= b` into subi/cmplwi but not this reversed form.
 extern "C" long fn_80096554(long idx, SLib_instance* p, float v) {
-    if (idx < 0x96) {
-        goto not_store;
+    if (idx >= 0x96 && 0xb5 >= idx) {
+        lbl_804BF0D0[idx - 0x96] = v;
+    } else {
+        if (p == 0) {
+            return 0x80000001;
+        }
+        if (idx >= 0x6e && 0x7d >= idx) {
+            if (p != 0) {
+                p->vf16(idx - 0x6e, v);
+            } else if (idx >= 0x46 && 0x64 >= idx) {
+                *(long*)((char*)p + idx * 4 - 0xbc) = (long)(100.0f * v + 0.5f);
+            } else if (idx == 0x0a) {
+                p->i44 = (long)(100.0f * v + 0.5f);
+            } else if (idx == 0x14) {
+                p->f6c = v;
+            } else if (idx == 0x1e) {
+                p->f70 = v;
+            } else if (idx == 0x28) {
+                p->f74 = v;
+            } else {
+                return 0x80000002;
+            }
+        }
     }
-    if (idx > 0xb5) {
-        goto not_store;
-    }
-    lbl_804BF0D0[idx - 0x96] = v;
-    goto done;
-not_store:
-    if (p == 0) {
-        return 0x80000001;
-    }
-    if (idx < 0x6e) {
-        goto done;
-    }
-    if (idx > 0x7d) {
-        goto done;
-    }
-    if (p != 0) {
-        p->vf16(idx - 0x6e, v);
-        goto done;
-    }
-    if (idx < 0x46) {
-        goto chain_0a;
-    }
-    if (idx > 0x64) {
-        goto chain_0a;
-    }
-    *(long*)((char*)p + idx * 4 - 0xbc) = (long)(100.0f * v + 0.5f);
-    goto done;
-chain_0a:
-    if (idx == 0x0a) {
-        p->i44 = (long)(100.0f * v + 0.5f);
-        goto done;
-    }
-    if (idx == 0x14) {
-        p->f6c = v;
-        goto done;
-    }
-    if (idx == 0x1e) {
-        p->f70 = v;
-        goto done;
-    }
-    if (idx == 0x28) {
-        p->f74 = v;
-        goto done;
-    }
-    return 0x80000002;
-done:
     return 0;
 }
 
@@ -302,12 +275,12 @@ extern "C" char* fn_80096690(char* pc) {
 }
 
 // Parameter getter by index (mirror of fn_80096554). Default and missing-instance value is 2^31.
-// NONMATCHING: 93.9% the 0x96..0xb5 range test is folded to subi/cmplwi, and the dead duplicate 0x2D case reuses cr1 instead of a fresh cmpwi
+// The upper bound is written `0xb5 >= idx` so the range test is not folded (see fn_80096554).
 extern "C" float fn_800966F8(long idx, SLib_instance* p) {
     if (idx == 0x2d) {
         return p->vf7();
     }
-    if (idx >= 0x96 && idx <= 0xb5) {
+    if (idx >= 0x96 && 0xb5 >= idx) {
         return lbl_804BF0D0[idx - 0x96];
     }
     if (p == 0) {

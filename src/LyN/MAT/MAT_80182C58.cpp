@@ -11,7 +11,7 @@ extern void** lbl_8054DE1C;                                      // pointer-stac
 
 extern "C" long fn_8007E2C0();                                   // pop long
 extern "C" void fn_8007E434(long v);                             // push long
-extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned long type, unsigned short index);
+extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_80251254(void* self, void* g);
 extern "C" void* fn_8010922C(void* obj, unsigned short id);      // set lookup (MAT_Set_*)
 
@@ -38,24 +38,25 @@ struct MAT_Flags_ { void* vt; unsigned long flags; };
 // Set returned by fn_8010922C: count at +2, item array at +0xc, field at +0x24.
 struct MAT_Set_ { char pad0[2]; unsigned short count; char pad1[8]; MAT_Node** items; char pad2[0x14]; long f24; };
 
-// NONMATCHING: 77.6% logic verified (a<0 return, then 0<=a<n0, 0<=b<n1, 0<=c<n2 cell copy); the target branches each range test to an out-of-line body with its own blr, and the cell-index multiply order / register choice differ
 extern "C" void fn_80182C58(void* self, MAT_Grid_* g, long a, long b, long c, MTH_tt_Vector3* src) {
-    if (a < 0) return;
-    if (a < g->n0 && b >= 0 && b < g->n1 && c >= 0 && c < g->n2) {
-        MTH_tt_Vector3* dst = g->cells + (a * g->n2 * g->n1 + b * g->n2 + c);
-        MTH_M_VecCopy(dst, src);
-    }
+    if (a < 0 || a >= g->n0) return;
+    if (b < 0 || b >= g->n1) return;
+    if (c < 0 || c >= g->n2) return;
+    MTH_tt_Vector3* dst = g->cells;
+    dst += a * g->n1 * g->n2;
+    dst += b * g->n2;
+    dst += c;
+    MTH_M_VecCopy(dst, src);
 }
 
-// NONMATCHING: 92.1% register choice for the state pointer and the universe load order in the slot-pop branch
 extern "C" char* fn_80182CDC(char* pc) {
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v = *(unsigned long*)(s_ + 0x380c);
     if (v & 1) {
         if (v & 0x10000) {
-            Universe_* u = lbl_8054DD84;
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(u, (char*)u->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         }
     }
     MTH_tt_Vector3* src;
@@ -196,13 +197,13 @@ unsigned long MAT_KeyGet_C(K3D_material* m) {
     return r;
 }
 
-// NONMATCHING: 91.8% the target computes ~clr into r0 before the item loads (nor, then and); this gives andc, and the item offset register differs
+// NONMATCHING: 97.0% logic verified; the target keeps ~clr in r0 (nor r0) where this build overwrites r31, so the item registers shift by one
 extern "C" void fn_80183268(void* obj, long id, unsigned long k, unsigned long set, unsigned long clr) {
     MAT_Set_* s = (MAT_Set_*)fn_8010922C(obj, (unsigned short)id);
     if (s) {
-        unsigned long nclr = ~clr;
+        clr = ~clr;
         ((MAT_Flags_*)s->items[k])->flags |= set;
-        ((MAT_Flags_*)s->items[k])->flags &= nclr;
+        ((MAT_Flags_*)s->items[k])->flags &= clr;
     }
 }
 

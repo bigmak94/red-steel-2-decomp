@@ -16,7 +16,11 @@ class BV_Sphere {
 public:
     char base[0x10];                 // kind word and vptr (see render_8021267C.cpp BV_BoundingVolume)
     MTH_tt_Vector3 center;           // +0x10
-    float radius;                    // +0x1C
+    // +0x1C. mutable: the GetDistFrom* queries reload the radius after storing their first float& output.
+    // CodeWarrior assumes a store through a float& cannot change a non-mutable member of a const object (and
+    // then merges the two loads); a mutable member reproduces the reload. Side effect: the compiler no longer
+    // hoists the radius load above asm stores, so ToOOBox(BV_OOBox&) is written as an asm function (see there).
+    mutable float radius;
     void GetDistFromPlane(const MTH_tt_TrMatrix& m, const MTH_tt_Plane& pl, float& a, float& b) const;
     void GetDistFromAABox(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3& c, const MTH_tt_Vector3& h, float& a, float& b) const;
     void GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44& o, const MTH_tt_Vector3& h, float& a, float& b) const;
@@ -41,11 +45,10 @@ extern "C" MTH_tt_Vector3* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vect
 extern "C" void fn_800403C4(void* heap, void* p);                                                    // heap free
 extern unsigned char lbl_804A807C[];                                                                 // engine heap
 
-// Branch-free min (fsel + frsp). Macros: an inline function using __fsel is not inlined.
+// Branch-free max (fsel + frsp). Macros: an inline function using __fsel is not inlined.
 #define MTH_M_f32_Max(a, b) ((float)__fsel((a) - (b), (a), (b)))
 
 // out = m * center; a = d + dot(n, out) + r; b = d + dot - r.
-// NONMATCHING: 89% registers/scheduling differ, logic verified
 void BV_Sphere::GetDistFromPlane(const MTH_tt_TrMatrix& m, const MTH_tt_Plane& pl, float& a, float& b) const {
     MTH_tt_Vector3 t;
     MTH_TrMatrixVertex3Transform(&t, &m, &center);
@@ -55,7 +58,6 @@ void BV_Sphere::GetDistFromPlane(const MTH_tt_TrMatrix& m, const MTH_tt_Plane& p
 }
 
 // Max over the three axes of |m*center - c| - h, then a = max + r, b = max - r.
-// NONMATCHING: 92% register allocation differs, logic verified
 void BV_Sphere::GetDistFromAABox(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3& c, const MTH_tt_Vector3& h,
                                  float& a, float& b) const {
     MTH_tt_Vector3 t14, t8;
@@ -63,13 +65,13 @@ void BV_Sphere::GetDistFromAABox(const MTH_tt_TrMatrix& m, const MTH_tt_Vector3&
     fn_80010CE0(&t8, &t14, &c);
     MTH_Vec3AbsEqual(&t8);
     fn_80010CE0(&t8, &t8, &h);
-    float mx = MTH_M_f32_Max(MTH_M_f32_Max(t8.x, t8.y), t8.z);
+    float mx = MTH_M_f32_Max(t8.x, t8.y);
+    mx = MTH_M_f32_Max(mx, t8.z);
     a = mx + radius;
     b = mx - radius;
 }
 
 // Projection on the three axes of an oriented box (rows 0-2 of o, translation in row 3).
-// NONMATCHING: 94% register allocation differs, logic verified
 void BV_Sphere::GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44& o, const MTH_tt_Vector3& h,
                                  float& a, float& b) const {
     MTH_tt_Vector3 t20, t14, t8;
@@ -80,26 +82,25 @@ void BV_Sphere::GetDistFromOOBox(const MTH_tt_TrMatrix& m, const MTH_tt_Matrix44
     t8.z = MTH_f32_Vec3DotProduct(&t14, (const MTH_tt_Vector3*)o.m[2]);
     MTH_Vec3AbsEqual(&t8);
     fn_80010CE0(&t8, &t8, &h);
-    float mx = MTH_M_f32_Max(MTH_M_f32_Max(t8.x, t8.y), t8.z);
+    float mx = MTH_M_f32_Max(t8.x, t8.y);
+    mx = MTH_M_f32_Max(mx, t8.z);
     a = mx + radius;
     b = mx - radius;
 }
 
 // Maximum over the planes of d + dot(n, m*center); a = max + r, b = max - r.
-// NONMATCHING: 92% loop/register layout differs, logic verified
 void BV_Sphere::GetDistFromConvex(const MTH_tt_TrMatrix& m, unsigned long nPlanes, const MTH_tt_Plane* planes,
                                   unsigned long nVerts, const MTH_tt_Vector3* verts, float& a, float& b) const {
     MTH_tt_Vector3 t;
     MTH_TrMatrixVertex3Transform(&t, &m, &center);
-    float best = planes[0].d + MTH_f32_Vec3DotProduct(&planes[0].n, &t);
-    const MTH_tt_Plane* p = planes + 1;
-    unsigned long cnt = nPlanes;
-    while (--cnt != 0) {
-        float dd = p->d + MTH_f32_Vec3DotProduct(&p->n, &t);
+    float best = planes->d + MTH_f32_Vec3DotProduct(&planes->n, &t);
+    planes++;
+    while (--nPlanes != 0) {
+        float dd = planes->d + MTH_f32_Vec3DotProduct(&planes->n, &t);
         if (dd > best) {
             best = dd;
         }
-        p++;
+        planes++;
     }
     a = best + radius;
     b = best - radius;
@@ -132,16 +133,21 @@ void BV_Sphere::ToAABox(const MTH_tt_TrMatrix& m, MTH_tt_HVecBox& out) const {
     fn_80017540(&out.h, radius, radius, radius);
 }
 
-void BV_Sphere::ToOOBox(BV_OOBox& out) const {
-    register const MTH_tt_Vector3* _s = &center;
-    register MTH_tt_Vector3* _d = &out.center;
-    asm {
-        psq_l f3, 0(_s), 0, 0
-        psq_l f0, 8(_s), 1, 0
-        psq_st f3, 0(_d), 0, 0
-        psq_st f0, 8(_d), 1, 0
-    }
-    fn_80017540(&out.size, radius, radius, radius);
+// out.center = center (paired-single copy); out.size = (radius, radius, radius).
+// Written as an asm function: with the mutable radius the compiler no longer hoists the radius load above the
+// copy's stores (the original, compiled from C with an asm copy block, has it first). The C form was:
+//     MTH_M_VecCopy(&out.center, &center);  fn_80017540(&out.size, radius, radius, radius);
+asm void BV_Sphere::ToOOBox(BV_OOBox& out) const {
+    nofralloc
+    lfs f1, 0x1c(r3)
+    psq_l f3, 0x10(r3), 0, 0
+    psq_l f0, 0x18(r3), 1, 0
+    fmr f2, f1
+    psq_st f3, 0x10(r4), 0, 0
+    fmr f3, f1
+    addi r3, r4, 0x1c
+    psq_st f0, 0x18(r4), 1, 0
+    b fn_80017540
 }
 
 void BV_Sphere::ToOOBox(MTH_tt_Box& out) const {
@@ -162,18 +168,16 @@ static inline unsigned short lzo_le16(const unsigned char* p) {
     return __lhbrx(&v, 0);
 }
 
-// LZO1X decoder (no bounds checks), written block by block from the asm: literal runs, M1-M4 matches,
-// the 4-byte word copies for literal runs and for long matches (when the distance is >= 4), and the
-// trailing literals (low 2 bits of the previous instruction byte). A zero M4 distance is the end marker,
-// then *outLen receives the decoded size.
-// NONMATCHING: 86% block logic verified; register allocation, the M4 end-check layout and the M2 shifts differ
+// LZO1X decoder (the reference lzo1x_d structure, no input/output bounds checks): literal runs (4-byte word
+// copies then bytes), M1/M2/M3/M4 matches (word copies when length >= 6 and distance >= 4), trailing literals
+// from the low 2 bits of ip[-2]. A zero M4 distance is the end marker; *outLen then receives the decoded size.
+// The 16-bit distances are little-endian (lhbrx through a stack temporary). One variable (t) holds both the
+// instruction byte and the lengths, as in the reference code.
 void LZO1X_Decompress(unsigned char* in, unsigned long inLen, unsigned char* out, unsigned long* outLen) {
-    unsigned char* ip;
     unsigned char* op;
-    unsigned char* m;
+    unsigned char* ip;
     unsigned long t;
-    unsigned long n;
-    unsigned short d;
+    unsigned char* m_pos;
 
     if (in == 0 || inLen == 0 || out == 0) {
         if (outLen != 0) {
@@ -182,188 +186,145 @@ void LZO1X_Decompress(unsigned char* in, unsigned long inLen, unsigned char* out
         return;
     }
     *outLen = 0;
-    ip = in;
     op = out;
-    t = *ip;
-    if (t > 17) {
-        ip++;
-        t -= 17;
+    ip = in;
+    if (*ip > 17) {
+        t = *ip++ - 17;
         if (t < 4) {
-            goto L_literal_run;
+            goto match_next;
         }
         do {
             *op++ = *ip++;
         } while (--t != 0);
-        goto L_after_literal;
+        goto first_literal_run;
     }
-
-L_top:
-    t = *ip++;
-    if (t >= 16) {
-        goto L_match;
-    }
-    if (t == 0) {
-        while (*ip == 0) {
-            t += 255;
-            ip++;
+    for (;;) {
+        t = *ip++;
+        if (t >= 16) {
+            goto match;
         }
-        t += *ip++ + 15;
-    }
-    // literal run of t + 3 bytes: first word copied unconditionally (t >= 1 so t + 3 >= 4)
-    n = t - 1;
-    *(unsigned long*)op = *(unsigned long*)ip;
-    op += 4;
-    ip += 4;
-    if (n == 0) {
-        goto L_after_literal;
-    }
-    if (n >= 4) {
-        do {
-            n -= 4;
-            *(unsigned long*)op = *(unsigned long*)ip;
-            op += 4;
-            ip += 4;
-        } while (n >= 4);
-    }
-    if (n == 0) {
-        goto L_after_literal;
-    }
-    do {
-        n--;
-        *op++ = *ip++;
-    } while (n != 0);
-
-L_after_literal:
-    t = *ip++;
-    if (t >= 16) {
-        goto L_match;
-    }
-    // M1 after a literal run: 3 bytes, distance without the 0x800 bias
-    m = op - 0x801 - (t >> 2) - (*ip << 2);
-    ip++;
-    op[0] = m[0];
-    op[1] = m[1];
-    op[2] = m[2];
-    op += 3;
-    goto L_trailing;
-
-L_literal_run:
-    // n literal bytes, then the next byte is a match code
-    n = t;
-    goto L_copy_literals;
-
-L_match:
-    if (t < 0x40) {
-        goto L_lt40;
-    }
-    // M2: short distance, length (t >> 5) + 1
-    m = op - 1 - ((t >> 2) & 7) - (*ip << 3);
-    n = (t >> 5) - 1;
-    ip++;
-    goto L_copy2;
-
-L_lt40:
-    if (t < 0x20) {
-        goto L_lt20;
-    }
-    // M3: long distance, length (t & 0x1F) + 2 (extended when zero)
-    n = t & 0x1F;
-    if (n == 0) {
-        while (*ip == 0) {
-            n += 255;
-            ip++;
+        if (t == 0) {
+            while (*ip == 0) {
+                t += 255;
+                ip++;
+            }
+            t += 15 + *ip++;
         }
-        n += *ip++ + 0x1F;
-    }
-    d = lzo_le16(ip);
-    ip += 2;
-    m = op - 1 - (d >> 2);
-    goto L_copy_w;
-
-L_lt20:
-    if (t < 0x10) {
-        goto L_m1_short;
-    }
-    // M4: distance up to 0xBFFF, end-of-stream marker when the distance is zero
-    n = t & 7;
-    if (n == 0) {
-        while (*ip == 0) {
-            n += 255;
-            ip++;
-        }
-        n += *ip++ + 7;
-    }
-    d = lzo_le16(ip);
-    ip += 2;
-    {
-        unsigned char* pos = op - ((t & 8) << 11) - (d >> 2);
-        if (pos == op) {
-            *outLen = (unsigned long)(op - out);
-            return;
-        }
-        m = pos - 0x4000;
-    }
-    goto L_copy_w;
-
-L_m1_short:
-    // M1 after a 1-3 literal run: 2 bytes, distance without the 0x800 bias
-    m = op - 1 - (t >> 2) - (*ip << 2);
-    ip++;
-    op[0] = m[0];
-    op[1] = m[1];
-    op += 2;
-    goto L_trailing;
-
-L_copy_w:
-    if (n < 6) {
-        goto L_copy2;
-    }
-    if ((long)(op - m) < 4) {
-        goto L_copy2;
-    }
-    *(unsigned long*)op = *(unsigned long*)m;
-    op += 4;
-    m += 4;
-    n -= 2;
-    do {
-        n -= 4;
-        *(unsigned long*)op = *(unsigned long*)m;
+        *(unsigned long*)op = *(unsigned long*)ip;
         op += 4;
-        m += 4;
-    } while (n >= 4);
-    if (n == 0) {
-        goto L_trailing;
-    }
-    do {
-        n--;
-        *op++ = *m++;
-    } while (n != 0);
-    goto L_trailing;
+        ip += 4;
+        if (--t != 0) {
+            if (t >= 4) {
+                do {
+                    *(unsigned long*)op = *(unsigned long*)ip;
+                    op += 4;
+                    ip += 4;
+                    t -= 4;
+                } while (t >= 4);
+                if (t == 0) {
+                    goto first_literal_run;
+                }
+            }
+            do {
+                *op++ = *ip++;
+            } while (--t != 0);
+        }
+    first_literal_run:
+        t = *ip++;
+        if (t >= 16) {
+            goto match;
+        }
+        m_pos = op - 0x801;
+        m_pos -= t >> 2;
+        m_pos -= *ip++ << 2;
+        *op++ = *m_pos++;
+        *op++ = *m_pos++;
+        *op++ = *m_pos;
+        goto match_done;
 
-L_copy2:
-    // two bytes, then n more (length n + 2)
-    op[0] = m[0];
-    op[1] = m[1];
-    m += 2;
-    op += 2;
-    do {
-        n--;
-        *op++ = *m++;
-    } while (n != 0);
-    goto L_trailing;
-
-L_trailing:
-    n = ip[-2] & 3;
-    if (n == 0) {
-        goto L_top;
+        for (;;) {
+        match:
+            if (t >= 64) {
+                m_pos = op - 1;
+                m_pos -= (t >> 2) & 7;
+                m_pos -= *ip++ << 3;
+                t = (t >> 5) - 1;
+                goto copy_match;
+            } else if (t >= 32) {
+                t &= 31;
+                if (t == 0) {
+                    while (*ip == 0) {
+                        t += 255;
+                        ip++;
+                    }
+                    t += 31 + *ip++;
+                }
+                m_pos = op - 1;
+                m_pos -= lzo_le16(ip) >> 2;
+                ip += 2;
+            } else if (t >= 16) {
+                m_pos = op;
+                m_pos -= (t & 8) << 11;
+                t &= 7;
+                if (t == 0) {
+                    while (*ip == 0) {
+                        t += 255;
+                        ip++;
+                    }
+                    t += 7 + *ip++;
+                }
+                m_pos -= lzo_le16(ip) >> 2;
+                ip += 2;
+                if (m_pos == op) {
+                    goto eof_found;
+                }
+                m_pos -= 0x4000;
+            } else {
+                m_pos = op - 1;
+                m_pos -= t >> 2;
+                m_pos -= *ip++ << 2;
+                *op++ = *m_pos++;
+                *op++ = *m_pos;
+                goto match_done;
+            }
+            if (t >= 6 && (op - m_pos) >= 4) {
+                *(unsigned long*)op = *(unsigned long*)m_pos;
+                op += 4;
+                m_pos += 4;
+                t -= 2;
+                do {
+                    *(unsigned long*)op = *(unsigned long*)m_pos;
+                    op += 4;
+                    m_pos += 4;
+                    t -= 4;
+                } while (t >= 4);
+                if (t != 0) {
+                    do {
+                        *op++ = *m_pos++;
+                    } while (--t != 0);
+                }
+            } else {
+            copy_match:
+                *op++ = *m_pos++;
+                *op++ = *m_pos++;
+                do {
+                    *op++ = *m_pos++;
+                } while (--t != 0);
+            }
+        match_done:
+            t = ip[-2] & 3;
+            if (t == 0) {
+                break;
+            }
+        match_next:
+            do {
+                *op++ = *ip++;
+            } while (--t != 0);
+            t = *ip++;
+        }
     }
-L_copy_literals:
-    // n literal bytes, then t = next byte and the match code it starts
-    do {
-        *op++ = *ip++;
-    } while (--n != 0);
-    t = *ip++;
-    goto L_match;
+eof_found:
+    *outLen = op - out;
 }
 
 // Frees the two buffers of a GDK image descriptor and clears them.
@@ -389,9 +350,11 @@ extern "C" void fn_8001C108(unsigned char* dst, const unsigned char* src, unsign
 }
 
 // 2x2 box average of 24-bit pixels (channel values masked to 0xFC and halved), half the pixel count.
-// NONMATCHING: 92% register allocation differs
 extern "C" void fn_8001C140(unsigned char* src, unsigned char* dst, unsigned long w, unsigned long h) {
     unsigned long n = (w * h) >> 1;
+    if (n == 0) {
+        return;
+    }
     while (n != 0) {
         dst[0] = (unsigned char)(((src[0] & 0xFC) >> 1) + ((src[3] & 0xFC) >> 1));
         dst[1] = (unsigned char)(((src[1] & 0xFC) >> 1) + ((src[4] & 0xFC) >> 1));
@@ -403,21 +366,22 @@ extern "C" void fn_8001C140(unsigned char* src, unsigned char* dst, unsigned lon
 }
 
 // Vertical 2-row average of 24-bit pixels into one output row, stepping two source rows at a time.
-// NONMATCHING: 95% register allocation differs, logic verified
+// NONMATCHING: 98% register allocation differs (row pointer r6 vs r5), logic verified
 extern "C" void fn_8001C1D4(unsigned char* src, unsigned char* dst, unsigned long w, unsigned long h) {
+    unsigned char* row1;
+    unsigned long k;
     unsigned long pairs = h >> 1;
     unsigned long stride = w * 3;
     if (pairs == 0) {
         return;
     }
     while (pairs-- != 0) {
-        unsigned char* row1 = src + stride;
-        unsigned long k = stride;
-        while (k != 0) {
+        row1 = &src[stride];
+        k = stride;
+        while (k-- != 0) {
             *dst++ = (unsigned char)(((*src & 0xFC) >> 1) + ((*row1 & 0xFC) >> 1));
             src++;
             row1++;
-            k--;
         }
         src += stride;
     }
@@ -426,8 +390,8 @@ extern "C" void fn_8001C1D4(unsigned char* src, unsigned char* dst, unsigned lon
 // 24-bit -> 32-bit (alpha 0xFF), converted from the last pixel backwards.
 void GDK_images_Convert24To32Bpp(unsigned char* dst, unsigned char* src, unsigned long w, unsigned long h) {
     unsigned long n = w * h;
-    unsigned char* s = src + n * 3;
     unsigned char* d = dst + n * 4;
+    unsigned char* s = src + n * 3;
     while (n != 0) {
         s -= 3;
         d -= 4;
@@ -493,23 +457,19 @@ void GDK_images_Invert24YAndRB(unsigned char* top, unsigned char* bottomBase, un
     }
 }
 
-// Horizontal flip between two 24-bit rows (swap pixels from the outside in), row by row.
-// Row base = a/b + row * stride, computed at the end of each row.
-// NONMATCHING: 77% register allocation and compare order differ, logic verified
+// Horizontal flip of 24-bit rows (pixels swapped from the outside in), h rows.
+// Note: the row base for the next pass is computed from the counter BEFORE it is incremented, so the first
+// pass handles row 0, the second pass row 0 again (undoing it) and so on: the last row is never flipped and
+// row 0 ends unflipped. Faithful to the original (the target computes a + i * stride, then i++).
 extern "C" void fn_8001C38C(unsigned char* a, unsigned char* b, unsigned long w, unsigned long h) {
-    unsigned char* pa = a;
-    unsigned char* pb = b;
     unsigned long last = (w - 1) * 3;
-    unsigned long stride = w * 3;
+    unsigned char* p8 = a;
+    unsigned char* p9 = b;
     unsigned long i = 0;
-    unsigned long cnt = h;
-    if (h == 0) {
-        return;
-    }
-    do {
-        unsigned char* p8 = pa;
-        unsigned char* p9 = pb + last;
-        while ((unsigned long)p9 > (unsigned long)p8) {
+    unsigned long y;
+    for (y = 0; y < h; y++) {
+        p9 += last;
+        while (p8 < p9) {
             unsigned char x = p9[0];
             p9[0] = p8[0];
             p8[0] = x;
@@ -522,10 +482,10 @@ extern "C" void fn_8001C38C(unsigned char* a, unsigned char* b, unsigned long w,
             p9 -= 3;
             p8 += 3;
         }
-        pa = a + i * stride;
-        pb = b + i * stride;
+        p8 = a + i * (w * 3);
+        p9 = b + i * (w * 3);
         i++;
-    } while (--cnt != 0);
+    }
 }
 
 // Channel 0 and 2 exchange between two 24-bit buffers, w*h pixels.

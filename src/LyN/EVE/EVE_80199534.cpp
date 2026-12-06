@@ -21,7 +21,7 @@ extern "C" long fn_8007E2C0();              // pop long
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector pointer
 extern "C" void fn_8007E434(long v);        // push long
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned short);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" char* fn_8003C134(char* dst, const char* src);
 extern "C" void* fn_8003F620(void* a);
 extern "C" void* fn_8003F820(void* a);
@@ -32,7 +32,7 @@ float f32_RandInter(float lo, float hi);
 unsigned long ABGR_u32_Interpol2Colors(unsigned long a, unsigned long b, float t);
 
 // Resolve the pending request packed in the state word (macro: inlined as a statement block in every native).
-#define EVE_RESOLVE_PENDING()                                                                         {                                                                                                     char* s_ = lbl_8054DDF0 + 0x20000;                                                                unsigned long v_ = U32(s_, 0x380C);                                                               if (v_ & 1) {                                                                                         if (v_ & 0x10000) {                                                                                   U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                 PTR(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17,                                           (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                              } else {                                                                                              U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                 PTR(s_, 0x3804) + 0x2c, (v_ & 0xFFFF0000) >> 17,                                                  (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                              }                                                                                             }                                                                                             }
+#define EVE_RESOLVE_PENDING()                                                                         {                                                                                                     char* s_ = lbl_8054DDF0 + 0x20000;                                                                unsigned long v_ = U32(s_, 0x380C);                                                               if (v_ & 1) {                                                                                         if (v_ & 0x10000) {                                                                                   U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                 PTR(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17,                                           (unsigned short)((v_ & 0xffff) >> 1));                              } else {                                                                                              U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                 PTR(s_, 0x3804) + 0x2c, (v_ & 0xFFFF0000) >> 17,                                                  (unsigned short)((v_ & 0xffff) >> 1));                              }                                                                                             }                                                                                             }
 
 // Dequeue the current request (the next one moves into its place).
 #define EVE_DEQUEUE()                                                                             \
@@ -71,6 +71,7 @@ struct PAR_tt_Phase_ {
     char padC6[0xca - 0xc6];
     unsigned short flagsCA;                 // +0xCA: bits 0x10 / 0x20 = random instance flags; 1/2/4/8 = blend swaps
     unsigned short outCC;                   // +0xCC: blend swap flags written by SetPBlend
+    char padCE[0xe4 - 0xce];                // record size 0xE4
 };
 
 // Blend record written by SetPBlend (0x20 bytes: colour, then 4 floats).
@@ -91,7 +92,7 @@ struct PAR_tt_Sub_ {
     unsigned long flags240;                 // +0x240: bit 4 = use u for v
     char pad244[4];
     unsigned long count248;                 // +0x248: phase count
-    char* base24c;                          // +0x24C: phase array, stride 0xE4
+    PAR_tt_Phase_* base24c;                 // +0x24C: phase array, stride 0xE4
     char pad250[0x290 - 0x250];
     unsigned long flags290;                 // +0x290
     char pad294[4];
@@ -124,7 +125,6 @@ public:
     void SetPBlend(K3D_tt_ParBlend* dst, PAR_tt_Phase* ph, K3D_tt_ParBlend* src, unsigned short flags);
 };
 
-// NONMATCHING: 86.2% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199534(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -133,7 +133,6 @@ extern "C" char* fn_80199534(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199604(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -146,7 +145,6 @@ long VIS_GeoElementAdd_C(VIS* v, long a, long b) {
     return 0;
 }
 
-// NONMATCHING: 86.5% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_801996D8(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -156,7 +154,6 @@ extern "C" char* fn_801996D8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_801997AC(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -165,7 +162,6 @@ extern "C" char* fn_801997AC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.7% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199878(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -173,7 +169,6 @@ extern "C" char* fn_80199878(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199940(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -186,7 +181,6 @@ long VIS_GeoTriangleAdd_C(VIS* v, long a, long b, long c, long d) {
     return 0;
 }
 
-// NONMATCHING: 87.0% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199A18(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -198,7 +192,6 @@ extern "C" char* fn_80199A18(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.8% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199AF4(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -209,7 +202,6 @@ extern "C" char* fn_80199AF4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.8% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199BCC(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -220,7 +212,6 @@ extern "C" char* fn_80199BCC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.0% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199CA4(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -235,7 +226,6 @@ extern "C" char* fn_80199CA4(char* pc) {
 void VIS_GeoTriangleSetUV_C(VIS* v, long a, long b, long c, long d, long e) {
 }
 
-// NONMATCHING: 86.8% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199D84(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -247,7 +237,6 @@ extern "C" char* fn_80199D84(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199E5C(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -257,7 +246,6 @@ extern "C" char* fn_80199E5C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.5% resolve-block register and branch order differs from the original (logic and calls verified)
 extern "C" char* fn_80199F2C(char* pc) {
     EVE_RESOLVE_PENDING();
     EVE_DEQUEUE();
@@ -287,7 +275,6 @@ extern "C" void* fn_8019A048(void* a, char* b) {
 }
 
 // Phase colour and size setup for a particle: fn_8019A04C has 8 colour slots, fn_8019A128 has 3.
-// NONMATCHING: 92.3% colour-slot temp order and inv register (f0 vs f2) differ; logic verified
 extern "C" void fn_8019A04C(void* self, K3D_tt_Particule_* inst, PAR_tt_Phase_* ph) {
     if (ph->curve != 0) {
         float t = f32_RandInter(lbl_8054F060, lbl_8054F078);
@@ -296,21 +283,23 @@ extern "C" void fn_8019A04C(void* self, K3D_tt_Particule_* inst, PAR_tt_Phase_* 
     } else {
         inst->f78 = f32_RandInter(ph->f04, ph->f08);
     }
-    float inv = lbl_8054F060;
-    if (inst->f78 != inv) {
-        inv = lbl_8054F078 / inst->f78;
+    float f = inst->f78;
+    float inv = 0.0f;
+    if (f != inv) {
+        inv = 1.0f / f;
     }
     inst->f7c = inv;
-    inst->f80 = lbl_8054F060;
-    for (unsigned long i = 0; i < 8; i++) {
-        char* pp = (char*)ph + 4 * i;
+    inst->f80 = 0.0f;
+    char* pp;
+    unsigned long i;
+    for (i = 0; i < 8; i++) {
+        pp = (char*)ph + 4 * i;
         float r = f32_RandInter(lbl_8054F060, lbl_8054F078);
         inst->col[i] = ABGR_u32_Interpol2Colors(*(unsigned long*)(pp + 0x0c), *(unsigned long*)(pp + 0x2c), r);
     }
 }
 
 // Same as fn_8019A04C with 3 colour slots.
-// NONMATCHING: 92.3% colour-slot temp order and inv register (f0 vs f2) differ; logic verified
 extern "C" void fn_8019A128(void* self, K3D_tt_Particule_* inst, PAR_tt_Phase_* ph) {
     if (ph->curve != 0) {
         float t = f32_RandInter(lbl_8054F060, lbl_8054F078);
@@ -319,14 +308,17 @@ extern "C" void fn_8019A128(void* self, K3D_tt_Particule_* inst, PAR_tt_Phase_* 
     } else {
         inst->f78 = f32_RandInter(ph->f04, ph->f08);
     }
-    float inv = lbl_8054F060;
-    if (inst->f78 != inv) {
-        inv = lbl_8054F078 / inst->f78;
+    float f = inst->f78;
+    float inv = 0.0f;
+    if (f != inv) {
+        inv = 1.0f / f;
     }
     inst->f7c = inv;
-    inst->f80 = lbl_8054F060;
-    for (unsigned long i = 0; i < 3; i++) {
-        char* pp = (char*)ph + 4 * i;
+    inst->f80 = 0.0f;
+    char* pp;
+    unsigned long i;
+    for (i = 0; i < 3; i++) {
+        pp = (char*)ph + 4 * i;
         float r = f32_RandInter(lbl_8054F060, lbl_8054F078);
         inst->col[i] = ABGR_u32_Interpol2Colors(*(unsigned long*)(pp + 0x0c), *(unsigned long*)(pp + 0x2c), r);
     }
@@ -349,35 +341,33 @@ void PAR_subsystem::SetInstFlags(K3D_tt_Particule* inst0, PAR_tt_Phase* ph0) {
     }
 }
 
-// NONMATCHING: 83.1% the two clamps compile to fcmpo/branches instead of the original fsel, and the grid-cell
-// scheduling differs (logic and calls verified against the asm)
+// NONMATCHING: 98.9% only the float register allocation of the random grid cell (type 2) differs; logic verified
+// block by block (fsel clamps via __fsel, case 1 uses the blend fields as temporaries like the original)
 // SetPBlend__13PAR_subsystemFP15K3D_tt_ParBlendP12PAR_tt_PhaseP15K3D_tt_ParBlendUs (0x8019A2A8, 1424 bytes):
 // fills the blend record dst for phase ph; src (may be 0) is copied from when the phase asks for it; flags bit 0/1
 // swap the u/v pairs. Sub-record fields are the ones read at +0x1F0..+0x2AC.
 void PAR_subsystem::SetPBlend(K3D_tt_ParBlend* dst0, PAR_tt_Phase* ph0, K3D_tt_ParBlend* src0, unsigned short flags) {
     PAR_subsystem_* self = (PAR_subsystem_*)this;
     PAR_tt_Sub_* sub = self->sub;
-    if (sub == 0) {
-        return;
-    }
     PAR_tt_Phase_* ph = (PAR_tt_Phase_*)ph0;
     K3D_tt_ParBlend_* dst = (K3D_tt_ParBlend_*)dst0;
     K3D_tt_ParBlend_* src = (K3D_tt_ParBlend_*)src0;
-    if ((unsigned long)ph >= (unsigned long)sub->base24c + sub->count248 * 0xe4) {
+    if (sub == 0 || ph >= &sub->base24c[sub->count248]) {
         return;
     }
     if ((ph->flags02 & 8) && src != 0) {
         dst->col = src->col;
     } else {
-        float r = f32_RandInter(lbl_8054F060, lbl_8054F078);
+        float r = f32_RandInter(0.0f, 1.0f);
         dst->col = ABGR_u32_Interpol2Colors(ph->c0c[0], ph->c2c[0], r);
     }
     if (self->sub->curve1F8 != 0) {
         float cv = MTH_f32_CurveInterpolate(self->sub->curve1F8, self->t254);
         unsigned long c = dst->col;
-        float g = (float)(unsigned char)c * cv;
-        float h = (g >= 0.0) ? g : (float)lbl_8054F340;
-        float k = ((lbl_8054F1B0 - h) >= 0.0f) ? h : (float)lbl_8054FA78;
+        float g = (float)(unsigned char)c;
+        g *= cv;
+        float h = (float)__fsel(g, g, 0.0);
+        float k = (float)__fsel(255.0f - h, h, 255.0);
         dst->col = (c & 0xFFFFFF00) | (long)k;
     }
     if ((ph->flags02 & 0x10) && src != 0) {
@@ -385,10 +375,9 @@ void PAR_subsystem::SetPBlend(K3D_tt_ParBlend* dst0, PAR_tt_Phase* ph0, K3D_tt_P
         dst->f08 = src->f08;
         dst->f0c = src->f0c;
     } else {
-        float r = f32_RandInter(ph->f4c, ph->f58);
-        dst->f04 = r;
+        dst->f04 = f32_RandInter(ph->f4c, ph->f58);
         if (self->sub->flags240 & 4) {
-            dst->f08 = r;
+            dst->f08 = dst->f04;
         } else if ((unsigned long)(self->sub->mode - 2) <= 1) {
             dst->f08 = f32_RandInter(ph->f50, ph->f5c);
             dst->f0c = f32_RandInter(ph->f54, ph->f60);
@@ -408,10 +397,10 @@ void PAR_subsystem::SetPBlend(K3D_tt_ParBlend* dst0, PAR_tt_Phase* ph0, K3D_tt_P
         } else if (self->sub->flags298 == 0) {
             self->sub->u2ac = 0;
         }
-        dst->f10 = lbl_8054F060;
-        dst->f14 = lbl_8054F060;
-        dst->f1c = lbl_8054F078;
-        dst->f18 = lbl_8054F078;
+        dst->f14 = 0.0f;
+        dst->f10 = 0.0f;
+        dst->f1c = 1.0f;
+        dst->f18 = 1.0f;
         return;
     }
     if (self->sub->flags290 != 0 && src != 0) {
@@ -423,34 +412,33 @@ void PAR_subsystem::SetPBlend(K3D_tt_ParBlend* dst0, PAR_tt_Phase* ph0, K3D_tt_P
     }
     switch (ph->type) {
     case 0:
-        dst->f14 = lbl_8054F060;
-        dst->f10 = lbl_8054F060;
-        dst->f1c = lbl_8054F078;
-        dst->f18 = lbl_8054F078;
+        dst->f14 = 0.0f;
+        dst->f10 = 0.0f;
+        dst->f1c = 1.0f;
+        dst->f18 = 1.0f;
         break;
     case 1: {
         ph->cols = (ph->cols > 1) ? ph->cols : 1;
         ph->rows = (ph->rows > 1) ? ph->rows : 1;
-        float fx = (float)ph->idxX * (lbl_8054F078 / (float)ph->cols);
-        dst->f10 = fx;
-        float fy = (float)ph->idxY * (lbl_8054F078 / (float)ph->rows);
-        dst->f1c = fy;
-        dst->f18 = fx + lbl_8054F078 / (float)ph->cols;
-        dst->f1c = lbl_8054F078 - fy;
-        dst->f14 = lbl_8054F078 - (fy + lbl_8054F078 / (float)ph->rows);
+        dst->f10 = (float)ph->idxX * (1.0f / (float)ph->cols);
+        dst->f1c = (float)ph->idxY * (1.0f / (float)ph->rows);
+        dst->f18 = dst->f10 + 1.0f / (float)ph->cols;
+        dst->f14 = dst->f1c + 1.0f / (float)ph->rows;
+        dst->f1c = 1.0f - dst->f1c;
+        dst->f14 = 1.0f - dst->f14;
         break;
     }
     case 2: {
         ph->cols = (ph->cols > 1) ? ph->cols : 1;
         ph->rows = (ph->rows > 1) ? ph->rows : 1;
         long total = fn_80035C10(0, ph->cols * ph->rows);
-        float inv_rows = lbl_8054F078 / (float)ph->rows;
-        float inv_cols = lbl_8054F078 / (float)ph->cols;
-        float fq = (float)(unsigned long)(total / (long)ph->cols) * inv_rows;
+        float inv_cols = 1.0f / (float)ph->cols;
+        float inv_rows = 1.0f / (float)ph->rows;
         float fr = (float)(unsigned long)(total % (long)ph->cols) * inv_cols;
+        float fq = (float)(unsigned long)(total / (long)ph->cols) * inv_rows;
         dst->f10 = fr;
-        dst->f1c = lbl_8054F078 - fq;
-        dst->f14 = lbl_8054F078 - (fq + inv_rows);
+        dst->f1c = 1.0f - fq;
+        dst->f14 = 1.0f - (fq + inv_rows);
         dst->f18 = fr + inv_cols;
         break;
     }
@@ -461,7 +449,7 @@ void PAR_subsystem::SetPBlend(K3D_tt_ParBlend* dst0, PAR_tt_Phase* ph0, K3D_tt_P
         dst->f10 = dst->f18;
         dst->f18 = t;
     }
-    if (((ph->flagsCA & 1) && f32_RandInter(lbl_8054F060, lbl_8054F078) < lbl_8054F0DC) || (ph->flagsCA & 4)) {
+    if (((ph->flagsCA & 1) && f32_RandInter(0.0f, 1.0f) < 0.5f) || (ph->flagsCA & 4)) {
         float t = dst->f10;
         dst->f10 = dst->f18;
         dst->f18 = t;
@@ -472,7 +460,7 @@ void PAR_subsystem::SetPBlend(K3D_tt_ParBlend* dst0, PAR_tt_Phase* ph0, K3D_tt_P
         dst->f14 = dst->f1c;
         dst->f1c = t;
     }
-    if (((ph->flagsCA & 2) && f32_RandInter(lbl_8054F060, lbl_8054F078) < lbl_8054F0DC) || (ph->flagsCA & 8)) {
+    if (((ph->flagsCA & 2) && f32_RandInter(0.0f, 1.0f) < 0.5f) || (ph->flagsCA & 8)) {
         float t = dst->f14;
         dst->f14 = dst->f1c;
         dst->f1c = t;

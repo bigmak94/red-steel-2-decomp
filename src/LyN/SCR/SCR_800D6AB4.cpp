@@ -97,63 +97,52 @@ void SCR_VirtualKillCache(SCR_tt_Model_* m) {
     }
 }
 
-// NONMATCHING: 79.7% register allocation (target keeps m and p in r27/r28 across the grow call and recomputes the bucket)
 void SCR_VirtualSetCache(SCR_tt_Model_* m, unsigned long* p) {
-    unsigned long off = ((unsigned long)p % 0x3F) * 12;
-    SCR_CacheSlot_* b = (SCR_CacheSlot_*)((char*)m + off + 0x14C);
-    unsigned long count = b->count;
-    if (count >= b->cap) {
-        b->cap += 0x20;
-        b->arr = (unsigned long*)fn_800404E8(lbl_804A807C, b->arr, b->cap * 8);
+    unsigned long idx = (unsigned long)p % 0x3F;
+    unsigned long count = m->slots[idx].count;
+    if (count >= m->slots[idx].cap) {
+        m->slots[idx].cap += 0x20;
+        m->slots[idx].arr = (unsigned long*)fn_800404E8(lbl_804A807C, m->slots[idx].arr, m->slots[idx].cap << 3);
     }
-    char* dst = (char*)((SCR_CacheSlot_*)((char*)m + off + 0x14C))->arr + count * 4;
-    *(unsigned long*)dst = (unsigned long)p;
-    *(unsigned long*)(dst + 4) = p[1];
-    b->count = b->count + 2;
+    m->slots[idx].arr[count] = (unsigned long)p;
+    m->slots[idx].arr[count + 1] = p[1];
+    m->slots[idx].count += 2;
 }
 
-// NONMATCHING: 80.5% loop shape (target keeps the byte offset in r5 and tests count after mtctr)
 unsigned long SCR_VirtualGetCache(SCR_tt_Model_* m, unsigned long* p) {
-    unsigned long off = 0;
-    unsigned long key = (unsigned long)p;
-    unsigned long boff = (key % 0x3F) * 12;
-    SCR_CacheSlot_* b = (SCR_CacheSlot_*)((char*)m + boff);
-    unsigned long count = b->count;
-    unsigned long n = (count + 1) >> 1;
-    if (count > 0) {
-        for (unsigned long i = 0; i < n; i++) {
-            if (key == *(unsigned long*)((char*)b->arr + off)) {
-                SCR_CacheSlot_* f = (SCR_CacheSlot_*)((char*)m + boff);
-                return *(unsigned long*)((char*)f->arr + off + 4);
-            }
-            off += 8;
-        }
+    unsigned long idx = (unsigned long)p % 0x3F;
+    for (unsigned long i = 0; i < m->slots[idx].count; i += 2) {
+        if ((unsigned long*)m->slots[idx].arr[i] == p) return m->slots[idx].arr[i + 1];
     }
     return (unsigned long)-1;
 }
 
-// NONMATCHING: 85.4% register allocation (target keeps the byte size and the pool table pointer in callee-saved registers)
+// engine heap allocation (lbl_804A807C): owner slots of 0x2C bytes from +0x3C, current slot index at +0x388
+inline void* SCR_HeapAlloc(void* heap, unsigned long n) {
+    unsigned long* t = (unsigned long*)fn_802CC540(0);
+    unsigned long sel = t ? t[*(unsigned long*)((char*)heap + 0x388)] : 0;
+    return fn_800400DC(heap, n, *(void**)((char*)heap + sel * 0x2C + 0x3C));
+}
+
+// NONMATCHING: 95.6% the inlined heap argument is hoisted as a loop invariant (target keeps it in r3); logic verified
+#pragma push
+#pragma always_inline on
 void SCR_VirtualReallocCache(SCR_tt_Model_* m) {
     unsigned long tmp[0x40 * 2];
     for (unsigned long i = 0; i < 0x3F; i++) {
-        SCR_CacheSlot_* b = &m->slots[i];
-        if (b->arr == 0 || b->cap == 0) continue;
-        if (b->count > 0x40) {
+        if (m->slots[i].arr == 0 || m->slots[i].cap == 0) continue;
+        if (m->slots[i].count > 0x40) {
             fn_800073FC("[SCR::MemoryDefragmentation] Model=0x08X  max too high= %d\n", m->f40);
             continue;
         }
-        memcpy(tmp, b->arr, b->count << 3);
-        fn_800403C4(lbl_804A807C, b->arr);
-        b->cap = b->count;
-        unsigned long bytes = b->cap << 3;
-        unsigned long* t = (unsigned long*)fn_802CC540(0);
-        unsigned long sel = 0;
-        if (t != 0) sel = t[*(unsigned long*)(lbl_804A807C + 0x388)];
-        void* pool = *(void**)(lbl_804A807C + sel * 0x2C + 0x3C);
-        b->arr = (unsigned long*)fn_800400DC(lbl_804A807C, bytes, pool);
-        memcpy(b->arr, tmp, b->count << 3);
+        memcpy(tmp, m->slots[i].arr, m->slots[i].count << 3);
+        fn_800403C4(lbl_804A807C, m->slots[i].arr);
+        m->slots[i].cap = m->slots[i].count;
+        m->slots[i].arr = (unsigned long*)SCR_HeapAlloc(lbl_804A807C, m->slots[i].cap << 3);
+        memcpy(m->slots[i].arr, tmp, m->slots[i].count << 3);
     }
 }
+#pragma pop
 
 // ---- script natives ----
 unsigned long* SCR_eval_KEYWORD_exectrack(unsigned long* pc) {

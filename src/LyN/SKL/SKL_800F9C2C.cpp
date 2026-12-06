@@ -677,17 +677,23 @@ extern "C" void fn_800FAFFC(SKL* s) {
 }
 
 // Ray test against every live slot (skipping flag 0x10000 objects): returns 1 on a hit, stopping early when the
-// ray record's bit 1 (+0x2C) is set. The float (f1) is forwarded to every call without being preserved in the asm.
-// NONMATCHING: 83% the float parameter is saved in an FPR (the original forwards f1 unsaved; logic verified)
-extern "C" long fn_800FB210(SKL* s, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc, float f) {
-    long hit = 0;
+// ray record's bit 1 (+0x2C) is set. The R4 signature carries a trailing float, but in RS2 neither this function
+// nor OBJ::b_RayCast reads it: f1 is never set or saved (OBJ_8011341C forwards it the same way), so the call goes
+// through the R4-mangled symbol declared without the float.
+extern "C" long b_RayCast__3OBJFP14MTH_tt_Vector3P14MTH_tt_Vector3P14ViD_tt_RayCastf(OBJ* o, MTH_tt_Vector3* a,
+                                                                                    MTH_tt_Vector3* b, ViD_tt_RayCast* rc);
+extern "C" long fn_800FB210(SKL* s, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc) {
+    unsigned long i;
     unsigned long n = s->u30;
-    for (unsigned long i = 0; i < n; i++) {
+    long hit = 0;
+    for (i = 0; i < n; i++) {
         OBJ* o = *(OBJ**)(s->p24 + i * s->u28);
-        if (o == 0 || (o->flags14 & 0x10000) != 0) continue;
-        if (o->b_RayCast(a, b, rc, f) == 0) continue;
-        hit = 1;
-        if ((*(unsigned long*)((char*)rc + 0x2C) & 1) != 0) return hit;
+        if (o != 0 && (o->flags14 & 0x10000) == 0) {
+            if (b_RayCast__3OBJFP14MTH_tt_Vector3P14MTH_tt_Vector3P14ViD_tt_RayCastf(o, a, b, rc)) {
+                hit = 1;
+                if ((*(unsigned long*)((char*)rc + 0x2C) & 1) != 0) break;
+            }
+        }
     }
     return hit;
 }

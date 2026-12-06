@@ -1,7 +1,7 @@
 // SND (SLib sound library) tools, engine 0x801D2F3C-0x801D3658, packet D0310 (whole TU).
 // SLib_InstanceId: 0x200-slot table lbl_804BFE10 of {generation, instance*}; an id is (generation << 12) | slot.
-// The static initializer __sinit_\SLib_tools_cpp (0x801D3658) is not written: the compiler names it after this
-// file, and it is only a __construct_array(lbl_804BFE10, __ct__15SLib_InstanceIdFv, 0, 8, 0x200) call.
+// The original unit is SLib_tools.cpp: its static initializer __sinit_\SLib_tools_cpp (0x801D3658) constructs the
+// table (__construct_array(lbl_804BFE10, __ct__15SLib_InstanceIdFv, 0, 8, 0x200)); see the definition at the end.
 #include "LyN/lyn.h"
 
 struct SLib;
@@ -14,8 +14,8 @@ struct SLib {
 
 class SLib_InstanceId {
 public:
-    unsigned long x0;
-    unsigned long x4;
+    unsigned long gen;          // generation of the slot
+    SLib_instance* inst;        // instance in the slot (0 = free, -1 = sentinel slot 0)
     SLib_InstanceId();
     static void Create();
     static unsigned long New(SLib_instance* inst);
@@ -23,8 +23,7 @@ public:
     static SLib_instance* po_GetInstanceFromId(unsigned long id);
 };
 
-struct SLib_idSlot { unsigned long gen; SLib_instance* inst; };
-extern SLib_idSlot lbl_804BFE10[0x200];
+extern SLib_InstanceId lbl_804BFE10[0x200];
 extern SLib* lbl_8054E004;
 extern void* lbl_8054DD80;
 extern void* lbl_8054DD84;
@@ -115,8 +114,8 @@ void SLib_sndobj_Resolve(unsigned long& id) {
 
 // engine 0x801D31CC, 16 bytes
 SLib_InstanceId::SLib_InstanceId() {
-    x0 = 0;
-    x4 = 0;
+    gen = 0;
+    inst = 0;
 }
 
 // engine 0x801D31DC, 56 bytes: slot 0 is a sentinel (instance -1), slots 1..0x1FF are cleared
@@ -277,3 +276,7 @@ extern "C" void fn_801D35C4(MTH_tt_Curve* c, long* out, float t, float dur) {
     SLib_Clamp<float>(v, r[0], r[1]);
     MTH_f32_CurveInterpolate(c, v);
 }
+
+// engine 0x801D3658 __sinit_\SLib_tools_cpp: constructs the id table (scored on a copy of this file named
+// SLib_tools.cpp; under this file name the compiler calls it __sinit_\SND_801D2F3C_cpp)
+SLib_InstanceId lbl_804BFE10[0x200];

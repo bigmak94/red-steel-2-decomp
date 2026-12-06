@@ -8,7 +8,7 @@ extern char lbl_804A807C[0x480];                 // engine heap
 extern "C" void fn_800403C4(void* heap, void* p);
 
 extern "C" void AXSetVoiceCurrentAddr(void* voice, unsigned long addr);
-extern "C" unsigned long fn_801D2068(void* wave, ...);
+extern "C" unsigned long fn_801D2068(void* wave, unsigned long* outSize);   // loads the wave data, returns its address
 extern "C" void fn_801E2488(void* self, unsigned long arg);
 extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long align);
@@ -21,7 +21,6 @@ extern "C" void* fn_80040290(void* heap, unsigned long size);
 extern "C" void fn_80040488(void* heap, void* p);
 extern "C" void DCFlushRange(void* p, unsigned long n);
 extern "C" void AXSetVoiceAdpcmLoop(void* voice, short* loop);
-extern "C" void AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(void* h, unsigned long a, unsigned long b, void* f, unsigned long c);
 extern "C" void SLib_DemuxChannel__FPUcPUcUlUlUlUl(unsigned char* dst, unsigned char* src, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
 extern "C" unsigned long fn_802A61DC(float f);
 extern "C" long fn_801E7214(void* self, unsigned long v, float f);
@@ -152,8 +151,10 @@ public:
     virtual void vf35(unsigned long);
 };
 
+struct SLib_file;
 class SLib_buffer_history {
 public:
+    void AddCluster(unsigned long key, unsigned long offs, const SLib_file* file);
     void Destroy();
     void Reset();
     long b_Create(unsigned long n);
@@ -536,103 +537,116 @@ void SLib_buffer_S::DestroyStream() {
     *(SLib_stream_**)((char*)this + 0x234) = 0;
 }
 
-// NONMATCHING: 78% register allocation and loop layout (target keeps filled in r27, obj in r26); logic checked block by block against the asm, 0x5050 path included
+// Stream decoder of a wave (+0x3C of the wave): vtable slot +0x24 decodes into a buffer.
+class SLib_decoder_ {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6();
+    virtual void Decode(void* dst, unsigned long size, unsigned long src);
+};
+struct SLib_wave_ { char p0[0x3C]; SLib_decoder_* dec; char p40[0x20]; unsigned long flags; };
+struct SLib_seg_ { SLib_file* file; unsigned long size; };
+struct SLib_voice_ { void* voice; char p4[0x2C]; unsigned long loopAddr; char p34[0x24]; };   // stride 0x58
+
+struct SLib_strm_ { char p0[8]; unsigned long f8; char pC[4]; unsigned long loopFlag; unsigned long loopPos; char p18[4]; unsigned char* data; char* hist; };
+// Fields of SLib_buffer_S used by the stream fill (0x218/0x21C are re-read after every store in the asm: volatile).
+struct SLib_bufS_ {
+    char p0[0xC]; char* src;                    // +0x0C: ->+8 wave, wave+0x40 = format (0x5050 = ADPCM)
+    char p10[0x1E0 - 0x10]; unsigned short nch;  // +0x1E0 channel count
+    char p1E2[0x1FC - 0x1E2];
+    SLib_seg_* segs[2];                         // +0x1FC segment lists
+    unsigned long count[2];                     // +0x204 segment counts
+    unsigned long cur;                          // +0x20C current list
+    long active;                                // +0x210
+    char p214[4];
+    volatile unsigned long seg;                 // +0x218 current segment
+    volatile unsigned long chunk;               // +0x21C samples of the current chunk
+    char p220[0x230 - 0x220];
+    char* voices;                               // +0x230 voice records (stride 0x58)
+    SLib_strm_* stream;                         // +0x234
+};
+
+inline unsigned long SLib_Nch(const void* t) { return ((SLib_bufS_*)t)->nch; }
+
+// Fills both stream halves from the segment lists (copy or decode), records history clusters, demuxes the
+// channels into the stream buffer, flushes it and primes the ADPCM loop context of every voice.
 extern "C" void fn_801E1C60(void* self) {
-    char* t = (char*)self;
-    if (FLD<long>(t, 0x210) != 0 && FLD<char*>(t, 0x234) != 0) {
+    SLib_bufS_* s = (SLib_bufS_*)self;
+    SLib_buffer_S* b = (SLib_buffer_S*)self;
+    if (s->active == 0) return;
+    if (s->stream == 0) return;
+    char* buf;
     unsigned long filled = 0;
-    unsigned short n = FLD<unsigned short>(t, 0x1E0);
-    char* buf = (char*)fn_80040290(lbl_804A807C, ((SLib_buffer_S*)t)->vf39() * n);
-    memset(buf, 0, ((SLib_buffer_S*)t)->vf39() * FLD<unsigned short>(t, 0x1E0));
-    FLD<unsigned long>(t, 0x21C) = 0;
-    FLD<unsigned long>(t, 0x20C) = 0;
-    while (FLD<unsigned long>(t, 0x20C) < 2) {
-        FLD<unsigned long>(t, 0x218) = 0;
-        unsigned long idx = FLD<unsigned long>(t, 0x20C);
-        while (FLD<unsigned long>(t, 0x218) < FLD<unsigned long>(t, 0x204 + idx * 4)) {
-            FLD<unsigned long>(t, 0x21C) = 0;
-            idx = FLD<unsigned long>(t, 0x20C);
-            char* arr = FLD<char*>(t, 0x1FC + idx * 4);
-            unsigned long i = FLD<unsigned long>(t, 0x218);
-            if (FLD<void*>(arr, i * 8) != 0) {
-                char* obj = FLD<char*>(arr, i * 8);
-                unsigned long size = FLD<unsigned long>(arr, i * 8 + 4);
-                unsigned long cap = size / FLD<unsigned short>(t, 0x1E0);
-                unsigned long room = ((SLib_buffer_S*)t)->vf39() - filled;
-                if (cap < room) room = cap;
-                FLD<unsigned long>(t, 0x21C) = room;
-                if (FLD<unsigned long>(FLD<char*>(obj, 0x8), 0x60) & 2) {
-                    unsigned long cnt = FLD<unsigned long>(t, 0x21C);
-                    unsigned long nb = cnt * FLD<unsigned short>(t, 0x1E0);
-                    memcpy(buf + filled * FLD<unsigned short>(t, 0x1E0), (const void*)fn_801D2068(0, cnt), nb);
+    buf = (char*)fn_80040290(lbl_804A807C, b->vf39() * SLib_Nch(s));
+    memset(buf, 0, b->vf39() * SLib_Nch(s));
+    s->chunk = 0;
+    for (s->cur = 0; s->cur < 2; s->cur++) {
+        for (s->seg = 0; s->seg < s->count[s->cur]; s->seg++) {
+            s->chunk = 0;
+            SLib_seg_* segs = s->segs[s->cur];
+            if (segs[s->seg].file != 0) {
+                SLib_file* file = segs[s->seg].file;
+                unsigned long cap = segs[s->seg].size / SLib_Nch(s);
+                unsigned long room = b->vf39() - filled;
+                s->chunk = cap < room ? cap : room;
+                SLib_wave_* wave = FLD<SLib_wave_*>(file, 0x8);
+                if (wave->flags & 2) {
+                    unsigned long nb = s->chunk * s->nch;
+                    void* src = (void*)fn_801D2068(wave, 0);
+                    memcpy(buf + filled * s->nch, src, nb);
                 } else {
-                    char* dec = FLD<char*>(FLD<char*>(obj, 0x8), 0x3C);
-                    char* vp = *(char**)dec;
-                    unsigned long nb = FLD<unsigned long>(t, 0x21C) * FLD<unsigned short>(t, 0x1E0);
-                    ((void (*)(void*, void*, unsigned long, unsigned long))(*(void**)(vp + 0x24)))(dec, buf + filled * FLD<unsigned short>(t, 0x1E0), nb, fn_801D2068(0));
+                    unsigned short n = SLib_Nch(s);
+                    FLD<SLib_wave_*>(file, 0x8)->dec->Decode(buf + filled * n, s->chunk * n, fn_801D2068(wave, 0));
                 }
-                unsigned long q = filled / ((SLib_buffer_S*)t)->vf40();
-                unsigned long per2 = ((SLib_buffer_S*)t)->vf40();
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % per2, 0, obj, (filled / per2) * per2);
-                filled += FLD<unsigned long>(t, 0x21C);
-            } else if (FLD<unsigned long>(arr, i * 8 + 4) != 0) {
-                unsigned long q = filled / ((SLib_buffer_S*)t)->vf40();
-                unsigned long per2 = ((SLib_buffer_S*)t)->vf40();
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % per2, 0, 0, (filled / per2) * per2);
-                unsigned long sz = FLD<unsigned long>(arr, i * 8 + 4) / FLD<unsigned short>(t, 0x1E0);
-                if (FLD<unsigned short>(FLD<char*>(FLD<char*>(t, 0xC), 0x8), 0x40) == 0x5050) {
+                unsigned long q = filled / b->vf40();
+                unsigned long r = filled % b->vf40();
+                ((SLib_buffer_history*)(s->stream->hist + q * 8))->AddCluster(r, 0, file);
+                filled += s->chunk;
+            } else if (segs[s->seg].size != 0) {
+                unsigned long q = filled / b->vf40();
+                unsigned long r = filled % b->vf40();
+                ((SLib_buffer_history*)(s->stream->hist + q * 8))->AddCluster(r, 0, 0);
+                unsigned long sz = s->segs[s->cur][s->seg].size / SLib_Nch(s);
+                if (FLD<unsigned short>(FLD<char*>(s->src, 0x8), 0x40) == 0x5050) {
                     sz = ((sz >> 1) * 8) / 14;
                 }
-                unsigned long room = ((SLib_buffer_S*)t)->vf39() - filled;
-                if (sz < room) room = sz;
-                FLD<unsigned long>(t, 0x21C) = room & 0xFFFFFFF8;
-                filled += FLD<unsigned long>(t, 0x21C);
+                unsigned long room = b->vf39() - filled;
+                s->chunk = sz < room ? sz : room;
+                s->chunk &= ~7;
+                filled += s->chunk;
             } else {
-                unsigned long q = filled / ((SLib_buffer_S*)t)->vf40();
-                unsigned long per2 = ((SLib_buffer_S*)t)->vf40();
-                AddCluster__19SLib_buffer_historyFUlUlPC9SLib_file(FLD<char*>(FLD<char*>(t, 0x234), 0x20) + q * 8, filled % per2, 0, 0, (filled / per2) * per2);
-                FLD<unsigned long>(FLD<char*>(t, 0x234), 0x14) = filled;
-                FLD<unsigned long>(FLD<char*>(t, 0x234), 0x10) = 0x80000000;
-                filled = ((SLib_buffer_S*)t)->vf39();
+                unsigned long q = filled / b->vf40();
+                unsigned long r = filled % b->vf40();
+                ((SLib_buffer_history*)(s->stream->hist + q * 8))->AddCluster(r, 0, 0);
+                s->stream->loopPos = filled;
+                s->stream->loopFlag = 0x80000000;
+                filled = b->vf39();
             }
-            if (filled < ((SLib_buffer_S*)t)->vf39()) {
-                FLD<unsigned long>(t, 0x218) = FLD<unsigned long>(t, 0x218) + 1;
-                continue;
-            }
-            break;
+            if (filled >= b->vf39()) break;
         }
-        if (filled < ((SLib_buffer_S*)t)->vf39()) {
-            FLD<unsigned long>(t, 0x20C) = FLD<unsigned long>(t, 0x20C) + 1;
-            continue;
-        }
-        break;
+        if (filled >= b->vf39()) break;
     }
-    if (FLD<unsigned long>(t, 0x20C) > 1) FLD<unsigned long>(t, 0x20C) = 0;
-    for (unsigned long ch = 0; ch < FLD<unsigned short>(t, 0x1E0); ch++) {
-        unsigned long lanes = 2;
-        if (FLD<unsigned short>(FLD<char*>(FLD<char*>(t, 0xC), 0x8), 0x40) == 0x5050) lanes = 8;
-        unsigned long off = ch * ((SLib_buffer_S*)t)->vf39();
-        SLib_DemuxChannel__FPUcPUcUlUlUlUl((unsigned char*)FLD<char*>(FLD<char*>(t, 0x234), 0x1C) + off, (unsigned char*)buf, filled, ch, FLD<unsigned short>(t, 0x1E0), lanes);
+    if (s->cur > 1) s->cur = 0;
+    unsigned long lanes;
+    unsigned long ch;
+    for (ch = 0; ch < s->nch; ch++) {
+        lanes = 2;
+        if (FLD<unsigned short>(FLD<char*>(s->src, 0x8), 0x40) == 0x5050) lanes = 8;
+        SLib_DemuxChannel__FPUcPUcUlUlUlUl(s->stream->data + ch * b->vf39(), (unsigned char*)buf, filled, ch, s->nch, lanes);
     }
-    DCFlushRange(FLD<void*>(FLD<char*>(t, 0x234), 0x1C), FLD<unsigned short>(t, 0x1E0) * ((SLib_buffer_S*)t)->vf39());
+    DCFlushRange(s->stream->data, SLib_Nch(s) * b->vf39());
     fn_80040488(lbl_804A807C, buf);
-    FLD<unsigned long>(FLD<char*>(t, 0x234), 0x8) = 0;
-    if (FLD<long>(FLD<char*>(t, 0x230), 0x2C) == 0) {
-        unsigned long off = 0;
-        unsigned long v = 0;
-        while (v < FLD<unsigned short>(t, 0x1E0)) {
-            char* el = FLD<char*>(t, 0x230) + off;
-            if (FLD<void*>(el, 0) != 0) {
-                short loop[3];
-                loop[0] = *(short*)(0x80000000 + ((unsigned long)(FLD<unsigned long>(el, 0x30) - 2) >> 1));
+    s->stream->f8 = 0;
+    if (FLD<unsigned short>(s->voices, 0x2C) == 0) {
+        unsigned long v;
+        for (v = 0; v < s->nch; v++) {
+            if (((SLib_voice_*)s->voices)[v].voice != 0) {
+                unsigned short loop[3];
+                loop[0] = *(unsigned char*)(((((SLib_voice_*)s->voices)[v].loopAddr - 2) >> 1) + 0x80000000);
                 loop[1] = 0;
                 loop[2] = 0;
-                AXSetVoiceAdpcmLoop(FLD<void*>(FLD<char*>(t, 0x230), off), loop);
+                AXSetVoiceAdpcmLoop(((SLib_voice_*)s->voices)[v].voice, (short*)loop);
             }
-            v++;
-            off += 0x58;
         }
-    }
     }
 }
 
@@ -737,7 +751,7 @@ extern "C" void fn_801E2488(void* self, unsigned long arg) {
         base = FLD<unsigned long>(FLD<char*>(self, 0x234), 0x1C);
         tmp = ((SLib_buffer_S*)self)->vf39();
     } else {
-        base = fn_801D2068(FLD<char*>(FLD<char*>(self, 0xC), 0x8), (long*)&tmp);
+        base = fn_801D2068(FLD<char*>(FLD<char*>(self, 0xC), 0x8), &tmp);
         tmp = tmp / n;
     }
     char* voices = FLD<char*>(self, 0x230);
